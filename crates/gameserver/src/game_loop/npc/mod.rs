@@ -27,6 +27,7 @@ pub(crate) mod ai;
 pub(crate) mod area;
 pub(crate) mod bosses;
 pub(crate) mod cast;
+pub(crate) mod decoy;
 pub(crate) mod doors;
 pub(crate) mod doppelganger;
 pub(crate) mod minions;
@@ -1487,6 +1488,16 @@ pub(crate) fn introduce_npc(world: &mut World, object_id: i32) {
             crate::game_loop::servitor::PetInfoKind::Default,
         );
         crate::game_loop::servitor::broadcast_summon_info(world, object_id, false);
+        return;
+    }
+    // `Decoy.onSpawn`/`updateAbnormalVisualEffects`: the owner's `CharInfo`.
+    if decoy::owner_of(world, object_id).is_some() {
+        if let (Some(pkt), Some(region)) = (
+            decoy::char_info_bytes(world, object_id),
+            region_cell_of(world, object_id),
+        ) {
+            broadcast::broadcast_near_region_in(world, region, instance_of(world, object_id), &pkt);
+        }
         return;
     }
     // `getRunSpeed() == 0`: each viewer gets its own `ServerObjectInfo`.

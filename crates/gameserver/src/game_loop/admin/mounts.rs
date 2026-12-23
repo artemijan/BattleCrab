@@ -283,7 +283,7 @@ fn disarm_hands(world: &mut World, target: i32) -> bool {
 /// Java `EffectList.stopAllToggles()` — every live toggle drops on mount
 /// (mounted players can't keep toggles up; `Player.useMagic` blocks
 /// re-lighting them while mounted in Java).
-fn stop_all_toggles(world: &mut World, target: i32) {
+pub(super) fn stop_all_toggles(world: &mut World, target: i32) {
     // Level 1 (not the buff's own level) is what the original lookup used, and
     // `operate_type` does not vary by level.
     crate::game_loop::skills::effects::expire_buffs_where(world, target, |world, buff| {

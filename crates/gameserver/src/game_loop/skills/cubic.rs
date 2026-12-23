@@ -15,7 +15,7 @@ use crate::game_loop::net::broadcast;
 use crate::game_loop::skills::skill_by_id;
 use crate::game_loop::space::position::maybe_position;
 use crate::game_loop::time::TICKS_PER_SECOND;
-use crate::geo::distance::within_3d;
+use crate::geo::distance::{within_2d, within_3d};
 use crate::model::components::space::Position;
 use crate::model::components::stats::Vitals;
 use crate::world::World;
@@ -64,10 +64,9 @@ pub struct ActiveCubic {
     /// caster for the damage formulas.
     pub caster_oid: i32,
     /// Absolute tick the cubic expires (`duration` seconds after summon).
+    /// Java's `maxCount` is read into the template and never consulted, so a
+    /// cubic lives out its duration however often it acts.
     pub expires_at_tick: u64,
-    /// Actions left before it goes away (`maxCount`); `i32::MAX` when the
-    /// template says unlimited.
-    pub remaining_count: i32,
 }
 
 /// Java `Player.getCubics()` — keyed by cubic id so re-summoning the same cubic
@@ -160,11 +159,6 @@ pub(crate) fn summon_cubic(
         given_by_other: source_oid != owner_oid,
         caster_oid,
         expires_at_tick: world.tick + (template.duration.max(0) as u64) * TICKS_PER_SECOND,
-        remaining_count: if template.max_count > 0 {
-            template.max_count
-        } else {
-            i32::MAX
-        },
     };
     if world.objects.get_component::<Cubics>(&owner_oid).is_none() {
         world.objects.add_components(&owner_oid, Cubics::default());
@@ -176,13 +170,13 @@ pub(crate) fn summon_cubic(
     // Java's `activate()` schedules at a *fixed rate starting immediately*
     // (`scheduleAtFixedRate(..., 0, delay)`), so the cubic acts on the same
     // tick it is summoned rather than after one delay.
-    schedule_action(world, owner_oid, cubic_id, 0);
+    schedule_action(world, owner_oid, cubic_id, world.tick);
     broadcast_cubic_change(world, owner_oid);
 }
 
-fn schedule_action(world: &mut World, owner_oid: i32, cubic_id: i32, delay_secs: u64) {
+fn schedule_action(world: &mut World, owner_oid: i32, cubic_id: i32, at_tick: u64) {
     world.scheduler.schedule(
-        world.tick + delay_secs * TICKS_PER_SECOND,
+        at_tick,
         crate::scheduler::ScheduledTask::CubicAction {
             owner_oid,
             cubic_id,
@@ -261,14 +255,24 @@ fn stop_cubics_where(world: &mut World, owner_oid: i32, stops: impl Fn(&ActiveCu
 }
 
 /// Cubics do not survive their owner leaving the world (Java drops them in
-/// `deleteMe`); nothing persists them.
+/// `deleteMe`); nothing persists them. Their caster entities go with them.
 pub(crate) fn on_owner_leave_world(world: &mut World, owner_oid: i32) {
-    if let Some(c) = world.objects.get_component_mut::<Cubics>(&owner_oid) {
-        c.0.clear();
+    let casters: Vec<i32> = world
+        .objects
+        .get_component_mut::<Cubics>(&owner_oid)
+        .map(|c| c.0.drain(..).map(|c| c.caster_oid).collect())
+        .unwrap_or_default();
+    for caster in casters {
+        world.objects.despawn(&caster);
     }
 }
 
 /// `Cubic.readyToUseSkill` — one action attempt, then reschedule.
+///
+/// Java runs the action at a fixed rate and expires the cubic on a timer of
+/// its own (`_expireTask` after `duration`); here the next action is pulled
+/// forward to the expiry tick when it would fall past it, so the cubic goes
+/// at its duration and not up to one `delay` late.
 pub(crate) fn handle_cubic_action(world: &mut World, owner_oid: i32, cubic_id: i32) {
     let Some(active) = world
         .objects
@@ -277,12 +281,9 @@ pub(crate) fn handle_cubic_action(world: &mut World, owner_oid: i32, cubic_id: i
     else {
         return; // deactivated — the chain ends.
     };
-    // Owner gone or dead → stop, the same contract the servitor ticks use.
-    if is_dead(world, owner_oid) {
-        remove_cubic(world, owner_oid, cubic_id);
-        return;
-    }
-    if world.tick >= active.expires_at_tick {
+    // `Player.doDie` deactivates every cubic; this covers an owner that died
+    // by a path that skipped it.
+    if is_dead(world, owner_oid) || world.tick >= active.expires_at_tick {
         remove_cubic(world, owner_oid, cubic_id);
         return;
     }
@@ -290,88 +291,128 @@ pub(crate) fn handle_cubic_action(world: &mut World, owner_oid: i32, cubic_id: i
         return;
     };
 
-    if try_action(world, owner_oid, active.caster_oid, &template) {
-        // `maxCount` counts *actions*, not attempts — a cubic that fails its
-        // success roll has not spent one of its charges.
-        let mut exhausted = false;
-        if let Some(c) = world.objects.get_component_mut::<Cubics>(&owner_oid)
-            && let Some(a) = c.0.iter_mut().find(|c| c.id == cubic_id)
-            && a.remaining_count != i32::MAX
-        {
-            a.remaining_count -= 1;
-            exhausted = a.remaining_count <= 0;
+    match template.target_type {
+        CubicTargetType::Target => {
+            action_to_current_target(world, owner_oid, active.caster_oid, &template)
         }
-        if exhausted {
-            remove_cubic(world, owner_oid, cubic_id);
-            return;
+        CubicTargetType::BySkill => {
+            action_to_target_by_skill(world, owner_oid, active.caster_oid, &template)
+        }
+        CubicTargetType::Heal => action_heal(world, owner_oid, active.caster_oid, &template),
+        CubicTargetType::Master => {
+            if let Some(skill) = choose_skill(world, &template) {
+                try_to_use_skill(
+                    world,
+                    owner_oid,
+                    active.caster_oid,
+                    owner_oid,
+                    &template,
+                    &skill,
+                );
+            }
         }
     }
 
-    schedule_action(world, owner_oid, cubic_id, template.delay.max(1) as u64);
+    let next = world.tick + (template.delay.max(1) as u64) * TICKS_PER_SECOND;
+    schedule_action(world, owner_oid, cubic_id, next.min(active.expires_at_tick));
 }
 
-/// Returns true when a skill actually fired.
-fn try_action(
+/// `Cubic.actionToCurrentTarget`: the chosen skill at whatever the owner has
+/// selected.
+fn action_to_current_target(
     world: &mut World,
     owner_oid: i32,
     caster_oid: i32,
     template: &CubicTemplate,
-) -> bool {
-    if template.target_type == CubicTargetType::Heal {
-        return action_heal(world, owner_oid, caster_oid, template);
+) {
+    let skill = choose_skill(world, template);
+    if let (Some(skill), Some(target)) = (skill, target::current(world, owner_oid)) {
+        try_to_use_skill(world, owner_oid, caster_oid, target, template, &skill);
     }
-    // `<hp type="GREATER" percent="33"/>` gates the *owner*: a badly wounded
-    // player's attack cubic stops firing.
-    if !hp_condition_ok(world, owner_oid, template.hp_condition) {
-        return false;
-    }
+}
 
+/// `Cubic.actionToTargetBySkill`: the nested skill's own `target` decides; a
+/// HEAL skill runs `actionHeal`, which walks the skills afresh.
+fn action_to_target_by_skill(
+    world: &mut World,
+    owner_oid: i32,
+    caster_oid: i32,
+    template: &CubicTemplate,
+) {
     let Some(skill) = choose_skill(world, template) else {
-        return false;
+        return;
     };
+    match skill.target_type.unwrap_or(CubicTargetType::Target) {
+        CubicTargetType::Master => {
+            try_to_use_skill(world, owner_oid, caster_oid, owner_oid, template, &skill);
+        }
+        CubicTargetType::Heal => action_heal(world, owner_oid, caster_oid, template),
+        // Java's switch has no BY_SKILL arm: such a skill does nothing.
+        CubicTargetType::BySkill => {}
+        CubicTargetType::Target => {
+            if let Some(target) = target::current(world, owner_oid) {
+                try_to_use_skill(world, owner_oid, caster_oid, target, template, &skill);
+            }
+        }
+    }
+}
 
-    let target = match template.target_type {
-        CubicTargetType::Master => Some(owner_oid),
-        // `BY_SKILL` defers to the nested skill's own target type; the only
-        // kinds this dist nests are TARGET, HEAL and MASTER. A HEAL skill runs
-        // `actionHeal`, which walks the skills afresh.
-        CubicTargetType::BySkill => match skill.target_type.unwrap_or(CubicTargetType::Target) {
-            CubicTargetType::Master => Some(owner_oid),
-            CubicTargetType::Heal => return action_heal(world, owner_oid, caster_oid, template),
-            _ => live_target(world, owner_oid),
-        },
-        CubicTargetType::Target | CubicTargetType::Heal => live_target(world, owner_oid),
+/// `Cubic.tryToUseSkill`. Unless the skill aims at the master, the target
+/// goes through `skill.getTarget(owner, target, false, false, false)`: an
+/// ENEMY skill needs a live target the owner may attack, so a cubic never
+/// strikes a friendly player or a Folk NPC the owner has selected. A door
+/// needs `canUseOnStaticObjects`; then the template's and the skill's
+/// conditions and the `successRate` roll.
+fn try_to_use_skill(
+    world: &mut World,
+    owner_oid: i32,
+    caster_oid: i32,
+    selected: i32,
+    template: &CubicTemplate,
+    cubic_skill: &CubicSkill,
+) {
+    let at_master = template.target_type == CubicTargetType::Master
+        || (template.target_type == CubicTargetType::BySkill
+            && cubic_skill.target_type == Some(CubicTargetType::Master));
+    let target = if at_master {
+        Some(selected)
+    } else {
+        skill_by_id(world, cubic_skill.skill_id, cubic_skill.skill_level).and_then(|skill| {
+            crate::game_loop::skills::cast::target::resolve_handler_target(
+                world,
+                owner_oid,
+                selected,
+                skill.target_type,
+                &skill,
+                false,
+            )
+        })
     };
-    let Some(target) = target else { return false };
-
-    if !in_range(world, owner_oid, target, template.range)
-        || !health_ok(world, target, template.health_percent)
-        || !skill_conditions_ok(world, owner_oid, target, &skill)
+    let Some(target) = target else {
+        return;
+    };
+    if !cubic_skill.can_use_on_static_objects
+        && world
+            .objects
+            .has_component::<crate::model::door::Door>(&target)
     {
-        return false;
+        return;
     }
-    // `Rnd.get(100) < successRate` — rolled after the skill is chosen, so it
-    // gates the cast, not the choice.
-    if world.roll(100) >= skill.success_rate {
-        return false;
+    if template_conditions_ok(world, owner_oid, target, template)
+        && skill_conditions_ok(world, owner_oid, target, cubic_skill)
+        && world.roll(100) < cubic_skill.success_rate
+    {
+        cast(world, owner_oid, caster_oid, target, cubic_skill);
     }
-
-    cast(world, owner_oid, caster_oid, target, &skill);
-    true
 }
 
 /// `Cubic.actionHeal`: one `triggerRate` roll walked over **every** skill, so
 /// a skill whose `successRate` roll fails hands over to the next one. Each
-/// tries the most wounded of the owner and the party that meets its own
-/// conditions — the Life Cubic's three heals cover the 60–90, 30–60 and 0–30 %
-/// bands at 13, 33 and 53 % — and heals with chance `1 − hp share`
+/// tries the most wounded of the owner, the party and their summons that meets
+/// the conditions — the Life Cubic's three heals cover the 60–90, 30–60 and
+/// 0–30 % bands at 13, 33 and 53 % — and heals with chance `1 − hp share`
 /// (`Rnd.nextDouble() > currentHp / maxHp`).
-fn action_heal(
-    world: &mut World,
-    owner_oid: i32,
-    caster_oid: i32,
-    template: &CubicTemplate,
-) -> bool {
+fn action_heal(world: &mut World, owner_oid: i32, caster_oid: i32, template: &CubicTemplate) {
     let roll = world.roll(100);
     let mut cumulative = 0;
     for skill in &template.skills {
@@ -382,45 +423,66 @@ fn action_heal(
         let Some(target) = heal_target(world, owner_oid, template, skill) else {
             continue;
         };
-        if world.roll_f64() > hp_percent(world, target) / 100.0 {
+        let share = crate::game_loop::helpers::hp_fraction(world, target).unwrap_or(0.0);
+        if world.roll_f64() > share {
             cast(world, owner_oid, caster_oid, target, skill);
-            return true;
         }
-        return false;
+        return;
     }
-    false
+}
+
+/// `CubicTemplate.validateConditions`: the template's `<conditions>`, each
+/// read against the target.
+fn template_conditions_ok(
+    world: &World,
+    owner_oid: i32,
+    target: i32,
+    template: &CubicTemplate,
+) -> bool {
+    conditions_ok(
+        world,
+        owner_oid,
+        target,
+        template.hp_condition,
+        template.range,
+        template.health_percent,
+    )
 }
 
 /// `CubicSkill.validateConditions`: `targetDebuff` wants a debuffed target,
 /// then the skill's own conditions, read as the template's are.
 fn skill_conditions_ok(world: &World, owner_oid: i32, target: i32, skill: &CubicSkill) -> bool {
     !(skill.target_debuff && !crate::game_loop::skills::instant::has_debuff(world, target))
-        && hp_condition_ok(world, owner_oid, skill.hp_condition)
-        && in_range(world, owner_oid, target, skill.range)
-        && health_ok(world, target, skill.health_percent)
+        && conditions_ok(
+            world,
+            owner_oid,
+            target,
+            skill.hp_condition,
+            skill.range,
+            skill.health_percent,
+        )
 }
 
-fn hp_condition_ok(
+/// The three `ICubicCondition`s. `HpCondition` and `HealthCondition` read the
+/// **target**'s `getCurrentHpPercent()` (an int); `RangeCondition` is the
+/// owner's 2D distance to it.
+fn conditions_ok(
     world: &World,
-    oid: i32,
-    cond: Option<crate::data::cubic_data::HpCondition>,
+    owner_oid: i32,
+    target: i32,
+    hp: Option<crate::data::cubic_data::HpCondition>,
+    range: Option<i32>,
+    health: Option<(i32, i32)>,
 ) -> bool {
-    cond.is_none_or(|c| {
-        let pct = hp_percent(world, oid);
+    let pct = crate::game_loop::helpers::current_hp_percent(world, target);
+    hp.is_none_or(|c| {
         if c.greater {
-            pct > c.percent as f64
+            pct > c.percent
         } else {
-            pct < c.percent as f64
+            pct < c.percent
         }
-    })
-}
-
-/// `HealthCondition`: the target's HP share strictly between the bounds.
-fn health_ok(world: &World, target: i32, band: Option<(i32, i32)>) -> bool {
-    band.is_none_or(|(min, max)| {
-        let pct = hp_percent(world, target);
-        pct > min as f64 && pct < max as f64
-    })
+    }) && range.is_none_or(|range| within_2d(world, owner_oid, target, range as f64))
+        && health.is_none_or(|(min, max)| pct > min && pct < max)
 }
 
 /// `Cubic.chooseSkill` — cumulative `triggerRate` weights over a single
@@ -438,86 +500,63 @@ fn choose_skill(world: &mut World, template: &CubicTemplate) -> Option<CubicSkil
     None
 }
 
-/// The owner's target, but only while it is still alive.
+/// `Cubic.actionHeal`'s candidates. In a party: every live creature of that
+/// party within `ALT_PARTY_RANGE` (the members and their summons, whose
+/// `getParty()` is their owner's); alone: the owner's servitors and pet,
+/// wherever they are. The owner joins last, and the most wounded by
+/// `getCurrentHpPercent()` that passes the template's and the skill's
+/// conditions wins, the first on a tie.
 ///
-/// Deliberately **not** [`target::current`], which answers the
-/// raw selection: a cubic that fires at a corpse wastes its cast and its reuse.
-/// The name says `live_` so the next reader does not "collapse" it into the
-/// plain resolver the way the identical-looking copies elsewhere were.
-fn live_target(world: &World, owner_oid: i32) -> Option<i32> {
-    let target = target::current(world, owner_oid)?;
-    // A dead target is not worth a cast.
-    if is_dead(world, target) {
-        return None;
-    }
-    Some(target)
-}
-
-/// `Cubic.actionHeal`'s candidates — the most wounded of the owner and their
-/// party that pass the template's and the skill's conditions, skipping the
-/// dead ("Life Cubic should not try to heal dead targets").
+/// Java sorts the dead in too and then heals nobody when one of them comes
+/// out lowest ("Life Cubic should not try to heal dead targets"), so a
+/// fallen member would starve the living; the dead are skipped here (J,
+/// fixed).
 fn heal_target(
     world: &World,
     owner_oid: i32,
     template: &CubicTemplate,
     skill: &CubicSkill,
 ) -> Option<i32> {
-    let mut candidates = vec![owner_oid];
+    let mut candidates = Vec::new();
     if let Some(crate::model::components::social::PartyRef(pid)) = world
         .objects
         .get_component::<crate::model::components::social::PartyRef>(&owner_oid)
         .copied()
         && let Some(party) = world.parties.get(&pid)
     {
-        candidates.extend(party.members.iter().copied().filter(|m| *m != owner_oid));
+        let range = f64::from(world.cfg.character.alt_party_range);
+        for &member in &party.members {
+            if member != owner_oid {
+                candidates.push(member);
+            }
+            candidates.extend(crate::game_loop::servitor::summons_of(world, member));
+        }
+        candidates.retain(|&oid| within_3d(world, owner_oid, oid, range));
+    } else {
+        candidates.extend(crate::game_loop::servitor::summons_of(world, owner_oid));
     }
+    candidates.push(owner_oid);
     candidates
         .into_iter()
+        .filter(|oid| !is_dead(world, *oid))
         .filter(|oid| {
-            world
-                .objects
-                .get_component::<Vitals>(oid)
-                .is_some_and(|v| !v.dead)
-        })
-        .filter(|oid| in_heal_range(world, owner_oid, *oid))
-        .filter(|oid| {
-            hp_condition_ok(world, owner_oid, template.hp_condition)
-                && in_range(world, owner_oid, *oid, template.range)
-                && health_ok(world, *oid, template.health_percent)
+            template_conditions_ok(world, owner_oid, *oid, template)
                 && skill_conditions_ok(world, owner_oid, *oid, skill)
         })
-        .min_by(|a, b| hp_percent(world, *a).total_cmp(&hp_percent(world, *b)))
+        .min_by_key(|oid| crate::game_loop::helpers::current_hp_percent(world, *oid))
 }
 
-/// `0.0` when the answer is unavailable — the opposite default to
-/// `npc_cast::hp_percent`, and deliberately so: this one picks the *most hurt*
-/// ally to heal, and an unreadable candidate must not win that comparison by
-/// looking healthy.
-fn hp_percent(world: &World, oid: i32) -> f64 {
-    crate::game_loop::helpers::hp_fraction(world, oid).map_or(0.0, |f| f * 100.0)
-}
-
-fn in_range(world: &World, owner_oid: i32, target: i32, range: Option<i32>) -> bool {
-    range.is_none_or(|range| within_3d(world, owner_oid, target, range as f64))
-}
-
-/// Java heals within `Config.ALT_PARTY_RANGE`.
-const PARTY_RANGE: f64 = 1500.0;
-
-fn in_heal_range(world: &World, owner_oid: i32, target: i32) -> bool {
-    if owner_oid == target {
-        return true;
-    }
-    within_3d(world, owner_oid, target, PARTY_RANGE)
-}
-
-/// `Cubic.activateCubicSkill` — the cast animation is broadcast **from the
-/// owner**, since the cubic has no object id of its own, and the effects are
-/// applied with the owner as caster.
+/// `Cubic.activateCubicSkill` — nothing while the owner holds a reuse for the
+/// skill; otherwise the cast animation is broadcast **from the owner**, since
+/// the cubic has no object id of its own, the effects land with the cubic as
+/// caster, and the owner takes the skill's reuse (`addTimeStamp`).
 fn cast(world: &mut World, owner_oid: i32, caster_oid: i32, target: i32, cubic_skill: &CubicSkill) {
     let Some(skill) = skill_by_id(world, cubic_skill.skill_id, cubic_skill.skill_level) else {
         return;
     };
+    if crate::game_loop::skills::cast::has_skill_reuse(world, owner_oid, &skill) {
+        return;
+    }
     let target_pos = maybe_position(world, target);
     if let (Some(caster), Some(pos), Some(tp)) = (
         world
@@ -552,6 +591,10 @@ fn cast(world: &mut World, owner_oid: i32, caster_oid: i32, target: i32, cubic_s
     // `skill.activateSkill(this, target)` — **the cubic** is the caster, so the
     // damage scales off the template's power, not the owner's m.atk.
     crate::game_loop::skills::effects::apply_skill_effects(world, caster_oid, target, &skill);
+    // A zero reuse stamps nothing Java's `hasSkillReuse` would ever see.
+    if skill.reuse_delay > 0 {
+        crate::game_loop::skills::cast::add_time_stamp(world, owner_oid, &skill, skill.reuse_delay);
+    }
 }
 
 fn broadcast_cubic_change(world: &mut World, owner_oid: i32) {

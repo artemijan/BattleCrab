@@ -571,28 +571,7 @@ fn sweep_sorted_by_hp(
     // `Comparator.comparingInt(Creature::getCurrentHpPercent)` — a stable sort
     // on `(int) ((currentHp * 100) / maxHp)`, multiplied before dividing. A
     // door keeps its HP on the `Door` itself.
-    out.sort_by_key(|&oid| {
-        if let Some(door) = world
-            .objects
-            .get_component::<crate::model::door::Door>(&oid)
-        {
-            let max = world
-                .data
-                .door_data
-                .get(door.door_id)
-                .map_or(0, |t| t.hp_max);
-            return if max > 0 {
-                (door.current_hp as f64 * 100.0 / max as f64) as i32
-            } else {
-                0
-            };
-        }
-        world
-            .objects
-            .get_component::<crate::model::components::stats::Vitals>(&oid)
-            .filter(|v| v.max_hp > 0)
-            .map_or(0, |v| (v.cur_hp * 100.0 / v.max_hp as f64) as i32)
-    });
+    out.sort_by_key(|&oid| crate::game_loop::helpers::current_hp_percent(world, oid));
     out
 }
 

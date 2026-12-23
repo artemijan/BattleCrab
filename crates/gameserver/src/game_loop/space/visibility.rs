@@ -93,7 +93,41 @@ pub(crate) fn char_info_bytes(
     player_id: i32,
     gm_see_invis: bool,
 ) -> Option<bytes::Bytes> {
-    let v = crate::model::PlayerView::of_world(world, player_id)?;
+    char_info_bytes_for(world, player_id, gm_see_invis, None)
+}
+
+/// `CharInfo(Decoy)`: `this(decoy.asPlayer())`, then the decoy's object id,
+/// position and heading in place of the owner's. The owner's boat seat is
+/// not carried over (Java keeps the vehicle id on a decoy standing on land;
+/// J, fixed).
+pub(crate) fn char_info_bytes_shown_as(
+    world: &World,
+    player_id: i32,
+    shown_oid: i32,
+    shown_pos: crate::model::components::space::Position,
+) -> Option<bytes::Bytes> {
+    char_info_bytes_for(world, player_id, false, Some((shown_oid, shown_pos)))
+}
+
+fn char_info_bytes_for(
+    world: &World,
+    player_id: i32,
+    gm_see_invis: bool,
+    shown_as: Option<(i32, crate::model::components::space::Position)>,
+) -> Option<bytes::Bytes> {
+    let shown_player;
+    let shown_pos;
+    let mut v = crate::model::PlayerView::of_world(world, player_id)?;
+    if let Some((oid, pos)) = shown_as {
+        shown_player = crate::model::Player {
+            object_id: oid,
+            ..v.p.clone()
+        };
+        shown_pos = pos;
+        v.p = &shown_player;
+        v.pos = &shown_pos;
+        v.vehicle = None;
+    }
     let cubics = world
         .objects
         .get_component::<crate::game_loop::skills::cubic::Cubics>(&player_id)
@@ -254,6 +288,10 @@ fn send_npc_info(world: &World, session: &ClientSession, npc_id: i32, viewer: i3
 /// One `NpcInfo` payload as refcountable `Bytes` — build once, send to any
 /// number of observers.
 pub(crate) fn npc_info_bytes(world: &World, npc_id: i32) -> Option<bytes::Bytes> {
+    // `Decoy.sendInfo`: the owner's `CharInfo` in its place.
+    if crate::game_loop::npc::decoy::owner_of(world, npc_id).is_some() {
+        return crate::game_loop::npc::decoy::char_info_bytes(world, npc_id);
+    }
     let v = crate::model::npc::NpcView::of(&world.objects, npc_id)?;
     let t = v.npc.template(world)?;
     let visuals = crate::game_loop::abnormal::visual_effects(world, npc_id);

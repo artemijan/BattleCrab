@@ -2111,12 +2111,15 @@ fn validate_position_moves_the_last_server_position_up_to_a_shut_door() {
     assert_eq!(last(&world), (900, 0, 0), "not across the door");
 }
 
-/// A flying form flies: the Aura Bird's rider is `isFlying`.
+/// A flying form flies: the Aura Bird's rider is `isFlying`. (Only in
+/// Gracia: `Creature.transform` refuses a flying form east of
+/// `GRACIA_MAX_X`.)
 #[test]
 fn a_flying_transform_flies() {
     let (mut world, ..) = test_world();
     world.data.transforms = crate::data::TransformData::load_from(crate::data::DIST_GAME);
     let _rx = runner(&mut world);
+    crate::game_loop::space::position::set_position(&mut world, 4001, (-170_000, 0, 0));
     crate::game_loop::admin::transforms::apply_transform_state(&mut world, 4001, 8, false);
     assert!(
         world

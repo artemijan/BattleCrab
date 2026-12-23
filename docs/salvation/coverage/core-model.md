@@ -287,12 +287,12 @@ folded into one row that names every file. Paths are relative to `model/`.
 | `actor/instance/CommissionManager.java` | 60 | partial | game_loop/commerce/commission.rs | parity-audit-2026-12-23-round4-auction §1; isAutoAttackable not reached |
 | `actor/instance/ControlTower.java` | 100 | audited | game_loop/siege/battlefield.rs | parity-audit-2026-12-23-round3 §4.2 and Compared (tower count, doDie) |
 | `actor/instance/ControllableAirShip.java` | 349 | ported, not audited | game_loop/space/clan_airships.rs |  |
-| `actor/instance/Decoy.java` | 288 | ported, not audited | game_loop/skills/effects/summoning.rs |  |
+| `actor/instance/Decoy.java` | 288 | audited | game_loop/npc/decoy.rs, game_loop/skills/effects/summoning.rs | parity-audit-2026-12-23-round13-skill-objects §3 (was spawned as a plain NPC; now the decoy with its skill/hate tasks, life, CharInfo, isAutoAttackable) |
 | `actor/instance/Defender.java` | 243 | ported, not audited | game_loop/siege/ (guards) | parity-audit-2026-12-23-round3 compared guard spawning, not Defender's AI hooks |
 | `actor/instance/Door.java` | 727 | ported, not audited | game_loop/npc/doors.rs |  |
 | `actor/instance/Doorman.java` | 172 | ported, not audited | game_loop/fort/console.rs |  |
-| `actor/instance/Doppelganger.java` | 260 | ported, not audited | game_loop/npc/doppelganger.rs |  |
-| `actor/instance/EffectPoint.java` | 158 | ported, not audited | game_loop/skills/effect_point.rs |  |
+| `actor/instance/Doppelganger.java` | 260 | audited | game_loop/npc/doppelganger.rs | parity-audit-2026-12-23-round13-skill-objects §3. Left: pvp flag and team copied at spawn, the 3-arg reduceCurrentHp message |
+| `actor/instance/EffectPoint.java` | 158 | audited | game_loop/skills/effect_point.rs | parity-audit-2026-12-23-round13-skill-objects §2 (onAction/onActionShift ActionFailed) |
 | `actor/instance/EventMonster.java` | 62 | ported, not audited | game_loop/npc/mod.rs |  |
 | `actor/instance/FeedableBeast.java` | 39 | n/a |  | empty marker class |
 | `actor/instance/Fence.java` | 176 | ported, not audited | game_loop/space/fences.rs |  |
@@ -324,7 +324,7 @@ folded into one row that names every file. Paths are relative to `model/`.
 | `actor/instance/TamedBeast.java` | 604 | ported, not audited | game_loop/servitor/tamed_beast.rs | parity-audit-2026-12-22-round2 Not reached |
 | `actor/instance/Teleporter.java` | 251 | audited | game_loop/npc/teleporter.rs | parity-audit-2026-12-22 §C Gatekeepers + parity-checked (routing, fees, noble gate, quest recommendations) |
 | `actor/instance/TerrainObject.java` | 55 | ported, not audited | game_loop/npc/mod.rs |  |
-| `actor/instance/Trap.java` | 389 | ported, not audited | game_loop/skills/trap.rs |  |
+| `actor/instance/Trap.java` | 389 | audited | game_loop/skills/trap.rs | parity-audit-2026-12-23-round13-skill-objects §2. Left: Olympiad visibility by side |
 | `actor/instance/UCHelper.java` | 94 | ported, not audited | game_loop/events/underground_coliseum.rs |  |
 | `actor/instance/UCManager.java` | 286 | ported, not audited | game_loop/events/underground_coliseum.rs |  |
 | `actor/instance/UCTower.java` | 91 | ported, not audited | game_loop/events/underground_coliseum.rs |  |
@@ -397,9 +397,9 @@ folded into one row that names every file. Paths are relative to `model/`.
 
 | Java path | lines | status | port location | audit ref / note |
 |---|---:|---|---|---|
-| `actor/tasks/npc/trap/TrapTask.java` | 75 | ported, not audited | game_loop/skills/trap.rs |  |
-| `actor/tasks/npc/trap/TrapTriggerTask.java` | 48 | ported, not audited | scheduler.rs |  |
-| `actor/tasks/npc/trap/TrapUnsummonTask.java` | 39 | ported, not audited | scheduler.rs |  |
+| `actor/tasks/npc/trap/TrapTask.java` | 75 | audited | game_loop/skills/trap.rs | parity-audit-2026-12-23-round13-skill-objects §2 |
+| `actor/tasks/npc/trap/TrapTriggerTask.java` | 48 | audited | scheduler.rs | parity-audit-2026-12-23-round13-skill-objects §2 |
+| `actor/tasks/npc/trap/TrapUnsummonTask.java` | 39 | audited | scheduler.rs | parity-audit-2026-12-23-round13-skill-objects §2 |
 
 ### `actor/tasks/npc/walker`
 
@@ -421,8 +421,8 @@ folded into one row that names every file. Paths are relative to `model/`.
 | `actor/tasks/player/RecoBonusTaskEnd.java` | 43 | n/a |  | no caller in Java (dead code) |
 | `actor/tasks/player/RecoGiveTask.java` | 58 | ported, not audited | game_loop/character/reco.rs |  |
 | `actor/tasks/player/RentPetTask.java` | 42 | n/a |  | startRentPet has no caller in Java (dead code) |
-| `actor/tasks/player/ResetChargesTask.java` | 42 | ported, not audited | game_loop/skills/effects/mod.rs |  |
-| `actor/tasks/player/ResetSoulsTask.java` | 42 | ported, not audited | game_loop/skills/effects/souls.rs |  |
+| `actor/tasks/player/ResetChargesTask.java` | 42 | audited | game_loop/skills/effects/mod.rs | parity-audit-2026-12-23-round13-skill-objects §5 |
+| `actor/tasks/player/ResetSoulsTask.java` | 42 | audited | game_loop/skills/effects/souls.rs | parity-audit-2026-12-23-round13-skill-objects §5 |
 | `actor/tasks/player/SitDownTask.java` | 43 | audited | game_loop/character/sit_stand.rs | parity-checked (sit/stand 2.5 s guard) |
 | `actor/tasks/player/StandUpTask.java` | 48 | audited | game_loop/character/sit_stand.rs | parity-checked (sit/stand 2.5 s guard) |
 | `actor/tasks/player/TeleportTask.java` | 44 | ported, not audited | game_loop/moderation/punishment.rs |  |
@@ -435,7 +435,7 @@ folded into one row that names every file. Paths are relative to `model/`.
 | Java path | lines | status | port location | audit ref / note |
 |---|---:|---|---|---|
 | `actor/templates/CreatureTemplate.java` | 611 | ported, not audited | data/npc_data.rs, data/player_template.rs |  |
-| `actor/templates/CubicTemplate.java` | 149 | ported, not audited | data/cubic_data.rs, game_loop/skills/cubic.rs |  |
+| `actor/templates/CubicTemplate.java` | 149 | audited | data/cubic_data.rs, game_loop/skills/cubic.rs | parity-audit-2026-12-23-round13-skill-objects §1 |
 | `actor/templates/DoorTemplate.java` | 248 | n/a | data/door_data.rs | data holder |
 | `actor/templates/NpcTemplate.java` | 1401 | partial | data/npc_data.rs | calculateDrops matches (parity-checked, drop_parity_tests). Rest of the template (AI params, skills, shots, clan, lucky) not compared |
 | `actor/templates/PlayerTemplate.java` | 230 | ported, not audited | data/player_template.rs |  |
@@ -446,9 +446,9 @@ folded into one row that names every file. Paths are relative to `model/`.
 |---|---:|---|---|---|
 | `actor/transform/AdditionalItemHolder.java` | 38 | n/a | data/transform_data.rs | data holder / enum |
 | `actor/transform/AdditionalSkillHolder.java` | 38 | n/a | data/transform_data.rs | data holder / enum |
-| `actor/transform/Transform.java` | 508 | ported, not audited | data/transform_data.rs | PLAN S6 (transforms, F273) |
+| `actor/transform/Transform.java` | 508 | audited | data/transform_data.rs, game_loop/admin/transforms.rs | parity-audit-2026-12-23-round13-skill-objects §4. Left: NPC transforms (no NPC transforms on the port) |
 | `actor/transform/TransformLevelData.java` | 70 | n/a | data/transform_data.rs | data holder / enum |
-| `actor/transform/TransformTemplate.java` | 339 | ported, not audited | data/transform_data.rs |  |
+| `actor/transform/TransformTemplate.java` | 339 | audited | data/transform_data.rs | parity-audit-2026-12-23-round13-skill-objects §4 |
 | `actor/transform/TransformType.java` | 31 | n/a | data/transform_data.rs | data holder / enum |
 
 ### `alchemy`
@@ -607,8 +607,8 @@ folded into one row that names every file. Paths are relative to `model/`.
 
 | Java path | lines | status | port location | audit ref / note |
 |---|---:|---|---|---|
-| `cubic/Cubic.java` | 527 | ported, not audited | game_loop/skills/cubic.rs |  |
-| `cubic/CubicSkill.java` | 110 | ported, not audited | game_loop/skills/cubic.rs, data/cubic_data.rs |  |
+| `cubic/Cubic.java` | 527 | audited | game_loop/skills/cubic.rs | parity-audit-2026-12-23-round13-skill-objects §1. Left: MagicSkillUse broadcast from the owner |
+| `cubic/CubicSkill.java` | 110 | audited | game_loop/skills/cubic.rs, data/cubic_data.rs | parity-audit-2026-12-23-round13-skill-objects §1 |
 | `cubic/CubicTargetType.java` | 28 | n/a | data/cubic_data.rs | plain enum |
 | `cubic/ICubicConditionHolder.java` | 31 | n/a |  | interface |
 
@@ -616,10 +616,10 @@ folded into one row that names every file. Paths are relative to `model/`.
 
 | Java path | lines | status | port location | audit ref / note |
 |---|---:|---|---|---|
-| `cubic/conditions/HealthCondition.java` | 54 | ported, not audited | data/cubic_data.rs, game_loop/skills/cubic.rs |  |
-| `cubic/conditions/HpCondition.java` | 70 | ported, not audited | data/cubic_data.rs, game_loop/skills/cubic.rs |  |
+| `cubic/conditions/HealthCondition.java` | 54 | audited | data/cubic_data.rs, game_loop/skills/cubic.rs | parity-audit-2026-12-23-round13-skill-objects §1 |
+| `cubic/conditions/HpCondition.java` | 70 | audited | data/cubic_data.rs, game_loop/skills/cubic.rs | parity-audit-2026-12-23-round13-skill-objects §1 (read the owner, Java reads the target) |
 | `cubic/conditions/ICubicCondition.java` | 29 | n/a |  | interface |
-| `cubic/conditions/RangeCondition.java` | 40 | ported, not audited | data/cubic_data.rs, game_loop/skills/cubic.rs |  |
+| `cubic/conditions/RangeCondition.java` | 40 | audited | data/cubic_data.rs, game_loop/skills/cubic.rs | parity-audit-2026-12-23-round13-skill-objects §1 |
 
 ### `effects`
 
@@ -1090,8 +1090,8 @@ folded into one row that names every file. Paths are relative to `model/`.
 
 | Java path | lines | status | port location | audit ref / note |
 |---|---:|---|---|---|
-| `skill/AbnormalType.java` | 622 | ported, not audited | model/skill/abnormal.rs | abnormal list |
-| `skill/AbnormalVisualEffect.java` | 297 | ported, not audited | model/skill/abnormal.rs |  |
+| `skill/AbnormalType.java` | 622 | audited | model/skill/abnormal.rs | abnormal list; parity-audit-2026-12-23-round13-skill-objects §5 (ids identical) |
+| `skill/AbnormalVisualEffect.java` | 297 | audited | model/skill/abnormal.rs | parity-audit-2026-12-23-round13-skill-objects §5 (ids identical) |
 | `skill/BuffFinishTask.java` | 99 | audited | game_loop/skills/effects/ticks.rs, game_loop/tasks.rs | audited, round 9 (parity-audit-2026-12-23-round9-skill-runtime §4) |
 | `skill/BuffInfo.java` | 478 | audited | model/skill/active_buff.rs, game_loop/skills/effects/ticks.rs | audited, round 9 (parity-audit-2026-12-23-round9-skill-runtime §4); left: un-parking a buff restored at login says "felt" (4.4) |
 | `skill/CommonSkill.java` | 95 | n/a | game_loop/skills/expertise.rs | id list / enum / interface |
@@ -1105,7 +1105,7 @@ folded into one row that names every file. Paths are relative to `model/`.
 | `skill/SkillChannelized.java` | 77 | audited | game_loop/skills/cast/channeling.rs | audited, round 9 (parity-audit-2026-12-23-round9-skill-runtime §5) |
 | `skill/SkillChannelizer.java` | 243 | audited | game_loop/skills/cast/channeling.rs | audited, round 9 (parity-audit-2026-12-23-round9-skill-runtime §5) |
 | `skill/SkillConditionScope.java` | 55 | n/a | model/skill/mod.rs | id list / enum / interface |
-| `skill/SkillOperateType.java` | 283 | ported, not audited | data/skill_data/build/mod.rs |  |
+| `skill/SkillOperateType.java` | 283 | audited | data/skill_data/build/mod.rs | parity-audit-2026-12-23-round13-skill-objects §5 |
 | `skill/TriggerCastInfo.java` | 71 | audited | game_loop/skills/cast/trigger.rs | audited, round 9 (parity-audit-2026-12-23-round9-skill-runtime Compared) |
 
 ### `skill/enums`
@@ -1134,7 +1134,7 @@ folded into one row that names every file. Paths are relative to `model/`.
 |---|---:|---|---|---|
 | `skill/holders/AttachSkillHolder.java` | 50 | n/a |  | data holder |
 | `skill/holders/SkillHolder.java` | 115 | n/a | scripts/q00421_little_wings_big_adventure.rs | data holder |
-| `skill/holders/SkillLearn.java` | 282 | ported, not audited | data/skill_tree.rs | learn checks compared in parity-audit-2026-12-22-round2 §1 through the handlers |
+| `skill/holders/SkillLearn.java` | 282 | audited | data/skill_tree.rs | learn checks compared in parity-audit-2026-12-22-round2 §1 through the handlers; parity-audit-2026-12-23-round13-skill-objects §5 (column) |
 | `skill/holders/SkillUseHolder.java` | 53 | n/a | model/components/combat.rs | data holder |
 | `skill/holders/TemplateChanceHolder.java` | 51 | n/a |  | data holder |
 

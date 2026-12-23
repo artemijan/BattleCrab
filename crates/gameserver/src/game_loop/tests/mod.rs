@@ -302,6 +302,7 @@ mod round12_geo_tests;
 mod round12_items_a_tests;
 mod round12_items_b_tests;
 mod round12_summon_effect_tests;
+mod round13_skill_objects_tests;
 mod round7_area_scripts_tests;
 mod rune_tests;
 mod sailren_tests;

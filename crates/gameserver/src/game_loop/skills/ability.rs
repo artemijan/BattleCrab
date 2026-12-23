@@ -299,7 +299,8 @@ pub(crate) fn handle_request_acquire_ability_list(world: &mut World, client_id: 
         }
         to_learn.push(learn);
     }
-    // Tree, then row, then column (which Java reads from `row`).
+    // Tree, then row, then column (Java reads the column from `row`; J,
+    // fixed in `skill_tree::new_learn`).
     to_learn.sort_by_key(|l| (l.tree_id, l.row, l.column));
 
     for learn in to_learn {
