@@ -431,6 +431,49 @@ fn each_equip_spends_one_point_and_taking_it_off_spends_none() {
     );
 }
 
+/// Round 12, J, fixed: Java's beat calls `decreaseMana(item.isEquipped())`,
+/// so a weapon taken off inside the 60 s window keeps `_consumingMana` set for
+/// good, and once worn again it never drains on the clock. The beat now clears
+/// the flag either way, so the next equip arms a fresh beat.
+#[test]
+fn a_shadow_weapon_taken_off_inside_the_beat_window_drains_again_once_worn() {
+    let ticks = crate::game_loop::items::item_mana::MANA_CONSUMPTION_TICKS;
+    let (mut world, _db_rx) = shadow_test_world();
+    let mut rx = ingame_player(&mut world, 1, PLAYER_OID, 0, 0, 0);
+    drain(&mut rx);
+    let item_oid = equip_shadow_weapon(&mut world, &mut rx);
+
+    // Off half-way through the first beat; the beat still lands and spends
+    // its point, as Java's does.
+    advance_world(&mut world, ticks / 2);
+    items::use_equipable_item(&mut world, 1, PLAYER_OID, item_oid);
+    advance_world(&mut world, ticks / 2);
+    drain(&mut rx);
+    assert_eq!(
+        mana_of(&world, PLAYER_OID, SHADOW_TWO_HANDED_SWORD),
+        Some(88),
+        "the beat in flight spent its point"
+    );
+    assert!(
+        !world.item_mana_consuming.contains_key(&item_oid),
+        "and released the flag although the weapon is off"
+    );
+
+    // Back on: one point, and a new beat drains the next minute.
+    items::use_equipable_item(&mut world, 1, PLAYER_OID, item_oid);
+    drain(&mut rx);
+    assert_eq!(
+        mana_of(&world, PLAYER_OID, SHADOW_TWO_HANDED_SWORD),
+        Some(87)
+    );
+    advance_world(&mut world, ticks);
+    assert_eq!(
+        mana_of(&world, PLAYER_OID, SHADOW_TWO_HANDED_SWORD),
+        Some(86),
+        "the clock runs again while it is worn"
+    );
+}
+
 /// `finish_equip_change` is the shared tail of far more than the equip click —
 /// an enchant refreshing a worn item's glow, an augment re-applying its
 /// options, `//mount` stripping a weapon all end there. Java charges mana in

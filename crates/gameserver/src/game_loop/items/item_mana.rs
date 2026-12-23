@@ -15,18 +15,18 @@
 //! Java arms one `ThreadPool` entry per item, 60 s out, and re-arms it from
 //! inside `decreaseMana`; `_consumingMana` is the "already queued" flag that
 //! keeps `scheduleConsumeManaTask` idempotent. Here the entry is a
-//! [`ScheduledTask::ItemManaTick`] and the flag is `world.item_mana_consuming`,
-//! but the state machine is the same one, including its quirk:
+//! [`ScheduledTask::ItemManaTick`] and the flag is `world.item_mana_consuming`.
 //!
-//! `ItemManaTaskManager.run` calls `decreaseMana(item.isEquipped())` — the
-//! *reset* argument. Worn → the flag clears and the item re-arms. Taken off
-//! before the beat lands → the point is still spent, the flag stays set, and
-//! nothing re-arms it. Since nothing ever clears the flag again, an unequipped
-//! shadow item stops draining **for the rest of its life** — re-equipping it
-//! burns exactly one more point (the `decreaseMana(false)` on equip) and then
-//! goes quiet. That is upstream behaviour, not a porting slip; it is reproduced
-//! here deliberately so a shadow weapon lasts exactly as long as it does on the
-//! Java server.
+//! `ItemManaTaskManager.run` calls `decreaseMana(item.isEquipped())`, passing
+//! the worn state as the *reset* argument. Worn, the flag clears and the item
+//! re-arms. Taken off before the beat lands, the point is still spent but the
+//! flag stays set, and nothing in Java ever clears it again: the item never
+//! re-arms, so after one unequip inside a beat window a shadow item burns one
+//! point per equip and is otherwise permanent. J, fixed (round 12): the beat
+//! always clears the flag, since the beat it stood for has run. A worn item
+//! re-arms as before; an unworn one stays quiet until the next equip arms it.
+//! The point the beat spends on an item taken off inside the window is kept,
+//! as Java spends it.
 //!
 //! ## Who spends a point
 //!
@@ -114,9 +114,9 @@ pub(crate) fn on_player_leave_world(world: &mut World, player_oid: i32) {
 }
 
 /// `ItemManaTaskManager.run`'s per-entry body. The map entry is consumed
-/// either way (Java's `iterator.remove()`), but the `_consumingMana` flag is
-/// only cleared by `decrease_mana` when the item is still worn — see the
-/// module note.
+/// either way (Java's `iterator.remove()`), and the `_consumingMana` flag is
+/// cleared whether or not the item is still worn (J, fixed — see the module
+/// note).
 pub(crate) fn on_mana_tick(world: &mut World, player_oid: i32, item_oid: i32) {
     // A beat left over from a previous session (the player logged out and back
     // in inside the 60 s window) is not this session's beat — see the module
@@ -131,8 +131,9 @@ pub(crate) fn on_mana_tick(world: &mut World, player_oid: i32, item_oid: i32) {
     if offline || helpers::client_for_player(world, player_oid).is_none() {
         return;
     }
-    let equipped = is_equipped(world, player_oid, item_oid);
-    decrease_mana(world, player_oid, item_oid, equipped, 1);
+    // Java passes `item.isEquipped()` as the reset flag, which strands the
+    // flag on an item taken off inside the window.
+    decrease_mana(world, player_oid, item_oid, true, 1);
 }
 
 fn is_equipped(world: &World, player_oid: i32, item_oid: i32) -> bool {

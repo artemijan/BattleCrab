@@ -950,6 +950,41 @@ fn herbs_decay_even_with_the_ordinary_destroyer_off() {
     );
 }
 
+/// Round 12: `Player.dropItem`'s gate has no herb arm. It wants
+/// `AutoDestroyDroppedItemAfter > 0` and `DestroyPlayerDroppedItem` for every
+/// item, herbs included; only the delay `ItemsAutoDestroyTaskManager.run`
+/// then picks is the herb one.
+#[test]
+fn a_player_dropped_herb_follows_the_player_gate() {
+    use crate::game_loop::items::ground_items::{DropSource, spawn_ground_item};
+    use crate::model::components::commerce::GroundItem;
+
+    let (mut world, ..) = admin_world();
+    world.data.item_data = dist::items_owned();
+    world.cfg.general.destroy_dropped_player_item = true;
+    world.cfg.general.herb_auto_destroy_time = 60;
+    world.cfg.general.autodestroy_item_after = 0;
+    world.id_pool = 0x4000_0000..0x4000_0100;
+    let _rx = ingame_player_access(&mut world, 1, 9300, 0);
+
+    let kept = spawn_ground_item(&mut world, 8600, 1, 0, 100, 200, 0, 0, DropSource::Player);
+    world.tick += 60 * 10 + 1;
+    apply_due_tasks(&mut world);
+    assert!(
+        world.objects.has_component::<GroundItem>(&kept),
+        "with the ordinary destroyer off a player's herb is never scheduled"
+    );
+
+    world.cfg.general.autodestroy_item_after = 600;
+    let swept = spawn_ground_item(&mut world, 8600, 1, 0, 100, 200, 0, 0, DropSource::Player);
+    world.tick += 60 * 10 + 1;
+    apply_due_tasks(&mut world);
+    assert!(
+        !world.objects.has_component::<GroundItem>(&swept),
+        "once scheduled it goes on the 60 s herb delay, not the 600 s one"
+    );
+}
+
 /// Round 8: an item's own `auto_destroy_time` comes first in
 /// `ItemsAutoDestroyTaskManager.run` — ahead of the herb and ordinary delays.
 /// The config gate still decides whether it is scheduled at all.

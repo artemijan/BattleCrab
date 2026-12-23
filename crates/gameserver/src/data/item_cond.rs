@@ -589,6 +589,77 @@ mod tests {
         );
     }
 
+    /// Round 12: the census above counts what the parser *kept*, so an element
+    /// or attribute it silently drops would never show. This reads every
+    /// `<conditions>` block of the shipped XML straight off the file, without
+    /// the parser, and fails on anything the port does not build: an element
+    /// outside `and`/`or`/`not`/`player`/`target` (Java's `using` and `game`
+    /// arms, which no item uses), or a `<player>`/`<target>` attribute that
+    /// does not parse to a condition on its own (one of the ~80 attribute arms
+    /// of `parsePlayerCondition`/`parseTargetCondition` the port leaves out
+    /// because no item uses them).
+    #[test]
+    fn every_condition_element_and_attribute_on_the_dist_is_parsed() {
+        use quick_xml::events::Event;
+        let dir = format!(
+            "{}{}",
+            crate::data::DIST_GAME,
+            crate::data::item_data::ITEMS_DIR
+        );
+        let files = crate::data::xml::xml_files_in(&dir);
+        assert!(!files.is_empty(), "no item XML under {dir}");
+        let mut inside = false;
+        let mut unknown: Vec<String> = Vec::new();
+        let mut checked = 0usize;
+        for path in files {
+            let content = std::fs::read_to_string(&path).expect("item XML");
+            for event in crate::data::xml::events(&content) {
+                let (e, is_start) = match &event {
+                    Event::Start(e) => (e, true),
+                    Event::Empty(e) => (e, false),
+                    Event::End(e) => {
+                        if e.name().as_ref() == "conditions" {
+                            inside = false;
+                        }
+                        continue;
+                    }
+                    _ => continue,
+                };
+                let name = e.name().as_ref().to_owned();
+                if name == "conditions" {
+                    inside = is_start;
+                    continue;
+                }
+                if !inside {
+                    continue;
+                }
+                let attrs = crate::data::xml::attr_pairs(e);
+                let parse: fn(&[(String, String)]) -> Option<Cond> = match name.as_str() {
+                    "and" | "or" | "not" => continue,
+                    "player" => player_condition,
+                    "target" => target_condition,
+                    other => {
+                        unknown.push(format!("{}: <{other}>", path.display()));
+                        continue;
+                    }
+                };
+                for pair in &attrs {
+                    checked += 1;
+                    if parse(std::slice::from_ref(pair)).is_none() {
+                        unknown.push(format!(
+                            "{}: <{name} {}=\"{}\">",
+                            path.display(),
+                            pair.0,
+                            pair.1
+                        ));
+                    }
+                }
+            }
+        }
+        assert!(checked > 2000, "only {checked} condition attributes found");
+        assert!(unknown.is_empty(), "unparsed conditions: {unknown:#?}");
+    }
+
     /// Three items read end to end, because the census above counts leaves
     /// without looking at how they nest or what they say.
     #[test]

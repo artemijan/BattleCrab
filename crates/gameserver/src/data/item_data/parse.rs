@@ -333,7 +333,13 @@ fn make_template(
         }
     };
 
-    let handler = match attrs.get("handler").map(|s| s.as_str()) {
+    // `EtcItem` alone reads `handler` (`ItemHandler.getHandler(EtcItem)`), so
+    // the 33 hair accessories that also declare `ItemSkills` have none.
+    let handler = match attrs
+        .get("handler")
+        .filter(|_| kind == ItemKind::Etc)
+        .map(|s| s.as_str())
+    {
         Some("ExtractableItems") => ItemHandler::ExtractableItems,
         Some("ItemSkills") => ItemHandler::ItemSkills,
         Some("ItemSkillsTemplate") => ItemHandler::ItemSkillsTemplate,
