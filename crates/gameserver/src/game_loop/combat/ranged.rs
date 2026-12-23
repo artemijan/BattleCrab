@@ -295,7 +295,11 @@ pub(crate) fn equip_picked_up_ammunition(world: &mut World, object_id: i32, item
 /// Java `Inventory.findArrowForBow` / `findBoltForCrossBow` + the equip half of
 /// `checkAndEquipAmmunition`: the first stack of the right kind whose **grade
 /// matches the bow's**, moved into the left hand.
-fn equip_ammunition(world: &mut World, object_id: i32, kind: EtcItemType) -> Option<i32> {
+pub(crate) fn equip_ammunition(
+    world: &mut World,
+    object_id: i32,
+    kind: EtcItemType,
+) -> Option<i32> {
     let bow_grade = {
         let inv = world.objects.get_component::<Inventory>(&object_id)?;
         let rhand = inv.paperdoll_item_id(PaperdollSlot::RHand);

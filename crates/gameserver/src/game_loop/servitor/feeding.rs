@@ -438,22 +438,14 @@ pub(crate) fn handle_give_item_to_pet(world: &mut World, client_id: u32, body: &
         return;
     }
     // `PetInventory.validateCapacity(item)` and `validateWeight(item, count)`.
-    let Some((pet_items, pet_holds_it, pet_load)) = world
+    let Some(pet_load) = world
         .objects
         .get_component::<crate::model::inventory::PetInventory>(&owner)
-        .map(|pi| {
-            (
-                pi.0.items().len(),
-                pi.0.count_of(item.item_id) > 0,
-                crate::game_loop::stats::weight::total_load(&pi.0, &world.data),
-            )
-        })
+        .map(|pi| crate::game_loop::stats::weight::total_load(&pi.0, &world.data))
     else {
         return;
     };
-    let slots =
-        usize::from(!(template.is_stackable && pet_holds_it) && !template.ex_immediate_effect);
-    if pet_items + slots > world.cfg.npc.inventory_maximum_pet {
+    if !crate::game_loop::servitor::pet::pet_inventory_has_room(world, owner, item.item_id) {
         notify_owner(
             world,
             owner,

@@ -675,14 +675,7 @@ fn pickup_fits(
 ) -> bool {
     let held = inventory::count_of(world, player, item_id);
     let slots = i64::from(!stackable || (held <= 0 && !herb));
-    if is_quest || (slots == 0 && !world.cfg.character.auto_loot_slot_limit) {
-        let quest_size = world
-            .objects
-            .get_component::<Inventory>(&player)
-            .map_or(0, |inv| inv.quest_size(&world.data.item_data) as i64);
-        return quest_size + slots <= i64::from(world.cfg.character.inventory_max_quest_items);
-    }
-    crate::game_loop::stats::weight::validate_capacity(world, player, slots)
+    crate::game_loop::stats::weight::validate_capacity_of(world, player, slots, is_quest)
 }
 
 /// `doPickupItem`'s herb branch: `handler.onItemUse(this, target, false)` on

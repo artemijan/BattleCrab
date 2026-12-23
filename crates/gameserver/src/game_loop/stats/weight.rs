@@ -427,12 +427,29 @@ pub(crate) fn validate_weight(world: &World, object_id: i32, added: i64) -> bool
 }
 
 /// Java `PlayerInventory.validateCapacity(long slots)` — is there room for
-/// `slots` more *non-quest* slots? Every caller in this datapack passes
-/// `questItem = false`, so only that branch is ported.
+/// `slots` more slots? See [`validate_capacity_of`].
 pub(crate) fn validate_capacity(world: &World, object_id: i32, slots: i64) -> bool {
+    validate_capacity_of(world, object_id, slots, false)
+}
+
+/// Java `PlayerInventory.validateCapacity(slots, questItem)`: a quest item is
+/// measured against the quest bag's limit, anything else against the ordinary
+/// one. With `AutoLootSlotLimit` off, an add that needs no slot is measured
+/// against the quest bag too (Java's `(slots == 0 && !AUTO_LOOT_SLOT_LIMIT) ||
+/// questItem`), so a stack already held fits a full or over-full bag.
+pub(crate) fn validate_capacity_of(
+    world: &World,
+    object_id: i32,
+    slots: i64,
+    quest_item: bool,
+) -> bool {
     let Some(inventory) = world.objects.get_component::<Inventory>(&object_id) else {
         return false;
     };
+    if quest_item || (slots == 0 && !world.cfg.character.auto_loot_slot_limit) {
+        let used = inventory.quest_size(&world.data.item_data) as i64;
+        return used + slots <= i64::from(world.cfg.character.inventory_max_quest_items);
+    }
     let used = inventory.non_quest_size(&world.data.item_data) as i64;
     used + slots <= i64::from(inventory_limit(world, object_id))
 }

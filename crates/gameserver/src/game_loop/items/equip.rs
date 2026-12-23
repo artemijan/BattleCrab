@@ -86,6 +86,7 @@ pub(crate) fn use_equippable_item_now(
     else {
         return;
     };
+    let refused = !may_equip(world, object_id, item_id);
     let catalog = &world.data.item_data;
     let Some(inventory) = world.objects.get_component_mut::<Inventory>(&object_id) else {
         return;
@@ -99,6 +100,8 @@ pub(crate) fn use_equippable_item_now(
     let was_equipped = inventory.paperdoll_slot_of(item_object_id).is_some();
     let changed = if was_equipped {
         inventory.unequip_item(item_object_id)
+    } else if refused {
+        Vec::new()
     } else {
         inventory.equip_item(catalog, item_object_id, open)
     };
@@ -177,6 +180,28 @@ pub(crate) fn use_equippable_item_now(
     }
 }
 
+/// The player half of `Inventory.equipItem`, ahead of its slot rules: nothing
+/// goes on while a private store is open, and a hero item only on a hero or a
+/// GM. (Its arrow-grade rule is `ranged::equip_ammunition`'s grade match: the
+/// port loads ammunition there and on a bow's equip, never by `UseItem`.)
+pub(crate) fn may_equip(world: &World, object_id: i32, item_id: i32) -> bool {
+    let Some(p) = world
+        .objects
+        .get_component::<crate::model::Player>(&object_id)
+    else {
+        return true;
+    };
+    if p.store_type != 0 {
+        return false;
+    }
+    let hero_item = world
+        .data
+        .item_data
+        .get(item_id)
+        .is_some_and(|t| t.is_hero_item());
+    !hero_item || p.is_hero || p.is_gm(&world.data)
+}
+
 /// The owner's open talisman, brooch-jewel and agathion slots, as
 /// `Inventory.equipItem` reads them off `PlayerStat`.
 pub(crate) fn open_slots(world: &World, object_id: i32) -> crate::model::inventory::OpenSlots {
@@ -237,8 +262,8 @@ pub(crate) fn finish_equip_change(
     // [`super::item_mana`].
 }
 
-/// The bait that follows a rod, then [`apply_paperdoll_change`]; returns every
-/// object id that moved.
+/// The ammunition and bait that follow a bow, crossbow or rod, then
+/// [`apply_paperdoll_change`]; returns every object id that moved.
 fn settle_equip_change(
     world: &mut World,
     client_id: u32,
@@ -246,7 +271,10 @@ fn settle_equip_change(
     changed: &[i32],
 ) -> Vec<i32> {
     let mut changed = changed.to_vec();
-    changed.extend(take_off_loose_bait(world, object_id, &changed));
+    changed.extend(take_off_loose_ammunition(world, object_id, &changed));
+    changed.extend(load_ammunition(world, object_id, &changed));
+    changed.sort_unstable();
+    changed.dedup();
     apply_paperdoll_change(world, client_id, object_id, &changed);
     changed
 }
@@ -274,9 +302,12 @@ pub(crate) fn unequip_recording(
     changed
 }
 
-/// `BowCrossRodListener.notifyUnequiped` for a fishing rod: its bait comes off
-/// with it. Bait just hooked, with no rod yet, stays.
-fn take_off_loose_bait(world: &mut World, object_id: i32, changed: &[i32]) -> Vec<i32> {
+/// `BowCrossRodListener.notifyUnequiped`: a bow, crossbow or rod coming off
+/// the right hand takes the left hand's arrows, bolts or bait with it. Read
+/// after the move: what the left hand holds no longer has its weapon. Ammunition
+/// just put on in this move, with no weapon yet, stays (Java's `L_HAND` equip
+/// keeps bait hooked before the rod).
+fn take_off_loose_ammunition(world: &mut World, object_id: i32, changed: &[i32]) -> Vec<i32> {
     use crate::data::item_data::kinds::{EtcItemType, WeaponType};
     use crate::model::inventory::PaperdollSlot;
 
@@ -284,23 +315,55 @@ fn take_off_loose_bait(world: &mut World, object_id: i32, changed: &[i32]) -> Ve
     let Some(inv) = objects.get_component_mut::<Inventory>(&object_id) else {
         return Vec::new();
     };
-    let bait = inv
+    let weapon = data
+        .item_data
+        .weapon_type(inv.paperdoll_item_id(PaperdollSlot::RHand));
+    let loose = inv
         .paperdoll_item(PaperdollSlot::LHand)
+        .filter(|i| !changed.contains(&i.object_id))
         .filter(|i| {
-            !changed.contains(&i.object_id)
-                && data
-                    .item_data
-                    .get(i.item_id)
-                    .is_some_and(|t| t.etc_item_type == EtcItemType::Lure)
+            data.item_data
+                .get(i.item_id)
+                .is_some_and(|t| match t.etc_item_type {
+                    EtcItemType::Lure => weapon != WeaponType::FishingRod,
+                    EtcItemType::Arrow => weapon != WeaponType::Bow,
+                    EtcItemType::Bolt => {
+                        !matches!(weapon, WeaponType::Crossbow | WeaponType::TwoHandCrossbow)
+                    }
+                    _ => false,
+                })
         })
         .map(|i| i.object_id);
-    let rod = inv.paperdoll_item_id(PaperdollSlot::RHand);
-    match bait {
-        Some(bait) if data.item_data.weapon_type(rod) != WeaponType::FishingRod => {
-            inv.unequip_item(bait)
-        }
-        _ => Vec::new(),
+    match loose {
+        Some(ammo) => inv.unequip_item(ammo),
+        None => Vec::new(),
     }
+}
+
+/// `BowCrossRodListener.notifyEquiped`: a bow or crossbow put in the right hand
+/// in this move loads the first arrows or bolts of its grade
+/// (`findArrowForBow` / `findBoltForCrossBow`).
+fn load_ammunition(world: &mut World, object_id: i32, changed: &[i32]) -> Vec<i32> {
+    use crate::data::item_data::kinds::{EtcItemType, WeaponType};
+    use crate::model::inventory::PaperdollSlot;
+
+    let Some(weapon) = world
+        .objects
+        .get_component::<Inventory>(&object_id)
+        .map(|inv| inv.paperdoll_object_id(PaperdollSlot::RHand))
+        .filter(|oid| changed.contains(oid))
+        .and_then(|oid| crate::game_loop::character::inventory::item_id_of(world, object_id, oid))
+    else {
+        return Vec::new();
+    };
+    let kind = match world.data.item_data.weapon_type(weapon) {
+        WeaponType::Bow => EtcItemType::Arrow,
+        WeaponType::Crossbow | WeaponType::TwoHandCrossbow => EtcItemType::Bolt,
+        _ => return Vec::new(),
+    };
+    crate::game_loop::combat::ranged::equip_ammunition(world, object_id, kind)
+        .into_iter()
+        .collect()
 }
 
 /// Java `AdminEnchant`'s `unEquipItemInSlot` → `setEnchantLevel` →
@@ -328,13 +391,17 @@ pub(crate) fn reequip_with(
     change: impl FnOnce(&mut Inventory),
 ) {
     let open = open_slots(world, owner_oid);
+    let allowed = crate::game_loop::character::inventory::item_id_of(world, owner_oid, item_oid)
+        .is_some_and(|item_id| may_equip(world, owner_oid, item_id));
     let World { data, objects, .. } = world;
     let Some(inv) = objects.get_component_mut::<Inventory>(&owner_oid) else {
         return;
     };
     let mut changed = inv.unequip_item(item_oid);
     change(inv);
-    changed.extend(inv.equip_item(&data.item_data, item_oid, open));
+    if allowed {
+        changed.extend(inv.equip_item(&data.item_data, item_oid, open));
+    }
     finish_equip_change(world, client_id, owner_oid, &changed);
 }
 
@@ -601,6 +668,20 @@ pub(crate) fn finish_equipped_item_destroyed(
     if unequipped.is_empty() {
         return;
     }
+    // What the destroyed piece took off with it — the talismans behind a
+    // bracelet, the jewels behind a brooch — is still in the bag and settles
+    // as any unequip does.
+    let cascaded: Vec<i32> = world
+        .objects
+        .get_component::<Inventory>(&object_id)
+        .map(|inv| {
+            inv.paperdoll_events()
+                .iter()
+                .filter(|e| !e.equipped && inv.by_object_id(e.item.object_id).is_some())
+                .map(|e| e.item.object_id)
+                .collect()
+        })
+        .unwrap_or_default();
     super::item_skills::run_paperdoll_events(world, object_id);
     // Takes the *instances*, not their ids, because the option ids have to be
     // read off the snapshot: routing through `apply_paperdoll_change` here
@@ -618,7 +699,8 @@ pub(crate) fn finish_equipped_item_destroyed(
         super::ensoul::clear_options(world, object_id, &super::ensoul::option_ids(it));
         super::agathion::on_unequip(world, object_id, it);
     }
-    refresh_equip_state(world, client_id, object_id);
+    // Ends in `refresh_equip_state`.
+    apply_paperdoll_change(world, client_id, object_id, &cascaded);
     refresh_after_paperdoll_change(world, object_id);
 }
 
@@ -767,6 +849,11 @@ pub(crate) fn disarm_exit(world: &mut World, target: i32) {
         return;
     };
     world.objects.remove_component::<DisarmedWeapon>(&target);
+    if !crate::game_loop::character::inventory::item_id_of(world, target, weapon)
+        .is_some_and(|item_id| may_equip(world, target, item_id))
+    {
+        return;
+    }
     let open = open_slots(world, target);
     let catalog = &world.data.item_data;
     let Some(inventory) = world.objects.get_component_mut::<Inventory>(&target) else {
@@ -847,6 +934,11 @@ pub(crate) fn disarmor_exit(world: &mut World, target: i32, slot: i64) {
     world.objects.remove_component::<DisarmoredItem>(&target);
     if let Some(b) = world.objects.get_component_mut::<BlockedItemSlots>(&target) {
         b.0 &= !slot;
+    }
+    if !crate::game_loop::character::inventory::item_id_of(world, target, item)
+        .is_some_and(|item_id| may_equip(world, target, item_id))
+    {
+        return;
     }
     let open = open_slots(world, target);
     let catalog = &world.data.item_data;
