@@ -22,7 +22,7 @@ use super::mounts::ride_target;
 use crate::game_loop::admin::refresh_skill_list;
 use crate::game_loop::helpers::{nth_arg, send_message, send_sm_bare_to_client};
 use crate::model::Player;
-use crate::model::components::skills::SkillBook;
+use crate::model::components::skills::{SkillBook, TransformGrantedSkills};
 use crate::model::components::space::Collision;
 use crate::world::World;
 
@@ -185,10 +185,10 @@ pub(crate) fn apply_transform_state(
     transform_id: i32,
     add_skills: bool,
 ) {
-    let is_female = world
+    let (is_female, level) = world
         .objects
         .get_component::<Player>(&target)
-        .is_some_and(|p| p.is_female);
+        .map_or((false, 1), |p| (p.is_female, p.level));
     let Some(tf) = world.data.transforms.get(transform_id) else {
         return;
     };
@@ -196,7 +196,7 @@ pub(crate) fn apply_transform_state(
     let flying = tf.flying;
     let tmpl = tf.template(is_female);
     let (radius, height) = (tmpl.collision_radius, tmpl.collision_height);
-    let skills = tmpl.skills.clone();
+    let skills: Vec<(i32, i32)> = tmpl.skills_at(level).collect();
     let actions = tmpl.actions.clone();
     let items = tmpl.items.clone();
 
@@ -214,10 +214,8 @@ pub(crate) fn apply_transform_state(
         world
             .objects
             .add_components(&target, TransformSkillsWithheld);
-    } else if let Some(book) = world.objects.get_component_mut::<SkillBook>(&target) {
-        for (id, level) in &skills {
-            book.0.insert(*id, *level);
-        }
+    } else {
+        grant_transform_skills(world, target, &skills);
     }
     // `Set inventory blocks if needed`: the allowed ids as a whitelist, then
     // the others as a blacklist, which replaces it when both are present.
@@ -253,6 +251,58 @@ pub(crate) fn apply_transform_state(
         );
     }
     crate::game_loop::helpers::recalculate_player_stats_and_vitals(world, target);
+}
+
+/// Java `Transform.onLevelUp`, from `PlayerStat.addLevel`: each
+/// `<additionalSkills>` row the new level reaches whose skill the player holds
+/// below its level is granted. Nothing while the transform's skills are
+/// withheld (`addSkills = false`), as none were added.
+pub(crate) fn on_transform_level_up(world: &mut World, target: i32) {
+    let Some((transform_id, is_female, level)) = world
+        .objects
+        .get_component::<Player>(&target)
+        .filter(|p| p.transform_id != 0)
+        .map(|p| (p.transform_id, p.is_female, p.level))
+    else {
+        return;
+    };
+    if world.objects.has_component::<TransformSkillsWithheld>(&target) {
+        return;
+    }
+    let Some(tf) = world.data.transforms.get(transform_id) else {
+        return;
+    };
+    let rows = tf.template(is_female).additional_skills.clone();
+    let book = world.objects.get_component::<SkillBook>(&target);
+    let due: Vec<(i32, i32)> = rows
+        .into_iter()
+        .filter(|&(id, skill_level, min_level)| {
+            level >= min_level
+                && book.and_then(|b| b.0.get(&id)).copied().unwrap_or(0) < skill_level
+        })
+        .map(|(id, skill_level, _)| (id, skill_level))
+        .collect();
+    grant_transform_skills(world, target, &due);
+}
+
+/// `addTransformSkill` for each `(id, level)`, recording in
+/// [`TransformGrantedSkills`] what the book held before.
+fn grant_transform_skills(world: &mut World, target: i32, skills: &[(i32, i32)]) {
+    if skills.is_empty() {
+        return;
+    }
+    let Some(mut book) = world.objects.get_component::<SkillBook>(&target).cloned() else {
+        return;
+    };
+    let mut granted = world
+        .objects
+        .get_component::<TransformGrantedSkills>(&target)
+        .cloned()
+        .unwrap_or_default();
+    for &(id, level) in skills {
+        granted.grant(&mut book, id, level);
+    }
+    world.objects.add_components(&target, (book, granted));
 }
 
 /// Remove a transform: clear the display state, restore the class collision,
@@ -311,15 +361,10 @@ pub(crate) fn remove_transform_state(world: &mut World, target: i32) -> bool {
     if transform_id == 0 {
         return false;
     }
-    // Skills the transform granted (removed on revert; Java tracks these in
-    // `_transformSkills` — here we re-derive them from the template).
     let is_female = world
         .objects
         .get_component::<Player>(&target)
         .is_some_and(|p| p.is_female);
-    let withheld = world
-        .objects
-        .has_component::<TransformSkillsWithheld>(&target);
     world
         .objects
         .remove_component::<TransformSkillsWithheld>(&target);
@@ -336,22 +381,16 @@ pub(crate) fn remove_transform_state(world: &mut World, target: i32) -> bool {
     {
         inv.unblock();
     }
-    let skills: Vec<i32> = world
-        .data
-        .transforms
-        .get(transform_id)
-        .filter(|_| !withheld)
-        .map(|tf| {
-            tf.template(is_female)
-                .skills
-                .iter()
-                .map(|(id, _)| *id)
-                .collect()
-        })
-        .unwrap_or_default();
-    if let Some(book) = world.objects.get_component_mut::<SkillBook>(&target) {
-        for id in &skills {
-            book.0.remove(id);
+    // `removeAllTransformSkills`: each granted id back to its level from
+    // before the transform (a learned skill sharing the id survives), or out.
+    if let Some(granted) = world
+        .objects
+        .get_component::<TransformGrantedSkills>(&target)
+        .cloned()
+    {
+        world.objects.remove_component::<TransformGrantedSkills>(&target);
+        if let Some(book) = world.objects.get_component_mut::<SkillBook>(&target) {
+            granted.restore(book);
         }
     }
     if let Some(p) = world.objects.get_component_mut::<Player>(&target) {

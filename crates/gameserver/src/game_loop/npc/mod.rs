@@ -174,7 +174,7 @@ pub fn npc_combat_stats(
         m_atk: t.base_m_atk * (sb.bonus(BaseStat::Int, t.base_int) * level_mod).powf(2.2072),
         p_def: t.base_p_def * level_mod,
         m_def: t.base_m_def * sb.bonus(BaseStat::Men, t.base_men) * level_mod,
-        p_atk_spd: (t.base_p_atk_spd as f64 * dex_bonus).round() as i32,
+        p_atk_spd: (t.base_p_atk_spd * dex_bonus).round() as i32,
         m_atk_spd: (t.base_m_atk_spd as f64 * wit_bonus).round() as i32,
         crit_hit: t.base_crit_rate * sb.bonus(BaseStat::Dex, t.base_dex) * 10.0,
         m_crit_hit: 0.0,
@@ -841,6 +841,7 @@ pub(crate) fn randomize_spawn_point(
         || t.is_quest_monster()
         || t.undying
         || t.is_raid()
+        || t.flying
         || world.data.routes.is_targeted(npc_id)
     {
         return (x, y);

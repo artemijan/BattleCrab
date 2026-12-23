@@ -67,12 +67,16 @@ fn extractable_pack_item_unpacks_into_its_contents() {
                 min: 1,
                 max: 1,
                 chance: 100_000,
+                min_enchant: 0,
+                max_enchant: 0,
             },
             CapsuledItem {
                 item_id: 15270,
                 min: 1,
                 max: 1,
                 chance: 100_000,
+                min_enchant: 0,
+                max_enchant: 0,
             },
         ],
         extractable_count_min: 0,
@@ -251,6 +255,8 @@ fn extractable_pack_item_splits_non_stackable_multi_count_capsule() {
             min: 2,
             max: 2,
             chance: 100_000,
+            min_enchant: 0,
+            max_enchant: 0,
         }],
         extractable_count_min: 0,
         extractable_count_max: 0,
@@ -450,6 +456,8 @@ fn extractable_pack_item_blocked_when_inventory_is_over_80_percent() {
             min: 1,
             max: 1,
             chance: 100_000,
+            min_enchant: 0,
+            max_enchant: 0,
         }],
         extractable_count_min: 0,
         extractable_count_max: 0,
@@ -1046,4 +1054,64 @@ fn item_skill_give_item_random_rolls_enchant_on_created_item() {
             .contains(&server_packets::sm_ids::YOU_HAVE_OBTAINED_A_S1_S2),
         "enchanted single grant uses the +S1 S2 message",
     );
+}
+
+/// Round 8: a capsule entry's `minEnchant`/`maxEnchant` (203 on this dist,
+/// e.g. the +7 shirts of pack 23087) rolls `Rnd.get(min, max)` onto each
+/// instance it creates — `ExtractableItems.useItem`.
+#[test]
+fn a_capsule_enchant_range_is_rolled_per_instance() {
+    use crate::data::item_data::kinds::{ItemHandler, ItemKind};
+    use crate::data::item_data::template::{CapsuledItem, ItemTemplate};
+    use crate::model::inventory::Inventory;
+
+    let (mut world, _db_tx, _db_rx, _link_rx) = test_world();
+    world.id_pool = 0x4000_0000..0x4000_0100;
+    let _rx = ingame_player(&mut world, 1, 3001, 0, 0, 0);
+    world.data.item_data.insert_for_test(ItemTemplate {
+        item_id: 23087,
+        name: "Enchanted Pack".into(),
+        kind: ItemKind::Etc,
+        handler: ItemHandler::ExtractableItems,
+        time: -1,
+        duration: -1,
+        capsuled_items: vec![CapsuledItem {
+            item_id: 23088,
+            min: 2,
+            max: 2,
+            chance: 100_000,
+            min_enchant: 3,
+            max_enchant: 7,
+        }],
+        ..Default::default()
+    });
+    world.data.item_data.insert_for_test(ItemTemplate {
+        item_id: 23088,
+        name: "Shirt".into(),
+        kind: ItemKind::Etc,
+        time: -1,
+        duration: -1,
+        ..Default::default()
+    });
+    {
+        let World { objects, data, .. } = &mut world;
+        let inv = objects.get_component_mut::<Inventory>(&3001).unwrap();
+        inv.add_item(&data.item_data, 9001, 23087, 1);
+    }
+    // The chance roll, then one enchant roll per shirt: +3 and +7.
+    for roll in [0, 0, 4] {
+        world.force_roll(roll);
+    }
+
+    items::handle_use_item(&mut world, 1, &use_item_body(9001));
+
+    let inv = world.objects.get_component::<Inventory>(&3001).unwrap();
+    let mut enchants: Vec<i32> = inv
+        .items()
+        .iter()
+        .filter(|i| i.item_id == 23088)
+        .map(|i| i.enchant_level)
+        .collect();
+    enchants.sort_unstable();
+    assert_eq!(enchants, vec![3, 7]);
 }

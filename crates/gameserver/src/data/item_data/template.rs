@@ -55,16 +55,20 @@ pub struct ItemSkill {
 /// One `<capsuled_items><item .../></capsuled_items>` entry (Java
 /// `ExtractableProduct`). `chance` is pre-scaled the same way Java's
 /// constructor does (`(int) (chance * 1000)`), so it compares directly
-/// against a `World::roll(100_000)` draw. `minEnchant`/`maxEnchant` are not
-/// parsed — none of the currently-loaded extractable items set them, and
-/// applying an enchant level to a freshly granted item needs an `Inventory`
-/// setter that doesn't exist yet.
+/// against a `World::roll(100_000)` draw.
 #[derive(Debug, Clone, Copy, serde::Serialize, serde::Deserialize)]
 pub struct CapsuledItem {
     pub item_id: i32,
     pub min: i64,
     pub max: i64,
     pub chance: i32,
+    /// `minEnchant`/`maxEnchant` (default 0): when `max_enchant > 0`,
+    /// `ExtractableItems` gives the product `Rnd.get(min, max)` enchant. 203
+    /// entries on this dist set them (the +7 shirts among them).
+    #[serde(default)]
+    pub min_enchant: i32,
+    #[serde(default)]
+    pub max_enchant: i32,
 }
 
 /// Parsed `<stats>` block of an equipable item (Java `ItemTemplate`'s
@@ -169,9 +173,9 @@ pub struct ItemTemplate {
     /// `<set name="mp_consume"/>` — MP a **ranged** weapon spends per shot
     /// (Short Bow 13 → 1). 0 for everything else.
     pub mp_consume: i32,
-    /// `<set name="reduced_mp_consume"/>` + `reduced_mp_consume_chance` — some
-    /// bows roll a cheaper shot. Absent on this dist's bows; ported for
-    /// faithfulness (Java: `Rnd.get(100) < chance` swaps in the cheaper cost).
+    /// `<set name="reduced_mp_consume" val="chance,count"/>` — some bows roll a
+    /// cheaper shot (26 on this dist, e.g. "42,1"): `Rnd.get(100) < chance`
+    /// swaps in `count` MP.
     pub reduced_mp_consume: i32,
     pub reduced_mp_consume_chance: i32,
     /// `<set name="reduced_soulshot" val="chance,count"/>` — the percent

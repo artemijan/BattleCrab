@@ -257,7 +257,9 @@ pub(crate) fn calculate_rewards(world: &mut World, npc_oid: i32, killer_oid: i32
         // `_isRaid && !_isRaidMinion` — the boss itself, not its adds.
         let announces = t.is_raid();
         for (index, (item_id, count)) in drops.into_iter().enumerate() {
-            if !auto_loots(world, item_id, is_raid) {
+            // `isFlying()` sits beside the item-id list at the head of
+            // Java's test: a flying mob's drops never touch the ground.
+            if !(t.flying || auto_loots(world, item_id, is_raid)) {
                 // `dropItem(player, drop)`: scattered around the corpse.
                 drop_item_from_npc(world, npc_oid, item_id, count, owner_id, protect_ticks);
             } else {
@@ -1112,8 +1114,8 @@ pub(crate) fn auto_loots_for_test(world: &World, item_id: i32, is_raid: bool) ->
 /// vacuumed straight into the inventory instead of falling to the ground for
 /// the walk-over pickup that is the entire point of a herb.
 ///
-/// `isFlying()` is a wyvern-rider test with no counterpart here: the port has
-/// no flying *NPC* drop path, and this is the NPC's own flag, not the killer's.
+/// `isFlying()` is the dead NPC's own `<status flying>` flag, not the
+/// killer's; the caller tests it, since it does not depend on the item.
 fn auto_loots(world: &World, item_id: i32, is_raid: bool) -> bool {
     let cfg = &world.cfg.character;
     if cfg.auto_loot_item_ids.contains(&item_id) {

@@ -9,6 +9,7 @@ mod lifecycle;
 mod mastery;
 mod pvp;
 mod sleep;
+mod stacking;
 mod targeting;
 mod travel;
 mod triggers;

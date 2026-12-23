@@ -108,6 +108,14 @@ pub struct PlayerTemplate {
     pub base_walk_spd: i32,
     pub base_swim_run_spd: i32,
     pub base_swim_walk_spd: i32,
+    /// `<baseSafeFall>`, Java `getSafeFallHeight()` (`set.getInt("baseSafeFall",
+    /// 333)`): the drop a fall may have before it hurts. Every Salvation template
+    /// declares it, 180 to 500 by class.
+    pub base_safe_fall: i32,
+    /// `<baseBreath>`, Java `getBaseBreath()` (`baseBreath`, default 100): the
+    /// base of `Stat.BREATH`, a percentage of the 60 s breath gauge (80 to 150
+    /// by class).
+    pub base_breath: i32,
     /// Collision box, **per gender** — the dist gives every class both a
     /// `<collisionMale>` and a `<collisionFemale>`, and they differ (a female
     /// Human Fighter is 7.5/22.8 against the male 9/23.5). Collision feeds cast
@@ -290,6 +298,8 @@ fn parse_template(path: &std::path::Path, max_level: usize) -> Option<PlayerTemp
     let mut t = PlayerTemplate {
         class_id: -1,
         base_p_skill_crit_rate: 5,
+        base_safe_fall: 333,
+        base_breath: 100,
         ..Default::default()
     };
     // Java `new double[ExperienceData.getMaxLevel()]`; index by level.
@@ -364,9 +374,9 @@ fn parse_template(path: &std::path::Path, max_level: usize) -> Option<PlayerTemp
                 // Per-level HP/MP/CP tables.
                 if cur_level > 0 && (cur_level as usize) < t.hp_table.len() {
                     match cur_tag.as_str() {
-                        "hp" => t.hp_table[cur_level as usize] = flt(),
-                        "mp" => t.mp_table[cur_level as usize] = flt(),
-                        "cp" => t.cp_table[cur_level as usize] = flt(),
+                        "hp" => t.hp_table[cur_level as usize] = as_float(flt()),
+                        "mp" => t.mp_table[cur_level as usize] = as_float(flt()),
+                        "cp" => t.cp_table[cur_level as usize] = as_float(flt()),
                         "hpRegen" => t.hp_regen_table[cur_level as usize] = flt(),
                         "mpRegen" => t.mp_regen_table[cur_level as usize] = flt(),
                         "cpRegen" => t.cp_regen_table[cur_level as usize] = flt(),
@@ -436,6 +446,8 @@ fn parse_template(path: &std::path::Path, max_level: usize) -> Option<PlayerTemp
                     "baseMCritRate" => t.base_m_crit_rate = int(),
                     "basePSkillCritRate" => t.base_p_skill_crit_rate = int(),
                     "baseAtkRange" => t.base_atk_range = int(),
+                    "baseSafeFall" => t.base_safe_fall = int(),
+                    "baseBreath" => t.base_breath = int(),
                     _ => {}
                 }
             }
@@ -462,6 +474,13 @@ fn parse_template(path: &std::path::Path, max_level: usize) -> Option<PlayerTemp
     Some(t)
 }
 
+/// Java keeps the max HP/MP/CP tables as `float[]` (`_baseHp[level] = (float)
+/// value`), the regen tables as `double[]`; every value read back is the
+/// float's.
+fn as_float(v: f64) -> f64 {
+    v as f32 as f64
+}
+
 /// Java's "Generate missing stats automatically" loop, run when a template's
 /// `lvlUpgainData` stops short of `maxLevel - 1`.
 fn generate_missing_levels(t: &mut PlayerTemplate, mut level: usize, max_level: usize) {
@@ -469,9 +488,9 @@ fn generate_missing_levels(t: &mut PlayerTemplate, mut level: usize, max_level: 
         level += 1;
         let l = level as f64;
         let grow = |m1: f64| (((m1 * l) / (l - 1.0)) + ((m1 * (l + 1.0)) / (l - 1.0))) / 2.0;
-        t.hp_table[level] = grow(t.hp_table[level - 1]);
-        t.mp_table[level] = grow(t.mp_table[level - 1]);
-        t.cp_table[level] = grow(t.cp_table[level - 1]);
+        t.hp_table[level] = as_float(grow(t.hp_table[level - 1]));
+        t.mp_table[level] = as_float(grow(t.mp_table[level - 1]));
+        t.cp_table[level] = as_float(grow(t.cp_table[level - 1]));
         t.hp_regen_table[level] = t.hp_regen_table[level - 1] * 2.0 - t.hp_regen_table[level - 2];
         t.mp_regen_table[level] = t.mp_regen_table[level - 1] * 2.0 - t.mp_regen_table[level - 2];
         t.cp_regen_table[level] = t.cp_regen_table[level - 1] * 2.0 - t.cp_regen_table[level - 2];
@@ -493,9 +512,12 @@ mod tests {
         let data = dist::player_templates();
         assert_eq!(data.class_ids().len(), 155);
         let hf = data.get(0).expect("Human Fighter");
-        assert_eq!(hf.base_hp_max(110), 2134.65);
-        assert_eq!(hf.base_mp_max(110), 978.3);
-        assert_eq!(hf.base_cp_max(110), 853.6);
+        assert_eq!(hf.base_hp_max(110), 2134.65f32 as f64);
+        assert_eq!(hf.base_mp_max(110), 978.3f32 as f64);
+        assert_eq!(hf.base_cp_max(110), 853.6f32 as f64);
+        // The regen tables stay `double`.
+        assert_eq!(hf.base_hp_regen(1), 2.0);
+        assert_eq!(hf.base_mp_regen(1), 0.9);
         assert!(data.get(152).is_some(), "Tyrr Duelist");
         assert!(data.get(139).is_some(), "Balthus Sigel Knight");
         // The two Balthus-only classes, from `BalthusKnights/`.
@@ -509,6 +531,20 @@ mod tests {
             let t = data.get(id).unwrap();
             t.base_luc > 0 && t.base_cha > 0 && t.base_p_skill_crit_rate == 5
         }));
+    }
+
+    /// `<baseSafeFall>` and `<baseBreath>` are read per class, not left at
+    /// Java's 333 / 100 defaults: every template declares both.
+    #[test]
+    fn safe_fall_and_breath_come_from_each_template() {
+        let data = dist::player_templates();
+        let of = |id: i32| {
+            let t = data.get(id).unwrap();
+            (t.base_safe_fall, t.base_breath)
+        };
+        assert_eq!(of(0), (250, 100), "Human Fighter");
+        assert_eq!(of(18), (350, 150), "Elven Fighter");
+        assert_eq!(of(53), (180, 80), "Dwarven Fighter");
     }
 
     /// Every class ships **both** collision boxes and they differ, so reading

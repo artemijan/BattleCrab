@@ -56,6 +56,15 @@ pub struct ActiveBuff {
     /// (`BlockAbnormalSlot`). Empty for almost every buff; stamped at creation
     /// and folded on read, the same way `effect_flags` is.
     pub blocked_abnormals: Vec<String>,
+    /// Java `BuffInfo.getEffectorObjectId()` — who landed it, 0 when unknown
+    /// (a buff restored from the database). The subordination rule of
+    /// `EffectList.addActive` compares it.
+    pub effector_oid: i32,
+    /// Java `BuffInfo.isInUse()`. A buff an herb (`abnormalInstant`) or an
+    /// `irreplaceableBuff` overrode stays on the list hidden: its timer runs,
+    /// but it adds no stats and shows no icon, and it comes back in use once
+    /// nothing in use holds its abnormal type (`updateEffectList`'s unhide).
+    pub in_use: bool,
     pub effects: Vec<StatModifierEffect>,
 }
 
@@ -78,10 +87,10 @@ impl ActiveBuff {
     }
 
     /// Whether `EffectList.updateEffectIcons` puts this buff on the buff bars:
-    /// an active (not passive) buff, `isDisplayedForEffected()`, and not a
-    /// healing potion.
+    /// an active (not passive) buff in use, `isDisplayedForEffected()`, and
+    /// not a healing potion.
     pub fn on_buff_bar(&self) -> bool {
-        !self.passive && self.displayed && !self.is_healing_potion()
+        !self.passive && self.in_use && self.displayed && !self.is_healing_potion()
     }
 
     /// Java `BuffInfo.getTime()`: whole seconds left at `now_tick` (10 ticks a
@@ -121,6 +130,8 @@ impl ActiveBuff {
             item_potion: false,
             blocked_abnormals: Vec::new(),
             abnormal_visuals: Vec::new(),
+            effector_oid: 0,
+            in_use: true,
             effects,
         }
     }

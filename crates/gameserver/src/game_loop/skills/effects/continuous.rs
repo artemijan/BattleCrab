@@ -496,6 +496,8 @@ pub(crate) fn apply_continuous_effects(
         item_potion: world.skill_item_potion,
         blocked_abnormals: [skill.blocked_abnormals(), pulsed_abnormals].concat(),
         abnormal_visuals: skill.abnormal_visuals.clone(),
+        effector_oid: caster_oid,
+        in_use: true,
         effects: buff_effects,
     };
     // `BuffInfo._effector`: who cast it, for the effects that ask later

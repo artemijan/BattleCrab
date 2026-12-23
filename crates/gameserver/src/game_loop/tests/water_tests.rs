@@ -289,10 +289,11 @@ fn a_long_swim_click_is_clamped_to_700_units() {
 /// no skill on this dist grants the stat; **21 do**, two of them learnable
 /// (Boost Breath 195, Eva's Kiss 1073), plus the 19 Doom-set item skills.
 ///
-/// Both modes are asserted because they read so differently against the
-/// 60 000 ms base: Eva's Kiss is `PER 400` → ×5, five minutes; Boost Breath is
-/// `DIFF 180` → +0.18 s, which looks like a datapack unit slip but is exactly
-/// what Java computes.
+/// The stat is a percentage of the 60 s gauge whose base is the class's
+/// `<baseBreath>` (round 8: Salvation's `startWaterTask` is `60000 ×
+/// getValue(BREATH, baseBreath) / 100`). This world has no player templates,
+/// so the base is Java's default 100 %: Eva's Kiss (`PER`) multiplies it and
+/// Boost Breath (`DIFF`) adds percentage points, `DIFF 300` being +180 s.
 ///
 /// **The combined case asserted the wrong arithmetic.** It pinned
 /// `(base + add) × mul` with a comment saying that was Java's — and
@@ -329,16 +330,15 @@ fn the_breath_stat_extends_the_gauge() {
     );
 
     // Boost Breath level 2: `DIFF 300`, added **after** the multiply —
-    // `Stat.defaultValue` is `(mul × base) + add`. The two orders differ by
-    // `add × (mul − 1)`, which is 1.8 s here; the numbers are spelled out
-    // rather than computed so the wrong one cannot be re-derived from the
-    // code under test.
+    // `Stat.defaultValue` is `(mul × base) + add`, so 7 × 100 % + 300 % =
+    // 1000 % of 60 s; the other order, (100 + 300) × 7 = 2800 %, would give
+    // 1 680 000. Spelled out so neither can be re-derived from the code.
     mods.add.insert(Stat::Breath, 300.0);
     world.objects.add_components(&oid, mods);
     assert_eq!(
         water::breath_ms(&world, oid),
-        420_300,
-        "7 × 60000 + 300 — not (60000 + 300) × 7, which gives 422100"
+        600_000,
+        "(7 × 100 + 300) % of 60 s"
     );
 
     // …and the *drowning task* must use it. Asserting only `breath_ms` leaves
@@ -352,9 +352,25 @@ fn the_breath_stat_extends_the_gauge() {
         .next_damage_tick;
     assert_eq!(
         due - world.tick,
-        420_300 / 100,
+        600_000 / 100,
         "the first drown tick is the buffed gauge, not the 60 s base"
     );
+}
+
+/// Round 8: the gauge's base is the base class's `<baseBreath>` percentage —
+/// a Dwarven Fighter's 80 % holds 48 s, not 60.
+#[test]
+fn the_breath_base_is_the_base_class_template_value() {
+    let (mut world, ..) = test_world();
+    let oid = 6202;
+    let _rx = ingame_player_access(&mut world, 1, oid, 0);
+    world.data.player_templates =
+        crate::data::PlayerTemplateData::from_vec(vec![crate::data::player_template::PlayerTemplate {
+            class_id: 0,
+            base_breath: 80,
+            ..Default::default()
+        }]);
+    assert_eq!(water::breath_ms(&world, oid), 48_000);
 }
 
 /// The MOVEMENTS byte both `UserInfo` and `CharInfo` carry:

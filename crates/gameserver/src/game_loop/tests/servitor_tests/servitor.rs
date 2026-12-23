@@ -1366,7 +1366,7 @@ fn transfer_pain_moves_an_integer_share_to_the_servitor() {
 fn a_summons_attack_speed_multiplier_follows_its_buffs() {
     let (mut world, _db, _l) = servitor_world();
     let mut t = world.data.npc_data.get(PANTHER).unwrap().clone();
-    t.base_p_atk_spd = 333;
+    t.base_p_atk_spd = 333.0;
     t.base_dex = 0; // `calcBonus` answers 1
     world.data.npc_data.insert_for_test(t.clone());
     let buff_of = |skill: &Skill| model::skill::active_buff::ActiveBuff {

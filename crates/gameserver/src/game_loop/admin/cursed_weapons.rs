@@ -502,7 +502,7 @@ pub(crate) fn curse_granted_skill_ids(world: &World, idx: usize, item_id: i32) -
     let transform_id = if item_id == 8689 { 302 } else { 301 };
     if let Some(tf) = world.data.transforms.get(transform_id) {
         for female in [false, true] {
-            ids.extend(tf.template(female).skills.iter().map(|(id, _)| *id));
+            ids.extend(tf.template(female).all_skill_ids());
         }
     }
     ids.sort_unstable();

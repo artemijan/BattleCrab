@@ -43,38 +43,84 @@ impl Player {
 
         // Java `EffectList.addActive` stacking: effects with no abnormal type
         // conflict only with the same skill id; typed effects conflict with any
-        // buff of the same abnormal type.
+        // buff of the same abnormal type. Every conflicting buff is weighed in
+        // turn, as Java walks `_actives`.
+        let mut buff = buff;
+        let incoming = data.skill_data.get(buff.skill_id, buff.skill_level);
+        let subordination = incoming.map_or("NONE", |s| s.subordination_abnormal_type.as_str());
+        let instant = incoming.is_some_and(|s| s.abnormal_instant);
+        let irreplaceable = incoming.is_some_and(|s| s.irreplaceable_buff);
         let none_type = buff.abnormal_type.is_empty() || buff.abnormal_type == "NONE";
-        let conflict = buffs.0.iter().position(|e| {
-            if none_type {
-                e.skill_id == buff.skill_id
-            } else {
-                e.abnormal_type == buff.abnormal_type
+        let mut removed = Vec::new();
+        let mut hidden = Vec::new();
+        for (idx, e) in buffs.0.iter().enumerate() {
+            let conflicts = !e.passive
+                && if none_type {
+                    e.skill_id == buff.skill_id
+                } else {
+                    e.abnormal_type == buff.abnormal_type
+                };
+            if !conflicts {
+                continue;
             }
-        });
-        if let Some(idx) = conflict {
-            // The higher (or equal) abnormal level wins; a lower one is refused.
-            if buff.abnormal_level >= buffs.0[idx].abnormal_level {
-                buffs.0.remove(idx);
+            let existing = data.skill_data.get(e.skill_id, e.skill_level);
+            // Subordinate abnormals (poisons, bleeds) stack side by side
+            // unless the same caster landed both. The buff list is keyed by
+            // skill id, so a re-cast of the very same skill still replaces.
+            if subordination != "NONE"
+                && existing.is_some_and(|s| s.subordination_abnormal_type == subordination)
+                && (buff.effector_oid == 0
+                    || e.effector_oid == 0
+                    || buff.effector_oid != e.effector_oid)
+                && e.skill_id != buff.skill_id
+            {
+                continue;
+            }
+            if buff.abnormal_level >= e.abnormal_level {
+                // An herb, or a buff overriding an irreplaceable one, parks
+                // the other hidden instead of removing it.
+                if (instant || existing.is_some_and(|s| s.irreplaceable_buff))
+                    && e.skill_id != buff.skill_id
+                {
+                    hidden.push(idx);
+                } else {
+                    removed.push(idx);
+                }
+            } else if irreplaceable {
+                // The incoming irreplaceable buff lands hidden behind it.
+                buff.in_use = false;
             } else {
                 return false;
             }
+        }
+        for &idx in &hidden {
+            buffs.0[idx].in_use = false;
+        }
+        for &idx in removed.iter().rev() {
+            buffs.0.remove(idx);
         }
 
         // Slot count cap: drop the oldest same-pool buff until this one fits
         // (Java removes the oldest in-use buff of the exceeding category).
         // `EnlargeAbnormalSlot` (Divine Inspiration 1405) raises the *good
         // buff* cap only — Java's `setMaxBuffCount`, which `EffectList` reads
-        // for the buff pool and never for dances (G34 S4).
+        // for the buff pool and never for dances (G34 S4). A hidden buff does
+        // not count against the buff pool (`getBuffCount` subtracts
+        // `_hiddenBuffs`), and is never the one dropped.
         let bonus_slots = mods.add.get(&Stat::MaxBuffSlots).copied().unwrap_or(0.0) as i32;
         let cap = match buff.slot {
             BuffSlot::Buff => Some(data.combat_caps.max_buff_count + bonus_slots),
             BuffSlot::Dance => Some(data.combat_caps.max_dance_count),
             BuffSlot::Uncapped => None,
         };
+        let slot = buff.slot;
+        let counted = |b: &ActiveBuff| b.slot == slot && (b.in_use || slot != BuffSlot::Buff);
+        // A buff landing hidden does not raise the buff count, so it evicts
+        // nothing.
+        let cap = cap.filter(|_| counted(&buff));
         if let Some(cap) = cap.filter(|c| *c > 0) {
-            while buffs.0.iter().filter(|b| b.slot == buff.slot).count() as i32 >= cap {
-                let Some(oldest) = buffs.0.iter().position(|b| b.slot == buff.slot) else {
+            while buffs.0.iter().filter(|b| counted(*b)).count() as i32 >= cap {
+                let Some(oldest) = buffs.0.iter().position(|b| b.slot == slot && b.in_use) else {
                     break;
                 };
                 buffs.0.remove(oldest);
@@ -82,6 +128,7 @@ impl Player {
         }
 
         buffs.0.push(buff);
+        unhide_buffs(buffs);
         // A removal/override means the maps must be rebuilt from the survivors
         // (can't just fold the new one in) — same as `remove_buff`.
         self.rebuild_modifiers(data, base, mods, inventory, buffs, speeds, combat);
@@ -104,6 +151,7 @@ impl Player {
         skill_id: i32,
     ) {
         buffs.0.retain(|b| b.skill_id != skill_id);
+        unhide_buffs(buffs);
         self.rebuild_modifiers(data, base, mods, inventory, buffs, speeds, combat);
     }
 
@@ -126,12 +174,42 @@ impl Player {
         mods.by_move_type.clear();
         mods.by_position.clear();
         mods.item_elements = crate::model::attributes::ItemElementBase::of(data, inventory);
-        for buff in &buffs.0 {
+        // `CreatureStat` folds only the buffs in use: a hidden one adds nothing.
+        for buff in buffs.0.iter().filter(|b| b.in_use) {
             for effect in &buff.effects {
                 apply_modifier(mods, effect);
             }
         }
         base.refinalize(mods);
         self.recalculate_stats(data, base, mods, inventory, speeds, combat);
+    }
+}
+
+/// `EffectList.updateEffectList`'s unhide pass: a hidden buff whose abnormal
+/// type nothing in use holds any more comes back in use — of several hidden
+/// ones of that type, the highest abnormal level, a later one winning a tie
+/// (Java replaces a kept candidate of `<=` level).
+fn unhide_buffs(buffs: &mut Buffs) {
+    let mut picks: Vec<usize> = Vec::new();
+    for (idx, b) in buffs.0.iter().enumerate() {
+        if b.in_use
+            || buffs
+                .0
+                .iter()
+                .any(|o| o.in_use && o.abnormal_type == b.abnormal_type)
+        {
+            continue;
+        }
+        match picks
+            .iter()
+            .position(|&p| buffs.0[p].abnormal_type == b.abnormal_type)
+        {
+            Some(at) if buffs.0[picks[at]].abnormal_level <= b.abnormal_level => picks[at] = idx,
+            Some(_) => {}
+            None => picks.push(idx),
+        }
+    }
+    for idx in picks {
+        buffs.0[idx].in_use = true;
     }
 }

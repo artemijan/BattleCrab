@@ -1,7 +1,7 @@
 //! Item catalogue tests — the dist-loading assertions and the guard that
 //! keeps `ItemTemplate::for_test`'s reduced fixture honest.
 
-use super::kinds::{ActionType, CrystalType, EtcItemType, ItemHandler, ItemKind};
+use super::kinds::{ActionType, ArmorType, CrystalType, EtcItemType, ItemHandler, ItemKind};
 use super::template::{ItemTemplate, TradeFlags};
 use super::*;
 
@@ -207,6 +207,90 @@ fn parses_weapon_and_armor_stats() {
     // Stackable/etc items with no <stats> have no side-map entry.
     assert!(data.item_stats(ADENA_ID).is_none());
 }
+
+/// `Armor.set`: no item on this dist declares `armor_type` SHIELD, so every
+/// shield gets it from its left-hand body part; jewellery is TYPE2_ACCESSORY by
+/// the whole body-part value.
+#[test]
+fn shields_and_jewellery_take_java_armor_types() {
+    let data = dist::items();
+    let shield = data.get(18).expect("Leather Shield 18");
+    assert_eq!(shield.body_part, SLOT_L_HAND);
+    assert_eq!(shield.type2, TYPE2_SHIELD_ARMOR);
+    assert_eq!(data.armor_type(18), ArmorType::Shield);
+    // A left-hand sigil keeps its declared type.
+    let sigils = data
+        .all()
+        .filter(|t| {
+            t.body_part == SLOT_L_HAND && data.armor_type(t.item_id) == ArmorType::Sigil
+        })
+        .count();
+    assert!(sigils > 0, "sigils keep SIGIL");
+    let earring = data.get(112).expect("Apprentice's Earring 112");
+    assert_eq!(earring.body_part, SLOT_LR_EAR);
+    assert_eq!(
+        (earring.type1, earring.type2),
+        (TYPE1_WEAPON_RING_EARRING_NECKLACE, TYPE2_ACCESSORY)
+    );
+    assert_eq!(data.armor_type(112), ArmorType::None);
+}
+
+/// `Weapon.set`: `reduced_mp_consume` and `reduced_soulshot` are both
+/// "chance,count"; a ranged weapon with no `reuse_delay` gets 1500 ms.
+#[test]
+fn weapon_pairs_and_ranged_reuse_follow_weapon_set() {
+    let data = dist::items();
+    let eminence = data.get(4824).expect("Eminence Bow 4824");
+    assert_eq!(eminence.mp_consume, 3);
+    assert_eq!(
+        (eminence.reduced_mp_consume_chance, eminence.reduced_mp_consume),
+        (42, 1)
+    );
+    let longbow = data.get(4827).expect("Dark Elven Longbow 4827");
+    assert_eq!(
+        (longbow.reduced_soulshot_chance, longbow.reduced_soulshot),
+        (19, 2)
+    );
+    assert_eq!(longbow.reuse_delay, 820, "a declared delay is kept");
+    let shooter = data.get(38845).expect("Genuine Lindvior Shooter 38845");
+    assert_eq!(shooter.reuse_delay, 1500, "undeclared ranged reuse");
+    assert_eq!(data.get(1).map(|t| t.reuse_delay), Some(0), "melee stays 0");
+}
+
+/// `isAttackWeapon` (default true), `useWeaponSkillsOnly` and
+/// `auto_destroy_time` (seconds × 1000).
+#[test]
+fn weapon_use_flags_and_auto_destroy_time() {
+    let data = dist::items();
+    assert!(data.is_attack_weapon(1), "Short Sword");
+    assert!(!data.is_attack_weapon(6529), "Corroded Baby Duck Rod");
+    assert!(!data.is_attack_weapon(9819), "Combat flag");
+    assert!(data.uses_weapon_skills_only(9819));
+    assert!(!data.uses_weapon_skills_only(6529));
+    assert_eq!(data.auto_destroy_ms(9849), Some(10_000), "Fiery Demon Blood");
+    assert_eq!(data.auto_destroy_ms(57), None);
+}
+
+/// `<capsuled_items>` keeps `minEnchant`/`maxEnchant` (default 0).
+#[test]
+fn capsuled_items_keep_enchant_range() {
+    let data = dist::items();
+    let pack = data.get(23087).expect("Enhanced Power Shirt Pack 23087");
+    let shirt = pack
+        .capsuled_items
+        .iter()
+        .find(|c| c.item_id == 23085)
+        .expect("Power Shirt - Event");
+    assert_eq!((shirt.min_enchant, shirt.max_enchant), (7, 7));
+    let plain = data.get(22599).expect("spiritshot pack 22599");
+    assert!(
+        plain
+            .capsuled_items
+            .iter()
+            .all(|c| c.min_enchant == 0 && c.max_enchant == 0)
+    );
+}
+
 
 mod for_test_is_faithful {
     use super::*;

@@ -259,7 +259,7 @@ pub(crate) fn npc_atk_spd_multiplier(
         .get(&Stat::PhysicalAttackSpeed)
         .copied()
         .unwrap_or(0.0);
-    dex_bonus * (f64::from(t.base_p_atk_spd) / 333.0) * mul + add / 333.0
+    dex_bonus * (t.base_p_atk_spd / 333.0) * mul + add / 333.0
 }
 
 /// Rebuild an NPC's `CombatStats`/`Speeds`/max-HP·MP from its template (incl.

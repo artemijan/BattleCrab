@@ -29,48 +29,37 @@ use crate::game_loop::helpers::{send_sm_to_player, send_to_player};
 /// meter. 0-blue, 1-red, 2-cyan, 3-green.
 const GAUGE_CYAN: i32 = 2;
 
-/// `getStat().getValue(Stat.BREATH, 60000)`'s **base** — the unmodified breath
-/// gauge in ms. See [`breath_ms`] for the value actually used.
-///
-/// **Correction (G34 S4).** This constant used to be the whole story, behind a
-/// comment stating that "no skill or item on this dist declares" `Stat.BREATH`.
-/// That is wrong: **21 skills** carry a `Breath` effect — Boost Breath (195)
-/// and Eva's Kiss (1073) are *learnable*, and the Doom armour set adds 19 item
-/// skills. Third self-justifying deviation comment this epic has turned up
-/// ([[l2r-deviation-comments-self-justify]]); the lesson is the same each time,
-/// so check the claim before trusting the note.
+/// Java `startWaterTask`'s `baseTimeInWater`: the 60 s the breath percentage
+/// scales.
 pub(crate) const BREATH_BASE_MS: u64 = 60_000;
 
-/// Java `getStat().getValue(Stat.BREATH, 60000)` — `Stat.defaultValue`, i.e.
-/// **`mul × 60000 + add`**.
+/// Java's `baseBreath` default (100 %), for a player whose base class has no
+/// template.
+const DEFAULT_BASE_BREATH: i32 = 100;
+
+/// Java `startWaterTask`: `(int) (60000 * getValue(Stat.BREATH,
+/// getBaseTemplate().getBaseBreath()) / 100d)`.
 ///
-/// The order is the whole content of this function and it was wrong here: the
-/// port computed `(60000 + add) × mul`, folding the flat term *inside* the
-/// multiply, behind a comment claiming that was what Java does. It is not —
-/// `Stat.defaultValue` is `(mul * baseValue) + add + moveTypeValue`, so a
-/// multiplier applies to the base alone. The two agree whenever a stat carries
-/// only one kind of modifier, which is why it survived: on this dist it took a
-/// character holding *both* Eva's Kiss and Boost Breath to tell them apart, and
-/// then only by ~1.8 s of breath.
-///
-/// The two modes still read very differently against that base: Eva's Kiss is
-/// `PER 400` (×5 — five minutes underwater), while Boost Breath is `DIFF 180`,
-/// which adds 0.18 s. The second looks like a datapack unit slip, but Java
-/// computes exactly that, so it is ported as written
-/// ([[l2r-port-behaviour-not-intent]]) rather than "corrected" into seconds.
-///
-/// Now routed through [`crate::model::stat_finalize::finalize`], which *is*
-/// `Stat.defaultValue` and was sitting there the whole time — including the
-/// `//setparam` fixed-value short-circuit this function never honoured.
+/// `Stat.BREATH` is a **percentage** whose base is the class's `<baseBreath>`
+/// (80 to 150), and `Stat.defaultValue` is `mul × base + add`. So Eva's Kiss
+/// (`PER`) multiplies the class's percentage and Boost Breath (`DIFF 180`)
+/// adds 180 percentage points, 108 s, to the gauge. The port used to scale the
+/// 60 000 ms itself (Interlude's `getValue(BREATH, 60000)`), which made the
+/// class base 100 % for everyone and a `DIFF` worth milliseconds.
 pub(crate) fn breath_ms(world: &World, object_id: i32) -> u64 {
     use crate::model::stats::Stat;
-    let Some(mods) = world
+    let base_breath = world
+        .objects
+        .get_component::<Player>(&object_id)
+        .and_then(|p| world.data.player_templates.get(p.base_template_class()))
+        .map_or(DEFAULT_BASE_BREATH, |t| t.base_breath) as f64;
+    let percent = world
         .objects
         .get_component::<crate::model::components::stats::StatModifiers>(&object_id)
-    else {
-        return BREATH_BASE_MS;
-    };
-    crate::model::stat_finalize::finalize(mods, Stat::Breath, BREATH_BASE_MS as f64).max(0.0) as u64
+        .map_or(base_breath, |mods| {
+            crate::model::stat_finalize::finalize(mods, Stat::Breath, base_breath)
+        });
+    ((BREATH_BASE_MS as f64 * percent / 100.0) as i32).max(0) as u64
 }
 
 /// The 1 s period of `scheduleAtFixedRate(…, timeinwater, 1000)`, in game ticks.

@@ -451,6 +451,8 @@ pub(crate) fn cap_level(world: &World, level: i32) -> i32 {
 /// a class or subclass switch sets the level without the event.
 pub(crate) fn add_level(world: &mut World, player_oid: i32, old_level: i32, new_level: i32) {
     apply_level(world, player_oid, new_level, true);
+    // `transform.onLevelUp(player)`.
+    crate::game_loop::admin::transforms::on_transform_level_up(world, player_oid);
     let level = helpers::level_of(world, player_oid).unwrap_or(new_level);
     crate::game_loop::quests::dispatch::notify_level_changed(world, player_oid, old_level, level);
     // `LevelDailyMissionHandler`'s `ON_PLAYER_LEVEL_CHANGED` listener.

@@ -349,6 +349,79 @@ fn transform_skills_never_persist() {
     assert!(book.0.contains_key(&1177), "learned skill survives restore");
 }
 
+/// Round 8: a learned skill that shares its id with a transform skill is kept.
+/// Java holds transform skills apart (`Player._transformSkills`); the port
+/// overrides the book entry and remembers the learned level
+/// (`TransformGrantedSkills`). A Paladin with Aggression 28 at level 30 who
+/// enters Vanguard (312) at level 50 fights with the stance's Aggression, saves
+/// her own 30, and has it back on leaving the stance; a stance skill she never
+/// learned (Full Swing 814) leaves with the stance and is never saved.
+#[test]
+fn a_learned_skill_shared_with_a_transform_survives_it() {
+    use crate::model::components::skills::TransformGrantedSkills;
+    let (mut world, ..) = admin_world();
+    world.data.transforms = crate::data::TransformData::load_from(crate::data::DIST_GAME);
+    // What `GameData::load_from` does with the real trees, which teach 28.
+    world
+        .data
+        .transforms
+        .forget_learnable(&std::collections::BTreeSet::from([28]));
+    let mut rx = ingame_player_access(&mut world, 1, 8947, 0);
+    drain(&mut rx);
+    world.objects.get_component_mut::<Player>(&8947).unwrap().level = 50;
+    world.objects.get_component_mut::<SkillBook>(&8947).unwrap().0.insert(28, 30);
+    world.objects.get_component_mut::<SkillBook>(&8947).unwrap().0.remove(&814);
+
+    let female = world.objects.get_component::<Player>(&8947).unwrap().is_female;
+    let stance_level = world
+        .data
+        .transforms
+        .get(312)
+        .unwrap()
+        .template(female)
+        .skills_at(50)
+        .filter(|&(id, _)| id == 28)
+        .last()
+        .map(|(_, lvl)| lvl)
+        .unwrap();
+    crate::game_loop::admin::transforms::apply_transform_state(&mut world, 8947, 312, true);
+    let book = world.objects.get_component::<SkillBook>(&8947).unwrap();
+    assert_eq!(book.0.get(&28), Some(&stance_level), "the stance's Aggression");
+    assert!(book.0.contains_key(&814), "Full Swing granted");
+
+    let save = build_save_data(&world, 8947).expect("save data");
+    let saved = |id: i32| save.skills.iter().find(|&&(sid, _, _)| sid == id).map(|&(_, l, _)| l);
+    assert_eq!(saved(28), Some(30), "the learned level is what gets stored");
+    assert_eq!(saved(814), None, "a skill only the stance gave is not stored");
+
+    crate::game_loop::admin::transforms::remove_transform_state(&mut world, 8947);
+    let book = world.objects.get_component::<SkillBook>(&8947).unwrap();
+    assert_eq!(book.0.get(&28), Some(&30), "learned Aggression is back");
+    assert!(!book.0.contains_key(&814), "Full Swing leaves with the stance");
+    assert!(!world.objects.has_component::<TransformGrantedSkills>(&8947));
+}
+
+/// Round 8: once the skill trees have been consulted
+/// (`TransformData::forget_learnable`, run by `GameData::load_from`), the
+/// login filter drops only skills no tree teaches: a stale Dissonance 5437 row
+/// goes, a learned Aggression 28 row stays though the knight stances grant 28.
+#[test]
+fn login_drops_only_transform_only_rows() {
+    let (mut world, ..) = admin_world();
+    let mut transforms = crate::data::TransformData::load_from(crate::data::DIST_GAME);
+    assert!(transforms.is_transform_skill(28));
+    transforms.forget_learnable(&std::collections::BTreeSet::from([28]));
+    assert!(!transforms.is_transform_skill(28));
+    assert!(transforms.is_transform_skill(5437));
+    world.data.transforms = transforms;
+    let mut chr = dummy_char(8948, "Knight");
+    chr.skills = vec![(28, 30, 0), (5437, 2, 0)];
+    Player::from_char(&world.data, &chr).spawn_into(&mut world);
+    let book = world.objects.get_component::<SkillBook>(&8948).unwrap();
+    assert_eq!(book.0.get(&28), Some(&30));
+    assert!(!book.0.contains_key(&5437));
+}
+
 /// Every `ExBasicActionList` (0xFE 0x60 00) in `pkts`, decoded back to its id
 /// list, so a test can compare against the template it expects.
 fn basic_action_lists(pkts: &[Vec<u8>]) -> Vec<Vec<i32>> {

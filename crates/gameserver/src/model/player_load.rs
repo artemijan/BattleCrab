@@ -511,7 +511,9 @@ impl Player {
         // every flush (`net::build_save_data`), but rows written before that
         // filter existed can still be in the DB — drop them here too, since a
         // fresh login is never transformed (Dissonance 5437's Accuracy -50
-        // otherwise follows the character across relogs).
+        // otherwise follows the character across relogs). Only ids no skill
+        // tree teaches count (`TransformData::forget_learnable`): a learned
+        // Aggression 28 is kept though the knight stances grant 28 too.
         let skills = SkillBook(
             c.skills
                 .iter()

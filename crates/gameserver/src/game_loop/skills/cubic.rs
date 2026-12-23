@@ -310,18 +310,13 @@ fn try_action(
     caster_oid: i32,
     template: &CubicTemplate,
 ) -> bool {
+    if template.target_type == CubicTargetType::Heal {
+        return action_heal(world, owner_oid, caster_oid, template);
+    }
     // `<hp type="GREATER" percent="33"/>` gates the *owner*: a badly wounded
     // player's attack cubic stops firing.
-    if let Some(cond) = template.hp_condition {
-        let pct = hp_percent(world, owner_oid);
-        let ok = if cond.greater {
-            pct > cond.percent as f64
-        } else {
-            pct < cond.percent as f64
-        };
-        if !ok {
-            return false;
-        }
+    if !hp_condition_ok(world, owner_oid, template.hp_condition) {
+        return false;
     }
 
     let Some(skill) = choose_skill(world, template) else {
@@ -330,26 +325,23 @@ fn try_action(
 
     let target = match template.target_type {
         CubicTargetType::Master => Some(owner_oid),
-        CubicTargetType::Heal => heal_target(world, owner_oid, template),
         // `BY_SKILL` defers to the nested skill's own target type; the only
-        // kinds this dist nests are TARGET, HEAL and MASTER.
+        // kinds this dist nests are TARGET, HEAL and MASTER. A HEAL skill runs
+        // `actionHeal`, which walks the skills afresh.
         CubicTargetType::BySkill => match skill.target_type.unwrap_or(CubicTargetType::Target) {
             CubicTargetType::Master => Some(owner_oid),
-            CubicTargetType::Heal => heal_target(world, owner_oid, template),
+            CubicTargetType::Heal => return action_heal(world, owner_oid, caster_oid, template),
             _ => live_target(world, owner_oid),
         },
-        CubicTargetType::Target => live_target(world, owner_oid),
+        CubicTargetType::Target | CubicTargetType::Heal => live_target(world, owner_oid),
     };
     let Some(target) = target else { return false };
 
-    if !in_range(world, owner_oid, target, template) {
+    if !in_range(world, owner_oid, target, template.range)
+        || !health_ok(world, target, template.health_percent)
+        || !skill_conditions_ok(world, owner_oid, target, &skill)
+    {
         return false;
-    }
-    if let Some((min, max)) = template.health_percent {
-        let pct = hp_percent(world, target);
-        if pct < min as f64 || pct > max as f64 {
-            return false;
-        }
     }
     // `Rnd.get(100) < successRate` — rolled after the skill is chosen, so it
     // gates the cast, not the choice.
@@ -359,6 +351,69 @@ fn try_action(
 
     cast(world, owner_oid, caster_oid, target, &skill);
     true
+}
+
+/// `Cubic.actionHeal`: one `triggerRate` roll walked over **every** skill, so
+/// a skill whose `successRate` roll fails hands over to the next one. Each
+/// tries the most wounded of the owner and the party that meets its own
+/// conditions — the Life Cubic's three heals cover the 60–90, 30–60 and 0–30 %
+/// bands at 13, 33 and 53 % — and heals with chance `1 − hp share`
+/// (`Rnd.nextDouble() > currentHp / maxHp`).
+fn action_heal(
+    world: &mut World,
+    owner_oid: i32,
+    caster_oid: i32,
+    template: &CubicTemplate,
+) -> bool {
+    let roll = world.roll(100);
+    let mut cumulative = 0;
+    for skill in &template.skills {
+        cumulative += skill.trigger_rate;
+        if cumulative <= roll || world.roll(100) >= skill.success_rate {
+            continue;
+        }
+        let Some(target) = heal_target(world, owner_oid, template, skill) else {
+            continue;
+        };
+        if world.roll_f64() > hp_percent(world, target) / 100.0 {
+            cast(world, owner_oid, caster_oid, target, skill);
+            return true;
+        }
+        return false;
+    }
+    false
+}
+
+/// `CubicSkill.validateConditions`: `targetDebuff` wants a debuffed target,
+/// then the skill's own conditions, read as the template's are.
+fn skill_conditions_ok(world: &World, owner_oid: i32, target: i32, skill: &CubicSkill) -> bool {
+    !(skill.target_debuff && !crate::game_loop::skills::instant::has_debuff(world, target))
+        && hp_condition_ok(world, owner_oid, skill.hp_condition)
+        && in_range(world, owner_oid, target, skill.range)
+        && health_ok(world, target, skill.health_percent)
+}
+
+fn hp_condition_ok(
+    world: &World,
+    oid: i32,
+    cond: Option<crate::data::cubic_data::HpCondition>,
+) -> bool {
+    cond.is_none_or(|c| {
+        let pct = hp_percent(world, oid);
+        if c.greater {
+            pct > c.percent as f64
+        } else {
+            pct < c.percent as f64
+        }
+    })
+}
+
+/// `HealthCondition`: the target's HP share strictly between the bounds.
+fn health_ok(world: &World, target: i32, band: Option<(i32, i32)>) -> bool {
+    band.is_none_or(|(min, max)| {
+        let pct = hp_percent(world, target);
+        pct > min as f64 && pct < max as f64
+    })
 }
 
 /// `Cubic.chooseSkill` — cumulative `triggerRate` weights over a single
@@ -391,9 +446,15 @@ fn live_target(world: &World, owner_oid: i32) -> Option<i32> {
     Some(target)
 }
 
-/// `Cubic.actionHeal` — the most wounded of the owner and their party, skipping
-/// the dead ("Life Cubic should not try to heal dead targets").
-fn heal_target(world: &mut World, owner_oid: i32, _template: &CubicTemplate) -> Option<i32> {
+/// `Cubic.actionHeal`'s candidates — the most wounded of the owner and their
+/// party that pass the template's and the skill's conditions, skipping the
+/// dead ("Life Cubic should not try to heal dead targets").
+fn heal_target(
+    world: &World,
+    owner_oid: i32,
+    template: &CubicTemplate,
+    skill: &CubicSkill,
+) -> Option<i32> {
     let mut candidates = vec![owner_oid];
     if let Some(crate::model::components::social::PartyRef(pid)) = world
         .objects
@@ -412,6 +473,12 @@ fn heal_target(world: &mut World, owner_oid: i32, _template: &CubicTemplate) -> 
                 .is_some_and(|v| !v.dead)
         })
         .filter(|oid| in_heal_range(world, owner_oid, *oid))
+        .filter(|oid| {
+            hp_condition_ok(world, owner_oid, template.hp_condition)
+                && in_range(world, owner_oid, *oid, template.range)
+                && health_ok(world, *oid, template.health_percent)
+                && skill_conditions_ok(world, owner_oid, *oid, skill)
+        })
         .min_by(|a, b| hp_percent(world, *a).total_cmp(&hp_percent(world, *b)))
 }
 
@@ -423,11 +490,8 @@ fn hp_percent(world: &World, oid: i32) -> f64 {
     crate::game_loop::helpers::hp_fraction(world, oid).map_or(0.0, |f| f * 100.0)
 }
 
-fn in_range(world: &World, owner_oid: i32, target: i32, template: &CubicTemplate) -> bool {
-    let Some(range) = template.range else {
-        return true;
-    };
-    within_3d(world, owner_oid, target, range as f64)
+fn in_range(world: &World, owner_oid: i32, target: i32, range: Option<i32>) -> bool {
+    range.is_none_or(|range| within_3d(world, owner_oid, target, range as f64))
 }
 
 /// Java heals within `Config.ALT_PARTY_RANGE`.

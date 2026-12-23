@@ -8,9 +8,15 @@
 //! (`ExBasicActionList`), the `<items>` inventory block, and the `<base>`
 //! combat overrides.
 //!
-//! **Deliberately not ported: `<stats>`, `<defense>`, `<magicDefense>` and
-//! `<levels>`** — the `SKIP(census)` sits on the parser's element match, where
-//! the arms for them would go. A reachability census over this
+//! Round 8 added `normal_attackable` and `<additionalSkills>`. The census
+//! below is Interlude's and is wrong for Salvation: class skills reach about
+//! 111 transforms (the knight stances 312-315, Kamael 260, the Soul Hound 251,
+//! the awakened mounts 129-136, …); `<defense>`, `<magicDefense>` and
+//! `<levels>`' `levelMod` have since been ported (F273), and Java reads
+//! neither `<stats>` nor the level rows' hp/mp/cp/regen.
+//!
+//! **Formerly not ported: `<stats>`, `<defense>`, `<magicDefense>` and
+//! `<levels>`.** A reachability census over the Interlude
 //! dist (2026-08-08) found that of the 174 templates a player can enter
 //! exactly **two**: transform 105 (the Rabbit event's `applyEffects`, in
 //! `custom/events/Rabbits`) and transform 20008 (a 30-day mount from
@@ -136,6 +142,13 @@ pub struct TransformTemplate {
     pub swim_walk_spd: Option<f64>,
     /// `<skills>` granted on transform (Java `addTransformSkill`), `(id, level)`.
     pub skills: Vec<(i32, i32)>,
+    /// `<additionalSkills>`, `(id, level, minLevel)` in file order (Java
+    /// `AdditionalSkillHolder`): granted on transform once the player's level
+    /// reaches `minLevel`, and on each level-up after it (`onLevelUp`). The
+    /// knight stances 312-315 carry 212-254 rows each (Aggression rising with
+    /// the level), Kamael's 260 and the summoner forms 219-221 a few dozen.
+    #[serde(default)]
+    pub additional_skills: Vec<(i32, i32, i32)>,
     /// `<base>` — see [`TransformBase`]. `None` when the template omits it
     /// (7 of the 174 do).
     pub base: Option<TransformBase>,
@@ -185,12 +198,40 @@ pub struct Transform {
     /// refusal: a player in a **non**-combat form who would have to walk into
     /// range is refused instead of walked.
     pub combat: bool,
+    /// `normal_attackable` (Java `_canAttack`, default 1): with 0 the
+    /// transformed player cannot auto-attack (`Creature.doAutoAttack`). 73
+    /// templates set 0, the Rabbit (105) and the 30-day mount (20008) among
+    /// them.
+    pub can_attack: bool,
     /// The raw `type=` attribute. `combat`/`riding`/`flying` above are the
     /// long-standing derived flags; the stat pipeline needs the full value to
     /// tell `MODE_CHANGE` from the other non-`COMBAT` forms.
     pub kind: TransformKind,
     pub male: TransformTemplate,
     pub female: TransformTemplate,
+}
+
+impl TransformTemplate {
+    /// What `onTransform` grants a player of `level`, in Java's order: the
+    /// `<skills>`, then every `<additionalSkills>` row whose `minLevel` the
+    /// level reaches (a later row for the same id overrides an earlier one, as
+    /// `addTransformSkill`'s map put does).
+    pub fn skills_at(&self, level: i32) -> impl Iterator<Item = (i32, i32)> + '_ {
+        self.skills.iter().copied().chain(
+            self.additional_skills
+                .iter()
+                .filter(move |&&(_, _, min_level)| level >= min_level)
+                .map(|&(id, skill_level, _)| (id, skill_level)),
+        )
+    }
+
+    /// Every skill id the template can grant, at any level.
+    pub fn all_skill_ids(&self) -> impl Iterator<Item = i32> + '_ {
+        self.skills
+            .iter()
+            .map(|&(id, _)| id)
+            .chain(self.additional_skills.iter().map(|&(id, _, _)| id))
+    }
 }
 
 impl Transform {
@@ -219,10 +260,12 @@ impl Transform {
 #[derive(Debug, Default, Clone, serde::Serialize, serde::Deserialize)]
 pub struct TransformData {
     by_id: HashMap<i32, Transform>,
-    /// Every skill id any transform template grants (either gender). Transform
-    /// skills are session-only in Java (`Player._transformSkills`, which
-    /// `storeSkills` never writes), so the persistence boundary filters them
-    /// with [`Self::is_transform_skill`].
+    /// Every skill id any transform template grants (either gender), less the
+    /// ids a skill tree can teach once [`Self::forget_learnable`] has run.
+    /// Transform skills are session-only in Java (`Player._transformSkills`,
+    /// which `storeSkills` never writes), so the persistence boundary filters
+    /// these with [`Self::is_transform_skill`]; a learnable id a transform
+    /// overrides is handled by `TransformGrantedSkills` instead.
     skill_ids: HashSet<i32>,
 }
 
@@ -245,8 +288,7 @@ impl TransformData {
         info!("TransformData: Loaded {} transforms.", by_id.len());
         let skill_ids = by_id
             .values()
-            .flat_map(|t: &Transform| t.male.skills.iter().chain(t.female.skills.iter()))
-            .map(|&(id, _)| id)
+            .flat_map(|t: &Transform| t.male.all_skill_ids().chain(t.female.all_skill_ids()))
             .collect();
         Self { by_id, skill_ids }
     }
@@ -269,7 +311,17 @@ impl TransformData {
         self.by_id.insert(t.id, t);
     }
 
-    /// Whether `id` is a transform-granted skill (Dismount 839, Dissonance
+    /// Drop from the transform-skill set every id some skill tree teaches.
+    /// 72 learnable ids also sit in a transform's `<skills>` (Aggression 28,
+    /// the cubic summons 10/22/33/67, …) and 12 more in `<additionalSkills>`;
+    /// filtering those out of every save and login would take a learned skill
+    /// away from whoever shares the id with a form. Run once at load, when the
+    /// skill trees exist.
+    pub fn forget_learnable(&mut self, learnable: &std::collections::BTreeSet<i32>) {
+        self.skill_ids.retain(|id| !learnable.contains(id));
+    }
+
+    /// Whether `id` is a transform-only skill (Dismount 839, Dissonance
     /// 5437, …). These live in the `SkillBook` only while the transform is
     /// active and must never reach `character_skills` — a row that leaks there
     /// re-applies the skill's passives (e.g. Dissonance's Accuracy -50) on
@@ -298,6 +350,7 @@ fn parse(content: &str) -> Option<Transform> {
     let mut riding = false;
     let mut combat = false;
     let mut can_swim = false;
+    let mut can_attack = true;
     let mut kind = TransformKind::Unknown;
     let mut male = TransformTemplate::default();
     let mut female = TransformTemplate::default();
@@ -309,6 +362,7 @@ fn parse(content: &str) -> Option<Transform> {
     // gender block that opened it.
     let mut in_actions = false;
     let mut in_items = false;
+    let mut in_additional = false;
 
     let handle =
         |e: &quick_xml::events::BytesStart, tmpl: &mut TransformTemplate, in_skills: &mut bool| {
@@ -406,6 +460,9 @@ fn parse(content: &str) -> Option<Transform> {
                     combat = ty.as_deref() == Some("COMBAT");
                     // `set.getInt("can_swim", 0) == 1` — absent means "no".
                     can_swim = attr(&e, "can_swim").as_deref() == Some("1");
+                    // `set.getInt("normal_attackable", 1) == 1`.
+                    can_attack = attr(&e, "normal_attackable")
+                        .is_none_or(|v| v.trim().parse::<i32>().ok() == Some(1));
                 }
                 "Male" => {
                     gender = 0;
@@ -417,6 +474,16 @@ fn parse(content: &str) -> Option<Transform> {
                 }
                 "actions" => in_actions = true,
                 "items" => in_items = true,
+                "additionalSkills" => in_additional = true,
+                "skill" if in_additional => {
+                    let tmpl = if gender == 0 { &mut male } else { &mut female };
+                    let num = |k: &str| attr(&e, k).and_then(|s| s.trim().parse::<i32>().ok());
+                    if let (Some(skill_id), Some(level), Some(min_level)) =
+                        (num("id"), num("level"), num("minLevel"))
+                    {
+                        tmpl.additional_skills.push((skill_id, level, min_level));
+                    }
+                }
                 "item" if in_items => {
                     let tmpl = if gender == 0 { &mut male } else { &mut female };
                     if let Some(item_id) = attr(&e, "id").and_then(|s| s.parse().ok()) {
@@ -437,6 +504,7 @@ fn parse(content: &str) -> Option<Transform> {
             }
             Ok(Event::End(e)) if e.name().as_ref() == "actions" => in_actions = false,
             Ok(Event::End(e)) if e.name().as_ref() == "items" => in_items = false,
+            Ok(Event::End(e)) if e.name().as_ref() == "additionalSkills" => in_additional = false,
             Ok(Event::End(e)) if e.name().as_ref() == "skills" => in_skills = false,
             Ok(Event::Eof) => break,
             Err(_) => break,
@@ -452,6 +520,7 @@ fn parse(content: &str) -> Option<Transform> {
         flying,
         riding,
         combat,
+        can_attack,
         kind,
         can_swim,
         male,
@@ -611,5 +680,30 @@ mod salvation_tests {
             })
             .unwrap();
         assert_eq!(data.level_mod(bare, false, 50), 1.0);
+    }
+
+    /// Round 8: `normal_attackable` and `<additionalSkills>` are read. The
+    /// Paladin's Vanguard stance (312) grants Aggression 18 at once and 19
+    /// from level 44; the Rabbit (105) cannot swing.
+    #[test]
+    fn additional_skills_and_normal_attackable_load() {
+        let data = dist();
+        assert!(!data.get(105).unwrap().can_attack);
+        assert!(!data.get(20008).unwrap().can_attack);
+        let vanguard = data.get(312).unwrap();
+        assert!(vanguard.can_attack);
+        let male = vanguard.template(false);
+        assert_eq!(male.additional_skills.len(), 212);
+        assert_eq!(male.additional_skills[0], (28, 19, 44));
+        assert_eq!(male.additional_skills[211], (957, 37, 85));
+        let aggression_at = |level: i32| {
+            male.skills_at(level)
+                .filter(|&(id, _)| id == 28)
+                .last()
+                .map(|(_, lvl)| lvl)
+        };
+        assert_eq!(aggression_at(43), Some(18));
+        assert_eq!(aggression_at(44), Some(19));
+        assert!(data.is_transform_skill(957), "additional ids are transform skills");
     }
 }

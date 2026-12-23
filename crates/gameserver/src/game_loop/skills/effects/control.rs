@@ -206,6 +206,20 @@ pub(crate) fn stop_effects_on_damage(world: &mut World, object_id: i32) {
     });
 }
 
+/// Java `EffectList.stopEffectsOnAction()` — drop every live buff whose skill
+/// declares `<removedOnAnyActionExceptMove>`. Called where Java calls it: a
+/// swing (`Creature.doAutoAttack`) and a cast start that is not
+/// `withoutAction` (`SkillCaster.startCasting`). Walking keeps them.
+pub(crate) fn stop_effects_on_action(world: &mut World, object_id: i32) {
+    expire_buffs_where(world, object_id, |world, buff| {
+        world
+            .data
+            .skill_data
+            .get(buff.skill_id, buff.skill_level)
+            .is_some_and(|s| s.removed_on_any_action_except_move)
+    });
+}
+
 /// How far one fear shove throws the victim — Java `Fear.FEAR_RANGE`.
 const FEAR_RANGE: f64 = 500.0;
 

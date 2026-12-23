@@ -122,7 +122,9 @@ pub(crate) fn build_skill(
                 SkillGaps::record(&mut gaps.borrow_mut().target_types, raw, id);
                 skill::target::TargetType::Other
             }),
-            None => skill::target::TargetType::Other,
+            // Java `set.getEnum("targetType", TargetType.class, SELF)`: 3,385
+            // active skills on this dist (item skills mostly) declare none.
+            None => skill::target::TargetType::Self_,
         };
         // `<abnormalVisualEffect>` is a `;`-separated list of enum names.
         let abnormal_visuals: Vec<i16> = value_at(values, "abnormalVisualEffect", level)
@@ -303,8 +305,11 @@ pub(crate) fn build_skill(
             effect_point: get_i("effectPoint", 0),
             blocked_in_olympiad: value_at(values, "blockedInOlympiad", level)
                 .is_some_and(|v| v.eq_ignore_ascii_case("true")),
-            cast_range: get_i("castRange", 0),
-            effect_range: get_i("effectRange", 0),
+            // Java `set.getInt("castRange", -1)` / `("effectRange", -1)`. Every
+            // consumer either gates on `> 0` or adds the collision radii the
+            // way Java does, so -1 and 0 part only by that one unit.
+            cast_range: get_i("castRange", -1),
+            effect_range: get_i("effectRange", -1),
             hit_time: get_i("hitTime", 0),
             next_action: match value_at(values, "nextAction", level) {
                 Some("ATTACK") => crate::model::skill::NextAction::Attack,
@@ -374,6 +379,38 @@ pub(crate) fn build_skill(
             // compare as above, the dist writes `true` and `True` both.
             removed_on_damage: value_at(values, "removedOnDamage", level)
                 .is_some_and(|v| v.eq_ignore_ascii_case("true")),
+            removed_on_any_action_except_move: value_at(
+                values,
+                "removedOnAnyActionExceptMove",
+                level,
+            )
+            .is_some_and(|v| v.eq_ignore_ascii_case("true")),
+            abnormal_instant: value_at(values, "abnormalInstant", level)
+                .is_some_and(|v| v.eq_ignore_ascii_case("true")),
+            irreplaceable_buff: value_at(values, "irreplaceableBuff", level)
+                .is_some_and(|v| v.eq_ignore_ascii_case("true")),
+            // Java `set.getEnum("subordinationAbnormalType", …, NONE)`.
+            subordination_abnormal_type: value_at(values, "subordinationAbnormalType", level)
+                .unwrap_or("NONE")
+                .to_string(),
+            fame_point_consume: get_i("famePointConsume", 0),
+            clan_rep_consume: get_i("clanRepConsume", 0),
+            block_action_use_skill: value_at(values, "blockActionUseSkill", level)
+                .is_some_and(|v| v.eq_ignore_ascii_case("true")),
+            // Java `set.getBoolean("displayInList", true)`.
+            display_in_list: value_at(values, "displayInList", level)
+                .is_none_or(|v| v.eq_ignore_ascii_case("true")),
+            // `_isHidingMessages || _operateType.isHidingMessages()`, the
+            // latter being P, A5, A6 and TG.
+            hiding_messages: value_at(values, "isHidingMessages", level)
+                .is_some_and(|v| v.eq_ignore_ascii_case("true"))
+                || matches!(
+                    value_at(values, "operateType", level),
+                    Some("P" | "A5" | "A6" | "TG")
+                ),
+            operate_code: value_at(values, "operateType", level)
+                .unwrap_or_default()
+                .to_string(),
             effects: skill_effects,
             effect_names,
             self_continuous,

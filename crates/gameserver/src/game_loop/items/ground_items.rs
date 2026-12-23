@@ -105,6 +105,14 @@ fn auto_destroy_delay(world: &World, item_id: i32, source: DropSource) -> Option
     if delay == 0 {
         return None;
     }
+    // The config gate above decides *whether* the item is scheduled; the
+    // destroyer's own `run` then prefers the template's `auto_destroy_time`
+    // (whole seconds on the dist) over the herb and ordinary delays.
+    let delay = world
+        .data
+        .item_data
+        .auto_destroy_ms(item_id)
+        .map_or(delay, |ms| ms as u64 / 1000);
     match source {
         DropSource::CursedWeapon => None,
         DropSource::Npc => Some(delay),

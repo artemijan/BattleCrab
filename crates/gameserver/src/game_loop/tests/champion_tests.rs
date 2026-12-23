@@ -137,7 +137,7 @@ fn champion_stat_multipliers_scale_attack_but_not_max_hp() {
     let mut t = monster(40);
     t.base_p_atk = 100.0;
     t.base_m_atk = 80.0;
-    t.base_p_atk_spd = 200;
+    t.base_p_atk_spd = 200.0;
     t.base_m_atk_spd = 300;
     t.base_hp_max = 1000.0;
     world.data.npc_data.insert_for_test(t.clone());

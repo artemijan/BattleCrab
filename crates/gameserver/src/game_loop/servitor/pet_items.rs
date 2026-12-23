@@ -147,7 +147,7 @@ fn use_item_skills(world: &mut World, owner: i32, pet_oid: i32, item_object_id: 
                 level: skill.level,
             }],
         );
-        if skill.without_action || immediate {
+        if skill.without_action || skill.abnormal_instant || immediate {
             // `SkillCaster.triggerCast(pet, OTHERS ? pet.getTarget() : null,
             // …)`: a null target resolves onto the pet itself.
             let target = if skill.target_type == TargetType::Others {

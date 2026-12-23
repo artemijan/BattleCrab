@@ -233,6 +233,38 @@ pub struct Skill {
     /// `FORCE_MEDITATION` and a few transforms. Without it a slept player stays
     /// action-blocked while the mob beats on them.
     pub removed_on_damage: bool,
+    /// Java `Skill.isRemovedOnAnyActionExceptMove()` (default false): the buff
+    /// drops when its holder swings (`Creature.doAutoAttack`) or starts a cast
+    /// that is not `withoutAction` (`SkillCaster.startCasting`) —
+    /// `EffectList.stopEffectsOnAction`. Hide-type stealth on this dist.
+    pub removed_on_any_action_except_move: bool,
+    /// Java `Skill.isAbnormalInstant()` (default false), the herbs: cast
+    /// instantly, and when it overrides a buff of its abnormal type it parks
+    /// that buff hidden instead of removing it (`EffectList.addActive`).
+    pub abnormal_instant: bool,
+    /// Java `Skill.isIrreplaceableBuff()` on its own — `stay_after_death`
+    /// folds it together with two other tags, but the stacking rule in
+    /// `EffectList.addActive` reads this one alone.
+    pub irreplaceable_buff: bool,
+    /// Java `Skill.getSubordinationAbnormalType()` (default `NONE`): two buffs
+    /// of one abnormal type that share this subordination type stack side by
+    /// side when different casters landed them (poisons and bleeds).
+    pub subordination_abnormal_type: String,
+    /// Java `famePointConsume` / `clanRepConsume`: checked by
+    /// `checkUseConditions`, paid at `startCasting`.
+    pub fame_point_consume: i32,
+    pub clan_rep_consume: i32,
+    /// Java `blockActionUseSkill` (default false): `RequestMagicSkillUse`
+    /// refuses it and the skill list leaves it out.
+    pub block_action_use_skill: bool,
+    /// Java `displayInList` (default true): false keeps the skill off the list.
+    pub display_in_list: bool,
+    /// Java `Skill.isHidingMessages()`: the `isHidingMessages` tag or an
+    /// operate type that hides them (P, A5, A6, TG).
+    pub hiding_messages: bool,
+    /// Java's `SkillOperateType` name, as written (`T`, `TG`, `A2`, …), for
+    /// the rules that tell apart the codes [`OperateType`] folds together.
+    pub operate_code: String,
     pub effects: Vec<SkillEffect>,
     /// The `<effects>` (General scope) names at this level, including ones
     /// the port has no handler for: Java's effect classes, as
@@ -497,6 +529,16 @@ impl Default for Skill {
             delete_abnormal_on_leave: false,
             can_cast_while_disabled: false,
             removed_on_damage: false,
+            removed_on_any_action_except_move: false,
+            abnormal_instant: false,
+            irreplaceable_buff: false,
+            subordination_abnormal_type: "NONE".to_string(),
+            fame_point_consume: 0,
+            clan_rep_consume: 0,
+            block_action_use_skill: false,
+            display_in_list: true,
+            hiding_messages: false,
+            operate_code: String::new(),
             effects: Vec::new(),
             self_continuous: false,
             synergy: false,

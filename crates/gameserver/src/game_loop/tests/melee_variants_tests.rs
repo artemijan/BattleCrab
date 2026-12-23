@@ -391,3 +391,74 @@ fn npc_mid_swing_does_not_swing_again() {
     combat::do_auto_attack(&mut world, GUARD, NPC_OID);
     assert_eq!(swings(&mut out), 1, "the next swing once it ended");
 }
+
+/// Round 8: `Creature.doAttack` refuses a non-GM swing with an
+/// `isAttackWeapon="false"` weapon (the flags, the corroded rods): the
+/// fishing-rod line for a rod, "That weapon cannot perform any attacks."
+/// otherwise — no Attack packet.
+#[test]
+fn a_non_attack_weapon_cannot_swing() {
+    let (mut world, _db, _l) = melee_world();
+    let mut out = ingame_caster(&mut world, CID, ATTACKER, 0, 0);
+    world
+        .data
+        .item_data
+        .insert_side_flags_for_test(SWORD_ID, false, false, None);
+    equip(&mut world, SWORD_ID);
+    add_test_npc(&mut world, NPC_OID, 20001, "Monster", 5, 40, 0, 0);
+    drain(&mut out);
+
+    combat::do_auto_attack(&mut world, ATTACKER, NPC_OID);
+    let pkts = drain(&mut out);
+    assert!(pkts.iter().all(|p| p[0] != server_packets::opcodes::ATTACK));
+    assert_eq!(
+        ids_after_opcode(&pkts, server_packets::opcodes::SYSTEM_MESSAGE),
+        vec![server_packets::sm_ids::THAT_WEAPON_CANNOT_PERFORM_ANY_ATTACKS]
+    );
+
+    world
+        .data
+        .item_data
+        .set_weapon_type_for_test(SWORD_ID, WeaponType::FishingRod);
+    combat::do_auto_attack(&mut world, ATTACKER, NPC_OID);
+    assert_eq!(
+        ids_after_opcode(&drain(&mut out), server_packets::opcodes::SYSTEM_MESSAGE),
+        vec![server_packets::sm_ids::YOU_LOOK_ODDLY_AT_THE_FISHING_POLE_IN_DISBELIEF_AND_REALIZE_THAT_YOU_CAN_T_ATTACK_ANYTHING_WITH_THIS]
+    );
+}
+
+/// Round 8: `SkillCaster.checkUseConditions` — a non-GM holding a
+/// `useWeaponSkillsOnly="true"` weapon may cast only its NORMAL item skills;
+/// one with no `<skills>` at all (Java's null list) gates nothing.
+#[test]
+fn a_weapon_skills_only_weapon_refuses_other_skills() {
+    let (mut world, _db, _l) = melee_world();
+    let mut out = ingame_caster(&mut world, CID, ATTACKER, 0, 0);
+    world
+        .data
+        .item_data
+        .insert_side_flags_for_test(SWORD_ID, true, true, None);
+    equip(&mut world, SWORD_ID);
+    crate::game_loop::combat::target::set_ref(&mut world, ATTACKER, Some(ATTACKER));
+    let casting = |world: &World| {
+        world
+            .objects
+            .has_component::<crate::model::components::combat::Casting>(&ATTACKER)
+    };
+
+    // No `<skills>` on the weapon: the cast starts.
+    crate::game_loop::skills::cast::use_magic(&mut world, CID, ATTACKER, 1068, false, false);
+    assert!(casting(&world), "a weapon without skills gates nothing");
+    crate::game_loop::skills::cast::stop_casting(&mut world, ATTACKER);
+
+    let mut flagged = weapon_template(SWORD_ID, "Test Sword", 40, 120);
+    flagged.item_skills = vec![(3000, 1)];
+    world.data.item_data.insert_for_test(flagged);
+    drain(&mut out);
+    crate::game_loop::skills::cast::use_magic(&mut world, CID, ATTACKER, 1068, false, false);
+    assert!(!casting(&world), "only the weapon's own skill may be cast");
+    assert_eq!(
+        ids_after_opcode(&drain(&mut out), server_packets::opcodes::SYSTEM_MESSAGE),
+        vec![server_packets::sm_ids::THAT_WEAPON_CANNOT_USE_ANY_OTHER_SKILL_EXCEPT_THE_WEAPON_S_SKILL]
+    );
+}

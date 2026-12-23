@@ -128,7 +128,10 @@ pub struct NpcTemplate {
     pub base_m_atk: f64,
     pub base_p_def: f64,
     pub base_m_def: f64,
-    pub base_p_atk_spd: i32,
+    /// `<attack attackSpeed>` — a double in Java (`parseFloat`), and two
+    /// templates on this dist carry a fraction (Jermann 3471/3472: 303.6,
+    /// 364.32), which a whole-number field used to cut off.
+    pub base_p_atk_spd: f64,
     pub base_m_atk_spd: i32,
     pub base_atk_range: i32,
     pub base_walk_spd: f64,
@@ -190,10 +193,18 @@ pub struct NpcTemplate {
     /// `<status canBeSown>` (Java `NpcTemplate.canBeSown`, default false) — the
     /// monster accepts manor seeds (the `Sow` effect's `canBeSown()` gate).
     pub can_be_sown: bool,
-    /// `<status undying>` (Java `NpcTemplate.isUndying`, default false) — the
-    /// NPC cannot be killed. 681 NPCs carry it on this dist. Read by the
-    /// champion-monster lottery, which must never pick one.
+    /// `<status undying>` (Java `NpcTemplate.isUndying`). Absent, Java defaults
+    /// it to `!type.equals("Monster") && !"RaidBoss" && !"GrandBoss"`, so a
+    /// `Chest`, `EventMonster` or `FeedableBeast` that says nothing is undying.
+    /// Read by the champion lottery and the random-spawn offset, which both
+    /// skip an undying template.
     pub undying: bool,
+    /// `<status flying>` (Java `NpcTemplate.isFlying`, default false; 55
+    /// templates here). `Npc` copies it into `setFlying`: `NpcInfo` sends the
+    /// swim-or-fly byte 2 and the FLYING block, its drops go straight to the
+    /// killer (`Attackable.doItemDrop`'s `isFlying()` arm), and the random
+    /// spawn offset leaves it alone.
+    pub flying: bool,
     /// `<status isDeathPenalty>` (default false): a death to this NPC always
     /// brings Shilen's Breath, with no chance roll.
     pub death_penalty: bool,
@@ -216,8 +227,8 @@ pub struct NpcTemplate {
     pub ai_type: AiType,
     /// `minSkillChance`/`maxSkillChance` (Java defaults 7/15). `hasSkillChance()`
     /// is `Rnd.get(100) < Rnd.get(min, max)`, i.e. roughly a 1-in-9 chance per
-    /// think for a non-mage. Neither attribute appears anywhere in this dist, so
-    /// every NPC uses the defaults — parsed anyway to stay data-driven.
+    /// think for a non-mage. Set by `<ai><skill minChance maxChance/>`: six
+    /// templates here (Antharas 29066–29068 at `maxChance="25"`, 32656 at 0).
     pub min_skill_chance: i32,
     pub max_skill_chance: i32,
     /// `<ai><clanList><clan>…` (Java `NpcTemplate._clans`) — the faction names
@@ -611,7 +622,7 @@ pub fn default_template(id: i32) -> NpcTemplate {
         base_m_atk: 0.0,
         base_p_def: 0.0,
         base_m_def: 0.0,
-        base_p_atk_spd: 300,
+        base_p_atk_spd: 300.0,
         base_m_atk_spd: 333,
         base_atk_range: 40,
         base_walk_spd: 50.0,
@@ -641,6 +652,7 @@ pub fn default_template(id: i32) -> NpcTemplate {
         can_move: true,
         can_be_sown: false,
         undying: false,
+        flying: false,
         death_penalty: false,
         random_walk: false,
         random_animation: true,
@@ -708,6 +720,9 @@ fn parse_file(path: &std::path::Path, out: &mut HashMap<i32, NpcTemplate>) {
     let mut minion_group = String::new();
     // `<race>` text scope (Java `NpcTemplate.setRace`).
     let mut in_race = false;
+    // `<ai>` scope: its `<skill minChance maxChance/>` child carries the
+    // skill-chance pair (Java `minSkillChance`/`maxSkillChance`).
+    let mut in_ai = false;
 
     for event in xml::events(&content) {
         let (e, self_closing) = match event {
@@ -747,6 +762,7 @@ fn parse_file(path: &std::path::Path, out: &mut HashMap<i32, NpcTemplate>) {
                     "parameters" => in_parameters = false,
                     "minions" => in_minions = false,
                     "skilllist" => in_skill_list = false,
+                    "ai" => in_ai = false,
                     // A minion's `</npc>` inside `<parameters>` must not flush
                     // the parent template.
                     "npc" if !in_parameters => {
@@ -779,10 +795,27 @@ fn parse_file(path: &std::path::Path, out: &mut HashMap<i32, NpcTemplate>) {
             // `<skillList><skill id level/>` — a template skill. (The
             // `name`-tagged `<parameters><skill>` rows never reach here:
             // `in_skill_list` is false inside `<parameters>`.)
+            // Java keys the list by skill id (`skills.put(skill.getId(),
+            // skill)`), so a repeated id keeps only its last level: 41
+            // templates here list one twice (18799–18803 carry 4410 at 10 and
+            // at 8), and both copies used to apply their passive stats.
             "skill" if in_skill_list => {
                 if let (Some(t), Some(id)) = (cur.as_mut(), attr_i32(&e, "id")) {
                     let level = attr_i32(&e, "level").unwrap_or(1);
-                    t.skill_list.push((id, level));
+                    match t.skill_list.iter_mut().find(|(known, _)| *known == id) {
+                        Some(entry) => entry.1 = level,
+                        None => t.skill_list.push((id, level)),
+                    }
+                }
+            }
+            // `<ai><skill minChance maxChance primaryId …/>`: only the two
+            // chances reach `NpcTemplate` (the skill ids are never read).
+            // Antharas 29066–29068 and Behemoth Dragon 29069 set
+            // `maxChance="25"`.
+            "skill" if in_ai => {
+                if let Some(t) = cur.as_mut() {
+                    set_i32(&e, "minChance", &mut t.min_skill_chance);
+                    set_i32(&e, "maxChance", &mut t.max_skill_chance);
                 }
             }
             // `<parameters><skill name id level/>` — a parameter
@@ -834,21 +867,27 @@ fn parse_file(path: &std::path::Path, out: &mut HashMap<i32, NpcTemplate>) {
                 }
                 t.name = attr_str(&e, "name").unwrap_or_default();
                 t.title = attr_str(&e, "title").unwrap_or_default();
-                // NpcTemplate.set: randomWalk defaults to `!type.equals("Guard")`.
+                // NpcTemplate.set: randomWalk defaults to `!type.equals("Guard")`,
+                // undying to "not a Monster, RaidBoss or GrandBoss".
                 t.random_walk = t.type_name != "Guard";
+                t.undying = !matches!(t.type_name.as_str(), "Monster" | "RaidBoss" | "GrandBoss");
                 t.server_side_name = attr_bool(&e, "usingServerSideName").unwrap_or(false);
                 t.server_side_title = attr_bool(&e, "usingServerSideTitle").unwrap_or(false);
                 cur = Some(t);
             }
             "attribute" => in_attribute = true,
+            // `CreatureTemplate.set`: an absent base stat is 0 (`getDouble(
+            // "baseSTR", 0)`), not a player class's 40/21/30/20/43/25. The 15
+            // custom templates with a bare `<stats>` (Elpy 900100, the event
+            // managers) rely on it.
             "stats" => {
                 if let Some(t) = cur.as_mut() {
-                    set_i32(&e, "str", &mut t.base_str);
-                    set_i32(&e, "int", &mut t.base_int);
-                    set_i32(&e, "dex", &mut t.base_dex);
-                    set_i32(&e, "wit", &mut t.base_wit);
-                    set_i32(&e, "con", &mut t.base_con);
-                    set_i32(&e, "men", &mut t.base_men);
+                    t.base_str = attr_i32(&e, "str").unwrap_or(0);
+                    t.base_int = attr_i32(&e, "int").unwrap_or(0);
+                    t.base_dex = attr_i32(&e, "dex").unwrap_or(0);
+                    t.base_wit = attr_i32(&e, "wit").unwrap_or(0);
+                    t.base_con = attr_i32(&e, "con").unwrap_or(0);
+                    t.base_men = attr_i32(&e, "men").unwrap_or(0);
                 }
             }
             "vitals" => {
@@ -888,9 +927,7 @@ fn parse_file(path: &std::path::Path, out: &mut HashMap<i32, NpcTemplate>) {
                 if let Some(t) = cur.as_mut() {
                     set_f64(&e, "physical", &mut t.base_p_atk);
                     set_f64(&e, "magical", &mut t.base_m_atk);
-                    if let Some(v) = attr_f64(&e, "attackSpeed") {
-                        t.base_p_atk_spd = v as i32;
-                    }
+                    set_f64(&e, "attackSpeed", &mut t.base_p_atk_spd);
                     if let Some(kind) = attr_str(&e, "type") {
                         t.base_attack_type = kind;
                     }
@@ -952,7 +989,10 @@ fn parse_file(path: &std::path::Path, out: &mut HashMap<i32, NpcTemplate>) {
                     t.show_name = attr_bool(&e, "showName").unwrap_or(true);
                     t.can_move = attr_bool(&e, "canMove").unwrap_or(true);
                     t.can_be_sown = attr_bool(&e, "canBeSown").unwrap_or(false);
-                    t.undying = attr_bool(&e, "undying").unwrap_or(false);
+                    if let Some(v) = attr_bool(&e, "undying") {
+                        t.undying = v;
+                    }
+                    t.flying = attr_bool(&e, "flying").unwrap_or(false);
                     t.death_penalty = attr_bool(&e, "isDeathPenalty").unwrap_or(false);
                     if let Some(v) = attr_bool(&e, "randomWalk") {
                         t.random_walk = v;
@@ -963,6 +1003,7 @@ fn parse_file(path: &std::path::Path, out: &mut HashMap<i32, NpcTemplate>) {
                 }
             }
             "ai" => {
+                in_ai = !self_closing;
                 if let Some(t) = cur.as_mut() {
                     if let Some(v) = attr_bool(&e, "isAggressive") {
                         t.is_aggressive = v;
@@ -972,10 +1013,16 @@ fn parse_file(path: &std::path::Path, out: &mut HashMap<i32, NpcTemplate>) {
                     if let Some(v) = attr_str(&e, "type") {
                         t.ai_type = AiType::parse(&v);
                     }
-                    set_i32(&e, "minSkillChance", &mut t.min_skill_chance);
-                    set_i32(&e, "maxSkillChance", &mut t.max_skill_chance);
                 }
             }
+            // `if (!FAKE_PLAYERS_ENABLED && fakePlayer) continue;` — Java
+            // never registers the template. `EnableFakePlayers = False` here
+            // and the port has no fake players, so the template is dropped
+            // on the spot (its remaining children then have nothing to fill).
+            // Without this, `Others/FakePlayers.xml` stood "Evi" (80000) up in
+            // Giran as a plain Folk, and the nine `fpc_combat` ones loaded as
+            // monsters.
+            "fakeplayer" => cur = None,
             // `NpcData`: `case "shots"` — `soul`, `spirit`, `shotChance`,
             // `spiritChance`.
             "shots" => {
@@ -1059,6 +1106,13 @@ fn finish_template(mut t: NpcTemplate, out: &mut HashMap<i32, NpcTemplate>) {
     let by_chance = |a: &DropHolder, b: &DropHolder| b.chance.total_cmp(&a.chance);
     t.drop_list_death.sort_by(by_chance);
     t.drop_list_spoil.sort_by(by_chance);
+    // `DropGroupHolder.sortByChance`: inside a group, low to high (stable).
+    // The group roll accumulates the chances line by line, so the order
+    // decides which line pays: Halisha 29047 lists 16.7 before 16.66 ×5 and
+    // 9.1 before 9.09 ×10.
+    for group in &mut t.drop_groups {
+        group.items.sort_by(|a, b| a.chance.total_cmp(&b.chance));
+    }
     // NpcTemplate.set: `_canMove = baseWalkSpd <= 0.1 || canMove` — the 0.1
     // walk-speed sentinel (see the `<walk>` branch) means "pinned in place",
     // but Java ORs it, so it *enables* movement. Kept faithfully.
@@ -1159,7 +1213,7 @@ mod tests {
         assert_eq!(t.level, 80);
         assert_eq!(t.type_name, "Folk");
         assert_eq!(t.base_hp_max, 3290.0);
-        assert_eq!(t.base_p_atk_spd, 253);
+        assert_eq!(t.base_p_atk_spd, 253.0);
         assert_eq!(t.base_run_spd, 160.0);
         assert_eq!(t.collision_radius, 25.0);
         assert_eq!(t.collision_height, 35.0);
@@ -1304,6 +1358,70 @@ mod tests {
             std::ptr::eq(index, data.drop_index()),
             "drop index is built once and cached"
         );
+    }
+
+    /// Round 8: `NpcData` + `NpcTemplate.set` defaults, against the real
+    /// datapack, each value worked out from Java's rules by hand.
+    #[test]
+    fn template_defaults_follow_java_rules() {
+        let data = dist::npcs();
+
+        // `attackSpeed` is a double: Jermann 3472 keeps its fraction.
+        assert_eq!(data.get(3472).expect("npc 3472").base_p_atk_spd, 364.32);
+
+        // `skills.put(id, skill)`: 18799 lists 4410 at 10, then at 8.
+        let t = data.get(18799).expect("npc 18799");
+        let p_atk: Vec<_> = t.skill_list.iter().filter(|(id, _)| *id == 4410).collect();
+        assert_eq!(p_atk, [&(4410, 8)]);
+
+        // `<ai><skill maxChance>`; `minChance` absent keeps Java's 7.
+        let antharas = data.get(29066).expect("npc 29066");
+        assert_eq!(
+            (antharas.min_skill_chance, antharas.max_skill_chance),
+            (7, 25)
+        );
+        assert_eq!(data.get(32656).expect("npc 32656").max_skill_chance, 0);
+        assert_eq!(data.get(20001).expect("npc 20001").max_skill_chance, 15);
+
+        // A bare `<stats>` leaves every base stat at CreatureTemplate's 0;
+        // and an `EventMonster` without `undying` is undying.
+        let elpy = data.get(900_100).expect("npc 900100");
+        assert_eq!(
+            [
+                elpy.base_str,
+                elpy.base_int,
+                elpy.base_dex,
+                elpy.base_wit,
+                elpy.base_con,
+                elpy.base_men
+            ],
+            [0; 6]
+        );
+        assert!(elpy.is_monster() && elpy.undying);
+        // A Monster that says nothing stays mortal; a Folk that says nothing
+        // (Thomas D. Turkey 100) is undying; `undying="false"` wins (18799).
+        assert!(!data.get(20001).unwrap().undying);
+        assert!(data.get(100).unwrap().undying);
+        assert!(!t.undying);
+
+        // `<status flying="true">` (Holiday Sled 105); absent is false.
+        assert!(data.get(105).expect("npc 105").flying);
+        assert!(!data.get(100).unwrap().flying);
+
+        // `EnableFakePlayers = False`: the `<fakePlayer>` templates are
+        // never registered, so FakePlayers.xml's Evi has nothing to spawn.
+        assert!(data.get(80_000).is_none(), "fpc_passive Evi");
+        assert!(data.get(81_001).is_none(), "fpc_combat Siegfield");
+
+        // `DropGroupHolder.sortByChance`: low to high inside each group, so
+        // Halisha's 16.7 line moves behind its five 16.66 ones.
+        let halisha = data.get(29047).expect("npc 29047");
+        for group in &halisha.drop_groups {
+            assert!(group.items.windows(2).all(|w| w[0].chance <= w[1].chance));
+        }
+        assert!(halisha.drop_groups.iter().any(|g| {
+            g.items.len() == 6 && g.items[0].chance == 16.66 && g.items[5].chance == 16.7
+        }));
     }
 
     #[test]

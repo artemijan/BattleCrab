@@ -118,7 +118,7 @@ By package (cells: units (lines)):
 
 | Java file | Lines | Status | Port | Audit ref / note |
 |---|---|---|---|---|
-| CategoryType.java | 333 | partial | `data/category_data.rs` | round2 §2 (SIXTH_CLASS_GROUP gate); `CategoryData.xml` byte-identical; constant list not compared |
+| CategoryType.java | 333 | audited, round 8 | `data/category_data.rs` | parity-audit-2026-12-23-round8-templates.md |
 | CrystallizationType.java | 70 | audited | `data/item_crystallization.rs` | round2 (crafting/augment/attributes) "Compared and found matching": crystallize |
 | StatType.java | 34 | n/a | — | unused in Java (no reference outside its own file) |
 
@@ -129,7 +129,7 @@ By package (cells: units (lines)):
 | AccessLevel.java | 217 | ported, not audited | `data/admin_data.rs` |  |
 | AccessRight.java | 119 | ported, not audited | `data/admin_data.rs` |  |
 | ActionDataHolder.java | 73 | ported, not audited | `data/action_data.rs` |  |
-| ArmorSet.java | 189 | ported, not audited | `data/armor_set_data.rs`, `game_loop/items/armor_sets.rs` |  |
+| ArmorSet.java | 189 | audited, round 8 | `data/armor_set_data.rs`, `game_loop/items/armor_sets.rs` | parity-audit-2026-12-23-round8-templates.md |
 | ClanMasteryHolder.java | 93 | partial | `data/clan_mastery_data.rs` | F1–F5 |
 | ClanShopProductHolder.java | 70 | partial | `data/clan_shop_data.rs` | F6 |
 | CrystallizationDataHolder.java | 47 | audited | `data/item_crystallization.rs` | round2 crystallize (`ItemCrystallizationData` template scaling) |
@@ -181,51 +181,51 @@ By package (cells: units (lines)):
 | AgathionData.java | 151 | ported, not audited | `data/agathion_data.rs` | PLAN "Agathions, part 1" (port slice) |
 | AlchemyData.java | 135 | partial | `data/alchemy_data.rs` | F261 |
 | AppearanceItemData.java | 174 | ported, not audited | `data/appearance_data.rs` | PLAN "Appearance stones" (port slice) |
-| ArmorSetData.java | 224 | ported, not audited | `data/armor_set_data.rs` |  |
+| ArmorSetData.java | 224 | audited, round 8 | `data/armor_set_data.rs` | parity-audit-2026-12-23-round8-templates.md |
 | AttendanceRewardData.java | 108 | n/a | — | VIP attendance off by config (SCOPE.md) |
 | BeautyShopData.java | 169 | partial | `data/beauty_shop.rs` | F153 |
 | BuyListData.java | 184 | partial | `data/buy_list_data.rs` | round1 B "NPC shops" (buy/sell/refund); loader parse not compared |
 | CastleData.java | 153 | partial | `data/castle_siege_guards.rs` | round3 sieges consume it; loader not compared |
-| CategoryData.java | 127 | partial | `data/category_data.rs` | round2: data file byte-identical; loader not compared |
+| CategoryData.java | 127 | audited, round 8 | `data/category_data.rs` | parity-audit-2026-12-23-round8-templates.md |
 | ClanHallData.java | 245 | partial | `data/clan_hall_data.rs` | round2 clan halls; "Not covered": ClanHallData loading |
 | ClanLevelData.java | 124 | ported, not audited | `data/clan_level_data.rs` | PLAN "Clan levels" (port slice) |
 | ClanMasteryData.java | 140 | partial | `data/clan_mastery_data.rs` | F1–F5 |
 | ClanShopData.java | 112 | partial | `data/clan_shop_data.rs` | F6 |
-| ClassListData.java | 110 | ported, not audited | `data/class_list_data.rs` |  |
+| ClassListData.java | 110 | audited, round 8 | `data/class_list_data.rs` | parity-audit-2026-12-23-round8-templates.md |
 | CombinationItemsData.java | 136 | partial | `data/combination_items.rs` | round2 compound flow compared; "Not reached": CombinationItemsData loading |
-| CubicData.java | 153 | ported, not audited | `data/cubic_data.rs` |  |
+| CubicData.java | 153 | audited, round 8 | `data/cubic_data.rs` | parity-audit-2026-12-23-round8-templates.md |
 | DailyMissionData.java | 151 | partial | `data/daily_mission_data.rs` | F14, F15, F117–F119 (handlers) |
 | DoorData.java | 296 | ported, not audited | `data/door_data.rs` |  |
 | DynamicExpRateData.java | 128 | n/a | — | every row of `config/DynamicExpRates.xml` is 1/1, so Java's `_enabled` is false |
 | ElementalAttributeData.java | 241 | audited | `data/elemental_attribute_data.rs` | round2 §3 Attributes ("ElementalAttributeData (20/5/6 …)") |
 | EnchantItemData.java | 181 | partial | `data/enchant_data.rs` | round1 A "Enchanting" (scroll rules); loader not compared |
 | EnchantItemGroupsData.java | 263 | partial | `data/enchant_data.rs` | round1 A "Enchanting"; loader not compared |
-| EnchantItemHPBonusData.java | 117 | ported, not audited | `data/enchant_hp_bonus.rs` |  |
+| EnchantItemHPBonusData.java | 117 | audited, round 8 | `data/enchant_hp_bonus.rs` | parity-audit-2026-12-23-round8-templates.md |
 | EnchantItemOptionsData.java | 167 | ported, not audited | `data/enchant_item_options.rs` | PLAN "Enchant item options" (port slice) |
 | EnchantSkillGroupsData.java | 169 | partial | `data/enchant_skill_groups.rs` | round2 §2; data byte-identical, route values "Not covered" |
 | EnsoulData.java | 241 | ported, not audited | `data/ensoul_data.rs` | PLAN "Ensoul, part 1" (port slice) |
-| ExperienceData.java | 160 | partial | `data/experience.rs` | SCOPE.md "The level cap" (max-level arithmetic) |
-| ExperienceLossData.java | 96 | ported, not audited | `data/experience_loss_data.rs` |  |
+| ExperienceData.java | 160 | audited, round 8 | `data/experience.rs` | parity-audit-2026-12-23-round8-templates.md |
+| ExperienceLossData.java | 96 | audited, round 8 | `data/experience_loss_data.rs` | parity-audit-2026-12-23-round8-templates.md |
 | FakePlayerData.java | 125 | n/a | — | fake players off |
 | FenceData.java | 317 | partial | `data/fence_data.rs`, `game_loop/space/fences.rs` | F267 |
 | FishingData.java | 249 | audited | `data/fishing_data.rs` | round4 fishing "Compared and found matching": Fishing.xml parsing |
 | HennaData.java | 191 | partial | `data/henna_data.rs` | round2 §3 Hennas (consumer); loader not compared |
-| HitConditionBonusData.java | 167 | ported, not audited | `data/hit_condition_bonus.rs` |  |
-| InitialEquipmentData.java | 98 | ported, not audited | `data/initial_equipment.rs` |  |
-| InitialShortcutData.java | 329 | ported, not audited | `data/initial_shortcut.rs` |  |
+| HitConditionBonusData.java | 167 | audited, round 8 | `data/hit_condition_bonus.rs` | parity-audit-2026-12-23-round8-templates.md |
+| InitialEquipmentData.java | 98 | audited, round 8 | `data/initial_equipment.rs` | parity-audit-2026-12-23-round8-templates.md |
+| InitialShortcutData.java | 329 | audited, round 8 | `data/initial_shortcut.rs` | parity-audit-2026-12-23-round8-templates.md |
 | ItemCrystallizationData.java | 253 | audited | `data/item_crystallization.rs` | round2 crystallize |
-| ItemData.java | 284 | ported, not audited | `data/item_data/` | item template parser (largest consumer surface) |
-| KarmaLossData.java | 97 | ported, not audited | `data/karma_loss_data.rs` |  |
+| ItemData.java | 284 | audited, round 8 | `data/item_data/` | parity-audit-2026-12-23-round8-templates.md |
+| KarmaLossData.java | 97 | audited, round 8 | `data/karma_loss_data.rs` | parity-audit-2026-12-23-round8-templates.md |
 | LuckyGameData.java | 136 | n/a | — | Lucky Game off by config |
 | MapRegionData.java | 840 | audited | `data/map_region.rs` | round1 A "Resurrection and restart" (restart points); round2 chat 1.2 (locId) |
 | MonsterBookData.java | 139 | partial | `data/monster_book.rs` | F261 |
 | MultisellData.java | 330 | audited | `data/multisell_data.rs` | round1 B "NPC shops" (multisell) |
-| NpcData.java | 979 | ported, not audited | `data/npc_data.rs` | drop roll is held by drop_parity_tests (NpcTemplate, other part) |
+| NpcData.java | 979 | audited, round 8 | `data/npc_data.rs` | parity-audit-2026-12-23-round8-templates.md |
 | NpcNameLocalisationData.java | 139 | n/a | — | `MultiLangEnable = False` |
 | OptionData.java | 193 | partial | `data/option_data.rs` | round2 augment; "Not reached": option apply; F158 |
 | PetDataTable.java | 250 | partial | `data/pet_data.rs` | round2 pets §3.1 (food split) |
 | PetSkillData.java | 237 | ported, not audited | `data/pet_skill_data.rs` | PLAN line ~2987 (servitor order levels) |
-| PlayerTemplateData.java | 241 | ported, not audited | `data/player_template.rs` |  |
+| PlayerTemplateData.java | 241 | audited, round 8 | `data/player_template.rs` | parity-audit-2026-12-23-round8-templates.md |
 | PrimeShopData.java | 164 | n/a | — | Prime Shop off by config |
 | RecipeData.java | 178 | partial | `data/recipe_data.rs` | round2 crafting read the data (stats); loader not compared |
 | ResidenceFunctionsData.java | 125 | partial | `data/residence_function_data.rs` | round2 clan hall manager (functions) |
@@ -234,12 +234,12 @@ By package (cells: units (lines)):
 | SendMessageLocalisationData.java | 159 | n/a | — | `MultiLangEnable = False` |
 | ShuttleData.java | 216 | partial | `data/shuttle_data.rs`, `game_loop/space/shuttles.rs` | F266 (lifts) |
 | SiegeScheduleData.java | 129 | audited | `data/siege_data.rs` | round3 §1 "lifecycle and schedule" |
-| SkillData.java | 1406 | ported, not audited | `data/skill_data/` | coverage_census tests (handler names), no audit |
+| SkillData.java | 1406 | audited, round 8 | `data/skill_data/` | parity-audit-2026-12-23-round8-templates.md |
 | SkillTreeData.java | 2096 | partial | `data/skill_tree.rs` | round2 §1 (getAvailable*Skills); "Not covered": getAllAvailableSkills, hero/noble/GM/residential grants |
 | SpawnData.java | 829 | ported, not audited | `data/spawn_data.rs` |  |
 | StaticObjectData.java | 114 | ported, not audited | `data/static_object_data.rs` |  |
 | TeleporterData.java | 148 | partial | `data/teleporter_data.rs` | round1 C "Gatekeepers" (consumer); loader not compared |
-| TransformData.java | 247 | ported, not audited | `data/transform_data.rs` | F273 is TransformLevelData (model, other part) |
+| TransformData.java | 247 | audited, round 8 | `data/transform_data.rs` | parity-audit-2026-12-23-round8-templates.md |
 | VariationData.java | 264 | audited | `data/variation_data.rs` | round2 §2 Augmentation (fee lookup, option roll) |
 ## Suggested next audits
 

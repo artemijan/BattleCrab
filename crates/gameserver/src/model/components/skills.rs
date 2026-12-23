@@ -9,6 +9,51 @@ use std::collections::HashMap;
 #[derive(Component, Debug, Clone, Default)]
 pub struct SkillBook(pub HashMap<i32, i32>);
 
+/// The skills the current transform put into the [`SkillBook`] (Java keeps
+/// them apart, in `Player._transformSkills`), each with the level the book
+/// held for that id before (`None`: not known). Untransforming puts those
+/// levels back, and a save writes them in place of the transform's, so a
+/// learned skill that shares an id with a transform skill (Aggression 28 in
+/// the knight stances, the cubic summons in the summoner forms) is neither
+/// lost nor stored at the form's level. Player-only, absent when untransformed.
+#[derive(Component, Debug, Clone, Default)]
+pub struct TransformGrantedSkills(pub Vec<(i32, Option<i32>)>);
+
+impl TransformGrantedSkills {
+    /// Java `addTransformSkill`: put `id` at `level` into the book, keeping
+    /// what the book held before the first grant of that id.
+    pub fn grant(&mut self, book: &mut SkillBook, id: i32, level: i32) {
+        if !self.0.iter().any(|&(granted, _)| granted == id) {
+            self.0.push((id, book.0.get(&id).copied()));
+        }
+        book.0.insert(id, level);
+    }
+
+    /// Java `removeAllTransformSkills`: every granted id back to its level
+    /// from before the transform, or out of the book.
+    pub fn restore(&self, book: &mut SkillBook) {
+        for &(id, previous) in &self.0 {
+            match previous {
+                Some(level) => {
+                    book.0.insert(id, level);
+                }
+                None => {
+                    book.0.remove(&id);
+                }
+            }
+        }
+    }
+
+    /// The level a save writes for a book entry: the pre-transform level of a
+    /// granted id (`None`: no row), else `level` itself.
+    pub fn stored_level(&self, id: i32, level: i32) -> Option<i32> {
+        self.0
+            .iter()
+            .find(|&&(granted, _)| granted == id)
+            .map_or(Some(level), |&(_, previous)| previous)
+    }
+}
+
 /// Java `AbilityLearnRequest`: an ability learn or reset in progress, held
 /// until its 300 ms follow-up has gone out.
 #[derive(Component, Debug, Clone, Copy)]

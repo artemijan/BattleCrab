@@ -29,7 +29,8 @@ pub(crate) fn parse_str(content: &str, out: &mut ParsedSkills) {
     // Current `<skill>` being built (id/name/toLevel + the generic field map).
     let mut skill_id = -1;
     let mut skill_name = String::new();
-    let mut to_level = 1;
+    // `<skill fromLevel toLevel>`, Java's defaults 1 and 0.
+    let mut level_range = (1, 0);
     let mut values: LeveledValues = HashMap::new();
     let mut cur_field = String::new();
     let mut pending_level: i32 = 0;
@@ -205,7 +206,10 @@ pub(crate) fn parse_str(content: &str, out: &mut ParsedSkills) {
                     }
                     skill_id = attr_i32(&e, "id").unwrap_or(-1);
                     skill_name = attr_str(&e, "name").unwrap_or_default();
-                    to_level = attr_i32(&e, "toLevel").unwrap_or(1).max(1);
+                    level_range = (
+                        attr_i32(&e, "fromLevel").unwrap_or(1),
+                        attr_i32(&e, "toLevel").unwrap_or(0),
+                    );
                     values.clear();
                     effects.clear();
                     conditions.clear();
@@ -419,7 +423,7 @@ pub(crate) fn parse_str(content: &str, out: &mut ParsedSkills) {
                     finalize_skill(
                         skill_id,
                         &skill_name,
-                        to_level,
+                        level_range,
                         &values,
                         &effects,
                         &field_rows,

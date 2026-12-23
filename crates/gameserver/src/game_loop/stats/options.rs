@@ -149,6 +149,8 @@ fn apply_option(world: &mut World, player_oid: i32, option_id: i32) {
         item_potion: false,
         abnormal_visuals: Vec::new(),
         blocked_abnormals: Vec::new(),
+        effector_oid: 0,
+        in_use: true,
         effects,
     };
     with_stat_ctx(world, player_oid, |ctx| ctx.apply(buff));
