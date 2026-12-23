@@ -178,3 +178,49 @@ fn arena_players_attackable_without_flagging() {
         "no flag inside an arena"
     );
 }
+
+/// `Player.setReputation` → `broadcastReputation`: an onlooker gets the
+/// `RelationChanged` at once, and the `CharInfo` that `broadcastUserInfo`
+/// schedules 100 ms later carries none, because `getKnownRelations()` already
+/// holds the new relation. A later `CharInfo` with nothing changed sends none
+/// either.
+#[test]
+fn reputation_change_sends_the_relation_once() {
+    use crate::game_loop::combat::pvp;
+    let (mut world, ..) = test_world();
+    let _a = ingame_player(&mut world, 1, 5001, 0, 0, 0);
+    let mut b = ingame_player(&mut world, 2, 5002, 0, 0, 0);
+    drain(&mut b);
+
+    pvp::set_reputation(&mut world, 5001, -100);
+    let now = drain(&mut b);
+    assert_eq!(
+        now.iter()
+            .filter(|p| p[0] == server_packets::opcodes::RELATION_CHANGED)
+            .count(),
+        1,
+        "the relation goes out with the reputation"
+    );
+    advance_world(&mut world, 2);
+    let later = drain(&mut b);
+    assert!(
+        later
+            .iter()
+            .any(|p| p[0] == server_packets::opcodes::CHAR_INFO),
+        "the coalesced CharInfo"
+    );
+    assert!(
+        !later
+            .iter()
+            .any(|p| p[0] == server_packets::opcodes::RELATION_CHANGED),
+        "no second RelationChanged: the cache holds it"
+    );
+
+    crate::game_loop::character::player_info::broadcast_user_info(&mut world, 5001);
+    advance_world(&mut world, 2);
+    assert!(
+        !drain(&mut b)
+            .iter()
+            .any(|p| p[0] == server_packets::opcodes::RELATION_CHANGED)
+    );
+}

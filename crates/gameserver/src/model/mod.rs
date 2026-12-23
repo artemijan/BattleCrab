@@ -646,6 +646,11 @@ pub struct Player {
     /// `_broadcastCharInfoTask != null`) — further `broadcastUserInfo` calls
     /// inside the 50 ms window coalesce into it.
     pub char_info_pending: bool,
+    /// Java `Creature.getKnownRelations()`: per onlooker, the relation and
+    /// attackability last sent to it in a `RelationChanged` by
+    /// `broadcastCharInfo` or `broadcastReputation`, which send another only
+    /// when one of the two moved. Transient.
+    pub known_relations: std::collections::HashMap<i32, (i32, bool)>,
 
     /// `Player.getTradeRefusal()` — `//tradeoff`: refuse incoming trade
     /// requests. Transient.

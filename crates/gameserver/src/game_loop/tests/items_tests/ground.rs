@@ -221,6 +221,89 @@ fn a_dropped_item_keeps_its_enchant_when_picked_back_up() {
     );
 }
 
+/// `Player.doPickupItem` for a weapon: "Attention: $c1 has picked up +$s2
+/// $s3." goes out to the picker and onlookers, and the picker's own line is
+/// `addItem(PICKUP, item)`'s "You have obtained +$s1 $s2.", not the quest
+/// reward's "You have earned …".
+#[test]
+fn picking_up_an_enchanted_weapon_announces_it_and_says_obtained() {
+    let (mut world, ..) = admin_world();
+    world.data.item_data = dist::items_owned();
+    world.id_pool = 0x4000_0000..0x4000_0100;
+    let mut rx = ingame_player_access(&mut world, 1, 9200, 0);
+    drain(&mut rx);
+    const SWORD: i32 = 1;
+    inventory::add_inventory_item(&mut world, 9200, SWORD, 1).expect("sword");
+    let sword_oid = item_oid(&world, 9200, SWORD);
+    world
+        .objects
+        .get_component_mut::<Inventory>(&9200)
+        .unwrap()
+        .set_enchant_level(sword_oid, 3);
+    let ground_oid = world.next_npc_object_id;
+    let mut w = PacketWriter::new();
+    w.write_u8(cop::REQUEST_DROP_ITEM);
+    w.write_i32(sword_oid);
+    w.write_i64(1);
+    w.write_i32(DROP_AT.0);
+    w.write_i32(DROP_AT.1);
+    w.write_i32(DROP_AT.2);
+    on_packet(&mut world, 1, w.into_bytes());
+    drain(&mut rx);
+
+    crate::game_loop::items::ground_items::pickup_ground_item(&mut world, 1, 9200, ground_oid);
+    let out = drain(&mut rx);
+    assert!(inv_item(&world, 9200, SWORD).is_some(), "picked up");
+    assert!(has_sm(
+        &out,
+        server_packets::sm_ids::ATTENTION_C1_HAS_PICKED_UP_S2_S3
+    ));
+    assert!(has_sm(
+        &out,
+        server_packets::sm_ids::YOU_HAVE_OBTAINED_A_S1_S2
+    ));
+    assert!(!has_sm(&out, server_packets::sm_ids::YOU_HAVE_EARNED_S1));
+}
+
+/// `doPickupItem` refuses with "Your inventory is full." when the item would
+/// need a slot the bag does not have (outside a party, or under finders
+/// keepers), and leaves it on the ground.
+#[test]
+fn a_full_bag_refuses_the_pickup() {
+    let (mut world, ..) = admin_world();
+    world.data.item_data = dist::items_owned();
+    world.id_pool = 0x4000_0000..0x4000_0100;
+    let mut rx = ingame_player_access(&mut world, 1, 9200, 0);
+    drain(&mut rx);
+    const SWORD: i32 = 1;
+    inventory::add_inventory_item(&mut world, 9200, SWORD, 1).expect("sword");
+    let sword_oid = item_oid(&world, 9200, SWORD);
+    let ground_oid = world.next_npc_object_id;
+    let mut w = PacketWriter::new();
+    w.write_u8(cop::REQUEST_DROP_ITEM);
+    w.write_i32(sword_oid);
+    w.write_i64(1);
+    w.write_i32(DROP_AT.0);
+    w.write_i32(DROP_AT.1);
+    w.write_i32(DROP_AT.2);
+    on_packet(&mut world, 1, w.into_bytes());
+    drain(&mut rx);
+    // No room for one more non-quest item.
+    world.cfg.character.inventory_max_no_dwarf = 0;
+    world.cfg.character.inventory_max_dwarf = 0;
+    world.cfg.character.inventory_max_gm = 0;
+
+    crate::game_loop::items::ground_items::pickup_ground_item(&mut world, 1, 9200, ground_oid);
+    let out = drain(&mut rx);
+    assert!(has_sm(&out, server_packets::sm_ids::YOUR_INVENTORY_IS_FULL));
+    assert!(
+        world
+            .objects
+            .has_component::<model::components::commerce::GroundItem>(&ground_oid),
+        "still on the ground"
+    );
+}
+
 /// Where the drop tests aim: within `RequestDropItem`'s 150/50 box of the
 /// dummy character's `(1, 2, 3)`, the way a real client's cursor position is.
 const DROP_AT: (i32, i32, i32) = (61, 72, 13);

@@ -131,10 +131,17 @@ pub(crate) fn build_save_data(world: &World, object_id: i32) -> Option<db::Playe
         base.online = 2;
     }
     // Java saves `_lastLoc` while it is set: a character in the training
-    // camp is saved where it entered from.
-    if let Some((x, y, z)) =
-        crate::game_loop::character::training_camp::saved_position(world, object_id)
-    {
+    // camp is saved where it entered from, and an observer (the Broadcasting
+    // Tower's seats, an Olympiad spectator: `enterObserverMode` /
+    // `enterOlympiadObserverMode` call `setLastLocation()`) where it sat down
+    // to watch, not at the camera's spot.
+    use crate::model::components::player::{Observing, OlympiadObserver};
+    let observing = world.objects.get_component::<Observing>(&object_id);
+    let watching_olympiad = world.objects.get_component::<OlympiadObserver>(&object_id);
+    let last_loc = crate::game_loop::character::training_camp::saved_position(world, object_id)
+        .or(observing.map(|o| o.return_pos))
+        .or(watching_olympiad.map(|o| o.return_pos));
+    if let Some((x, y, z)) = last_loc {
         (base.x, base.y, base.z) = (x, y, z);
     }
     let bookmarks = p.bookmarks.values().cloned().collect();

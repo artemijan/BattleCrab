@@ -452,6 +452,46 @@ pub(crate) fn pickup_ground_item(
         send_to_client(world, client_id, sm);
         return;
     }
+    let template = world.data.item_data.get(g.item_id);
+    let stackable = template.is_some_and(|t| t.is_stackable);
+    let herb = template.is_some_and(|t| t.ex_immediate_effect);
+    let is_quest = template.is_some_and(|t| t.is_quest_item);
+    // `getItemType() instanceof ArmorType || instanceof WeaponType`.
+    let gear = template.is_some_and(|t| t.kind != crate::data::item_data::kinds::ItemKind::Etc);
+    let party_id = world
+        .objects
+        .get_component::<crate::model::components::social::PartyRef>(&player_oid)
+        .map(|r| r.0);
+    // `((isInParty() && FINDERS_KEEPERS) || !isInParty()) &&
+    // !_inventory.validateCapacity(target)`: a full bag refuses the pickup
+    // unless a party rule will hand the item to somebody else.
+    let finders_keepers = party_id
+        .and_then(|pid| world.parties.get(&pid))
+        .is_none_or(|p| p.distribution == crate::model::party::LootRule::FindersKeepers);
+    if finders_keepers && !pickup_fits(world, player_oid, g.item_id, stackable, herb, is_quest) {
+        send_action_failed(world, client_id);
+        crate::game_loop::helpers::send_sm_bare_to_client(
+            world,
+            client_id,
+            server_packets::sm_ids::YOUR_INVENTORY_IS_FULL,
+        );
+        return;
+    }
+    // `isInvul() && !isGM()`: "You have failed to pick up $s1."
+    if crate::game_loop::combat::damage_message::is_invul(world, player_oid)
+        && !crate::game_loop::helpers::is_gm(world, player_oid)
+    {
+        send_action_failed(world, client_id);
+        send_to_client(
+            world,
+            client_id,
+            server_packets::system_message_with(
+                server_packets::sm_ids::YOU_HAVE_FAILED_TO_PICK_UP_S1,
+                &[server_packets::SmParam::ItemName(g.item_id)],
+            ),
+        );
+        return;
+    }
     let combat_flag = g.item_id == crate::model::fort::COMBAT_FLAG;
     if combat_flag && !crate::game_loop::fort::flags::can_pick_up(world, player_oid) {
         send_action_failed(world, client_id);
@@ -467,18 +507,41 @@ pub(crate) fn pickup_ground_item(
     let src = g.carried.unwrap_or_else(|| {
         crate::model::inventory::ItemInstance::detached(0, g.item_id, g.count, g.enchant)
     });
+    // "Auto use herbs - pick up": the item's handler runs on the spot and the
+    // herb is destroyed whatever it answered; it never reaches the bag.
+    if herb {
+        use_picked_up_herb(world, player_oid, item_oid, &src, g.count);
+        quests::notify_item_pickup(world, client_id, player_oid, g.item_id);
+        return;
+    }
+    // "if item is instance of ArmorType or WeaponType broadcast an
+    // "Attention" system message" — to the picker too (`broadcastPacket`).
+    // Not for a combat flag, which takes its own branch in Java.
+    if gear && !combat_flag {
+        let name = crate::game_loop::helpers::player_name_or_empty(world, player_oid);
+        let sm = if src.enchant_level > 0 {
+            server_packets::system_message_with(
+                server_packets::sm_ids::ATTENTION_C1_HAS_PICKED_UP_S2_S3,
+                &[
+                    server_packets::SmParam::PlayerName(name),
+                    server_packets::SmParam::Int(src.enchant_level),
+                    server_packets::SmParam::ItemName(g.item_id),
+                ],
+            )
+        } else {
+            server_packets::system_message_with(
+                server_packets::sm_ids::ATTENTION_C1_HAS_PICKED_UP_S2,
+                &[
+                    server_packets::SmParam::PlayerName(name),
+                    server_packets::SmParam::ItemName(g.item_id),
+                ],
+            )
+        };
+        broadcast::broadcast_including_self(world, player_oid, &sm);
+    }
     // "Check if a Party is in progress": `_party.distributeItem(this, target)`.
-    // Herbs are used on the spot and a combat flag stays with whoever took
-    // it, both ahead of the party branch in Java (cursed weapons left above).
-    let party_id = world
-        .objects
-        .get_component::<crate::model::components::social::PartyRef>(&player_oid)
-        .map(|r| r.0);
-    let herb = world
-        .data
-        .item_data
-        .get(g.item_id)
-        .is_some_and(|t| t.ex_immediate_effect);
+    // A combat flag stays with whoever took it, ahead of the party branch in
+    // Java (herbs and cursed weapons left above).
     let picker_at = maybe_position(world, player_oid).map(|p| (p.x, p.y));
     match (party_id, picker_at) {
         (Some(party_id), Some(picker_at)) if !herb && !combat_flag => {
@@ -500,13 +563,16 @@ pub(crate) fn pickup_ground_item(
                         Some(client) => (picked, client),
                         None => (player_oid, client_id),
                     };
-                inventory::give_item_with_earned_message_carrying(
+                // `target.addItem(LOOT, item, player, true)`: "You have
+                // obtained …", not the quest reward's "You have earned …".
+                inventory::give_item_carrying(
                     world,
                     looter_client,
                     looter,
                     g.item_id,
                     g.count,
                     &src,
+                    obtained_sm(&src, g.count),
                 );
                 // "Send messages to other party members about reward".
                 use crate::network::server_packets::{SmParam, sm_ids};
@@ -529,15 +595,133 @@ pub(crate) fn pickup_ground_item(
                 crate::game_loop::party::broadcast_to_party(world, party_id, &sm, Some(looter));
             }
         }
-        _ => inventory::give_item_with_earned_message_carrying(
-            world, client_id, player_oid, g.item_id, g.count, &src,
-        ),
+        // `addAdena(PICKUP, count, null, true)` while the bag holds adena:
+        // "You have earned $s1 adena.".
+        _ if g.item_id == crate::data::item_data::ADENA_ID
+            && inventory::count_of(world, player_oid, g.item_id) > 0 =>
+        {
+            inventory::give_item_with_earned_message_carrying(
+                world, client_id, player_oid, g.item_id, g.count, &src,
+            );
+        }
+        _ => {
+            // `addItem(PICKUP, target, null, true)`.
+            inventory::give_item_carrying(
+                world,
+                client_id,
+                player_oid,
+                g.item_id,
+                g.count,
+                &src,
+                obtained_sm(&src, g.count),
+            );
+            // "Auto-Equip arrows/bolts if player has a bow/crossbow and
+            // player picks up arrows/bolts." Not for a combat flag (its own
+            // branch in Java).
+            if !combat_flag {
+                crate::game_loop::combat::ranged::equip_picked_up_ammunition(
+                    world, player_oid, g.item_id,
+                );
+            }
+        }
     }
     if combat_flag {
         crate::game_loop::fort::flags::picked_up(world, player_oid, item_oid);
     }
     // Java `ON_PLAYER_ITEM_PICKUP` (the tutorial's Blue Gemstone listener).
     quests::notify_item_pickup(world, client_id, player_oid, g.item_id);
+}
+
+/// `Player.addItem(process, Item, reference, true)`'s message: a stack is
+/// "You have obtained $s2 $s1(s).", a single enchanted item "You have
+/// obtained +$s1 $s2.", anything else "You have obtained $s1.".
+fn obtained_sm(src: &crate::model::inventory::ItemInstance, count: i64) -> Vec<u8> {
+    use crate::network::server_packets::{SmParam, sm_ids};
+    if count > 1 {
+        server_packets::system_message_with(
+            sm_ids::YOU_HAVE_OBTAINED_S2_S1,
+            &[SmParam::ItemName(src.item_id), SmParam::Long(count)],
+        )
+    } else if src.enchant_level > 0 {
+        server_packets::system_message_with(
+            sm_ids::YOU_HAVE_OBTAINED_A_S1_S2,
+            &[
+                SmParam::Int(src.enchant_level),
+                SmParam::ItemName(src.item_id),
+            ],
+        )
+    } else {
+        server_packets::system_message_with(
+            sm_ids::YOU_HAVE_OBTAINED_S1,
+            &[SmParam::ItemName(src.item_id)],
+        )
+    }
+}
+
+/// Java `PlayerInventory.validateCapacity(Item)` for a ground item: it needs a
+/// slot unless it is a stackable already held, or a stackable herb
+/// (`(getInventoryItemCount(id, -1) <= 0) && !hasExImmediateEffect()`).
+/// Quest items, and a zero-slot add with `AutoLootSlotLimit` off, are measured
+/// against the quest limit.
+fn pickup_fits(
+    world: &World,
+    player: i32,
+    item_id: i32,
+    stackable: bool,
+    herb: bool,
+    is_quest: bool,
+) -> bool {
+    let held = inventory::count_of(world, player, item_id);
+    let slots = i64::from(!stackable || (held <= 0 && !herb));
+    if is_quest || (slots == 0 && !world.cfg.character.auto_loot_slot_limit) {
+        let quest_size = world
+            .objects
+            .get_component::<Inventory>(&player)
+            .map_or(0, |inv| inv.quest_size(&world.data.item_data) as i64);
+        return quest_size + slots <= i64::from(world.cfg.character.inventory_max_quest_items);
+    }
+    crate::game_loop::stats::weight::validate_capacity(world, player, slots)
+}
+
+/// `doPickupItem`'s herb branch: `handler.onItemUse(this, target, false)` on
+/// the picked-up item, then `ItemManager.destroyItem` on what is left of it.
+/// The item never reaches the client's bag: it is put in the inventory only
+/// for the handler to find, and taken out again without an `InventoryUpdate`,
+/// as the pet's pickup does.
+fn use_picked_up_herb(
+    world: &mut World,
+    player: i32,
+    item_oid: i32,
+    src: &crate::model::inventory::ItemInstance,
+    count: i64,
+) {
+    {
+        let World { data, objects, .. } = world;
+        if let Some(inv) = objects.get_component_mut::<Inventory>(&player) {
+            inv.insert_moved(&data.item_data, item_oid, src, count);
+        }
+    }
+    // A stackable merges into a stack already held; that stack is the one used.
+    let Some(used_oid) = world
+        .objects
+        .get_component::<Inventory>(&player)
+        .and_then(|inv| {
+            inv.by_object_id(item_oid)
+                .or_else(|| inv.first_of_item(src.item_id))
+        })
+        .map(|i| i.object_id)
+    else {
+        return;
+    };
+    let before = inventory::count_of(world, player, src.item_id);
+    super::etc_item::use_item_by_object_id(world, player, used_oid);
+    let spent = before - inventory::count_of(world, player, src.item_id);
+    let left = count - spent;
+    if left > 0
+        && let Some(inv) = world.objects.get_component_mut::<Inventory>(&player)
+    {
+        inv.remove_by_object_id(used_oid, left);
+    }
 }
 
 /// Port of `clientpackets/RequestDropItem.runImpl`: drop `count` of an

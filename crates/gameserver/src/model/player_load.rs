@@ -348,9 +348,10 @@ impl Player {
         let collision = Collision { radius, height };
         // Java `setAccessLevel` folds the tier's name/title color into the
         // appearance; a level-0 player keeps the client defaults (see
-        // `Player::name_color`).
-        let access = data.admin.access_level(c.access_level);
-        let (name_color, title_color) = if c.access_level != 0 {
+        // `Player::name_color`). The tier is the one `setAccessLevel` settled
+        // on, `DefaultAccessLevel` included, not the stored column.
+        let access = data.admin.access_level(access_level);
+        let (name_color, title_color) = if access_level != 0 {
             (access.name_color, access.title_color)
         } else {
             (DEFAULT_NAME_COLOR, DEFAULT_TITLE_COLOR)
@@ -481,6 +482,7 @@ impl Player {
             mount_feed: 0,
             mount_collar_object_id: 0,
             char_info_pending: false,
+            known_relations: std::collections::HashMap::new(),
             trade_refusal: false,
             transform_id: 0,
             transform_display_id: 0,
@@ -671,7 +673,7 @@ impl Player {
                 x: c.x,
                 y: c.y,
                 z: c.z,
-                heading: 0,
+                heading: c.heading,
             },
             region: RegionCell(crate::world::region_of(c.x, c.y)),
             vitals,

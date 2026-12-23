@@ -180,6 +180,7 @@ async fn char_data_of(
             x: row.x.unwrap_or(0),
             y: row.y.unwrap_or(0),
             z: row.z.unwrap_or(0),
+            heading: row.heading.unwrap_or(0),
             exp: row.exp.unwrap_or(0),
             sp: row.sp,
             reputation: row.reputation.unwrap_or(0),

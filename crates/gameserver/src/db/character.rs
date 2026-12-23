@@ -68,6 +68,8 @@ pub struct CharData {
     pub x: i32,
     pub y: i32,
     pub z: i32,
+    /// `characters.heading` (Java `restore`'s `setHeading`).
+    pub heading: i32,
     pub exp: i64,
     pub sp: i64,
     /// `characters.expBeforeDeath`, already converted to the delta the live
