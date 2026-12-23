@@ -870,7 +870,7 @@ fn refusal_sms(r: &Result<(), crate::game_loop::skills::conditions::Refusal>) ->
     use crate::game_loop::skills::conditions::RefusalLine;
     fn flat(line: &RefusalLine, out: &mut Vec<i16>) {
         match line {
-            RefusalLine::Sm(id) => out.push(*id),
+            RefusalLine::Sm(id) | RefusalLine::SmPc(id, _) => out.push(*id),
             RefusalLine::Text(_) => out.push(server_packets::sm_ids::S1_2),
             RefusalLine::Lines(lines) => lines.iter().for_each(|l| flat(l, out)),
         }

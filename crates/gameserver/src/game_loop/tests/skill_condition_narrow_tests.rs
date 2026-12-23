@@ -10,6 +10,7 @@ use crate::model::components::skills::{Buffs, SkillBook};
 use crate::model::siege::{Siege, SiegeClanType};
 use crate::model::skill::condition::SkillCondition as C;
 use crate::model::skill::{AffectType, Skill};
+use crate::network::server_packets::sm_ids;
 
 const CID: u32 = 1;
 const CASTER: i32 = 2001;
@@ -349,4 +350,292 @@ fn not_affected_by_skill_refuses_while_the_buff_is_on() {
             skill_level: 2,
         }
     ));
+}
+
+// ---------------------------------------------------------------------------
+// Parity round 10 (`parity-audit-2026-12-23-round10-skill-conditions.md`)
+// ---------------------------------------------------------------------------
+
+/// The message a condition sends on its own behalf, through the real
+/// `Skill.checkCondition` entry point: `None` = it passed, `Some(None)` = a
+/// silent refusal, `Some(Some(id))` = refused with that system message.
+fn refusal_sm(world: &World, target: i32, cond: C) -> Option<Option<i16>> {
+    use crate::game_loop::skills::conditions::{RefusalLine, check_cast};
+    let skill = Skill {
+        id: 9400,
+        level: 1,
+        conditions: vec![cond],
+        ..Default::default()
+    };
+    match check_cast(world, CASTER, &skill, target) {
+        Ok(()) => None,
+        Err(r) => Some(match r.0 {
+            Some(RefusalLine::Sm(id)) | Some(RefusalLine::SmPc(id, _)) => Some(id),
+            _ => None,
+        }),
+    }
+}
+
+/// A servitor of `owner` standing next to the caster.
+fn add_servitor(world: &mut World, oid: i32, owner: i32) {
+    use crate::model::components::summons::ServitorOf;
+    add_test_npc(world, oid, 12077, "Servitor", 5, 50, 50, 0);
+    world.objects.add_components(
+        &oid,
+        ServitorOf {
+            owner_object_id: owner,
+            reference_skill: 0,
+            expires_at_tick: u64::MAX,
+            life_time_secs: 0,
+            following: false,
+            defending: false,
+            consume_item_id: 0,
+            consume_item_count: 0,
+            next_consume_tick: u64::MAX,
+            summon_points: 0,
+        },
+    );
+}
+
+fn kill(world: &mut World, oid: i32) {
+    world
+        .objects
+        .get_component_mut::<Vitals>(&oid)
+        .unwrap()
+        .dead = true;
+}
+
+/// `OpBlink`: BACK is course 0 and FRONT course 180 (added to `π + heading`),
+/// and the range is padded by 15. The port had the two directions swapped.
+#[test]
+fn op_blink_reads_javas_course_and_padding() {
+    let skills = dist::skills();
+    let conds = |id: i32| skills.get(id, 1).expect("skill").conditions.clone();
+    assert!(
+        conds(1448).contains(&C::Blink {
+            angle: 0,
+            range: 415
+        }),
+        "Blink: BACK 400"
+    );
+    assert!(
+        conds(628).contains(&C::Blink {
+            angle: 180,
+            range: 515
+        }),
+        "Warp: FRONT 500"
+    );
+}
+
+/// `CanTransform` with a flying `transformId` (Aura Bird - Falcon, 8) is
+/// refused east of `World.GRACIA_MAX_X` with Java's text line.
+#[test]
+fn a_flying_form_transforms_only_in_gracia() {
+    use crate::game_loop::skills::conditions::{RefusalLine, check_cast};
+    let mut world = world();
+    world.data.transforms = crate::data::TransformData::load_from(crate::data::DIST_GAME);
+    let skill = Skill {
+        id: 9401,
+        level: 1,
+        conditions: vec![C::CanTransform { transform_id: 8 }],
+        ..Default::default()
+    };
+    assert!(matches!(
+        check_cast(&world, CASTER, &skill, CASTER),
+        Err(crate::game_loop::skills::conditions::Refusal(Some(RefusalLine::Text(t))))
+            if t == "You cannot transform in this location."
+    ));
+    assert!(
+        passes(&world, CASTER, C::CanTransform { transform_id: -1 }),
+        "no transformId, no location leg"
+    );
+    world
+        .objects
+        .get_component_mut::<Position>(&CASTER)
+        .unwrap()
+        .x = -170_000;
+    assert!(passes(&world, CASTER, C::CanTransform { transform_id: 8 }));
+}
+
+/// `OpCallPc`: a dead player target names them, an event entrant and a
+/// flying form are refused with the area line, and the Broadcasting Tower
+/// counts as observing.
+#[test]
+fn call_pc_follows_javas_ladder() {
+    let mut world = world();
+    assert_eq!(refusal_sm(&world, OTHER, C::CallPc), None);
+
+    kill(&mut world, OTHER);
+    assert_eq!(
+        refusal_sm(&world, OTHER, C::CallPc),
+        Some(Some(
+            sm_ids::C1_IS_DEAD_AT_THE_MOMENT_AND_CANNOT_BE_SUMMONED_OR_TELEPORTED
+        ))
+    );
+    assert_eq!(refusal_sm(&world, CASTER, C::CallPc), None);
+
+    player_mut(&mut world, CASTER).on_event = true;
+    assert_eq!(
+        refusal_sm(&world, CASTER, C::CallPc),
+        Some(Some(
+            sm_ids::YOU_CANNOT_USE_SUMMONING_OR_TELEPORTING_IN_THIS_AREA
+        ))
+    );
+    player_mut(&mut world, CASTER).on_event = false;
+
+    player_mut(&mut world, CASTER).transform_flying = true;
+    assert_eq!(
+        refusal_sm(&world, CASTER, C::CallPc),
+        Some(Some(
+            sm_ids::YOU_CANNOT_USE_SUMMONING_OR_TELEPORTING_IN_THIS_AREA
+        ))
+    );
+    player_mut(&mut world, CASTER).transform_flying = false;
+
+    world.objects.add_components(
+        &CASTER,
+        crate::model::components::player::Observing {
+            return_pos: (0, 0, 0),
+        },
+    );
+    assert_eq!(refusal_sm(&world, CASTER, C::CallPc), Some(None));
+    assert!(
+        !passes(&world, 0, C::CanSummonCubic),
+        "the Broadcasting Tower is observer mode too"
+    );
+}
+
+/// `OpInstantzone` / `OpNotInstantzone` read the caster's instance; they
+/// used to be pinned as if nobody were ever in one.
+#[test]
+fn instance_zone_conditions_read_the_casters_instance() {
+    let mut world = world();
+    let inside = C::Instantzone { instance_id: 112 };
+    assert!(!passes(&world, 0, inside.clone()));
+    assert!(passes(&world, 0, C::NotInstantzone));
+
+    let id = world.instances.create(112);
+    world
+        .objects
+        .add_components(&CASTER, crate::model::components::space::InstanceId(id));
+    assert!(passes(&world, 0, inside));
+    assert!(!passes(&world, 0, C::Instantzone { instance_id: 113 }));
+    assert!(!passes(&world, 0, C::NotInstantzone));
+}
+
+/// `TargetMyParty` on a summon asks about its owner, and `ConsumeBody`
+/// takes a dead summon as well as a dead monster.
+#[test]
+fn summons_count_as_their_owners_party_and_as_corpses() {
+    const SUMMON: i32 = NPC_OID + 40;
+    let mut world = world();
+    add_servitor(&mut world, SUMMON, OTHER);
+    let party = C::TargetMyParty { include_me: false };
+    assert!(!passes(&world, SUMMON, party.clone()), "no party");
+
+    world.objects.add_components(&CASTER, PartyRef(1));
+    world.objects.add_components(&OTHER, PartyRef(1));
+    assert!(passes(&world, SUMMON, party.clone()));
+    assert!(!passes(&world, MOB, party));
+
+    let own = NPC_OID + 41;
+    add_servitor(&mut world, own, CASTER);
+    assert!(
+        !passes(&world, own, C::TargetMyParty { include_me: false }),
+        "my own summon is me"
+    );
+    assert!(passes(&world, own, C::TargetMyParty { include_me: true }));
+
+    assert!(!passes(&world, SUMMON, C::ConsumeBody));
+    kill(&mut world, SUMMON);
+    assert!(passes(&world, SUMMON, C::ConsumeBody));
+}
+
+/// `CanSummonSiegeGolem` answers `INVALID_TARGET` for a siege that is not
+/// running and for a clan that is not attacking.
+#[test]
+fn siege_golem_refusals_name_the_target() {
+    let mut world = world();
+    assert_eq!(
+        refusal_sm(&world, 0, C::CanSummonSiegeGolem),
+        Some(None),
+        "no castle here"
+    );
+    insert_siege_zone(&mut world, 3, -1000, 1000, -1000, 1000);
+    world.castles = vec![castle_row(3, "Giran")];
+    let mut siege = Siege::new(3);
+    siege.add_clan(700, SiegeClanType::Attacker);
+    world.sieges.insert(3, siege);
+    player_mut(&mut world, CASTER).clan_id = 701;
+
+    assert_eq!(
+        refusal_sm(&world, 0, C::CanSummonSiegeGolem),
+        Some(Some(sm_ids::INVALID_TARGET)),
+        "not started"
+    );
+    world.sieges.get_mut(&3).unwrap().in_progress = true;
+    assert_eq!(
+        refusal_sm(&world, 0, C::CanSummonSiegeGolem),
+        Some(Some(sm_ids::INVALID_TARGET)),
+        "not an attacker"
+    );
+    player_mut(&mut world, CASTER).clan_id = 700;
+    assert_eq!(refusal_sm(&world, 0, C::CanSummonSiegeGolem), None);
+}
+
+/// The small legs: `OpSkillAcquire` with no target, `OpAlignment` `BOTH`,
+/// `CannotUseInTransform` on a non-player, `OpResurrection` on a dead NPC and
+/// on a pet whose owner has a proposal of their own pending.
+#[test]
+fn round10_small_legs() {
+    const SUMMON: i32 = NPC_OID + 42;
+    let mut world = world();
+    assert!(!passes(
+        &world,
+        0,
+        C::SkillAcquire {
+            skill_id: 1013,
+            has_learned: false
+        }
+    ));
+    assert!(passes(
+        &world,
+        OTHER,
+        C::SkillAcquire {
+            skill_id: 1013,
+            has_learned: false
+        }
+    ));
+    assert!(!passes(
+        &world,
+        OTHER,
+        C::Alignment {
+            affect: AffectType::Both,
+            chaotic: false
+        }
+    ));
+    assert!(check_for_test(
+        &world,
+        MOB,
+        0,
+        &[C::CannotUseInTransform { transform_id: -1 }]
+    ));
+
+    kill(&mut world, MOB);
+    assert!(passes(&world, MOB, C::Resurrection), "Java's fall-through");
+
+    add_servitor(&mut world, SUMMON, OTHER);
+    kill(&mut world, SUMMON);
+    let request = |is_pet: bool| crate::model::ReviveRequest {
+        reviver: CASTER,
+        restore_percent: 0.0,
+        hp_percent: 0,
+        mp_percent: 0,
+        cp_percent: 0,
+        is_pet,
+    };
+    player_mut(&mut world, OTHER).revive_request = Some(request(false));
+    assert!(passes(&world, SUMMON, C::Resurrection));
+    player_mut(&mut world, OTHER).revive_request = Some(request(true));
+    assert!(!passes(&world, SUMMON, C::Resurrection));
 }

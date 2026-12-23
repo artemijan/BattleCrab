@@ -1233,7 +1233,10 @@ pub(crate) fn build_condition(c: &ParsedCondition, level: i32, sub: i32) -> Opti
         "OpUnlock" => Some(SkillCondition::Unlock),
         "OpTargetPc" => Some(SkillCondition::TargetPc),
         "OpCallPc" => Some(SkillCondition::CallPc),
-        "CanTransform" => Some(SkillCondition::CanTransform),
+        // Java `params.getInt("transformId", -1)`.
+        "CanTransform" => Some(SkillCondition::CanTransform {
+            transform_id: num("transformId").unwrap_or(-1),
+        }),
         "CanUntransform" => Some(SkillCondition::CanUntransform),
         "CanSummon" => Some(SkillCondition::CanSummon),
         "CanSummonPet" => Some(SkillCondition::CanSummonPet),
@@ -1346,16 +1349,17 @@ pub(crate) fn build_condition(c: &ParsedCondition, level: i32, sub: i32) -> Opti
         | "CanChangeVitalItemCount"
         | "BuildAdvanceBase" => Some(SkillCondition::Constant { passes: true }),
         "OpNeedAgathion" => Some(SkillCondition::OpNeedAgathion),
-        // `OpCheckAccountType` is `return false`. The rest read state that is
-        // pinned here: an instance of a given template.
+        // `OpCheckAccountType` is `return false`.
         "OpSweeper" => Some(SkillCondition::OpSweeper),
         "CanRefuelAirship" => Some(SkillCondition::CanRefuelAirship {
             amount: num("amount").unwrap_or(0),
         }),
         "TargetMyMentee" => Some(SkillCondition::TargetMyMentee),
-        "OpCheckAccountType" | "OpInstantzone" => Some(SkillCondition::Constant { passes: false }),
-        // `caster.getInstanceId() == 0` — nobody is ever in an instance.
-        "OpNotInstantzone" => Some(SkillCondition::Constant { passes: true }),
+        "OpCheckAccountType" => Some(SkillCondition::Constant { passes: false }),
+        "OpInstantzone" => Some(SkillCondition::Instantzone {
+            instance_id: num("instanceId").unwrap_or(0),
+        }),
+        "OpNotInstantzone" => Some(SkillCondition::NotInstantzone),
         "SoulSaved" => Some(SkillCondition::SoulSaved {
             amount: num("amount").unwrap_or(0),
         }),
@@ -1406,14 +1410,16 @@ pub(crate) fn build_condition(c: &ParsedCondition, level: i32, sub: i32) -> Opti
         "OpCheckCastRange" => {
             num("distance").map(|distance| SkillCondition::CheckCastRange { distance })
         }
-        // `direction`: FRONT → 0°, BACK → 180°, anything else → -1°.
+        // `direction`: BACK → 0°, FRONT → 180°, anything else → -1° (the
+        // course is added to `π + heading`, so 0° is behind the caster). Java
+        // pads the range by 15 (`params.getInt("range") + 15`).
         "OpBlink" => num("range").map(|range| SkillCondition::Blink {
             angle: match value_at(&params, "direction", level) {
-                Some("FRONT") => 0,
-                Some("BACK") => 180,
+                Some("BACK") => 0,
+                Some("FRONT") => 180,
                 _ => -1,
             },
-            range,
+            range: range + 15,
         }),
         "OpNotOlympiad" => Some(SkillCondition::NotOlympiad),
         "OpNotCursed" => Some(SkillCondition::NotCursed),

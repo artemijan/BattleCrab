@@ -200,10 +200,12 @@ fn a_no_summon_friend_zone_blocks_summon_friend() {
 // ---------------------------------------------------------------------------
 
 /// `CanUntransformSkillCondition`'s altitude leg — the only reason
-/// `LandingZone` exists. A wyvern rider may drop their transform over one of
-/// the 69 landing zones and nowhere else; anyone on foot is unaffected.
+/// `LandingZone` exists. A player in a flying form (Java's
+/// `isFlyingMounted()`, a flying *transformation*) may drop it over one of the
+/// 69 landing zones and nowhere else; anyone on foot is unaffected, and so is
+/// a wyvern rider, which is a mount and not a flying form.
 #[test]
-fn a_wyvern_rider_may_only_untransform_over_a_landing_zone() {
+fn a_flying_form_may_only_untransform_over_a_landing_zone() {
     use crate::model::skill::condition::SkillCondition;
     let (mut world, ..) = test_world();
     let _rx = ingame_player(&mut world, CID, PLAYER, 0, 0, 0);
@@ -218,6 +220,12 @@ fn a_wyvern_rider_may_only_untransform_over_a_landing_zone() {
         .get_component_mut::<Player>(&PLAYER)
         .unwrap()
         .mount_type = MOUNT_WYVERN;
+    assert!(ok(&world), "a wyvern is a mount, not a flying form");
+    {
+        let p = world.objects.get_component_mut::<Player>(&PLAYER).unwrap();
+        p.mount_type = 0;
+        p.transform_flying = true;
+    }
     assert!(!ok(&world), "in the air, outside a landing zone");
 
     world
@@ -234,12 +242,11 @@ fn the_landing_zone_is_geometric() {
     use crate::model::skill::condition::SkillCondition;
     let (mut world, ..) = test_world();
     let _rx = ingame_player(&mut world, CID, PLAYER, 0, 0, 0);
-    const MOUNT_WYVERN: u8 = 2;
     world
         .objects
         .get_component_mut::<Player>(&PLAYER)
         .unwrap()
-        .mount_type = MOUNT_WYVERN;
+        .transform_flying = true;
     world
         .data
         .zone_data

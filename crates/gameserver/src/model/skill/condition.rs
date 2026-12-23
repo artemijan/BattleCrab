@@ -60,9 +60,10 @@ pub enum SkillCondition {
     /// `TargetRace` — `Creature.getRace()`, so it reads the NPC template's race
     /// for a monster and the character race for a player.
     TargetRace { race: crate::enums::Race },
-    /// `TargetMyParty` — target is a player in the caster's party. With no
-    /// party, only `includeMe` self-targeting passes; with one, `includeMe`
-    /// decides whether the caster may pick themselves.
+    /// `TargetMyParty` — target is a player in the caster's party, or a summon
+    /// whose owner is. With no party, only `includeMe` self-targeting passes;
+    /// with one, `includeMe` decides whether the caster may pick themselves
+    /// (or their own summon).
     TargetMyParty { include_me: bool },
     /// `ConsumeBody` — a *spawned dead* monster or summon corpse.
     ConsumeBody,
@@ -78,8 +79,10 @@ pub enum SkillCondition {
     /// `OpCallPc` — Summon Friend's caster-side gate.
     CallPc,
     /// `CanTransform` — the transform scroll family's gate. Replaces the
-    /// ad-hoc block that used to sit inline in `cast.rs`.
-    CanTransform,
+    /// ad-hoc block that used to sit inline in `cast.rs`. `transform_id` is
+    /// Java's `transformId` (-1 when absent): a **flying** form (the Aura
+    /// Birds, Final Flying Form) is refused east of `World.GRACIA_MAX_X`.
+    CanTransform { transform_id: i32 },
     /// `CanSummonPet` — the **pet** summon gate (collars), which is a
     /// different chain from `CanSummon`'s servitor one: already has a pet,
     /// mid-trade or private store, in combat, mounted, observing or
@@ -176,12 +179,14 @@ pub enum SkillCondition {
         skill_level: i32,
         has_learned: bool,
     },
-    /// A handler whose answer does not depend on the cast. Two sources: the
-    /// Java classes that are literally `return true; // TODO` (or `return
-    /// false`), and the ones that read a system this chronicle does not have —
-    /// agathions, airships, mentoring, fortresses, instances, souls — where
-    /// the absent state pins the answer. The builder says which, per name.
+    /// A handler whose answer does not depend on the cast: the Java classes
+    /// that are literally `return true; // TODO` (or `return false`). The
+    /// builder says which, per name.
     Constant { passes: bool },
+    /// `OpInstantzone` — the caster is inside an instance of this template.
+    Instantzone { instance_id: i32 },
+    /// `OpNotInstantzone` — `caster.getInstanceId() == 0`.
+    NotInstantzone,
     /// `OpCanNotUseAirship` — `caster.isPlayer() && !(vehicle instanceof
     /// AirShip)`.
     NotOnAirShip,
@@ -221,8 +226,9 @@ pub enum SkillCondition {
     /// away in 3D, and it is in line of sight. The minimum-run gate on the
     /// rush skills.
     CheckCastRange { distance: i32 },
-    /// `OpBlink` — the spot `range` units along the caster's heading, turned by
-    /// `angle` degrees, can be walked to in a straight line.
+    /// `OpBlink` — the spot `range` units from the caster at `π + heading +
+    /// angle` can be walked to in a straight line. `angle` is 0 for `BACK`,
+    /// 180 for `FRONT`; `range` already carries Java's `+ 15`.
     Blink { angle: i32, range: i32 },
     /// `OpNotOlympiad` — a player who is not in an Olympiad match.
     NotOlympiad,
