@@ -1,0 +1,298 @@
+# Coverage census: core managers and data
+
+Part: `java/org/l2jmobius/gameserver/managers/` (all, with `events/` and `games/`) and `java/org/l2jmobius/gameserver/data/` (`xml/`, `sql/`, `enums/`, `holders/` and the three top-level tables) of L2J_Mobius `368d1d560b0`, `L2J_Mobius_05.0_Salvation`. One of seven census parts. Date: 2026-12-23.
+
+Method: every Java file listed with `git ls-tree` at `368d1d560b0` and its lines counted with `git show … | wc -l`. Status from the audit trail: `docs/salvation/parity-audit-*.md` (rounds 1–5), `docs/salvation/parity-checked.md`, the F-list and slices of `docs/PLAN_SALVATION.md`, `docs/SCOPE.md`; the port location from a grep of `crates/` for the Java class name (doc comments name their Java source). Port paths are under `crates/gameserver/src/` unless they say otherwise.
+
+- **audited**: a parity-audit round compared it (or, for a loader, compared the data it loads).
+- **partial**: an audit or an F-entry covered part of it (a method, a path, or only its consumer); the note says what is missing. An F-entry (a Java bug found and fixed while porting) counts here, not as a full audit.
+- **ported, not audited**: the port has it; nothing compared it with Java after the port (a PLAN slice written from the Java source is not an audit).
+- **not ported**: no port code. None in this part.
+- **n/a**: not needed: off by this dist's config, dead code in Java, or architecturally not applicable.
+
+Loaders are often marked partial because an audit of the feature compared what they feed, not the parse itself (attribute defaults, skipped rows, duplicate keys).
+
+## Summary
+
+| Status | Units | Java lines |
+|---|---|---|
+| audited | 27 | 7,379 |
+| partial | 54 | 14,733 |
+| ported, not audited | 63 | 17,979 |
+| n/a | 18 | 2,692 |
+| not ported | 0 | 0 |
+| **total** | **162** | **42,783** |
+
+Audited share, partial counted as half, n/a left out: **37.5% of units** (144 units) and **36.8% of lines** (40,091 lines).
+
+By package (cells: units (lines)):
+
+| Package | Units | Lines | audited | partial | ported, not audited | n/a |
+|---|---|---|---|---|---|---|
+| `managers/` | 45 | 15,236 | 8 (3,179) | 13 (5,311) | 20 (5,901) | 4 (845) |
+| `managers/events/` | 2 | 158 | 0 (0) | 2 (158) | 0 (0) | 0 (0) |
+| `managers/games/` | 4 | 2,363 | 0 (0) | 2 (911) | 2 (1,452) | 0 (0) |
+| `data/` | 3 | 1,269 | 0 (0) | 0 (0) | 3 (1,269) | 0 (0) |
+| `data/enums/` | 3 | 437 | 1 (70) | 1 (333) | 0 (0) | 1 (34) |
+| `data/holders/` | 30 | 3,177 | 8 (899) | 8 (960) | 10 (1,048) | 4 (270) |
+| `data/sql/` | 10 | 3,072 | 3 (925) | 4 (882) | 2 (848) | 1 (417) |
+| `data/xml/` | 65 | 17,071 | 7 (2,306) | 24 (6,178) | 26 (7,461) | 8 (1,126) |
+
+## Full table
+
+### `managers/`
+
+| Java file | Lines | Status | Port | Audit ref / note |
+|---|---|---|---|---|
+| AirShipManager.java | 347 | partial | `game_loop/space/clan_airships.rs` | F55 (licence fuel store); PLAN "Clan airships" slice. Rest of the manager (licence table, ship registry) not compared |
+| AntiFeedManager.java | 327 | ported, not audited | `game_loop/client/lobby.rs`, `game_loop/events/tvt.rs`, `config/dualbox.rs` | dualbox caps only; `AntiFeedEnable = False` on this dist |
+| BalthusKnightManager.java | 121 | ported, not audited | `scripts/balthus_npcs.rs` | PLAN R17 "The Balthus Knights" |
+| BoatManager.java | 198 | ported, not audited | `game_loop/space/boats.rs` | F166 is the boat script, not the manager |
+| CaptchaManager.java | 522 | ported, not audited | `game_loop/moderation/captcha/` | off on this dist (`Custom/Captcha.ini`); PLAN line ~3050 |
+| CastleManager.java | 287 | partial | `model/castle.rs`, `game_loop/combat/pvp.rs` | round3 sieges §1–3 use it (owner change); circlet/crown validation, `getCastle(x,y,z)` lookups not compared |
+| CastleManorManager.java | 928 | audited | `game_loop/manor/`, `data/manor_data.rs` | parity-audit-2026-12-23-round4-manor.md §1–4 |
+| ClanEntryManager.java | 480 | ported, not audited | `game_loop/clans/recruit.rs`, `db/queries/clans.rs` | pledge recruitment board |
+| ClanHallAuctionManager.java | 146 | audited | `game_loop/clans/hall_auction.rs` | parity-audit-2026-12-22-round2.md (chat/friends/clan halls) §3 Auction |
+| CoupleManager.java | 153 | n/a | — | Wedding: `Custom/Wedding.ini` off; PLAN D7 / "Stay out" |
+| CursedWeaponsManager.java | 389 | ported, not audited | `game_loop/items/cursed_weapon.rs`, `data/cursed_weapon_data.rs` | round1 checked only the death side (no exp loss / drop) |
+| CustomMailManager.java | 143 | ported, not audited | `game_loop/mail/custom.rs`, `config/custom_misc.rs` | enabled on this dist |
+| DailyResetManager.java | 610 | partial | `game_loop/upkeep/daily_tasks.rs` | F9, F10, F90 (weekly / vitality resets); PLAN line ~1048 lists the gaps (boot catch-up, daily skill/item resets) |
+| DatabaseIdManager.java | 294 | ported, not audited | `db/commands/mod.rs` | orphan-row cleanup at boot |
+| DatabaseSpawnManager.java | 656 | ported, not audited | `game_loop/npc/bosses/boss_respawn.rs` | raid spawn table; round5 bosses-b "Not reached" names respawn bookkeeping |
+| DuelManager.java | 246 | partial | `game_loop/combat/duel.rs` | round1 store-mode refusal (parity-checked "Second pass"); PLAN line ~2634 PvP-flag cancel. Duel lifecycle not compared |
+| FakePlayerChatManager.java | 205 | n/a | — | fake players off (`FakePlayers.ini`); SCOPE.md |
+| FortManager.java | 176 | partial | `model/fort.rs`, `world.rs` | round3 fortress sieges use it; fort loading / lookups not compared |
+| FortSiegeManager.java | 363 | audited | `data/fort_data.rs`, `game_loop/fort/` | parity-audit-2026-12-23-round3.md (sieges) — fortress registration, combat flags; F260 |
+| GlobalVariablesManager.java | 136 | ported, not audited | `game_loop/upkeep/global_vars.rs` | key/value store |
+| GraciaSeedsManager.java | 248 | partial | `scripts/energy_seeds.rs` | F235; PLAN R17 Gracia seeds sub-slice |
+| GrandBossManager.java | 280 | audited | `game_loop/npc/bosses/grand_boss.rs` | parity-audit-2026-12-23-round5-bosses-a.md §0 |
+| HandysBlockCheckerManager.java | 385 | partial | `game_loop/events/block_checker.rs` | F49, F53 (roster removal, disconnect); PLAN S7 "Handy's Block Checker" |
+| IdManager.java | 205 | ported, not audited | `db/mod.rs`, `db/boot.rs` | `IdManager.ini` bounds (PLAN S5) |
+| InstanceManager.java | 792 | partial | `game_loop/space/instances.rs`, `data/instance_data.rs` | round1 C "Instances" (entry, persistence, re-entry, logout timer); the XML template parser (175 templates) not compared |
+| ItemAuctionManager.java | 169 | audited | `model/item_auction.rs`, `game_loop/items/item_auction.rs` | parity-audit-2026-12-23-round4-auction.md §2–5 |
+| ItemCommissionManager.java | 566 | audited | `game_loop/commerce/commission.rs` | parity-audit-2026-12-23-round4-auction.md §1; F113, F115 |
+| ItemManager.java | 253 | ported, not audited | `game_loop/character/inventory.rs` | createItem / destroyItem |
+| ItemsOnGroundManager.java | 261 | ported, not audited | `game_loop/items/ground_items.rs` | saved ground items; round1 covered pickup rules, not this manager |
+| MailManager.java | 303 | audited | `game_loop/mail/` | parity-audit-2026-12-22.md B "Mail"; parity-checked "Economy" |
+| MatchingRoomManager.java | 183 | ported, not audited | `game_loop/party/rooms.rs`, `model/matching_room.rs` | round2 chat compared only the room chat audience |
+| MentorManager.java | 284 | partial | `model/mentoring.rs` | F103–F108; no audit doc |
+| PcCafePointsManager.java | 157 | ported, not audited | `game_loop/character/pc_cafe.rs` | PC Café off by config (SCOPE.md) though ported |
+| PetitionManager.java | 460 | ported, not audited | `game_loop/moderation/petition.rs` |  |
+| PrecautionaryRestartManager.java | 200 | n/a | — | `PrecautionaryRestartEnabled = False`; keys carried only (config/server.rs) |
+| PremiumManager.java | 238 | ported, not audited | `game_loop/admin/premium.rs`, `db/queries/account.rs` |  |
+| PunishmentManager.java | 203 | ported, not audited | `game_loop/moderation/punishment.rs` | round2 chat compared the jail/ban chat gate only |
+| ScriptManager.java | 287 | n/a | — | runtime script loading is architecturally n/a (SCOPE.md); scripts compiled in, registry in game_loop/quests |
+| SellBuffsManager.java | 519 | ported, not audited | `game_loop/commerce/sell_buffs.rs` | `SellBuffs.ini` enabled |
+| ServerRestartManager.java | 156 | ported, not audited | `game_loop/upkeep/restart.rs` |  |
+| SiegeGuardManager.java | 424 | audited | `data/castle_siege_guards.rs` | parity-audit-2026-12-23-round3.md §4 |
+| SiegeManager.java | 335 | partial | `data/siege_data.rs`, `model/siege.rs` | round3 §1–2; "Not reached": `addSiegeSkills`, siege golem / flag conditions |
+| WalkingManager.java | 519 | partial | `game_loop/npc/walkers.rs`, `data/route_data.rs` | PLAN R19 line ~2047 (stopMoving, run flag) fixed for every walker; no audit doc |
+| ZoneBuildManager.java | 215 | partial | `game_loop/admin/zone_build.rs` | F162 (point delete redraw); admin-only |
+| ZoneManager.java | 867 | partial | `data/zone_data.rs`, `game_loop/space/zones.rs` | round4 fishing §2 (`getZones`); zone loading and the 40 zone types are other census parts |
+
+### `managers/events/`
+
+| Java file | Lines | Status | Port | Audit ref / note |
+|---|---|---|---|---|
+| EventDropManager.java | 109 | partial | `game_loop/events/long_time_event.rs` | F262 (the frame: drop periods) |
+| EventShrineManager.java | 49 | partial | `game_loop/events/long_time_event.rs` | F262 (shrines of all events) |
+
+### `managers/games/`
+
+| Java file | Lines | Status | Port | Audit ref / note |
+|---|---|---|---|---|
+| BlockCheckerManager.java | 814 | ported, not audited | `game_loop/events/block_checker.rs` | arena state; F49/F53 are on the Handy's manager |
+| KrateisCubeManager.java | 542 | partial | `game_loop/events/krateis_cube.rs` | F263 |
+| MonsterRaceManager.java | 638 | ported, not audited | `game_loop/activities/monster_race.rs`, `model/monster_race.rs` |  |
+| UndergroundColiseumManager.java | 369 | partial | `game_loop/events/underground_coliseum.rs` | F264 |
+
+### `data/`
+
+| Java file | Lines | Status | Port | Audit ref / note |
+|---|---|---|---|---|
+| BotReportTable.java | 634 | ported, not audited | `game_loop/moderation/bot_report.rs` |  |
+| SchemeBufferTable.java | 485 | ported, not audited | `data/scheme_buffer.rs` |  |
+| SpawnTable.java | 150 | ported, not audited | `data/spawn_data.rs`, `world.rs` |  |
+
+### `data/enums/`
+
+| Java file | Lines | Status | Port | Audit ref / note |
+|---|---|---|---|---|
+| CategoryType.java | 333 | partial | `data/category_data.rs` | round2 §2 (SIXTH_CLASS_GROUP gate); `CategoryData.xml` byte-identical; constant list not compared |
+| CrystallizationType.java | 70 | audited | `data/item_crystallization.rs` | round2 (crafting/augment/attributes) "Compared and found matching": crystallize |
+| StatType.java | 34 | n/a | — | unused in Java (no reference outside its own file) |
+
+### `data/holders/`
+
+| Java file | Lines | Status | Port | Audit ref / note |
+|---|---|---|---|---|
+| AccessLevel.java | 217 | ported, not audited | `data/admin_data.rs` |  |
+| AccessRight.java | 119 | ported, not audited | `data/admin_data.rs` |  |
+| ActionDataHolder.java | 73 | ported, not audited | `data/action_data.rs` |  |
+| ArmorSet.java | 189 | ported, not audited | `data/armor_set_data.rs`, `game_loop/items/armor_sets.rs` |  |
+| ClanMasteryHolder.java | 93 | partial | `data/clan_mastery_data.rs` | F1–F5 |
+| ClanShopProductHolder.java | 70 | partial | `data/clan_shop_data.rs` | F6 |
+| CrystallizationDataHolder.java | 47 | audited | `data/item_crystallization.rs` | round2 crystallize (`ItemCrystallizationData` template scaling) |
+| ElementalItemHolder.java | 63 | audited | `data/elemental_attribute_data.rs` | round2 §3 Attributes |
+| EnchantSkillHolder.java | 87 | audited | `game_loop/skills/enchant.rs` | round2 (skill learning/enchant) §2 |
+| FakePlayerChatHolder.java | 64 | n/a | — | fake players off |
+| InstanceReenterTimeHolder.java | 64 | audited | `data/instance_data.rs` | round1 C "Instances" (re-entry lockout) |
+| LuckyGameDataHolder.java | 104 | n/a | — | Lucky Game off by config (SCOPE.md) |
+| MonsterBookCardHolder.java | 69 | partial | `data/monster_book.rs` | F261 |
+| MonsterBookRewardHolder.java | 60 | partial | `data/monster_book.rs` | F261 |
+| MultisellEntryHolder.java | 71 | audited | `data/multisell_data.rs` | round1 B "NPC shops" (multisell) |
+| MultisellListHolder.java | 105 | audited | `data/multisell_data.rs` | round1 B "NPC shops" (multisell, list with no `<npcs>`) |
+| NpcRoutesHolder.java | 72 | ported, not audited | `data/route_data.rs` |  |
+| PetData.java | 274 | partial | `data/pet_data.rs` | round2 pets §3.1 (food sets); other fields not compared |
+| PetLevelData.java | 231 | partial | `data/pet_data.rs` | round2 pets "Compared": PetStat exp, deathPenalty; per-level stats not compared |
+| PreparedMultisellListHolder.java | 118 | audited | `data/multisell_data.rs`, `game_loop/commerce/multisell.rs` | round1 B multisell (enchant carry-over, product enchant) |
+| PunishmentHolder.java | 107 | ported, not audited | `model/punishment.rs` |  |
+| RangeAbilityPointsHolder.java | 58 | n/a | — | unused in Java |
+| RangeChanceHolder.java | 58 | partial | `data/enchant_data.rs` | round1 A "Enchanting" (consumer) |
+| RecipeHolder.java | 344 | audited | `data/recipe_data.rs`, `game_loop/commerce/crafting.rs` | round2 (crafting/augment) §1 Crafting |
+| SayuneEntry.java | 101 | ported, not audited | `data/sayune_data.rs` |  |
+| SellBuffHolder.java | 48 | ported, not audited | `game_loop/commerce/sell_buffs.rs` |  |
+| SpawnHolder.java | 76 | ported, not audited | `scripts/anakim_and_lilith.rs`, `scripts/helios.rs` | only used by three boss scripts (F233, F240 are script fixes) |
+| StringStringHolder.java | 46 | ported, not audited | `data/instance_data.rs` | only InstanceManager's instance names |
+| TrainingHolder.java | 105 | partial | `game_loop/character/training_camp.rs` | F121 |
+| WarpedSpaceHolder.java | 44 | n/a | — | unused in Java |
+
+### `data/sql/`
+
+| Java file | Lines | Status | Port | Audit ref / note |
+|---|---|---|---|---|
+| AnnouncementsTable.java | 171 | partial | `game_loop/upkeep/announcements.rs` | F272; PLAN "last open notes" |
+| CharInfoTable.java | 500 | partial | `db/character.rs`, `world.rs` | round2 friends §2.1, §2.5; F110 |
+| CharSummonTable.java | 278 | audited | `game_loop/servitor/restore.rs` | round2 pets §1 (restore, save) |
+| ClanTable.java | 553 | audited | `game_loop/clans/` | round1 C "Clan" (create, war); round2 clan halls 3.11 (destroyClan) |
+| CrestTable.java | 218 | ported, not audited | `game_loop/clans/crests.rs` |  |
+| OfflinePlayTable.java | 417 | n/a | — | offline play off (`OfflinePlay.ini`); SCOPE.md |
+| OfflineTraderTable.java | 630 | ported, not audited | `game_loop/commerce/offline_trade.rs` |  |
+| PartyMatchingHistoryTable.java | 114 | partial | `model/matching_room.rs` | F125 |
+| PetNameTable.java | 97 | partial | `game_loop/servitor/pet_name.rs` | round2 pets "Compared" RequestChangePetName; F127 |
+| SummonEffectTable.java | 94 | audited | `model/components/summons.rs` | round2 pets §1.4 (buffs across unsummon) |
+
+### `data/xml/`
+
+| Java file | Lines | Status | Port | Audit ref / note |
+|---|---|---|---|---|
+| ActionData.java | 123 | ported, not audited | `data/action_data.rs` |  |
+| AdminData.java | 338 | ported, not audited | `data/admin_data.rs` | F159 is the `//commands` handler, not the loader |
+| AgathionData.java | 151 | ported, not audited | `data/agathion_data.rs` | PLAN "Agathions, part 1" (port slice) |
+| AlchemyData.java | 135 | partial | `data/alchemy_data.rs` | F261 |
+| AppearanceItemData.java | 174 | ported, not audited | `data/appearance_data.rs` | PLAN "Appearance stones" (port slice) |
+| ArmorSetData.java | 224 | ported, not audited | `data/armor_set_data.rs` |  |
+| AttendanceRewardData.java | 108 | n/a | — | VIP attendance off by config (SCOPE.md) |
+| BeautyShopData.java | 169 | partial | `data/beauty_shop.rs` | F153 |
+| BuyListData.java | 184 | partial | `data/buy_list_data.rs` | round1 B "NPC shops" (buy/sell/refund); loader parse not compared |
+| CastleData.java | 153 | partial | `data/castle_siege_guards.rs` | round3 sieges consume it; loader not compared |
+| CategoryData.java | 127 | partial | `data/category_data.rs` | round2: data file byte-identical; loader not compared |
+| ClanHallData.java | 245 | partial | `data/clan_hall_data.rs` | round2 clan halls; "Not covered": ClanHallData loading |
+| ClanLevelData.java | 124 | ported, not audited | `data/clan_level_data.rs` | PLAN "Clan levels" (port slice) |
+| ClanMasteryData.java | 140 | partial | `data/clan_mastery_data.rs` | F1–F5 |
+| ClanShopData.java | 112 | partial | `data/clan_shop_data.rs` | F6 |
+| ClassListData.java | 110 | ported, not audited | `data/class_list_data.rs` |  |
+| CombinationItemsData.java | 136 | partial | `data/combination_items.rs` | round2 compound flow compared; "Not reached": CombinationItemsData loading |
+| CubicData.java | 153 | ported, not audited | `data/cubic_data.rs` |  |
+| DailyMissionData.java | 151 | partial | `data/daily_mission_data.rs` | F14, F15, F117–F119 (handlers) |
+| DoorData.java | 296 | ported, not audited | `data/door_data.rs` |  |
+| DynamicExpRateData.java | 128 | n/a | — | every row of `config/DynamicExpRates.xml` is 1/1, so Java's `_enabled` is false |
+| ElementalAttributeData.java | 241 | audited | `data/elemental_attribute_data.rs` | round2 §3 Attributes ("ElementalAttributeData (20/5/6 …)") |
+| EnchantItemData.java | 181 | partial | `data/enchant_data.rs` | round1 A "Enchanting" (scroll rules); loader not compared |
+| EnchantItemGroupsData.java | 263 | partial | `data/enchant_data.rs` | round1 A "Enchanting"; loader not compared |
+| EnchantItemHPBonusData.java | 117 | ported, not audited | `data/enchant_hp_bonus.rs` |  |
+| EnchantItemOptionsData.java | 167 | ported, not audited | `data/enchant_item_options.rs` | PLAN "Enchant item options" (port slice) |
+| EnchantSkillGroupsData.java | 169 | partial | `data/enchant_skill_groups.rs` | round2 §2; data byte-identical, route values "Not covered" |
+| EnsoulData.java | 241 | ported, not audited | `data/ensoul_data.rs` | PLAN "Ensoul, part 1" (port slice) |
+| ExperienceData.java | 160 | partial | `data/experience.rs` | SCOPE.md "The level cap" (max-level arithmetic) |
+| ExperienceLossData.java | 96 | ported, not audited | `data/experience_loss_data.rs` |  |
+| FakePlayerData.java | 125 | n/a | — | fake players off |
+| FenceData.java | 317 | partial | `data/fence_data.rs`, `game_loop/space/fences.rs` | F267 |
+| FishingData.java | 249 | audited | `data/fishing_data.rs` | round4 fishing "Compared and found matching": Fishing.xml parsing |
+| HennaData.java | 191 | partial | `data/henna_data.rs` | round2 §3 Hennas (consumer); loader not compared |
+| HitConditionBonusData.java | 167 | ported, not audited | `data/hit_condition_bonus.rs` |  |
+| InitialEquipmentData.java | 98 | ported, not audited | `data/initial_equipment.rs` |  |
+| InitialShortcutData.java | 329 | ported, not audited | `data/initial_shortcut.rs` |  |
+| ItemCrystallizationData.java | 253 | audited | `data/item_crystallization.rs` | round2 crystallize |
+| ItemData.java | 284 | ported, not audited | `data/item_data/` | item template parser (largest consumer surface) |
+| KarmaLossData.java | 97 | ported, not audited | `data/karma_loss_data.rs` |  |
+| LuckyGameData.java | 136 | n/a | — | Lucky Game off by config |
+| MapRegionData.java | 840 | audited | `data/map_region.rs` | round1 A "Resurrection and restart" (restart points); round2 chat 1.2 (locId) |
+| MonsterBookData.java | 139 | partial | `data/monster_book.rs` | F261 |
+| MultisellData.java | 330 | audited | `data/multisell_data.rs` | round1 B "NPC shops" (multisell) |
+| NpcData.java | 979 | ported, not audited | `data/npc_data.rs` | drop roll is held by drop_parity_tests (NpcTemplate, other part) |
+| NpcNameLocalisationData.java | 139 | n/a | — | `MultiLangEnable = False` |
+| OptionData.java | 193 | partial | `data/option_data.rs` | round2 augment; "Not reached": option apply; F158 |
+| PetDataTable.java | 250 | partial | `data/pet_data.rs` | round2 pets §3.1 (food split) |
+| PetSkillData.java | 237 | ported, not audited | `data/pet_skill_data.rs` | PLAN line ~2987 (servitor order levels) |
+| PlayerTemplateData.java | 241 | ported, not audited | `data/player_template.rs` |  |
+| PrimeShopData.java | 164 | n/a | — | Prime Shop off by config |
+| RecipeData.java | 178 | partial | `data/recipe_data.rs` | round2 crafting read the data (stats); loader not compared |
+| ResidenceFunctionsData.java | 125 | partial | `data/residence_function_data.rs` | round2 clan hall manager (functions) |
+| SayuneData.java | 119 | ported, not audited | `data/sayune_data.rs` |  |
+| SecondaryAuthData.java | 167 | n/a | — | secondary password off by config |
+| SendMessageLocalisationData.java | 159 | n/a | — | `MultiLangEnable = False` |
+| ShuttleData.java | 216 | partial | `data/shuttle_data.rs`, `game_loop/space/shuttles.rs` | F266 (lifts) |
+| SiegeScheduleData.java | 129 | audited | `data/siege_data.rs` | round3 §1 "lifecycle and schedule" |
+| SkillData.java | 1406 | ported, not audited | `data/skill_data/` | coverage_census tests (handler names), no audit |
+| SkillTreeData.java | 2096 | partial | `data/skill_tree.rs` | round2 §1 (getAvailable*Skills); "Not covered": getAllAvailableSkills, hero/noble/GM/residential grants |
+| SpawnData.java | 829 | ported, not audited | `data/spawn_data.rs` |  |
+| StaticObjectData.java | 114 | ported, not audited | `data/static_object_data.rs` |  |
+| TeleporterData.java | 148 | partial | `data/teleporter_data.rs` | round1 C "Gatekeepers" (consumer); loader not compared |
+| TransformData.java | 247 | ported, not audited | `data/transform_data.rs` | F273 is TransformLevelData (model, other part) |
+| VariationData.java | 264 | audited | `data/variation_data.rs` | round2 §2 Augmentation (fee lookup, option roll) |
+## Suggested next audits
+
+Every `ported, not audited` and `partial` unit of this part is in exactly one batch; `*` marks a unit that is partial now. "After" is this part's audited share once the batch and those before it are audited in full (units / lines, n/a left out; today 37.5% / 36.8%). Batch 5 takes the part to 84%, batch 6 past 90%.
+
+| # | Batch | Units | Java lines | After (units / lines) |
+|---|---|---|---|---|
+| 1 | Templates every fight reads | 18 | 5,357 | 49.0% / 49.4% |
+| 2 | World: spawns, zones, doors, walkers, instances | 12 | 4,734 | 55.9% / 58.1% |
+| 3 | Skill trees, enchanting, item systems | 18 | 5,433 | 64.6% / 66.9% |
+| 4 | Pets, clans, social, daily reset | 21 | 4,784 | 73.6% / 74.4% |
+| 5 | Residences, vehicles, minigames, seasonal systems | 24 | 5,884 | 84.0% / 84.2% |
+| 6 | Admin, moderation, services, infrastructure | 22 | 5,841 | 98.6% / 98.3% |
+| 7 | Off on this dist (only if the config is turned on) | 2 | 679 | 100.0% / 100.0% |
+
+### 1. Templates every fight reads (18 units, 5,357 lines)
+
+Loader rules for skills, NPCs, items and player templates: attribute defaults, skipped or merged rows, the skill level/sub-level expression evaluator, `<fakePlayer>`/`<lucky>`/`<shots>` NPC blocks, item `<conditions>` with `msgId`. Mostly not visible as a single bug, but every combat number rests on them.
+
+Units: `SkillData` (1406), `NpcData` (979), `ItemData` (284), `PlayerTemplateData` (241), `ExperienceData*` (160), `ExperienceLossData` (96), `KarmaLossData` (97), `HitConditionBonusData` (167), `CategoryType*` (333), `CategoryData*` (127), `ClassListData` (110), `ArmorSetData` (224), `ArmorSet` (189), `EnchantItemHPBonusData` (117), `CubicData` (153), `TransformData` (247), `InitialEquipmentData` (98), `InitialShortcutData` (329)
+
+### 2. World: spawns, zones, doors, walkers, instances (12 units, 4,734 lines)
+
+What is in the world and where: spawn groups (`locations`, `minions`, `banned_territory`, `spawnByDefault`), raid respawn timing and storage, zone loading and lookups, door flags, walker routes, and the instance XML template parser (175 templates; the instance flow itself was audited in round 1).
+
+Units: `SpawnData` (829), `SpawnTable` (150), `DatabaseSpawnManager` (656), `ZoneManager*` (867), `DoorData` (296), `WalkingManager*` (519), `NpcRoutesHolder` (72), `StaticObjectData` (114), `FenceData*` (317), `SpawnHolder` (76), `StringStringHolder` (46), `InstanceManager*` (792)
+
+### 3. Skill trees, enchanting, item systems (18 units, 5,433 lines)
+
+Close the "partial" gaps round 1–2 left: skill-tree grants round 2 did not cover (`getAllAvailableSkills`, hero/noble/GM/residential), enchant route data, loader parses behind enchant, augment, crafting, buylists and teleporters, plus item create/destroy, saved ground items and cursed weapons.
+
+Units: `SkillTreeData*` (2096), `EnchantSkillGroupsData*` (169), `HennaData*` (191), `EnchantItemData*` (181), `EnchantItemGroupsData*` (263), `RangeChanceHolder*` (58), `EnchantItemOptionsData` (167), `OptionData*` (193), `RecipeData*` (178), `BuyListData*` (184), `TeleporterData*` (148), `CombinationItemsData*` (136), `AgathionData` (151), `AppearanceItemData` (174), `EnsoulData` (241), `ItemManager` (253), `ItemsOnGroundManager` (261), `CursedWeaponsManager` (389)
+
+### 4. Pets, clans, social, daily reset (21 units, 4,784 lines)
+
+Pet templates and pet skills, offline name/id lookups, crests, the clan recruitment board, clan levels/mastery/shop, clan hall data and functions, mentoring, party rooms, duels and the 06:30 daily reset with its missions (PLAN notes known gaps there).
+
+Units: `PetData*` (274), `PetLevelData*` (231), `PetDataTable*` (250), `PetSkillData` (237), `PetNameTable*` (97), `CharInfoTable*` (500), `CrestTable` (218), `ClanEntryManager` (480), `ClanLevelData` (124), `ClanMasteryData*` (140), `ClanMasteryHolder*` (93), `ClanShopData*` (112), `ClanShopProductHolder*` (70), `ClanHallData*` (245), `ResidenceFunctionsData*` (125), `MentorManager*` (284), `MatchingRoomManager` (183), `PartyMatchingHistoryTable*` (114), `DuelManager*` (246), `DailyResetManager*` (610), `DailyMissionData*` (151)
+
+### 5. Residences, vehicles, minigames, seasonal systems (24 units, 5,884 lines)
+
+Castle/fort registries and siege skills, vehicles (airships, ferries, lifts, Sayune), Gracia seeds and Balthus, the arena minigames (Block Checker, Krateis, Coliseum, Monster Race), the seasonal event frame, Monster Book, alchemy and the Beauty Shop. Mostly F-entries today; an audit would compare the whole manager.
+
+Units: `CastleManager*` (287), `CastleData*` (153), `FortManager*` (176), `SiegeManager*` (335), `AirShipManager*` (347), `BoatManager` (198), `ShuttleData*` (216), `SayuneData` (119), `SayuneEntry` (101), `GraciaSeedsManager*` (248), `BalthusKnightManager` (121), `HandysBlockCheckerManager*` (385), `BlockCheckerManager` (814), `KrateisCubeManager*` (542), `UndergroundColiseumManager*` (369), `MonsterRaceManager` (638), `EventDropManager*` (109), `EventShrineManager*` (49), `TrainingHolder*` (105), `MonsterBookData*` (139), `MonsterBookCardHolder*` (69), `MonsterBookRewardHolder*` (60), `AlchemyData*` (135), `BeautyShopData*` (169)
+
+### 6. Admin, moderation, services, infrastructure (22 units, 5,841 lines)
+
+GM and moderation (access levels, admin command rights, bot reports, petitions, punishments), announcements, scheme buffer, sell buffs, offline trade, premium, custom mail, id management and restarts.
+
+Units: `AdminData` (338), `AccessLevel` (217), `AccessRight` (119), `ActionData` (123), `ActionDataHolder` (73), `BotReportTable` (634), `PetitionManager` (460), `PunishmentManager` (203), `PunishmentHolder` (107), `AnnouncementsTable*` (171), `SchemeBufferTable` (485), `SellBuffsManager` (519), `SellBuffHolder` (48), `OfflineTraderTable` (630), `PremiumManager` (238), `CustomMailManager` (143), `GlobalVariablesManager` (136), `IdManager` (205), `DatabaseIdManager` (294), `ServerRestartManager` (156), `ZoneBuildManager*` (215), `AntiFeedManager` (327)
+
+### 7. Off on this dist (only if the config is turned on) (2 units, 679 lines)
+
+Ported but off on this dist; audit only if `Custom/Captcha.ini` or the PC Café is turned on.
+
+Units: `CaptchaManager` (522), `PcCafePointsManager` (157)
