@@ -420,3 +420,39 @@ fn enter_world_sends_macros_and_shortcut_panel() {
     let m_pkt = &packets[macro_pos];
     assert_eq!(m_pkt[6], 1, "one macro in the LIST burst");
 }
+
+/// A character logged out on a subclass is sized by that class's level:
+/// Java's `getLevel()` is the active class's, so a level-80 main on a
+/// level-1 subclass comes back with level-1 HP, MP and CP.
+#[test]
+fn from_char_sizes_vitals_by_the_active_subclass_level() {
+    let (mut world, ..) = test_world();
+    world.data = dist::game_data_owned();
+    let mut base = dummy_char(3002, "Main");
+    // A Human Fighter (0) on a Warrior (1) subclass.
+    base.class_id = 0;
+    base.base_class_id = 0;
+    base.level = 80;
+    let on_base = Player::from_char(&world.data, &base);
+    let mut sub = base.clone();
+    sub.class_id = 1;
+    sub.subclasses = vec![crate::model::SubClass {
+        class_id: sub.class_id,
+        class_index: 1,
+        level: 1,
+        exp: 0,
+        sp: 0,
+        vitality_points: 0,
+        dual: false,
+    }];
+    let on_sub = Player::from_char(&world.data, &sub);
+    // The same Warrior template, at level 1 on its own.
+    let mut at_one = sub.clone();
+    at_one.subclasses.clear();
+    at_one.level = 1;
+    let fresh = Player::from_char(&world.data, &at_one);
+    assert_eq!(on_sub.player.level, 1);
+    assert_eq!(on_sub.vitals.max_hp, fresh.vitals.max_hp);
+    assert_eq!(on_sub.player_vitals.max_cp, fresh.player_vitals.max_cp);
+    assert!(on_base.vitals.max_hp > on_sub.vitals.max_hp);
+}

@@ -298,9 +298,12 @@ impl Player {
         // No buffs are active at load; the enter-world clan-skill / passive
         // pass recomputes these through `recompute_max_vitals` once buffs land.
         let no_mods = StatModifiers::default();
-        let max_hp = calc_max_hp(data, &t, &base_stats, c.level, Some(&inventory), &no_mods);
-        let max_mp = calc_max_mp(data, &t, &base_stats, c.level, Some(&inventory), &no_mods);
-        let max_cp = calc_max_cp(data, &t, &base_stats, c.level, &no_mods);
+        // The active class's level: a character on a subclass is sized by the
+        // subclass's level, not the base class's (`getLevel()` is per class).
+        let level = active.map_or(c.level, |s| s.level);
+        let max_hp = calc_max_hp(data, &t, &base_stats, level, Some(&inventory), &no_mods);
+        let max_mp = calc_max_mp(data, &t, &base_stats, level, Some(&inventory), &no_mods);
+        let max_cp = calc_max_cp(data, &t, &base_stats, level, &no_mods);
         let mut vitals = Vitals {
             max_hp: max_hp as i32,
             cur_hp: c.cur_hp.min(max_hp),
@@ -396,7 +399,7 @@ impl Player {
             falling_until_tick: 0,
             // Java keeps the base class's progress in the `characters` row and
             // reads a subclass's from its holder (`PlayerStat.getLevel`).
-            level: active.map_or(c.level, |s| s.level),
+            level,
             class_id: c.class_id,
             base_class_id: c.base_class_id,
             race: c.race,
@@ -623,9 +626,9 @@ impl Player {
         // pass — recompute them now so the enter-world `UserInfo` carries the
         // boosted maxima. Java's Max{Hp,Mp,Cp}Finalizer run inside the same
         // `recalculateStats`; keep current values (clamp only on shrink).
-        vitals.max_hp = calc_max_hp(data, &t, &base_stats, c.level, Some(&inventory), &mods) as i32;
-        vitals.max_mp = calc_max_mp(data, &t, &base_stats, c.level, Some(&inventory), &mods) as i32;
-        player_vitals.max_cp = calc_max_cp(data, &t, &base_stats, c.level, &mods) as i32;
+        vitals.max_hp = calc_max_hp(data, &t, &base_stats, level, Some(&inventory), &mods) as i32;
+        vitals.max_mp = calc_max_mp(data, &t, &base_stats, level, Some(&inventory), &mods) as i32;
+        player_vitals.max_cp = calc_max_cp(data, &t, &base_stats, level, &mods) as i32;
         vitals.cur_hp = vitals.cur_hp.min(vitals.max_hp as f64);
         vitals.cur_mp = vitals.cur_mp.min(vitals.max_mp as f64);
         player_vitals.cur_cp = player_vitals.cur_cp.min(player_vitals.max_cp as f64);
