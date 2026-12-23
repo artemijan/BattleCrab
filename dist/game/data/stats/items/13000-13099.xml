@@ -455,6 +455,7 @@
 		</skills>
 	</item>
 	<item id="13028" name="Vitality Replenishing Herb" type="EtcItem">
+		<set name="icon" val="icon.etc_herb_green_i00" /> <!-- NOT the original (user request 2026-12-23): the client has no icon for it -->
 		<set name="immediate_effect" val="true" />
 		<set name="ex_immediate_effect" val="true" />
 		<set name="material" val="PAPER" />
