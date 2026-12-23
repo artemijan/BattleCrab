@@ -3,8 +3,9 @@
 //! masters. It only explains; the transfer itself is Q10331 Start of Fate.
 //!
 //! Java's `onEvent` lists every sub-page but Franco's (`32153-03` to
-//! `32153-06`), so the two buttons on his first page answer nothing there.
-//! They are served here.
+//! `32153-06`) and Devon's last two (`32160-10`, `32160-11`, which his
+//! fighter page `32160-07` links), so those buttons answer nothing there.
+//! They are served here (Devon's: round 9).
 
 use crate::game_loop::quests::{QuestCtx, QuestScript};
 
@@ -73,7 +74,7 @@ const PAGES: [(i32, std::ops::RangeInclusive<u32>); 6] = [
     (TOOK, 2..=9),
     (FRANCO, 3..=6),
     (MOKA, 1..=4),
-    (DEVON, 2..=9),
+    (DEVON, 2..=11),
 ];
 
 pub struct ClassTransferTalk;

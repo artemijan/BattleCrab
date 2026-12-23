@@ -362,7 +362,9 @@ fn teleport_with_charm_consumes_token() {
 }
 
 /// TeleportToRaceTrack: a gatekeeper's free "Monster Race Track" button
-/// sends the player to the arena and records the origin in `MONSTER_RETURN`;
+/// (`Script TeleportToRaceTrack TELEPORT`, round 9: the event, as every dist
+/// html sends it) sends the player to the arena and records the origin in
+/// `MONSTER_RETURN`;
 /// the Race Manager reads it back and returns them, clearing the variable.
 /// (Destination z is lifted by 5 by `teleToLocation`, as in the charm test.)
 #[test]
@@ -388,7 +390,7 @@ fn teleport_to_race_track_round_trips_via_monster_return() {
     handle_request_bypass_to_server(
         &mut world,
         1,
-        &bypass_body(&format!("npc_{NPC_OID}_Script TeleportToRaceTrack")),
+        &bypass_body(&format!("npc_{NPC_OID}_Script TeleportToRaceTrack TELEPORT")),
     );
     let pos = world.objects.get_component::<Position>(&3001).unwrap();
     assert_eq!(
@@ -419,7 +421,7 @@ fn teleport_to_race_track_round_trips_via_monster_return() {
     handle_request_bypass_to_server(
         &mut world,
         1,
-        &bypass_body(&format!("npc_{}_Script TeleportToRaceTrack", NPC_OID + 1)),
+        &bypass_body(&format!("npc_{}_Script TeleportToRaceTrack TELEPORT", NPC_OID + 1)),
     );
     let pos = world.objects.get_component::<Position>(&3001).unwrap();
     assert_eq!(
@@ -452,7 +454,7 @@ fn race_manager_without_monster_return_falls_back_to_dion() {
     handle_request_bypass_to_server(
         &mut world,
         1,
-        &bypass_body(&format!("npc_{NPC_OID}_Script TeleportToRaceTrack")),
+        &bypass_body(&format!("npc_{NPC_OID}_Script TeleportToRaceTrack TELEPORT")),
     );
     let pos = world.objects.get_component::<Position>(&3001).unwrap();
     assert_eq!(
@@ -460,6 +462,34 @@ fn race_manager_without_monster_return_falls_back_to_dion() {
         (15670, 142983, -2700),
         "default return is Dion"
     );
+}
+
+/// Round 9: the gatekeeper's button is the bare-name bypass plus the
+/// `TELEPORT` event (any case, Java's `equalsIgnoreCase`); the name alone
+/// is a talk, which the script does not answer.
+#[test]
+fn race_track_gatekeeper_answers_only_the_teleport_event() {
+    let (mut world, mut db_rx, _link_rx) = quest_test_world();
+    add_test_npc(&mut world, NPC_OID, 30059, "Teleporter", 70, 100, 0, 0);
+    let mut rx = ingame_player(&mut world, 1, 3001, 0, 0, 0);
+    drain_db(&mut db_rx);
+    drain(&mut rx);
+
+    handle_request_bypass_to_server(
+        &mut world,
+        1,
+        &bypass_body(&format!("npc_{NPC_OID}_Script TeleportToRaceTrack")),
+    );
+    let pos = world.objects.get_component::<Position>(&3001).unwrap();
+    assert_eq!((pos.x, pos.y), (0, 0), "a talk does not teleport");
+
+    handle_request_bypass_to_server(
+        &mut world,
+        1,
+        &bypass_body(&format!("npc_{NPC_OID}_Script TeleportToRaceTrack teleport")),
+    );
+    let pos = world.objects.get_component::<Position>(&3001).unwrap();
+    assert_eq!((pos.x, pos.y), (12661, 181687), "at the race track");
 }
 
 /// Boats (G24.5) — the milestone gate: board a docked ferry, ride it to the far

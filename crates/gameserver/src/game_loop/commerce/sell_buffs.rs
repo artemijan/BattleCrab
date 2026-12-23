@@ -251,31 +251,15 @@ fn add_skill(world: &mut World, client_id: u32, player_oid: i32, args: &[&str]) 
     if known_level(world, player_oid, skill_id).is_none() {
         return; // `getKnownSkill(skillId) == null`
     }
-    let cfg = world.cfg.sell_buffs.clone();
-    if price < cfg.min_price {
-        send_message(
-            world,
-            client_id,
-            &format!("Too small price! Minimum price is {}", cfg.min_price),
-        );
+    if !price_allowed(world, client_id, price) {
         return;
     }
-    if price > cfg.max_price {
+    let max_buffs = world.cfg.sell_buffs.max_buffs;
+    if sell_list(world, player_oid).len() >= max_buffs {
         send_message(
             world,
             client_id,
-            &format!("Too big price! Maximum price is {}", cfg.max_price),
-        );
-        return;
-    }
-    if sell_list(world, player_oid).len() >= cfg.max_buffs {
-        send_message(
-            world,
-            client_id,
-            &format!(
-                "You already reached max count of buffs! Max buffs is: {}",
-                cfg.max_buffs
-            ),
+            &format!("You already reached max count of buffs! Max buffs is: {max_buffs}"),
         );
         return;
     }
@@ -294,9 +278,13 @@ fn add_skill(world: &mut World, client_id: u32, player_oid: i32, args: &[&str]) 
     send_buff_choice_menu(world, client_id, player_oid, 0);
 }
 
-/// `sellbuffchangeprice <skillId> <price>`. Java does **not** re-check the
-/// min/max bounds here — only `sellbuffaddskill` does — so a seller can
-/// re-price outside them. Kept verbatim.
+/// `sellbuffchangeprice <skillId> <price>`.
+///
+/// Round 9 (J): Java checks no bounds here, only `sellbuffaddskill` does, so a
+/// seller could re-price at 0 or below, and a buyer of a negative price lost
+/// the whole stack of the payment item (`Quest.takeItems` reads a negative
+/// count as "all"). Its overflow branch answers "Too big price! Maximum price
+/// is …", so the bounds are meant: the add's checks apply.
 fn change_price(world: &mut World, client_id: u32, player_oid: i32, args: &[&str]) {
     if is_selling(world, player_oid) {
         return;
@@ -307,6 +295,9 @@ fn change_price(world: &mut World, client_id: u32, player_oid: i32, args: &[&str
     let Some(level) = known_level(world, player_oid, skill_id) else {
         return;
     };
+    if !price_allowed(world, client_id, price) {
+        return;
+    }
     let found = world
         .objects
         .get_component_mut::<Player>(&player_oid)
@@ -328,6 +319,20 @@ fn change_price(world: &mut World, client_id: u32, player_oid: i32, args: &[&str
         );
         send_buff_edit_menu(world, client_id, player_oid);
     }
+}
+
+/// The price bounds of `sellbuffaddskill`, each refusal with Java's line.
+fn price_allowed(world: &World, client_id: u32, price: i64) -> bool {
+    let cfg = &world.cfg.sell_buffs;
+    let refusal = if price < cfg.min_price {
+        format!("Too small price! Minimum price is {}", cfg.min_price)
+    } else if price > cfg.max_price {
+        format!("Too big price! Maximum price is {}", cfg.max_price)
+    } else {
+        return true;
+    };
+    send_message(world, client_id, &refusal);
+    false
 }
 
 /// `sellbuffremove <skillId>`.

@@ -111,17 +111,40 @@ fn listing_a_buff_respects_the_price_and_count_limits() {
     bypass(&mut world, 1, "sellbuffaddskill 9999 500");
     assert_eq!(listed(&world).len(), 1, "unknown skill ignored");
 
-    // Re-pricing works and does *not* re-check the bounds (Java quirk).
-    bypass(&mut world, 1, &format!("sellbuffchangeprice {BUFF} 1"));
-    assert_eq!(
-        listed(&world),
-        vec![(BUFF, 1)],
-        "Java skips the bounds here"
-    );
+    // Re-pricing works within the bounds.
+    bypass(&mut world, 1, &format!("sellbuffchangeprice {BUFF} 700"));
+    assert_eq!(listed(&world), vec![(BUFF, 700)], "re-priced");
 
     // Removing empties the list again.
     bypass(&mut world, 1, &format!("sellbuffremove {BUFF}"));
     assert!(listed(&world).is_empty());
+}
+
+/// Round 9 (J): a re-price is held to the add's bounds. Java checked none, so
+/// a seller could ask a negative price, and a buyer paying it lost the whole
+/// stack of the payment item.
+#[test]
+fn a_re_price_keeps_to_the_price_bounds() {
+    let (mut world, mut rx, _b) = sell_world();
+    bypass(&mut world, 1, &format!("sellbuffaddskill {BUFF} 500"));
+    drain(&mut rx);
+
+    bypass(&mut world, 1, &format!("sellbuffchangeprice {BUFF} -1"));
+    assert_eq!(listed(&world), vec![(BUFF, 500)], "no negative price");
+    assert!(
+        drain(&mut rx)
+            .iter()
+            .filter_map(|p| sysmsg_text(p))
+            .any(|t| t.contains("Too small price")),
+    );
+    bypass(&mut world, 1, &format!("sellbuffchangeprice {BUFF} 99999"));
+    assert_eq!(listed(&world), vec![(BUFF, 500)], "nor one over the maximum");
+    assert!(
+        drain(&mut rx)
+            .iter()
+            .filter_map(|p| sysmsg_text(p))
+            .any(|t| t.contains("Too big price")),
+    );
 }
 
 /// The shop opens only with a non-empty list, and opening seats the seller and

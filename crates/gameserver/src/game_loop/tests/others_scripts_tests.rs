@@ -1287,6 +1287,31 @@ fn arena_manager_sells_the_buff_package() {
     assert!(casts >= 6, "all six buffs are cast, saw {casts}");
 }
 
+/// Round 9: the package is six trigger casts, so every buff lands; a cast
+/// with hit time each would leave only the last (Berserker Spirit) on.
+#[test]
+fn arena_manager_buff_package_lands_all_six() {
+    const ARENA_MANAGER: i32 = 31226;
+    let (mut world, _db, _l) = quest_test_world();
+    world.data.skill_data = dist::skills_owned();
+    add_test_npc(&mut world, NPC_OID, ARENA_MANAGER, "Folk", 70, 100, 0, 0);
+    let mut rx = ingame_player(&mut world, 1, 8852, 60, 0, 0);
+    give_adena(&mut world, 8852, 5_000);
+    drain(&mut rx);
+
+    handle_request_bypass_to_server(
+        &mut world,
+        1,
+        &bypass_body(&format!("npc_{NPC_OID}_Script ArenaManager Buff")),
+    );
+    for skill in [6805, 6806, 6807, 6808, 6804, 6812] {
+        assert!(
+            crate::game_loop::skills::abnormal::has_buff(&world, 8852, skill),
+            "arena buff {skill} is on"
+        );
+    }
+}
+
 /// The Tower of Insolence vortex eats one dimension stone per ride, and turns
 /// the rider away when they have none.
 #[test]

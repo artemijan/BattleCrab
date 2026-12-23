@@ -13,7 +13,6 @@
 
 use crate::data::item_data::ADENA_ID;
 use crate::game_loop::quests::{QuestCtx, QuestScript};
-use crate::game_loop::skills::skill_by_id;
 // ---------------------------------------------------------------------------
 // ArenaManager
 // ---------------------------------------------------------------------------
@@ -97,8 +96,11 @@ impl QuestScript for ArenaManager {
                     return None;
                 }
                 ctx.take_items(ADENA_ID, BUFF_COST);
+                // `SkillCaster.triggerCast`: each lands at once. A cast with
+                // hit time would replace the one before it, so only the last
+                // buff would take.
                 for &skill_id in ARENA_BUFFS {
-                    trigger_cast(ctx, skill_id);
+                    ctx.npc_trigger_cast_on_player(skill_id, 1);
                 }
                 None
             }
@@ -113,7 +115,9 @@ impl QuestScript for ArenaManager {
                 } else {
                     HP_RECOVERY
                 };
-                trigger_cast(ctx, skill_id);
+                // `npc.setTarget(player); npc.doCast(skill)`.
+                let (npc, player) = (ctx.npc, ctx.player);
+                ctx.npc_cast(npc, player, skill_id, 1);
                 None
             }
             _ => None,
@@ -128,15 +132,6 @@ fn send_no_adena(ctx: &QuestCtx) {
         ctx.client_id,
         crate::network::server_packets::sm_ids::YOU_DO_NOT_HAVE_ENOUGH_ADENA,
     );
-}
-
-/// `SkillCaster.triggerCast(npc, player, skill)` / `npc.doCast` — the NPC casts
-/// on the player with no cast time.
-fn trigger_cast(ctx: &mut QuestCtx, skill_id: i32) {
-    let Some(skill) = skill_by_id(ctx.world, skill_id, 1) else {
-        return;
-    };
-    crate::game_loop::npc::cast::start_cast(ctx.world, ctx.npc, ctx.player, &skill);
 }
 
 /// `player.isInsideZone(ZoneId.PVP)`.

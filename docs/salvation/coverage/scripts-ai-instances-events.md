@@ -6,7 +6,7 @@ Method. Every `.java` file listed with `git ls-tree -r` at `368d1d560b0`. Port l
 
 Statuses:
 
-- **audited**: a parity audit round compared it with Java (R1 = `parity-audit-2026-12-22.md`, R2 = `…-12-22-round2.md`, R3 = `…-12-23-round3.md`, R4-manor / R4-fishing, R5-A / R5-B = round 5 bosses, R5-QA / R5-QB = round 5 quests, R6 = round 6), or `parity-checked.md` lists it as matching or fixed.
+- **audited**: a parity audit round compared it with Java (R1 = `parity-audit-2026-12-22.md`, R2 = `…-12-22-round2.md`, R3 = `…-12-23-round3.md`, R4-manor / R4-fishing, R5-A / R5-B = round 5 bosses, R5-QA / R5-QB = round 5 quests, R6 = round 6, R9 = `parity-audit-2026-12-23-round9-town-npcs.md`), or `parity-checked.md` lists it as matching or fixed.
 - **partial**: an audit read only part of it (the note says which).
 - **ported, not audited**: port code exists, no audit compared it. The F column gives the port-time "Java quirks" entries of `PLAN_SALVATION.md` that name the script or its port slice: Java was read while porting and its bugs were listed, but no separate parity pass was made. Round 5 B calls Anakim, Lilith, Helios, Balok, Teredor and Tiat "audited before"; only their F entries are on record, so they are counted here.
 - **not ported**: no port code found by class name, directory or NPC id.
@@ -248,12 +248,12 @@ Paths relative to `dist/game/data/scripts/`; port paths relative to `crates/game
 
 | Java path | Lines | Status | Port location | Audit ref / note | F |
 |---|---:|---|---|---|---|
-| `ai/others/AdenReconstructorManager.java` | 83 | ported, not audited | scripts/aden_reconstructor_manager.rs |  |  |
-| `ai/others/AdventureGuildsman/AdventureGuildsman.java` | 497 | ported, not audited | scripts/adventure_guildsman.rs |  |  |
-| `ai/others/AdventurersGuide/AdventurersGuide.java` | 150 | ported, not audited | scripts/adventurers_guide.rs |  |  |
+| `ai/others/AdenReconstructorManager.java` | 83 | audited, round 9 | scripts/aden_reconstructor_manager.rs | R9 matching |  |
+| `ai/others/AdventureGuildsman/AdventureGuildsman.java` | 497 | audited, round 9 | scripts/adventure_guildsman.rs | R9 matching |  |
+| `ai/others/AdventurersGuide/AdventurersGuide.java` | 150 | audited, round 9 | scripts/adventurers_guide.rs | R9 matching |  |
 | `ai/others/AlchemistManager/AlchemistManager.java` | 105 | partial | scripts/alchemist_manager.rs | R2 §1: only the list openers it calls |  |
 | `ai/others/AltarOfEvil.java` | 83 | ported, not audited | scripts/combat_npcs.rs |  |  |
-| `ai/others/ArenaManager/ArenaManager.java` | 145 | ported, not audited | scripts/misc_npcs.rs |  |  |
+| `ai/others/ArenaManager/ArenaManager.java` | 145 | audited, round 9 | scripts/misc_npcs.rs | R9: buff package lands all six (was one) F |  |
 | `ai/others/Ballista.java` | 99 | ported, not audited | scripts/fortress_services.rs |  | F260 |
 | Balthus Knights companions, 16 files in `ai/others/BalthusKnights/Helper/`: AeoreEvasSaintElena/AeoreEvasSaintElena.java (273), BalthusKnightAteld/BalthusKnightAteld.java (124), BalthusKnightFellow/BalthusKnightFellow.java (102), BalthusKnightPaulia/BalthusKnightPaulia.java (102), EvisceratorTariah/EvisceratorTariah.java (225), FeohStormScreamerUltrian/FeohStormScreamerUltrian.java (224), Herphah/Herphah.java (160), IssDoomcryerTakhun/IssDoomcryerTakhun.java (190), OthellFortuneSeekerMion/OthellFortuneSeekerMion.java (229), SayhasSeerNarita/SayhasSeerNarita.java (212), SigelPhoenixKnightRoien/SigelPhoenixKnightRoien.java (229), StigMachFriend/StigMachFriend.java (248), SupportTroopLieutenantRash/SupportTroopLieutenantRash.java (94), TyrrDoombringerBrome/TyrrDoombringerBrome.java (229), WynnArcanaLordElias/WynnArcanaLordElias.java (236), YulGhostSentinelKayleen/YulGhostSentinelKayleen.java (231) | 3108 | ported, not audited | scripts/antharas_nest.rs |  | F253 |
 | `ai/others/BalthusKnights/Helper/BalthusKnights/BalthusKnights.java` | 99 | ported, not audited | scripts/antharas_nest.rs, config/balthus_knights.rs |  | F253 |
@@ -262,8 +262,8 @@ Paths relative to `dist/game/data/scripts/`; port paths relative to `crates/game
 | `ai/others/BalthusKnights/Monsters/GemDragon/GemDragon.java` | 175 | ported, not audited | scripts/hatchling_nests.rs |  | F253 |
 | `ai/others/BalthusKnights/Npcs/StigMach/StigMach.java` | 88 | ported, not audited | scripts/balthus_npcs.rs |  | F253 |
 | `ai/others/BalthusKnights/Npcs/Tarti/Tarti.java` | 145 | ported, not audited | scripts/balthus_npcs.rs |  | F253 |
-| `ai/others/BlackJudge/BlackJudge.java` | 69 | ported, not audited | scripts/black_judge.rs |  |  |
-| `ai/others/BlackMarketeerOfMammon/BlackMarketeerOfMammon.java` | 96 | ported, not audited | scripts/black_marketeer_of_mammon.rs |  |  |
+| `ai/others/BlackJudge/BlackJudge.java` | 69 | audited, round 9 | scripts/black_judge.rs | R9 matching |  |
+| `ai/others/BlackMarketeerOfMammon/BlackMarketeerOfMammon.java` | 96 | audited, round 9 | scripts/black_marketeer_of_mammon.rs | R9: 31092-04 Back button html (J) F |  |
 | `ai/others/CastleAmbassador/CastleAmbassador.java` | 174 | ported, not audited | scripts/fortress_services.rs |  | F260 |
 | Castle staff, 7 files in `ai/others/`: CastleBlacksmith/CastleBlacksmith.java (73), CastleCourtMagician/CastleCourtMagician.java (423), CastleDoorManager/CastleDoorManager.java (155), CastleMercenaryManager/CastleMercenaryManager.java (125), CastleSideEffect.java (71), CastleTeleporter/CastleTeleporter.java (262), CastleWarehouse/CastleWarehouse.java (130) | 1239 | ported, not audited | scripts/castle_services.rs |  | F143 |
 | `ai/others/CastleChamberlain/CastleChamberlain.java` | 1279 | partial | scripts/castle_chamberlain.rs | R4-manor: manor bypasses only; doors/traps/functions "not reached" (R3) |  |
@@ -274,8 +274,8 @@ Paths relative to `dist/game/data/scripts/`; port paths relative to `crates/game
 | `ai/others/ClanTrader/ClanTrader.java` | 130 | ported, not audited | scripts/clan_trader.rs |  |  |
 | `ai/others/ClassMaster/ClassMaster.java` | 1189 | n/a | — | ClassMaster.xml `classChangeEnabled="false"` (PLAN, page-button census) |  |
 | `ai/others/CrimsonHatuOtis.java` | 104 | ported, not audited | scripts/combat_npcs.rs |  |  |
-| `ai/others/DelusionTeleport/DelusionTeleport.java` | 94 | ported, not audited | scripts/delusion_teleport.rs |  |  |
-| `ai/others/DimensionalMerchant/DimensionalMerchant.java` | 182 | ported, not audited | scripts/dimensional_merchant.rs |  |  |
+| `ai/others/DelusionTeleport/DelusionTeleport.java` | 94 | audited, round 9 | scripts/delusion_teleport.rs | R9 matching |  |
+| `ai/others/DimensionalMerchant/DimensionalMerchant.java` | 182 | audited, round 9 | scripts/dimensional_merchant.rs | R9 matching |  |
 | `ai/others/DivineBeast.java` | 65 | ported, not audited | scripts/servitor_npcs.rs |  |  |
 | `ai/others/EnergySeeds.java` | 750 | ported, not audited | scripts/energy_seeds.rs |  | F235 |
 | Small monster behaviours, 6 files in `ai/others/`: FairyTrees.java (84), FleeMonsters.java (83), NonLethalableNpcs.java (47), PolymorphingOnAttack.java (116), Scarecrow.java (48), TimakOrcTroopLeader.java (86) | 464 | ported, not audited | scripts/mob_behaviours.rs |  |  |
@@ -284,19 +284,19 @@ Paths relative to `dist/game/data/scripts/`; port paths relative to `crates/game
 | `ai/others/FortressSiegeManager/FortressSiegeManager.java` | 217 | audited | scripts/fortress_services.rs | R3 sieges, matching | F260 |
 | `ai/others/Gordon.java` | 56 | ported, not audited | game_loop/npc/walkers.rs |  |  |
 | `ai/others/HealerTrainer/HealerTrainer.java` | 213 | partial | scripts/healer_trainer.rs | R2 §1: only the list openers it calls |  |
-| `ai/others/HermuncusMinion/HermuncusMinion.java` | 166 | ported, not audited | scripts/hermuncus_minion.rs |  | F137 |
+| `ai/others/HermuncusMinion/HermuncusMinion.java` | 166 | audited, round 9 | scripts/hermuncus_minion.rs | R9 matching | F137 |
 | `ai/others/Incarnation.java` | 76 | ported, not audited | game_loop/npc/doppelganger.rs (clone follow/attack; not named) | clone behaviour folded into the doppelganger port; check onOffense wiring |  |
-| `ai/others/LaVieEnRose/LaVieEnRose.java` | 157 | ported, not audited | scripts/la_vie_en_rose.rs |  |  |
-| `ai/others/Mammons/Mammons.java` | 143 | ported, not audited | scripts/mammons.rs, game_loop/npc/area.rs |  |  |
+| `ai/others/LaVieEnRose/LaVieEnRose.java` | 157 | audited, round 9 | scripts/la_vie_en_rose.rs | R9 matching |  |
+| `ai/others/Mammons/Mammons.java` | 143 | audited, round 9 | scripts/mammons.rs, game_loop/npc/area.rs | R9 matching |  |
 | `ai/others/ManorManager/ManorManager.java` | 176 | audited | scripts/manor_manager.rs | R4-manor matching |  |
-| `ai/others/MentorGuide/MentorGuide.java` | 547 | ported, not audited | scripts/mentor_guide.rs, game_loop/social/mentoring.rs |  | F109 F111 |
+| `ai/others/MentorGuide/MentorGuide.java` | 547 | audited, round 9 | scripts/mentor_guide.rs, game_loop/social/mentoring.rs | R9 matching | F109 F111 |
 | `ai/others/Minigame/Minigame.java` | 534 | ported, not audited | scripts/minigame.rs |  | F150 |
 | `ai/others/MonsterBook.java` | 77 | ported, not audited | game_loop/character/monster_book.rs |  | F261 |
 | `ai/others/MonumentOfHeroes/MonumentOfHeroes.java` | 289 | audited | scripts/monument_of_heroes.rs | R3 Olympiad, matching |  |
-| `ai/others/MysteriousWizard/MysteriousWizard.java` | 84 | ported, not audited | scripts/mysterious_wizard.rs |  |  |
-| `ai/others/NameChangeTicket.java` | 123 | ported, not audited | scripts/name_change_ticket.rs |  |  |
-| `ai/others/NornilTeleportDevice/NornilTeleportDevice.java` | 72 | ported, not audited | scripts/nornil_teleport_device.rs |  |  |
-| NPC buffers, 5 files in `ai/others/NpcBuffers/`: NpcBufferAI.java (95), NpcBufferData.java (49), NpcBufferSkillData.java (53), NpcBuffers.java (62), NpcBuffersData.java (112) | 371 | ported, not audited | scripts/npc_buffers.rs |  | F144 F145 F146 |
+| `ai/others/MysteriousWizard/MysteriousWizard.java` | 84 | audited, round 9 | scripts/mysterious_wizard.rs | R9 matching |  |
+| `ai/others/NameChangeTicket.java` | 123 | audited, round 9 | scripts/name_change_ticket.rs | R9 matching |  |
+| `ai/others/NornilTeleportDevice/NornilTeleportDevice.java` | 72 | audited, round 9 | scripts/nornil_teleport_device.rs | R9 matching |  |
+| NPC buffers, 5 files in `ai/others/NpcBuffers/`: NpcBufferAI.java (95), NpcBufferData.java (49), NpcBufferSkillData.java (53), NpcBuffers.java (62), NpcBuffersData.java (112) | 371 | audited, round 9 | scripts/npc_buffers.rs | R9 matching | F144 F145 F146 |
 | `ai/others/OlyBuffer/OlyBuffer.java` | 114 | audited | scripts/oly_buffer.rs | R3 Olympiad, matching |  |
 | `ai/others/OlyManager/OlyManager.java` | 385 | audited | scripts/oly_manager.rs, game_loop/olympiad/ | R3 Olympiad (+ registration in round 1) | F259 |
 | `ai/others/PrisonGuards.java` | 153 | ported, not audited | scripts/combat_npcs.rs |  |  |
@@ -310,21 +310,21 @@ Paths relative to `dist/game/data/scripts/`; port paths relative to `crates/game
 | `ai/others/SiegeGuards.java` | 330 | ported, not audited | scripts/siege_guards.rs |  |  |
 | `ai/others/Spawns/DayNightSpawns.java` | 99 | ported, not audited | game_loop/npc/spawn_scripts.rs |  | F20 |
 | `ai/others/Spawns/NoRandomActivity.java` | 61 | ported, not audited | game_loop/npc/spawn_scripts.rs |  |  |
-| `ai/others/StarStones.java` | 114 | ported, not audited | scripts/star_stones.rs |  |  |
+| `ai/others/StarStones.java` | 114 | audited, round 9 | scripts/star_stones.rs | R9 matching |  |
 | `ai/others/SummonPc.java` | 95 | ported, not audited | scripts/combat_npcs.rs |  |  |
 | `ai/others/SupportUnitCaptain/SupportUnitCaptain.java` | 284 | ported, not audited | scripts/fortress_services.rs |  | F260 |
-| `ai/others/SymbolMaker/SymbolMaker.java` | 93 | ported, not audited | scripts/misc_npcs.rs |  |  |
-| `ai/others/TeleportToFantasy/TeleportToFantasy.java` | 110 | ported, not audited | scripts/teleport_to_fantasy.rs |  |  |
-| `ai/others/TeleportToRaceTrack/TeleportToRaceTrack.java` | 104 | ported, not audited | scripts/teleport_to_race_track.rs |  |  |
-| `ai/others/TeleportToUndergroundColiseum/TeleportToUndergroundColiseum.java` | 133 | ported, not audited | scripts/teleport_to_underground_coliseum.rs |  | F264 |
-| `ai/others/TeleportWithCharm/TeleportWithCharm.java` | 88 | ported, not audited | scripts/teleport_with_charm.rs |  |  |
-| `ai/others/TersisHerald/TersisHerald.java` | 166 | ported, not audited | scripts/tersis_herald.rs |  | F139 |
-| `ai/others/TrainingCamp/TrainingCamp.java` | 361 | ported, not audited | scripts/training_camp.rs, game_loop/character/training_camp.rs |  | F120 |
+| `ai/others/SymbolMaker/SymbolMaker.java` | 93 | audited, round 9 | scripts/misc_npcs.rs | R9 matching |  |
+| `ai/others/TeleportToFantasy/TeleportToFantasy.java` | 110 | audited, round 9 | scripts/teleport_to_fantasy.rs | R9 matching |  |
+| `ai/others/TeleportToRaceTrack/TeleportToRaceTrack.java` | 104 | audited, round 9 | scripts/teleport_to_race_track.rs | R9: `TELEPORT` event (buttons were dead) F |  |
+| `ai/others/TeleportToUndergroundColiseum/TeleportToUndergroundColiseum.java` | 133 | audited, round 9 | scripts/teleport_to_underground_coliseum.rs | R9 matching | F264 |
+| `ai/others/TeleportWithCharm/TeleportWithCharm.java` | 88 | audited, round 9 | scripts/teleport_with_charm.rs | R9 matching |  |
+| `ai/others/TersisHerald/TersisHerald.java` | 166 | audited, round 9 | scripts/tersis_herald.rs | R9 matching | F139 |
+| `ai/others/TrainingCamp/TrainingCamp.java` | 361 | audited, round 9 | scripts/training_camp.rs, game_loop/character/training_camp.rs | R9 matching | F120 |
 | `ai/others/Tutorial/Tutorial.java` | 122 | audited | scripts/tutorial.rs | R1 §F; parity-checked | F21 |
 | `ai/others/ValakasTeleporters/ValakasTeleporters.java` | 193 | audited | scripts/valakas_teleporters.rs | R5-A §6.1 |  |
-| `ai/others/VillageMasters/ClassTransferTalk/ClassTransferTalk.java` | 277 | ported, not audited | scripts/class_transfer_talk.rs | parity-checked: "ported 2026-12-22" (page-button census), not compared |  |
+| `ai/others/VillageMasters/ClassTransferTalk/ClassTransferTalk.java` | 277 | audited, round 9 | scripts/class_transfer_talk.rs | parity-checked: "ported 2026-12-22" (page-button census), not compared; R9: Devon 32160-10/11 served (J) F |  |
 | `ai/others/WarriorFishingBlock.java` | 139 | ported, not audited | scripts/warrior_fishing_block.rs | R4-fishing "Not reached": nothing on the dist spawns its monsters |  |
-| `ai/others/WeaverOlf/WeaverOlf.java` | 244 | ported, not audited | scripts/weaver_olf.rs |  | F138 |
+| `ai/others/WeaverOlf/WeaverOlf.java` | 244 | audited, round 9 | scripts/weaver_olf.rs | R9 matching | F138 |
 | `ai/others/WyvernManager/WyvernManager.java` | 335 | ported, not audited | scripts/wyvern_manager.rs |  |  |
 
 ### `custom` (18 files, 6,996 lines)
@@ -336,9 +336,9 @@ Paths relative to `dist/game/data/scripts/`; port paths relative to `crates/game
 | `custom/FakePlayers/PvpFlaggingStopTask.java` | 92 | n/a | — | fake players off (PLAN "Stay out") |  |
 | `custom/FakePlayers/RecieveAdventurerBuffs.java` | 117 | n/a | — | fake players off (PLAN "Stay out") |  |
 | `custom/NoblessMaster/NoblessMaster.java` | 106 | audited | scripts/nobless_master.rs | R1 §F; parity-checked |  |
-| `custom/SellBuff/SellBuffBypassHandler.java` | 423 | ported, not audited | game_loop/commerce/sell_buffs.rs |  |  |
-| `custom/SellBuff/SellBuffCommandHandler.java` | 71 | ported, not audited | game_loop/commerce/sell_buffs.rs |  |  |
-| `custom/ShadowWeapons/ShadowWeapons.java` | 84 | ported, not audited | scripts/shadow_weapons.rs |  | F17 |
+| `custom/SellBuff/SellBuffBypassHandler.java` | 423 | audited, round 9 | game_loop/commerce/sell_buffs.rs | R9: re-price held to the price bounds (J) F |  |
+| `custom/SellBuff/SellBuffCommandHandler.java` | 71 | audited, round 9 | game_loop/commerce/sell_buffs.rs | R9 matching |  |
+| `custom/ShadowWeapons/ShadowWeapons.java` | 84 | audited, round 9 | scripts/shadow_weapons.rs | R9 matching | F17 |
 | `custom/Transmog/Transmog.java` | 421 | n/a | — | custom, off by config (PLAN "Stay out") |  |
 | `custom/events/CaptureTheFlag/CtF.java` | 1670 | n/a | — | custom event, off (PLAN "Stay out", R14b) |  |
 | `custom/events/Deathmatch/Deathmatch.java` | 916 | n/a | — | custom event, off (PLAN "Stay out", R14b) |  |
@@ -362,7 +362,7 @@ Paths relative to `dist/game/data/scripts/`; port paths relative to `crates/game
 
 | Java path | Lines | Status | Port location | Audit ref / note | F |
 |---|---:|---|---|---|---|
-| `features/SkillTransfer/SkillTransfer.java` | 179 | ported, not audited | game_loop/character/skill_transfer.rs |  | F157 |
+| `features/SkillTransfer/SkillTransfer.java` | 179 | audited, round 9 | game_loop/character/skill_transfer.rs | R9 matching | F157 |
 
 ### `instances` (75 files, 24,961 lines)
 
@@ -444,8 +444,8 @@ Paths relative to `dist/game/data/scripts/`; port paths relative to `crates/game
 |---|---:|---|---|---|---|
 | `village_master/AllianceMaster/AllianceMaster.java` | 73 | ported, not audited | scripts/alliance_master.rs |  |  |
 | `village_master/ClanMaster/ClanMaster.java` | 170 | ported, not audited | scripts/clan_master.rs |  |  |
-| `village_master/ProofOfCourage/ProofOfCourage.java` | 74 | ported, not audited | scripts/proof_of_courage.rs |  |  |
-| `village_master/ProofOfJustice/ProofOfJustice.java` | 83 | ported, not audited | scripts/proof_of_courage.rs |  |  |
+| `village_master/ProofOfCourage/ProofOfCourage.java` | 74 | audited, round 9 | scripts/proof_of_courage.rs | R9 matching |  |
+| `village_master/ProofOfJustice/ProofOfJustice.java` | 83 | audited, round 9 | scripts/proof_of_courage.rs | R9 matching |  |
 | `village_master/package-info.java` | 27 | n/a | — | package doc, no code |  |
 
 ## Suggested next audits

@@ -9,11 +9,9 @@
 //! is why this script needs `QuestCtx::{player_var_int, set_player_var_int,
 //! unset_player_var}`.
 //!
-//! All twelve htmls (`html/teleporter/<id>.htm`, plus `html/default/`
-//! 30995 and 31210) point their button at the *named* `Quest
-//! TeleportToRaceTrack` bypass, so `bare_talk` stays false like Java: the
-//! script is reached by name, never through the quest-window chooser
-//! (which filters `id() > 0` on both sides).
+//! Every button (`html/teleporter/<id>.htm`, plus `html/default/` 30995 and
+//! 31210) sends `Script TeleportToRaceTrack TELEPORT`, so the work is in
+//! `on_event`, as Java's `onEvent`; the script has no `onTalk` of its own.
 
 use crate::game_loop::quests::{QuestCtx, QuestScript};
 
@@ -88,7 +86,14 @@ impl QuestScript for TeleportToRaceTrack {
         TALK_NPCS
     }
 
-    fn on_talk(&self, ctx: &mut QuestCtx) -> Option<String> {
+    fn on_talk(&self, _ctx: &mut QuestCtx) -> Option<String> {
+        None
+    }
+
+    fn on_event(&self, ctx: &mut QuestCtx, event: &str) -> Option<String> {
+        if !event.eq_ignore_ascii_case("TELEPORT") {
+            return None;
+        }
         if ctx.npc_id == RACE_MANAGER {
             // Java guards with `> 30000` for "old script compatibility" —
             // the variable used to hold something else. Keep the guard so a
@@ -114,8 +119,7 @@ impl QuestScript for TeleportToRaceTrack {
             );
             ctx.set_player_var_int(MONSTER_RETURN, ctx.npc_id);
         }
-        // Java returns `super.onTalk(...)` — null, i.e. no html: the
-        // teleport closes the window on its own.
+        // Java returns null: no html, the teleport closes the window.
         None
     }
 }
