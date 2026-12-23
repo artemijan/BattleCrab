@@ -1294,8 +1294,9 @@ fn round11_group_scopes_take_summons_and_need_a_radius() {
     assert!(!hit.contains(&mate) && !hit.contains(&mates_pet));
 }
 
-/// `Skill.getTargetsAffected` strips every playable from a monster's good
-/// skill, the primary target included, whatever the scope.
+/// "Prevent monsters buffing playables": a monster's good skill sweeps no
+/// player in, but the player it was aimed at keeps it (J, fixed: Java drops
+/// the aimed target too, so `Maguen.java`'s plasma never lands).
 #[test]
 fn round11_a_monsters_buff_never_lands_on_a_playable() {
     let (mut world, _db, _l) = cast_test_world();
@@ -1303,8 +1304,18 @@ fn round11_a_monsters_buff_never_lands_on_a_playable() {
     let (mob, _b, _far) = spawn_cluster(&mut world);
     let mut buff = aoe_skill(9103, AffectScope::Single, AffectObject::All, 0);
     buff.effect_point = 100;
-    assert!(targets_affected(&mut world, mob, CASTER, &buff).is_empty());
+    assert_eq!(
+        targets_affected(&mut world, mob, CASTER, &buff),
+        vec![CASTER],
+        "the aimed player keeps it"
+    );
     assert_eq!(targets_affected(&mut world, mob, mob, &buff), vec![mob]);
+    let mut mass = aoe_skill(9104, AffectScope::PointBlank, AffectObject::All, 1000);
+    mass.effect_point = 100;
+    assert!(
+        !targets_affected(&mut world, mob, mob, &mass).contains(&CASTER),
+        "a mass buff sweeps no player in"
+    );
     buff.effect_point = -100;
     assert_eq!(
         targets_affected(&mut world, mob, CASTER, &buff),

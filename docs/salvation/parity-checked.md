@@ -253,6 +253,26 @@ Audits: `parity-audit-2026-12-23-round10-player-a`, `-player-b`,
 | Quest choose window labels (Q10393 → NpcString 539301) | fixed (user): `Quest.getNpcStringId()`, a quest above 10000 takes id − 5000 |
 | Passive skills' non-equipment conditions (`OpCheckSkillList`, `OpNotOlympiad`, `CheckLevel`, `OpCheckAbnormal`, `RemainHpPer`, ~80 conditions) | fixed in round 11 (`parity-audit-2026-12-23-round11-passive-conditions`): the gate evaluates every condition against the world, re-read on level change, Olympiad entry and exit, buff landing and finishing, skill removal and HP change. Left: clan and residence skills (Residence Guard/Dominion `OpSocialClass`) and NPC passives, which bypass the pump |
 
+## Round 11 (2026-12-23)
+
+Audits: `parity-audit-2026-12-23-round11-player-c`, `-player-d`,
+`-inventory-packets`, `-targets-scopes`, `-stat-effects`, `-world-data`,
+`-passive-conditions`.
+
+| What | Result |
+|---|---|
+| `Player` lines 8000-12000 (`isAutoAttackable`, `useMagic`, `canDuel`, observer, mounts, skill list) | fixed; see `player-c` |
+| `Player` lines 12000-end and `deleteMe` | 9 fixed; see `player-d` |
+| Items and inventory packets (net batch 4) | 8 fixed |
+| Targets, affect scopes, affect objects (handlers batch 6) | fixed; see `targets-scopes` |
+| Typed stat effects (handlers batch 7) | 7 fixed; Shadow Sense's night accuracy left |
+| World data managers (spawns, zones, doors, walkers; managers batch 2) | fixed; `territory_war_hq.xml` left |
+| Passive skills' non-equipment conditions | fixed (round-10 row above) |
+| Skill reuse line: Java sends the time left *only* for Focus/Raise Shield, its comment says the opposite | J, fixed at merge: every skill gets the line, except those two shields under Final Ultimate Defense (10017) |
+| "Prevent monsters buffing playables" also dropped the player a script aimed a monster's good skill at (`Maguen.java` plasma never landed) | J, fixed at merge: the aimed target is exempt, sweeps still take no player |
+| A `Folk` hazard NPC's harmful NOT_FRIEND sweep (Trasken's poison cloud, the Crystal Caverns fire) never hits a lawful player in Java | J, fixed at merge: a `Folk` caster's NOT_FRIEND takes playables |
+| `isOnSoloEvent` was not ported, so Ceremony of Chaos fighters could not hit each other once `isAutoAttackable` read the event | fixed at merge: `Player::on_solo_event`, set by the ceremony |
+
 ## Not yet checked
 
 The remaining quests (each round 5 and 6 file lists which it covered),

@@ -151,9 +151,16 @@ pub(crate) fn targets_affected(
     };
     let world: &World = world;
     // `Skill.getTargetsAffected`: "Prevent monsters buffing playables." — on
-    // every scope, the primary target and summons included.
+    // every scope, summons included.
+    //
+    // J, fixed: Java drops the primary target too, so a script that has a
+    // monster cast a good skill straight at a player (the Seed of
+    // Annihilation Maguen's plasma and plasma buffs, `Maguen.java`
+    // `setTarget(player); doCast(…)`) never lands at all. The rule is there to
+    // keep a mob's mass-buff off bystanders; the port exempts the target the
+    // cast was aimed at.
     if !skill.is_bad() && is_monster(world, caster_oid) {
-        out.retain(|&oid| !crate::game_loop::helpers::is_playable(world, oid));
+        out.retain(|&oid| oid == target_oid || !crate::game_loop::helpers::is_playable(world, oid));
     }
     out
 }
@@ -1195,6 +1202,19 @@ fn not_friend(world: &World, caster_oid: i32, candidate: i32, players_only: bool
     let both_players = world.objects.has_component::<Player>(&caster)
         && world.objects.has_component::<Player>(&target);
     if !both_players {
+        // J, fixed: a `Folk` NPC that a script spawns as a hazard (Trasken's
+        // poison cloud 18998, the Crystal Caverns fire region 19161) casts a
+        // harmful NOT_FRIEND sweep, but `Player.isAutoAttackable` answers
+        // `false` to any non-monster, non-guard NPC for a lawful player, so
+        // in Java the hazard never touches one. A `Folk` caster's harmful
+        // sweep takes playables.
+        if !crate::game_loop::helpers::is_playable(world, caster_oid)
+            && crate::game_loop::helpers::is_playable(world, candidate)
+            && crate::game_loop::npc::npc_template(world, caster_oid)
+                .is_some_and(|t| t.type_name == "Folk")
+        {
+            return true;
+        }
         // `target.isAutoAttackable(creature)` — the arm every non-player pair
         // takes: a monster, a door, a siege object. Routed through the general
         // predicate rather than the player-scoped one, which answers `false`

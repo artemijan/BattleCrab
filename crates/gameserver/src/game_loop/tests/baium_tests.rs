@@ -27,6 +27,9 @@ fn baium_world() -> (World, db::CmdRx, UnboundedReceiver<LoginLinkCommand>) {
         id: ANTI_STRIDER,
         level: 1,
         abnormal_time: 60,
+        // As the dist: a monster's non-negative skill never lands on a
+        // playable (`Skill.getTargetsAffected`).
+        effect_point: -1,
         effects: vec![model::skill::effects::SkillEffect::StatModifier(
             model::skill::effects::StatModifierEffect {
                 stat: Stat::RunSpeed,

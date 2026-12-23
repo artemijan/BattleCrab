@@ -1404,7 +1404,9 @@ fn cast_test_world() -> (World, db::CmdRx, UnboundedReceiver<LoginLinkCommand>) 
     data.skill_data.insert_for_test(Skill {
         id: 1177,
         name: "Wind Strike".into(),
-        target_type: TargetType::EnemyOnly,
+        // ENEMY, as Wind Strike from level 2: level 1's ENEMY_ONLY refuses a
+        // neutral player even under Ctrl, and these tests nuke one.
+        target_type: TargetType::Enemy,
         effect_point: -92,
         blocked_in_olympiad: false,
         reuse_delay: 10_000,

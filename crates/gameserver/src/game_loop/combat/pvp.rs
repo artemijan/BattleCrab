@@ -224,8 +224,7 @@ fn same_command_channel(world: &World, a_oid: i32, b_oid: i32) -> bool {
 /// 10. Anything else: a PK or a flagged player.
 ///
 /// Left: `wantsPeace` (never set at this revision, always 0), the faction
-/// system's good/evil (off on the dist), and `isOnSoloEvent` (no ported
-/// event sets it).
+/// system's good/evil (off on the dist).
 pub(crate) fn is_player_auto_attackable(world: &World, attacker_oid: i32, target_oid: i32) -> bool {
     use crate::game_loop::npc::npc_template;
     use crate::game_loop::servitor::owner_of;
@@ -272,7 +271,11 @@ pub(crate) fn is_player_auto_attackable(world: &World, attacker_oid: i32, target
             .map_or(0, |p| p.team)
     };
     if crate::game_loop::events::tvt::is_on_event(world, target_oid) {
-        return team(target_oid) != team(attacker_oid);
+        let solo = world
+            .objects
+            .get_component::<Player>(&target_oid)
+            .is_some_and(|p| p.on_solo_event);
+        return solo || team(target_oid) != team(attacker_oid);
     }
     if playable {
         if in_peace(world, target_oid) {

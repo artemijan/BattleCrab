@@ -287,6 +287,10 @@ pub struct Player {
     /// arena (a TvT fight, G28). Gates cancel-registration, targeting and
     /// several event checks. Transient.
     pub on_event: bool,
+    /// Java `Player._isOnSoloEvent` — the event is every player for themself
+    /// (Ceremony of Chaos): `isAutoAttackable` then lets anyone hit anyone,
+    /// team or not. Transient.
+    pub on_solo_event: bool,
     /// Java `Player._isRegisteredOnEvent` — the player has signed up for an
     /// event but the fight hasn't teleported them in yet (TvT registration
     /// window, G28). Blocks registering for a second event. Transient.

@@ -8,12 +8,16 @@ use crate::network::server_packets;
 use crate::scheduler::ms_to_ticks;
 use crate::world::World;
 /// Java `Player.useMagic`'s `isSkillDisabled` branch, the reuse half: `true`
-/// means the skill is off cooldown. A cooling skill is refused with
-/// `ActionFailed`; the remaining-time line (h/m/s while a reuse timestamp
-/// runs, SM 48 for a bare `disableSkill` lock) goes out only for Focus Shield
-/// (10020) and Raise Shield (10021), and not while Final Ultimate Defense
-/// (10017) is on — Java's condition as written; the client tells the player
-/// about every other skill's reuse itself.
+/// means the skill is off cooldown. A cooling skill is refused with the
+/// remaining-time line (h/m/s while a reuse timestamp runs, SM 48 for a bare
+/// `disableSkill` lock) and `ActionFailed`.
+///
+/// J, fixed: Java's comment says "Don't send packet for Raise/Focus Shield if
+/// Final Ultimate Defense is active", but its condition sends the line *only*
+/// for those two shields (and only without 10017), so every other skill was
+/// refused silently. The port does what the comment means: the line goes out
+/// for every skill except Focus Shield (10020) and Raise Shield (10021) while
+/// Final Ultimate Defense (10017) is on.
 pub(crate) fn check_skill_reuse(
     world: &World,
     client_id: u32,
@@ -26,8 +30,8 @@ pub(crate) fn check_skill_reuse(
     if timestamp.is_none() && !disable_locked(world, object_id, skill) {
         return true;
     }
-    let tells = matches!(skill.id, 10020 | 10021)
-        && !crate::game_loop::abnormal::has_buff(world, object_id, 10017);
+    let tells = !(matches!(skill.id, 10020 | 10021)
+        && crate::game_loop::abnormal::has_buff(world, object_id, 10017));
     if !tells {
         crate::game_loop::helpers::send_action_failed(world, client_id);
         return false;

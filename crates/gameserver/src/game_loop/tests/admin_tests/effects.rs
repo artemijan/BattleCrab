@@ -45,7 +45,9 @@ fn gm_startup_builder_hide_short_circuits() {
         .copied()
         .unwrap_or_default();
     assert!(f.hidden, "builder hide set");
-    assert!(!f.invul, "builder hide broke before the invul flag");
+    // `setHiding(true)` sets invul itself; the short circuit shows in the
+    // notices below (no "invulnerable mode" line from `GMStartupInvulnerable`).
+    assert!(f.invul, "setHiding makes the GM invulnerable");
     assert_eq!(
         count_system_messages(&drain(&mut rx)),
         3,

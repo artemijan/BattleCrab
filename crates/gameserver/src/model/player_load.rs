@@ -380,6 +380,7 @@ impl Player {
             skills_by_index: c.skills_by_index.clone(),
             team: 0,
             on_event: false,
+            on_solo_event: false,
             registered_on_event: false,
             active_requester: None,
             request_expire_tick: 0,

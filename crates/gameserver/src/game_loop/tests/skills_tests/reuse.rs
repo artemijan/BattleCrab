@@ -199,9 +199,12 @@ fn cast_enemy_nuke_deals_damage_and_enforces_reuse() {
         "coolTime 0 frees the slot"
     );
 
-    // Immediate re-cast: 10 s reuse still has 6 s left → a bare fail (Java
-    // names the time for Focus/Raise Shield only).
+    // Immediate re-cast: 10 s reuse still has 6 s left → SM 2303 + fail.
     handle_request_magic_skill_use(&mut world, 1, &magic_skill_use_body(1177, true));
+    assert_eq!(
+        sm_id(&a_rx.try_recv().unwrap()),
+        server_packets::sm_ids::THERE_ARE_S2_SEC_REMAINING_IN_S1_S_RE_USE_TIME
+    );
     assert_eq!(
         a_rx.try_recv().unwrap()[0],
         server_packets::opcodes::ACTION_FAIL
@@ -264,7 +267,8 @@ fn skill_cool_time_lists_remaining_reuse() {
 
 /// Skills sharing a positive `reuseDelayGroup` share one cooldown entry
 /// keyed by the group id: the `MagicSkillUse` broadcast carries the group,
-/// casting one blocks the sibling (a bare `ActionFailed`), and
+/// casting one blocks the sibling (the seconds left: the group's reuse
+/// timestamp is the sibling's, Java's `hasSkillReuse(getReuseHashCode())`), and
 /// `SkillCoolTime` reports the group id with the cast level.
 #[test]
 fn shared_reuse_group_blocks_sibling_skill() {
@@ -315,6 +319,10 @@ fn shared_reuse_group_blocks_sibling_skill() {
     // The sibling is blocked by the shared cooldown (reuse gate fires
     // before the busy-casting-slot check, same as Java's useMagic order).
     handle_request_magic_skill_use(&mut world, 1, &magic_skill_use_body(7002, false));
+    assert_eq!(
+        sm_id(&a_rx.try_recv().unwrap()),
+        server_packets::sm_ids::THERE_ARE_S2_SEC_REMAINING_IN_S1_S_RE_USE_TIME
+    );
     assert_eq!(
         a_rx.try_recv().unwrap()[0],
         server_packets::opcodes::ACTION_FAIL

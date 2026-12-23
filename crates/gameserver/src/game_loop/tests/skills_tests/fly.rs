@@ -56,7 +56,7 @@ fn rush_slides_the_caster_onto_its_target_at_launch() {
     let (mut world, ..) = cast_test_world();
     let mut a_rx = ingame_caster(&mut world, 1, 3001, 0, 0);
     let mut b_rx = ingame_caster(&mut world, 2, 3002, 300, 0);
-    learn_skill(&mut world, 3001, &rush(TargetType::EnemyOnly));
+    learn_skill(&mut world, 3001, &rush(TargetType::Enemy));
     handle_action(&mut world, 1, &action_body(3002, 0));
     drain(&mut a_rx);
     drain(&mut b_rx);
@@ -107,7 +107,7 @@ fn rush_stops_at_the_last_walkable_point() {
     install_fence_region(&mut world);
     let mut a_rx = ingame_caster(&mut world, 1, 3001, 8, 8);
     let _b_rx = ingame_caster(&mut world, 2, 3002, 328, 8); // across the fence
-    learn_skill(&mut world, 3001, &rush(TargetType::EnemyOnly));
+    learn_skill(&mut world, 3001, &rush(TargetType::Enemy));
     handle_action(&mut world, 1, &action_body(3002, 0));
     drain(&mut a_rx);
 
@@ -160,7 +160,7 @@ fn rooted_caster_cannot_rush() {
     let (mut world, ..) = cast_test_world();
     let mut a_rx = ingame_caster(&mut world, 1, 3001, 0, 0);
     let _b_rx = ingame_caster(&mut world, 2, 3002, 300, 0);
-    learn_skill(&mut world, 3001, &rush(TargetType::EnemyOnly));
+    learn_skill(&mut world, 3001, &rush(TargetType::Enemy));
     handle_action(&mut world, 1, &action_body(3002, 0));
     world.objects.add_components(&3001, Immobilized);
     drain(&mut a_rx);
@@ -244,7 +244,7 @@ fn sidesteps_land_on_the_targets_flanks() {
         let (mut world, ..) = cast_test_world();
         let mut a_rx = ingame_caster(&mut world, 1, 3001, 0, 0);
         let _b_rx = ingame_caster(&mut world, 2, 3002, 300, 0);
-        let mut step = rush(TargetType::EnemyOnly);
+        let mut step = rush(TargetType::Enemy);
         step.fly = Some(fly);
         learn_skill(&mut world, 3001, &step);
         world

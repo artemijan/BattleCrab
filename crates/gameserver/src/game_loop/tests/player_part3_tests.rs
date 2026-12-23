@@ -103,10 +103,11 @@ fn guards_take_pks_only() {
     assert!(auto_attackable(&world, guard, B), "a PK");
 }
 
-/// `useMagic`'s reuse branch answers with a bare `ActionFailed`; the
-/// remaining-time line is for Focus Shield and Raise Shield only.
+/// `useMagic`'s reuse branch names the time left; Focus Shield and Raise
+/// Shield stay quiet while Final Ultimate Defense (10017) is on (J, fixed:
+/// Java's condition sends the line *only* for those two).
 #[test]
-fn reuse_line_only_for_the_shield_skills() {
+fn reuse_line_for_every_skill_but_the_shields_under_fud() {
     let (mut world, mut rx) = two_players();
     let base = world.data.skill_data.get(1177, 1).unwrap().clone();
     world.data.skill_data.insert_for_test(Skill {
@@ -135,18 +136,27 @@ fn reuse_line_only_for_the_shield_skills() {
     }
     drain(&mut rx);
 
-    handle_request_magic_skill_use(&mut world, 1, &magic_skill_use_body(1177, false));
+    for id in [1177, 10020] {
+        handle_request_magic_skill_use(&mut world, 1, &magic_skill_use_body(id, false));
+        let out = drain(&mut rx);
+        assert_eq!(
+            sm_id(&out[0]),
+            sm_ids::THERE_ARE_S2_SEC_REMAINING_IN_S1_S_RE_USE_TIME
+        );
+        assert_eq!(out[1][0], server_packets::opcodes::ACTION_FAIL);
+    }
+
+    // Under Final Ultimate Defense the shield is refused without the line.
+    let mut fud = crate::model::skill::active_buff::ActiveBuff::passive_pump(10017, 1, Vec::new());
+    fud.passive = false;
+    world
+        .objects
+        .add_components(&A, crate::model::components::skills::Buffs(vec![fud]));
+    drain(&mut rx);
+    handle_request_magic_skill_use(&mut world, 1, &magic_skill_use_body(10020, false));
     let out = drain(&mut rx);
     assert_eq!(out.len(), 1);
     assert_eq!(out[0][0], server_packets::opcodes::ACTION_FAIL);
-
-    handle_request_magic_skill_use(&mut world, 1, &magic_skill_use_body(10020, false));
-    let out = drain(&mut rx);
-    assert_eq!(
-        sm_id(&out[0]),
-        sm_ids::THERE_ARE_S2_SEC_REMAINING_IN_S1_S_RE_USE_TIME
-    );
-    assert_eq!(out[1][0], server_packets::opcodes::ACTION_FAIL);
 }
 
 /// An observer casts nothing: "Observers cannot participate.", then

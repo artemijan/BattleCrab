@@ -480,6 +480,7 @@ fn make_ready(world: &mut World, player: i32, position: usize) {
     crate::game_loop::olympiad::matches::enable_skills(world, player);
     if let Some(p) = world.objects.get_component_mut::<Player>(&player) {
         p.visible_name = Some(format!("Challenger{position}"));
+        p.on_solo_event = true;
         p.on_event = true;
     }
     arena::cast_on_self(world, player, ENERGY_OF_CHAOS);
@@ -797,6 +798,7 @@ fn release(world: &mut World, player: i32) {
     }
     if let Some(p) = world.objects.get_component_mut::<Player>(&player) {
         p.visible_name = None;
+        p.on_solo_event = false;
         p.on_event = false;
     }
     for summon in servitor::servitors_of(world, player) {

@@ -47,11 +47,10 @@ fn esc_aborts_cast_and_stale_tasks_noop() {
     assert_eq!(pvit(&world, 3002).cur_hp, 100.0);
 
     // Reuse (registered at cast start) still blocks, then expires.
-    // Java names the remaining time for Focus/Raise Shield only.
     handle_request_magic_skill_use(&mut world, 1, &magic_skill_use_body(1177, true));
     assert_eq!(
-        a_rx.try_recv().unwrap()[0],
-        server_packets::opcodes::ACTION_FAIL
+        sm_id(&a_rx.try_recv().unwrap()),
+        server_packets::sm_ids::THERE_ARE_S2_SEC_REMAINING_IN_S1_S_RE_USE_TIME
     );
     drain(&mut a_rx);
     world.tick += 60;
