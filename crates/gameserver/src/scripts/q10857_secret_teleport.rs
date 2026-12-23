@@ -103,7 +103,10 @@ impl QuestScript for Q10857SecretTeleport {
         if !ctx.retarget_random_party_member(2, 3) {
             return;
         }
-        if ctx.give_item_randomly(SUPERION_MAP_PIECE, 1, 20, 0.9, true) {
+        // Java's `giveItemRandomly(killer, …)` overload passes no NPC: a
+        // champion brings no bonus. (Java hands the piece to the killer
+        // whoever was picked; it goes to the member picked.)
+        if ctx.give_item_randomly_without_npc(SUPERION_MAP_PIECE, 1, 20, 0.9, true) {
             ctx.set_cond(3, true);
         }
     }

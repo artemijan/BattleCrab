@@ -103,13 +103,14 @@ impl QuestScript for Q10839BlackbirdsNameValue {
             return;
         }
         ctx.play_sound(quest_sounds::ITEMGET);
-        ctx.send_npc_log_list();
     }
 
     fn npc_log_list(&self, ctx: &mut QuestCtx) -> Vec<(i32, bool, i32)> {
-        if !ctx.is_cond(1) {
+        // Java lists nothing before the first kill.
+        let killed = ctx.get_int(KILL_COUNT_VAR);
+        if !ctx.is_cond(1) || killed == 0 {
             return Vec::new();
         }
-        vec![(DEFEAT_THE_EMBRYO_2, true, ctx.get_int(KILL_COUNT_VAR))]
+        vec![(DEFEAT_THE_EMBRYO_2, true, killed)]
     }
 }

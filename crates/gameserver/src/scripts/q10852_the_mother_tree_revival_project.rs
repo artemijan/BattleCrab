@@ -126,7 +126,6 @@ impl QuestScript for Q10852TheMotherTreeRevivalProject {
         }
         ctx.set_var(&format!("killed_{kind}"), (count + 1).to_string());
         ctx.play_sound(quest_sounds::ITEMGET);
-        ctx.send_npc_log_list();
         if HUNT
             .iter()
             .all(|&(kind, _, needed)| killed(ctx, kind) >= needed)
