@@ -22,6 +22,10 @@ need an audit first. V items come first in each group.
 
 ## NPC/AI
 
+- [ ] **M** `handle_cannot_move_anymore` (`onActionArrivedBlocked`): Java also sets MOVE_TO → ACTIVE, which for a player stops at the server position; the port clears only CAST and lands on the client's point — needs its own comparison — round34-backlog-tail §Left
+- [ ] **M** Remaining `setIntention(ACTIVE)` routes not checked against `set_player_idle_intention`: `checkTargetLost`/`checkTargetLostOrDead` (incl. the moving-player `canMoveToTarget`/`canSeeTarget` legs), `onActionForgetObject`, `onActionArrived`, `teleToLocation`, a failed `doCast` — round34-backlog-tail §Left
+- [ ] **M** A non-attack weapon (fishing rod, flags): Java keeps the ATTACK intention, the port drops it (pre-existing) — round34-backlog-tail §Left
+- [ ] **M** An NPC attacker refused for line of sight: Java puts it back to its scan, the port does nothing — round34-backlog-tail §Left
 ## Network/packets
 
 - [ ] **M** `CharacterCreate` has no `FakePlayerData.getProperName` refusal (bites only with fake players loaded) — round24-backlog-net-a §Left

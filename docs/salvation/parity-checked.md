@@ -627,3 +627,11 @@ Audit: `parity-audit-2026-12-24-round33-backlog-tail.md`.
 | Talk stop | one `position::is_moving` (a pending path search counts); talking while moving stops the player, talking to a moving NPC sends the player's StopMove even when standing (`NpcClick.onAction`) |
 | Offline traders | restored through `restore_char_data` (`Player.load` → `Player.restore`): item, option, agathion, rune, dye and dual-class skills, abilities and penalties |
 
+## Round 34 (2026-12-24)
+
+Audit: `parity-audit-2026-12-24-round34-backlog-tail.md`.
+
+| What | Result |
+|---|---|
+| Player idle | `PlayerAI.onIntentionActive` is `setIntention(IDLE)`: one `combat::intent::set_player_idle_intention` (stop follow, drop the intent and cast target, drop a held-back move but keep a queued skill, stop the walk) at the talk stop, the in-reach item click, the chase going idle, the swing refusals (region, dead, peace zone, line of sight), out of arrows, the duel defeat and `Duel.stopFighting` |
+
