@@ -2,9 +2,10 @@
 //! `dist/game/data/scripts/quests/Q10766_ANewCraft/`: an Ertheia's first
 //! potion and air stone, made by alchemy, for Zephyra, once, from 85; the
 //! fighters hear of it from Katalin, the mystics from Ayanthe. F176 on the
-//! start button. What was made is looked at when the player comes back. Waits
-//! for alchemy itself: the cube's mixing and conversion (`AlchemyData.xml`)
-//! are not ported.
+//! start button. Round 22: making the stone or the potion by alchemy moves the
+//! quest on at once (Java's `ON_ITEM_CREATE`); Zephyra still looks at what was
+//! made when the player comes back, for Java fires only when a new stack is
+//! made.
 
 use crate::game_loop::quests::{QuestCtx, QuestScript};
 
@@ -46,6 +47,9 @@ impl QuestScript for Q10766ANewCraft {
 
     fn quest_items(&self) -> &[i32] {
         &[AIR_STONE, WINDY_HEALING_POTION_1]
+    }
+    fn handles_global_events(&self) -> bool {
+        true
     }
 
     fn start_condition_html(&self, ctx: &mut QuestCtx) -> Option<String> {
@@ -121,5 +125,16 @@ impl QuestScript for Q10766ANewCraft {
             _ => return Some(ctx.no_quest_html()),
         };
         Some(page.to_string())
+    }
+
+    fn on_item_create(&self, ctx: &mut QuestCtx, item_id: i32) {
+        if (item_id == AIR_STONE || item_id == WINDY_HEALING_POTION_1)
+            && ctx.has_qs()
+            && ctx.is_cond(3)
+            && ctx.quest_items_count(AIR_STONE) >= 1
+            && ctx.quest_items_count(WINDY_HEALING_POTION_1) >= 1
+        {
+            ctx.set_cond(4, true);
+        }
     }
 }

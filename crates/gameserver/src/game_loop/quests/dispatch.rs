@@ -689,6 +689,16 @@ pub(crate) fn notify_item_improved(world: &mut World, client_id: u32, player: i3
     }
 }
 
+/// The `ON_ITEM_CREATE` notification: the player has made `item_id` (Java
+/// `ItemManager.createItem` → the template's listeners).
+pub(crate) fn notify_item_create(world: &mut World, client_id: u32, player: i32, item_id: i32) {
+    let registry = world.quests.clone();
+    for script in registry.global_event_quests() {
+        let mut ctx = QuestCtx::new(world, client_id, player, 0, script.clone());
+        script.on_item_create(&mut ctx, item_id);
+    }
+}
+
 /// The `ON_PLAYER_FISHING` notification, for a player with a client.
 pub(crate) fn notify_fishing(world: &mut World, player: i32, win: bool) {
     let Some(client_id) = helpers::client_for_player(world, player) else {

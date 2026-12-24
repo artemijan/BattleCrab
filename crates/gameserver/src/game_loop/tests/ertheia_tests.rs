@@ -195,7 +195,7 @@ fn entered(world: &World, template: i32) -> i32 {
     id
 }
 
-fn npc_log_counts(pkt: &[u8]) -> Vec<(i32, i32)> {
+pub(super) fn npc_log_counts(pkt: &[u8]) -> Vec<(i32, i32)> {
     let n = pkt[7] as usize;
     (0..n)
         .map(|i| {

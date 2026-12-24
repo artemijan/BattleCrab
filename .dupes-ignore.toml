@@ -3049,3 +3049,7 @@ reason = "Java's two skill-browser rows (adminAddClassSkillList levels vs the cl
 [[ignore]]
 fingerprint = "97ffbe81df5ba2f3"
 reason = "PlaySound writers for different Java constructor uses; each is its own packet shape"
+
+[[ignore]]
+fingerprint = "d23f4ab0e78f0bdd"
+reason = "script helpers with the same shape over different ids or pages"

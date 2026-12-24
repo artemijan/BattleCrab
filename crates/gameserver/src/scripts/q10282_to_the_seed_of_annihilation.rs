@@ -1,7 +1,9 @@
 //! To The Seed Of Annihilation (10282) — port of
 //! `dist/game/data/scripts/quests/Q10282_ToTheSeedOfAnnihilation/`: Kbaldir's
 //! orders for Klemis in the Seed of Annihilation, once, from 85. F176 on the
-//! start button.
+//! start button. Round 22: Klemis has his own word for who is done
+//! (`32734-03.htm`); Java's `exitQuest(ONE_TIME)` plays no finish sound, the
+//! port keeps it (J, fixed).
 
 use crate::game_loop::quests::{QuestCtx, QuestScript};
 
@@ -68,8 +70,13 @@ impl QuestScript for Q10282ToTheSeedOfAnnihilation {
 
     fn on_talk(&self, ctx: &mut QuestCtx) -> Option<String> {
         ctx.ensure_qs();
-        if ctx.is_completed() && ctx.npc_id == KBALDIR {
-            return Some("32733-09.htm".to_string());
+        if ctx.is_completed() {
+            let page = if ctx.npc_id == KBALDIR {
+                "32733-09.htm"
+            } else {
+                "32734-03.htm"
+            };
+            return Some(page.to_string());
         }
         let page = match (ctx.npc_id, ctx.cond()) {
             (KBALDIR, _) if ctx.is_created() => "32733-01.htm",
