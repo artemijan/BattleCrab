@@ -325,6 +325,25 @@ Audits: `parity-audit-2026-12-24-round14-summons-pets`, `-zones-world`,
 
 Left items went to `backlog.md` (40 lines tagged `round14-`).
 
+## Round 15 (2026-12-24)
+
+Audits: `parity-audit-2026-12-24-round15-quest-api`,
+`-quest-runtime-instances`, `-lifecycle-vehicles`,
+`-residences-minigames-seasonal`, `-clan-recruit-pledge-v2`,
+`-party-window-rooms`.
+
+| What | Result |
+|---|---|
+| `script/Quest`, the quest API (core-model batch 15) | fixed: taking quest items says "disappeared", party kill credit picks among eligible members in range with equal odds (27 quests), a pending timer refuses a restart (Den of Evil reward), per-type reward rates, `giveItemRandomly` capacity, script drops scatter with protection, spawn helpers bring minions and routes |
+| Quest runtime, instances, variables (core-model batch 16) | fixed: every `cond` write refreshes the NPC log list, same-state `setState` is silent, memo state only while started, logout drops timer holders, instance doors already in a state are left alone, spawn-group names ignore case, duration 0 does not destroy an instance, lenient event dates |
+| Server lifecycle, login link, vehicles, schedules (core-ai B5) | fixed: shutdown countdown as SM 1, login server told DOWN at 60 s, abort keeps GM-only (J, fixed), stale countdown beats ignored, `PlayerInGame` on registration, hexid saved, `PlayerTracert`, ferries glide along each leg, `VehicleStarted`, Java's full cron syntax (two J fixes), durations with week/month/year |
+| Residences, vehicles, minigames, seasonal (managers batch 5) | fixed: Monster Race paid the mirrored lane, race announcements as system messages and sounds, ferry announcements reach the 20,000 radius, an offline member's circlet is deleted, raid event drops follow AutoLoot |
+| Clan recruitment board and pledge V2 (network batch 8) | fixed: accepting an applicant needs the invite privilege and checks the rejoin wait and member cap, open joining only on open listings (J, fixed), live applicant level/class, a dissolved clan leaves the board |
+| Party window, rooms, adena distribution (network batch 9) | fixed: a pet's party row shows its own level and name, room creation packet order, room invite answers for an offline target, clan/alliance inviter busy message order |
+| Merge: 3 failures | the lifecycle pass had reverted the port's purge of expired characters in the login count; restored (J, fixed). A Seed of Destruction fixture and a ferry waypoint literal caught up |
+
+Left items went to `backlog.md` (25 lines tagged `round15-`).
+
 ## Not yet checked
 
 The remaining quests (each round 5 and 6 file lists which it covered),

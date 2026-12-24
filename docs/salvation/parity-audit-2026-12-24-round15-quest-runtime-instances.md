@@ -92,7 +92,7 @@ Java `AbstractVariables.java`, `PlayerVariables.java`, `AccountVariables.java`, 
 
 ## Left
 
-- QuestTimer: NPC decay does not cancel it (call sites bind the context NPC by default); no player-less or repeating QuestTimer; `startQuestTimer` supersedes instead of refusing (batch 15, deliberate) — §2.2–2.4.
+- QuestTimer: NPC decay does not cancel it (call sites bind the context NPC by default); no player-less or repeating QuestTimer; `startQuestTimer` supersedes instead of refusing (fixed at merge by batch 15: a pending timer now refuses a restart) — §2.2–2.4.
 - LongTimeEvent: a broken config still loads its dates; dates are UTC — §5.3–5.4.
 - Instance: `spawnGroup` returns only this call's NPCs; the `ON_INSTANCE_CREATED/DESTROY/STATUS_CHANGE` listeners live in each script — §6.3–6.4.
 - InstanceTemplate: `<time eject>`, `allowPlayerSummon`, `<rates>`, RANDOM exit and WHITELIST/BLACKLIST buff removal not read (no dist template has them) — §7.3.

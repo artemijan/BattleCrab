@@ -56,6 +56,7 @@ need an audit first. V items come first in each group.
 - [ ] **M** PetSkillData keeps a row whose skill is missing from SkillData (Java skips it at load) — round14-pets-clans-daily §2.1
 - [ ] **M** Pet names: `char::is_alphanumeric` accepts non-decimal numerics Java's `isLetterOrDigit` refuses (the name template refuses them next) — round14-pets-clans-daily §3.2
 - [ ] **M** PlayableStat: a missing pet level row in the level scan — round14-summons-pets §7.3
+- [ ] **M** Event drops go to the top damage dealer, not Java's last attacker — round15-residences-minigames-seasonal §9.2
 
 ## Skills/effects
 
@@ -156,6 +157,9 @@ need an audit first. V items come first in each group.
 - [ ] **M** Pet `doRevive`'s `setRunning` (port pets always run); `Pet.getSkillLevel` — round14-summons-pets §3.2, §3.4
 - [ ] **M** TeleportZone does not teleport NPCs; WaterZone does not refresh NpcInfo for NPCs — round14-zones-world §4.2, §4.3
 - [ ] **M** World regions are 2D (Salvation's use z layers); no explicit IDLE→ACTIVE wake in `World.addVisibleObject` — round14-zones-world §8.2, §8.3
+- [ ] **M** QuestTimer is not cancelled on NPC decay (call sites bind the context NPC by default where Java may pass null); no player-less or repeating QuestTimer — round15-quest-runtime-instances §2.2–2.3
+- [ ] **M** Quest timers are keyed (quest, name) per player, not (npc, player) — round15-quest-api §4.2
+- [ ] **M** The Block-Carrying Girl does not respawn within her nine seconds — round15-residences-minigames-seasonal §6.2
 
 ## Network/packets
 
@@ -215,6 +219,13 @@ need an audit first. V items come first in each group.
 - [ ] **M** PetManager: `EvolveFinalizer`'s `MagicSkillLaunched` 900 ms after an evolve/restore — round14-summons-pets §4.6
 - [ ] **V** Client check: the summon-type byte now follows Java (servitor 1, pet 2); confirm the pet/servitor windows and party summon rows — round14-summons-pets §1.1
 - [ ] **V** Client check: type-1 `ExShowScreenMessage` (TvT banners, Sibi coin line) and the SystemMessage byte parameter (type 20, CoC countdown) — round14-npc-dialogs-messages §6
+- [ ] **M** Clan applicants: once logged out, their waiting/applicant rows show the copy from registration (Java: last-seen name, level, class) — round15-clan-recruit-pledge-v2 §Left
+- [ ] **M** `setPlayerClass`'s all-flags party update does not reach the player who changed class — round15-party-window-rooms §1.6
+- [ ] **M** A party room's own leader outside the level band he set is still seated (Java refuses) — round15-party-window-rooms §2.8
+- [ ] **M** Party room titles are cut to 21 characters — round15-party-window-rooms §2.9
+- [ ] **M** Party, clan and alliance invites share one request slot (`PendingRequest`): a pending party invite makes a clan invite answer "on another task" — round15-party-window-rooms §4.3
+- [ ] **M** Radar keeps no per-player marker list (`clearRadar` per marker, `loadMarkers` after teleport, `removeRadar`) — round15-quest-api §6.1
+- [ ] **M** Monster Race `mdt_history` stores lanes 1–8 where Java stores indexes, so the running race's history row reads "0 Lane" — round15-residences-minigames-seasonal §8.6
 
 ## Bosses/instances
 
@@ -239,6 +250,9 @@ need an audit first. V items come first in each group.
 - [ ] **J** Lindvior: the ten-minute `clean`/_collapseTask after `lindvior5` not ported; `lindvior4` small-whirlwind deletion replaced by F239's health-mark stages — round5-bosses-b §3.2, §Not reached
 - [ ] **M** Freya's movie group is the instance's players, not Java's 8000 range — round14-npc-dialogs-messages §7.5
 - [ ] **M** Not compared: the baby-pet and Sin Eater scripts; `Doppelganger.onTeleported`, `Cubic.onTeleported` — round14-summons-pets §Left
+- [ ] **M** `Instance.spawnGroup` returns only this call's NPCs (Java: every NPC the group's lines hold); ON_INSTANCE_CREATED/DESTROY/STATUS_CHANGE live per script — round15-quest-runtime-instances §6.3–6.4
+- [ ] **M** Ferries spawn with heading 0 (Java: 16723 / 32768 / 40785 per ferry); boat scripts' departure/arrival `PlaySound` — round15-lifecycle-vehicles §Left
+- [ ] **J** Rune harbor dock lock never holds in Java (index 3 of 3); the busy-dock wait is not ported — round15-residences-minigames-seasonal §3.2
 
 ## Quests
 
@@ -288,6 +302,7 @@ need an audit first. V items come first in each group.
 - [ ] **M** SpawnData.addNewSpawn/deleteSpawn (admin permanent spawn writing XML) not ported (deviation noted in `game_loop/admin/spawn.rs`) — round11-world-data §Not reached
 - [ ] **M** HWID bans re-check only on the next HWID packet; no immediate kick when applied (BanHandler HWID arm) — round12-bypass-board-commands §2.5
 - [ ] **M** `//geomap_reload` (GeoEngine.reloadRegion) not ported; needs the region table behind a lock or atomic swap — round12-geodata §Left
+- [ ] **M** Shutdown: restart/shutdown exit codes, `PrecautionaryRestartManager`, DB backup; per-manager save list not checked one by one — round15-lifecycle-vehicles §Left
 
 ## Data/datapack
 
@@ -364,6 +379,10 @@ need an audit first. V items come first in each group.
 - [ ] **M** HtmCache: a dangling `<!--` is dropped rather than kept; `CheckHtmlEncoding`'s `data/lang` skip — round14-automation-handlers-flood §Left
 - [ ] **M** The jail's 2 s return delay; PeaceZoneMode 1 skips NO_STORE — round14-zones-world §3.6, §3.8
 - [ ] **M** `java.awt.Polygon.contains` edge rules for polygon zones — round14-zones-world §7.2
+- [ ] **M** Login link: `setClientTracert` (dualbox strict mode) not kept; `sendTempBan`/`sendMail`/`sendChangePassword` callers not ported — round15-lifecycle-vehicles §Left
+- [ ] **M** Cron (`SchedulingPattern`) and LongTimeEvent dates run in UTC; a broken LongTimeEvent config still loads its dates — round15-lifecycle-vehicles §Left; round15-quest-runtime-instances §5.3–5.4
+- [ ] **M** `residence_function_data`'s days-only duration reader; TimeUtil date formatters and `getNextTime` not compared; GameServer boot order not compared per manager — round15-lifecycle-vehicles §Left
+- [ ] **M** `findNearestCastle`'s truncated `long` distance (sub-unit); `AttackerRespawn` not read (0 on this dist) — round15-residences-minigames-seasonal §1.3, §2.2
 
 ## Won't fix (reason recorded)
 
@@ -500,4 +519,11 @@ need an audit first. V items come first in each group.
 - [ ] **M** `Pet.dropAllItems` — no caller in Java — round14-summons-pets §3.5
 - [ ] **M** npc 36478's `restore-unsummonpet.htm` — npc not spawned on this dist — round14-summons-pets §4.7
 - [ ] **M** TamedBeast non-Freya branches — nothing on Salvation spawns them — round14-summons-pets §6.4
+- [ ] **M** Login link: a revision mismatch closes and reconnects where Java hangs — J, the port's is better — round15-lifecycle-vehicles §Left
+- [ ] **M** `ExPledgeItemList` row without item block for a missing template — ClanShopData never loads such a product — round15-clan-recruit-pledge-v2 §Left
+- [ ] **M** Recruitment board / waiting list unsorted order — undefined in Java too — round15-clan-recruit-pledge-v2 §Left
+- [ ] **M** InstanceTemplate `<time eject>`, `allowPlayerSummon`, `<rates>`, RANDOM exit, buff WHITELIST/BLACKLIST not read — no dist template has them — round15-quest-runtime-instances §7.3
+- [ ] **M** `getRandomPartyMember(player)`/`(player, npc)` helpers — no quest uses them — round15-quest-api §3.3
+- [ ] **M** PolygonTerritory weighted points; `removeDragonWeapons`; alchemy `category` — no user / no caller / unread in Java — round15-lifecycle-vehicles; round15-residences-minigames-seasonal §5.2, §10.2
+
 
