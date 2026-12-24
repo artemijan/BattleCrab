@@ -51,7 +51,7 @@ const MANAGER_HEADING: i32 = 32938;
 const REGISTRATION_TIME_MIN: u64 = 10;
 const WAIT_TIME_MIN: u64 = 1;
 const FIGHT_TIME_MIN: u64 = 20;
-const MINIMUM_PARTICIPANT_LEVEL: i32 = 76;
+const MINIMUM_PARTICIPANT_LEVEL: i32 = 85;
 const MAXIMUM_PARTICIPANT_LEVEL: i32 = 200;
 const MINIMUM_PARTICIPANT_COUNT: usize = 4;
 const MAXIMUM_PARTICIPANT_COUNT: usize = 24; // Scoreboard has 25 slots.
@@ -88,13 +88,18 @@ const TELEPORT_OUT_DELAY_SECS: u64 = 7;
 /// Seconds from a forfeit to the early `EndFight` (Java `manageForfeit` 10000 ms).
 const FORFEIT_DELAY_SECS: u64 = 10;
 
-/// Winner Adena reward (Java `REWARD = new ItemHolder(57, 100000)`).
-const REWARD_ADENA: i64 = 100_000;
+/// Winner Adena reward (Java `REWARD = new ItemHolder(57, 1000000)`).
+const REWARD_ADENA: i64 = 1_000_000;
 /// The firework flourish the winners play (Java `CommonSkill.FIREWORK`).
 const FIREWORK_SKILL: i32 = 5965;
 /// Social actions: the winners cheer (3), everyone shrugs on a tie (13).
 const SOCIAL_WIN: i32 = 3;
 const SOCIAL_TIE: i32 = 13;
+/// `NpcStringId.REMAINING_TIME`, the fight's clock.
+const REMAINING_TIME: i32 = 1_811_302;
+/// Java `eventStart`'s `{10, 5, 4, 3, 2, 1}`: the minutes left that are
+/// announced, those under `REGISTRATION_TIME`.
+const REGISTRATION_WARNINGS: [u64; 6] = [10, 5, 4, 3, 2, 1];
 
 // ---------------------------------------------------------------------------
 // Lifecycle (Java `eventStart` / `eventStop`)
@@ -140,7 +145,31 @@ pub(crate) fn event_start(world: &mut World) -> bool {
         world,
         "TvT Event: You can register at Giran TvT Event Manager.",
     );
+    // `startQuestTimer("RegistrationWarn:" + warn, …)` (round 20).
+    let seq = world.events.tvt.countdown_seq;
+    for minutes in REGISTRATION_WARNINGS {
+        if REGISTRATION_TIME_MIN > minutes {
+            world.scheduler.schedule(
+                world.tick + (REGISTRATION_TIME_MIN - minutes) * 60 * TICKS_PER_SECOND,
+                ScheduledTask::TvtRegistrationWarn {
+                    minutes: minutes as i32,
+                    seq,
+                },
+            );
+        }
+    }
     true
+}
+
+/// `"RegistrationWarn:<n>"`: how many minutes the registration has left.
+pub(crate) fn registration_warn(world: &mut World, minutes: i32, seq: u64) {
+    if seq != world.events.tvt.countdown_seq || world.events.tvt.phase != TvtPhase::Registration {
+        return;
+    }
+    helpers::announce_to_all_online(
+        world,
+        &format!("TvT Event: Registration opened for {minutes} minutes."),
+    );
 }
 
 /// Java `TvT.eventStop()`: force-cancel a running event. Returns `false` when
@@ -150,13 +179,24 @@ pub(crate) fn event_stop(world: &mut World) -> bool {
         return false;
     }
     despawn_manager(world);
-    // Clear per-participant event state (Java also un-invul / un-immobilize /
-    // re-enable skills + servitor reset — that fight-state teardown lands with
-    // slice 4, once those disables are applied at `EndFight`).
+    // Clear per-participant event state, and thaw whoever `EndFight` froze,
+    // servitors included (round 20: they stayed frozen).
+    // Java `IS_STARTED()`: from `StartFight` to `TeleportOut`.
+    let fighting = matches!(
+        world.events.tvt.phase,
+        TvtPhase::Fighting | TvtPhase::Ending
+    );
     for player in world.events.tvt.player_list.clone() {
         super::arena::set_registered(world, player, false);
         set_on_event(world, player, false);
         set_team(world, player, TEAM_NONE);
+        set_frozen(world, player, false);
+        if fighting {
+            clear_clock(world, player);
+        }
+    }
+    if fighting && let Some(instance_id) = world.events.tvt.world_id {
+        broadcast_scoreboard(world, instance_id, sp::PVP_MATCH_FINISH);
     }
     // Tear the arena down if one is up (ousts everyone to their ORIGIN return
     // location, despawns the arena NPCs/doors).
@@ -212,20 +252,7 @@ pub(crate) fn teleport_to_arena(world: &mut World) {
     for player in roster {
         super::arena::set_registered(world, player, false);
         set_on_event(world, player, true);
-        // `participant.leaveParty()` — Java's `Player.leaveParty` leaves with
-        // `PartyMessageType.DISCONNECTED`, before the arena teleport.
-        if let Some(pid) = world
-            .objects
-            .get_component::<crate::model::components::social::PartyRef>(&player)
-            .map(|r| r.0)
-        {
-            crate::game_loop::party::remove_party_member(
-                world,
-                pid,
-                player,
-                crate::game_loop::party::LeaveType::Disconnected,
-            );
-        }
+        leave_party(world, player);
         instances::enter(world, player, instance_id);
         if to_blue {
             world.events.tvt.blue_team.push(player);
@@ -283,6 +310,18 @@ pub(crate) fn start_fight(world: &mut World) {
     };
     instances::open_close_door(world, instance_id, BLUE_DOOR_ID, true);
     instances::open_close_door(world, instance_id, RED_DOOR_ID, true);
+    // `ExSendUIEvent(…, FIGHT_TIME in seconds, 10, REMAINING_TIME)` (round 20).
+    for player in world.events.tvt.player_list.clone() {
+        let clock = sp::ex_send_ui_event(
+            player,
+            false,
+            false,
+            (FIGHT_TIME_MIN * 60) as i32,
+            10,
+            REMAINING_TIME,
+        );
+        helpers::send_to_player(world, player, clock);
+    }
     broadcast_screen(world, instance_id, "The fight has began!", 5, true);
     world.events.tvt.phase = TvtPhase::Fighting;
     world.scheduler.schedule(
@@ -348,9 +387,21 @@ pub(crate) fn end_fight(world: &mut World) {
         }
     }
 
-    // Resolve the winner.
+    // Resolve the winner. A forfeit goes to the team left standing, whatever
+    // the score (round 20).
     let (blue, red) = (world.events.tvt.blue_score, world.events.tvt.red_score);
-    if blue > red {
+    if world.events.tvt.team_forfeit {
+        let team = if world.events.tvt.blue_team.is_empty() && !world.events.tvt.red_team.is_empty()
+        {
+            TEAM_RED
+        } else {
+            TEAM_BLUE
+        };
+        let name = if team == TEAM_BLUE { "Blue" } else { "Red" };
+        let text = format!("Team {name} won the event by forfeit!");
+        broadcast_screen(world, instance_id, &text, 7, true);
+        reward_team(world, team);
+    } else if blue > red {
         broadcast_screen(world, instance_id, "Team Blue won the event!", 7, true);
         reward_team(world, TEAM_BLUE);
     } else if red > blue {
@@ -377,6 +428,32 @@ pub(crate) fn end_fight(world: &mut World) {
 pub(crate) fn score_board(world: &mut World) {
     if let Some(instance_id) = world.events.tvt.world_id {
         broadcast_scoreboard(world, instance_id, sp::PVP_MATCH_FINISH);
+        for player in world.events.tvt.player_list.clone() {
+            clear_clock(world, player);
+        }
+    }
+}
+
+/// `ExSendUIEvent(player, false, false, 0, 0, REMAINING_TIME)`: the fight's
+/// clock off the screen.
+fn clear_clock(world: &World, player: i32) {
+    let clock = sp::ex_send_ui_event(player, false, false, 0, 0, REMAINING_TIME);
+    helpers::send_to_player(world, player, clock);
+}
+
+/// Java `Player.leaveParty()`: out with `PartyMessageType.DISCONNECTED`.
+fn leave_party(world: &mut World, player: i32) {
+    if let Some(pid) = world
+        .objects
+        .get_component::<crate::model::components::social::PartyRef>(&player)
+        .map(|r| r.0)
+    {
+        crate::game_loop::party::remove_party_member(
+            world,
+            pid,
+            player,
+            crate::game_loop::party::LeaveType::Disconnected,
+        );
     }
 }
 
@@ -387,6 +464,8 @@ pub(crate) fn teleport_out(world: &mut World) {
     for player in world.events.tvt.player_list.clone() {
         set_on_event(world, player, false);
         set_team(world, player, TEAM_NONE);
+        // The event's parties break up (round 20: they outlived it).
+        leave_party(world, player);
         set_frozen(world, player, false);
     }
     if let Some(instance_id) = world.events.tvt.world_id.take() {
@@ -539,6 +618,12 @@ pub(crate) fn on_player_logout(world: &mut World, player: i32) {
     world.events.tvt.scores.remove(&player);
     world.events.tvt.blue_team.retain(|&p| p != player);
     world.events.tvt.red_team.retain(|&p| p != player);
+    if matches!(
+        world.events.tvt.phase,
+        TvtPhase::Fighting | TvtPhase::Ending
+    ) {
+        clear_clock(world, player);
+    }
 
     // Forfeit only mid-arena (a live instance), when exactly one team is now
     // empty (Java's `(blueEmpty && !redEmpty) || (redEmpty && !blueEmpty)`).
@@ -556,6 +641,9 @@ fn manage_forfeit(world: &mut World) {
     if world.events.tvt.phase == TvtPhase::Ending {
         return;
     }
+    world.events.tvt.team_forfeit = true;
+    // The "10".."1" chain of the fight goes quiet.
+    world.events.tvt.countdown_seq += 1;
     if let Some(instance_id) = world.events.tvt.world_id {
         broadcast_screen(world, instance_id, "Enemy team forfeit!", 7, true);
     }
@@ -639,11 +727,14 @@ pub(crate) fn on_hq_zone_change(world: &mut World, player: i32, from: u8, to: u8
     if !is_on_event(world, player) {
         return;
     }
-    // Exit: cancel the clock (Java also strips the respawn invulnerability,
-    // which this port models as the `set_invul` flag).
+    // Exit: cancel the clock and strip the respawn's Ghost Walking (round 20:
+    // the port cleared an invulnerability flag it never set, and the buff
+    // went on outside the headquarters).
     if from != 0 && to == 0 {
         cancel_inactivity(world, player);
-        set_invul(world, player, false);
+        crate::game_loop::skills::effects::expire_buffs_where(world, player, |_, b| {
+            b.skill_id == GHOST_WALKING
+        });
         return;
     }
     if to == 0 {
@@ -731,6 +822,14 @@ pub(crate) fn inactivity_tick(world: &mut World, player: i32, warning: bool, seq
     world.events.tvt.red_team.retain(|&p| p != player);
     set_on_event(world, player, false);
     send_player_message(world, player, "You have been kicked for been inactive.");
+    clear_clock(world, player);
+    let rows = scoreboard_rows(world);
+    let refs: Vec<(&str, i32)> = rows.iter().map(|(n, s)| (n.as_str(), *s)).collect();
+    helpers::send_to_player(
+        world,
+        player,
+        sp::ex_pvp_match_cc_record(sp::PVP_MATCH_FINISH, &refs),
+    );
 
     let (blue_empty, red_empty) = (
         world.events.tvt.blue_team.is_empty(),
@@ -778,7 +877,11 @@ pub(crate) fn on_manager_event(
     if !world.events.tvt.is_active() {
         return None;
     }
+    // J, fixed: Java takes a registration in any phase, and whoever signed
+    // up after the teleport was frozen out in the world at `EndFight`.
+    let registering = world.events.tvt.phase == TvtPhase::Registration;
     match event {
+        "Participate" | "CancelParticipation" if !registering => None,
         "Participate" => {
             if can_register(world, client_id, player) {
                 // `AntiFeedManager.tryAddPlayer(L2EVENT_ID, player, max)` — the
@@ -806,10 +909,7 @@ pub(crate) fn on_manager_event(
             super::arena::set_registered(world, player, false);
             Some("registration-canceled.html".to_string())
         }
-        "BuffHeal" => {
-            buff_heal(world, player);
-            None
-        }
+        "BuffHeal" => buff_heal(world, player),
         _ => None,
     }
 }
@@ -817,27 +917,34 @@ pub(crate) fn on_manager_event(
 /// Java `TvT.onEvent("BuffHeal")` — the in-arena manager's service: the
 /// class-appropriate buff set plus a full HP/MP/CP top-up, refused in combat
 /// (`manager-combat.html`). Available to participants and GMs.
-fn buff_heal(world: &mut World, player: i32) {
+fn buff_heal(world: &mut World, player: i32) -> Option<String> {
     if !is_on_event(world, player)
         && !world
             .objects
             .get_component::<Player>(&player)
             .is_some_and(|p| p.is_gm(&world.data))
     {
-        return;
+        return None;
     }
     if in_combat(world, player) {
-        return;
+        return Some("manager-combat.html".to_string());
     }
-    let Some(manager) = arena_manager_near(world, player) else {
-        return;
-    };
+    let manager = arena_manager_near(world, player)?;
     let class_id = world
         .objects
         .get_component::<Player>(&player)
         .map_or(0, |p| p.class_id);
-    let is_mage = world.data.categories.contains("BEGINNER_MAGE", class_id);
-    for &skill in if is_mage { MAGE_BUFFS } else { FIGHTER_BUFFS } {
+    // Round 20: Salvation's melodies and sonatas, then the Harmony of the
+    // class (`isMageClass`, `KNIGHT_GROUP`, else the warrior's); the port
+    // cast an older chronicle's set.
+    let harmony = if crate::model::class_names::is_mage(class_id) {
+        WIZARD_HARMONY
+    } else if world.data.categories.contains("KNIGHT_GROUP", class_id) {
+        KNIGHT_HARMONY
+    } else {
+        WARRIOR_HARMONY
+    };
+    for &skill in GROUP_BUFFS.iter().chain([&harmony]) {
         crate::game_loop::npc::cast::cast_from_npc(world, manager, player, skill);
     }
     // `setCurrentHp/Mp/Cp(max)` — the heal half. CP lives on its own
@@ -861,6 +968,7 @@ fn buff_heal(world: &mut World, player: i32) {
     }
     helpers::send_to_player(world, player, sp::status_update(player, true, 0, &updates));
     crate::game_loop::party::notify_party_vitals(world, player);
+    None
 }
 
 /// The in-arena manager copy nearest the player — the NPC whose buffs these
@@ -872,135 +980,89 @@ fn arena_manager_near(world: &World, player: i32) -> Option<i32> {
         .map(|&crate::model::components::player::LastFolkNpc(npc)| npc)
 }
 
-/// Java's `FIGHTER_BUFFS` / `MAGE_BUFFS` (the event manager's service set).
-const FIGHTER_BUFFS: &[(i32, i32)] = &[
-    (4322, 1), // Wind Walk
-    (4323, 1), // Shield
-    (5637, 1), // Magic Barrier
-    (4324, 1), // Bless the Body
-    (4325, 1), // Vampiric Rage
-    (4326, 1), // Regeneration
-    (5632, 1), // Haste
+/// Java's `GROUP_BUFFS`: the Adventurer's melodies and sonatas.
+const GROUP_BUFFS: [(i32, i32); 7] = [
+    (15642, 1), // Horn Melody
+    (15643, 1), // Drum Melody
+    (15644, 1), // Pipe Organ Melody
+    (15645, 1), // Guitar Melody
+    (15651, 1), // Prevailing Sonata
+    (15652, 1), // Daring Sonata
+    (15653, 1), // Refreshing Sonata
 ];
-const MAGE_BUFFS: &[(i32, i32)] = &[
-    (4322, 1), // Wind Walk
-    (4323, 1), // Shield
-    (5637, 1), // Magic Barrier
-    (4328, 1), // Bless the Soul
-    (4329, 1), // Acumen
-    (4330, 1), // Concentration
-    (4331, 1), // Empower
-];
+const KNIGHT_HARMONY: (i32, i32) = (15648, 1);
+const WARRIOR_HARMONY: (i32, i32) = (15649, 1);
+const WIZARD_HARMONY: (i32, i32) = (15650, 1);
 
 // ---------------------------------------------------------------------------
 // Registration eligibility (Java `canRegister`)
 // ---------------------------------------------------------------------------
 
-/// Java `TvT.canRegister(player)` — every gate ported.
+/// Java `TvT.canRegister(player)` — every gate, in Java's order (round 20:
+/// the order decides which line a player who fails several is told).
 fn can_register(world: &mut World, client_id: u32, player: i32) -> bool {
-    if world.events.tvt.player_list.contains(&player) {
-        helpers::send_message(
-            world,
-            client_id,
-            "You are already registered on this event.",
-        );
-        return false;
-    }
-    let Some((level, reputation, cursed, already_reg)) =
-        world.objects.get_component::<Player>(&player).map(|p| {
-            (
-                p.level,
-                p.reputation,
-                p.cursed_weapon_equipped_id != 0,
-                p.is_registered_on_event(),
-            )
-        })
-    else {
-        return false;
+    let Some(refusal) = registration_refusal(world, player) else {
+        return true;
     };
-    if level < MINIMUM_PARTICIPANT_LEVEL {
-        helpers::send_message(world, client_id, "Your level is too low to participate.");
-        return false;
+    for line in refusal {
+        helpers::send_message(world, client_id, line);
     }
-    if level > MAXIMUM_PARTICIPANT_LEVEL {
-        helpers::send_message(world, client_id, "Your level is too high to participate.");
-        return false;
+    false
+}
+
+/// What `canRegister` tells a player it turns away; `None` when it does not.
+fn registration_refusal(world: &World, player: i32) -> Option<&'static [&'static str]> {
+    const TRY_REMOVING: &str = "Try removing some items.";
+    if world.events.tvt.player_list.contains(&player) {
+        return Some(&["You are already registered on this event."]);
+    }
+    let Some(p) = world.objects.get_component::<Player>(&player) else {
+        return Some(&[]);
+    };
+    if p.level < MINIMUM_PARTICIPANT_LEVEL {
+        return Some(&["Your level is too low to participate."]);
+    }
+    if p.level > MAXIMUM_PARTICIPANT_LEVEL {
+        return Some(&["Your level is too high to participate."]);
     }
     // `isRegisteredOnEvent() || getBlockCheckerArena() > -1`.
-    if already_reg || crate::game_loop::events::block_checker::arena_of(world, player).is_some() {
-        helpers::send_message(world, client_id, "You are already registered on an event.");
-        return false;
+    if p.is_registered_on_event()
+        || crate::game_loop::events::block_checker::arena_of(world, player).is_some()
+    {
+        return Some(&["You are already registered on an event."]);
     }
     if world.events.tvt.player_list.len() >= MAXIMUM_PARTICIPANT_COUNT {
-        helpers::send_message(
-            world,
-            client_id,
-            "There are too many players registered on the event.",
-        );
-        return false;
+        return Some(&["There are too many players registered on the event."]);
     }
-    if cursed || reputation < 0 {
-        helpers::send_message(
-            world,
-            client_id,
-            "People with bad reputation can't register.",
-        );
-        return false;
+    if p.is_flying() {
+        return Some(&["You cannot register on the event while flying."]);
     }
-    if world.olympiad.is_registered(player) {
-        helpers::send_message(
-            world,
-            client_id,
-            "You cannot participate while registered on the Olympiad.",
-        );
-        return false;
+    if p.transform_id != 0 {
+        return Some(&["You cannot register on the event while on a transformed state."]);
     }
-    if is_fishing(world, player) {
-        helpers::send_message(world, client_id, "You cannot register while fishing.");
-        return false;
+    if !crate::game_loop::stats::weight::is_inventory_under_80(world, player) {
+        return Some(&["There are too many items in your inventory.", TRY_REMOVING]);
     }
-    // `isInOlympiadMode()` — Java ORs this with the registration check above;
-    // a noble already *fighting* a bout is not in the waiting list.
-    if world.olympiad.in_mode.contains(&player) {
-        helpers::send_message(
-            world,
-            client_id,
-            "You cannot participate while registered on the Olympiad.",
-        );
-        return false;
+    // `getWeightPenalty() != 0` — *any* penalty band, not just overloaded.
+    if crate::game_loop::stats::weight::current_penalty(world, player) != 0 {
+        return Some(&[
+            "Your invetory weight has exceeded the normal limit.",
+            TRY_REMOVING,
+        ]);
     }
-    let (flying, transformed) = world
-        .objects
-        .get_component::<Player>(&player)
-        .map_or((false, false), |p| (p.is_flying(), p.transform_id != 0));
-    if flying {
-        helpers::send_message(
-            world,
-            client_id,
-            "You cannot register on the event while flying.",
-        );
-        return false;
-    }
-    if transformed {
-        helpers::send_message(
-            world,
-            client_id,
-            "You cannot register on the event while on a transformed state.",
-        );
-        return false;
+    if p.cursed_weapon_equipped_id != 0 || p.reputation < 0 {
+        return Some(&["People with bad reputation can't register."]);
     }
     if crate::game_loop::combat::duel::is_in_duel(world, player) {
-        helpers::send_message(world, client_id, "You cannot register while on a duel.");
-        return false;
+        return Some(&["You cannot register while on a duel."]);
+    }
+    // `isInOlympiadMode() || OlympiadManager.isRegistered(player)`.
+    if world.olympiad.in_mode.contains(&player) || world.olympiad.is_registered(player) {
+        return Some(&["You cannot participate while registered on the Olympiad."]);
     }
     // `isInInstance()` — the overworld is instance 0.
     if helpers::instance_of(world, player) != 0 {
-        helpers::send_message(
-            world,
-            client_id,
-            "You cannot register while in an instance.",
-        );
-        return false;
+        return Some(&["You cannot register while in an instance."]);
     }
     // `isInSiege() || isInsideZone(SIEGE)` — Java checks both, and they are not
     // the same question: the first is "a siege I take part in is running", the
@@ -1011,29 +1073,12 @@ fn can_register(world: &mut World, client_id: u32, player: i32) -> bool {
         crate::data::zone_data::ZoneKind::Siege,
     );
     if crate::game_loop::combat::pvp::is_in_siege(world, player) || in_siege_zone {
-        helpers::send_message(world, client_id, "You cannot register while on a siege.");
-        return false;
+        return Some(&["You cannot register while on a siege."]);
     }
-    if !crate::game_loop::stats::weight::is_inventory_under_80(world, player) {
-        helpers::send_message(
-            world,
-            client_id,
-            "There are too many items in your inventory.",
-        );
-        helpers::send_message(world, client_id, "Try removing some items.");
-        return false;
+    if is_fishing(world, player) {
+        return Some(&["You cannot register while fishing."]);
     }
-    // `getWeightPenalty() != 0` — *any* penalty band, not just overloaded.
-    if crate::game_loop::stats::weight::current_penalty(world, player) != 0 {
-        helpers::send_message(
-            world,
-            client_id,
-            "Your invetory weight has exceeded the normal limit.",
-        );
-        helpers::send_message(world, client_id, "Try removing some items.");
-        return false;
-    }
-    true
+    None
 }
 
 /// Java's per-team grouping in `StartFight`: parties of `PARTY_MEMBER_COUNT`
@@ -1152,6 +1197,14 @@ fn broadcast_social(world: &World, player: i32, action: i32) {
 /// `Util.sortByValue(PLAYER_SCORES, true)` — and broadcast `ExPVPMatchCCRecord`
 /// to the arena.
 fn broadcast_scoreboard(world: &mut World, instance_id: i32, state: i32) {
+    let rows = scoreboard_rows(world);
+    let refs: Vec<(&str, i32)> = rows.iter().map(|(n, s)| (n.as_str(), *s)).collect();
+    let pkt = sp::ex_pvp_match_cc_record(state, &refs);
+    instances::broadcast_to_instance(world, instance_id, &pkt);
+}
+
+/// `MapUtil.sortByValue(PLAYER_SCORES, true)`: name and score, best first.
+fn scoreboard_rows(world: &World) -> Vec<(String, i32)> {
     let mut rows: Vec<(String, i32)> = world
         .events
         .tvt
@@ -1165,9 +1218,7 @@ fn broadcast_scoreboard(world: &mut World, instance_id: i32, state: i32) {
         })
         .collect();
     rows.sort_by_key(|b| std::cmp::Reverse(b.1));
-    let refs: Vec<(&str, i32)> = rows.iter().map(|(n, s)| (n.as_str(), *s)).collect();
-    let pkt = sp::ex_pvp_match_cc_record(state, &refs);
-    instances::broadcast_to_instance(world, instance_id, &pkt);
+    rows
 }
 
 /// Broadcast a top-center screen banner to the arena for `secs` seconds —

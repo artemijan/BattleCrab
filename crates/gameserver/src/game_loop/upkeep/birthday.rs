@@ -31,7 +31,7 @@ use crate::world::World;
 ///
 /// The reply arrives as [`crate::db::DbEvent::BirthdaysLoaded`].
 pub(crate) fn check_birthdays(world: &mut World) {
-    let days = days_to_check(commons::util::now_millis());
+    let days = days_to_check(world.now_millis());
     let _ = world.db.send(DbCommand::LoadBirthdays { days });
 }
 

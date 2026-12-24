@@ -58,7 +58,12 @@ const RUNE: (i32, i32, i32) = (43_201, -47_324, -792);
 const REGISTRATION_MS: u64 = 300_000;
 const RETRY_MS: u64 = 600_000;
 const BETWEEN_MS: u64 = 60_000;
+/// The fight lasts what is left of the arena's time (`update` shows
+/// `getInstanceWorld().getRemainingTime()`); this only stands in for an arena
+/// without one.
 const FIGHT_MS: u64 = 300_000;
+/// The match-end countdown's 30 seconds, and one to spare.
+const LEAVING_TICKS: u64 = 310;
 
 const DAY_MS: i64 = 86_400_000;
 const HOUR_MS: i64 = 3_600_000;
@@ -104,7 +109,7 @@ pub(crate) fn start(world: &mut World) {
 /// The next registration: `delay_ms` from now, or when the hours begin.
 fn open_next(world: &mut World, delay_ms: u64) {
     let cfg = &world.cfg.ceremony_of_chaos;
-    let now = commons::util::now_millis() + delay_ms as i64;
+    let now = world.now_millis() + delay_ms as i64;
     if let Some(left) = until_open(&cfg.competition_days, cfg.start_hour, now) {
         step_in(world, delay_ms + left as u64, CeremonyStep::Open);
     }
@@ -138,7 +143,7 @@ fn registration_start(world: &mut World) {
         return;
     }
     let cfg = &world.cfg.ceremony_of_chaos;
-    let now = commons::util::now_millis();
+    let now = world.now_millis();
     if until_open(&cfg.competition_days, cfg.start_hour, now) != Some(0) {
         open_next(world, 0);
         return;
@@ -413,6 +418,15 @@ fn open_arena(world: &mut World, players: Vec<i32>) {
         }
         return;
     };
+    // `leaveObserverMode()` first, so the way home starts from where they
+    // stood (round 20).
+    for &player in &players {
+        if crate::game_loop::space::observation::is_observing(world, player)
+            && let Some(client_id) = helpers::client_for_player(world, player)
+        {
+            crate::game_loop::space::observation::handle_observer_return(world, client_id, player);
+        }
+    }
     world.events.ceremony.next_id += 1;
     let id = world.events.ceremony.next_id;
     let challengers: Vec<Challenger> = players
@@ -577,20 +591,32 @@ fn starts_in(world: &mut World, id: u32, left: i32) {
             sm_ids::THE_MATCH_WILL_START_IN_S1_SEC,
             &[SmParam::Byte(left)],
         );
-        let next = match left {
-            60 => 30,
-            30 | 20 => left - 10,
-            10 => 5,
-            n => n - 1,
-        };
-        step_in(
-            world,
-            (left - next) as u64 * 1000,
-            CeremonyStep::StartsIn(id, next),
-        );
-        return;
+        // `time == 1` starts the fight with its own line, not a second later
+        // (round 20).
+        if left > 1 {
+            let next = match left {
+                60 => 30,
+                30 | 20 => left - 10,
+                10 => 5,
+                n => n - 1,
+            };
+            step_in(
+                world,
+                (left - next) as u64 * 1000,
+                CeremonyStep::StartsIn(id, next),
+            );
+            return;
+        }
     }
-    let ends_at_tick = world.tick + ms_to_ticks(FIGHT_MS);
+    // Round 20: the fight runs to the end of the arena's time, as Java's
+    // clock shows it, a second short so the end is ours and not the
+    // instance's clean-up.
+    let ends_at_tick = match_of(world, id)
+        .and_then(|m| world.instances.get(m.instance))
+        .and_then(|i| i.end_tick)
+        .map_or(world.tick + ms_to_ticks(FIGHT_MS), |end| {
+            end.saturating_sub(10)
+        });
     if let Some(m) = match_mut(world, id) {
         m.phase = CeremonyPhase::Fighting;
         m.ends_at_tick = ends_at_tick;
@@ -664,8 +690,20 @@ pub(crate) fn winner_of(challengers: &[Challenger]) -> Option<i32> {
 
 /// `stopFight`
 fn stop_fight(world: &mut World, id: u32, time: i32) {
-    if let Some(m) = match_mut(world, id) {
+    let Some(instance) = match_mut(world, id).map(|m| {
         m.phase = CeremonyPhase::Ended;
+        m.instance
+    }) else {
+        return;
+    };
+    // The way home takes 30 seconds; an arena whose time is up keeps them.
+    let left = world
+        .instances
+        .get(instance)
+        .and_then(|i| i.end_tick)
+        .map(|end| end.saturating_sub(world.tick));
+    if left.is_some_and(|left| left <= LEAVING_TICKS) {
+        instances::add_time(world, instance, 1);
     }
     let all = challengers(world, id);
     let winner = winner_of(&all);
@@ -687,8 +725,11 @@ fn stop_fight(world: &mut World, id: u32, time: i32) {
             &[],
         ),
     }
+    // Round 20: one best killer, and only beside a winner (`bestKillers.get(0)`
+    // in the winner's branch); a tie pays nobody.
     let top = all.iter().map(|c| c.score).max().unwrap_or(0);
-    for c in all.iter().filter(|c| top > 0 && c.score == top) {
+    let best_killer = all.iter().find(|c| top > 0 && c.score == top);
+    if let Some(c) = best_killer.filter(|_| winner.is_some()) {
         for (item, count) in world.cfg.ceremony_of_chaos.best_killer_rewards.clone() {
             arena::give(world, c.player, item, count);
         }
@@ -788,14 +829,8 @@ fn release(world: &mut World, player: i32) {
         arena::raise(world, player);
     }
     effects::expire_buffs_where(world, player, |_, b| b.skill_id == ENERGY_OF_CHAOS.0);
-    for item in ITEMS {
-        let left = crate::game_loop::character::inventory::count_of(world, player, item);
-        if left > 0 {
-            crate::game_loop::character::inventory::destroy_item_by_item_id(
-                world, player, item, left,
-            );
-        }
-    }
+    // Round 20: the three potions not drunk stay in the bag, as in Java
+    // (they work in the arenas only).
     if let Some(p) = world.objects.get_component_mut::<Player>(&player) {
         p.visible_name = None;
         p.on_solo_event = false;

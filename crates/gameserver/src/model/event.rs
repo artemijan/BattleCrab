@@ -287,6 +287,8 @@ pub struct TvtState {
     /// timers by name; the port bumps this instead). Ticks carrying a stale
     /// value are dropped.
     pub countdown_seq: u64,
+    /// A team emptied mid-match (Java `TEAM_FORFEIT`): the other one wins.
+    pub team_forfeit: bool,
 }
 
 impl TvtState {
@@ -295,8 +297,13 @@ impl TvtState {
     }
 
     /// Java's `PLAYER_LIST.clear()` + friends at `eventStart`/end.
+    ///
+    /// The countdown generation goes on counting: Java cancels every timer of
+    /// the event, so a tick armed by the last event finds a newer one.
     pub fn reset(&mut self) {
+        let seq = self.countdown_seq + 1;
         *self = Self::default();
+        self.countdown_seq = seq;
     }
 }
 

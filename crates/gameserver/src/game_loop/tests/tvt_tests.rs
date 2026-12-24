@@ -46,11 +46,11 @@ fn register_coliseum_template(world: &mut World) {
 /// An in-game player at `oid` with a participation-eligible level.
 fn eligible_player(world: &mut World, client_id: u32, oid: i32) {
     ingame_player(world, client_id, oid, 83425, 148585, -3406);
-    set_level(world, oid, 80);
+    set_level(world, oid, 85);
 }
 
 /// The templates a full run needs, an open event, and `n` registered players.
-fn started_with_players(n: i32) -> (World, Vec<i32>) {
+pub(super) fn started_with_players(n: i32) -> (World, Vec<i32>) {
     let (mut world, _tx, _rx, _link) = test_world();
     // A live object-id pool so the winner reward's `add_inventory_item` can
     // allocate item stacks (see the cursed-weapons id-pool gotcha).
@@ -115,7 +115,7 @@ fn can_register_rejects_a_too_low_level_player() {
     let (mut world, _tx, _rx, _link) = test_world();
     register_manager_template(&mut world);
     tvt::event_start(&mut world);
-    // Default dummy level is 1 — below the level 76 floor.
+    // Default dummy level is 1 — below the level 85 floor.
     ingame_player(&mut world, 1, 100, 0, 0, 0);
 
     let html = tvt::on_manager_event(&mut world, 1, 100, "Participate");
@@ -300,7 +300,7 @@ fn a_full_event_runs_start_to_finish() {
 // ---------------------------------------------------------------------------
 
 /// Get to the fighting phase with `n` participants split into teams.
-fn fighting_arena(n: i32) -> (World, Vec<i32>) {
+pub(super) fn fighting_arena(n: i32) -> (World, Vec<i32>) {
     let (mut world, oids) = started_with_players(n);
     tvt::teleport_to_arena(&mut world);
     // The clients land (`Appearing` → `onTeleported`): zones are revalidated
@@ -407,7 +407,7 @@ fn player_do_die_drives_tvt_scoring() {
 // Slice 4 — EndFight rewards, teardown, forfeit, logout
 // ---------------------------------------------------------------------------
 
-fn adena_count(world: &World, oid: i32) -> i64 {
+pub(super) fn adena_count(world: &World, oid: i32) -> i64 {
     world
         .objects
         .get_component::<Inventory>(&oid)
@@ -433,7 +433,7 @@ fn end_fight_rewards_the_winning_team_and_freezes_everyone() {
     assert!(pending.contains(&ScheduledTask::TvtTeleportOut));
     // Winners rewarded, losers not.
     for oid in &blue {
-        assert_eq!(adena_count(&world, *oid), 100_000);
+        assert_eq!(adena_count(&world, *oid), 1_000_000);
     }
     for oid in &red {
         assert_eq!(adena_count(&world, *oid), 0);
@@ -529,7 +529,7 @@ fn a_full_event_with_a_winner_end_to_end() {
     assert_eq!(world.events.tvt.blue_score, 1);
 
     tvt::end_fight(&mut world);
-    assert_eq!(adena_count(&world, killer), 100_000);
+    assert_eq!(adena_count(&world, killer), 1_000_000);
 
     tvt::teleport_out(&mut world);
     assert_eq!(world.events.active, None);

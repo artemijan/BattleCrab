@@ -32,6 +32,10 @@ pub struct TownEvent {
     html_dir: &'static str,
     npcs: &'static [i32],
     first_page: fn(npc_id: i32) -> String,
+    /// The pages a button may name: Java's `case "….htm": htmltext = event`
+    /// list. `None`: the script answers with whatever page it is asked for
+    /// (`String htmltext = event`).
+    pages: Option<&'static [&'static str]>,
     press: fn(&mut QuestCtx, event: &str) -> Option<String>,
 }
 
@@ -62,7 +66,9 @@ impl QuestScript for TownEvent {
     }
     fn on_event(&self, ctx: &mut QuestCtx, event: &str) -> Option<String> {
         if event.ends_with(".htm") {
-            return Some(event.to_string());
+            // Round 20: a page off the script's own list answers nothing.
+            let listed = self.pages.is_none_or(|pages| pages.contains(&event));
+            return listed.then(|| event.to_string());
         }
         (self.press)(ctx, event)
     }
@@ -74,6 +80,16 @@ pub const TOWN_EVENTS: [TownEvent; 11] = [
         html_dir: "events/BirthOfDraco",
         npcs: &[33687],
         first_page: |_| "33687-01.htm".to_string(),
+        pages: Some(&[
+            "33687-01.htm",
+            "33687-04.htm",
+            "33687-07.htm",
+            "33687-08.htm",
+            "33687-09.htm",
+            "howtohatch.htm",
+            "lyndraco.htm",
+            "rewards.htm",
+        ]),
         press: birth_of_draco,
     },
     TownEvent {
@@ -81,6 +97,7 @@ pub const TOWN_EVENTS: [TownEvent; 11] = [
         html_dir: "events/EveTheFortuneTeller",
         npcs: &[8542],
         first_page: |_| "8542.htm".to_string(),
+        pages: Some(&["8542.htm", "8542-1.htm"]),
         // Both of her games are the Lucky Game, which the config keeps shut.
         press: |_, _| None,
     },
@@ -89,6 +106,7 @@ pub const TOWN_EVENTS: [TownEvent; 11] = [
         html_dir: "events/GiftOfVitality",
         npcs: &[4306],
         first_page: |_| "4306.htm".to_string(),
+        pages: None,
         press: gift_of_vitality,
     },
     TownEvent {
@@ -96,6 +114,7 @@ pub const TOWN_EVENTS: [TownEvent; 11] = [
         html_dir: "events/Halloween",
         npcs: &[13135],
         first_page: |_| "13135-01.htm".to_string(),
+        pages: Some(&[]),
         press: |_, _| None,
     },
     TownEvent {
@@ -103,6 +122,7 @@ pub const TOWN_EVENTS: [TownEvent; 11] = [
         html_dir: "events/HeavyMedal",
         npcs: &[31228, 31229],
         first_page: |npc| format!("{npc}.htm"),
+        pages: None,
         press: heavy_medal,
     },
     TownEvent {
@@ -110,6 +130,7 @@ pub const TOWN_EVENTS: [TownEvent; 11] = [
         html_dir: "events/HungryHorse",
         npcs: &[34010],
         first_page: |_| "34010-01.htm".to_string(),
+        pages: Some(&["34010-01.htm", "34010-02.htm"]),
         press: hungry_horse,
     },
     TownEvent {
@@ -117,6 +138,7 @@ pub const TOWN_EVENTS: [TownEvent; 11] = [
         html_dir: "events/LetterCollector",
         npcs: &[33873],
         first_page: |_| "33873-1.htm".to_string(),
+        pages: Some(&["33873-1.htm", "33873-2.htm"]),
         press: letter_collector,
     },
     TownEvent {
@@ -124,6 +146,7 @@ pub const TOWN_EVENTS: [TownEvent; 11] = [
         html_dir: "events/LoveYourGatekeeper",
         npcs: &[32477],
         first_page: |_| "32477.htm".to_string(),
+        pages: None,
         press: love_your_gatekeeper,
     },
     TownEvent {
@@ -131,6 +154,7 @@ pub const TOWN_EVENTS: [TownEvent; 11] = [
         html_dir: "events/MasterOfEnchanting",
         npcs: &[32599],
         first_page: |_| "32599.htm".to_string(),
+        pages: None,
         press: master_of_enchanting,
     },
     TownEvent {
@@ -138,6 +162,18 @@ pub const TOWN_EVENTS: [TownEvent; 11] = [
         html_dir: "events/RedLibra",
         npcs: &[34210, 34211, 34212, 34213, 34214],
         first_page: |npc| format!("{npc}-1.htm"),
+        pages: Some(&[
+            "34210-1.htm",
+            "34211-1.htm",
+            "34211-2.htm",
+            "34212-1.htm",
+            "34212-2.htm",
+            "34212-3.htm",
+            "34213-1.htm",
+            "34213-2.htm",
+            "34213-3.htm",
+            "34214-1.htm",
+        ]),
         press: |_, _| None,
     },
     TownEvent {
@@ -145,6 +181,7 @@ pub const TOWN_EVENTS: [TownEvent; 11] = [
         html_dir: "events/ThePowerOfLove",
         npcs: &[33893],
         first_page: |_| "33893-1.htm".to_string(),
+        pages: Some(&["33893-1.htm", "33893-2.htm", "33893-3.htm"]),
         press: the_power_of_love,
     },
 ];
@@ -161,7 +198,7 @@ fn still_waiting(ctx: &QuestCtx, variable: &str, what: SmParam) -> bool {
         .player_var(variable)
         .and_then(|v| v.parse().ok())
         .unwrap_or(0);
-    let left = (until - commons::util::now_millis()) / 1000;
+    let left = (until - ctx.world.now_millis()) / 1000;
     if left <= 0 {
         return false;
     }
@@ -179,7 +216,7 @@ fn still_waiting(ctx: &QuestCtx, variable: &str, what: SmParam) -> bool {
 }
 
 fn wait_hours(ctx: &mut QuestCtx, variable: &str, hours: i64) {
-    let until = commons::util::now_millis() + hours * HOUR_MS;
+    let until = ctx.world.now_millis() + hours * HOUR_MS;
     ctx.set_player_var(variable, &until.to_string());
 }
 
@@ -303,7 +340,9 @@ fn heavy_medal(ctx: &mut QuestCtx, event: &str) -> Option<String> {
         ("heads" | "tails", Some(stake)) => {
             ctx.take_items(GLITTERING_MEDAL, stake);
             let mut reached = 0;
-            if ctx.roll(100) < 50 {
+            // `getRandom(100) > WIN_CHANCE` loses: a roll of 50 still wins,
+            // 51 in 100 (round 20).
+            if ctx.roll(100) <= 50 {
                 if level > 0 {
                     ctx.take_items(BADGES[level - 1], -1);
                 }
@@ -508,7 +547,7 @@ fn twenty_four_scrolls(ctx: &mut QuestCtx) -> &'static str {
         .player_var(REUSE)
         .and_then(|v| v.parse().ok())
         .unwrap_or(0);
-    let left = (until - commons::util::now_millis()) / 1000;
+    let left = (until - ctx.world.now_millis()) / 1000;
     if left > 0 {
         let (hours, minutes) = ((left / 3600) as i32, (left % 3600 / 60) as i32);
         let (message, params) = if hours > 0 {
@@ -687,7 +726,9 @@ impl QuestScript for Jayce {
         /// I_LOOK_WEST and the two after it.
         const LINES: [i32; 3] = [2_000_155, 2_000_156, 2_000_157];
         let line = LINES[ctx.roll(3) as usize];
-        ctx.npc_say(line);
+        // `Broadcast.toKnownPlayersInRadius(npc, …, 1000)` (round 20: was the
+        // 1250 of `broadcastSay`).
+        crate::game_loop::npc::say::npc_say_within(ctx.world, ctx.npc, line, 1000.0);
     }
 }
 
@@ -1233,6 +1274,15 @@ impl QuestScript for CharacterBirthday {
         }
         let (x, y, z, _) = ctx.npc_location(ctx.player)?;
         let alegria = ctx.add_spawn(ALEGRIA, (x + 10, y + 10, z + 20, 0), false, 0, 0)?;
+        // `addSpawn(…, isSummonSpawn = true)`: she appears as one summoned
+        // (round 20).
+        if let Some(n) = ctx
+            .world
+            .objects
+            .get_component_mut::<crate::model::npc::Npc>(&alegria)
+        {
+            n.show_summon_animation = true;
+        }
         ctx.add_timer("despawn_npc", 180_000, alegria, 0);
         None
     }

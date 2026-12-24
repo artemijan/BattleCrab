@@ -811,6 +811,9 @@ pub(crate) fn apply_due_tasks(world: &mut World) {
             ScheduledTask::TvtCountdown { seconds, seq } => {
                 events::tvt::countdown(world, seconds, seq);
             }
+            ScheduledTask::TvtRegistrationWarn { minutes, seq } => {
+                events::tvt::registration_warn(world, minutes, seq);
+            }
             ScheduledTask::TvtScoreBoard => {
                 events::tvt::score_board(world);
             }
