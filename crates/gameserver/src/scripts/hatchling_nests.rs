@@ -6,6 +6,7 @@
 //! yoke, which only a skill breaks (10553).
 //!
 //! F253: the yoke never held, its spell having no effects.
+//! Round 20: the yoke and the halving hold only on 10553's third step.
 
 use crate::game_loop::quests::{DamageReturn, QuestCtx, QuestScript};
 use crate::game_loop::skills::expertise;
@@ -200,6 +201,14 @@ impl QuestScript for HatchlingCage {
             return None;
         }
         let yoked = ctx.npc_var_int(YOKED) == 1;
+        // `GemDragon.onAttack`'s word comes on any blow at a yoked dragon; the
+        // yoke and the halving only while the quest is on its third step.
+        if ctx.with_other_quest(CAGE_QUEST, |q| q.is_cond(3)) != Some(true) {
+            if yoked && !skill {
+                ctx.send_screen_message_npc_string(USE_A_SKILL, TOP_CENTER, 5000);
+            }
+            return None;
+        }
         if skill {
             if yoked {
                 ctx.set_npc_var_int(YOKED, 0);

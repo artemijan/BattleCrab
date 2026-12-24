@@ -30,11 +30,11 @@ const ANTHARAS: i32 = 24087;
 const OTHER_SHAPE: i32 = 24088;
 const GEM_DRAGON: i32 = 24091;
 
-type Rx = UnboundedReceiver<bytes::Bytes>;
+pub(super) type Rx = UnboundedReceiver<bytes::Bytes>;
 
 /// A Balthus Knight of `class`, whom nothing hurts, on the first step of
 /// `quest`.
-fn knight(class: i32, race: i32, quest: &str) -> (World, Rx) {
+pub(super) fn knight(class: i32, race: i32, quest: &str) -> (World, Rx) {
     let (mut world, rx) = ti_world(80);
     set_level_class(&mut world, PLAYER, 80, class);
     let p = world
@@ -52,7 +52,7 @@ fn knight(class: i32, race: i32, quest: &str) -> (World, Rx) {
     (world, rx)
 }
 
-fn inside(world: &mut World, template: i32) -> i32 {
+pub(super) fn inside(world: &mut World, template: i32) -> i32 {
     game_loop::death::handle_appearing(world, 1);
     let id = instance_of(world, PLAYER);
     assert_eq!(

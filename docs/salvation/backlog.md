@@ -268,7 +268,6 @@ need an audit first. V items come first in each group.
 - [ ] **M** Not audited: Q726 (fortress/castle dungeon) and Q833 Devil's Treasure (Mystic Tavern) — round5-quests-a §Not reached, round6-quests-c §Not reached
 - [ ] **M** Not audited on its own: Q497 (`kartia_incarnations.rs`), marked partial in coverage/quests.md — round5-quests-a §Not reached
 - [ ] **M** Start-condition order: Java's conditions are an unordered ConcurrentHashMap key set; the port checks a fixed order (10391, 10392, 10394, 10395, 10460 and others) — round5-quests-b §Not reached, round6-quests-b §Not reached
-- [ ] **M** Not compared: PowerOf* halls (`balthus_powers.rs`) and Faeron Village beyond the awakening, against their Java instance scripts — round6-quests-b §Not reached
 - [ ] **M** Not checked: world spawns of Kanilov, Poslof and Sakum (Q10360/10335) — round6-quests-b §Not reached
 - [ ] **M** Quest html page texts not compared, except where a page decides a flow — round6-quests-b §Not reached
 - [ ] **M** Q10841: Java gives another piece at every Kelbim kill while the quest is on; the port only at cond 1 — round6-quests-d §10841

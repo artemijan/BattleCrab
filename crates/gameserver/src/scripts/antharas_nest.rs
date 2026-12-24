@@ -13,6 +13,11 @@
 //! for good. The bombers were sent at their targets in a way that broke the
 //! script. The gem dragons hated Stig and never went for him.
 //! A weapon taken out of the nest was kept.
+//!
+//! Round 20: the knights hold back the young dragons by them, Tariah's Steel
+//! Mind is on herself, Stig's and Herphah's second spell comes twice as often
+//! as the first, Elena heals while she follows, the melee friends strike from
+//! their third second, and the call to arms waits for the quest.
 
 use crate::game_loop::npc::{npc_id_of, npc_template};
 use crate::game_loop::quests::{QuestCtx, QuestScript};
@@ -45,8 +50,8 @@ const BOMBER_TARGETS: [i32; 7] = [TARTI, STIG, HERPHAH, FELLOW, ATELD, PAULIA, R
 
 /// One of the ten: the class they call, the step that call sets, the words of
 /// the call, their voice, the first of their four lines, their page, the
-/// spells, the time between two blows and before the first, and whether they
-/// only cast.
+/// spells (one picked as often as it stands there), the time between two
+/// blows and before the first, and whether they only cast.
 struct Friend {
     npc: i32,
     class: i32,
@@ -65,21 +70,25 @@ struct Friend {
 
 #[rustfmt::skip]
 const FRIENDS: [Friend; 10] = [
-    Friend { npc: 34373, class: 139, step: 4, call: 1_717_991, voice: "roien", lines: 1_717_924, page: "SigelPhoenixKnightRoien/balthus_sigel001.htm", spells: &[32137, 32138], every: 3000, first: 7000, caster: false, hidden: false },
-    Friend { npc: 34374, class: 140, step: 5, call: 1_717_992, voice: "brome", lines: 1_717_929, page: "TyrrDoombringerBrome/balthus_tir001.htm", spells: &[32139, 32140], every: 3000, first: 7000, caster: false, hidden: false },
-    Friend { npc: 34375, class: 141, step: 6, call: 1_717_993, voice: "mion", lines: 1_717_934, page: "OthellFortuneSeekerMion/balthus_othel001.htm", spells: &[32141, 32142], every: 3000, first: 7000, caster: false, hidden: false },
+    Friend { npc: 34373, class: 139, step: 4, call: 1_717_991, voice: "roien", lines: 1_717_924, page: "SigelPhoenixKnightRoien/balthus_sigel001.htm", spells: &[32137, 32138], every: 3000, first: 3000, caster: false, hidden: false },
+    Friend { npc: 34374, class: 140, step: 5, call: 1_717_992, voice: "brome", lines: 1_717_929, page: "TyrrDoombringerBrome/balthus_tir001.htm", spells: &[32139, 32140], every: 3000, first: 3000, caster: false, hidden: false },
+    Friend { npc: 34375, class: 141, step: 6, call: 1_717_993, voice: "mion", lines: 1_717_934, page: "OthellFortuneSeekerMion/balthus_othel001.htm", spells: &[32141, 32142], every: 3000, first: 3000, caster: false, hidden: false },
     Friend { npc: 34382, class: 142, step: 7, call: 1_717_994, voice: "cairin2", lines: 1_717_939, page: "YulGhostSentinelKayleen/balthus_yr001.htm", spells: &[32143, 32144], every: 3000, first: 14000, caster: false, hidden: true },
     Friend { npc: 34378, class: 145, step: 8, call: 1_718_000, voice: "elias", lines: 1_717_944, page: "WynnArcanaLordElias/balthus_wynn001.htm", spells: &[32145, 32146, 32147], every: 3000, first: 14000, caster: false, hidden: true },
     Friend { npc: TAKHUN, class: 144, step: 9, call: 1_717_995, voice: "takun", lines: 1_717_949, page: "IssDoomcryerTakhun/balthus_is001.htm", spells: &[], every: 3000, first: 7000, caster: false, hidden: false },
     Friend { npc: ELENA, class: 146, step: 10, call: 1_717_996, voice: "elena", lines: 1_717_954, page: "AeoreEvasSaintElena/balthus_eolh001.htm", spells: &[], every: 1000, first: 1000, caster: true, hidden: false },
     Friend { npc: 34380, class: 143, step: 11, call: 1_717_997, voice: "oltrian", lines: 1_717_959, page: "FeohStormScreamerUltrian/balthus_feoh001.htm", spells: &[32152, 32153, 32154], every: 4000, first: 7000, caster: true, hidden: true },
-    Friend { npc: 34377, class: 190, step: 12, call: 1_717_998, voice: "taria", lines: 1_717_964, page: "EvisceratorTariah/balthus_lenker001.htm", spells: &[32155, STEEL_MIND], every: 3000, first: 7000, caster: false, hidden: false },
+    Friend { npc: 34377, class: 190, step: 12, call: 1_717_998, voice: "taria", lines: 1_717_964, page: "EvisceratorTariah/balthus_lenker001.htm", spells: &[GRAVITY_HIT, GRAVITY_HIT, STEEL_MIND], every: 3000, first: 3000, caster: false, hidden: false },
     Friend { npc: 34381, class: 191, step: 13, call: 1_717_999, voice: "narita", lines: 1_717_969, page: "SayhasSeerNarita/balthus_seer001.htm", spells: &[32157], every: 4000, first: 7000, caster: true, hidden: false },
 ];
 
+const GRAVITY_HIT: i32 = 32155;
+/// Tariah's, on herself.
 const STEEL_MIND: i32 = 32156;
-const STIG_SPELLS: [i32; 2] = [32135, 32136];
-const HERPHAH_SPELLS: [i32; 2] = [32133, 32134];
+/// Chain Hydra one time in three, Gust Blade the other two.
+const STIG_SPELLS: [i32; 3] = [32135, 32136, 32136];
+/// Power Bomber one time in three, Hurricane Storm the other two.
+const HERPHAH_SPELLS: [i32; 3] = [32133, 32134, 32134];
 const ELEMENTAL_SPIKE: i32 = 32152;
 const ENSEMBLE_MELODY: i32 = 32149;
 const BRILLIANT_HEAL: i32 = 32150;
@@ -184,6 +193,7 @@ fn beside(ctx: &mut QuestCtx, world: i32, who: i32, npc: i32, off: i32) {
             let new = ctx.add_spawn(npc, (x + off, y + off, z, 0), false, 0, world);
             if let Some(new) = new.filter(|_| npc == KNIGHT) {
                 ctx.npc_set_invul(new, true);
+                ctx.add_timer("KNIGHT", 2000, new, 0);
             }
         }
     }
@@ -241,7 +251,11 @@ pub fn cast_at(ctx: &mut QuestCtx, npc: i32, target: i32, spell: i32) {
 fn fight(ctx: &mut QuestCtx, npc: i32, target: i32, spells: &[i32]) {
     if !spells.is_empty() && ctx.roll(1000) <= 333 {
         let spell = spells[ctx.roll(spells.len() as i32) as usize];
-        cast_at(ctx, npc, target, spell);
+        if spell == STEEL_MIND {
+            ctx.npc_do_cast(npc, npc, (spell, 1));
+        } else {
+            cast_at(ctx, npc, target, spell);
+        }
     } else if reaches(ctx, npc, target, 60) {
         ctx.npc_do_auto_attack(npc, target);
     }
@@ -267,9 +281,51 @@ fn keep_off(ctx: &mut QuestCtx, npc: i32, target: i32) {
     ctx.npc_move_to(npc, (along(x, tx), along(y, ty), z));
 }
 
-/// Elena by the player's side: she follows them, and heals them when they need it.
+/// Whom a knight holds back.
+const PREY: &str = "prey";
+
+/// A knight goes for a young dragon by them — 200 about while the gem dragons
+/// come, 60 once the dragon is here — and keeps at it while it lives; then
+/// they stand.
+///
+/// J, fixed: `BalthusKnights` gave the order through `asAttackable()`, which a
+/// knight, being folk, is not, so the order never came and they stood by.
+fn hold_back(ctx: &mut QuestCtx, knight: i32, world: i32) {
+    let prey = ctx.npc_var_int_of(knight, PREY);
+    let prey = if prey != 0 {
+        if ctx.is_oid_dead(prey) {
+            return;
+        }
+        prey
+    } else {
+        let range = match ctx.instance_status(world) {
+            0 => 200,
+            3 => 60,
+            _ => return,
+        };
+        let Some(prey) = ctx
+            .visible_npcs(knight, Some(range))
+            .into_iter()
+            .find(|&n| {
+                matches!(npc_id_of(ctx.world, n), Some(HATCHLING | GEM_DRAGON))
+                    && !ctx.is_oid_dead(n)
+            })
+        else {
+            return;
+        };
+        ctx.set_npc_var_int_of(knight, PREY, prey);
+        prey
+    };
+    ctx.add_timer("KNIGHT", 3000, knight, 0);
+    if reaches(ctx, knight, prey, 60) {
+        ctx.npc_do_auto_attack(knight, prey);
+    }
+}
+
+/// Elena heals the player when they need it; her following them is another
+/// clock's, and does not keep her from it.
 fn tend(ctx: &mut QuestCtx, elena: i32, player: i32) {
-    if stay_near(ctx, elena, player, 300.0, 600.0, (-100, 100)) || ctx.is_oid_dead(player) {
+    if ctx.is_oid_dead(player) {
         return;
     }
     let spell = if ctx.hp_fraction_of(player) < 0.8 {
@@ -314,7 +370,11 @@ pub fn stay_near(
 
 fn set_step(ctx: &mut QuestCtx, world: i32, step: i32) {
     if let Some(player) = ctx.instance_first_player(world) {
-        ctx.with_player_quest(player, QUEST, |q| q.set_cond(step, false));
+        ctx.with_player_quest(player, QUEST, |q| {
+            if q.is_started() {
+                q.set_cond(step, false);
+            }
+        });
     }
 }
 
@@ -374,6 +434,9 @@ fn friends_arrive(ctx: &mut QuestCtx, world: i32) {
         if [TAKHUN, ELENA].contains(&friend.npc) {
             ctx.add_timer("BLESS", 2000, npc, 0);
         }
+        if friend.npc == ELENA {
+            ctx.add_timer("HEAL", 5000, npc, 0);
+        }
     }
 }
 
@@ -415,6 +478,12 @@ fn transform(ctx: &mut QuestCtx, world: i32) {
 }
 
 fn call_to_arms(ctx: &mut QuestCtx, world: i32) {
+    let Some(player) = ctx.instance_first_player(world) else {
+        return;
+    };
+    if ctx.with_player_quest(player, QUEST, |q| q.is_started()) != Some(true) {
+        return;
+    }
     let class = first_class(ctx, world);
     let Some(friend) = FRIENDS.iter().find(|f| f.class == class) else {
         return;
@@ -659,6 +728,12 @@ fn helper(ctx: &mut QuestCtx, event: &str, npc: i32, world: i32) {
         ("FIGHT", Some(friend)) if friend.npc == ELENA => {
             ctx.add_timer("FIGHT", friend.every, npc, 0);
             if let Some(player) = player {
+                stay_near(ctx, npc, player, 300.0, 600.0, (-100, 100));
+            }
+        }
+        ("HEAL", Some(_)) => {
+            ctx.add_timer("HEAL", 1000, npc, 0);
+            if let Some(player) = player {
                 tend(ctx, npc, player);
             }
         }
@@ -681,6 +756,7 @@ fn helper(ctx: &mut QuestCtx, event: &str, npc: i32, world: i32) {
                 fight(ctx, npc, dragon, friend.spells);
             }
         }
+        ("KNIGHT", None) => hold_back(ctx, npc, world),
         ("FIGHT", None) => {
             ctx.add_timer("FIGHT", 3000, npc, 0);
             let Some(dragon) = dragon(ctx, world) else {
@@ -800,6 +876,7 @@ impl QuestScript for AntharasNest {
             if let Some(at) = ctx.npc_location(knight) {
                 ctx.add_spawn(young, (at.0, at.1, at.2, 0), true, 0, instance_id);
             }
+            ctx.add_timer("KNIGHT", 2000, knight, 0);
         }
     }
 
@@ -821,8 +898,16 @@ impl QuestScript for AntharasNest {
             ),
             HERPHAH if status == 5 => {
                 let player = ctx.player;
-                ctx.with_player_quest(player, QUEST, |q| q.set_cond(16, false));
-                later(ctx, "LEAVE", world, 5000);
+                let started = ctx.with_player_quest(player, QUEST, |q| {
+                    let started = q.is_started();
+                    if started {
+                        q.set_cond(16, false);
+                    }
+                    started
+                });
+                if started == Some(true) {
+                    later(ctx, "LEAVE", world, 5000);
+                }
                 Some("Herphah/herphah_friend001.htm".to_string())
             }
             id if status >= 4 => {
