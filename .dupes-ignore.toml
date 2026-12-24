@@ -3053,3 +3053,31 @@ reason = "PlaySound writers for different Java constructor uses; each is its own
 [[ignore]]
 fingerprint = "fec84ac8452a87fd"
 reason = "quest scripts with a similar shape; siblings differ in pages or conditions, one file per quest kept"
+
+[[ignore]]
+fingerprint = "64d8a9c2b84163e0"
+reason = "each quest's own event table: its own pages, steps and rewards"
+
+[[ignore]]
+fingerprint = "903e27a31599f2cb"
+reason = "each quest's own event table: its own pages, steps and rewards"
+
+[[ignore]]
+fingerprint = "b2c2345bc396799c"
+reason = "each quest's own event table: its own pages, steps and rewards"
+
+[[ignore]]
+fingerprint = "1e22fa1828b83d41"
+reason = "each quest's own event table: its own pages, steps and rewards"
+
+[[ignore]]
+fingerprint = "a1b7aa253ac44a78"
+reason = "each quest's own event table: its own pages, steps and rewards"
+
+[[ignore]]
+fingerprint = "6c04a0f5c4a24389"
+reason = "each quest's own talk table: its own NPCs, steps and pages"
+
+[[ignore]]
+fingerprint = "e3f87778269431e9"
+reason = "quest scripts with a similar shape: each on_event is its own quest's pages, steps and rewards"

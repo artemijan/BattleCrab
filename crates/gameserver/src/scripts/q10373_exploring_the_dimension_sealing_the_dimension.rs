@@ -42,7 +42,7 @@ impl QuestScript for Q10373ExploringTheDimensionSealingTheDimension {
 
     fn on_event(&self, ctx: &mut QuestCtx, event: &str) -> Option<String> {
         if !ctx.has_qs() {
-            return None;
+            return Some(ctx.no_quest_html());
         }
         match event {
             "34227-04.htm" => {

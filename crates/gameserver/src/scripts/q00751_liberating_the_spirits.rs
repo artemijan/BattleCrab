@@ -52,7 +52,7 @@ impl QuestScript for Q00751LiberatingTheSpirits {
 
     fn on_event(&self, ctx: &mut QuestCtx, event: &str) -> Option<String> {
         if !ctx.has_qs() {
-            return None;
+            return Some(ctx.no_quest_html());
         }
         match event {
             "30631-1.htm" | "30631-2.htm" => {}

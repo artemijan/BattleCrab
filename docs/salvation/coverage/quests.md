@@ -80,8 +80,8 @@ Helper classes (not counted above):
 | Q00143_FallenAngelRequestOfDusk | 339 | 43* | audited | `q00143_fallen_angel_request_of_dusk.rs` | round5-quests-a |
 | Q00144_PailakaInjuredDragon | 304 | 73-77 | partial | `q00144_pailaka_injured_dragon.rs` | F245 (named fixes only); F237 blanket (step/pay buttons, party kill credit, unset steps; robot-finished) |
 | Q00146_TheZeroHour | 136 | 81+* | ported, not audited | `q00146_the_zero_hour.rs` | ported from Java in S12 batches |
-| Q00149_PrimalMotherIstina | 161 | 90+ | partial | `q00149_primal_mother_istina.rs` | F229 (named fixes only) |
-| Q00150_ExtremeChallengePrimalMotherResurrected | 151 | 97+ | partial | `q00150_extreme_challenge_primal_mother_resurrected.rs` | F229 (named fixes only) |
+| Q00149_PrimalMotherIstina | 161 | 90+ | audited | `q00149_primal_mother_istina.rs` | round22-quests-b8; Left: refused reward button answers nothing |
+| Q00150_ExtremeChallengePrimalMotherResurrected | 151 | 97+ | audited | `q00150_extreme_challenge_primal_mother_resurrected.rs` | round22-quests-b8 |
 | Q00177_SplitDestiny | 355 | 80+* | audited | `q00177_split_destiny.rs` | round6-quests-a* |
 | Q00180_InfernalFlamesBurningInCrystalPrison | 130 | 97+ | partial | `q00180_infernal_flames_burning_in_crystal_prison.rs` | F236 (named fixes only); F237 blanket (step/pay buttons, party kill credit, unset steps; robot-finished) |
 | Q00181_DevilsStrikeBackAdventOfBalok | 163 | 97+ | partial | `q00181_devils_strike_back_advent_of_balok.rs` | F237 blanket (step/pay buttons, party kill credit, unset steps; robot-finished) |
@@ -224,15 +224,15 @@ Helper classes (not counted above):
 | Q00748_EndlessRevenge | 231 | 61-64 | partial | `q00748_endless_revenge.rs` | F193 (named fixes only) |
 | Q00749_TiesWithTheGuardians | 348 | 88+ | audited | `q00749_ties_with_the_guardians.rs` | round22-quests-b7 |
 | Q00750_SevenFlowers | 40 | max lvl+ | n/a | — | Java `not_done/` stub: loaded by QuestMasterHandler but only a start NPC and `addCondMinLevel(PLAYER_MAXIMUM_LEVEL)`, no steps; not ported |
-| Q00751_LiberatingTheSpirits | 193 | 95+ | partial | `q00751_liberating_the_spirits.rs` | F222 (named fixes only) |
+| Q00751_LiberatingTheSpirits | 193 | 95+ | audited | `q00751_liberating_the_spirits.rs` | round22-quests-b8 |
 | Q00752_UncoverTheSecret | 203 | 93+ | audited | `isle_of_souls_dailies.rs` | round22-quests-b6 |
 | Q00753_ReactingToACrisis | 215 | 93+ | audited | `isle_of_souls_dailies.rs` | round22-quests-b6 (Left: vaccine checks skill targets, not the caster's target) |
-| Q00754_AssistingTheRebelForces | 189 | 97+ | partial | `q00754_assisting_the_rebel_forces.rs` | F227 (named fixes only) |
-| Q00755_InNeedOfPetras | 136 | 97+ | partial | `q00755_in_need_of_petras.rs` | F227 (named fixes only) |
-| Q00756_TopQualityPetra | 142 | 97+ | partial | `q00756_top_quality_petra.rs` | F216, F227 (named fixes only) |
+| Q00754_AssistingTheRebelForces | 189 | 97+ | audited | `q00754_assisting_the_rebel_forces.rs` | round22-quests-b8 |
+| Q00755_InNeedOfPetras | 136 | 97+ | audited | `q00755_in_need_of_petras.rs` | round22-quests-b8 |
+| Q00756_TopQualityPetra | 142 | 97+ | audited | `q00756_top_quality_petra.rs` | round22-quests-b8; Left: the Lesser Zahak drop is the port's (F216) |
 | Q00757_TriolsMovement | 213 | 97+ | audited | `q00757_triols_movement.rs` | round6-quests-a* |
 | Q00758_TheFallenKingsMen | 225 | 97+ | audited | `q00758_the_fallen_kings_men.rs` | round6-quests-a* |
-| Q00759_TheDwarvenNightmareContinues | 180 | 98+ | partial | `q00759_the_dwarven_nightmare_continues.rs` | F231 (named fixes only) |
+| Q00759_TheDwarvenNightmareContinues | 180 | 98+ | audited | `q00759_the_dwarven_nightmare_continues.rs` | round22-quests-b8 |
 | Q00760_BlockTheExit | 149 | 99+ | audited | `q00760_block_the_exit.rs` | round6-quests-a*; round6-quests-c* |
 | Q00761_AssistingTheGoldenRamArmy | 204 | 65-70 | audited | `q00761_assisting_the_golden_ram_army.rs` | round5-quests-a |
 | Q00762_AnOminousRequest | 233 | 65-70 | partial | `q00762_an_ominous_request.rs` | F196 (named fixes only) |
@@ -244,12 +244,12 @@ Helper classes (not counted above):
 | Q00774_DreamingOfPeace | 206 | 90-100 | audited | `fairy_settlement_dailies.rs` | round22-quests-b6 |
 | Q00775_RetrievingTheChaosFragment | 379 | 99+ | audited | `q00775_retrieving_the_chaos_fragment.rs` | round6-quests-a*; round6-quests-c* |
 | Q00776_SlayDarkLordEkimus | 153 | 95+ | audited | `q00776_slay_dark_lord_ekimus.rs` | round6-quests-a* |
-| Q00777_SlayDarkLordTiat | 154 | 93-97 | partial | `q00777_slay_dark_lord_tiat.rs` | F235 (named fixes only) |
+| Q00777_SlayDarkLordTiat | 154 | 93-97 | audited | `q00777_slay_dark_lord_tiat.rs` | round22-quests-b8 |
 | Q00778_OperationRoaringFlame | 203 | 97+ | audited | `q00778_operation_roaring_flame.rs` | round6-quests-a* |
-| Q00779_UtilizeTheDarknessSeedOfDestruction | 196 | 93-97 | partial | `q00779_utilize_the_darkness_seed_of_destruction.rs` | F235 (named fixes only) |
+| Q00779_UtilizeTheDarknessSeedOfDestruction | 196 | 93-97 | audited | `q00779_utilize_the_darkness_seed_of_destruction.rs` | round22-quests-b8 |
 | Q00780_UtilizeTheDarknessSeedOfInfinity | 194 | 95+ | audited | `q00780_utilize_the_darkness_seed_of_infinity.rs` | round6-quests-a* |
 | Q00781_UtilizeTheDarknessSeedOfAnnihilation | 211 | 85+ | audited | `q00781_utilize_the_darkness_seed_of_annihilation.rs` | round6-quests-a* |
-| Q00782_UtilizeTheDarknessSeedOfHellfire | 212 | 97+ | ported, not audited | `q00782_utilize_the_darkness_seed_of_hellfire.rs` | ported from Java in S12 batches |
+| Q00782_UtilizeTheDarknessSeedOfHellfire | 212 | 97+ | audited | `q00782_utilize_the_darkness_seed_of_hellfire.rs` | round22-quests-b8; Left: refused pay button answers nothing |
 | Q00783_VestigeOfTheMagicPower | 274 | 99+ | audited | `q00783_vestige_of_the_magic_power.rs` | round6-quests-a* |
 | Q00787_TheRoleOfAWatcher | 257 | 81-84 | audited | `q00787_the_role_of_a_watcher.rs` | round5-quests-a |
 | Q00789_WaitingForPaagrio | 303 | 97-99 | partial | `q00789_waiting_for_paagrio.rs` | F237 blanket (step/pay buttons, party kill credit, unset steps; robot-finished) |
@@ -348,9 +348,9 @@ Helper classes (not counted above):
 | Q10344_DayOfDestinyOrcsFate | 138 | 76+ | audited | `third_class_transfer_quest.rs` | parity-audit-2026-12-22 §D/§F + parity-checked |
 | Q10345_DayOfDestinyDwarfsFate | 138 | 76+ | audited | `third_class_transfer_quest.rs` | parity-audit-2026-12-22 §D/§F + parity-checked |
 | Q10346_DayOfDestinyKamaelsFate | 138 | 76+ | audited | `third_class_transfer_quest.rs` | parity-audit-2026-12-22 §D/§F + parity-checked |
-| Q10351_OwnerOfHall | 150 | 95+ | partial | `q10351_owner_of_hall.rs` | F228 (named fixes only) |
+| Q10351_OwnerOfHall | 150 | 95+ | audited | `q10351_owner_of_hall.rs` | round22-quests-b8 |
 | Q10353_CertificationOfValue | 254 | 48+ | partial | `q10353_certification_of_value.rs` | F181 (named fixes only) |
-| Q10354_ResurrectedOwnerOfHall | 149 | 95+ | partial | `q10354_resurrected_owner_of_hall.rs` | F228 (named fixes only) |
+| Q10354_ResurrectedOwnerOfHall | 149 | 95+ | audited | `q10354_resurrected_owner_of_hall.rs` | round22-quests-b8 |
 | Q10355_BlacksmithsSoul1 | 329 | 99+ | partial | `q10355_blacksmiths_soul_1.rs` | F237 blanket (step/pay buttons, party kill credit, unset steps; robot-finished) |
 | Q10356_BlacksmithsSoul2 | 380 | 99+ | partial | `q10356_blacksmiths_soul_2.rs` | F237 blanket (step/pay buttons, party kill credit, unset steps; robot-finished) |
 | Q10358_DividedSakumPoslof | 223 | 33-40 | audited | `q10358_divided_sakum_poslof.rs` | round6-quests-b*; also F168 |
@@ -365,23 +365,23 @@ Helper classes (not counted above):
 | Q10370_MenacingTimes | 313 | 76-81 | audited | `q10370_menacing_times.rs` | round 7b |
 | Q10371_GraspThyPower | 214 | 76-81 | audited | `q10371_grasp_thy_power.rs` | round 7b |
 | Q10372_PurgatoryVolvere | 195 | 76-81 | audited | `q10372_purgatory_volvere.rs` | round 7b |
-| Q10373_ExploringTheDimensionSealingTheDimension | 114 | 95+ | partial | `q10373_exploring_the_dimension_sealing_the_dimension.rs` | F237 blanket (step/pay buttons, party kill credit, unset steps; robot-finished) |
-| Q10374_ThatPlaceSuccubus | 281 | 80+ | partial | `q10374_that_place_succubus.rs` | F237 blanket (step/pay buttons, party kill credit, unset steps; robot-finished) |
-| Q10375_SuccubusDisciples | 251 | 80+ | partial | `q10375_succubus_disciples.rs` | F237 blanket (step/pay buttons, party kill credit, unset steps; robot-finished) |
-| Q10376_BloodyGoodTime | 254 | 80+ | partial | `q10376_bloody_good_time.rs` | F237 blanket (step/pay buttons, party kill credit, unset steps; robot-finished) |
-| Q10377_TheInvadedExecutionGrounds | 241 | 95+ | partial | `q10377_the_invaded_execution_grounds.rs` | F222 (named fixes only) |
-| Q10378_WeedingWork | 174 | 95+ | partial | `q10378_weeding_work.rs` | F222 (named fixes only) |
-| Q10379_AnUninvitedGuest | 209 | 95+ | partial | `endrigos_hunts.rs` | F222 (named fixes only) |
-| Q10380_TheExecutionersExecution | 198 | 95+ | partial | `endrigos_hunts.rs` | F222 (named fixes only) |
-| Q10381_ToTheSeedOfHellfire | 165 | 97+ | partial | `q10381_to_the_seed_of_hellfire.rs` | F226 (named fixes only) |
-| Q10382_DayOfLiberation | 132 | 97+ | partial | `q10382_day_of_liberation.rs` | F226 (named fixes only) |
-| Q10383_FergasonsOffer | 177 | 97+ | partial | `q10383_fergasons_offer.rs` | F226 (named fixes only) |
-| Q10384_AnAudienceWithTauti | 164 | 97+ | partial | `q10384_an_audience_with_tauti.rs` | F226 (named fixes only) |
+| Q10373_ExploringTheDimensionSealingTheDimension | 114 | 95+ | audited | `q10373_exploring_the_dimension_sealing_the_dimension.rs` | round22-quests-b8 |
+| Q10374_ThatPlaceSuccubus | 281 | 80+ | audited | `q10374_that_place_succubus.rs` | round22-quests-b8 |
+| Q10375_SuccubusDisciples | 251 | 80+ | audited | `q10375_succubus_disciples.rs` | round22-quests-b8 |
+| Q10376_BloodyGoodTime | 254 | 80+ | audited | `q10376_bloody_good_time.rs` | round22-quests-b8 |
+| Q10377_TheInvadedExecutionGrounds | 241 | 95+ | audited | `q10377_the_invaded_execution_grounds.rs` | round22-quests-b8 |
+| Q10378_WeedingWork | 174 | 95+ | audited | `q10378_weeding_work.rs` | round22-quests-b8 |
+| Q10379_AnUninvitedGuest | 209 | 95+ | audited | `endrigos_hunts.rs` | round22-quests-b8 |
+| Q10380_TheExecutionersExecution | 198 | 95+ | audited | `endrigos_hunts.rs` | round22-quests-b8 |
+| Q10381_ToTheSeedOfHellfire | 165 | 97+ | audited | `q10381_to_the_seed_of_hellfire.rs` | round22-quests-b8 |
+| Q10382_DayOfLiberation | 132 | 97+ | audited | `q10382_day_of_liberation.rs` | round22-quests-b8 |
+| Q10383_FergasonsOffer | 177 | 97+ | audited | `q10383_fergasons_offer.rs` | round22-quests-b8 |
+| Q10384_AnAudienceWithTauti | 164 | 97+ | audited | `q10384_an_audience_with_tauti.rs` | round22-quests-b8 |
 | Q10385_RedThreadOfFate | 842 | 85+ | partial | `q10385_red_thread_of_fate.rs` | F246 (named fixes only) |
-| Q10386_MysteriousJourney | 218 | 93+ | ported, not audited | `q10386_mysterious_journey.rs` | ported from Java in S12 batches |
-| Q10387_SoullessOne | 222 | 93+ | partial | `q10387_soulless_one.rs` | F215 (named fixes only) |
-| Q10388_ConspiracyBehindDoor | 151 | 97+ | partial | `q10388_conspiracy_behind_door.rs` | F237 blanket (step/pay buttons, party kill credit, unset steps; robot-finished) |
-| Q10389_TheVoiceOfAuthority | 175 | 97+ | partial | `q10389_the_voice_of_authority.rs` | F237 blanket (step/pay buttons, party kill credit, unset steps; robot-finished) |
+| Q10386_MysteriousJourney | 218 | 93+ | audited | `q10386_mysterious_journey.rs` | round22-quests-b8 |
+| Q10387_SoullessOne | 222 | 93+ | audited | `q10387_soulless_one.rs` | round22-quests-b8; Left: party range on Spicula's credit is the port's |
+| Q10388_ConspiracyBehindDoor | 151 | 97+ | audited | `q10388_conspiracy_behind_door.rs` | round22-quests-b8; Left: explicit low-level page |
+| Q10389_TheVoiceOfAuthority | 175 | 97+ | audited | `q10389_the_voice_of_authority.rs` | round22-quests-b8; Left: explicit low-level page |
 | Q10390_KekropusLetter | 352 | 40+* | audited | `q10390_kekropus_letter.rs` | audited, round 7a |
 | Q10391_ASuspiciousHelper | 177 | 40-46 | audited | `q10391_a_suspicious_helper.rs` | round5-quests-b; also F176 |
 | Q10392_FailureAndItsConsequences | 184 | 40-46 | audited | `q10392_failure_and_its_consequences.rs` | round5-quests-b |
@@ -499,9 +499,9 @@ Helper classes (not counted above):
 | Q10658_MakkumInTheDimension | 139 | 100+ | audited | `q10658_makkum_in_the_dimension.rs` | round22-quests-b12 |
 | Q10701_TheRoadToDestruction | 122 | 93+ | partial | `q10701_the_road_to_destruction.rs` | F237 blanket (step/pay buttons, party kill credit, unset steps; robot-finished) |
 | Q10702_TheRoadToInfinity | 122 | 95+ | partial | `q10702_the_road_to_infinity.rs` | F237 blanket (step/pay buttons, party kill credit, unset steps; robot-finished) |
-| Q10703_BottleOfIstinasSoul | 137 | 97+ | partial | `q10703_bottle_of_istinas_soul.rs` | F229 (named fixes only) |
-| Q10704_BottleOfOctavisSoul | 138 | 95+ | partial | `q10704_bottle_of_octavis_soul.rs` | F228 (named fixes only) |
-| Q10705_BottleOfTautisSoul | 134 | 97+ | partial | `q10705_bottle_of_tautis_soul.rs` | F227 (named fixes only) |
+| Q10703_BottleOfIstinasSoul | 137 | 97+ | audited | `q10703_bottle_of_istinas_soul.rs` | round22-quests-b8 |
+| Q10704_BottleOfOctavisSoul | 138 | 95+ | audited | `q10704_bottle_of_octavis_soul.rs` | round22-quests-b8 |
+| Q10705_BottleOfTautisSoul | 134 | 97+ | audited | `q10705_bottle_of_tautis_soul.rs` | round22-quests-b8 |
 | Q10707_FlamesOfSorrow | 187 | 46-51 | audited | `q10707_flames_of_sorrow.rs` | round 8 |
 | Q10708_StrengthenTheBarrier | 161 | 52-57 | audited | `q10708_strengthen_the_barrier.rs` | round 8 |
 | Q10709_TheStolenSeed | 219 | 56-61 | audited | `q10709_the_stolen_seed.rs` | round 8 |

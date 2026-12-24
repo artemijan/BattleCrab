@@ -49,7 +49,7 @@ impl QuestScript for Q10378WeedingWork {
 
     fn on_event(&self, ctx: &mut QuestCtx, event: &str) -> Option<String> {
         if !ctx.has_qs() {
-            return None;
+            return Some(ctx.no_quest_html());
         }
         match event {
             "33697-01a.htm" | "33697-01b.htm" => {}

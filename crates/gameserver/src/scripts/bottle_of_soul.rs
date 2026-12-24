@@ -75,8 +75,12 @@ impl QuestScript for BottleOfSoul {
                 }
                 ctx.start_quest();
             }
-            "06.html" if ctx.is_cond(1) => {
-                if !ctx.other_quest_completed(self.boss_quest) || !ctx.take_items(self.bottle, 1) {
+            "06.html" => {
+                // Java answers the no-quest page for any refusal here.
+                if !ctx.is_cond(1)
+                    || !ctx.other_quest_completed(self.boss_quest)
+                    || !ctx.take_items(self.bottle, 1)
+                {
                     return Some(ctx.no_quest_html());
                 }
                 ctx.with_other_quest(self.boss_quest, |boss| {
