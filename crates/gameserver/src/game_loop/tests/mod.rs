@@ -321,6 +321,7 @@ mod round15_party_window_rooms_tests;
 mod round15_quest_api_tests;
 mod round15_quest_runtime_instances_tests;
 mod round15_residences_minigames_seasonal_tests;
+mod round16_admin_services_tests;
 mod round16_castles_forts_tests;
 mod round16_cc_duels_side_systems_tests;
 mod round16_clans_tests;

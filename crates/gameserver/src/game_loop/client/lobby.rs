@@ -1178,6 +1178,7 @@ pub(crate) fn handle_enter_world(world: &mut World, client_id: u32) {
     // …and `PremiumManager`'s: the premium flag (`ExBrPremiumState`).
     crate::game_loop::admin::premium::on_enter_world(world, object_id);
     crate::game_loop::upkeep::announcements::show(world, client_id, object_id);
+    crate::game_loop::upkeep::restart::send_login_notice(world, client_id);
     // `EnterWorld`'s `.expoff` notice.
     if crate::game_loop::helpers::player_var(world, object_id, "EXPOFF") == Some("true") {
         crate::game_loop::helpers::send_message(world, client_id, "Experience gain is disabled.");
@@ -1206,6 +1207,8 @@ pub(crate) fn handle_enter_world(world: &mut World, client_id: u32) {
     crate::game_loop::items::conditions::on_enter_world(world, object_id);
     // `PetitionManager.checkPetitionMessages`: a pending consultation replays.
     crate::game_loop::moderation::petition::on_enter_world(world, object_id);
+    // `PlayerStat.setStartingExp` — the bot report's "no XP since connecting".
+    crate::game_loop::moderation::bot_report::on_enter_world(world, object_id);
     // `if (getClanJoinExpiryTime() > currentTimeMillis())`: still under the
     // penalty of a recent dismissal.
     if world

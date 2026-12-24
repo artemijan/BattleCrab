@@ -48,6 +48,12 @@ use crate::world::World;
 /// `now_millis` is epoch-based and 1970-01-01 was a **Thursday**, so the
 /// weekday is `((days + 4) % 7) + 1`.
 ///
+/// J, fixed: Java reuses one `Calendar` for every entry, so an entry rolled to
+/// tomorrow (or to a permitted weekday) leaves the next entry starting from
+/// that later date, and `lastRestart` aliases the same object, so the time
+/// it names is the last entry's, not the soonest. Each entry starts from now
+/// here.
+///
 /// Returns `None` when the schedule is empty or every entry is unparseable —
 /// Java logs "the scheduled server restart config is not set properly" and
 /// schedules nothing.
@@ -94,6 +100,65 @@ pub(crate) fn next_restart_delay_ms(
         }
     }
     best
+}
+
+/// `ServerRestartManager.getNextRestartTime`: the soonest scheduled restart
+/// as `HH:mm`, or — when `ServerRestartDays` names only some weekdays —
+/// `MMMM d'th' HH:mm` (`Locale.UK`, e.g. "December 24th 06:00"); "unknown"
+/// when the schedule names no valid time.
+pub(crate) fn next_restart_time_text(now_millis: i64, schedule: &[String], days: &[i32]) -> String {
+    const MONTHS: [&str; 12] = [
+        "January",
+        "February",
+        "March",
+        "April",
+        "May",
+        "June",
+        "July",
+        "August",
+        "September",
+        "October",
+        "November",
+        "December",
+    ];
+    let Some(delay) = next_restart_delay_ms(now_millis, schedule, days) else {
+        return "unknown".to_string();
+    };
+    let (_, month, day, hour, minute, _) = commons::util::civil_from_millis(now_millis + delay);
+    if days.is_empty() || days.len() == 7 {
+        return format!("{hour:02}:{minute:02}");
+    }
+    let suffix = match day {
+        1 | 21 | 31 => "st",
+        2 | 22 => "nd",
+        3 | 23 => "rd",
+        _ => "th",
+    };
+    let month_name = MONTHS[(month as usize).saturating_sub(1).min(11)];
+    format!("{month_name} {day}{suffix} {hour:02}:{minute:02}")
+}
+
+/// `EnterWorld`, after the announcements: with `ServerRestartScheduleEnabled`
+/// and `ServerRestartScheduleMessage`, a `[SERVER]` line naming the next
+/// scheduled restart.
+pub(crate) fn send_login_notice(world: &World, client_id: u32) {
+    let cfg = &world.cfg.server;
+    if !cfg.server_restart_schedule_enabled || !cfg.server_restart_schedule_message {
+        return;
+    }
+    let when = next_restart_time_text(
+        commons::util::now_millis(),
+        &cfg.server_restart_schedule,
+        &cfg.server_restart_days,
+    );
+    let say = crate::network::server_packets::creature_say(
+        0,
+        crate::enums::ChatType::Battlefield,
+        "[SERVER]",
+        &format!("Next restart is scheduled at {when}."),
+        None,
+    );
+    crate::game_loop::helpers::send_to_client(world, client_id, say);
 }
 
 /// `Calendar.DAY_OF_WEEK` for an epoch-millis instant: Sunday = 1 … Saturday

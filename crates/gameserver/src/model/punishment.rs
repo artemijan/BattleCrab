@@ -161,9 +161,18 @@ impl PunishmentManager {
         id
     }
 
-    /// Insert an already-built punishment (used by both the boot load and
-    /// `//jail`; the id must already be set).
-    pub fn add(&mut self, task: Punishment) {
+    /// Java `PunishmentHolder.addPunishment`: register an already-built
+    /// punishment (the id must already be set) unless it has expired. The
+    /// holder is a map per `(key, affect)` keyed by type, so a second row for
+    /// the same `(key, affect, type)` replaces the first rather than standing
+    /// beside it (a duplicate left behind would keep the player punished after
+    /// the one `remove` lifted).
+    pub fn add(&mut self, task: Punishment, now: i64) {
+        if task.is_expired(now) {
+            return;
+        }
+        self.tasks
+            .retain(|p| !(p.key == task.key && p.affect == task.affect && p.ptype == task.ptype));
         self.tasks.push(task);
     }
 
@@ -284,15 +293,18 @@ mod tests {
         assert_eq!(m.next_id, 1);
         let id = m.alloc_id();
         assert_eq!(id, 1);
-        m.add(Punishment {
-            id,
-            key: "42".into(),
-            affect: PunishmentAffect::Character,
-            ptype: PunishmentType::Jail,
-            expiration: 0,
-            reason: String::new(),
-            punished_by: String::new(),
-        });
+        m.add(
+            Punishment {
+                id,
+                key: "42".into(),
+                affect: PunishmentAffect::Character,
+                ptype: PunishmentType::Jail,
+                expiration: 0,
+                reason: String::new(),
+                punished_by: String::new(),
+            },
+            0,
+        );
         assert!(m.has_punishment("42", PunishmentAffect::Character, PunishmentType::Jail));
         // player_has checks the character affect key.
         assert!(m.player_has(PunishmentType::Jail, 42, "acc", "1.2.3.4", None));

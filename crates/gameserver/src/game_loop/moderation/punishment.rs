@@ -31,9 +31,10 @@ const JAIL_OUT_LOC: (i32, i32, i32) = (17836, 170178, -3507);
 pub(crate) fn on_loaded(world: &mut World, next_id: i32, punishments: Vec<Punishment>) {
     world.punishments.next_id = next_id.max(1);
     let count = punishments.len();
+    let now = commons::util::now_millis();
     for task in punishments {
         arm_expiry(world, task.id, task.expiration);
-        world.punishments.add(task);
+        world.punishments.add(task, now);
     }
     info!("PunishmentManager: Loaded {count} active punishments.");
 }
@@ -61,7 +62,49 @@ pub(crate) fn on_expire(world: &mut World, punishment_id: i32) {
         return;
     };
     let _ = world.db.send(DbCommand::DeletePunishment { id: task.id });
+    // `PunishmentTask.run` → `PunishmentManager.stopPunishment`, which lifts a
+    // ban's access level too.
+    set_ban_access_level(world, &task, 0);
     end_effect(world, &task);
+}
+
+/// `PunishmentManager.startPunishment`/`stopPunishment`'s BAN arm: an account
+/// ban sets the account's access level on the login server (`-1` banned,
+/// `0` lifted), a character ban the character's `accessLevel` column.
+///
+/// Round 16 (J): Java writes the column only, then the ban's own kick stores
+/// the online character over it with the level it had in memory, so a ban
+/// of an online character never kept its `-1`. The level in memory follows
+/// the column here.
+fn set_ban_access_level(world: &mut World, task: &Punishment, level: i32) {
+    if task.ptype != PunishmentType::Ban {
+        return;
+    }
+    match task.affect {
+        PunishmentAffect::Account => {
+            let _ =
+                world
+                    .login
+                    .link
+                    .send(crate::loginlink::LoginLinkCommand::SetAccountAccessLevel {
+                        account: task.key.clone(),
+                        level,
+                    });
+        }
+        PunishmentAffect::Character => {
+            let Ok(char_id) = task.key.parse::<i32>() else {
+                return;
+            };
+            let _ = world.db.send(DbCommand::SetAccessLevel { char_id, level });
+            if let Some(p) = world.objects.get_component_mut::<Player>(&char_id) {
+                p.access_level = level;
+            }
+            if world.char_access_levels.contains_key(&char_id) {
+                world.char_access_levels.insert(char_id, level);
+            }
+        }
+        PunishmentAffect::Ip | PunishmentAffect::Hwid => {}
+    }
 }
 
 // ---------------------------------------------------------------------------
@@ -105,7 +148,10 @@ pub(crate) fn start_punishment(
         reason,
         punished_by,
     });
-    world.punishments.add(task.clone());
+    set_ban_access_level(world, &task, -1);
+    world
+        .punishments
+        .add(task.clone(), commons::util::now_millis());
     arm_expiry(world, id, expiration);
     apply_effect(world, &task);
     true
@@ -123,6 +169,7 @@ pub(crate) fn stop_punishment(
         return false;
     };
     let _ = world.db.send(DbCommand::DeletePunishment { id: task.id });
+    set_ban_access_level(world, &task, 0);
     end_effect(world, &task);
     true
 }

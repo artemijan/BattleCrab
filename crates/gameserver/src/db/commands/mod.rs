@@ -94,6 +94,7 @@ pub(crate) async fn run(
     // `DatabaseIdManager`'s `UPDATE characters SET online = 0`: nobody is in a
     // world that has just started, whatever a crash left in the column.
     characters::set_all_offline(&db).await;
+    super::boot::clean_timestamps(&db, commons::util::now_millis()).await;
 
     let mut next_id = load_next_id(&db, ids.first_object_id).await;
 

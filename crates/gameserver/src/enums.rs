@@ -386,6 +386,9 @@ pub enum ChatType {
     CriticalAnnounce = 18,
     /// Ferry announcements (`CreatureSay(ChatType.BOAT, ...)`) — server-sent only.
     Boat = 11,
+    /// `ChatType.BATTLEFIELD` — server-sent only here: `EnterWorld`'s
+    /// "[SERVER] Next restart is scheduled at …" line.
+    Battlefield = 20,
     /// `ChatType.WORLD` — the server-wide channel handled by
     /// `handlers/chathandlers/ChatWorld.java`: a minimum level, a daily point
     /// quota and a per-speaker reuse window, then a broadcast to every online

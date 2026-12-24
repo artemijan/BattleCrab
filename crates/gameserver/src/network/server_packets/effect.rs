@@ -253,6 +253,20 @@ pub fn magic_skill_use_raw(
     skill_level: i32,
     hit_time: i32,
 ) -> Vec<u8> {
+    magic_skill_use_with_action(caster, target, skill_id, skill_level, hit_time, -1)
+}
+
+/// [`magic_skill_use_raw`] with Java's trailing `actionId`: a summon's cast
+/// names the action-bar button (`ActionData.getSkillActionId`) so the owner's
+/// client shows that button's reuse; `-1` (anyone else) writes `0, 0`.
+pub fn magic_skill_use_with_action(
+    caster: (i32, i32, i32, i32),
+    target: (i32, i32, i32, i32),
+    skill_id: i32,
+    skill_level: i32,
+    hit_time: i32,
+    action_id: i32,
+) -> Vec<u8> {
     let mut w = PacketWriter::new();
     w.write_u8(opcodes::MAGIC_SKILL_USE);
     w.write_i32(0); // casting bar: NORMAL
@@ -271,8 +285,8 @@ pub fn magic_skill_use_raw(
     w.write_i32(target.1);
     w.write_i32(target.2);
     w.write_i32(target.3);
-    w.write_i32(0); // actionId used (actionId < 0 → 0)
-    w.write_i32(0); // actionId
+    w.write_i32(i32::from(action_id >= 0)); // actionId used
+    w.write_i32(action_id.max(0)); // actionId
     w.into_bytes()
 }
 

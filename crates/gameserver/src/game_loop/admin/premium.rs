@@ -224,7 +224,43 @@ pub(crate) fn add_premium_time(world: &mut World, account: &str, duration_millis
     if let Some(oid) = gaining {
         send_premium_state(world, oid, true);
     }
+    // `stopExpireTask` + `startExpireTask(player, newPremiumExpiration - now)`
+    // for that first online character, gaining or not.
+    if let Some(oid) = online_player_of(world, account) {
+        arm_expire(world, oid, new_end, now);
+    }
     new_end
+}
+
+/// `startExpireTask(player, end - now)`. The task carries the expiry it is
+/// for, so re-arming needs no cancel: the stale one finds a different end.
+fn arm_expire(world: &mut World, object_id: i32, end: i64, now: i64) {
+    let at = world.tick + crate::scheduler::ms_to_ticks((end - now).max(0));
+    world.scheduler.schedule(
+        at,
+        crate::scheduler::ScheduledTask::PremiumExpire { object_id, end },
+    );
+}
+
+/// `PremiumExpireTask.run` → `setPremiumStatus(false)`: the badge goes. The
+/// row stays until the next login clears it, as in Java.
+pub(crate) fn handle_expire(world: &mut World, object_id: i32, end: i64) {
+    if !premium_system_enabled(world) {
+        return;
+    }
+    let Some(account) = world
+        .objects
+        .get_component::<crate::model::Player>(&object_id)
+        .map(|p| p.account.clone())
+    else {
+        return;
+    };
+    if get_premium_expiration(world, &account) != end
+        || crate::game_loop::helpers::client_for_player(world, object_id).is_none()
+    {
+        return;
+    }
+    send_premium_state(world, object_id, false);
 }
 
 /// The first in-game character of `account` (Java's `World.getPlayers()`
@@ -253,10 +289,31 @@ fn send_premium_state(world: &World, object_id: i32, premium: bool) {
 }
 
 /// `PremiumManager`'s `OnPlayerLogin` listener, registered only with the
-/// premium system on: `setPremiumStatus(expiration > now)` sends the flag.
-pub(crate) fn on_enter_world(world: &World, object_id: i32) {
-    if premium_system_enabled(world) {
-        send_premium_state(world, object_id, has_premium_status(world, object_id));
+/// premium system on: `setPremiumStatus(expiration > now)` sends the flag,
+/// arms the expiry while premium lasts, and drops an expired row
+/// (`removePremiumStatus(account, false)`).
+pub(crate) fn on_enter_world(world: &mut World, object_id: i32) {
+    if !premium_system_enabled(world) {
+        return;
+    }
+    let Some(account) = world
+        .objects
+        .get_component::<crate::model::Player>(&object_id)
+        .map(|p| p.account.clone())
+    else {
+        return;
+    };
+    let now = commons::util::now_millis();
+    let expiration = get_premium_expiration(world, &account);
+    send_premium_state(world, object_id, expiration > now);
+    if expiration > now {
+        arm_expire(world, object_id, expiration, now);
+    } else if expiration > 0 {
+        let key = account.to_lowercase();
+        world.premium.remove(&key);
+        let _ = world
+            .db
+            .send(crate::db::DbCommand::DeletePremium { account_name: key });
     }
 }
 

@@ -75,7 +75,14 @@ pub(crate) async fn load_instance_times(db: &DatabaseConnection) -> Vec<(i32, i3
 /// every table that stores one — not just `characters` (a fresh id here that
 /// collides with an existing `items.object_id` fails its INSERT silently).
 ///
-/// Both id columns are `INTEGER`, so their `MAX` decodes as `i32` — PostgreSQL
+/// The tables are Java's `EXTRACT_USED_OBJECT_ID_QUERIES`: characters, items,
+/// clans, ground items and mail. A clan, a dropped item or a message can hold
+/// the highest id ever handed out (an item dropped on the ground leaves
+/// `items` for `itemsonground`), and counting past characters and items only
+/// would give the next character the id of a clan whose warehouse rows share
+/// `items.owner_id`, or a new item the id of one still lying on the ground.
+///
+/// Every id column is `INTEGER`, so their `MAX` decodes as `i32` — PostgreSQL
 /// refuses it as `i64`. A failure is logged loudly rather than read as "no
 /// rows": counting from `FirstObjectId` again would hand out ids that existing
 /// characters and items already hold.
@@ -100,7 +107,23 @@ pub(crate) async fn load_next_id(db: &DatabaseConnection, first_object_id: i64) 
             .await;
     let max_item =
         max_of::<entity::items::Entity>(db, entity::items::Column::ObjectId, "item").await;
-    (max_char.max(max_item) + 1).max(first_object_id)
+    let max_clan =
+        max_of::<entity::clan_data::Entity>(db, entity::clan_data::Column::ClanId, "clan").await;
+    let max_ground = max_of::<entity::itemsonground::Entity>(
+        db,
+        entity::itemsonground::Column::ObjectId,
+        "ground item",
+    )
+    .await;
+    let max_message =
+        max_of::<entity::messages::Entity>(db, entity::messages::Column::MessageId, "message")
+            .await;
+    let highest = max_char
+        .max(max_item)
+        .max(max_clan)
+        .max(max_ground)
+        .max(max_message);
+    (highest + 1).max(first_object_id)
 }
 /// `GrandBossManager.init` — every `grandboss_data` row.
 ///
