@@ -674,6 +674,7 @@ pub(crate) fn apply_due_tasks(world: &mut World) {
             }
             ScheduledTask::DuelCountdown { duel_id } => duel::handle_countdown(world, duel_id),
             ScheduledTask::DuelTick { duel_id } => duel::handle_tick(world, duel_id),
+            ScheduledTask::DuelEnd { duel_id } => duel::handle_end(world, duel_id),
             ScheduledTask::PartyLootChangeTimeout { party_id, seq } => {
                 party::handle_loot_change_timeout(world, party_id, seq);
             }
@@ -822,6 +823,9 @@ pub(crate) fn apply_due_tasks(world: &mut World) {
             }
             ScheduledTask::PunishmentExpire { punishment_id } => {
                 punishment::on_expire(world, punishment_id)
+            }
+            ScheduledTask::ChatBanVisual { object_id } => {
+                punishment::show_chat_ban_visual(world, object_id)
             }
             ScheduledTask::JailTeleport {
                 object_id,

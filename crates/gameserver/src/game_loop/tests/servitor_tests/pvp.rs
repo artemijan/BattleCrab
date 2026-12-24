@@ -254,6 +254,7 @@ fn a_summons_blow_cannot_kill_a_duel_opponent() {
             winner_team: 0,
             interrupted: false,
             panel_sent: Default::default(),
+            finished: None,
         },
     );
     world

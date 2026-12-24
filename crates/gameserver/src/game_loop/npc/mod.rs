@@ -5,7 +5,6 @@ use crate::game_loop::combat::death::calculate_rewards;
 use crate::game_loop::combat::{pvp, target};
 use crate::game_loop::core_boss::CORE;
 use crate::game_loop::helpers::instance_of;
-use crate::game_loop::items::cursed_weapon;
 use crate::game_loop::net::broadcast;
 use crate::game_loop::space::position::{maybe_position, region_cell_of, set_position_heading};
 use crate::game_loop::space::visibility;
@@ -1239,9 +1238,6 @@ pub(crate) fn npc_do_die(world: &mut World, npc_oid: i32, killer_oid: i32) {
     // before it could think.
     ai::faction_call_on_kill(world, npc_oid, killer_oid);
 
-    // `CursedWeaponsManager.checkDrop`: an ordinary monster slain by an
-    // un-cursed player has a tiny chance to drop a cursed weapon.
-    cursed_weapon::on_monster_killed(world, npc_oid, killer_oid);
     // `CaptchaManager`'s `ON_CREATURE_KILLED` listener.
     crate::game_loop::moderation::captcha::on_monster_killed(world, killer_oid, npc_oid);
 

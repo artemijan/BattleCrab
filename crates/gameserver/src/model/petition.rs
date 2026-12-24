@@ -106,22 +106,29 @@ pub struct PetitionManager {
 }
 
 impl PetitionManager {
-    fn alloc_id(&mut self) -> i32 {
-        // Java draws from the global IdManager; a private counter is enough here
-        // since petitions never touch the object store or persist.
+    /// Java `new Petition` draws `IdManager.getNextId()` — the global object
+    /// id pool, so the receipt number a player sees is an object id. `pooled`
+    /// is that id; with the pool momentarily dry (a refill in flight) the
+    /// manager's own counter stands in.
+    fn alloc_id(&mut self, pooled: Option<i32>) -> i32 {
+        if let Some(id) = pooled {
+            return id;
+        }
         self.next_id += 1;
         self.next_id
     }
 
     /// Java `submitPetition`: register a new pending petition, return its id.
+    /// `pooled` is the id from `World::alloc_object_id`.
     pub fn submit(
         &mut self,
+        pooled: Option<i32>,
         petitioner: i32,
         petitioner_name: String,
         content: String,
         ptype: PetitionType,
     ) -> i32 {
-        let id = self.alloc_id();
+        let id = self.alloc_id(pooled);
         self.pending.insert(
             id,
             Petition {

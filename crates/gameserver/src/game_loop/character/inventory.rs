@@ -278,6 +278,7 @@ pub(crate) fn add_item_dropping_overflow(world: &mut World, player: i32, item_id
         item.item_id,
         item.count,
         item.enchant_level,
+        items::ground_items::DropSource::Player,
     ) {
         items::ground_items::set_carried(world, ground, Some(item));
     }

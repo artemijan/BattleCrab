@@ -217,8 +217,11 @@ fn no_surrender_before_the_duel_begins() {
     duel::handle_request_duel_surrender(&mut world, 2);
     assert_eq!(world.duels.len(), 1, "the countdown runs on");
 
-    advance_ticks(&mut world, 60);
+    advance_ticks(&mut world, 260);
     duel::handle_request_duel_surrender(&mut world, 2);
+    // Round 17: the surrender is decided at the next 1 s check and the duel
+    // ends 5 s after that.
+    advance_ticks(&mut world, 61);
     assert!(world.duels.is_empty(), "a live duel can be given up");
 }
 
@@ -228,7 +231,7 @@ fn no_surrender_before_the_duel_begins() {
 fn the_duel_panel_ignores_an_mp_only_change() {
     let (mut world, _db, _l) = cast_test_world();
     let (mut oa, mut ob) = duellists(&mut world);
-    advance_ticks(&mut world, 60);
+    advance_ticks(&mut world, 260);
     assert!(world.duels.values().all(|d| d.countdown <= 0));
     // Whatever regeneration moved since the start shows once first.
     crate::game_loop::party::notify_party_vitals(&world, A);

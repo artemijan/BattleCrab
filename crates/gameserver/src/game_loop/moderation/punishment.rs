@@ -460,8 +460,12 @@ fn apply_chatban_to_player(world: &mut World, player_oid: i32, expiration: i64) 
     refresh_etc_status(world, player_oid);
 }
 
-/// Java `ChatBanHandler.removeFromPlayer`: "Chat enabled." and the icon.
+/// Java `ChatBanHandler.removeFromPlayer`: "Chat enabled." and the icon,
+/// with `PunishmentTask.onEnd`'s `stopAbnormalVisualEffect(NO_CHAT)`. Java
+/// stops the visual only for a CHARACTER chat ban, leaving it on a player
+/// whose account, IP or HWID ban ended (J, fixed: every released player).
 fn remove_chatban_from_player(world: &mut World, player_oid: i32) {
+    set_no_chat_visual(world, player_oid, false);
     crate::game_loop::helpers::send_sm_bare_to_player(
         world,
         player_oid,
@@ -638,6 +642,46 @@ pub(crate) fn on_enter_world(world: &mut World, client_id: u32, object_id: i32) 
     // icon lit (its mask reads `is_chat_banned`).
     if is_chat_banned(world, object_id) {
         refresh_etc_status(world, object_id);
+    }
+    // …and 5.5 s later, if still banned, the `NO_CHAT` visual over the head.
+    world.scheduler.schedule(
+        world.tick + crate::scheduler::ms_to_ticks(CHAT_BAN_VISUAL_DELAY_MS),
+        ScheduledTask::ChatBanVisual { object_id },
+    );
+}
+
+/// `EnterWorld`'s chat-ban icon delay.
+const CHAT_BAN_VISUAL_DELAY_MS: u64 = 5500;
+
+/// `AbnormalVisualEffect.NO_CHAT`'s client id.
+const NO_CHAT_VISUAL: i16 = 68;
+
+/// `startAbnormalVisualEffect(NO_CHAT)` / `stopAbnormalVisualEffect(NO_CHAT)`.
+fn set_no_chat_visual(world: &mut World, object_id: i32, on: bool) {
+    use crate::model::components::player::AdminVisuals;
+    let mut visuals = world
+        .objects
+        .get_component::<AdminVisuals>(&object_id)
+        .map_or_else(Vec::new, |v| v.0.clone());
+    let had = visuals.contains(&NO_CHAT_VISUAL);
+    if had == on {
+        return;
+    }
+    visuals.retain(|&v| v != NO_CHAT_VISUAL);
+    if on {
+        visuals.push(NO_CHAT_VISUAL);
+    }
+    world
+        .objects
+        .add_components(&object_id, AdminVisuals(visuals));
+    crate::game_loop::admin::flags::push_admin_visuals(world, object_id);
+}
+
+/// The `ChatBanVisual` task: `if (player.isChatBanned())
+/// startAbnormalVisualEffect(NO_CHAT)`.
+pub(crate) fn show_chat_ban_visual(world: &mut World, object_id: i32) {
+    if world.objects.has_component::<Player>(&object_id) && is_chat_banned(world, object_id) {
+        set_no_chat_visual(world, object_id, true);
     }
 }
 

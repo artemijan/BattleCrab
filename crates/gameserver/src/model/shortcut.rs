@@ -252,8 +252,10 @@ pub fn encode_commands(commands: &[MacroCmd]) -> String {
         }
         s.push(';');
     }
-    if s.len() > 255 {
-        s.truncate(255);
+    // `setLength(255)` counts characters, not bytes: a byte cut could land
+    // inside a multi-byte name character, which `String::truncate` panics on.
+    if let Some((cut, _)) = s.char_indices().nth(255) {
+        s.truncate(cut);
     }
     s
 }

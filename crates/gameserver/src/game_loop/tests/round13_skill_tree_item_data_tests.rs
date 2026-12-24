@@ -398,6 +398,10 @@ fn a_second_cursed_weapon_picked_up_disappears_with_an_announce() {
     add_test_npc(&mut world, MONSTER_OID, 900001, "Monster", 20, 500, 600, 0);
     world.force_roll(0);
     cursed_weapon::on_monster_killed(&mut world, MONSTER_OID, 6103);
+    advance_ticks(
+        &mut world,
+        crate::game_loop::items::ground_items::LOOT_PROTECTION_TICKS,
+    );
     let idx = zariche(&world);
     let ground_oid = world.cursed_weapons[idx].dropped_item_oid;
     drain(&mut picker);

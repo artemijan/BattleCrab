@@ -348,12 +348,7 @@ pub(crate) fn drop_item_from_npc(
         (1, 1)
     };
     for _ in 0..objects {
-        let x = pos.x + world.roll(RANDOM_ITEM_DROP_LIMIT * 2 + 1) - RANDOM_ITEM_DROP_LIMIT;
-        let y = pos.y + world.roll(RANDOM_ITEM_DROP_LIMIT * 2 + 1) - RANDOM_ITEM_DROP_LIMIT;
-        let (x, y, z) =
-            world
-                .geo_of(npc_oid)
-                .get_valid_location(pos.x, pos.y, pos.z, x, y, pos.z + 20);
+        let (x, y, z) = npc_drop_spot(world, npc_oid, &pos);
         let ground_oid = spawn_ground_item(
             world,
             item_id,
@@ -369,17 +364,31 @@ pub(crate) fn drop_item_from_npc(
     }
 }
 
+/// `Npc.dropItem`'s landing spot: a random point within
+/// [`RANDOM_ITEM_DROP_LIMIT`] of the NPC at `pos` on x and y, 20 above it,
+/// pulled back to the last walkable cell on the way (`Item.dropMe`).
+pub(crate) fn npc_drop_spot(world: &mut World, npc_oid: i32, pos: &Position) -> (i32, i32, i32) {
+    let x = pos.x + world.roll(RANDOM_ITEM_DROP_LIMIT * 2 + 1) - RANDOM_ITEM_DROP_LIMIT;
+    let y = pos.y + world.roll(RANDOM_ITEM_DROP_LIMIT * 2 + 1) - RANDOM_ITEM_DROP_LIMIT;
+    world
+        .geo_of(npc_oid)
+        .get_valid_location(pos.x, pos.y, pos.z, x, y, pos.z + 20)
+}
+
 /// The landing half of `Player.dropItem(process, item, reference, …)` — the
 /// overload a death drop goes through, which picks the spot itself: within 25
 /// of the player on x and y (`getX() + Rnd.get(50) - 25`), 20 above, then
 /// `Item.dropMe`'s walk back to the last walkable cell. Returns the ground
 /// item's object id; taking the item out of the inventory is the caller's.
+/// `source` picks the auto-destroy rule (a wielder's cursed weapon never
+/// decays).
 pub(crate) fn drop_item_from_player(
     world: &mut World,
     player_oid: i32,
     item_id: i32,
     count: i64,
     enchant: i32,
+    source: DropSource,
 ) -> Option<i32> {
     let pos = maybe_position(world, player_oid)?;
     let x = pos.x + world.roll(50) - 25;
@@ -389,15 +398,7 @@ pub(crate) fn drop_item_from_player(
             .geo_of(player_oid)
             .get_valid_location(pos.x, pos.y, pos.z, x, y, pos.z + 20);
     Some(spawn_ground_item(
-        world,
-        item_id,
-        count,
-        enchant,
-        x,
-        y,
-        z,
-        player_oid,
-        DropSource::Player,
+        world, item_id, count, enchant, x, y, z, player_oid, source,
     ))
 }
 
@@ -491,15 +492,6 @@ pub(crate) fn pickup_ground_item(
         return;
     };
     let region = region_cell_of(world, item_oid).unwrap_or_else(|| region_of(pos.x, pos.y));
-    // A cursed weapon lying on the ground curses whoever grabs it — route into
-    // the cursed-weapon pickup path (its own get-item broadcast + despawn +
-    // activation) instead of the plain give.
-    if cursed_weapon::is_dropped_cursed(world, g.item_id) {
-        cursed_weapon::try_pickup(
-            world, client_id, player_oid, item_oid, region, g.item_id, pos,
-        );
-        return;
-    }
     // `getDropProtection().tryPickUp(this)`, ahead of the capacity check.
     if !drop_protection_allows(world, &g, player_oid) {
         send_action_failed(world, client_id);
@@ -598,6 +590,17 @@ pub(crate) fn pickup_ground_item(
         world
             .objects
             .remove_component::<crate::model::components::commerce::ActiveMultisell>(&player_oid);
+    }
+    // A cursed weapon lying on the ground curses whoever grabs it — route into
+    // the cursed-weapon pickup path (its own get-item broadcast + despawn +
+    // activation) instead of the plain give. Java reaches it through
+    // `addItem` after every pickup gate above (loot protection, a full bag,
+    // invulnerability); the port checked it first (round 17).
+    if cursed_weapon::is_dropped_cursed(world, g.item_id) {
+        cursed_weapon::try_pickup(
+            world, client_id, player_oid, item_oid, region, g.item_id, pos,
+        );
+        return;
     }
     broadcast::broadcast_near_region_in(
         world,
