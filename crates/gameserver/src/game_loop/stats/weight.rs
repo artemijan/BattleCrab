@@ -21,7 +21,7 @@ use crate::model::skill::effects::StatModifierEffect;
 use crate::world::World;
 
 /// Java `CommonSkill.WEIGHT_PENALTY`.
-const WEIGHT_PENALTY_SKILL: i32 = 4270;
+pub(crate) const WEIGHT_PENALTY_SKILL: i32 = 4270;
 
 /// Java's `BaseStat.CON.calcBonus(this) * 69000` — the "weight limit" constant
 /// from the 2007 formula its own comment cites.

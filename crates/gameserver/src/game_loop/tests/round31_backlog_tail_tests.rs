@@ -3,16 +3,16 @@
 //! roll is drawn, no wall clock.
 
 use super::*;
-use crate::model::components::space::{MoveToPawnState, PathWait};
+use crate::model::components::space::MoveToPawnState;
 use crate::model::components::stats::{ExpertisePenalty, WeightPenalty};
 use crate::model::movement::MoveData;
 use crate::network::server_packets::opcodes;
 
-const ME: i32 = 31_101;
+pub(super) const ME: i32 = 31_101;
 const MOB: i32 = 31_301;
 const MOB_ID: i32 = 93_001;
 const ETC_STATUS_UPDATE: u8 = 0xF9;
-const SKILL_LIST: u8 = 0x5F;
+pub(super) const SKILL_LIST: u8 = 0x5F;
 
 // --- §1: `clientStoppedMoving` for players, `clientStopMoving`'s reset -----
 
@@ -176,36 +176,11 @@ fn stopping_a_chase_zeroes_its_offset() {
     assert!(pkts.iter().any(|p| is_for(p, opcodes::STOP_MOVE, ME)));
 }
 
-/// A chase whose path search is still out keeps its offset through a stop,
-/// so the reply still announces `MoveToPawn`.
-#[test]
-fn a_stop_during_a_path_search_keeps_the_offset() {
-    let (mut world, _db, _l) = combat_test_world();
-    add_test_npc(&mut world, MOB, MOB_ID, "Monster", 5, 300, 0, 0);
-    world.objects.add_components(&MOB, PathWait { seq: 1 });
-    world
-        .objects
-        .get_component_mut::<NpcAi>(&MOB)
-        .unwrap()
-        .pawn_offset = 40;
-
-    crate::game_loop::space::position::stop_movement(&mut world, MOB);
-
-    assert_eq!(
-        world
-            .objects
-            .get_component::<NpcAi>(&MOB)
-            .unwrap()
-            .pawn_offset,
-        40
-    );
-}
-
 // --- §2: the penalty refreshes run silently at load ------------------------
 
 /// A level-1 character (no Expertise) entering the world as client 1 with
 /// `items`; the packets of `EnterWorld`.
-fn log_in(world: &mut World, items: Vec<crate::db::ItemRow>) -> Vec<Vec<u8>> {
+pub(super) fn log_in(world: &mut World, items: Vec<crate::db::ItemRow>) -> Vec<Vec<u8>> {
     let mut chr = dummy_char(ME, "Me");
     chr.items = items;
     let bundle = crate::model::Player::from_char(&world.data, &chr);
@@ -218,12 +193,12 @@ fn log_in(world: &mut World, items: Vec<crate::db::ItemRow>) -> Vec<Vec<u8>> {
     drain(&mut out_rx)
 }
 
-fn etc_status_updates(pkts: &[Vec<u8>]) -> Vec<&Vec<u8>> {
+pub(super) fn etc_status_updates(pkts: &[Vec<u8>]) -> Vec<&Vec<u8>> {
     pkts.iter().filter(|p| p[0] == ETC_STATUS_UPDATE).collect()
 }
 
 /// Every `UserInfo` of the login is a full one (no `broadcastModifiedStats`).
-fn all_user_info_full(pkts: &[Vec<u8>]) -> bool {
+pub(super) fn all_user_info_full(pkts: &[Vec<u8>]) -> bool {
     let full = {
         let mut mask = [0u8; 3];
         for t in crate::enums::UserInfoType::VALUES {
@@ -237,7 +212,7 @@ fn all_user_info_full(pkts: &[Vec<u8>]) -> bool {
         .all(|p| p[11..14] == full)
 }
 
-fn skill_list_has(pkt: &[u8], skill_id: i32, level: i16) -> bool {
+pub(super) fn skill_list_has(pkt: &[u8], skill_id: i32, level: i16) -> bool {
     let n = i32::from_le_bytes(pkt[1..5].try_into().unwrap()) as usize;
     (0..n).any(|i| {
         let row = &pkt[5 + i * 18..5 + (i + 1) * 18];

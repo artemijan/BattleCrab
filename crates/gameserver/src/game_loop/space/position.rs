@@ -1386,22 +1386,23 @@ pub(crate) fn set_position_heading(
 /// Halt a creature mid-path and tell everyone where it stopped — Java
 /// `AbstractAI.clientStopMoving(null)`: `Creature.stopMove` (with its
 /// `StopMove` broadcast) if it is moving, then `_clientMovingToPawnOffset =
-/// 0` either way. A path search still out (`PathWait`, which stands for a
-/// `moveToPawn` Java would have finished synchronously) keeps its offset, so
-/// its reply still announces the chase.
+/// 0` either way. A path search still out (`PathWait`) stands for a move
+/// Java would already have started (its search is synchronous), so it counts
+/// as moving: the request is dropped, and its reply lands stale in
+/// [`handle_path_result`] instead of starting the chase after the stop.
 ///
 /// Every intent that interrupts a walk (attack, cast, sit, target change)
 /// opens with this.
 pub(crate) fn stop_movement(world: &mut World, object_id: i32) {
-    if !world
+    take_pawn_offset(world, object_id);
+    let searching = world
         .objects
-        .has_component::<components::space::PathWait>(&object_id)
-    {
-        take_pawn_offset(world, object_id);
-    }
-    if !world
-        .objects
-        .has_component::<components::space::Movement>(&object_id)
+        .remove_component::<components::space::PathWait>(&object_id)
+        .is_some();
+    if !searching
+        && !world
+            .objects
+            .has_component::<components::space::Movement>(&object_id)
     {
         return;
     }

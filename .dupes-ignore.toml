@@ -3437,3 +3437,7 @@ reason = "Java's PartyMatchingRoom and CommandChannelMatchingRoom disbandRoom ov
 [[ignore]]
 fingerprint = "9743c5961237267f"
 reason = "Different structs' empty() constructors; alike only because both default an FxHashMap"
+
+[[ignore]]
+fingerprint = "3e60f62d5ca82d3a"
+reason = "different filters: offline-trader name lookup vs cursed-weapon stale skill check; pre-existing on main"

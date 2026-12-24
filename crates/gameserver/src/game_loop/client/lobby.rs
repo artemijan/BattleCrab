@@ -836,15 +836,37 @@ pub(crate) fn handle_enter_world(world: &mut World, client_id: u32) {
     // `vars.remove(INTRO_VIDEO)`: the flag goes with the first login.
     let intro_video = world.cfg.character.show_intro_video
         && bundle.variables.0.remove(INTRO_VIDEO_VAR).is_some();
-    let mut view = bundle.view();
+    let name = bundle.player.name.clone();
+    let object_id = bundle.player.object_id;
+    let class_id_for_log = bundle.player.class_id;
+    // Take the persisted buffs off the bundle before it's consumed; they're
+    // re-applied below, once the entity exists.
+    let pending_buffs = std::mem::take(&mut bundle.pending_buffs);
+    let illegal_skills = std::mem::take(&mut bundle.illegal_skills);
+    // The player enters the store ahead of the burst, but its session joins
+    // `world.clients` only after it: like Java's `Player` before
+    // `setClient`, whatever the restore below sends goes nowhere.
+    bundle.spawn_into(world);
+    restore_char_data(world, object_id);
+
+    let Some(view) = crate::model::PlayerView::of(&world.objects, object_id) else {
+        world
+            .clients
+            .insert(client_id, ClientSession::InGame(session));
+        return;
+    };
+    let mut view = view;
     view.clan_crest_large_id =
-        crate::game_loop::character::player_info::clan_crest_large_id(world, bundle.player.clan_id);
-    let player = &bundle.player;
-    let name = player.name.clone();
+        crate::game_loop::character::player_info::clan_crest_large_id(world, view.p.clan_id);
+    let player = view.p;
+    let objects = &world.objects;
+    let variables =
+        objects.get_component::<crate::model::components::player::PlayerVariables>(&object_id);
+    let empty_variables = crate::model::components::player::PlayerVariables::default();
+    let variables = variables.unwrap_or(&empty_variables);
     let data = &world.data;
     use crate::game_loop::combat::pvp;
     use crate::game_loop::items::{enchant, item_mana};
-    use crate::game_loop::skills::expertise;
     use crate::network::enter_world as ew;
     use crate::network::user_info::user_info;
 
@@ -859,17 +881,14 @@ pub(crate) fn handle_enter_world(world: &mut World, client_id: u32) {
         crate::game_loop::character::player_info::calculate_relation(world, view.p),
     ));
     // `EnterWorld`: the vitality block only goes out when the system is on.
-    // The player isn't in the world store yet (the bundle still owns them), so
-    // the bonus is computed here rather than through `vitality::`.
     if world.cfg.character.enable_vitality {
         let bonus = if player.vitality_points > 0 {
             world.cfg.rates.rate_vitality_exp_multiplier
         } else {
             1.0
         };
-        let items_used = bundle
-            .variables
-            .get_int(crate::model::components::player::VITALITY_ITEMS_USED, 0);
+        let items_used =
+            variables.get_int(crate::model::components::player::VITALITY_ITEMS_USED, 0);
         session.send(ew::ex_vitality_effect_info(
             player,
             bonus,
@@ -879,81 +898,73 @@ pub(crate) fn handle_enter_world(world: &mut World, client_id: u32) {
     }
     // `MacroList.sendAllMacros` — one packet per stored macro (or one empty
     // LIST packet), in Java's position before the bookmark/item lists.
-    for pkt in server_packets::send_all_macros(&bundle.macros) {
-        session.send(pkt);
+    if let Some(macros) =
+        objects.get_component::<crate::model::components::player::Macros>(&object_id)
+    {
+        for pkt in server_packets::send_all_macros(macros) {
+            session.send(pkt);
+        }
     }
-    session.send(ew::ex_get_bookmark_info(&bundle.player));
+    session.send(ew::ex_get_bookmark_info(player));
     // Every row available here: the conditions need the player in the world
     // store, so `conditions::on_enter_world` re-sends the red (and race-hidden
     // look) ones after spawn.
-    for pkt in ew::item_lists(&bundle.inventory, data, &ew::OwnerRows::default()) {
+    for pkt in ew::item_lists(view.inventory, data, &ew::OwnerRows::default()) {
         session.send(pkt);
     }
-    session.send(server_packets::shortcut_init(
-        &bundle.shortcuts,
-        crate::game_loop::items::appearance::shortcut_item_tail(
-            Some(&bundle.inventory),
-            data,
-            player.race,
-        ),
-    ));
+    if let Some(shortcuts) =
+        objects.get_component::<crate::model::components::player::Shortcuts>(&object_id)
+    {
+        session.send(server_packets::shortcut_init(
+            shortcuts,
+            crate::game_loop::items::appearance::shortcut_item_tail(
+                Some(view.inventory),
+                data,
+                player.race,
+            ),
+        ));
+    }
     session.send(ew::ex_basic_action_list(data));
     // Java `EnterWorld` sends `HennaInfo` here, inside the burst and ahead of
     // the welcome message — with the player's real worn dyes (their stat bonus
     // is already folded into the UserInfo above).
+    let empty_henna = crate::model::components::skills::HennaSlots::default();
     session.send(crate::game_loop::character::henna::henna_info_packet(
         world,
         player.class_id,
-        &bundle.henna,
-        &bundle.variables,
+        objects
+            .get_component::<crate::model::components::skills::HennaSlots>(&object_id)
+            .unwrap_or(&empty_henna),
+        variables,
     ));
-    // Clan skills aren't applied yet (the clan login hook runs after the player
-    // is registered and re-sends the merged list) → empty clan set here. Option
-    // skills are empty for the same reason: `apply_item_options` and
-    // `ensoul::apply_equipped` run off the equip pass, which likewise re-sends
-    // the list once it has granted them. The grade penalties set at load are
-    // listed, as `skill_list_rows` lists them for an in-world player.
-    let mut penalty_skills = crate::model::components::skills::OptionSkills::default();
-    for (id, level) in [
-        (
-            expertise::WEAPON_GRADE_PENALTY,
-            bundle.expertise_penalty.weapon,
-        ),
-        (
-            expertise::ARMOR_GRADE_PENALTY,
-            bundle.expertise_penalty.armor,
-        ),
-    ] {
-        if level > 0 {
-            penalty_skills.grant(id, level, 0);
-        }
+    // `sendSkillList()`: the book, the item, option and agathion grants of
+    // the restore, and the penalty skills set at load. Clan skills aren't
+    // applied yet (the clan login hook runs after the player is registered
+    // and re-sends the merged list).
+    if let Some(pkt) = crate::game_loop::helpers::skill_list_packet(world, object_id) {
+        session.send(pkt);
     }
-    session.send(ew::skill_list(
-        &bundle.skills,
-        &bundle.skill_enchants,
-        &crate::model::components::skills::ClanSkills::default(),
-        &penalty_skills,
-        world
-            .clans
-            .get(&player.clan_id)
-            .is_some_and(|c| c.reputation_score < 0),
-        data,
-    ));
     session.send(ew::acquire_skill_list(
         player,
-        &bundle.skills,
-        None,
+        view.skills,
+        objects.get_component::<crate::model::components::skills::ReplacedSkills>(&object_id),
         data,
         world.cfg.character.maximum_player_level,
     ));
     // Initial burst carries 0 charges/souls; a fresh login never has Force or
     // souls built up. The weight and grade penalties are the ones set at load.
+    let expertise_penalty = objects
+        .get_component::<crate::model::components::stats::ExpertisePenalty>(&object_id)
+        .copied()
+        .unwrap_or_default();
     session.send(ew::etc_status_update(
         0,
         0,
-        bundle.weight_penalty.level,
-        bundle.expertise_penalty.weapon,
-        bundle.expertise_penalty.armor,
+        objects
+            .get_component::<crate::model::components::stats::WeightPenalty>(&object_id)
+            .map_or(0, |w| w.level),
+        expertise_penalty.weapon,
+        expertise_penalty.armor,
         0,
     ));
     // A clan member gets the clan packets from `clans::on_enter_world`; the
@@ -962,35 +973,40 @@ pub(crate) fn handle_enter_world(world: &mut World, client_id: u32) {
         session.send(server_packets::ex_pledge_waiting_list_alarm());
     }
     session.send(ew::ex_subjob_info(player, ew::SUBJOB_NO_CHANGES));
-    // `getMaxLoad()`: the player is not in the world store yet.
-    let max_load = crate::game_loop::stats::weight::max_load_at_load(world, &bundle);
     session.send(ew::ex_user_info_inven_weight(
-        player.object_id,
-        &bundle.inventory,
+        object_id,
+        view.inventory,
         data,
-        max_load,
+        crate::game_loop::stats::weight::max_load(world, object_id),
     ));
-    session.send(ew::ex_adena_inven_count(&bundle.inventory));
+    session.send(ew::ex_adena_inven_count(view.inventory));
     session.send(ew::ex_storage_max_count(
         player.race,
         player.is_gm(&world.data),
         &world.cfg.character,
-        &bundle.stat_modifiers,
+        view.mods,
     ));
     session.send(ew::ex_user_info_equip_slot(
-        player.object_id,
-        &bundle.inventory,
+        object_id,
+        view.inventory,
         &world.data.appearance,
         player.race,
         None,
     ));
-    session.send(ew::quest_list(&bundle.quests, &world.quests));
-    session.send(ew::ex_rotation(player.object_id, bundle.position.heading));
+    if let Some(quests) =
+        objects.get_component::<crate::model::components::social::Quests>(&object_id)
+    {
+        session.send(ew::quest_list(quests, &world.quests));
+    }
+    session.send(ew::ex_rotation(object_id, view.pos.heading));
     // `L2FriendList` — the real roster (Java sends it at this spot).
-    session.send(crate::game_loop::social::friends::l2_friend_list_packet(
-        world,
-        &bundle.friends,
-    ));
+    if let Some(friends) =
+        objects.get_component::<crate::model::components::social::Friends>(&object_id)
+    {
+        session.send(crate::game_loop::social::friends::l2_friend_list_packet(
+            world, friends,
+        ));
+    }
     // `EnterWorld`'s intro video: a new character's first entry plays it,
     // Balthus Knights excepted.
     if intro_video
@@ -1007,11 +1023,15 @@ pub(crate) fn handle_enter_world(world: &mut World, client_id: u32) {
             },
         ));
     }
-    session.send(server_packets::skill_cool_time(
-        &bundle.reuses,
-        world.tick,
-        &world.data.skill_data,
-    ));
+    if let Some(reuses) =
+        objects.get_component::<crate::model::components::skills::Reuses>(&object_id)
+    {
+        session.send(server_packets::skill_cool_time(
+            reuses,
+            world.tick,
+            &world.data.skill_data,
+        ));
+    }
     // `EnterWorld`: the recommendation panel state.
     session.send(server_packets::ex_vote_system_info(
         player.rec_left,
@@ -1029,7 +1049,7 @@ pub(crate) fn handle_enter_world(world: &mut World, client_id: u32) {
     // first revalidateZone below pushes the real code (0x08–0x0F). Sending an
     // out-of-range code (e.g. 0) leaves the client in an unknown zone state
     // where it refuses to open the world map.
-    session.send(ew::move_to_location(player.object_id, &bundle.position));
+    session.send(ew::move_to_location(object_id, view.pos));
     for kind in 0..4 {
         session.send(ew::ex_auto_soul_shot(0, true, kind));
     }
@@ -1048,13 +1068,6 @@ pub(crate) fn handle_enter_world(world: &mut World, client_id: u32) {
         ));
     }
 
-    let object_id = player.object_id;
-    let class_id_for_log = player.class_id;
-    // Take the persisted buffs off the bundle before it's consumed; they're
-    // re-applied below, once the entity exists.
-    let pending_buffs = std::mem::take(&mut bundle.pending_buffs);
-    let illegal_skills = std::mem::take(&mut bundle.illegal_skills);
-    bundle.spawn_into(world);
     info!(
         "GameLoop: '{name}' entered the world ({} online).",
         world.objects.count::<crate::model::Player>()
@@ -1102,48 +1115,10 @@ pub(crate) fn handle_enter_world(world: &mut World, client_id: u32) {
     // — the grace period against aggressive monsters, ended by the first
     // deliberate action (`game_loop::spawn_protection`).
     crate::game_loop::combat::spawn_protection::arm(world, object_id);
-    // Java gets its augment bonuses back the same way it gets the expertise
-    // penalty: `restoreCharData` re-runs the equip listeners, and
-    // `VariationInstance.applyBonus` fires for every item already in a paperdoll
-    // slot. This port only ran `apply_item_options` off an actual equip packet,
-    // so an augmented weapon worn *through* a relog contributed nothing until
-    // the player manually re-equipped it — the stat half included, not just the
-    // G15.5 skill half this sits next to.
-    crate::game_loop::stats::options::apply_equipped_item_options(world, object_id);
-    // `applyItemSkills`' `applyEnchantStats`, every worn item, no grade check.
-    crate::game_loop::items::enchant_options::apply_equipped(world, object_id);
-    // `applyItemSkills`' soul crystal half; its stats land with the passive
-    // pump below.
-    crate::game_loop::items::ensoul::apply_equipped(world, object_id);
-    let option_skills = |world: &World| {
-        world
-            .objects
-            .get_component::<crate::model::components::skills::OptionSkills>(&object_id)
-            .map(|o| o.0.clone())
-    };
-    let before = option_skills(world);
-    // …and its agathion half: each worn charm's main and sub skills.
-    crate::game_loop::items::agathion::apply_equipped(world, object_id);
-    // The equip listener of the inventory restore, and `giveSkillsToOwner`.
-    crate::game_loop::items::item_skills::apply_at_enter_world(world, object_id);
-    // `restoreHenna`'s dye skills.
-    crate::game_loop::character::henna::grant_worn_skills(world, object_id);
-    // …and its `HennaDurationTask`s.
-    crate::game_loop::character::henna::schedule_worn_expiries(
-        world,
-        object_id,
-        commons::util::now_millis(),
-    );
-    // `restoreSkills` ends with `restoreDualSkills`.
-    let dual_skills = crate::game_loop::character::subclass::restore_dual_skills(world, object_id);
-    // …and its ability-skill count check.
-    let abilities = crate::game_loop::skills::ability::check_ability_skill_count(world, object_id);
-    // Trandon's `onLogin`: the certification skills, never stored.
-    let certified = crate::game_loop::character::certification::restore(world, object_id);
-    // Java's restore grants these before `EnterWorld`'s `sendSkillList`; the
-    // burst's list here went out without them, so it goes again when they
+    // Trandon's `onLogin`: the certification skills, never stored. A login
+    // listener, so after the burst's skill list: it goes again when they
     // added anything.
-    if dual_skills || abilities || certified || option_skills(world) != before {
+    if crate::game_loop::character::certification::restore(world, object_id) {
         crate::game_loop::admin::refresh_skill_list(world, object_id);
     }
     // Java `EnterWorld`'s clan-notice popup: an enabled notice greets every
@@ -1151,7 +1126,8 @@ pub(crate) fn handle_enter_world(world: &mut World, client_id: u32) {
     show_clan_notice_at_login(world, client_id, object_id);
     // Java `restoreCharData`/`addSkill` also pumps armor-conditioned passives
     // (Spellcraft/Magician's Movement) at enter-world: a robe-wearing mystic
-    // logs in with the casting/attack-speed bonus already folded in.
+    // logs in with the casting/attack-speed bonus already folded in. The
+    // restore ran it once; this covers the certification passives.
     crate::game_loop::stats::passive_skills::refresh_conditioned_passives(world, object_id);
     // Java `EnterWorld` → `restoreEffects` (buff half): the buffs the character
     // logged out with come back, each resuming the remaining time it had at
@@ -1302,6 +1278,39 @@ pub(crate) fn handle_enter_world(world: &mut World, client_id: u32) {
     {
         p.entered_world = true;
     }
+}
+
+/// The half of Java's `Player.restore` that needs the live player, run before
+/// its session is registered, so it sends nothing (Java's `Player.sendPacket`
+/// does nothing while `_client` is null): `Inventory.restore`'s equip
+/// listeners (`applyItemSkills`: item skills, enchant options, soul
+/// crystals, agathion charms, runes) and the augment bonuses, then
+/// `restoreCharData`'s dye skills, dual-class skills and ability check, then
+/// `recalculateStats(false)`, `refreshOverloaded(false)` and
+/// `refreshExpertisePenalty()`. The EnterWorld burst that follows reads it
+/// all off the live player.
+///
+/// The penalties were already set on the bundle at load
+/// (`expertise::apply_at_load`, `weight::apply_at_load`); the refreshes
+/// here move them only when a grant above did (an Expertise rune's
+/// `CrystalGradeModify`, a weight-limit item).
+fn restore_char_data(world: &mut World, object_id: i32) {
+    crate::game_loop::stats::options::apply_equipped_item_options(world, object_id);
+    crate::game_loop::items::enchant_options::apply_equipped(world, object_id);
+    crate::game_loop::items::ensoul::apply_equipped(world, object_id);
+    crate::game_loop::items::agathion::apply_equipped(world, object_id);
+    crate::game_loop::items::item_skills::apply_at_enter_world(world, object_id);
+    crate::game_loop::character::henna::grant_worn_skills(world, object_id);
+    crate::game_loop::character::henna::schedule_worn_expiries(
+        world,
+        object_id,
+        commons::util::now_millis(),
+    );
+    crate::game_loop::character::subclass::restore_dual_skills(world, object_id);
+    crate::game_loop::skills::ability::check_ability_skill_count(world, object_id);
+    crate::game_loop::stats::passive_skills::refresh_conditioned_passives(world, object_id);
+    crate::game_loop::stats::weight::refresh_weight_penalty(world, object_id);
+    crate::game_loop::skills::expertise::refresh_expertise_penalty(world, object_id);
 }
 
 /// Port of `clientpackets/AuthLogin.runImpl`: register the account on this game

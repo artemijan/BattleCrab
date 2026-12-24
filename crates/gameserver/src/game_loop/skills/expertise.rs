@@ -90,8 +90,9 @@ fn equipped_grades<'a>(
 /// penalty skills go into the load-time stat maps and the penalty is kept on
 /// the bundle, so the `EnterWorld` burst (`UserInfo`, `SkillList`,
 /// `EtcStatusUpdate`) already carries them. The bonus is read off the
-/// load-time passives: item-granted carriers come after the burst, and
-/// `passive_skills` refreshes the penalty when they move it.
+/// load-time passives: item-granted carriers come with the restore that
+/// follows the spawn, and its refresh moves the penalty, still before the
+/// burst and with no client to send to, when they do.
 pub(crate) fn apply_at_load(world: &World, bundle: &mut crate::model::PlayerData) {
     if !world.cfg.character.expertise_penalty {
         return;
