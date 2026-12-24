@@ -47,6 +47,13 @@ pub(crate) fn handle_db_event(world: &mut World, event: DbEvent) {
                 del_times,
             });
         }
+        DbEvent::FreightPreviewLoaded {
+            client_id,
+            char_id,
+            item_ids,
+        } => crate::game_loop::commerce::warehouse::on_freight_preview(
+            world, client_id, char_id, item_ids,
+        ),
         DbEvent::PetNameChecked {
             client_id,
             name,
@@ -294,6 +301,25 @@ pub(crate) fn handle_db_event(world: &mut World, event: DbEvent) {
             for idx in 0..world.cursed_weapons.len() {
                 if world.cursed_weapons[idx].is_activated {
                     crate::game_loop::items::cursed_weapon::arm_expiry(world, idx);
+                } else {
+                    // `controlPlayers`: a character still holding a weapon
+                    // that is not activated loses it, with the weapon's
+                    // stored reputation and pk-kills.
+                    let cw = &world.cursed_weapons[idx];
+                    let (item_id, reputation, pk_kills) =
+                        (cw.item_id, cw.player_reputation, cw.player_pk_kills);
+                    let skill_ids =
+                        crate::game_loop::admin::cursed_weapons::curse_granted_skill_ids(
+                            world, idx, item_id,
+                        );
+                    let _ = world
+                        .db
+                        .send(crate::db::DbCommand::ControlCursedWeaponHolder {
+                            item_id,
+                            reputation,
+                            pk_kills,
+                            skill_ids,
+                        });
                 }
             }
         }

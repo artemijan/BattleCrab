@@ -132,21 +132,30 @@ pub(super) fn add_exp(world: &mut World, owner_oid: i32, pet_oid: i32, amount: i
     }
     let exp = (pet.exp + amount).min(exp_cap - 1);
     // The level whose band holds `exp`, scanned from the species' first row.
-    // A level with no row ends the scan like a threshold not yet reached.
-    let min_level = t.min_level();
-    let mut level = min_level;
-    for tmp in min_level..=max_level {
-        if t.levels.get(&tmp).is_some_and(|l| exp >= l.exp) {
-            continue;
-        }
-        level = tmp - 1;
-        break;
-    }
+    // A level with no row: `PetStat.getExpForLevel` logs and rethrows the
+    // NPE, so Java's `addExp` dies there with the exp already set and the
+    // level untouched.
     if let Some(p) = world
         .objects
         .get_component_mut::<crate::model::components::summons::PetOf>(&pet_oid)
     {
         p.exp = exp;
+    }
+    let min_level = t.min_level();
+    let mut level = min_level;
+    for tmp in min_level..=max_level {
+        let Some(row) = t.levels.get(&tmp) else {
+            warn!(
+                "Pet objectId:{pet_oid}, NpcId:{}, level:{tmp} is missing data from pets_stats table!",
+                npc_id.unwrap_or(0)
+            );
+            return true;
+        };
+        if exp >= row.exp {
+            continue;
+        }
+        level = tmp - 1;
+        break;
     }
     if level != pet.level && level >= min_level {
         add_level(world, owner_oid, pet_oid, level - pet.level, max_level);

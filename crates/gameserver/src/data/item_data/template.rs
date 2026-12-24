@@ -425,11 +425,15 @@ impl ItemTemplate {
     /// Whether using the item puts it on. Java's `UseItem` asks
     /// `Item.isEquipable()`, any item with a body part; of the `Etc` ones only
     /// bait is let through here, and not the coupons and pendants that name the
-    /// part they are for.
+    /// part they are for. Arrows and bolts go on this way too (`equipItem`'s
+    /// same-grade rule is in `may_equip`).
     pub fn is_worn_by_use(&self) -> bool {
+        use super::kinds::EtcItemType;
         self.is_equipable()
-            || (self.etc_item_type == super::kinds::EtcItemType::Lure
-                && self.body_part != SLOT_NONE)
+            || (matches!(
+                self.etc_item_type,
+                EtcItemType::Lure | EtcItemType::Arrow | EtcItemType::Bolt
+            ) && self.body_part != SLOT_NONE)
     }
 
     /// `ItemTemplate._heroItem` — an id range computed in the constructor, not a

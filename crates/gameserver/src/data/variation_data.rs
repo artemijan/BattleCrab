@@ -66,6 +66,23 @@ impl OptionCategory {
     }
 }
 
+/// Java's `options.put(opt, chance)` into a map: the same option twice in a
+/// category is one entry, with the later chance (kept at its first place).
+fn merge_repeated_options(category: &mut OptionCategory) {
+    let mut at: HashMap<i32, usize> = HashMap::with_capacity(category.options.len());
+    let mut merged: Vec<(i32, f64)> = Vec::with_capacity(category.options.len());
+    for &(id, chance) in &category.options {
+        match at.get(&id) {
+            Some(&i) => merged[i].1 = chance,
+            None => {
+                at.insert(id, merged.len());
+                merged.push((id, chance));
+            }
+        }
+    }
+    category.options = merged;
+}
+
 /// One `<optionGroup>` — a weighted list of categories (Java `OptionDataGroup`).
 #[derive(Debug, Clone, Default, serde::Serialize, serde::Deserialize)]
 struct OptionGroup {
@@ -133,6 +150,34 @@ pub struct VariationData {
 impl VariationData {
     pub fn load() -> Self {
         Self::load_from("")
+    }
+
+    /// [`Self::load_from`], then Java's `OptionData.getOptions(id) == null`
+    /// skip: an option id OptionData does not know is left out of its
+    /// category (Java logs "Null option for id … mineral …").
+    pub fn load_checked(file_path: &str, options: &crate::data::OptionData) -> Self {
+        let mut data = Self::load_from(file_path);
+        for (&mineral, variation) in &mut data.variations {
+            for group in variation
+                .warrior
+                .iter_mut()
+                .chain(variation.mage.iter_mut())
+                .flatten()
+            {
+                for category in &mut group.categories {
+                    category.options.retain(|&(id, _)| {
+                        let known = options.get(id).is_some();
+                        if !known {
+                            tracing::warn!(
+                                "VariationData: Null option for id {id} mineral {mineral}"
+                            );
+                        }
+                        known
+                    });
+                }
+            }
+        }
+        data
     }
 
     pub fn load_from(file_path: &str) -> Self {
@@ -299,6 +344,7 @@ impl VariationData {
                 },
                 Event::End(e) => match e.name().as_ref() {
                     "optionCategory" => {
+                        merge_repeated_options(&mut cur_category);
                         cur_group.categories.push(std::mem::take(&mut cur_category))
                     }
                     "optionGroup" => {

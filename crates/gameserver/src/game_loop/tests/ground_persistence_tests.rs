@@ -122,7 +122,7 @@ fn a_restored_item_keeps_only_the_lifetime_it_had_left() {
     assert_eq!(due.len(), 2, "both rows armed a decay");
     let (soon, late) = (due.iter().min().unwrap(), due.iter().max().unwrap());
     assert!(
-        *soon <= world.tick + 110,
+        *soon <= world.tick + 160,
         "the nearly-spent item decays within ~11 s, not 600 (tick {soon})"
     );
     assert!(

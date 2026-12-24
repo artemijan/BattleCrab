@@ -284,7 +284,10 @@ fn the_fence_list_reaches_its_last_page() {
 
 #[test]
 fn a_servitors_orders_have_the_levels_of_pet_skill_data() {
-    let data = crate::data::pet_skill_data::PetSkillData::load_from(DIST_GAME);
+    let data = crate::data::pet_skill_data::PetSkillData::load_from(
+        DIST_GAME,
+        crate::data::dist::skills(),
+    );
     assert_eq!(data.available_level(15194, 60, 4708, 99), 15, "a fixed one");
     assert_eq!(data.available_level(14038, 5, 4260, 99), 1, "a growing one");
     assert_eq!(data.available_level(14038, 69, 4260, 99), 6);

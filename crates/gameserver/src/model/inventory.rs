@@ -441,13 +441,13 @@ pub struct Inventory {
     /// `giveSkillsToOwner` / `removeSkillsFromOwner` Java runs on each move
     /// needs the world this component cannot reach.
     bag_changed: bool,
-    /// The object ids that left the bag whole since the last
-    /// [`Self::take_removed_objects`]. Java's `PlayerInventory.removeItem`
+    /// The `(object id, item id)` of each instance that left the bag whole
+    /// since the last [`Self::take_removed_objects`]. Java's `PlayerInventory.removeItem`
     /// drops every request using the item right there
     /// (`removeRequestsThatProcessesItem`); this component has no `World`, so
     /// the ids are noted and `items::item_lock::drop_requests_of_removed`
     /// does it.
-    removed_objects: Vec<i32>,
+    removed_objects: Vec<(i32, i32)>,
     /// Java `_blockMode`/`_blockItems`: the item ids a transformation lets the
     /// player handle (whitelist) or keeps from them (blacklist). Not stored;
     /// set and cleared by the transformation.
@@ -906,7 +906,8 @@ impl Inventory {
                 break;
             }
             let removed = self.items.remove(idx);
-            self.removed_objects.push(removed.object_id);
+            self.removed_objects
+                .push((removed.object_id, removed.item_id));
             remaining -= removed.count;
             removed_total += removed.count;
             self.vacate(&removed); // Java `Inventory.removeItem`; see doc comment
@@ -939,9 +940,9 @@ impl Inventory {
         std::mem::take(&mut self.bag_changed)
     }
 
-    /// The object ids that left the bag whole since the last call, leaving
-    /// the list empty — see [`Self::removed_objects`].
-    pub fn take_removed_objects(&mut self) -> Vec<i32> {
+    /// The `(object id, item id)` pairs that left the bag whole since the
+    /// last call, leaving the list empty — see [`Self::removed_objects`].
+    pub fn take_removed_objects(&mut self) -> Vec<(i32, i32)> {
         std::mem::take(&mut self.removed_objects)
     }
 
@@ -1010,7 +1011,8 @@ impl Inventory {
             return Some(ItemChange::Modified(self.items[idx]));
         }
         let removed = self.items.remove(idx);
-        self.removed_objects.push(removed.object_id);
+        self.removed_objects
+            .push((removed.object_id, removed.item_id));
         self.pending_audit.push((item_id, removed.count));
         self.vacate(&removed); // defensive; see remove_item's doc comment
         Some(ItemChange::Removed(removed))
@@ -1174,12 +1176,17 @@ impl Inventory {
             }
             item_data::SLOT_L_HAND => {
                 // A two-handed weapon is displaced by an off-hand item. Java
-                // spares a rod from its bait (and a bow from its arrows and a
-                // crossbow from its bolts, which never get this far: they go
-                // through `equip_ammunition`).
-                let baits_rod = template.etc_item_type == EtcItemType::Lure
-                    && catalog.weapon_type(self.paperdoll_item_id(P::RHand))
-                        == WeaponType::FishingRod;
+                // spares a rod from its bait, a bow from its arrows and a
+                // crossbow from its bolts.
+                let weapon = catalog.weapon_type(self.paperdoll_item_id(P::RHand));
+                let baits_rod = match template.etc_item_type {
+                    EtcItemType::Lure => weapon == WeaponType::FishingRod,
+                    EtcItemType::Arrow => weapon == WeaponType::Bow,
+                    EtcItemType::Bolt => {
+                        matches!(weapon, WeaponType::Crossbow | WeaponType::TwoHandCrossbow)
+                    }
+                    _ => false,
+                };
                 if !baits_rod && body_part_in(self, P::RHand) == Some(item_data::SLOT_LR_HAND) {
                     changed.extend(self.clear(P::RHand));
                 }
@@ -2045,6 +2052,17 @@ impl PetInventory {
         }
         rows
     }
+}
+
+/// What an **offline** freight recipient's stored freight holds, fetched for
+/// the sender when they open the send window for that recipient
+/// (`RequestPackageSendableItemList`), so `RequestPackageSend` can run Java's
+/// `new PlayerFreight(objectId)` + `validateCapacity` up front: the item id of
+/// each stored row.
+#[derive(Debug, Clone, Default, bevy_ecs::component::Component)]
+pub struct FreightPreview {
+    pub recipient: i32,
+    pub item_ids: Vec<i32>,
 }
 
 /// The character's freight (Java `PlayerFreight` / `ItemLocation.FREIGHT`) —

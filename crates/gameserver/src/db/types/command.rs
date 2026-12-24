@@ -266,6 +266,17 @@ pub enum DbCommand {
         pk_kills: i32,
         skill_ids: Vec<i32>,
     },
+    /// `CursedWeaponsManager.controlPlayers` at boot, for a weapon that is not
+    /// activated: the first character found holding it (`SELECT owner_id FROM
+    /// items WHERE item_id=?`) loses the item and gets the weapon's stored
+    /// reputation/pk-kills, and the weapon's state row is dropped. As
+    /// [`DbCommand::RestoreOfflineCursedOwner`], plus the curse's skill rows.
+    ControlCursedWeaponHolder {
+        item_id: i32,
+        reputation: i32,
+        pk_kills: i32,
+        skill_ids: Vec<i32>,
+    },
     /// `Player.updateOnlineStatus` — `UPDATE characters SET online=?,
     /// lastAccess=?`, sent by `CharacterSelect`'s `setOnlineStatus(true, true)`.
     UpdateOnlineStatus {
@@ -339,6 +350,13 @@ pub enum DbCommand {
     /// items straight into their `items` rows (`loc = FREIGHT`), since there is
     /// no live `Freight` component to write through. An online recipient's
     /// component is updated instead, so the two paths never both fire.
+    /// `new PlayerFreight(objectId)`'s restore, read ahead for the sender:
+    /// the item id of each of `char_id`'s `FREIGHT` rows. Answered with
+    /// `DbEvent::FreightPreviewLoaded`.
+    LoadFreightPreview {
+        client_id: u32,
+        char_id: i32,
+    },
     AddFreightItems {
         owner_id: i32,
         items: Vec<crate::db::ItemRow>,

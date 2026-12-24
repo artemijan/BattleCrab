@@ -272,16 +272,15 @@ pub(crate) fn add_item_dropping_overflow(world: &mut World, player: i32, item_id
     let Some(removed) = remove_inventory_item_change(world, player, oid, item.count) else {
         return;
     };
-    if let Some(ground) = items::ground_items::drop_item_from_player(
+    let _ = items::ground_items::drop_item_from_player(
         world,
         player,
         item.item_id,
         item.count,
         item.enchant_level,
         items::ground_items::DropSource::Player,
-    ) {
-        items::ground_items::set_carried(world, ground, Some(item));
-    }
+        Some(item),
+    );
     send_inventory_update(world, player, vec![removed]);
     crate::game_loop::helpers::send_sm_to_player(
         world,
@@ -620,12 +619,40 @@ pub(crate) fn give_item_with_earned_message_carrying(
     count: i64,
     src: &crate::model::inventory::ItemInstance,
 ) {
-    let sm = if item_id == ADENA_ID {
-        server_packets::system_message_with(
-            sm_ids::YOU_HAVE_EARNED_S1_ADENA,
-            &[SmParam::Long(count)],
-        )
-    } else if count > 1 {
+    if item_id == ADENA_ID {
+        // `Player.addAdena(…, sendMessage = true)`: the gain is held to
+        // `MaxAdena`; nothing earned says "failed to earn", and a full purse
+        // adds the out-of-pocket line after the update.
+        let room = (world.cfg.character.max_adena - adena(world, player)).max(0);
+        let earned = count.min(room);
+        if earned == 0 && count > 0 {
+            crate::game_loop::helpers::send_sm_to_client(
+                world,
+                client_id,
+                sm_ids::YOU_HAVE_FAILED_TO_EARN_S1_ADENA,
+                &[SmParam::Long(count)],
+            );
+        } else {
+            let sm = server_packets::system_message_with(
+                sm_ids::YOU_HAVE_EARNED_S1_ADENA,
+                &[SmParam::Long(earned)],
+            );
+            if earned > 0 {
+                give_item_carrying(world, client_id, player, item_id, earned, src, sm);
+            } else {
+                send_to_client(world, client_id, sm);
+            }
+        }
+        if adena(world, player) == world.cfg.character.max_adena {
+            crate::game_loop::helpers::send_sm_bare_to_client(
+                world,
+                client_id,
+                sm_ids::YOU_HAVE_EXCEEDED_YOUR_OUT_OF_POCKET_ADENA_LIMIT,
+            );
+        }
+        return;
+    }
+    let sm = if count > 1 {
         server_packets::system_message_with(
             sm_ids::YOU_HAVE_EARNED_S2_S1_S,
             &[SmParam::ItemName(item_id), SmParam::Long(count)],
@@ -763,8 +790,9 @@ pub(crate) fn send_disappeared(world: &World, client_id: u32, item_id: i32, coun
 
 /// `Player.destroyItemByItemId(…, count, …, sendMessage = true)`: adena is
 /// `reduceAdena`, with its own messages; a negative count takes all there is;
-/// too few is `INCORRECT_ITEM_COUNT_2`; otherwise the `InventoryUpdate` and
-/// the disappear message.
+/// too few (for several of a non-stackable, too few unworn) is
+/// `INCORRECT_ITEM_COUNT_2`; otherwise the `InventoryUpdate` and the
+/// disappear message.
 pub(crate) fn destroy_item_by_item_id(
     world: &mut World,
     player: i32,
@@ -781,7 +809,30 @@ pub(crate) fn destroy_item_by_item_id(
     } else {
         count
     };
+    // `PlayerInventory.destroyItemByItemId`: several of a non-stackable are
+    // taken only from the unworn copies, and only when there are enough of
+    // them; otherwise nothing is destroyed.
+    let stackable = world
+        .data
+        .item_data
+        .get(item_id)
+        .is_some_and(|t| t.is_stackable);
+    let unworn_short = !stackable
+        && count > 1
+        && world
+            .objects
+            .get_component::<Inventory>(&player)
+            .map_or(0, |inv| {
+                inv.items()
+                    .iter()
+                    .filter(|it| {
+                        it.item_id == item_id && inv.paperdoll_slot_of(it.object_id).is_none()
+                    })
+                    .count() as i64
+            })
+            < count;
     if count <= 0
+        || unworn_short
         || count_of(world, player, item_id) < count
         || !take_items(world, client_id, player, item_id, count)
     {

@@ -245,6 +245,9 @@ mod java {
         if drop_occurrence_counter > 0 {
             for group in &t.drop_groups {
                 let mut total_chance = 0.0;
+                // J, fixed (round 23): one x1 chance draw per group, reused
+                // down the cumulative lines; Java draws one per line.
+                let mut group_roll: Option<f64> = None;
                 for drop_item in &group.items {
                     let rate_chance = rate_chance(cfg, drop_item.item_id);
                     if rate_chance == 1.0 {
@@ -277,7 +280,12 @@ mod java {
                     if rolls.next_f64() * 100.0 > gap {
                         continue;
                     }
-                    if rolls.next_f64() * 100.0 >= group_item_chance {
+                    let roll = if rate_chance == 1.0 {
+                        *group_roll.get_or_insert_with(|| rolls.next_f64() * 100.0)
+                    } else {
+                        rolls.next_f64() * 100.0
+                    };
+                    if roll >= group_item_chance {
                         continue;
                     }
                     let drop = (
@@ -285,10 +293,9 @@ mod java {
                         amount(rolls, drop_item, rate_amount(cfg, drop_item.item_id)),
                     );
 
-                    let under_100 = match cfg.by_id_chance.get(&drop_item.item_id) {
-                        Some(&item_chance) => group_item_chance * item_chance < 100.0,
-                        None => group_item_chance < 100.0,
-                    };
+                    // J, fixed (round 23): `groupItemChance` already carries
+                    // the per-id rate; Java multiplies it in again here.
+                    let under_100 = group_item_chance < 100.0;
                     if under_100 {
                         drop_occurrence_counter -= 1;
                         if rate_chance == 1.0 {

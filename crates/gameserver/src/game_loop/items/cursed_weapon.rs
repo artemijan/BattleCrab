@@ -104,8 +104,7 @@ fn drop_weapon(world: &mut World, idx: usize, monster_oid: i32, looter: i32) {
     let Some(npc_pos) = maybe_position(world, monster_oid) else {
         return;
     };
-    let (x, y, z) =
-        crate::game_loop::items::ground_items::npc_drop_spot(world, monster_oid, &npc_pos);
+    let (x, y, z) = crate::game_loop::items::ground_items::npc_drop_spot(world, &npc_pos);
     let oid = spawn_ground_item(
         world,
         item_id,
@@ -191,6 +190,14 @@ pub(crate) fn try_pickup(
         cw.is_dropped = false;
         cw.dropped_item_oid = 0;
     }
+    // `addItem(PICKUP, target, null, true)` says "You have obtained $s1."
+    // before `CursedWeaponsManager.activate` runs, whatever it then does.
+    crate::game_loop::helpers::send_sm_to_player(
+        world,
+        player_oid,
+        sm_ids::YOU_HAVE_OBTAINED_S1,
+        &[SmParam::ItemName(item_id)],
+    );
 
     let already_cursed = world
         .objects
@@ -308,13 +315,15 @@ pub(crate) fn increase_kills(world: &mut World, idx: usize) {
         if let Some(p) = world.objects.get_component_mut::<Player>(&player_id) {
             p.pk_kills = nb_kills;
         }
+        // `updateUserInfo()`: a `UserInfo` to the wielder alone, before the
+        // stage-up.
+        crate::game_loop::character::player_info::send_user_info(world, player_id);
         // Stage up: every `stageKills`-th kill, while a higher skill level
         // exists. Java's `_nbKills <= _stageKills * (_skillMaxLevel - 1)` is the
         // clamp — past it `giveSkill` would just re-grant the max level.
         if nb_kills % stage_kills == 0 && nb_kills <= stage_kills * (skill_max_level - 1) {
             give_skill(world, idx, player_id);
         }
-        crate::game_loop::character::player_info::broadcast_user_info(world, player_id);
     }
 
     world.cursed_weapons[idx].end_time -= (duration_lost as i64) * MILLIS_PER_MINUTE;
@@ -415,6 +424,7 @@ fn drop_from_wielder(world: &mut World, idx: usize, victim_oid: i32) {
         1,
         0,
         DropSource::CursedWeapon,
+        None,
     ) else {
         return;
     };

@@ -5,29 +5,33 @@
 //! an expiry stamp ([`ItemInstance::time`], epoch milliseconds) and is
 //! destroyed when it passes, worn or not, with `$s1 has expired.`
 //!
-//! Java keeps one manager entry per `Item` and looks at them every second.
-//! Here each online player has one [`ScheduledTask::ItemLifeTimeCheck`]: it
-//! expires what is due and re-arms for the nearest stamp left in the bag, or
-//! for [`IDLE_CHECK_MS`] when the bag holds none, which is how an item that
-//! arrives later is noticed. A stamp is at least a minute away when an item is
-//! created, so only an item *moved* in with under a minute left can outlive its
-//! stamp, and by less than that minute.
+//! Java keeps one manager entry per `Item` and looks at them every second
+//! (`currentTime > endTime`, so up to a second late). Here each online player
+//! has one [`ScheduledTask::ItemLifeTimeCheck`]: it expires what is due and
+//! re-arms for the nearest stamp left, but never more than [`IDLE_CHECK_MS`]
+//! (Java's one-second beat) away, which is how an item that arrives later
+//! with little time left is still noticed within the second.
 //!
-//! The owner's private warehouse is looked at with the bag, as Java's manager
-//! holds every restored `Item` wherever it lies: what runs out there is
-//! destroyed there (`player.getWarehouse().destroyItem`), with the same
-//! message.
+//! The owner's private warehouse and pet bag are looked at with the bag, as
+//! Java's manager holds every restored `Item` wherever it lies: what runs out
+//! in the warehouse is destroyed there (`player.getWarehouse().destroyItem`),
+//! with the same message. For the pet bag Java's `endOfLife` calls
+//! `player.getInventory().destroyItem`, which fails for an item that is not in
+//! the player's own bag: the message goes out and the item stays (J, fixed:
+//! it is destroyed from the pet bag). A clan warehouse item has a clan for
+//! owner and a mail attachment lies in the mail, so `endOfLife` never reaches
+//! either; they are not swept here either.
 
 use crate::game_loop::character::inventory;
 use crate::game_loop::helpers;
 use crate::game_loop::items;
-use crate::model::inventory::{Inventory, Warehouse};
+use crate::model::inventory::{Inventory, PetInventory, Warehouse};
 use crate::network::server_packets::{SmParam, sm_ids};
 use crate::scheduler::{ScheduledTask, ms_to_ticks};
 use crate::world::World;
 
-/// How long until the next look when nothing in the bag is timed.
-const IDLE_CHECK_MS: i64 = 60_000;
+/// The longest wait between two looks: Java's manager runs every second.
+const IDLE_CHECK_MS: i64 = 1_000;
 
 /// `EnterWorld`'s `item.scheduleLifeTimeTask()` sweep: what ran out while the
 /// player was away goes now, and the check is armed.
@@ -70,10 +74,20 @@ fn check(world: &mut World, player_oid: i32) {
         .filter(|it| it.is_time_limited() && it.time <= now)
         .map(|it| (it.object_id, it.item_id, it.count))
         .collect();
+    let in_pet_bag = world
+        .objects
+        .get_component::<PetInventory>(&player_oid)
+        .map_or(&[][..], |pi| pi.0.items());
+    let expired_in_pet_bag: Vec<(i32, i32, i64)> = in_pet_bag
+        .iter()
+        .filter(|it| it.is_time_limited() && it.time <= now)
+        .map(|it| (it.object_id, it.item_id, it.count))
+        .collect();
     let nearest = inv
         .items()
         .iter()
         .chain(stored)
+        .chain(in_pet_bag)
         .filter(|it| it.time > now)
         .map(|it| it.time - now)
         .min();
@@ -90,6 +104,23 @@ fn check(world: &mut World, player_oid: i32) {
             sm_ids::S1_HAS_EXPIRED,
             &[SmParam::ItemName(item_id)],
         );
+    }
+    if !expired_in_pet_bag.is_empty() {
+        for &(item_oid, item_id, count) in &expired_in_pet_bag {
+            if let Some(pi) = world.objects.get_component_mut::<PetInventory>(&player_oid) {
+                pi.0.remove_by_object_id(item_oid, count);
+            }
+            helpers::send_sm_to_player(
+                world,
+                player_oid,
+                sm_ids::S1_HAS_EXPIRED,
+                &[SmParam::ItemName(item_id)],
+            );
+        }
+        // The bag window is the summoned pet's only.
+        if crate::game_loop::servitor::pet_of(world, player_oid).is_some() {
+            crate::game_loop::servitor::send_pet_item_list(world, player_oid);
+        }
     }
     let due =
         world.tick + ms_to_ticks(nearest.map_or(IDLE_CHECK_MS, |ms| ms.min(IDLE_CHECK_MS))).max(1);

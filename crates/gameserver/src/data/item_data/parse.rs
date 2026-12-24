@@ -227,7 +227,16 @@ pub(super) fn parse_file(path: &std::path::Path, data: &mut ItemData) {
                 }
             }
             Event::End(e) if e.name().as_ref() == "item" => {
-                if let Some(item_id) = cur_id.take() {
+                // An id a file earlier in name order already defined is
+                // skipped whole. Java adds both templates to an identity
+                // set and keeps whichever it meets last, an order that
+                // changes run to run; the only such id on the dist, 48133,
+                // is then the agathion of `48100-48199.xml`, as its
+                // neighbours there are, not the bracelet copy of the
+                // one-item `48100-48999.xml`. A rule picked on purpose.
+                if let Some(item_id) = cur_id.take()
+                    && !data.by_id.contains_key(&item_id)
+                {
                     let mut template = make_template(
                         item_id,
                         std::mem::take(&mut cur_name),

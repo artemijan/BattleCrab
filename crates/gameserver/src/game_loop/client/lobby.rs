@@ -572,6 +572,8 @@ pub(crate) fn handle_character_select(world: &mut World, client_id: u32, body: &
     // and the enter-world `UserInfo` is right the first time — no post-spawn
     // recompute. Panel shortcuts for changed skills are synced to match.
     filter_skills_on_select(world, &mut chr);
+    crate::game_loop::items::unwear_hero_items_at_restore(world, &mut chr);
+    snap_restored_z(world, &mut chr);
     let mut bundle = crate::model::Player::from_char(&world.data, &chr);
     // Java `restoreEffects` (skill-reuse half): re-arm persisted cooldowns off
     // the current game tick before the bundle enters the world.
@@ -1348,4 +1350,10 @@ fn show_server_news(world: &World, client_id: u32, object_id: i32) {
         return;
     };
     send_to_client(world, client_id, server_packets::npc_html_message(0, &html));
+}
+
+/// `Player.restore`: `z = GeoEngine.getHeight(x, y, rset.getInt("z"))`, the
+/// stored height put on the geodata before the character is placed.
+pub(crate) fn snap_restored_z(world: &World, chr: &mut crate::db::CharData) {
+    chr.z = world.geo.get_height(chr.x, chr.y, chr.z);
 }

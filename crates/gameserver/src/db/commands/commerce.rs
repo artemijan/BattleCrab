@@ -56,6 +56,30 @@ pub(super) async fn save_buy_list_stock(
 /// and the fee from the sender when this runs. Over the cap nothing is
 /// written and [`DbEvent::FreightRefused`] hands both back.
 #[allow(clippy::too_many_arguments)]
+pub(super) async fn load_freight_preview(
+    db: &DatabaseConnection,
+    event_tx: &EventTx,
+    client_id: u32,
+    char_id: i32,
+) {
+    let rows = entity::items::Entity::find()
+        .filter(entity::items::Column::OwnerId.eq(char_id))
+        .filter(entity::items::Column::Loc.eq("FREIGHT"))
+        .all(db)
+        .await;
+    // An unread table gives no preview; the send then falls back on the
+    // check `add_freight_items` makes against the rows.
+    let Ok(rows) = rows else {
+        warn_err::<()>(rows.map(|_| ()));
+        return;
+    };
+    let _ = event_tx.send(DbEvent::FreightPreviewLoaded {
+        client_id,
+        char_id,
+        item_ids: rows.into_iter().map(|r| r.item_id.unwrap_or(0)).collect(),
+    });
+}
+
 pub(super) async fn add_freight_items(
     db: &DatabaseConnection,
     event_tx: &EventTx,

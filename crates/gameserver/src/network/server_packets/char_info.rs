@@ -98,8 +98,12 @@ pub struct CharInfoState {
     pub clan_crest_large_id: i32,
     /// Java `_clan.getReputationScore()`; 0 without a clan.
     pub clan_reputation: i32,
-    /// Java `getFishing().getBaitLocation()`, `Some` only while fishing.
-    pub fishing_bait: Option<(i32, i32, i32)>,
+    /// Java `isFishing()`.
+    pub is_fishing: bool,
+    /// Java `getFishing().getBaitLocation()`: the last bob, kept after the
+    /// session ends (zeros before the first cast and after a cast that found
+    /// no water).
+    pub fishing_bait: (i32, i32, i32),
     /// Java `getInventory().getArmorMinEnchant()` — the worn armor sets' best
     /// enchant floor, which is what draws the +6 set glow on other players.
     /// Passed in rather than derived here because the packet builder has no
@@ -272,8 +276,8 @@ pub fn char_info(
     });
     w.write_u8(p.is_noble as u8 + p.is_exalted as u8); // Java getNobleLevel — the nobless sparkle
     w.write_u8(p.hero_aura as u8); // hero (isHero || (isGM && GMHeroAura))
-    let (bait_x, bait_y, bait_z) = state.fishing_bait.unwrap_or((0, 0, 0));
-    w.write_u8(state.fishing_bait.is_some() as u8); // Java isFishing
+    let (bait_x, bait_y, bait_z) = state.fishing_bait;
+    w.write_u8(state.is_fishing as u8); // Java isFishing
     w.write_i32(bait_x);
     w.write_i32(bait_y);
     w.write_i32(bait_z);

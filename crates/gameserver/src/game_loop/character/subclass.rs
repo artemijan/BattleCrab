@@ -464,6 +464,10 @@ pub(crate) fn set_active_class(world: &mut World, player_oid: i32, class_index: 
         p.exp = new_exp;
         p.sp = new_sp;
     }
+    // `regiveTemporarySkills` ends with `_inventory.reloadEquippedItems()`:
+    // the worn items' listeners run again against the new expertise.
+    let client_id = crate::game_loop::helpers::client_for_player(world, player_oid).unwrap_or(0);
+    crate::game_loop::items::reload_equipped_items(world, client_id, player_oid);
     // 5. `restoreEffects()` for the incoming class, once its skills and stats
     //    are in place: the reuses still running (Java's `time > 10`), then the
     //    stored buffs with their remaining time. Java then deletes the index's
@@ -590,10 +594,13 @@ fn swap_class_bank(
         .unwrap_or_default();
     // `RecipeData.getRecipe(id)`: an id with no dwarven recipe behind it is
     // dropped, as the login path drops it.
-    let incoming_dwarven: Vec<i32> = incoming_dwarven
+    let mut incoming_dwarven: Vec<i32> = incoming_dwarven
         .into_iter()
         .filter(|&id| world.data.recipes.get(id).is_some_and(|r| r.is_dwarven()))
         .collect();
+    // The sorted map's order.
+    incoming_dwarven.sort_unstable();
+    incoming_dwarven.dedup();
     if let Some(book) = world.objects.get_component_mut::<RecipeBook>(&player_oid) {
         book.dwarven = incoming_dwarven;
     } else if !incoming_dwarven.is_empty() {

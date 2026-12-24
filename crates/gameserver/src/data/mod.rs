@@ -482,6 +482,7 @@ impl GameData {
         let fishing_data = FishingData::load_from(file_path);
         let four_sepulchers = FourSepulchersData::load_from(file_path);
         let npc_ai_skills = NpcAiSkillIndex::build(&npc_data, &skill_data);
+        let pet_skills = pet_skill_data::PetSkillData::load_from(file_path, &skill_data);
         // Player templates size their level tables by `ExperienceData.getMaxLevel()`.
         let experience = ExperienceData::load_from_with(file_path, maximum_player_level);
         let player_templates = PlayerTemplateData::load_from_with(file_path, experience.max_level);
@@ -531,7 +532,7 @@ impl GameData {
             static_object_data: StaticObjectData::load_from(file_path),
             shuttles: shuttle_data::ShuttleData::load_from(file_path),
             fences: fence_data::FenceData::load_from(file_path),
-            pet_skills: pet_skill_data::PetSkillData::load_from(file_path),
+            pet_skills,
             buy_lists,
             multisells,
             instance_templates,
@@ -561,7 +562,7 @@ impl GameData {
             armor_sets: armor_set_data::ArmorSetData::load_from(file_path),
             enchant: EnchantData::load_from(file_path),
             enchant_skill_groups: EnchantSkillGroups::load_from(file_path),
-            variations: VariationData::load_from(file_path),
+            variations: VariationData::load_checked(file_path, &options),
             options,
             admin: AdminData::load_from(file_path),
             // Overwritten from the parsed `CharacterConfig` at boot (`main.rs`);
@@ -581,6 +582,12 @@ impl GameData {
         // A transform skill a tree can also teach is a learned skill too, not
         // one to filter out of saves (`TransformData::forget_learnable`).
         data.transforms.forget_learnable(&learnable);
+        // `ClanHallData`'s `<doorlist>`: `DoorData.getDoor(id) == null` is
+        // skipped, so a hall lists only doors that exist.
+        let doors = &data.door_data;
+        for hall in data.clan_halls.values_mut() {
+            hall.doors.retain(|&id| doors.get(id).is_some());
+        }
         data
     }
     pub fn load() -> Self {

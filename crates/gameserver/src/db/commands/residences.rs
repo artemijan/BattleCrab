@@ -86,6 +86,29 @@ pub(super) async fn restore_offline_cursed_owner(
     }
 }
 
+pub(super) async fn control_cursed_weapon_holder(
+    db: &DatabaseConnection,
+    item_id: i32,
+    reputation: i32,
+    pk_kills: i32,
+    skill_ids: Vec<i32>,
+) {
+    let holder = entity::items::Entity::find()
+        .filter(entity::items::Column::ItemId.eq(item_id))
+        .one(db)
+        .await;
+    let Ok(Some(row)) = holder else {
+        return;
+    };
+    // Java's `rset.getInt("owner_id")`: a NULL reads as 0.
+    let owner_id = row.owner_id.unwrap_or(0);
+    tracing::info!(
+        "PROBLEM : Player {owner_id} owns the cursed weapon {item_id} but he shouldn't."
+    );
+    restore_offline_cursed_owner(db, owner_id, item_id, reputation, pk_kills, skill_ids).await;
+    remove_cursed_weapon(db, item_id).await;
+}
+
 pub(super) async fn update_castle_side(db: &DatabaseConnection, castle_id: i32, side: String) {
     set_castle_col(db, castle_id, entity::castle::Column::Side, side.into()).await;
 }
@@ -408,9 +431,13 @@ pub(super) async fn save_clan_hall_bid(
     );
 }
 
-pub(super) async fn remove_clan_hall_bid(db: &DatabaseConnection, hall_id: i32, clan_id: i32) {
+/// Java `DELETE_CLANHALL_BIDDER`: `DELETE FROM clanhall_auctions_bidders
+/// WHERE clanId=?`, every row of the clan whichever hall it names (a clan
+/// bids on one hall at a time, so `hall_id` only names the one in memory).
+pub(super) async fn remove_clan_hall_bid(db: &DatabaseConnection, _hall_id: i32, clan_id: i32) {
     warn_err(
-        entity::clanhall_auctions_bidders::Entity::delete_by_id((hall_id, clan_id))
+        entity::clanhall_auctions_bidders::Entity::delete_many()
+            .filter(entity::clanhall_auctions_bidders::Column::ClanId.eq(clan_id))
             .exec(db)
             .await,
     );

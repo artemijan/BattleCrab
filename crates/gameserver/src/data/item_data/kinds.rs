@@ -82,6 +82,8 @@ pub enum WeaponType {
     AncientSword,
     TwoHandCrossbow,
     FishingRod,
+    /// Java `WeaponType.ETC` (event and quest weapons), with its own trait.
+    Etc,
 }
 
 impl WeaponType {
@@ -105,11 +107,12 @@ impl WeaponType {
             WeaponType::AncientSword => 1 << 12,
             WeaponType::TwoHandCrossbow => 1 << 13,
             WeaponType::FishingRod => 1 << 14,
+            WeaponType::Etc => 1 << 15,
         }
     }
 
     /// `<set name="weapon_type"/>` / `<weaponType><item>..</item>` value →
-    /// variant (Java `WeaponType.valueOf`). Unknown/`ETC` → `None`.
+    /// variant (Java `WeaponType.valueOf`). Unknown → `None`.
     pub fn from_name(name: &str) -> Self {
         match name.to_ascii_uppercase().as_str() {
             "SWORD" => WeaponType::Sword,
@@ -127,6 +130,7 @@ impl WeaponType {
             "ANCIENTSWORD" => WeaponType::AncientSword,
             "TWOHANDCROSSBOW" => WeaponType::TwoHandCrossbow,
             "FISHINGROD" => WeaponType::FishingRod,
+            "ETC" => WeaponType::Etc,
             _ => WeaponType::None,
         }
     }

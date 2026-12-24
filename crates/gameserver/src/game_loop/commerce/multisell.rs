@@ -774,16 +774,25 @@ pub(crate) fn handle_multi_sell_choose(world: &mut World, client_id: u32, body: 
                 inv.set_item_enchant(*oid, i32::from(product.enchant_level));
             }
         }
+        let added_instance = |oid: &i32| {
+            world
+                .objects
+                .get_component::<Inventory>(&player)
+                .and_then(|inv| inv.by_object_id(*oid))
+                .copied()
+        };
         // `addedItem.isEnchanted()`: the level the product ended up with.
         let enchanted = added
             .first()
-            .and_then(|oid| {
-                world
-                    .objects
-                    .get_component::<Inventory>(&player)
-                    .and_then(|inv| inv.by_object_id(*oid))
-            })
+            .and_then(added_instance)
             .map_or(0, |it| it.enchant_level);
+        // `addedItem.getCount()`: the whole stack after the add (Java's
+        // `addItem` hands back the last instance it made, count 1 for a
+        // non-stackable product).
+        let stack_count = added
+            .last()
+            .and_then(added_instance)
+            .map_or(total, |it| it.count);
         for oid in &added {
             if let Some(item) = world
                 .objects
@@ -793,8 +802,8 @@ pub(crate) fn handle_multi_sell_choose(world: &mut World, client_id: u32, body: 
                 changes.push(ItemChange::Modified(item));
             }
         }
-        // Acquisition message (Java's count > 1 / enchant > 0 / else split).
-        if total > 1 {
+        // Acquisition message (Java's stack > 1 / enchant > 0 / else split).
+        if stack_count > 1 {
             send_sm(
                 world,
                 client_id,
@@ -822,7 +831,8 @@ pub(crate) fn handle_multi_sell_choose(world: &mut World, client_id: u32, body: 
         send_to_client(
             world,
             client_id,
-            sp::ex_multi_sell_result(true, 0, total.min(i32::MAX as i64) as i32),
+            // `(int) addedItem.getCount()`: a narrowing cast, so it wraps.
+            sp::ex_multi_sell_result(true, 0, stack_count as i32),
         );
     }
 

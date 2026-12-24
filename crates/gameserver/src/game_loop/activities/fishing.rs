@@ -260,6 +260,11 @@ fn cast_line(world: &mut World, player: i32) {
     // `calculateBaitLocation` sends "you can't fish here" itself; castLine's
     // `_isFishing` branch adds only the `ActionFailed`.
     let Some((bx, by, bz)) = calculate_bait_location(world, player) else {
+        // Java `_baitLocation = calculateBaitLocation()` stores the null:
+        // `CharInfo` writes zeros for the bob from here on.
+        set_session(world, player, |f| {
+            (f.bait_x, f.bait_y, f.bait_z) = (0, 0, 0)
+        });
         refuse(
             world,
             player,

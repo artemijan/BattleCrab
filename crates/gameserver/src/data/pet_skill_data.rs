@@ -15,7 +15,9 @@ pub struct PetSkillData {
 }
 
 impl PetSkillData {
-    pub fn load_from(root: &str) -> Self {
+    /// A row whose skill SkillData does not have (at its level, level 1 for
+    /// a growing row) is skipped with Java's log line.
+    pub fn load_from(root: &str, skill_data: &crate::data::SkillData) -> Self {
         let mut skills: HashMap<i32, Vec<(i32, i32)>> = HashMap::new();
         if let Ok(content) = std::fs::read_to_string(format!("{root}{PET_SKILL_FILE}")) {
             for event in xml::events(&content) {
@@ -29,6 +31,12 @@ impl PetSkillData {
                 if let (Some(npc), Some(skill), Some(level)) =
                     (int("npcId"), int("skillId"), int("skillLevel"))
                 {
+                    if skill_data.get(skill, level.max(1)).is_none() {
+                        info!(
+                            "PetSkillData: Could not find skill with id {skill}, level {level} for NPC {npc}."
+                        );
+                        continue;
+                    }
                     skills.entry(npc).or_default().push((skill, level));
                 }
             }

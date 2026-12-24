@@ -155,6 +155,7 @@ impl TraitType {
             W::AncientSword => Self::Weapon(P::AncientSword),
             W::DualDagger => Self::Weapon(P::DualDagger),
             W::TwoHandCrossbow => Self::Weapon(P::TwoHandCrossbow),
+            W::Etc => Self::Weapon(P::Etc),
             // Java maps `WeaponType.NONE`/`FISHINGROD` to `TraitType.NONE`. A
             // creature's attack type is never NONE: `combat::ranged::attack_type`
             // falls back to the template's base attack type.

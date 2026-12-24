@@ -16,41 +16,8 @@ need an audit first. V items come first in each group.
 
 ## Items
 
-- [ ] **M** Freight to an offline recipient is refused after the fact (items and fee come back a moment later); Java refuses up front — 2026-12-22 §Status (Freight)
-- [ ] **M** Fishing: CharInfo writes zeros for the bob after fishing; Java writes the last bob location (zeros after a failed cast) with flag 0 — round4-fishing §4.11
-- [ ] **M** addAdena callers' messages "You have failed to earn $s1 adena." and "You have exceeded your out-of-pocket adena limit." not sent (the cap itself is fixed) — round10-player-a §4.1
-- [ ] **M** Not audited: recipe book registerCommonRecipeList/registerDwarvenRecipeList/unregisterRecipeList and their DB writes — round10-player-a §Not reached
-- [ ] **M** Not audited: addItem(Item)'s cursed-weapon and combat-flag branches, addAncientAdena/reduceAncientAdena — round10-player-a §Not reached
-- [ ] **M** Not audited: restoreRecipeBook's dwarven/common split per class index, restoreCharData's pet inventory restore — round10-player-b §Not reached
-- [ ] **M** `add_item_dropping_overflow` does not drop-protect the item for the player (Java dropItem(..., true, true)) — round10-player-b §Not reached
-- [ ] **M** RequestDropItem: the toss DropItem packet for a player's drop writes 0 for augmented/soul-crystal count, because `spawn_ground_item` broadcasts before the caller attaches `carried` (42 call sites) — round11-inventory-packets §2.2
-- [ ] **M** RequestDropItem of a worn item: the port unequips with an InventoryUpdate; Java uses unEquipItemInSlot + broadcastUserInfo + a full sendItemList() — round11-inventory-packets §2.3
-- [ ] **M** RequestDropItem: the flood gate is charged before the dead check; Java returns for a dead player first — round11-inventory-packets §2.4
-- [ ] **M** ItemLifeTime: an item moved into the bag with under 1 min left can outlive its stamp by up to a minute; timed items in a pet bag, clan warehouse or mail are not swept — round12-item-conditions-timers §3.1
-- [ ] **M** ItemAppearance: a look on a warehoused item ends only at the next load; the whole UserInfo is sent instead of Java's update — round12-item-conditions-timers §3.3
-- [ ] **M** ItemsAutoDestroy: Java sweeps every 5 s (up to 5 s late); the port fires exactly on the delay — round12-item-conditions-timers §3.4.3
-- [ ] **M** BuyList restock: Java's sweep runs every 60 s; the port fires on the exact deadline — round12-item-conditions-timers §3.5.2
-- [ ] **M** Inventory.reloadEquippedItems on a subclass switch not ported: no re-add of item skills the new expertise allows, no re-fired ON_EQUIP/ON_UNEQUIP skills (agathion summons), no re-derived armor sets — round12-items-a §1.4
-- [ ] **M** Double-clicking arrows/bolts does nothing (`is_worn_by_use` excludes them); Java equips them through equipItem with the same-grade gate — round12-items-a §2.3
-- [ ] **M** Inventory.restore does not move a non-hero's worn hero item back to the bag at login — round12-items-a §2.4
-- [ ] **M** destroyItemByItemId: Java destroys nothing when a multi-count destroy of a non-stackable finds too few unworn copies; the port clamps — round12-items-a §3.1
-- [ ] **M** WeaponType.ETC folds into None in `kinds.rs` (44 dist items), so its own attack trait is lost and FIST's is used — round12-items-a §5.2
-- [ ] **M** Not compared: Item.setEnchantLevel agathion sub-skill swap and clearArmorSetEnchant — round12-items-b §Not reached
-- [ ] **M** Not compared: giveSkillsToOwner/removeSkillsFromOwner for ENCHT_ATTR_RUNE items — round12-items-b §Not reached
-- [ ] **M** Not compared: visual-set skills (applyVisualSetSkills) — round12-items-b §Not reached
-- [ ] **M** Not compared: Item.dropMe geodata Z/position clamp — round12-items-b §Not reached
-- [ ] **M** CursedWeaponsManager.controlPlayers at boot (reset reputation on stray holders) not ported — round13-skill-trees-item-data §7.1.6
-- [ ] **M** ItemsOnGroundManager: the port stores drop_time -1 for an NPC drop whose decay is not armed (Java keeps a real stamp) — round13-skill-trees-item-data §7.2.3
-- [ ] **M** The `pets` DB row is deleted on only three item-destroy paths; should be every collar destroy — round13-skill-trees-item-data §7.3.2
-- [ ] **J** Drop roll kept as Java writes it: grouped drops roll per line against the cumulative chance, and the occurrence test applies the per-id rate twice (`NpcTemplate.calculateDrops`, pinned by `drop_parity_tests`); fix per the Salvation-quirks rule — 2026-12-22 §Status (Drops), §E
-- [ ] **J** Duplicate item id 48133 in two ItemData files: Java keeps whichever its hash set puts last, the port the one that sorts first; pick one rule on purpose — round8-templates §ItemData 12
-- [ ] **M** PetSkillData keeps a row whose skill is missing from SkillData (Java skips it at load) — round14-pets-clans-daily §2.1
-- [ ] **M** Pet names: `char::is_alphanumeric` accepts non-decimal numerics Java's `isLetterOrDigit` refuses (the name template refuses them next) — round14-pets-clans-daily §3.2
-- [ ] **M** PlayableStat: a missing pet level row in the level scan — round14-summons-pets §7.3
-- [ ] **M** A shot item leaving the bag does not disarm its auto-use (the removal funnel runs after the item is gone) — round16-skill-progression-windows §2.3
-- [ ] **M** Alchemy cube: malformed item counts are dropped where Java answers `FAIL_ITEM_WRONG`; the Air Stone count is not saturated to `int` — round16-cc-duels-side-systems §5.2–5.3
-- [ ] **M** `ExMultiSellResult` carries the amount given, not the stack size Java writes — round17-map-info-premium-packets §Left
-- [ ] **M** `CursedWeapon.increaseKills` broadcasts UserInfo (Java: to the wielder only) — round17-player-holders §2.7
+- [ ] **M** ItemAppearance: an expired look sends the whole UserInfo instead of Java's `UserInfo(APPEARANCE)` component update (the port has no masked UserInfo writer) — round12-item-conditions-timers §3.3
+- [ ] **M** Inventory.reloadEquippedItems on a subclass switch: the bracelet (talisman slots) and bow/crossbow/rod listeners are not re-notified (item skills, options, ensoul, shots, armor sets and slot refresh are) — round12-items-a §1.4
 
 ## Skills/effects
 
@@ -333,16 +300,7 @@ need an audit first. V items come first in each group.
 
 ## Data/datapack
 
-- [ ] **M** Not compared: skill and henna persistence in `db/` (removed/learned skills, henna rows) — 2026-12-22-round2 §Skill learning, Not covered
-- [ ] **M** Check Java's enchant route values against the port's `enchant_routes` starts (only the packet arithmetic was compared) — 2026-12-22-round2 §Skill learning, Not covered
-- [ ] **M** Variations.xml: option ids missing from OptionData (Java skips them, the port keeps them), and the same option twice in a category (Java keeps one, the port counts both) — 2026-12-22-round2 §Crafting/augment, Not reached
-- [ ] **M** Not compared: persistence SQL for friends, blocks, clan hall bids and functions — 2026-12-22-round2 §Clan halls, Not covered
-- [ ] **M** Not compared: `fishingSkillTree.xml` contents — round4-fishing §Not reached
-- [ ] **M** NpcData `<sex>` and `<parameters><location>` not compared; a repeated skill id whose later level is missing from SkillData not handled (Java keeps the earlier one) — round8-templates §Not reached
-- [ ] **M** Stored Z not run through GeoEngine.getHeight on load (`from_char` has no geodata) — round10-player-b §4.5
-- [ ] **M** EnchantSkillHolder required-item order: Java HashSet order; the port keeps file order — round13-skill-trees-item-data §2.2
-- [ ] **M** Recipes.xml: item 5008 taught by recipes 138 and 436 (138 asks for the scroll itself); Java's findAny meets 138, the port keeps 436 — round13-skill-trees-item-data §5.5
-- [ ] **M** ClanHallData keeps a `<door>` id DoorData does not know (Java drops it) — round14-pets-clans-daily §8.2
+- [ ] **M** NpcData: a repeated skill id whose later level is missing from SkillData is not handled (Java keeps the earlier one; no dist template hits it) — round8-templates §Not reached
 
 ## Other
 

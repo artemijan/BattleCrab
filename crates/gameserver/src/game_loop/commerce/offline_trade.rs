@@ -555,6 +555,9 @@ fn restore_one(
 
     // Same construction as character-select → enter-world: the bundle carries
     // every child collection, and the store byte rides `Player.store_type`.
+    let mut row = row;
+    crate::game_loop::items::unwear_hero_items_at_restore(world, &mut row.char);
+    crate::game_loop::client::lobby::snap_restored_z(world, &mut row.char);
     let mut bundle = Player::from_char(&world.data, &row.char);
     bundle.restore_reuses(&row.char, world.tick, commons::util::now_millis());
     bundle.restore_item_reuses(

@@ -854,7 +854,7 @@ pub(super) fn admin_reload(world: &mut World, client_id: u32, object_id: i32, ar
             "Combination data."
         }
         "variation" => {
-            world.data.variations = data::VariationData::load_from(&root);
+            world.data.variations = data::VariationData::load_checked(&root, &world.data.options);
             "Variation data."
         }
         "quest" | "effect" | "handler" => {
