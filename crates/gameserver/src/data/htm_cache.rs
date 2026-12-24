@@ -295,19 +295,31 @@ pub fn read_htm_for(
     if world.cfg.general.gm_debug_html_paths
         && crate::game_loop::helpers::is_gm(world, player_object_id)
     {
-        let shown = path.as_ref().to_string_lossy().into_owned();
-        // The port reads under the datapack root rather than Java's cache key,
-        // so strip whatever prefix precedes `data/` instead of a fixed 5.
-        let shown = match shown.find("data/") {
-            Some(i) => shown[i + "data/".len()..].to_string(),
-            None => shown,
+        let full = path.as_ref().to_string_lossy().into_owned();
+        // The port reads under the datapack root rather than Java's cache key:
+        // drop the root, then Java's fixed `data/`. A path outside the root
+        // falls back to the text after its last `data/`.
+        let shown = match full
+            .strip_prefix(world.data.root.as_str())
+            .and_then(|rel| rel.strip_prefix("data/"))
+        {
+            Some(rel) => rel.to_string(),
+            None => match full.rfind("data/") {
+                Some(i) => full[i + "data/".len()..].to_string(),
+                None => full,
+            },
         };
+        // `new CreatureSay(null, ChatType.GENERAL, "HTML", path)`: a chat line
+        // from "HTML", not a system message.
         crate::game_loop::helpers::send_to_player(
             world,
             player_object_id,
-            crate::network::server_packets::system_message_with(
-                crate::network::server_packets::sm_ids::S1_2,
-                &[crate::network::server_packets::SmParam::Text(shown)],
+            crate::network::server_packets::creature_say(
+                0,
+                crate::enums::ChatType::General,
+                "HTML",
+                &shown,
+                None,
             ),
         );
     }

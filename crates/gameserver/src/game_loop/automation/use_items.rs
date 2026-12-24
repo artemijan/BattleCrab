@@ -5,9 +5,9 @@
 //! Four loops share one 300 ms pass, in Java's order: **supply items**, the
 //! **healing potion**, **buffs**, then **attack skills**. Each is
 //! independently config-gated (`EnableAutoItem` / `EnableAutoPotion` /
-//! `EnableAutoSkill`), and the first three plus attack skills are additionally
-//! **suppressed inside a peace zone** — buffs are not, so a player can pre-buff
-//! in town and walk out ready.
+//! `EnableAutoSkill`). The first three stop inside a peace zone (Java's
+//! "fixes start area issue" for buffs); attack skills need a target outside
+//! one, and only run while auto play itself is on.
 //!
 //! **A configured entry that the player no longer has is dropped from the
 //! list**, not merely skipped: Java removes the id the moment the item is gone
@@ -16,25 +16,32 @@
 
 use crate::game_loop::character::inventory;
 use crate::game_loop::helpers::hp_pair;
+use crate::game_loop::helpers::is_alike_dead;
 use crate::game_loop::helpers::is_dead;
+use crate::game_loop::helpers::is_playable;
 use crate::game_loop::helpers::send_to_client;
 use crate::game_loop::skills::item_skills;
 use crate::model::Player;
 use crate::model::components::player::{AutoPlaySettings, AutoUseSettings};
 use crate::model::components::skills::SkillBook;
 use crate::model::inventory::Inventory;
+use crate::model::skill::Skill;
+use crate::model::skill::target::{AffectScope, TargetType};
 use crate::world::World;
 
 use crate::game_loop::helpers::client_for_player;
 
-// Java's pool is 300 ms; this loop shares the play loop's 3-tick cadence
-// (`play::TICK_PERIOD`) rather than keeping a second constant in step.
+/// Java `REUSE_MARGIN_TIME`: a buff with this many seconds (or fewer) left is
+/// recast.
+const REUSE_MARGIN_SECS: u64 = 3;
+
+/// Java's pool runs every 300 ms (`TASK_DELAY`).
+pub(crate) fn tick_period() -> u64 {
+    crate::scheduler::ms_to_ticks(300u64)
+}
 
 /// `AutoUseTaskManager.AutoUse.run` — one pass over every active player.
 pub(crate) fn tick(world: &mut World) {
-    if !world.cfg.auto_play.enabled {
-        return;
-    }
     let active: Vec<i32> = world
         .in_game_player_oids()
         .filter(|oid| {
@@ -54,7 +61,7 @@ fn run_for_player(world: &mut World, player_oid: i32) {
         .objects
         .get_component::<Player>(&player_oid)
         .is_some_and(|p| p.sitting || p.is_mounted())
-        || is_dead(world, player_oid)
+        || is_alike_dead(world, player_oid)
         || crate::game_loop::abnormal::is_blocked_from_actions(world, player_oid)
         || crate::game_loop::abnormal::is_control_blocked(world, player_oid);
     if blocked {
@@ -74,28 +81,50 @@ fn run_for_player(world: &mut World, player_oid: i32) {
         use_potion(world, player_oid);
     }
     if world.cfg.auto_play.skill {
-        cast_buffs(world, player_oid);
         if !in_peace {
+            cast_buffs(world, player_oid);
+        }
+        if crate::game_loop::automation::play::is_auto_playing(world, player_oid) {
             cast_attack_skills(world, player_oid);
         }
     }
 }
 
-/// The supply-item loop: use each configured item whose skill the player is not
-/// already under. An id the player no longer carries is dropped from the list.
+/// The supply-item loop: use each configured item whose skills are neither up
+/// nor on reuse, and pass their conditions. An id the player no longer carries
+/// is dropped from the list.
 fn use_supply_items(world: &mut World, player_oid: i32) {
     let ids = setting_list(world, player_oid, |s| &s.supply_items);
-    for item_id in ids {
+    'items: for item_id in ids {
+        if is_teleporting(world, player_oid) {
+            break;
+        }
         let Some(item_object_id) = inventory::carried_item(world, player_oid, item_id) else {
             forget_item(world, player_oid, item_id);
             continue;
         };
-        // `isAffectedBySkill(skill)` — don't re-apply a shot/buff already up.
-        if item_skills(world, item_id)
-            .iter()
-            .any(|&(sid, _)| crate::game_loop::abnormal::has_buff(world, player_oid, sid))
+        // `template.checkCondition(player, player, false)`.
+        let Some(template) = world.data.item_data.get(item_id) else {
+            continue;
+        };
+        if !crate::game_loop::items::conditions::check_condition(world, player_oid, template, false)
         {
             continue;
+        }
+        // `isAffectedBySkill || hasSkillReuse || !skill.checkCondition`.
+        for (skill_id, level) in item_skills(world, item_id) {
+            if crate::game_loop::abnormal::has_buff(world, player_oid, skill_id) {
+                continue 'items;
+            }
+            if let Some(skill) = world.data.skill_data.get(skill_id, level)
+                && (crate::game_loop::skills::cast::has_skill_reuse(world, player_oid, skill)
+                    || crate::game_loop::skills::conditions::check_cast(
+                        world, player_oid, skill, player_oid,
+                    )
+                    .is_err())
+            {
+                continue 'items;
+            }
         }
         use_reusable(world, player_oid, item_object_id, item_id);
     }
@@ -159,56 +188,251 @@ fn use_potion(world: &mut World, player_oid: i32) {
     use_reusable(world, player_oid, item_object_id, item_id);
 }
 
-/// The buff loop — the one that also runs **in town**. A skill the player has
-/// forgotten is dropped; one already up is skipped.
+/// The buff loop. A skill the player has forgotten is dropped; one that
+/// `can_cast_buff` refuses is skipped. Casting, swinging or teleporting ends
+/// the pass, so one cast goes out at a time.
 fn cast_buffs(world: &mut World, player_oid: i32) {
     let ids = setting_list(world, player_oid, |s| &s.buffs);
     for skill_id in ids {
-        if known_level(world, player_oid, skill_id).is_none() {
+        if busy_casting(world, player_oid)
+            || is_attacking_now(world, player_oid)
+            || is_teleporting(world, player_oid)
+        {
+            return;
+        }
+        let Some(level) = known_level(world, player_oid, skill_id) else {
             forget_skill(world, player_oid, skill_id, true);
             continue;
-        }
-        if crate::game_loop::abnormal::has_buff(world, player_oid, skill_id) {
+        };
+        let Some(skill) = world.data.skill_data.get(skill_id, level).cloned() else {
+            continue;
+        };
+        let target = crate::game_loop::combat::target::current(world, player_oid);
+        if !can_cast_buff(world, player_oid, target, &skill) {
             continue;
         }
-        if busy_casting(world, player_oid) {
-            return; // one cast at a time
+        // A playable target in good standing (or in the caster's party) gets
+        // the buff; otherwise the caster buffs themself, unless already under it.
+        let on_target = target.filter(|&t| is_playable(world, t)).is_some_and(|t| {
+            let owner = crate::game_loop::servitor::owner_of(world, t).unwrap_or(t);
+            let peaceful = world
+                .objects
+                .get_component::<crate::model::components::combat::PvpState>(&owner)
+                .is_none_or(|p| p.flag == 0)
+                && world
+                    .objects
+                    .get_component::<Player>(&owner)
+                    .is_some_and(|p| p.reputation >= 0);
+            peaceful || same_party(world, owner, player_oid)
+        });
+        let forced = if on_target {
+            None
+        } else if target.is_some_and(|t| is_playable(world, t))
+            && crate::game_loop::abnormal::has_buff(world, player_oid, skill_id)
+        {
+            continue;
+        } else {
+            Some(player_oid)
+        };
+        if let Some(cid) = client_for_player(world, player_oid) {
+            crate::game_loop::skills::cast::use_magic_on(
+                world, cid, player_oid, skill_id, false, false, forced,
+            );
         }
-        cast(world, player_oid, skill_id);
+    }
+}
+
+/// Java `targetPlayer.getParty() == caster.getParty()`. J, fixed: Java's
+/// reference compare also holds for two players with no party at all, which
+/// would buff a flagged or red stranger; here it needs a shared party.
+fn same_party(world: &World, a: i32, b: i32) -> bool {
+    let party = |oid| crate::game_loop::party::command_channel::party_id_of(world, oid);
+    party(a).is_some_and(|p| party(b) == Some(p))
+}
+
+/// Java `canCastBuff`.
+fn can_cast_buff(world: &World, player_oid: i32, target: Option<i32>, skill: &Skill) -> bool {
+    // Summon check: some servitor must still lack it.
+    if skill.affect_scope == AffectScope::SummonExceptMaster
+        || skill.target_type == TargetType::Summon
+    {
+        let servitors = crate::game_loop::servitor::servitors_of(world, player_oid);
+        if servitors.is_empty()
+            || servitors
+                .iter()
+                .all(|&s| crate::game_loop::abnormal::has_buff(world, s, skill.id))
+        {
+            return false;
+        }
+    }
+    if let Some(t) = target
+        && is_alike_dead(world, t)
+        && !matches!(
+            skill.target_type,
+            TargetType::Self_ | TargetType::NpcBody | TargetType::PcBody
+        )
+    {
+        return false;
+    }
+    let playable_target = match target {
+        Some(t) if is_playable(world, t) && skill.target_type != TargetType::Self_ => t,
+        _ => player_oid,
+    };
+    if playable_target != player_oid
+        && distance_3d(world, player_oid, playable_target)
+            .is_none_or(|d| d > f64::from(skill.cast_range))
+    {
+        return false;
+    }
+    if !can_use_magic(world, player_oid, playable_target, skill) {
+        return false;
+    }
+    let buffs = world
+        .objects
+        .get_component::<crate::model::components::skills::Buffs>(&playable_target);
+    let by_skill = buffs.and_then(|b| b.0.iter().find(|a| a.skill_id == skill.id));
+    let by_type = buffs.and_then(|b| b.0.iter().find(|a| a.abnormal_type == skill.abnormal_type));
+    if let Some(a) = by_type {
+        if let Some(b) = by_skill {
+            let left_secs = b.expires_at_tick.saturating_sub(world.tick) / 10;
+            return a.skill_id == b.skill_id
+                && (left_secs <= REUSE_MARGIN_SECS || b.skill_level < skill.level);
+        }
+        return a.abnormal_level < skill.abnormal_level || a.abnormal_type == "NONE";
+    }
+    by_skill.is_none()
+}
+
+/// Java `canUseMagic`: the item, charge and MP costs can be paid, Spoil is not
+/// recast on a spoiled monster, the skill is not on reuse, and its conditions
+/// pass.
+fn can_use_magic(world: &World, caster: i32, target: i32, skill: &Skill) -> bool {
+    if skill.item_consume_count > 0
+        && world
+            .objects
+            .get_component::<Inventory>(&caster)
+            .map_or(0, |i| i.count_of(skill.item_consume_id))
+            < i64::from(skill.item_consume_count)
+    {
+        return false;
+    }
+    if world
+        .objects
+        .get_component::<Player>(&caster)
+        .is_some_and(|p| p.charges < skill.charge_consume_count)
+    {
+        return false;
+    }
+    let mp = skill.mp_initial_consume + skill.mp_consume;
+    if mp > 0
+        && world
+            .objects
+            .get_component::<crate::model::components::stats::Vitals>(&caster)
+            .is_none_or(|v| v.cur_mp < f64::from(mp))
+    {
+        return false;
+    }
+    if skill.id == 254
+        && world
+            .objects
+            .get_component::<crate::model::npc::Npc>(&target)
+            .is_some_and(|n| n.spoiler_object_id != 0)
+    {
+        return false;
+    }
+    !crate::game_loop::skills::cast::is_skill_disabled(world, caster, skill)
+        && crate::game_loop::skills::conditions::check_cast(world, caster, skill, target).is_ok()
+}
+
+/// The attack-skill loop: the configured skills are tried in turn from where
+/// the last pass left off (Java's `_skillIndex`), at a live, attackable target
+/// outside a peace zone; the first one that can be used is cast with ctrl.
+fn cast_attack_skills(world: &mut World, player_oid: i32) {
+    let count = setting_list(world, player_oid, |s| &s.skills).len();
+    for _ in 0..count {
+        if busy_casting(world, player_oid) || is_teleporting(world, player_oid) {
+            return;
+        }
+        let target = crate::game_loop::combat::target::current(world, player_oid);
+        let mut s = settings(world, player_oid);
+        if s.skill_index >= s.skills.len() {
+            s.skill_index = 0;
+        }
+        let Some(&skill_id) = s.skills.get(s.skill_index) else {
+            return;
+        };
+        let Some(level) = known_level(world, player_oid, skill_id) else {
+            s.skills.retain(|&x| x != skill_id);
+            s.skill_index = 0;
+            store(world, player_oid, s);
+            return;
+        };
+        // Casting on self stops movement.
+        if target == Some(player_oid) {
+            store(world, player_oid, s);
+            return;
+        }
+        let Some(target) = target.filter(|&t| !is_dead(world, t)) else {
+            // `setQueuedSkill(null, …)`.
+            if matches!(
+                world
+                    .objects
+                    .get_component::<crate::model::components::combat::QueuedAction>(&player_oid),
+                Some(crate::model::components::combat::QueuedAction::Skill { .. })
+            ) {
+                world
+                    .objects
+                    .remove_component::<crate::model::components::combat::QueuedAction>(
+                        &player_oid,
+                    );
+            }
+            store(world, player_oid, s);
+            return;
+        };
+        if crate::game_loop::space::zones::has_zone_flag(
+            world,
+            target,
+            crate::data::zone_data::ZoneKind::Peace,
+        ) || !crate::game_loop::combat::target::is_auto_attackable(world, player_oid, target)
+        {
+            store(world, player_oid, s);
+            return;
+        }
+        // Guards only in the NPC and Any modes.
+        if crate::game_loop::npc::npc_template(world, target).is_some_and(|t| t.is_guard())
+            && !matches!(
+                crate::game_loop::automation::play::settings(world, player_oid)
+                    .map_or(0, |p| p.next_target_mode),
+                0 | 3
+            )
+        {
+            store(world, player_oid, s);
+            return;
+        }
+        s.skill_index += 1;
+        store(world, player_oid, s);
+        let Some(skill) = world.data.skill_data.get(skill_id, level).cloned() else {
+            continue;
+        };
+        if !can_use_magic(world, player_oid, target, &skill) {
+            continue;
+        }
+        if let Some(cid) = client_for_player(world, player_oid) {
+            crate::game_loop::skills::cast::use_magic(
+                world, cid, player_oid, skill_id, true, false,
+            );
+        }
         return;
     }
 }
 
-/// The attack-skill loop: needs a live hostile target, and casts one skill per
-/// pass. Java also refuses a target inside a peace zone.
-fn cast_attack_skills(world: &mut World, player_oid: i32) {
-    let ids = setting_list(world, player_oid, |s| &s.skills);
-    if ids.is_empty() {
-        return;
-    }
-    let Some(target) = crate::game_loop::combat::target::current(world, player_oid) else {
-        return;
-    };
-    if target == player_oid
-        || is_dead(world, target)
-        || crate::game_loop::space::zones::has_zone_flag(
-            world,
-            target,
-            crate::data::zone_data::ZoneKind::Peace,
-        )
+/// `stopAutoUseTask`'s `resetSkillOrder`.
+pub(crate) fn reset_skill_order(world: &mut World, player_oid: i32) {
+    if let Some(s) = world
+        .objects
+        .get_component_mut::<AutoUseSettings>(&player_oid)
     {
-        return;
-    }
-    for skill_id in ids {
-        if known_level(world, player_oid, skill_id).is_none() {
-            forget_skill(world, player_oid, skill_id, false);
-            continue;
-        }
-        if busy_casting(world, player_oid) {
-            return;
-        }
-        cast(world, player_oid, skill_id);
-        return;
+        s.skill_index = 0;
     }
 }
 
@@ -254,13 +478,13 @@ fn toggle(world: &mut World, player_oid: i32, command: &str, id: i32) {
             if world.cfg.auto_play.disabled_skills.contains(&id) {
                 return;
             }
-            // Java files a skill under buffs or attack skills by whether it
-            // targets the caster — a self-target skill is a buff.
+            // Java files a skill with a negative effect (`effectPoint < 0`)
+            // under attack skills, everything else under buffs.
             let is_buff = world
                 .data
                 .skill_data
                 .get(id, known_level(world, player_oid, id).unwrap_or(1))
-                .is_some_and(|sk| sk.target_type == crate::model::skill::target::TargetType::Self_);
+                .is_some_and(|sk| !sk.is_bad());
             let list = if is_buff { &mut s.buffs } else { &mut s.skills };
             if let Some(pos) = list.iter().position(|&x| x == id) {
                 list.remove(pos);
@@ -456,8 +680,24 @@ fn busy_casting(world: &World, player_oid: i32) -> bool {
         .has_component::<crate::model::components::combat::Casting>(&player_oid)
 }
 
-fn cast(world: &mut World, player_oid: i32, skill_id: i32) {
-    if let Some(cid) = client_for_player(world, player_oid) {
-        crate::game_loop::skills::cast::use_magic(world, cid, player_oid, skill_id, false, false);
-    }
+fn is_teleporting(world: &World, player_oid: i32) -> bool {
+    world
+        .objects
+        .get_component::<Player>(&player_oid)
+        .is_some_and(|p| p.teleporting)
+}
+
+/// Java `isAttackingNow()`: a swing in flight.
+fn is_attacking_now(world: &World, oid: i32) -> bool {
+    world
+        .objects
+        .get_component::<crate::model::components::combat::AttackState>(&oid)
+        .is_some_and(|a| a.attack_end_tick > world.tick)
+}
+
+fn distance_3d(world: &World, a: i32, b: i32) -> Option<f64> {
+    let p = crate::game_loop::space::position::maybe_position(world, a)?;
+    let q = crate::game_loop::space::position::maybe_position(world, b)?;
+    let (dx, dy, dz) = ((p.x - q.x) as f64, (p.y - q.y) as f64, (p.z - q.z) as f64);
+    Some((dx * dx + dy * dy + dz * dz).sqrt())
 }

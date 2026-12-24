@@ -35,7 +35,7 @@ pub(crate) fn on_enter_world(world: &World, client_id: u32, player: i32) {
 }
 
 /// `isInventoryUnder90(false)`: non-quest items at most 90 % of the limit.
-fn inventory_under_90(world: &World, player: i32) -> bool {
+pub(crate) fn inventory_under_90(world: &World, player: i32) -> bool {
     let size = world
         .objects
         .get_component::<Inventory>(&player)

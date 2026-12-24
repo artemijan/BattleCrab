@@ -103,7 +103,7 @@ fn flooding_one_slot_does_not_gate_another() {
     // and that window is live — the *second* one is refused, which is what
     // separates "independent slot" from "gate not running at all".
     assert_eq!(
-        flood::action_for_opcode(cop::REQUEST_CRYSTALLIZE_ITEM),
+        flood::action_for_opcode(cop::REQUEST_HENNA_EQUIP),
         Some(FloodAction::Transaction)
     );
     assert!(

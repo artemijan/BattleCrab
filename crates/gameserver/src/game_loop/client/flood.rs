@@ -182,9 +182,12 @@ impl FloodProtectors {
 pub fn action_for_opcode(opcode: u8) -> Option<FloodAction> {
     Some(match opcode {
         // --- Transaction (Java: 24 sites, one shared protector) -------------
-        cop::REQUEST_BUY_SEED
-        | cop::REQUEST_CRYSTALLIZE_ITEM
-        | cop::REQUEST_HENNA_EQUIP
+        // Not `RequestBuySeed`: the handler charges the slot itself, after its
+        // reads, with its "buying seeds too fast" text (a row here charged it
+        // twice in one tick, so every purchase was refused). Not
+        // `RequestCrystallizeItem`: its `canPerformTransaction` call is
+        // commented out in Java.
+        cop::REQUEST_HENNA_EQUIP
         | cop::REQUEST_HENNA_REMOVE
         | cop::REQUEST_PACKAGE_SEND
         | cop::REQUEST_RECIPE_BOOK_DESTROY => FloodAction::Transaction,
@@ -227,7 +230,7 @@ pub fn action_for_ex_opcode(sub: u16) -> Option<FloodAction> {
         | exop::REQUEST_REJECT_POST_ATTACHMENT => FloodAction::Transaction,
 
         // `RequestTargetActionMenu` answers a flooded request with an
-        // ActionFailed; the gate here drops it silently (see the module docs).
+        // ActionFailed (`on_ex_packet` sends it).
         exop::REQUEST_EX_ENCHANT_SKILL
         | exop::EX_PLEDGE_MISSION_REWARD
         | exop::REQUEST_TARGET_ACTION_MENU => FloodAction::PlayerAction,
@@ -235,6 +238,46 @@ pub fn action_for_ex_opcode(sub: u16) -> Option<FloodAction> {
 
         _ => return None,
     })
+}
+
+/// What a hoisted gate answers a refused plain-opcode packet with, per the
+/// Java call site: most return silently; these word it or release the client.
+pub(crate) fn refuse_opcode(world: &mut World, client_id: u32, opcode: u8) {
+    match opcode {
+        cop::REQUEST_PACKAGE_SEND => crate::game_loop::helpers::send_message(
+            world,
+            client_id,
+            "You are sending freight packages too fast.",
+        ),
+        cop::REQUEST_HENNA_REMOVE => {
+            crate::game_loop::helpers::send_action_failed(world, client_id)
+        }
+        // `MultiSellChoose` drops the open list, so a flooded window cannot
+        // be exchanged against once the burst subsides.
+        cop::MULTI_SELL_CHOOSE => {
+            if let Some(player) = world.player_oid(client_id) {
+                world
+                    .objects
+                    .remove_component::<crate::model::components::commerce::ActiveMultisell>(
+                        &player,
+                    );
+            }
+        }
+        _ => {}
+    }
+}
+
+/// [`refuse_opcode`] for a `0xD0` sub-opcode.
+pub(crate) fn refuse_ex_opcode(world: &mut World, client_id: u32, sub: u16) {
+    match sub {
+        exop::REQUEST_BID_ITEM_AUCTION => {
+            crate::game_loop::helpers::send_message(world, client_id, "You are bidding too fast.")
+        }
+        exop::REQUEST_TARGET_ACTION_MENU => {
+            crate::game_loop::helpers::send_action_failed(world, client_id)
+        }
+        _ => {}
+    }
 }
 
 /// The dispatch gate: `true` = run the handler, `false` = drop the packet.
@@ -548,9 +591,13 @@ mod tests {
     #[test]
     fn opcodes_map_to_the_java_call_sites() {
         assert_eq!(
-            action_for_opcode(cop::REQUEST_CRYSTALLIZE_ITEM),
+            action_for_opcode(cop::REQUEST_HENNA_EQUIP),
             Some(FloodAction::Transaction)
         );
+        // Java comments out `RequestCrystallizeItem`'s call, and
+        // `RequestBuySeed` charges the slot in its own handler.
+        assert_eq!(action_for_opcode(cop::REQUEST_CRYSTALLIZE_ITEM), None);
+        assert_eq!(action_for_opcode(cop::REQUEST_BUY_SEED), None);
         // `RequestDestroyItem` charges `Transaction` itself, after its count
         // check, with its own refusal text.
         assert_eq!(action_for_opcode(cop::REQUEST_DESTROY_ITEM), None);

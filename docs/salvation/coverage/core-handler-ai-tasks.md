@@ -77,7 +77,7 @@ By package (units / lines):
 
 | Java path | lines | status | port location | audit ref / note |
 |---|---:|---|---|---|
-| `gameserver/cache/HtmCache.java` | 207 | partial | `main.rs`, `config/general.rs` | PLAN S11 outcome: the lazy-cache switch checked against Java; load/trim rules not audited |
+| `gameserver/cache/HtmCache.java` | 207 | audited, round 14 | `main.rs`, `config/general.rs`, `data/htm_cache.rs` | parity-audit-2026-12-24-round14-automation-handlers-flood.md §6; Left: a dangling `<!--` is dropped, `data/lang` encoding skip |
 | `gameserver/cache/PaperdollCache.java` | 131 | audited, round 12 | `game_loop/items/armor_sets.rs` | parity-audit-2026-12-23-round12-item-conditions-timers.md §4 (set stat sums, max set enchant: matching) |
 | `gameserver/cache/RelationCache.java` | 46 | n/a | `game_loop/combat/pvp.rs:613` | packet de-dup cache; the port skips it on purpose (comment at the call site) |
 
@@ -188,18 +188,18 @@ By package (units / lines):
 | Java path | lines | status | port location | audit ref / note |
 |---|---:|---|---|---|
 | `gameserver/handler/AbstractDailyMissionHandler.java` | 207 | audited, round 12 | `game_loop/clans/mission.rs`, `db/queries/character_load.rs` | parity-audit-2026-12-23-round12-item-conditions-timers.md §6 (status, progress, reward, persistence: matching; F14/F117 kept fixed) |
-| `gameserver/handler/ActionClickHandler.java` | 80 | ported, not audited | `game_loop/client/actions.rs` |  |
-| `gameserver/handler/ActionShiftHandler.java` | 79 | ported, not audited | `game_loop/client/actions.rs` |  |
-| `gameserver/handler/ActionUserHandler.java` | 66 | partial | `game_loop/client/actions.rs` | round2 pets §2 "Control (RequestActionUse)": summon actions; other user actions not audited |
-| `gameserver/handler/AdminCommandHandler.java` | 163 | ported, not audited | `game_loop/admin/mod.rs` | access check, confirm dialog, GM audit, 5 s runtime notice |
-| `gameserver/handler/AffectObjectHandler.java` | 69 | ported, not audited | `game_loop/skills/affect.rs` |  |
-| `gameserver/handler/AffectScopeHandler.java` | 69 | ported, not audited | `game_loop/skills/affect.rs` |  |
-| `gameserver/handler/BypassHandler.java` | 79 | partial | `game_loop/client/bypass.rs` | round3 Olympiad §3 J-note: exact-first-word lookup; the rest of the dispatch not audited |
+| `gameserver/handler/ActionClickHandler.java` | 80 | audited, round 14 | `game_loop/client/actions.rs` | parity-audit-2026-12-24-round14-automation-handlers-flood.md §4 |
+| `gameserver/handler/ActionShiftHandler.java` | 79 | audited, round 14 | `game_loop/client/actions.rs` | parity-audit-2026-12-24-round14-automation-handlers-flood.md §4 |
+| `gameserver/handler/ActionUserHandler.java` | 66 | audited, round 14 | `game_loop/client/actions.rs` | parity-audit-2026-12-24-round14-automation-handlers-flood.md §4 (registry); round2 pets §2 for the summon actions |
+| `gameserver/handler/AdminCommandHandler.java` | 163 | audited, round 14 | `game_loop/admin/mod.rs` | parity-audit-2026-12-24-round14-automation-handlers-flood.md §4; Left: case-insensitive lookup (deliberate) |
+| `gameserver/handler/AffectObjectHandler.java` | 69 | audited, round 14 | `game_loop/skills/affect.rs` | parity-audit-2026-12-24-round14-automation-handlers-flood.md §4 |
+| `gameserver/handler/AffectScopeHandler.java` | 69 | audited, round 14 | `game_loop/skills/affect.rs` | parity-audit-2026-12-24-round14-automation-handlers-flood.md §4 |
+| `gameserver/handler/BypassHandler.java` | 79 | audited, round 14 | `game_loop/client/bypass.rs` | parity-audit-2026-12-24-round14-automation-handlers-flood.md §4 |
 | `gameserver/handler/ChatHandler.java` | 91 | audited | `game_loop/social/chat/mod.rs` | parity-audit-2026-12-22-round2.md §1 Chat (Say2 → per-channel dispatch) |
 | `gameserver/handler/CommunityBoardHandler.java` | 235 | audited | `game_loop/community_board/mod.rs` | parity-audit-2026-12-22.md C "Community board"; parity-checked.md "Community board: routing … matches" |
 | `gameserver/handler/ConditionHandler.java` | 70 | n/a | — | PLAN R14: Java registers the factories but nothing asks for one; dead in Java |
 | `gameserver/handler/DailyMissionHandler.java` | 69 | audited, round 12 | `game_loop/clans/mission.rs` | parity-audit-2026-12-23-round12-item-conditions-timers.md §6 (registry: `MissionHandler` enum) |
-| `gameserver/handler/EffectHandler.java` | 70 | ported, not audited | `model/skill/effects.rs`, `game_loop/skills/effects/` | registry only; the effects themselves are another part |
+| `gameserver/handler/EffectHandler.java` | 70 | audited, round 14 | `model/skill/effects.rs`, `game_loop/skills/effects/` | parity-audit-2026-12-24-round14-automation-handlers-flood.md §4 (registry only) |
 | `gameserver/handler/IActionClickHandler.java` | 36 | n/a | — | Java interface; the port dispatches with `match` |
 | `gameserver/handler/IActionShiftHandler.java` | 36 | n/a | — | Java interface; the port dispatches with `match` |
 | `gameserver/handler/IActionUserHandler.java` | 28 | n/a | — | Java interface; the port dispatches with `match` |
@@ -217,11 +217,11 @@ By package (units / lines):
 | `gameserver/handler/IVoicedCommandHandler.java` | 41 | n/a | — | Java interface; the port dispatches with `match` |
 | `gameserver/handler/IWriteBoardHandler.java` | 38 | n/a | — | Java interface; the port dispatches with `match` |
 | `gameserver/handler/ItemHandler.java` | 97 | audited, round 12 | `game_loop/items/etc_item.rs`, `data/item_data/parse.rs` | parity-audit-2026-12-23-round12-item-conditions-timers.md §5.1 (handler only on EtcItem, fixed) |
-| `gameserver/handler/PunishmentHandler.java` | 69 | ported, not audited | `game_loop/moderation/punishment.rs` |  |
-| `gameserver/handler/SkillConditionHandler.java` | 70 | ported, not audited | `game_loop/skills/conditions.rs` | registry only |
-| `gameserver/handler/TargetHandler.java` | 69 | ported, not audited | `game_loop/skills/cast/target.rs`, `model/skill/target.rs` |  |
-| `gameserver/handler/UserCommandHandler.java` | 74 | ported, not audited | `game_loop/client/user_commands.rs` |  |
-| `gameserver/handler/VoicedCommandHandler.java` | 74 | partial | `game_loop/social/chat/mod.rs` | round2 §1 "Compared and found matching": voiced-command set vs `MasterHandler`; handler internals "Not covered" |
+| `gameserver/handler/PunishmentHandler.java` | 69 | audited, round 14 | `game_loop/moderation/punishment.rs` | parity-audit-2026-12-24-round14-automation-handlers-flood.md §4 |
+| `gameserver/handler/SkillConditionHandler.java` | 70 | audited, round 14 | `game_loop/skills/conditions.rs` | parity-audit-2026-12-24-round14-automation-handlers-flood.md §4 (registry only) |
+| `gameserver/handler/TargetHandler.java` | 69 | audited, round 14 | `game_loop/skills/cast/target.rs`, `model/skill/target.rs` | parity-audit-2026-12-24-round14-automation-handlers-flood.md §4 |
+| `gameserver/handler/UserCommandHandler.java` | 74 | audited, round 14 | `game_loop/client/user_commands.rs` | parity-audit-2026-12-24-round14-automation-handlers-flood.md §4 |
+| `gameserver/handler/VoicedCommandHandler.java` | 74 | audited, round 14 | `game_loop/social/chat/mod.rs` | parity-audit-2026-12-24-round14-automation-handlers-flood.md §4 (registry); handler internals are the voiced scripts' |
 
 ### gameserver/scripting
 
@@ -246,9 +246,9 @@ By package (units / lines):
 |---|---:|---|---|---|
 | `gameserver/taskmanagers/AttackStanceTaskManager.java` | 170 | audited, round 10 | `game_loop/combat/mod.rs`, `game_loop/net/session.rs` | parity-audit-2026-12-23-round10-player-ai.md §5 (summons AutoAttackStart/Stop with the owner) |
 | `gameserver/taskmanagers/AttackableThinkTaskManager.java` | 132 | audited, round 7 | `game_loop/npc/ai/mod.rs` | parity-audit-2026-12-23-round7-monster-ai.md |
-| `gameserver/taskmanagers/AutoPlayTaskManager.java` | 423 | ported, not audited | `game_loop/automation/play.rs` | auto-play off on this dist (`EnableAutoPlay = False`) |
-| `gameserver/taskmanagers/AutoPotionTaskManager.java` | 160 | ported, not audited | `game_loop/automation/potions.rs` |  |
-| `gameserver/taskmanagers/AutoUseTaskManager.java` | 607 | ported, not audited | `game_loop/automation/use_items.rs` | PLAN R12f touched its reuse handling; not audited |
+| `gameserver/taskmanagers/AutoPlayTaskManager.java` | 423 | audited, round 14 | `game_loop/automation/play.rs` | parity-audit-2026-12-24-round14-automation-handlers-flood.md §1; Left: FOLLOW on the leader, servitor assist |
+| `gameserver/taskmanagers/AutoPotionTaskManager.java` | 160 | audited, round 14 | `game_loop/automation/potions.rs` | parity-audit-2026-12-24-round14-automation-handlers-flood.md §3 |
+| `gameserver/taskmanagers/AutoUseTaskManager.java` | 607 | audited, round 14 | `game_loop/automation/use_items.rs` | parity-audit-2026-12-24-round14-automation-handlers-flood.md §2; Left: attach skills, servitor/pet skills, the auto-action loop |
 | `gameserver/taskmanagers/BuyListTaskManager.java` | 136 | audited, round 12 | `game_loop/commerce/shop.rs`, `scheduler.rs` | parity-audit-2026-12-23-round12-item-conditions-timers.md §3.5 (boot restart J, fixed already) |
 | `gameserver/taskmanagers/CreatureAttackTaskManager.java` | 262 | audited, round 10 | `game_loop/combat/mod.rs`, `scheduler.rs` | parity-audit-2026-12-23-round10-player-ai.md §6 (matching) |
 | `gameserver/taskmanagers/CreatureFollowTaskManager.java` | 185 | audited, round 10 | `game_loop/npc/ai/follow.rs`, `game_loop/servitor/ai.rs`, `game_loop/combat/intent.rs` | parity-audit-2026-12-23-round10-player-ai.md §3.3 (summon follow), §6 |
@@ -284,13 +284,13 @@ By package (units / lines):
 | `gameserver/util/DDSConverter.java` | 414 | ported, not audited | `game_loop/moderation/captcha/image.rs` | captcha image; captcha off on this dist |
 | `gameserver/util/DocumentBase.java` | 1464 | audited, round 12 | `data/item_cond.rs`, `game_loop/items/conditions.rs` | parity-audit-2026-12-23-round12-item-conditions-timers.md §1 (every dist `<conditions>` element and attribute parsed; test guards it) |
 | `gameserver/util/DocumentItem.java` | 300 | audited, round 12 | `data/item_data/parse.rs`, `data/item_cond.rs` | parity-audit-2026-12-23-round12-item-conditions-timers.md §2 (talisman `subLevel` left) |
-| `gameserver/util/FloodProtectorAction.java` | 282 | ported, not audited | `game_loop/client/flood.rs` | PLAN R-list placed the per-packet flood checks; the punishment/log path not audited |
-| `gameserver/util/FloodProtectorSettings.java` | 95 | ported, not audited | `config/flood_protector.rs` |  |
-| `gameserver/util/FloodProtectors.java` | 145 | ported, not audited | `game_loop/client/flood.rs`, `session.rs` |  |
+| `gameserver/util/FloodProtectorAction.java` | 282 | audited, round 14 | `game_loop/client/flood.rs` | parity-audit-2026-12-24-round14-automation-handlers-flood.md §5; Left: log prefix text |
+| `gameserver/util/FloodProtectorSettings.java` | 95 | audited, round 14 | `config/flood_protector.rs` | parity-audit-2026-12-24-round14-automation-handlers-flood.md §5 |
+| `gameserver/util/FloodProtectors.java` | 145 | audited, round 14 | `game_loop/client/flood.rs`, `session.rs` | parity-audit-2026-12-24-round14-automation-handlers-flood.md §5; Left: gates charge before handler checks |
 | `gameserver/util/FormatUtil.java` | 47 | n/a | — | number formatting helper |
-| `gameserver/util/GMAudit.java` | 127 | ported, not audited | `crates/commons/src/audit.rs`, `game_loop/admin/mod.rs` |  |
+| `gameserver/util/GMAudit.java` | 127 | audited, round 14 | `crates/commons/src/audit.rs`, `game_loop/admin/mod.rs` | parity-audit-2026-12-24-round14-automation-handlers-flood.md §6 |
 | `gameserver/util/GeoUtils.java` | 319 | audited, round 12 | `game_loop/admin/debug_draw.rs`, `geo/mod.rs` | parity-audit-2026-12-23-round12-geodata.md §2.3 (grid arrows at the drawn z); `debug2DLine`/`debug3DLine` have no Java caller |
-| `gameserver/util/HtmlUtil.java` | 483 | ported, not audited | `game_loop/community_board/clan.rs`, `game_loop/npc/view.rs` | gauges and page builders |
+| `gameserver/util/HtmlUtil.java` | 483 | audited, round 14 | `game_loop/community_board/mod.rs`, `game_loop/npc/view.rs` | parity-audit-2026-12-24-round14-automation-handlers-flood.md §6; Left: html action registry |
 | `gameserver/util/LocationUtil.java` | 211 | audited, round 10 | `geo/distance.rs`, `game_loop/commerce/private_store.rs` | parity-audit-2026-12-23-round10-player-ai.md §6.4 (matching) |
 | `gameserver/util/Locator.java` | 308 | n/a | — | classpath locator for the script engine |
 | `gameserver/util/MapUtil.java` | 66 | n/a | — | generic map helpers; Rust std |
@@ -479,7 +479,9 @@ Item and armour-set conditions decide what can be worn and what bonuses apply; t
 
 `util/DocumentBase.java` (1464), `util/DocumentItem.java` (300), `cache/PaperdollCache.java` (131), `taskmanagers/ItemAppearanceTaskManager.java` (96), `taskmanagers/ItemLifeTimeTaskManager.java` (96), `taskmanagers/ItemManaTaskManager.java` (101), `taskmanagers/ItemsAutoDestroyTaskManager.java` (106), `taskmanagers/BuyListTaskManager.java` (136), `taskmanagers/MessageDeletionTaskManager.java` (133, partial), `taskmanagers/PlayerAutoSaveTaskManager.java` (105), `handler/ItemHandler.java` (97), `handler/AbstractDailyMissionHandler.java` (207), `handler/DailyMissionHandler.java` (69).
 
-### B4. Automation, handler dispatch, flood protection, HTML (22 units, 3560 Java lines; after: 67% / 66%)
+### B4. Automation, handler dispatch, flood protection, HTML (22 units, 3560 Java lines; after: 67% / 66%) — audited, round 14
+
+parity-audit-2026-12-24-round14-automation-handlers-flood.md.
 
 Auto-use/auto-potion, the registries in front of every action/bypass/admin/user command, flood gates, page building.
 

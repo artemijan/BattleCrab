@@ -181,7 +181,6 @@ need an audit first. V items come first in each group.
 - [ ] **M** MagicSkillUse actionId pair is always 0; Java fills it for summon skills started by RequestActionUse (client cooldown display) — round10-combat-packets §4.5
 - [ ] **M** onActionRequest for RequestMagicSkillUse is hoisted to dispatch; Java calls it inside useMagic after its checks, so in the port a refused cast still ends spawn protection — round10-combat-packets §4.6
 - [ ] **M** Not audited: Player.sendDamageMessage's EVADED ExMagicAttackInfo — round10-combat-packets §Not reached
-- [ ] **M** Hoisted flood gates (`flood.rs`) drop a flooded packet silently; Java answers with ActionFailed — round10-combat-packets §Not reached
 - [ ] **M** ItemClick refusal also sets the target and IDLE in Java; the port's target model is creature-only, so only the message goes out — round10-item-click-handlers §Not reached
 - [ ] **M** useEquippableItem: Java's second, delayed ExUserInfoEquipSlot omitted (noted in `finish_equip_change`) — round10-player-a §1.5
 - [ ] **M** Relation loop lacks the isVisibleFor(player) filter for a hidden GM: the hidden GM's summons' relation entries still reach onlookers — round10-player-a §2.5
@@ -195,7 +194,6 @@ need an audit first. V items come first in each group.
 - [ ] **M** Silent target refusals: `Others` with nothing selected, `Summon` with no servitor, `Ground` out of range under Shift give a bare ActionFailed in Java; the port sends a message (needs a silent Err arm in `resolve_cast_target`) — round11-targets-scopes §1.8
 - [ ] **M** Per-player html action registry (`addHtmlAction`/`validateHtmlAction`/`clearHtmlActions`) not ported: a client can send any bypass, not only one from its last page — round12-bypass-board-commands §Left, round11-player-c §Not reached
 - [ ] **M** ScriptLink: Java answers a bare non-event `Script` bypass with ActionFailed; the port sends nothing — round12-bypass-board-commands §Left
-- [ ] **M** Bare `Link`/`player_help` routing on RequestBypassToServer is case-sensitive; Java's BypassHandler.getHandler lower-cases — round12-bypass-board-commands §Left
 - [ ] **M** refreshExpertisePenalty ends with sendSkillList(); the port's grade-penalty skills (6209/6213) are pump buffs outside the book, so the skill window does not list them — round12-items-a §6, round10-player-a §3.4
 - [ ] **M** The "available" byte is still 1 in other ItemInfo(Item) rows: GMViewItemList, warehouse deposit list, ExBuySellList sell tab, ExRpItemLink, attribute/ensoul windows — round12-items-b §1.3
 - [ ] **M** Item.getVisualId() race filter not applied to item rows (0 when the appearance stone's races exclude the owner) — round12-items-b §4.5

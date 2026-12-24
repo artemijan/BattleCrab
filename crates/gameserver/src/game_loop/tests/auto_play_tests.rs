@@ -47,20 +47,25 @@ fn the_panel_toggles_each_setting() {
         );
     };
 
-    assert!(!settings_of(&world).pickup, "loot starts off");
+    // `AutoPlaySettingsHolder`'s initial values.
+    assert!(settings_of(&world).pickup, "loot starts on");
+    assert_eq!(settings_of(&world).next_target_mode, 1, "monsters");
+    assert_eq!(settings_of(&world).potion_percent, 50);
     play(&mut world, "loot");
-    assert!(settings_of(&world).pickup, "and toggles on");
+    assert!(!settings_of(&world).pickup, "and toggles off");
     play(&mut world, "loot");
-    assert!(!settings_of(&world).pickup, "and back off");
+    assert!(settings_of(&world).pickup, "and back on");
 
-    assert!(settings_of(&world).auto_attack, "attack starts on");
+    // Java's auto actions start empty, so the attack box starts unticked.
+    assert!(!settings_of(&world).auto_attack, "attack starts off");
     play(&mut world, "attack");
-    assert!(!settings_of(&world).auto_attack);
+    assert!(settings_of(&world).auto_attack);
 
     play(&mut world, "mode2");
     assert_eq!(settings_of(&world).next_target_mode, 2);
+    assert!(settings_of(&world).respectful_hunting, "respect starts on");
     play(&mut world, "respect");
-    assert!(settings_of(&world).respectful_hunting);
+    assert!(!settings_of(&world).respectful_hunting);
     play(&mut world, "range");
     assert!(settings_of(&world).short_range);
 
@@ -425,10 +430,10 @@ fn the_potion_drinks_below_the_threshold() {
     assert_eq!(auto_use(&world).potion_item, 0);
 }
 
-/// **Buffs run in town; supply items do not.** That asymmetry is the point of
-/// the peace-zone gate — pre-buff at the fountain, shots only in the field.
+/// A peace zone stops supply items **and** buffs (Java's "fixes start area
+/// issue" break in the buff loop).
 #[test]
-fn a_peace_zone_stops_items_but_not_buffs() {
+fn a_peace_zone_stops_items_and_buffs() {
     let (mut world, _rx) = use_world();
     give_to_player(&mut world, SHOT, 2, 0x4D00_0030, PLAYER);
     world.data.skill_data.insert_for_test(Skill {
@@ -467,12 +472,12 @@ fn a_peace_zone_stops_items_but_not_buffs() {
         "no shots in town"
     );
     assert!(
-        world.objects.has_component::<Casting>(&PLAYER)
-            || world
+        !world.objects.has_component::<Casting>(&PLAYER)
+            && world
                 .objects
                 .get_component::<Buffs>(&PLAYER)
-                .is_some_and(|b| !b.0.is_empty()),
-        "but the buff still goes up"
+                .is_none_or(|b| b.0.is_empty()),
+        "nor buffs"
     );
 }
 
@@ -504,20 +509,22 @@ fn play(world: &mut World, text: &str) {
     );
 }
 
-/// `.playskills <id>` files a **self-target** skill under buffs and everything
-/// else under attack skills, and a second press removes it.
+/// `.playskills <id>` files a skill without a negative effect under buffs and
+/// one with (`effectPoint < 0`) under attack skills, and a second press
+/// removes it.
 #[test]
 fn the_skill_page_sorts_buffs_from_attack_skills() {
     let (mut world, _rx) = use_world();
-    for (id, target) in [
-        (BUFF_SKILL, TargetType::Self_),
-        (ATTACK_SKILL, TargetType::Enemy),
+    for (id, target, effect_point) in [
+        (BUFF_SKILL, TargetType::Self_, 100),
+        (ATTACK_SKILL, TargetType::Enemy, -100),
     ] {
         world.data.skill_data.insert_for_test(Skill {
             id,
             level: 1,
             name: format!("Skill {id}"),
             target_type: target,
+            effect_point,
             ..Default::default()
         });
         world
@@ -532,7 +539,7 @@ fn the_skill_page_sorts_buffs_from_attack_skills() {
     assert_eq!(
         auto_use(&world).buffs,
         vec![BUFF_SKILL],
-        "self-target → buff"
+        "no negative effect → buff"
     );
     assert!(auto_use(&world).skills.is_empty());
 
