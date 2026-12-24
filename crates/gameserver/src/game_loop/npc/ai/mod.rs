@@ -27,7 +27,6 @@
 //! Queen Ant's nurses and Orfen's minions — via `on_faction_call_script`.
 
 use crate::game_loop::time::TICKS_PER_SECOND;
-use std::collections::HashSet;
 
 use commons::util::rnd;
 
@@ -72,6 +71,10 @@ const SOCIAL_THROTTLE_TICKS: u64 = 60;
 /// cells away, and resumed when they came back. Java keeps it thinking for
 /// another 90 seconds, which is long enough for the walk to finish.
 ///
+/// Fx-hashed, not `RandomState`: the AI pass walks this set, and its order
+/// is the order NPCs think and draw from the shared rng, so it must be the
+/// same on every run.
+///
 /// `GridsAlwaysOn` short-circuits both timers — every region with NPCs in it is
 /// active, which is what Java's `areNeighborsActive()` returns under the flag.
 ///
@@ -79,7 +82,9 @@ const SOCIAL_THROTTLE_TICKS: u64 = 60;
 /// checks for *objects*, not players, before deactivating. The port's
 /// neighbourhood is player-derived, which is the same intent and the same
 /// answer everywhere a player is what keeps a region interesting.
-pub(crate) fn refresh_active_regions(world: &mut World) -> HashSet<crate::world::RegionKey> {
+pub(crate) fn refresh_active_regions(
+    world: &mut World,
+) -> rustc_hash::FxHashSet<crate::world::RegionKey> {
     let cfg = &world.cfg.general;
     if cfg.grids_always_on {
         return world.npc_regions.keys().collect();

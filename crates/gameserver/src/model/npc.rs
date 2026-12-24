@@ -269,8 +269,12 @@ impl Default for NpcAi {
 pub struct Talkable(pub bool);
 
 /// `Attackable._aggroList`, keyed by player object id (NPC-only).
+///
+/// Fx-hashed, not `RandomState`: `most_hated` breaks a tie by iteration
+/// order, and the AI acts on the answer, so the order must be the same on
+/// every run (a seeded test otherwise picks another target run to run).
 #[derive(Debug, Clone, Default, bevy_ecs::component::Component)]
-pub struct AggroList(pub std::collections::HashMap<i32, AggroInfo>);
+pub struct AggroList(pub rustc_hash::FxHashMap<i32, AggroInfo>);
 
 impl AggroList {
     /// `Attackable.getMostHated()`: highest-hate entry. Liveness

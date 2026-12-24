@@ -679,7 +679,7 @@ fn npc_view_aggro_page_lists_hate_and_damage() {
     world.data.root = crate::data::DIST_GAME.to_string();
     add_test_npc(&mut world, NPC_OID, 30001, "Monster", 5, 100, 0, 0);
     let mut rx = ingame_player_access(&mut world, 1, 3001, 70);
-    let mut list = AggroList(std::collections::HashMap::new());
+    let mut list = AggroList::default();
     list.0.insert(
         3001,
         AggroInfo {

@@ -567,7 +567,7 @@ pub struct World {
     pub saving_santa: crate::scripts::saving_santa::SavingSantaState,
     /// Java `WorldRegion`'s activation state, one entry per region the grid
     /// currently cares about. See `npc::ai::refresh_active_regions`.
-    pub region_activation: std::collections::HashMap<RegionKey, RegionActivation>,
+    pub region_activation: rustc_hash::FxHashMap<RegionKey, RegionActivation>,
 
     /// Every clan, keyed by clan id (Java `ClanTable._clans`). Loaded once
     /// at boot (`DbEvent::ClansLoaded`); `create_clan` inserts.
@@ -1011,7 +1011,7 @@ impl World {
             quest_timers: Default::default(),
             long_time_events: Default::default(),
             saving_santa: Default::default(),
-            region_activation: std::collections::HashMap::new(),
+            region_activation: rustc_hash::FxHashMap::default(),
             clans: HashMap::new(),
             clan_wars: Vec::new(),
             crests: HashMap::new(),

@@ -239,6 +239,14 @@ pub(crate) fn broadcast_user_info_of(world: &mut World, object_id: i32, types: &
         types,
     );
     send_to_player(world, object_id, pkt);
+    recompute_shared_servitors(world, object_id);
+    schedule_char_info(world, object_id);
+}
+
+/// The tail of `PlayerStat.onRecalculateStats`: an owner under an
+/// `ABILITY_CHANGE` buff recomputes its servitors, whose share follows its
+/// stats.
+fn recompute_shared_servitors(world: &mut World, object_id: i32) {
     if crate::game_loop::skills::effects::has_any_abnormal(
         world,
         object_id,
@@ -246,7 +254,6 @@ pub(crate) fn broadcast_user_info_of(world: &mut World, object_id: i32, types: &
     ) {
         crate::game_loop::servitor::recompute_servitors(world, object_id);
     }
-    schedule_char_info(world, object_id);
 }
 
 /// A player's stat modifier maps (Java `CreatureStat._statsAdd` /
@@ -390,6 +397,11 @@ pub(crate) fn broadcast_modified_stats(
         }
     }
     if !any_changed {
+        // `PlayerStat.onRecalculateStats` runs on every recompute, whether
+        // or not a stat moved: an owner under an `ABILITY_CHANGE` buff (a
+        // Servitor Share that changes none of its own stats) still carries
+        // its servitors along.
+        recompute_shared_servitors(world, object_id);
         return;
     }
     if update_weight {

@@ -416,13 +416,17 @@ fn an_overlevelled_player_entering_her_range_is_cursed() {
     let seed_hate = |world: &mut World| {
         world.objects.add_components(
             &QUEEN_OID,
-            model::npc::AggroList(std::collections::HashMap::from([(
-                PLAYER,
-                model::npc::AggroInfo {
-                    hate: 1.0,
-                    damage: 0.0,
-                },
-            )])),
+            model::npc::AggroList(
+                [(
+                    PLAYER,
+                    model::npc::AggroInfo {
+                        hate: 1.0,
+                        damage: 0.0,
+                    },
+                )]
+                .into_iter()
+                .collect(),
+            ),
         );
     };
     let hate = |world: &World| {
