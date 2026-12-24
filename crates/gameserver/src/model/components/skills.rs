@@ -54,6 +54,25 @@ impl TransformGrantedSkills {
     }
 }
 
+/// `//setskill`'s grants: Java's `Creature.addSkill(skill)` writes no
+/// `character_skills` row, so the skill lasts the session only. Per id: the
+/// level the GM set and the book's level from before the first grant
+/// (`None`: not known). A save writes the earlier level (or no row) while
+/// the book still holds the GM's level; anything that changed it since (a
+/// real learn) is saved as it stands. Player-only, never persisted.
+#[derive(Component, Debug, Clone, Default)]
+pub struct AdminSessionSkills(pub HashMap<i32, (i32, Option<i32>)>);
+
+impl AdminSessionSkills {
+    /// The level a save writes for book entry `id` at `level`.
+    pub fn saved_level(&self, id: i32, level: i32) -> Option<i32> {
+        match self.0.get(&id) {
+            Some(&(set, before)) if set == level => before,
+            _ => Some(level),
+        }
+    }
+}
+
 /// Java `AbilityLearnRequest`: an ability learn or reset in progress, held
 /// until its 300 ms follow-up has gone out.
 #[derive(Component, Debug, Clone, Copy)]

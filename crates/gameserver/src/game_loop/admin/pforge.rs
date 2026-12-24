@@ -184,11 +184,18 @@ fn big_integer_bytes(value: &str) -> Option<Vec<u8>> {
 /// The `$name` substitutions Java resolves before writing an operand: the
 /// GM's own state, and their target's.
 ///
-/// `$boid`/`$tboid` are boat object ids. Boats exist in this port (G24.5) but
-/// a player's *current* boat is not tracked, so both resolve to Java's
-/// no-boat answer, `0` — the same value a GM standing on land would get.
+/// `$boid`/`$tboid` are boat object ids: `getBoat()` of the GM / the targeted
+/// player (`InVehicle` on a `Boat`), `0` on land.
 fn substitute(world: &World, gm_oid: i32, token: &str) -> Option<String> {
     let pos = |oid: i32| maybe_position(world, oid);
+    let boat_of = |oid: i32| {
+        world
+            .objects
+            .get_component::<crate::model::boat::InVehicle>(&oid)
+            .map(|v| v.boat_object_id)
+            .filter(|b| world.objects.has_component::<crate::model::boat::Boat>(b))
+            .unwrap_or(0)
+    };
     let target = || -> Option<i32> {
         crate::game_loop::combat::target::current(world, gm_oid).filter(|&t| t != 0)
     };
@@ -209,7 +216,8 @@ fn substitute(world: &World, gm_oid: i32, token: &str) -> Option<String> {
     };
     let s = match token {
         "$oid" => gm_oid.to_string(),
-        "$boid" | "$tboid" => "0".to_string(),
+        "$boid" => boat_of(gm_oid).to_string(),
+        "$tboid" => target().map_or(0, boat_of).to_string(),
         "$title" => creature_text(gm_oid, true).unwrap_or_default(),
         "$name" => creature_text(gm_oid, false).unwrap_or_default(),
         "$x" => pos(gm_oid)?.x.to_string(),

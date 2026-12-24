@@ -23,8 +23,9 @@ use crate::world::World;
 /// **The argument is an outright multiplier, not a boost**, despite Java naming
 /// it `runSpeedBoost`. It goes in through `addFixedValue`, and a fixed value is
 /// an *override*: `CreatureStat.getValue` returns it directly and never reaches
-/// the finalizer. So `//gmspeed 3` is `base * 3`, and `//gmspeed 1` is a no-op
-/// rather than double speed. This read `1 + boost` — off by one whole multiple
+/// the finalizer. So `//gmspeed 3` is the template base × 3 (buffs and the
+/// speed cap ignored), and `//gmspeed 1` is the bare template speed rather
+/// than double speed. This read `1 + boost` — off by one whole multiple
 /// of base speed at every setting except 0.
 ///
 /// `0` removes the fixed value, i.e. back to the normally-finalized speed.
@@ -53,8 +54,36 @@ pub(super) fn admin_gmspeed(world: &mut World, client_id: u32, object_id: i32, a
             world.objects.has_component::<Player>(oid) || world.objects.has_component::<Npc>(oid)
         })
         .unwrap_or(object_id);
-    if let Some(speeds) = world.objects.get_component_mut::<Speeds>(&target) {
-        // `removeFixedValue` on 0, else the override.
+    if world.objects.has_component::<Player>(&target) {
+        // `removeFixedValue` on every speed stat, then on a non-zero
+        // multiplier `addFixedValue(stat, template base × mult)`: the
+        // template's own base speeds, buffs and the speed cap bypassed.
+        use crate::model::stats::Stat;
+        let bases = world.objects.get_component::<Speeds>(&target).map(|s| {
+            [
+                (Stat::RunSpeed, s.base_run_spd),
+                (Stat::WalkSpeed, s.base_walk_spd),
+                (Stat::SwimRunSpeed, s.base_swim_run_spd),
+                (Stat::SwimWalkSpeed, s.base_swim_walk_spd),
+            ]
+        });
+        if let (Some(bases), Some(mods)) = (
+            bases,
+            world
+                .objects
+                .get_component_mut::<crate::model::components::stats::StatModifiers>(&target),
+        ) {
+            for (stat, base) in bases {
+                mods.fixed.remove(&stat);
+                if mult > 0.0 {
+                    mods.fixed.insert(stat, base * mult);
+                }
+            }
+        }
+        crate::game_loop::helpers::recalculate_player_stats_and_vitals(world, target);
+    } else if let Some(speeds) = world.objects.get_component_mut::<Speeds>(&target) {
+        // An NPC's stats carry no fixed values in the port (its pipeline
+        // rebuilds from template and buffs); the multiplier stands in.
         speeds.move_multiplier = if mult > 0.0 { mult } else { 1.0 };
     }
     let name = if let Some(p) = world.objects.get_component::<Player>(&target) {

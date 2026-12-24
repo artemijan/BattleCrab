@@ -89,10 +89,27 @@ pub(crate) fn handle_use_item(world: &mut World, client_id: u32, body: &[u8]) {
         .copied()
     else {
         // "GM can use other player item": a click in `GMViewItemList`.
+        // Java tests `findObject(_objectId).isItem()` first: a loaded item —
+        // in a player's inventory (offline shops included) or on the ground.
+        let is_item = |world: &World, oid: i32| {
+            world
+                .objects
+                .has_component::<crate::model::components::commerce::GroundItem>(&oid)
+                || world
+                    .in_game_player_oids()
+                    .chain(world.offline_traders.keys().copied())
+                    .any(|p| {
+                        world
+                            .objects
+                            .get_component::<Inventory>(&p)
+                            .is_some_and(|inv| inv.by_object_id(oid).is_some())
+                    })
+        };
         if world
             .objects
             .get_component::<crate::model::Player>(&object_id)
             .is_some_and(|p| p.is_gm(&world.data))
+            && is_item(world, pkt.object_id)
         {
             crate::game_loop::admin::use_admin_command(
                 world,

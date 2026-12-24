@@ -1092,6 +1092,7 @@ fn announce_boss(world: &World, object_id: i32, defeat: bool) {
         server_packets::creature_say(0, crate::enums::ChatType::Announcement, "", &text, None);
     let screen = server_packets::ex_show_screen_message(&text, 2, 10000);
     world.broadcast_to_all_online(&say);
+    crate::game_loop::social::chat::mirror_say_to_all_online(world, &say);
     world.broadcast_to_all_online(&screen);
 }
 

@@ -177,15 +177,51 @@ pub(crate) fn hp_regen_rate(world: &World, object_id: i32) -> f64 {
     ) else {
         return 0.0;
     };
-    player_hp_regen(
+    player_pool_regen(
         p,
         base,
         mods,
         move_type,
         &world.data,
+        false,
         hall_hp_mult,
         mother_tree.0,
         world.cfg.npc.hp_regen_multiplier,
+    )
+}
+
+/// `getStat().getMpRegen()` / `getCpRegen()` for a player (`//character_info`'s
+/// readout); 0 for anything else. `(mp, cp)`.
+pub(crate) fn mp_cp_regen_rates(world: &World, object_id: i32) -> (f64, f64) {
+    let (move_type, (_, hall_mp_mult), mother_tree) = player_regen_inputs(world, object_id);
+    let (Some(p), Some(base), Some(mods)) = (
+        world.objects.get_component::<Player>(&object_id),
+        world.objects.get_component::<BaseStats>(&object_id),
+        world.objects.get_component::<StatModifiers>(&object_id),
+    ) else {
+        return (0.0, 0.0);
+    };
+    let cfg = &world.cfg.npc;
+    (
+        player_pool_regen(
+            p,
+            base,
+            mods,
+            move_type,
+            &world.data,
+            true,
+            hall_mp_mult,
+            mother_tree.1,
+            cfg.mp_regen_multiplier,
+        ),
+        player_cp_regen(
+            p,
+            base,
+            mods,
+            move_type,
+            &world.data,
+            cfg.cp_regen_multiplier,
+        ),
     )
 }
 
@@ -197,17 +233,63 @@ fn finalize_regen(mods: &StatModifiers, stat: Stat, move_type: MoveType, base_va
     (mul * base_value) + add + mods.move_type_value(stat, move_type)
 }
 
-/// `RegenHPFinalizer` for a player.
+/// `RegenHPFinalizer` (`mp == false`) or `RegenMPFinalizer` (`mp == true`)
+/// for a player: the same order, with the MP pool's base table, MEN bonus and
+/// stat.
 #[allow(clippy::too_many_arguments)]
-fn player_hp_regen(
+fn player_pool_regen(
     p: &Player,
     base: &BaseStats,
     mods: &StatModifiers,
     move_type: MoveType,
     data: &GameData,
-    hall_hp_mult: f64,
-    mother_tree_hp: f64,
-    cfg_hp_mult: f64,
+    mp: bool,
+    residence_mult: f64,
+    mother_tree: f64,
+    cfg_mult: f64,
+) -> f64 {
+    let t = data
+        .player_templates
+        .get_or_base(p.class_id, p.base_class_id)
+        .unwrap_or(&DEFAULT_TEMPLATE);
+    let level_mod = data
+        .transforms
+        .level_mod(p.transform_id, p.is_female, p.level);
+    let (stat, base_regen, bonus) = if mp {
+        (
+            Stat::RegenerateMpRate,
+            t.base_mp_regen(p.level),
+            data.stat_bonus.bonus(BaseStat::Men, base.men),
+        )
+    } else {
+        (
+            Stat::RegenerateHpRate,
+            t.base_hp_regen(p.level),
+            data.stat_bonus.bonus(BaseStat::Con, base.con),
+        )
+    };
+    // Java's order: the residence factors, then `+= motherTreeBonus`, then the
+    // movement factor, and only then `*= levelMod × CON/MEN bonus` — so the
+    // mother tree's flat bonus is scaled by level and the bonus like the rest.
+    finalize_regen(
+        mods,
+        stat,
+        move_type,
+        (base_regen * cfg_mult * residence_mult + mother_tree)
+            * movement_regen_multiplier(move_type)
+            * level_mod
+            * bonus,
+    )
+}
+
+/// `RegenCPFinalizer` for a player.
+fn player_cp_regen(
+    p: &Player,
+    base: &BaseStats,
+    mods: &StatModifiers,
+    move_type: MoveType,
+    data: &GameData,
+    cfg_cp_mult: f64,
 ) -> f64 {
     let t = data
         .player_templates
@@ -217,17 +299,15 @@ fn player_hp_regen(
         .transforms
         .level_mod(p.transform_id, p.is_female, p.level);
     let con_bonus = data.stat_bonus.bonus(BaseStat::Con, base.con);
-    // Java's order: the residence factors, then `+= motherTreeBonus`, then the
-    // movement factor, and only then `*= levelMod × CON bonus` — so the mother
-    // tree's flat bonus is scaled by level and CON like the rest.
     finalize_regen(
         mods,
-        Stat::RegenerateHpRate,
+        Stat::RegenerateCpRate,
         move_type,
-        (t.base_hp_regen(p.level) * cfg_hp_mult * hall_hp_mult + mother_tree_hp)
-            * movement_regen_multiplier(move_type)
+        t.base_cp_regen(p.level)
+            * cfg_cp_mult
             * level_mod
-            * con_bonus,
+            * con_bonus
+            * movement_regen_multiplier(move_type),
     )
 }
 
@@ -439,30 +519,15 @@ pub(crate) fn regen_player(
     if vitals.cur_hp >= hp_cap && vitals.cur_mp >= mp_cap && pvitals.cur_cp >= cp_cap {
         return None;
     }
-    // Borrow, don't clone — the template carries six level tables and a
-    // stat map, and this runs per wounded player per regen tick.
-    let t = data
-        .player_templates
-        .get_or_base(p.class_id, p.base_class_id)
-        .unwrap_or(&DEFAULT_TEMPLATE);
-    let level_mod = data
-        .transforms
-        .level_mod(p.transform_id, p.is_female, p.level);
-    let con_bonus = data.stat_bonus.bonus(BaseStat::Con, base.con);
-    let men_bonus = data.stat_bonus.bonus(BaseStat::Men, base.men);
-
-    let movement = movement_regen_multiplier(move_type);
-    let finalize =
-        |stat: Stat, base_value: f64| -> f64 { finalize_regen(mods, stat, move_type, base_value) };
-
     let mut updates = Vec::new();
     if vitals.cur_hp < hp_cap {
-        let regen = player_hp_regen(
+        let regen = player_pool_regen(
             p,
             base,
             mods,
             move_type,
             data,
+            false,
             hall_hp_mult,
             mother_tree.0,
             cfg_mult.0,
@@ -474,13 +539,16 @@ pub(crate) fn regen_player(
         ));
     }
     if vitals.cur_mp < mp_cap {
-        // `RegenMPFinalizer`, in the same order as the HP one.
-        let regen = finalize(
-            Stat::RegenerateMpRate,
-            (t.base_mp_regen(p.level) * cfg_mult.1 * hall_mp_mult + mother_tree.1)
-                * movement
-                * level_mod
-                * men_bonus,
+        let regen = player_pool_regen(
+            p,
+            base,
+            mods,
+            move_type,
+            data,
+            true,
+            hall_mp_mult,
+            mother_tree.1,
+            cfg_mult.1,
         );
         vitals.cur_mp = (vitals.cur_mp + regen).min(vitals.max_mp as f64);
         updates.push((
@@ -489,10 +557,7 @@ pub(crate) fn regen_player(
         ));
     }
     if pvitals.cur_cp < cp_cap {
-        let regen = finalize(
-            Stat::RegenerateCpRate,
-            t.base_cp_regen(p.level) * cfg_mult.2 * level_mod * con_bonus * movement,
-        );
+        let regen = player_cp_regen(p, base, mods, move_type, data, cfg_mult.2);
         pvitals.cur_cp = (pvitals.cur_cp + regen).min(pvitals.max_cp as f64);
         updates.push((
             server_packets::status_update_type::CUR_CP,

@@ -293,7 +293,10 @@ pub(crate) fn on_login(world: &mut World, client_id: u32, player_oid: i32) {
             &world.cfg.auto_play.login_message,
             None,
         );
-        send_to_client(world, client_id, packet);
+        send_to_client(world, client_id, packet.clone());
+        if let Some(oid) = world.player_oid(client_id) {
+            crate::game_loop::social::chat::mirror_say(world, oid, &packet);
+        }
     }
     let actions = int_list(world, player_oid, VAR_ACTIONS);
     let mut u = super::use_items::settings(world, player_oid);

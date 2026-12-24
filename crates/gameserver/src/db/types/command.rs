@@ -1051,11 +1051,13 @@ pub enum DbCommand {
         reason: String,
         punished_by: String,
     },
-    /// Delete a punishment row by id (Java's `onEnd` expires the row in place;
-    /// this port removes it — behaviourally identical since the load skips
-    /// expired rows anyway, and nothing reads a dead punishment).
-    DeletePunishment {
+    /// End a punishment row in place (Java `PunishmentTask.onEnd`'s
+    /// `UPDATE punishments SET expiration = ? WHERE id = ?`): the row stays as
+    /// history, its expiration set to the moment it ended, which the load
+    /// then skips as expired.
+    ExpirePunishment {
         id: i32,
+        at: i64,
     },
     /// Put an address on the IP ban list (`ip_bans`), which both servers
     /// check on every new connection — the authentication deadline's

@@ -37,7 +37,6 @@ pub(crate) use player_death::{apply_death_exp_penalty, is_lucky, player_do_die};
 
 #[cfg(test)]
 pub(crate) use progression::check_player_skills;
-#[cfg(test)]
 pub(crate) use progression::reward_skills;
 pub(crate) use progression::{
     add_exp_and_sp, add_level, cap_level, consume_kill_vitality, level_for_exp,

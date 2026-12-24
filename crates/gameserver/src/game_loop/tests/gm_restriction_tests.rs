@@ -190,13 +190,12 @@ fn use_super_haste_as_gm_speed_redirects_the_command() {
     let mut world = gm_world();
     let _rx = ingame_player_access(&mut world, 1, 7309, GM_LEVEL);
     on_packet(&mut world, 1, build_admin("gmspeed 3"));
-    assert_eq!(
+    assert!(
         world
             .objects
-            .get_component::<crate::model::components::stats::Speeds>(&7309)
-            .map(|s| s.move_multiplier),
-        Some(3.0),
-        "the speed multiplier is what //gmspeed changes"
+            .get_component::<crate::model::components::stats::StatModifiers>(&7309)
+            .is_some_and(|m| m.fixed.contains_key(&crate::model::stats::Stat::RunSpeed)),
+        "the fixed run speed is what //gmspeed changes"
     );
 
     // On: it forwards, so the multiplier is untouched and a buff lands instead.
@@ -204,13 +203,12 @@ fn use_super_haste_as_gm_speed_redirects_the_command() {
     world.cfg.general.use_super_haste_as_gm_speed = true;
     let _rx = ingame_player_access(&mut world, 1, 7310, GM_LEVEL);
     on_packet(&mut world, 1, build_admin("gmspeed 3"));
-    assert_eq!(
+    assert!(
         world
             .objects
-            .get_component::<crate::model::components::stats::Speeds>(&7310)
-            .map(|s| s.move_multiplier),
-        Some(1.0),
-        "forwarded — the multiplier never moves"
+            .get_component::<crate::model::components::stats::StatModifiers>(&7310)
+            .is_some_and(|m| m.fixed.is_empty()),
+        "forwarded — no fixed speed"
     );
 }
 

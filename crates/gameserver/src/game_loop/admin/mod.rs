@@ -37,7 +37,7 @@ mod fight_calculator;
 pub(crate) mod flags;
 mod fort_siege;
 mod geo_editor;
-mod gm_util;
+pub(crate) mod gm_util;
 mod gracia_seeds;
 mod grand_boss;
 mod guard;
@@ -179,8 +179,8 @@ pub(crate) fn use_admin_command(world: &mut World, client_id: u32, full: &str, u
         send_to_client(
             world,
             client_id,
-            // Java reads "want execute"; the grammar fix is a recorded
-            // deliberate deviation (round 14).
+            // Java reads "want execute" — a typo in Java's text. J, fixed:
+            // the port prints what Java means (rounds 14, 23).
             server_packets::confirm_dlg_text(&format!(
                 "Are you sure you want to execute command '{display}' ?"
             )),
@@ -1131,10 +1131,7 @@ fn dispatch(world: &mut World, client_id: u32, object_id: i32, command: &str, fu
                 ),
                 _ if text.is_empty() => send_message(world, client_id, "Usage: //force_peti text"),
                 Some(target) => {
-                    if !super::moderation::petition::force_petition(world, object_id, target, &text)
-                    {
-                        send_message(world, client_id, "That player already has a petition.");
-                    }
+                    super::moderation::petition::force_petition(world, object_id, target, &text);
                 }
             }
         }

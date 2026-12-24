@@ -216,6 +216,7 @@ fn gather_character_info(world: &mut World, client_id: u32, target: i32, file: &
         .get_component::<components::stats::CombatStats>(&target)
         .copied()
         .unwrap_or_default();
+    let (mp_regen, cp_regen) = crate::game_loop::stats::regen::mp_cp_regen_rates(world, target);
     let spd = world
         .objects
         .get_component::<components::stats::Speeds>(&target)
@@ -311,21 +312,26 @@ fn gather_character_info(world: &mut World, client_id: u32, target: i32, file: &
         ("accuracy", cs.accuracy.to_string()),
         ("evasion", cs.evasion.to_string()),
         ("critical", (cs.crit_hit as i64).to_string()),
-        ("runspeed", (spd as i64).to_string()),
+        // `getRunSpeed()` is a double: "180.0".
+        ("runspeed", format!("{spd:?}")),
         ("patkspd", cs.p_atk_spd.to_string()),
         ("matkspd", cs.m_atk_spd.to_string()),
+        // `String.valueOf(double)`: "3.0", not "3".
         (
             "hpregen",
-            crate::game_loop::stats::regen::hp_regen_rate(world, target).to_string(),
+            format!(
+                "{:?}",
+                crate::game_loop::stats::regen::hp_regen_rate(world, target)
+            ),
         ),
-        ("mpregen", "N/A".into()),
-        ("cpregen", "N/A".into()),
+        ("mpregen", format!("{mp_regen:?}")),
+        ("cpregen", format!("{cp_regen:?}")),
         ("access", access),
         ("account", p.account.clone()),
         ("ip", ip),
         ("protocol", protocol),
         ("hwid", hwid),
-        ("ai", "N/A".into()),
+        ("ai", player_intention_name(world, target).into()),
         (
             "autoplay",
             if !world.cfg.auto_play.enabled {
@@ -763,6 +769,45 @@ const SETTABLE_STATS: [(crate::model::stats::Stat, &str, &str); 14] = {
     ]
 };
 
+/// `player.getAI().getIntention().name()` read off the port's player state:
+/// the queued intent (attack / cast / interact / pick-up), else following,
+/// moving, sitting (`REST`), else `ACTIVE` — where Java's `onEvtArrived` and
+/// `teleToLocation` leave an idle player (`IDLE` only before the first move).
+fn player_intention_name(world: &World, oid: i32) -> &'static str {
+    use crate::model::PlayerIntent;
+    if let Some(intent) = world
+        .objects
+        .get_component::<components::combat::Intent>(&oid)
+    {
+        return match intent.0 {
+            PlayerIntent::Attack { .. } => "ATTACK",
+            PlayerIntent::Cast { .. } => "CAST",
+            PlayerIntent::Interact { .. } => "INTERACT",
+            PlayerIntent::PickUp { .. } => "PICK_UP",
+        };
+    }
+    if world
+        .objects
+        .has_component::<components::space::Following>(&oid)
+    {
+        return "FOLLOW";
+    }
+    if world
+        .objects
+        .has_component::<components::space::Movement>(&oid)
+    {
+        return "MOVE_TO";
+    }
+    if world
+        .objects
+        .get_component::<Player>(&oid)
+        .is_some_and(|p| p.sitting)
+    {
+        return "REST";
+    }
+    "ACTIVE"
+}
+
 /// Map a `//setparam` stat token to the engine [`Stat`](crate::model::stats::Stat).
 fn stat_from_name(name: &str) -> Option<crate::model::stats::Stat> {
     SETTABLE_STATS
@@ -899,10 +944,10 @@ pub(super) fn admin_summon_info(world: &mut World, client_id: u32, object_id: i3
     let npc = world
         .objects
         .get_component::<crate::model::npc::Npc>(&summon_oid);
-    let (name, npc_level) = npc
+    let (name, npc_level, race) = npc
         .and_then(|n| n.template(world))
-        .map(|t| (t.name.clone(), t.level))
-        .unwrap_or_default();
+        .map(|t| (t.name.clone(), t.level, super::npc_info::race_name(t)))
+        .unwrap_or(("".into(), 0, "null"));
     let pet = world
         .objects
         .get_component::<components::summons::PetOf>(&summon_oid)
@@ -968,7 +1013,8 @@ pub(super) fn admin_summon_info(world: &mut World, client_id: u32, object_id: i3
                     .map_or(0, |p| p.reputation)
                     .to_string(),
             ),
-            ("race", "N/A".to_string()),
+            // `getTemplate().getRace().toString()`.
+            ("race", race.to_string()),
             ("inv", inv),
             ("food", food),
             ("load", load),

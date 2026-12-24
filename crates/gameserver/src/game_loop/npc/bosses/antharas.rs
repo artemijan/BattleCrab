@@ -68,6 +68,24 @@ pub struct AntharasMinions {
     pub multiplier: i32,
 }
 
+/// The tick the current wave chain was armed on. Java cancels the
+/// `SPAWN_MINION` quest timer when a fight ends; the port's scheduler has no
+/// cancel, so each beat carries its chain's tick and a restarted fight's new
+/// chain leaves the old beat (still pending after an admin abort) inert.
+#[derive(bevy_ecs::component::Component, Debug, Clone, Copy)]
+pub struct AntharasWaveChain(pub u64);
+
+/// A scheduled wave beat: only the current chain's runs.
+pub(crate) fn handle_wave_beat(world: &mut World, antharas_oid: i32, armed: u64) {
+    let current = world
+        .objects
+        .get_component::<AntharasWaveChain>(&antharas_oid)
+        .map(|c| c.0);
+    if current.is_none_or(|c| c == armed) {
+        handle_wave(world, antharas_oid);
+    }
+}
+
 /// Arm the first wave.
 pub(crate) fn begin_waves(world: &mut World, antharas_oid: i32) {
     if world
@@ -79,9 +97,16 @@ pub(crate) fn begin_waves(world: &mut World, antharas_oid: i32) {
             .objects
             .add_components(&antharas_oid, AntharasMinions::default());
     }
+    let armed = world.tick;
+    world
+        .objects
+        .add_components(&antharas_oid, AntharasWaveChain(armed));
     world.scheduler.schedule(
         world.tick + WAVE_INTERVAL_SECS * TICKS_PER_SECOND,
-        ScheduledTask::AntharasMinionWave { antharas_oid },
+        ScheduledTask::AntharasMinionWave {
+            antharas_oid,
+            armed,
+        },
     );
 }
 
@@ -151,9 +176,16 @@ pub(crate) fn handle_wave(world: &mut World, antharas_oid: i32) {
         }
     }
 
+    let armed = world
+        .objects
+        .get_component::<AntharasWaveChain>(&antharas_oid)
+        .map_or(0, |c| c.0);
     world.scheduler.schedule(
         world.tick + WAVE_INTERVAL_SECS * TICKS_PER_SECOND,
-        ScheduledTask::AntharasMinionWave { antharas_oid },
+        ScheduledTask::AntharasMinionWave {
+            antharas_oid,
+            armed,
+        },
     );
 }
 

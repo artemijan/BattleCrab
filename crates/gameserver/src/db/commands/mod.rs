@@ -928,7 +928,7 @@ pub(crate) async fn run(
                 )
                 .await
             }
-            DbCommand::DeletePunishment { id } => social::delete_punishment(&db, id).await,
+            DbCommand::ExpirePunishment { id, at } => social::expire_punishment(&db, id, at).await,
             DbCommand::BanIp {
                 ip,
                 expires_at,

@@ -55,13 +55,16 @@ fn arm_expiry(world: &mut World, punishment_id: i32, expiration: i64) {
 }
 
 /// A timed punishment's expiry fired (Java `PunishmentTask.run` → `onEnd`): drop
-/// the punishment, delete its row, and run the release effect. A stale timer
+/// the punishment, end its row (expiration = now), and run the release effect. A stale timer
 /// (the row already removed by `//unjail`) no-ops.
 pub(crate) fn on_expire(world: &mut World, punishment_id: i32) {
     let Some(task) = world.punishments.remove_by_id(punishment_id) else {
         return;
     };
-    let _ = world.db.send(DbCommand::DeletePunishment { id: task.id });
+    let _ = world.db.send(DbCommand::ExpirePunishment {
+        id: task.id,
+        at: commons::util::now_millis(),
+    });
     // `PunishmentTask.run` → `PunishmentManager.stopPunishment`, which lifts a
     // ban's access level too.
     set_ban_access_level(world, &task, 0);
@@ -129,6 +132,13 @@ pub(crate) fn start_punishment(
     if world.punishments.has_punishment(&key, affect, ptype) {
         return false;
     }
+    // `PunishmentTask.startPunishment`: an already expired task is neither
+    // stored nor applied, and `PunishmentHolder.addPunishment` keeps it out.
+    // J, fixed: Java's `PunishmentManager.startPunishment` still sets a ban's
+    // access level to -1 first, with nothing left to lift it.
+    if expiration > 0 && commons::util::now_millis() > expiration {
+        return true;
+    }
     let id = world.punishments.alloc_id();
     let task = Punishment {
         id,
@@ -157,7 +167,7 @@ pub(crate) fn start_punishment(
     true
 }
 
-/// Java `admin_punishment_remove`: drop a punishment, delete its row, and run
+/// Java `admin_punishment_remove`: drop a punishment, end its row, and run
 /// its onEnd effect. Returns `false` if there was no such punishment.
 pub(crate) fn stop_punishment(
     world: &mut World,
@@ -168,7 +178,10 @@ pub(crate) fn stop_punishment(
     let Some(task) = world.punishments.remove(key, affect, ptype) else {
         return false;
     };
-    let _ = world.db.send(DbCommand::DeletePunishment { id: task.id });
+    let _ = world.db.send(DbCommand::ExpirePunishment {
+        id: task.id,
+        at: commons::util::now_millis(),
+    });
     set_ban_access_level(world, &task, 0);
     end_effect(world, &task);
     true

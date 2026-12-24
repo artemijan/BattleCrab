@@ -298,13 +298,16 @@ pub(super) fn admin_destroy_items(
 /// owner equips or uses it, and the GM gets the refreshed list.
 ///
 /// Java finds the item in the world object table. Here an item is found in a
-/// loaded inventory or on the ground, so an offline owner's item is not found
-/// at all and "Player is not online." cannot come up.
+/// loaded inventory (offline shops included) or on the ground, so an offline
+/// owner's item is not found at all and "Player is not online." cannot come up.
 pub(super) fn admin_use_item(world: &mut World, client_id: u32, args: &[&str]) {
     let Some(item_oid) = nth_arg::<i32>(args, 0) else {
         return;
     };
-    let players: Vec<i32> = world.in_game_player_oids().collect();
+    let players: Vec<i32> = world
+        .in_game_player_oids()
+        .chain(world.offline_traders.keys().copied())
+        .collect();
     let owned = players.into_iter().find_map(|oid| {
         let item = world
             .objects
@@ -358,28 +361,32 @@ pub(super) fn admin_use_item(world: &mut World, client_id: u32, args: &[&str]) {
 /// table's `object_id` column carry. Java's token parse is 1 token → count 1,
 /// 2 tokens → the given count, and a count of 0 means the whole stack.
 ///
-/// Deviation: Java looks the item up in the world object table and reports
-/// "Player is not online." when the owner is offline. The Rust world only holds
-/// items that live in a loaded inventory, so the owner scan *is* the lookup, and
-/// an unknown id and an offline owner collapse into one message.
+/// Java's `World.findObject(idval)`: a loaded item — a player's (offline
+/// shops included, Java's `getPlayer` finds them) or one on the ground. A
+/// ground item has no owner ("Item doesn't have owner."); an id Java cannot
+/// find is its `NullPointerException`, nothing said.
 pub(super) fn admin_delete_item(world: &mut World, client_id: u32, args: &[&str]) {
     let Some(item_oid) = nth_arg::<i32>(args, 0) else {
         send_message(world, client_id, "Usage: //delete_item <objectId> [count]");
         return;
     };
     let requested = nth_arg::<i64>(args, 1).unwrap_or(1);
-    let players: Vec<i32> = world.in_game_player_oids().collect();
+    let players: Vec<i32> = world
+        .in_game_player_oids()
+        .chain(world.offline_traders.keys().copied())
+        .collect();
     let owned = players.into_iter().find_map(|oid| {
         let inv = world.objects.get_component::<Inventory>(&oid)?;
         let stack = inv.by_object_id(item_oid)?;
         Some((oid, stack.count))
     });
     let Some((owner, stack_count)) = owned else {
-        send_message(
-            world,
-            client_id,
-            &format!("No online player owns item object {item_oid}."),
-        );
+        if world
+            .objects
+            .has_component::<crate::model::components::commerce::GroundItem>(&item_oid)
+        {
+            send_message(world, client_id, "Item doesn't have owner.");
+        }
         return;
     };
     // Java: `numval == 0` destroys the whole stack.

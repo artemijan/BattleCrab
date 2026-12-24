@@ -146,9 +146,20 @@ pub(super) fn admin_setskill(world: &mut World, client_id: u32, object_id: i32, 
         );
         return;
     };
-    if let Some(book) = world.objects.get_component_mut::<SkillBook>(&object_id) {
-        book.0.insert(id, level);
-    }
+    // `addSkill(skill)` with no store: session-only (`AdminSessionSkills`).
+    let Some(before) = world
+        .objects
+        .get_component_mut::<SkillBook>(&object_id)
+        .map(|book| book.0.insert(id, level))
+    else {
+        return;
+    };
+    let mut session = world
+        .objects
+        .remove_component::<crate::model::components::skills::AdminSessionSkills>(&object_id)
+        .unwrap_or_default();
+    session.0.entry(id).or_insert((level, before)).0 = level;
+    world.objects.add_components(&object_id, session);
     super::super::stats::passive_skills::refresh_conditioned_passives(world, object_id);
     refresh_skill_list(world, object_id);
     send_message(

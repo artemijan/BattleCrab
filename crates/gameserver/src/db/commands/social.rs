@@ -369,8 +369,14 @@ pub(super) async fn store_punishment(
     );
 }
 
-pub(super) async fn delete_punishment(db: &DatabaseConnection, id: i32) {
-    warn_err(entity::punishments::Entity::delete_by_id(id).exec(db).await);
+pub(super) async fn expire_punishment(db: &DatabaseConnection, id: i32, at: i64) {
+    warn_err(
+        entity::punishments::Entity::update_many()
+            .col_expr(entity::punishments::Column::Expiration, Expr::value(at))
+            .filter(entity::punishments::Column::Id.eq(id))
+            .exec(db)
+            .await,
+    );
 }
 
 pub(super) async fn ban_ip(db: &DatabaseConnection, ip: &str, expires_at: i64, reason: &str) {

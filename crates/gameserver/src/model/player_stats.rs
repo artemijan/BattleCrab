@@ -8,7 +8,7 @@ use crate::data::player_template::PlayerTemplate;
 use super::Player;
 use super::components::stats::{BaseStats, CombatStats, Speeds, StatModifiers};
 use super::inventory::Inventory;
-use super::stat_finalize::{finalize, finalize_def, finalize_speed};
+use super::stat_finalize::{finalize, finalize_def, finalize_speed, validate};
 use super::stats::{BaseStat, Stat};
 
 /// Equipped-gear contributions to the combat finalizers, summarized from the
@@ -384,19 +384,29 @@ impl Player {
         // Java adds `calcEnchantedItemBonus` to the weapon base *before* the
         // stat bonus and level mod, so an enchant on a level-80 character is
         // worth far more than the flat table suggests.
-        combat.p_atk = finalize(
+        combat.p_atk = validate(
             mods,
             Stat::PhysicalAttack,
-            (p_atk_base + eq.enchant_p_atk + eq.body_p_atk) * str_bonus * level_mod * cha_bonus,
-        )
-        .clamp(0.0, cap(caps.max_p_atk));
-        combat.m_atk = finalize(
+            finalize(
+                mods,
+                Stat::PhysicalAttack,
+                (p_atk_base + eq.enchant_p_atk + eq.body_p_atk) * str_bonus * level_mod * cha_bonus,
+            ),
+            0.0,
+            cap(caps.max_p_atk),
+        );
+        combat.m_atk = validate(
             mods,
             Stat::MagicalAttack,
-            (m_atk_base + eq.enchant_m_atk + eq.body_m_atk)
-                * (int_bonus * level_mod * cha_bonus).powf(2.2072),
-        )
-        .clamp(0.0, cap(caps.max_m_atk));
+            finalize(
+                mods,
+                Stat::MagicalAttack,
+                (m_atk_base + eq.enchant_m_atk + eq.body_m_atk)
+                    * (int_bonus * level_mod * cha_bonus).powf(2.2072),
+            ),
+            0.0,
+            cap(caps.max_m_atk),
+        );
 
         // P/MDefenseFinalizer: (naked base + summed gear def − the naked defense
         // of every occupied slot) × CHA bonus × levelMod (mDef also × MEN
@@ -436,18 +446,28 @@ impl Player {
             eq.weapon_p_atk_spd,
             t.base_p_atk_spd as f64,
         );
-        combat.p_atk_spd = finalize_speed(
+        combat.p_atk_spd = validate(
             mods,
             Stat::PhysicalAttackSpeed,
-            p_atk_spd_base * dex_bonus * cha_bonus,
-        )
-        .clamp(1.0, cap(caps.max_p_atk_speed)) as i32;
-        combat.m_atk_spd = finalize_speed(
+            finalize_speed(
+                mods,
+                Stat::PhysicalAttackSpeed,
+                p_atk_spd_base * dex_bonus * cha_bonus,
+            ),
+            1.0,
+            cap(caps.max_p_atk_speed),
+        ) as i32;
+        combat.m_atk_spd = validate(
             mods,
             Stat::MagicAttackSpeed,
-            t.base_m_atk_spd as f64 * wit_bonus * cha_bonus,
-        )
-        .clamp(1.0, cap(caps.max_m_atk_speed)) as i32;
+            finalize_speed(
+                mods,
+                Stat::MagicAttackSpeed,
+                t.base_m_atk_spd as f64 * wit_bonus * cha_bonus,
+            ),
+            1.0,
+            cap(caps.max_m_atk_speed),
+        ) as i32;
 
         // P/MCritRateFinalizer (in per-mille, ×10). Only the *physical* rate
         // goes through `calcWeaponBaseValue` (the weapon replaces the base, and
@@ -461,15 +481,22 @@ impl Player {
             t.base_crit_rate as f64,
         ) + eq.body_crit;
         let m_crit_base = t.base_m_crit_rate as f64 + eq.m_crit + eq.body_crit;
-        combat.crit_hit = finalize(mods, Stat::CriticalRate, crit_base * dex_bonus * 10.0)
-            .clamp(0.0, cap(caps.max_p_crit_rate));
-        combat.m_crit_hit = finalize(
+        combat.crit_hit = validate(
+            mods,
+            Stat::CriticalRate,
+            finalize(mods, Stat::CriticalRate, crit_base * dex_bonus * 10.0),
+            0.0,
+            cap(caps.max_p_crit_rate),
+        );
+        // A playable's cap is `MaxMCritRate + getValue(ADD_MAX_MAGIC_CRITICAL_RATE, 0)`.
+        combat.m_crit_hit = validate(
             mods,
             Stat::MagicCriticalRate,
-            m_crit_base * wit_bonus * 10.0,
-        )
-        // A playable's cap is `MaxMCritRate + getValue(ADD_MAX_MAGIC_CRITICAL_RATE, 0)`.
-        .clamp(
+            finalize(
+                mods,
+                Stat::MagicCriticalRate,
+                m_crit_base * wit_bonus * 10.0,
+            ),
             0.0,
             cap(caps.max_m_crit_rate) + finalize(mods, Stat::AddMaxMagicCriticalRate, 0.0),
         );
@@ -478,12 +505,17 @@ impl Player {
         // `basePSkillCritRate` alone) plus the leggings bonus, × STR bonus, then
         // the buff mul/add, clamped to `[0, MaxPSkillCritRate]`.
         let skill_crit_str_bonus = if base.str_ > 0 { str_bonus } else { 1.0 };
-        combat.p_skill_crit_rate = finalize(
+        combat.p_skill_crit_rate = validate(
             mods,
             Stat::CriticalRateSkill,
-            (f64::from(t.base_p_skill_crit_rate) + eq.body_crit) * skill_crit_str_bonus,
-        )
-        .clamp(0.0, cap(caps.max_p_skill_crit_rate));
+            finalize(
+                mods,
+                Stat::CriticalRateSkill,
+                (f64::from(t.base_p_skill_crit_rate) + eq.body_crit) * skill_crit_str_bonus,
+            ),
+            0.0,
+            cap(caps.max_p_skill_crit_rate),
+        );
 
         // P/MAccuracyFinalizer, P/MEvasionRateFinalizer. Gear accuracy/evasion
         // sums add on top (`calcWeaponPlusBaseValue`). `as i32` truncates toward
@@ -531,21 +563,31 @@ impl Player {
         // and 309 skills on this dist carry a `PhysicalEvasion` effect reaching
         // −60, which is more than a low-level character's whole base; flooring
         // it at 0 would hand them evasion they should not have.
-        combat.evasion = finalize(
+        combat.evasion = validate(
             mods,
             Stat::EvasionRate,
-            (base.dex as f64).sqrt() * 5.0 + level + acc_ev_step + eq.evasion + eq.body_evasion,
-        )
-        .min(cap(caps.max_evasion)) as i32;
+            finalize(
+                mods,
+                Stat::EvasionRate,
+                (base.dex as f64).sqrt() * 5.0 + level + acc_ev_step + eq.evasion + eq.body_evasion,
+            ),
+            f64::NEG_INFINITY,
+            cap(caps.max_evasion),
+        ) as i32;
         // `MEvasionRateFinalizer` runs the **same** `validateValue` ceiling as its
         // physical twin — `MAX_EVASION` (250 here), which a level-80 caster's
         // `sqrt(WIT)·3 + level·2` base can pass once buffs pile on.
-        combat.magic_evasion = finalize(
+        combat.magic_evasion = validate(
             mods,
             Stat::MagicEvasionRate,
-            (base.wit as f64).sqrt() * 3.0 + level * 2.0 + eq.magic_evasion + eq.body_evasion,
-        )
-        .min(cap(caps.max_evasion)) as i32;
+            finalize(
+                mods,
+                Stat::MagicEvasionRate,
+                (base.wit as f64).sqrt() * 3.0 + level * 2.0 + eq.magic_evasion + eq.body_evasion,
+            ),
+            f64::NEG_INFINITY,
+            cap(caps.max_evasion),
+        ) as i32;
 
         // Weapon range / damage spread replace the class template constants
         // while a weapon is equipped (`PRangeFinalizer` / `RandomDamageFinalizer`).
@@ -682,13 +724,13 @@ impl Player {
         } else {
             caps.max_run_speed
         };
-        for spd in [
-            &mut speeds.run_spd,
-            &mut speeds.walk_spd,
-            &mut speeds.swim_run_spd,
-            &mut speeds.swim_walk_spd,
+        for (stat, spd) in [
+            (Stat::RunSpeed, &mut speeds.run_spd),
+            (Stat::WalkSpeed, &mut speeds.walk_spd),
+            (Stat::SwimRunSpeed, &mut speeds.swim_run_spd),
+            (Stat::SwimWalkSpeed, &mut speeds.swim_walk_spd),
         ] {
-            *spd = spd.clamp(1.0, speed_cap);
+            *spd = validate(mods, stat, *spd, 1.0, speed_cap);
         }
     }
 }

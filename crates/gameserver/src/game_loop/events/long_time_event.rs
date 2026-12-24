@@ -495,7 +495,10 @@ pub(crate) fn greet(world: &World, client_id: u32, name: &str) {
                 &ev.on_enter_msg,
                 None,
             );
-            send_to_client(world, client_id, line);
+            send_to_client(world, client_id, line.clone());
+            if let Some(oid) = world.player_oid(client_id) {
+                crate::game_loop::social::chat::mirror_say(world, oid, &line);
+            }
         }
     }
 }
