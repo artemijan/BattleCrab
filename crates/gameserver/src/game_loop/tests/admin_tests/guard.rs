@@ -78,21 +78,17 @@ fn admin_unknown_vs_unimplemented() {
         "does-not-exist line"
     );
 
-    // In AdminCommands.xml (admin_fakechat, level 100) but no body: it drives
-    // the FakePlayers subsystem, which this dist disables outright → the
-    // not-implemented path, which must answer rather than crash. (The command
-    // has to be one **without** `confirmDlg`, or the reply is a ConfirmDlg
-    // rather than a system message.)
+    // In AdminCommands.xml (admin_fakechat, level 100): a bare `//fakechat`
+    // throws in Java's `substring(15)`, and the handler reports the exception
+    // in one line rather than crashing. (The command has to be one
+    // **without** `confirmDlg`, or the reply is a ConfirmDlg rather than a
+    // system message.)
     on_packet(
         &mut world,
         1,
         [vec![cop::SEND_BYPASS_BUILD_CMD], build_cmd_body("fakechat")].concat(),
     );
-    assert_eq!(
-        count_system_messages(&drain(&mut rx)),
-        1,
-        "not-implemented line"
-    );
+    assert_eq!(count_system_messages(&drain(&mut rx)), 1, "exception line");
 }
 
 /// A GM's name/title color comes from the access-level table; a normal player

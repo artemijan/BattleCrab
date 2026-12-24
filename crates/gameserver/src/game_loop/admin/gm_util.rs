@@ -1,7 +1,7 @@
 //! GM utility, comms and session commands — `AdminAdmin` (GM list, diet,
 //! world chat, trade refusal, `//checkolympiad`, the live-rates panel),
 //! `AdminOnline`, `AdminTargetSay`, `AdminMessages`, `AdminHtml`,
-//! `AdminDebug`, `AdminTest` and `AdminReload`. Round 18 compared the
+//! `AdminDebug`, `AdminTest`, `AdminReload` and `AdminFakePlayers`. Round 18 compared the
 //! `AdminAdmin`/`Online`/`TargetSay`/`Messages`/`Html`/`Test`/`Reload` parts
 //! against Java.
 
@@ -32,6 +32,44 @@ pub(super) fn admin_gmlist(world: &mut World, client_id: u32, on: bool) {
         },
     );
     super::menu::show_admin_html(world, client_id, "gm_menu.htm");
+}
+
+/// `AdminFakePlayers`' `//fakechat <player> <fpc> <message>`: a fake player
+/// whispers to `player`. MasterHandler registers the command whatever
+/// `EnableFakePlayers` says, but with the system off (this dist) `NpcData`
+/// skips every `fakePlayer` NPC, so `FakePlayerData` holds no names and every
+/// well-formed line ends at "Fake player not found." (round 21 §4.1). The
+/// fake-player chat itself is not ported, as the subsystem is off.
+pub(super) fn admin_fakechat(world: &mut World, client_id: u32, full: &str) {
+    // `command.substring(15)`: a bare `//fakechat` (14 characters) throws, and
+    // `AdminCommandHandler` reports the exception.
+    let Some(tail) = full.get(15..) else {
+        send_message(
+            world,
+            client_id,
+            &format!(
+                "Exception during execution of  '{full}': java.lang.StringIndexOutOfBoundsException: begin 15, end {len}, length {len}",
+                len = full.len()
+            ),
+        );
+        return;
+    };
+    // Java `split(" ")`: empty words kept, trailing ones dropped.
+    let mut words: Vec<&str> = tail.split(' ').collect();
+    while words.len() > 1 && words.last() == Some(&"") {
+        words.pop();
+    }
+    if words.len() < 3 {
+        send_message(
+            world,
+            client_id,
+            "Usage: //fakechat playername fpcname message",
+        );
+    } else if crate::game_loop::party::find_player_by_name(world, words[0]).is_none() {
+        send_message(world, client_id, "Player not found.");
+    } else {
+        send_message(world, client_id, "Fake player not found.");
+    }
 }
 
 /// `AdminAdmin`'s `//diet [on|off]` — weight-overload immunity

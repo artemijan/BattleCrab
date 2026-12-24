@@ -559,9 +559,11 @@ pub(crate) fn handle_action(world: &mut World, client_id: u32, body: &[u8]) {
                 );
             } else if shift
                 && world.cfg.npc.alt_game_view_npc
-                // A summon is no `Npc` in Java, so `Action` sends a player's
-                // shift-click on one to `onAction(player, false)`.
+                // A summon is no `Npc` in Java, and neither is a decoy
+                // (`Decoy extends Creature`), so `Action` sends a player's
+                // shift-click on either to `onAction(player, false)`.
                 && crate::game_loop::servitor::owner_of(world, pkt.object_id).is_none()
+                && crate::game_loop::npc::decoy::owner_of(world, pkt.object_id).is_none()
             {
                 // `NpcActionShift`: set the target, then open the info window
                 // ("Only show view if NPC is alive").

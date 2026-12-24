@@ -113,12 +113,12 @@ By directory:
 
 | Java path | Lines | Status | Port location | Audit ref / note |
 |---|---:|---|---|---|
-| `actions/shiftclick/DoorShiftClick.java` | 83 | ported, round 7 | game_loop/admin/shift_click.rs | GM door info window (`doorinfo.htm`, targetable `StaticObjectInfo`); tests `gm_shift_click_on_a_door_opens_the_door_info_window`, `a_players_shift_click_on_a_door_only_selects_it` |
-| `actions/shiftclick/ItemShiftClick.java` | 49 | ported, round 7 | game_loop/admin/shift_click.rs | GM item info window; test `gm_shift_click_on_a_ground_item_shows_its_ids_and_owner` |
+| `actions/shiftclick/DoorShiftClick.java` | 83 | audited, round 21 | game_loop/admin/shift_click.rs | Round 21 (`parity-audit-2026-12-24-round21-shiftclick-user-actions.md`) §1: re-click `ValidateLocation` fixed; `doorinfo.htm` fill matches |
+| `actions/shiftclick/ItemShiftClick.java` | 49 | audited, round 21 | game_loop/admin/shift_click.rs | Round 21 (`parity-audit-2026-12-24-round21-shiftclick-user-actions.md`) §2: matches |
 | `actions/shiftclick/NpcShiftClick.java` | 225 | audited, round 10 | game_loop/admin/npc_info.rs, game_loop/npc/view.rs | Round 10 (`parity-audit-2026-12-23-round10-item-click-handlers.md`) |
-| `actions/shiftclick/PlayerShiftClick.java` | 54 | ported, round 7 | game_loop/admin/shift_click.rs | `admin_character_info <name>`; test `gm_shift_click_on_a_player_opens_character_info` |
-| `actions/shiftclick/StaticObjectShiftClick.java` | 53 | ported, round 7 | game_loop/admin/shift_click.rs | GM static-object info; test `gm_shift_click_on_a_static_object_shows_its_mesh_index` |
-| `actions/shiftclick/SummonShiftClick.java` | 53 | ported, round 7 | game_loop/admin/shift_click.rs | `admin_summon_info`; test `gm_shift_click_on_a_summon_opens_summon_info` |
+| `actions/shiftclick/PlayerShiftClick.java` | 54 | audited, round 21 | game_loop/admin/shift_click.rs | Round 21 (`parity-audit-2026-12-24-round21-shiftclick-user-actions.md`) §2: matches |
+| `actions/shiftclick/StaticObjectShiftClick.java` | 53 | audited, round 21 | game_loop/admin/shift_click.rs | Round 21 (`parity-audit-2026-12-24-round21-shiftclick-user-actions.md`) §1: re-click `ValidateLocation` fixed |
+| `actions/shiftclick/SummonShiftClick.java` | 53 | audited, round 21 | game_loop/admin/shift_click.rs | Round 21 (`parity-audit-2026-12-24-round21-shiftclick-user-actions.md`) §2: matches |
 
 ### actions/user
 
@@ -126,7 +126,7 @@ By directory:
 |---|---:|---|---|---|
 | `actions/user/AirshipAction.java` | 77 | audited, round 10 | game_loop/space/clan_airships.rs | Round 10 (`parity-audit-2026-12-23-round10-item-click-handlers.md`) |
 | `actions/user/BotReport.java` | 43 | audited, round 10 | game_loop/moderation/bot_report.rs | Round 10 (`parity-audit-2026-12-23-round10-item-click-handlers.md`) |
-| `actions/user/InstanceZoneInfo.java` | 35 | ported, round 7 | game_loop/client/actions.rs | reuses `send_inzone_waiting`; test `the_instance_zone_action_opens_the_inzone_waiting_window` |
+| `actions/user/InstanceZoneInfo.java` | 35 | audited, round 21 | game_loop/client/actions.rs | Round 21 (`parity-audit-2026-12-24-round21-shiftclick-user-actions.md`) §3: matches |
 | `actions/user/PetAttack.java` | 75 | audited | game_loop/servitor/ai.rs | R2 pets §2.2 (`Summon.canAttack`) |
 | `actions/user/PetHold.java` | 55 | audited | game_loop/servitor/ai.rs | R2 pets §2.6 (Stop/Hold state) |
 | `actions/user/PetMove.java` | 56 | audited | game_loop/servitor/ai.rs | R2 pets "Compared and matching" |
@@ -145,7 +145,7 @@ By directory:
 | `actions/user/SocialAction.java` | 358 | audited, round 10 | game_loop/client/actions.rs (`social_action`) | Round 10 (`parity-audit-2026-12-23-round10-item-click-handlers.md`) |
 | `actions/user/TacticalSignTarget.java` | 41 | audited, round 10 | game_loop/party/tactical.rs | Round 10 (`parity-audit-2026-12-23-round10-item-click-handlers.md`) |
 | `actions/user/TacticalSignUse.java` | 41 | audited, round 10 | game_loop/party/tactical.rs | Round 10 (`parity-audit-2026-12-23-round10-item-click-handlers.md`) |
-| `actions/user/TeleportBookmark.java` | 33 | ported, round 7 | game_loop/client/actions.rs | Java body is empty: an empty arm; test `the_teleport_bookmark_action_sends_nothing` |
+| `actions/user/TeleportBookmark.java` | 33 | audited, round 21 | game_loop/client/actions.rs | Round 21 (`parity-audit-2026-12-24-round21-shiftclick-user-actions.md`) §3: matches (empty body) |
 | `actions/user/UnsummonPet.java` | 64 | audited | game_loop/servitor/ai.rs | R2 pets "Compared and matching" |
 | `actions/user/UnsummonServitor.java` | 72 | audited | game_loop/servitor/ai.rs | R2 pets "Compared and matching" |
 
@@ -186,7 +186,7 @@ By directory:
 | `bypass/npc/SkillList.java` | 52 | audited | game_loop/skills/acquire.rs | R2 skills §1 and "Compared": `Folk.showSkillList` |
 | `bypass/npc/TerritoryStatus.java` | 86 | audited, round 12 | game_loop/client/bypass.rs | Round 12 (`parity-audit-2026-12-23-round12-bypass-board-commands.md`) §4: matches |
 | `bypass/npc/TutorialClose.java` | 48 | audited, round 12 | game_loop/client/bypass.rs, quests/dispatch.rs | Round 12 (`parity-audit-2026-12-23-round12-bypass-board-commands.md`) §4: the bare bypass and the tutorial route fixed |
-| `bypass/npc/VoiceCommand.java` | 73 | ported, round 7 | game_loop/client/bypass.rs (`voice_command`) | `voice .cmd [params]` → voiced command; test `a_voice_bypass_runs_the_voiced_command` |
+| `bypass/npc/VoiceCommand.java` | 73 | audited, round 21 | game_loop/client/bypass.rs (`voice_command`) | Round 21 (`parity-audit-2026-12-24-round21-shiftclick-user-actions.md`) §3: matches |
 | `bypass/npc/Wear.java` | 96 | audited, round 12 | game_loop/client/bypass.rs, commerce/shop.rs | Round 12 (`parity-audit-2026-12-23-round12-bypass-board-commands.md`) §4: matches |
 
 ### chat/channels
@@ -234,7 +234,7 @@ By directory:
 | `chat/commands/admin/AdminEnchant.java` | 240 | audited, round 19 | game_loop/admin/character.rs, items.rs | Round 19 (`parity-audit-2026-12-24-round19-admin-stats-items-skills.md`) §7: Java lines, OverEnchantProtection cap, target rules fixed |
 | `chat/commands/admin/AdminEvents.java` | 168 | ported, not audited | game_loop/admin/events.rs | PLAN R14b: TvT only (Java's other custom events not ported) |
 | `chat/commands/admin/AdminExpSp.java` | 209 | audited, round 19 | game_loop/admin/character.rs | Round 19 (`parity-audit-2026-12-24-round19-admin-stats-items-skills.md`) §6: SP int parse, class name fixed |
-| `chat/commands/admin/AdminFakePlayers.java` | 88 | n/a | - | `EnableFakePlayers = False`; fake players not ported |
+| `chat/commands/admin/AdminFakePlayers.java` | 88 | audited, round 21 | game_loop/admin/gm_util.rs | Round 21 (`parity-audit-2026-12-24-round21-shiftclick-user-actions.md`) §4.1: registered whatever `EnableFakePlayers` says; Java's usage / not-found / exception replies ported (was n/a). Left: the fake-player chat itself (system off) |
 | `chat/commands/admin/AdminFence.java` | 228 | audited, round 20 | game_loop/admin/fences.rs | Round 20 (`parity-audit-2026-12-24-round20-admin-world.md`) §7: bad-id line (F267 kept) |
 | `chat/commands/admin/AdminFightCalculator.java` | 368 | ported, not audited | game_loop/admin/fight_calculator.rs | PLAN R14b (F165) |
 | `chat/commands/admin/AdminFortSiege.java` | 193 | ported, not audited | game_loop/admin/fort_siege.rs |  |

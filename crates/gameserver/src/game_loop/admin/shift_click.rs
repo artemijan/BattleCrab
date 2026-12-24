@@ -19,8 +19,12 @@ use crate::network::server_packets;
 use crate::world::World;
 
 /// `WorldObject.onActionShift(gm)` for the kinds this module serves. Returns
-/// false for an NPC (trap and decoy included, which Java files under `Npc`),
-/// so `handle_action`'s NPC branch serves `NpcShiftClick`.
+/// false for an NPC (a trap included, which Java files under `Npc`), so
+/// `handle_action`'s NPC branch serves `NpcShiftClick`.
+///
+/// A decoy is `InstanceType.Decoy`, whose parent is `Creature`, not `Npc`:
+/// no shift handler matches it, so Java answers with the bare `ActionFailed`
+/// and leaves the GM's target alone (round 21 §1.2).
 pub(crate) fn on_action_shift(world: &mut World, client_id: u32, gm: i32, clicked: i32) -> bool {
     if world.objects.has_component::<GroundItem>(&clicked) {
         // `ItemShiftClick`: the window only; the GM's target is left alone.
@@ -43,15 +47,39 @@ pub(crate) fn on_action_shift(world: &mut World, client_id: u32, gm: i32, clicke
         target::set_target(world, client_id, gm, Some(clicked));
         super::use_admin_command(world, client_id, "admin_summon_info", true);
     } else if world.objects.has_component::<StaticObj>(&clicked) {
-        target::set_target(world, client_id, gm, Some(clicked));
+        retarget(world, client_id, gm, clicked);
         send_static_object_info(world, client_id, clicked);
     } else if world.objects.has_component::<Door>(&clicked) {
-        target::set_target(world, client_id, gm, Some(clicked));
+        retarget(world, client_id, gm, clicked);
         send_door_info(world, client_id, clicked);
+    } else if crate::game_loop::npc::decoy::owner_of(world, clicked).is_some() {
+        // No handler: the caller's `ActionFailed` is all.
     } else {
         return false;
     }
     true
+}
+
+/// `DoorShiftClick` / `StaticObjectShiftClick` call `player.setTarget(target)`
+/// with no "already targeted?" test (`PlayerShiftClick` and
+/// `SummonShiftClick` have one). On an unchanged target Java's `setTarget`
+/// still answers with `ValidateLocation(target)` (round 21 §1.1), which
+/// [`target::set_target`] skips; so a GM's second shift-click on the same door
+/// or object resends it here.
+fn retarget(world: &mut World, client_id: u32, gm: i32, clicked: i32) {
+    if target::current(world, gm) == Some(clicked) {
+        if let Some(&Position { x, y, z, heading }) =
+            world.objects.get_component::<Position>(&clicked)
+        {
+            crate::game_loop::helpers::send_to_client(
+                world,
+                client_id,
+                server_packets::validate_location(clicked, x, y, z, heading),
+            );
+        }
+    } else {
+        target::set_target(world, client_id, gm, Some(clicked));
+    }
 }
 
 /// `ItemShiftClick`: the item's ids, owner and place, in an inline page.

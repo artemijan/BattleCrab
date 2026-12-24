@@ -770,6 +770,8 @@ fn dispatch(world: &mut World, client_id: u32, object_id: i32, command: &str, fu
         "admin_diet" => admin_diet(world, client_id, object_id, &args),
         "admin_worldchat" => admin_worldchat(world, client_id, object_id, &args),
         "admin_online" => admin_online(world, client_id),
+        // `AdminFakePlayers` (registered whatever `EnableFakePlayers` says).
+        "admin_fakechat" => admin_fakechat(world, client_id, full),
         "admin_targetsay" => admin_targetsay(world, client_id, object_id, full),
         "admin_msg" => admin_msg(world, client_id, full),
         "admin_msgx" => admin_msgx(world, client_id, full),
