@@ -282,9 +282,8 @@ impl QuestScript for Kelbim {
         match event {
             BEGINS => {
                 grand_boss::set_status(ctx.world, KELBIM, FIGHTING);
-                for player in raid(ctx.world) {
-                    ctx.play_movie(player, OPENING);
-                }
+                let players = raid(ctx.world);
+                ctx.play_movie_group(&players, OPENING);
                 ctx.add_timer(COMES, 25_000, 0, 0);
             }
             COMES => {

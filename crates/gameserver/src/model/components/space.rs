@@ -298,13 +298,20 @@ pub struct FallingDamage {
 /// until the client's own `EndScenePlayer` notice, or until a
 /// `RequestExEscapeScene` vote when the movie is escapable; a second
 /// `playMovie` while one is running is refused, as in Java.
-#[derive(Component, Debug, Clone, Copy)]
+#[derive(Component, Debug, Clone)]
 pub struct InMovie {
     /// The `Movie` enum's client id — echoed back by `EndScenePlayer` and
     /// written into `ExStopScenePlayer`.
     pub movie_id: i32,
     /// `Movie.isEscapable()` — whether Esc (`RequestExEscapeScene`) may end it.
     pub escapable: bool,
+    /// `MovieHolder._players`: everyone the movie was started for together
+    /// (just this player for a solo `playMovie`). Every viewer holds the same
+    /// list; it is what identifies the shared holder.
+    pub viewers: Vec<i32>,
+    /// `MovieHolder._votedPlayers`: the viewers who pressed Esc. Kept in step
+    /// on every viewer still watching; half of `viewers` ends it for all.
+    pub votes: Vec<i32>,
 }
 
 /// `AdminDebug`'s per-GM visualizer state (`//debug doors|geodata|movement`):

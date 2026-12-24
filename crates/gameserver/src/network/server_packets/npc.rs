@@ -518,26 +518,34 @@ pub fn npc_html_message_item(npc_object_id: i32, item_id: i32, html: &str) -> Ve
     let mut w = PacketWriter::new();
     w.write_u8(opcodes::NPC_HTML_MESSAGE);
     w.write_i32(npc_object_id);
-    w.write_string(clip_html(html));
+    w.write_string(&set_html(html));
     w.write_i32(item_id);
     w.write_i32(0); // show common board
     w.into_bytes()
 }
 
-/// `AbstractHtmlPacket.setHtml`'s length guard: the client *crashes* on an
-/// oversized dialog, so Java clips anything past 17 200 chars with a warning.
-/// Counted in chars like Java's `substring` (never mid-UTF-8).
-pub(super) fn clip_html(html: &str) -> &str {
+/// Port of `AbstractHtmlPacket.setHtml`: the client *crashes* on an
+/// oversized dialog, so Java clips anything past 17 200 chars with a warning
+/// (counted in chars like Java's `substring`, never mid-UTF-8); a shorter body
+/// that is no html document (`<html` nowhere in it) and no client page
+/// (`..\L2…`) is wrapped in `<html><body>…</body></html>`. The clip skips the
+/// wrap, as in Java.
+///
+/// An empty `html` stays empty: it stands for Java's never-set (null) html,
+/// which goes out as an empty string.
+pub(super) fn set_html(html: &str) -> std::borrow::Cow<'_, str> {
     const HTML_MAX_CHARS: usize = 17200;
-    match html.char_indices().nth(HTML_MAX_CHARS) {
-        Some((cut, _)) => {
-            tracing::warn!(
-                "NpcHtmlMessage: html is too long ({} chars)! this will crash the client!",
-                html.chars().count()
-            );
-            &html[..cut]
-        }
-        None => html,
+    if let Some((cut, _)) = html.char_indices().nth(HTML_MAX_CHARS) {
+        tracing::warn!(
+            "NpcHtmlMessage: html is too long ({} chars)! this will crash the client!",
+            html.chars().count()
+        );
+        return std::borrow::Cow::Borrowed(&html[..cut]);
+    }
+    if html.is_empty() || html.contains("<html") || html.starts_with("..\\L2") {
+        std::borrow::Cow::Borrowed(html)
+    } else {
+        std::borrow::Cow::Owned(format!("<html><body>{html}</body></html>"))
     }
 }
 

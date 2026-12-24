@@ -62,6 +62,9 @@ pub enum SmParam {
     SysString(i32),
     /// `TYPE_CLASS_ID` (15) — the client names the class.
     ClassId(i32),
+    /// `TYPE_BYTE` (20) — `addByte`, a number written as one byte (the
+    /// Ceremony of Chaos countdowns).
+    Byte(i32),
     /// `addFactionName` — type 24 (c), a faction id.
     FactionName(i32),
     /// `TYPE_POPUP_ID` (16) — the floating damage number over a head.

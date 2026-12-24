@@ -771,7 +771,9 @@ impl<'w> QuestCtx<'w> {
         )
     }
 
-    /// `npc.broadcastPacket(new NpcSay(npc, NPC_GENERAL, npcStringId))`.
+    /// `npc.broadcastSay(NPC_GENERAL, npcStringId)` — the known players within
+    /// 1250. (The 77 Java sites that `broadcastPacket(new NpcSay(…))` reach
+    /// every known player instead; those build the packet themselves.)
     pub fn npc_say(&mut self, npc_string_id: i32) {
         self.npc_say_of(self.npc, npc_string_id);
     }
@@ -828,8 +830,11 @@ impl<'w> QuestCtx<'w> {
         if self.simulated {
             return;
         }
-        let pkt = server_packets::npc_say_params(self.npc, self.npc_id, npc_string_id, params);
-        broadcast::broadcast_from(self.world, self.npc, &pkt);
+        let Some(npc_id) = crate::game_loop::npc::say::display_id(self.world, self.npc) else {
+            return;
+        };
+        let pkt = server_packets::npc_say_params(self.npc, npc_id, npc_string_id, params);
+        crate::game_loop::npc::say::broadcast_say(self.world, self.npc, 22, &pkt);
     }
 
     /// `attacker.sendPacket(new NpcSay(npc, NPC_GENERAL, npcStringId))` — the
@@ -837,14 +842,10 @@ impl<'w> QuestCtx<'w> {
     /// Quest 403's Cat's Eye Bandit taunts its attacker this way while its
     /// death line broadcasts, so the two are not interchangeable.
     pub fn npc_say_to_player(&mut self, npc_string_id: i32) {
-        let Some(npc) = self
-            .world
-            .objects
-            .get_component::<crate::model::npc::Npc>(&self.npc)
-        else {
+        let Some(npc_id) = crate::game_loop::npc::say::display_id(self.world, self.npc) else {
             return;
         };
-        let pkt = server_packets::npc_say(self.npc, npc.npc_id, npc_string_id);
+        let pkt = server_packets::npc_say(self.npc, npc_id, npc_string_id);
         self.send(pkt);
     }
 
@@ -852,7 +853,7 @@ impl<'w> QuestCtx<'w> {
     /// in-context NPC's line in another `ChatType`, to the acting player only
     /// (the Proclaimers' `WHISPER`).
     pub fn npc_say_typed_to_player(&mut self, chat_type: i32, npc_string_id: i32) {
-        let Some(npc_id) = crate::game_loop::npc::npc_id_of(self.world, self.npc) else {
+        let Some(npc_id) = crate::game_loop::npc::say::display_id(self.world, self.npc) else {
             return;
         };
         let pkt = server_packets::npc_say_typed(self.npc, npc_id, chat_type, npc_string_id);

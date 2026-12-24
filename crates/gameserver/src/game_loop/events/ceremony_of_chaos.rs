@@ -332,7 +332,7 @@ fn moves_in(world: &mut World, left: i32) {
             world,
             player,
             sm_ids::YOU_WILL_BE_MOVED_TO_THE_ARENA_IN_S1_SEC,
-            &[SmParam::Int(left)],
+            &[SmParam::Byte(left)],
         );
     }
     let next = match left {
@@ -575,7 +575,7 @@ fn starts_in(world: &mut World, id: u32, left: i32) {
             world,
             id,
             sm_ids::THE_MATCH_WILL_START_IN_S1_SEC,
-            &[SmParam::Int(left)],
+            &[SmParam::Byte(left)],
         );
         let next = match left {
             60 => 30,
@@ -753,7 +753,7 @@ fn leaves_in(world: &mut World, id: u32, left: i32) {
             world,
             id,
             sm_ids::IN_S1_SEC_YOU_WILL_BE_MOVED_TO_WHERE_YOU_WERE_BEFORE_THE_CEREMONY_OF_CHAOS,
-            &[SmParam::Int(left)],
+            &[SmParam::Byte(left)],
         );
         let next = if left > 10 { left - 10 } else { left - 1 };
         step_in(

@@ -50,6 +50,9 @@ pub(crate) fn handle_request_bypass_to_server(world: &mut World, client_id: u32,
     // `ON_PLAYER_BYPASS` (no shipped listener terminates the routing).
     crate::game_loop::quests::dispatch::notify_player_bypass(world, client_id, object_id, &command);
 
+    // `BypassHandler.getHandler`'s key: the first word, matched lower-cased.
+    let first_word = command.split(' ').next().unwrap_or("").to_owned();
+
     if let Some(rest) = command.strip_prefix("npc_") {
         // `npc_<objectId>_<command>`: Java parses the id between the two
         // underscores and requires a command tail to act at all (the
@@ -85,14 +88,14 @@ pub(crate) fn handle_request_bypass_to_server(world: &mut World, client_id: u32,
             );
         }
         send_action_failed(world, client_id);
-    } else if command == "Script" || command.starts_with("Script ") {
+    } else if first_word.eq_ignore_ascii_case("script") {
         // Bare script link (`bypass -h Script <Name> [<event>]`) — the form
         // the quest/script htmls use. An event resolves its own NPC
         // (`processScriptEvent`); the chooser and talk forms need the bypass
         // origin, which Java recovers from validateHtmlAction — we use the
         // last folk NPC (set on every NPC click) and re-check range like Java
         // does after validation.
-        if let Some((name, event)) = command["Script".len()..].trim().split_once(' ') {
+        if let Some((name, event)) = command[first_word.len()..].trim().split_once(' ') {
             crate::game_loop::quests::process_script_event(
                 world,
                 client_id,
@@ -206,6 +209,18 @@ pub(crate) fn handle_request_bypass_to_server(world: &mut World, client_id: u32,
         // `bypass/npc/VoiceCommand` (`BypassHandler` keys on the first word,
         // lowercased): the auto-play and sell-buff pages' buttons.
         voice_command(world, client_id, object_id, &command);
+    } else if command == "come_here" && crate::game_loop::helpers::is_gm(world, object_id) {
+        come_here(world, object_id);
+    } else if command.starts_with("pccafe") {
+        // `pccafe_buy <listId>` (`data/html/pccafe.htm`): Java parses
+        // `substring(10)`, so the list id follows the ten-letter verb.
+        if world.cfg.premium.pc_cafe_enabled
+            && let Some(list_id) = command.get(10..).and_then(|s| s.trim().parse::<i32>().ok())
+        {
+            crate::game_loop::commerce::multisell::separate_and_send(
+                world, client_id, object_id, None, list_id, false,
+            );
+        }
     } else if command.starts_with("manor_menu_select") {
         // The chamberlain's manor.html buttons (Java `RequestBypassToServer`'s
         // `manor_menu_select` branch → `OnNpcManorBypass`). The folk NPC and
@@ -224,6 +239,26 @@ pub(crate) fn handle_request_bypass_to_server(world: &mut World, client_id: u32,
 fn strip_handler_word<'a>(command: &'a str, word: &str) -> Option<&'a str> {
     let (first, rest) = command.split_once(' ')?;
     first.eq_ignore_ascii_case(word).then_some(rest)
+}
+
+/// `RequestBypassToServer.comeHere`: a GM's `come_here` makes the NPC they
+/// target walk to where they stand. (Java also points the NPC's own target at
+/// the GM; NPCs here keep no target outside their aggro list, so that half has
+/// nothing to set.)
+fn come_here(world: &mut World, object_id: i32) {
+    let Some(target) = crate::game_loop::combat::target::current(world, object_id) else {
+        return;
+    };
+    if !world
+        .objects
+        .has_component::<crate::model::npc::Npc>(&target)
+    {
+        return;
+    }
+    let Some((x, y, z)) = position::pos_of(world, object_id) else {
+        return;
+    };
+    crate::game_loop::npc::ai::set_move_to_intention(world, target, x, y, z);
 }
 
 /// `BypassHandler.getHandler(command).onCommand(command, player, null)`: a
@@ -908,7 +943,13 @@ fn is_village_master(world: &World, npc_object_id: i32) -> bool {
 /// The `validateHtmlAction` deviation documented at the top of this module
 /// applies here too — Java recovers the origin NPC from the recorded action
 /// and range-checks it, so this resolves [`LastFolkNpc`] and applies the same
-/// `INTERACTION_DISTANCE` check that follows validation there.
+/// check that follows validation there: `isInsideRangeOfObjectId`, a bare 3D
+/// `INTERACTION_DISTANCE` test (not `canInteract` — a casting or seated player
+/// still gets the page).
+///
+/// A missing page answers `setFile`'s "My Text is missing" window, as Java
+/// does. `%objectId%` is filled in (J, fixed): Java's `setFile` leaves it
+/// literal, which breaks every `npc_%objectId%_…` button on the page.
 pub(crate) fn handle_request_link_html(world: &mut World, client_id: u32, body: &[u8]) {
     let Some(player) = world.player_oid(client_id) else {
         return;
@@ -943,21 +984,25 @@ pub(crate) fn handle_request_link_html(world: &mut World, client_id: u32, body: 
         .objects
         .get_component::<LastFolkNpc>(&player)
         .map_or(0, |&LastFolkNpc(oid)| oid);
-    if npc_object_id > 0 && !can_interact(world, player, npc_object_id) {
+    if npc_object_id > 0
+        && !crate::geo::distance::within_3d(
+            world,
+            player,
+            npc_object_id,
+            crate::game_loop::combat::target::INTERACTION_DISTANCE,
+        )
+    {
         // Java logs nothing here — "this could be a common case".
         return;
     }
     let path = format!("{}data/html/{link}", world.data.root);
-    let Some(html) = crate::data::htm_cache::read_htm_for_client(world, client_id, path) else {
-        crate::game_loop::client::dispatch::report_refused(
-            world,
-            client_id,
-            "link",
-            &format!("Player {player} requested missing html link: {link}"),
-        );
-        return;
+    let html = match crate::data::htm_cache::read_htm_for_client(world, client_id, path) {
+        Some(html) => html.replace("%objectId%", &npc_object_id.to_string()),
+        None => {
+            warn!("NpcHtmlMessage: Missing html page data/html/{link}");
+            format!("<html><body>My Text is missing:<br>data/html/{link}</body></html>")
+        }
     };
-    let html = html.replace("%objectId%", &npc_object_id.to_string());
     send_to_client(
         world,
         client_id,

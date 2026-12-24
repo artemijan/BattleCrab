@@ -540,6 +540,13 @@ const MOVIES: &[(i32, bool)] = &[
     (115, true),
     (116, false),
     (117, false),
+    (119, true),
+    (120, true),
+    (121, true),
+    (122, true),
+    (128, true),
+    (138, true),
+    (139, true),
     (1000, true),
     (1001, true),
     (1002, true),
@@ -570,39 +577,52 @@ pub(super) fn admin_playmovie(world: &mut World, client_id: u32, args: &[&str]) 
 /// `Player.playMovie(holder)` — what both `//playmovie` and a script's
 /// `playMovie(player, movie)` reach. `movie_id` is a `Movie` client id.
 pub(crate) fn play_movie(world: &mut World, object_id: i32, movie_id: i32) {
+    play_movie_group(world, &[object_id], movie_id);
+}
+
+/// `new MovieHolder(players, movie)` — one movie shared by `players`
+/// (`Quest.playMovie(List|Set<Player>, movie)`): each viewer runs
+/// `Player.playMovie(holder)` (a viewer already in a movie keeps that one but
+/// still counts toward the vote), and an Esc vote of half the viewers ends it
+/// for all of them.
+pub(crate) fn play_movie_group(world: &mut World, players: &[i32], movie_id: i32) {
     use crate::model::components::space::InMovie;
 
     let escapable = MOVIES
         .iter()
         .find(|&&(mid, _)| mid == movie_id)
         .is_some_and(|&(_, escapable)| escapable);
-
-    let Some(client_id) = world.clients.client_of_player(object_id) else {
-        return;
-    };
-    // `if (_movieHolder != null) return;`
-    if world.objects.has_component::<InMovie>(&object_id) {
-        return;
-    }
-    crate::game_loop::combat::abort_attack(world, object_id);
-    crate::game_loop::space::position::handle_request_stop_move(world, client_id);
-    world.objects.add_components(
-        &object_id,
-        InMovie {
-            movie_id,
-            escapable,
-        },
-    );
-    let teleporting = world
-        .objects
-        .get_component::<Player>(&object_id)
-        .is_some_and(|p| p.teleporting);
-    if !teleporting {
-        send_to_client(
-            world,
-            client_id,
-            crate::network::enter_world::ex_start_scene_player(movie_id),
+    let viewers = players.to_vec();
+    for &object_id in players {
+        let Some(client_id) = world.clients.client_of_player(object_id) else {
+            continue;
+        };
+        // `if (_movieHolder != null) return;`
+        if world.objects.has_component::<InMovie>(&object_id) {
+            continue;
+        }
+        crate::game_loop::combat::abort_attack(world, object_id);
+        crate::game_loop::space::position::handle_request_stop_move(world, client_id);
+        world.objects.add_components(
+            &object_id,
+            InMovie {
+                movie_id,
+                escapable,
+                viewers: viewers.clone(),
+                votes: Vec::new(),
+            },
         );
+        let teleporting = world
+            .objects
+            .get_component::<Player>(&object_id)
+            .is_some_and(|p| p.teleporting);
+        if !teleporting {
+            send_to_client(
+                world,
+                client_id,
+                crate::network::enter_world::ex_start_scene_player(movie_id),
+            );
+        }
     }
 }
 
@@ -627,20 +647,49 @@ pub(crate) fn handle_end_scene_player(world: &mut World, client_id: u32, ex_body
     }
 }
 
-/// `RequestExEscapeScene` (ex 0x90) — the player pressed Esc. Java routes
-/// this through `MovieHolder.playerEscapeVote`: refused for a non-escapable
-/// movie; with a single viewer (the only case on this dist — `//playmovie`
-/// plays to the GM alone) the vote passes at once and the movie stops.
+/// `RequestExEscapeScene` (ex 0x90) — the player pressed Esc:
+/// `MovieHolder.playerEscapeVote`. Refused for a non-escapable movie and for
+/// a second vote; once half the viewers (`votes * 100 / viewers >= 50`) have
+/// voted, the movie stops for every viewer. A solo movie stops at once.
+///
+/// Java's `_players.forEach(Player::stopMovie)` also hits viewers that no
+/// longer watch this movie — one whose own movie already ended throws on the
+/// null holder, one that was in another movie has *that* one stopped (J,
+/// fixed): only the viewers still in this movie are stopped.
 pub(crate) fn handle_escape_scene(world: &mut World, client_id: u32) {
+    use crate::model::components::space::InMovie;
+
     let Some(object_id) = world.player_oid(client_id) else {
         return;
     };
-    let escapable = world
-        .objects
-        .get_component::<crate::model::components::space::InMovie>(&object_id)
-        .is_some_and(|m| m.escapable);
-    if escapable {
-        stop_movie(world, client_id, object_id);
+    let Some(movie) = world.objects.get_component::<InMovie>(&object_id) else {
+        return;
+    };
+    if movie.votes.contains(&object_id) || !movie.viewers.contains(&object_id) || !movie.escapable {
+        return;
+    }
+    let (movie_id, viewers) = (movie.movie_id, movie.viewers.clone());
+    let same_holder = |m: &InMovie| m.movie_id == movie_id && m.viewers == viewers;
+    let mut votes = 0;
+    for viewer in &viewers {
+        if let Some(m) = world.objects.get_component_mut::<InMovie>(viewer)
+            && same_holder(m)
+        {
+            m.votes.push(object_id);
+            votes = m.votes.len();
+        }
+    }
+    if votes * 100 / viewers.len() < 50 {
+        return;
+    }
+    for &viewer in &viewers {
+        let watching = world
+            .objects
+            .get_component::<InMovie>(&viewer)
+            .is_some_and(same_holder);
+        if watching && let Some(viewer_client) = world.clients.client_of_player(viewer) {
+            stop_movie(world, viewer_client, viewer);
+        }
     }
 }
 

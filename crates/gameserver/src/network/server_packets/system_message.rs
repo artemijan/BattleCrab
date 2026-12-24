@@ -1845,6 +1845,10 @@ pub fn system_message_with(message_id: i16, params: &[SmParam]) -> Vec<u8> {
                 w.write_u8(15);
                 w.write_i16(*id as i16);
             }
+            SmParam::Byte(v) => {
+                w.write_u8(20);
+                w.write_u8(*v as u8);
+            }
             SmParam::FactionName(id) => {
                 w.write_u8(24);
                 w.write_u8(*id as u8);
@@ -1971,6 +1975,10 @@ pub fn confirm_dlg_with(
                 w.write_i32(*target);
                 w.write_i32(*attacker);
                 w.write_i32(*damage);
+            }
+            SmParam::Byte(v) => {
+                w.write_i32(20);
+                w.write_u8(*v as u8);
             }
             SmParam::FactionName(id) => {
                 w.write_i32(24);

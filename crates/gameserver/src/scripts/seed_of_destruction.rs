@@ -195,9 +195,8 @@ fn all_killed(ctx: &QuestCtx, world: i32) -> bool {
 }
 
 fn show_movie(ctx: &mut QuestCtx, npc: i32, movie: i32) {
-    for player in ctx.visible_players(npc, 8000) {
-        ctx.play_movie(player, movie);
-    }
+    let players = ctx.visible_players(npc, 8000);
+    ctx.play_movie_group(&players, movie);
 }
 
 impl SeedOfDestruction {

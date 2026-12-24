@@ -729,4 +729,13 @@ impl QuestCtx<'_> {
         }
         crate::game_loop::admin::effects::play_movie(self.world, player, movie_id);
     }
+
+    /// `playMovie(List|Set<Player>, movie)`: one movie shared by `players`, so
+    /// an Esc vote of half of them ends it for all.
+    pub fn play_movie_group(&mut self, players: &[i32], movie_id: i32) {
+        if self.simulated {
+            return;
+        }
+        crate::game_loop::admin::effects::play_movie_group(self.world, players, movie_id);
+    }
 }
