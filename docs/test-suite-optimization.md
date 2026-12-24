@@ -95,3 +95,21 @@ pays to split the robot into more, smaller parts.
 
 Do A1, A2 and A3 first (CI-only, low risk, the largest wall-time gain), then
 B1 and B2, then C. Leave B3 unless needed.
+
+## Results (2026-12-24, round 35)
+
+C, B1 and B2 done. Local full suite, same machine, warm snapshots:
+
+| | Before (round 34) | After (round 35) |
+|---|---|---|
+| Wall time | 80.5 s | 51.5 s |
+| Test-seconds | 1142 | 814 |
+| Tests over 0.4 s | 1271 | 444 |
+| Slowest test | 13.4 s (`every_starting_class…`) | 3.4 s |
+
+- C: the quest robot is 32 parts; `e2e_create` runs the 13 classes at once, loads the datapack once, and polls instead of sleeping.
+- B1: `GameData` catalogues are `data::catalogue::Catalogue<T>` (an `Arc` in the server, copy on write); fixtures hand out handles, not clones.
+- B2: one snapshot file per catalogue, decoded on a test's first read.
+
+Left: B3 (zero-copy snapshots) not approved; the ~20 ms datapack fingerprint walk per process; the 9 min CI compile.
+

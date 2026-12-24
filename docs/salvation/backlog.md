@@ -52,7 +52,7 @@ need an audit first. V items come first in each group.
 
 ## Other
 
-- [ ] **T** Test suite speed on CI (user request 2026-12-24): analysis and plan in `docs/test-suite-optimization.md` — CI pipeline (drop the redundant build step, no debuginfo, sharded nextest archive; then re-enable PostgreSQL), datapack loading in tests (Arc + copy-on-write `world.data`, per-catalogue snapshots), the >10 s tail Plan A done 2026-12-24 (sharded CI); B and C still open.
+- [ ] **T** Test suite speed on CI (user request 2026-12-24): analysis and plan in `docs/test-suite-optimization.md` — CI pipeline (drop the redundant build step, no debuginfo, sharded nextest archive; then re-enable PostgreSQL), datapack loading in tests (Arc + copy-on-write `world.data`, per-catalogue snapshots), the >10 s tail Plan A done 2026-12-24 (sharded CI); C, B1, B2 done in round 35 (local suite 80 → 51 s); B3 not approved.
 - [ ] **M** Login link: `sendTempBan`/`sendMail` (SecondaryAuth, off on the dist) and `sendChangePassword` (`AllowChangePassword`, off) callers not ported — round15-lifecycle-vehicles §Left, round23-backlog-other-b §23
 
 ## Won't fix (reason recorded)
