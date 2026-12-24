@@ -117,6 +117,12 @@ pub enum ScheduledTask {
     DismountWaterUserInfo {
         object_id: i32,
     },
+    /// `Player.useEquippableItem`'s `ThreadPool.schedule(() ->
+    /// sendPacket(new ExUserInfoEquipSlot(this)), 100)`: the paperdoll
+    /// snapshot again, 100 ms after the equip or unequip.
+    EquipSlotResend {
+        object_id: i32,
+    },
     /// `DismountTask`: `NoLandingZone.onEnter`'s delayed dismount of a wyvern
     /// rider. Stale unless `due` is still the player's
     /// `ZoneFlags::no_landing_dismount_due` (leaving the zone clears it).

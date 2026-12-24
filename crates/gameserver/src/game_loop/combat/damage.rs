@@ -244,12 +244,17 @@ pub(crate) fn apply_attack_hit(
     hit: DamageHit,
 ) {
     let skill_magic = hit.skill.then_some(hit.magic);
+    // `doAttack`: `target.getAI().clientStartAutoAttack()` — an attackable
+    // NPC target draws (the player side is `player_receive_damage`'s).
+    super::npc_client_start_auto_attack(world, target);
     // `doAttack`: `target.getAI().notifyAction(ATTACKED, this)` ahead of the
     // damage — for a player, `PlayerAI.onActionAttacked` sends the servitors
     // in the defending stance after the attacker.
     if attacker != target && world.objects.has_component::<crate::model::Player>(&target) {
         crate::game_loop::servitor::defend_owner(world, target, attacker);
     }
+    // …then `getAI().clientStartAutoAttack()` for an attackable NPC attacker.
+    super::npc_client_start_auto_attack(world, attacker);
     absorb_damage_to_hp(world, attacker, target, damage, skill_magic);
     absorb_damage_to_mp(world, attacker, target, damage, skill_magic);
     apply_physical_damage(world, attacker, target, damage, hit);

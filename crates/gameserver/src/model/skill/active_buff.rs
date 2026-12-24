@@ -65,6 +65,12 @@ pub struct ActiveBuff {
     /// but it adds no stats and shows no icon, and it comes back in use once
     /// nothing in use holds its abnormal type (`updateEffectList`'s unhide).
     pub in_use: bool,
+    /// Java `Skill.getSubLevel()` of the skill that landed it — the enchant
+    /// route step `AbnormalStatusUpdate` and the target window show.
+    pub sub_level: i32,
+    /// Java `Skill.isAura()` (`A5`/`A6`/`AU`): its rows read `-1` seconds in
+    /// `AbnormalStatusUpdate`, the target window and the Olympiad list.
+    pub aura: bool,
     pub effects: Vec<StatModifierEffect>,
 }
 
@@ -132,6 +138,8 @@ impl ActiveBuff {
             abnormal_visuals: Vec::new(),
             effector_oid: 0,
             in_use: true,
+            sub_level: 0,
+            aura: false,
             effects,
         }
     }

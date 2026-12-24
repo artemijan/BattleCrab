@@ -266,8 +266,15 @@ pub struct NpcView<'a> {
     pub speeds: &'a crate::model::components::stats::Speeds,
     /// `npc.isTargetable()`, as far as this one NPC says otherwise.
     pub untargetable: bool,
-    /// `isInCombat()`; the stance tick clears the component when it runs out.
+    /// `isInCombat()`: the NPC's auto-attack flag.
     pub in_combat: bool,
+    /// `npc.isInvisible()` (a script's `setInvisible`, `HiddenNpc`): the GM
+    /// who still sees it gets a STEALTH entry in the ABNORMALS block.
+    pub invisible: bool,
+    /// `isInsideZone(ZoneId.WATER)` — `SWIM_OR_FLY` writes 1 for it. NPCs keep
+    /// no zone flags, so [`NpcView::of`] leaves it false and the `NpcInfo`
+    /// builders fill it from the zone index (`visibility::in_water_zone`).
+    pub in_water: bool,
     /// The finalized stats (`getStat()`) — the live attack and cast speeds
     /// `NpcInfo` reports, buffs and champion scaling included. `None` only
     /// for a bare test object, which falls back to the template.
@@ -286,7 +293,10 @@ impl<'a> NpcView<'a> {
                 .is_some_and(|f| f.untargetable),
             in_combat: objects
                 .get_component::<crate::model::components::combat::AttackState>(&object_id)
-                .is_some_and(|a| a.stance_until_tick > 0),
+                .is_some_and(|a| a.auto_attacking),
+            invisible: objects
+                .has_component::<crate::model::components::space::HiddenNpc>(&object_id),
+            in_water: false,
             combat: objects
                 .get_component::<crate::model::components::stats::CombatStats>(&object_id),
         })

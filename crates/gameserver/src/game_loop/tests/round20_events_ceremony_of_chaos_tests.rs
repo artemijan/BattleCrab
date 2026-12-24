@@ -298,6 +298,7 @@ fn the_tvt_buffer_refuses_a_fighter_with_its_page() {
             attack_end_tick: 0,
             stance_until_tick: world.tick + 100,
             swing_seq: 0,
+            auto_attacking: true,
         },
     );
     assert_eq!(

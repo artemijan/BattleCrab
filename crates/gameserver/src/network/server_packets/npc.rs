@@ -241,6 +241,8 @@ pub fn npc_info(
         speeds,
         untargetable,
         in_combat,
+        invisible,
+        in_water,
         combat,
     } = v;
     use NpcInfoType as T;
@@ -353,10 +355,11 @@ pub fn npc_info(
         b.add(T::DisplayEffect);
     }
     // Java `if (isInsideZone(WATER) || isFlying()) SWIM_OR_FLY` and
-    // `if (isFlying()) FLYING`. NPC water state is not modelled, so only the
-    // template's `<status flying>` raises them.
-    if t.flying {
+    // `if (isFlying()) FLYING` (the template's `<status flying>`).
+    if *in_water || t.flying {
         b.add(T::SwimOrFly);
+    }
+    if t.flying {
         b.add(T::Flying);
     }
     // Java `if (npc.getClanId() > 0)` + its non-monster/peace-zone gate —
@@ -385,7 +388,7 @@ pub fn npc_info(
     // Java: `if (!_abnormalVisualEffects.isEmpty() || npc.isInvisible())`.
     // The mask bit is the same whatever order it is added in; what the client
     // reads positionally is the write order below, VISUAL_STATE first.
-    if !abnormal_visuals.is_empty() {
+    if !abnormal_visuals.is_empty() || *invisible {
         b.add(T::Abnormals);
     }
     if status_mask != 0 {
@@ -440,7 +443,8 @@ pub fn npc_info(
     // CLONE, PET_EVOLUTION_ID, DISPLAY_EFFECT. The client reads them
     // positionally, so the order matters more than the individual fields.
     if b.contains(T::SwimOrFly) {
-        w.write_u8(2); // `isInsideZone(WATER) ? 1 : isFlying() ? 2 : 0`
+        // `isInsideZone(WATER) ? 1 : isFlying() ? 2 : 0`
+        w.write_u8(if *in_water { 1 } else { 2 });
     }
     if b.contains(T::Team) {
         w.write_u8(team);
@@ -496,9 +500,14 @@ pub fn npc_info(
         w.write_u8(status_mask);
     }
     if b.contains(T::Abnormals) {
-        w.write_i16(abnormal_visuals.len() as i16);
+        // `_abnormalVisualEffects.size() + (isInvisible() ? 1 : 0)`, STEALTH
+        // last.
+        w.write_i16((abnormal_visuals.len() + usize::from(*invisible)) as i16);
         for id in abnormal_visuals {
             w.write_i16(*id);
+        }
+        if *invisible {
+            w.write_i16(crate::model::skill::abnormal::STEALTH_CLIENT_ID);
         }
     }
     w.into_bytes()
@@ -576,6 +585,10 @@ pub struct SummonInfoView<'a> {
     pub relation: i32,
     /// `isInCombat()` — the summon's own attack stance; status bit 0x01.
     pub in_combat: bool,
+    /// `isInsideZone(ZoneId.WATER)`: `SWIM_OR_FLY` with 1. (A summon is no
+    /// `Npc`, so it flies only under a flying transform, which summons do
+    /// not take here.)
+    pub in_water: bool,
     /// `getPvpFlag()` / `getReputation()` / `getTeam()` — all the owner's.
     pub pvp_flag: u8,
     pub reputation: i32,
@@ -617,8 +630,9 @@ pub struct SummonInfoView<'a> {
 ///
 /// Java's `CLAN` block swaps the ally id and the ally crest (`_allyCrest =
 /// getVisibleAllyId()`, `_allyId = getVisibleAllyCrestId()`); the port writes
-/// them the right way round, as `CharInfo` and `NpcInfo` do. Water/fly and
-/// transformation are not modelled for summons. The weapon glow reads the
+/// them the right way round, as `CharInfo` and `NpcInfo` do. A summon in water
+/// carries `SWIM_OR_FLY`; summons take no transformation here, so neither
+/// `FLYING` nor `TRANSFORMATION` is written. The weapon glow reads the
 /// **template's** `weaponEnchant` — Java's `SummonInfo` does not use the
 /// random per-instance roll `NpcInfo` does.
 pub fn summon_info(v: &SummonInfoView) -> Vec<u8> {
@@ -637,6 +651,7 @@ pub fn summon_info(v: &SummonInfoView) -> Vec<u8> {
         auto_attackable,
         relation,
         in_combat,
+        in_water,
         pvp_flag,
         reputation,
         team,
@@ -675,6 +690,9 @@ pub fn summon_info(v: &SummonInfoView) -> Vec<u8> {
     }
     if team != TEAM_NONE {
         b.add(T::Team);
+    }
+    if in_water {
+        b.add(T::SwimOrFly);
     }
     if vitals.max_hp > 0 {
         b.add(T::MaxHp);
@@ -760,6 +778,9 @@ pub fn summon_info(v: &SummonInfoView) -> Vec<u8> {
     }
     w.write_u8(u8::from(!vitals.dead)); // STOP_MODE
     w.write_u8(speeds.running as u8); // MOVE_MODE
+    if b.contains(T::SwimOrFly) {
+        w.write_u8(1); // `isInsideZone(WATER) ? 1 : isFlying() ? 2 : 0`
+    }
     if b.contains(T::Team) {
         w.write_u8(team);
     }
@@ -1230,6 +1251,8 @@ mod tests {
             speeds: &speeds,
             untargetable: false,
             in_combat: false,
+            invisible: false,
+            in_water: false,
             combat: None,
         };
 
@@ -1295,6 +1318,8 @@ mod tests {
                     speeds: &speeds,
                     untargetable: false,
                     in_combat,
+                    invisible: false,
+                    in_water: false,
                     combat: None,
                 },
                 &t,
@@ -1335,6 +1360,8 @@ mod tests {
                     speeds: &speeds,
                     untargetable: false,
                     in_combat: false,
+                    invisible: false,
+                    in_water: false,
                     combat: None,
                 },
                 &t,
@@ -1377,6 +1404,8 @@ mod tests {
             speeds: &speeds,
             untargetable: false,
             in_combat: false,
+            invisible: false,
+            in_water: false,
             combat: None,
         };
 
@@ -1491,6 +1520,8 @@ mod tests {
                 speeds: &speeds,
                 untargetable: false,
                 in_combat: false,
+                invisible: false,
+                in_water: false,
                 combat: Some(&combat),
             },
             &t,
@@ -1529,6 +1560,8 @@ mod tests {
                     speeds: &speeds,
                     untargetable: false,
                     in_combat: false,
+                    invisible: false,
+                    in_water: false,
                     combat: None,
                 },
                 &t,
@@ -1568,6 +1601,7 @@ mod tests {
             auto_attackable: true,
             relation: 0x80,
             in_combat: true,
+            in_water: false,
             pvp_flag: 1,
             reputation: -720,
             team: 0,
@@ -1617,6 +1651,7 @@ mod tests {
             auto_attackable: false,
             relation: 0,
             in_combat: false,
+            in_water: false,
             pvp_flag: 0,
             reputation: 0,
             team: 0,

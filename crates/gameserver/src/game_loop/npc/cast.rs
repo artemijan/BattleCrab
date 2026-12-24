@@ -694,6 +694,7 @@ pub(crate) fn start_cast(world: &mut World, npc_oid: i32, target_oid: i32, skill
                 skill.level,
                 hit_ms,
                 action_id,
+                None,
             ),
         );
     }

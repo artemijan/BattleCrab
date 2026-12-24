@@ -26,8 +26,20 @@ impl StoreLine<'_> {
         self.template.price * 2
     }
 
-    /// The item block every store line starts with.
+    /// The item block every store line starts with: a `TradeItem` row
+    /// (`new ItemInfo(TradeItem)`, no mana or time).
     fn write_entry(&self, w: &mut PacketWriter) {
+        write_item_entry(
+            w,
+            &super::player_trade::as_trade_item(&self.item),
+            self.template,
+            false,
+        );
+    }
+
+    /// The buy-manage window's inventory rows, which Java writes from the
+    /// `Item` itself (`getUniqueItems`), mana and time included.
+    fn write_inventory_entry(&self, w: &mut PacketWriter) {
         write_item_entry(w, &self.item, self.template, false);
     }
 
@@ -137,7 +149,7 @@ pub fn manage_list_buy(
         w.write_i32(inventory.len() as i32);
         w.write_i32(inventory.len() as i32);
         for line in inventory {
-            line.write_entry(&mut w);
+            line.write_inventory_entry(&mut w);
             w.write_i64(line.suggested_price());
         }
     } else {
@@ -145,7 +157,7 @@ pub fn manage_list_buy(
         w.write_i64(owner_adena);
         w.write_i32(0);
         for line in inventory {
-            line.write_entry(&mut w);
+            line.write_inventory_entry(&mut w);
             w.write_i64(line.suggested_price());
         }
         w.write_i32(0);

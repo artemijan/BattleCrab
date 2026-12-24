@@ -405,6 +405,7 @@ pub(crate) fn handle_action(world: &mut World, client_id: u32, body: &[u8]) {
         );
         return;
     }
+    let mut chat_terminated = false;
     if world
         .objects
         .has_component::<components::commerce::GroundItem>(&pkt.object_id)
@@ -462,6 +463,14 @@ pub(crate) fn handle_action(world: &mut World, client_id: u32, body: &[u8]) {
                 server_packets::sm_ids::YOU_DO_NOT_HAVE_THE_AUTHORITY_TO_CANCEL_MERCENARY_POSITIONING,
                 &[],
             );
+            // `player.getAI().setIntention(IDLE)`: the intention is dropped
+            // and a walk stops (`clientStopMoving`). Java's `setTarget(item)`
+            // before it is not modelled: the port's target is creature-only,
+            // and Java sends nothing for a non-creature target.
+            world
+                .objects
+                .remove_component::<components::combat::Intent>(&object_id);
+            crate::game_loop::space::position::stop_movement(world, object_id);
         } else if !world
             .objects
             .get_component::<model::Player>(&object_id)
@@ -610,7 +619,9 @@ pub(crate) fn handle_action(world: &mut World, client_id: u32, body: &[u8]) {
                 if !already_targeted || decoy {
                     set_target(world, client_id, object_id, Some(pkt.object_id));
                 } else if !shift || own_servitor {
-                    interact_with_npc(world, client_id, object_id, pkt.object_id);
+                    // `showChatWindow` ends with its own ActionFailed, which
+                    // stands for this handler's tail one.
+                    chat_terminated = interact_with_npc(world, client_id, object_id, pkt.object_id);
                 }
             }
         }
@@ -674,7 +685,9 @@ pub(crate) fn handle_action(world: &mut World, client_id: u32, body: &[u8]) {
             }
         }
     }
-    helpers::send_action_failed(world, client_id);
+    if !chat_terminated {
+        helpers::send_action_failed(world, client_id);
+    }
 }
 
 /// `StaticObjectClick`'s second click within reach: a map or a sign. From
@@ -1184,13 +1197,13 @@ pub(crate) fn interact_with_npc(
     client_id: u32,
     object_id: i32,
     npc_object_id: i32,
-) {
+) -> bool {
     if world
         .objects
         .get_component::<model::Player>(&object_id)
         .is_none()
     {
-        return;
+        return false;
     }
     // `PetClick`/`SummonClick`: the owner interacting with their **own**
     // summon never reaches the NPC talk/attack flow — Java shows the status
@@ -1205,7 +1218,7 @@ pub(crate) fn interact_with_npc(
         // `SummonClick` has no range check.
         if is_pet && !crate::geo::distance::within_2d(world, object_id, npc_object_id, 150.0) {
             crate::game_loop::combat::start_interact_intent(world, object_id, npc_object_id);
-            return;
+            return false;
         }
         let summon_type = i32::from(crate::game_loop::servitor::summon_type(
             world,
@@ -1222,7 +1235,7 @@ pub(crate) fn interact_with_npc(
             helpers::send_action_failed(world, client_id);
         }
         crate::scripts::sin_eater::on_summon_talk(world, npc_object_id);
-        return;
+        return false;
     }
     // `PetClick`/`SummonClick` on **someone else's** summon: a summon is no
     // `Npc` in Java, so it never talks. It is attacked when its owner may be
@@ -1253,7 +1266,7 @@ pub(crate) fn interact_with_npc(
             }
             crate::game_loop::combat::start_follow_intent(world, object_id, npc_object_id);
         }
-        return;
+        return false;
     }
     // `Player.doInteract` on a player (the arrival of the walk a click on a
     // store owner starts): an `ActionFailed`, then the window of whichever
@@ -1287,17 +1300,19 @@ pub(crate) fn interact_with_npc(
                 npc_object_id,
             );
         }
-        return;
+        return false;
     }
     let Some(npc) = world.objects.get_component::<npc::Npc>(&npc_object_id) else {
-        return;
+        return false;
     };
-    let Some(t) = npc.template(world) else { return };
+    let Some(t) = npc.template(world) else {
+        return false;
+    };
     // `Block.onAction`: a block is only ever selected; the second click does
     // nothing.
     if t.type_name == "Block" {
         helpers::send_action_failed(world, client_id);
-        return;
+        return false;
     }
     // `TamedBeast.onAction` / `SiegeFlag.onAction`: the second click attacks
     // when the beast (the flag) is auto-attackable and within 100 in height,
@@ -1320,7 +1335,7 @@ pub(crate) fn interact_with_npc(
         } else {
             helpers::send_action_failed(world, client_id);
         }
-        return;
+        return false;
     }
     // `Tower.onAction`: the second click attacks when the tower is open to
     // the player, within 100 in height and in sight; a tower never talks.
@@ -1346,7 +1361,7 @@ pub(crate) fn interact_with_npc(
             );
         }
         helpers::send_action_failed(world, client_id);
-        return;
+        return false;
     }
     // `ArtefactClick`: no attack and no talk — out of reach the player walks
     // up, and that is all.
@@ -1354,7 +1369,7 @@ pub(crate) fn interact_with_npc(
         if !can_interact(world, object_id, npc_object_id) {
             crate::game_loop::combat::start_interact_intent(world, object_id, npc_object_id);
         }
-        return;
+        return false;
     }
     // `Defender.onAction` (a fortress commander's too): the second click
     // attacks when the guard is open to the player, standing and within 600 in
@@ -1381,7 +1396,7 @@ pub(crate) fn interact_with_npc(
             crate::game_loop::combat::start_interact_intent(world, object_id, npc_object_id);
         }
         helpers::send_action_failed(world, client_id);
-        return;
+        return false;
     }
     // Everything below hands `world` out mutably, so take what we need off the
     // template first.
@@ -1408,15 +1423,15 @@ pub(crate) fn interact_with_npc(
                 npc_object_id,
             );
         }
-        return;
+        return false;
     }
     if guard_hates_clicker {
         crate::game_loop::combat::attack_intent(world, client_id, object_id, npc_object_id, true);
-        return;
+        return false;
     }
     if !can_interact(world, object_id, npc_object_id) {
         crate::game_loop::combat::start_interact_intent(world, object_id, npc_object_id);
-        return;
+        return false;
     }
     // `player.sendPacket(new MoveToPawn(player, npc, 100))` turns the player
     // to the NPC, except at the Mystic Tavern globe and while seated.
@@ -1463,20 +1478,18 @@ pub(crate) fn interact_with_npc(
     // `NpcAction`: an `ON_NPC_FIRST_TALK` listener replaces the chat window
     // outright. The check sits *before* `showChatWindow` in Java, so it also
     // fires for a non-talkable NPC (where `showChatWindow` would have bailed).
-    if !crate::game_loop::quests::notify_first_talk(
+    let shown = !crate::game_loop::quests::notify_first_talk(
         world,
         client_id,
         object_id,
         npc_object_id,
         npc_id,
-    ) {
-        // `Npc.showChatWindow(player, 0)`.
-        show_chat_window(world, client_id, npc_object_id, 0);
-    }
+    ) && show_chat_window(world, client_id, npc_object_id, 0);
     // `if (PLAYER_MOVEMENT_BLOCK_TIME > 0) player.updateNotMoveUntil()`.
     if world.cfg.character.player_movement_block_time_ms > 0 {
         crate::game_loop::space::position::update_not_move_until(world, object_id);
     }
+    shown
 }
 
 /// Port of `Npc.showChatWindow(player, value)`: send the NPC dialog page
@@ -1484,19 +1497,32 @@ pub(crate) fn interact_with_npc(
 /// the `Chat N` bypass buttons walk to). Java also gates PK players out of
 /// merchant/teleporter/warehouse dialogs via the `-pk.htm` pages
 /// (`showPkDenyChatWindow`).
-pub(crate) fn show_chat_window(world: &mut World, client_id: u32, npc_object_id: i32, value: i32) {
+///
+/// Returns whether it ended with Java's `ActionFailed`: after the page, after
+/// a `-pk.htm` refusal and for a non-talkable NPC — not on the castle
+/// gatekeeper and broadcasting tower overrides, nor on the pages Java skips.
+pub(crate) fn show_chat_window(
+    world: &mut World,
+    client_id: u32,
+    npc_object_id: i32,
+    value: i32,
+) -> bool {
     let Some(npc) = world.objects.get_component::<npc::Npc>(&npc_object_id) else {
-        return;
+        return false;
     };
-    let Some(t) = npc.template(world) else { return };
+    let Some(t) = npc.template(world) else {
+        return false;
+    };
     let talkable = world
         .objects
         .get_component::<npc::Talkable>(&npc_object_id)
         .map_or(t.talkable, |own| own.0);
-    if !talkable
-        || crate::game_loop::fort::console::show_window(world, client_id, npc_object_id, value)
-    {
-        return;
+    if !talkable {
+        helpers::send_action_failed(world, client_id);
+        return true;
+    }
+    if crate::game_loop::fort::console::show_window(world, client_id, npc_object_id, value) {
+        return false;
     }
     // `showChatWindow`'s reputation gate, before anything else it does. Java
     // writes it as an `if / else if` chain over the config-and-type pairs, but
@@ -1536,7 +1562,7 @@ pub(crate) fn show_chat_window(world: &mut World, client_id: u32, npc_object_id:
                 server_packets::npc_html_message(npc_object_id, &html),
             );
             helpers::send_action_failed(world, client_id);
-            return;
+            return true;
         }
     }
     // Java bails on the landing page of an `Auctioneer`, and on the id ranges
@@ -1544,7 +1570,7 @@ pub(crate) fn show_chat_window(world: &mut World, client_id: u32, npc_object_id:
     if (t.type_name == "Auctioneer" && value == 0)
         || matches!(t.id, 31093..=31094 | 31172..=31201 | 31239..=31254)
     {
-        return;
+        return false;
     }
     // `Teleporter.showChatWindow`: a gatekeeper standing on castle ground has
     // three landing pages — the owner clan's, the "busy" page while that
@@ -1554,7 +1580,7 @@ pub(crate) fn show_chat_window(world: &mut World, client_id: u32, npc_object_id:
         && let Some(file) = teleporter::castle_landing_page(world, npc_object_id, viewer_oid)
     {
         teleporter::send_teleporter_html(world, client_id, npc_object_id, &file);
-        return;
+        return false;
     }
     // `Teleporter.getHtmlPath`: on the landing page, a gatekeeper of a basic
     // mission the player is on recommends that quest instead.
@@ -1562,8 +1588,10 @@ pub(crate) fn show_chat_window(world: &mut World, client_id: u32, npc_object_id:
         && value == 0
         && let Some(page) = teleporter::quest_recommendation_page(world, t.id, viewer_oid)
     {
+        // `getHtmlPath` inside `Npc.showChatWindow`, so the tail follows.
         teleporter::send_teleporter_html(world, client_id, npc_object_id, &format!("{page}.htm"));
-        return;
+        helpers::send_action_failed(world, client_id);
+        return true;
     }
     if t.type_name == "BroadcastingTower" {
         let page =
@@ -1580,7 +1608,7 @@ pub(crate) fn show_chat_window(world: &mut World, client_id: u32, npc_object_id:
             client_id,
             server_packets::npc_html_message(npc_object_id, &html),
         );
-        return;
+        return false;
     }
     let html = load_chat_window_html(world, client_id, &t.type_name, t.id, value)
         .unwrap_or_else(|| "<html><body>My Text is missing:<br></body></html>".to_string())
@@ -1591,6 +1619,10 @@ pub(crate) fn show_chat_window(world: &mut World, client_id: u32, npc_object_id:
         client_id,
         server_packets::npc_html_message(npc_object_id, &html),
     );
+    // "Send a Server->Client ActionFailed to the Player in order to avoid
+    // that the client wait another packet".
+    helpers::send_action_failed(world, client_id);
+    true
 }
 
 /// `getHtmlPath` across the instance classes this slice can meet: each
@@ -1690,11 +1722,14 @@ pub(crate) fn handle_request_target_action_menu(world: &mut World, client_id: u3
     let Some(cell) = crate::game_loop::space::position::region_cell_of(world, player) else {
         return;
     };
+    // `getVisibleObjects(player, WorldObject.class)`: a siege door is in the
+    // scan too (its `isAutoAttackable` is the siege's answer).
     let visible = target != player
-        && world
+        && (world
             .players_visible_from(cell)
             .chain(world.npcs_visible_from(cell))
-            .any(|oid| oid == target);
+            .any(|oid| oid == target)
+            || world.doors_visible_from(cell).contains(&target));
     if !visible {
         helpers::send_action_failed(world, client_id);
         return;

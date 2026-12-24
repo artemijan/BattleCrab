@@ -235,7 +235,7 @@ fn a_duellists_bars_reach_the_opponent() {
     drain(&mut ob);
 
     // Countdown: not in the duel yet (`isInDuel` is false).
-    crate::game_loop::party::notify_party_vitals(&world, A);
+    crate::game_loop::party::notify_party_vitals(&mut world, A);
     assert!(
         !drain(&mut ob)
             .iter()
@@ -257,7 +257,7 @@ fn a_duellists_bars_reach_the_opponent() {
         .get_component_mut::<Vitals>(&A)
         .unwrap()
         .cur_hp -= 10.0;
-    crate::game_loop::party::notify_party_vitals(&world, A);
+    crate::game_loop::party::notify_party_vitals(&mut world, A);
     assert!(
         drain(&mut ob)
             .iter()

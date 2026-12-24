@@ -297,7 +297,8 @@ pub(crate) fn npc_info_bytes(world: &World, npc_id: i32) -> Option<bytes::Bytes>
     if crate::game_loop::npc::decoy::owner_of(world, npc_id).is_some() {
         return crate::game_loop::npc::decoy::char_info_bytes(world, npc_id);
     }
-    let v = crate::model::npc::NpcView::of(&world.objects, npc_id)?;
+    let mut v = crate::model::npc::NpcView::of(&world.objects, npc_id)?;
+    v.in_water = in_water_zone(world, npc_id);
     let t = v.npc.template(world)?;
     let visuals = crate::game_loop::abnormal::visual_effects(world, npc_id);
     let clan = npc_clan_block(world, npc_id);
@@ -309,6 +310,21 @@ pub(crate) fn npc_info_bytes(world: &World, npc_id: i32) -> Option<bytes::Bytes>
         &visuals,
         clan,
     )))
+}
+
+/// `npc.isInsideZone(ZoneId.WATER)` for `NpcInfo`'s `SWIM_OR_FLY` — from the
+/// zone index, since NPCs keep no zone flags.
+pub(crate) fn in_water_zone(world: &World, npc_oid: i32) -> bool {
+    world
+        .objects
+        .get_component::<Position>(&npc_oid)
+        .is_some_and(|pos| {
+            world
+                .data
+                .zone_data
+                .zones_at(pos.x, pos.y, pos.z)
+                .any(|z| z.kind == crate::data::zone_data::ZoneKind::Water)
+        })
 }
 
 /// `NpcInfo`'s CLAN gate — the spawn-time `crest_clan_id` (a TAX-zone NPC of

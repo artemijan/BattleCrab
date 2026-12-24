@@ -753,7 +753,9 @@ pub fn abnormal_status_update(
         // The same entry `PartySpelled` writes: display id/level, sub-level,
         // the abnormal type as an int and `writeOptionalInt(time)` — so a
         // buff over 32 767 s keeps its real duration instead of wrapping.
-        write_spelled_buff(&mut w, buff, now_tick);
+        // `skill.getSubLevel()`, and `isAura() || isToggle() ? -1 : getTime()`
+        // (a toggle already reads -1: it lands permanent).
+        write_spelled_buff(&mut w, buff, now_tick, buff.sub_level, buff.aura);
     }
     w.into_bytes()
 }
@@ -789,27 +791,44 @@ pub fn ex_abnormal_status_update_from_target(
     for buff in shown {
         w.write_i32(buff.skill_id); // displayId
         w.write_i16(buff.skill_level as i16); // displayLevel
-        w.write_i16(0); // subLevel
+        w.write_i16(buff.sub_level as i16); // subLevel
         w.write_i16(buff.abnormal_type_client_id as i16); // abnormalType (short here)
-        write_optional_int(&mut w, buff.remaining_secs(now_tick)); // writeOptionalInt(time)
+        // `writeOptionalInt(skill.isAura() ? -1 : info.getTime())`.
+        let time = if buff.aura {
+            -1
+        } else {
+            buff.remaining_secs(now_tick)
+        };
+        write_optional_int(&mut w, time);
         w.write_i32(buff.effector_oid); // effectorObjectId
     }
     w.into_bytes()
 }
 
 /// One `BuffInfo` row of `AbnormalStatusUpdate`, `ExOlympiadSpelledInfo` and
-/// `PartySpelled` (the three write it the same way): display id, display level, sub-level 0, the
-/// `AbnormalType` client id and `writeOptionalInt(getTime())`.
+/// `PartySpelled`: display id, display level, sub-level, the `AbnormalType`
+/// client id and `writeOptionalInt(time)`.
+///
+/// `sub_level` is what the row writes there (`AbnormalStatusUpdate` the
+/// skill's, the other two 0); `aura_untimed` turns an aura's time into -1
+/// (`PartySpelled` alone does not).
 pub(crate) fn write_spelled_buff(
     w: &mut PacketWriter,
     buff: &crate::model::skill::active_buff::ActiveBuff,
     now_tick: u64,
+    sub_level: i32,
+    aura_untimed: bool,
 ) {
     w.write_i32(buff.skill_id);
     w.write_i16(buff.skill_level as i16);
-    w.write_i16(0); // sub-level
+    w.write_i16(sub_level as i16);
     w.write_i32(buff.abnormal_type_client_id);
-    write_optional_int(w, buff.remaining_secs(now_tick));
+    let time = if aura_untimed && buff.aura {
+        -1
+    } else {
+        buff.remaining_secs(now_tick)
+    };
+    write_optional_int(w, time);
 }
 
 /// Java `ServerPacket.writeOptionalInt`: a value below `Short.MAX_VALUE` is one

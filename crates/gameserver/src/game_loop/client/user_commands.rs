@@ -904,10 +904,8 @@ pub(crate) fn mount(world: &mut World, client_id: u32, object_id: i32) {
     }
 }
 
-/// `Creature.isInCombat()` — the attack stance is still up.
+/// `Creature.isInCombat()` — the attack stance is still up (a summon's is its
+/// owner's, an NPC's is its auto-attack flag).
 pub(crate) fn in_combat(world: &World, object_id: i32) -> bool {
-    world
-        .objects
-        .get_component::<crate::model::components::combat::AttackState>(&object_id)
-        .is_some_and(|a| a.stance_until_tick > world.tick)
+    crate::game_loop::combat::has_attack_stance(world, object_id)
 }

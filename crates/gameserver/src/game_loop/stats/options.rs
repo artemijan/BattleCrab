@@ -178,6 +178,8 @@ fn apply_option(world: &mut World, player_oid: i32, option_id: i32) {
         blocked_abnormals: Vec::new(),
         effector_oid: 0,
         in_use: true,
+        sub_level: 0,
+        aura: false,
         effects,
     };
     with_stat_ctx(world, player_oid, |ctx| ctx.apply(buff));

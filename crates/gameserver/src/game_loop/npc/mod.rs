@@ -1629,9 +1629,10 @@ pub(crate) fn introduce_npc(world: &mut World, object_id: i32) {
         object_info::broadcast_server_object_info(world, object_id);
         return;
     }
-    let Some(v) = crate::model::npc::NpcView::of(&world.objects, object_id) else {
+    let Some(mut v) = crate::model::npc::NpcView::of(&world.objects, object_id) else {
         return;
     };
+    v.in_water = visibility::in_water_zone(world, object_id);
     let Some(region) = region_cell_of(world, object_id) else {
         return;
     };

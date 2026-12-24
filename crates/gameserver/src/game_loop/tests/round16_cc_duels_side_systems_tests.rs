@@ -234,7 +234,7 @@ fn the_duel_panel_ignores_an_mp_only_change() {
     advance_ticks(&mut world, 260);
     assert!(world.duels.values().all(|d| d.countdown <= 0));
     // Whatever regeneration moved since the start shows once first.
-    crate::game_loop::party::notify_party_vitals(&world, A);
+    crate::game_loop::party::notify_party_vitals(&mut world, A);
     drain(&mut oa);
     drain(&mut ob);
     let panel = |out: &[Vec<u8>]| {
@@ -247,7 +247,7 @@ fn the_duel_panel_ignores_an_mp_only_change() {
         .get_component_mut::<Vitals>(&A)
         .unwrap()
         .cur_mp -= 10.0;
-    crate::game_loop::party::notify_party_vitals(&world, A);
+    crate::game_loop::party::notify_party_vitals(&mut world, A);
     assert!(!panel(&drain(&mut ob)), "MP alone: no panel");
 
     world
@@ -255,10 +255,10 @@ fn the_duel_panel_ignores_an_mp_only_change() {
         .get_component_mut::<Vitals>(&A)
         .unwrap()
         .cur_hp -= 10.0;
-    crate::game_loop::party::notify_party_vitals(&world, A);
+    crate::game_loop::party::notify_party_vitals(&mut world, A);
     assert!(panel(&drain(&mut ob)), "HP moved: the panel follows");
 
-    crate::game_loop::party::notify_party_vitals(&world, A);
+    crate::game_loop::party::notify_party_vitals(&mut world, A);
     assert!(!panel(&drain(&mut ob)), "nothing moved: no panel");
 }
 

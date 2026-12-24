@@ -62,22 +62,34 @@ pub(crate) fn l2_friend_list_packet(world: &World, friends: &Friends) -> Vec<u8>
 // Enter / leave world notifications
 // ---------------------------------------------------------------------------
 
-/// EnterWorld's friend block, run *after* the player spawned: SM 503 "your
-/// friend just logged in" + `FriendStatus(ONLINE)` to each online friend.
+/// `EnterWorld`'s friend block: SM 503 "your friend just logged in" to each
+/// online friend. Java sends it after the clan and sponsor notices and before
+/// `onPlayerEnter`, whose `notifyFriends(MODE_ONLINE)` is [`notify_online`].
 pub(crate) fn on_enter_world(world: &World, object_id: i32) {
-    let Some(friends) = world.objects.get_component::<Friends>(&object_id) else {
-        return;
-    };
     let name = player_name_or_empty(world, object_id);
     let sm = server_packets::system_message_with(
         sm_ids::YOUR_FRIEND_S1_JUST_LOGGED_IN,
-        &[SmParam::Text(name.clone())],
+        &[SmParam::Text(name)],
     );
+    send_to_online_friends(world, object_id, &sm);
+}
+
+/// `Player.onPlayerEnter` → `notifyFriends(FriendStatus.MODE_ONLINE)`, after
+/// `revalidateZone(true)` and before the zones' `onPlayerLoginInside`.
+pub(crate) fn notify_online(world: &World, object_id: i32) {
+    let name = player_name_or_empty(world, object_id);
     let status = server_packets::friend_status(friend_status_mode::ONLINE, &name, 0);
+    send_to_online_friends(world, object_id, &status);
+}
+
+/// `packet` to each of `object_id`'s friends who is online.
+fn send_to_online_friends(world: &World, object_id: i32, packet: &[u8]) {
+    let Some(friends) = world.objects.get_component::<Friends>(&object_id) else {
+        return;
+    };
     for f in &friends.0 {
         if is_online(world, f.char_id) {
-            send_to_player(world, f.char_id, sm.clone());
-            send_to_player(world, f.char_id, status.clone());
+            send_to_player(world, f.char_id, packet.to_vec());
         }
     }
 }

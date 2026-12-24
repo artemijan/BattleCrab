@@ -92,7 +92,8 @@ pub fn ex_olympiad_spelled_info(
     let shown = buffs.0.iter().filter(|b| b.on_buff_bar());
     w.write_i32(shown.clone().count() as i32);
     for buff in shown {
-        crate::network::enter_world::write_spelled_buff(&mut w, buff, now_tick);
+        // Sub level 0, `isAura() ? -1 : getTime()`.
+        crate::network::enter_world::write_spelled_buff(&mut w, buff, now_tick, 0, true);
     }
     w.into_bytes()
 }

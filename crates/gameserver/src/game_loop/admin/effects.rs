@@ -174,6 +174,7 @@ pub(super) fn admin_effect(world: &mut World, client_id: u32, object_id: i32, ar
         skill_id,
         level,
         hit_time,
+        crate::game_loop::skills::cast::skill_world_position(world, source),
     );
     broadcast::broadcast_including_self(world, source, &packet);
     let name = object_name(world, source);

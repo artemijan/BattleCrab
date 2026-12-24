@@ -1640,6 +1640,9 @@ fn crop_sale_world(
     let (mut world, mut rx, db) = chamberlain_world_db();
     world.cfg.general.allow_manor = true;
     add_manor_manager(&mut world, 702, 35103, 1);
+    // Gludio's siege zone, off to one side: `npc.getCastle()` of the manager
+    // at the origin is its nearest castle, which must match its `manor_id`.
+    insert_siege_zone(&mut world, 1, 10_000, 20_000, 10_000, 20_000);
     world.data.manor.insert_for_test(seed(1, 5016, 5073, 10));
     add_stackable_item(&mut world, 5073, 50);
     add_stackable_item(&mut world, 1864, 20);

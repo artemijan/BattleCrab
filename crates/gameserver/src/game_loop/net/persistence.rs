@@ -45,8 +45,6 @@ pub(crate) fn store_and_remove_player(world: &mut World, player_object_id: i32) 
         crate::game_loop::character::requests::set_active_requester(world, player_object_id, None);
     }
     crate::game_loop::commerce::trade::cancel_active_trade(world, player_object_id);
-    // deleteMe → notifyFriends(MODE_OFFLINE).
-    crate::game_loop::social::friends::on_leave_world(world, player_object_id);
     // The `Item._published` flags of this player's items die with the `Item`
     // instances, so their chat links stop resolving (Java: the objects leave
     // the world with them).
@@ -72,6 +70,9 @@ pub(crate) fn store_and_remove_player(world: &mut World, player_object_id: i32) 
     crate::game_loop::social::mentoring::on_logout(world, player_object_id);
     // deleteMe → World.removeVisibleObject: DeleteObject to everyone watching.
     crate::game_loop::space::visibility::on_leave_world(world, player_object_id);
+    // deleteMe → notifyFriends(MODE_OFFLINE): after `decayMe`, the clan's
+    // `PledgeShowMemberListUpdate` and the mentee/mentor status, as in Java.
+    crate::game_loop::social::friends::on_leave_world(world, player_object_id);
     // `.apon` does not survive a logout — Java's task manager holds `Player`
     // references and drops anyone offline on its next sweep.
     crate::game_loop::automation::potions::remove(world, player_object_id);

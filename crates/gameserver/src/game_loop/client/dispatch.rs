@@ -71,26 +71,27 @@ fn dispatch_packet(world: &mut World, client_id: u32, data: Vec<u8>) {
             data.len()
         );
     }
+    // `GamePacketHandler`: a packet outside its `ConnectionState` set is
+    // dropped before anything else runs. Every opcode but the handshake,
+    // lobby, `EnterWorld` and the ex-packet envelope is `IN_GAME`-only; the
+    // others keep their own state checks in their handlers.
+    if !opcode_is_pre_game(opcode) && !is_in_game(world, client_id) {
+        return;
+    }
     // Java calls the flood protector from inside each of 41 packet handlers;
     // this port has one dispatch site, so the check is table-driven here
     // (`flood::action_for_opcode`). Extended (`0xD0`) packets are charged in
     // `on_ex_packet`, once their sub-opcode is known.
+    // The two recipe packets test `IS_CRAFTING_ENABLED` before
+    // `canManufacture`, so with crafting off every request gets the
+    // "disabled" text and none charges the slot.
     if let Some(action) = flood::action_for_opcode(opcode)
+        && (action != crate::config::flood_protector::FloodAction::Manufacture
+            || world.cfg.character.crafting_enabled)
         && !flood::gate(world, client_id, action)
     {
         flood::refuse_opcode(world, client_id, opcode);
         return;
-    }
-    // `Player.onActionRequest()` for `RequestMagicSkillUse`. Java calls it
-    // after the packet's own unknown-skill, blocked-skill, airship and
-    // transform refusals; here it runs ahead of them. `Action`,
-    // `AttackRequest` and `MoveToLocation` call it themselves, after their
-    // gates, and so do `UseItem` and starting auto play. See
-    // `game_loop::spawn_protection`.
-    if opcode == cop::REQUEST_MAGIC_SKILL_USE
-        && let Some(player) = world.player_oid(client_id)
-    {
-        crate::game_loop::combat::spawn_protection::on_action_request(world, client_id, player);
     }
     match opcode {
         cop::AUTH_LOGIN => lobby::handle_auth_login(world, client_id, body),
@@ -642,6 +643,47 @@ fn dispatch_packet(world: &mut World, client_id: u32, data: Vec<u8>) {
 }
 
 /// Dispatch an extended (`0xD0`) client packet by its 2-byte sub-opcode.
+/// Whether the client's session is `ConnectionState.IN_GAME`.
+fn is_in_game(world: &World, client_id: u32) -> bool {
+    matches!(
+        world.clients.get(&client_id),
+        Some(ClientSession::InGame(_))
+    )
+}
+
+/// The `ClientPackets` entries whose state set is not `IN_GAME` alone:
+/// `CONNECTED` (`AuthLogin`, `ProtocolVersion`), `AUTHENTICATED` (the
+/// character lobby), `ENTERING` (`EnterWorld`) and the `0xD0` envelope.
+fn opcode_is_pre_game(opcode: u8) -> bool {
+    matches!(
+        opcode,
+        cop::AUTH_LOGIN
+            | cop::PROTOCOL_VERSION
+            | cop::CHARACTER_CREATE
+            | cop::CHARACTER_DELETE
+            | cop::CHARACTER_SELECT
+            | cop::NEW_CHARACTER
+            | cop::CHARACTER_RESTORE
+            | cop::ENTER_WORLD
+            | cop::EX_PACKET
+    )
+}
+
+/// The `ExClientPackets` entries whose state set is not `IN_GAME` alone:
+/// the `AUTHENTICATED` lobby requests, `RequestKeyMapping` (`ENTERING` too)
+/// and `RequestHardWareInfo` (every state). The three secondary-password
+/// packets (0xA6-0xA8) are `AUTHENTICATED` too, but have no handler here.
+fn ex_opcode_is_pre_game(sub: u16) -> bool {
+    matches!(
+        sub,
+        exop::REQUEST_GOTO_LOBBY
+            | exop::REQUEST_CHARACTER_NAME_CREATABLE
+            | exop::EX_SEND_CLIENT_INI
+            | exop::REQUEST_KEY_MAPPING
+            | exop::REQUEST_HARDWARE_INFO
+    )
+}
+
 pub(crate) fn on_ex_packet(world: &mut World, client_id: u32, body: &[u8]) {
     let Some((sub, ex_body)) = cp::session::read_ex_opcode(body) else {
         return;
@@ -652,6 +694,12 @@ pub(crate) fn on_ex_packet(world: &mut World, client_id: u32, body: &[u8]) {
         "client {client_id} → ex-opcode 0x{sub:04x} ({} B)",
         ex_body.len()
     );
+    // `GamePacketHandler`'s ex-packet state check, ahead of the handler and
+    // its flood gate: all but the lobby, key-mapping and hardware-info
+    // packets are `IN_GAME`-only.
+    if !ex_opcode_is_pre_game(sub) && !is_in_game(world, client_id) {
+        return;
+    }
     if let Some(action) = flood::action_for_ex_opcode(sub)
         && !flood::gate(world, client_id, action)
     {

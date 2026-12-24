@@ -162,6 +162,7 @@ fn switch_ai_off(world: &mut World, cell: (i32, i32)) {
             ai.target = 0;
             ai.intention = NpcIntention::Active;
         }
+        crate::game_loop::combat::npc_client_stop_auto_attack(world, npc_oid);
         world.objects.remove_component::<Movement>(&npc_oid);
         crate::game_loop::skills::effects::expire_active_buffs(world, npc_oid);
         hate::clear_aggro(world, npc_oid);
@@ -448,6 +449,8 @@ pub(crate) fn set_active(world: &mut World, npc_oid: i32) {
         return;
     };
     ai.intention = NpcIntention::Active;
+    // `onIntentionActive` → `clientStopAutoAttack`.
+    crate::game_loop::combat::npc_client_stop_auto_attack(world, npc_oid);
     set_walking(world, npc_oid);
 }
 

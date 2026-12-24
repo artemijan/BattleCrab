@@ -131,6 +131,7 @@ fn run(
             skill.id,
             skill.level,
             0,
+            crate::game_loop::skills::cast::skill_world_position(world, caster_oid),
         );
         broadcast::broadcast_including_self(world, caster_oid, &pkt);
     }

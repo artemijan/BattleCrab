@@ -764,7 +764,14 @@ pub(crate) fn broadcast_shot_visual(world: &mut World, creature: i32, skills: &[
     };
     let at = (creature, pos.x, pos.y, pos.z);
     for &(skill_id, skill_level) in skills {
-        let pkt = server_packets::magic_skill_use_raw(at, at, skill_id, skill_level, 0);
+        let pkt = server_packets::magic_skill_use_raw(
+            at,
+            at,
+            skill_id,
+            skill_level,
+            0,
+            crate::game_loop::skills::cast::skill_world_position(world, creature),
+        );
         broadcast::broadcast_including_self(world, creature, &pkt);
     }
 }

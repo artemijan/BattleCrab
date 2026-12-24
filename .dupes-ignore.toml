@@ -3245,3 +3245,15 @@ reason = "Default impls of unrelated config structs: each lists its own keys' Ja
 [[ignore]]
 fingerprint = "53fdd0c813812e5d"
 reason = "set_souls and Frintezza's set_script_value: different state, alike in shape only"
+
+[[ignore]]
+fingerprint = "7842582e42a2b575"
+reason = "packets with the same field layout; each has its own opcode"
+
+[[ignore]]
+fingerprint = "2a0e7ae9a59ffcaf"
+reason = "two friend notices sent at different points of EnterWorld, each its own packet"
+
+[[ignore]]
+fingerprint = "eaf1c1208a0f5bfe"
+reason = "two short loops over different sets (onlookers' relations, a summoner's clones); alike in shape only"

@@ -69,8 +69,25 @@ pub fn trade_add(
         w.write_i32(1);
     }
     w.write_i32(1); // items added
-    write_item_entry(&mut w, item, template, false);
+    write_item_entry(&mut w, &as_trade_item(item), template, false);
     w.into_bytes()
+}
+
+/// The row `new ItemInfo(TradeItem)` writes: a trade item carries no mana
+/// (-1) and no time (`-9999`, so no restyle countdown either).
+///
+/// J, fixed: Java's `TradeItem(Item, …)` copies the augmentation's second
+/// option into `_augmentationOption1` as well, leaving option 2 at -1, so
+/// `ItemInfo(TradeItem)` never shows an augment in a trade row; the port keeps
+/// the item's augmentation.
+pub(crate) fn as_trade_item(item: &ItemInstance) -> ItemInstance {
+    let mut shown = ItemInstance {
+        mana_left: -1,
+        time: -1,
+        ..*item
+    };
+    shown.appearance.life_time = 0;
+    shown
 }
 
 /// `TradeUpdate` (0x81): the adder's own inventory entry for an item just
@@ -98,7 +115,7 @@ pub fn trade_update(
         let shown = ItemInstance {
             count: remaining,
             custom_type2: 1,
-            ..*item
+            ..as_trade_item(item)
         };
         write_item_entry(&mut w, &shown, template, false);
     }

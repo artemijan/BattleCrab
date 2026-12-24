@@ -605,19 +605,48 @@ pub(crate) fn run_npc_regen_tick(world: &mut World) {
 
         // Scoped so the mutable borrow ends before the broadcast reads the
         // store again.
-        let (cur_hp, max_hp, changed) = {
+        let (cur_hp, max_hp, cur_mp, max_mp, changed) = {
             let Some(v) = world.objects.get_component_mut::<Vitals>(&oid) else {
                 continue;
             };
             let before_hp = v.cur_hp;
+            let before_mp = v.cur_mp as i32;
             v.cur_hp = (v.cur_hp + hp_regen).min(v.max_hp as f64);
             v.cur_mp = (v.cur_mp + mp_regen).min(v.max_mp as f64);
-            (v.cur_hp as i32, v.max_hp, v.cur_hp != before_hp)
+            // `setCurrentHpMp`: HP compares the doubles, MP the old `(int)`
+            // against the new double — either change broadcasts.
+            let changed = v.cur_hp != before_hp || f64::from(before_mp) != v.cur_mp;
+            (
+                v.cur_hp as i32,
+                v.max_hp,
+                v.cur_mp as i32,
+                v.max_mp,
+                changed,
+            )
         };
 
-        // `broadcastStatusUpdate` — refresh the HP bar for anyone targeting it.
-        // Only on an actual HP change, so a full-HP/low-MP mob doesn't spam.
+        // `broadcastStatusUpdate`: MAX_HP and CUR_HP always, then the MP pair
+        // through `computeStatusUpdate` — each only when it differs from what
+        // was last broadcast. An MP-only regen broadcasts too.
         if changed {
+            let sent = world
+                .objects
+                .get_component::<crate::model::components::stats::MpStatusSent>(&oid)
+                .copied();
+            let mut updates = vec![
+                (server_packets::status_update_type::MAX_HP, max_hp),
+                (server_packets::status_update_type::CUR_HP, cur_hp),
+            ];
+            if sent.is_none_or(|s| s.max_mp != max_mp) {
+                updates.push((server_packets::status_update_type::MAX_MP, max_mp));
+            }
+            if sent.is_none_or(|s| s.cur_mp != cur_mp) {
+                updates.push((server_packets::status_update_type::CUR_MP, cur_mp));
+            }
+            world.objects.add_components(
+                &oid,
+                crate::model::components::stats::MpStatusSent { max_mp, cur_mp },
+            );
             broadcast::broadcast_from(
                 world,
                 oid,
@@ -625,10 +654,7 @@ pub(crate) fn run_npc_regen_tick(world: &mut World) {
                     oid,
                     crate::game_loop::helpers::is_playable(world, oid),
                     0,
-                    &[
-                        (server_packets::status_update_type::MAX_HP, max_hp),
-                        (server_packets::status_update_type::CUR_HP, cur_hp),
-                    ],
+                    &updates,
                 ),
             );
         }

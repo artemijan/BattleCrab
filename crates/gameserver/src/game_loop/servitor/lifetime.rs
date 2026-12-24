@@ -143,6 +143,7 @@ pub(crate) fn summon_info_packet(
             ),
             relation: crate::game_loop::combat::pvp::full_relation(world, owner_oid, viewer),
             in_combat: crate::game_loop::combat::has_attack_stance(world, servitor_oid),
+            in_water: crate::game_loop::space::visibility::in_water_zone(world, servitor_oid),
             pvp_flag: crate::game_loop::combat::pvp::flag_of(world, owner_oid),
             reputation: owner.map_or(0, |p| p.reputation),
             team: owner.map_or(0, |p| p.team),

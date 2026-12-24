@@ -190,13 +190,87 @@ pub(crate) fn handle_position_broadcast(world: &mut World, party_id: u32, seq: u
 
 /// The `PartySmallWindowUpdate` piggyback: whenever a party member's vitals
 /// `StatusUpdate` goes out, the other members' windows refresh too (Java
-/// `Player.broadcastStatusUpdate`, hysteresis dropped).
-pub(crate) fn notify_party_vitals(world: &World, object_id: i32) {
-    notify_party_window(world, object_id, server_packets::party_window_flags::VITALS);
-    // `broadcastStatusUpdate` goes to the Olympiad's audience as well.
-    crate::game_loop::olympiad::stadium::broadcast_status(world, object_id);
-    // …and, in a duel, to the other side's duel panel.
-    crate::game_loop::combat::duel::broadcast_status_to_opposite_team(world, object_id);
+/// `Player.broadcastStatusUpdate`). Only the bars that left their pixel
+/// bracket (`needCpUpdate`/`needHpUpdate`/`needMpUpdate`) are sent, each with
+/// its max; nothing when none did.
+pub(crate) fn notify_party_vitals(world: &mut World, object_id: i32) {
+    use server_packets::party_window_flags as f;
+    let Some((need_cp, need_hp, need_mp)) = need_bar_updates(world, object_id) else {
+        return;
+    };
+    let flags = if need_cp {
+        f::CURRENT_CP | f::MAX_CP
+    } else {
+        0
+    } | if need_hp {
+        f::CURRENT_HP | f::MAX_HP
+    } else {
+        0
+    } | if need_mp {
+        f::CURRENT_MP | f::MAX_MP
+    } else {
+        0
+    };
+    if flags != 0 {
+        notify_party_window(world, object_id, flags);
+    }
+    // The Olympiad audience and, in a duel, the other side's panel hear of
+    // a CP or HP move only ("In duel MP updated only with CP or HP").
+    if need_cp || need_hp {
+        crate::game_loop::olympiad::stadium::broadcast_status(world, object_id);
+        crate::game_loop::combat::duel::broadcast_status_to_opposite_team(world, object_id);
+    }
+}
+
+/// `needCpUpdate()`, `needHpUpdate()`, `needMpUpdate()` in Java's order, each
+/// moving its bracket. `None` for a non-player.
+fn need_bar_updates(world: &mut World, object_id: i32) -> Option<(bool, bool, bool)> {
+    use crate::model::components::stats::{BarCheck, BarUpdateChecks, PlayerVitals, Vitals};
+    let vitals = *world.objects.get_component::<Vitals>(&object_id)?;
+    let cp = *world.objects.get_component::<PlayerVitals>(&object_id)?;
+    if !world.objects.has_component::<BarUpdateChecks>(&object_id) {
+        // The constructor's level-1, gearless maxima of the class template.
+        let class_id = world
+            .objects
+            .get_component::<crate::model::Player>(&object_id)?
+            .class_id;
+        let template = world.data.player_templates.get(class_id)?;
+        let stats = crate::model::components::stats::BaseStats::from_template(template);
+        let mods = crate::model::components::stats::StatModifiers::default();
+        let checks = BarUpdateChecks {
+            cp: BarCheck::new(crate::model::max_vitals::calc_max_cp(
+                &world.data,
+                template,
+                &stats,
+                1,
+                &mods,
+            )),
+            hp: BarCheck::new(crate::model::max_vitals::calc_max_hp(
+                &world.data,
+                template,
+                &stats,
+                1,
+                None,
+                &mods,
+            )),
+            mp: BarCheck::new(crate::model::max_vitals::calc_max_mp(
+                &world.data,
+                template,
+                &stats,
+                1,
+                None,
+                &mods,
+            )),
+        };
+        world.objects.add_components(&object_id, checks);
+    }
+    let checks = world
+        .objects
+        .get_component_mut::<BarUpdateChecks>(&object_id)?;
+    let need_cp = checks.cp.need(cp.cur_cp, f64::from(cp.max_cp));
+    let need_hp = checks.hp.need(vitals.cur_hp, f64::from(vitals.max_hp));
+    let need_mp = checks.mp.need(vitals.cur_mp, f64::from(vitals.max_mp));
+    Some((need_cp, need_hp, need_mp))
 }
 
 /// The all-flags variant, `PartySmallWindowUpdate(this, true)`: level changes

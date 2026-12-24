@@ -6,12 +6,17 @@ use super::opcodes;
 
 /// Port of `serverpackets/ActionFailed.STATIC_PACKET` — the "request consumed"
 /// terminator Java sends after (almost) every `Action`/movement request,
-/// success or not. `castingType` is always 0 (no `SkillCastingType` bar
-/// tracking yet).
+/// success or not. `castingType` 0; [`action_failed_bar`] for the others.
 pub fn action_failed() -> Vec<u8> {
+    action_failed_bar(0)
+}
+
+/// `ActionFailed.get(SkillCastingType)`: the terminator for one casting bar
+/// (`getClientBarId()`: NORMAL 0, NORMAL_SECOND 1, …).
+pub fn action_failed_bar(casting_bar_id: i32) -> Vec<u8> {
     let mut w = PacketWriter::new();
     w.write_u8(opcodes::ACTION_FAIL);
-    w.write_i32(0);
+    w.write_i32(casting_bar_id);
     w.into_bytes()
 }
 
