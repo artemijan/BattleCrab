@@ -84,7 +84,7 @@ pub(super) fn cube(n: i32) -> (World, i32, Vec<i32>, Vec<Rx>) {
     let manager = spawn_npc_at(&mut world, 32503, CUBE.0, CUBE.1, CUBE.2, 0).unwrap();
     // On the hour: 27 minutes to the close, whatever the wall clock says (CI
     // once ran this seconds before :27 and the window shut under the test).
-    world.events.krateis.now_ms = Some(0);
+    world.forced_now_millis = Some(0);
     krateis_cube::start(&mut world);
     let (who, mut rx) = people(&mut world, n, 72, 88, CUBE);
     for (i, &oid) in who.iter().enumerate() {
