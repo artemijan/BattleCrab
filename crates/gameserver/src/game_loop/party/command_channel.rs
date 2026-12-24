@@ -1135,17 +1135,17 @@ pub(crate) fn on_raid_attacked_loot_rights(world: &mut World, npc_oid: i32, atta
                     last_attack_tick: now,
                 },
             );
-            broadcast_to_cc(
-                world,
-                cc_id,
-                &server_packets::creature_say(
-                    0,
-                    crate::enums::ChatType::PartyroomAll,
-                    "",
-                    "You have looting rights!",
-                    None,
-                ),
+            let say = server_packets::creature_say(
+                0,
+                crate::enums::ChatType::PartyroomAll,
+                "",
+                "You have looting rights!",
+                None,
             );
+            broadcast_to_cc(world, cc_id, &say);
+            for m in cc_members(world, cc_id) {
+                crate::game_loop::social::chat::mirror_say(world, m, &say);
+            }
         }
     }
 }

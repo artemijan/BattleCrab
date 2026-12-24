@@ -7,7 +7,7 @@ use crate::game_loop;
 
 use super::components::skills::Buffs;
 use super::components::stats::{CombatStats, Speeds, StatModifiers, Vitals};
-use super::stat_finalize::{apply_modifier, finalize, finalize_def, finalize_speed};
+use super::stat_finalize::{apply_modifier, finalize, finalize_def, finalize_speed, validate};
 use super::stats::Stat;
 
 /// The permanent stat modifiers an NPC's *passive* template skills contribute.
@@ -181,45 +181,64 @@ pub(crate) fn npc_finalized_stats(
     let (floor_p_def, floor_m_def) = mods_in
         .def_floor_base
         .unwrap_or((t.base_p_def, t.base_m_def));
+    // `validateValue` behind the fixed-value short-circuit.
+    let fin = |stat: Stat, base: f64, min: f64, max: f64| {
+        validate(&mods, stat, finalize(&mods, stat, base), min, max)
+    };
+    let fin_speed = |stat: Stat, base: f64, max: f64| {
+        validate(&mods, stat, finalize_speed(&mods, stat, base), 1.0, max)
+    };
     let combat = CombatStats {
-        p_atk: finalize(&mods, Stat::PhysicalAttack, base.p_atk).clamp(0.0, cap(caps.max_p_atk)),
-        m_atk: finalize(&mods, Stat::MagicalAttack, base.m_atk).clamp(0.0, cap(caps.max_m_atk)),
+        p_atk: fin(Stat::PhysicalAttack, base.p_atk, 0.0, cap(caps.max_p_atk)),
+        m_atk: fin(Stat::MagicalAttack, base.m_atk, 0.0, cap(caps.max_m_atk)),
         // `P|MDefenseFinalizer.defaultValue`'s floor is
         // `getTemplate().getBaseValue(stat, 0) × 0.2` — the raw template
         // value, before the level mod and the raid multiplier.
         p_def: finalize_def(&mods, Stat::PhysicalDefence, base.p_def, floor_p_def * 0.2),
         m_def: finalize_def(&mods, Stat::MagicalDefence, base.m_def, floor_m_def * 0.2),
-        p_atk_spd: finalize_speed(&mods, Stat::PhysicalAttackSpeed, p_atk_spd)
-            .clamp(1.0, cap(caps.max_p_atk_speed)) as i32,
-        m_atk_spd: finalize_speed(&mods, Stat::MagicAttackSpeed, m_atk_spd)
-            .clamp(1.0, cap(caps.max_m_atk_speed)) as i32,
-        crit_hit: finalize(&mods, Stat::CriticalRate, base.crit_hit)
-            .clamp(0.0, cap(caps.max_p_crit_rate)),
+        p_atk_spd: fin_speed(
+            Stat::PhysicalAttackSpeed,
+            p_atk_spd,
+            cap(caps.max_p_atk_speed),
+        ) as i32,
+        m_atk_spd: fin_speed(Stat::MagicAttackSpeed, m_atk_spd, cap(caps.max_m_atk_speed)) as i32,
+        crit_hit: fin(
+            Stat::CriticalRate,
+            base.crit_hit,
+            0.0,
+            cap(caps.max_p_crit_rate),
+        ),
         // A playable's cap is `MaxMCritRate + getValue(ADD_MAX_MAGIC_CRITICAL_RATE, 0)`.
-        m_crit_hit: finalize(&mods, Stat::MagicCriticalRate, base.m_crit_hit).clamp(
+        m_crit_hit: fin(
+            Stat::MagicCriticalRate,
+            base.m_crit_hit,
             0.0,
             cap(caps.max_m_crit_rate) + finalize(&mods, Stat::AddMaxMagicCriticalRate, 0.0),
         ),
-        p_skill_crit_rate: finalize(&mods, Stat::CriticalRateSkill, base.p_skill_crit_rate)
-            .clamp(0.0, cap(caps.max_p_skill_crit_rate)),
+        p_skill_crit_rate: fin(
+            Stat::CriticalRateSkill,
+            base.p_skill_crit_rate,
+            0.0,
+            cap(caps.max_p_skill_crit_rate),
+        ),
         accuracy: finalize(
             &mods,
             Stat::AccuracyCombat,
             game_loop::npc::npc_base_accuracy(t),
         ) as i32,
-        evasion: finalize(
-            &mods,
+        // No floor: Java's lower bound is `NEGATIVE_INFINITY`.
+        evasion: fin(
             Stat::EvasionRate,
             game_loop::npc::npc_base_evasion(t),
-        )
-        // No floor: Java's lower bound is `NEGATIVE_INFINITY`.
-        .min(cap(caps.max_evasion)) as i32,
-        magic_evasion: finalize(
-            &mods,
+            f64::NEG_INFINITY,
+            cap(caps.max_evasion),
+        ) as i32,
+        magic_evasion: fin(
             Stat::MagicEvasionRate,
             game_loop::npc::npc_base_magic_evasion(t),
-        )
-        .min(cap(caps.max_evasion)) as i32,
+            f64::NEG_INFINITY,
+            cap(caps.max_evasion),
+        ) as i32,
         magic_accuracy: finalize(
             &mods,
             Stat::AccuracyMagic,
@@ -240,7 +259,9 @@ pub(crate) fn npc_finalized_stats(
     let speed = |stat: Stat, base: f64| {
         let v = finalize(&mods, stat, base);
         if mods_in.playable {
-            (v.clamp(1.0, caps.max_run_speed_summon) + caps.run_spd_boost)
+            // `SummonStat`'s boost-and-cap runs on `getValue`'s result, fixed
+            // or not; only the finalizer's own clamp is skipped.
+            (validate(&mods, stat, v, 1.0, caps.max_run_speed_summon) + caps.run_spd_boost)
                 .min(caps.max_run_speed_summon)
         } else {
             v

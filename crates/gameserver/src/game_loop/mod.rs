@@ -362,6 +362,7 @@ fn run(shutdown: Shutdown, ch: GameThreadChannels) {
         }
         if world.tick.is_multiple_of(AUTOSAVE_CHECK_PERIOD) {
             timed!("autosave", net::autosave_tick(&mut world));
+            admin::gm_util::sample_max_connected(&mut world);
         }
         if world.tick.is_multiple_of(death::TELEPORT_WATCHDOG_PERIOD) {
             timed!(

@@ -593,12 +593,11 @@ fn end_consultation(world: &mut World, id: i32, end_state: PetitionState) {
 /// `AdminPetition`'s `//force_peti <text>` — submit a petition *as the
 /// targeted player* (Java type 9, "GM consultation") and immediately accept
 /// it as the issuing GM, opening the consultation chat.
-pub(crate) fn force_petition(world: &mut World, gm: i32, target: i32, text: &str) -> bool {
-    if world.petitions.is_player_petition_pending(target) {
-        return false;
-    }
+pub(crate) fn force_petition(world: &mut World, gm: i32, target: i32, text: &str) {
+    // `submitPetition` makes no pending-petition test: a player may hold
+    // several forced petitions at once.
     let Some(ptype) = PetitionType::from_wire(9) else {
-        return false;
+        return;
     };
     let name = player_name_or_empty(world, target);
     let pooled = world.alloc_object_id();
@@ -613,5 +612,4 @@ pub(crate) fn force_petition(world: &mut World, gm: i32, target: i32, text: &str
         &format!("{name} has submitted a new petition."),
     );
     accept_petition(world, gm, id);
-    true
 }

@@ -144,42 +144,35 @@ fn admin_hide_sends_stealth_visual() {
     );
 }
 
-/// `//gmspeed N` sets the move multiplier to **N** (0 resets) and rebroadcasts
-/// UserInfo.
+/// `//gmspeed N` fixes every speed stat at **template base × N** (0 removes
+/// the fixed values) and rebroadcasts UserInfo.
 ///
 /// Java names the argument `runSpeedBoost` but feeds it to `addFixedValue`, and
 /// a fixed value is an *override* — `CreatureStat.getValue` returns it and never
 /// calls the finalizer. So the speed becomes `base * N`, not `base * (1 + N)`,
-/// and `//gmspeed 1` is a no-op. This asserted `1 + N`, one whole multiple of
-/// base speed too fast at every setting except 0.
+/// and `//gmspeed 1` is the bare template speed.
 #[test]
 fn admin_gmspeed_sets_move_multiplier() {
     let (mut world, ..) = admin_world();
     let mut gm_rx = ingame_player_access(&mut world, 1, 7103, 100);
     drain(&mut gm_rx);
+    let speeds =
+        |world: &crate::world::World| *world.objects.get_component::<Speeds>(&7103).unwrap();
+    let base = speeds(&world).base_run_spd;
 
     on_packet(&mut world, 1, build_admin("gmspeed 3"));
     assert_eq!(
-        world
-            .objects
-            .get_component::<Speeds>(&7103)
-            .unwrap()
-            .move_multiplier,
-        3.0,
-        "the argument is the multiplier itself"
+        speeds(&world).run_spd,
+        base * 3.0,
+        "template base × the argument"
     );
+    assert_eq!(speeds(&world).move_multiplier, 1.0);
 
-    // The witness for the distinction: at 1 the fixed value equals the base, so
-    // nothing moves. Under `1 + N` this would read 2.0.
     on_packet(&mut world, 1, build_admin("gmspeed 1"));
     assert_eq!(
-        world
-            .objects
-            .get_component::<Speeds>(&7103)
-            .unwrap()
-            .move_multiplier,
-        1.0,
-        "//gmspeed 1 is a no-op, not double speed"
+        speeds(&world).run_spd,
+        base,
+        "//gmspeed 1 is the template speed"
     );
     assert!(
         drain(&mut gm_rx).iter().any(|p| p[0] == 0x32),
@@ -187,14 +180,14 @@ fn admin_gmspeed_sets_move_multiplier() {
     );
 
     on_packet(&mut world, 1, build_admin("gmspeed 0"));
-    assert_eq!(
+    assert!(
         world
             .objects
-            .get_component::<Speeds>(&7103)
+            .get_component::<crate::model::components::stats::StatModifiers>(&7103)
             .unwrap()
-            .move_multiplier,
-        1.0,
-        "boost 0 resets"
+            .fixed
+            .is_empty(),
+        "boost 0 removes the fixed values"
     );
 }
 

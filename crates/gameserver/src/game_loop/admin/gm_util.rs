@@ -115,6 +115,7 @@ pub(super) fn admin_worldchat(world: &mut World, client_id: u32, object_id: i32,
             for listener in world.in_game_player_oids().collect::<Vec<_>>() {
                 if chat::block_list::is_not_blocked(world, listener, object_id) {
                     helpers::send_to_player(world, listener, say.clone());
+                    chat::mirror_say(world, listener, &say);
                 }
             }
         }
@@ -242,9 +243,7 @@ pub(super) fn admin_online(world: &mut World, client_id: u32) {
         format!("Total count: {total}"),
         format!("Total online: {online}"),
         format!("Total offline: {offline}"),
-        // Java's `World.MAX_CONNECTED_COUNT` is the peak since boot; the port
-        // keeps no peak, so this is the current count (audit Left).
-        format!("Max connected: {total}"),
+        format!("Max connected: {}", world.max_connected),
         format!("Unique IPs: {}", ips.len()),
         format!("In peace zone: {peace}"),
         format!("Not in peace zone: {not_peace}"),
@@ -253,6 +252,20 @@ pub(super) fn admin_online(world: &mut World, client_id: u32) {
     ];
     for line in lines {
         send_message(world, client_id, &line);
+    }
+}
+
+/// Java's once-a-second `World.MAX_CONNECTED_COUNT` update (`SystemPanel`'s
+/// timer): the peak of `World.getPlayers().size()` — offline shops included.
+/// J, fixed: Java runs it only with the GUI panel up, so a headless server
+/// reads 0; the port samples it always.
+pub(crate) fn sample_max_connected(world: &mut World) {
+    let count = world.in_game_player_oids().count() + world.offline_traders.len();
+    if count > world.max_connected {
+        world.max_connected = count;
+        if count > 1 {
+            tracing::info!("New maximum connected count of {count}!");
+        }
     }
 }
 
@@ -287,6 +300,18 @@ pub(super) fn admin_targetsay(world: &mut World, client_id: u32, object_id: i32,
     };
     let say = server_packets::creature_say(target, chat_type, &name, text, None);
     broadcast::broadcast_including_self(world, target, &say);
+    // `runImpl` on each receiver: the speaker and the onlookers.
+    use crate::model::components::space::RegionCell;
+    if let Some(&RegionCell(region)) = world.objects.get_component::<RegionCell>(&target) {
+        let inst = helpers::instance_of(world, target);
+        let receivers: Vec<i32> = world
+            .players_visible_from(region)
+            .filter(|&o| o == target || helpers::instance_of(world, o) == inst)
+            .collect();
+        for receiver in receivers {
+            crate::game_loop::social::chat::mirror_say(world, receiver, &say);
+        }
+    }
 }
 
 /// `AdminMessages`' `//msg <id>` (`substring(10).trim()`) — the raw

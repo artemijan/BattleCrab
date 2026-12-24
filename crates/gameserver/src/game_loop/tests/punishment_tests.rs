@@ -150,8 +150,8 @@ fn unjail_releases_teleports_out_and_deletes() {
     let cmds = drain_db(&mut db_rx);
     assert!(
         cmds.iter()
-            .any(|c| matches!(c, DbCommand::DeletePunishment { .. })),
-        "DeletePunishment sent on release"
+            .any(|c| matches!(c, DbCommand::ExpirePunishment { .. })),
+        "ExpirePunishment sent on release"
     );
 
     // Releasing a non-jailed player is a no-op false.
@@ -181,7 +181,7 @@ fn a_timed_jail_expires_and_releases_the_player() {
     assert!(
         drain_db(&mut db_rx)
             .iter()
-            .any(|c| matches!(c, DbCommand::DeletePunishment { .. }))
+            .any(|c| matches!(c, DbCommand::ExpirePunishment { .. }))
     );
 }
 

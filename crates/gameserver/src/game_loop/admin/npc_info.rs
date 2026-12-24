@@ -50,7 +50,8 @@ pub(crate) fn send_npc_info(
     let run_spd = world
         .objects
         .get_component::<Speeds>(&npc_object_id)
-        .map(|s| s.move_speed())
+        // `getRunSpeed()`: the run stat (swim run in water), walking or not.
+        .map(|s| if s.swimming { s.swim_run_spd } else { s.run_spd } * s.move_multiplier)
         .unwrap_or(t.base_run_spd);
 
     let (d2d, d3d) = match world.objects.get_component::<Position>(&viewer_object_id) {
@@ -105,7 +106,8 @@ pub(crate) fn send_npc_info(
         ("accu", stats.accuracy.to_string()),
         ("evas", stats.evasion.to_string()),
         ("crit", (stats.crit_hit as i64).to_string()),
-        ("rspd", (run_spd as i64).to_string()),
+        // `getRunSpeed()` is a double: Java prints "120.0".
+        ("rspd", format!("{run_spd:?}")),
         ("aspd", stats.p_atk_spd.to_string()),
         ("cspd", stats.m_atk_spd.to_string()),
         (
@@ -121,8 +123,15 @@ pub(crate) fn send_npc_info(
         ("men", t.base_men.to_string()),
         ("loc", format!("{} {} {}", pos.x, pos.y, pos.z)),
         ("heading", pos.heading.to_string()),
-        ("collision_radius", t.collision_radius.to_string()),
-        ("collision_height", t.collision_height.to_string()),
+        // `getFCollisionRadius/Height()` are floats: "10.0", "23.5".
+        (
+            "collision_radius",
+            format!("{:?}", t.collision_radius as f32),
+        ),
+        (
+            "collision_height",
+            format!("{:?}", t.collision_height as f32),
+        ),
         ("clanHall", clan_hall),
         (
             "mpRewardValue",
@@ -321,12 +330,12 @@ fn row(shaded: bool, label: &str, value: String) -> String {
     )
 }
 
-/// `CtrlIntention.name()` for the intentions the NPC AI port models.
+/// `Intention.name()` for the intentions the NPC AI port models.
 fn intention_name(i: NpcIntention) -> String {
     match i {
-        NpcIntention::Active => "AI_INTENTION_ACTIVE",
-        NpcIntention::Attack => "AI_INTENTION_ATTACK",
-        NpcIntention::MoveTo => "AI_INTENTION_MOVE_TO",
+        NpcIntention::Active => "ACTIVE",
+        NpcIntention::Attack => "ATTACK",
+        NpcIntention::MoveTo => "MOVE_TO",
     }
     .to_string()
 }
@@ -345,7 +354,7 @@ fn ai_type_name(t: AiType) -> &'static str {
 
 /// `NpcTemplate.getRace().toString()` — the `Race` enum constant name. Java
 /// prints a bare `null` for the templates that declare no race.
-fn race_name(t: &NpcTemplate) -> &'static str {
+pub(super) fn race_name(t: &NpcTemplate) -> &'static str {
     let Some(race) = t.race.and_then(Race::from_ordinal) else {
         return "null";
     };

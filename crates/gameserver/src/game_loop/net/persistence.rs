@@ -190,6 +190,9 @@ pub(crate) fn build_save_data(world: &World, object_id: i32) -> Option<db::Playe
     let transform_granted = world
         .objects
         .get_component::<crate::model::components::skills::TransformGrantedSkills>(&object_id);
+    let admin_session = world
+        .objects
+        .get_component::<crate::model::components::skills::AdminSessionSkills>(&object_id);
     let skills = world
         .objects
         .get_component::<SkillBook>(&object_id)
@@ -231,8 +234,8 @@ pub(crate) fn build_save_data(world: &World, object_id: i32) -> Option<db::Playe
                 // An `AddSkillBySkill` raise is the same: the row keeps the
                 // level from before it, and a skill it brought in has none.
                 .filter_map(|(id, lvl)| {
-                    let lvl =
-                        transform_granted.map_or(Some(*lvl), |g| g.stored_level(*id, *lvl))?;
+                    let lvl = admin_session.map_or(Some(*lvl), |g| g.saved_level(*id, *lvl))?;
+                    let lvl = transform_granted.map_or(Some(lvl), |g| g.stored_level(*id, lvl))?;
                     let lvl =
                         crate::game_loop::skills::added::saved_level(world, object_id, *id, lvl)?;
                     let id =

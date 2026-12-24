@@ -389,9 +389,7 @@ fn a_petition_id_comes_from_the_object_id_pool() {
     world.id_pool = 0x2100_0000..0x2100_0100;
     let _a = ingame_caster(&mut world, 1, A, 0, 0);
     let _b = ingame_caster(&mut world, 2, B, 0, 0);
-    assert!(crate::game_loop::moderation::petition::force_petition(
-        &mut world, A, B, "help"
-    ));
+    crate::game_loop::moderation::petition::force_petition(&mut world, A, B, "help");
     assert!(
         world
             .petitions

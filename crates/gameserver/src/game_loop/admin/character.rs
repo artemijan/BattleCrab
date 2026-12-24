@@ -494,9 +494,8 @@ pub(super) fn admin_vitality(
 /// picker; a non-number, an unknown id or the class the player already has is
 /// the usage line; no player target is silent.
 ///
-/// (A marker here claimed Java pruned the old class's skills by level. Java's
-/// `//setclass` in fact removes *every* skill and re-runs `rewardSkills`; the
-/// port keeps the learned skills — listed in the round 18 audit's Left.)
+/// Java then fixes a Kamael's or an Ertheia's sex for the class, stops every
+/// effect, removes *every* skill (stored), and re-runs `rewardSkills`.
 pub(super) fn admin_setclass(world: &mut World, client_id: u32, object_id: i32, args: &[&str]) {
     let usage = "Usage: //setclass <valid_new_classid>";
     let Some(raw) = args.first() else {
@@ -534,6 +533,36 @@ pub(super) fn admin_setclass(world: &mut World, client_id: u32, object_id: i32, 
         helpers::send_message(world, client_id, usage);
         return;
     }
+    // "Sex checks": a Kamael class is male or female by id; an Ertheia is
+    // always female.
+    if let Some(p) = world.objects.get_component_mut::<Player>(&target) {
+        match crate::enums::Race::from_ordinal(p.race) {
+            Some(crate::enums::Race::Kamael) => match class_id {
+                123 | 125 | 127 | 128 | 131 | 132 | 157 => p.is_female = false,
+                124 | 126 | 129 | 130 | 133 | 134 | 165 => p.is_female = true,
+                _ => {}
+            },
+            Some(crate::enums::Race::Ertheia) => p.is_female = true,
+            _ => {}
+        }
+    }
+    // `stopAllEffectsWithoutExclusions`, then `removeSkill(oldSkill, true,
+    // true)` on every skill — the class's, the learned ones and the clan's
+    // (the awakening clean-up and race-tree adds before it are removed by the
+    // same loop) — then `rewardSkills()` and `store()`.
+    crate::game_loop::skills::effects::expire_buffs_where(world, target, |_, _| true);
+    if let Some(book) = world
+        .objects
+        .get_component_mut::<crate::model::components::skills::SkillBook>(&target)
+    {
+        book.0.clear();
+    }
+    crate::game_loop::clans::remove_clan_skills_from_member(world, target);
+    crate::game_loop::stats::passive_skills::refresh_conditioned_passives(world, target);
+    crate::game_loop::character::player_info::broadcast_user_info(world, target);
+    crate::game_loop::death::reward_skills(world, target);
+    super::skills::refresh_skill_list(world, target);
+    crate::game_loop::net::store_player_now(world, target);
     let class_name = world
         .data
         .class_list

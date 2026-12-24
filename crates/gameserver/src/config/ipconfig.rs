@@ -56,6 +56,11 @@ impl IpConfig {
             .collect()
     }
 
+    /// Java `IPConfigData.getHosts()`: the advertised host per subnet.
+    pub fn hosts(&self) -> &[String] {
+        &self.hosts
+    }
+
     /// `parseDocument`: `<gameserver address="..."><define subnet address/></gameserver>`.
     fn parse_file(&mut self, path: &str) {
         let content = match std::fs::read_to_string(path) {

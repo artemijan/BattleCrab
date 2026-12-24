@@ -133,6 +133,9 @@ pub struct CombatConfig {
     pub random_spawns: RandomSpawnsConfig,
     /// `Custom/ChatModeration.ini` + `Custom/NoblessMaster.ini`.
     pub custom_npc: CustomNpcConfig,
+    /// Java `ServerConfig.GAME_SERVER_HOSTS` (`IPConfigData.getHosts()`): the
+    /// game server's own addresses, which `//punishment_add` will not ban.
+    pub game_server_hosts: Vec<String>,
     /// `Custom/SellBuffs.ini` — the player buff shop.
     pub sell_buffs: SellBuffsConfig,
     /// `Custom/AutoPotions.ini` — the `.apon` self-healing loop.
@@ -382,6 +385,7 @@ impl Config {
             pvp_title_color: self.pvp_title_color.clone(),
             random_spawns: self.random_spawns.clone(),
             custom_npc: self.custom_npc.clone(),
+            game_server_hosts: self.ip_config.hosts().to_vec(),
             sell_buffs: self.sell_buffs.clone(),
             auto_potions: self.auto_potions.clone(),
             captcha: self.captcha.clone(),

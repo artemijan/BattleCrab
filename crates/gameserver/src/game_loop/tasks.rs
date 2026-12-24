@@ -382,8 +382,11 @@ pub(crate) fn apply_due_tasks(world: &mut World) {
             ScheduledTask::AntharasSpawn => {
                 antharas::handle_spawn_timer(world);
             }
-            ScheduledTask::AntharasMinionWave { antharas_oid } => {
-                antharas::handle_wave(world, antharas_oid);
+            ScheduledTask::AntharasMinionWave {
+                antharas_oid,
+                armed,
+            } => {
+                antharas::handle_wave_beat(world, antharas_oid, armed);
             }
             ScheduledTask::AntharasCinematic { antharas_oid, step } => {
                 antharas::handle_cinematic_step(world, antharas_oid, step);

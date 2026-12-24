@@ -234,28 +234,17 @@ need an audit first. V items come first in each group.
 
 ## Admin
 
-- [ ] **M** Snoop: NPC lines and announcements are not mirrored to snoopers (Java's CreatureSay.runImpl mirrors every line a receiver gets) — 2026-12-22-round2 §Status (Chat 1.12)
-- [ ] **M** Fixed values set by CreatureStat skip validateValue in Java; the port's callers clamp after finalize (only admin commands set them) — round8-stats-formulas §Left as they are
-- [ ] **M** EffectList.add: the GM canGiveDamage debuff refusal not ported — round9-skill-runtime §3.4
-- [ ] **M** NpcShiftClick GM window: stat-cell number formatting not compared cell by cell — round10-item-click-handlers §7
-- [ ] **M** UseItem GM branch runs `admin_use_item` without Java's obj.isItem() test — round11-inventory-packets §1.3
+- [ ] **M** Snoop: the ferries' `CreatureSay` system lines are not mirrored, nor the NPC lines Java builds as `CreatureSay` (PolymorphingOnAttack, Q00457 AH_FRESH_AIR, KrateisCube, FreyaCelebration — the port sends those as `NpcSay`) — 2026-12-22-round2 §Status (Chat 1.12)
 - [ ] **M** SpawnData.addNewSpawn/deleteSpawn (admin permanent spawn writing XML) not ported (deviation noted in `game_loop/admin/spawn.rs`) — round11-world-data §Not reached
-- [ ] **M** HWID bans re-check only on the next HWID packet; no immediate kick when applied (BanHandler HWID arm) — round12-bypass-board-commands §2.5
 - [ ] **M** `//geomap_reload` (GeoEngine.reloadRegion) not ported; needs the region table behind a lock or atomic swap — round12-geodata §Left
 - [ ] **M** Shutdown: restart/shutdown exit codes, `PrecautionaryRestartManager`, DB backup; per-manager save list not checked one by one — round15-lifecycle-vehicles §Left
-- [ ] **M** `AdminCommandHandler` confirm text: Java "want execute", port "want to execute" — round17-beauty-contacts-gm-packets §Left
-- [ ] **M** PunishmentTask: an ended row is deleted (Java keeps it with expiration = now); a punishment started already expired is applied and stored — round17-player-holders §9.4
-- [ ] **M** `//setclass` keeps learned skills (Java clears and re-rewards) — round18-admin-characters §Left
-- [ ] **M** IP punishment: no DNS resolution, no own-host refusal, `$` not doubled in reasons; `//kick_non_gm` leaves offline shops; `//force_peti` refuses a second petition for one player — round18-admin-characters §Left
-- [ ] **M** `petinfo.htm` race/AI and `charinfo.htm` MP/CP regen and AI intention show N/A; `//online` peak count is the current count — round18-admin-characters §Left
-- [ ] **M** `//cast` applies effects without `doCast` or target-type resolution; `//setskill` persists (Java session-only) — round19-admin-stats-items-skills §Left
+- [ ] **M** `petinfo.htm` AI shows N/A (no summon AI intention); `charinfo.htm`'s AI intention is read off player state (Java's pre-move `IDLE` not tracked) — round18-admin-characters §Left
+- [ ] **M** `//cast` applies effects without `doCast` or target-type resolution — round19-admin-stats-items-skills §Left
 - [ ] **M** `//res` on dead pets, `//add_level` on pets, `//setundying`/`//setinvis` on NPCs; `//ave_abnormal` radius form reaches players only — round19-admin-stats-items-skills §Left
-- [ ] **M** `//gmspeed` scales the final speed, not the base value; `//delete_item` lookup — round19-admin-stats-items-skills §Left
+- [ ] **M** `//gmspeed` on an NPC scales the final speed (NPC stats carry no fixed values) — round19-admin-stats-items-skills §Left
 - [ ] **M** Runtime admin spawns don't respawn (`respawn`/`permanent` ignored); `//spawn_misc` not ported; `//zone_check` leaves out spawn territories and shows the town point for castle/hall/flag lines — round20-admin-world §Left
-- [ ] **M** `//instancezone_clear` for an offline name prints `null`; `$boid`/`$tboid` are 0 (a player's boat not tracked) — round20-admin-world §Left
-- [ ] **M** Antharas: after an admin abort the stale 5-minute wave beat can double the waves of a fight restarted inside that window (scheduler has no cancel) — round21-admin-bosses-events-quests §Left
+- [ ] **M** `//instancezone_clear` for an offline name prints `null` — round20-admin-world §Left
 - [ ] **M** `//cw_add` to a rider whose dismount is refused grants nothing (Java drops the weapon at the target's feet); `//cw_reload` does not restore weapon state from the DB; FightCalculator answers `INVALID_TARGET` on a door; `//quest_info` lists listener types in a fixed order with no Timers rows — round21-admin-bosses-events-quests §Left
-- [ ] **M** AdminClanHall `teleport` ignores the XML location heading (hall points carry none) — round21-admin-residences-clans §Left
 
 ## Data/datapack
 

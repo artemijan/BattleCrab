@@ -250,9 +250,12 @@ pub enum ScheduledTask {
     },
     /// `remove_players` — 15 min after the death cubes appear, the lair empties.
     ValakasRemovePlayers,
-    /// One of Antharas's five-minute minion waves.
+    /// One of Antharas's five-minute minion waves. `armed` is the tick the
+    /// chain was started on (`antharas::AntharasWaveChain`): a beat from an
+    /// aborted fight's chain no longer matches and does nothing.
     AntharasMinionWave {
         antharas_oid: i32,
+        armed: u64,
     },
     /// `SPAWN_ANTHARAS` — the Heart of Warding's wait window elapsed; the
     /// boss takes the platform and the fight starts (G23 slice 20).

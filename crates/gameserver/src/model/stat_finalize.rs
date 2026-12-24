@@ -44,6 +44,18 @@ pub(crate) fn finalize(mods: &StatModifiers, stat: Stat, base: f64) -> f64 {
     base * mul + add
 }
 
+/// A finalizer's `validateValue(value, min, max)` behind Java's
+/// `CreatureStat.getValue` fixed-value short-circuit: a fixed value
+/// (`//setparam`, `//gmspeed`) never reaches the finalizer, so it comes back
+/// as set, unclamped.
+pub(crate) fn validate(mods: &StatModifiers, stat: Stat, value: f64, min: f64, max: f64) -> f64 {
+    if mods.fixed.contains_key(&stat) {
+        value
+    } else {
+        value.clamp(min, max)
+    }
+}
+
 /// `P/MDefenseFinalizer.defaultValue`: `mul` floors at 0.5, and the result is
 /// floored at `base × 0.2` (the class template's naked defense × 0.2) so a
 /// heavy defense debuff can't drop below a fifth of the naked value.

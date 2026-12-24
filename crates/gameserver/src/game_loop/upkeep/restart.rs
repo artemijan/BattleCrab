@@ -158,7 +158,10 @@ pub(crate) fn send_login_notice(world: &World, client_id: u32) {
         &format!("Next restart is scheduled at {when}."),
         None,
     );
-    crate::game_loop::helpers::send_to_client(world, client_id, say);
+    crate::game_loop::helpers::send_to_client(world, client_id, say.clone());
+    if let Some(oid) = world.player_oid(client_id) {
+        crate::game_loop::social::chat::mirror_say(world, oid, &say);
+    }
 }
 
 /// `Calendar.DAY_OF_WEEK` for an epoch-millis instant: Sunday = 1 … Saturday

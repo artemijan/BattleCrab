@@ -722,6 +722,9 @@ pub struct World {
     /// rather than at random and so reads as a broken build.
     #[cfg(test)]
     pub forced_now_millis: Option<i64>,
+    /// Java `World.MAX_CONNECTED_COUNT`: the peak player count since boot,
+    /// sampled once a second (`admin::gm_util::sample_max_connected`).
+    pub max_connected: usize,
 }
 
 impl World {
@@ -880,6 +883,7 @@ impl World {
             forced_rolls: std::cell::RefCell::new(std::collections::VecDeque::new()),
             #[cfg(test)]
             forced_now_millis: None,
+            max_connected: 0,
         }
     }
 

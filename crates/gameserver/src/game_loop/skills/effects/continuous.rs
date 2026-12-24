@@ -386,7 +386,16 @@ pub(crate) fn apply_continuous_effects(
     // resist roll is: Java compares `target != attacker`.
     if skill.is_debuff
         && caster_oid != target_oid
-        && crate::game_loop::abnormal::is_debuff_blocked(world, target_oid)
+        && (crate::game_loop::abnormal::is_debuff_blocked(world, target_oid)
+            // `EffectList.add`'s same test: a GM (a player — `isGM()` is
+            // player-only) whose access level may not give damage
+            // (`canGiveDamage`) lands no debuff either.
+            || world
+                .objects
+                .get_component::<crate::model::Player>(&caster_oid)
+                .is_some_and(|p| {
+                    p.is_gm(&world.data) && !p.access_level_def(&world.data).give_damage
+                }))
     {
         return false;
     }

@@ -42,10 +42,13 @@ pub(super) fn admin_kick(world: &mut World, client_id: u32, args: &[&str]) {
     );
 }
 
-/// `AdminKick`'s `//kick_non_gm` — log out every non-GM player.
+/// `AdminKick`'s `//kick_non_gm` — log out every non-GM player in
+/// `World.getPlayers()`, offline shops included (`storeMe` + `deleteMe`; the
+/// shop's rows stay, as Java leaves `OfflineTraderTable` alone here).
 pub(super) fn admin_kick_non_gm(world: &mut World, client_id: u32) {
     let targets: Vec<i32> = world
         .in_game_player_oids()
+        .chain(world.offline_traders.keys().copied())
         .filter(|oid| {
             !world
                 .objects
@@ -55,7 +58,11 @@ pub(super) fn admin_kick_non_gm(world: &mut World, client_id: u32) {
         .collect();
     let n = targets.len();
     for oid in targets {
-        disconnect_player(world, oid);
+        if world.offline_traders.remove(&oid).is_some() {
+            crate::game_loop::net::store_and_remove_player(world, oid);
+        } else {
+            disconnect_player(world, oid);
+        }
     }
     send_message(world, client_id, &format!("Kicked {n} players."));
 }
@@ -98,6 +105,7 @@ pub(super) fn admin_gmchat(world: &mut World, object_id: i32, full: &str, menu: 
                 .is_some_and(|p| p.is_gm(&world.data))
         {
             cs.send(say.clone());
+            crate::game_loop::social::chat::mirror_say(world, s.player_object_id(), &say);
         }
     }
 }
@@ -493,8 +501,10 @@ pub(super) fn admin_punishment_add(world: &mut World, client_id: u32, object_id:
         send_message(world, client_id, "Please fill all the fields!");
         return;
     }
-    // Java also doubles every `$` here, a guard for its regex-based html
-    // replace; the port's replace is literal, so the reason is kept as typed.
+    // Java also escapes every `$` here (`\$`), a guard for its regex-based
+    // html replace — which escapes it again and then throws "Illegal group
+    // reference" on the stray backslash. J, fixed: the port's replace is
+    // literal, so the reason keeps its `$` as typed.
     let reason = tokens[5..]
         .join(" ")
         .replace("\r\n", "<br1>")
@@ -531,7 +541,7 @@ pub(super) fn admin_punishment_add(world: &mut World, client_id: u32, object_id:
             key
         }
         PunishmentAffect::Ip => {
-            if let Err(reason) = check_ban_ip(name) {
+            if let Err(reason) = check_ban_ip(&world.cfg.game_server_hosts, name) {
                 send_message(world, client_id, "You've entered an incorrect IP address!");
                 send_message(world, client_id, &reason);
                 return;
@@ -574,19 +584,29 @@ pub(super) fn admin_punishment_add(world: &mut World, client_id: u32, object_id:
 /// Java's IP-affect guard: the key must parse as an address, and may be
 /// neither a loopback nor one of the game server's own hosts. `Err` carries
 /// the exception message Java prints after "You've entered an incorrect IP
-/// address!". (Java's `InetAddress.getByName` would also resolve a host
-/// name; the port takes literal addresses only.)
-fn check_ban_ip(key: &str) -> Result<(), String> {
-    let addr: std::net::IpAddr = key
-        .parse()
-        .map_err(|_| format!("{key}: Name or service not known"))?;
+/// address!". `InetAddress.getByName` also resolves a host name: a literal
+/// address parses without a lookup; anything else goes to the resolver,
+/// blocking the game thread for the lookup as Java blocks its handler (a GM
+/// command, rare). The key stays as typed either way.
+fn check_ban_ip(game_server_hosts: &[String], key: &str) -> Result<(), String> {
+    let addr: std::net::IpAddr = match key.parse() {
+        Ok(addr) => addr,
+        Err(_) => {
+            use std::net::ToSocketAddrs;
+            (key, 0)
+                .to_socket_addrs()
+                .ok()
+                .and_then(|mut addrs| addrs.next())
+                .map(|a| a.ip())
+                .ok_or_else(|| format!("{key}: Name or service not known"))?
+        }
+    };
     if addr.is_loopback() {
         return Err("You cannot ban any local address!".to_string());
     }
-    // Java also refuses the addresses of `IPConfigData.getHosts()` ("You
-    // cannot ban your gameserver's address!"); the game thread does not hold
-    // ipconfig's host list (only the login link does), so that check is not
-    // made here (round 18 audit Left).
+    if game_server_hosts.contains(&addr.to_string()) {
+        return Err("You cannot ban your gameserver's address!".to_string());
+    }
     Ok(())
 }
 
