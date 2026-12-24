@@ -137,7 +137,15 @@ pub(crate) fn until_close(now: i64) -> i64 {
 fn open_registration(world: &mut World) {
     world.events.krateis.registering = true;
     world.events.krateis.clock += 1;
-    let left = until_close(commons::util::now_millis());
+    #[cfg(test)]
+    let now = world
+        .events
+        .krateis
+        .now_ms
+        .unwrap_or_else(commons::util::now_millis);
+    #[cfg(not(test))]
+    let now = commons::util::now_millis();
+    let left = until_close(now);
     shout(
         world,
         YOU_HAVE_S1_MINUTES_TO_REGISTER,
