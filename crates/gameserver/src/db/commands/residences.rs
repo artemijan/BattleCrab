@@ -316,6 +316,41 @@ pub(super) async fn delete_fort_function(db: &DatabaseConnection, fort_id: i32, 
     );
 }
 
+/// `CastleFunction.dbSave`: Java's `REPLACE INTO castle_functions`, the old
+/// row out and the new one in.
+pub(super) async fn save_castle_function(
+    db: &DatabaseConnection,
+    castle_id: i32,
+    func_type: i32,
+    func: crate::model::castle::CastleFunc,
+) {
+    delete_castle_function(db, castle_id, func_type).await;
+    warn_err(
+        entity::castle_functions::Entity::insert(entity::castle_functions::ActiveModel {
+            castle_id: Set(castle_id),
+            r#type: Set(func_type),
+            lvl: Set(func.level),
+            lease: Set(func.lease as i32),
+            rate: Set(func.rate_ms),
+            end_time: Set(func.end_time),
+        })
+        .exec(db)
+        .await,
+    );
+}
+
+pub(super) async fn delete_castle_function(
+    db: &DatabaseConnection,
+    castle_id: i32,
+    func_type: i32,
+) {
+    warn_err(
+        entity::castle_functions::Entity::delete_by_id((castle_id, func_type))
+            .exec(db)
+            .await,
+    );
+}
+
 pub(super) async fn save_fort_siege_clan(db: &DatabaseConnection, fort_id: i32, clan_id: i32) {
     use entity::fortsiege_clans::Column;
     warn_err(

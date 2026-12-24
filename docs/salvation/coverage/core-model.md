@@ -157,7 +157,7 @@ folded into one row that names every file. Paths are relative to `model/`.
 | `actor/Playable.java` | 338 | partial | game_loop/combat/pvp.rs | audited, round 9 (parity-audit-2026-12-23-round9-hp-npc §6: doDie; isPlayable in the damage path §1.1). Not reached: checkIfPvP and the rest past doDie |
 | `actor/Player.java` | 15366 | partial | model/mod.rs, game_loop/character/, game_loop/combat/death/, game_loop/items/equip.rs, game_loop/combat/pvp.rs | lines 1-8000 audited, round 10; lines 8000-end audited, round 11. Lines 1-4000 (parity-audit-2026-12-23-round10-player-a): getRelation, PvP flag, setReputation, recommendations, fame/raid points/clan contribution, refreshOverloaded, refreshExpertisePenalty, useEquippableItem, isSiegeFriend, processScriptEvent, quest-state storage, adena and the addItem/destroyItem family. Lines 4000-8000 (parity-audit-2026-12-23-round10-player-b): pickup, setTarget, CharInfo/reputation relation cache, trade callbacks, mount, restore/store; left: party-window hysteresis, Olympiad fighter lastLoc, restore Z through geodata, disarm combat-flag/abortAttack. Earlier slices: sitDown/standUp, death and karma/PK/PvP, reviveRequest, setPlayerClass, setActiveClass/subclass add, rewardSkills/removeSkill, setHero, private-store paths, enchant gates (parity-audit-2026-12-22 §A–F, parity-audit-2026-12-22-round2 §1, parity-audit-2026-12-23-round3 heroes, parity-audit-2026-12-23-round4-fishing §7). Lines 12000-end and deleteMe (parity-audit-2026-12-23-round11-player-d): deleteMe (snoop unlink, ExPledgeCount), getSkillList (alchemy, transform filter), sendInfo store title and transform CharInfo, startFameTask gates, fall damage vs teleport protection, souls/charges, Shilen's Breath, bookmarks, faction, monster book; left: mount feeding, silence-mode exclusion, Olympiad damage tally. Lines 8000-12000 (parity-audit-2026-12-23-round11-player-c): isAutoAttackable, useMagic's gates and reuse line, canDuel, observer mode, setMount's strider skill, onTeleported's movie, setHiding/onPlayerEnter GM lines, sendSkillList's flags; left: restoreEffects, the HTML action cache, getAttachedSkill/double cast. Not compared: in 1-4000, findFistsWeaponItem, regiveTemporarySkills, giveAvailableSkills, the recipe book, transferItem, getRace's PLAYER_RACE variable |
 | `actor/Summon.java` | 1203 | audited | game_loop/servitor/mod.rs, game_loop/combat/damage_message.rs, game_loop/space/visibility.rs | parity-audit-2026-12-22-round2 pets §1–2, §5; parity-audit-2026-12-24-round14-summons-pets §1–2 (summon type byte, sendInfo to the owner, onTeleported's status, isInvul, isAutoAttackable, damage messages, doDie). Left: setImmobilized's follow memory, SummonInfo's water/fly/transform blocks |
-| `actor/Tower.java` | 78 | ported, not audited | game_loop/siege/battlefield.rs |  |
+| `actor/Tower.java` | 78 | audited, round 16 | game_loop/siege/battlefield.rs | parity-audit-2026-12-24-round16-castles-forts §3.1–3.2 (isAutoAttackable, onAction) |
 | `actor/Vehicle.java` | 516 | ported, not audited | game_loop/space/boats.rs, game_loop/space/airships.rs |  |
 
 ### `actor/appearance`
@@ -279,7 +279,7 @@ folded into one row that names every file. Paths are relative to `model/`.
 | Java path | lines | status | port location | audit ref / note |
 |---|---:|---|---|---|
 | `actor/instance/AirShip.java` | 189 | ported, not audited | game_loop/space/airships.rs |  |
-| `actor/instance/Artefact.java` | 94 | ported, not audited | game_loop/combat/target.rs |  |
+| `actor/instance/Artefact.java` | 94 | audited, round 16 | game_loop/combat/target.rs | parity-audit-2026-12-24-round16-castles-forts §3.3 |
 | `actor/instance/Block.java` | 168 | ported, not audited | game_loop/events/block_checker.rs |  |
 | `actor/instance/Boat.java` | 99 | ported, not audited | game_loop/space/boats.rs |  |
 | `actor/instance/BroadcastingTower.java` | 66 | ported, not audited | game_loop/space/observation.rs |  |
@@ -288,9 +288,9 @@ folded into one row that names every file. Paths are relative to `model/`.
 | `actor/instance/ControlTower.java` | 100 | audited | game_loop/siege/battlefield.rs | parity-audit-2026-12-23-round3 §4.2 and Compared (tower count, doDie) |
 | `actor/instance/ControllableAirShip.java` | 349 | ported, not audited | game_loop/space/clan_airships.rs |  |
 | `actor/instance/Decoy.java` | 288 | audited | game_loop/npc/decoy.rs, game_loop/skills/effects/summoning.rs | parity-audit-2026-12-23-round13-skill-objects §3 (was spawned as a plain NPC; now the decoy with its skill/hate tasks, life, CharInfo, isAutoAttackable) |
-| `actor/instance/Defender.java` | 243 | ported, not audited | game_loop/siege/ (guards) | parity-audit-2026-12-23-round3 compared guard spawning, not Defender's AI hooks |
+| `actor/instance/Defender.java` | 243 | audited, round 16 | game_loop/siege/ (guards) | parity-audit-2026-12-24-round16-castles-forts §4 (addDamage, isAutoAttackable, hasRandomAnimation). Left: returnHome, useMagic, addDamageHate skip, onAction height (siege guard AI) |
 | `actor/instance/Door.java` | 727 | ported, not audited | game_loop/npc/doors.rs |  |
-| `actor/instance/Doorman.java` | 172 | ported, not audited | game_loop/fort/console.rs |  |
+| `actor/instance/Doorman.java` | 172 | audited, round 16 | game_loop/fort/console.rs | parity-audit-2026-12-24-round16-castles-forts §7. Left: isAutoAttackable for a monster (never asked) |
 | `actor/instance/Doppelganger.java` | 260 | audited | game_loop/npc/doppelganger.rs | parity-audit-2026-12-23-round13-skill-objects §3. Left: pvp flag and team copied at spawn, the 3-arg reduceCurrentHp message |
 | `actor/instance/EffectPoint.java` | 158 | audited | game_loop/skills/effect_point.rs | parity-audit-2026-12-23-round13-skill-objects §2 (onAction/onActionShift ActionFailed) |
 | `actor/instance/EventMonster.java` | 62 | audited, round 13 | game_loop/npc/mod.rs | parity-audit-2026-12-23-round13-npc-world §6 |
@@ -300,9 +300,9 @@ folded into one row that names every file. Paths are relative to `model/`.
 | `actor/instance/FlameTower.java` | 83 | audited | game_loop/siege/battlefield.rs | parity-audit-2026-12-23-round3 §4.5 |
 | `actor/instance/FlyTerrainObject.java` | 56 | audited, round 13 | game_loop/npc/mod.rs | parity-audit-2026-12-23-round13-npc-world §6 |
 | `actor/instance/Folk.java` | 122 | audited | game_loop/skills/acquire.rs | parity-audit-2026-12-22-round2 §1.4 and Compared (showSkillList) |
-| `actor/instance/FortCommander.java` | 189 | ported, not audited | game_loop/fort/npcs.rs | parity-audit-2026-12-23-round3 Not reached |
-| `actor/instance/FortDoorman.java` | 97 | ported, not audited | game_loop/fort/console.rs |  |
-| `actor/instance/FortLogistics.java` | 242 | ported, not audited | game_loop/fort/console.rs |  |
+| `actor/instance/FortCommander.java` | 189 | audited, round 16 | game_loop/fort/npcs.rs | parity-audit-2026-12-24-round16-castles-forts §4–5 (shouts, killedCommander, isAutoAttackable). Left: returnHome (AI) |
+| `actor/instance/FortDoorman.java` | 97 | audited, round 16 | game_loop/fort/console.rs | parity-audit-2026-12-24-round16-castles-forts §7 |
+| `actor/instance/FortLogistics.java` | 242 | audited, round 16 | game_loop/fort/console.rs | parity-audit-2026-12-24-round16-castles-forts §7, §4.3 |
 | `actor/instance/FortManager.java` | 1059 | ported, not audited | game_loop/fort/console.rs |  |
 | `actor/instance/FriendlyMob.java` | 56 | audited, round 13 | game_loop/npc/mod.rs | parity-audit-2026-12-23-round13-npc-world §6; left: no AI |
 | `actor/instance/FriendlyNpc.java` | 176 | audited, round 13 | game_loop/npc/mod.rs | parity-audit-2026-12-23-round13-npc-world §6 |
@@ -319,7 +319,7 @@ folded into one row that names every file. Paths are relative to `model/`.
 | `actor/instance/SchemeBuffer.java` | 884 | ported, not audited | data/scheme_buffer.rs | custom NPC 50008 (dist/custom) |
 | `actor/instance/Servitor.java` | 619 | audited | game_loop/servitor/restore.rs, game_loop/servitor/lifetime.rs | parity-audit-2026-12-22-round2 pets §4; parity-audit-2026-12-24-round14-summons-pets §5 |
 | `actor/instance/Shuttle.java` | 152 | ported, not audited | game_loop/space/shuttles.rs |  |
-| `actor/instance/SiegeFlag.java` | 196 | partial | game_loop/siege/battlefield.rs | parity-audit-2026-12-23-round3 §5.2 (title, reduceCurrentHp warning) |
+| `actor/instance/SiegeFlag.java` | 196 | audited, round 16 | game_loop/siege/battlefield.rs | parity-audit-2026-12-23-round3 §5.2; parity-audit-2026-12-24-round16-castles-forts §8. Left: onAction's 100 height limit |
 | `actor/instance/StaticObject.java` | 208 | ported, not audited | model/static_object.rs |  |
 | `actor/instance/TamedBeast.java` | 604 | audited | game_loop/servitor/tamed_beast.rs, game_loop/combat/target.rs | parity-audit-2026-12-24-round14-summons-pets §6 (only the Freya form exists on Salvation). Left: the non-Freya buff/heal/duration branches (nothing spawns them) |
 | `actor/instance/Teleporter.java` | 251 | audited | game_loop/npc/teleporter.rs | parity-audit-2026-12-22 §C Gatekeepers + parity-checked (routing, fees, noble gate, quest recommendations) |
@@ -412,7 +412,7 @@ folded into one row that names every file. Paths are relative to `model/`.
 | Java path | lines | status | port location | audit ref / note |
 |---|---:|---|---|---|
 | `actor/tasks/player/DismountTask.java` | 42 | ported, round 7 | game_loop/admin/mounts.rs (`handle_no_landing_dismount`) | `NoLandingDismount` task, cancelled by leaving the zone; tests `a_wyvern_rider_in_a_no_landing_zone_is_warned_then_dismounted`, `leaving_a_no_landing_zone_cancels_the_dismount` |
-| `actor/tasks/player/FameTask.java` | 59 | ported, not audited | game_loop/siege/mod.rs |  |
+| `actor/tasks/player/FameTask.java` | 59 | audited, round 16 | game_loop/siege/mod.rs | parity-audit-2026-12-24-round16-castles-forts §8. Left: UserInfo also to onlookers |
 | `actor/tasks/player/FlyMoveStartTask.java` | 57 | ported, not audited | game_loop/space/sayune.rs |  |
 | `actor/tasks/player/HennaDurationTask.java` | 47 | audited | game_loop/character/henna.rs | parity-audit-2026-12-22-round2 status (timed dye comes off online) |
 | `actor/tasks/player/IllegalPlayerActionTask.java` | 119 | ported, not audited | game_loop/moderation/punishment.rs |  |
@@ -1056,26 +1056,26 @@ folded into one row that names every file. Paths are relative to `model/`.
 
 | Java path | lines | status | port location | audit ref / note |
 |---|---:|---|---|---|
-| `siege/Castle.java` | 1296 | partial | game_loop/siege/ | parity-audit-2026-12-23-round3 §3 (setOwner, updateClansReputation, removeUpgrade, setTrapUpgrade, updateOwnerInDB). Not compared: taxes/treasury, functions, door upgrades, ticket/side logic, castle skills |
+| `siege/Castle.java` | 1296 | audited, round 16 | game_loop/siege/ | parity-audit-2026-12-23-round3 §3; parity-audit-2026-12-24-round16-castles-forts §1–2 (side skills, taxes/treasury, functions persisted, door upgrades). Left: removeOwner via Clan, door max HP in packets (Door batch) |
 | `siege/CastleSide.java` | 27 | n/a | game_loop/siege/treasury.rs | data holder / enum / interface |
 | `siege/CastleSpawnHolder.java` | 45 | n/a | data/castle_siege_guards.rs | data holder / enum / interface |
 | `siege/CombatFlag.java` | 126 | audited | model/fort.rs | parity-audit-2026-12-23-round3 Compared (pickup/drop) |
-| `siege/Fort.java` | 1296 | partial | model/fort.rs, game_loop/fort/ | parity-audit-2026-12-23-round3 Compared (setOwner). Not reached: functions, supply, FortUpdater, doors |
-| `siege/FortSiege.java` | 1352 | partial | game_loop/fort/mod.rs | parity-audit-2026-12-23-round3 Compared (register, countdown, start/end, combat flags). Not reached: commanders, barracks, killedCommander |
+| `siege/Fort.java` | 1296 | audited, round 16 | model/fort.rs, game_loop/fort/ | parity-audit-2026-12-23-round3; parity-audit-2026-12-24-round16-castles-forts §6 |
+| `siege/FortSiege.java` | 1352 | audited, round 16 | game_loop/fort/mod.rs | parity-audit-2026-12-23-round3; parity-audit-2026-12-24-round16-castles-forts §5 (commanders, barracks, guards) |
 | `siege/FortSpawnHolder.java` | 57 | n/a |  | data holder / enum / interface |
 | `siege/FortTeleportWhoType.java` | 28 | n/a |  | data holder / enum / interface |
-| `siege/FortUpdater.java` | 108 | ported, not audited | game_loop/fort/owner.rs | parity-audit-2026-12-23-round3 Not reached |
+| `siege/FortUpdater.java` | 108 | audited, round 16 | game_loop/fort/owner.rs | parity-audit-2026-12-24-round16-castles-forts §6 |
 | `siege/FortUpdaterType.java` | 27 | n/a | game_loop/fort/owner.rs | data holder / enum / interface |
 | `siege/Siegable.java` | 66 | n/a |  | data holder / enum / interface |
 | `siege/Siege.java` | 1808 | audited | game_loop/siege/ | parity-audit-2026-12-23-round3 §1–5 and Compared (lifecycle, schedule, registration, engraving, guards, HQ) |
-| `siege/SiegeClan.java` | 89 | ported, not audited | model/siege.rs |  |
+| `siege/SiegeClan.java` | 89 | audited, round 16 | model/siege.rs | parity-audit-2026-12-24-round16-castles-forts §8 |
 | `siege/SiegeClanType.java` | 28 | n/a | model/siege.rs | data holder / enum / interface |
 | `siege/SiegeGuardHolder.java` | 70 | n/a | data/castle_siege_guards.rs | data holder / enum / interface |
 | `siege/SiegeGuardType.java` | 30 | n/a |  | data holder / enum / interface |
 | `siege/SiegeScheduleDate.java` | 60 | n/a | game_loop/siege/schedule.rs | data holder / enum / interface |
 | `siege/SiegeTeleportWhoType.java` | 29 | n/a |  | data holder / enum / interface |
 | `siege/TaxType.java` | 26 | n/a | game_loop/siege/treasury.rs | data holder / enum / interface |
-| `siege/TowerSpawn.java` | 74 | ported, not audited | data/siege_data.rs |  |
+| `siege/TowerSpawn.java` | 74 | audited, round 16 | data/siege_data.rs | parity-audit-2026-12-24-round16-castles-forts §3.3 |
 
 ### `siege/manor`
 

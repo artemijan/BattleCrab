@@ -163,7 +163,9 @@ fn start_updater(world: &mut World, fort_id: i32, first_ms: i64, own_time_ms: i6
 }
 
 /// `Fort.load`'s updaters, in step with when the fortress was taken. One kept
-/// too long goes back to the rebels after a minute.
+/// too long goes back to the rebels after a minute, with no periodic update
+/// before that (Java schedules the `MAX_OWN_TIME` check alone; the port also
+/// ran the update, which could add a Blood Oath in that minute).
 pub(super) fn resume_updater(world: &mut World, fort_id: i32) {
     let Some(since) = world.forts.get(&fort_id).map(|f| f.last_owned_time) else {
         return;
@@ -171,12 +173,22 @@ pub(super) fn resume_updater(world: &mut World, fort_id: i32) {
     let frequency = update_ms(world);
     let owned = (now_millis() - since).max(0);
     let limit = i64::from(world.cfg.feature.fortress_max_own_hours) * HOUR_MS;
-    let own_time_ms = if limit > 0 && owned >= limit {
-        super::MINUTE_MS
-    } else {
-        HOUR_MS
-    };
-    start_updater(world, fort_id, frequency - owned % frequency, own_time_ms);
+    if limit > 0 && owned >= limit {
+        let Some(fort) = world.forts.get_mut(&fort_id) else {
+            return;
+        };
+        let seq = fort.arm();
+        fort.owner_task = Some(seq);
+        fort.next_update_tick = 0;
+        schedule(
+            world,
+            fort_id,
+            super::MINUTE_MS,
+            FortTimer::MaxOwnTime { seq },
+        );
+        return;
+    }
+    start_updater(world, fort_id, frequency - owned % frequency, HOUR_MS);
 }
 
 /// `FortUpdaterType.PERIODIC_UPDATE`.

@@ -272,9 +272,49 @@ pub(crate) fn castle_function(world: &World, castle_id: i32, func_type: i32) -> 
     world.castle_functions.get(&(castle_id, func_type)).copied()
 }
 
-/// Java `Castle.removeFunction`.
+/// Java `Castle.removeFunction`: gone from the castle and from
+/// `castle_functions`.
 pub(crate) fn remove_castle_function(world: &mut World, castle_id: i32, func_type: i32) {
-    world.castle_functions.remove(&(castle_id, func_type));
+    if world
+        .castle_functions
+        .remove(&(castle_id, func_type))
+        .is_some()
+    {
+        let _ = world.db.send(DbCommand::DeleteCastleFunction {
+            castle_id,
+            func_type,
+        });
+    }
+}
+
+/// The function in memory and `CastleFunction.dbSave`. Java wrote the row
+/// and read it back at boot; the port kept castle functions in memory only,
+/// so a restart cleared every rented one.
+fn put_castle_function(world: &mut World, castle_id: i32, func_type: i32, func: CastleFunc) {
+    world.castle_functions.insert((castle_id, func_type), func);
+    let _ = world.db.send(DbCommand::SaveCastleFunction {
+        castle_id,
+        func_type,
+        func,
+    });
+}
+
+/// `Castle.loadFunctions` with each function's `initializeTask`: the period
+/// runs on, and one already over is paid for (or lost) at once.
+pub(crate) fn resume_castle_functions(world: &mut World, functions: Vec<(i32, i32, CastleFunc)>) {
+    let now = commons::util::now_millis();
+    for (castle_id, func_type, func) in functions {
+        world.castle_functions.insert((castle_id, func_type), func);
+        world.scheduler.schedule(
+            world.tick + crate::scheduler::ms_to_ticks((func.end_time - now).max(0)) + 1,
+            ScheduledTask::CastleFunctionRenew {
+                castle_id,
+                func_type,
+                charge_warehouse: true,
+                due: func.end_time,
+            },
+        );
+    }
 }
 
 /// Java `Castle.updateFunctions`' bookkeeping half (the caller has already
@@ -298,54 +338,42 @@ pub(crate) fn update_castle_function(
     }
     let existing = castle_function(world, castle_id, func_type);
     match existing {
-        // Fresh purchase, or a raise to a costlier level: (re)start the cycle.
-        None => {
-            world.castle_functions.insert(
-                (castle_id, func_type),
-                CastleFunc {
-                    level,
-                    lease,
-                    rate_ms,
-                    end_time: 0,
-                },
-            );
-            world.scheduler.schedule(
-                world.tick + 1,
-                ScheduledTask::CastleFunctionRenew {
-                    castle_id,
-                    func_type,
-                    charge_warehouse: false,
-                },
-            );
-        }
-        Some(old) if lease > old.lease => {
-            world.castle_functions.insert(
-                (castle_id, func_type),
-                CastleFunc {
-                    level,
-                    lease,
-                    rate_ms,
-                    end_time: -1,
-                },
-            );
-            world.scheduler.schedule(
-                world.tick + 1,
-                ScheduledTask::CastleFunctionRenew {
-                    castle_id,
-                    func_type,
-                    charge_warehouse: false,
-                },
-            );
-        }
         // A cheaper/equal change rides the already-paid period.
-        Some(old) => {
-            world.castle_functions.insert(
-                (castle_id, func_type),
+        Some(old) if lease <= old.lease => {
+            put_castle_function(
+                world,
+                castle_id,
+                func_type,
                 CastleFunc {
                     level,
                     lease,
                     rate_ms: old.rate_ms,
                     end_time: old.end_time,
+                },
+            );
+        }
+        // Fresh purchase (`endDate` 0), or a raise to a costlier level
+        // (`endDate` -1): (re)start the cycle.
+        _ => {
+            let end_time = if existing.is_some() { -1 } else { 0 };
+            put_castle_function(
+                world,
+                castle_id,
+                func_type,
+                CastleFunc {
+                    level,
+                    lease,
+                    rate_ms,
+                    end_time,
+                },
+            );
+            world.scheduler.schedule(
+                world.tick + 1,
+                ScheduledTask::CastleFunctionRenew {
+                    castle_id,
+                    func_type,
+                    charge_warehouse: false,
+                    due: end_time,
                 },
             );
         }
@@ -361,8 +389,10 @@ pub(crate) fn handle_function_renew(
     castle_id: i32,
     func_type: i32,
     charge_warehouse: bool,
+    due: i64,
 ) {
-    let Some(func) = castle_function(world, castle_id, func_type) else {
+    let Some(func) = castle_function(world, castle_id, func_type).filter(|f| f.end_time == due)
+    else {
         return;
     };
     let Some(owner_id) = crate::game_loop::siege::owner_clan_id_opt(world, castle_id) else {
@@ -383,15 +413,18 @@ pub(crate) fn handle_function_renew(
         crate::game_loop::commerce::warehouse::persist_clan_warehouse(world, owner_id);
     }
     let rate = func.rate_ms;
-    if let Some(f) = world.castle_functions.get_mut(&(castle_id, func_type)) {
-        f.end_time = commons::util::now_millis() + rate;
-    }
+    let renewed = CastleFunc {
+        end_time: commons::util::now_millis() + rate,
+        ..func
+    };
+    put_castle_function(world, castle_id, func_type, renewed);
     world.scheduler.schedule(
         world.tick + crate::scheduler::ms_to_ticks(rate),
         ScheduledTask::CastleFunctionRenew {
             castle_id,
             func_type,
             charge_warehouse: true,
+            due: renewed.end_time,
         },
     );
 }
@@ -489,8 +522,8 @@ pub(crate) fn trap_upgrade_level(world: &World, castle_id: i32, tower_index: i32
 }
 
 /// Java `Castle.setTrapUpgrade`. The level is stored and reported by the
-/// chamberlain console; the flame tower's per-level damage-zone activation is
-/// part of the (unported) tower zone machinery, same as before this console.
+/// chamberlain console; the flame towers read it when they next spawn
+/// (`battlefield::spawn_towers`), as Java's `TowerSpawn.getUpgradeLevel` does.
 pub(crate) fn set_trap_upgrade(world: &mut World, castle_id: i32, tower_index: i32, level: i32) {
     crate::game_loop::upkeep::global_vars::set(
         world,

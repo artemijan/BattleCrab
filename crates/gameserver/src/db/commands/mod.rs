@@ -444,6 +444,15 @@ pub(crate) async fn run(
             DbCommand::DeleteFortFunction { fort_id, func_type } => {
                 residences::delete_fort_function(&db, fort_id, func_type).await
             }
+            DbCommand::SaveCastleFunction {
+                castle_id,
+                func_type,
+                func,
+            } => residences::save_castle_function(&db, castle_id, func_type, func).await,
+            DbCommand::DeleteCastleFunction {
+                castle_id,
+                func_type,
+            } => residences::delete_castle_function(&db, castle_id, func_type).await,
             DbCommand::SaveFortSiegeClan { fort_id, clan_id } => {
                 residences::save_fort_siege_clan(&db, fort_id, clan_id).await
             }

@@ -754,10 +754,41 @@ pub(crate) fn npc_receive_damage(
                 npc_oid,
                 region,
                 (pos.x, pos.y, pos.z),
+                Npc::is_guard,
             ));
         }
         for guard in guards {
             npc::minions::add_hate(world, guard, attacker_oid, 10.0);
+        }
+    }
+
+    // `Defender.addDamage`: after `super.addDamage`, every other `Defender`
+    // (a siege guard or a fortress commander) within 500 takes
+    // `addDamageHate(attacker, 0, 10)` — a struck siege guard brings the
+    // guards around it. `Defender.addDamageHate` ignores a `Defender`
+    // attacker. The port gave the struck guard its blow's hate only.
+    let is_defender = |world: &World, oid: i32| {
+        world
+            .objects
+            .get_component::<Npc>(&oid)
+            .is_some_and(|n| n.is_defender(world))
+    };
+    if attacker_oid != npc_oid && is_defender(world, npc_oid) && !is_defender(world, attacker_oid) {
+        let defenders = match (
+            crate::game_loop::space::position::region_cell_of(world, npc_oid),
+            crate::game_loop::space::position::maybe_position(world, npc_oid),
+        ) {
+            (Some(region), Some(pos)) => npc::ai::perception::guards_in_range(
+                world,
+                npc_oid,
+                region,
+                (pos.x, pos.y, pos.z),
+                Npc::is_defender,
+            ),
+            _ => Vec::new(),
+        };
+        for defender in defenders {
+            npc::minions::add_hate(world, defender, attacker_oid, 10.0);
         }
     }
 

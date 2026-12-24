@@ -138,7 +138,7 @@ pub(crate) fn is_auto_attackable(world: &World, attacker_oid: i32, target_oid: i
             || world
                 .objects
                 .has_component::<components::combat::AutoAttackableNpc>(&target_oid)))
-        || crate::game_loop::siege::attackable_siege_tower(world, target_oid)
+        || crate::game_loop::siege::attackable_siege_tower(world, target_oid, attacker_oid)
         || crate::game_loop::siege::attackable_siege_flag(world, target_oid)
         || crate::game_loop::siege::attackable_siege_guard(world, target_oid, attacker_oid)
 }
@@ -1279,6 +1279,32 @@ pub(crate) fn interact_with_npc(
         } else {
             helpers::send_action_failed(world, client_id);
         }
+        return;
+    }
+    // `Tower.onAction`: the second click attacks when the tower is open to
+    // the player, within 100 in height and in sight; a tower never talks.
+    if matches!(t.type_name.as_str(), "ControlTower" | "FlameTower") {
+        if let (Some(p), Some(n)) = (
+            maybe_position(world, object_id),
+            maybe_position(world, npc_object_id),
+        ) && (p.z - n.z).abs() < 100
+            && is_auto_attackable(world, object_id, npc_object_id)
+            && crate::game_loop::space::position::can_see_object(
+                world,
+                object_id,
+                &p,
+                npc_object_id,
+                &n,
+            )
+        {
+            crate::game_loop::combat::start_attack_intent(
+                world,
+                client_id,
+                object_id,
+                npc_object_id,
+            );
+        }
+        helpers::send_action_failed(world, client_id);
         return;
     }
     // `ArtefactClick`: no attack and no talk — out of reach the player walks

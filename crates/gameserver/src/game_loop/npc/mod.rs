@@ -698,8 +698,9 @@ fn build_npc_entity(
         friendly_ai: t.type_name == "FriendlyNpc",
         is_guard: t.is_guard(),
         is_defender: crate::model::npc::is_defender_type(&t.type_name),
-        // `Chest.hasRandomAnimation()` is false.
-        random_animation: t.random_animation && t.type_name != "Chest",
+        // `hasRandomAnimation()` is false for a chest, a siege guard, a
+        // fortress commander and the fortress logistics officer.
+        random_animation: t.random_animation && !crate::model::npc::never_animates(&t.type_name),
         attackable: t.attackable,
         // `Npc.onSpawn`: "Recharge shots".
         soulshot_amount: t.soul_shot,

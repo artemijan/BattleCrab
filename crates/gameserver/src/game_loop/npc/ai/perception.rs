@@ -297,7 +297,13 @@ pub(super) fn guard_aggro_scan(world: &mut World, npc_oid: i32, region: (i32, i3
     // Attackable`), so stealth and fake death hide a PK from them too.
     let mut players = players_in_range_los(world, region, nx, ny, nz, GUARD_AGGRO_RANGE);
     players.retain(|&pid| notices_target(world, npc_oid, pid));
-    let guards = guards_in_range(world, npc_oid, region, (nx, ny, nz));
+    let guards = guards_in_range(
+        world,
+        npc_oid,
+        region,
+        (nx, ny, nz),
+        crate::model::npc::Npc::is_guard,
+    );
     // `isAggressiveTowards`, for every player it is asked about: a guard
     // within 500 that is swinging at that player draws this one in with 10
     // hate (Java also `startFollow`s, which the attack it leads to replaces).
@@ -330,12 +336,15 @@ pub(super) fn guard_aggro_scan(world: &mut World, npc_oid: i32, region: (i32, i3
     }
 }
 
-/// The other living `Guard`s within the hardcoded 500 (3D) of (x,y,z).
+/// The other living NPCs of one kind (`Guard`s, or `Defender`s with
+/// [`crate::model::npc::Npc::is_defender`]) within the hardcoded 500 (3D) of
+/// (x,y,z).
 pub(crate) fn guards_in_range(
     world: &World,
     npc_oid: i32,
     region: (i32, i32),
     (nx, ny, nz): (i32, i32, i32),
+    kind: fn(&crate::model::npc::Npc, &World) -> bool,
 ) -> Vec<i32> {
     world
         .npcs_visible_from(region)
@@ -346,7 +355,7 @@ pub(crate) fn guards_in_range(
                 && world
                     .objects
                     .get_component::<crate::model::npc::Npc>(&other)
-                    .is_some_and(|n| n.is_guard(world))
+                    .is_some_and(|n| kind(n, world))
                 && world
                     .objects
                     .get_component::<Position>(&other)

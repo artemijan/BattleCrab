@@ -335,20 +335,53 @@ fn record_residential_skills(
             applied = true;
         }
     }
+    for id in castle_side_skills(world, member_oid, residence_id) {
+        changed |= apply_clan_skill_to_member(world, member_oid, id, 1);
+        applied = true;
+    }
     (applied, changed)
+}
+
+/// `CommonSkill.KNIGHT_OF_SPLENDOR`, `PROTECTION_OF_LIGHT`,
+/// `KNIGHT_OF_DARKNESS`, `PROTECTION_OF_DARKNESS`.
+const CASTLE_SIDE_SKILLS: [i32; 4] = [32117, 32119, 32120, 32122];
+
+/// `Castle.giveResidentialSkills`' own half: the side titles. The leader and
+/// an Elite member (`pledgeType` 100) get the knight title and the
+/// protection, everyone else the protection; a Dark castle gives the Darkness
+/// pair, any other side the Light one. Nothing for a fortress or a hall.
+fn castle_side_skills(world: &World, member_oid: i32, residence_id: i32) -> Vec<i32> {
+    let [splendor, light, darkness, dark_protection] = CASTLE_SIDE_SKILLS;
+    let Some(castle) = world.castle(residence_id) else {
+        return Vec::new();
+    };
+    let Some(p) = world.objects.get_component::<Player>(&member_oid) else {
+        return Vec::new();
+    };
+    let dark = castle.side == crate::model::castle::CastleSide::Dark;
+    let protection = if dark { dark_protection } else { light };
+    if p.clan_leader || p.pledge_type == 100 {
+        vec![if dark { darkness } else { splendor }, protection]
+    } else {
+        vec![protection]
+    }
 }
 
 /// Java `AbstractResidence.removeResidentialSkills(player)` — strip a residence's
 /// skills from a member (unconditionally, unlike the gated grant), reverting each
 /// passive buff the member actually holds.
 pub(crate) fn remove_residential_skills(world: &mut World, member_oid: i32, residence_id: i32) {
-    let ids: Vec<i32> = world
+    let mut ids: Vec<i32> = world
         .data
         .pledge_skill_trees
         .available_residential_skills(residence_id)
         .iter()
         .map(|l| l.skill_id)
         .collect();
+    // `Castle.removeResidentialSkills`: all four side titles, whatever the side.
+    if world.castle(residence_id).is_some() {
+        ids.extend(CASTLE_SIDE_SKILLS);
+    }
     let mut removed = false;
     for id in ids {
         let has = world

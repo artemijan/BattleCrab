@@ -828,7 +828,10 @@ pub(crate) fn apply_due_tasks(world: &mut World) {
                 castle_id,
                 func_type,
                 charge_warehouse,
-            } => treasury::handle_function_renew(world, castle_id, func_type, charge_warehouse),
+                due,
+            } => {
+                treasury::handle_function_renew(world, castle_id, func_type, charge_warehouse, due)
+            }
             ScheduledTask::CreatureSeeSweep => quests::handle_creature_see_sweep(world),
             ScheduledTask::IllegalActionPunish {
                 object_id,

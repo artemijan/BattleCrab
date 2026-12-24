@@ -284,9 +284,10 @@ pub(crate) fn handle_db_event(world: &mut World, event: DbEvent) {
                 }
             }
         }
-        DbEvent::CastlesLoaded { castles } => {
+        DbEvent::CastlesLoaded { castles, functions } => {
             info!("GameLoop: loaded {} castles.", castles.len());
             world.castles = castles;
+            crate::game_loop::siege::treasury::resume_castle_functions(world, functions);
             // Java's `Castle` constructor: `spawnSideNpcs()`.
             for castle_id in world.castles.iter().map(|c| c.id).collect::<Vec<_>>() {
                 crate::game_loop::siege::side::spawn_side_npcs(world, castle_id);

@@ -338,8 +338,15 @@ fn siege_control_tower_destruction_decrements_the_count() {
         "one control tower counted at spawn"
     );
     let tower = *world.sieges[&3].spawned_npcs.last().expect("tower spawned");
+    // `Tower.isAutoAttackable`: a player of a registered attacker clan.
+    let _rx = ingame_player(&mut world, 77, 0x1000_0077, 50, 0, 0);
+    world
+        .objects
+        .get_component_mut::<Player>(&0x1000_0077)
+        .unwrap()
+        .clan_id = SIEGE_FIXTURE_ATTACKER;
     assert!(
-        crate::game_loop::siege::attackable_siege_tower(&world, tower),
+        crate::game_loop::siege::attackable_siege_tower(&world, tower, 0x1000_0077),
         "attackable during the siege"
     );
 

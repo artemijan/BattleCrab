@@ -53,12 +53,16 @@ pub(super) fn spawn_castle_doors(world: &mut World, castle_id: i32, weak: bool) 
             None => continue,
         };
         if dead {
+            // `door.getMaxHp()`: the template's, times the castle's door
+            // upgrade (`DoorStat.getUpgradeHpRatio`). The port revived an
+            // upgraded gate at the plain maximum.
             let max_hp = world
                 .data
                 .door_data
                 .get(door_id)
                 .map(|t| t.hp_max)
-                .unwrap_or(1);
+                .unwrap_or(1)
+                * super::treasury::door_upgrade_ratio(world, door_id);
             if let Some(d) = world.objects.get_component_mut::<Door>(&oid) {
                 d.current_hp = if weak { (max_hp / 2).max(1) } else { max_hp };
             }
@@ -76,7 +80,8 @@ pub(crate) fn is_damaged(world: &World, door_oid: i32) -> bool {
         .get_component::<Door>(&door_oid)
         .is_some_and(|d| {
             let template = world.data.door_data.get(d.door_id);
-            template.is_some_and(|t| d.current_hp < t.hp_max)
+            let ratio = super::treasury::door_upgrade_ratio(world, d.door_id);
+            template.is_some_and(|t| d.current_hp < t.hp_max * ratio)
         })
 }
 
