@@ -866,6 +866,15 @@ fn on_teleported(world: &mut World, client_id: Option<u32>, object_id: i32) {
     {
         do_revive(world, object_id);
     }
+    // `spawnMe(getX(), getY(), getZ())` pulls a teleport point past a map
+    // edge back inside before the object is shown there.
+    if let Some((x, y, z)) = crate::game_loop::space::position::pos_of(world, object_id) {
+        let (px, py) = crate::world::pull_inside_world(x, y);
+        if (px, py) != (x, y) {
+            position::set_position(world, object_id, (px, py, z));
+            world.set_player_region(object_id, crate::world::region_of(px, py, z));
+        }
+    }
     // `spawnMe`-equivalent visibility exchange at the new position.
     if let Some(cid) = client_id {
         crate::game_loop::space::visibility::on_enter_world(world, cid, object_id);

@@ -227,6 +227,9 @@ impl Player {
     /// Max HP/MP/CP are recomputed (not read from the DB) so they display
     /// correctly; current HP/MP/CP come from the row, clamped to the max.
     pub fn from_char(data: &GameData, c: &CharData) -> PlayerData {
+        // `setXYZInvisible(x, y, z)` pulls a stored point past a map edge back
+        // inside; `setLastServerPosition(x, y, z)` keeps the stored one.
+        let (x, y) = crate::world::pull_inside_world(c.x, c.y);
         // Java `Player.setAccessLevel`, called from `restore`: `DefaultAccessLevel`
         // promotes a level-0 character. 0 on this dist, so it is the identity —
         // but every access-level read below has to see the promoted value, not
@@ -685,12 +688,12 @@ impl Player {
         PlayerData {
             player: p,
             position: Position {
-                x: c.x,
-                y: c.y,
+                x,
+                y,
                 z: c.z,
                 heading: c.heading,
             },
-            region: RegionCell(crate::world::region_of(c.x, c.y, c.z)),
+            region: RegionCell(crate::world::region_of(x, y, c.z)),
             vitals,
             player_vitals,
             base_stats,

@@ -399,6 +399,7 @@ mod round26_backlog_movement_tests;
 mod round26_backlog_skills_tests;
 mod round26_backlog_world_tests;
 mod round27_backlog_npc_combat_tests;
+mod round27_backlog_world_net_tests;
 mod round7_area_scripts_tests;
 mod rune_tests;
 mod sailren_tests;

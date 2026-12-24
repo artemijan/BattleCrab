@@ -33,8 +33,17 @@ pub(crate) fn send_door_info(world: &World, session: &ClientSession, door_oid: i
     let open = door_open_state(world, door_oid, door.door_id);
     let siege = door_siege(world, door_oid, t.show_hp);
     let max_hp = door_max_hp(world, door);
+    // `new StaticObjectInfo(this, player.isGM())`: a GM gets the targetable
+    // form (unlike `broadcastStatusUpdate`, the residence does not count here).
+    let gm = match session {
+        ClientSession::InGame(s) => world
+            .objects
+            .get_component::<crate::model::Player>(&s.player_object_id())
+            .is_some_and(|p| p.is_gm(&world.data)),
+        _ => false,
+    };
     session.send(server_packets::static_object_info_door(
-        door, t, max_hp, open, false, siege,
+        door, t, max_hp, open, gm, siege,
     ));
     session.send(server_packets::door_status_update(
         door, max_hp, open, siege,
