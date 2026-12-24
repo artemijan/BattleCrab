@@ -270,7 +270,6 @@ need an audit first. V items come first in each group.
 
 - [ ] **M** Q10338 Seize Your Destiny start condition still differs from Java (the dual-class part was fixed) — 2026-12-22 §Status (Q10338)
 - [ ] **M** Not compared beyond their `verdict.rs` call sites: the ON_OLYMPIAD_MATCH_RESULT/daily-mission listeners — 2026-12-23-round3 §Olympiad, Not reached
-- [ ] **M** Not audited: Q726 (fortress/castle dungeon) and Q833 Devil's Treasure (Mystic Tavern) — round5-quests-a §Not reached, round6-quests-c §Not reached
 - [ ] **M** Start-condition order: Java's conditions are an unordered ConcurrentHashMap key set; the port checks a fixed order (10391, 10392, 10394, 10395, 10460 and others) — round5-quests-b §Not reached, round6-quests-b §Not reached
 - [ ] **M** Not checked: world spawns of Kanilov, Poslof and Sakum (Q10360/10335) — round6-quests-b §Not reached
 - [ ] **M** Quest html page texts not compared, except where a page decides a flow — round6-quests-b §Not reached

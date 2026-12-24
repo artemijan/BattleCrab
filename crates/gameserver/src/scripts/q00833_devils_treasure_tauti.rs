@@ -120,10 +120,11 @@ impl QuestScript for Q00833DevilsTreasureTauti {
                     let counter = format!("killed_{monster}");
                     let killed = ctx.get_int(&counter) + 1;
                     ctx.set_var(&counter, killed.to_string());
+                    // Round 22: every counted kill plays the item sound, the
+                    // fifth as well (before the step's), as in Java.
+                    ctx.play_sound(quest_sounds::ITEMGET);
                     if killed >= OF_EACH {
                         ctx.set_cond(next, true);
-                    } else {
-                        ctx.play_sound(quest_sounds::ITEMGET);
                     }
                     ctx.send_npc_log_list();
                 }

@@ -120,11 +120,12 @@ impl QuestScript for Q00129PailakaDevilsLegacy {
             (SURVIVOR, _) if ctx.is_created() => "32498-01.htm",
             (SURVIVOR, 1) if ctx.is_started() => "32498-06.htm",
             (SURVIVOR, _) if ctx.is_started() => "32498-08.htm",
-            (SUPPORTER, 1) if ctx.is_started() => "32501-01.htm",
-            (SUPPORTER, 2) if ctx.is_started() => "32501-01.htm",
-            (SUPPORTER, _) if ctx.is_started() => "32501-04.htm",
-            (ADVENTURER1, _) if ctx.is_started() && ctx.has_summon() => "32508-07.htm",
-            (ADVENTURER1, _) if ctx.is_started() && (ctx.quest_items_count(SWORD) > 0) => {
+            // Round 22: the supporter and the first adventurer answer in any
+            // state, as in Java (a finished quest has no cond left).
+            (SUPPORTER, cond) if cond > 2 => "32501-04.htm",
+            (SUPPORTER, _) => "32501-01.htm",
+            (ADVENTURER1, _) if ctx.has_summon() => "32508-07.htm",
+            (ADVENTURER1, _) if ctx.quest_items_count(SWORD) > 0 => {
                 if ctx.quest_items_count(SCROLL_1) > 0 {
                     ctx.take_items(SWORD, -1);
                     ctx.take_items(SCROLL_1, -1);
@@ -134,7 +135,7 @@ impl QuestScript for Q00129PailakaDevilsLegacy {
                     "32508-02.htm"
                 }
             }
-            (ADVENTURER1, _) if ctx.is_started() && (ctx.quest_items_count(ENH_SWORD1) > 0) => {
+            (ADVENTURER1, _) if ctx.quest_items_count(ENH_SWORD1) > 0 => {
                 if ctx.quest_items_count(SCROLL_2) > 0 {
                     ctx.take_items(ENH_SWORD1, -1);
                     ctx.take_items(SCROLL_2, -1);
@@ -142,10 +143,8 @@ impl QuestScript for Q00129PailakaDevilsLegacy {
                 }
                 "32508-04.htm"
             }
-            (ADVENTURER1, _) if ctx.is_started() && (ctx.quest_items_count(ENH_SWORD2) > 0) => {
-                "32508-06.htm"
-            }
-            (ADVENTURER1, _) if ctx.is_started() => "32508-00.htm",
+            (ADVENTURER1, _) if ctx.quest_items_count(ENH_SWORD2) > 0 => "32508-06.htm",
+            (ADVENTURER1, _) => "32508-00.htm",
             (ADVENTURER2, _) if ctx.is_started() && ctx.has_summon() => "32511-02.htm",
             (ADVENTURER2, 4) if ctx.is_started() => {
                 let instance = ctx.npc_instance();

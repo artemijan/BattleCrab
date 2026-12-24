@@ -11,7 +11,8 @@
 //! draw buttons also never check that the game was paid for, so a player
 //! could play the real game for nothing, or the 800-adena practice game
 //! for nothing. The port keeps each player's game in their quest state and
-//! deals cards only in a game paid for. F176: the start button checks
+//! deals cards only in a game paid for; a streak runs over successive
+//! 50-bead deals until a loss or the prize button. F176: the start button checks
 //! nothing; the port checks Wilbert's level 50.
 
 use crate::game_loop::quests::{QuestCtx, QuestScript};
@@ -68,13 +69,15 @@ fn card(ctx: &QuestCtx, var: &str) -> Option<Card> {
     ctx.get_var(var)?.parse().ok().map(Card)
 }
 
-/// `getRandomCard`: one of the first eight cards that are neither drawn card.
+/// `getRandomCard`: any card that is neither drawn card. J, fixed: Java
+/// picks `getRandom(0, 7)` from what is left, so on Wilbert's first draw
+/// (nine left) the last of them was never dealt.
 fn random_card(ctx: &QuestCtx, player: Option<Card>, npc: Option<Card>) -> Card {
     let left: Vec<Card> = (0..10)
         .map(Card)
         .filter(|&c| Some(c) != player && Some(c) != npc)
         .collect();
-    left[ctx.roll(8) as usize]
+    left[ctx.roll(left.len() as i32) as usize]
 }
 
 /// `isWinner`.
@@ -198,10 +201,10 @@ fn play(ctx: &mut QuestCtx, player_turn: bool, practice: bool) -> String {
             &npc.map_or_else(|| "No such card".to_string(), Card::label),
         );
     if player_won {
+        // The deal is over; a real game's streak waits for the prize button
+        // or the next 50-bead deal.
         reset(ctx, false);
-        if practice {
-            ctx.unset(GAME);
-        }
+        ctx.unset(GAME);
     }
     if npc_won {
         reset(ctx, true);
@@ -266,7 +269,7 @@ impl QuestScript for Q00663SeductiveWhispers {
                     return Some("30846-13.html".to_string());
                 }
                 ctx.take_items(SPIRIT_BEAD, 1);
-                reset(ctx, true);
+                reset(ctx, false);
                 ctx.set_var(GAME, "practice".to_string());
             }
             "30846-15.html" if started => {
@@ -274,7 +277,11 @@ impl QuestScript for Q00663SeductiveWhispers {
                     return Some("30846-08.html".to_string());
                 }
                 ctx.take_items(SPIRIT_BEAD, 50);
-                reset(ctx, true);
+                // Round 22: the buy-in keeps the streak, as in Java: after a
+                // win, "play on" (`30846-19.html`) leads here, and the next
+                // win is the streak's second. The port wiped it, so no
+                // streak ever passed one win.
+                reset(ctx, false);
                 ctx.set_var(GAME, "real".to_string());
             }
             "30846-22.html" | "30846-16.html" => {
@@ -299,7 +306,7 @@ impl QuestScript for Q00663SeductiveWhispers {
                 ctx.set_var(NPC_CARD, drawn.0.to_string());
                 return Some(play(ctx, false, practice));
             }
-            "30846-20.html" if in_game("real") => {
+            "30846-20.html" => {
                 let wins = ctx.get_int(WIN_COUNT);
                 if wins > 0 {
                     give_rewards(ctx, wins);

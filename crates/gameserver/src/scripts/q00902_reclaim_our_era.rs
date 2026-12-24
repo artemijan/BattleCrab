@@ -94,17 +94,19 @@ impl QuestScript for Q00902ReclaimOurEra {
     }
 
     fn on_kill(&self, ctx: &mut QuestCtx) {
-        let (npc, npc_id) = (ctx.npc, ctx.npc_id);
+        let npc_id = ctx.npc_id;
         let Some(&(_, drop, route)) = BOSSES.iter().find(|(id, ..)| *id == npc_id) else {
             return;
         };
-        let range = f64::from(ctx.world.cfg.character.alt_party_range);
+        let range = ctx.world.cfg.character.alt_party_range;
         for member in ctx.players_for_each(true, false) {
             ctx.retarget(member);
+            // Round 22: `checkIfInRange(..., false)` leaves the height out;
+            // the port measured in 3D.
             if ctx.has_qs()
                 && ctx.is_started()
                 && ctx.is_cond(route)
-                && crate::geo::distance::within_3d(ctx.world, member, npc, range)
+                && ctx.in_range_of_npc(member, range, false)
             {
                 ctx.give_items(drop, 1);
                 ctx.set_cond(5, true);

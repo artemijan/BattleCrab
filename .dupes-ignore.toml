@@ -2947,6 +2947,10 @@ fingerprint = "0f15d19025da8309"
 reason = "quest handlers with the same shape; each its own npcs and pages"
 
 [[ignore]]
+fingerprint = "6f0742a6c56efdf5"
+reason = "quest handlers with the same shape; each its own npcs and pages (the group above without 144)"
+
+[[ignore]]
 fingerprint = "a4a829aa3681e823"
 reason = "one-line schedulers of the same shape over different tasks"
 
