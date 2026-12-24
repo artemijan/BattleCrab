@@ -179,6 +179,21 @@ pub(crate) fn apply_due_tasks(world: &mut World) {
                 crate::game_loop::npc::decoy::handle_tick(world, npc_oid);
             }
             ScheduledTask::TrapTick { npc_oid } => skills::trap::handle_tick(world, npc_oid),
+            ScheduledTask::ClassChange { object_id, index } => {
+                crate::game_loop::character::subclass::class_change_skill(world, object_id, index);
+            }
+            ScheduledTask::MaxVitalHeal {
+                object_id,
+                skill_id,
+                skill_level,
+                sub_level,
+            } => skills::effects::vitals::run_max_vital_heal(
+                world,
+                object_id,
+                skill_id,
+                skill_level,
+                sub_level,
+            ),
             ScheduledTask::TrapTrigger { npc_oid } => skills::trap::handle_trigger(world, npc_oid),
             ScheduledTask::TrapUnsummon { npc_oid } => skills::trap::unsummon(world, npc_oid),
             ScheduledTask::EffectPointDespawn { npc_oid } => {

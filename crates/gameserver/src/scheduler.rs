@@ -74,6 +74,18 @@ pub enum ScheduledTask {
         object_id: i32,
         reset: bool,
     },
+    /// `ClassChange.instant`'s switch, run 500 ms after the cast lands.
+    ClassChange {
+        object_id: i32,
+        index: i32,
+    },
+    /// `MaxHp`/`MaxMp`/`MaxCp.continuousInstant`'s 100 ms `heal` write.
+    MaxVitalHeal {
+        object_id: i32,
+        skill_id: i32,
+        skill_level: i32,
+        sub_level: i32,
+    },
     /// The `//server_shutdown|restart` countdown beat (announce marks + the
     /// final `Shutdown::request`). `deadline` is the countdown's own, so a
     /// beat of a countdown that was replaced does nothing.

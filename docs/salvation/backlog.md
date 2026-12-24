@@ -54,54 +54,17 @@ need an audit first. V items come first in each group.
 
 ## Skills/effects
 
-- [ ] **M** Magic crit is rolled once per cast for every skill (`game_loop/skills/effects/mod.rs` ~line 575); Java rolls it only inside damage effects. Shifts the RNG stream, no visible effect — found in conversation (round 13)
-- [ ] **M** Not compared: Player.checkPlayerSkills/deacreaseSkillLevel vs `delevel_skill_changes` (round 11 thought round 2 did it; round 2 lists it as not covered) — 2026-12-22-round2 §Skill learning, Not covered
-- [ ] **M** Not compared: GM skill grants, clan-skill social-class gating, regiveTemporarySkills, giveAvailableAutoGetSkills — 2026-12-22-round2 §Skill learning, Not covered, round10-player-a §Not reached
-- [ ] **M** Not checked: Ertheia race-skill grant path — 2026-12-22-round2 §Skill learning, Not covered
-- [ ] **M** RealDamage to 0 HP in the Olympiad: the port's player_do_die ends the match; Java leaves the player standing at 0 HP — round7-effects-damage §Not reached
-- [ ] **M** Lethal's message to a summon caster: Java's effector.sendPacket on a summon forwards to the owner; the port only messages player casters — round7-effects-damage §Not reached
-- [ ] **M** Not compared: StealAbnormal's effector on the stolen copy, and getBuffCount's hidden-buff subtraction — round7-effects-damage §Not reached
+- [ ] **M** Magic crit on a non-magic skill with a magic damage effect: Java's calcCrit uses the physical skill-crit formula there; the port spends the roll but never crits — round23-backlog-skills §1
+- [ ] **M** Not compared: the community-board delevel (HomeBoard) calling checkPlayerSkills — round23-backlog-skills §2
 - [ ] **M** ChangeBody and Transformation on NPCs: only players have a transform state in the port — round8-effects-control §Not reached
-- [ ] **M** Not compared: BlockActions' allowed-skills list on raids — round8-effects-control §Not reached
-- [ ] **M** Not compared: DisableSkill with no `disable` list — round8-effects-control §Not reached
-- [ ] **M** Not re-audited: Heal's magic-crit roll order relative to the other rolls (single roll per cast) — round8-effects-heal-buff §Not reached
-- [ ] **M** Cancel duration uses the skill's abnormal_time instead of the BuffInfo's remaining time — round8-stats-formulas §Left as they are
-- [ ] **V** Skill `attachSkillList` not used: auto use's attach checks, and `Player.useMagic`'s `getAttachedSkill` — under a stance, Elemental Spike 11011 / Crash 11017 and the other `attachToggleGroupId` skills (17) should cast as the element's variant (Feoh wizards) — round8-templates §Skill; round14-automation-handlers-flood §Left
-- [ ] **M** NPC buff stacking: apply_buff_to_npc has no abnormal-type stacking — round8-templates §Not reached
 - [ ] **M** The same skill from two casters: the buff list is keyed by skill id — round8-templates §Not reached
-- [ ] **M** Transform: an auto-get skill raised by a level-up while transformed goes back to its pre-transform level on untransform — round8-templates §Not reached
 - [ ] **M** BuffInfo.setInUse(true): a buff restored at login and later un-parked should not say "felt" (hideStartMessage); ActiveBuff does not keep that flag — round9-skill-runtime §4.4
-- [ ] **M** Skill.activateSkill: buffing a flagged summon should update the caster's PvP status — round9-skill-runtime §Not reached
-- [ ] **M** Not compared: TimeStamp item-reuse half (shared item reuse groups) and getRemaining rounding — round9-skill-runtime §Not reached
-- [ ] **M** Not compared: EffectType enum-to-handler mapping (used by dispel-by-type) — round9-skill-runtime §Not reached
-- [ ] **M** EffectFlag RELAXING, CONDITIONAL_BLOCK_ACTIONS, DOUBLE_CAST, ATTACK_BEHIND, PROTECTION_BLESSING have no bit; check their handlers model them — round9-skill-runtime §Not reached
-- [ ] **M** Not re-audited: raid-curse leg in Attackable.reduceCurrentHp — round9-skill-runtime §Not reached
-- [ ] **M** Not audited: Player.useMagic reuse system messages — round9-skill-runtime §Not reached
 - [ ] **M** Not audited: findFistsWeaponItem (unarmed template: atk speed 325, range 40, random damage) — round10-player-a §Not reached
-- [ ] **M** OpResurrection on a living target: Java sends S1_CANNOT_BE_USED_DUE_TO_UNSUITABLE_TERMS twice; the port once (same for BuildCamp, PossessHolything) — round10-skill-conditions §5.2
-- [ ] **M** `started_skills` (`triggers.rs`) gates a passive's trigger effects on the PASSIVE scope; Java's EffectList.addPassive starts them unchecked — round11-passive-conditions §4.3
-- [ ] **M** CallSkill passives Good/Bad of Life (22175) and State of the Mind (22176): the pump keeps only stat modifiers, so their CallSkill never runs — round11-passive-conditions §4.4
-- [ ] **M** useMagic failed-condition nextAction CAST (re-enter the cast intention) not ported; only ATTACK was done — round11-player-c §2.7
-- [ ] **M** useMagic: getAttachedSkill (stance-attached elemental skills) not ported — round11-player-c §2.8
-- [ ] **M** useMagic: double-cast queueing (DOUBLE_CAST) not ported — round11-player-c §2.8, round8-creature §Not reached
-- [ ] **M** useMagic: the "do not queue a skill called by an item" rule not ported — round11-player-c §2.8
-- [ ] **M** Not audited: Player.restoreEffects buff half and its disableSkill for short remaining reuses — round11-player-c §Not reached
-- [ ] **M** TargetMe on a summon: Java's isPlayable includes summons (target swap and lock); the port locks players only — round12-summon-gather-aggro §1.9
-- [ ] **M** ImmobilePetBuff gate not ported (SKIP in census) — round12-summon-gather-aggro §4.9
-- [ ] **M** Trap.isVisibleFor: in the Olympiad the other side sees the trap; the port hides an armed trap from every in-match viewer but its owner — round13-skill-objects §2.2
 - [ ] **M** NPC transforms (the isNpc branches of Transform) not ported — round13-skill-objects §4.7
-- [ ] **M** SkillOperateType.isActive leaves out DA3 (and CA2); the port's `Active` includes DA3 — round13-skill-objects §5.2
-- [ ] **M** giveAvailableSkills: Java stops a running non-necessary toggle it is about to replace; the port does not — round13-skill-trees-item-data §1.3
-- [ ] **M** MaxHp/MaxMp/MaxCp `heal` runs at once after the recompute; Java delays it 100 ms — round13-stat-registries §2.5
-- [ ] **M** ClassChange effect runs at once; Java defers it 500 ms (and has an isSubclassLocked term) — round13-utility-effects §5.3
-- [ ] **M** No display id on skills: CallSkill's MagicSkillUse and SkillList send the skill id/level, not getDisplayId/getDisplayLevel; SkillList also lacks Java's 300 ms debounce — round13-utility-effects §5.4, round11-player-c §6.3
-- [ ] **M** AddSkillBySkill skips the recalculateStats + broadcastUserInfo Java runs 100 ms after a raise — round13-utility-effects §5.5
-- [ ] **J** Inner Rhythm (428) TargetMyParty passive condition: Java checks it against the current selection; the port always passes it (kept deliberately) — round11-passive-conditions §2.3
-- [ ] **J** Dead* scopes: Java also accepts (and resurrects) a living summon whose owner is a dead group member; the port takes players only — round11-targets-scopes §2.12
-- [ ] **J** RecoverVitalityInPeaceZone onExit amount×100 bonus never fires in Java (removeActive drops the BuffInfo first); the port does not pay it either; decide whether to fix — round13-utility-effects §5.6
-- [ ] **M** Auto play: FOLLOW on the party leader (no player follow intention); servitor assist at the player's target — round14-automation-handlers-flood §Left
-- [ ] **M** Auto use: servitor/pet skills and the auto-action loop — round14-automation-handlers-flood §Left
-- [ ] **M** EffectZone skill conditions, `unitTick`, `maxDynamicSkillCount`; SwampZone `eventId` triggers and summon slowdown — round14-zones-world §2.4–2.7
+- [ ] **M** SkillList lacks Java's 300 ms debounce (sendSkillList coalesces the calls within 300 ms and sends AcquireSkillList with it) — round23-backlog-skills §41
+- [ ] **M** Auto play: FOLLOW on the party leader when it has no target (no player follow intention) — round23-backlog-skills §46
+- [ ] **M** Auto use: servitor/pet skills — the `.autouse` page lists and the loops cast the player's own skills only — round23-backlog-skills §47
+- [ ] **M** SwampZone summon slowdown: the swamp multiplier applies to players only — round23-backlog-skills §48
 
 ## NPC/AI
 

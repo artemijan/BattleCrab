@@ -65,9 +65,12 @@ pub(crate) fn target_me(
     skill: &Skill,
     chance: Option<i32>,
 ) {
+    // `effected.isPlayable()`: a summon is turned and locked too — its
+    // `canAttack` then answers `FAILED_TO_CHANGE_ENMITY` to an owner's order.
     if !world
         .objects
         .has_component::<crate::model::Player>(&target_oid)
+        && crate::game_loop::servitor::owner_of(world, target_oid).is_none()
     {
         return;
     }
@@ -79,6 +82,8 @@ pub(crate) fn target_me(
     // `if (effected.getTarget() != effector) effected.setTarget(effector)` —
     // through the client-notifying setter so the selection ring actually
     // moves.
+    // A summon holds no `TargetRef` (its aggro list is its target), so on one
+    // only the lock below does anything.
     let already = crate::game_loop::combat::target::current(world, target_oid);
     if already != Some(caster_oid)
         && let Some(client_id) = helpers::client_for_player(world, target_oid)

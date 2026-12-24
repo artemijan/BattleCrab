@@ -782,6 +782,20 @@ pub(crate) fn race_skill_grants(
         .collect()
 }
 
+/// `giveAvailableSkills`' "fix when learning toggle skills": a running toggle
+/// the grant replaces is stopped (`REMOVED`), unless it is a necessary one.
+pub(crate) fn stop_replaced_toggles(world: &mut World, player_oid: i32, granted: &[(i32, i32)]) {
+    for &(id, lvl) in granted {
+        let replaces_running = world.data.skill_data.get(id, lvl).is_some_and(|s| {
+            s.operate_type == crate::model::skill::target::OperateType::Toggle
+                && !s.necessary_toggle
+        }) && crate::game_loop::abnormal::has_buff(world, player_oid, id);
+        if replaces_running {
+            crate::game_loop::skills::effects::handle_buff_expire(world, player_oid, id);
+        }
+    }
+}
+
 /// `giveAvailableSkills`' `skillCounter`: the granted ids `known` did not
 /// hold at all (upgrades left out).
 pub(crate) fn new_skill_count(
@@ -867,11 +881,30 @@ pub(crate) fn reward_skills(world: &mut World, player_oid: i32) {
     if granted.is_empty() {
         return;
     }
+    // Only the auto-learn branch is `giveAvailableSkills`;
+    // `giveAvailableAutoGetSkills` stops nothing.
+    if world.cfg.character.auto_learn_skills {
+        stop_replaced_toggles(world, player_oid, &granted);
+    }
+    // A raise of an id a transform currently grants lands under the
+    // transform's level (Java's `_skills` beneath `_transformSkills`), so it
+    // survives the untransform.
+    let shadowed: Vec<i32> = match world
+        .objects
+        .get_component_mut::<components::skills::TransformGrantedSkills>(&player_oid)
+    {
+        Some(t) => granted
+            .iter()
+            .filter(|&&(id, lvl)| t.learn_under(id, lvl))
+            .map(|&(id, _)| id)
+            .collect(),
+        None => Vec::new(),
+    };
     if let Some(book) = world
         .objects
         .get_component_mut::<components::skills::SkillBook>(&player_oid)
     {
-        for &(id, lvl) in &granted {
+        for &(id, lvl) in granted.iter().filter(|(id, _)| !shadowed.contains(id)) {
             book.0.insert(id, lvl);
         }
     }
@@ -969,6 +1002,11 @@ pub(crate) fn check_player_skills(world: &mut World, player_oid: i32) {
         let Some(p) = world.objects.get_component::<Player>(&player_oid) else {
             return;
         };
+        // Every Java caller gates on `!isGM() && DecreaseSkillOnDelevel`: a GM
+        // keeps the skills its level no longer reaches.
+        if p.is_gm(&world.data) {
+            return;
+        }
         let skills = world
             .objects
             .get_component::<components::skills::SkillBook>(&player_oid)

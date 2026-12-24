@@ -89,6 +89,8 @@ fn a_max_hp_heal_buff_tops_up_by_a_share_of_the_raised_max() {
     assert!(effects::apply_continuous_effects(
         &mut world, PLAYER, PLAYER, &buff, None
     ));
+    assert_eq!(hp(&world).0, 10.0, "the heal waits Java's 100 ms");
+    advance_ticks(&mut world, 1);
 
     let (cur, max) = hp(&world);
     assert!(max > 0);
@@ -116,6 +118,7 @@ fn a_restored_max_hp_buff_does_not_heal() {
         &buff,
         Some(300)
     ));
+    advance_ticks(&mut world, 1);
 
     assert_eq!(hp(&world).0, 10.0, "a restore leaves the HP alone");
 }
@@ -131,6 +134,7 @@ fn an_hp_blocked_bearer_is_not_healed() {
     set_hp(&mut world, 10.0);
 
     effects::apply_continuous_effects(&mut world, PLAYER, PLAYER, &buff, None);
+    advance_ticks(&mut world, 1);
 
     assert_eq!(hp(&world).0, 10.0);
 }
@@ -152,6 +156,7 @@ fn a_negative_max_cp_heal_takes_cp_away() {
         .cur_cp = 1e9;
 
     effects::apply_continuous_effects(&mut world, PLAYER, PLAYER, &buff, None);
+    advance_ticks(&mut world, 1);
 
     let pv = world
         .objects

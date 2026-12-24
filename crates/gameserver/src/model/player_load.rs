@@ -84,11 +84,12 @@ impl PlayerData {
     /// from the `character_skills_save` rows the DB loaded. Each row's absolute
     /// `systime_ms` becomes an `until_tick` off the current game tick, using the
     /// real remaining time (`systime - now`), so a cooldown decays across the
-    /// offline gap. Rows already expired at restore are skipped.
+    /// offline gap. Java re-arms only `time > 10` ms (`disableSkill` +
+    /// `addTimeStamp`); anything shorter is dropped.
     pub fn restore_reuses(&mut self, c: &CharData, now_tick: u64, now_wallclock_ms: i64) {
         for r in &c.skill_reuses {
             let remaining_ms = r.systime_ms - now_wallclock_ms;
-            if remaining_ms <= 0 {
+            if remaining_ms <= 10 {
                 continue;
             }
             self.reuses.0.insert(

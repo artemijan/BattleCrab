@@ -216,9 +216,10 @@ fn fire_by_skill(
 /// The skills whose effects are *started* on `oid`, in a stable order. Java
 /// subscribes a damage trigger in its effect's `onStart`, so these are the
 /// carriers: every live non-passive buff (toggles included), and every
-/// passive skill the creature holds whose `<passiveConditions>` pass —
-/// `Creature.addSkill` starts a passive's effects through `applyEffects(…,
-/// passive = true)`, which checks `PASSIVE` conditions first.
+/// passive skill the creature holds — `Creature.addSkill` starts a passive's
+/// effects through `applyEffects(…, passive = true)` → `EffectList.addPassive`,
+/// which checks nothing. `<passiveConditions>` gate only the stat pump
+/// (`CreatureStat.recalculateStats`), never a passive's `onStart`.
 ///
 /// A player's passives come from the book plus the transient clan and augment
 /// grants; an NPC's (servitors and pets included) from its template's skill
@@ -249,16 +250,12 @@ pub(crate) fn started_skills(world: &World, oid: i32) -> Vec<Skill> {
         held.extend(t.skill_list.iter().copied());
     }
     held.sort_unstable();
-    let target = crate::game_loop::skills::conditions::passive_target(world, oid);
     out.extend(held.into_iter().filter_map(|(id, level)| {
         world
             .data
             .skill_data
             .get(id, level)
             .filter(|s| s.operate_type == OperateType::Passive)
-            .filter(|s| {
-                crate::game_loop::skills::conditions::passive_stat_gate(world, oid, target, s)
-            })
             .cloned()
     }));
     out

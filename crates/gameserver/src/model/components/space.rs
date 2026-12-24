@@ -236,6 +236,9 @@ pub struct ZoneFlags {
     /// The `MotherTreeZone` (index into `ZoneData::zones`) the player is listed
     /// in, edge-triggering its enter/leave messages.
     pub mother_tree: Option<usize>,
+    /// The `eventId` of the `SwampZone` the player was last inside (0 for
+    /// none), edge-triggering its `OnEventTrigger` on and off.
+    pub swamp_event: i32,
 }
 
 impl Default for ZoneFlags {
@@ -258,6 +261,7 @@ impl Default for ZoneFlags {
             in_arena: false,
             in_jail: false,
             mother_tree: None,
+            swamp_event: 0,
         }
     }
 }

@@ -340,6 +340,19 @@ fn can_use_magic(world: &World, caster: i32, target: i32, skill: &Skill) -> bool
     {
         return false;
     }
+    // An attached variant whose stance is up but which is itself on reuse or
+    // already on the caster holds the base skill back (the holder's own level,
+    // 1, is the one asked about).
+    let attach_busy =
+        skill.attach_skills.iter().any(|&(required, attached)| {
+            crate::game_loop::abnormal::has_buff(world, caster, required)
+                && (world.data.skill_data.get(attached, 1).is_some_and(|s| {
+                    crate::game_loop::skills::cast::has_skill_reuse(world, caster, s)
+                }) || crate::game_loop::abnormal::has_buff(world, caster, attached))
+        });
+    if attach_busy {
+        return false;
+    }
     !crate::game_loop::skills::cast::is_skill_disabled(world, caster, skill)
         && crate::game_loop::skills::conditions::check_cast(world, caster, skill, target).is_ok()
 }

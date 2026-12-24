@@ -413,6 +413,29 @@ pub(crate) fn parse_str(content: &str, out: &mut ParsedSkills) {
                                 .or_default()
                                 .insert(pending_level, text.to_string());
                         }
+                        // `<attachSkillList><item><requiredSkillId>…
+                        // <skillId>…` (Java `AttachSkillHolder.fromStatSet`):
+                        // kept as one scalar, `required,skill` pairs joined by
+                        // `;`. Every item on this dist lists the required
+                        // toggle first and leaves both levels at 1.
+                        4 if cur_field == "attachSkillList" => {
+                            let joined = values
+                                .entry(cur_field.clone())
+                                .or_default()
+                                .entry(0)
+                                .or_default();
+                            match path.last().map(String::as_str) {
+                                Some("requiredSkillId") => {
+                                    if !joined.is_empty() {
+                                        joined.push(';');
+                                    }
+                                    joined.push_str(text);
+                                    joined.push(',');
+                                }
+                                Some("skillId") => joined.push_str(text),
+                                _ => {}
+                            }
+                        }
                         _ => {}
                     }
                 }

@@ -46,7 +46,7 @@ pub(crate) mod support;
 mod ticks;
 mod traits;
 pub(crate) mod triggers;
-mod vitals;
+pub(crate) mod vitals;
 
 use crate::game_loop::admin::refresh_skill_list;
 pub(crate) use aggro::{add_hate, delete_hate, delete_hate_of_me, randomize_hate, target_me};
@@ -428,7 +428,12 @@ fn faced_off(world: &World, caster_oid: i32, target_oid: i32) -> bool {
 }
 
 /// `Formulas.calcCrit` for a magic skill: one roll.
-fn roll_magic_crit(world: &mut World, caster_oid: i32, target_oid: i32, skill: &Skill) -> bool {
+pub(super) fn roll_magic_crit(
+    world: &mut World,
+    caster_oid: i32,
+    target_oid: i32,
+    skill: &Skill,
+) -> bool {
     let m_crit_rate = world
         .objects
         .get_component::<CombatStats>(&caster_oid)
@@ -569,11 +574,6 @@ pub(crate) fn apply_instant_effects(
     target_oid: i32,
     skill: &Skill,
 ) {
-    // Magic crit is rolled once per cast (Java rolls in each instant effect's
-    // `instant()`; one roll covers the single instant effect skills have).
-    // The roll is taken for every skill; only a magic one can crit.
-    let mcrit = roll_magic_crit(world, caster_oid, target_oid, skill) && skill.magic_type == 1;
-
     // Spiritshots (magic skills only, `useSpiritShot() == _magic == 1`): read
     // the charged flag for the damage/heal bonus. Nothing is spent here: Java
     // uncharges once per cast, at the tail of `Skill.activateSkill`
@@ -656,7 +656,7 @@ pub(crate) fn apply_instant_effects(
     let ctx = instant::CastCtx {
         caster_oid,
         target_oid,
-        mcrit,
+        can_crit: true,
         ss,
         sps,
         bss,
@@ -1008,8 +1008,18 @@ pub(crate) fn apply_instant_effects(
                 *ignore_shield_defence,
                 PhysicalSkill::SaveHp { save_hp: *save_hp },
             ),
+            // `ClassChange.instant`: on a player, the switch runs 500 ms later
+            // (`ThreadPool.schedule(…, 500)`).
             SkillEffect::ClassChange { index } => {
-                crate::game_loop::character::subclass::class_change_skill(world, target_oid, *index);
+                if world.objects.has_component::<crate::model::Player>(&target_oid) {
+                    world.scheduler.schedule(
+                        world.tick + crate::scheduler::ms_to_ticks(500),
+                        crate::scheduler::ScheduledTask::ClassChange {
+                            object_id: target_oid,
+                            index: *index,
+                        },
+                    );
+                }
             }
             // `GiveFame.instant`: both sides players, the effected not alike
             // dead, and the fame goes to the **effector**. `setFame` clamps

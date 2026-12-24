@@ -527,24 +527,60 @@ pub(crate) fn modify_vital(
 /// `max × amount / 100` (`PER`, against the raised max). A negative amount
 /// takes away (Prominent Outcry 762's `MaxCp -90 %`).
 ///
-/// Java schedules the write 100 ms out so that `recalculateStats` has raised
-/// the max first; the port's recompute is synchronous, so the caller runs this
-/// straight after it. The writes go through `setCurrentHp/Mp/Cp`, clamped to
-/// `0..=max`; HP is skipped while the bearer is HP-blocked
-/// (`isHpBlocked`), MP and CP are not.
+/// Java schedules the write 100 ms out (`ThreadPool.schedule(…, 100)`), and
+/// so does the port: this only queues [`ScheduledTask::MaxVitalHeal`], and
+/// [`run_max_vital_heal`] does the write when it comes due.
 pub(crate) fn max_vital_heal(world: &mut World, target_oid: i32, skill: &Skill) {
+    use crate::model::skill::effects::SkillEffect;
+    if !skill
+        .effects
+        .iter()
+        .any(|e| matches!(e, SkillEffect::MaxVitalHeal { .. }))
+    {
+        return;
+    }
+    world.scheduler.schedule(
+        world.tick + crate::scheduler::ms_to_ticks(100),
+        crate::scheduler::ScheduledTask::MaxVitalHeal {
+            object_id: target_oid,
+            skill_id: skill.id,
+            skill_level: skill.level,
+            sub_level: skill.sub_level,
+        },
+    );
+}
+
+/// The deferred half of [`max_vital_heal`]. The writes go through
+/// `setCurrentHp/Mp/Cp`, clamped to `0..=max` and refused on a dead bearer;
+/// HP is skipped while the bearer is HP-blocked (`isHpBlocked`), MP and CP
+/// are not.
+pub(crate) fn run_max_vital_heal(
+    world: &mut World,
+    target_oid: i32,
+    skill_id: i32,
+    skill_level: i32,
+    sub_level: i32,
+) {
     use crate::model::components::stats::PlayerVitals;
     use crate::model::skill::effects::SkillEffect;
     use crate::model::stats::Stat;
+    let skill = if sub_level > 0 {
+        world
+            .data
+            .skill_data
+            .get_enchanted(skill_id, skill_level, sub_level)
+    } else {
+        world.data.skill_data.get(skill_id, skill_level)
+    };
     let heals: Vec<(Stat, bool, f64)> = skill
-        .effects
-        .iter()
+        .into_iter()
+        .flat_map(|s| s.effects.iter())
         .filter_map(|e| match e {
             SkillEffect::MaxVitalHeal { stat, per, amount } => Some((*stat, *per, *amount)),
             _ => None,
         })
         .collect();
-    if heals.is_empty() {
+    if heals.is_empty() || crate::game_loop::helpers::is_dead(world, target_oid) {
         return;
     }
     let hp_blocked = crate::game_loop::skills::abnormal::is_hp_blocked(world, target_oid);

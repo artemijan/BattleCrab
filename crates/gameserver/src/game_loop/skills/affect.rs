@@ -453,8 +453,9 @@ fn sweep_npc_party(
 /// Java tests the origin first, then sweeps the playables within
 /// `affect_range` of it (a radius of 0 finds nobody). Its sweep also lets a
 /// summon through when its *owner* is a corpse of the group (`plbl.asPlayer()`
-/// is the owner) and then resurrects the summon; the port takes players only,
-/// which is what a mass resurrection means.
+/// is the owner) and then resurrects the summon — counting it against the
+/// affect limit. J, fixed: the port takes players only, which is what a mass
+/// resurrection means.
 fn sweep_dead_group(
     world: &World,
     caster_oid: i32,

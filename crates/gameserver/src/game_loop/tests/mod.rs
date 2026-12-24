@@ -363,6 +363,7 @@ mod round22_quests_b6_penny_dailies_tests;
 mod round22_quests_b7_hunters_guild_tests;
 mod round22_quests_b8_seeds_tauti_tests;
 mod round22_quests_b9_exalted_atelia_tests;
+mod round23_backlog_skills_tests;
 mod round7_area_scripts_tests;
 mod rune_tests;
 mod sailren_tests;
@@ -1383,6 +1384,8 @@ fn cast_test_world() -> (World, db::CmdRx, UnboundedReceiver<LoginLinkCommand>) 
         synergy: false,
         not_broadcastable: false,
         necessary_toggle: false,
+        attach_toggle_group_id: -1,
+        attach_skills: Vec::new(),
         fly: None,
         basic_property: model::skill::BasicProperty::None,
         conditions: Vec::new(),
@@ -2715,6 +2718,8 @@ fn passive_clan_test_skill(id: i32) -> Skill {
         synergy: false,
         not_broadcastable: false,
         necessary_toggle: false,
+        attach_toggle_group_id: -1,
+        attach_skills: Vec::new(),
         fly: None,
         basic_property: model::skill::BasicProperty::None,
         conditions: Vec::new(),
@@ -2825,6 +2830,8 @@ fn clan_advent_test_skill() -> Skill {
         synergy: false,
         not_broadcastable: false,
         necessary_toggle: false,
+        attach_toggle_group_id: -1,
+        attach_skills: Vec::new(),
         fly: None,
         basic_property: model::skill::BasicProperty::None,
         conditions: Vec::new(),

@@ -52,6 +52,8 @@ fn learn_and_cast_buff_skill_applies_and_expires() {
         synergy: false,
         not_broadcastable: false,
         necessary_toggle: false,
+        attach_toggle_group_id: -1,
+        attach_skills: Vec::new(),
         fly: None,
         basic_property: model::skill::BasicProperty::None,
         conditions: Vec::new(),

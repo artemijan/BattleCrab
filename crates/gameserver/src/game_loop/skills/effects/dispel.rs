@@ -114,8 +114,11 @@ pub(crate) fn cancel_steal_effects(
     if max < 0 {
         return Vec::new();
     }
-    let mut candidates: Vec<(i32, i32, BuffSlot)> = buffs_snapshot(world, target_oid, |b| {
-        Some((b.skill_id, b.skill_level, b.slot))
+    // `BuffInfo.getAbnormalTime()` rides along: the duration the entry landed
+    // with (a config override, an `AbnormalTimeChange` reset or a stolen
+    // copy's remainder), which is what `calcCancelSuccess` weighs.
+    let mut candidates: Vec<(i32, i32, BuffSlot, i32)> = buffs_snapshot(world, target_oid, |b| {
+        Some((b.skill_id, b.skill_level, b.slot, b.abnormal_time))
     });
     // Reverse cast order — Java's `getDances()`/`getBuffs()` reversed.
     candidates.reverse();
@@ -137,7 +140,9 @@ pub(crate) fn cancel_steal_effects(
                 })
                 .unwrap_or(1.0);
             'slots: for want in [BuffSlot::Dance, BuffSlot::Buff] {
-                for &(sid, slvl, _) in candidates.iter().filter(|&&(_, _, s)| s == want) {
+                for &(sid, slvl, _, abnormal_time) in
+                    candidates.iter().filter(|&&(_, _, s, _)| s == want)
+                {
                     let Some(bs) = world.data.skill_data.get(sid, slvl) else {
                         continue;
                     };
@@ -147,7 +152,7 @@ pub(crate) fn cancel_steal_effects(
                     let hit = rate >= 100 || {
                         let chance = rate as f64
                             + ((skill.magic_level - bs.magic_level) as f64 * 2.0)
-                            + ((bs.abnormal_time / 120) as f64 * resist);
+                            + ((abnormal_time / 120) as f64 * resist);
                         world.roll(100) < (chance as i32).clamp(25, 75)
                     };
                     if hit {
@@ -160,7 +165,7 @@ pub(crate) fn cancel_steal_effects(
             }
         }
         DispelSlot::Debuff => {
-            for &(sid, slvl, _) in &candidates {
+            for &(sid, slvl, _, _) in &candidates {
                 let Some(bs) = world.data.skill_data.get(sid, slvl) else {
                     continue;
                 };
@@ -244,6 +249,23 @@ pub(crate) fn steal_abnormal(
         // stolen `MaxHp` heal tops the thief up.
         if super::apply_continuous_effects(world, caster_oid, caster_oid, &stolen, Some(remaining))
         {
+            // `new BuffInfo(effected, effector, …)` — "Invert effected and
+            // effector": the stolen copy's effector is the victim. Applied
+            // as a self-cast above (Java adds it past every landing check),
+            // then re-stamped.
+            if let Some(b) = world
+                .objects
+                .get_component_mut::<crate::model::components::skills::Buffs>(&caster_oid)
+                && let Some(entry) = b.0.iter_mut().find(|x| x.skill_id == skill_id)
+            {
+                entry.effector_oid = target_oid;
+            }
+            if let Some(c) = world
+                .objects
+                .get_component_mut::<crate::model::skill::active_buff::BuffCasters>(&caster_oid)
+            {
+                c.0.insert(skill_id, target_oid);
+            }
             super::vitals::max_vital_heal(world, caster_oid, &stolen);
         }
     }

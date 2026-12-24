@@ -147,17 +147,25 @@ pub(super) fn apply_cast_consequences(
     } else if target_oid != player_object_id {
         // Good/support skill (not self-cast): "supporting monsters or players
         // results in pvpflag" — buffing a monster, or a flagged/PK player,
-        // self-flags the caster (`updatePvPStatus()`).
-        let target_is_flagged = world
-            .objects
-            .get_component::<crate::model::components::combat::PvpState>(&target_oid)
-            .is_some_and(|s| s.flag > 0)
-            || world
+        // self-flags the caster (`updatePvPStatus()`). `obj.isPlayable()`
+        // takes a summon too, whose `asPlayer()` flag and `getReputation()`
+        // are its owner's.
+        let playable_owner = if target_is_player {
+            Some(target_oid)
+        } else {
+            crate::game_loop::servitor::owner_of(world, target_oid)
+        };
+        let target_is_flagged = playable_owner.is_some_and(|owner| {
+            world
                 .objects
-                .get_component::<Player>(&target_oid)
-                .is_some_and(|p| p.reputation < 0);
-        let flag_self = (skill.effect_point > 0 && target_is_monster)
-            || (target_is_player && target_is_flagged);
+                .get_component::<crate::model::components::combat::PvpState>(&owner)
+                .is_some_and(|s| s.flag > 0)
+                || world
+                    .objects
+                    .get_component::<Player>(&owner)
+                    .is_some_and(|p| p.reputation < 0)
+        });
+        let flag_self = (skill.effect_point > 0 && target_is_monster) || target_is_flagged;
         if flag_self {
             crate::game_loop::combat::pvp::update_pvp_status(world, player_object_id);
         }

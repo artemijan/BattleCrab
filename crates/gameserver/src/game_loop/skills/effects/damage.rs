@@ -531,8 +531,36 @@ pub(crate) fn apply_buff_to_npc(
         .get_component_mut::<components::skills::Buffs>(&target_oid)
     {
         Some(b) => {
-            b.0.retain(|x| x.skill_id != skill_id);
+            // `EffectList.addActive`'s stacking, the same verdict a player's
+            // list takes: replace what it overrides, park an herb's victim
+            // hidden, land hidden behind a stronger irreplaceable buff. The
+            // caller already turned a refusal away.
+            let verdict = crate::model::player_buffs::stacking_verdict(
+                &world.data,
+                b,
+                skill_id,
+                buff.skill_level,
+                &buff.abnormal_type,
+                buff.abnormal_level,
+                buff.effector_oid,
+            );
+            let mut buff = buff;
+            match verdict {
+                Some(v) => {
+                    if v.lands_hidden {
+                        buff.in_use = false;
+                    }
+                    for &idx in &v.hidden {
+                        b.0[idx].in_use = false;
+                    }
+                    for &idx in v.removed.iter().rev() {
+                        b.0.remove(idx);
+                    }
+                }
+                None => b.0.retain(|x| x.skill_id != skill_id),
+            }
             b.0.push(buff);
+            crate::model::player_buffs::unhide_buffs(b);
         }
         None => return,
     }
@@ -1184,8 +1212,12 @@ pub(crate) fn real_damage(
             .objects
             .has_component::<crate::model::Player>(&target_oid);
         if new_hp < 0.5 {
+            // `!effected.isPlayer() || !isInOlympiadMode()`: a player in a
+            // match stays standing at 0 HP.
             if is_player {
-                crate::game_loop::death::player_do_die(world, target_oid, caster_oid);
+                if !crate::game_loop::olympiad::in_match(world, target_oid) {
+                    crate::game_loop::death::player_do_die(world, target_oid, caster_oid);
+                }
             } else {
                 npc::npc_do_die(world, target_oid, caster_oid);
             }

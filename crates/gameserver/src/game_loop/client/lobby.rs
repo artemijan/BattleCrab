@@ -661,6 +661,10 @@ pub(crate) fn drop_invalid_quest_states(
 /// corrected `chr`.
 fn filter_skills_on_select(world: &World, chr: &mut crate::db::CharData) {
     use crate::model::shortcut::ShortcutType;
+    // `onPlayerEnter`'s `if (!isGM() && DecreaseSkillOnDelevel)`.
+    if world.data.admin.is_gm(chr.access_level) {
+        return;
+    }
     let subs: std::collections::HashMap<i32, i32> = chr
         .skills
         .iter()

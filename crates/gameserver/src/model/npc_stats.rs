@@ -58,7 +58,9 @@ pub(crate) fn npc_modifiers(
     buffs: &Buffs,
 ) -> StatModifiers {
     let mut mods = npc_passive_mods(data, t);
-    for buff in &buffs.0 {
+    // A buff parked hidden (an herb's, or one behind an irreplaceable buff)
+    // adds nothing while it waits.
+    for buff in buffs.0.iter().filter(|b| b.in_use) {
         for effect in &buff.effects {
             apply_modifier(&mut mods, effect);
         }

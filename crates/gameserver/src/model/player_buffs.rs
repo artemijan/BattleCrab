@@ -249,7 +249,7 @@ impl Player {
 /// type nothing in use holds any more comes back in use — of several hidden
 /// ones of that type, the highest abnormal level, a later one winning a tie
 /// (Java replaces a kept candidate of `<=` level).
-fn unhide_buffs(buffs: &mut Buffs) {
+pub(crate) fn unhide_buffs(buffs: &mut Buffs) {
     let mut picks: Vec<usize> = Vec::new();
     for (idx, b) in buffs.0.iter().enumerate() {
         if b.in_use
