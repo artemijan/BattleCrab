@@ -78,16 +78,7 @@ fn dispatch_packet(world: &mut World, client_id: u32, data: Vec<u8>) {
     if let Some(action) = flood::action_for_opcode(opcode)
         && !flood::gate(world, client_id, action)
     {
-        // Java `MultiSellChoose` is the one call site with a side effect on
-        // rejection: the open list is dropped, so a flooded window cannot be
-        // exchanged against once the burst subsides.
-        if opcode == cop::MULTI_SELL_CHOOSE
-            && let Some(player) = world.player_oid(client_id)
-        {
-            world
-                .objects
-                .remove_component::<crate::model::components::commerce::ActiveMultisell>(&player);
-        }
+        flood::refuse_opcode(world, client_id, opcode);
         return;
     }
     // `Player.onActionRequest()` for `RequestMagicSkillUse`. Java calls it
@@ -658,10 +649,7 @@ pub(crate) fn on_ex_packet(world: &mut World, client_id: u32, body: &[u8]) {
     if let Some(action) = flood::action_for_ex_opcode(sub)
         && !flood::gate(world, client_id, action)
     {
-        // `RequestBidItemAuction` is the one refusal Java words.
-        if sub == exop::REQUEST_BID_ITEM_AUCTION {
-            crate::game_loop::helpers::send_message(world, client_id, "You are bidding too fast.");
-        }
+        flood::refuse_ex_opcode(world, client_id, sub);
         return;
     }
     match sub {

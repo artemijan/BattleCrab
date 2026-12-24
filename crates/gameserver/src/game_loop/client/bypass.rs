@@ -114,7 +114,9 @@ pub(crate) fn handle_request_bypass_to_server(world: &mut World, client_id: u32,
         {
             npc_bypass(world, client_id, object_id, npc_object_id, &command);
         }
-    } else if let Some(html_path) = command.strip_prefix("Link ") {
+    } else if let Some(html_path) = strip_handler_word(&command, "Link") {
+        // `BypassHandler.getHandler` lower-cases the first word, so `link x`
+        // and `LINK x` reach `Link` too, with the same dialog anchor.
         let npc_object_id = world
             .objects
             .get_component::<LastFolkNpc>(&object_id)
@@ -122,7 +124,7 @@ pub(crate) fn handle_request_bypass_to_server(world: &mut World, client_id: u32,
             .filter(|id| world.objects.has_component::<crate::model::npc::Npc>(id))
             .unwrap_or(0);
         handle_link(world, client_id, npc_object_id, html_path.trim());
-    } else if command.starts_with("player_help ") {
+    } else if strip_handler_word(&command, "player_help").is_some() {
         // `bypasshandlers/PlayerHelp` — the in-game help book. 92 pages under
         // `data/html/help/` link to each other through it, and the `Book` item
         // handler opens the first one.
@@ -214,6 +216,14 @@ pub(crate) fn handle_request_bypass_to_server(world: &mut World, client_id: u32,
         // rather than written per request (see `super::probes`).
         super::dispatch::report_probe(world, client_id, super::probes::Probe::Bypass(&command));
     }
+}
+
+/// The tail after `word` when `command`'s first space-delimited word is
+/// `word` in any casing (Java `BypassHandler.getHandler`'s lower-cased lookup)
+/// and a space follows it.
+fn strip_handler_word<'a>(command: &'a str, word: &str) -> Option<&'a str> {
+    let (first, rest) = command.split_once(' ')?;
+    first.eq_ignore_ascii_case(word).then_some(rest)
 }
 
 /// `BypassHandler.getHandler(command).onCommand(command, player, null)`: a

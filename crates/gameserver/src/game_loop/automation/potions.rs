@@ -68,10 +68,9 @@ pub(crate) fn tick(world: &mut World) {
         // Java drops (not skips) anyone dead, offline, or in the Olympiad
         // without `AutoPotionsInOlympiad` — so re-enabling means typing `.apon`
         // again.
-        let alive = world
-            .objects
-            .get_component::<Vitals>(&player_oid)
-            .is_some_and(|v| !v.dead);
+        // `isAlikeDead()`: a faked death drops the player too.
+        let alive = world.objects.has_component::<Vitals>(&player_oid)
+            && !crate::game_loop::helpers::is_alike_dead(world, player_oid);
         let online = client_for_player(world, player_oid).is_some();
         let in_oly = world.olympiad.in_mode.contains(&player_oid);
         if !alive || !online || (!world.cfg.auto_potions.in_olympiad && in_oly) {

@@ -259,12 +259,15 @@ impl Default for AutoPlaySettings {
     fn default() -> Self {
         Self {
             active: false,
-            auto_attack: true,
-            pickup: false,
-            respectful_hunting: false,
+            // Java's auto actions start empty: the box is unticked until the
+            // player ticks it. The rest are `AutoPlaySettingsHolder`'s
+            // initial values.
+            auto_attack: false,
+            pickup: true,
+            respectful_hunting: true,
             short_range: false,
-            next_target_mode: 0,
-            potion_percent: 0,
+            next_target_mode: 1,
+            potion_percent: 50,
         }
     }
 }
@@ -274,10 +277,12 @@ impl Default for AutoPlaySettings {
 /// Persisted alongside [`AutoPlaySettings`] so the panel survives a relog.
 #[derive(Component, Debug, Clone, Default, PartialEq, Eq)]
 pub struct AutoUseSettings {
-    /// Self-target skills, cast **even in town**.
+    /// Skills without a negative effect, kept up outside a peace zone.
     pub buffs: Vec<i32>,
-    /// Offensive skills, cast at the current target outside a peace zone.
+    /// Skills with a negative effect, fired in turn at the current target.
     pub skills: Vec<i32>,
+    /// Java `_skillIndex`: the next entry of `skills` to try.
+    pub skill_index: usize,
     /// Shots, scrolls and the like, used outside a peace zone.
     pub supply_items: Vec<i32>,
     /// The single healing potion slot (`0` = none).

@@ -205,11 +205,26 @@ pub(crate) fn use_admin_command(world: &mut World, client_id: u32, full: &str, u
     }
 
     // A gated-but-unimplemented command (G13.C) lands on the `false` arm.
+    // Java times the body and tells the GM when it ran past 5 s; it runs on
+    // its own thread there, inline here, so the reading is the tick's own
+    // stall.
+    let begin = std::time::Instant::now();
     if !dispatch(world, client_id, object_id, &command, full) {
         send_message(
             world,
             client_id,
             &format!("Admin command '{display}' is not implemented yet."),
+        );
+    }
+    let runtime = begin.elapsed().as_millis() as i64;
+    if runtime > 5000 {
+        send_message(
+            world,
+            client_id,
+            &format!(
+                "The execution of '{full}' took {}.",
+                commons::util::format_duration(runtime)
+            ),
         );
     }
 }

@@ -322,11 +322,16 @@ fn run(shutdown: Shutdown, ch: GameThreadChannels) {
             });
             timed!("weight", stats::weight::sweep(&mut world));
         }
-        if world.tick.is_multiple_of(automation::play::TICK_PERIOD) {
-            timed!("auto_play", {
-                automation::play::tick(&mut world);
-                automation::use_items::tick(&mut world);
-            });
+        // Java runs the two on separate pools: auto play every 700 ms, auto
+        // use every 300 ms.
+        if world.tick.is_multiple_of(automation::play::tick_period()) {
+            timed!("auto_play", automation::play::tick(&mut world));
+        }
+        if world
+            .tick
+            .is_multiple_of(automation::use_items::tick_period())
+        {
+            timed!("auto_use", automation::use_items::tick(&mut world));
         }
         if world
             .tick

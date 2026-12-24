@@ -31,23 +31,16 @@ fn level_gated_skill() -> Skill {
 /// both gates the key covers.
 const BOUND_QUEST_ITEM: i32 = 687;
 
-/// The `S1_TEXT` payload of a `SystemMessage`, or `None` for any other shape.
-fn sm_text(pkt: &[u8]) -> Option<String> {
-    if pkt[0] != server_packets::opcodes::SYSTEM_MESSAGE {
+/// `(sender name, text)` of a `CreatureSay`, or `None` for any other packet.
+fn say_line(pkt: &[u8]) -> Option<(String, String)> {
+    if pkt[0] != server_packets::opcodes::SAY2 {
         return None;
     }
-    // opcode, i16 id, u8 param count, u8 param type, then a UTF-16LE string.
-    let mut units = Vec::new();
-    let mut i = 5;
-    while i + 1 < pkt.len() {
-        let u = u16::from_le_bytes([pkt[i], pkt[i + 1]]);
-        if u == 0 {
-            break;
-        }
-        units.push(u);
-        i += 2;
-    }
-    Some(String::from_utf16_lossy(&units))
+    // opcode, i32 sender id, i32 chat type, name, i32 NpcString id, text.
+    let mut r = commons::network::PacketReader::new(&pkt[9..]);
+    let name = r.read_string()?;
+    r.read_i32()?;
+    Some((name, r.read_string()?))
 }
 
 fn gm_world() -> World {
@@ -225,7 +218,7 @@ fn use_super_haste_as_gm_speed_redirects_the_command() {
 /// server serves them, and an ordinary player is not.
 ///
 /// Java prints `newPath.substring(5)` — the path without its leading `data/`,
-/// as a datapack author would write it.
+/// as a datapack author would write it — as a general-chat line from "HTML".
 #[test]
 fn a_gm_is_shown_the_path_of_every_html_served_to_them() {
     for (access, expect_line) in [(GM_LEVEL, true), (0, false)] {
@@ -245,8 +238,8 @@ fn a_gm_is_shown_the_path_of_every_html_served_to_them() {
         );
         let saw = drain(&mut rx)
             .iter()
-            .filter_map(|p| sm_text(p))
-            .any(|t| t == "html/npcdefault.htm");
+            .filter_map(|p| say_line(p))
+            .any(|(name, text)| name == "HTML" && text == "html/npcdefault.htm");
         assert_eq!(saw, expect_line, "access {access}");
     }
 }
