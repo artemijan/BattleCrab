@@ -143,9 +143,9 @@ folded into one row that names every file. Paths are relative to `model/`.
 |---|---:|---|---|---|
 | `Location.java` | 232 | n/a | model/mod.rs | value type (x, y, z, heading) |
 | `StatSet.java` | 1032 | n/a |  | Java's generic property map; the port parses into typed structs |
-| `World.java` | 901 | ported, not audited | world.rs |  |
-| `WorldObject.java` | 1062 | ported, not audited | model/components/space.rs |  |
-| `WorldRegion.java` | 436 | ported, not audited | world.rs |  |
+| `World.java` | 901 | audited | world.rs | parity-audit-2026-12-24-round14-zones-world §8 |
+| `WorldObject.java` | 1062 | audited | model/components/space.rs | parity-audit-2026-12-24-round14-zones-world §8 |
+| `WorldRegion.java` | 436 | audited | world.rs, game_loop/npc/ai/mod.rs | parity-audit-2026-12-24-round14-zones-world §8. Left: 3D regions, explicit IDLE→ACTIVE wake |
 
 ### `actor`
 
@@ -1246,57 +1246,57 @@ folded into one row that names every file. Paths are relative to `model/`.
 | Java path | lines | status | port location | audit ref / note |
 |---|---:|---|---|---|
 | `zone/AbstractZoneSettings.java` | 29 | n/a |  | base class |
-| `zone/ZoneForm.java` | 62 | ported, not audited | data/spawn_data.rs |  |
+| `zone/ZoneForm.java` | 62 | audited | data/spawn_data.rs | parity-audit-2026-12-24-round14-zones-world §7 |
 | `zone/ZoneId.java` | 58 | n/a | data/zone_data.rs | plain enum |
-| `zone/ZoneRegion.java` | 141 | ported, not audited | game_loop/space/zones.rs |  |
-| `zone/ZoneRespawn.java` | 174 | ported, not audited | data/zone_data.rs |  |
-| `zone/ZoneType.java` | 671 | ported, not audited | data/zone_data.rs |  |
+| `zone/ZoneRegion.java` | 141 | audited | game_loop/space/zones.rs | parity-audit-2026-12-24-round14-zones-world §6 |
+| `zone/ZoneRespawn.java` | 174 | audited | data/zone_data.rs | parity-audit-2026-12-24-round14-zones-world §6 |
+| `zone/ZoneType.java` | 671 | audited | data/zone_data.rs, game_loop/space/zones.rs | parity-audit-2026-12-24-round14-zones-world §1. Left: dynamic zone ids |
 
 ### `zone/form`
 
 | Java path | lines | status | port location | audit ref / note |
 |---|---:|---|---|---|
-| `zone/form/ZoneCuboid.java` | 151 | ported, not audited | data/zone_data.rs |  |
-| `zone/form/ZoneCylinder.java` | 173 | ported, not audited | data/zone_data.rs |  |
-| `zone/form/ZoneNPoly.java` | 187 | ported, not audited | data/zone_data.rs |  |
+| `zone/form/ZoneCuboid.java` | 151 | audited | data/spawn_data.rs | parity-audit-2026-12-24-round14-zones-world §7.1 |
+| `zone/form/ZoneCylinder.java` | 173 | audited | data/spawn_data.rs | parity-audit-2026-12-24-round14-zones-world §7 |
+| `zone/form/ZoneNPoly.java` | 187 | audited | data/spawn_data.rs | parity-audit-2026-12-24-round14-zones-world §7. Left: Polygon edge rules |
 
 ### `zone/type`
 
 | Java path | lines | status | port location | audit ref / note |
 |---|---:|---|---|---|
-| `zone/type/ArenaZone.java` | 55 | ported, not audited | data/zone_data.rs, game_loop/space/zones.rs |  |
-| `zone/type/BalthusKnightZone.java` | 60 | ported, not audited | data/zone_data.rs, game_loop/space/zones.rs |  |
-| `zone/type/BannedSpawnTerritory.java` | 56 | ported, not audited | data/spawn_data.rs, game_loop/space/zones.rs |  |
-| `zone/type/CastleZone.java` | 57 | ported, not audited | data/zone_data.rs, game_loop/space/zones.rs |  |
-| `zone/type/ClanHallZone.java` | 78 | ported, not audited | data/zone_data.rs | parity-audit-2026-12-22-round2 Not covered |
-| 4 files: ConditionZone, DamageZone, DerbyTrackZone, EffectZone | 659 | ported, not audited | data/zone_data.rs, game_loop/space/zones.rs |  |
+| `zone/type/ArenaZone.java` | 55 | audited | data/zone_data.rs, game_loop/space/zones.rs | parity-audit-2026-12-24-round14-zones-world §3.1 |
+| `zone/type/BalthusKnightZone.java` | 60 | audited | data/zone_data.rs, game_loop/space/zones.rs | parity-audit-2026-12-24-round14-zones-world §4.4 |
+| `zone/type/BannedSpawnTerritory.java` | 56 | audited | data/spawn_data.rs, game_loop/space/zones.rs | parity-audit-2026-12-24-round14-zones-world §4.4 |
+| `zone/type/CastleZone.java` | 57 | audited | data/zone_data.rs, game_loop/space/zones.rs | parity-audit-2026-12-24-round14-zones-world §5.3 |
+| `zone/type/ClanHallZone.java` | 78 | audited | data/zone_data.rs | parity-audit-2026-12-24-round14-zones-world §5.10 |
+| 4 files: ConditionZone, DamageZone, DerbyTrackZone, EffectZone | 659 | audited | data/zone_data.rs, game_loop/space/effect_zones.rs | parity-audit-2026-12-24-round14-zones-world §2. Left: EffectZone skill conditions, unitTick, maxDynamicSkillCount |
 | `zone/type/FishingZone.java` | 104 | audited | game_loop/activities/fishing.rs | parity-audit-2026-12-23-round4-fishing §6 |
-| `zone/type/FortZone.java` | 57 | ported, not audited | data/zone_data.rs, game_loop/space/zones.rs |  |
-| `zone/type/HqZone.java` | 76 | ported, not audited | data/zone_data.rs, game_loop/space/zones.rs |  |
-| `zone/type/JailZone.java` | 101 | ported, not audited | game_loop/moderation/punishment.rs, game_loop/space/zones.rs |  |
-| `zone/type/LandingZone.java` | 51 | ported, not audited | data/zone_data.rs, game_loop/space/zones.rs |  |
-| `zone/type/MotherTreeZone.java` | 109 | ported, not audited | data/zone_data.rs, game_loop/space/zones.rs |  |
-| `zone/type/NoLandingZone.java` | 89 | ported, round 7 | game_loop/space/zones.rs, game_loop/admin/mounts.rs (`on_no_landing_change`) | enter: GM notice, or wyvern warning + 5 s `DismountTask` (no zone sets `dismountDelay`); exit cancels; `dismount` skips the elevation check inside; tests `a_wyvern_rider_in_a_no_landing_zone_is_warned_then_dismounted`, `leaving_a_no_landing_zone_cancels_the_dismount` |
+| `zone/type/FortZone.java` | 57 | audited | data/zone_data.rs, game_loop/space/zones.rs | parity-audit-2026-12-24-round14-zones-world §5.4 |
+| `zone/type/HqZone.java` | 76 | audited | data/zone_data.rs, game_loop/space/zones.rs | parity-audit-2026-12-24-round14-zones-world §5.6 |
+| `zone/type/JailZone.java` | 101 | audited | game_loop/moderation/punishment.rs, game_loop/space/zones.rs | parity-audit-2026-12-24-round14-zones-world §3.4–3.6. Left: 2 s return delay |
+| `zone/type/LandingZone.java` | 51 | audited | data/zone_data.rs, game_loop/space/zones.rs | parity-audit-2026-12-24-round14-zones-world §4.4 |
+| `zone/type/MotherTreeZone.java` | 109 | audited | data/zone_data.rs, game_loop/space/zones.rs | parity-audit-2026-12-24-round14-zones-world §3.2–3.3 |
+| `zone/type/NoLandingZone.java` | 89 | audited | game_loop/space/zones.rs, game_loop/admin/mounts.rs (`on_no_landing_change`) | parity-audit-2026-12-24-round14-zones-world §5.9 |
 | `zone/type/NoPvPZone.java` | 119 | n/a |  | no zone of this type on the dist |
-| `zone/type/NoRestartZone.java` | 113 | ported, not audited | data/zone_data.rs, game_loop/space/zones.rs |  |
-| `zone/type/NoStoreZone.java` | 51 | ported, not audited | data/zone_data.rs, game_loop/space/zones.rs |  |
-| `zone/type/NoSummonFriendZone.java` | 45 | ported, not audited | data/zone_data.rs, game_loop/space/zones.rs |  |
+| `zone/type/NoRestartZone.java` | 113 | audited | data/zone_data.rs, game_loop/space/zones.rs | parity-audit-2026-12-24-round14-zones-world §4.1 |
+| `zone/type/NoStoreZone.java` | 51 | audited | data/zone_data.rs, game_loop/space/zones.rs | parity-audit-2026-12-24-round14-zones-world §3.9 |
+| `zone/type/NoSummonFriendZone.java` | 45 | audited | data/zone_data.rs, game_loop/space/zones.rs | parity-audit-2026-12-24-round14-zones-world §5.7 |
 | `zone/type/OlympiadStadiumZone.java` | 190 | audited | game_loop/olympiad/stadium.rs | parity-audit-2026-12-23-round3 Olympiad Compared and §3.2 |
-| `zone/type/PeaceZone.java` | 113 | ported, not audited | data/zone_data.rs, game_loop/space/zones.rs |  |
+| `zone/type/PeaceZone.java` | 113 | audited | data/zone_data.rs, game_loop/space/zones.rs | parity-audit-2026-12-24-round14-zones-world §3.7. Left: PeaceZoneMode 1 NO_STORE skip |
 | `zone/type/ResidenceHallTeleportZone.java` | 90 | n/a |  | no zone of this type on the dist |
-| `zone/type/ResidenceTeleportZone.java` | 78 | ported, not audited | data/zone_data.rs, game_loop/space/zones.rs |  |
-| `zone/type/ResidenceZone.java` | 56 | audited | game_loop/clans/ | parity-audit-2026-12-22-round2 clan halls 22 (banishForeigners) |
-| `zone/type/RespawnZone.java` | 64 | ported, not audited | data/map_region.rs, game_loop/space/zones.rs |  |
-| `zone/type/SayuneZone.java` | 84 | ported, not audited | data/zone_data.rs, game_loop/space/zones.rs |  |
-| `zone/type/ScriptZone.java` | 45 | ported, not audited | data/zone_data.rs, game_loop/space/zones.rs |  |
+| `zone/type/ResidenceTeleportZone.java` | 78 | audited | data/zone_data.rs, game_loop/space/zones.rs | parity-audit-2026-12-24-round14-zones-world §5.5, §5.7 |
+| `zone/type/ResidenceZone.java` | 56 | audited | game_loop/clans/ | parity-audit-2026-12-22-round2 clan halls 22 (banishForeigners); parity-audit-2026-12-24-round14-zones-world §5.3–5.4 |
+| `zone/type/RespawnZone.java` | 64 | audited | data/map_region.rs, game_loop/space/zones.rs | parity-audit-2026-12-24-round14-zones-world §4.4 |
+| `zone/type/SayuneZone.java` | 84 | audited | data/zone_data.rs, game_loop/space/zones.rs | parity-audit-2026-12-24-round14-zones-world §4.4 |
+| `zone/type/ScriptZone.java` | 45 | audited | data/zone_data.rs, game_loop/space/zones.rs | parity-audit-2026-12-24-round14-zones-world §4.4 |
 | `zone/type/SiegableHallZone.java` | 70 | n/a |  | no zone of this type on the dist |
-| `zone/type/SiegeZone.java` | 412 | partial | data/zone_data.rs, game_loop/space/zones.rs | parity-audit-2026-12-23-round3 Compared (entry messages, dismount, fame). Not reached: onDieInside, logout inside |
-| `zone/type/SpawnTerritory.java` | 66 | ported, not audited | data/spawn_data.rs, game_loop/space/zones.rs |  |
-| `zone/type/SwampZone.java` | 145 | ported, not audited | data/zone_data.rs, game_loop/space/zones.rs |  |
-| `zone/type/TaxZone.java` | 86 | ported, not audited | data/zone_data.rs, game_loop/space/zones.rs |  |
-| `zone/type/TeleportZone.java` | 74 | ported, not audited | data/zone_data.rs, game_loop/space/zones.rs |  |
+| `zone/type/SiegeZone.java` | 412 | audited | data/zone_data.rs, game_loop/space/zones.rs | parity-audit-2026-12-24-round14-zones-world §5 |
+| `zone/type/SpawnTerritory.java` | 66 | audited | data/spawn_data.rs, game_loop/space/zones.rs | parity-audit-2026-12-24-round14-zones-world §7.1 |
+| `zone/type/SwampZone.java` | 145 | audited | data/zone_data.rs, game_loop/space/zones.rs | parity-audit-2026-12-24-round14-zones-world §2.2–2.3. Left: eventId triggers, summon slowdown |
+| `zone/type/TaxZone.java` | 86 | audited | data/zone_data.rs, game_loop/space/zones.rs | parity-audit-2026-12-24-round14-zones-world §4.4 |
+| `zone/type/TeleportZone.java` | 74 | audited | data/zone_data.rs, game_loop/space/zones.rs | parity-audit-2026-12-24-round14-zones-world §4.2. Left: NPCs not teleported |
 | `zone/type/UndyingZone.java` | 45 | n/a |  | no zone of this type on the dist |
-| `zone/type/WaterZone.java` | 123 | partial | game_loop/space/water.rs, game_loop/activities/fishing.rs | water lookup for fishing (parity-audit-2026-12-23-round4-fishing §2). Swimming/water task not compared |
+| `zone/type/WaterZone.java` | 123 | audited | game_loop/space/water.rs, game_loop/activities/fishing.rs | parity-audit-2026-12-24-round14-zones-world §4.3. Left: NPC info refresh |
 
 ## Suggested next audits
 

@@ -854,6 +854,7 @@ fn a_headquarters_needs_an_hq_zone() {
             mother_tree: None,
             sayune_map_id: -1,
             sayune_shut: false,
+            rules: Default::default(),
             teleport: None,
         }
     }
@@ -1109,6 +1110,7 @@ fn the_headquarters_cast_is_refused_up_front() {
             mother_tree: None,
             sayune_map_id: -1,
             sayune_shut: false,
+            rules: Default::default(),
             teleport: None,
         }
     }

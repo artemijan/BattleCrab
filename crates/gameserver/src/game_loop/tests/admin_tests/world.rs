@@ -1006,6 +1006,7 @@ fn zone_visual_outlines_the_zone_and_clears_it_again() {
         mother_tree: None,
         sayune_map_id: -1,
         sayune_shut: false,
+        rules: Default::default(),
         teleport: None,
     });
     drain(&mut gm_rx);

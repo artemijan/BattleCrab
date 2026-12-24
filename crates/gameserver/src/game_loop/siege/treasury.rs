@@ -541,48 +541,8 @@ pub(crate) fn remove_upgrade(world: &mut World, castle_id: i32) {
     }
 }
 
-/// Java `Castle.banishForeigners` → `CastleZone.banishForeigners(ownerId)`:
-/// everyone inside the castle residence zone who is *not* in the owning clan
-/// is ported out to the zone's banish spawns — the same eviction shape as
-/// [`crate::game_loop::siege::oust_all_players`], filtered by clan.
+/// Java `Castle.banishForeigners` → `CastleZone.banishForeigners(ownerId)`.
 pub(crate) fn banish_foreigners(world: &mut World, castle_id: i32) {
     let owner = crate::game_loop::siege::owner_clan_id_opt(world, castle_id).unwrap_or(0);
-    let Some(zone) = world.data.zone_data.residence_teleport_zone(castle_id) else {
-        return;
-    };
-    let spawns: Vec<(i32, i32, i32)> = world
-        .data
-        .zone_data
-        .residence_teleport_spawns(castle_id)
-        .to_vec();
-    if spawns.is_empty() {
-        return;
-    }
-    let (min_z, max_z) = (zone.territory.min_z, zone.territory.max_z);
-    let inside: Vec<i32> = world
-        .in_game_player_oids()
-        .filter(|oid| {
-            world
-                .objects
-                .get_component::<crate::model::Player>(oid)
-                .is_some_and(|p| p.clan_id == 0 || p.clan_id != owner)
-                && world
-                    .objects
-                    .get_component::<crate::model::components::space::Position>(oid)
-                    .is_some_and(|p| {
-                        p.z >= min_z
-                            && p.z <= max_z
-                            && world
-                                .data
-                                .zone_data
-                                .residence_teleport_zone(castle_id)
-                                .is_some_and(|zn| zn.territory.contains_2d(p.x, p.y))
-                    })
-        })
-        .collect();
-    for oid in inside {
-        let idx = world.roll(spawns.len() as i32) as usize;
-        let (x, y, z) = spawns[idx];
-        crate::game_loop::death::teleport_player(world, oid, x, y, z);
-    }
+    crate::game_loop::space::zones::banish_foreigners(world, castle_id, owner);
 }

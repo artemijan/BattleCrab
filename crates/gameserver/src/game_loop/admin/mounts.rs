@@ -432,7 +432,6 @@ pub(crate) fn on_no_landing_change(world: &mut World, object_id: i32, inside: bo
         .objects
         .get_component::<Player>(&object_id)
         .is_some_and(|p| p.mount_type == MOUNT_WYVERN);
-    let due = world.tick + NO_LANDING_DISMOUNT_DELAY_TICKS;
     let gm = super::helpers::is_gm(world, object_id);
     let Some(f) = world.objects.get_component_mut::<ZoneFlags>(&object_id) else {
         return;
@@ -440,7 +439,7 @@ pub(crate) fn on_no_landing_change(world: &mut World, object_id: i32, inside: bo
     f.in_no_landing = inside;
     if !inside {
         if wyvern {
-            f.no_landing_dismount_due = 0;
+            exited_no_landing(world, object_id);
         }
         return;
     }
@@ -457,6 +456,20 @@ pub(crate) fn on_no_landing_change(world: &mut World, object_id: i32, inside: bo
     if !wyvern {
         return;
     }
+    entered_no_landing(world, object_id);
+}
+
+/// The wyvern warning and `Player.enteredNoLanding(5)`: the `DismountTask` is
+/// armed 5 s out (no zone on this dist sets another `dismountDelay`; the
+/// siege zone's `DISMOUNT_DELAY` is 5 too).
+pub(crate) fn entered_no_landing(world: &mut World, object_id: i32) {
+    let due = world.tick + NO_LANDING_DISMOUNT_DELAY_TICKS;
+    let Some(f) = world
+        .objects
+        .get_component_mut::<crate::model::components::space::ZoneFlags>(&object_id)
+    else {
+        return;
+    };
     f.no_landing_dismount_due = due;
     super::helpers::send_sm_bare_to_player(
         world,
@@ -470,6 +483,16 @@ pub(crate) fn on_no_landing_change(world: &mut World, object_id: i32, inside: bo
             due,
         },
     );
+}
+
+/// `Player.exitedNoLanding()`: the pending `DismountTask` is cancelled.
+pub(crate) fn exited_no_landing(world: &mut World, object_id: i32) {
+    if let Some(f) = world
+        .objects
+        .get_component_mut::<crate::model::components::space::ZoneFlags>(&object_id)
+    {
+        f.no_landing_dismount_due = 0;
+    }
 }
 
 /// `DismountTask.run`: `player.dismount()`, unless the rider left the zone

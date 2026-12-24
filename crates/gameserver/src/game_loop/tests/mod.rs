@@ -308,6 +308,7 @@ mod round13_skill_objects_tests;
 mod round13_skill_tree_item_data_tests;
 mod round13_stat_registry_tests;
 mod round13_utility_effect_tests;
+mod round14_zones_world_tests;
 mod round7_area_scripts_tests;
 mod rune_tests;
 mod sailren_tests;
@@ -2986,6 +2987,7 @@ fn insert_zone(
         mother_tree: None,
         sayune_map_id: -1,
         sayune_shut: false,
+        rules: Default::default(),
         teleport: None,
     });
 }
@@ -3163,6 +3165,7 @@ fn insert_siege_zone(world: &mut World, castle_id: i32, x1: i32, x2: i32, y1: i3
         mother_tree: None,
         sayune_map_id: -1,
         sayune_shut: false,
+        rules: Default::default(),
         teleport: None,
     });
 }
@@ -3188,6 +3191,7 @@ fn insert_hq_zone(world: &mut World, castle_id: i32, x1: i32, x2: i32, y1: i32, 
         mother_tree: None,
         sayune_map_id: -1,
         sayune_shut: false,
+        rules: Default::default(),
         teleport: None,
     });
 }

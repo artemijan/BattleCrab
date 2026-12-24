@@ -370,8 +370,7 @@ pub(crate) fn selection_fits(
         TargetType::FortressFlagpole => {
             let zones = &world.data.zone_data;
             crate::game_loop::space::position::maybe_position(world, caster_oid).is_some_and(|p| {
-                zones.hq_residence_at(p.x, p.y, p.z).is_some()
-                    && zones.fort_zone_at(p.x, p.y, p.z).is_some()
+                zones.in_hq_zone(p.x, p.y, p.z) && zones.fort_zone_at(p.x, p.y, p.z).is_some()
             }) && world
                 .objects
                 .get_component::<crate::model::static_object::StaticObj>(&selected)

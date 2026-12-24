@@ -227,6 +227,15 @@ pub struct ZoneFlags {
     /// The fire tick of the pending `DismountTask` (`Player._dismountTask`),
     /// 0 for none; a `NoLandingDismount` firing with another tick is stale.
     pub no_landing_dismount_due: u64,
+    /// Inside an `ArenaZone` by geometry, edge-triggering its combat-zone
+    /// messages (the mask's PvP bit also carries the stadium, the arenas of
+    /// the events and the PvP instances, which send none).
+    pub in_arena: bool,
+    /// Inside a `JailZone`, edge-triggering its `JAIL_IS_PVP` messages.
+    pub in_jail: bool,
+    /// The `MotherTreeZone` (index into `ZoneData::zones`) the player is listed
+    /// in, edge-triggering its enter/leave messages.
+    pub mother_tree: Option<usize>,
 }
 
 impl Default for ZoneFlags {
@@ -246,6 +255,9 @@ impl Default for ZoneFlags {
             sayune: false,
             in_no_landing: false,
             no_landing_dismount_due: 0,
+            in_arena: false,
+            in_jail: false,
+            mother_tree: None,
         }
     }
 }

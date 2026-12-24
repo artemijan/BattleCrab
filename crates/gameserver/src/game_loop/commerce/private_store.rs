@@ -1586,10 +1586,15 @@ pub(crate) fn can_open_private_store(world: &World, client_id: u32, owner: i32) 
             .has_component::<crate::model::components::combat::Casting>(&owner)
 }
 
-/// Java `isInsideZone(ZoneId.NO_STORE)` for a player, by position.
+/// Java `isInsideZone(ZoneId.NO_STORE)` for a player, by position — a
+/// `JailZone` hands it out too while `JailDisableTransaction` is on.
 pub(crate) fn in_no_store_zone(world: &World, owner: i32) -> bool {
-    maybe_position(world, owner)
-        .is_some_and(|pos| world.data.zone_data.in_no_store_zone(pos.x, pos.y, pos.z))
+    maybe_position(world, owner).is_some_and(|pos| {
+        let zones = &world.data.zone_data;
+        zones.in_no_store_zone(pos.x, pos.y, pos.z)
+            || (world.cfg.general.jail_disable_transaction
+                && zones.in_jail_zone(pos.x, pos.y, pos.z))
+    })
 }
 
 fn send_cannot_open_here(world: &World, client_id: u32) {

@@ -96,6 +96,7 @@ fn insert_effect_zone(world: &mut World, p: EffectZoneParams) {
         mother_tree: None,
         sayune_map_id: -1,
         sayune_shut: false,
+        rules: Default::default(),
         teleport: None,
     });
     refresh_zone_masks(world);

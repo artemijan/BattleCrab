@@ -144,6 +144,7 @@ async fn user_info_test() {
         lost_exp_on_death: 0,
         online_time: 0,
         online_begin_ms: 0,
+        last_access: 0,
         revive_request: None,
         summon_request: None,
         pending_pet_collar: None,

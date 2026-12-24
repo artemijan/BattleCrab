@@ -376,33 +376,12 @@ fn manager_bypass(world: &mut World, talk: Talk, verb: &str, args: &[&str]) -> b
 
 /// `Fort.banishForeigners`: everyone in the fortress who is not of the owner
 /// clan is put outside.
+/// `Fort.banishForeigners` → `FortZone.banishForeigners(ownerId)`.
 fn banish_foreigners(world: &mut World, fort_id: i32) {
     let Some(owner) = world.forts.get(&fort_id).map(|f| f.owner_id) else {
         return;
     };
-    let points = world
-        .data
-        .residence_restart_points
-        .get(&fort_id)
-        .map(|p| p.banish.clone())
-        .unwrap_or_default();
-    if points.is_empty() {
-        return;
-    }
-    let foreigners: Vec<i32> = world
-        .in_game_player_oids()
-        .filter(|&oid| {
-            clan_of_or_zero(world, oid) != owner
-                && maybe_position(world, oid).is_some_and(|p| {
-                    world.data.zone_data.fort_zone_at(p.x, p.y, p.z) == Some(fort_id)
-                })
-        })
-        .collect();
-    for oid in foreigners {
-        let pick = world.roll(points.len() as i32) as usize;
-        let (x, y, z) = points[pick];
-        crate::game_loop::death::teleport_player(world, oid, x, y, z);
-    }
+    crate::game_loop::space::zones::banish_foreigners(world, fort_id, owner);
 }
 
 fn report(world: &World, talk: Talk) {

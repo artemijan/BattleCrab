@@ -241,18 +241,10 @@ static DEFAULT_TEMPLATE: std::sync::LazyLock<crate::data::player_template::Playe
 /// Java's `ZoneManager.getZone(player, MotherTreeZone.class)` lookup inside the
 /// two regen finalizers: the Elven Village nursery and the Devil's Isle healing
 /// pool each add a flat `(HpRegenBonus, MpRegenBonus)` to a player standing in
-/// them. `(0, 0)` everywhere else.
+/// them. `(0, 0)` everywhere else, and for whom the tree does not affect (the
+/// Elven Village trees list elves only, `affectedRace`).
 pub(crate) fn mother_tree_regen_bonus(world: &World, object_id: i32) -> (f64, f64) {
-    let Some(pos) = world
-        .objects
-        .get_component::<crate::model::components::space::Position>(&object_id)
-    else {
-        return (0.0, 0.0);
-    };
-    world
-        .data
-        .zone_data
-        .mother_tree_at(pos.x, pos.y, pos.z)
+    crate::game_loop::space::zones::mother_tree_of(world, object_id)
         .map(|z| (f64::from(z.hp_regen_bonus), f64::from(z.mp_regen_bonus)))
         .unwrap_or((0.0, 0.0))
 }

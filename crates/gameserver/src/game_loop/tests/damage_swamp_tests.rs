@@ -12,8 +12,7 @@ const CASTLE: i32 = 5;
 
 fn damage_params(castle_id: i32) -> DamageZoneParams {
     DamageZoneParams {
-        // Java's default, and the value every zone on this dist uses — none
-        // override `damageHPPerSec`.
+        // Java's default (`dmgHPSec` unset).
         hp_per_tick: 200,
         mp_per_tick: 0,
         initial_delay: 1000,
@@ -38,6 +37,7 @@ fn insert_damage_zone(world: &mut World, p: DamageZoneParams) {
         mother_tree: None,
         sayune_map_id: -1,
         sayune_shut: false,
+        rules: Default::default(),
         teleport: None,
     });
     refresh_zone_masks(world);
@@ -58,6 +58,7 @@ fn insert_swamp_zone(world: &mut World, p: SwampZoneParams) {
         mother_tree: None,
         sayune_map_id: -1,
         sayune_shut: false,
+        rules: Default::default(),
         teleport: None,
     });
 }
@@ -139,9 +140,11 @@ fn a_castle_trap_bites_during_a_siege() {
     let (mut world, _db, _l) = combat_test_world();
     let _out = ingame_caster(&mut world, CID, PLAYER, 0, 0);
     insert_damage_zone(&mut world, damage_params(CASTLE));
-    world
-        .sieges
-        .insert(CASTLE, model::siege::Siege::new(CASTLE));
+    world.sieges.insert(CASTLE, {
+        let mut s = model::siege::Siege::new(CASTLE);
+        s.in_progress = true;
+        s
+    });
     let before = hp(&world, PLAYER);
 
     sweep(&mut world, 20);
@@ -158,9 +161,11 @@ fn a_defender_is_spared_by_its_own_castles_trap() {
     let (mut world, _db, _l) = combat_test_world();
     let _out = ingame_caster(&mut world, CID, PLAYER, 0, 0);
     insert_damage_zone(&mut world, damage_params(CASTLE));
-    world
-        .sieges
-        .insert(CASTLE, model::siege::Siege::new(CASTLE));
+    world.sieges.insert(CASTLE, {
+        let mut s = model::siege::Siege::new(CASTLE);
+        s.in_progress = true;
+        s
+    });
     // Put the player in a clan that owns the castle.
     let clan_id = 700;
     world

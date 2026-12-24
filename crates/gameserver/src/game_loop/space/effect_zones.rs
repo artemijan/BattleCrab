@@ -33,19 +33,24 @@ use crate::world::World;
 pub(crate) const SWEEP_PERIOD: u64 = 10;
 
 /// `(ZoneId.ALTERED, ZoneId.DANGER_AREA)` for a player standing at `pos`:
-/// `EffectZone.onEnter` sets ALTERED for any player it tracks (a zone whose
-/// `targetClass` leaves players out never lists them), and DANGER_AREA too
-/// unless the zone turns `showDangerIcon` off. Membership does not depend on
-/// the zone being enabled.
-pub(crate) fn altered_and_danger_at(world: &World, pos: (i32, i32, i32)) -> (bool, bool) {
+/// `EffectZone.onEnter` sets ALTERED for any player it tracks, and
+/// DANGER_AREA too unless the zone turns `showDangerIcon` off. It tracks only
+/// whom `isAffected` lets in: not a player when its `targetClass` is `Npc`,
+/// nobody while it is disabled, and nobody in an instance (no effect zone on
+/// this dist names one).
+pub(crate) fn altered_and_danger_at(
+    world: &World,
+    object_id: i32,
+    pos: (i32, i32, i32),
+) -> (bool, bool) {
     let mut altered = false;
     let mut danger = false;
     for params in world
         .data
         .zone_data
         .zones_at(pos.0, pos.1, pos.2)
+        .filter(|z| super::zones::is_affected(world, object_id, z))
         .filter_map(|z| z.effect.as_ref())
-        .filter(|p| p.casts_on_players)
     {
         altered = true;
         danger |= params.show_danger_icon;
@@ -118,10 +123,12 @@ pub(crate) fn effect_zone_tick(world: &mut World) {
     }
 }
 
-/// Living players grouped by the `kind` zones they stand in. The cached
-/// `ZoneFlags` mask (maintained by `zones::revalidate_zone`) rejects the
-/// vast majority of players with one bit test before the per-zone grid walk
-/// — only players actually inside a zone of this kind pay `zone_indices_at`.
+/// Living players grouped by the `kind` zones they stand in and are listed in
+/// (`isAffected`: no player in an instance, the zones having no `instanceId`).
+/// The cached `ZoneFlags` mask (maintained by `zones::revalidate_zone`)
+/// rejects the vast majority of players with one bit test before the
+/// per-zone grid walk — only players actually inside a zone of this kind pay
+/// `zone_indices_at`.
 fn zone_occupants(world: &mut World, kind: ZoneKind) -> Vec<(usize, Vec<i32>)> {
     let mut occupants: Vec<(usize, Vec<i32>)> = Vec::new();
     let mut pairs: Vec<(usize, i32)> = Vec::new();
@@ -138,6 +145,9 @@ fn zone_occupants(world: &mut World, kind: ZoneKind) -> Vec<(usize, Vec<i32>)> {
             }
         },
     );
+    pairs.retain(|&(idx, oid)| {
+        super::zones::is_affected(world, oid, &world.data.zone_data.zones[idx])
+    });
     pairs.sort_unstable();
     for (idx, oid) in pairs {
         match occupants.last_mut() {
@@ -209,9 +219,11 @@ pub(crate) fn damage_zone_tick(world: &mut World) {
         if !params.enabled {
             continue;
         }
-        // Castle traps: only during that castle's siege.
+        // Castle traps: only during that castle's siege (every castle has
+        // its `Siege` record all the time; `ApplyDamage` reads
+        // `isInProgress`).
         let siege = params.castle_id > 0;
-        if siege && !world.sieges.contains_key(&params.castle_id) {
+        if siege && !siege_in_progress(world, params.castle_id) {
             continue;
         }
 
@@ -275,8 +287,11 @@ pub(crate) fn swamp_multiplier_at(world: &World, oid: i32) -> f64 {
         if !p.enabled {
             continue;
         }
+        if !super::zones::is_affected(world, oid, zone) {
+            continue;
+        }
         if p.castle_id > 0 {
-            if !world.sieges.contains_key(&p.castle_id) {
+            if !siege_in_progress(world, p.castle_id) {
                 continue;
             }
             if crate::game_loop::siege::is_siege_defender(world, p.castle_id, oid) {
@@ -286,4 +301,9 @@ pub(crate) fn swamp_multiplier_at(world: &World, oid: i32) -> f64 {
         return p.move_bonus;
     }
     1.0
+}
+
+/// `castle.getSiege().isInProgress()`.
+fn siege_in_progress(world: &World, castle_id: i32) -> bool {
+    world.sieges.get(&castle_id).is_some_and(|s| s.in_progress)
 }

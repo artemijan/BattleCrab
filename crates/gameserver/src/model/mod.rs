@@ -544,6 +544,9 @@ pub struct Player {
     pub online_time: i64,
     /// Java `_onlineBeginTime` (epoch ms), set by `setOnlineTime` at restore.
     pub online_begin_ms: i64,
+    /// Java `_lastAccess`: `characters.lastAccess` (epoch ms) as loaded, the
+    /// end of the previous session (`NoRestartZone.onPlayerLoginInside`).
+    pub last_access: i64,
     /// A resurrection proposal awaiting this player's `ConfirmDlg` answer —
     /// Java's `_reviveRequested`/`_revivePower`/`_revive*Percent`/`_revivePet`
     /// block. The dialog always goes to the **player**, even when what is

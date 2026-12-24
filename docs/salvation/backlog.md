@@ -207,7 +207,6 @@ need an audit first. V items come first in each group.
 ## Bosses/instances
 
 - [ ] **M** Not compared: fortress FortCommander/killedCommander shouts, barracks seizure and restore timing (`fort/npcs.rs`), fortress guards, doors and the control-room door — 2026-12-23-round3 §Sieges, Not reached
-- [ ] **M** Not compared: SiegeZone.onDieInside (Battleground Death Syndrome 5660, `player_death.rs`) — 2026-12-23-round3 §Sieges, Not reached
 - [ ] **M** Not checked: whether the start-of-siege teleport PvP-flags evicted players through zone revalidation (Java evicts before it activates the zone) — 2026-12-23-round3 §Sieges, Not reached
 - [ ] **M** Not compared: castle chamberlain door/trap prices and function rental, mass gatekeeper, Venom, the siege RelationChanged bits — 2026-12-23-round3 §Sieges, Not reached
 - [ ] **M** Valakas target choice: Java targets any visible living playable, summons included, and keeps it while it stays in his region; the port takes living players in lair zone 13010 only — round5-bosses-a §6.7
@@ -221,7 +220,6 @@ need an audit first. V items come first in each group.
 - [ ] **M** Not audited: instance scripts SSQDisciplesNecropolisPast (196's Seals of Binding, Lilims, doors) and SSQSanctumOftheLordsOfDawn — round9-quests §Not reached
 - [ ] **M** Not compared: Seven Signs/Freya instance templates' spawn lists and door states beyond what the scripts name — round9-quests §Not reached
 - [ ] **M** Not audited: Ice Queen's Castle fights (IceQueensCastle, IceQueensCastleBattle, FreyasSteward, Sirra), only the 10285/10286 hand-offs — round9-quests §Not reached
-- [ ] **M** `territory_war_hq.xml`'s 19 HqZones not loaded; needs `hq_residence_at`/`siege/battlefield.rs` widened to any HQ zone (flag planting) — round11-world-data §4.3
 - [ ] **J** Valakas entry counter never resets (Java bug copied) — round5-bosses-a §6.8
 - [ ] **J** Sailren: a kill outside the zone is ignored (Java behaviour copied) — round5-bosses-a §7.9
 - [ ] **J** Frintezza suicide soldier 18333: Java throws an NPE here; the port's path not reviewed — round5-bosses-a §8.9
@@ -363,7 +361,6 @@ need an audit first. V items come first in each group.
 - [ ] **M** Faction chat and ChatRandomizer — 2026-12-22-round2 §Chat, Not covered (faction system off)
 - [ ] **M** Fake-player whisper branch — 2026-12-22-round2 §Chat, Not covered (fake players off)
 - [ ] **M** Siege maxConcurrent (5) — 2026-12-23-round3 §1.5 (never reached on this dist)
-- [ ] **M** SiegeZone.onPlayerLogoutInside (a non-owner in a siege zone goes to town at logout) — 2026-12-23-round3 §Sieges, Not reached, round11-player-d §1.3 (position already stored; never reaches the DB)
 - [ ] **M** WarriorFishingBlock — round4-fishing §Not reached (no Salvation fishing spawn uses it)
 - [ ] **M** OpFishingCast/OpFishingPumping/OpFishingReeling conditions and the fishing skills — round4-fishing §Not reached (no dist skill uses them)
 - [ ] **M** PlayerStat rod branch NPE for a rod with no `<rod>` row — round4-fishing §Not reached (unreachable)

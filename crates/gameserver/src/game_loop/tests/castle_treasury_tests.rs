@@ -86,6 +86,7 @@ fn insert_tax_zone(world: &mut World, castle_id: i32) {
         mother_tree: None,
         sayune_map_id: -1,
         sayune_shut: false,
+        rules: Default::default(),
         teleport: None,
     });
 }
@@ -652,6 +653,7 @@ fn the_rented_functions_speed_up_recovery_in_the_castle() {
         mother_tree: None,
         sayune_map_id: -1,
         sayune_shut: false,
+        rules: Default::default(),
         teleport: None,
     });
     crate::game_loop::siege::treasury::update_castle_function(
