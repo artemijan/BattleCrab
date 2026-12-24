@@ -22,6 +22,8 @@ need an audit first. V items come first in each group.
 
 ## NPC/AI
 
+- [ ] **M** A chase whose target is already inside the offset does nothing; Java sends ARRIVED at once — round28-backlog-combat §Left
+- [ ] **M** A sub-unit NPC arrival skips `moveToNextRoutePoint` / `clientStoppedMoving` / the walker-node bookkeeping — round28-backlog-combat §Left
 
 ## Network/packets
 
@@ -36,6 +38,7 @@ need an audit first. V items come first in each group.
 
 ## Quests
 
+- [ ] **M** Q493 sends the NPC log list on every kill that does not finish the step; Java's `actionForEachPlayer` sends nothing itself (check `Quest.notifyKill`) — round28-backlog-misc §Left
 - [ ] **M** Movie ids 24-30 not checked against the client's movie table — round9-quests §Not reached, round23-backlog-quests §19
 - [ ] **M** Q465: nothing in Java frees a Fairy Citizen (32923), so no Mark of Friendship is given and the quest cannot finish; a stranger's freed citizen gets the no-quest page where Java shows nothing — round22-quests-b7 §Left, round23-backlog-quests §24
 - [ ] **M** Q10876, 10882, 10883: no source for the stew, the storybooks or the two bosses (Java's own TODOs), so they cannot finish — round22-quests-b9 §Left, round23-backlog-quests §31

@@ -104,8 +104,26 @@ fn a_hit_on_the_way_home_turns_the_mob_back() {
     drain(&mut rx);
     ai::npc_ai_tick(&mut world);
     assert_eq!(intention(&world, MOB), NpcIntention::MoveTo);
+    // Struck past the leash range, `onEvtAttacked`'s think would only send it
+    // home again (Java's `thinkAttack` leash runs first); let it walk back
+    // inside the range, then strike.
+    for _ in 0..600 {
+        if world
+            .objects
+            .get_component::<crate::model::components::space::Position>(&MOB)
+            .is_some_and(|p| p.x < 1400)
+        {
+            break;
+        }
+        advance_world(&mut world, 1);
+    }
+    assert_eq!(
+        intention(&world, MOB),
+        NpcIntention::MoveTo,
+        "still on the way"
+    );
 
-    combat::handle_attack_hit(&mut world, ME, MOB, 1, false, false, 0);
+    combat::npc_receive_damage(&mut world, MOB, ME, 1.0, combat::DamageHit::default());
 
     assert_eq!(intention(&world, MOB), NpcIntention::Attack);
     assert!(hate_count(&world, MOB) > 0, "the attacker is hated again");

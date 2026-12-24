@@ -569,3 +569,14 @@ determinism for the suite.
 | Merge | **summons now run their SummonAI on a live server** (the monster-AI gate turned every Servitor/Pet template away, so they never went back to the owner, fetched or walked up to an ordered skill); `onRecalculateStats`' servitor recompute runs even when no owner stat moved (Servitor Share) |
 | Determinism | game state hashed with Fx (deterministic) instead of RandomState; the NPC AI's incidental draws come from the seeded world rng past the forced-roll queue; test worlds start from a fixed seed. Fixes the Octavis and melee-kill flakes at their cause |
 
+## Round 28 (2026-12-24)
+
+Audits: `parity-audit-2026-12-24-round28-backlog-*` (two slices). The user's
+2026-12-24 decisions carried out, plus the round 27 leftovers.
+
+| What | Result |
+|---|---|
+| Combat/AI | the leash walks the mob home (MOVE_TO the spawn, HP/MP restored once if configured, no think on the way, a hit inside the range turns it back, ACTIVE on arrival), no teleport; AttackRequest on an unselected target only selects it (the second attacks); a pet's own weapon feeds its bases, blow crit, dragon defence, on-crit procs and weapon conditions (J, fixed: no doubled base for a stat the weapon lacks); a plain routed chase checks range only at its think; a sub-unit NPC move arrives at once (`moveToLocation`'s first gate) |
+| Macros/quests/admin | SHORTCUT macros accepted (the port-only refusal dropped); Q493 kill credit without the extra range gate; Q454 a soldier struck on the way still arrives (J, fixed); Q623 a 940–999 roll pays the adena/XP prize (J, fixed); the admin grid files use `world.rs`'s constants |
+| Merge | the leash test strikes inside the leash range (struck beyond it, Java's own `thinkAttack` sends the mob home again) |
+
