@@ -446,6 +446,22 @@ pub(super) async fn delete_commission_item(
     );
 }
 
+/// `CastleManager.removeCirclet`'s offline branch: `DELETE FROM items WHERE
+/// owner_id = ? and item_id = ?`.
+pub(super) async fn delete_owner_items_by_item_id(
+    db: &DatabaseConnection,
+    owner_id: i32,
+    item_id: i32,
+) {
+    warn_err(
+        entity::items::Entity::delete_many()
+            .filter(entity::items::Column::OwnerId.eq(owner_id))
+            .filter(entity::items::Column::ItemId.eq(item_id))
+            .exec(db)
+            .await,
+    );
+}
+
 /// `LongTimeEvent.destroyItemsOnEnd`'s row delete.
 pub(super) async fn delete_items_by_item_id(db: &DatabaseConnection, item_id: i32) {
     warn_err(

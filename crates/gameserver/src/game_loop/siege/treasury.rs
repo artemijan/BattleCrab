@@ -195,14 +195,23 @@ pub(crate) fn circlet_of(castle_id: i32) -> i32 {
 /// Java `CastleManager.removeCirclet(ClanMember, castleId)` — take this
 /// castle's circlet off one character, unequipping it first if worn.
 ///
-/// Java has an online and an offline branch (the latter edits the `items` rows
-/// directly). This port is memory-first and keeps every logged-in character's
-/// inventory in the ECS, so the online branch covers everyone it can reach;
-/// a member who is offline keeps the circlet until they log in, where Java
-/// would have deleted the row. Recorded rather than silently equivalent.
+/// An online member (one whose inventory is loaded) loses it in place; for an
+/// offline one the `items` rows go, as Java's offline branch does.
 pub(crate) fn remove_circlet(world: &mut World, member_oid: i32, castle_id: i32) {
     let circlet_id = circlet_of(castle_id);
     if circlet_id == 0 {
+        return;
+    }
+    if !world
+        .objects
+        .has_component::<crate::model::inventory::Inventory>(&member_oid)
+    {
+        let _ = world
+            .db
+            .send(crate::db::DbCommand::DeleteOwnerItemsByItemId {
+                owner_id: member_oid,
+                item_id: circlet_id,
+            });
         return;
     }
     // `if (circlet.isEquipped()) unEquipItemInSlot(...)` — a worn circlet is

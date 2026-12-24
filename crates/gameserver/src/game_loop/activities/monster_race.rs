@@ -14,7 +14,6 @@ use commons::util::rnd;
 
 use crate::data::zone_data::ZoneKind;
 use crate::db::DbCommand;
-use crate::enums::ChatType;
 use crate::game_loop::character::inventory;
 use crate::game_loop::helpers::send_sm_bare_to_client as send_sm;
 use crate::model::components::player::RaceTicket;
@@ -36,12 +35,16 @@ const LAST_RACER_TEMPLATE: i32 = 31026;
 const CODE_SETUP: (i32, i32) = (-1, 0);
 const CODE_OFF: (i32, i32) = (0, 15322);
 const CODE_MID: (i32, i32) = (13765, -1);
+/// `SOUND_1` (`PlaySound(1, "S_Race", …)`, the music) and `SOUND_2`.
+const RACE_MUSIC: &str = "S_Race";
+const RACE_START_SOUND: &str = "ItemSound2.race_start";
 
 /// Roll the eight lanes' 20-step speed tables and decide the placings (Java
 /// `MonsterRace.newSpeeds`). Returns `(speeds, first, second)` where `first`/
-/// `second` are `(lane, total_speed)` — lane `8 - i` for monster index `i`, so
-/// index 0 is lane 8 and index 7 is lane 1. Each step is `Rnd.get(60) + 65`
-/// (65..=124), except the final step which is a flat 100.
+/// `second` are `(lane, total_speed)` — lane `i + 1` for monster index `i`, as
+/// Java's every reader takes it (`getFirstPlace() + 1`, `getMonsters()[lane -
+/// 1]`, `getOdds().get(i)`). A tie goes to the later lane. Each step is
+/// `Rnd.get(60) + 65` (65..=124), except the final step which is a flat 100.
 pub(crate) fn roll_speeds() -> ([[i32; 20]; LANES], (i32, i32), (i32, i32)) {
     let mut speeds = [[0i32; 20]; LANES];
     let mut first = (0i32, 0i32);
@@ -56,7 +59,7 @@ pub(crate) fn roll_speeds() -> ([[i32; 20]; LANES], (i32, i32), (i32, i32)) {
             };
             total += *step;
         }
-        let lane = 8 - i as i32;
+        let lane = i as i32 + 1;
         if total >= first.1 {
             second = first;
             first = (lane, total);
@@ -69,6 +72,11 @@ pub(crate) fn roll_speeds() -> ([[i32; 20]; LANES], (i32, i32), (i32, i32)) {
 
 /// Pari-mutuel odds per lane in lane order 1..=8 (Java `calculateOdds`): a lane
 /// with no bets pays `0`, else `max(1.25, totalPool * 0.7 / laneBets)`.
+///
+/// J, fixed: Java lists the odds of the lanes `_betsPerLane` holds a key for,
+/// so a lane never bet on (and not in `mdt_bets`) shifts every later lane's
+/// odds down one place, and the winner's lookup reads another lane's rate or
+/// throws. All eight lanes are listed here.
 pub(crate) fn calculate_odds(bets: &HashMap<i32, i64>) -> Vec<f64> {
     let total: i64 = (1..=LANES as i32)
         .map(|l| bets.get(&l).copied().unwrap_or(0))
@@ -132,33 +140,76 @@ pub(crate) fn tick(world: &mut World) {
     if world.monster_race.countdown > 1200 {
         world.monster_race.countdown = 0;
     }
+    let n = world.monster_race.race_number;
     match world.monster_race.countdown {
         0 => {
             new_race(world);
             world.monster_race.state = RaceState::AcceptingBets;
             let pkt = race_packet(world, CODE_SETUP);
             broadcast_to_derby(world, &pkt);
-            let n = world.monster_race.race_number;
             announce(
                 world,
-                &format!("Tickets are now available for Monster Race #{n}."),
+                sm_ids::TICKETS_ARE_NOW_AVAILABLE_FOR_MONSTER_RACE_S1,
+                &[n],
+            );
+        }
+        c @ (300 | 600 | 840) => {
+            let minutes = match c {
+                300 => 10,
+                600 => 5,
+                _ => 1,
+            };
+            announce(world, sm_ids::NOW_SELLING_TICKETS_FOR_MONSTER_RACE_S1, &[n]);
+            announce(
+                world,
+                sm_ids::TICKET_SALES_FOR_THE_MONSTER_RACE_WILL_END_IN_S1_MIN,
+                &[minutes],
+            );
+        }
+        c @ 30..=870 if c % 30 == 0 => {
+            announce(
+                world,
+                sm_ids::TICKETS_ARE_NOW_AVAILABLE_FOR_MONSTER_RACE_S1,
+                &[n],
             );
         }
         900 => {
             // Sales close; post the odds.
             world.monster_race.state = RaceState::Waiting;
             world.monster_race.odds = calculate_odds(&world.monster_race.bets);
-            let n = world.monster_race.race_number;
             announce(
                 world,
-                &format!("Ticket sales are closed for Monster Race #{n}. Odds are posted."),
+                sm_ids::TICKETS_ARE_NOW_AVAILABLE_FOR_MONSTER_RACE_S1,
+                &[n],
+            );
+            announce(
+                world,
+                sm_ids::TICKETS_SALES_ARE_CLOSED_FOR_MONSTER_RACE_S1_ODDS_ARE_POSTED,
+                &[n],
             );
         }
+        c @ (960 | 1020) => {
+            let minutes = if c == 960 { 2 } else { 1 };
+            announce(
+                world,
+                sm_ids::MONSTER_RACE_S2_WILL_BEGIN_IN_S1_MIN,
+                &[minutes, n],
+            );
+        }
+        1050 => announce(world, sm_ids::MONSTER_RACE_S1_WILL_BEGIN_IN_30_SEC, &[n]),
+        1070 => announce(
+            world,
+            sm_ids::MONSTER_RACE_S1_IS_ABOUT_TO_BEGIN_COUNTDOWN_IN_FIVE_SEC,
+            &[n],
+        ),
+        c @ 1075..=1079 => announce(world, sm_ids::THE_RACE_WILL_BEGIN_IN_S1_SEC, &[1080 - c]),
         1080 => {
             world.monster_race.state = RaceState::StartingRace;
+            announce(world, sm_ids::THEY_RE_OFF, &[]);
+            broadcast_to_derby(world, &server_packets::play_music(RACE_MUSIC));
+            broadcast_to_derby(world, &server_packets::play_sound(RACE_START_SOUND));
             let pkt = race_packet(world, CODE_OFF);
             broadcast_to_derby(world, &pkt);
-            announce(world, "They're off!");
         }
         1085 => {
             let pkt = race_packet(world, CODE_MID);
@@ -174,62 +225,6 @@ pub(crate) fn tick(world: &mut World) {
                 let pkt = server_packets::delete_object(oid);
                 broadcast_to_derby(world, &pkt);
             }
-        }
-        // Java's reminder cadence, in the free-text style this module
-        // announces with: a 30-second "tickets available" drumbeat while the
-        // window is open, the 10/5/1-minute sale-closing warnings, and the
-        // pre-race countdown notices.
-        c @ 300 | c @ 600 | c @ 840 => {
-            let n = world.monster_race.race_number;
-            let minutes = match c {
-                300 => 10,
-                600 => 5,
-                _ => 1,
-            };
-            announce(
-                world,
-                &format!("Now selling tickets for Monster Race #{n}."),
-            );
-            announce(
-                world,
-                &format!("Ticket sales for the Monster Race will end in {minutes} minute(s)."),
-            );
-        }
-        c @ 30..=870 if c % 30 == 0 => {
-            let n = world.monster_race.race_number;
-            announce(
-                world,
-                &format!("Tickets are now available for Monster Race #{n}."),
-            );
-        }
-        c @ 960 | c @ 1020 => {
-            let n = world.monster_race.race_number;
-            let minutes = if c == 960 { 2 } else { 1 };
-            announce(
-                world,
-                &format!("Monster Race #{n} will begin in {minutes} minute(s)."),
-            );
-        }
-        1050 => {
-            let n = world.monster_race.race_number;
-            announce(
-                world,
-                &format!("Monster Race #{n} will begin in 30 seconds."),
-            );
-        }
-        1070 => {
-            let n = world.monster_race.race_number;
-            announce(
-                world,
-                &format!("Monster Race #{n} is about to begin. Countdown in five seconds."),
-            );
-        }
-        c @ 1075..=1079 => {
-            let seconds = 1080 - c;
-            announce(
-                world,
-                &format!("The race will begin in {seconds} second(s)."),
-            );
         }
         _ => {}
     }
@@ -295,10 +290,10 @@ fn finish_race(world: &mut World) {
     let n = world.monster_race.race_number;
     announce(
         world,
-        &format!(
-            "First prize goes to lane {first_lane}, second to lane {second_lane}. Monster Race #{n} is finished."
-        ),
+        sm_ids::FIRST_PRIZE_GOES_TO_THE_PLAYER_IN_LANE_S1_SECOND_PRIZE_GOES_TO_THE_PLAYER_IN_LANE_S2,
+        &[first_lane, second_lane],
     );
+    announce(world, sm_ids::MONSTER_RACE_S1_IS_FINISHED, &[n]);
     world.monster_race.race_number += 1;
 }
 
@@ -342,11 +337,14 @@ fn broadcast_to_derby(world: &World, pkt: &[u8]) {
     }
 }
 
-fn announce(world: &World, text: &str) {
-    let pkt = server_packets::creature_say(0, ChatType::Announcement, "", text, None);
-    broadcast_to_derby(world, &pkt);
+/// A system message with integer parameters to the Derby Track.
+fn announce(world: &World, message: i16, params: &[i32]) {
+    let params: Vec<SmParam> = params.iter().map(|&p| SmParam::Int(p)).collect();
+    broadcast_to_derby(
+        world,
+        &server_packets::system_message_with(message, &params),
+    );
 }
-
 // ---------------------------------------------------------------------------
 // The RaceManager NPC dialog (Java `RaceManager.onBypassFeedback`, NPC 30995)
 // ---------------------------------------------------------------------------

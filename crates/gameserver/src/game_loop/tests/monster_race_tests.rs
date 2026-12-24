@@ -16,9 +16,9 @@ use crate::scheduler::ScheduledTask;
 fn roll_speeds_picks_the_fastest_lane_as_the_winner() {
     let (speeds, first, second) = roll_speeds();
 
-    // Totals per lane (monster index i → lane 8 - i).
+    // Totals per lane (monster index i → lane i + 1, as Java reads it).
     let totals: Vec<(i32, i32)> = (0..8)
-        .map(|i| (8 - i as i32, speeds[i].iter().sum()))
+        .map(|i| (i as i32 + 1, speeds[i].iter().sum()))
         .collect();
     let max = totals.iter().map(|&(_, t)| t).max().unwrap();
     assert_eq!(first.1, max, "first place has the highest total speed");
