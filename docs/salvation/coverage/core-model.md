@@ -1412,7 +1412,6 @@ Where a file is partial, the batch covers what its note lists as not compared.
     `BroadcastingTower`, `Door`, `DoorStat`, and the remaining player tasks (including
     `DismountTask` and `WarnUserTakeBreakTask`, both not ported).
 
-Not ported today (3 units, 185 lines): `actor/tasks/player/WarnUserTakeBreakTask` (the
-hourly "playing for an extended period" line from `onPlayerEnter`),
-`actor/tasks/player/DismountTask` and `zone/type/NoLandingZone` (a wyvern entering a
-no-landing zone is never dismounted; the zone is parsed only).
+Not ported today: none. `actor/tasks/player/WarnUserTakeBreakTask` and
+`actor/tasks/player/DismountTask` were ported in round 7 and `zone/type/NoLandingZone`
+audited in round 14; round 17 re-checked all three against Java.

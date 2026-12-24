@@ -50,6 +50,8 @@ need an audit first. V items come first in each group.
 - [ ] **M** Event drops go to the top damage dealer, not Java's last attacker — round15-residences-minigames-seasonal §9.2
 - [ ] **M** A shot item leaving the bag does not disarm its auto-use (the removal funnel runs after the item is gone) — round16-skill-progression-windows §2.3
 - [ ] **M** Alchemy cube: malformed item counts are dropped where Java answers `FAIL_ITEM_WRONG`; the Air Stone count is not saturated to `int` — round16-cc-duels-side-systems §5.2–5.3
+- [ ] **M** `ExMultiSellResult` carries the amount given, not the stack size Java writes — round17-map-info-premium-packets §Left
+- [ ] **M** `CursedWeapon.increaseKills` broadcasts UserInfo (Java: to the wielder only) — round17-player-holders §2.7
 
 ## Skills/effects
 
@@ -217,6 +219,10 @@ need an audit first. V items come first in each group.
 - [ ] **M** `ExStorageMaxCount`'s subclass-lock gate and 300 ms debounce — round16-skill-progression-windows §2.4
 - [ ] **M** `ON_PLAYER_ABILITY_POINTS_CHANGED` fires once per learn and not on reset (only listener Q10811 unaffected) — round16-skill-progression-windows §6.1
 - [ ] **V** Macros holding a SHORTCUT command are refused (SM 810): a port-only anti-AFK rule Java does not have — needs the user's decision — round16-skill-progression-windows §3.3
+- [ ] **M** GM packet forge truncates an over-wide int operand where Java refuses it — round17-beauty-contacts-gm-packets §8.2
+- [ ] **M** `Shortcuts.updateShortcuts` keeps the slot's characterType (Java writes 1) — round17-player-holders §4.4
+- [ ] **M** No `Die` broadcast for a broken siege gate — round17-vehicles-doors-misc §1.6
+- [ ] **M** Monster Race manager: the `val == 20` restart condition (`&&` vs `||`) — round17-vehicles-doors-misc §5.5
 
 ## Bosses/instances
 
@@ -244,6 +250,8 @@ need an audit first. V items come first in each group.
 - [ ] **M** Boat scripts' departure/arrival `PlaySound` — round15-lifecycle-vehicles §Left
 - [ ] **J** Rune harbor dock lock never holds in Java (index 3 of 3); the busy-dock wait is not ported — round15-residences-minigames-seasonal §3.2
 - [ ] **M** `Castle.removeOwner` through clan dissolution not compared — round16-castles-forts §1.3
+- [ ] **M** Duel arena closes after the teleport home, not when the duel is decided; arena spawns are a fixed pair, not a random spawn from each half — round17-player-holders §1.14
+- [ ] **M** Krateis' Cube respawn heals fully, not by the revive ratios — round17-vehicles-doors-misc §3.3
 
 ## Quests
 
@@ -294,6 +302,8 @@ need an audit first. V items come first in each group.
 - [ ] **M** HWID bans re-check only on the next HWID packet; no immediate kick when applied (BanHandler HWID arm) — round12-bypass-board-commands §2.5
 - [ ] **M** `//geomap_reload` (GeoEngine.reloadRegion) not ported; needs the region table behind a lock or atomic swap — round12-geodata §Left
 - [ ] **M** Shutdown: restart/shutdown exit codes, `PrecautionaryRestartManager`, DB backup; per-manager save list not checked one by one — round15-lifecycle-vehicles §Left
+- [ ] **M** `AdminCommandHandler` confirm text: Java "want execute", port "want to execute" — round17-beauty-contacts-gm-packets §Left
+- [ ] **M** PunishmentTask: an ended row is deleted (Java keeps it with expiration = now); a punishment started already expired is applied and stored — round17-player-holders §9.4
 
 ## Data/datapack
 
@@ -370,6 +380,9 @@ need an audit first. V items come first in each group.
 - [ ] **M** `findNearestCastle`'s truncated `long` distance (sub-unit); `AttackerRespawn` not read (0 on this dist) — round15-residences-minigames-seasonal §1.3, §2.2
 - [ ] **M** Sub-pledge clan skill rows folded into / dropped from the main set at restore; expired ally/character penalties not zeroed at restore; alliance names accept non-decimal numerics — round16-clans §1.3, §4.2, §6.5
 - [ ] **M** `NpcTalkBlockingTime` not ported for movement packets (0 on the dist) — round16-vehicle-minigame-packets §2.8
+- [ ] **M** SubClassHolder: stored subclass level/exp not clamped on restore — round17-player-holders §5
+- [ ] **M** `JailZone.onExit`: Java's delayed, scattered keep-in teleport and lack of a GM exemption — round17-vehicles-doors-misc §7.3
+- [ ] **M** Teleporter half-price window read in UTC — round17-economy-leftovers §Left
 
 ## Won't fix (reason recorded)
 
@@ -513,6 +526,8 @@ need an audit first. V items come first in each group.
 - [ ] **M** IdManager freed-id reuse — the monotonic counter is safe and never collides — round16-admin-services §Left
 - [ ] **M** AdminData undefined access level, SchemeBuffer NPC pages, wedding cleanup, AntiFeedManager — no such id / NPC not spawned / mod not ported / disabled on the dist — round16-admin-services §Left
 - [ ] **M** `ExBasicActionList` id order, cursed weapon list order, MPCC accept left pending, second `RequestShuttleGetOn` — HashMap order or same as Java — round16-skill-progression-windows §4.5; round16-vehicle-minigame-packets §4.5, §6.2; round16-cc-duels-side-systems §4.4
+- [ ] **M** Skill/item displayId, premium herb arm, Olympiad ObserverReturn, observation setBlockActions, vote fake-player arm, enchant down supports/attribute safe scrolls, controllable airship helm, door group cascades/emitters, wedding mod — none on the dist / covered by other gates / mod off — round17-beauty-contacts-gm-packets; round17-map-info-premium-packets; round17-economy-leftovers; round17-vehicles-doors-misc; round17-player-holders
+
 
 
 

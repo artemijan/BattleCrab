@@ -362,6 +362,24 @@ Audits: `parity-audit-2026-12-24-round16-clans`, `-castles-forts`,
 
 Left items went to `backlog.md` (19 lines tagged `round16-`).
 
+## Round 17 (2026-12-24)
+
+Audits: `parity-audit-2026-12-24-round17-player-holders`,
+`-economy-leftovers`, `-vehicles-doors-misc`,
+`-beauty-contacts-gm-packets`, `-map-info-premium-packets`. This closes the
+core rounds (model, managers, network, core-ai) except the login server.
+
+| What | Result |
+|---|---|
+| Player holders and social (core-model batch 19) | fixed: the duel lifecycle (Java's 3 s / silent 20 s / 3-2-1 countdown, result before ExDuelEnd, surrender at the next check, kneel and end 5 s later, team auras, no vitals restore on cancel, leaving the party mid-duel; party duel decided at the last member, J, fixed), cursed weapon drops (Java's exclusions, scatter, 15 s reservation, looter's region, mounted pickup), macro cut at 255 characters, petition ids from the pool, chat-ban visual at login |
+| Economy leftovers (core-model batch 20) | fixed: AttackTrait/DefenceTrait augment options (1,012) now apply, a re-applied option keeps one copy (J, fixed), the template enchant limit always checked, per-item scroll groups, Java's 15 s drop protection on every NPC drop, merchants/warehouses attackable by monsters, gatekeepers busy during their castle's siege, buy-list item info, clan reward lock |
+| Vehicles, doors, minigames, misc (core-model batch 21) | fixed: door max HP with the castle upgrade ratio everywhere, `Door.isAutoAttackable` (owners, showHp, NPCs), broken gates stay shut but passable, walls hurt only by siege weapons, ferry headings, Krateis' Cube timings and checks, Coliseum kill/tower/teleport rules, Monster Race ticket messages and a ticket-19 crash (J, fixed), observation tower pages, illegal-action punishment captures the offender |
+| Beauty shop, contacts, petitions, GM packets (network batch 13, first half) | fixed: `ExConfirmAddingContact` opcode FE:D3 (Java writes the auction command's D2; J, fixed — needs a client check), GM panes use the stored name, clan rank, the full skill list, red item rows and Java's exp fraction; empty `//` answers; petition notice order |
+| Map, info, premium, observation windows (network batch 13, second half) | every layout matched; fixed: the instance zone window names the instance the player is bound to, premium withdrawals drop overflow at the feet |
+| Merge: 2 failures | the frightened orc's bribe stacks are protected through DropProtection, and the cursed drop announce uses the looter's position (Java) |
+
+Left items went to `backlog.md` (14 lines tagged `round17-`).
+
 ## Not yet checked
 
 The remaining quests (each round 5 and 6 file lists which it covered),
