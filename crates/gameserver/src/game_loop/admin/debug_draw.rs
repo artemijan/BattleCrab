@@ -126,6 +126,18 @@ fn draw_doors(world: &mut World, client_id: u32, object_id: i32) {
     state_mut(world, object_id).door_anchor = (px, py, pz);
 }
 
+/// `AdminDoorControl`'s `//showdoors [off]` — draw the doors in view that are
+/// not drawn yet (each answered "Found door ID"), or, with `off` anywhere on
+/// the line (Java `command.contains("off")`), erase the drawn ones. The debug
+/// panel's door toggle runs the same two halves.
+pub(super) fn admin_showdoors(world: &mut World, client_id: u32, object_id: i32, full: &str) {
+    if full.contains("off") {
+        clear_doors(world, client_id, object_id);
+    } else {
+        draw_doors(world, client_id, object_id);
+    }
+}
+
 fn clear_doors(world: &mut World, client_id: u32, object_id: i32) {
     let Some((px, py, _)) = pos_of(world, object_id) else {
         return;
@@ -360,6 +372,15 @@ pub(super) fn set_debug(world: &mut World, client_id: u32, object_id: i32, kind:
         }
         "movement" => {
             let was = state_mut(world, object_id).movement;
+            if on
+                && !was
+                && world
+                    .objects
+                    .has_component::<crate::model::components::space::Movement>(&object_id)
+            {
+                send_message(world, client_id, "Cannot start debugging while moving.");
+                return;
+            }
             state_mut(world, object_id).movement = on;
             if on && !was {
                 draw_move_line(world, client_id, object_id);

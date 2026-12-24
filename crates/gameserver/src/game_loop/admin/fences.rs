@@ -91,6 +91,17 @@ pub(super) fn admin_fence(
                 }
             }
         }
+        // Java's catch: an id that does not parse (or is missing).
+        "admin_removefence" | "admin_gofence" if arg(0).is_none() => {
+            send_message(
+                world,
+                client_id,
+                "Invalid object ID or target was not found.",
+            );
+            if command == "admin_removefence" {
+                list(world, client_id, 0);
+            }
+        }
         "admin_removefence" => {
             match fence {
                 Some(fence) => {

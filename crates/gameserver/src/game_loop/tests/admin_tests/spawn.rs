@@ -53,6 +53,9 @@ fn list_spawns_finds_a_territory_spawned_npc() {
 #[test]
 fn gospawn_teleports_to_the_listed_spawn() {
     let (mut world, ..) = admin_world();
+    // Java's `teleToLocation(loc, true)` scatters; switched off to read the
+    // exact point.
+    world.cfg.character.offset_on_teleport_enabled = false;
     let mut gm_rx = ingame_player_access(&mut world, 1, 7206, 100);
     drain(&mut gm_rx);
 
@@ -255,19 +258,20 @@ fn admin_delete_without_npc_target_warns() {
     );
 }
 
-/// `//spawn` with an unknown NPC id is refused.
+/// `//spawn` with an unknown NPC id is refused: Java's null template lands in
+/// the command's catch, which re-opens `spawns.htm` without a line.
 #[test]
 fn admin_spawn_rejects_unknown_npc() {
     let (mut world, ..) = admin_world();
     let mut gm_rx = ingame_player_access(&mut world, 1, 7602, 100);
     drain(&mut gm_rx);
 
+    let next = world.next_npc_object_id;
     on_packet(&mut world, 1, build_admin("spawn 99999"));
-    assert_eq!(
-        count_system_messages(&drain(&mut gm_rx)),
-        1,
-        "does-not-exist line"
-    );
+    let pkts = drain(&mut gm_rx);
+    assert_eq!(count_system_messages(&pkts), 0, "no line");
+    assert!(has_admin_html(&pkts), "the spawn menu");
+    assert_eq!(world.next_npc_object_id, next, "nothing spawned");
 }
 
 /// `//spawn <npcId>` creates the NPC at the GM's location and shows it to them.
@@ -320,8 +324,8 @@ fn admin_spawnat_creates_npc_at_coords() {
 }
 
 /// `//spawn` with no arguments must not panic (it used to index `args[0]` on an
-/// empty token list, killing the game thread) — it answers with the spawns menu
-/// and the "doesnt exist" message like an unknown id does.
+/// empty token list, killing the game thread) — with no NPC targeted for the
+/// quick box it answers with the spawns menu, as an unknown id does.
 #[test]
 fn admin_spawn_without_args_does_not_panic() {
     let (mut world, ..) = admin_world();
@@ -331,8 +335,8 @@ fn admin_spawn_without_args_does_not_panic() {
     on_packet(&mut world, 1, build_admin("spawn"));
     let pkts = drain(&mut gm_rx);
     assert!(
-        pkts.iter().any(|p| contains_utf16(p, "doesnt exist")),
-        "GM is told the (missing) NPC doesnt exist instead of the server dying"
+        has_admin_html(&pkts),
+        "the spawn menu, and the server lives"
     );
 }
 
@@ -718,6 +722,7 @@ fn list_spawns_with_an_empty_quick_box_uses_the_target() {
 #[test]
 fn gospawn_with_an_empty_quick_box_uses_the_target() {
     let (mut world, ..) = admin_world();
+    world.cfg.character.offset_on_teleport_enabled = false;
     let mut gm_rx = ingame_player_access(&mut world, 1, 7208, 100);
     drain(&mut gm_rx);
 

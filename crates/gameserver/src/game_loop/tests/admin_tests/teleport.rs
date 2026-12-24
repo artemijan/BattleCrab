@@ -29,6 +29,8 @@ fn admin_teleport_moves_gm_to_coords() {
 #[test]
 fn admin_recall_brings_player_to_gm() {
     let (mut world, ..) = admin_world();
+    // Java's `teleToLocation(loc, true)` scatters; off to read the exact spot.
+    world.cfg.character.offset_on_teleport_enabled = false;
     let mut gm_rx = ingame_player_access(&mut world, 1, 7105, 100);
     let mut other_rx = ingame_player_access(&mut world, 2, 7106, 0);
     drain(&mut gm_rx);
@@ -166,11 +168,11 @@ fn teleto_mode_words_arm_the_click_to_move_latch() {
     );
 }
 
-/// A bare `//teleto` keeps its teleport-to-target meaning — only the three mode
-/// words are latches, so the alias the char-management pages use is not
-/// swallowed by the new arm.
+/// A bare `//teleto` does nothing: Java's arms are exact matches on the three
+/// mode words (and `//teleto end`), so the bare word falls off the if-chain.
+/// The port used to teleport the GM to the target here.
 #[test]
-fn bare_teleto_still_teleports_to_the_target() {
+fn bare_teleto_does_nothing() {
     use crate::enums::AdminTeleportType;
     let (mut world, ..) = admin_world();
     let mut gm_rx = ingame_player_access(&mut world, 1, 8922, 100);
@@ -179,10 +181,12 @@ fn bare_teleto_still_teleports_to_the_target() {
     drain(&mut other_rx);
     set_position(&mut world, 8923, (2500, 2600, 2700));
     world.objects.add_components(&8922, TargetRef(Some(8923)));
+    let start = *world.objects.get_component::<Position>(&8922).unwrap();
 
     on_packet(&mut world, 1, build_admin("teleto"));
     let pos = *world.objects.get_component::<Position>(&8922).unwrap();
-    assert_eq!((pos.x, pos.y), (2500, 2600), "teleported to the target");
+    assert_eq!((pos.x, pos.y), (start.x, start.y), "nobody moved");
+    assert_eq!(count_system_messages(&drain(&mut gm_rx)), 0, "no line");
     assert_eq!(
         world
             .objects
@@ -320,6 +324,8 @@ fn goto_char_reopens_the_page_except_on_an_unresolved_target() {
 fn admin_teleportto_moves_the_gm_to_a_named_player() {
     use model::components::space::Position;
     let (mut world, ..) = admin_world();
+    // `teleToLocation(loc, true, …)` scatters; off to read the exact spot.
+    world.cfg.character.offset_on_teleport_enabled = false;
     let mut gm_rx = ingame_player_access(&mut world, 1, 7120, 100);
     let _target_rx = ingame_player(&mut world, 2, 7121, 50_000, 60_000, -3000);
     {

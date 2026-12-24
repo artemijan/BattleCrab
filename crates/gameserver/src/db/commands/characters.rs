@@ -556,6 +556,33 @@ pub(super) async fn reset_vitality(db: &DatabaseConnection, weekly: bool) {
     );
 }
 
+/// `AdminTeleport.changeCharacterPosition`: move an offline character's
+/// stored position, and report whether any row changed.
+pub(super) async fn move_offline_character(
+    db: &DatabaseConnection,
+    event_tx: &EventTx,
+    client_id: u32,
+    char_name: String,
+    (x, y, z): (i32, i32, i32),
+) {
+    let moved = entity::characters::Entity::update_many()
+        .col_expr(entity::characters::Column::X, x.into())
+        .col_expr(entity::characters::Column::Y, y.into())
+        .col_expr(entity::characters::Column::Z, z.into())
+        .filter(entity::characters::Column::CharName.eq(&char_name))
+        .exec(db)
+        .await
+        .is_ok_and(|r| r.rows_affected > 0);
+    let _ = event_tx.send(DbEvent::OfflineCharacterMoved {
+        client_id,
+        char_name,
+        x,
+        y,
+        z,
+        moved,
+    });
+}
+
 pub(super) async fn repair_character(db: &DatabaseConnection, char_name: String) {
     // Java `AdminRepairChar`, verbatim. Best-effort: each statement
     // is independent, keyed by name / resolved id.

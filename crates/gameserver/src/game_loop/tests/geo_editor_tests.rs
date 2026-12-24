@@ -202,9 +202,9 @@ fn cell_panel_buttons_edit_and_reopen() {
     );
 }
 
-/// **The long forms edit the GM's own cell and report in text.** Java only
+/// **The long forms edit the GM's own cell and answer nothing.** Java only
 /// re-opens the panel for the short aliases (`!actualCommand.contains("geo")`),
-/// so `//geodisablenorth` typed in the command bar stays a chat-level tool.
+/// and the long forms send no line either.
 #[test]
 fn long_form_edits_own_cell_without_the_panel() {
     let (mut world, mut rx, (gx, gy)) = geo_world(0);
@@ -221,10 +221,7 @@ fn long_form_edits_own_cell_without_the_panel() {
             .all(|p| p[0] != server_packets::opcodes::SHOW_BOARD),
         "no panel for the long form"
     );
-    assert!(
-        pkts.iter().any(|p| contains_utf16(p, "north disabled")),
-        "the edit is reported in chat"
-    );
+    assert_eq!(count_system_messages(&pkts), 0, "and no chat line");
 
     // And it takes an explicit cell like Java's optional geoX/geoY pair.
     on_packet(

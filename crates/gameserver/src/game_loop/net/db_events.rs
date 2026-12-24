@@ -61,6 +61,20 @@ pub(crate) fn handle_db_event(world: &mut World, event: DbEvent) {
         } => {
             crate::game_loop::commerce::warehouse::on_freight_refused(world, sender_id, items, fee)
         }
+        DbEvent::OfflineCharacterMoved {
+            client_id,
+            char_name,
+            x,
+            y,
+            z,
+            moved,
+        } => crate::game_loop::admin::teleport::on_offline_character_moved(
+            world,
+            client_id,
+            &char_name,
+            (x, y, z),
+            moved,
+        ),
         DbEvent::CharDetailLoaded {
             client_id,
             name,

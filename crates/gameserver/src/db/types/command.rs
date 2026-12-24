@@ -1160,5 +1160,15 @@ pub enum DbCommand {
     RepairCharacter {
         char_name: String,
     },
+    /// `AdminTeleport.changeCharacterPosition` (`//recall` of an offline
+    /// character): `UPDATE characters SET x, y, z WHERE char_name`, answered
+    /// with [`DbEvent::OfflineCharacterMoved`](super::DbEvent).
+    MoveOfflineCharacter {
+        client_id: u32,
+        char_name: String,
+        x: i32,
+        y: i32,
+        z: i32,
+    },
     Shutdown,
 }

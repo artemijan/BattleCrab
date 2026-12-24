@@ -989,6 +989,16 @@ pub(crate) async fn run(
             DbCommand::RepairCharacter { char_name } => {
                 characters::repair_character(&db, char_name).await
             }
+            DbCommand::MoveOfflineCharacter {
+                client_id,
+                char_name,
+                x,
+                y,
+                z,
+            } => {
+                characters::move_offline_character(&db, &event_tx, client_id, char_name, (x, y, z))
+                    .await
+            }
             DbCommand::Shutdown => break,
         }
     }

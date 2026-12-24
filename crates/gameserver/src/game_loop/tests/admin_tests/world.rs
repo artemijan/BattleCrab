@@ -812,8 +812,8 @@ fn forge_send_sc_writes_the_forged_packet_to_the_gm() {
 }
 
 /// `cs` refuses rather than forging an inbound packet — matching Java, whose
-/// branch throws `UnsupportedOperationException`. The refusal is the ported
-/// behaviour, so it must be visible rather than silent.
+/// branch throws `UnsupportedOperationException` into the catch that prints
+/// the send usage and re-opens the main page.
 #[test]
 fn forge_send_cs_refuses_like_java() {
     let (mut world, ..) = admin_world();
@@ -1046,8 +1046,8 @@ fn zone_visual_outlines_the_zone_and_clears_it_again() {
     );
 }
 
-/// A numeric argument visualises that one zone by id; an unknown id says so
-/// and drops nothing.
+/// A numeric argument visualises that one zone by id; an unknown id drops
+/// nothing (Java's null zone throws, so it answers nothing either).
 #[test]
 fn zone_visual_takes_a_zone_id() {
     let (mut world, ..) = admin_world();

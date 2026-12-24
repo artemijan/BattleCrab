@@ -56,7 +56,7 @@ pub(crate) mod premium;
 pub(crate) mod shift_click;
 mod skills;
 pub(crate) mod spawn;
-mod teleport;
+pub(crate) mod teleport;
 pub(crate) mod transforms;
 pub(crate) mod vitals;
 mod world_cmds;
@@ -376,7 +376,7 @@ fn dispatch(world: &mut World, client_id: u32, object_id: i32, command: &str, fu
         // Teleport HTML menus — `admin_tele` is the "Additional Movement
         // Options" window (`move.htm`), NOT a coordinate teleport.
         "admin_show_moves" | "admin_show_moves_other" | "admin_show_teleport" | "admin_tele" => {
-            admin_teleport_menu(world, client_id, command)
+            admin_teleport_menu(world, client_id, object_id, command)
         }
         // AdminRide — strider/wolf/wyvern are mounts; horse/bike are transforms.
         "admin_ride_strider" => admin_ride(world, client_id, object_id, Mount::Strider),
@@ -404,8 +404,7 @@ fn dispatch(world: &mut World, client_id: u32, object_id: i32, command: &str, fu
         "admin_teleportto" => admin_teleportto(world, client_id, object_id, &args),
         // "Additional Movement Options" click-to-move latches (`move.htm`'s
         // "Move:" row). `//instant_move` is a command of its own; the other
-        // three ride on `//teleto <word>`, which otherwise teleports the GM to
-        // its target.
+        // three ride on `//teleto <word>`.
         "admin_instant_move" => {
             admin_teleto_mode(world, client_id, object_id, AdminTeleportType::Demonic)
         }
@@ -421,13 +420,14 @@ fn dispatch(world: &mut World, client_id: u32, object_id: i32, command: &str, fu
             Some("end") => {
                 admin_teleto_mode(world, client_id, object_id, AdminTeleportType::Normal)
             }
-            // Send the GM to the current target.
-            _ => admin_teleto(world, client_id, object_id),
+            // Java's arms are exact matches on the three mode words; a bare
+            // `//teleto` (or any other word) falls off the if-chain.
+            _ => {}
         },
-        // `AdminMenu`'s target-based jump. Its `AdminTeleport` namesake
-        // `//teleportto <name>` is a *different* command — by name, dispatched
-        // above — and this arm used to answer for both.
-        "admin_teleport_to_character" => admin_teleto(world, client_id, object_id),
+        // `AdminTeleport.teleportToCharacter` on the current target. Its
+        // namesake `//teleportto <name>` is a *different* command — by name,
+        // dispatched above.
+        "admin_teleport_to_character" => admin_teleport_to_character(world, client_id, object_id),
         // Create an item on the GM.
         "admin_create_item" => admin_create_item(world, client_id, object_id, &args),
         // Create a named coin (adena/alt currencies) on the GM.
@@ -616,18 +616,19 @@ fn dispatch(world: &mut World, client_id: u32, object_id: i32, command: &str, fu
             admin_top_spawn_count(world, client_id, &args)
         }
         "admin_spawn_debug_print" | "admin_spawn_debug_print_menu" => {
-            admin_spawn_debug_print(world, client_id, object_id)
+            admin_spawn_debug_print(world, client_id, object_id, command, &args)
         }
         // List NPCs visible from the GM.
         "admin_scan" => admin_scan(world, client_id, object_id, &args),
         // Delete an NPC by object id (the scan list's Delete links).
-        "admin_deletenpcbyobjectid" => {
-            admin_delete_npc_by_object_id(world, client_id, object_id, &args)
-        }
+        "admin_deletenpcbyobjectid" => admin_delete_npc_by_object_id(world, client_id, &args),
         // Create item / one-off spawn by combined id.
         "admin_summon" => admin_summon(world, client_id, object_id, &args),
-        // Despawn the targeted NPC.
-        "admin_delete" => admin_delete(world, client_id, object_id),
+        // Despawn the targeted NPC, or every NPC within a range; a territory
+        // spawn takes its whole group.
+        "admin_delete" => admin_delete(world, client_id, object_id, &args),
+        "admin_delete_group" => admin_delete_group(world, client_id, object_id),
+        "admin_circlespawn" => admin_circlespawn(world, client_id, object_id, &args),
         // Target a player by name.
         "admin_target" => admin_target(world, client_id, object_id, full),
         // Invulnerability / undying toggles (self or targeted player).
@@ -774,7 +775,7 @@ fn dispatch(world: &mut World, client_id: u32, object_id: i32, command: &str, fu
         "admin_msgx" => admin_msgx(world, client_id, full),
         "admin_html" => admin_html(world, client_id, &args),
         "admin_loadhtml" => admin_loadhtml(world, client_id, &args),
-        "admin_showdoors" => admin_showdoors(world, client_id, object_id),
+        "admin_showdoors" => debug_draw::admin_showdoors(world, client_id, object_id, full),
         "admin_debug" => admin_debug(world, client_id, object_id, &args),
         // `AdminAdmin`'s live-rates panel and its setter.
         "admin_config_server" => admin_config_server(world, client_id),
@@ -854,11 +855,13 @@ fn dispatch(world: &mut World, client_id: u32, object_id: i32, command: &str, fu
         | "admin_removefence"
         | "admin_listfence"
         | "admin_gofence" => fences::admin_fence(world, client_id, object_id, command, &args),
-        "admin_zones" | "admin_zone_check" => admin_zones(world, client_id, object_id),
+        "admin_zone_check" => admin_zone_check(world, client_id, object_id),
         "admin_zone_visual" => admin_zone_visual(world, client_id, object_id, &args),
-        "admin_zone_visual_clear" => admin_zone_visual_clear(world, client_id),
+        "admin_zone_visual_clear" => admin_zone_visual_clear(world, client_id, object_id),
         "admin_buy" => admin_buy(world, client_id, object_id, &args),
         "admin_gmshop" => show_admin_html(world, client_id, "gmshops.htm"),
+        "admin_multisell" => admin_multisell(world, client_id, object_id, &args, false),
+        "admin_exc_multisell" => admin_multisell(world, client_id, object_id, &args, true),
         "admin_clan_info" => admin_clan_info(world, client_id, object_id),
         // AdminPledge — the Game panel's "Clan Related" buttons (create / info /
         // setlevel / dismiss / rep), plus AdminClan's pending-leader listing.
@@ -907,11 +910,9 @@ fn dispatch(world: &mut World, client_id: u32, object_id: i32, command: &str, fu
         "admin_empty_vitality" => admin_vitality(world, client_id, object_id, "empty", &args),
         "admin_get_vitality" => admin_vitality(world, client_id, object_id, "get", &args),
         // AdminGeodata read-only queries.
-        "admin_geo_pos" => admin_geo_pos(world, client_id, object_id, false),
-        "admin_geo_spawn_pos" => admin_geo_pos(world, client_id, object_id, true),
-        "admin_geo_can_move" | "admin_geo_can_see" => {
-            admin_geo_can_see(world, client_id, object_id)
-        }
+        "admin_geo_pos" | "admin_geo_spawn_pos" => admin_geo_pos(world, client_id, object_id),
+        "admin_geo_can_move" => admin_geo_can_see(world, client_id, object_id, true),
+        "admin_geo_can_see" => admin_geo_can_see(world, client_id, object_id, false),
         // AdminGeodata editor: tile/cell info, NSWE editing, the cell panels
         // and the region export. The `//en`/`//dn`/… aliases are the panel's
         // own buttons — they carry `<geoX> <geoY>` and re-open it on the edited
@@ -1106,9 +1107,9 @@ fn dispatch(world: &mut World, client_id: u32, object_id: i32, command: &str, fu
 
         "admin_spawnnight" => admin_spawn_phase(world, client_id, true),
         "admin_spawnday" => admin_spawn_phase(world, client_id, false),
-        "admin_unspawnall" => admin_unspawnall(world, client_id),
-        "admin_respawnall" => admin_respawnall(world, client_id),
-        "admin_spawn_reload" => admin_spawn_reload(world, client_id),
+        "admin_unspawnall" => admin_unspawnall(world),
+        "admin_respawnall" => admin_respawnall(world),
+        "admin_spawn_reload" => admin_spawn_reload(world),
         "admin_clan_changeleader" => admin_clan_changeleader(world, client_id, object_id, &args),
         "admin_add_clan_skill" => admin_add_clan_skill(world, client_id, object_id, &args),
         "admin_play_sounds" => admin_play_sounds(world, client_id, &args),

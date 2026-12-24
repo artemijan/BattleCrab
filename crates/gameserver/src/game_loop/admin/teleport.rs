@@ -3,17 +3,16 @@
 //! `//sendhome`, `//walk`, `//teleport_character`, `//recall_npc`, and the
 //! teleport HTML menus).
 
-use super::guard::{self, Guard, OrReject, Reject};
 use crate::enums::AdminTeleportType;
 use crate::game_loop::admin::find_online_player;
 use crate::game_loop::combat::target;
 use crate::game_loop::helpers::player_name_or_empty;
-use crate::game_loop::helpers::{nth_arg, send_message, send_sm_bare_to_client};
+use crate::game_loop::helpers::{instance_of, nth_arg, send_message, send_sm_bare_to_client};
 use crate::game_loop::net::broadcast;
 use crate::game_loop::npc;
 use crate::game_loop::skills::skill_by_id;
+use crate::game_loop::space::instances;
 use crate::game_loop::space::position;
-use crate::game_loop::space::position::region_cell_of;
 use crate::model::Player;
 use crate::model::components::stats::Speeds;
 use crate::model::npc::Npc;
@@ -123,101 +122,193 @@ pub(super) fn admin_move_to(world: &mut World, client_id: u32, object_id: i32, a
     );
 }
 
-/// `AdminTeleport`'s coordinate form (`//teleport x y z`) — send the GM to an
-/// explicit location.
+/// `AdminTeleport`'s coordinate form (`//teleport <x> <y> [z]`) — send the GM
+/// to an explicit location in their own instance. Java reads each number as a
+/// float and truncates it; a missing `z` is the geodata height under the
+/// point (`getHeight(x, y, 10000)`). Anything unreadable is "Wrong
+/// coordinates!".
 ///
 /// The sibling variants live next door: [`admin_teleportto`] takes a player
-/// name, [`admin_teleto`] uses the current target, and [`admin_move_to`] is the
-/// html picker's button.
+/// name, [`admin_teleport_to_character`] uses the current target, and
+/// [`admin_move_to`] is the html picker's button.
 pub(super) fn admin_teleport_coords(
     world: &mut World,
     client_id: u32,
     object_id: i32,
     args: &[&str],
 ) {
-    let coords = (
-        nth_arg::<i32>(args, 0),
-        nth_arg::<i32>(args, 1),
-        nth_arg::<i32>(args, 2),
-    );
-    let (Some(x), Some(y), Some(z)) = coords else {
-        send_message(world, client_id, "Usage: //teleport <x> <y> <z>");
+    // `(int) Float.parseFloat(token)`: a cast that saturates, NaN to 0.
+    let float = |i: usize| {
+        args.get(i)
+            .and_then(|t| t.parse::<f32>().ok())
+            .map(|v| v as i32)
+    };
+    let z = match args.get(2) {
+        None => None,
+        Some(_) => float(2).map(Some).unwrap_or(Some(i32::MIN)),
+    };
+    let (Some(x), Some(y)) = (float(0), float(1)) else {
+        send_message(world, client_id, "Wrong coordinates!");
         return;
+    };
+    let z = match z {
+        Some(i32::MIN) => {
+            send_message(world, client_id, "Wrong coordinates!");
+            return;
+        }
+        Some(z) => z,
+        None => world.geo_of(object_id).get_height(x, y, 10000),
     };
     super::death::teleport_player(world, object_id, x, y, z);
 }
 
-/// `AdminTeleport`'s `//recall <name>` — bring an online player to the GM's
-/// location (or, with no name, the currently targeted player).
-pub(super) fn admin_recall(world: &mut World, client_id: u32, object_id: i32, args: &[&str]) {
-    let result = recall(world, object_id, args);
-    guard::finish(world, client_id, result);
-}
-
-fn recall(world: &mut World, object_id: i32, args: &[&str]) -> Guard<()> {
-    let target = match args.first() {
-        Some(name) => find_online_player(world, name),
-        None => target::current_player(world, object_id),
+/// `teleToLocation(loc, randomOffset, instance)`: into `instance` (0 is the
+/// overworld), leaving the instance the subject stood in when it differs.
+fn tele_into(
+    world: &mut World,
+    subject: i32,
+    instance: i32,
+    (x, y, z): (i32, i32, i32),
+    scattered: bool,
+) {
+    if instance_of(world, subject) != instance {
+        instances::leave(world, subject);
+        if instance != 0 {
+            let back = position::pos_of(world, subject).unwrap_or((x, y, z));
+            world.instances.add_member(instance, subject, back);
+            world.objects.add_components(
+                &subject,
+                crate::model::components::space::InstanceId(instance),
+            );
+        }
     }
-    .or_msg("Usage: //recall <player name>")?;
-    super::death::teleport_to_object(world, target, object_id);
-    Ok(())
+    if scattered {
+        super::death::teleport_player_scattered(world, subject, x, y, z);
+    } else {
+        super::death::teleport_player(world, subject, x, y, z);
+    }
 }
 
-/// `AdminTeleport`'s `//teleto` — send the GM to the current target's position.
-///
-/// Java reaches this only through the *aliases* (`//teleportto <name>`,
-/// `//teleport_to_character`); its own `admin_teleto` arm is the mode latch
-/// below, and a bare `//teleto` falls off the end of the if-chain doing
-/// nothing. The port keeps the bare form as the target-teleport (it is the
-/// documented behaviour of `AdminMenu.teleportToCharacter`) and routes the
-/// three mode words to [`admin_teleto_mode`] before ever getting here.
-pub(super) fn admin_teleto(world: &mut World, client_id: u32, object_id: i32) {
-    let result = teleto(world, object_id);
-    guard::finish(world, client_id, result);
+/// `AdminTeleport.teleportCharacter(player, loc, activeChar)`: a jailed player
+/// stays put ("Sorry, player NAME is in Jail."); anyone else is told "Admin is
+/// teleporting you." and lands scattered at `loc` in the GM's instance, the
+/// GM told "You have recalled NAME".
+fn recall_to(world: &mut World, client_id: u32, gm: i32, player: i32, loc: (i32, i32, i32)) {
+    let name = player_name_or_empty(world, player);
+    if world
+        .objects
+        .get_component::<Player>(&player)
+        .is_some_and(|p| p.jailed)
+    {
+        send_message(
+            world,
+            client_id,
+            &format!("Sorry, player {name} is in Jail."),
+        );
+        return;
+    }
+    send_message(world, client_id, &format!("You have recalled {name}"));
+    if let Some(cid) = crate::game_loop::helpers::client_for_player(world, player) {
+        send_message(world, cid, "Admin is teleporting you.");
+    }
+    let instance = instance_of(world, gm);
+    tele_into(world, player, instance, loc, true);
 }
 
-fn teleto(world: &mut World, object_id: i32) -> Guard<()> {
-    let target = target::current(world, object_id).or_msg("Select a target first.")?;
-    super::death::teleport_to_object(world, object_id, target);
-    Ok(())
+/// `AdminTeleport`'s `//recall <name>` — exactly one name (else "Usage:
+/// //recall <playername>"; a bare `//recall` misses Java's `"admin_recall "`
+/// guard and does nothing). An online player comes to the GM
+/// ([`recall_to`]); an offline one has their stored position set to the GM's
+/// (Java `changeCharacterPosition`, answered by
+/// [`on_offline_character_moved`]).
+pub(super) fn admin_recall(world: &mut World, client_id: u32, object_id: i32, args: &[&str]) {
+    if args.is_empty() {
+        return;
+    }
+    let [name] = args else {
+        send_message(world, client_id, "Usage: //recall <playername>");
+        return;
+    };
+    let Some(gm_pos) = position::pos_of(world, object_id) else {
+        return;
+    };
+    match find_online_player(world, name) {
+        Some(player) => recall_to(world, client_id, object_id, player, gm_pos),
+        None => {
+            let _ = world.db.send(crate::db::DbCommand::MoveOfflineCharacter {
+                client_id,
+                char_name: (*name).to_string(),
+                x: gm_pos.0,
+                y: gm_pos.1,
+                z: gm_pos.2,
+            });
+        }
+    }
 }
 
-/// `AdminTeleport`'s `//teleportto <name>` — send the GM to a **named** player,
-/// where [`admin_teleto`] goes to the current target.
-///
-/// Java's `teleportToCharacter` guards in order: a missing or non-player target
-/// answers `INVALID_TARGET`, and targeting *yourself* answers
-/// `YOU_CANNOT_USE_THIS_ON_YOURSELF` — note Java sends that second one **to the
-/// target**, which for the self case is the same person, so it reads correctly
-/// either way. A successful jump clears the GM's AI intention first and then
+/// The DB's answer to an offline `//recall`: Java's two lines.
+pub(crate) fn on_offline_character_moved(
+    world: &mut World,
+    client_id: u32,
+    name: &str,
+    (x, y, z): (i32, i32, i32),
+    moved: bool,
+) {
+    let text = if moved {
+        format!("Player's [{name}] position is now set to ({x},{y},{z}).")
+    } else {
+        "Character not found or position unaltered.".to_string()
+    };
+    send_message(world, client_id, &text);
+}
+
+/// `AdminTeleport.teleportToCharacter`: a missing or non-player target answers
+/// `INVALID_TARGET`, the GM themself `YOU_CANNOT_USE_THIS_ON_YOURSELF`; a
+/// successful jump lands scattered beside the player in their instance and
 /// confirms by name.
+fn teleport_to_character(world: &mut World, client_id: u32, gm: i32, target: Option<i32>) {
+    let Some(target) = target.filter(|t| world.objects.has_component::<Player>(t)) else {
+        send_sm_bare_to_client(world, client_id, sm_ids::INVALID_TARGET);
+        return;
+    };
+    if target == gm {
+        send_sm_bare_to_client(world, client_id, sm_ids::YOU_CANNOT_USE_THIS_ON_YOURSELF);
+        return;
+    }
+    let Some(loc) = position::pos_of(world, target) else {
+        return;
+    };
+    let instance = instance_of(world, target);
+    tele_into(world, gm, instance, loc, true);
+    let name = player_name_or_empty(world, target);
+    send_message(
+        world,
+        client_id,
+        &format!("You have teleported to character {name}."),
+    );
+}
+
+/// `AdminTeleport`'s `//teleport_to_character` — go to the targeted player.
+pub(super) fn admin_teleport_to_character(world: &mut World, client_id: u32, object_id: i32) {
+    let target = target::current(world, object_id);
+    teleport_to_character(world, client_id, object_id, target);
+}
+
+/// `AdminTeleport`'s `//teleportto <name>` — go to a **named** player.
+///
+/// Java's guard is `startsWith("admin_teleportto ")` — *with* the trailing
+/// space — so a bare `//teleportto` misses it and falls through the if-chain
+/// into the next arm, `startsWith("admin_teleport")`, whose tokenizer then
+/// fails on the missing coordinates. Following the fallthrough rather than
+/// returning quietly keeps that "Wrong coordinates!" reply.
 pub(super) fn admin_teleportto(world: &mut World, client_id: u32, object_id: i32, args: &[&str]) {
     let name = args.join(" ");
-    // Java's guard is `startsWith("admin_teleportto ")` — *with* the trailing
-    // space — so a bare `//teleportto` misses it and falls through the if-chain
-    // into the next arm, `startsWith("admin_teleport")`, whose tokenizer then
-    // fails on the missing coordinates. Following the fallthrough rather than
-    // returning quietly keeps that "Wrong coordinates!" reply.
     if name.trim().is_empty() {
         admin_teleport_coords(world, client_id, object_id, args);
         return;
     }
-    let Some(target) = find_online_player(world, name.trim()) else {
-        send_sm_bare_to_client(world, client_id, sm_ids::INVALID_TARGET);
-        return;
-    };
-    if target == object_id {
-        send_sm_bare_to_client(world, client_id, sm_ids::YOU_CANNOT_USE_THIS_ON_YOURSELF);
-        return;
-    }
-    let target_name = player_name_or_empty(world, target);
-    super::death::teleport_to_object(world, object_id, target);
-    send_message(
-        world,
-        client_id,
-        &format!("You have teleported to character {target_name}."),
-    );
+    let target = find_online_player(world, name.trim());
+    teleport_to_character(world, client_id, object_id, target);
 }
 
 /// `AdminTeleport`'s click-to-move latches — the "Move:" row of
@@ -257,7 +348,8 @@ pub(super) fn admin_teleto_mode(
 /// [offset]` — nudge the GM by `offset` (default 150) units along one axis
 /// (Java: north = -y, south = +y, east = +x, west = -x, up = +z, down = -z),
 /// then re-open the `move.htm` nudge pad (`showTeleportWindow`) so the arrows
-/// stay under the cursor for the next click.
+/// stay under the cursor for the next click. An offset that does not parse is
+/// the usage line.
 pub(super) fn admin_go(
     world: &mut World,
     client_id: u32,
@@ -265,7 +357,18 @@ pub(super) fn admin_go(
     dir: &str,
     args: &[&str],
 ) {
-    let offset = nth_arg::<i32>(args, 0).unwrap_or(150);
+    let offset = match args.first() {
+        None => Some(150),
+        Some(t) => t.parse::<i32>().ok(),
+    };
+    let Some(offset) = offset else {
+        send_message(
+            world,
+            client_id,
+            "Usage: //go<north|south|east|west|up|down> [offset] (default 150)",
+        );
+        return;
+    };
     let Some(mut pos) = position::maybe_position(world, object_id) else {
         return;
     };
@@ -275,15 +378,7 @@ pub(super) fn admin_go(
         "north" => pos.y -= offset,
         "south" => pos.y += offset,
         "up" => pos.z += offset,
-        "down" => pos.z -= offset,
-        _ => {
-            send_message(
-                world,
-                client_id,
-                "Usage: //go<north|south|east|west|up|down> [offset]",
-            );
-            return;
-        }
+        _ => pos.z -= offset,
     }
     super::death::teleport_player(world, object_id, pos.x, pos.y, pos.z);
     super::menu::show_admin_html(world, client_id, "move.htm");
@@ -310,74 +405,161 @@ pub(super) fn admin_walk(world: &mut World, client_id: u32, object_id: i32, args
     position::intention_move_to(world, client_id, object_id, cur, (x, y, z));
 }
 
-/// `AdminTeleport`'s `//sendhome [name]` — teleport the targeted or named player
-/// to their town respawn point (Java `teleportHome`).
+/// `AdminTeleport`'s `//sendhome [name]` (confirm dialog) — the named player
+/// (`THAT_PLAYER_IS_NOT_ONLINE` when not), or the targeted one
+/// (`INVALID_TARGET`), goes to their race's home town; two or more names is
+/// the usage line.
 pub(super) fn admin_sendhome(world: &mut World, client_id: u32, object_id: i32, args: &[&str]) {
-    let result = sendhome(world, object_id, args);
-    guard::finish(world, client_id, result);
-}
-
-fn sendhome(world: &mut World, object_id: i32, args: &[&str]) -> Guard<()> {
-    // The two lookups refuse with different messages, which is why the message
-    // belongs at the call site rather than inside the resolver.
-    let target = match args.first() {
-        Some(name) => find_online_player(world, name).or_sm(sm_ids::THAT_PLAYER_IS_NOT_ONLINE)?,
-        None => target::current_player(world, object_id).or_sm(sm_ids::INVALID_TARGET)?,
+    let player = match args {
+        [] => target::current_player(world, object_id).ok_or(sm_ids::INVALID_TARGET),
+        [name] => find_online_player(world, name).ok_or(sm_ids::THAT_PLAYER_IS_NOT_ONLINE),
+        _ => {
+            send_message(world, client_id, "Usage: //sendhome <playername>");
+            return;
+        }
     };
-    super::death::teleport_to_town(world, target, 0);
-    Ok(())
+    match player {
+        Ok(player) => teleport_home(world, player),
+        Err(sm) => send_sm_bare_to_client(world, client_id, sm),
+    }
 }
 
-/// `AdminTeleport`'s `//teleport_character <x> <y> <z>` — teleport the currently
-/// targeted player to explicit coordinates.
+/// `AdminTeleport.teleportHome`: the race's town region
+/// (`getSpawnLocByRegionName`), out of any instance and scattered. Humans and
+/// the races with no town of their own go to Talking Island.
+fn teleport_home(world: &mut World, player: i32) {
+    use crate::enums::Race;
+    let region = match crate::game_loop::helpers::player_race_or_human(world, player) {
+        Race::Elf => "elf_town",
+        Race::DarkElf => "darkelf_town",
+        Race::Orc => "orc_town",
+        Race::Dwarf => "dwarf_town",
+        Race::Kamael => "kamael_town",
+        _ => "talking_island_town",
+    };
+    let pick = if world.cfg.character.random_respawn_in_town {
+        world.roll(64) as usize
+    } else {
+        0
+    };
+    let Some(loc) = world.data.map_region.spawn_loc_by_region_name(region, pick) else {
+        return;
+    };
+    tele_into(world, player, 0, loc, true);
+}
+
+/// `AdminTeleport`'s `//teleport_character <x> <y> <z>` — teleport the
+/// targeted player to explicit coordinates. No coordinates at all is "Wrong
+/// or no Coordinates given." and the character-teleport page; then a missing
+/// or non-player target is `INVALID_TARGET`, the GM themself
+/// `YOU_CANNOT_USE_THIS_ON_YOURSELF`, and too few or bad numbers nothing.
+///
+/// Java then calls `teleportCharacter(player, loc, null)`, whose first line
+/// dereferences the null GM, so the command never teleported anyone — J,
+/// fixed: it runs as `//recall` does ([`recall_to`]) with the GM's lines.
 pub(super) fn admin_teleport_character(
     world: &mut World,
     client_id: u32,
     object_id: i32,
     args: &[&str],
 ) {
-    let result = teleport_character(world, object_id, args);
-    guard::finish(world, client_id, result);
-}
-
-fn teleport_character(world: &mut World, object_id: i32, args: &[&str]) -> Guard<()> {
+    if args.is_empty() {
+        send_message(world, client_id, "Wrong or no Coordinates given.");
+        show_teleport_char_window(world, client_id, object_id);
+        return;
+    }
+    let Some(player) = target::current_player(world, object_id) else {
+        send_sm_bare_to_client(world, client_id, sm_ids::INVALID_TARGET);
+        return;
+    };
+    if player == object_id {
+        send_sm_bare_to_client(world, client_id, sm_ids::YOU_CANNOT_USE_THIS_ON_YOURSELF);
+        return;
+    }
     let (Some(x), Some(y), Some(z)) = (
         nth_arg::<i32>(args, 0),
         nth_arg::<i32>(args, 1),
         nth_arg::<i32>(args, 2),
     ) else {
-        return Err(Reject::Msg("Wrong or no Coordinates given.".to_string()));
+        return;
     };
-    let target = target::current_player(world, object_id).or_sm(sm_ids::INVALID_TARGET)?;
-    super::death::teleport_player(world, target, x, y, z);
-    Ok(())
+    recall_to(world, client_id, object_id, player, (x, y, z));
 }
 
-/// `AdminTeleport`'s `//recall_npc` — move the targeted NPC to the GM (Java
-/// re-creates the spawn at the GM; here it despawns the corpse-less NPC and
-/// spawns a fresh one of the same id at the GM's position).
+/// `AdminTeleport.showTeleportCharWindow` (`//show_teleport`): the coordinate
+/// form for the targeted player, `INVALID_TARGET` without one.
+fn show_teleport_char_window(world: &mut World, client_id: u32, object_id: i32) {
+    let Some(player) = target::current_player(world, object_id) else {
+        send_sm_bare_to_client(world, client_id, sm_ids::INVALID_TARGET);
+        return;
+    };
+    let name = player_name_or_empty(world, player);
+    let (gx, gy, gz) = position::pos_of(world, object_id).unwrap_or_default();
+    let html = format!(
+        "<html><title>Teleport Character</title><body>The character you will teleport is {name}.<br>\
+         Co-ordinate x<edit var=\"char_cord_x\" width=110>Co-ordinate y<edit var=\"char_cord_y\" width=110>\
+         Co-ordinate z<edit var=\"char_cord_z\" width=110>\
+         <button value=\"Teleport\" action=\"bypass -h admin_teleport_character $char_cord_x $char_cord_y $char_cord_z\" \
+         width=60 height=15 back=\"L2UI_ct1.button_df\" fore=\"L2UI_ct1.button_df\">\
+         <button value=\"Teleport near you\" action=\"bypass -h admin_teleport_character {gx} {gy} {gz}\" \
+         width=115 height=15 back=\"L2UI_ct1.button_df\" fore=\"L2UI_ct1.button_df\">\
+         <center><button value=\"Back\" action=\"bypass -h admin_current_player\" width=40 height=15 \
+         back=\"L2UI_ct1.button_df\" fore=\"L2UI_ct1.button_df\"></center></body></html>"
+    );
+    super::menu::send_admin_html_content(world, client_id, &html);
+}
+
+/// `AdminTeleport`'s `//recall_npc` — Java re-creates the targeted NPC's spawn
+/// at the GM ("Created NAME on OLDOBJECTID."). A raid boss is moved through the
+/// raid spawn table instead, keeping its HP and MP, with no line. A minion, a
+/// grand boss or anything not an NPC is `INVALID_TARGET`.
 pub(super) fn admin_recall_npc(world: &mut World, client_id: u32, object_id: i32) {
-    let result = recall_npc(world, client_id, object_id);
-    guard::finish(world, client_id, result);
-}
-
-fn recall_npc(world: &mut World, client_id: u32, object_id: i32) -> Guard<()> {
-    let target = target::current_npc(world, object_id).or_sm(sm_ids::INVALID_TARGET)?;
-    let npc_id = world
+    let Some(target) = target::current_npc(world, object_id).filter(|&t| {
+        !world
+            .objects
+            .has_component::<crate::game_loop::npc::minions::MinionOf>(&t)
+            && !npc::npc_template(world, t).is_some_and(|t| t.type_name == "GrandBoss")
+    }) else {
+        send_sm_bare_to_client(world, client_id, sm_ids::INVALID_TARGET);
+        return;
+    };
+    let Some(npc_id) = world
         .objects
         .get_component::<Npc>(&target)
-        .map_or(0, |n| n.npc_id);
-    let region = region_cell_of(world, target).or_silent()?;
-    let gm_pos = position::maybe_position(world, object_id).or_silent()?;
-    npc::despawn_npc(world, target, region);
-    if let Some(spawned) =
-        npc::spawn_npc_at(world, npc_id, gm_pos.x, gm_pos.y, gm_pos.z, gm_pos.heading)
-    {
-        npc::introduce_npc(world, spawned);
-        let name = npc::npc_template_name(world, npc_id);
-        send_message(world, client_id, &format!("Recalled {name}."));
+        .map(|n| n.npc_id)
+    else {
+        return;
+    };
+    let raid = npc::is_raid_npc(world, target);
+    let vitals = world
+        .objects
+        .get_component::<crate::model::components::stats::Vitals>(&target)
+        .map(|v| (v.cur_hp, v.cur_mp));
+    let Some(gm_pos) = position::maybe_position(world, object_id) else {
+        return;
+    };
+    npc::despawn_npc_by_oid(world, target);
+    let spawned = super::spawn::place_npc(
+        world,
+        object_id,
+        npc_id,
+        (gm_pos.x, gm_pos.y, gm_pos.z),
+        gm_pos.heading,
+    );
+    if raid {
+        // `addNewSpawn(spawnDat, 0, curHP, curMP, true)`.
+        if let (Some(oid), Some((hp, mp))) = (spawned, vitals)
+            && let Some(v) = world
+                .objects
+                .get_component_mut::<crate::model::components::stats::Vitals>(&oid)
+        {
+            v.cur_hp = hp;
+            v.cur_mp = mp;
+        }
+        return;
     }
-    Ok(())
+    let name = npc::npc_template_name(world, npc_id);
+    send_message(world, client_id, &format!("Created {name} on {target}."));
 }
 
 /// `AdminTeleport`'s teleport HTML menus (`//show_moves`, `//show_moves_other`,
@@ -389,9 +571,18 @@ fn recall_npc(world: &mut World, client_id: u32, object_id: i32) -> Guard<()> {
 /// GM-speed row and the tele/walk coordinate box. It is a *different* page from
 /// `teleports.htm` (`//show_moves`), and the directional `//go*` handlers
 /// re-open it after each nudge, exactly as Java does.
-pub(super) fn admin_teleport_menu(world: &mut World, client_id: u32, command: &str) {
+///
+/// `//show_teleport` is the character-teleport form
+/// ([`show_teleport_char_window`]), not a page of its own.
+pub(super) fn admin_teleport_menu(
+    world: &mut World,
+    client_id: u32,
+    object_id: i32,
+    command: &str,
+) {
     let page = match command {
-        "admin_show_moves_other" => "tele/other.html",
+        "admin_show_teleport" => return show_teleport_char_window(world, client_id, object_id),
+        "admin_show_moves_other" => "teleports/OtherLocations.htm",
         "admin_tele" => "move.htm",
         _ => "teleports.htm",
     };

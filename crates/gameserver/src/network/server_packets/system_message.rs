@@ -582,6 +582,8 @@ pub mod sm_ids {
     pub const YOUR_EXCELLENT_SHIELD_DEFENSE_WAS_A_SUCCESS: i16 = 1281;
     pub const NOTHING_HAPPENED: i16 = 61;
     pub const CANNOT_SEE_TARGET: i16 = 181;
+    /// `//unspawnall`'s broadcast.
+    pub const THE_NPC_SERVER_IS_NOT_OPERATING_AT_THIS_TIME: i16 = 1278;
     /// `Creature.doAttack`: a non-attack weapon (`isAttackWeapon="false"`).
     pub const YOU_LOOK_ODDLY_AT_THE_FISHING_POLE_IN_DISBELIEF_AND_REALIZE_THAT_YOU_CAN_T_ATTACK_ANYTHING_WITH_THIS: i16 = 1472;
     pub const THAT_WEAPON_CANNOT_PERFORM_ANY_ATTACKS: i16 = 2066;
