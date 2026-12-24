@@ -16,28 +16,52 @@ use crate::world::World;
 use super::send_message;
 use crate::game_loop::combat::target;
 
+/// `AdminSkill.adminSkills`: the GM's own skill set, parked by `//get_skills`
+/// so `//reset_skills` can give it back. Java keeps one static array for the
+/// whole server, so a second GM's `//get_skills` overwrote the first one's
+/// skills (J, fixed: one per GM).
+#[derive(bevy_ecs::component::Component, Debug, Clone, Default)]
+pub struct AdminSavedSkills(pub std::collections::HashMap<i32, i32>);
+
 /// `AdminSkill`'s `//add_skill <id> [level]` — grant a skill to the targeted
-/// player (or self) and refresh their skill list.
+/// player and refresh their skill list. No player target is `INVALID_TARGET`;
+/// a token count other than 1 or 2 only reopens the main page; an unknown
+/// skill is "Error: there is no such skill.". Always ends on `charskills.htm`.
 ///
 /// (A marker here claimed passives only applied on the next recompute. They
 /// have applied immediately since the `refresh_conditioned_passives` call
 /// below — the marker was describing the code as it was before its own
 /// function body.)
 pub(super) fn admin_add_skill(world: &mut World, client_id: u32, object_id: i32, args: &[&str]) {
-    let Some(skill_id) = nth_arg::<i32>(args, 0) else {
-        send_message(world, client_id, "Usage: //add_skill <id> [level]");
+    let Some(target) = target::current_player(world, object_id) else {
+        // Java sends `INVALID_TARGET` and then `showMainPage`, which sends it
+        // again; once is enough (J, fixed).
+        show_char_skills(world, client_id, object_id);
         return;
     };
-    let level = nth_arg::<i32>(args, 1).unwrap_or(1).max(1);
-    if world.data.skill_data.get(skill_id, level).is_none() {
-        send_message(
-            world,
-            client_id,
-            &format!("Skill {skill_id} level {level} does not exist."),
-        );
+    if !matches!(args.len(), 1 | 2) {
+        show_char_skills(world, client_id, object_id);
         return;
     }
-    let target = target::current_player(world, object_id).unwrap_or(object_id);
+    let skill = match (
+        args[0].parse::<i32>(),
+        args.get(1).map(|l| l.parse::<i32>()),
+    ) {
+        (Ok(id), None) => world.data.skill_data.get(id, 1),
+        (Ok(id), Some(Ok(level))) => world.data.skill_data.get(id, level),
+        _ => None,
+    }
+    .map(|s| (s.id, s.level, s.name.clone()));
+    let Some((skill_id, level, skill_name)) = skill else {
+        send_message(world, client_id, "Error: there is no such skill.");
+        show_char_skills(world, client_id, object_id);
+        return;
+    };
+    helpers::send_text(
+        world,
+        target,
+        &format!("Admin gave you the skill {skill_name}."),
+    );
     if let Some(book) = world.objects.get_component_mut::<SkillBook>(&target) {
         book.0.insert(skill_id, level);
     }
@@ -46,97 +70,186 @@ pub(super) fn admin_add_skill(world: &mut World, client_id: u32, object_id: i32,
     // relog, which makes testing one look like the skill is broken.
     super::super::stats::passive_skills::refresh_conditioned_passives(world, target);
     refresh_skill_list(world, target);
-    // Java tells both sides by name, and refreshes the *admin's* skill list too
-    // (`activeChar.sendSkillList()`) — harmless when the GM granted to someone
-    // else, load-bearing when they granted to themselves through a target.
-    let skill_name = world
-        .data
-        .skill_data
-        .get(skill_id, level)
-        .map(|s| s.name.clone())
-        .unwrap_or_default();
-    if let Some(tc) = helpers::client_for_player(world, target) {
-        send_message(
-            world,
-            tc,
-            &format!("Admin gave you the skill {skill_name}."),
-        );
-    }
     let target_name = player_name_or_empty(world, target);
     send_message(
         world,
         client_id,
         &format!("You gave the skill {skill_name} to {target_name}."),
     );
+    // `activeChar.sendSkillList()` — harmless when the GM granted to someone
+    // else, load-bearing when they granted to themselves through a target.
     refresh_skill_list(world, object_id);
-    show_char_skills(world, client_id, target);
+    show_char_skills(world, client_id, object_id);
 }
 
-/// `AdminSkill`'s `//remove_skill <id>` — remove a skill from the targeted
-/// player (or self).
+/// `AdminSkill`'s `//remove_skill <id>` — remove a skill the targeted player
+/// knows (no player target: `INVALID_TARGET`; a skill they do not know:
+/// "Error: there is no such skill."; a bad id: the usage line), then reopen
+/// the per-character remove list at its first page.
+///
+/// Java refreshes only the GM's skill list; the player keeps showing the
+/// removed skill until the next refresh (J, fixed: the player's list too).
 pub(super) fn admin_remove_skill(world: &mut World, client_id: u32, object_id: i32, args: &[&str]) {
-    let Some(skill_id) = nth_arg::<i32>(args, 0) else {
-        send_message(world, client_id, "Usage: //remove_skill <id>");
+    // `Integer.parseInt(command.substring(19))`: the whole rest of the line.
+    let Some(skill_id) = (match args {
+        [id] => id.parse::<i32>().ok(),
+        _ => None,
+    }) else {
+        send_message(world, client_id, "Usage: //remove_skill <skill_id>");
         return;
     };
-    let target = target::current_player(world, object_id).unwrap_or(object_id);
-    if let Some(book) = world.objects.get_component_mut::<SkillBook>(&target) {
-        book.0.remove(&skill_id);
+    let Some(target) = target::current_player(world, object_id) else {
+        send_sm_bare_to_client(world, client_id, sm_ids::INVALID_TARGET);
+        return;
+    };
+    let known = world
+        .objects
+        .get_component::<SkillBook>(&target)
+        .and_then(|b| b.0.get(&skill_id).copied());
+    let skill_name = known
+        .and_then(|lvl| world.data.skill_data.get(skill_id, lvl))
+        .map(|s| s.name.clone());
+    if let Some(skill_name) = skill_name {
+        helpers::send_text(
+            world,
+            target,
+            &format!("Admin removed the skill {skill_name} from your skills list."),
+        );
+        crate::game_loop::skills::remove_player_skill(world, target, skill_id);
+        refresh_skill_list(world, target);
+        let target_name = player_name_or_empty(world, target);
+        send_message(
+            world,
+            client_id,
+            &format!("You removed the skill {skill_name} from {target_name}."),
+        );
+        refresh_skill_list(world, object_id);
+    } else {
+        send_message(world, client_id, "Error: there is no such skill.");
     }
-    super::super::stats::passive_skills::refresh_conditioned_passives(world, target);
-    refresh_skill_list(world, target);
-    send_message(world, client_id, &format!("Removed skill {skill_id}."));
-    show_char_skills(world, client_id, target);
+    remove_skills_page(world, client_id, 0);
 }
 
 /// `AdminSkill`'s `//setskill <id> <level>` — add a skill to the GM
 /// themselves (Java always targets `activeChar`), then refresh their list.
+/// Java throws on a missing or bad number (nothing said); the port answers
+/// nothing either.
 pub(super) fn admin_setskill(world: &mut World, client_id: u32, object_id: i32, args: &[&str]) {
     let (Some(id), Some(level)) = (nth_arg::<i32>(args, 0), nth_arg::<i32>(args, 1)) else {
-        send_message(world, client_id, "Usage: //setskill <id> <level>");
         return;
     };
-    if world.data.skill_data.get(id, level).is_none() {
+    let Some(name) = world.data.skill_data.get(id, level).map(|s| s.name.clone()) else {
         send_message(
             world,
             client_id,
             &format!("No such skill found. Id: {id} Level: {level}"),
         );
         return;
-    }
+    };
     if let Some(book) = world.objects.get_component_mut::<SkillBook>(&object_id) {
         book.0.insert(id, level);
     }
+    super::super::stats::passive_skills::refresh_conditioned_passives(world, object_id);
     refresh_skill_list(world, object_id);
     send_message(
         world,
         client_id,
-        &format!("You added yourself skill {id} level {level}."),
+        &format!("You added yourself skill {name}({id}) level {level}"),
     );
 }
 
-/// `AdminSkill`'s `//give_all_skills` / `//give_all_skills_fs` — grant the
-/// targeted player every skill their class can learn at their level (Java
-/// `giveAvailableSkills`). Reuses the class-tree grant path. The `_fs`
-/// (forgotten-scroll) variant is identical here — forgotten-scroll skills
-/// aren't modelled separately yet.
-pub(super) fn admin_give_all_skills(world: &mut World, client_id: u32, object_id: i32) {
-    let result = give_all_skills(world, client_id, object_id);
+/// `AdminSkill`'s `//give_all_skills` / `//give_all_skills_fs` — Java
+/// `giveAvailableSkills(includeByFs, true, includeRequiredItems)`: every skill
+/// the targeted player's class tree reaches at their level, auto-get entries
+/// included; the `_fs` form adds the forgotten-scroll and book-gated entries.
+/// "You gave N skills to NAME", N being the skills not known before.
+pub(super) fn admin_give_all_skills(world: &mut World, client_id: u32, object_id: i32, fs: bool) {
+    let result = give_all_skills(world, client_id, object_id, fs);
     guard::finish(world, client_id, result);
 }
 
-fn give_all_skills(world: &mut World, client_id: u32, object_id: i32) -> Guard<()> {
+fn give_all_skills(world: &mut World, client_id: u32, object_id: i32, fs: bool) -> Guard<()> {
     let target = target::current_player(world, object_id).or_sm(sm_ids::INVALID_TARGET)?;
-    super::death::reward_skills(world, target);
-    refresh_skill_list(world, target);
+    let count = give_available_skills(world, target, fs, fs);
     let name = player_name_or_empty(world, target);
     send_message(
         world,
         client_id,
-        &format!("Gave available skills to {name}."),
+        &format!("You gave {count} skills to {name}"),
     );
-    show_char_skills(world, client_id, target);
+    refresh_skill_list(world, target);
     Ok(())
+}
+
+/// `Player.giveAvailableSkills(includeByFs, includeAutoGet = true,
+/// includeRequiredItems)`: learn what `getAllAvailableSkills` returns (and drop
+/// what its `<removeSkill>` entries take), returning how many were new.
+fn give_available_skills(
+    world: &mut World,
+    target: i32,
+    include_by_fs: bool,
+    items: bool,
+) -> usize {
+    let Some(p) = world.objects.get_component::<Player>(&target) else {
+        return 0;
+    };
+    let (class_id, race, level, is_gm, dual) = (
+        p.class_id,
+        p.race,
+        p.level,
+        p.is_gm(&world.data),
+        p.is_dual_class_active(),
+    );
+    let known = world
+        .objects
+        .get_component::<SkillBook>(&target)
+        .map(|b| b.0.clone())
+        .unwrap_or_default();
+    let replaced: std::collections::HashSet<i32> = world
+        .objects
+        .get_component::<crate::model::components::skills::ReplacedSkills>(&target)
+        .map(|r| r.replaced.keys().copied().collect())
+        .unwrap_or_default();
+    // `getAllAvailableSkills(includeByFs, includeRequiredItems)` is the
+    // auto-learn selection `rewardSkills` makes, with the two flags in place
+    // of the config's.
+    let mut cfg = world.cfg.character.clone();
+    cfg.auto_learn_skills = true;
+    cfg.auto_learn_fs_skills = include_by_fs;
+    cfg.auto_learn_skills_without_items = items;
+    let (granted, removed) = crate::game_loop::death::reward_skill_grants(
+        &world.data,
+        &cfg,
+        class_id,
+        race,
+        level,
+        &known,
+        is_gm,
+        dual,
+        &|id| replaced.contains(&id),
+    );
+    for id in removed {
+        crate::game_loop::skills::remove_player_skill(world, target, id);
+    }
+    let granted: Vec<(i32, i32)> = granted
+        .into_iter()
+        .filter(|(id, _)| !replaced.contains(id))
+        .collect();
+    let count = super::death::new_skill_count(&granted, &known);
+    if let Some(book) = world.objects.get_component_mut::<SkillBook>(&target) {
+        for &(id, lvl) in &granted {
+            book.0.insert(id, lvl);
+        }
+    }
+    super::super::stats::passive_skills::refresh_conditioned_passives(world, target);
+    if world.cfg.character.auto_learn_skills && count > 0 {
+        helpers::send_text(
+            world,
+            target,
+            &format!("You have learned {count} new skills."),
+        );
+    }
+    count
 }
 
 /// `AdminSkill`'s `//give_clan_skills` / `//give_all_clan_skills` — grant the
@@ -190,8 +303,9 @@ fn give_clan_skills(
     Ok(())
 }
 
-/// `AdminSkill`'s `//remove_all_skills` — strip every skill from the targeted
-/// player.
+/// `AdminSkill`'s `//remove_all_skills` — stop every effect on the targeted
+/// player (`stopAllEffectsWithoutExclusions`), strip every skill, and tell
+/// both sides.
 pub(super) fn admin_remove_all_skills(world: &mut World, client_id: u32, object_id: i32) {
     let result = remove_all_skills(world, client_id, object_id);
     guard::finish(world, client_id, result);
@@ -199,6 +313,7 @@ pub(super) fn admin_remove_all_skills(world: &mut World, client_id: u32, object_
 
 fn remove_all_skills(world: &mut World, client_id: u32, object_id: i32) -> Guard<()> {
     let target = target::current_player(world, object_id).or_sm(sm_ids::INVALID_TARGET)?;
+    crate::game_loop::skills::effects::expire_buffs_where(world, target, |_, _| true);
     if let Some(book) = world.objects.get_component_mut::<SkillBook>(&target) {
         book.0.clear();
     }
@@ -209,105 +324,168 @@ fn remove_all_skills(world: &mut World, client_id: u32, object_id: i32) -> Guard
     // passives on the character. Player-only (like Java): the clan still owns
     // them, so they re-apply on relog.
     clans::remove_clan_skills_from_member(world, target);
-    refresh_skill_list(world, target);
+    super::super::stats::passive_skills::refresh_conditioned_passives(world, target);
     let name = player_name_or_empty(world, target);
     send_message(
         world,
         client_id,
         &format!("You have removed all skills from {name}."),
     );
-    show_char_skills(world, client_id, target);
+    helpers::send_text(world, target, "Admin removed all skills from you.");
+    refresh_skill_list(world, target);
+    crate::game_loop::character::player_info::broadcast_user_info(world, target);
     Ok(())
 }
 
-/// `AdminSkill`'s `//get_skills` — replace the GM's skill set with the targeted
-/// player's (Java `adminGetSkills`: removes the GM's own skills, then adds the
-/// target's; `//reset_skills` re-derives class skills). Ends on the char-skills
-/// window (Java `showMainPage`).
+/// `AdminSkill`'s `//get_skills` — park the GM's own skills and take the
+/// targeted player's (Java `adminGetSkills`). A GM targeting itself gets
+/// `YOU_CANNOT_USE_THIS_ON_YOURSELF`. Ends on the char-skills window.
 pub(super) fn admin_get_skills(world: &mut World, client_id: u32, object_id: i32) {
-    let result = get_skills(world, client_id, object_id);
-    guard::finish(world, client_id, result);
-}
-
-fn get_skills(world: &mut World, client_id: u32, object_id: i32) -> Guard<()> {
-    let target = target::current_player(world, object_id).or_sm(sm_ids::INVALID_TARGET)?;
-    // Java refuses self-targeting with free text, not a system message.
-    (target != object_id)
-        .then_some(())
-        .or_msg("You cannot use this on yourself.")?;
-    let src = world
-        .objects
-        .get_component::<SkillBook>(&target)
-        .cloned()
-        .unwrap_or_default();
-    if let Some(book) = world.objects.get_component_mut::<SkillBook>(&object_id) {
-        // Java removes the GM's own skills first, then adds the target's.
-        book.0.clear();
-        for (&id, &lvl) in &src.0 {
-            book.0.insert(id, lvl);
-        }
+    let Some(target) = target::current_player(world, object_id) else {
+        send_sm_bare_to_client(world, client_id, sm_ids::INVALID_TARGET);
+        return;
+    };
+    if target == object_id {
+        send_sm_bare_to_client(world, client_id, sm_ids::YOU_CANNOT_USE_THIS_ON_YOURSELF);
+    } else {
+        let src = world
+            .objects
+            .get_component::<SkillBook>(&target)
+            .map(|b| b.0.clone())
+            .unwrap_or_default();
+        let own = world
+            .objects
+            .get_component_mut::<SkillBook>(&object_id)
+            .map(|book| std::mem::replace(&mut book.0, src))
+            .unwrap_or_default();
+        world
+            .objects
+            .add_components(&object_id, AdminSavedSkills(own));
+        super::super::stats::passive_skills::refresh_conditioned_passives(world, object_id);
+        let name = player_name_or_empty(world, target);
+        send_message(
+            world,
+            client_id,
+            &format!("You now have all the skills of {name}."),
+        );
+        refresh_skill_list(world, object_id);
     }
-    refresh_skill_list(world, object_id);
-    let name = player_name_or_empty(world, target);
-    send_message(
-        world,
-        client_id,
-        &format!("You now have all the skills of {name}."),
-    );
-    show_char_skills(world, client_id, target);
-    Ok(())
+    show_char_skills(world, client_id, object_id);
 }
 
 /// Java `AdminSkill.showMainPage` — the `charskills.htm` management window for
-/// the GM's current target (name / level / class). Several skill commands end
-/// by refreshing it.
-pub(super) fn show_char_skills(world: &mut World, client_id: u32, target: i32) {
-    // Left as a `let-else`: this is a *tail* helper the success paths call after
-    // their own work, so it has no early-return of its own to fold into — a
-    // wrapper for one guard would be more scaffolding than it removes.
-    let Some(p) = world.objects.get_component::<Player>(&target).cloned() else {
+/// the GM's current target (name / level / class name); no player target is
+/// `INVALID_TARGET`. Several skill commands end by reopening it.
+pub(super) fn show_char_skills(world: &mut World, client_id: u32, gm_oid: i32) {
+    let Some(p) = target::current_player(world, gm_oid)
+        .and_then(|t| world.objects.get_component::<Player>(&t).cloned())
+    else {
         send_sm_bare_to_client(world, client_id, sm_ids::INVALID_TARGET);
         return;
     };
     let r: Vec<(&str, String)> = vec![
         ("name", p.name.clone()),
         ("level", p.level.to_string()),
-        ("class", p.class_id.to_string()),
+        ("class", super::editchar::class_name(world, p.class_id)),
     ];
     super::menu::show_admin_html_replace(world, client_id, "charskills.htm", &r);
 }
 
-/// `AdminSkill`'s `//reset_skills` — restore the targeted player's class skills
-/// (Java pairs this with `//get_skills`; here it re-grants the class-tree
-/// skills the character should have at its level, a documented simplification).
+/// `AdminSkill`'s `//reset_skills` — the other half of `//get_skills`: the
+/// targeted player takes the GM's current skills, the GM gets its parked set
+/// back ("You must get the skills of someone in order to do this." without
+/// one), "[GM]NAME updated your skills." / "You now have all your skills
+/// back.". Ends on the char-skills window.
 pub(super) fn admin_reset_skills(world: &mut World, client_id: u32, object_id: i32) {
-    let result = reset_skills(world, client_id, object_id);
-    guard::finish(world, client_id, result);
-}
-
-fn reset_skills(world: &mut World, client_id: u32, object_id: i32) -> Guard<()> {
-    let target = target::current_player(world, object_id).or_sm(sm_ids::INVALID_TARGET)?;
-    if let Some(book) = world.objects.get_component_mut::<SkillBook>(&target) {
-        book.0.clear();
+    let Some(target) = target::current_player(world, object_id) else {
+        send_sm_bare_to_client(world, client_id, sm_ids::INVALID_TARGET);
+        return;
+    };
+    let saved = world
+        .objects
+        .get_component::<AdminSavedSkills>(&object_id)
+        .map(|s| s.0.clone());
+    if let Some(saved) = saved {
+        let gm_skills = world
+            .objects
+            .get_component::<SkillBook>(&object_id)
+            .map(|b| b.0.clone())
+            .unwrap_or_default();
+        // The player's own skills, swapped for the GM's current set.
+        let theirs = world
+            .objects
+            .get_component_mut::<SkillBook>(&target)
+            .map(|book| std::mem::replace(&mut book.0, gm_skills))
+            .unwrap_or_default();
+        // The GM drops those ids, then takes its own set back.
+        if let Some(book) = world.objects.get_component_mut::<SkillBook>(&object_id) {
+            for id in theirs.keys() {
+                book.0.remove(id);
+            }
+            book.0.extend(saved);
+        }
+        world
+            .objects
+            .remove_component::<AdminSavedSkills>(&object_id);
+        super::super::stats::passive_skills::refresh_conditioned_passives(world, target);
+        super::super::stats::passive_skills::refresh_conditioned_passives(world, object_id);
+        let gm_name = player_name_or_empty(world, object_id);
+        helpers::send_text(
+            world,
+            target,
+            &format!("[GM]{gm_name} updated your skills."),
+        );
+        send_message(world, client_id, "You now have all your skills back.");
+        refresh_skill_list(world, object_id);
+        refresh_skill_list(world, target);
+    } else {
+        send_message(
+            world,
+            client_id,
+            "You must get the skills of someone in order to do this.",
+        );
     }
-    super::death::reward_skills(world, target);
-    refresh_skill_list(world, target);
-    send_message(world, client_id, "Skills reset to class defaults.");
-    show_char_skills(world, client_id, target);
-    Ok(())
+    show_char_skills(world, client_id, object_id);
 }
 
 /// `AdminSkill`'s `//cast` / `//castnow <id> [level]` — apply a skill's effects
 /// to the GM's current target (or self). Java's `//cast` runs the full cast
-/// (with animation delay) and `//castnow` applies instantly to every affected
-/// target; both land on the same effect pipeline here (documented
-/// simplification — no cast bar for the admin path).
-pub(super) fn admin_cast(world: &mut World, client_id: u32, object_id: i32, args: &[&str]) {
-    let Some(id) = nth_arg::<i32>(args, 0) else {
-        send_message(world, client_id, "Usage: //cast <skillId> <skillLevel>");
+/// (`doCast`, with animation delay) and `//castnow` activates on every target
+/// the skill's own target type picks; both land on the same effect pipeline
+/// here (Left: no cast bar for the admin path, no target-type resolution).
+pub(super) fn admin_cast(
+    world: &mut World,
+    client_id: u32,
+    object_id: i32,
+    command: &str,
+    args: &[&str],
+) {
+    let usage = "Usage: //cast <skillId> <skillLevel>";
+    let Some(first) = args.first() else {
+        send_message(world, client_id, "Skill Id and level are not specified.");
+        send_message(world, client_id, usage);
         return;
     };
-    let level = nth_arg::<i32>(args, 1).unwrap_or_else(|| world.data.skill_data.max_level(id));
+    let level = match args.get(1) {
+        None => Ok(None),
+        Some(l) => l.parse::<i32>().map(Some),
+    };
+    let (Ok(id), Ok(level)) = (first.parse::<i32>(), level) else {
+        // Java's `NumberFormatException` message.
+        let bad = if first.parse::<i32>().is_err() {
+            first
+        } else {
+            args[1]
+        };
+        send_message(
+            world,
+            client_id,
+            &format!("Failed casting: For input string: \"{bad}\""),
+        );
+        send_message(world, client_id, usage);
+        return;
+    };
+    let level = level.unwrap_or_else(|| world.data.skill_data.max_level(id));
     let Some(skill) = skill_by_id(world, id, level) else {
         send_message(
             world,
@@ -317,31 +495,279 @@ pub(super) fn admin_cast(world: &mut World, client_id: u32, object_id: i32, args
         return;
     };
     let target = target::current(world, object_id).unwrap_or(object_id);
-    send_message(
-        world,
-        client_id,
-        &format!("Admin casting {} ({id},{level})", skill.name),
-    );
+    let line = if command == "admin_castnow" {
+        format!("Admin instant casting {} ({id},{level})", skill.name)
+    } else {
+        format!("Admin casting {} ({id},{level})", skill.name)
+    };
+    send_message(world, client_id, &line);
     crate::game_loop::skills::effects::apply_skill_effects(world, object_id, target, &skill);
 }
 
-/// `AdminSkill`'s HTML-menu commands (`//show_skills`, `//skill_list`,
-/// `//skill_index <n>`, `//remove_skills [page]`) — open the corresponding
-/// admin HTML page.
+/// Java `PlayerClass.getRace()` enum names, by race ordinal, for the races a
+/// player class can have (`StringUtil.enumToString` spells them for display).
+const PLAYER_RACES: [&str; 7] = [
+    "HUMAN", "ELF", "DARK_ELF", "ORC", "DWARF", "KAMAEL", "ERTHEIA",
+];
+
+/// `StringUtil.enumToString`: `DARK_ELF` → `Dark Elf`.
+fn enum_to_string(name: &str) -> String {
+    name.split('_')
+        .map(|w| {
+            let mut c = w.chars();
+            match c.next() {
+                Some(f) => f.to_ascii_uppercase().to_string() + &c.as_str().to_ascii_lowercase(),
+                None => String::new(),
+            }
+        })
+        .collect::<Vec<_>>()
+        .join(" ")
+}
+
+/// `AdminSkill`'s skill-browser pages and HTML-menu commands:
+/// `//skill_list` (`charskills_add.htm`, one button per race),
+/// `//skill_race <RACE>` (its classes, coloured by class level),
+/// `//skill_class <CLASS> [page]` (the class's complete skill tree, seven per
+/// page), `//skill_add_list <CLASS> <skillId> [page]` (the levels of one skill,
+/// each an `admin_add_skill` link), `//skill_index <n>` (`skills/<n>.htm`) and
+/// `//remove_skills <page>` (the per-character remove list). A bare
+/// `//skill_index` or `//remove_skills` does nothing (Java's
+/// `StringIndexOutOfBoundsException`); an unknown race or class name likewise.
 pub(super) fn admin_skill_menu(world: &mut World, client_id: u32, command: &str, args: &[&str]) {
-    if command == "admin_remove_skills" {
-        let page = nth_arg::<usize>(args, 0).unwrap_or(0);
-        remove_skills_page(world, client_id, page);
-        return;
+    match command {
+        "admin_remove_skills" => {
+            if let Some(page) = args.first().and_then(|p| p.parse::<i64>().ok()) {
+                remove_skills_page(world, client_id, page.max(0) as usize);
+            }
+        }
+        "admin_skill_index" => {
+            if !args.is_empty() {
+                super::menu::show_admin_html(
+                    world,
+                    client_id,
+                    &format!("skills/{}.htm", args.join(" ")),
+                );
+            }
+        }
+        "admin_skill_race" => match args {
+            [race] => {
+                if let Some(ordinal) = PLAYER_RACES.iter().position(|r| r == race) {
+                    skill_race_page(world, client_id, ordinal as i32);
+                }
+            }
+            _ => skill_list_page(world, client_id),
+        },
+        "admin_skill_class" => match args.first() {
+            Some(name) => {
+                let page = match args.get(1).map(|p| p.parse::<i32>()) {
+                    None => 0,
+                    Some(Ok(p)) => p,
+                    Some(Err(_)) => return,
+                };
+                if let Some(class_id) = crate::model::class_names::class_id_by_name(name) {
+                    skill_class_page(world, client_id, class_id, page);
+                }
+            }
+            None => skill_list_page(world, client_id),
+        },
+        "admin_skill_add_list" => match args.first() {
+            Some(name) => {
+                let skill_id = match args.get(1).map(|p| p.parse::<i32>()) {
+                    None => 1,
+                    Some(Ok(p)) => p,
+                    Some(Err(_)) => return,
+                };
+                let page = match args.get(2).map(|p| p.parse::<i32>()) {
+                    None => 0,
+                    Some(Ok(p)) => p,
+                    Some(Err(_)) => return,
+                };
+                if let Some(class_id) = crate::model::class_names::class_id_by_name(name) {
+                    skill_add_list_page(world, client_id, class_id, skill_id, page);
+                }
+            }
+            None => skill_list_page(world, client_id),
+        },
+        // `admin_skill_list`.
+        _ => skill_list_page(world, client_id),
     }
-    let path = match command {
-        "admin_skill_list" | "admin_show_skills" => "skills.htm".to_string(),
-        "admin_skill_index" => format!("skills/{}.htm", args.first().copied().unwrap_or("1")),
-        // `//remove_skills [page]` is a *generated* per-character list, not a
-        // file — handled before this match.
-        _ => "skills.htm".to_string(),
+}
+
+/// `adminAddSkills`: the races in `PlayerClass.values()` order of first
+/// appearance.
+fn skill_list_page(world: &World, client_id: u32) {
+    let mut races: Vec<i32> = Vec::new();
+    for class_id in crate::model::class_names::all_class_ids() {
+        if let Some(race) = crate::model::class_names::class_race(class_id)
+            && race >= 0
+            && !races.contains(&race)
+        {
+            races.push(race);
+        }
+    }
+    let mut sb = String::new();
+    for race in races {
+        let Some(name) = PLAYER_RACES.get(race as usize) else {
+            continue;
+        };
+        sb.push_str(&format!(
+            "<tr><td><Button ALIGN=LEFT ICON=\"NORMAL\" action=\"bypass admin_skill_race {name}\">{}</Button></td></tr>",
+            enum_to_string(name)
+        ));
+    }
+    super::menu::show_admin_html_replace(
+        world,
+        client_id,
+        "charskills_add.htm",
+        &[("racelist", sb)],
+    );
+}
+
+/// `adminAddRaceSkills`: the race's classes that have a skill tree.
+fn skill_race_page(world: &World, client_id: u32, race: i32) {
+    let mut sb = String::new();
+    for class_id in crate::model::class_names::all_class_ids() {
+        if crate::model::class_names::class_race(class_id) != Some(race)
+            || world.data.skill_trees.complete_entries(class_id).is_empty()
+        {
+            continue;
+        }
+        let color = match crate::model::class_names::class_level(class_id) {
+            1 => "999999",
+            2 => "F2B705",
+            3 => "F26005",
+            4 => "FF0022",
+            _ => "777777",
+        };
+        let enum_name = crate::model::class_names::class_name(class_id).unwrap_or_default();
+        sb.push_str(&format!(
+            "<tr><td><Button ALIGN=LEFT ICON=\"NORMAL\" action=\"bypass admin_skill_class {enum_name}\"><font color=\"{color}\">{}</font></Button></td></tr>",
+            super::editchar::class_name(world, class_id)
+        ));
+    }
+    let race_name = enum_to_string(PLAYER_RACES.get(race as usize).copied().unwrap_or_default());
+    super::menu::show_admin_html_replace(
+        world,
+        client_id,
+        "charskills_race.htm",
+        &[("racename", race_name), ("classlist", sb)],
+    );
+}
+
+/// `AdminSkill.PAGE_LIMIT`.
+const SKILL_PAGE_LIMIT: usize = 7;
+
+/// `PageBuilder.build()` with the default page handler and `ButtonsStyle`
+/// over `rows` (already rendered): the body for `page` and the `%pages%`
+/// fill (empty for a single page). Java's body handler never advances its
+/// `row` counter, so every row came out on the black background; the port
+/// stripes them as the counter means to (J, fixed).
+fn paged(rows: &[String], page: i32, bypass: &str) -> (String, String) {
+    let n = rows.len();
+    let pages = n.div_ceil(SKILL_PAGE_LIMIT) as i32;
+    let current = if page > pages { pages - 1 } else { page.max(0) };
+    let start = (SKILL_PAGE_LIMIT as i32 * current).max(0) as usize;
+    let mut body = String::new();
+    for (i, row) in rows.iter().skip(start).take(SKILL_PAGE_LIMIT).enumerate() {
+        body.push_str(if i % 2 == 0 {
+            "<table width=\"295\" bgcolor=\"000000\">"
+        } else {
+            "<table width=\"295\">"
+        });
+        body.push_str(row);
+    }
+    let pager = if pages > 1 {
+        format!(
+            "<table width=280 cellspacing=0><tr>{}</tr></table>",
+            super::spawn::default_pager(bypass, current, pages)
+        )
+    } else {
+        String::new()
     };
-    super::menu::show_admin_html(world, client_id, &path);
+    (body, pager)
+}
+
+/// `adminAddClassSkills`: one row per skill id of the class's complete tree
+/// (Java collects them in a `HashSet`, so its order is unspecified; sorted by
+/// id here so the pages read the same twice running).
+fn skill_class_page(world: &World, client_id: u32, class_id: i32, page: i32) {
+    let enum_name = crate::model::class_names::class_name(class_id).unwrap_or_default();
+    let mut ids: Vec<i32> = world
+        .data
+        .skill_trees
+        .complete_entries(class_id)
+        .iter()
+        .map(|s| s.skill_id)
+        .collect();
+    ids.sort_unstable();
+    ids.dedup();
+    let rows: Vec<String> = ids
+        .into_iter()
+        .filter_map(|id| world.data.skill_data.get(id, 1))
+        .map(|skill| {
+            format!(
+                "<tr><td height=40 width=40><img src=\"{}\" width=32 height=32></td><td width=190><font color=\"B09878\"><a action=\"bypass admin_skill_add_list {enum_name} {}\">{} ({})</a></font></td></tr></table><img src=\"L2UI.SquareGray\" width=295 height=1>",
+                skill.icon, skill.id, skill.name, skill.id
+            )
+        })
+        .collect();
+    let (body, pages) = paged(
+        &rows,
+        page,
+        &format!("bypass admin_skill_class {enum_name}"),
+    );
+    super::menu::show_admin_html_replace(
+        world,
+        client_id,
+        "charskills_class.htm",
+        &[
+            ("classname", super::editchar::class_name(world, class_id)),
+            ("skilllist", body),
+            ("pages", pages),
+        ],
+    );
+}
+
+/// `adminAddClassSkillList`: the levels of `skill_id` in the class's complete
+/// tree, in level order, each an `admin_add_skill <id> <level>` link.
+fn skill_add_list_page(world: &World, client_id: u32, class_id: i32, skill_id: i32, page: i32) {
+    let enum_name = crate::model::class_names::class_name(class_id).unwrap_or_default();
+    let mut levels: Vec<i32> = world
+        .data
+        .skill_trees
+        .complete_entries(class_id)
+        .iter()
+        .filter(|s| s.skill_id == skill_id)
+        .map(|s| s.skill_level)
+        .collect();
+    levels.sort_unstable();
+    levels.dedup();
+    let rows: Vec<String> = levels
+        .into_iter()
+        .filter_map(|lvl| world.data.skill_data.get(skill_id, lvl))
+        .map(|skill| {
+            format!(
+                "<tr><td height=40 width=40><img src=\"{}\" width=32 height=32></td><td width=190><font color=\"B09878\"><a action=\"bypass admin_add_skill {} {}\">{} ({})</a></font></td></tr></table><img src=\"L2UI.SquareGray\" width=295 height=1>",
+                skill.icon, skill.id, skill.level, skill.name, skill.level
+            )
+        })
+        .collect();
+    let (body, pages) = paged(
+        &rows,
+        page,
+        &format!("bypass admin_skill_add_list {enum_name} {skill_id}"),
+    );
+    super::menu::show_admin_html_replace(
+        world,
+        client_id,
+        "charskills_add_list.htm",
+        &[
+            ("skillid", skill_id.to_string()),
+            ("skilllist", body),
+            ("classId", enum_name.to_string()),
+            ("pages", pages),
+        ],
+    );
 }
 
 /// Java `AdminSkill.removeSkillsPage` — the per-character, paginated skill list
@@ -393,8 +819,8 @@ fn remove_skills_page(world: &mut World, client_id: u32, page: usize) {
     html.push_str("</font></center><br><table width=270><tr><td>Lv: ");
     html.push_str(&p.level.to_string());
     html.push(' ');
-    html.push_str(&p.class_id.to_string());
-    html.push_str("</td></tr></table><br><table width=270><tr><td>Note: Dont forget that modifying players skills can</td></tr><tr><td>ruin the game...</td></tr></table><br><center>Click on the skill you wish to remove:</center><br><center><table width=270><tr>");
+    html.push_str(&super::editchar::class_name(world, p.class_id));
+    html.push_str("</td></tr></table><br><table width=270><tr><td>Note: Do not forget that modifying players skills can</td></tr><tr><td>ruin the game...</td></tr></table><br><center>Click on the skill you wish to remove:</center><br><center><table width=270><tr>");
     for x in 0..max_pages {
         html.push_str(&format!(
             "<td><a action=\"bypass -h admin_remove_skills {x}\">P{}</a></td>",
@@ -433,24 +859,89 @@ pub(crate) fn refresh_skill_list(world: &World, target: i32) {
     crate::game_loop::character::subclass::send_acquire_skill_list(world, target);
 }
 
-/// `AdminBuffs`'s `//buff <skillId> [level]` — apply a skill's effects to the
-/// target (any creature) or self, exactly as a cast would (reuses the cast
-/// effect pipeline, so buffs/heals broadcast correctly).
+/// Java's `e.getMessage()` for a token read that failed: a missing token is a
+/// `NoSuchElementException` with no message ("null"), a non-number Java's
+/// `NumberFormatException` text.
+fn java_parse_error(token: Option<&str>) -> String {
+    match token {
+        None => "null".to_string(),
+        Some(t) => format!("For input string: \"{t}\""),
+    }
+}
+
+/// The first of `tokens` that does not parse as an `i32` (or `None` past the
+/// end), for [`java_parse_error`].
+fn first_bad<'a>(args: &[&'a str], wanted: usize) -> Option<&'a str> {
+    (0..wanted)
+        .map(|i| args.get(i).copied())
+        .find(|t| t.is_none_or(|t| t.parse::<i32>().is_err()))
+        .flatten()
+}
+
+/// `AdminBuffs`'s `//buff <skillId> [level]` — Java `skill.applyEffects(gm,
+/// target)` (instant and continuous effects) on the GM's **creature target**
+/// (`THAT_IS_AN_INCORRECT_TARGET` without one). The level defaults to the
+/// skill's highest; "Admin buffing NAME (id,level)".
 pub(super) fn admin_buff(world: &mut World, client_id: u32, object_id: i32, args: &[&str]) {
-    let Some(skill_id) = nth_arg::<i32>(args, 0) else {
-        send_message(world, client_id, "Usage: //buff <skillId> [level]");
+    let Some(target) = target::current(world, object_id).filter(|t| {
+        world
+            .objects
+            .has_component::<crate::model::components::stats::Vitals>(t)
+    }) else {
+        send_sm_bare_to_client(world, client_id, sm_ids::THAT_IS_AN_INCORRECT_TARGET);
         return;
     };
-    let level = nth_arg::<i32>(args, 1).unwrap_or(1).max(1);
+    let usage = "Usage: //buff <skillId> <skillLevel>";
+    if args.is_empty() {
+        send_message(world, client_id, "Skill Id and level are not specified.");
+        send_message(world, client_id, usage);
+        return;
+    }
+    let wanted = args.len().min(2);
+    let (Some(skill_id), level) = (
+        nth_arg::<i32>(args, 0),
+        args.get(1).map(|l| l.parse::<i32>().ok()),
+    ) else {
+        send_message(
+            world,
+            client_id,
+            &format!(
+                "Failed buffing: {}",
+                java_parse_error(first_bad(args, wanted))
+            ),
+        );
+        send_message(world, client_id, usage);
+        return;
+    };
+    let level = match level {
+        None => world.data.skill_data.max_level(skill_id),
+        Some(Some(l)) => l,
+        Some(None) => {
+            send_message(
+                world,
+                client_id,
+                &format!(
+                    "Failed buffing: {}",
+                    java_parse_error(first_bad(args, wanted))
+                ),
+            );
+            send_message(world, client_id, usage);
+            return;
+        }
+    };
     let Some(skill) = skill_by_id(world, skill_id, level) else {
         send_message(
             world,
             client_id,
-            &format!("Skill {skill_id} level {level} does not exist."),
+            &format!("Skill with id: {skill_id}, level: {level} not found."),
         );
         return;
     };
-    let target = target::current(world, object_id).unwrap_or(object_id);
+    send_message(
+        world,
+        client_id,
+        &format!("Admin buffing {} ({skill_id},{level})", skill.name),
+    );
     crate::game_loop::skills::effects::apply_skill_effects(world, object_id, target, &skill);
 }
 
@@ -533,9 +1024,14 @@ fn show_buffs(world: &mut World, client_id: u32, object_id: i32, args: &[&str], 
             }
         },
     };
+    let page: i32 = args.get(1).and_then(|s| s.parse().ok()).unwrap_or(0);
+    show_buffs_of(world, client_id, target, page, passive);
+}
+
+/// The body of Java `showBuffs` for a resolved creature.
+fn show_buffs_of(world: &mut World, client_id: u32, target: i32, page: i32, passive: bool) {
     let name = creature_name(world, target).unwrap_or_default();
     let now = world.tick;
-    let page: i32 = args.get(1).and_then(|s| s.parse().ok()).unwrap_or(0);
 
     // `Map<Skill, Integer>`: one entry per skill (id and level), holding the
     // longest remaining time among its entries (F19).
@@ -636,7 +1132,15 @@ pub(super) fn admin_viewskilleffects(
         ))
     })();
     let Some((target, skill_id, skill_level, page)) = parsed else {
-        send_message(world, client_id, "Failed viewing skill effects.");
+        let bad = (0..args.len().max(3))
+            .map(|i| args.get(i).copied())
+            .find(|t| t.is_none_or(|t| t.parse::<i32>().is_err()))
+            .flatten();
+        send_message(
+            world,
+            client_id,
+            &format!("Failed viewing skill effects: {}", java_parse_error(bad)),
+        );
         send_message(
             world,
             client_id,
@@ -749,11 +1253,13 @@ pub(super) fn admin_removereuse(world: &mut World, client_id: u32, object_id: i3
 
 fn removereuse(world: &mut World, client_id: u32, object_id: i32, args: &[&str]) -> Guard<()> {
     // The two lookups refuse differently: a named player who is offline gets
-    // free text, an unresolved selection gets INVALID_TARGET.
+    // free text, an unresolved selection gets THAT_IS_AN_INCORRECT_TARGET.
     let target = match args.first() {
         Some(name) => super::find_online_player(world, name)
             .or_msg(format!("The player {name} is not online."))?,
-        None => target::current_player(world, object_id).or_sm(sm_ids::INVALID_TARGET)?,
+        None => {
+            target::current_player(world, object_id).or_sm(sm_ids::THAT_IS_AN_INCORRECT_TARGET)?
+        }
     };
     if let Some(reuses) = world
         .objects
@@ -782,23 +1288,119 @@ fn removereuse(world: &mut World, client_id: u32, object_id: i32, args: &[&str])
     Ok(())
 }
 
-/// `AdminBuffs`'s `//stopbuff <skillId>` — remove a single buff from the target
-/// (reuses the buff-expiry path: stat revert + rebroadcast).
-pub(super) fn admin_stopbuff(world: &mut World, client_id: u32, object_id: i32, args: &[&str]) {
-    let Some(skill_id) = nth_arg::<i32>(args, 0) else {
-        send_message(world, client_id, "Usage: //stopbuff <skillId>");
+/// `AdminBuffs`'s `//stopbuff <objectId> <skillId>` (the `X` buttons of the
+/// buff windows) — stop that skill's effects on the creature with that object
+/// id ("Removed skill ID: N effects from NAME (oid)." when it had them), then
+/// reopen its buff window. A bad or missing number is Java's "Failed removing
+/// effect: …" and the usage line; an unknown object id does nothing.
+pub(super) fn admin_stopbuff(world: &mut World, client_id: u32, args: &[&str]) {
+    let (Some(target), Some(skill_id)) = (nth_arg::<i32>(args, 0), nth_arg::<i32>(args, 1)) else {
+        send_message(
+            world,
+            client_id,
+            &format!(
+                "Failed removing effect: {}",
+                java_parse_error(first_bad(args, 2))
+            ),
+        );
+        send_message(world, client_id, "Usage: //stopbuff <objectId> <skillId>");
         return;
     };
-    let target = target::current(world, object_id).unwrap_or(object_id);
-    crate::game_loop::skills::effects::handle_buff_expire(world, target, skill_id);
-    send_message(world, client_id, &format!("Removed buff {skill_id}."));
+    let Some(name) = creature_name(world, target) else {
+        return;
+    };
+    if skill_id <= 0 {
+        return;
+    }
+    if crate::game_loop::skills::abnormal::has_buff(world, target, skill_id) {
+        crate::game_loop::skills::effects::handle_buff_expire(world, target, skill_id);
+        send_message(
+            world,
+            client_id,
+            &format!("Removed skill ID: {skill_id} effects from {name} ({target})."),
+        );
+    }
+    show_buffs_of(world, client_id, target, 0, false);
 }
 
-/// `AdminBuffs`'s `//stopallbuffs` (confirmDlg) — remove every timed buff from
-/// the target (passive grade-penalty pumps are kept). Each removal reverts its
-/// stat contribution through the buff-expiry path.
-pub(super) fn admin_stopallbuffs(world: &mut World, client_id: u32, object_id: i32) {
-    let target = target::current(world, object_id).unwrap_or(object_id);
-    let count = crate::game_loop::skills::effects::expire_active_buffs(world, target);
-    send_message(world, client_id, &format!("Removed {count} buff(s)."));
+/// `AdminBuffs`'s `//stopallbuffs <objectId>` (confirmDlg) — `stopAllEffects`
+/// on that creature (passive pumps are kept), "Removed all effects from NAME
+/// (oid)", then its buff window.
+pub(super) fn admin_stopallbuffs(world: &mut World, client_id: u32, args: &[&str]) {
+    let Some(target) = nth_arg::<i32>(args, 0) else {
+        send_message(
+            world,
+            client_id,
+            &format!(
+                "Failed removing all effects: {}",
+                java_parse_error(first_bad(args, 1))
+            ),
+        );
+        send_message(world, client_id, "Usage: //stopallbuffs <objectId>");
+        return;
+    };
+    let Some(name) = creature_name(world, target) else {
+        return;
+    };
+    crate::game_loop::skills::effects::expire_active_buffs(world, target);
+    send_message(
+        world,
+        client_id,
+        &format!("Removed all effects from {name} ({target})"),
+    );
+    show_buffs_of(world, client_id, target, 0, false);
+}
+
+/// `AdminBuffs`'s `//viewblockedeffects <objectId>` — the abnormal types the
+/// creature's live `BlockAbnormalSlot` effects block, as Java's built page.
+pub(super) fn admin_viewblockedeffects(world: &mut World, client_id: u32, args: &[&str]) {
+    let Some(target) = nth_arg::<i32>(args, 0) else {
+        send_message(
+            world,
+            client_id,
+            &format!(
+                "Failed viewing blocked effects: {}",
+                java_parse_error(first_bad(args, 1))
+            ),
+        );
+        send_message(world, client_id, "Usage: //viewblockedeffects <objectId>");
+        return;
+    };
+    let Some(name) = creature_name(world, target) else {
+        send_message(
+            world,
+            client_id,
+            &format!("Target with object id {target} not found."),
+        );
+        return;
+    };
+    // Java's `Set<AbnormalType>` has no order; sorted here.
+    let mut blocked: Vec<String> = world
+        .objects
+        .get_component::<Buffs>(&target)
+        .map(|b| {
+            b.0.iter()
+                .flat_map(|x| x.blocked_abnormals.iter().cloned())
+                .collect()
+        })
+        .unwrap_or_default();
+    blocked.sort();
+    blocked.dedup();
+    let back = if world.objects.has_component::<Player>(&target) {
+        format!(" {name}")
+    } else {
+        String::new()
+    };
+    let mut html = format!(
+        "<html><table width=\"100%\"><tr><td width=45><button value=\"Main\" action=\"bypass admin_admin\" width=45 height=21 back=\"L2UI_ct1.button_df\" fore=\"L2UI_ct1.button_df\"></td><td width=180><center><font color=\"LEVEL\">Blocked effects of {name}</font></td><td width=45><button value=\"Back\" action=\"bypass admin_getbuffs{back}\" width=45 height=21 back=\"L2UI_ct1.button_df\" fore=\"L2UI_ct1.button_df\"></td></tr></table><br>"
+    );
+    if !blocked.is_empty() {
+        html.push_str("<br>Blocked buff slots: ");
+        for slot in &blocked {
+            html.push_str("<br>");
+            html.push_str(slot);
+        }
+    }
+    html.push_str("</html>");
+    super::menu::send_admin_html_content(world, client_id, &html);
 }

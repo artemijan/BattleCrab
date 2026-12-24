@@ -397,7 +397,7 @@ impl SkillTreeData {
     /// (child before parent before common, matching Java's `putAll` layering
     /// where the earliest-inserted key survives an identical re-put). Returns
     /// borrowed entries so the per-class queries can filter without cloning.
-    fn complete_entries(&self, class_id: i32) -> Vec<&SkillLearn> {
+    pub fn complete_entries(&self, class_id: i32) -> Vec<&SkillLearn> {
         let mut out: Vec<&SkillLearn> = Vec::new();
         let mut seen: HashSet<(i32, i32)> = HashSet::new();
         let mut current = Some(class_id);

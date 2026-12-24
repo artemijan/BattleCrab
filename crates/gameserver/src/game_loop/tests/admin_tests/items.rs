@@ -179,7 +179,8 @@ fn admin_setew_enchants_equipped_weapon() {
     );
 }
 
-/// `//setew` with no weapon equipped warns.
+/// `//setew` with no weapon equipped is silent (Java's `setEnchant` does
+/// nothing for an empty slot), and the enchant menu reopens.
 #[test]
 fn admin_setew_without_weapon_warns() {
     let (mut world, ..) = admin_world();
@@ -189,8 +190,8 @@ fn admin_setew_without_weapon_warns() {
     on_packet(&mut world, 1, build_admin("setew 10"));
     assert_eq!(
         count_system_messages(&drain(&mut gm_rx)),
-        1,
-        "no-item-in-slot line"
+        0,
+        "no line for an empty slot"
     );
 }
 

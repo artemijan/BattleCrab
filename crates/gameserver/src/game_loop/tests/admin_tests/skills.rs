@@ -115,6 +115,10 @@ fn admin_add_and_remove_skill() {
     world.data.skill_data = dist::skills_owned();
     let mut gm_rx = ingame_player_access(&mut world, 1, 8001, 100);
     drain(&mut gm_rx);
+    // Java needs a player target; the GM targets itself.
+    world
+        .objects
+        .add_components(&8001, model::components::combat::TargetRef(Some(8001)));
 
     on_packet(&mut world, 1, build_admin("add_skill 1177 1"));
     assert_eq!(
@@ -144,13 +148,17 @@ fn admin_add_and_remove_skill() {
     );
 }
 
-/// `//add_skill` with an unknown id is refused.
+/// `//add_skill` with an unknown id is refused ("Error: there is no such
+/// skill.", then the char-skills page).
 #[test]
 fn admin_add_skill_rejects_unknown() {
     let (mut world, ..) = admin_world();
     world.data.skill_data = dist::skills_owned();
     let mut gm_rx = ingame_player_access(&mut world, 1, 8002, 100);
     drain(&mut gm_rx);
+    world
+        .objects
+        .add_components(&8002, model::components::combat::TargetRef(Some(8002)));
 
     on_packet(&mut world, 1, build_admin("add_skill 99999999 1"));
     assert_eq!(
@@ -167,6 +175,10 @@ fn admin_buff_applies_skill_to_self() {
     world.data.skill_data = dist::skills_owned();
     let mut gm_rx = ingame_player_access(&mut world, 1, 8201, 100);
     drain(&mut gm_rx);
+    // `//buff` needs a creature target; the GM targets itself.
+    world
+        .objects
+        .add_components(&8201, model::components::combat::TargetRef(Some(8201)));
 
     let before = pbuffs(&world, 8201);
     on_packet(&mut world, 1, build_admin("buff 1068 1")); // Might
@@ -180,6 +192,10 @@ fn admin_buff_rejects_unknown_skill() {
     world.data.skill_data = dist::skills_owned();
     let mut gm_rx = ingame_player_access(&mut world, 1, 8202, 100);
     drain(&mut gm_rx);
+    // `//buff` needs a creature target; the GM targets itself.
+    world
+        .objects
+        .add_components(&8202, model::components::combat::TargetRef(Some(8202)));
 
     on_packet(&mut world, 1, build_admin("buff 99999999 1"));
     assert_eq!(
@@ -197,9 +213,16 @@ fn admin_getbuffs_lists_active_buffs() {
     world.data.root = crate::data::DIST_GAME.to_string();
     let mut gm_rx = ingame_player_access(&mut world, 1, 8401, 100);
     drain(&mut gm_rx);
+    // `//buff` needs a creature target; the GM targets itself.
+    world
+        .objects
+        .add_components(&8401, model::components::combat::TargetRef(Some(8401)));
 
     on_packet(&mut world, 1, build_admin("buff 1068 1")); // Might
     // With nothing selected Java answers THAT_IS_AN_INCORRECT_TARGET.
+    world
+        .objects
+        .add_components(&8401, model::components::combat::TargetRef(None));
     drain(&mut gm_rx);
     on_packet(&mut world, 1, build_admin("getbuffs"));
     assert!(has_system_message(
@@ -249,6 +272,10 @@ fn admin_getbuffs_pages_at_seven() {
     world.data.root = crate::data::DIST_GAME.to_string();
     let mut gm_rx = ingame_player_access(&mut world, 1, 8402, 100);
     drain(&mut gm_rx);
+    // `//buff` needs a creature target; the GM targets itself.
+    world
+        .objects
+        .add_components(&8402, model::components::combat::TargetRef(Some(8402)));
 
     // Eight buffs → two pages.
     for id in [1068, 1204, 1085, 1077, 1086, 1040, 1035, 1036] {
@@ -287,6 +314,10 @@ fn admin_viewskilleffects_lists_the_effects() {
     world.data.skill_data = dist::skills_owned();
     world.data.root = crate::data::DIST_GAME.to_string();
     let mut gm_rx = ingame_player_access(&mut world, 1, 8403, 100);
+    // `//buff` needs a creature target; the GM targets itself.
+    world
+        .objects
+        .add_components(&8403, model::components::combat::TargetRef(Some(8403)));
     on_packet(&mut world, 1, build_admin("buff 1068 1")); // Might
     drain(&mut gm_rx);
 
@@ -311,13 +342,17 @@ fn admin_viewskilleffects_lists_the_effects() {
     assert!(pkts.iter().all(|p| decode_npc_html(p).is_none()));
 }
 
-/// `//stopbuff <id>` removes that one buff.
+/// `//stopbuff <objectId> <skillId>` removes that one buff.
 #[test]
 fn admin_stopbuff_removes_one() {
     let (mut world, ..) = admin_world();
     world.data.skill_data = dist::skills_owned();
     let mut gm_rx = ingame_player_access(&mut world, 1, 8501, 100);
     drain(&mut gm_rx);
+    // `//buff` needs a creature target; the GM targets itself.
+    world
+        .objects
+        .add_components(&8501, model::components::combat::TargetRef(Some(8501)));
 
     on_packet(&mut world, 1, build_admin("buff 1068 1"));
     let has = |w: &World| {
@@ -326,7 +361,7 @@ fn admin_stopbuff_removes_one() {
             .is_some_and(|b| b.0.iter().any(|x| x.skill_id == 1068))
     };
     assert!(has(&world), "Might applied");
-    on_packet(&mut world, 1, build_admin("stopbuff 1068"));
+    on_packet(&mut world, 1, build_admin("stopbuff 8501 1068"));
     assert!(!has(&world), "Might removed by //stopbuff");
 }
 
@@ -337,12 +372,16 @@ fn admin_stopallbuffs_clears_after_confirm() {
     world.data.skill_data = dist::skills_owned();
     let mut gm_rx = ingame_player_access(&mut world, 1, 8502, 100);
     drain(&mut gm_rx);
+    // `//buff` needs a creature target; the GM targets itself.
+    world
+        .objects
+        .add_components(&8502, model::components::combat::TargetRef(Some(8502)));
 
     on_packet(&mut world, 1, build_admin("buff 1068 1"));
     assert!(pbuffs(&world, 8502) >= 1, "a buff is active");
 
     // confirmDlg="true": prompts first, no clear yet.
-    on_packet(&mut world, 1, build_admin("stopallbuffs"));
+    on_packet(&mut world, 1, build_admin("stopallbuffs 8502"));
     assert!(pbuffs(&world, 8502) >= 1, "not cleared until confirmed");
 
     on_packet(
@@ -564,6 +603,10 @@ fn getbuffs_follows_an_npc_target_and_a_name_argument() {
     world.data.npc_data.insert_for_test(t);
     add_test_npc(&mut world, NPC_OID, 30001, "Monster", 5, 100, 0, 0);
     let mut gm_rx = ingame_player_access(&mut world, 1, 8410, 100);
+    // `//buff` needs a creature target; the GM targets itself.
+    world
+        .objects
+        .add_components(&8410, model::components::combat::TargetRef(Some(8410)));
     // A buff on the GM (so a self-resolution would be visibly wrong) and one
     // on the mob.
     on_packet(&mut world, 1, build_admin("buff 1068 1")); // Might, on self
@@ -693,7 +736,7 @@ fn stop_all_buffs_clears_timed_buffs_and_keeps_passives() {
 
     // confirmDlg="true" in the datapack: the command only prompts, and the
     // DlgAnswer is what actually runs it.
-    on_packet(&mut world, 1, build_admin("stopallbuffs"));
+    on_packet(&mut world, 1, build_admin("stopallbuffs 7831"));
     on_packet(
         &mut world,
         1,
@@ -735,7 +778,7 @@ fn admin_remove_skills_generates_the_targets_own_skill_list() {
     }
     drain(&mut gm_rx);
 
-    on_packet(&mut world, 1, build_admin("remove_skills"));
+    on_packet(&mut world, 1, build_admin("remove_skills 0"));
     let html = raw_html(&mut gm_rx).expect("an html page was sent");
     assert!(
         html.contains("admin_remove_skill 1177"),

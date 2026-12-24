@@ -76,7 +76,8 @@ pub(super) fn admin_gmspeed(world: &mut World, client_id: u32, object_id: i32, a
     send_message(
         world,
         client_id,
-        &format!("[{name}] speed is [{}0]% fast.", mult * 100.0),
+        // Java concatenates the double (`200.0`) and a literal "0".
+        &format!("[{name}] speed is [{:?}0]% fast.", mult * 100.0),
     );
 }
 
@@ -401,23 +402,56 @@ pub(super) fn admin_teleport_menu(world: &mut World, client_id: u32, command: &s
 /// buff applied to the GM.
 const SUPER_HASTE_ID: i32 = 7029;
 
-/// `AdminSuperHaste`'s `//superhaste` / `//speed <0-4>` — apply the super-haste
-/// buff at the given level to the GM (level 0 removes it).
+/// `AdminSuperHaste`'s `//superhaste` / `//speed <level> [seconds]` — stop any
+/// super-haste on the GM (silently, or "removed" when level 0 takes a running
+/// one off), then apply it at a level of 1..4, for `seconds` when given (Java
+/// `applyEffects(…, time)`, 0 = the skill's own time). Any other whole level
+/// only stops it; a missing or bad number is the usage line.
 pub(super) fn admin_superhaste(world: &mut World, client_id: u32, object_id: i32, args: &[&str]) {
-    let Some(level) = nth_arg::<i32>(args, 0).filter(|v| (0..=4).contains(v)) else {
-        send_message(world, client_id, "Usage: //superhaste <Effect level (0-4)>");
+    let usage = "Usage: //superhaste <Effect level (0-4)> <Time in seconds>";
+    let Some(level) = nth_arg::<i32>(args, 0) else {
+        send_message(world, client_id, usage);
         return;
     };
-    // Always clear any existing super-haste first (Java stopSkillEffects).
-    crate::game_loop::skills::effects::handle_buff_expire(world, object_id, SUPER_HASTE_ID);
-    if level == 0 {
+    use crate::game_loop::skills::effects::{FinishType, handle_buff_finish};
+    let affected = crate::game_loop::skills::abnormal::has_buff(world, object_id, SUPER_HASTE_ID);
+    handle_buff_finish(
+        world,
+        object_id,
+        SUPER_HASTE_ID,
+        if level == 0 && affected {
+            FinishType::Removed
+        } else {
+            FinishType::Normal
+        },
+    );
+    if !(1..=4).contains(&level) {
         return;
     }
+    let time = match args.get(1) {
+        None => 0,
+        Some(t) => match t.parse::<i32>() {
+            Ok(t) => t,
+            Err(_) => {
+                send_message(world, client_id, usage);
+                return;
+            }
+        },
+    };
     let Some(skill) = skill_by_id(world, SUPER_HASTE_ID, level) else {
-        send_message(world, client_id, "Super-haste skill not found.");
         return;
     };
-    crate::game_loop::skills::effects::apply_skill_effects(world, object_id, object_id, &skill);
+    if time > 0 {
+        crate::game_loop::skills::effects::apply_continuous_effects(
+            world,
+            object_id,
+            object_id,
+            &skill,
+            Some(time),
+        );
+    } else {
+        crate::game_loop::skills::effects::apply_skill_effects(world, object_id, object_id, &skill);
+    }
 }
 
 /// `AdminGoto.LOCATIONS`, in Java's `put` order. Two names are put twice

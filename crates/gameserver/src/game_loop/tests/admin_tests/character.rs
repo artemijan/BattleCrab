@@ -147,7 +147,8 @@ fn admin_heal_restores_targeted_player() {
     );
 }
 
-/// `//res` revives a dead targeted player and fully restores them.
+/// `//res` revives a dead targeted player at the config respawn shares
+/// (Java `doRevive`: 65% HP on the stock config), not full.
 #[test]
 fn admin_res_revives_and_restores_target() {
     let (mut world, ..) = admin_world();
@@ -165,7 +166,12 @@ fn admin_res_revives_and_restores_target() {
 
     let v = pvit(&world, 7102);
     assert!(!v.dead, "victim revived");
-    assert_eq!(v.cur_hp, v.max_hp as f64, "victim fully restored");
+    let share = world.cfg.character.respawn_restore_hp;
+    assert_eq!(
+        v.cur_hp,
+        v.max_hp as f64 * share / 100.0,
+        "victim back at the respawn share"
+    );
 }
 
 /// `//kick <name>` persists + despawns the target and drops their session.
@@ -296,6 +302,8 @@ fn admin_set_and_add_level() {
     world.data.experience = crate::data::ExperienceData::load_from(crate::data::DIST_GAME);
     let mut gm_rx = ingame_player_access(&mut world, 1, 7305, 100);
     drain(&mut gm_rx);
+    // Both commands act on a targeted player; the GM targets itself.
+    world.objects.add_components(&7305, TargetRef(Some(7305)));
 
     on_packet(&mut world, 1, build_admin("set_level 20"));
     assert_eq!(
@@ -322,6 +330,8 @@ fn admin_set_level_refuses_past_the_cap_and_clamps_at_it() {
     let (mut world, ..) = admin_world();
     world.data.experience = crate::data::ExperienceData::load_from(crate::data::DIST_GAME);
     let mut gm_rx = ingame_player_access(&mut world, 1, 7306, 100);
+    // `//set_level` needs a player target; the GM targets itself.
+    world.objects.add_components(&7306, TargetRef(Some(7306)));
     on_packet(&mut world, 1, build_admin("set_level 20"));
     drain(&mut gm_rx);
 

@@ -338,6 +338,7 @@ mod round18_class_skill_npcs_tests;
 mod round18_kamaloka_kartia_tests;
 mod round18_missing_scripts_tests;
 mod round18_r18_bosses_seeds_tests;
+mod round19_admin_stats_items_skills_tests;
 mod round7_area_scripts_tests;
 mod rune_tests;
 mod sailren_tests;

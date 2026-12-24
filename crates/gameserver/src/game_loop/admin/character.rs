@@ -71,10 +71,11 @@ pub(super) fn admin_remove_exp_sp(
 
 fn remove_exp_sp(world: &mut World, client_id: u32, object_id: i32, args: &[&str]) -> Guard<()> {
     let target = target::current_player(world, object_id).or_sm(sm_ids::INVALID_TARGET)?;
+    // Java reads the sp with `Integer.parseInt` here (the add reads a long).
     match (
         args.len(),
         helpers::nth_arg::<i64>(args, 0),
-        helpers::nth_arg::<i64>(args, 1),
+        helpers::nth_arg::<i32>(args, 1).map(i64::from),
     ) {
         (2, Some(exp), Some(sp)) if exp != 0 || sp != 0 => {
             let name = helpers::player_name_or_empty(world, target);
@@ -104,6 +105,12 @@ fn remove_exp_sp(world: &mut World, client_id: u32, object_id: i32, args: &[&str
 /// targeted player through `NpcHtmlMessage(0, 1)` — the item id 1 keeps the
 /// window up when its Add/Remove/Set-Level buttons fire. Java requires a player
 /// target, else `INVALID_TARGET`.
+///
+/// Java's `startsWith("admin_add_exp_sp")` also catches
+/// `admin_add_exp_sp_to_character`, so opening the menu first prints "Usage:
+/// //add_exp_sp exp sp" (and a missing target three lines: `INVALID_TARGET`,
+/// the usage, `INVALID_TARGET`). J, fixed: the menu opens without the usage
+/// line, and every refusal here is a single `INVALID_TARGET`.
 pub(super) fn admin_add_exp_sp_menu(world: &mut World, client_id: u32, object_id: i32) {
     let result = add_exp_sp_menu(world, client_id, object_id);
     guard::finish(world, client_id, result);
@@ -114,21 +121,26 @@ fn add_exp_sp_menu(world: &mut World, client_id: u32, object_id: i32) -> Guard<(
     let Some(p) = world.objects.get_component::<Player>(&target) else {
         return Ok(());
     };
-    // Java fills `%class%` via `ClassListData` client-code; the port has no
-    // client-code table, so use the numeric class id (as `//character_info` does).
+    // `ClassListData.getClass(…).getClassName()`.
     let r: Vec<(&str, String)> = vec![
         ("name", p.name.clone()),
         ("level", p.level.to_string()),
         ("xp", p.exp.to_string()),
         ("sp", p.sp.to_string()),
-        ("class", p.class_id.to_string()),
+        ("class", super::editchar::class_name(world, p.class_id)),
     ];
     super::menu::show_admin_html_replace(world, client_id, "expsp.htm", &r);
     Ok(())
 }
 
-/// `AdminLevel`'s `//add_level <n>` / `//set_level <n>` — add levels to, or set
-/// the level of, the targeted player (or self). `set` chooses between the two.
+/// `AdminLevel`'s `//add_level <n>` / `//set_level <n>`.
+///
+/// `//add_level` acts on a targeted player and is silent without one (Java
+/// also takes a pet; Left); a bad number is "Wrong Number Format".
+/// `//set_level` needs a player target (`THAT_IS_AN_INCORRECT_TARGET`), takes
+/// a level in `1..=max` ("You must specify level between 1 and N." for
+/// anything else, a missing value included), reports "Removed N exp." /
+/// "Added N exp.", and refills HP/MP/CP.
 pub(super) fn admin_change_level(
     world: &mut World,
     client_id: u32,
@@ -136,19 +148,29 @@ pub(super) fn admin_change_level(
     args: &[&str],
     set: bool,
 ) {
-    let Some(value) = helpers::nth_arg::<i32>(args, 0) else {
-        helpers::send_message(
-            world,
-            client_id,
-            if set {
-                "Usage: //set_level <level>"
-            } else {
-                "Usage: //add_level <levels>"
-            },
-        );
+    let target = target::current_player(world, object_id);
+    if !set {
+        // `if (target playable) addLevel(Byte.parseByte(val))`: no target is
+        // silent before the number is even read.
+        let Some(target) = target else { return };
+        let Some(value) = helpers::nth_arg::<i8>(args, 0) else {
+            helpers::send_message(world, client_id, "Wrong Number Format");
+            return;
+        };
+        let Some(current) = world
+            .objects
+            .get_component::<Player>(&target)
+            .map(|p| p.level)
+        else {
+            return;
+        };
+        change_level(world, target, current, current + i32::from(value));
+        return;
+    }
+    let Some(target) = target else {
+        helpers::send_sm_bare_to_client(world, client_id, sm_ids::THAT_IS_AN_INCORRECT_TARGET);
         return;
     };
-    let target = target::current_player(world, object_id).unwrap_or(object_id);
     let Some(current) = world
         .objects
         .get_component::<Player>(&target)
@@ -172,17 +194,38 @@ pub(super) fn admin_change_level(
     } else {
         max_level
     };
-    if set && !(1..=max_level).contains(&value) {
+    // `Byte.parseByte`, then the range.
+    let Some(value) = helpers::nth_arg::<i8>(args, 0)
+        .map(i32::from)
+        .filter(|v| (1..=max_level).contains(v))
+    else {
         helpers::send_message(
             world,
             client_id,
             &format!("You must specify level between 1 and {max_level}."),
         );
         return;
+    };
+    let p_xp = world
+        .objects
+        .get_component::<Player>(&target)
+        .map_or(0, |p| p.exp);
+    let t_xp = world.data.experience.exp_for_level(value);
+    change_level(world, target, current, value);
+    if p_xp > t_xp {
+        helpers::send_message(world, client_id, &format!("Removed {} exp.", p_xp - t_xp));
+    } else if p_xp < t_xp {
+        helpers::send_message(world, client_id, &format!("Added {} exp.", t_xp - p_xp));
     }
-    // `//add_level` has no range check of its own: Java hands the delta to
-    // `PlayableStat.addLevel`, which trims it to what is reachable.
-    let new_level = if set { value } else { current + value }.clamp(1, max_level);
+    super::vitals::heal_creature(world, target);
+    crate::game_loop::character::player_info::broadcast_user_info(world, target);
+}
+
+/// Move a player from `current` to `new_level` (clamped to the reachable
+/// range) with the exp set to that level's threshold.
+fn change_level(world: &mut World, target: i32, current: i32, new_level: i32) {
+    let max_level = world.data.experience.max_level as i32;
+    let new_level = new_level.clamp(1, max_level);
     // Set exp to the level's threshold so the exp bar and future exp math stay
     // consistent (Java `PlayerStat.setLevel` → `setExp(getExpForLevel(level))`).
     // The threshold is read for the level `setLevel` will actually settle on:
@@ -423,6 +466,13 @@ pub(super) fn admin_vitality(
     };
     let changed =
         crate::game_loop::character::vitality::set_vitality_points(world, target, requested, true);
+    // Java's line to the target (its spelling).
+    let to_target = match mode {
+        "set" => format!("Admin set your Vitality points to {requested}"),
+        "full" => "Admin completly recharged your Vitality".to_string(),
+        _ => "Admin completly emptied your Vitality".to_string(),
+    };
+    helpers::send_text(world, target, &to_target);
     let after = crate::game_loop::character::vitality::vitality_points(world, target);
     // A `set` outside 0..=140000 still succeeds — the pool clamps it — so say
     // so rather than let the GM read the difference as a failure.
@@ -574,9 +624,14 @@ pub(super) fn admin_set_sex(world: &mut World, object_id: i32) {
 }
 
 /// `AdminEnchant`'s per-slot `//set<slot> <value>` — set the enchant level of
-/// the item equipped in `slot` on the targeted player (or self). Enchant *stat*
-/// bonuses aren't applied yet (item stats are a later milestone); this sets the
-/// stored level, refreshes the inventory, and rebroadcasts UserInfo (glow).
+/// the item equipped in `slot` on the target (no target: the GM; a target that
+/// is not a player: `INVALID_TARGET`), then always reopen `enchant.htm`.
+/// Java's replies: "Please specify a new enchant value." (none), "Please
+/// specify a valid new enchant value." (not a number), "You must set the
+/// enchant level to be between 0-127."; an empty slot is silent. On a non-GM
+/// target `OverEnchantProtection` caps the level at the category maximum with
+/// "Maximum enchantment for … items is N.". The GM and the player are told
+/// the old and new level.
 pub(super) fn admin_set_enchant(
     world: &mut World,
     client_id: u32,
@@ -584,20 +639,77 @@ pub(super) fn admin_set_enchant(
     slot: PaperdollSlot,
     args: &[&str],
 ) {
-    let Some(value) = helpers::nth_arg::<i32>(args, 0).filter(|v| (0..=127).contains(v)) else {
-        helpers::send_message(world, client_id, "Usage: //set<slot> <0..127>");
-        return;
+    // `Integer.parseInt(command.substring(12))`: the whole rest of the line.
+    match args {
+        [] => helpers::send_message(world, client_id, "Please specify a new enchant value."),
+        [v] => match v.parse::<i32>() {
+            Ok(value) if (0..=127).contains(&value) => {
+                set_enchant(world, client_id, object_id, slot, value);
+            }
+            Ok(_) => helpers::send_message(
+                world,
+                client_id,
+                "You must set the enchant level to be between 0-127.",
+            ),
+            Err(_) => helpers::send_message(
+                world,
+                client_id,
+                "Please specify a valid new enchant value.",
+            ),
+        },
+        _ => helpers::send_message(
+            world,
+            client_id,
+            "Please specify a valid new enchant value.",
+        ),
+    }
+    super::menu::show_admin_html(world, client_id, "enchant.htm");
+}
+
+/// `AdminEnchant.setEnchant`.
+fn set_enchant(world: &mut World, client_id: u32, object_id: i32, slot: PaperdollSlot, ench: i32) {
+    let target = match target::current(world, object_id) {
+        None => object_id,
+        Some(t) if world.objects.has_component::<Player>(&t) => t,
+        Some(_) => {
+            helpers::send_sm_bare_to_client(world, client_id, sm_ids::INVALID_TARGET);
+            return;
+        }
     };
-    let target = target::current_player(world, object_id).unwrap_or(object_id);
     let worn = world
         .objects
         .get_component::<Inventory>(&target)
         .and_then(|inv| inv.paperdoll_item(slot))
-        .map(|it| (it.object_id, it.enchant_level));
-    let Some((item_oid, old_level)) = worn else {
-        helpers::send_message(world, client_id, "No item equipped in that slot.");
+        .map(|it| (it.object_id, it.item_id, it.enchant_level));
+    let Some((item_oid, item_id, old_level)) = worn else {
         return;
     };
+    let (item_name, type2) = world
+        .data
+        .item_data
+        .get(item_id)
+        .map_or((String::new(), 0), |t| (t.name.clone(), t.type2));
+    let mut value = ench;
+    let target_is_gm = world
+        .objects
+        .get_component::<Player>(&target)
+        .is_some_and(|p| p.is_gm(&world.data));
+    if world.cfg.character.over_enchant_protection && !target_is_gm {
+        let e = &world.data.enchant;
+        let (max, kind) = match type2 {
+            crate::data::item_data::TYPE2_WEAPON => (e.max_weapon_enchant, "weapon"),
+            crate::data::item_data::TYPE2_ACCESSORY => (e.max_accessory_enchant, "accessory"),
+            _ => (e.max_armor_enchant, "armor"),
+        };
+        if value > max {
+            helpers::send_message(
+                world,
+                client_id,
+                &format!("Maximum enchantment for {kind} items is {max}."),
+            );
+            value = max;
+        }
+    }
     // Java takes the item off, sets the level and puts it back on.
     let target_client = helpers::client_for_player(world, target).unwrap_or(0);
     crate::game_loop::items::reequip_at_enchant(world, target_client, target, item_oid, value);
@@ -605,7 +717,19 @@ pub(super) fn admin_set_enchant(
     // when the new level's ids differ.
     crate::game_loop::items::agathion::on_enchant_change(world, target, item_oid, old_level);
     crate::game_loop::character::player_info::broadcast_user_info(world, target);
-    helpers::send_message(world, client_id, &format!("Enchant set to +{value}."));
+    let target_name = helpers::player_name_or_empty(world, target);
+    helpers::send_message(
+        world,
+        client_id,
+        &format!("Changed enchantment of {target_name}'s {item_name} from {old_level} to {value}."),
+    );
+    helpers::send_text(
+        world,
+        target,
+        &format!(
+            "Admin has changed the enchantment of your {item_name} from {old_level} to {value}."
+        ),
+    );
 }
 
 /// `//setsubclass <classId>` — add a subclass to the target (Java's

@@ -74,6 +74,8 @@ pub(super) fn admin_pccafepoints(world: &mut World, client_id: u32, object_id: i
                     );
                     return;
                 }
+                // Java's `if (pcCafeCount < 0) pcCafeCount = MAX` also maxes a
+                // negative increase (J, fixed: clamped, floors at 0).
                 let new_count =
                     (cur as i64 + value as i64).clamp(0, max_points(world) as i64) as i32;
                 set_points(world, target, new_count);
@@ -190,6 +192,8 @@ pub(super) fn admin_primepoints(world: &mut World, client_id: u32, object_id: i3
         match action {
             "set" => {
                 set_prime(world, target, value);
+                // Java echoes the typed value even when a negative one was
+                // stored as 0 (J, fixed: the stored value).
                 let stored = value.max(0);
                 announce(
                     world,
@@ -209,6 +213,9 @@ pub(super) fn admin_primepoints(world: &mut World, client_id: u32, object_id: i3
                     );
                     return;
                 }
+                // Java turns any negative sum into `Integer.MAX_VALUE` — meant
+                // for an overflow, it also maxes a negative increase (J, fixed:
+                // the sum is clamped, so a negative increase floors at 0).
                 let new_count = (cur as i64 + value as i64).clamp(0, i32::MAX as i64) as i32;
                 set_prime(world, target, new_count);
                 announce(
@@ -283,6 +290,10 @@ fn reward_online_prime(world: &mut World, gm_oid: i32, value: i32, range: i32) -
         else {
             continue;
         };
+        // Java skips (and does not count) a player already at the ceiling.
+        if cur == i32::MAX {
+            continue;
+        }
         let new_count = (cur as i64 + value as i64).clamp(0, i32::MAX as i64) as i32;
         set_prime(world, t, new_count);
         send_player_message(

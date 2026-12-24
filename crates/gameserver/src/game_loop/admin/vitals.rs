@@ -24,6 +24,8 @@ pub(super) fn admin_heal(world: &mut World, client_id: u32, object_id: i32, args
         if let Some(named) = find_online_player(world, arg) {
             obj = Some(named);
         } else if let Ok(radius) = arg.parse::<i32>() {
+            // Java walks `forEachVisibleObject` and never reads the radius it
+            // reports (J, fixed): the port heals within the radius it names.
             for oid in super::creatures_in_range(world, object_id, radius, true, true) {
                 heal_creature(world, oid);
             }
@@ -53,6 +55,11 @@ pub(crate) fn heal_creature(world: &mut World, target: i32) {
         let Some(v) = world.objects.get_component_mut::<Vitals>(&target) else {
             return;
         };
+        // `CreatureStatus.setCurrentHp/Mp` (and `PlayerStatus.setCurrentCp`)
+        // refuse on the dead: a heal never fills a corpse's bars.
+        if v.dead {
+            return;
+        }
         v.cur_hp = v.max_hp as f64;
         v.cur_mp = v.max_mp as f64;
         (v.max_hp, v.max_mp)
@@ -99,14 +106,22 @@ pub(super) fn admin_res(world: &mut World, client_id: u32, object_id: i32, args:
         );
         return;
     }
-    let target = target::current_player(world, object_id).unwrap_or(object_id);
+    // `doResurrect(obj.asCreature())` on any target: a dead NPC targeted
+    // with plain `//res` gets up too.
+    let target = target::current(world, object_id).unwrap_or(object_id);
     res_creature(world, target);
 }
 
 /// `AdminRes`'s `//res_monster [radius]` — revive the targeted NPC, or every
 /// non-player creature within `radius`.
+/// Java runs the radius sweep and then still checks the target, so a radius
+/// with no NPC targeted also answers `INVALID_TARGET`.
 pub(super) fn admin_res_monster(world: &mut World, client_id: u32, object_id: i32, args: &[&str]) {
-    if let Some(radius) = nth_arg::<i32>(args, 0) {
+    if let Some(arg) = args.first() {
+        let Ok(radius) = arg.parse::<i32>() else {
+            send_message(world, client_id, "Enter a valid radius.");
+            return;
+        };
         for oid in super::creatures_in_range(world, object_id, radius, false, true) {
             res_creature(world, oid);
         }
@@ -115,7 +130,6 @@ pub(super) fn admin_res_monster(world: &mut World, client_id: u32, object_id: i3
             client_id,
             &format!("Resurrected all non-players within a {radius} unit radius."),
         );
-        return;
     }
     let Some(target) =
         target::current(world, object_id).filter(|oid| world.objects.has_component::<Npc>(oid))
@@ -126,10 +140,11 @@ pub(super) fn admin_res_monster(world: &mut World, client_id: u32, object_id: i3
     res_creature(world, target);
 }
 
-/// Java `AdminRes.doResurrect` — revive one dead creature. For a player: revive
-/// + restore vitals (Java restores 100% of lost death-exp). For an NPC corpse:
-///   cancel its pending decay (via the `!dead` guard) and revive it in place with
-///   a `Revive` broadcast and refilled HP.
+/// Java `AdminRes.doResurrect` — revive one dead creature. For a player:
+/// `restoreExp(100.0)` then `doRevive()`, so the pools come back at the config
+/// respawn shares (65% HP on the stock config), not full. For an NPC corpse:
+/// cancel its pending decay (via the `!dead` guard) and `Creature.doRevive` it
+/// in place — the same config shares, a `Revive` broadcast.
 fn res_creature(world: &mut World, target: i32) {
     if !world
         .objects
@@ -139,16 +154,25 @@ fn res_creature(world: &mut World, target: i32) {
         return;
     }
     if world.objects.has_component::<Player>(&target) {
-        super::death::do_revive(world, target);
-        full_restore(world, target);
+        // No pool percentages (the config shares stand), 100% of the death exp.
+        super::death::do_revive_with(world, target, 0, 0, 0, 100.0);
     } else if world.objects.has_component::<Npc>(&target) {
-        let max_hp = {
+        let (hp_pct, mp_pct) = (
+            world.cfg.character.respawn_restore_hp,
+            world.cfg.character.respawn_restore_mp,
+        );
+        let (max_hp, cur_hp) = {
             let Some(v) = world.objects.get_component_mut::<Vitals>(&target) else {
                 return;
             };
             v.dead = false;
-            v.cur_hp = v.max_hp as f64;
-            v.max_hp
+            if hp_pct > 0.0 {
+                v.cur_hp = v.cur_hp.max(f64::from(v.max_hp) * hp_pct / 100.0);
+            }
+            if mp_pct > 0.0 {
+                v.cur_mp = v.cur_mp.max(f64::from(v.max_mp) * mp_pct / 100.0);
+            }
+            (v.max_hp, v.cur_hp as i32)
         };
         broadcast::broadcast_from(world, target, &server_packets::revive(target));
         broadcast::broadcast_from(
@@ -158,35 +182,10 @@ fn res_creature(world: &mut World, target: i32) {
                 target,
                 crate::game_loop::helpers::is_playable(world, target),
                 0,
-                &[(sut::MAX_HP, max_hp), (sut::CUR_HP, max_hp)],
+                &[(sut::MAX_HP, max_hp), (sut::CUR_HP, cur_hp)],
             ),
         );
     }
-}
-
-/// Set a player's HP/MP/CP to full (clearing death) and push the resulting
-/// `StatusUpdate` to that player + their party. Shared by `//heal` and `//res`.
-fn full_restore(world: &mut World, target: i32) {
-    let updates = {
-        let Some((mut vitals, mut pvitals)) = world
-            .objects
-            .get_many_mut::<(&mut Vitals, &mut PlayerVitals)>(&target)
-        else {
-            return;
-        };
-        vitals.cur_hp = vitals.max_hp as f64;
-        vitals.cur_mp = vitals.max_mp as f64;
-        vitals.dead = false;
-        pvitals.cur_cp = pvitals.max_cp as f64;
-        [
-            (sut::CUR_HP, vitals.max_hp),
-            (sut::CUR_MP, vitals.max_mp),
-            (sut::CUR_CP, pvitals.max_cp),
-        ]
-    };
-    let packet = server_packets::status_update(target, true, 0, &updates);
-    super::helpers::send_to_player(world, target, packet);
-    super::party::notify_party_vitals(world, target);
 }
 
 /// The vitals `//editchar` can set directly.
@@ -260,10 +259,15 @@ pub(super) fn set_vital(
     }
 }
 
-/// `AdminKill`'s `//kill [name|radius]` — kill the current target (player or
-/// NPC), the named online player, or (numeric arg) every creature in radius. The
-/// `monster` flavour (`//kill_monster`) restricts the radius/target to
-/// non-players.
+/// `AdminKill`'s `//kill [name [radius] | radius]` — kill the current target
+/// (player or NPC), the named online player, or (numeric arg) every creature
+/// in radius but the GM and a `FriendlyNpc`. `//kill <name> <radius>` kills
+/// every creature around that player (not the player itself, not the GM);
+/// a bad radius there is "Invalid radius.".
+///
+/// Java registers `admin_kill_monster` under the same `startsWith("admin_kill")`
+/// body, so it kills players as well; the port keeps its name's meaning
+/// (J, fixed): its radius and target skip players.
 pub(super) fn admin_kill(
     world: &mut World,
     client_id: u32,
@@ -274,9 +278,12 @@ pub(super) fn admin_kill(
     if let Some(arg) = args.first() {
         // `//kill <name>` — a named online player (not for `//kill_monster`).
         if !monster && let Some(named) = find_online_player(world, arg) {
-            // `//kill <name> <radius>` kills players around that player.
-            if let Some(radius) = nth_arg::<i32>(args, 1) {
-                for oid in super::creatures_in_range(world, named, radius, true, false) {
+            if let Some(radius_arg) = args.get(1) {
+                let Ok(radius) = radius_arg.parse::<i32>() else {
+                    send_message(world, client_id, "Invalid radius.");
+                    return;
+                };
+                for oid in kill_sweep(world, named, object_id, radius, true) {
                     kill_creature(world, oid, object_id);
                 }
                 send_message(
@@ -301,7 +308,7 @@ pub(super) fn admin_kill(
             );
             return;
         };
-        for oid in super::creatures_in_range(world, object_id, radius, !monster, true) {
+        for oid in kill_sweep(world, object_id, object_id, radius, !monster) {
             kill_creature(world, oid, object_id);
         }
         send_message(
@@ -320,6 +327,20 @@ pub(super) fn admin_kill(
         return;
     }
     kill_creature(world, target, object_id);
+}
+
+/// The creatures a `//kill` radius reaches around `center`: Java's
+/// `forEachVisibleObjectInRange` (never the centre itself) minus the GM and
+/// any `FriendlyNpc`.
+fn kill_sweep(world: &World, center: i32, gm_oid: i32, radius: i32, players: bool) -> Vec<i32> {
+    super::creatures_in_range(world, center, radius, players, true)
+        .into_iter()
+        .filter(|&oid| oid != gm_oid)
+        .filter(|&oid| {
+            !crate::game_loop::npc::npc_template(world, oid)
+                .is_some_and(|t| t.type_name == "FriendlyNpc")
+        })
+        .collect()
 }
 
 /// Java `AdminKill.kill` — **deal lethal damage**, rather than call the death

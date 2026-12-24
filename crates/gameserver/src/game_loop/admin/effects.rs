@@ -209,12 +209,21 @@ pub(super) fn admin_earthquake(world: &mut World, client_id: u32, object_id: i32
 /// (`Broadcast.toAllOnlinePlayers`), not just the surrounding regions.
 pub(super) fn admin_atmosphere(world: &mut World, client_id: u32, args: &[&str]) {
     let usage = "Usage: //atmosphere <signsky dawn|dusk>|<sky day|night|red> <duration>";
-    let (Some(&kind), Some(&state)) = (args.first(), args.get(1)) else {
+    // Java reads all three tokens up front; a missing one or a duration that
+    // is not a number lands in the catch and prints the usage.
+    let (Some(&kind), Some(&state), Some(duration)) =
+        (args.first(), args.get(1), nth_arg::<i32>(args, 2))
+    else {
         send_message(world, client_id, usage);
         return;
     };
-    let duration = nth_arg::<i32>(args, 2).unwrap_or(0);
-    let packet = if kind == "sky" {
+    if kind != "sky" {
+        send_message(world, client_id, usage);
+        return;
+    }
+    // `sky` with a state other than night/day/red builds no packet and says
+    // nothing.
+    let packet = {
         match state {
             "night" => Some(server_packets::sun_set()),
             "day" => Some(server_packets::sun_rise()),
@@ -225,20 +234,17 @@ pub(super) fn admin_atmosphere(world: &mut World, client_id: u32, args: &[&str])
             })),
             _ => None,
         }
-    } else {
-        None
     };
-    let Some(packet) = packet else {
-        send_message(world, client_id, usage);
-        return;
-    };
-    world.broadcast_to_all_online(&packet);
+    if let Some(packet) = packet {
+        world.broadcast_to_all_online(&packet);
+    }
 }
 
 /// `AdminEffects`' `//play_sound <name>` — play a client sound for the GM and
-/// everyone who can see them.
-pub(super) fn admin_play_sound(world: &mut World, client_id: u32, object_id: i32, args: &[&str]) {
-    let Some(&sound) = args.first() else {
+/// everyone who can see them. Java takes `command.substring(17)`, the whole
+/// rest of the line; the bare command is the usage line.
+pub(super) fn admin_play_sound(world: &mut World, client_id: u32, object_id: i32, full: &str) {
+    let Some(sound) = full.get(17..) else {
         send_message(world, client_id, "Usage: //play_sound <soundname>");
         return;
     };
@@ -256,7 +262,9 @@ pub(super) fn admin_play_sound(world: &mut World, client_id: u32, object_id: i32
 /// `//setteam <none|blue|red>` (current target) and `//setteam_close <team>
 /// [radius=400]` (players around the GM). Java's single-target form takes any
 /// `Creature`, so an **NPC** target gets the aura too (`NpcInfo`'s `TEAM`
-/// block); the `_close` sweep is players-only, as it is in Java.
+/// block); the `_close` sweep is players-only, as it is in Java. Both are
+/// silent on success. With nothing selected Java's `getTarget().isCreature()`
+/// throws into the usage catch; a non-creature target does nothing.
 pub(super) fn admin_setteam(
     world: &mut World,
     client_id: u32,
@@ -264,45 +272,65 @@ pub(super) fn admin_setteam(
     args: &[&str],
     close: bool,
 ) {
+    let usage = if close {
+        "Usage: //setteam_close <none|blue|red> [radius]"
+    } else {
+        "Usage: //setteam <none|blue|red>"
+    };
     let Some(team) = args.first().and_then(|v| match v.to_lowercase().as_str() {
         "none" => Some(0u8),
         "blue" => Some(1),
         "red" => Some(2),
         _ => None,
     }) else {
-        send_message(world, client_id, "Usage: //setteam <none|blue|red>");
+        send_message(world, client_id, usage);
         return;
     };
     let targets: Vec<i32> = if close {
-        let radius = nth_arg::<i32>(args, 1).unwrap_or(400) as f64;
+        let radius = match args.get(1) {
+            None => 400.0,
+            Some(r) => match r.parse::<i32>() {
+                Ok(r) => r as f64,
+                Err(_) => {
+                    send_message(world, client_id, usage);
+                    return;
+                }
+            },
+        };
         let Some(origin) = maybe_position(world, object_id) else {
             return;
         };
         players_in_radius(world, &origin, radius)
+            .into_iter()
+            .filter(|&p| p != object_id)
+            .collect()
     } else {
-        vec![target::current(world, object_id).unwrap_or(object_id)]
+        let Some(target) = target::current(world, object_id) else {
+            send_message(world, client_id, usage);
+            return;
+        };
+        if !is_creature(world, target) {
+            return;
+        }
+        vec![target]
     };
-    let mut set = 0;
     for target in targets {
         if let Some(p) = world.objects.get_component_mut::<Player>(&target) {
             p.team = team;
-            set += 1;
             crate::game_loop::character::player_info::broadcast_user_info(world, target);
         } else if let Some(n) = world
             .objects
             .get_component_mut::<crate::model::npc::Npc>(&target)
         {
             n.team = team;
-            set += 1;
             // The aura rides `NpcInfo`, so the whole packet is re-sent.
             npc::introduce_npc(world, target);
         }
     }
-    send_message(world, client_id, &format!("Team set on {set} target(s)."));
 }
 
-/// `//clearteams` — every visible player back to NONE.
-pub(super) fn admin_clearteams(world: &mut World, client_id: u32, object_id: i32) {
+/// `//clearteams` — every visible player back to NONE (silent, as in Java).
+pub(super) fn admin_clearteams(world: &mut World, object_id: i32) {
     let Some(origin) = maybe_position(world, object_id) else {
         return;
     };
@@ -317,7 +345,6 @@ pub(super) fn admin_clearteams(world: &mut World, client_id: u32, object_id: i32
             crate::game_loop::character::player_info::broadcast_user_info(world, target);
         }
     }
-    send_message(world, client_id, "Teams cleared.");
 }
 
 fn players_in_radius(world: &World, origin: &Position, radius: f64) -> Vec<i32> {
@@ -328,25 +355,15 @@ fn players_in_radius(world: &World, origin: &Position, radius: f64) -> Vec<i32> 
 }
 
 /// `//settargetable` — toggle whether the GM can be selected (Java toggles
-/// `activeChar` itself, not the target).
-pub(super) fn admin_settargetable(world: &mut World, client_id: u32, object_id: i32) {
+/// `activeChar` itself, not the target, and says nothing).
+pub(super) fn admin_settargetable(world: &mut World, object_id: i32) {
     let mut flags = world
         .objects
         .get_component::<crate::model::components::player::AdminFlags>(&object_id)
         .copied()
         .unwrap_or_default();
     flags.untargetable = !flags.untargetable;
-    let off = flags.untargetable;
     world.objects.add_components(&object_id, flags);
-    send_message(
-        world,
-        client_id,
-        if off {
-            "You are now untargetable."
-        } else {
-            "You are targetable again."
-        },
-    );
 }
 
 /// `//para [type]` / `//unpara [type]` on the current target, and the `_all`
@@ -354,15 +371,9 @@ pub(super) fn admin_settargetable(world: &mut World, client_id: u32, object_id: 
 /// FLESH_STONE (Java's split; `_all` always draws PARALYZE and `//para_all`
 /// passes over GMs); the block itself is `AdminFlags.paralyzed`. Paralysing
 /// runs `startParalyze`: the swing and the cast in flight are dropped and
-/// the walk stops.
-pub(super) fn admin_para(
-    world: &mut World,
-    client_id: u32,
-    object_id: i32,
-    args: &[&str],
-    on: bool,
-    all: bool,
-) {
+/// the walk stops. Silent, as in Java; the single form needs a creature
+/// target (with none Java's `target.isCreature()` throws into an empty catch).
+pub(super) fn admin_para(world: &mut World, object_id: i32, args: &[&str], on: bool, all: bool) {
     let ave_name = if all || args.first().copied().unwrap_or("1") == "1" {
         "PARALYZE"
     } else {
@@ -379,7 +390,10 @@ pub(super) fn admin_para(
             .filter(|&p| !on || !crate::game_loop::helpers::is_gm(world, p))
             .collect()
     } else {
-        vec![target::current(world, object_id).unwrap_or(object_id)]
+        match target::current(world, object_id).filter(|&t| is_creature(world, t)) {
+            Some(t) => vec![t],
+            None => return,
+        }
     };
     for target in &targets {
         if on {
@@ -401,29 +415,19 @@ pub(super) fn admin_para(
         // A `UserInfo` alone left the paralysis with no visual (GitHub #10).
         super::flags::push_admin_visuals(world, *target);
     }
-    send_message(
-        world,
-        client_id,
-        &format!(
-            "{} {} target(s).",
-            if on { "Paralyzed" } else { "Released" },
-            targets.len()
-        ),
-    );
 }
 
-/// `//bighead` / `//shrinkhead` — the BIG_HEAD abnormal visual on the target.
-pub(super) fn admin_bighead(world: &mut World, client_id: u32, object_id: i32, on: bool) {
+/// `//bighead` / `//shrinkhead` — the BIG_HEAD abnormal visual on the
+/// creature target; silent, and nothing without one (Java's null target
+/// throws into an empty catch).
+pub(super) fn admin_bighead(world: &mut World, object_id: i32, on: bool) {
     let ave =
         crate::model::skill::abnormal::abnormal_visual_client_id("BIG_HEAD").expect("known AVE");
-    let target = target::current(world, object_id).unwrap_or(object_id);
+    let Some(target) = target::current(world, object_id).filter(|&t| is_creature(world, t)) else {
+        return;
+    };
     set_admin_visual(world, target, ave, on);
     super::flags::push_admin_visuals(world, target);
-    send_message(
-        world,
-        client_id,
-        if on { "Big head on." } else { "Big head off." },
-    );
 }
 
 /// Pin/unpin one GM abnormal visual (the `//ave_abnormal` storage).
@@ -720,9 +724,11 @@ pub(super) fn admin_event_trigger(
     object_id: i32,
     args: &[&str],
 ) {
-    let (Some(id), enabled) = (
+    // `Boolean.parseBoolean(st.nextToken())`: the second token is required
+    // (a missing one is the usage line), anything but "true" is false.
+    let (Some(id), Some(enabled)) = (
         nth_arg::<i32>(args, 0),
-        args.get(1).is_some_and(|v| v.eq_ignore_ascii_case("true")),
+        args.get(1).map(|v| v.eq_ignore_ascii_case("true")),
     ) else {
         send_message(world, client_id, "Usage: //event_trigger id [true | false]");
         return;
@@ -741,21 +747,17 @@ pub(super) fn admin_set_displayeffect(
     object_id: i32,
     args: &[&str],
 ) {
+    // Java checks the NPC target before reading the id.
+    let Some(target) = target::current(world, object_id)
+        .filter(|t| world.objects.has_component::<crate::model::npc::Npc>(t))
+    else {
+        send_sm_bare_to_client(world, client_id, sm_ids::INVALID_TARGET);
+        return;
+    };
     let Some(state) = nth_arg::<i32>(args, 0) else {
         send_message(world, client_id, "Usage: //set_displayeffect <id>");
         return;
     };
-    let Some(target) = target::current(world, object_id) else {
-        send_sm_bare_to_client(world, client_id, sm_ids::INVALID_TARGET);
-        return;
-    };
-    if !world
-        .objects
-        .has_component::<crate::model::npc::Npc>(&target)
-    {
-        send_sm_bare_to_client(world, client_id, sm_ids::INVALID_TARGET);
-        return;
-    }
     set_display_effect(world, target, state);
 }
 

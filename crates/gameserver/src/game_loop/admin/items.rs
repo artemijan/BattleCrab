@@ -11,17 +11,23 @@ use crate::world::World;
 
 use super::send_message;
 use crate::game_loop::combat::target;
-/// `AdminCreateItem`'s `//create_item [id] [num]` — create `num` (default 1) of
-/// item `id` on the GM, then (always, exactly like Java) reopen
-/// `itemcreation.htm`. Java tokenizes `command.substring(17)`: 1 token → count 1,
-/// 2 tokens → given count, 0 or 3+ tokens → nothing created and no error (the
-/// "Item" main-menu button with an empty QuickBox sends 0 tokens, so it just
-/// opens the menu). A non-numeric id/count → "Specify a valid number.".
+/// `AdminCreateItem`'s `//create_item <id> [num] [enchant]` — create `num`
+/// (default 1) of item `id` on the GM, a third token being the enchant level,
+/// then (always, exactly like Java) reopen `itemcreation.htm`. Java tokenizes
+/// `command.substring(17)`: no token → nothing created and no error (the "Item"
+/// main-menu button with an empty QuickBox sends none, so it just opens the
+/// menu). A non-numeric id/count/enchant → "Specify a valid number.".
 pub(super) fn admin_create_item(world: &mut World, client_id: u32, object_id: i32, args: &[&str]) {
-    if matches!(args.len(), 1 | 2) {
-        match parse_id_count(args) {
-            Some((id, num)) => create_item(world, client_id, object_id, object_id, id, num),
-            None => send_message(world, client_id, "Specify a valid number."),
+    if !args.is_empty() {
+        let enchant = match args.get(2) {
+            None => Some(None),
+            Some(e) => e.parse::<i32>().ok().map(Some),
+        };
+        match (parse_id_count(&args[..args.len().min(2)]), enchant) {
+            (Some((id, num)), Some(enchant)) => {
+                create_item(world, client_id, object_id, object_id, id, num, enchant);
+            }
+            _ => send_message(world, client_id, "Specify a valid number."),
         }
     }
     super::menu::show_admin_html(world, client_id, "itemcreation.htm");
@@ -29,13 +35,24 @@ pub(super) fn admin_create_item(world: &mut World, client_id: u32, object_id: i3
 
 /// Java `AdminCreateItem.createItem` — give `num` of `id` to `target`, message
 /// the GM (and the target if it isn't the GM), and refresh the target's item
-/// list + adena counter.
-fn create_item(world: &mut World, gm_client: u32, gm_oid: i32, target: i32, id: i32, num: i64) {
+/// list + adena counter. With an `enchant` (the five-argument overload) the
+/// created item gets that level, capped at the category's maximum under
+/// `OverEnchantProtection`.
+fn create_item(
+    world: &mut World,
+    gm_client: u32,
+    gm_oid: i32,
+    target: i32,
+    id: i32,
+    num: i64,
+    enchant: Option<i32>,
+) {
     let Some(template) = world.data.item_data.get(id) else {
         send_message(world, gm_client, "This item doesn't exist.");
         return;
     };
     let name = template.name.clone();
+    let (enchantable, type2) = (template.is_enchantable(), template.type2);
     if num > 10 && !template.is_stackable {
         send_message(
             world,
@@ -44,8 +61,36 @@ fn create_item(world: &mut World, gm_client: u32, gm_oid: i32, target: i32, id: 
         );
         return;
     }
-    if inventory::add_inventory_item(world, target, id, num).is_none() {
+    let Some(added) = inventory::add_inventory_item(world, target, id, num) else {
         return;
+    };
+    if let Some(enchant) = enchant {
+        // Java enchants the item `addItem` returns: the last one created.
+        if enchantable && enchant > 0 {
+            let level = if world.cfg.character.over_enchant_protection {
+                let max = world
+                    .data
+                    .enchant
+                    .max_enchant_for_type2(type2)
+                    .unwrap_or(world.data.enchant.max_armor_enchant);
+                enchant.min(max)
+            } else {
+                enchant
+            };
+            if let Some(&oid) = added.last()
+                && let Some(inv) = world.objects.get_component_mut::<Inventory>(&target)
+            {
+                inv.set_enchant_level(oid, level);
+            }
+        } else if enchant > 0 {
+            // Java also prints this for a level of 0 or less on an enchantable
+            // item, where nothing was asked for (J, fixed).
+            send_message(
+                world,
+                gm_client,
+                "This item is not enchantable, no enchant applied.",
+            );
+        }
     }
     // target.sendMessage(...) only when the target is another player.
     if target != gm_oid
@@ -84,73 +129,104 @@ fn parse_id_count(args: &[&str]) -> Option<(i32, i64)> {
     Some((id, num))
 }
 
-/// `AdminCreateItem`'s `//give_item_target <id> [count]` — give to the targeted
-/// player (or the GM if none is selected).
+/// `AdminCreateItem`'s `//give_item_target <id> [count]` — `createItem` on the
+/// targeted player ("Invalid target." without one, and then no menu), one or
+/// two tokens, then `itemcreation.htm`.
 pub(super) fn admin_give_item_target(
     world: &mut World,
     client_id: u32,
     object_id: i32,
     args: &[&str],
 ) {
-    let (Some(item_id), count) = parse_item_args(args) else {
-        send_message(world, client_id, "Usage: //give_item_target <id> [count]");
+    let Some(target) = target::current_player(world, object_id) else {
+        send_message(world, client_id, "Invalid target.");
         return;
     };
-    if world.data.item_data.get(item_id).is_none() {
-        send_message(
-            world,
-            client_id,
-            &format!("Item id {item_id} does not exist."),
-        );
-        return;
+    if matches!(args.len(), 1 | 2) {
+        match parse_id_count(args) {
+            Some((id, num)) => create_item(world, client_id, object_id, target, id, num, None),
+            None => send_message(world, client_id, "Specify a valid number."),
+        }
     }
-    let target = target::current_player(world, object_id).unwrap_or(object_id);
-    let Some(tcid) = super::helpers::client_for_player(world, target) else {
-        return;
-    };
-    inventory::give_item_with_earned_message(world, tcid, target, item_id, count);
+    super::menu::show_admin_html(world, client_id, "itemcreation.htm");
 }
 
-/// `AdminCreateItem`'s `//give_item_to_all <id> [count]` — give to every online
-/// player.
+/// `AdminCreateItem`'s `//give_item_to_all <id> [count]` — add the item to
+/// every online player but the GM, each told "Admin spawned N name in your
+/// inventory.", and tell the GM "N players rewarded with name". No id (or more
+/// than two tokens) is "This item doesn't exist." (Java's id 0). Java's
+/// `PlayerInventory.addItem`: an `InventoryUpdate`, no "earned" line.
+///
+/// Java throws on a non-numeric token (nothing happens, nothing is said);
+/// the port does the same without the stack trace.
 pub(super) fn admin_give_item_to_all(world: &mut World, client_id: u32, args: &[&str]) {
-    let (Some(item_id), count) = parse_item_args(args) else {
-        send_message(world, client_id, "Usage: //give_item_to_all <id> [count]");
+    let (id, num) = if matches!(args.len(), 1 | 2) {
+        match parse_id_count(args) {
+            Some(parsed) => parsed,
+            None => return,
+        }
+    } else {
+        (0, 0)
+    };
+    let Some(template) = world.data.item_data.get(id) else {
+        send_message(world, client_id, "This item doesn't exist.");
         return;
     };
-    if world.data.item_data.get(item_id).is_none() {
+    let name = template.name.clone();
+    if num > 10 && !template.is_stackable {
         send_message(
             world,
             client_id,
-            &format!("Item id {item_id} does not exist."),
+            "This item does not stack - Creation aborted.",
         );
         return;
     }
-    let recipients: Vec<(u32, i32)> = world.in_game_clients().collect();
-    let count_given = recipients.len();
+    let gm = world.player_oid(client_id);
+    let recipients: Vec<(u32, i32)> = world
+        .in_game_clients()
+        .filter(|&(_, oid)| Some(oid) != gm)
+        .collect();
+    let mut counter = 0;
     for (cid, oid) in recipients {
-        inventory::give_item_with_earned_message(world, cid, oid, item_id, count);
+        if let Some(changes) = inventory::add_inventory_item_changes(world, oid, id, num) {
+            inventory::send_inventory_update(world, oid, changes);
+        }
+        send_message(
+            world,
+            cid,
+            &format!("Admin spawned {num} {name} in your inventory."),
+        );
+        counter += 1;
     }
     send_message(
         world,
         client_id,
-        &format!("Gave item {item_id} to {count_given} player(s)."),
+        &format!("{counter} players rewarded with {name}"),
     );
 }
 
-/// `AdminCreateItem`'s `//create_coin <name> [amount]` — create a named coin
-/// (adena and the alt currencies) on the GM.
+/// `AdminCreateItem`'s `//create_coin <name> [amount]` — `createItem` of a
+/// named coin (adena and the alt currencies) on the GM, then
+/// `itemcreation.htm`. Two tokens with an unknown name do nothing; one token
+/// with an unknown name is id 0, "This item doesn't exist."; a bad amount is
+/// "Specify a valid number.".
 pub(super) fn admin_create_coin(world: &mut World, client_id: u32, object_id: i32, args: &[&str]) {
-    let Some(name) = args.first() else {
-        send_message(world, client_id, "Usage: //create_coin <name> [amount]");
-        return;
-    };
-    let Some(item_id) = coin_id(name) else {
-        send_message(world, client_id, "Unknown coin name.");
-        return;
-    };
-    let count = nth_arg::<i64>(args, 1).unwrap_or(1).max(1);
-    inventory::give_item_with_earned_message(world, client_id, object_id, item_id, count);
+    match args {
+        [name, num] => {
+            if let Some(id) = coin_id(name) {
+                match num.parse::<i64>() {
+                    Ok(num) => create_item(world, client_id, object_id, object_id, id, num, None),
+                    Err(_) => send_message(world, client_id, "Specify a valid number."),
+                }
+            }
+        }
+        [name] => {
+            let id = coin_id(name).unwrap_or(0);
+            create_item(world, client_id, object_id, object_id, id, 1, None);
+        }
+        _ => {}
+    }
+    super::menu::show_admin_html(world, client_id, "itemcreation.htm");
 }
 
 /// Java `AdminCreateItem.getCoinId` — the fixed name→item-id table.
@@ -203,11 +279,10 @@ pub(super) fn admin_destroy_items(
             .filter_map(|(oid, count)| inv.remove_by_object_id(oid, count))
             .collect()
     };
+    // Java answers with the `InventoryUpdate` alone: no line either way.
     if changes.is_empty() {
-        send_message(world, client_id, "No items to destroy.");
         return;
     }
-    let changes_cnt = changes.len();
     inventory::send_inventory_update(world, object_id, changes);
     // Equipment/appearance may have changed (equipped gear destroyed). The
     // GM's own paperdoll comes from `ExUserInfoEquipSlot`, which neither the
@@ -216,11 +291,6 @@ pub(super) fn admin_destroy_items(
         crate::game_loop::items::refresh_equip_state(world, client_id, object_id);
     }
     crate::game_loop::character::player_info::broadcast_user_info(world, object_id);
-    send_message(
-        world,
-        client_id,
-        &format!("Destroyed {} item(s).", changes_cnt),
-    );
 }
 
 /// `AdminCreateItem`'s `//use_item <objectId>`, which `UseItem` sends for a
@@ -445,13 +515,6 @@ pub(super) fn admin_delete_quest_item(
             held - count
         ),
     );
-}
-
-/// Parse `<id> [count]` — item id (required) and count (default 1, min 1).
-fn parse_item_args(args: &[&str]) -> (Option<i32>, i64) {
-    let item_id = nth_arg::<i32>(args, 0);
-    let count = nth_arg::<i64>(args, 1).unwrap_or(1).max(1);
-    (item_id, count)
 }
 
 /// `AdminAugment`'s `//augment <item id> <augment slot> <option id>`: set one

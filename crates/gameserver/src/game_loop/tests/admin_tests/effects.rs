@@ -117,11 +117,14 @@ fn admin_hide_sends_stealth_visual() {
     let (mut world, ..) = admin_world();
     let mut rx = ingame_player_access(&mut world, 1, 6491, 100);
     drain(&mut rx);
+    world
+        .objects
+        .add_components(&6491, model::components::combat::TargetRef(Some(6491)));
 
     on_packet(
         &mut world,
         1,
-        [vec![cop::SEND_BYPASS_BUILD_CMD], build_cmd_body("hide")].concat(),
+        [vec![cop::SEND_BYPASS_BUILD_CMD], build_cmd_body("hide on")].concat(),
     );
     assert_eq!(
         ave_effect_count(&drain(&mut rx)),
@@ -132,7 +135,7 @@ fn admin_hide_sends_stealth_visual() {
     on_packet(
         &mut world,
         1,
-        [vec![cop::SEND_BYPASS_BUILD_CMD], build_cmd_body("hide")].concat(),
+        [vec![cop::SEND_BYPASS_BUILD_CMD], build_cmd_body("hide off")].concat(),
     );
     assert_eq!(
         ave_effect_count(&drain(&mut rx)),
@@ -225,7 +228,7 @@ fn admin_hide_toggles_visibility() {
     drain(&mut gm_rx);
     drain(&mut obs_rx);
 
-    on_packet(&mut world, 1, build_admin("hide"));
+    on_packet(&mut world, 1, build_admin("hide on"));
     assert!(
         world
             .objects
@@ -240,7 +243,7 @@ fn admin_hide_toggles_visibility() {
         "observer got DeleteObject for the hidden GM"
     );
 
-    on_packet(&mut world, 1, build_admin("hide"));
+    on_packet(&mut world, 1, build_admin("hide off"));
     assert!(
         !world
             .objects
@@ -597,8 +600,9 @@ fn admin_ave_abnormal_toggles_a_pinned_visual() {
 // //playmovie, //bighead.
 // ---------------------------------------------------------------------------
 
-/// `//setteam blue` colors the aura (self when untargeted); `//setteam none`
-/// clears it; a bad color is refused with usage text.
+/// `//setteam blue` colors the targeted creature's aura (here the GM, who
+/// targets itself); `//setteam none` clears it; a bad color is refused with
+/// usage text.
 #[test]
 fn admin_setteam_sets_the_aura_color() {
     let (mut world, ..) = admin_world();
@@ -676,6 +680,10 @@ fn admin_para_blocks_actions_until_unpara() {
     world.data.root = crate::data::DIST_GAME.to_string();
     let mut rx = ingame_player_access(&mut world, 1, 6492, 100);
     drain(&mut rx);
+    // Java's `//para` needs a creature target.
+    world
+        .objects
+        .add_components(&6492, model::components::combat::TargetRef(Some(6492)));
 
     assert!(!is_blocked_from_actions(&world, 6492));
     on_packet(

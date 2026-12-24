@@ -41,7 +41,7 @@ pub(super) fn online_players(world: &World) -> Vec<i32> {
 
 /// `ClassListData.getClass(id).getClassName()`, the id itself if the table
 /// lacks it.
-fn class_name(world: &World, class_id: i32) -> String {
+pub(super) fn class_name(world: &World, class_id: i32) -> String {
     world
         .data
         .class_list
