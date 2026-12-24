@@ -241,9 +241,8 @@ need an audit first. V items come first in each group.
 - [ ] **J** Anais CHECK with only summons attacking: Java NPEs; the port returns before spawning the ward but still spends the furnace count — round5-bosses-b §1.2
 - [ ] **J** Lindvior: the ten-minute `clean`/_collapseTask after `lindvior5` not ported; `lindvior4` small-whirlwind deletion replaced by F239's health-mark stages — round5-bosses-b §3.2, §Not reached
 - [ ] **M** Freya's movie group is the instance's players, not Java's 8000 range — round14-npc-dialogs-messages §7.5
-- [ ] **M** Not compared: the baby-pet and Sin Eater scripts; `Doppelganger.onTeleported`, `Cubic.onTeleported` — round14-summons-pets §Left
+- [ ] **M** Not compared: the baby-pet scripts; `Doppelganger.onTeleported`, `Cubic.onTeleported` — round14-summons-pets §Left
 - [ ] **M** `Instance.spawnGroup` returns only this call's NPCs (Java: every NPC the group's lines hold); ON_INSTANCE_CREATED/DESTROY/STATUS_CHANGE live per script — round15-quest-runtime-instances §6.3–6.4
-- [ ] **M** Boat scripts' departure/arrival `PlaySound` — round15-lifecycle-vehicles §Left
 - [ ] **J** Rune harbor dock lock never holds in Java (index 3 of 3); the busy-dock wait is not ported — round15-residences-minigames-seasonal §3.2
 - [ ] **M** `Castle.removeOwner` through clan dissolution not compared — round16-castles-forts §1.3
 - [ ] **M** Duel arena closes after the teleport home, not when the duel is decided; arena spawns are a fixed pair, not a random spawn from each half — round17-player-holders §1.14
@@ -406,7 +405,6 @@ need an audit first. V items come first in each group.
 - [ ] **M** Faction chat and ChatRandomizer — 2026-12-22-round2 §Chat, Not covered (faction system off)
 - [ ] **M** Fake-player whisper branch — 2026-12-22-round2 §Chat, Not covered (fake players off)
 - [ ] **M** Siege maxConcurrent (5) — 2026-12-23-round3 §1.5 (never reached on this dist)
-- [ ] **M** WarriorFishingBlock — round4-fishing §Not reached (no Salvation fishing spawn uses it)
 - [ ] **M** OpFishingCast/OpFishingPumping/OpFishingReeling conditions and the fishing skills — round4-fishing §Not reached (no dist skill uses them)
 - [ ] **M** PlayerStat rod branch NPE for a rod with no `<rod>` row — round4-fishing §Not reached (unreachable)
 - [ ] **M** SellListProcure server packet — round4-manor §Not reached (nothing in Java sends it)

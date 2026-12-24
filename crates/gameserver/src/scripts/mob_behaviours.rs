@@ -1,15 +1,14 @@
 //! The small combat behaviours from `ai/others` — one hook each, no dialogs:
 //!
 //! - `PolymorphingOnAttack` — wounded mobs shed their skin into a stronger form.
-//! - `PolymorphingAngel` — killing one angel calls its twin.
 //! - `TimakOrcTroopLeader` — a leader whistles up one private per swing.
 //! - `FleeMonsters` — Elpies run away instead of fighting back.
 //! - `FairyTrees` — immobile trees that burst into 20 guardians when felled.
 //! - `NonLethalableNpcs` — the siege Headquarters cannot be lethal-blown.
+//! - `Scarecrow` — the training dummies stand still and never fight back.
 //!
-//! (`Scarecrow`'s two NPCs have templates but no spawns and no spawner on this
-//! dist — Classic event content — so it is not ported; see
-//! `PLAN_G22_AI_OTHERS.md`'s skip table.)
+//! (Interlude's `PolymorphingAngel` is not a Salvation script and its angels
+//! have no spawns here; round 20 removed the port of it.)
 
 use crate::game_loop::quests::{QuestCtx, QuestScript};
 use crate::game_loop::skills::skill_by_id;
@@ -222,8 +221,8 @@ impl QuestScript for PolymorphingOnAttack {
         else {
             return;
         };
-        // The new form appears where the old one stood, 10 units higher —
-        // Java's `addSpawn(id, x, y, z + 10, heading, …)`.
+        // The new form appears where the old one stood, 20 units higher —
+        // Java's `addSpawn(id, x, y, z + 20, heading, …)` (round 20: was 10).
         let attacker = attacking_creature(ctx);
         ctx.delete_npc();
         let Some(spawned) = crate::game_loop::npc::spawn_npc_at(
@@ -231,14 +230,16 @@ impl QuestScript for PolymorphingOnAttack {
             morph.into,
             pos.x,
             pos.y,
-            pos.z + 10,
+            pos.z + 20,
             pos.heading,
         ) else {
             return;
         };
         crate::game_loop::npc::introduce_npc(ctx.world, spawned);
-        // `addDamageHate(originalAttacker, 0, 500)` + `AI_INTENTION_ATTACK`.
-        ctx.seed_npc_attack(spawned, attacker);
+        // `setRunning()`, `addDamageHate(originalAttacker, 0, 500)` and
+        // `setIntention(ATTACK)`: 500 hate, not an unbreakable lock, so a
+        // second player can still pull the new form.
+        crate::game_loop::npc::minions::add_hate(ctx.world, spawned, attacker, 500.0);
     }
 }
 
@@ -251,57 +252,6 @@ fn attacking_creature(ctx: &QuestCtx) -> i32 {
             .unwrap_or(ctx.player)
     } else {
         ctx.player
-    }
-}
-
-// ---------------------------------------------------------------------------
-// PolymorphingAngel
-// ---------------------------------------------------------------------------
-
-pub struct PolymorphingAngel;
-
-/// Java's `ANGELSPAWNS`: the angel that rises where the first one fell.
-const ANGEL_SPAWNS: &[(i32, i32)] = &[
-    (20830, 20859),
-    (21067, 21068),
-    (21062, 21063),
-    (20831, 20860),
-    (21070, 21071),
-];
-
-const ANGEL_IDS: &[i32] = &[20830, 21067, 21062, 20831, 21070];
-
-impl QuestScript for PolymorphingAngel {
-    fn id(&self) -> i32 {
-        -1
-    }
-    fn name(&self) -> &'static str {
-        "PolymorphingAngel"
-    }
-    fn html_dir(&self) -> &'static str {
-        "ai/others"
-    }
-    /// No dialog: these scripts register combat hooks only.
-    fn start_npcs(&self) -> &[i32] {
-        &[]
-    }
-    fn talk_npcs(&self) -> &[i32] {
-        &[]
-    }
-    fn kill_npcs(&self) -> &[i32] {
-        ANGEL_IDS
-    }
-    fn on_talk(&self, _ctx: &mut QuestCtx) -> Option<String> {
-        None
-    }
-
-    /// `onKill`: the twin spawns on the corpse and starts running — Java sets
-    /// no hate, so it only joins in through its own aggro scan.
-    fn on_kill(&self, ctx: &mut QuestCtx) {
-        let Some(&(_, into)) = ANGEL_SPAWNS.iter().find(|(from, _)| *from == ctx.npc_id) else {
-            return;
-        };
-        ctx.spawn_near_npc(into, false);
     }
 }
 
@@ -391,8 +341,12 @@ impl QuestScript for TimakOrcTroopLeader {
 
 pub struct FleeMonsters;
 
-/// Java lists the Rabbit (20002) too, but it has no spawns on this dist.
-const FLEE_MOBS: &[i32] = &[20002, 20432];
+/// Java's `MOBS`: the Four Sepulchers / Kamaloka victims, the Rabbit, the
+/// Grey Elpy and the Mutated Elpy. (Round 20: the port had listed Interlude's
+/// Elpy 20432 and left out the Grey Elpy, the one of them spawned here.)
+const FLEE_MOBS: &[i32] = &[
+    18150, 18151, 18152, 18153, 18154, 18155, 18156, 18157, 20002, 22228, 25604,
+];
 /// `FLEE_DISTANCE`.
 const FLEE_DISTANCE: f64 = 500.0;
 
@@ -420,18 +374,16 @@ impl QuestScript for FleeMonsters {
         None
     }
 
-    /// `onAttack`: turn tail and run 500 units directly away from whoever hit
-    /// you. Java first calls `disableCoreAI(true)` so the mob never fights
-    /// back; here the `MoveTo` intention is what keeps the AI from re-issuing a
-    /// chase (the same mechanism the Fear effect uses), and these two mobs are
-    /// passive to begin with.
+    /// `onAttack`: `disableCoreAI(true)` — the mob never fights back or
+    /// thinks for itself again — `setRunning()`, then run 500 units directly
+    /// away from whoever hit it.
     fn on_attack(&self, ctx: &mut QuestCtx) {
+        let npc = ctx.npc;
+        ctx.npc_disable_core_ai(npc);
+        ctx.npc_set_running(npc);
         let attacker = attacking_creature(ctx);
         let (Some(npc_pos), Some(att_pos)) = (
-            ctx.world
-                .objects
-                .get_component::<Position>(&ctx.npc)
-                .copied(),
+            ctx.world.objects.get_component::<Position>(&npc).copied(),
             maybe_position(ctx.world, attacker),
         ) else {
             return;
@@ -443,9 +395,9 @@ impl QuestScript for FleeMonsters {
         let dest_y = (npc_pos.y as f64 + FLEE_DISTANCE * radians.sin()) as i32;
         let (vx, vy, vz) = ctx
             .world
-            .geo_of(ctx.npc)
+            .geo_of(npc)
             .get_valid_location(npc_pos.x, npc_pos.y, npc_pos.z, dest_x, dest_y, npc_pos.z);
-        crate::game_loop::npc::ai::set_move_to_intention(ctx.world, ctx.npc, vx, vy, vz);
+        crate::game_loop::npc::ai::set_move_to_intention(ctx.world, npc, vx, vy, vz);
     }
 }
 
@@ -497,16 +449,20 @@ impl QuestScript for FairyTrees {
     /// each with an even chance of opening with Venomous Poison. They vanish
     /// after 30 s.
     fn on_kill(&self, ctx: &mut QuestCtx) {
-        let killer = attacking_creature(ctx);
-        if !crate::geo::distance::within_3d(ctx.world, ctx.npc, killer, REVENGE_RANGE) {
+        // The range is measured to the killing player even when the summon
+        // struck the blow; the guardians go for the summon.
+        if !crate::geo::distance::within_3d(ctx.world, ctx.npc, ctx.player, REVENGE_RANGE) {
             return;
         }
+        let killer = attacking_creature(ctx);
         for _ in 0..GUARDIAN_COUNT {
             let Some(guardian) = ctx.spawn_near_npc(SOUL_GUARDIAN, false) else {
                 continue;
             };
             ctx.schedule_despawn(guardian, GUARDIAN_LIFETIME_MS);
-            ctx.seed_npc_attack(guardian, killer);
+            // `addAttackPlayerDesire(guardian, attacker)`: 999 hate, run,
+            // `ATTACK`.
+            crate::game_loop::npc::minions::add_hate(ctx.world, guardian, killer, 999.0);
             // `getRandomBoolean()` — half of them lead with the poison.
             if ctx.roll(2) == 0
                 && let Some(skill) = skill_by_id(ctx.world, VENOMOUS_POISON.0, VENOMOUS_POISON.1)
@@ -563,5 +519,47 @@ impl QuestScript for NonLethalableNpcs {
         ctx.world
             .objects
             .add_components(&ctx.npc, crate::model::components::combat::NotLethalable);
+    }
+}
+
+// ---------------------------------------------------------------------------
+// Scarecrow
+// ---------------------------------------------------------------------------
+
+pub struct Scarecrow;
+
+/// Java's `TRAINING_DUMMY` and `SCARECROW`: the Ertheia and Talking Island
+/// training-ground dummies.
+const SCARECROWS: &[i32] = &[19546, 27457];
+
+impl QuestScript for Scarecrow {
+    fn id(&self) -> i32 {
+        -1
+    }
+    fn name(&self) -> &'static str {
+        "Scarecrow"
+    }
+    fn html_dir(&self) -> &'static str {
+        "ai/others"
+    }
+    /// No dialog: these scripts register combat hooks only.
+    fn start_npcs(&self) -> &[i32] {
+        &[]
+    }
+    fn talk_npcs(&self) -> &[i32] {
+        &[]
+    }
+    fn spawn_npcs(&self) -> &[i32] {
+        SCARECROWS
+    }
+    fn on_talk(&self, _ctx: &mut QuestCtx) -> Option<String> {
+        None
+    }
+
+    /// `onSpawn`: `disableCoreAI(true)` and `setImmobilized(true)`.
+    fn on_spawn(&self, ctx: &mut QuestCtx) {
+        let npc = ctx.npc;
+        ctx.npc_disable_core_ai(npc);
+        ctx.world.objects.add_components(&npc, Immobilized);
     }
 }

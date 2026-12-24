@@ -3045,3 +3045,7 @@ reason = " each quest's kill rule: its own conds, items and chances "
 [[ignore]]
 fingerprint = "11db39973a608faa"
 reason = "Java's two skill-browser rows (adminAddClassSkillList levels vs the class skill list): different links and labels"
+
+[[ignore]]
+fingerprint = "97ffbe81df5ba2f3"
+reason = "PlaySound writers for different Java constructor uses; each is its own packet shape"

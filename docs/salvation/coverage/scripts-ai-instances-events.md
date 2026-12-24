@@ -252,7 +252,7 @@ Paths relative to `dist/game/data/scripts/`; port paths relative to `crates/game
 | `ai/others/AdventureGuildsman/AdventureGuildsman.java` | 497 | audited, round 9 | scripts/adventure_guildsman.rs | R9 matching |  |
 | `ai/others/AdventurersGuide/AdventurersGuide.java` | 150 | audited, round 9 | scripts/adventurers_guide.rs | R9 matching |  |
 | `ai/others/AlchemistManager/AlchemistManager.java` | 105 | audited | scripts/alchemist_manager.rs | R18-class-skill (`parity-audit-2026-12-24-round18-class-skill-npcs.md`) |  |
-| `ai/others/AltarOfEvil.java` | 83 | ported, not audited | scripts/combat_npcs.rs |  |  |
+| `ai/others/AltarOfEvil.java` | 83 | audited, round 20 (parity-audit-2026-12-24-round20-monsters-servitors-vehicles.md) | scripts/combat_npcs.rs | R20 §2: matching |  |
 | `ai/others/ArenaManager/ArenaManager.java` | 145 | audited, round 9 | scripts/misc_npcs.rs | R9: buff package lands all six (was one) F |  |
 | `ai/others/Ballista.java` | 99 | audited, round 18 | scripts/fortress_services.rs | parity-audit-2026-12-24-round18-castle-fort-scripts §3: matching | F260 |
 | Balthus Knights companions, 16 files in `ai/others/BalthusKnights/Helper/`: AeoreEvasSaintElena/AeoreEvasSaintElena.java (273), BalthusKnightAteld/BalthusKnightAteld.java (124), BalthusKnightFellow/BalthusKnightFellow.java (102), BalthusKnightPaulia/BalthusKnightPaulia.java (102), EvisceratorTariah/EvisceratorTariah.java (225), FeohStormScreamerUltrian/FeohStormScreamerUltrian.java (224), Herphah/Herphah.java (160), IssDoomcryerTakhun/IssDoomcryerTakhun.java (190), OthellFortuneSeekerMion/OthellFortuneSeekerMion.java (229), SayhasSeerNarita/SayhasSeerNarita.java (212), SigelPhoenixKnightRoien/SigelPhoenixKnightRoien.java (229), StigMachFriend/StigMachFriend.java (248), SupportTroopLieutenantRash/SupportTroopLieutenantRash.java (94), TyrrDoombringerBrome/TyrrDoombringerBrome.java (229), WynnArcanaLordElias/WynnArcanaLordElias.java (236), YulGhostSentinelKayleen/YulGhostSentinelKayleen.java (231) | 3108 | ported, not audited | scripts/antharas_nest.rs |  | F253 |
@@ -273,16 +273,16 @@ Paths relative to `dist/game/data/scripts/`; port paths relative to `crates/game
 | `ai/others/ClanHallManager/ClanHallManager.java` | 538 | audited | scripts/clan_hall_manager.rs, game_loop/clans/hall_function.rs | R2 §3; provisional-hall (33360) branch not covered |  |
 | `ai/others/ClanTrader/ClanTrader.java` | 130 | audited, round 18 | scripts/clan_trader.rs | parity-audit-2026-12-24-round18-castle-fort-scripts §5: exchanges need leader/MEMBER_FAME F (J) |  |
 | `ai/others/ClassMaster/ClassMaster.java` | 1189 | n/a | — | ClassMaster.xml `classChangeEnabled="false"` (PLAN, page-button census) |  |
-| `ai/others/CrimsonHatuOtis.java` | 104 | ported, not audited | scripts/combat_npcs.rs |  |  |
+| `ai/others/CrimsonHatuOtis.java` | 104 | audited, round 20 (parity-audit-2026-12-24-round20-monsters-servitors-vehicles.md) | scripts/combat_npcs.rs | R20 §2: matching |  |
 | `ai/others/DelusionTeleport/DelusionTeleport.java` | 94 | audited, round 9 | scripts/delusion_teleport.rs | R9 matching |  |
 | `ai/others/DimensionalMerchant/DimensionalMerchant.java` | 182 | audited, round 9 | scripts/dimensional_merchant.rs | R9 matching |  |
-| `ai/others/DivineBeast.java` | 65 | ported, not audited | scripts/servitor_npcs.rs |  |  |
+| `ai/others/DivineBeast.java` | 65 | audited, round 20 (parity-audit-2026-12-24-round20-monsters-servitors-vehicles.md) | scripts/servitor_npcs.rs | R20 §3: matching |  |
 | `ai/others/EnergySeeds.java` | 750 | audited | scripts/energy_seeds.rs | R18 `parity-audit-2026-12-24-round18-r18-bosses-seeds.md` §6 | F235 |
-| Small monster behaviours, 6 files in `ai/others/`: FairyTrees.java (84), FleeMonsters.java (83), NonLethalableNpcs.java (47), PolymorphingOnAttack.java (116), Scarecrow.java (48), TimakOrcTroopLeader.java (86) | 464 | ported, not audited | scripts/mob_behaviours.rs |  |  |
+| Small monster behaviours, 6 files in `ai/others/`: FairyTrees.java (84), FleeMonsters.java (83), NonLethalableNpcs.java (47), PolymorphingOnAttack.java (116), Scarecrow.java (48), TimakOrcTroopLeader.java (86) | 464 | audited, round 20 (parity-audit-2026-12-24-round20-monsters-servitors-vehicles.md) | scripts/mob_behaviours.rs | R20 §1: FleeMonsters list, core AI off and run F; Scarecrow ported F; polymorph z+20 and 500 hate F; FairyTrees range and desire F; Interlude PolymorphingAngel removed. Left: Timak isTeleporting |  |
 | `ai/others/FameManager/FameManager.java` | 127 | audited, round 18 | scripts/fame_manager.rs | parity-audit-2026-12-24-round18-castle-fort-scripts §5: matching |  |
 | `ai/others/FortressArcherCaptain/FortressArcherCaptain.java` | 72 | audited, round 18 | scripts/fortress_services.rs | parity-audit-2026-12-24-round18-castle-fort-scripts §3: matching | F260 |
 | `ai/others/FortressSiegeManager/FortressSiegeManager.java` | 217 | audited | scripts/fortress_services.rs | R3 sieges, matching | F260 |
-| `ai/others/Gordon.java` | 56 | ported, not audited | game_loop/npc/walkers.rs |  |  |
+| `ai/others/Gordon.java` | 56 | audited, round 20 (parity-audit-2026-12-24-round20-monsters-servitors-vehicles.md) | scripts/combat_npcs.rs, game_loop/npc/walkers.rs | R20 §2: not ported before, F (cursed-weapon desire, no return home) |  |
 | `ai/others/HealerTrainer/HealerTrainer.java` | 213 | audited | scripts/healer_trainer.rs | R18-class-skill (`parity-audit-2026-12-24-round18-class-skill-npcs.md`) |  |
 | `ai/others/HermuncusMinion/HermuncusMinion.java` | 166 | audited, round 9 | scripts/hermuncus_minion.rs | R9 matching | F137 |
 | `ai/others/Incarnation.java` | 76 | audited | game_loop/npc/doppelganger.rs (`on_summoner_offense`) | parity-audit-2026-12-24-round18-kamaloka-kartia §1 |  |
@@ -291,7 +291,7 @@ Paths relative to `dist/game/data/scripts/`; port paths relative to `crates/game
 | `ai/others/ManorManager/ManorManager.java` | 176 | audited | scripts/manor_manager.rs | R4-manor matching |  |
 | `ai/others/MentorGuide/MentorGuide.java` | 547 | audited, round 9 | scripts/mentor_guide.rs, game_loop/social/mentoring.rs | R9 matching | F109 F111 |
 | `ai/others/Minigame/Minigame.java` | 534 | audited | scripts/minigame.rs | R18-class-skill (`parity-audit-2026-12-24-round18-class-skill-npcs.md`); Left: restart mid-game (forged bypass) | F150 |
-| `ai/others/MonsterBook.java` | 77 | ported, not audited | game_loop/character/monster_book.rs |  | F261 |
+| `ai/others/MonsterBook.java` | 77 | audited, round 20 (parity-audit-2026-12-24-round20-monsters-servitors-vehicles.md) | game_loop/character/monster_book.rs | R20 §5: matching | F261 |
 | `ai/others/MonumentOfHeroes/MonumentOfHeroes.java` | 289 | audited | scripts/monument_of_heroes.rs | R3 Olympiad, matching |  |
 | `ai/others/MysteriousWizard/MysteriousWizard.java` | 84 | audited, round 9 | scripts/mysterious_wizard.rs | R9 matching |  |
 | `ai/others/NameChangeTicket.java` | 123 | audited, round 9 | scripts/name_change_ticket.rs | R9 matching |  |
@@ -299,19 +299,19 @@ Paths relative to `dist/game/data/scripts/`; port paths relative to `crates/game
 | NPC buffers, 5 files in `ai/others/NpcBuffers/`: NpcBufferAI.java (95), NpcBufferData.java (49), NpcBufferSkillData.java (53), NpcBuffers.java (62), NpcBuffersData.java (112) | 371 | audited, round 9 | scripts/npc_buffers.rs | R9 matching | F144 F145 F146 |
 | `ai/others/OlyBuffer/OlyBuffer.java` | 114 | audited | scripts/oly_buffer.rs | R3 Olympiad, matching |  |
 | `ai/others/OlyManager/OlyManager.java` | 385 | audited | scripts/oly_manager.rs, game_loop/olympiad/ | R3 Olympiad (+ registration in round 1) | F259 |
-| `ai/others/PrisonGuards.java` | 153 | ported, not audited | scripts/combat_npcs.rs |  |  |
+| `ai/others/PrisonGuards.java` | 153 | audited, round 20 (parity-audit-2026-12-24-round20-monsters-servitors-vehicles.md) | scripts/combat_npcs.rs | R20 §2: matching. Left: CHECK_HOME in-combat test |  |
 | `ai/others/Proclaimer/Proclaimer.java` | 110 | audited, round 18 | scripts/proclaimer.rs | parity-audit-2026-12-24-round18-castle-fort-scripts §5: matching |  |
 | `ai/others/ProvisionalHalls/ProvisionalHalls.java` | 231 | audited, round 18 | scripts/provisional_halls.rs | parity-audit-2026-12-24-round18-castle-fort-scripts §6: matching |  |
 | `ai/others/SeeThroughSilentMove.java` | 63 | audited | scripts/limit_barrier.rs | kept in limit_barrier.rs; R18 `parity-audit-2026-12-24-round18-r18-bosses-seeds.md` §1 |  |
-| `ai/others/Servitors/ClanFlag.java` | 107 | ported, not audited | scripts/servitor_npcs.rs |  |  |
-| `ai/others/Servitors/GateOfUnlimitedSummoning.java` | 112 | ported, not audited | scripts/servitor_npcs.rs |  |  |
-| `ai/others/Servitors/SinEater.java` | 172 | ported, not audited | scripts/sin_eater.rs |  |  |
-| `ai/others/Servitors/TreeOfLife.java` | 71 | ported, not audited | scripts/servitor_npcs.rs |  |  |
+| `ai/others/Servitors/ClanFlag.java` | 107 | audited, round 20 (parity-audit-2026-12-24-round20-monsters-servitors-vehicles.md) | scripts/servitor_npcs.rs | R20 §3: matching |  |
+| `ai/others/Servitors/GateOfUnlimitedSummoning.java` | 112 | audited, round 20 (parity-audit-2026-12-24-round20-monsters-servitors-vehicles.md) | scripts/servitor_npcs.rs | R20 §3: matching |  |
+| `ai/others/Servitors/SinEater.java` | 172 | audited, round 20 (parity-audit-2026-12-24-round20-monsters-servitors-vehicles.md) | scripts/sin_eater.rs | R20 §3: death bark outside the penalty gate F |  |
+| `ai/others/Servitors/TreeOfLife.java` | 71 | audited, round 20 (parity-audit-2026-12-24-round20-monsters-servitors-vehicles.md) | scripts/servitor_npcs.rs | R20 §3: matching |  |
 | `ai/others/SiegeGuards.java` | 330 | audited, round 18 | scripts/siege_guards.rs | parity-audit-2026-12-24-round18-castle-fort-scripts §4: Defender click (600 height, never talks) F. Left: addDamageHate zero-hate skip, useMagic heal target (J), core AI |  |
-| `ai/others/Spawns/DayNightSpawns.java` | 99 | ported, not audited | game_loop/npc/spawn_scripts.rs |  | F20 |
-| `ai/others/Spawns/NoRandomActivity.java` | 61 | ported, not audited | game_loop/npc/spawn_scripts.rs |  |  |
+| `ai/others/Spawns/DayNightSpawns.java` | 99 | audited, round 20 (parity-audit-2026-12-24-round20-monsters-servitors-vehicles.md) | game_loop/npc/spawn_scripts.rs | R20 §4: matching. Left: respawn pending across a phase | F20 |
+| `ai/others/Spawns/NoRandomActivity.java` | 61 | audited, round 20 (parity-audit-2026-12-24-round20-monsters-servitors-vehicles.md) | game_loop/npc/spawn_scripts.rs | R20 §4: matching |  |
 | `ai/others/StarStones.java` | 114 | audited, round 9 | scripts/star_stones.rs | R9 matching |  |
-| `ai/others/SummonPc.java` | 95 | ported, not audited | scripts/combat_npcs.rs |  |  |
+| `ai/others/SummonPc.java` | 95 | audited, round 20 (parity-audit-2026-12-24-round20-monsters-servitors-vehicles.md) | scripts/combat_npcs.rs | R20 §2: matching |  |
 | `ai/others/SupportUnitCaptain/SupportUnitCaptain.java` | 284 | audited, round 18 | scripts/fortress_services.rs | parity-audit-2026-12-24-round18-castle-fort-scripts §3: matching | F260 |
 | `ai/others/SymbolMaker/SymbolMaker.java` | 93 | audited, round 9 | scripts/misc_npcs.rs | R9 matching |  |
 | `ai/others/TeleportToFantasy/TeleportToFantasy.java` | 110 | audited, round 9 | scripts/teleport_to_fantasy.rs | R9 matching |  |
@@ -323,7 +323,7 @@ Paths relative to `dist/game/data/scripts/`; port paths relative to `crates/game
 | `ai/others/Tutorial/Tutorial.java` | 122 | audited | scripts/tutorial.rs | R1 §F; parity-checked | F21 |
 | `ai/others/ValakasTeleporters/ValakasTeleporters.java` | 193 | audited | scripts/valakas_teleporters.rs | R5-A §6.1 |  |
 | `ai/others/VillageMasters/ClassTransferTalk/ClassTransferTalk.java` | 277 | audited, round 9 | scripts/class_transfer_talk.rs | parity-checked: "ported 2026-12-22" (page-button census), not compared; R9: Devon 32160-10/11 served (J) F |  |
-| `ai/others/WarriorFishingBlock.java` | 139 | ported, not audited | scripts/warrior_fishing_block.rs | R4-fishing "Not reached": nothing on the dist spawns its monsters |  |
+| `ai/others/WarriorFishingBlock.java` | 139 | audited, round 20 (parity-audit-2026-12-24-round20-monsters-servitors-vehicles.md) | scripts/warrior_fishing_block.rs | R20 §6: immediate attack on SPAWN F; no dist spawn |  |
 | `ai/others/WeaverOlf/WeaverOlf.java` | 244 | audited, round 9 | scripts/weaver_olf.rs | R9 matching | F138 |
 | `ai/others/WyvernManager/WyvernManager.java` | 335 | audited, round 18 | scripts/wyvern_manager.rs | parity-audit-2026-12-24-round18-castle-fort-scripts §5: Valens 35638, siege refusal (leader, lord exempt), SM 1249 F |  |
 
@@ -433,10 +433,10 @@ Paths relative to `dist/game/data/scripts/`; port paths relative to `crates/game
 
 | Java path | Lines | Status | Port location | Audit ref / note | F |
 |---|---:|---|---|---|---|
-| `vehicles/AirShipController.java` | 412 | ported, not audited | scripts/air_ship_controller.rs, game_loop/space/clan_airships.rs |  | F56 |
-| `vehicles/AirShipGludioGracia/AirShipGludioGracia.java` | 329 | ported, not audited | scripts/air_ship_gludio_gracia.rs, game_loop/space/airships.rs |  | F54 |
-| Ferries, 3 files in `vehicles/`: BoatGludinRune.java (363), BoatInnadrilTour.java (203), BoatRunePrimeval.java (187) | 753 | ported, not audited | game_loop/space/boats.rs |  | F166 |
-| Airship controllers, 4 files in `vehicles/`: KeucereusNorthController/KeucereusNorthController.java (100), KeucereusSouthController/KeucereusSouthController.java (100), SoDController/SoDController.java (90), SoIController/SoIController.java (94) | 384 | ported, not audited | game_loop/space/clan_airships.rs |  |  |
+| `vehicles/AirShipController.java` | 412 | audited, round 20 (parity-audit-2026-12-24-round20-monsters-servitors-vehicles.md) | scripts/air_ship_controller.rs, game_loop/space/clan_airships.rs | R20 §9: matching. Left: isFlyingMounted (dead in Java) | F56 |
+| `vehicles/AirShipGludioGracia/AirShipGludioGracia.java` | 329 | audited, round 20 (parity-audit-2026-12-24-round20-monsters-servitors-vehicles.md) | scripts/air_ship_gludio_gracia.rs, game_loop/space/airships.rs | R20 §8: path speed 350/4000 F | F54 |
+| Ferries, 3 files in `vehicles/`: BoatGludinRune.java (363), BoatInnadrilTour.java (203), BoatRunePrimeval.java (187) | 753 | audited, round 20 (parity-audit-2026-12-24-round20-monsters-servitors-vehicles.md) | game_loop/space/boats.rs | R20 §7: shared Rune dock busy wait F; arrival/departure sound F; boot schedule F | F166 |
+| Airship controllers, 4 files in `vehicles/`: KeucereusNorthController/KeucereusNorthController.java (100), KeucereusSouthController/KeucereusSouthController.java (100), SoDController/SoDController.java (90), SoIController/SoIController.java (94) | 384 | audited, round 20 (parity-audit-2026-12-24-round20-monsters-servitors-vehicles.md) | game_loop/space/clan_airships.rs | R20 §9: matching |  |
 
 ### `village_master` (5 files, 427 lines)
 

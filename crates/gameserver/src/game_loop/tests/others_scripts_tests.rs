@@ -788,23 +788,6 @@ fn a_failed_chance_roll_leaves_the_mob_alone() {
     assert_eq!(npc_count(&mut world, 21262), 0, "nothing was spawned");
 }
 
-/// Killing one angel raises its twin on the corpse.
-#[test]
-fn killing_an_angel_raises_its_twin() {
-    const ANGEL: i32 = 20830;
-    const TWIN: i32 = 20859;
-    let (mut world, _db, _l) = combat_test_world();
-    {
-        register_npc_kind(&mut world, TWIN, "Monster");
-    }
-    add_test_npc(&mut world, NPC_OID, ANGEL, "Monster", 40, 100, 0, 0);
-    let _rx = ingame_player(&mut world, 1, 8832, 60, 0, 0);
-
-    quests::notify_kill(&mut world, 8832, NPC_OID, ANGEL, false);
-
-    assert_eq!(npc_count(&mut world, TWIN), 1, "the twin rose");
-}
-
 /// The Timak leader calls in one private per successful roll, and stops at
 /// three (Java's `countSpawnedMinions() < 3`).
 #[test]
@@ -852,11 +835,11 @@ fn timak_leader_calls_privates_one_at_a_time() {
     );
 }
 
-/// An Elpy runs directly away from whoever hit it, roughly 500 units, and
+/// A Grey Elpy runs directly away from whoever hit it, roughly 500 units, and
 /// commits to the walk (`MOVE_TO`) so the AI doesn't drag it back.
 #[test]
 fn an_elpy_flees_from_its_attacker() {
-    const ELPY: i32 = 20432;
+    const ELPY: i32 = 22228;
     let (mut world, _db, _l) = combat_test_world();
     add_test_npc(&mut world, NPC_OID, ELPY, "Monster", 20, 100, 0, 0);
     // The attacker stands to the west, so the mob should run east.

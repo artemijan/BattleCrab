@@ -47,6 +47,22 @@ pub struct DockSchedule {
     /// leaving this harbor: `(delay_ms_from_departure, message_ids)`. Empty for
     /// ferries that make no such announcement (Rune↔Primeval).
     pub voyage: Vec<(u64, Vec<u32>)>,
+    /// The "the ferry … has been delayed" line shouted while another ferry is
+    /// anchored at this harbor and this one waits off it (Java's
+    /// `dockBusy` branch). `None`: the script does not check this harbor.
+    pub busy: Option<u32>,
+    /// Who hears `itemsound.ship_arrival_departure` when the ferry anchors
+    /// here and when it leaves; `None` for silence.
+    pub sound: Option<ShipSound>,
+}
+
+/// The audience of a ferry's arrival/departure sound: `BoatGludinRune` sends
+/// it with `_boat.broadcastPacket` (everyone who sees the ferry), the other
+/// two scripts with `BoatManager.broadcastPackets` around both harbors.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum ShipSound {
+    Boat,
+    Docks,
 }
 
 /// One waypoint of a route (Java `VehiclePathPoint`): the target position, the
@@ -126,6 +142,9 @@ pub struct Boat {
     pub from: (i32, i32, i32),
     pub start_tick: u64,
     pub travel_ticks: u64,
+    /// Java's `_shoutCount`: polls spent waiting off a busy harbor (the delay
+    /// line is shouted on poll 0, and again every 36 polls).
+    pub busy_polls: u16,
 }
 
 /// A player riding a boat (Java `Player._vehicle` + `_inVehiclePosition`): the

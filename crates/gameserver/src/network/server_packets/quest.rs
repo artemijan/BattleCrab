@@ -71,6 +71,23 @@ pub fn play_sound_at(sound_file: &str, object_id: i32, x: i32, y: i32, z: i32) -
     w.into_bytes()
 }
 
+/// A ferry's `new PlaySound(0, "itemsound.ship_arrival_departure", 1,
+/// boatId, dockX, dockY, dockZ)`: type 0, bound to the ship, placed at the
+/// harbor.
+pub fn play_ship_sound(boat_object_id: i32, x: i32, y: i32, z: i32) -> Vec<u8> {
+    let mut w = PacketWriter::new();
+    w.write_u8(opcodes::PLAY_SOUND);
+    w.write_i32(0);
+    w.write_string("itemsound.ship_arrival_departure");
+    w.write_i32(1);
+    w.write_i32(boat_object_id);
+    w.write_i32(x);
+    w.write_i32(y);
+    w.write_i32(z);
+    w.write_i32(0);
+    w.into_bytes()
+}
+
 /// The `QuestSound` file names this slice plays.
 pub mod quest_sounds {
     pub const ACCEPT: &str = "ItemSound.quest_accept";

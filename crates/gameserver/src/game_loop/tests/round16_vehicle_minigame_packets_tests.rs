@@ -40,6 +40,8 @@ fn anchored_ferry(world: &mut World) -> i32 {
                 oust_z: 0,
             },
             voyage: vec![],
+            busy: None,
+            sound: None,
             // The last stage weighs anchor at once: the first one holds the
             // ferry at the dock for ten minutes.
             stages: vec![
