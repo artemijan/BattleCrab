@@ -63,7 +63,9 @@ fn the_devices_of_the_areas_lead_on() {
         let (mut world, mut rx) = world_of(90);
         give_item(&mut world, PLAYER, 999_100, 7261, 1);
         let oid = npc_here(&mut world, npc);
-        if ![32864, 32640].contains(&npc) {
+        // The Mithril crystal stands off its three spots here, where Java's
+        // first talk answers no page (round 20); its buttons still lead on.
+        if ![32864, 32640, 32652].contains(&npc) {
             first_talk(&mut world, oid);
             assert!(!any_html(&mut rx).is_empty(), "{npc}");
         }
