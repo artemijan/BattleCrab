@@ -75,6 +75,8 @@ fn admin_mounted_blocks_horse_and_transform() {
         assert_eq!(p.mount_type, 1, "still on the strider");
     }
 
+    // `//transform` needs a player target: the GM targets itself.
+    world.objects.add_components(&8925, TargetRef(Some(8925)));
     on_packet(&mut world, 1, build_admin("transform 106"));
     let p = world.objects.get_component::<Player>(&8925).unwrap();
     assert_eq!(p.transform_id, 0, "//transform refused while mounted");
@@ -114,6 +116,8 @@ fn admin_transform_refused_in_water() {
     );
     drain(&mut rx);
 
+    // `//transform` needs a player target: the GM targets itself.
+    world.objects.add_components(&8925, TargetRef(Some(8925)));
     on_packet(&mut world, 1, build_admin("transform 106"));
     assert_eq!(
         world
@@ -512,6 +516,8 @@ fn admin_transform_swaps_and_restores_the_action_bar() {
 
     let mut gm_rx = ingame_player_access(&mut world, 1, 8931, 100);
     drain(&mut gm_rx);
+    // `//transform` needs a player target: the GM targets itself.
+    world.objects.add_components(&8931, TargetRef(Some(8931)));
 
     on_packet(&mut world, 1, build_admin("transform 105"));
     let bars = basic_action_lists(&drain(&mut gm_rx));

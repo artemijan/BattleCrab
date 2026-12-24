@@ -20,40 +20,28 @@
 
 use super::mounts::ride_target;
 use crate::game_loop::admin::refresh_skill_list;
-use crate::game_loop::helpers::{nth_arg, send_message, send_sm_bare_to_client};
+use crate::game_loop::helpers::{send_message, send_sm_bare_to_client};
 use crate::model::Player;
 use crate::model::components::skills::{SkillBook, TransformGrantedSkills};
 use crate::model::components::space::Collision;
 use crate::world::World;
 
-/// `//transform <id>` — transform the ride target (target player or GM) into the
-/// given transform id.
+/// `//transform <id>` — transform the targeted **player** (Java: no player
+/// target is `INVALID_TARGET`, no self fallback). Java's gate order: the GM
+/// seated, the target already transformed (a bare `//transform` then reverts
+/// it), in water, mounted, then exactly one numeric argument ("Usage:
+/// //transform <id>"); an id with no template tells the *target* "Unknown
+/// transformation ID: N".
 pub(super) fn admin_transform(world: &mut World, client_id: u32, object_id: i32, args: &[&str]) {
-    let Some(transform_id) = nth_arg::<i32>(args, 0) else {
-        send_message(world, client_id, "Usage: //transform <id>");
+    use crate::network::server_packets::sm_ids;
+    let Some(target) = crate::game_loop::combat::target::current_player(world, object_id) else {
+        send_sm_bare_to_client(world, client_id, sm_ids::INVALID_TARGET);
         return;
     };
-    if world.data.transforms.get(transform_id).is_none() {
-        send_message(
-            world,
-            client_id,
-            &format!("Transform {transform_id} does not exist."),
-        );
-        return;
-    }
-    let target = ride_target(world, object_id);
-    // Java's gate order, and the subjects are not all the same object:
     // `activeChar.isSitting()` is the **GM issuing the command**, while the
-    // transformed / in-water / mounted checks are the **target**. The port
-    // tested the target's posture, which is a different rule whenever a GM
-    // transforms someone else — and the message order matters too, since a
-    // player who is both seated and mounted gets whichever check runs first.
+    // transformed / in-water / mounted checks are the **target**.
     if crate::game_loop::character::sit_stand::is_sitting(world, object_id) {
-        send_sm_bare_to_client(
-            world,
-            client_id,
-            crate::network::server_packets::sm_ids::YOU_CANNOT_TRANSFORM_WHILE_SITTING,
-        );
+        send_sm_bare_to_client(world, client_id, sm_ids::YOU_CANNOT_TRANSFORM_WHILE_SITTING);
         return;
     }
     if world
@@ -61,11 +49,15 @@ pub(super) fn admin_transform(world: &mut World, client_id: u32, object_id: i32,
         .get_component::<Player>(&target)
         .is_some_and(|p| p.transform_id != 0)
     {
-        send_message(
-            world,
-            client_id,
-            "You already polymorphed and cannot polymorph again.",
-        );
+        if args.is_empty() {
+            remove_transform(world, target);
+        } else {
+            send_sm_bare_to_client(
+                world,
+                client_id,
+                sm_ids::YOU_ALREADY_POLYMORPHED_AND_CANNOT_POLYMORPH_AGAIN,
+            );
+        }
         return;
     }
     // `player.isInWater()`, and the predicate matters: Java's `Player`
@@ -78,7 +70,7 @@ pub(super) fn admin_transform(world: &mut World, client_id: u32, object_id: i32,
         send_sm_bare_to_client(
             world,
             client_id,
-            crate::network::server_packets::sm_ids::YOU_CANNOT_POLYMORPH_INTO_THE_DESIRED_FORM_IN_WATER,
+            sm_ids::YOU_CANNOT_POLYMORPH_INTO_THE_DESIRED_FORM_IN_WATER,
         );
         return;
     }
@@ -90,16 +82,47 @@ pub(super) fn admin_transform(world: &mut World, client_id: u32, object_id: i32,
         send_sm_bare_to_client(
             world,
             client_id,
-            crate::network::server_packets::sm_ids::YOU_CANNOT_TRANSFORM_WHILE_RIDING_A_PET,
+            sm_ids::YOU_CANNOT_TRANSFORM_WHILE_RIDING_A_PET,
+        );
+        return;
+    }
+    // `parts.length != 2 || !StringUtil.isNumeric(parts[1])`: digits only.
+    let transform_id = match args {
+        [id] if !id.is_empty() && id.bytes().all(|b| b.is_ascii_digit()) => id.parse::<i32>().ok(),
+        _ => None,
+    };
+    let Some(transform_id) = transform_id else {
+        send_message(world, client_id, "Usage: //transform <id>");
+        return;
+    };
+    if world.data.transforms.get(transform_id).is_none() {
+        crate::game_loop::helpers::send_text(
+            world,
+            target,
+            &format!("Unknown transformation ID: {transform_id}"),
         );
         return;
     }
     apply_transform(world, target, transform_id);
 }
 
-/// `//untransform` — revert the ride target to their normal form.
-pub(super) fn admin_untransform(world: &mut World, object_id: i32) {
-    let target = ride_target(world, object_id);
+/// `//untransform` — the current target, else the GM; anything that is not a
+/// transformed creature is `INVALID_TARGET` (Java does not fall back to the GM
+/// when an NPC is targeted). `stopTransformation(true)`.
+pub(super) fn admin_untransform(world: &mut World, client_id: u32, object_id: i32) {
+    let target = crate::game_loop::combat::target::current(world, object_id).unwrap_or(object_id);
+    if !world
+        .objects
+        .get_component::<Player>(&target)
+        .is_some_and(|p| p.transform_id != 0)
+    {
+        send_sm_bare_to_client(
+            world,
+            client_id,
+            crate::network::server_packets::sm_ids::INVALID_TARGET,
+        );
+        return;
+    }
     stop_transformation(world, target);
 }
 
@@ -123,10 +146,10 @@ pub(super) fn admin_ride_transform(
         .get_component::<Player>(&target)
         .is_some_and(|p| p.transform_id != 0)
     {
-        send_message(
+        send_sm_bare_to_client(
             world,
             client_id,
-            "You already polymorphed and cannot polymorph again.",
+            crate::network::server_packets::sm_ids::YOU_ALREADY_POLYMORPHED_AND_CANNOT_POLYMORPH_AGAIN,
         );
         return;
     }
@@ -137,14 +160,14 @@ pub(super) fn admin_ride_transform(
     apply_transform(world, target, transform_id);
 }
 
-/// `AdminRide`'s `//unride*` — Java dismounts, or untransforms if on a
-/// transform-based ride (horse/bike). Routes to whichever the target is in.
+/// `AdminRide`'s `//unride*` — Java untransforms a horse (106) or jet bike
+/// (20001) ride and otherwise dismounts; any other transform stays on.
 pub(super) fn admin_dismount_or_untransform(world: &mut World, object_id: i32) {
     let target = ride_target(world, object_id);
     if world
         .objects
         .get_component::<Player>(&target)
-        .is_some_and(|p| p.transform_id != 0)
+        .is_some_and(|p| matches!(p.transform_id, 106 | 20001))
     {
         remove_transform(world, target);
     } else {

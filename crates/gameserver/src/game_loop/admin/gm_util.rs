@@ -526,37 +526,6 @@ pub(super) fn admin_bbs(world: &mut World, client_id: u32, object_id: i32) {
     crate::game_loop::community_board::open_home_for_admin(world, client_id, object_id);
 }
 
-/// `AdminBuffs`' `//viewblockedeffects` — list the abnormal slots currently
-/// blocked on the target by live `BlockAbnormalSlot` effects.
-pub(super) fn admin_viewblockedeffects(world: &mut World, client_id: u32, object_id: i32) {
-    let Some(target) = target::current(world, object_id).or(Some(object_id)) else {
-        return;
-    };
-    let mut blocked: Vec<String> = Vec::new();
-    if let Some(buffs) = world
-        .objects
-        .get_component::<crate::model::components::skills::Buffs>(&target)
-    {
-        for b in buffs.0.iter() {
-            if let Some(skill) = world.data.skill_data.get(b.skill_id, b.skill_level) {
-                for eff in &skill.effects {
-                    if let crate::model::skill::effects::SkillEffect::BlockAbnormalSlot { slots } =
-                        eff
-                    {
-                        blocked.extend(slots.iter().cloned());
-                    }
-                }
-            }
-        }
-    }
-    let text = if blocked.is_empty() {
-        "No abnormal slots are blocked on the target.".to_string()
-    } else {
-        format!("Blocked abnormal slots: {}.", blocked.join(", "))
-    };
-    send_message(world, client_id, &text);
-}
-
 // ---------------------------------------------------------------------------
 // Tail polish: tradeoff, quest_info, clanhall, reload,
 // switch_gm_buffs
@@ -959,11 +928,44 @@ fn admin_reload_html(
     }
 }
 
-/// `//switch_gm_buffs` — Java swaps the GM special-skill tree for the aura
-/// variant only when `GmGiveSpecialSkills != GmGiveSpecialAuraSkills`; both
-/// default False on this dist, so Java answers exactly this.
-pub(super) fn admin_switch_gm_buffs(world: &World, client_id: u32) {
-    send_message(world, client_id, "There is nothing to switch.");
+/// `AdminBuffs`' `//switch_gm_buffs` — when `GMGiveSpecialSkills` and
+/// `GMGiveSpecialAuraSkills` differ, swap the GM's special-skill kit for the
+/// other one: holding 7041 (a single-target kit skill) means going to the aura
+/// kit. Both are False on this dist, so the answer there is "There is nothing
+/// to switch.". Like the login grant, the kit is session-only.
+pub(super) fn admin_switch_gm_buffs(world: &mut World, client_id: u32, object_id: i32) {
+    let gm = &world.data.gm;
+    if gm.give_special_skills == gm.give_special_aura_skills {
+        send_message(world, client_id, "There is nothing to switch.");
+        return;
+    }
+    let to_aura = world
+        .objects
+        .get_component::<crate::model::components::skills::SkillBook>(&object_id)
+        .is_some_and(|b| b.0.contains_key(&7041));
+    // Java removes `toAura ? getGMSkillTree() : getGMAuraSkillTree()` — the
+    // kit being left — then `addSkills(gm, toAura)`.
+    let leaving: Vec<(i32, i32)> = world.data.skill_trees.gm_skills(!to_aura).to_vec();
+    let joining: Vec<(i32, i32)> = world.data.skill_trees.gm_skills(to_aura).to_vec();
+    for (id, _) in leaving {
+        crate::game_loop::skills::remove_player_skill(world, object_id, id);
+    }
+    if let Some(book) = world
+        .objects
+        .get_component_mut::<crate::model::components::skills::SkillBook>(&object_id)
+    {
+        book.0.extend(joining);
+    }
+    crate::game_loop::stats::passive_skills::refresh_conditioned_passives(world, object_id);
+    super::refresh_skill_list(world, object_id);
+    send_message(
+        world,
+        client_id,
+        &format!(
+            "You have succefully changed to target {} special skills.",
+            if to_aura { "aura" } else { "one" }
+        ),
+    );
 }
 
 /// `AdminAdmin.showConfigPage` — `//config_server`, the three-row live-rates

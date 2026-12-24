@@ -289,27 +289,57 @@ pub(super) fn admin_add_clan_skill(
 }
 
 fn add_clan_skill(world: &mut World, client_id: u32, object_id: i32, args: &[&str]) -> Guard<()> {
+    // `Integer.parseInt(val[1])`, `Integer.parseInt(val[2])`: anything missing
+    // or non-numeric is the usage line.
     let (Some(skill_id), Some(level)) = (nth_arg::<i32>(args, 0), nth_arg::<i32>(args, 1)) else {
         return Err(Reject::Msg(
-            "Usage: //add_clan_skill <skillId> <level>".to_string(),
+            "Usage: //add_clan_skill <skill_id> <level>".to_string(),
         ));
     };
-    world
+    let Some(target) = target::current_player(world, object_id) else {
+        super::skills::show_char_skills(world, client_id, object_id);
+        return Ok(());
+    };
+    let clan_id = clans::clan_of(world, target);
+    let leader = clan_id
+        .and_then(|clan_id| world.clans.get(&clan_id))
+        .is_some_and(|c| c.leader_id == target);
+    let Some(clan_id) = clan_id.filter(|_| leader) else {
+        let name = crate::game_loop::helpers::player_name_or_empty(world, target);
+        helpers::send_sm_to_client(
+            world,
+            client_id,
+            sm_ids::S1_IS_NOT_A_CLAN_LEADER,
+            &[SmParam::Text(name)],
+        );
+        super::skills::show_char_skills(world, client_id, object_id);
+        return Ok(());
+    };
+    if !(370..=391).contains(&skill_id) || !(1..=3).contains(&level) {
+        send_message(
+            world,
+            client_id,
+            "Usage: //add_clan_skill <skill_id> <level>",
+        );
+        super::skills::show_char_skills(world, client_id, object_id);
+        return Ok(());
+    }
+    let skill_name = world
         .data
         .skill_data
         .get(skill_id, level)
-        .or_msg("No such skill/level.")?;
-    let target = target::current_player(world, object_id).or_sm(sm_ids::INVALID_TARGET)?;
-    let clan_id = clans::clan_of(world, target).or_sm(sm_ids::THE_TARGET_MUST_BE_A_CLAN_MEMBER)?;
-    // Java `AdminSkill` sends the same message for "no clan" and "not the
-    // leader", so both spellings of the check keep that one id.
-    world
-        .clans
-        .get(&clan_id)
-        .is_some_and(|c| c.leader_id == target)
-        .then_some(())
-        .or_sm(sm_ids::THE_TARGET_MUST_BE_A_CLAN_MEMBER)?;
+        .map(|s| s.name.clone())
+        .or_msg("Error: there is no such skill.")?;
+    // `Clan.addNewSkill` tells every qualifying member "The clan skill S1 has
+    // been added."; Java's admin body sends it to the leader and the clan
+    // first as well, so members read it two or three times (J, fixed: once).
     clans::add_clan_skill(world, clan_id, skill_id, level);
-    send_message(world, client_id, "Clan skill added.");
+    let clan_name = clan_name_or_empty(world, clan_id);
+    send_message(
+        world,
+        client_id,
+        &format!("You gave the Clan Skill: {skill_name} to the clan {clan_name}."),
+    );
+    super::skills::show_char_skills(world, client_id, object_id);
     Ok(())
 }

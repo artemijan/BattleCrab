@@ -389,7 +389,7 @@ fn dispatch(world: &mut World, client_id: u32, object_id: i32, command: &str, fu
         }
         // AdminTransform.
         "admin_transform" => admin_transform(world, client_id, object_id, &args),
-        "admin_untransform" => admin_untransform(world, object_id),
+        "admin_untransform" => admin_untransform(world, client_id, object_id),
         // `AdminTransform`: the Effects panel's "Transform" button opens the
         // transform sub-page, not the main GM menu (Java
         // `AdminHtml.showAdminHtml(activeChar, "transform.htm")`).
@@ -636,7 +636,7 @@ fn dispatch(world: &mut World, client_id: u32, object_id: i32, command: &str, fu
         "admin_undying" => toggle_flag(world, client_id, object_id, GmFlag::Undying),
         "admin_setundying" => toggle_flag_on_target(world, client_id, object_id, GmFlag::Undying),
         // Toggle the GM's visibility to other players.
-        "admin_hide" => admin_hide(world, client_id, object_id),
+        "admin_hide" => admin_hide(world, client_id, object_id, &args),
         // Toggle an abnormal visual effect on the target (or a radius).
         "admin_ave_abnormal" => admin_ave_abnormal(world, client_id, object_id, &args),
         // Toggle message-refusal (chat block) mode.
@@ -647,28 +647,25 @@ fn dispatch(world: &mut World, client_id: u32, object_id: i32, command: &str, fu
         // Add a skill to the GM themselves.
         "admin_setskill" => admin_setskill(world, client_id, object_id, &args),
         // Grant / strip / reset / copy a player's whole skill set.
-        "admin_give_all_skills" | "admin_give_all_skills_fs" => {
-            admin_give_all_skills(world, client_id, object_id)
-        }
+        "admin_give_all_skills" => admin_give_all_skills(world, client_id, object_id, false),
+        "admin_give_all_skills_fs" => admin_give_all_skills(world, client_id, object_id, true),
         "admin_give_clan_skills" => admin_give_clan_skills(world, client_id, object_id, false),
         "admin_give_all_clan_skills" => admin_give_clan_skills(world, client_id, object_id, true),
         "admin_remove_all_skills" => admin_remove_all_skills(world, client_id, object_id),
         "admin_reset_skills" => admin_reset_skills(world, client_id, object_id),
         "admin_get_skills" => admin_get_skills(world, client_id, object_id),
         // Cast a skill's effects onto the current target (or self).
-        "admin_cast" | "admin_castnow" => admin_cast(world, client_id, object_id, &args),
+        "admin_cast" | "admin_castnow" => admin_cast(world, client_id, object_id, command, &args),
         // `//show_skills` opens the target's char-skills window (Java
         // `showMainPage` → `charskills.htm`), not the skill catalog.
-        "admin_show_skills" => {
-            let target = target::current(world, object_id)
-                .filter(|oid| world.objects.has_component::<Player>(oid))
-                .unwrap_or(object_id);
-            show_char_skills(world, client_id, target)
-        }
+        "admin_show_skills" => show_char_skills(world, client_id, object_id),
         // Skill catalog HTML menus (browse skills to add).
-        "admin_skill_list" | "admin_skill_index" | "admin_remove_skills" => {
-            admin_skill_menu(world, client_id, command, &args)
-        }
+        "admin_skill_list"
+        | "admin_skill_index"
+        | "admin_remove_skills"
+        | "admin_skill_race"
+        | "admin_skill_class"
+        | "admin_skill_add_list" => admin_skill_menu(world, client_id, command, &args),
         // Per-slot attributes (`AdminElement`): //setl<slot> <element> <0..450>.
         "admin_setlh" => admin_set_element(world, client_id, object_id, PaperdollSlot::Head, &args),
         "admin_setlc" => {
@@ -728,8 +725,8 @@ fn dispatch(world: &mut World, client_id: u32, object_id: i32, command: &str, fu
         "admin_areacancel" => admin_areacancel(world, client_id, object_id, &args),
         "admin_removereuse" => admin_removereuse(world, client_id, object_id, &args),
         // Remove one / all buffs from the target.
-        "admin_stopbuff" => admin_stopbuff(world, client_id, object_id, &args),
-        "admin_stopallbuffs" => admin_stopallbuffs(world, client_id, object_id),
+        "admin_stopbuff" => admin_stopbuff(world, client_id, &args),
+        "admin_stopallbuffs" => admin_stopallbuffs(world, client_id, &args),
         // EditChar field setters (target player or self).
         "admin_setreputation" => admin_setreputation(world, client_id, object_id, &args),
         "admin_nokarma" => admin_nokarma(world, client_id, object_id),
@@ -1022,26 +1019,20 @@ fn dispatch(world: &mut World, client_id: u32, object_id: i32, command: &str, fu
             admin_earthquake(world, client_id, object_id, &args)
         }
         "admin_atmosphere" | "admin_atmosphere_menu" => admin_atmosphere(world, client_id, &args),
-        "admin_play_sound" => admin_play_sound(world, client_id, object_id, &args),
+        "admin_play_sound" => admin_play_sound(world, client_id, object_id, full),
         // AdminEffects' G19 tail (see effects.rs).
         "admin_setteam" => admin_setteam(world, client_id, object_id, &args, false),
         "admin_setteam_close" => admin_setteam(world, client_id, object_id, &args, true),
-        "admin_clearteams" => admin_clearteams(world, client_id, object_id),
-        "admin_settargetable" => admin_settargetable(world, client_id, object_id),
-        "admin_para" | "admin_para_menu" => {
-            admin_para(world, client_id, object_id, &args, true, false)
-        }
-        "admin_unpara" | "admin_unpara_menu" => {
-            admin_para(world, client_id, object_id, &args, false, false)
-        }
-        "admin_para_all" | "admin_para_all_menu" => {
-            admin_para(world, client_id, object_id, &args, true, true)
-        }
+        "admin_clearteams" => admin_clearteams(world, object_id),
+        "admin_settargetable" => admin_settargetable(world, object_id),
+        "admin_para" | "admin_para_menu" => admin_para(world, object_id, &args, true, false),
+        "admin_unpara" | "admin_unpara_menu" => admin_para(world, object_id, &args, false, false),
+        "admin_para_all" | "admin_para_all_menu" => admin_para(world, object_id, &args, true, true),
         "admin_unpara_all" | "admin_unpara_all_menu" => {
-            admin_para(world, client_id, object_id, &args, false, true)
+            admin_para(world, object_id, &args, false, true)
         }
-        "admin_bighead" => admin_bighead(world, client_id, object_id, true),
-        "admin_shrinkhead" => admin_bighead(world, client_id, object_id, false),
+        "admin_bighead" => admin_bighead(world, object_id, true),
+        "admin_shrinkhead" => admin_bighead(world, object_id, false),
         "admin_playmovie" => admin_playmovie(world, client_id, &args),
         "admin_event_trigger" => admin_event_trigger(world, client_id, object_id, &args),
         "admin_set_displayeffect" | "admin_set_displayeffect_menu" => {
@@ -1111,7 +1102,7 @@ fn dispatch(world: &mut World, client_id: u32, object_id: i32, command: &str, fu
         "admin_quest_info" => admin_quest_info(world, client_id, &args),
         "admin_clanhall" => admin_clanhall(world, client_id, object_id, &args),
         "admin_reload" => admin_reload(world, client_id, object_id, &args),
-        "admin_switch_gm_buffs" => admin_switch_gm_buffs(world, client_id),
+        "admin_switch_gm_buffs" => admin_switch_gm_buffs(world, client_id, object_id),
 
         "admin_spawnnight" => admin_spawn_phase(world, client_id, true),
         "admin_spawnday" => admin_spawn_phase(world, client_id, false),
@@ -1122,7 +1113,7 @@ fn dispatch(world: &mut World, client_id: u32, object_id: i32, command: &str, fu
         "admin_add_clan_skill" => admin_add_clan_skill(world, client_id, object_id, &args),
         "admin_play_sounds" => admin_play_sounds(world, client_id, &args),
         "admin_bbs" => admin_bbs(world, client_id, object_id),
-        "admin_viewblockedeffects" => admin_viewblockedeffects(world, client_id, object_id),
+        "admin_viewblockedeffects" => admin_viewblockedeffects(world, client_id, &args),
 
         // J, fixed: Java's `command.substring(15)` keeps the "i " of
         // "admin_force_peti " in the text, and a bare command submits "i".

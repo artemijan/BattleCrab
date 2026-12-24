@@ -69,10 +69,8 @@ fn account_arg(world: &World, client_id: u32, object_id: i32, args: &[&str]) -> 
     if let Some(&typed) = args.first() {
         return Some(typed.to_string());
     }
-    let target = crate::game_loop::combat::target::current(world, object_id)?;
-    world
-        .objects
-        .get_component::<crate::model::Player>(&target)
+    crate::game_loop::combat::target::current(world, object_id)
+        .and_then(|target| world.objects.get_component::<crate::model::Player>(&target))
         .map(|p| p.account.clone())
         .or_else(|| {
             send_message(world, client_id, "Please enter a valid account name.");

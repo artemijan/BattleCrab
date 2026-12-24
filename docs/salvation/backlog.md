@@ -294,7 +294,6 @@ need an audit first. V items come first in each group.
 - [ ] **M** EffectList.add: the GM canGiveDamage debuff refusal not ported — round9-skill-runtime §3.4
 - [ ] **M** NpcShiftClick GM window: stat-cell number formatting not compared cell by cell — round10-item-click-handlers §7
 - [ ] **M** UseItem GM branch runs `admin_use_item` without Java's obj.isItem() test — round11-inventory-packets §1.3
-- [ ] **M** AdminHide `on`/`off` argument not supported (only toggles) — round11-player-c §5.3
 - [ ] **M** SpawnData.addNewSpawn/deleteSpawn (admin permanent spawn writing XML) not ported (deviation noted in `game_loop/admin/spawn.rs`) — round11-world-data §Not reached
 - [ ] **M** HWID bans re-check only on the next HWID packet; no immediate kick when applied (BanHandler HWID arm) — round12-bypass-board-commands §2.5
 - [ ] **M** `//geomap_reload` (GeoEngine.reloadRegion) not ported; needs the region table behind a lock or atomic swap — round12-geodata §Left
