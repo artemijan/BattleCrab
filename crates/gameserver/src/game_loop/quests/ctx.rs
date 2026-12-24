@@ -287,7 +287,9 @@ impl<'w> QuestCtx<'w> {
     /// `QuestState.set`: store the var (memory-first — it persists on the next
     /// flush, not per write); a `cond` write additionally runs the skipped-step
     /// flag bookkeeping and pushes `QuestList` + `ExShowQuestMark` (Java's
-    /// private `setCond(cond, old)`).
+    /// private `setCond(cond, old)`), then the quest's NPC log list
+    /// (`getQuest().sendNpcLogList`), which Java sends on every `cond` write,
+    /// the same value again included (round 15).
     pub fn set_var(&mut self, var: &str, value: impl Into<String>) {
         let value: String = value.into();
         let old = self.with_qs_mut(|qs| qs.vars.insert(var.to_string(), value.clone()));
@@ -296,9 +298,18 @@ impl<'w> QuestCtx<'w> {
         }
         let old_cond: i32 = old.as_deref().and_then(|s| s.parse().ok()).unwrap_or(0);
         let new_cond: i32 = value.parse().unwrap_or(0);
-        if new_cond == old_cond {
-            return;
+        if new_cond != old_cond {
+            self.cond_changed(new_cond, old_cond);
         }
+        // A simulated probe started nothing, and a script without a quest id
+        // has no log to show.
+        if !self.simulated && self.script.id() > 0 {
+            self.send_npc_log_list();
+        }
+    }
+
+    /// Java's private `QuestState.setCond(cond, old)` for a changed `cond`.
+    fn cond_changed(&mut self, new_cond: i32, old_cond: i32) {
         let stored = self
             .qs()
             .and_then(|qs| qs.vars.get(FLAGS_VAR).and_then(|v| v.parse::<i32>().ok()));
@@ -337,9 +348,13 @@ impl<'w> QuestCtx<'w> {
     }
 
     /// `QuestState.setState`: flip the state (memory-first; the `<state>` row is
-    /// written on the next flush) + `QuestList`.
+    /// written on the next flush) + `QuestList`. The state it already has is
+    /// no change and sends nothing (round 15).
     pub fn set_state(&mut self, new_state: u8) {
-        self.with_qs_mut(|qs| qs.state = new_state);
+        let same = self.with_qs_mut(|qs| std::mem::replace(&mut qs.state, new_state) == new_state);
+        if same {
+            return;
+        }
         self.send_quest_list();
     }
 
@@ -350,11 +365,11 @@ impl<'w> QuestCtx<'w> {
         if !self.is_created() {
             return;
         }
+        // The `cond` write sends the log list once already (with `getCond()`
+        // still 0 while CREATED), and Java sends it again here.
         self.set_var(COND_VAR, "1");
         self.set_state(state::STARTED);
         self.play_sound(quest_sounds::ACCEPT);
-        // A simulated probe started nothing, and a script without a quest id
-        // has no log to show.
         if !self.simulated && self.script.id() > 0 {
             self.send_npc_log_list();
         }
@@ -363,11 +378,19 @@ impl<'w> QuestCtx<'w> {
     /// `QuestState.exitQuest(repeatable, playExitQuest)`: destroy the
     /// registered quest items, drop the DB rows (all of them when
     /// repeatable, else all but `<state>`), then either forget the quest or
-    /// mark it COMPLETED.
+    /// mark it COMPLETED. The finish sound plays whether or not the quest was
+    /// under way: Java's private `exitQuest` returns for a quest not started,
+    /// and the public one sends the sound after it all the same (round 15).
     pub fn exit_quest(&mut self, repeatable: bool, play_exit_quest: bool) {
         // Java guards the whole of `QuestState.exitQuest` with `_simulated`,
         // registered quest items included.
-        if self.simulated || !self.is_started() {
+        if self.simulated {
+            return;
+        }
+        if !self.is_started() {
+            if play_exit_quest {
+                self.play_sound(quest_sounds::FINISH);
+            }
             return;
         }
         let quest_items: Vec<i32> = self.script.quest_items().to_vec();

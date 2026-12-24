@@ -113,8 +113,10 @@ impl LongTimeEvents {
     }
 }
 
-/// `dd MM yyyy` at midnight UTC, with SMART's day clamp. `None` for anything
-/// else (Java logs `Invalid Date Format`).
+/// `dd MM yyyy` at midnight UTC. `None` for anything else (Java logs
+/// `Invalid Date Format`). `SimpleDateFormat` is lenient: a day or month past
+/// its end rolls over into the next (`31 02` is the 3rd of March, `00 05` the
+/// last of April, month `13` January of the next year) (round 15).
 fn parse_date(s: &str) -> Option<i64> {
     let parts: Vec<&str> = s.trim().split(' ').collect();
     let [d, m, y] = parts.as_slice() else {
@@ -123,18 +125,14 @@ fn parse_date(s: &str) -> Option<i64> {
     if d.len() != 2 || m.len() != 2 || y.len() != 4 {
         return None;
     }
-    let (d, m, y): (i64, i64, i64) = (d.parse().ok()?, m.parse().ok()?, y.parse().ok()?);
-    if !(1..=12).contains(&m) || !(1..=31).contains(&d) {
+    let digits = |v: &str| v.bytes().all(|b| b.is_ascii_digit());
+    if !(digits(d) && digits(m) && digits(y)) {
         return None;
     }
-    let first = commons::util::days_from_civil(y, m, 1);
-    let next = if m == 12 {
-        commons::util::days_from_civil(y + 1, 1, 1)
-    } else {
-        commons::util::days_from_civil(y, m + 1, 1)
-    };
-    let day = first + d.min(next - first) - 1;
-    Some(day * MILLIS_PER_DAY)
+    let (d, m, y): (i64, i64, i64) = (d.parse().ok()?, m.parse().ok()?, y.parse().ok()?);
+    let months = y * 12 + m - 1;
+    let first = commons::util::days_from_civil(months.div_euclid(12), months.rem_euclid(12) + 1, 1);
+    Some((first + d - 1) * MILLIS_PER_DAY)
 }
 
 /// `parseDateRange`, after the length check picked the format: an 11-char
@@ -449,6 +447,10 @@ pub(crate) fn stop_event(world: &mut World, idx: usize) {
 }
 
 /// `destroyItemsOnEnd`: whoever is online loses them all, then the rows go.
+///
+/// J, fixed: Java calls `destroyItemByItemId(…, -1, …, sendMessage = true)`
+/// on every online player, so each one who holds none is told
+/// `INCORRECT_ITEM_COUNT_2`. Only the holders are touched here.
 fn destroy_items_on_end(world: &mut World, idx: usize) {
     let ids = world.long_time_events.events[idx]
         .destroy_items_on_end

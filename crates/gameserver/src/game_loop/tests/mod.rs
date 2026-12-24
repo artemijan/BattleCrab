@@ -318,6 +318,7 @@ mod round14_zones_world_tests;
 mod round15_clan_recruit_pledge_v2_tests;
 mod round15_party_window_rooms_tests;
 mod round15_quest_api_tests;
+mod round15_quest_runtime_instances_tests;
 mod round7_area_scripts_tests;
 mod rune_tests;
 mod sailren_tests;

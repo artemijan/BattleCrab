@@ -240,7 +240,6 @@ need an audit first. V items come first in each group.
 - [ ] **J** Frintezza suicide soldier 18333: Java throws an NPE here; the port's path not reviewed — round5-bosses-a §8.9
 - [ ] **J** Anais CHECK with only summons attacking: Java NPEs; the port returns before spawning the ward but still spends the furnace count — round5-bosses-b §1.2
 - [ ] **J** Lindvior: the ten-minute `clean`/_collapseTask after `lindvior5` not ported; `lindvior4` small-whirlwind deletion replaced by F239's health-mark stages — round5-bosses-b §3.2, §Not reached
-- [ ] **J** Instance doors: Java's DoorData.parseDoor forces baseHpMax = 1 on every instance `<doorlist>` door; the port keeps the template HP — round11-world-data §6.1
 - [ ] **M** Freya's movie group is the instance's players, not Java's 8000 range — round14-npc-dialogs-messages §7.5
 - [ ] **M** Not compared: the baby-pet and Sin Eater scripts; `Doppelganger.onTeleported`, `Cubic.onTeleported` — round14-summons-pets §Left
 
@@ -260,7 +259,6 @@ need an audit first. V items come first in each group.
 - [ ] **M** Not audited: Q747 Defending the Forsaken Plains and Q748 Endless Revenge (only their shared monster ids) — round7-quests-a §Not reached
 - [ ] **M** Not re-read: quest engine helpers (give_item_randomly, start_quest, exit_quest, give_story_quest_reward, NpcLogList refresh after a kill) — round7-quests-a §Not reached
 - [ ] **M** Not re-read: LetterQuest's popup, teleport refusals and abandon handling — round7-quests-b §Not reached
-- [ ] **M** Not compared: QuestState.setCond with the same value (764/765 call setCond(2, true) again at the 900th badge) — round7-quests-b §Not reached
 - [ ] **M** `QuestCtx::in_range_of_npc` measures centre to centre and ignores instances; Java's checkIfInRange adds both collision radii and refuses other instances (only Q455 fixed, in round 9) — round7-quests-b §Not reached
 - [ ] **M** Q61: start-condition check order (level, race, class) not verified against Java's map order — round7-quests-b §Not reached
 - [ ] **M** Q61: the PunishmentManager branch, and whether set_class_id sends everything setPlayerClass + broadcastUserInfo sends, not compared — round7-quests-b §Not reached

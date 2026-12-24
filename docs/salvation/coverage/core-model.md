@@ -461,10 +461,10 @@ folded into one row that names every file. Paths are relative to `model/`.
 
 | Java path | lines | status | port location | audit ref / note |
 |---|---:|---|---|---|
-| `announce/Announcement.java` | 173 | ported, not audited | game_loop/upkeep/announcements.rs |  |
+| `announce/Announcement.java` | 173 | audited | game_loop/upkeep/announcements.rs | parity-audit-2026-12-24-round15-quest-runtime-instances §4 |
 | `announce/AnnouncementType.java` | 62 | n/a |  | plain enum |
-| `announce/AutoAnnouncement.java` | 187 | ported, not audited | game_loop/upkeep/announcements.rs |  |
-| `announce/EventAnnouncement.java` | 112 | ported, not audited | game_loop/events/long_time_event.rs | the event's on-enter message |
+| `announce/AutoAnnouncement.java` | 187 | audited | game_loop/upkeep/announcements.rs | parity-audit-2026-12-24-round15-quest-runtime-instances §4 |
+| `announce/EventAnnouncement.java` | 112 | audited | game_loop/events/long_time_event.rs | the event's on-enter message; parity-audit-2026-12-24-round15-quest-runtime-instances §4 |
 | `announce/IAnnouncement.java` | 45 | n/a |  | interface |
 
 ### `beautyshop`
@@ -789,11 +789,11 @@ folded into one row that names every file. Paths are relative to `model/`.
 
 | Java path | lines | status | port location | audit ref / note |
 |---|---:|---|---|---|
-| `instancezone/Instance.java` | 1381 | partial | game_loop/space/instances.rs | parity-audit-2026-12-22 §C Instances (enter, persistence, countdowns, exits, logout timer, re-entry, eject). Not compared: spawn groups, door control, params, broadcast helpers |
+| `instancezone/Instance.java` | 1381 | audited | game_loop/space/instances.rs, game_loop/quests/ctx_instance.rs | parity-audit-2026-12-22 §C Instances (enter, persistence, countdowns, exits, logout timer, re-entry, eject); parity-audit-2026-12-24-round15-quest-runtime-instances §6 (spawn groups, doors, params, broadcast helpers). Left: spawnGroup returns only this call's NPCs; the ON_INSTANCE_CREATED/DESTROY/STATUS_CHANGE listeners live in each script |
 | `instancezone/InstanceReenterType.java` | 27 | n/a | data/instance_data.rs | plain enum |
 | `instancezone/InstanceRemoveBuffType.java` | 28 | n/a | data/instance_data.rs | plain enum |
 | `instancezone/InstanceTeleportType.java` | 28 | n/a | data/instance_data.rs | plain enum |
-| `instancezone/InstanceTemplate.java` | 811 | partial | data/instance_data.rs | parity-audit-2026-12-22 §C Instances (entry conditions, re-enter). Not compared: buff removal, spawn lists, ejectTime, PvP/summon flags |
+| `instancezone/InstanceTemplate.java` | 811 | audited | data/instance_data.rs | parity-audit-2026-12-22 §C Instances (entry conditions, re-enter); parity-audit-2026-12-24-round15-quest-runtime-instances §7. Left: `<time eject>`, `allowPlayerSummon`, `<rates>`, RANDOM exit and WHITELIST/BLACKLIST buff removal are not read (no dist template has them) |
 
 ### `instancezone/conditions`
 
@@ -1022,15 +1022,15 @@ folded into one row that names every file. Paths are relative to `model/`.
 | Java path | lines | status | port location | audit ref / note |
 |---|---:|---|---|---|
 | `script/Event.java` | 36 | n/a |  | base class / holder / constants |
-| `script/Faction.java` | 70 | ported, not audited | game_loop/character/faction.rs |  |
-| `script/InstanceScript.java` | 305 | ported, not audited | game_loop/quests/ (instance hooks) |  |
-| `script/LongTimeEvent.java` | 614 | ported, not audited | game_loop/events/long_time_event.rs |  |
+| `script/Faction.java` | 70 | audited | game_loop/character/faction.rs | parity-audit-2026-12-24-round15-quest-runtime-instances §3 |
+| `script/InstanceScript.java` | 305 | audited | game_loop/space/instances.rs, game_loop/quests/ctx_instance.rs | parity-audit-2026-12-24-round15-quest-runtime-instances §8 |
+| `script/LongTimeEvent.java` | 614 | audited | game_loop/events/long_time_event.rs | parity-audit-2026-12-24-round15-quest-runtime-instances §5. Left: dates are UTC; a broken config still loads its dates |
 | `script/NpcLogListHolder.java` | 58 | n/a |  | base class / holder / constants |
 | `script/Quest.java` | 6384 | audited | game_loop/quests/ | parity-audit-2026-12-24-round15-quest-api (items, rewards and rates, party helpers, timers, spawns, drops, UI helpers); earlier: startQuest log list, showQuestWindow refusals (parity-audit-2026-12-22 §D/F). Left: no radar marker list; timers keyed (quest, name) per player; `getRandomPartyMember(player)`/`(player, npc)` unshared |
 | `script/QuestCondition.java` | 68 | n/a |  | base class / holder / constants |
-| `script/QuestSound.java` | 182 | ported, not audited | network/server_packets/quest.rs |  |
-| `script/QuestState.java` | 872 | partial | game_loop/quests/ctx.rs | setCond completed-step flags (parity-audit-2026-12-23-round5-quests-b §10364/10365) |
-| `script/QuestTimer.java` | 164 | ported, not audited | game_loop/quests/timers.rs |  |
+| `script/QuestSound.java` | 182 | audited | network/server_packets/quest.rs | parity-audit-2026-12-24-round15-quest-runtime-instances §3 |
+| `script/QuestState.java` | 872 | audited | game_loop/quests/ctx.rs, model/quest.rs | setCond completed-step flags (parity-audit-2026-12-23-round5-quests-b §10364/10365); parity-audit-2026-12-24-round15-quest-runtime-instances §1 |
+| `script/QuestTimer.java` | 164 | audited | game_loop/quests/ctx_npc.rs, game_loop/quests/dispatch.rs | parity-audit-2026-12-24-round15-quest-runtime-instances §2. Left: NPC decay does not cancel a QuestTimer; no player-less or repeating QuestTimer |
 | `script/QuestType.java` | 27 | n/a |  | base class / holder / constants |
 | `script/Script.java` | 32 | n/a |  | base class / holder / constants |
 | `script/State.java` | 84 | n/a |  | base class / holder / constants |
@@ -1041,8 +1041,8 @@ folded into one row that names every file. Paths are relative to `model/`.
 |---|---:|---|---|---|
 | `script/timers/IEventTimerCancel.java` | 31 | n/a |  | interface |
 | `script/timers/IEventTimerEvent.java` | 31 | n/a |  | interface |
-| `script/timers/TimerExecutor.java` | 286 | ported, not audited | game_loop/quests/timers.rs |  |
-| `script/timers/TimerHolder.java` | 195 | ported, not audited | game_loop/quests/timers.rs |  |
+| `script/timers/TimerExecutor.java` | 286 | audited | game_loop/quests/timers.rs | parity-audit-2026-12-24-round15-quest-runtime-instances §2 |
+| `script/timers/TimerHolder.java` | 195 | audited | game_loop/quests/timers.rs | parity-audit-2026-12-24-round15-quest-runtime-instances §2 |
 
 ### `shuttle`
 
@@ -1234,12 +1234,12 @@ folded into one row that names every file. Paths are relative to `model/`.
 
 | Java path | lines | status | port location | audit ref / note |
 |---|---:|---|---|---|
-| `variables/AbstractVariables.java` | 233 | ported, not audited | model/components/player.rs |  |
-| `variables/AccountVariables.java` | 255 | ported, not audited | game_loop/helpers/lookup.rs |  |
-| `variables/ClanVariables.java` | 254 | ported, not audited | model/clan.rs |  |
-| `variables/ItemVariables.java` | 280 | ported, not audited | db/mod.rs |  |
+| `variables/AbstractVariables.java` | 233 | audited | model/components/player.rs | parity-audit-2026-12-24-round15-quest-runtime-instances §9 |
+| `variables/AccountVariables.java` | 255 | audited | game_loop/helpers/lookup.rs | parity-audit-2026-12-24-round15-quest-runtime-instances §9 |
+| `variables/ClanVariables.java` | 254 | audited | model/clan.rs | parity-audit-2026-12-24-round15-quest-runtime-instances §9 |
+| `variables/ItemVariables.java` | 280 | audited | db/mod.rs | parity-audit-2026-12-24-round15-quest-runtime-instances §9 |
 | `variables/NpcVariables.java` | 74 | n/a |  | in-memory key-value map |
-| `variables/PlayerVariables.java` | 291 | ported, not audited | game_loop/character/henna.rs |  |
+| `variables/PlayerVariables.java` | 291 | audited | model/components/player.rs, game_loop/helpers/lookup.rs | parity-audit-2026-12-24-round15-quest-runtime-instances §9 |
 
 ### `zone`
 

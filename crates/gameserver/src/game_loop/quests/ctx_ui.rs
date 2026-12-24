@@ -9,9 +9,9 @@ use crate::network::server_packets;
 impl<'w> QuestCtx<'w> {
     // --- Tutorial window / global-event helpers ----------------------------
 
-    /// `QuestState.isMemoState`.
+    /// `QuestState.isMemoState`: the variable itself, with no STARTED gate.
     pub fn is_memo_state(&self, value: i32) -> bool {
-        self.memo_state() == value
+        self.get_int(quest::MEMO_VAR) == value
     }
 
     /// Another quest's `getMemoState` (with Java's STARTED gate).
