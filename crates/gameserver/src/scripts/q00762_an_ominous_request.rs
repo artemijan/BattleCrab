@@ -5,7 +5,8 @@
 //! after them raises the pay. F176: the start button checks nothing; the
 //! port checks race, level and class group. F196: Java lists the Requiem
 //! Priest twice, so each one killed rolled the drop twice; the port lists it
-//! once.
+//! once. Round 22: the offer after the daily reset checks the start
+//! conditions.
 
 use super::q10751_winds_of_fate_encounters::TOP_CENTER;
 use crate::game_loop::quests::{QuestCtx, QuestScript, QuestType};
@@ -145,6 +146,13 @@ impl QuestScript for Q00762AnOminousRequest {
                 return Some(ctx.already_completed_daily_html());
             }
             ctx.set_state(state::CREATED);
+            // Java offers `01` straight after the reset, past the start
+            // conditions (race, level band, mage group) the dispatcher reads
+            // for every other new quest; the port reads them here too, as
+            // round 7 did for 764.
+            if let Some(html) = self.start_condition_html(ctx) {
+                return Some(html);
+            }
         }
         Some(
             if ctx.is_created() {

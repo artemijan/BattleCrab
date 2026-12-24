@@ -60,7 +60,9 @@ impl QuestScript for Q00140ShadowFoxPart2 {
     }
 
     fn on_event(&self, ctx: &mut QuestCtx, event: &str) -> Option<String> {
-        if !ctx.has_qs() {
+        // J, fixed: Java acts on whichever NPC was last talked to; each page
+        // is its NPC's here.
+        if !ctx.has_qs() || !event.starts_with(&ctx.npc_id.to_string()) {
             return None;
         }
         match event {
@@ -75,9 +77,11 @@ impl QuestScript for Q00140ShadowFoxPart2 {
                 }
                 ctx.start_quest();
             }
-            "30895-07.html" => ctx.set_cond(2, true),
-            "30912-06.html" => ctx.set_var("talk", "1"),
-            "30912-09.html" => {
+            // J, fixed: Java takes these at any step (07 sent a finished hunt
+            // back to the start).
+            "30895-07.html" if ctx.is_cond(1) => ctx.set_cond(2, true),
+            "30912-06.html" if ctx.is_cond(2) => ctx.set_var("talk", "1"),
+            "30912-09.html" if ctx.is_cond(2) && ctx.get_var("talk").is_some() => {
                 ctx.unset("talk");
                 ctx.set_cond(3, true);
             }

@@ -5,7 +5,8 @@
 //! [`nikola_contract`](super::nikola_contract), F175).
 //!
 //! F176: Kusto's start button checks only that the quest is new; the port
-//! also checks the level his page checks.
+//! also checks the level his page checks. Round 22: every page answers at
+//! its own NPC.
 
 use super::{q00184_art_of_persuasion as q184, q00185_nikolas_cooperation as q185};
 use crate::game_loop::quests::{QuestCtx, QuestScript};
@@ -39,7 +40,14 @@ impl QuestScript for Q00183RelicExploration {
     }
 
     fn on_event(&self, ctx: &mut QuestCtx, event: &str) -> Option<String> {
-        if !ctx.has_qs() {
+        // J, fixed: Java acts on whichever NPC was last talked to; each page
+        // is its NPC's here, and the two choices are Nikola's.
+        let own = if event == "Contract" || event == "Consideration" {
+            ctx.npc_id == MAESTRO_NIKOLA
+        } else {
+            event.starts_with(&ctx.npc_id.to_string())
+        };
+        if !ctx.has_qs() || !own {
             return None;
         }
         let memo = ctx.memo_state();

@@ -11,6 +11,9 @@
 //! names a page that does not exist (`warehouse_keeper_romp_q0386_07.htm`),
 //! so the dialog went blank. The port checks the level, ignores board
 //! buttons without a board, and shows the pages the files hold.
+//! Round 22: the kill credit picks among Java's candidates (the killer twice
+//! wherever they stand, party members only in range) instead of weighting
+//! the killer three times and dropping nothing when the pick stood too far.
 
 use crate::game_loop::quests::{QuestCtx, QuestScript};
 use crate::network::server_packets::quest_sounds;
@@ -300,9 +303,31 @@ impl QuestScript for Q00386StolenDignity {
         let Some(&(_, chance)) = MONSTERS.iter().find(|m| m.0 == ctx.npc_id) else {
             return;
         };
-        // Java weighs the killer twice, and once more as a party member in
-        // range.
-        if ctx.retarget_random_party_member(-1, 3) && ctx.roll(1000) < chance {
+        // `getRandomPlayerFromParty`: the killer twice (no range check) when
+        // started, then every started party member, the killer again
+        // included, within `AltPartyRange` (3D) of the monster. A member out
+        // of range is no candidate at all, so never costs the drop.
+        let killer = ctx.player;
+        let range = ctx.world.cfg.character.alt_party_range;
+        let started = |ctx: &mut QuestCtx, oid: i32| {
+            ctx.with_player_quest(oid, QUEST_NAME, |c| c.has_qs() && c.is_started())
+                .unwrap_or(false)
+        };
+        let mut candidates = Vec::new();
+        if started(ctx, killer) {
+            candidates.extend([killer, killer]);
+        }
+        for member in ctx.party_members() {
+            if started(ctx, member) && ctx.in_range_of_npc(member, range, true) {
+                candidates.push(member);
+            }
+        }
+        if candidates.is_empty() {
+            return;
+        }
+        let pick = candidates[ctx.roll(candidates.len() as i32) as usize];
+        ctx.retarget(pick);
+        if ctx.roll(1000) < chance {
             ctx.give_item_randomly(Q_STOLEN_INF_ORE, 1, 0, 1.0, true);
         }
     }

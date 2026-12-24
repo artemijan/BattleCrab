@@ -9,6 +9,7 @@
 //! go-ahead buttons of Hardin, Errickin and Clayton moved it back or ahead
 //! from anywhere. The port takes each button at its own step. F176: the
 //! start button checks nothing; the port checks Hardin's offer (level 50).
+//! Round 22: every page answers at its own NPC.
 
 use crate::game_loop::quests::{QuestCtx, QuestScript};
 use crate::network::server_packets::quest_sounds;
@@ -82,7 +83,9 @@ impl QuestScript for Q00136MoreThanMeetsTheEye {
     }
 
     fn on_event(&self, ctx: &mut QuestCtx, event: &str) -> Option<String> {
-        if !ctx.has_qs() {
+        // J, fixed: Java acts on whichever NPC was last talked to; each page
+        // is its NPC's here.
+        if !ctx.has_qs() || !event.starts_with(&ctx.npc_id.to_string()) {
             return None;
         }
         let cond = if ctx.is_started() { ctx.cond() } else { 0 };

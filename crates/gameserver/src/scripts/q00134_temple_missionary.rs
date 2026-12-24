@@ -7,6 +7,8 @@
 //! F169: a kill credits a random party member on cond 3 but Java gives the
 //! drops to the killer and moves the member's cond by the killer's reports;
 //! here both are the member's.
+//! Round 22: the go-ahead buttons take their own step only, and every page
+//! answers at its own NPC.
 //! F170: Rouke's report button skips the hunt and Glyvka's reward button
 //! pays at any step; here they need the reports handed in.
 
@@ -82,7 +84,9 @@ impl QuestScript for Q00134TempleMissionary {
     }
 
     fn on_event(&self, ctx: &mut QuestCtx, event: &str) -> Option<String> {
-        if !ctx.has_qs() {
+        // Each page is its NPC's: a button sent by hand at the other NPC
+        // does nothing (J, fixed: Java acts on whichever NPC was last talked to).
+        if !ctx.has_qs() || !event.starts_with(&ctx.npc_id.to_string()) {
             return None;
         }
         let talked = ctx.get_var("talk").is_some();
@@ -94,8 +98,10 @@ impl QuestScript for Q00134TempleMissionary {
                 }
                 ctx.start_quest();
             }
-            "30067-06.html" => ctx.set_cond(2, true),
-            "31418-03.html" => ctx.set_cond(3, true),
+            // J, fixed: Java moves these from any step, so a player with the
+            // reports in hand could send the quest back to the start.
+            "30067-06.html" if ctx.is_cond(1) => ctx.set_cond(2, true),
+            "31418-03.html" if ctx.is_cond(2) => ctx.set_cond(3, true),
             "31418-08.html" if ctx.is_cond(4) && talked => {
                 ctx.set_cond(5, true);
                 ctx.give_items(ROUKES_REPORT, 1);

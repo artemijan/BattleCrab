@@ -9,6 +9,8 @@
 //! here both are the member's.
 //! F170: Shegfield's reward button pays at any step; here it needs the three
 //! credentials handed in.
+//! Round 22: Shegfield's and Alex's go-ahead buttons take their own step
+//! only, and every page answers at its own NPC.
 
 use crate::game_loop::quests::{QuestCtx, QuestScript};
 
@@ -74,7 +76,9 @@ impl QuestScript for Q00135TempleExecutor {
     }
 
     fn on_event(&self, ctx: &mut QuestCtx, event: &str) -> Option<String> {
-        if !ctx.has_qs() {
+        // J, fixed: Java acts on whichever NPC was last talked to; each page
+        // is its NPC's here.
+        if !ctx.has_qs() || !event.starts_with(&ctx.npc_id.to_string()) {
             return None;
         }
         match event {
@@ -86,8 +90,10 @@ impl QuestScript for Q00135TempleExecutor {
                 }
                 ctx.start_quest();
             }
-            "30068-04.html" => ctx.set_cond(2, true),
-            "30291-07.html" => {
+            // J, fixed: Java moves both from any step, sending a finished hunt
+            // back to the start.
+            "30068-04.html" if ctx.is_cond(1) => ctx.set_cond(2, true),
+            "30291-07.html" if ctx.is_cond(2) && ctx.get_var("talk").is_some() => {
                 ctx.unset("talk");
                 ctx.set_cond(3, true);
             }

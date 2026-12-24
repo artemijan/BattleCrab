@@ -7,7 +7,9 @@
 //! Ende (33357) spawns nowhere in Salvation's data (see 10353).
 //!
 //! F181: Ende's reward button checks no step, so it paid the experience
-//! right after the start. The port pays at the second step.
+//! right after the start. The port pays at the second step. Round 22: the
+//! first talk after the daily reset offers the quest (Java shows nothing),
+//! and the tenth truthful blood plays the middle sound.
 
 use super::q10353_certification_of_value::TOKEN_OF_INSOLENCE_TOWER;
 use crate::game_loop::quests::{QuestCtx, QuestScript, QuestType};
@@ -104,10 +106,14 @@ impl QuestScript for Q00483IntendedTactic {
             if !ctx.is_now_available() {
                 return Some("33357-03.html".to_string());
             }
-            // Java resets the state and shows the no-quest page; the next
-            // talk offers the quest again.
+            // J, fixed: Java resets the state and `break`s out with the
+            // no-quest page, so the first talk after the reset offered
+            // nothing. The port offers the quest at once, through the start
+            // conditions as the dispatcher reads them for a new quest.
             ctx.set_state(crate::model::quest::state::CREATED);
-            return Some(ctx.no_quest_html());
+            if let Some(html) = self.start_condition_html(ctx) {
+                return Some(html);
+            }
         }
         let page = if ctx.is_created() {
             Some("33357-01.htm")
@@ -131,8 +137,13 @@ impl QuestScript for Q00483IntendedTactic {
         {
             ctx.set_cond(2, true);
         }
-        if ctx.is_cond(2) && BOSSES.contains(&ctx.npc_id) {
-            ctx.give_item_randomly(TRUTHFUL_ONES_BLOOD, 1, 10, 1.0, true);
+        // Java sets cond 2 again on the tenth truthful blood: no new step,
+        // but the quest's middle sound.
+        if ctx.is_cond(2)
+            && BOSSES.contains(&ctx.npc_id)
+            && ctx.give_item_randomly(TRUTHFUL_ONES_BLOOD, 1, 10, 1.0, true)
+        {
+            ctx.set_cond(2, true);
         }
     }
 }

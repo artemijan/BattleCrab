@@ -357,6 +357,7 @@ mod round21_shiftclick_user_actions_tests;
 mod round21_voiced_commands_tests;
 mod round22_quests_b11_balthus_tests;
 mod round22_quests_b12_warp_embryo_tests;
+mod round22_quests_b5_classic_chains_tests;
 mod round22_quests_b6_penny_dailies_tests;
 mod round22_quests_b7_hunters_guild_tests;
 mod round22_quests_b8_seeds_tauti_tests;

@@ -9,7 +9,8 @@
 //! step, so pressing it with the bag full set the quest back; the port
 //! takes it only at Janitt, before the hunt. And Andrei answered a quest in
 //! progress with `31292-04.html`, a page that does not exist, so the dialog
-//! went blank; the reminder page is `31292-04.htm`.
+//! went blank; the reminder page is `31292-04.htm`. Round 22: Andrei's
+//! reward button answers at him only.
 
 use super::q10751_winds_of_fate_encounters::TOP_CENTER;
 use crate::game_loop::quests::{QuestCtx, QuestScript};
@@ -88,7 +89,9 @@ impl QuestScript for Q00763ADauntingTask {
             "33851-03.html" if ctx.npc_id == JANITT && ctx.is_started() && ctx.is_cond(1) => {
                 ctx.set_cond(2, true);
             }
-            "31292-06.html" if ctx.is_started() && ctx.is_cond(3) => {
+            // J, fixed: Java acts on whichever NPC was last talked to; this button
+            // answers at its own NPC only.
+            "31292-06.html" if ctx.npc_id == ANDREI && ctx.is_started() && ctx.is_cond(3) => {
                 if ctx.player_level() >= MIN_LEVEL {
                     ctx.add_exp_and_sp(EXP, SP);
                 }

@@ -7,7 +7,8 @@
 //! F172 (as in 744): Paterson's start button and Eblune's go-ahead button
 //! return no page, so the dialog closes without a word; the port shows the
 //! pages they name. F176: the start button checks nothing; the port checks
-//! Paterson's offer.
+//! Paterson's offer. Round 22: Eblune's and Paterson's buttons answer at
+//! their own NPC.
 
 use super::q10402_nowhere_to_turn::FORSAKEN_PLAINS_MONSTERS;
 use super::q10403_the_guardian_giant::PLATEAU_MONSTERS;
@@ -83,8 +84,12 @@ impl QuestScript for Q00747DefendingTheForsakenPlains {
                 }
                 ctx.start_quest();
             }
-            "evluena_q0747_03.htm" if ctx.is_cond(1) => ctx.set_cond(2, false),
-            "petterzan_q0747_10.htm" if ctx.is_cond(3) => {
+            // J, fixed: Java acts on whichever NPC was last talked to; this button
+            // answers at its own NPC only.
+            "evluena_q0747_03.htm" if ctx.npc_id == EBLUNE && ctx.is_cond(1) => {
+                ctx.set_cond(2, false)
+            }
+            "petterzan_q0747_10.htm" if ctx.npc_id == PATERSON && ctx.is_cond(3) => {
                 if ctx.player_level() < MIN_LEVEL {
                     return Some(ctx.no_quest_level_reward_html());
                 }

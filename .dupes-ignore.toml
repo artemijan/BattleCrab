@@ -3085,3 +3085,7 @@ reason = "quest scripts with a similar shape: each on_event is its own quest's p
 [[ignore]]
 fingerprint = "d23f4ab0e78f0bdd"
 reason = "script helpers with the same shape over different ids or pages"
+
+[[ignore]]
+fingerprint = "01a0f6b909eda953"
+reason = "748 and 763 on_event: two quests' own step tables (different NPCs, pages, rewards), alike in shape only"
