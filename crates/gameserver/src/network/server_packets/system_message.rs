@@ -1196,6 +1196,7 @@ pub mod sm_ids {
     pub const C1_WAS_EXPELLED_FROM_THE_PARTY: i16 = 201;
     pub const YOU_HAVE_BEEN_EXPELLED_FROM_THE_PARTY: i16 = 202;
     pub const THE_PARTY_HAS_DISPERSED: i16 = 203;
+    pub const INCORRECT_NAME_PLEASE_TRY_AGAIN: i16 = 204;
     pub const C1_HAS_OBTAINED_S3_S2: i16 = 299;
     pub const C1_HAS_OBTAINED_S2: i16 = 300;
     pub const THE_PLAYER_DECLINED_TO_JOIN_YOUR_PARTY: i16 = 305;

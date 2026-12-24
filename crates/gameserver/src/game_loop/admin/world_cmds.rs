@@ -22,7 +22,6 @@ use crate::world::World;
 
 /// `Inventory.ADENA_ID` — Java's zone visualiser drops adena as its marker.
 use crate::data::item_data::ADENA_ID;
-use crate::game_loop::clans;
 use crate::game_loop::combat::target;
 use crate::game_loop::space::position;
 
@@ -399,52 +398,6 @@ pub(super) fn admin_multisell(
         list_id,
         inventory_only,
     );
-}
-
-/// `AdminClan`'s `//clan_info` — dump the targeted player's clan (name, leader,
-/// level, member count).
-pub(super) fn admin_clan_info(world: &mut World, client_id: u32, object_id: i32) {
-    let Some(target) = target::current_player(world, object_id) else {
-        send_sm_bare_to_client(world, client_id, server_packets::sm_ids::INVALID_TARGET);
-        return;
-    };
-    let name = player_name_or_empty(world, target);
-    let Some(clan_id) = clans::clan_of(world, target) else {
-        // Java sends THE_TARGET_MUST_BE_A_CLAN_MEMBER; that sysstring id isn't
-        // in the ported table yet, so fall back to INVALID_TARGET.
-        send_sm_bare_to_client(world, client_id, server_packets::sm_ids::INVALID_TARGET);
-        return;
-    };
-    // The clan hall this clan owns, if any (Java `ClanHall.getOwner()` reverse).
-    let clan_hall = world
-        .clan_halls
-        .values()
-        .find(|h| h.owner_id == clan_id)
-        .map(|h| h.name.clone())
-        .unwrap_or_else(|| "No".into());
-    let Some(clan) = world.clans.get(&clan_id) else {
-        return;
-    };
-    let fort = world
-        .forts
-        .get(&crate::game_loop::fort::fort_of(world, clan_id))
-        .map_or_else(|| "No".into(), |f| f.name.clone());
-    // `claninfo.htm` (Java `AdminClan.admin_clan_info`). Castle, reputation and
-    // ally are not filled in: the Java "None"/0 defaults.
-    let r: Vec<(&str, String)> = vec![
-        ("clan_name", clan.name.clone()),
-        ("clan_leader", clan.leader_name().to_string()),
-        ("clan_level", clan.level.to_string()),
-        ("clan_has_castle", "No".into()),
-        ("clan_has_clanhall", clan_hall),
-        ("clan_has_fortress", fort),
-        ("clan_points", "0".into()),
-        ("clan_players_count", clan.members.len().to_string()),
-        ("clan_ally", "Not in ally".into()),
-        ("current_player_objectId", target.to_string()),
-        ("current_player_name", name),
-    ];
-    super::menu::show_admin_html_replace(world, client_id, "claninfo.htm", &r);
 }
 
 /// `AdminGeodata`'s read-only queries: `//geo_pos` / `//geo_spawn_pos` (report

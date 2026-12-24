@@ -1,5 +1,7 @@
 //! `AdminFortSiege` — the fortress pages and their buttons. "List Clans" is
-//! not implemented in Java either.
+//! not implemented in Java either. Java's `Integer.parseInt` on the fort token
+//! throws on a non-number (no page at all); the port shows the fort list, as
+//! for an unknown id (J, fixed).
 
 use crate::game_loop::clans::clan_of_or_zero;
 use crate::game_loop::combat::target;
@@ -27,7 +29,11 @@ pub(super) fn admin_fort_siege(
     let player = target::current_player(world, gm_oid);
     match command {
         "admin_add_fortattacker" => match player {
-            None => helpers::send_sm_bare_to_client(world, client_id, sm_ids::INVALID_TARGET),
+            None => helpers::send_sm_bare_to_client(
+                world,
+                client_id,
+                sm_ids::THAT_IS_AN_INCORRECT_TARGET,
+            ),
             Some(player) => {
                 if fort::register(world, player, fort_id, false) == Registration::Done {
                     helpers::send_sm_to_player(
@@ -49,7 +55,11 @@ pub(super) fn admin_fort_siege(
         "admin_setfort" => {
             let clan = player.map_or(0, |p| clan_of_or_zero(world, p));
             if clan == 0 {
-                helpers::send_sm_bare_to_client(world, client_id, sm_ids::INVALID_TARGET);
+                helpers::send_sm_bare_to_client(
+                    world,
+                    client_id,
+                    sm_ids::THAT_IS_AN_INCORRECT_TARGET,
+                );
             } else {
                 fort::set_owner(world, fort_id, clan, true);
             }
@@ -73,17 +83,18 @@ pub(super) fn admin_fort_siege(
     );
 }
 
-/// `showFortSelectPage`: three to a row.
+/// `showFortSelectPage`: three to a row, Java's row break written after
+/// every third cell (so a multiple of three ends on an empty `<tr>`).
 fn show_forts(world: &mut World, client_id: u32) {
     let mut cells = String::new();
     for (i, fort) in world.forts.values().enumerate() {
-        if i > 0 && i % 3 == 0 {
-            cells.push_str("</tr><tr>");
-        }
         cells.push_str(&format!(
             "<td fixwidth=90><a action=\"bypass -h admin_fortsiege {0}\">{1} id: {0}</a></td>",
             fort.id, fort.name
         ));
+        if (i + 1) % 3 == 0 {
+            cells.push_str("</tr><tr>");
+        }
     }
     super::menu::show_admin_html_replace(world, client_id, "forts.htm", &[("forts", cells)]);
 }

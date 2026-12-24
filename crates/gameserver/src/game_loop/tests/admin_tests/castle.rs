@@ -553,7 +553,8 @@ fn clan_changeleader_swaps_leader() {
             level: 3,
             reputation_score: 0,
             castle_id: 0,
-            members: Vec::new(),
+            // `getClanMember(objectId)`: the new leader must be on the roster.
+            members: vec![clan_member_p(7602), clan_member_p(7603)],
             skills: Default::default(),
             warehouse: Default::default(),
             char_penalty_expiry_time: 0,
@@ -666,14 +667,11 @@ fn seed_clan(world: &mut World, clan_id: i32, leader_id: i32, members: &[i32]) {
     }
 }
 
-/// `AdminPledge` re-shows the Game panel after every branch **except** the one
-/// where `Integer.parseInt` throws past it into `AdminCommandHandler`. Both
-/// halves are asserted together: a bad level prints the exception line and
-/// leaves the panel closed, while a merely out-of-range level prints "Level
-/// incorrect." and still re-opens it. The pair is what keeps a refactor from
-/// quietly collapsing the two exits into one.
+/// Salvation's `AdminPledge` catches a bad `setlevel` number itself: "Level
+/// incorrect.", the usage line and the Game panel, the same as an
+/// out-of-range level.
 #[test]
-fn pledge_setlevel_reopens_the_panel_except_when_the_parse_throws() {
+fn pledge_setlevel_refusals_reopen_the_panel() {
     use model::components::combat::TargetRef;
     let (mut world, ..) = admin_world();
     let mut gm_rx = ingame_player_access(&mut world, 1, 7801, 100);
@@ -682,29 +680,20 @@ fn pledge_setlevel_reopens_the_panel_except_when_the_parse_throws() {
     world.objects.add_components(&7801, TargetRef(Some(7802)));
     drain(&mut gm_rx);
 
-    // Non-numeric level → Java's NumberFormatException path: message, no panel.
-    on_packet(&mut world, 1, build_admin("pledge setlevel abc"));
-    let pkts = drain(&mut gm_rx);
-    assert!(
-        count_system_messages(&pkts) >= 1,
-        "the exception line is printed"
-    );
-    assert!(
-        !has_admin_html(&pkts),
-        "the throw unwinds past showMainPage — no Game panel"
-    );
-
-    // Numeric but out of range → ordinary refusal: message AND the panel.
-    on_packet(&mut world, 1, build_admin("pledge setlevel 99"));
-    let pkts = drain(&mut gm_rx);
-    assert!(
-        count_system_messages(&pkts) >= 1,
-        "\"Level incorrect.\" is printed"
-    );
-    assert!(
-        has_admin_html(&pkts),
-        "an ordinary refusal still re-opens the Game panel"
-    );
+    for cmd in ["pledge setlevel abc", "pledge setlevel 99"] {
+        on_packet(&mut world, 1, build_admin(cmd));
+        let pkts = drain(&mut gm_rx);
+        let texts: Vec<String> = pkts.iter().filter_map(|p| sysmsg_text(p)).collect();
+        assert_eq!(
+            texts,
+            vec![
+                "Level incorrect.".to_string(),
+                "Usage: //pledge <setlevel|rep> <number>".to_string()
+            ],
+            "{cmd}"
+        );
+        assert!(has_admin_html(&pkts), "{cmd}: the Game panel comes back");
+    }
     assert_eq!(
         world.clans.get(&700).unwrap().level,
         3,

@@ -351,6 +351,7 @@ mod round20_events_ceremony_of_chaos_tests;
 mod round20_monsters_servitors_vehicles_tests;
 mod round20_small_area_scripts_tests;
 mod round20_talking_island_folk_tests;
+mod round21_admin_residences_clans_tests;
 mod round7_area_scripts_tests;
 mod rune_tests;
 mod sailren_tests;
