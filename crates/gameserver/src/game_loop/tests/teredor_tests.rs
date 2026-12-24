@@ -27,7 +27,7 @@ const Q459: &str = "Q00459_TheVillainOfTheUndergroundMineTeredor";
 const Q460: &str = "Q00460_PreciousResearchMaterial";
 
 /// The party of seven in front of Filaur, in through his page.
-fn enter(world: &mut World) -> i32 {
+pub(super) fn enter(world: &mut World) -> i32 {
     let filaur = npc_here(world, FILAUR);
     event(world, filaur, SCRIPT, "enterInstance");
     let id = instance_of(world, PLAYER);
@@ -41,7 +41,7 @@ fn enter(world: &mut World) -> i32 {
 }
 
 /// The party comes by, and is seen.
-fn walk_in(world: &mut World, at: (i32, i32, i32)) {
+pub(super) fn walk_in(world: &mut World, at: (i32, i32, i32)) {
     for member in &RAID[..7] {
         let (x, y, z) = at;
         game_loop::combat::death::teleport_player(world, *member, x, y, z);
@@ -52,7 +52,7 @@ fn walk_in(world: &mut World, at: (i32, i32, i32)) {
 }
 
 /// Everything that is dangerous in itself but not what is being tested.
-fn clear(world: &mut World, id: i32, npc: i32) {
+pub(super) fn clear(world: &mut World, id: i32, npc: i32) {
     for oid in alive(world, id, npc) {
         let region = game_loop::space::position::region_cell_of(world, oid).unwrap();
         game_loop::npc::despawn_npc(world, oid, region);

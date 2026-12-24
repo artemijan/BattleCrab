@@ -29,7 +29,7 @@ const ENTRANCE: (i32, i32) = (79_313, 153_617);
 const PLACE: (i32, i32, i32) = (92_771, 161_909, 3494);
 const Q10859: &str = "Q10859_OwnTheEarthAndTheHeavens";
 
-fn superion() -> (World, UnboundedReceiver<bytes::Bytes>, i32) {
+pub(super) fn superion() -> (World, UnboundedReceiver<bytes::Bytes>, i32) {
     let (mut world, rx, _) = raid();
     world.grand_bosses.insert(
         HELIOS,
@@ -67,7 +67,7 @@ fn to_throne(world: &mut World) {
 }
 
 /// Up with Kekropus's help, and ten minutes later before Helios.
-fn begin(world: &mut World, kekropus: i32) -> i32 {
+pub(super) fn begin(world: &mut World, kekropus: i32) -> i32 {
     event(world, kekropus, "Kekropus", "helios");
     appear(world);
     assert_eq!(status(world), 1);
@@ -95,7 +95,7 @@ fn next_form(world: &mut World, boss: i32, next: i32) -> i32 {
 }
 
 /// None of his court does anything on its own.
-fn hold_court(world: &mut World) {
+pub(super) fn hold_court(world: &mut World) {
     for npc in ESCORT.into_iter().chain([MIMILLION, MIMILLUS]) {
         for oid in living(world, npc) {
             let still = crate::model::components::combat::CoreAiDisabled;

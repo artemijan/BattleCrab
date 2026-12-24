@@ -9,6 +9,13 @@
 //! raid past the remnants. A boss killed shortly before his day came back while
 //! the old raid was still there, whose end then threw out the new one. Too many
 //! players were told that they were too few.
+//!
+//! Round 18 compared both scripts again, line by line (J, fixed where noted):
+//! a minion that left the chamber goes back to the boss's place (Java reads
+//! `getSpawn()`, which a minion has none of, so it stayed out); a fled remnant
+//! lands by one of the guards (Java also adds the remnant to its spawn list,
+//! so a later flight could land on another remnant); the boss returns on the
+//! hour of his day (Java keeps the seconds of the kill).
 
 use crate::game_loop::combat::death::teleport_to_town;
 use crate::game_loop::grand_boss;
@@ -377,6 +384,7 @@ impl QuestScript for Necropolis {
                 crate::game_loop::combat::death::player_do_die(ctx.world, attacker, 0);
             }
             if !is_within(ctx.world, npc, lair.chamber) {
+                // J, fixed: Java's minions have no spawn to go back to.
                 let (x, y, z, _) = lair.boss_place;
                 ctx.npc_teleport(npc, (x, y, z));
             }

@@ -1592,8 +1592,11 @@ fn play_song(world: &mut World, instance_id: i32) {
             );
         }
         // Java `for player: frintezza.setTarget(player); frintezza.doCast(5008)`
-        // — the song's matching debuff lands on everyone (the animation above is
-        // the 5007 half). Applied directly, since the cast is one-per-target.
+        // — the song's matching debuff is meant for everyone (the animation
+        // above is the 5007 half). Java's casts come back to back, so the first
+        // occupies him and the rest are refused: only one player is ever sung
+        // to (J, fixed). Each player gets the effect, with his own land roll
+        // (`activateRate` 10 for the two hostile songs), as a cast would.
         let level = n as i32 + 1;
         if let Some(skill) = skills::skill_by_id(world, SONG_EFFECT_SKILL, level) {
             for player in instance_members(world, instance_id) {
