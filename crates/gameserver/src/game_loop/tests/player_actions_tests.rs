@@ -588,7 +588,7 @@ fn the_real_action_data_binds_all_eight_tactical_rows() {
 #[test]
 fn the_instance_zone_action_opens_the_inzone_waiting_window() {
     let (mut world, ..) = test_world();
-    world.data.action_data = ActionData::load_from(DIST);
+    world.data.action_data = ActionData::load_from(DIST).into();
     let mut rx = ingame_player(&mut world, 1, 7004, 0, 0, 0);
     drain(&mut rx);
 
@@ -607,7 +607,7 @@ fn the_instance_zone_action_opens_the_inzone_waiting_window() {
 #[test]
 fn the_teleport_bookmark_action_sends_nothing() {
     let (mut world, ..) = test_world();
-    world.data.action_data = ActionData::load_from(DIST);
+    world.data.action_data = ActionData::load_from(DIST).into();
     assert_eq!(
         world.data.action_data.row(64).map(|r| r.handler.as_str()),
         Some("TeleportBookmark")

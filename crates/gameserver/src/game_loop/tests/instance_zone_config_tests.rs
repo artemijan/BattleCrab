@@ -102,7 +102,8 @@ fn peace_zone_mode_one_exempts_only_siege_participants() {
 #[test]
 fn jail_is_pvp_adds_the_pvp_flag_only_when_set() {
     let (mut world, ..) = test_world();
-    world.data.zone_data = crate::data::zone_data::ZoneData::load_from(crate::data::DIST_GAME);
+    world.data.zone_data =
+        crate::data::zone_data::ZoneData::load_from(crate::data::DIST_GAME).into();
     let _rx = ingame_player(&mut world, 1, 100, 0, 0, 0);
     // A point inside `gm_room.xml`, which is uniformly JailZone.
     let jail = jail_point(&world).expect("the dist ships a jail zone");

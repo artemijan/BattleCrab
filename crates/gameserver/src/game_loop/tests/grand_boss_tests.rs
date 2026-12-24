@@ -279,7 +279,7 @@ fn respawnall_puts_the_grand_bosses_back() {
     // The admin command table, which `combat_test_world` does not load — without
     // it the dispatch answers "command does not exist" and the test would pass
     // by never running anything.
-    world.data.admin = crate::data::AdminData::load_from(crate::data::DIST_GAME);
+    world.data.admin = crate::data::AdminData::load_from(crate::data::DIST_GAME).into();
     crate::game_loop::grand_boss::resolve_at_boot(&mut world);
     assert!(
         boss_alive_in_world(&mut world),

@@ -309,7 +309,7 @@ fn siege_capture_evicts_the_new_attackers_and_rebuilds_the_towers() {
     let (mut world, _db_tx, mut db_rx, _link) = test_world();
     // The eviction lands the player in a town, so the real region table has to
     // be there — an empty one resolves no respawn point and nobody moves.
-    world.data.map_region = crate::data::MapRegionData::load_from(ROOT);
+    world.data.map_region = crate::data::MapRegionData::load_from(ROOT).into();
     world.castles = vec![castle_row(3, "Giran")];
     // Both players stand on the field: Java evicts the attackers *in the zone*.
     insert_siege_zone(&mut world, 3, -1000, 1000, -1000, 1000);
@@ -567,7 +567,7 @@ fn a_capture_moves_only_the_field() {
     use model::siege::SiegeClanType;
     const ROOT: &str = crate::data::DIST_GAME;
     let (mut world, _db_tx, _db_rx, _link) = test_world();
-    world.data.map_region = crate::data::MapRegionData::load_from(ROOT);
+    world.data.map_region = crate::data::MapRegionData::load_from(ROOT).into();
     world.castles = vec![castle_row(3, "Giran")];
     insert_siege_zone(&mut world, 3, -1000, 1000, -1000, 1000);
     let mut old = siege_clan(500, "Defenders", 8002, 3);

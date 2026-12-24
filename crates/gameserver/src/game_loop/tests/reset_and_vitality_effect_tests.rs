@@ -41,7 +41,7 @@ fn the_carriers_parse() {
 fn reset_instance_entry_names_each_instance() {
     let (mut world, ..) = combat_test_world();
     world.data.instance_templates =
-        crate::data::instance_data::InstanceData::load_from(crate::data::DIST_GAME);
+        crate::data::instance_data::InstanceData::load_from(crate::data::DIST_GAME).into();
     let mut rx = ingame_caster(&mut world, CID, PLAYER, 0, 0);
     drain(&mut rx);
     let skill = Skill {

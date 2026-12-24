@@ -722,7 +722,7 @@ const DIST_GAME: &str = crate::data::DIST_GAME;
 #[test]
 fn the_heart_admits_waits_and_spawns_antharas() {
     let (mut world, _db, _l) = gate_world();
-    world.data.zone_data = crate::data::zone_data::ZoneData::load_from(DIST_GAME);
+    world.data.zone_data = crate::data::zone_data::ZoneData::load_from(DIST_GAME).into();
     let mut rx = ingame_caster(&mut world, 1, LEADER, 0, 0);
     let mut rx2 = ingame_caster(&mut world, 2, MEMBER, 10, 0);
     give_stone(&mut world, LEADER);
@@ -1013,7 +1013,7 @@ fn cube_in_lair(world: &World) -> Option<i32> {
 #[test]
 fn killing_antharas_spawns_the_exit_cube_and_clears_minions() {
     let (mut world, _db, _l) = gate_world();
-    world.data.zone_data = crate::data::zone_data::ZoneData::load_from(DIST_GAME);
+    world.data.zone_data = crate::data::zone_data::ZoneData::load_from(DIST_GAME).into();
     register_cube(&mut world, CUBE);
     let _rx = ingame_caster(&mut world, 1, KILLER, LAIR_POINT.0, LAIR_POINT.1);
     add_test_npc(
@@ -1070,7 +1070,7 @@ fn killing_antharas_spawns_the_exit_cube_and_clears_minions() {
 #[test]
 fn the_death_cube_teleports_out_through_the_router() {
     let (mut world, _db, _l) = gate_world();
-    world.data.zone_data = crate::data::zone_data::ZoneData::load_from(DIST_GAME);
+    world.data.zone_data = crate::data::zone_data::ZoneData::load_from(DIST_GAME).into();
     register_cube(&mut world, CUBE);
     let _rx = ingame_caster(&mut world, 1, KILLER, LAIR_POINT.0, LAIR_POINT.1);
     world
@@ -1112,7 +1112,7 @@ fn the_death_cube_teleports_out_through_the_router() {
 #[test]
 fn clear_zone_ousts_players_and_despawns_the_cube_through_the_loop() {
     let (mut world, _db, _l) = gate_world();
-    world.data.zone_data = crate::data::zone_data::ZoneData::load_from(DIST_GAME);
+    world.data.zone_data = crate::data::zone_data::ZoneData::load_from(DIST_GAME).into();
     register_cube(&mut world, CUBE);
     let _rx = ingame_caster(&mut world, 1, KILLER, LAIR_POINT.0, LAIR_POINT.1);
     world
@@ -1372,7 +1372,8 @@ fn the_idle_reset_forgets_the_waves_and_the_threat() {
 #[test]
 fn a_behemoth_killed_in_the_nest_frees_a_slot() {
     let (mut world, _db, _l) = antharas_world();
-    world.data.zone_data = crate::data::zone_data::ZoneData::load_from(crate::data::DIST_GAME);
+    world.data.zone_data =
+        crate::data::zone_data::ZoneData::load_from(crate::data::DIST_GAME).into();
     add_test_npc(&mut world, ANTHARAS_OID, ANTHARAS, "GrandBoss", 85, 0, 0, 0);
     set_state(&mut world, 10, 2);
     let _rx = ingame_caster(&mut world, 1, AP_PLAYER, 0, 0);
@@ -1395,7 +1396,8 @@ fn a_behemoth_killed_in_the_nest_frees_a_slot() {
 #[test]
 fn start_move_walks_and_names_a_hero() {
     let (mut world, _db, _l) = antharas_world();
-    world.data.zone_data = crate::data::zone_data::ZoneData::load_from(crate::data::DIST_GAME);
+    world.data.zone_data =
+        crate::data::zone_data::ZoneData::load_from(crate::data::DIST_GAME).into();
     add_test_npc(
         &mut world,
         ANTHARAS_OID,
@@ -1443,7 +1445,8 @@ fn start_move_walks_and_names_a_hero() {
 #[test]
 fn the_death_camera_follows_antharas() {
     let (mut world, _db, _l) = antharas_world();
-    world.data.zone_data = crate::data::zone_data::ZoneData::load_from(crate::data::DIST_GAME);
+    world.data.zone_data =
+        crate::data::zone_data::ZoneData::load_from(crate::data::DIST_GAME).into();
     add_test_npc(
         &mut world,
         ANTHARAS_OID,

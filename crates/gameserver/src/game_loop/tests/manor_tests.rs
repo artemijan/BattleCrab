@@ -952,7 +952,7 @@ fn sowing_is_gated_on_the_seeds_own_territory() {
     );
 
     // Re-home the zone to Gludio: the same use now flags the mob.
-    world.data.zone_data = crate::data::zone_data::ZoneData::empty();
+    world.data.zone_data = crate::data::zone_data::ZoneData::empty().into();
     insert_tax_zone_for(&mut world, 1);
     items::handle_use_item(&mut world, 1, &use_item_body(seed_oid));
     assert_eq!(

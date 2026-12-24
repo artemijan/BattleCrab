@@ -879,7 +879,7 @@ pub(super) fn admin_reload(world: &mut World, client_id: u32, object_id: i32, ar
             "Configs."
         }
         "access" => {
-            world.data.admin = data::AdminData::load_from(&root);
+            world.data.admin = data::AdminData::load_from(&root).into();
             "Access."
         }
         "npc" => {
@@ -887,11 +887,12 @@ pub(super) fn admin_reload(world: &mut World, client_id: u32, object_id: i32, ar
                 &root,
                 world.cfg.general.custom_npc_data,
                 &world.data.skill_data,
-            );
+            )
+            .into();
             "Npcs."
         }
         "walker" => {
-            world.data.routes = data::RouteData::load_from(&root);
+            world.data.routes = data::RouteData::load_from(&root).into();
             send_message(world, client_id, "All walkers have been reloaded");
             "Walkers."
         }
@@ -905,7 +906,8 @@ pub(super) fn admin_reload(world: &mut World, client_id: u32, object_id: i32, ar
                 &world.data.item_data,
                 world.cfg.general.custom_multisell_load,
                 world.cfg.general.correct_prices,
-            );
+            )
+            .into();
             "Multisells."
         }
         "buylist" => {
@@ -914,16 +916,17 @@ pub(super) fn admin_reload(world: &mut World, client_id: u32, object_id: i32, ar
                 &world.data.item_data,
                 world.cfg.general.custom_buylist_load,
                 world.cfg.general.correct_prices,
-            );
+            )
+            .into();
             "Buylists."
         }
         "teleport" => {
-            world.data.teleporters = data::TeleporterData::load_from(&root);
+            world.data.teleporters = data::TeleporterData::load_from(&root).into();
             "Teleports."
         }
         "skill" => {
             world.data.skill_data =
-                data::SkillData::load_from_with(&root, world.cfg.general.custom_skills_load);
+                data::SkillData::load_from_with(&root, world.cfg.general.custom_skills_load).into();
             "Skills."
         }
         "item" => {
@@ -936,7 +939,7 @@ pub(super) fn admin_reload(world: &mut World, client_id: u32, object_id: i32, ar
                     items.set_enchant_options(old.item_id, old.enchant_options.clone());
                 }
             }
-            world.data.item_data = items;
+            world.data.item_data = items.into();
             world
                 .data
                 .item_data
@@ -944,15 +947,15 @@ pub(super) fn admin_reload(world: &mut World, client_id: u32, object_id: i32, ar
             "Items."
         }
         "cw" => {
-            world.data.cursed_weapons = data::CursedWeaponData::load_from(&root);
+            world.data.cursed_weapons = data::CursedWeaponData::load_from(&root).into();
             "Cursed Weapons."
         }
         "enchant" => {
-            world.data.enchant = data::EnchantData::load_from(&root);
+            world.data.enchant = data::EnchantData::load_from(&root).into();
             "item enchanting data."
         }
         "transform" => {
-            world.data.transforms = data::TransformData::load_from(&root);
+            world.data.transforms = data::TransformData::load_from(&root).into();
             let learnable = world.data.skill_trees.all_learnable_skill_ids();
             world.data.transforms.forget_learnable(&learnable);
             "transform data."
@@ -962,46 +965,50 @@ pub(super) fn admin_reload(world: &mut World, client_id: u32, object_id: i32, ar
                 data::item_crystallization::ItemCrystallizationData::load_from(
                     &root,
                     &world.data.item_data,
-                );
+                )
+                .into();
             "item crystalization data."
         }
         "appearance" => {
             world.data.appearance =
-                data::appearance_data::AppearanceData::load_from(&root, &world.data.item_data);
+                data::appearance_data::AppearanceData::load_from(&root, &world.data.item_data)
+                    .into();
             "appearance item data."
         }
         "sayune" => {
-            world.data.sayune = data::sayune_data::SayuneData::load_from(&root);
+            world.data.sayune = data::sayune_data::SayuneData::load_from(&root).into();
             "Sayune data."
         }
         "sets" => {
-            world.data.armor_sets = data::armor_set_data::ArmorSetData::load_from(&root);
+            world.data.armor_sets = data::armor_set_data::ArmorSetData::load_from(&root).into();
             "Armor sets data."
         }
         "options" => {
-            world.data.options = data::OptionData::load_from(&root);
+            world.data.options = data::OptionData::load_from(&root).into();
             "Options data."
         }
         "fishing" => {
-            world.data.fishing_data = data::FishingData::load_from(&root);
+            world.data.fishing_data = data::FishingData::load_from(&root).into();
             "Fishing data."
         }
         "clanshop" => {
             world.data.clan_shop =
-                data::clan_shop_data::ClanShopData::load_from(&root, &world.data.item_data);
+                data::clan_shop_data::ClanShopData::load_from(&root, &world.data.item_data).into();
             "Clan Shop data."
         }
         "instance" => {
-            world.data.instance_templates = data::instance_data::InstanceData::load_from(&root);
+            world.data.instance_templates =
+                data::instance_data::InstanceData::load_from(&root).into();
             "Instances data."
         }
         "combination" => {
             world.data.combination_items =
-                data::combination_items::CombinationItemsData::load_from(&root);
+                data::combination_items::CombinationItemsData::load_from(&root).into();
             "Combination data."
         }
         "variation" => {
-            world.data.variations = data::VariationData::load_checked(&root, &world.data.options);
+            world.data.variations =
+                data::VariationData::load_checked(&root, &world.data.options).into();
             "Variation data."
         }
         "quest" | "effect" | "handler" => {

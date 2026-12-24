@@ -151,7 +151,7 @@ fn a_smashed_chest_and_an_unlocked_one_do_not_share_a_drop_table() {
     // declares no `<acquire>` at all, so with the dist's own 0 there would be
     // nothing for the gate to withhold.
     world.data.experience =
-        crate::data::ExperienceData::from_table(vec![0, 0, 1000, 2000, 3000, 4000, 5000], 6);
+        crate::data::ExperienceData::from_table(vec![0, 0, 1000, 2000, 3000, 4000, 5000], 6).into();
     let chest = NPC_OID;
     add_test_npc(&mut world, chest, 18265, "Chest", 25, 100, 0, 0);
     {

@@ -1037,7 +1037,8 @@ fn refresh_zone_masks(world: &mut World) {
 /// lists, and the loader validates ingredients/products against item templates).
 fn load_real_multisell_data(world: &mut World, dist_loc: &str) {
     world.data.item_data = dist::items_owned();
-    world.data.multisells = MultisellData::load_from(dist_loc, &world.data.item_data, true, true);
+    world.data.multisells =
+        MultisellData::load_from(dist_loc, &world.data.item_data, true, true).into();
 }
 fn hate_on(world: &World, npc: i32, target: i32) -> f64 {
     world
@@ -1217,29 +1218,30 @@ async fn character_create_inserts_into_real_schema() {
     let (link_tx, _link_rx) = tokio::sync::mpsc::unbounded_channel();
     let data = GameData {
         root: String::new(),
-        experience: crate::data::ExperienceData::empty(),
-        player_templates: crate::data::PlayerTemplateData::from_vec(vec![human_fighter_template()]),
-        skill_trees: crate::data::SkillTreeData::empty(),
-        sell_buff_data: crate::data::sell_buff_data::SellBuffData::default(),
+        experience: crate::data::ExperienceData::empty().into(),
+        player_templates: crate::data::PlayerTemplateData::from_vec(vec![human_fighter_template()])
+            .into(),
+        skill_trees: crate::data::SkillTreeData::empty().into(),
+        sell_buff_data: crate::data::sell_buff_data::SellBuffData::default().into(),
         beauty_shop: Default::default(),
         seed_of_destruction: Default::default(),
-        pledge_skill_trees: crate::data::PledgeSkillTreeData::empty(),
-        stat_bonus: crate::data::StatBonus::empty(),
-        action_data: crate::data::ActionData::empty(),
-        item_data: crate::data::ItemData::empty(),
-        initial_equipment: crate::data::InitialEquipmentData::empty(),
-        initial_shortcuts: crate::data::InitialShortcutData::empty(),
-        skill_data: crate::data::SkillData::empty(),
-        npc_data: crate::data::NpcData::empty(),
-        cubic_data: crate::data::CubicData::empty(),
-        fishing_data: crate::data::FishingData::empty(),
+        pledge_skill_trees: crate::data::PledgeSkillTreeData::empty().into(),
+        stat_bonus: crate::data::StatBonus::empty().into(),
+        action_data: crate::data::ActionData::empty().into(),
+        item_data: crate::data::ItemData::empty().into(),
+        initial_equipment: crate::data::InitialEquipmentData::empty().into(),
+        initial_shortcuts: crate::data::InitialShortcutData::empty().into(),
+        skill_data: crate::data::SkillData::empty().into(),
+        npc_data: crate::data::NpcData::empty().into(),
+        cubic_data: crate::data::CubicData::empty().into(),
+        fishing_data: crate::data::FishingData::empty().into(),
         pet_data: Default::default(),
         npc_ai_skills: Default::default(),
-        spawn_data: crate::data::SpawnData::empty(),
-        hit_condition_bonus: crate::data::HitConditionBonusData::default(),
-        karma: crate::data::KarmaLossData::empty(),
-        enchant_hp_bonus: crate::data::EnchantHpBonusData::empty(),
-        ensoul: crate::data::EnsoulData::empty(),
+        spawn_data: crate::data::SpawnData::empty().into(),
+        hit_condition_bonus: crate::data::HitConditionBonusData::default().into(),
+        karma: crate::data::KarmaLossData::empty().into(),
+        enchant_hp_bonus: crate::data::EnchantHpBonusData::empty().into(),
+        ensoul: crate::data::EnsoulData::empty().into(),
         elemental_items: Default::default(),
         mentor_coins: Default::default(),
         combination_items: Default::default(),
@@ -1248,50 +1250,53 @@ async fn character_create_inserts_into_real_schema() {
         arena_events: Default::default(),
         appearance: Default::default(),
         item_crystallization: Default::default(),
-        clan_levels: crate::data::clan_level_data::ClanLevelData::load_from(crate::data::DIST_GAME),
+        clan_levels: crate::data::clan_level_data::ClanLevelData::load_from(crate::data::DIST_GAME)
+            .into(),
         clan_masteries: Default::default(),
         clan_shop: Default::default(),
         daily_missions: Default::default(),
-        agathions: crate::data::AgathionData::empty(),
-        experience_loss: crate::data::ExperienceLossData::empty(),
-        map_region: crate::data::MapRegionData::empty(),
-        zone_data: crate::data::ZoneData::empty(),
-        door_data: crate::data::DoorData::empty(),
-        static_object_data: crate::data::StaticObjectData::empty(),
+        agathions: crate::data::AgathionData::empty().into(),
+        experience_loss: crate::data::ExperienceLossData::empty().into(),
+        map_region: crate::data::MapRegionData::empty().into(),
+        zone_data: crate::data::ZoneData::empty().into(),
+        door_data: crate::data::DoorData::empty().into(),
+        static_object_data: crate::data::StaticObjectData::empty().into(),
         shuttles: Default::default(),
         fences: Default::default(),
         pet_skills: Default::default(),
-        buy_lists: crate::data::BuyListData::empty(),
-        multisells: MultisellData::empty(),
-        instance_templates: crate::data::instance_data::InstanceData::empty(),
-        item_auctions: crate::data::item_auction_data::ItemAuctionData::empty(),
-        scheme_buffer: crate::data::SchemeBufferData::default(),
-        hennas: crate::data::HennaData::empty(),
-        manor: crate::data::manor_data::ManorData::empty(),
-        recipes: crate::data::RecipeData::empty(),
+        buy_lists: crate::data::BuyListData::empty().into(),
+        multisells: MultisellData::empty().into(),
+        instance_templates: crate::data::instance_data::InstanceData::empty().into(),
+        item_auctions: crate::data::item_auction_data::ItemAuctionData::empty().into(),
+        scheme_buffer: crate::data::SchemeBufferData::default().into(),
+        hennas: crate::data::HennaData::empty().into(),
+        manor: crate::data::manor_data::ManorData::empty().into(),
+        recipes: crate::data::RecipeData::empty().into(),
         routes: Default::default(),
         sayune: Default::default(),
-        categories: crate::data::CategoryData::empty(),
-        class_list: crate::data::class_list_data::ClassListData::load_from(crate::data::DIST_GAME),
-        cursed_weapons: crate::data::CursedWeaponData::empty(),
-        four_sepulchers: crate::data::FourSepulchersData::empty(),
-        siege_towers: rustc_hash::FxHashMap::default(),
-        flame_tower_zones: rustc_hash::FxHashMap::default(),
+        categories: crate::data::CategoryData::empty().into(),
+        class_list: crate::data::class_list_data::ClassListData::load_from(crate::data::DIST_GAME)
+            .into(),
+        cursed_weapons: crate::data::CursedWeaponData::empty().into(),
+        four_sepulchers: crate::data::FourSepulchersData::empty().into(),
+        siege_towers: rustc_hash::FxHashMap::default().into(),
+        flame_tower_zones: rustc_hash::FxHashMap::default().into(),
         siege_settings: Default::default(),
-        siege_schedule: rustc_hash::FxHashMap::default(),
-        residence_restart_points: rustc_hash::FxHashMap::default(),
+        siege_schedule: rustc_hash::FxHashMap::default().into(),
+        residence_restart_points: rustc_hash::FxHashMap::default().into(),
         fort_siege: Default::default(),
-        clan_halls: rustc_hash::FxHashMap::default(),
-        castle_siege_guards: crate::data::castle_siege_guards::CastleSiegeGuards::empty(),
-        residence_functions: crate::data::residence_function_data::ResidenceFunctionData::default(),
-        teleporters: crate::data::TeleporterData::empty(),
-        transforms: crate::data::TransformData::empty(),
-        armor_sets: crate::data::armor_set_data::ArmorSetData::empty(),
-        enchant: crate::data::EnchantData::for_test(),
-        enchant_skill_groups: crate::data::EnchantSkillGroups::empty(),
-        variations: crate::data::VariationData::empty(),
-        options: crate::data::OptionData::empty(),
-        admin: crate::data::AdminData::empty(),
+        clan_halls: rustc_hash::FxHashMap::default().into(),
+        castle_siege_guards: crate::data::castle_siege_guards::CastleSiegeGuards::empty().into(),
+        residence_functions: crate::data::residence_function_data::ResidenceFunctionData::default()
+            .into(),
+        teleporters: crate::data::TeleporterData::empty().into(),
+        transforms: crate::data::TransformData::empty().into(),
+        armor_sets: crate::data::armor_set_data::ArmorSetData::empty().into(),
+        enchant: crate::data::EnchantData::for_test().into(),
+        enchant_skill_groups: crate::data::EnchantSkillGroups::empty().into(),
+        variations: crate::data::VariationData::empty().into(),
+        options: crate::data::OptionData::empty().into(),
+        admin: crate::data::AdminData::empty().into(),
         combat_caps: crate::data::CombatCaps::default(),
         gm: crate::data::GmSettings::default(),
         skill_check: crate::data::SkillCheckSettings::default(),
@@ -1427,7 +1432,7 @@ fn cast_test_world() -> (World, db::CmdRx, UnboundedReceiver<LoginLinkCommand>) 
         ..Default::default()
     };
     let mut data = GameData::for_test();
-    data.player_templates = crate::data::PlayerTemplateData::from_vec(vec![template]);
+    data.player_templates = crate::data::PlayerTemplateData::from_vec(vec![template]).into();
 
     let base = Skill {
         effect_names: Vec::new(),
@@ -2336,7 +2341,8 @@ fn combat_test_world() -> (World, db::CmdRx, UnboundedReceiver<LoginLinkCommand>
             table
         },
         81,
-    );
+    )
+    .into();
     // The caster template lacks the melee-side fields — give it reach, run
     // speed, defence, and level tables past 5 so level-ups stay sane.
     {
@@ -2350,7 +2356,7 @@ fn combat_test_world() -> (World, db::CmdRx, UnboundedReceiver<LoginLinkCommand>
             t.mp_table[lvl] = 50.0;
             t.cp_table[lvl] = 100.0;
         }
-        world.data.player_templates = crate::data::PlayerTemplateData::from_vec(vec![t]);
+        world.data.player_templates = crate::data::PlayerTemplateData::from_vec(vec![t]).into();
     }
     // Adena template so auto-loot stacks it.
     insert_adena_template(&mut world);
@@ -2658,7 +2664,8 @@ fn with_town_at(world: &mut World, loc_id: i32, respawn: (i32, i32, i32)) {
             bbs: 0,
             respawn_points: vec![respawn],
             tiles: vec![(20, 18)], // the tile containing (0,0)
-        }]);
+        }])
+        .into();
 }
 
 /// [`with_town_at`] with the fixture town most tests want.
@@ -2763,7 +2770,7 @@ fn quest_test_world() -> (World, db::CmdRx, UnboundedReceiver<LoginLinkCommand>)
                 t
             })
             .collect();
-        world.data.player_templates = crate::data::PlayerTemplateData::from_vec(all);
+        world.data.player_templates = crate::data::PlayerTemplateData::from_vec(all).into();
     }
     for (item_id, name, is_quest_item, is_stackable) in [
         (702, "Wolf Pelt", true, true),
@@ -3701,7 +3708,7 @@ pub(crate) fn admin_world() -> (
     UnboundedReceiver<LoginLinkCommand>,
 ) {
     let (mut world, db_tx, db_rx, link_rx) = test_world();
-    world.data.admin = crate::data::AdminData::load_from(crate::data::DIST_GAME);
+    world.data.admin = crate::data::AdminData::load_from(crate::data::DIST_GAME).into();
     (world, db_tx, db_rx, link_rx)
 }
 

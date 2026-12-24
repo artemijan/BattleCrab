@@ -90,7 +90,7 @@ fn residence_death_fortune_softens_a_mob_death_but_not_a_pvp_one() {
     // *above* the level threshold — sitting exactly on it makes the delevel
     // clamp zero the loss and the test measure nothing.
     world.data.experience =
-        crate::data::ExperienceData::from_table(vec![0, 0, 1000, 2000, 3000, 103_000], 5);
+        crate::data::ExperienceData::from_table(vec![0, 0, 1000, 2000, 3000, 103_000], 5).into();
     let mob = NPC_OID;
     let killer_player = CASTER + 1;
     add_test_npc(&mut world, mob, 90101, "Monster", 5, 100, 0, 0);

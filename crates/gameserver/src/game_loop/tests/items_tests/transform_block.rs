@@ -22,7 +22,7 @@ const FROG: i32 = 111;
 
 fn setup() -> (World, tokio::sync::mpsc::UnboundedReceiver<bytes::Bytes>) {
     let (mut world, ..) = test_world();
-    world.data.transforms = crate::data::TransformData::load_from(crate::data::DIST_GAME);
+    world.data.transforms = crate::data::TransformData::load_from(crate::data::DIST_GAME).into();
     let mut scroll = ItemTemplate::default();
     scroll.item_id = SCROLL;
     scroll.name = "Scroll".into();

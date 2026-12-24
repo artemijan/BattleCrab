@@ -212,7 +212,7 @@ fn gm_shift_click_on_a_player_opens_character_info() {
 fn gm_shift_click_on_a_summon_opens_summon_info() {
     const PANTHER: i32 = 14799;
     let (mut world, ..) = combat_test_world();
-    world.data.admin = crate::data::AdminData::load_from(crate::data::DIST_GAME);
+    world.data.admin = crate::data::AdminData::load_from(crate::data::DIST_GAME).into();
     world.data.root = crate::data::DIST_GAME.to_string();
     let mut t = crate::data::npc_data::default_template(PANTHER);
     t.type_name = "Servitor".into();

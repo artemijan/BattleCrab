@@ -78,7 +78,7 @@ fn a_non_hero_is_refused_unless_gm() {
     );
     assert!(drain(&mut listener_rx).is_empty(), "nothing broadcast");
 
-    world.data.admin = crate::data::AdminData::load_from(crate::data::DIST_GAME);
+    world.data.admin = crate::data::AdminData::load_from(crate::data::DIST_GAME).into();
     world
         .objects
         .get_component_mut::<Player>(&2001)

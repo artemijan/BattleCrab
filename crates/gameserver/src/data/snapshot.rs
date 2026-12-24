@@ -2,14 +2,17 @@
 //!
 //! The suite runs under nextest, which gives every test its own process (see
 //! the README for why), so the `LazyLock` catalogues in
-//! `game_loop::tests::dist` are shared by exactly one test each: ~170 tests
+//! `data::dist` are shared by exactly one test each: ~170 tests
 //! re-parse the same real XML from scratch. That parse is the single largest
 //! item in the suite — `SkillData` alone is 627 ms of the 1.15 s a full
 //! `GameData::load_from` costs.
 //!
 //! [`cached`] parses once, writes the result to `target/dist-snapshots/` as
 //! postcard, and lets every later process decode it instead: 627 ms → 85 ms for
-//! `SkillData`. Nothing here is compiled into the server — the module is
+//! `SkillData`. `GameData` is cached one catalogue per file (`data::dist`), so
+//! a test decodes only the tables it reads; the staleness rules below apply
+//! to every file alike, since all of them share the one fingerprint. Nothing
+//! here is compiled into the server — the module is
 //! `#[cfg(test)]` and the running game always parses the datapack it was
 //! pointed at.
 //!
@@ -76,15 +79,26 @@ pub(crate) fn cached<T: Serialize + DeserializeOwned>(
     dist_root: &str,
     parse: impl FnOnce() -> T,
 ) -> T {
-    let Some(path) = snapshot_path(name, dist_root) else {
-        return parse();
-    };
-    if let Some(value) = read(&path) {
+    if let Some(value) = load(name, dist_root) {
         return value;
     }
     let value = parse();
-    write(&path, &value);
+    store(name, dist_root, &value);
     value
+}
+
+/// The snapshot of `name` taken from `dist_root`, if a current one decodes.
+/// For a caller whose parse yields more than one catalogue at a time (all of
+/// `GameData`'s), so it can [`store`] them all on the one miss.
+pub(crate) fn load<T: DeserializeOwned>(name: &str, dist_root: &str) -> Option<T> {
+    read(&snapshot_path(name, dist_root)?)
+}
+
+/// Write `value` as the current snapshot of `name` taken from `dist_root`.
+pub(crate) fn store<T: Serialize>(name: &str, dist_root: &str, value: &T) {
+    if let Some(path) = snapshot_path(name, dist_root) {
+        write(&path, value);
+    }
 }
 
 /// `target/dist-snapshots/<name>-<fingerprint>.bin`, or `None` when the

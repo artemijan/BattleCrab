@@ -198,7 +198,7 @@ fn a_weight_band_sends_the_masked_then_the_full_user_info() {
     t.is_stackable = true;
     world.data.item_data.insert_for_test(t);
     world.data.skill_data = dist::skills_owned();
-    world.data.stat_bonus = crate::data::StatBonus::load_from(crate::data::DIST_GAME);
+    world.data.stat_bonus = crate::data::StatBonus::load_from(crate::data::DIST_GAME).into();
     let mut rx = ingame_caster(&mut world, 1, PLAYER, 0, 0);
     let max = crate::game_loop::stats::weight::max_load(&world, PLAYER);
     {

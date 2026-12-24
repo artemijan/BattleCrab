@@ -631,7 +631,7 @@ fn fishing_win_pays_rod_multiplied_xp_and_may_catch_nothing() {
     let (mut world, _db, _l) = quest_test_world();
     let mut rx = shore_angler(&mut world);
     world.data.experience =
-        crate::data::ExperienceData::from_table(vec![0, 0, 1_000_000_000, 2_000_000_000], 3);
+        crate::data::ExperienceData::from_table(vec![0, 0, 1_000_000_000, 2_000_000_000], 3).into();
     angler(&mut world).level = 1;
     let fd = &mut world.data.fishing_data;
     (

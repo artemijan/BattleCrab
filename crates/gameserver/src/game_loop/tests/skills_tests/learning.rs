@@ -16,7 +16,7 @@ fn delevel_filter_on_select_keeps_passive_stats() {
     let (db_tx, _db_rx) = tokio::sync::mpsc::unbounded_channel();
     let mut data = GameData::for_test();
     data.player_templates = dist::player_templates_owned();
-    data.stat_bonus = crate::data::stat_bonus::StatBonus::load_from(DIST);
+    data.stat_bonus = crate::data::stat_bonus::StatBonus::load_from(DIST).into();
     data.item_data = dist::items_owned();
     data.skill_data = dist::skills_owned();
     data.skill_trees = dist::skill_trees_owned();
@@ -78,7 +78,7 @@ fn live_delevel_removes_passive_and_recomputes_stats() {
     let (db_tx, _db_rx) = tokio::sync::mpsc::unbounded_channel();
     let mut data = GameData::for_test();
     data.player_templates = dist::player_templates_owned();
-    data.stat_bonus = crate::data::stat_bonus::StatBonus::load_from(DIST);
+    data.stat_bonus = crate::data::stat_bonus::StatBonus::load_from(DIST).into();
     data.item_data = dist::items_owned();
     data.skill_data = dist::skills_owned();
     data.skill_trees = dist::skill_trees_owned();
@@ -155,7 +155,7 @@ fn auto_learn_grants_all_reachable_class_skills() {
     let mk_data = || {
         let mut data = GameData::for_test();
         data.player_templates =
-            crate::data::PlayerTemplateData::from_vec(vec![human_fighter_template()]);
+            crate::data::PlayerTemplateData::from_vec(vec![human_fighter_template()]).into();
         // Class 0: a level-1 autoGet skill + a non-autoGet class skill (id 91,
         // levels 1@getLevel5 and 2@getLevel10).
         data.skill_trees.insert_for_test(
@@ -228,7 +228,7 @@ fn auto_learn_notice_counts_new_skills_only() {
 
     let mut data = GameData::for_test();
     data.player_templates =
-        crate::data::PlayerTemplateData::from_vec(vec![human_fighter_template()]);
+        crate::data::PlayerTemplateData::from_vec(vec![human_fighter_template()]).into();
     data.skill_trees.insert_for_test(
         0,
         SkillLearn {
@@ -289,7 +289,7 @@ fn login_notice_counts_new_skills_only() {
     let enter = |known: Vec<(i32, i32, i32)>| {
         let mut data = GameData::for_test();
         data.player_templates =
-            crate::data::PlayerTemplateData::from_vec(vec![human_fighter_template()]);
+            crate::data::PlayerTemplateData::from_vec(vec![human_fighter_template()]).into();
         data.skill_trees.insert_for_test(
             0,
             SkillLearn {
@@ -398,7 +398,7 @@ fn delevel_downgrades_then_removes_skills() {
     let mk_data = || {
         let mut data = GameData::for_test();
         data.player_templates =
-            crate::data::PlayerTemplateData::from_vec(vec![human_fighter_template()]);
+            crate::data::PlayerTemplateData::from_vec(vec![human_fighter_template()]).into();
         // Skill 91: level 1 @ getLevel 20, level 2 @ getLevel 40.
         data.skill_trees
             .insert_for_test(0, skill_learn(91, 1, "S1", 20, 100));

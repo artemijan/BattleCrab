@@ -99,7 +99,8 @@ pub(super) fn mob_world(
 /// The index is normally built once at `GameData::load_from`; tests register
 /// templates afterwards, so rebuild it explicitly.
 fn rebuild_ai_index(world: &mut World) {
-    world.data.npc_ai_skills = NpcAiSkillIndex::build(&world.data.npc_data, &world.data.skill_data);
+    world.data.npc_ai_skills =
+        NpcAiSkillIndex::build(&world.data.npc_data, &world.data.skill_data).into();
 }
 
 /// Put the mob in range and make it hate the player, so `think_attack` runs

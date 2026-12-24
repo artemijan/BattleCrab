@@ -618,7 +618,7 @@ const IN_GLUDIO_CASTLE: (i32, i32, i32) = (-17680, 109519, -2656);
 fn town_gatekeeper_is_not_on_castle_ground() {
     let (mut world, mut rx) = teleporter_world(0);
     world.data.root = TELE_DIST.to_string();
-    world.data.zone_data = crate::data::zone_data::ZoneData::load_from(TELE_DIST);
+    world.data.zone_data = crate::data::zone_data::ZoneData::load_from(TELE_DIST).into();
 
     let roxxy = NPC_OID + 50;
     add_test_npc(

@@ -122,7 +122,8 @@ fn a_refused_ticket_clicked_again_validates_its_place() {
     let field = (116_400, 145_600, -2_564);
     let (mut world, ..) = admin_world();
     world.data.item_data = dist::items_owned();
-    world.data.zone_data = crate::data::zone_data::ZoneData::load_from(crate::data::DIST_GAME);
+    world.data.zone_data =
+        crate::data::zone_data::ZoneData::load_from(crate::data::DIST_GAME).into();
     world.data.castle_siege_guards.insert_for_test(57, 3);
     world.id_pool = 0x4000_0000..0x4000_0100;
     let mut rx = ingame_player_access(&mut world, 1, OID, 0);

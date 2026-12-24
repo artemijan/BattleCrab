@@ -36,7 +36,7 @@ fn dist_shop_world(npc_id: i32) -> (World, db::CmdRx, UnboundedReceiver<bytes::B
     let items = dist::items_owned();
     let lists = BuyListData::load_from(crate::data::DIST_GAME, &items, true, true);
     world.data.item_data = items;
-    world.data.buy_lists = lists;
+    world.data.buy_lists = lists.into();
     add_test_npc(&mut world, NPC_OID, npc_id, "Merchant", 5, 100, 0, 0);
     let mut rx = ingame_player(&mut world, 1, 3001, 0, 0, 0);
     inventory::add_inventory_item(&mut world, 3001, 57, 10_000_000);

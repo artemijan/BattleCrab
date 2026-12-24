@@ -659,7 +659,8 @@ fn the_death_window_offers_the_siege_restart_buttons() {
     const POS: (i32, i32, i32) = (-17964, 110730, -1000);
 
     let (mut world, _tx, _db, _l) = test_world();
-    world.data.zone_data = crate::data::zone_data::ZoneData::load_from(crate::data::DIST_GAME);
+    world.data.zone_data =
+        crate::data::zone_data::ZoneData::load_from(crate::data::DIST_GAME).into();
     let (x, y, z) = POS;
     let _d = ingame_player(&mut world, 1, DEF, x, y, z);
     let _a = ingame_player(&mut world, 2, ATK, x, y, z);
@@ -985,7 +986,8 @@ fn falling_in_a_siege_brings_battleground_death_syndrome() {
     const ONLOOKER: i32 = 8852;
     const POS: (i32, i32, i32) = (-17964, 110730, -1000);
     let (mut world, _tx, _db, _l) = test_world();
-    world.data.zone_data = crate::data::zone_data::ZoneData::load_from(crate::data::DIST_GAME);
+    world.data.zone_data =
+        crate::data::zone_data::ZoneData::load_from(crate::data::DIST_GAME).into();
     world.data.skill_data = crate::data::dist::skills_owned();
     for (client, oid) in [(1, FIGHTER), (2, ONLOOKER)] {
         let _rx = ingame_player(&mut world, client, oid, POS.0, POS.1, POS.2);

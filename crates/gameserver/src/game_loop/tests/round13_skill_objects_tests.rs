@@ -157,10 +157,11 @@ fn a_cubic_ignores_its_max_count() {
 #[test]
 fn a_cubic_goes_at_its_duration_not_a_delay_later() {
     let (mut world, _rx) = cubic_world(0);
-    world.data.cubic_data.insert_for_test(CubicTemplate {
+    let template = CubicTemplate {
         duration: 15,
         ..world.data.cubic_data.get(CUBIC_ID, 1).unwrap().clone()
-    });
+    };
+    world.data.cubic_data.insert_for_test(template);
     summon_cubic(&mut world, OWNER, OWNER, CUBIC_ID, 1);
     // Actions at 0 s and 10 s; the next would be 20 s, past the 15 s life.
     for _ in 0..15 {
@@ -357,7 +358,7 @@ fn a_symbol_totem_answers_a_click_with_action_failed() {
 
 fn transform_world() -> World {
     let (mut world, ..) = combat_test_world();
-    world.data.transforms = crate::data::TransformData::load_from(crate::data::DIST_GAME);
+    world.data.transforms = crate::data::TransformData::load_from(crate::data::DIST_GAME).into();
     world.data.skill_trees = dist::skill_trees_owned();
     let _rx = ingame_caster(&mut world, CID, OWNER, 0, 0);
     world

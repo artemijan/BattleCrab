@@ -11,7 +11,8 @@ fn world_with_dist() -> (World, UnboundedReceiver<bytes::Bytes>) {
     let (mut world, ..) = test_world();
     world.data.item_data = dist::items_owned();
     world.data.skill_data = dist::skills_owned();
-    world.data.options = crate::data::option_data::OptionData::load_from(crate::data::DIST_GAME);
+    world.data.options =
+        crate::data::option_data::OptionData::load_from(crate::data::DIST_GAME).into();
     crate::data::enchant_item_options::attach(
         crate::data::DIST_GAME,
         &mut world.data.item_data,

@@ -122,7 +122,7 @@ fn kill_name_with_a_bad_radius_is_refused() {
 #[test]
 fn set_level_needs_a_target_and_reports_exp() {
     let (mut world, mut gm, _pl) = gm_and_player();
-    world.data.experience = crate::data::ExperienceData::load_from(crate::data::DIST_GAME);
+    world.data.experience = crate::data::ExperienceData::load_from(crate::data::DIST_GAME).into();
     gm_cmd(&mut world, "set_level 20");
     assert!(has_system_message(
         &drain(&mut gm),

@@ -36,7 +36,8 @@ fn attr_world() -> (World, UnboundedReceiver<bytes::Bytes>) {
         crate::data::elemental_attribute_data::ElementalAttributeData::load_from(
             crate::data::DIST_GAME,
             &world.data.item_data,
-        );
+        )
+        .into();
     world.id_pool = 0x4300_0000..0x4300_0100;
     let rx = ingame_player(&mut world, CID, PLAYER, 0, 0, 0);
     (world, rx)

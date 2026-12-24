@@ -348,7 +348,7 @@ fn fullfood_fills_a_pet_and_refuses_a_servitor() {
     // and `is_gm` resolves the level through `AdminData` — which the synthetic
     // test world loads *empty*, so the real table is needed for level 70 to
     // mean anything.
-    world.data.admin = crate::data::AdminData::load_from(DIST);
+    world.data.admin = crate::data::AdminData::load_from(DIST).into();
     world
         .objects
         .get_component_mut::<Player>(&OWNER)

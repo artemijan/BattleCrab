@@ -21,7 +21,7 @@ fn moderation_world() -> (
     UnboundedReceiver<bytes::Bytes>,
 ) {
     let (mut world, ..) = test_world();
-    world.data.admin = crate::data::AdminData::load_from(crate::data::DIST_GAME);
+    world.data.admin = crate::data::AdminData::load_from(crate::data::DIST_GAME).into();
     world.cfg.custom_npc.chat_admin = true;
     let mut m = ingame_player_access(&mut world, 1, MOD, 30);
     let mut t = ingame_player(&mut world, 2, TARGET, 0, 0, 0);

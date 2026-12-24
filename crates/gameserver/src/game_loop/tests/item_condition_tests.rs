@@ -197,7 +197,7 @@ fn a_clan_leader_passes_any_pledge_class_and_minus_one_means_leaders_only() {
 #[test]
 fn the_gm_exemption_is_switched_off_by_gm_item_restriction() {
     let (mut world, _rx, _db) = world_with_gated_item(Cond::Race(vec![Race::Kamael]), 1518);
-    world.data.admin = crate::data::AdminData::load_from(crate::data::DIST_GAME);
+    world.data.admin = crate::data::AdminData::load_from(crate::data::DIST_GAME).into();
     set_player(&mut world, |p| p.access_level = 100);
     // The shipped `General.ini` sets `GMItemRestriction = True`; the test
     // world builds a default config, so the dist value is set here rather

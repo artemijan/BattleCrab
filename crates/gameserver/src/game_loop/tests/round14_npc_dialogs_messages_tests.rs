@@ -138,7 +138,7 @@ fn lower_case_link_bypass_keeps_its_npc() {
 #[test]
 fn come_here_calls_the_targeted_npc_over() {
     let (mut world, ..) = quest_test_world();
-    world.data.admin = crate::data::AdminData::load_from(crate::data::DIST_GAME);
+    world.data.admin = crate::data::AdminData::load_from(crate::data::DIST_GAME).into();
     register_npc_kind(&mut world, 30001, "Merchant");
     let _rx = ingame_player(&mut world, CID, PLAYER, SPOT.0, SPOT.1, SPOT.2);
     let npc = game_loop::npc::spawn_npc_at(&mut world, 30001, SPOT.0 + 600, SPOT.1, SPOT.2, 0)

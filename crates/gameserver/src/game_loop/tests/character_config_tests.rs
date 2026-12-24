@@ -1029,7 +1029,7 @@ fn fame_is_clamped_to_max_personal_fame_points() {
 /// property of that table meeting `MaximumPlayerLevel`.
 fn capped_world() -> (World, db::CmdRx, UnboundedReceiver<LoginLinkCommand>) {
     let (mut world, db, l) = combat_test_world();
-    world.data.experience = crate::data::ExperienceData::load_from(crate::data::DIST_GAME);
+    world.data.experience = crate::data::ExperienceData::load_from(crate::data::DIST_GAME).into();
     (world, db, l)
 }
 

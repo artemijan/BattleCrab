@@ -1152,7 +1152,7 @@ fn a_restricted_multisell_opens_without_its_npc_only_for_a_gm() {
 
     let (mut world, ..) = test_world();
     load_real_multisell_data(&mut world, DIST);
-    world.data.admin = crate::data::AdminData::load_from(crate::data::DIST_GAME);
+    world.data.admin = crate::data::AdminData::load_from(crate::data::DIST_GAME).into();
     let _rx = ingame_player(&mut world, 1, PLAYER, 0, 0, 0);
 
     multisell::separate_and_send(&mut world, 1, PLAYER, None, LIST, false);

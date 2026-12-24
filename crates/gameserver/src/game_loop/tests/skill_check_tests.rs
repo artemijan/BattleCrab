@@ -127,7 +127,7 @@ fn skill_check_gm_false_exempts_a_gm_and_true_checks_them() {
         });
         // `test_world`'s access table is empty, so nothing is a GM; load the
         // real one, where 100 is.
-        world.data.admin = crate::data::AdminData::load_from(crate::data::DIST_GAME);
+        world.data.admin = crate::data::AdminData::load_from(crate::data::DIST_GAME).into();
         let mut chr = char_with_skills(4104, &[(ILLEGAL_SKILL, 1, 0)]);
         chr.access_level = 100;
         let bundle = crate::model::Player::from_char(&world.data, &chr);

@@ -37,7 +37,7 @@ fn all_fifty_seven_clan_halls_load() {
 #[test]
 fn ownership_overlays_at_boot() {
     let (mut world, _db, _l) = combat_test_world();
-    world.data.clan_halls = load_clan_halls(DIST);
+    world.data.clan_halls = load_clan_halls(DIST).into();
     assert!(world.clan_halls.is_empty(), "nothing until the rows arrive");
 
     handle_db_event(
@@ -64,7 +64,7 @@ fn ownership_overlays_at_boot() {
 #[test]
 fn a_clan_can_be_found_by_the_hall_it_owns() {
     let (mut world, _db, _l) = combat_test_world();
-    world.data.clan_halls = load_clan_halls(DIST);
+    world.data.clan_halls = load_clan_halls(DIST).into();
     handle_db_event(
         &mut world,
         DbEvent::ClanHallsLoaded {
@@ -659,7 +659,7 @@ fn function_world() -> (World, db::CmdRx) {
     let (mut world, db, _l) = combat_test_world();
     world.id_pool = 0x3200_0000..0x3200_1000;
     world.clan_halls = load_clan_halls(DIST);
-    world.data.residence_functions = ResidenceFunctionData::load_from(DIST);
+    world.data.residence_functions = ResidenceFunctionData::load_from(DIST).into();
     (world, db)
 }
 
@@ -831,7 +831,7 @@ fn a_point_inside_a_hall_resolves_to_its_id() {
 #[test]
 fn banish_ejects_outsiders_but_not_members() {
     let (mut world, _db, _l) = combat_test_world();
-    world.data.zone_data = ZoneData::load_from(DIST);
+    world.data.zone_data = ZoneData::load_from(DIST).into();
     world.clan_halls = load_clan_halls(DIST);
     world.clan_halls.get_mut(&23).unwrap().owner_id = 100;
     let inside = (-14943, 125584, -3000);
@@ -874,9 +874,9 @@ use crate::game_loop::stats::regen::clan_hall_regen_mult;
 
 fn regen_world_with_hall(owner_clan: i32) -> World {
     let (mut world, _db, _l) = combat_test_world();
-    world.data.zone_data = ZoneData::load_from(DIST);
+    world.data.zone_data = ZoneData::load_from(DIST).into();
     world.clan_halls = load_clan_halls(DIST);
-    world.data.residence_functions = ResidenceFunctionData::load_from(DIST);
+    world.data.residence_functions = ResidenceFunctionData::load_from(DIST).into();
     world.clan_halls.get_mut(&23).unwrap().owner_id = owner_clan;
     world
 }
@@ -961,7 +961,7 @@ fn the_teleport_function_and_lists_load() {
 #[test]
 fn a_hall_teleport_moves_the_player() {
     let (mut world, _db, _l) = combat_test_world();
-    world.data.teleporters = crate::data::teleporter_data::TeleporterData::load_from(DIST);
+    world.data.teleporters = crate::data::teleporter_data::TeleporterData::load_from(DIST).into();
     let npc = NPC_OID + 300;
     add_test_npc(&mut world, npc, 35447, "Folk", 70, 100, 100, 0); // Korgen
     let player = 8600;
@@ -1167,7 +1167,7 @@ fn a_manager_serves_its_item_buylist() {
 fn respawn_at_hall(restore_level: i32, exp: i64, lost: i64) -> (i64, i64, (i32, i32, i32)) {
     let (mut world, _db, _l) = combat_test_world();
     world.clan_halls = load_clan_halls(DIST);
-    world.data.residence_functions = ResidenceFunctionData::load_from(DIST);
+    world.data.residence_functions = ResidenceFunctionData::load_from(DIST).into();
     world.clan_halls.get_mut(&ONYX).unwrap().owner_id = 42;
     if restore_level > 0 {
         let exp_func = world

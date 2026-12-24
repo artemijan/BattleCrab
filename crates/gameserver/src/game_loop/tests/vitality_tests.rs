@@ -25,7 +25,8 @@ fn vitality_world() -> (
             0, 0, 1000, 5000, 20_000, 100_000, 500_000, 2_000_000, 10_000_000,
         ],
         8,
-    );
+    )
+    .into();
     world.cfg.character.enable_vitality = true;
     world.cfg.rates.rate_vitality_exp_multiplier = 2.0;
     world.cfg.rates.rate_vitality_gain = 1.0;

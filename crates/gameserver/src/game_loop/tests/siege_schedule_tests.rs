@@ -366,7 +366,7 @@ fn a_participant_standing_in_the_siege_zone_earns_fame_until_they_leave() {
 
     let build_at = |level: i32, class_id: i32| {
         let (mut world, _db, _l) = combat_test_world();
-        world.data.zone_data = crate::data::zone_data::ZoneData::load_from(DIST);
+        world.data.zone_data = crate::data::zone_data::ZoneData::load_from(DIST).into();
         world.cfg.character.castle_zone_fame_task_frequency = 300;
         world.cfg.character.castle_zone_fame_acquire_points = 125;
         // `Player.setFame` clamps to `[0, MaxPersonalFamePoints]`, and this

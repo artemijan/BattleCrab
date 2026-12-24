@@ -1810,7 +1810,8 @@ fn hero_skills_do_not_come_back_from_the_subclass_bank() {
         let base = world.data.player_templates.get(0).unwrap().clone();
         let mut sub = base.clone();
         sub.class_id = 3;
-        world.data.player_templates = crate::data::PlayerTemplateData::from_vec(vec![base, sub]);
+        world.data.player_templates =
+            crate::data::PlayerTemplateData::from_vec(vec![base, sub]).into();
         world
             .data
             .skill_trees

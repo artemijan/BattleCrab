@@ -67,7 +67,7 @@ fn the_damage_cap_limits_a_hit_unless_a_gm_struck_it() {
     hit(&mut world, ATTACKER, VICTIM, 40.0);
     assert_eq!(before - hp_cp(&world, VICTIM), 30.0, "capped on the player");
 
-    world.data.admin = crate::data::AdminData::load_from(crate::data::DIST_GAME);
+    world.data.admin = crate::data::AdminData::load_from(crate::data::DIST_GAME).into();
     world
         .objects
         .get_component_mut::<Player>(&ATTACKER)

@@ -340,7 +340,8 @@ fn a_mission_claim_holds_the_reward_lock_for_300_ms() {
 fn a_town_gatekeeper_is_busy_while_its_nearest_castle_is_besieged() {
     let (mut world, mut rx) = teleporter_world(20_000);
     world.data.root = crate::data::DIST_GAME.to_string();
-    world.data.zone_data = crate::data::zone_data::ZoneData::load_from(crate::data::DIST_GAME);
+    world.data.zone_data =
+        crate::data::zone_data::ZoneData::load_from(crate::data::DIST_GAME).into();
     world.cfg.character.teleport_while_siege_in_progress = false;
     world
         .objects

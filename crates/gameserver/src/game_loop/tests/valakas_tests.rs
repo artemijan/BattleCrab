@@ -15,7 +15,7 @@ const IN_LAIR: (i32, i32, i32) = (212_852, -114_842, -1_632);
 pub(super) fn valakas_world() -> (World, db::CmdRx, UnboundedReceiver<LoginLinkCommand>) {
     let (mut world, db, l) = combat_test_world();
     // The real zone data — the whole mechanic is "is the attacker inside it".
-    world.data.zone_data = crate::data::zone_data::ZoneData::load_from(DIST);
+    world.data.zone_data = crate::data::zone_data::ZoneData::load_from(DIST).into();
     register_npc_hp(&mut world, VALAKAS, "GrandBoss", 85, 1_000_000.0);
     world.grand_bosses.insert(
         VALAKAS,

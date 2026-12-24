@@ -28,7 +28,8 @@ pub(super) struct Fixture {
 
 pub(super) fn fixture() -> Fixture {
     let (mut world, db, _) = combat_test_world();
-    world.data.zone_data = crate::data::zone_data::ZoneData::load_from(crate::data::DIST_GAME);
+    world.data.zone_data =
+        crate::data::zone_data::ZoneData::load_from(crate::data::DIST_GAME).into();
     for id in [DOCKS[NORTH].npc_id, 32557, 32627] {
         let t = dist::npcs().get(id).unwrap().clone();
         world.data.npc_data.insert_for_test(t);

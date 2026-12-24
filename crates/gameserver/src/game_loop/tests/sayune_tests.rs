@@ -47,7 +47,7 @@ fn sayune_zone(map_id: i32) -> Zone {
 /// `class_id` standing well outside it.
 fn sayune_world(map_id: i32, class_id: i32) -> (World, UnboundedReceiver<bytes::Bytes>) {
     let (mut world, ..) = test_world();
-    world.data.sayune = SayuneData::load_from(crate::data::DIST_GAME);
+    world.data.sayune = SayuneData::load_from(crate::data::DIST_GAME).into();
     world.data.zone_data.insert(sayune_zone(map_id));
     world
         .data

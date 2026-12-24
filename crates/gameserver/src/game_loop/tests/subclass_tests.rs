@@ -18,7 +18,7 @@ fn sub_world() -> (World, db::CmdRx, UnboundedReceiver<LoginLinkCommand>) {
         t.class_id = id;
         all.push(t);
     }
-    world.data.player_templates = crate::data::PlayerTemplateData::from_vec(all);
+    world.data.player_templates = crate::data::PlayerTemplateData::from_vec(all).into();
     (world, db, l)
 }
 

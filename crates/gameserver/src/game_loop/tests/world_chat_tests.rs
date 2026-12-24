@@ -217,7 +217,7 @@ fn jail_silences_world_chat_unless_gm() {
     assert!(drain(&mut listener_rx).is_empty());
 
     // `!activeChar.isGM()` — access level 100 is a GM on this dist.
-    world.data.admin = crate::data::AdminData::load_from(crate::data::DIST_GAME);
+    world.data.admin = crate::data::AdminData::load_from(crate::data::DIST_GAME).into();
     world
         .objects
         .get_component_mut::<Player>(&2001)

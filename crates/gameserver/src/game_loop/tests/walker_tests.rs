@@ -49,7 +49,7 @@ fn walker_world(
     let mut routes = RouteData::default();
     routes.routes.push(route(style, repeat));
     routes.attach_for_test(WALKER_ID, (0, 0, 0), 0);
-    world.data.routes = routes;
+    world.data.routes = routes.into();
     (world, db, l)
 }
 
