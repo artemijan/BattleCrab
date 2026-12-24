@@ -37,7 +37,7 @@
 //! combined, the intersection is **empty**. Nothing the filter drops could have
 //! been earned. Re-check that before adding a set skill to a tree.
 
-use std::collections::{HashMap, HashSet};
+use rustc_hash::{FxHashMap, FxHashSet};
 
 use quick_xml::Reader;
 use quick_xml::events::Event;
@@ -131,12 +131,12 @@ impl std::ops::AddAssign for ArmorSetStats {
 
 #[derive(Debug, Default, Clone, serde::Serialize, serde::Deserialize)]
 pub struct ArmorSetData {
-    by_id: HashMap<i32, ArmorSet>,
+    by_id: FxHashMap<i32, ArmorSet>,
     /// item id → the sets that item belongs to, required **or** optional
     /// (Java's `_itemSets`, built from `Stream.concat` of both lists).
-    by_item: HashMap<i32, Vec<i32>>,
+    by_item: FxHashMap<i32, Vec<i32>>,
     /// Every skill id any set can grant — the persistence filter.
-    skill_ids: HashSet<i32>,
+    skill_ids: FxHashSet<i32>,
 }
 
 impl ArmorSetData {
@@ -145,7 +145,7 @@ impl ArmorSetData {
     }
 
     pub fn load_from(file_path: &str) -> Self {
-        let mut by_id: HashMap<i32, ArmorSet> = HashMap::new();
+        let mut by_id: FxHashMap<i32, ArmorSet> = FxHashMap::default();
         {
             // Sorted by `xml_files_in`: Java's `putIfAbsent` makes the *first*
             // file to claim an id win, so readdir order must not decide it.
@@ -159,8 +159,8 @@ impl ArmorSetData {
                 }
             }
         }
-        let mut by_item: HashMap<i32, Vec<i32>> = HashMap::new();
-        let mut skill_ids = HashSet::new();
+        let mut by_item: FxHashMap<i32, Vec<i32>> = FxHashMap::default();
+        let mut skill_ids = FxHashSet::default();
         for set in by_id.values() {
             for &item in set.required_items.iter().chain(set.optional_items.iter()) {
                 by_item.entry(item).or_default().push(set.id);

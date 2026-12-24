@@ -10,7 +10,7 @@
 //! reads `stealth`, so it never takes), and the group/childId/emitter
 //! machinery Java parses but this dist's XML never uses.
 
-use std::collections::HashMap;
+use rustc_hash::FxHashMap;
 
 use crate::data::xml;
 use crate::data::xml::attr_i32;
@@ -87,7 +87,7 @@ impl DoorTemplate {
 #[derive(Default, Clone, serde::Serialize, serde::Deserialize)]
 pub struct DoorData {
     pub doors: Vec<DoorTemplate>,
-    by_id: HashMap<i32, u32>,
+    by_id: FxHashMap<i32, u32>,
 }
 
 impl DoorData {
@@ -134,7 +134,7 @@ fn parse_file(path: &str, out: &mut Vec<DoorTemplate>) {
     };
 
     // Flat per-door attribute bag (Java's StatSet) + the node list.
-    let mut attrs: HashMap<String, String> = HashMap::new();
+    let mut attrs: FxHashMap<String, String> = FxHashMap::default();
     let mut xs: Vec<i32> = Vec::new();
     let mut ys: Vec<i32> = Vec::new();
     let mut in_door = false;
@@ -173,7 +173,7 @@ fn parse_file(path: &str, out: &mut Vec<DoorTemplate>) {
     }
 }
 
-fn build_door(attrs: &HashMap<String, String>, xs: &[i32], ys: &[i32]) -> Option<DoorTemplate> {
+fn build_door(attrs: &FxHashMap<String, String>, xs: &[i32], ys: &[i32]) -> Option<DoorTemplate> {
     if xs.len() < 4 || ys.len() < 4 {
         return None; // Java assumes exactly 4 collision nodes, as does the dist.
     }
@@ -215,7 +215,7 @@ fn build_door(attrs: &HashMap<String, String>, xs: &[i32], ys: &[i32]) -> Option
     })
 }
 
-fn absorb_attrs(e: &quick_xml::events::BytesStart, out: &mut HashMap<String, String>) {
+fn absorb_attrs(e: &quick_xml::events::BytesStart, out: &mut FxHashMap<String, String>) {
     for a in e.attributes().flatten() {
         out.insert(a.key.as_ref().to_owned(), a.value.into_owned());
     }

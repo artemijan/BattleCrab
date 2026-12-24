@@ -872,7 +872,7 @@ fn online_clients(world: &World) -> Vec<(i32, String, u32)> {
 /// than once.
 pub(crate) fn dualbox_ips(world: &World, threshold: usize, strict: bool) -> Vec<(String, usize)> {
     type Key = (String, Option<[[u8; 4]; 5]>);
-    let mut counts: std::collections::HashMap<Key, usize> = std::collections::HashMap::new();
+    let mut counts: rustc_hash::FxHashMap<Key, usize> = rustc_hash::FxHashMap::default();
     for (_, ip, client_id) in online_clients(world) {
         let trace = strict
             .then(|| world.client_tracerts.get(&client_id).copied())
@@ -1168,7 +1168,7 @@ pub(super) fn admin_serverinfo(world: &World, client_id: u32) {
                     .is_some_and(|p| p.is_gm(&world.data))
         })
         .count();
-    let real: std::collections::HashSet<String> = players
+    let real: rustc_hash::FxHashSet<String> = players
         .iter()
         .filter_map(|&oid| player_ip(world, oid))
         .collect();

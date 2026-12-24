@@ -5,7 +5,7 @@
 //! a siege (Java `Castle.getResidenceZone().getSpawnLoc()`), used by the
 //! restart-point handler once the control towers gate falls.
 
-use std::collections::HashMap;
+use rustc_hash::FxHashMap;
 
 use crate::data::xml;
 use crate::data::xml::{attr_i32, attr_str};
@@ -51,8 +51,8 @@ impl CastleRespawnPoints {
 
 /// The `<spawn>` restart points per residence id, split by `type` exactly as
 /// Java's `ZoneRespawn.parseLoc` splits them.
-pub fn load_residence_restart_points(file_path: &str) -> HashMap<i32, CastleRespawnPoints> {
-    let mut out = HashMap::new();
+pub fn load_residence_restart_points(file_path: &str) -> FxHashMap<i32, CastleRespawnPoints> {
+    let mut out = FxHashMap::default();
     for file in RESIDENCE_FILES {
         if let Ok(content) = std::fs::read_to_string(format!("{file_path}{file}")) {
             read_restart_points(&content, &mut out);
@@ -61,7 +61,7 @@ pub fn load_residence_restart_points(file_path: &str) -> HashMap<i32, CastleResp
     out
 }
 
-fn read_restart_points(content: &str, out: &mut HashMap<i32, CastleRespawnPoints>) {
+fn read_restart_points(content: &str, out: &mut FxHashMap<i32, CastleRespawnPoints>) {
     // `castleId` and the `<spawn>` list both sit under the open `<zone>`, so we
     // accumulate the spawns and only commit them once the id is known.
     let mut castle_id = 0i32;

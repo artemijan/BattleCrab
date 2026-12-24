@@ -315,7 +315,7 @@ fn insert_taxed_multisell(world: &mut World, list_id: i32, adena_cost: i64, appl
             }],
             stackable: false,
         }],
-        npcs_allowed: Some(std::collections::HashSet::from([-1])),
+        npcs_allowed: Some(rustc_hash::FxHashSet::from_iter([-1])),
     });
 }
 

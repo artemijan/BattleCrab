@@ -103,7 +103,7 @@ fn geoedit_panel_resolves_every_cell_button() {
 /// addresses — the thing the heading rotation actually decides. (Asserting
 /// that a cell appears *somewhere* proves nothing: all 209 buttons resolve to
 /// the same set of cells whatever the rotation.)
-fn slot_cells(rendered: &str) -> std::collections::HashMap<(i32, i32), (i32, i32)> {
+fn slot_cells(rendered: &str) -> rustc_hash::FxHashMap<(i32, i32), (i32, i32)> {
     let raw = crate::data::htm_cache::read_htm(format!("{DIST}data/html/admin/geoedit.htm"))
         .expect("geoedit.htm");
     let pair = |s: &str, sep: char| -> (i32, i32) {

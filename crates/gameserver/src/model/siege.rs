@@ -94,7 +94,7 @@ pub struct Siege {
     pub flags: Vec<(i32, i32)>,
     /// `SiegeFlag._canTalk`: the tick before which a struck HQ flag stays
     /// quiet (`YOUR_BASE_IS_BEING_ATTACKED`, at most once per 20 s), by flag oid.
-    pub flag_quiet_until: std::collections::HashMap<i32, u64>,
+    pub flag_quiet_until: rustc_hash::FxHashMap<i32, u64>,
     /// Java `_siegeEndDate`, as the world tick it falls on — what
     /// `ScheduleEndSiegeTask` counts down to. A stale countdown hop carries an
     /// older value and dies.
@@ -148,7 +148,7 @@ impl Siege {
             spawned_npcs: Vec::new(),
             control_tower_count: 0,
             flags: Vec::new(),
-            flag_quiet_until: std::collections::HashMap::new(),
+            flag_quiet_until: rustc_hash::FxHashMap::default(),
             siege_end_tick: 0,
             auto_task_gen: 0,
             guards: Vec::new(),

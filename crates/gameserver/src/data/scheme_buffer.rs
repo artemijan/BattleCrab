@@ -8,7 +8,7 @@
 //! columns; the custom community board does not, so only `id → level` is kept.
 
 use crate::data::xml::attr_i32_trimmed as attr;
-use std::collections::HashMap;
+use rustc_hash::FxHashMap;
 
 use quick_xml::Reader;
 use quick_xml::events::Event;
@@ -19,7 +19,7 @@ const SCHEME_BUFFER_SKILLS_XML: &str = "data/SchemeBufferSkills.xml";
 #[derive(Debug, Default, Clone, serde::Serialize, serde::Deserialize)]
 pub struct SchemeBufferData {
     /// `_availableBuffs`: skill id → the level to cast at.
-    levels: HashMap<i32, i32>,
+    levels: FxHashMap<i32, i32>,
 }
 
 impl SchemeBufferData {
@@ -49,9 +49,9 @@ impl SchemeBufferData {
     }
 }
 
-fn parse(content: &str) -> HashMap<i32, i32> {
+fn parse(content: &str) -> FxHashMap<i32, i32> {
     let mut reader = Reader::from_str(content);
-    let mut out = HashMap::new();
+    let mut out = FxHashMap::default();
     let mut buf = Vec::new();
     loop {
         match reader.read_event_into(&mut buf) {

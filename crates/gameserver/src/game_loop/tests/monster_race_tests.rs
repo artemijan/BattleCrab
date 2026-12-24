@@ -5,7 +5,7 @@
 use super::*;
 use crate::game_loop::character::inventory;
 
-use std::collections::HashMap;
+use rustc_hash::FxHashMap;
 
 use crate::game_loop::activities::monster_race::{self, add_bet, calculate_odds, roll_speeds};
 use crate::model::monster_race::RaceState;
@@ -34,7 +34,7 @@ fn roll_speeds_picks_the_fastest_lane_as_the_winner() {
 
 #[test]
 fn calculate_odds_is_pari_mutuel() {
-    let mut bets = HashMap::new();
+    let mut bets = FxHashMap::default();
     bets.insert(1, 100);
     bets.insert(2, 300);
     // Pool = 400. lane1 = 400*0.7/100 = 2.8; lane2 = 0.93 → floored to 1.25.
@@ -47,7 +47,7 @@ fn calculate_odds_is_pari_mutuel() {
 
 #[test]
 fn add_bet_accumulates_per_lane() {
-    let mut bets = HashMap::new();
+    let mut bets = FxHashMap::default();
     add_bet(&mut bets, 3, 100);
     add_bet(&mut bets, 3, 150);
     add_bet(&mut bets, 5, 50);

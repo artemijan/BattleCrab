@@ -4,7 +4,7 @@
 //! audit (`PLAN_G33_CUSTOM_INI_AUDIT.md`). All five are enabled on this
 //! dist and live in Java.
 
-use std::collections::HashSet;
+use rustc_hash::FxHashSet;
 
 use commons::config::PropertiesParser;
 
@@ -151,7 +151,7 @@ pub struct RandomSpawnsConfig {
     pub max_range: i32,
     /// `MobsSpawnNotRandom` — ids that keep their exact coordinates (raid
     /// minions, quest chests, the Four Sepulchers' furniture …).
-    pub never_random: HashSet<i32>,
+    pub never_random: FxHashSet<i32>,
 }
 
 impl RandomSpawnsConfig {

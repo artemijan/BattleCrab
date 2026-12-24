@@ -706,7 +706,7 @@ pub(crate) fn reward_skill_grants(
     // `player.getRace()`, which a subclass of another race does not change.
     race: i32,
     level: i32,
-    known: &std::collections::HashMap<i32, i32>,
+    known: &rustc_hash::FxHashMap<i32, i32>,
     is_gm: bool,
     // `isDualClassActive()`, for the awakened test's Ertheia exception.
     dual_class_active: bool,
@@ -741,7 +741,7 @@ pub(crate) fn reward_skill_grants(
         );
     }
     let mut granted = Vec::new();
-    let mut seen: std::collections::HashMap<i32, i32> = std::collections::HashMap::new();
+    let mut seen: rustc_hash::FxHashMap<i32, i32> = rustc_hash::FxHashMap::default();
     let learner = crate::data::skill_tree::Learner {
         class_id,
         level,
@@ -772,7 +772,7 @@ pub(crate) fn race_skill_grants(
     data: &crate::data::GameData,
     race: i32,
     level: i32,
-    known: &std::collections::HashMap<i32, i32>,
+    known: &rustc_hash::FxHashMap<i32, i32>,
 ) -> Vec<(i32, i32)> {
     data.skill_trees
         .race_skill_tree(race)
@@ -800,13 +800,13 @@ pub(crate) fn stop_replaced_toggles(world: &mut World, player_oid: i32, granted:
 /// hold at all (upgrades left out).
 pub(crate) fn new_skill_count(
     granted: &[(i32, i32)],
-    known: &std::collections::HashMap<i32, i32>,
+    known: &rustc_hash::FxHashMap<i32, i32>,
 ) -> usize {
     granted
         .iter()
         .map(|&(id, _)| id)
         .filter(|id| known.get(id).copied().unwrap_or(0) == 0)
-        .collect::<std::collections::HashSet<_>>()
+        .collect::<rustc_hash::FxHashSet<_>>()
         .len()
 }
 
@@ -833,7 +833,7 @@ pub(crate) fn reward_skills(world: &mut World, player_oid: i32) {
             p.is_dual_class_active(),
         )
     };
-    let replaced: std::collections::HashSet<i32> = world
+    let replaced: rustc_hash::FxHashSet<i32> = world
         .objects
         .get_component::<components::skills::ReplacedSkills>(&player_oid)
         .map(|r| r.replaced.keys().copied().collect())
@@ -968,7 +968,7 @@ pub(crate) fn maybe_skill_remove_on_delevel(
     char_id: i32,
     class_id: i32,
     level: i32,
-    skills: &mut std::collections::HashMap<i32, i32>,
+    skills: &mut rustc_hash::FxHashMap<i32, i32>,
 ) -> Vec<(i32, Option<i32>)> {
     if !world.cfg.character.decrease_skill_level {
         return Vec::new();

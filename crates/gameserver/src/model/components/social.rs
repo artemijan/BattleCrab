@@ -1,7 +1,7 @@
 //! Party, matching room, transaction requests, friends, duels and quests.
 
 use bevy_ecs::component::Component;
-use std::collections::HashMap;
+use rustc_hash::FxHashMap;
 
 /// Party membership — **present only while in a party**; the value keys
 /// `World.parties`. The party's member list is the authority on membership,
@@ -67,12 +67,12 @@ pub struct Friends(pub Vec<crate::db::FriendInfo>);
 /// `MinimumChatLevel` answer one of them. Present once the first whisper
 /// arrives.
 #[derive(Component, Debug, Clone, Default)]
-pub struct Whisperers(pub std::collections::HashSet<i32>);
+pub struct Whisperers(pub rustc_hash::FxHashSet<i32>);
 
 /// The memos this player wrote on friends and blocked characters, keyed by
 /// the other character's id (Java `CharInfoTable._memos`, this player's row).
 #[derive(Component, Debug, Clone, Default)]
-pub struct FriendMemos(pub std::collections::HashMap<i32, String>);
+pub struct FriendMemos(pub rustc_hash::FxHashMap<i32, String>);
 
 impl FriendMemos {
     /// Java `CharInfoTable.setFriendMemo`'s filter: a memo naming both
@@ -115,7 +115,7 @@ pub struct DuelRef(pub u32);
 /// Loaded with the character; mutated only through the quest engine
 /// (`game_loop/quests.rs`), which mirrors every change to the DB.
 #[derive(Component, Debug, Clone, Default)]
-pub struct Quests(pub HashMap<String, crate::model::quest::QuestState>);
+pub struct Quests(pub FxHashMap<String, crate::model::quest::QuestState>);
 
 /// Java `Player._multiSociaAction` / `_multiSocialTarget`: the couple social
 /// this player asked `target` for, until the answer comes.

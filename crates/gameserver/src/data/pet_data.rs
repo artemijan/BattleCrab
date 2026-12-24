@@ -12,7 +12,7 @@
 //! stats stand in until pet levelling lands.
 
 use crate::data::xml;
-use std::collections::HashMap;
+use rustc_hash::FxHashMap;
 
 use quick_xml::events::Event;
 use tracing::info;
@@ -88,7 +88,7 @@ pub struct PetTemplate {
     pub item_id: i32,
     /// The food items this pet eats (Java `PetData.getFood()`, the `food` set
     /// split on `;`). Empty for the species that declare none. Held in the
-    /// order Java's `HashSet<Integer>` iterates, because `Pet.FeedTask` eats
+    /// order Java's `FxHashSet<Integer>` iterates, because `Pet.FeedTask` eats
     /// the first of them it finds in the pet's bag.
     pub food: Vec<i32>,
     /// Below this percentage of `max_meal` the pet is "hungry" and loses its
@@ -101,7 +101,7 @@ pub struct PetTemplate {
     #[serde(default)]
     pub sync_level: bool,
     /// Per-level rows, indexed by level.
-    pub levels: HashMap<i32, PetLevel>,
+    pub levels: FxHashMap<i32, PetLevel>,
     /// `<skills>` — what this species can be ordered to cast from the pet
     /// window (`handlers/playeractions/PetSkillUse`). 47 of the 56 files
     /// declare one; the Baby Buffalo's pair (4717/4718) is the auto-heal.
@@ -210,9 +210,9 @@ impl PetTemplate {
 
 #[derive(Debug, Default, Clone, serde::Serialize, serde::Deserialize)]
 pub struct PetData {
-    by_npc: HashMap<i32, PetTemplate>,
+    by_npc: FxHashMap<i32, PetTemplate>,
     /// `getPetDataByItemId` — the lookup `SummonPet` uses.
-    by_item: HashMap<i32, i32>,
+    by_item: FxHashMap<i32, i32>,
 }
 
 impl PetData {
@@ -221,8 +221,8 @@ impl PetData {
     }
 
     pub fn load_from(file_path: &str) -> Self {
-        let mut by_npc: HashMap<i32, PetTemplate> = HashMap::new();
-        let mut by_item: HashMap<i32, i32> = HashMap::new();
+        let mut by_npc: FxHashMap<i32, PetTemplate> = FxHashMap::default();
+        let mut by_item: FxHashMap<i32, i32> = FxHashMap::default();
         {
             for path in crate::data::xml::xml_files_in(format!("{file_path}{PETS_DIR}")) {
                 if let Ok(content) = std::fs::read_to_string(&path) {
@@ -274,8 +274,8 @@ fn java_float(val: &str) -> f64 {
 
 fn parse_str(
     content: &str,
-    by_npc: &mut HashMap<i32, PetTemplate>,
-    by_item: &mut HashMap<i32, i32>,
+    by_npc: &mut FxHashMap<i32, PetTemplate>,
+    by_item: &mut FxHashMap<i32, i32>,
 ) {
     let mut cur: Option<PetTemplate> = None;
     let mut cur_level: i32 = 0;
@@ -366,7 +366,7 @@ fn parse_str(
                         if !in_stats {
                             match key.as_str() {
                                 // `for (String foodId : val.split(";")) data.addFood(...)`.
-                                // Java's set is a `HashSet<Integer>` at its
+                                // Java's set is a `FxHashSet<Integer>` at its
                                 // default 16 buckets, which iterates by
                                 // `hash & 15` and then by insertion; the stable
                                 // sort reproduces that order.
@@ -463,7 +463,7 @@ mod tests {
         assert_eq!(wolf.item_id, 2375, "summoned by the Wolf Collar");
         assert_eq!(wolf.food, vec![2515], "eats Pet Food");
         // `food` is a `;`-separated list: the Strider's three and the Great
-        // Wolf's three, in Java's `HashSet` iteration order.
+        // Wolf's three, in Java's `FxHashSet` iteration order.
         let strider = d.get(12526).expect("Wind Strider 12526 loads");
         assert_eq!(strider.food, vec![5168, 5169, 6316]);
         let great_wolf = d.get(16025).expect("Great Wolf 16025 loads");

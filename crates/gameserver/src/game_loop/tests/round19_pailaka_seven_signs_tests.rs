@@ -52,7 +52,7 @@ fn world_at(
 }
 
 fn set_quest(world: &mut World, quest: &str, cond: i32) {
-    let mut vars = std::collections::HashMap::new();
+    let mut vars = rustc_hash::FxHashMap::default();
     vars.insert("cond".to_string(), cond.to_string());
     world
         .objects

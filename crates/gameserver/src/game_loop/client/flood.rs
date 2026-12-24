@@ -600,7 +600,7 @@ mod tests {
     /// must be either mapped or explicitly accounted for as unmapped.
     #[test]
     fn every_slot_is_mapped_or_explicitly_unmapped() {
-        let mapped: std::collections::HashSet<FloodAction> = (0u8..=255)
+        let mapped: rustc_hash::FxHashSet<FloodAction> = (0u8..=255)
             .filter_map(action_for_opcode)
             .chain((0u16..=0x200).filter_map(action_for_ex_opcode))
             .collect();

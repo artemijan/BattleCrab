@@ -52,13 +52,13 @@ pub struct AuctionInstanceCfg {
 /// Every auctioneer instance, by NPC id (Java `ItemAuctionManager._managerInstances`).
 #[derive(Debug, Default, Clone, serde::Serialize, serde::Deserialize)]
 pub struct ItemAuctionData {
-    by_id: std::collections::HashMap<i32, AuctionInstanceCfg>,
+    by_id: rustc_hash::FxHashMap<i32, AuctionInstanceCfg>,
 }
 
 impl ItemAuctionData {
     pub fn load_from(root: &str) -> Self {
         let path = format!("{root}{ITEM_AUCTIONS_FILE}");
-        let mut by_id = std::collections::HashMap::new();
+        let mut by_id = rustc_hash::FxHashMap::default();
         if let Ok(content) = std::fs::read_to_string(&path) {
             for cfg in parse(&content) {
                 by_id.insert(cfg.instance_id, cfg);

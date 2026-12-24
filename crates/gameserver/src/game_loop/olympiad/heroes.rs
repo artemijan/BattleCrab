@@ -49,8 +49,8 @@ pub(crate) fn apply_heroes_loaded(
         })
         .collect();
     // Group the diary entries by hero (already oldest-first from the query).
-    let mut hero_diary: std::collections::HashMap<i32, Vec<crate::model::olympiad::DiaryEntry>> =
-        std::collections::HashMap::new();
+    let mut hero_diary: rustc_hash::FxHashMap<i32, Vec<crate::model::olympiad::DiaryEntry>> =
+        rustc_hash::FxHashMap::default();
     for (char_id, time, action, param) in diary {
         hero_diary
             .entry(char_id)

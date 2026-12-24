@@ -13,7 +13,7 @@
 //! payout to the clan warehouse, treasury refund/charge) — see
 //! `advance_manor_mode`.
 
-use std::collections::HashMap;
+use rustc_hash::FxHashMap;
 
 /// Java `model/SeedProduction` — one seed line the manor offers for sale.
 #[derive(Debug, Clone)]
@@ -84,10 +84,10 @@ pub enum ManorMode {
 #[derive(Debug, Default)]
 pub struct ManorState {
     mode: ManorMode,
-    production: HashMap<i32, Vec<SeedProduction>>,
-    production_next: HashMap<i32, Vec<SeedProduction>>,
-    procure: HashMap<i32, Vec<CropProcure>>,
-    procure_next: HashMap<i32, Vec<CropProcure>>,
+    production: FxHashMap<i32, Vec<SeedProduction>>,
+    production_next: FxHashMap<i32, Vec<SeedProduction>>,
+    procure: FxHashMap<i32, Vec<CropProcure>>,
+    procure_next: FxHashMap<i32, Vec<CropProcure>>,
 }
 
 impl ManorState {

@@ -40,8 +40,8 @@ pub struct PremiumConfig {
     /// `57,2;6656,1;…;10314,1`, so adena doubles while the listed jewels are
     /// pinned to **×1** — a premium killer gets *no* bonus on them, which the
     /// flat ×2 amount would otherwise have given.
-    pub rate_drop_chance_by_id: std::collections::HashMap<i32, f64>,
-    pub rate_drop_amount_by_id: std::collections::HashMap<i32, f64>,
+    pub rate_drop_chance_by_id: rustc_hash::FxHashMap<i32, f64>,
+    pub rate_drop_amount_by_id: rustc_hash::FxHashMap<i32, f64>,
 
     // --- Premium henna slot ---------------------------------------------
     /// `EnablePremiumHennaSlot` (True) — the 4th dye slot exists.
@@ -114,8 +114,8 @@ impl Default for PremiumConfig {
             rate_spoil_amount: 1.0,
             rate_quest_xp: 1.0,
             rate_quest_sp: 1.0,
-            rate_drop_chance_by_id: std::collections::HashMap::new(),
-            rate_drop_amount_by_id: std::collections::HashMap::new(),
+            rate_drop_chance_by_id: rustc_hash::FxHashMap::default(),
+            rate_drop_amount_by_id: rustc_hash::FxHashMap::default(),
             henna_slot_enabled: true,
             only_fishing: true,
             henna_slot_for_all: true,

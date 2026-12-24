@@ -722,8 +722,8 @@ pub(crate) fn apply_at_enter_world(world: &mut World, player_oid: i32) {
 
 /// The passives the runes in the bag grant now: each `ENCHT_ATTR_RUNE`'s
 /// passive `NORMAL` skills, the highest level per id.
-fn rune_grants(world: &World, inv: &Inventory) -> std::collections::HashMap<i32, i32> {
-    let mut out = std::collections::HashMap::new();
+fn rune_grants(world: &World, inv: &Inventory) -> rustc_hash::FxHashMap<i32, i32> {
+    let mut out = rustc_hash::FxHashMap::default();
     for item in inv.items() {
         if inv.paperdoll_slot_of(item.object_id).is_some() {
             continue;

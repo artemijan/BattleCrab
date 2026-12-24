@@ -475,7 +475,7 @@ pub(crate) fn send_pending_list(world: &World, gm: i32) {
     } else {
         body.push_str("<tr><td><font color=\"LEVEL\">Current Petitions:</font><br></td></tr>");
     }
-    // Java walks a `HashMap<Integer, …>`, which for these small ids is id
+    // Java walks a `FxHashMap<Integer, …>`, which for these small ids is id
     // order.
     let mut ids: Vec<i32> = world.petitions.pending.keys().copied().collect();
     ids.sort_unstable();

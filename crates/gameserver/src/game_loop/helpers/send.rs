@@ -206,7 +206,7 @@ pub(crate) fn skill_list_rows(
     if let Some(transform_ids) =
         crate::game_loop::admin::transforms::transform_skill_ids(world, object_id)
     {
-        let shown = |skills: &std::collections::HashMap<i32, i32>| {
+        let shown = |skills: &rustc_hash::FxHashMap<i32, i32>| {
             skills
                 .iter()
                 .filter(|&(&id, &level)| {

@@ -26,7 +26,7 @@ pub struct ClanMastery {
     pub previous_mastery_alt: i32,
 }
 
-/// Java keeps the nodes in a `HashMap<Integer, …>`. For ids 1–16 that
+/// Java keeps the nodes in a `FxHashMap<Integer, …>`. For ids 1–16 that
 /// iterates in ascending order, which `ExPledgeMasteryInfo` writes, so a
 /// `BTreeMap` keeps that order.
 #[derive(Clone, Default, serde::Serialize, serde::Deserialize)]

@@ -4,7 +4,7 @@
 //! `PLAYER_SCORES`, `BLUE_TEAM`, `EVENT_ACTIVE`, …) live here as [`TvtState`],
 //! driven by `game_loop/events/`.
 
-use std::collections::{HashMap, HashSet};
+use rustc_hash::{FxHashMap, FxHashSet};
 
 /// One of Handy's four Block Checker arenas: Java's `ArenaParticipantsHolder`
 /// (the two rosters) and the `BlockCheckerManager` it owns (the match).
@@ -15,7 +15,7 @@ pub struct BlockCheckerArena {
     /// Team 1.
     pub blue: Vec<i32>,
     /// Who has answered "ready" (Java counts answers; see F50).
-    pub votes: HashSet<i32>,
+    pub votes: FxHashSet<i32>,
     /// `HandysBlockCheckerManager._arenaStatus`: a match holds the arena.
     pub in_use: bool,
     /// `BlockCheckerManager._isStarted`.
@@ -26,8 +26,8 @@ pub struct BlockCheckerArena {
     pub red_points: i32,
     pub blue_points: i32,
     /// `_redTeamPoints` / `_blueTeamPoints`: each player's flips.
-    pub red_scores: HashMap<i32, i32>,
-    pub blue_scores: HashMap<i32, i32>,
+    pub red_scores: FxHashMap<i32, i32>,
+    pub blue_scores: FxHashMap<i32, i32>,
     /// The blocks on the floor.
     pub blocks: Vec<i32>,
     /// Bonds and Land Mines the blocks dropped.
@@ -42,7 +42,7 @@ pub struct BlockCheckerArena {
 pub struct BlockCheckerState {
     pub arenas: [BlockCheckerArena; 4],
     /// `_registrationPenalty`: who left a roster, and until when they wait.
-    pub penalty_until: HashMap<i32, u64>,
+    pub penalty_until: FxHashMap<i32, u64>,
 }
 
 /// One arena of Krateis' Cube (`KrateiArena`).
@@ -162,7 +162,7 @@ pub struct UndergroundColiseumState {
     pub arenas: Vec<ColiseumState>,
     pub open: bool,
     /// Arena → the leader of its best team and how many wins in a row.
-    pub best_teams: HashMap<i32, (String, i32)>,
+    pub best_teams: FxHashMap<i32, (String, i32)>,
 }
 
 /// What an arena of the Underground Coliseum does next.
@@ -263,7 +263,7 @@ pub struct TvtState {
     /// Vec de-dups via `contains`). Object ids.
     pub player_list: Vec<i32>,
     /// Per-player kill score (Java `PLAYER_SCORES`). Object id → kills.
-    pub scores: HashMap<i32, i32>,
+    pub scores: FxHashMap<i32, i32>,
     /// Team rosters, filled at teleport-to-arena (Java `BLUE_TEAM`/`RED_TEAM`).
     pub blue_team: Vec<i32>,
     pub red_team: Vec<i32>,
@@ -282,7 +282,7 @@ pub struct TvtState {
     pub arena_managers: Vec<i32>,
     /// Per-player generation of the inactivity clock (Java cancels the
     /// `KickPlayer<oid>` timers by name; the port bumps this instead).
-    pub inactivity_seq: HashMap<i32, u64>,
+    pub inactivity_seq: FxHashMap<i32, u64>,
     /// Generation of the running countdown chain (Java cancels its `"10"`…`"1"`
     /// timers by name; the port bumps this instead). Ticks carrying a stale
     /// value are dropped.

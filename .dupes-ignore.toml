@@ -3433,3 +3433,7 @@ reason = "each asks a skill for its own effect set (relax vs heal)"
 [[ignore]]
 fingerprint = "b805f3533527a59c"
 reason = "Java's PartyMatchingRoom and CommandChannelMatchingRoom disbandRoom overrides: different messages and close packets"
+
+[[ignore]]
+fingerprint = "9743c5961237267f"
+reason = "Different structs' empty() constructors; alike only because both default an FxHashMap"

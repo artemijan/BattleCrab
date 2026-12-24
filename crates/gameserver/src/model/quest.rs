@@ -8,7 +8,7 @@
 //! `character_quests(charId, name, var, value)` — one row per variable, the
 //! state stored under the `"<state>"` var as `Start`/`Started`/`Completed`.
 
-use std::collections::HashMap;
+use rustc_hash::FxHashMap;
 
 /// `State.CREATED/STARTED/COMPLETED` + the DB string names
 /// (`State.getStateName`/`getStateId` — note CREATED persists as `"Start"`,
@@ -50,7 +50,7 @@ pub const RESTART_VAR: &str = "restartTime";
 #[derive(Debug, Clone, Default)]
 pub struct QuestState {
     pub state: u8,
-    pub vars: HashMap<String, String>,
+    pub vars: FxHashMap<String, String>,
 }
 
 impl QuestState {

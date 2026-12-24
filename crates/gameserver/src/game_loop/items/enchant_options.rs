@@ -19,7 +19,7 @@
 //! options twice until it comes off. Here, as for augments, an option applies
 //! once.
 
-use std::collections::HashMap;
+use rustc_hash::FxHashMap;
 
 use bevy_ecs::component::Component;
 
@@ -28,7 +28,7 @@ use crate::world::World;
 
 /// The option ids each worn item applied, by item object id.
 #[derive(Component, Debug, Clone, Default)]
-pub struct AppliedEnchantOptions(pub HashMap<i32, Vec<i32>>);
+pub struct AppliedEnchantOptions(pub FxHashMap<i32, Vec<i32>>);
 
 /// Java `Item.applyEnchantStats`: a worn item's options at its enchant level.
 pub(crate) fn apply(world: &mut World, player_oid: i32, item_oid: i32) {

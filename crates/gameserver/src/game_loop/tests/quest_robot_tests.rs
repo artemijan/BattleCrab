@@ -9,7 +9,7 @@ use crate::game_loop::quests::{QuestCtx, QuestScript};
 use crate::game_loop::space::position::set_position;
 use crate::model::components::{player::LastFolkNpc, social::Quests};
 use crate::model::quest::state;
-use std::collections::HashSet;
+use rustc_hash::FxHashSet;
 use std::sync::Arc;
 
 const BLOCK: [i32; 177] = [
@@ -183,7 +183,7 @@ struct Robot {
     world: World,
     rx: UnboundedReceiver<bytes::Bytes>,
     script: Arc<dyn QuestScript>,
-    clicked: HashSet<(i32, String)>,
+    clicked: FxHashSet<(i32, String)>,
     trail: Vec<String>,
 }
 
@@ -213,7 +213,7 @@ impl Robot {
             world,
             rx,
             script,
-            clicked: HashSet::new(),
+            clicked: FxHashSet::default(),
             trail: Vec::new(),
         }
     }
@@ -494,7 +494,7 @@ impl Robot {
         npcs.extend(self.script.talk_npcs());
         npcs.extend(self.script.first_talk_npcs());
         npcs.extend(self.script.menu_select_npcs());
-        let mut seen = HashSet::new();
+        let mut seen = FxHashSet::default();
         npcs.retain(|npc| seen.insert(*npc));
         let mut begun = self.started();
         for npc_id in npcs {

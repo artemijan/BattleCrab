@@ -918,7 +918,7 @@ impl HuntForSanta {
         }
         let leader = ctx.player;
         let members = ctx.party_members();
-        let races: std::collections::HashSet<i32> = members
+        let races: rustc_hash::FxHashSet<i32> = members
             .iter()
             .filter_map(|&m| crate::game_loop::helpers::player(ctx.world, m))
             .map(|p| p.race)

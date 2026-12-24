@@ -289,7 +289,7 @@ pub struct PreparedRow {
 /// that item, which `RequestCommissionInfo` hands back as the form's preset.
 /// Lives as long as the player object, as Java's map does.
 #[derive(Component, Debug, Clone, Default)]
-pub struct LastCommissionInfos(pub std::collections::HashMap<i32, (i64, i64, i32)>);
+pub struct LastCommissionInfos(pub rustc_hash::FxHashMap<i32, (i64, i64, i32)>);
 
 /// Java `Player._lastItemAuctionInfoRequest`, as the game tick of the last
 /// `RequestInfoItemAuction` answered with a window (`updateLastItemAuctionRequest`).

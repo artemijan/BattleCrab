@@ -288,7 +288,7 @@ pub struct Player {
     /// The *inactive* class indices' learned skills. The active index's book
     /// lives in the `SkillBook` component; a switch moves it here and takes the
     /// target's out.
-    pub skills_by_index: std::collections::HashMap<i32, Vec<(i32, i32, i32)>>,
+    pub skills_by_index: rustc_hash::FxHashMap<i32, Vec<(i32, i32, i32)>>,
     /// Java `Creature._team` (`//setteam` — 0 none, 1 blue, 2 red): the aura
     /// circle color in UserInfo/CharInfo. Transient, like Java (not persisted).
     pub team: u8,
@@ -314,9 +314,9 @@ pub struct Player {
     /// `blockRequest`). Transient.
     pub request_expire_tick: u64,
     /// Inactive indices' worn hennas — dyes are per-subclass.
-    pub hennas_by_index: std::collections::HashMap<i32, Vec<(i32, i32)>>,
+    pub hennas_by_index: rustc_hash::FxHashMap<i32, Vec<(i32, i32)>>,
     /// Inactive indices' shortcut bars.
-    pub shortcuts_by_index: std::collections::HashMap<i32, Vec<shortcut::Shortcut>>,
+    pub shortcuts_by_index: rustc_hash::FxHashMap<i32, Vec<shortcut::Shortcut>>,
     pub base_level: i32,
     pub base_exp: i64,
     pub base_sp: i64,
@@ -678,7 +678,7 @@ pub struct Player {
     /// attackability last sent to it in a `RelationChanged` by
     /// `broadcastCharInfo` or `broadcastReputation`, which send another only
     /// when one of the two moved. Transient.
-    pub known_relations: std::collections::HashMap<i32, (i32, bool)>,
+    pub known_relations: rustc_hash::FxHashMap<i32, (i32, bool)>,
 
     /// `Player.getTradeRefusal()` — `//tradeoff`: refuse incoming trade
     /// requests. Transient.

@@ -1,7 +1,7 @@
 //! Mentoring — Java `MentorManager` and `Mentee`: who mentors whom, and what
 //! is known of each side while they are offline.
 
-use std::collections::HashMap;
+use rustc_hash::FxHashMap;
 
 /// Java `Mentee`: a name, class and level read from `characters` while the
 /// character is offline (`base_class`), and taken live while online.
@@ -19,11 +19,11 @@ pub struct Mentoring {
     /// Mentor → mentees, by object id: Java keeps them in a map keyed by the
     /// mentee's id, so `ExMentorList` lists them in that order, not in the
     /// order the bonds were made.
-    mentees: HashMap<i32, Vec<i32>>,
+    mentees: FxHashMap<i32, Vec<i32>>,
     /// Both sides' details.
-    info: HashMap<i32, MemberInfo>,
+    info: FxHashMap<i32, MemberInfo>,
     /// A logged-out mentor's pending `REMOVE_BUFFS` timer, by its seq.
-    pub removal_timers: HashMap<i32, u64>,
+    pub removal_timers: FxHashMap<i32, u64>,
     pub next_timer_seq: u64,
 }
 

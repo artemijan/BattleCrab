@@ -3,7 +3,7 @@
 //! x,y,z,npcId[,hp,zoneIds]` keys), keyed by castle id. Spawned onto the
 //! battlefield at siege start alongside the guards.
 
-use std::collections::HashMap;
+use rustc_hash::FxHashMap;
 
 use commons::config::PropertiesParser;
 
@@ -87,9 +87,9 @@ const CASTLE_NAMES: [(&str, i32); 9] = [
 
 /// Load the control + flame tower spawns per castle. Each `<Castle><Kind>Tower<N>`
 /// value is `x,y,z,npcId[,…]`; we take the first four fields.
-pub fn load_siege_towers(file_path: &str) -> HashMap<i32, Vec<SiegeSpawn>> {
+pub fn load_siege_towers(file_path: &str) -> FxHashMap<i32, Vec<SiegeSpawn>> {
     let p = PropertiesParser::load(format!("{file_path}{SIEGE_CONFIG_FILE}"));
-    let mut out: HashMap<i32, Vec<SiegeSpawn>> = HashMap::new();
+    let mut out: FxHashMap<i32, Vec<SiegeSpawn>> = FxHashMap::default();
     for (name, castle_id) in CASTLE_NAMES {
         for kind in ["ControlTower", "FlameTower"] {
             for n in 1..20 {
@@ -120,9 +120,9 @@ pub fn load_siege_towers(file_path: &str) -> HashMap<i32, Vec<SiegeSpawn>> {
 /// The trap zones of each castle's flame towers, in `Siege.ini` order (the
 /// `towerIndex` the chamberlain sells upgrades by): every field after the
 /// first four of `<Castle>FlameTower<N>` (Java `TowerSpawn.getZoneList`).
-pub fn load_flame_tower_zones(file_path: &str) -> HashMap<i32, Vec<Vec<i32>>> {
+pub fn load_flame_tower_zones(file_path: &str) -> FxHashMap<i32, Vec<Vec<i32>>> {
     let p = PropertiesParser::load(format!("{file_path}{SIEGE_CONFIG_FILE}"));
-    let mut out: HashMap<i32, Vec<Vec<i32>>> = HashMap::new();
+    let mut out: FxHashMap<i32, Vec<Vec<i32>>> = FxHashMap::default();
     for (name, castle_id) in CASTLE_NAMES {
         for n in 1..20 {
             let key = format!("{name}FlameTower{n}");
@@ -196,8 +196,8 @@ pub struct SiegeScheduleEntry {
 }
 
 /// `data/xsd`-validated `<schedule castleId day hour siegeEnabled …/>` rows.
-pub fn load_siege_schedule(file_path: &str) -> HashMap<i32, SiegeScheduleEntry> {
-    let mut out = HashMap::new();
+pub fn load_siege_schedule(file_path: &str) -> FxHashMap<i32, SiegeScheduleEntry> {
+    let mut out = FxHashMap::default();
     let path = format!("{file_path}{SIEGE_SCHEDULE_FILE}");
     let Ok(content) = std::fs::read_to_string(&path) else {
         return out;

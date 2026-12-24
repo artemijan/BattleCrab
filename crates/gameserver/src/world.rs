@@ -6,7 +6,7 @@
 //! sessions, and the login-link bookkeeping. Object registries, the region grid,
 //! and managers land in the world/enter-world milestones (G3–G5).
 
-use std::collections::HashMap;
+use rustc_hash::FxHashMap;
 
 use crate::data::GameData;
 use crate::db;
@@ -234,9 +234,9 @@ pub struct LoginState {
     /// Command channel to the login-link task.
     pub link: CommandTx,
     /// Accounts awaiting `PlayerAuthResponse`, keyed by account name.
-    pub waiting: HashMap<String, WaitingClient>,
+    pub waiting: FxHashMap<String, WaitingClient>,
     /// Accounts currently logged into this game server → their client id.
-    pub accounts_in_gameserver: HashMap<String, u32>,
+    pub accounts_in_gameserver: FxHashMap<String, u32>,
     /// Assigned once the login server registers us.
     pub server_id: Option<i32>,
     pub server_name: Option<String>,
@@ -261,7 +261,7 @@ pub struct LoginState {
 pub struct AuthGuard {
     pub cfg: crate::config::SecurityConfig,
     /// Address → epoch ms of each recent strike, oldest first.
-    pub strikes: HashMap<std::net::IpAddr, Vec<i64>>,
+    pub strikes: FxHashMap<std::net::IpAddr, Vec<i64>>,
 }
 
 impl Default for AuthGuard {
@@ -274,7 +274,7 @@ impl Default for AuthGuard {
                 unauthenticated_timeout_ms: 0,
                 ..Default::default()
             },
-            strikes: HashMap::new(),
+            strikes: FxHashMap::default(),
         }
     }
 }
@@ -283,8 +283,8 @@ impl LoginState {
     fn new(link: CommandTx) -> Self {
         Self {
             link,
-            waiting: HashMap::new(),
-            accounts_in_gameserver: HashMap::new(),
+            waiting: FxHashMap::default(),
+            accounts_in_gameserver: FxHashMap::default(),
             server_id: None,
             server_name: None,
             server_status: crate::loginlink::status::STATUS_AUTO,
@@ -317,18 +317,18 @@ pub struct World {
     /// Per-connection hardware fingerprint (Java `GameClient._hardwareInfo`,
     /// G31), keyed by client id — reported by `RequestHardWareInfo`, read by the
     /// HWID punishment matching and `//hwid`. Cleared on disconnect.
-    pub hwids: HashMap<u32, crate::network::client_packets::session::HardwareInfo>,
+    pub hwids: FxHashMap<u32, crate::network::client_packets::session::HardwareInfo>,
     /// Per-connection client protocol version (Java
     /// `GameClient._protocolVersion`), keyed by client id. Reported by the
     /// handshake, read only by `//charinfo`. Cleared on disconnect alongside
     /// [`World::hwids`], for the same reason: it belongs to the connection,
     /// not the character.
-    pub protocol_versions: HashMap<u32, i32>,
+    pub protocol_versions: FxHashMap<u32, i32>,
     /// Per-connection route trace (Java `GameClient._trace`,
     /// `setClientTracert`): the five addresses `EnterWorld` reports, the
     /// client's own first. Read by `//tracert` and `//strict_find_dualbox`;
     /// cleared with [`World::hwids`].
-    pub client_tracerts: HashMap<u32, [[u8; 4]; 5]>,
+    pub client_tracerts: FxHashMap<u32, [[u8; 4]; 5]>,
     /// Players whose inventory refreshes are suppressed (Java
     /// `Player._inventoryDisable`), by object id.
     ///
@@ -336,7 +336,7 @@ pub struct World {
     /// later by [`ScheduledTask::InventoryEnable`]. The
     /// client emits spurious `RequestItemList`s while such a window is coming
     /// up, and answering them clobbers the window it just drew.
-    pub inventory_blocked: std::collections::HashSet<i32>,
+    pub inventory_blocked: rustc_hash::FxHashSet<i32>,
     /// Players whose siege-zone fame task is already running, with the
     /// generation (`next_decay_task_seq`) of the running chain. Java holds a
     /// per-player `ScheduledFuture` and null-checks it; this map is that check
@@ -344,13 +344,13 @@ pub struct World {
     /// earner on top of the last. The leave path drops the entry
     /// (`stopAllTasks` → `stopFameTask`), so a quick relog starts a fresh
     /// chain and the old session's firing no longer matches.
-    pub siege_fame_armed: std::collections::HashMap<i32, u64>,
+    pub siege_fame_armed: rustc_hash::FxHashMap<i32, u64>,
     /// The unattended private shops (Java: players whose `GameClient` is
     /// *detached*), keyed by player object id. They are the only players in
     /// `objects` with no entry in `clients`, so the visibility scans — which
     /// enumerate players through `clients` — read this as a second source of
     /// subjects. See `game_loop::commerce::offline_trade`.
-    pub offline_traders: HashMap<i32, crate::game_loop::commerce::offline_trade::OfflineTrader>,
+    pub offline_traders: FxHashMap<i32, crate::game_loop::commerce::offline_trade::OfflineTrader>,
     /// Every in-world object — players and NPCs — as entities in one
     /// `bevy_ecs` world, keyed by object id (stage 2 phase 6; the `Player`/
     /// `Npc` residual-core components are the kind markers). The `InGame`
@@ -391,7 +391,7 @@ pub struct World {
     /// `spawn_all`'s reported count matches the world's NPC population.
     /// Per-effect-zone next-fire tick, keyed by index into
     /// `data.zone_data.zones` — see [`crate::game_loop::space::effect_zones`].
-    pub effect_zone_next_tick: HashMap<usize, u64>,
+    pub effect_zone_next_tick: FxHashMap<usize, u64>,
     /// The shadow items with a mana beat already in flight, keyed by object id
     /// and valued with the tick that beat is due to fire — Java's per-`Item`
     /// `_consumingMana` flag, which `ItemManaTaskManager.add` consults so one
@@ -399,10 +399,10 @@ pub struct World {
     /// cannot give us: Java's flag dies with the `Item` instance at logout, so
     /// a beat left in flight by a previous session must not be mistaken for
     /// this one's. See [`crate::game_loop::items::item_mana`].
-    pub item_mana_consuming: HashMap<i32, u64>,
+    pub item_mana_consuming: FxHashMap<i32, u64>,
     /// Player → the tick their armed `ItemLifeTimeCheck` is due
     /// (`game_loop::items::life_time`).
-    pub item_life_checks: HashMap<i32, u64>,
+    pub item_life_checks: FxHashMap<i32, u64>,
     /// Items shift-clicked into a chat line, as item object id → the object id
     /// of the player who linked it — Java's per-`Item` `_published` flag, set
     /// by `Say2.parseAndPublishItem` and read by `RequestExRqItemLink` before
@@ -410,7 +410,7 @@ pub struct World {
     /// item) because it is session state, not saved item state; the publisher
     /// id lets it die with that player's logout, as Java's flag does with the
     /// `Item` instance. See [`crate::game_loop::social::chat`].
-    pub published_items: HashMap<i32, i32>,
+    pub published_items: FxHashMap<i32, i32>,
     /// World-chat reuse: speaker object id → the unix-millis instant at which
     /// their next line is allowed (Java `ChatWorld`'s static `REUSE` map).
     ///
@@ -419,13 +419,13 @@ pub struct World {
     /// entry outlives its speaker's session and a relog inside the window is
     /// still refused. Clearing it in `on_player_leave_world` would turn a
     /// logout into a way to skip the cooldown.
-    pub world_chat_reuse: HashMap<i32, i64>,
+    pub world_chat_reuse: FxHashMap<i32, i64>,
     /// `WorldObject._triggerCastQueue`, per object being drained: the
     /// `(caster, skill, ignoreTargetType)` trigger casts aimed at it that
     /// arrived while an earlier one was still running
     /// (`skills::cast::trigger_cast`).
     pub trigger_casts:
-        HashMap<i32, std::collections::VecDeque<(i32, crate::model::skill::Skill, bool)>>,
+        FxHashMap<i32, std::collections::VecDeque<(i32, crate::model::skill::Skill, bool)>>,
     pub minions_placed: usize,
     /// Forge of the Gods: kills since the last 15 s `FogRefresh` reset — the
     /// escalation counter behind the Lavasaurus ambush tiers (Java's static
@@ -445,7 +445,7 @@ pub struct World {
     /// The fight in the Atelia Castle, while there is one.
     pub kelbim: Option<crate::scripts::kelbim::Fight>,
     /// What `EnergySeeds` has out, and the place in its list of each.
-    pub energy_seeds: HashMap<i32, usize>,
+    pub energy_seeds: FxHashMap<i32, usize>,
     /// The raids on Anakim and on Lilith, while there are any.
     pub necropolis: [Option<crate::scripts::anakim_and_lilith::Raid>; 2],
     /// What goes on in Beleth's chamber.
@@ -466,13 +466,13 @@ pub struct World {
     pub pending_boss_spawns: Vec<(usize, usize, usize)>,
     /// npc id → its `dbSave` spawn definition, for the death/respawn writes
     /// (Java's `DBSpawnManager._spawns`).
-    pub boss_spawn_refs: HashMap<i32, (usize, usize, usize)>,
+    pub boss_spawn_refs: FxHashMap<i32, (usize, usize, usize)>,
     /// Spawn group `(spawn_idx, group_idx)` → its respawn generation. A
     /// pending `NpcRespawn` carries the generation it was armed in, and
     /// `despawn_group` (`SpawnGroup.despawnAll` → `stopRespawn`) bumps it, so
     /// the respawns it calls off no-op when they fire instead of being
     /// searched out of the whole timer queue.
-    pub respawn_epochs: HashMap<(usize, usize), u32>,
+    pub respawn_epochs: FxHashMap<(usize, usize), u32>,
     /// Region cell → door object ids in it — same shape as `npc_regions`
     /// (doors are static; built once by `model::door::spawn_doors`).
     pub door_regions: RegionIndex,
@@ -510,7 +510,7 @@ pub struct World {
     pub fences: Vec<i32>,
     /// `AirShipManager._airShipsInfo`: clan (or player) id → fuel, one per
     /// airship licence.
-    pub air_ship_licenses: std::collections::HashMap<i32, i32>,
+    pub air_ship_licenses: rustc_hash::FxHashMap<i32, i32>,
     /// The four `AirShipController` docks, in `airships::DOCKS` order.
     pub air_ship_docks: [crate::game_loop::space::clan_airships::Dock; 4],
     /// Geodata queries (LOS, walkability, heights). Constructed empty
@@ -571,14 +571,14 @@ pub struct World {
 
     /// Every clan, keyed by clan id (Java `ClanTable._clans`). Loaded once
     /// at boot (`DbEvent::ClansLoaded`); `create_clan` inserts.
-    pub clans: HashMap<i32, crate::model::clan::Clan>,
+    pub clans: FxHashMap<i32, crate::model::clan::Clan>,
     /// Live clan wars (Java: the shared `ClanWar` objects both clans map in
     /// `_atWarWith`; here one flat list, looked up by either side's id).
     /// Loaded from `clan_wars` at boot, mutated by `game_loop/clans.rs`.
     pub clan_wars: Vec<crate::model::clan::ClanWar>,
     /// Java `CrestTable._crests` — every stored crest bitmap, keyed by id.
     /// Loaded from `crests` at boot, mutated by `game_loop/clans.rs`.
-    pub crests: HashMap<i32, crate::model::clan::Crest>,
+    pub crests: FxHashMap<i32, crate::model::clan::Crest>,
     /// Java `CrestTable._nextId` — the next id `create_crest` allocates.
     /// Never reused even after the crest is deleted, so a stale client-side
     /// cache never shows the wrong image for a new crest at the same id.
@@ -586,28 +586,28 @@ pub struct World {
     /// Java `Clan._rank`, keyed by clan id: the cached `ClanTable.getClanRank`
     /// that `updateClanRanks` refreshes every 20 minutes (and `changeLevel`
     /// for its own clan). A clan with no entry reads 0, as a new one does.
-    pub clan_ranks: HashMap<i32, i32>,
+    pub clan_ranks: FxHashMap<i32, i32>,
     /// Java `ClanEntryManager._waitingList` — clanless players advertising
     /// themselves, keyed by player id.
-    pub recruit_waiting: HashMap<i32, crate::model::clan_entry::PledgeWaitingInfo>,
+    pub recruit_waiting: FxHashMap<i32, crate::model::clan_entry::PledgeWaitingInfo>,
     /// Java `ClanEntryManager._clanList` — clans advertising on the
     /// recruitment board, keyed by clan id.
-    pub recruit_clans: HashMap<i32, crate::model::clan_entry::PledgeRecruitInfo>,
+    pub recruit_clans: FxHashMap<i32, crate::model::clan_entry::PledgeRecruitInfo>,
     /// Java `ClanEntryManager._applicantList` — pending applications, keyed
     /// by clan id then applicant player id.
     pub recruit_applicants:
-        HashMap<i32, HashMap<i32, crate::model::clan_entry::PledgeApplicantInfo>>,
+        FxHashMap<i32, FxHashMap<i32, crate::model::clan_entry::PledgeApplicantInfo>>,
     /// Java `ClanEntryManager._playerLocked`/`_clanLocked` — the 5-minute
     /// re-registration cooldown after a cancelled waiting-list/board entry,
     /// as the tick it expires at.
-    pub recruit_player_lock: HashMap<i32, u64>,
-    pub recruit_clan_lock: HashMap<i32, u64>,
+    pub recruit_player_lock: FxHashMap<i32, u64>,
+    pub recruit_clan_lock: FxHashMap<i32, u64>,
 
     /// Grand-boss spawn/status records, keyed by boss NPC id (Java
     /// `GrandBossManager._storedInfo`/`_bossStatus`). Loaded once at boot
     /// (`DbEvent::GrandBossesLoaded`), filtered to bosses with a known NPC
     /// template. Backs the read-only `//grandboss` admin panel.
-    pub grand_bosses: HashMap<i32, crate::model::grand_boss::GrandBoss>,
+    pub grand_bosses: FxHashMap<i32, crate::model::grand_boss::GrandBoss>,
 
     /// Valakas's lifetime lair-entry count (Java `ValakasTeleporters`'s
     /// `static int playerCount`). It **only ever increments** — never reset on
@@ -628,19 +628,19 @@ pub struct World {
     /// against `clans` (the owning clan's `castle_id`).
     pub castles: Vec<crate::model::castle::Castle>,
     /// Castle → the NPCs its side has standing (Java `Castle._sideNpcs`).
-    pub castle_side_npcs: HashMap<i32, Vec<i32>>,
+    pub castle_side_npcs: FxHashMap<i32, Vec<i32>>,
 
     /// Each castle's siege (Java `Castle.getSiege()`), keyed by residence id.
     /// One per castle, built at boot (`DbEvent::SiegesLoaded`) from the
     /// `siege_clans` table. In-progress state is runtime-only.
-    pub sieges: HashMap<i32, crate::model::siege::Siege>,
+    pub sieges: FxHashMap<i32, crate::model::siege::Siege>,
     /// Java `Clan._siegeKills` / `_siegeDeaths` as `clan id → (kills,
     /// deaths)`. They belong to the **clan**, not to a siege: any kill between
     /// two clanned non-friends standing in an active siege zone (castle or
     /// fortress, registered or not) counts (`Player.onPlayerKill`), and only
     /// `Siege.endSiege` zeroes them, for that castle siege's attacker and
     /// defender clans. Runtime only; a destroyed clan's entry goes with it.
-    pub siege_kill_counts: HashMap<i32, (i32, i32)>,
+    pub siege_kill_counts: FxHashMap<i32, (i32, i32)>,
 
     /// The fortresses (Java `FortManager._forts`) by residence id, loaded at
     /// boot (`DbEvent::FortsLoaded`). Their sieges are in [`Self::sieges`].
@@ -654,27 +654,28 @@ pub struct World {
     /// The clan halls (Java `ClanHallData`), keyed by id — the static defs from
     /// `GameData` with ownership overlaid at boot (`DbEvent::ClanHallsLoaded`
     /// from the `clanhall` table).
-    pub clan_halls: HashMap<i32, crate::model::clan_hall::ClanHall>,
+    pub clan_halls: FxHashMap<i32, crate::model::clan_hall::ClanHall>,
 
     /// Live clan-hall auction bids (Java `ClanHallAuction._bidders`), keyed by
     /// `hall_id → clan_id → bid`. Loaded from `clanhall_auctions_bidders`.
-    pub clan_hall_bids: HashMap<i32, HashMap<i32, crate::model::clan_hall::ClanHallBid>>,
+    pub clan_hall_bids: FxHashMap<i32, FxHashMap<i32, crate::model::clan_hall::ClanHallBid>>,
 
     /// Active clan-hall functions (Java `ClanHall._functions`), keyed by
     /// `hall_id → func_id → function`. Loaded from `residence_functions`.
-    pub clan_hall_functions: HashMap<i32, HashMap<i32, crate::model::clan_hall::ActiveFunction>>,
+    pub clan_hall_functions:
+        FxHashMap<i32, FxHashMap<i32, crate::model::clan_hall::ActiveFunction>>,
 
     /// Active castle functions, keyed `(castle_id, func_type)` (Java
     /// `Castle._function`). **Runtime-only, like Java on this dist**: the
     /// reference's `Castle` constructor has `initFunctions()` commented out,
     /// so bought functions never survive a restart there either — the only
     /// divergence is that Java still writes the (never-read) DB rows.
-    pub castle_functions: HashMap<(i32, i32), crate::model::castle::CastleFunc>,
+    pub castle_functions: FxHashMap<(i32, i32), crate::model::castle::CastleFunc>,
 
     /// Clan notices (`clan_notices`, Java `Clan._notice`/`_noticeEnabled`),
     /// keyed by clan id — the board's clan page edits them. Loaded at boot
     /// beside the clans, saved through `DbCommand::SaveClanNotice`.
-    pub clan_notices: HashMap<i32, (bool, String)>,
+    pub clan_notices: FxHashMap<i32, (bool, String)>,
 
     /// The `tick` the current clan-hall auction cycle closes (Java
     /// `ClanHallAuctionManager.getRemainingTime`); set when the weekly close is
@@ -683,7 +684,7 @@ pub struct World {
 
     /// Per-castle siege-guard spawn points (`castle_siege_guards`, the stationed
     /// garrison), spawned at siege start (`DbEvent::SiegeGuardsLoaded`).
-    pub siege_guards: HashMap<i32, Vec<crate::model::siege::StationedGuard>>,
+    pub siege_guards: FxHashMap<i32, Vec<crate::model::siege::StationedGuard>>,
 
     /// `ZoneManager._debugItems` — the adena markers `//zone_visual` drops
     /// along zone borders, so `//zone_visual_clear` can decay exactly those and
@@ -699,13 +700,13 @@ pub struct World {
     /// product at construction, but "unseen" and "untouched since the last
     /// restock" are the same state, so there is nothing to pre-fill; see
     /// [`crate::game_loop::commerce::shop`].
-    pub buy_list_stock: HashMap<(i32, i32), crate::game_loop::commerce::shop::ProductStock>,
+    pub buy_list_stock: FxHashMap<(i32, i32), crate::game_loop::commerce::shop::ProductStock>,
 
     /// Per-castle **hired** mercenaries — the same table's `isHired = 1` rows,
     /// posted by the owning clan with tickets between sieges and spawned
     /// alongside the garrison when the siege starts (Java
     /// `SiegeGuardManager._droppedTickets`).
-    pub mercenaries: HashMap<i32, Vec<crate::model::siege::Mercenary>>,
+    pub mercenaries: FxHashMap<i32, Vec<crate::model::siege::Mercenary>>,
 
     /// The Grand Olympiad (G25): period state, the noble registry, and the two
     /// registration queues (Java `Olympiad` + `OlympiadManager`).
@@ -736,17 +737,17 @@ pub struct World {
     /// Offline character name -> object id, loaded once at boot (Java
     /// `CharInfoTable`). Mail is addressed by name to characters who need not
     /// be online, which is the only reason this exists. Keys are lowercased.
-    pub char_ids_by_name: HashMap<String, i32>,
+    pub char_ids_by_name: FxHashMap<String, i32>,
     /// Object id -> the character's name as stored (Java
     /// `CharInfoTable.getNameById`), for showing an offline character. Kept
     /// beside [`Self::char_ids_by_name`], whose keys are lowercased and so
     /// cannot be shown.
-    pub char_names_by_id: HashMap<i32, String>,
+    pub char_names_by_id: FxHashMap<i32, String>,
     /// Java `CharInfoTable._accessLevels`: every character's access level,
     /// for the checks that must answer it for an offline character (mail to
     /// a GM, the block list). Loaded with [`Self::char_ids_by_name`] and
     /// rewritten wherever the port changes an access level.
-    pub char_access_levels: HashMap<i32, i32>,
+    pub char_access_levels: FxHashMap<i32, i32>,
 
     /// Every character's ignore list — owner id → blocked ids (Java
     /// `BlockList`, the `relation = 1` rows of `character_friends`).
@@ -762,7 +763,7 @@ pub struct World {
     /// Holds only the `isInBlockList` half of Java's `isBlocked`; the
     /// `isBlockAll` half is the live message-refusal flag. Always ask through
     /// `game_loop::block_list::is_blocked`.
-    pub block_lists: HashMap<i32, std::collections::HashSet<i32>>,
+    pub block_lists: FxHashMap<i32, rustc_hash::FxHashSet<i32>>,
 
     /// The Monster Race Track runtime (G26.5).
     pub monster_race: crate::model::monster_race::MonsterRaceState,
@@ -784,7 +785,7 @@ pub struct World {
     /// the in-memory mirror of `account_premium` (Java `PremiumManager._premiumData`).
     /// Boot-loaded from the whole table (`DbEvent::PremiumLoaded`) rather than
     /// Java's lazy per-login load, so `//premium_*` works for any account.
-    pub premium: HashMap<String, i64>,
+    pub premium: FxHashMap<String, i64>,
 
     /// Community-board buffer schemes, the in-memory mirror of `buffer_schemes`
     /// (Java `SchemeBufferTable._schemesTable`): character object-id → its list
@@ -793,14 +794,14 @@ pub struct World {
     /// (Java bulk-saves at shutdown — this port avoids the shutdown hook the same
     /// way `premium` does). Scheme names are matched case-insensitively, like
     /// Java's `TreeMap(CASE_INSENSITIVE_ORDER)`.
-    pub buffer_schemes: HashMap<i32, Vec<(String, Vec<i32>)>>,
+    pub buffer_schemes: FxHashMap<i32, Vec<(String, Vec<i32>)>>,
 
     /// Community-board favorites, the in-memory mirror of `bbs_favorites`
     /// (Java `FavoriteBoard`): character object-id (`playerId`) → its favorites,
     /// newest first (Java `ORDER BY favAddDate DESC`). Boot-loaded from the whole
     /// table (`DbEvent::FavoritesLoaded`); add/delete write through immediately,
     /// mirroring `buffer_schemes` (Java re-queries the DB after each change).
-    pub bbs_favorites: HashMap<i32, Vec<Favorite>>,
+    pub bbs_favorites: FxHashMap<i32, Vec<Favorite>>,
 
     /// Next global `favId` to assign. `bbs_favorites.favId` is a table-wide
     /// AUTOINCREMENT primary key, so ids must be globally unique — Java lets SQL
@@ -813,15 +814,15 @@ pub struct World {
     /// navigated to (`title` → `bypass`), captured on `_bbshome`/`_bbstop` and
     /// popped by `bbs_add_fav` to build the favorite. Only the `HomeBoard` home
     /// branch registers one under the custom board.
-    pub cb_last_bypass: HashMap<i32, (String, String)>,
+    pub cb_last_bypass: FxHashMap<i32, (String, String)>,
 
     /// Live parties (`Party` objects have no Java-side registry — they only
     /// exist through member references; an id-keyed map is the Rust shape).
-    pub parties: HashMap<u32, crate::model::party::Party>,
+    pub parties: FxHashMap<u32, crate::model::party::Party>,
     pub next_party_id: u32,
     /// Live command channels (Java `CommandChannel` objects, also
     /// registry-less there — linked from each `Party`).
-    pub command_channels: HashMap<u32, crate::model::command_channel::CommandChannel>,
+    pub command_channels: FxHashMap<u32, crate::model::command_channel::CommandChannel>,
     pub next_command_channel_id: u32,
     /// Running duels (Java `DuelManager._duels`), keyed by duel id.
     /// Java `Creature.getSkillChannelized()` — per target, which channelers are
@@ -831,17 +832,17 @@ pub struct World {
     /// **size is the level** the channeled skill lands at, so this is not
     /// bookkeeping: it is the mechanic. Entries are added every channeling tick
     /// and dropped by `stop_channelizing` when a cast ends.
-    pub channelized: HashMap<i32, HashMap<i32, std::collections::HashSet<i32>>>,
+    pub channelized: FxHashMap<i32, FxHashMap<i32, rustc_hash::FxHashSet<i32>>>,
     /// Java `GlobalVariablesManager` — the `global_variables` table, in memory.
     ///
     /// A flat string map on purpose: Java's is the same, and its keys are
     /// composed at the call site (`"FourSepulchers" + npcId`). Read through
     /// [`crate::game_loop::upkeep::global_vars`], which owns the typed accessors and
     /// the write-through to the DB.
-    pub global_vars: HashMap<String, String>,
+    pub global_vars: FxHashMap<String, String>,
     /// Java `AnnouncementsTable`.
     pub(crate) announcements: crate::game_loop::upkeep::announcements::Announcements,
-    pub duels: HashMap<u32, crate::game_loop::combat::duel::Duel>,
+    pub duels: FxHashMap<u32, crate::game_loop::combat::duel::Duel>,
     pub next_duel_id: u32,
     /// Region cell → ground-item object ids in it (same shape as `npc_regions`;
     /// `ItemsOnGroundManager` visibility index).
@@ -867,7 +868,7 @@ pub struct World {
     /// enter-world, drained one-per-cycle by `game_loop::autosave_tick`, and
     /// cleared on logout (where the final flush happens instead). The
     /// memory-first model's timer that bounds how much a crash can lose.
-    pub player_autosave_due: HashMap<i32, u64>,
+    pub player_autosave_due: FxHashMap<i32, u64>,
     /// Java `Player._teleportWatchdog` (`TeleportWatchdogTask`): player object
     /// id → the tick its teleport is force-completed on if the client's
     /// `Appearing` never arrives. One entry per in-flight teleport; armed by
@@ -875,13 +876,13 @@ pub struct World {
     /// on completion (`Appearing`) or logout — Java's `ScheduledFuture` handle
     /// and its `cancel(false)` calls, expressed as a map rather than a
     /// scheduler entry precisely because it has to be cancellable.
-    pub teleport_watchdog_due: HashMap<i32, u64>,
+    pub teleport_watchdog_due: FxHashMap<i32, u64>,
     /// Java `AutoPotionTaskManager.PLAYERS` — who has `.apon` switched on.
     /// Transient: a relog needs the command again, as it does in Java.
-    pub auto_potion_players: std::collections::HashSet<i32>,
+    pub auto_potion_players: rustc_hash::FxHashSet<i32>,
     /// Java `AutoPlayTaskManager.IDLE_COUNT` — passes an auto-player has spent
     /// doing nothing, which drives the unstick nudge.
-    pub auto_play_idle: HashMap<i32, u32>,
+    pub auto_play_idle: FxHashMap<i32, u32>,
     /// Game RNG (Java `Rnd`) — owned here so handlers roll through `roll()`,
     /// which tests can force (`forced_rolls`) for deterministic combat.
     ///
@@ -942,22 +943,22 @@ impl World {
             tick: 0,
             scheduler: Scheduler::new(),
             clients: ClientTable::new(),
-            hwids: HashMap::new(),
-            protocol_versions: HashMap::new(),
-            client_tracerts: HashMap::new(),
-            inventory_blocked: std::collections::HashSet::new(),
-            siege_fame_armed: std::collections::HashMap::new(),
-            offline_traders: HashMap::new(),
+            hwids: FxHashMap::default(),
+            protocol_versions: FxHashMap::default(),
+            client_tracerts: FxHashMap::default(),
+            inventory_blocked: rustc_hash::FxHashSet::default(),
+            siege_fame_armed: rustc_hash::FxHashMap::default(),
+            offline_traders: FxHashMap::default(),
             objects: EntityStore::new(),
             npc_regions: RegionIndex::default(),
             npcs_by_id: rustc_hash::FxHashMap::default(),
             player_regions: RegionIndex::default(),
-            effect_zone_next_tick: HashMap::new(),
-            item_mana_consuming: HashMap::new(),
-            item_life_checks: HashMap::new(),
-            published_items: HashMap::new(),
-            world_chat_reuse: HashMap::new(),
-            trigger_casts: HashMap::new(),
+            effect_zone_next_tick: FxHashMap::default(),
+            item_mana_consuming: FxHashMap::default(),
+            item_life_checks: FxHashMap::default(),
+            published_items: FxHashMap::default(),
+            world_chat_reuse: FxHashMap::default(),
+            trigger_casts: FxHashMap::default(),
             minions_placed: 0,
             fog_kill_count: 0,
             mammon_spawns: Vec::new(),
@@ -976,9 +977,9 @@ impl World {
             atelia_captains_killed: 0,
             four_sepulchers: Default::default(),
             pending_boss_spawns: Vec::new(),
-            boss_spawn_refs: HashMap::new(),
+            boss_spawn_refs: FxHashMap::default(),
             door_regions: RegionIndex::default(),
-            respawn_epochs: HashMap::new(),
+            respawn_epochs: FxHashMap::default(),
             static_regions: RegionIndex::default(),
             next_npc_object_id: crate::game_loop::npc::FIRST_NPC_OBJECT_ID,
             id_pool: 0..0,
@@ -1012,35 +1013,35 @@ impl World {
             long_time_events: Default::default(),
             saving_santa: Default::default(),
             region_activation: rustc_hash::FxHashMap::default(),
-            clans: HashMap::new(),
+            clans: FxHashMap::default(),
             clan_wars: Vec::new(),
-            crests: HashMap::new(),
+            crests: FxHashMap::default(),
             next_crest_id: 1,
-            clan_ranks: HashMap::new(),
-            recruit_waiting: HashMap::new(),
-            recruit_clans: HashMap::new(),
-            recruit_applicants: HashMap::new(),
-            recruit_player_lock: HashMap::new(),
-            recruit_clan_lock: HashMap::new(),
-            grand_bosses: HashMap::new(),
+            clan_ranks: FxHashMap::default(),
+            recruit_waiting: FxHashMap::default(),
+            recruit_clans: FxHashMap::default(),
+            recruit_applicants: FxHashMap::default(),
+            recruit_player_lock: FxHashMap::default(),
+            recruit_clan_lock: FxHashMap::default(),
+            grand_bosses: FxHashMap::default(),
             valakas_entry_count: 0,
             sailren: Default::default(),
             cursed_weapons: Vec::new(),
             castles: Vec::new(),
-            castle_side_npcs: HashMap::new(),
-            sieges: HashMap::new(),
-            siege_kill_counts: HashMap::new(),
+            castle_side_npcs: FxHashMap::default(),
+            sieges: FxHashMap::default(),
+            siege_kill_counts: FxHashMap::default(),
             forts: std::collections::BTreeMap::new(),
             manor: crate::model::manor::ManorState::default(),
-            clan_halls: HashMap::new(),
-            clan_hall_bids: HashMap::new(),
-            clan_hall_functions: HashMap::new(),
-            castle_functions: HashMap::new(),
-            clan_notices: HashMap::new(),
+            clan_halls: FxHashMap::default(),
+            clan_hall_bids: FxHashMap::default(),
+            clan_hall_functions: FxHashMap::default(),
+            castle_functions: FxHashMap::default(),
+            clan_notices: FxHashMap::default(),
             auction_end_tick: 0,
-            siege_guards: HashMap::new(),
-            buy_list_stock: HashMap::new(),
-            mercenaries: HashMap::new(),
+            siege_guards: FxHashMap::default(),
+            buy_list_stock: FxHashMap::default(),
+            mercenaries: FxHashMap::default(),
             zone_debug_items: Vec::new(),
             olympiad: crate::model::olympiad::OlympiadState::default(),
             bot_reports: crate::game_loop::moderation::bot_report::BotReportTable::default(),
@@ -1052,26 +1053,26 @@ impl World {
             mail: crate::model::mail::MailManager::default(),
             mentoring: Default::default(),
             commission: Default::default(),
-            char_ids_by_name: HashMap::new(),
-            char_names_by_id: HashMap::new(),
-            char_access_levels: HashMap::new(),
-            block_lists: HashMap::new(),
+            char_ids_by_name: FxHashMap::default(),
+            char_names_by_id: FxHashMap::default(),
+            char_access_levels: FxHashMap::default(),
+            block_lists: FxHashMap::default(),
             monster_race: crate::model::monster_race::MonsterRaceState::default(),
             punishments: crate::model::punishment::PunishmentManager::default(),
             petitions: crate::model::petition::PetitionManager::default(),
-            premium: HashMap::new(),
-            buffer_schemes: HashMap::new(),
-            bbs_favorites: HashMap::new(),
+            premium: FxHashMap::default(),
+            buffer_schemes: FxHashMap::default(),
+            bbs_favorites: FxHashMap::default(),
             next_fav_id: 1,
-            cb_last_bypass: HashMap::new(),
-            parties: HashMap::new(),
+            cb_last_bypass: FxHashMap::default(),
+            parties: FxHashMap::default(),
             next_party_id: 1,
-            command_channels: HashMap::new(),
+            command_channels: FxHashMap::default(),
             next_command_channel_id: 1,
-            channelized: HashMap::new(),
-            global_vars: HashMap::new(),
+            channelized: FxHashMap::default(),
+            global_vars: FxHashMap::default(),
             announcements: Default::default(),
-            duels: HashMap::new(),
+            duels: FxHashMap::default(),
             next_duel_id: 1,
             ground_item_regions: RegionIndex::default(),
             request_seq: 0,
@@ -1079,10 +1080,10 @@ impl World {
             decay_task_seq: 0,
             pc_cafe_seq: 0,
             db,
-            player_autosave_due: HashMap::new(),
-            teleport_watchdog_due: HashMap::new(),
-            auto_potion_players: std::collections::HashSet::new(),
-            auto_play_idle: HashMap::new(),
+            player_autosave_due: FxHashMap::default(),
+            teleport_watchdog_due: FxHashMap::default(),
+            auto_potion_players: rustc_hash::FxHashSet::default(),
+            auto_play_idle: FxHashMap::default(),
             rng: std::cell::RefCell::new(rand::make_rng()),
             quest_attack_skill: None,
             skill_item_potion: false,

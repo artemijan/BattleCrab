@@ -6,7 +6,7 @@
 //! `<duration time>` in minutes, `isPremium` (the dyes the 4th slot takes) and
 //! the `<skill>`s a worn dye grants.
 
-use std::collections::HashMap;
+use rustc_hash::FxHashMap;
 
 use quick_xml::events::Event;
 use tracing::{info, warn};
@@ -105,7 +105,7 @@ impl HennaStatSums {
 
 #[derive(Debug, Clone, Default, serde::Serialize, serde::Deserialize)]
 pub struct HennaData {
-    hennas: HashMap<i32, Henna>,
+    hennas: FxHashMap<i32, Henna>,
 }
 
 impl HennaData {

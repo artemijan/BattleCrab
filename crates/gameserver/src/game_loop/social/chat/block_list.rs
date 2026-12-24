@@ -215,7 +215,7 @@ fn send_list_to_owner(world: &World, client_id: u32, owner_oid: i32) {
         .get(&owner_oid)
         .map(|set| {
             let mut v: Vec<i32> = set.iter().copied().collect();
-            // A `HashSet` has no order; sort so the window is stable between
+            // A `FxHashSet` has no order; sort so the window is stable between
             // openings rather than reshuffling on each request.
             v.sort_unstable();
             v

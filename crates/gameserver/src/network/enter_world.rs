@@ -429,7 +429,7 @@ pub fn skill_list_rows(
     // added transiently with `addSkill(…, false)` — clan skills and the augment
     // options' active skills — in one list. Merge so an id present in more than
     // one source isn't double-written; the player's own level wins.
-    let mut merged: std::collections::HashMap<i32, i32> = skills.0.clone();
+    let mut merged: rustc_hash::FxHashMap<i32, i32> = skills.0.clone();
     for (&id, &lvl) in &clan_skills.0 {
         merged.entry(id).or_insert(lvl);
     }

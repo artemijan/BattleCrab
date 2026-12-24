@@ -3,7 +3,7 @@
 //! the pure schedule math; the lifecycle state machine, bidding, and delivery
 //! come in later slices.
 
-use std::collections::HashMap;
+use rustc_hash::FxHashMap;
 
 use enum_ordinalize::Ordinalize;
 
@@ -143,9 +143,9 @@ pub struct ItemAuctionManager {
     /// `MAX(auctionId)+1` at boot).
     pub next_auction_id: i32,
     /// Live auctions by id (across all instances), loaded from `item_auction`.
-    pub auctions: HashMap<i32, ItemAuction>,
+    pub auctions: FxHashMap<i32, ItemAuction>,
     /// Per-auctioneer-NPC current/next pointers (Java the per-instance fields).
-    pub instances: HashMap<i32, InstanceRuntime>,
+    pub instances: FxHashMap<i32, InstanceRuntime>,
 }
 
 impl ItemAuctionManager {

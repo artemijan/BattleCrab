@@ -28,7 +28,7 @@
 //! `RequestEnchantItem` Ex-packet handshake, the `EnchantItemRequest` state,
 //! and the success/fail item mutation) is a separate layer built on top of it.
 
-use std::collections::{HashMap, HashSet};
+use rustc_hash::{FxHashMap, FxHashSet};
 
 use quick_xml::events::Event;
 use tracing::info;
@@ -84,7 +84,7 @@ struct EnchantRateItem {
     /// `<item magicWeapon=…>`; `None` means "don't care".
     magic_weapon: Option<bool>,
     /// `<item itemId=…>` whitelist; empty means "any item".
-    item_ids: HashSet<i32>,
+    item_ids: FxHashSet<i32>,
 }
 
 impl EnchantRateItem {
@@ -134,7 +134,7 @@ pub struct EnchantScroll {
     /// `<item id=… altScrollGroupId=…>` whitelist (Java `_items`): item id →
     /// the scroll group read for it, `scroll_group_id` when the row names
     /// none. Empty = the scroll works on any matching item.
-    pub item_ids: HashMap<i32, i32>,
+    pub item_ids: FxHashMap<i32, i32>,
 }
 
 impl EnchantScroll {
@@ -169,10 +169,10 @@ pub struct EnchantSupport {
 
 #[derive(Debug, Default, Clone, serde::Serialize, serde::Deserialize)]
 pub struct EnchantData {
-    item_groups: HashMap<String, EnchantItemGroup>,
-    scroll_groups: HashMap<i32, EnchantScrollGroup>,
-    scrolls: HashMap<i32, EnchantScroll>,
-    supports: HashMap<i32, EnchantSupport>,
+    item_groups: FxHashMap<String, EnchantItemGroup>,
+    scroll_groups: FxHashMap<i32, EnchantScrollGroup>,
+    scrolls: FxHashMap<i32, EnchantScroll>,
+    supports: FxHashMap<i32, EnchantSupport>,
     /// `EnchantItemGroupsData._maxWeaponEnchant` / `_maxArmorEnchant` /
     /// `_maxAccessoryEnchant` — the ceilings `OverEnchantProtection` measures
     /// against. Java does not read them from a field in the XML: it *infers*
@@ -655,7 +655,7 @@ fn build_scroll(e: &quick_xml::events::BytesStart) -> Option<EnchantScroll> {
         random_max: attr(e, "randomEnchantMax")
             .and_then(|s| s.parse().ok())
             .unwrap_or(min),
-        item_ids: HashMap::new(),
+        item_ids: FxHashMap::default(),
     })
 }
 

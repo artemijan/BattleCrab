@@ -315,7 +315,7 @@ pub(crate) fn calculate_rewards(world: &mut World, npc_oid: i32, killer_oid: i32
     } else {
         1.0
     };
-    let mut processed: std::collections::HashSet<i32> = std::collections::HashSet::new();
+    let mut processed: rustc_hash::FxHashSet<i32> = rustc_hash::FxHashSet::default();
     for &(player_oid, damage) in &shares {
         if processed.contains(&player_oid) {
             continue;
@@ -390,7 +390,7 @@ pub(crate) fn calculate_rewards(world: &mut World, npc_oid: i32, killer_oid: i32
         let cc_id = crate::game_loop::party::command_channel::cc_id_of_party(world, party_id);
         let members =
             crate::game_loop::party::command_channel::cc_or_party_members(world, party_id);
-        let share_of: std::collections::HashMap<i32, f64> = shares.iter().copied().collect();
+        let share_of: rustc_hash::FxHashMap<i32, f64> = shares.iter().copied().collect();
         let npc_instance = crate::game_loop::helpers::instance_of(world, npc_oid);
         let mut party_dmg = 0.0;
         let mut rewarded: Vec<(i32, i32)> = Vec::new();
@@ -581,8 +581,8 @@ struct DropCtx {
     herb_amount_mult: f64,
     raid_chance_mult: f64,
     raid_amount_mult: f64,
-    by_id_chance: std::collections::HashMap<i32, f64>,
-    by_id_amount: std::collections::HashMap<i32, f64>,
+    by_id_chance: rustc_hash::FxHashMap<i32, f64>,
+    by_id_amount: rustc_hash::FxHashMap<i32, f64>,
     champion_cfg: crate::config::ChampionConfig,
     /// The killer's `BONUS_DROP_RATE`, `BONUS_DROP_AMOUNT`, `BONUS_DROP_ADENA`
     /// and `BONUS_SPOIL_RATE` multipliers.

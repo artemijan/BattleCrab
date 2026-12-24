@@ -194,7 +194,7 @@ fn a_commander_who_strengthens_himself() {
 #[test]
 fn twelve_commanders_and_the_fort_is_taken() {
     let (mut world, _rx, id) = fort();
-    let mut came = std::collections::HashSet::new();
+    let mut came = rustc_hash::FxHashSet::default();
     for n in 1..=12 {
         let gun = [24023, 24042]
             .iter()

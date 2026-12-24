@@ -8,7 +8,7 @@
 //! variables); the info request and the Monk of Chaos both require the dual
 //! class. The port requires the dual class to be active.
 
-use std::collections::HashMap;
+use rustc_hash::FxHashMap;
 
 use crate::data::skill_tree::{AcquireSkillType, SkillLearn};
 use crate::game_loop::character::{certification, inventory, subclass};
@@ -36,7 +36,7 @@ const ERTHEIA: i32 = 6;
 /// Revelation skills need an awakened class of this level.
 const REVELATION_MIN_LEVEL: i32 = 85;
 
-pub(super) fn known(world: &World, oid: i32) -> HashMap<i32, i32> {
+pub(super) fn known(world: &World, oid: i32) -> FxHashMap<i32, i32> {
     world
         .objects
         .get_component::<SkillBook>(&oid)

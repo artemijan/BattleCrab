@@ -16,14 +16,14 @@ use super::QuestCtx;
 use crate::game_loop::helpers;
 use crate::scheduler::{ScheduledTask, ms_to_ticks};
 use crate::world::World;
-use std::collections::HashMap;
+use rustc_hash::FxHashMap;
 
 /// `TimerHolder.isEqual`'s identity: script, event, npc (0 = none), player
 /// (0 = none).
 type TimerKey = (&'static str, String, i32, i32);
 
 #[derive(Default)]
-pub struct ScriptTimers(HashMap<TimerKey, u64>);
+pub struct ScriptTimers(FxHashMap<TimerKey, u64>);
 
 impl ScriptTimers {
     /// `cancelTimer(event, null, null)` from outside a script's context.
@@ -108,7 +108,7 @@ type QuestTimerKey = (&'static str, String, i32, i32);
 /// scheduled task carries. Cancelling removes the entry, so the task no-ops.
 /// Not persisted, like Java.
 #[derive(Default)]
-pub struct QuestTimers(HashMap<QuestTimerKey, u64>);
+pub struct QuestTimers(FxHashMap<QuestTimerKey, u64>);
 
 impl QuestTimers {
     /// `quest`'s pending timers: name, npc, player (0 = none) and the seq

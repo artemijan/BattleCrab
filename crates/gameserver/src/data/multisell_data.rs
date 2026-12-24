@@ -15,7 +15,7 @@
 //!   valid but refused at exchange time (`MultiSellChoose`), like Java's
 //!   "non-implemented special item" branch.
 
-use std::collections::{HashMap, HashSet};
+use rustc_hash::{FxHashMap, FxHashSet};
 
 use quick_xml::events::Event;
 use tracing::{info, warn};
@@ -75,7 +75,7 @@ pub struct MultisellList {
     /// `_npcsAllowed`: `None` = no `<npcs>` tag = allowed from no NPC (Java's
     /// set is `null` and `isNpcAllowed` answers false); `Some(set)` = only
     /// those ids. The CB lists carry the sentinel `-1`.
-    pub npcs_allowed: Option<HashSet<i32>>,
+    pub npcs_allowed: Option<FxHashSet<i32>>,
 }
 
 impl MultisellList {
@@ -118,7 +118,7 @@ impl MultisellList {
 
 #[derive(Default, Clone, serde::Serialize, serde::Deserialize)]
 pub struct MultisellData {
-    by_id: HashMap<i32, MultisellList>,
+    by_id: FxHashMap<i32, MultisellList>,
 }
 
 impl MultisellData {
@@ -128,7 +128,7 @@ impl MultisellData {
         custom: bool,
         correct_prices: bool,
     ) -> Self {
-        let mut by_id = HashMap::new();
+        let mut by_id = FxHashMap::default();
         // Retail lists first, then the custom overlay (`CustomMultisellLoad`,
         // **True** on this dist — these are the `6000xx` community-board shop
         // lists, so turning it off empties the CB shop).
@@ -208,7 +208,7 @@ fn parse_file(
         npcs_allowed: None,
     };
     let mut cur: Option<MultisellEntry> = None;
-    let mut npcs: Option<HashSet<i32>> = None;
+    let mut npcs: Option<FxHashSet<i32>> = None;
     let mut in_npc = false;
 
     for event in xml::events(&content) {
@@ -232,7 +232,7 @@ fn parse_file(
                             .and_then(|v| v.parse().ok())
                             .unwrap_or(1.0);
                     }
-                    "npcs" => npcs = Some(HashSet::new()),
+                    "npcs" => npcs = Some(FxHashSet::default()),
                     "npc" => in_npc = true,
                     "item" => {
                         cur = Some(MultisellEntry {

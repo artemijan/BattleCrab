@@ -529,7 +529,7 @@ fn upgrade_list(world: &mut World, product: i32) {
             }],
             stackable: false,
         }],
-        npcs_allowed: Some(std::collections::HashSet::from([-1])),
+        npcs_allowed: Some(rustc_hash::FxHashSet::from_iter([-1])),
     });
 }
 

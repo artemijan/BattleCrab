@@ -30,7 +30,7 @@ const Q10704: &str = "Q10704_BottleOfOctavisSoul";
 const Q10373: &str = "Q10373_ExploringTheDimensionSealingTheDimension";
 
 fn set_quest(world: &mut World, quest: &str, st: u8, cond: i32) {
-    let mut vars = std::collections::HashMap::new();
+    let mut vars = rustc_hash::FxHashMap::default();
     if cond > 0 {
         vars.insert("cond".to_string(), cond.to_string());
     }

@@ -2,7 +2,8 @@
 //! `CombatFlag` keep while its siege runs. The registered clans live in the
 //! siege map beside the castles' (`World::sieges`, keyed by residence id).
 
-use std::collections::{BTreeMap, HashMap};
+use rustc_hash::FxHashMap;
+use std::collections::BTreeMap;
 
 use super::castle::CastleFunc;
 use super::siege::SiegeSpawn;
@@ -99,7 +100,7 @@ pub struct Fort {
     pub supply_level: i32,
     pub functions: BTreeMap<i32, CastleFunc>,
     /// `fort_doorupgrade`: HP added to a door.
-    pub door_hp: HashMap<i32, i32>,
+    pub door_hp: FxHashMap<i32, i32>,
     pub spawns: FortSpawns,
 
     /// The NPCs standing now.

@@ -25,7 +25,8 @@
 
 use std::cell::RefCell;
 
-use std::collections::{BTreeMap, BTreeSet, HashMap};
+use rustc_hash::FxHashMap;
+use std::collections::{BTreeMap, BTreeSet};
 
 use tracing::info;
 
@@ -69,16 +70,16 @@ pub(crate) const FEAR_TICKS: i32 = 5;
 /// be dropped here).
 pub fn option_effects(
     name: &str,
-    params: &HashMap<String, String>,
+    params: &FxHashMap<String, String>,
 ) -> Vec<crate::model::skill::effects::SkillEffect> {
     let effect = ParsedEffect {
         scope: EffectScope::General,
         name: name.to_string(),
         params: params
             .iter()
-            .map(|(k, v)| (k.clone(), HashMap::from([(0, v.clone())])))
+            .map(|(k, v)| (k.clone(), FxHashMap::from_iter([(0, v.clone())])))
             .collect(),
-        sub_params: HashMap::new(),
+        sub_params: FxHashMap::default(),
         mode: params
             .get("mode")
             .cloned()
@@ -474,23 +475,23 @@ impl SkillGaps {
 
 #[derive(Clone, serde::Serialize, serde::Deserialize)]
 pub struct SkillData {
-    skills: HashMap<(i32, i32), Skill>,
+    skills: FxHashMap<(i32, i32), Skill>,
     /// The enchanted variants, keyed `(id, level, subLevel)` — Java pre-builds
     /// one `Skill` per declared sub-level (routes 1001–1020 / 2001–2020 /
     /// 3001–3020) exactly like this (PLAN_G19_SKILL_ENCHANT.md).
-    enchanted: HashMap<(i32, i32, i32), Skill>,
+    enchanted: FxHashMap<(i32, i32, i32), Skill>,
     /// `EnchantSkillGroupsData`'s route map: which sub-level ranges each
     /// `(id, level)` can enchant into. Non-empty = `Skill.isEnchantable()`.
-    routes: HashMap<(i32, i32), Vec<(i32, i32)>>,
+    routes: FxHashMap<(i32, i32), Vec<(i32, i32)>>,
     /// `Skill.getName()` — `<skill name="…">`, keyed by **id alone**: the name
     /// sits on the `<skill>` element, so every level and enchant sub-level of
     /// that skill shares it. Java hangs a copy off each `Skill` instance;
     /// one entry per id is the same data for a fraction of the strings. Read
     /// by the packets that name a skill back to the player.
-    names: HashMap<i32, String>,
+    names: FxHashMap<i32, String>,
     /// Java `SkillData._maxSkillLevels`: the highest level built per id,
     /// enchanted instances included.
-    max_levels: HashMap<i32, i32>,
+    max_levels: FxHashMap<i32, i32>,
     /// What the parse dropped — see [`SkillGaps`].
     gaps: SkillGaps,
 }
@@ -499,11 +500,11 @@ pub struct SkillData {
 /// per-id names), plus the coverage record of everything it had to drop.
 #[derive(Default)]
 pub(crate) struct ParsedSkills {
-    pub(crate) skills: HashMap<(i32, i32), Skill>,
-    pub(crate) enchanted: HashMap<(i32, i32, i32), Skill>,
-    pub(crate) routes: HashMap<(i32, i32), Vec<(i32, i32)>>,
-    pub(crate) names: HashMap<i32, String>,
-    pub(crate) max_levels: HashMap<i32, i32>,
+    pub(crate) skills: FxHashMap<(i32, i32), Skill>,
+    pub(crate) enchanted: FxHashMap<(i32, i32, i32), Skill>,
+    pub(crate) routes: FxHashMap<(i32, i32), Vec<(i32, i32)>>,
+    pub(crate) names: FxHashMap<i32, String>,
+    pub(crate) max_levels: FxHashMap<i32, i32>,
     /// `RefCell` because the recording sites sit inside `build_skill`'s
     /// `build_scope` closure, which is called once per effect scope and would
     /// otherwise have to become `FnMut` and fight the borrow checker for a
@@ -628,7 +629,7 @@ impl SkillData {
     /// `operateType=T` is exempt — Java compares `_operateType !=
     /// SkillOperateType.T`, so the `TG`/`AU` toggles do take the list. Applied
     /// once at boot (`main.rs`) so every downstream reader of `abnormal_time` (buff expiry, DoT ticks) sees it.
-    pub fn apply_skill_duration_list(&mut self, list: &HashMap<i32, i32>) {
+    pub fn apply_skill_duration_list(&mut self, list: &FxHashMap<i32, i32>) {
         if list.is_empty() {
             return;
         }
@@ -651,11 +652,11 @@ impl SkillData {
     #[doc(hidden)]
     pub fn empty() -> Self {
         Self {
-            skills: HashMap::new(),
-            enchanted: HashMap::new(),
-            routes: HashMap::new(),
-            names: HashMap::new(),
-            max_levels: HashMap::new(),
+            skills: FxHashMap::default(),
+            enchanted: FxHashMap::default(),
+            routes: FxHashMap::default(),
+            names: FxHashMap::default(),
+            max_levels: FxHashMap::default(),
             gaps: SkillGaps::default(),
         }
     }
@@ -691,7 +692,7 @@ impl SkillData {
 
 /// A field's per-level values, keyed by level; `0` is the "applies to every
 /// level" sentinel used for bare scalars.
-pub(crate) type LeveledValues = HashMap<String, HashMap<i32, String>>;
+pub(crate) type LeveledValues = FxHashMap<String, FxHashMap<i32, String>>;
 
 /// Look up `field` at `level`, falling back to the scalar (level 0) entry.
 pub(crate) fn value_at<'a>(values: &'a LeveledValues, field: &str, level: i32) -> Option<&'a str> {
@@ -874,10 +875,10 @@ pub(crate) struct ParsedCondition {
     scope: CondScope,
     name: String,
     params: LeveledValues,
-    sub_params: HashMap<String, Vec<RangedRow>>,
+    sub_params: FxHashMap<String, Vec<RangedRow>>,
     /// List-valued params — `<weaponType><item>DUAL</item>…` and
     /// `<npcIds><item>13018</item>…`. Never level-tabled in this datapack.
-    lists: HashMap<String, Vec<String>>,
+    lists: FxHashMap<String, Vec<String>>,
 }
 
 /// One `<effect>` element as parsed, before it is resolved into a per-level
@@ -889,7 +890,7 @@ pub(crate) struct ParsedEffect {
     params: LeveledValues,
     /// Ranged `<value>` rows inside this effect's params, resolved per
     /// (level, sub) at finalize.
-    sub_params: HashMap<String, Vec<RangedRow>>,
+    sub_params: FxHashMap<String, Vec<RangedRow>>,
     mode: String,
     groups: Vec<RestorationGroup>,
     armor_condition: u8,
@@ -975,7 +976,7 @@ pub(crate) fn finalize_skill(
     level_range: (i32, i32),
     values: &LeveledValues,
     effects: &[ParsedEffect],
-    field_rows: &HashMap<String, Vec<RangedRow>>,
+    field_rows: &FxHashMap<String, Vec<RangedRow>>,
     conditions: &[ParsedCondition],
     out: &mut ParsedSkills,
 ) {
@@ -1027,7 +1028,7 @@ pub(crate) fn finalize_skill(
 /// are 1-based offsets into the row's ranges — Java `SkillData.parseValues`.
 fn patched_values(
     values: &LeveledValues,
-    field_rows: &HashMap<String, Vec<RangedRow>>,
+    field_rows: &FxHashMap<String, Vec<RangedRow>>,
     level: i32,
     sub: i32,
 ) -> LeveledValues {
@@ -1045,7 +1046,7 @@ fn patched_values(
 /// against the values written by the passes before it.
 fn apply_ranged_rows(
     out: &mut LeveledValues,
-    rows_by_field: &HashMap<String, Vec<RangedRow>>,
+    rows_by_field: &FxHashMap<String, Vec<RangedRow>>,
     level: i32,
     sub: i32,
 ) {
@@ -1140,7 +1141,7 @@ fn patched_effects(effects: &[ParsedEffect], level: i32, sub: i32) -> Vec<Parsed
 /// sub-level -1 in Java and declares nothing.
 fn declared_levels(
     (from_level, to_level): (i32, i32),
-    field_rows: &HashMap<String, Vec<RangedRow>>,
+    field_rows: &FxHashMap<String, Vec<RangedRow>>,
     effects: &[ParsedEffect],
     conditions: &[ParsedCondition],
 ) -> BTreeMap<i32, BTreeSet<i32>> {

@@ -7,7 +7,7 @@
 
 use crate::data::xml;
 use quick_xml::events::Event;
-use std::collections::HashMap;
+use rustc_hash::FxHashMap;
 use tracing::info;
 
 pub const SAYUNE_DATA_FILE: &str = "data/SayuneData.xml";
@@ -33,7 +33,7 @@ impl SayuneEntry {
 
 #[derive(Debug, Clone, Default, serde::Serialize, serde::Deserialize)]
 pub struct SayuneData {
-    maps: HashMap<i32, SayuneEntry>,
+    maps: FxHashMap<i32, SayuneEntry>,
 }
 
 impl SayuneData {
@@ -46,7 +46,7 @@ impl SayuneData {
     }
 
     fn parse(content: &str) -> Self {
-        let mut maps = HashMap::new();
+        let mut maps = FxHashMap::default();
         // The open `<map>` and, above it, every open point: a finished
         // element is added to the entry below it on the stack.
         let mut stack: Vec<SayuneEntry> = Vec::new();

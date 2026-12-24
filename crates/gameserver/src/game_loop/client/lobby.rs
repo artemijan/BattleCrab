@@ -684,13 +684,13 @@ fn filter_skills_on_select(world: &World, chr: &mut crate::db::CharData) {
     if world.data.admin.is_gm(chr.access_level) {
         return;
     }
-    let subs: std::collections::HashMap<i32, i32> = chr
+    let subs: rustc_hash::FxHashMap<i32, i32> = chr
         .skills
         .iter()
         .filter(|&&(_, _, sub)| sub > 0)
         .map(|&(id, _, sub)| (id, sub))
         .collect();
-    let mut skills: std::collections::HashMap<i32, i32> =
+    let mut skills: rustc_hash::FxHashMap<i32, i32> =
         chr.skills.iter().map(|&(id, lvl, _)| (id, lvl)).collect();
     let changes = crate::game_loop::death::maybe_skill_remove_on_delevel(
         world,

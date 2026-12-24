@@ -238,7 +238,7 @@ pub(crate) async fn create_character(
     // Initial equipment + starting adena. The item_id → object_id map feeds
     // ITEM shortcut resolution below (first occurrence wins, like Java
     // `getItemByItemId`).
-    let mut item_object_ids: std::collections::HashMap<i32, i64> = std::collections::HashMap::new();
+    let mut item_object_ids: rustc_hash::FxHashMap<i32, i64> = rustc_hash::FxHashMap::default();
     for item in &data.items {
         let item_object_id = *next_id;
         *next_id += 1;

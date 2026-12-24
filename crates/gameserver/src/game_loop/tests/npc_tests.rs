@@ -1202,7 +1202,7 @@ fn npc_weapon_glow_rolls_per_instance_when_enabled() {
 
     // Config on → a per-instance roll inside Java's inclusive 4..=21.
     world.cfg.npc.enable_random_enchant_effect = true;
-    let mut seen = std::collections::HashSet::new();
+    let mut seen = rustc_hash::FxHashSet::default();
     for _ in 0..60 {
         let oid = game_loop::npc::spawn_npc_at(&mut world, GLOWY, 0, 0, 0, 0).expect("spawned");
         let e = world

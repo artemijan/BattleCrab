@@ -16,7 +16,7 @@
 //! ported anyway, per the standing rule that a disabled flag is not a reason to
 //! skip a port.
 
-use std::collections::HashSet;
+use rustc_hash::FxHashSet;
 
 use commons::config::PropertiesParser;
 use regex::Regex;
@@ -41,7 +41,7 @@ pub struct ChatFilterConfig {
     /// throws" into one warning at boot — the one deliberate deviation here.
     pub patterns: Vec<Regex>,
     /// `BanChatChannels`.
-    pub ban_chat_channels: HashSet<ChatType>,
+    pub ban_chat_channels: FxHashSet<ChatType>,
 }
 
 impl ChatFilterConfig {
@@ -111,7 +111,7 @@ fn compile_patterns(body: &str) -> Vec<Regex> {
 ///
 /// A name this port has no variant for is skipped with a warning rather than
 /// aborting the load.
-fn parse_ban_channels(raw: &str) -> HashSet<ChatType> {
+fn parse_ban_channels(raw: &str) -> FxHashSet<ChatType> {
     raw.split(';')
         .map(str::trim)
         .filter(|s| !s.is_empty())

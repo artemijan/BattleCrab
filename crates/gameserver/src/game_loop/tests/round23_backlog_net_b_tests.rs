@@ -44,7 +44,7 @@ fn others_and_summon_targets_refuse_silently() {
     }
 }
 
-/// `getRouteForSkill` is a `HashSet<Integer>`: the routes go out in its
+/// `getRouteForSkill` is a `FxHashSet<Integer>`: the routes go out in its
 /// bucket order.
 #[test]
 fn enchant_routes_follow_java_hash_set_order() {

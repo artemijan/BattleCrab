@@ -566,7 +566,7 @@ pub(crate) fn handle_say2(world: &mut World, client_id: u32, body: &[u8]) {
                 }
                 None => world.objects.add_components(
                     &receiver_oid,
-                    Whisperers(std::collections::HashSet::from([sender_oid])),
+                    Whisperers(rustc_hash::FxHashSet::from_iter([sender_oid])),
                 ),
             }
             let mask = whisper_relation_mask(world, sender_oid, receiver_oid);

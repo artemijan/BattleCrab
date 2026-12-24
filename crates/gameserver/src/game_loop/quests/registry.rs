@@ -1,43 +1,43 @@
 //! The quest registry: script list plus the per-event npc-id indices.
 
 use super::QuestScript;
-use std::collections::HashMap;
+use rustc_hash::FxHashMap;
 use std::sync::Arc;
 /// Java `QuestManager` + the per-`NpcTemplate` listener containers, built
 /// once at boot: name lookup plus npc-id → script indexes for the
 /// start/talk/kill event routes.
 pub struct QuestRegistry {
     scripts: Vec<Arc<dyn QuestScript>>,
-    by_name: HashMap<&'static str, usize>,
-    start: HashMap<i32, Vec<usize>>,
-    talk: HashMap<i32, Vec<usize>>,
-    kill: HashMap<i32, Vec<usize>>,
-    attack: HashMap<i32, Vec<usize>>,
-    spawn: HashMap<i32, Vec<usize>>,
-    skill_see: HashMap<i32, Vec<usize>>,
-    aggro_enter: HashMap<i32, Vec<usize>>,
-    npc_hate: HashMap<i32, Vec<usize>>,
-    summon_spawn: HashMap<i32, Vec<usize>>,
-    spell_finished: HashMap<i32, Vec<usize>>,
-    creature_see: HashMap<i32, Vec<usize>>,
-    move_finished: HashMap<i32, Vec<usize>>,
-    traps: HashMap<i32, Vec<usize>>,
-    node_arrived: HashMap<i32, Vec<usize>>,
-    route_finished: HashMap<i32, Vec<usize>>,
-    menu_select: HashMap<i32, Vec<usize>>,
-    enter_zone: HashMap<i32, Vec<usize>>,
-    exit_zone: HashMap<i32, Vec<usize>>,
+    by_name: FxHashMap<&'static str, usize>,
+    start: FxHashMap<i32, Vec<usize>>,
+    talk: FxHashMap<i32, Vec<usize>>,
+    kill: FxHashMap<i32, Vec<usize>>,
+    attack: FxHashMap<i32, Vec<usize>>,
+    spawn: FxHashMap<i32, Vec<usize>>,
+    skill_see: FxHashMap<i32, Vec<usize>>,
+    aggro_enter: FxHashMap<i32, Vec<usize>>,
+    npc_hate: FxHashMap<i32, Vec<usize>>,
+    summon_spawn: FxHashMap<i32, Vec<usize>>,
+    spell_finished: FxHashMap<i32, Vec<usize>>,
+    creature_see: FxHashMap<i32, Vec<usize>>,
+    move_finished: FxHashMap<i32, Vec<usize>>,
+    traps: FxHashMap<i32, Vec<usize>>,
+    node_arrived: FxHashMap<i32, Vec<usize>>,
+    route_finished: FxHashMap<i32, Vec<usize>>,
+    menu_select: FxHashMap<i32, Vec<usize>>,
+    enter_zone: FxHashMap<i32, Vec<usize>>,
+    exit_zone: FxHashMap<i32, Vec<usize>>,
     /// Zones a script with `zone_hears_npcs()` listens on.
-    npc_zone: std::collections::HashSet<i32>,
-    creature_death: HashMap<i32, Vec<usize>>,
-    damage_received: HashMap<i32, Vec<usize>>,
-    instance_enter: HashMap<i32, Vec<usize>>,
-    first_talk: HashMap<i32, Vec<usize>>,
-    item_talk: HashMap<i32, Vec<usize>>,
+    npc_zone: rustc_hash::FxHashSet<i32>,
+    creature_death: FxHashMap<i32, Vec<usize>>,
+    damage_received: FxHashMap<i32, Vec<usize>>,
+    instance_enter: FxHashMap<i32, Vec<usize>>,
+    first_talk: FxHashMap<i32, Vec<usize>>,
+    item_talk: FxHashMap<i32, Vec<usize>>,
     /// `ON_PLAYER_ITEM_ADD` listeners, by item template.
-    item_add: HashMap<i32, Vec<usize>>,
+    item_add: FxHashMap<i32, Vec<usize>>,
     /// `ON_ITEM_CREATE` listeners, by item template.
-    item_create: HashMap<i32, Vec<usize>>,
+    item_create: FxHashMap<i32, Vec<usize>>,
     /// Scripts with `handles_global_events()` (login / tutorial-mark /
     /// item-pickup listeners).
     global_events: Vec<usize>,
@@ -49,36 +49,36 @@ pub struct QuestRegistry {
 
 impl QuestRegistry {
     pub fn new(scripts: Vec<Arc<dyn QuestScript>>) -> Self {
-        let mut by_name = HashMap::new();
-        let mut start: HashMap<i32, Vec<usize>> = HashMap::new();
-        let mut talk: HashMap<i32, Vec<usize>> = HashMap::new();
-        let mut kill: HashMap<i32, Vec<usize>> = HashMap::new();
-        let mut attack: HashMap<i32, Vec<usize>> = HashMap::new();
-        let mut spawn: HashMap<i32, Vec<usize>> = HashMap::new();
-        let mut skill_see: HashMap<i32, Vec<usize>> = HashMap::new();
-        let mut aggro_enter: HashMap<i32, Vec<usize>> = HashMap::new();
-        let mut npc_hate: HashMap<i32, Vec<usize>> = HashMap::new();
-        let mut summon_spawn: HashMap<i32, Vec<usize>> = HashMap::new();
-        let mut spell_finished: HashMap<i32, Vec<usize>> = HashMap::new();
-        let mut creature_see: HashMap<i32, Vec<usize>> = HashMap::new();
-        let mut move_finished: HashMap<i32, Vec<usize>> = HashMap::new();
-        let mut traps: HashMap<i32, Vec<usize>> = HashMap::new();
-        let mut node_arrived: HashMap<i32, Vec<usize>> = HashMap::new();
-        let mut route_finished: HashMap<i32, Vec<usize>> = HashMap::new();
-        let mut menu_select: HashMap<i32, Vec<usize>> = HashMap::new();
-        let mut enter_zone: HashMap<i32, Vec<usize>> = HashMap::new();
-        let mut exit_zone: HashMap<i32, Vec<usize>> = HashMap::new();
-        let mut npc_zone = std::collections::HashSet::new();
-        let mut creature_death: HashMap<i32, Vec<usize>> = HashMap::new();
-        let mut damage_received: HashMap<i32, Vec<usize>> = HashMap::new();
-        let mut instance_enter: HashMap<i32, Vec<usize>> = HashMap::new();
+        let mut by_name = FxHashMap::default();
+        let mut start: FxHashMap<i32, Vec<usize>> = FxHashMap::default();
+        let mut talk: FxHashMap<i32, Vec<usize>> = FxHashMap::default();
+        let mut kill: FxHashMap<i32, Vec<usize>> = FxHashMap::default();
+        let mut attack: FxHashMap<i32, Vec<usize>> = FxHashMap::default();
+        let mut spawn: FxHashMap<i32, Vec<usize>> = FxHashMap::default();
+        let mut skill_see: FxHashMap<i32, Vec<usize>> = FxHashMap::default();
+        let mut aggro_enter: FxHashMap<i32, Vec<usize>> = FxHashMap::default();
+        let mut npc_hate: FxHashMap<i32, Vec<usize>> = FxHashMap::default();
+        let mut summon_spawn: FxHashMap<i32, Vec<usize>> = FxHashMap::default();
+        let mut spell_finished: FxHashMap<i32, Vec<usize>> = FxHashMap::default();
+        let mut creature_see: FxHashMap<i32, Vec<usize>> = FxHashMap::default();
+        let mut move_finished: FxHashMap<i32, Vec<usize>> = FxHashMap::default();
+        let mut traps: FxHashMap<i32, Vec<usize>> = FxHashMap::default();
+        let mut node_arrived: FxHashMap<i32, Vec<usize>> = FxHashMap::default();
+        let mut route_finished: FxHashMap<i32, Vec<usize>> = FxHashMap::default();
+        let mut menu_select: FxHashMap<i32, Vec<usize>> = FxHashMap::default();
+        let mut enter_zone: FxHashMap<i32, Vec<usize>> = FxHashMap::default();
+        let mut exit_zone: FxHashMap<i32, Vec<usize>> = FxHashMap::default();
+        let mut npc_zone = rustc_hash::FxHashSet::default();
+        let mut creature_death: FxHashMap<i32, Vec<usize>> = FxHashMap::default();
+        let mut damage_received: FxHashMap<i32, Vec<usize>> = FxHashMap::default();
+        let mut instance_enter: FxHashMap<i32, Vec<usize>> = FxHashMap::default();
         // Java notifies every `ON_NPC_FIRST_TALK` listener; each shows its own
         // page. Only the Mysterious Wizard (33980) has two (its AI and
         // `ChamberOfProphecies`), whose pages never apply at the same time.
-        let mut first_talk: HashMap<i32, Vec<usize>> = HashMap::new();
-        let mut item_talk: HashMap<i32, Vec<usize>> = HashMap::new();
-        let mut item_add: HashMap<i32, Vec<usize>> = HashMap::new();
-        let mut item_create: HashMap<i32, Vec<usize>> = HashMap::new();
+        let mut first_talk: FxHashMap<i32, Vec<usize>> = FxHashMap::default();
+        let mut item_talk: FxHashMap<i32, Vec<usize>> = FxHashMap::default();
+        let mut item_add: FxHashMap<i32, Vec<usize>> = FxHashMap::default();
+        let mut item_create: FxHashMap<i32, Vec<usize>> = FxHashMap::default();
         let mut global_events: Vec<usize> = Vec::new();
         let mut olympiad_results: Vec<usize> = Vec::new();
         let mut ceremony_results: Vec<usize> = Vec::new();

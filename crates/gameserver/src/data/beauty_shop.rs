@@ -9,7 +9,8 @@
 
 use crate::data::xml;
 use crate::data::xml::{attr_i32, attr_str};
-use std::collections::{BTreeMap, HashMap};
+use rustc_hash::FxHashMap;
+use std::collections::BTreeMap;
 
 use quick_xml::events::Event;
 use tracing::info;
@@ -37,7 +38,7 @@ pub struct BeautyData {
 #[derive(Debug, Clone, Default, serde::Serialize, serde::Deserialize)]
 pub struct BeautyShopData {
     /// (race id, female).
-    lists: HashMap<(i32, bool), BeautyData>,
+    lists: FxHashMap<(i32, bool), BeautyData>,
 }
 
 fn item(e: &quick_xml::events::BytesStart) -> BeautyItem {
@@ -60,7 +61,7 @@ impl BeautyShopData {
     }
 
     fn parse(content: &str) -> Self {
-        let mut lists: HashMap<(i32, bool), BeautyData> = HashMap::new();
+        let mut lists: FxHashMap<(i32, bool), BeautyData> = FxHashMap::default();
         let mut race = None;
         let mut key = None;
         let mut hair: Option<BeautyItem> = None;

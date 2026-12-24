@@ -6,8 +6,8 @@ use crate::model::skill;
 
 use crate::model::stats::Stat;
 use crate::model::stats::StatModifierType;
+use rustc_hash::FxHashMap;
 use std::collections::BTreeSet;
-use std::collections::HashMap;
 
 /// `Skill.getName()` — `<skill name="…">` is parsed and kept per id, for
 /// the messages that quote a skill back to the player. The name lives on
@@ -1503,7 +1503,7 @@ fn skill_duration_list_overrides_abnormal_time() {
     parse_str(xml, &mut out);
     let mut sd = SkillData::from_parsed(out);
 
-    let list = HashMap::from([(1078, 7200), (9999, 7200), (9998, 7200)]);
+    let list = FxHashMap::from_iter([(1078, 7200), (9999, 7200), (9998, 7200)]);
     sd.apply_skill_duration_list(&list);
 
     assert_eq!(
@@ -1535,7 +1535,7 @@ fn skill_duration_list_overrides_abnormal_time() {
         ..sd.get(1078, 1).unwrap().clone()
     };
     sd.insert_for_test(enchanted);
-    sd.apply_skill_duration_list(&HashMap::from([(1078, 100)]));
+    sd.apply_skill_duration_list(&FxHashMap::from_iter([(1078, 100)]));
     assert_eq!(
         sd.get(1078, 101).unwrap().abnormal_time,
         7300,
@@ -2142,7 +2142,7 @@ fn stacking_cost_and_list_tags_load_with_java_defaults() {
 /// with plain text, which is all an option effect carries. Read with a regex
 /// rather than the parsers under test, so a parser that drops a name cannot
 /// also hide it here.
-fn dist_effects_in(dir: &str) -> Vec<(String, HashMap<String, String>)> {
+fn dist_effects_in(dir: &str) -> Vec<(String, FxHashMap<String, String>)> {
     let effect =
         regex::Regex::new(r#"(?s)<effect name="([A-Za-z0-9]+)"[^>]*?(/>|>(.*?)</effect>)"#)
             .expect("effect regex");

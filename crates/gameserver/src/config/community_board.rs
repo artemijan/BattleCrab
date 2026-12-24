@@ -12,7 +12,7 @@
 //! `available_teleports` is the `CommunityTeleportList` key: destinations by
 //! name, the name being what the `_bbsteleport;<name>` bypass carries.
 
-use std::collections::{HashMap, HashSet};
+use rustc_hash::{FxHashMap, FxHashSet};
 
 use commons::config::PropertiesParser;
 
@@ -74,9 +74,9 @@ pub struct CommunityBoardConfig {
     /// `CommunityAvailableBuffs`: the skill-id whitelist the `_bbsbuff`/scheme
     /// handlers honor (anti-exploit — a bypass naming any other skill is
     /// silently skipped).
-    pub available_buffs: HashSet<i32>,
+    pub available_buffs: FxHashSet<i32>,
     /// `CommunityTeleportList`: `_bbsteleport;<name>` → destination.
-    pub available_teleports: HashMap<String, (i32, i32, i32)>,
+    pub available_teleports: FxHashMap<String, (i32, i32, i32)>,
 }
 
 impl Default for CommunityBoardConfig {
@@ -105,8 +105,8 @@ impl Default for CommunityBoardConfig {
             community_premium_system: false,
             premium_coin_id: 57,
             premium_price_per_day: 1_000_000,
-            available_buffs: HashSet::new(),
-            available_teleports: HashMap::new(),
+            available_buffs: FxHashSet::default(),
+            available_teleports: FxHashMap::default(),
         }
     }
 }
@@ -167,7 +167,7 @@ impl CommunityBoardConfig {
 /// `_bbsteleport;<name>` bypass carries back (Java `CommunityBoardConfig`).
 /// Java's `parseInt` would abort the whole config on a malformed entry; this
 /// skips that one entry instead.
-fn parse_teleport_list(raw: &str) -> HashMap<String, (i32, i32, i32)> {
+fn parse_teleport_list(raw: &str) -> FxHashMap<String, (i32, i32, i32)> {
     raw.split(';')
         .filter_map(|entry| {
             let parts: Vec<&str> = entry.split(',').collect();

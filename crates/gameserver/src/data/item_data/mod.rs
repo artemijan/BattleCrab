@@ -18,7 +18,7 @@ use crate::data::xml;
 use crate::model::stats::Stat;
 use kinds::{ArmorType, WeaponType};
 use parse::parse_file;
-use std::collections::{HashMap, HashSet};
+use rustc_hash::{FxHashMap, FxHashSet};
 use template::{ItemStats, ItemTemplate};
 use tracing::info;
 
@@ -126,45 +126,45 @@ pub(crate) fn slot_mask(name: &str) -> i64 {
 
 #[derive(Clone, serde::Serialize, serde::Deserialize)]
 pub struct ItemData {
-    by_id: HashMap<i32, ItemTemplate>,
+    by_id: FxHashMap<i32, ItemTemplate>,
     /// Parsed `<stats>` blocks, keyed by item id. Sparse: only equipable
     /// items with a non-empty block have an entry.
-    stat_bonuses: HashMap<i32, ItemStats>,
+    stat_bonuses: FxHashMap<i32, ItemStats>,
     /// `<set name="armor_type"/>` by item id, side-mapped (like `stat_bonuses`)
     /// so the `ItemTemplate` literals stay untouched. Sparse: only items that
     /// declared a non-`None` armor type have an entry — the armor-conditioned
     /// passive check (`ConditionUsingItemType`) reads it for the worn chest/legs.
-    armor_types: HashMap<i32, ArmorType>,
+    armor_types: FxHashMap<i32, ArmorType>,
     /// `<set name="weapon_type"/>` by item id, side-mapped like `armor_types`.
     /// Sparse: only weapons with a non-`None` type. Read for the equipped weapon
     /// by the weapon-conditioned passive check (skill effect `<weaponType>`).
-    weapon_types: HashMap<i32, WeaponType>,
+    weapon_types: FxHashMap<i32, WeaponType>,
     /// `Weapon._soulShotCount` / `_spiritShotCount` (`<set name="soulshots"/>`
     /// / `<set name="spiritshots"/>`) by weapon item id — how many shots one
     /// charge consumes, and (non-zero ⇒) whether the weapon can use that shot
     /// kind at all. Sparse: only weapons that declared a non-zero count.
-    weapon_shots: HashMap<i32, (i32, i32)>,
+    weapon_shots: FxHashMap<i32, (i32, i32)>,
     /// `<set name="icon"/>` by item id, side-mapped like the others. Read by the
     /// community-board drop search's item-icon buttons (Java `ItemTemplate
     /// .getIcon()`); missing → the question-mark fallback (see [`ItemData::icon`]).
-    icons: HashMap<i32, String>,
+    icons: FxHashMap<i32, String>,
     /// Weapons declaring `<set name="isAttackWeapon" val="false"/>` (Java
     /// `Weapon._isAttackWeapon`, default **true**): the fishing rods, the
     /// combat flag and the territory flags. `Creature.doAttack` refuses a
     /// non-GM holding one. Sparse: only the weapons that opt out.
     #[serde(default)]
-    non_attack_weapons: HashSet<i32>,
+    non_attack_weapons: FxHashSet<i32>,
     /// Weapons declaring `<set name="useWeaponSkillsOnly" val="true"/>` (Java
     /// `Weapon._useWeaponSkillsOnly`): the combat and territory flags, whose
     /// holder (unless GM) may cast only the weapon's own `NORMAL` skills
     /// (`SkillCaster.checkUseConditions`).
     #[serde(default)]
-    weapon_skills_only: HashSet<i32>,
+    weapon_skills_only: FxHashSet<i32>,
     /// `<set name="auto_destroy_time"/>` in ms (Java reads seconds × 1000),
     /// kept only when positive: a dropped item's own ground lifetime, which
     /// `ItemsAutoDestroyTaskManager` prefers over the config delays.
     #[serde(default)]
-    auto_destroy_ms: HashMap<i32, i32>,
+    auto_destroy_ms: FxHashMap<i32, i32>,
 }
 
 impl ItemData {
@@ -277,15 +277,15 @@ impl ItemData {
     #[doc(hidden)]
     pub fn empty() -> Self {
         Self {
-            by_id: HashMap::new(),
-            stat_bonuses: HashMap::new(),
-            armor_types: HashMap::new(),
-            weapon_types: HashMap::new(),
-            weapon_shots: HashMap::new(),
-            icons: HashMap::new(),
-            non_attack_weapons: HashSet::new(),
-            weapon_skills_only: HashSet::new(),
-            auto_destroy_ms: HashMap::new(),
+            by_id: FxHashMap::default(),
+            stat_bonuses: FxHashMap::default(),
+            armor_types: FxHashMap::default(),
+            weapon_types: FxHashMap::default(),
+            weapon_shots: FxHashMap::default(),
+            icons: FxHashMap::default(),
+            non_attack_weapons: FxHashSet::default(),
+            weapon_skills_only: FxHashSet::default(),
+            auto_destroy_ms: FxHashMap::default(),
         }
     }
 
@@ -329,14 +329,14 @@ impl ItemData {
     pub fn from_templates(templates: Vec<ItemTemplate>) -> Self {
         Self {
             by_id: templates.into_iter().map(|t| (t.item_id, t)).collect(),
-            stat_bonuses: HashMap::new(),
-            armor_types: HashMap::new(),
-            weapon_types: HashMap::new(),
-            weapon_shots: HashMap::new(),
-            icons: HashMap::new(),
-            non_attack_weapons: HashSet::new(),
-            weapon_skills_only: HashSet::new(),
-            auto_destroy_ms: HashMap::new(),
+            stat_bonuses: FxHashMap::default(),
+            armor_types: FxHashMap::default(),
+            weapon_types: FxHashMap::default(),
+            weapon_shots: FxHashMap::default(),
+            icons: FxHashMap::default(),
+            non_attack_weapons: FxHashSet::default(),
+            weapon_skills_only: FxHashSet::default(),
+            auto_destroy_ms: FxHashMap::default(),
         }
     }
 

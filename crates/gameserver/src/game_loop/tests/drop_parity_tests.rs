@@ -26,8 +26,8 @@
 use super::*;
 
 use crate::data::npc_data::{DropGroup, DropHolder, NpcTemplate};
+use rustc_hash::FxHashMap;
 use std::cell::Cell;
-use std::collections::HashMap;
 
 /// The scripted roll stream. `World::roll` pops `forced_rolls`, and
 /// `World::roll_f64` is `roll(1_000_000) / 1_000_000`, so one queue of `i32`
@@ -83,8 +83,8 @@ struct Cfg {
     occurrences_raid: i32,
     death_chance: f64,
     death_amount: f64,
-    by_id_chance: HashMap<i32, f64>,
-    by_id_amount: HashMap<i32, f64>,
+    by_id_chance: FxHashMap<i32, f64>,
+    by_id_amount: FxHashMap<i32, f64>,
     adena_min_diff: i32,
     adena_max_diff: i32,
     adena_min_gap_chance: f64,
@@ -102,8 +102,8 @@ fn dist_cfg() -> Cfg {
         occurrences_raid: 1,
         death_chance: 1.0,
         death_amount: 1.0,
-        by_id_chance: HashMap::from([(57, 50.0), (6360, 50.0)]),
-        by_id_amount: HashMap::from([(57, 30.0), (6360, 15.0)]),
+        by_id_chance: FxHashMap::from_iter([(57, 50.0), (6360, 50.0)]),
+        by_id_amount: FxHashMap::from_iter([(57, 30.0), (6360, 15.0)]),
         adena_min_diff: 8,
         adena_max_diff: 15,
         adena_min_gap_chance: 10.0,

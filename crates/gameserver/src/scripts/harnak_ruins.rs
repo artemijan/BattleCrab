@@ -11,7 +11,7 @@
 //! nothing was counted there; the rooms are told by their middle instead.
 //! Kills during the ten minutes took their clock off the screen.
 
-use std::collections::HashMap;
+use rustc_hash::FxHashMap;
 
 use crate::game_loop::helpers::{instance_of, send_to_player};
 use crate::game_loop::npc::spawn_scripts;
@@ -101,7 +101,7 @@ pub struct Room {
 
 /// What goes on in the rooms where somebody has killed.
 #[derive(Default)]
-pub struct Rooms(HashMap<RoomId, Room>);
+pub struct Rooms(FxHashMap<RoomId, Room>);
 
 fn group_name((floor, room): RoomId) -> String {
     format!("Harnak_Floor_{}_Room_{}", floor + 1, room + 1)

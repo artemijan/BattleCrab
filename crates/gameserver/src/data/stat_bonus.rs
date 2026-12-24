@@ -2,7 +2,7 @@
 //! Each base stat (STR/DEX/CON/INT/WIT/MEN) maps a stat value to a multiplier;
 //! HP uses CON, MP uses MEN (see `MaxHpFinalizer`/`MaxMpFinalizer`).
 
-use std::collections::HashMap;
+use rustc_hash::FxHashMap;
 
 use quick_xml::Reader;
 use quick_xml::events::Event;
@@ -15,7 +15,7 @@ pub const STAT_BONUS_FILE: &str = "data/stats/statBonus.xml";
 #[derive(Clone, serde::Serialize, serde::Deserialize)]
 pub struct StatBonus {
     /// stat name → (value → bonus multiplier).
-    bonus: HashMap<String, Vec<f64>>,
+    bonus: FxHashMap<String, Vec<f64>>,
 }
 
 impl StatBonus {
@@ -26,7 +26,7 @@ impl StatBonus {
         let content = std::fs::read_to_string(format!("{file_path}{STAT_BONUS_FILE}"))
             .unwrap_or_else(|e| panic!("StatBonus: cannot read {STAT_BONUS_FILE}: {e}"));
         let mut reader = Reader::from_str(&content);
-        let mut bonus: HashMap<String, Vec<f64>> = HashMap::new();
+        let mut bonus: FxHashMap<String, Vec<f64>> = FxHashMap::default();
         let mut current: Option<String> = None;
 
         loop {
@@ -108,7 +108,7 @@ impl StatBonus {
     #[doc(hidden)]
     pub fn empty() -> Self {
         Self {
-            bonus: HashMap::new(),
+            bonus: FxHashMap::default(),
         }
     }
 }

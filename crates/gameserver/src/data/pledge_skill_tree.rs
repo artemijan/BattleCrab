@@ -11,7 +11,7 @@
 
 use crate::data::xml;
 use crate::data::xml::{attr_i32, attr_str};
-use std::collections::HashMap;
+use rustc_hash::FxHashMap;
 
 use quick_xml::events::Event;
 use tracing::info;
@@ -101,10 +101,10 @@ impl PledgeSkillTreeData {
     pub fn max_pledge_skills(
         &self,
         clan_level: i32,
-        current: &HashMap<i32, i32>,
+        current: &FxHashMap<i32, i32>,
         include_squad: bool,
     ) -> Vec<(i32, i32)> {
-        let mut result: HashMap<i32, i32> = HashMap::new();
+        let mut result: FxHashMap<i32, i32> = FxHashMap::default();
         let squad: &[PledgeSkillLearn] = if include_squad { &self.sub_pledge } else { &[] };
         for learn in self
             .pledge
@@ -131,7 +131,7 @@ impl PledgeSkillTreeData {
     pub fn available_pledge_skills(
         &self,
         clan_level: i32,
-        current: &HashMap<i32, i32>,
+        current: &FxHashMap<i32, i32>,
     ) -> Vec<PledgeSkillLearn> {
         self.pledge
             .iter()
@@ -299,7 +299,7 @@ mod tests {
         assert_eq!(t.pledge.len(), 11);
         assert!(t.pledge.iter().all(|l| l.residencial));
         assert!(t.sub_pledge.is_empty(), "no sub-pledge tree ships");
-        let none: HashMap<i32, i32> = HashMap::new();
+        let none: FxHashMap<i32, i32> = FxHashMap::default();
         assert!(t.max_pledge_skills(11, &none, true).is_empty());
         assert!(t.available_pledge_skills(11, &none).is_empty());
     }

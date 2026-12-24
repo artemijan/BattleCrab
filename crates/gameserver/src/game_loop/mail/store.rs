@@ -17,7 +17,7 @@ pub(crate) fn on_loaded(
     messages: Vec<Message>,
     attachments: Vec<(i32, Vec<crate::db::ItemRow>)>,
     char_ids_by_name: Vec<(String, i32, i32)>,
-    block_lists: Vec<(i32, std::collections::HashSet<i32>)>,
+    block_lists: Vec<(i32, rustc_hash::FxHashSet<i32>)>,
 ) {
     let mut mgr = MailManager::default();
     for m in messages {

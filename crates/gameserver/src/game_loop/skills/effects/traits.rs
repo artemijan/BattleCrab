@@ -593,8 +593,8 @@ pub(crate) fn refresh_passive_skill_rates(world: &mut World, object_id: i32) {
         return;
     }
     let target = crate::game_loop::skills::conditions::passive_target(world, object_id);
-    let mut mp: std::collections::HashMap<i32, f64> = std::collections::HashMap::new();
-    let mut reuse: std::collections::HashMap<i32, f64> = std::collections::HashMap::new();
+    let mut mp: rustc_hash::FxHashMap<i32, f64> = rustc_hash::FxHashMap::default();
+    let mut reuse: rustc_hash::FxHashMap<i32, f64> = rustc_hash::FxHashMap::default();
     for (&skill_id, &level) in &book.0 {
         let Some(skill) = world.data.skill_data.get(skill_id, level) else {
             continue;

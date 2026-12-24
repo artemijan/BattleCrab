@@ -9,7 +9,7 @@
 //! `game_loop::moderation::petition`, because this port's managers can't reach the client
 //! sessions.
 
-use std::collections::HashMap;
+use rustc_hash::FxHashMap;
 
 use enum_ordinalize::Ordinalize;
 
@@ -100,8 +100,8 @@ impl Petition {
 /// and the id allocator. Pure state — the game loop drives the notices.
 #[derive(Default)]
 pub struct PetitionManager {
-    pub pending: HashMap<i32, Petition>,
-    pub completed: HashMap<i32, Petition>,
+    pub pending: FxHashMap<i32, Petition>,
+    pub completed: FxHashMap<i32, Petition>,
     next_id: i32,
 }
 

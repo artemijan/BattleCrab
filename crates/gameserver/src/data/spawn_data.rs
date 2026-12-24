@@ -31,7 +31,7 @@ pub struct SpawnTemplate {
     /// `<parameters><param name value/>` on the template (Java
     /// `SpawnTemplate.getParameters()`) — only `NoRandomActivity`'s
     /// `disableRandomWalk` / `disableRandomAnimation` are used on this dist.
-    pub parameters: std::collections::HashMap<String, String>,
+    pub parameters: rustc_hash::FxHashMap<String, String>,
     pub territories: Vec<Territory>,
     /// `<banned_territory>` (Java `BannedSpawnTerritory`): a random point
     /// inside one of these is re-rolled. Consulted with [`Self::territories`].
@@ -88,7 +88,7 @@ pub struct NpcSpawnDef {
     pub minions: Vec<SpawnMinion>,
     /// The line's own `<parameters><param name value/>` (Java
     /// `NpcSpawnTemplate.getParameters()`): Kiku's caves' `caveId`.
-    pub parameters: std::collections::HashMap<String, String>,
+    pub parameters: rustc_hash::FxHashMap<String, String>,
 }
 
 /// Java `ChanceLocation`.
@@ -453,7 +453,7 @@ fn parse_file(path: &std::path::Path, rel_path: &str, out: &mut Vec<SpawnTemplat
                     name: attr_str(&e, "name"),
                     file: rel_path.to_string(),
                     ai: attr_str(&e, "ai"),
-                    parameters: std::collections::HashMap::new(),
+                    parameters: rustc_hash::FxHashMap::default(),
                     territories: Vec::new(),
                     banned_territories: Vec::new(),
                     groups: Vec::new(),

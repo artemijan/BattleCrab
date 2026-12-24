@@ -1,7 +1,7 @@
 //! `scripts/ai/bosses/Tiat/SeedOfDestruction.xml` — who stands where in the
 //! Seed of Destruction's fortress, by the stage ("flag") that calls them.
 
-use std::collections::HashMap;
+use rustc_hash::FxHashMap;
 
 use quick_xml::events::{BytesStart, Event};
 
@@ -30,9 +30,9 @@ pub struct SodSpawn {
 
 #[derive(Debug, Clone, Default, serde::Serialize, serde::Deserialize)]
 pub struct SeedOfDestructionData {
-    pub zones: HashMap<i32, Territory>,
+    pub zones: FxHashMap<i32, Territory>,
     /// By stage.
-    pub spawns: HashMap<i32, Vec<SodSpawn>>,
+    pub spawns: FxHashMap<i32, Vec<SodSpawn>>,
 }
 
 impl SeedOfDestructionData {

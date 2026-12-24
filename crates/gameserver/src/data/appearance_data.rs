@@ -2,7 +2,7 @@
 //! `model/item/appearance/*`: the appearance stones that change how an item
 //! looks. The runtime is [`crate::game_loop::items::appearance`].
 
-use std::collections::HashMap;
+use rustc_hash::FxHashMap;
 
 use quick_xml::events::Event;
 use tracing::info;
@@ -100,7 +100,7 @@ pub struct AppearanceStone {
     pub body_parts: Vec<i64>,
     pub races: Vec<Race>,
     pub races_not: Vec<Race>,
-    /// `<visual>`s in document order. Java files them in a `HashSet`, so its
+    /// `<visual>`s in document order. Java files them in a `FxHashSet`, so its
     /// `findVisualChange` meets them in hash order; the port takes the first
     /// match in the file.
     pub visuals: Vec<AppearanceHolder>,
@@ -130,7 +130,7 @@ impl AppearanceStone {
     /// `AppearanceStone.findVisualChange` — a `<visual>` whose kind fits the
     /// target item.
     ///
-    /// J, fixed (round 13): Java keeps the visuals in a `HashSet` of
+    /// J, fixed (round 13): Java keeps the visuals in a `FxHashSet` of
     /// identity-hashed holders, so when two fit, which one wins changes from
     /// run to run. Ten FIXED stones list a plain one-handed blunt look before
     /// a one-handed blunt *magical* one (46268 Frozen: 46384 / 46386), and a
@@ -191,7 +191,7 @@ impl AppearanceStone {
 
 #[derive(Debug, Clone, Default, serde::Serialize, serde::Deserialize)]
 pub struct AppearanceData {
-    stones: HashMap<i32, AppearanceStone>,
+    stones: FxHashMap<i32, AppearanceStone>,
 }
 
 impl AppearanceData {
@@ -241,7 +241,7 @@ impl AppearanceData {
         let mut cur: Option<AppearanceStone> = None;
         // The child element whose text is being read.
         let mut child: Option<String> = None;
-        let finish = |stone: AppearanceStone, stones: &mut HashMap<i32, AppearanceStone>| {
+        let finish = |stone: AppearanceStone, stones: &mut FxHashMap<i32, AppearanceStone>| {
             if items.get(stone.id).is_some() {
                 stones.insert(stone.id, stone);
             } else {

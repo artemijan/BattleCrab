@@ -2,12 +2,12 @@
 //! enchant/clan/option overlays, hennas, reuses and active buffs.
 
 use bevy_ecs::component::Component;
-use std::collections::HashMap;
+use rustc_hash::FxHashMap;
 
 /// Known skills (skill_id → level), loaded from `character_skills` (or the
 /// class's autoGet initial set at creation). Player-only.
 #[derive(Component, Debug, Clone, Default)]
-pub struct SkillBook(pub HashMap<i32, i32>);
+pub struct SkillBook(pub FxHashMap<i32, i32>);
 
 /// The skills the current transform put into the [`SkillBook`] (Java keeps
 /// them apart, in `Player._transformSkills`), each with the level the book
@@ -75,7 +75,7 @@ impl TransformGrantedSkills {
 /// the book still holds the GM's level; anything that changed it since (a
 /// real learn) is saved as it stands. Player-only, never persisted.
 #[derive(Component, Debug, Clone, Default)]
-pub struct AdminSessionSkills(pub HashMap<i32, (i32, Option<i32>)>);
+pub struct AdminSessionSkills(pub FxHashMap<i32, (i32, Option<i32>)>);
 
 impl AdminSessionSkills {
     /// The level a save writes for book entry `id` at `level`.
@@ -98,7 +98,7 @@ pub struct AbilityLearnRequest;
 /// `character_skills` rows (`skill_sub_level`), banked per class index on a
 /// subclass switch like the book. PLAN_G19_SKILL_ENCHANT.md.
 #[derive(Component, Debug, Clone, Default)]
-pub struct SkillEnchants(pub HashMap<i32, i32>);
+pub struct SkillEnchants(pub FxHashMap<i32, i32>);
 
 /// `AbsorbDamage`'s static holders for this creature: the `DIFF` damage left,
 /// and the `PER` cut. Every `AbsorbDamage` buff on the bearer
@@ -117,7 +117,7 @@ pub struct AbsorbDamagePools {
 /// dispersing the clan strips exactly these. Folded into the `SkillList` packet
 /// alongside the skill book. Player-only.
 #[derive(Component, Debug, Clone, Default)]
-pub struct ClanSkills(pub HashMap<i32, i32>);
+pub struct ClanSkills(pub FxHashMap<i32, i32>);
 
 /// Java `Player._replacedSkills`: the `ReplaceSkillBySkill` swaps in force,
 /// kept as original → replacement and back. While one is on, the replacement
@@ -125,8 +125,8 @@ pub struct ClanSkills(pub HashMap<i32, i32>);
 /// original back. Session-only. Player-only.
 #[derive(Component, Debug, Clone, Default)]
 pub struct ReplacedSkills {
-    pub replaced: HashMap<i32, i32>,
-    pub original: HashMap<i32, i32>,
+    pub replaced: FxHashMap<i32, i32>,
+    pub original: FxHashMap<i32, i32>,
 }
 
 /// `GiveItemByExp.PLAYER_VALUES`: exp gained toward the next hourglass item.
@@ -170,7 +170,7 @@ pub struct AddedSkill {
 /// one; [`Self::grant`] keeps the two maps in step and [`Self::sub_level`]
 /// ignores an entry whose id has left the first map.
 #[derive(Component, Debug, Clone, Default)]
-pub struct OptionSkills(pub HashMap<i32, i32>, pub HashMap<i32, i32>);
+pub struct OptionSkills(pub FxHashMap<i32, i32>, pub FxHashMap<i32, i32>);
 
 impl OptionSkills {
     /// Grant `skill_id` at `(level, sub_level)`, replacing any earlier grant.
@@ -203,14 +203,14 @@ impl OptionSkills {
 #[derive(Component, Debug, Clone, Default)]
 pub struct TickChains {
     pub next: u64,
-    pub live: HashMap<(i32, i32), u64>,
+    pub live: FxHashMap<(i32, i32), u64>,
 }
 
 /// The passives the runes in the bag hold in [`OptionSkills`] (Java
 /// `Item.giveSkillsToOwner` on an `ENCHT_ATTR_RUNE` in the inventory), so
 /// the sweep can take back the ones whose rune has left.
 #[derive(Component, Debug, Clone, Default)]
-pub struct RuneSkills(pub HashMap<i32, i32>);
+pub struct RuneSkills(pub FxHashMap<i32, i32>);
 
 /// Augment **activation** skills — Java `Creature._triggerSkills`, a map keyed
 /// by the triggered skill's id (so re-adding the same skill replaces rather
@@ -220,7 +220,7 @@ pub struct RuneSkills(pub HashMap<i32, i32>);
 /// `<magic_skill>` and `<critical_skill>`; read on every landed auto-attack and
 /// every finished cast. Transient like [`OptionSkills`]. Player-only.
 #[derive(Component, Debug, Clone, Default)]
-pub struct OptionTriggers(pub HashMap<i32, crate::data::option_data::OptionTrigger>);
+pub struct OptionTriggers(pub FxHashMap<i32, crate::data::option_data::OptionTrigger>);
 
 /// The player's worn henna dyes (Java `Player._henna[4]`), by slot → dye id:
 /// three regular slots and the premium fourth. Loaded from `character_hennas`,
@@ -256,7 +256,7 @@ impl HennaSlots {
 /// `db::SkillReuseRow` + `PlayerData::restore_reuses`. Buff restore (the
 /// `restore_type = 0` half) is still deferred.
 #[derive(Component, Debug, Clone, Default)]
-pub struct Reuses(pub HashMap<i32, crate::model::SkillReuse>);
+pub struct Reuses(pub FxHashMap<i32, crate::model::SkillReuse>);
 
 /// What the character's **other** class indexes left in the database, kept in
 /// memory so a class switch can read it without a query: Java's
@@ -268,9 +268,9 @@ pub struct Reuses(pub HashMap<i32, crate::model::SkillReuse>);
 #[derive(Component, Debug, Clone, Default)]
 pub struct ClassBank {
     /// `character_skills_save` per class index: `(buff rows, reuse rows)`.
-    pub effects: HashMap<i32, (Vec<crate::db::SkillBuffRow>, Vec<crate::db::SkillReuseRow>)>,
+    pub effects: FxHashMap<i32, (Vec<crate::db::SkillBuffRow>, Vec<crate::db::SkillReuseRow>)>,
     /// The dwarven recipe book per class index (`type = 1` rows).
-    pub dwarven_recipes: HashMap<i32, Vec<i32>>,
+    pub dwarven_recipes: FxHashMap<i32, Vec<i32>>,
 }
 
 /// Java `Creature._reuseTimeStampsItems`: an item's own reuse, keyed by the
@@ -278,7 +278,7 @@ pub struct ClassBank {
 /// successful handler; `getReuseDelayOnGroup` scans it for a shared group.
 /// Persisted through `character_item_reuse_save` for players.
 #[derive(Component, Debug, Clone, Default)]
-pub struct ItemReuses(pub HashMap<i32, ItemReuse>);
+pub struct ItemReuses(pub FxHashMap<i32, ItemReuse>);
 
 /// One item stamp (Java `TimeStamp(Item, …)`).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -298,7 +298,7 @@ pub struct ItemReuse {
 /// the lock lifts. Unlike [`Reuses`] it is never persisted and never shown in
 /// `SkillCoolTime`, which is the whole difference from a timestamp.
 #[derive(Component, Debug, Clone, Default)]
-pub struct DisabledSkills(pub HashMap<i32, u64>);
+pub struct DisabledSkills(pub FxHashMap<i32, u64>);
 
 /// Active buffs/debuffs (Java `EffectList`). Expiry is driven by the
 /// `Scheduler` (`ScheduledTask::BuffExpire`), not by anything here.

@@ -45,9 +45,9 @@ pub struct SummonRow {
 #[derive(Debug, Clone, Default)]
 pub struct SummonEffectRows {
     /// Servitors, keyed `(ownerClassIndex, summonSkillId)`.
-    pub servitors: std::collections::HashMap<(i32, i32), Vec<SkillBuffRow>>,
+    pub servitors: rustc_hash::FxHashMap<(i32, i32), Vec<SkillBuffRow>>,
     /// Pets, keyed by the collar's object id (`petObjItemId`).
-    pub pets: std::collections::HashMap<i32, Vec<SkillBuffRow>>,
+    pub pets: rustc_hash::FxHashMap<i32, Vec<SkillBuffRow>>,
 }
 
 /// One `pets` row — a pet's saved state, keyed by the **object id of its

@@ -288,14 +288,14 @@ pub(super) async fn load_character(db: &DatabaseConnection, char_id: i32) -> Opt
 async fn load_skills(
     db: &DatabaseConnection,
     owner_id: i32,
-) -> std::collections::HashMap<i32, Vec<(i32, i32, i32)>> {
+) -> rustc_hash::FxHashMap<i32, Vec<(i32, i32, i32)>> {
     let rows = entity::character_skills::Entity::find()
         .filter(entity::character_skills::Column::CharId.eq(owner_id))
         .all(db)
         .await
         .unwrap_or_default();
-    let mut out: std::collections::HashMap<i32, Vec<(i32, i32, i32)>> =
-        std::collections::HashMap::new();
+    let mut out: rustc_hash::FxHashMap<i32, Vec<(i32, i32, i32)>> =
+        rustc_hash::FxHashMap::default();
     for row in rows {
         out.entry(row.class_index).or_default().push((
             row.skill_id,
@@ -310,13 +310,13 @@ async fn load_skills(
 async fn load_hennas(
     db: &DatabaseConnection,
     owner_id: i32,
-) -> std::collections::HashMap<i32, Vec<(i32, i32)>> {
+) -> rustc_hash::FxHashMap<i32, Vec<(i32, i32)>> {
     let rows = entity::character_hennas::Entity::find()
         .filter(entity::character_hennas::Column::CharId.eq(owner_id))
         .all(db)
         .await
         .unwrap_or_default();
-    let mut out: std::collections::HashMap<i32, Vec<(i32, i32)>> = std::collections::HashMap::new();
+    let mut out: rustc_hash::FxHashMap<i32, Vec<(i32, i32)>> = rustc_hash::FxHashMap::default();
     for row in rows {
         let (slot, sym) = (row.slot, row.symbol_id.unwrap_or(0));
         if (1..=3).contains(&slot) && sym != 0 {
@@ -337,14 +337,14 @@ async fn load_recipe_book(
     db: &DatabaseConnection,
     owner_id: i32,
     class_index: i32,
-) -> (Vec<i32>, std::collections::HashMap<i32, Vec<i32>>) {
+) -> (Vec<i32>, rustc_hash::FxHashMap<i32, Vec<i32>>) {
     let rows = entity::character_recipebook::Entity::find()
         .filter(entity::character_recipebook::Column::CharId.eq(owner_id))
         .all(db)
         .await
         .unwrap_or_default();
     let mut active = Vec::new();
-    let mut banked: std::collections::HashMap<i32, Vec<i32>> = std::collections::HashMap::new();
+    let mut banked: rustc_hash::FxHashMap<i32, Vec<i32>> = rustc_hash::FxHashMap::default();
     for row in rows {
         if row.r#type != 1 || row.class_index == class_index {
             active.push(row.id as i32);
@@ -563,7 +563,7 @@ async fn load_banked_effects(
     db: &DatabaseConnection,
     owner_id: i32,
     active_index: i32,
-) -> std::collections::HashMap<i32, (Vec<SkillBuffRow>, Vec<SkillReuseRow>)> {
+) -> rustc_hash::FxHashMap<i32, (Vec<SkillBuffRow>, Vec<SkillReuseRow>)> {
     let now = now_millis();
     let rows = entity::character_skills_save::Entity::find()
         .filter(entity::character_skills_save::Column::CharId.eq(owner_id))
@@ -572,8 +572,8 @@ async fn load_banked_effects(
         .all(db)
         .await
         .unwrap_or_default();
-    let mut out: std::collections::HashMap<i32, (Vec<SkillBuffRow>, Vec<SkillReuseRow>)> =
-        std::collections::HashMap::new();
+    let mut out: rustc_hash::FxHashMap<i32, (Vec<SkillBuffRow>, Vec<SkillReuseRow>)> =
+        rustc_hash::FxHashMap::default();
     for row in rows {
         let entry = out.entry(row.class_index).or_default();
         if row.restore_type == 0 && row.remaining_time != 0 {
@@ -615,14 +615,14 @@ async fn load_reco_bonus(db: &DatabaseConnection, owner_id: i32) -> (i32, i32) {
 async fn load_shortcuts(
     db: &DatabaseConnection,
     owner_id: i32,
-) -> std::collections::HashMap<i32, Vec<crate::model::shortcut::Shortcut>> {
+) -> rustc_hash::FxHashMap<i32, Vec<crate::model::shortcut::Shortcut>> {
     let rows = entity::character_shortcuts::Entity::find()
         .filter(entity::character_shortcuts::Column::CharId.eq(owner_id))
         .all(db)
         .await
         .unwrap_or_default();
-    let mut out: std::collections::HashMap<i32, Vec<crate::model::shortcut::Shortcut>> =
-        std::collections::HashMap::new();
+    let mut out: rustc_hash::FxHashMap<i32, Vec<crate::model::shortcut::Shortcut>> =
+        rustc_hash::FxHashMap::default();
     for row in rows {
         out.entry(row.class_index)
             .or_default()
@@ -742,14 +742,14 @@ async fn load_contacts(db: &DatabaseConnection, owner_id: i32, owner_name: &str)
 async fn load_quests(
     db: &DatabaseConnection,
     owner_id: i32,
-) -> std::collections::HashMap<String, crate::model::quest::QuestState> {
+) -> rustc_hash::FxHashMap<String, crate::model::quest::QuestState> {
     use crate::model::quest::{QuestState, STATE_VAR, state};
     let rows = entity::character_quests::Entity::find()
         .filter(entity::character_quests::Column::CharId.eq(owner_id))
         .all(db)
         .await
         .unwrap_or_default();
-    let mut out: std::collections::HashMap<String, QuestState> = std::collections::HashMap::new();
+    let mut out: rustc_hash::FxHashMap<String, QuestState> = rustc_hash::FxHashMap::default();
     for row in rows.iter().filter(|r| r.var == STATE_VAR) {
         out.insert(
             row.name.clone(),
@@ -854,7 +854,7 @@ pub(super) async fn with_extras(
     rows: Vec<entity::items::Model>,
 ) -> Vec<ItemRow> {
     // Augmentations (Java `Item.restoreAttributes`): object_id → (mineral, o1, o2).
-    let variations: std::collections::HashMap<i32, (i32, i32, i32)> =
+    let variations: rustc_hash::FxHashMap<i32, (i32, i32, i32)> =
         entity::item_variations::Entity::find()
             .filter(entity::item_variations::Column::ItemId.is_in(rows.iter().map(|r| r.object_id)))
             .all(db)
@@ -868,8 +868,7 @@ pub(super) async fn with_extras(
     // need the datapack — the option exists, the template has the slot, the
     // item is equipable — are applied by `items::ensoul::restore` once the rows
     // reach the game thread.
-    let mut ensouls: std::collections::HashMap<i32, ([i32; 2], i32)> =
-        std::collections::HashMap::new();
+    let mut ensouls: rustc_hash::FxHashMap<i32, ([i32; 2], i32)> = rustc_hash::FxHashMap::default();
     for a in entity::item_special_abilities::Entity::find()
         .filter(
             entity::item_special_abilities::Column::ObjectId
@@ -890,8 +889,8 @@ pub(super) async fn with_extras(
     // Appearance (Java `ItemVariables`: `visualId`,
     // `visualAppearanceStoneId`, `visualAppearanceLifetime`). Other variables
     // are not read.
-    let mut appearances: std::collections::HashMap<i32, crate::model::inventory::ItemAppearance> =
-        std::collections::HashMap::new();
+    let mut appearances: rustc_hash::FxHashMap<i32, crate::model::inventory::ItemAppearance> =
+        rustc_hash::FxHashMap::default();
     for v in entity::item_variables::Entity::find()
         .filter(entity::item_variables::Column::Id.is_in(rows.iter().map(|r| r.object_id)))
         .all(db)
@@ -908,8 +907,8 @@ pub(super) async fn with_extras(
     }
     // Elemental attributes (Java `Item.restoreAttributes`), in the table's
     // key order; a type or value of -1 is skipped.
-    let mut attributes: std::collections::HashMap<i32, crate::model::attributes::ItemAttributes> =
-        std::collections::HashMap::new();
+    let mut attributes: rustc_hash::FxHashMap<i32, crate::model::attributes::ItemAttributes> =
+        rustc_hash::FxHashMap::default();
     for e in entity::item_elementals::Entity::find()
         .filter(entity::item_elementals::Column::ItemId.is_in(rows.iter().map(|r| r.object_id)))
         .order_by_asc(entity::item_elementals::Column::ElemType)

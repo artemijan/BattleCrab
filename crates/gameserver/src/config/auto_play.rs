@@ -4,7 +4,7 @@
 //! registers no `ExAutoPlay*` opcode); the whole feature hangs off a voiced
 //! command and an html panel. See `PLAN_G33_AUTO_PLAY.md`.
 
-use std::collections::HashSet;
+use rustc_hash::FxHashSet;
 
 use commons::config::PropertiesParser;
 
@@ -31,11 +31,11 @@ pub struct AutoPlayConfig {
     /// accounts.
     pub premium_only: bool,
     /// `DisabledSkillIds` / `DisabledItemIds` — both empty here.
-    pub disabled_skills: HashSet<i32>,
-    pub disabled_items: HashSet<i32>,
+    pub disabled_skills: FxHashSet<i32>,
+    pub disabled_items: FxHashSet<i32>,
     /// `IgnoredAutoPickItems` — ground items the pickup pass never takes
     /// (`8190, 8689` here: the two cursed weapons).
-    pub ignored_pickup_items: HashSet<i32>,
+    pub ignored_pickup_items: FxHashSet<i32>,
     /// `AutoPlayLoginMessage` — an announcement on login; empty here, and Java
     /// skips the packet entirely when it is.
     pub login_message: String,
@@ -55,9 +55,9 @@ impl Default for AutoPlayConfig {
             resume: false,
             assist_leader: false,
             premium_only: false,
-            disabled_skills: HashSet::new(),
-            disabled_items: HashSet::new(),
-            ignored_pickup_items: HashSet::new(),
+            disabled_skills: FxHashSet::default(),
+            disabled_items: FxHashSet::default(),
+            ignored_pickup_items: FxHashSet::default(),
             login_message: String::new(),
         }
     }
@@ -111,7 +111,7 @@ mod tests {
         assert!(cfg.disabled_items.is_empty());
         assert_eq!(
             cfg.ignored_pickup_items,
-            HashSet::from([8190, 8689]),
+            FxHashSet::from_iter([8190, 8689]),
             "IgnoredAutoPickItems = 8190, 8689"
         );
         assert!(cfg.login_message.is_empty(), "no announcement configured");

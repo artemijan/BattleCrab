@@ -9,7 +9,7 @@
 //! the only mutable state — each door's open flag — is an `AtomicBool` the
 //! game thread flips through the shared handle (`set_open`).
 
-use std::collections::HashMap;
+use rustc_hash::FxHashMap;
 use std::sync::RwLock;
 use std::sync::atomic::{AtomicBool, Ordering};
 
@@ -33,16 +33,16 @@ pub struct DoorShape {
 #[derive(Default)]
 pub struct DoorGrid {
     doors: Vec<DoorShape>,
-    by_id: HashMap<i32, u32>,
+    by_id: FxHashMap<i32, u32>,
     /// Visibility-region cell (`world::REGION_SHIFT`) → door indexes. Doors
     /// register into their own cell *and* the 8 surrounding ones (Java
     /// `WorldRegion.addVisibleObject` pushes a door into every surrounding
     /// region's `_doors`), so a lookup at a segment's start cell finds every
     /// door near it.
-    by_region: HashMap<(i32, i32), Vec<u32>>,
+    by_region: FxHashMap<(i32, i32), Vec<u32>>,
     /// Per live instance, its own doors (by index) and each copy's state:
     /// inside, these block and the world's do not (`instance.getDoors()`).
-    instances: RwLock<HashMap<i32, HashMap<u32, CopyState>>>,
+    instances: RwLock<FxHashMap<i32, FxHashMap<u32, CopyState>>>,
 }
 
 /// An instance's copy of a door: its own `_open` and `isDead()`.

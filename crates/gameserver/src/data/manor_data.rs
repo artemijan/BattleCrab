@@ -4,7 +4,7 @@
 //! the data is loaded regardless so it works the moment an operator enables it.
 
 use crate::data::xml::attr_i32_trimmed as attr_i32;
-use std::collections::HashMap;
+use rustc_hash::FxHashMap;
 
 use quick_xml::Reader;
 use quick_xml::events::Event;
@@ -48,7 +48,7 @@ impl Seed {
 /// The seed catalogue keyed by castle id (Java `CastleManorManager._seeds`).
 #[derive(Debug, Default, Clone, serde::Serialize, serde::Deserialize)]
 pub struct ManorData {
-    by_castle: HashMap<i32, Vec<Seed>>,
+    by_castle: FxHashMap<i32, Vec<Seed>>,
 }
 
 impl ManorData {
@@ -71,7 +71,7 @@ impl ManorData {
     #[doc(hidden)]
     pub fn empty() -> Self {
         Self {
-            by_castle: HashMap::new(),
+            by_castle: FxHashMap::default(),
         }
     }
 
@@ -93,11 +93,11 @@ impl ManorData {
 
     /// The reference crop table (Java `getCrops`) — one seed per distinct crop
     /// id across every castle, used by `ExShowManorDefaultInfo`. Java iterates
-    /// `_seeds.values()` in `HashMap` order and keeps the first seed seen for
+    /// `_seeds.values()` in `FxHashMap` order and keeps the first seed seen for
     /// each crop; we iterate castles in id order (then file order within a
     /// castle) so the list is deterministic — the client doesn't rely on order.
     pub fn all_crops(&self) -> Vec<&Seed> {
-        let mut seen = std::collections::HashSet::new();
+        let mut seen = rustc_hash::FxHashSet::default();
         let mut out = Vec::new();
         for castle_id in self.manor_castle_ids() {
             for seed in self.seeds_for_castle(castle_id) {
@@ -141,9 +141,9 @@ impl ManorData {
     }
 }
 
-fn parse(content: &str) -> HashMap<i32, Vec<Seed>> {
+fn parse(content: &str) -> FxHashMap<i32, Vec<Seed>> {
     let mut reader = Reader::from_str(content);
-    let mut out: HashMap<i32, Vec<Seed>> = HashMap::new();
+    let mut out: FxHashMap<i32, Vec<Seed>> = FxHashMap::default();
     let mut castle_id = 0;
     let mut buf = Vec::new();
     loop {

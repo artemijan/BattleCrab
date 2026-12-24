@@ -19,7 +19,7 @@ use crate::data::xml;
 use crate::data::xml::{attr_f64, attr_i32, attr_i64, attr_pairs, attr_str};
 use crate::model::stats::Stat;
 use quick_xml::events::Event;
-use std::collections::HashMap;
+use rustc_hash::FxHashMap;
 
 /// `damage_range` is `a;b;radius;angle`; Java only reads it when all four parts
 /// parse, otherwise falling back to 40/0.
@@ -37,7 +37,7 @@ fn damage_range_part(raw: Option<&String>, index: usize, fallback: i32) -> i32 {
 
 /// `StatSet.getBoolean(key, default)`: `Boolean.parseBoolean` once the key is
 /// present, so only a case-insensitive "true" counts.
-fn flag(attrs: &HashMap<String, String>, key: &str, default: bool) -> bool {
+fn flag(attrs: &FxHashMap<String, String>, key: &str, default: bool) -> bool {
     attrs
         .get(key)
         .map_or(default, |v| v.eq_ignore_ascii_case("true"))
@@ -46,7 +46,7 @@ fn flag(attrs: &HashMap<String, String>, key: &str, default: bool) -> bool {
 /// `StatSet.getInt`/`getLong(key, default)`. Java throws on a value that is
 /// not a number, losing the item; every value on this dist parses, and the
 /// port takes the default instead.
-fn number<T: std::str::FromStr>(attrs: &HashMap<String, String>, key: &str, default: T) -> T {
+fn number<T: std::str::FromStr>(attrs: &FxHashMap<String, String>, key: &str, default: T) -> T {
     attrs
         .get(key)
         .and_then(|v| v.parse().ok())
@@ -56,7 +56,7 @@ fn number<T: std::str::FromStr>(attrs: &HashMap<String, String>, key: &str, defa
 /// `Weapon`'s `reduced_soulshot` / `reduced_mp_consume`, both "chance,count":
 /// `String.split(",")` (trailing empty parts dropped) read only when it gives
 /// exactly two parts, `(0, 0)` otherwise.
-fn chance_count(attrs: &HashMap<String, String>, key: &str) -> (i32, i32) {
+fn chance_count(attrs: &FxHashMap<String, String>, key: &str) -> (i32, i32) {
     let Some(raw) = attrs.get(key) else {
         return (0, 0);
     };
@@ -78,7 +78,7 @@ pub(super) fn parse_file(path: &std::path::Path, data: &mut ItemData) {
     let mut cur_id: Option<i32> = None;
     let mut cur_name = String::new();
     let mut cur_kind = ItemKind::Etc;
-    let mut attrs: HashMap<String, String> = HashMap::new();
+    let mut attrs: FxHashMap<String, String> = FxHashMap::default();
     let mut in_capsules = false;
     let mut cur_capsules: Vec<CapsuledItem> = Vec::new();
     let mut in_skills = false;
@@ -313,7 +313,7 @@ fn make_template(
     item_id: i32,
     name: String,
     kind: ItemKind,
-    attrs: &HashMap<String, String>,
+    attrs: &FxHashMap<String, String>,
     capsuled_items: Vec<CapsuledItem>,
     skills: Vec<ItemSkill>,
     pre_conditions: Vec<ItemCondition>,

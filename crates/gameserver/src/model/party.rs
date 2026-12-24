@@ -2,7 +2,8 @@
 //! `game_loop/party.rs`) and the pure party XP-split math from
 //! `Party.distributeXpAndSp`. Duels are out of scope — see PLAN_G10_SOCIAL.md.
 
-use std::collections::{BTreeMap, HashSet};
+use rustc_hash::FxHashSet;
+use std::collections::BTreeMap;
 
 use enum_ordinalize::Ordinalize;
 
@@ -63,7 +64,7 @@ impl LootRule {
 #[derive(Debug, Clone)]
 pub struct LootChangeRequest {
     pub rule: LootRule,
-    pub answers: HashSet<i32>,
+    pub answers: FxHashSet<i32>,
 }
 
 /// One party. Keyed by `World.parties` id; members are player object ids,

@@ -345,7 +345,7 @@ pub(crate) fn handle_db_event(world: &mut World, event: DbEvent) {
             // One Siege per castle (Java creates a Siege for every castle),
             // then attach the registered clans from `siege_clans`.
             use crate::model::siege::{Siege, SiegeClanType};
-            let mut sieges: std::collections::HashMap<i32, Siege> = world
+            let mut sieges: rustc_hash::FxHashMap<i32, Siege> = world
                 .castles
                 .iter()
                 .map(|c| (c.id, Siege::new(c.id)))
@@ -377,10 +377,10 @@ pub(crate) fn handle_db_event(world: &mut World, event: DbEvent) {
             // seed catalogue (Java's "Don't load unknown seeds/crops").
             use crate::model::manor::{CropProcure, ManorState, SeedProduction};
             let mut manor = ManorState::default();
-            let mut prod: std::collections::HashMap<(i32, bool), Vec<SeedProduction>> =
-                std::collections::HashMap::new();
-            let mut proc: std::collections::HashMap<(i32, bool), Vec<CropProcure>> =
-                std::collections::HashMap::new();
+            let mut prod: rustc_hash::FxHashMap<(i32, bool), Vec<SeedProduction>> =
+                rustc_hash::FxHashMap::default();
+            let mut proc: rustc_hash::FxHashMap<(i32, bool), Vec<CropProcure>> =
+                rustc_hash::FxHashMap::default();
             let mut skipped = 0;
             for r in &production {
                 if world.data.manor.seed_by_id(r.seed_id).is_none() {
@@ -594,10 +594,10 @@ pub(crate) fn handle_db_event(world: &mut World, event: DbEvent) {
             info!("GameLoop: loaded {total} hired siege guard tickets.");
         }
         DbEvent::SiegeGuardsLoaded { guards } => {
-            let mut by_castle: std::collections::HashMap<
+            let mut by_castle: rustc_hash::FxHashMap<
                 i32,
                 Vec<crate::model::siege::StationedGuard>,
-            > = std::collections::HashMap::new();
+            > = rustc_hash::FxHashMap::default();
             for (castle_id, spawn) in guards {
                 by_castle.entry(castle_id).or_default().push(spawn);
             }

@@ -10,7 +10,7 @@
 //! through) is walked on demand in [`AdminData::has_child_access`] rather than
 //! lazily cached on each `AccessLevel` as Java does.
 
-use std::collections::HashMap;
+use rustc_hash::FxHashMap;
 
 use crate::data::xml;
 use crate::data::xml::attr_str;
@@ -87,8 +87,8 @@ pub struct AdminCommandAccessRight {
 
 #[derive(Default, Clone, serde::Serialize, serde::Deserialize)]
 pub struct AdminData {
-    access_levels: HashMap<i32, AccessLevel>,
-    command_rights: HashMap<String, AdminCommandAccessRight>,
+    access_levels: FxHashMap<i32, AccessLevel>,
+    command_rights: FxHashMap<String, AdminCommandAccessRight>,
     /// The `command_rights` keys in file order: Java's map is a
     /// `LinkedHashMap`, and `//commands` lists it in that order.
     #[serde(default)]

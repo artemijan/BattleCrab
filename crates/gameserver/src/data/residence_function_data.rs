@@ -3,7 +3,7 @@
 //! ladder of levels, each with an item cost, a rental duration and a benefit
 //! `value`.
 
-use std::collections::HashMap;
+use rustc_hash::FxHashMap;
 
 use crate::data::xml;
 use crate::data::xml::attr_str as attr;
@@ -27,12 +27,12 @@ pub struct ResidenceFunctionDef {
     pub func_id: i32,
     /// Java `ResidenceFunctionType` name (HP_REGEN, TELEPORT, …).
     pub func_type: String,
-    pub levels: HashMap<i32, FunctionLevel>,
+    pub levels: FxHashMap<i32, FunctionLevel>,
 }
 
 #[derive(Debug, Clone, Default, serde::Serialize, serde::Deserialize)]
 pub struct ResidenceFunctionData {
-    by_id: HashMap<i32, ResidenceFunctionDef>,
+    by_id: FxHashMap<i32, ResidenceFunctionDef>,
 }
 
 impl ResidenceFunctionData {
@@ -64,7 +64,7 @@ impl ResidenceFunctionData {
     }
 
     pub fn load_from(file_path: &str) -> Self {
-        let mut by_id = HashMap::new();
+        let mut by_id = FxHashMap::default();
         let path = format!("{file_path}data/ResidenceFunctions.xml");
         let Ok(content) = std::fs::read_to_string(&path) else {
             return Self { by_id };
@@ -77,7 +77,7 @@ impl ResidenceFunctionData {
                     current = Some(ResidenceFunctionDef {
                         func_id: attr_i32(&e, "id").unwrap_or(0),
                         func_type: attr(&e, "type").unwrap_or_default(),
-                        levels: HashMap::new(),
+                        levels: FxHashMap::default(),
                     });
                 }
                 Event::Empty(e) if e.name().as_ref() == "function" => {

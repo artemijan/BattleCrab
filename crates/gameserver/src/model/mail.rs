@@ -11,7 +11,7 @@
 //! prime-shop mail types and their conditional packet blocks, and Mobius's
 //! `CustomMailManager`.
 
-use std::collections::HashMap;
+use rustc_hash::FxHashMap;
 
 use enum_ordinalize::Ordinalize;
 
@@ -178,10 +178,10 @@ impl Message {
 /// Java `MailManager`: every message in the world, keyed by id.
 #[derive(Debug, Default)]
 pub struct MailManager {
-    pub messages: HashMap<i32, Message>,
+    pub messages: FxHashMap<i32, Message>,
     /// Attachments per message id — the `items` rows at `loc = 'MAIL'`.
     /// Held here rather than on a player because neither party need be online.
-    pub attachments: HashMap<i32, crate::model::inventory::Inventory>,
+    pub attachments: FxHashMap<i32, crate::model::inventory::Inventory>,
 }
 
 /// Java's `INBOX_SIZE`/`OUTBOX_SIZE`.

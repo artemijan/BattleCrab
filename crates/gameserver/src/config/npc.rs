@@ -83,7 +83,7 @@ pub struct NpcConfig {
     /// (`22450,30;22371,120;…`, 23 entries on this dist). Present ids bypass
     /// the raid-only rule entirely, so a `0` here means "never respawn" even
     /// for a raid minion.
-    pub custom_minions_respawn_time: std::collections::HashMap<i32, i32>,
+    pub custom_minions_respawn_time: rustc_hash::FxHashMap<i32, i32>,
     /// `ForceDeleteMinions` (False here) — despawn a leader's minions when it
     /// dies even if it isn't a raid boss.
     pub force_delete_minions: bool,
@@ -222,7 +222,7 @@ impl Default for NpcConfig {
             minion_chaos_time: 10,
             vitality_consume_by_mob: 2250,
             raid_minion_respawn_time: 300_000,
-            custom_minions_respawn_time: std::collections::HashMap::new(),
+            custom_minions_respawn_time: rustc_hash::FxHashMap::default(),
             force_delete_minions: false,
             disable_raid_curse: false,
             pet_hp_regen_multiplier: 1.0,

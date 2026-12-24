@@ -491,7 +491,7 @@ impl Player {
             mount_feed_due: 0,
             mount_uses_food: false,
             char_info_pending: false,
-            known_relations: std::collections::HashMap::new(),
+            known_relations: rustc_hash::FxHashMap::default(),
             trade_refusal: false,
             transform_id: 0,
             transform_display_id: 0,

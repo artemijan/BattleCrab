@@ -33,7 +33,7 @@
 //! installed — every unit test — reads go straight to disk, uncached, so a
 //! fixture that rewrites a file sees its own write.
 
-use std::collections::HashMap;
+use rustc_hash::FxHashMap;
 use std::path::{Path, PathBuf};
 use std::sync::{OnceLock, RwLock};
 
@@ -123,7 +123,7 @@ fn strip_htm_inner(content: &str) -> String {
 /// held across I/O and never contended in practice.
 struct Cache {
     eager: bool,
-    files: RwLock<HashMap<PathBuf, String>>,
+    files: RwLock<FxHashMap<PathBuf, String>>,
 }
 
 static CACHE: OnceLock<Cache> = OnceLock::new();
@@ -150,7 +150,7 @@ pub fn install_cache(root: &str, eager: bool) -> CacheStats {
     let (files, stats) = if eager {
         load_tree(&data_dir(root))
     } else {
-        (HashMap::new(), CacheStats::default())
+        (FxHashMap::default(), CacheStats::default())
     };
     let _ = CACHE.set(Cache {
         eager,
@@ -189,7 +189,7 @@ pub fn reload_cache_path(path: &Path) -> Option<CacheStats> {
     let (files, stats) = if path.is_dir() {
         load_tree(path)
     } else {
-        let mut one = HashMap::new();
+        let mut one = FxHashMap::default();
         let mut stats = CacheStats::default();
         if is_html(path)
             && let Some((text, bytes)) = load_file(path)
@@ -207,7 +207,7 @@ fn data_dir(root: &str) -> PathBuf {
     PathBuf::from(format!("{root}data"))
 }
 
-fn write(cache: &Cache) -> std::sync::RwLockWriteGuard<'_, HashMap<PathBuf, String>> {
+fn write(cache: &Cache) -> std::sync::RwLockWriteGuard<'_, FxHashMap<PathBuf, String>> {
     cache.files.write().unwrap_or_else(|e| e.into_inner())
 }
 
@@ -219,8 +219,8 @@ fn is_html(path: &Path) -> bool {
 }
 
 /// `HtmCache.parseDir`: every html file under `dir`, normalized.
-fn load_tree(dir: &Path) -> (HashMap<PathBuf, String>, CacheStats) {
-    let mut files = HashMap::new();
+fn load_tree(dir: &Path) -> (FxHashMap<PathBuf, String>, CacheStats) {
+    let mut files = FxHashMap::default();
     let mut stats = CacheStats::default();
     let mut pending = vec![dir.to_path_buf()];
     while let Some(dir) = pending.pop() {

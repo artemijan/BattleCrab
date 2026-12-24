@@ -766,7 +766,7 @@ fn reward(world: &mut World, i: usize) {
     }
     let red_won = a.red_points > a.blue_points;
     arena_mut(world, i).red_won = red_won;
-    let sorted = |m: &std::collections::HashMap<i32, i32>| {
+    let sorted = |m: &rustc_hash::FxHashMap<i32, i32>| {
         let mut v: Vec<(i32, i32)> = m.iter().map(|(&k, &v)| (k, v)).collect();
         v.sort_unstable();
         v

@@ -15,7 +15,7 @@
 //! format with the overrides folded into the cells they edit, reproducing what
 //! Java's mutated blocks would have serialized (`Region.saveToFile`).
 
-use std::collections::HashMap;
+use rustc_hash::FxHashMap;
 use std::fs::File;
 use std::io;
 use std::io::Write;
@@ -321,9 +321,9 @@ impl Region {
     pub fn write_to(
         &self,
         out: &mut impl Write,
-        edits: &HashMap<(i32, i32, i32), u8>,
+        edits: &FxHashMap<(i32, i32, i32), u8>,
     ) -> io::Result<()> {
-        let mut by_block: HashMap<usize, Vec<((i32, i32, i32), u8)>> = HashMap::new();
+        let mut by_block: FxHashMap<usize, Vec<((i32, i32, i32), u8)>> = FxHashMap::default();
         for (&key, &nswe) in edits {
             by_block
                 .entry(Self::block_index(key.0, key.1))
@@ -416,7 +416,7 @@ impl Region {
     /// Java `Region.saveToFile`: delete any existing file, then write the
     /// region (edits folded in). `false` on any I/O error, like Java's
     /// swallowed `IOException`.
-    pub fn save_to_file(&self, path: &Path, edits: &HashMap<(i32, i32, i32), u8>) -> bool {
+    pub fn save_to_file(&self, path: &Path, edits: &FxHashMap<(i32, i32, i32), u8>) -> bool {
         if path.exists() && std::fs::remove_file(path).is_err() {
             return false;
         }
@@ -547,7 +547,7 @@ mod tests {
     }
 
     fn written(region: &Region, edits: &[((i32, i32, i32), u8)]) -> Vec<u8> {
-        let map: HashMap<(i32, i32, i32), u8> = edits.iter().copied().collect();
+        let map: FxHashMap<(i32, i32, i32), u8> = edits.iter().copied().collect();
         let mut out = Vec::new();
         region.write_to(&mut out, &map).expect("write");
         out

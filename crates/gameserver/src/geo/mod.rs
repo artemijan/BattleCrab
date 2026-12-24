@@ -77,7 +77,7 @@ pub struct GeoEngine {
     /// regions are immutable (mmap/shared), so edits layer on top here.
     /// [`has_overrides`](Self::has_overrides) gates the query hot path so an
     /// unedited engine never touches the lock.
-    nswe_overrides: std::sync::RwLock<std::collections::HashMap<(i32, i32, i32), u8>>,
+    nswe_overrides: std::sync::RwLock<rustc_hash::FxHashMap<(i32, i32, i32), u8>>,
     has_overrides: std::sync::atomic::AtomicBool,
     /// `GeoEngineConfig.PATHFINDING > 0` as the engine itself reads it:
     /// `isCompletelyBlocked` answers `false` without it. Set at boot from
@@ -96,7 +96,7 @@ impl GeoEngine {
             regions: (0..GEO_REGIONS).map(|_| None).collect(),
             doors: doors::DoorGrid::default(),
             fences: Default::default(),
-            nswe_overrides: std::sync::RwLock::new(std::collections::HashMap::new()),
+            nswe_overrides: std::sync::RwLock::new(rustc_hash::FxHashMap::default()),
             has_overrides: std::sync::atomic::AtomicBool::new(false),
             // `GeoEngine.ini`'s shipped values (`PathFinding = 2`,
             // `AvoidObstructedPathNodes = True`).
@@ -176,7 +176,7 @@ impl GeoEngine {
         }
         let region = self.regions[(tile_x * GEO_REGIONS_Y + tile_y) as usize].as_ref()?;
         let (min_x, min_y) = (tile_x * REGION_CELLS_X, tile_y * REGION_CELLS_Y);
-        let edits: std::collections::HashMap<(i32, i32, i32), u8> = self
+        let edits: rustc_hash::FxHashMap<(i32, i32, i32), u8> = self
             .nswe_overrides
             .read()
             .unwrap()

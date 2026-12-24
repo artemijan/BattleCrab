@@ -85,7 +85,7 @@ fn the_children_run_about_and_rinne_has_company() {
     let (mut world, _rx) = ti_world(20);
     let boy = npc_here(&mut world, 33224);
     let mut farthest: f64 = 0.0;
-    let mut parasols = std::collections::HashSet::new();
+    let mut parasols = rustc_hash::FxHashSet::default();
     for _ in 0..60 {
         pass(&mut world, 1);
         let (x, y, _) = pos_of(&world, boy).unwrap();
@@ -100,7 +100,7 @@ fn the_children_run_about_and_rinne_has_company() {
     let allada = all(&mut world, 33220..=33220)[0];
     assert_eq!(held(&world, allada), Some(15304));
     ai::move_npc_to(&mut world, rinne, SPOT.0 + 1500, SPOT.1, SPOT.2);
-    let mut parasols = std::collections::HashSet::new();
+    let mut parasols = rustc_hash::FxHashSet::default();
     for _ in 0..20 {
         pass(&mut world, 1);
         parasols.insert(held(&world, rinne));

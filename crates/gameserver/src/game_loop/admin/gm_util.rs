@@ -200,7 +200,7 @@ pub(super) fn admin_worldchat(world: &mut World, client_id: u32, object_id: i32,
 /// `AdminOnline`'s `//online` — Java's ten-line report over every player
 /// object, offline shops included.
 pub(super) fn admin_online(world: &mut World, client_id: u32) {
-    let mut ips = std::collections::HashSet::new();
+    let mut ips = rustc_hash::FxHashSet::default();
     let (mut total, mut online, mut offline) = (0, 0, 0);
     let (mut peace, mut not_peace, mut instanced, mut combat) = (0, 0, 0, 0);
     for oid in super::editchar::online_players(world) {
@@ -786,7 +786,7 @@ struct TimerRow {
 }
 
 /// The script's pending `startQuestTimer` timers, grouped by name in Java's
-/// `HashMap<String, List<QuestTimer>>` iteration order (bucket order of
+/// `FxHashMap<String, List<QuestTimer>>` iteration order (bucket order of
 /// `String.hashCode` at the map's capacity; same-bucket names by name), each
 /// name's timers in start order. Each row carries `getNpc()`'s
 /// `toString()` — `<Class>:<name>(<id>)[<object id>]`, `null` for none.
@@ -836,7 +836,7 @@ fn quest_timer_rows(world: &mut World, quest: &str) -> Vec<Vec<(TimerRow, String
     for (_, list) in &mut lists {
         list.sort_by_key(|(t, _)| t.seq);
     }
-    // `HashMap`'s table: 16 buckets, doubled while the size passes 3/4 of it.
+    // `FxHashMap`'s table: 16 buckets, doubled while the size passes 3/4 of it.
     let mut capacity = 16usize;
     while lists.len() * 4 > capacity * 3 {
         capacity *= 2;
@@ -845,7 +845,7 @@ fn quest_timer_rows(world: &mut World, quest: &str) -> Vec<Vec<(TimerRow, String
     lists.into_iter().map(|(_, list)| list).collect()
 }
 
-/// `HashMap`'s bucket for a `String` key: `hashCode()` (UTF-16 code units,
+/// `FxHashMap`'s bucket for a `String` key: `hashCode()` (UTF-16 code units,
 /// `31 * h + c`) spread by `h ^ (h >>> 16)`, masked to the table size.
 fn java_hash_bucket(key: &str, capacity: usize) -> usize {
     let h = key

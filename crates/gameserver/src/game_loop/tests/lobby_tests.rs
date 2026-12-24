@@ -209,7 +209,7 @@ fn shutdown_saves_all_online_players() {
 
     // A StorePlayer snapshot per online player (ECS iteration order isn't
     // fixed, so collect by object id).
-    let mut snaps = std::collections::HashMap::new();
+    let mut snaps = rustc_hash::FxHashMap::default();
     for _ in 0..2 {
         let s = expect_store_player(&mut db_rx);
         snaps.insert(s.base.object_id, s);
