@@ -250,6 +250,15 @@ need an audit first. V items come first in each group.
 - [ ] **M** Balok's kill: Java's `removeNpcs()` makes corpses, eye and gate vanish at once; the port lets them decay — round18-r18-bosses-seeds §3.2
 - [ ] **M** Toyron reads the instance the player stands in (Java `getPlayerInstance(player, true)`); castle/fortress dungeons ask the script's conditions before the template's (refusal page only) — round18-class-skill-npcs §2.2; round18-castle-fort-scripts §7.2
 - [ ] **M** GainakSiege: no `NO_SUMMON_FRIEND` on the battlefield while active (Java FIXME) — round18-missing-scripts §2.5
+- [ ] **M** Venom: the gatekeeper Massymore is not deleted at boot when Venom is dead (J: fix, don't keep) — round19-late-areas §2.4
+- [ ] **M** Seed of Annihilation: the ways teleport only players (Java: any creature); Q454's soldier is matched by whom he follows, not his target — round19-late-areas §3.4
+- [ ] **M** Handy's Block Checker: with the event disabled the managers answer nothing instead of their default window — round19-late-areas §6.1
+- [ ] **M** Chambers of Delusion: the chests' call reaches the whole instance, not 2000; Ashen Shadow's town-exit teleport is a second late and skips the dead (shared `send_back`) — round19-caverns-chambers §7.3, §8.3
+- [ ] **M** Sel Mahum: `SCE_CAMPFIRE_END` sends home only the leaders at the fire and takes the sign down (Java: every non-fighting leader within 600, sign kept 5 min); a soldier takes the drill index only when at ease — round19-outposts-wild-areas §2.4, §2.6
+- [ ] **M** Outposts: all seven NPCs registered for talk (Java three); Stakato chief and Spicula elite guards' spawn headings; Orbis spawn's `stopSkillEffects` — round19-outposts-wild-areas §1.2, §4.4–4.5
+- [ ] **M** Primeval Isle: the Trex's special rolls are drawn even with the skill on reuse; the herd's flight point is not geo-validated — round19-outposts-wild-areas §7.8–7.9
+- [ ] **M** Pailaka Rune Castle: waves are set on the victims by hate, not Java's 1-HP blows; Disciples' Necropolis busy-caster skip left to `npc_do_cast` — round19-pailaka-seven-signs §7.1, §9.1
+- [ ] **M** Memory of Disaster opening goes to the entering player only; Mystic Tavern employee's heading is not reset on the walk home; Story of Freya Knights/Ice Knight don't trade the 1-point blows; Story of Tauti Deton follows any leader, hunters skip the jittered move — round19-story-raid-instances §3.3, §5.3, §6.3, §7.4–7.5
 
 ## Quests
 
@@ -303,6 +312,9 @@ need an audit first. V items come first in each group.
 - [ ] **M** `//setclass` keeps learned skills (Java clears and re-rewards) — round18-admin-characters §Left
 - [ ] **M** IP punishment: no DNS resolution, no own-host refusal, `$` not doubled in reasons; `//kick_non_gm` leaves offline shops; `//force_peti` refuses a second petition for one player — round18-admin-characters §Left
 - [ ] **M** `petinfo.htm` race/AI and `charinfo.htm` MP/CP regen and AI intention show N/A; `//online` peak count is the current count — round18-admin-characters §Left
+- [ ] **M** `//cast` applies effects without `doCast` or target-type resolution; `//setskill` persists (Java session-only) — round19-admin-stats-items-skills §Left
+- [ ] **M** `//res` on dead pets, `//add_level` on pets, `//setundying`/`//setinvis` on NPCs; `//ave_abnormal` radius form reaches players only — round19-admin-stats-items-skills §Left
+- [ ] **M** `//gmspeed` scales the final speed, not the base value; `//delete_item` lookup — round19-admin-stats-items-skills §Left
 
 ## Data/datapack
 

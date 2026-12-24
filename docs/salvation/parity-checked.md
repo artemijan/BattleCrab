@@ -398,6 +398,22 @@ Audits: `parity-audit-2026-12-24-round18-missing-scripts`,
 
 Left items went to `backlog.md` (11 lines tagged `round18-`).
 
+
+## Round 19 (2026-12-24)
+
+Audits: `parity-audit-2026-12-24-round19-story-raid-instances`,
+`-pailaka-seven-signs`, `-outposts-wild-areas`, `-caverns-chambers`,
+`-late-areas`, `-admin-stats-items-skills`.
+
+| What | Result |
+|---|---|
+| Story and raid instances (scripts) | audited 9 rows; the left items are minor presentation and AI desire differences |
+| Pailaka and Seven Signs instances (scripts) | audited 16 rows; Evil Incubator, Belis, Rune Castle and Necropolis matched apart from the listed waves and caster skip |
+| Outposts and wild areas (scripts) | audited 20 rows; fixed: the Ancient Egg's call reaches only visible Attackable-class NPCs within 500, Primeval Isle dinosaurs spawn with their multiplier, the Trex hunt kills its prey |
+| Caverns and chambers (scripts) | audited 14 rows; Chambers of Delusion chest call and Ashen Shadow exit timing left |
+| Late areas (scripts batch 9) | fixed: Four Sepulchers entry (pages send `ENTER`/`OPEN_GATE`; entry minutes 55–59, hh:55 shouts, weight check, gates reset each entry (J, fixed)), Venom's siege-only teleports and marks (J, fixed: the 250 measured before the teleport), Krateis' Cube respawn by the revive shares (`do_revive_power`) |
+| Admin: stats, items, skills (admin A2) | Java's target rules and lines for skills, buffs, effects, hide, heal/res/kill, exp/level, items, superhaste/gmspeed, transform/ride; the skill browser; nine Java bugs fixed (`//heal` radius, `//remove_skill` refresh, …); the vitality lines, ride refresh and `//premium_*` target fallback kept (user-requested) |
+| Merge: 12 failures | Primeval fixtures (template type, a fresh spawn's TargetRef), a feign-death test seeded; admin fixtures moved to Java's rules (`//hide on`, a target for `//setteam`/`//transform`/`//add_skill`, the give_item_to_all confirm, an enchantable item and id pool for `create_item`) |
 ## Not yet checked
 
 The remaining quests (each round 5 and 6 file lists which it covered),
