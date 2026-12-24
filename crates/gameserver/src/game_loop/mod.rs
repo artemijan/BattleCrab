@@ -316,11 +316,11 @@ fn run(shutdown: Shutdown, ch: GameThreadChannels) {
             timed!("stance", combat::stance_tick(&mut world));
             timed!("pvp_flags", pvp::pvp_flag_tick(&mut world));
         }
+        // NPC regen tasks run on per-NPC phases (started at the first HP/MP
+        // loss), so their sweep runs every tick.
+        timed!("npc_regen", run_npc_regen_tick(&mut world));
         if world.tick.is_multiple_of(REGEN_TICK_PERIOD) {
-            timed!("regen", {
-                run_regen_tick(&mut world);
-                run_npc_regen_tick(&mut world);
-            });
+            timed!("regen", run_regen_tick(&mut world));
             timed!("weight", stats::weight::sweep(&mut world));
         }
         // Java runs the two on separate pools: auto play every 700 ms, auto

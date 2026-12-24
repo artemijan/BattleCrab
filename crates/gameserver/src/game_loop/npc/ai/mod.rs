@@ -392,7 +392,7 @@ pub(crate) mod follow;
 pub(crate) mod friendly;
 pub(crate) mod hate;
 mod intentions;
-mod movement;
+pub(crate) mod movement;
 pub(crate) mod perception;
 pub(super) mod tactics;
 mod think;

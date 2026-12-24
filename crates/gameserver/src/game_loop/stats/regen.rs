@@ -1,5 +1,6 @@
-//! HP/MP/CP regeneration (`CreatureStatus.doRegeneration`), run every
-//! `REGEN_TICK_PERIOD` ticks from the game loop.
+//! HP/MP/CP regeneration (`CreatureStatus.doRegeneration`): players every
+//! `REGEN_TICK_PERIOD` ticks from the game loop, NPCs on each one's own task
+//! phase from a per-tick sweep.
 
 use crate::data::GameData;
 use crate::game_loop::clans::clan_of_or_zero;
@@ -586,52 +587,106 @@ pub(crate) fn regen_player(
 /// Java also regenerates **during combat** — the task only checks "not dead"
 /// and "not already full", never an in-combat flag. That is deliberate here
 /// too: it's what makes a long fight against a high-regen boss a DPS race.
+///
+/// Each NPC runs on its own phase, as Java's per-creature task does: the task
+/// starts when the NPC is first seen below full (the HP/MP write that started
+/// it in Java was this tick or the one before) and fires every
+/// [`REGEN_TICK_PERIOD`] from then until the NPC is full or dead. This sweep
+/// runs every tick: one pass over the NPCs to find who is wounded.
 pub(crate) fn run_npc_regen_tick(world: &mut World) {
+    use crate::model::components::stats::NpcRegenTask;
     use crate::model::npc::Npc;
 
-    // Collect first: applying regen needs the template (a `world.data` read)
-    // while the vitals are borrowed, and the broadcast needs `world` again.
+    let now = world.tick;
+    let mut started: Vec<i32> = Vec::new();
+    let mut stopped: Vec<i32> = Vec::new();
+    let mut due: Vec<(i32, i32)> = Vec::new();
+    world
+        .objects
+        .for_each_mut::<(&Npc, &Vitals, Option<&NpcRegenTask>)>(|(npc, v, task)| {
+            let wounded = !v.dead && (v.cur_hp < v.max_hp as f64 || v.cur_mp < v.max_mp as f64);
+            match (wounded, task) {
+                (true, None) => started.push(npc.object_id),
+                (true, Some(t)) if t.next_tick <= now => due.push((npc.object_id, npc.npc_id)),
+                (false, Some(_)) => stopped.push(npc.object_id),
+                _ => {}
+            }
+        });
+    // `startHpMpRegeneration`: the first run one period after the loss.
+    for oid in started {
+        world.objects.add_components(
+            &oid,
+            NpcRegenTask {
+                next_tick: now + REGEN_TICK_PERIOD,
+            },
+        );
+    }
+    // `stopHpMpRegeneration`: full again (`setCurrentHp` at the cap) or dead.
+    for oid in stopped {
+        world.objects.remove_component::<NpcRegenTask>(&oid);
+    }
+    for (oid, npc_id) in due {
+        if let Some(t) = world.objects.get_component_mut::<NpcRegenTask>(&oid) {
+            t.next_tick += REGEN_TICK_PERIOD;
+        }
+        npc_regen_beat(world, oid, npc_id);
+    }
+}
+
+/// One beat for every wounded NPC at once, whatever its task's phase — the
+/// regen formula without the scheduling.
+#[cfg(test)]
+pub(crate) fn regen_all_npcs_now(world: &mut World) {
+    use crate::model::npc::Npc;
     let mut wounded: Vec<(i32, i32)> = Vec::new();
     world.objects.for_each_mut::<(&Npc, &Vitals)>(|(npc, v)| {
         if !v.dead && (v.cur_hp < v.max_hp as f64 || v.cur_mp < v.max_mp as f64) {
             wounded.push((npc.object_id, npc.npc_id));
         }
     });
-
     for (oid, npc_id) in wounded {
-        let Some((hp_regen, mp_regen)) = npc_regen(world, oid, npc_id) else {
-            continue;
-        };
+        npc_regen_beat(world, oid, npc_id);
+    }
+}
 
-        // Scoped so the mutable borrow ends before the broadcast reads the
-        // store again.
-        let changed = {
-            let Some(v) = world.objects.get_component_mut::<Vitals>(&oid) else {
-                continue;
-            };
-            let before_hp = v.cur_hp;
-            let before_mp = v.cur_mp as i32;
-            v.cur_hp = (v.cur_hp + hp_regen).min(v.max_hp as f64);
-            v.cur_mp = (v.cur_mp + mp_regen).min(v.max_mp as f64);
-            // `setCurrentHpMp`: HP compares the doubles, MP the old `(int)`
-            // against the new double — either change broadcasts.
-            v.cur_hp != before_hp || f64::from(before_mp) != v.cur_mp
-        };
+/// `CreatureStatus.doRegeneration` for one NPC: its template rate onto HP and
+/// MP, capped, and the `StatusUpdate` when either moved.
+fn npc_regen_beat(world: &mut World, oid: i32, npc_id: i32) {
+    let Some((hp_regen, mp_regen)) = npc_regen(world, oid, npc_id) else {
+        return;
+    };
 
-        // `broadcastStatusUpdate`. An MP-only regen broadcasts too.
-        if changed {
-            let updates = npc_status_updates(world, oid);
-            broadcast::broadcast_from(
-                world,
-                oid,
-                &server_packets::status_update(
-                    oid,
-                    crate::game_loop::helpers::is_playable(world, oid),
-                    0,
-                    &updates,
-                ),
-            );
+    // Scoped so the mutable borrow ends before the broadcast reads the
+    // store again.
+    let changed = {
+        let Some(v) = world.objects.get_component_mut::<Vitals>(&oid) else {
+            return;
+        };
+        if v.dead {
+            return;
         }
+        let before_hp = v.cur_hp;
+        let before_mp = v.cur_mp as i32;
+        v.cur_hp = (v.cur_hp + hp_regen).min(v.max_hp as f64);
+        v.cur_mp = (v.cur_mp + mp_regen).min(v.max_mp as f64);
+        // `setCurrentHpMp`: HP compares the doubles, MP the old `(int)`
+        // against the new double — either change broadcasts.
+        v.cur_hp != before_hp || f64::from(before_mp) != v.cur_mp
+    };
+
+    // `broadcastStatusUpdate`. An MP-only regen broadcasts too.
+    if changed {
+        let updates = npc_status_updates(world, oid);
+        broadcast::broadcast_from(
+            world,
+            oid,
+            &server_packets::status_update(
+                oid,
+                crate::game_loop::helpers::is_playable(world, oid),
+                0,
+                &updates,
+            ),
+        );
     }
 }
 

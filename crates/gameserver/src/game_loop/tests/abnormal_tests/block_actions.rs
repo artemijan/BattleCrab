@@ -559,6 +559,7 @@ fn raid_bosses_ignore_the_stun_interrupt() {
                 total_ticks: 50,
                 speed: 0.0,
                 geo_path: None,
+                last_broadcast_tick: None,
             }),
         );
         land(world, STUN_ID, oid);

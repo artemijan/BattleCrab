@@ -56,6 +56,12 @@ pub struct MoveData {
     pub speed: f64,
     /// The remaining pathfound route, `None` for plain straight moves.
     pub geo_path: Option<GeoPath>,
+    /// `MoveData.lastBroadcastTime`: the tick `broadcastMoveToLocation` last
+    /// announced this move, `None` before any (Java's 0). A move that starts
+    /// on `MoveToLocation` (`moveTo`, a routed move) or a route point sets it;
+    /// a direct chase's `MoveToPawn` does not, so its first update resends at
+    /// once. A mid-leg speed rebase keeps it.
+    pub last_broadcast_tick: Option<u64>,
 }
 
 /// Port of `Util.calculateHeadingFrom(double dx, double dy)`.
@@ -316,6 +322,8 @@ fn advance_route(
     m.dest_y = dest_y;
     m.dest_z = dest_z;
     m.start_tick = now;
+    // `moveToNextRoutePoint`'s `broadcastMoveToLocation(true)`.
+    m.last_broadcast_tick = Some(now);
     let dx = (dest_x - pos.x) as f64;
     let dy = (dest_y - pos.y) as f64;
     let distance = (dx * dx + dy * dy).sqrt();

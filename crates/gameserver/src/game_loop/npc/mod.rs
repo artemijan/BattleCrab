@@ -1563,6 +1563,20 @@ pub(crate) fn relocate_npc(world: &mut World, npc_oid: i32, x: i32, y: i32, z: i
     let Some(old_region) = region_cell_of(world, npc_oid) else {
         return;
     };
+    // `teleToLocation`: the z is grounded on the geodata unless the creature
+    // flies (`getHeight`), then lifted "a bit" (`z += 5`), and a heading of 0
+    // keeps the current one.
+    let flying = npc_template(world, npc_oid).is_some_and(|t| t.flying);
+    let z = if flying {
+        z
+    } else {
+        world.geo.get_height(x, y, z)
+    } + 5;
+    let heading = if heading != 0 {
+        heading
+    } else {
+        crate::game_loop::space::position::maybe_position(world, npc_oid).map_or(0, |p| p.heading)
+    };
     let new_region = region_of(x, y);
     // `stopMove(null)`, or it would walk on from where it was.
     crate::game_loop::space::position::stop_movement(world, npc_oid);

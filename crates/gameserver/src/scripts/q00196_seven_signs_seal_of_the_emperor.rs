@@ -136,7 +136,8 @@ impl QuestScript for Q00196SevenSignsSealOfTheEmperor {
                 {
                     ctx.set_npc_var_int_of(iason, MERCHANT, merchant);
                     ctx.npc_say_of(merchant, WHO_DARES_SUMMON_THE_MERCHANT);
-                    ctx.start_quest_timer_on("DESPAWN", 120_000, merchant);
+                    // `startQuestTimer("DESPAWN", 120000, merchant, null)`.
+                    ctx.start_quest_timer_full("DESPAWN", 120_000, merchant, 0, false);
                 }
                 return Some("30969-06.html".to_string());
             }
@@ -148,7 +149,7 @@ impl QuestScript for Q00196SevenSignsSealOfTheEmperor {
             "32584-02.html" | "32584-03.html" | "32584-04.html" => at_merchant,
             "32584-05.html" if at_merchant => {
                 ctx.set_cond(2, true);
-                ctx.cancel_quest_timer("DESPAWN");
+                ctx.cancel_quest_timers("DESPAWN");
                 let merchant = ctx.npc;
                 ctx.delete_npc_of(merchant);
                 true

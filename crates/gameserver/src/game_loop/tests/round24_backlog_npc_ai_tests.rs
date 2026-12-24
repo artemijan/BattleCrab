@@ -154,29 +154,18 @@ fn a_defender_takes_no_hate_from_a_defender() {
 /// has gone does not fire, and its name is free again.
 #[test]
 fn a_quest_timer_dies_with_its_npc() {
-    use crate::model::components::social::QuestTimerSeqs;
     let (mut world, _rx) = struck_world();
-    world
-        .objects
-        .add_components(&PLAYER, QuestTimerSeqs::default());
-    if let Some(t) = world.objects.get_component_mut::<QuestTimerSeqs>(&PLAYER) {
-        t.0.insert(("Q00192_SevenSignsSeriesOfDoubt", "back".into()), (77, MOB));
-    }
-    npc::despawn_npc_by_oid(&mut world, MOB);
-
-    crate::game_loop::quests::dispatch::handle_quest_timer(
+    crate::game_loop::quests::timers::start_quest_timer(
         &mut world,
         "Q00192_SevenSignsSeriesOfDoubt",
         "back",
-        PLAYER,
+        32_000,
         MOB,
-        77,
+        PLAYER,
+        false,
     );
+    assert_eq!(world.quest_timers.len(), 1);
+    npc::despawn_npc_by_oid(&mut world, MOB);
 
-    assert!(
-        world
-            .objects
-            .get_component::<QuestTimerSeqs>(&PLAYER)
-            .is_some_and(|t| t.0.is_empty())
-    );
+    assert_eq!(world.quest_timers.len(), 0);
 }

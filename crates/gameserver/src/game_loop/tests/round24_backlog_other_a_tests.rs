@@ -223,6 +223,7 @@ fn a_monster_jumping_layers_mid_walk_goes_home() {
             total_ticks: 4,
             speed: 100.0,
             geo_path: None,
+            last_broadcast_tick: None,
         }),
     );
     // Halfway along the leg the z would jump by 1000.

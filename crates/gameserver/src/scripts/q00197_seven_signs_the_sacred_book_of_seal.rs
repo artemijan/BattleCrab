@@ -142,7 +142,8 @@ impl QuestScript for Q00197SevenSignsTheSacredBookOfSeal {
                     // Java's `setRunning`, 999 hate and ATTACK: one
                     // `addAttackPlayerDesire`, not 999 on top of it.
                     ctx.npc_attack_player_desire(monster, player);
-                    ctx.start_quest_timer_on("despawn", 300_000, monster);
+                    // `startQuestTimer("despawn", 300000, monster, null)`.
+                    ctx.start_quest_timer_full("despawn", 300_000, monster, 0, false);
                 }
                 // Round 9 (J): Java's branch forgets `htmltext = event`, so
                 // Lawrence's cry at the monster never showed.
@@ -173,7 +174,7 @@ impl QuestScript for Q00197SevenSignsTheSacredBookOfSeal {
         ctx.give_items(SCULPTURE_OF_DOUBT, 1);
         ctx.play_sound(quest_sounds::FINISH);
         ctx.set_cond(4, false);
-        ctx.cancel_quest_timer("despawn");
+        ctx.cancel_quest_timers("despawn");
         let name = ctx.player_name();
         npc_say_param(
             ctx.world,

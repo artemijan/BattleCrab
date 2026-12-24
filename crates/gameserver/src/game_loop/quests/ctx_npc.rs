@@ -9,7 +9,6 @@ use crate::game_loop::net::broadcast;
 use crate::game_loop::npc::cast;
 use crate::game_loop::space::position::maybe_position;
 use crate::game_loop::space::position::pos_of;
-use crate::model::components::social::QuestTimerSeqs;
 use crate::model::components::social::Quests;
 use crate::model::inventory::Inventory;
 use crate::model::quest::state;
@@ -1030,77 +1029,60 @@ impl<'w> QuestCtx<'w> {
             .unwrap_or_default()
     }
 
-    /// `Quest.startQuestTimer(name, time, npc, player)` — non-repeating
-    /// only. A timer of the same name still pending for this player is kept
-    /// and the new one refused, as Java's `getQuestTimer(...) == null` guard
-    /// does: a script that restarts a timer on every hit (Den of Evil's
-    /// low-HP reward) fires it once, counted from the first call, not from
-    /// the last. A fired or cancelled timer leaves the map, so the name is
-    /// free again.
+    /// `Quest.startQuestTimer(name, time, npc, player)` on this event's NPC
+    /// and player — one-shot. See [`super::timers::start_quest_timer`].
     pub fn start_quest_timer(&mut self, name: &str, delay_ms: u64) {
-        self.start_quest_timer_on(name, delay_ms, self.npc);
+        self.start_quest_timer_full(name, delay_ms, self.npc, self.player, false);
     }
 
     /// [`Self::start_quest_timer`] carrying another NPC (0 for Java's
-    /// `null`). The key stays `(quest, name)` per player, so a script whose
-    /// Java timers differ only by NPC puts the NPC in the name. A timer bound
-    /// to an NPC is stopped when that NPC decays.
+    /// `null`). A timer bound to an NPC is stopped when that NPC decays.
     pub fn start_quest_timer_on(&mut self, name: &str, delay_ms: u64, npc: i32) {
+        self.start_quest_timer_full(name, delay_ms, npc, self.player, false);
+    }
+
+    /// `Quest.startQuestTimer(name, time, npc, player, repeating)` with both
+    /// sides explicit (0 for Java's `null`): a player-less timer runs with no
+    /// player; a repeating one every `delay_ms` until cancelled.
+    pub fn start_quest_timer_full(
+        &mut self,
+        name: &str,
+        delay_ms: u64,
+        npc: i32,
+        player: i32,
+        repeating: bool,
+    ) {
         if self.simulated {
             return;
         }
-        let quest = self.script.name();
-        // A pending timer whose NPC has decayed was stopped with it, so its
-        // name is free again.
-        if self
-            .world
-            .objects
-            .get_component::<QuestTimerSeqs>(&self.player)
-            .and_then(|t| t.0.get(&(quest, name.to_string())).copied())
-            .is_some_and(|(_, bound)| bound == 0 || self.world.objects.contains_id(&bound))
-        {
-            return;
-        }
-        let seq = self.world.next_request_seq();
-        {
-            let timers = self
-                .world
-                .objects
-                .get_component_mut::<QuestTimerSeqs>(&self.player);
-            match timers {
-                Some(t) => {
-                    t.0.insert((quest, name.to_string()), (seq, npc));
-                }
-                None => {
-                    let mut map = QuestTimerSeqs::default();
-                    map.0.insert((quest, name.to_string()), (seq, npc));
-                    self.world.objects.add_components(&self.player, map);
-                }
-            }
-        }
-        let fire_at = self.world.tick + ms_to_ticks(delay_ms);
-        self.world.scheduler.schedule(
-            fire_at,
-            ScheduledTask::QuestTimer {
-                quest,
-                name: name.to_string(),
-                player: self.player,
-                npc,
-                seq,
-            },
+        super::timers::start_quest_timer(
+            self.world,
+            self.script.name(),
+            name,
+            delay_ms,
+            npc,
+            player,
+            repeating,
         );
     }
 
-    /// `QuestTimer.cancel`: forget the pending timer, so its scheduled task
-    /// no-ops and the name can be started again.
+    /// `Quest.cancelQuestTimer(name, npc, player)` on this event's NPC and
+    /// player.
     pub fn cancel_quest_timer(&mut self, name: &str) {
-        if let Some(t) = self
-            .world
-            .objects
-            .get_component_mut::<QuestTimerSeqs>(&self.player)
-        {
-            t.0.remove(&(self.script.name(), name.to_string()));
-        }
+        let (npc, player) = (self.npc, self.player);
+        super::timers::cancel_quest_timer(self.world, self.script.name(), name, npc, player);
+    }
+
+    /// `Quest.cancelQuestTimer(name, npc, player)` on another NPC (0 for
+    /// Java's `null`) and this event's player.
+    pub fn cancel_quest_timer_on(&mut self, name: &str, npc: i32) {
+        let player = self.player;
+        super::timers::cancel_quest_timer(self.world, self.script.name(), name, npc, player);
+    }
+
+    /// `Quest.cancelQuestTimers(name)`: every timer of that name.
+    pub fn cancel_quest_timers(&mut self, name: &str) {
+        super::timers::cancel_quest_timers(self.world, self.script.name(), name);
     }
 }
 

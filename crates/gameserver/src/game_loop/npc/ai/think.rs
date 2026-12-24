@@ -636,6 +636,13 @@ pub(super) fn think_attack(world: &mut World, npc_oid: i32) {
         return;
     };
 
+    // `if (getTarget() != target) setTarget(target)`: the AI's target is the
+    // most-hated it acts on, which a blow taken compares against
+    // (`onActionAttacked`'s re-think).
+    if let Some(ai) = world.objects.get_component_mut::<NpcAi>(&npc_oid) {
+        ai.target = target_oid;
+    }
+
     // Target dead or gone → stop hating it (next think re-evaluates).
     let target_alive = world
         .objects

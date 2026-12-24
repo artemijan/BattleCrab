@@ -934,16 +934,18 @@ pub enum ScheduledTask {
         party_id: u32,
         seq: u64,
     },
-    /// A `Quest.startQuestTimer` firing → `quest.notifyEvent(name, …)` →
-    /// `on_timer`. `seq` is checked against the player's `QuestTimerSeqs`
-    /// entry for `(quest, name)` — cancelling a timer is bumping that seq
-    /// (the cast_seq pattern). `npc` is 0 when the timer has no NPC.
+    /// A `Quest.startQuestTimer` firing → `quest.notifyEvent(name, npc,
+    /// player)` → `on_timer`. `seq` is checked against the
+    /// `(quest, name, npc, player)` entry of `World::quest_timers` —
+    /// cancelling a timer removes it. `npc`/`player` are 0 when the timer
+    /// has none; `period` is a repeating timer's interval.
     QuestTimer {
         quest: &'static str,
         name: String,
         player: i32,
         npc: i32,
         seq: u64,
+        period: Option<u64>,
     },
     /// `WalkingManager.startMoving`'s 10 s retry for an NPC that was busy
     /// when its route should have started (`npc::walkers`).
