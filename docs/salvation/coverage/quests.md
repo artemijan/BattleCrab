@@ -127,7 +127,7 @@ Helper classes (not counted above):
 | Q00458_PerfectForm | 345 | 82+* | audited | `q00458_perfect_form.rs` | round6-quests-a* |
 | Q00459_TheVillainOfTheUndergroundMineTeredor | 150 | 85+ | audited | `q00459_the_villain_of_the_underground_mine_teredor.rs` | round22-quests-b12 |
 | Q00460_PreciousResearchMaterial | 142 | 85+ | audited | `q00460_precious_research_material.rs` | round22-quests-b12 |
-| Q00462_StuffedAncientHeroes | 213 | 95+ | ported, not audited | `q00462_stuffed_ancient_heroes.rs` | ported from Java in S12 batches |
+| Q00462_StuffedAncientHeroes | 213 | 95+ | audited | `q00462_stuffed_ancient_heroes.rs` | round22-quests-b7 |
 | Q00464_Oath | 316 | 82+* | audited | `q00464_oath.rs` | round 9; also F206 |
 | Q00465_WeAreFriends | 167 | 88+ | audited | `q00465_we_are_friends.rs` | round22-quests-b7; Left: unfinishable in Java (nothing frees a Fairy Citizen) |
 | Q00466_PlacingMySmallPower | 265 | 90+ | audited | `q00466_placing_my_small_power.rs` | round22-quests-b7 |
@@ -146,7 +146,7 @@ Helper classes (not counted above):
 | Q00489_InThisQuietPlace | 163 | 75-79 | audited | `q00489_in_this_quiet_place.rs` | round 7b |
 | Q00491_InNominePatris | 165 | 76-81 | audited | `q00491_in_nomine_patris.rs` | round 7b |
 | Q00492_TombRaiders | 154 | 80+ | partial | `q00492_tomb_raiders.rs` | F202 (named fixes only) |
-| Q00493_KickingOutUnwelcomeGuests | 189 | 95+ | ported, not audited | `seal_of_shilen_missions.rs` | ported from Java in S12 batches |
+| Q00493_KickingOutUnwelcomeGuests | 189 | 95+ | audited | `seal_of_shilen_missions.rs` | round22-quests-b7 |
 | Q00494_IncarnationOfGreedZellakaGroup | 145 | 85-89 | audited | `kartia_incarnations.rs` | round22-quests-b6 |
 | Q00495_IncarnationOfJealousyPellineGroup | 145 | 90-94 | audited | `kartia_incarnations.rs` | round6-quests-a*; also F214 |
 | Q00496_IncarnationOfGluttonyKaliosGroup | 145 | 95-99 | audited | `kartia_incarnations.rs` | round6-quests-a*; also F214 |
