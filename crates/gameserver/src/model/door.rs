@@ -88,7 +88,7 @@ fn spawn_door_at(world: &mut World, index: usize) -> i32 {
     let (door_id, x, y, z, hp) = (t.id, t.x, t.y, t.z, t.hp_max);
     let object_id = world.next_npc_object_id;
     world.next_npc_object_id += 1;
-    let region = region_of(x, y);
+    let region = region_of(x, y, z);
     world.objects.spawn(
         object_id,
         (
@@ -107,10 +107,6 @@ fn spawn_door_at(world: &mut World, index: usize) -> i32 {
             RegionCell(region),
         ),
     );
-    world
-        .door_regions
-        .entry(region)
-        .or_default()
-        .push(object_id);
+    world.door_regions.insert(region, object_id);
     object_id
 }

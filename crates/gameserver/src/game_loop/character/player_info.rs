@@ -332,7 +332,7 @@ pub(crate) fn broadcast_char_info_now(world: &mut World, object_id: i32) {
 
 /// The players `forEachVisibleObject(this, Player.class, …)` with
 /// `isVisibleFor(player)` reaches for a visible player: the onlookers in the
-/// 3×3 block, in the same instance, with a session — the set
+/// 3×3×3 block, in the same instance, with a session — the set
 /// [`broadcast::broadcast_to_others`] sends to. For a hidden player, those
 /// [`char_info_sight`](crate::game_loop::space::visibility::char_info_sight)
 /// lets see it.

@@ -457,8 +457,8 @@ fn open_arena(world: &mut World, players: Vec<i32>) {
         let from = pos_of(world, player).unwrap_or(RUNE);
         world.instances.add_member(instance, player, from);
         world.objects.add_components(&player, InstanceId(instance));
-        let (x, y, z) = places[n % places.len()];
-        death::teleport_player(world, player, x, y, z);
+        let (x, y, z, heading) = places[n % places.len()];
+        death::teleport_player_headed(world, player, x, y, z, heading);
     }
     let list = server_packets::ex_curious_house_member_list(
         world.cfg.ceremony_of_chaos.max_players as i32,

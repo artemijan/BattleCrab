@@ -25,7 +25,7 @@ const Q10569: &str = "Q10569_DeclarationOfWar";
 fn put(world: &mut World, members: &[i32], at: (i32, i32, i32)) {
     for &member in members {
         set_position(world, member, at);
-        world.set_player_region(member, crate::world::region_of(at.0, at.1));
+        world.set_player_region(member, crate::world::region_of(at.0, at.1, at.2));
     }
 }
 

@@ -283,7 +283,7 @@ fn spawn_instance_doors(
         let (x, y, z, hp) = (t.x, t.y, t.z, t.hp_max);
         let object_id = world.next_npc_object_id;
         world.next_npc_object_id += 1;
-        let region = region_of(x, y);
+        let region = region_of(x, y, z);
         world.objects.spawn(
             object_id,
             (
@@ -304,11 +304,7 @@ fn spawn_instance_doors(
                 InstanceDoorOpen(default_open),
             ),
         );
-        world
-            .door_regions
-            .entry(region)
-            .or_default()
-            .push(object_id);
+        world.door_regions.insert(region, object_id);
         world.instances.record_door(instance_id, object_id);
         world
             .geo
@@ -459,8 +455,9 @@ pub(crate) fn enter(world: &mut World, player: i32, instance_id: i32) {
         .get(template_id)
         .cloned()
         .and_then(|t| t.enter_location(|n| world.roll(n)));
-    if let Some(loc) = loc {
-        crate::game_loop::death::teleport_player(world, player, loc.0, loc.1, loc.2);
+    // `teleToLocation(loc, instance)` carries the location's heading.
+    if let Some((x, y, z, heading)) = loc {
+        crate::game_loop::death::teleport_player_headed(world, player, x, y, z, heading);
     }
 }
 
@@ -696,16 +693,14 @@ pub(crate) fn remove_npcs(world: &mut World, instance_id: i32) {
 /// Remove one instance door copy: DeleteObject to the instance, drop it from the
 /// region index, and despawn the entity.
 fn despawn_instance_door(world: &mut World, instance_id: i32, door_oid: i32) {
-    let region = region_cell_of(world, door_oid).unwrap_or((0, 0));
+    let region = region_cell_of(world, door_oid).unwrap_or((0, 0, 0));
     broadcast::broadcast_near_region_in(
         world,
         region,
         instance_id,
         &server_packets::delete_object(door_oid),
     );
-    if let Some(ids) = world.door_regions.get_mut(&region) {
-        ids.retain(|&id| id != door_oid);
-    }
+    world.door_regions.remove(&region, door_oid);
     world.objects.despawn(&door_oid);
 }
 
@@ -1493,7 +1488,7 @@ fn teleport_in(world: &mut World, player: i32, instance_id: i32) {
         .get(template_id)
         .cloned()
         .and_then(|t| t.enter_location(|n| world.roll(n)));
-    if let Some((x, y, z)) = loc {
-        crate::game_loop::death::teleport_player(world, player, x, y, z);
+    if let Some((x, y, z, heading)) = loc {
+        crate::game_loop::death::teleport_player_headed(world, player, x, y, z, heading);
     }
 }

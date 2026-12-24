@@ -598,11 +598,7 @@ fn spawn_npc_entity(
         chase_range,
         champion,
     )?;
-    world
-        .npc_regions
-        .entry(region_of(x, y))
-        .or_default()
-        .push(object_id);
+    world.npc_regions.insert(region_of(x, y, z), object_id);
     if let Some(summoner) = summoner {
         world.objects.add_components(
             &object_id,
@@ -724,7 +720,7 @@ fn build_npc_entity(
     let object_id = npc.object_id;
     // `Chest.isMovementDisabled()` is always true: a chest never chases.
     let chest = t.type_name == "Chest";
-    let region = region_of(x, y);
+    let region = region_of(x, y, z);
     world.next_npc_object_id += 1;
     world.objects.spawn(
         object_id,
@@ -1406,6 +1402,12 @@ pub(crate) fn on_decay(world: &mut World, npc_oid: i32) {
         .objects
         .get_component::<crate::model::npc::RuntimeSpawn>(&npc_oid)
         .copied();
+    // A minion whose `MinionRespawnTask` is pending decays out of the world
+    // and keeps its object for the revival.
+    if minions::respawn_pending(world, npc_oid) {
+        withdraw_npc(world, npc_oid, region);
+        return;
+    }
     crate::game_loop::space::instances::schedule_respawn(world, npc_oid);
     crate::game_loop::fort::schedule_respawn(world, npc_oid);
     siege::schedule_guard_respawn(world, npc_oid);
@@ -1438,6 +1440,9 @@ pub(crate) fn delete_me(world: &mut World, npc_oid: i32) {
         world.objects.remove_component::<minions::MinionOf>(&minion);
         delete_me(world, minion);
     }
+    // `onMinionDie(this, 0)` → `setLeader(null)`: a deleted minion is not
+    // revived by a respawn task from an earlier death.
+    minions::cancel_respawn(world, npc_oid);
     on_decay(world, npc_oid);
 }
 
@@ -1482,8 +1487,19 @@ pub(crate) fn schedule_line_respawn(
 /// still holding it (each gets its own `TargetUnselected` so the selection ring
 /// clears — our client keeps a deleted target locked otherwise). Shared by
 /// corpse decay and the admin `//delete` path.
-pub(crate) fn despawn_npc(world: &mut World, npc_oid: i32, region: (i32, i32)) {
-    // Read the instance before despawn drops the `InstanceId` component, or the
+pub(crate) fn despawn_npc(world: &mut World, npc_oid: i32, region: crate::world::RegionKey) {
+    withdraw_npc(world, npc_oid, region);
+    world.objects.despawn(&npc_oid);
+}
+
+/// [`despawn_npc`] without dropping the entity: Java `Npc.onDecay` →
+/// `decayMe`, which takes the object out of the world (region index, id
+/// index, onlookers' screens and selections) and leaves the object itself.
+/// The caller either despawns the entity next, or keeps it outside the
+/// world as Java keeps a decayed minion for its `MinionRespawnTask`; such an
+/// entity has no `RegionCell`, which is the port's `!isSpawned()`.
+pub(crate) fn withdraw_npc(world: &mut World, npc_oid: i32, region: crate::world::RegionKey) {
+    // Read the instance while the `InstanceId` component is there, or the
     // DeleteObject would fall back to the overworld and never reach the
     // instanced players who can see the NPC (G27).
     let instance = instance_of(world, npc_oid);
@@ -1491,15 +1507,14 @@ pub(crate) fn despawn_npc(world: &mut World, npc_oid: i32, region: (i32, i32)) {
     // `Npc.onDecay` → `stopQuestTimers`, `stopTimerHolders`.
     crate::game_loop::quests::timers::stop_quest_timers(world, npc_oid);
     crate::game_loop::quests::timers::stop_timer_holders(world, npc_oid);
-    world.objects.despawn(&npc_oid);
+    world.objects.remove_component::<RegionCell>(&npc_oid);
+    world.objects.remove_component::<Movement>(&npc_oid);
     if let Some(npc_id) = npc_id
         && let Some(ids) = world.npcs_by_id.get_mut(&npc_id)
     {
         ids.retain(|&id| id != npc_oid);
     }
-    if let Some(ids) = world.npc_regions.get_mut(&region) {
-        ids.retain(|&id| id != npc_oid);
-    }
+    world.npc_regions.remove(&region, npc_oid);
     target::release_target_holders(world, npc_oid);
     broadcast::broadcast_near_region_in(
         world,
@@ -1564,7 +1579,7 @@ pub(crate) fn set_invul(world: &mut World, npc_oid: i32, value: bool) {
 ///
 /// Java's `teleToLocation` runs `decayMe()` **before** the move, and
 /// `World.removeVisibleObject` there clears the target of every creature in
-/// the old 3×3 block that was holding this object (`setTarget(null)` →
+/// the old 3×3×3 block that was holding this object (`setTarget(null)` →
 /// `TargetUnselected` for players) and sends them all a `DeleteObject` —
 /// unconditionally, not only when the region index changes. Both halves are
 /// load-bearing on this client: without the `TargetUnselected` the ground
@@ -1590,7 +1605,7 @@ pub(crate) fn relocate_npc(world: &mut World, npc_oid: i32, x: i32, y: i32, z: i
     } else {
         crate::game_loop::space::position::maybe_position(world, npc_oid).map_or(0, |p| p.heading)
     };
-    let new_region = region_of(x, y);
+    let new_region = region_of(x, y, z);
     // `stopMove(null)`, or it would walk on from where it was.
     crate::game_loop::space::position::stop_movement(world, npc_oid);
     // `Creature.decayMe` for an `Attackable`: the attack-by and aggro lists
@@ -1616,14 +1631,8 @@ pub(crate) fn relocate_npc(world: &mut World, npc_oid: i32, x: i32, y: i32, z: i
     );
     set_position_heading(world, npc_oid, (x, y, z), heading);
     if old_region != new_region {
-        if let Some(ids) = world.npc_regions.get_mut(&old_region) {
-            ids.retain(|&id| id != npc_oid);
-        }
-        world
-            .npc_regions
-            .entry(new_region)
-            .or_default()
-            .push(npc_oid);
+        world.npc_regions.remove(&old_region, npc_oid);
+        world.npc_regions.insert(new_region, npc_oid);
         if let Some(r) = world.objects.get_component_mut::<RegionCell>(&npc_oid) {
             r.0 = new_region;
         }

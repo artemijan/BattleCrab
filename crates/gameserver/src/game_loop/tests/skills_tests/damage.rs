@@ -169,11 +169,7 @@ fn nuke_kills_monster_and_rewards() {
     let mut a_rx = ingame_caster(&mut world, 1, 3001, 0, 0);
     let npc_oid = NPC_OID + 11;
     let (npc, extra) = model::npc::Npc::for_test(npc_oid, 40001, 100, 0, 0, 100, 30);
-    world
-        .npc_regions
-        .entry(extra.1.0)
-        .or_default()
-        .push(npc_oid);
+    world.npc_regions.insert(extra.1.0, npc_oid);
     world.objects.spawn(npc_oid, (npc, extra));
     let cs = game_loop::npc::npc_combat_stats(
         world.data.npc_data.get(40001).unwrap(),
@@ -335,11 +331,7 @@ fn dagger_blows_deal_damage_and_backstab_requires_flank() {
     let npc_oid = NPC_OID + 16;
     // NPC at (40,0). Heading 0 (faces +x, east) → caster to its west is BEHIND.
     let (npc, extra) = model::npc::Npc::for_test(npc_oid, 40001, 40, 0, 0, 1_000_000, 30);
-    world
-        .npc_regions
-        .entry(extra.1.0)
-        .or_default()
-        .push(npc_oid);
+    world.npc_regions.insert(extra.1.0, npc_oid);
     world.objects.spawn(npc_oid, (npc, extra));
     let cs = game_loop::npc::npc_combat_stats(
         world.data.npc_data.get(40001).unwrap(),
@@ -429,11 +421,7 @@ fn vampiric_touch_deals_damage_and_heals_caster() {
     let mut a_rx = ingame_caster(&mut world, 1, 3001, 0, 0);
     let npc_oid = NPC_OID + 15;
     let (npc, extra) = model::npc::Npc::for_test(npc_oid, 40001, 40, 0, 0, 1_000_000, 30);
-    world
-        .npc_regions
-        .entry(extra.1.0)
-        .or_default()
-        .push(npc_oid);
+    world.npc_regions.insert(extra.1.0, npc_oid);
     world.objects.spawn(npc_oid, (npc, extra));
     let cs = game_loop::npc::npc_combat_stats(
         world.data.npc_data.get(40001).unwrap(),
@@ -706,11 +694,7 @@ fn lethal_spares_a_raid_boss() {
 
     let npc_oid = NPC_OID + 10;
     let (npc, extra) = model::npc::Npc::for_test(npc_oid, 3404, 30, 0, 0, 1_000_000, 100);
-    world
-        .npc_regions
-        .entry(extra.1.0)
-        .or_default()
-        .push(npc_oid);
+    world.npc_regions.insert(extra.1.0, npc_oid);
     world.objects.spawn(npc_oid, (npc, extra));
     let cs = game_loop::npc::npc_combat_stats(
         world.data.npc_data.get(3404).unwrap(),

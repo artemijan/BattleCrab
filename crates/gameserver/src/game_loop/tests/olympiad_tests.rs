@@ -1224,7 +1224,7 @@ fn hero_diary_window_renders_with_the_deed_list() {
     drain(&mut rx);
     add_test_npc(&mut world, 600, 31690, "Folk", 70, 0, 0, 0);
 
-    crate::game_loop::olympiad::show_hero_diary(&mut world, 1, 600, "?class=88&page=1");
+    crate::game_loop::olympiad::show_hero_diary(&mut world, 1, "?class=88&page=1");
 
     let pkts = drain(&mut rx);
     // An NpcHtmlMessage went out carrying the hero's name (UTF-16LE 'A').
@@ -1232,6 +1232,12 @@ fn hero_diary_window_renders_with_the_deed_list() {
         pkts.iter().any(|p| p.windows(2).any(|w| w == [0x41, 0x00])),
         "the diary window was sent with the hero name"
     );
+    // Java's `new NpcHtmlMessage()`: no NPC object id.
+    let html = pkts
+        .iter()
+        .find(|p| p[0] == server_packets::opcodes::NPC_HTML_MESSAGE)
+        .expect("the diary page");
+    assert_eq!(&html[1..5], &[0, 0, 0, 0]);
 }
 
 /// Java `Hero.isHero` is *crowned and claimed*: a hero who has not been to the

@@ -96,7 +96,7 @@ fn seed_frintezza_rooms(world: &mut World, room_size: usize) {
             duration_min: 120,
             empty_destroy_min: 5,
             enter_type: crate::data::instance_data::EnterType::Fixed,
-            enter_locations: vec![(-88015, -141153, -9168)],
+            enter_locations: vec![(-88015, -141153, -9168, 0)],
             conditions: Vec::new(),
             reenter: Vec::new(),
             reenter_type: Default::default(),

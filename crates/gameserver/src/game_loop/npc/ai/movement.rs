@@ -331,7 +331,7 @@ fn begin_npc_move(
     speed: f64,
     floating: bool,
     pawn: Option<PawnRef>,
-    region: (i32, i32),
+    region: crate::world::RegionKey,
 ) {
     let dx = (x - start.0) as f64;
     let dy = (y - start.1) as f64;

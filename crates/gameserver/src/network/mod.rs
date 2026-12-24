@@ -25,7 +25,7 @@ pub use connection_state::ConnectionState;
 /// encrypts and frames them.
 ///
 /// Carries [`bytes::Bytes`], not `Vec<u8>`: a broadcast hands the *same* packet
-/// to every player in a 3×3 block, and cloning `Bytes` is a refcount bump
+/// to every player in a 3×3×3 block, and cloning `Bytes` is a refcount bump
 /// instead of a heap allocation plus a memcpy per recipient. The copy that does
 /// have to happen — the cipher needs a mutable buffer — now happens in the
 /// connection task, on a tokio worker, instead of on the single game thread

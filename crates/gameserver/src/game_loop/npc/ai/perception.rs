@@ -196,7 +196,7 @@ pub(crate) fn notices_target(world: &World, npc_oid: i32, target_oid: i32) -> bo
 pub(super) fn players_in_range_los(
     world: &World,
     npc_oid: i32,
-    region: (i32, i32),
+    region: crate::world::RegionKey,
     nx: i32,
     ny: i32,
     nz: i32,
@@ -240,7 +240,7 @@ pub(super) fn players_in_range_los(
 pub(super) fn summons_in_range_los(
     world: &World,
     npc_oid: i32,
-    region: (i32, i32),
+    region: crate::world::RegionKey,
     (nx, ny, nz): (i32, i32, i32),
     range: i32,
 ) -> Vec<i32> {
@@ -296,7 +296,7 @@ pub(super) fn set_hate_for(world: &mut World, npc_oid: i32, in_range: Vec<i32>) 
         }
     }
 }
-pub(super) fn guard_aggro_scan(world: &mut World, npc_oid: i32, region: (i32, i32)) {
+pub(super) fn guard_aggro_scan(world: &mut World, npc_oid: i32, region: crate::world::RegionKey) {
     let (nx, ny, nz) = {
         let Some(pos) = maybe_position(world, npc_oid) else {
             return;
@@ -361,7 +361,7 @@ pub(super) fn guard_aggro_scan(world: &mut World, npc_oid: i32, region: (i32, i3
 pub(crate) fn guards_in_range(
     world: &World,
     npc_oid: i32,
-    region: (i32, i32),
+    region: crate::world::RegionKey,
     (nx, ny, nz): (i32, i32, i32),
     kind: fn(&crate::model::npc::Npc, &World) -> bool,
 ) -> Vec<i32> {

@@ -62,7 +62,7 @@ fn to_throne(world: &mut World) {
     for (i, member) in RAID.into_iter().enumerate() {
         let at = (x - 700, y - 60 * i as i32, z);
         set_position(world, member, at);
-        world.set_player_region(member, crate::world::region_of(at.0, at.1));
+        world.set_player_region(member, crate::world::region_of(at.0, at.1, at.2));
     }
 }
 
@@ -255,7 +255,7 @@ fn the_five_hours_end_in_any_form() {
     // Nobody to fight on while the hours run.
     for member in RAID {
         set_position(&mut world, member, SPOT);
-        world.set_player_region(member, crate::world::region_of(SPOT.0, SPOT.1));
+        world.set_player_region(member, crate::world::region_of(SPOT.0, SPOT.1, SPOT.2));
     }
     let timers = world.script_timers.len();
     world.script_timers.cancel("Helios", "resetRaid");

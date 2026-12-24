@@ -450,9 +450,12 @@ impl QuestScript for Maguen {
         }
         match event {
             // Java's `IS_NEAR_PLAYER == 0` guard: once set, the check keeps
-            // re-arming and the colours do not start again.
+            // re-arming and the colours do not start again. The distance is
+            // Java's strict `calculateDistance3D(player) < 100`.
             "DISTANCE"
-                if ctx.in_range_of_npc(player, 100, true) && ctx.npc_var_int(NEAR_OWNER) == 0 =>
+                if crate::geo::distance::distance_3d(ctx.world, npc, player)
+                    .is_some_and(|d| d < 100.0)
+                    && ctx.npc_var_int(NEAR_OWNER) == 0 =>
             {
                 ctx.set_npc_var_int(NEAR_OWNER, 1);
                 ctx.add_timer("COLOUR 1", 4000, npc, player);

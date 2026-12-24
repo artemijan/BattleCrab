@@ -526,7 +526,7 @@ pub(crate) fn handle_oust(world: &mut World, sepulcher: i32) {
 /// Despawn a hall's run content: monsters, plus the service NPCs
 /// (mysterious/key chests and the exit teleporter).
 fn clear_hall(world: &mut World, zone_id: i32) {
-    let mut goners: Vec<(i32, (i32, i32))> = Vec::new();
+    let mut goners: Vec<(i32, crate::world::RegionKey)> = Vec::new();
     {
         let World { objects, data, .. } = world;
         objects.for_each_mut::<(&crate::model::npc::Npc, &Position, &RegionCell)>(|(n, pos, r)| {

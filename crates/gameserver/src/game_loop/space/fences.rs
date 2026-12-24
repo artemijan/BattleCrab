@@ -47,7 +47,7 @@ fn next_id(world: &mut World) -> i32 {
 pub(crate) fn spawn(world: &mut World, t: FenceTemplate, instance: i32) -> i32 {
     let oid = next_id(world);
     let upper = (1..t.height).map(|_| next_id(world)).collect();
-    let region = region_of(t.x, t.y);
+    let region = region_of(t.x, t.y, t.z);
     world.objects.spawn(
         oid,
         (
@@ -70,7 +70,7 @@ pub(crate) fn spawn(world: &mut World, t: FenceTemplate, instance: i32) -> i32 {
     if instance != 0 {
         world.objects.add_components(&oid, InstanceId(instance));
     }
-    world.static_regions.entry(region).or_default().push(oid);
+    world.static_regions.insert(region, oid);
     world.fences.push(oid);
     apply(world, oid);
     oid
@@ -98,7 +98,7 @@ fn apply(world: &World, oid: i32) {
         world.geo.fences.open(oid);
     }
     for packet in description(world, oid) {
-        broadcast::broadcast_near_region_in(world, region_of(at.x, at.y), instance, &packet);
+        broadcast::broadcast_near_region_in(world, region_of(at.x, at.y, at.z), instance, &packet);
     }
 }
 
@@ -147,15 +147,13 @@ pub(crate) fn remove(world: &mut World, oid: i32) {
     let Some(at) = maybe_position(world, oid) else {
         return;
     };
-    let region = region_of(at.x, at.y);
+    let region = region_of(at.x, at.y, at.z);
     let instance = helpers::instance_of(world, oid);
     for id in ids(world, oid) {
         broadcast::broadcast_near_region_in(world, region, instance, &sp::delete_object(id));
     }
     world.geo.fences.open(oid);
-    if let Some(ids) = world.static_regions.get_mut(&region) {
-        ids.retain(|&id| id != oid);
-    }
+    world.static_regions.remove(&region, oid);
     world.fences.retain(|&id| id != oid);
     world.objects.despawn(&oid);
 }

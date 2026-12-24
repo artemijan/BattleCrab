@@ -280,9 +280,11 @@ impl QuestScript for BalokWarzone {
                     }
                 }
             }
+            // Java teleports the player whatever became of them, a player
+            // dead by now too.
             LOCK_UP => {
                 let player = ctx.player;
-                if instance_of(ctx.world, player) != world || ctx.is_oid_dead(player) {
+                if instance_of(ctx.world, player) != world {
                     return;
                 }
                 let (x, y, z) = CELLS[ctx.roll(CELLS.len() as i32) as usize];

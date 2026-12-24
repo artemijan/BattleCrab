@@ -150,9 +150,10 @@ pub struct InstanceTemplate {
     /// teardown (Java `TimeUnit.MINUTES`). -1 (the default) never destroys it
     /// for being empty.
     pub empty_destroy_min: i32,
-    /// `<enter type>` and its `<location>`s.
+    /// `<enter type>` and its `<location x y z heading>`s (`parseLocation`,
+    /// heading 0 when absent).
     pub enter_type: EnterType,
-    pub enter_locations: Vec<(i32, i32, i32)>,
+    pub enter_locations: Vec<(i32, i32, i32, i32)>,
     pub exit: ExitType,
     pub doors: Vec<TemplateDoor>,
     pub groups: Vec<SpawnGroup>,
@@ -211,7 +212,7 @@ impl InstanceTemplate {
 
     /// `InstanceTemplate.getEnterLocation`: the first location, or a random
     /// one (`roll(n)` picks the index).
-    pub fn enter_location(&self, roll: impl FnOnce(i32) -> i32) -> Option<(i32, i32, i32)> {
+    pub fn enter_location(&self, roll: impl FnOnce(i32) -> i32) -> Option<(i32, i32, i32, i32)> {
         match self.enter_type {
             EnterType::None => None,
             EnterType::Fixed => self.enter_locations.first().copied(),
@@ -462,7 +463,7 @@ struct Parsed<'a> {
     duration_min: &'a mut i32,
     empty_destroy_min: &'a mut i32,
     enter_type: &'a mut EnterType,
-    enter_locations: &'a mut Vec<(i32, i32, i32)>,
+    enter_locations: &'a mut Vec<(i32, i32, i32, i32)>,
     exit: &'a mut ExitType,
     doors: &'a mut Vec<TemplateDoor>,
     group: &'a mut Option<SpawnGroup>,
@@ -581,7 +582,8 @@ fn handle_open(e: &BytesStart, p: &mut Parsed) {
                 (attr_i32(e, "x"), attr_i32(e, "y"), attr_i32(e, "z"))
             {
                 if *p.in_enter {
-                    p.enter_locations.push((x, y, z));
+                    p.enter_locations
+                        .push((x, y, z, attr_i32(e, "heading").unwrap_or(0)));
                 } else if *p.in_exit && !matches!(*p.exit, ExitType::Fixed(..)) {
                     *p.exit = ExitType::Fixed(x, y, z);
                 }
@@ -693,7 +695,7 @@ mod tests {
         let tomb = data.get(136).expect("last imperial tomb");
         assert_eq!(tomb.max_worlds, 5);
         assert_eq!(tomb.enter_type, EnterType::Fixed);
-        assert_eq!(tomb.enter_locations, [(-88015, -141153, -9168)]);
+        assert_eq!(tomb.enter_locations, [(-88015, -141153, -9168, 0)]);
         assert_eq!(tomb.exit, ExitType::Origin);
         assert_eq!(tomb.duration_min, 120);
         assert_eq!(tomb.doors.len(), 22);

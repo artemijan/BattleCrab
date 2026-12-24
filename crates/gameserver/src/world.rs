@@ -32,23 +32,143 @@ pub struct Favorite {
 /// (16×16 regions per 32768-unit map tile).
 pub const REGION_SHIFT: i32 = 11;
 
-/// The region cell a world position falls in (Java `World.getRegion`, minus
-/// the `OFFSET_X/Y` re-basing that only exists to index Java's fixed array).
-pub fn region_of(x: i32, y: i32) -> (i32, i32) {
-    (x >> REGION_SHIFT, y >> REGION_SHIFT)
+/// Java `World.WORLD_Z_MIN` / `WORLD_Z_MAX`: the z span the region layers cover.
+pub const WORLD_Z_MIN: i32 = -16000;
+pub const WORLD_Z_MAX: i32 = 16000;
+/// Java `World.Z_REGION_SIZE`: each region is 2000 units tall.
+pub const Z_REGION_SIZE: i32 = 2000;
+/// Java `World.REGIONS_Z`: 32000 / 2000 = 16 layers.
+pub const REGIONS_Z: i32 = (WORLD_Z_MAX - WORLD_Z_MIN) / Z_REGION_SIZE;
+
+/// A world-region cell: Java `WorldRegion`'s `(_regionX, _regionY, _regionZ)`,
+/// without the `OFFSET_X/Y` re-basing that only exists to index Java's fixed
+/// array.
+pub type RegionKey = (i32, i32, i32);
+
+/// Java `World.calculateRegionZ`: the z layer (0..16). Below `WORLD_Z_MIN` is
+/// the bottom layer and above `WORLD_Z_MAX` the top one.
+///
+/// J, fixed: Java maps exactly `WORLD_Z_MAX` to layer 16, one past its array,
+/// and the `ArrayIndexOutOfBoundsException` disposes of the object as out of
+/// bounds. The port puts z = 16000 in the top layer, as the method means.
+pub fn region_z(z: i32) -> i32 {
+    ((z.clamp(WORLD_Z_MIN, WORLD_Z_MAX) - WORLD_Z_MIN) / Z_REGION_SIZE).min(REGIONS_Z - 1)
 }
 
-/// Whether `b` lies in `a`'s 3×3 surrounding-region block (Java
-/// `WorldRegion.isSurroundingRegion`) — the visibility rule every knownlist
-/// query and broadcast is scoped by. Symmetric.
+/// The region cell a world position falls in (Java `World.getRegion`).
+pub fn region_of(x: i32, y: i32, z: i32) -> RegionKey {
+    (x >> REGION_SHIFT, y >> REGION_SHIFT, region_z(z))
+}
+
+/// Whether `b` lies in `a`'s 3×3×3×3 surrounding-region block (Java
+/// `WorldRegion.isSurroundingRegion`, built from ±1 on x, y and z) — the
+/// visibility rule every knownlist query and broadcast is scoped by.
+/// Symmetric.
+pub fn regions_adjacent(a: RegionKey, b: RegionKey) -> bool {
+    (a.0 - b.0).abs() <= 1 && (a.1 - b.1).abs() <= 1 && (a.2 - b.2).abs() <= 1
+}
+
+/// Object ids per region cell: the materialized side of Java's per-region
+/// `_visibleObjects` sets.
 ///
-/// Java additionally materializes per-region object lists so a query never
-/// scans the whole world; player↔player checks get identical semantics from
-/// each player's stored region coordinate + this adjacency test (few
-/// players, no grid to keep in sync), while the 34.9k static NPCs *are*
-/// indexed per region (`World::npc_regions`, built once at spawn).
-pub fn regions_adjacent(a: (i32, i32), b: (i32, i32)) -> bool {
-    (a.0 - b.0).abs() <= 1 && (a.1 - b.1).abs() <= 1
+/// Stored as columns (the 2D `(x, y)` cell) holding their occupied z layers,
+/// so a surrounding-block query costs nine map lookups, as the 2D grid did,
+/// not the 27 a map keyed by the full 3D cell would. A column rarely has more
+/// than one or two occupied layers, so the layer scan is a compare or two.
+#[derive(Default, Clone, Debug)]
+pub struct RegionIndex {
+    columns: rustc_hash::FxHashMap<(i32, i32), Vec<(i32, Vec<i32>)>>,
+}
+
+impl RegionIndex {
+    /// The ids in exactly this cell.
+    pub fn get(&self, region: &RegionKey) -> Option<&Vec<i32>> {
+        self.columns
+            .get(&(region.0, region.1))?
+            .iter()
+            .find(|(z, _)| *z == region.2)
+            .map(|(_, ids)| ids)
+    }
+
+    /// Add `id` to the cell.
+    pub fn insert(&mut self, region: RegionKey, id: i32) {
+        let layers = self.columns.entry((region.0, region.1)).or_default();
+        match layers.iter_mut().find(|(z, _)| *z == region.2) {
+            Some((_, ids)) => ids.push(id),
+            None => layers.push((region.2, vec![id])),
+        }
+    }
+
+    /// Drop `id` from the cell, pruning an emptied layer and column. Whether
+    /// it was there.
+    pub fn remove(&mut self, region: &RegionKey, id: i32) -> bool {
+        let col = (region.0, region.1);
+        let Some(layers) = self.columns.get_mut(&col) else {
+            return false;
+        };
+        let Some(li) = layers.iter().position(|(z, _)| *z == region.2) else {
+            return false;
+        };
+        let ids = &mut layers[li].1;
+        let before = ids.len();
+        ids.retain(|&x| x != id);
+        let found = ids.len() != before;
+        if ids.is_empty() {
+            layers.swap_remove(li);
+            if layers.is_empty() {
+                self.columns.remove(&col);
+            }
+        }
+        found
+    }
+
+    /// Whether no cell holds an id.
+    pub fn is_empty(&self) -> bool {
+        self.columns.is_empty()
+    }
+
+    /// Every cell with its ids.
+    pub fn iter(&self) -> impl Iterator<Item = (RegionKey, &Vec<i32>)> + '_ {
+        self.columns
+            .iter()
+            .flat_map(|(&(x, y), layers)| layers.iter().map(move |(z, ids)| ((x, y, *z), ids)))
+    }
+
+    /// Every occupied cell.
+    pub fn keys(&self) -> impl Iterator<Item = RegionKey> + '_ {
+        self.iter().map(|(k, _)| k)
+    }
+
+    /// Every cell's ids.
+    pub fn values(&self) -> impl Iterator<Item = &Vec<i32>> + '_ {
+        self.iter().map(|(_, ids)| ids)
+    }
+
+    /// Keep the ids `keep` accepts, pruning emptied cells.
+    pub fn retain_ids(&mut self, mut keep: impl FnMut(i32) -> bool) {
+        self.columns.retain(|_, layers| {
+            layers.retain_mut(|(_, ids)| {
+                ids.retain(|&id| keep(id));
+                !ids.is_empty()
+            });
+            !layers.is_empty()
+        });
+    }
+
+    /// The ids of every cell in `region`'s 3×3×3×3 surrounding block (Java
+    /// `World.forEachVisibleObject`'s walk over `getSurroundingRegions`).
+    pub fn visible_from(&self, region: RegionKey) -> impl Iterator<Item = i32> + '_ {
+        (-1..=1).flat_map(move |dx| {
+            (-1..=1).flat_map(move |dy| {
+                self.columns
+                    .get(&(region.0 + dx, region.1 + dy))
+                    .into_iter()
+                    .flatten()
+                    .filter(move |(z, _)| (z - region.2).abs() <= 1)
+                    .flat_map(|(_, ids)| ids.iter().copied())
+            })
+        })
+    }
 }
 
 /// A client that finished `AuthLogin` and is awaiting the login server's
@@ -190,7 +310,7 @@ pub struct World {
     /// Region cell → NPC object ids in it — the materialized side of Java's
     /// per-region object lists, built at spawn and kept current by
     /// `visibility::update_npc_region`.
-    pub npc_regions: rustc_hash::FxHashMap<(i32, i32), Vec<i32>>,
+    pub npc_regions: RegionIndex,
     /// Live NPC object ids grouped by template id — maintained by
     /// `spawn_npc_entity` and `death::despawn_npc`, so "find NPCs of template
     /// X" is a map hit instead of a sweep of the whole entity store.
@@ -199,9 +319,9 @@ pub struct World {
     /// index, and the reason a broadcast no longer costs one adjacency compare
     /// per connected client.
     ///
-    /// Every broadcast is scoped to a 3×3 block of cells
+    /// Every broadcast is scoped to a 3×3×3×3 block of cells
     /// ([`regions_adjacent`]), so the recipients of one are the occupants of at
-    /// most nine cells. Enumerating sessions instead made every send O(players
+    /// most nine columns. Enumerating sessions instead made every send O(players
     /// online) — fine at 20 players, quadratic at a siege.
     ///
     /// Indexes **every** object carrying a `Player` component, including
@@ -214,7 +334,7 @@ pub struct World {
     /// [`debug_check_player_regions`](Self::debug_check_player_regions)
     /// re-derives it from the ECS and is asserted on every tick in debug and
     /// test builds.
-    player_regions: rustc_hash::FxHashMap<(i32, i32), Vec<i32>>,
+    player_regions: RegionIndex,
     /// `dbSave` spawn definitions the static spawn pass deliberately left
     /// unplaced, awaiting their `npc_respawns` rows — see
     /// [`crate::game_loop::boss_respawn`]. Drained once at boot.
@@ -306,9 +426,9 @@ pub struct World {
     pub respawn_epochs: HashMap<(usize, usize), u32>,
     /// Region cell → door object ids in it — same shape as `npc_regions`
     /// (doors are static; built once by `model::door::spawn_doors`).
-    pub door_regions: HashMap<(i32, i32), Vec<i32>>,
+    pub door_regions: RegionIndex,
     /// Region cell → static-object (town map/throne) object ids.
-    pub static_regions: HashMap<(i32, i32), Vec<i32>>,
+    pub static_regions: RegionIndex,
     /// Next transient NPC object id (see `model::npc::FIRST_NPC_OBJECT_ID`).
     pub next_npc_object_id: i32,
     /// Persistent object-id block `[start, end)` reserved from the DB
@@ -398,7 +518,7 @@ pub struct World {
     pub saving_santa: crate::scripts::saving_santa::SavingSantaState,
     /// Java `WorldRegion`'s activation state, one entry per region the grid
     /// currently cares about. See `npc::ai::refresh_active_regions`.
-    pub region_activation: std::collections::HashMap<(i32, i32), RegionActivation>,
+    pub region_activation: std::collections::HashMap<RegionKey, RegionActivation>,
 
     /// Every clan, keyed by clan id (Java `ClanTable._clans`). Loaded once
     /// at boot (`DbEvent::ClansLoaded`); `create_clan` inserts.
@@ -676,7 +796,7 @@ pub struct World {
     pub next_duel_id: u32,
     /// Region cell → ground-item object ids in it (same shape as `npc_regions`;
     /// `ItemsOnGroundManager` visibility index).
-    pub ground_item_regions: HashMap<(i32, i32), Vec<i32>>,
+    pub ground_item_regions: RegionIndex,
     /// Generation counter for `PendingRequest`s (stale `RequestTimeout`
     /// tasks no-op on mismatch, like `path_seq`).
     pub request_seq: u64,
@@ -780,9 +900,9 @@ impl World {
             siege_fame_armed: std::collections::HashMap::new(),
             offline_traders: HashMap::new(),
             objects: EntityStore::new(),
-            npc_regions: rustc_hash::FxHashMap::default(),
+            npc_regions: RegionIndex::default(),
             npcs_by_id: rustc_hash::FxHashMap::default(),
-            player_regions: rustc_hash::FxHashMap::default(),
+            player_regions: RegionIndex::default(),
             effect_zone_next_tick: HashMap::new(),
             item_mana_consuming: HashMap::new(),
             item_life_checks: HashMap::new(),
@@ -808,9 +928,9 @@ impl World {
             four_sepulchers: Default::default(),
             pending_boss_spawns: Vec::new(),
             boss_spawn_refs: HashMap::new(),
-            door_regions: HashMap::new(),
+            door_regions: RegionIndex::default(),
             respawn_epochs: HashMap::new(),
-            static_regions: HashMap::new(),
+            static_regions: RegionIndex::default(),
             next_npc_object_id: crate::game_loop::npc::FIRST_NPC_OBJECT_ID,
             id_pool: 0..0,
             login: LoginState::new(link),
@@ -904,7 +1024,7 @@ impl World {
             announcements: Default::default(),
             duels: HashMap::new(),
             next_duel_id: 1,
-            ground_item_regions: HashMap::new(),
+            ground_item_regions: RegionIndex::default(),
             request_seq: 0,
             reco_give_seq: 0,
             decay_task_seq: 0,
@@ -1014,10 +1134,13 @@ impl World {
 
     /// Add a freshly spawned player object to the region index. Called once,
     /// where the entity enters the store (enter-world).
-    pub fn index_player(&mut self, object_id: i32, region: (i32, i32)) {
-        let ids = self.player_regions.entry(region).or_default();
-        if !ids.contains(&object_id) {
-            ids.push(object_id);
+    pub fn index_player(&mut self, object_id: i32, region: RegionKey) {
+        if !self
+            .player_regions
+            .get(&region)
+            .is_some_and(|ids| ids.contains(&object_id))
+        {
+            self.player_regions.insert(region, object_id);
         }
     }
 
@@ -1033,21 +1156,11 @@ impl World {
             .objects
             .get_component::<RegionCell>(&object_id)
             .map(|r| r.0)
-            && let Some(ids) = self.player_regions.get_mut(&region)
+            && self.player_regions.remove(&region, object_id)
         {
-            let before = ids.len();
-            ids.retain(|&id| id != object_id);
-            if ids.len() != before {
-                if ids.is_empty() {
-                    self.player_regions.remove(&region);
-                }
-                return;
-            }
+            return;
         }
-        self.player_regions.retain(|_, ids| {
-            ids.retain(|&id| id != object_id);
-            !ids.is_empty()
-        });
+        self.player_regions.retain_ids(|id| id != object_id);
     }
 
     /// **The** writer of a player's `RegionCell`: moves the component and the
@@ -1062,7 +1175,7 @@ impl World {
     /// get their cell written and nothing else, exactly as the direct
     /// component writes this replaced did. Their own index, `npc_regions`, is
     /// `update_npc_region`'s business.
-    pub fn set_player_region(&mut self, object_id: i32, new: (i32, i32)) -> Option<(i32, i32)> {
+    pub fn set_player_region(&mut self, object_id: i32, new: RegionKey) -> Option<RegionKey> {
         use crate::model::components::space::RegionCell;
         let is_player = self
             .objects
@@ -1076,13 +1189,8 @@ impl World {
         if !is_player {
             return Some(old);
         }
-        if let Some(ids) = self.player_regions.get_mut(&old) {
-            ids.retain(|&id| id != object_id);
-            if ids.is_empty() {
-                self.player_regions.remove(&old);
-            }
-        }
-        self.player_regions.entry(new).or_default().push(object_id);
+        self.player_regions.remove(&old, object_id);
+        self.player_regions.insert(new, object_id);
         Some(old)
     }
 
@@ -1096,7 +1204,7 @@ impl World {
     /// and one that keeps every nearby monster's region awake.
     pub fn in_game_players_visible_from(
         &self,
-        region: (i32, i32),
+        region: RegionKey,
     ) -> impl Iterator<Item = i32> + '_ {
         self.players_visible_from(region)
             .filter(|&oid| self.clients.client_of_player(oid).is_some())
@@ -1108,15 +1216,15 @@ impl World {
     ///
     /// Unattended shops do not make a cell occupied: a town full of offline
     /// stores must not keep every monster around it thinking.
-    pub fn occupied_player_cells(&self) -> impl Iterator<Item = (i32, i32)> + '_ {
-        self.player_regions.iter().filter_map(|(&cell, ids)| {
+    pub fn occupied_player_cells(&self) -> impl Iterator<Item = RegionKey> + '_ {
+        self.player_regions.iter().filter_map(|(cell, ids)| {
             ids.iter()
                 .any(|&oid| self.clients.client_of_player(oid).is_some())
                 .then_some(cell)
         })
     }
 
-    /// Object ids of every player whose region cell lies in `region`'s 3×3
+    /// Object ids of every player whose region cell lies in `region`'s
     /// surrounding block — the player half of Java's
     /// `World.forEachVisibleObject`, and the scope of every broadcast.
     ///
@@ -1127,16 +1235,8 @@ impl World {
     /// Borrows `self`, so a caller needing `&mut World` inside the loop must
     /// collect first. Order is unspecified (hash-map order), matching what the
     /// session scan it replaced gave.
-    pub fn players_visible_from(&self, region: (i32, i32)) -> impl Iterator<Item = i32> + '_ {
-        (-1..=1).flat_map(move |dx| {
-            (-1..=1).flat_map(move |dy| {
-                self.player_regions
-                    .get(&(region.0 + dx, region.1 + dy))
-                    .into_iter()
-                    .flatten()
-                    .copied()
-            })
-        })
+    pub fn players_visible_from(&self, region: RegionKey) -> impl Iterator<Item = i32> + '_ {
+        self.player_regions.visible_from(region)
     }
 
     /// Re-derive the player region index straight from the ECS and panic if it
@@ -1151,13 +1251,17 @@ impl World {
     #[cfg(debug_assertions)]
     pub fn debug_check_player_regions(&mut self) {
         use crate::model::components::space::RegionCell;
-        let mut expected: rustc_hash::FxHashMap<(i32, i32), Vec<i32>> =
+        let mut expected: rustc_hash::FxHashMap<RegionKey, Vec<i32>> =
             rustc_hash::FxHashMap::default();
         self.objects
             .for_each_mut::<(&crate::model::Player, &RegionCell)>(|(p, cell)| {
                 expected.entry(cell.0).or_default().push(p.object_id);
             });
-        let mut actual: rustc_hash::FxHashMap<(i32, i32), Vec<i32>> = self.player_regions.clone();
+        let mut actual: rustc_hash::FxHashMap<RegionKey, Vec<i32>> = self
+            .player_regions
+            .iter()
+            .map(|(k, ids)| (k, ids.clone()))
+            .collect();
         for ids in expected.values_mut() {
             ids.sort_unstable();
         }
@@ -1194,63 +1298,28 @@ impl World {
         }
     }
 
-    /// Object ids of every NPC whose region cell lies in `region`'s 3×3
+    /// Object ids of every NPC whose region cell lies in `region`'s
     /// surrounding block (the NPC half of Java's
     /// `World.forEachVisibleObject`), via the `npc_regions` index.
-    pub fn npcs_visible_from(&self, region: (i32, i32)) -> Vec<i32> {
-        let mut out = Vec::new();
-        for dx in -1..=1 {
-            for dy in -1..=1 {
-                if let Some(ids) = self.npc_regions.get(&(region.0 + dx, region.1 + dy)) {
-                    out.extend_from_slice(ids);
-                }
-            }
-        }
-        out
+    pub fn npcs_visible_from(&self, region: RegionKey) -> Vec<i32> {
+        self.npc_regions.visible_from(region).collect()
     }
 
-    /// Ground-item object ids visible from a region's 3×3 block (same shape as
-    /// `npcs_visible_from`).
-    pub fn ground_items_visible_from(&self, region: (i32, i32)) -> Vec<i32> {
-        let mut out = Vec::new();
-        for dx in -1..=1 {
-            for dy in -1..=1 {
-                if let Some(ids) = self
-                    .ground_item_regions
-                    .get(&(region.0 + dx, region.1 + dy))
-                {
-                    out.extend_from_slice(ids);
-                }
-            }
-        }
-        out
+    /// Ground-item object ids visible from a region's surrounding block (same
+    /// shape as `npcs_visible_from`).
+    pub fn ground_items_visible_from(&self, region: RegionKey) -> Vec<i32> {
+        self.ground_item_regions.visible_from(region).collect()
     }
 
-    /// Door object ids visible from a region's 3×3 block (the door half of
-    /// `npcs_visible_from`).
-    pub fn doors_visible_from(&self, region: (i32, i32)) -> Vec<i32> {
-        let mut out = Vec::new();
-        for dx in -1..=1 {
-            for dy in -1..=1 {
-                if let Some(ids) = self.door_regions.get(&(region.0 + dx, region.1 + dy)) {
-                    out.extend_from_slice(ids);
-                }
-            }
-        }
-        out
+    /// Door object ids visible from a region's surrounding block (the door half
+    /// of `npcs_visible_from`).
+    pub fn doors_visible_from(&self, region: RegionKey) -> Vec<i32> {
+        self.door_regions.visible_from(region).collect()
     }
 
-    /// Static-object ids visible from a region's 3×3 block.
-    pub fn statics_visible_from(&self, region: (i32, i32)) -> Vec<i32> {
-        let mut out = Vec::new();
-        for dx in -1..=1 {
-            for dy in -1..=1 {
-                if let Some(ids) = self.static_regions.get(&(region.0 + dx, region.1 + dy)) {
-                    out.extend_from_slice(ids);
-                }
-            }
-        }
-        out
+    /// Static-object ids visible from a region's surrounding block.
+    pub fn statics_visible_from(&self, region: RegionKey) -> Vec<i32> {
+        self.static_regions.visible_from(region).collect()
     }
 
     /// Allocate one persistent object id from the reserved block, topping the

@@ -198,6 +198,9 @@ fn a_raid_leaders_minion_returns_after_the_configured_delay() {
     let victim = minions_of(&mut world, LEADER_OID)[0];
     kill(&mut world, victim);
     crate::game_loop::npc::minions::on_minion_die(&mut world, victim);
+    // The corpse decays out of the world (the respawn task finds a minion
+    // that is still spawned and leaves it).
+    crate::game_loop::npc::on_decay(&mut world, victim);
 
     advance_ticks(&mut world, 2000); // 200 s — not yet
     assert_eq!(minions_of(&mut world, LEADER_OID).len(), 1, "too early");

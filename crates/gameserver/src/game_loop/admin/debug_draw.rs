@@ -478,33 +478,24 @@ pub(crate) fn move_tick(world: &mut World, object_id: i32) {
 // `AdminRegions`
 // ---------------------------------------------------------------------------
 
-/// Java `World`'s region grid, which the port only keeps in 2D: the drawing
-/// rebuilds Java's 3D cell indices from these.
+/// Java `World`'s array re-basing: the port keys regions by the raw shifted
+/// coordinate, and the drawing rebuilds Java's array indices from these.
 const OFFSET_X: i32 = 144; // |WORLD_X_MIN >> SHIFT_BY|
 const OFFSET_Y: i32 = 128; // |WORLD_Y_MIN >> SHIFT_BY|
 const REGIONS_X: i32 = 288; // (WORLD_X_MAX >> SHIFT_BY) + OFFSET_X
 const REGIONS_Y: i32 = 272; // (WORLD_Y_MAX >> SHIFT_BY) + OFFSET_Y
-const REGIONS_Z: i32 = 16; // 32000 / Z_REGION_SIZE
-const WORLD_Z_MIN: i32 = -16000;
-const Z_REGION_SIZE: i32 = 2000;
+use crate::world::{REGIONS_Z, WORLD_Z_MIN, Z_REGION_SIZE};
 /// `java.awt.Color.ORANGE`.
 const ORANGE: u32 = 0xFFC800;
 
-/// Java `World.getRegion(object)`: the (x, y, z) cell, or `None` where Java's
-/// array index throws (off the grid, or z exactly `WORLD_Z_MAX`, which
-/// `calculateRegionZ` maps one past the top).
+/// Java `World.getRegion(object)`: the (x, y, z) cell in Java's array
+/// indices, or `None` off the grid. The z layer is the port's
+/// [`crate::world::region_z`] (z exactly `WORLD_Z_MAX` is the top layer).
 fn java_region(x: i32, y: i32, z: i32) -> Option<(i32, i32, i32)> {
-    let rx = (x >> crate::world::REGION_SHIFT) + OFFSET_X;
-    let ry = (y >> crate::world::REGION_SHIFT) + OFFSET_Y;
-    let rz = if z < WORLD_Z_MIN {
-        0
-    } else if z > -WORLD_Z_MIN {
-        REGIONS_Z - 1
-    } else {
-        (z - WORLD_Z_MIN) / Z_REGION_SIZE
-    };
-    ((0..=REGIONS_X).contains(&rx) && (0..=REGIONS_Y).contains(&ry) && (0..REGIONS_Z).contains(&rz))
-        .then_some((rx, ry, rz))
+    let (x, y, rz) = crate::world::region_of(x, y, z);
+    let rx = x + OFFSET_X;
+    let ry = y + OFFSET_Y;
+    ((0..=REGIONS_X).contains(&rx) && (0..=REGIONS_Y).contains(&ry)).then_some((rx, ry, rz))
 }
 
 /// `WorldRegion.getSurroundingRegions()`: the in-grid neighbours (itself

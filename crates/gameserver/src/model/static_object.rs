@@ -26,7 +26,7 @@ pub fn spawn_static_objects(world: &mut World) -> usize {
         let (static_id, x, y, z) = (t.id, t.x, t.y, t.z);
         let object_id = world.next_npc_object_id;
         world.next_npc_object_id += 1;
-        let region = region_of(x, y);
+        let region = region_of(x, y, z);
         world.objects.spawn(
             object_id,
             (
@@ -44,11 +44,7 @@ pub fn spawn_static_objects(world: &mut World) -> usize {
                 RegionCell(region),
             ),
         );
-        world
-            .static_regions
-            .entry(region)
-            .or_default()
-            .push(object_id);
+        world.static_regions.insert(region, object_id);
         placed += 1;
     }
     if placed > 0 {

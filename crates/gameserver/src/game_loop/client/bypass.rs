@@ -201,7 +201,7 @@ pub(crate) fn handle_request_bypass_to_server(world: &mut World, client_id: u32,
     } else if let Some(args) = command.strip_prefix("_diary") {
         // The hero-diary window (Java `Hero.showHeroDiary`): a hero-list link
         // `_diary?class=<classId>&page=<n>`.
-        crate::game_loop::olympiad::show_hero_diary(world, client_id, object_id, args);
+        crate::game_loop::olympiad::show_hero_diary(world, client_id, args);
     } else if command.starts_with("menu_select") {
         // Java: the last folk NPC, `canInteract`, and an `ON_NPC_MENU_SELECT`
         // listener on it.

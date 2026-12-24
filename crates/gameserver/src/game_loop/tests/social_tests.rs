@@ -668,11 +668,7 @@ fn party_kill_splits_xp_and_sp() {
 
     let npc_oid = NPC_OID + 21;
     let (npc, extra) = model::npc::Npc::for_test(npc_oid, 40001, 30, 0, 0, 100, 30);
-    world
-        .npc_regions
-        .entry(extra.1.0)
-        .or_default()
-        .push(npc_oid);
+    world.npc_regions.insert(extra.1.0, npc_oid);
     world.objects.spawn(npc_oid, (npc, extra));
     let cs = game_loop::npc::npc_combat_stats(
         world.data.npc_data.get(40001).unwrap(),

@@ -264,6 +264,7 @@ fn a_ferry_and_its_rider_move_along_the_leg() {
     advance_ticks(&mut world, 200);
     let bx = world.objects.get_component::<Position>(&boat).unwrap().x;
     let px = world.objects.get_component::<Position>(&9506).unwrap().x;
+    let pz = world.objects.get_component::<Position>(&9506).unwrap().z;
     assert!((4800..=5200).contains(&bx), "the ferry is mid-leg at {bx}");
     assert_eq!(px, bx, "the rider is where the ferry is");
     assert_eq!(
@@ -272,7 +273,7 @@ fn a_ferry_and_its_rider_move_along_the_leg() {
             .get_component::<crate::model::components::space::RegionCell>(&9506)
             .unwrap()
             .0,
-        crate::world::region_of(px, 1000),
+        crate::world::region_of(px, 1000, pz),
         "the rider's region went with the ship"
     );
 }

@@ -33,11 +33,7 @@ use commons::system_messages::generated::{
 fn spawn_debuff_target(world: &mut World, a_rx: &mut UnboundedReceiver<bytes::Bytes>) -> i32 {
     let npc_oid = NPC_OID + 14;
     let (npc, extra) = model::npc::Npc::for_test(npc_oid, 40001, 40, 0, 0, 1_000_000, 30);
-    world
-        .npc_regions
-        .entry(extra.1.0)
-        .or_default()
-        .push(npc_oid);
+    world.npc_regions.insert(extra.1.0, npc_oid);
     world.objects.spawn(npc_oid, (npc, extra));
     let cs = game_loop::npc::npc_combat_stats(
         world.data.npc_data.get(40001).unwrap(),

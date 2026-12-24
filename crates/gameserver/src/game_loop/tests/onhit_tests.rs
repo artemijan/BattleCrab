@@ -39,11 +39,7 @@ fn onhit_world() -> (World, i32) {
     let mut a_rx = ingame_caster(&mut world, CID, ATTACKER, 0, 0);
     let npc_oid = 0x4000_0222;
     let (npc, extra) = model::npc::Npc::for_test(npc_oid, 40001, 40, 0, 0, 1_000_000, 30);
-    world
-        .npc_regions
-        .entry(extra.1.0)
-        .or_default()
-        .push(npc_oid);
+    world.npc_regions.insert(extra.1.0, npc_oid);
     world.objects.spawn(npc_oid, (npc, extra));
     let cs = game_loop::npc::npc_combat_stats(
         world.data.npc_data.get(40001).unwrap(),

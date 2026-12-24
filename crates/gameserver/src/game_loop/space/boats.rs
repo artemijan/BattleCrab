@@ -463,17 +463,17 @@ fn place_new_boat(world: &mut World, route: boat::RouteId, heading: i32) -> i32 
                 z: start.z,
                 heading,
             },
-            RegionCell(region_of(start.x, start.y)),
+            RegionCell(region_of(start.x, start.y, start.z)),
         ),
     );
     world.boats.push(oid);
     let info = sp::vehicle_info(oid, start.x, start.y, start.z, heading);
-    broadcast::broadcast_near_region(world, region_of(start.x, start.y), &info);
+    broadcast::broadcast_near_region(world, region_of(start.x, start.y, start.z), &info);
     oid
 }
 
 /// The ferries a player in `region` sees.
-pub(crate) fn visible_from(world: &World, region: (i32, i32)) -> Vec<i32> {
+pub(crate) fn visible_from(world: &World, region: crate::world::RegionKey) -> Vec<i32> {
     world
         .boats
         .iter()
@@ -805,7 +805,7 @@ fn move_to_next(world: &mut World, boat_oid: i32) {
     if target.starts_path {
         broadcast::broadcast_near_region(
             world,
-            region_of(cur.x, cur.y),
+            region_of(cur.x, cur.y, cur.z),
             &sp::vehicle_started(boat_oid, 1),
         );
     }
@@ -817,7 +817,7 @@ fn move_to_next(world: &mut World, boat_oid: i32) {
         target.y,
         target.z,
     );
-    broadcast::broadcast_near_region(world, region_of(cur.x, cur.y), &departure);
+    broadcast::broadcast_near_region(world, region_of(cur.x, cur.y, cur.z), &departure);
 
     world.scheduler.schedule(
         tick + travel_ticks,
@@ -875,7 +875,7 @@ pub(crate) fn handle_step(world: &mut World, boat_oid: i32, leg: u16) {
 /// those it leaves forget it.
 fn place_boat(world: &mut World, boat_oid: i32, at: (i32, i32, i32)) {
     set_position(world, boat_oid, at);
-    let new = region_of(at.0, at.1);
+    let new = region_of(at.0, at.1, at.2);
     let old = world
         .objects
         .get_component_mut::<RegionCell>(&boat_oid)
@@ -906,7 +906,7 @@ pub(crate) fn handle_arrive(world: &mut World, boat_oid: i32) {
         .unwrap_or(0);
     place_boat(world, boat_oid, (target.x, target.y, target.z));
     let info = sp::vehicle_info(boat_oid, target.x, target.y, target.z, heading);
-    broadcast::broadcast_near_region(world, region_of(target.x, target.y), &info);
+    broadcast::broadcast_near_region(world, region_of(target.x, target.y, target.z), &info);
 
     // Passengers rode along — snap them to the boat's new position (+ their seat).
     move_passengers(world, boat_oid, target.x, target.y, target.z);

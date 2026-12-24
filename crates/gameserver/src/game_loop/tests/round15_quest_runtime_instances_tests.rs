@@ -208,7 +208,7 @@ fn template(id: i32) -> InstanceTemplate {
         duration_min: -1,
         empty_destroy_min: -1,
         enter_type: EnterType::Fixed,
-        enter_locations: vec![(1000, 1000, 0)],
+        enter_locations: vec![(1000, 1000, 0, 0)],
         conditions: Vec::new(),
         reenter: Vec::new(),
         reenter_type: Default::default(),

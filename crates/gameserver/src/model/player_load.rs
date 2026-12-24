@@ -690,7 +690,7 @@ impl Player {
                 z: c.z,
                 heading: c.heading,
             },
-            region: RegionCell(crate::world::region_of(c.x, c.y)),
+            region: RegionCell(crate::world::region_of(c.x, c.y, c.z)),
             vitals,
             player_vitals,
             base_stats,

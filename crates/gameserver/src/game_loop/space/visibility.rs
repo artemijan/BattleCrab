@@ -1,7 +1,7 @@
 //! Player↔player visibility, driven by the world-region grid — the port of
 //! Java `World.addVisibleObject` / `switchRegion` / `removeVisibleObject` plus
 //! `WorldObject.updateWorldRegion`. Two players see each other exactly while
-//! their region cells are within each other's 3×3 surrounding block
+//! their region cells are within each other's 3×3×3 surrounding block
 //! (`world::regions_adjacent`); entering that block exchanges `CharInfo`,
 //! leaving it exchanges `DeleteObject`, and every broadcast helper is scoped
 //! by the same rule (`helpers::broadcast_to_others`).
@@ -373,7 +373,7 @@ pub(crate) fn npc_clan_block(world: &World, npc_oid: i32) -> Option<[i32; 5]> {
 }
 
 /// The region cell a player is registered in (`None` once they're gone).
-fn player_region(world: &World, object_id: i32) -> Option<(i32, i32)> {
+fn player_region(world: &World, object_id: i32) -> Option<crate::world::RegionKey> {
     region_cell_of(world, object_id)
 }
 
@@ -485,7 +485,7 @@ pub(crate) fn summon_hidden_from(world: &World, servitor_oid: i32, viewer: i32) 
 
 /// Java `World.addVisibleObject` for a player spawning in (`EnterWorld` →
 /// `spawnMe`): mutual `CharInfo` with every player already visible from the
-/// spawn region, plus `NpcInfo` for every NPC in the 3×3 block (NPCs are
+/// spawn region, plus `NpcInfo` for every NPC in the 3×3×3 block (NPCs are
 /// told nothing — they get aggro/AI eyes in G9).
 pub(crate) fn on_enter_world(world: &World, client_id: u32, object_id: i32) {
     let Some(my_region) = player_region(world, object_id) else {
@@ -586,7 +586,7 @@ fn send_static_object_info(world: &World, session: &ClientSession, object_id: i3
 /// Java `updateWorldRegion` → `World.switchRegion`: re-derive the region cell
 /// from the current position and, when it changed, fire the visibility deltas
 /// against every other in-game player — `DeleteObject` both ways for players
-/// dropping out of the 3×3 block (clearing dangling targets, as Java's forget
+/// dropping out of the 3×3×3 block (clearing dangling targets, as Java's forget
 /// event does), `CharInfo` both ways for players entering it. Call after any
 /// position mutation (movement tick, `ValidatePosition` snap, future
 /// teleports).
@@ -594,7 +594,7 @@ pub(crate) fn update_region(world: &mut World, object_id: i32) {
     let Some(pos) = maybe_position(world, object_id) else {
         return;
     };
-    let new = region_of(pos.x, pos.y);
+    let new = region_of(pos.x, pos.y, pos.z);
     // Moves the `RegionCell` and `World.player_regions` together; `None` means
     // the cell did not change, which is this function's early-out.
     let Some(old) = world.set_player_region(object_id, new) else {
@@ -604,9 +604,9 @@ pub(crate) fn update_region(world: &mut World, object_id: i32) {
     // Visibility deltas vs every other in-game player (client id included so
     // the send phase needs no per-player session scan).
     let mut deltas: Vec<(i32, u32, bool)> = Vec::new(); // (other_id, client_id, appeared)
-    // Only players in the union of the old and new 3×3 blocks can have a
+    // Only players in the union of the old and new 3×3×3 blocks can have a
     // delta — everyone else was invisible before and stays invisible. Walking
-    // both blocks costs at most 18 cells; the client scan this replaced cost
+    // both blocks costs at most 18 column lookups; the client scan this replaced cost
     // one adjacency test per player online.
     let mut seen: std::collections::HashSet<i32> = std::collections::HashSet::new();
     for other_id in world
@@ -666,9 +666,9 @@ pub(crate) fn update_region(world: &mut World, object_id: i32) {
         crate::game_loop::npc::ai::on_forget_object(world, npc_oid, object_id);
     }
 
-    // NPC deltas: NpcInfo for NPCs entering the 3×3 block, DeleteObject for
-    // NPCs leaving it. The npc_regions index makes this a walk over the (at
-    // most) 12 cells whose adjacency changed.
+    // NPC deltas: NpcInfo for NPCs entering the 3×3×3 block, DeleteObject for
+    // NPCs leaving it. The npc_regions index makes this a walk over the two
+    // blocks (nine column lookups each).
     let my_client = client_for_player(world, object_id);
     // The mover's instance is constant across a region change (instance moves go
     // through teleport, not here); so only its own instance's content appears.
@@ -893,7 +893,7 @@ pub(crate) fn update_npc_region(world: &mut World, npc_object_id: i32) {
         .objects
         .get_many_mut::<(&Position, &mut RegionCell)>(&npc_object_id)
         .map(|(pos, mut region)| {
-            let new = region_of(pos.x, pos.y);
+            let new = region_of(pos.x, pos.y, pos.z);
             let old = region.0;
             if new != old {
                 region.0 = new;
@@ -906,21 +906,15 @@ pub(crate) fn update_npc_region(world: &mut World, npc_object_id: i32) {
     if new == old {
         return;
     }
-    if let Some(ids) = world.npc_regions.get_mut(&old) {
-        ids.retain(|&id| id != npc_object_id);
-    }
-    world
-        .npc_regions
-        .entry(new)
-        .or_default()
-        .push(npc_object_id);
+    world.npc_regions.remove(&old, npc_object_id);
+    world.npc_regions.insert(new, npc_object_id);
 
     // Deltas are collected first so the target drop (which needs `&mut World`
     // for its TargetUnselected broadcast) can run before the DeleteObject
     // send, matching Java `switchRegion` order.
     let npc_instance = crate::game_loop::helpers::instance_of(world, npc_object_id);
     let mut deltas: Vec<(u32, i32, bool)> = Vec::new(); // (client_id, player_id, appeared)
-    // Same argument as the player-side delta: only the old and new 3×3 blocks
+    // Same argument as the player-side delta: only the old and new 3×3×3 blocks
     // can contain a player whose view of this NPC changed. This runs for every
     // moving NPC that crosses a cell boundary, so it was the client scan that
     // hurt most during mass combat.
@@ -1207,7 +1201,7 @@ pub(crate) fn visible_creatures(world: &mut World, origin_object_id: i32) -> Vec
 pub(crate) fn vehicle_changed_region(
     world: &World,
     vehicle: i32,
-    (old, new): ((i32, i32), (i32, i32)),
+    (old, new): (crate::world::RegionKey, crate::world::RegionKey),
     aboard: &[i32],
     packets: &[Vec<u8>],
 ) {
@@ -1256,7 +1250,10 @@ fn send_vehicle_info(world: &World, session: &ClientSession, ship: i32, packets:
 
 /// The ships a player in `region` sees, each with its `sendInfo` packets:
 /// airships, ferries and lifts alike.
-fn vehicles_visible_from(world: &World, region: (i32, i32)) -> Vec<(i32, Vec<Vec<u8>>)> {
+fn vehicles_visible_from(
+    world: &World,
+    region: crate::world::RegionKey,
+) -> Vec<(i32, Vec<Vec<u8>>)> {
     use crate::game_loop::space::{airships, boats, shuttles};
     airships::visible_from(world, region)
         .into_iter()

@@ -268,7 +268,7 @@ fn shout_at_dock(world: &World, ship: i32, npc_string: i32) {
         return;
     };
     let Some(device) = world
-        .npcs_visible_from(region_of(at.x, at.y))
+        .npcs_visible_from(region_of(at.x, at.y, at.z))
         .into_iter()
         .find(|&oid| {
             crate::game_loop::npc::npc_template(world, oid)
@@ -374,7 +374,7 @@ pub(crate) fn new_ship(world: &mut World, (x, y, z): (i32, i32, i32), heading: i
                 ..Default::default()
             },
             Position { x, y, z, heading },
-            RegionCell(region_of(x, y)),
+            RegionCell(region_of(x, y, z)),
         ),
     );
     world.air_ships.push(oid);
@@ -387,7 +387,7 @@ pub(crate) fn show(world: &mut World, ship: i32) {
     let Some(at) = maybe_position(world, ship) else {
         return;
     };
-    broadcast::broadcast_near_region(world, region_of(at.x, at.y), &info(world, ship));
+    broadcast::broadcast_near_region(world, region_of(at.x, at.y, at.z), &info(world, ship));
     apply_zones(world, ship);
 }
 
@@ -457,7 +457,7 @@ pub(crate) fn info(world: &World, ship: i32) -> Vec<u8> {
 /// `updateAbnormalVisualEffects`: `ExAirShipInfo` to everyone near.
 pub(crate) fn broadcast_info(world: &World, ship: i32) {
     if let Some(at) = maybe_position(world, ship) {
-        broadcast::broadcast_near_region(world, region_of(at.x, at.y), &info(world, ship));
+        broadcast::broadcast_near_region(world, region_of(at.x, at.y, at.z), &info(world, ship));
     }
 }
 
@@ -493,7 +493,7 @@ pub(crate) fn rider_packet(world: &World, player: i32) -> Option<Vec<u8>> {
 }
 
 /// The airships a player in `region` sees.
-pub(crate) fn visible_from(world: &World, region: (i32, i32)) -> Vec<i32> {
+pub(crate) fn visible_from(world: &World, region: crate::world::RegionKey) -> Vec<i32> {
     world
         .air_ships
         .iter()
@@ -617,7 +617,7 @@ pub(crate) fn fly_to(world: &mut World, ship: i32, to: (i32, i32, i32)) {
         .get_component::<AirShip>(&ship)
         .map_or(1, |a| a.travel_ticks);
     let pkt = sp::ex_move_to_location_air_ship(ship, to, from);
-    broadcast::broadcast_near_region(world, region_of(from.0, from.1), &pkt);
+    broadcast::broadcast_near_region(world, region_of(from.0, from.1, from.2), &pkt);
     world
         .scheduler
         .schedule(tick + travel, ScheduledTask::AirShipArrive { ship, seq });
@@ -684,7 +684,7 @@ pub(crate) fn stop(world: &mut World, ship: i32) {
             .map_or(0, |p| p.heading);
         broadcast::broadcast_near_region(
             world,
-            region_of(at.0, at.1),
+            region_of(at.0, at.1, at.2),
             &sp::ex_stop_move_air_ship(ship, at, heading),
         );
     }
@@ -711,7 +711,7 @@ pub(crate) fn handle_arrive(world: &mut World, ship: i32, seq: u32) {
 /// comes into view of are told about it; those it leaves forget it.
 fn place(world: &mut World, ship: i32, to: (i32, i32, i32)) {
     set_position(world, ship, to);
-    let new = region_of(to.0, to.1);
+    let new = region_of(to.0, to.1, to.2);
     let old = world
         .objects
         .get_component_mut::<RegionCell>(&ship)
@@ -775,12 +775,16 @@ fn teleport(world: &mut World, ship: i32, to: PathPoint) {
         crate::game_loop::death::teleport_player(world, rider, to.x, to.y, to.z);
     }
     set_teleporting(world, ship, false);
-    broadcast::broadcast_near_region(world, region_of(from.x, from.y), &sp::delete_object(ship));
+    broadcast::broadcast_near_region(
+        world,
+        region_of(from.x, from.y, from.z),
+        &sp::delete_object(ship),
+    );
     place(world, ship, (to.x, to.y, to.z));
     if let Some(p) = world.objects.get_component_mut::<Position>(&ship) {
         p.heading = to.heading;
     }
-    broadcast::broadcast_near_region(world, region_of(to.x, to.y), &info(world, ship));
+    broadcast::broadcast_near_region(world, region_of(to.x, to.y, to.z), &info(world, ship));
     // `Player.onTeleported`: `getAirShip().sendInfo(this)`; and to the others
     // the rider is drawn aboard (`Player.sendInfo`).
     for rider in riders {
@@ -916,13 +920,13 @@ pub(crate) fn delete_ship(world: &mut World, ship: i32) {
             .map_or(0, |p| p.heading);
         broadcast::broadcast_near_region(
             world,
-            region_of(at.0, at.1),
+            region_of(at.0, at.1, at.2),
             &sp::ex_stop_move_air_ship(ship, at, heading),
         );
     }
     oust_players(world, ship);
     if let Some(at) = maybe_position(world, ship) {
-        let region = region_of(at.x, at.y);
+        let region = region_of(at.x, at.y, at.z);
         if let Some(helm) = world
             .objects
             .get_component::<AirShip>(&ship)

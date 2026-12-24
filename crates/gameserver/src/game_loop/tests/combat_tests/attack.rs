@@ -82,11 +82,7 @@ fn a_swing_that_lands_by_day_misses_at_night() {
         // 100 000 HP: the swing must not kill, so the HP delta reads as
         // "landed" or "missed" and nothing else.
         let (npc, extra) = model::npc::Npc::for_test(npc_oid, 40001, 30, 0, 0, 100_000, 30);
-        world
-            .npc_regions
-            .entry(extra.1.0)
-            .or_default()
-            .push(npc_oid);
+        world.npc_regions.insert(extra.1.0, npc_oid);
         world.objects.spawn(npc_oid, (npc, extra));
         let cs = game_loop::npc::npc_combat_stats(
             world.data.npc_data.get(40001).unwrap(),
@@ -153,11 +149,7 @@ fn ctrl_click_opcode_0x01_switches_target_and_attacks() {
     let mut a_rx = ingame_caster(&mut world, 1, 3001, 0, 0);
     let npc_oid = NPC_OID + 30;
     let (npc, extra) = model::npc::Npc::for_test(npc_oid, 40001, 20, 0, 0, 100_000, 30);
-    world
-        .npc_regions
-        .entry(extra.1.0)
-        .or_default()
-        .push(npc_oid);
+    world.npc_regions.insert(extra.1.0, npc_oid);
     world.objects.spawn(npc_oid, (npc, extra));
     let cs = game_loop::npc::npc_combat_stats(
         world.data.npc_data.get(40001).unwrap(),
@@ -209,11 +201,7 @@ fn shift_attack_request_chases_because_java_discards_the_flag() {
     let npc_oid = NPC_OID + 33;
     // 200 units away — beyond reach 20 + 0 + 10 = 30.
     let (npc, extra) = model::npc::Npc::for_test(npc_oid, 40001, 200, 0, 0, 5000, 30);
-    world
-        .npc_regions
-        .entry(extra.1.0)
-        .or_default()
-        .push(npc_oid);
+    world.npc_regions.insert(extra.1.0, npc_oid);
     world.objects.spawn(npc_oid, (npc, extra));
     let cs = game_loop::npc::npc_combat_stats(
         world.data.npc_data.get(40001).unwrap(),
@@ -281,11 +269,7 @@ fn attack_out_of_reach_chases_and_monster_retaliates() {
     // 200 units away — beyond reach 20 + 0 + 10 = 30; big HP pool so the
     // monster survives and hits back.
     let (npc, extra) = model::npc::Npc::for_test(npc_oid, 40001, 200, 0, 0, 5000, 30);
-    world
-        .npc_regions
-        .entry(extra.1.0)
-        .or_default()
-        .push(npc_oid);
+    world.npc_regions.insert(extra.1.0, npc_oid);
     world.objects.spawn(npc_oid, (npc, extra));
     let cs = game_loop::npc::npc_combat_stats(
         world.data.npc_data.get(40001).unwrap(),

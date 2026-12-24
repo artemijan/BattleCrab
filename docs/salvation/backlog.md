@@ -30,21 +30,16 @@ need an audit first. V items come first in each group.
 - [ ] **M** The player attack chase's direct move is clamped by `getValidLocation` in Java; `chase_pawn` sets the pawn destination unclamped — round25-backlog-npc-ai §Left
 - [ ] **M** `ARRIVED_REVALIDATE` is armed only by the player chase leg; Java arms it for every move longer than 3 s (player clicks, NPC moves) — round25-backlog-other §Left
 - [ ] **M** `Creature.doCast` refuses a moving attackable; not checked whether NPC script casts do the same — round25-backlog-bosses §Left
-- [ ] **M** MinionRespawnTask revives the same minion object; the port spawns a fresh one through the top-up — round13-npc-world §3.3, round23-backlog-npc-ai §28, round25-backlog-npc-ai §8
 - [ ] **M** The player's non-attack chases (cast, follow, pick-up, talk) never pathfind (`chase_pawn` sets `geo_path: None`), so Java's search and its 2 s geodata re-aim timeout never apply; the attack chase is Java's `directMove` and matches — chase re-aim check 2026-12-24, round23-backlog-npc-ai §36, round25-backlog-npc-ai §9
-- [ ] **M** World regions are 2D (Salvation's use 2000-unit z layers) — round14-zones-world §8.2, round23-backlog-npc-ai §40, round24-backlog-npc-ai §19, round25-backlog-npc-ai §10
 - [ ] **M** AttackableAI leash: Java sets the MOVE_TO intention to the spawn point (the mob walks back); the port teleports it home (a documented deviation) — round23-backlog-npc-ai §10, §Left
 
 ## Network/packets
 
-- [ ] **M** A ground item held as the target (`ItemTargetRef`) is not released when the item leaves the world (Java's `removeVisibleObject` sweep sends `TargetUnselected`) — round25-backlog-net §Left
-- [ ] **M** `TradeStart` rows write the available byte as 1; Java writes `isAvailable()`. The hero diary's `NpcHtmlMessage` carries the NPC's object id where Java's is 0 — round25-backlog-net §Left
 - [ ] **M** `CharacterCreate` has no `FakePlayerData.getProperName` refusal (bites only with fake players loaded) — round24-backlog-net-a §Left
 - [ ] **M** UserInfo always sends the full mask; Java sends only the requested blocks on partial updates — round9-info-packets §UserInfo 6, round23-backlog-net-a §9
 - [ ] **M** AttackRequest on an unselected target selects and attacks in one step; Java's target.onAction only selects. Needs a decision — round10-combat-packets §2.8, round23-backlog-net-a §19
 - [ ] **M** Item row T1 of an unworn item is 0, not Item._locData (slot saved by RequestSaveInventoryOrder); check whether the client grid reads it — round11-inventory-packets §3.2, round23-backlog-net-a §32
 - [ ] **M** sendItemList/sendInventoryUpdate/updateAdenaAndWeight/sendStorageMaxCount have no 100/250/800 ms debounce like Java (one update per change, decision F131) — round11-inventory-packets §3.6, round11-player-c/-d §Not reached, round23-backlog-net-a §33
-- [ ] **M** `TeleportToLocation` heading: an instance template's enter `<location heading>` is not read (only MemoryOfDisaster sets one, 52800), so instance entry still sends 0 — round23-backlog-admin §22, round24-backlog-net-b §8, round25-backlog-net §6
 - [ ] **V** Client check: the summon-type byte now follows Java (servitor 1, pet 2); confirm the pet/servitor windows and party summon rows — round14-summons-pets §1.1, round23-backlog-net-b §17
 - [ ] **V** Client check: type-1 `ExShowScreenMessage` (TvT banners, Sibi coin line) and the SystemMessage byte parameter (type 20, CoC countdown) — round14-npc-dialogs-messages §6, round23-backlog-net-b §18
 - [ ] **M** `ExStorageMaxCount`'s 300 ms debounce (the F131 one-update-per-change decision) — round16-skill-progression-windows §2.4, round23-backlog-net-b §27
@@ -52,7 +47,6 @@ need an audit first. V items come first in each group.
 
 ## Bosses/instances
 
-- [ ] **M** Maguen `DIST_CHECK_TIMER`: Java's strict `< 100`, the port's `<= 100`; Balok's imprison timer skips a player dead by then, where Java teleports them anyway — round25-backlog-bosses §Left
 
 ## Quests
 

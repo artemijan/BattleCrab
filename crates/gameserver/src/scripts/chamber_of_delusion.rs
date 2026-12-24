@@ -105,7 +105,7 @@ const TWENTY_MINUTES_ARE_ADDED: i32 = 1800881;
 const ROOM: &str = "currentRoom";
 
 impl ChamberOfDelusion {
-    fn rooms(&self, ctx: &QuestCtx) -> Vec<(i32, i32, i32)> {
+    fn rooms(&self, ctx: &QuestCtx) -> Vec<(i32, i32, i32, i32)> {
         let template = ctx.world.data.instance_templates.get(self.template[0]);
         template.map_or(Vec::new(), |t| t.enter_locations.clone())
     }
@@ -124,8 +124,10 @@ impl ChamberOfDelusion {
     fn bring(&self, ctx: &mut QuestCtx, world: i32, player: i32) {
         let room = ctx.instance_param(world, ROOM) - 1;
         let rooms = self.rooms(ctx);
-        if let Some(&(x, y, z)) = usize::try_from(room).ok().and_then(|r| rooms.get(r)) {
-            crate::game_loop::combat::death::teleport_player(ctx.world, player, x, y, z);
+        if let Some(&(x, y, z, heading)) = usize::try_from(room).ok().and_then(|r| rooms.get(r)) {
+            crate::game_loop::combat::death::teleport_player_headed(
+                ctx.world, player, x, y, z, heading,
+            );
         }
     }
 

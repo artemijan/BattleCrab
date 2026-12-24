@@ -514,7 +514,7 @@ impl Npc {
                 z,
                 heading: 0,
             },
-            RegionCell(region_of(x, y)),
+            RegionCell(region_of(x, y, z)),
             Vitals::hp_full(max_hp, max_mp),
             // Default-template speeds (run 120/walk 60), like spawn_one.
             Speeds {
@@ -620,18 +620,18 @@ mod tests {
             .objects
             .get_component::<crate::model::components::space::RegionCell>(&giran_guide_id)
             .unwrap();
-        assert_eq!(region.0, region_of(47984, 186832));
+        assert_eq!(region.0, region_of(47984, 186832, -3480));
 
         // Region index covers every NPC exactly once.
         let indexed: usize = world.npc_regions.values().map(Vec::len).sum();
         assert_eq!(indexed, world.objects.count::<Npc>());
-        for (region, ids) in &world.npc_regions {
+        for (region, ids) in world.npc_regions.iter() {
             for id in ids {
                 let cell = world
                     .objects
                     .get_component::<crate::model::components::space::RegionCell>(id)
                     .unwrap();
-                assert_eq!(cell.0, *region);
+                assert_eq!(cell.0, region);
             }
         }
 

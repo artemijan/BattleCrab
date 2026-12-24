@@ -307,12 +307,8 @@ pub(crate) fn spawn_ground_item_carrying(
     };
     let object_id = world.next_npc_object_id;
     world.next_npc_object_id += 1;
-    let region = region_of(x, y);
-    world
-        .ground_item_regions
-        .entry(region)
-        .or_default()
-        .push(object_id);
+    let region = region_of(x, y, z);
+    world.ground_item_regions.insert(region, object_id);
     world.objects.spawn(
         object_id,
         (
@@ -486,13 +482,18 @@ pub(crate) fn handle_ground_item_decay(world: &mut World, item_object_id: i32) {
 }
 
 /// Remove a ground item from the world (despawn + drop from the region index +
-/// `DeleteObject` to nearby).
-pub(crate) fn despawn_ground_item(world: &mut World, item_oid: i32, region: (i32, i32)) {
+/// `DeleteObject` to nearby). Java `World.removeVisibleObject`'s sweep first
+/// releases every player holding the item as the target (`setTarget(null)`,
+/// their `TargetUnselected`), ahead of the `DeleteObject`.
+pub(crate) fn despawn_ground_item(
+    world: &mut World,
+    item_oid: i32,
+    region: crate::world::RegionKey,
+) {
     let instance = instance_of(world, item_oid);
     world.objects.despawn(&item_oid);
-    if let Some(ids) = world.ground_item_regions.get_mut(&region) {
-        ids.retain(|&id| id != item_oid);
-    }
+    world.ground_item_regions.remove(&region, item_oid);
+    crate::game_loop::combat::target::release_target_holders(world, item_oid);
     broadcast::broadcast_near_region_in(
         world,
         region,
@@ -562,7 +563,7 @@ pub(crate) fn pickup_ground_item(
     let Some(pos) = maybe_position(world, item_oid) else {
         return;
     };
-    let region = region_cell_of(world, item_oid).unwrap_or_else(|| region_of(pos.x, pos.y));
+    let region = region_cell_of(world, item_oid).unwrap_or_else(|| region_of(pos.x, pos.y, pos.z));
     // `getDropProtection().tryPickUp(this)`, ahead of the capacity check.
     if !drop_protection_allows(world, &g, player_oid) {
         send_action_failed(world, client_id);
@@ -1311,12 +1312,8 @@ pub(crate) fn restore_from_db(world: &mut World, rows: &[crate::db::GroundItemRo
         } else {
             row.drop_time_ms
         };
-        let region = region_of(row.x, row.y);
-        world
-            .ground_item_regions
-            .entry(region)
-            .or_default()
-            .push(object_id);
+        let region = region_of(row.x, row.y, row.z);
+        world.ground_item_regions.insert(region, object_id);
         world.objects.spawn(
             object_id,
             (

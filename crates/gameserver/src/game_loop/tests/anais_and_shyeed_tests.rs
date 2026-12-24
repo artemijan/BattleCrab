@@ -134,7 +134,7 @@ fn shyeed_comes_dies_and_leaves() {
 
     // Who stands in the nest has her blessing.
     set_position(&mut world, PLAYER, (79_634, -55_428, -6104));
-    let region = crate::world::region_of(79_634, -55_428);
+    let region = crate::world::region_of(79_634, -55_428, -6104);
     world.set_player_region(PLAYER, region);
     crate::game_loop::space::zones::revalidate_zone(&mut world, PLAYER, true);
     for _ in 0..5 {

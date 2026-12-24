@@ -406,7 +406,7 @@ pub fn npc_info(
         b.add(T::VisualState);
     }
 
-    // One per NPC entering a player's 3×3 block, so a region crossing sends
+    // One per NPC entering a player's 3×3×3 block, so a region crossing sends
     // a burst of them — sized up front.
     let mut w = PacketWriter::with_capacity(256);
     w.write_u8(opcodes::NPC_INFO);

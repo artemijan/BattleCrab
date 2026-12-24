@@ -699,9 +699,9 @@ pub(crate) fn apply_due_tasks(world: &mut World) {
             }
             ScheduledTask::MinionRespawn {
                 master_object_id,
-                minion_npc_id,
+                minion_object_id,
             } => {
-                minions::handle_minion_respawn(world, master_object_id, minion_npc_id);
+                minions::handle_minion_respawn(world, master_object_id, minion_object_id);
             }
             ScheduledTask::NpcDecay { npc_object_id } => {
                 npc::handle_npc_decay(world, npc_object_id);

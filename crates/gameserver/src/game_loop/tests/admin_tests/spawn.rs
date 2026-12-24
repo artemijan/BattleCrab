@@ -218,11 +218,7 @@ fn admin_delete_despawns_targeted_npc() {
 
     let npc_oid = game_loop::npc::FIRST_NPC_OBJECT_ID + 1;
     let (npc, extra) = model::npc::Npc::for_test(npc_oid, 40001, 1, 2, 3, 100, 50);
-    world
-        .npc_regions
-        .entry(extra.1.0)
-        .or_default()
-        .push(npc_oid);
+    world.npc_regions.insert(extra.1.0, npc_oid);
     world.objects.spawn(npc_oid, (npc, extra));
     world
         .objects

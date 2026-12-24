@@ -89,11 +89,7 @@ fn move_click_mid_swing_defers_to_swing_end() {
     let mut a_rx = ingame_caster(&mut world, 1, 3001, 0, 0);
     let npc_oid = NPC_OID + 21;
     let (npc, extra) = model::npc::Npc::for_test(npc_oid, 40001, 30, 0, 0, 100_000, 30);
-    world
-        .npc_regions
-        .entry(extra.1.0)
-        .or_default()
-        .push(npc_oid);
+    world.npc_regions.insert(extra.1.0, npc_oid);
     world.objects.spawn(npc_oid, (npc, extra));
     let cs = game_loop::npc::npc_combat_stats(
         world.data.npc_data.get(40001).unwrap(),
@@ -840,7 +836,7 @@ fn retarget_mid_walk_keeps_cast_intent() {
     advance_world(&mut world, 2);
     let npc_b = NPC_OID + 61;
     let (npc, extra) = model::npc::Npc::for_test(npc_b, 40001, 300, 300, 0, 5000, 30);
-    world.npc_regions.entry(extra.1.0).or_default().push(npc_b);
+    world.npc_regions.insert(extra.1.0, npc_b);
     world.objects.spawn(npc_b, (npc, extra));
     let cs = game_loop::npc::npc_combat_stats(
         world.data.npc_data.get(40001).unwrap(),
@@ -896,7 +892,7 @@ fn retarget_mid_walk_to_far_target_keeps_cast_intent() {
     advance_world(&mut world, 2);
     let npc_b = NPC_OID + 63;
     let (npc, extra) = model::npc::Npc::for_test(npc_b, 40001, 700, 1500, 0, 5000, 30);
-    world.npc_regions.entry(extra.1.0).or_default().push(npc_b);
+    world.npc_regions.insert(extra.1.0, npc_b);
     world.objects.spawn(npc_b, (npc, extra));
     let cs = game_loop::npc::npc_combat_stats(
         world.data.npc_data.get(40001).unwrap(),
@@ -943,11 +939,7 @@ fn walk_to_cast_boundary_rounding_still_casts() {
     let mut a_rx = ingame_caster(&mut world, 1, 3001, 0, 0);
     let npc_oid = NPC_OID + 64;
     let (npc, extra) = model::npc::Npc::for_test(npc_oid, 40001, 500, 500, 0, 5000, 30);
-    world
-        .npc_regions
-        .entry(extra.1.0)
-        .or_default()
-        .push(npc_oid);
+    world.npc_regions.insert(extra.1.0, npc_oid);
     world.objects.spawn(npc_oid, (npc, extra));
     let cs = game_loop::npc::npc_combat_stats(
         world.data.npc_data.get(40001).unwrap(),
@@ -1016,11 +1008,7 @@ fn idle_monster_without_random_walk_stays_put() {
     let mut a_rx = ingame_caster(&mut world, 1, 3001, 0, 0);
     let npc_oid = NPC_OID + 9;
     let (npc, extra) = model::npc::Npc::for_test(npc_oid, 40001, 0, 0, 0, 5000, 30);
-    world
-        .npc_regions
-        .entry(extra.1.0)
-        .or_default()
-        .push(npc_oid);
+    world.npc_regions.insert(extra.1.0, npc_oid);
     world.objects.spawn(npc_oid, (npc, extra));
     let cs = game_loop::npc::npc_combat_stats(
         world.data.npc_data.get(40001).unwrap(),
@@ -1465,11 +1453,7 @@ fn a_seated_player_cannot_cast_attack_or_move_once_the_animation_lapses() {
     let mut b_rx = ingame_caster(&mut world, 2, 3002, 100, 0);
     let npc_oid = NPC_OID + 22;
     let (npc, extra) = model::npc::Npc::for_test(npc_oid, 40001, 30, 0, 0, 100_000, 30);
-    world
-        .npc_regions
-        .entry(extra.1.0)
-        .or_default()
-        .push(npc_oid);
+    world.npc_regions.insert(extra.1.0, npc_oid);
     world.objects.spawn(npc_oid, (npc, extra));
     let cs = game_loop::npc::npc_combat_stats(
         world.data.npc_data.get(40001).unwrap(),
@@ -1569,11 +1553,7 @@ fn sitting_down_keeps_the_combat_stance_ticking_toward_its_own_expiry() {
     let mut rx = ingame_caster(&mut world, 1, 3001, 0, 0);
     let npc_oid = NPC_OID + 23;
     let (npc, extra) = model::npc::Npc::for_test(npc_oid, 40001, 30, 0, 0, 100_000, 30);
-    world
-        .npc_regions
-        .entry(extra.1.0)
-        .or_default()
-        .push(npc_oid);
+    world.npc_regions.insert(extra.1.0, npc_oid);
     world.objects.spawn(npc_oid, (npc, extra));
     let cs = game_loop::npc::npc_combat_stats(
         world.data.npc_data.get(40001).unwrap(),
@@ -2218,11 +2198,7 @@ fn an_attack_click_during_a_cast_is_refused_not_kept() {
     let _b_rx = ingame_caster(&mut world, 2, 3002, 100, 0);
     let npc_oid = NPC_OID + 24;
     let (npc, extra) = model::npc::Npc::for_test(npc_oid, 40001, 30, 0, 0, 100_000, 30);
-    world
-        .npc_regions
-        .entry(extra.1.0)
-        .or_default()
-        .push(npc_oid);
+    world.npc_regions.insert(extra.1.0, npc_oid);
     world.objects.spawn(npc_oid, (npc, extra));
     let cs = crate::game_loop::npc::npc_combat_stats(
         world.data.npc_data.get(40001).unwrap(),

@@ -859,7 +859,7 @@ pub enum ScheduledTask {
     /// A leader's killed minion is due back — see [`crate::game_loop::npc::minions`].
     MinionRespawn {
         master_object_id: i32,
-        minion_npc_id: i32,
+        minion_object_id: i32,
     },
     /// `ItemsOnGroundManager` cleanup: a dropped ground item auto-destroys after
     /// its lifetime elapses.

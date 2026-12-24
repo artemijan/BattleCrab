@@ -785,7 +785,7 @@ fn the_heart_admits_waits_and_spawns_antharas() {
         "on the platform (teleToLocation's z + 5)"
     );
     // The region index followed the cross-region teleport.
-    let new_region = crate::world::region_of(181323, 114850);
+    let new_region = crate::world::region_of(181323, 114850, -7618);
     assert!(
         world
             .npc_regions
@@ -793,7 +793,7 @@ fn the_heart_admits_waits_and_spawns_antharas() {
             .is_some_and(|ids| ids.contains(&ANTHARAS_OID)),
         "region index moved with him"
     );
-    let old_region = crate::world::region_of(0, 0);
+    let old_region = crate::world::region_of(0, 0, 0);
     assert!(
         !world
             .npc_regions

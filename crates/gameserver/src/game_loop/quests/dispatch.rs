@@ -865,7 +865,7 @@ pub(crate) fn forget_seen_creature(world: &mut World, creature: i32) {
 }
 
 /// Java `CreatureSeeTaskManager.run` — the once-per-second sweep behind
-/// `addCreatureSeeId`. Every live watcher NPC scans the 3×3 region block
+/// `addCreatureSeeId`. Every live watcher NPC scans the 3×3×3 region block
 /// around it for creatures (players and NPCs) within its sight range — the
 /// template's aggro range, or `AltPartyRange` when the template has none
 /// (Java `initSeenCreatures`) — and fires `on_creature_see` once per newly
@@ -882,7 +882,7 @@ pub(crate) fn handle_creature_see_sweep(world: &mut World) {
     let mut watchers: Vec<(
         i32,
         i32,
-        (i32, i32),
+        crate::world::RegionKey,
         crate::model::components::space::Position,
     )> = Vec::new();
     world.objects.for_each_mut::<(
@@ -932,15 +932,9 @@ pub(crate) fn handle_creature_see_sweep(world: &mut World) {
             }
         }
         // NPCs in the surrounding block.
-        for dx in -1..=1 {
-            for dy in -1..=1 {
-                if let Some(list) = world.npc_regions.get(&(region.0 + dx, region.1 + dy)) {
-                    for &noid in list {
-                        if noid != npc_oid && in_sight(world, noid) {
-                            fresh.push(noid);
-                        }
-                    }
-                }
+        for noid in world.npcs_visible_from(region) {
+            if noid != npc_oid && in_sight(world, noid) {
+                fresh.push(noid);
             }
         }
         if world

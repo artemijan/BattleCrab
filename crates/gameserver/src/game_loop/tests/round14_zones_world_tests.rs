@@ -424,7 +424,7 @@ fn a_region_going_dark_sends_its_monsters_home() {
         .get_component_mut::<Position>(&NPC_OID)
         .unwrap()
         .x = 31000;
-    let cell = crate::world::region_of(30000, 30000);
+    let cell = crate::world::region_of(30000, 30000, 0);
     world.tick = 1000;
     world.region_activation.insert(
         cell,

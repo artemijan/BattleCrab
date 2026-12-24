@@ -8,7 +8,7 @@ use commons::network::PacketWriter;
 use super::opcodes;
 use crate::data::item_data::template::ItemTemplate;
 use crate::model::inventory::ItemInstance;
-use crate::network::enter_world::write_item_entry;
+use crate::network::enter_world::{OwnerRows, write_item_entry, write_item_row};
 
 /// `SendTradeRequest` (0x70): a trade ask shown to the target, naming the sender.
 pub fn send_trade_request(sender_object_id: i32) -> Vec<u8> {
@@ -23,13 +23,15 @@ pub const TRADE_MASK_GM: u8 = 0x10;
 
 /// `TradeStart` (0x14): open the trade window against `partner`, listing this
 /// player's tradeable items. Sent as `send_type` 1 (the partner, the relation
-/// `mask` and, unless they are a GM, their level) and then 2 (the items).
+/// `mask` and, unless they are a GM, their level) and then 2 (the items, with
+/// `owner` answering each row's available byte).
 pub fn trade_start(
     send_type: u8,
     partner_object_id: i32,
     mask: u8,
     partner_level: u8,
     items: &[(ItemInstance, &ItemTemplate)],
+    owner: &OwnerRows,
 ) -> Vec<u8> {
     let mut w = PacketWriter::new();
     w.write_u8(opcodes::TRADE_START);
@@ -37,8 +39,10 @@ pub fn trade_start(
     if send_type == 2 {
         w.write_i32(items.len() as i32);
         w.write_i32(items.len() as i32);
+        // `writeItem(Item)` → `ItemInfo(item)`: the available byte is the
+        // viewer's own `isAvailable()`.
         for (item, template) in items {
-            write_item_entry(&mut w, item, template, false);
+            write_item_row(&mut w, item, template, false, owner);
         }
     } else {
         w.write_i32(partner_object_id);

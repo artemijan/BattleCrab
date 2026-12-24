@@ -9,6 +9,8 @@
 //!   `count`, scattered in a ring around the leader.
 //! - **Minion dies** → [`on_minion_die`] schedules its return, but only if the
 //!   leader is still alive and the respawn delay resolves to something > 0.
+//!   The corpse then decays out of the world with its object kept, and
+//!   [`handle_minion_respawn`] revives that same minion.
 //! - **Leader dies** → [`on_master_die`] despawns the surviving escort, but
 //!   **only for a raid boss** (or when `ForceDeleteMinions` is set). An
 //!   ordinary leader's minions outlive it — that's Java's default and it's
@@ -16,12 +18,12 @@
 //! - **Either is attacked** → [`on_assist`] spreads aggro across the pack.
 
 use crate::game_loop;
-use crate::game_loop::helpers::is_dead;
+use crate::game_loop::helpers::{is_alike_dead, is_dead};
 use crate::game_loop::npc::ai::set_attack_intention;
 use crate::game_loop::npc::is_raid_npc;
 use crate::game_loop::npc::npc_id_of;
 use crate::game_loop::npc::npc_template;
-use crate::game_loop::space::position::maybe_position;
+use crate::game_loop::space::position::{maybe_position, region_cell_of};
 use crate::model::components::stats::Vitals;
 use crate::model::npc;
 use crate::scheduler::{ScheduledTask, ms_to_ticks};
@@ -303,27 +305,90 @@ pub(crate) fn on_minion_die(world: &mut World, minion_oid: i32) {
         return;
     }
 
+    // `_respawnTasks.add(schedule(new MinionRespawnTask(minion), …))`: the
+    // task holds this very minion, whose decay then keeps the object.
+    match world
+        .objects
+        .get_component_mut::<MinionRespawnPending>(&minion_oid)
+    {
+        Some(p) => p.0 += 1,
+        None => world
+            .objects
+            .add_components(&minion_oid, MinionRespawnPending(1)),
+    }
     world.scheduler.schedule(
         world.tick + ms_to_ticks(delay_ms).max(1),
         ScheduledTask::MinionRespawn {
             master_object_id: master_oid,
-            minion_npc_id,
+            minion_object_id: minion_oid,
         },
     );
 }
 
-/// `ScheduledTask::MinionRespawn` — one minion's return. Routed through
-/// [`spawn_minions`] so it re-counts first: if the leader died, was despawned,
-/// or the pack refilled some other way, nothing is over-spawned. A leader with
-/// a spawn-line escort tops that list up the same way.
+/// Whether a `MinionRespawnTask` holds this minion: its decay takes it out
+/// of the world and keeps the object.
+pub(crate) fn respawn_pending(world: &World, npc_oid: i32) -> bool {
+    world
+        .objects
+        .has_component::<MinionRespawnPending>(&npc_oid)
+}
+
+/// `Monster.deleteMe` → `onMinionDie(this, 0)`: the minion is let go, so no
+/// pending task brings it back. One already decayed out of the world is
+/// dropped here, as nothing else would reach it.
+pub(crate) fn cancel_respawn(world: &mut World, npc_oid: i32) {
+    if world
+        .objects
+        .remove_component::<MinionRespawnPending>(&npc_oid)
+        .is_some()
+        && region_cell_of(world, npc_oid).is_none()
+    {
+        world.objects.despawn(&npc_oid);
+    }
+}
+
+/// `MinionRespawnTask.run`: "Minion can be already spawned or deleted." Only
+/// while the leader is alive and spawned, and the minion is not, does the
+/// very same minion come back (`initializeNpc`, the object id, champion roll
+/// and enchant glow kept). A leader in a fight then puts its whole aggro list
+/// on it (`getAggroList().putAll`) and sends it after the first entry.
 ///
-/// `MinionRespawnTask.run` then has the returning minion assist its leader:
-/// a leader with hate puts its whole aggro list on the minion
-/// (`getAggroList().putAll`) and sends it after one of them.
-pub(crate) fn handle_minion_respawn(world: &mut World, master_object_id: i32, _minion_npc_id: i32) {
-    let before = live_pack(world, master_object_id);
-    let _ = spawn_minions(world, master_object_id);
-    let _ = spawn_line_minions(world, master_object_id);
+/// A task that finds the minion still spawned (its corpse has not decayed
+/// yet) does nothing, as Java's does. Java leaves a minion it cannot revive
+/// to the garbage collector; the port drops the kept entity once no task
+/// holds it any more.
+pub(crate) fn handle_minion_respawn(world: &mut World, master_object_id: i32, minion_oid: i32) {
+    let still_pending = match world
+        .objects
+        .get_component_mut::<MinionRespawnPending>(&minion_oid)
+    {
+        Some(p) if p.0 > 1 => {
+            p.0 -= 1;
+            true
+        }
+        Some(_) => {
+            world
+                .objects
+                .remove_component::<MinionRespawnPending>(&minion_oid);
+            false
+        }
+        // Deleted (`cancel_respawn`), or gone with the entity.
+        None => return,
+    };
+    if region_cell_of(world, minion_oid).is_some() {
+        return;
+    }
+    let master_ready = !is_alike_dead(world, master_object_id)
+        && region_cell_of(world, master_object_id).is_some();
+    if !master_ready {
+        if !still_pending {
+            world.objects.despawn(&minion_oid);
+        }
+        return;
+    }
+    if !revive_minion(world, master_object_id, minion_oid) {
+        return;
+    }
     let Some(master_aggro) = world
         .objects
         .get_component::<npc::AggroList>(&master_object_id)
@@ -332,15 +397,95 @@ pub(crate) fn handle_minion_respawn(world: &mut World, master_object_id: i32, _m
     else {
         return;
     };
-    for oid in live_pack(world, master_object_id) {
-        if before.contains(&oid) {
-            continue;
-        }
-        if let Some(aggro) = world.objects.get_component_mut::<npc::AggroList>(&oid) {
-            aggro.0.extend(master_aggro.iter().map(|(&k, &v)| (k, v)));
-        }
-        set_attack_intention(world, oid);
+    if let Some(aggro) = world
+        .objects
+        .get_component_mut::<npc::AggroList>(&minion_oid)
+    {
+        aggro.0.extend(master_aggro.iter().map(|(&k, &v)| (k, v)));
     }
+    set_attack_intention(world, minion_oid);
+}
+
+/// `MinionList.initializeNpc` on a kept minion, then `spawnMe` (with
+/// `Attackable.onSpawn`, `Monster.onSpawn` and `Npc.onSpawn`): effects
+/// stopped, alive at full HP/MP, the leader's heading, leader and instance,
+/// placed beside the leader at the leader's z, its spoil, seed, harvest and
+/// aggro cleared, walking, and back in the region and id indices with its
+/// `NpcInfo` sent and its spawn scripts run.
+fn revive_minion(world: &mut World, master_oid: i32, minion_oid: i32) -> bool {
+    let Some(heading) = maybe_position(world, master_oid).map(|p| p.heading) else {
+        return false;
+    };
+    let Some((x, y, z)) = minion_spot(world, master_oid) else {
+        return false;
+    };
+    let Some(npc_id) = npc_id_of(world, minion_oid) else {
+        return false;
+    };
+    crate::game_loop::skills::effects::expire_active_buffs(world, minion_oid);
+    if let Some(v) = world.objects.get_component_mut::<Vitals>(&minion_oid) {
+        v.dead = false;
+        v.cur_hp = f64::from(v.max_hp);
+        v.cur_mp = f64::from(v.max_mp);
+    }
+    if let Some(n) = world.objects.get_component_mut::<npc::Npc>(&minion_oid) {
+        n.decay_at_tick = 0;
+        // `Attackable.onSpawn`.
+        n.spoiler_object_id = 0;
+        n.sweep_items = None;
+        n.harvest_item = None;
+        n.plundered = false;
+        n.seeded = false;
+        n.seed_id = 0;
+        n.seeder_object_id = 0;
+    }
+    if let Some(a) = world
+        .objects
+        .get_component_mut::<npc::AggroList>(&minion_oid)
+    {
+        a.0.clear();
+    }
+    world
+        .objects
+        .remove_component::<crate::model::components::combat::Overhit>(&minion_oid);
+    // `setIntention(ACTIVE)` with a fresh AI, walking.
+    world
+        .objects
+        .add_components(&minion_oid, npc::NpcAi::default());
+    if let Some(sp) = world
+        .objects
+        .get_component_mut::<crate::model::components::stats::Speeds>(&minion_oid)
+    {
+        sp.running = false;
+    }
+    world
+        .objects
+        .add_components(&minion_oid, MinionOf(master_oid));
+    let instance = crate::game_loop::helpers::instance_of(world, master_oid);
+    if instance != 0 {
+        world.objects.add_components(
+            &minion_oid,
+            crate::model::components::space::InstanceId(instance),
+        );
+        world.instances.record_npc(instance, minion_oid);
+    } else {
+        world
+            .objects
+            .remove_component::<crate::model::components::space::InstanceId>(&minion_oid);
+    }
+    let region = crate::world::region_of(x, y, z);
+    world.objects.add_components(
+        &minion_oid,
+        (
+            crate::model::components::space::Position { x, y, z, heading },
+            crate::model::components::space::RegionCell(region),
+        ),
+    );
+    world.npc_regions.insert(region, minion_oid);
+    world.npcs_by_id.entry(npc_id).or_default().push(minion_oid);
+    crate::game_loop::quests::notify_spawn(world, minion_oid, npc_id);
+    crate::game_loop::npc::introduce_npc(world, minion_oid);
+    true
 }
 
 /// `NpcSpawnTemplate.spawnNpc`: when the spawned npc is a monster and its
@@ -521,6 +666,11 @@ pub struct MinionOf(pub i32);
 /// so nothing has to prune it from the death path.
 #[derive(Debug, Clone, bevy_ecs::component::Component)]
 pub struct Minions(pub Vec<i32>);
+
+/// How many `MinionRespawnTask`s hold this dead minion (Java's task keeps
+/// the `Monster` object alive past its decay).
+#[derive(Debug, Clone, Copy, bevy_ecs::component::Component)]
+pub struct MinionRespawnPending(pub u32);
 
 /// The leader's spawn-line `<minions>` (Java `NpcSpawnTemplate._minions`),
 /// kept for the respawn top-up.

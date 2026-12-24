@@ -312,11 +312,20 @@ fn open_window(world: &World, viewer: i32, partner: i32) {
                 .collect()
         })
         .unwrap_or_default();
+    // `isAvailable()` per row; the visual ids are already the viewer's.
+    let owner = crate::network::enter_world::OwnerRows {
+        unavailable: crate::game_loop::items::conditions::unavailable_items(
+            world,
+            viewer,
+            items.iter().map(|(it, _)| it),
+        ),
+        hidden_visuals: Vec::new(),
+    };
     for send_type in [1, 2] {
         send(
             world,
             viewer,
-            sp::trade_start(send_type, partner, mask, level, &items),
+            sp::trade_start(send_type, partner, mask, level, &items, &owner),
         );
     }
 }

@@ -43,7 +43,7 @@ fn arrive(world: &mut World) -> i32 {
 fn step_to(world: &mut World, player: i32, npc: i32) {
     let at = pos_of(world, npc).unwrap();
     set_position(world, player, at);
-    world.set_player_region(player, crate::world::region_of(at.0, at.1));
+    world.set_player_region(player, crate::world::region_of(at.0, at.1, at.2));
 }
 
 fn value(world: &World, npc: i32) -> i32 {

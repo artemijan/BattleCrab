@@ -88,7 +88,7 @@ pub(crate) fn spawn_all(world: &mut World) {
                     ..Default::default()
                 },
                 Position { x, y, z, heading },
-                RegionCell(region_of(x, y)),
+                RegionCell(region_of(x, y, z)),
             ),
         );
         world.shuttles.push(oid);
@@ -164,7 +164,7 @@ fn set_doors(world: &mut World, shuttle: i32, open: [bool; 2]) {
 
 fn broadcast_near(world: &World, shuttle: i32, packet: &[u8]) {
     if let Some(at) = maybe_position(world, shuttle) {
-        broadcast::broadcast_near_region(world, region_of(at.x, at.y), packet);
+        broadcast::broadcast_near_region(world, region_of(at.x, at.y, at.z), packet);
     }
 }
 
@@ -264,7 +264,7 @@ pub(crate) fn description(world: &World, shuttle: i32) -> Vec<Vec<u8>> {
 }
 
 /// The lifts a player in `region` sees.
-pub(crate) fn visible_from(world: &World, region: (i32, i32)) -> Vec<i32> {
+pub(crate) fn visible_from(world: &World, region: crate::world::RegionKey) -> Vec<i32> {
     world
         .shuttles
         .iter()

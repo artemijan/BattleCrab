@@ -417,7 +417,7 @@ pub(crate) fn flagpole(world: &World, fort_id: i32) -> Option<i32> {
         .find(|o| o.kind == FLAGPOLE && o.name.starts_with(name.as_str()))?;
     world
         .static_regions
-        .get(&crate::world::region_of(pole.x, pole.y))?
+        .get(&crate::world::region_of(pole.x, pole.y, pole.z))?
         .iter()
         .copied()
         .find(|oid| {

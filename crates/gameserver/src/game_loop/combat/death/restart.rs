@@ -790,7 +790,7 @@ pub(crate) fn teleport_player_headed(
     // Through `World`, not the component directly, so `player_regions` moves
     // with the cell (an untracked teleport would leave the player receiving
     // broadcasts for the region they left).
-    world.set_player_region(player_oid, crate::world::region_of(x, y));
+    world.set_player_region(player_oid, crate::world::region_of(x, y, z));
     // "Send teleport finished packet to player" (Java, right after `setXYZ`):
     // the client sits on the black loading screen until this arrives, then
     // loads the destination and answers with `Appearing`.

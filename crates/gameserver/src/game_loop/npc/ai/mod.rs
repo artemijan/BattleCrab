@@ -79,10 +79,10 @@ const SOCIAL_THROTTLE_TICKS: u64 = 60;
 /// checks for *objects*, not players, before deactivating. The port's
 /// neighbourhood is player-derived, which is the same intent and the same
 /// answer everywhere a player is what keeps a region interesting.
-pub(crate) fn refresh_active_regions(world: &mut World) -> HashSet<(i32, i32)> {
+pub(crate) fn refresh_active_regions(world: &mut World) -> HashSet<crate::world::RegionKey> {
     let cfg = &world.cfg.general;
     if cfg.grids_always_on {
-        return world.npc_regions.keys().copied().collect();
+        return world.npc_regions.keys().collect();
     }
     let now = world.tick;
     let turn_on = (cfg.grid_neighbor_turn_on_secs.max(0) as u64) * 10;
@@ -90,33 +90,41 @@ pub(crate) fn refresh_active_regions(world: &mut World) -> HashSet<(i32, i32)> {
 
     // Refresh: a player's own cell is awake now, its neighbours after the
     // turn-on delay. Both keep their liveness for `turn_off` past this tick.
-    let player_cells: Vec<(i32, i32)> = world.occupied_player_cells().collect();
+    let player_cells: Vec<crate::world::RegionKey> = world.occupied_player_cells().collect();
     for cell in player_cells {
+        // The 3×3×3×3 surrounding block (`WorldRegion._surroundingRegions`,
+        // ±1 on x, y and the z layer), kept inside the 16 z layers as Java's
+        // grid is.
         for dx in -1..=1 {
             for dy in -1..=1 {
-                let key = (cell.0 + dx, cell.1 + dy);
-                let own = dx == 0 && dy == 0;
-                let entry =
-                    world
-                        .region_activation
-                        .entry(key)
-                        .or_insert(crate::world::RegionActivation {
+                for dz in -1..=1 {
+                    let z = cell.2 + dz;
+                    if !(0..crate::world::REGIONS_Z).contains(&z) {
+                        continue;
+                    }
+                    let key = (cell.0 + dx, cell.1 + dy, z);
+                    let own = dx == 0 && dy == 0 && dz == 0;
+                    let entry = world.region_activation.entry(key).or_insert(
+                        crate::world::RegionActivation {
                             activate_at: now + turn_on,
                             active_until: now,
-                        });
-                // Java schedules the eight neighbours and activates the
-                // player's own cell inline, so a cell already waiting out its
-                // turn-on delay wakes the moment a player steps into it.
-                if own {
-                    entry.activate_at = entry.activate_at.min(now);
+                        },
+                    );
+                    // Java schedules the neighbours and activates the
+                    // player's own cell inline, so a cell already waiting out
+                    // its turn-on delay wakes the moment a player steps into
+                    // it.
+                    if own {
+                        entry.activate_at = entry.activate_at.min(now);
+                    }
+                    entry.active_until = now + turn_off;
                 }
-                entry.active_until = now + turn_off;
             }
         }
     }
     // Expire, so the map tracks the live set rather than every cell ever
     // visited. A cell that was awake and expires is `setActive(false)`.
-    let gone_dark: Vec<(i32, i32)> = world
+    let gone_dark: Vec<crate::world::RegionKey> = world
         .region_activation
         .iter()
         .filter(|(_, a)| a.active_until < now && a.activate_at <= a.active_until)
@@ -139,7 +147,7 @@ pub(crate) fn refresh_active_regions(world: &mut World) -> HashSet<(i32, i32)> {
 /// back on its spawn when it drifted past `MaxDriftRange`, and goes idle with
 /// its attack aborted. Without it a mob left behind kept its hate, its
 /// debuffs and its spot until a player came back.
-fn switch_ai_off(world: &mut World, cell: (i32, i32)) {
+fn switch_ai_off(world: &mut World, cell: crate::world::RegionKey) {
     let npcs: Vec<i32> = world.npc_regions.get(&cell).cloned().unwrap_or_default();
     let drift = f64::from(world.cfg.npc.max_drift_range);
     for npc_oid in npcs {
@@ -374,15 +382,15 @@ pub(crate) fn on_npc_arrived(world: &mut World, npc_oid: i32) {
 }
 
 /// `WorldRegion.areNeighborsActive()`: a region is active exactly while some
-/// player's 3×3 block covers it, which is the same test `npc_ai_tick` builds
+/// player's surrounding block covers it, which is the same test `npc_ai_tick` builds
 /// its active set from.
 pub(crate) fn region_active(world: &World, npc_oid: i32) -> bool {
     let Some(region) = region_cell_of(world, npc_oid) else {
         return false;
     };
-    // Adjacency is symmetric, so "some player's 3×3 block covers me" is the
-    // same question as "is any player inside my own 3×3 block" — one index
-    // lookup over nine cells instead of a scan of every connected client. This
+    // Adjacency is symmetric, so "some player's surrounding block covers me" is
+    // the same question as "is any player inside my own surrounding block" —
+    // one index lookup over nine columns instead of a scan of every connected client. This
     // runs per NPC arrival on the 100 ms movement tick.
     world.in_game_players_visible_from(region).next().is_some()
 }

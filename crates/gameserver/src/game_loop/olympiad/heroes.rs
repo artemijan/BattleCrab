@@ -291,9 +291,9 @@ fn fight_time(millis: i64) -> String {
 }
 
 /// Java `Hero.showHeroDiary` (`_diary?class=<classId>&page=<n>`): render the
-/// paginated notable-deeds log of the hero holding `classId`, in the clicked
-/// NPC's window.
-pub(crate) fn show_hero_diary(world: &mut World, client_id: u32, npc_oid: i32, args: &str) {
+/// paginated notable-deeds log of the hero holding `classId`. Java's
+/// `new NpcHtmlMessage()` carries no NPC object id (0).
+pub(crate) fn show_hero_diary(world: &mut World, client_id: u32, args: &str) {
     const PER_PAGE: usize = 10;
     let class_id = query_param(args, "class").unwrap_or(0);
     let page = query_param(args, "page").unwrap_or(1).max(1) as usize;
@@ -372,7 +372,7 @@ pub(crate) fn show_hero_diary(world: &mut World, client_id: u32, npc_oid: i32, a
     crate::game_loop::helpers::send_html_unvalidated(
         world,
         client_id,
-        sp::npc_html_message(npc_oid, &html),
+        sp::npc_html_message(0, &html),
     );
 }
 

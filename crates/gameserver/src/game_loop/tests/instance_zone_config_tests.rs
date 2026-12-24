@@ -31,7 +31,7 @@ fn instance_world() -> (
             duration_min: -1,
             empty_destroy_min: 5,
             enter_type: crate::data::instance_data::EnterType::Fixed,
-            enter_locations: vec![(5000, 5000, 100)],
+            enter_locations: vec![(5000, 5000, 100, 0)],
             conditions: Vec::new(),
             reenter: Vec::new(),
             reenter_type: Default::default(),

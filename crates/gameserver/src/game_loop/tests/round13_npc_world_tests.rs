@@ -12,10 +12,10 @@ const PLAYER: i32 = 2001;
 const CID: u32 = 1;
 const GUARD_ID: i32 = 43000;
 const LEADER_ID: i32 = 43001;
-const RAID_LEADER_ID: i32 = 43002;
+pub(super) const RAID_LEADER_ID: i32 = 43002;
 const MINION_ID: i32 = 43003;
 const CHEST_ID: i32 = 43004;
-const LEADER_OID: i32 = NPC_OID;
+pub(super) const LEADER_OID: i32 = NPC_OID;
 
 fn template(id: i32, type_name: &str) -> crate::data::npc_data::NpcTemplate {
     let mut t = crate::data::npc_data::default_template(id);
@@ -29,7 +29,7 @@ fn template(id: i32, type_name: &str) -> crate::data::npc_data::NpcTemplate {
 
 /// A world with a plain leader and a raid leader, each with an escort, and
 /// the runtime allocator set past the hand-placed leader.
-fn npc_world() -> (World, db::CmdRx, UnboundedReceiver<LoginLinkCommand>) {
+pub(super) fn npc_world() -> (World, db::CmdRx, UnboundedReceiver<LoginLinkCommand>) {
     let (mut world, db, l) = combat_test_world();
     world
         .data
@@ -49,12 +49,12 @@ fn npc_world() -> (World, db::CmdRx, UnboundedReceiver<LoginLinkCommand>) {
     (world, db, l)
 }
 
-fn place_leader(world: &mut World, npc_id: i32) {
+pub(super) fn place_leader(world: &mut World, npc_id: i32) {
     add_test_npc(world, LEADER_OID, npc_id, "Monster", 20, 0, 0, 0);
     minions::spawn_minions(world, LEADER_OID);
 }
 
-fn minions_of(world: &mut World, master: i32) -> Vec<i32> {
+pub(super) fn minions_of(world: &mut World, master: i32) -> Vec<i32> {
     let mut out = Vec::new();
     world
         .objects
@@ -165,6 +165,12 @@ fn a_respawned_minion_takes_up_its_leaders_fight() {
     place_leader(&mut world, RAID_LEADER_ID);
     let escort = minions_of(&mut world, LEADER_OID);
     let gone = escort[0];
+    {
+        let v = world.objects.get_component_mut::<Vitals>(&gone).unwrap();
+        v.cur_hp = 0.0;
+        v.dead = true;
+    }
+    minions::on_minion_die(&mut world, gone);
     crate::game_loop::npc::on_decay(&mut world, gone);
     world
         .objects
@@ -179,13 +185,14 @@ fn a_respawned_minion_takes_up_its_leaders_fight() {
             },
         );
 
-    minions::handle_minion_respawn(&mut world, LEADER_OID, MINION_ID);
+    minions::handle_minion_respawn(&mut world, LEADER_OID, gone);
 
+    // `MinionRespawnTask` revives the very minion that died.
     let back: Vec<i32> = minions_of(&mut world, LEADER_OID)
         .into_iter()
-        .filter(|m| !escort.contains(m))
+        .filter(|&m| m == gone)
         .collect();
-    assert_eq!(back.len(), 1, "one minion returns");
+    assert_eq!(back.len(), 1, "the same minion returns");
     assert_eq!(
         hate_on(&world, back[0], PLAYER),
         50.0,

@@ -797,7 +797,7 @@ const SCAN_PAGE_SIZE: usize = 15;
 /// Insolence stairs, Cruma floors) the NPCs of the floors above/below are
 /// horizontally on top of the GM but hundreds of z away, and it is exactly the
 /// 3D metric that keeps them (and their hundreds of rows) out of the list.
-/// The earlier port dumped every NPC of the 3×3 region block into one
+/// The earlier port dumped every NPC of the 3×3×3 region block into one
 /// unpaginated html — past `setHtml`'s 17 200-char clip, that dialog crashed
 /// the client.
 ///
@@ -1262,7 +1262,7 @@ pub(super) fn admin_unspawnall(world: &mut World) {
 
 /// The delete sweep `//unspawnall` and `//respawnall` share.
 fn despawn_all_npcs(world: &mut World) {
-    let mut all: Vec<(i32, (i32, i32))> = Vec::new();
+    let mut all: Vec<(i32, crate::world::RegionKey)> = Vec::new();
     world
         .objects
         .for_each_mut::<(&Npc, &crate::model::components::space::RegionCell)>(|(n, r)| {

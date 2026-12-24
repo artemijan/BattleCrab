@@ -394,6 +394,7 @@ mod round25_backlog_npc_ai_tests;
 mod round25_backlog_other_tests;
 mod round25_backlog_quests_tests;
 mod round25_backlog_skills_tests;
+mod round26_backlog_world_tests;
 mod round7_area_scripts_tests;
 mod rune_tests;
 mod sailren_tests;
@@ -2098,11 +2099,7 @@ fn add_test_npc(
         register_npc_vitals(world, npc_id, type_name, level, 100.0, 50.0);
     }
     let (npc, extra) = model::npc::Npc::for_test(object_id, npc_id, x, y, z, 100, 50);
-    world
-        .npc_regions
-        .entry(extra.1.0)
-        .or_default()
-        .push(object_id);
+    world.npc_regions.insert(extra.1.0, object_id);
     world.objects.spawn(object_id, (npc, extra));
     world.npcs_by_id.entry(npc_id).or_default().push(object_id);
     // Memoized combat stats, from the template registered above (the
@@ -2413,11 +2410,7 @@ fn spawn_targeted_monster(
     x: i32,
 ) {
     let (npc, extra) = model::npc::Npc::for_test(npc_oid, 40001, x, 0, 0, 5000, 30);
-    world
-        .npc_regions
-        .entry(extra.1.0)
-        .or_default()
-        .push(npc_oid);
+    world.npc_regions.insert(extra.1.0, npc_oid);
     world.objects.spawn(npc_oid, (npc, extra));
     let cs = game_loop::npc::npc_combat_stats(
         world.data.npc_data.get(40001).unwrap(),
@@ -4173,6 +4166,6 @@ fn hit(world: &mut World, player: i32, npc: i32) {
 /// The player steps to `spot`, as a walk would end.
 fn step(world: &mut World, player: i32, spot: (i32, i32, i32)) {
     set_position(world, player, spot);
-    world.set_player_region(player, crate::world::region_of(spot.0, spot.1));
+    world.set_player_region(player, crate::world::region_of(spot.0, spot.1, spot.2));
     game_loop::space::zones::revalidate_zone(world, player, true);
 }

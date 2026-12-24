@@ -382,11 +382,7 @@ mod hate_effects {
         let wiped_at_level = |world: &mut World, oid_offset: i32, npc_id: i32| -> bool {
             let npc_oid = NPC_OID + 30 + oid_offset;
             let (npc, extra) = Npc::for_test(npc_oid, npc_id, 0, 0, 0, 1_000_000, 30);
-            world
-                .npc_regions
-                .entry(extra.1.0)
-                .or_default()
-                .push(npc_oid);
+            world.npc_regions.insert(extra.1.0, npc_oid);
             world.objects.spawn(npc_oid, (npc, extra));
             add_hate(world, npc_oid, 3001, 50.0, 50.0);
             // The effect's own roll (a hate effect rolls no magic crit).

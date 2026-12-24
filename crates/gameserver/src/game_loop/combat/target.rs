@@ -1208,16 +1208,20 @@ pub(crate) fn drop_target_notify(world: &mut World, holder_object_id: i32) {
     broadcast::broadcast_to_others(world, holder_object_id, &pkt);
 }
 
-/// Every player holding `object_id` as their target.
+/// Every player holding `object_id` as their target. A ground item held as
+/// the target sits in `ItemTargetRef` instead, and counts the same (Java's
+/// `getTarget() == object`).
 pub(crate) fn players_targeting(world: &mut World, object_id: i32) -> Vec<i32> {
     let mut holders: Vec<i32> = Vec::new();
-    world
-        .objects
-        .for_each_mut::<(&model::Player, &components::combat::TargetRef)>(|(p, t)| {
-            if t.0 == Some(object_id) {
-                holders.push(p.object_id);
-            }
-        });
+    world.objects.for_each_mut::<(
+        &model::Player,
+        Option<&components::combat::TargetRef>,
+        Option<&components::combat::ItemTargetRef>,
+    )>(|(p, t, item)| {
+        if t.is_some_and(|t| t.0 == Some(object_id)) || item.is_some_and(|i| i.0 == object_id) {
+            holders.push(p.object_id);
+        }
+    });
     holders
 }
 
@@ -1232,14 +1236,8 @@ pub(crate) fn players_targeting(world: &mut World, object_id: i32) -> Vec<i32> {
 /// ([`npc::despawn_npc`]), NPC teleports ([`npc::relocate_npc`])
 /// and `//invis`.
 pub(crate) fn release_target_holders(world: &mut World, object_id: i32) -> Vec<i32> {
-    let mut holders: Vec<i32> = Vec::new();
-    world
-        .objects
-        .for_each_mut::<(&model::Player, &components::combat::TargetRef)>(|(p, t)| {
-            if t.0 == Some(object_id) && p.object_id != object_id {
-                holders.push(p.object_id);
-            }
-        });
+    let mut holders = players_targeting(world, object_id);
+    holders.retain(|&h| h != object_id);
     for &holder_oid in &holders {
         drop_target_notify(world, holder_oid);
     }
