@@ -127,7 +127,8 @@ pub use effect::{
     ex_br_broadcast_event_state, ex_change_client_effect_info, ex_pvp_match_cc_my_record,
     ex_pvp_match_cc_record, ex_pvp_match_cc_retire, ex_pvp_match_record, ex_pvp_match_user_die,
     ex_red_sky, ex_show_screen_message, ex_show_screen_message_npc_string,
-    ex_show_screen_message_npc_string_effect, magic_skill_use_raw, sun_rise, sun_set,
+    ex_show_screen_message_npc_string_effect, ex_show_screen_message_styled, magic_skill_use_raw,
+    sun_rise, sun_set,
 };
 pub use enchant::{
     choose_inventory_item, enchant_result, ex_put_enchant_scroll_item_result,

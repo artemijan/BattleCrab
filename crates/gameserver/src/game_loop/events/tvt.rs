@@ -283,7 +283,7 @@ pub(crate) fn start_fight(world: &mut World) {
     };
     instances::open_close_door(world, instance_id, BLUE_DOOR_ID, true);
     instances::open_close_door(world, instance_id, RED_DOOR_ID, true);
-    broadcast_screen(world, instance_id, "The fight has began!", 5);
+    broadcast_screen(world, instance_id, "The fight has began!", 5, true);
     world.events.tvt.phase = TvtPhase::Fighting;
     world.scheduler.schedule(
         world.tick + FIGHT_TIME_MIN * 60 * TICKS_PER_SECOND,
@@ -316,7 +316,7 @@ pub(crate) fn countdown(world: &mut World, seconds: i32, seq: u64) {
     let Some(instance_id) = world.events.tvt.world_id else {
         return;
     };
-    broadcast_screen(world, instance_id, &seconds.to_string(), 4);
+    broadcast_screen(world, instance_id, &seconds.to_string(), 4, false);
 }
 
 /// Java `TvT.onEvent("EndFight")`: the fight is over — close the doors, freeze +
@@ -351,13 +351,13 @@ pub(crate) fn end_fight(world: &mut World) {
     // Resolve the winner.
     let (blue, red) = (world.events.tvt.blue_score, world.events.tvt.red_score);
     if blue > red {
-        broadcast_screen(world, instance_id, "Team Blue won the event!", 7);
+        broadcast_screen(world, instance_id, "Team Blue won the event!", 7, true);
         reward_team(world, TEAM_BLUE);
     } else if red > blue {
-        broadcast_screen(world, instance_id, "Team Red won the event!", 7);
+        broadcast_screen(world, instance_id, "Team Red won the event!", 7, true);
         reward_team(world, TEAM_RED);
     } else {
-        broadcast_screen(world, instance_id, "The event ended with a tie!", 7);
+        broadcast_screen(world, instance_id, "The event ended with a tie!", 7, true);
         for player in world.events.tvt.player_list.clone() {
             broadcast_social(world, player, SOCIAL_TIE);
         }
@@ -516,7 +516,7 @@ fn broadcast_score_message(world: &World, instance_id: i32) {
         "Blue: {} - Red: {}",
         world.events.tvt.blue_score, world.events.tvt.red_score
     );
-    let pkt = sp::ex_show_screen_message(&text, BOTTOM_RIGHT, 15_000);
+    let pkt = sp::ex_show_screen_message_styled(&text, BOTTOM_RIGHT, 15_000, 0, true, false);
     instances::broadcast_to_instance(world, instance_id, &pkt);
 }
 
@@ -557,7 +557,7 @@ fn manage_forfeit(world: &mut World) {
         return;
     }
     if let Some(instance_id) = world.events.tvt.world_id {
-        broadcast_screen(world, instance_id, "Enemy team forfeit!", 7);
+        broadcast_screen(world, instance_id, "Enemy team forfeit!", 7, true);
     }
     world.scheduler.schedule(
         world.tick + FORFEIT_DELAY_SECS * TICKS_PER_SECOND,
@@ -744,6 +744,7 @@ pub(crate) fn inactivity_tick(world: &mut World, player: i32, warning: bool, seq
             instance_id,
             &format!("Player {name} was kicked for been inactive!"),
             7,
+            true,
         );
     }
 }
@@ -753,7 +754,7 @@ fn send_screen(world: &World, player: i32, text: &str, secs: i32) {
     helpers::send_to_player(
         world,
         player,
-        sp::ex_show_screen_message(text, TOP_CENTER, secs * 1000),
+        sp::ex_show_screen_message_styled(text, TOP_CENTER, secs * 1000, 0, true, false),
     );
 }
 
@@ -1169,9 +1170,11 @@ fn broadcast_scoreboard(world: &mut World, instance_id: i32, state: i32) {
     instances::broadcast_to_instance(world, instance_id, &pkt);
 }
 
-/// Broadcast a top-center screen banner to the arena for `secs` seconds.
-fn broadcast_screen(world: &World, instance_id: i32, text: &str, secs: i32) {
-    let pkt = sp::ex_show_screen_message(text, TOP_CENTER, secs * 1000);
+/// Broadcast a top-center screen banner to the arena for `secs` seconds —
+/// Java `broadcastScreenMessage` (`effect` false) or
+/// `broadcastScreenMessageWithEffect` (true); both fade.
+fn broadcast_screen(world: &World, instance_id: i32, text: &str, secs: i32, effect: bool) {
+    let pkt = sp::ex_show_screen_message_styled(text, TOP_CENTER, secs * 1000, 0, true, effect);
     instances::broadcast_to_instance(world, instance_id, &pkt);
 }
 

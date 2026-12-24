@@ -1261,9 +1261,6 @@ pub(crate) fn handle_quest_timer(
     script.on_timer(&mut ctx, name);
 }
 
-/// `RequestQuestAbort` (0x63): the quest UI's Abandon button —
-/// `qs.exitQuest(true)` + `QuestList`, no sound, then the script's
-/// `onQuestAborted`.
 /// `RequestQuestList` (0x62, G33): the client opened its quest journal — resend
 /// the `QuestList` (Java `player.sendPacket(new QuestList(player))`). Empty body.
 pub(crate) fn handle_request_quest_list(world: &World, client_id: u32) {
@@ -1277,6 +1274,10 @@ pub(crate) fn handle_request_quest_list(world: &World, client_id: u32) {
     helpers::send_to_client(world, client_id, pkt);
 }
 
+/// `RequestQuestAbort` (0x63): the quest UI's Abandon button. For any quest
+/// state the player holds: `exitQuest(QuestType.REPEATABLE)` (a no-op unless
+/// the quest is started — it then forgets it and sends a `QuestList`), a
+/// second `QuestList`, then the script's `onQuestAborted`. No sound.
 pub(crate) fn handle_request_quest_abort(world: &mut World, client_id: u32, body: &[u8]) {
     let Some(pkt) = crate::network::client_packets::quests::RequestQuestAbort::read(body) else {
         return;
@@ -1289,8 +1290,9 @@ pub(crate) fn handle_request_quest_abort(world: &mut World, client_id: u32, body
         return;
     };
     let mut ctx = QuestCtx::new(world, client_id, player, 0, script.clone());
-    if ctx.is_started() {
-        ctx.exit_quest(true, false);
+    if ctx.has_qs() {
+        ctx.exit_quest_type(super::QuestType::Repeatable, false);
+        ctx.send_quest_list();
         script.on_quest_aborted(&mut ctx);
     }
 }

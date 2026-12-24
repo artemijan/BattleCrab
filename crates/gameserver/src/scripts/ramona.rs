@@ -240,9 +240,8 @@ fn appear(ctx: &mut QuestCtx) {
             ctx.add_timer(generator, ms as u64, 0, 0);
         }
     } else {
-        for player in raid(ctx.world) {
-            ctx.play_movie(player, TRANSFORMATIONS[form - 1]);
-        }
+        let players = raid(ctx.world);
+        ctx.play_movie_group(&players, TRANSFORMATIONS[form - 1]);
         ctx.add_timer(ESCORT_COMES, 5000, 0, 0);
     }
     let (npc_id, share) = FORMS[form];

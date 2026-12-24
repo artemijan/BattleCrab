@@ -1,11 +1,27 @@
 //! NPC chat-say broadcasts (moved from helpers).
 
+use crate::game_loop::helpers::instance_of;
 use crate::game_loop::net::broadcast;
-use crate::model::npc::Npc;
+use crate::game_loop::space::position::region_cell_of;
 use crate::world::World;
 
-/// `npc.broadcastPacket(new NpcSay(npc, NPC_GENERAL, npcStringId))` — an NPC
-/// says a line to everyone nearby.
+/// `ChatType.NPC_GENERAL`'s client id.
+const NPC_GENERAL: i32 = 22;
+
+/// `Npc.broadcastSay(NPC_GENERAL, npcStringId, …)` reaches only the known
+/// players within this many units (`Broadcast.toKnownPlayersInRadius(this,
+/// npcSay, 1250)`); every other chat type goes to all known players.
+const NPC_GENERAL_SAY_RADIUS: f64 = 1250.0;
+
+/// `NpcSay(Npc, …)`'s npc id: the template's **display** id, which is what the
+/// client names the speaker by (`npc.getTemplate().getDisplayId()`). `None`
+/// once the NPC is gone.
+pub(crate) fn display_id(world: &World, npc_oid: i32) -> Option<i32> {
+    crate::game_loop::npc::npc_template(world, npc_oid).map(|t| t.display_id)
+}
+
+/// `npc.broadcastSay(NPC_GENERAL, npcStringId)` — an NPC says a line to the
+/// players around it.
 ///
 /// Lifted out of `QuestCtx` so a **boss script** can use it: the body only ever
 /// needed the world and the speaker, and the quest coupling was incidental.
@@ -17,16 +33,12 @@ pub(crate) fn npc_say(world: &World, npc_oid: i32, npc_string_id: i32) {
 /// `npc.broadcastSay(chatType, npcStringId)` — [`npc_say`] in another
 /// `ChatType` (`NPC_SHOUT` 23, `WHISPER` 2, …).
 pub(crate) fn npc_say_typed(world: &World, npc_oid: i32, chat_type: i32, npc_string_id: i32) {
-    let Some(npc) = world.objects.get_component::<Npc>(&npc_oid) else {
+    let Some(npc_id) = display_id(world, npc_oid) else {
         return;
     };
-    let pkt = crate::network::server_packets::npc_say_typed(
-        npc_oid,
-        npc.npc_id,
-        chat_type,
-        npc_string_id,
-    );
-    broadcast::broadcast_from(world, npc_oid, &pkt);
+    let pkt =
+        crate::network::server_packets::npc_say_typed(npc_oid, npc_id, chat_type, npc_string_id);
+    broadcast_say(world, npc_oid, chat_type, &pkt);
 }
 
 /// [`npc_say`] with the line's single `$s1` substitution — Java
@@ -36,23 +48,47 @@ pub(crate) fn npc_say_typed(world: &World, npc_oid: i32, chat_type: i32, npc_str
 /// different opcode payload, and a client fed an empty parameter draws the
 /// placeholder rather than the line.
 pub(crate) fn npc_say_param(world: &World, npc_oid: i32, npc_string_id: i32, param: Option<&str>) {
-    let Some(npc) = world.objects.get_component::<Npc>(&npc_oid) else {
+    let Some(npc_id) = display_id(world, npc_oid) else {
         return;
     };
     let pkt = match param {
-        Some(p) => {
-            crate::network::server_packets::npc_say_param(npc_oid, npc.npc_id, npc_string_id, p)
-        }
-        None => crate::network::server_packets::npc_say(npc_oid, npc.npc_id, npc_string_id),
+        Some(p) => crate::network::server_packets::npc_say_param(npc_oid, npc_id, npc_string_id, p),
+        None => crate::network::server_packets::npc_say(npc_oid, npc_id, npc_string_id),
     };
+    broadcast_say(world, npc_oid, NPC_GENERAL, &pkt);
+}
+
+/// `npc.broadcastSay(NPC_GENERAL, text)` — a literal-text chat bubble. This
+/// overload is `Broadcast.toKnownPlayers`: no 1250 radius.
+pub(crate) fn npc_say_text(world: &World, npc_oid: i32, text: &str) {
+    let Some(npc_id) = display_id(world, npc_oid) else {
+        return;
+    };
+    let pkt = crate::network::server_packets::npc_say_text(npc_oid, npc_id, text);
     broadcast::broadcast_from(world, npc_oid, &pkt);
 }
 
-/// `npc.broadcastSay(NPC_GENERAL, text)` — a literal-text chat bubble.
-pub(crate) fn npc_say_text(world: &World, npc_oid: i32, text: &str) {
-    let Some(npc) = world.objects.get_component::<Npc>(&npc_oid) else {
+/// The delivery half of `Npc.broadcastSay(chatType, npcStringId, params…)`:
+/// `NPC_GENERAL` goes to the known players within 1250 (3D, same instance —
+/// `World.forEachVisibleObjectInRange`), any other type to every known player.
+pub(crate) fn broadcast_say(world: &World, npc_oid: i32, chat_type: i32, packet: &[u8]) {
+    if chat_type != NPC_GENERAL {
+        broadcast::broadcast_from(world, npc_oid, packet);
+        return;
+    }
+    let Some(region) = region_cell_of(world, npc_oid) else {
         return;
     };
-    let pkt = crate::network::server_packets::npc_say_text(npc_oid, npc.npc_id, text);
-    broadcast::broadcast_from(world, npc_oid, &pkt);
+    let instance = instance_of(world, npc_oid);
+    let shared = bytes::Bytes::copy_from_slice(packet);
+    for player in world.players_visible_from(region) {
+        if instance_of(world, player) != instance
+            || !crate::geo::distance::within_3d(world, npc_oid, player, NPC_GENERAL_SAY_RADIUS)
+        {
+            continue;
+        }
+        if let Some(cs) = world.clients.session_of_player(player) {
+            cs.send(shared.clone());
+        }
+    }
 }

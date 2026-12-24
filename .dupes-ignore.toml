@@ -3025,3 +3025,11 @@ reason = "Three one-line setters on unrelated state (a cast's potion flag, a lob
 [[ignore]]
 fingerprint = "86874c333ed410db"
 reason = "AdminExpSp's add and remove commands: Java's two mirror branches, one calling addExpAndSp and one removeExpAndSp"
+
+[[ignore]]
+fingerprint = "5fcd9ed032667df9"
+reason = "packet writers with the same field layout; each is its own packet"
+
+[[ignore]]
+fingerprint = "286f37791fcd372e"
+reason = "packet writers with the same field layout; each is its own packet"

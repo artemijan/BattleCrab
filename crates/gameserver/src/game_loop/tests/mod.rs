@@ -308,6 +308,7 @@ mod round13_skill_objects_tests;
 mod round13_skill_tree_item_data_tests;
 mod round13_stat_registry_tests;
 mod round13_utility_effect_tests;
+mod round14_npc_dialogs_messages_tests;
 mod round7_area_scripts_tests;
 mod rune_tests;
 mod sailren_tests;

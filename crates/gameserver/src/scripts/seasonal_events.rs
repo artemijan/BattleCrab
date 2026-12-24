@@ -828,7 +828,8 @@ impl QuestScript for HappyHours {
                 inventory::send_inventory_update(ctx.world, player, changes);
             }
             let text = "You obtained 20 Sibi's coins.";
-            let packet = server_packets::ex_show_screen_message(text, 2, 7000);
+            let packet =
+                server_packets::ex_show_screen_message_styled(text, 2, 7000, 0, true, true);
             send_to_player(ctx.world, player, packet);
             send_sm_to_player(
                 ctx.world,

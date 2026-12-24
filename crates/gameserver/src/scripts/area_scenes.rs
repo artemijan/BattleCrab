@@ -288,9 +288,8 @@ impl QuestScript for LindviorScene {
                 ctx.npc_say_typed(who, NPC_SHOUT, line);
             }
         } else if let Some(&camera) = ctx.world.npcs_with_id(CAMERA).first() {
-            for player in ctx.visible_players(camera, 4000) {
-                ctx.play_movie(player, SC_LINDVIOR);
-            }
+            let players = ctx.visible_players(camera, 4000);
+            ctx.play_movie_group(&players, SC_LINDVIOR);
         }
     }
 }

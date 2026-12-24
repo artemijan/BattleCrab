@@ -505,9 +505,8 @@ pub(crate) fn on_enter_dock(world: &mut World, dock: usize, ship_oid: i32) {
             ScheduledTask::AirShipDepart { dock, seq },
         );
     } else {
-        for rider in riders {
-            crate::game_loop::admin::effects::play_movie(world, rider, def.movie);
-        }
+        // `playMovie(_dockedShip.getPassengers(), _movie)`: one shared movie.
+        crate::game_loop::admin::effects::play_movie_group(world, &riders, def.movie);
         world.scheduler.schedule(
             world.tick + ms_to_ticks(1000u64),
             ScheduledTask::AirShipDockDecay { dock },
