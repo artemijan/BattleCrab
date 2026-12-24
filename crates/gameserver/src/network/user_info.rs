@@ -102,6 +102,30 @@ pub fn movement_kind(in_water: bool, transform_flying: bool) -> u8 {
     }
 }
 
+/// `new UserInfo(player, false)` + `addComponentType(APPAREANCE)`: the
+/// header (init size 5 + the block) and the appearance block alone, as
+/// `broadcastUserInfo(UserInfoType.APPAREANCE)` sends it.
+pub fn user_info_appearance(v: &crate::model::PlayerView) -> Vec<u8> {
+    let mut w = PacketWriter::with_capacity(32);
+    w.write_u8(OPCODE_USER_INFO);
+    w.write_i32(v.p.object_id);
+    w.write_i32(5 + UserInfoType::Appearance.block_length());
+    w.write_i16(24);
+    w.write_bytes(&build_mask::<3>([UserInfoType::Appearance.mask()]));
+    write_appearance(&mut w, v);
+    w.into_bytes()
+}
+
+/// The APPAREANCE (sic) block.
+fn write_appearance(w: &mut PacketWriter, v: &crate::model::PlayerView) {
+    w.write_i16(UserInfoType::Appearance.block_length() as i16);
+    let (hair, hair_color, face) = visual_appearance(v);
+    w.write_i32(hair);
+    w.write_i32(hair_color);
+    w.write_i32(face);
+    w.write_u8(hair_accessory_enabled(v) as u8);
+}
+
 pub fn user_info(
     v: &crate::model::PlayerView,
     data: &GameData,
@@ -214,12 +238,7 @@ pub fn user_info(
     );
 
     // APPAREANCE (sic)
-    w.write_i16(UserInfoType::Appearance.block_length() as i16);
-    let (hair, hair_color, face) = visual_appearance(v);
-    w.write_i32(hair);
-    w.write_i32(hair_color);
-    w.write_i32(face);
-    w.write_u8(hair_accessory_enabled(v) as u8);
+    write_appearance(&mut w, v);
 
     // STATUS
     w.write_i16(UserInfoType::Status.block_length() as i16);
@@ -241,13 +260,11 @@ pub fn user_info(
 
     // STATS — the finalized combat stats.
     //
-    // The leading short is Java's `getActiveWeaponItem() != null ? 40 : 20`:
-    // the character's physical attack range, which the client uses to decide
-    // how close to walk before swinging. It was hard-coded to the **unarmed**
-    // 20, so an armed player reported the shorter reach.
+    // The leading short is Java's `getActiveWeaponItem() != null ? 40 : 20`.
+    // A player bare-handed still has their fist template
+    // (`findFistsWeaponItem`, set at restore), so it is always 40.
     w.write_i16(UserInfoType::Stats.block_length() as i16);
-    let armed = inventory.paperdoll_item_id(PaperdollSlot::RHand) != 0;
-    w.write_i16(if armed { 40 } else { 20 });
+    w.write_i16(40);
     w.write_i32(combat.p_atk as i32);
     w.write_i32(combat.p_atk_spd);
     w.write_i32(combat.p_def as i32);

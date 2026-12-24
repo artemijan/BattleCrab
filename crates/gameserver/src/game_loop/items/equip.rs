@@ -596,8 +596,47 @@ pub(crate) fn reload_equipped_items(world: &mut World, client_id: u32, object_id
     {
         p.charged_shots = 0;
     }
+    reload_ammunition(world, object_id);
     refresh_equip_state(world, client_id, object_id);
     refresh_after_paperdoll_change(world, object_id);
+}
+
+/// `BowCrossRodListener` under `reloadEquippedItems`: a worn bow or crossbow
+/// lets go of its left hand and loads the first arrows or bolts of its grade
+/// again (`findArrowForBow` / `findBoltForCrossBow`).
+///
+/// J, fixed: for a fishing rod Java's unequip half empties the left hand and
+/// its equip half puts nothing back, so a subclass switch takes the lure off;
+/// the reload keeps it. The bracelet, brooch and agathion-bracelet listeners
+/// return at once while `isChangingClass()` (`_subclassLock`, held by
+/// `setActiveClass` around this reload), so they do nothing here.
+fn reload_ammunition(world: &mut World, object_id: i32) {
+    use crate::data::item_data::kinds::{EtcItemType, WeaponType};
+    use crate::model::inventory::PaperdollSlot;
+
+    let Some((rhand, lhand)) = world
+        .objects
+        .get_component::<Inventory>(&object_id)
+        .map(|inv| {
+            (
+                inv.paperdoll_item_id(PaperdollSlot::RHand),
+                inv.paperdoll_object_id(PaperdollSlot::LHand),
+            )
+        })
+    else {
+        return;
+    };
+    let kind = match world.data.item_data.weapon_type(rhand) {
+        WeaponType::Bow => EtcItemType::Arrow,
+        WeaponType::Crossbow | WeaponType::TwoHandCrossbow => EtcItemType::Bolt,
+        _ => return,
+    };
+    if lhand != 0
+        && let Some(inv) = world.objects.get_component_mut::<Inventory>(&object_id)
+    {
+        inv.unequip_item(lhand);
+    }
+    crate::game_loop::combat::ranged::equip_ammunition(world, object_id, kind);
 }
 
 /// `!item.getCrystalType().isGreater(player.getExpertiseLevel())`.

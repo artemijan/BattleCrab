@@ -674,7 +674,14 @@ pub(crate) fn notify_buff_in_use(
         return;
     }
     let sm = if in_use {
-        if skill.is_aura() || !displayed {
+        // `!_hideStartMessage`: a buff restored at login stays quiet when it
+        // comes back into use too.
+        let hidden = world
+            .objects
+            .get_component::<crate::model::components::skills::Buffs>(&object_id)
+            .and_then(|b| b.0.iter().find(|b| b.skill_id == skill_id))
+            .is_some_and(|b| b.hide_start_message);
+        if skill.is_aura() || !displayed || hidden {
             return;
         }
         sm_ids::S1_S_EFFECT_CAN_BE_FELT

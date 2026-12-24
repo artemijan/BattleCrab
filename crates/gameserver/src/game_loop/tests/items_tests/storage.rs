@@ -302,6 +302,8 @@ fn freight_send_delivers_to_an_offline_character() {
             .any(|p| p[0] == server_packets::opcodes::PACKAGE_SENDABLE_LIST),
         "the sendable-item window opens"
     );
+    // The DB answers the window's read of the offline recipient's freight.
+    crate::game_loop::commerce::warehouse::on_freight_preview(&mut world, 1, 9902, Vec::new());
 
     // Send 4 crystals: they leave the inventory, the 1000-adena slot fee is
     // charged, and the delivery is written to the offline recipient's rows.

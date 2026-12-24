@@ -2065,6 +2065,15 @@ pub struct FreightPreview {
     pub item_ids: Vec<i32>,
 }
 
+/// A `RequestPackageSend` to an offline recipient that arrived before their
+/// [`FreightPreview`]: held, with the packet body, until the preview lands
+/// and the send runs again with Java's up-front capacity check.
+#[derive(Debug, Clone, Default, bevy_ecs::component::Component)]
+pub struct PendingFreightSend {
+    pub recipient: i32,
+    pub body: Vec<u8>,
+}
+
 /// The character's freight (Java `PlayerFreight` / `ItemLocation.FREIGHT`) —
 /// the account-package warehouse other characters send items *to*. Like
 /// [`Warehouse`] it's a flat, per-owner container persisted in the player's

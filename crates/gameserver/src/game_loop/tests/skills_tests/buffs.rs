@@ -95,6 +95,7 @@ fn learn_and_cast_buff_skill_applies_and_expires() {
         abnormal_type: "PD_UP".into(),
         activate_rate: -1,
         lvl_bonus_rate: 0,
+        magic_critical_rate: 0.0,
         over_hit: false,
         soul_max_consume_count: 0,
         is_triggered_skill: false,

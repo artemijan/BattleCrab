@@ -9,7 +9,7 @@ use std::collections::HashMap;
 use std::sync::OnceLock;
 
 use quick_xml::events::Event;
-use tracing::info;
+use tracing::{info, warn};
 
 pub const NPCS_DIR: &str = "data/stats/npcs";
 
@@ -497,15 +497,35 @@ impl NpcData {
     /// an id wins. `parse_file` inserts into the same map, which reproduces
     /// that.
     pub fn load_from_with(file_path: &str, custom: bool) -> Self {
+        Self::load_checked(file_path, custom, None)
+    }
+
+    /// [`Self::load_from_with`] against the loaded skills, as Java's parse
+    /// does: a `<skillList>` row whose skill SkillData lacks is skipped (with
+    /// Java's log line), so a repeated id whose later level is missing keeps
+    /// the earlier one.
+    pub fn load_with_skills(
+        file_path: &str,
+        custom: bool,
+        skills: &crate::data::SkillData,
+    ) -> Self {
+        Self::load_checked(file_path, custom, Some(skills))
+    }
+
+    fn load_checked(
+        file_path: &str,
+        custom: bool,
+        skills: Option<&crate::data::SkillData>,
+    ) -> Self {
         let mut by_id = HashMap::new();
         let dir = format!("{file_path}{NPCS_DIR}");
         {
             for path in xml::xml_files_in(&dir) {
-                parse_file(&path, &mut by_id);
+                parse_file(&path, &mut by_id, skills);
             }
             if custom {
                 for path in xml::xml_files_in(format!("{dir}/custom")) {
-                    parse_file(&path, &mut by_id);
+                    parse_file(&path, &mut by_id, skills);
                 }
             }
         }
@@ -746,7 +766,11 @@ pub fn default_template(id: i32) -> NpcTemplate {
     }
 }
 
-fn parse_file(path: &std::path::Path, out: &mut HashMap<i32, NpcTemplate>) {
+fn parse_file(
+    path: &std::path::Path,
+    out: &mut HashMap<i32, NpcTemplate>,
+    skills: Option<&crate::data::SkillData>,
+) {
     let Ok(content) = std::fs::read_to_string(path) else {
         return;
     };
@@ -870,6 +894,14 @@ fn parse_file(path: &std::path::Path, out: &mut HashMap<i32, NpcTemplate>) {
             "skill" if in_skill_list => {
                 if let (Some(t), Some(id)) = (cur.as_mut(), attr_i32(&e, "id")) {
                     let level = attr_i32(&e, "level").unwrap_or(1);
+                    if skills.is_some_and(|sd| sd.get(id, level).is_none()) {
+                        warn!(
+                            "[{}] skill not found. NPC ID: {} Skill ID: {id} Skill Level: {level}",
+                            path.file_name().and_then(|n| n.to_str()).unwrap_or(""),
+                            t.id
+                        );
+                        continue;
+                    }
                     match t.skill_list.iter_mut().find(|(known, _)| *known == id) {
                         Some(entry) => entry.1 = level,
                         None => t.skill_list.push((id, level)),

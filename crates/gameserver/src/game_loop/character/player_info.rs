@@ -230,6 +230,23 @@ pub(crate) fn broadcast_user_info(world: &mut World, object_id: i32) {
     ) {
         crate::game_loop::servitor::recompute_servitors(world, object_id);
     }
+    schedule_char_info(world, object_id);
+}
+
+/// `Player.broadcastUserInfo(UserInfoType.APPAREANCE)`: the masked
+/// `UserInfo` carrying the appearance block alone to self, and the coalesced
+/// `CharInfo` to onlookers.
+pub(crate) fn broadcast_user_info_appearance(world: &mut World, object_id: i32) {
+    let Some(v) = crate::model::PlayerView::of_world(world, object_id) else {
+        return;
+    };
+    let pkt = crate::network::user_info::user_info_appearance(&v);
+    send_to_player(world, object_id, pkt);
+    schedule_char_info(world, object_id);
+}
+
+/// `Player.broadcastCharInfo`.
+fn schedule_char_info(world: &mut World, object_id: i32) {
     // `if (_broadcastCharInfoTask == null) { schedule(100ms) }`.
     let pending = world
         .objects

@@ -65,6 +65,11 @@ pub struct ActiveBuff {
     /// but it adds no stats and shows no icon, and it comes back in use once
     /// nothing in use holds its abnormal type (`updateEffectList`'s unhide).
     pub in_use: bool,
+    /// Java `BuffInfo._hideStartMessage`: true for a buff restored at login
+    /// (`applyEffects(…, instant = false, abnormalTime)`), whose "S1's effect
+    /// can be felt." is held back when it lands and when `setInUse(true)`
+    /// brings it back after an herb or an irreplaceable buff hid it.
+    pub hide_start_message: bool,
     /// Java `Skill.getSubLevel()` of the skill that landed it — the enchant
     /// route step `AbnormalStatusUpdate` and the target window show.
     pub sub_level: i32,
@@ -138,6 +143,7 @@ impl ActiveBuff {
             abnormal_visuals: Vec::new(),
             effector_oid: 0,
             in_use: true,
+            hide_start_message: false,
             sub_level: 0,
             aura: false,
             effects,

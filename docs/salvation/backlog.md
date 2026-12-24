@@ -16,20 +16,12 @@ need an audit first. V items come first in each group.
 
 ## Items
 
-- [ ] **M** ItemAppearance: an expired look sends the whole UserInfo instead of Java's `UserInfo(APPEARANCE)` component update (the port has no masked UserInfo writer) — round12-item-conditions-timers §3.3, round23-backlog-items-data §12
-- [ ] **M** Inventory.reloadEquippedItems on a subclass switch: the bracelet (talisman slots) and bow/crossbow/rod listeners are not re-notified (item skills, options, ensoul, shots, armor sets and slot refresh are) — round12-items-a §1.4, round23-backlog-items-data §15
-- [ ] **M** Freight to an offline recipient: a send made before the recipient's freight preview (`LoadFreightPreview`) has arrived still falls back to the after-the-fact refusal (items and fee move, then come back); Java checks the capacity before anything moves — round23-backlog-items-data §1
-- [ ] **M** Escape scrolls 37033 (Wall of Argos, skill 9983) and 37038 (Plains of the Lizardmen, skill 9979) are inert: their skills have no effect in the datapack (same in Java) — round23 Ketra scroll fix
-- [ ] **M** ItemSkills scrolls with no `default_action` (37025–37032, 37034, 37112–37127, 39574–39587) may spend two scrolls per use: the cast takes one as a reagent at cast start and `checkConsume` destroys another (Java does the same; needs confirming) — round23 Ketra scroll fix
 
 ## Skills/effects
 
-- [ ] **M** Magic crit on a non-magic skill with a magic damage effect: Java's calcCrit uses the physical skill-crit formula there; the port spends the roll but never crits — round23-backlog-skills §1
-- [ ] **M** Not compared: the community-board delevel (HomeBoard) calling checkPlayerSkills — round23-backlog-skills §2
 - [ ] **M** ChangeBody and Transformation on NPCs: only players have a transform state in the port — round8-effects-control §Not reached, round23-backlog-skills §8, §36
 - [ ] **M** The same skill from two casters: the buff list is keyed by skill id — round8-templates §Not reached, round23-backlog-skills §15
-- [ ] **M** BuffInfo.setInUse(true): a buff restored at login and later un-parked should not say "felt" (hideStartMessage); ActiveBuff does not keep that flag — round9-skill-runtime §4.4, round23-backlog-skills §17
-- [ ] **M** Not audited: findFistsWeaponItem (unarmed template: atk speed 325, range 40, random damage) — round10-player-a §Not reached, round23-backlog-skills §24
+- [ ] **M** findFistsWeaponItem: a bare-handed player's `getActiveWeaponItem()` is the fist template; still read as "no weapon" by `getAttackType` (fist = `NONE`, not the template's `FIST`: weapon trait, weapon-kind conditions), `PlayableStat.getPhysicalAttackRadius/Angle` (fist 40/120), `RequestAutoSoulShot`'s fist refusal, and the fist is the login class's, not the current one's (blow crit and UserInfo range done) — round10-player-a §Not reached, round23-backlog-skills §24, round24-backlog-items-skills §11
 - [ ] **M** NPC transforms (the isNpc branches of Transform) not ported — round13-skill-objects §4.7, round23-backlog-skills §8, §36
 - [ ] **M** SkillList lacks Java's 300 ms debounce (sendSkillList coalesces the calls within 300 ms and sends AcquireSkillList with it) — round23-backlog-skills §41
 - [ ] **M** Auto play: FOLLOW on the party leader when it has no target (no player follow intention) — round23-backlog-skills §46
@@ -144,7 +136,6 @@ need an audit first. V items come first in each group.
 
 ## Data/datapack
 
-- [ ] **M** NpcData: a repeated skill id whose later level is missing from SkillData is not handled (Java keeps the earlier one; no dist template hits it) — round8-templates §Not reached, round23-backlog-items-data §41
 
 ## Other
 

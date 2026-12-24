@@ -1,0 +1,280 @@
+//! Round 24 backlog: items, skills and data
+//! (`docs/salvation/parity-audit-2026-12-24-round24-backlog-items-skills.md`).
+
+use super::*;
+
+use crate::data::item_data::kinds::{ActionType, ItemHandler};
+use crate::game_loop::space::position;
+use crate::model::inventory::{ItemAppearance, PaperdollSlot};
+use crate::model::skill::active_buff::ActiveBuff;
+use crate::network::server_packets::sm_ids;
+
+const PLAYER: i32 = 9240;
+
+fn count(world: &World, item_id: i32) -> i64 {
+    world
+        .objects
+        .get_component::<Inventory>(&PLAYER)
+        .map_or(0, |i| i.count_of(item_id))
+}
+
+/// J, fixed: `ItemSkills` items with no `default_action` whose skill consumes
+/// the item itself get `SKILL_REDUCE` (escape scrolls, elixirs, buff items),
+/// so a cast no longer takes a second one as a reagent.
+#[test]
+fn self_consuming_item_skills_get_skill_reduce() {
+    let items = &dist::game_data().item_data;
+    for id in [
+        37025, 37034, 37112, 37124, 39574, 39587, 37041, 37100, 36400,
+    ] {
+        let t = items.get(id).unwrap();
+        assert_eq!(t.handler, ItemHandler::ItemSkills, "{id}");
+        assert_eq!(t.default_action, ActionType::SkillReduce, "{id}");
+    }
+    // Inert in the datapack (skills 9983 and 9979 carry no effect): kept.
+    for id in [37033, 37038] {
+        assert_eq!(items.get(id).unwrap().handler, ItemHandler::None, "{id}");
+    }
+}
+
+/// Scroll of Escape: Alligator Island (37025 → skill 9967) spends one scroll
+/// per use, where Java spent two.
+#[test]
+fn an_escape_scroll_spends_one_per_use() {
+    const SCROLL: i32 = 37025;
+    const SCROLL_OID: i32 = 990_401;
+    let (mut world, ..) = quest_test_world();
+    world.data = dist::game_data_owned();
+    world.cfg.character.offset_on_teleport_enabled = false;
+    let mut rx = ingame_player(&mut world, 1, PLAYER, 147491, -56633, -2776);
+    give_item(&mut world, PLAYER, SCROLL_OID, SCROLL, 2);
+    drain(&mut rx);
+
+    items::handle_use_item(&mut world, 1, &use_item_body(SCROLL_OID));
+    assert!(
+        world
+            .objects
+            .has_component::<crate::model::components::combat::Casting>(&PLAYER),
+        "the scroll casts its skill"
+    );
+    assert_eq!(count(&world, SCROLL), 1, "one scroll spent");
+    advance_ticks(&mut world, 40);
+    let (x, _, _) = position::pos_of(&world, PLAYER).unwrap();
+    assert_ne!(x, 147491, "teleported");
+    assert_eq!(count(&world, SCROLL), 1, "and no second one");
+}
+
+/// `onVisualLifeTimeEnd` → `broadcastUserInfo(APPAREANCE)`: the self
+/// `UserInfo` carries the header and the appearance block alone.
+#[test]
+fn an_expired_look_sends_the_appearance_user_info() {
+    let (mut world, ..) = test_world();
+    world.data.item_data = dist::items_owned();
+    let mut rx = ingame_player(&mut world, 1, PLAYER, 0, 0, 0);
+    give_item(&mut world, PLAYER, 0x3100_0001, 80, 1);
+    world
+        .objects
+        .get_component_mut::<Inventory>(&PLAYER)
+        .unwrap()
+        .set_item_appearance(
+            0x3100_0001,
+            ItemAppearance {
+                visual_id: 2500,
+                stone_id: 0,
+                life_time: commons::util::now_millis() - 1,
+            },
+        );
+    drain(&mut rx);
+    crate::game_loop::items::appearance::sweep(&mut world);
+    let out = drain(&mut rx);
+    let ui = out
+        .iter()
+        .find(|p| p[0] == crate::network::user_info::OPCODE_USER_INFO)
+        .expect("a UserInfo");
+    let block = crate::enums::UserInfoType::Appearance.block_length();
+    let init_size = i32::from_le_bytes([ui[5], ui[6], ui[7], ui[8]]);
+    assert_eq!(init_size, 5 + block);
+    // opcode, object id, size, mask-bit count, three mask bytes, the block.
+    assert_eq!(ui.len(), 1 + 4 + 4 + 2 + 3 + block as usize);
+    assert!(has_sm(
+        &out,
+        sm_ids::S1_HAS_BEEN_RESTORED_TO_ITS_PREVIOUS_APPEARANCE_AS_ITS_TEMPORARY_MODIFICATION_HAS_EXPIRED
+    ));
+}
+
+fn items_world() -> (World, UnboundedReceiver<bytes::Bytes>) {
+    let (mut world, ..) = admin_world();
+    world.data.item_data = dist::items_owned();
+    world.id_pool = 0x4100_0000..0x4100_0100;
+    let mut rx = ingame_player_access(&mut world, 1, PLAYER, 0);
+    drain(&mut rx);
+    (world, rx)
+}
+
+fn lhand(world: &World) -> i32 {
+    world
+        .objects
+        .get_component::<Inventory>(&PLAYER)
+        .unwrap()
+        .paperdoll_object_id(PaperdollSlot::LHand)
+}
+
+/// `BowCrossRodListener` under `reloadEquippedItems`: a bow comes back with
+/// its arrows loaded.
+#[test]
+fn a_reload_keeps_the_bow_loaded() {
+    let (mut world, _rx) = items_world();
+    let arrows = inventory::add_inventory_item(&mut world, PLAYER, 17, 100).unwrap()[0];
+    grant_and_equip(&mut world, PLAYER, 1, 14);
+    assert_eq!(lhand(&world), arrows, "the bow loads its arrows");
+    items::reload_equipped_items(&mut world, 1, PLAYER);
+    assert_eq!(lhand(&world), arrows, "still loaded after the reload");
+}
+
+/// J, fixed: Java's rod listener empties the left hand and puts nothing back;
+/// the reload keeps the lure.
+#[test]
+fn a_reload_keeps_the_rod_s_lure() {
+    let (mut world, _rx) = items_world();
+    let lure = inventory::add_inventory_item(&mut world, PLAYER, 6519, 10).unwrap()[0];
+    grant_and_equip(&mut world, PLAYER, 1, 6529);
+    world
+        .objects
+        .get_component_mut::<Inventory>(&PLAYER)
+        .unwrap()
+        .equip_ammunition(lure);
+    items::reload_equipped_items(&mut world, 1, PLAYER);
+    assert_eq!(lhand(&world), lure);
+}
+
+/// A freight send to an offline recipient that beats their freight preview
+/// waits for it: nothing moves until the rows are read, then the capacity
+/// check runs up front.
+#[test]
+fn a_freight_send_waits_for_the_preview() {
+    use crate::model::components::player::LastFolkNpc;
+    use crate::network::client_packets::opcodes as cop;
+
+    let (mut world, mut db, _link) = quest_test_world();
+    world.data.item_data = dist::items_owned();
+    world.id_pool = 0x4200_0000..0x4200_0200;
+    world.cfg.character.freight_slots = 2;
+    let chr = dummy_char(9241, "Sender");
+    let bundle = Player::from_char(&world.data, &chr);
+    let mut rx = ingame_bundle(
+        &mut world,
+        1,
+        vec![dummy_char(9241, "Sender"), dummy_char(9242, "Alt")],
+        bundle,
+    );
+    add_test_npc(&mut world, 990_500, 30001, "Warehouse", 70, 0, 0, 0);
+    world.objects.add_components(&9241, LastFolkNpc(990_500));
+    inventory::add_inventory_item(&mut world, 9241, 10649, 10).unwrap();
+    inventory::add_inventory_item(&mut world, 9241, 57, 5_000).unwrap();
+    let feather = world
+        .objects
+        .get_component::<Inventory>(&9241)
+        .unwrap()
+        .items()
+        .iter()
+        .find(|i| i.item_id == 10649)
+        .unwrap()
+        .object_id;
+    drain(&mut rx);
+    drain_db(&mut db);
+
+    let mut w = PacketWriter::new();
+    w.write_u8(cop::REQUEST_PACKAGE_SEND);
+    w.write_i32(9242);
+    w.write_i32(1);
+    w.write_i32(feather);
+    w.write_i64(4);
+    on_packet(&mut world, 1, w.into_bytes());
+    let held = |w: &World, id| {
+        w.objects
+            .get_component::<Inventory>(&9241)
+            .unwrap()
+            .count_of(id)
+    };
+    assert_eq!(held(&world, 10649), 10, "nothing moved yet");
+    assert_eq!(held(&world, 57), 5_000, "no fee yet");
+    assert!(
+        drain_db(&mut db)
+            .iter()
+            .any(|c| matches!(c, db::DbCommand::LoadFreightPreview { char_id: 9242, .. })),
+        "the recipient's freight is read"
+    );
+
+    // Their freight is full: the send is refused before anything moves.
+    crate::game_loop::commerce::warehouse::on_freight_preview(&mut world, 1, 9242, vec![1, 2]);
+    assert_eq!(held(&world, 10649), 10);
+    assert_eq!(held(&world, 57), 5_000);
+    assert!(has_sm(
+        &drain(&mut rx),
+        sm_ids::YOU_HAVE_EXCEEDED_THE_QUANTITY_THAT_CAN_BE_INPUTTED
+    ));
+    assert!(
+        !drain_db(&mut db)
+            .iter()
+            .any(|c| matches!(c, db::DbCommand::AddFreightItems { .. }))
+    );
+}
+
+/// `calcCrit` for a non-magic skill with a magic damage effect takes the
+/// physical skill-crit branch (`magicCriticalRate` as the base rate).
+#[test]
+fn magic_critical_rate_is_parsed() {
+    // Dash (4): not magic, `magicCriticalRate` 5.
+    let s = dist::game_data().skill_data.get(4, 1).unwrap().clone();
+    assert_ne!(s.magic_type, 1);
+    assert_eq!(s.magic_critical_rate, 5.0);
+}
+
+/// `BuffInfo.setInUse(true)`: a buff restored at login (`hideStartMessage`)
+/// that comes back into use says nothing.
+#[test]
+fn a_restored_buff_coming_back_into_use_is_not_felt() {
+    let (mut world, ..) = test_world();
+    let mut rx = ingame_player(&mut world, 1, PLAYER, 0, 0, 0);
+    world.data.skill_data.insert_for_test(Skill {
+        id: 9_241,
+        name: "Restored".into(),
+        ..Default::default()
+    });
+    let mut buff = ActiveBuff::passive_pump(9_241, 1, Vec::new());
+    buff.passive = false;
+    buff.hide_start_message = true;
+    world
+        .objects
+        .get_component_mut::<crate::model::components::skills::Buffs>(&PLAYER)
+        .unwrap()
+        .0
+        .push(buff);
+    drain(&mut rx);
+    // Hidden before, in use now: `setInUse(true)`.
+    crate::game_loop::skills::effects::notify_buff_list_change(
+        &world,
+        PLAYER,
+        &[(9_241, 1, false, true)],
+        None,
+    );
+    assert!(!has_sm(&drain(&mut rx), sm_ids::S1_S_EFFECT_CAN_BE_FELT));
+}
+
+/// `Player.findFistsWeaponItem`: the fist template by class id.
+#[test]
+fn fists_map_by_class() {
+    use crate::data::ItemData;
+    assert_eq!(ItemData::fists_item_id(0), 246);
+    assert_eq!(ItemData::fists_item_id(0x31), 252);
+    assert_eq!(ItemData::fists_item_id(0x35), 247);
+    assert_eq!(ItemData::fists_item_id(200), 246);
+}
+
+/// NpcData parsed against the skills keeps every dist template's list.
+#[test]
+fn npc_skill_lists_parse_against_the_skills() {
+    let data = dist::game_data();
+    let t = data.npc_data.get(15000).unwrap();
+    assert!(t.skill_list.contains(&(11836, 101)));
+}
