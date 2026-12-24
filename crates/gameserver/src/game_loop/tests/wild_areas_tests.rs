@@ -308,6 +308,9 @@ fn the_lizardmens_plain_is_generous() {
 #[test]
 fn golems_statues_and_graves() {
     let (mut world, mut rx) = world_of(95);
+    // The cemetery ambush is a 5% roll per magician: pinned, so 120 kills
+    // always see one (unseeded, about one run in 500 saw none).
+    *world.rng.borrow_mut() = rand::SeedableRng::seed_from_u64(7);
     let yin = npc_here(&mut world, 19308);
     hit(&mut world, PLAYER, yin);
     let guards = all(&world, &[23303]);

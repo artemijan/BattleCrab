@@ -40,10 +40,18 @@ fn anchored_ferry(world: &mut World) -> i32 {
                 oust_z: 0,
             },
             voyage: vec![],
-            stages: vec![DwellStage {
-                messages: vec![7001],
-                then_ms: 600_000,
-            }],
+            // The last stage weighs anchor at once: the first one holds the
+            // ferry at the dock for ten minutes.
+            stages: vec![
+                DwellStage {
+                    messages: vec![7001],
+                    then_ms: 600_000,
+                },
+                DwellStage {
+                    messages: vec![],
+                    then_ms: 0,
+                },
+            ],
         }],
     });
     boats::spawn_boat(world, route)
