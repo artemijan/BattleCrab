@@ -318,6 +318,7 @@ pub(super) fn admin_setteam(
         if let Some(p) = world.objects.get_component_mut::<Player>(&target) {
             p.team = team;
             crate::game_loop::character::player_info::broadcast_user_info(world, target);
+            crate::game_loop::servitor::broadcast_team_to_summons(world, target);
         } else if let Some(n) = world
             .objects
             .get_component_mut::<crate::model::npc::Npc>(&target)
@@ -343,6 +344,7 @@ pub(super) fn admin_clearteams(world: &mut World, object_id: i32) {
         {
             p.team = 0;
             crate::game_loop::character::player_info::broadcast_user_info(world, target);
+            crate::game_loop::servitor::broadcast_team_to_summons(world, target);
         }
     }
 }

@@ -867,14 +867,35 @@ fn the_mount_feed_gauge_drains_and_force_dismounts() {
         "SetupGauge sent on mounting"
     );
 
-    crate::game_loop::admin::mounts::handle_mount_feed_tick(&mut world, 3001);
+    {
+        let due = world
+            .objects
+            .get_component::<Player>(&3001)
+            .unwrap()
+            .mount_feed_due;
+        crate::game_loop::admin::mounts::handle_mount_feed_tick(&mut world, 3001, due);
+    }
     assert_eq!(feed(&world), 15, "one tick burns the normal rate");
-    crate::game_loop::admin::mounts::handle_mount_feed_tick(&mut world, 3001);
+    {
+        let due = world
+            .objects
+            .get_component::<Player>(&3001)
+            .unwrap()
+            .mount_feed_due;
+        crate::game_loop::admin::mounts::handle_mount_feed_tick(&mut world, 3001, due);
+    }
     assert_eq!(feed(&world), 5);
 
     // 5 left, 10 needed → the mount is cancelled.
     drain(&mut rx);
-    crate::game_loop::admin::mounts::handle_mount_feed_tick(&mut world, 3001);
+    {
+        let due = world
+            .objects
+            .get_component::<Player>(&3001)
+            .unwrap()
+            .mount_feed_due;
+        crate::game_loop::admin::mounts::handle_mount_feed_tick(&mut world, 3001, due);
+    }
     assert!(
         !world
             .objects
@@ -903,8 +924,22 @@ fn mount_food_refills_the_riders_gauge() {
         .level = 55;
     register_strider_with_feed(&mut world, 25, 10, 20);
     crate::game_loop::admin::mounts::mount_player(&mut world, 3001, 12526, 1);
-    crate::game_loop::admin::mounts::handle_mount_feed_tick(&mut world, 3001);
-    crate::game_loop::admin::mounts::handle_mount_feed_tick(&mut world, 3001);
+    {
+        let due = world
+            .objects
+            .get_component::<Player>(&3001)
+            .unwrap()
+            .mount_feed_due;
+        crate::game_loop::admin::mounts::handle_mount_feed_tick(&mut world, 3001, due);
+    }
+    {
+        let due = world
+            .objects
+            .get_component::<Player>(&3001)
+            .unwrap()
+            .mount_feed_due;
+        crate::game_loop::admin::mounts::handle_mount_feed_tick(&mut world, 3001, due);
+    }
     let feed = |w: &World| w.objects.get_component::<Player>(&3001).unwrap().mount_feed;
     assert_eq!(feed(&world), 5, "two ticks burned");
 

@@ -853,6 +853,7 @@ fn set_duel_team(world: &mut World, oid: i32, team: u8) {
         return;
     };
     p.team = team;
+    crate::game_loop::servitor::broadcast_team_to_summons(world, oid);
 }
 
 /// `Duel.startDuel`: both sides go live in Java's packet order, the start

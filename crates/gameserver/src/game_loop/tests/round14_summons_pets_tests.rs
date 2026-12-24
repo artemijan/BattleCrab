@@ -196,7 +196,14 @@ fn a_wyvern_out_of_feed_lands_its_rider_in_town() {
     );
     drain(&mut rx);
     world.force_roll(0);
-    crate::game_loop::admin::mounts::handle_mount_feed_tick(&mut world, 3001);
+    {
+        let due = world
+            .objects
+            .get_component::<Player>(&3001)
+            .unwrap()
+            .mount_feed_due;
+        crate::game_loop::admin::mounts::handle_mount_feed_tick(&mut world, 3001, due);
+    }
     let p = world.objects.get_component::<Player>(&3001).unwrap();
     assert!(!p.is_mounted(), "out of feed → dismounted");
     let pos = crate::game_loop::space::position::maybe_position(&world, 3001).unwrap();

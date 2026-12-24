@@ -44,12 +44,50 @@ pub(crate) fn handle_request_restart_point(world: &mut World, client_id: u32, bo
     {
         return;
     }
+    // An attacker who fell on a running siege waits `AttackerRespawn`
+    // (`ThreadPool.schedule(new DeathTask(player), delay)`).
+    let delay = world.data.siege_settings.attacker_respawn;
+    if delay > 0 && attacks_castle_here(world, object_id) {
+        world.scheduler.schedule(
+            world.tick + crate::scheduler::ms_to_ticks(delay as u64).max(1),
+            crate::scheduler::ScheduledTask::AttackerRespawn {
+                client_id,
+                player_oid: object_id,
+                point_type: pkt.point_type,
+            },
+        );
+        helpers::send_text(
+            world,
+            object_id,
+            &format!("You will be re-spawned in {} seconds", delay / 1000),
+        );
+        return;
+    }
+    port_player(world, client_id, object_id, pkt.point_type);
+}
+
+/// `RequestRestartPoint`'s `DeathTask`: the delayed attacker restart. Java
+/// runs `portPlayer` without asking again whether they are still dead.
+pub(crate) fn handle_attacker_respawn(
+    world: &mut World,
+    client_id: u32,
+    player_oid: i32,
+    point_type: i32,
+) {
+    if world.player_oid(client_id) != Some(player_oid) {
+        return;
+    }
+    port_player(world, client_id, player_oid, point_type);
+}
+
+/// `RequestRestartPoint.portPlayer`.
+fn port_player(world: &mut World, client_id: u32, object_id: i32, point_type: i32) {
     // "force jail"
     let jailed = world
         .objects
         .get_component::<Player>(&object_id)
         .is_some_and(|p| p.jailed);
-    let point_type = if jailed { 27 } else { pkt.point_type };
+    let point_type = if jailed { 27 } else { point_type };
     if point_type == 5 {
         fixed_restart(world, client_id, object_id);
         return;
@@ -454,8 +492,6 @@ fn residence_point(
 }
 
 /// `getTeleToLocation(player, SIEGEFLAG)`: an attacker's camp, if one stands.
-/// The attackers' respawn delay is 0 on this dist (`Siege.ini:
-/// AttackerRespawn = 0`).
 fn camp_restart(world: &World, player_oid: i32) -> Option<(i32, i32, i32)> {
     let clan_id = clan_of(world, player_oid)?;
     let id = crate::game_loop::combat::pvp::active_siege_residence(world, player_oid)?;

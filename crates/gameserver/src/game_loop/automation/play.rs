@@ -523,10 +523,7 @@ fn engage(world: &mut World, player_oid: i32, target: i32, s: &AutoPlaySettings)
         return;
     };
     // `GeoEngine.canSeeTarget(player, creature)`, else drop it.
-    if !world
-        .geo_of(player_oid)
-        .can_see_target(p.x, p.y, p.z, t.x, t.y, t.z)
-    {
+    if !crate::game_loop::space::position::can_see_object(world, player_oid, &p, target, &t) {
         clear_target(world, player_oid);
         return;
     }
@@ -738,7 +735,9 @@ fn find_target(world: &World, player_oid: i32, s: &AutoPlaySettings) -> Option<i
             continue;
         }
         if (pos.z - opos.z).abs() >= MAX_Z_DIFF
-            || !geo.can_see_target(pos.x, pos.y, pos.z, opos.x, opos.y, opos.z)
+            || !crate::game_loop::space::position::can_see_object(
+                world, player_oid, &pos, other, &opos,
+            )
             || !geo.can_move_to_target(pos.x, pos.y, pos.z, opos.x, opos.y, opos.z)
         {
             continue;

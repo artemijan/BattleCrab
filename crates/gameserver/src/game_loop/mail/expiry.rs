@@ -12,15 +12,23 @@ use crate::world::World;
 // Expiry — Java `MessageDeletionTaskManager`
 // ---------------------------------------------------------------------------
 
-/// Arm the deletion timer for one message.
+/// `scheduleAtFixedRate(this, 10000, 10000)`: the manager sweeps every 10 s.
+const SWEEP_TICKS: u64 = 100;
+
+/// Arm the deletion timer for one message: the first 10 s sweep (counted
+/// from boot, as Java's manager starts with the server) at which the time is
+/// past the expiration (`currentTime > entry.getValue()`).
 pub(crate) fn schedule_expiry(world: &mut World, message_id: i32) {
     let Some(m) = world.mail.get(message_id) else {
         return;
     };
-    let delay_ms = (m.expiration - commons::util::now_millis()).max(0);
-    let delay_ticks = ms_to_ticks(delay_ms);
+    let delay_ms = (m.expiration - commons::util::now_millis() + 1).max(0);
+    let due = (world.tick + ms_to_ticks(delay_ms))
+        .div_ceil(SWEEP_TICKS)
+        .max(1)
+        * SWEEP_TICKS;
     world.scheduler.schedule(
-        world.tick + delay_ticks,
+        due,
         crate::scheduler::ScheduledTask::MailExpire { message_id },
     );
 }
@@ -40,7 +48,8 @@ pub(crate) fn handle_expiry(world: &mut World, message_id: i32) {
     let Some(m) = world.mail.get(message_id) else {
         return; // already gone
     };
-    if !m.is_expired(commons::util::now_millis()) {
+    // `currentTime > entry.getValue()`: strictly past.
+    if commons::util::now_millis() <= m.expiration {
         schedule_expiry(world, message_id);
         return;
     }

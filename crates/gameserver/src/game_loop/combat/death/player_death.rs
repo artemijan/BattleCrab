@@ -108,6 +108,10 @@ pub(crate) fn player_do_die(world: &mut World, player_oid: i32, killer_oid: i32)
     // would still be on screen at the death dialog.
     crate::game_loop::space::water::stop_water_task(world, player_oid);
 
+    // `Player.doDie`'s `if (isMounted()) stopFeed()`: a dead rider's mount
+    // stops eating (and so cannot run dry and throw the corpse off).
+    crate::game_loop::admin::mounts::stop_feed(world, player_oid);
+
     // `Player.doDie`'s reputation block: a player killer takes the PvP/PK
     // consequences (counters, karma) for this death.
     if world.objects.has_component::<Player>(&killer_oid) {

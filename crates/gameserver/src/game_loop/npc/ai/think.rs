@@ -563,10 +563,7 @@ fn think_attack_distrusted(world: &mut World, npc_oid: i32, forced: i32) {
         chase(world, npc_oid, forced, range);
         return;
     }
-    if !world
-        .geo_of(npc_oid)
-        .can_see_target(npos.x, npos.y, npos.z, tpos.x, tpos.y, tpos.z)
-    {
+    if !crate::game_loop::space::position::can_see_object(world, npc_oid, &npos, forced, &tpos) {
         return;
     }
     let mid_swing = world
@@ -724,10 +721,9 @@ pub(super) fn think_attack(world: &mut World, npc_oid: i32) {
         ) else {
             return;
         };
-        if !world
-            .geo_of(npc_oid)
-            .can_see_target(npos.x, npos.y, npos.z, tpos.x, tpos.y, tpos.z)
-        {
+        if !crate::game_loop::space::position::can_see_object(
+            world, npc_oid, &npos, target_oid, &tpos,
+        ) {
             // `if (_actor.calculateDistance3D(target) < 6000) moveTo(target);`
             let dist_sq = f64::from(tpos.x - npos.x).powi(2)
                 + f64::from(tpos.y - npos.y).powi(2)

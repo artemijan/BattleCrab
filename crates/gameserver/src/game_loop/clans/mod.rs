@@ -359,6 +359,24 @@ pub(crate) fn create_clan(world: &mut World, leader_oid: i32, name: &str) -> Opt
     Some(clan_id)
 }
 
+/// `Clan.restore`'s penalty clean-up: an ally penalty already past, and a
+/// character penalty older than `DaysBeforeJoinAClan` past its stamp, are
+/// zeroed at load (in memory, like Java; the next clan save writes them).
+/// Java multiplies the days as `int` milliseconds, which overflows past 24
+/// days (J, fixed: 64-bit).
+pub(crate) fn clear_expired_penalties(world: &mut World, now: i64) {
+    let join_ms = i64::from(world.cfg.character.alt_clan_join_days) * 86_400_000;
+    for clan in world.clans.values_mut() {
+        if clan.ally_penalty_expiry_time < now {
+            clan.ally_penalty_expiry_time = 0;
+            clan.ally_penalty_type = 0;
+        }
+        if clan.char_penalty_expiry_time + join_ms < now {
+            clan.char_penalty_expiry_time = 0;
+        }
+    }
+}
+
 /// Java `Clan.changeLevel` (Salvation): persist, set the level, then — with
 /// the leader online — at level 5+ the siege/leader skills and the "can now
 /// accumulate reputation" line to the leader. Only after that does the clan

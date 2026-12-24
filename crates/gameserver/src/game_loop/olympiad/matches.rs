@@ -812,6 +812,23 @@ fn status_back(world: &mut World, oid: i32) {
     crate::game_loop::admin::vitals::heal_creature(world, oid);
 }
 
+/// A fighter's `Player._lastLoc`: set by `portPlayerToArena` (Java
+/// `AbstractOlympiadGame.java:184`) and unset by `portPlayerBack`, so
+/// `storeCharBase` saves the pre-arena spot during the match. The match is
+/// dropped at cleanup, right after the port back. A disconnected (or jailed)
+/// fighter is left out: the leave path already moved the stored position, and
+/// Java saving the pre-arena spot for a jailed fighter would let them out of
+/// jail at the next login (J, fixed).
+pub(crate) fn saved_position(world: &World, oid: i32) -> Option<(i32, i32, i32)> {
+    world
+        .olympiad
+        .matches
+        .iter()
+        .filter_map(|m| m.side_of(oid).map(|side| &m.fighters[side]))
+        .find(|f| !f.disconnected)
+        .and_then(|f| f.return_pos)
+}
+
 /// `AbstractOlympiadGame.portPlayerBack`.
 fn port_back(world: &mut World, f: &Fighter) {
     if let Some(p) = world.objects.get_component_mut::<Player>(&f.object_id) {

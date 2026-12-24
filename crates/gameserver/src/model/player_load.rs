@@ -483,6 +483,8 @@ impl Player {
             mount_level: 0,
             mount_feed: 0,
             mount_collar_object_id: 0,
+            mount_feed_due: 0,
+            mount_uses_food: false,
             char_info_pending: false,
             known_relations: std::collections::HashMap::new(),
             trade_refusal: false,

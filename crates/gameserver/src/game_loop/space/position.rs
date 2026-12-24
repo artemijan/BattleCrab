@@ -26,6 +26,42 @@ use crate::model;
 /// ported (see [`take_admin_tele_mode`]). Java's "remove queued skill upon move request" is
 /// covered by the busy branch overwriting the `QueuedAction` slot — outside
 /// a cast/swing the slot is always empty, so there is nothing to clear.
+/// `Player.updateNotMoveUntil`: `now + NpcTalkBlockingTime`.
+pub(crate) fn update_not_move_until(world: &mut World, object_id: i32) {
+    let until =
+        commons::util::now_millis() + i64::from(world.cfg.character.player_movement_block_time_ms);
+    world
+        .objects
+        .add_components(&object_id, components::player::NotMoveUntil(until));
+}
+
+/// The `NpcTalkBlockingTime` gate of `MoveToLocation` and
+/// `RequestMoveToLocationInVehicle`: a non-GM who talked to an NPC moments
+/// ago is told to wait (with an `ActionFailed`). `true` when refused.
+pub(crate) fn refuse_move_after_talk(world: &World, client_id: u32, object_id: i32) -> bool {
+    if world.cfg.character.player_movement_block_time_ms <= 0 {
+        return false;
+    }
+    let until = world
+        .objects
+        .get_component::<components::player::NotMoveUntil>(&object_id)
+        .map_or(0, |u| u.0);
+    let gm = world
+        .objects
+        .get_component::<Player>(&object_id)
+        .is_some_and(|p| p.is_gm(&world.data));
+    if gm || until <= commons::util::now_millis() {
+        return false;
+    }
+    helpers::send_sm_and_action_failed(
+        world,
+        client_id,
+        server_packets::sm_ids::YOU_CANNOT_MOVE_WHILE_SPEAKING_TO_AN_NPC_ONE_MOMENT_PLEASE,
+        &[],
+    );
+    true
+}
+
 pub(crate) fn handle_move_to_location(world: &mut World, client_id: u32, body: &[u8]) {
     let Some(pkt) = cp::movement::MoveToLocation::read(body) else {
         return;
@@ -47,6 +83,9 @@ pub(crate) fn handle_move_to_location(world: &mut World, client_id: u32, body: &
             server_packets::sm_ids::YOU_CANNOT_MOVE_DUE_TO_THE_WEIGHT_OF_YOUR_INVENTORY,
             &[],
         );
+        return;
+    }
+    if refuse_move_after_talk(world, client_id, object_id) {
         return;
     }
 
@@ -1337,7 +1376,7 @@ pub(crate) fn maybe_position(world: &World, object_id: i32) -> Option<components
 
 /// Java `GeoEngine.canSeeTarget(WorldObject, WorldObject)`, the viewer
 /// standing at `from`: a door or a Holy Artifact is always seen, anything else
-/// along the geodata line in the viewer's instance.
+/// only from the same instance and along the geodata line there.
 pub(crate) fn can_see_object(
     world: &World,
     viewer_oid: i32,
@@ -1349,9 +1388,11 @@ pub(crate) fn can_see_object(
         .objects
         .has_component::<crate::model::door::Door>(&target_oid)
         || crate::game_loop::skills::cast::is_artefact(world, target_oid)
-        || world
-            .geo_of(viewer_oid)
-            .can_see_target(from.x, from.y, from.z, to.x, to.y, to.z)
+        || (crate::game_loop::helpers::instance_of(world, viewer_oid)
+            == crate::game_loop::helpers::instance_of(world, target_oid)
+            && world
+                .geo_of(viewer_oid)
+                .can_see_target(from.x, from.y, from.z, to.x, to.y, to.z))
 }
 
 /// [`maybe_position`] for the call sites that hold something which cannot be

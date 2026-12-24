@@ -198,16 +198,19 @@ fn keep_in_teleports_a_wanderer_back_but_leaves_an_inmate() {
         .jailed = true;
 
     // Standing inside the jail zone: keep-in leaves them put.
-    punishment::enforce_jail_keep_in(&mut world, 3001);
+    punishment::enforce_jail_keep_in(&mut world, 3001, true);
     assert_near_jail(&world, 3001);
 
-    // Wander far outside the zone, then re-check: teleported straight back.
+    // Step out of the zone: `JailZone.onExit` sends them back 2 s later
+    // (`TeleportTask`), so they are still outside until it fires.
     {
         let p = world.objects.get_component_mut::<Position>(&3001).unwrap();
         p.x = 50_000;
         p.y = 50_000;
     }
-    punishment::enforce_jail_keep_in(&mut world, 3001);
+    punishment::enforce_jail_keep_in(&mut world, 3001, true);
+    assert_eq!(pos_xy(&world, 3001), (50_000, 50_000));
+    punishment::handle_jail_return(&mut world, 3001);
     assert_near_jail(&world, 3001);
 }
 
@@ -217,7 +220,7 @@ fn keep_in_ignores_a_free_player() {
     add_jail_zone(&mut world);
     let _out = ingame_player(&mut world, 1, 3001, 50_000, 50_000, -3000);
     // Not jailed, standing outside the zone → keep-in does nothing.
-    punishment::enforce_jail_keep_in(&mut world, 3001);
+    punishment::enforce_jail_keep_in(&mut world, 3001, true);
     assert_eq!(pos_xy(&world, 3001), (50_000, 50_000));
 }
 

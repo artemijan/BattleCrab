@@ -613,6 +613,7 @@ pub(crate) fn handle_db_event(world: &mut World, event: DbEvent) {
                 recruit_applicants.iter().len()
             );
             world.clans = clans.into_iter().map(|c| (c.id, c)).collect();
+            crate::game_loop::clans::clear_expired_penalties(world, commons::util::now_millis());
             crate::game_loop::clans::mastery::restore_tasks(world);
             world.clan_wars = wars;
             crate::game_loop::clans::crests::load_crests(world, crests);

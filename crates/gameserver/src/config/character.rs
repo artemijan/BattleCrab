@@ -405,7 +405,8 @@ pub struct CharacterConfig {
     pub player_teleport_protection: i32,
     /// `OffsetOnTeleportEnabled` / `MaxOffsetOnTeleport` — scatter a teleport
     /// arrival inside a radius instead of stacking everyone on the exact point
-    /// (`Creature.teleToLocation`'s `randomOffset`).
+    /// (`Creature.teleToLocation`'s `randomOffset`). The switch changes
+    /// nothing a player can see (see [`Self::teleport_offset`]).
     pub offset_on_teleport_enabled: bool,
     pub max_offset_on_teleport: i32,
     /// `DisconnectAfterDeath` — **False**. Java would kick the player when the
@@ -947,9 +948,12 @@ impl CharacterConfig {
             .max(self.inventory_max_gm)
     }
 
-    /// `(randomOffset) ? Config.MAX_OFFSET_ON_TELEPORT : 0`, with
-    /// `OFFSET_ON_TELEPORT_ENABLED` folded in — the radius a *scattering*
-    /// teleport lands within, or `0` when it should land on the exact point.
+    /// `(randomOffset) ? Config.MAX_OFFSET_ON_TELEPORT : 0` for a `true`
+    /// caller — the radius a *scattering* teleport lands within. Java tests
+    /// `OFFSET_ON_TELEPORT_ENABLED || randomOffset > 0`, so the switch never
+    /// cancels an asked-for offset: off, these callers still scatter; on, an
+    /// exact teleport (offset 0) rolls a zero offset and lands on its point
+    /// anyway. A negative radius scatters nowhere.
     ///
     /// Java applies this only where the caller asks for it, which on this dist
     /// is four places: the jail zone, a residence-hall teleport zone, the
@@ -957,11 +961,7 @@ impl CharacterConfig {
     /// owner. Every other teleport — gatekeepers, quests, `//tp` — is exact,
     /// so this must never be folded into the shared teleport path.
     pub fn teleport_offset(&self) -> i32 {
-        if self.offset_on_teleport_enabled {
-            self.max_offset_on_teleport.max(0)
-        } else {
-            0
-        }
+        self.max_offset_on_teleport.max(0)
     }
 
     /// `MAX_SP` as `PlayableStat` uses it: Java stores

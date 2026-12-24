@@ -35,10 +35,15 @@ pub(super) fn check_target(world: &World, npc_oid: i32, target_oid: i32) -> bool
         if dx * dx + dy * dy > reach * reach {
             return false;
         }
-        if !world
-            .geo_of(npc_oid)
-            .can_see_target(me.x, me.y, me.z, target.x, target.y, target.z)
-        {
+        let (Some(from), Some(to)) = (
+            crate::game_loop::space::position::maybe_position(world, npc_oid),
+            crate::game_loop::space::position::maybe_position(world, target_oid),
+        ) else {
+            return false;
+        };
+        if !crate::game_loop::space::position::can_see_object(
+            world, npc_oid, &from, target_oid, &to,
+        ) {
             return false;
         }
     }

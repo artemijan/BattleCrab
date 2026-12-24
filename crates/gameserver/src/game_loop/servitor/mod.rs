@@ -117,6 +117,19 @@ const LEASH_DISTANCE: f64 = 2000.0;
 /// level rather than its template level (`Pet`'s three-arg constructor).
 const SIN_EATER_DISPLAY_ID: i32 = 12564;
 
+/// The summon half of `Player.setTeam`: the summons wear their owner's team
+/// (`Summon.getTeam`), so the pet and each servitor `broadcastStatusUpdate`
+/// (`updateAndBroadcastStatus(1)`: the owner's `PetSummonInfo` and
+/// `PetStatusUpdate`, everyone else's `SummonInfo`). Pet first, as Java.
+pub(crate) fn broadcast_team_to_summons(world: &mut World, owner_oid: i32) {
+    let mut summons: Vec<i32> = pet_of(world, owner_oid).into_iter().collect();
+    summons.extend(servitors_of(world, owner_oid));
+    for summon in summons {
+        send_pet_info(world, owner_oid, summon, PetInfoKind::Default);
+        broadcast_summon_info(world, summon, false);
+    }
+}
+
 /// The owner's servitors and pet.
 pub(crate) fn summons_of(world: &World, owner_oid: i32) -> Vec<i32> {
     let mut all = servitors_of(world, owner_oid);

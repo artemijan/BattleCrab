@@ -214,6 +214,7 @@ fn add_offline_abnormal_effect(world: &mut World, object_id: i32) {
 /// `net::on_disconnect` that still applies when the body stays behind.
 fn release_account(world: &mut World, client_id: u32) {
     world.hwids.remove(&client_id);
+    world.client_tracerts.remove(&client_id);
     let account = world
         .login
         .accounts_in_gameserver
@@ -540,7 +541,7 @@ pub(crate) fn restore_offline_traders(world: &mut World, traders: Vec<db::Offlin
 /// be rebuilt (Java logs and disconnects the half-loaded player).
 fn restore_one(
     world: &mut World,
-    row: db::OfflineTraderRow,
+    mut row: db::OfflineTraderRow,
     store_type: u8,
     sell_buffs: bool,
 ) -> bool {
@@ -555,6 +556,7 @@ fn restore_one(
 
     // Same construction as character-select → enter-world: the bundle carries
     // every child collection, and the store byte rides `Player.store_type`.
+    crate::game_loop::character::subclass::clamp_restored(world, &mut row.char.subclasses);
     let mut bundle = Player::from_char(&world.data, &row.char);
     bundle.restore_reuses(&row.char, world.tick, commons::util::now_millis());
     bundle.restore_item_reuses(

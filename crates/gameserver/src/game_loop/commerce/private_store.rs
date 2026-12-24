@@ -1587,13 +1587,21 @@ pub(crate) fn can_open_private_store(world: &World, client_id: u32, owner: i32) 
 }
 
 /// Java `isInsideZone(ZoneId.NO_STORE)` for a player, by position — a
-/// `JailZone` hands it out too while `JailDisableTransaction` is on.
+/// `JailZone` hands it out too while `JailDisableTransaction` is on. A
+/// `PeaceZone` with `allowStore = false` (the six Seven Signs peace zones)
+/// gives it in `onEnter`, which under `PeaceZoneMode = 1` returns first for
+/// a siege participant: they may open a shop there.
 pub(crate) fn in_no_store_zone(world: &World, owner: i32) -> bool {
+    use crate::data::zone_data::ZoneKind;
     maybe_position(world, owner).is_some_and(|pos| {
         let zones = &world.data.zone_data;
-        zones.in_no_store_zone(pos.x, pos.y, pos.z)
-            || (world.cfg.general.jail_disable_transaction
-                && zones.in_jail_zone(pos.x, pos.y, pos.z))
+        let peace_exempt = world.cfg.general.peace_zone_mode == 1
+            && crate::game_loop::combat::pvp::has_siege_state(world, owner);
+        zones.zones_at(pos.x, pos.y, pos.z).any(|zn| {
+            zn.kind == ZoneKind::NoStore
+                || (zn.kind == ZoneKind::Peace && zn.rules.no_store && !peace_exempt)
+        }) || (world.cfg.general.jail_disable_transaction
+            && zones.in_jail_zone(pos.x, pos.y, pos.z))
     })
 }
 

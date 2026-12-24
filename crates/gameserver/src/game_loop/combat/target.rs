@@ -1190,6 +1190,7 @@ pub(crate) fn interact_with_npc(
             client_id,
             server_packets::pet_status_show(summon_type, npc_object_id),
         );
+        crate::game_loop::space::position::update_not_move_until(world, object_id);
         // Only `SummonClick` follows it with an `ActionFailed`.
         if !is_pet {
             helpers::send_action_failed(world, client_id);
@@ -1217,9 +1218,14 @@ pub(crate) fn interact_with_npc(
         } else if is_pet {
             if !crate::geo::distance::within_2d(world, object_id, npc_object_id, 150.0) {
                 crate::game_loop::combat::start_interact_intent(world, object_id, npc_object_id);
+            } else {
+                crate::game_loop::space::position::update_not_move_until(world, object_id);
             }
         } else {
             helpers::send_action_failed(world, client_id);
+            if crate::geo::distance::within_2d(world, object_id, npc_object_id, 150.0) {
+                crate::game_loop::space::position::update_not_move_until(world, object_id);
+            }
         }
         return;
     }
@@ -1430,17 +1436,20 @@ pub(crate) fn interact_with_npc(
     // `NpcAction`: an `ON_NPC_FIRST_TALK` listener replaces the chat window
     // outright. The check sits *before* `showChatWindow` in Java, so it also
     // fires for a non-talkable NPC (where `showChatWindow` would have bailed).
-    if crate::game_loop::quests::notify_first_talk(
+    if !crate::game_loop::quests::notify_first_talk(
         world,
         client_id,
         object_id,
         npc_object_id,
         npc_id,
     ) {
-        return;
+        // `Npc.showChatWindow(player, 0)`.
+        show_chat_window(world, client_id, npc_object_id, 0);
     }
-    // `Npc.showChatWindow(player, 0)`.
-    show_chat_window(world, client_id, npc_object_id, 0);
+    // `if (PLAYER_MOVEMENT_BLOCK_TIME > 0) player.updateNotMoveUntil()`.
+    if world.cfg.character.player_movement_block_time_ms > 0 {
+        crate::game_loop::space::position::update_not_move_until(world, object_id);
+    }
 }
 
 /// Port of `Npc.showChatWindow(player, value)`: send the NPC dialog page

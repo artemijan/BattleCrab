@@ -384,6 +384,13 @@ pub struct LastFolkNpc(pub i32);
 #[derive(Component, Debug, Clone, Copy, PartialEq, Eq)]
 pub struct LastQuestNpc(pub i32);
 
+/// Java `Player._notMoveUntil` (epoch ms): after talking to an NPC or a
+/// summon, `MoveToLocation` and `RequestMoveToLocationInVehicle` refuse a
+/// walk until then while `NpcTalkBlockingTime` is above 0. Player-only;
+/// absent = 0.
+#[derive(Component, Debug, Clone, Copy, PartialEq, Eq)]
+pub struct NotMoveUntil(pub i64);
+
 /// Java `Player._fishing` (G32): the active fishing session. `cast_seq`
 /// invalidates stale scheduled reel/cast tasks — a fresh cast (or a stop) bumps
 /// it, so an in-flight `FishingReel`/`FishingCast` from a superseded cast

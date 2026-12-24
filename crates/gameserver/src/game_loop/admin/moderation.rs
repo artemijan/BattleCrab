@@ -829,28 +829,40 @@ fn player_ip(world: &World, object_id: i32) -> Option<String> {
         .map(|cs| cs.addr().ip().to_string())
 }
 
-/// Every online player's `(object_id, ip)` (the IP tools' shared scan).
-fn online_ips(world: &World) -> Vec<(i32, String)> {
+/// Every online player's `(object_id, ip, client id)` (the IP tools' shared
+/// scan).
+fn online_clients(world: &World) -> Vec<(i32, String, u32)> {
     world
         .clients
         .values()
         .filter_map(|cs| match cs {
-            ClientSession::InGame(s) => Some((s.player_object_id(), cs.addr().ip().to_string())),
+            ClientSession::InGame(s) => Some((
+                s.player_object_id(),
+                cs.addr().ip().to_string(),
+                cs.client_id(),
+            )),
             _ => None,
         })
         .collect()
 }
 
 /// IPs with `threshold` or more online characters, most-populous first (Java
-/// `findDualbox`).
-pub(crate) fn dualbox_ips(world: &World, threshold: usize) -> Vec<(String, usize)> {
-    let mut counts: std::collections::HashMap<String, usize> = std::collections::HashMap::new();
-    for (_, ip) in online_ips(world) {
-        *counts.entry(ip).or_default() += 1;
+/// `findDualbox`). `strict` is `findDualboxStrict`: characters count together
+/// only when their route traces (`IpPack`) match too, so one IP can show more
+/// than once.
+pub(crate) fn dualbox_ips(world: &World, threshold: usize, strict: bool) -> Vec<(String, usize)> {
+    type Key = (String, Option<[[u8; 4]; 5]>);
+    let mut counts: std::collections::HashMap<Key, usize> = std::collections::HashMap::new();
+    for (_, ip, client_id) in online_clients(world) {
+        let trace = strict
+            .then(|| world.client_tracerts.get(&client_id).copied())
+            .flatten();
+        *counts.entry((ip, trace)).or_default() += 1;
     }
     let mut hits: Vec<(String, usize)> = counts
         .into_iter()
         .filter(|(_, c)| *c >= threshold)
+        .map(|((ip, _), c)| (ip, c))
         .collect();
     hits.sort_by_key(|b| std::cmp::Reverse(b.1));
     hits
@@ -983,9 +995,9 @@ fn is_ipv4(s: &str) -> bool {
 /// `admin_find_ip` link. A number below 1 is refused with the usage line; a
 /// non-number keeps the default.
 ///
-/// Java's strict search groups by IP *and* the client's route trace; the port
-/// has no trace, so both searches find the same thing — the panel still says
-/// which one it is (`%strict%`), or its footer buttons would run the other.
+/// The strict search groups by IP *and* the client's route trace; the panel
+/// says which one it is (`%strict%`), or its footer buttons would run the
+/// other.
 pub(super) fn admin_find_dualbox(world: &mut World, client_id: u32, full: &str, strict: bool) {
     let offset = if strict { 26 } else { 19 };
     let mut threshold = 2;
@@ -1004,7 +1016,7 @@ pub(super) fn admin_find_dualbox(world: &mut World, client_id: u32, full: &str, 
         }
         threshold = n;
     }
-    let hits = dualbox_ips(world, threshold as usize);
+    let hits = dualbox_ips(world, threshold as usize, strict);
     let results: String = hits
         .iter()
         .map(|(ip, count)| {
@@ -1031,9 +1043,8 @@ pub(super) fn admin_find_dualbox(world: &mut World, client_id: u32, full: &str, 
 }
 
 /// `AdminEditChar`'s `//tracert [name]` — the named or targeted player's
-/// connection route. Java prints the five hops the client reported
-/// (`getTrace`); the port does not capture that packet, so the one hop it
-/// knows — the peer address — is printed in Java's `Hop<i>: <ip>` form.
+/// connection route: the five hops the client reported at `EnterWorld`
+/// (`getTrace`), one `Hop<i>: a.b.c.d` line each.
 pub(super) fn admin_tracert(world: &mut World, client_id: u32, object_id: i32, args: &[&str]) {
     let target = match args.first() {
         Some(name) => find_online_player(world, name),
@@ -1043,8 +1054,14 @@ pub(super) fn admin_tracert(world: &mut World, client_id: u32, object_id: i32, a
         send_sm_bare_to_client(world, client_id, sm_ids::INVALID_TARGET);
         return;
     };
-    match player_ip(world, target) {
-        Some(ip) => send_message(world, client_id, &format!("Hop0: {ip}")),
+    match super::helpers::client_for_player(world, target) {
+        Some(cid) => {
+            let trace = world.client_tracerts.get(&cid).copied().unwrap_or_default();
+            for (i, hop) in trace.iter().enumerate() {
+                let line = format!("Hop{i}: {}.{}.{}.{}", hop[0], hop[1], hop[2], hop[3]);
+                send_message(world, client_id, &line);
+            }
+        }
         None if crate::game_loop::commerce::offline_trade::is_offline_trader(world, target) => {
             send_message(world, client_id, "Client is detached.");
         }

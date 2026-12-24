@@ -112,6 +112,18 @@ pub enum ScheduledTask {
         player_oid: i32,
         due: u64,
     },
+    /// `RequestRestartPoint`'s `DeathTask`: an attacker's restart after
+    /// `Siege.ini`'s `AttackerRespawn`.
+    AttackerRespawn {
+        client_id: u32,
+        player_oid: i32,
+        point_type: i32,
+    },
+    /// `JailZone.onExit`'s `TeleportTask(player, JAIL_IN_LOC)`, 2 s after a
+    /// jailed player stepped out of the prison: back in, scattered.
+    JailReturn {
+        player_oid: i32,
+    },
     /// `WarnUserTakeBreakTask`, hourly; `since` names the session
     /// (`character::take_break::WarnTakeBreak`).
     WarnUserTakeBreak {
@@ -563,6 +575,7 @@ pub enum ScheduledTask {
     /// by the rider, and self-cancelling once they are no longer mounted.
     MountFeedTick {
         player_oid: i32,
+        due: u64,
     },
     /// `SkillCaster.run` phase 1 (`launchSkill`), fires `_hitTime` ms after
     /// `startCasting`. The skill/target live in the player's `CastState`;

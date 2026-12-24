@@ -99,13 +99,12 @@ fn strip_htm_inner(content: &str) -> String {
     let mut rest = content;
     while let Some(start) = rest.find("<!--") {
         out.push_str(&rest[..start]);
-        // An unterminated comment swallows the remainder, as `(?s)<!--.*?-->`
-        // simply fails to match and Java leaves it — but a dangling `<!--`
-        // with no `-->` is malformed either way; drop it so nothing leaks.
+        // An unterminated comment stays: `(?s)<!--.*?-->` finds no match
+        // for it, and Java leaves the dangling `<!--` and the rest in place.
         match rest[start..].find("-->") {
             Some(end) => rest = &rest[start + end + "-->".len()..],
             None => {
-                rest = "";
+                rest = &rest[start..];
                 break;
             }
         }
@@ -372,8 +371,8 @@ mod tests {
     }
 
     #[test]
-    fn drops_unterminated_comment() {
-        assert_eq!(strip_htm("keep<!-- dangling"), "keep");
+    fn keeps_unterminated_comment() {
+        assert_eq!(strip_htm("keep<!-- dangling"), "keep<!-- dangling");
     }
 
     /// A scratch datapack root (`…/` with a trailing slash, like

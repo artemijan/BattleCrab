@@ -1256,5 +1256,8 @@ pub(crate) fn handle_move_in_vehicle(world: &mut World, client_id: u32, body: &[
     ) else {
         return;
     };
+    if crate::game_loop::space::position::refuse_move_after_talk(world, client_id, player) {
+        return;
+    }
     move_in_vehicle(world, player, boat_oid, (tx, ty, tz), (ox, oy, oz));
 }

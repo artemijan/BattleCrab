@@ -166,13 +166,14 @@ fn the_protection_and_karma_keys_parse_to_the_shipped_values() {
     assert_eq!(c.teleport_offset(), 50, "enabled → the radius");
 }
 
-/// `OffsetOnTeleportEnabled = False` must mean *exact*, not "radius 50".
+/// `OffsetOnTeleportEnabled = False` does not cancel an asked-for offset:
+/// Java scatters on `OFFSET_ON_TELEPORT_ENABLED || randomOffset > 0`.
 #[test]
-fn disabling_the_teleport_offset_lands_on_the_exact_point() {
+fn disabling_the_teleport_offset_keeps_the_asked_for_radius() {
     let mut c = CharacterConfig::default();
     assert_eq!(c.teleport_offset(), 50);
     c.offset_on_teleport_enabled = false;
-    assert_eq!(c.teleport_offset(), 0, "disabled → no scatter at all");
+    assert_eq!(c.teleport_offset(), 50, "a `true` caller still scatters");
     c.offset_on_teleport_enabled = true;
     c.max_offset_on_teleport = -5;
     assert_eq!(c.teleport_offset(), 0, "a negative radius is not a radius");
