@@ -69,7 +69,7 @@ fn script_ctx<R>(
     f: impl FnOnce(&mut game_loop::quests::QuestCtx) -> R,
 ) -> R {
     let script = world.quests.by_name(quest).unwrap().clone();
-    f(&mut game_loop::quests::QuestCtx::new_for_test(
+    f(&mut game_loop::quests::QuestCtx::outside_event(
         world, 1, PLAYER, script,
     ))
 }

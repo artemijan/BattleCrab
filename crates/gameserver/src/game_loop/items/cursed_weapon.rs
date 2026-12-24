@@ -197,25 +197,7 @@ pub(crate) fn try_pickup(
         .get_component::<Player>(&player_oid)
         .is_some_and(|p| p.cursed_weapon_equipped_id != 0);
     if already_cursed {
-        // `CursedWeaponsManager.activate`'s "cannot own 2 cursed swords" branch:
-        // the weapon already held gets a **full stage bonus** — Java sets its
-        // count to `stageKills - 1` and then calls `increaseKills`, so the very
-        // next increment trips the stage boundary and levels the skill — and
-        // the newly grabbed one is erased (`setPlayer` + `endOfLife`, which for
-        // a non-activated weapon just destroys the item and resets it).
-        let held_id = world
-            .objects
-            .get_component::<Player>(&player_oid)
-            .map_or(0, |p| p.cursed_weapon_equipped_id);
-        if let Some(held) = idx_by_item(world, held_id) {
-            world.cursed_weapons[held].nb_kills = world.cursed_weapons[held].stage_kills - 1;
-            increase_kills(world, held);
-        }
-        // `setPlayer(player); endOfLife()`: for a weapon that never activated
-        // that is the row removed, `S1_HAS_DISAPPEARED` to everyone and the
-        // reset (the item never reached the bag). Round 13: the port only
-        // reset, so no announce and a row a wielder's drop wrote stayed.
-        crate::game_loop::admin::cursed_weapons::end_of_life(world, idx);
+        absorb_second_weapon(world, idx, player_oid);
         let _ = client_id;
         return;
     }
@@ -223,38 +205,29 @@ pub(crate) fn try_pickup(
     // `CursedWeapon.activate`: a mounted picker is set down first; when the
     // dismount is refused (a wyvern in mid-air) the pickup fails and the
     // weapon falls back to the ground where they are.
-    let mounted = |world: &World| {
-        world
-            .objects
-            .get_component::<Player>(&player_oid)
-            .is_some_and(Player::is_mounted)
-    };
-    if mounted(world) {
-        crate::game_loop::admin::mounts::dismount(world, player_oid);
-        if mounted(world) {
-            crate::game_loop::helpers::send_sm_to_player(
-                world,
-                player_oid,
-                sm_ids::YOU_HAVE_FAILED_TO_PICK_UP_S1,
-                &[SmParam::ItemName(item_id)],
-            );
-            let at = maybe_position(world, player_oid).unwrap_or(pos);
-            let oid = spawn_ground_item(
-                world,
-                item_id,
-                1,
-                0,
-                at.x,
-                at.y,
-                at.z,
-                player_oid,
-                DropSource::CursedWeapon,
-            );
-            let cw = &mut world.cursed_weapons[idx];
-            cw.is_dropped = true;
-            cw.dropped_item_oid = oid;
-            return;
-        }
+    if !set_down(world, player_oid) {
+        crate::game_loop::helpers::send_sm_to_player(
+            world,
+            player_oid,
+            sm_ids::YOU_HAVE_FAILED_TO_PICK_UP_S1,
+            &[SmParam::ItemName(item_id)],
+        );
+        let at = maybe_position(world, player_oid).unwrap_or(pos);
+        let oid = spawn_ground_item(
+            world,
+            item_id,
+            1,
+            0,
+            at.x,
+            at.y,
+            at.z,
+            player_oid,
+            DropSource::CursedWeapon,
+        );
+        let cw = &mut world.cursed_weapons[idx];
+        cw.is_dropped = true;
+        cw.dropped_item_oid = oid;
+        return;
     }
 
     // Curse the picker (equip + transform + skill + full heal + announce).
@@ -263,6 +236,41 @@ pub(crate) fn try_pickup(
     // `duration`, as in Java.
     activate(world, idx, player_oid);
     arm_expiry(world, idx);
+}
+
+/// `CursedWeapon.activate`'s `isMounted() && !dismount()`: set a mounted
+/// player down; whether they now stand on foot (a wyvern in mid-air refuses).
+pub(crate) fn set_down(world: &mut World, player_oid: i32) -> bool {
+    let mounted = |world: &World| {
+        world
+            .objects
+            .get_component::<Player>(&player_oid)
+            .is_some_and(Player::is_mounted)
+    };
+    if mounted(world) {
+        crate::game_loop::admin::mounts::dismount(world, player_oid);
+    }
+    !mounted(world)
+}
+
+/// `CursedWeaponsManager.activate`'s "cannot own 2 cursed swords" branch, for
+/// a pickup and for `//cw_add`: the weapon already held gets a **full stage
+/// bonus** — Java sets its count to `stageKills - 1` and then calls
+/// `increaseKills`, so the very next increment trips the stage boundary and
+/// levels the skill — and the new one (`idx`) is erased (`setPlayer` +
+/// `endOfLife`, which for a weapon that never activated is the row removed,
+/// `S1_HAS_DISAPPEARED` to everyone and the reset; the item never reaches the
+/// bag here).
+pub(crate) fn absorb_second_weapon(world: &mut World, idx: usize, player_oid: i32) {
+    let held_id = world
+        .objects
+        .get_component::<Player>(&player_oid)
+        .map_or(0, |p| p.cursed_weapon_equipped_id);
+    if let Some(held) = idx_by_item(world, held_id) {
+        world.cursed_weapons[held].nb_kills = world.cursed_weapons[held].stage_kills - 1;
+        increase_kills(world, held);
+    }
+    crate::game_loop::admin::cursed_weapons::end_of_life(world, idx);
 }
 
 // ---------------------------------------------------------------------------

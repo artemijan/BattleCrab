@@ -102,10 +102,10 @@ impl<'w> QuestCtx<'w> {
         }
     }
 
-    /// A context outside any event, for tests that drive the `QuestState`
-    /// API directly.
-    #[cfg(test)]
-    pub(crate) fn new_for_test(
+    /// A context outside any event, for the administrator's quest editor
+    /// (`AdminShowQuests`) and the tests, which drive the `QuestState` API
+    /// directly.
+    pub(crate) fn outside_event(
         world: &'w mut World,
         client_id: u32,
         player: i32,

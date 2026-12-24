@@ -491,7 +491,7 @@ fn raid_at_the_gate(world: &mut World, size: i32) -> (i32, Vec<Outbox>) {
 fn at_the_castle(world: &mut World, oid: i32) {
     let script = world.quests.by_name(Q10286).unwrap().clone();
     let client = game_loop::helpers::client_for_player(world, oid).unwrap();
-    let mut qs = game_loop::quests::QuestCtx::new_for_test(world, client, oid, script);
+    let mut qs = game_loop::quests::QuestCtx::outside_event(world, client, oid, script);
     qs.ensure_qs();
     qs.start_quest();
     qs.set_memo_state(2);

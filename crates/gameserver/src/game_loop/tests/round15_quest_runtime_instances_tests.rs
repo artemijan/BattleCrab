@@ -83,7 +83,7 @@ fn quest_packets(out: &[Vec<u8>]) -> Vec<&'static str> {
 fn start_quest_sends_what_java_sends() {
     let (mut world, mut rx, script) = probe_world();
     drain(&mut rx);
-    let mut ctx = quests::QuestCtx::new_for_test(&mut world, CID, PLAYER, script);
+    let mut ctx = quests::QuestCtx::outside_event(&mut world, CID, PLAYER, script);
     ctx.start_quest();
     assert_eq!(
         quest_packets(&drain(&mut rx)),
@@ -104,10 +104,10 @@ fn start_quest_sends_what_java_sends() {
 #[test]
 fn set_cond_sends_the_log_list_even_unchanged() {
     let (mut world, mut rx, script) = probe_world();
-    let mut ctx = quests::QuestCtx::new_for_test(&mut world, CID, PLAYER, script);
+    let mut ctx = quests::QuestCtx::outside_event(&mut world, CID, PLAYER, script);
     ctx.start_quest();
     drain(&mut rx);
-    let mut ctx = quests::QuestCtx::new_for_test(
+    let mut ctx = quests::QuestCtx::outside_event(
         &mut world,
         CID,
         PLAYER,
@@ -115,7 +115,7 @@ fn set_cond_sends_the_log_list_even_unchanged() {
     );
     ctx.set_cond(1, true);
     assert_eq!(quest_packets(&drain(&mut rx)), ["NpcLog", "PlaySound"]);
-    let mut ctx = quests::QuestCtx::new_for_test(
+    let mut ctx = quests::QuestCtx::outside_event(
         &mut world,
         CID,
         PLAYER,
@@ -132,12 +132,12 @@ fn set_cond_sends_the_log_list_even_unchanged() {
 #[test]
 fn set_state_to_the_same_state_sends_nothing() {
     let (mut world, mut rx, script) = probe_world();
-    let mut ctx = quests::QuestCtx::new_for_test(&mut world, CID, PLAYER, script);
+    let mut ctx = quests::QuestCtx::outside_event(&mut world, CID, PLAYER, script);
     ctx.start_quest();
     ctx.set_state(crate::model::quest::state::STARTED);
     drop(ctx);
     drain(&mut rx);
-    let mut ctx = quests::QuestCtx::new_for_test(
+    let mut ctx = quests::QuestCtx::outside_event(
         &mut world,
         CID,
         PLAYER,
@@ -153,7 +153,7 @@ fn set_state_to_the_same_state_sends_nothing() {
 fn exit_quest_not_started_still_plays_the_finish_sound() {
     let (mut world, mut rx, script) = probe_world();
     drain(&mut rx);
-    let mut ctx = quests::QuestCtx::new_for_test(&mut world, CID, PLAYER, script);
+    let mut ctx = quests::QuestCtx::outside_event(&mut world, CID, PLAYER, script);
     ctx.exit_quest(false, true);
     assert!(ctx.is_created(), "nothing to exit");
     assert_eq!(quest_packets(&drain(&mut rx)), ["PlaySound"]);
@@ -164,7 +164,7 @@ fn exit_quest_not_started_still_plays_the_finish_sound() {
 #[test]
 fn memo_state_reads_zero_until_started() {
     let (mut world, _rx, script) = probe_world();
-    let mut ctx = quests::QuestCtx::new_for_test(&mut world, CID, PLAYER, script);
+    let mut ctx = quests::QuestCtx::outside_event(&mut world, CID, PLAYER, script);
     ctx.set_memo_state(3);
     ctx.set_memo_state_ex(1, 7);
     assert_eq!(ctx.memo_state(), 0);
@@ -188,7 +188,7 @@ fn a_logout_leaves_no_timer_for_the_next_login() {
     quests::timers::add(&mut world, SCRIPT, "U", 60_000, 0, 0, false);
     store_and_remove_player(&mut world, PLAYER);
     let _rx = ingame_player(&mut world, CID, PLAYER, 0, 0, 0);
-    let ctx = quests::QuestCtx::new_for_test(&mut world, CID, PLAYER, script);
+    let ctx = quests::QuestCtx::outside_event(&mut world, CID, PLAYER, script);
     assert!(!ctx.has_timer("T", 0, PLAYER));
     assert!(ctx.has_timer("U", 0, 0), "a holder of no player stays");
 }

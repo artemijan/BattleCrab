@@ -581,41 +581,118 @@ pub(super) fn admin_show_quests(world: &mut World, client_id: u32, object_id: i3
     );
 }
 
-/// `//quest_info [name]` — the registered quest scripts (bare: list; with a
-/// name: its registration detail from the compiled-in registry).
+/// `AdminQuest`'s `//quest_info <name>` — one script's id, path, listener
+/// types, NPCs and quest items on `npc-quests.htm`, under its Reload / name /
+/// Unload links.
+///
+/// Round 21: a bare `//quest_info` listed every script (Java: nothing — its
+/// test is `startsWith("admin_quest_info ")`), and a named one opened a
+/// port-made page with a different not-found line. The listener types are
+/// the `EventType`s of the hooks the script registers, in a fixed order where
+/// Java has registration order; the quest-timer rows are not shown.
 pub(super) fn admin_quest_info(world: &mut World, client_id: u32, args: &[&str]) {
-    let quests = world.quests.clone();
-    if let Some(&name) = args.first() {
-        let Some(script) = quests.by_name(name) else {
-            send_message(
-                world,
-                client_id,
-                &format!("Couldn't find quest or script: {name}"),
-            );
-            return;
-        };
-        let html = format!(
-            "<html><title>{}</title><body>ID: {}<br>Start NPCs: {:?}<br>Talk NPCs: {:?}<br>\
-             First-talk NPCs: {:?}<br></body></html>",
-            script.name(),
-            script.id(),
-            script.start_npcs(),
-            script.talk_npcs(),
-            script.first_talk_npcs(),
-        );
-        super::menu::send_admin_html_content(world, client_id, &html);
+    if args.is_empty() {
         return;
     }
-    let mut rows = String::new();
-    for name in quests.names() {
-        rows.push_str(&format!(
-            "<tr><td><a action=\"bypass -h admin_quest_info {name}\">{name}</a></td></tr>"
-        ));
+    let quest_name = args.join(" ");
+    let Some(quest) = world.quests.by_name(&quest_name) else {
+        send_message(
+            world,
+            client_id,
+            &format!("Couldn't find quest or script with name {quest_name} !"),
+        );
+        return;
+    };
+    let npc_listeners = crate::game_loop::quests::npc_listeners(quest.as_ref());
+    let other_listeners: [(&str, &[i32]); 5] = [
+        ("ON_CREATURE_ZONE_ENTER", quest.enter_zone_ids()),
+        ("ON_CREATURE_ZONE_EXIT", quest.exit_zone_ids()),
+        ("ON_INSTANCE_ENTER", quest.instance_templates()),
+        ("ON_INSTANCE_LEAVE", quest.instance_templates()),
+        ("ON_ITEM_TALK", quest.item_talk_items()),
+    ];
+    // Java's one `counter` runs through the three lists, reset only where a
+    // list is cut short.
+    let mut counter = 0;
+    let mut types: Vec<&str> = Vec::new();
+    for (ty, ids) in npc_listeners.iter().chain(other_listeners.iter()) {
+        if ids.is_empty() {
+            continue;
+        }
+        types.push(ty);
+        counter += 1;
+        if counter > 10 {
+            counter = 0;
+            break;
+        }
     }
-    let html = format!(
-        "<html><title>Quest scripts</title><body><table width=270>{rows}</table></body></html>"
+    let npc_ids: std::collections::BTreeSet<i32> = npc_listeners
+        .iter()
+        .flat_map(|(_, ids)| ids.iter().copied())
+        .collect();
+    let mut npcs: Vec<String> = Vec::new();
+    for id in &npc_ids {
+        npcs.push(id.to_string());
+        counter += 1;
+        if counter > 50 {
+            counter = 0;
+            break;
+        }
+    }
+    let events = if types.is_empty() {
+        String::new()
+    } else {
+        format!("{}: {}", types.len(), types.join(", "))
+    };
+    let npcs = if npcs.is_empty() {
+        String::new()
+    } else {
+        format!("{}: {}", npc_ids.len(), npcs.join(", "))
+    };
+    // `getRegisteredItemIds()` is null for a script that registers none.
+    let quest_items = quest.quest_items();
+    let items = if quest_items.is_empty() {
+        String::new()
+    } else {
+        let mut listed: Vec<String> = Vec::new();
+        for id in quest_items {
+            listed.push(id.to_string());
+            counter += 1;
+            if counter > 20 {
+                break;
+            }
+        }
+        format!("{}:{}", quest_items.len(), listed.join(", "))
+    };
+    let row = |label: &str, value: &str| {
+        format!(
+            "<tr><td colspan=\"4\"><table width=270 border=0 bgcolor=131210><tr><td width=270>\
+             <font color=\"LEVEL\">{label}:</font> <font color=00FF00>{value}</font></td></tr>\
+             </table></td></tr>"
+        )
+    };
+    let name = quest.name();
+    let mut sb = row("ID", &quest.id().to_string());
+    sb.push_str(&row("Name", name));
+    sb.push_str(&row("Path", quest.html_dir()));
+    sb.push_str(&row("Events", &events));
+    if !npcs.is_empty() {
+        sb.push_str(&row("NPCs", &npcs));
+    }
+    if !items.is_empty() {
+        sb.push_str(&row("Items", &items));
+    }
+    let header = format!(
+        "<table><tr><td width=\"50\" align=\"left\"><a action=\"bypass -h admin_quest_reload {name}\">Reload</a></td> \
+         <td width=\"150\"  align=\"center\"><a action=\"bypass -h admin_quest_info {name}\">{name}</a></td> \
+         <td width=\"50\" align=\"right\"><a action=\"bypass -h admin_script_unload {name}\">Unload</a></td></tr></table>"
     );
-    super::menu::send_admin_html_content(world, client_id, &html);
+    super::menu::show_admin_html_replace(
+        world,
+        client_id,
+        "npc-quests.htm",
+        &[("quests", sb), ("questName", header)],
+    );
 }
 
 /// `//clanhall [id [give|take]]` — list halls with owners; `give` hands the

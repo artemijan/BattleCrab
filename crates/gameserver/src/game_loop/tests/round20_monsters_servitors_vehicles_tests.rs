@@ -211,7 +211,7 @@ fn gordon_goes_for_a_cursed_weapon_wielder() {
 
     let script: Arc<dyn QuestScript> = Arc::new(crate::scripts::combat_npcs::Gordon);
     for player in [8840, 8841] {
-        let mut ctx = QuestCtx::new_for_test(&mut world, 1, player, script.clone());
+        let mut ctx = QuestCtx::outside_event(&mut world, 1, player, script.clone());
         ctx.npc = NPC_OID;
         ctx.npc_id = GORDON;
         script.on_creature_see(&mut ctx, player);

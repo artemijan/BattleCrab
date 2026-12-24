@@ -201,7 +201,10 @@ pub enum ScheduledTask {
     },
     /// Baium's 60 s CHECK_ATTACK beat: 30-min-idle reset (revert to stone +
     /// clear the zone) or a `<75%`-HP self-heal after 5 min without a hit.
-    BaiumCheckAttack,
+    /// Carries the live Baium it watches, so an ended fight's beat stops.
+    BaiumCheckAttack {
+        baium_oid: i32,
+    },
     /// 15 minutes after Baium dies: despawn the exit cube and oust any
     /// stragglers still in the lair (Java's post-kill `CLEAR_ZONE`).
     BaiumClearZone,

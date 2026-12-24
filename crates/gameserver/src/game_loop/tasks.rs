@@ -337,8 +337,10 @@ pub(crate) fn apply_due_tasks(world: &mut World) {
             }
             ScheduledTask::BaiumSelectTarget => baium::handle_select_target(world),
             ScheduledTask::BaiumCinematic { step } => baium::handle_cinematic_step(world, step),
-            ScheduledTask::BaiumCheckAttack => baium::handle_check_attack(world),
-            ScheduledTask::BaiumClearZone => baium::clear_zone(world),
+            ScheduledTask::BaiumCheckAttack { baium_oid } => {
+                baium::handle_check_attack(world, baium_oid);
+            }
+            ScheduledTask::BaiumClearZone => baium::handle_clear_zone_timer(world),
             ScheduledTask::BaiumManageSkills { baium_oid } => {
                 baium::manage_and_cast(world, baium_oid);
             }

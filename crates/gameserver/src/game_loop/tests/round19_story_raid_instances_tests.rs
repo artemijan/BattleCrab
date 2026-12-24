@@ -14,7 +14,7 @@ const NORNIL_DOOR_3: i32 = 16200201;
 
 fn chases(world: &mut World, clone: i32) -> bool {
     let script = world.quests.by_name(NORNIL).unwrap();
-    let ctx = game_loop::quests::QuestCtx::new_for_test(world, 1, PLAYER, script);
+    let ctx = game_loop::quests::QuestCtx::outside_event(world, 1, PLAYER, script);
     ctx.has_timer("check_agrro", clone, 0)
 }
 

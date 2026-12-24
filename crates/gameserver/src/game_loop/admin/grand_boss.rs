@@ -1,35 +1,49 @@
 //! `AdminGrandBoss` — the Game panel's "Grand Boss Info" button. `//grandboss`
 //! opens a boss menu; `//grandboss <id>` shows one boss's status / respawn time
 //! / players-in-zone from [`crate::model::grand_boss`] (the `grandboss_data`
-//! slice loaded at boot). The mutation buttons on the per-boss panels
-//! (`//grandboss_skip|respawn|minions|abort`) drive the grand-boss AI, which is
-//! unported (G21) — in this dist Java's `antharasAi()`/`baiumAi()` return null,
-//! so those buttons throw an NPE the dispatcher catches; that outcome is
-//! reproduced here until the AI lands.
+//! slice loaded at boot). The per-boss panels' buttons
+//! (`//grandboss_skip|respawn|minions|abort`) drive the Antharas, Baium and
+//! Trasken scripts (`notifyEvent`).
+//!
+//! Round 21: the buttons of Antharas and Baium answered with a reproduced
+//! `NullPointerException`, from an older build whose script lookup returned
+//! null; the target's `ScriptManager.getScript` finds both. The Core, Orfen,
+//! Queen Ant and Valakas pages counted no players ("Zone not found!") though
+//! Java names a zone for each of them, and the menu's Orfen button (29325)
+//! answered "Wrong ID!".
 
 use super::send_message;
+use crate::game_loop::npc::bosses::{antharas, baium};
 use crate::world::World;
 
-// Boss NPC ids (Java `AdminGrandBoss` constants).
-const ANTHARAS: i32 = 29068;
+// Boss NPC ids and zones (Java `AdminGrandBoss` constants).
+const ANTHARAS: i32 = antharas::ANTHARAS;
 /// `AdminGrandBoss.ANTHARAS_ZONE` — the Antharas Nest `NoRestartZone`.
 const ANTHARAS_ZONE: i32 = 70050;
-const VALAKAS: i32 = 29028;
-const BAIUM: i32 = 29020;
+const BAIUM: i32 = baium::BAIUM;
 /// `AdminGrandBoss.BAIUM_ZONE`.
 const BAIUM_ZONE: i32 = 70051;
-const QUEENANT: i32 = 29001;
-const ORFEN: i32 = 29014;
-const CORE: i32 = 29006;
 const BELETH: i32 = crate::scripts::beleth::BELETH;
-const TRASKEN: i32 = crate::scripts::trasken::TRASKEN;
-const LINDVIOR: i32 = crate::scripts::lindvior::LINDVIOR;
+const CORE: i32 = 29006;
+const CORE_ZONE: i32 = 12007;
 const HELIOS: i32 = crate::scripts::helios::HELIOS;
 const KELBIM: i32 = crate::scripts::kelbim::KELBIM;
+const LINDVIOR: i32 = crate::scripts::lindvior::LINDVIOR;
+/// The Orfen of `grandboss_data` and the Orfen script.
+const ORFEN: i32 = 29014;
+/// J, fixed: Java's `ORFEN` is 29325, which the menu's button sends but no
+/// `grandboss_data` row carries, so its page threw. It shows the 29014 row.
+const ORFEN_PANEL: i32 = 29325;
+const ORFEN_ZONE: i32 = 12013;
+const QUEENANT: i32 = 29001;
+const QUEENANT_ZONE: i32 = 12012;
+const TRASKEN: i32 = crate::scripts::trasken::TRASKEN;
+const VALAKAS: i32 = 29028;
+const VALAKAS_ZONE: i32 = 12010;
 
 /// The bosses the panel knows (Java `Arrays.asList(...)` in `manageHtml`).
 const PANEL_BOSSES: [i32; 11] = [
-    ANTHARAS, VALAKAS, BAIUM, QUEENANT, ORFEN, CORE, TRASKEN, BELETH, LINDVIOR, HELIOS, KELBIM,
+    ANTHARAS, BAIUM, BELETH, CORE, HELIOS, KELBIM, LINDVIOR, ORFEN, QUEENANT, TRASKEN, VALAKAS,
 ];
 
 /// `//grandboss` — no arg opens the boss list; `//grandboss <id>` shows one
@@ -47,6 +61,11 @@ pub(super) fn admin_grandboss(world: &mut World, client_id: u32, args: &[&str]) 
 
 /// Java `AdminGrandBoss.manageHtml`: render one boss's status page.
 fn manage_html(world: &mut World, client_id: u32, boss_id: i32) {
+    let boss_id = if boss_id == ORFEN_PANEL {
+        ORFEN
+    } else {
+        boss_id
+    };
     if !PANEL_BOSSES.contains(&boss_id) {
         send_message(world, client_id, "Wrong ID!");
         return;
@@ -125,13 +144,14 @@ fn manage_html(world: &mut World, client_id: u32, boss_id: i32) {
         "Already respawned!".to_string()
     };
 
-    // `bossZone != null ? bossZone.getPlayersInside().size() : "Zone not found!"`
-    // — only Antharas, Baium, Trasken, Beleth, Lindvior, Helios and Kelbim have a nest zone in Java's table, so every
-    // other boss shows the fallback string, which is Java's behaviour and not a
-    // gap.
-    let players_inside = match boss_zone_id(boss_id) {
-        Some(zone_id) => players_in_zone(world, zone_id).to_string(),
-        None => "Zone not found!".to_string(),
+    // `bossZone != null ? bossZone.getPlayersInside().size() : "Zone not found!"`.
+    let zone_id = boss_zone_id(boss_id);
+    let players_inside = if world.data.zone_data.by_id(zone_id).is_some() {
+        crate::game_loop::space::zones::players_in_zone(world, zone_id)
+            .len()
+            .to_string()
+    } else {
+        "Zone not found!".to_string()
     };
 
     let replacements = [
@@ -143,49 +163,27 @@ fn manage_html(world: &mut World, client_id: u32, boss_id: i32) {
     super::menu::show_admin_html_replace(world, client_id, html_patch, &replacements);
 }
 
-/// The `NoRestartZone` Java pairs with a boss on this panel (`ANTHARAS_ZONE` /
-/// `BAIUM_ZONE` / `TRASKEN_ZONE` / `BELETH_ZONE` / `LINDVIOR_ZONE` /
-/// `HELIOS_ZONE` / `KELBIM_ZONE`). The other four panel bosses have none.
-fn boss_zone_id(boss_id: i32) -> Option<i32> {
+/// The zone Java pairs with each panel boss.
+fn boss_zone_id(boss_id: i32) -> i32 {
     match boss_id {
-        ANTHARAS => Some(ANTHARAS_ZONE),
-        BAIUM => Some(BAIUM_ZONE),
-        TRASKEN => Some(crate::scripts::trasken::LAIR),
-        BELETH => Some(crate::scripts::beleth::CHAMBER),
-        LINDVIOR => Some(crate::scripts::lindvior::LAIR),
-        HELIOS => Some(crate::scripts::helios::THRONE),
-        KELBIM => Some(crate::scripts::kelbim::CASTLE),
-        _ => None,
+        ANTHARAS => ANTHARAS_ZONE,
+        BAIUM => BAIUM_ZONE,
+        BELETH => crate::scripts::beleth::CHAMBER,
+        CORE => CORE_ZONE,
+        HELIOS => crate::scripts::helios::THRONE,
+        KELBIM => crate::scripts::kelbim::CASTLE,
+        LINDVIOR => crate::scripts::lindvior::LAIR,
+        ORFEN => ORFEN_ZONE,
+        QUEENANT => QUEENANT_ZONE,
+        TRASKEN => crate::scripts::trasken::LAIR,
+        _ => VALAKAS_ZONE,
     }
 }
 
-/// `ZoneManager.getZoneById(id).getPlayersInside().size()` — the port has no
-/// per-zone occupancy list, so the players are tested against the zone's
-/// territory instead. Same answer, since Java's list is maintained by exactly
-/// these enter/exit tests.
-fn players_in_zone(world: &World, zone_id: i32) -> usize {
-    let Some(zone) = world.data.zone_data.zones.iter().find(|z| z.id == zone_id) else {
-        return 0;
-    };
-    world
-        .in_game_player_oids()
-        .filter(|oid| {
-            world
-                .objects
-                .get_component::<crate::model::components::space::Position>(oid)
-                .is_some_and(|p| {
-                    p.z >= zone.territory.min_z
-                        && p.z <= zone.territory.max_z
-                        && zone.territory.contains_2d(p.x, p.y)
-                })
-        })
-        .count()
-}
-
 /// `//grandboss_skip|respawn|minions|abort <id>` — the per-boss panel's action
-/// buttons. Each targets the grand-boss AI (Antharas for skip; Antharas + Baium
-/// for the rest). Both AI accessors `return null` in this build, so Java NPEs
-/// on the `notifyEvent` call; the same failure is reproduced here.
+/// buttons: skip for Antharas; respawn and abort for Antharas, Baium and
+/// Trasken; minions for Antharas and Baium. Each script answers the GM itself;
+/// all but `minions` then redraw the boss's page.
 pub(super) fn admin_grandboss_action(
     world: &mut World,
     client_id: u32,
@@ -202,61 +200,48 @@ pub(super) fn admin_grandboss_action(
         exec_exception_nfe(world, client_id, command, args, id_str);
         return;
     };
-    // Trasken's script answers, unlike the two below.
-    let answer = match command {
-        "admin_grandboss_respawn" if id == TRASKEN => {
-            Some(crate::scripts::trasken::admin_respawn(world))
+    let answer = match (command, id) {
+        ("admin_grandboss_skip", ANTHARAS) => Some(Some(antharas::admin_skip_waiting(world))),
+        ("admin_grandboss_respawn", ANTHARAS) => Some(Some(antharas::admin_respawn(world))),
+        ("admin_grandboss_respawn", BAIUM) => Some(baium::admin_respawn(world)),
+        ("admin_grandboss_respawn", TRASKEN) => {
+            Some(Some(crate::scripts::trasken::admin_respawn(world)))
         }
-        "admin_grandboss_abort" if id == TRASKEN => {
-            Some(crate::scripts::trasken::admin_abort(world))
+        ("admin_grandboss_minions", ANTHARAS) => Some(Some(antharas::admin_despawn_minions(world))),
+        ("admin_grandboss_minions", BAIUM) => Some(Some(baium::admin_despawn_minions(world))),
+        ("admin_grandboss_abort", ANTHARAS) => Some(Some(antharas::admin_abort(world))),
+        ("admin_grandboss_abort", BAIUM) => Some(Some(baium::admin_abort(world))),
+        ("admin_grandboss_abort", TRASKEN) => {
+            Some(Some(crate::scripts::trasken::admin_abort(world)))
         }
         _ => None,
     };
-    if let Some(answer) = answer {
-        send_message(world, client_id, answer);
-        manage_html(world, client_id, id);
-        return;
-    }
-    // `skip` is Antharas-only; respawn/minions/abort also handle Baium.
-    let supported: &[i32] = if command == "admin_grandboss_skip" {
-        &[ANTHARAS]
-    } else {
-        &[ANTHARAS, BAIUM]
-    };
-    if supported.contains(&id) {
-        // **Not a gap.** `AdminGrandBoss.antharasAi()` / `baiumAi()` are
-        // literally `return null;` in this build — the `QuestManager` lookup
-        // beneath them is commented out — so every one of these buttons NPEs in
-        // Java too, whatever the boss AI does. The port reproduces the NPE
-        // rather than wiring the (ported) Antharas/Baium AI behind a button
-        // that is dead upstream.
-        exec_exception_npe(world, client_id, command, args);
-    } else {
+    let Some(answer) = answer else {
         send_message(world, client_id, "Wrong ID!");
+        return;
+    };
+    if let Some(text) = answer {
+        send_message(world, client_id, text);
+    }
+    if command != "admin_grandboss_minions" {
+        manage_html(world, client_id, id);
     }
 }
 
-/// Reproduce `AdminCommandHandler`'s `catch (RuntimeException)` message for the
-/// null-AI `NullPointerException` (Java prints `"Exception during execution of
-/// '<full>': " + e` — note the two spaces after "of").
-fn exec_exception_npe(world: &World, client_id: u32, command: &str, args: &[&str]) {
-    let full = if args.is_empty() {
-        command.to_string()
-    } else {
-        format!("{command} {}", args.join(" "))
-    };
-    send_message(
-        world,
-        client_id,
-        &format!("Exception during execution of  '{full}': java.lang.NullPointerException"),
-    );
-}
-
-/// As above for the `Integer.parseInt` `NumberFormatException` (unreachable via
-/// the panel buttons, which hardcode numeric ids, but faithful to a typed
-/// non-numeric arg).
-fn exec_exception_nfe(world: &World, client_id: u32, command: &str, args: &[&str], bad: &str) {
-    let full = format!("{command} {}", args.join(" "));
+/// `AdminCommandHandler`'s `catch (RuntimeException)` message (Java prints
+/// `"Exception during execution of  '<full>': " + e` — note the two spaces
+/// after "of") for an `Integer.parseInt` `NumberFormatException`.
+pub(super) fn exec_exception_nfe(
+    world: &World,
+    client_id: u32,
+    command: &str,
+    args: &[&str],
+    bad: &str,
+) {
+    let full = std::iter::once(command)
+        .chain(args.iter().copied())
+        .collect::<Vec<_>>()
+        .join(" ");
     send_message(
         world,
         client_id,

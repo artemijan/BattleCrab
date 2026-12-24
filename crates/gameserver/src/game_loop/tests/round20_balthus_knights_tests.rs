@@ -30,7 +30,7 @@ fn in_the_nest(class: i32, race: i32) -> (World, i32) {
 /// `event` on `npc`'s clock in Antharas' nest, now.
 fn clock(world: &mut World, npc: i32, event: &str) {
     let script = world.quests.by_name(NEST).unwrap();
-    let mut ctx = QuestCtx::new_for_test(world, 1, 0, script.clone());
+    let mut ctx = QuestCtx::outside_event(world, 1, 0, script.clone());
     ctx.npc = npc;
     script.on_timer_event(&mut ctx, event);
 }
@@ -38,7 +38,7 @@ fn clock(world: &mut World, npc: i32, event: &str) {
 /// Whether the knight's clock runs on.
 fn on_the_clock(world: &mut World, knight: i32) -> bool {
     let script = world.quests.by_name(NEST).unwrap();
-    QuestCtx::new_for_test(world, 1, 0, script).has_timer("KNIGHT", knight, 0)
+    QuestCtx::outside_event(world, 1, 0, script).has_timer("KNIGHT", knight, 0)
 }
 
 fn prey(world: &World, knight: i32) -> i32 {
@@ -71,7 +71,7 @@ fn the_knights_hold_back_the_young_dragons() {
     npc_do_die(&mut world, young, PLAYER);
     {
         let script = world.quests.by_name(NEST).unwrap();
-        let mut ctx = QuestCtx::new_for_test(&mut world, 1, 0, script);
+        let mut ctx = QuestCtx::outside_event(&mut world, 1, 0, script);
         ctx.cancel_timer("KNIGHT", k, 0);
     }
     clock(&mut world, k, "KNIGHT");
@@ -85,7 +85,7 @@ fn tariah_steels_herself_where_she_stands() {
     let (mut world, id) = in_the_nest(190, 6);
     {
         let script = world.quests.by_name(NEST).unwrap();
-        let mut ctx = QuestCtx::new_for_test(&mut world, 1, PLAYER, script);
+        let mut ctx = QuestCtx::outside_event(&mut world, 1, PLAYER, script);
         ctx.spawn_instance_group(id, "balthus_anta_2523_01m1");
         ctx.spawn_instance_group(id, "balthus_anta_2523_02m3");
     }

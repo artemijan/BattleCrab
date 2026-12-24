@@ -331,7 +331,7 @@ fn new_run(world: &mut World, soldier: i32, again: bool) {
     }
     take_up(world, PLAYER, soldier);
     let script = world.quests.by_name(Q454).unwrap().clone();
-    game_loop::quests::QuestCtx::new_for_test(world, 1, PLAYER, script).set_memo_state(4);
+    game_loop::quests::QuestCtx::outside_event(world, 1, PLAYER, script).set_memo_state(4);
 }
 
 /// Left behind for three checks, he gives up, and Ermian has only thanks.
