@@ -504,6 +504,7 @@ fn make_ready(world: &mut World, player: i32, position: usize) {
     hold(world, player, true);
     for summon in servitor::servitors_of(world, player) {
         crate::game_loop::olympiad::matches::strip_effects(world, summon);
+        visibility::set_summon_invisible(world, summon, true);
         world.objects.add_components(&summon, Immobilized);
     }
 }
@@ -626,6 +627,7 @@ fn starts_in(world: &mut World, id: u32, left: i32) {
         hold(world, c.player, false);
         for summon in servitor::servitors_of(world, c.player) {
             world.objects.remove_component::<Immobilized>(&summon);
+            visibility::set_summon_invisible(world, summon, false);
         }
     }
     update(world, id);
@@ -789,13 +791,14 @@ fn leaves_in(world: &mut World, id: u32, left: i32) {
         return;
     };
     let instance = m.instance;
+    // Every step says it, "0 sec" included.
+    tell(
+        world,
+        id,
+        sm_ids::IN_S1_SEC_YOU_WILL_BE_MOVED_TO_WHERE_YOU_WERE_BEFORE_THE_CEREMONY_OF_CHAOS,
+        &[SmParam::Byte(left)],
+    );
     if left > 0 {
-        tell(
-            world,
-            id,
-            sm_ids::IN_S1_SEC_YOU_WILL_BE_MOVED_TO_WHERE_YOU_WERE_BEFORE_THE_CEREMONY_OF_CHAOS,
-            &[SmParam::Byte(left)],
-        );
         let next = if left > 10 { left - 10 } else { left - 1 };
         step_in(
             world,
@@ -838,6 +841,12 @@ fn release(world: &mut World, player: i32) {
     }
     for summon in servitor::servitors_of(world, player) {
         world.objects.remove_component::<Immobilized>(&summon);
+        if world
+            .objects
+            .has_component::<crate::model::components::space::HiddenNpc>(&summon)
+        {
+            visibility::set_summon_invisible(world, summon, false);
+        }
     }
     let instance = helpers::instance_of(world, player);
     world.instances.remove_member(instance, player, world.tick);

@@ -86,9 +86,8 @@ fn call(ctx: &mut QuestCtx, world: i32, who: &str, room: usize, player: Option<i
         y += ctx.roll(350);
     }
     let mob = ctx.add_spawn(npc_id, (x, y, FLOORS[room / 5], 0), false, 0, world);
-    if let (Some(mob), Some(player)) = (mob, player)
-        && ctx.instance_players(world).contains(&player)
-    {
+    // Java `addAttackPlayerDesire(mob, player)` with no instance check.
+    if let (Some(mob), Some(player)) = (mob, player) {
         ctx.npc_attack_player_desire(mob, player);
     }
 }

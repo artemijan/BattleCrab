@@ -204,42 +204,17 @@ need an audit first. V items come first in each group.
 
 - [ ] **M** Not checked: whether the start-of-siege teleport PvP-flags evicted players through zone revalidation (Java evicts before it activates the zone) — 2026-12-23-round3 §Sieges, Not reached
 - [ ] **M** Not compared: castle chamberlain door/trap prices and function rental, mass gatekeeper, the siege RelationChanged bits — 2026-12-23-round3 §Sieges, Not reached
-- [ ] **M** Baium PLAYER_PORT/SPAWN_ARCHANGEL fallback picks the nearest lair player; Java takes the first its scan yields — round5-bosses-a §2.4
-- [ ] **M** Zaken CavernOfThePirateCaptain `call`: the port also checks the player is still in the instance before the crew attacks — round5-bosses-a §9
-- [ ] **M** Octavis ATTACK_TIMER range test is 3D in the port, 2D in Java — round5-bosses-b §4.2
-- [ ] **M** Istina battleTeleport answers only while the fight is on; Java teleports in any status — round5-bosses-b §5.2
-- [ ] **M** Freya IceQueensCastle ATTACK_KNIGHT: the port adds hate only; Java also sets the attack intention — round5-bosses-b §7.1
 - [ ] **M** Not traced: grand boss respawn bookkeeping on kill (GrandBossManager status and respawn_time) boss by boss — round5-bosses-b §Not reached
 - [ ] **M** Not compared: Seven Signs/Freya instance templates' spawn lists and door states beyond what the scripts name — round9-quests §Not reached
-- [ ] **M** Not audited: Ice Queen's Castle fights (IceQueensCastle, IceQueensCastleBattle, FreyasSteward, Sirra), only the 10285/10286 hand-offs — round9-quests §Not reached
-- [ ] **J** Sailren: a kill outside the zone is ignored (Java behaviour copied) — round5-bosses-a §7.9
-- [ ] **J** Anais CHECK with only summons attacking: Java NPEs; the port returns before spawning the ward but still spends the furnace count — round5-bosses-b §1.2
-- [ ] **J** Lindvior: the ten-minute `clean`/_collapseTask after `lindvior5` not ported; `lindvior4` small-whirlwind deletion replaced by F239's health-mark stages — round5-bosses-b §3.2, §Not reached
-- [ ] **M** Freya's movie group is the instance's players, not Java's 8000 range — round14-npc-dialogs-messages §7.5
-- [ ] **M** Not compared: `Doppelganger.onTeleported`, `Cubic.onTeleported` — round14-summons-pets §Left
-- [ ] **M** `Instance.spawnGroup` returns only this call's NPCs (Java: every NPC the group's lines hold); ON_INSTANCE_CREATED/DESTROY/STATUS_CHANGE live per script — round15-quest-runtime-instances §6.3–6.4
-- [ ] **J** Rune harbor dock lock never holds in Java (index 3 of 3); the busy-dock wait is not ported — round15-residences-minigames-seasonal §3.2
+- [ ] **M** Not audited: Ice Queen's Castle fights beyond ATTACK_KNIGHT and the movie range (IceQueensCastleBattle, FreyasSteward, Sirra) — round9-quests §Not reached; round23-backlog-bosses §10
 - [ ] **M** `Castle.removeOwner` through clan dissolution not compared — round16-castles-forts §1.3
-- [ ] **M** Duel arena closes after the teleport home, not when the duel is decided; arena spawns are a fixed pair, not a random spawn from each half — round17-player-holders §1.14
-- [ ] **M** Balok's kill: Java's `removeNpcs()` makes corpses, eye and gate vanish at once; the port lets them decay — round18-r18-bosses-seeds §3.2
-- [ ] **M** Toyron reads the instance the player stands in (Java `getPlayerInstance(player, true)`); castle/fortress dungeons ask the script's conditions before the template's (refusal page only) — round18-class-skill-npcs §2.2; round18-castle-fort-scripts §7.2
-- [ ] **M** GainakSiege: no `NO_SUMMON_FRIEND` on the battlefield while active (Java FIXME) — round18-missing-scripts §2.5
-- [ ] **M** Venom: the gatekeeper Massymore is not deleted at boot when Venom is dead (J: fix, don't keep) — round19-late-areas §2.4
-- [ ] **M** Lair of Antharas guards/mages are not turned back to their spawn heading at home (`Npc` keeps no spawn heading); Theorn's first call comes on the folk table's period, not 3 s after spawn — round20-dragon-valley-small-areas §1.3, §5.5
-- [ ] **M** Balthus companions Kayleen, Elias, Ultrian, Narita fold Java's attack-then-cast opening into one clock; Stig does not fight back the gem dragons in status 1 — round20-balthus-knights §2.6, §2.8
-- [ ] **M** Ceremony of Chaos: servitors are not hidden in the waiting room, no "0 sec" line; TvT: a stopped event's phase timers can reach a restarted one — round20-events-ceremony-of-chaos §Left
 - [ ] **M** PrisonGuards `CHECK_HOME` reads the attack intention, not the attack stance (a guard can go home up to 15 s sooner); a ferry waiting off a busy harbor stays "under way" (Java: stopped) — round20-monsters-servitors-vehicles §Left
-- [ ] **M** DayNightSpawns: a respawn pending at a phase's end that falls due in the next matching phase stacks on that phase's fresh spawns (Java's `despawnAll` cancels it); `npc_stay_put`/`npc_set_random_walking` assume random animation on when no `SpawnActivity` yet — round20-monsters-servitors-vehicles §Left
 - [ ] **M** Not compared line by line: the airship helm, `MoveToLocationAirShip`, `AirshipAction`, fuel packets — round20-monsters-servitors-vehicles §Left
-- [ ] **M** Apherus: a summon can walk into the shut prison (zone hook hears players only); Eilhalder's `isInCombat` read as a non-empty hate list; Rooney's teleport forgets only those outside his new 3×3 regions — round20-small-area-scripts §Left
-- [ ] **M** `target::set_target` returns early on an unchanged target (Java's `setTarget` still sends `ValidateLocation`; fixed only for door/static shift-click); a second click on a targeted decoy goes to `interact_with_npc` (Java: plain `setTarget`); a refused mercenary ticket doesn't set the target and idle the AI — round21-shiftclick-user-actions §Left
-- [ ] **M** AutoPlay `.playskills`: transient (clan) skills not listed and the order is by id; a learned skill sharing id/level with a worn item's skill stays listed (Java strikes it) — round21-voiced-commands §Left
-- [ ] **M** Seed of Annihilation: the ways teleport only players (Java: any creature); Q454's soldier is matched by whom he follows, not his target — round19-late-areas §3.4
-- [ ] **M** Handy's Block Checker: with the event disabled the managers answer nothing instead of their default window — round19-late-areas §6.1
-- [ ] **M** Chambers of Delusion: the chests' call reaches the whole instance, not 2000; Ashen Shadow's town-exit teleport is a second late and skips the dead (shared `send_back`) — round19-caverns-chambers §7.3, §8.3
+- [ ] **M** Apherus: a summon can walk into the shut prison (zone hook hears players only) — round20-small-area-scripts §Left
+- [ ] **M** A refused mercenary ticket doesn't set the target and idle the AI — round21-shiftclick-user-actions §Left
+- [ ] **M** Seed of Annihilation: the ways teleport only players (Java: any creature) — round19-late-areas §3.4
 - [ ] **M** Sel Mahum: `SCE_CAMPFIRE_END` sends home only the leaders at the fire and takes the sign down (Java: every non-fighting leader within 600, sign kept 5 min); a soldier takes the drill index only when at ease — round19-outposts-wild-areas §2.4, §2.6
-- [ ] **M** Outposts: all seven NPCs registered for talk (Java three); Stakato chief and Spicula elite guards' spawn headings; Orbis spawn's `stopSkillEffects` — round19-outposts-wild-areas §1.2, §4.4–4.5
-- [ ] **M** Primeval Isle: the Trex's special rolls are drawn even with the skill on reuse; the herd's flight point is not geo-validated — round19-outposts-wild-areas §7.8–7.9
+- [ ] **M** Outposts: Stakato chief and Spicula elite guards' spawn headings; Orbis spawn's `stopSkillEffects` — round19-outposts-wild-areas §4.4–4.5
 - [ ] **M** Pailaka Rune Castle: waves are set on the victims by hate, not Java's 1-HP blows; Disciples' Necropolis busy-caster skip left to `npc_do_cast` — round19-pailaka-seven-signs §7.1, §9.1
 - [ ] **M** Memory of Disaster opening goes to the entering player only; Mystic Tavern employee's heading is not reset on the walk home; Story of Freya Knights/Ice Knight don't trade the 1-point blows; Story of Tauti Deton follows any leader, hunters skip the jittered move — round19-story-raid-instances §3.3, §5.3, §6.3, §7.4–7.5
 

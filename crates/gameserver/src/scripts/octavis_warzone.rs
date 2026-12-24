@@ -19,7 +19,7 @@ use crate::game_loop::combat::death::teleport_player;
 use crate::game_loop::helpers::instance_of;
 use crate::game_loop::quests::{QuestCtx, QuestScript};
 use crate::game_loop::space::zones;
-use crate::geo::distance::within_3d;
+use crate::geo::distance::{distance_2d, within_3d};
 use crate::scripts::tauti_warzone::{Attack, cast_something};
 
 const COMMON: i32 = 180;
@@ -471,7 +471,8 @@ fn second_octavis_timer(ctx: &mut QuestCtx, world: i32, mode: usize, event: &str
         ATTACK => {
             if let Some(target) = ctx
                 .npc_most_hated(npc)
-                .filter(|&h| within_3d(ctx.world, npc, h, 1000.0))
+                // Java `calculateDistance2D(mostHated) < 1000`.
+                .filter(|&h| distance_2d(ctx.world, npc, h).is_some_and(|d| d < 1000.0))
             {
                 let skill = if ctx.roll(5) < 3 { SWORD_ENERGY } else { RAGE };
                 ctx.npc_do_cast(npc, target, skill);

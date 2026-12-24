@@ -346,8 +346,11 @@ fn trex_on_attack(ctx: &mut QuestCtx) {
             _ => return,
         }
     };
+    // `!npc.isSkillDisabled(skill) && getRandom(100) <= …`: a skill on reuse
+    // costs no roll.
+    let ready = |ctx: &QuestCtx, (id, lv): (i32, i32)| !ctx.npc_skill_disabled(npc, id, lv);
     if far {
-        if ctx.roll(100) <= 10 * sv {
+        if ready(ctx, (LONG_RANGE_STUN, 1)) && ctx.roll(100) <= 10 * sv {
             let target = ctx.player;
             ctx.npc_cast(npc, target, LONG_RANGE_STUN, 1);
         }
@@ -356,17 +359,15 @@ fn trex_on_attack(ctx: &mut QuestCtx) {
     let Some(mh) = most_hated(ctx, npc) else {
         return;
     };
-    if ctx.roll(100) <= 10 * sv {
-        ctx.npc_cast(npc, mh, LONG_RANGE_STUN, 1);
-    }
-    if ctx.roll(100) <= 5 * sv {
-        ctx.npc_cast(npc, mh, SPECIAL_STUN, 4);
-    }
-    if ctx.roll(100) <= 3 * sv {
-        ctx.npc_cast(npc, mh, SPECIAL_SILENCE, 4);
-    }
-    if ctx.roll(100) <= 5 * sv {
-        ctx.npc_cast(npc, mh, SPECIAL_SPIN, 4);
+    for (skill, odds) in [
+        ((LONG_RANGE_STUN, 1), 10),
+        ((SPECIAL_STUN, 4), 5),
+        ((SPECIAL_SILENCE, 4), 3),
+        ((SPECIAL_SPIN, 4), 5),
+    ] {
+        if ready(ctx, skill) && ctx.roll(100) <= odds * sv {
+            ctx.npc_cast(npc, mh, skill.0, skill.1);
+        }
     }
 }
 
@@ -403,7 +404,13 @@ fn monster_on_creature_see(ctx: &mut QuestCtx, creature: i32) {
             at.x + (dx / len * 3000.0) as i32,
             at.y + (dy / len * 3000.0) as i32,
         );
-        ai::move_npc_to(ctx.world, npc, nx, ny, at.z);
+        // `GeoEngine.getValidLocation(npc, x, y, z)`: as far as the ground
+        // lets it run.
+        let (vx, vy, vz) = ctx
+            .world
+            .geo_of(npc)
+            .get_valid_location(at.x, at.y, at.z, nx, ny, at.z);
+        ai::move_npc_to(ctx.world, npc, vx, vy, vz);
         return;
     }
     let Some(tpl) = ctx.world.data.npc_data.get(ctx.npc_id) else {

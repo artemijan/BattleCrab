@@ -23,6 +23,10 @@
 //! at the same dock. A ferry that reaches the last point before a harbor
 //! another ferry is anchored at waits off it, shouting its "has been delayed"
 //! line, and polls every 5 s (Java's `dockBusy` branch, `DockSchedule.busy`).
+//! J, fixed: Java's `_docksBusy` has three slots and `RUNE_HARBOR` is 3, so
+//! `dockShip(RUNE_HARBOR, …)` throws and Rune never reads as busy; here the
+//! two Rune ferries do wait for each other, as the scripts' `BUSY_RUNE` lines
+//! mean.
 //! The anchoring and leaving ferry plays `itemsound.ship_arrival_departure`
 //! (`DockSchedule.sound`).
 

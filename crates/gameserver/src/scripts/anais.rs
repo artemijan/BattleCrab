@@ -111,6 +111,14 @@ impl QuestScript for Anais {
                 let prey = prey(ctx).filter(|_| !ctx.is_oid_dead(npc));
                 let (Some((x, y, z, _)), Some(prey)) = (at, prey) else {
                     ctx.npc_set_display_effect(furnace, OUT);
+                    // J, fixed: with only summons on him Java's CHECK throws on
+                    // the missing player after spending the furnace. No ward
+                    // can go out, so the furnace is not spent: the same mark
+                    // lights it again on his next blow taken.
+                    if at.is_some() && !ctx.is_oid_dead(npc) {
+                        let lit = ctx.npc_var_int(FURNACES);
+                        ctx.set_npc_var_int(FURNACES, (lit - 1).max(0));
+                    }
                     return;
                 };
                 let Some(ward) = ctx.add_spawn(WARD, (x, y, z, 0), true, 0, 0) else {

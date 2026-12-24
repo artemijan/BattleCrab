@@ -558,17 +558,47 @@ fn toggle_in(list: &mut Vec<i32>, id: i32) {
 
 /// The skill page's list: the player's skills without the siege skills,
 /// passives, toggles and `DisabledSkillIds`. Java walks `getAllSkills()` (a
-/// hash map, so in no set order) and then strikes the worn items' skills;
-/// here the learned book is walked by id, and item, augment, ensoul and
-/// enchant-option skills are never in it.
+/// hash map, so in no set order; here by id), the transient clan skills
+/// included, and then strikes the worn items' skills (`skills.remove(skill)`:
+/// the same id and level), a learned one that matches included. Augment,
+/// ensoul and enchant-option skills are never in the book.
 fn skill_entries(world: &World, player_oid: i32) -> Vec<Skill> {
     let mut book: Vec<(i32, i32)> = world
         .objects
         .get_component::<SkillBook>(&player_oid)
         .map(|b| b.0.iter().map(|(id, lv)| (*id, *lv)).collect())
         .unwrap_or_default();
+    if let Some(clan) = world
+        .objects
+        .get_component::<crate::model::components::skills::ClanSkills>(&player_oid)
+    {
+        for (&id, &lv) in &clan.0 {
+            if !book.iter().any(|&(b, _)| b == id) {
+                book.push((id, lv));
+            }
+        }
+    }
+    // "Remove item skills": every skill of every worn item's template.
+    let worn: Vec<(i32, i32)> = world
+        .objects
+        .get_component::<crate::model::inventory::Inventory>(&player_oid)
+        .map(|inv| {
+            inv.equipped_items()
+                .into_iter()
+                .filter_map(|it| world.data.item_data.get(it.item_id))
+                .flat_map(|t| {
+                    t.item_skills
+                        .iter()
+                        .copied()
+                        .chain(t.typed_skills.iter().map(|s| (s.skill_id, s.level)))
+                        .collect::<Vec<_>>()
+                })
+                .collect()
+        })
+        .unwrap_or_default();
     book.sort_unstable();
     book.into_iter()
+        .filter(|entry| !worn.contains(entry))
         .filter(|(id, _)| {
             !SIEGE_SKILLS.contains(id) && !world.cfg.auto_play.disabled_skills.contains(id)
         })

@@ -1290,6 +1290,12 @@ impl Scheduler {
         self.heap.push(Entry { fire_at, seq, task });
     }
 
+    /// Drop every queued task `pred` picks — Java's `timer.cancel()` over a
+    /// script's timers. A heap rebuild, O(n): for rare calls (an event stop).
+    pub fn cancel_where(&mut self, pred: impl Fn(&ScheduledTask) -> bool) {
+        self.heap.retain(|e| !pred(&e.task));
+    }
+
     /// Pop every task due at or before `now`, in (fire_at, insertion) order.
     /// The caller runs each against `&mut World`.
     pub fn drain_due(&mut self, now: u64) -> Vec<ScheduledTask> {

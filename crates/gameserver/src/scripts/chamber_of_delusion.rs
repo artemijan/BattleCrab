@@ -325,10 +325,17 @@ impl QuestScript for ChamberOfDelusion {
                 }
             }
         }
-        // `SCE_LUCKY` or `SCE_DREAM_FIRE_IN_THE_HOLE`, to them all.
+        // `SCE_LUCKY` or `SCE_DREAM_FIRE_IN_THE_HOLE`: `broadcastEvent(…,
+        // 2000, null)` to the chests within 2000, and this one.
         let skill = if lucky { SUCCESS_SKILL } else { FAIL_SKILL };
         ctx.set_npc_script_value(1);
-        for other in ctx.instance_alive_npcs(world, self.chest[0]) {
+        let near = ctx.visible_npcs(chest, Some(2000));
+        let called: Vec<i32> = ctx
+            .instance_alive_npcs(world, self.chest[0])
+            .into_iter()
+            .filter(|&other| other == chest || near.contains(&other))
+            .collect();
+        for other in called {
             ctx.set_npc_script_value_of(other, 1);
             ctx.npc_do_cast(other, chest, skill);
         }

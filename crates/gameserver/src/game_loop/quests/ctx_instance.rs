@@ -49,6 +49,13 @@ impl QuestCtx<'_> {
         instances::enter_instance(self.world, self.player, self.npc, template_id)
     }
 
+    /// `InstanceScript.enterInstance`'s template gate on its own (refusals
+    /// sent), for a script whose own conditions come after it.
+    pub fn instance_template_conditions_pass(&mut self, template_id: i32) -> bool {
+        self.simulated
+            || instances::template_conditions_pass(self.world, self.player, self.npc, template_id)
+    }
+
     /// `Instance.getStatus`.
     pub fn instance_status(&self, instance_id: i32) -> i32 {
         self.world.instances.status(instance_id)

@@ -884,7 +884,8 @@ fn zone_enabled(zone: &crate::data::zone_data::Zone) -> bool {
 
 /// Java `isInsideZone(ZoneId.NO_SUMMON_FRIEND)`: a `NoSummonFriendZone` or a
 /// `ResidenceTeleportZone` here, or a siege zone whose siege is running
-/// (`SiegeZone.onEnter` sets the flag while active).
+/// (`SiegeZone.onEnter` sets the flag while active) — Gainak's castle-less
+/// battlefield at war included.
 pub(crate) fn in_no_summon_friend(world: &World, object_id: i32) -> bool {
     maybe_position(world, object_id).is_some_and(|pos| {
         world
@@ -892,6 +893,7 @@ pub(crate) fn in_no_summon_friend(world: &World, object_id: i32) -> bool {
             .zone_data
             .in_no_summon_friend_zone(pos.x, pos.y, pos.z)
     }) || pvp::active_siege_residence(world, object_id).is_some()
+        || crate::scripts::gainak_siege::on_battlefield_at_war(world, object_id)
 }
 
 /// `ZoneType.onPlayerLoginInside` for the zones the player logs in to, from

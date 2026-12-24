@@ -559,7 +559,7 @@ fn a_party_duel_fights_in_an_instance_and_returns_everyone() {
     }
 
     // Count 5 → 4: the teleport step (roll picks the arena template).
-    world.force_roll(0);
+    world.force_rolls([0, 0, 0]); // arena, team A spot, team B spot
     advance_ticks(&mut world, 31);
     let inst = world.duels.values().next().unwrap().instance_id;
     assert!(inst != 0, "arena instance created");

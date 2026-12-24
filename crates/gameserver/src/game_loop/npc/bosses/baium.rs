@@ -433,11 +433,11 @@ fn within_port_radius(world: &World, baium: i32, player: i32) -> bool {
     crate::geo::distance::within_3d(world, baium, player, PLAYER_PORT_RADIUS)
 }
 
-/// `getRandomPlayer`: a living player within 2000 of Baium inside the lair.
-/// Java takes the first its visible-object scan yields; the port takes the
-/// nearest.
+/// `getRandomPlayer`: a living player within 2000 of Baium inside the lair —
+/// the first the scan yields, as Java's `getVisibleObjectsInRange` loop
+/// returns on its first match (not the nearest).
 fn random_lair_player(world: &mut World, baium: i32) -> Option<i32> {
-    nearest_player_in_range(world, baium, RANDOM_PLAYER_RANGE)
+    player_in_range(world, baium, RANDOM_PLAYER_RANGE, false)
 }
 
 /// The awakening is shown to the lair, like the other bosses' cinematics.
@@ -497,7 +497,7 @@ pub(crate) fn handle_select_target(world: &mut World) {
         let keep = most_hated.filter(|&p| is_living_lair_player(world, p));
         let target = match keep {
             Some(p) => Some(p),
-            None => nearest_player_in_range(world, angel, ARCHANGEL_REACH),
+            None => player_in_range(world, angel, ARCHANGEL_REACH, true),
         };
         match target {
             Some(player) => {
@@ -552,8 +552,9 @@ fn is_living_lair_player(world: &World, oid: i32) -> bool {
         && inside_baium_zone(world, oid)
 }
 
-/// The nearest living in-zone player within `range` (3D) of `from`.
-fn nearest_player_in_range(world: &mut World, from: i32, range: f64) -> Option<i32> {
+/// A living in-zone player within `range` (3D) of `from`: the nearest when
+/// `nearest`, else the first the scan yields.
+fn player_in_range(world: &mut World, from: i32, range: f64, nearest: bool) -> Option<i32> {
     let origin = maybe_position(world, from)?;
     let World { objects, data, .. } = &mut *world;
     let zone = data.zone_data.by_id(BAIUM_ZONE_ID);
@@ -570,7 +571,7 @@ fn nearest_player_in_range(world: &mut World, from: i32, range: f64) -> Option<i
         let dz = (pos.z - origin.z) as f64;
         let d2 = pos.distance_2d(&origin);
         let d = (d2 * d2 + dz * dz).sqrt();
-        if d <= range && best.is_none_or(|(_, bd)| d < bd) {
+        if d <= range && best.is_none_or(|(_, bd)| nearest && d < bd) {
             best = Some((p.object_id, d));
         }
     });

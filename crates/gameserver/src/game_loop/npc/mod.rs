@@ -1593,6 +1593,10 @@ pub(crate) fn relocate_npc(world: &mut World, npc_oid: i32, x: i32, y: i32, z: i
             }
         }
     }
+    // `Doppelganger.onTeleported`: `deleteMe()`.
+    if doppelganger::is_doppelganger(world, npc_oid) {
+        doppelganger::remove(world, npc_oid);
+    }
 }
 
 pub(crate) fn introduce_npc(world: &mut World, object_id: i32) {

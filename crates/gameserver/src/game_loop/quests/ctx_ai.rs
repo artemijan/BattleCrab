@@ -454,11 +454,7 @@ impl QuestCtx<'_> {
         if self.simulated {
             return;
         }
-        let random_animation = self
-            .world
-            .objects
-            .get_component::<SpawnActivity>(&npc)
-            .is_none_or(|a| a.random_animation);
+        let random_animation = self.npc_random_animation(npc);
         self.world.objects.add_components(
             &npc,
             SpawnActivity {
@@ -476,8 +472,7 @@ impl QuestCtx<'_> {
         if self.simulated {
             return;
         }
-        let was = self.world.objects.get_component::<SpawnActivity>(&npc);
-        let random_animation = was.is_none_or(|a| a.random_animation);
+        let random_animation = self.npc_random_animation(npc);
         self.world.objects.add_components(
             &npc,
             SpawnActivity {
@@ -486,6 +481,21 @@ impl QuestCtx<'_> {
                 return_home: true,
             },
         );
+    }
+
+    /// `npc.isRandomAnimationEnabled()`: the spawn's override if any, else
+    /// the template's flag.
+    fn npc_random_animation(&self, npc: i32) -> bool {
+        let template_flag = self
+            .world
+            .objects
+            .get_component::<Npc>(&npc)
+            .is_some_and(|n| n.random_animation(self.world));
+        crate::game_loop::npc::spawn_scripts::random_animation_enabled(
+            self.world,
+            npc,
+            template_flag,
+        )
     }
 
     /// `npc.setRandomAnimation(false)`.

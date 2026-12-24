@@ -265,6 +265,9 @@ fn send_summon_info(
         crate::game_loop::servitor::send_info_to_owner(world, viewer_oid, servitor_oid);
         return true;
     }
+    if summon_hidden_from(world, servitor_oid, viewer_oid) {
+        return true;
+    }
     // `Summon.sendInfo`: `new SummonInfo(this, player, 0)`.
     if let Some(pkt) =
         crate::game_loop::servitor::summon_info_packet(world, servitor_oid, viewer_oid, 0, false)
@@ -392,6 +395,39 @@ pub(crate) fn set_invisible(world: &mut World, object_id: i32, invisible: bool) 
     } else if let Some(client_id) = client_for_player(world, object_id) {
         on_enter_world(world, client_id, object_id);
     }
+}
+
+/// `summon.setInvisible(value)`: hidden, the servitor is shown to GMs only —
+/// `DeleteObject` to every other player who sees it (the owner too; Java's
+/// `isVisibleFor` asks only `isGM`), and its `SummonInfo` goes to nobody else
+/// until it shows again (`broadcastInfo`). The owner's `PetInfo` view stays.
+pub(crate) fn set_summon_invisible(world: &mut World, servitor_oid: i32, invisible: bool) {
+    use crate::model::components::space::HiddenNpc;
+    if invisible {
+        world.objects.add_components(&servitor_oid, HiddenNpc);
+        crate::game_loop::combat::target::release_target_holders(world, servitor_oid);
+        if let Some(region) = region_cell_of(world, servitor_oid) {
+            let delete = bytes::Bytes::from(server_packets::delete_object(servitor_oid));
+            for viewer in world.in_game_players_visible_from(region) {
+                if !crate::game_loop::helpers::is_gm(world, viewer)
+                    && let Some(cs) = world.clients.session_of_player(viewer)
+                {
+                    cs.send(delete.clone());
+                }
+            }
+        }
+    } else {
+        world.objects.remove_component::<HiddenNpc>(&servitor_oid);
+        crate::game_loop::servitor::broadcast_summon_info(world, servitor_oid, false);
+    }
+}
+
+/// A hidden servitor is drawn for GMs only.
+pub(crate) fn summon_hidden_from(world: &World, servitor_oid: i32, viewer: i32) -> bool {
+    world
+        .objects
+        .has_component::<crate::model::components::space::HiddenNpc>(&servitor_oid)
+        && !crate::game_loop::helpers::is_gm(world, viewer)
 }
 
 /// Java `World.addVisibleObject` for a player spawning in (`EnterWorld` →

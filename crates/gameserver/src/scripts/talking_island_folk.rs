@@ -382,14 +382,26 @@ const FOLK: [Folk; 48] = [
         every: (180, 0),
         ..CALLS
     },
-    // Theorn of Hellbound
+    // Theorn of Hellbound: first 3 s after his spawn, then every
+    // `(60 + getRandom(10)) * 3000` ms (`say_wait`).
     Folk {
-        npc: 33897,
+        npc: THEORN,
         lines: &[1_802_459],
         every: (180, 28),
         ..CALLS
     },
 ];
+
+const THEORN: i32 = 33897;
+
+/// Milliseconds to a folk's next line: Theorn's in Java's 3 s steps, the
+/// others' by the table.
+fn say_wait(ctx: &mut QuestCtx, folk: &Folk) -> u64 {
+    if folk.npc == THEORN {
+        return (60 + ctx.roll(10)) as u64 * 3000;
+    }
+    (folk.every.0 + ctx.roll(folk.every.1.max(1))) as u64 * 1000
+}
 
 const BOY: i32 = 33224;
 const GIRL: i32 = 33217;
@@ -533,8 +545,12 @@ impl QuestScript for TalkingIslandFolk {
         let npc = ctx.npc;
         let id = ctx.npc_id;
         if let Some(folk) = FOLK.iter().find(|f| f.npc == id) {
-            let wait = folk.every.0 + ctx.roll(folk.every.1.max(1));
-            ctx.add_timer("SAY", wait as u64 * 1000, npc, 0);
+            let wait = if id == THEORN {
+                3000
+            } else {
+                say_wait(ctx, folk)
+            };
+            ctx.add_timer("SAY", wait, npc, 0);
             for &(period, action) in folk.gestures {
                 ctx.add_repeating_timer(&format!("GESTURE {action}"), period, npc, 0);
             }
@@ -629,8 +645,8 @@ impl QuestScript for TalkingIslandFolk {
                         ctx.npc_say(line);
                     }
                 }
-                let wait = folk.every.0 + ctx.roll(folk.every.1.max(1));
-                ctx.add_timer("SAY", wait as u64 * 1000, npc, 0);
+                let wait = say_wait(ctx, folk);
+                ctx.add_timer("SAY", wait, npc, 0);
             }
             "STROLL" => {
                 if ctx.roll(2) == 0 {

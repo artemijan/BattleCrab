@@ -62,24 +62,10 @@ pub(crate) fn on_action_shift(world: &mut World, client_id: u32, gm: i32, clicke
 
 /// `DoorShiftClick` / `StaticObjectShiftClick` call `player.setTarget(target)`
 /// with no "already targeted?" test (`PlayerShiftClick` and
-/// `SummonShiftClick` have one). On an unchanged target Java's `setTarget`
-/// still answers with `ValidateLocation(target)` (round 21 §1.1), which
-/// [`target::set_target`] skips; so a GM's second shift-click on the same door
-/// or object resends it here.
+/// `SummonShiftClick` have one); on an unchanged target [`target::set_target`]
+/// answers with `ValidateLocation(target)`, as Java's does (round 21 §1.1).
 fn retarget(world: &mut World, client_id: u32, gm: i32, clicked: i32) {
-    if target::current(world, gm) == Some(clicked) {
-        if let Some(&Position { x, y, z, heading }) =
-            world.objects.get_component::<Position>(&clicked)
-        {
-            crate::game_loop::helpers::send_to_client(
-                world,
-                client_id,
-                server_packets::validate_location(clicked, x, y, z, heading),
-            );
-        }
-    } else {
-        target::set_target(world, client_id, gm, Some(clicked));
-    }
+    target::set_target(world, client_id, gm, Some(clicked));
 }
 
 /// `ItemShiftClick`: the item's ids, owner and place, in an inline page.

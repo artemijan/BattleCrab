@@ -591,7 +591,9 @@ pub(crate) fn handle_action(world: &mut World, client_id: u32, body: &[u8]) {
                     && !world
                         .objects
                         .has_component::<components::summons::PetOf>(&pkt.object_id);
-                if !already_targeted {
+                // `DecoyClick`: a plain `setTarget` on every click.
+                let decoy = crate::game_loop::npc::decoy::owner_of(world, pkt.object_id).is_some();
+                if !already_targeted || decoy {
                     set_target(world, client_id, object_id, Some(pkt.object_id));
                 } else if !shift || own_servitor {
                     interact_with_npc(world, client_id, object_id, pkt.object_id);
@@ -1014,9 +1016,6 @@ pub(crate) fn set_target(
         return;
     };
     let previous = current(world, object_id);
-    if previous == new_target {
-        return;
-    }
     let viewer_level = player.level;
 
     let Some(ppos) = maybe_position(world, object_id) else {
@@ -1033,6 +1032,16 @@ pub(crate) fn set_target(
             .is_some_and(|i| party_member || (i.z - ppos.z).abs() <= 3000)
     });
     if previous == new_target {
+        // "no target change?": Java still validates the target's location.
+        if let Some(t) = new_target.filter(|&t| t != object_id)
+            && let Some(info) = target_info(world, object_id, viewer_level, t)
+        {
+            helpers::send_to_client(
+                world,
+                client_id,
+                server_packets::validate_location(t, info.x, info.y, info.z, info.heading),
+            );
+        }
         return;
     }
 

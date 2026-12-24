@@ -363,6 +363,7 @@ mod round22_quests_b6_penny_dailies_tests;
 mod round22_quests_b7_hunters_guild_tests;
 mod round22_quests_b8_seeds_tauti_tests;
 mod round22_quests_b9_exalted_atelia_tests;
+mod round23_backlog_bosses_tests;
 mod round23_backlog_net_b_tests;
 mod round23_backlog_other_a_tests;
 mod round23_backlog_quests_tests;

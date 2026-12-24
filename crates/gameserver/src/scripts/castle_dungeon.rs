@@ -71,6 +71,10 @@ impl QuestScript for CastleDungeon {
             .is_some();
         let var = open_again_var(template);
         let now = ctx.world.now_millis();
+        // Java asks the template's conditions before the script's.
+        if !inside && !ctx.instance_template_conditions_pass(template) {
+            return None;
+        }
         if !inside
             && global_vars::get_i64(ctx.world, &var, 0) > now
             && !crate::game_loop::helpers::is_gm(ctx.world, ctx.player)

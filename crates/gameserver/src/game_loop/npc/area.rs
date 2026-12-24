@@ -280,6 +280,13 @@ pub(crate) fn npc_in_combat(world: &World, oid: i32) -> bool {
         .is_some_and(|a| !a.0.is_empty())
 }
 
+/// Eilhalder's `npc.isInCombat()`: `getAI().isAutoAttacking()`, set with the
+/// attack stance and cleared when it runs out — not a hate list, which
+/// outlasts the fight.
+fn eilhalder_in_combat(world: &World, oid: i32) -> bool {
+    crate::game_loop::combat::has_attack_stance(world, oid)
+}
+
 /// Java `onDayNightChange`: day + alive → despawn (30 s retry while he is
 /// fighting); night and absent or dead → spawn him. Daybreak never spawns him
 /// (he used to come back at daybreak after a night kill, and at a daytime
@@ -293,7 +300,7 @@ pub(crate) fn eilhalder_on_day_night_change(world: &mut World, night: bool) {
     });
     match alive {
         Some((oid, true)) if !night => {
-            if npc_in_combat(world, oid) {
+            if eilhalder_in_combat(world, oid) {
                 world.scheduler.schedule(
                     world.tick + EILHALDER_DESPAWN_RETRY_TICKS,
                     ScheduledTask::EilhalderDespawnRetry,
@@ -322,7 +329,7 @@ pub(crate) fn handle_eilhalder_despawn_retry(world: &mut World) {
     let Some(oid) = find_by_npc_id(world, EILHALDER) else {
         return;
     };
-    if npc_in_combat(world, oid) {
+    if eilhalder_in_combat(world, oid) {
         world.scheduler.schedule(
             world.tick + EILHALDER_DESPAWN_RETRY_TICKS,
             ScheduledTask::EilhalderDespawnRetry,

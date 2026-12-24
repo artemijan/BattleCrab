@@ -43,11 +43,10 @@ fn quest_is_here(ctx: &mut QuestCtx) -> bool {
 fn attack_knights(ctx: &mut QuestCtx) {
     let soldier = ctx.npc;
     let world = ctx.npc_instance();
-    let knights = ctx.instance_alive_npcs(world, ICE_KNIGHT);
-    if !knights.is_empty() {
-        ctx.npc_set_running(soldier);
-    }
-    for knight in knights {
+    // Java per knight: `setRunning`, `setIntention(ATTACK, mob)` (the last
+    // knight seen wins), `addDamageHate(mob, 0, 999999)`.
+    for knight in ctx.instance_alive_npcs(world, ICE_KNIGHT) {
+        ctx.npc_attack_desire(soldier, knight);
         ctx.npc_add_damage_hate(soldier, knight, 0.0, 999_999.0);
     }
 }
