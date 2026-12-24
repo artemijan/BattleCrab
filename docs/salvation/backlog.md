@@ -241,7 +241,7 @@ need an audit first. V items come first in each group.
 - [ ] **J** Anais CHECK with only summons attacking: Java NPEs; the port returns before spawning the ward but still spends the furnace count — round5-bosses-b §1.2
 - [ ] **J** Lindvior: the ten-minute `clean`/_collapseTask after `lindvior5` not ported; `lindvior4` small-whirlwind deletion replaced by F239's health-mark stages — round5-bosses-b §3.2, §Not reached
 - [ ] **M** Freya's movie group is the instance's players, not Java's 8000 range — round14-npc-dialogs-messages §7.5
-- [ ] **M** Not compared: the baby-pet scripts; `Doppelganger.onTeleported`, `Cubic.onTeleported` — round14-summons-pets §Left
+- [ ] **M** Not compared: `Doppelganger.onTeleported`, `Cubic.onTeleported` — round14-summons-pets §Left
 - [ ] **M** `Instance.spawnGroup` returns only this call's NPCs (Java: every NPC the group's lines hold); ON_INSTANCE_CREATED/DESTROY/STATUS_CHANGE live per script — round15-quest-runtime-instances §6.3–6.4
 - [ ] **J** Rune harbor dock lock never holds in Java (index 3 of 3); the busy-dock wait is not ported — round15-residences-minigames-seasonal §3.2
 - [ ] **M** `Castle.removeOwner` through clan dissolution not compared — round16-castles-forts §1.3
