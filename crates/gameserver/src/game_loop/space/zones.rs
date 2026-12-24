@@ -417,6 +417,22 @@ fn apply_zone_config(world: &World, object_id: i32, pos: (i32, i32, i32), mask: 
             _ => {}
         }
     }
+    // `RequestGetOnVehicle`'s `setInsideZone(ZoneId.PEACE, true)` and
+    // `RequestGetOffVehicle`'s `false`: a ferry's deck is a peace zone, past
+    // `PeaceZoneMode`. Java counts it by hand, so a rider put ashore by
+    // `payForRide` or a teleport keeps the extra count (J, fixed: here it
+    // lasts exactly as long as the ride).
+    if world
+        .objects
+        .get_component::<crate::model::boat::InVehicle>(&object_id)
+        .is_some_and(|v| {
+            world
+                .objects
+                .has_component::<crate::model::boat::Boat>(&v.boat_object_id)
+        })
+    {
+        mask |= peace_bit;
+    }
     // Block Checker `setUpPlayers`: `setInsideZone(ZoneId.PVP, true)` for the
     // match.
     if crate::game_loop::events::block_checker::arena_of(world, object_id).is_some() {

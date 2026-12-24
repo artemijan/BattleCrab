@@ -323,6 +323,7 @@ mod round15_quest_runtime_instances_tests;
 mod round15_residences_minigames_seasonal_tests;
 mod round16_cc_duels_side_systems_tests;
 mod round16_clans_tests;
+mod round16_vehicle_minigame_packets_tests;
 mod round7_area_scripts_tests;
 mod rune_tests;
 mod sailren_tests;

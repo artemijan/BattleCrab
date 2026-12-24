@@ -75,7 +75,7 @@ Grouped by package. A subpackage whose files all share one status and reference 
 | `clientpackets/BrEventRankerList` | 52 | audited | game_loop/client/dispatch.rs | R7 port; game_loop/tests/misc_packets_tests.rs `br_event_ranker_list_answers_zero_scores` |
 | `clientpackets/BypassUserCmd` | 62 | audited | game_loop/client/user_commands.rs, network/client_packets/social.rs | parity-audit-2026-12-23-round10-combat-packets compared, matching (dispatcher; handler bodies are their own units) (audited, round 10) |
 | `clientpackets/CannotMoveAnymore` | 60 | audited | game_loop/space/position.rs | parity-audit-2026-12-23-round10-combat-packets §3.5 (audited, round 10) |
-| `clientpackets/CannotMoveAnymoreInVehicle` | 60 | ported, not audited | game_loop/space/position.rs |  |
+| `clientpackets/CannotMoveAnymoreInVehicle` | 60 | audited | game_loop/space/position.rs | parity-audit-2026-12-24-round16-vehicle-minigame-packets §2.7 |
 | `clientpackets/CharacterCreate` | 408 | audited | game_loop/client/lobby.rs, network/client_packets/session.rs (+1) | parity-audit-2026-12-23-round9-session §2 (audited, round 9) |
 | `clientpackets/CharacterDelete` | 91 | audited | game_loop/client/lobby.rs, network/client_packets/session.rs | parity-audit-2026-12-23-round9-session §1.6, §2.4 (audited, round 9) |
 | `clientpackets/CharacterRestore` | 64 | audited | game_loop/client/lobby.rs, network/client_packets/session.rs | parity-audit-2026-12-23-round9-session §1.6 (audited, round 9) |
@@ -84,7 +84,7 @@ Grouped by package. A subpackage whose files all share one status and reference 
 | `clientpackets/DlgAnswer` | 209 | audited | game_loop/admin/mod.rs, game_loop/admin/zone_build.rs (+7) | parity-audit-2026-12-23-round13-net-b5 §2; parity-checked Second pass: resurrection answer routing only; other dialog kinds not compared |
 | `clientpackets/EndScenePlayer` | 53 | audited | game_loop/admin/effects.rs, model/components/space.rs | parity-audit-2026-12-24-round14-npc-dialogs-messages §7 |
 | `clientpackets/EnterWorld` | 905 | audited | game_loop/admin/flags.rs, game_loop/admin/mod.rs (+30) | parity-audit-2026-12-23-round9-session §6 (config-off branches listed as not reached) (audited, round 9) |
-| `clientpackets/ExGetOnAirShip` | 51 | ported, not audited | game_loop/space/airships.rs, network/server_packets/vehicle.rs |  |
+| `clientpackets/ExGetOnAirShip` | 51 | audited | game_loop/space/airships.rs, network/server_packets/vehicle.rs | parity-audit-2026-12-24-round16-vehicle-minigame-packets §3.3 (no opcode in Java; nothing to port) |
 | `clientpackets/ExPCCafeRequestOpenWindowWithoutNPC` | 48 | n/a |  | config-disabled (docs/SCOPE.md "Measured, and correctly out of scope"; PLAN "Stay out") |
 | `clientpackets/ExRequestAutoFish` | 52 | audited | game_loop/activities/fishing.rs | parity-audit-2026-12-23-round4-fishing §1–7; parity-checked Fourth audit |
 | `clientpackets/ExSendSelectedQuestZoneID` | 45 | audited | game_loop/npc/teleporter.rs, game_loop/space/position.rs (+2) | parity-audit-2026-12-24-round14-npc-dialogs-messages §4 |
@@ -92,8 +92,8 @@ Grouped by package. A subpackage whose files all share one status and reference 
 | `clientpackets/GameGuardReply` | 88 | n/a |  | result never read; GameGuardQuery never sent (client_packets/mod.rs) |
 | `clientpackets/Logout` | 104 | audited | game_loop/net/session.rs, game_loop/party/rooms.rs (+2) | parity-audit-2026-12-23-round9-session §4 (audited, round 9) |
 | `clientpackets/MoveToLocation` | 207 | audited | game_loop/admin/teleport.rs, game_loop/bench_api.rs (+13) | parity-audit-2026-12-23-round10-combat-packets §3.1-3.4, §3.7 (audited, round 10) |
-| `clientpackets/MoveToLocationAirShip` | 159 | ported, not audited | game_loop/space/clan_airships.rs, network/server_packets/system_message.rs |  |
-| `clientpackets/MoveToLocationInAirShip` | 96 | ported, not audited | game_loop/space/airships.rs |  |
+| `clientpackets/MoveToLocationAirShip` | 159 | audited | game_loop/space/clan_airships.rs, network/server_packets/system_message.rs | parity-audit-2026-12-24-round16-vehicle-minigame-packets §3.2 |
+| `clientpackets/MoveToLocationInAirShip` | 96 | audited | game_loop/space/airships.rs | parity-audit-2026-12-24-round16-vehicle-minigame-packets §3.1 (F), §3.2 |
 | `clientpackets/MoveWithDelta` | 45 | n/a |  | Java runImpl is `// TODO` (client_packets/mod.rs) |
 | `clientpackets/MultiSellChoose` | 738 | audited | game_loop/commerce/multisell.rs, network/client_packets/items.rs (+4) | parity-audit-2026-12-22 §B NPC shops; parity-checked Economy (multisell, buy/sell/refund) |
 | `clientpackets/NewCharacter` | 56 | audited | game_loop/client/lobby.rs, data/player_template.rs (+4) | parity-audit-2026-12-23-round9-session compared, matching (audited, round 9) |
@@ -137,8 +137,8 @@ Grouped by package. A subpackage whose files all share one status and reference 
 | `clientpackets/RequestConfirmSiegeWaitingList` | 102 | audited | game_loop/siege/packets.rs | parity-audit-2026-12-23-round3 castle sieges §1–2; parity-checked Third audit |
 | `clientpackets/RequestConfirmTargetItem` | 75 | audited | game_loop/items/augment.rs | parity-audit-2026-12-22-round2 crafting §2 Augmentation ("all six variation server packets"; F133) |
 | `clientpackets/RequestCrystallizeItem` | 261 | audited | game_loop/items/crystallize.rs, data/item_data/kinds.rs (+1) | parity-audit-2026-12-22-round2 crafting "Compared": Crystallize |
-| `clientpackets/RequestCursedWeaponList` | 44 | ported, not audited | game_loop/items/cursed_weapon.rs |  |
-| `clientpackets/RequestCursedWeaponLocation` | 70 | ported, not audited | game_loop/items/cursed_weapon.rs |  |
+| `clientpackets/RequestCursedWeaponList` | 44 | audited | game_loop/items/cursed_weapon.rs | parity-audit-2026-12-24-round16-vehicle-minigame-packets §6.1. Left: list order (§6.2) |
+| `clientpackets/RequestCursedWeaponLocation` | 70 | audited | game_loop/items/cursed_weapon.rs | parity-audit-2026-12-24-round16-vehicle-minigame-packets §6.1. Left: list order (§6.2) |
 | `clientpackets/RequestDeleteBookMarkSlot` | 46 | audited | game_loop/character/bookmarks.rs | parity-audit-2026-12-23-round13-net-b5 §5; PLAN F44 (teleportBookmarkGo) only |
 | `clientpackets/RequestDeleteMacro` | 46 | ported, not audited | game_loop/client/shortcuts.rs, network/client_packets/shortcuts.rs |  |
 | `clientpackets/RequestDeleteReceivedPost` | 93 | audited | network/client_packets/social.rs | parity-audit-2026-12-22 §B Mail; parity-checked "Mail send, read, cancel, lists" |
@@ -161,8 +161,8 @@ Grouped by package. A subpackage whose files all share one status and reference 
 | `clientpackets/RequestExAskJoinMPCC` | 181 | audited | game_loop/party/command_channel.rs, network/client_packets/party.rs | parity-audit-2026-12-24-round16-cc-duels-side-systems §2.1 |
 | `clientpackets/RequestExCancelEnchantItem` | 45 | audited | game_loop/items/enchant.rs | parity-audit-2026-12-22 §A Enchanting; parity-checked Shots and enchanting |
 | `clientpackets/RequestExChangeName` | 45 | ported, not audited | game_loop/client/dispatch.rs |  |
-| `clientpackets/RequestExCubeGameChangeTeam` | 82 | partial | game_loop/events/block_checker.rs | PLAN F50 |
-| `clientpackets/RequestExCubeGameReadyAnswer` | 71 | partial | game_loop/events/block_checker.rs | PLAN F50 |
+| `clientpackets/RequestExCubeGameChangeTeam` | 82 | audited | game_loop/events/block_checker.rs | parity-audit-2026-12-24-round16-vehicle-minigame-packets §5 (J F50 stands) |
+| `clientpackets/RequestExCubeGameReadyAnswer` | 71 | audited | game_loop/events/block_checker.rs | parity-audit-2026-12-24-round16-vehicle-minigame-packets §5 (J F50 stands) |
 | `clientpackets/RequestExDeleteContactFromContactList` | 57 | ported, not audited | game_loop/social/contacts.rs |  |
 | `clientpackets/RequestExDismissMpccRoom` | 48 | audited | game_loop/client/dispatch.rs | parity-audit-2026-12-24-round16-cc-duels-side-systems §3 |
 | `clientpackets/RequestExEnchantItemAttribute` | 374 | audited | game_loop/items/attributes.rs, network/server_packets/system_message.rs (+1) | parity-audit-2026-12-22-round2 crafting §3 Attributes (F98, F99, F102) |
@@ -196,8 +196,8 @@ Grouped by package. A subpackage whose files all share one status and reference 
 | `clientpackets/RequestGMCommand` | 121 | ported, not audited | game_loop/admin/mod.rs, network/server_packets/gm_view.rs |  |
 | `clientpackets/RequestGetBossRecord` | 47 | ported, not audited | game_loop/client/dispatch.rs |  |
 | `clientpackets/RequestGetItemFromPet` | 93 | audited | game_loop/servitor/death.rs, game_loop/servitor/feeding.rs | parity-audit-2026-12-22-round2 pets §2–3 (F127, F131, F134) |
-| `clientpackets/RequestGetOffVehicle` | 68 | ported, not audited | game_loop/space/boats.rs |  |
-| `clientpackets/RequestGetOnVehicle` | 82 | ported, not audited | game_loop/space/boats.rs |  |
+| `clientpackets/RequestGetOffVehicle` | 68 | audited | game_loop/space/boats.rs | parity-audit-2026-12-24-round16-vehicle-minigame-packets §2.1, §2.4 (F) |
+| `clientpackets/RequestGetOnVehicle` | 82 | audited | game_loop/space/boats.rs | parity-audit-2026-12-24-round16-vehicle-minigame-packets §2.1–2.3 (F) |
 | `clientpackets/RequestGiveItemToPet` | 133 | audited | game_loop/servitor/feeding.rs, config/character.rs | parity-audit-2026-12-22-round2 pets §2–3 (F127, F131, F134) |
 | `clientpackets/RequestGiveNickName` | 93 | audited | game_loop/clans/ranks.rs, network/server_packets/system_message.rs (+1) | parity-audit-2026-12-24-round14-clan-admin §6 |
 | `clientpackets/RequestGmList` | 48 | ported, not audited | game_loop/admin/mod.rs, network/server_packets/system_message.rs |  |
@@ -224,7 +224,7 @@ Grouped by package. A subpackage whose files all share one status and reference 
 | `clientpackets/RequestMakeMacro` | 119 | ported, not audited | game_loop/client/shortcuts.rs, network/client_packets/shortcuts.rs (+1) |  |
 | `clientpackets/RequestManorList` | 43 | audited | game_loop/client/dispatch.rs | parity-audit-2026-12-23-round4-manor §3 Client packets; parity-checked Fourth audit |
 | `clientpackets/RequestModifyBookMarkSlot` | 52 | audited | game_loop/character/bookmarks.rs | parity-audit-2026-12-23-round13-net-b5 §5; PLAN F44 (teleportBookmarkGo) only |
-| `clientpackets/RequestMoveToLocationInVehicle` | 125 | ported, not audited | game_loop/space/boats.rs |  |
+| `clientpackets/RequestMoveToLocationInVehicle` | 125 | audited | game_loop/space/boats.rs | parity-audit-2026-12-24-round16-vehicle-minigame-packets §2.2, §2.5 (F), §2.6 (J). Left: NpcTalkBlockingTime (§2.8) |
 | `clientpackets/RequestNetPing` | 48 | audited | game_loop/client/dispatch.rs | R7 port (base 0xB1 → NetPing with the game time); game_loop/tests/misc_packets_tests.rs `net_ping_answers_the_game_time` |
 | `clientpackets/RequestOlympiadMatchList` | 51 | audited | game_loop/client/dispatch.rs | parity-audit-2026-12-23-round3 Olympiad §3 Client packets / "packets"; parity-checked Third audit |
 | `clientpackets/RequestOlympiadObserverEnd` | 46 | audited | game_loop/client/dispatch.rs | parity-audit-2026-12-23-round3 Olympiad §3 Client packets / "packets"; parity-checked Third audit |
@@ -410,7 +410,7 @@ Grouped by package. A subpackage whose files all share one status and reference 
 
 | Java path | Lines | Status | Port location | Audit ref / note |
 |---|---:|---|---|---|
-| `clientpackets/ceremonyofchaos/` all 4: RequestCancelCuriousHouse, RequestCuriousHouseHtml, RequestJoinCuriousHouse, RequestLeaveCuriousHouse | 212 | ported, not audited | game_loop/events/ceremony_of_chaos.rs |  |
+| `clientpackets/ceremonyofchaos/` all 4: RequestCancelCuriousHouse, RequestCuriousHouseHtml, RequestJoinCuriousHouse, RequestLeaveCuriousHouse | 212 | audited | game_loop/events/ceremony_of_chaos.rs | parity-audit-2026-12-24-round16-vehicle-minigame-packets §7.1. Left: the script's handling (scripts batch 13) |
 
 ### `clientpackets/commission/` (9 files, 660 lines)
 
@@ -526,7 +526,7 @@ Grouped by package. A subpackage whose files all share one status and reference 
 
 | Java path | Lines | Status | Port location | Audit ref / note |
 |---|---:|---|---|---|
-| `clientpackets/shuttle/` all 4: CannotMoveAnymoreInShuttle, MoveToLocationInShuttle, RequestShuttleGetOff, RequestShuttleGetOn | 262 | ported, not audited | game_loop/space/shuttles.rs |  |
+| `clientpackets/shuttle/` all 4: CannotMoveAnymoreInShuttle, MoveToLocationInShuttle, RequestShuttleGetOff, RequestShuttleGetOn | 262 | audited | game_loop/space/shuttles.rs | parity-audit-2026-12-24-round16-vehicle-minigame-packets §4.1 (F), §4.2–4.4. Left: re-sent GetOn while aboard (§4.5) |
 
 ### `clientpackets/training/` (1 files, 63 lines)
 
@@ -538,7 +538,7 @@ Grouped by package. A subpackage whose files all share one status and reference 
 
 | Java path | Lines | Status | Port location | Audit ref / note |
 |---|---:|---|---|---|
-| `enums/CeremonyOfChaosResult` | 27 | ported, not audited | network/server_packets/games.rs | folded into ExCuriousHouseResult (0 tie, 1 won, 2 lost) |
+| `enums/CeremonyOfChaosResult` | 27 | audited | network/server_packets/games.rs | parity-audit-2026-12-24-round16-vehicle-minigame-packets §1.4–1.5 (folded into ExCuriousHouseResult: 0 tie, 1 won, 2 lost) |
 | `enums/CharacterDeleteFailType` | 33 | audited | game_loop/client/lobby.rs, network/server_packets/lobby.rs | parity-audit-2026-12-23-round9-session compared, matching (audited, round 9) |
 | `enums/ChatType` | 83 | audited | game_loop/activities/monster_race.rs, game_loop/admin/announcements.rs (+30) | parity-audit-2026-12-24-round14-npc-dialogs-messages §5 |
 | `enums/ExBrProductReplyType` | 52 | n/a |  | config-disabled (docs/SCOPE.md "Measured, and correctly out of scope"; PLAN "Stay out") |
@@ -637,7 +637,7 @@ Grouped by package. A subpackage whose files all share one status and reference 
 | `serverpackets/ConfirmDlg` | 140 | audited | network/server_packets/system_message.rs, network/client_packets/social.rs | parity-checked Second pass ("ConfirmDlg parameter encoding") |
 | `serverpackets/CreatureSay` | 172 | audited | network/server_packets/chat.rs | parity-audit-2026-12-22-round2 chat §1 |
 | `serverpackets/DeleteObject` | 52 | audited | network/server_packets/char_info.rs | parity-audit-2026-12-23-round10-combat-packets compared, matching (audited, round 10) |
-| `serverpackets/Dice` | 65 | ported, not audited | network/server_packets/combat.rs |  |
+| `serverpackets/Dice` | 65 | audited | network/server_packets/combat.rs | parity-audit-2026-12-24-round16-vehicle-minigame-packets §1.3 |
 | `serverpackets/Die` | 135 | audited | network/server_packets/combat.rs | parity-audit-2026-12-22 §A Resurrection and restart; parity-checked Kills, death, resurrection |
 | `serverpackets/DoorInfo` | 44 | n/a |  | Java never sends it (no reference outside its own class) |
 | `serverpackets/DoorStatusUpdate` | 49 | audited, round 9 | network/server_packets/door.rs, game_loop/npc/doors.rs | parity-audit-2026-12-23-round9-info-packets.md: isEnemy, residence-only damage grade |
@@ -652,9 +652,9 @@ Grouped by package. A subpackage whose files all share one status and reference 
 | `serverpackets/ExAcquirableSkillListByClass` | 61 | audited | network/server_packets/skill.rs | parity-audit-2026-12-22-round2 §1 Skill learning (+F93); parity-checked Second audit |
 | `serverpackets/ExAcquireSkillInfo` | 91 | audited | network/server_packets/skill.rs | parity-audit-2026-12-22-round2 §1 Skill learning (+F93); parity-checked Second audit |
 | `serverpackets/ExAdenaInvenCount` | 43 | audited, round 9 | network/enter_world.rs | parity-audit-2026-12-23-round9-info-packets.md (matches) |
-| `serverpackets/ExAirShipInfo` | 90 | ported, not audited | network/server_packets/vehicle.rs |  |
+| `serverpackets/ExAirShipInfo` | 90 | audited | network/server_packets/vehicle.rs | parity-audit-2026-12-24-round16-vehicle-minigame-packets §1.1 |
 | `serverpackets/ExAirShipStopMove` | 56 | n/a |  | Java never sends it (no reference outside its own class) |
-| `serverpackets/ExAirShipTeleportList` | 65 | ported, not audited | network/server_packets/vehicle.rs |  |
+| `serverpackets/ExAirShipTeleportList` | 65 | audited | network/server_packets/vehicle.rs | parity-audit-2026-12-24-round16-vehicle-minigame-packets §1.1 |
 | `serverpackets/ExAlchemySkillList` | 64 | audited | network/server_packets/skill.rs | parity-audit-2026-12-24-round16-cc-duels-side-systems §1.3 |
 | `serverpackets/ExAlterSkillRequest` | 70 | audited | network/server_packets/skill.rs | parity-audit-2026-12-23-round13-net-b5 §6; protocol.md §2 wire layout (Interlude→Salvation diff applied in S4); handler logic not audited |
 | `serverpackets/ExAskCoupleAction` | 44 | audited | network/server_packets/combat.rs | parity-audit-2026-12-23-round13-net-b5 §5 |
@@ -680,20 +680,20 @@ Grouped by package. A subpackage whose files all share one status and reference 
 | `serverpackets/ExChooseInventoryAttributeItem` | 83 | audited | network/server_packets/attribute.rs | parity-audit-2026-12-23-round13-net-b5 §6 |
 | `serverpackets/ExCloseMPCC` | 40 | audited | network/server_packets/command_channel.rs | parity-audit-2026-12-24-round16-cc-duels-side-systems §1 |
 | `serverpackets/ExClosePartyRoom` | 39 | audited | network/server_packets/party_room.rs | parity-audit-2026-12-24-round15-party-window-rooms §2 compared, matching (audited, round 15) |
-| `serverpackets/ExColosseumFenceInfo` | 66 | ported, not audited | network/server_packets/door.rs |  |
+| `serverpackets/ExColosseumFenceInfo` | 66 | audited | network/server_packets/door.rs | parity-audit-2026-12-24-round16-vehicle-minigame-packets §1.3 |
 | `serverpackets/ExConfirmAddingContact` | 44 | ported, not audited | network/server_packets/friend.rs |  |
-| `serverpackets/ExCubeGameAddPlayer` | 53 | ported, not audited | network/server_packets/games.rs |  |
-| `serverpackets/ExCubeGameChangePoints` | 54 | ported, not audited | network/server_packets/games.rs |  |
-| `serverpackets/ExCubeGameChangeTeam` | 52 | ported, not audited | network/server_packets/games.rs |  |
-| `serverpackets/ExCubeGameChangeTimeToStart` | 46 | ported, not audited | network/server_packets/games.rs |  |
-| `serverpackets/ExCubeGameCloseUI` | 41 | ported, not audited | network/server_packets/games.rs |  |
-| `serverpackets/ExCubeGameEnd` | 47 | partial | network/server_packets/games.rs | PLAN F52 |
-| `serverpackets/ExCubeGameExtendedChangePoints` | 67 | ported, not audited | network/server_packets/games.rs |  |
-| `serverpackets/ExCubeGameRemovePlayer` | 52 | ported, not audited | network/server_packets/games.rs |  |
-| `serverpackets/ExCubeGameRequestReady` | 41 | ported, not audited | network/server_packets/games.rs |  |
-| `serverpackets/ExCubeGameTeamList` | 72 | ported, not audited | network/server_packets/games.rs |  |
-| `serverpackets/ExCursedWeaponList` | 45 | ported, not audited | network/server_packets/games.rs |  |
-| `serverpackets/ExCursedWeaponLocation` | 74 | ported, not audited | network/server_packets/games.rs |  |
+| `serverpackets/ExCubeGameAddPlayer` | 53 | audited | network/server_packets/games.rs | parity-audit-2026-12-24-round16-vehicle-minigame-packets §1.2 |
+| `serverpackets/ExCubeGameChangePoints` | 54 | audited | network/server_packets/games.rs | parity-audit-2026-12-24-round16-vehicle-minigame-packets §1.2 |
+| `serverpackets/ExCubeGameChangeTeam` | 52 | audited | network/server_packets/games.rs | parity-audit-2026-12-24-round16-vehicle-minigame-packets §1.2 |
+| `serverpackets/ExCubeGameChangeTimeToStart` | 46 | audited | network/server_packets/games.rs | parity-audit-2026-12-24-round16-vehicle-minigame-packets §1.2 |
+| `serverpackets/ExCubeGameCloseUI` | 41 | audited | network/server_packets/games.rs | parity-audit-2026-12-24-round16-vehicle-minigame-packets §1.2 |
+| `serverpackets/ExCubeGameEnd` | 47 | audited | network/server_packets/games.rs | parity-audit-2026-12-24-round16-vehicle-minigame-packets §1.2, §5.3 (J PLAN F52 stands) |
+| `serverpackets/ExCubeGameExtendedChangePoints` | 67 | audited | network/server_packets/games.rs | parity-audit-2026-12-24-round16-vehicle-minigame-packets §1.2 |
+| `serverpackets/ExCubeGameRemovePlayer` | 52 | audited | network/server_packets/games.rs | parity-audit-2026-12-24-round16-vehicle-minigame-packets §1.2 |
+| `serverpackets/ExCubeGameRequestReady` | 41 | audited | network/server_packets/games.rs | parity-audit-2026-12-24-round16-vehicle-minigame-packets §1.2 |
+| `serverpackets/ExCubeGameTeamList` | 72 | audited | network/server_packets/games.rs | parity-audit-2026-12-24-round16-vehicle-minigame-packets §1.2 |
+| `serverpackets/ExCursedWeaponList` | 45 | audited | network/server_packets/games.rs | parity-audit-2026-12-24-round16-vehicle-minigame-packets §1.3 |
+| `serverpackets/ExCursedWeaponLocation` | 74 | audited | network/server_packets/games.rs | parity-audit-2026-12-24-round16-vehicle-minigame-packets §1.3 |
 | `serverpackets/ExDissmissMPCCRoom` | 39 | audited | network/server_packets/command_channel.rs | parity-audit-2026-12-24-round16-cc-duels-side-systems §1 |
 | `serverpackets/ExDuelAskStart` | 44 | audited | network/server_packets/combat.rs | parity-audit-2026-12-24-round16-cc-duels-side-systems §1 |
 | `serverpackets/ExDuelEnd` | 44 | audited | network/server_packets/combat.rs | parity-audit-2026-12-24-round16-cc-duels-side-systems §1 |
@@ -709,8 +709,8 @@ Grouped by package. A subpackage whose files all share one status and reference 
 | `serverpackets/ExEventMatchMessage` | 49 | n/a |  | Java never sends it (no reference outside its own class) |
 | `serverpackets/ExGetBookMarkInfoPacket` | 55 | audited | network/enter_world.rs | parity-audit-2026-12-23-round13-net-b5 §5 |
 | `serverpackets/ExGetBossRecord` | 66 | n/a |  | Java never sends it (no reference outside its own class) |
-| `serverpackets/ExGetOffAirShip` | 55 | ported, not audited | network/server_packets/vehicle.rs |  |
-| `serverpackets/ExGetOnAirShip` | 53 | ported, not audited | network/server_packets/vehicle.rs |  |
+| `serverpackets/ExGetOffAirShip` | 55 | audited | network/server_packets/vehicle.rs | parity-audit-2026-12-24-round16-vehicle-minigame-packets §1.1 |
+| `serverpackets/ExGetOnAirShip` | 53 | audited | network/server_packets/vehicle.rs | parity-audit-2026-12-24-round16-vehicle-minigame-packets §1.1 |
 | `serverpackets/ExGetPremiumItemList` | 61 | ported, not audited | network/server_packets/npc.rs |  |
 | `serverpackets/ExHeroList` | 57 | audited | network/server_packets/olympiad.rs | parity-audit-2026-12-23-round3 Olympiad §3 Client packets / "packets"; parity-checked Third audit |
 | `serverpackets/ExInzoneWaiting` | 65 | ported, not audited | network/server_packets/party.rs |  |
@@ -727,8 +727,8 @@ Grouped by package. A subpackage whose files all share one status and reference 
 | `serverpackets/ExMagicAttackInfo` | 57 | partial | network/server_packets/combat.rs | parity-audit-2026-12-23-round10-combat-packets: wire layout matching; not reached: the EVADED send in Player.sendDamageMessage (partial, round 10) |
 | `serverpackets/ExMailArrived` | 40 | n/a |  | Java never sends it (no reference outside its own class) |
 | `serverpackets/ExManageMpccRoomMember` | 56 | audited | network/server_packets/command_channel.rs | parity-audit-2026-12-24-round16-cc-duels-side-systems §1 |
-| `serverpackets/ExMoveToLocationAirShip` | 61 | ported, not audited | network/server_packets/vehicle.rs |  |
-| `serverpackets/ExMoveToLocationInAirShip` | 55 | ported, not audited | network/server_packets/vehicle.rs |  |
+| `serverpackets/ExMoveToLocationAirShip` | 61 | audited | network/server_packets/vehicle.rs | parity-audit-2026-12-24-round16-vehicle-minigame-packets §1.1 |
+| `serverpackets/ExMoveToLocationInAirShip` | 55 | audited | network/server_packets/vehicle.rs | parity-audit-2026-12-24-round16-vehicle-minigame-packets §1.1 |
 | `serverpackets/ExMultiPartyCommandChannelInfo` | 55 | audited | network/server_packets/command_channel.rs | parity-audit-2026-12-24-round16-cc-duels-side-systems §1 |
 | `serverpackets/ExMultiSellResult` | 51 | ported, not audited | network/server_packets/multisell.rs |  |
 | `serverpackets/ExNeedToChangeName` | 50 | n/a |  | only named in RequestExChangeName's Javadoc; that handler only logs |
@@ -832,7 +832,7 @@ Grouped by package. A subpackage whose files all share one status and reference 
 | `serverpackets/ExShowVariationMakeWindow` | 40 | audited | network/server_packets/variation.rs | parity-audit-2026-12-23-round13-net-b5 §6 |
 | `serverpackets/ExSpawnEmitter` | 52 | audited | network/server_packets/skill.rs | parity-audit-2026-12-24-round14-npc-dialogs-messages §8 |
 | `serverpackets/ExStartScenePlayer` | 42 | audited | network/enter_world.rs | parity-audit-2026-12-24-round14-npc-dialogs-messages §7 |
-| `serverpackets/ExStopMoveAirShip` | 54 | ported, not audited | network/server_packets/vehicle.rs |  |
+| `serverpackets/ExStopMoveAirShip` | 54 | audited | network/server_packets/vehicle.rs | parity-audit-2026-12-24-round16-vehicle-minigame-packets §1.1 |
 | `serverpackets/ExStopMoveInAirShip` | 55 | n/a |  | Java never sends it (no reference outside its own class) |
 | `serverpackets/ExStopScenePlayer` | 42 | audited | network/enter_world.rs | parity-audit-2026-12-24-round14-npc-dialogs-messages §7 |
 | `serverpackets/ExStorageMaxCount` | 87 | partial | network/enter_world.rs | parity-audit-2026-12-22-round2 §1 (giveSkill packet order) only; layout not compared |
@@ -866,8 +866,8 @@ Grouped by package. A subpackage whose files all share one status and reference 
 | `serverpackets/GMViewWarehouseWithdrawList` | 80 | partial | network/server_packets/gm_view.rs | protocol.md §2 wire layout (Interlude→Salvation diff applied in S4); handler logic not audited |
 | `serverpackets/GameGuardQuery` | 44 | n/a | network/client_packets/mod.rs | result never read; GameGuardQuery never sent (client_packets/mod.rs) |
 | `serverpackets/GetItem` | 49 | audited | network/server_packets/ground_item.rs | parity-audit-2026-12-23-round11-inventory-packets §2 (audited, round 11) |
-| `serverpackets/GetOffVehicle` | 60 | ported, not audited | network/server_packets/vehicle.rs |  |
-| `serverpackets/GetOnVehicle` | 55 | ported, not audited | network/server_packets/vehicle.rs |  |
+| `serverpackets/GetOffVehicle` | 60 | audited | network/server_packets/vehicle.rs | parity-audit-2026-12-24-round16-vehicle-minigame-packets §1.1 |
+| `serverpackets/GetOnVehicle` | 55 | audited | network/server_packets/vehicle.rs | parity-audit-2026-12-24-round16-vehicle-minigame-packets §1.1 |
 | `serverpackets/GmViewQuestInfo` | 58 | ported, not audited | network/server_packets/gm_view.rs |  |
 | `serverpackets/HennaEquipList` | 74 | audited | network/server_packets/henna.rs | parity-audit-2026-12-22-round2 §3 Hennas ("all five packet layouts") |
 | `serverpackets/HennaInfo` | 95 | audited | network/server_packets/henna.rs | parity-audit-2026-12-22-round2 §3 Hennas ("all five packet layouts") |
@@ -887,9 +887,9 @@ Grouped by package. A subpackage whose files all share one status and reference 
 | `serverpackets/MagicSkillLaunched` | 80 | audited | network/server_packets/skill.rs | parity-audit-2026-12-23-round10-combat-packets compared, matching (audited, round 10) |
 | `serverpackets/MagicSkillUse` | 106 | audited | network/server_packets/effect.rs, network/server_packets/skill.rs | parity-audit-2026-12-23-round10-combat-packets §4.3-4.5 (audited, round 10) |
 | `serverpackets/ManagePledgePower` | 49 | audited | network/server_packets/clan.rs | parity-audit-2026-12-24-round14-clan-admin §2 |
-| `serverpackets/MonRaceInfo` | 79 | ported, not audited | network/server_packets/games.rs |  |
+| `serverpackets/MonRaceInfo` | 79 | audited | network/server_packets/games.rs | parity-audit-2026-12-24-round16-vehicle-minigame-packets §1.3 |
 | `serverpackets/MoveToLocation` | 67 | audited | network/mod.rs, network/server_packets/movement.rs (+3) | parity-audit-2026-12-23-round10-combat-packets compared, matching (audited, round 10) |
-| `serverpackets/MoveToLocationInVehicle` | 61 | ported, not audited | network/server_packets/vehicle.rs |  |
+| `serverpackets/MoveToLocationInVehicle` | 61 | audited | network/server_packets/vehicle.rs | parity-audit-2026-12-24-round16-vehicle-minigame-packets §1.1 |
 | `serverpackets/MoveToPawn` | 74 | audited | network/mod.rs, network/server_packets/movement.rs | parity-audit-2026-12-23-round10-combat-packets compared, matching (audited, round 10) |
 | `serverpackets/MultiSellList` | 154 | audited | network/server_packets/multisell.rs | parity-audit-2026-12-22 §B NPC shops; parity-checked Economy (multisell, buy/sell/refund) |
 | `serverpackets/MyTargetSelected` | 57 | audited | network/server_packets/target.rs | parity-audit-2026-12-23-round10-combat-packets §1.12-1.13 (audited, round 10) |
@@ -991,7 +991,7 @@ Grouped by package. A subpackage whose files all share one status and reference 
 | `serverpackets/StaticObjectInfo` | 88 | audited, round 9 | network/server_packets/door.rs, game_loop/npc/doors.rs | parity-audit-2026-12-23-round9-info-packets.md: isEnemy, residence damage grade, targetable variant for GMs and residence doors |
 | `serverpackets/StatusUpdate` | 101 | audited, round 9 | network/mod.rs, network/server_packets/status.rs (+1) | parity-audit-2026-12-23-round9-info-packets.md: isVisible + caster for a playable's vitals (heal numbers); earlier: protocol.md §2 wire layout (Interlude→Salvation diff applied in S4); handler logic not audited |
 | `serverpackets/StopMove` | 67 | audited | network/server_packets/movement.rs, network/mod.rs | parity-audit-2026-12-23-round10-combat-packets compared, matching (audited, round 10) |
-| `serverpackets/StopMoveInVehicle` | 54 | ported, not audited | network/server_packets/vehicle.rs |  |
+| `serverpackets/StopMoveInVehicle` | 54 | audited | network/server_packets/vehicle.rs | parity-audit-2026-12-24-round16-vehicle-minigame-packets §1.1 |
 | `serverpackets/StopPledgeWar` | 45 | n/a |  | Java never sends it (no reference outside its own class) |
 | `serverpackets/StopRotation` | 49 | audited | network/server_packets/movement.rs | parity-audit-2026-12-23-round10-combat-packets compared, matching (audited, round 10) |
 | `serverpackets/SummonInfo` | 427 | audited, round 9 | network/server_packets/npc.rs, game_loop/servitor/lifetime.rs, game_loop/space/visibility.rs | parity-audit-2026-12-23-round9-info-packets.md: per-viewer attackable/relation, value byte, owner flag/reputation/team/clan, abnormals, pet equipment, in-combat bit; water/fly/transform not modelled; earlier: parity-audit-2026-12-22-round2 pets "Not reached" (field-by-field); protocol.md §2 wire only |
@@ -1016,9 +1016,9 @@ Grouped by package. A subpackage whose files all share one status and reference 
 | `serverpackets/ValidateLocation` | 51 | audited | network/server_packets/movement.rs | parity-audit-2026-12-23-round10-combat-packets compared, matching (audited, round 10) |
 | `serverpackets/ValidateLocationInVehicle` | 55 | n/a |  | Java never sends it (no reference outside its own class) |
 | `serverpackets/VehicleCheckLocation` | 46 | n/a |  | Java never sends it (no reference outside its own class) |
-| `serverpackets/VehicleDeparture` | 57 | ported, not audited | network/server_packets/vehicle.rs |  |
-| `serverpackets/VehicleInfo` | 54 | ported, not audited | network/server_packets/vehicle.rs |  |
-| `serverpackets/VehicleStarted` | 49 | ported, not audited | network/server_packets/vehicle.rs, game_loop/space/boats.rs | BoatAI.moveTo sends `VehicleStarted(1)` at each `executePath` (the first point of every ferry path): parity-audit-2026-12-24-round15-lifecycle-vehicles §3.2. The stop half (clientStopMoving, Boat.stopMove) is unreachable |
+| `serverpackets/VehicleDeparture` | 57 | audited | network/server_packets/vehicle.rs | parity-audit-2026-12-24-round16-vehicle-minigame-packets §1.1 |
+| `serverpackets/VehicleInfo` | 54 | audited | network/server_packets/vehicle.rs | parity-audit-2026-12-24-round16-vehicle-minigame-packets §1.1 |
+| `serverpackets/VehicleStarted` | 49 | audited | network/server_packets/vehicle.rs, game_loop/space/boats.rs | parity-audit-2026-12-24-round16-vehicle-minigame-packets §1.1; BoatAI.moveTo sends `VehicleStarted(1)` at each `executePath` (the first point of every ferry path): parity-audit-2026-12-24-round15-lifecycle-vehicles §3.2. The stop half (clientStopMoving, Boat.stopMove) is unreachable |
 | `serverpackets/WareHouseDepositList` | 99 | audited | network/server_packets/warehouse.rs | parity-audit-2026-12-22 §B Warehouse; parity-checked Economy (F128 deposit fee) |
 | `serverpackets/WareHouseWithdrawalList` | 109 | audited | network/server_packets/warehouse.rs | parity-audit-2026-12-22 §B Warehouse; parity-checked Economy (F128 deposit fee) |
 
@@ -1071,7 +1071,7 @@ Grouped by package. A subpackage whose files all share one status and reference 
 
 | Java path | Lines | Status | Port location | Audit ref / note |
 |---|---:|---|---|---|
-| `serverpackets/ceremonyofchaos/` all 7: ExCuriousHouseEnter, ExCuriousHouseLeave, ExCuriousHouseMemberList, ExCuriousHouseObserveMode, ExCuriousHouseRemainTime, ExCuriousHouseResult, ExCuriousHouseState | 338 | ported, not audited | network/server_packets/games.rs |  |
+| `serverpackets/ceremonyofchaos/` all 7: ExCuriousHouseEnter, ExCuriousHouseLeave, ExCuriousHouseMemberList, ExCuriousHouseObserveMode, ExCuriousHouseRemainTime, ExCuriousHouseResult, ExCuriousHouseState | 338 | audited | network/server_packets/games.rs | parity-audit-2026-12-24-round16-vehicle-minigame-packets §1.4, §1.5 (J: per-challenger result) |
 
 ### `serverpackets/commission/` (9 files, 536 lines)
 
@@ -1203,12 +1203,12 @@ Grouped by package. A subpackage whose files all share one status and reference 
 
 | Java path | Lines | Status | Port location | Audit ref / note |
 |---|---:|---|---|---|
-| `serverpackets/shuttle/ExMoveToLocationInShuttle` | 64 | ported, not audited | network/server_packets/vehicle.rs |  |
-| `serverpackets/shuttle/ExShuttleGetOff` | 56 | ported, not audited | network/server_packets/vehicle.rs |  |
-| `serverpackets/shuttle/ExShuttleGetOn` | 53 | ported, not audited | network/server_packets/vehicle.rs |  |
-| `serverpackets/shuttle/ExShuttleInfo` | 68 | ported, not audited | network/server_packets/vehicle.rs |  |
-| `serverpackets/shuttle/ExShuttleMove` | 54 | ported, not audited | network/server_packets/vehicle.rs |  |
-| `serverpackets/shuttle/ExStopMoveInShuttle` | 55 | ported, not audited | network/server_packets/vehicle.rs |  |
+| `serverpackets/shuttle/ExMoveToLocationInShuttle` | 64 | audited | network/server_packets/vehicle.rs | parity-audit-2026-12-24-round16-vehicle-minigame-packets §1.1 |
+| `serverpackets/shuttle/ExShuttleGetOff` | 56 | audited | network/server_packets/vehicle.rs | parity-audit-2026-12-24-round16-vehicle-minigame-packets §1.1 |
+| `serverpackets/shuttle/ExShuttleGetOn` | 53 | audited | network/server_packets/vehicle.rs | parity-audit-2026-12-24-round16-vehicle-minigame-packets §1.1, §4.2 (J) |
+| `serverpackets/shuttle/ExShuttleInfo` | 68 | audited | network/server_packets/vehicle.rs | parity-audit-2026-12-24-round16-vehicle-minigame-packets §1.1 |
+| `serverpackets/shuttle/ExShuttleMove` | 54 | audited | network/server_packets/vehicle.rs | parity-audit-2026-12-24-round16-vehicle-minigame-packets §1.1 |
+| `serverpackets/shuttle/ExStopMoveInShuttle` | 55 | audited | network/server_packets/vehicle.rs | parity-audit-2026-12-24-round16-vehicle-minigame-packets §1.1 |
 | `serverpackets/shuttle/ExValidateLocationInShuttle` | 55 | n/a |  | Java never sends it (no reference outside its own class) |
 
 ### `serverpackets/training/` (2 files, 89 lines)
@@ -1306,6 +1306,8 @@ Starting point: 38.6% of lines, 37.6% of units. More than 90% of lines is reache
 ### Batch 12: Vehicles, mini-games and events
 
 62 units, 3,774 Java lines (58 ported, not audited, 1 not ported, 3 partial). After: **95.6% of lines, 89.6% of units**. Why: boats, airships, shuttles, Block Checker, Ceremony of Chaos, Monster Race, cursed weapons.
+
+**Done in round 16** (`parity-audit-2026-12-24-round16-vehicle-minigame-packets.md`): all 62 units audited. None was still unported (the "1 not ported" above is stale); the three partial rows were deliberate J departures (F50, F52). The summary figures above are not yet recounted.
 
 `C:RequestGetOnVehicle`, `C:RequestGetOffVehicle`, `C:RequestMoveToLocationInVehicle`, `C:CannotMoveAnymoreInVehicle`, `S:GetOnVehicle`, `S:GetOffVehicle`, `S:MoveToLocationInVehicle`, `S:StopMoveInVehicle`, `S:VehicleInfo`, `S:VehicleDeparture`, `S:VehicleStarted`, `C:ExGetOnAirShip`, `S:ExGetOnAirShip`, `C:MoveToLocationAirShip`, `C:MoveToLocationInAirShip`, `S:ExAirShipInfo`, `S:ExAirShipTeleportList`, `S:ExGetOffAirShip`, `S:ExMoveToLocationAirShip`, `S:ExMoveToLocationInAirShip`, `S:ExStopMoveAirShip`, `C:RequestExCubeGameChangeTeam`, `C:RequestExCubeGameReadyAnswer`, `S:ExCubeGameAddPlayer`, `S:ExCubeGameChangePoints`, `S:ExCubeGameChangeTeam`, `S:ExCubeGameChangeTimeToStart`, `S:ExCubeGameCloseUI`, `S:ExCubeGameEnd`, `S:ExCubeGameExtendedChangePoints`, `S:ExCubeGameRemovePlayer`, `S:ExCubeGameRequestReady`, `S:ExCubeGameTeamList`, `enums/CeremonyOfChaosResult`, `S:MonRaceInfo`, `S:Dice`, `S:ExColosseumFenceInfo`, `C:RequestCursedWeaponList`, `C:RequestCursedWeaponLocation`, `S:ExCursedWeaponList`, `S:ExCursedWeaponLocation`, `C:shuttle/CannotMoveAnymoreInShuttle`, `C:shuttle/MoveToLocationInShuttle`, `C:shuttle/RequestShuttleGetOff`, `C:shuttle/RequestShuttleGetOn`, `S:shuttle/ExMoveToLocationInShuttle`, `S:shuttle/ExShuttleGetOff`, `S:shuttle/ExShuttleGetOn`, `S:shuttle/ExShuttleInfo`, `S:shuttle/ExShuttleMove`, `S:shuttle/ExStopMoveInShuttle`, `C:ceremonyofchaos/RequestCancelCuriousHouse`, `C:ceremonyofchaos/RequestCuriousHouseHtml`, `C:ceremonyofchaos/RequestJoinCuriousHouse`, `C:ceremonyofchaos/RequestLeaveCuriousHouse`, `S:ceremonyofchaos/ExCuriousHouseEnter`, `S:ceremonyofchaos/ExCuriousHouseLeave`, `S:ceremonyofchaos/ExCuriousHouseMemberList`, `S:ceremonyofchaos/ExCuriousHouseObserveMode`, `S:ceremonyofchaos/ExCuriousHouseRemainTime`, `S:ceremonyofchaos/ExCuriousHouseResult`, `S:ceremonyofchaos/ExCuriousHouseState`
 

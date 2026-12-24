@@ -846,49 +846,55 @@ pub(crate) fn handle_arrive(world: &mut World, boat_oid: i32) {
     }
 }
 
-/// Snap every player riding this boat to `(bx,by,bz)` plus their seat offset
-/// (`Vehicle.updatePosition`: `player.setXYZ` + `revalidateZone(false)`), so
-/// their region and zones go with the ship.
+/// `Vehicle.updatePosition`: every player riding this boat is set where the
+/// ship is (`player.setXYZ(getX(), getY(), getZ())` + `revalidateZone(false)`),
+/// so their region and zones go with it. The seat on deck is only what the
+/// clients are told (`CharInfo`, `GetOnVehicle`); it is not added to the
+/// world position.
 fn move_passengers(world: &mut World, boat_oid: i32, bx: i32, by: i32, bz: i32) {
-    let mut riders: Vec<(i32, (i32, i32, i32))> = Vec::new();
+    let mut riders: Vec<i32> = Vec::new();
     world
         .objects
         .for_each_mut::<(&crate::model::Player, &boat::InVehicle)>(|(p, v)| {
             if v.boat_object_id == boat_oid {
-                riders.push((p.object_id, (v.seat_x, v.seat_y, v.seat_z)));
+                riders.push(p.object_id);
             }
         });
-    for (player_oid, (sx, sy, sz)) in riders {
-        set_position(world, player_oid, (bx + sx, by + sy, bz + sz));
+    for player_oid in riders {
+        set_position(world, player_oid, (bx, by, bz));
         crate::game_loop::space::visibility::update_region(world, player_oid);
         crate::game_loop::space::zones::revalidate_zone(world, player_oid, false);
     }
 }
 
-/// `RequestGetOnVehicle`: board a ferry. Java gates it on the boat existing,
-/// being **anchored** (not moving), and the player being within 1000 units;
-/// `seat` is the seat position relative to the boat.
+/// `RequestGetOnVehicle`: board a ferry. A player already aboard may only name
+/// their own boat (and is re-seated); anyone else needs the boat to exist, be
+/// **anchored** (not moving) and be within 1000 units. Every refusal is an
+/// `ActionFailed`. `seat` is the seat position relative to the boat; the
+/// player's world position becomes the boat's, and they are inside a peace
+/// zone while aboard (`setInsideZone(ZoneId.PEACE, true)`, see
+/// `zones::apply_zone_config`).
 pub(crate) fn board(world: &mut World, player: i32, boat_oid: i32, seat: (i32, i32, i32)) {
-    // Not already aboard.
-    if world
+    let aboard = world
         .objects
         .get_component::<boat::InVehicle>(&player)
-        .is_some()
-    {
-        return;
-    }
-    let Some((bx, by, bz, moving)) = boat_state(world, boat_oid) else {
+        .map(|v| v.boat_object_id);
+    let state = boat_state(world, boat_oid);
+    let allowed = match aboard {
+        // `isInBoat()`: only the same boat. An airship or lift rider is not
+        // in a boat, and Java's `setVehicle` would leave them on both; the
+        // port refuses (J, fixed).
+        Some(current) => current == boat_oid && state.is_some(),
+        None => state.is_some_and(|(bx, by, bz, moving)| {
+            !moving
+                && maybe_position(world, player)
+                    .is_some_and(|pp| dist3d_xyz(pp.x, pp.y, pp.z, bx, by, bz) <= 1000.0)
+        }),
+    };
+    let Some((bx, by, bz, _)) = state.filter(|_| allowed) else {
+        send_to_player(world, player, sp::action_failed());
         return;
     };
-    if moving {
-        return;
-    }
-    let Some(pp) = maybe_position(world, player) else {
-        return;
-    };
-    if dist3d_xyz(pp.x, pp.y, pp.z, bx, by, bz) > 1000.0 {
-        return;
-    }
     world.objects.add_components(
         &player,
         boat::InVehicle {
@@ -898,41 +904,77 @@ pub(crate) fn board(world: &mut World, player: i32, boat_oid: i32, seat: (i32, i
             seat_z: seat.2,
         },
     );
-    set_position(world, player, (bx + seat.0, by + seat.1, bz + seat.2));
-    crate::game_loop::space::visibility::update_region(world, player);
     let pkt = sp::get_on_vehicle(player, boat_oid, seat.0, seat.1, seat.2);
     broadcast::broadcast_including_self(world, player, &pkt);
+    set_position(world, player, (bx, by, bz));
+    crate::game_loop::space::visibility::update_region(world, player);
+    crate::game_loop::space::zones::revalidate_zone(world, player, true);
 }
 
-/// `RequestGetOffVehicle`: step off onto the dock at `(x,y,z)`. Only while the
-/// boat this player rides is anchored.
+/// `RequestGetOffVehicle`: step off onto the dock at `(x,y,z)`. Only from the
+/// boat this player rides, while it is anchored, and to a point within 1000
+/// units. The stop on deck goes out first (`StopMoveInVehicle`), then an
+/// `ActionFailed` to the player and `GetOffVehicle` to everyone; the peace
+/// zone of the deck ends with the ride.
 pub(crate) fn disembark(world: &mut World, player: i32, boat_oid: i32, exit: (i32, i32, i32)) {
-    let Some(iv) = world
+    let iv = world
         .objects
         .get_component::<boat::InVehicle>(&player)
-        .copied()
-    else {
+        .copied();
+    let near = maybe_position(world, player)
+        .is_some_and(|p| dist3d_xyz(p.x, p.y, p.z, exit.0, exit.1, exit.2) <= 1000.0);
+    // `!isInBoat() || getBoat().getObjectId() != _boatId ||
+    // getBoat().isMoving() || !isInsideRadius3D(_x, _y, _z, 1000)`: an
+    // airship rider is not in a boat.
+    let Some(iv) = iv.filter(|iv| {
+        iv.boat_object_id == boat_oid
+            && near
+            && boat_state(world, boat_oid).is_some_and(|(_, _, _, moving)| !moving)
+    }) else {
+        send_to_player(world, player, sp::action_failed());
         return;
     };
-    // `!isInBoat() || getBoat().getObjectId() != _boatId ||
-    // getBoat().isMoving()`: an airship rider is not in a boat.
-    if iv.boat_object_id != boat_oid
-        || !boat_state(world, boat_oid).is_some_and(|(_, _, _, moving)| !moving)
-    {
-        return;
-    }
+    let heading = maybe_position(world, player).map_or(0, |p| p.heading);
+    let stop = sp::stop_move_in_vehicle(player, boat_oid, iv.seat_x, iv.seat_y, iv.seat_z, heading);
+    broadcast::broadcast_including_self(world, player, &stop);
     world.objects.remove_component::<boat::InVehicle>(&player);
-    set_position(world, player, (exit.0, exit.1, exit.2));
-    crate::game_loop::space::visibility::update_region(world, player);
+    send_to_player(world, player, sp::action_failed());
     let pkt = sp::get_off_vehicle(player, boat_oid, exit.0, exit.1, exit.2);
     broadcast::broadcast_including_self(world, player, &pkt);
+    set_position(world, player, (exit.0, exit.1, exit.2));
+    crate::game_loop::space::visibility::update_region(world, player);
+    crate::game_loop::space::zones::revalidate_zone(world, player, true);
+}
+
+/// The deck-walk refusals `RequestMoveToLocationInVehicle`,
+/// `MoveToLocationInAirShip` and `MoveToLocationInShuttle` share, each
+/// answered with `ActionFailed`: a bow swing in flight (`isAttackingNow()`
+/// with a `BOW` in hand), sitting, or `isMovementDisabled()` (action block,
+/// root, overweight, immobilised, dead or fake-dead, teleporting, a movie,
+/// fishing).
+pub(crate) fn deck_walk_refused(world: &World, player: i32) -> bool {
+    let bow_swing = world
+        .objects
+        .get_component::<crate::model::components::combat::AttackState>(&player)
+        .is_some_and(|a| a.attack_end_tick > world.tick)
+        && crate::game_loop::combat::ranged::equipped_weapon_type(world, player)
+            == Some(crate::data::item_data::kinds::WeaponType::Bow);
+    bow_swing
+        || crate::game_loop::character::sit_stand::is_sitting(world, player)
+        || crate::game_loop::abnormal::is_movement_disabled(world, player)
+        || crate::game_loop::helpers::is_alike_dead(world, player)
+        || world
+            .objects
+            .get_component::<crate::model::Player>(&player)
+            .is_some_and(|p| p.teleporting)
 }
 
 /// `RequestMoveToLocationInVehicle` → `Player.setInVehiclePosition` +
 /// `MoveToLocationInVehicle`: the player walks around on the boat's deck.
 /// `dest`/`origin` are positions relative to the boat. A no-op move (dest ==
-/// origin) just stops them; otherwise their seat is updated to `dest` so they
-/// ride at the new spot, and the walk is broadcast for everyone to see.
+/// origin) answers `StopMoveInVehicle` at the seat the server holds;
+/// otherwise, past Java's refusals, the seat becomes `dest` and the walk is
+/// broadcast. The world position stays the boat's.
 pub(crate) fn move_in_vehicle(
     world: &mut World,
     player: i32,
@@ -940,8 +982,9 @@ pub(crate) fn move_in_vehicle(
     dest: (i32, i32, i32),
     origin: (i32, i32, i32),
 ) {
-    // Must actually be aboard this boat (Java resolves/repairs the vehicle ref;
-    // we require the rider to already hold the matching InVehicle).
+    // Java's stop runs before any boat check and reads
+    // `getInVehiclePosition()`, which is null off a vehicle (an NPE: nothing
+    // is sent).
     let Some(iv) = world
         .objects
         .get_component::<boat::InVehicle>(&player)
@@ -949,35 +992,53 @@ pub(crate) fn move_in_vehicle(
     else {
         return;
     };
+    if dest == origin {
+        let heading = maybe_position(world, player).map_or(0, |p| p.heading);
+        let stop =
+            sp::stop_move_in_vehicle(player, boat_oid, iv.seat_x, iv.seat_y, iv.seat_z, heading);
+        send_to_player(world, player, stop);
+        return;
+    }
+    if deck_walk_refused(world, player) {
+        send_to_player(world, player, sp::action_failed());
+        return;
+    }
+    let has_summon = crate::game_loop::servitor::pet_of(world, player).is_some()
+        || crate::game_loop::servitor::first_servitor(world, player).is_some();
+    if has_summon {
+        send_sm_bare_to_player(
+            world,
+            player,
+            sp::sm_ids::YOU_SHOULD_RELEASE_YOUR_PET_OR_SERVITOR_SO_THAT_IT_DOES_NOT_FALL_OFF_OF_THE_BOAT_AND_DROWN,
+        );
+        send_to_player(world, player, sp::action_failed());
+        return;
+    }
+    let transformed = world
+        .objects
+        .get_component::<crate::model::Player>(&player)
+        .is_some_and(|p| p.transform_id != 0);
+    if transformed {
+        send_sm_bare_to_player(
+            world,
+            player,
+            sp::sm_ids::YOU_CANNOT_POLYMORPH_WHILE_RIDING_A_BOAT,
+        );
+        send_to_player(world, player, sp::action_failed());
+        return;
+    }
+    // Java re-seats a player on whatever boat the packet names
+    // (`setVehicle(BoatManager.getBoat(_boatId))`), with no range or anchor
+    // check, and a null boat then throws in `MoveToLocationInVehicle`. The
+    // port walks only a rider of that boat (J, fixed): boarding is
+    // `RequestGetOnVehicle`'s.
     if iv.boat_object_id != boat_oid || boat_state(world, boat_oid).is_none() {
         return;
     }
-
-    // A zero-length move is the client asking to stop where it is.
-    if dest == origin {
-        let heading = world
-            .objects
-            .get_component::<Position>(&player)
-            .map(|p| p.heading)
-            .unwrap_or(0);
-        let stop = sp::stop_move_in_vehicle(player, boat_oid, dest.0, dest.1, dest.2, heading);
-        crate::game_loop::helpers::send_to_player(world, player, stop);
-        return;
-    }
-
-    // Update the rider's seat so `move_passengers` keeps them at the new spot,
-    // and snap their absolute position to it now.
     if let Some(v) = world.objects.get_component_mut::<boat::InVehicle>(&player) {
         v.seat_x = dest.0;
         v.seat_y = dest.1;
         v.seat_z = dest.2;
-    }
-    if let Some((bx, by, bz, _)) = boat_state(world, boat_oid)
-        && let Some(p) = world.objects.get_component_mut::<Position>(&player)
-    {
-        p.x = bx + dest.0;
-        p.y = by + dest.1;
-        p.z = bz + dest.2;
     }
     let mov = sp::move_to_location_in_vehicle(player, boat_oid, dest, origin);
     broadcast::broadcast_including_self(world, player, &mov);

@@ -331,9 +331,14 @@ fn walking_on_deck_moves_the_seat_and_broadcasts() {
         (50, -20, 0),
         "the rider's seat moved to the new deck spot"
     );
-    // Absolute position = boat position (1000,1000) + the new seat.
+    // The world position stays the boat's (1000,1000): Java's deck walk
+    // only moves `_inVehiclePosition`.
     let pos = world.objects.get_component::<Position>(&100).unwrap();
-    assert_eq!((pos.x, pos.y), (1050, 980), "rider stands at boat + seat");
+    assert_eq!(
+        (pos.x, pos.y),
+        (1000, 1000),
+        "rider stands where the boat is"
+    );
     let p = drain(&mut rx);
     assert!(
         has_opcode(&p, opcodes::MOVE_TO_LOCATION_IN_VEHICLE),
