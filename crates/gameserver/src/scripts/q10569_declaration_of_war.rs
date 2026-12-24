@@ -121,6 +121,7 @@ impl QuestScript for Q10569DeclarationOfWar {
     }
 
     fn on_kill(&self, ctx: &mut QuestCtx) {
+        let killer = ctx.player;
         if !ctx.retarget_random_party_member(-1, 3) {
             return;
         }
@@ -142,6 +143,12 @@ impl QuestScript for Q10569DeclarationOfWar {
             ctx.set_cond(next, true);
         } else {
             ctx.play_sound(quest_sounds::ITEMGET);
+        }
+        // J, fixed: only the killer's list goes out in Java (the kill
+        // dispatch's tail), which did not move when another member took the
+        // kill; the one who took it gets theirs.
+        if ctx.player != killer {
+            ctx.send_npc_log_list();
         }
     }
 

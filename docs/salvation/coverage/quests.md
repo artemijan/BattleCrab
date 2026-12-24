@@ -83,8 +83,8 @@ Helper classes (not counted above):
 | Q00149_PrimalMotherIstina | 161 | 90+ | partial | `q00149_primal_mother_istina.rs` | F229 (named fixes only) |
 | Q00150_ExtremeChallengePrimalMotherResurrected | 151 | 97+ | partial | `q00150_extreme_challenge_primal_mother_resurrected.rs` | F229 (named fixes only) |
 | Q00177_SplitDestiny | 355 | 80+* | audited | `q00177_split_destiny.rs` | round6-quests-a* |
-| Q00180_InfernalFlamesBurningInCrystalPrison | 130 | 97+ | partial | `q00180_infernal_flames_burning_in_crystal_prison.rs` | F236 (named fixes only); F237 blanket (step/pay buttons, party kill credit, unset steps; robot-finished) |
-| Q00181_DevilsStrikeBackAdventOfBalok | 163 | 97+ | partial | `q00181_devils_strike_back_advent_of_balok.rs` | F237 blanket (step/pay buttons, party kill credit, unset steps; robot-finished) |
+| Q00180_InfernalFlamesBurningInCrystalPrison | 130 | 97+ | audited | `q00180_infernal_flames_burning_in_crystal_prison.rs` | round22-quests-b9 |
+| Q00181_DevilsStrikeBackAdventOfBalok | 163 | 97+ | audited | `q00181_devils_strike_back_advent_of_balok.rs` | round22-quests-b9 |
 | Q00183_RelicExploration | 199 | 46+* | partial | `q00183_relic_exploration.rs` | F175, F176 (named fixes only) |
 | Q00184_ArtOfPersuasion | 280 | 40+* | partial | `q00184_art_of_persuasion.rs` | F175, F176 (named fixes only) |
 | Q00185_NikolasCooperation | 280 | 40+* | partial | `q00185_nikolas_cooperation.rs` | F175, F176 (named fixes only) |
@@ -454,10 +454,10 @@ Helper classes (not counted above):
 | Q10532_UncoveringTheConspiracy | 190 | 81-84 | audited | `q10532_uncovering_the_conspiracy.rs` | round 7b |
 | Q10534_HatchlingResearch | 153 | 81-84 | audited | `q10534_hatchling_research.rs` | round 7b |
 | Q10535_BlacksmithsSoul3 | 249 | 99+ | partial | `q10535_blacksmiths_soul_3.rs` | F237 blanket (step/pay buttons, party kill credit, unset steps; robot-finished) |
-| Q10537_KamaelDisarray | 374 | 100+ | partial | `q10537_kamael_disarray.rs` | F237 blanket (step/pay buttons, party kill credit, unset steps; robot-finished) |
-| Q10538_GiantsEvolution | 194 | 100+ | partial | `q10538_giants_evolution.rs` | F237 blanket (step/pay buttons, party kill credit, unset steps; robot-finished) |
-| Q10539_EnergySupplyCutoffPlan | 191 | 100+ | partial | `q10539_energy_supply_cutoff_plan.rs` | F237 (named) (named fixes only); F237 blanket |
-| Q10540_ThwartingMimirsPlan | 146 | 100+ | partial | `q10540_thwarting_mimirs_plan.rs` | F237 blanket (step/pay buttons, party kill credit, unset steps; robot-finished) |
+| Q10537_KamaelDisarray | 374 | 100+ | audited | `q10537_kamael_disarray.rs` | round22-quests-b9 |
+| Q10538_GiantsEvolution | 194 | 100+ | audited | `q10538_giants_evolution.rs` | round22-quests-b9 |
+| Q10539_EnergySupplyCutoffPlan | 191 | 100+ | audited | `q10539_energy_supply_cutoff_plan.rs` | round22-quests-b9 |
+| Q10540_ThwartingMimirsPlan | 146 | 100+ | audited | `q10540_thwarting_mimirs_plan.rs` | round22-quests-b9 |
 | Q10541_TrainLikeTheRealThing | 283 | <=20 | audited | `q10541_train_like_the_real_thing.rs` | round6-quests-b*; also F75 |
 | Q10542_SearchingForNewPower | 257 | <=20 | audited | `q10542_searching_for_new_power.rs` | round6-quests-b*; also F76-F77 |
 | Q10543_SheddingWeight | 167 | <=20 | audited | `q10543_shedding_weight.rs` | round6-quests-b*; also F78 |
@@ -478,8 +478,8 @@ Helper classes (not counted above):
 | Q10565_NothingIsImpossible | 232 | 85-99 | partial | `herphahs_last_lessons.rs` | F223 (named fixes only) |
 | Q10566_BestChoice | 136 | 95+ | partial | `q10566_best_choice.rs` | F224 (named fixes only) |
 | Q10567_SpecialMissionNornilsGarden | 231 | 93-96 | partial | `isle_of_souls_missions.rs` | F225 (named fixes only) |
-| Q10568_KamaelsTechnologicalAdvancement | 184 | 102+ | partial | `q10568_kamaels_technological_advancement.rs` | F237 (named) (named fixes only); F237 blanket |
-| Q10569_DeclarationOfWar | 306 | 102+ | partial | `q10569_declaration_of_war.rs` | F237 (named) (named fixes only); F237 blanket |
+| Q10568_KamaelsTechnologicalAdvancement | 184 | 102+ | audited | `q10568_kamaels_technological_advancement.rs` | round22-quests-b9 |
+| Q10569_DeclarationOfWar | 306 | 102+ | audited | `q10569_declaration_of_war.rs` | round22-quests-b9; Left: J, Java reopens the finished quest at the next talk, kept once |
 | Q10570_HurrahForKamaelsIndependence | 40 | max lvl+ | n/a | — | Java `not_done/` stub: loaded by QuestMasterHandler but only a start NPC and `addCondMinLevel(PLAYER_MAXIMUM_LEVEL)`, no steps; not ported |
 | Q10571_StrategicReconciliation | 154 | 95-106 | partial | `q10571_strategic_reconciliation.rs` | F225 (named fixes only) |
 | Q10572_ToExpelTheEmbryosForces | 40 | max lvl+ | n/a | — | Java `not_done/` stub: loaded by QuestMasterHandler but only a start NPC and `addCondMinLevel(PLAYER_MAXIMUM_LEVEL)`, no steps; not ported |
@@ -493,9 +493,9 @@ Helper classes (not counted above):
 | Q10594_FergasonsScheme | 329 | 97+ | partial | `q10594_fergasons_scheme.rs` | F225 (named fixes only) |
 | Q10595_TheDimensionalWarpPart8 | 40 | max lvl+ | n/a | — | Java `not_done/` stub: loaded by QuestMasterHandler but only a start NPC and `addCondMinLevel(PLAYER_MAXIMUM_LEVEL)`, no steps; not ported |
 | Q10596_TheDimensionalWarpPart9 | 40 | max lvl+ | n/a | — | Java `not_done/` stub: loaded by QuestMasterHandler but only a start NPC and `addCondMinLevel(PLAYER_MAXIMUM_LEVEL)`, no steps; not ported |
-| Q10597_EscapeToTheShadowOfTheMotherTree | 280 | 103+ | partial | `q10597_escape_to_the_shadow_of_the_mother_tree.rs` | F237 blanket (step/pay buttons, party kill credit, unset steps; robot-finished) |
-| Q10598_WithAllYourMight | 224 | 103+ | partial | `q10598_with_all_your_might.rs` | F237 (named) (named fixes only); F237 blanket |
-| Q10599_ThreadOfFateHangingOnTheMotherTree | 235 | 103+ | partial | `q10599_thread_of_fate_hanging_on_the_mother_tree.rs` | F237 (named) (named fixes only); F237 blanket |
+| Q10597_EscapeToTheShadowOfTheMotherTree | 280 | 103+ | audited | `q10597_escape_to_the_shadow_of_the_mother_tree.rs` | round22-quests-b9 |
+| Q10598_WithAllYourMight | 224 | 103+ | audited | `q10598_with_all_your_might.rs` | round22-quests-b9 |
+| Q10599_ThreadOfFateHangingOnTheMotherTree | 235 | 103+ | audited | `q10599_thread_of_fate_hanging_on_the_mother_tree.rs` | round22-quests-b9 |
 | Q10658_MakkumInTheDimension | 139 | 100+ | partial | `q10658_makkum_in_the_dimension.rs` | F237 blanket (step/pay buttons, party kill credit, unset steps; robot-finished) |
 | Q10701_TheRoadToDestruction | 122 | 93+ | partial | `q10701_the_road_to_destruction.rs` | F237 blanket (step/pay buttons, party kill credit, unset steps; robot-finished) |
 | Q10702_TheRoadToInfinity | 122 | 95+ | partial | `q10702_the_road_to_infinity.rs` | F237 blanket (step/pay buttons, party kill credit, unset steps; robot-finished) |
@@ -573,27 +573,27 @@ Helper classes (not counted above):
 | Q10805_TheDimensionalWarpPart5 | 189 | 99+ | partial | `q10805_the_dimensional_warp_part_5.rs` | F250 (named fixes only); F237 blanket (step/pay buttons, party kill credit, unset steps; robot-finished) |
 | Q10806_TheDimensionalWarpPart6 | 187 | 99+ | partial | `q10806_the_dimensional_warp_part_6.rs` | F237 blanket (step/pay buttons, party kill credit, unset steps; robot-finished) |
 | Q10807_TheDimensionalWarpPart7 | 187 | 99+ | partial | `q10807_the_dimensional_warp_part_7.rs` | F237 blanket (step/pay buttons, party kill credit, unset steps; robot-finished) |
-| Q10811_ExaltedOneWhoFacesTheLimit | 156 | 99+* | partial | `q10811_exalted_one_who_faces_the_limit.rs` | F237 blanket (step/pay buttons, party kill credit, unset steps; robot-finished) |
-| Q10812_FacingSadness | 245 | 99+ | partial | `q10812_facing_sadness.rs` | F237 blanket (step/pay buttons, party kill credit, unset steps; robot-finished) |
-| Q10813_ForGlory | 181 | 99+ | partial | `q10813_for_glory.rs` | F259 (named fixes only); F237 blanket (step/pay buttons, party kill credit, unset steps; robot-finished) |
-| Q10814_BefittingOfTheStatus | 323 | 99+ | partial | `q10814_befitting_of_the_status.rs` | F237 (named) (named fixes only); F237 blanket |
-| Q10815_StepUp | 214 | 99+ | partial | `q10815_step_up.rs` | F237 blanket (step/pay buttons, party kill credit, unset steps; robot-finished) |
-| Q10817_ExaltedOneWhoOvercomesTheLimit | 144 | 99+ | partial | `q10817_exalted_one_who_overcomes_the_limit.rs` | F237 blanket (step/pay buttons, party kill credit, unset steps; robot-finished) |
-| Q10818_ConfrontingAGiantMonster | 196 | 99+ | partial | `q10818_confronting_a_giant_monster.rs` | F237 blanket (step/pay buttons, party kill credit, unset steps; robot-finished) |
-| Q10819_ForHonor | 192 | 99+ | partial | `q10819_for_honor.rs` | F259 (named fixes only); F237 blanket (step/pay buttons, party kill credit, unset steps; robot-finished) |
+| Q10811_ExaltedOneWhoFacesTheLimit | 156 | 99+* | audited | `q10811_exalted_one_who_faces_the_limit.rs` | round22-quests-b9 |
+| Q10812_FacingSadness | 245 | 99+ | audited | `q10812_facing_sadness.rs` | round22-quests-b9 |
+| Q10813_ForGlory | 181 | 99+ | audited | `q10813_for_glory.rs` | round22-quests-b9 |
+| Q10814_BefittingOfTheStatus | 323 | 99+ | audited | `q10814_befitting_of_the_status.rs` | round22-quests-b9 |
+| Q10815_StepUp | 214 | 99+ | audited | `q10815_step_up.rs` | round22-quests-b9; J kept: only world-chat lines that go out count |
+| Q10817_ExaltedOneWhoOvercomesTheLimit | 144 | 99+ | audited | `q10817_exalted_one_who_overcomes_the_limit.rs` | round22-quests-b9 |
+| Q10818_ConfrontingAGiantMonster | 196 | 99+ | audited | `q10818_confronting_a_giant_monster.rs` | round22-quests-b9 |
+| Q10819_ForHonor | 192 | 99+ | audited | `q10819_for_honor.rs` | round22-quests-b9 |
 | Q10820_RelationshipsBefittingOfTheStatus | 190 | 99+ | audited | `q10820_relationships_befitting_of_the_status.rs` | round6-quests-d* |
 | Q10821_HelpingOthers | 153 | 99+ | audited | `q10821_helping_others.rs` | round6-quests-d* |
 | Q10823_ExaltedOneWhoShattersTheLimit | 153 | 100+ | audited | `q10823_exalted_one_who_shatters_the_limit.rs` | round6-quests-d* |
 | Q10824_ConfrontingTheGreatestDanger | 155 | 100+ | audited | `q10824_confronting_the_greatest_danger.rs` | round6-quests-d* |
-| Q10825_ForVictory | 178 | 100+ | partial | `q10825_for_victory.rs` | F237 (named) (named fixes only); F237 blanket |
-| Q10826_LuckBefittingOfTheStatus | 204 | 100+ | partial | `q10826_luck_befitting_of_the_status.rs` | F237 (named) (named fixes only); F237 blanket |
-| Q10827_StepUpToLead | 209 | 100+ | partial | `q10827_step_up_to_lead.rs` | F237 (named) (named fixes only); F237 blanket |
+| Q10825_ForVictory | 178 | 100+ | audited | `q10825_for_victory.rs` | round22-quests-b9 |
+| Q10826_LuckBefittingOfTheStatus | 204 | 100+ | audited | `q10826_luck_befitting_of_the_status.rs` | round22-quests-b9 |
+| Q10827_StepUpToLead | 209 | 100+ | audited | `q10827_step_up_to_lead.rs` | round22-quests-b9; J kept (F237): Exalted rank from 10823, not here |
 | Q10829_InSearchOfTheCause | 189 | 100+ | audited | `q10829_in_search_of_the_cause.rs` | round6-quests-d* |
 | Q10830_TheLostGardenOfSpirits | 152 | 100+ | audited | `q10830_the_lost_garden_of_spirits.rs` | round6-quests-d* |
 | Q10831_UnbelievableSight | 183 | 100+ | audited | `q10831_unbelievable_sight.rs` | round6-quests-d* |
 | Q10832_EnergyOfSadnessAndAnger | 234 | 102+ | audited | `q10832_energy_of_sadness_and_anger.rs` | round6-quests-d* |
 | Q10833_PutTheQueenOfSpiritsToSleep | 147 | 102+ | audited | `q10833_put_the_queen_of_spirits_to_sleep.rs` | round6-quests-d* |
-| Q10836_DisappearedClanMember | 155 | 101+ | partial | `q10836_disappeared_clan_member.rs` | F237 (named) (named fixes only); F237 blanket |
+| Q10836_DisappearedClanMember | 155 | 101+ | audited | `q10836_disappeared_clan_member.rs` | round22-quests-b9 |
 | Q10837_LookingForTheBlackbirdClanMember | 213 | 101+ | audited | `q10837_looking_for_the_blackbird_clan_member.rs` | round6-quests-d* |
 | Q10838_TheReasonForNotBeingAbleToGetOut | 191 | 101+ | audited | `q10838_the_reason_for_not_being_able_to_get_out.rs` | round6-quests-d* |
 | Q10839_BlackbirdsNameValue | 183 | 101+ | audited | `q10839_blackbirds_name_value.rs` | round6-quests-d* |
@@ -601,28 +601,28 @@ Helper classes (not counted above):
 | Q10841_DeepInsideAteliaFortress | 170 | 101+ | audited | `q10841_deep_inside_atelia_fortress.rs` | round6-quests-d* |
 | Q10843_AnomalyInTheEnchantedValley | 143 | 100+ | audited | `q10843_anomaly_in_the_enchanted_valley.rs` | round6-quests-d* |
 | Q10844_BloodyBattleSeizingSupplies | 205 | 101+ | audited | `q10844_bloody_battle_seizing_supplies.rs` | round6-quests-d* |
-| Q10845_BloodyBattleRescueTheSmiths | 290 | 101+ | partial | `q10845_bloody_battle_rescue_the_smiths.rs` | F237 (named) (named fixes only); F237 blanket |
+| Q10845_BloodyBattleRescueTheSmiths | 290 | 101+ | audited | `q10845_bloody_battle_rescue_the_smiths.rs` | round22-quests-b9 |
 | Q10846_BloodyBattleMeetingTheCommander | 169 | 101+ | audited | `q10846_bloody_battle_meeting_the_commander.rs` | round6-quests-d* |
 | Q10848_TrialsBeforeTheBattle | 265 | 99+ | audited | `q10848_trials_before_the_battle.rs` | round6-quests-d* |
 | Q10849_TrialsForAdaptation | 309 | 102+ | audited | `q10849_trials_for_adaptation.rs` | round6-quests-d* |
 | Q10851_ElvenBotany | 205 | 102+ | audited | `q10851_elven_botany.rs` | round6-quests-d* |
 | Q10852_TheMotherTreeRevivalProject | 260 | 102+ | audited | `q10852_the_mother_tree_revival_project.rs` | round6-quests-d* |
-| Q10853_ToWeakenTheGiants | 287 | 100+ | partial | `q10853_to_weaken_the_giants.rs` | F237 (named) (named fixes only); F237 blanket |
-| Q10854_ToSeizeTheFortress | 425 | 101+ | partial | `q10854_to_seize_the_fortress.rs` | F237 (named) (named fixes only); F237 blanket |
+| Q10853_ToWeakenTheGiants | 287 | 100+ | audited | `q10853_to_weaken_the_giants.rs` | round22-quests-b9 |
+| Q10854_ToSeizeTheFortress | 425 | 101+ | audited | `q10854_to_seize_the_fortress.rs` | round22-quests-b9 |
 | Q10856_SuperionAppears | 181 | 102+ | audited | `q10856_superion_appears.rs` | round6-quests-d* |
 | Q10857_SecretTeleport | 202 | 102+ | audited | `q10857_secret_teleport.rs` | round6-quests-d* |
 | Q10858_QueenRamonaControllerOfTheVessel | 150 | 102+ | audited | `q10858_queen_ramona_controller_of_the_vessel.rs` | round6-quests-d* |
 | Q10859_OwnTheEarthAndTheHeavens | 150 | 102+ | audited | `q10859_own_the_earth_and_the_heavens.rs` | round6-quests-d* |
-| Q10873_ExaltedReachingAnotherLevel | 143 | 103+ | partial | `q10873_exalted_reaching_another_level.rs` | F237 (named) (named fixes only); F237 blanket |
+| Q10873_ExaltedReachingAnotherLevel | 143 | 103+ | audited | `q10873_exalted_reaching_another_level.rs` | round22-quests-b9 |
 | Q10874_AgainstTheNewEnemy | 283 | 103+ | audited | `q10874_against_the_new_enemy.rs` | round6-quests-d* |
-| Q10875_ForReputation | 178 | 103+ | partial | `q10875_for_reputation.rs` | F237 (named) (named fixes only); F237 blanket |
-| Q10876_LeadersGrace | 164 | 103+ | partial | `q10876_leaders_grace.rs` | F237 (named) (named fixes only); F237 blanket |
+| Q10875_ForReputation | 178 | 103+ | audited | `q10875_for_reputation.rs` | round22-quests-b9 |
+| Q10876_LeadersGrace | 164 | 103+ | audited | `q10876_leaders_grace.rs` | round22-quests-b9; Left: no stew source (datapack, Java too) |
 | Q10877_BreakThroughCrisis | 191 | 103+ | audited | `q10877_break_through_crisis.rs` | round6-quests-d* |
 | Q10879_ExaltedGuideToPower | 143 | 105+ | audited | `q10879_exalted_guide_to_power.rs` | round6-quests-d* |
 | Q10880_TheLastOneStanding | 318 | 104+ | audited | `q10880_the_last_one_standing.rs` | round6-quests-d* |
 | Q10881_ForThePride | 189 | 104+ | audited | `q10881_for_the_pride.rs` | round6-quests-d* |
-| Q10882_VictoryCollection | 207 | 104+ | partial | `q10882_victory_collection.rs` | F237 (named) (named fixes only); F237 blanket |
-| Q10883_ImmortalHonor | 186 | 104+ | partial | `q10883_immortal_honor.rs` | F237 (named) (named fixes only); F237 blanket |
+| Q10882_VictoryCollection | 207 | 104+ | audited | `q10882_victory_collection.rs` | round22-quests-b9; Left: storybooks have no source yet (Java TODO) |
+| Q10883_ImmortalHonor | 186 | 104+ | audited | `q10883_immortal_honor.rs` | round22-quests-b9; Left: Camille/Kain have no spawn yet |
 
 ## Suggested next audits
 

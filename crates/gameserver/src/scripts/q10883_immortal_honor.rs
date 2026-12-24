@@ -95,6 +95,7 @@ impl QuestScript for Q10883ImmortalHonor {
 
     fn on_kill(&self, ctx: &mut QuestCtx) {
         let range = ctx.world.cfg.character.alt_party_range;
+        let killer = ctx.player;
         for player in ctx.players_for_each(true, false) {
             if !ctx.in_range_of_npc(player, range, true) {
                 continue;
@@ -104,11 +105,15 @@ impl QuestScript for Q10883ImmortalHonor {
                 continue;
             }
             ctx.set_var(&ctx.npc_id.to_string(), "1".to_string());
-            ctx.send_npc_log_list();
-            if [CAMILLE, KAIN_VAN_HALTER]
+            let done = [CAMILLE, KAIN_VAN_HALTER]
                 .iter()
-                .all(|boss| ctx.get_int(&boss.to_string()) > 0)
-            {
+                .all(|boss| ctx.get_int(&boss.to_string()) > 0);
+            // Each member's list once: the kill dispatch's tail already sends
+            // the killer's while the step lasts.
+            if player != killer || done {
+                ctx.send_npc_log_list();
+            }
+            if done {
                 ctx.set_cond(2, true);
             } else {
                 ctx.play_sound(quest_sounds::MIDDLE);

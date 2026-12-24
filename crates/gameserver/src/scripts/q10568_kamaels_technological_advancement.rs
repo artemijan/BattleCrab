@@ -92,6 +92,7 @@ impl QuestScript for Q10568KamaelsTechnologicalAdvancement {
     }
 
     fn on_kill(&self, ctx: &mut QuestCtx) {
+        let killer = ctx.player;
         if !ctx.retarget_random_party_member(1, 3) {
             return;
         }
@@ -101,6 +102,12 @@ impl QuestScript for Q10568KamaelsTechnologicalAdvancement {
             ctx.set_cond(2, true);
         } else {
             ctx.play_sound(quest_sounds::ITEMGET);
+        }
+        // J, fixed: Java sends the killer's list, which did not move when
+        // another member took the kill; the one who took it gets theirs (the
+        // kill dispatch's tail sends the killer's).
+        if ctx.player != killer {
+            ctx.send_npc_log_list();
         }
     }
 

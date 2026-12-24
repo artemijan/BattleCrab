@@ -96,13 +96,18 @@ impl QuestScript for Q10812FacingSadness {
         if ctx.is_completed() {
             return Some(ctx.already_completed_html());
         }
-        let page = match (ctx.npc_id, ctx.cond()) {
-            (_, _) if ctx.is_created() => "31620-01.htm",
-            (_, 1) if ctx.is_started() => "31620-05.html",
-            (_, 2) if ctx.is_started() => "31620-07.html",
-            _ => return Some(ctx.no_quest_html()),
-        };
-        Some(page.to_string())
+        if ctx.is_created() {
+            return Some("31620-01.htm".to_string());
+        }
+        // Java shows Elikia's page at cond 2 only with every proof in the
+        // bag, the no-quest page otherwise.
+        let all_proofs =
+            ctx.quest_items_count(PROOF_OF_DISPOSAL) >= i64::from(PROOF_OF_DISPOSAL_NEEDED);
+        match ctx.cond() {
+            1 => Some("31620-05.html".to_string()),
+            2 if all_proofs => Some("31620-07.html".to_string()),
+            _ => Some(ctx.no_quest_html()),
+        }
     }
 
     fn on_kill(&self, ctx: &mut QuestCtx) {
