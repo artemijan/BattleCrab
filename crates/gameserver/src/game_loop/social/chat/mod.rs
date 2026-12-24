@@ -794,8 +794,14 @@ pub(crate) fn handle_say2(world: &mut World, client_id: u32, body: &[u8]) {
 /// A `.`-prefixed line is a voiced command, not chat — the handler runs and
 /// the text is never broadcast. Java's `MasterHandler` registers each handler
 /// only when its `Custom/*.ini` flag is on, so an
-/// unregistered command falls through to being *said*; the gates below keep
-/// that shape.
+/// unregistered command falls through to being *said*; the gates in
+/// [`run_voiced`] keep that shape.
+///
+/// The split is `ChatGeneral`'s: with more than one `StringTokenizer` token
+/// the command is the first token without its dot and the params are
+/// everything after `command` and one delimiter; with one token the command is
+/// the whole line after the dot (so `.online ` with a trailing space names no
+/// command and is said aloud) and there are no params.
 ///
 /// `.password` is deliberately absent: `handlers/voicedcommandhandlers/
 /// ChangePassword` needs `AllowChangePassword`, which is `False` on this
@@ -814,7 +820,35 @@ pub(crate) fn voiced_command(
     let Some(rest) = text.strip_prefix('.') else {
         return false;
     };
-    let command = rest.split_whitespace().next().unwrap_or("");
+    // `StringTokenizer`'s default delimiters.
+    let is_delim = |c: char| matches!(c, ' ' | '\t' | '\n' | '\r' | '\u{c}');
+    let tokens = text.split(is_delim).filter(|t| !t.is_empty()).count();
+    let (command, params) = if tokens > 1 {
+        // The first token starts at byte 0 (the dot), so it ends at the first
+        // delimiter; `text.substring(command.length() + 2)` is everything past
+        // that one delimiter.
+        let end = rest.find(is_delim).unwrap_or(rest.len());
+        let command = &rest[..end];
+        let after = &rest[end..];
+        let skip = after.chars().next().map_or(0, char::len_utf8);
+        (command, Some(&after[skip..]))
+    } else {
+        (rest, None)
+    };
+    run_voiced(world, client_id, sender_oid, command, params)
+}
+
+/// `VoicedCommandHandler.getHandler(command)` + `onCommand(command, player,
+/// params)`: the registration gates of `MasterHandler` and the handlers.
+/// Returns whether a handler is registered for `command` (Java's `vcdUsed`;
+/// the handler's own return value is ignored there).
+pub(crate) fn run_voiced(
+    world: &mut World,
+    client_id: u32,
+    sender_oid: i32,
+    command: &str,
+    params: Option<&str>,
+) -> bool {
     match command {
         // `voiced/ExperienceGain`, registered unconditionally.
         "expoff" | "expon" => {
@@ -838,53 +872,55 @@ pub(crate) fn voiced_command(
                     },
                 );
             }
-            return true;
+            true
         }
-        "offline" => {
+        // `voiced/Offline`: registered with `EnableOfflineCommand` and either
+        // offline mode on.
+        "offline"
+            if world.cfg.offline_trade.enable_offline_command
+                && world.cfg.offline_trade.any_enabled() =>
+        {
             super::super::commerce::offline_trade::handle_voiced_offline(world, client_id);
-            return true;
+            true
         }
         // `handlers/voicedcommandhandlers/Premium` — the account panel.
         // Gated on the same `EnablePremiumSystem` Java gates it on, so with
         // the system off the line falls through and is said aloud.
         "premium" if world.cfg.premium.enabled => {
             super::super::admin::premium::show_premium_panel(world, client_id, sender_oid);
-            return true;
+            true
         }
         "online" if world.cfg.custom_misc.online_command => {
             handle_voiced_online(world, client_id);
-            return true;
+            true
         }
         "bank" | "deposit" | "withdraw" if world.cfg.banking.enabled => {
             handle_voiced_banking(world, client_id, sender_oid, command);
-            return true;
+            true
         }
-        // `handlers/voicedcommandhandlers/ChatAdmin` — the `.`-prefixed
-        // twins of `//chatban`/`//unban_chat`. Java gates them on the very
-        // same access-table entry as the `//` form, so a player typing them
-        // gets nothing (the handler returns false and the line is dropped).
         "play" | "playskills" | "playitems" | "playpotion" if world.cfg.auto_play.enabled => {
-            let args: Vec<&str> = rest.split_whitespace().skip(1).collect();
             super::super::automation::play::handle_voiced(
-                world, client_id, sender_oid, command, &args,
+                world, client_id, sender_oid, command, params,
             );
-            return true;
+            true
         }
         "apon" | "apoff" | "potionon" | "potionoff" if world.cfg.auto_potions.enabled => {
             super::super::automation::potions::handle_voiced(world, client_id, sender_oid, command);
-            return true;
+            true
         }
         "sellbuff" | "sellbuffs" if world.cfg.sell_buffs.enabled => {
             super::super::commerce::sell_buffs::send_sell_menu(world, client_id, sender_oid);
-            return true;
+            true
         }
+        // `handlers/voicedcommandhandlers/ChatAdmin`.
         "banchat" | "chatban" | "unbanchat" | "chatunban" if world.cfg.custom_npc.chat_admin => {
-            handle_voiced_chat_admin(world, client_id, sender_oid, command, rest);
-            return true;
+            super::super::admin::moderation::voiced_chat_admin(
+                world, client_id, sender_oid, command, params,
+            );
+            true
         }
-        _ => {}
+        _ => false,
     }
-    false
 }
 
 /// SM 966, the notice a chat-banned speaker gets on a `BanChatChannels`
@@ -1460,7 +1496,9 @@ fn handle_voiced_online(world: &World, client_id: u32) {
 /// `.deposit` turns `BankingAdenaCount` adena into `BankingGoldbarCount`
 /// goldbars, `.withdraw` reverses it. Java messages the shortfall rather than
 /// refusing silently, and its `updateDatabase()` call is a no-op here: the port
-/// is memory-first and the inventory flushes on the next autosave.
+/// is memory-first and the inventory flushes on the next autosave. The take is
+/// `reduceAdena`/`destroyItemByItemId` with `sendMessage = false`: an
+/// `InventoryUpdate` and no "disappeared" line.
 fn handle_voiced_banking(world: &mut World, client_id: u32, player_oid: i32, command: &str) {
     let (adena, goldbars) = (world.cfg.banking.adena, world.cfg.banking.goldbars);
     match command {
@@ -1480,8 +1518,10 @@ fn handle_voiced_banking(world: &mut World, client_id: u32, player_oid: i32, com
                 helpers::send_message(world, client_id, &text);
                 return;
             }
-            inventory::take_items(world, client_id, player_oid, ADENA_ITEM_ID, adena);
-            inventory::add_inventory_item(world, player_oid, GOLDBAR_ITEM_ID, goldbars);
+            if !inventory::take_items(world, client_id, player_oid, ADENA_ITEM_ID, adena) {
+                return;
+            }
+            bank_add(world, player_oid, GOLDBAR_ITEM_ID, goldbars);
             let text =
                 format!("Thank you, you now have {goldbars} Goldbar(s), and {adena} less adena.");
             helpers::send_message(world, client_id, &text);
@@ -1492,8 +1532,10 @@ fn handle_voiced_banking(world: &mut World, client_id: u32, player_oid: i32, com
                 helpers::send_message(world, client_id, &text);
                 return;
             }
-            inventory::take_items(world, client_id, player_oid, GOLDBAR_ITEM_ID, goldbars);
-            inventory::add_inventory_item(world, player_oid, ADENA_ITEM_ID, adena);
+            if !inventory::take_items(world, client_id, player_oid, GOLDBAR_ITEM_ID, goldbars) {
+                return;
+            }
+            bank_add(world, player_oid, ADENA_ITEM_ID, adena);
             let text =
                 format!("Thank you, you now have {adena} Adena, and {goldbars} less Goldbar(s).");
             helpers::send_message(world, client_id, &text);
@@ -1502,38 +1544,17 @@ fn handle_voiced_banking(world: &mut World, client_id: u32, player_oid: i32, com
     }
 }
 
-/// `ChatAdmin.useVoicedCommand` — `.banchat` / `.unbanchat` and their aliases,
-/// routed into the same punishment code the `//` commands use. Java checks
-/// `AdminData.hasAccess(command, …)` first and simply returns on failure, so an
-/// ordinary player's `.banchat` does nothing at all — no message, no chat.
-fn handle_voiced_chat_admin(
-    world: &mut World,
-    client_id: u32,
-    sender_oid: i32,
-    command: &str,
-    rest: &str,
-) {
-    let access_level = world
-        .objects
-        .get_component::<Player>(&sender_oid)
-        .map_or(0, |p| p.access_level);
-    // The access table keys the `//` names; `.banchat` maps onto `admin_banchat`
-    // exactly as Java's shared `VOICED_COMMANDS` list does.
-    if !world
-        .data
-        .admin
-        .has_access(&format!("admin_{command}"), access_level)
+/// The banking add. J, fixed: Java adds through `getInventory().addItem`,
+/// which sends no `InventoryUpdate`, so the client does not show the new
+/// goldbars (or adena) until something else refreshes the bag; here the add
+/// carries its update.
+fn bank_add(world: &mut World, player_oid: i32, item_id: i32, count: i64) {
+    if let Some(changes) = inventory::add_inventory_item_changes(world, player_oid, item_id, count)
     {
-        return;
-    }
-    let args: Vec<&str> = rest.split_whitespace().skip(1).collect();
-    match command {
-        "banchat" | "chatban" => {
-            super::super::admin::moderation::admin_ban_chat(world, client_id, sender_oid, &args)
-        }
-        _ => super::super::admin::moderation::admin_unban_chat(world, client_id, &args),
+        inventory::send_inventory_update(world, player_oid, changes);
     }
 }
+
 fn get_used_world_chat(world: &World, player_oid: i32) -> i32 {
     helpers::player_var_int(
         world,

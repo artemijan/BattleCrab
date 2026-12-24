@@ -319,19 +319,19 @@ By directory:
 
 | Java path | Lines | Status | Port location | Audit ref / note |
 |---|---:|---|---|---|
-| `chat/commands/voiced/AutoPlay.java` | 777 | partial | game_loop/automation/play.rs | R2 chat "Compared": registration gate only; internals "Not covered" (777 lines). `EnableAutoPlay = False` |
-| `chat/commands/voiced/AutoPotion.java` | 81 | partial | game_loop/automation/potions.rs | R2 chat: gate only. `AutoPotionsEnabled = false` |
-| `chat/commands/voiced/Banking.java` | 89 | partial | game_loop/social/chat/mod.rs | R2 chat: gate only. `BankingEnabled = False` |
+| `chat/commands/voiced/AutoPlay.java` | 777 | audited, round 21 | game_loop/automation/play.rs, automation/use_items.rs | Round 21 (`parity-audit-2026-12-24-round21-voiced-commands.md`, round21-voiced-commands): panel blocks, Java's page filters/paging, login/logout persistence and resume. `EnableAutoPlay = False`. Left: servitor/pet skills not listed |
+| `chat/commands/voiced/AutoPotion.java` | 81 | audited, round 21 | game_loop/automation/potions.rs | Round 21 (`parity-audit-2026-12-24-round21-voiced-commands.md`, round21-voiced-commands): matching. `AutoPotionsEnabled = false` |
+| `chat/commands/voiced/Banking.java` | 89 | audited, round 21 | game_loop/social/chat/mod.rs | Round 21 (`parity-audit-2026-12-24-round21-voiced-commands.md`, round21-voiced-commands): inventory update on the add (J). `BankingEnabled = False` |
 | `chat/commands/voiced/CastleHandler.java` | 144 | n/a | - | Commented out of `MasterHandler`, never registered (PLAN R14a) |
 | `chat/commands/voiced/ChangePassword.java` | 122 | n/a | - | `AllowChangePassword = False`: Java never registers it; port leaves it out on purpose (`chat/mod.rs` voiced doc) |
-| `chat/commands/voiced/ChatAdmin.java` | 187 | partial | game_loop/social/chat/mod.rs | R2 chat: gate only (`ChatAdmin = True`, so live) |
+| `chat/commands/voiced/ChatAdmin.java` | 187 | audited, round 21 | game_loop/admin/moderation.rs (`voiced_chat_admin`) | Round 21 (`parity-audit-2026-12-24-round21-voiced-commands.md`, round21-voiced-commands): bare-command access right, Java's checks and replies, NO_CHAT, permanent ban without minutes (J). `ChatAdmin = True`, so live |
 | `chat/commands/voiced/ClanHandler.java` | 96 | n/a | - | Commented out of `MasterHandler` (PLAN R14a) |
-| `chat/commands/voiced/ExperienceGain.java` | 67 | ported, not audited | game_loop/social/chat/mod.rs | PLAN R14a; registered unconditionally, so live |
+| `chat/commands/voiced/ExperienceGain.java` | 67 | audited, round 21 | game_loop/social/chat/mod.rs | Round 21 (`parity-audit-2026-12-24-round21-voiced-commands.md`, round21-voiced-commands): matching; registered unconditionally, so live |
 | `chat/commands/voiced/Lang.java` | 100 | n/a | - | `MultiLangEnable = False`; not ported |
-| `chat/commands/voiced/Offline.java` | 69 | ported, not audited | game_loop/commerce/offline_trade.rs | Live (`EnableOfflineCommand = True`) |
+| `chat/commands/voiced/Offline.java` | 69 | audited, round 21 | game_loop/commerce/offline_trade.rs | Round 21 (`parity-audit-2026-12-24-round21-voiced-commands.md`, round21-voiced-commands): registration gate fixed. Live (`EnableOfflineCommand = True`) |
 | `chat/commands/voiced/OfflinePlay.java` | 113 | n/a | - | `EnableOfflinePlayCommand = False`; not ported |
-| `chat/commands/voiced/Online.java` | 62 | partial | game_loop/social/chat/mod.rs | R2 chat: gate only. `EnableOnlineCommand = False` |
-| `chat/commands/voiced/Premium.java` | 107 | partial | game_loop/social/chat/mod.rs, admin/premium.rs | R2 chat: gate only. `EnablePremiumSystem = False` |
+| `chat/commands/voiced/Online.java` | 62 | audited, round 21 | game_loop/social/chat/mod.rs | Round 21 (`parity-audit-2026-12-24-round21-voiced-commands.md`, round21-voiced-commands): matching. `EnableOnlineCommand = False` |
+| `chat/commands/voiced/Premium.java` | 107 | audited, round 21 | game_loop/social/chat/mod.rs, admin/premium.rs | Round 21 (`parity-audit-2026-12-24-round21-voiced-commands.md`, round21-voiced-commands): float format and markup. `EnablePremiumSystem = False`. Left: dates in UTC |
 | `chat/commands/voiced/Wedding.java` | 456 | n/a | - | `AllowWedding = False`; D7 leaves Wedding off |
 
 ### conditions

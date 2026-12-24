@@ -440,89 +440,98 @@ pub(crate) fn reset_skill_order(world: &mut World, player_oid: i32) {
 // The three sub-pages
 // ---------------------------------------------------------------------------
 
-/// `.playskills` / `.playitems` / `.playpotion` — each lists what the player
-/// could add and what they have added, with a toggle link per row. Java pages
-/// these seven at a time; the port lists them whole, which is the same
-/// information without the paging state.
+/// `AutoPlay.PAGE_LIMIT`: rows per page.
+const PAGE_LIMIT: usize = 7;
+
+/// `SkillData.getSiegeSkills(true)`: Imprint of Light/Darkness, Build
+/// Headquarters and Build Advanced Headquarters, kept off the skill page.
+const SIEGE_SKILLS: [i32; 4] = [19034, 19035, 247, 326];
+
+/// `.playskills` / `.playitems` / `.playpotion [page [id]]` — `AutoPlay.java`'s
+/// three lists, seven rows a page, each row's button toggling its entry. The
+/// pages open whatever the `EnableAuto*` switches say; a switch only decides
+/// whether a press changes anything.
 pub(crate) fn handle_voiced(
     world: &mut World,
     client_id: u32,
     player_oid: i32,
     command: &str,
-    args: &[&str],
+    params: Option<&str>,
 ) {
-    // Java gates each page on its own config flag — a disabled one has no
-    // button on the main panel and no handler behind it.
-    let allowed = match command {
-        "playskills" => world.cfg.auto_play.skill,
-        "playitems" => world.cfg.auto_play.item,
-        "playpotion" => world.cfg.auto_play.potion,
-        _ => false,
+    // `params.split(" ")`.
+    let parts: Vec<&str> = params.map(|p| p.split(' ').collect()).unwrap_or_default();
+    // J, fixed: Java's `Integer.parseInt` throws (and nothing is sent) on a
+    // page or id that is not a number; here a bad page is page 1 and a bad id
+    // toggles nothing.
+    let toggle_id = parts.get(1).and_then(|v| v.parse::<i32>().ok());
+    let requested_page = match params {
+        None => 1,
+        Some(_) => parts[0].parse::<i64>().unwrap_or(1),
     };
-    if !allowed {
-        return;
-    }
-    if let Some(&id) = args.first()
-        && let Ok(id) = id.parse::<i32>()
-    {
-        toggle(world, player_oid, command, id);
-    }
-    send_page(world, client_id, player_oid, command);
-}
-
-/// Add or remove one entry (Java's per-row link).
-fn toggle(world: &mut World, player_oid: i32, command: &str, id: i32) {
-    let mut s = settings(world, player_oid);
-    match command {
+    let (file, token, empty, entries) = match command {
         "playskills" => {
-            if world.cfg.auto_play.disabled_skills.contains(&id) {
-                return;
+            let skills = skill_entries(world, player_oid);
+            if let Some(id) = toggle_id
+                && world.cfg.auto_play.skill
+                && let Some(skill) = skills.iter().find(|sk| sk.id == id)
+            {
+                // `hasNegativeEffect()` (`effectPoint < 0`) files it under the
+                // attack skills, anything else under the buffs.
+                let bad = skill.is_bad();
+                let mut s = settings(world, player_oid);
+                toggle_in(if bad { &mut s.skills } else { &mut s.buffs }, id);
+                store(world, player_oid, s);
             }
-            // Java files a skill with a negative effect (`effectPoint < 0`)
-            // under attack skills, everything else under buffs.
-            let is_buff = world
-                .data
-                .skill_data
-                .get(id, known_level(world, player_oid, id).unwrap_or(1))
-                .is_some_and(|sk| !sk.is_bad());
-            let list = if is_buff { &mut s.buffs } else { &mut s.skills };
-            if let Some(pos) = list.iter().position(|&x| x == id) {
-                list.remove(pos);
-            } else {
-                list.push(id);
-            }
+            let s = settings(world, player_oid);
+            let rows: Vec<PageRow> = skills
+                .iter()
+                .map(|sk| PageRow {
+                    id: sk.id,
+                    icon: sk.icon.clone(),
+                    name: sk.name.clone(),
+                    on: s.buffs.contains(&sk.id) || s.skills.contains(&sk.id),
+                })
+                .collect();
+            ("Skills.htm", "%skills%", "No skills found.", rows)
         }
         "playitems" => {
-            if world.cfg.auto_play.disabled_items.contains(&id) {
-                return;
+            let items = item_entries(world, player_oid, false);
+            if let Some(id) = toggle_id
+                && world.cfg.auto_play.item
+                && items.contains(&id)
+            {
+                let mut s = settings(world, player_oid);
+                toggle_in(&mut s.supply_items, id);
+                store(world, player_oid, s);
             }
-            if let Some(pos) = s.supply_items.iter().position(|&x| x == id) {
-                s.supply_items.remove(pos);
-            } else {
-                s.supply_items.push(id);
-            }
+            let s = settings(world, player_oid);
+            let rows = item_rows(world, &items, |id| s.supply_items.contains(&id));
+            ("Items.htm", "%items%", "No items found.", rows)
         }
         _ => {
-            // The potion is a single slot: picking the current one clears it.
-            s.potion_item = if s.potion_item == id { 0 } else { id };
+            let items = item_entries(world, player_oid, true);
+            if let Some(id) = toggle_id
+                && world.cfg.auto_play.potion
+                && items.contains(&id)
+            {
+                // The potion is a single slot: picking the current one clears it.
+                let mut s = settings(world, player_oid);
+                s.potion_item = if s.potion_item == id { 0 } else { id };
+                store(world, player_oid, s);
+            }
+            let potion = settings(world, player_oid).potion_item;
+            let rows = item_rows(world, &items, |id| potion == id);
+            ("Potion.htm", "%items%", "No potions found.", rows)
         }
-    }
-    store(world, player_oid, s);
-}
-
-fn send_page(world: &World, client_id: u32, player_oid: i32, command: &str) {
-    let (file, rows) = match command {
-        "playskills" => ("Skills.htm", skill_rows(world, player_oid)),
-        "playitems" => ("Items.htm", item_rows(world, player_oid)),
-        _ => ("Potion.htm", potion_rows(world, player_oid)),
     };
+    let body = page_body(command, empty, &entries, requested_page);
     let html = crate::data::htm_cache::read_htm_for(
         world,
         player_oid,
         format!("{}data/html/mods/AutoPlay/{file}", world.data.root),
     )
-    .unwrap_or_else(|| "<html><body>%list%</body></html>".to_string())
-    .replace("%list%", &rows);
+    .unwrap_or_else(|| format!("<html><body>{token}</body></html>"))
+    .replace(token, &body);
     send_to_client(
         world,
         client_id,
@@ -530,87 +539,181 @@ fn send_page(world: &World, client_id: u32, player_oid: i32, command: &str) {
     );
 }
 
-fn skill_rows(world: &World, player_oid: i32) -> String {
-    let s = settings(world, player_oid);
-    let mut ids: Vec<(i32, i32)> = world
+/// One listed skill or item.
+struct PageRow {
+    id: i32,
+    icon: String,
+    name: String,
+    on: bool,
+}
+
+/// A press on a set-like list: remove the id if present, else add it.
+fn toggle_in(list: &mut Vec<i32>, id: i32) {
+    if let Some(pos) = list.iter().position(|&x| x == id) {
+        list.remove(pos);
+    } else {
+        list.push(id);
+    }
+}
+
+/// The skill page's list: the player's skills without the siege skills,
+/// passives, toggles and `DisabledSkillIds`. Java walks `getAllSkills()` (a
+/// hash map, so in no set order) and then strikes the worn items' skills;
+/// here the learned book is walked by id, and item, augment, ensoul and
+/// enchant-option skills are never in it.
+fn skill_entries(world: &World, player_oid: i32) -> Vec<Skill> {
+    let mut book: Vec<(i32, i32)> = world
         .objects
         .get_component::<SkillBook>(&player_oid)
         .map(|b| b.0.iter().map(|(id, lv)| (*id, *lv)).collect())
         .unwrap_or_default();
-    ids.sort_unstable();
-    let mut out = String::new();
-    for (id, level) in ids {
-        if world.cfg.auto_play.disabled_skills.contains(&id) {
+    book.sort_unstable();
+    book.into_iter()
+        .filter(|(id, _)| {
+            !SIEGE_SKILLS.contains(id) && !world.cfg.auto_play.disabled_skills.contains(id)
+        })
+        .filter_map(|(id, lv)| world.data.skill_data.get(id, lv))
+        .filter(|sk| !is_passive(sk) && !is_toggle(sk))
+        .cloned()
+        .collect()
+}
+
+/// The item pages' list, one entry per template in bag order: etc items
+/// outside `DisabledItemIds` with a skill that is a healing potion
+/// (`HP_RECOVER`, `potions`) or else continuous and not one (supply items).
+fn item_entries(world: &World, player_oid: i32, potions: bool) -> Vec<i32> {
+    let mut out = Vec::new();
+    for item_id in inventory_item_ids(world, player_oid) {
+        if out.contains(&item_id) || world.cfg.auto_play.disabled_items.contains(&item_id) {
             continue;
         }
-        let on = s.buffs.contains(&id) || s.skills.contains(&id);
-        let name = world
-            .data
-            .skill_data
-            .get(id, level)
-            .map(|sk| sk.name.clone())
-            .unwrap_or_else(|| format!("Skill {id}"));
-        out.push_str(&row(&name, on, "playskills", id));
+        let Some(t) = world.data.item_data.get(item_id) else {
+            continue;
+        };
+        if t.kind != crate::data::item_data::kinds::ItemKind::Etc {
+            continue;
+        }
+        // `getAllSkills()`: the `NORMAL` pairs and every other type.
+        let mut skills = t
+            .item_skills
+            .iter()
+            .copied()
+            .chain(t.typed_skills.iter().map(|s| (s.skill_id, s.level)));
+        let fits = skills.any(|(id, lv)| {
+            world.data.skill_data.get(id, lv).is_some_and(|sk| {
+                let hp_recover = sk.abnormal_type == "HP_RECOVER";
+                if potions {
+                    hp_recover
+                } else {
+                    is_continuous(sk) && !hp_recover
+                }
+            })
+        });
+        if fits {
+            out.push(item_id);
+        }
     }
     out
 }
+
+fn item_rows(world: &World, items: &[i32], on: impl Fn(i32) -> bool) -> Vec<PageRow> {
+    items
+        .iter()
+        .map(|&id| PageRow {
+            id,
+            icon: world.data.item_data.icon(id).to_string(),
+            name: item_name(world, id),
+            on: on(id),
+        })
+        .collect()
+}
+
+/// `AutoPlay.java`'s table and page footer. `countPageNumber` pages, a page
+/// past the last shows the last.
+///
+/// J, fixed: Java alternates the row background on a counter it never
+/// increments, so every row is black; here every other row is. A page below 1
+/// (where Java's `subList` throws) shows page 1.
+fn page_body(command: &str, empty: &str, rows: &[PageRow], requested: i64) -> String {
+    let max = rows.len().div_ceil(PAGE_LIMIT);
+    let page = usize::try_from(requested.max(1))
+        .unwrap_or(usize::MAX)
+        .min(max);
+    let start = page.saturating_sub(1) * PAGE_LIMIT;
+    let slice = &rows[start.min(rows.len())..(page * PAGE_LIMIT).min(rows.len())];
+    if slice.is_empty() {
+        return format!("<center><br>{empty}<br></center>");
+    }
+    let mut sb = String::new();
+    for (row, r) in slice.iter().enumerate() {
+        sb.push_str(if row % 2 == 0 {
+            "<table width=\"295\" bgcolor=\"000000\"><tr>"
+        } else {
+            "<table width=\"295\"><tr>"
+        });
+        let (name, zoom) = if r.on {
+            (r.name.clone(), "zoomout")
+        } else {
+            (
+                format!("<font color=\"B09878\">{}</font>", r.name),
+                "zoomin",
+            )
+        };
+        sb.push_str(&format!(
+            "<td height=40 width=40><img src=\"{}\" width=32 height=32></td><td width=190>{name}</td><td><button value=\" \" action=\"bypass voice .{command} {page} {}\" width=32 height=32 back=\"L2UI_CH3.mapbutton_{zoom}2\" fore=\"L2UI_CH3.mapbutton_{zoom}1\"></td>",
+            r.icon, r.id
+        ));
+        sb.push_str("</tr></table><img src=\"L2UI.SquareGray\" width=295 height=1>");
+    }
+    sb.push_str("<br><img src=\"L2UI.SquareGray\" width=295 height=1><table width=\"100%\" bgcolor=000000><tr>");
+    if page > 1 {
+        sb.push_str(&format!(
+            "<td align=left width=70><a action=\"bypass voice .{command} {}\"><font color=\"CDB67F\">Previous</font></a></td>",
+            page - 1
+        ));
+    } else {
+        sb.push_str("<td align=left width=70><font color=\"B09878\">Previous</font></td>");
+    }
+    sb.push_str(&format!(
+        "<td align=center width=100>Page {page} of {max}</td>"
+    ));
+    if page < max {
+        sb.push_str(&format!(
+            "<td align=right width=70><a action=\"bypass voice .{command} {}\"><font color=\"CDB67F\">Next</font></a></td>",
+            page + 1
+        ));
+    } else {
+        sb.push_str("<td align=right width=70><font color=\"B09878\">Next</font></td>");
+    }
+    sb.push_str("</tr></table><img src=\"L2UI.SquareGray\" width=295 height=1>");
+    sb
+}
+
+/// `SkillOperateType.isPassive()`.
+fn is_passive(skill: &Skill) -> bool {
+    skill.operate_code == "P"
+}
+
+/// `SkillOperateType.isToggle()`: `T`, `TG` and `AU`.
+fn is_toggle(skill: &Skill) -> bool {
+    matches!(skill.operate_code.as_str(), "T" | "TG" | "AU")
+}
+
+/// `Skill.isContinuous()`: `A2`–`A6`, `DA2`, `DA4`, `DA5` (`A3` being the
+/// self-continuous one).
+fn is_continuous(skill: &Skill) -> bool {
+    matches!(
+        skill.operate_code.as_str(),
+        "A2" | "A3" | "A4" | "A5" | "A6" | "DA2" | "DA4" | "DA5"
+    )
+}
+
 fn inventory_item_ids(world: &World, player_oid: i32) -> Vec<i32> {
     world
         .objects
         .get_component::<Inventory>(&player_oid)
         .map(|inv| inv.items().iter().map(|i| i.item_id).collect())
         .unwrap_or_default()
-}
-fn item_rows(world: &World, player_oid: i32) -> String {
-    let s = settings(world, player_oid);
-    let mut ids: Vec<i32> = inventory_item_ids(world, player_oid);
-    ids.sort_unstable();
-    ids.dedup();
-    let mut out = String::new();
-    for id in ids {
-        if world.cfg.auto_play.disabled_items.contains(&id) {
-            continue;
-        }
-        // Only an item that *does* something on use can be auto-used.
-        if item_skills(world, id).is_empty() {
-            continue;
-        }
-        let name = item_name(world, id);
-        out.push_str(&row(&name, s.supply_items.contains(&id), "playitems", id));
-    }
-    out
-}
-
-fn potion_rows(world: &World, player_oid: i32) -> String {
-    let s = settings(world, player_oid);
-    let mut ids: Vec<i32> = inventory_item_ids(world, player_oid);
-    ids.sort_unstable();
-    ids.dedup();
-    let mut out = String::new();
-    for id in ids {
-        if item_skills(world, id).is_empty() {
-            continue;
-        }
-        out.push_str(&row(
-            &item_name(world, id),
-            s.potion_item == id,
-            "playpotion",
-            id,
-        ));
-    }
-    out
-}
-
-fn row(name: &str, on: bool, command: &str, id: i32) -> String {
-    let box_img = if on {
-        "L2UI.CheckBox_checked"
-    } else {
-        "L2UI.CheckBox"
-    };
-    format!(
-        "<tr><td><img src=\"{box_img}\" width=16 height=16></td>\
-         <td><a action=\"bypass voice .{command} {id}\">{name}</a></td></tr>"
-    )
 }
 
 // --- helpers ---------------------------------------------------------------

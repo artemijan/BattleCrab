@@ -71,8 +71,11 @@ fn the_panel_toggles_each_setting() {
 
     play(&mut world, "percent 250");
     assert_eq!(settings_of(&world).potion_percent, 100, "clamped high");
+    // `StringUtil.isNumeric` takes digits only, so a sign is not a number.
     play(&mut world, "percent -5");
-    assert_eq!(settings_of(&world).potion_percent, 0, "clamped low");
+    assert_eq!(settings_of(&world).potion_percent, 100, "not numeric: kept");
+    play(&mut world, "percent 0");
+    assert_eq!(settings_of(&world).potion_percent, 0);
 
     play(&mut world, "start");
     assert!(settings_of(&world).active);
@@ -509,7 +512,7 @@ fn play(world: &mut World, text: &str) {
     );
 }
 
-/// `.playskills <id>` files a skill without a negative effect under buffs and
+/// `.playskills <page> <id>` files a skill without a negative effect under buffs and
 /// one with (`effectPoint < 0`) under attack skills, and a second press
 /// removes it.
 #[test]
@@ -535,7 +538,7 @@ fn the_skill_page_sorts_buffs_from_attack_skills() {
             .insert(id, 1);
     }
 
-    play(&mut world, &format!(".playskills {BUFF_SKILL}"));
+    play(&mut world, &format!(".playskills 1 {BUFF_SKILL}"));
     assert_eq!(
         auto_use(&world).buffs,
         vec![BUFF_SKILL],
@@ -543,7 +546,7 @@ fn the_skill_page_sorts_buffs_from_attack_skills() {
     );
     assert!(auto_use(&world).skills.is_empty());
 
-    play(&mut world, &format!(".playskills {ATTACK_SKILL}"));
+    play(&mut world, &format!(".playskills 1 {ATTACK_SKILL}"));
     assert_eq!(
         auto_use(&world).skills,
         vec![ATTACK_SKILL],
@@ -551,22 +554,41 @@ fn the_skill_page_sorts_buffs_from_attack_skills() {
     );
 
     // Pressing the same row again removes it.
-    play(&mut world, &format!(".playskills {BUFF_SKILL}"));
+    play(&mut world, &format!(".playskills 1 {BUFF_SKILL}"));
     assert!(auto_use(&world).buffs.is_empty(), "toggled back off");
 }
 
 /// The potion page is a single slot: choosing a second potion replaces the
-/// first, and choosing the current one clears it.
+/// first, and choosing the current one clears it. Only an etc item with an
+/// `HP_RECOVER` skill is on the page, so a shot cannot be chosen.
 #[test]
 fn the_potion_page_is_one_slot() {
     let (mut world, _rx) = use_world();
+    const POTION_2: i32 = 1539;
+    let mut t = world.data.item_data.get(POTION).unwrap().clone();
+    t.item_id = POTION_2;
+    world.data.item_data.insert_for_test(t);
+    world.data.skill_data.insert_for_test(Skill {
+        id: 9202,
+        level: 1,
+        name: "Effect 9202".into(),
+        abnormal_type: "HP_RECOVER".into(),
+        ..Default::default()
+    });
     give_to_player(&mut world, POTION, 1, 0x4D00_0040, PLAYER);
     give_to_player(&mut world, SHOT, 1, 0x4D00_0041, PLAYER);
-    play(&mut world, &format!(".playpotion {POTION}"));
+    give_to_player(&mut world, POTION_2, 1, 0x4D00_0042, PLAYER);
+    play(&mut world, &format!(".playpotion 1 {POTION}"));
     assert_eq!(auto_use(&world).potion_item, POTION);
-    play(&mut world, &format!(".playpotion {SHOT}"));
-    assert_eq!(auto_use(&world).potion_item, SHOT, "replaced, not added");
-    play(&mut world, &format!(".playpotion {SHOT}"));
+    play(&mut world, &format!(".playpotion 1 {SHOT}"));
+    assert_eq!(auto_use(&world).potion_item, POTION, "a shot is no potion");
+    play(&mut world, &format!(".playpotion 1 {POTION_2}"));
+    assert_eq!(
+        auto_use(&world).potion_item,
+        POTION_2,
+        "replaced, not added"
+    );
+    play(&mut world, &format!(".playpotion 1 {POTION_2}"));
     assert_eq!(auto_use(&world).potion_item, 0, "same row clears it");
 }
 

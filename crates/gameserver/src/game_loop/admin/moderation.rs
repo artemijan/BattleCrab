@@ -9,7 +9,7 @@
 //! with this dist's `GMStartupBuilderHide = False`).
 
 use crate::game_loop::helpers::player_name_or_empty;
-use crate::game_loop::helpers::{disconnect_player, nth_arg, send_sm_bare_to_client};
+use crate::game_loop::helpers::{disconnect_player, send_sm_bare_to_client};
 use crate::model::Player;
 use crate::network::server_packets::{self, sm_ids};
 use crate::session::ClientSession;
@@ -690,78 +690,127 @@ pub(super) fn admin_unpunish_shortcut(
 
 // --- `ChatAdmin` voiced `.banchat` / `.unbanchat` ----------------------------
 //
-// Not `AdminPunishment`: the voiced handler routes here with its own replies.
+// Not `AdminPunishment`: the voiced handler has its own checks and replies.
 
-/// Resolve a character for the voiced chat-ban: an online player by name, else
-/// a raw numeric char id.
-fn resolve_char(world: &World, arg: &str) -> Option<i32> {
-    find_online_player(world, arg).or_else(|| arg.parse::<i32>().ok())
-}
-
-/// `.banchat <name> [minutes]` (CHARACTER/CHAT_BAN).
-pub(crate) fn admin_ban_chat(world: &mut World, client_id: u32, object_id: i32, args: &[&str]) {
-    let Some(name) = args.first() else {
-        send_message(world, client_id, "Usage: //chatban <player name> [minutes]");
+/// `voiced/ChatAdmin.onCommand` — `.banchat`/`.chatban name [minutes]` and
+/// `.unbanchat`/`.chatunban name`.
+///
+/// Java first asks `AdminData.hasAccess(command, …)` with the bare command
+/// (`AdminCommands.xml` lists `banchat`, `chatban`, `unbanchat` and `chatunban`
+/// at level 30) and returns silently on failure, so an ordinary player's line
+/// does nothing at all. The name goes through `CharInfoTable.getIdByName`
+/// ("Player not found!" for an unknown one), then the player must be online.
+/// The replies are `sendSysMessage`, a plain message on this dist.
+///
+/// J, fixed: Java bans for `now + minutes · 60000`, so `.banchat name` with no
+/// minutes ("chat banned forever") ends the moment it starts; here no minutes
+/// is a permanent ban, as the reply says.
+pub(crate) fn voiced_chat_admin(
+    world: &mut World,
+    client_id: u32,
+    object_id: i32,
+    command: &str,
+    params: Option<&str>,
+) {
+    let access_level = world
+        .objects
+        .get_component::<Player>(&object_id)
+        .map_or(0, |p| p.access_level);
+    if !world.data.admin.has_access(command, access_level) {
         return;
-    };
-    let Some(target) = find_online_player(world, name) else {
-        send_message(world, client_id, &format!("Player '{name}' is not online."));
-        return;
-    };
-    let minutes = nth_arg::<i64>(args, 1).unwrap_or(0);
-    let by = gm_name(world, object_id);
-    let applied = engine::start_punishment(
-        world,
-        target.to_string(),
-        PunishmentAffect::Character,
-        PunishmentType::ChatBan,
-        engine::expiration_from_minutes(minutes),
-        "chatban by admin".to_string(),
-        by,
-    );
-    if applied {
-        send_message(
-            world,
-            client_id,
-            &format!("Player '{name}' has been chatbanned."),
-        );
-    } else {
-        send_message(
-            world,
-            client_id,
-            "Target is already affected by that punishment.",
-        );
     }
-}
-
-/// `.unbanchat <name | char id>`.
-pub(crate) fn admin_unban_chat(world: &mut World, client_id: u32, args: &[&str]) {
-    let Some(arg) = args.first() else {
-        send_message(
-            world,
-            client_id,
-            "Usage: //chatunban <player name | char id>",
-        );
+    let ban = matches!(command, "banchat" | "chatban");
+    let Some(params) = params else {
+        let usage = if ban {
+            "Usage: .banchat name [minutes]"
+        } else {
+            "Usage: .unbanchat name"
+        };
+        send_message(world, client_id, usage);
         return;
     };
-    let Some(target) = resolve_char(world, arg) else {
-        send_message(
-            world,
-            client_id,
-            &format!(
-                "'{arg}' is not online — pass the character id to lift an offline punishment."
-            ),
-        );
+    let mut tokens = params
+        .split([' ', '\t', '\n', '\r', '\u{c}'])
+        .filter(|t| !t.is_empty());
+    let Some(name) = tokens.next() else {
         return;
     };
-    if engine::stop_character_punishment(world, target, PunishmentType::ChatBan) {
-        send_message(world, client_id, &format!("Punishment lifted for '{arg}'."));
+    // `StringUtil.isNumeric` then `Integer.parseInt`: digits only, and a value
+    // past `int` (where Java throws) bans for nothing longer than `int` allows.
+    let minutes: i64 = match tokens.next() {
+        Some(t) if !t.is_empty() && t.bytes().all(|b| b.is_ascii_digit()) => {
+            t.parse::<i32>().map_or(i64::from(i32::MAX), i64::from)
+        }
+        _ => 0,
+    };
+    let Some(target) = crate::game_loop::mail::char_id_by_name(world, name) else {
+        send_message(world, client_id, "Player not found!");
+        return;
+    };
+    let Some((target_name, target_level, target_gm)) = world
+        .objects
+        .get_component::<Player>(&target)
+        .map(|p| (p.name.clone(), p.access_level, p.is_gm(&world.data)))
+    else {
+        send_message(world, client_id, "Player not online!");
+        return;
+    };
+    let by = gm_name(world, object_id);
+    if ban {
+        if engine::is_chat_banned(world, target) {
+            send_message(world, client_id, "Player is already punished!");
+            return;
+        }
+        if target == object_id {
+            send_message(world, client_id, "You can't ban yourself!");
+            return;
+        }
+        if target_gm {
+            send_message(world, client_id, "You can't ban a GM!");
+            return;
+        }
+        if world.data.admin.has_access(command, target_level) {
+            send_message(world, client_id, "You can't ban moderator!");
+            return;
+        }
+        engine::start_punishment(
+            world,
+            target.to_string(),
+            PunishmentAffect::Character,
+            PunishmentType::ChatBan,
+            engine::expiration_from_minutes(minutes),
+            "Chat banned by moderator".to_string(),
+            by.clone(),
+        );
+        let reply = if minutes > 0 {
+            format!("Player {target_name} chat banned for {minutes} minutes.")
+        } else {
+            format!("Player {target_name} chat banned forever.")
+        };
+        send_message(world, client_id, &reply);
+        crate::game_loop::helpers::send_text(
+            world,
+            target,
+            &format!("Chat banned by moderator {by}"),
+        );
+        engine::set_no_chat_visual(world, target, true);
     } else {
+        if !engine::is_chat_banned(world, target) {
+            send_message(world, client_id, "Player is not chat banned!");
+            return;
+        }
+        engine::stop_character_punishment(world, target, PunishmentType::ChatBan);
         send_message(
             world,
             client_id,
-            &format!("'{arg}' has no such active punishment."),
+            &format!("Player {target_name} chat unbanned."),
         );
+        crate::game_loop::helpers::send_text(
+            world,
+            target,
+            &format!("Chat unbanned by moderator {by}"),
+        );
+        engine::set_no_chat_visual(world, target, false);
     }
 }
 

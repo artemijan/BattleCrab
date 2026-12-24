@@ -70,6 +70,9 @@ pub(crate) fn store_and_remove_player(world: &mut World, player_object_id: i32) 
     // `.apon` does not survive a logout — Java's task manager holds `Player`
     // references and drops anyone offline on its next sweep.
     crate::game_loop::automation::potions::remove(world, player_object_id);
+    // `AutoPlay`'s `ON_PLAYER_LOGOUT`: the panel into `PlayerVariables`,
+    // before the save below gathers them.
+    crate::game_loop::automation::play::on_logout(world, player_object_id);
     crate::game_loop::automation::play::remove(world, player_object_id);
     // A buff shop dies with its seller — the flag also gates `canOpenPrivateStore`,
     // so a stale one would follow the character into their next session.

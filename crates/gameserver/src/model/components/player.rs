@@ -233,8 +233,9 @@ pub const WORLD_CHAT_USED: &str = "WORLD_CHAT_USED";
 
 /// Java `AutoPlaySettings` + the auto-attack half of `AutoUseSettings` — the
 /// `.play` panel's state. Persisted through `PlayerVariables` at logout
-/// (`AUTO_USE_SETTINGS`), so the panel survives a relog; whether the *loop*
-/// restarts is `ResumeAutoPlay`'s call.
+/// (`AUTO_USE_SETTINGS`, `AUTO_USE_ACTIONS`; `automation::play::on_logout`),
+/// so the panel survives a relog; whether the *loop* restarts is
+/// `ResumeAutoPlay`'s call.
 #[derive(Component, Debug, Clone, Copy, PartialEq, Eq)]
 pub struct AutoPlaySettings {
     /// The loop is running.
@@ -253,6 +254,9 @@ pub struct AutoPlaySettings {
     pub next_target_mode: i32,
     /// The HP percentage the auto-potion half drinks at (slice 2).
     pub potion_percent: i32,
+    /// `AutoPlaySettingsHolder._options`: no packet sets it in this build; it
+    /// is only read back from and written to `AUTO_USE_SETTINGS`.
+    pub options: i32,
 }
 
 impl Default for AutoPlaySettings {
@@ -268,6 +272,7 @@ impl Default for AutoPlaySettings {
             short_range: false,
             next_target_mode: 1,
             potion_percent: 50,
+            options: 0,
         }
     }
 }
