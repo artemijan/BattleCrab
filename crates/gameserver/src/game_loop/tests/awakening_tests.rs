@@ -5,23 +5,23 @@
 use super::*;
 use crate::game_loop::quests;
 
-const PLAYER: i32 = 7304;
-const Q10338: &str = "Q10338_SeizeYourDestiny";
-const HARNAK: &str = "HarnakUndergroundRuins";
+pub(super) const PLAYER: i32 = 7304;
+pub(super) const Q10338: &str = "Q10338_SeizeYourDestiny";
+pub(super) const HARNAK: &str = "HarnakUndergroundRuins";
 const MASTER: &str = "AwakeningMaster";
 const HARNAK_TEMPLATE: i32 = 195;
 
 const CELLPHINE: i32 = 33477;
 const HADEL: i32 = 33344;
-const HERMUNCUS: i32 = 33340;
+pub(super) const HERMUNCUS: i32 = 33340;
 const SIGEL_MASTER: i32 = 33397;
 const TYRR_MASTER: i32 = 33398;
-const HARNAKS_WRAITH: i32 = 27445;
+pub(super) const HARNAKS_WRAITH: i32 = 27445;
 const POWER_SOURCES: [i32; 3] = [33501, 33556, 33557];
 /// The first room's guards, in the order they are called up.
 const FIRST_ROOM: [i32; 8] = [27440, 27437, 27442, 27438, 27441, 27443, 27439, 27454];
-const KRAKIA_BATHUS: i32 = 27437;
-const SEAL_CONTROL_DEVICE: i32 = 33548;
+pub(super) const KRAKIA_BATHUS: i32 = 27437;
+pub(super) const SEAL_CONTROL_DEVICE: i32 = 33548;
 
 const SCROLL_OF_AFTERLIFE: i32 = 17600;
 const STEEL_DOOR_GUILD_COIN: i32 = 37045;
@@ -62,7 +62,7 @@ fn spawn(world: &mut World, npc_id: i32) -> i32 {
     game_loop::npc::spawn_npc_at(world, npc_id, SPOT.0 + 50, SPOT.1, SPOT.2, 0).expect("spawned")
 }
 
-fn event(world: &mut World, npc: i32, script: &str, event: &str) {
+pub(super) fn event(world: &mut World, npc: i32, script: &str, event: &str) {
     stand_by(world, PLAYER, npc);
     world
         .objects
@@ -97,7 +97,7 @@ fn master_page(file: &str, npc: i32) -> String {
     )
 }
 
-fn cond(world: &World) -> Option<i32> {
+pub(super) fn cond(world: &World) -> Option<i32> {
     quest_cond(world, PLAYER, Q10338)
 }
 
@@ -108,7 +108,7 @@ fn kill_all(world: &mut World, id: i32, npc_id: i32) {
 }
 
 /// Strike `npc` at `hp_percent` of its HP (`onAttack`).
-fn strike_at(world: &mut World, npc: i32, hp_percent: f64) {
+pub(super) fn strike_at(world: &mut World, npc: i32, hp_percent: f64) {
     let v = world
         .objects
         .get_component_mut::<crate::model::components::stats::Vitals>(&npc)
@@ -119,7 +119,7 @@ fn strike_at(world: &mut World, npc: i32, hp_percent: f64) {
 }
 
 /// Q10338 at cond 2: Cellphine's start and Hadel's errand.
-fn started_at_cond_2() -> (World, UnboundedReceiver<bytes::Bytes>) {
+pub(super) fn started_at_cond_2() -> (World, UnboundedReceiver<bytes::Bytes>) {
     let (mut world, rx) = destiny_world();
     let cellphine = spawn(&mut world, CELLPHINE);
     talk(&mut world, cellphine);
@@ -136,7 +136,7 @@ fn started_at_cond_2() -> (World, UnboundedReceiver<bytes::Bytes>) {
 }
 
 /// Hadel's `enter_instance`: the player is in a fresh Harnak world.
-fn enter_harnak(world: &mut World) -> i32 {
+pub(super) fn enter_harnak(world: &mut World) -> i32 {
     let hadel = spawn(world, HADEL);
     event(world, hadel, HARNAK, "enter_instance");
     let id = world
@@ -151,7 +151,7 @@ fn enter_harnak(world: &mut World) -> i32 {
 }
 
 /// Harnak at status 3: the opening's timer has spawned the Wraith's room.
-fn at_the_wraith(world: &mut World, id: i32) -> i32 {
+pub(super) fn at_the_wraith(world: &mut World, id: i32) -> i32 {
     quests::dispatch::notify_enter_zone(world, PLAYER, ZONE_ROOM_3);
     advance_ticks(world, 300);
     assert_eq!(status(world, id), 3);

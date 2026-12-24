@@ -68,11 +68,20 @@ pub(crate) fn take_skills(world: &mut World, player_oid: i32, var: &str) {
     if list.is_empty() {
         return;
     }
-    if let Some(book) = world.objects.get_component_mut::<SkillBook>(&player_oid) {
-        for (id, level) in &list {
-            if book.0.get(id) == Some(level) {
-                book.0.remove(id);
-            }
+    // `player.removeSkill(SkillData.getSkill(id, level))` removes the skill
+    // by id at whatever level is known, and stops its passive effects (the
+    // port used to drop only an exact-level book entry and leave the stats).
+    for (id, level) in &list {
+        if world.data.skill_data.get(*id, *level).is_none() {
+            continue;
+        }
+        let known = world
+            .objects
+            .get_component::<SkillBook>(&player_oid)
+            .is_some_and(|b| b.0.contains_key(id));
+        if known {
+            crate::game_loop::skills::remove_player_skill(world, player_oid, *id);
+            crate::game_loop::client::shortcuts::remove_skill_shortcuts(world, player_oid, *id);
         }
     }
     if let Some(vars) = world

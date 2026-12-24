@@ -93,14 +93,11 @@ impl QuestScript for MonkOfChaos {
                     .iter()
                     .map(|s| s.skill_id)
                     .collect();
-                if let Some(book) = ctx
-                    .world
-                    .objects
-                    .get_component_mut::<crate::model::components::skills::SkillBook>(&ctx.player)
-                {
-                    for id in ids {
-                        book.0.remove(&id);
-                    }
+                // `player.removeSkill(skill)` for each known one: its passive
+                // effects and shortcuts go with it (the port used to drop only
+                // the book entry).
+                for id in ids {
+                    ctx.remove_skill(id);
                 }
                 for v in vars {
                     ctx.unset_player_var(v);
