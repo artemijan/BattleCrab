@@ -87,10 +87,14 @@ impl QuestScript for Q10312AbandonedGodsCreature {
         Some(page.to_string())
     }
 
+    /// Java's `actionForEachPlayer` credits every party member wherever they
+    /// stand (J, fixed): only those within `AltPartyRange` (3D) of Apherus,
+    /// as in the other party quests.
     fn on_kill(&self, ctx: &mut QuestCtx) {
+        let range = ctx.world.cfg.character.alt_party_range;
         for member in ctx.players_for_each(true, false) {
             ctx.retarget(member);
-            if ctx.is_cond(1) {
+            if ctx.is_cond(1) && ctx.in_range_of_npc(member, range, true) {
                 ctx.set_cond(2, true);
             }
         }
