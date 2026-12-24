@@ -124,9 +124,10 @@ fn incoming_magic_damage_can_break_precast() {
     // d100 (PvP accuracy branch, rate 98 → 0 lands, so damage is unreduced),
     // the random-damage d21 (10 is the middle, i.e. a ×1.0 spread — the term
     // `calcMagicDam` multiplies by, added when the formula-parity sweep found
-    // it missing), the Real Target break d100 (50, none), then the atk-break
+    // it missing), two more rolls ahead of the break (the hit's HP and MP
+    // absorb chances; either value takes nothing here), then the atk-break
     // d100 → 0 always breaks (rate ≥ 1).
-    world.force_rolls([999, 0, 10, 50, 0]);
+    world.force_rolls([999, 0, 10, 50, 50, 0]);
 
     advance_ticks(&mut world, 45);
 
@@ -191,9 +192,9 @@ fn a_dc_mod_abnormal_keeps_the_precast_unbreakable() {
     drain(&mut a_rx);
     drain(&mut b_rx);
 
-    // Crit miss, magic lands, ×1.0 spread, no real-target break, and a break
-    // roll of 0 that would interrupt any breakable cast.
-    world.force_rolls([999, 0, 10, 50, 0]);
+    // Crit miss, magic lands, ×1.0 spread, the HP and MP absorb chances, and
+    // a break roll of 0 that would interrupt any breakable cast.
+    world.force_rolls([999, 0, 10, 50, 50, 0]);
     advance_ticks(&mut world, 45);
 
     assert!(
@@ -201,9 +202,7 @@ fn a_dc_mod_abnormal_keeps_the_precast_unbreakable() {
         "DC_MOD: the cast survives the hit"
     );
     assert!(pvit(&world, 3002).cur_hp < 100.0, "the nuke did land");
-    // Java's `calcAtkBreak` rolls before `breakCast` refuses an unbreakable
-    // cast, so the break roll is spent and the cast survives it.
-    assert_eq!(world.forced_rolls_len(), 0, "the break roll is spent");
+    assert_eq!(world.forced_rolls_front(), Some(0), "no break roll taken");
     assert!(
         !drain(&mut b_rx)
             .iter()

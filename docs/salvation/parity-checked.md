@@ -480,3 +480,25 @@ Zahak drop of Zahak's Petra; Q10447's stray key is 3 % (Java's
 `getRandom(100) < 0.03` meant three in a hundred); Q10355's step 7 counts
 every monster the Enchanted Valley spawns (J, fixed: Java's `NYMPH_MONSTERS`
 leaves half of them out).
+
+## Round 23 (2026-12-24)
+
+Audits: `parity-audit-2026-12-24-round23-backlog-*` (ten slices). The
+backlog round: 368 open backlog items split across ten agents, each
+compared against Java again and fixed or kept; the backlog was pruned of
+the fixed ones and the rest re-recorded.
+
+| What | Result |
+|---|---|
+| Admin (22) | `//setclass` resets the skills and fixes Kamael/Ertheia sex as Java; `//gmspeed` sets fixed speed values; `//delete_item` searches offline shops; NpcShiftClick cells printed as Java (run speed and collision as doubles, Salvation intention names) |
+| Bosses/instances (40) | Sailren counts every wave kill and Anais gives back the furnace count (J, fixed); Eilhalder reads `isInCombat`; party duel spawns per half and closes its arena when decided; a TvT stop cancels every phase timer; Istina's battle teleport answers in any status |
+| Items/data (45) | equipped items reloaded on a class switch; hero items unworn at restore; restored z snapped to geodata; duplicate item 48133 resolved by file order; variations checked against options; clan-hall doors that do not exist dropped |
+| Network A (34) | NPC auto-attack start/stop packets; ValidatePosition blink flag; trade rows carry no mana or time; first-talk listeners answer before the chat window |
+| Network B (33) | silent target refusals (`Others`, `Summon`, `Ground`); the client checks left for the user (summon type byte, type-1 screen message) |
+| NPC/AI (47) | FOLLOW intention for a second click on a peaceful player or another's summon; random animation on talk; the attack-timeout return follows Java's `isInCombat` read after the ACTIVE switch |
+| Other A (31) | a speed change reaches the walk leg in progress; a RealDamage kill of an Olympiad fighter falls (J, fixed); stale class buffs removed at login (migration `m20261224_000001_stale_class_buffs`) |
+| Other B (31) | mount feed chain stops and restarts with its own token, a revive keeps the food (J, fixed); `_bbstopics` opens the memo board (J, fixed); expired clan penalties cleared on schedule |
+| Quests (37) | `checkIfInRange` for quest bypasses; stale accept buttons answer as Java; proof sounds; Q10569 kept one-time (J, fixed) |
+| Skills (48) | magic crit rolled per damage/heal handler; `attachSkillList` stance skills; Inner Rhythm's party target and the vitality peace-zone exit bonus (J, fixed); ClassChange runs 500 ms after the cast |
+| Merge | the passive-conditions gate on started skills kept (J, fixed: Java starts a failing passive's triggers); a second click on a peaceful player sends one ActionFailed; Player/Summon shift-click retarget only a new target; an unknown `//delete_item` id answers "Item doesn't have owner." (J, fixed: Java's NPE); tests re-pinned to the per-handler magic crit |
+| Scroll of Escape: Ketra Orc Outpost | 37035–37037, 37039, 37040 had no item handler in the datapack (Java does nothing on use); they now cast their teleport skill as every other destination scroll (J, fixed) |
