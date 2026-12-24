@@ -506,6 +506,7 @@ fn a_link_html_serves_the_named_page() {
     let mut rx = ingame_player(&mut world, 1, 3001, 0, 0, 0);
     drain(&mut rx);
 
+    offer_html_action(&world, 1, "link villagemaster/30031.htm");
     let mut body = vec![cop::REQUEST_LINK_HTML];
     body.extend_from_slice(&utf16("villagemaster/30031.htm"));
     on_packet(&mut world, 1, body);

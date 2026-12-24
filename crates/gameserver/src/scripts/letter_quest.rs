@@ -115,6 +115,7 @@ impl Letter {
                 ctx.take_items(self.start_soe, -1);
             }
             ctx.tutorial_close_html();
+            ctx.clear_tutorial_html_actions();
         }
         if ctx.has_qs() && ctx.is_cond(1) {
             ctx.set_cond(2, true);

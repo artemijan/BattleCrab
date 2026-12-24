@@ -126,6 +126,7 @@ fn a_lower_case_link_keeps_its_dialog_anchor() {
     drain(&mut rx);
 
     for command in ["link common/crafting_01.htm", "LINK common/crafting_01.htm"] {
+        offer_html_action(&world, 1, command);
         on_packet(
             &mut world,
             1,

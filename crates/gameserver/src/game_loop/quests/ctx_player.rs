@@ -610,20 +610,13 @@ impl<'w> QuestCtx<'w> {
         crate::game_loop::death::teleport_player(self.world, self.player, x, y, z);
     }
 
-    /// `player.teleToLocation(new Location(x, y, z, heading))`: the player
-    /// lands facing `heading`.
+    /// `player.teleToLocation(new Location(x, y, z, heading))`: the
+    /// teleport packet carries `heading` and the player lands facing it.
     pub fn teleport_to_with_heading(&mut self, x: i32, y: i32, z: i32, heading: i32) {
         if self.simulated {
             return;
         }
-        if let Some(pos) = self
-            .world
-            .objects
-            .get_component_mut::<crate::model::components::space::Position>(&self.player)
-        {
-            pos.heading = heading;
-        }
-        crate::game_loop::death::teleport_player(self.world, self.player, x, y, z);
+        crate::game_loop::death::teleport_player_headed(self.world, self.player, x, y, z, heading);
     }
 
     /// `player.teleToLocation(loc, true)`: landing within the configured

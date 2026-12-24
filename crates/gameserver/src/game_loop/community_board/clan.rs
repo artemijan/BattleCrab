@@ -512,6 +512,7 @@ pub(super) fn clan_notice_page(world: &mut World, client_id: u32, object_id: i32
         // — the `1002` argument list that puts the current notice in the
         // edit box (`ShowBoard(List<String>)`: each argument followed by
         // `\u0008`).
+        super::record_cb_html(world, client_id, &html);
         send_to_client(
             world,
             client_id,

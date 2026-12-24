@@ -68,6 +68,7 @@ fn link_html_to_a_missing_page_says_so() {
     let (mut world, ..) = quest_test_world();
     let mut rx = ingame_player(&mut world, CID, PLAYER, SPOT.0, SPOT.1, SPOT.2);
     drain(&mut rx);
+    offer_html_action(&world, CID, "link default/no_such_page.htm");
     super::super::client::bypass::handle_request_link_html(
         &mut world,
         CID,
@@ -95,6 +96,7 @@ fn link_html_checks_range_only() {
         .unwrap()
         .store_type = 1;
     drain(&mut rx);
+    offer_html_action(&world, CID, "link common/attribute_info.htm");
     let link = bypass_body("common/attribute_info.htm");
     super::super::client::bypass::handle_request_link_html(&mut world, CID, &link);
     assert!(served_html(&mut rx).is_some(), "a page despite the store");

@@ -620,19 +620,25 @@ pub(crate) fn run_npc_regen_tick(world: &mut World) {
 
         // `broadcastStatusUpdate`. An MP-only regen broadcasts too.
         if changed {
-            let updates = npc_status_updates(world, oid);
-            broadcast::broadcast_from(
-                world,
-                oid,
-                &server_packets::status_update(
-                    oid,
-                    crate::game_loop::helpers::is_playable(world, oid),
-                    0,
-                    &updates,
-                ),
-            );
+            broadcast_npc_status(world, oid);
         }
     }
+}
+
+/// `Creature.broadcastStatusUpdate()` for an NPC: the [`npc_status_updates`]
+/// rows to everyone near it.
+pub(crate) fn broadcast_npc_status(world: &mut World, oid: i32) {
+    let updates = npc_status_updates(world, oid);
+    broadcast::broadcast_from(
+        world,
+        oid,
+        &server_packets::status_update(
+            oid,
+            crate::game_loop::helpers::is_playable(world, oid),
+            0,
+            &updates,
+        ),
+    );
 }
 
 /// `Creature.broadcastStatusUpdate` for a non-player creature: MAX_HP and

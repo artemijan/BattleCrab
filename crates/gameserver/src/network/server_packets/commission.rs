@@ -19,7 +19,7 @@ pub struct CommissionLine<'a> {
     pub price_per_unit: i64,
     pub duration_days: i32,
     pub end_seconds: i32,
-    pub item: &'a ItemInstance,
+    pub item: ItemInstance,
     pub template: &'a ItemTemplate,
 }
 
@@ -116,7 +116,7 @@ pub fn ex_response_commission_list(
             w.write_i32((line.duration_days - 1) / 2);
             w.write_i32(line.end_seconds);
             w.write_string(""); // seller name, never shown
-            write_item_entry(&mut w, line.item, line.template, false);
+            write_item_entry(&mut w, &line.item, line.template, false);
         }
     }
     w.into_bytes()
@@ -131,7 +131,7 @@ pub fn ex_response_commission_buy_info(line: Option<&CommissionLine<'_>>) -> Vec
         w.write_i64(line.price_per_unit);
         w.write_i64(line.commission_id);
         w.write_i32(0); // CommissionItemType
-        write_item_entry(&mut w, line.item, line.template, false);
+        write_item_entry(&mut w, &line.item, line.template, false);
     }
     w.into_bytes()
 }

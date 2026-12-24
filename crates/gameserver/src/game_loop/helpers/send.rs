@@ -10,11 +10,30 @@ use crate::world::World;
 ///
 /// A direct `clients` lookup. Prefer this over [`send_to_player`] whenever the
 /// handler already holds the client id, which packet handlers always do.
+///
+/// An html page (`NpcHtmlMessage`, `TutorialShowHtml`,
+/// `ExNpcQuestHtmlMessage`) records its actions in the player's html action
+/// registry on the way out, as Java's `AbstractHtmlPacket.runImpl` does when
+/// the packet is sent.
 pub(crate) fn send_to_client(world: &World, client_id: u32, packet: Vec<u8>) {
+    send_html_checked(world, client_id, packet, true);
+}
+
+/// [`send_to_client`] for a page Java sends after `disableValidation()`
+/// (the EnterWorld clan notice, the hero diary): its scope is cleared and
+/// none of its actions are recorded.
+pub(crate) fn send_html_unvalidated(world: &World, client_id: u32, packet: Vec<u8>) {
+    send_html_checked(world, client_id, packet, false);
+}
+
+fn send_html_checked(world: &World, client_id: u32, packet: Vec<u8>, validate: bool) {
     if let Some(&opcode) = packet.first() {
         crate::game_loop::client::dispatch::log_server_packet(world, opcode);
     }
     if let Some(cs) = world.clients.get(&client_id) {
+        if let Some(cache) = cs.html_actions() {
+            cache.borrow_mut().on_send(&packet, validate);
+        }
         cs.send(packet);
     }
 }

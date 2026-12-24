@@ -481,8 +481,8 @@ fn do_door_swing(world: &mut World, attacker_oid: i32, door_oid: i32) {
     refresh_attack_stance(world, attacker_oid);
 }
 
-/// Apply damage to a siege door's HP and push its refreshed HP bar to nearby
-/// clients (`StatusUpdate`); a breach opens the gate (`siege::damage_door`).
+/// Apply damage to a siege door's HP; `siege::damage_door` pushes the
+/// refreshed door status to nearby clients and handles a breach.
 /// Shared by the melee swing (`do_door_swing`) and offensive skills
 /// (`skills::effects::apply_skill_damage`).
 ///
@@ -509,33 +509,10 @@ pub(crate) fn apply_door_damage(
     }
     // A door carries no buffs, so nothing overrides the amount.
     let _ = super::fire_damage_events(world, attacker_oid, door_oid, f64::from(damage), hit);
+    // `Door.broadcastStatusUpdate` overrides the creature one: the HP goes out
+    // in `damage_door`'s `StaticObjectInfo` + `DoorStatusUpdate`, and no plain
+    // `StatusUpdate` follows.
     crate::game_loop::siege::damage_door(world, door_oid, damage);
-    let (cur_hp, max_hp) = {
-        let d = world
-            .objects
-            .get_component::<crate::model::door::Door>(&door_oid);
-        (
-            d.map(|d| d.current_hp).unwrap_or(0),
-            // `Door.getMaxHp()`, the castle upgrade included.
-            crate::game_loop::npc::doors::door_max_hp_of(world, door_oid),
-        )
-    };
-    if let Some(region) = position::region_cell_of(world, door_oid) {
-        broadcast::broadcast_near_region_in(
-            world,
-            region,
-            helpers::instance_of(world, door_oid),
-            &server_packets::status_update(
-                door_oid,
-                false,
-                0,
-                &[
-                    (server_packets::status_update_type::MAX_HP, max_hp),
-                    (server_packets::status_update_type::CUR_HP, cur_hp),
-                ],
-            ),
-        );
-    }
     super::send_damage_message(world, attacker_oid, door_oid, damage, hit);
 }
 

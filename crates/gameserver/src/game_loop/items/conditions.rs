@@ -202,6 +202,22 @@ pub(crate) fn pet_owner_rows<'a>(
     }
 }
 
+/// `item` with the `Item.getVisualId()` its holder `owner` answers, as Java
+/// copies it into a row built from the item (`new TradeItem(item, …)`,
+/// `new ItemInfo(item)`): the stored look, or none when the FIXED stone that
+/// set it excludes the owner's race. Unchanged when `owner` is not a player
+/// in the world (`asPlayer()` null).
+pub(crate) fn with_owner_visual(
+    world: &World,
+    owner: i32,
+    mut item: crate::model::inventory::ItemInstance,
+) -> crate::model::inventory::ItemInstance {
+    if !hidden_visuals(world, owner, [&item]).is_empty() {
+        item.appearance.visual_id = 0;
+    }
+    item
+}
+
 /// The object ids among `items` whose `Item.getVisualId()` is 0 for
 /// `player`: a look set by a FIXED stone that excludes the player's race.
 /// Empty when `player` is not a player.

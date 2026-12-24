@@ -4,12 +4,12 @@
 //! families this slice serves: `npc_<objectId>_<command>` (dialog verbs on a
 //! specific NPC) and the bare `Script …` links the quest htmls use.
 //!
+//! A command outside [`POSSIBLE_NON_HTML_COMMANDS`] must be one the player
+//! was offered by an html page (`Player.validateHtmlAction`, see
+//! `network::html_actions`); the page's origin NPC is range-checked and is
+//! the NPC the bare `Script` and `Link` handlers act on.
+//!
 //! Deliberate deviations from Java (documented in the G11 plan):
-//! - `validateHtmlAction` (the sent-action anti-cheat registry) is not
-//!   ported. Bare commands resolve their NPC through the [`LastFolkNpc`]
-//!   component instead of the recorded html origin id, and every route
-//!   re-checks `INTERACTION_DISTANCE` — the same guard Java applies on top
-//!   of validation.
 //! - An empty bypass logs and drops instead of force-disconnecting (the
 //!   G10 `Say2` precedent for malformed-but-harmless client input).
 //! - Unhandled commands log-and-drop (Java logs too; `admin_`, `_bbs`,
@@ -45,6 +45,22 @@ pub(crate) fn handle_request_bypass_to_server(world: &mut World, client_id: u32,
             &format!("Bypass: client {client_id} sent empty bypass, dropped."),
         );
         return;
+    }
+    // `validateHtmlAction`, then `isInsideRangeOfObjectId(origin,
+    // INTERACTION_DISTANCE)` for a page bound to an NPC. Neither logs: a page
+    // left open while walking away is the common case.
+    let mut bypass_origin = 0;
+    if !POSSIBLE_NON_HTML_COMMANDS
+        .iter()
+        .any(|prefix| command.starts_with(prefix))
+    {
+        bypass_origin = validate_html_action(world, client_id, &command);
+        if bypass_origin == -1 {
+            return;
+        }
+        if bypass_origin > 0 && !inside_range_of_object(world, object_id, bypass_origin) {
+            return;
+        }
     }
     // `canUseServerBypass()`, after the empty-bypass refusal: a dropped
     // packet charges nothing.
@@ -100,10 +116,9 @@ pub(crate) fn handle_request_bypass_to_server(world: &mut World, client_id: u32,
     } else if first_word.eq_ignore_ascii_case("script") {
         // Bare script link (`bypass -h Script <Name> [<event>]`) — the form
         // the quest/script htmls use. An event resolves its own NPC
-        // (`processScriptEvent`); the chooser and talk forms need the bypass
-        // origin, which Java recovers from validateHtmlAction — we use the
-        // last folk NPC (set on every NPC click) and re-check range like Java
-        // does after validation.
+        // (`processScriptEvent`); the chooser and talk forms act on the
+        // bypass origin (`target.asNpc()`), the NPC whose page offered the
+        // button.
         if let Some((name, event)) = command[first_word.len()..].trim().split_once(' ') {
             crate::game_loop::quests::process_script_event(
                 world,
@@ -114,25 +129,20 @@ pub(crate) fn handle_request_bypass_to_server(world: &mut World, client_id: u32,
             );
             return;
         }
-        let Some(&LastFolkNpc(npc_object_id)) =
-            world.objects.get_component::<LastFolkNpc>(&object_id)
-        else {
-            return;
-        };
-        if world
-            .objects
-            .has_component::<crate::model::npc::Npc>(&npc_object_id)
+        let npc_object_id = bypass_origin;
+        if npc_object_id > 0
+            && world
+                .objects
+                .has_component::<crate::model::npc::Npc>(&npc_object_id)
             && can_interact(world, object_id, npc_object_id)
         {
             npc_bypass(world, client_id, object_id, npc_object_id, &command);
         }
     } else if let Some(html_path) = strip_handler_word(&command, "Link") {
         // `BypassHandler.getHandler` lower-cases the first word, so `link x`
-        // and `LINK x` reach `Link` too, with the same dialog anchor.
-        let npc_object_id = world
-            .objects
-            .get_component::<LastFolkNpc>(&object_id)
-            .map(|&LastFolkNpc(id)| id)
+        // and `LINK x` reach `Link` too, with the same dialog anchor: the
+        // bypass origin when it is still in the world, else 0.
+        let npc_object_id = Some(bypass_origin)
             .filter(|id| world.objects.has_component::<crate::model::npc::Npc>(id))
             .unwrap_or(0);
         handle_link(world, client_id, npc_object_id, html_path.trim());
@@ -242,6 +252,52 @@ pub(crate) fn handle_request_bypass_to_server(world: &mut World, client_id: u32,
     }
 }
 
+/// `RequestBypassToServer._possibleNonHtmlCommands`: commands the client
+/// sends from its own windows (the item, board, mail, friend, hero and
+/// olympiad windows, the menu and manor selects, the PC café and the captcha),
+/// which no html page offered and which skip `validateHtmlAction`.
+///
+/// `pledgegame?command=apply` (J, fixed): the Ceremony of Chaos invitation's
+/// button. Java routes it but leaves it out of this list, so its own branch is
+/// unreachable behind the validation; the port lets it through.
+const POSSIBLE_NON_HTML_COMMANDS: &[&str] = &[
+    "item_",
+    "_bbs",
+    "bbs",
+    "_mail",
+    "_friend",
+    "_match",
+    "_diary",
+    "_olympiad?command",
+    "menu_select",
+    "manor_menu_select",
+    "pccafe",
+    "report",
+    "pledgegame?command=apply",
+];
+
+/// `Player.validateHtmlAction(action)`: the origin object id of the page that
+/// offered `action` (0 = no NPC), or -1 when no page did.
+fn validate_html_action(world: &World, client_id: u32, action: &str) -> i32 {
+    world
+        .clients
+        .get(&client_id)
+        .and_then(|cs| cs.html_actions())
+        .map_or(-1, |cache| cache.borrow_mut().validate(action))
+}
+
+/// `LocationUtil.isInsideRangeOfObjectId(player, origin,
+/// Npc.INTERACTION_DISTANCE)`: the origin is in the world and within 3D
+/// range.
+fn inside_range_of_object(world: &World, object_id: i32, origin: i32) -> bool {
+    crate::geo::distance::within_3d(
+        world,
+        object_id,
+        origin,
+        crate::game_loop::combat::target::INTERACTION_DISTANCE,
+    )
+}
+
 /// The tail after `word` when `command`'s first space-delimited word is
 /// `word` in any casing (Java `BypassHandler.getHandler`'s lower-cased lookup)
 /// and a space follows it.
@@ -289,6 +345,11 @@ pub(in crate::game_loop) fn run_targetless_handler(
         // `TutorialClose`.
         "tutorial_close" => {
             send_to_client(world, client_id, server_packets::tutorial_close_html());
+            clear_html_actions(
+                world,
+                client_id,
+                crate::network::html_actions::HtmlActionScope::TutorialHtml,
+            );
         }
         // `ScriptLink`: only the event form needs no NPC
         // (`processScriptEvent` finds its own); the chooser and talk forms
@@ -312,6 +373,21 @@ pub(in crate::game_loop) fn run_targetless_handler(
         _ => return false,
     }
     true
+}
+
+/// `Player.clearHtmlActions(scope)`.
+pub(crate) fn clear_html_actions(
+    world: &World,
+    client_id: u32,
+    scope: crate::network::html_actions::HtmlActionScope,
+) {
+    if let Some(cache) = world
+        .clients
+        .get(&client_id)
+        .and_then(|cs| cs.html_actions())
+    {
+        cache.borrow_mut().clear(scope);
+    }
 }
 
 /// Port of `bypass/npc/VoiceCommand`: `voice .<command> [params]` runs the
@@ -947,12 +1023,10 @@ fn is_village_master(world: &World, npc_object_id: i32) -> bool {
 /// The two input guards are Java's and both matter: an empty link is dropped,
 /// and a link containing `..` is refused before it can escape the html root.
 ///
-/// The `validateHtmlAction` deviation documented at the top of this module
-/// applies here too — Java recovers the origin NPC from the recorded action
-/// and range-checks it, so this resolves [`LastFolkNpc`] and applies the same
-/// check that follows validation there: `isInsideRangeOfObjectId`, a bare 3D
-/// `INTERACTION_DISTANCE` test (not `canInteract` — a casting or seated player
-/// still gets the page).
+/// The link must be one a page offered (`validateHtmlAction("link " +
+/// link)`); the page's origin NPC is then range-checked with
+/// `isInsideRangeOfObjectId`, a bare 3D `INTERACTION_DISTANCE` test (not
+/// `canInteract` — a casting or seated player still gets the page).
 ///
 /// A missing page answers `setFile`'s "My Text is missing" window, as Java
 /// does. `%objectId%` is filled in (J, fixed): Java's `setFile` leaves it
@@ -987,18 +1061,17 @@ pub(crate) fn handle_request_link_html(world: &mut World, client_id: u32, body: 
     }
     // Java's origin id: 0 when the page came from no NPC, which skips the
     // range check entirely.
-    let npc_object_id = world
-        .objects
-        .get_component::<LastFolkNpc>(&player)
-        .map_or(0, |&LastFolkNpc(oid)| oid);
-    if npc_object_id > 0
-        && !crate::geo::distance::within_3d(
+    let npc_object_id = validate_html_action(world, client_id, &format!("link {link}"));
+    if npc_object_id == -1 {
+        crate::game_loop::client::dispatch::report_refused(
             world,
-            player,
-            npc_object_id,
-            crate::game_loop::combat::target::INTERACTION_DISTANCE,
-        )
-    {
+            client_id,
+            "link",
+            &format!("Player {player} sent non cached html link: link {link}"),
+        );
+        return;
+    }
+    if npc_object_id > 0 && !inside_range_of_object(world, player, npc_object_id) {
         // Java logs nothing here — "this could be a common case".
         return;
     }

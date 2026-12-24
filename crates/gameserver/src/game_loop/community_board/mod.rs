@@ -267,8 +267,25 @@ use util::{
 /// and send each as a `ShowBoard`. Split by char boundaries (htmls are ASCII,
 /// so this matches Java's UTF-16-length branches for the content we serve).
 pub(crate) fn send_cb_html(world: &World, client_id: u32, html: &str) {
+    record_cb_html(world, client_id, html);
     for packet in build_cb_packets(html) {
         send_to_client(world, client_id, packet);
+    }
+}
+
+/// `HtmlUtil.sendCBHtml`'s `clearHtmlActions(COMM_BOARD_HTML)` and
+/// `buildHtmlActionCache(player, COMM_BOARD_HTML, 0, html)`: a board page's
+/// actions are bound to no NPC.
+pub(crate) fn record_cb_html(world: &World, client_id: u32, html: &str) {
+    use crate::network::html_actions::HtmlActionScope;
+    if let Some(cache) = world
+        .clients
+        .get(&client_id)
+        .and_then(|cs| cs.html_actions())
+    {
+        let mut cache = cache.borrow_mut();
+        cache.clear(HtmlActionScope::CommBoardHtml);
+        cache.build(HtmlActionScope::CommBoardHtml, 0, html);
     }
 }
 

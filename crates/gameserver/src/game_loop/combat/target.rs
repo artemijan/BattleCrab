@@ -465,53 +465,46 @@ pub(crate) fn handle_action(world: &mut World, client_id: u32, body: &[u8]) {
         })()
         .is_some();
         if ticket_refused {
-            helpers::send_sm_and_action_failed(
+            helpers::send_sm_to_client(
                 world,
                 client_id,
                 server_packets::sm_ids::YOU_DO_NOT_HAVE_THE_AUTHORITY_TO_CANCEL_MERCENARY_POSITIONING,
                 &[],
             );
-            // `player.setTarget(item)`: the port's target is creature-only,
-            // so the item stands in as no target, remembered as
-            // `TargetedItem`. Java's `Player.setTarget` first drops a target
-            // more than 3000 away in Z (then the old selection goes with
-            // `TargetUnselected`); the same item again is "no target change"
-            // and answers `ValidateLocation(item)`; a new item sends nothing
-            // at all — no `MyTargetSelected` for a non-creature — so the old
-            // creature target is released silently.
+            // `player.setTarget(item)`. Java's `Player.setTarget` first drops
+            // a target more than 3000 away in Z (then the old selection goes
+            // with `TargetUnselected`). The same item again is no change:
+            // only `ValidateLocation(item)`. A new item target sends nothing
+            // at all — no `MyTargetSelected` for a non-creature — and the old
+            // target is released silently; it is held in `ItemTargetRef`.
             let item_pos = world
                 .objects
                 .get_component::<components::space::Position>(&pkt.object_id)
-                .copied();
+                .map(|p| (p.x, p.y, p.z, p.heading));
             let player_z = maybe_position(world, object_id).map(|p| p.z);
-            let already = world
-                .objects
-                .get_component::<components::combat::TargetedItem>(&object_id)
-                .is_some_and(|t| t.0 == pkt.object_id);
             match (item_pos, player_z) {
-                (Some(ip), Some(pz)) if (ip.z - pz).abs() <= 3000 => {
-                    if already {
+                (Some((ix, iy, iz, heading)), Some(pz)) if (iz - pz).abs() <= 3000 => {
+                    let same = world
+                        .objects
+                        .get_component::<components::combat::ItemTargetRef>(&object_id)
+                        .is_some_and(|t| t.0 == pkt.object_id);
+                    if same {
                         helpers::send_to_client(
                             world,
                             client_id,
-                            server_packets::validate_location(
-                                pkt.object_id,
-                                ip.x,
-                                ip.y,
-                                ip.z,
-                                ip.heading,
-                            ),
+                            server_packets::validate_location(pkt.object_id, ix, iy, iz, heading),
                         );
                     } else {
                         set_ref(world, object_id, None);
                         world.objects.add_components(
                             &object_id,
-                            components::combat::TargetedItem(pkt.object_id),
+                            components::combat::ItemTargetRef(pkt.object_id),
                         );
                     }
                 }
                 _ => drop_target_notify(world, object_id),
             }
+            helpers::send_action_failed(world, client_id);
             // `player.getAI().setIntention(IDLE)`: the intention is dropped
             // and a walk stops (`clientStopMoving`).
             world
@@ -1198,7 +1191,12 @@ pub(crate) fn set_target(
 /// must invoke this *before* sending the target's `DeleteObject`, matching
 /// Java `World.switchRegion` (`setTarget(null)` runs first).
 pub(crate) fn drop_target_notify(world: &mut World, holder_object_id: i32) {
-    if current(world, holder_object_id).is_none() {
+    // An item target counts: Java's `getTarget() != null`.
+    if current(world, holder_object_id).is_none()
+        && !world
+            .objects
+            .has_component::<components::combat::ItemTargetRef>(&holder_object_id)
+    {
         return;
     }
     set_ref(world, holder_object_id, None);
@@ -1735,19 +1733,14 @@ pub(crate) fn current(world: &World, object_id: i32) -> Option<i32> {
 /// `_target = …` field assignment. Callers that must tell the client use
 /// [`set_target`] / [`drop_target_notify`] instead.
 pub(in crate::game_loop) fn set_ref(world: &mut World, object_id: i32, new_target: Option<i32>) {
+    world
+        .objects
+        .remove_component::<components::combat::ItemTargetRef>(&object_id);
     if let Some(t) = world
         .objects
         .get_component_mut::<components::combat::TargetRef>(&object_id)
     {
         t.0 = new_target;
-    }
-    if world
-        .objects
-        .has_component::<components::combat::TargetedItem>(&object_id)
-    {
-        world
-            .objects
-            .remove_component::<components::combat::TargetedItem>(&object_id);
     }
 }
 

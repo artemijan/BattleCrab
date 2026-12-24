@@ -122,7 +122,7 @@ fn sebion_starts_the_quest_and_sends_the_player_into_the_labyrinth() {
         &PLAYER,
         crate::model::components::player::LastFolkNpc(sebion),
     );
-    crate::game_loop::client::bypass::handle_request_bypass_to_server(
+    super::handle_request_bypass_to_server(
         &mut world,
         1,
         &bypass_body("Script LabyrinthOfBelis enter_instance"),
