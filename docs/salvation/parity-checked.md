@@ -580,3 +580,12 @@ Audits: `parity-audit-2026-12-24-round28-backlog-*` (two slices). The user's
 | Macros/quests/admin | SHORTCUT macros accepted (the port-only refusal dropped); Q493 kill credit without the extra range gate; Q454 a soldier struck on the way still arrives (J, fixed); Q623 a 940–999 roll pays the adena/XP prize (J, fixed); the admin grid files use `world.rs`'s constants |
 | Merge | the leash test strikes inside the leash range (struck beyond it, Java's own `thinkAttack` sends the mob home again) |
 
+## Round 29 (2026-12-24)
+
+Audits: `parity-audit-2026-12-24-round29-backlog-*` (two slices).
+
+| What | Result |
+|---|---|
+| AI/quests | a chase whose target is already in reach arrives at once and still announces the move; a sub-unit NPC arrival runs all of `onActionArrived` (skipped while casting, a route goes on to its next point, a leg under way is dropped, a pawn chase sends StopMove; J, fixed: a walker waiting at its node does not skip one); Q493's log list goes to the killer once, as `Quest.addKillId` sends it |
+| UserInfo | passive refreshes (equip, dyes, skill learn, subclass, cursed weapon, HP- and world-gated passives, enter-world), the night flip, options and clan passives send the masked UserInfo of the stats they moved, plus CharInfo to onlookers; an option's own stat buff now sends one at all; ability learn, leader handover, equip, level change and transforms keep Java's full UserInfo |
+

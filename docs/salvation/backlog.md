@@ -22,9 +22,11 @@ need an audit first. V items come first in each group.
 
 ## NPC/AI
 
+- [ ] **M** The ordinary movement-tick NPC arrival has no `clientStoppedMoving` (Java broadcasts StopMove at the end of a direct chase leg) and still runs for a casting NPC (Java skips `onActionArrived` while casting) — round29-backlog-leftovers §Left
 
 ## Network/packets
 
+- [ ] **M** Not compared for masked UserInfo: the quest attribute item path (`items/attributes.rs`), admin `removeSkill` outside the passive pump, and the self-only UserInfo of the expertise and weight refreshes — round29-backlog-userinfo §Left
 - [ ] **M** `CharacterCreate` has no `FakePlayerData.getProperName` refusal (bites only with fake players loaded) — round24-backlog-net-a §Left
 - [ ] **M** Item row T1 of an unworn item is 0, not Item._locData (slot saved by RequestSaveInventoryOrder); check whether the client grid reads it — round11-inventory-packets §3.2, round23-backlog-net-a §32
 - [ ] **V** Client check: the summon-type byte now follows Java (servitor 1, pet 2); confirm the pet/servitor windows and party summon rows — round14-summons-pets §1.1, round23-backlog-net-b §17
