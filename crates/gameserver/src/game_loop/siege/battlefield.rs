@@ -22,12 +22,32 @@ pub(crate) fn active_siege_residence_at(world: &World, x: i32, y: i32, z: i32) -
         .find(|id| world.sieges.get(id).is_some_and(|s| s.in_progress))
 }
 
-/// Whether an NPC is a siege tower (control / flame) standing in an active
-/// siege zone — attackable so attackers can tear it down.
-pub(crate) fn attackable_siege_tower(world: &World, npc_oid: i32) -> bool {
-    npc_template(world, npc_oid)
+/// `Tower.isAutoAttackable`: a control or flame tower is open to a player
+/// (not a summon) whose clan is registered to attack its castle, while that
+/// castle's siege runs. The port let anyone hit it, the defenders included.
+pub(crate) fn attackable_siege_tower(world: &World, npc_oid: i32, attacker_oid: i32) -> bool {
+    if !npc_template(world, npc_oid)
         .is_some_and(|t| matches!(t.type_name.as_str(), "ControlTower" | "FlameTower"))
-        && crate::game_loop::combat::pvp::active_siege_residence(world, npc_oid).is_some()
+    {
+        return false;
+    }
+    let Some(clan_id) = world
+        .objects
+        .get_component::<Player>(&attacker_oid)
+        .map(|p| p.clan_id)
+    else {
+        return false;
+    };
+    let Some(pos) = maybe_position(world, npc_oid) else {
+        return false;
+    };
+    clan_id != 0
+        && world
+            .data
+            .zone_data
+            .siege_castle_at(pos.x, pos.y, pos.z)
+            .and_then(|castle_id| world.sieges.get(&castle_id))
+            .is_some_and(|s| s.in_progress && s.is_attacker(clan_id))
 }
 
 /// Java `Siege.killedCT` — a control tower fell; decrement its castle's live
@@ -233,11 +253,21 @@ pub(crate) fn active_siege_guard_residence(world: &World, guard_oid: i32) -> Opt
 /// castle's defenders (Java `Defender.isAutoAttackable` — attackable during the
 /// siege by anyone who isn't a registered defender of this field). The same
 /// predicate decides who a guard aggros (its enemies).
+///
+/// The attacker is a playable, answered for by its player (`asPlayer()`, a
+/// summon's owner); a `FortCommander` asks `attacker.isPlayer()`, so a summon
+/// cannot open on one. The port let a monster or a defender's summon in.
 pub(crate) fn attackable_siege_guard(world: &World, guard_oid: i32, attacker_oid: i32) -> bool {
-    match active_siege_guard_residence(world, guard_oid) {
-        Some(castle_id) => !is_siege_defender(world, castle_id, attacker_oid),
-        None => false,
-    }
+    let Some(castle_id) = active_siege_guard_residence(world, guard_oid) else {
+        return false;
+    };
+    let commander = npc_template(world, guard_oid).is_some_and(|t| t.type_name == "FortCommander");
+    let player = if commander {
+        attacker_oid
+    } else {
+        crate::game_loop::combat::pvp::acting_player(world, attacker_oid)
+    };
+    world.objects.has_component::<Player>(&player) && !is_siege_defender(world, castle_id, player)
 }
 
 // ---------------------------------------------------------------------------

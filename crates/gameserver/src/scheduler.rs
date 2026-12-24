@@ -1173,10 +1173,15 @@ pub enum ScheduledTask {
     /// charge the owning clan's warehouse and extend, or drop the function.
     /// `charge_warehouse` is Java's `_cwh` — false only for the run scheduled
     /// right after a purchase (the buyer already paid from their inventory).
+    /// `due` is the function's end time when this run was armed: a run left
+    /// over from a period a costlier level replaced finds another end time
+    /// and does nothing (J, fixed: Java's old `FunctionTask` keeps running
+    /// and charges the warehouse a second time each period).
     CastleFunctionRenew {
         castle_id: i32,
         func_type: i32,
         charge_warehouse: bool,
+        due: i64,
     },
     /// Java `CreatureSeeTaskManager`'s 1-second beat (G22): every registered
     /// NPC scans for creatures entering its sight and fires `onCreatureSee`

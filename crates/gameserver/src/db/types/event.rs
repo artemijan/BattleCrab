@@ -177,6 +177,8 @@ pub enum DbEvent {
     /// The `castle` table (Java `CastleManager.load`), pushed unprompted at boot.
     CastlesLoaded {
         castles: Vec<crate::model::castle::Castle>,
+        /// `castle_functions` (`Castle.loadFunctions`): castle, type, function.
+        functions: Vec<(i32, i32, crate::model::castle::CastleFunc)>,
     },
     /// The `siege_clans` table (Java `Siege.loadSiegeClan`), pushed unprompted at
     /// boot after `CastlesLoaded`. Grouped into per-castle sieges on the game thread.

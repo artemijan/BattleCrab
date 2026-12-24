@@ -278,6 +278,30 @@ pub(crate) async fn load_forts(
         .collect();
     (forts, clans)
 }
+/// `Castle.loadFunctions`: every rented castle function.
+pub(crate) async fn load_castle_functions(
+    db: &DatabaseConnection,
+) -> Vec<(i32, i32, crate::model::castle::CastleFunc)> {
+    entity::castle_functions::Entity::find()
+        .all(db)
+        .await
+        .unwrap_or_default()
+        .into_iter()
+        .map(|r| {
+            (
+                r.castle_id,
+                r.r#type,
+                crate::model::castle::CastleFunc {
+                    level: r.lvl,
+                    lease: r.lease.into(),
+                    rate_ms: r.rate,
+                    end_time: r.end_time,
+                },
+            )
+        })
+        .collect()
+}
+
 pub(crate) async fn load_castles(db: &DatabaseConnection) -> Vec<crate::model::castle::Castle> {
     entity::castle::Entity::find()
         .order_by_asc(entity::castle::Column::Id)

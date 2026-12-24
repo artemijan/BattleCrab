@@ -358,7 +358,7 @@ impl Npc {
     pub fn random_animation(&self, world: &World) -> bool {
         if cfg!(test) {
             self.template(world)
-                .is_some_and(|t| t.random_animation && t.type_name != "Chest")
+                .is_some_and(|t| t.random_animation && !never_animates(&t.type_name))
         } else {
             self.random_animation
         }
@@ -474,6 +474,15 @@ impl Npc {
 /// Java `instanceof Defender`: a siege guard, or a fortress's commander.
 pub fn is_defender_type(type_name: &str) -> bool {
     matches!(type_name, "Defender" | "FortCommander")
+}
+
+/// The classes whose `hasRandomAnimation()` is always false: `Chest`,
+/// `Defender`, `FortCommander` and `FortLogistics`.
+pub fn never_animates(type_name: &str) -> bool {
+    matches!(
+        type_name,
+        "Chest" | "Defender" | "FortCommander" | "FortLogistics"
+    )
 }
 
 #[cfg(test)]

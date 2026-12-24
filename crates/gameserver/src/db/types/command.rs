@@ -464,6 +464,17 @@ pub enum DbCommand {
         fort_id: i32,
         func_type: i32,
     },
+    /// `CastleFunction.dbSave`.
+    SaveCastleFunction {
+        castle_id: i32,
+        func_type: i32,
+        func: crate::model::castle::CastleFunc,
+    },
+    /// `Castle.removeFunction`.
+    DeleteCastleFunction {
+        castle_id: i32,
+        func_type: i32,
+    },
     /// `FortSiege.saveSiegeClan`.
     SaveFortSiegeClan {
         fort_id: i32,

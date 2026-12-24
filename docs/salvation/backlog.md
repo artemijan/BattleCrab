@@ -228,7 +228,6 @@ need an audit first. V items come first in each group.
 
 ## Bosses/instances
 
-- [ ] **M** Not compared: fortress FortCommander/killedCommander shouts, barracks seizure and restore timing (`fort/npcs.rs`), fortress guards, doors and the control-room door — 2026-12-23-round3 §Sieges, Not reached
 - [ ] **M** Not checked: whether the start-of-siege teleport PvP-flags evicted players through zone revalidation (Java evicts before it activates the zone) — 2026-12-23-round3 §Sieges, Not reached
 - [ ] **M** Not compared: castle chamberlain door/trap prices and function rental, mass gatekeeper, Venom, the siege RelationChanged bits — 2026-12-23-round3 §Sieges, Not reached
 - [ ] **M** Valakas target choice: Java targets any visible living playable, summons included, and keeps it while it stays in his region; the port takes living players in lair zone 13010 only — round5-bosses-a §6.7
@@ -309,7 +308,6 @@ need an audit first. V items come first in each group.
 - [ ] **M** Check Java's enchant route values against the port's `enchant_routes` starts (only the packet arithmetic was compared) — 2026-12-22-round2 §Skill learning, Not covered
 - [ ] **M** Variations.xml: option ids missing from OptionData (Java skips them, the port keeps them), and the same option twice in a category (Java keeps one, the port counts both) — 2026-12-22-round2 §Crafting/augment, Not reached
 - [ ] **M** Not compared: persistence SQL for friends, blocks, clan hall bids and functions — 2026-12-22-round2 §Clan halls, Not covered
-- [ ] **M** Not compared: FortUpdater, fortress functions and supply levels; FortSiege.ini/Siege.ini tower/flag/commander tables (`fort_data.rs`, `siege_data.rs`) — 2026-12-23-round3 §Sieges, Not reached
 - [ ] **M** Not compared: `fishingSkillTree.xml` contents — round4-fishing §Not reached
 - [ ] **M** NpcData `<sex>` and `<parameters><location>` not compared; a repeated skill id whose later level is missing from SkillData not handled (Java keeps the earlier one) — round8-templates §Not reached
 - [ ] **M** Stored Z not run through GeoEngine.getHeight on load (`from_char` has no geodata) — round10-player-b §4.5

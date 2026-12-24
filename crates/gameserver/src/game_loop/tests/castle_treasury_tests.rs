@@ -534,6 +534,7 @@ fn castle_functions_buy_renew_and_lapse() {
         GLUDIO,
         FUNC_RESTORE_HP,
         true,
+        func.end_time,
     );
     assert_eq!(
         world.clans[&500].warehouse.0.count_of(ADENA_ID),
@@ -542,11 +543,14 @@ fn castle_functions_buy_renew_and_lapse() {
     );
 
     // …and a warehouse that can't pay loses the function.
+    let func = crate::game_loop::siege::treasury::castle_function(&world, GLUDIO, FUNC_RESTORE_HP)
+        .unwrap();
     crate::game_loop::siege::treasury::handle_function_renew(
         &mut world,
         GLUDIO,
         FUNC_RESTORE_HP,
         true,
+        func.end_time,
     );
     assert!(
         crate::game_loop::siege::treasury::castle_function(&world, GLUDIO, FUNC_RESTORE_HP)
