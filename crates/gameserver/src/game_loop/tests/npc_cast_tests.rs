@@ -293,6 +293,7 @@ fn npc_movement(world: &mut World) {
             dest_z: 0,
             start_tick: world.tick,
             total_ticks: 100,
+            speed: 0.0,
             geo_path: None,
         }),
     );

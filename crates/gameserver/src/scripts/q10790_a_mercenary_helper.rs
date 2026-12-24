@@ -1,9 +1,10 @@
 //! A Mercenary Helper (10790) — port of
-//! `dist/game/data/scripts/quests/Q10790_AMercenaryHelper/`: after 10789,
-//! Dokara has an Ertheia Marauder kill three hundred stakatos in the Swamp of
-//! Screams. F176: the start button checks nothing; the port checks level,
-//! race and class. F194: any other button paid out at the last step and
-//! showed its page at any other; the port pays only on the reward button.
+//! `dist/game/data/scripts/quests/Q10790_AMercenaryHelper/`: Dokara has an
+//! Ertheia Marauder kill three hundred stakatos in the Swamp of Screams. There
+//! is no completed-quest condition, in Java or here. F176: the start button
+//! checks nothing; the port checks level, race and class. F194: any other
+//! button paid out at the last step and showed its page at any other; the port
+//! pays only on the reward button.
 
 use crate::game_loop::quests::{QuestCtx, QuestScript};
 use crate::network::server_packets::quest_sounds;

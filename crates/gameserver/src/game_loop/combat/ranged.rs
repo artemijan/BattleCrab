@@ -60,11 +60,25 @@ pub(crate) fn npc_attack_type(world: &World, t: &crate::data::npc_data::NpcTempl
 }
 
 /// `Creature.getAttackType`: the active weapon's type, else the template's
-/// base attack type — `FIST` for every player template. (A transform's own
-/// base attack type is not consulted.)
+/// base attack type — `FIST` for every player template — which a transform
+/// replaces with its own `<base attackType>` when it declares one
+/// (`Transform.getBaseAttackType`; round 23, the transform was not read).
 pub(crate) fn attack_type(world: &World, object_id: i32) -> WeaponType {
     if let Some(held) = equipped_weapon_type(world, object_id).filter(|&t| t != WeaponType::None) {
         return held;
+    }
+    if let Some(p) = world
+        .objects
+        .get_component::<crate::model::Player>(&object_id)
+    {
+        let form = (p.transform_id != 0)
+            .then(|| world.data.transforms.get(p.transform_id))
+            .flatten()
+            .and_then(|tf| tf.template(p.is_female).base.as_ref())
+            .and_then(|b| b.attack_type.as_deref())
+            .map(WeaponType::from_name)
+            .filter(|&t| t != WeaponType::None);
+        return form.unwrap_or(WeaponType::Fist);
     }
     crate::game_loop::npc::npc_template(world, object_id)
         .map_or(WeaponType::Fist, |t| npc_attack_type(world, t))

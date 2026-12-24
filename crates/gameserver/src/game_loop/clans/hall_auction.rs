@@ -105,24 +105,54 @@ pub(crate) fn clan_bid_hall(world: &World, clan_id: i32) -> Option<i32> {
         .map(|(&id, _)| id)
 }
 
-/// The hall an agent NPC belongs to (Java `Npc.getClanHall()`) — the hall whose
-/// `<npcs>` list names this template id.
+/// Java `ClanHallData.getClanHallByNpcId` — the hall whose `<npcs>` list
+/// names this template id. Java walks a `ConcurrentHashMap<Integer, _>`, which
+/// for these small ids comes out in ascending order, so of several halls
+/// listing the id (the nine provisional halls all list the maid 33360) the
+/// lowest id answers.
 pub(crate) fn hall_by_npc_id(world: &World, npc_id: i32) -> Option<i32> {
     world
         .clan_halls
         .values()
-        .find(|h| h.npcs.contains(&npc_id))
+        .filter(|h| h.npcs.contains(&npc_id))
         .map(|h| h.id)
+        .min()
 }
 
-/// `(owner clan id, hall id)` for the hall an agent NPC belongs to.
+/// The Provisional Hall Manager — one template serving all nine provisional
+/// halls, so `Npc.getClanHall()` finds its hall by zone.
+pub(crate) const PROVISIONAL_HALL_MANAGER: i32 = 33360;
+
+/// Java `Npc.getClanHall()`: for the Provisional Hall Manager, the hall of the
+/// first `ClanHallZone` around the NPC whose hall exists; otherwise (and as
+/// the manager's fallback) [`hall_by_npc_id`].
+pub(crate) fn hall_of_npc(world: &World, npc: i32, npc_id: i32) -> Option<i32> {
+    if npc_id == PROVISIONAL_HALL_MANAGER
+        && let Some(pos) = world
+            .objects
+            .get_component::<crate::model::components::space::Position>(&npc)
+        && let Some(hall_id) = world
+            .data
+            .zone_data
+            .zones_at(pos.x, pos.y, pos.z)
+            .filter(|zn| zn.kind == crate::data::zone_data::ZoneKind::ClanHall)
+            .map(|zn| zn.clan_hall_id)
+            .find(|id| world.clan_halls.contains_key(id))
+    {
+        return Some(hall_id);
+    }
+    hall_by_npc_id(world, npc_id)
+}
+
+/// `(owner clan id, hall id)` for the hall an agent NPC belongs to
+/// ([`hall_of_npc`]).
 ///
 /// `None` when the NPC is not a hall agent, which for a registered manager or
 /// door manager should not happen — the scripts treat it as "refuse", not as
 /// "unowned", because an unowned hall is `owner_id == 0` and that is a
 /// different answer.
-pub(crate) fn hall_ownership(world: &World, npc_id: i32) -> Option<(i32, i32)> {
-    let hall_id = hall_by_npc_id(world, npc_id)?;
+pub(crate) fn hall_ownership(world: &World, npc: i32, npc_id: i32) -> Option<(i32, i32)> {
+    let hall_id = hall_of_npc(world, npc, npc_id)?;
     let owner_id = world.clan_halls.get(&hall_id).map(|h| h.owner_id)?;
     Some((owner_id, hall_id))
 }

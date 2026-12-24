@@ -118,6 +118,7 @@ fn moving_mob_death_broadcasts_stop_move() {
             dest_z: 0,
             start_tick: world.tick,
             total_ticks: 100,
+            speed: 0.0,
             geo_path: None,
         }),
     );

@@ -333,7 +333,7 @@ pub(super) fn magical_attack_range(
     } = *ctx;
     // The shield roll, angle-gated exactly like the melee path (Aegis makes
     // every angle a front angle), with its message.
-    let (target_shield_def, _, _) = crate::game_loop::combat::shield_stats(world, target_oid);
+    let (target_shield_def, _, _, _) = crate::game_loop::combat::shield_stats(world, target_oid);
     let shield = crate::game_loop::combat::roll_shield_use(world, caster_oid, target_oid);
     let damage = if shield == formulas::physical::SHIELD_PERFECT {
         1.0
@@ -401,7 +401,7 @@ pub(super) fn magical_attack_mp(
         return;
     }
     // `calcShldUse` — a perfect block cuts the drain to 1.
-    let (shield_def, _, _) = crate::game_loop::combat::shield_stats(world, target_oid);
+    let (shield_def, _, _, _) = crate::game_loop::combat::shield_stats(world, target_oid);
     let shield = crate::game_loop::combat::roll_shield_use(world, caster_oid, target_oid);
 
     // Java: `mcrit = _critical && Formulas.calcCrit(skill.getMagicCriticalRate(), …)`.

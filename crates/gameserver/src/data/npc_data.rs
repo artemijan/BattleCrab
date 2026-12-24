@@ -139,6 +139,9 @@ pub struct NpcTemplate {
     pub base_p_atk_spd: f64,
     pub base_m_atk_spd: i32,
     pub base_atk_range: i32,
+    /// `<attack width>` — Java `NpcTemplate._baseAttackAngle` (default 120),
+    /// the polearm-sweep angle `NpcStat.getPhysicalAttackAngle` returns.
+    pub base_attack_angle: i32,
     pub base_walk_spd: f64,
     pub base_run_spd: f64,
 
@@ -671,6 +674,7 @@ pub fn default_template(id: i32) -> NpcTemplate {
         base_p_atk_spd: 300.0,
         base_m_atk_spd: 333,
         base_atk_range: 40,
+        base_attack_angle: 120,
         base_walk_spd: 50.0,
         base_run_spd: 120.0,
         collision_radius: 0.0,
@@ -978,6 +982,7 @@ fn parse_file(path: &std::path::Path, out: &mut HashMap<i32, NpcTemplate>) {
                         t.base_attack_type = kind;
                     }
                     set_i32(&e, "range", &mut t.base_atk_range);
+                    set_i32(&e, "width", &mut t.base_attack_angle);
                     set_i32(&e, "random", &mut t.base_rnd_dam);
                     set_f64(&e, "critical", &mut t.base_crit_rate);
                 }

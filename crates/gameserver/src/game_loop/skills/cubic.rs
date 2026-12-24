@@ -110,6 +110,7 @@ pub(crate) fn summon_cubic(
     if mounted
         || crate::game_loop::helpers::is_alike_dead(world, owner_oid)
         || crate::game_loop::space::observation::is_observing(world, owner_oid)
+        || crate::game_loop::olympiad::is_observing(world, owner_oid)
     {
         return;
     }

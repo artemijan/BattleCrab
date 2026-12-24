@@ -183,6 +183,20 @@ pub(crate) fn attack_intent(
     target_object_id: i32,
     forced: bool,
 ) {
+    // `Creature.doAttack`: `if (player.inObserverMode())` →
+    // OBSERVERS_CANNOT_PARTICIPATE + ActionFailed. Asked before the approach
+    // rather than at the swing: a spectator's camera has nothing to walk to.
+    if crate::game_loop::space::observation::is_observing(world, object_id)
+        || crate::game_loop::olympiad::is_observing(world, object_id)
+    {
+        helpers::send_sm_and_action_failed(
+            world,
+            client_id,
+            sm_ids::OBSERVERS_CANNOT_PARTICIPATE,
+            &[],
+        );
+        return;
+    }
     // `PlayableAI.onIntentionAttack`'s Blessing of Protection pair, then its
     // cursed-weapon pair (a wielder and anyone at level 20 or below cannot
     // touch each other): refused with INCORRECT_TARGET + ActionFailed for a
@@ -1119,6 +1133,7 @@ fn chase_pawn(
             dest_z,
             start_tick,
             total_ticks,
+            speed,
             geo_path: None,
         }),
     );

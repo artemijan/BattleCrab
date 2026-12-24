@@ -60,6 +60,7 @@ pub(crate) fn summon(world: &mut World, effected: i32, npc_id: i32, despawn_ms: 
         && !helpers::is_alike_dead(world, effected);
     if !alive_player
         || crate::game_loop::space::observation::is_observing(world, effected)
+        || crate::game_loop::olympiad::is_observing(world, effected)
         || world
             .objects
             .get_component::<Player>(&effected)
@@ -187,7 +188,10 @@ pub(crate) fn can_be_seen(world: &World, trap_oid: i32, viewer: i32) -> bool {
         return true;
     }
     if world.objects.has_component::<Player>(&viewer) {
-        if crate::game_loop::space::observation::is_observing(world, viewer) {
+        // `inObserverMode()`: either kind of spectator.
+        if crate::game_loop::space::observation::is_observing(world, viewer)
+            || crate::game_loop::olympiad::is_observing(world, viewer)
+        {
             return false;
         }
         // Olympiad: an opponent never sees it (each match has two sides).

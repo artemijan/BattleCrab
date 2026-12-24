@@ -163,17 +163,18 @@ fn the_protection_and_karma_keys_parse_to_the_shipped_values() {
     assert!(c.alt_karma_player_can_teleport, "criminals teleport freely");
     assert!(c.alt_karma_player_can_trade, "criminals trade freely");
     assert!(!c.disconnect_after_death);
-    assert_eq!(c.teleport_offset(), 50, "enabled → the radius");
+    assert_eq!(c.teleport_offset(), 50, "the radius");
 }
 
-/// `OffsetOnTeleportEnabled = False` must mean *exact*, not "radius 50".
+/// Java's boolean `teleToLocation(…, true)` passes `MAX_OFFSET_ON_TELEPORT`
+/// whatever `OffsetOnTeleportEnabled` says; the flag only adds the scatter
+/// block to an offset-0 call (round 23).
 #[test]
-fn disabling_the_teleport_offset_lands_on_the_exact_point() {
+fn the_teleport_offset_is_the_radius_whatever_the_flag() {
     let mut c = CharacterConfig::default();
     assert_eq!(c.teleport_offset(), 50);
     c.offset_on_teleport_enabled = false;
-    assert_eq!(c.teleport_offset(), 0, "disabled → no scatter at all");
-    c.offset_on_teleport_enabled = true;
+    assert_eq!(c.teleport_offset(), 50, "the flag does not gate the radius");
     c.max_offset_on_teleport = -5;
     assert_eq!(c.teleport_offset(), 0, "a negative radius is not a radius");
 }

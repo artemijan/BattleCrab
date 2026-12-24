@@ -112,6 +112,7 @@ fn request_stop_move_clears_movement_and_pending_path() {
             dest_z: 0,
             start_tick: world.tick,
             total_ticks: 100,
+            speed: 0.0,
             geo_path: None,
         }),
     );

@@ -287,9 +287,8 @@ fn use_harvester(world: &mut World, client_id: u32, object_id: i32, item_object_
 
 /// `handlers/itemhandlers/SummonItems`' guard block, in Java's order.
 ///
-/// The observer-mode and casting legs are folded into the two the port models:
-/// `all_skills_disabled` already covers Java's `isAllSkillsDisabled()`, and an
-/// in-flight cast is the `Casting` component.
+/// `isAllSkillsDisabled()` is `all_skills_disabled`, and an in-flight cast is
+/// the `Casting` component.
 fn summon_item_allowed(world: &mut World, client_id: u32, object_id: i32) -> bool {
     use crate::network::server_packets::sm_ids;
     if !crate::game_loop::client::flood::gate(
@@ -301,6 +300,12 @@ fn summon_item_allowed(world: &mut World, client_id: u32, object_id: i32) -> boo
     }
     // `player.getBlockCheckerArena() != -1`.
     if crate::game_loop::events::block_checker::arena_of(world, object_id).is_some() {
+        return false;
+    }
+    // `player.inObserverMode()` — either kind of spectator.
+    if crate::game_loop::space::observation::is_observing(world, object_id)
+        || crate::game_loop::olympiad::is_observing(world, object_id)
+    {
         return false;
     }
     if crate::game_loop::abnormal::all_skills_disabled(world, object_id)

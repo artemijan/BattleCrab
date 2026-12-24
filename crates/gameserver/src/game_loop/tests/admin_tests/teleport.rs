@@ -31,6 +31,7 @@ fn admin_recall_brings_player_to_gm() {
     let (mut world, ..) = admin_world();
     // Java's `teleToLocation(loc, true)` scatters; off to read the exact spot.
     world.cfg.character.offset_on_teleport_enabled = false;
+    world.cfg.character.max_offset_on_teleport = 0;
     let mut gm_rx = ingame_player_access(&mut world, 1, 7105, 100);
     let mut other_rx = ingame_player_access(&mut world, 2, 7106, 0);
     drain(&mut gm_rx);
@@ -57,6 +58,7 @@ fn admin_goto_char_menu_uses_the_named_character_not_the_target() {
     // Java's `teleToLocation(loc, true)` scatters the arrival; with the
     // offset off the landing spot is exact.
     world.cfg.character.offset_on_teleport_enabled = false;
+    world.cfg.character.max_offset_on_teleport = 0;
     let mut gm_rx = ingame_player_access(&mut world, 1, 7305, 100);
     let mut other_rx = ingame_player_access(&mut world, 2, 7306, 0);
     drain(&mut gm_rx);
@@ -326,6 +328,7 @@ fn admin_teleportto_moves_the_gm_to_a_named_player() {
     let (mut world, ..) = admin_world();
     // `teleToLocation(loc, true, …)` scatters; off to read the exact spot.
     world.cfg.character.offset_on_teleport_enabled = false;
+    world.cfg.character.max_offset_on_teleport = 0;
     let mut gm_rx = ingame_player_access(&mut world, 1, 7120, 100);
     let _target_rx = ingame_player(&mut world, 2, 7121, 50_000, 60_000, -3000);
     {

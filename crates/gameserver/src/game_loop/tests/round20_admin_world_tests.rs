@@ -21,6 +21,7 @@ fn gm_and_player() -> (
     let (mut world, _db_tx, db_rx, _link) = admin_world();
     world.data.root = crate::data::DIST_GAME.to_string();
     world.cfg.character.offset_on_teleport_enabled = false;
+    world.cfg.character.max_offset_on_teleport = 0;
     let mut gm = ingame_player_access(&mut world, 1, GM, 100);
     let mut pl = ingame_player_access(&mut world, 2, PL, 0);
     set_position(&mut world, GM, (1000, 1000, 0));

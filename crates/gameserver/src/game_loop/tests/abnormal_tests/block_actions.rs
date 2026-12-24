@@ -557,6 +557,7 @@ fn raid_bosses_ignore_the_stun_interrupt() {
                 dest_z: 0,
                 start_tick: world.tick,
                 total_ticks: 50,
+                speed: 0.0,
                 geo_path: None,
             }),
         );

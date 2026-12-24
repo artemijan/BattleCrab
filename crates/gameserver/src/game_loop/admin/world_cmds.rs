@@ -144,8 +144,9 @@ fn show_zone_html(world: &World, client_id: u32, object_id: i32) {
 ///
 /// The castle, clan hall and siege-flag restarts are Java's
 /// `getTeleToLocation` for those types; for a GM who owns no such residence
-/// (and is in no siege) each falls back to the town point, which is what the
-/// port prints for all four.
+/// (and is in no siege) each falls back to the town point. The clan hall line
+/// is the GM's clan's hall `ownerRestartPoint` when it holds one and the GM
+/// is not flying; the castle and siege-flag lines print the town point.
 pub(super) fn admin_zone_check(world: &mut World, client_id: u32, object_id: i32) {
     show_zone_html(world, client_id, object_id);
     let Some(pos) = maybe_position(world, object_id) else {
@@ -179,9 +180,28 @@ pub(super) fn admin_zone_check(world: &mut World, client_id: u32, object_id: i32
     } else {
         0
     };
-    let (x, y, z) = crate::game_loop::combat::death::restart::town_location(world, object_id, pick)
+    let town = crate::game_loop::combat::death::restart::town_location(world, object_id, pick)
         .unwrap_or((pos.x, pos.y, pos.z));
-    for kind in ["Castle", "ClanHall", "SiegeFlag", "Town"] {
+    // `getTeleToLocation(CLANHALL)`: `clan != null && !isFlyingMounted() &&
+    // !isFlying()` → `getClanHallByClan(clan).getOwnerLocation()`.
+    let clan_hall = world
+        .objects
+        .get_component::<crate::model::Player>(&object_id)
+        .filter(|p| p.clan_id != 0 && !p.is_flying())
+        .and_then(|p| {
+            world
+                .clan_halls
+                .values()
+                .find(|h| h.owner_id == p.clan_id)
+                .map(|h| h.owner_restart)
+        })
+        .unwrap_or(town);
+    for (kind, (x, y, z)) in [
+        ("Castle", town),
+        ("ClanHall", clan_hall),
+        ("SiegeFlag", town),
+        ("Town", town),
+    ] {
         send_message(
             world,
             client_id,

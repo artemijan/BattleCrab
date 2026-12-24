@@ -1467,21 +1467,21 @@ fn an_npc_with_a_shield_in_hand_has_its_template_shield_stats() {
     add_test_npc(&mut world, NPC_OID, 90_803, "Monster", 85, 0, 0, 0);
     assert_eq!(
         crate::game_loop::combat::shield_stats(&world, NPC_OID),
-        (0.0, 0.0, 1.0),
+        (0.0, 0.0, 1.0, false),
         "no shield in hand, no block"
     );
     t.lhand = sigil_id;
     world.data.npc_data.insert_for_test(t.clone());
     assert_eq!(
         crate::game_loop::combat::shield_stats(&world, NPC_OID),
-        (0.0, 0.0, 1.0),
+        (0.0, 0.0, 1.0, false),
         "a sigil is not a shield (`ArmorType.SIGIL`)"
     );
     t.lhand = shield_id;
     world.data.npc_data.insert_for_test(t);
     assert_eq!(
         crate::game_loop::combat::shield_stats(&world, NPC_OID),
-        (148.0, 20.0, 1.0)
+        (148.0, 20.0, 1.0, true)
     );
 }
 
