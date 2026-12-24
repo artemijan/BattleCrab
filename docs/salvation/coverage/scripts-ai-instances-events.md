@@ -130,7 +130,7 @@ Paths relative to `dist/game/data/scripts/`; port paths relative to `crates/game
 | `ai/areas/IsleOfPrayer/IsleOfPrayer.java` | 79 | ported, not audited | scripts/area_monsters.rs |  | F255 |
 | `ai/areas/IsleOfPrayer/Rignos/Rignos.java` | 115 | ported, not audited | scripts/area_npcs.rs |  | F255 |
 | `ai/areas/IsleOfSouls/HillsOfGold.java` | 115 | ported, not audited | scripts/wild_areas.rs |  | F256 |
-| `ai/areas/IvoryTower/AvantGarde/AvantGarde.java` | 152 | partial | scripts/avant_garde.rs | R2 §1: transform skill list + re-show only |  |
+| `ai/areas/IvoryTower/AvantGarde/AvantGarde.java` | 152 | audited | scripts/avant_garde.rs | R18-class-skill (`parity-audit-2026-12-24-round18-class-skill-npcs.md`) |  |
 | `ai/areas/KetraOrcOutpust/KetraOrcSupport/KetraOrcSupport.java` | 245 | ported, not audited | scripts/orc_outposts.rs |  | F256 |
 | `ai/areas/KeucereusAllianceBase/El.java` | 60 | ported, not audited | scripts/talking_island_folk.rs |  | F254 |
 | `ai/areas/KeucereusAllianceBase/GeneralDilios.java` | 113 | ported, not audited | scripts/area_scenes.rs |  | F256 |
@@ -171,14 +171,14 @@ Paths relative to `dist/game/data/scripts/`; port paths relative to `crates/game
 | `ai/areas/StakatoNest/StakatoNestTeleporter/StakatoNestTeleporter.java` | 87 | ported, not audited | scripts/area_npcs.rs |  | F255 |
 | Talking Island folk, 44 files in `ai/areas/TalkingIsland/`: Apprentice/Apprentice.java (84), Banette.java (79), Bink.java (60), BoyAndGirl.java (98), Devno.java (93), DrillSergeant.java (88), Eleve.java (84), Gagabu.java (67), Galad.java (61), GiantSoldiers/GiantSoldiers.java (156), GuardSoldier.java (66), Hadel/Hadel.java (88), Handermonkey.java (72), Hera.java (61), Heymond.java (79), Holly.java (66), Karonf.java (84), Luderic.java (72), Lumi.java (68), Mahram.java (60), Mai.java (60), MarinSmith.java (60), Marsha.java (84), Milia.java (70), Morgan.java (84), Oris.java (73), Rubentis.java (84), Ruks.java (61), Sebion.java (60), Shannon.java (60), Sodian.java (67), Stiller.java (67), Theodore.java (60), TomaJunior.java (66), TrainingGolem.java (46), TrainningSoldier.java (76), Walkers/Allada.java (79), Walkers/Mei.java (66), Walkers/Remons.java (75), Walkers/Rinne.java (87), Walkers/Rotina.java (79), Walkers/Soros.java (71), Walkers/WalkerAI.java (64), YeSagiraGuards.java (77) | 3262 | ported, not audited | scripts/talking_island_folk.rs |  | F77 F86 F212 F254 |
 | `ai/areas/TalkingIsland/AwakeningMaster/AwakeningMaster.java` | 364 | audited | scripts/awakening_master.rs | R1 §D; parity-checked |  |
-| `ai/areas/TalkingIsland/Hardin/Hardin.java` | 263 | ported, not audited | scripts/hardin.rs |  | F94 F183 |
-| `ai/areas/TalkingIsland/HarnakUndergroundRuinsZone/HarnakUndergroundRuinsZone.java` | 304 | ported, not audited | scripts/harnak_ruins.rs |  | F254 |
-| `ai/areas/TalkingIsland/HarnakUndergroundRuinsZone/HurnakMobMsg.java` | 91 | ported, not audited | scripts/harnak_ruins.rs |  | F254 |
-| `ai/areas/TalkingIsland/MonkOfChaos/MonkOfChaos.java` | 186 | partial | scripts/monk_of_chaos.rs | R2 §1: only the list openers it calls |  |
+| `ai/areas/TalkingIsland/Hardin/Hardin.java` | 263 | audited | scripts/hardin.rs | R18-class-skill (`parity-audit-2026-12-24-round18-class-skill-npcs.md`) | F94 F183 |
+| `ai/areas/TalkingIsland/HarnakUndergroundRuinsZone/HarnakUndergroundRuinsZone.java` | 304 | audited | scripts/harnak_ruins.rs | R18-class-skill (`parity-audit-2026-12-24-round18-class-skill-npcs.md`) | F254 |
+| `ai/areas/TalkingIsland/HarnakUndergroundRuinsZone/HurnakMobMsg.java` | 91 | audited | scripts/harnak_ruins.rs | R18-class-skill (`parity-audit-2026-12-24-round18-class-skill-npcs.md`); Left: a dead speaker's pending line | F254 |
+| `ai/areas/TalkingIsland/MonkOfChaos/MonkOfChaos.java` | 186 | audited | scripts/monk_of_chaos.rs | R18-class-skill (`parity-audit-2026-12-24-round18-class-skill-npcs.md`) |  |
 | `ai/areas/TalkingIsland/Pantheon/Pantheon.java` | 108 | audited | scripts/pantheon.rs | R5-QB (read with 10320) |  |
 | `ai/areas/TalkingIsland/Raina/Raina.java` | 979 | audited | scripts/raina.rs | R1 §F; parity-checked | F91 F92 |
-| `ai/areas/TalkingIsland/Toyron/Toyron.java` | 106 | partial | scripts/toyron.rs | R6-QB (unmerged): Toyron's 10542 steps only | F77 |
-| `ai/areas/TalkingIsland/Trandon/Trandon.java` | 498 | partial | scripts/trandon.rs | R2 §1: only the list openers it calls; the script itself "not covered" |  |
+| `ai/areas/TalkingIsland/Toyron/Toyron.java` | 106 | audited | scripts/toyron.rs | R18-class-skill (`parity-audit-2026-12-24-round18-class-skill-npcs.md`); Left: `getPlayerInstance(player, true)` | F77 |
+| `ai/areas/TalkingIsland/Trandon/Trandon.java` | 498 | audited | scripts/trandon.rs | R18-class-skill (`parity-audit-2026-12-24-round18-class-skill-npcs.md`) |  |
 | `ai/areas/TalkingIsland/YeSegiraTeleportDevice/YeSegiraTeleportDevice.java` | 139 | audited | scripts/ye_segira_teleport_device.rs | R5-QB (read with 10365) |  |
 | `ai/areas/TowerOfInsolence/ToIVortex/ToIVortex.java` | 145 | ported, not audited | scripts/misc_npcs.rs |  |  |
 | `ai/areas/TownOfGiran/Alexandria/Alexandria.java` | 152 | ported, not audited | scripts/alexandria.rs | parity-checked: "ported 2026-12-22" (page-button census), not compared |  |
@@ -251,7 +251,7 @@ Paths relative to `dist/game/data/scripts/`; port paths relative to `crates/game
 | `ai/others/AdenReconstructorManager.java` | 83 | audited, round 9 | scripts/aden_reconstructor_manager.rs | R9 matching |  |
 | `ai/others/AdventureGuildsman/AdventureGuildsman.java` | 497 | audited, round 9 | scripts/adventure_guildsman.rs | R9 matching |  |
 | `ai/others/AdventurersGuide/AdventurersGuide.java` | 150 | audited, round 9 | scripts/adventurers_guide.rs | R9 matching |  |
-| `ai/others/AlchemistManager/AlchemistManager.java` | 105 | partial | scripts/alchemist_manager.rs | R2 §1: only the list openers it calls |  |
+| `ai/others/AlchemistManager/AlchemistManager.java` | 105 | audited | scripts/alchemist_manager.rs | R18-class-skill (`parity-audit-2026-12-24-round18-class-skill-npcs.md`) |  |
 | `ai/others/AltarOfEvil.java` | 83 | ported, not audited | scripts/combat_npcs.rs |  |  |
 | `ai/others/ArenaManager/ArenaManager.java` | 145 | audited, round 9 | scripts/misc_npcs.rs | R9: buff package lands all six (was one) F |  |
 | `ai/others/Ballista.java` | 99 | ported, not audited | scripts/fortress_services.rs |  | F260 |
@@ -283,14 +283,14 @@ Paths relative to `dist/game/data/scripts/`; port paths relative to `crates/game
 | `ai/others/FortressArcherCaptain/FortressArcherCaptain.java` | 72 | ported, not audited | scripts/fortress_services.rs |  | F260 |
 | `ai/others/FortressSiegeManager/FortressSiegeManager.java` | 217 | audited | scripts/fortress_services.rs | R3 sieges, matching | F260 |
 | `ai/others/Gordon.java` | 56 | ported, not audited | game_loop/npc/walkers.rs |  |  |
-| `ai/others/HealerTrainer/HealerTrainer.java` | 213 | partial | scripts/healer_trainer.rs | R2 §1: only the list openers it calls |  |
+| `ai/others/HealerTrainer/HealerTrainer.java` | 213 | audited | scripts/healer_trainer.rs | R18-class-skill (`parity-audit-2026-12-24-round18-class-skill-npcs.md`) |  |
 | `ai/others/HermuncusMinion/HermuncusMinion.java` | 166 | audited, round 9 | scripts/hermuncus_minion.rs | R9 matching | F137 |
 | `ai/others/Incarnation.java` | 76 | ported, not audited | game_loop/npc/doppelganger.rs (clone follow/attack; not named) | clone behaviour folded into the doppelganger port; check onOffense wiring |  |
 | `ai/others/LaVieEnRose/LaVieEnRose.java` | 157 | audited, round 9 | scripts/la_vie_en_rose.rs | R9 matching |  |
 | `ai/others/Mammons/Mammons.java` | 143 | audited, round 9 | scripts/mammons.rs, game_loop/npc/area.rs | R9 matching |  |
 | `ai/others/ManorManager/ManorManager.java` | 176 | audited | scripts/manor_manager.rs | R4-manor matching |  |
 | `ai/others/MentorGuide/MentorGuide.java` | 547 | audited, round 9 | scripts/mentor_guide.rs, game_loop/social/mentoring.rs | R9 matching | F109 F111 |
-| `ai/others/Minigame/Minigame.java` | 534 | ported, not audited | scripts/minigame.rs |  | F150 |
+| `ai/others/Minigame/Minigame.java` | 534 | audited | scripts/minigame.rs | R18-class-skill (`parity-audit-2026-12-24-round18-class-skill-npcs.md`); Left: restart mid-game (forged bypass) | F150 |
 | `ai/others/MonsterBook.java` | 77 | ported, not audited | game_loop/character/monster_book.rs |  | F261 |
 | `ai/others/MonumentOfHeroes/MonumentOfHeroes.java` | 289 | audited | scripts/monument_of_heroes.rs | R3 Olympiad, matching |  |
 | `ai/others/MysteriousWizard/MysteriousWizard.java` | 84 | audited, round 9 | scripts/mysterious_wizard.rs | R9 matching |  |
@@ -368,7 +368,7 @@ Paths relative to `dist/game/data/scripts/`; port paths relative to `crates/game
 
 | Java path | Lines | Status | Port location | Audit ref / note | F |
 |---|---:|---|---|---|---|
-| `instances/AdventOfDelusion/AdventOfDelusion.java` | 99 | ported, not audited | scripts/advent_of_delusion.rs |  |  |
+| `instances/AdventOfDelusion/AdventOfDelusion.java` | 99 | audited | scripts/advent_of_delusion.rs | R18-class-skill (`parity-audit-2026-12-24-round18-class-skill-npcs.md`) |  |
 | `instances/AltarOfShilen/AltarOfShilen.java` | 738 | ported, not audited | scripts/altar_of_shilen.rs |  | F248 |
 | `instances/AshenShadowRevolutionaries/AshenShadowRevolutionaries.java` | 381 | ported, not audited | scripts/ashen_shadow_revolutionaries.rs |  | F249 |
 | `instances/BalthusKnights/AntharasNest.java` | 179 | ported, not audited | scripts/antharas_nest.rs |  | F253 |
@@ -389,17 +389,17 @@ Paths relative to `dist/game/data/scripts/`; port paths relative to `crates/game
 | `instances/DimensionalWrap/DimensionalArchon.java` | 80 | ported, not audited | scripts/dimensional_wrap.rs |  | F250 |
 | `instances/DimensionalWrap/DimensionalTrap.java` | 175 | ported, not audited | scripts/dimensional_wrap.rs |  | F250 |
 | `instances/DimensionalWrap/DimensionalWrap.java` | 835 | ported, not audited | scripts/dimensional_wrap.rs |  | F250 |
-| `instances/EvasHiddenSpace/EvasHiddenSpace.java` | 92 | partial | scripts/evas_hidden_space.rs | R1 §F: the 10369 entry only |  |
+| `instances/EvasHiddenSpace/EvasHiddenSpace.java` | 92 | audited | scripts/evas_hidden_space.rs | R18-class-skill (`parity-audit-2026-12-24-round18-class-skill-npcs.md`) |  |
 | `instances/EvilIncubator/EvilIncubator.java` | 565 | ported, not audited | scripts/evil_incubator.rs |  |  |
 | `instances/FaeronTrainingGrounds1/FaeronTrainingGrounds1.java` | 259 | audited | scripts/faeron_training_grounds.rs | R5-QB (read with 10735) | F84 |
-| `instances/FaeronTrainingGrounds2/FaeronTrainingGrounds2.java` | 259 | partial | scripts/faeron_training_grounds.rs | twin of FTG1 in the shared port file; only FTG1 (10735) was read |  |
+| `instances/FaeronTrainingGrounds2/FaeronTrainingGrounds2.java` | 259 | audited | scripts/faeron_training_grounds.rs | R18-class-skill (`parity-audit-2026-12-24-round18-class-skill-npcs.md`) |  |
 | `instances/FortressDungeon/FortressDungeon.java` | 276 | ported, not audited | scripts/fortress_dungeon.rs |  |  |
 | `instances/FortressOfTheDead/FortressOfTheDead.java` | 178 | ported, not audited | scripts/fortress_of_the_dead.rs |  |  |
 | `instances/Fortuna/Fortuna.java` | 535 | ported, not audited | scripts/fortuna.rs |  | F221 |
-| `instances/HarnakUndergroundRuins/HarnakUndergroundRuins.java` | 744 | ported, not audited | scripts/harnak_underground_ruins.rs |  |  |
+| `instances/HarnakUndergroundRuins/HarnakUndergroundRuins.java` | 744 | audited | scripts/harnak_underground_ruins.rs | R18-class-skill (`parity-audit-2026-12-24-round18-class-skill-npcs.md`); Left: `moveNpcRoom1` timer has no handler |  |
 | Jinia guild hideouts, 4 files in `instances/`: JiniaGuildHideout1/JiniaGuildHideout1.java (71), JiniaGuildHideout2/JiniaGuildHideout2.java (71), JiniaGuildHideout3/JiniaGuildHideout3.java (71), JiniaGuildHideout4/JiniaGuildHideout4.java (71) | 284 | ported, not audited | scripts/jinia_guild_hideout.rs |  | F207 |
 | `instances/Kamaloka/Kamaloka.java` | 899 | ported, not audited | scripts/kamaloka.rs | parity-checked: "ported 2026-12-22", not compared |  |
-| `instances/KaraphonHabitat/KaraphonHabitat.java` | 96 | ported, not audited | scripts/karaphon_habitat.rs |  |  |
+| `instances/KaraphonHabitat/KaraphonHabitat.java` | 96 | audited | scripts/karaphon_habitat.rs | R18-class-skill (`parity-audit-2026-12-24-round18-class-skill-npcs.md`) |  |
 | `instances/KartiasLabyrinth/KartiaBoss.java` | 153 | ported, not audited | scripts/kartias_labyrinth.rs |  | F214 |
 | Kartia helpers, 6 files in `instances/KartiasLabyrinth/`: KartiaHelperAdolph.java (308), KartiaHelperBarton.java (272), KartiaHelperElise.java (296), KartiaHelperEliyah.java (192), KartiaHelperGuardian.java (253), KartiaHelperHayuk.java (257) | 1578 | ported, not audited | scripts/kartia_helpers.rs |  | F214 |
 | `instances/KartiasLabyrinth/KartiaSupportTroop.java` | 87 | ported, not audited | scripts/kartia_helpers.rs |  | F214 |
@@ -407,7 +407,7 @@ Paths relative to `dist/game/data/scripts/`; port paths relative to `crates/game
 | `instances/LabyrinthOfBelis/LabyrinthOfBelis.java` | 599 | ported, not audited | scripts/labyrinth_of_belis.rs |  |  |
 | `instances/MemoryOfDisaster/MemoryOfDisaster.java` | 1036 | ported, not audited | scripts/memory_of_disaster.rs |  | F252 |
 | `instances/MessiahOuter/MessiahOuter.java` | 1302 | ported, not audited | scripts/messiah_outer.rs |  | F251 |
-| `instances/MithrilMine/MithrilMine.java` | 216 | ported, not audited | scripts/mithril_mine.rs |  |  |
+| `instances/MithrilMine/MithrilMine.java` | 216 | audited | scripts/mithril_mine.rs | R18-class-skill (`parity-audit-2026-12-24-round18-class-skill-npcs.md`) |  |
 | `instances/MuseumDungeon/MuseumDungeon.java` | 332 | audited | scripts/museum_dungeon.rs | R6-QB (branch a54521f, unmerged), with 10542 |  |
 | `instances/MysticTavern/MysticTavern.java` | 418 | ported, not audited | scripts/mystic_tavern.rs |  | F252 |
 | `instances/MysticTavern/StoryOfFreya/StoryOfFreya.java` | 490 | ported, not audited | scripts/story_of_freya.rs |  | F252 |

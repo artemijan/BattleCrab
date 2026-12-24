@@ -105,15 +105,16 @@ impl QuestScript for HealerTrainer {
                     .collect();
                 let mut had_skills = false;
                 for (id, items) in tree {
-                    let removed = ctx
+                    // `player.removeSkill(skill)`: out of the book with its
+                    // effects and shortcuts (the port used to drop only the
+                    // book entry).
+                    let known = ctx
                         .world
                         .objects
-                        .get_component_mut::<crate::model::components::skills::SkillBook>(
-                            &ctx.player,
-                        )
-                        .and_then(|b| b.0.remove(&id))
-                        .is_some();
-                    if removed {
+                        .get_component::<crate::model::components::skills::SkillBook>(&ctx.player)
+                        .is_some_and(|b| b.0.contains_key(&id));
+                    if known {
+                        ctx.remove_skill(id);
                         for (item, count) in items {
                             ctx.give_items(item, count);
                         }

@@ -17,12 +17,19 @@
 //! Java's timers are keyed by name, NPC and player. Here the NPC object id
 //! is part of the timer name (`event#npc`), which keeps that key.
 //!
-//! Three Java quirks are kept. The script registers the Seal Control Device
-//! for first talk but has no `onFirstTalk`, so a click shows nothing and
-//! `33548.html`'s `activate_seal` is out of reach: only the Wraith's death
-//! frees Hermuncus. `seal_say` never advances its counter, so a seal repeats
-//! its 50-seconds line every 10 s. And `moveNpcRoom1`'s `timer` has no
-//! handler, so it is not started.
+//! Java's bugs, fixed here (round 18):
+//!
+//! - J: the script registers the Seal Control Device for first talk but has
+//!   no `onFirstTalk`, so a click shows nothing and `33548.html`'s
+//!   `activate_seal` is out of reach: only the Wraith's death frees
+//!   Hermuncus. The port shows `33548.html`.
+//! - J: `seal_say` stores its counter (one per instance) back unchanged, so
+//!   the seals repeat their 50-seconds line every 10 s until the fail clock.
+//!   The port counts each seal down on its own (50, 40, 30, 20, 10 at 10 s,
+//!   then 5 … 1 at 1 s).
+//!
+//! Kept: `moveNpcRoom1`'s `timer` has no handler (and nothing starts the
+//! guards' `*_say` lines), so it is not started.
 
 use crate::game_loop::quests::{QuestCtx, QuestScript};
 use crate::scripts::q10338_seize_your_destiny;
@@ -356,7 +363,10 @@ impl HarnakUndergroundRuins {
                 }
             }
             "seal_say" => {
-                let count = ctx.instance_param(world, "timerCount");
+                // J, fixed: Java keeps one `timerCount` on the instance and
+                // stores it back unchanged, so both seals repeat the
+                // 50-seconds line. Each seal counts down on its own here.
+                let count = ctx.npc_var_int_of(npc, "timerCount");
                 if let Some(&line) = usize::try_from(count)
                     .ok()
                     .and_then(|i| SEAL_COUNTDOWN.get(i))
@@ -368,7 +378,7 @@ impl HarnakUndergroundRuins {
                 } else if count <= 9 {
                     timer(ctx, "seal_say", 1000, npc);
                 }
-                ctx.set_instance_param(world, "timerCount", count);
+                ctx.set_npc_var_int_of(npc, "timerCount", count + 1);
             }
             "spawn_hermuncus" => {
                 ctx.spawn_instance_group(world, "hermuncus");
@@ -424,6 +434,12 @@ impl QuestScript for HarnakUndergroundRuins {
 
     fn on_talk(&self, _ctx: &mut QuestCtx) -> Option<String> {
         None
+    }
+
+    /// J, fixed: Java registers the first talk without answering it, so the
+    /// seal's release page never shows.
+    fn on_first_talk(&self, ctx: &mut QuestCtx) -> Option<String> {
+        (ctx.npc_id == SEAL_CONTROL_DEVICE).then(|| "33548.html".to_string())
     }
 
     fn on_event(&self, ctx: &mut QuestCtx, event: &str) -> Option<String> {

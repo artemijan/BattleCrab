@@ -111,7 +111,6 @@ need an audit first. V items come first in each group.
 - [ ] **V** SummonClick on another player's summon: Java's FOLLOW not ported (no player follow intention) — round10-item-click-handlers §4.4
 - [ ] **V** NpcClick talk: the NPC's onRandomAnimation on talk not done (Folk carry no NpcAi throttle) — round10-item-click-handlers §5.2
 - [ ] **M** Passive-stance sidestep (SummonAI.avoidAttack): the port moves at once, not on Java's next 100 ms tick, and an evaded blow does not trigger it — 2026-12-22-round2 §Status (Pets 2.9)
-- [ ] **M** Not compared: the Trandon, Monk of Chaos, Healer Trainer and Alchemist Manager scripts beyond the list openers — 2026-12-22-round2 §Skill learning, Not covered
 - [ ] **M** Not compared line by line: unsummon on a subclass change (Player.setActiveClass) — 2026-12-22-round2 §Pets, Not reached
 - [ ] **M** Being attacked should make an NPC think at once (Java onIntentionAttack after the first blow); the port waits for the next 1 s think — round7-monster-ai §4.4
 - [ ] **M** NPC isInCombat (attack stance) not modelled; the ATTACK intention stands in (RandomAnimation, minion onAssist) — round7-monster-ai §5.2
