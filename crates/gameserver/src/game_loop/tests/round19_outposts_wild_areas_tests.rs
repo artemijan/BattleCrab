@@ -152,7 +152,11 @@ fn the_tyrannosaurus_finishes_its_hunt() {
     stand(&mut world, PLAYER, (SPOT.0 + 5000, SPOT.1, SPOT.2));
     let trex = npc_here(&mut world, 22215);
     let prey = npc_here(&mut world, 22200);
-    crate::game_loop::combat::target::set_ref(&mut world, trex, Some(prey));
+    // A fresh spawn has no `TargetRef` yet (`set_ref` only rewrites one).
+    world.objects.add_components(
+        &trex,
+        crate::model::components::combat::TargetRef(Some(prey)),
+    );
     quests::notify_spell_finished(&mut world, trex, 22215, 6172, prey);
     assert!(is_dead(&world, prey), "the prey falls");
     assert!(!has_buff(&world, trex, 5225));

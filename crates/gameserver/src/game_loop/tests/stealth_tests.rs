@@ -129,6 +129,9 @@ fn a_fake_dead_player_is_ignored_even_by_a_raid_boss() {
 #[test]
 fn feigning_death_stops_a_grudge_already_held() {
     let (mut world, _db, _l) = stealth_world();
+    // The mob's idle rolls (random walk, return home) could drop the entry
+    // now and then; seeded so the run is the same every time.
+    *world.rng.borrow_mut() = rand::SeedableRng::seed_from_u64(7);
     let _out = ingame_caster(&mut world, CID, PLAYER, 0, 0);
     add_test_npc(&mut world, MOB_OID, MOB_ID, "Monster", 20, 300, 0, 0);
     add_hate(&mut world, MOB_OID, PLAYER, 100.0, 100.0);

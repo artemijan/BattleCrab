@@ -876,11 +876,12 @@ fn trex_berserk_locks_the_ladder() {
 fn ancient_egg_wakes_the_jungle() {
     let (mut world, _db, _l) = combat_test_world();
     const EGG: i32 = 18344;
+    // `forEachVisibleObjectInRange(npc, Attackable.class, 500)`: the
+    // raptors must be monsters by template, not only by the spawn's label.
     for id in [EGG, 22198] {
-        world
-            .data
-            .npc_data
-            .insert_for_test(crate::data::npc_data::default_template(id));
+        let mut t = crate::data::npc_data::default_template(id);
+        t.type_name = "Monster".into();
+        world.data.npc_data.insert_for_test(t);
     }
     add_test_npc(&mut world, NPC_OID + 700, EGG, "Monster", 40, 100, 0, 0);
     add_test_npc(&mut world, NPC_OID + 701, 22198, "Monster", 40, 300, 0, 0);
