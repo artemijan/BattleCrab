@@ -617,6 +617,10 @@ pub(crate) fn update_region(world: &mut World, object_id: i32) {
     let Some(pos) = maybe_position(world, object_id) else {
         return;
     };
+    if !crate::world::on_region_grid(pos.x, pos.y) {
+        dispose_out_of_bounds(world, object_id);
+        return;
+    }
     let new = region_of(pos.x, pos.y, pos.z);
     // Moves the `RegionCell` and `World.player_regions` together; `None` means
     // the cell did not change, which is this function's early-out.
@@ -907,11 +911,73 @@ pub(crate) fn on_leave_world(world: &mut World, object_id: i32) {
     }
 }
 
+/// Java `World.disposeOutOfBoundsObject`, which `getRegion` runs when the
+/// position falls off the region grid (`world::on_region_grid`):
+/// - a player is stopped back at its last server position
+///   (`stopMove(getLastServerPosition())`);
+/// - a summon is unsummoned;
+/// - any other NPC is deleted (`deleteMe`), with Java's two log lines.
+///
+/// The object keeps its old region cell until then, so the removals broadcast
+/// to the players who could see it.
+///
+/// J, fixed: when the last server position is itself off the grid, Java's
+/// `stopMove` lands in `getRegion` again and recurses until the stack
+/// overflows. The port stops the player where it is.
+pub(crate) fn dispose_out_of_bounds(world: &mut World, object_id: i32) {
+    if let Some(last) = world
+        .objects
+        .get_component::<crate::model::Player>(&object_id)
+        .map(|p| p.last_server_position)
+    {
+        let back = crate::world::on_region_grid(last.0, last.1).then_some(last);
+        crate::game_loop::space::position::stop_move_at(world, object_id, back);
+        return;
+    }
+    if world
+        .objects
+        .has_component::<crate::model::components::summons::ServitorOf>(&object_id)
+    {
+        crate::game_loop::servitor::unsummon(world, object_id);
+        return;
+    }
+    let Some(pos) = maybe_position(world, object_id) else {
+        return;
+    };
+    if let Some(npc) = world
+        .objects
+        .get_component::<crate::model::npc::Npc>(&object_id)
+    {
+        let name = world
+            .data
+            .npc_data
+            .get(npc.npc_id)
+            .map_or("", |t| t.name.as_str());
+        tracing::warn!(
+            "Deleting npc {name} NPCID[{}] from invalid location X:{} Y:{} Z:{}",
+            npc.npc_id,
+            pos.x,
+            pos.y,
+            pos.z
+        );
+        // Java adds the spawn's heading, which the port does not keep.
+        let (sx, sy, sz) = npc.spawn_loc;
+        tracing::warn!("Spawn location X:{sx} Y:{sy} Z:{sz}");
+    }
+    crate::game_loop::npc::delete_me(world, object_id);
+}
+
 /// Java `updateWorldRegion`/`switchRegion` for a *moving NPC* (G9): re-derive
 /// its region cell, re-index `World.npc_regions`, and send `NpcInfo` /
 /// `DeleteObject` deltas to players whose 3×3 adjacency changed (dropping
 /// dangling targets, as the player-side path does).
 pub(crate) fn update_npc_region(world: &mut World, npc_object_id: i32) {
+    if let Some(pos) = maybe_position(world, npc_object_id)
+        && !crate::world::on_region_grid(pos.x, pos.y)
+    {
+        dispose_out_of_bounds(world, npc_object_id);
+        return;
+    }
     let Some((new, old)) = world
         .objects
         .get_many_mut::<(&Position, &mut RegionCell)>(&npc_object_id)

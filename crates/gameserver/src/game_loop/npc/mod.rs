@@ -580,6 +580,9 @@ fn spawn_npc_entity(
             z = geo_z;
         }
     }
+    // `npc.spawnMe(newlocx, newlocy, newlocz)`: a point past a map edge is
+    // pulled back inside, after the geodata snap.
+    let (x, y) = crate::world::pull_inside_world(x, y);
     let heading = if heading < 0 {
         rnd::get(RANDOM_HEADING_BOUND)
     } else {
@@ -1605,6 +1608,9 @@ pub(crate) fn relocate_npc(world: &mut World, npc_oid: i32, x: i32, y: i32, z: i
     } else {
         crate::game_loop::space::position::maybe_position(world, npc_oid).map_or(0, |p| p.heading)
     };
+    // `onTeleported` → `spawnMe(getX(), getY(), getZ())`: a point past a map
+    // edge is pulled back inside (the geodata z was read at the asked point).
+    let (x, y) = crate::world::pull_inside_world(x, y);
     let new_region = region_of(x, y, z);
     // `stopMove(null)`, or it would walk on from where it was.
     crate::game_loop::space::position::stop_movement(world, npc_oid);

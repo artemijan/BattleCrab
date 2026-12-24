@@ -1268,6 +1268,10 @@ fn handle_buff_expire_inner(
     // granted skills before the generic removal, and defer the extra self
     // packets (AVE + SkillList) to piggyback on the `broadcast_user_info` call
     // a few lines down rather than sending a second `UserInfo`.
+    // `recalculateStats(true)`'s copy of the old maps, for the
+    // `broadcastModifiedStats` diff below.
+    let stats_before =
+        crate::game_loop::character::player_info::stat_snapshot(world, player_object_id);
     let skill_level = Some(expiring_level);
     let is_transform = expiring_has(world, is_transform_effect);
     if is_transform {
@@ -1378,9 +1382,18 @@ fn handle_buff_expire_inner(
     if !reenable.is_empty() {
         crate::game_loop::skills::cast::enable_known_skills(world, player_object_id, &reenable);
     }
-    // Removing the buff reverted its stat contribution — rebroadcast so the
-    // client (and nearby players, for speed) see the stats return to normal.
-    crate::game_loop::character::player_info::broadcast_user_info(world, player_object_id);
+    // `updateEffectList` → `recalculateStats(true)` →
+    // `broadcastModifiedStats`: the blocks of the stats the removal moved back.
+    // A transformation's `onUntransform` ends in a full `broadcastUserInfo()`.
+    if is_transform {
+        crate::game_loop::character::player_info::broadcast_user_info(world, player_object_id);
+    } else {
+        crate::game_loop::character::player_info::broadcast_modified_stats(
+            world,
+            player_object_id,
+            stats_before,
+        );
+    }
     if is_transform {
         crate::game_loop::admin::transforms::refresh_transform_visuals(world, player_object_id);
     }

@@ -742,7 +742,7 @@ pub(crate) fn apply_henna_change(world: &mut World, client_id: u32, oid: i32) {
     // `HennaInfo` first, then `broadcastUserInfo`, as `addHenna`/`removeHenna`
     // send them.
     send_henna_info(world, client_id, oid);
-    super::player_info::send_user_info_of(
+    super::player_info::broadcast_user_info_of(
         world,
         oid,
         &[

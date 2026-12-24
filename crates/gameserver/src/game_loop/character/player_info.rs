@@ -249,24 +249,154 @@ pub(crate) fn broadcast_user_info_of(world: &mut World, object_id: i32, types: &
     schedule_char_info(world, object_id);
 }
 
-/// `sendPacket(new UserInfo(player, false))` + `addComponentType(types)`:
-/// the masked `UserInfo` to self alone.
-pub(crate) fn send_user_info_of(world: &World, object_id: i32, types: &[UserInfoType]) {
-    let Some(v) = crate::model::PlayerView::of_world(world, object_id) else {
+/// A player's stat modifier maps (Java `CreatureStat._statsAdd` /
+/// `_statsMul`) copied before a stat change, for
+/// [`broadcast_modified_stats`] to diff against.
+pub(crate) struct StatSnapshot {
+    add: std::collections::HashMap<crate::model::stats::Stat, f64>,
+    mul: std::collections::HashMap<crate::model::stats::Stat, f64>,
+}
+
+/// `recalculateStats(true)`'s "Copy old data before wiping it out": the
+/// player's modifier maps now. `None` for anything that is not a player.
+pub(crate) fn stat_snapshot(world: &World, object_id: i32) -> Option<StatSnapshot> {
+    if !world.objects.has_component::<Player>(&object_id) {
+        return None;
+    }
+    let mods = world
+        .objects
+        .get_component::<crate::model::components::stats::StatModifiers>(&object_id)?;
+    Some(StatSnapshot {
+        add: mods.add.clone(),
+        mul: mods.mul.clone(),
+    })
+}
+
+/// The `UserInfo` blocks `broadcastModifiedStats` adds for one changed stat.
+/// The weight stats add none; they refresh the overload instead.
+fn modified_stat_blocks(stat: crate::model::stats::Stat) -> &'static [UserInfoType] {
+    use crate::model::stats::Stat;
+    match stat {
+        Stat::RunSpeed | Stat::WalkSpeed | Stat::SwimRunSpeed | Stat::SwimWalkSpeed => {
+            &[UserInfoType::Multiplier]
+        }
+        Stat::PhysicalAttackSpeed => &[UserInfoType::Multiplier, UserInfoType::Stats],
+        Stat::PhysicalAttack
+        | Stat::PhysicalDefence
+        | Stat::EvasionRate
+        | Stat::AccuracyCombat
+        | Stat::CriticalRate
+        | Stat::MagicCriticalRate
+        | Stat::MagicEvasionRate
+        | Stat::AccuracyMagic
+        | Stat::MagicalAttack
+        | Stat::MagicAttackSpeed
+        | Stat::MagicalDefence => &[UserInfoType::Stats],
+        Stat::MaxCp | Stat::MaxHp | Stat::MaxMp => &[UserInfoType::MaxHpCpMp],
+        Stat::StatStr
+        | Stat::StatCon
+        | Stat::StatDex
+        | Stat::StatInt
+        | Stat::StatWit
+        | Stat::StatMen => &[UserInfoType::BaseStats],
+        Stat::FireRes
+        | Stat::WaterRes
+        | Stat::WindRes
+        | Stat::EarthRes
+        | Stat::HolyRes
+        | Stat::DarkRes => &[UserInfoType::Elementals],
+        Stat::FirePower
+        | Stat::WaterPower
+        | Stat::WindPower
+        | Stat::EarthPower
+        | Stat::HolyPower
+        | Stat::DarkPower => &[UserInfoType::AtkElemental],
+        _ => &[],
+    }
+}
+
+/// Whether `stat` moves the weight (`updateWeight` in `broadcastModifiedStats`):
+/// a base stat (CON carries the load) or a weight stat.
+fn modified_stat_moves_weight(stat: crate::model::stats::Stat) -> bool {
+    use crate::model::stats::Stat;
+    matches!(
+        stat,
+        Stat::StatStr
+            | Stat::StatCon
+            | Stat::StatDex
+            | Stat::StatInt
+            | Stat::StatWit
+            | Stat::StatMen
+            | Stat::WeightLimit
+            | Stat::WeightPenalty
+    )
+}
+
+/// Java `Creature.broadcastModifiedStats(changed)` for a player, `changed`
+/// being the stats whose add or mul moved since `before`
+/// (`CreatureStat.recalculateStats`' diff of the old and new maps):
+/// - nothing changed, nothing is sent;
+/// - otherwise `UserInfo` with SLOTS + ENCHANTLEVEL and each changed stat's
+///   blocks, the overload refreshed when a base or weight stat moved, the
+///   expertise penalty refreshed, and the coalesced `CharInfo` to onlookers
+///   (through [`broadcast_user_info_of`], which also covers the
+///   `ABILITY_CHANGE` servitor refresh).
+///
+/// J, fixed: Java's diff also counts every stat whose old add **or** old mul
+/// was at its reset value (`addsValue.equals(reset) || mulsValue.equals(reset)
+/// || …`), which is nearly every stat, so its mask is close to full and its
+/// empty-set early-out never fires. The port counts a stat whose add or mul
+/// actually changed.
+///
+/// The `isMoving() && getMoveSpeed() <= 0` stop runs in the port's stat
+/// recompute (`recalculate_player_stats`), ahead of this.
+pub(crate) fn broadcast_modified_stats(
+    world: &mut World,
+    object_id: i32,
+    before: Option<StatSnapshot>,
+) {
+    let Some(before) = before else {
         return;
     };
-    let relation = calculate_relation(world, v.p);
-    send_to_player(
-        world,
-        object_id,
-        crate::network::user_info::user_info_of(
-            &v,
-            &world.data,
-            &world.cfg.character,
-            relation,
-            types,
-        ),
-    );
+    let Some(mods) = world
+        .objects
+        .get_component::<crate::model::components::stats::StatModifiers>(&object_id)
+    else {
+        return;
+    };
+    let mut types = vec![UserInfoType::Slots, UserInfoType::EnchantLevel];
+    let mut any_changed = false;
+    let mut update_weight = false;
+    let mut mark = |stat: crate::model::stats::Stat| {
+        any_changed = true;
+        update_weight |= modified_stat_moves_weight(stat);
+        for &t in modified_stat_blocks(stat) {
+            if !types.contains(&t) {
+                types.push(t);
+            }
+        }
+    };
+    let pairs = [(&before.add, &mods.add, 0.0), (&before.mul, &mods.mul, 1.0)];
+    for (old, new, reset) in pairs {
+        for (&stat, &value) in new {
+            if old.get(&stat).copied().unwrap_or(reset) != value {
+                mark(stat);
+            }
+        }
+        for (&stat, &value) in old {
+            if !new.contains_key(&stat) && value != reset {
+                mark(stat);
+            }
+        }
+    }
+    if !any_changed {
+        return;
+    }
+    if update_weight {
+        crate::game_loop::stats::weight::refresh_weight_penalty(world, object_id);
+    }
+    crate::game_loop::skills::expertise::refresh_expertise_penalty(world, object_id);
+    broadcast_user_info_of(world, object_id, &types);
 }
 
 /// `Player.broadcastCharInfo`.

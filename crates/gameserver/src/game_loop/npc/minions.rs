@@ -419,6 +419,9 @@ fn revive_minion(world: &mut World, master_oid: i32, minion_oid: i32) -> bool {
     let Some((x, y, z)) = minion_spot(world, master_oid) else {
         return false;
     };
+    // `minion.spawnMe(newX, newY, master.getZ())` pulls a point past a map
+    // edge back inside.
+    let (x, y) = crate::world::pull_inside_world(x, y);
     let Some(npc_id) = npc_id_of(world, minion_oid) else {
         return false;
     };

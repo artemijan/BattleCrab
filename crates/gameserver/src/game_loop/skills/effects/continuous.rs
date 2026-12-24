@@ -617,6 +617,9 @@ pub(crate) fn apply_continuous_effects(
     // scheduleEffects` → `scheduleAtFixedRate`). The recurring `DamOverTimeTick`
     // self-terminates once this buff's `BuffExpire` removes it or the target
     // dies; done here so it covers both NPC and player targets.
+    // `recalculateStats(true)`'s copy of the old maps, for the
+    // `broadcastModifiedStats` diff below (players only).
+    let stats_before = crate::game_loop::character::player_info::stat_snapshot(world, target_oid);
     let chain = super::damage::new_tick_chain(world, target_oid, skill.id, caster_oid);
     schedule_dam_over_time(world, caster_oid, target_oid, skill, chain);
     super::schedule_get_momentum(world, target_oid, skill, chain);
@@ -805,11 +808,26 @@ pub(crate) fn apply_continuous_effects(
             super::vitals::max_vital_heal(world, target_oid, skill);
         }
         super::control::start_effects(world, caster_oid, target_oid, skill);
-        // A stat buff changed pAtk/pDef/speed/…; Java's `recalculateStats(true)`
-        // follows with `broadcastUserInfo()`. Without this the client shows the
-        // buff icon but never the changed stats or movement speed (and other
-        // players never see the speed change).
-        crate::game_loop::character::player_info::broadcast_user_info(world, target_oid);
+        // `updateEffectList` → `recalculateStats(true)` →
+        // `broadcastModifiedStats`: the blocks of the stats the buff moved, and
+        // `CharInfo` to onlookers. A transformation is the exception: its
+        // `onTransform` ends in a full `broadcastUserInfo()`, which carries the
+        // new display id and the template's speeds.
+        let transforms = skill.effects.iter().any(|e| {
+            matches!(
+                e,
+                SkillEffect::Transform { .. } | SkillEffect::ChangeBody { .. }
+            )
+        });
+        if transforms {
+            crate::game_loop::character::player_info::broadcast_user_info(world, target_oid);
+        } else {
+            crate::game_loop::character::player_info::broadcast_modified_stats(
+                world,
+                target_oid,
+                stats_before,
+            );
+        }
         // Java pushes the visual set only from `startAbnormalVisualEffect` /
         // `stopAbnormalVisualEffect`, i.e. only when the set actually changed —
         // not on every buff. A skill with no `<abnormalVisualEffect>` can't have
@@ -823,12 +841,7 @@ pub(crate) fn apply_continuous_effects(
         // a refreshed `SkillList` for the transform's granted skills to show up
         // — the two extras `admin::transforms::apply_transform`'s broadcast
         // sends on top of `broadcast_user_info`.
-        if skill.effects.iter().any(|e| {
-            matches!(
-                e,
-                SkillEffect::Transform { .. } | SkillEffect::ChangeBody { .. }
-            )
-        }) {
+        if transforms {
             crate::game_loop::admin::transforms::refresh_transform_visuals(world, target_oid);
         }
         crate::game_loop::skills::limits::on_landed(world, target_oid, skill);
