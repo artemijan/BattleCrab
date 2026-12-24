@@ -252,20 +252,8 @@ pub(crate) fn steal_abnormal(
             // `new BuffInfo(effected, effector, …)` — "Invert effected and
             // effector": the stolen copy's effector is the victim. Applied
             // as a self-cast above (Java adds it past every landing check),
-            // then re-stamped.
-            if let Some(b) = world
-                .objects
-                .get_component_mut::<crate::model::components::skills::Buffs>(&caster_oid)
-                && let Some(entry) = b.0.iter_mut().find(|x| x.skill_id == skill_id)
-            {
-                entry.effector_oid = target_oid;
-            }
-            if let Some(c) = world
-                .objects
-                .get_component_mut::<crate::model::skill::active_buff::BuffCasters>(&caster_oid)
-            {
-                c.0.insert(skill_id, target_oid);
-            }
+            // then re-stamped — entry, tick chain and finish task.
+            super::damage::restamp_effector(world, caster_oid, skill_id, caster_oid, target_oid);
             super::vitals::max_vital_heal(world, caster_oid, &stolen);
         }
     }
@@ -290,7 +278,7 @@ pub(super) fn abnormal_time_change(
 ) {
     use crate::model::components::skills::Buffs;
     let now = world.tick;
-    let picked: Vec<i32> = world
+    let picked: Vec<(i32, i32)> = world
         .objects
         .get_component::<Buffs>(&target_oid)
         .map(|b| {
@@ -306,15 +294,18 @@ pub(super) fn abnormal_time_change(
                             s.can_be_dispelled && (!debuff || s.is_debuff || !slots.is_empty())
                         })
                 })
-                .map(|b| b.skill_id)
+                .map(|b| (b.skill_id, b.effector_oid))
                 .collect()
         })
         .unwrap_or_default();
-    for skill_id in picked {
+    for (skill_id, effector_oid) in picked {
         let Some(expires_at_tick) = world
             .objects
             .get_component_mut::<Buffs>(&target_oid)
-            .and_then(|b| b.0.iter_mut().find(|b| b.skill_id == skill_id))
+            .and_then(|b| {
+                b.0.iter_mut()
+                    .find(|b| b.skill_id == skill_id && b.effector_oid == effector_oid)
+            })
             .map(|b| {
                 // `getTime()`: whole seconds left.
                 let left = (b.expires_at_tick.saturating_sub(now) / 10) as i32;
@@ -330,6 +321,7 @@ pub(super) fn abnormal_time_change(
             crate::scheduler::ScheduledTask::BuffExpire {
                 player_object_id: target_oid,
                 skill_id,
+                effector_oid,
             },
         );
     }

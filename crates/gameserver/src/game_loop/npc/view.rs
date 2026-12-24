@@ -77,7 +77,7 @@ pub(crate) fn send_npc_view(world: &World, client_id: u32, npc_object_id: i32) {
         ),
     );
     set("%respawn%", &respawn_text(npc));
-    set("%atktype%", &attack_type_name(world, t));
+    set("%atktype%", &attack_type_name(t));
     set("%atkrange%", &stats.atk_range.to_string());
     set("%patk%", &(stats.p_atk as i64).to_string());
     set("%pdef%", &(stats.p_def as i64).to_string());
@@ -480,8 +480,8 @@ fn format_chance(value: f64) -> String {
 
 /// `Creature.getAttackType`, formatted like Java
 /// `CommonUtil.capitalizeFirst(name.toLowerCase())`.
-pub(in crate::game_loop) fn attack_type_name(world: &World, t: &NpcTemplate) -> String {
-    let wt = crate::game_loop::combat::ranged::npc_attack_type(world, t);
+pub(in crate::game_loop) fn attack_type_name(t: &NpcTemplate) -> String {
+    let wt = t.attack_type();
     capitalize_first(&format!("{wt:?}").to_ascii_lowercase())
 }
 

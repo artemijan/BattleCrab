@@ -56,9 +56,13 @@ pub struct ActiveBuff {
     /// (`BlockAbnormalSlot`). Empty for almost every buff; stamped at creation
     /// and folded on read, the same way `effect_flags` is.
     pub blocked_abnormals: Vec<String>,
-    /// Java `BuffInfo.getEffectorObjectId()` — who landed it, 0 when unknown
-    /// (a buff restored from the database). The subordination rule of
-    /// `EffectList.addActive` compares it.
+    /// Java `BuffInfo.getEffectorObjectId()` — who landed it, 0 for an entry
+    /// with no caster (the passive pumps, augment options). The subordination
+    /// rule of `EffectList.addActive` compares it, and with the skill id it
+    /// is the entry's key: two casters' copies of one subordinate abnormal
+    /// are two entries, each with its own `BuffExpire` and tick chain. The
+    /// on-exit effects that act in the caster's name read it
+    /// (`ResurrectionSpecial`, a stunned summon's strike-back).
     pub effector_oid: i32,
     /// Java `BuffInfo.isInUse()`. A buff an herb (`abnormalInstant`) or an
     /// `irreplaceableBuff` overrode stays on the list hidden: its timer runs,
@@ -78,15 +82,6 @@ pub struct ActiveBuff {
     pub aura: bool,
     pub effects: Vec<StatModifierEffect>,
 }
-
-/// Java `BuffInfo._effector`, kept beside the buff list rather than on
-/// [`ActiveBuff`]: skill id → the object id of whoever landed that buff on
-/// this creature. Written where the buff lands (`apply_continuous`), read by
-/// the on-exit effects that act in the caster's name — `ResurrectionSpecial`
-/// proposes the revive as the caster. An entry may outlive its buff; the next
-/// cast of the same skill overwrites it.
-#[derive(bevy_ecs::component::Component, Debug, Clone, Default)]
-pub struct BuffCasters(pub std::collections::HashMap<i32, i32>);
 
 impl ActiveBuff {
     /// Java `Skill.isHealingPotionSkill()`: an `HP_RECOVER` abnormal. Its icon

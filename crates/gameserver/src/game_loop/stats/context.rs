@@ -73,6 +73,23 @@ impl StatCtx<'_> {
             self.speeds,
             self.combat,
             skill_id,
+            None,
+        );
+    }
+
+    /// Take off the one `BuffInfo` of `skill_id` that `effector` landed
+    /// (another caster's copy of the same skill stays).
+    pub(crate) fn remove_of(&mut self, skill_id: i32, effector: i32) {
+        self.player.remove_buff(
+            self.data,
+            self.base,
+            self.mods,
+            self.inventory,
+            self.buffs,
+            self.speeds,
+            self.combat,
+            skill_id,
+            Some(effector),
         );
     }
 }

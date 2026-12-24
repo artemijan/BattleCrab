@@ -19,8 +19,9 @@ use super::stats::Stat;
 /// `<attack>` base. The NPC counterpart of the player's `conditioned_passive_buffs`.
 ///
 /// Weapon-conditioned effects (4415 "One-handed Sword" mastery, …) evaluate
-/// against the template's `<equipment>` right hand — the NPC counterpart of
-/// the player's paperdoll check. Armor-conditioned ones stay skipped: an NPC
+/// against the template's `<attack type>` — Java's `ConditionUsingItemType`
+/// reads `getAttackType()` for a non-player, and an NPC's active weapon is
+/// always null, so its `<equipment>` right hand is never asked. Armor-conditioned ones stay skipped: an NPC
 /// wears no armor pieces, and Java's `<using kind="Heavy">` evaluates false
 /// there too.
 fn npc_passive_mods(data: &GameData, t: &crate::data::npc_data::NpcTemplate) -> StatModifiers {
@@ -37,10 +38,11 @@ fn npc_passive_mods(data: &GameData, t: &crate::data::npc_data::NpcTemplate) -> 
         for effect in &skill.effects {
             if let SkillEffect::StatModifier(m) = effect
                 && m.armor_condition == 0
+                // `ConditionUsingItemType` for a non-player:
+                // `_mask & effector.getAttackType().mask()` — the
+                // template's base type, never the weapon it holds.
                 && (m.weapon_condition == 0
-                    || (t.rhand != 0
-                        && m.weapon_condition & data.item_data.weapon_type(t.rhand).mask_bit()
-                            != 0))
+                    || m.weapon_condition & t.attack_type().mask_bit() != 0)
             {
                 apply_modifier(&mut mods, m);
             }

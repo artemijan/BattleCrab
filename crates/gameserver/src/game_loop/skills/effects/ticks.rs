@@ -3,12 +3,10 @@ use super::apply_skill_damage;
 use super::apply_skill_effects;
 use super::broadcast_target_buffs;
 use super::broadcast_vitals;
-use super::buff_level;
 use super::buffs_snapshot;
 use super::dot_interval_ticks;
 use super::dot_tick_damage;
 use super::fear_action;
-use super::maybe_buff_level;
 use super::recompute_max_vitals;
 use super::recompute_npc_buffed_stats;
 use super::refresh_abnormal_visuals;
@@ -18,7 +16,6 @@ use super::remove_skill_rates;
 use super::set_collision_grown;
 use super::stop_bot_report_punishment;
 use super::stop_fake_death;
-use crate::game_loop::abnormal::has_buff;
 use crate::game_loop::moderation::bot_report;
 use crate::game_loop::{helpers, skills};
 
@@ -51,12 +48,11 @@ pub(crate) fn handle_dam_over_time_tick(
     chain: u64,
 ) {
     // Buff gone (expired / removed / dispelled), or landed again since this
-    // chain was armed → end the tick chain.
-    if !has_buff(world, target_oid, skill_id)
-        || !super::damage::tick_chain_live(world, target_oid, skill_id, chain)
-    {
+    // chain was armed → end the tick chain. The chain names its `BuffInfo`:
+    // another caster's copy of the same poison ticks on a chain of its own.
+    let Some(effector) = super::damage::tick_chain_owner(world, target_oid, skill_id, chain) else {
         return;
-    }
+    };
     // Dead target → stop (Java `onActionTime`: `isDead()` bails).
     if helpers::is_dead(world, target_oid) {
         return;
@@ -69,7 +65,10 @@ pub(crate) fn handle_dam_over_time_tick(
     let in_use = world
         .objects
         .get_component::<Buffs>(&target_oid)
-        .and_then(|b| b.0.iter().find(|x| x.skill_id == skill_id))
+        .and_then(|b| {
+            b.0.iter()
+                .find(|x| x.skill_id == skill_id && x.effector_oid == effector)
+        })
         .is_none_or(|b| b.in_use);
     if !in_use {
         super::schedule_dam_over_time(world, caster_oid, target_oid, &skill, chain);
@@ -90,7 +89,10 @@ pub(crate) fn handle_dam_over_time_tick(
     let item_potion = world
         .objects
         .get_component::<Buffs>(&target_oid)
-        .and_then(|b| b.0.iter().find(|x| x.skill_id == skill_id))
+        .and_then(|b| {
+            b.0.iter()
+                .find(|x| x.skill_id == skill_id && x.effector_oid == effector)
+        })
         .is_some_and(|b| b.item_potion);
     for effect in &skill.effects {
         match effect {
@@ -472,7 +474,13 @@ pub(crate) fn handle_dam_over_time_tick(
     if deactivate_toggle {
         // Java's `false` return cancels a toggle's effect outright; the tick
         // chain then ends with the buff.
-        handle_buff_expire(world, target_oid, skill_id);
+        handle_buff_finish_of(
+            world,
+            target_oid,
+            skill_id,
+            Some(effector),
+            FinishType::Removed,
+        );
         return;
     }
     if interval > 0 {
@@ -520,9 +528,7 @@ pub(crate) fn handle_get_momentum_tick(
     skill_level: i32,
     chain: u64,
 ) {
-    if !has_buff(world, target_oid, skill_id)
-        || !super::damage::tick_chain_live(world, target_oid, skill_id, chain)
-    {
+    if !super::damage::tick_chain_live(world, target_oid, skill_id, chain) {
         return;
     }
     let Some(skill) = skills::skill_by_id(world, skill_id, skill_level) else {
@@ -551,12 +557,20 @@ pub(crate) fn expire_buffs_where(
     object_id: i32,
     matches: impl Fn(&World, &ActiveBuff) -> bool,
 ) -> usize {
-    let skill_ids: Vec<i32> = buffs_snapshot(world, object_id, |buff| {
-        matches(world, buff).then_some(buff.skill_id)
+    // Each picked `BuffInfo` by its key, so the copy the predicate chose is
+    // the one that goes — not another caster's copy of the same skill.
+    let keys: Vec<(i32, i32)> = buffs_snapshot(world, object_id, |buff| {
+        matches(world, buff).then_some((buff.skill_id, buff.effector_oid))
     });
-    let count = skill_ids.len();
-    for skill_id in skill_ids {
-        handle_buff_expire(world, object_id, skill_id);
+    let count = keys.len();
+    for (skill_id, effector) in keys {
+        handle_buff_finish_of(
+            world,
+            object_id,
+            skill_id,
+            Some(effector),
+            FinishType::Removed,
+        );
     }
     count
 }
@@ -605,10 +619,12 @@ pub(crate) enum FinishType {
 }
 
 /// One buff row as the `BuffInfo` messages need it: skill id and level,
-/// `isInUse()`, `isDisplayedForEffected()`, and the enchant sub-level the
-/// skill name carries. Passive stand-ins are left out — Java keeps passives
-/// off the active list, so they never message.
-pub(crate) type BuffMessageRow = (i32, i32, bool, bool, i32);
+/// `isInUse()`, `isDisplayedForEffected()`, the enchant sub-level the skill
+/// name carries, and the effector — with the skill id, the key of the
+/// `BuffInfo` (two casters' copies of one skill are two rows). Passive
+/// stand-ins are left out — Java keeps passives off the active list, so they
+/// never message.
+pub(crate) type BuffMessageRow = (i32, i32, bool, bool, i32, i32);
 
 pub(crate) fn buff_message_rows(world: &World, object_id: i32) -> Vec<BuffMessageRow> {
     buffs_snapshot(world, object_id, |b| {
@@ -618,6 +634,7 @@ pub(crate) fn buff_message_rows(world: &World, object_id: i32) -> Vec<BuffMessag
             b.in_use,
             b.displayed,
             b.sub_level,
+            b.effector_oid,
         ))
     })
 }
@@ -629,7 +646,7 @@ pub(crate) fn buff_message_rows(world: &World, object_id: i32) -> Vec<BuffMessag
 fn notify_buff_finished(
     world: &World,
     object_id: i32,
-    (skill_id, skill_level, _, displayed, sub_level): BuffMessageRow,
+    (skill_id, skill_level, _, displayed, sub_level, _): BuffMessageRow,
     finish: FinishType,
 ) {
     use crate::model::skill::target::OperateType;
@@ -665,7 +682,7 @@ fn notify_buff_finished(
 pub(crate) fn notify_buff_in_use(
     world: &World,
     object_id: i32,
-    (skill_id, skill_level, _, displayed, sub_level): BuffMessageRow,
+    (skill_id, skill_level, _, displayed, sub_level, effector): BuffMessageRow,
     in_use: bool,
 ) {
     use crate::model::skill::target::OperateType;
@@ -686,7 +703,10 @@ pub(crate) fn notify_buff_in_use(
         let hidden = world
             .objects
             .get_component::<crate::model::components::skills::Buffs>(&object_id)
-            .and_then(|b| b.0.iter().find(|b| b.skill_id == skill_id))
+            .and_then(|b| {
+                b.0.iter()
+                    .find(|b| b.skill_id == skill_id && b.effector_oid == effector)
+            })
             .is_some_and(|b| b.hide_start_message);
         if skill.is_aura() || !displayed || hidden {
             return;
@@ -703,23 +723,24 @@ pub(crate) fn notify_buff_in_use(
 /// The lines a change to the bearer's buff list owes them, measured against
 /// the rows read before it (`before`): each buff gone — replaced by stacking,
 /// dropped by a slot cap — reads as removed, each one hidden as removed too;
-/// then the buff that just `landed` (`Some((skill_id, announce))`) is felt,
-/// unless it landed hidden or `announce` is off (a buff restored at login,
-/// Java's `hideStartMessage`); then each buff brought back into use is felt.
-/// A re-cast of a buff already on removes the old copy first, as Java's
-/// stacking does.
+/// then the buff that just `landed` (`Some((skill_id, effector, announce))`)
+/// is felt, unless it landed hidden or `announce` is off (a buff restored at
+/// login, Java's `hideStartMessage`); then each buff brought back into use is
+/// felt. A re-cast of a buff already on removes the old copy first, as Java's
+/// stacking does. Rows match by `BuffInfo` key (skill id and effector): a
+/// second caster's copy of a poison landing beside the first removes nothing.
 pub(crate) fn notify_buff_list_change(
     world: &World,
     object_id: i32,
     before: &[BuffMessageRow],
-    landed: Option<(i32, bool)>,
+    landed: Option<(i32, i32, bool)>,
 ) {
     let after = buff_message_rows(world, object_id);
-    let now = |id: i32| after.iter().find(|r| r.0 == id).copied();
-    let landed_id = landed.map(|(id, _)| id);
+    let now = |row: &BuffMessageRow| after.iter().find(|r| r.0 == row.0 && r.5 == row.5).copied();
+    let landed_key = landed.map(|(id, effector, _)| (id, effector));
     for &row in before {
-        match now(row.0) {
-            Some(_) if landed_id == Some(row.0) => {
+        match now(&row) {
+            Some(_) if landed_key == Some((row.0, row.5)) => {
                 notify_buff_finished(world, object_id, row, FinishType::Removed);
             }
             None => notify_buff_finished(world, object_id, row, FinishType::Removed),
@@ -727,16 +748,16 @@ pub(crate) fn notify_buff_list_change(
             _ => {}
         }
     }
-    if let Some((id, true)) = landed
-        && let Some(r) = now(id)
+    if let Some((id, effector, true)) = landed
+        && let Some(r) = after.iter().find(|r| r.0 == id && r.5 == effector).copied()
         && r.2
     {
         notify_buff_in_use(world, object_id, r, true);
     }
     for &row in before {
         if !row.2
-            && landed_id != Some(row.0)
-            && let Some(r) = now(row.0)
+            && landed_key != Some((row.0, row.5))
+            && let Some(r) = now(&row)
             && r.2
         {
             notify_buff_in_use(world, object_id, r, true);
@@ -746,6 +767,7 @@ pub(crate) fn notify_buff_list_change(
 
 /// [`handle_buff_finish`] for a buff taken off (`SkillFinishType.REMOVED`) —
 /// what every removal but a natural expiry and the silent trigger ladders is.
+/// Java `stopSkillEffects(type, skillId)`: the first `BuffInfo` of the skill.
 pub(crate) fn handle_buff_expire(world: &mut World, player_object_id: i32, skill_id: i32) {
     handle_buff_finish(world, player_object_id, skill_id, FinishType::Removed);
 }
@@ -761,15 +783,42 @@ pub(crate) fn handle_buff_expire(world: &mut World, player_object_id: i32, skill
 /// that body has several early exits (the NPC path returns before the player
 /// broadcasts); hanging the end-effects off the wrapper means every removal
 /// route fires them exactly once, which is what Java's single call site does.
+///
+/// By skill id alone this is Java's `getBuffInfoBySkillId` — the first
+/// `BuffInfo` of the skill; [`handle_buff_finish_of`] names the caster's.
 pub(crate) fn handle_buff_finish(
     world: &mut World,
     player_object_id: i32,
     skill_id: i32,
     finish: FinishType,
 ) {
+    handle_buff_finish_of(world, player_object_id, skill_id, None, finish);
+}
+
+/// [`handle_buff_finish`] for one `BuffInfo`: the copy of `skill_id` that
+/// `effector` landed (`Some`), or the first of the skill (`None`). Two
+/// casters' copies of a subordinate abnormal are two `BuffInfo`s, and taking
+/// one off leaves the other.
+pub(crate) fn handle_buff_finish_of(
+    world: &mut World,
+    player_object_id: i32,
+    skill_id: i32,
+    effector: Option<i32>,
+    finish: FinishType,
+) {
     // Read before the removal — the buff has to still be there to know whether
     // this call is the one that actually took it off.
-    let was_active = has_buff(world, player_object_id, skill_id);
+    let Some(effector) = world
+        .objects
+        .get_component::<Buffs>(&player_object_id)
+        .and_then(|b| {
+            b.0.iter()
+                .find(|b| b.skill_id == skill_id && effector.is_none_or(|e| e == b.effector_oid))
+        })
+        .map(|b| b.effector_oid)
+    else {
+        return;
+    };
     let end_effects = world
         .data
         .skill_data
@@ -781,7 +830,7 @@ pub(crate) fn handle_buff_finish(
     let (finishing, others): (Vec<BuffMessageRow>, Vec<BuffMessageRow>) =
         buff_message_rows(world, player_object_id)
             .into_iter()
-            .partition(|r| r.0 == skill_id);
+            .partition(|r| r.0 == skill_id && r.5 == effector);
 
     // `RecoverVitalityInPeaceZone.onExit`'s `amount × 100` bonus. J, fixed:
     // Java's `EffectList.removeActive` drops the `BuffInfo` before `onExit`
@@ -789,11 +838,14 @@ pub(crate) fn handle_buff_finish(
     // carriers promise it ("When the buff expires, you also receive a fixed
     // boost regardless of zone", Noelle's Gift 16423), so the port pays it to
     // a player whose buff ran its course — not one dispelled or killed.
-    let expiry_vitality: f64 = if was_active && finish == FinishType::Normal {
+    let expiry_vitality: f64 = if finish == FinishType::Normal {
         world
             .objects
             .get_component::<crate::model::components::skills::Buffs>(&player_object_id)
-            .and_then(|b| b.0.iter().find(|b| b.skill_id == skill_id))
+            .and_then(|b| {
+                b.0.iter()
+                    .find(|b| b.skill_id == skill_id && b.effector_oid == effector)
+            })
             .and_then(|b| world.data.skill_data.get(skill_id, b.skill_level))
             .map_or(0.0, |s| {
                 s.effects
@@ -809,7 +861,7 @@ pub(crate) fn handle_buff_finish(
     } else {
         0.0
     };
-    handle_buff_expire_inner(world, player_object_id, skill_id);
+    handle_buff_expire_inner(world, player_object_id, skill_id, effector);
     if expiry_vitality != 0.0
         && world
             .objects
@@ -827,7 +879,7 @@ pub(crate) fn handle_buff_finish(
             true,
         );
     }
-    if was_active {
+    {
         crate::game_loop::skills::limits::on_removed(world, player_object_id, skill_id);
         if let Some(&row) = finishing.first() {
             notify_buff_finished(world, player_object_id, row, finish);
@@ -844,7 +896,7 @@ pub(crate) fn handle_buff_finish(
     // rigid and this fires skill 6091 for the paralysis its own description
     // promises. Applied after the removal, so a called skill that re-buffs the
     // same target cannot race it.
-    if was_active && !end_effects.is_empty() {
+    if !end_effects.is_empty() {
         let called = Skill {
             self_continuous: false,
             effects: end_effects,
@@ -854,19 +906,38 @@ pub(crate) fn handle_buff_finish(
     }
 }
 
-fn handle_buff_expire_inner(world: &mut World, player_object_id: i32, skill_id: i32) {
+fn handle_buff_expire_inner(
+    world: &mut World,
+    player_object_id: i32,
+    skill_id: i32,
+    effector: i32,
+) {
     // Forced/unconditional removal — also used by dispel/cure, which strip a
     // buff before its timer. The natural-timeout path gates on `expires_at_tick`
     // at the scheduler dispatch so a stale `BuffExpire` from a re-cast can't drop
-    // the refreshed buff early.
-    let still_active = has_buff(world, player_object_id, skill_id);
-    if !still_active {
+    // the refreshed buff early. Everything below reads the one `BuffInfo` going
+    // — `effector`'s copy of the skill — not another caster's copy.
+    let Some(expiring) = world
+        .objects
+        .get_component::<Buffs>(&player_object_id)
+        .and_then(|b| {
+            b.0.iter()
+                .find(|x| x.skill_id == skill_id && x.effector_oid == effector)
+        })
+        .map(|x| {
+            (
+                x.skill_level,
+                x.effect_flags,
+                !x.abnormal_visuals.is_empty(),
+            )
+        })
+    else {
         return;
-    }
+    };
+    let (expiring_level, expiring_flags, had_visuals) = expiring;
     // `Grow.onExit` — put the normal collision cylinder back. Runs on every
     // removal path (timeout, dispel, death), which is what Java's `onExit`
     // does too: the swell must not outlive the buff that caused it.
-    let expiring_level = buff_level(world, player_object_id, skill_id);
     if world
         .data
         .skill_data
@@ -919,7 +990,7 @@ fn handle_buff_expire_inner(world: &mut World, player_object_id: i32, skill_id: 
     }
     // `BlockActions.onExit`, the summon branch (the player one is below).
     if expiring_has(world, |e| matches!(e, SkillEffect::BlockActions { .. })) {
-        super::control::block_actions_summon_exit(world, player_object_id, skill_id);
+        super::control::block_actions_summon_exit(world, player_object_id, effector);
     }
 
     // `ResurrectionSpecial.onExit` — the auto-resurrect. The buff does nothing
@@ -956,13 +1027,10 @@ fn handle_buff_expire_inner(world: &mut World, player_object_id: i32, skill_id: 
             None
         };
         // `effector.asPlayer()`: whoever cast the buff (Salvation 1410 and the
-        // Marks of Resurrection land on someone else). A buff with no recorded
-        // caster, or one whose caster has left the world, falls back to the
-        // bearer, which is what a self-buff's caster is.
-        let caster = world
-            .objects
-            .get_component::<crate::model::skill::active_buff::BuffCasters>(&player_object_id)
-            .and_then(|c| c.0.get(&skill_id).copied())
+        // Marks of Resurrection land on someone else). A buff whose caster has
+        // left the world (or is no player) falls back to the bearer, which is
+        // what a self-buff's caster is.
+        let caster = Some(effector)
             .filter(|caster| world.objects.has_component::<crate::model::Player>(caster))
             .unwrap_or(player_object_id);
         // `target.isInOlympiadMode()` — an auto-resurrect inside a match
@@ -1124,7 +1192,7 @@ fn handle_buff_expire_inner(world: &mut World, player_object_id: i32, skill_id: 
     if let Some(effects) = world
         .data
         .skill_data
-        .get(skill_id, buff_level(world, player_object_id, skill_id))
+        .get(skill_id, expiring_level)
         .map(|s| s.effects.clone())
     {
         for effect in &effects {
@@ -1140,31 +1208,12 @@ fn handle_buff_expire_inner(world: &mut World, player_object_id: i32, skill_id: 
         }
     }
     // `MagicMpCost.onExit` / `Reuse.onExit`.
-    if let Some(skill) = skills::skill_by_id(
-        world,
-        skill_id,
-        buff_level(world, player_object_id, skill_id),
-    ) {
+    if let Some(skill) = skills::skill_by_id(world, skill_id, expiring_level) {
         remove_skill_rates(world, player_object_id, &skill);
     }
     // Did the buff about to go carry a visual? If not, the set can't change and
-    // no `ExUserInfoAbnormalVisualEffect` is due (Java's same rule).
-    let had_visuals = world
-        .objects
-        .get_component::<Buffs>(&player_object_id)
-        .is_some_and(|b| {
-            b.0.iter()
-                .any(|x| x.skill_id == skill_id && !x.abnormal_visuals.is_empty())
-        });
-    fn is_effect(world: &World, object_id: i32, skill_id: i32, effect: u64) -> bool {
-        world
-            .objects
-            .get_component::<Buffs>(&object_id)
-            .is_some_and(|b| {
-                b.0.iter()
-                    .any(|x| x.skill_id == skill_id && x.effect_flags & effect != 0)
-            })
-    }
+    // no `ExUserInfoAbnormalVisualEffect` is due (Java's same rule) —
+    // `had_visuals`, read off the expiring entry above.
     // NPC: drop the buff and recompute from the template (no icons/broadcast).
     if crate::game_loop::combat::is_npc_oid(player_object_id) {
         // `Fear.onExit`: `if (!effected.isPlayer()) notifyEvent(EVT_THINK)` —
@@ -1174,27 +1223,21 @@ fn handle_buff_expire_inner(world: &mut World, player_object_id: i32, skill_id: 
         // dropped is what makes this specific to fear rather than to any
         // expiring NPC buff.
         // `Compelling.onExit` makes the same `notifyAction(THINK)` call.
-        let was_afraid = is_effect(
-            world,
-            player_object_id,
-            skill_id,
-            crate::model::skill::effect_flag::FEAR,
-        ) || maybe_buff_level(world, player_object_id, skill_id)
-            .and_then(|lvl| world.data.skill_data.get(skill_id, lvl))
-            .is_some_and(|s| {
-                s.effects
-                    .iter()
-                    .any(|e| matches!(e, SkillEffect::Compelling))
-            });
+        let was_afraid = expiring_flags & crate::model::skill::effect_flag::FEAR != 0
+            || expiring_has(world, |e| matches!(e, SkillEffect::Compelling));
         // `Transformation.onExit` / `ChangeBody.onExit` on a summon or an
         // NPC: `stopTransformation(false)` (see `remove_transform_state`).
         if crate::game_loop::admin::transforms::transform_id_of(world, player_object_id) != 0
-            && is_transform_buff(world, player_object_id, skill_id)
+            && expiring_has(world, is_transform_effect)
         {
             crate::game_loop::admin::transforms::remove_transform_state(world, player_object_id);
         }
-        if let Some(b) = world.objects.get_component_mut::<Buffs>(&player_object_id) {
-            b.0.retain(|x| x.skill_id != skill_id);
+        if let Some(b) = world.objects.get_component_mut::<Buffs>(&player_object_id)
+            && let Some(at) =
+                b.0.iter()
+                    .position(|x| x.skill_id == skill_id && x.effector_oid == effector)
+        {
+            b.0.remove(at);
         }
         if was_afraid
             && let Some(ai) = world
@@ -1225,8 +1268,8 @@ fn handle_buff_expire_inner(world: &mut World, player_object_id: i32, skill_id: 
     // granted skills before the generic removal, and defer the extra self
     // packets (AVE + SkillList) to piggyback on the `broadcast_user_info` call
     // a few lines down rather than sending a second `UserInfo`.
-    let skill_level = maybe_buff_level(world, player_object_id, skill_id);
-    let is_transform = is_transform_buff(world, player_object_id, skill_id);
+    let skill_level = Some(expiring_level);
+    let is_transform = expiring_has(world, is_transform_effect);
     if is_transform {
         crate::game_loop::admin::transforms::remove_transform_state(world, player_object_id);
     }
@@ -1295,19 +1338,14 @@ fn handle_buff_expire_inner(world: &mut World, player_object_id: i32, skill_id: 
     // (not the skill template) so this fires only for fake death, and keeps
     // working for a buff whose skill row is no longer loadable — the same
     // source `Fear`'s own `onExit` and `break_fake_death_on_damage` use.
-    let was_fake_dead = is_effect(
-        world,
-        player_object_id,
-        skill_id,
-        crate::model::skill::effect_flag::FAKE_DEATH,
-    );
+    let was_fake_dead = expiring_flags & crate::model::skill::effect_flag::FAKE_DEATH != 0;
     if was_fake_dead {
         stop_fake_death(world, player_object_id);
     }
     // `removeActive`: `if (info == _shortBuff) shortBuffStatusUpdate(null)`.
     super::icons::reset_short_buff_on_removal(world, player_object_id, skill_id);
     crate::game_loop::stats::context::with_stat_ctx(world, player_object_id, |ctx| {
-        ctx.remove(skill_id)
+        ctx.remove_of(skill_id, effector)
     });
     // Reverting a MaxHp/MaxMp/MaxCp buff shrinks the bar (and clamps current).
     recompute_max_vitals(world, player_object_id);
@@ -1352,17 +1390,11 @@ fn handle_buff_expire_inner(world: &mut World, player_object_id: i32, skill_id: 
     super::icons::update_effect_icons(world, player_object_id);
 }
 
-/// Whether `object_id`'s running buff of `skill_id` is a `Transformation` or
-/// `ChangeBody` one — whose `onExit` is `stopTransformation(false)`.
-fn is_transform_buff(world: &World, object_id: i32, skill_id: i32) -> bool {
-    maybe_buff_level(world, object_id, skill_id)
-        .and_then(|lvl| world.data.skill_data.get(skill_id, lvl))
-        .is_some_and(|s| {
-            s.effects.iter().any(|e| {
-                matches!(
-                    e,
-                    SkillEffect::Transform { .. } | SkillEffect::ChangeBody { .. }
-                )
-            })
-        })
+/// Whether an effect is a `Transformation` or `ChangeBody` one — whose
+/// `onExit` is `stopTransformation(false)`.
+fn is_transform_effect(e: &SkillEffect) -> bool {
+    matches!(
+        e,
+        SkillEffect::Transform { .. } | SkillEffect::ChangeBody { .. }
+    )
 }

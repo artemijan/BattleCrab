@@ -110,10 +110,7 @@ pub(crate) fn send_npc_info(
         ("rspd", format!("{run_spd:?}")),
         ("aspd", stats.p_atk_spd.to_string()),
         ("cspd", stats.m_atk_spd.to_string()),
-        (
-            "atkType",
-            crate::game_loop::npc::view::attack_type_name(world, t),
-        ),
+        ("atkType", crate::game_loop::npc::view::attack_type_name(t)),
         ("atkRng", t.base_atk_range.to_string()),
         ("str", t.base_str.to_string()),
         ("dex", t.base_dex.to_string()),

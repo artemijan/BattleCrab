@@ -584,16 +584,9 @@ fn apply_block_actions_interrupt(world: &mut World, target_oid: i32) {
 /// alive it strikes back (`doAutoAttack(effector)`) — unless that was a
 /// playable and the owner is not flagged, when it only gets its AI back
 /// (`disableCoreAI(false)`, which the port's summon AI never turned off).
-/// The effector is the buff's recorded caster.
-pub(crate) fn block_actions_summon_exit(world: &mut World, summon_oid: i32, skill_id: i32) {
+/// `effector` is the expiring `BuffInfo`'s caster.
+pub(crate) fn block_actions_summon_exit(world: &mut World, summon_oid: i32, effector: i32) {
     let Some(owner) = crate::game_loop::servitor::owner_of(world, summon_oid) else {
-        return;
-    };
-    let Some(effector) = world
-        .objects
-        .get_component::<crate::model::skill::active_buff::BuffCasters>(&summon_oid)
-        .and_then(|c| c.0.get(&skill_id).copied())
-    else {
         return;
     };
     let effector_alive = world

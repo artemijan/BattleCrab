@@ -230,9 +230,10 @@ fn npc_geo_move(world: &mut World, npc_oid: i32, dest: (i32, i32, i32), pawn: Op
     // like any other walk and falls back to the path worker (stairs), which
     // is the retail-faithful outcome the rest of Java's design (LOS-gated
     // aggro and engagement) clearly intends.
-    // A flying NPC (`isFlying()`, from the template) or a swimming one
-    // skips the whole geodata block and moves on a 3D line.
-    let flying = crate::game_loop::npc::npc_template(world, npc_oid).is_some_and(|t| t.flying);
+    // A flying NPC (`isFlying()`: the template's flag, or a flying
+    // transform's) or a swimming one skips the whole geodata block and moves
+    // on a 3D line.
+    let flying = crate::game_loop::npc::npc_is_flying(world, npc_oid);
     let geodata = world.path_finding > 0 && !flying && !in_water;
     if geodata && original_distance <= 3000.0 && !(start.2 - z > 300 && original_distance < 300.0) {
         let (vx, vy, vz) = world

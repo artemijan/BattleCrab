@@ -19,9 +19,7 @@ need an audit first. V items come first in each group.
 
 ## Skills/effects
 
-- [ ] **M** `npc_attack_type` prefers the NPC's `rhand` weapon type; Java's `Npc.getActiveWeaponItem()` is always null, so an NPC attacks with its template's (or form's) base type — round25-backlog-skills §Left
-- [ ] **M** Transformed NPCs: flying movement (no geodata floor) not modelled, only `NpcInfo` changes; `stopTransformation`'s THINK for a non-player waits for the next think; the player transform path carries no "J, fixed" note for the level-row shadowing — round25-backlog-skills §Left
-- [ ] **M** The same skill from two casters: the buff list is keyed by skill id — round8-templates §Not reached, round23-backlog-skills §15
+- [ ] **M** Transformed summons: `stopTransformation`'s THINK waits for the summon AI's next tick (the summon AI has no out-of-band think) — round25-backlog-skills §Left
 - [ ] **M** SkillList lacks Java's 300 ms debounce (sendSkillList coalesces the calls within 300 ms and sends AcquireSkillList with it) — round23-backlog-skills §41
 
 ## NPC/AI
