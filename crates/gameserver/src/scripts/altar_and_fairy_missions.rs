@@ -171,7 +171,11 @@ impl QuestScript for GuidedMission {
                 ctx.set_cond(8, true);
                 return None;
             }
-            "34413-07.html" if self.is_done(ctx) => {
+            "34413-07.html" if !self.is_done(ctx) => {
+                // Java's answer to a click before the host is done.
+                return ctx.is_started().then(|| "34413-08.html".to_string());
+            }
+            "34413-07.html" => {
                 ctx.give_items(self.scroll, 1);
                 ctx.add_exp_and_sp(self.exp, self.sp);
                 ctx.add_faction_points(Faction::AdventureGuild, self.points);

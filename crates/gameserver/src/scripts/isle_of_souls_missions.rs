@@ -160,7 +160,12 @@ impl QuestScript for IsleOfSoulsMission {
                 }
                 return None;
             }
-            "34413-10.html" if ctx.is_cond(6) => {
+            "34413-10.html" if !ctx.is_cond(6) => {
+                // 567 and 568: Java's answer to a click before the dailies
+                // are done. 10567 has none.
+                return (self.daily && ctx.is_started()).then(|| "34413-08.html".to_string());
+            }
+            "34413-10.html" => {
                 ctx.give_items(self.scroll, 1);
                 ctx.add_exp_and_sp(self.exp, self.sp);
                 ctx.add_faction_points(Faction::AdventureGuild, self.guild_points);
