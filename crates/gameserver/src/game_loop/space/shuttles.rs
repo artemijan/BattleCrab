@@ -418,9 +418,8 @@ pub(crate) fn handle_move(world: &mut World, client_id: u32, body: &[u8]) {
         helpers::send_to_player(world, player, stop);
         return;
     }
-    if crate::game_loop::character::sit_stand::is_sitting(world, player)
-        || crate::game_loop::abnormal::is_blocked_from_actions(world, player)
-    {
+    // The bow swing, then `isSitting() || isMovementDisabled()`.
+    if crate::game_loop::space::boats::deck_walk_refused(world, player) {
         helpers::send_action_failed(world, client_id);
         return;
     }

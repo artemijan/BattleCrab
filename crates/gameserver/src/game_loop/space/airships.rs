@@ -989,11 +989,10 @@ pub(crate) fn handle_move_in_air_ship(world: &mut World, client_id: u32, body: &
         );
         return;
     }
+    // The bow swing, `isSitting() || isMovementDisabled()`, then
+    // `!isInAirShip()` and the ship id: each an `ActionFailed`.
     let aboard = ship_of(world, player) == Some(ship);
-    if crate::game_loop::character::sit_stand::is_sitting(world, player)
-        || crate::game_loop::abnormal::is_blocked_from_actions(world, player)
-        || !aboard
-    {
+    if crate::game_loop::space::boats::deck_walk_refused(world, player) || !aboard {
         helpers::send_action_failed(world, client_id);
         return;
     }

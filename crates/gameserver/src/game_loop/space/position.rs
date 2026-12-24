@@ -1194,8 +1194,8 @@ pub(crate) fn handle_cannot_move_anymore_in_vehicle(
     if !aboard {
         return;
     }
-    // `setInVehiclePosition` — the seat offset, which `move_passengers` keeps
-    // the absolute position pinned to.
+    // `setInVehiclePosition` — the seat on deck; the world position stays
+    // the boat's.
     if let Some(v) = world.objects.get_component_mut::<InVehicle>(&object_id) {
         v.seat_x = x;
         v.seat_y = y;
