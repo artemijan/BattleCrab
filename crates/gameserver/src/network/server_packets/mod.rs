@@ -81,7 +81,10 @@ pub use char_info::{
     CHAR_INFO_PAPERDOLL_ORDER_VISUAL_ID, CharInfoState, char_info, delete_object,
     ex_new_skill_to_learn_by_level_up, ex_vote_system_info,
 };
-pub use chat::{creature_say, creature_say_system, ex_world_chat_cnt, petition_vote, snoop};
+pub use chat::{
+    creature_say, creature_say_npc_string, creature_say_system, ex_world_chat_cnt, petition_vote,
+    snoop,
+};
 pub use clan::{
     PledgeStanding, alliance_info, ally_crest, ask_join_ally, ask_join_pledge, ex_pledge_announce,
     ex_pledge_contribution_info, ex_pledge_contribution_rank, ex_pledge_count,

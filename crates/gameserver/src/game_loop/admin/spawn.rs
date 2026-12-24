@@ -3,11 +3,15 @@
 //! `//top_spawn_count`, `//spawn_debug_print`), `AdminScan`'s `//scan`,
 //! `AdminSummon`'s `//summon`, and `AdminDelete`'s `//delete`.
 //!
-//! Runtime admin spawns are one-off (no respawn): Java registers them in the
-//! `SpawnTable` so the respawn scheduler can re-run the spawn line, but this
-//! server's respawn path keys off a real spawn-line index that a runtime spawn
-//! has no entry in. The `respawn`/`permanent` argument is therefore accepted
-//! and ignored (documented deviation).
+//! `AdminSpawn`'s `//spawn_misc` fills the GM misc room.
+//!
+//! Runtime admin spawns carry their `Spawn` as a [`RuntimeSpawn`]: a
+//! permanent one (`//spawn`, `//spawnat`, `//circlespawn`, `//recall_npc`
+//! outside an instance) is written to the `Others` spawn file
+//! (`SpawnData.addNewSpawn`, [`super::spawn_file`]) and, with a positive delay,
+//! comes back that long after its corpse decays; `//spawn_once` and instanced
+//! spawns do not (`stopRespawn`). `//delete` takes the spawn's line out of its
+//! file (`SpawnData.deleteSpawn`).
 
 use crate::data::npc_data::NpcTemplate;
 use crate::game_loop::combat::target;
@@ -16,7 +20,7 @@ use crate::game_loop::space::position;
 use crate::game_loop::space::position::maybe_position;
 use crate::game_loop::{helpers, npc};
 use crate::model::components::space::Position;
-use crate::model::npc::Npc;
+use crate::model::npc::{Npc, RuntimeSpawn};
 use crate::world::World;
 
 /// `Spawn.setInstanceId(activeChar.getInstanceId())` + `Spawn.init()`: one NPC
@@ -42,6 +46,137 @@ pub(super) fn place_npc(
     Some(oid)
 }
 
+/// `new Spawn(template)` … `addNewSpawn` / `addSpawn` … `stopRespawn` for a
+/// GM spawn of `count` NPCs at one point: Java's `permanent` is cleared inside
+/// an instance, a permanent spawn is written to the `Others` file, and the
+/// respawn is kept only for a permanent spawn with a positive delay. J,
+/// fixed: `//spawnat` and `//recall_npc` write an instanced spawn to the
+/// overworld file too (their `addNewSpawn` skips the instance test); here no
+/// spawn made inside an instance is written or respawns.
+fn runtime_spawn(
+    world: &World,
+    gm: i32,
+    npc_id: i32,
+    count: i32,
+    (x, y, z): (i32, i32, i32),
+    heading: i32,
+    respawn_secs: i32,
+    permanent: bool,
+) -> RuntimeSpawn {
+    let permanent = permanent && helpers::instance_of(world, gm) == 0;
+    if permanent {
+        super::spawn_file::add_new_spawn(
+            world,
+            &super::spawn_file::NewSpawn {
+                npc_id,
+                count,
+                x,
+                y,
+                z,
+                heading,
+                respawn_secs,
+            },
+        );
+    }
+    RuntimeSpawn {
+        npc_id,
+        x,
+        y,
+        z,
+        heading,
+        respawn_secs: if permanent { respawn_secs.max(0) } else { 0 },
+        permanent,
+    }
+}
+
+/// [`place_npc`] for a GM runtime spawn: the NPC carries its `Spawn`.
+fn place_runtime_npc(world: &mut World, gm: i32, spawn: RuntimeSpawn) -> Option<i32> {
+    let oid = place_npc(
+        world,
+        gm,
+        spawn.npc_id,
+        (spawn.x, spawn.y, spawn.z),
+        spawn.heading,
+    )?;
+    world.objects.add_components(&oid, spawn);
+    Some(oid)
+}
+
+/// `//recall_npc`'s new `Spawn`: permanent, at the GM, with the old spawn's
+/// delay.
+pub(super) fn recall_runtime_npc(
+    world: &mut World,
+    gm: i32,
+    npc_id: i32,
+    loc: (i32, i32, i32),
+    heading: i32,
+    respawn_secs: i32,
+) {
+    let spawn = runtime_spawn(world, gm, npc_id, 1, loc, heading, respawn_secs, true);
+    place_runtime_npc(world, gm, spawn);
+}
+
+/// `RespawnTaskManager` → `Spawn.respawnNpc` for a GM runtime spawn: the NPC
+/// again at the spawn's point and heading, with its escort.
+pub(crate) fn respawn_runtime_spawn(world: &mut World, spawn: RuntimeSpawn) {
+    let Some(oid) = npc::spawn_npc_at(
+        world,
+        spawn.npc_id,
+        spawn.x,
+        spawn.y,
+        spawn.z,
+        spawn.heading,
+    ) else {
+        return;
+    };
+    world.objects.add_components(&oid, spawn);
+    npc::introduce_npc(world, oid);
+    npc::minions::spawn_minions(world, oid);
+}
+
+/// `SpawnData.deleteSpawn` for an NPC going by a GM's hand: the line of its
+/// spawn out of the file it came from. A territory spawn's group is not
+/// edited (the port's territories carry no names to find it by), nor a
+/// `DatabaseSpawnManager` boss's (Java deletes its database row instead).
+pub(super) fn delete_spawn_line(world: &World, oid: i32) {
+    if let Some(spawn) = world.objects.get_component::<RuntimeSpawn>(&oid) {
+        if spawn.permanent {
+            super::spawn_file::delete_spawn(
+                world,
+                super::spawn_file::SpawnFile::Other,
+                spawn.npc_id,
+                (spawn.x, spawn.y, spawn.z),
+            );
+        }
+        return;
+    }
+    let Some(npc) = world.objects.get_component::<Npc>(&oid) else {
+        return;
+    };
+    let (t, g, l) = npc.spawn_ref;
+    let Some(template) = world.data.spawn_data.spawns.get(t) else {
+        return;
+    };
+    let Some(group) = template.groups.get(g) else {
+        return;
+    };
+    let Some(line) = group.npcs.get(l).filter(|d| d.npc_id == npc.npc_id) else {
+        return;
+    };
+    if !group.territories.is_empty() || !template.territories.is_empty() || line.db_save {
+        return;
+    }
+    let Some(loc) = line.loc else {
+        return;
+    };
+    super::spawn_file::delete_spawn(
+        world,
+        super::spawn_file::SpawnFile::Datapack(&template.file),
+        npc.npc_id,
+        (loc.x, loc.y, loc.z),
+    );
+}
+
 /// The object a GM spawn is anchored on and reported against: the current
 /// target of any kind, else the GM (Java `target == null ? activeChar : target`).
 fn spawn_anchor(world: &World, gm: i32) -> i32 {
@@ -63,7 +198,13 @@ fn spawn_anchor(world: &World, gm: i32) -> i32 {
 /// The empty quick box (no argument at all) reads the targeted NPC, the
 /// round-12 convention [`super::quick_box_npc_id`] documents. Respawn is not
 /// persisted for runtime spawns (module note).
-pub(super) fn admin_spawn(world: &mut World, client_id: u32, object_id: i32, args: &[&str]) {
+pub(super) fn admin_spawn(
+    world: &mut World,
+    client_id: u32,
+    object_id: i32,
+    args: &[&str],
+    permanent: bool,
+) {
     let resolved = if args.is_empty() {
         super::quick_box_npc_id(world, object_id, &[]).map(|id| (id, &args[..0]))
     } else {
@@ -78,11 +219,13 @@ pub(super) fn admin_spawn(world: &mut World, client_id: u32, object_id: i32, arg
         None => Some(default),
         Some(t) => t.parse::<i32>().ok(),
     };
-    let (Some(count), Some(_respawn)) = (parse(0, 1), parse(1, 60)) else {
+    let (Some(count), Some(respawn)) = (parse(0, 1), parse(1, 60)) else {
         super::menu::show_admin_html(world, client_id, "spawns.htm");
         return;
     };
-    spawn_at_anchor(world, client_id, object_id, npc_id, count);
+    spawn_at_anchor(
+        world, client_id, object_id, npc_id, count, respawn, permanent,
+    );
 }
 
 /// The command's npc tokens (Java's walk), resolved to a template id, and the
@@ -122,7 +265,15 @@ fn resolve_spawn_tokens<'a>(world: &World, args: &'a [&'a str]) -> Option<(i32, 
 }
 
 /// `spawnMonster`'s body: `count` NPCs on the anchor's spot, the GM's heading.
-fn spawn_at_anchor(world: &mut World, client_id: u32, gm: i32, npc_id: i32, count: i32) {
+fn spawn_at_anchor(
+    world: &mut World,
+    client_id: u32,
+    gm: i32,
+    npc_id: i32,
+    count: i32,
+    respawn_secs: i32,
+    permanent: bool,
+) {
     let anchor = spawn_anchor(world, gm);
     let Some(pos) = world
         .objects
@@ -146,8 +297,18 @@ fn spawn_at_anchor(world: &mut World, client_id: u32, gm: i32, npc_id: i32, coun
         );
         return;
     }
+    let spawn = runtime_spawn(
+        world,
+        gm,
+        npc_id,
+        count,
+        (pos.x, pos.y, pos.z),
+        heading,
+        respawn_secs,
+        permanent,
+    );
     for _ in 0..count {
-        place_npc(world, gm, npc_id, (pos.x, pos.y, pos.z), heading);
+        place_runtime_npc(world, gm, spawn);
     }
     let name = npc::npc_template_name(world, npc_id);
     send_message(world, client_id, &format!("Created {name} on {anchor}"));
@@ -179,7 +340,9 @@ pub(super) fn admin_spawnat(world: &mut World, client_id: u32, object_id: i32, a
         return;
     }
     let anchor = spawn_anchor(world, object_id);
-    place_npc(world, object_id, npc_id, (x, y, z), heading);
+    // Always `addNewSpawn` with a 60 s respawn.
+    let spawn = runtime_spawn(world, object_id, npc_id, 1, (x, y, z), heading, 60, true);
+    place_runtime_npc(world, object_id, spawn);
     let name = npc::npc_template_name(world, npc_id);
     send_message(world, client_id, &format!("Created {name} on {anchor}"));
 }
@@ -192,9 +355,14 @@ pub(super) fn admin_spawnat(world: &mut World, client_id: u32, object_id: i32, a
 pub(super) fn admin_circlespawn(world: &mut World, client_id: u32, object_id: i32, args: &[&str]) {
     let usage = "Us: //circlespawn <npcId|name> <quantity> <radio> [respawn] [permanent]";
     let num = |i: usize| args.get(i).and_then(|t| t.parse::<i32>().ok());
-    let respawn_ok = args.get(3).is_none_or(|t| t.parse::<i32>().is_ok());
-    let (Some(&token), Some(count), Some(radius), true) =
-        (args.first(), num(1), num(2), respawn_ok)
+    let respawn = match args.get(3) {
+        None => Some(60),
+        Some(t) => t.parse::<i32>().ok(),
+    };
+    // `Boolean.parseBoolean`: "true" in any case, anything else false.
+    let permanent = args.get(4).is_none_or(|t| t.eq_ignore_ascii_case("true"));
+    let (Some(&token), Some(count), Some(radius), Some(respawn)) =
+        (args.first(), num(1), num(2), respawn)
     else {
         send_message(world, client_id, usage);
         return;
@@ -224,7 +392,17 @@ pub(super) fn admin_circlespawn(world: &mut World, client_id: u32, object_id: i3
         let angle = (2.0 * std::f64::consts::PI * f64::from(i)) / f64::from(count);
         let x = center.x + (f64::from(radius) * angle.cos()) as i32;
         let y = center.y + (f64::from(radius) * angle.sin()) as i32;
-        place_npc(world, object_id, npc_id, (x, y, center.z), center.heading);
+        let spawn = runtime_spawn(
+            world,
+            object_id,
+            npc_id,
+            1,
+            (x, y, center.z),
+            center.heading,
+            respawn,
+            permanent,
+        );
+        place_runtime_npc(world, object_id, spawn);
     }
     let name = npc::npc_template_name(world, npc_id);
     send_message(
@@ -232,6 +410,56 @@ pub(super) fn admin_circlespawn(world: &mut World, client_id: u32, object_id: i3
         client_id,
         &format!("Spawn circle created: {count}{name}"),
     );
+}
+
+/// `AdminSpawn`'s `//spawn_misc` / `//spawnmisc`: every NPC template id
+/// 1..=100000 whose id is its display id, not a `GrandBoss` (fake players are
+/// never registered on this dist), one per 200-unit cell of the GM misc room
+/// rows from (-128670, -230115) east to -100432, at z -15536 and heading 0;
+/// each immobilized with its core AI off and no escort (Java spawns the
+/// minions and decays them at once), no respawn. The GM goes to the cell
+/// after the last.
+pub(super) fn admin_spawn_misc(world: &mut World, client_id: u32, object_id: i32) {
+    const NPC_COUNT: i32 = 100_000;
+    const START_X: i32 = -128_670;
+    const START_Y: i32 = -230_115;
+    const SPAWN_Z: i32 = -15_536;
+    const END_X: i32 = -100_432;
+    const DISTANCE: i32 = 200;
+    const WARNING: &str = "WARNING: There are several known issues regarding this feature. \
+         Spawning all NPCs during runtime is STRONGLY NOT RECOMMENDED for live servers, just for \
+         developing environments.";
+    let gm_name = helpers::object_name(world, object_id);
+    tracing::info!("{gm_name} is spawning GM misc room...");
+    send_message(world, client_id, WARNING);
+    let (mut x, mut y) = (START_X, START_Y);
+    for id in 1..=NPC_COUNT {
+        let eligible = world
+            .data
+            .npc_data
+            .get(id)
+            .is_some_and(|t| t.id == t.display_id && t.type_name != "GrandBoss");
+        if !eligible {
+            continue;
+        }
+        if let Some(oid) = npc::spawn_npc_at(world, id, x, y, SPAWN_Z, 0) {
+            world.objects.add_components(
+                &oid,
+                (
+                    crate::model::components::combat::Immobilized,
+                    crate::model::components::combat::CoreAiDisabled,
+                ),
+            );
+            npc::introduce_npc(world, oid);
+        }
+        x += DISTANCE;
+        if x > END_X {
+            x = START_X;
+            y -= DISTANCE;
+        }
+    }
+    super::death::teleport_player(world, object_id, x, y, SPAWN_Z);
+    tracing::info!("{gm_name} spawned all NPCs at GM misc room.\n{WARNING}");
 }
 
 /// `AdminSpawn`'s static HTML menu commands (`//show_spawns`, `//show_npcs`,
@@ -805,8 +1033,8 @@ pub(crate) fn next_prev_pager(bypass: &str, current: i32, pages: i32, page_prefi
 /// usage line; an unset or bad id is "objectId is not set or invalid!"; an id
 /// that is not an NPC is Java's not-found line; otherwise the NPC goes and the
 /// GM is told "NAME has been deleted.". Java does not redraw the list.
-/// Runtime spawns carry no persisted respawn here, so `deleteMe` +
-/// `SpawnData.deleteSpawn` map to [`npc::despawn_npc`] (module note).
+/// `deleteMe` + `stopRespawn` + `SpawnData.deleteSpawn`: the despawn never
+/// schedules a respawn, and [`delete_spawn_line`] edits the spawn's file.
 pub(super) fn admin_delete_npc_by_object_id(world: &mut World, client_id: u32, args: &[&str]) {
     if args.is_empty() {
         send_message(
@@ -835,6 +1063,7 @@ pub(super) fn admin_delete_npc_by_object_id(world: &mut World, client_id: u32, a
         return;
     };
     let name = npc::npc_name_or_empty(world, target_oid);
+    delete_spawn_line(world, target_oid);
     npc::despawn_npc(world, target_oid, region);
     send_message(world, client_id, &format!("{name} has been deleted."));
 }
@@ -881,7 +1110,7 @@ pub(super) fn admin_summon(world: &mut World, client_id: u32, object_id: i32, ar
     if create_item {
         super::items::admin_create_item(world, client_id, object_id, &[&id, &count]);
     } else {
-        admin_spawn(world, client_id, object_id, &[&id, &count]);
+        admin_spawn(world, client_id, object_id, &[&id, &count], false);
     }
 }
 
@@ -950,6 +1179,7 @@ fn delete_npc(world: &mut World, client_id: u32, target: i32) {
         return;
     }
     let name = npc::npc_name_or_empty(world, target);
+    delete_spawn_line(world, target);
     npc::despawn_npc_by_oid(world, target);
     send_message(world, client_id, &format!("Deleted {name} from {target}."));
 }

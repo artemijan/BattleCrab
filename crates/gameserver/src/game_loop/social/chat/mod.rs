@@ -783,7 +783,8 @@ pub(crate) fn handle_say2(world: &mut World, client_id: u32, body: &[u8]) {
         | ChatType::Announcement
         | ChatType::CriticalAnnounce
         | ChatType::Battlefield
-        | ChatType::NpcGeneral => {}
+        | ChatType::NpcGeneral
+        | ChatType::NpcShout => {}
     }
 }
 
@@ -1332,6 +1333,9 @@ pub(crate) fn mirror_say_to_all_online(world: &World, packet: &[u8]) {
 /// The channel, sender-name slot and text of a `SAY2` packet
 /// (`server_packets::creature_say` / `creature_say_system`).
 fn parse_say(packet: &[u8]) -> Option<(ChatType, String, String)> {
+    if packet.first() != Some(&crate::network::server_packets::opcodes::SAY2) {
+        return None;
+    }
     let body = packet.get(1..)?;
     let mut r = commons::network::PacketReader::new(body);
     let _sender = r.read_i32()?;

@@ -46,7 +46,8 @@ pub(crate) use death::{
     hand_hate_to_owner, pet_decay, pet_do_die, pet_restore_exp, store_effects_on_death,
 };
 pub(crate) use exp::{
-    add_pet_exp, split_exp_with_pet, sync_collar_enchant, sync_pet_level_with_owner,
+    add_pet_exp, admin_add_pet_level, split_exp_with_pet, sync_collar_enchant,
+    sync_pet_level_with_owner,
 };
 #[cfg(test)]
 pub(crate) use feeding::apply_feed;

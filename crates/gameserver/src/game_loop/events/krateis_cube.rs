@@ -44,7 +44,6 @@ const WATCHERS: [i32; 2] = [18601, 18602];
 const OUTSIDE: (i32, i32, i32) = (-70381, -70937, -1428);
 const FANTASY_ISLE: (i32, i32, i32) = (-59193, -56893, -2034);
 const MATCH_MS: u64 = 1_200_000;
-const NPC_SHOUT: i32 = 23;
 
 const YOU_HAVE_S1_MINUTES_TO_REGISTER: i32 = 1_800_208;
 const FIVE_MINUTES_TO_REGISTER: i32 = 1_800_203;
@@ -83,23 +82,21 @@ fn arena_of(world: &World, player: i32) -> Option<usize> {
     })
 }
 
+/// `_manager.broadcastPacket(new CreatureSay(_manager, NPC_SHOUT, …))`,
+/// with the one `addStringParameter` where Java adds it.
 fn shout(world: &World, npc_string: i32, param: Option<i64>) {
     let Some(manager) = find_spawned(world, ENTRANCE_MANAGER) else {
         return;
     };
-    match param {
-        None => npc::say::npc_say_typed(world, manager, NPC_SHOUT, npc_string),
-        Some(param) => {
-            let packet = server_packets::npc_say_param_typed(
-                manager,
-                ENTRANCE_MANAGER,
-                NPC_SHOUT,
-                npc_string,
-                &param.to_string(),
-            );
-            crate::game_loop::net::broadcast::broadcast_from(world, manager, &packet);
-        }
-    }
+    let param = param.map(|p| p.to_string());
+    let params: Vec<&str> = param.as_deref().into_iter().collect();
+    npc::say::npc_creature_say(
+        world,
+        manager,
+        crate::enums::ChatType::NpcShout,
+        npc_string,
+        &params,
+    );
 }
 
 // --- the clock ---------------------------------------------------------------

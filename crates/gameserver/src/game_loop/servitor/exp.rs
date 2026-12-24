@@ -218,6 +218,30 @@ fn add_level(world: &mut World, owner_oid: i32, pet_oid: i32, value: i32, max_le
     sync_collar_enchant(world, owner_oid, pet_oid);
 }
 
+/// `//add_level` on a pet: Java `PetStat.addLevel(value)` from the admin
+/// handler, then `updateAndBroadcastStatus(1)`. A level the species has no
+/// row for makes Java's `setLevel` throw before anything lands; nothing
+/// happens here either.
+pub(crate) fn admin_add_pet_level(world: &mut World, owner_oid: i32, pet_oid: i32, value: i32) {
+    let Some(level) = world
+        .objects
+        .get_component::<crate::model::components::summons::PetOf>(&pet_oid)
+        .map(|p| p.level + value)
+    else {
+        return;
+    };
+    let has_row = npc_template_id(world, pet_oid)
+        .and_then(|id| world.data.pet_data.get(id))
+        .is_some_and(|t| t.levels.contains_key(&level));
+    if !has_row {
+        return;
+    }
+    let max_level = i32::from(world.data.experience.max_pet_level);
+    add_level(world, owner_oid, pet_oid, value, max_level);
+    super::send_pet_info(world, owner_oid, pet_oid, super::PetInfoKind::Default);
+    super::broadcast_summon_info(world, pet_oid, false);
+}
+
 /// `PlayerStat.addLevel`'s "Synchronize level with pet if possible": a
 /// level-synced pet moves to its owner's new level, up or down, with full HP
 /// and MP.

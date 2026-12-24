@@ -57,6 +57,7 @@ pub(crate) mod premium;
 pub(crate) mod shift_click;
 mod skills;
 pub(crate) mod spawn;
+mod spawn_file;
 pub(crate) mod teleport;
 pub(crate) mod transforms;
 pub(crate) mod vitals;
@@ -586,8 +587,16 @@ fn dispatch(world: &mut World, client_id: u32, object_id: i32, command: &str, fu
         }
         "admin_announces" => announcements::announces(world, client_id, object_id, &args),
         // Spawn NPC(s) at the anchor (target or GM).
-        "admin_spawn" | "admin_spawn_monster" | "admin_spawn_once" => {
-            admin_spawn(world, client_id, object_id, &args)
+        "admin_spawn" | "admin_spawn_monster" | "admin_spawn_once" => admin_spawn(
+            world,
+            client_id,
+            object_id,
+            &args,
+            command != "admin_spawn_once",
+        ),
+        // Every NPC template in the GM misc room.
+        "admin_spawn_misc" | "admin_spawnmisc" => {
+            spawn::admin_spawn_misc(world, client_id, object_id)
         }
         // Spawn one NPC at explicit coordinates.
         "admin_spawnat" => admin_spawnat(world, client_id, object_id, &args),

@@ -705,6 +705,9 @@ pub(crate) fn apply_due_tasks(world: &mut World) {
             } => {
                 npc::handle_npc_respawn(world, spawn_idx, group_idx, npc_idx);
             }
+            ScheduledTask::RuntimeSpawnRespawn { spawn } => {
+                crate::game_loop::admin::spawn::respawn_runtime_spawn(world, spawn);
+            }
             ScheduledTask::RequestTimeout { object_id, seq } => {
                 party::handle_request_timeout(world, object_id, seq);
             }

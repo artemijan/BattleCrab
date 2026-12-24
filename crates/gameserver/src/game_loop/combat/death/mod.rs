@@ -48,7 +48,7 @@ pub(crate) use restart::{
     handle_request_restart_point, teleport_player, teleport_player_scattered, teleport_to_object,
     teleport_to_siege_flag, teleport_to_town, teleport_watchdog_tick,
 };
-pub(crate) use resurrect::{do_revive_power, do_revive_with};
+pub(crate) use resurrect::{do_revive_power, do_revive_with, pet_do_revive};
 
 pub(crate) use resurrect::{award_raid_points, do_revive, handle_revive_answer, revive_request};
 

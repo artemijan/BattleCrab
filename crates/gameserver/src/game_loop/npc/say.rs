@@ -58,6 +58,42 @@ pub(crate) fn npc_say_param(world: &World, npc_oid: i32, npc_string_id: i32, par
     broadcast_say(world, npc_oid, NPC_GENERAL, &pkt);
 }
 
+/// `npc.broadcastPacket(new CreatureSay(npc, chatType, npcStringId))` with
+/// its string parameters: the scripts that build a `CreatureSay` rather than
+/// an `NpcSay` (PolymorphingOnAttack, Q00457, Kratei's Cube, Freya
+/// Celebration). Every known player gets it, whatever the chat type (no 1250
+/// radius), and, it being a `CreatureSay`, a snooped receiver mirrors it.
+pub(crate) fn npc_creature_say(
+    world: &World,
+    npc_oid: i32,
+    chat_type: crate::enums::ChatType,
+    npc_string_id: i32,
+    params: &[&str],
+) {
+    let Some(region) = region_cell_of(world, npc_oid) else {
+        return;
+    };
+    let name = crate::game_loop::npc::npc_name_or_empty(world, npc_oid);
+    let pkt = crate::network::server_packets::creature_say_npc_string(
+        npc_oid,
+        chat_type,
+        &name,
+        npc_string_id,
+        params,
+    );
+    let instance = instance_of(world, npc_oid);
+    let shared = bytes::Bytes::copy_from_slice(&pkt);
+    for player in world.players_visible_from(region) {
+        if instance_of(world, player) != instance {
+            continue;
+        }
+        if let Some(cs) = world.clients.session_of_player(player) {
+            cs.send(shared.clone());
+            crate::game_loop::social::chat::mirror_say(world, player, &pkt);
+        }
+    }
+}
+
 /// `npc.broadcastSay(NPC_GENERAL, text)` — a literal-text chat bubble. This
 /// overload is `Broadcast.toKnownPlayers`: no 1250 radius.
 pub(crate) fn npc_say_text(world: &World, npc_oid: i32, text: &str) {

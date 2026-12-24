@@ -76,6 +76,28 @@ pub fn snoop(
     w.into_bytes()
 }
 
+/// Port of `CreatureSay(Creature, ChatType, NpcStringId)` with its
+/// `addStringParameter`s: the speaker's object id and name, the NpcString id,
+/// then each parameter (no text). Java's NPC scripts use it where most send
+/// an `NpcSay`; unlike `NpcSay` it is a `CreatureSay`, so a snooped receiver
+/// mirrors it.
+pub fn creature_say_npc_string(
+    sender_object_id: i32,
+    chat_type: crate::enums::ChatType,
+    sender_name: &str,
+    npc_string_id: i32,
+    params: &[&str],
+) -> Vec<u8> {
+    let mut w = PacketWriter::new();
+    w.write_u8(opcodes::SAY2);
+    w.write_i32(sender_object_id);
+    w.write_i32(chat_type.client_id());
+    w.write_string(sender_name);
+    w.write_i32(npc_string_id);
+    params.iter().for_each(|p| w.write_string(p));
+    w.into_bytes()
+}
+
 /// Port of `CreatureSay(ChatType, int charId, SystemMessageId)` — the
 /// system-message branch (no `Creature` sender, no literal text). Java writes
 /// the sender-name slot as the raw `charId` int (the `_senderName == null`

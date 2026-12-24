@@ -211,6 +211,7 @@ fn run(shutdown: Shutdown, ch: GameThreadChannels) {
     world.path_finding = path_finding;
     world.path_cfg = path_cfg;
     world.geoedit_path = geoedit_path;
+    world.spawn_xml_root = Some(world.data.root.clone());
     world.cfg = cfg;
     world.auth_guard.cfg = security;
     // Java seeds `LoginServerThread._maxPlayer` from `MaximumOnlineUsers` when

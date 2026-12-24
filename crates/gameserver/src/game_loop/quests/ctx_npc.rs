@@ -862,6 +862,21 @@ impl<'w> QuestCtx<'w> {
         crate::game_loop::npc::say::npc_say(self.world, npc, npc_string_id);
     }
 
+    /// `npc.broadcastPacket(new CreatureSay(npc, NPC_GENERAL, npcStringId))`
+    /// with its string parameters (see [`crate::game_loop::npc::say::npc_creature_say`]).
+    pub fn npc_creature_say(&mut self, npc_string_id: i32, params: &[&str]) {
+        if self.simulated {
+            return;
+        }
+        crate::game_loop::npc::say::npc_creature_say(
+            self.world,
+            self.npc,
+            crate::enums::ChatType::NpcGeneral,
+            npc_string_id,
+            params,
+        );
+    }
+
     /// `npc.broadcastSay(chatType, npcStringId)`; `chat_type` is the
     /// `ChatType` client id.
     pub fn npc_say_typed(&mut self, npc: i32, chat_type: i32, npc_string_id: i32) {

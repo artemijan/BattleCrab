@@ -353,6 +353,10 @@ pub struct World {
     /// `Config.GEOEDIT_PATH` (`GeoEngine.ini` `GeoEditPath`) — where
     /// `//geosave`/`//geosaveall` export edited regions.
     pub geoedit_path: String,
+    /// The datapack root `SpawnData.addNewSpawn` / `deleteSpawn` edit spawn
+    /// files under (`admin::spawn_file`). The live root at boot; `None` in
+    /// tests, so a GM spawn there writes nothing.
+    pub spawn_xml_root: Option<String>,
     /// Last issued path-request sequence number (`next_path_seq`) — replies
     /// carrying anything older than the requester's `PathWait` are stale.
     pub path_seq: u64,
@@ -807,6 +811,7 @@ impl World {
             path: std::sync::mpsc::channel().0,
             path_cfg: crate::geo::path::PathConfig::default(),
             geoedit_path: "saves/".to_string(),
+            spawn_xml_root: None,
             path_seq: 0,
             debug_packets: false,
             shutdown_signal: None,

@@ -151,12 +151,32 @@ pub(super) fn admin_change_level(
     let target = target::current_player(world, object_id);
     if !set {
         // `if (target playable) addLevel(Byte.parseByte(val))`: no target is
-        // silent before the number is even read.
-        let Some(target) = target else { return };
+        // silent before the number is even read. A pet goes through
+        // `PetStat.addLevel`.
+        let pet = target::current(world, object_id).filter(|t| {
+            world
+                .objects
+                .has_component::<crate::model::components::summons::PetOf>(t)
+        });
+        if target.is_none() && pet.is_none() {
+            return;
+        }
         let Some(value) = helpers::nth_arg::<i8>(args, 0) else {
             helpers::send_message(world, client_id, "Wrong Number Format");
             return;
         };
+        if let Some(pet) = pet {
+            if let Some(owner) = crate::game_loop::servitor::owner_of(world, pet) {
+                crate::game_loop::servitor::admin_add_pet_level(
+                    world,
+                    owner,
+                    pet,
+                    i32::from(value),
+                );
+            }
+            return;
+        }
+        let Some(target) = target else { return };
         let Some(current) = world
             .objects
             .get_component::<Player>(&target)

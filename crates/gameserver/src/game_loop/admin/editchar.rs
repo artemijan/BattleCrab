@@ -809,6 +809,54 @@ fn player_intention_name(world: &World, oid: i32) -> &'static str {
     "ACTIVE"
 }
 
+/// `target.getAI().getIntention().name()` for a summon, read off the port's
+/// summon state: an owner-ordered cast still walking in (`CAST`), a pick-up
+/// order (`PICK_UP`), the AI's attack, the follow, a move under way
+/// (`MOVE_TO`), Hold (`setFollowStatus(false)` is `setIntention(IDLE)`), else
+/// `ACTIVE`.
+fn summon_intention_name(world: &World, oid: i32) -> &'static str {
+    use crate::model::npc::{NpcAi, NpcIntention};
+    if world
+        .objects
+        .has_component::<components::summons::SummonCastOrder>(&oid)
+    {
+        return "CAST";
+    }
+    if world
+        .objects
+        .has_component::<components::summons::SummonPickup>(&oid)
+    {
+        return "PICK_UP";
+    }
+    if world
+        .objects
+        .get_component::<NpcAi>(&oid)
+        .is_some_and(|ai| ai.intention == NpcIntention::Attack)
+    {
+        return "ATTACK";
+    }
+    if world
+        .objects
+        .get_component::<components::summons::ServitorOf>(&oid)
+        .is_some_and(|s| s.following)
+    {
+        return "FOLLOW";
+    }
+    if world
+        .objects
+        .has_component::<components::space::Movement>(&oid)
+    {
+        return "MOVE_TO";
+    }
+    if world
+        .objects
+        .has_component::<components::summons::SummonHold>(&oid)
+    {
+        return "IDLE";
+    }
+    "ACTIVE"
+}
+
 /// Map a `//setparam` stat token to the engine [`Stat`](crate::model::stats::Stat).
 fn stat_from_name(name: &str) -> Option<crate::model::stats::Stat> {
     SETTABLE_STATS
@@ -1002,7 +1050,7 @@ pub(super) fn admin_summon_info(world: &mut World, client_id: u32, object_id: i3
                 ),
             ),
             ("class", class.to_string()),
-            ("ai", "N/A".to_string()),
+            ("ai", summon_intention_name(world, summon_oid).to_string()),
             ("hp", format!("{cur_hp}/{max_hp}")),
             ("mp", format!("{cur_mp}/{max_mp}")),
             // A summon's reputation is its owner's (`Summon.getReputation`).

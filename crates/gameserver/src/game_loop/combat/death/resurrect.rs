@@ -409,7 +409,22 @@ fn revive_pet(
 ) {
     // `restoreExp` runs *before* `doRevive`, and consumes the record.
     crate::game_loop::servitor::pet_restore_exp(world, pet_oid, restore_percent);
+    pet_do_revive(world, owner_oid, pet_oid, hp_percent, mp_percent);
+}
 
+/// `Pet.doRevive()` (no exp back) with `reviveAnswer`'s own percentages on
+/// top (0: none): `//res` on a dead pet reaches it with none.
+pub(crate) fn pet_do_revive(
+    world: &mut World,
+    owner_oid: i32,
+    pet_oid: i32,
+    hp_percent: i32,
+    mp_percent: i32,
+) {
+    // `getOwner().removeReviving()`.
+    if let Some(p) = world.objects.get_component_mut::<Player>(&owner_oid) {
+        p.revive_request = None;
+    }
     let (cfg_hp, cfg_mp) = (
         world.cfg.character.respawn_restore_hp,
         world.cfg.character.respawn_restore_mp,

@@ -391,6 +391,9 @@ pub enum ChatType {
     Battlefield = 20,
     /// `ChatType.NPC_GENERAL` — server-sent only: `//targetsay` on an NPC.
     NpcGeneral = 22,
+    /// `ChatType.NPC_SHOUT` — server-sent only: the Kratei's Cube manager's
+    /// `CreatureSay` shouts.
+    NpcShout = 23,
     /// `ChatType.WORLD` — the server-wide channel handled by
     /// `handlers/chathandlers/ChatWorld.java`: a minimum level, a daily point
     /// quota and a per-speaker reuse window, then a broadcast to every online
@@ -491,6 +494,7 @@ mod tests {
             (ChatType::HeroVoice, 17),
             (ChatType::CriticalAnnounce, 18),
             (ChatType::NpcGeneral, 22),
+            (ChatType::NpcShout, 23),
             (ChatType::World, 25),
         ];
         for (channel, id) in expected {

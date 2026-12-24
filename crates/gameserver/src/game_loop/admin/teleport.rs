@@ -81,10 +81,24 @@ pub(super) fn admin_gmspeed(world: &mut World, client_id: u32, object_id: i32, a
             }
         }
         crate::game_loop::helpers::recalculate_player_stats_and_vitals(world, target);
-    } else if let Some(speeds) = world.objects.get_component_mut::<Speeds>(&target) {
-        // An NPC's stats carry no fixed values in the port (its pipeline
-        // rebuilds from template and buffs); the multiplier stands in.
-        speeds.move_multiplier = if mult > 0.0 { mult } else { 1.0 };
+    } else {
+        // The same fixed values on an NPC: its modifiers are rebuilt from
+        // template and buffs, so the multiplier is kept on the NPC and every
+        // recompute fixes the speeds at template base × it.
+        use crate::model::components::stats::GmSpeedFixed;
+        if mult > 0.0 {
+            world.objects.add_components(&target, GmSpeedFixed(mult));
+        } else {
+            world.objects.remove_component::<GmSpeedFixed>(&target);
+        }
+        if world
+            .objects
+            .has_component::<crate::model::components::summons::PetOf>(&target)
+        {
+            crate::game_loop::servitor::recalculate_pet_stats(world, target);
+        } else {
+            crate::game_loop::skills::effects::recompute_npc_buffed_stats(world, target);
+        }
     }
     let name = if let Some(p) = world.objects.get_component::<Player>(&target) {
         p.name.clone()
@@ -567,6 +581,34 @@ pub(super) fn admin_recall_npc(world: &mut World, client_id: u32, object_id: i32
     let Some(gm_pos) = position::maybe_position(world, object_id) else {
         return;
     };
+    if !raid {
+        // `spawn.getRespawnDelay() / 1000`, `deleteMe`, `stopRespawn`,
+        // `deleteSpawn`, then a new permanent `Spawn` at the GM
+        // (`addNewSpawn`), its respawn stopped when the delay is 0 or less.
+        let respawn_secs = match world
+            .objects
+            .get_component::<crate::model::npc::RuntimeSpawn>(&target)
+        {
+            Some(spawn) => spawn.respawn_secs,
+            None => world
+                .objects
+                .get_component::<Npc>(&target)
+                .map_or(0, |n| n.respawn_secs),
+        };
+        super::spawn::delete_spawn_line(world, target);
+        npc::despawn_npc_by_oid(world, target);
+        super::spawn::recall_runtime_npc(
+            world,
+            object_id,
+            npc_id,
+            (gm_pos.x, gm_pos.y, gm_pos.z),
+            gm_pos.heading,
+            respawn_secs,
+        );
+        let name = npc::npc_template_name(world, npc_id);
+        send_message(world, client_id, &format!("Created {name} on {target}."));
+        return;
+    }
     npc::despawn_npc_by_oid(world, target);
     let spawned = super::spawn::place_npc(
         world,
@@ -575,20 +617,15 @@ pub(super) fn admin_recall_npc(world: &mut World, client_id: u32, object_id: i32
         (gm_pos.x, gm_pos.y, gm_pos.z),
         gm_pos.heading,
     );
-    if raid {
-        // `addNewSpawn(spawnDat, 0, curHP, curMP, true)`.
-        if let (Some(oid), Some((hp, mp))) = (spawned, vitals)
-            && let Some(v) = world
-                .objects
-                .get_component_mut::<crate::model::components::stats::Vitals>(&oid)
-        {
-            v.cur_hp = hp;
-            v.cur_mp = mp;
-        }
-        return;
+    // `addNewSpawn(spawnDat, 0, curHP, curMP, true)`.
+    if let (Some(oid), Some((hp, mp))) = (spawned, vitals)
+        && let Some(v) = world
+            .objects
+            .get_component_mut::<crate::model::components::stats::Vitals>(&oid)
+    {
+        v.cur_hp = hp;
+        v.cur_mp = mp;
     }
-    let name = npc::npc_template_name(world, npc_id);
-    send_message(world, client_id, &format!("Created {name} on {target}."));
 }
 
 /// `AdminTeleport`'s teleport HTML menus (`//show_moves`, `//show_moves_other`,

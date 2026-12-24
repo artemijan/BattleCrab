@@ -315,7 +315,7 @@ fn wolf_with_exp_curve(world: &mut World) {
     world.data.pet_data.insert_for_test(t);
 }
 
-fn summoned_pet(world: &mut World) -> i32 {
+pub(super) fn summoned_pet(world: &mut World) -> i32 {
     let collar = give_collar(world);
     wolf_with_exp_curve(world);
     park_collar(world, collar);

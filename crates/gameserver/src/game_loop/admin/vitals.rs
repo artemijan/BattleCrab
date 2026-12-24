@@ -156,6 +156,15 @@ fn res_creature(world: &mut World, target: i32) {
     if world.objects.has_component::<Player>(&target) {
         // No pool percentages (the config shares stand), 100% of the death exp.
         super::death::do_revive_with(world, target, 0, 0, 0, 100.0);
+    } else if world
+        .objects
+        .has_component::<crate::model::components::summons::PetOf>(&target)
+    {
+        // `DecayTaskManager.cancel` + `Pet.doRevive()`: no exp back, the
+        // food clock and the pet's info restarted.
+        if let Some(owner) = crate::game_loop::servitor::owner_of(world, target) {
+            super::death::pet_do_revive(world, owner, target, 0, 0);
+        }
     } else if world.objects.has_component::<Npc>(&target) {
         let (hp_pct, mp_pct) = (
             world.cfg.character.respawn_restore_hp,

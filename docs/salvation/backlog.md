@@ -135,19 +135,14 @@ need an audit first. V items come first in each group.
 
 ## Admin
 
-- [ ] **M** Snoop: the ferries' `CreatureSay` system lines are not mirrored, nor the NPC lines Java builds as `CreatureSay` (PolymorphingOnAttack, Q00457 AH_FRESH_AIR, KrateisCube, FreyaCelebration — the port sends those as `NpcSay`) — 2026-12-22-round2 §Status (Chat 1.12), round23-backlog-admin §1
-- [ ] **M** SpawnData.addNewSpawn/deleteSpawn (admin permanent spawn writing XML) not ported (deviation noted in `game_loop/admin/spawn.rs`) — round11-world-data §Not reached, round23-backlog-admin §6
+- [ ] **M** SpawnData.deleteSpawn's territory branch (a territory spawn's group lines) not ported: the port's territories carry no names; `//respawnall` re-runs the in-memory spawn data and does not re-read the spawn files (Java's `SpawnData.init()`), so a GM's permanent spawn comes back only after a restart — round11-world-data §Not reached, round23-backlog-admin §6, round24-backlog-admin §2
 - [ ] **M** `//geomap_reload` (GeoEngine.reloadRegion) not ported; needs the region table behind a lock or atomic swap — round12-geodata §Left, round23-backlog-admin §8
 - [ ] **M** Shutdown: restart/shutdown exit codes, `PrecautionaryRestartManager`, DB backup; per-manager save list not checked one by one — round15-lifecycle-vehicles §Left, round23-backlog-admin §9
-- [ ] **M** `petinfo.htm` AI shows N/A (no summon AI intention); `charinfo.htm`'s AI intention is read off player state (Java's pre-move `IDLE` not tracked) — round18-admin-characters §Left, round23-backlog-admin §14
+- [ ] **M** `charinfo.htm`'s AI intention: Java's pre-first-move `IDLE` not tracked (the port reads `ACTIVE`) — round18-admin-characters §Left, round23-backlog-admin §14, round24-backlog-admin §5
 - [ ] **M** `//cast` applies effects without `doCast` or target-type resolution — round19-admin-stats-items-skills §Left, round23-backlog-admin §15
-- [ ] **M** `//res` on dead pets, `//add_level` on pets, `//setundying`/`//setinvis` on NPCs; `//ave_abnormal` radius form reaches players only — round19-admin-stats-items-skills §Left, round23-backlog-admin §16
-- [ ] **M** `//gmspeed` on an NPC scales the final speed (NPC stats carry no fixed values) — round19-admin-stats-items-skills §Left, round23-backlog-admin §17
-- [ ] **M** Runtime admin spawns don't respawn (`respawn`/`permanent` ignored); `//spawn_misc` not ported; `//zone_check` leaves out spawn territories and shows the town point for castle/hall/flag lines — round20-admin-world §Left, round23-backlog-admin §18
-- [ ] **M** `//instancezone_clear` for an offline name prints `null` — round20-admin-world §Left, round23-backlog-admin §19
-- [ ] **M** `//cw_add` to a rider whose dismount is refused grants nothing (Java drops the weapon at the target's feet); `//cw_reload` does not restore weapon state from the DB; FightCalculator answers `INVALID_TARGET` on a door; `//quest_info` lists listener types in a fixed order with no Timers rows — round21-admin-bosses-events-quests §Left, round23-backlog-admin §21
-- [ ] **M** `//setskill`'s session entries (`AdminSessionSkills`) are not dropped on a subclass switch: the skill book is banked per class, so a switch with an admin-set skill would apply the entry to the other class's book — round23-backlog-admin §15, §Left
-- [ ] **M** `//reload item` drops enchant options (does not redo `enchant_item_options::attach`) — round23 Ketra scroll fix
+- [ ] **M** `//setundying`/`//setinvis` on NPCs; `//ave_abnormal` radius form reaches players only — round19-admin-stats-items-skills §Left, round23-backlog-admin §16, round24-backlog-admin §7
+- [ ] **M** `//zone_check` leaves out spawn territories and shows the town point for castle/hall/flag lines — round20-admin-world §Left, round23-backlog-admin §18, round24-backlog-admin §9
+- [ ] **M** `//cw_add` to a rider whose dismount is refused grants nothing (Java drops the weapon at the target's feet); FightCalculator answers `INVALID_TARGET` on a door; `//quest_info` lists listener types in a fixed order with no Timers rows — round21-admin-bosses-events-quests §Left, round23-backlog-admin §21, round24-backlog-admin §11
 
 ## Data/datapack
 
