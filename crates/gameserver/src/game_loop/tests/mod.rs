@@ -345,6 +345,7 @@ mod round19_outposts_wild_areas_tests;
 mod round19_pailaka_seven_signs_tests;
 mod round19_story_raid_instances_tests;
 mod round20_dragon_valley_small_areas_tests;
+mod round20_talking_island_folk_tests;
 mod round7_area_scripts_tests;
 mod rune_tests;
 mod sailren_tests;

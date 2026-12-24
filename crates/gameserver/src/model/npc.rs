@@ -231,6 +231,11 @@ impl Default for NpcAi {
     }
 }
 
+/// `Npc.setTalkable(value)`: a script's own say over the template's
+/// `talkable`. Absent = the template decides. Read by `showChatWindow`.
+#[derive(Debug, Clone, Copy, bevy_ecs::component::Component)]
+pub struct Talkable(pub bool);
+
 /// `Attackable._aggroList`, keyed by player object id (NPC-only).
 #[derive(Debug, Clone, Default, bevy_ecs::component::Component)]
 pub struct AggroList(pub std::collections::HashMap<i32, AggroInfo>);
