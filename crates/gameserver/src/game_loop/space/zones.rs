@@ -29,6 +29,7 @@ use crate::game_loop::helpers::{send_sm_bare_to_player, send_to_player};
 pub(crate) fn revalidate_npc_zone(world: &mut World, npc_oid: i32, force: bool) {
     use crate::model::components::space::NpcZoneCheck;
     if crate::game_loop::servitor::owner_of(world, npc_oid).is_some() {
+        revalidate_summon_swamp(world, npc_oid);
         return;
     }
     let Some(pos) = maybe_position(world, npc_oid) else {
@@ -69,6 +70,35 @@ pub(crate) fn revalidate_npc_zone(world: &mut World, npc_oid: i32, force: bool) 
     if prev.is_some_and(|p| p.in_water != in_water) {
         crate::game_loop::npc::introduce_npc(world, npc_oid);
     }
+}
+
+/// `SwampZone.onEnter`/`onExit` for a summon: `setInsideZone(SWAMP)` takes
+/// any creature, and `SpeedFinalizer` slows every playable inside, so a pet or
+/// servitor walking into a swamp is slowed like its owner (round 25; the
+/// multiplier was players only). On a change the summon's speeds are
+/// recomputed and its info resent. The castle-trap defender exemption reads
+/// `creature.asPlayer()`, the owner for a summon (inside `swamp_at`).
+fn revalidate_summon_swamp(world: &mut World, summon_oid: i32) {
+    let (swamp, _) = super::effect_zones::swamp_at(world, summon_oid);
+    let changed = world
+        .objects
+        .get_component::<Speeds>(&summon_oid)
+        .is_some_and(|s| s.swamp_multiplier != swamp);
+    if !changed {
+        return;
+    }
+    if let Some(speeds) = world.objects.get_component_mut::<Speeds>(&summon_oid) {
+        speeds.swamp_multiplier = swamp;
+    }
+    if world
+        .objects
+        .has_component::<crate::model::components::summons::PetOf>(&summon_oid)
+    {
+        crate::game_loop::servitor::recalculate_pet_stats(world, summon_oid);
+    } else {
+        crate::game_loop::skills::effects::recompute_npc_buffed_stats(world, summon_oid);
+    }
+    crate::game_loop::skills::effects::refresh_summon_info(world, summon_oid);
 }
 
 /// Java `Creature.revalidateZone(force)` for a player. Recomputes the

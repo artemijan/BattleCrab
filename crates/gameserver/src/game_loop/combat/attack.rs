@@ -548,11 +548,15 @@ fn refuses_swing(world: &mut World, attacker_oid: i32, target_oid: i32) -> bool 
         }
         return true;
     }
+    // `_transform != null && !_transform.canAttack()`, for any creature
+    // (round 25: players only).
     let cannot_attack_form = world
-        .objects
-        .get_component::<crate::model::Player>(&attacker_oid)
-        .filter(|p| p.transform_id != 0)
-        .and_then(|p| world.data.transforms.get(p.transform_id))
+        .data
+        .transforms
+        .get(crate::game_loop::admin::transforms::transform_id_of(
+            world,
+            attacker_oid,
+        ))
         .is_some_and(|t| !t.can_attack);
     if cannot_attack_form {
         if let Some(cid) = client {
@@ -697,6 +701,10 @@ fn sweep_targets(world: &World, attacker_oid: i32, main_target: i32, weapon_id: 
             continue;
         }
         // `Math.abs(calculateDirectionTo(obj) - headingAngle) > angle` → skip.
+        // J, fixed: Java does not wrap the difference, so near heading 0°/360°
+        // a target just across the seam (heading 350°, direction 10°: 340°
+        // apart) is skipped though it stands 20° off. The port takes the
+        // short way round, the cone the angle means.
         let direction = dy.atan2(dx).to_degrees();
         let mut delta = (direction - heading_deg).abs() % 360.0;
         if delta > 180.0 {
@@ -712,12 +720,21 @@ fn sweep_targets(world: &World, attacker_oid: i32, main_target: i32, weapon_id: 
 }
 
 /// `getStat().getPhysicalAttackRadius()` / `getPhysicalAttackAngle()`: a
-/// playable reads its active weapon's `damage_range` (40 and 0 bare-handed;
-/// a summon has no weapon item); any other NPC swings over 40 and its
-/// template's `<attack width>` (`NpcStat`; Java's default 120). Round 23:
-/// NPC attackers never swept.
+/// playable reads its active weapon's `damage_range` (a summon has no weapon
+/// item: 40 and 0); a bare-handed player's active weapon is its fist template
+/// (`findFistsWeaponItem`, `damage_range` `0;0;40;120`), so it sweeps over 40
+/// and 120 (round 25; the port read 40 and 0). Any other NPC swings over 40
+/// and its template's `<attack width>` (`NpcStat`; Java's default 120).
+/// Round 23: NPC attackers never swept.
 fn sweep_radius_angle(world: &World, attacker_oid: i32, weapon_id: i32) -> (i32, i32) {
     if helpers::is_playable(world, attacker_oid) {
+        let weapon_id = match world
+            .objects
+            .get_component::<crate::model::Player>(&attacker_oid)
+        {
+            Some(p) if weapon_id == 0 => p.fists_item_id(),
+            _ => weapon_id,
+        };
         if !is_npc_oid(attacker_oid)
             && let Some(t) = world.data.item_data.get(weapon_id)
         {

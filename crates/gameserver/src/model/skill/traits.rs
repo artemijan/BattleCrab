@@ -157,8 +157,8 @@ impl TraitType {
             W::TwoHandCrossbow => Self::Weapon(P::TwoHandCrossbow),
             W::Etc => Self::Weapon(P::Etc),
             // Java maps `WeaponType.NONE`/`FISHINGROD` to `TraitType.NONE`. A
-            // creature's attack type is never NONE: `combat::ranged::attack_type`
-            // falls back to the template's base attack type.
+            // bare-handed player's attack type is NONE (its fist template
+            // names no type); an NPC's falls back to its template's.
             W::None | W::FishingRod => Self::None,
         }
     }

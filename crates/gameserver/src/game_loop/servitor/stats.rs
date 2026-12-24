@@ -158,6 +158,10 @@ pub(crate) fn recalculate_pet_stats(world: &mut World, pet_oid: i32) {
                     .objects
                     .get_component::<crate::model::components::stats::GmSpeedFixed>(&pet_oid)
                     .map(|g| g.0),
+                swamp: world
+                    .objects
+                    .get_component::<crate::model::components::stats::Speeds>(&pet_oid)
+                    .map_or(1.0, |s| s.swamp_multiplier),
                 ..Default::default()
             },
         );

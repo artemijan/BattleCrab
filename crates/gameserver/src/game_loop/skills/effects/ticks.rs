@@ -1186,11 +1186,9 @@ fn handle_buff_expire_inner(world: &mut World, player_object_id: i32, skill_id: 
                     .iter()
                     .any(|e| matches!(e, SkillEffect::Compelling))
             });
-        // `Transformation.onExit` / `ChangeBody.onExit` on a summon:
-        // `stopTransformation(false)` (see `remove_transform_state`).
-        if world
-            .objects
-            .has_component::<crate::model::components::summons::SummonTransform>(&player_object_id)
+        // `Transformation.onExit` / `ChangeBody.onExit` on a summon or an
+        // NPC: `stopTransformation(false)` (see `remove_transform_state`).
+        if crate::game_loop::admin::transforms::transform_id_of(world, player_object_id) != 0
             && is_transform_buff(world, player_object_id, skill_id)
         {
             crate::game_loop::admin::transforms::remove_transform_state(world, player_object_id);

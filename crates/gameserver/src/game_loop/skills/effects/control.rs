@@ -397,7 +397,12 @@ pub(crate) fn start_effects(world: &mut World, caster_oid: i32, target_oid: i32,
             // `Transformation.onStart` — the state half of `//transform`; the
             // landed buff's `UserInfo` and the transform extras follow in the
             // tail. The cast-time gate already refuses a second transform.
-            SkillEffect::Transform { transformation_id } => {
+            // `canStart`: not on a door.
+            SkillEffect::Transform { transformation_id }
+                if !world
+                    .objects
+                    .has_component::<crate::model::door::Door>(&target_oid) =>
+            {
                 crate::game_loop::admin::transforms::apply_transform_state(
                     world,
                     target_oid,
@@ -407,10 +412,11 @@ pub(crate) fn start_effects(world: &mut World, caster_oid: i32, target_oid: i32,
             }
             // `ChangeBody.onStart`: one `Rnd.get(100)`, the first row with
             // `min <= roll < max`, and `transform(id, false)` — no transform
-            // skills. Players and summons have a transform state in this port.
+            // skills. Any creature but a door (`canStart`; round 25: NPCs).
             SkillEffect::ChangeBody { templates }
-                if is_player
-                    || crate::game_loop::servitor::owner_of(world, target_oid).is_some() =>
+                if !world
+                    .objects
+                    .has_component::<crate::model::door::Door>(&target_oid) =>
             {
                 let roll = world.roll(100);
                 if let Some(&(id, ..)) = templates

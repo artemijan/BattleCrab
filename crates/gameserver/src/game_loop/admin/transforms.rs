@@ -246,6 +246,15 @@ pub(crate) fn apply_transform_state(
         );
         return;
     }
+    // A plain NPC: `getTemplate` answers by the NPC template's sex.
+    if let Some(npc_id) = world
+        .objects
+        .get_component::<crate::model::npc::Npc>(&target)
+        .map(|n| n.npc_id)
+    {
+        transform_npc(world, target, npc_id, transform_id, display_id);
+        return;
+    }
     let flying = tf.flying;
     let tmpl = tf.template(is_female);
     let (radius, height) = (tmpl.collision_radius, tmpl.collision_height);
@@ -320,6 +329,169 @@ pub(crate) fn apply_transform_state(
     // `player.getEffectList().stopAllToggles()`.
     super::mounts::stop_all_toggles(world, target);
     crate::game_loop::helpers::recalculate_player_stats_and_vitals(world, target);
+}
+
+/// `Transform.onTransform` for an NPC (round 25; only players and summons
+/// had a transform state). The swing and the cast are aborted; the template
+/// is the transform's female one for a `<sex>FEMALE</sex>` NPC, else the
+/// male one; a flying form sets the NPC flying; the NPC is lifted by the
+/// template's collision height; its collision becomes the template's where
+/// the template names one (`getCollisionRadius/Height`); its stats are
+/// recomputed over the transform's base values and level mod
+/// ([`npc_transformed_template`]); then `broadcastInfo` (its `NpcInfo`
+/// carries the display id) and `updateAbnormalVisualEffects`. No skills, no
+/// name or title: those branches are `isPlayer()` only.
+fn transform_npc(world: &mut World, npc_oid: i32, npc_id: i32, transform_id: i32, display_id: i32) {
+    let Some(t) = world.data.npc_data.get(npc_id) else {
+        return;
+    };
+    let (is_female, base_radius, base_height) =
+        (t.is_female, t.collision_radius, t.collision_height);
+    let Some(tf) = world.data.transforms.get(transform_id) else {
+        return;
+    };
+    let tmpl = tf.template(is_female);
+    let (radius, height, flying) = (tmpl.collision_radius, tmpl.collision_height, tf.flying);
+    crate::game_loop::combat::abort_attack(world, npc_oid);
+    crate::game_loop::skills::cast::abort_cast(world, npc_oid);
+    if let Some(n) = world
+        .objects
+        .get_component_mut::<crate::model::npc::Npc>(&npc_oid)
+    {
+        n.transform_id = transform_id;
+        n.transform_display_id = display_id;
+        n.transform_flying = flying;
+    }
+    if let Some(pos) = world
+        .objects
+        .get_component_mut::<crate::model::components::space::Position>(&npc_oid)
+    {
+        pos.z = (f64::from(pos.z) + height) as i32;
+    }
+    world.objects.add_components(
+        &npc_oid,
+        Collision {
+            radius: if radius > 0.0 { radius } else { base_radius },
+            height: if height > 0.0 { height } else { base_height },
+        },
+    );
+    crate::game_loop::skills::effects::recompute_npc_buffed_stats(world, npc_oid);
+    crate::game_loop::npc::introduce_npc(world, npc_oid);
+    crate::game_loop::npc::object_info::update_abnormal_visual_effects(world, npc_oid);
+}
+
+/// `Transform.onUntransform` for an NPC: abort the swing and the cast, stop
+/// flying, and `broadcastInfo`; the collision and stats go back to the
+/// template's. `stopTransformation`'s `notifyAction(THINK)` for a non-player
+/// is left to the AI's next think. False when the NPC was not transformed.
+fn untransform_npc(world: &mut World, npc_oid: i32) -> bool {
+    let Some(npc_id) = world
+        .objects
+        .get_component::<crate::model::npc::Npc>(&npc_oid)
+        .filter(|n| n.transform_id != 0)
+        .map(|n| n.npc_id)
+    else {
+        return false;
+    };
+    crate::game_loop::combat::abort_attack(world, npc_oid);
+    crate::game_loop::skills::cast::abort_cast(world, npc_oid);
+    if let Some(n) = world
+        .objects
+        .get_component_mut::<crate::model::npc::Npc>(&npc_oid)
+    {
+        n.transform_id = 0;
+        n.transform_display_id = 0;
+        n.transform_flying = false;
+    }
+    if let Some(t) = world.data.npc_data.get(npc_id) {
+        let collision = Collision {
+            radius: t.collision_radius,
+            height: t.collision_height,
+        };
+        world.objects.add_components(&npc_oid, collision);
+    }
+    crate::game_loop::skills::effects::recompute_npc_buffed_stats(world, npc_oid);
+    crate::game_loop::npc::introduce_npc(world, npc_oid);
+    true
+}
+
+/// Java `getTransformationId()` for any creature: a player's, a summon's
+/// ([`crate::model::components::summons::SummonTransform`]) or a plain
+/// NPC's; 0 when untransformed.
+pub(crate) fn transform_id_of(world: &World, oid: i32) -> i32 {
+    if let Some(p) = world.objects.get_component::<Player>(&oid) {
+        return p.transform_id;
+    }
+    if let Some(s) = world
+        .objects
+        .get_component::<crate::model::components::summons::SummonTransform>(&oid)
+    {
+        return s.transform_id;
+    }
+    world
+        .objects
+        .get_component::<crate::model::npc::Npc>(&oid)
+        .map_or(0, |n| n.transform_id)
+}
+
+/// The template a transformed NPC's stats are finalized over, and its level
+/// mod: `calcWeaponBaseValue` reads `transform.getStats(creature, stat,
+/// base)` for the `<base>` values (pAtk, mAtk, attack speed, crit rate,
+/// range, random damage), `calcWeaponPlusBaseValue` the `<moving>` speeds for
+/// a non-stance form, and `getLevelMod` the level row's `levelMod`
+/// (`Transform::level_mod`). `None` for an NPC that is not transformed.
+///
+/// J, fixed: Java's `Transform.getStats` overwrites the form's value with
+/// `data.getStats(stat, defaultValue)` whenever the creature's level has a
+/// `<level>` row (levels 1–99 on most forms), and those rows carry only
+/// hp/mp/cp and regen, so the NPC's own base comes back for every other stat.
+/// The port keeps the form's value, as the player path does.
+pub(crate) fn npc_transformed_template(
+    world: &World,
+    npc_oid: i32,
+    t: &crate::data::npc_data::NpcTemplate,
+) -> Option<(crate::data::npc_data::NpcTemplate, Option<f64>)> {
+    let transform_id = world
+        .objects
+        .get_component::<crate::model::npc::Npc>(&npc_oid)
+        .map(|n| n.transform_id)
+        .filter(|&id| id != 0)?;
+    let tf = world.data.transforms.get(transform_id)?;
+    let tmpl = tf.template(t.is_female);
+    let mut out = t.clone();
+    if let Some(b) = &tmpl.base {
+        if let Some(v) = b.p_atk {
+            out.base_p_atk = v;
+        }
+        if let Some(v) = b.m_atk {
+            out.base_m_atk = v;
+        }
+        if let Some(v) = b.attack_speed {
+            out.base_p_atk_spd = v;
+        }
+        if let Some(v) = b.crit_rate {
+            out.base_crit_rate = v;
+        }
+        if let Some(v) = b.attack_range {
+            out.base_atk_range = v as i32;
+        }
+        if let Some(v) = b.random_damage {
+            out.base_rnd_dam = v as i32;
+        }
+        if let Some(v) = &b.attack_type {
+            // `Transform.getBaseAttackType`, `getAttackType`'s fallback.
+            out.base_attack_type = v.clone();
+        }
+    }
+    if !tf.kind.is_stance() {
+        if let Some(v) = tmpl.run_spd {
+            out.base_run_spd = v;
+        }
+        if let Some(v) = tmpl.walk_spd {
+            out.base_walk_spd = v;
+        }
+    }
+    Some((out, tf.level_mod(t.is_female, t.level)))
 }
 
 /// Java `World.GRACIA_MAX_X`: a flying transform is refused east of it.
@@ -490,6 +662,11 @@ pub(crate) fn remove_transform_state(world: &mut World, target: i32) -> bool {
     {
         crate::game_loop::combat::abort_attack(world, target);
         crate::game_loop::skills::cast::abort_cast(world, target);
+        return false;
+    }
+    // A plain NPC's untransform resends its own `NpcInfo`; the player-side
+    // broadcast is not for it.
+    if untransform_npc(world, target) {
         return false;
     }
     let transform_id = world

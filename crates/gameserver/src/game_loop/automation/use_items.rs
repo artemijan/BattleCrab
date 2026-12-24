@@ -200,7 +200,12 @@ fn cast_buffs(world: &mut World, player_oid: i32) {
         {
             return;
         }
-        let Some(level) = known_level(world, player_oid, skill_id) else {
+        // `player.getKnownSkill`, else a servitor's then the pet's
+        // `getKnownSkill` (their template skills): that summon casts it.
+        let found = known_level(world, player_oid, skill_id)
+            .map(|level| (player_oid, level))
+            .or_else(|| summon_with_skill(world, player_oid, skill_id, false));
+        let Some((caster, level)) = found else {
             forget_skill(world, player_oid, skill_id, true);
             continue;
         };
@@ -208,6 +213,7 @@ fn cast_buffs(world: &mut World, player_oid: i32) {
             continue;
         };
         let target = crate::game_loop::combat::target::current(world, player_oid);
+        // Java asks `canCastBuff(player, …)` whoever casts.
         if !can_cast_buff(world, player_oid, target, &skill) {
             continue;
         }
@@ -228,12 +234,16 @@ fn cast_buffs(world: &mut World, player_oid: i32) {
         let forced = if on_target {
             None
         } else if target.is_some_and(|t| is_playable(world, t))
-            && crate::game_loop::abnormal::has_buff(world, player_oid, skill_id)
+            && crate::game_loop::abnormal::has_buff(world, caster, skill_id)
         {
             continue;
         } else {
-            Some(player_oid)
+            Some(caster)
         };
+        if caster != player_oid {
+            summon_do_cast(world, caster, forced.or(target), &skill);
+            continue;
+        }
         if let Some(cid) = client_for_player(world, player_oid) {
             crate::game_loop::skills::cast::use_magic_on(
                 world, cid, player_oid, skill_id, false, false, forced,
@@ -307,6 +317,9 @@ fn can_cast_buff(world: &World, player_oid: i32, target: Option<i32>, skill: &Sk
 /// recast on a spoiled monster, the skill is not on reuse, and its conditions
 /// pass.
 fn can_use_magic(world: &World, caster: i32, target: i32, skill: &Skill) -> bool {
+    // J, fixed: for a servitor caster Java's `playable.getInventory()` is
+    // null and an item-consuming skill throws; here a caster with no
+    // inventory holds nothing and is refused.
     if skill.item_consume_count > 0
         && world
             .objects
@@ -374,12 +387,34 @@ fn cast_attack_skills(world: &mut World, player_oid: i32) {
         let Some(&skill_id) = s.skills.get(s.skill_index) else {
             return;
         };
-        let Some(level) = known_level(world, player_oid, skill_id) else {
+        // `player.getKnownSkill`, else a servitor's or the pet's known skill
+        // or `PetSkillData` row; a pet's skill on reuse moves the order on and
+        // ends the pass.
+        let found = known_level(world, player_oid, skill_id)
+            .map(|level| (player_oid, level))
+            .or_else(|| summon_with_skill(world, player_oid, skill_id, true));
+        let Some((caster, level)) = found else {
             s.skills.retain(|&x| x != skill_id);
             s.skill_index = 0;
             store(world, player_oid, s);
             return;
         };
+        if caster != player_oid
+            && world
+                .objects
+                .has_component::<crate::model::components::summons::PetOf>(&caster)
+            && world
+                .data
+                .skill_data
+                .get(skill_id, level)
+                .is_some_and(|sk| {
+                    crate::game_loop::skills::cast::is_skill_disabled(world, caster, sk)
+                })
+        {
+            s.skill_index += 1;
+            store(world, player_oid, s);
+            return;
+        }
         // Casting on self stops movement.
         if target == Some(player_oid) {
             store(world, player_oid, s);
@@ -427,8 +462,16 @@ fn cast_attack_skills(world: &mut World, player_oid: i32) {
         let Some(skill) = world.data.skill_data.get(skill_id, level).cloned() else {
             continue;
         };
-        if !can_use_magic(world, player_oid, target, &skill) {
+        if !can_use_magic(world, caster, target, &skill) {
             continue;
+        }
+        if caster != player_oid {
+            // `pet.setTarget(target)` + `Summon.useMagic(skill, null, true,
+            // false)`, which aims at the owner's target.
+            crate::game_loop::servitor::summon_use_magic(
+                world, player_oid, caster, &skill, true, false,
+            );
+            return;
         }
         if let Some(cid) = client_for_player(world, player_oid) {
             crate::game_loop::skills::cast::use_magic(
@@ -437,6 +480,61 @@ fn cast_attack_skills(world: &mut World, player_oid: i32) {
         }
         return;
     }
+}
+
+/// The first of the player's summons (servitors, then the pet, Java's
+/// `SUMMON_SEARCH` order) that knows the skill, with its level.
+fn summon_with_skill(
+    world: &World,
+    player_oid: i32,
+    skill_id: i32,
+    pet_tree: bool,
+) -> Option<(i32, i32)> {
+    crate::game_loop::servitor::summons_of(world, player_oid)
+        .into_iter()
+        .find_map(|summon| {
+            summon_skill_level(world, summon, skill_id, pet_tree).map(|level| (summon, level))
+        })
+}
+
+/// `summon.getKnownSkill(id)` — the summon's template skills, which the
+/// `Creature` constructor copies in — then, with `pet_tree`,
+/// `PetSkillData.getKnownSkill(summon, id)`.
+fn summon_skill_level(
+    world: &World,
+    summon_oid: i32,
+    skill_id: i32,
+    pet_tree: bool,
+) -> Option<i32> {
+    let t = crate::game_loop::npc::npc_template(world, summon_oid)?;
+    t.skill_list
+        .iter()
+        .find(|&&(id, _)| id == skill_id)
+        .map(|&(_, level)| level)
+        .or_else(|| {
+            pet_tree
+                .then(|| world.data.pet_skills.known_level(t.id, skill_id))
+                .flatten()
+        })
+}
+
+/// A summon's `doCast(skill)`: `SkillCaster.castSkill` resolves the skill's
+/// target from the selection (`Skill.getTarget`, no ctrl, no shift) and casts
+/// through `checkUseConditions`, without `useMagic`'s checks. The port keeps
+/// no target on a summon; Java's buff loop resets it to the owner's after
+/// each self cast, so the owner's target stands in for it.
+fn summon_do_cast(world: &mut World, summon_oid: i32, selected: Option<i32>, skill: &Skill) {
+    let Some(target) = crate::game_loop::skills::cast::resolve_handler_target(
+        world,
+        summon_oid,
+        selected.unwrap_or(0),
+        skill.target_type,
+        skill,
+        false,
+    ) else {
+        return;
+    };
+    crate::game_loop::npc::cast::cast_checked(world, summon_oid, target, skill);
 }
 
 /// `stopAutoUseTask`'s `resetSkillOrder`.
@@ -570,7 +668,8 @@ fn toggle_in(list: &mut Vec<i32>, id: i32) {
 }
 
 /// The skill page's list: the player's skills without the siege skills,
-/// passives, toggles and `DisabledSkillIds`. Java walks `getAllSkills()` (a
+/// then its summons' (round 25), all without passives, toggles and
+/// `DisabledSkillIds`. Java walks `getAllSkills()` (a
 /// hash map, so in no set order; here by id), the transient clan skills
 /// included, and then strikes the worn items' skills (`skills.remove(skill)`:
 /// the same id and level), a learned one that matches included. Augment,
@@ -610,11 +709,29 @@ fn skill_entries(world: &World, player_oid: i32) -> Vec<Skill> {
         })
         .unwrap_or_default();
     book.sort_unstable();
+    book.retain(|(id, _)| !SIEGE_SKILLS.contains(id));
+    // Then each servitor's and the pet's skills: the template's
+    // (`getAllSkills`) and every `PetSkillData` row (`getKnownSkills`). The
+    // siege filter is the player's alone; `!skills.contains(skill)` keeps one
+    // copy of an id and level.
+    for summon in crate::game_loop::servitor::summons_of(world, player_oid) {
+        let Some(t) = crate::game_loop::npc::npc_template(world, summon) else {
+            continue;
+        };
+        for entry in t
+            .skill_list
+            .iter()
+            .copied()
+            .chain(world.data.pet_skills.known_skills(t.id))
+        {
+            if !book.contains(&entry) {
+                book.push(entry);
+            }
+        }
+    }
     book.into_iter()
         .filter(|entry| !worn.contains(entry))
-        .filter(|(id, _)| {
-            !SIEGE_SKILLS.contains(id) && !world.cfg.auto_play.disabled_skills.contains(id)
-        })
+        .filter(|(id, _)| !world.cfg.auto_play.disabled_skills.contains(id))
         .filter_map(|(id, lv)| world.data.skill_data.get(id, lv))
         .filter(|sk| !is_passive(sk) && !is_toggle(sk))
         .cloned()

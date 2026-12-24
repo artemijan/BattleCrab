@@ -110,15 +110,17 @@ fn the_detect_weakness_skills_parse_their_traits() {
 fn a_weapon_defence_trait_softens_that_weapons_hits() {
     let mut world = two_players();
     world.data.item_data = dist::items_owned();
-    // Bare-handed: the attack type is FIST, which nothing here defends.
+    // Bare-handed: the attack type is the fist template's NONE, which
+    // nothing here defends.
     assert_eq!(calc_weapon_trait_bonus(&world, ATTACKER, TARGET), 1.0);
-    // A FIST defence does soften a bare-handed swing.
+    // Nor does a FIST defence: the bare-handed swing is NONE, not FIST
+    // (round 25).
     merge_defence_traits(
         &mut world,
         TARGET,
         &[(TraitType::Weapon(WeaponTrait::Fist), 0.25)],
     );
-    assert_eq!(calc_weapon_trait_bonus(&world, ATTACKER, TARGET), 0.75);
+    assert_eq!(calc_weapon_trait_bonus(&world, ATTACKER, TARGET), 1.0);
     remove_defence_traits(
         &mut world,
         TARGET,

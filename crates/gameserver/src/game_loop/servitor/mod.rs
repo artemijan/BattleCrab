@@ -38,6 +38,7 @@ pub(crate) use ai::{
     all_servitors_defend, avoid_attack, defend_owner, handle_pet_action, handle_servitor_action,
     on_owner_death, servitor_follow_tick, set_immobilized_follow, summon_attack, summon_avoid_run,
     summon_cast_intention, summon_cast_think, summon_follows, summon_idle, summon_stop,
+    summon_use_magic,
 };
 #[cfg(test)]
 pub(crate) use ai::{summon_attack_order, summon_toggle_follow, use_servitor_skill};

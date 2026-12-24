@@ -70,6 +70,26 @@ impl PetSkillData {
         grown.min(max_level)
     }
 
+    /// `getKnownSkills(pet)`: every row for the NPC as `(skill, level)`, a
+    /// growing row at level 1 (`SkillHolder.getSkill` takes `max(level, 1)`;
+    /// the summon's own level is not asked). File order; Java's hash order is
+    /// unspecified.
+    pub fn known_skills(&self, npc_id: i32) -> impl Iterator<Item = (i32, i32)> + '_ {
+        self.skills
+            .get(&npc_id)
+            .into_iter()
+            .flatten()
+            .map(|&(id, level)| (id, level.max(1)))
+    }
+
+    /// `getKnownSkill(pet, skillId)`: the row's level (a growing row at 1),
+    /// `None` when the NPC has no row for the skill.
+    pub fn known_level(&self, npc_id: i32, skill_id: i32) -> Option<i32> {
+        self.known_skills(npc_id)
+            .find(|&(id, _)| id == skill_id)
+            .map(|(_, level)| level)
+    }
+
     #[doc(hidden)]
     pub fn insert_for_test(&mut self, npc_id: i32, skill_id: i32, level: i32) {
         self.skills

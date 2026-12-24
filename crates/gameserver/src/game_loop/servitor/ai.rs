@@ -1002,7 +1002,7 @@ fn use_pet_skill(
 /// `dont_move` (Shift) reaches Java's target handlers, which return no target
 /// when the summon may not walk and stands outside the cast range; that is
 /// step 3's message.
-fn summon_use_magic(
+pub(crate) fn summon_use_magic(
     world: &mut World,
     owner_oid: i32,
     summon_oid: i32,

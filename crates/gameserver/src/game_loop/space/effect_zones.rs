@@ -312,7 +312,9 @@ pub(crate) fn swamp_at(world: &World, oid: i32) -> (f64, i32) {
             if !siege_in_progress(world, p.castle_id) {
                 continue;
             }
-            if crate::game_loop::siege::is_siege_defender(world, p.castle_id, oid) {
+            // `creature.asPlayer()`: a summon answers with its owner.
+            let player = crate::game_loop::servitor::owner_of(world, oid).unwrap_or(oid);
+            if crate::game_loop::siege::is_siege_defender(world, p.castle_id, player) {
                 continue;
             }
         }

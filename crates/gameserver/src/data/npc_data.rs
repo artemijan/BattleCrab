@@ -110,6 +110,11 @@ pub struct NpcTemplate {
     /// the templates that declare no race — Java leaves the field null
     /// there, and a null never equals anything, playable or not.
     pub race: Option<i32>,
+    /// `<sex>FEMALE</sex>` — Java `getSex() == Sex.FEMALE`, which picks a
+    /// transform's female template for a transformed NPC
+    /// (`Transform.getTemplate`); `MALE` and `ETC` take the male one.
+    #[serde(default)]
+    pub is_female: bool,
 
     // <stats str/int/dex/wit/con/men> — parsed for G9 formulas.
     pub base_str: i32,
@@ -693,6 +698,7 @@ pub fn default_template(id: i32) -> NpcTemplate {
         server_side_name: false,
         server_side_title: false,
         race: None,
+        is_female: false,
         base_str: 40,
         base_int: 21,
         base_dex: 30,
@@ -812,6 +818,7 @@ fn parse_file(
     let mut minion_group = String::new();
     // `<race>` text scope (Java `NpcTemplate.setRace`).
     let mut in_race = false;
+    let mut in_sex = false;
     // `<ai>` scope: its `<skill minChance maxChance/>` child carries the
     // skill-chance pair (Java `minSkillChance`/`maxSkillChance`).
     let mut in_ai = false;
@@ -846,6 +853,8 @@ fn parse_file(
                     }
                 } else if in_race && let Some(t) = cur.as_mut() {
                     t.race = parse_race(text.trim());
+                } else if in_sex && let Some(t) = cur.as_mut() {
+                    t.is_female = text.trim().eq_ignore_ascii_case("FEMALE");
                 }
                 continue;
             }
@@ -866,6 +875,7 @@ fn parse_file(
                     "corpsetime" => in_corpse_time = false,
                     "excrteffect" => in_ex_crt_effect = false,
                     "race" => in_race = false,
+                    "sex" => in_sex = false,
                     "clan" => in_clan = false,
                     "ignorenpcid" => in_ignore_npc_id = false,
                     "drop" | "lucky" | "spoil" => drop_scope = DropScope::None,
@@ -1139,6 +1149,7 @@ fn parse_file(
             "corpsetime" => in_corpse_time = !self_closing,
             "excrteffect" => in_ex_crt_effect = !self_closing,
             "race" => in_race = !self_closing,
+            "sex" => in_sex = !self_closing,
             "minions" => {
                 in_minions = !self_closing;
                 if in_minions {

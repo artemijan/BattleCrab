@@ -218,7 +218,7 @@ impl<'a> Blocks<'a> {
 
 /// Port of `serverpackets/NpcInfo` (masked, 5 mask bytes / "mask_bits_37").
 /// Component selection follows the Java constructor with the not-yet-modeled
-/// state at its defaults: no summon animation, no water/clone/transform,
+/// state at its defaults: no summon animation, no water/clone,
 /// no clan, reputation 0, pvp flag 0. The localisation
 /// pass (`MULTILANG_ENABLE`) is skipped.
 /// `abnormal_visuals` are the mob's live `AbnormalVisualEffect` client ids
@@ -359,12 +359,18 @@ pub fn npc_info(
     if npc.display_effect > 0 {
         b.add(T::DisplayEffect);
     }
+    // `if (npc.getTransformationDisplayId() > 0)` (round 25).
+    if npc.transform_display_id > 0 {
+        b.add(T::Transformation);
+    }
     // Java `if (isInsideZone(WATER) || isFlying()) SWIM_OR_FLY` and
-    // `if (isFlying()) FLYING` (the template's `<status flying>`).
-    if *in_water || t.flying {
+    // `if (isFlying()) FLYING` (the template's `<status flying>`, or a flying
+    // transform's `setFlying(true)`).
+    let flying = t.flying || npc.transform_flying;
+    if *in_water || flying {
         b.add(T::SwimOrFly);
     }
-    if t.flying {
+    if flying {
         b.add(T::Flying);
     }
     // Java `if (npc.getClanId() > 0)` + its non-monster/peace-zone gate —
@@ -466,6 +472,9 @@ pub fn npc_info(
     w.write_i32(0); // PET_EVOLUTION_ID
     if b.contains(T::DisplayEffect) {
         w.write_i32(npc.display_effect);
+    }
+    if b.contains(T::Transformation) {
+        w.write_i32(npc.transform_display_id);
     }
     if b.contains(T::CurrentHp) {
         w.write_i32(vitals.cur_hp as i32);

@@ -19,16 +19,8 @@ need an audit first. V items come first in each group.
 
 ## Skills/effects
 
-- [ ] **J** Polearm sweep angle: the port wraps the heading difference at 180°; Java's `Math.abs(calculateDirectionTo(obj) - headingAngle) > angle` does not wrap, so near heading 0°/360° Java skips targets the port sweeps — round24-backlog-other-a §Left
-- [ ] **M** `apply_transform_state` gives a non-summon NPC the player path (male template z lift and collision); Java uses the NPC template's sex and `broadcastInfo`, and `NpcInfo` carries no transformation block — round24-backlog-net-a §Left
-- [ ] **M** ChangeBody and Transformation on NPCs: only players have a transform state in the port — round8-effects-control §Not reached, round23-backlog-skills §8, §36
 - [ ] **M** The same skill from two casters: the buff list is keyed by skill id — round8-templates §Not reached, round23-backlog-skills §15
-- [ ] **M** findFistsWeaponItem: a bare-handed player's `getActiveWeaponItem()` is the fist template; still read as "no weapon" by `getAttackType` (fist = `NONE`, not the template's `FIST`: weapon trait, weapon-kind conditions), `PlayableStat.getPhysicalAttackRadius/Angle` (fist 40/120), `RequestAutoSoulShot`'s fist refusal, and the fist is the login class's, not the current one's (blow crit and UserInfo range done) — round10-player-a §Not reached, round23-backlog-skills §24, round24-backlog-items-skills §11
-- [ ] **M** NPC transforms (the isNpc branches of Transform) not ported — round13-skill-objects §4.7, round23-backlog-skills §8, §36
 - [ ] **M** SkillList lacks Java's 300 ms debounce (sendSkillList coalesces the calls within 300 ms and sends AcquireSkillList with it) — round23-backlog-skills §41
-- [ ] **M** Auto play: FOLLOW on the party leader when it has no target (no player follow intention) — round23-backlog-skills §46
-- [ ] **M** Auto use: servitor/pet skills — the `.autouse` page lists and the loops cast the player's own skills only — round23-backlog-skills §47
-- [ ] **M** SwampZone summon slowdown: the swamp multiplier applies to players only — round23-backlog-skills §48
 
 ## NPC/AI
 

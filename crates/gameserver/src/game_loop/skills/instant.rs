@@ -571,9 +571,9 @@ pub(super) fn blow(
     };
     // Java `calcBlowSuccess` reads `weaponCritical` — the active weapon's raw
     // `critRate` stat (no DEX bonus, no ×10 finalize). A bare-handed player's
-    // `getActiveWeaponItem()` is their fist template (`findFistsWeaponItem`:
-    // critRate 6, the Orc Shaman Fist 8); NPC casters use their template's
-    // `baseCritRate`.
+    // `getActiveWeaponItem()` is their fist template (`findFistsWeaponItem`
+    // of the login class: critRate 6, the Orc Shaman Fist 8); NPC casters use
+    // their template's `baseCritRate`.
     let weapon_crit = {
         let rhand = world
             .objects
@@ -585,7 +585,7 @@ pub(super) fn blow(
             .objects
             .get_component::<crate::model::Player>(&caster_oid)
         {
-            Some(p) if rhand == 0 => crate::data::ItemData::fists_item_id(p.class_id),
+            Some(p) if rhand == 0 => p.fists_item_id(),
             _ => rhand,
         };
         let from_weapon = (rhand != 0)
