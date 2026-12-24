@@ -116,7 +116,7 @@ need an audit first. V items come first in each group.
 - [ ] **V** SummonClick on another player's summon: Java's FOLLOW not ported (no player follow intention) — round10-item-click-handlers §4.4
 - [ ] **V** NpcClick talk: the NPC's onRandomAnimation on talk not done (Folk carry no NpcAi throttle) — round10-item-click-handlers §5.2
 - [ ] **M** Passive-stance sidestep (SummonAI.avoidAttack): the port moves at once, not on Java's next 100 ms tick, and an evaded blow does not trigger it — 2026-12-22-round2 §Status (Pets 2.9)
-- [ ] **M** Not compared: ExAlchemySkillList contents, and the Trandon, Monk of Chaos, Healer Trainer and Alchemist Manager scripts beyond the list openers — 2026-12-22-round2 §Skill learning, Not covered
+- [ ] **M** Not compared: the Trandon, Monk of Chaos, Healer Trainer and Alchemist Manager scripts beyond the list openers — 2026-12-22-round2 §Skill learning, Not covered
 - [ ] **M** Not compared line by line: unsummon on a subclass change (Player.setActiveClass) — 2026-12-22-round2 §Pets, Not reached
 - [ ] **M** Not checked: CommissionManager.isAutoAttackable (monsters may attack the commission manager) — round4-auction §Not reached
 - [ ] **M** Being attacked should make an NPC think at once (Java onIntentionAttack after the first blow); the port waits for the next 1 s think — round7-monster-ai §4.4
@@ -215,7 +215,6 @@ need an audit first. V items come first in each group.
 - [ ] **M** The 77 Java `broadcastPacket(new NpcSay…)` sites are not told apart from `broadcastSay` in scripts using `ctx.npc_say` (all get the 1250 radius) — round14-npc-dialogs-messages §5.3
 - [ ] **M** `SmParam::SkillName` has no sub-level and no display-id text branch (24 sites) — round14-npc-dialogs-messages §6.3
 - [ ] **M** Radar keeps no marker set, so `removeAllMarkers` is not reproduced — round14-npc-dialogs-messages §6.7
-- [ ] **M** `ExDuelUpdateUserInfo` also goes out on an MP-only change (Java: CP or HP) — round14-pets-clans-daily §11.2
 - [ ] **M** PetManager: `EvolveFinalizer`'s `MagicSkillLaunched` 900 ms after an evolve/restore — round14-summons-pets §4.6
 - [ ] **V** Client check: the summon-type byte now follows Java (servitor 1, pet 2); confirm the pet/servitor windows and party summon rows — round14-summons-pets §1.1
 - [ ] **V** Client check: type-1 `ExShowScreenMessage` (TvT banners, Sibi coin line) and the SystemMessage byte parameter (type 20, CoC countdown) — round14-npc-dialogs-messages §6

@@ -11,9 +11,11 @@
 //! - `RequestExAcceptJoinMPCC` re-validates that the requestor still leads a
 //!   party — Java NPEs on `requestor.getParty()` if it dissolved mid-invite
 //!   (`RequestExAcceptJoinMPCC.java:54`).
-//!   Kept faithfully even though they look odd: the duplicate SM 1580/1582 the
-//!   accept path sends on top of the constructor/`addParty` broadcasts, and the
-//!   roster query answering for any party with no shared-channel check.
+//! - The accept path does not repeat SM 1580/1582 on top of the
+//!   constructor/`addParty` broadcasts (J, fixed), and the oust refuses a
+//!   member of the leader's own party (J, fixed).
+//!   Kept faithfully even though it looks odd: the roster query answering
+//!   for any party with no shared-channel check.
 
 use crate::game_loop::helpers::send_to_player;
 use crate::game_loop::helpers::{get_others_in_matching_room, send_to_client};
@@ -138,20 +140,14 @@ fn has_forming_right(world: &World, object_id: i32) -> bool {
     let Some(player) = world.objects.get_component::<Player>(&object_id) else {
         return false;
     };
-    if let Some(clan) = world.clans.get(&player.clan_id) {
-        if clan.leader_id == object_id && clan.level >= FORMING_CLAN_LEVEL {
-            return true;
-        }
-        if clan.pledge_class_of(object_id) >= FORMING_PLEDGE_CLASS
-            && world
-                .objects
-                .get_component::<crate::model::components::skills::SkillBook>(&object_id)
-                .is_some_and(|book| book.0.contains_key(&CLAN_IMPERIUM_SKILL_ID))
-        {
-            return true;
-        }
+    if world
+        .clans
+        .get(&player.clan_id)
+        .is_some_and(|clan| clan.leader_id == object_id && clan.level >= FORMING_CLAN_LEVEL)
+    {
+        return true;
     }
-    world
+    if world
         .objects
         .get_component::<crate::model::inventory::Inventory>(&object_id)
         .is_some_and(|inv| {
@@ -159,6 +155,16 @@ fn has_forming_right(world: &World, object_id: i32) -> bool {
                 .iter()
                 .any(|i| i.item_id == STRATEGY_GUIDE_ITEM_ID)
         })
+    {
+        return true;
+    }
+    // `getPledgeClass()` is the player's own rank field (Java needs no clan
+    // here), not a recomputation from the clan's table.
+    player.pledge_class >= FORMING_PLEDGE_CLASS
+        && world
+            .objects
+            .get_component::<crate::model::components::skills::SkillBook>(&object_id)
+            .is_some_and(|book| book.0.contains_key(&CLAN_IMPERIUM_SKILL_ID))
 }
 
 pub(crate) fn handle_request_ex_ask_join_mpcc(world: &mut World, client_id: u32, body: &[u8]) {
@@ -363,34 +369,15 @@ fn join_channel(world: &mut World, requestor: i32, answerer: i32) {
         return;
     }
 
-    let mut new_cc = false;
     let cc_id = match cc_id_of_party(world, req_party) {
         Some(id) => id,
-        None => {
-            new_cc = true;
-            create_channel(world, requestor, req_party)
-        }
+        None => create_channel(world, requestor, req_party),
     };
-    if new_cc {
-        // Java sends the formation message to the requestor a second time on
-        // top of the constructor broadcast — kept for parity.
-        send_sm(
-            world,
-            requestor,
-            sm_ids::THE_COMMAND_CHANNEL_HAS_BEEN_FORMED,
-            &[],
-        );
-    }
+    // J, fixed: Java's handler sends the requestor "The Command Channel has
+    // been formed" again on top of the constructor's party broadcast, and
+    // the answerer "You have joined" again on top of `addParty`'s, so each
+    // saw the line twice. The broadcasts alone tell everyone once.
     add_party_to_channel(world, cc_id, ans_party);
-    if !new_cc {
-        // Same duplicate on the join side (`addParty` already told the party).
-        send_sm(
-            world,
-            answerer,
-            sm_ids::YOU_HAVE_JOINED_THE_COMMAND_CHANNEL,
-            &[],
-        );
-    }
 }
 
 // ---------------------------------------------------------------------------
@@ -480,7 +467,10 @@ pub(crate) fn handle_request_ex_oust_from_mpcc(world: &mut World, client_id: u32
         send_sm(world, player, sm_ids::YOUR_TARGET_CANNOT_BE_FOUND, &[]);
         return;
     }
-    if target == Some(player) {
+    // J, fixed: Java stops only at the leader naming himself; naming one of
+    // his own party members removed the leader's own party, leaving a
+    // channel led from outside it (or disbanding a two-party one).
+    if target == Some(player) || target_party == player_party {
         return;
     }
     let (cc_id, target_party) = (player_cc.unwrap(), target_party.unwrap());

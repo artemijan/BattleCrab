@@ -90,6 +90,11 @@ pub struct Duel {
     /// the duel, or hitting an NPC or a stranger's summon. A 1v1 is cancelled
     /// on the next condition check; a party duel ignores it, as in Java.
     pub interrupted: bool,
+    /// The CP and HP each duellist's `ExDuelUpdateUserInfo` last showed the
+    /// other side: Java sends the panel only when CP or HP moved ("In duel MP
+    /// updated only with CP or HP"), so an MP-only change sends nothing.
+    /// Behind a `RefCell` because the send runs from `&World` status paths.
+    pub panel_sent: std::cell::RefCell<Vec<(i32, (i32, i32))>>,
 }
 
 impl Duel {
@@ -614,7 +619,9 @@ pub(crate) fn handle_request_duel_surrender(world: &mut World, client_id: u32) {
     let Some(oid) = world.player_oid(client_id) else {
         return;
     };
-    let Some(duel_id) = world.objects.get_component::<DuelRef>(&oid).map(|r| r.0) else {
+    // `DuelManager.doSurrender` asks `isInDuel()`: nothing to give up
+    // during the countdown.
+    let Some(duel_id) = live_duel_id(world, oid) else {
         return;
     };
     let Some(duel) = world.duels.get(&duel_id) else {
@@ -683,6 +690,7 @@ fn start_countdown(
             defeated: Vec::new(),
             winner_team: 0,
             interrupted: false,
+            panel_sent: Default::default(),
         },
     );
     // Everyone is "in" the duel from the countdown on, so nobody can be
@@ -844,6 +852,11 @@ fn start_duel(world: &mut World, duel_id: u32) {
             if let Some(pkt) = duel_user_info(world, opponent) {
                 helpers::send_to_player(world, oid, pkt);
             }
+        }
+    }
+    if let Some(duel) = world.duels.get(&duel_id) {
+        for oid in duel.everyone() {
+            panel_changed(world, duel, oid);
         }
     }
     world
@@ -1073,11 +1086,39 @@ pub(crate) fn broadcast_status_to_opposite_team(world: &World, oid: i32) {
         (true, 2) => duel.team_a.clone(),
         _ => return,
     };
+    if !panel_changed(world, duel, oid) {
+        return;
+    }
     let Some(pkt) = duel_user_info(world, oid) else {
         return;
     };
     for other in others {
         helpers::send_to_player(world, other, pkt.clone());
+    }
+}
+
+/// Records the duellist's current CP and HP as shown; true when either
+/// differs from what the other side last saw (or nothing was shown yet).
+fn panel_changed(world: &World, duel: &Duel, oid: i32) -> bool {
+    let cp = world
+        .objects
+        .get_component::<PlayerVitals>(&oid)
+        .map_or(0, |pv| pv.cur_cp as i32);
+    let hp = world
+        .objects
+        .get_component::<Vitals>(&oid)
+        .map_or(0, |v| v.cur_hp as i32);
+    let mut sent = duel.panel_sent.borrow_mut();
+    match sent.iter_mut().find(|(who, _)| *who == oid) {
+        Some((_, shown)) if *shown == (cp, hp) => false,
+        Some((_, shown)) => {
+            *shown = (cp, hp);
+            true
+        }
+        None => {
+            sent.push((oid, (cp, hp)));
+            true
+        }
     }
 }
 

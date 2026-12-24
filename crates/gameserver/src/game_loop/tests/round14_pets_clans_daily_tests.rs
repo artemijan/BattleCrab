@@ -251,6 +251,12 @@ fn a_duellists_bars_reach_the_opponent() {
     drain(&mut oa);
     drain(&mut ob);
 
+    // The panel follows a CP or HP move (round 16: not an MP-only one).
+    world
+        .objects
+        .get_component_mut::<Vitals>(&A)
+        .unwrap()
+        .cur_hp -= 10.0;
     crate::game_loop::party::notify_party_vitals(&world, A);
     assert!(
         drain(&mut ob)

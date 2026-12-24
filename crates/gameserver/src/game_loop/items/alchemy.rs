@@ -184,7 +184,9 @@ pub(crate) fn handle_mix_cube(world: &mut World, client_id: u32, body: &[u8]) {
     }
     let (outcome, shares) = match mix(world, client_id, oid, &items) {
         Ok(shares) => (CubeOutcome::SuccessNormal, shares),
-        Err((outcome, message)) => {
+        // An object id the bag does not hold: Java returns with no answer.
+        Err(None) => return,
+        Err(Some((outcome, message))) => {
             if let Some(message) = message {
                 send_sm_bare_to_client(world, client_id, message);
             }
@@ -201,43 +203,45 @@ pub(crate) fn handle_mix_cube(world: &mut World, client_id: u32, body: &[u8]) {
 type CubeRefusal = (CubeOutcome, Option<i16>);
 
 /// What the items are worth and how many of them are Elcyum Crystals.
-fn appraise(world: &World, oid: i32, items: &[(i32, i64)]) -> Result<(i64, i64), CubeRefusal> {
+/// `Err(None)` is Java's silent return (an item the bag does not hold).
+fn appraise(
+    world: &World,
+    oid: i32,
+    items: &[(i32, i64)],
+) -> Result<(i64, i64), Option<CubeRefusal>> {
     const WRONG: CubeRefusal = (CubeOutcome::FailItemWrong, None);
-    let bag = world
-        .objects
-        .get_component::<Inventory>(&oid)
-        .ok_or(WRONG)?;
+    let bag = world.objects.get_component::<Inventory>(&oid).ok_or(None)?;
     let (mut price, mut elcyum) = (0, 0);
     for (i, &(item_oid, count)) in items.iter().enumerate() {
         // F261: the same stack in two slots passed, and broke off half way
         // with the first lot gone.
         if items[..i].iter().any(|&(other, _)| other == item_oid) {
-            return Err(WRONG);
+            return Err(Some(WRONG));
         }
-        let item = bag
-            .by_object_id(item_oid)
-            .filter(|item| item.count >= count)
-            .ok_or(WRONG)?;
+        let item = bag.by_object_id(item_oid).ok_or(None)?;
+        if item.count < count {
+            return Err(Some(WRONG));
+        }
         let worth = world
             .data
             .item_data
             .get(item.item_id)
             .map_or(0, |t| t.price);
         if worth == 0 {
-            return Err((WRONG.0, Some(sm_ids::THIS_ITEM_CANNOT_BE_COMBINED)));
+            return Err(Some((WRONG.0, Some(sm_ids::THIS_ITEM_CANNOT_BE_COMBINED))));
         }
         if item.enchant_level > 0 || item.is_augmented() {
-            return Err((
+            return Err(Some((
                 WRONG.0,
                 Some(sm_ids::YOU_CANNOT_COMBINE_ITEMS_THAT_HAVE_BEEN_ENCHANTED_OR_AUGMENTED),
-            ));
+            )));
         }
         price += worth * count;
         if item.item_id == ELCYUM_CRYSTAL {
             elcyum = count;
         } else if i == 3 {
             // The fourth place is the crystal's.
-            return Err(WRONG);
+            return Err(Some(WRONG));
         }
     }
     Ok((price, elcyum))
@@ -272,15 +276,15 @@ fn mix(
     client_id: u32,
     oid: i32,
     items: &[(i32, i64)],
-) -> Result<Vec<(CubeShare, i32, i64)>, CubeRefusal> {
+) -> Result<Vec<(CubeShare, i32, i64)>, Option<CubeRefusal>> {
     if known_skill_level(world, oid, ALCHEMY_CUBE).is_none() && !is_gm(world, oid) {
-        return Err((CubeOutcome::FailSkillWrong, None));
+        return Err(Some((CubeOutcome::FailSkillWrong, None)));
     }
     let (price, elcyum) = appraise(world, oid, items)?;
     let share = if items.len() < 3 { 0.3 } else { 0.5 };
     let mut stones = ((price / 5000) as f64 * share) as i64;
     if stones <= 0 {
-        return Err((CubeOutcome::FailItemWrong, None));
+        return Err(Some((CubeOutcome::FailItemWrong, None)));
     }
     let mut changes = Vec::new();
     for &(item_oid, count) in items {
