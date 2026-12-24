@@ -618,3 +618,12 @@ Audit: `parity-audit-2026-12-24-round32-backlog-tail.md`.
 | Login | the player is spawned before the EnterWorld burst and restored silently in `Player.restore` order (augments, enchant options, soul crystals, agathions, item skills and runes, dyes, dual-class, abilities, passives, then the weight and expertise penalties); the burst's SkillList and UserInfo carry the grants; no post-burst grant packets |
 | Skill list | 4270 (weight penalty) listed at its band, as `refreshOverloaded` adds it to `_skills` |
 
+## Round 33 (2026-12-24)
+
+Audit: `parity-audit-2026-12-24-round33-backlog-tail.md`.
+
+| What | Result |
+|---|---|
+| Talk stop | one `position::is_moving` (a pending path search counts); talking while moving stops the player, talking to a moving NPC sends the player's StopMove even when standing (`NpcClick.onAction`) |
+| Offline traders | restored through `restore_char_data` (`Player.load` → `Player.restore`): item, option, agathion, rune, dye and dual-class skills, abilities and penalties |
+

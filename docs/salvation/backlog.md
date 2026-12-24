@@ -22,6 +22,7 @@ need an audit first. V items come first in each group.
 
 ## NPC/AI
 
+- [ ] **M** The talk-to-NPC stop of a moving player does only `clientStopMoving`; Java's `setIntention(ACTIVE)` also sets ACTIVE, clears the cast target and runs `clientStopAutoAttack` (nothing if already ACTIVE) — round33-backlog-tail §Left
 ## Network/packets
 
 - [ ] **M** `CharacterCreate` has no `FakePlayerData.getProperName` refusal (bites only with fake players loaded) — round24-backlog-net-a §Left
