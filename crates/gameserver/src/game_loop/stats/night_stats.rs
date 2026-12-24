@@ -107,6 +107,10 @@ pub(crate) fn on_day_night_change(world: &mut World, night: bool) {
         sm_ids::IT_IS_DAWN_AND_THE_EFFECT_OF_S1_WILL_NOW_DISAPPEAR
     };
     for oid in players {
+        // `recalculateStats(true)`'s copy of the old maps. One clone per
+        // online player per flip (twice a game day); Java's bearer set is
+        // walked here as the player list, see the module note.
+        let before = crate::game_loop::character::player_info::stat_snapshot(world, oid);
         let buff_moved = refresh_one(world, oid, night);
         // The passive half: Shadow Sense (294) is a passive, pumped by
         // `recompute_conditioned_passives`, which reads the clock. Only a
@@ -122,8 +126,9 @@ pub(crate) fn on_day_night_change(world: &mut World, night: bool) {
         if !buff_moved && !passive_moved {
             continue;
         }
-        // `recalculateStats(true)`: the moved stat reaches the client.
-        crate::game_loop::character::player_info::send_user_info(world, oid);
+        // `recalculateStats(true)` → `broadcastModifiedStats`: the moved
+        // stat's blocks (accuracy: STATS) and `CharInfo` to onlookers.
+        crate::game_loop::character::player_info::broadcast_modified_stats(world, oid, before);
         let knows = world
             .objects
             .get_component::<crate::model::components::skills::SkillBook>(&oid)

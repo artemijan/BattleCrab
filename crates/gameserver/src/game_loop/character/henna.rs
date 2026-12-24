@@ -586,13 +586,16 @@ fn revoke_skills(world: &mut World, oid: i32, henna: &crate::data::henna_data::H
             o.0.remove(id);
         }
     }
+    // `recalculateStats(true)`'s copy of the old maps, from before the pump
+    // buffs go, so `broadcastModifiedStats` sees their stats leave.
+    let before = crate::game_loop::character::player_info::stat_snapshot(world, oid);
     crate::game_loop::stats::context::with_stat_ctx(world, oid, |ctx| {
         for &id in &ids {
             ctx.remove(id);
         }
     });
     crate::game_loop::skills::effects::recompute_max_vitals(world, oid);
-    crate::game_loop::stats::passive_skills::refresh_conditioned_passives(world, oid);
+    crate::game_loop::stats::passive_skills::refresh_conditioned_passives_since(world, oid, before);
 }
 
 /// `restoreHenna`'s `addSkill` for every worn dye — enter-world, before the
