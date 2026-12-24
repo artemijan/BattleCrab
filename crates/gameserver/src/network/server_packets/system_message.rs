@@ -978,6 +978,8 @@ pub mod sm_ids {
     pub const CLAN_LEADER_S1: i16 = 498;
     pub const CLAN_LEVEL_S1: i16 = 499;
     pub const EMPTY_4: i16 = 500;
+    pub const EMPTY_5: i16 = 501;
+    pub const YOU_HAVE_INVITED_SOMEONE_TO_YOUR_ALLIANCE: i16 = 510;
     pub const YOU_ALREADY_BELONG_TO_ANOTHER_ALLIANCE: i16 = 502;
     pub const ONLY_CLAN_LEADERS_MAY_CREATE_ALLIANCES: i16 = 504;
     pub const YOU_CANNOT_CREATE_A_NEW_ALLIANCE_WITHIN_1_DAY_OF_DISSOLUTION: i16 = 505;

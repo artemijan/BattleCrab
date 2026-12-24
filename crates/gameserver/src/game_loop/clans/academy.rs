@@ -234,12 +234,14 @@ pub(crate) fn handle_set_academy_master(world: &mut World, client_id: u32, body:
         );
         return;
     }
-    let find = |world: &World, name: &str| -> Option<(i32, i32)> {
+    // The roster row: its id, pledge type and the name as the roster spells
+    // it (Java's messages use `ClanMember.getName()`, not the typed name).
+    let find = |world: &World, name: &str| -> Option<(i32, i32, String)> {
         world.clans.get(&clan_id).and_then(|c| {
             c.members
                 .iter()
                 .find(|m| m.name.eq_ignore_ascii_case(name))
-                .map(|m| (m.char_id, m.pledge_type))
+                .map(|m| (m.char_id, m.pledge_type, m.name.clone()))
         })
     };
     let (Some(current), Some(target)) = (find(world, &current_name), find(world, &target_name))
@@ -247,28 +249,34 @@ pub(crate) fn handle_set_academy_master(world: &mut World, client_id: u32, body:
         return; // Java: either member missing → silent return.
     };
     // Whichever of the two sits in the academy is the apprentice.
-    let (apprentice, sponsor) = if current.1 == SUBUNIT_ACADEMY {
-        (current.0, target.0)
-    } else {
-        (target.0, current.0)
-    };
-    let (apprentice_name, sponsor_name) = if apprentice == current.0 {
-        (current_name.clone(), target_name.clone())
-    } else {
-        (target_name.clone(), current_name.clone())
-    };
+    let ((apprentice, _, apprentice_name), (sponsor, _, sponsor_name)) =
+        if current.1 == SUBUNIT_ACADEMY {
+            (current, target)
+        } else {
+            (target, current)
+        };
 
+    // Java `ClanMember.getApprentice()/getSponsor()`: the live player's links
+    // when online, the roster's otherwise.
     let links_of = |world: &World, id: i32| -> (i32, i32) {
-        world
-            .objects
-            .get_component::<Player>(&id)
-            .map(|p| (p.apprentice, p.sponsor))
-            .unwrap_or((0, 0))
+        match world.objects.get_component::<Player>(&id) {
+            Some(p) => (p.apprentice, p.sponsor),
+            None => world
+                .clans
+                .get(&clan_id)
+                .and_then(|c| c.member(id))
+                .map_or((0, 0), |m| (m.apprentice, m.sponsor)),
+        }
     };
 
     let message = if set == 0 {
-        clear_mentorship(world, apprentice, links_of(world, apprentice).0, sponsor);
-        set_mentorship(world, sponsor, 0, 0);
+        // Java writes (0, 0) to both rows but leaves a third partner either
+        // named pointing back at them; the port breaks every link of the two
+        // (J, fixed).
+        let (a_app, a_spon) = links_of(world, apprentice);
+        let (s_app, s_spon) = links_of(world, sponsor);
+        clear_mentorship(world, apprentice, a_app, a_spon);
+        clear_mentorship(world, sponsor, s_app, s_spon);
         server_packets::system_message_with(
             sm_ids::S2_CLAN_MEMBER_C1_S_APPRENTICE_HAS_BEEN_REMOVED,
             &[

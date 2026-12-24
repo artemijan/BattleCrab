@@ -216,7 +216,7 @@ fn the_roster_lists_everyone_then_updates_the_unit_members() {
         world.server_id(),
         world.clans.get(&clan_id).unwrap(),
         crate::game_loop::clans::pledge_standing(&world, clan_id),
-        &world.objects,
+        &world.clients,
     );
     assert_eq!(
         packets.len(),
