@@ -224,9 +224,17 @@ fn a_non_attack_weapon_keeps_the_attack_dormant() {
     drain(&mut out);
 
     crate::game_loop::combat::start_attack_intent(&mut world, CID, ATTACKER, NPC_OID);
-
+    // The click walks into reach first; the refusal comes at the swing.
+    let mut msgs = Vec::new();
+    for _ in 0..30 {
+        msgs.extend(ids_after_opcode(&drain(&mut out), opcodes::SYSTEM_MESSAGE));
+        if !msgs.is_empty() {
+            break;
+        }
+        advance_world(&mut world, 1);
+    }
     assert_eq!(
-        ids_after_opcode(&drain(&mut out), opcodes::SYSTEM_MESSAGE),
+        msgs,
         vec![server_packets::sm_ids::THAT_WEAPON_CANNOT_PERFORM_ANY_ATTACKS]
     );
     assert!(matches!(

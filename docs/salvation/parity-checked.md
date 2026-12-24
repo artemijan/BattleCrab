@@ -635,3 +635,14 @@ Audit: `parity-audit-2026-12-24-round34-backlog-tail.md`.
 |---|---|
 | Player idle | `PlayerAI.onIntentionActive` is `setIntention(IDLE)`: one `combat::intent::set_player_idle_intention` (stop follow, drop the intent and cast target, drop a held-back move but keep a queued skill, stop the walk) at the talk stop, the in-reach item click, the chase going idle, the swing refusals (region, dead, peace zone, line of sight), out of arrows, the duel defeat and `Duel.stopFighting` |
 
+## Round 36 (2026-12-25)
+
+Audit: `parity-audit-2026-12-24-round36-backlog-tail.md`.
+
+| What | Result |
+|---|---|
+| Player idle | every remaining player `setIntention(ACTIVE)` route goes IDLE through `set_player_idle_intention`: target lost or dead (attack, cast, interact, pick-up), the cast geodata check (J, fixed: only for the cast), `onActionForgetObject` (NPC withdraw/relocate, item despawn, logout/teleport, region switches), MOVE_TO arrival, `teleToLocation` (stops the follow), and every `castSkill` refusal with `doCast`'s extra ActionFailed |
+| Blocked walk | `onActionArrivedBlocked`: a plain walk stops at the server position; only an attack/interact/pick-up/follow walk lands on the client's point |
+| Attack | a non-attack weapon keeps the ATTACK intention, dormant until the next event; an NPC refused for line of sight goes back to its scan |
+| Merge | the rooted rush test expects `doCast`'s second ActionFailed; the non-attack weapon test walks into reach before the refusal |
+

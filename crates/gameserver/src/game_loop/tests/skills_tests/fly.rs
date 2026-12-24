@@ -170,7 +170,15 @@ fn rooted_caster_cannot_rush() {
         a_rx.try_recv().unwrap()[0],
         server_packets::opcodes::ACTION_FAIL
     );
-    assert!(a_rx.try_recv().is_err(), "no system message");
+    // `Creature.doCast`'s own ActionFailed for the failed `castSkill`, and no
+    // system message.
+    assert_eq!(
+        std::iter::from_fn(|| a_rx.try_recv().ok())
+            .map(|p| p[0])
+            .collect::<Vec<_>>(),
+        vec![server_packets::opcodes::ACTION_FAIL],
+        "no system message"
+    );
     assert!(!world.objects.has_component::<Casting>(&3001));
 
     handle_request_magic_skill_use(&mut world, 1, &magic_skill_use_body(1177, true));
