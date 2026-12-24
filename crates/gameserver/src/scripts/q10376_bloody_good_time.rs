@@ -98,7 +98,8 @@ impl QuestScript for Q10376BloodyGoodTime {
             }
             "31292-03.html" if ctx.is_cond(6) => {
                 ctx.add_exp_and_sp(EXP_REWARD.into(), SP_REWARD.into());
-                ctx.npc_say(WELL_DONE_I_WAS_RIGHT_TO_ENTRUST_THIS_TO_YOU);
+                let npc = ctx.npc;
+                ctx.npc_say_known_of(npc, WELL_DONE_I_WAS_RIGHT_TO_ENTRUST_THIS_TO_YOU);
                 ctx.give_items(REWARD_MAGIC_RUNE_CLIP.0, REWARD_MAGIC_RUNE_CLIP.1);
                 ctx.exit_quest(false, true);
             }

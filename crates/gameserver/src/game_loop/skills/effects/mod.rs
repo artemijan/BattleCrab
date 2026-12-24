@@ -1365,11 +1365,7 @@ pub(crate) fn apply_instant_effects(
                 crate::game_loop::siege::place_siege_flag(world, caster_oid, *advanced);
             }
             SkillEffect::TakeCastleStart => crate::game_loop::siege::doors::announce_engraving_start(
-                world,
-                caster_oid,
-                target_oid,
-                skill.id,
-                skill.level,
+                world, caster_oid, target_oid, skill.id,
             ),
             SkillEffect::TakeCastle { side } => {
                 crate::game_loop::siege::engrave(world, caster_oid, target_oid, *side);

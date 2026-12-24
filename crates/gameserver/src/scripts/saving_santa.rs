@@ -168,7 +168,7 @@ impl SavingSanta {
             ctx.npc_do_cast(thomas, thomas, (TURKEYS_CHOICE, choice));
         }
         let line = IT_S_HURTING + ctx.roll(6);
-        ctx.npc_say_of(thomas, line);
+        ctx.npc_say_known_of(thomas, line);
     }
 
     /// `pl` beat him for the fourth time.
@@ -178,7 +178,7 @@ impl SavingSanta {
             sm_ids::YOU_HAVE_DEFEATED_THOMAS_D_TURKEY_AND_RESCUED_SANTA,
         );
         let line = I_HAVE_TO_RELEASE_SANTA + ctx.roll(2);
-        ctx.npc_say(line);
+        ctx.npc_say_known_of(ctx.npc, line);
         ctx.add_timer("SantaSpawn", 120_000, 0, 0);
         ctx.retarget(winner);
         if let Some(sled) = ctx.add_spawn(HOLIDAY_SLED, THOMAS_AT, false, 12_000, 0) {
@@ -190,7 +190,7 @@ impl SavingSanta {
                 &ctx.player_name(),
             );
             broadcast_from(ctx.world, sled, &packet);
-            ctx.npc_say_of(sled, OH_HO_HO_HAPPY_HOLIDAYS);
+            ctx.npc_say_known_of(sled, OH_HO_HO_HAPPY_HOLIDAYS);
             ctx.add_timer("SledAnimation", 7000, sled, 0);
         }
         let jackpot = ctx.roll(100) > 90;
@@ -371,7 +371,7 @@ impl QuestScript for SavingSanta {
     fn on_skill_see(&self, ctx: &mut QuestCtx, skill_id: i32, _level: i32, _targets: &[i32]) {
         if ctx.world.saving_santa.open_for_challenge && HAT_SKILLS.contains(&skill_id) {
             let choice = skill_id - HAT_SKILLS.start() + 1;
-            ctx.cast_visual_at(ctx.player, ctx.player, PLAYERS_CHOICE, choice, 3000);
+            ctx.cast_visual_at(ctx.player, ctx.player, PLAYERS_CHOICE, choice, 3000, 1);
             ctx.apply_skill_effects(PLAYERS_CHOICE, choice, ctx.player, ctx.player);
         }
     }
@@ -386,25 +386,25 @@ impl QuestScript for SavingSanta {
                 continue;
             };
             match (shown - ctx.world.saving_santa.choice).rem_euclid(3) {
-                0 => ctx.npc_say(OH_I_M_BORED),
+                0 => ctx.npc_say_known_of(ctx.npc, OH_I_M_BORED),
                 2 => {
                     let line = THOSE_OF_YOU_WHO_LOST_GO_AWAY + ctx.roll(2);
-                    ctx.npc_say(line);
-                    ctx.cast_visual_at(pl, pl, RESET_WINS, 1, 3000);
+                    ctx.npc_say_known_of(ctx.npc, line);
+                    ctx.cast_visual_at(pl, pl, RESET_WINS, 1, 3000, 1);
                     ctx.stop_skill_effects(pl, WINS);
                 }
                 _ => {
                     let wins = maybe_buff_level(ctx.world, pl, WINS).unwrap_or(0) + 1;
-                    ctx.cast_visual_at(pl, pl, WINS, wins, 3000);
+                    ctx.cast_visual_at(pl, pl, WINS, wins, 3000, 1);
                     ctx.apply_skill_effects(WINS, wins, pl, pl);
                     match wins {
                         1 | 2 => {
                             let line = AH_OKAY + ctx.roll(3);
-                            ctx.npc_say(line);
+                            ctx.npc_say_known_of(ctx.npc, line);
                         }
                         3 => {
                             ctx.apply_skill_effects(STUPID_TURKEYS_MISTAKE, 1, pl, pl);
-                            ctx.npc_say(STOP_IT_NO_MORE);
+                            ctx.npc_say_known_of(ctx.npc, STOP_IT_NO_MORE);
                         }
                         4 => {
                             Self::santa_is_free(ctx, pl);
@@ -435,20 +435,26 @@ impl QuestScript for SavingSanta {
             "SantaRewarding1" => {
                 ctx.add_timer("SantaRewarding2", 5000, ctx.npc, ctx.player);
                 ctx.npc_social_action(ctx.npc, 1);
-                ctx.npc_say(THANK_YOU_FOR_RESCUING_ME);
+                ctx.npc_say_known_of(ctx.npc, THANK_YOU_FOR_RESCUING_ME);
             }
             "SantaRewarding2" => {
                 ctx.add_timer("SantaRewarding3", 5000, ctx.npc, ctx.player);
                 let name = ctx.player_name();
-                ctx.npc_say_params(I_HAVE_A_GIFT_FOR_S1, &[&name]);
+                // `npc.broadcastPacket(iHaveAGift)`: every known player.
+                crate::game_loop::npc::say::npc_say_known_param(
+                    ctx.world,
+                    ctx.npc,
+                    I_HAVE_A_GIFT_FOR_S1,
+                    Some(&name),
+                );
             }
             "SantaRewarding3" => {
                 ctx.npc_social_action(ctx.npc, 2);
                 if std::mem::take(&mut ctx.world.saving_santa.jackpot) {
-                    ctx.npc_say(PERHAPS_A_BIG_PRESENT);
+                    ctx.npc_say_known_of(ctx.npc, PERHAPS_A_BIG_PRESENT);
                     ctx.give_items(JACKPOT_PRESENT, 1);
                 } else {
-                    ctx.npc_say(I_HOPE_YOU_LIKE_THE_GIFT);
+                    ctx.npc_say_known_of(ctx.npc, I_HOPE_YOU_LIKE_THE_GIFT);
                     ctx.give_items(PRESENT, 1);
                 }
             }
@@ -498,7 +504,7 @@ impl QuestScript for SavingSanta {
                 if !ctx.world.saving_santa.santa_free {
                     return Some("savingsanta-nobuff.htm".to_string());
                 }
-                ctx.cast_visual_at(ctx.npc, ctx.player, HOLIDAY_FESTIVAL, 1, 2000);
+                ctx.cast_visual_at(ctx.npc, ctx.player, HOLIDAY_FESTIVAL, 1, 2000, 1);
                 ctx.apply_skill_effects(HOLIDAY_FESTIVAL, 1, ctx.player, ctx.player);
             }
             "getWeapon" => {

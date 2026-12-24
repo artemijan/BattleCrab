@@ -319,7 +319,6 @@ pub(crate) fn announce_engraving_start(
     player_oid: i32,
     artifact_oid: i32,
     skill_id: i32,
-    skill_level: i32,
 ) {
     if !world.objects.has_component::<Player>(&player_oid) {
         return;
@@ -338,9 +337,11 @@ pub(crate) fn announce_engraving_start(
         .map(|c| c.clan_id)
         .filter(|&clan_id| siege.side_of(clan_id) == 2)
         .collect();
+    // `addSkillName(skill.getId())`: the id-only overload, level 1.
     let params = [SmParam::SkillName {
         id: skill_id,
-        level: skill_level,
+        level: 1,
+        sub_level: 0,
     }];
     for clan_id in defenders {
         for oid in crate::game_loop::clans::online_members(world, clan_id) {

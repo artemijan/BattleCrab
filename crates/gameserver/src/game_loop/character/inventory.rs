@@ -33,7 +33,7 @@ use tracing::warn;
 pub(crate) fn send_inventory_item_list(world: &World, player: i32) {
     let max_load = crate::game_loop::stats::weight::max_load(world, player);
     if let Some(inv) = world.objects.get_component::<Inventory>(&player) {
-        let unavailable = items::conditions::unavailable_items(world, player, inv.items());
+        let unavailable = items::conditions::owner_rows(world, player, inv.items());
         for pkt in crate::network::enter_world::item_lists(inv, &world.data, &unavailable) {
             send_to_player(world, player, pkt);
         }
@@ -135,7 +135,7 @@ pub(crate) fn send_inventory_update(
     let max_load = crate::game_loop::stats::weight::max_load(world, player_id);
     let inventory = world.objects.get_component::<Inventory>(&player_id);
     // `ItemInfo(Item)` writes `isAvailable()`; a removed row's flag is moot.
-    let unavailable = items::conditions::unavailable_items(
+    let unavailable = items::conditions::owner_rows(
         world,
         player_id,
         changes

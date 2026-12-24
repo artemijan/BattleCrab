@@ -1110,7 +1110,7 @@ pub(crate) fn npc_do_die(world: &mut World, npc_oid: i32, killer_oid: i32) {
     // `Summon.doDie`: what a dying summon is remembered with is settled before
     // anything else touches its effects. No-op for every other NPC.
     servitor::store_effects_on_death(world, npc_oid);
-    let (corpse_secs, max_hp) = {
+    let corpse_secs = {
         let Some((npc, mut vitals)) = world
             .objects
             .get_many_mut::<(&mut Npc, &mut Vitals)>(&npc_oid)
@@ -1127,7 +1127,6 @@ pub(crate) fn npc_do_die(world: &mut World, npc_oid: i32, killer_oid: i32) {
         // `SpoiledCorpseExtendTime` seconds longer, so the sweeper/harvester
         // has time to walk to it. Read here, before the borrows drop.
         let extended = npc.spoiler_object_id != 0 || npc.seeded;
-        let max_hp = vitals.max_hp;
         world.objects.remove_component::<Movement>(&npc_oid);
         let mut corpse_secs = world
             .data
@@ -1138,7 +1137,7 @@ pub(crate) fn npc_do_die(world: &mut World, npc_oid: i32, killer_oid: i32) {
         if extended {
             corpse_secs += world.cfg.npc.spoiled_corpse_extend_time;
         }
-        (corpse_secs, max_hp)
+        corpse_secs
     };
     crate::game_loop::events::block_checker::on_girl_death(world, npc_oid);
     // `Creature.doDie`: the `ON_CREATURE_DEATH` listeners run right after the
@@ -1294,6 +1293,7 @@ pub(crate) fn npc_do_die(world: &mut World, npc_oid: i32, killer_oid: i32) {
 
     // `setCurrentHp(0)` broadcasts the final StatusUpdate before `Die` —
     // without it the target window keeps the last non-zero HP.
+    let updates = crate::game_loop::stats::regen::npc_status_updates(world, npc_oid);
     broadcast::broadcast_near_region_in(
         world,
         region,
@@ -1302,10 +1302,7 @@ pub(crate) fn npc_do_die(world: &mut World, npc_oid: i32, killer_oid: i32) {
             npc_oid,
             crate::game_loop::helpers::is_playable(world, npc_oid),
             0,
-            &[
-                (server_packets::status_update_type::MAX_HP, max_hp),
-                (server_packets::status_update_type::CUR_HP, 0),
-            ],
+            &updates,
         ),
     );
     // `_isSweepable = isAttackable() && isSweepActive()` — a corpse with

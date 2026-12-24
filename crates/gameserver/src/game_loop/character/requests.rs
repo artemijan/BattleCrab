@@ -4,7 +4,8 @@
 //! side and is never timed out by a task; every reader checks the clock.
 //!
 //! Clan and alliance invites (Java `RequestPartner`) and party invites (Java
-//! `PartyRequest`) keep their own state in `PendingRequest`.
+//! `PartyRequest`) keep their own state in `PendingPartnerRequest` and
+//! `PendingRequest`.
 
 use crate::model::Player;
 use crate::model::components::commerce::Trade;

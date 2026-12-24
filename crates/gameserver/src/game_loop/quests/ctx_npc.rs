@@ -309,9 +309,9 @@ impl<'w> QuestCtx<'w> {
     /// (`npc → player`), quest 235's mixing flash is the player on themselves
     /// (`player → player`). Passing the same oid twice gives the self-cast.
     ///
-    /// `reuse` is not on the wire in this chronicle's packet, so it is not a
-    /// parameter — Java's differing values (0 vs 1) make no observable
-    /// difference here.
+    /// `reuse_delay` is Java's sixth argument (0 for most scripts, 1 for the
+    /// Saving Santa and Sanctum of the Lords of Dawn casts); it goes on the
+    /// wire as the packet's reuse delay.
     ///
     /// [`cast_visual`]: QuestCtx::cast_visual
     pub fn cast_visual_at(
@@ -321,6 +321,7 @@ impl<'w> QuestCtx<'w> {
         skill_id: i32,
         level: i32,
         hit_time: i32,
+        reuse_delay: i32,
     ) {
         if self.simulated {
             return;
@@ -340,6 +341,7 @@ impl<'w> QuestCtx<'w> {
             skill_id,
             level,
             hit_time,
+            reuse_delay,
             crate::game_loop::skills::cast::skill_world_position(self.world, caster_oid),
         );
         broadcast::broadcast_from(self.world, caster_oid, &pkt);
@@ -362,6 +364,7 @@ impl<'w> QuestCtx<'w> {
                     skill_id,
                     level,
                     6000,
+                    0,
                     crate::game_loop::skills::cast::skill_world_position(self.world, oid),
                 );
                 broadcast::broadcast_from(self.world, oid, &pkt);
@@ -848,10 +851,19 @@ impl<'w> QuestCtx<'w> {
     }
 
     /// `npc.broadcastSay(NPC_GENERAL, npcStringId)` — the known players within
-    /// 1250. (The 77 Java sites that `broadcastPacket(new NpcSay(…))` reach
-    /// every known player instead; those build the packet themselves.)
+    /// 1250. (The Java sites that `broadcastPacket(new NpcSay(…))` reach every
+    /// known player instead: [`Self::npc_say_known_of`].)
     pub fn npc_say(&mut self, npc_string_id: i32) {
         self.npc_say_of(self.npc, npc_string_id);
+    }
+
+    /// `npc.broadcastPacket(new NpcSay(npc, NPC_GENERAL, npcStringId))` from
+    /// any NPC: every known player, no radius.
+    pub fn npc_say_known_of(&mut self, npc: i32, npc_string_id: i32) {
+        if self.simulated {
+            return;
+        }
+        crate::game_loop::npc::say::npc_say_known(self.world, npc, npc_string_id);
     }
 
     /// `npc.broadcastSay(NPC_GENERAL, npcStringId)` from any NPC.

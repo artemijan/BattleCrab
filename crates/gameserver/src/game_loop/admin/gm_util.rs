@@ -350,7 +350,11 @@ pub(super) fn admin_msgx(world: &mut World, client_id: u32, full: &str) {
         let param = if let Some(v) = val.strip_prefix("item:") {
             int(v).map(SmParam::ItemName)
         } else if let Some(v) = val.strip_prefix("skill:") {
-            int(v).map(|id| SmParam::SkillName { id, level: 1 })
+            int(v).map(|id| SmParam::SkillName {
+                id,
+                level: 1,
+                sub_level: 0,
+            })
         } else if let Some(v) = val.strip_prefix("npc:") {
             int(v).map(SmParam::NpcName)
         } else if let Some(v) = val.strip_prefix("zone:") {
@@ -1154,6 +1158,7 @@ pub(super) fn admin_skill_test(world: &mut World, client_id: u32, object_id: i32
         skill_id,
         1,
         skill.hit_time,
+        skill.reuse_delay,
         crate::game_loop::skills::cast::skill_world_position(world, caster_oid),
     );
     broadcast::broadcast_including_self(world, caster_oid, &pkt);

@@ -1834,11 +1834,15 @@ pub fn system_message_with(message_id: i16, params: &[SmParam]) -> Vec<u8> {
                 w.write_u8(1);
                 w.write_i32(*v);
             }
-            SmParam::SkillName { id, level } => {
+            SmParam::SkillName {
+                id,
+                level,
+                sub_level,
+            } => {
                 w.write_u8(4);
                 w.write_i32(*id);
                 w.write_i16(*level as i16);
-                w.write_i16(0); // sub-level
+                w.write_i16(*sub_level as i16);
             }
             SmParam::NpcName(template_id) => {
                 w.write_u8(2);
@@ -1965,11 +1969,15 @@ pub fn confirm_dlg_with(
                 w.write_i32(3);
                 w.write_i32(*id);
             }
-            SmParam::SkillName { id, level } => {
+            SmParam::SkillName {
+                id,
+                level,
+                sub_level,
+            } => {
                 w.write_i32(4);
                 w.write_i32(*id);
                 w.write_i16(*level as i16);
-                w.write_i16(0); // sub-level
+                w.write_i16(*sub_level as i16);
             }
             SmParam::CastleName(castle_id) => {
                 w.write_i32(5);

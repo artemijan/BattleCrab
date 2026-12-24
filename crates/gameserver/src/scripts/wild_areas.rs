@@ -145,7 +145,7 @@ fn devour(ctx: &mut QuestCtx) {
     };
     ctx.npc_abort_attack(npc);
     ctx.npc_abort_cast(npc);
-    ctx.cast_visual_at(npc, prey, DEVOUR, 1, 100);
+    ctx.cast_visual_at(npc, prey, DEVOUR, 1, 100, 0);
     if let Some(v) = ctx.world.objects.get_component_mut::<Vitals>(&npc) {
         v.cur_hp = (v.cur_hp + hp).min(f64::from(v.max_hp));
     }
@@ -379,7 +379,8 @@ impl QuestScript for WildAreas {
             23290..=23300 => {
                 if ctx.roll(25) < 5 {
                     let line = CEMETERY_LINES[ctx.roll(34) as usize];
-                    ctx.npc_say(line);
+                    let npc = ctx.npc;
+                    ctx.npc_say_known_of(npc, line);
                 }
             }
             // The statues of the Orbis Temple wake.
@@ -402,7 +403,7 @@ impl QuestScript for WildAreas {
         match ctx.npc_id {
             id @ (NURSE | MALE) => {
                 if let Some(&minion) = live_pack(ctx.world, npc).first() {
-                    ctx.cast_visual_at(npc, npc, CALLS, 1, 1000);
+                    ctx.cast_visual_at(npc, npc, CALLS, 1, 1000, 0);
                     let avenger = if id == NURSE { CAPTAIN } else { GUARD };
                     ambush(ctx, avenger, 3, minion, 0, None);
                 }

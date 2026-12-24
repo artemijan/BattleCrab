@@ -262,10 +262,11 @@ pub(crate) fn send_pet_item_list(world: &World, owner_oid: i32) {
     else {
         return;
     };
+    let rows = crate::game_loop::items::conditions::pet_owner_rows(world, owner_oid, pi.0.items());
     send_to_player(
         world,
         owner_oid,
-        server_packets::pet_item_list(&pi.0, &world.data),
+        server_packets::pet_item_list(&pi.0, &world.data, &rows),
     );
 }
 
@@ -285,6 +286,13 @@ fn send_pet_inventory_update(
         .objects
         .get_component::<crate::model::inventory::PetInventory>(&owner_oid)
         .map(|pi| &pi.0);
+    let rows = crate::game_loop::items::conditions::pet_owner_rows(
+        world,
+        owner_oid,
+        changes
+            .iter()
+            .map(crate::model::inventory::ItemChange::instance),
+    );
     send_to_player(
         world,
         owner_oid,
@@ -292,6 +300,7 @@ fn send_pet_inventory_update(
             &world.data,
             pet_inventory,
             changes,
+            &rows,
         ),
     );
 }
@@ -335,7 +344,7 @@ fn apply_food_skill(world: &mut World, pet_oid: i32, skill_id: i32, skill_level:
     // skillLevel, 0, 0), pet)`.
     if let Some(pos) = crate::game_loop::space::position::maybe_position(world, pet_oid) {
         let at = (pet_oid, pos.x, pos.y, pos.z);
-        let pkt = server_packets::magic_skill_use_raw(at, at, skill_id, skill_level, 0, None);
+        let pkt = server_packets::magic_skill_use_raw(at, at, skill_id, skill_level, 0, 0, None);
         crate::game_loop::net::broadcast::broadcast_from(world, pet_oid, &pkt);
     }
     for effect in skill.effects.clone() {

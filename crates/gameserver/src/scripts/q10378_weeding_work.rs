@@ -62,14 +62,16 @@ impl QuestScript for Q10378WeedingWork {
                     }
                     ctx.start_quest();
                 }
-                ctx.npc_say(PLEASE_HELP_US);
+                let npc = ctx.npc;
+                ctx.npc_say_known_of(npc, PLEASE_HELP_US);
             }
             "33697-05.html" if ctx.is_cond(2) => {
                 ctx.give_adena(3_000_000, true);
                 ctx.give_items(SCROLL_GUILLOTINE_FORTRESS, 2);
                 ctx.add_exp_and_sp(845_059_770, 202_814);
                 ctx.exit_quest(false, true);
-                ctx.npc_say(IT_WILL_HELP_THE_RESEARCH);
+                let npc = ctx.npc;
+                ctx.npc_say_known_of(npc, IT_WILL_HELP_THE_RESEARCH);
             }
             _ => return None,
         }

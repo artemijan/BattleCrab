@@ -155,10 +155,7 @@ fn cast_heal(
         world,
         owner_oid,
         crate::network::server_packets::sm_ids::YOUR_PET_USES_S1,
-        &[crate::network::server_packets::SmParam::SkillName {
-            id: skill_id,
-            level,
-        }],
+        &[skill.name_param()],
     );
 }
 
@@ -298,7 +295,7 @@ fn pet_casts(ctx: &mut QuestCtx, name: &str, target: &str) -> bool {
         ctx.world,
         owner,
         crate::network::server_packets::sm_ids::YOUR_PET_USES_S1,
-        &[crate::network::server_packets::SmParam::SkillName { id, level }],
+        &[skill.name_param()],
     );
     true
 }

@@ -519,6 +519,7 @@ fn feed_mount(world: &mut World, _client_id: u32, object_id: i32, item_object_id
                     skill_id,
                     skill_level,
                     0,
+                    0,
                     crate::game_loop::skills::cast::skill_world_position(world, object_id),
                 ),
             );
@@ -770,10 +771,7 @@ fn use_item_skills(world: &mut World, client_id: u32, object_id: i32, item_objec
             let name = if skill.is_static() {
                 SmParam::ItemName(item_id)
             } else {
-                SmParam::SkillName {
-                    id: skill.id,
-                    level: skill.level,
-                }
+                skill.name_param()
             };
             crate::game_loop::items::item_reuse::send_remaining_message(
                 world,

@@ -382,6 +382,7 @@ mod round24_backlog_bosses_instance_templates_tests;
 mod round24_backlog_bosses_tests;
 mod round24_backlog_items_skills_tests;
 mod round24_backlog_net_a_tests;
+mod round24_backlog_net_b_tests;
 mod round24_backlog_npc_ai_tests;
 mod round24_backlog_other_a_tests;
 mod round24_backlog_other_b_tests;
@@ -1426,6 +1427,7 @@ fn cast_test_world() -> (World, db::CmdRx, UnboundedReceiver<LoginLinkCommand>) 
         id: 0,
         level: 1,
         name: String::new(),
+        display_id: None,
         operate_type: OperateType::Active,
         is_continuous: false,
         target_type: TargetType::Other,
@@ -2766,6 +2768,7 @@ fn passive_clan_test_skill(id: i32) -> Skill {
         id,
         level: 1,
         name: format!("Clan Skill {id}"),
+        display_id: None,
         operate_type: OperateType::Passive,
         is_continuous: false,
         target_type: TargetType::Self_,
@@ -2879,6 +2882,7 @@ fn clan_advent_test_skill() -> Skill {
         id: 19009,
         level: 1,
         name: "Clan Advent".into(),
+        display_id: None,
         operate_type: OperateType::Other,
         is_continuous: false,
         target_type: TargetType::Self_,

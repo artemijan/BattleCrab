@@ -3369,3 +3369,15 @@ reason = "separate quests' on_event bodies, alike in shape after the stale-accep
 [[ignore]]
 fingerprint = "d0b3f4d136408f04"
 reason = "separate quests' on_event bodies, alike in shape after the stale-accept fix (round 24); each ports its own Java"
+
+[[ignore]]
+fingerprint = "90c9dc3bf9d71a37"
+reason = "npc_say_known_of (broadcastPacket, all known players) and npc_say_of (broadcastSay, 1250) call different broadcasts; same shape only"
+
+[[ignore]]
+fingerprint = "7749ebdfbbb96313"
+reason = "thin forwarders over different targets (start_attack_intent, trigger_cast_at_own_target); regrouped round 24 when write_item_entry changed"
+
+[[ignore]]
+fingerprint = "3e29ca6becef2a16"
+reason = "QuestCtx one-line forwarders to different engine calls; regrouped round 24"

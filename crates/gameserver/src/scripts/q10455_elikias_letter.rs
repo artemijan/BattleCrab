@@ -13,7 +13,6 @@ const DEVIANNE: i32 = 31590;
 const LEONA_BLACKBIRD: i32 = 31595;
 const LETTER: i32 = 37765;
 const MIN_LEVEL: i32 = 99;
-const NPC_GENERAL: i32 = 0;
 /// 545521.
 const YOU_MUST_ACTIVATE_THE_WARP_GATE: i32 = 545_521;
 /// 545522.
@@ -64,13 +63,13 @@ impl QuestScript for Q10455ElikiasLetter {
                     ctx.start_quest();
                     ctx.give_items(LETTER, 1);
                 }
-                ctx.npc_say_typed(npc, NPC_GENERAL, YOU_MUST_ACTIVATE_THE_WARP_GATE);
+                ctx.npc_say_known_of(npc, YOU_MUST_ACTIVATE_THE_WARP_GATE);
             }
             "31590-02.html" if ctx.is_cond(1) => ctx.set_cond(2, true),
             "31595-03.html" if ctx.is_cond(2) => {
                 ctx.give_adena(32_962, true);
                 ctx.add_exp_and_sp(3_859_143, 14_816);
-                ctx.npc_say_typed(npc, NPC_GENERAL, HAVE_YOU_MADE_PREPARATIONS);
+                ctx.npc_say_known_of(npc, HAVE_YOU_MADE_PREPARATIONS);
                 ctx.exit_quest(false, true);
             }
             _ => return None,

@@ -141,8 +141,8 @@ pub(in crate::game_loop) mod rooms;
 mod tactical;
 
 pub(crate) use invite::{
-    clear_linked_request, handle_request_answer_join_party, handle_request_join_party,
-    handle_request_timeout, install_request,
+    clear_linked_partner_request, clear_linked_request, handle_request_answer_join_party,
+    handle_request_join_party, handle_request_timeout, install_request, partner_request,
 };
 
 pub(crate) use loot::{

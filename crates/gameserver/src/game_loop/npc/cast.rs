@@ -670,7 +670,9 @@ pub(crate) fn start_cast(world: &mut World, npc_oid: i32, target_oid: i32, skill
         crate::game_loop::helpers::spend_mp(world, npc_oid, skill.mp_initial_consume as f64);
     }
 
-    set_skill_reuse(world, npc_oid, skill);
+    // `startCasting`'s `reuseDelay` (after Skill Mastery) also rides the
+    // `MagicSkillUse` below, with the skill's reuse group.
+    let reuse_delay = set_skill_reuse(world, npc_oid, skill);
 
     // `caster.isSummon() ? ActionData.getSkillActionId(skill) : -1` — a
     // summon's cast names the action-bar button that casts it, so the owner's
@@ -693,6 +695,8 @@ pub(crate) fn start_cast(world: &mut World, npc_oid: i32, target_oid: i32, skill
                 skill.id,
                 skill.level,
                 hit_ms,
+                reuse_delay,
+                skill.reuse_delay_group,
                 action_id,
                 None,
             ),

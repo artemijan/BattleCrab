@@ -15,6 +15,7 @@ use crate::game_loop::helpers::send_to_player;
 use crate::game_loop::helpers::{self, client_for_player, player_name_or_empty, send_message};
 use crate::model::Player;
 use crate::model::components::social::PartyRef;
+use crate::model::components::social::PendingPartnerRequest;
 use crate::model::components::social::PendingRequest;
 use crate::model::components::social::RequestKind;
 /// Install a linked request on both sides + its timeout tasks.
@@ -34,24 +35,22 @@ pub(crate) fn install_request(
     timeout_ticks: u64,
 ) {
     let seq = world.next_request_seq();
-    world.objects.add_components(
-        &requestor,
-        PendingRequest {
+    let partner = !matches!(kind, RequestKind::PartyInvite { .. });
+    for (oid, other, answerer) in [(requestor, target, false), (target, requestor, true)] {
+        let req = PendingRequest {
             kind,
-            other: target,
-            answerer: false,
+            other,
+            answerer,
             seq,
-        },
-    );
-    world.objects.add_components(
-        &target,
-        PendingRequest {
-            kind,
-            other: requestor,
-            answerer: true,
-            seq,
-        },
-    );
+        };
+        if partner {
+            world
+                .objects
+                .add_components(&oid, PendingPartnerRequest(req));
+        } else {
+            world.objects.add_components(&oid, req);
+        }
+    }
     let at = world.tick + timeout_ticks;
     world.scheduler.schedule(
         at,
@@ -69,39 +68,75 @@ pub(crate) fn install_request(
     );
 }
 
-/// Drop one side's request slot; returns the removed request.
-pub(super) fn take_request(world: &mut World, object_id: i32) -> Option<PendingRequest> {
-    let req = world
-        .objects
-        .get_component::<PendingRequest>(&object_id)
-        .copied()?;
-    world.objects.remove_component::<PendingRequest>(&object_id);
+/// One side's request in the party slot (`partner` false) or the clan and
+/// alliance one (`partner` true, Java `RequestPartner`).
+fn slot(world: &World, object_id: i32, partner: bool) -> Option<PendingRequest> {
+    if partner {
+        world
+            .objects
+            .get_component::<PendingPartnerRequest>(&object_id)
+            .map(|r| r.0)
+    } else {
+        world
+            .objects
+            .get_component::<PendingRequest>(&object_id)
+            .copied()
+    }
+}
+
+/// Drop one side's request from a slot; returns the removed request.
+fn take_slot(world: &mut World, object_id: i32, partner: bool) -> Option<PendingRequest> {
+    let req = slot(world, object_id, partner)?;
+    if partner {
+        world
+            .objects
+            .remove_component::<PendingPartnerRequest>(&object_id);
+    } else {
+        world.objects.remove_component::<PendingRequest>(&object_id);
+    }
     Some(req)
 }
 
-/// Clear a request from both sides (answer received / a side left the world).
+/// Clear a request from both sides of a slot.
+fn clear_linked_slot(world: &mut World, object_id: i32, partner: bool) -> Option<PendingRequest> {
+    let req = take_slot(world, object_id, partner)?;
+    if slot(world, req.other, partner).is_some_and(|r| r.seq == req.seq) {
+        take_slot(world, req.other, partner);
+    }
+    Some(req)
+}
+
+/// Clear a party invite from both sides (answer received / a side left the
+/// world).
 pub(crate) fn clear_linked_request(world: &mut World, object_id: i32) -> Option<PendingRequest> {
-    let req = take_request(world, object_id)?;
-    if world
-        .objects
-        .get_component::<PendingRequest>(&req.other)
-        .is_some_and(|r| r.seq == req.seq)
-    {
-        world.objects.remove_component::<PendingRequest>(&req.other);
-    }
-    Some(req)
+    clear_linked_slot(world, object_id, false)
 }
 
-/// `ScheduledTask::RequestTimeout` — the invite went unanswered.
+/// Clear a clan or alliance invite from both sides (Java
+/// `RequestPartner.onRequestResponse`).
+pub(crate) fn clear_linked_partner_request(
+    world: &mut World,
+    object_id: i32,
+) -> Option<PendingRequest> {
+    clear_linked_slot(world, object_id, true)
+}
+
+/// The clan or alliance invite `object_id` is part of (Java
+/// `getRequest().isProcessingRequest()` when `Some`).
+pub(crate) fn partner_request(world: &World, object_id: i32) -> Option<PendingRequest> {
+    slot(world, object_id, true)
+}
+
+/// `ScheduledTask::RequestTimeout` — the invite went unanswered. The seq is
+/// unique across both slots, so whichever holds it is the one timed out.
 pub(crate) fn handle_request_timeout(world: &mut World, object_id: i32, seq: u64) {
-    let stale = !world
-        .objects
-        .get_component::<PendingRequest>(&object_id)
-        .is_some_and(|r| r.seq == seq);
-    if stale {
+    let Some(partner) = [false, true]
+        .into_iter()
+        .find(|&partner| slot(world, object_id, partner).is_some_and(|r| r.seq == seq))
+    else {
         return;
-    }
-    let Some(req) = take_request(world, object_id) else {
+    };
+    let Some(req) = take_slot(world, object_id, partner) else {
         return;
     };
     // An answered-side timeout for a never-attached fresh party drops it

@@ -242,10 +242,11 @@ pub fn ex_pvp_match_user_die(blue: i32, red: i32) -> Vec<u8> {
 /// A raw `MagicSkillUse` for the `//effect` / `//npc_use_skill` admin command,
 /// where the animation source (`caster`) may be an NPC — so the
 /// [`super::magic_skill_use`] builder, which takes a `&Player`, does not apply.
-/// Java calls `new MagicSkillUse(target, activeChar, skill, level, hittime, 0)`:
-/// the GM's *target* creature plays the animation and the *GM* is the packet's
-/// target. `reuse_group = -1`, `reuse_delay = 0`, `actionId = -1` are the
-/// 6-arg constructor's defaults (no reuse-icon greying, no action id).
+/// Java calls `new MagicSkillUse(target, activeChar, skill, level, hittime,
+/// reuseDelay)`: the GM's *target* creature plays the animation and the *GM*
+/// is the packet's target. `reuse_group = -1` and `actionId = -1` are the
+/// 6-arg constructor's defaults (no action id); `reuse_delay` is the caller's
+/// own `reuseDelay` argument.
 /// `ground` is the caster's `getCurrentSkillWorldPosition()`, which the
 /// constructor reads for every player caster (`None` for anyone else).
 pub fn magic_skill_use_raw(
@@ -254,20 +255,35 @@ pub fn magic_skill_use_raw(
     skill_id: i32,
     skill_level: i32,
     hit_time: i32,
+    reuse_delay: i32,
     ground: Option<(i32, i32, i32)>,
 ) -> Vec<u8> {
-    magic_skill_use_with_action(caster, target, skill_id, skill_level, hit_time, -1, ground)
+    magic_skill_use_with_action(
+        caster,
+        target,
+        skill_id,
+        skill_level,
+        hit_time,
+        reuse_delay,
+        -1,
+        -1,
+        ground,
+    )
 }
 
-/// [`magic_skill_use_raw`] with Java's trailing `actionId`: a summon's cast
-/// names the action-bar button (`ActionData.getSkillActionId`) so the owner's
-/// client shows that button's reuse; `-1` (anyone else) writes `0, 0`.
+/// [`magic_skill_use_raw`] with Java's full constructor: the reuse group and
+/// the trailing `actionId` (a summon's cast names the action-bar button,
+/// `ActionData.getSkillActionId`, so the owner's client shows that button's
+/// reuse; `-1`, anyone else, writes `0, 0`).
+#[allow(clippy::too_many_arguments)]
 pub fn magic_skill_use_with_action(
     caster: (i32, i32, i32, i32),
     target: (i32, i32, i32, i32),
     skill_id: i32,
     skill_level: i32,
     hit_time: i32,
+    reuse_delay: i32,
+    reuse_group: i32,
     action_id: i32,
     ground: Option<(i32, i32, i32)>,
 ) -> Vec<u8> {
@@ -279,8 +295,8 @@ pub fn magic_skill_use_with_action(
     w.write_i32(skill_id);
     w.write_i32(skill_level);
     w.write_i32(hit_time);
-    w.write_i32(-1); // reuse group (ungrouped)
-    w.write_i32(0); // reuse delay
+    w.write_i32(reuse_group);
+    w.write_i32(reuse_delay);
     w.write_i32(caster.1);
     w.write_i32(caster.2);
     w.write_i32(caster.3);

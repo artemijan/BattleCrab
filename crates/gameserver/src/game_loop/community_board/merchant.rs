@@ -77,7 +77,7 @@ pub(super) fn do_sell(world: &mut World, client_id: u32, object_id: i32, command
                 &world.data,
                 false,
                 crate::game_loop::servitor::active_pet_collar(world, object_id),
-                &crate::game_loop::items::conditions::unavailable_items(
+                &crate::game_loop::items::conditions::owner_rows(
                     world,
                     object_id,
                     inv.items().iter().chain(refund_items.iter()),

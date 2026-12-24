@@ -8,7 +8,7 @@ use crate::game_loop::skills;
 use crate::model::components::combat::Casting;
 use crate::model::inventory::PetInventory;
 use crate::model::skill::target::TargetType;
-use crate::network::server_packets::{SmParam, sm_ids};
+use crate::network::server_packets::sm_ids;
 use crate::world::World;
 
 /// The handler's answer for a pet: `true` when a skill was used, which is
@@ -142,10 +142,7 @@ fn use_item_skills(world: &mut World, owner: i32, pet_oid: i32, item_object_id: 
             world,
             owner,
             sm_ids::YOUR_PET_USES_S1,
-            &[SmParam::SkillName {
-                id: skill.id,
-                level: skill.level,
-            }],
+            &[skill.name_param()],
         );
         if skill.without_action || skill.abnormal_instant || immediate {
             // `SkillCaster.triggerCast(pet, OTHERS ? pet.getTarget() : null,

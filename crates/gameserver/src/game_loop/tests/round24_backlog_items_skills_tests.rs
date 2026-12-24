@@ -255,7 +255,7 @@ fn a_restored_buff_coming_back_into_use_is_not_felt() {
     crate::game_loop::skills::effects::notify_buff_list_change(
         &world,
         PLAYER,
-        &[(9_241, 1, false, true)],
+        &[(9_241, 1, false, true, 0)],
         None,
     );
     assert!(!has_sm(&drain(&mut rx), sm_ids::S1_S_EFFECT_CAN_BE_FELT));

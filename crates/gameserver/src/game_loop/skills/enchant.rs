@@ -487,6 +487,7 @@ fn roll_and_apply(
             &[SmParam::SkillName {
                 id: skill_id,
                 level: 1,
+                sub_level: 0,
             }],
         );
     } else if ty == BLESSED {
@@ -494,9 +495,11 @@ fn roll_and_apply(
             world,
             client_id,
             sm_ids::SKILL_ENCHANT_FAILED_CURRENT_LEVEL_OF_ENCHANT_SKILL_S1_WILL_REMAIN_UNCHANGED,
+            // `addSkillName(skill)`: the known skill, its sub-level kept.
             &[SmParam::SkillName {
                 id: skill_id,
                 level,
+                sub_level: cur_sub,
             }],
         );
     } else if ty == NORMAL || ty == CHANGE {

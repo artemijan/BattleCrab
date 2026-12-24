@@ -170,7 +170,7 @@ pub(crate) fn open_deposit_window(world: &mut World, client_id: u32) {
         })
         .collect();
     let adena = inventory::adena(world, player_oid);
-    let unavailable = crate::game_loop::items::conditions::unavailable_items(
+    let unavailable = crate::game_loop::items::conditions::owner_rows(
         world,
         player_oid,
         items.iter().map(|(it, _)| *it),
@@ -226,8 +226,19 @@ pub(crate) fn open_withdraw_window(world: &mut World, client_id: u32) {
         .filter_map(|it| world.data.item_data.get(it.item_id).map(|t| (it, t)))
         .collect();
     let adena = inventory::adena(world, player_oid);
+    // `writeItem(Item)` asks the item's owner (`asPlayer()`): the player for
+    // their own warehouse and freight, nobody for a clan's (its owner id is
+    // the clan's).
+    let rows = match tgt {
+        WhTarget::Clan(_) => crate::network::enter_world::OwnerRows::default(),
+        WhTarget::Private | WhTarget::Freight => crate::game_loop::items::conditions::owner_rows(
+            world,
+            player_oid,
+            items.iter().map(|(it, _)| *it),
+        ),
+    };
     let packets = [1, 2].map(|send_type| {
-        sp::warehouse_withdrawal_list(send_type, wh_type(tgt), adena, inv_size, &items)
+        sp::warehouse_withdrawal_list(send_type, wh_type(tgt), adena, inv_size, &items, &rows)
     });
     for packet in packets {
         send_to_client(world, client_id, packet);
@@ -794,8 +805,14 @@ pub(crate) fn handle_package_sendable_list(world: &mut World, client_id: u32, bo
             ) && t.is_freightable
         })
         .collect();
-    let packets = [1, 2]
-        .map(|send_type| sp::package_sendable_list(send_type, recipient, inv.adena(), &items));
+    let rows = crate::game_loop::items::conditions::owner_rows(
+        world,
+        player_oid,
+        items.iter().map(|(it, _)| *it),
+    );
+    let packets = [1, 2].map(|send_type| {
+        sp::package_sendable_list(send_type, recipient, inv.adena(), &items, &rows)
+    });
     for packet in packets {
         send_to_client(world, client_id, packet);
     }

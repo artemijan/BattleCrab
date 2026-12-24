@@ -462,6 +462,7 @@ pub(crate) fn on_player_leave_world(world: &mut World, object_id: i32) {
             drop_party_if_unborn(world, party_id);
         }
     }
+    super::clear_linked_partner_request(world, object_id);
     if let Some(PartyRef(party_id)) = world.objects.get_component::<PartyRef>(&object_id).copied() {
         remove_party_member(world, party_id, object_id, LeaveType::Disconnected);
     }

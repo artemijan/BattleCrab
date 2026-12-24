@@ -475,10 +475,7 @@ pub(crate) fn apply_conditional_skills(
                 world,
                 caster_oid,
                 crate::network::server_packets::sm_ids::S1_HAS_BEEN_ACTIVATED,
-                &[crate::network::server_packets::SmParam::SkillName {
-                    id: skill.id,
-                    level: skill.level,
-                }],
+                &[skill.name_param()],
             );
         }
     }

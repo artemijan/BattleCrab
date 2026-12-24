@@ -403,7 +403,8 @@ impl QuestScript for AltarOfShilen {
 
     fn on_attack(&self, ctx: &mut QuestCtx) {
         if ctx.instance_template(ctx.npc_instance()) == TEMPLATE_ID && ctx.roll(30) < 3 {
-            ctx.npc_say(SHOUTS.start() + ctx.roll(12));
+            let npc = ctx.npc;
+            ctx.npc_say_known_of(npc, SHOUTS.start() + ctx.roll(12));
         }
     }
 

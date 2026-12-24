@@ -14,7 +14,6 @@
 use crate::game_loop::quests::{QuestCtx, QuestScript};
 use crate::model::npc::AggroList;
 
-const NPC_GENERAL: i32 = 0;
 const TOP_CENTER: i32 = 2;
 
 fn distance(ctx: &QuestCtx, a: i32, b: i32, include_z: bool) -> f64 {
@@ -231,7 +230,7 @@ impl QuestScript for CrimsonHatuOtis {
                 .get_component::<crate::model::components::stats::Vitals>(&npc)
                 .is_some_and(|v| v.cur_hp < ctx.npc_max_hp(npc) * 0.3) =>
             {
-                ctx.npc_say_typed(npc, NPC_GENERAL, I_VE_HAD_IT_UP_TO_HERE_WITH_YOU);
+                ctx.npc_say_of(npc, I_VE_HAD_IT_UP_TO_HERE_WITH_YOU);
                 ctx.set_npc_script_value(2);
                 ctx.add_timer("BUFF", 1000, npc, 0);
             }
@@ -370,11 +369,11 @@ impl QuestScript for PrisonGuards {
                 }
             } else {
                 ctx.npc_cast(npc, player, PETRIFICATION.0, PETRIFICATION.1);
-                ctx.npc_say_typed(npc, NPC_GENERAL, IT_S_NOT_EASY_TO_OBTAIN);
+                ctx.npc_say_of(npc, IT_S_NOT_EASY_TO_OBTAIN);
             }
         } else if !racing(ctx, player) && from_spawn_2d(ctx, npc) < 2000.0 {
             ctx.npc_cast(npc, player, PETRIFICATION.0, PETRIFICATION.1);
-            ctx.npc_say_typed(npc, NPC_GENERAL, YOU_RE_OUT_OF_YOUR_MIND_COMING_HERE);
+            ctx.npc_say_of(npc, YOU_RE_OUT_OF_YOUR_MIND_COMING_HERE);
         }
     }
 

@@ -1031,6 +1031,7 @@ pub(crate) fn set_class_id(world: &mut World, player_oid: i32, class_id: i32) ->
                 CLASS_CHANGE_EFFECT_SKILL,
                 1,
                 0,
+                0,
                 crate::game_loop::skills::cast::skill_world_position(world, player_oid),
             ),
         );

@@ -605,13 +605,20 @@ pub(crate) enum FinishType {
 }
 
 /// One buff row as the `BuffInfo` messages need it: skill id and level,
-/// `isInUse()`, `isDisplayedForEffected()`. Passive stand-ins are left out —
-/// Java keeps passives off the active list, so they never message.
-pub(crate) type BuffMessageRow = (i32, i32, bool, bool);
+/// `isInUse()`, `isDisplayedForEffected()`, and the enchant sub-level the
+/// skill name carries. Passive stand-ins are left out — Java keeps passives
+/// off the active list, so they never message.
+pub(crate) type BuffMessageRow = (i32, i32, bool, bool, i32);
 
 pub(crate) fn buff_message_rows(world: &World, object_id: i32) -> Vec<BuffMessageRow> {
     buffs_snapshot(world, object_id, |b| {
-        (!b.passive).then_some((b.skill_id, b.skill_level, b.in_use, b.displayed))
+        (!b.passive).then_some((
+            b.skill_id,
+            b.skill_level,
+            b.in_use,
+            b.displayed,
+            b.sub_level,
+        ))
     })
 }
 
@@ -622,15 +629,19 @@ pub(crate) fn buff_message_rows(world: &World, object_id: i32) -> Vec<BuffMessag
 fn notify_buff_finished(
     world: &World,
     object_id: i32,
-    (skill_id, skill_level, _, displayed): BuffMessageRow,
+    (skill_id, skill_level, _, displayed, sub_level): BuffMessageRow,
     finish: FinishType,
 ) {
     use crate::model::skill::target::OperateType;
-    use crate::network::server_packets::{SmParam, sm_ids};
+    use crate::network::server_packets::sm_ids;
     if finish == FinishType::Silent || !displayed {
         return;
     }
-    let Some(skill) = world.data.skill_data.get(skill_id, skill_level) else {
+    let Some(skill) = world
+        .data
+        .skill_data
+        .get_enchanted(skill_id, skill_level, sub_level)
+    else {
         return;
     };
     if skill.hiding_messages {
@@ -643,15 +654,7 @@ fn notify_buff_finished(
     } else {
         sm_ids::S1_HAS_WORN_OFF
     };
-    helpers::send_sm_to_player(
-        world,
-        object_id,
-        sm,
-        &[SmParam::SkillName {
-            id: skill_id,
-            level: skill_level,
-        }],
-    );
+    helpers::send_sm_to_player(world, object_id, sm, &[skill.name_param()]);
 }
 
 /// `BuffInfo.initializeEffects`' "S1's effect can be felt." and
@@ -662,12 +665,16 @@ fn notify_buff_finished(
 pub(crate) fn notify_buff_in_use(
     world: &World,
     object_id: i32,
-    (skill_id, skill_level, _, displayed): BuffMessageRow,
+    (skill_id, skill_level, _, displayed, sub_level): BuffMessageRow,
     in_use: bool,
 ) {
     use crate::model::skill::target::OperateType;
-    use crate::network::server_packets::{SmParam, sm_ids};
-    let Some(skill) = world.data.skill_data.get(skill_id, skill_level) else {
+    use crate::network::server_packets::sm_ids;
+    let Some(skill) = world
+        .data
+        .skill_data
+        .get_enchanted(skill_id, skill_level, sub_level)
+    else {
         return;
     };
     if skill.hiding_messages {
@@ -690,15 +697,7 @@ pub(crate) fn notify_buff_in_use(
     } else {
         sm_ids::THE_EFFECT_OF_S1_HAS_BEEN_REMOVED
     };
-    helpers::send_sm_to_player(
-        world,
-        object_id,
-        sm,
-        &[SmParam::SkillName {
-            id: skill_id,
-            level: skill_level,
-        }],
-    );
+    helpers::send_sm_to_player(world, object_id, sm, &[skill.name_param()]);
 }
 
 /// The lines a change to the bearer's buff list owes them, measured against

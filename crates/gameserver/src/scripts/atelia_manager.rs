@@ -255,7 +255,8 @@ impl QuestScript for AteliaManager {
             // `ATELIA_MSG[getRandom(1)]`, the first line only; one in eleven,
             // any of the four.
             let line = LINES[ctx.roll(4) as usize];
-            ctx.npc_say(line);
+            let npc = ctx.npc;
+            ctx.npc_say_known_of(npc, line);
         }
     }
 

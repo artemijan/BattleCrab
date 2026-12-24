@@ -963,7 +963,12 @@ fn send_manage_buy_window(world: &mut World, client_id: u32) {
             .collect();
         let wanted = wanted_lines(world, owner);
         let adena = inventory::adena(world, owner);
-        [1, 2].map(|phase| sp::manage_list_buy(phase, owner, adena, &inventory, &wanted))
+        let rows = crate::game_loop::items::conditions::owner_rows(
+            world,
+            owner,
+            inventory.iter().map(|l| &l.item),
+        );
+        [1, 2].map(|phase| sp::manage_list_buy(phase, owner, adena, &inventory, &wanted, &rows))
     };
     for packet in packets {
         send_to_client(world, client_id, packet);

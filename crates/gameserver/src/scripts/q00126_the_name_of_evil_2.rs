@@ -147,7 +147,7 @@ impl QuestScript for Q00126TheNameOfEvil2 {
             html.as_str(),
             "32119-2.html" | "32120-2.html" | "32121-2.html"
         ) {
-            ctx.cast_visual_at(ctx.npc, ctx.player, GRAVE_FLOURISH, 1, 1000);
+            ctx.cast_visual_at(ctx.npc, ctx.player, GRAVE_FLOURISH, 1, 1000, 0);
         }
         Some(html)
     }
@@ -216,7 +216,7 @@ impl QuestScript for Q00126TheNameOfEvil2 {
             }
             // Warrior's Grave: the flourish plays on the grave toward the player.
             "32122-2a.html" => {
-                ctx.cast_visual_at(ctx.npc, ctx.player, GRAVE_FLOURISH, 1, 1000);
+                ctx.cast_visual_at(ctx.npc, ctx.player, GRAVE_FLOURISH, 1, 1000, 0);
                 Some(event.to_string())
             }
             "32122-2d.html" => {
@@ -325,7 +325,7 @@ impl QuestScript for Q00126TheNameOfEvil2 {
                 }
                 ctx.give_items(BONE_POWDER, 1);
                 ctx.play_sound(quest_sounds::ELROKI_SONG_FULL);
-                ctx.cast_visual_at(ctx.npc, ctx.player, GRAVE_FLOURISH, 1, 1000);
+                ctx.cast_visual_at(ctx.npc, ctx.player, GRAVE_FLOURISH, 1, 1000, 0);
                 Some(event.to_string())
             }
             // Shilen's Stone Statue reads the powder.

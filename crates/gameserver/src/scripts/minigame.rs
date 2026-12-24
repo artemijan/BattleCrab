@@ -313,7 +313,7 @@ impl QuestScript for Minigame {
             return;
         };
         // F152: Mirage on the player who lit it.
-        ctx.cast_visual_at(burner, player, TRIGGER_MIRAGE, 1, 0);
+        ctx.cast_visual_at(burner, player, TRIGGER_MIRAGE, 1, 0, 0);
         ctx.apply_skill_effects(TRIGGER_MIRAGE, 1, burner, player);
         let pot = var(ctx, manager, "pot");
         if pos as i32 == var(ctx, manager, &format!("order{pot}")) {

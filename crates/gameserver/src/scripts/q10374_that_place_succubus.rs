@@ -112,7 +112,11 @@ impl QuestScript for Q10374ThatPlaceSuccubus {
             (ZENYA, 4) if ctx.is_started() => {
                 ctx.give_items(ADENA.0, ADENA.1);
                 ctx.add_exp_and_sp(EXP_REWARD.into(), SP_REWARD.into());
-                ctx.npc_say(THANK_YOU_WITH_YOUR_HELP_WE_WERE_ABLE_TO_SURVIVE_A_GREAT_CRISIS);
+                let npc = ctx.npc;
+                ctx.npc_say_known_of(
+                    npc,
+                    THANK_YOU_WITH_YOUR_HELP_WE_WERE_ABLE_TO_SURVIVE_A_GREAT_CRISIS,
+                );
                 ctx.exit_quest(false, true);
                 "32140-03.html"
             }

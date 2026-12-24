@@ -33,8 +33,9 @@ impl Vitals {
 
 /// `Creature._statusUpdates` for the MP pair of an NPC's
 /// `broadcastStatusUpdate` (`computeStatusUpdate`): the last `MAX_MP` /
-/// `CUR_MP` it broadcast, so an unchanged value is left out. Absent until the
-/// first broadcast, which therefore carries both.
+/// `CUR_MP` it broadcast, so an unchanged value is left out. Absent means the
+/// spawn values (full MP), as Java's `initStatusUpdateCache` + `fullRestore`
+/// leave it.
 #[derive(Component, Debug, Clone, Copy, Default)]
 pub struct MpStatusSent {
     pub max_mp: i32,

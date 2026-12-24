@@ -277,7 +277,10 @@ impl QuestScript for MysticTavern {
                     return;
                 };
                 let n: i32 = n;
-                ctx.npc_say(employee.line + n);
+                // `_brodien.broadcastPacket(new NpcSay(…))`: every known
+                // player, not `broadcastSay`'s 1250.
+                let npc = ctx.npc;
+                ctx.npc_say_known_of(npc, employee.line + n);
                 let voice = format!("Npcdialog1.{}_inzone_{}", employee.voice, n + 1);
                 zones::broadcast_to_zone(ctx.world, employee.zone, &play_npc_voice(&voice));
                 if n == 2 {

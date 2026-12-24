@@ -78,7 +78,7 @@ pub fn ex_change_attribute_item_list(
     kind: u8,
     crystal_id: i32,
     items: &[(ItemInstance, &ItemTemplate, bool)],
-    unavailable: &[i32],
+    owner: &crate::network::enter_world::OwnerRows,
 ) -> Vec<u8> {
     let mut w = ex(opcodes::EX_CHANGE_ATTRIBUTE_ITEM_LIST);
     w.write_u8(kind);
@@ -86,8 +86,7 @@ pub fn ex_change_attribute_item_list(
     w.write_i32(items.len() as i32);
     // `writeItem(Item)`: `Item.isAvailable()` on the owner.
     for (item, template, equipped) in items {
-        let available = !unavailable.contains(&item.object_id);
-        crate::network::enter_world::write_item_row(&mut w, item, template, *equipped, available);
+        crate::network::enter_world::write_item_row(&mut w, item, template, *equipped, owner);
     }
     w.into_bytes()
 }

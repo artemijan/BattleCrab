@@ -240,7 +240,7 @@ pub fn gm_view_quest_info(name: &str, quests: &[(i32, i32)]) -> Vec<u8> {
 /// Port of `serverpackets/GMViewWarehouseWithdrawList` (0x9B) — the target's
 /// warehouse, sent as `send_type` 1 (owner name, adena, count) and then 2 (the
 /// items, each with its object id repeated after the item block). `name` is
-/// the player's, or for a clan its leader's; `unavailable` are the object ids
+/// the player's, or for a clan its leader's; `owner` holds the object ids
 /// whose conditions fail on the owning player (none for a clan warehouse,
 /// whose items have no player owner).
 pub fn gm_view_warehouse_withdraw_list(
@@ -249,7 +249,7 @@ pub fn gm_view_warehouse_withdraw_list(
     adena: i64,
     items: &[ItemInstance],
     data: &GameData,
-    unavailable: &[i32],
+    owner: &crate::network::enter_world::OwnerRows,
 ) -> Vec<u8> {
     let mut w = PacketWriter::new();
     w.write_u8(opcodes::GM_VIEW_WAREHOUSE_WITHDRAW_LIST);
@@ -262,8 +262,7 @@ pub fn gm_view_warehouse_withdraw_list(
         w.write_i32(listed.len() as i32);
         w.write_i32(listed.len() as i32);
         for (item, template) in listed {
-            let available = !unavailable.contains(&item.object_id);
-            super::super::enter_world::write_item_row(&mut w, item, template, false, available);
+            super::super::enter_world::write_item_row(&mut w, item, template, false, owner);
             w.write_i32(item.object_id);
         }
     } else {

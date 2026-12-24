@@ -900,8 +900,8 @@ pub(crate) fn in_siege_zone(world: &World, player_oid: i32) -> bool {
 ///
 /// `true` means the caller should stop.
 pub(crate) fn refuse_if_busy(world: &World, player: i32, target_oid: i32) -> bool {
-    use crate::model::components::social::PendingRequest;
-    if world.objects.has_component::<PendingRequest>(&target_oid) {
+    use crate::game_loop::party::partner_request;
+    if partner_request(world, target_oid).is_some() {
         helpers::send_sm_to_player(
             world,
             player,
@@ -910,7 +910,7 @@ pub(crate) fn refuse_if_busy(world: &World, player: i32, target_oid: i32) -> boo
         );
         return true;
     }
-    if world.objects.has_component::<PendingRequest>(&player) {
+    if partner_request(world, player).is_some() {
         helpers::send_sm_bare_to_player(world, player, sm_ids::WAITING_FOR_ANOTHER_REPLY);
         return true;
     }

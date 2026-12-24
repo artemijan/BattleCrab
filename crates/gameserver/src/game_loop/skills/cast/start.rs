@@ -34,7 +34,7 @@ pub(crate) fn start_casting(
     skill: &Skill,
     target_oid: i32,
 ) {
-    use server_packets::{SmParam, sm_ids};
+    use server_packets::sm_ids;
 
     // Java charges at the finish of the previous cast
     // (`SkillCaster.finishSkill` → `rechargeShots`), on a landed swing and on
@@ -235,15 +235,7 @@ pub(crate) fn start_casting(
         if skill.id == SUMMON_PET {
             helpers::send_sm_to_client(world, client_id, sm_ids::SUMMONING_YOUR_PET, &[]);
         } else {
-            helpers::send_sm_to_client(
-                world,
-                client_id,
-                sm_ids::YOU_USE_S1,
-                &[SmParam::SkillName {
-                    id: skill.id,
-                    level: skill.level,
-                }],
-            );
+            helpers::send_sm_to_client(world, client_id, sm_ids::YOU_USE_S1, &[skill.name_param()]);
         }
     }
     helpers::send_to_client(

@@ -502,8 +502,8 @@ fn clan_invite_guards_decline_and_accept() {
         pkts.iter()
             .any(|p| p[0] == server_packets::opcodes::ASK_JOIN_PLEDGE)
     );
-    assert!(world.objects.has_component::<PendingRequest>(&3001));
-    assert!(world.objects.has_component::<PendingRequest>(&3002));
+    assert!(crate::game_loop::party::partner_request(&world, 3001).is_some());
+    assert!(crate::game_loop::party::partner_request(&world, 3002).is_some());
 
     // A second invite while the slot is busy → "on another task".
     clans::handle_request_join_pledge(&mut world, 1, &invite_body(3002, 0));
@@ -522,8 +522,8 @@ fn clan_invite_guards_decline_and_accept() {
             &server_packets::sm_ids::S1_DID_NOT_RESPOND_INVITATION_TO_THE_CLAN_HAS_BEEN_CANCELLED
         )
     );
-    assert!(!world.objects.has_component::<PendingRequest>(&3001));
-    assert!(!world.objects.has_component::<PendingRequest>(&3002));
+    assert!(crate::game_loop::party::partner_request(&world, 3001).is_none());
+    assert!(crate::game_loop::party::partner_request(&world, 3002).is_none());
 
     // Accept: the join burst.
     world

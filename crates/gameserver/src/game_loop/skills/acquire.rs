@@ -415,7 +415,11 @@ impl Learn {
             world,
             oid,
             sm_ids::YOU_HAVE_EARNED_S1_2,
-            &[SmParam::SkillName { id, level }],
+            &[SmParam::SkillName {
+                id,
+                level,
+                sub_level: 0,
+            }],
         );
         if let Some(book) = world.objects.get_component_mut::<SkillBook>(&oid) {
             book.0.insert(id, level);

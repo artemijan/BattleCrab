@@ -217,15 +217,20 @@ pub(crate) fn handle_registrable_item_list(world: &mut World, client_id: u32, _b
                 .collect()
         })
         .unwrap_or_default();
-    send(
+    let rows = crate::game_loop::items::conditions::owner_rows(
         world,
-        client_id,
-        sp::ex_response_commission_item_list(1, &items),
+        player,
+        items.iter().map(|(it, _)| *it),
     );
     send(
         world,
         client_id,
-        sp::ex_response_commission_item_list(2, &items),
+        sp::ex_response_commission_item_list(1, &items, &rows),
+    );
+    send(
+        world,
+        client_id,
+        sp::ex_response_commission_item_list(2, &items, &rows),
     );
 }
 

@@ -71,6 +71,7 @@ fn learn_and_cast_buff_skill_applies_and_expires() {
         id: 91,
         level: 1,
         name: "Defense Aura".into(),
+        display_id: None,
         operate_type: OperateType::Active,
         is_continuous: false,
         target_type: TargetType::Self_,

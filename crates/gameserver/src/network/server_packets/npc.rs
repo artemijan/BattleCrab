@@ -1011,9 +1011,13 @@ pub fn ex_party_pet_window_delete(
 /// Just a count and the standard item entries; unlike the player's
 /// `ItemList` (0x11) there is no "open window" flag or trailing block. A
 /// piece the pet wears is written equipped (`ItemInfo`'s `isEquipped()`).
+/// `owner` is the pet owner's [`OwnerRows`] (see `conditions::pet_owner_rows`).
+///
+/// [`OwnerRows`]: crate::network::enter_world::OwnerRows
 pub fn pet_item_list(
     inventory: &crate::model::inventory::Inventory,
     data: &crate::data::GameData,
+    owner: &crate::network::enter_world::OwnerRows,
 ) -> Vec<u8> {
     let entries: Vec<_> = crate::network::enter_world::templated_items(inventory, data).collect();
 
@@ -1022,7 +1026,7 @@ pub fn pet_item_list(
     w.write_i16(entries.len() as i16);
     for (item, template) in &entries {
         let equipped = inventory.paperdoll_slot_of(item.object_id).is_some();
-        crate::network::enter_world::write_item_entry(&mut w, item, template, equipped);
+        crate::network::enter_world::write_item_row(&mut w, item, template, equipped, owner);
     }
     w.into_bytes()
 }

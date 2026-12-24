@@ -589,7 +589,7 @@ pub(crate) fn open_change_crystal(
                 .map(|t| (*it, t, *equipped))
         })
         .collect();
-    let unavailable = crate::game_loop::items::conditions::unavailable_items(
+    let unavailable = crate::game_loop::items::conditions::owner_rows(
         world,
         player,
         rows.iter().map(|(it, ..)| it),

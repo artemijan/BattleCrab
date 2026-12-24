@@ -71,8 +71,8 @@ fn party_window_summon_rows_use_the_pets_own_level_and_name() {
     assert_eq!(servitor.name, template_name);
 }
 
-fn pending(other: i32, answerer: bool) -> PendingRequest {
-    PendingRequest {
+fn pending(other: i32, answerer: bool) -> crate::model::components::social::PendingPartnerRequest {
+    crate::model::components::social::PendingPartnerRequest(PendingRequest {
         kind: RequestKind::ClanInvite {
             clan_id: 1,
             pledge_type: 0,
@@ -80,7 +80,7 @@ fn pending(other: i32, answerer: bool) -> PendingRequest {
         other,
         answerer,
         seq: 1,
-    }
+    })
 }
 
 /// `RequestPartner.setRequest`: a busy target answers "C1 is on another task";
@@ -113,8 +113,12 @@ fn clan_invite_busy_checks_follow_request_partner() {
     ));
     assert!(!has_sm(&pkts, sm_ids::WAITING_FOR_ANOTHER_REPLY));
 
-    world.objects.remove_component::<PendingRequest>(&3001);
-    world.objects.remove_component::<PendingRequest>(&3002);
+    world
+        .objects
+        .remove_component::<crate::model::components::social::PendingPartnerRequest>(&3001);
+    world
+        .objects
+        .remove_component::<crate::model::components::social::PendingPartnerRequest>(&3002);
     assert!(!crate::game_loop::clans::refuse_if_busy(&world, 3001, 3002));
     assert!(drain(&mut a_rx).is_empty());
 }

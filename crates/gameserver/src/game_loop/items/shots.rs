@@ -770,6 +770,7 @@ pub(crate) fn broadcast_shot_visual(world: &mut World, creature: i32, skills: &[
             skill_id,
             skill_level,
             0,
+            0,
             crate::game_loop::skills::cast::skill_world_position(world, creature),
         );
         broadcast::broadcast_including_self(world, creature, &pkt);

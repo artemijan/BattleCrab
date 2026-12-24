@@ -117,7 +117,7 @@ pub(super) fn change_balthus_class(ctx: &mut QuestCtx, class_id: i32, power: i32
         true,
     );
     // `MagicSkillUse(player, PRODUCTION_CLAN_TRANSFER, 1, 1000, 0)`.
-    ctx.cast_visual_at(player, player, PRODUCTION_CLAN_TRANSFER, 1, 1000);
+    ctx.cast_visual_at(player, player, PRODUCTION_CLAN_TRANSFER, 1, 1000, 0);
     ctx.broadcast_social_action(20);
     ctx.give_items(AGATHION_GRIFFIN, 1);
     ctx.give_items(power, 1);
