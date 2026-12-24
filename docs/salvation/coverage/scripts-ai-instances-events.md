@@ -394,8 +394,8 @@ Paths relative to `dist/game/data/scripts/`; port paths relative to `crates/game
 | `instances/FaeronTrainingGrounds1/FaeronTrainingGrounds1.java` | 259 | audited | scripts/faeron_training_grounds.rs | R5-QB (read with 10735) | F84 |
 | `instances/FaeronTrainingGrounds2/FaeronTrainingGrounds2.java` | 259 | audited | scripts/faeron_training_grounds.rs | R18-class-skill (`parity-audit-2026-12-24-round18-class-skill-npcs.md`) |  |
 | `instances/FortressDungeon/FortressDungeon.java` | 276 | audited, round 18 | scripts/fortress_dungeon.rs | parity-audit-2026-12-24-round18-castle-fort-scripts §7: matching. Left: script conditions asked before the template's |  |
-| `instances/FortressOfTheDead/FortressOfTheDead.java` | 178 | ported, not audited | scripts/fortress_of_the_dead.rs |  |  |
-| `instances/Fortuna/Fortuna.java` | 535 | ported, not audited | scripts/fortuna.rs |  | F221 |
+| `instances/FortressOfTheDead/FortressOfTheDead.java` | 178 | audited | scripts/fortress_of_the_dead.rs | R19 `parity-audit-2026-12-24-round19-story-raid-instances.md` §1; Left: NPE-point stop kept |  |
+| `instances/Fortuna/Fortuna.java` | 535 | audited | scripts/fortuna.rs | R19 `parity-audit-2026-12-24-round19-story-raid-instances.md` §2 | F221 |
 | `instances/HarnakUndergroundRuins/HarnakUndergroundRuins.java` | 744 | audited | scripts/harnak_underground_ruins.rs | R18-class-skill (`parity-audit-2026-12-24-round18-class-skill-npcs.md`); Left: `moveNpcRoom1` timer has no handler |  |
 | Jinia guild hideouts, 4 files in `instances/`: JiniaGuildHideout1/JiniaGuildHideout1.java (71), JiniaGuildHideout2/JiniaGuildHideout2.java (71), JiniaGuildHideout3/JiniaGuildHideout3.java (71), JiniaGuildHideout4/JiniaGuildHideout4.java (71) | 284 | ported, not audited | scripts/jinia_guild_hideout.rs |  | F207 |
 | `instances/Kamaloka/Kamaloka.java` | 899 | audited | scripts/kamaloka.rs | parity-audit-2026-12-24-round18-kamaloka-kartia §2; Left: minion killed by no player not respawned |  |
@@ -405,21 +405,21 @@ Paths relative to `dist/game/data/scripts/`; port paths relative to `crates/game
 | `instances/KartiasLabyrinth/KartiaSupportTroop.java` | 87 | audited | scripts/kartia_helpers.rs | parity-audit-2026-12-24-round18-kamaloka-kartia §5 | F214 |
 | `instances/KartiasLabyrinth/KartiasLabyrinth.java` | 949 | audited | scripts/kartias_labyrinth.rs | parity-audit-2026-12-24-round18-kamaloka-kartia §4; Left: Watchman flight, walk after route | F214 |
 | `instances/LabyrinthOfBelis/LabyrinthOfBelis.java` | 599 | ported, not audited | scripts/labyrinth_of_belis.rs |  |  |
-| `instances/MemoryOfDisaster/MemoryOfDisaster.java` | 1036 | ported, not audited | scripts/memory_of_disaster.rs |  | F252 |
-| `instances/MessiahOuter/MessiahOuter.java` | 1302 | ported, not audited | scripts/messiah_outer.rs |  | F251 |
+| `instances/MemoryOfDisaster/MemoryOfDisaster.java` | 1036 | audited | scripts/memory_of_disaster.rs | R19 `parity-audit-2026-12-24-round19-story-raid-instances.md` §3; Left: opening to the entrant only | F252 |
+| `instances/MessiahOuter/MessiahOuter.java` | 1302 | audited | scripts/messiah_outer.rs | R19 `parity-audit-2026-12-24-round19-story-raid-instances.md` §4 | F251 |
 | `instances/MithrilMine/MithrilMine.java` | 216 | audited | scripts/mithril_mine.rs | R18-class-skill (`parity-audit-2026-12-24-round18-class-skill-npcs.md`) |  |
 | `instances/MuseumDungeon/MuseumDungeon.java` | 332 | audited | scripts/museum_dungeon.rs | R6-QB (branch a54521f, unmerged), with 10542 |  |
-| `instances/MysticTavern/MysticTavern.java` | 418 | ported, not audited | scripts/mystic_tavern.rs |  | F252 |
-| `instances/MysticTavern/StoryOfFreya/StoryOfFreya.java` | 490 | ported, not audited | scripts/story_of_freya.rs |  | F252 |
-| `instances/MysticTavern/StoryOfTauti/StoryOfTauti.java` | 988 | ported, not audited | scripts/story_of_tauti.rs |  | F252 |
+| `instances/MysticTavern/MysticTavern.java` | 418 | audited | scripts/mystic_tavern.rs | R19 `parity-audit-2026-12-24-round19-story-raid-instances.md` §5; Left: no heading reset | F252 |
+| `instances/MysticTavern/StoryOfFreya/StoryOfFreya.java` | 490 | audited | scripts/story_of_freya.rs | R19 `parity-audit-2026-12-24-round19-story-raid-instances.md` §6; Left: knights trade no blows | F252 |
+| `instances/MysticTavern/StoryOfTauti/StoryOfTauti.java` | 988 | audited | scripts/story_of_tauti.rs | R19 `parity-audit-2026-12-24-round19-story-raid-instances.md` §7; Left: Deton follows any leader; hunters skip move desire | F252 |
 | `instances/NightmareKamaloka/NightmareKamaloka.java` | 180 | audited | scripts/nightmare_kamaloka.rs | parity-audit-2026-12-24-round18-kamaloka-kartia §3 | F247 |
-| `instances/NornilsGarden/NornilsGarden.java` | 320 | ported, not audited | scripts/nornils_garden.rs |  | F220 |
+| `instances/NornilsGarden/NornilsGarden.java` | 320 | audited | scripts/nornils_garden.rs | R19 `parity-audit-2026-12-24-round19-story-raid-instances.md` §8 | F220 |
 | `instances/Nursery/Nursery.java` | 476 | ported, not audited | scripts/nursery.rs |  | F246 |
 | `instances/PailakaDevilsLegacy/PailakaDevilsLegacy.java` | 304 | ported, not audited | scripts/pailaka_devils_legacy.rs |  | F245 |
 | `instances/PailakaInjuredDragon/PailakaInjuredDragon.java` | 641 | ported, not audited | scripts/pailaka_injured_dragon.rs |  | F245 |
 | `instances/PailakaRuneCastle/PailakaRuneCastle.java` | 350 | ported, not audited | scripts/pailaka_rune_castle.rs |  | F245 |
 | `instances/PailakaSongOfIceAndFire/PailakaSongOfIceAndFire.java` | 193 | ported, not audited | scripts/pailaka_song_of_ice_and_fire.rs |  | F245 |
-| `instances/PrisonOfDarkness/PrisonOfDarkness.java` | 410 | ported, not audited | scripts/prison_of_darkness.rs |  | F219 |
+| `instances/PrisonOfDarkness/PrisonOfDarkness.java` | 410 | audited | scripts/prison_of_darkness.rs | R19 `parity-audit-2026-12-24-round19-story-raid-instances.md` §9 | F219 |
 | `instances/SSQDisciplesNecropolisPast/SSQDisciplesNecropolisPast.java` | 454 | ported, not audited | scripts/ssq_disciples_necropolis_past.rs |  | F246 |
 | `instances/SSQElcadiasTent/SSQElcadiasTent.java` | 84 | ported, not audited | scripts/ssq_elcadias_tent.rs |  |  |
 | `instances/SSQHideoutOfTheDawn/SSQHideoutOfTheDawn.java` | 60 | ported, not audited | scripts/ssq_hideout_of_the_dawn.rs |  |  |

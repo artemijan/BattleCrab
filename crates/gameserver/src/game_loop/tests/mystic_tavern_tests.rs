@@ -19,12 +19,12 @@ const Q835: &str = "Q00835_PitiableMelisa";
 const Q10297: &str = "Q10297_GrandOpeningComeToOurPub";
 const MATES: i32 = 7_961;
 const FREYA: i32 = 263;
-const TAUTI: i32 = 261;
+pub(super) const TAUTI: i32 = 261;
 /// Brodien's crystal, and by it.
 const CRYSTAL: (i32, i32, i32) = (-50017, -148_596, -14120);
 const BY_THE_CRYSTAL: (i32, i32, i32) = (-50060, -148_640, -14152);
 
-type Rx = UnboundedReceiver<bytes::Bytes>;
+pub(super) type Rx = UnboundedReceiver<bytes::Bytes>;
 
 fn unhurt(world: &mut World, player: i32) {
     let flags = AdminFlags {
@@ -89,7 +89,7 @@ fn seat(world: &mut World) {
 }
 
 /// Into the story, the other having been told already.
-fn into(story: i32) -> (World, Vec<Rx>, i32) {
+pub(super) fn into(story: i32) -> (World, Vec<Rx>, i32) {
     let (mut world, all, crystal) = tavern();
     let told = FREYA + TAUTI - story;
     world.instances.set_reenter_penalty(MATES, told, i64::MAX);
@@ -312,6 +312,8 @@ fn the_story_of_tauti() {
     go(&mut world, (152_620, -151_338, -11100));
     assert_eq!(status(&world), 9);
     let angel = alive(&world, id, 23683)[0];
+    strike(&mut world, angel, 0.2);
+    assert_eq!(status(&world), 9, "round 19: the first blow only speaks");
     strike(&mut world, angel, 0.2);
     assert_eq!(status(&world), 10);
     strike(&mut world, angel, 0.1);

@@ -252,31 +252,43 @@ fn bring_double(ctx: &mut QuestCtx, world: i32, n: usize) {
     arm(ctx, &format!("clone_{}", n + 1), 500, world);
 }
 
+/// One step a blow, as Java's `break` after each: a first blow under 60 %
+/// only has Deton speak.
 fn strike_the_tombstone(ctx: &mut QuestCtx, world: i32) {
     let hp = ctx.npc_hp_ratio();
-    if ctx.npc_script_value() == 0 {
-        deton_says(ctx, world, PLANT_THE_FLOWERS);
-        ctx.set_npc_script_value(1);
-    }
-    if ctx.npc_script_value() == 1 && hp < 0.6 {
-        if let Some(device) = ctx.instance_npc(world, SEAL_DEVICE) {
-            ctx.npc_set_display_effect(device, 1);
+    match ctx.npc_script_value() {
+        0 => {
+            deton_says(ctx, world, PLANT_THE_FLOWERS);
+            ctx.set_npc_script_value(1);
         }
-        deton_says(ctx, world, SEAL_IS_BREAKING);
-        ctx.set_npc_script_value(2);
-    }
-    if ctx.npc_script_value() == 2 && hp < 0.4 {
-        if ctx.roll(10) < 5 {
-            ctx.spawn_instance_group(world, "arimanes");
-            ctx.instance_screen_message_npc_string(world, ARIMANES, TOP_CENTER, 10_000, true, &[]);
+        1 if hp < 0.6 => {
+            if let Some(device) = ctx.instance_npc(world, SEAL_DEVICE) {
+                ctx.npc_set_display_effect(device, 1);
+            }
+            deton_says(ctx, world, SEAL_IS_BREAKING);
+            ctx.set_npc_script_value(2);
         }
-        ctx.set_npc_script_value(3);
-    }
-    if ctx.npc_script_value() == 3 && hp < 0.2 {
-        if let Some(device) = ctx.instance_npc(world, SEAL_DEVICE) {
-            ctx.npc_set_display_effect(device, 2);
+        2 if hp < 0.4 => {
+            if ctx.roll(10) < 5 {
+                ctx.spawn_instance_group(world, "arimanes");
+                ctx.instance_screen_message_npc_string(
+                    world,
+                    ARIMANES,
+                    TOP_CENTER,
+                    10_000,
+                    true,
+                    &[],
+                );
+            }
+            ctx.set_npc_script_value(3);
         }
-        ctx.set_npc_script_value(4);
+        3 if hp < 0.2 => {
+            if let Some(device) = ctx.instance_npc(world, SEAL_DEVICE) {
+                ctx.npc_set_display_effect(device, 2);
+            }
+            ctx.set_npc_script_value(4);
+        }
+        _ => {}
     }
 }
 
@@ -285,13 +297,13 @@ fn strike_the_archangel(ctx: &mut QuestCtx, world: i32) {
     let last = ctx.npc_script_value() == LAST;
     match ctx.instance_status(world) {
         9 => {
+            // The first blow only speaks (Java's `break`).
             if ctx.npc_script_value() == 0 {
                 ctx.npc_say(DO_NOT_LUST);
                 ctx.add_timer("angel_msg", 6000, angel, 0);
                 arm(ctx, "switch_quest", 1000, world);
                 ctx.set_npc_script_value(1);
-            }
-            if hp < 0.5 {
+            } else if hp < 0.5 {
                 ctx.npc_say(MUST_REMAIN_SEALED);
                 ctx.add_timer("angel_teleport", 3000, angel, 0);
                 ctx.set_instance_status(world, 10);

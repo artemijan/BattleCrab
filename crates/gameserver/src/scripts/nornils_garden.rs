@@ -10,6 +10,7 @@
 
 use crate::game_loop::quests::{QuestCtx, QuestScript};
 use crate::game_loop::space::instances;
+use crate::model::components::space::InstanceDoorOpen;
 use crate::network::server_packets::{SmParam, sm_ids, system_message_with};
 
 const TEMPLATE: i32 = 231;
@@ -48,6 +49,15 @@ fn clones_alive(ctx: &QuestCtx, world: i32) -> bool {
     CLONES
         .iter()
         .any(|&id| !ctx.instance_alive_npcs(world, id).is_empty())
+}
+
+/// `world.getDoor(doorId).isOpen()`.
+fn door_open(ctx: &QuestCtx, world: i32, door_id: i32) -> bool {
+    let Some(door) = ctx.instance_door(world, door_id) else {
+        return false;
+    };
+    let state = ctx.world.objects.get_component::<InstanceDoorOpen>(&door);
+    state.is_some_and(|open| open.0)
 }
 
 impl QuestScript for NornilsGarden {
@@ -143,9 +153,11 @@ impl QuestScript for NornilsGarden {
                 ctx.cancel_timer(STAGE_3, npc, 0);
                 ctx.open_close_instance_door(world, DOOR_3, true);
             }
+            // Java stops the chase once the third door is open.
             CHECK_AGGRO
                 if !ctx.is_oid_dead(npc)
-                    && !crate::game_loop::client::user_commands::in_combat(ctx.world, npc) =>
+                    && !crate::game_loop::client::user_commands::in_combat(ctx.world, npc)
+                    && !door_open(ctx, world, DOOR_3) =>
             {
                 for player in ctx.visible_players(npc, 1500) {
                     ctx.npc_set_running(npc);

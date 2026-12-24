@@ -51,7 +51,7 @@ fn targetable(world: &World, npc: i32) -> bool {
 }
 
 /// Into the garden with a mate at step 2 of Soulless One.
-fn enter() -> (World, UnboundedReceiver<bytes::Bytes>, i32) {
+pub(super) fn enter() -> (World, UnboundedReceiver<bytes::Bytes>, i32) {
     let (mut world, mut rx) = ti_world(95);
     world.cfg.general.instance_finish_time_min = 5;
     let core = npc_here(&mut world, 33781);
