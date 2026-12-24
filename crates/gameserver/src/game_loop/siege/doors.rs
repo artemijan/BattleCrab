@@ -43,6 +43,28 @@ pub(super) fn castle_door_oids(world: &World, castle_id: i32) -> Vec<i32> {
         .collect()
 }
 
+/// `Castle.getDoor(doorId)`: the door of that id, if it is one of this
+/// castle's own (standing in its siege zone, as `Door.getCastle()` reads it).
+pub(crate) fn castle_door(world: &World, castle_id: i32, door_id: i32) -> Option<i32> {
+    let oid = crate::game_loop::npc::doors::find_shared_door(world, door_id)?;
+    let p = world.objects.get_component::<Position>(&oid)?;
+    (world.data.zone_data.siege_castle_at(p.x, p.y, p.z) == Some(castle_id)).then_some(oid)
+}
+
+/// `Castle.openCloseDoor(player, doorId, open)` past its owner check, which
+/// the callers make: only a door of this castle moves. The chamberlain and the
+/// doormen took any door id in the world from the bypass.
+pub(crate) fn open_close_door(world: &mut World, castle_id: i32, door_id: i32, open: bool) {
+    let Some(oid) = castle_door(world, castle_id, door_id) else {
+        return;
+    };
+    if open {
+        crate::game_loop::npc::doors::open_door(world, oid);
+    } else {
+        crate::game_loop::npc::doors::close_door(world, oid);
+    }
+}
+
 /// Java `Castle.spawnDoor(isDoorWeak)`: revive breached doors to full (or half)
 /// HP and close any open ones. Called at siege start/end (full) and on capture
 /// (weak, 50%).

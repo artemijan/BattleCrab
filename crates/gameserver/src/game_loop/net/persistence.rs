@@ -482,6 +482,9 @@ pub(super) fn reuses_to_save(
 ///   which, not being positive, leaves the skill's own duration in place;
 /// * `LIFE_FORCE_OTHERS` — Java refuses to persist heal-over-time herbs;
 /// * `isMentoring` skills — the mentoring buffs, which login re-grants;
+/// * Clan Advent, which login re-grants while the leader is online (J, fixed:
+///   Java stores it before `ClanMaster`'s logout listener strips it, so a
+///   member logging in with the leader away kept the aura);
 /// * one row per skill id, first occurrence wins (Java dedupes on
 ///   `getReuseHashCode()`).
 ///
@@ -506,6 +509,7 @@ fn buffs_to_save(
         .filter(|b| !b.passive)
         .filter(|b| b.slot != BuffSlot::Dance || world.cfg.character.alt_store_dances)
         .filter(|b| b.abnormal_type != "LIFE_FORCE_OTHERS")
+        .filter(|b| b.skill_id != crate::game_loop::clans::CLAN_ADVENT_SKILL_ID)
         .filter(|b| {
             let skill = world.data.skill_data.get(b.skill_id, b.skill_level);
             let skipped_toggle = !world.cfg.character.alt_store_toggles

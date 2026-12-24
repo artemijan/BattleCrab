@@ -25,12 +25,8 @@
 
 use crate::game_loop::quests::{QuestCtx, QuestScript};
 use crate::model::Player;
-use crate::model::clan::{CS_MANOR_ADMIN, CS_MERCENARIES};
+use crate::model::clan::{CS_MANOR_ADMIN, CS_MERCENARIES, CS_OPEN_DOOR};
 use crate::model::siege::SiegeClanType;
-
-/// `ClanPrivilege.CS_OPEN_DOOR` (ordinal 16) — open/close the castle doors and
-/// use the doormen's teleports.
-const CS_OPEN_DOOR: i32 = 1 << 16;
 
 // ---------------------------------------------------------------------------
 // Shared rights helpers (Java's per-script `hasRights`/`isOwningClan`/`isOwner`)
@@ -466,30 +462,32 @@ impl QuestScript for CastleDoorManager {
         let action = tokens.next().unwrap_or("");
         let base = doorman_html(ctx.npc_id);
         match action {
+            // `isOwningClan && hasMoreTokens`, else the refusal page.
             "manageDoors" => {
-                let arg = tokens.next()?;
-                if !doorman_rights(ctx) {
+                let Some(arg) = tokens.next().filter(|_| doorman_rights(ctx)) else {
                     return Some(format!("{base}-no.html"));
-                }
+                };
                 // The gates are frozen while the castle is under siege.
                 if siege_in_progress(ctx) {
                     return Some("CastleDoorManager-siege.html".to_string());
                 }
                 let open = arg == "1";
+                // `castle.openCloseDoor(player, doorId, open)`: the castle's
+                // own doors only.
+                let castle = castle_id(ctx)?;
                 for param in ["DoorId1", "DoorId2"] {
                     let door_id = npc_param(ctx, param);
-                    if door_id != 0 {
-                        crate::game_loop::npc::doors::set_door_by_id(ctx.world, door_id, open);
-                    }
+                    crate::game_loop::siege::doors::open_close_door(
+                        ctx.world, castle, door_id, open,
+                    );
                 }
                 None
             }
             // The doorman's two posts (`pos_*01` / `pos_*02`).
             "teleport" => {
-                let arg = tokens.next()?;
-                if !doorman_rights(ctx) {
+                let Some(arg) = tokens.next().filter(|_| doorman_rights(ctx)) else {
                     return Some(format!("{base}-no.html"));
-                }
+                };
                 let suffix = if arg == "1" { "01" } else { "02" };
                 let (x, y, z) = (
                     npc_param(ctx, &format!("pos_x{suffix}")),

@@ -254,7 +254,7 @@ Paths relative to `dist/game/data/scripts/`; port paths relative to `crates/game
 | `ai/others/AlchemistManager/AlchemistManager.java` | 105 | audited | scripts/alchemist_manager.rs | R18-class-skill (`parity-audit-2026-12-24-round18-class-skill-npcs.md`) |  |
 | `ai/others/AltarOfEvil.java` | 83 | ported, not audited | scripts/combat_npcs.rs |  |  |
 | `ai/others/ArenaManager/ArenaManager.java` | 145 | audited, round 9 | scripts/misc_npcs.rs | R9: buff package lands all six (was one) F |  |
-| `ai/others/Ballista.java` | 99 | ported, not audited | scripts/fortress_services.rs |  | F260 |
+| `ai/others/Ballista.java` | 99 | audited, round 18 | scripts/fortress_services.rs | parity-audit-2026-12-24-round18-castle-fort-scripts §3: matching | F260 |
 | Balthus Knights companions, 16 files in `ai/others/BalthusKnights/Helper/`: AeoreEvasSaintElena/AeoreEvasSaintElena.java (273), BalthusKnightAteld/BalthusKnightAteld.java (124), BalthusKnightFellow/BalthusKnightFellow.java (102), BalthusKnightPaulia/BalthusKnightPaulia.java (102), EvisceratorTariah/EvisceratorTariah.java (225), FeohStormScreamerUltrian/FeohStormScreamerUltrian.java (224), Herphah/Herphah.java (160), IssDoomcryerTakhun/IssDoomcryerTakhun.java (190), OthellFortuneSeekerMion/OthellFortuneSeekerMion.java (229), SayhasSeerNarita/SayhasSeerNarita.java (212), SigelPhoenixKnightRoien/SigelPhoenixKnightRoien.java (229), StigMachFriend/StigMachFriend.java (248), SupportTroopLieutenantRash/SupportTroopLieutenantRash.java (94), TyrrDoombringerBrome/TyrrDoombringerBrome.java (229), WynnArcanaLordElias/WynnArcanaLordElias.java (236), YulGhostSentinelKayleen/YulGhostSentinelKayleen.java (231) | 3108 | ported, not audited | scripts/antharas_nest.rs |  | F253 |
 | `ai/others/BalthusKnights/Helper/BalthusKnights/BalthusKnights.java` | 99 | ported, not audited | scripts/antharas_nest.rs, config/balthus_knights.rs |  | F253 |
 | `ai/others/BalthusKnights/Helper/TartiFriend/TartiFriend.java` | 342 | ported, not audited | scripts/tarti_friend.rs |  | F253 |
@@ -264,14 +264,14 @@ Paths relative to `dist/game/data/scripts/`; port paths relative to `crates/game
 | `ai/others/BalthusKnights/Npcs/Tarti/Tarti.java` | 145 | ported, not audited | scripts/balthus_npcs.rs |  | F253 |
 | `ai/others/BlackJudge/BlackJudge.java` | 69 | audited, round 9 | scripts/black_judge.rs | R9 matching |  |
 | `ai/others/BlackMarketeerOfMammon/BlackMarketeerOfMammon.java` | 96 | audited, round 9 | scripts/black_marketeer_of_mammon.rs | R9: 31092-04 Back button html (J) F |  |
-| `ai/others/CastleAmbassador/CastleAmbassador.java` | 174 | ported, not audited | scripts/fortress_services.rs |  | F260 |
-| Castle staff, 7 files in `ai/others/`: CastleBlacksmith/CastleBlacksmith.java (73), CastleCourtMagician/CastleCourtMagician.java (423), CastleDoorManager/CastleDoorManager.java (155), CastleMercenaryManager/CastleMercenaryManager.java (125), CastleSideEffect.java (71), CastleTeleporter/CastleTeleporter.java (262), CastleWarehouse/CastleWarehouse.java (130) | 1239 | ported, not audited | scripts/castle_services.rs |  | F143 |
-| `ai/others/CastleChamberlain/CastleChamberlain.java` | 1279 | partial | scripts/castle_chamberlain.rs | R4-manor: manor bypasses only; doors/traps/functions "not reached" (R3) |  |
+| `ai/others/CastleAmbassador/CastleAmbassador.java` | 174 | audited, round 18 | scripts/fortress_services.rs | parity-audit-2026-12-24-round18-castle-fort-scripts §3: matching | F260 |
+| Castle staff, 7 files in `ai/others/`: CastleBlacksmith/CastleBlacksmith.java (73), CastleCourtMagician/CastleCourtMagician.java (423), CastleDoorManager/CastleDoorManager.java (155), CastleMercenaryManager/CastleMercenaryManager.java (125), CastleSideEffect.java (71), CastleTeleporter/CastleTeleporter.java (262), CastleWarehouse/CastleWarehouse.java (130) | 1239 | audited, round 18 | scripts/castle_services.rs | parity-audit-2026-12-24-round18-castle-fort-scripts §2: doorman limited to the castle's own doors, `-no` page on a bare bypass F | F143 |
+| `ai/others/CastleChamberlain/CastleChamberlain.java` | 1279 | audited, round 18 | scripts/castle_chamberlain.rs | parity-audit-2026-12-24-round18-castle-fort-scripts §1: lord cloaks 34996/34997 F (V); negative withdraw F (J); castle-own doors/upgrades F |  |
 | `ai/others/CastleSiegeManager/CastleSiegeManager.java` | 84 | audited | scripts/castle_services.rs | R3 sieges, matching |  |
 | `ai/others/ClanHallAuctioneer/ClanHallAuctioneer.java` | 543 | audited | scripts/clan_hall_auctioneer.rs, game_loop/clans/hall_auction.rs | R2 §3 (auction) |  |
 | `ai/others/ClanHallDoorManager/ClanHallDoorManager.java` | 128 | audited | scripts/clan_hall_door_manager.rs | R2 §3 |  |
 | `ai/others/ClanHallManager/ClanHallManager.java` | 538 | audited | scripts/clan_hall_manager.rs, game_loop/clans/hall_function.rs | R2 §3; provisional-hall (33360) branch not covered |  |
-| `ai/others/ClanTrader/ClanTrader.java` | 130 | ported, not audited | scripts/clan_trader.rs |  |  |
+| `ai/others/ClanTrader/ClanTrader.java` | 130 | audited, round 18 | scripts/clan_trader.rs | parity-audit-2026-12-24-round18-castle-fort-scripts §5: exchanges need leader/MEMBER_FAME F (J) |  |
 | `ai/others/ClassMaster/ClassMaster.java` | 1189 | n/a | — | ClassMaster.xml `classChangeEnabled="false"` (PLAN, page-button census) |  |
 | `ai/others/CrimsonHatuOtis.java` | 104 | ported, not audited | scripts/combat_npcs.rs |  |  |
 | `ai/others/DelusionTeleport/DelusionTeleport.java` | 94 | audited, round 9 | scripts/delusion_teleport.rs | R9 matching |  |
@@ -279,8 +279,8 @@ Paths relative to `dist/game/data/scripts/`; port paths relative to `crates/game
 | `ai/others/DivineBeast.java` | 65 | ported, not audited | scripts/servitor_npcs.rs |  |  |
 | `ai/others/EnergySeeds.java` | 750 | audited | scripts/energy_seeds.rs | R18 `parity-audit-2026-12-24-round18-r18-bosses-seeds.md` §6 | F235 |
 | Small monster behaviours, 6 files in `ai/others/`: FairyTrees.java (84), FleeMonsters.java (83), NonLethalableNpcs.java (47), PolymorphingOnAttack.java (116), Scarecrow.java (48), TimakOrcTroopLeader.java (86) | 464 | ported, not audited | scripts/mob_behaviours.rs |  |  |
-| `ai/others/FameManager/FameManager.java` | 127 | ported, not audited | scripts/fame_manager.rs |  |  |
-| `ai/others/FortressArcherCaptain/FortressArcherCaptain.java` | 72 | ported, not audited | scripts/fortress_services.rs |  | F260 |
+| `ai/others/FameManager/FameManager.java` | 127 | audited, round 18 | scripts/fame_manager.rs | parity-audit-2026-12-24-round18-castle-fort-scripts §5: matching |  |
+| `ai/others/FortressArcherCaptain/FortressArcherCaptain.java` | 72 | audited, round 18 | scripts/fortress_services.rs | parity-audit-2026-12-24-round18-castle-fort-scripts §3: matching | F260 |
 | `ai/others/FortressSiegeManager/FortressSiegeManager.java` | 217 | audited | scripts/fortress_services.rs | R3 sieges, matching | F260 |
 | `ai/others/Gordon.java` | 56 | ported, not audited | game_loop/npc/walkers.rs |  |  |
 | `ai/others/HealerTrainer/HealerTrainer.java` | 213 | audited | scripts/healer_trainer.rs | R18-class-skill (`parity-audit-2026-12-24-round18-class-skill-npcs.md`) |  |
@@ -300,19 +300,19 @@ Paths relative to `dist/game/data/scripts/`; port paths relative to `crates/game
 | `ai/others/OlyBuffer/OlyBuffer.java` | 114 | audited | scripts/oly_buffer.rs | R3 Olympiad, matching |  |
 | `ai/others/OlyManager/OlyManager.java` | 385 | audited | scripts/oly_manager.rs, game_loop/olympiad/ | R3 Olympiad (+ registration in round 1) | F259 |
 | `ai/others/PrisonGuards.java` | 153 | ported, not audited | scripts/combat_npcs.rs |  |  |
-| `ai/others/Proclaimer/Proclaimer.java` | 110 | ported, not audited | scripts/proclaimer.rs |  |  |
-| `ai/others/ProvisionalHalls/ProvisionalHalls.java` | 231 | ported, not audited | scripts/provisional_halls.rs |  |  |
+| `ai/others/Proclaimer/Proclaimer.java` | 110 | audited, round 18 | scripts/proclaimer.rs | parity-audit-2026-12-24-round18-castle-fort-scripts §5: matching |  |
+| `ai/others/ProvisionalHalls/ProvisionalHalls.java` | 231 | audited, round 18 | scripts/provisional_halls.rs | parity-audit-2026-12-24-round18-castle-fort-scripts §6: matching |  |
 | `ai/others/SeeThroughSilentMove.java` | 63 | audited | scripts/limit_barrier.rs | kept in limit_barrier.rs; R18 `parity-audit-2026-12-24-round18-r18-bosses-seeds.md` §1 |  |
 | `ai/others/Servitors/ClanFlag.java` | 107 | ported, not audited | scripts/servitor_npcs.rs |  |  |
 | `ai/others/Servitors/GateOfUnlimitedSummoning.java` | 112 | ported, not audited | scripts/servitor_npcs.rs |  |  |
 | `ai/others/Servitors/SinEater.java` | 172 | ported, not audited | scripts/sin_eater.rs |  |  |
 | `ai/others/Servitors/TreeOfLife.java` | 71 | ported, not audited | scripts/servitor_npcs.rs |  |  |
-| `ai/others/SiegeGuards.java` | 330 | ported, not audited | scripts/siege_guards.rs |  |  |
+| `ai/others/SiegeGuards.java` | 330 | audited, round 18 | scripts/siege_guards.rs | parity-audit-2026-12-24-round18-castle-fort-scripts §4: Defender click (600 height, never talks) F. Left: addDamageHate zero-hate skip, useMagic heal target (J), core AI |  |
 | `ai/others/Spawns/DayNightSpawns.java` | 99 | ported, not audited | game_loop/npc/spawn_scripts.rs |  | F20 |
 | `ai/others/Spawns/NoRandomActivity.java` | 61 | ported, not audited | game_loop/npc/spawn_scripts.rs |  |  |
 | `ai/others/StarStones.java` | 114 | audited, round 9 | scripts/star_stones.rs | R9 matching |  |
 | `ai/others/SummonPc.java` | 95 | ported, not audited | scripts/combat_npcs.rs |  |  |
-| `ai/others/SupportUnitCaptain/SupportUnitCaptain.java` | 284 | ported, not audited | scripts/fortress_services.rs |  | F260 |
+| `ai/others/SupportUnitCaptain/SupportUnitCaptain.java` | 284 | audited, round 18 | scripts/fortress_services.rs | parity-audit-2026-12-24-round18-castle-fort-scripts §3: matching | F260 |
 | `ai/others/SymbolMaker/SymbolMaker.java` | 93 | audited, round 9 | scripts/misc_npcs.rs | R9 matching |  |
 | `ai/others/TeleportToFantasy/TeleportToFantasy.java` | 110 | audited, round 9 | scripts/teleport_to_fantasy.rs | R9 matching |  |
 | `ai/others/TeleportToRaceTrack/TeleportToRaceTrack.java` | 104 | audited, round 9 | scripts/teleport_to_race_track.rs | R9: `TELEPORT` event (buttons were dead) F |  |
@@ -325,7 +325,7 @@ Paths relative to `dist/game/data/scripts/`; port paths relative to `crates/game
 | `ai/others/VillageMasters/ClassTransferTalk/ClassTransferTalk.java` | 277 | audited, round 9 | scripts/class_transfer_talk.rs | parity-checked: "ported 2026-12-22" (page-button census), not compared; R9: Devon 32160-10/11 served (J) F |  |
 | `ai/others/WarriorFishingBlock.java` | 139 | ported, not audited | scripts/warrior_fishing_block.rs | R4-fishing "Not reached": nothing on the dist spawns its monsters |  |
 | `ai/others/WeaverOlf/WeaverOlf.java` | 244 | audited, round 9 | scripts/weaver_olf.rs | R9 matching | F138 |
-| `ai/others/WyvernManager/WyvernManager.java` | 335 | ported, not audited | scripts/wyvern_manager.rs |  |  |
+| `ai/others/WyvernManager/WyvernManager.java` | 335 | audited, round 18 | scripts/wyvern_manager.rs | parity-audit-2026-12-24-round18-castle-fort-scripts §5: Valens 35638, siege refusal (leader, lord exempt), SM 1249 F |  |
 
 ### `custom` (18 files, 6,996 lines)
 
@@ -376,7 +376,7 @@ Paths relative to `dist/game/data/scripts/`; port paths relative to `crates/game
 | `instances/BalthusKnights/HatchlingCage.java` | 115 | audited | scripts/hatchling_nests.rs | R6-QB (branch a54521f, unmerged), with 10552 | F253 |
 | `instances/BalthusKnights/HatchlingNest.java` | 115 | audited | scripts/hatchling_nests.rs | R6-QB (branch a54521f, unmerged), with 10552 | F253 |
 | Halls of the eight powers, 8 files in `instances/BalthusKnights/`: PowerOfAbelius/PowerOfAbelius.java (104), PowerOfCranigg/PowerOfCranigg.java (99), PowerOfKashnaga/PowerOfKashnaga.java (99), PowerOfLakcis/PowerOfLakcis.java (95), PowerOfNaviarope/PowerOfNaviarope.java (95), PowerOfRaister/PowerOfRaister.java (109), PowerOfSapyros/PowerOfSapyros.java (111), PowerOfSoltkreig/PowerOfSoltkreig.java (109) | 821 | ported, not audited | scripts/balthus_powers.rs |  | F253 |
-| `instances/CastleDungeon/CastleDungeon.java` | 258 | ported, not audited | scripts/castle_dungeon.rs |  | F251 |
+| `instances/CastleDungeon/CastleDungeon.java` | 258 | audited, round 18 | scripts/castle_dungeon.rs | parity-audit-2026-12-24-round18-castle-fort-scripts §7: matching. Left: script conditions asked before the template's | F251 |
 | `instances/CeremonyOfChaos/CeremonyOfChaos.java` | 1060 | ported, not audited | game_loop/events/ceremony_of_chaos.rs |  | F265 |
 | `instances/ChamberOfProphecies/ChamberOfProphecies.java` | 574 | ported, not audited | scripts/chamber_of_prophecies.rs |  |  |
 | `instances/ChambersOfDelusion/ChamberOfDelusion.java` | 461 | ported, not audited | scripts/chamber_of_delusion.rs |  | F247 |
@@ -393,7 +393,7 @@ Paths relative to `dist/game/data/scripts/`; port paths relative to `crates/game
 | `instances/EvilIncubator/EvilIncubator.java` | 565 | ported, not audited | scripts/evil_incubator.rs |  |  |
 | `instances/FaeronTrainingGrounds1/FaeronTrainingGrounds1.java` | 259 | audited | scripts/faeron_training_grounds.rs | R5-QB (read with 10735) | F84 |
 | `instances/FaeronTrainingGrounds2/FaeronTrainingGrounds2.java` | 259 | audited | scripts/faeron_training_grounds.rs | R18-class-skill (`parity-audit-2026-12-24-round18-class-skill-npcs.md`) |  |
-| `instances/FortressDungeon/FortressDungeon.java` | 276 | ported, not audited | scripts/fortress_dungeon.rs |  |  |
+| `instances/FortressDungeon/FortressDungeon.java` | 276 | audited, round 18 | scripts/fortress_dungeon.rs | parity-audit-2026-12-24-round18-castle-fort-scripts §7: matching. Left: script conditions asked before the template's |  |
 | `instances/FortressOfTheDead/FortressOfTheDead.java` | 178 | ported, not audited | scripts/fortress_of_the_dead.rs |  |  |
 | `instances/Fortuna/Fortuna.java` | 535 | ported, not audited | scripts/fortuna.rs |  | F221 |
 | `instances/HarnakUndergroundRuins/HarnakUndergroundRuins.java` | 744 | audited | scripts/harnak_underground_ruins.rs | R18-class-skill (`parity-audit-2026-12-24-round18-class-skill-npcs.md`); Left: `moveNpcRoom1` timer has no handler |  |
@@ -442,8 +442,8 @@ Paths relative to `dist/game/data/scripts/`; port paths relative to `crates/game
 
 | Java path | Lines | Status | Port location | Audit ref / note | F |
 |---|---:|---|---|---|---|
-| `village_master/AllianceMaster/AllianceMaster.java` | 73 | ported, not audited | scripts/alliance_master.rs |  |  |
-| `village_master/ClanMaster/ClanMaster.java` | 170 | ported, not audited | scripts/clan_master.rs |  |  |
+| `village_master/AllianceMaster/AllianceMaster.java` | 73 | audited, round 18 | scripts/alliance_master.rs | parity-audit-2026-12-24-round18-castle-fort-scripts §8: matching |  |
+| `village_master/ClanMaster/ClanMaster.java` | 170 | audited, round 18 | scripts/clan_master.rs | parity-audit-2026-12-24-round18-castle-fort-scripts §8: Java's four leader pages F; Clan Advent not saved F (J) |  |
 | `village_master/ProofOfCourage/ProofOfCourage.java` | 74 | audited, round 9 | scripts/proof_of_courage.rs | R9 matching |  |
 | `village_master/ProofOfJustice/ProofOfJustice.java` | 83 | audited, round 9 | scripts/proof_of_courage.rs | R9 matching |  |
 | `village_master/package-info.java` | 27 | n/a | — | package doc, no code |  |

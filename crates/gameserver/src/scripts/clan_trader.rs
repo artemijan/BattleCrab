@@ -25,6 +25,11 @@ fn give_reputation(
     let clan = ctx.player_clan_id();
     // `player.getClan()` is null for a clanless player: Java throws.
     ctx.world.clans.get(&clan)?;
+    // J, fixed: Java trades for any member who sends the bypass; only the
+    // leader and a `MEMBER_FAME` holder are shown the trade (`onFirstTalk`).
+    if !may_trade(ctx) {
+        return Some(format!("{}-06.html", ctx.npc_id));
+    }
     if ctx.quest_items_count(item_id) < count {
         return Some(format!("{}-03.html", ctx.npc_id));
     }
@@ -35,6 +40,11 @@ fn give_reputation(
         points,
     );
     Some(format!("{}-04.html", ctx.npc_id))
+}
+
+/// `isClanLeader() || hasAccess(MEMBER_FAME)`.
+fn may_trade(ctx: &QuestCtx) -> bool {
+    ctx.is_clan_leader() || ctx.has_clan_privilege(CL_MEMBER_FAME)
 }
 
 pub struct ClanTrader;
@@ -89,7 +99,7 @@ impl QuestScript for ClanTrader {
     fn on_first_talk(&self, ctx: &mut QuestCtx) -> Option<String> {
         let page = if ctx.player_clan_id() <= 0 {
             "-01"
-        } else if ctx.is_clan_leader() || ctx.has_clan_privilege(CL_MEMBER_FAME) {
+        } else if may_trade(ctx) {
             ""
         } else {
             "-06"

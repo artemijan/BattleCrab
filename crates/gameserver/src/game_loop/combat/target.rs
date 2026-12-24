@@ -1322,6 +1322,33 @@ pub(crate) fn interact_with_npc(
         }
         return;
     }
+    // `Defender.onAction` (a fortress commander's too): the second click
+    // attacks when the guard is open to the player, standing and within 600 in
+    // height; otherwise the player walks up, and that is all — a siege guard
+    // never talks. The port attacked at any height and opened a chat window.
+    if model::npc::is_defender_type(&t.type_name) {
+        let z_ok = matches!(
+            (
+                maybe_position(world, object_id),
+                maybe_position(world, npc_object_id),
+            ),
+            (Some(a), Some(b)) if (a.z - b.z).abs() < 600
+        );
+        let attackable = is_auto_attackable(world, object_id, npc_object_id);
+        if attackable && z_ok && !helpers::is_alike_dead(world, npc_object_id) {
+            crate::game_loop::combat::start_attack_intent(
+                world,
+                client_id,
+                object_id,
+                npc_object_id,
+            );
+        }
+        if !attackable && !can_interact(world, object_id, npc_object_id) {
+            crate::game_loop::combat::start_interact_intent(world, object_id, npc_object_id);
+        }
+        helpers::send_action_failed(world, client_id);
+        return;
+    }
     // Everything below hands `world` out mutably, so take what we need off the
     // template first.
     let npc_id = t.id;
