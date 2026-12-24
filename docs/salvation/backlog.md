@@ -228,7 +228,7 @@ need an audit first. V items come first in each group.
 ## Bosses/instances
 
 - [ ] **M** Not checked: whether the start-of-siege teleport PvP-flags evicted players through zone revalidation (Java evicts before it activates the zone) — 2026-12-23-round3 §Sieges, Not reached
-- [ ] **M** Not compared: castle chamberlain door/trap prices and function rental, mass gatekeeper, Venom, the siege RelationChanged bits — 2026-12-23-round3 §Sieges, Not reached
+- [ ] **M** Not compared: castle chamberlain door/trap prices and function rental, mass gatekeeper, the siege RelationChanged bits — 2026-12-23-round3 §Sieges, Not reached
 - [ ] **M** Baium PLAYER_PORT/SPAWN_ARCHANGEL fallback picks the nearest lair player; Java takes the first its scan yields — round5-bosses-a §2.4
 - [ ] **M** Zaken CavernOfThePirateCaptain `call`: the port also checks the player is still in the instance before the crew attacks — round5-bosses-a §9
 - [ ] **M** Octavis ATTACK_TIMER range test is 3D in the port, 2D in Java — round5-bosses-b §4.2
@@ -248,7 +248,6 @@ need an audit first. V items come first in each group.
 - [ ] **J** Rune harbor dock lock never holds in Java (index 3 of 3); the busy-dock wait is not ported — round15-residences-minigames-seasonal §3.2
 - [ ] **M** `Castle.removeOwner` through clan dissolution not compared — round16-castles-forts §1.3
 - [ ] **M** Duel arena closes after the teleport home, not when the duel is decided; arena spawns are a fixed pair, not a random spawn from each half — round17-player-holders §1.14
-- [ ] **M** Krateis' Cube respawn heals fully, not by the revive ratios — round17-vehicles-doors-misc §3.3
 - [ ] **M** Balok's kill: Java's `removeNpcs()` makes corpses, eye and gate vanish at once; the port lets them decay — round18-r18-bosses-seeds §3.2
 - [ ] **M** Toyron reads the instance the player stands in (Java `getPlayerInstance(player, true)`); castle/fortress dungeons ask the script's conditions before the template's (refusal page only) — round18-class-skill-npcs §2.2; round18-castle-fort-scripts §7.2
 - [ ] **M** GainakSiege: no `NO_SUMMON_FRIEND` on the battlefield while active (Java FIXME) — round18-missing-scripts §2.5

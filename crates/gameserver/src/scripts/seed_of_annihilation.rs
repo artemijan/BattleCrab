@@ -17,6 +17,7 @@ use crate::game_loop::skills::effects::expire_buffs_where;
 use crate::game_loop::upkeep::global_vars;
 use crate::model::components::skills::Buffs;
 use crate::model::components::space::NpcFollow;
+use crate::model::npc::Npc;
 use crate::world::World;
 
 const NAME: &str = "SeedOfAnnihilation";
@@ -284,6 +285,10 @@ fn call_maguen(ctx: &mut QuestCtx, player: i32, trial: bool) {
     ctx.set_npc_var_int_of(maguen, TRIAL, i32::from(trial));
     let name = crate::game_loop::helpers::player_name(ctx.world, player);
     ctx.set_npc_title(maguen, name.unwrap_or_default());
+    // `addSpawn(…, isSummonSpawn = true)`: it appears as one summoned.
+    if let Some(n) = ctx.world.objects.get_component_mut::<Npc>(&maguen) {
+        n.show_summon_animation = true;
+    }
     ctx.npc_set_running(maguen);
     ctx.npc_broadcast_info(maguen);
     ctx.npc_start_follow(maguen, player);

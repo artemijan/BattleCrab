@@ -18,7 +18,7 @@ use crate::game_loop::siege::effective_siege_millis;
 use crate::game_loop::space::position::pos_of;
 use crate::game_loop::upkeep::global_vars;
 use crate::model::components::stats::Vitals;
-use crate::model::npc::AggroList;
+use crate::model::npc::{AggroList, Npc};
 use crate::world::World;
 
 const NAME: &str = "Venom";
@@ -64,6 +64,10 @@ const THE_DEFENSES_HAVE_FAILED: i32 = 1_010_632;
 
 /// He is at the throne, not in his prison.
 const FREE: &str = "free";
+/// How many are marked for the mass teleport (`_targets`); each is the
+/// variable `"marked {i}"`.
+const MARKED: &str = "marked";
+const MAX_MARKED: i32 = 10;
 
 fn siege_goes_on(world: &World) -> bool {
     world.sieges.get(&RUNE).is_some_and(|s| s.in_progress)
@@ -86,6 +90,17 @@ fn imprison(world: &mut World) {
     }
 }
 
+/// `disableSkill(VENOM_TELEPORT / RANGE_TELEPORT, -1)` outside a siege and
+/// `enableSkill` in one: his own AI knows both from the template.
+fn lock_teleports(world: &mut World, venom: i32, locked: bool) {
+    let ids = [TELEPORT.0, MASS_TELEPORT.0];
+    if locked {
+        crate::game_loop::skills::cast::disable_known_skills(world, venom, &ids);
+    } else {
+        crate::game_loop::skills::cast::enable_known_skills(world, venom, &ids);
+    }
+}
+
 /// Once the global variables are known.
 pub(crate) fn start(world: &mut World) {
     if global_vars::get_i64(world, STATUS, ALIVE) == ALIVE {
@@ -104,6 +119,7 @@ pub(crate) fn on_siege_start(world: &mut World, castle_id: i32) {
         v.cur_hp = f64::from(v.max_hp);
         v.cur_mp = f64::from(v.max_mp);
     }
+    lock_teleports(world, venom, false);
     timers::add(world, NAME, "tower_check", 30_000, venom, 0, true);
 }
 
@@ -112,11 +128,21 @@ pub(crate) fn on_siege_finish(world: &mut World, castle_id: i32) {
         return;
     }
     global_vars::set(world, STATUS, ALIVE);
-    // Back in his prison, with nothing left of the battle.
-    if let Some(venom) = venom(world) {
-        crate::game_loop::npc::despawn_npc_by_oid(world, venom);
+    // `changeLocation(PRISON)`: the living one goes back as he is, wounds and
+    // all; a fallen one comes back (F257).
+    let Some(venom) = venom(world) else {
+        imprison(world);
+        return;
+    };
+    let (x, y, z) = DUNGEON;
+    relocate_npc(world, venom, x, y, z, 0);
+    if let Some(n) = world.objects.get_component_mut::<Npc>(&venom) {
+        n.vars.remove(FREE);
     }
-    imprison(world);
+    lock_teleports(world, venom, true);
+    for task in ["tower_check", "raid_check"] {
+        world.script_timers.cancel_of_npc(NAME, task, venom);
+    }
 }
 
 /// Everyone he sends away he forgets.
@@ -195,8 +221,28 @@ impl QuestScript for Venom {
         None
     }
 
+    fn aggro_enter_npcs(&self) -> &[i32] {
+        &[VENOM]
+    }
+
+    /// `onAggroRangeEnter`: in a siege one in three who come into his sight
+    /// is marked for the mass teleport, ten at the most.
+    fn on_aggro_range_enter(&self, ctx: &mut QuestCtx) {
+        let marked = ctx.npc_var_int(MARKED);
+        if !siege_goes_on(ctx.world) || marked >= MAX_MARKED || ctx.roll(3) >= 1 {
+            return;
+        }
+        if ctx.is_oid_dead(ctx.player) {
+            return;
+        }
+        let player = ctx.player;
+        ctx.set_npc_var_int(&format!("{MARKED} {marked}"), player);
+        ctx.set_npc_var_int(MARKED, marked + 1);
+    }
+
     fn on_spawn(&self, ctx: &mut QuestCtx) {
         ctx.npc_stay_put(ctx.npc);
+        lock_teleports(ctx.world, ctx.npc, true);
         ctx.npc_say_typed(ctx.npc, NPC_SHOUT, WHO_DARES_TO_COVET);
     }
 
@@ -258,17 +304,34 @@ impl QuestScript for Venom {
             return;
         }
         if skill_id == MASS_TELEPORT.0 {
-            // Java gathers one in three of those who come into his sight, ten
-            // at the most, and sends those of them who are near.
-            let mut near = ctx.visible_players(player, 250);
-            near.retain(|&p| p != player);
-            near.retain(|_| ctx.roll(3) == 0);
-            near.truncate(10);
+            // Those marked who stand within 250 of the target go with him.
+            // J, fixed: Java measures after the target is gone, from where
+            // he lands, so nobody went along.
+            let centre = pos_of(ctx.world, player);
+            let marked = ctx.npc_var_int(MARKED);
+            let mut near = Vec::new();
+            for i in 0..marked {
+                let key = format!("{MARKED} {i}");
+                let other = ctx.npc_var_int(&key);
+                ctx.set_npc_var_int(&key, 0);
+                let at = pos_of(ctx.world, other);
+                if let (Some(a), Some(b)) = (centre, at) {
+                    let d = (
+                        i64::from(a.0 - b.0),
+                        i64::from(a.1 - b.1),
+                        i64::from(a.2 - b.2),
+                    );
+                    if d.0 * d.0 + d.1 * d.1 + d.2 * d.2 <= 250 * 250 {
+                        near.push(other);
+                    }
+                }
+            }
+            ctx.set_npc_var_int(MARKED, 0);
+            send_away(ctx, player);
             for other in near {
                 send_away(ctx, other);
             }
-        }
-        if skill_id == MASS_TELEPORT.0 || skill_id == TELEPORT.0 {
+        } else if skill_id == TELEPORT.0 {
             send_away(ctx, player);
         }
     }

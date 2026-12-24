@@ -30,6 +30,11 @@ impl ScriptTimers {
         self.0.remove(&(script, event.to_string(), 0, 0));
     }
 
+    /// `cancelTimer(event, npc, null)` from outside a script's context.
+    pub(crate) fn cancel_of_npc(&mut self, script: &'static str, event: &str, npc: i32) {
+        self.0.remove(&(script, event.to_string(), npc, 0));
+    }
+
     /// Holders in the executor, live or stopped.
     #[cfg(test)]
     pub(crate) fn len(&self) -> usize {
