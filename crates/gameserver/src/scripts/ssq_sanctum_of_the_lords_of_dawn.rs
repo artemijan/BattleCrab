@@ -114,7 +114,7 @@ impl QuestScript for SsqSanctumOfTheLordsOfDawn {
             ctx.npc_forget_seen(npc, creature);
             return;
         }
-        ctx.cast_visual_at(npc, creature, GUARD_SKILL, 1, 2000);
+        ctx.cast_visual_at(npc, creature, GUARD_SKILL, 1, 2000, 1);
         ctx.add_timer("teleportPlayer", 2000, npc, creature);
     }
 

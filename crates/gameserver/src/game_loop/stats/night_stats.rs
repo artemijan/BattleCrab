@@ -138,6 +138,7 @@ pub(crate) fn on_day_night_change(world: &mut World, night: bool) {
             &[SmParam::SkillName {
                 id: SHADOW_SENSE,
                 level: 1,
+                sub_level: 0,
             }],
         );
     }

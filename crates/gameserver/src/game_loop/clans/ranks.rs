@@ -38,6 +38,7 @@ pub(crate) fn handle_increase_clan_level(world: &mut World, client_id: u32, play
             5103,
             1,
             0,
+            0,
             crate::game_loop::skills::cast::skill_world_position(world, player_oid),
         );
         broadcast::broadcast_including_self(world, player_oid, &use_pkt);

@@ -967,9 +967,11 @@ impl ParsedEffect {
     }
 }
 
+#[allow(clippy::too_many_arguments)]
 pub(crate) fn finalize_skill(
     id: i32,
     name: &str,
+    display_id: Option<i32>,
     level_range: (i32, i32),
     values: &LeveledValues,
     effects: &[ParsedEffect],
@@ -991,7 +993,8 @@ pub(crate) fn finalize_skill(
             // enchant-route rows on top.
             let vals = patched_values(values, field_rows, level, sub);
             let effs = patched_effects(effects, level, sub);
-            let skill = build_skill(id, name, level, sub, &vals, &effs, conditions, &out.gaps);
+            let mut skill = build_skill(id, name, level, sub, &vals, &effs, conditions, &out.gaps);
+            skill.display_id = display_id;
             if sub == 0 {
                 out.skills.insert((id, level), skill);
             } else {

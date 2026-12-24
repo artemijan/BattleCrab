@@ -173,21 +173,80 @@ pub(crate) fn unavailable_items<'a>(
         .collect()
 }
 
+/// The [`crate::network::enter_world::OwnerRows`] of `items` held by
+/// `player`: the ones [`is_available`] refuses (the "available" byte) and the
+/// ones whose `Item.getVisualId()` is 0 for the player's race (the FIXED
+/// stone that set the look excludes it).
+pub(crate) fn owner_rows<'a>(
+    world: &World,
+    player: i32,
+    items: impl IntoIterator<Item = &'a crate::model::inventory::ItemInstance> + Clone,
+) -> crate::network::enter_world::OwnerRows {
+    crate::network::enter_world::OwnerRows {
+        unavailable: unavailable_items(world, player, items.clone()),
+        hidden_visuals: hidden_visuals(world, player, items),
+    }
+}
+
+/// [`owner_rows`] for a pet's bag, whose items belong to the pet's owner
+/// (`PetInventory.getOwnerId`): every row is available (`isAvailable()` is
+/// true at the `PET` location), and the look follows the owner's race.
+pub(crate) fn pet_owner_rows<'a>(
+    world: &World,
+    owner: i32,
+    items: impl IntoIterator<Item = &'a crate::model::inventory::ItemInstance>,
+) -> crate::network::enter_world::OwnerRows {
+    crate::network::enter_world::OwnerRows {
+        unavailable: Vec::new(),
+        hidden_visuals: hidden_visuals(world, owner, items),
+    }
+}
+
+/// The object ids among `items` whose `Item.getVisualId()` is 0 for
+/// `player`: a look set by a FIXED stone that excludes the player's race.
+/// Empty when `player` is not a player.
+fn hidden_visuals<'a>(
+    world: &World,
+    player: i32,
+    items: impl IntoIterator<Item = &'a crate::model::inventory::ItemInstance>,
+) -> Vec<i32> {
+    let Some(race) = world
+        .objects
+        .get_component::<Player>(&player)
+        .map(|p| p.race)
+    else {
+        return Vec::new();
+    };
+    items
+        .into_iter()
+        .filter(|item| {
+            item.appearance.visual_id > 0
+                && world.data.appearance.visual_id(&item.appearance, race) == 0
+        })
+        .map(|item| item.object_id)
+        .collect()
+}
+
 /// `EnterWorld`'s item lists go out before the player is in the world store,
-/// so the conditions cannot be read then and every row says available. Once
-/// spawned, the rows that should be red are re-sent as modified; nothing is
-/// sent when none is.
+/// so the conditions cannot be read then: every row says available and shows
+/// its stored visual id. Once spawned, the rows that should be red or show no
+/// look ([`owner_rows`]) are re-sent as modified; nothing is sent when none is.
 pub(crate) fn on_enter_world(world: &World, player: i32) {
-    let unavailable = world
+    let rows = world
         .objects
         .get_component::<crate::model::inventory::Inventory>(&player)
-        .map(|inv| unavailable_items(world, player, inv.items()))
+        .map(|inv| owner_rows(world, player, inv.items()))
         .unwrap_or_default();
-    if unavailable.is_empty() {
+    let mut resend = rows.unavailable;
+    for oid in rows.hidden_visuals {
+        if !resend.contains(&oid) {
+            resend.push(oid);
+        }
+    }
+    if resend.is_empty() {
         return;
     }
-    let changes =
-        crate::game_loop::character::inventory::modified_changes(world, player, &unavailable);
+    let changes = crate::game_loop::character::inventory::modified_changes(world, player, &resend);
     crate::game_loop::character::inventory::send_inventory_update(world, player, changes);
 }
 

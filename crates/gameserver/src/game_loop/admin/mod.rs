@@ -1422,7 +1422,7 @@ pub(crate) fn handle_request_gm_command(world: &mut World, client_id: u32, body:
             // `ItemInfo(Item)`'s available byte: the item's conditions on
             // its owner.
             let unavailable =
-                crate::game_loop::items::conditions::unavailable_items(world, t, inv.items());
+                crate::game_loop::items::conditions::owner_rows(world, t, inv.items());
             for send_type in [1, 2] {
                 let pkt = crate::network::enter_world::gm_view_item_list(
                     send_type,
@@ -1556,7 +1556,7 @@ fn send_warehouse(
                 return;
             };
             let unavailable =
-                crate::game_loop::items::conditions::unavailable_items(world, t, wh.0.items());
+                crate::game_loop::items::conditions::owner_rows(world, t, wh.0.items());
             (
                 name.to_string(),
                 wh.0.adena(),
@@ -1572,7 +1572,7 @@ fn send_warehouse(
                 clan.leader_name().to_string(),
                 clan.warehouse.0.adena(),
                 clan.warehouse.0.items().to_vec(),
-                Vec::new(),
+                crate::network::enter_world::OwnerRows::default(),
             )
         }
     };

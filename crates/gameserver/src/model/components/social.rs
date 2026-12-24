@@ -33,11 +33,12 @@ pub enum RequestKind {
 #[derive(Component, Debug, Clone, Copy, PartialEq, Eq)]
 pub struct InMatchingRoom;
 
-/// The party, clan and alliance invite slot — **present only while an invite
-/// is in flight**, on *both* sides (Java `Player._requests` with
-/// `PartyRequest`, and `RequestPartner`). Cleared by the answer, the
-/// `RequestTimeout` task (seq-guarded), or either side leaving the world.
-/// Trades, friend, duel, command-channel and party-room requests use Java's
+/// The party invite slot — **present only while an invite is in flight**, on
+/// *both* sides (Java `Player._requests` with `PartyRequest`). Clan and
+/// alliance invites keep the same shape in their own slot,
+/// [`PendingPartnerRequest`]. Cleared by the answer, the `RequestTimeout`
+/// task (seq-guarded), or either side leaving the world. Trades, friend,
+/// duel, command-channel and party-room requests use Java's
 /// `_activeRequester` state instead (`game_loop::character::requests`).
 #[derive(Component, Debug, Clone, Copy, PartialEq, Eq)]
 pub struct PendingRequest {
@@ -48,6 +49,12 @@ pub struct PendingRequest {
     pub answerer: bool,
     pub seq: u64,
 }
+
+/// Java `RequestPartner`: the clan and alliance invite slot, apart from the
+/// party one ([`PendingRequest`]), so a pending party invite does not make a
+/// clan invite "on another task", nor the other way round.
+#[derive(Component, Debug, Clone, Copy, PartialEq, Eq)]
+pub struct PendingPartnerRequest(pub PendingRequest);
 
 /// Friend-list snapshot (`Player._friendList` + the name/level/class data
 /// Java pulls from `CharInfoTable`), loaded with the character. Online

@@ -273,9 +273,12 @@ pub(crate) fn send_refusal_lines(
             world,
             client_id,
             sm_ids::S1_CANNOT_BE_USED_DUE_TO_UNSUITABLE_TERMS,
+            // `Skill.checkCondition`'s `sm.addSkillName(_id)`: the id-only
+            // overload, level 1.
             &[server_packets::SmParam::SkillName {
                 id: skill.id,
-                level: skill.level,
+                level: 1,
+                sub_level: 0,
             }],
         );
     }

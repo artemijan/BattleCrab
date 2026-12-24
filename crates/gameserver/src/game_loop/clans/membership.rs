@@ -154,7 +154,7 @@ fn check_clan_join_condition(
 }
 
 /// `RequestJoinPledge` (0x26): a clan member invites the target player. Guards,
-/// then parks the invite in the `PendingRequest` slot and puts `AskJoinPledge`
+/// then parks the invite in the `PendingPartnerRequest` slot and puts `AskJoinPledge`
 /// on the target's screen.
 pub(crate) fn handle_request_join_pledge(world: &mut World, client_id: u32, body: &[u8]) {
     let Some(player) = world.player_oid(client_id) else {
@@ -258,11 +258,7 @@ pub(crate) fn handle_request_answer_join_pledge(world: &mut World, client_id: u3
     };
     let answer = PacketReader::new(body).read_i32().unwrap_or(0);
 
-    let Some(req) = world
-        .objects
-        .get_component::<crate::model::components::social::PendingRequest>(&player)
-        .copied()
-    else {
+    let Some(req) = crate::game_loop::party::partner_request(world, player) else {
         return;
     };
     let crate::model::components::social::RequestKind::ClanInvite {
@@ -275,7 +271,7 @@ pub(crate) fn handle_request_answer_join_pledge(world: &mut World, client_id: u3
     if !req.answerer {
         return;
     }
-    crate::game_loop::party::clear_linked_request(world, player);
+    crate::game_loop::party::clear_linked_partner_request(world, player);
     let requestor = req.other;
 
     if answer == 0 {

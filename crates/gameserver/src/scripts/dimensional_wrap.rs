@@ -557,6 +557,7 @@ impl QuestScript for DimensionalArchon {
 
     fn on_timer_event(&self, ctx: &mut QuestCtx, _event: &str) {
         let line = ARCHON_LINES.start() + ctx.roll(6);
-        ctx.npc_say(line);
+        let npc = ctx.npc;
+        ctx.npc_say_known_of(npc, line);
     }
 }

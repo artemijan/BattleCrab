@@ -104,7 +104,7 @@ impl ChamberOfProphecies {
             return;
         }
         let npc = ctx.npc;
-        ctx.npc_say_of(npc, line);
+        ctx.npc_say_known_of(npc, line);
         if let Some(voice) = voice {
             ctx.play_voice(voice);
         }
@@ -289,7 +289,7 @@ impl QuestScript for ChamberOfProphecies {
             "BROADCAST_TEXT" => {
                 ctx.npc_set_running(npc);
                 ctx.npc_start_follow(npc, player);
-                ctx.npc_say_of(npc, THAT_GUY_KAIN_HAS_A_SMARMY_FACE);
+                ctx.npc_say_known_of(npc, THAT_GUY_KAIN_HAS_A_SMARMY_FACE);
                 ctx.play_voice("Npcdialog1.apple_quest_7");
                 return None;
             }
@@ -331,14 +331,14 @@ impl QuestScript for ChamberOfProphecies {
             }
             "SEY4" => {
                 if ctx.npc_id == HELPER_FERIN {
-                    ctx.npc_say_of(npc, GO_NOW_KAIN_CAN_HANDLE_THIS);
+                    ctx.npc_say_known_of(npc, GO_NOW_KAIN_CAN_HANDLE_THIS);
                     ctx.set_npc_script_value(1);
                 }
                 start_timer(ctx, "REST", 5000, npc, false);
             }
             "SEY_KAIN_3" => {
                 if ctx.npc_id == HELPER_VAN_HALTER {
-                    ctx.npc_say_of(npc, LEAVE_THIS_TO_ME_GO);
+                    ctx.npc_say_known_of(npc, LEAVE_THIS_TO_ME_GO);
                     ctx.set_npc_script_value(1);
                 }
                 start_timer(ctx, "SEY_KAIN_4", 1000, npc, false);

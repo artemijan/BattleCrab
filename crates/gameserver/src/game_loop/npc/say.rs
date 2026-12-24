@@ -48,14 +48,25 @@ pub(crate) fn npc_say_typed(world: &World, npc_oid: i32, chat_type: i32, npc_str
 /// different opcode payload, and a client fed an empty parameter draws the
 /// placeholder rather than the line.
 pub(crate) fn npc_say_param(world: &World, npc_oid: i32, npc_string_id: i32, param: Option<&str>) {
-    let Some(npc_id) = display_id(world, npc_oid) else {
+    let Some(pkt) = say_packet(world, npc_oid, npc_string_id, param) else {
         return;
     };
-    let pkt = match param {
+    broadcast_say(world, npc_oid, NPC_GENERAL, &pkt);
+}
+
+/// The `NpcSay` of an NPC_GENERAL line, with or without its `$s1`; `None`
+/// for an object with no NPC template.
+fn say_packet(
+    world: &World,
+    npc_oid: i32,
+    npc_string_id: i32,
+    param: Option<&str>,
+) -> Option<Vec<u8>> {
+    let npc_id = display_id(world, npc_oid)?;
+    Some(match param {
         Some(p) => crate::network::server_packets::npc_say_param(npc_oid, npc_id, npc_string_id, p),
         None => crate::network::server_packets::npc_say(npc_oid, npc_id, npc_string_id),
-    };
-    broadcast_say(world, npc_oid, NPC_GENERAL, &pkt);
+    })
 }
 
 /// `npc.broadcastSay(NPC_GENERAL, text)` — a literal-text chat bubble. This
@@ -77,6 +88,27 @@ pub(crate) fn broadcast_say(world: &World, npc_oid: i32, chat_type: i32, packet:
         return;
     }
     send_within(world, npc_oid, packet, NPC_GENERAL_SAY_RADIUS);
+}
+
+/// `npc.broadcastPacket(new NpcSay(npc, NPC_GENERAL, npcStringId))` — the
+/// scripts that build the packet themselves instead of calling `broadcastSay`
+/// reach every known player, with no 1250 radius.
+pub(crate) fn npc_say_known(world: &World, npc_oid: i32, npc_string_id: i32) {
+    npc_say_known_param(world, npc_oid, npc_string_id, None);
+}
+
+/// [`npc_say_known`] with the line's single `$s1` substitution
+/// (`NpcSay.addStringParameter`).
+pub(crate) fn npc_say_known_param(
+    world: &World,
+    npc_oid: i32,
+    npc_string_id: i32,
+    param: Option<&str>,
+) {
+    let Some(pkt) = say_packet(world, npc_oid, npc_string_id, param) else {
+        return;
+    };
+    broadcast::broadcast_from(world, npc_oid, &pkt);
 }
 
 /// `npc.broadcastSay(chatType, npcStringId, radius)`: the line to the known

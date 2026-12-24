@@ -111,7 +111,11 @@ impl QuestScript for Q10375SuccubusDisciples {
             (_, 4) if ctx.is_started() => {
                 ctx.give_items(ADENA.0, ADENA.1);
                 ctx.add_exp_and_sp(EXP_REWARD.into(), SP_REWARD.into());
-                ctx.npc_say(YOU_ARE_TRULY_AMAZING_FOR_DEFEATING_THE_SUCCUBUS_DISCIPLES);
+                let npc = ctx.npc;
+                ctx.npc_say_known_of(
+                    npc,
+                    YOU_ARE_TRULY_AMAZING_FOR_DEFEATING_THE_SUCCUBUS_DISCIPLES,
+                );
                 ctx.exit_quest(false, true);
                 "32140-05.html"
             }

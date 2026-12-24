@@ -522,7 +522,8 @@ impl QuestScript for TalentShow {
                 ctx.add_timer("29", 1800, npc, 0);
             }
             "28" => {
-                ctx.npc_say(WE_LOVE_YOU_ALL);
+                // `autoChat(npc, MESSAGES[23], NPC_GENERAL)`: `broadcastPacket`.
+                ctx.npc_say_known_of(npc, WE_LOVE_YOU_ALL);
                 ctx.npc_social_action(npc, 1);
             }
             "29" => {

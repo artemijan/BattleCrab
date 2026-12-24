@@ -322,7 +322,7 @@ impl QuestScript for AreaMonsters {
         match ctx.npc_id {
             HATCHLING => {
                 ctx.set_npc_var_int(DONE, 1);
-                ctx.npc_say(HEY_THAT_HURT);
+                ctx.npc_say_known_of(npc, HEY_THAT_HURT);
                 ctx.npc_disable_core_ai(npc);
                 ctx.npc_set_running(npc);
                 if let Some((to, _)) = nearest_vortex(ctx) {
@@ -514,7 +514,7 @@ impl QuestScript for AreaMonsters {
                         if let Some(leopard) =
                             ctx.add_spawn(LEOPARD_DRAGON, place, true, 300_000, 0)
                         {
-                            ctx.npc_say_of(leopard, I_AM_GOING_TO_TRANSFORM);
+                            ctx.npc_say_known_of(leopard, I_AM_GOING_TO_TRANSFORM);
                             ctx.npc_attack_player_desire(leopard, ctx.player);
                         }
                     }
@@ -574,11 +574,12 @@ impl QuestScript for AreaMonsters {
                 if ctx.visible_players(npc, 1500).is_empty() {
                     return ctx.cancel_timer("CALL", npc, 0);
                 }
-                ctx.npc_say(if ctx.npc_id == MERCENARY_CAPTAIN {
+                let line = if ctx.npc_id == MERCENARY_CAPTAIN {
                     THE_EASTERN_PART_IS_DANGEROUS
                 } else {
                     DRAGONS_BY_DAY_UNDEAD_BY_NIGHT
-                });
+                };
+                ctx.npc_say_known_of(npc, line);
             }
             "MASA" => ctx.npc_say(YOU_MAY_FALL_INTO_DANGER),
             _ => {}

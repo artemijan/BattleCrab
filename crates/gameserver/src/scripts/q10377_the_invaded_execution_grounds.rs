@@ -70,7 +70,7 @@ impl QuestScript for Q10377TheInvadedExecutionGrounds {
                 }
                 ctx.start_quest();
                 let name = ctx.player_name();
-                crate::game_loop::npc::say::npc_say_param(
+                crate::game_loop::npc::say::npc_say_known_param(
                     ctx.world,
                     ctx.npc,
                     THANK_YOU_FOR_SENDING_US_S1,

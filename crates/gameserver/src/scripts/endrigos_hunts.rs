@@ -141,12 +141,14 @@ impl QuestScript for EndrigosHunt {
                 return None;
             }
             ctx.start_quest();
-            ctx.npc_say(self.lines.0);
+            let npc = ctx.npc;
+            ctx.npc_say_known_of(npc, self.lines.0);
         } else if page == self.reward {
             if !ctx.is_cond(self.done) {
                 return refused(ctx);
             }
-            ctx.npc_say(self.lines.2);
+            let npc = ctx.npc;
+            ctx.npc_say_known_of(npc, self.lines.2);
             if self.prey == SCALDISECT {
                 ctx.give_adena(3_441_680, false);
                 ctx.give_items(SCROLL_GUILLOTINE_FORTRESS, 2);

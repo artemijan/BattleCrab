@@ -282,6 +282,7 @@ fn gift_of_vitality(ctx: &mut QuestCtx, event: &str) -> Option<String> {
                 SmParam::SkillName {
                     id: GIFT_OF_VITALITY.0,
                     level: 1,
+                    sub_level: 0,
                 },
             ) {
                 "4306-notime.htm"

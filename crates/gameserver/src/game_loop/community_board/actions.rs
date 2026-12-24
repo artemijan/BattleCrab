@@ -244,7 +244,9 @@ pub(super) fn cast_animation(
         skill.id,
         skill.level,
         skill.hit_time,
-        skill.reuse_delay_group,
+        // The 6-arg `MagicSkillUse(player, target, id, level, hitTime,
+        // reuseDelay)`: reuse group -1.
+        -1,
         skill.reuse_delay,
     );
     send_to_client(world, client_id, pkt);

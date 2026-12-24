@@ -80,17 +80,10 @@ need an audit first. V items come first in each group.
 - [ ] **M** Item row T1 of an unworn item is 0, not Item._locData (slot saved by RequestSaveInventoryOrder); check whether the client grid reads it — round11-inventory-packets §3.2, round23-backlog-net-a §32
 - [ ] **M** sendItemList/sendInventoryUpdate/updateAdenaAndWeight/sendStorageMaxCount have no 100/250/800 ms debounce like Java (one update per change, decision F131) — round11-inventory-packets §3.6, round11-player-c/-d §Not reached, round23-backlog-net-a §33
 - [ ] **M** Per-player html action registry (`addHtmlAction`/`validateHtmlAction`/`clearHtmlActions`) not ported: a client can send any bypass, not only one from its last page — round12-bypass-board-commands §Left, round11-player-c §Not reached, round23-backlog-net-b §2
-- [ ] **M** Item.getVisualId() race filter not applied to item rows (0 when the appearance stone's races exclude the owner) — round12-items-b §4.5, round23-backlog-net-b §6
-- [ ] **M** The GM bypass-exception page — round14-npc-dialogs-messages §2.7, round23-backlog-net-b §12
-- [ ] **M** The 77 Java `broadcastPacket(new NpcSay…)` sites are not told apart from `broadcastSay` in scripts using `ctx.npc_say` (all get the 1250 radius) — round14-npc-dialogs-messages §5.3, round23-backlog-net-b §14
-- [ ] **M** `SmParam::SkillName` has no sub-level and no display-id text branch (24 sites) — round14-npc-dialogs-messages §6.3, round23-backlog-net-b §15
-- [ ] **M** NPC StatusUpdate: only the regen tick keeps the MAX_MP/CUR_MP cache (`MpStatusSent`); every other NPC `broadcastStatusUpdate` site sends its full set, where Java's `computeStatusUpdate` leaves out an unchanged MAX_MP/CUR_MP — round23-backlog-net-a §8
-- [ ] **M** `magic_skill_use_raw` writes reuse delay 0 into MagicSkillUse; Java's callers pass their own `reuseDelay` — round23-backlog-net-a §Left
-- [ ] **M** `TeleportToLocation` heading: the port sends the creature's current heading (`combat/death/restart.rs::teleport_player`); Java sends the teleport's heading argument, 0 for a headingless `teleToLocation(x, y, z)` — round23-backlog-admin §22
-- [ ] **M** Not compared: the "available" byte in Java's other `AbstractItemPacket`s built from `Item` (`ExReplyPostItemList`, `PackageSendableList`, `PrivateStoreManageListSell`/`Buy`, `ExResponseCommissionItemList`); the port writes 1 there — round23-backlog-net-b §Left
+- [ ] **M** Item.getVisualId() race filter not applied to rows of another player's item (trade, private store, mail attachment, commission listing): those still write the stored visual id; the owner's own rows filter — round12-items-b §4.5, round23-backlog-net-b §6, round24-backlog-net-b §2
+- [ ] **M** `TeleportToLocation` heading: headed teleports (a Java `Location` with a heading, which sets the heading and sends it) are not ported; every player teleport sends 0 — round23-backlog-admin §22, round24-backlog-net-b §8
 - [ ] **V** Client check: the summon-type byte now follows Java (servitor 1, pet 2); confirm the pet/servitor windows and party summon rows — round14-summons-pets §1.1, round23-backlog-net-b §17
 - [ ] **V** Client check: type-1 `ExShowScreenMessage` (TvT banners, Sibi coin line) and the SystemMessage byte parameter (type 20, CoC countdown) — round14-npc-dialogs-messages §6, round23-backlog-net-b §18
-- [ ] **M** Party, clan and alliance invites share one request slot (`PendingRequest`): a pending party invite makes a clan invite answer "on another task" — round15-party-window-rooms §4.3, round23-backlog-net-b §23
 - [ ] **M** `ExStorageMaxCount`'s 300 ms debounce (the F131 one-update-per-change decision) — round16-skill-progression-windows §2.4, round23-backlog-net-b §27
 - [ ] **V** Macros holding a SHORTCUT command are refused (SM 810): a port-only anti-AFK rule Java does not have — needs the user's decision — round16-skill-progression-windows §3.3, round23-backlog-net-b §29
 

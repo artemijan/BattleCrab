@@ -86,6 +86,7 @@ fn synthetic_buff(
         id,
         level,
         name: format!("Buff{id}"),
+        display_id: None,
         operate_type: OperateType::Active,
         is_continuous: false,
         target_type: TargetType::Self_,

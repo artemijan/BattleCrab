@@ -103,9 +103,11 @@ fn a_raw_magic_skill_use_carries_the_ground_point() {
         5103,
         1,
         0,
+        0,
         Some((10, 20, 30)),
     );
-    let without = server_packets::magic_skill_use_raw((1, 0, 0, 0), (1, 0, 0, 0), 5103, 1, 0, None);
+    let without =
+        server_packets::magic_skill_use_raw((1, 0, 0, 0), (1, 0, 0, 0), 5103, 1, 0, 0, None);
     assert_eq!(with.len(), without.len() + 12);
     // opcode + 8 ints + caster xyz = 45, then the ground-skill short.
     assert_eq!(i16::from_le_bytes([with[47], with[48]]), 1);

@@ -313,10 +313,7 @@ pub(super) fn spend_soul_charges(world: &mut World, caster_oid: i32, skill: &Ski
             world,
             caster_oid,
             sm_ids::S1_CANNOT_BE_USED_DUE_TO_UNSUITABLE_TERMS,
-            &[SmParam::SkillName {
-                id: skill.id,
-                level: skill.level,
-            }],
+            &[skill.name_param()],
         );
         return None;
     }
@@ -1215,14 +1212,30 @@ fn heal_npc(world: &mut World, target_oid: i32, amount: f64) {
 /// The HP bar (`MAX_HP`/`CUR_HP` `StatusUpdate`) to everyone near the object.
 /// `caster_oid` is the healer of Java's `broadcastStatusUpdate(effector)`, 0
 /// for none.
+/// A non-player's carries the MP pair when it changed since its last one
+/// (`computeStatusUpdate`, see `regen::npc_status_updates`).
 pub(crate) fn broadcast_hp_bar(world: &mut World, target_oid: i32, caster_oid: i32) {
-    let Some(hp) = world
+    let updates = if world
         .objects
-        .get_component::<Vitals>(&target_oid)
-        .map(|v| (v.cur_hp as i32, v.max_hp))
-    else {
-        return;
+        .has_component::<crate::model::Player>(&target_oid)
+    {
+        let Some(hp) = world
+            .objects
+            .get_component::<Vitals>(&target_oid)
+            .map(|v| (v.cur_hp as i32, v.max_hp))
+        else {
+            return;
+        };
+        vec![
+            (server_packets::status_update_type::MAX_HP, hp.1),
+            (server_packets::status_update_type::CUR_HP, hp.0),
+        ]
+    } else {
+        crate::game_loop::stats::regen::npc_status_updates(world, target_oid)
     };
+    if updates.is_empty() {
+        return;
+    }
     broadcast::broadcast_from(
         world,
         target_oid,
@@ -1230,10 +1243,7 @@ pub(crate) fn broadcast_hp_bar(world: &mut World, target_oid: i32, caster_oid: i
             target_oid,
             helpers::is_playable(world, target_oid),
             caster_oid,
-            &[
-                (server_packets::status_update_type::MAX_HP, hp.1),
-                (server_packets::status_update_type::CUR_HP, hp.0),
-            ],
+            &updates,
         ),
     );
 }

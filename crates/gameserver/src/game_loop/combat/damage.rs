@@ -855,7 +855,7 @@ pub(crate) fn npc_receive_damage(
     }
     // `setCurrentHp(max(cur - value, isUndying() ? 1 : 0))`.
     let undying = super::damage_message::is_undying(world, npc_oid);
-    let (cur_hp, max_hp, hp_before) = {
+    let hp_before = {
         let Some(vitals) = world.objects.get_component_mut::<Vitals>(&npc_oid) else {
             return Some(hp_damage);
         };
@@ -876,7 +876,7 @@ pub(crate) fn npc_receive_damage(
                 died = true;
             }
         }
-        (vitals.cur_hp as i32, vitals.max_hp, hp_before)
+        hp_before
     };
     settle_overhit(world, npc_oid, attacker_oid, value, hp_before, died);
     // `PetStatus.reduceHp`, after the cut: the owner hears of every blow but a
@@ -983,20 +983,14 @@ pub(crate) fn npc_receive_damage(
     if blocked {
         return Some(hp_damage);
     }
-    // `broadcastStatusUpdate` — the HP bar for everyone targeting it.
+    // `broadcastStatusUpdate` — the HP bar for everyone targeting it, and
+    // the MP pair when it changed since the last one.
+    let updates = crate::game_loop::stats::regen::npc_status_updates(world, npc_oid);
     broadcast::broadcast_near_region_in(
         world,
         region,
         helpers::instance_of(world, npc_oid),
-        &server_packets::status_update(
-            npc_oid,
-            helpers::is_playable(world, npc_oid),
-            0,
-            &[
-                (server_packets::status_update_type::MAX_HP, max_hp),
-                (server_packets::status_update_type::CUR_HP, cur_hp),
-            ],
-        ),
+        &server_packets::status_update(npc_oid, helpers::is_playable(world, npc_oid), 0, &updates),
     );
     Some(hp_damage)
 }

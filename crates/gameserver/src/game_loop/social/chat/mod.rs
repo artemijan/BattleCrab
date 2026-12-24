@@ -1479,11 +1479,11 @@ pub(crate) fn handle_request_item_link(world: &World, client_id: u32, body: &[u8
     let Some(template) = world.data.item_data.get(item.item_id) else {
         return;
     };
-    let available = crate::game_loop::items::conditions::is_available(world, owner, template);
+    let rows = crate::game_loop::items::conditions::owner_rows(world, owner, [&item]);
     helpers::send_to_client(
         world,
         client_id,
-        crate::network::enter_world::ex_rp_item_link(&item, template, equipped, available),
+        crate::network::enter_world::ex_rp_item_link(&item, template, equipped, &rows),
     );
 }
 

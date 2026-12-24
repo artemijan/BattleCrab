@@ -1193,18 +1193,26 @@ fn set_invul(world: &mut World, player: i32, value: bool) {
     helpers::update_admin_flags(world, player, |f| f.invul = value);
 }
 
-/// The winner's firework flourish (Java `broadcastPacket(new MagicSkillUse(...))`).
+/// The winner's firework flourish: Java `broadcastPacket(new
+/// MagicSkillUse(participant, participant, skill.getId(), skill.getLevel(),
+/// skill.getHitTime(), skill.getReuseDelay()))` with `CommonSkill.FIREWORK`.
 fn firework(world: &World, player: i32) {
     let Some(pos) = maybe_position(world, player) else {
         return;
     };
+    let (hit_time, reuse_delay) = world
+        .data
+        .skill_data
+        .get(FIREWORK_SKILL, 1)
+        .map_or((0, 0), |s| (s.hit_time, s.reuse_delay));
     let src = (player, pos.x, pos.y, pos.z);
     let pkt = sp::magic_skill_use_raw(
         src,
         src,
         FIREWORK_SKILL,
         1,
-        500,
+        hit_time,
+        reuse_delay,
         crate::game_loop::skills::cast::skill_world_position(world, player),
     );
     broadcast::broadcast_including_self(world, player, &pkt);

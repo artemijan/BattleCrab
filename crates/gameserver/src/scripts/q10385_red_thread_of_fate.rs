@@ -366,7 +366,7 @@ impl QuestScript for Q10385RedThreadOfFate {
             "33491-06.html" if cond == 22 => {
                 banner(ctx, YOU_CAN_NOW_ACCESS_A_SUBCLASS);
                 let player = ctx.player;
-                ctx.cast_visual_at(player, player, SUB_PRESENTATION, 1, 0);
+                ctx.cast_visual_at(player, player, SUB_PRESENTATION, 1, 0, 0);
                 ctx.give_items(DIMENSIONAL_DIAMOND, 40);
                 ctx.exit_quest(false, true);
                 true

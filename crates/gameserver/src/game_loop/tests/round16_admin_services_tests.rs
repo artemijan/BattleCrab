@@ -22,12 +22,14 @@ fn magic_skill_use_writes_the_summon_action_id() {
         4001,
         1,
         500,
+        0,
+        -1,
         1011,
         None,
     );
     assert_eq!(&with[with.len() - 8..], &[1, 0, 0, 0, 0xF3, 0x03, 0, 0]);
     let without =
-        server_packets::magic_skill_use_raw((1, 0, 0, 0), (2, 0, 0, 0), 4001, 1, 500, None);
+        server_packets::magic_skill_use_raw((1, 0, 0, 0), (2, 0, 0, 0), 4001, 1, 500, 0, None);
     assert_eq!(&without[without.len() - 8..], &[0; 8]);
     assert_eq!(with.len(), without.len());
 }

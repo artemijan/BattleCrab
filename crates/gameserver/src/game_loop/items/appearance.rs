@@ -10,10 +10,11 @@
 //! the FIXED stone that set it, and when a timed modification runs out.
 //!
 //! Deviations:
-//! - Item lists write the stored visual id. Java's `getVisualId()` hides it
-//!   when the FIXED stone excludes the owner's race; the race check is applied
-//!   where the paperdoll is written (`CharInfo`, `ExUserInfoEquipSlot`,
-//!   shortcuts), which is where it shows.
+//! - Java's `getVisualId()` hides the look when the FIXED stone excludes the
+//!   owner's race. The paperdoll (`CharInfo`, `ExUserInfoEquipSlot`), the
+//!   shortcuts and the owner's item rows (`conditions::owner_rows`) apply it;
+//!   a row of another player's item (trade, private store, mail attachment,
+//!   commission listing) writes the stored id.
 //! - The applied stone's `InventoryUpdate` lists a NORMAL extract item that
 //!   was destroyed as removed; Java lists it as modified.
 //! - `onVisualLifeTimeEnd` sends the whole `UserInfo`, not only its

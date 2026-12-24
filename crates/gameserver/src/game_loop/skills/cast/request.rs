@@ -897,10 +897,7 @@ pub(crate) fn refused_on_air_ship(
         world,
         client_id,
         server_packets::sm_ids::S1_CANNOT_BE_USED_DUE_TO_UNSUITABLE_TERMS,
-        &[server_packets::SmParam::SkillName {
-            id: skill.id,
-            level: skill.level,
-        }],
+        &[skill.name_param()],
     );
     true
 }

@@ -326,7 +326,7 @@ impl QuestScript for Q00454CompletelyLost {
         match event {
             "CHECK_TIMER" => check(ctx),
             "SAY_TIMER2" => {
-                ctx.npc_say_typed(soldier, NPC_GENERAL, SOB_TO_SEE_ERMIAN_AGAIN);
+                ctx.npc_say_known_of(soldier, SOB_TO_SEE_ERMIAN_AGAIN);
                 ctx.add_timer("EXPIRED_TIMER", 2000, soldier, 0);
             }
             "EXPIRED_TIMER" => ctx.delete_npc(),

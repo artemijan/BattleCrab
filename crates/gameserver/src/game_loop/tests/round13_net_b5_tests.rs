@@ -40,7 +40,7 @@ fn a_pets_worn_gear_is_listed_equipped() {
     inv.equip_item(&data.item_data, 701, OpenSlots::BEFORE_ENTER_WORLD);
     inv.take_paperdoll_events();
 
-    let pkt = server_packets::pet_item_list(&inv, data);
+    let pkt = server_packets::pet_item_list(&inv, data, &Default::default());
     assert_eq!(pkt[0], 0xB3);
     assert_eq!(i16::from_le_bytes([pkt[1], pkt[2]]), 2);
     // Row: mask u8, object id, item id, T1 u8, count i64, type2 u8,

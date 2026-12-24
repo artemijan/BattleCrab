@@ -42,6 +42,10 @@ pub struct Skill {
     pub id: i32,
     pub level: i32,
     pub name: String,
+    /// Java `displayId` where the XML sets one (`None`: the id itself). Only
+    /// three custom skills on this dist do (the mount dragons, TvT's Ghost
+    /// Walking).
+    pub display_id: Option<i32>,
     /// `<icon>` — the client-side icon path (Java `Skill.getIcon()`, default
     /// `icon.skill0000`). Cosmetic: read by the shift-click NPC skill view.
     pub icon: String,
@@ -488,6 +492,7 @@ impl Default for Skill {
             id: 0,
             level: 1,
             name: String::new(),
+            display_id: None,
             // Java's own `getString("icon", …)` default.
             icon: String::from("icon.skill0000"),
             operate_type: OperateType::Active,
@@ -599,6 +604,22 @@ pub enum BuffSlot {
 }
 
 impl Skill {
+    /// `SystemMessage.addSkillName(Skill)`: a skill shown under another id
+    /// (`getId() != getDisplayId()`) is named by its text; any other by its
+    /// id, level and sub-level.
+    pub fn name_param(&self) -> commons::system_messages::SmParam {
+        match self.display_id {
+            Some(display) if display != self.id => {
+                commons::system_messages::SmParam::Text(self.name.clone())
+            }
+            _ => commons::system_messages::SmParam::SkillName {
+                id: self.id,
+                level: self.level,
+                sub_level: self.sub_level,
+            },
+        }
+    }
+
     /// Java `Skill.hasEffectType(EffectType.TELEPORT)`: a `Teleport` or
     /// `Escape` effect in any scope.
     /// `hasEffectType(EffectType.EXTRACT_ITEM)`: a `Restoration` or

@@ -556,7 +556,15 @@ pub(crate) fn handle_intro_step(world: &mut World, instance_id: i32, step: u8) {
                 instances::broadcast_to_instance(
                     world,
                     instance_id,
-                    &server_packets::magic_skill_use_raw(src, src, PRELUDE_SKILL, 1, 34000, None),
+                    &server_packets::magic_skill_use_raw(
+                        src,
+                        src,
+                        PRELUDE_SKILL,
+                        1,
+                        34000,
+                        0,
+                        None,
+                    ),
                 );
             }
             schedule_intro(world, instance_id, 13, 1_500);
@@ -648,6 +656,7 @@ pub(crate) fn handle_intro_step(world: &mut World, instance_id: i32, step: u8) {
                         SCARLET_RISE_SKILL,
                         1,
                         5800,
+                        0,
                         None,
                     ),
                 );
@@ -1320,7 +1329,15 @@ fn handle_fight_step_inner(world: &mut World, instance_id: i32, step: u8) {
                 instances::broadcast_to_instance(
                     world,
                     instance_id,
-                    &server_packets::magic_skill_use_raw(src, src, PRELUDE_SKILL, 1, 34000, None),
+                    &server_packets::magic_skill_use_raw(
+                        src,
+                        src,
+                        PRELUDE_SKILL,
+                        1,
+                        34000,
+                        0,
+                        None,
+                    ),
                 );
             }
             schedule_fight(world, instance_id, MORPH_CAMERA + 3, 3000);
@@ -1595,6 +1612,7 @@ fn play_song(world: &mut World, instance_id: i32) {
                     SONG_SKILL,
                     n as i32 + 1,
                     hit_time,
+                    0,
                     None,
                 ),
             );

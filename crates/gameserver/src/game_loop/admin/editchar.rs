@@ -1093,8 +1093,11 @@ pub(super) fn admin_show_pet_inv(world: &mut World, client_id: u32, object_id: i
     else {
         return;
     };
+    // The pet's items belong to its owner (`PetInventory.getOwnerId`).
+    let owner = crate::game_loop::servitor::owner_of(world, pet_oid).unwrap_or(0);
+    let rows = crate::game_loop::items::conditions::pet_owner_rows(world, owner, inv.items());
     let pkt =
-        crate::network::enter_world::gm_view_item_list(1, &name, inv, &world.data, limit, &[]);
+        crate::network::enter_world::gm_view_item_list(1, &name, inv, &world.data, limit, &rows);
     helpers::send_to_client(world, client_id, pkt);
 }
 

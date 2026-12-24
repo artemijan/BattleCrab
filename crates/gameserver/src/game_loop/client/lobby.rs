@@ -862,8 +862,9 @@ pub(crate) fn handle_enter_world(world: &mut World, client_id: u32) {
     }
     session.send(ew::ex_get_bookmark_info(&bundle.player));
     // Every row available here: the conditions need the player in the world
-    // store, so `conditions::on_enter_world` re-sends the red ones after spawn.
-    for pkt in ew::item_lists(&bundle.inventory, data, &[]) {
+    // store, so `conditions::on_enter_world` re-sends the red (and race-hidden
+    // look) ones after spawn.
+    for pkt in ew::item_lists(&bundle.inventory, data, &ew::OwnerRows::default()) {
         session.send(pkt);
     }
     session.send(server_packets::shortcut_init(

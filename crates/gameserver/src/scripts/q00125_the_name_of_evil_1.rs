@@ -371,7 +371,7 @@ fn karakawei_talk(ctx: &mut QuestCtx, cond: i32) -> String {
 /// deferral marker on Ulu, which undercounted the gap threefold — the other two
 /// were missing it with nothing to say so.
 fn present_puzzle(ctx: &QuestCtx) {
-    ctx.cast_visual_at(ctx.npc, ctx.player, PUZZLE_FLOURISH, 1, 1000);
+    ctx.cast_visual_at(ctx.npc, ctx.player, PUZZLE_FLOURISH, 1, 1000, 0);
 }
 
 /// Ulu Kaimu (live at cond 5).

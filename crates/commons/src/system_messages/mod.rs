@@ -42,8 +42,10 @@ pub enum SmParam {
     NpcName(i32),
     /// `TYPE_ITEM_NAME` (3)
     ItemName(i32),
-    /// `TYPE_SKILL_NAME` (4)
-    SkillName { id: i32, level: i32 },
+    /// `TYPE_SKILL_NAME` (4): id, level and enchant sub-level
+    /// (`addSkillName(id, lvl, subLevel)`; `addSkillName(id)` is level 1,
+    /// sub-level 0).
+    SkillName { id: i32, level: i32, sub_level: i32 },
     /// `TYPE_CASTLE_NAME` (5)
     CastleName(i32),
     /// `TYPE_LONG_NUMBER` (6)
@@ -137,7 +139,11 @@ impl SmValue {
             SmValue::Int(v) => SmParam::Int(v),
             SmValue::Long(v) => SmParam::Long(v),
             SmValue::Item(id) => SmParam::ItemName(id),
-            SmValue::Skill { id, level } => SmParam::SkillName { id, level },
+            SmValue::Skill { id, level } => SmParam::SkillName {
+                id,
+                level,
+                sub_level: 0,
+            },
             SmValue::Castle(id) => SmParam::CastleName(id),
             SmValue::SysString(id) => SmParam::SysString(id),
             SmValue::Zone { x, y, z } => SmParam::ZoneName { x, y, z },

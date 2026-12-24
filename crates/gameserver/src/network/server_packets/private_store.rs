@@ -38,9 +38,14 @@ impl StoreLine<'_> {
     }
 
     /// The buy-manage window's inventory rows, which Java writes from the
-    /// `Item` itself (`getUniqueItems`), mana and time included.
-    fn write_inventory_entry(&self, w: &mut PacketWriter) {
-        write_item_entry(w, &self.item, self.template, false);
+    /// `Item` itself (`getUniqueItems`), mana and time included, and its
+    /// owner's `isAvailable()`/`getVisualId()` (`owner`).
+    fn write_inventory_entry(
+        &self,
+        w: &mut PacketWriter,
+        owner: &crate::network::enter_world::OwnerRows,
+    ) {
+        crate::network::enter_world::write_item_row(w, &self.item, self.template, false, owner);
     }
 
     /// The price pair a line carries once a price is set on it: the owner's
@@ -141,6 +146,7 @@ pub fn manage_list_buy(
     owner_adena: i64,
     inventory: &[StoreLine],
     wanted: &[StoreLine],
+    owner: &crate::network::enter_world::OwnerRows,
 ) -> Vec<u8> {
     let mut w = PacketWriter::new();
     w.write_u8(opcodes::PRIVATE_STORE_BUY_MANAGE_LIST);
@@ -149,7 +155,7 @@ pub fn manage_list_buy(
         w.write_i32(inventory.len() as i32);
         w.write_i32(inventory.len() as i32);
         for line in inventory {
-            line.write_inventory_entry(&mut w);
+            line.write_inventory_entry(&mut w, owner);
             w.write_i64(line.suggested_price());
         }
     } else {
@@ -157,7 +163,7 @@ pub fn manage_list_buy(
         w.write_i64(owner_adena);
         w.write_i32(0);
         for line in inventory {
-            line.write_inventory_entry(&mut w);
+            line.write_inventory_entry(&mut w, owner);
             w.write_i64(line.suggested_price());
         }
         w.write_i32(0);

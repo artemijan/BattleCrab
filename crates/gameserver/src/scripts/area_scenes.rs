@@ -118,8 +118,10 @@ impl QuestScript for AreaScenes {
             }
             _ => {
                 let (who, line, _) = AT_THE_ALTAR[n];
+                // `sendMessage`: `broadcastPacket(new NpcSay(…))`, every
+                // known player.
                 if let Some(&who) = ctx.world.npcs_with_id(who).first() {
-                    ctx.npc_say_of(who, line);
+                    ctx.npc_say_known_of(who, line);
                 }
             }
         }

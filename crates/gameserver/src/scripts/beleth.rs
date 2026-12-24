@@ -314,7 +314,7 @@ fn show_skill(world: &World, skill: i32) {
         let own = (beleth, x, y, z);
         broadcast(
             world,
-            &sp::magic_skill_use_raw(own, own, skill, 1, 2000, None),
+            &sp::magic_skill_use_raw(own, own, skill, 1, 2000, 0, None),
         );
     }
 }

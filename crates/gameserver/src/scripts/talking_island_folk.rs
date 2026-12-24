@@ -375,11 +375,13 @@ const FOLK: [Folk; 48] = [
         every: (18, 0),
         ..TAVERN
     },
-    // Lailly, who owns it
+    // Lailly, who owns it: `broadcastPacket(new NpcSay(…))`, every known
+    // player.
     Folk {
         npc: 34181,
         lines: &[1_803_274],
         every: (180, 0),
+        known: true,
         ..CALLS
     },
     // Theorn of Hellbound: first 3 s after his spawn, then every

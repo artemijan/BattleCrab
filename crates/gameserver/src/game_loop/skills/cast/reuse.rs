@@ -42,10 +42,7 @@ pub(crate) fn check_skill_reuse(
         crate::game_loop::helpers::send_action_failed(world, client_id);
         return false;
     }
-    let name_param = SmParam::SkillName {
-        id: skill.id,
-        level: skill.level,
-    };
+    let name_param = skill.name_param();
     let Some(crate::model::SkillReuse { until_tick, .. }) = timestamp else {
         send_sm_and_action_failed(
             world,

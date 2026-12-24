@@ -339,7 +339,7 @@ pub(super) fn admin_use_item(world: &mut World, client_id: u32, args: &[&str]) {
     if let Some(inv) = world.objects.get_component::<Inventory>(&owner) {
         let name = player_name_or_empty(world, owner);
         let unavailable =
-            crate::game_loop::items::conditions::unavailable_items(world, owner, inv.items());
+            crate::game_loop::items::conditions::owner_rows(world, owner, inv.items());
         let pkt = crate::network::enter_world::gm_view_item_list(
             1,
             &name,
@@ -403,7 +403,7 @@ pub(super) fn admin_delete_item(world: &mut World, client_id: u32, args: &[&str]
     if let Some(inv) = world.objects.get_component::<Inventory>(&owner) {
         let name = player_name_or_empty(world, owner);
         let unavailable =
-            crate::game_loop::items::conditions::unavailable_items(world, owner, inv.items());
+            crate::game_loop::items::conditions::owner_rows(world, owner, inv.items());
         let pkt = crate::network::enter_world::gm_view_item_list(
             1,
             &name,
@@ -498,7 +498,7 @@ pub(super) fn admin_delete_quest_item(
     let limit = crate::game_loop::stats::weight::inventory_limit(world, target);
     if let Some(inv) = world.objects.get_component::<Inventory>(&target) {
         let unavailable =
-            crate::game_loop::items::conditions::unavailable_items(world, target, inv.items());
+            crate::game_loop::items::conditions::owner_rows(world, target, inv.items());
         let pkt = crate::network::enter_world::gm_view_item_list(
             1,
             &name,

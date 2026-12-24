@@ -209,7 +209,12 @@ pub(crate) fn handle_post_item_list(world: &mut World, client_id: u32) {
                 .collect()
         })
         .unwrap_or_default();
-    let packets = [1, 2].map(|phase| server_packets::ex_reply_post_item_list(phase, &items));
+    let rows = crate::game_loop::items::conditions::owner_rows(
+        world,
+        player,
+        items.iter().map(|(it, _)| *it),
+    );
+    let packets = [1, 2].map(|phase| server_packets::ex_reply_post_item_list(phase, &items, &rows));
     for packet in packets {
         send_to_player(world, player, packet);
     }

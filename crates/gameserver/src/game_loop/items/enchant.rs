@@ -836,11 +836,11 @@ fn announce_success(
     };
     // `if (skill != null)`: `MagicSkillUse(player, player, id, level,
     // hitTime, reuseDelay)`.
-    let Some(hit_time) = world
+    let Some((hit_time, reuse_delay)) = world
         .data
         .skill_data
         .get(FIREWORK.0, FIREWORK.1)
-        .map(|s| s.hit_time)
+        .map(|s| (s.hit_time, s.reuse_delay))
     else {
         return;
     };
@@ -854,6 +854,7 @@ fn announce_success(
             FIREWORK.0,
             FIREWORK.1,
             hit_time,
+            reuse_delay,
             crate::game_loop::skills::cast::skill_world_position(world, player),
         ),
     );

@@ -534,11 +534,7 @@ pub(crate) fn handle_request_answer_join_ally(world: &mut World, client_id: u32,
         return;
     };
     let answer = PacketReader::new(body).read_i32().unwrap_or(0);
-    let Some(req) = world
-        .objects
-        .get_component::<crate::model::components::social::PendingRequest>(&player)
-        .copied()
-    else {
+    let Some(req) = crate::game_loop::party::partner_request(world, player) else {
         return;
     };
     let crate::model::components::social::RequestKind::AllyInvite { ally_id } = req.kind else {
@@ -547,7 +543,7 @@ pub(crate) fn handle_request_answer_join_ally(world: &mut World, client_id: u32,
     if !req.answerer {
         return;
     }
-    crate::game_loop::party::clear_linked_request(world, player);
+    crate::game_loop::party::clear_linked_partner_request(world, player);
     let requestor = req.other;
 
     if answer == 0 {

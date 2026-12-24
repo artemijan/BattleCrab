@@ -269,13 +269,7 @@ pub(crate) fn apply_continuous_effects(
             world,
             caster_oid,
             sm_ids::C1_HAS_RESISTED_YOUR_S2,
-            &[
-                SmParam::Text(target_name),
-                SmParam::SkillName {
-                    id: skill.id,
-                    level: skill.level,
-                },
-            ],
+            &[SmParam::Text(target_name), skill.name_param()],
         );
         crate::game_loop::helpers::send_to_player(
             world,

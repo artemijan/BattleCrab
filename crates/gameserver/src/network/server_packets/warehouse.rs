@@ -1,7 +1,7 @@
 //! Warehouse window packets: `WareHouseDepositList` (the player's inventory
 //! items available to deposit) and `WareHouseWithdrawalList` (the warehouse
 //! contents). Both reuse the shared item-block writer
-//! ([`write_item_entry`](write_item_entry)). Only
+//! ([`write_item_row`](crate::network::enter_world::write_item_row)). Only
 //! the personal warehouse (`whType = PRIVATE = 1`) is wired.
 
 use commons::network::PacketWriter;
@@ -9,7 +9,6 @@ use commons::network::PacketWriter;
 use super::opcodes;
 use crate::data::item_data::template::ItemTemplate;
 use crate::model::inventory::ItemInstance;
-use crate::network::enter_world::write_item_entry;
 
 /// `WareHouseDepositList`/`WareHouseWithdrawalList` `whType` values.
 pub const WH_TYPE_PRIVATE: i16 = 1;
@@ -25,7 +24,7 @@ pub fn warehouse_deposit_list(
     wh_type: i16,
     adena: i64,
     items: &[(&ItemInstance, &ItemTemplate)],
-    unavailable: &[i32],
+    owner: &crate::network::enter_world::OwnerRows,
 ) -> Vec<u8> {
     let mut w = PacketWriter::new();
     w.write_u8(opcodes::WAREHOUSE_DEPOSIT_LIST);
@@ -35,8 +34,7 @@ pub fn warehouse_deposit_list(
         w.write_i32(items.len() as i32);
         // `writeItem(Item)`: `Item.isAvailable()` on the depositor.
         for (item, template) in items {
-            let available = !unavailable.contains(&item.object_id);
-            crate::network::enter_world::write_item_row(&mut w, item, template, false, available);
+            crate::network::enter_world::write_item_row(&mut w, item, template, false, owner);
             w.write_i32(item.object_id);
         }
     } else {
@@ -57,6 +55,7 @@ pub fn warehouse_withdrawal_list(
     adena: i64,
     inv_size: i32,
     items: &[(&ItemInstance, &ItemTemplate)],
+    owner: &crate::network::enter_world::OwnerRows,
 ) -> Vec<u8> {
     let mut w = PacketWriter::new();
     w.write_u8(opcodes::WAREHOUSE_WITHDRAW_LIST);
@@ -66,7 +65,7 @@ pub fn warehouse_withdrawal_list(
         w.write_i32(inv_size);
         w.write_i32(items.len() as i32);
         for (item, template) in items {
-            write_item_entry(&mut w, item, template, false);
+            crate::network::enter_world::write_item_row(&mut w, item, template, false, owner);
             w.write_i32(item.object_id);
             w.write_i32(0);
             w.write_i32(0);
@@ -95,12 +94,16 @@ pub fn package_to_list(chars: &[(i32, String)]) -> Vec<u8> {
 
 /// `serverpackets/PackageSendableList` — the sender's freightable items and
 /// adena, for the character chosen in [`package_to_list`], sent as
-/// `send_type` 1 (the header) and then 2 (the items).
+/// `send_type` 1 (the header) and then 2 (the items, each written from the
+/// `Item`: `owner` is the sender's [`OwnerRows`]).
+///
+/// [`OwnerRows`]: crate::network::enter_world::OwnerRows
 pub fn package_sendable_list(
     send_type: u8,
     recipient_object_id: i32,
     adena: i64,
     items: &[(&ItemInstance, &ItemTemplate)],
+    owner: &crate::network::enter_world::OwnerRows,
 ) -> Vec<u8> {
     let mut w = PacketWriter::new();
     w.write_u8(opcodes::PACKAGE_SENDABLE_LIST);
@@ -109,7 +112,7 @@ pub fn package_sendable_list(
         w.write_i32(items.len() as i32);
         w.write_i32(items.len() as i32);
         for (item, template) in items {
-            write_item_entry(&mut w, item, template, false);
+            crate::network::enter_world::write_item_row(&mut w, item, template, false, owner);
             w.write_i32(item.object_id);
         }
     } else {

@@ -528,9 +528,11 @@ pub(crate) fn add_clan_skill(world: &mut World, clan_id: i32, skill_id: i32, lev
             world,
             oid,
             sm_ids::THE_CLAN_SKILL_S1_HAS_BEEN_ADDED,
+            // `sm.addSkillName(newSkill.getId())`: the id-only overload.
             &[SmParam::SkillName {
                 id: skill_id,
-                level,
+                level: 1,
+                sub_level: 0,
             }],
         );
         refresh_skill_list(world, oid);
