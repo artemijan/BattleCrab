@@ -407,8 +407,11 @@ pub(crate) fn start_effects(world: &mut World, caster_oid: i32, target_oid: i32,
             }
             // `ChangeBody.onStart`: one `Rnd.get(100)`, the first row with
             // `min <= roll < max`, and `transform(id, false)` — no transform
-            // skills. Only a player has a transform state in this port.
-            SkillEffect::ChangeBody { templates } if is_player => {
+            // skills. Players and summons have a transform state in this port.
+            SkillEffect::ChangeBody { templates }
+                if is_player
+                    || crate::game_loop::servitor::owner_of(world, target_oid).is_some() =>
+            {
                 let roll = world.roll(100);
                 if let Some(&(id, ..)) = templates
                     .iter()
@@ -603,13 +606,16 @@ pub(crate) fn block_actions_summon_exit(world: &mut World, summon_oid: i32, skil
 
 /// `Creature.startParalyze`: `abortAttack()`, `abortCast()`, `stopMove(null)`
 /// — the swing in flight never lands and the creature stops where it stands,
-/// with its `StopMove`. No raid gate of its own: `KnockBack.continuousInstant`
-/// paralyzes a raid boss too, though the throw itself spares it.
+/// with its `StopMove` — then `notifyAction(BLOCKED)`, whose
+/// `onActionBlocked` drops the attack stance. No raid gate of its own:
+/// `KnockBack.continuousInstant` paralyzes a raid boss too, though the throw
+/// itself spares it.
 pub(crate) fn start_paralyze(world: &mut World, target_oid: i32) {
     // The cast before the movement, for the same stashed-move reason as above.
     crate::game_loop::skills::cast::abort_cast(world, target_oid);
     crate::game_loop::combat::abort_attack(world, target_oid);
     position::stop_movement(world, target_oid);
+    crate::game_loop::combat::on_action_blocked(world, target_oid);
 }
 
 /// `target.isCastingNow(s -> s.getSkill().getAbnormalResists().contains(

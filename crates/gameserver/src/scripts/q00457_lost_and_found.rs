@@ -134,7 +134,7 @@ impl QuestScript for Q00457LostAndFound {
                 ctx.set_npc_script_value(0);
                 ctx.start_quest();
                 ctx.set_npc_var_int(ESCORT, player);
-                ctx.npc_start_follow(npc, player);
+                ctx.npc_follow_intention(npc, player);
                 ctx.start_quest_timer("CHECK", 1000);
                 ctx.start_quest_timer("TIME_LIMIT", 600_000);
                 ctx.start_quest_timer("TALK_TIME", 120_000);

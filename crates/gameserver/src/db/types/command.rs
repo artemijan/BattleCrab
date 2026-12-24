@@ -18,6 +18,14 @@ pub enum DbCommand {
         client_id: u32,
         data: NewCharacter,
     },
+    /// A `CharacterCreate` the game thread already knows it will refuse on
+    /// the race/class checks, which Java runs only after the account count
+    /// and name checks: those two answer first, else `CREATION_FAILED`.
+    RefuseCharacterCreate {
+        client_id: u32,
+        account: String,
+        name: String,
+    },
     MarkDelete {
         client_id: u32,
         account: String,

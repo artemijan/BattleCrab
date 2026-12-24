@@ -213,6 +213,12 @@ pub struct NpcAi {
     /// attack intention was set on (0 = none). The monster AI picks its victim
     /// from the aggro list every think instead.
     pub target: i32,
+    /// The creature the NPC's current move chases (`moveToPawn`'s `_target =
+    /// pawn`), 0 after a plain `moveTo`. With `pawn_offset`
+    /// (`_clientMovingToPawnOffset`, 0 on a geodata route) it is what
+    /// `broadcastMoveToLocation` re-announces as `MoveToPawn`.
+    pub pawn_target: i32,
+    pub pawn_offset: i32,
 }
 
 impl Default for NpcAi {
@@ -227,6 +233,8 @@ impl Default for NpcAi {
             cast_seq: 0,
             chaos_time: 0,
             target: 0,
+            pawn_target: 0,
+            pawn_offset: 0,
         }
     }
 }

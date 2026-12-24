@@ -121,7 +121,7 @@ impl QuestScript for MithrilMine {
             }
             "FINISH" if !ctx.is_oid_dead(kegor) => {
                 ctx.set_npc_script_value(SAVED);
-                ctx.npc_start_follow(kegor, player);
+                ctx.npc_follow_intention(kegor, player);
                 ctx.npc_say(I_CAN_FINALLY_TAKE_A_BREATHER);
             }
             _ => {}

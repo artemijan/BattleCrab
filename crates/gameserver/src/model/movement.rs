@@ -152,6 +152,10 @@ pub struct TickOutcome {
     /// `CreatureAI.onEvtArrived`: the `AI_INTENTION_MOVE_TO` → `ACTIVE` reset,
     /// the think and `ON_NPC_MOVE_FINISHED` (see `visibility::movement_tick`).
     pub arrived: Vec<i32>,
+    /// The subset of `arrived` that stopped at a route point because it can
+    /// no longer move — still on its geodata path when it stopped, so it gets
+    /// no arrival `MoveToLocation`.
+    pub route_stopped: Vec<i32>,
 }
 
 /// `Creature.updatePosition`: advance **every** mover — player or NPC — one
@@ -163,8 +167,9 @@ pub struct TickOutcome {
 /// A mover that finishes a segment of a geodata path advances to the next
 /// route point instead of arriving (`Creature.moveToNextRoutePoint`: new
 /// destination, ticks recomputed at the current speed, heading updated); the
-/// final segment aims at the accurate requested destination. Plain arrivals
-/// need no broadcast — the client self-predicts.
+/// final segment aims at the accurate requested destination. The packets that
+/// follow (route segments, the arrival `MoveToLocation`, an attackable's
+/// once-a-second chase resend) are the caller's.
 pub fn tick(world: &mut crate::world::World) -> TickOutcome {
     use crate::model::components::space::{Movement, Position};
     use crate::model::components::stats::Speeds;
@@ -211,7 +216,8 @@ pub fn tick(world: &mut crate::world::World) -> TickOutcome {
         .into_iter()
         .partition(|&id| crate::game_loop::abnormal::is_movement_disabled(world, id));
     out.route_advanced = advanced;
-    arrived.extend(stopped);
+    arrived.extend(stopped.iter().copied());
+    out.route_stopped = stopped;
     for &id in &arrived {
         world.objects.remove_component::<Movement>(&id);
     }

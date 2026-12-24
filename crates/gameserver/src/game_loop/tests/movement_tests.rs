@@ -1842,6 +1842,16 @@ fn a_slide_survives_the_clients_stale_position_report() {
         1400,
         "the slide stands"
     );
+    // Java clears the guard 100 ms (one tick) after the swallowed report.
+    assert!(
+        world
+            .objects
+            .get_component::<Player>(&4104)
+            .unwrap()
+            .blink_active,
+        "the guard stays up until its 100 ms task"
+    );
+    advance_ticks(&mut world, 1);
     assert!(
         !world
             .objects

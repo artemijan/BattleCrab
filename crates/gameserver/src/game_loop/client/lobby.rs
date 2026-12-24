@@ -126,13 +126,24 @@ pub(crate) fn handle_character_create(world: &mut World, client_id: u32, body: &
     {
         return send(world, fail(0));
     }
-    if !(0..=6).contains(&pkt.race) {
-        return send(world, fail(0));
-    }
     let account = match world.clients.get(&client_id) {
         Some(ClientSession::InLobby(s)) => s.account().to_string(),
         _ => return,
     };
+    // Every check from here to the template runs, in Java, inside the
+    // `CharInfoTable` lock *after* the account count and the name: a refusal
+    // goes to the DB thread, which answers TOO_MANY / NAME_EXISTS first and
+    // CREATION_FAILED otherwise.
+    let refuse = |world: &World, account: String, name: String| {
+        let _ = world.db.send(db::DbCommand::RefuseCharacterCreate {
+            client_id,
+            account,
+            name,
+        });
+    };
+    if !(0..=6).contains(&pkt.race) {
+        return refuse(world, account, pkt.name);
+    }
     // Only base (creatable) classes; template must exist. F253: Java asks for
     // the premium account of `BalthusKnightsEnabled = 1` on the selection
     // screen alone.
@@ -141,7 +152,7 @@ pub(crate) fn handle_character_create(world: &mut World, client_id: u32, body: &
         .categories
         .contains("ALLOWED_BALTHUS_CLASSES", pkt.class_id);
     if balthus && !crate::game_loop::admin::premium::may_start_balthus_knight(world, &account) {
-        return send(world, fail(0));
+        return refuse(world, account, pkt.name);
     }
     let race = if balthus {
         crate::data::player_template::balthus_race(pkt.class_id, pkt.race)
@@ -149,7 +160,7 @@ pub(crate) fn handle_character_create(world: &mut World, client_id: u32, body: &
         crate::data::player_template::creatable_race(pkt.class_id)
     };
     let Some(race) = race else {
-        return send(world, fail(0));
+        return refuse(world, account, pkt.name);
     };
     // `Custom/AllowedPlayerRaces.ini` — Java's per-race `switch` in
     // `CharacterCreate`, each arm sending `REASON_CREATION_FAILED`. It
@@ -157,10 +168,10 @@ pub(crate) fn handle_character_create(world: &mut World, client_id: u32, body: &
     // a male character. Every race is allowed on this dist, so only the
     // Ertheia rule bites unless an operator turns one off.
     if !world.cfg.allowed_races.allows(pkt.race) || (pkt.race == 6 && !pkt.is_female) {
-        return send(world, fail(0));
+        return refuse(world, account, pkt.name);
     }
     let Some(template) = world.data.player_templates.get(pkt.class_id) else {
-        return send(world, fail(0));
+        return refuse(world, account, pkt.name);
     };
     // `PlayerTemplate.getCreationPoint`: one of the template's points at
     // random (five per starting class).

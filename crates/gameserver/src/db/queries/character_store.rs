@@ -128,24 +128,39 @@ pub(crate) async fn name_exists(db: &DatabaseConnection, name: &str) -> bool {
         .unwrap_or(0)
         > 0
 }
+/// `CharacterCreate`'s first two checks under the `CharInfoTable` lock, in
+/// Java's order: the account's character count, then the name. `Ok` carries
+/// the count (the new character's slot).
+pub(crate) async fn create_checks(
+    db: &DatabaseConnection,
+    max_characters: i32,
+    account: &str,
+    name: &str,
+) -> Result<i64, CreateResult> {
+    let count = entity::characters::Entity::find()
+        .filter(entity::characters::Column::AccountName.eq(account))
+        .count(db)
+        .await
+        .unwrap_or(0) as i64;
+    if max_characters > 0 && count >= max_characters as i64 {
+        return Err(CreateResult::TooMany);
+    }
+    if name_exists(db, name).await {
+        return Err(CreateResult::NameExists);
+    }
+    Ok(count)
+}
+
 pub(crate) async fn create_character(
     db: &DatabaseConnection,
     next_id: &mut i64,
     max_characters: i32,
     data: &NewCharacter,
 ) -> CreateResult {
-    // Java's order: the account's character count, then the name.
-    let count = entity::characters::Entity::find()
-        .filter(entity::characters::Column::AccountName.eq(&data.account))
-        .count(db)
-        .await
-        .unwrap_or(0) as i64;
-    if max_characters > 0 && count >= max_characters as i64 {
-        return CreateResult::TooMany;
-    }
-    if name_exists(db, &data.name).await {
-        return CreateResult::NameExists;
-    }
+    let count = match create_checks(db, max_characters, &data.account, &data.name).await {
+        Ok(count) => count,
+        Err(refusal) => return refusal,
+    };
 
     let char_id = *next_id;
     *next_id += 1;

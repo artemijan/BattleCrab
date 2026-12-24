@@ -147,19 +147,10 @@ pub(crate) fn handle_move_to_location(world: &mut World, client_id: u32, body: &
         }
     }
 
-    // Java `MoveToLocation`: "Correcting targetZ from floor level to
-    // head level." The client sends the destination z at *floor* level, which
-    // does not resolve to the right geodata layer (on stacked terrain — bridges
-    // — the raw floor z can snap to the surface *under* the deck). Bumping it up
-    // by the player's collision height gives head level, matching what
-    // `ValidatePosition` reports and what the geodata queries expect. Applied
-    // before the intention/geodata logic, exactly like Java (after the
-    // origin==target stop check, before `setIntention`).
-    let collision_height = world
-        .objects
-        .get_component::<components::space::Collision>(&object_id)
-        .map_or(0.0, |c| c.height);
-    let target_z = (pkt.target_z as f64 + collision_height) as i32;
+    // Salvation's `MoveToLocation` takes the client's target z as sent. (The
+    // floor-to-head-level correction by collision height came from an older
+    // chronicle's packet and is not in any Salvation revision.)
+    let target_z = pkt.target_z;
 
     // Java `MoveToLocation`'s `switch (player.getTeleMode())`, armed
     // from the GM "Additional Movement Options" window (`//instant_move`,
@@ -668,12 +659,18 @@ pub(crate) fn intention_move_to(
         && distance <= 3000.0
         && !(cur.z - target_z > 300 && distance < 300.0)
     {
-        let (vx, vy, _vz) = world
+        let (vx, vy, vz) = world
             .geo_of(object_id)
             .get_valid_location(cur.x, cur.y, cur.z, target_x, target_y, target_z);
-        // Players keep the client-requested z (Java: `if (!isPlayer()) z = destiny.getZ()`).
+        // Java's first `getValidLocation` keeps a player's z (`if
+        // (!isPlayer()) z = destination.getZ()`), but a direct move then goes
+        // through the second one ("Verify destination when using mouse
+        // movement and no path is found"), which takes the geodata's z for
+        // every playable. A move handed to the path worker below aims at the
+        // original destination either way.
         target_x = vx;
         target_y = vy;
+        target_z = vz;
         dx = (target_x - cur.x) as f64;
         dy = (target_y - cur.y) as f64;
         distance = (dx * dx + dy * dy).sqrt();
@@ -978,7 +975,7 @@ pub(crate) fn handle_validate_position(world: &mut World, client_id: u32, body: 
         geo,
         ..
     } = world;
-    let Some((mut player, mut pos, speeds, mut client)) = objects.get_many_mut::<(
+    let Some((player, mut pos, speeds, mut client)) = objects.get_many_mut::<(
         &mut Player,
         &mut components::space::Position,
         &components::stats::Speeds,
@@ -1033,15 +1030,20 @@ pub(crate) fn handle_validate_position(world: &mut World, client_id: u32, body: 
     // was above the client (falling through a floor edge). Java guards this
     // with `isBlinkActive()`: right after a `FlyToLocation` the client is still
     // reporting its pre-fly position, and adopting it would undo the slide the
-    // server just performed — so the first such report is swallowed and only
-    // clears the flag.
+    // server just performed — so such a report is swallowed and the flag is
+    // cleared 100 ms later (any report in between is swallowed too).
     let sdx = (pkt.x - pos.x) as f64;
     let sdy = (pkt.y - pos.y) as f64;
     let sdz = (pkt.z - pos.z) as f64;
     let move_speed = speeds.move_speed();
+    let mut clear_blink = false;
+    let zone_cell_before = (
+        pos.x >> crate::data::zone_data::ZONE_SHIFT,
+        pos.y >> crate::data::zone_data::ZONE_SHIFT,
+    );
     if (sdx * sdx + sdy * sdy + sdz * sdz).sqrt() > move_speed {
         if player.blink_active {
-            player.blink_active = false;
+            clear_blink = true;
         } else {
             // F278: Java compares its stale `realZ`, grounding a descending
             // flyer or swimmer; `pos.z` already holds the client's z there.
@@ -1077,11 +1079,28 @@ pub(crate) fn handle_validate_position(world: &mut World, client_id: u32, body: 
         p.last_server_position = real;
     }
 
+    if clear_blink {
+        world.scheduler.schedule(
+            world.tick + crate::scheduler::ms_to_ticks(100),
+            crate::scheduler::ScheduledTask::ClearBlink { object_id },
+        );
+    }
+
     // The out-of-sync snap above may have moved the player across a region
-    // boundary (Java `setXYZ` → `updateWorldRegion`), and Java's
-    // `ValidatePosition` ends with `player.revalidateZone(false)`.
+    // boundary (Java `setXYZ` → `updateWorldRegion`). Zones are revalidated
+    // only when the snap changed the zone-grid cell (`Creature.setXYZ`:
+    // `oldZoneRegion.removeFromZones` + `newZoneRegion.revalidateZones`);
+    // otherwise the next movement step does it.
     super::visibility::update_region(world, object_id);
-    super::zones::revalidate_zone(world, object_id, false);
+    let zone_cell_after = pos_of(world, object_id).map(|(x, y, _)| {
+        (
+            x >> crate::data::zone_data::ZONE_SHIFT,
+            y >> crate::data::zone_data::ZONE_SHIFT,
+        )
+    });
+    if zone_cell_after.is_some_and(|c| c != zone_cell_before) {
+        super::zones::revalidate_zone(world, object_id, true);
+    }
 }
 
 /// Port of `clientpackets/CannotMoveAnymore.runImpl` → the AI's

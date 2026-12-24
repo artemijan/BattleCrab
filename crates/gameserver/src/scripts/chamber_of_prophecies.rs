@@ -169,7 +169,7 @@ impl ChamberOfProphecies {
         let (npc, player) = (ctx.npc, ctx.player);
         ctx.npc_set_running(npc);
         if ctx.npc_script_value() == 0 && ctx.instance_alive_monsters(world).is_empty() {
-            ctx.npc_start_follow(npc, player);
+            ctx.npc_follow_intention(npc, player);
         } else if !ctx.npc_is_attacking(npc) {
             let monsters: Vec<i32> = ctx
                 .visible_npcs(npc, Some(3000))
@@ -288,7 +288,7 @@ impl QuestScript for ChamberOfProphecies {
             }
             "BROADCAST_TEXT" => {
                 ctx.npc_set_running(npc);
-                ctx.npc_start_follow(npc, player);
+                ctx.npc_follow_intention(npc, player);
                 ctx.npc_say_of(npc, THAT_GUY_KAIN_HAS_A_SMARMY_FACE);
                 ctx.play_voice("Npcdialog1.apple_quest_7");
                 return None;

@@ -139,7 +139,7 @@ fn depart(ctx: &mut QuestCtx, leader: i32) {
         return;
     }
     ctx.set_npc_var_int(ON_THE_WAY, 1);
-    ctx.npc_start_follow(soldier, leader);
+    ctx.npc_follow_intention(soldier, leader);
     ctx.add_timer("CHECK_TIMER", 1000, soldier, 0);
     ctx.add_timer("TIME_LIMIT1", 60_000, soldier, 0);
 }

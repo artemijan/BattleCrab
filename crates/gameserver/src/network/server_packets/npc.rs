@@ -586,9 +586,10 @@ pub struct SummonInfoView<'a> {
     /// `isInCombat()` — the summon's own attack stance; status bit 0x01.
     pub in_combat: bool,
     /// `isInsideZone(ZoneId.WATER)`: `SWIM_OR_FLY` with 1. (A summon is no
-    /// `Npc`, so it flies only under a flying transform, which summons do
-    /// not take here.)
+    /// `Npc`: a transform gives it no template, so it never flies.)
     pub in_water: bool,
+    /// `getTransformationDisplayId()`: the `TRANSFORMATION` block when > 0.
+    pub transformation_display_id: i32,
     /// `getPvpFlag()` / `getReputation()` / `getTeam()` — all the owner's.
     pub pvp_flag: u8,
     pub reputation: i32,
@@ -631,8 +632,8 @@ pub struct SummonInfoView<'a> {
 /// Java's `CLAN` block swaps the ally id and the ally crest (`_allyCrest =
 /// getVisibleAllyId()`, `_allyId = getVisibleAllyCrestId()`); the port writes
 /// them the right way round, as `CharInfo` and `NpcInfo` do. A summon in water
-/// carries `SWIM_OR_FLY`; summons take no transformation here, so neither
-/// `FLYING` nor `TRANSFORMATION` is written. The weapon glow reads the
+/// carries `SWIM_OR_FLY`; a transformed one the `TRANSFORMATION` block (a
+/// transform never makes a summon fly, so `FLYING` is not written). The weapon glow reads the
 /// **template's** `weaponEnchant` — Java's `SummonInfo` does not use the
 /// random per-instance roll `NpcInfo` does.
 pub fn summon_info(v: &SummonInfoView) -> Vec<u8> {
@@ -652,6 +653,7 @@ pub fn summon_info(v: &SummonInfoView) -> Vec<u8> {
         relation,
         in_combat,
         in_water,
+        transformation_display_id,
         pvp_flag,
         reputation,
         team,
@@ -711,6 +713,9 @@ pub fn summon_info(v: &SummonInfoView) -> Vec<u8> {
     }
     if t.weapon_enchant > 0 {
         b.add(T::Enchant);
+    }
+    if transformation_display_id > 0 {
+        b.add(T::Transformation);
     }
     if show_summon_animation {
         b.add(T::Summoned);
@@ -788,6 +793,9 @@ pub fn summon_info(v: &SummonInfoView) -> Vec<u8> {
         w.write_i32(t.weapon_enchant);
     }
     w.write_i32(0); // PET_EVOLUTION_ID
+    if b.contains(T::Transformation) {
+        w.write_i32(transformation_display_id);
+    }
     if b.contains(T::CurrentHp) {
         w.write_i32(vitals.cur_hp as i32);
     }
@@ -1602,6 +1610,7 @@ mod tests {
             relation: 0x80,
             in_combat: true,
             in_water: false,
+            transformation_display_id: 0,
             pvp_flag: 1,
             reputation: -720,
             team: 0,
@@ -1652,6 +1661,7 @@ mod tests {
             relation: 0,
             in_combat: false,
             in_water: false,
+            transformation_display_id: 0,
             pvp_flag: 0,
             reputation: 0,
             team: 0,

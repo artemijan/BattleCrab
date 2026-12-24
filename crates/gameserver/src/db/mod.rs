@@ -43,7 +43,7 @@ pub(crate) use commands::run;
 pub(crate) use queries::account::{load_buffer_schemes, load_favorites, load_premium};
 pub(crate) use queries::character_load::{load_char_ids_by_name, reload};
 pub(crate) use queries::character_store::{
-    count_characters, create_character, delete_char, name_exists, store_player,
+    count_characters, create_character, create_checks, delete_char, name_exists, store_player,
 };
 pub(crate) use queries::clans::{
     load_clan_notices, load_clan_wars, load_clans, load_crests, load_recruit_applicants,

@@ -131,7 +131,7 @@ fn deton_goes(ctx: &mut QuestCtx, world: i32, to: (i32, i32, i32)) {
 fn deton_follows(ctx: &mut QuestCtx, world: i32, player: i32) {
     if let Some(deton) = ctx.instance_npc(world, DETON) {
         ctx.npc_set_running(deton);
-        ctx.npc_start_follow(deton, player);
+        ctx.npc_follow_intention(deton, player);
     }
 }
 

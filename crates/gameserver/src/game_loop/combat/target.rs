@@ -463,10 +463,26 @@ pub(crate) fn handle_action(world: &mut World, client_id: u32, body: &[u8]) {
                 server_packets::sm_ids::YOU_DO_NOT_HAVE_THE_AUTHORITY_TO_CANCEL_MERCENARY_POSITIONING,
                 &[],
             );
+            // `player.setTarget(item)`: the port's target is creature-only,
+            // so the item stands in as no target. Java's `Player.setTarget`
+            // first drops a target more than 3000 away in Z (then the old
+            // selection goes with `TargetUnselected`); an item it keeps sends
+            // nothing at all — no `MyTargetSelected` for a non-creature — so
+            // the old creature target is released silently.
+            let item_z = world
+                .objects
+                .get_component::<components::space::Position>(&pkt.object_id)
+                .map(|p| p.z);
+            let player_z = maybe_position(world, object_id).map(|p| p.z);
+            if let (Some(iz), Some(pz)) = (item_z, player_z)
+                && (iz - pz).abs() <= 3000
+            {
+                set_ref(world, object_id, None);
+            } else {
+                drop_target_notify(world, object_id);
+            }
             // `player.getAI().setIntention(IDLE)`: the intention is dropped
-            // and a walk stops (`clientStopMoving`). Java's `setTarget(item)`
-            // before it is not modelled: the port's target is creature-only,
-            // and Java sends nothing for a non-creature target.
+            // and a walk stops (`clientStopMoving`).
             world
                 .objects
                 .remove_component::<components::combat::Intent>(&object_id);

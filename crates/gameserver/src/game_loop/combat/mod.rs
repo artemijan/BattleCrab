@@ -765,6 +765,28 @@ pub(crate) fn npc_client_stop_auto_attack(world: &mut World, npc_oid: i32) {
     broadcast::broadcast_from(world, npc_oid, &server_packets::auto_attack_stop(npc_oid));
 }
 
+/// `CreatureAI.onActionBlocked`, from `Creature.startParalyze` (stun, sleep,
+/// paralysis, knock-back, `//para`): `AutoAttackStop` goes out whether or not
+/// the creature was in stance, the stance task is removed (so its expiry sends
+/// no second stop) and `setAutoAttacking(false)` drops the flag — a summon's
+/// is its owner's (`AbstractAI.setAutoAttacking`), which the port keeps as
+/// the owner's stance itself, so only the summon's own packet goes out for it.
+/// `clientStopMoving(null)` after it finds the creature already stopped.
+pub(crate) fn on_action_blocked(world: &mut World, object_id: i32) {
+    broadcast::broadcast_including_self(
+        world,
+        object_id,
+        &server_packets::auto_attack_stop(object_id),
+    );
+    if crate::game_loop::servitor::owner_of(world, object_id).is_some_and(|o| o != object_id) {
+        return;
+    }
+    if let Some(st) = world.objects.get_component_mut::<AttackState>(&object_id) {
+        st.stance_until_tick = 0;
+        st.auto_attacking = false;
+    }
+}
+
 /// The 1 s stance sweep: players whose 15 s ran out leave combat stance
 /// (`AutoAttackStop` broadcast); so do NPCs, flag down, whether or not an
 /// intention change already stopped them (Java broadcasts either way).

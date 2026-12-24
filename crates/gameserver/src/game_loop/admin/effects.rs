@@ -403,6 +403,8 @@ pub(super) fn admin_para(world: &mut World, object_id: i32, args: &[&str], on: b
             crate::game_loop::combat::abort_attack(world, *target);
             crate::game_loop::skills::cast::abort_cast(world, *target);
             crate::game_loop::space::position::stop_move_at(world, *target, None);
+            // `startParalyze`'s `notifyAction(BLOCKED)`.
+            crate::game_loop::combat::on_action_blocked(world, *target);
         }
         let mut flags = world
             .objects

@@ -17,6 +17,7 @@ use crate::model::components::space::Position;
 use crate::model::components::stats::Speeds;
 use crate::model::components::stats::Vitals;
 use crate::model::movement::MoveData;
+use crate::model::npc::NpcAi;
 use crate::network::server_packets;
 use crate::world::World;
 /// `AttackableAI.thinkAttack`'s AggroDistanceCheck leash body: if `npc_oid` is
@@ -167,6 +168,12 @@ fn npc_geo_move(world: &mut World, npc_oid: i32, dest: (i32, i32, i32), pawn: Op
     if abnormal::is_movement_disabled(world, npc_oid) {
         return;
     }
+    // `moveToPawn`: `_clientMovingToPawnOffset = offset; _target = pawn`;
+    // `moveTo`: `_clientMovingToPawnOffset = 0`.
+    if let Some(ai) = world.objects.get_component_mut::<NpcAi>(&npc_oid) {
+        ai.pawn_target = pawn.as_ref().map_or(0, |p| p.target_oid);
+        ai.pawn_offset = pawn.as_ref().map_or(0, |p| p.offset);
+    }
     let (speed, start, region) = {
         let Some(speed) = world
             .objects
@@ -241,6 +248,10 @@ fn npc_geo_move(world: &mut World, npc_oid: i32, dest: (i32, i32, i32), pawn: Op
             .has_component::<crate::model::components::space::PathWait>(&npc_oid)
         {
             return;
+        }
+        // A routed chase: `_clientMovingToPawnOffset = 0`.
+        if let Some(ai) = world.objects.get_component_mut::<NpcAi>(&npc_oid) {
+            ai.pawn_offset = 0;
         }
         let seq = world.next_path_seq();
         world

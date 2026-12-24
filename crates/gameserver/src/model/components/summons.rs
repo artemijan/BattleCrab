@@ -51,6 +51,18 @@ pub struct SummonPreviousFollow(pub bool);
 #[derive(Component, Debug, Clone, Copy)]
 pub struct SummonAvoidPending;
 
+/// Java `Creature._transform` on a summon — a `Transformation`/`ChangeBody`
+/// effect landed on it. A summon is neither a player nor an `Npc`, so
+/// `Transform.getTemplate` gives it no template: no model, collision, flight
+/// or skills change, and only `getTransformationDisplayId()` reaches the
+/// client, as `SummonInfo`'s `TRANSFORMATION` block. Present ⇔ transformed.
+#[derive(Component, Debug, Clone, Copy)]
+pub struct SummonTransform {
+    pub transform_id: i32,
+    /// `getTransformationDisplayId()`: 0 for a non-visual transform.
+    pub display_id: i32,
+}
+
 #[derive(Component, Debug, Clone, Copy)]
 pub struct SummonCastOrder {
     pub skill_id: i32,
