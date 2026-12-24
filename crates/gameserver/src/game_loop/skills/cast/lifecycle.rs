@@ -308,6 +308,15 @@ pub(crate) fn handle_skill_finish(world: &mut World, player_object_id: i32, cast
         cast.target_object_id,
         &skill,
     );
+    // The same event sends the caster's Incarnations at an offensive
+    // skill's target (`ai/others/Incarnation`).
+    if skill.is_bad() {
+        crate::game_loop::npc::doppelganger::on_summoner_offense(
+            world,
+            player_object_id,
+            cast.target_object_id,
+        );
+    }
 
     // `callSkill`'s initial-checks loop, ahead of `activateSkill`: first the
     // raid curse of a raid boss the skill is aimed at.

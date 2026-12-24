@@ -104,6 +104,7 @@ pub(crate) fn summon(
                     owner: caster,
                     target: Some(target),
                     expires_tick: world.tick + ms_to_ticks(despawn_ms.max(0) as u64),
+                    hunting: None,
                 },
                 SummonerRef(caster),
             ),
@@ -185,6 +186,9 @@ pub(crate) fn handle_tick(world: &mut World, npc_oid: i32) {
     if let Some(target) = d.target {
         attack(world, npc_oid, target);
     }
+    if let Some(prey) = d.hunting {
+        hunt(world, npc_oid, d.owner, prey);
+    }
     let next = (world.tick + ms_to_ticks(ATTACK_PERIOD_MS)).min(d.expires_tick);
     world
         .scheduler
@@ -222,18 +226,94 @@ fn attack(world: &mut World, clone: i32, target: i32) {
         return;
     }
     // F48: only within reach.
-    let (Some(me), Some(them)) = (
-        crate::game_loop::combat::combatant(world, clone),
-        crate::game_loop::combat::combatant(world, target),
-    ) else {
-        return;
-    };
-    let (dx, dy) = (f64::from(them.x - me.x), f64::from(them.y - me.y));
-    let reach = f64::from(me.atk_range) + me.collision_radius + them.collision_radius;
-    if (dx * dx + dy * dy).sqrt() > reach {
+    if within_reach(world, clone, target) != Some(true) {
         return;
     }
     crate::game_loop::combat::do_auto_attack(world, clone, target);
+}
+
+/// Whether `target` is within the clone's attack range (both collision radii
+/// added), with that range; `None` when either is gone.
+fn within_reach(world: &World, clone: i32, target: i32) -> Option<bool> {
+    let me = crate::game_loop::combat::combatant(world, clone)?;
+    let them = crate::game_loop::combat::combatant(world, target)?;
+    let (dx, dy) = (f64::from(them.x - me.x), f64::from(them.y - me.y));
+    let reach = f64::from(me.atk_range) + me.collision_radius + them.collision_radius;
+    Some((dx * dx + dy * dy).sqrt() <= reach)
+}
+
+/// Skill 10532's clones (Java `ai/others/Incarnation`'s ids).
+const INCARNATIONS: [i32; 9] = [
+    13302, 13303, 13304, 13305, 13455, 13456, 13457, 13578, 13579,
+];
+
+/// `Incarnation.onOffense`, on its summoner's `ON_CREATURE_ATTACK` (a blow
+/// that landed) and `ON_CREATURE_SKILL_FINISH_CAST`: the summoner's
+/// Incarnations run at whatever it struck (`setRunning`,
+/// `setIntention(ATTACK, target)`), and think at once.
+///
+/// J, fixed: Java hears every finished skill, so a buff on a party member
+/// sent the clones at him; the cast hook passes offensive skills only.
+pub(crate) fn on_summoner_offense(world: &mut World, summoner: i32, target: i32) {
+    if target == summoner || target == 0 {
+        return;
+    }
+    let Some(list) = world.objects.get_component::<SummonedNpcs>(&summoner) else {
+        return;
+    };
+    let clones: Vec<i32> = list
+        .0
+        .iter()
+        .copied()
+        .filter(|&oid| {
+            is_doppelganger(world, oid)
+                && super::npc_id_of(world, oid).is_some_and(|id| INCARNATIONS.contains(&id))
+        })
+        .collect();
+    for clone in clones {
+        if let Some(d) = world.objects.get_component_mut::<Doppelganger>(&clone) {
+            d.hunting = Some(target);
+        }
+        // `AbstractAI.setIntention(ATTACK)` leaves FOLLOW: here the follow
+        // of the summoner stops, or it would pull the clone back each second.
+        super::ai::follow::stop_follow(world, clone);
+        super::ai::set_running(world, clone);
+        hunt(world, clone, summoner, target);
+    }
+}
+
+/// `DoppelgangerAI.thinkAttack` for an Incarnation: run to within reach of
+/// its prey (`maybeMoveToPawn`, to a random point within the attack range of
+/// it, as the clone's `moveToPawn` does) and swing; once the prey is lost or
+/// dead, back to following the summoner (`ACTIVE` → `FOLLOW`).
+fn hunt(world: &mut World, clone: i32, owner: i32, prey: i32) {
+    if helpers::is_alike_dead(world, clone) {
+        return;
+    }
+    let reach = within_reach(world, clone, prey);
+    if reach.is_none() || helpers::is_alike_dead(world, prey) || !surrounding(world, clone, prey) {
+        if let Some(d) = world.objects.get_component_mut::<Doppelganger>(&clone) {
+            d.hunting = None;
+        }
+        super::ai::follow::start_follow(world, clone, owner);
+        return;
+    }
+    if reach == Some(false) {
+        let Some((pos, range)) = world
+            .objects
+            .get_component::<Position>(&prey)
+            .copied()
+            .zip(crate::game_loop::combat::combatant(world, clone).map(|c| c.atk_range))
+        else {
+            return;
+        };
+        let offset = range.max(10);
+        let x = pos.x + world.roll(offset * 2 + 1) - offset;
+        let y = pos.y + world.roll(offset * 2 + 1) - offset;
+        super::ai::move_npc_to(world, clone, x, y, pos.z);
+        return;
+    }
+    attack(world, clone, prey);
 }
 
 /// `isInSurroundingRegion`: adjacent region cells, same instance.

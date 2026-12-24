@@ -357,12 +357,22 @@ fn teleport_in(ctx: &mut QuestCtx, world: i32) {
     progress(ctx, world);
 }
 
-/// `KartiaBoss.spawnMinions`: three guards and three watchmen, of the two
-/// ids before the boss's own Dimensional Watchman.
+/// `KartiaBoss.spawnMinions`: three guards and three watchmen, picked by the
+/// boss's `cartia_level` and `party_type` parameters — the two ids before the
+/// Dimensional Watchman of that labyrinth.
+///
+/// Datapack quirk, kept: only the solo bosses carry the parameters, so the
+/// party bosses (25882–25884) call no one.
 fn spawn_boss_minions(ctx: &mut QuestCtx, world: i32) {
-    let (npc, Some(index)) = (ctx.npc, BOSSES.iter().position(|&b| b == ctx.npc_id)) else {
-        return;
+    let npc = ctx.npc;
+    let tier = match ctx.npc_param_int(npc, "cartia_level", 0) {
+        85 => 0,
+        90 => 1,
+        95 => 2,
+        _ => return,
     };
+    let party = usize::from(ctx.npc_param_int(npc, "party_type", 0) == 1);
+    let index = party * 3 + tier;
     let Some(loc) = ctx.npc_location(npc) else {
         return;
     };

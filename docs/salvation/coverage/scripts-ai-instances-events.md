@@ -285,7 +285,7 @@ Paths relative to `dist/game/data/scripts/`; port paths relative to `crates/game
 | `ai/others/Gordon.java` | 56 | ported, not audited | game_loop/npc/walkers.rs |  |  |
 | `ai/others/HealerTrainer/HealerTrainer.java` | 213 | partial | scripts/healer_trainer.rs | R2 §1: only the list openers it calls |  |
 | `ai/others/HermuncusMinion/HermuncusMinion.java` | 166 | audited, round 9 | scripts/hermuncus_minion.rs | R9 matching | F137 |
-| `ai/others/Incarnation.java` | 76 | ported, not audited | game_loop/npc/doppelganger.rs (clone follow/attack; not named) | clone behaviour folded into the doppelganger port; check onOffense wiring |  |
+| `ai/others/Incarnation.java` | 76 | audited | game_loop/npc/doppelganger.rs (`on_summoner_offense`) | parity-audit-2026-12-24-round18-kamaloka-kartia §1 |  |
 | `ai/others/LaVieEnRose/LaVieEnRose.java` | 157 | audited, round 9 | scripts/la_vie_en_rose.rs | R9 matching |  |
 | `ai/others/Mammons/Mammons.java` | 143 | audited, round 9 | scripts/mammons.rs, game_loop/npc/area.rs | R9 matching |  |
 | `ai/others/ManorManager/ManorManager.java` | 176 | audited | scripts/manor_manager.rs | R4-manor matching |  |
@@ -398,12 +398,12 @@ Paths relative to `dist/game/data/scripts/`; port paths relative to `crates/game
 | `instances/Fortuna/Fortuna.java` | 535 | ported, not audited | scripts/fortuna.rs |  | F221 |
 | `instances/HarnakUndergroundRuins/HarnakUndergroundRuins.java` | 744 | ported, not audited | scripts/harnak_underground_ruins.rs |  |  |
 | Jinia guild hideouts, 4 files in `instances/`: JiniaGuildHideout1/JiniaGuildHideout1.java (71), JiniaGuildHideout2/JiniaGuildHideout2.java (71), JiniaGuildHideout3/JiniaGuildHideout3.java (71), JiniaGuildHideout4/JiniaGuildHideout4.java (71) | 284 | ported, not audited | scripts/jinia_guild_hideout.rs |  | F207 |
-| `instances/Kamaloka/Kamaloka.java` | 899 | ported, not audited | scripts/kamaloka.rs | parity-checked: "ported 2026-12-22", not compared |  |
+| `instances/Kamaloka/Kamaloka.java` | 899 | audited | scripts/kamaloka.rs | parity-audit-2026-12-24-round18-kamaloka-kartia §2; Left: minion killed by no player not respawned |  |
 | `instances/KaraphonHabitat/KaraphonHabitat.java` | 96 | ported, not audited | scripts/karaphon_habitat.rs |  |  |
-| `instances/KartiasLabyrinth/KartiaBoss.java` | 153 | ported, not audited | scripts/kartias_labyrinth.rs |  | F214 |
-| Kartia helpers, 6 files in `instances/KartiasLabyrinth/`: KartiaHelperAdolph.java (308), KartiaHelperBarton.java (272), KartiaHelperElise.java (296), KartiaHelperEliyah.java (192), KartiaHelperGuardian.java (253), KartiaHelperHayuk.java (257) | 1578 | ported, not audited | scripts/kartia_helpers.rs |  | F214 |
-| `instances/KartiasLabyrinth/KartiaSupportTroop.java` | 87 | ported, not audited | scripts/kartia_helpers.rs |  | F214 |
-| `instances/KartiasLabyrinth/KartiasLabyrinth.java` | 949 | ported, not audited | scripts/kartias_labyrinth.rs |  | F214 |
+| `instances/KartiasLabyrinth/KartiaBoss.java` | 153 | audited | scripts/kartias_labyrinth.rs | parity-audit-2026-12-24-round18-kamaloka-kartia §4 | F214 |
+| Kartia helpers, 6 files in `instances/KartiasLabyrinth/`: KartiaHelperAdolph.java (308), KartiaHelperBarton.java (272), KartiaHelperElise.java (296), KartiaHelperEliyah.java (192), KartiaHelperGuardian.java (253), KartiaHelperHayuk.java (257) | 1578 | audited | scripts/kartia_helpers.rs | parity-audit-2026-12-24-round18-kamaloka-kartia §5 | F214 |
+| `instances/KartiasLabyrinth/KartiaSupportTroop.java` | 87 | audited | scripts/kartia_helpers.rs | parity-audit-2026-12-24-round18-kamaloka-kartia §5 | F214 |
+| `instances/KartiasLabyrinth/KartiasLabyrinth.java` | 949 | audited | scripts/kartias_labyrinth.rs | parity-audit-2026-12-24-round18-kamaloka-kartia §4; Left: Watchman flight, walk after route | F214 |
 | `instances/LabyrinthOfBelis/LabyrinthOfBelis.java` | 599 | ported, not audited | scripts/labyrinth_of_belis.rs |  |  |
 | `instances/MemoryOfDisaster/MemoryOfDisaster.java` | 1036 | ported, not audited | scripts/memory_of_disaster.rs |  | F252 |
 | `instances/MessiahOuter/MessiahOuter.java` | 1302 | ported, not audited | scripts/messiah_outer.rs |  | F251 |
@@ -412,7 +412,7 @@ Paths relative to `dist/game/data/scripts/`; port paths relative to `crates/game
 | `instances/MysticTavern/MysticTavern.java` | 418 | ported, not audited | scripts/mystic_tavern.rs |  | F252 |
 | `instances/MysticTavern/StoryOfFreya/StoryOfFreya.java` | 490 | ported, not audited | scripts/story_of_freya.rs |  | F252 |
 | `instances/MysticTavern/StoryOfTauti/StoryOfTauti.java` | 988 | ported, not audited | scripts/story_of_tauti.rs |  | F252 |
-| `instances/NightmareKamaloka/NightmareKamaloka.java` | 180 | ported, not audited | scripts/nightmare_kamaloka.rs |  | F247 |
+| `instances/NightmareKamaloka/NightmareKamaloka.java` | 180 | audited | scripts/nightmare_kamaloka.rs | parity-audit-2026-12-24-round18-kamaloka-kartia §3 | F247 |
 | `instances/NornilsGarden/NornilsGarden.java` | 320 | ported, not audited | scripts/nornils_garden.rs |  | F220 |
 | `instances/Nursery/Nursery.java` | 476 | ported, not audited | scripts/nursery.rs |  | F246 |
 | `instances/PailakaDevilsLegacy/PailakaDevilsLegacy.java` | 304 | ported, not audited | scripts/pailaka_devils_legacy.rs |  | F245 |
