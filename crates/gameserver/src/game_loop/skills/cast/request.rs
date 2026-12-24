@@ -1,5 +1,6 @@
 //! The "player clicked a skill" pipeline: the two `RequestMagicSkillUse`
-//! packets and the `use_magic_on` validation gauntlet.
+//! packets, `Player.useMagic` (`use_magic_on`), and the `setIntention(CAST)`
+//! / `doCast` halves it hands over to.
 
 use super::check_skill_reuse;
 use super::in_cast_range;
@@ -220,8 +221,7 @@ pub(crate) fn attached_skill(
         .cloned()
 }
 
-/// Port of `Player.useMagic`'s guards + `SkillCaster.castSkill`/
-/// `checkUseConditions`, entered from the packet handler and from the
+/// Port of `Player.useMagic`, entered from the packet handler and from the
 /// queued-skill replay (`run_queued_action`).
 pub(crate) fn use_magic(
     world: &mut World,
@@ -234,9 +234,16 @@ pub(crate) fn use_magic(
     use_magic_on(world, client_id, object_id, magic_id, ctrl, shift, None);
 }
 
-/// `use_magic` with an optional pre-resolved target: the queued next action
-/// and the automation re-enter here with a target of their own; everything
-/// else about the click is re-validated from scratch.
+/// `use_magic` with an optional pre-resolved target: the automation re-enters
+/// here with a target of its own; everything else about the click is
+/// validated from scratch.
+///
+/// This is `Player.useMagic` alone — the player's state, the target handler
+/// (with its messages), `checkCondition` and the queue — ending in
+/// `setIntention(CAST)` ([`set_cast_intention`]). The cast's own checks are
+/// `Creature.doCast` → `SkillCaster.castSkill` ([`do_cast`]), which the
+/// think runs in range: at once for a click in range, on the walk's arrival
+/// otherwise.
 pub(crate) fn use_magic_on(
     world: &mut World,
     client_id: u32,
@@ -246,58 +253,9 @@ pub(crate) fn use_magic_on(
     shift: bool,
     forced_target: Option<i32>,
 ) {
-    use_magic_inner(
-        world,
-        client_id,
-        object_id,
-        magic_id,
-        ctrl,
-        shift,
-        forced_target,
-        false,
-    );
-}
-
-/// The walk-to-cast think's arrival (`player_cast_think`): the cast at the
-/// intent's snapshotted target, so a mid-walk re-target can't redirect it.
-/// Java's `thinkCast` has run `checkTargetLost` already and goes straight to
-/// `doCast`, whose target handler (`getTarget(…, sendMessage == false)`)
-/// refuses silently and ends IDLE — a target that died on the way.
-pub(crate) fn cast_on_arrival(
-    world: &mut World,
-    client_id: u32,
-    object_id: i32,
-    magic_id: i32,
-    ctrl: bool,
-    shift: bool,
-    target_oid: i32,
-) {
-    use_magic_inner(
-        world,
-        client_id,
-        object_id,
-        magic_id,
-        ctrl,
-        shift,
-        Some(target_oid),
-        true,
-    );
-}
-
-#[allow(clippy::too_many_arguments)]
-fn use_magic_inner(
-    world: &mut World,
-    client_id: u32,
-    object_id: i32,
-    magic_id: i32,
-    ctrl: bool,
-    shift: bool,
-    forced_target: Option<i32>,
-    on_arrival: bool,
-) {
     use server_packets::sm_ids;
 
-    // The dead can't cast (`checkUseConditions` → `isDead`).
+    // The dead can't cast (`useMagic`'s `isDead()`).
     if helpers::is_dead(world, object_id) {
         helpers::send_action_failed(world, client_id);
         return;
@@ -347,8 +305,9 @@ fn use_magic_inner(
     // `Player.useMagic`: "Support for wizard skills with stances (Fire, Water,
     // Wind, Earth)" — under a stance, an Elemental Spike/Crash/… casts as the
     // stance's variant, and every check below is the variant's. The queue
-    // slot and the walk-to-cast intent keep the clicked id, so their replay
-    // resolves the variant again against the stance then up.
+    // slot keeps the clicked id, so its replay resolves the variant again
+    // against the stance then up; the walk-to-cast intent keeps the variant
+    // (the AI's `_skill`).
     let skill = attached_skill(world, object_id, &skill).unwrap_or(skill);
 
     // No casting while stunned, asleep or paralyzed, or while a script has
@@ -411,9 +370,7 @@ fn use_magic_inner(
     }
     // `if (_observerMode)`: the message, then `ActionFailed`. Java's one flag
     // covers the Olympiad spectator too.
-    if crate::game_loop::space::observation::is_observing(world, object_id)
-        || crate::game_loop::olympiad::is_observing(world, object_id)
-    {
+    if is_observer(world, object_id) {
         helpers::send_sm_and_action_failed(
             world,
             client_id,
@@ -495,11 +452,17 @@ fn use_magic_inner(
         // the moment the client asks for it.
         //
         // Toggles are `targetType NONE` (the caster) on this dist, so the
-        // target resolution the phased path does is just `object_id`.
-        if refused_in_sayune_zone(world, client_id, object_id)
+        // target resolution the phased path does is just `object_id`. The
+        // refusals' trailing `ActionFailed` is `doCast`'s.
+        if olympiad_held_back(world, object_id, object_id, &skill) {
+            helpers::send_action_failed(world, client_id);
+            return;
+        }
+        if refused_blocked_in_olympiad(world, client_id, object_id, &skill)
+            || refused_in_sayune_zone(world, client_id, object_id)
             || refused_on_air_ship(world, client_id, object_id, &skill)
-            || refused_in_olympiad(world, client_id, object_id, object_id, &skill)
         {
+            helpers::send_action_failed(world, client_id);
             return;
         }
         // `MagicSkillUse` with a 0 cast time — the client plays the toggle's
@@ -562,51 +525,14 @@ fn use_magic_inner(
         helpers::send_action_failed(world, client_id);
         return;
     }
-    // `SkillCaster.checkDoCastConditions`' mute checks: a magic skill is
-    // refused while silenced, a non-magic one while physically muted. Static
-    // skills (`magic_type == 2`) bypass both, as in Java's `!skill.isStatic()`
-    // guard.
-    if skill.magic_type != 2 {
-        let muted = if skill.magic_type == 1 {
-            crate::game_loop::abnormal::is_muted(world, object_id)
-        } else {
-            crate::game_loop::abnormal::is_physical_muted(world, object_id)
-        };
-        if muted {
-            helpers::send_action_failed(world, client_id);
-            return;
-        }
-    }
 
-    // Target validity first, like Java (`useMagic` resolves and checks the
-    // target before the queue/MP decisions).
+    // `usedSkill.getTarget(this, forceUse, dontMove, true)`: the target
+    // handler, with its messages.
     let Some(caster_pos) = maybe_position(world, object_id) else {
         return;
     };
     let caster_target =
         forced_target.or_else(|| crate::game_loop::combat::target::current(world, object_id));
-    // `PlayableAI.onIntentionCast`: a bad skill aimed at a playable runs the
-    // Blessing of Protection pair, then the cursed-weapon check, before
-    // anything else about the cast.
-    if skill.is_bad()
-        && let Some(t) = caster_target
-        && (world.objects.has_component::<Player>(&t)
-            || world
-                .objects
-                .has_component::<crate::model::components::summons::ServitorOf>(&t))
-        && (crate::game_loop::combat::pvp::protection_blessing_blocks(world, object_id, t)
-            || crate::game_loop::combat::pvp::cursed_weapon_blocks(world, object_id, t, true))
-    {
-        helpers::send_sm_and_action_failed(
-            world,
-            client_id,
-            sm_ids::THAT_IS_AN_INCORRECT_TARGET,
-            &[],
-        );
-        return;
-    }
-    // Fetched here rather than at the top of the function: the toggle branch
-    // above needs `&mut world`, so this borrow must start after it.
     let Some(player) = world.objects.get_component::<Player>(&object_id) else {
         return;
     };
@@ -620,13 +546,6 @@ fn use_magic_inner(
         shift,
     ) {
         Ok(oid) => oid,
-        // `doCast` → `castSkill`'s `skill.getTarget(…, false)` returning null:
-        // no message, `ActionFailed.get(castingType)` and IDLE.
-        Err(_) if on_arrival => {
-            helpers::send_action_failed(world, client_id);
-            crate::game_loop::combat::set_player_idle_intention(world, object_id);
-            return;
-        }
         Err(crate::game_loop::skills::cast::target::SILENT_REFUSAL) => {
             helpers::send_action_failed(world, client_id);
             return;
@@ -638,12 +557,12 @@ fn use_magic_inner(
     };
 
     // Shift-click is Java's `dontMove`, and the target handlers `useMagic`
-    // runs test it with a *different* metric from the walk gate below: `if
-    // (dontMove && (creature.calculateDistance2D(target) >
-    // skill.getCastRange()))` — raw centre-to-centre 2D, **no collision
-    // radii**. So the refusal is strictly tighter than the range that would
-    // have been walked into, and a shift-cast that survives it never wants to
-    // move.
+    // runs test it with a *different* metric from the walk gate in
+    // `set_cast_intention`: `if (dontMove &&
+    // (creature.calculateDistance2D(target) > skill.getCastRange()))` — raw
+    // centre-to-centre 2D, **no collision radii**. So the refusal is strictly
+    // tighter than the range that would have been walked into, and a
+    // shift-cast that survives it never wants to move.
     if shift
         && skill.cast_range > 0
         && target_oid != object_id
@@ -713,14 +632,58 @@ fn use_magic_inner(
         return;
     }
 
-    // `setIntention(CAST)` (`changeIntention`): a held non-attack-weapon
-    // refusal is over — the ATTACK intention resumes after the cast — and a
-    // couple social parked on the cast's end is dropped.
+    set_cast_intention(world, client_id, object_id, &skill, target_oid, ctrl, shift);
+}
+
+/// `getAI().setIntention(CAST, skill, target, item, forceUse, dontMove)` for a
+/// player: `PlayableAI.onIntentionCast` (the Blessing of Protection pair and
+/// the cursed-weapon check), `changeIntentionToCast`, and the think it
+/// notifies — `PlayerAI.thinkCast`'s first pass: walk out of range, else
+/// `doCast`. Entered from `useMagic` and from `stopCasting`'s `nextAction
+/// CAST` re-entry, which sets the intention without `useMagic`.
+#[allow(clippy::too_many_arguments)]
+pub(crate) fn set_cast_intention(
+    world: &mut World,
+    client_id: u32,
+    object_id: i32,
+    skill: &crate::model::skill::Skill,
+    target_oid: i32,
+    ctrl: bool,
+    shift: bool,
+) {
+    // `PlayableAI.onIntentionCast`: a bad skill aimed at a playable runs the
+    // Blessing of Protection pair, then the cursed-weapon check, before the
+    // intention is set.
+    if skill.is_bad()
+        && (world.objects.has_component::<Player>(&target_oid)
+            || world
+                .objects
+                .has_component::<crate::model::components::summons::ServitorOf>(&target_oid))
+        && (crate::game_loop::combat::pvp::protection_blessing_blocks(world, object_id, target_oid)
+            || crate::game_loop::combat::pvp::cursed_weapon_blocks(
+                world, object_id, target_oid, true,
+            ))
+    {
+        helpers::send_sm_and_action_failed(
+            world,
+            client_id,
+            server_packets::sm_ids::THAT_IS_AN_INCORRECT_TARGET,
+            &[],
+        );
+        return;
+    }
+
+    // `changeIntention(CAST)`: a held non-attack-weapon refusal is over — the
+    // ATTACK intention resumes after the cast — and a couple social parked on
+    // the cast's end is dropped.
     world
         .objects
         .remove_component::<components::combat::AttackDormant>(&object_id);
     crate::game_loop::social::couple_action::on_intention(world, object_id, true);
 
+    let Some(caster_pos) = maybe_position(world, object_id) else {
+        return;
+    };
     // Cast-range gate (`thinkCast`'s `maybeMoveToPawn`: out of range the AI
     // walks first). This one *does* carry the collision radii —
     // `Util.checkIfInRange` adds both.
@@ -742,7 +705,6 @@ fn use_magic_inner(
     // IDLE, with no packet. A GROUND cast takes `maybeMoveToPosition`
     // instead and never asks.
     if !out_of_range
-        && !on_arrival
         && skill.target_type != TargetType::Ground
         && skill.is_bad()
         && skill.affect_range > 0
@@ -752,121 +714,60 @@ fn use_magic_inner(
         return;
     }
 
-    // From here to the walk Java runs inside `doCast` →
-    // `SkillCaster.castSkill` (`checkUseConditions` and the Olympiad
-    // countdown), after `useMagic` has set the CAST intention and the think
-    // has walked into range — so out of range none of it runs yet: the
-    // arrival (`cast_on_arrival`) does. A refusal there is `doCast`'s failed
-    // cast: `ActionFailed.get(castingType)` and `setIntention(ACTIVE)` — IDLE
-    // for a player, so an attack it interrupts, a follow and a walk all end.
-    let refused_in_cast_skill = 'cast_skill: {
-        if out_of_range {
-            break 'cast_skill false;
-        }
-        // `checkUseConditions`' opening line: `skill.isFlyType() &&
-        // caster.isMovementDisabled()` — a rooted caster cannot rush. Bare
-        // ActionFailed, no message.
-        if skill.fly.is_some() && crate::game_loop::abnormal::is_movement_disabled(world, object_id)
-        {
-            helpers::send_action_failed(world, client_id);
-            break 'cast_skill true;
-        }
-        // `ON_CREATURE_SKILL_USE`, next in `checkUseConditions`: `BlockSkill`'s
-        // listener terminates the cast.
-        if crate::game_loop::skills::effects::skill_use_blocked(world, object_id, &skill) {
-            helpers::send_action_failed(world, client_id);
-            break 'cast_skill true;
-        }
-
-        // MP/HP prechecks (`checkUseConditions`).
-        // Java `checkUseConditions`: `getMpConsume(skill) + getMpInitialConsume(skill)`
-        // — the consume is rate-scaled, the *initial* consume is not.
-        let scaled_mp_consume =
-            crate::game_loop::skills::effects::mp_consume_for(world, object_id, &skill);
-        let Some(v) = world
-            .objects
-            .get_component::<components::stats::Vitals>(&object_id)
-        else {
-            return;
-        };
-        if v.cur_mp < (skill.mp_initial_consume + scaled_mp_consume) as f64 {
-            helpers::send_sm_and_action_failed(world, client_id, sm_ids::NOT_ENOUGH_MP, &[]);
-            break 'cast_skill true;
-        }
-        if v.cur_hp <= skill.hp_consume as f64 {
-            helpers::send_sm_and_action_failed(world, client_id, sm_ids::NOT_ENOUGH_HP, &[]);
-            break 'cast_skill true;
-        }
-        // `checkUseConditions`' weapon gate: a non-GM holding a
-        // `useWeaponSkillsOnly` weapon casts only its NORMAL item skills. Java's
-        // `getSkills(NORMAL)` is null — no gate — only when the weapon has no
-        // `<skills>` at all; one with only typed skills refuses everything.
-        // `checkUseConditions` sends the message alone; the `ActionFailed` is
-        // `doCast`'s, below.
-        let rhand = world
-            .objects
-            .get_component::<crate::model::inventory::Inventory>(&object_id)
-            .map(|inv| inv.paperdoll_item_id(crate::model::inventory::PaperdollSlot::RHand))
-            .unwrap_or(0);
-        if rhand != 0
-            && world.data.item_data.uses_weapon_skills_only(rhand)
-            && !world
-                .objects
-                .get_component::<Player>(&object_id)
-                .is_some_and(|p| p.is_gm(&world.data))
-            && let Some(weapon) = world.data.item_data.get(rhand)
-            && !(weapon.item_skills.is_empty() && weapon.typed_skills.is_empty())
-            && !weapon.item_skills.iter().any(|&(id, _)| id == skill.id)
-        {
-            helpers::send_to_client(
-                world,
-                client_id,
-                server_packets::system_message_with(
-                    sm_ids::THAT_WEAPON_CANNOT_USE_ANY_OTHER_SKILL_EXCEPT_THE_WEAPON_S_SKILL,
-                    &[],
-                ),
-            );
-            break 'cast_skill true;
-        }
-        // Reagent gate (`SkillCaster.checkUseConditions`): the skill's
-        // `itemConsumeId × itemConsumeCount` must be in inventory — SM 2156.
-        // (Java uses a different message for SUMMON-effect skills; that path is
-        // G29's.) The consume itself happens at cast start (`start_casting`).
-        if skill.item_consume_id > 0 && skill.item_consume_count > 0 {
-            let have = world
-                .objects
-                .get_component::<crate::model::inventory::Inventory>(&object_id)
-                .map(|inv| inv.count_of(skill.item_consume_id))
-                .unwrap_or(0);
-            if have < skill.item_consume_count as i64 {
-                helpers::send_sm_and_action_failed(
-                    world,
-                    client_id,
-                    sm_ids::THERE_ARE_NOT_ENOUGH_NECESSARY_ITEMS_TO_USE_THE_SKILL,
-                    &[],
-                );
-                break 'cast_skill true;
-            }
-        }
-        if refused_in_sayune_zone(world, client_id, object_id)
-            || refused_on_air_ship(world, client_id, object_id, &skill)
-            || refused_for_fame_or_clan_reputation(world, client_id, object_id, &skill)
-            || refused_in_olympiad(world, client_id, object_id, target_oid, &skill)
-        {
-            break 'cast_skill true;
-        }
-        false
-    };
-    if refused_in_cast_skill {
-        helpers::send_action_failed(world, client_id);
-        crate::game_loop::combat::set_player_idle_intention(world, object_id);
+    if out_of_range {
+        // The fresh CAST intention replaces whatever walk-to-cast was in
+        // flight; the think walks, and its arrival runs `doCast`.
+        crate::game_loop::combat::stop_follow(world, object_id);
+        world.objects.add_components(
+            &object_id,
+            components::combat::Intent(crate::model::PlayerIntent::Cast {
+                skill_id: skill.id,
+                skill_level: skill.level,
+                skill_sub_level: skill.sub_level,
+                ctrl,
+                shift,
+                target_object_id: target_oid,
+            }),
+        );
+        // Start walking immediately — the first leg shouldn't wait a tick.
+        crate::game_loop::combat::player_cast_think(world, object_id);
         return;
     }
 
-    // Past every reject: this click is now the player's order — a walk-to-cast
-    // still in flight is superseded (Java: each accepted `useMagic` sets a
-    // fresh CAST intention; one `useMagic` rejects leaves the old intention
-    // running, while a `castSkill` refusal above went IDLE).
+    do_cast(world, client_id, object_id, skill, target_oid, ctrl, shift);
+}
+
+/// `Creature.doCast(skill, item, ctrlPressed, shiftPressed)` for a player in
+/// range of its cast target: `SkillCaster.castSkill` — the Olympiad
+/// countdown, `checkUseConditions`, the target handler again with no message
+/// (`getTarget(…, false)`), the monster-buff gate and the range test — and on
+/// a refusal `ActionFailed.get(castingType)` and `setIntention(ACTIVE)`: IDLE
+/// for a player, so an attack it interrupts, a follow and a walk all end.
+/// Nothing of `useMagic` runs here: the walk's arrival (`player_cast_think`)
+/// and the `nextAction CAST` re-entry reach it without it.
+///
+/// `target_oid` is the AI's cast target. `thinkCast` hands it over by
+/// selecting it for the call when the player's selection differs — but only
+/// when the selection is not empty, so a player who cleared the selection
+/// mid-walk casts at null, and a handler that wants a target refuses. J,
+/// fixed: the port casts at the cast target either way, as the swap means.
+pub(crate) fn do_cast(
+    world: &mut World,
+    client_id: u32,
+    object_id: i32,
+    skill: &crate::model::skill::Skill,
+    target_oid: i32,
+    ctrl: bool,
+    shift: bool,
+) {
+    let Some(target_oid) = cast_skill(world, client_id, object_id, skill, target_oid, ctrl, shift)
+    else {
+        helpers::send_action_failed(world, client_id);
+        crate::game_loop::combat::set_player_idle_intention(world, object_id);
+        return;
+    };
+    // Past every reject: this cast is now the player's order — a walk-to-cast
+    // still in flight is superseded.
     crate::game_loop::combat::stop_follow(world, object_id);
     if matches!(
         world
@@ -880,23 +781,7 @@ fn use_magic_inner(
             .objects
             .remove_component::<components::combat::Intent>(&object_id);
     }
-
-    if out_of_range {
-        world.objects.add_components(
-            &object_id,
-            components::combat::Intent(crate::model::PlayerIntent::Cast {
-                skill_id: magic_id,
-                ctrl,
-                shift,
-                target_object_id: target_oid,
-            }),
-        );
-        // Start walking immediately — the first leg shouldn't wait a tick.
-        crate::game_loop::combat::player_cast_think(world, object_id);
-        return;
-    }
-
-    start_casting(world, client_id, object_id, &skill, target_oid);
+    start_casting(world, client_id, object_id, skill, target_oid);
     // `SkillCaster._shiftPressed`, for the next-action at the cast's end.
     if let Some(cast) = world
         .objects
@@ -906,10 +791,188 @@ fn use_magic_inner(
     }
 }
 
+/// `SkillCaster.castSkill`'s refusals, in Java's order, each with only the
+/// packets Java's sends; `None` is the null caster `doCast` answers, `Some`
+/// the true aiming target the cast starts at.
+fn cast_skill(
+    world: &World,
+    client_id: u32,
+    object_id: i32,
+    skill: &crate::model::skill::Skill,
+    target_oid: i32,
+    ctrl: bool,
+    shift: bool,
+) -> Option<i32> {
+    use server_packets::sm_ids;
+
+    // "Prevent players from attacking before the Olympiad countdown ends" —
+    // the 7-argument `castSkill`, ahead of `checkUseConditions`; no packet.
+    if olympiad_held_back(world, object_id, target_oid, skill) {
+        return None;
+    }
+
+    // `checkUseConditions`' opening line: `isSkillDisabled(skill)` (a lock,
+    // a stun, a reuse) or `skill.isFlyType() && caster.isMovementDisabled()`
+    // — a rooted caster cannot rush. Bare ActionFailed, no message.
+    if super::reuse::is_skill_disabled(world, object_id, skill)
+        || (skill.fly.is_some()
+            && crate::game_loop::abnormal::is_movement_disabled(world, object_id))
+    {
+        helpers::send_action_failed(world, client_id);
+        return None;
+    }
+    // `ON_CREATURE_SKILL_USE`: `BlockSkill`'s listener terminates the cast.
+    if crate::game_loop::skills::effects::skill_use_blocked(world, object_id, skill) {
+        helpers::send_action_failed(world, client_id);
+        return None;
+    }
+    // "Check if creature is already casting."
+    if world
+        .objects
+        .has_component::<components::combat::Casting>(&object_id)
+    {
+        helpers::send_action_failed(world, client_id);
+        return None;
+    }
+    // MP/HP: `getMpConsume(skill) + getMpInitialConsume(skill)` — the consume
+    // is rate-scaled, the *initial* consume is not.
+    let scaled_mp_consume =
+        crate::game_loop::skills::effects::mp_consume_for(world, object_id, skill);
+    let v = world
+        .objects
+        .get_component::<components::stats::Vitals>(&object_id)?;
+    if v.cur_mp < (skill.mp_initial_consume + scaled_mp_consume) as f64 {
+        helpers::send_sm_and_action_failed(world, client_id, sm_ids::NOT_ENOUGH_MP, &[]);
+        return None;
+    }
+    if v.cur_hp <= skill.hp_consume as f64 {
+        helpers::send_sm_and_action_failed(world, client_id, sm_ids::NOT_ENOUGH_HP, &[]);
+        return None;
+    }
+    // "Skill mute checks": a magic skill is refused while silenced, a
+    // non-magic one while physically muted. Static skills (`magic_type ==
+    // 2`) bypass both, as in Java's `!skill.isStatic()` guard.
+    if skill.magic_type != 2 {
+        let muted = if skill.magic_type == 1 {
+            crate::game_loop::abnormal::is_muted(world, object_id)
+        } else {
+            crate::game_loop::abnormal::is_physical_muted(world, object_id)
+        };
+        if muted {
+            helpers::send_action_failed(world, client_id);
+            return None;
+        }
+    }
+    // The weapon gate: a non-GM holding a `useWeaponSkillsOnly` weapon casts
+    // only its NORMAL item skills. Java's `getSkills(NORMAL)` is null — no
+    // gate — only when the weapon has no `<skills>` at all; one with only
+    // typed skills refuses everything. The message alone.
+    let rhand = world
+        .objects
+        .get_component::<crate::model::inventory::Inventory>(&object_id)
+        .map(|inv| inv.paperdoll_item_id(crate::model::inventory::PaperdollSlot::RHand))
+        .unwrap_or(0);
+    if rhand != 0
+        && world.data.item_data.uses_weapon_skills_only(rhand)
+        && !world
+            .objects
+            .get_component::<Player>(&object_id)
+            .is_some_and(|p| p.is_gm(&world.data))
+        && let Some(weapon) = world.data.item_data.get(rhand)
+        && !(weapon.item_skills.is_empty() && weapon.typed_skills.is_empty())
+        && !weapon.item_skills.iter().any(|&(id, _)| id == skill.id)
+    {
+        helpers::send_sm_bare_to_client(
+            world,
+            client_id,
+            sm_ids::THAT_WEAPON_CANNOT_USE_ANY_OTHER_SKILL_EXCEPT_THE_WEAPON_S_SKILL,
+        );
+        return None;
+    }
+    // The reagent gate: the skill's `itemConsumeId × itemConsumeCount` must
+    // be in inventory — the message alone. (Java uses a different message for
+    // SUMMON-effect skills; that path is G29's.) The consume itself happens
+    // at cast start (`start_casting`).
+    if skill.item_consume_id > 0 && skill.item_consume_count > 0 {
+        let have = world
+            .objects
+            .get_component::<crate::model::inventory::Inventory>(&object_id)
+            .map(|inv| inv.count_of(skill.item_consume_id))
+            .unwrap_or(0);
+        if have < skill.item_consume_count as i64 {
+            helpers::send_sm_bare_to_client(
+                world,
+                client_id,
+                sm_ids::THERE_ARE_NOT_ENOUGH_NECESSARY_ITEMS_TO_USE_THE_SKILL,
+            );
+            return None;
+        }
+    }
+    // The player block: an observer is refused with no packet; then the
+    // Olympiad-blocked skill, the Sayune zone, the air ship, fame and clan
+    // reputation, each with its message alone. Its closing reuse check
+    // (`S1_IS_NOT_AVAILABLE…`) cannot fire: `isSkillDisabled` above has
+    // refused a skill on reuse already.
+    if is_observer(world, object_id)
+        || refused_blocked_in_olympiad(world, client_id, object_id, skill)
+        || refused_in_sayune_zone(world, client_id, object_id)
+        || refused_on_air_ship(world, client_id, object_id, skill)
+        || refused_for_fame_or_clan_reputation(world, client_id, object_id, skill)
+    {
+        return None;
+    }
+
+    // `skill.getTarget(caster, target, ctrl, shift, false)`: the handler
+    // again, silently — a target that died or left the world on the way.
+    let (Some(player), Some(caster_pos)) = (
+        world.objects.get_component::<Player>(&object_id),
+        maybe_position(world, object_id),
+    ) else {
+        return None;
+    };
+    let Ok(target_oid) = resolve_cast_target(
+        world,
+        player,
+        &caster_pos,
+        Some(target_oid),
+        skill,
+        ctrl,
+        shift,
+    ) else {
+        return None;
+    };
+    // "You should not heal/buff monsters without pressing the ctrl button."
+    if skill.effect_point > 0
+        && !ctrl
+        && crate::game_loop::npc::npc_template(world, target_oid).is_some_and(|t| t.is_monster())
+    {
+        helpers::send_sm_bare_to_client(world, client_id, sm_ids::INVALID_TARGET);
+        return None;
+    }
+    // `checkIfInRange(castRange, caster, target, false)`, no packet.
+    let out_of_range = skill.cast_range > 0
+        && target_oid != object_id
+        && !in_cast_range(
+            world,
+            object_id,
+            &caster_pos,
+            target_oid,
+            skill.cast_range,
+            false,
+        );
+    (!out_of_range).then_some(target_oid)
+}
+
+/// Java's `_observerMode`, which covers the Olympiad spectator too.
+fn is_observer(world: &World, object_id: i32) -> bool {
+    crate::game_loop::space::observation::is_observing(world, object_id)
+        || crate::game_loop::olympiad::is_observing(world, object_id)
+}
+
 /// `checkUseConditions`, right after the air ship gate: fame short of the
 /// skill's `famePointConsume` (Java answers with the clan reputation line), or
 /// no clan / a clan score short of its `clanRepConsume`. Both are paid at cast
-/// start.
+/// start. The message alone; the `ActionFailed` is `doCast`'s.
 fn refused_for_fame_or_clan_reputation(
     world: &World,
     client_id: u32,
@@ -938,47 +1001,47 @@ fn refused_for_fame_or_clan_reputation(
     let Some(sm) = refusal else {
         return false;
     };
-    helpers::send_sm_and_action_failed(world, client_id, sm, &[]);
+    helpers::send_sm_bare_to_client(world, client_id, sm);
     true
 }
 
-/// The two Olympiad gates of `SkillCaster`: `castSkill` starts nothing hostile
-/// before the battle does, except on the Olympiad Buffer, and
-/// `checkUseConditions` refuses a `blockedInOlympiad` skill throughout.
-fn refused_in_olympiad(
+/// `castSkill`'s Olympiad gate: nothing hostile starts before the battle
+/// does, except on the Olympiad Buffer. No packet of its own.
+fn olympiad_held_back(
     world: &World,
-    client_id: u32,
     object_id: i32,
     target: i32,
     skill: &crate::model::skill::Skill,
 ) -> bool {
-    if !crate::game_loop::olympiad::in_match(world, object_id) {
-        return false;
-    }
-    if skill.is_bad()
+    skill.is_bad()
+        && crate::game_loop::olympiad::in_match(world, object_id)
         && crate::game_loop::olympiad::matches::is_held_back(world, object_id)
         && crate::game_loop::npc::npc_id_of(world, target)
             != Some(crate::game_loop::olympiad::stadium::OLYMPIAD_BUFFER)
-    {
-        helpers::send_action_failed(world, client_id);
-        return true;
-    }
-    if skill.blocked_in_olympiad {
-        helpers::send_sm_and_action_failed(
-            world,
-            client_id,
-            server_packets::sm_ids::YOU_CANNOT_USE_THAT_SKILL_IN_A_OLYMPIAD_MATCH,
-            &[],
-        );
-        return true;
-    }
-    false
 }
 
-/// `checkUseConditions`' player block: no skill at all inside a Sayune zone
-/// (`isInsideZone(ZoneId.SAYUNE)`).
+/// `checkUseConditions`: a `blockedInOlympiad` skill is refused throughout a
+/// match, with the message alone.
+fn refused_blocked_in_olympiad(
+    world: &World,
+    client_id: u32,
+    object_id: i32,
+    skill: &crate::model::skill::Skill,
+) -> bool {
+    if !skill.blocked_in_olympiad || !crate::game_loop::olympiad::in_match(world, object_id) {
+        return false;
+    }
+    helpers::send_sm_bare_to_client(
+        world,
+        client_id,
+        server_packets::sm_ids::YOU_CANNOT_USE_THAT_SKILL_IN_A_OLYMPIAD_MATCH,
+    );
+    true
+}
+
 /// `SkillCaster.checkUseConditions`: "Check if not in AirShip", which lets
-/// Refuel Airship through.
+/// Refuel Airship through. The message alone; the `ActionFailed` is
+/// `doCast`'s.
 pub(crate) fn refused_on_air_ship(
     world: &World,
     client_id: u32,
@@ -994,24 +1057,27 @@ pub(crate) fn refused_on_air_ship(
     if refuels || !crate::game_loop::space::airships::in_air_ship(world, object_id) {
         return false;
     }
-    helpers::send_sm_and_action_failed(
+    helpers::send_to_client(
         world,
         client_id,
-        server_packets::sm_ids::S1_CANNOT_BE_USED_DUE_TO_UNSUITABLE_TERMS,
-        &[skill.name_param()],
+        server_packets::system_message_with(
+            server_packets::sm_ids::S1_CANNOT_BE_USED_DUE_TO_UNSUITABLE_TERMS,
+            &[skill.name_param()],
+        ),
     );
     true
 }
 
+/// `checkUseConditions`' player block: no skill at all inside a Sayune zone
+/// (`isInsideZone(ZoneId.SAYUNE)`), with the message alone.
 fn refused_in_sayune_zone(world: &World, client_id: u32, object_id: i32) -> bool {
     if !crate::game_loop::space::sayune::in_sayune_zone(world, object_id) {
         return false;
     }
-    helpers::send_sm_and_action_failed(
+    helpers::send_sm_bare_to_client(
         world,
         client_id,
         server_packets::sm_ids::YOU_CANNOT_USE_SKILLS_IN_THE_CORRESPONDING_REGION,
-        &[],
     );
     true
 }

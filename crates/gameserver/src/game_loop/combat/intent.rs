@@ -1583,13 +1583,16 @@ pub(crate) fn pawn_destination(
 }
 
 /// `PlayerAI.thinkCast` for the walk-to-cast leg: chase into the skill's cast
-/// range (`maybeMoveToPawn(target, getMagicalAttackRange(skill))`), then hand
-/// back to `cast_on_arrival` for a fully re-validated cast (LOS from the arrival
-/// spot, MP, reuse) at the target snapshotted in the intent — Java casts at
-/// the intention's cast target even if the player re-targeted mid-walk.
+/// range (`maybeMoveToPawn(target, getMagicalAttackRange(skill))`), then
+/// `doCast` — `castSkill`'s checks (MP, reuse, the target handler with no
+/// message, …) and nothing of `useMagic`'s. Java casts at the intention's
+/// cast target even if the player re-targeted mid-walk, with the skill
+/// `useMagic` handed the AI.
 pub(crate) fn player_cast_think(world: &mut World, object_id: i32) {
     let Some(components::combat::Intent(PlayerIntent::Cast {
         skill_id,
+        skill_level,
+        skill_sub_level,
         ctrl,
         shift,
         target_object_id,
@@ -1607,44 +1610,53 @@ pub(crate) fn player_cast_think(world: &mut World, object_id: i32) {
     {
         return;
     }
-    // `checkTargetLost`: only a lost target drops the intention —
-    // `setIntention(ACTIVE)`, IDLE for a player, so the walk stops too. A dead
-    // one is walked to, and the arrival's `doCast` refuses it (a target
-    // handler that wants the living) or casts (a resurrection). Java keeps
-    // the object and walks to where it was; one that has left the world here
-    // has no position left to walk to, so it is dropped at once.
-    if maybe_position(world, target_object_id).is_none() {
-        set_player_idle_intention(world, object_id);
-        return;
-    }
-    let skill = world
-        .objects
-        .get_component::<components::skills::SkillBook>(&object_id)
-        .and_then(|book| book.0.get(&skill_id))
-        .and_then(|&level| world.data.skill_data.get(skill_id, level))
-        .map(|s| (s.cast_range, s.is_bad() && s.affect_range > 0));
-    let Some((cast_range, negative_area)) = skill else {
+    let Some(skill) = world
+        .data
+        .skill_data
+        .get_enchanted(skill_id, skill_level, skill_sub_level)
+        .or_else(|| world.data.skill_data.get(skill_id, skill_level))
+        .cloned()
+    else {
         world
             .objects
             .remove_component::<components::combat::Intent>(&object_id);
         return;
     };
+    // `checkTargetLost`: only a lost (null) cast target drops the intention,
+    // and the AI's never is — a dead one is walked to, and the arrival's
+    // `doCast` refuses it (a target handler that wants the living) or casts
+    // (a resurrection).
+    //
     // `checkTargetLost`'s geodata leg, for a skill with a negative effect and
     // an affect range: a moving player that can no longer walk to the target
     // (`canMoveToTarget`), or a standing one that cannot see it
     // (`canSeeTarget`), goes IDLE. J, fixed: Java reads the AI's `_skill`,
     // which the interact and pick-up thinks also run with the last cast's
     // skill still set; the port applies the leg to the cast it belongs to.
-    if negative_area && !cast_target_reachable(world, object_id, target_object_id) {
+    if skill.is_bad()
+        && skill.affect_range > 0
+        && !cast_target_reachable(world, object_id, target_object_id)
+    {
         set_player_idle_intention(world, object_id);
         return;
     }
     // `maybeMoveToPawn(target, getMagicalAttackRange(skill))` — the same helper
     // `thinkAttack` uses, with the skill's cast range in place of the weapon's
     // attack range. Its reach (`castRange` + both collision radii, 2D) is the
-    // one `in_cast_range` applies, so arriving here means the cast's own gate
-    // in `use_magic_on` will pass too.
-    if maybe_move_to_pawn_oid(world, object_id, target_object_id, cast_range) {
+    // one `in_cast_range` applies, so arriving here means `castSkill`'s range
+    // test passes too.
+    //
+    // A cast target that has left the world: Java keeps the object, its last
+    // coordinates with it, so the walk goes on to where it was and `doCast`
+    // then refuses it. The port has no position left to aim at, but the leg
+    // in flight was aimed there by the last think: it is walked out, and the
+    // arrival's `doCast` fails the same way (`ActionFailed`, IDLE).
+    let walking = if maybe_position(world, target_object_id).is_some() {
+        maybe_move_to_pawn_oid(world, object_id, target_object_id, skill.cast_range)
+    } else {
+        position::is_moving(world, object_id)
+    };
+    if walking {
         return;
     }
     // Arrived: consume the intention, stop the chase leg (`clientStopMoving`
@@ -1656,14 +1668,14 @@ pub(crate) fn player_cast_think(world: &mut World, object_id: i32) {
     let Some(client_id) = helpers::client_for_player(world, object_id) else {
         return;
     };
-    crate::game_loop::skills::cast::cast_on_arrival(
+    crate::game_loop::skills::cast::do_cast(
         world,
         client_id,
         object_id,
-        skill_id,
+        &skill,
+        target_object_id,
         ctrl,
         shift,
-        target_object_id,
     );
 }
 

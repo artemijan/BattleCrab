@@ -30,7 +30,7 @@ pub(crate) use lifecycle::{
     handle_skill_launch,
 };
 pub(crate) use request::{
-    cast_on_arrival, handle_request_magic_skill_use, handle_request_magic_skill_use_ground,
+    do_cast, handle_request_magic_skill_use, handle_request_magic_skill_use_ground,
     karma_forbids_teleport, op_exist_npc_around, refused_on_air_ship, skill_world_position,
     use_magic, use_magic_on,
 };

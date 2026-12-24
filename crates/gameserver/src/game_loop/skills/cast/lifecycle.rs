@@ -654,17 +654,28 @@ fn resume_action_after_cast(
         // skill again, on the same target, with neither ctrl nor shift — the
         // Feoh's Elemental Spike and the Tyrr's Hydro Attack repeat until the
         // target dies, the reuse or the MP runs out, or the player does
-        // something else.
+        // something else. No `useMagic`: the intention goes straight to the
+        // think, which walks or runs `doCast`, so a refusal there is
+        // `castSkill`'s (bare `ActionFailed` for the reuse, then IDLE). The
+        // skill is the cast's own instance (`_skill`) — a stance variant and
+        // an enchant included.
         NextAction::Cast => {
-            if let Some(client_id) = helpers::client_for_player(world, caster_oid) {
-                super::request::use_magic_on(
-                    world,
-                    client_id,
-                    caster_oid,
-                    skill_id,
-                    false,
-                    false,
-                    Some(target_oid),
+            let sub_level = world
+                .objects
+                .get_component::<crate::model::components::skills::SkillEnchants>(&caster_oid)
+                .and_then(|e| e.0.get(&skill_id).copied())
+                .unwrap_or(0);
+            let skill = world
+                .data
+                .skill_data
+                .get_enchanted(skill_id, skill_level, sub_level)
+                .or_else(|| world.data.skill_data.get(skill_id, skill_level))
+                .cloned();
+            if let (Some(client_id), Some(skill)) =
+                (helpers::client_for_player(world, caster_oid), skill)
+            {
+                super::request::set_cast_intention(
+                    world, client_id, caster_oid, &skill, target_oid, false, false,
                 );
             }
         }

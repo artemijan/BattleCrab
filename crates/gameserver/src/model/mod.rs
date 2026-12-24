@@ -144,8 +144,13 @@ pub enum PlayerIntent {
     Attack {
         target_object_id: i32,
     },
+    /// The skill is the AI's `_skill` as `useMagic` handed it over: the used
+    /// skill (a stance's attached variant, an enchant's sub-level), not the
+    /// clicked id, so the think and its `doCast` cast that same instance.
     Cast {
         skill_id: i32,
+        skill_level: i32,
+        skill_sub_level: i32,
         ctrl: bool,
         shift: bool,
         target_object_id: i32,

@@ -1,0 +1,41 @@
+# Parity audit 2026-12-24, round 38 backlog: useMagic/doCast split
+
+Java reference: L2J_Mobius `368d1d560b0`, `L2J_Mobius_05.0_Salvation` (read with `git show`).
+
+Java files: `model/actor/Player.java` (`useMagic`), `ai/PlayableAI.java` (`onIntentionCast`), `ai/CreatureAI.java` (`onIntentionCast`, `changeIntentionToCast`, `checkTargetLost`, `onActionForgetObject`), `ai/PlayerAI.java` (`thinkCast`), `model/actor/Creature.java` (`doCast`, `isSkillDisabled`), `model/skill/SkillCaster.java` (`castSkill` both overloads, `checkUseConditions`, `stopCasting`'s next-action block), `handlers/skill/targets/Target.java`.
+
+Port files (under `crates/gameserver/src/`): `game_loop/skills/cast/request.rs` (`use_magic_inner`/`cast_on_arrival` replaced by `use_magic_on` = `useMagic`, new `set_cast_intention` = `setIntention(CAST)`, new `do_cast` + `cast_skill` = `doCast`/`castSkill`; `refused_in_olympiad` split into `olympiad_held_back` and `refused_blocked_in_olympiad`; the `checkUseConditions` helpers send their message alone), `game_loop/combat/intent.rs` (`player_cast_think`), `game_loop/skills/cast/lifecycle.rs` (`nextAction CAST` re-entry), `game_loop/skills/cast/mod.rs` (exports), `model/mod.rs` (`PlayerIntent::Cast` carries the skill level and sub-level), `game_loop/items/etc_item.rs` (one `ActionFailed` after `refused_on_air_ship`).
+
+Tests: `game_loop/tests/round38_backlog_tail_tests.rs`. Built with clippy; the tests were not run (the main agent runs the suite after the merge).
+
+Legend: **F** fixed, **C** compared and matches, **Left:** not done, with the reason. V/M/J are the backlog's severities.
+
+## Entries
+
+The backlog line (**M**, round37-backlog-tail §Left) holds three items; one entry each.
+
+1. Cast arrival re-runs `useMagic`'s own checks with their messages (only the target handler is silent).
+   **F.** Java's seam: `Player.useMagic` (player state, reuse with its remaining-time message, sitting, toggle branch, fake death, `getTarget(…, true)`, `checkCondition`, the queue) ends in `setIntention(CAST)`; `PlayableAI.onIntentionCast` (protection blessing, cursed weapon) → `changeIntentionToCast` → `thinkCast` (`checkTargetLost`, `maybeMoveToPawn`) → `Creature.doCast` → `castSkill`: the Olympiad countdown (no packet), `checkUseConditions`, `getTarget(…, false)`, "heal/buff monsters without ctrl" (`INVALID_TARGET`), `checkIfInRange` (no packet); a null caster answers `ActionFailed` and `setIntention(ACTIVE)` (IDLE).
+   Port: `use_magic_on` is now `useMagic` only and ends in `set_cast_intention`, which runs the protection pair (moved here from before target resolution, and now on the resolved target as Java's `onIntentionCast` sees it), the `changeIntention` side effects, the range gate and the in-range geodata leg, and then walks (intent) or calls `do_cast`. `do_cast` runs `cast_skill` and on `None` sends `ActionFailed` and goes IDLE. The walk's arrival (`player_cast_think`) calls `do_cast` directly, so it no longer re-runs reuse, conditions, sitting, muted-as-`useMagic`, etc.
+   Moved with the split, to Java's order and packets:
+   - The mute checks were in the `useMagic` half; Java has them only in `checkUseConditions` (after HP). Moved.
+   - `checkUseConditions` order is Java's now: `isSkillDisabled`/fly-rooted, `ON_CREATURE_SKILL_USE`, already casting, MP, HP, mute, weapon, reagents, observer (no packet), Olympiad-blocked, Sayune, air ship, fame, clan reputation. `isSkillDisabled` (a lock, a stun, a reuse) and "already casting" were missing from the cast half; they are what the arrival and the next-action re-entry meet.
+   - The weapon, reagent, Olympiad-blocked, Sayune, air ship, fame and clan-reputation refusals send their message alone (Java's `checkUseConditions`); the `ActionFailed` after them is `doCast`'s. The port sent an extra `ActionFailed` for the last six. The Olympiad countdown is silent in `castSkill`; the port sent an extra `ActionFailed` there too. The toggle branch (which still stops short of `doCast`, see Left) sends the trailing `ActionFailed` itself, so its packets are unchanged; `etc_item`'s item-skill path does the same after `refused_on_air_ship`.
+   - The re-resolution of the target (`getTarget(…, false)`) and the cast range test run in `cast_skill`, and the cast starts at the target they return, as Java's `SkillCaster` does.
+   - The "You should not heal/buff monsters without pressing the ctrl button" gate (`INVALID_TARGET`) was missing from the player cast (only the admin cast had it); added in `cast_skill`.
+   - `thinkCast` lends the cast target to `doCast` by selecting it only when the selection is not empty, so a player who cleared the selection mid-walk would cast at null. J, fixed: the port casts at the cast target either way (comment on `do_cast`).
+   - `PlayerIntent::Cast` now carries the used skill's level and sub-level (the AI's `_skill`): the arrival casts the instance `useMagic` chose (a stance variant chosen at the click, an enchant), and the think no longer needs the skill in the skill book. It used to re-resolve the clicked id against the stance at arrival.
+   Tests `the_cast_arrival_refuses_a_reuse_without_use_magic_s_message`.
+
+2. The NextAction CAST re-entry has the same shape.
+   **F.** `stopCasting`'s next-action block calls `setIntention(CAST, _skill, target, _item, false, false)` — no `useMagic`. `resume_action_after_cast` now calls `set_cast_intention` with the cast's own skill (its level, the player's enchant sub-level). Before, it went through `use_magic_on` with the cast's id: a stance variant (Elemental Spike's are `nextAction CAST` and not learned) failed `known_skill_level` with an `ActionFailed`, and a refused condition, reuse, sitting etc. answered with `useMagic`'s messages. Tests `a_next_action_cast_recasts_without_use_magic`, `a_next_action_cast_out_of_range_walks_then_casts`.
+
+3. A cast target that left the world mid-walk is dropped at once (Java walks to the old spot first; both end IDLE).
+   **F.** `onActionForgetObject` only ends the intention when the object is the AI's `_target` (not its cast target), so the CAST intention survives; `thinkCast`'s `checkTargetLost` sees a non-null object; `maybeMoveToPawn` aims at its retained coordinates; on arrival `castSkill`'s `getTarget(…, false)` refuses it, so `doCast` sends `ActionFailed` and goes IDLE. The port keeps no position for a despawned entity, but needs none: the leg in flight was aimed there by the previous think. `player_cast_think` now, for a target with no position, lets a running walk (`Movement` or a pending path search) go on and, once it is over, runs `do_cast`, which fails the same way. A decayed NPC kept outside the world (`withdraw_npc`) still has its position and is walked to exactly as before. No new state. Difference left: a Java think on the way (an `ARRIVED_REVALIDATE`, a leg ending short of range) re-aims at the retained coordinates and walks on; the port ends at the last leg's end (see Left). Test `a_cast_target_gone_mid_walk_is_walked_to_then_fails`.
+
+## Left
+
+- The toggle branch of `useMagic` still triggers the toggle inside `use_magic_on` instead of going through `setIntention(CAST)` → `doCast`: a toggle skips `castSkill`'s MP/HP/mute/weapon/reagent/fame checks (some toggles carry `mpInitialConsume`), and `useMagic`'s queue (Java queues a toggle clicked mid-swing or mid-cast; the port switches it on at once). Found while splitting; not in this round's line.
+- A cast target that left the world, when the last leg ends short of the cast range of its last position (a clamped route, a target that moved after the last re-aim): Java re-aims at the retained coordinates and walks on before `doCast` fails; the port runs `doCast` at the end of the leg in flight (same packets, same IDLE, the caster stops earlier). Closing it needs the target's last coordinates kept in the intention, which the port does not hold for a despawned entity.
+- The `nextAction CAST` re-entry takes the enchant sub-level from the player's current enchant of that id, not from the finished cast's `skill_sub_level` (the test hook `resume_action_after_cast_for_test` has no sub-level parameter); they differ only if the enchant changed during the cast.
+- `checkUseConditions`' event leg (`isOnEvent` + teleport skill) is not ported; the port has no `isOnEvent` state on this path.
