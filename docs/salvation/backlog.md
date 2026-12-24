@@ -249,6 +249,13 @@ need an audit first. V items come first in each group.
 - [ ] **M** Toyron reads the instance the player stands in (Java `getPlayerInstance(player, true)`); castle/fortress dungeons ask the script's conditions before the template's (refusal page only) — round18-class-skill-npcs §2.2; round18-castle-fort-scripts §7.2
 - [ ] **M** GainakSiege: no `NO_SUMMON_FRIEND` on the battlefield while active (Java FIXME) — round18-missing-scripts §2.5
 - [ ] **M** Venom: the gatekeeper Massymore is not deleted at boot when Venom is dead (J: fix, don't keep) — round19-late-areas §2.4
+- [ ] **M** Lair of Antharas guards/mages are not turned back to their spawn heading at home (`Npc` keeps no spawn heading); Theorn's first call comes on the folk table's period, not 3 s after spawn — round20-dragon-valley-small-areas §1.3, §5.5
+- [ ] **M** Balthus companions Kayleen, Elias, Ultrian, Narita fold Java's attack-then-cast opening into one clock; Stig does not fight back the gem dragons in status 1 — round20-balthus-knights §2.6, §2.8
+- [ ] **M** Ceremony of Chaos: servitors are not hidden in the waiting room, no "0 sec" line; TvT: a stopped event's phase timers can reach a restarted one — round20-events-ceremony-of-chaos §Left
+- [ ] **M** PrisonGuards `CHECK_HOME` reads the attack intention, not the attack stance (a guard can go home up to 15 s sooner); a ferry waiting off a busy harbor stays "under way" (Java: stopped) — round20-monsters-servitors-vehicles §Left
+- [ ] **M** DayNightSpawns: a respawn pending at a phase's end that falls due in the next matching phase stacks on that phase's fresh spawns (Java's `despawnAll` cancels it); `npc_stay_put`/`npc_set_random_walking` assume random animation on when no `SpawnActivity` yet — round20-monsters-servitors-vehicles §Left
+- [ ] **M** Not compared line by line: the airship helm, `MoveToLocationAirShip`, `AirshipAction`, fuel packets — round20-monsters-servitors-vehicles §Left
+- [ ] **M** Apherus: a summon can walk into the shut prison (zone hook hears players only); Eilhalder's `isInCombat` read as a non-empty hate list; Rooney's teleport forgets only those outside his new 3×3 regions — round20-small-area-scripts §Left
 - [ ] **M** Seed of Annihilation: the ways teleport only players (Java: any creature); Q454's soldier is matched by whom he follows, not his target — round19-late-areas §3.4
 - [ ] **M** Handy's Block Checker: with the event disabled the managers answer nothing instead of their default window — round19-late-areas §6.1
 - [ ] **M** Chambers of Delusion: the chests' call reaches the whole instance, not 2000; Ashen Shadow's town-exit teleport is a second late and skips the dead (shared `send_back`) — round19-caverns-chambers §7.3, §8.3
@@ -312,6 +319,8 @@ need an audit first. V items come first in each group.
 - [ ] **M** `//cast` applies effects without `doCast` or target-type resolution; `//setskill` persists (Java session-only) — round19-admin-stats-items-skills §Left
 - [ ] **M** `//res` on dead pets, `//add_level` on pets, `//setundying`/`//setinvis` on NPCs; `//ave_abnormal` radius form reaches players only — round19-admin-stats-items-skills §Left
 - [ ] **M** `//gmspeed` scales the final speed, not the base value; `//delete_item` lookup — round19-admin-stats-items-skills §Left
+- [ ] **M** Runtime admin spawns don't respawn (`respawn`/`permanent` ignored); `//spawn_misc` not ported; `//zone_check` leaves out spawn territories and shows the town point for castle/hall/flag lines — round20-admin-world §Left
+- [ ] **M** `//instancezone_clear` for an offline name prints `null`; `$boid`/`$tboid` are 0 (a player's boat not tracked) — round20-admin-world §Left
 
 ## Data/datapack
 

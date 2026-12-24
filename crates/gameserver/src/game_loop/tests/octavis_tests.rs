@@ -172,6 +172,9 @@ fn storm(world: &mut World, id: i32, arena: &Arena) -> i32 {
 #[test]
 fn the_common_arena_and_q10351() {
     let (mut world, mut rx, _) = raid();
+    // Octavis's skill picks are rolls; unseeded, a run under load once drew
+    // no 14030/14031 in the last phase's ten minutes.
+    *world.rng.borrow_mut() = rand::SeedableRng::seed_from_u64(7);
     let lydia = npc_here(&mut world, LYDIA);
     assert!(page(&mut world, &mut rx, lydia, Q10351).contains("Decaying Darkness"));
     complete(&mut world, Q10318);
@@ -219,6 +222,9 @@ fn the_common_arena_and_q10351() {
 #[test]
 fn the_extreme_arena_and_q10354_twice() {
     let (mut world, mut rx, _) = raid();
+    // Octavis's skill picks are rolls; unseeded, a run under load once drew
+    // no 14030/14031 in the last phase's ten minutes.
+    *world.rng.borrow_mut() = rand::SeedableRng::seed_from_u64(7);
     let lydia = npc_here(&mut world, LYDIA);
     complete(&mut world, Q10351);
     talk(&mut world, lydia, Q10354);

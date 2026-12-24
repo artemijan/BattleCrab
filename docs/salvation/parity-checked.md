@@ -422,3 +422,21 @@ ported), and the "Not covered" / "Not reached" lists of each audit. A full
 coverage census of the Java tree is being written to `docs/salvation/coverage/`.
 
 Everything the audits left open is collected in [`backlog.md`](backlog.md), to be done right after the parity rounds.
+
+## Round 20 (2026-12-24)
+
+Audits: `parity-audit-2026-12-24-round20-dragon-valley-small-areas`,
+`-balthus-knights`, `-events-ceremony-of-chaos`, `-small-area-scripts`,
+`-talking-island-folk`, `-monsters-servitors-vehicles`, `-admin-world`.
+
+| What | Result |
+|---|---|
+| Dragon Valley and small areas (scripts batch 11) | audited 39 rows; fixed: called dead and risen knights attack the killer, summon animations, Theorn's light/darkness roll direction and lines, Mithril crystal off its spots, Lykus, the Servant's Ghost |
+| Balthus Knights (scripts batch 12) | Antharas' Nest knights now hold back the young dragons (J, fixed: Java's Folk cast kills the task); Tariah, Stig/Herphah spell weights, companions start at 3 s, Elena's own heal timer, Q10555/Q10553 gates |
+| Seasonal events, Ceremony of Chaos, TvT (scripts batch 13) | fixed: TvT level 85, 1,000,000 Adena, Salvation's buff set, forfeit, parties, late sign-ups (J, fixed); Ceremony fight on the arena's time; event drops to the last attacker; event dates through the pinnable clock |
+| Small area scripts with their own file (scripts batch 14) | fixed: ToI vortex stones 4401–4403 at 10,000; Eilhalder only at night; Rooney and Cruma Tower ported (Q617/Q901 playable); frightened orcs keyed per orc; baby pets cast through the cast intention; Plains of Dion helper call in 3D and in-instance |
+| Talking Island folk (scripts batch 15) | all 50 units, 130 NpcString ids matched; fixed: El speaks (was unported), tavern employees not talkable and heard by all who see them, companions follow from spawn |
+| Monster behaviours, servitors, spawns, vehicles (scripts batch 16) | fixed: FleeMonsters' Salvation list, Scarecrow and Gordon ported, ferries wait off a busy harbor with the delayed line and ship sounds, Gludio–Gracia airship at its points' speed; PolymorphingAngel (Interlude-only) removed |
+| Admin: world (admin A3) | Java's spawn, delete, recall, teleport, door, geo, zone, instance and PForge commands and lines; `//circlespawn`, `//delete_group`, `//multisell`; offline `//recall` moves the character in the DB; four Java bugs fixed; port-only `//zones` removed |
+| Merge | one test fixture (the off-spot Mithril crystal answers no first page) |
+| CI on main | two schedule-dependent tests fixed at the cause: the quest robot's world is seeded (Q10844's 50 % box), Krateis' Cube reads `World::now_millis` (a run at 05:26:50 UTC shut the window) |
