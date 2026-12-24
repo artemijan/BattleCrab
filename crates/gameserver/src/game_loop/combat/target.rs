@@ -463,10 +463,15 @@ pub(crate) fn handle_action(world: &mut World, client_id: u32, body: &[u8]) {
                 server_packets::sm_ids::YOU_DO_NOT_HAVE_THE_AUTHORITY_TO_CANCEL_MERCENARY_POSITIONING,
                 &[],
             );
+            // `player.setTarget(item)`: Java sends nothing for a non-creature
+            // target, but the old target is let go (its status listener
+            // removed) and nothing a creature target serves is left. The
+            // port's target holds creatures only, so the reference is
+            // cleared silently — the same state for everything that reads it.
+            // A re-click's `ValidateLocation(item)` is all that is lost.
+            set_ref(world, object_id, None);
             // `player.getAI().setIntention(IDLE)`: the intention is dropped
-            // and a walk stops (`clientStopMoving`). Java's `setTarget(item)`
-            // before it is not modelled: the port's target is creature-only,
-            // and Java sends nothing for a non-creature target.
+            // and a walk stops (`clientStopMoving`).
             world
                 .objects
                 .remove_component::<components::combat::Intent>(&object_id);

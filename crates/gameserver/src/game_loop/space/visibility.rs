@@ -966,6 +966,7 @@ pub(crate) fn movement_tick(world: &mut World) {
     }
     for id in outcome.moved_npcs {
         update_npc_region(world, id);
+        crate::game_loop::space::zones::revalidate_npc_script_zones(world, id);
     }
     // `CreatureAI.onEvtArrived`: "if the Intention was AI_INTENTION_MOVE_TO,
     // set the Intention to AI_INTENTION_ACTIVE" — a mob that finishes its flee

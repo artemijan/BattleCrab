@@ -115,7 +115,14 @@ fn blows(ctx: &mut QuestCtx, world: i32, group: &[(i32, i32)], others: &[(i32, i
         return;
     }
     for &(id, skill) in group {
-        if let Some(caster) = ctx.instance_npc(world, id) {
+        // `!caster.isCastingNow(isAnyNormalType)`: one already casting is
+        // passed over, before the target roll.
+        if let Some(caster) = ctx.instance_npc(world, id)
+            && !ctx
+                .world
+                .objects
+                .has_component::<crate::model::components::combat::Casting>(&caster)
+        {
             let target = targets[ctx.roll(targets.len() as i32) as usize];
             ctx.npc_do_cast(caster, target, (skill, 1));
         }

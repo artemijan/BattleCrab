@@ -1583,6 +1583,9 @@ pub(crate) fn relocate_npc(world: &mut World, npc_oid: i32, x: i32, y: i32, z: i
         }
     }
     introduce_npc(world, npc_oid);
+    // `onTeleported` → `revalidateZone(true)`, for the zones whose scripts
+    // hear NPCs.
+    crate::game_loop::space::zones::revalidate_npc_script_zones(world, npc_oid);
     // `Monster.onTeleported` → `MinionList.onMasterTeleported`: every live
     // minion that can move is teleported to a spot around its leader.
     if monster {

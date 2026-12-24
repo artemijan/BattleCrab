@@ -135,15 +135,18 @@ fn deton_follows(ctx: &mut QuestCtx, world: i32, player: i32) {
     }
 }
 
-/// Deton goes after the leader, or a game master.
-fn deton_finds_the_leader(ctx: &mut QuestCtx, world: i32) {
-    for player in ctx.instance_players(world) {
+/// Deton goes after a party leader, or a game master, within 1000 of
+/// `around` (`forEachVisibleObjectInRange`); with several, the last he is
+/// sent after is the one he follows, as in Java.
+fn deton_finds_the_leader(ctx: &mut QuestCtx, world: i32, around: i32) {
+    let asked = ctx.player;
+    for player in ctx.visible_players(around, 1000) {
         ctx.retarget(player);
         if leads(ctx) {
             deton_follows(ctx, world, player);
-            return;
         }
     }
+    ctx.retarget(asked);
 }
 
 fn leads(ctx: &QuestCtx) -> bool {
@@ -233,6 +236,12 @@ fn hunt(ctx: &mut QuestCtx, world: i32) {
         if ctx.in_range_of_npc(player, 1500, true)
             && !crate::game_loop::helpers::is_dead(ctx.world, player)
         {
+            // `addMoveToDesire` to a spot within 40 of the player, then the
+            // attack desire.
+            if let Some((x, y, z, _)) = ctx.npc_location(player) {
+                let (dx, dy) = (ctx.roll(81) - 40, ctx.roll(81) - 40);
+                ctx.npc_move_to(hunter, (x + dx, y + dy, z));
+            }
             ctx.npc_attack_player_desire(hunter, player);
         }
     }
@@ -348,7 +357,9 @@ fn on_story_timer(ctx: &mut QuestCtx, world: i32, timer: &str) {
     match timer {
         "check_status" => {
             deton_says(ctx, world, WELCOME);
-            deton_finds_the_leader(ctx, world);
+            if let Some(deton) = ctx.instance_npc(world, DETON) {
+                deton_finds_the_leader(ctx, world, deton);
+            }
             arm(ctx, "msg_1", 7000, world);
         }
         "spawn_stacato" => {
@@ -584,7 +595,7 @@ impl QuestScript for StoryOfTauti {
                 ctx.cancel_timer(&format!("end_instance {world}"), 0, 0);
                 ui_event(ctx, world, true, 0);
                 ctx.set_instance_status(world, 4);
-                deton_finds_the_leader(ctx, world);
+                deton_finds_the_leader(ctx, world, ctx.npc);
                 deton_says(ctx, world, STAKATOS_GONE);
                 arm(ctx, "msg_7", 7000, world);
             }

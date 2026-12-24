@@ -215,24 +215,30 @@ impl QuestScript for SeedOfAnnihilation {
         wait_for_monday(ctx.world, now);
     }
 
-    fn on_enter_zone(&self, ctx: &mut QuestCtx, _creature: i32, zone_id: i32) {
+    fn zone_hears_npcs(&self) -> bool {
+        true
+    }
+
+    /// `onEnterZone`: any creature on a way goes to its end, the injured
+    /// soldiers following it with it.
+    fn on_enter_zone(&self, ctx: &mut QuestCtx, creature: i32, zone_id: i32) {
         let Some(&(_, to)) = WAYS.iter().find(|w| w.0 == zone_id) else {
             return;
         };
-        if ctx.player == 0 {
-            return;
-        }
-        let player = ctx.player;
-        for soldier in ctx.visible_npcs(player, Some(500)) {
+        for soldier in ctx.visible_npcs(creature, Some(500)) {
             let follows = ctx.world.objects.get_component::<NpcFollow>(&soldier);
-            if follows.is_some_and(|f| f.target_object_id == player)
+            if follows.is_some_and(|f| f.target_object_id == creature)
                 && ctx.world.npcs_with_id(INJURED_SOLDIER).contains(&soldier)
             {
                 ctx.npc_teleport(soldier, to);
-                ctx.npc_start_follow(soldier, player);
+                ctx.npc_start_follow(soldier, creature);
             }
         }
-        ctx.teleport_to(to.0, to.1, to.2);
+        if ctx.player != 0 {
+            ctx.teleport_to(to.0, to.1, to.2);
+        } else {
+            ctx.npc_teleport(creature, to);
+        }
     }
 }
 

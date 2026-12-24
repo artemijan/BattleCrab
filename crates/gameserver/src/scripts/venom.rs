@@ -130,6 +130,7 @@ pub(crate) fn on_siege_finish(world: &mut World, castle_id: i32) {
         return;
     }
     global_vars::set(world, STATUS, ALIVE);
+    restore_keepers(world);
     // `changeLocation(PRISON)`: the living one goes back as he is, wounds and
     // all; a fallen one comes back (F257).
     let Some(venom) = venom(world) else {
@@ -144,6 +145,29 @@ pub(crate) fn on_siege_finish(world: &mut World, castle_id: i32) {
     lock_teleports(world, venom, true);
     for task in ["tower_check", "raid_check"] {
         world.script_timers.cancel_of_npc(NAME, task, venom);
+    }
+}
+
+/// The gatekeeper's spawn lines, placed again when none of him stands: his
+/// deletion while Venom was dead stopped their respawn.
+fn restore_keepers(world: &mut World) {
+    if !world.npcs_with_id(GATEKEEPER).is_empty() {
+        return;
+    }
+    let mut lines = Vec::new();
+    for (s, spawn) in world.data.spawn_data.spawns.iter().enumerate() {
+        for (g, group) in spawn.groups.iter().enumerate() {
+            for (n, def) in group.npcs.iter().enumerate() {
+                if def.npc_id == GATEKEEPER {
+                    lines.push((s, g, n));
+                }
+            }
+        }
+    }
+    for (s, g, n) in lines {
+        if let Some(oid) = crate::game_loop::npc::spawn_one(world, s, g, n) {
+            introduce_npc(world, oid);
+        }
     }
 }
 
@@ -243,9 +267,11 @@ impl QuestScript for Venom {
     }
 
     fn on_spawn(&self, ctx: &mut QuestCtx) {
-        // `onSpawn`'s tail: with Venom dead the gatekeeper is deleted. His
-        // spawn line (60 s) brings him back, to be deleted again, until a
-        // siege's end has Venom alive. On the next tick: the spawn is still
+        // `onSpawn`'s tail: with Venom dead the gatekeeper is deleted. J,
+        // fixed: Java's `deleteMe` leaves his spawn line running, so he comes
+        // back every 60 s to be deleted again; here the deletion stops the
+        // respawn and a siege's end, which has Venom alive, brings him back
+        // (`restore_keepers`). On the next tick: the spawn is still
         // registering him while the hook runs.
         if ctx.npc_id == GATEKEEPER {
             if global_vars::get_i64(ctx.world, STATUS, ALIVE) == DEAD {
@@ -264,7 +290,13 @@ impl QuestScript for Venom {
             return;
         }
         match event {
-            KEEPER_GONE => ctx.delete_npc_of(npc),
+            KEEPER_GONE => {
+                // `stopRespawn` before the delete (J, fixed: see `on_spawn`).
+                if let Some(n) = ctx.world.objects.get_component_mut::<Npc>(&npc) {
+                    n.respawn_secs = 0;
+                }
+                ctx.delete_npc_of(npc);
+            }
             "tower_check" => {
                 let towers = ctx.world.sieges.get(&RUNE);
                 if towers.is_none_or(|s| s.control_tower_count > 1) {

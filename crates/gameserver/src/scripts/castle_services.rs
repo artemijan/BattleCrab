@@ -26,7 +26,6 @@
 use crate::game_loop::quests::{QuestCtx, QuestScript};
 use crate::model::Player;
 use crate::model::clan::{CS_MANOR_ADMIN, CS_MERCENARIES, CS_OPEN_DOOR};
-use crate::model::siege::SiegeClanType;
 
 // ---------------------------------------------------------------------------
 // Shared rights helpers (Java's per-script `hasRights`/`isOwningClan`/`isOwner`)
@@ -97,20 +96,12 @@ fn towers_down(ctx: &QuestCtx) -> bool {
 /// `player.getSiegeState() == 2` — a defender: the flag Java stamps on the
 /// owner clan and the approved defender clans while their siege runs.
 fn is_defender(ctx: &QuestCtx) -> bool {
-    let clan_id = ctx.player_clan_id();
-    if clan_id == 0 {
-        return false;
-    }
-    let Some(id) = castle_id(ctx) else {
-        return false;
-    };
-    ctx.world.sieges.get(&id).is_some_and(|s| {
-        s.in_progress
-            && s.clans.iter().any(|c| {
-                c.clan_id == clan_id
-                    && matches!(c.kind, SiegeClanType::Owner | SiegeClanType::Defender)
-            })
-    })
+    // The player's own flag, as Java reads it (not the siege's clan list): a
+    // member who joined mid-siege carries no state until the next sweep/login.
+    ctx.world
+        .objects
+        .get_component::<crate::model::Player>(&ctx.player)
+        .is_some_and(|p| p.siege_state == 2)
 }
 
 /// An NPC-template `<parameters><param>` int (Java `npc.getParameters()

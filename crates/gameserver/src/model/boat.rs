@@ -134,8 +134,12 @@ pub struct Boat {
     /// Current facing (updated toward each waypoint).
     pub heading: i32,
     /// Whether the boat is under way (Java `Vehicle.isMoving`). Boarding is
-    /// only allowed while `false` (anchored at a dock).
+    /// only allowed while `false` (anchored at a dock, or stopped off a busy
+    /// harbor).
     pub moving: bool,
+    /// Stopped off a busy harbor (Java's `dockBusy` polls): still the voyage,
+    /// so its in-transit lines go out.
+    pub waiting: bool,
     /// Where the current leg began and when, and how many ticks it takes:
     /// the line `Vehicle.updatePosition` moves the ferry (and everyone aboard)
     /// along between waypoints.

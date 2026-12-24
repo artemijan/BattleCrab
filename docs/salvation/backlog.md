@@ -96,22 +96,6 @@ need an audit first. V items come first in each group.
 
 ## Bosses/instances
 
-- [ ] **M** Not checked: whether the start-of-siege teleport PvP-flags evicted players through zone revalidation (Java evicts before it activates the zone) — 2026-12-23-round3 §Sieges, Not reached, round23-backlog-bosses §1
-- [ ] **M** Not compared: castle chamberlain door/trap prices and function rental, mass gatekeeper, the siege RelationChanged bits — 2026-12-23-round3 §Sieges, Not reached, round23-backlog-bosses §2
-- [ ] **M** Not traced: grand boss respawn bookkeeping on kill (GrandBossManager status and respawn_time) boss by boss — round5-bosses-b §Not reached, round23-backlog-bosses §8
-- [ ] **M** Not compared: Seven Signs/Freya instance templates' spawn lists and door states beyond what the scripts name — round9-quests §Not reached, round23-backlog-bosses §9
-- [ ] **M** Not audited: Ice Queen's Castle fights beyond ATTACK_KNIGHT and the movie range (IceQueensCastleBattle, FreyasSteward, Sirra) — round9-quests §Not reached; round23-backlog-bosses §10
-- [ ] **M** `Castle.removeOwner` through clan dissolution not compared — round16-castles-forts §1.3, round23-backlog-bosses §18
-- [ ] **M** PrisonGuards `CHECK_HOME` reads the attack intention, not the attack stance (a guard can go home up to 15 s sooner); a ferry waiting off a busy harbor stays "under way" (Java: stopped) — round20-monsters-servitors-vehicles §Left, round23-backlog-bosses §27
-- [ ] **M** Not compared line by line: the airship helm, `MoveToLocationAirShip`, `AirshipAction`, fuel packets — round20-monsters-servitors-vehicles §Left, round23-backlog-bosses §29
-- [ ] **M** Apherus: a summon can walk into the shut prison (zone hook hears players only) — round20-small-area-scripts §Left, round23-backlog-bosses §30
-- [ ] **M** A refused mercenary ticket doesn't set the target and idle the AI — round21-shiftclick-user-actions §Left, round23-backlog-bosses §31
-- [ ] **M** Seed of Annihilation: the ways teleport only players (Java: any creature) — round19-late-areas §3.4, round23-backlog-bosses §33
-- [ ] **M** Sel Mahum: `SCE_CAMPFIRE_END` sends home only the leaders at the fire and takes the sign down (Java: every non-fighting leader within 600, sign kept 5 min); a soldier takes the drill index only when at ease — round19-outposts-wild-areas §2.4, §2.6, round23-backlog-bosses §36
-- [ ] **M** Outposts: Stakato chief and Spicula elite guards' spawn headings; Orbis spawn's `stopSkillEffects` — round19-outposts-wild-areas §4.4–4.5, round23-backlog-bosses §37
-- [ ] **M** Pailaka Rune Castle: waves are set on the victims by hate, not Java's 1-HP blows; Disciples' Necropolis busy-caster skip left to `npc_do_cast` — round19-pailaka-seven-signs §7.1, §9.1, round23-backlog-bosses §39
-- [ ] **M** Memory of Disaster opening goes to the entering player only; Mystic Tavern employee's heading is not reset on the walk home; Story of Freya Knights/Ice Knight don't trade the 1-point blows; Story of Tauti Deton follows any leader, hunters skip the jittered move — round19-story-raid-instances §3.3, §5.3, §6.3, §7.4–7.5, round23-backlog-bosses §40
-- [ ] **M** Venom gatekeeper: while Venom is dead the gatekeeper's spawn line brings him back every 60 s and the port's J-fix deletes him on the next tick, over and over (performance; stop the respawn instead) — round23-backlog-bosses §23, §Left
 
 ## Quests
 

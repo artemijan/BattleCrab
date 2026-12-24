@@ -251,9 +251,25 @@ impl QuestScript for MysticTavern {
                     .world
                     .objects
                     .get_component::<crate::model::npc::Npc>(&teller)
-                    .map(|n| n.spawn_loc);
-                if let Some(home) = home {
+                    .map(|n| (n.spawn_loc, n.spawn_ref, n.npc_id));
+                if let Some((home, (s, g, n), npc_id)) = home {
                     ctx.npc_move_to(teller, home);
+                    // `setHeading(getSpawn().getHeading())` after the order:
+                    // the heading it keeps once home.
+                    let heading = ctx
+                        .world
+                        .data
+                        .spawn_data
+                        .spawns
+                        .get(s)
+                        .and_then(|t| t.groups.get(g))
+                        .and_then(|g| g.npcs.get(n))
+                        .filter(|d| d.npc_id == npc_id)
+                        .and_then(|d| d.loc)
+                        .map(|l| l.heading);
+                    if let Some(heading) = heading {
+                        ctx.npc_set_heading(teller, heading);
+                    }
                 }
             }
             _ => {

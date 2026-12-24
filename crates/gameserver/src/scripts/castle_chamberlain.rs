@@ -540,6 +540,8 @@ fn upgrade_doors_confirm<'a>(
                 .replace("%doorlevel%", &current.to_string()),
         );
     }
+    // J, fixed: a level off the price table (a crafted bypass) prices at 0 and
+    // Java's `getAdena() >= 0` then applies it for free; refused here.
     if price <= 0 || ctx.quest_items_count(ADENA_ID) < price {
         return Some("chamberlain-09.html".to_string());
     }
@@ -623,6 +625,7 @@ fn upgrade_trap_confirm<'a>(
         );
     }
     let price = trap_price(ctx, level);
+    // J, fixed: as for doors, a level off the table would be free in Java.
     if price <= 0 || ctx.quest_items_count(ADENA_ID) < price {
         return Some("chamberlain-09.html".to_string());
     }
@@ -784,8 +787,22 @@ fn set_func<'a>(ctx: &mut QuestCtx, tokens: &mut impl Iterator<Item = &'a str>) 
         return None;
     }
     let lease = function_fee(ctx, func, level);
-    if lease > 0 && !ctx.take_items(ADENA_ID, lease) {
-        return Some("chamberlain-09.html".to_string());
+    // `player.destroyItemByItemId(null, ADENA_ID, lease, null, true)` →
+    // `reduceAdena`: all-or-nothing, with the "not enough adena" message on a
+    // short purse. `take_items` alone takes whatever is there (quest
+    // `takeItems` semantics), so a short purse bought the function for less.
+    if lease > 0 {
+        if ctx.quest_items_count(ADENA_ID) < lease {
+            crate::game_loop::helpers::send_sm_bare_to_client(
+                ctx.world,
+                ctx.client_id,
+                sm_ids::YOU_DO_NOT_HAVE_ENOUGH_ADENA,
+            );
+            return Some("chamberlain-09.html".to_string());
+        }
+        if !ctx.take_items(ADENA_ID, lease) {
+            return Some("chamberlain-09.html".to_string());
+        }
     }
     let ratio = function_ratio(ctx, func);
     update_castle_function(ctx.world, castle_id, func, level, lease, ratio);
@@ -839,15 +856,18 @@ fn goto_teleport<'a>(
     ctx: &mut QuestCtx,
     tokens: &mut impl Iterator<Item = &'a str>,
 ) -> Option<String> {
-    if !use_func_access(ctx) {
+    // Java's gate includes `st.countTokens() >= 2`: a short bypass gets the
+    // refusal page too.
+    let args: Vec<&str> = tokens.collect();
+    if !use_func_access(ctx) || args.len() < 2 {
         return Some("chamberlain-21.html".to_string());
     }
     let castle_id = chamberlain_castle_id(ctx.npc_id)?;
     let Some(func) = castle_function(ctx.world, castle_id, FUNC_TELEPORT) else {
         return Some("castlefuncdisabled.html".to_string());
     };
-    let list_id = tokens.next()?;
-    let loc = tokens.next().and_then(|t| t.parse::<usize>().ok());
+    let list_id = args[0];
+    let loc = args[1].parse::<usize>().ok();
     let func_lvl = list_id.get(3..).and_then(|s| s.parse::<i32>().ok());
     if func_lvl == Some(func.level) {
         let (client_id, player, npc) = (ctx.client_id, ctx.player, ctx.npc);

@@ -619,6 +619,8 @@ impl QuestScript for IceQueensCastleBattle {
                 }
                 ctx.add_timer("STAGE_1_MOVIE", 60_000, control, 0);
             }
+            // J, fixed: Java takes the bypass at any time; Sirra offers it
+            // only once the fight has begun (`32762-*fight.html`).
             ("portInside", SIRRA) if world != 0 && ctx.instance_status(world) > 0 => {
                 ctx.teleport_to(BATTLE_PORT.0, BATTLE_PORT.1, BATTLE_PORT.2);
             }
@@ -1019,8 +1021,9 @@ impl QuestScript for IceQueensCastleBattle {
         despawn_minions(ctx, world);
         if matches!(ctx.npc_id, GLAKIAS_EASY | GLAKIAS_HARD) {
             ctx.instance_countdown(world, 60, TIME_REMAINING_UNTIL_NEXT_BATTLE);
+            // Only the limit itself: once the defeat film has started, the
+            // world still closes 22 s on, Glakias or not.
             ctx.cancel_timer("STAGE_2_FAILED", control, 0);
-            ctx.cancel_timer("STAGE_2_FAILED2", control, 0);
             ctx.add_timer("STAGE_3_MOVIE", 60_000, control, 0);
             return;
         }

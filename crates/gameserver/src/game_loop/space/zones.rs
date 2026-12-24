@@ -383,6 +383,46 @@ fn revalidate_script_zones(world: &mut World, object_id: i32, pos: (i32, i32, i3
     }
 }
 
+/// `Creature.revalidateZone` for an NPC, as far as the script hooks that hear
+/// NPCs reach (`QuestScript::zone_hears_npcs`): Java revalidates every
+/// creature's zones as it moves, so a summon walking into Apherus' shut
+/// prison or onto a Seed of Annihilation way fires the zone's hook. Only the
+/// zones of such scripts are tracked; with none registered this is one check.
+pub(crate) fn revalidate_npc_script_zones(world: &mut World, object_id: i32) {
+    if !world.quests.any_npc_zone_listener() {
+        return;
+    }
+    let Some(pos) = maybe_position(world, object_id) else {
+        return;
+    };
+    let registry = world.quests.clone();
+    let now: Vec<i32> = world
+        .data
+        .zone_data
+        .zones_at(pos.x, pos.y, pos.z)
+        .filter(|z| registry.has_npc_zone_listener(z.id))
+        .filter(|z| is_affected(world, object_id, z))
+        .map(|z| z.id)
+        .collect();
+    let before = world
+        .objects
+        .get_component::<ScriptZones>(&object_id)
+        .map(|z| z.0.clone())
+        .unwrap_or_default();
+    if now == before {
+        return;
+    }
+    world
+        .objects
+        .add_components(&object_id, ScriptZones(now.clone()));
+    for &zone in before.iter().filter(|z| !now.contains(z)) {
+        crate::game_loop::quests::dispatch::notify_exit_zone(world, object_id, zone);
+    }
+    for &zone in now.iter().filter(|z| !before.contains(z)) {
+        crate::game_loop::quests::dispatch::notify_enter_zone(world, object_id, zone);
+    }
+}
+
 /// `ZoneRegion.removeFromZones` on `Player.deleteMe`: exit every script
 /// zone the player is listed in.
 pub(crate) fn leave_script_zones(world: &mut World, object_id: i32) {

@@ -341,8 +341,10 @@ impl QuestScript for PrisonGuards {
         match event {
             "CLEAR_STATUS" => ctx.set_npc_script_value_of(npc, 0),
             "CHECK_HOME" => {
+                // `!npc.isInCombat()`: the attack stance, which a cast raises
+                // as a swing does.
                 if from_spawn_2d(ctx, npc) > 10.0
-                    && !ctx.npc_is_attacking(npc)
+                    && !crate::game_loop::combat::has_attack_stance(ctx.world, npc)
                     && !crate::game_loop::helpers::is_dead(ctx.world, npc)
                     && let Some(home) = spawn_point(ctx, npc)
                 {

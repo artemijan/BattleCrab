@@ -112,7 +112,12 @@ fn at_ease(ctx: &QuestCtx, npc: i32) -> bool {
 }
 
 /// A soldier does the drill, or does it again.
+/// On the chief's call (`first`) the soldier takes the drill's index at once,
+/// at ease or not (`onEventReceived`); a repeat still pending does the new one.
 fn drill(ctx: &mut QuestCtx, npc: i32, which: i32, first: bool) {
+    if first {
+        ctx.set_npc_var_int_of(npc, DRILL, which);
+    }
     if !at_ease(ctx, npc) {
         return;
     }
@@ -125,7 +130,6 @@ fn drill(ctx: &mut QuestCtx, npc: i32, which: i32, first: bool) {
         return;
     }
     if first {
-        ctx.set_npc_var_int_of(npc, DRILL, which);
         ctx.set_npc_var_int_of(npc, AGAIN, times);
     }
     ctx.npc_social_action(npc, gesture);
@@ -171,14 +175,16 @@ fn to_arms(ctx: &mut QuestCtx, npc: i32) {
     }
     ctx.cancel_timer("COMES_TO", npc, 0);
     leave_fire(ctx, npc);
+    ctx.npc_set_display_effect(npc, NO_SIGN);
 }
 
+/// `SCE_CAMPFIRE_END`'s arm: free to wander, not dining, spear in hand. The
+/// sleep/eat sign stays up until its own five minutes (`COMES_TO`).
 fn leave_fire(ctx: &mut QuestCtx, npc: i32) {
     for what in [AT_FIRE, ON_THE_WAY, DINES] {
         ctx.set_npc_var_int_of(npc, what, 0);
     }
     ctx.npc_set_random_walking(npc, true);
-    ctx.npc_set_display_effect(npc, NO_SIGN);
     ctx.npc_set_rhand(npc, SPEAR);
 }
 
@@ -415,11 +421,11 @@ impl QuestScript for SelMahum {
                         ctx.delete_npc_of(cauldron);
                     }
                 }
+                // `SCE_CAMPFIRE_END`, heard by every leader within 600 who is
+                // not fighting, at the fire or not.
                 for leader in squad(ctx) {
-                    if ctx.npc_var_int_of(leader, AT_FIRE) == 1 {
-                        leave_fire(ctx, leader);
-                        ctx.add_timer("GOES_HOME", 3000, leader, 0);
-                    }
+                    leave_fire(ctx, leader);
+                    ctx.add_timer("GOES_HOME", 3000, leader, 0);
                 }
             }
             "DINNER" => {
