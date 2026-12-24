@@ -57,6 +57,8 @@ need an audit first. V items come first in each group.
 - [ ] **M** Pet names: `char::is_alphanumeric` accepts non-decimal numerics Java's `isLetterOrDigit` refuses (the name template refuses them next) — round14-pets-clans-daily §3.2
 - [ ] **M** PlayableStat: a missing pet level row in the level scan — round14-summons-pets §7.3
 - [ ] **M** Event drops go to the top damage dealer, not Java's last attacker — round15-residences-minigames-seasonal §9.2
+- [ ] **M** A shot item leaving the bag does not disarm its auto-use (the removal funnel runs after the item is gone) — round16-skill-progression-windows §2.3
+- [ ] **M** Alchemy cube: malformed item counts are dropped where Java answers `FAIL_ITEM_WRONG`; the Air Stone count is not saturated to `int` — round16-cc-duels-side-systems §5.2–5.3
 
 ## Skills/effects
 
@@ -160,6 +162,8 @@ need an audit first. V items come first in each group.
 - [ ] **M** QuestTimer is not cancelled on NPC decay (call sites bind the context NPC by default where Java may pass null); no player-less or repeating QuestTimer — round15-quest-runtime-instances §2.2–2.3
 - [ ] **M** Quest timers are keyed (quest, name) per player, not (npc, player) — round15-quest-api §4.2
 - [ ] **M** The Block-Carrying Girl does not respawn within her nine seconds — round15-residences-minigames-seasonal §6.2
+- [ ] **M** Siege Defender AI: `returnHome` radii (40, commander 200), `useMagic` heal target, `addDamageHate`'s zero-hate skip, `onAction`'s 600 height limit — round16-castles-forts §4.4
+- [ ] **M** `Doorman.isAutoAttackable` for a monster is never asked; `SiegeFlag.onAction`'s 100 height limit not checked — round16-castles-forts §7.2, §8.2
 
 ## Network/packets
 
@@ -225,6 +229,13 @@ need an audit first. V items come first in each group.
 - [ ] **M** Party, clan and alliance invites share one request slot (`PendingRequest`): a pending party invite makes a clan invite answer "on another task" — round15-party-window-rooms §4.3
 - [ ] **M** Radar keeps no per-player marker list (`clearRadar` per marker, `loadMarkers` after teleport, `removeRadar`) — round15-quest-api §6.1
 - [ ] **M** Monster Race `mdt_history` stores lanes 1–8 where Java stores indexes, so the running race's history row reads "0 Lane" — round15-residences-minigames-seasonal §8.6
+- [ ] **M** Door max HP, HP percentage, target window and regeneration ignore the castle door upgrade ratio (only spawn HP uses it) — round16-castles-forts §2.4
+- [ ] **M** `FameTask`'s `UserInfo` goes to onlookers too (Java: the player alone) — round16-castles-forts §8.3
+- [ ] **M** Duel lifecycle (model batch 19): 1v1 countdown also says "4 sec" (Java silent above 3); Java's 1v1 timing 3 s / 20 s at count 4 / 3 s; result message after `ExDuelEnd` (Java before); surrender applied at once (Java at the next 1 s check); party duel opponents' panels after Ready/Start — round16-cc-duels-side-systems §Left
+- [ ] **M** MPCC room: the leader ousting himself (Java: leave with handover) is ignored — round16-cc-duels-side-systems §3.3
+- [ ] **M** `ExStorageMaxCount`'s subclass-lock gate and 300 ms debounce; `remove_skill_shortcuts` sends one `ShortcutInit` for several slots (Java one each) — round16-skill-progression-windows §2.4, §4.4
+- [ ] **M** `ON_PLAYER_ABILITY_POINTS_CHANGED` fires once per learn and not on reset (only listener Q10811 unaffected) — round16-skill-progression-windows §6.1
+- [ ] **V** Macros holding a SHORTCUT command are refused (SM 810): a port-only anti-AFK rule Java does not have — needs the user's decision — round16-skill-progression-windows §3.3
 
 ## Bosses/instances
 
@@ -251,6 +262,7 @@ need an audit first. V items come first in each group.
 - [ ] **M** `Instance.spawnGroup` returns only this call's NPCs (Java: every NPC the group's lines hold); ON_INSTANCE_CREATED/DESTROY/STATUS_CHANGE live per script — round15-quest-runtime-instances §6.3–6.4
 - [ ] **M** Ferries spawn with heading 0 (Java: 16723 / 32768 / 40785 per ferry); boat scripts' departure/arrival `PlaySound` — round15-lifecycle-vehicles §Left
 - [ ] **J** Rune harbor dock lock never holds in Java (index 3 of 3); the busy-dock wait is not ported — round15-residences-minigames-seasonal §3.2
+- [ ] **M** `Castle.removeOwner` through clan dissolution not compared — round16-castles-forts §1.3
 
 ## Quests
 
@@ -301,6 +313,7 @@ need an audit first. V items come first in each group.
 - [ ] **M** HWID bans re-check only on the next HWID packet; no immediate kick when applied (BanHandler HWID arm) — round12-bypass-board-commands §2.5
 - [ ] **M** `//geomap_reload` (GeoEngine.reloadRegion) not ported; needs the region table behind a lock or atomic swap — round12-geodata §Left
 - [ ] **M** Shutdown: restart/shutdown exit codes, `PrecautionaryRestartManager`, DB backup; per-manager save list not checked one by one — round15-lifecycle-vehicles §Left
+- [ ] **M** Petition ids come from a private counter, not IdManager — round16-admin-services §Left
 
 ## Data/datapack
 
@@ -376,6 +389,8 @@ need an audit first. V items come first in each group.
 - [ ] **M** Cron (`SchedulingPattern`) and LongTimeEvent dates run in UTC; a broken LongTimeEvent config still loads its dates — round15-lifecycle-vehicles §Left; round15-quest-runtime-instances §5.3–5.4
 - [ ] **M** `residence_function_data`'s days-only duration reader; TimeUtil date formatters and `getNextTime` not compared; GameServer boot order not compared per manager — round15-lifecycle-vehicles §Left
 - [ ] **M** `findNearestCastle`'s truncated `long` distance (sub-unit); `AttackerRespawn` not read (0 on this dist) — round15-residences-minigames-seasonal §1.3, §2.2
+- [ ] **M** Sub-pledge clan skill rows folded into / dropped from the main set at restore; expired ally/character penalties not zeroed at restore; alliance names accept non-decimal numerics — round16-clans §1.3, §4.2, §6.5
+- [ ] **M** `NpcTalkBlockingTime` not ported for movement packets (0 on the dist) — round16-vehicle-minigame-packets §2.8
 
 ## Won't fix (reason recorded)
 
@@ -516,5 +531,10 @@ need an audit first. V items come first in each group.
 - [ ] **M** InstanceTemplate `<time eject>`, `allowPlayerSummon`, `<rates>`, RANDOM exit, buff WHITELIST/BLACKLIST not read — no dist template has them — round15-quest-runtime-instances §7.3
 - [ ] **M** `getRandomPartyMember(player)`/`(player, npc)` helpers — no quest uses them — round15-quest-api §3.3
 - [ ] **M** PolygonTerritory weighted points; `removeDragonWeapons`; alchemy `category` — no user / no caller / unread in Java — round15-lifecycle-vehicles; round15-residences-minigames-seasonal §5.2, §10.2
+- [ ] **M** `FortSiege.checkAutoTask`'s second start chain — J, a duplicate countdown — round16-castles-forts §5.2
+- [ ] **M** IdManager freed-id reuse — the monotonic counter is safe and never collides — round16-admin-services §Left
+- [ ] **M** AdminData undefined access level, SchemeBuffer NPC pages, wedding cleanup, AntiFeedManager — no such id / NPC not spawned / mod not ported / disabled on the dist — round16-admin-services §Left
+- [ ] **M** `ExBasicActionList` id order, cursed weapon list order, MPCC accept left pending, second `RequestShuttleGetOn` — HashMap order or same as Java — round16-skill-progression-windows §4.5; round16-vehicle-minigame-packets §4.5, §6.2; round16-cc-duels-side-systems §4.4
+
 
 

@@ -344,6 +344,24 @@ Audits: `parity-audit-2026-12-24-round15-quest-api`,
 
 Left items went to `backlog.md` (25 lines tagged `round15-`).
 
+## Round 16 (2026-12-24)
+
+Audits: `parity-audit-2026-12-24-round16-clans`, `-castles-forts`,
+`-admin-services`, `-skill-progression-windows`,
+`-cc-duels-side-systems`, `-vehicle-minigame-packets`.
+
+| What | Result |
+|---|---|
+| Clans, clan wars, village master, command channel, clan halls (core-model batch 17) | fixed: pledge class for clan levels 12–15 and 0–3, the noble (5) and hero (8) pledge class floor, leader handover refreshes clan windows and uses the 24-bit privilege mask, reputation crossing 0 says so, `AltClanLeaderInstantActivation`, CC room packet order, a stale clan hall lease check no longer charges early. Clan war's state machine matched (the swapped Java flags item closed) |
+| Castles and fortresses (core-model batch 18) | fixed: castle side skills (Knight of Splendor / Protection of Light and the Dark pair), castle functions survive a restart, a replaced function period is not charged again (J, fixed), upgraded gates spawn at their upgraded HP, only registered attackers hit towers, Defenders call nearby guards, siege guard attacker rules, no idle animations for siege NPCs |
+| Admin, moderation, services, infrastructure (managers batch 6) | fixed: BAN sets access level -1, offline buff shops saved and restored, restored shops sit, sell-buff board menus, next-id seed covers clans/ground items/mail, summon action ids, bot report and petition rules, punishment replace, premium expiry task, custom mail, Java's DB cleanup order plus `cleanTimestamps`, restart notice at login, starting exp (J, fixed) |
+| Skill, shortcut, macro and progression windows (network batch 10) | fixed: a used-up item leaves the shortcut panel, `ExStorageMaxCount` field order and config values, SkillList/SkillCoolTime order and filters, shot disarm on shortcut delete, macro name and length rules, mentee order, Sayune logout position (J, fixed) |
+| Command channel, duels, alchemy, monster book, factions, raid info (network batch 11) | every layout matched; fixed: CC forming right reads the player's pledge class, doubled CC join messages (J, fixed), ousting a party member of your own party (J, fixed), surrender during countdown ignored, duel panel only on CP/HP change, alchemy unknown item ignored |
+| Vehicle, mini-game and event packets (network batch 12) | every layout matched; fixed: a ferry's deck is a peace zone (Java's counted flag leak, J, fixed), riders stand at the boat's position, boarding and stepping off answer and check range as Java, deck-walk refusals for boats, airships and lifts |
+| Merge: 9 failures | the new ferry tests' fixture sailed at once (one dwell stage), an unseeded 5% cemetery roll (flaky, now seeded), and a persistence test whose past instance time the new boot cleanup deletes |
+
+Left items went to `backlog.md` (19 lines tagged `round16-`).
+
 ## Not yet checked
 
 The remaining quests (each round 5 and 6 file lists which it covered),
