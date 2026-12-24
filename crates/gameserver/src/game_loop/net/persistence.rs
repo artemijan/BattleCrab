@@ -90,6 +90,9 @@ pub(crate) fn store_and_remove_player(world: &mut World, player_object_id: i32) 
     // a teleport still in flight dies with the session rather than firing at a
     // despawned (or re-used) object id.
     world.teleport_watchdog_due.remove(&player_object_id);
+    // `stopAllTasks` → `stopFameTask`: the siege fame chain ends with the
+    // session; the next login's zone entry arms a new one at full delay.
+    world.siege_fame_armed.remove(&player_object_id);
     // Shadow-item `_consumingMana` is a field on Java's `Item`, and the logout
     // throws every one of those away; ours is keyed by an object id the next
     // login reads straight back out of the `items` table, so it has to be

@@ -967,6 +967,30 @@ pub(crate) fn movement_tick(world: &mut World) {
     for id in outcome.moved_npcs {
         update_npc_region(world, id);
     }
+    // `updatePosition`: "Broadcast MoveToLocation on arrived" — `arrived &&
+    // !isOnGeodataPath()` → `broadcastMoveToLocation(true)`, while `_move`
+    // still holds the destination, so the packet's start and end are both
+    // the spot reached. A playable always sends `MoveToLocation`; an NPC's
+    // branch (`MoveToPawn` toward an ATTACK/FOLLOW target) is not ported.
+    for &id in &outcome.arrived_at_destination {
+        if !crate::game_loop::helpers::is_playable(world, id) {
+            continue;
+        }
+        let Some(pos) = crate::game_loop::space::position::maybe_position(world, id) else {
+            continue;
+        };
+        let pkt = server_packets::move_to_location(id, pos.x, pos.y, pos.z, pos.x, pos.y, pos.z);
+        if world.objects.has_component::<crate::model::Player>(&id) {
+            broadcast::broadcast_including_self(world, id, &pkt);
+        } else if let Some(region) = region_cell_of(world, id) {
+            broadcast::broadcast_near_region_in(
+                world,
+                region,
+                crate::game_loop::helpers::instance_of(world, id),
+                &pkt,
+            );
+        }
+    }
     // `CreatureAI.onEvtArrived`: "if the Intention was AI_INTENTION_MOVE_TO,
     // set the Intention to AI_INTENTION_ACTIVE" — a mob that finishes its flee
     // leg starts thinking again (and re-acquires a target if the fear has since

@@ -483,7 +483,7 @@ fn roll_hit(
 
 /// `getActiveWeaponItem()`'s id: a player's right hand, an NPC's template
 /// `rhand` (0 when empty-handed).
-fn active_weapon_id(world: &World, oid: i32) -> i32 {
+pub(super) fn active_weapon_id(world: &World, oid: i32) -> i32 {
     if let Some(inv) = world
         .objects
         .get_component::<crate::model::inventory::Inventory>(&oid)
@@ -647,11 +647,13 @@ fn sweep_targets(world: &World, attacker_oid: i32, main_target: i32, weapon_id: 
     // `getVisibleObjectsInRange(this, Creature.class, maxRadius)`: every
     // creature of the surrounding regions in the same instance, within the
     // radius in 3D — players and summons as well as NPCs (round 23; the port
-    // took template-auto-attackable NPCs only). Doors are left out: a swept
-    // gate would need the door swing's own damage path.
+    // took template-auto-attackable NPCs only). Doors are creatures too: a
+    // gate the attacker may batter (`Door.isAutoAttackable`) is swept, and its
+    // hit lands through `handle_attack_hit`'s door branch.
     let candidates: Vec<i32> = world
         .players_visible_from(region)
         .chain(world.npcs_visible_from(region))
+        .chain(world.doors_visible_from(region))
         .collect();
     let mut out = Vec::new();
     let mut room = max_targets - 1; // the main target already used one
@@ -676,8 +678,18 @@ fn sweep_targets(world: &World, attacker_oid: i32, main_target: i32, weapon_id: 
         if (dx * dx + dy * dy + dz * dz).sqrt() > radius as f64 {
             continue;
         }
-        // `obj.isAlikeDead()`: dead or playing dead.
-        if vitals_of(world, candidate).is_none() || helpers::is_alike_dead(world, candidate) {
+        // `obj.isAlikeDead()`: dead or playing dead; a door is dead once
+        // breached.
+        let dead = match world
+            .objects
+            .get_component::<crate::model::door::Door>(&candidate)
+        {
+            Some(door) => door.current_hp <= 0,
+            None => {
+                vitals_of(world, candidate).is_none() || helpers::is_alike_dead(world, candidate)
+            }
+        };
+        if dead {
             continue;
         }
         // `obj.isAutoAttackable(this)`, the same gate a click goes through.

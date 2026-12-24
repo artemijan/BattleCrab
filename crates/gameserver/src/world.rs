@@ -167,11 +167,14 @@ pub struct World {
     /// client emits spurious `RequestItemList`s while such a window is coming
     /// up, and answering them clobbers the window it just drew.
     pub inventory_blocked: std::collections::HashSet<i32>,
-    /// Players whose siege-zone fame task is already running. Java holds a
-    /// per-player `ScheduledFuture` and null-checks it; this set is that check
+    /// Players whose siege-zone fame task is already running, with the
+    /// generation (`next_decay_task_seq`) of the running chain. Java holds a
+    /// per-player `ScheduledFuture` and null-checks it; this map is that check
     /// — without it, every zone revalidation inside the zone would arm another
-    /// earner on top of the last.
-    pub siege_fame_armed: std::collections::HashSet<i32>,
+    /// earner on top of the last. The leave path drops the entry
+    /// (`stopAllTasks` → `stopFameTask`), so a quick relog starts a fresh
+    /// chain and the old session's firing no longer matches.
+    pub siege_fame_armed: std::collections::HashMap<i32, u64>,
     /// The unattended private shops (Java: players whose `GameClient` is
     /// *detached*), keyed by player object id. They are the only players in
     /// `objects` with no entry in `clients`, so the visibility scans — which
@@ -670,7 +673,8 @@ pub struct World {
     /// Same, for the per-player `PcCafeReward` task.
     pub pc_cafe_seq: u64,
     /// Generation counter for the Force and soul decay timers
-    /// (`Player::charges_seq` / `souls_seq`): world-wide, so a timer armed in
+    /// (`Player::charges_seq` / `souls_seq`) and the siege fame chain
+    /// (`siege_fame_armed`): world-wide, so a timer armed in
     /// an earlier session of the same object id can never match one armed in
     /// the next (Java's `stopAllTasks` cancels both at logout).
     pub decay_task_seq: u64,
@@ -754,7 +758,7 @@ impl World {
             protocol_versions: HashMap::new(),
             client_tracerts: HashMap::new(),
             inventory_blocked: std::collections::HashSet::new(),
-            siege_fame_armed: std::collections::HashSet::new(),
+            siege_fame_armed: std::collections::HashMap::new(),
             offline_traders: HashMap::new(),
             objects: EntityStore::new(),
             npc_regions: rustc_hash::FxHashMap::default(),

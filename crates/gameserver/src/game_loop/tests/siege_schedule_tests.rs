@@ -405,7 +405,7 @@ fn a_participant_standing_in_the_siege_zone_earns_fame_until_they_leave() {
     for (level, class_id) in [(39, 2), (40, 1)] {
         let (world, _rx) = build_at(level, class_id);
         assert!(
-            !world.siege_fame_armed.contains(&PLAYER),
+            !world.siege_fame_armed.contains_key(&PLAYER),
             "level {level}, class {class_id}: no fame task"
         );
     }
@@ -413,7 +413,7 @@ fn a_participant_standing_in_the_siege_zone_earns_fame_until_they_leave() {
     // Entering the zone arms the task; it pays on the configured cadence.
     let (mut world, mut rx) = build();
     assert!(
-        world.siege_fame_armed.contains(&PLAYER),
+        world.siege_fame_armed.contains_key(&PLAYER),
         "standing in the zone as a participant arms the task"
     );
     assert_eq!(fame(&world), 0, "and pays nothing before the first tick");
@@ -439,7 +439,7 @@ fn a_participant_standing_in_the_siege_zone_earns_fame_until_they_leave() {
     advance_world(&mut world, 3001);
     assert_eq!(fame(&world), 0, "no pay outside the zone");
     assert!(
-        !world.siege_fame_armed.contains(&PLAYER),
+        !world.siege_fame_armed.contains_key(&PLAYER),
         "and the task is not re-armed"
     );
 

@@ -228,7 +228,8 @@ pub(super) fn think_active(world: &mut World, npc_oid: i32) {
             let pos = position::position(world, npc_oid);
             (pos.x, pos.y, pos.z)
         };
-        let mut in_range = players_in_range_los(world, region, nx, ny, nz, aggro_range as f64);
+        let mut in_range =
+            players_in_range_los(world, npc_oid, region, nx, ny, nz, aggro_range as f64);
         // Stealth / fake death (`isAggressiveTowards`).
         in_range.retain(|&pid| notices_target(world, npc_oid, pid));
         // `ON_NPC_HATE`: a script may refuse a player before the hate lands
@@ -300,7 +301,8 @@ pub(super) fn think_active(world: &mut World, npc_oid: i32) {
             let pos = position::position(world, npc_oid);
             (pos.x, pos.y, pos.z)
         };
-        let mut in_range = players_in_range_los(world, region, nx, ny, nz, aggro_range as f64);
+        let mut in_range =
+            players_in_range_los(world, npc_oid, region, nx, ny, nz, aggro_range as f64);
         // Keep only actual enemies (attackers / non-defenders).
         in_range.retain(|&pid| game_loop::siege::attackable_siege_guard(world, npc_oid, pid));
         in_range.retain(|&pid| notices_target(world, npc_oid, pid));

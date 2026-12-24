@@ -419,12 +419,19 @@ fn open_arena(world: &mut World, players: Vec<i32>) {
         return;
     };
     // `leaveObserverMode()` first, so the way home starts from where they
-    // stood (round 20).
+    // stood (round 20). Java's `inObserverMode()` is also true for an
+    // Olympiad spectator, whom `leaveObserverMode()` takes out with the tower
+    // exit: the stadium id stays set and no `ExOlympiadMode(0)` is sent, so
+    // the client keeps the spectator bars (J, fixed: an Olympiad spectator
+    // leaves through `leaveOlympiadObserverMode`).
     for &player in &players {
-        if crate::game_loop::space::observation::is_observing(world, player)
-            && let Some(client_id) = helpers::client_for_player(world, player)
-        {
+        let Some(client_id) = helpers::client_for_player(world, player) else {
+            continue;
+        };
+        if crate::game_loop::space::observation::is_observing(world, player) {
             crate::game_loop::space::observation::handle_observer_return(world, client_id, player);
+        } else if crate::game_loop::olympiad::is_observing(world, player) {
+            crate::game_loop::olympiad::leave_observer(world, client_id, player);
         }
     }
     world.events.ceremony.next_id += 1;

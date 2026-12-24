@@ -1649,17 +1649,33 @@ pub(crate) fn player_receive_damage_ex(
 ///
 /// `calcAtkBreak`'s early outs: a channeler, a caster under Mana Burst's
 /// `DC_MOD` ("cannot interrupt targets affected by Burst"), a raid (a boss or
-/// a raid minion) and an HP-blocked caster are never broken, and roll nothing.
-/// Only the cast half (`ALT_GAME_CANCEL_CAST`) is modelled; the bow half
-/// breaks a bow swing in flight.
+/// a raid minion) and an HP-blocked target are never broken, and roll nothing.
+/// `init` is 15 while casting abortably with `ALT_GAME_CANCEL_CAST`, or while
+/// a bow swing is in flight with `ALT_GAME_CANCEL_BOW` (`bow`/`all`; off on
+/// dist); otherwise nothing is rolled. A break runs `breakAttack` (a swing in
+/// flight is aborted, a player told YOUR_ATTACK_HAS_FAILED) and `breakCast`.
 fn attack_break(world: &mut World, target: i32, damage: f64) {
     let is_raid = crate::game_loop::npc::npc_template(world, target).is_some_and(|t| t.is_raid())
         || crate::game_loop::npc::minions::is_raid_minion(world, target);
-    let breakable = !is_raid
+    let attacking_now = world
+        .objects
+        .get_component::<crate::model::components::combat::AttackState>(&target)
+        .is_some_and(|st| st.attack_end_tick > world.tick);
+    let cast_branch = world.cfg.character.alt_game_cancel_cast
         && world
             .objects
             .get_component::<Casting>(&target)
-            .is_some_and(|c| !c.0.launched)
+            .is_some_and(|c| !c.0.launched);
+    // `getActiveWeaponItem().getItemType() == BOW`: a crossbow does not count.
+    let bow_branch = world.cfg.character.alt_game_cancel_bow
+        && attacking_now
+        && world
+            .data
+            .item_data
+            .weapon_type(super::attack::active_weapon_id(world, target))
+            == crate::data::item_data::kinds::WeaponType::Bow;
+    let breakable = !is_raid
+        && (cast_branch || bow_branch)
         && !crate::game_loop::skills::cast::trigger::is_channeling(world, target)
         && !crate::game_loop::abnormal::has_abnormal_type(world, target, "DC_MOD")
         && !crate::game_loop::abnormal::is_hp_blocked(world, target);
@@ -1687,10 +1703,16 @@ fn attack_break(world: &mut World, target: i32, damage: f64) {
         })
         .unwrap_or((0.0, 1.0));
     let break_roll = world.roll(100);
-    let applies = world.cfg.character.alt_game_cancel_cast;
     if formulas::progression::calc_atk_break(
-        damage, men_bonus, break_roll, cancel_add, cancel_mul, applies,
+        damage, men_bonus, break_roll, cancel_add, cancel_mul, true,
     ) {
+        // `breakAttack`: only a swing in flight is aborted.
+        if attacking_now {
+            super::attack::abort_attack(world, target);
+            if world.objects.has_component::<crate::model::Player>(&target) {
+                helpers::send_sm_bare_to_player(world, target, sm_ids::YOUR_ATTACK_HAS_FAILED);
+            }
+        }
         // `breakCast` sends YOUR_CASTING_HAS_BEEN_INTERRUPTED to a player
         // and nothing else.
         break_cast(world, target);

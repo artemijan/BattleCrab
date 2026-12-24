@@ -155,18 +155,9 @@ need an audit first. V items come first in each group.
 
 ## Other
 
-- [ ] **M** Olympiad: one spectator spot per stadium (Java a random `spectatorSpawns` entry); admin/script kills of a competitor take the fall path; CoC start's exit for an olympiad spectator — round23-backlog-other-a §7–9
 - [ ] **M** Item auction / commission DB-failure branches (deleteItemFromDB false, insert exceptions) not ported; the port's writes are fire-and-forget — round4-auction §Not reached, round23-backlog-other-a §11
-- [ ] **M** `teleToLocation(loc, false)` callers with OffsetOnTeleportEnabled on scatter in Java; the port teleports them exactly (not audited caller by caller) — round23-backlog-other-a §14
-- [ ] **M** Polearm sweep leaves doors out — round23-backlog-other-a §15
-- [ ] **M** Bow-draw cast break not modelled — round23-backlog-other-a §17
-- [ ] **M** A player's walk keeps the client's z; Java takes the geodata floor — round8-creature §8.7, round23-backlog-other-a §18
-- [ ] **M** Movement details: no MoveToLocation sync on arrival, arrival timing (3D minus collision), the Attackable layer-jump guard, destination rounding — round8-creature §8.9, round23-backlog-other-a §19
-- [ ] **M** Not compared (Creature): the summon run/walk leg, computeStatusUpdate, setXYZ — round8-creature §Not reached, round23-backlog-other-a §22
-- [ ] **M** Not audited: Player fields block (lines 1-860) beyond the fields the audited methods read — round10-player-a §Not reached, round23-backlog-other-a §31
+- [ ] **M** Movement details: an NPC's arrival sync (`broadcastMoveToLocation(true)`'s NPC branch, `MoveToPawn` toward an ATTACK/FOLLOW target), arrival timing (Java moves a fraction of the remaining 3D distance minus collision each tick), destination rounding — round8-creature §8.9, round24-backlog-other-a §7
 - [ ] **M** In-game clock anchored to UTC midnight; Java's GameTimeTaskManager._referenceTime is local midnight, so on a non-UTC server day/night and the CharSelected clock shift — round10-player-ai §6.1, round23-backlog-other-b §1
-- [ ] **M** stopAllTasks: the SiegeFame chain keeps the old session's phase on a quick relog — round11-player-d §Not reached, round23-backlog-other-b §7
-- [ ] **M** Object form of `canSeeTarget` (false across instances) not used by the NPC AI's aggro scans (`players_in_range_los`, `summons_in_range_los`) — round12-geodata §Left, round23-backlog-other-b §11
 - [ ] **M** DoorData.checkIfDoorsBetween: an instance's door copies carry no dead flag; FenceData.checkIfFenceBetween reads the start region's fences only, the port every fence — round12-geodata §Left, round23-backlog-other-b §12
 - [ ] **M** Teleport half-price window reads UTC; Java reads server local time — round13-skill-trees-item-data §5.6, round23-backlog-other-b §15
 - [ ] **M** OffsetOnTeleport: Java's explicit no-offset teleports snap z through `getValidLocation`; the port keeps the asked-for z — round13-utility-effects §5.2, round23-backlog-other-b §16

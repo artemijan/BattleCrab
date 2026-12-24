@@ -358,13 +358,16 @@ pub(crate) fn arm_fame_task(world: &mut World, player_oid: i32) {
         return;
     }
     let (frequency, _) = fame_rules(world, player_oid);
-    if frequency <= 0 || !world.siege_fame_armed.insert(player_oid) {
+    if frequency <= 0 || world.siege_fame_armed.contains_key(&player_oid) {
         return;
     }
+    let seq = world.next_decay_task_seq();
+    world.siege_fame_armed.insert(player_oid, seq);
     let delay = frequency as u64 * 10;
-    world
-        .scheduler
-        .schedule(world.tick + delay, ScheduledTask::SiegeFame { player_oid });
+    world.scheduler.schedule(
+        world.tick + delay,
+        ScheduledTask::SiegeFame { player_oid, seq },
+    );
 }
 
 /// `getFameFrequency()` (seconds) and `getFameAmount()` of the siege the
@@ -392,7 +395,12 @@ fn fame_rules(world: &World, player_oid: i32) -> (i32, i32) {
 /// first two only skip *this* payment — Java's task keeps ticking for a corpse
 /// in the zone and pays again once it stands up — while leaving the zone is
 /// what actually ends it.
-pub(crate) fn handle_siege_fame(world: &mut World, player_oid: i32) {
+pub(crate) fn handle_siege_fame(world: &mut World, player_oid: i32, seq: u64) {
+    // A cancelled `_fameTask`: the chain was stopped at logout (and maybe a
+    // new one armed by the next session's zone entry).
+    if world.siege_fame_armed.get(&player_oid) != Some(&seq) {
+        return;
+    }
     if !crate::game_loop::combat::pvp::is_in_siege(world, player_oid) {
         // `stopFameTask()`: out of the zone, or no longer a participant.
         world.siege_fame_armed.remove(&player_oid);
@@ -416,9 +424,10 @@ pub(crate) fn handle_siege_fame(world: &mut World, player_oid: i32) {
     }
     // Still in the zone, so it keeps ticking either way.
     let delay = frequency.max(1) as u64 * 10;
-    world
-        .scheduler
-        .schedule(world.tick + delay, ScheduledTask::SiegeFame { player_oid });
+    world.scheduler.schedule(
+        world.tick + delay,
+        ScheduledTask::SiegeFame { player_oid, seq },
+    );
 }
 
 pub(crate) fn update_player_siege_state_flags(world: &mut World, castle_id: i32, clear: bool) {
