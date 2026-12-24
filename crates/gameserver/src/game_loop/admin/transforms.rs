@@ -657,7 +657,11 @@ pub(super) fn restore_class_collision(world: &mut World, target: i32) {
 
 pub(crate) fn remove_transform_state(world: &mut World, target: i32) -> bool {
     // A summon's untransform: `onUntransform` aborts the swing and the cast,
-    // and with no template there is nothing else to undo or broadcast.
+    // and with no template there is nothing else to undo or broadcast. Then
+    // `stopTransformation`'s `if (!isPlayer()) getAI().notifyAction(THINK)`:
+    // the summon thinks at once, through the NPC think entry every other
+    // out-of-band summon event takes (its `ServitorOf` branch is the
+    // `SummonAI` think; the region gate holds wherever its owner stands).
     if world
         .objects
         .remove_component::<crate::model::components::summons::SummonTransform>(&target)
@@ -665,6 +669,7 @@ pub(crate) fn remove_transform_state(world: &mut World, target: i32) -> bool {
     {
         crate::game_loop::combat::abort_attack(world, target);
         crate::game_loop::skills::cast::abort_cast(world, target);
+        crate::game_loop::npc::ai::on_npc_attacked_think(world, target);
         return false;
     }
     // A plain NPC's untransform resends its own `NpcInfo`; the player-side

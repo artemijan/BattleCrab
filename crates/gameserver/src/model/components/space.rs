@@ -151,6 +151,12 @@ pub struct NpcFollow {
 #[derive(Component, Debug, Clone, Copy)]
 pub struct FollowRevalidate;
 
+/// The 2 s `notifyActionArrivedRevalidate` fired while a player walks a
+/// geodata route: the next think may re-aim a plain `moveToPawn` chase (a
+/// ground item, a door) that Java only thinks about on its events.
+#[derive(Component, Debug, Clone, Copy)]
+pub struct RouteRevalidate;
+
 /// `AbstractAI._target` / `_clientMovingToPawnOffset` / `_moveToPawnTimeout` —
 /// the throttle `moveToPawn` keeps so it neither re-paths nor re-broadcasts
 /// `MoveToPawn` more than once a second toward the same pawn at the same

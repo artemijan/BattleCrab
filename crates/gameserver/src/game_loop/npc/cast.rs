@@ -31,6 +31,7 @@ use crate::model::components::combat::Casting;
 use crate::model::components::space::Position;
 use crate::model::components::stats::Vitals;
 use crate::model::npc::AggroList;
+use crate::model::npc::NpcAi;
 use crate::model::skill::Skill;
 use crate::network::server_packets;
 use crate::world::World;
@@ -87,7 +88,7 @@ pub(crate) fn try_cast(world: &mut World, npc_oid: i32, target_oid: i32) -> bool
     {
         let hp_pct = hp_percent(world, heal_target);
         let heal_chance = (100.0 - hp_pct) * 1.5;
-        if rnd::chance(heal_chance) && cast_at(world, npc_oid, heal_target, &skill, false) {
+        if rnd::chance(heal_chance) && cast_at(world, npc_oid, heal_target, &skill, Rung::Support) {
             return true;
         }
     }
@@ -96,7 +97,7 @@ pub(crate) fn try_cast(world: &mut World, npc_oid: i32, target_oid: i32) -> bool
     //    only itself. Java passes `insideCastRange = true` here.
     if let Some(skill) = pick(world, &ai_skills, AiSkillScope::Buff, npc_oid)
         && let Some(buff_target) = skill_target_reconsider(world, npc_oid, &skill, true)
-        && cast_at(world, npc_oid, buff_target, &skill, false)
+        && cast_at(world, npc_oid, buff_target, &skill, Rung::Support)
     {
         return true;
     }
@@ -107,7 +108,7 @@ pub(crate) fn try_cast(world: &mut World, npc_oid: i32, target_oid: i32) -> bool
         .has_component::<crate::model::components::space::Movement>(&target_oid);
     if target_moving
         && let Some(skill) = pick(world, &ai_skills, AiSkillScope::Immobilize, npc_oid)
-        && cast_at(world, npc_oid, target_oid, &skill, true)
+        && cast_at(world, npc_oid, target_oid, &skill, Rung::Offensive)
     {
         return true;
     }
@@ -115,7 +116,7 @@ pub(crate) fn try_cast(world: &mut World, npc_oid: i32, target_oid: i32) -> bool
     // 4. Mute a target that's mid-cast (Java's COT bucket).
     if world.objects.has_component::<Casting>(&target_oid)
         && let Some(skill) = pick(world, &ai_skills, AiSkillScope::Cot, npc_oid)
-        && cast_at(world, npc_oid, target_oid, &skill, true)
+        && cast_at(world, npc_oid, target_oid, &skill, Rung::Offensive)
     {
         return true;
     }
@@ -124,24 +125,35 @@ pub(crate) fn try_cast(world: &mut World, npc_oid: i32, target_oid: i32) -> bool
     let dist = distance_2d(world, npc_oid, target_oid).unwrap_or(f64::MAX);
     if dist <= SHORT_RANGE
         && let Some(skill) = pick(world, &ai_skills, AiSkillScope::ShortRange, npc_oid)
-        && cast_at(world, npc_oid, target_oid, &skill, true)
+        && cast_at(world, npc_oid, target_oid, &skill, Rung::Offensive)
     {
         return true;
     }
     if let Some(skill) = pick(world, &ai_skills, AiSkillScope::LongRange, npc_oid)
-        && cast_at(world, npc_oid, target_oid, &skill, true)
+        && cast_at(world, npc_oid, target_oid, &skill, Rung::Offensive)
     {
         return true;
     }
 
     // 7. Anything at all.
     if let Some(skill) = pick(world, &ai_skills, AiSkillScope::General, npc_oid)
-        && cast_at(world, npc_oid, target_oid, &skill, true)
+        && cast_at(world, npc_oid, target_oid, &skill, Rung::Offensive)
     {
         return true;
     }
 
     false
+}
+
+/// The two shapes of a ladder rung in `thinkAttack`.
+#[derive(Clone, Copy)]
+enum Rung {
+    /// Heal and buff: the reconsidered target passes `checkSkillTarget`,
+    /// then `setTarget(selected)`; no `allowsParameterizedCast`.
+    Support,
+    /// Every other rung (and the suicide block): `checkSkillTarget` and
+    /// `allowsParameterizedCast` on the most hated; the AI target stays.
+    Offensive,
 }
 
 /// One rung of the ladder: Java's `checkSkillTarget(skill, selected)` gate
@@ -164,20 +176,26 @@ pub(crate) fn try_cast(world: &mut World, npc_oid: i32, target_oid: i32) -> bool
 /// are `SELF`+`POINT_BLANK`, so this was every point-blank mob skill in the
 /// game, not one monster.
 ///
-/// `parameterized` is the `allowsParameterizedCast` term Java adds after
-/// `checkSkillTarget` on every rung but heal and buff.
-fn cast_at(
-    world: &mut World,
-    npc_oid: i32,
-    selected_oid: i32,
-    skill: &Skill,
-    parameterized: bool,
-) -> bool {
+/// `rung` says which of Java's two rung shapes this is (see [`Rung`]).
+fn cast_at(world: &mut World, npc_oid: i32, selected_oid: i32, skill: &Skill, rung: Rung) -> bool {
     if !check_skill_target(world, npc_oid, selected_oid, skill) {
         return false;
     }
-    if parameterized && !allows_parameterized_cast(world, npc_oid, skill, selected_oid) {
-        return false;
+    match rung {
+        // `setTarget(healTarget)` / `setTarget(buffTarget)` ahead of
+        // `doCast`: the AI target (`NpcAi.target`, the actor's own) is now the
+        // creature helped, which the move broadcast and the resend read until
+        // the next `thinkAttack` points it back at the most hated.
+        Rung::Support => {
+            if let Some(ai) = world.objects.get_component_mut::<NpcAi>(&npc_oid) {
+                ai.target = selected_oid;
+            }
+        }
+        Rung::Offensive => {
+            if !allows_parameterized_cast(world, npc_oid, skill, selected_oid) {
+                return false;
+            }
+        }
     }
     let Some(cast_target) = resolve_npc_cast_target(world, npc_oid, selected_oid, skill) else {
         return false;
@@ -241,7 +259,7 @@ pub(crate) fn try_suicide(world: &mut World, npc_oid: i32, target_oid: i32) -> b
         && (hp_percent(world, npc_oid) as i32) < 30
         && has_skill_chance(min_chance, max_chance)
         && let Some(skill) = pick(world, &ai_skills, AiSkillScope::Suicide, npc_oid)
-        && cast_at(world, npc_oid, target_oid, &skill, true)
+        && cast_at(world, npc_oid, target_oid, &skill, Rung::Offensive)
     {
         return true;
     }

@@ -783,26 +783,58 @@ pub(crate) fn arm_arrived_revalidate(world: &mut World, object_id: i32, ticks: u
 }
 
 /// `notifyActionArrivedRevalidate`: `if (isMoving()) notifyActionThink()`.
-/// A player's think only reads a running follow's engage gate here (it
-/// thinks every tick otherwise), so this marks the follow for this tick's
-/// think. An NPC thinks now (`CreatureAI.onActionArrivedRevalidate` →
-/// `onActionThink`).
+/// A player's think only reads a running follow's engage gate and a routed
+/// plain chase's re-aim here (it thinks every tick otherwise), so this marks
+/// them for this tick's think. An NPC thinks now
+/// (`CreatureAI.onActionArrivedRevalidate` → `onActionThink`).
 pub(crate) fn arrived_revalidate(world: &mut World, object_id: i32) {
     if crate::game_loop::combat::is_npc_oid(object_id) {
         crate::game_loop::npc::ai::on_npc_arrived_revalidate(world, object_id);
         return;
     }
+    let Some(on_route) = world
+        .objects
+        .get_component::<components::space::Movement>(&object_id)
+        .map(|components::space::Movement(m)| m.geo_path.is_some())
+    else {
+        return;
+    };
     if world
         .objects
         .has_component::<components::space::Following>(&object_id)
-        && world
-            .objects
-            .has_component::<components::space::Movement>(&object_id)
     {
         world
             .objects
             .add_components(&object_id, components::space::FollowRevalidate);
     }
+    if on_route {
+        world
+            .objects
+            .add_components(&object_id, components::space::RouteRevalidate);
+    }
+}
+
+/// A plain `moveToPawn` chase (no follow: a ground item, a door) walking the
+/// geodata route its own search found (any segment, the last included).
+/// Java's think re-aims it only on the player's AI events — the 2 s
+/// `ARRIVED_REVALIDATE` of a leg, the arrival at the route's end — while the port's player think runs every tick, so
+/// between those the think leaves the route alone: no re-aim, and no
+/// `ActionFailed` for a re-aim onto the route's own cell (round 27). True
+/// when this think must not re-aim; a pending revalidate is consumed.
+fn waits_on_route(world: &mut World, object_id: i32, target_object_id: i32) -> bool {
+    let on_route = world
+        .objects
+        .get_component::<components::space::Movement>(&object_id)
+        .is_some_and(|components::space::Movement(m)| m.geo_path.is_some());
+    let own_chase = world
+        .objects
+        .get_component::<components::space::MoveToPawnState>(&object_id)
+        .is_some_and(|s| s.target_object_id == target_object_id);
+    let revalidate = world
+        .objects
+        .remove_component::<components::space::RouteRevalidate>(&object_id)
+        .is_some();
+    on_route && own_chase && !revalidate
 }
 
 /// Port of `CreatureAI.maybeMoveToPawn(target, offsetValue)` — the one helper
@@ -971,6 +1003,9 @@ fn maybe_move_to_pawn(
         follow_step(world, object_id, target_object_id, target, offset);
     } else {
         stop_follow(world, object_id);
+        if waits_on_route(world, object_id, target_object_id) {
+            return true;
+        }
         chase_pawn(world, object_id, target_object_id, target, offset);
     }
     true

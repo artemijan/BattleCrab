@@ -50,9 +50,13 @@ pub(crate) fn equipped_weapon_type(world: &World, object_id: i32) -> Option<Weap
 /// `weapon_type`, so the answer is `NONE` — the template's `FIST` and the
 /// transform's type are never reached (round 25; the port answered `FIST`).
 /// `NONE` maps to no weapon trait and matches no `weaponBonus` entry.
+///
+/// The weapon is `getActiveWeaponItem()` ([`super::attack::active_weapon_id`]):
+/// a pet's own weapon counts, an NPC's template `rhand` never does.
 pub(crate) fn attack_type(world: &World, object_id: i32) -> WeaponType {
-    if let Some(held) = equipped_weapon_type(world, object_id).filter(|&t| t != WeaponType::None) {
-        return held;
+    let weapon_id = super::attack::active_weapon_id(world, object_id);
+    if weapon_id != 0 {
+        return world.data.item_data.weapon_type(weapon_id);
     }
     if world
         .objects
@@ -104,7 +108,7 @@ pub(crate) fn prepare_ranged_shot(
     weapon_type: WeaponType,
 ) -> Result<(), RangedRefusal> {
     // 1. Reload delay (`_disableRangedAttackEndTime > now`) — any creature
-    // with a ranged weapon in hand, NPC archers included.
+    // with a ranged weapon in hand: a player or a pet (an NPC holds none).
     if world
         .objects
         .get_component::<crate::model::components::combat::RangedReload>(&attacker_oid)
@@ -113,8 +117,8 @@ pub(crate) fn prepare_ranged_shot(
         return Err(RangedRefusal::Reloading);
     }
 
-    // Ammunition and MP are `isPlayer()`-only; an NPC archer then arms its
-    // reload like anyone else.
+    // Ammunition and MP are `isPlayer()`-only; a pet then arms its reload
+    // like anyone else.
     let is_player = world
         .objects
         .has_component::<crate::model::Player>(&attacker_oid);

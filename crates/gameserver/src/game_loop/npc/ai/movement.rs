@@ -244,9 +244,20 @@ fn npc_geo_move(world: &mut World, npc_oid: i32, dest: (i32, i32, i32), pawn: Op
     let template = crate::game_loop::npc::npc_template(world, npc_oid);
     let flying = crate::game_loop::npc::npc_is_flying(world, npc_oid);
     let friendly = template.is_some_and(|t| t.type_name == "FriendlyNpc");
+    let monster = template.is_some_and(|t| t.is_monster());
+    let attackable = template.is_some_and(|t| t.is_attackable_class());
     let neighbors_active =
         world.cfg.general.grids_always_on || super::region_active(world, npc_oid);
-    let geodata = world.path_finding > 0 && !flying && !in_water && neighbors_active && !friendly;
+    let geo_block = !flying && !in_water && neighbors_active;
+    let geodata = world.path_finding > 0 && geo_block && !friendly;
+    // `isOnGeodataPath(currentMove)`: a re-path onto the cell the walker's
+    // route already heads for is refused (`ActionFailed`, which an NPC has
+    // no client for) and the route walks on; any other one takes the walker
+    // off its route (`onGeodataPathIndex = -1`) before the new move.
+    if geodata && same_route_cell(world, npc_oid, (original_x, original_y)) {
+        rebroadcast_route(world, npc_oid);
+        return;
+    }
     if geodata && original_distance <= 3000.0 && !(start.2 - z > 300 && original_distance < 300.0) {
         let (vx, vy, vz) = world
             .geo_of(npc_oid)
@@ -269,8 +280,6 @@ fn npc_geo_move(world: &mut World, npc_oid: i32, dest: (i32, i32, i32), pawn: Op
     // `isPlayer() ? 30 : 15`; a monster also searches for a "dangerous fall"
     // (`|dz| > 100` within 500 — measured on the request, since the port
     // always clamps), and a control-blocked mover never searches.
-    let monster = template.is_some_and(|t| t.is_monster());
-    let attackable = template.is_some_and(|t| t.is_attackable_class());
     let dangerous_fall = monster && (original_z - start.2).abs() > 100 && original_distance < 500.0;
     if geodata
         && ((original_distance - distance) > 15.0 || dangerous_fall)
@@ -305,6 +314,16 @@ fn npc_geo_move(world: &mut World, npc_oid: i32, dest: (i32, i32, i32), pawn: Op
     }
 
     if distance < 1.0 {
+        // "If no distance to go through, the movement is canceled": inside
+        // the geodata block (`PATHFINDING > 0 || isPlayable()`) the walker
+        // goes IDLE — a summon only when its AI target is not its owner
+        // ("Do not break following owner"). Off the geodata Java walks the
+        // sub-unit leg and arrives on the next tick; the port stays put.
+        if geo_block
+            && (world.path_finding > 0 || crate::game_loop::helpers::is_playable(world, npc_oid))
+        {
+            npc_move_goes_idle(world, npc_oid);
+        }
         return;
     }
     begin_npc_move(
@@ -317,6 +336,69 @@ fn npc_geo_move(world: &mut World, npc_oid: i32, dest: (i32, i32, i32), pawn: Op
         pawn,
         region,
     );
+}
+
+/// `isOnGeodataPath(currentMove)` and the destination's geodata cell
+/// `(gtx, gty)` against the route's own. Leaves the route when the cell
+/// differs; true when it is the same (the caller then keeps walking).
+fn same_route_cell(world: &mut World, npc_oid: i32, (x, y): (i32, i32)) -> bool {
+    let gtx = world.geo.get_geo_x(x);
+    let gty = world.geo.get_geo_y(y);
+    let Some(Movement(m)) = world.objects.get_component_mut::<Movement>(&npc_oid) else {
+        return false;
+    };
+    let Some(gp) = m.geo_path.as_ref().filter(|gp| gp.has_next()) else {
+        return false;
+    };
+    if gp.gtx == gtx && gp.gty == gty {
+        return true;
+    }
+    m.geo_path = None;
+    false
+}
+
+/// The tail `moveToPawn` and `moveTo` still run after a refused same-cell
+/// re-path: the walker is on its route, so `broadcastMoveToLocation()`
+/// (once a second at most) and `_clientMovingToPawnOffset = 0`.
+fn rebroadcast_route(world: &mut World, npc_oid: i32) {
+    if let Some(ai) = world.objects.get_component_mut::<NpcAi>(&npc_oid) {
+        ai.pawn_offset = 0;
+    }
+    let due = world
+        .objects
+        .get_component::<Movement>(&npc_oid)
+        .is_some_and(|Movement(m)| match m.last_broadcast_tick {
+            Some(last) => world.tick.saturating_sub(last) >= 10,
+            None => world.tick != m.start_tick,
+        });
+    if !due {
+        return;
+    }
+    crate::game_loop::space::visibility::broadcast_move_to_location(world, npc_oid);
+    if let Some(Movement(m)) = world.objects.get_component_mut::<Movement>(&npc_oid) {
+        m.last_broadcast_tick = Some(world.tick);
+    }
+}
+
+/// `moveToLocation`'s `setIntention(IDLE)` for a non-player: an owned
+/// summon whose AI target is not its owner `setFollowStatus(false)` and goes
+/// IDLE (`summon_idle`); one heading for its owner keeps following. Any
+/// other NPC goes IDLE: the port's nearest is ACTIVE with the follow stopped
+/// ([`super::follow::give_up`]), plus `onIntentionIdle`'s
+/// `clientStopMoving` (a walk still under way stops, `StopMove`).
+fn npc_move_goes_idle(world: &mut World, npc_oid: i32) {
+    if let Some(owner) = crate::game_loop::servitor::owner_of(world, npc_oid) {
+        let target = world
+            .objects
+            .get_component::<NpcAi>(&npc_oid)
+            .map_or(0, |ai| ai.target);
+        if target != owner {
+            crate::game_loop::servitor::summon_idle(world, npc_oid);
+        }
+        return;
+    }
+    super::follow::give_up(world, npc_oid);
+    stop_npc(world, npc_oid);
 }
 
 /// `isInsideZone(ZoneId.WATER) && !isInsideZone(ZoneId.CASTLE)` for an NPC:

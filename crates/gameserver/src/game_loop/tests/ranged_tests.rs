@@ -552,48 +552,6 @@ fn unequip_bow(world: &mut World) {
     }
 }
 
-/// An NPC archer (`<attack type="BOW">`) runs the reload like anyone else
-/// (`_disableRangedAttackEndTime`, `900000 / pAtkSpd`): past its swing but
-/// inside the reload it does not swing again. Only ammunition and MP are
-/// player-only.
-#[test]
-fn an_npc_archer_waits_out_its_reload() {
-    use crate::model::components::combat::AttackState;
-    let (mut world, _db, _l) = bow_world();
-    let _out = ingame_caster(&mut world, CID, ARCHER, 0, 0);
-    add_test_npc(&mut world, NPC_OID, 20001, "Monster", 5, 100, 0, 0);
-    let mut t = world.data.npc_data.get(20001).unwrap().clone();
-    t.rhand = BOW_ID;
-    // `getAttackType` reads the template's base type, never the held bow.
-    t.base_attack_type = "BOW".into();
-    world.data.npc_data.insert_for_test(t);
-
-    combat::do_auto_attack(&mut world, NPC_OID, ARCHER);
-    let ready_at = world
-        .objects
-        .get_component::<RangedReload>(&NPC_OID)
-        .expect("the NPC's shot armed a reload")
-        .ready_at_tick;
-    let swing_end = world
-        .objects
-        .get_component::<AttackState>(&NPC_OID)
-        .unwrap()
-        .attack_end_tick;
-    assert!(ready_at > swing_end, "the reload outlasts the swing");
-
-    world.tick = swing_end;
-    combat::do_auto_attack(&mut world, NPC_OID, ARCHER);
-    assert_eq!(
-        world
-            .objects
-            .get_component::<AttackState>(&NPC_OID)
-            .unwrap()
-            .attack_end_tick,
-        swing_end,
-        "no new swing inside the reload"
-    );
-}
-
 /// NOT_ENOUGH_MP re-thinks after Java's 1000 ms, so the attack loop sends the
 /// message once per second rather than every tick.
 #[test]

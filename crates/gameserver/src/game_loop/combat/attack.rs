@@ -142,9 +142,9 @@ pub(crate) fn do_auto_attack(world: &mut World, attacker_oid: i32, target_oid: i
         return;
     }
 
-    // `getActiveWeaponItem()` — a player's right hand, an NPC's template
-    // `rhand` — and `getAttackType()` (that weapon's type, else the
-    // template's base attack type).
+    // `getActiveWeaponItem()` — a player's or a pet's right hand, null for
+    // an NPC or a servitor — and `getAttackType()` (that weapon's type, else
+    // the template's base attack type).
     let weapon_id = active_weapon_id(world, attacker_oid);
     let weapon_type = if weapon_id != 0 {
         world.data.item_data.weapon_type(weapon_id)
@@ -154,8 +154,9 @@ pub(crate) fn do_auto_attack(world: &mut World, attacker_oid: i32, target_oid: i
     let attack_type = super::ranged::attack_type(world, attacker_oid);
 
     // Ranged weapons run Java's BOW/CROSSBOW gate before the swing: the
-    // reload delay for any creature holding one, then (players only)
-    // ammunition and MP.
+    // reload delay for any creature holding one (`weaponItem != null`, so
+    // never an NPC: an NPC archer's `BOW` attack type does not wait), then
+    // (players only) ammunition and MP.
     if super::ranged::is_ranged(weapon_type)
         && let Err(why) = super::ranged::prepare_ranged_shot(world, attacker_oid, weapon_type)
     {
@@ -481,16 +482,32 @@ fn roll_hit(
     (false, crit, dmg as i32, blocked)
 }
 
-/// `getActiveWeaponItem()`'s id: a player's right hand, an NPC's template
-/// `rhand` (0 when empty-handed).
+/// `getActiveWeaponItem()`'s id (0 for null): a player's right hand, a pet's
+/// own (`Pet.getActiveWeaponInstance`: the `PET_EQUIP` item worn in the
+/// right or both hands, kept in the owner's `PetInventory`). An NPC and a
+/// servitor hold none — `Npc`/`Summon.getActiveWeaponItem()` return null
+/// whatever the template's `rhand` shows (round 27; the port answered the
+/// template's `rhand`, so an NPC archer waited out a reload).
 pub(super) fn active_weapon_id(world: &World, oid: i32) -> i32 {
     if let Some(inv) = world
         .objects
         .get_component::<crate::model::inventory::Inventory>(&oid)
     {
-        return inv.paperdoll_item_id(crate::model::inventory::PaperdollSlot::RHand);
+        return inv.paperdoll_item_id(PaperdollSlot::RHand);
     }
-    npc::npc_template(world, oid).map_or(0, |t| t.rhand)
+    if !world
+        .objects
+        .has_component::<crate::model::components::summons::PetOf>(&oid)
+    {
+        return 0;
+    }
+    crate::game_loop::servitor::owner_of(world, oid)
+        .and_then(|owner| {
+            world
+                .objects
+                .get_component::<crate::model::inventory::PetInventory>(&owner)
+        })
+        .map_or(0, |pi| pi.0.paperdoll_item_id(PaperdollSlot::RHand))
 }
 
 /// `doAutoAttack`'s refusals between the attack-disabled gate and
@@ -720,8 +737,8 @@ fn sweep_targets(world: &World, attacker_oid: i32, main_target: i32, weapon_id: 
 }
 
 /// `getStat().getPhysicalAttackRadius()` / `getPhysicalAttackAngle()`: a
-/// playable reads its active weapon's `damage_range` (a summon has no weapon
-/// item: 40 and 0); a bare-handed player's active weapon is its fist template
+/// playable reads its active weapon's `damage_range` (a servitor has no
+/// weapon item, nor does a pet with nothing worn: 40 and 0); a bare-handed player's active weapon is its fist template
 /// (`findFistsWeaponItem`, `damage_range` `0;0;40;120`), so it sweeps over 40
 /// and 120 (round 25; the port read 40 and 0). Any other NPC swings over 40
 /// and its template's `<attack width>` (`NpcStat`; Java's default 120).
@@ -735,9 +752,9 @@ fn sweep_radius_angle(world: &World, attacker_oid: i32, weapon_id: i32) -> (i32,
             Some(p) if weapon_id == 0 => p.fists_item_id(),
             _ => weapon_id,
         };
-        if !is_npc_oid(attacker_oid)
-            && let Some(t) = world.data.item_data.get(weapon_id)
-        {
+        // `PlayableStat`: the weapon's radius and angle — a pet's own weapon
+        // too — else `CreatureStat`'s 40 and 0.
+        if let Some(t) = world.data.item_data.get(weapon_id) {
             return (t.attack_radius, t.attack_angle);
         }
         return (40, 0);
