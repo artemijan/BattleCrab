@@ -722,11 +722,18 @@ fn try_pickup(world: &mut World, player_oid: i32) -> bool {
 
 /// The nearest reachable creature matching the mode, or — under
 /// `AssistLeader`, in a party led by someone else — the leader's target.
-fn find_target(world: &World, player_oid: i32, s: &AutoPlaySettings) -> Option<i32> {
+fn find_target(world: &mut World, player_oid: i32, s: &AutoPlaySettings) -> Option<i32> {
     if world.cfg.auto_play.assist_leader
         && let Some(leader) = assisted_leader(world, player_oid)
     {
-        return leader_target(world, player_oid, leader);
+        return match leader_target(world, player_oid, leader) {
+            LeaderAssist::Target(target) => Some(target),
+            LeaderAssist::Follow => {
+                follow_leader(world, player_oid, leader);
+                None
+            }
+            LeaderAssist::OutOfRange => None,
+        };
     }
     let pos = maybe_position(world, player_oid)?;
     let region = region_cell_of(world, player_oid)?;
@@ -787,19 +794,33 @@ fn assisted_leader(world: &World, player_oid: i32) -> Option<i32> {
     (leader != player_oid && !is_dead(world, leader)).then_some(leader)
 }
 
+/// What the assist branch does with the party leader.
+enum LeaderAssist {
+    /// The leader's target, taken as this player's.
+    Target(i32),
+    /// In range but with nothing to assist on: follow the leader.
+    Follow,
+    /// The leader is too far away: nothing happens this pass.
+    OutOfRange,
+}
+
 /// The leader's target, when the leader is within twice `AltPartyRange` and
-/// targets an `Attackable` or a playable outside the party. Java otherwise
-/// sets FOLLOW on the leader, which the port has no player intention for.
-fn leader_target(world: &World, player_oid: i32, leader: i32) -> Option<i32> {
-    let (p, l) = (
-        maybe_position(world, player_oid)?,
-        maybe_position(world, leader)?,
-    );
+/// targets an `Attackable` or a playable outside the party; otherwise, in
+/// range, Java sets FOLLOW on the leader.
+fn leader_target(world: &World, player_oid: i32, leader: i32) -> LeaderAssist {
+    let (Some(p), Some(l)) = (
+        maybe_position(world, player_oid),
+        maybe_position(world, leader),
+    ) else {
+        return LeaderAssist::OutOfRange;
+    };
     let (dx, dy, dz) = ((p.x - l.x) as f64, (p.y - l.y) as f64, (p.z - l.z) as f64);
     if (dx * dx + dy * dy + dz * dz).sqrt() >= f64::from(world.cfg.character.alt_party_range * 2) {
-        return None;
+        return LeaderAssist::OutOfRange;
     }
-    let target = target::current(world, leader)?;
+    let Some(target) = target::current(world, leader) else {
+        return LeaderAssist::Follow;
+    };
     let attackable =
         crate::game_loop::npc::npc_template(world, target).is_some_and(|t| t.is_attackable_class());
     let outsider = world.objects.has_component::<Player>(&target)
@@ -808,7 +829,31 @@ fn leader_target(world: &World, player_oid: i32, leader: i32) -> Option<i32> {
                 Some(id) == crate::game_loop::party::command_channel::party_id_of(world, player_oid)
             },
         );
-    (attackable || (is_playable(world, target) && outsider)).then_some(target)
+    if attackable || (is_playable(world, target) && outsider) {
+        LeaderAssist::Target(target)
+    } else {
+        LeaderAssist::Follow
+    }
+}
+
+/// `if (getIntention() != FOLLOW && !isDisabled()) setIntention(FOLLOW,
+/// leader)` — `isDisabled()` is alike-dead, physical-attack muted or held by
+/// a block-actions effect. Round 25: the port had no player FOLLOW.
+fn follow_leader(world: &mut World, player_oid: i32, leader: i32) {
+    let following = matches!(
+        world
+            .objects
+            .get_component::<crate::model::components::combat::Intent>(&player_oid),
+        Some(crate::model::components::combat::Intent(
+            crate::model::PlayerIntent::Follow { .. }
+        ))
+    );
+    let disabled = is_alike_dead(world, player_oid)
+        || crate::game_loop::abnormal::is_physical_attack_muted(world, player_oid)
+        || crate::game_loop::abnormal::is_blocked_from_actions(world, player_oid);
+    if !following && !disabled {
+        crate::game_loop::combat::start_follow_intent(world, player_oid, leader);
+    }
 }
 
 /// Java `isTargetModeValid`: never an untargetable creature, nor an NPC that

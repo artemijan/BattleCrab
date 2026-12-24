@@ -60,25 +60,31 @@ pub(crate) fn npc_attack_type(world: &World, t: &crate::data::npc_data::NpcTempl
 }
 
 /// `Creature.getAttackType`: the active weapon's type, else the template's
-/// base attack type — `FIST` for every player template — which a transform
-/// replaces with its own `<base attackType>` when it declares one
-/// (`Transform.getBaseAttackType`; round 23, the transform was not read).
+/// base attack type, which a transform replaces with its own `<base
+/// attackType>` when it declares one (`Transform.getBaseAttackType`).
+///
+/// A player is never weaponless in Java: bare-handed, `getActiveWeaponItem()`
+/// is the fist template (`findFistsWeaponItem`), whose XML names no
+/// `weapon_type`, so the answer is `NONE` — the template's `FIST` and the
+/// transform's type are never reached (round 25; the port answered `FIST`).
+/// `NONE` maps to no weapon trait and matches no `weaponBonus` entry.
 pub(crate) fn attack_type(world: &World, object_id: i32) -> WeaponType {
     if let Some(held) = equipped_weapon_type(world, object_id).filter(|&t| t != WeaponType::None) {
         return held;
     }
-    if let Some(p) = world
+    if world
         .objects
-        .get_component::<crate::model::Player>(&object_id)
+        .has_component::<crate::model::Player>(&object_id)
     {
-        let form = (p.transform_id != 0)
-            .then(|| world.data.transforms.get(p.transform_id))
-            .flatten()
-            .and_then(|tf| tf.template(p.is_female).base.as_ref())
-            .and_then(|b| b.attack_type.as_deref())
-            .map(WeaponType::from_name)
-            .filter(|&t| t != WeaponType::None);
-        return form.unwrap_or(WeaponType::Fist);
+        return WeaponType::None;
+    }
+    // A transformed NPC: `Transform.getBaseAttackType`, when its template
+    // names one, replaces the NPC template's base type (round 25).
+    if let Some(t) = crate::game_loop::npc::npc_template(world, object_id)
+        && let Some((transformed, _)) =
+            crate::game_loop::admin::transforms::npc_transformed_template(world, object_id, t)
+    {
+        return npc_attack_type(world, &transformed);
     }
     crate::game_loop::npc::npc_template(world, object_id)
         .map_or(WeaponType::Fist, |t| npc_attack_type(world, t))

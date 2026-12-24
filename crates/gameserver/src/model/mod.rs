@@ -329,6 +329,10 @@ pub struct Player {
     /// (`getBaseTemplate`): the root class the client is told and the
     /// collision box.
     pub original_class_id: Option<i32>,
+    /// The class Java's `_fistsWeaponItem` was taken from: `restore` sets it
+    /// once from the class the character logged in on
+    /// (`findFistsWeaponItem(activeClassId)`), and no class change resets it.
+    pub fists_class_id: i32,
     /// Java `Player._hero`. Set by the olympiad's period-end crowning
     /// (`olympiad::crown` → `admin::hero::set_hero`, G25) and cleared when the
     /// next period starts; a fresh session loads whatever was persisted.
@@ -741,6 +745,13 @@ impl Player {
     /// base class.
     pub fn base_template_class(&self) -> i32 {
         self.original_class_id.unwrap_or(self.base_class_id)
+    }
+
+    /// Java `getFistsWeaponItem()`: the item id of the fist template a
+    /// bare-handed player's `getActiveWeaponItem()` answers with — the login
+    /// class's (see [`Self::fists_class_id`]).
+    pub fn fists_item_id(&self) -> i32 {
+        crate::data::ItemData::fists_item_id(self.fists_class_id)
     }
 
     pub fn is_subclass_active(&self) -> bool {

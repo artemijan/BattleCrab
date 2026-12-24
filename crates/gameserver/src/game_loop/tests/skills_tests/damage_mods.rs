@@ -339,8 +339,10 @@ fn weapon_bonus(bonus: Vec<(crate::data::item_data::kinds::WeaponType, f64)>) ->
 }
 
 /// `PhysicalDamageWeaponBonus` multiplies by the bonus for the caster's
-/// attack type: FIST for the unarmed caster here, so a SWORD bonus does
-/// nothing. Without a bonus it hits like a plain `PhysicalDamage`.
+/// attack type: the unarmed player caster here holds its fist template,
+/// whose type is NONE, so neither a FIST nor a SWORD bonus applies (round
+/// 25: FIST used to match). Without a bonus it hits like a plain
+/// `PhysicalDamage`.
 #[test]
 fn the_weapon_bonus_follows_the_attack_type() {
     use crate::data::item_data::kinds::WeaponType;
@@ -371,7 +373,7 @@ fn the_weapon_bonus_follows_the_attack_type() {
 
     assert!(none > 1.0);
     assert_eq!(none, plain);
-    assert!((fist - none * 2.0).abs() < 1.0, "{none} → {fist}");
+    assert_eq!(fist, none);
     assert_eq!(sword, none);
 }
 

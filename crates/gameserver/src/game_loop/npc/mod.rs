@@ -69,11 +69,21 @@ pub(crate) fn recompute_npc_stats(
     // its own buffs.
     shared: Option<crate::model::skill::active_buff::ActiveBuff>,
 ) {
+    let playable = objects.has_component::<crate::model::components::summons::ServitorOf>(&npc_oid);
     let mods = crate::model::npc_stats::NpcStatMods {
-        playable: objects.has_component::<crate::model::components::summons::ServitorOf>(&npc_oid),
+        playable,
         gm_speed: objects
             .get_component::<crate::model::components::stats::GmSpeedFixed>(&npc_oid)
             .map(|g| g.0),
+        // `creature.isPlayable() && isInsideZone(SWAMP)`: the summon's swamp
+        // multiplier, kept on its `Speeds` by `revalidate_npc_zone`.
+        swamp: if playable {
+            objects
+                .get_component::<crate::model::components::stats::Speeds>(&npc_oid)
+                .map_or(1.0, |s| s.swamp_multiplier)
+        } else {
+            1.0
+        },
         ..mods
     };
     if let Some((buffs, mut combat, mut speeds, mut vitals)) = objects.get_many_mut::<(
@@ -707,6 +717,9 @@ fn build_npc_entity(
         // `Npc.onSpawn`: "Recharge shots".
         soulshot_amount: t.soul_shot,
         spiritshot_amount: t.spirit_shot,
+        transform_id: 0,
+        transform_display_id: 0,
+        transform_flying: false,
     };
     let object_id = npc.object_id;
     // `Chest.isMovementDisabled()` is always true: a chest never chases.

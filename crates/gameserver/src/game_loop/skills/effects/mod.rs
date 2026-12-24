@@ -966,9 +966,9 @@ pub(crate) fn apply_instant_effects(
             // come out of the **charges** pool (`min(soulMaxConsumeCount,
             // getCharges())`), and a refused `decreaseCharges` reports the
             // skill unusable and lands nothing.
-            // `_weaponBonus.get(effector.getAttackType())`: an unarmed
-            // creature's attack type is its template's — FIST for a player,
-            // the `<attack type>` for an NPC.
+            // `_weaponBonus.get(effector.getAttackType())`: a bare-handed
+            // player's attack type is its fist template's NONE, an unarmed
+            // NPC's its `<attack type>`.
             SkillEffect::PhysicalDamageWeaponBonus {
                 power,
                 p_def_mod,

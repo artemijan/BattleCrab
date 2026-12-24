@@ -181,6 +181,13 @@ pub struct Npc {
     /// ([`crate::game_loop::npc::shots`]).
     pub soulshot_amount: i32,
     pub spiritshot_amount: i32,
+    /// Java `Creature._transform` on an NPC (a `Transformation` or
+    /// `ChangeBody` effect): the transform id, 0 when none; the display id
+    /// `NpcInfo`'s TRANSFORMATION block sends (`getTransformationDisplayId`,
+    /// 0 for a non-visual form); and whether the form flies (`setFlying`).
+    pub transform_id: i32,
+    pub transform_display_id: i32,
+    pub transform_flying: bool,
 }
 
 /// The `Spawn` of an NPC a GM placed at runtime (`//spawn`, `//spawnat`,
@@ -496,6 +503,9 @@ impl Npc {
             attackable: false,
             soulshot_amount: 0,
             spiritshot_amount: 0,
+            transform_id: 0,
+            transform_display_id: 0,
+            transform_flying: false,
         };
         let extra = (
             Position {

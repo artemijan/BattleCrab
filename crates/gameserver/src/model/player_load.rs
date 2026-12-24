@@ -392,6 +392,7 @@ impl Player {
             base_sp: c.sp,
             base_vitality_points: c.vitality_points,
             original_class_id,
+            fists_class_id: c.class_id,
             is_hero: false,
             true_hero: false,
             visible_name: None,

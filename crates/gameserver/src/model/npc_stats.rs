@@ -103,6 +103,13 @@ pub(crate) struct NpcStatMods {
     /// `//gmspeed`'s multiplier ([`crate::model::components::stats::GmSpeedFixed`]):
     /// the speed stats fixed at template base × it.
     pub gm_speed: Option<f64>,
+    /// `SpeedFinalizer.getBaseSpeed`'s `baseValue *= zone.getMoveBonus()` for
+    /// a playable inside a `SwampZone` (the summon's cached
+    /// [`Speeds::swamp_multiplier`]); 1.0 elsewhere and for every other NPC.
+    pub swamp: f64,
+    /// `Creature.getLevelMod()` of a transformed NPC (`Transform.getLevelMod`,
+    /// the form's level row); `None` keeps `(level + 89) / 100`.
+    pub level_mod: Option<f64>,
 }
 
 impl Default for NpcStatMods {
@@ -117,6 +124,8 @@ impl Default for NpcStatMods {
             playable: false,
             def_floor_base: None,
             gm_speed: None,
+            swamp: 1.0,
+            level_mod: None,
         }
     }
 }
@@ -170,6 +179,15 @@ pub(crate) fn npc_finalized_stats(
     // bonus `npc_combat_stats` has already folded in, so scaling the base here
     // lands on the same number Java's chain does, and the caps below still
     // clamp last exactly like `validateValue`.
+    // A transformed NPC's level mod replaces `(level + 89) / 100` in the
+    // P.Atk, P.Def and M.Def products and inside M.Atk's power.
+    if let Some(level_mod) = mods_in.level_mod {
+        let ratio = level_mod / ((t.level as f64 + 89.0) / 100.0);
+        base.p_atk *= ratio;
+        base.p_def *= ratio;
+        base.m_def *= ratio;
+        base.m_atk *= ratio.powf(2.2072);
+    }
     base.p_atk *= mods_in.atk * mods_in.raid_p_atk;
     base.m_atk *= mods_in.atk * mods_in.raid_m_atk;
     // The attack speeds are taken from the template again rather than from
@@ -267,7 +285,9 @@ pub(crate) fn npc_finalized_stats(
     // `SummonStat.getRunSpeed`/`getWalkSpeed` then add `RunSpeedBoost` and
     // cap at `MaxRunSpeedSummon` again.
     let speed = |stat: Stat, base: f64| {
-        let v = finalize(&mods, stat, base);
+        // The swamp bonus scales the base, ahead of the buff mul/add
+        // (`getBaseSpeed`); `swamp` is 1.0 for anything but a playable.
+        let v = finalize(&mods, stat, base * mods_in.swamp);
         if mods_in.playable {
             // `SummonStat`'s boost-and-cap runs on `getValue`'s result, fixed
             // or not; only the finalizer's own clamp is skipped.
@@ -294,7 +314,7 @@ pub(crate) fn npc_finalized_stats(
         base_swim_walk_spd: 0.0,
         running: false,
         swimming: false,
-        swamp_multiplier: 1.0,
+        swamp_multiplier: mods_in.swamp,
     };
     // `Max{Hp,Mp}Finalizer`: `mul × (baseMax × {CON,MEN} bonus) + add`; the
     // bonus is skipped when the stat is 0 (`getX() > 0 ? bonus : 1`).

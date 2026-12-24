@@ -49,6 +49,7 @@ async fn user_info_test() {
         base_sp: 0,
         base_vitality_points: 0,
         original_class_id: None,
+        fists_class_id: 0,
         is_hero: false,
         true_hero: false,
         visible_name: None,

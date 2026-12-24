@@ -715,6 +715,19 @@ pub(crate) fn recompute_npc_buffed_stats(world: &mut World, target_oid: i32) -> 
         t.is_raid() || crate::game_loop::npc::minions::is_raid_minion(world, target_oid),
     );
     let shared = crate::game_loop::servitor::ability_change_pump(world, target_oid);
+    // A transformed NPC runs over the form's base values and level mod.
+    let transformed =
+        crate::game_loop::admin::transforms::npc_transformed_template(world, target_oid, t);
+    let (t, champion_mods) = match &transformed {
+        Some((form, level_mod)) => (
+            form,
+            crate::model::npc_stats::NpcStatMods {
+                level_mod: *level_mod,
+                ..champion_mods
+            },
+        ),
+        None => (t, champion_mods),
+    };
     crate::game_loop::npc::recompute_npc_stats(
         &mut world.objects,
         &world.data,
