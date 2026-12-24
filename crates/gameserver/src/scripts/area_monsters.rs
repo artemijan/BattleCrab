@@ -11,6 +11,11 @@
 //! seen somebody, went on every three seconds for good. Masa took no notice of
 //! those first seen from afar. The traps of the Garden of Genesis were gone
 //! before their spell was cast.
+//!
+//! Round 20 (`parity-audit-2026-12-24-round20-dragon-valley-small-areas.md`):
+//! the risen knights and the called dead go for the killing player, as Java's
+//! `killer` is, not for a summon; they, and the Fury Kikus, appear as ones
+//! summoned (`isSummonSpawn`).
 
 use crate::game_loop::abnormal::has_abnormal_type;
 use crate::game_loop::combat::has_attack_stance;
@@ -159,7 +164,22 @@ fn nearest_vortex(ctx: &QuestCtx) -> Option<((i32, i32, i32), f64)> {
         .min_by(|a, b| a.1.total_cmp(&b.1))
 }
 
-/// A knight falls, a stronger one stands up in their place.
+/// `addSpawn(…, isSummonSpawn = true)`: those near see `npc` appear as one
+/// summoned.
+pub(crate) fn appears_summoned(ctx: &mut QuestCtx, npc: i32) {
+    if let Some(n) = ctx
+        .world
+        .objects
+        .get_component_mut::<crate::model::npc::Npc>(&npc)
+    {
+        n.show_summon_animation = true;
+    }
+    ctx.npc_broadcast_info(npc);
+}
+
+/// A knight falls, a stronger one stands up in their place and goes for the
+/// player whose side killed it (Java's `killer`, the owner when a summon
+/// struck).
 fn rises_again(ctx: &mut QuestCtx, as_npc: i32, line: i32) {
     let Some((x, y, z, heading)) = ctx.npc_location(ctx.npc) else {
         return;
@@ -168,10 +188,10 @@ fn rises_again(ctx: &mut QuestCtx, as_npc: i32, line: i32) {
         return;
     }
     ctx.add_timer("GONE", 100, ctx.npc, 0);
-    let killer = ctx.killing_playable();
     if let Some(knight) = ctx.add_spawn(as_npc, (x, y, z, heading), false, 0, 0) {
+        appears_summoned(ctx, knight);
         ctx.npc_say_typed(knight, NPC_SHOUT, line);
-        ctx.npc_attack_player_desire(knight, killer);
+        ctx.npc_attack_player_desire(knight, ctx.player);
     }
 }
 
@@ -350,10 +370,10 @@ impl QuestScript for AreaMonsters {
             }
             _ if GRAVE_WARRIORS_AND_CAVE_SERVANTS.contains(&id) => {
                 if ctx.roll(100) < 15 {
-                    let killer = ctx.killing_playable();
                     let place = (x + 40, y + 40, z, heading);
                     if let Some(summoned) = ctx.add_spawn(id, place, false, 120_000, 0) {
-                        ctx.npc_attack_player_desire(summoned, killer);
+                        appears_summoned(ctx, summoned);
+                        ctx.npc_attack_player_desire(summoned, ctx.player);
                     }
                     ctx.npc_say(THE_DEAD_ARE_CALLING);
                 }
@@ -432,8 +452,10 @@ impl QuestScript for AreaMonsters {
                 prey.retain(|p| party.contains(p));
                 prey.push(ctx.player);
                 for player in prey {
-                    if let Some((x, y, z)) = pos_of(ctx.world, player) {
-                        ctx.add_spawn(FURY_KIKU, (x, y, z, 0), true, 180_000, 0);
+                    if let Some((x, y, z)) = pos_of(ctx.world, player)
+                        && let Some(kiku) = ctx.add_spawn(FURY_KIKU, (x, y, z, 0), true, 180_000, 0)
+                    {
+                        appears_summoned(ctx, kiku);
                     }
                 }
                 return;

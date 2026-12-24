@@ -57,15 +57,15 @@ Paths relative to `dist/game/data/scripts/`; port paths relative to `crates/game
 | `ai/areas/Aden/Ruine/Ruine.java` | 103 | ported, not audited | scripts/ruine.rs |  |  |
 | `ai/areas/Aden/Tarti/Tarti.java` | 63 | audited, round 18 (parity-audit-2026-12-24-round18-missing-scripts.md) | scripts/area_npcs.rs | one of three greeting voices + 34360.html; shares the name "Tarti" with `BalthusTarti` (neither has events); test `herphah_tarti_and_penny_show_their_pages` |  |
 | `ai/areas/AncientCityArcan/AncientArcanCity.java` | 168 | audited, round 19 (parity-audit-2026-12-24-round19-late-areas.md) | scripts/arcan_city.rs | §5: screen message effect flag F |  |
-| `ai/areas/AncientCityArcan/Lykus/Lykus.java` | 99 | ported, not audited | scripts/area_npcs.rs |  | F255 |
-| `ai/areas/AncientCityArcan/Mumu/Mumu.java` | 71 | ported, not audited | scripts/area_npcs.rs |  | F255 |
+| `ai/areas/AncientCityArcan/Lykus/Lykus.java` | 99 | audited, round 20 (parity-audit-2026-12-24-round20-dragon-valley-small-areas.md) | scripts/area_npcs.rs | §4.3: any other `trade…` polishes all F | F255 |
+| `ai/areas/AncientCityArcan/Mumu/Mumu.java` | 71 | audited, round 20 (parity-audit-2026-12-24-round20-dragon-valley-small-areas.md) | scripts/area_npcs.rs | §4.5: matching | F255 |
 | `ai/areas/AteliaFortress/AteliaManager/AteliaManager.java` | 737 | audited, round 19 (parity-audit-2026-12-24-round19-late-areas.md) | scripts/atelia_manager.rs | §4: matching (F257 fixes kept, J noted); Left: alert squads go after 30 min, 18 spies, third-floor range | F257 |
-| `ai/areas/AteliaFortress/TeleportDevice/TeleportDevice.java` | 96 | ported, not audited | scripts/area_npcs.rs |  | F255 |
+| `ai/areas/AteliaFortress/TeleportDevice/TeleportDevice.java` | 96 | audited, round 20 (parity-audit-2026-12-24-round20-dragon-valley-small-areas.md) | scripts/area_npcs.rs | §4.5: matching | F255 |
 | `ai/areas/BeastFarm/BabyPets.java` | 123 | ported, not audited | scripts/baby_pets.rs |  | F257 |
 | `ai/areas/BeastFarm/BeastFarm.java` | 484 | partial | scripts/beast_farm.rs | R5-QA (q20): the taming jewel only | F23 |
 | `ai/areas/BeastFarm/ImprovedBabyPets.java` | 199 | ported, not audited | scripts/baby_pets.rs |  | F257 |
 | `ai/areas/BeastFarm/Tunatun/Tunatun.java` | 95 | ported, not audited | scripts/tunatun.rs |  | F205 |
-| `ai/areas/BloodySwampland/BloodySwampland.java` | 51 | ported, not audited | scripts/area_monsters.rs |  | F255 |
+| `ai/areas/BloodySwampland/BloodySwampland.java` | 51 | audited, round 20 (parity-audit-2026-12-24-round20-dragon-valley-small-areas.md) | scripts/area_monsters.rs | §2.1: matching | F255 |
 | `ai/areas/CrumaTower/Alarm/Alarm.java` | 362 | ported, not audited | scripts/cruma_alarm.rs |  |  |
 | `ai/areas/CrumaTower/CrumaTower.java` | 86 | ported, not audited | scripts/cruma_alarm.rs |  |  |
 | `ai/areas/DenOfEvil/DenOfEvil.java` | 232 | n/a | — | `@Disabled` in Java (the Kasha-eye zone script) |  |
@@ -73,21 +73,21 @@ Paths relative to `dist/game/data/scripts/`; port paths relative to `crates/game
 | `ai/areas/DenOfEvil/RagnaOrcCommander.java` | 58 | ported, not audited | scripts/den_of_evil.rs |  |  |
 | `ai/areas/DenOfEvil/RagnaOrcHero.java` | 53 | ported, not audited | scripts/den_of_evil.rs |  |  |
 | `ai/areas/DenOfEvil/RagnaOrcSeer.java` | 53 | ported, not audited | scripts/den_of_evil.rs |  |  |
-| `ai/areas/DragonValley/DragonValleySummoners.java` | 90 | ported, not audited | scripts/area_monsters.rs |  | F255 |
-| `ai/areas/DragonValley/DragonVortex/DragonVortex.java` | 124 | ported, not audited | scripts/area_npcs.rs |  | F255 |
-| `ai/areas/DragonValley/LairOfAntharas.java` | 141 | ported, not audited | scripts/area_monsters.rs |  | F255 |
-| `ai/areas/DragonValley/LeopardDragonHachling.java` | 121 | ported, not audited | scripts/area_monsters.rs |  | F255 |
-| `ai/areas/DragonValley/MercenaryCaptain.java` | 69 | ported, not audited | scripts/area_monsters.rs |  | F255 |
-| `ai/areas/DragonValley/MercenaryTeleport/MercenaryTeleport.java` | 84 | ported, not audited | scripts/area_npcs.rs |  | F255 |
-| `ai/areas/DragonValley/Namo.java` | 69 | ported, not audited | scripts/area_monsters.rs |  | F204 F255 |
-| `ai/areas/DragonValley/Rakun.java` | 69 | ported, not audited | scripts/area_monsters.rs |  | F255 |
-| `ai/areas/DragonValley/SeparatedSoul/SeparatedSoul.java` | 109 | ported, not audited | scripts/area_npcs.rs |  | F255 |
+| `ai/areas/DragonValley/DragonValleySummoners.java` | 90 | audited, round 20 (parity-audit-2026-12-24-round20-dragon-valley-small-areas.md) | scripts/area_monsters.rs | §1.1–1.2, §1.6: go for the player, summon spawn F | F255 |
+| `ai/areas/DragonValley/DragonVortex/DragonVortex.java` | 124 | audited, round 20 (parity-audit-2026-12-24-round20-dragon-valley-small-areas.md) | scripts/area_npcs.rs | §3.1–3.2: raid summon spawn F | F255 |
+| `ai/areas/DragonValley/LairOfAntharas.java` | 141 | audited, round 20 (parity-audit-2026-12-24-round20-dragon-valley-small-areas.md) | scripts/area_monsters.rs | §1.1–1.3: knights go for the player, summon spawn F; Left: spawn heading at home | F255 |
+| `ai/areas/DragonValley/LeopardDragonHachling.java` | 121 | audited, round 20 (parity-audit-2026-12-24-round20-dragon-valley-small-areas.md) | scripts/area_monsters.rs | §1.4: matching | F255 |
+| `ai/areas/DragonValley/MercenaryCaptain.java` | 69 | audited, round 20 (parity-audit-2026-12-24-round20-dragon-valley-small-areas.md) | scripts/area_monsters.rs | §1.5: matching (F255 J kept) | F255 |
+| `ai/areas/DragonValley/MercenaryTeleport/MercenaryTeleport.java` | 84 | audited, round 20 (parity-audit-2026-12-24-round20-dragon-valley-small-areas.md) | scripts/area_npcs.rs | §3.3: matching | F255 |
+| `ai/areas/DragonValley/Namo.java` | 69 | audited, round 20 (parity-audit-2026-12-24-round20-dragon-valley-small-areas.md) | scripts/area_monsters.rs | §1.5: matching (F255 J kept) | F204 F255 |
+| `ai/areas/DragonValley/Rakun.java` | 69 | audited, round 20 (parity-audit-2026-12-24-round20-dragon-valley-small-areas.md) | scripts/area_monsters.rs | §1.5: matching (F255 J kept) | F255 |
+| `ai/areas/DragonValley/SeparatedSoul/SeparatedSoul.java` | 109 | audited, round 20 (parity-audit-2026-12-24-round20-dragon-valley-small-areas.md) | scripts/area_npcs.rs | §3.3: matching | F255 |
 | `ai/areas/EnchantedValley/Celestiel/Celestiel.java` | 110 | ported, not audited | scripts/celestiel.rs | parity-checked: "ported 2026-12-22" (page-button census), not compared |  |
-| `ai/areas/EnchantedValley/FlowerBud.java` | 75 | ported, not audited | scripts/area_monsters.rs |  | F255 |
-| `ai/areas/FaeronVillage/AltarOfSouls/AltarOfSouls.java` | 124 | ported, not audited | scripts/area_npcs.rs |  | F255 |
+| `ai/areas/EnchantedValley/FlowerBud.java` | 75 | audited, round 20 (parity-audit-2026-12-24-round20-dragon-valley-small-areas.md) | scripts/area_monsters.rs | §2.2: matching | F255 |
+| `ai/areas/FaeronVillage/AltarOfSouls/AltarOfSouls.java` | 124 | audited, round 20 (parity-audit-2026-12-24-round20-dragon-valley-small-areas.md) | scripts/area_npcs.rs | §4.4: boss summon spawn F | F255 |
 | `ai/areas/FaeronVillage/RemembranceTower/RemembranceTower.java` | 71 | ported, not audited | scripts/remembrance_tower.rs |  |  |
 | `ai/areas/FairySettlement/LargeCocoon/LargeCocoon.java` | 353 | ported, not audited | scripts/large_cocoon.rs |  |  |
-| `ai/areas/FairySettlement/Wisp.java` | 95 | ported, not audited | scripts/area_monsters.rs |  | F255 |
+| `ai/areas/FairySettlement/Wisp.java` | 95 | audited, round 20 (parity-audit-2026-12-24-round20-dragon-valley-small-areas.md) | scripts/area_monsters.rs | §2.3: matching | F255 |
 | `ai/areas/FantasyIsle/HandysBlockCheckerEvent.java` | 109 | audited, round 19 (parity-audit-2026-12-24-round19-late-areas.md) | scripts/handys_block_checker.rs | §6.1: matching; Left: disabled event answers nothing |  |
 | `ai/areas/FantasyIsle/KrateisCube.java` | 83 | audited, round 19 (parity-audit-2026-12-24-round19-late-areas.md) | scripts/krateis_cube.rs, game_loop/events/krateis_cube.rs | §6.2: matching; respawn by the config shares F (backlog r17 §3.3) | F263 |
 | `ai/areas/FantasyIsle/Parade.java` | 301 | audited, round 19 (parity-audit-2026-12-24-round19-late-areas.md) | scripts/fantasy_isle.rs | §6.3: matching | F257 |
@@ -97,38 +97,38 @@ Paths relative to `dist/game/data/scripts/`; port paths relative to `crates/game
 | `ai/areas/ForgeOfTheGods/Rooney.java` | 144 | ported, not audited | scripts/forge_of_the_gods.rs |  | F67 |
 | `ai/areas/FrozenLabyrinth/FrozenLabyrinth.java` | 66 | ported, not audited | scripts/frozen_labyrinth.rs |  |  |
 | `ai/areas/GainakUnderground/GainakSiege.java` | 182 | audited, round 18 (parity-audit-2026-12-24-round18-missing-scripts.md) | scripts/gainak_siege.rs (+ zone_data.rs loads siege zone 60019) | 120-180 min peace / 30 min war, assassins, town trigger + screen messages, PvP/siege flags in 60019, town peace off for the whole war, also for summons/NPCs; logout on the battlefield at war goes to town; `AnnounceGainakSiege = False`; test `gainak_goes_to_war_every_two_to_three_hours`, round 18 tests. Left: NO_SUMMON_FRIEND flag (Java FIXME) |  |
-| `ai/areas/GainakUnderground/Lailly/Lailly.java` | 110 | ported, not audited | scripts/area_npcs.rs |  | F255 |
+| `ai/areas/GainakUnderground/Lailly/Lailly.java` | 110 | audited, round 20 (parity-audit-2026-12-24-round20-dragon-valley-small-areas.md) | scripts/area_npcs.rs | §5.4: matching (J noted) | F255 |
 | `ai/areas/GainakUnderground/TavernEmployee/TavernEmployee.java` | 215 | ported, not audited | scripts/talking_island_folk.rs |  | F254 |
 | `ai/areas/GardenOfGenesis/Apherus/Apherus.java` | 201 | ported, not audited | scripts/apherus.rs |  | F218 |
 | `ai/areas/GardenOfGenesis/ApherusLookout/ApherusLookout.java` | 85 | ported, not audited | scripts/apherus.rs |  |  |
-| `ai/areas/GardenOfGenesis/GardenWatchman.java` | 109 | ported, not audited | scripts/area_monsters.rs |  | F255 |
-| `ai/areas/GardenOfGenesis/GenesisVines.java` | 81 | ported, not audited | scripts/area_monsters.rs |  | F255 |
+| `ai/areas/GardenOfGenesis/GardenWatchman.java` | 109 | audited, round 20 (parity-audit-2026-12-24-round20-dragon-valley-small-areas.md) | scripts/area_monsters.rs | §2.4: matching (F255 J kept) | F255 |
+| `ai/areas/GardenOfGenesis/GenesisVines.java` | 81 | audited, round 20 (parity-audit-2026-12-24-round20-dragon-valley-small-areas.md) | scripts/area_monsters.rs | §2.4: matching | F255 |
 | `ai/areas/GardenOfGenesis/Statues/Statues.java` | 126 | ported, not audited | scripts/statues.rs | parity-checked: "ported 2026-12-22" (page-button census), not compared |  |
 | `ai/areas/GardenOfSpirits/Belas/Belas.java` | 99 | ported, not audited | scripts/belas.rs | parity-checked: "ported 2026-12-22" (page-button census), not compared |  |
 | `ai/areas/GardenOfSpirits/Dinford/Dinford.java` | 113 | ported, not audited | scripts/dinford.rs | parity-checked: "ported 2026-12-22" (page-button census), not compared |  |
-| `ai/areas/GardenOfSpirits/Eubina/Eubina.java` | 79 | ported, not audited | scripts/area_npcs.rs |  | F255 |
-| `ai/areas/GardenOfSpirits/FuryKiku.java` | 105 | ported, not audited | scripts/area_monsters.rs |  | F255 |
+| `ai/areas/GardenOfSpirits/Eubina/Eubina.java` | 79 | audited, round 20 (parity-audit-2026-12-24-round20-dragon-valley-small-areas.md) | scripts/area_npcs.rs | §4.5: matching | F255 |
+| `ai/areas/GardenOfSpirits/FuryKiku.java` | 105 | audited, round 20 (parity-audit-2026-12-24-round20-dragon-valley-small-areas.md) | scripts/area_monsters.rs | §2.5: summon spawn F (F255 J kept) | F255 |
 | `ai/areas/GardenOfSpirits/GardenOfSpirits.java` | 114 | audited | scripts/area_scenes.rs | R19-outposts (`parity-audit-2026-12-24-round19-outposts-wild-areas.md`) §5 | F256 |
 | `ai/areas/GardenOfSpirits/Isabella.java` | 142 | audited | scripts/area_scenes.rs | R19-outposts (`parity-audit-2026-12-24-round19-outposts-wild-areas.md`) §5; ported this round | F256 |
-| `ai/areas/GardenOfSpirits/Rotoeh/Rotoeh.java` | 79 | ported, not audited | scripts/area_npcs.rs |  | F255 |
-| `ai/areas/GiantsCave/GiantsCave.java` | 137 | ported, not audited | scripts/area_npcs.rs |  | F255 |
+| `ai/areas/GardenOfSpirits/Rotoeh/Rotoeh.java` | 79 | audited, round 20 (parity-audit-2026-12-24-round20-dragon-valley-small-areas.md) | scripts/area_npcs.rs | §4.5: matching | F255 |
+| `ai/areas/GiantsCave/GiantsCave.java` | 137 | audited, round 20 (parity-audit-2026-12-24-round20-dragon-valley-small-areas.md) | scripts/area_npcs.rs | §4.5: matching | F255 |
 | `ai/areas/Giran/Kekropus/Kekropus.java` | 191 | audited | scripts/helios.rs | R18 `parity-audit-2026-12-24-round18-r18-bosses-seeds.md` §1 | F240 |
 | `ai/areas/GuillotineFortress/GuillotineFortress.java` | 113 | ported, not audited | scripts/guillotine_fortress.rs |  | F222 |
 | `ai/areas/GuillotineFortress/Spirit.java` | 139 | ported, not audited | scripts/guillotine_fortress.rs |  | F197 |
-| `ai/areas/Heine/WrapGate.java` | 77 | ported, not audited | scripts/area_npcs.rs |  | F255 |
+| `ai/areas/Heine/WrapGate.java` | 77 | audited, round 20 (parity-audit-2026-12-24-round20-dragon-valley-small-areas.md) | scripts/area_npcs.rs | §4.5: matching | F255 |
 | `ai/areas/HellboundIsland/BelethsMagicCircle/EnchantedMegaliths.java` | 341 | audited, round 19 (parity-audit-2026-12-24-round19-late-areas.md) | scripts/enchanted_megaliths.rs | §7.1: matching | F257 |
-| `ai/areas/HellboundIsland/LeonaBlackbird/LeonaBlackbird.java` | 74 | ported, not audited | scripts/area_npcs.rs |  | F255 |
-| `ai/areas/HellboundIsland/Masa/Masa.java` | 96 | ported, not audited | scripts/area_monsters.rs |  | F255 |
-| `ai/areas/HellboundIsland/Theorn/Theorn.java` | 245 | ported, not audited | scripts/area_npcs.rs |  | F255 F257 |
+| `ai/areas/HellboundIsland/LeonaBlackbird/LeonaBlackbird.java` | 74 | audited, round 20 (parity-audit-2026-12-24-round20-dragon-valley-small-areas.md) | scripts/area_npcs.rs | §4.5: matching | F255 |
+| `ai/areas/HellboundIsland/Masa/Masa.java` | 96 | audited, round 20 (parity-audit-2026-12-24-round20-dragon-valley-small-areas.md) | scripts/area_monsters.rs | §2.6: matching (F255 J kept) | F255 |
+| `ai/areas/HellboundIsland/Theorn/Theorn.java` | 245 | audited, round 20 (parity-audit-2026-12-24-round20-dragon-valley-small-areas.md) | scripts/area_npcs.rs | §5.1–5.3: light roll sense, screen message params F; Left: first call 3 s after spawn (talking_island_folk.rs) | F255 F257 |
 | `ai/areas/HotSprings/HotSprings.java` | 110 | ported, not audited | scripts/hot_springs.rs |  |  |
 | `ai/areas/HuntersVillage/Merlot/Merlot.java` | 108 | ported, not audited | scripts/merlot.rs | parity-checked: "ported 2026-12-22" (page-button census), not compared |  |
 | `ai/areas/ImperialTomb/BloodySuccubus.java` | 285 | audited, round 19 (parity-audit-2026-12-24-round19-late-areas.md) | scripts/succubi.rs | §7.3: matching | F257 |
 | `ai/areas/ImperialTomb/FourSepulchers/FourSepulchers.java` | 813 | audited, round 19 (parity-audit-2026-12-24-round19-late-areas.md) | scripts/four_sepulchers.rs, game_loop/activities/four_sepulchers.rs | §1: ENTER/OPEN_GATE bypasses, entry at :55, chest on the hour, 50-min oust to town, announcements, gatekeeper reset, goblets, wave-2 roll, statue/victim F |  |
 | `ai/areas/ImperialTomb/Zenya/Zenya.java` | 84 | audited, round 19 (parity-audit-2026-12-24-round19-late-areas.md) | scripts/zenya.rs | parity-checked: "ported 2026-12-22" (page-button census), not compared; §7.4: matching |  |
 | `ai/areas/IsleOfPrayer/DarkWaterDragon.java` | 246 | audited, round 19 (parity-audit-2026-12-24-round19-late-areas.md) | scripts/dark_water_dragon.rs | §7.2: matching | F257 |
-| `ai/areas/IsleOfPrayer/EvasGiftBox.java` | 65 | ported, not audited | scripts/area_monsters.rs |  | F255 |
-| `ai/areas/IsleOfPrayer/IsleOfPrayer.java` | 79 | ported, not audited | scripts/area_monsters.rs |  | F255 |
-| `ai/areas/IsleOfPrayer/Rignos/Rignos.java` | 115 | ported, not audited | scripts/area_npcs.rs |  | F255 |
+| `ai/areas/IsleOfPrayer/EvasGiftBox.java` | 65 | audited, round 20 (parity-audit-2026-12-24-round20-dragon-valley-small-areas.md) | scripts/area_monsters.rs | §2.7: matching | F255 |
+| `ai/areas/IsleOfPrayer/IsleOfPrayer.java` | 79 | audited, round 20 (parity-audit-2026-12-24-round20-dragon-valley-small-areas.md) | scripts/area_monsters.rs | §2.7: matching | F255 |
+| `ai/areas/IsleOfPrayer/Rignos/Rignos.java` | 115 | audited, round 20 (parity-audit-2026-12-24-round20-dragon-valley-small-areas.md) | scripts/area_npcs.rs | §4.5: matching | F255 |
 | `ai/areas/IsleOfSouls/HillsOfGold.java` | 115 | audited | scripts/wild_areas.rs | R19-outposts (`parity-audit-2026-12-24-round19-outposts-wild-areas.md`) §4; Left: spawn headings | F256 |
 | `ai/areas/IvoryTower/AvantGarde/AvantGarde.java` | 152 | audited | scripts/avant_garde.rs | R18-class-skill (`parity-audit-2026-12-24-round18-class-skill-npcs.md`) |  |
 | `ai/areas/KetraOrcOutpust/KetraOrcSupport/KetraOrcSupport.java` | 245 | audited | scripts/orc_outposts.rs | R19-outposts (`parity-audit-2026-12-24-round19-outposts-wild-areas.md`) §1 | F256 |
@@ -138,12 +138,12 @@ Paths relative to `dist/game/data/scripts/`; port paths relative to `crates/game
 | `ai/areas/KeucereusAllianceBase/LindviorScene.java` | 164 | audited | scripts/area_scenes.rs | R19-outposts (`parity-audit-2026-12-24-round19-outposts-wild-areas.md`) §6 | F256 |
 | `ai/areas/KeucereusAllianceBase/Nottingale/Nottingale.java` | 132 | ported, not audited | scripts/nottingale.rs |  |  |
 | `ai/areas/KeucereusAllianceBase/Plenos.java` | 60 | ported, not audited | scripts/talking_island_folk.rs |  | F254 |
-| `ai/areas/KeucereusAllianceBase/SeedTeleportDevice/SeedTeleportDevice.java` | 94 | ported, not audited | scripts/area_npcs.rs |  | F255 |
-| `ai/areas/MithrilMines/GraveRobbers.java` | 58 | ported, not audited | scripts/area_monsters.rs |  | F255 |
-| `ai/areas/MithrilMines/MithrilMinesTeleporter/MithrilMinesTeleporter.java` | 89 | ported, not audited | scripts/area_npcs.rs |  | F255 |
+| `ai/areas/KeucereusAllianceBase/SeedTeleportDevice/SeedTeleportDevice.java` | 94 | audited, round 20 (parity-audit-2026-12-24-round20-dragon-valley-small-areas.md) | scripts/area_npcs.rs | §4.5: matching | F255 |
+| `ai/areas/MithrilMines/GraveRobbers.java` | 58 | audited, round 20 (parity-audit-2026-12-24-round20-dragon-valley-small-areas.md) | scripts/area_monsters.rs | §2.8: matching | F255 |
+| `ai/areas/MithrilMines/MithrilMinesTeleporter/MithrilMinesTeleporter.java` | 89 | audited, round 20 (parity-audit-2026-12-24-round20-dragon-valley-small-areas.md) | scripts/area_npcs.rs | §4.1: no page away from its spots F | F255 |
 | `ai/areas/MonasteryOfSilence/MonasteryOfSilence.java` | 296 | n/a | — | dead content on this dist: none of its NPCs spawn (port note, scripts/mod.rs "slice 7"; not re-verified) |  |
 | `ai/areas/OrbisTemple/OrbisTempleStatues.java` | 138 | audited | scripts/wild_areas.rs | R19-outposts (`parity-audit-2026-12-24-round19-outposts-wild-areas.md`) §4 | F256 |
-| `ai/areas/OrcBarracks/OrcBarracks.java` | 88 | ported, not audited | scripts/area_monsters.rs |  | F255 |
+| `ai/areas/OrcBarracks/OrcBarracks.java` | 88 | audited, round 20 (parity-audit-2026-12-24-round20-dragon-valley-small-areas.md) | scripts/area_monsters.rs | §2.9: matching | F255 |
 | `ai/areas/PaganTemple/PaganKeys.java` | 112 | ported, not audited | scripts/pagan_keys.rs |  |  |
 | `ai/areas/PaganTemple/PaganTeleporters/PaganTeleporters.java` | 145 | ported, not audited | scripts/pagan_teleporters.rs |  |  |
 | `ai/areas/Parnassus/EntrancePortalToCrystalCaverns/EntrancePortalToCrystalCaverns.java` | 214 | audited | scripts/crystal_caverns.rs | parity-audit-2026-12-24-round19-caverns-chambers §1 | F248 |
@@ -168,7 +168,7 @@ Paths relative to `dist/game/data/scripts/`; port paths relative to `crates/game
 | `ai/areas/SelMahumTrainingGrounds/SelMahumSquad.java` | 413 | audited | scripts/sel_mahum.rs | R19-outposts (`parity-audit-2026-12-24-round19-outposts-wild-areas.md`) §2; Left: campfire-end scope, soup-failure TODO | F256 F271 |
 | `ai/areas/SilentValley/SilentValley.java` | 215 | audited | scripts/wild_areas.rs | R19-outposts (`parity-audit-2026-12-24-round19-outposts-wild-areas.md`) §4 | F256 |
 | `ai/areas/StakatoNest/StakatoNest.java` | 275 | audited | scripts/wild_areas.rs | R19-outposts (`parity-audit-2026-12-24-round19-outposts-wild-areas.md`) §4; Left: chief heading | F256 |
-| `ai/areas/StakatoNest/StakatoNestTeleporter/StakatoNestTeleporter.java` | 87 | ported, not audited | scripts/area_npcs.rs |  | F255 |
+| `ai/areas/StakatoNest/StakatoNestTeleporter/StakatoNestTeleporter.java` | 87 | audited, round 20 (parity-audit-2026-12-24-round20-dragon-valley-small-areas.md) | scripts/area_npcs.rs | §4.5: matching | F255 |
 | Talking Island folk, 44 files in `ai/areas/TalkingIsland/`: Apprentice/Apprentice.java (84), Banette.java (79), Bink.java (60), BoyAndGirl.java (98), Devno.java (93), DrillSergeant.java (88), Eleve.java (84), Gagabu.java (67), Galad.java (61), GiantSoldiers/GiantSoldiers.java (156), GuardSoldier.java (66), Hadel/Hadel.java (88), Handermonkey.java (72), Hera.java (61), Heymond.java (79), Holly.java (66), Karonf.java (84), Luderic.java (72), Lumi.java (68), Mahram.java (60), Mai.java (60), MarinSmith.java (60), Marsha.java (84), Milia.java (70), Morgan.java (84), Oris.java (73), Rubentis.java (84), Ruks.java (61), Sebion.java (60), Shannon.java (60), Sodian.java (67), Stiller.java (67), Theodore.java (60), TomaJunior.java (66), TrainingGolem.java (46), TrainningSoldier.java (76), Walkers/Allada.java (79), Walkers/Mei.java (66), Walkers/Remons.java (75), Walkers/Rinne.java (87), Walkers/Rotina.java (79), Walkers/Soros.java (71), Walkers/WalkerAI.java (64), YeSagiraGuards.java (77) | 3262 | ported, not audited | scripts/talking_island_folk.rs |  | F77 F86 F212 F254 |
 | `ai/areas/TalkingIsland/AwakeningMaster/AwakeningMaster.java` | 364 | audited | scripts/awakening_master.rs | R1 §D; parity-checked |  |
 | `ai/areas/TalkingIsland/Hardin/Hardin.java` | 263 | audited | scripts/hardin.rs | R18-class-skill (`parity-audit-2026-12-24-round18-class-skill-npcs.md`) | F94 F183 |
@@ -182,15 +182,15 @@ Paths relative to `dist/game/data/scripts/`; port paths relative to `crates/game
 | `ai/areas/TalkingIsland/YeSegiraTeleportDevice/YeSegiraTeleportDevice.java` | 139 | audited | scripts/ye_segira_teleport_device.rs | R5-QB (read with 10365) |  |
 | `ai/areas/TowerOfInsolence/ToIVortex/ToIVortex.java` | 145 | ported, not audited | scripts/misc_npcs.rs |  |  |
 | `ai/areas/TownOfGiran/Alexandria/Alexandria.java` | 152 | ported, not audited | scripts/alexandria.rs | parity-checked: "ported 2026-12-22" (page-button census), not compared |  |
-| `ai/areas/TownOfGludio/Acateo/Acateo.java` | 69 | ported, not audited | scripts/area_npcs.rs |  | F255 |
+| `ai/areas/TownOfGludio/Acateo/Acateo.java` | 69 | audited, round 20 (parity-audit-2026-12-24-round20-dragon-valley-small-areas.md) | scripts/area_npcs.rs | §4.5: matching | F255 |
 | `ai/areas/TownOfGoddard/Cerenas/Cerenas.java` | 75 | ported, not audited | scripts/cerenas.rs | parity-checked: "ported 2026-12-22" (page-button census), not compared |  |
 | `ai/areas/VarkaSilenosBarracks/VarkaSilenosSupport/VarkaSilenosSupport.java` | 245 | audited | scripts/orc_outposts.rs | R19-outposts (`parity-audit-2026-12-24-round19-outposts-wild-areas.md`) §1 | F256 |
-| `ai/areas/WallOfArgos/ElmoredenServantsGhost/ElmoredenServantsGhost.java` | 87 | ported, not audited | scripts/area_npcs.rs |  | F255 |
+| `ai/areas/WallOfArgos/ElmoredenServantsGhost/ElmoredenServantsGhost.java` | 87 | audited, round 20 (parity-audit-2026-12-24-round20-dragon-valley-small-areas.md) | scripts/area_npcs.rs | §4.2: two places only F | F255 |
 | `ai/areas/Wastelands/Wastelands.java` | 353 | audited, round 18 (parity-audit-2026-12-24-round18-missing-scripts.md) | scripts/wastelands.rs | guard salutes, Joel/Schuazen vs Kanilov/Poslof, Sakum commando waves; Java's swapped shouts and last-match attack loop fixed; tests `the_wastelands_commander_has_his_guards_salute`, `joel_goes_for_a_regenerated_kanilov`, `commandos_keep_coming_at_sakum`; commander shout radius 1000. Left: corpses not counted as near |  |
-| `ai/areas/WharfGludioAirships/FortuneTelling/FortuneTelling.java` | 63 | ported, not audited | scripts/area_npcs.rs |  | F255 |
+| `ai/areas/WharfGludioAirships/FortuneTelling/FortuneTelling.java` | 63 | audited, round 20 (parity-audit-2026-12-24-round20-dragon-valley-small-areas.md) | scripts/area_npcs.rs | §4.5: matching | F255 |
 | `ai/areas/WharfGludioAirships/ZealotOfShilen/ZealotOfShilen.java` | 110 | audited | scripts/area_scenes.rs | R19-outposts (`parity-audit-2026-12-24-round19-outposts-wild-areas.md`) §6 | F256 |
 | `ai/areas/WindmillHill/Commando.java` | 61 | ported, not audited | scripts/talking_island_folk.rs |  | F254 |
-| `ai/areas/WindyHill/WindVortex.java` | 61 | ported, not audited | scripts/area_monsters.rs |  | F255 |
+| `ai/areas/WindyHill/WindVortex.java` | 61 | audited, round 20 (parity-audit-2026-12-24-round20-dragon-valley-small-areas.md) | scripts/area_monsters.rs | §2.9: matching | F255 |
 | `ai/areas/package-info.java` | 24 | n/a | — | package doc, no code |  |
 
 ### `ai/bosses` (49 files, 21,115 lines)

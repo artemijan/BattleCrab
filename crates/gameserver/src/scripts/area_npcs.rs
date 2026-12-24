@@ -9,6 +9,10 @@
 //! F255: the Dragon Vortex never began the minute's rest it asks about, so a
 //! raid a click could be called. The button on Eubina's page is Rotoeh's, and
 //! showed Rotoeh's refusal.
+//!
+//! Round 20 (`parity-audit-2026-12-24-round20-dragon-valley-small-areas.md`):
+//! the Vortex's raids and the Altar's bosses appear as ones summoned; Theorn's
+//! light wins on the high rolls, and only his last payment names the player.
 
 use crate::data::item_data::ADENA_ID;
 use crate::game_loop::character::faction::Faction;
@@ -17,6 +21,7 @@ use crate::game_loop::combat::death::remove_exp_and_sp;
 use crate::game_loop::quests::{QuestCtx, QuestScript};
 use crate::game_loop::servitor::servitors_of;
 use crate::network::server_packets::ex_show_screen_message_npc_string;
+use crate::scripts::area_monsters::appears_summoned;
 
 type Place = (i32, i32, i32);
 
@@ -241,7 +246,9 @@ pub const AREA_NPCS: [AreaNpc; 26] = [
         first: Some(own_page),
         talk: nothing,
         event: |ctx, event| {
-            let n = event.strip_prefix("teleport")?;
+            let n = event
+                .strip_prefix("teleport")
+                .filter(|n| matches!(*n, "1" | "2"))?;
             let carries = |item| ctx.quest_items_count(item) > 0;
             if !carries(USED_GRAVE_PASS) && !carries(ANTIQUE_BROOCH) {
                 return page("31920-no.html");
@@ -272,7 +279,8 @@ pub const AREA_NPCS: [AreaNpc; 26] = [
             } else if near(179_560, -182_956) {
                 "32652-03.htm"
             } else {
-                return ctx.no_quest_html();
+                // Java's `super.onFirstTalk`: no page at all.
+                return String::new();
             };
             page.to_string()
         }),
@@ -503,7 +511,9 @@ fn dragon_vortex(ctx: &mut QuestCtx, event: &str) -> Option<String> {
     let roll = ctx.roll(100);
     let raid = RAIDS.iter().find(|(below, _)| roll < *below)?.1;
     let (dx, dy) = (ctx.roll(1001) - 500, ctx.roll(1001) - 500);
-    ctx.add_spawn(raid, (x + dx, y + dy, z + 20, 0), false, RAID_STAYS_MS, 0);
+    if let Some(raid) = ctx.add_spawn(raid, (x + dx, y + dy, z + 20, 0), false, RAID_STAYS_MS, 0) {
+        appears_summoned(ctx, raid);
+    }
     ctx.add_timer(RESTS, VORTEX_RESTS_MS, ctx.npc, 0);
     None
 }
@@ -571,7 +581,8 @@ fn lykus(ctx: &mut QuestCtx, event: &str) -> Option<String> {
         "33521-01.html" | "33521-02.html" | "33521-03.html" | "33521-04.html" | "33521-05.html"
         | "33521-07.html" | "33521-08.html" | "33521-12.html" => return page(event),
         "trade1" => 1,
-        "tradeAll" => shields,
+        // Java: any other `trade…` polishes them all.
+        _ if event.starts_with("trade") => shields,
         _ => return None,
     };
     if shields == 0 {
@@ -609,7 +620,9 @@ fn altar_of_souls(ctx: &mut QuestCtx, event: &str) -> Option<String> {
         z + 20,
         ctx.roll(64_000),
     );
-    ctx.add_spawn(boss, place, false, 0, 0);
+    if let Some(boss) = ctx.add_spawn(boss, place, false, 0, 0) {
+        appears_summoned(ctx, boss);
+    }
     Some(format!("33920-{n}.html"))
 }
 
@@ -725,8 +738,14 @@ fn theorn(ctx: &mut QuestCtx, event: &str) -> Option<String> {
             return None;
         }
         ctx.add_plain_exp_and_sp(0, 1_000_000 << step);
+        // Only the last line names the player; the others carry nothing.
         let name = ctx.player_name();
-        let pkt = ex_show_screen_message_npc_string(paid, 2, 5000, &[&name]);
+        let params: &[&str] = if step == RESEARCH.len() - 1 {
+            &[&name]
+        } else {
+            &[]
+        };
+        let pkt = ex_show_screen_message_npc_string(paid, 2, 5000, params);
         crate::game_loop::helpers::send_to_player(ctx.world, ctx.player, pkt);
         end_research(ctx);
         return None;
@@ -745,7 +764,10 @@ fn theorn(ctx: &mut QuestCtx, event: &str) -> Option<String> {
     }
     ctx.take_items(ADENA_ID, RESEARCH_ADENA);
     remove_exp_and_sp(ctx.world, player, 0, RESEARCH_SP, false);
-    if ctx.roll(10) < 5 {
+    // Java: `isLight ? getRandom(10) > 4 : getRandom(10) < 5`, a half either
+    // way but from opposite ends of the roll.
+    let roll = ctx.roll(10);
+    if if what == "light" { roll > 4 } else { roll < 5 } {
         ctx.npc_trigger_cast_on_player(success, 1);
     } else {
         end_research(ctx);

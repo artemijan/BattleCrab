@@ -550,7 +550,7 @@ fn theorn_pays_or_does_not() {
         .sp = 2_000_000;
     event(&mut world, theorn, "Theorn", "light_5");
     assert_eq!(sp(&world), 2_000_000, "one after the other");
-    world.force_roll(0);
+    world.force_roll(9);
     event(&mut world, theorn, "Theorn", "light_1");
     pass(&mut world, 7);
     assert!(has_buff(&world, PLAYER, 16136));
@@ -564,7 +564,7 @@ fn theorn_pays_or_does_not() {
     event(&mut world, theorn, "Theorn", "stop_2");
     assert_eq!(sp(&world), 3_000_000);
     assert!(!has_buff(&world, PLAYER, 16137));
-    world.force_roll(9);
+    world.force_roll(0);
     event(&mut world, theorn, "Theorn", "light_1");
     event(&mut world, theorn, "Theorn", "stop_1");
     assert_eq!(sp(&world), 2_500_000, "lost");
