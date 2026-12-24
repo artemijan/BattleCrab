@@ -766,7 +766,11 @@ fn removereuse(world: &mut World, client_id: u32, object_id: i32, args: &[&str])
             .objects
             .get_component::<crate::model::components::skills::Reuses>(&target)
     {
-        let packet = crate::network::server_packets::skill_cool_time(reuses, world.tick);
+        let packet = crate::network::server_packets::skill_cool_time(
+            reuses,
+            world.tick,
+            &world.data.skill_data,
+        );
         send_to_client(world, cid, packet);
     }
     let name = player_name_or_empty(world, target);

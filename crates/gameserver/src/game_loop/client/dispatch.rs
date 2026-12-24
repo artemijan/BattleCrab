@@ -123,7 +123,11 @@ fn dispatch_packet(world: &mut World, client_id: u32, data: Vec<u8>) {
                         &session.player_object_id(),
                     )
             {
-                cs.send(server_packets::skill_cool_time(reuses, world.tick));
+                cs.send(server_packets::skill_cool_time(
+                    reuses,
+                    world.tick,
+                    &world.data.skill_data,
+                ));
             }
         }
         // RequestSkillList (IN_GAME): empty body, just `player.sendSkillList()`.

@@ -70,7 +70,8 @@ pub(crate) fn remove_requests_using(world: &mut World, player: i32, object_id: i
     }
 }
 
-/// The removal half of Java's `PlayerInventory.removeItem` for `player`.
+/// The removal half of Java's `PlayerInventory.removeItem` for `player`: the
+/// item's panel slot, then the requests using it.
 pub(crate) fn drop_requests_of_removed(world: &mut World, player: i32) {
     let Some(removed) = world
         .objects
@@ -81,6 +82,8 @@ pub(crate) fn drop_requests_of_removed(world: &mut World, player: i32) {
         return;
     };
     for object_id in removed {
+        // `removeItemFromShortcut` first, as Java's `removeItem` orders them.
+        crate::game_loop::client::shortcuts::remove_item_from_shortcut(world, player, object_id);
         remove_requests_using(world, player, object_id);
     }
 }

@@ -584,7 +584,8 @@ fn send_cool_time(world: &World, player_oid: i32) {
     else {
         return;
     };
-    let packet = crate::network::server_packets::skill_cool_time(reuses, world.tick);
+    let packet =
+        crate::network::server_packets::skill_cool_time(reuses, world.tick, &world.data.skill_data);
     crate::game_loop::helpers::send_to_client(world, client_id, packet);
 }
 

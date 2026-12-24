@@ -311,6 +311,38 @@ fn fly_move(world: &mut World, object_id: i32, pos: i32) {
     super::position::set_xyz(world, object_id, active.xyz());
 }
 
+/// `SayuneRequest.onLogout`: a character leaving mid-flight is put down at a
+/// point of the path, not where the last hop left it — back at the map's
+/// start when it stood at (or was about to reach) a junction, else at the
+/// path's last point.
+///
+/// J, fixed: Java calls `onLogout` from `onPlayerEnter`, where no request can
+/// be open yet, so it never runs; here it runs on the way out, before the
+/// position is saved.
+pub(crate) fn on_logout(world: &mut World, object_id: i32) {
+    let Some(mut request) = world
+        .objects
+        .get_component::<SayuneRequest>(&object_id)
+        .cloned()
+    else {
+        return;
+    };
+    world.objects.remove_component::<SayuneRequest>(&object_id);
+    let Some(map) = world.data.sayune.map(request.map_id).cloned() else {
+        return;
+    };
+    let Some(last) = map.inner.last() else {
+        return;
+    };
+    let next = find_entry(&mut request, 0);
+    let to = if request.selecting || next.is_some_and(|e| e.selector) {
+        map.xyz()
+    } else {
+        last.xyz()
+    };
+    super::position::set_xyz(world, object_id, to);
+}
+
 /// `player.sendMessage("MapId: " + _mapId + " was not found in the map!")`.
 fn not_found(world: &World, object_id: i32, map_id: i32) {
     if let Some(client_id) = helpers::client_for_player(world, object_id) {

@@ -349,7 +349,7 @@ pub(crate) fn reuse_skill_by_id(world: &mut World, effector: i32, skill_id: i32,
         }
     }
     if let Some(reuses) = world.objects.get_component::<Reuses>(&effector) {
-        let packet = server_packets::skill_cool_time(reuses, now);
+        let packet = server_packets::skill_cool_time(reuses, now, &world.data.skill_data);
         crate::game_loop::helpers::send_to_player(world, effector, packet);
     }
 }

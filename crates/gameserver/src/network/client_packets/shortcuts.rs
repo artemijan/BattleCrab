@@ -82,7 +82,7 @@ impl RequestMakeMacro {
             let d1 = r.read_i32()?;
             let d2 = r.read_u8()? as i32;
             let cmd = r.read_string()?;
-            commands_length += cmd.chars().count();
+            commands_length += cmd.encode_utf16().count(); // Java `String.length()`
             commands.push(MacroCmd {
                 entry,
                 kind,

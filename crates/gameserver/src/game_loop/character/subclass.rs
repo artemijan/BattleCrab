@@ -532,7 +532,11 @@ pub(crate) fn set_active_class(world: &mut World, player_oid: i32, class_index: 
         .objects
         .get_component::<crate::model::components::skills::Reuses>(&player_oid)
     {
-        let packet = crate::network::server_packets::skill_cool_time(reuses, world.tick);
+        let packet = crate::network::server_packets::skill_cool_time(
+            reuses,
+            world.tick,
+            &world.data.skill_data,
+        );
         crate::game_loop::helpers::send_to_player(world, player_oid, packet);
     }
     if let Some(v) = crate::model::PlayerView::of_world(world, player_oid) {

@@ -671,7 +671,7 @@ pub(crate) fn enable_skills(world: &mut World, oid: i32) {
     let packet = world
         .objects
         .get_component::<crate::model::components::skills::Reuses>(&oid)
-        .map(|r| sp::skill_cool_time(r, world.tick));
+        .map(|r| sp::skill_cool_time(r, world.tick, &world.data.skill_data));
     if let Some(packet) = packet {
         helpers::send_to_player(world, oid, packet);
     }

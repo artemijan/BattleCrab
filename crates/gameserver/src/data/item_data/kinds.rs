@@ -474,6 +474,9 @@ pub enum EtcItemType {
     /// read them.
     Recipe,
     Material,
+    /// `SOULSHOT` — every shot item (soul, spirit, blessed and beast shots).
+    /// `Shortcuts.deleteShortcut` disarms its auto-use with the shortcut.
+    Soulshot,
 }
 
 impl EtcItemType {
@@ -486,6 +489,7 @@ impl EtcItemType {
             Some("ENCHT_ATTR_RUNE") => EtcItemType::EnchtAttrRune,
             Some("RECIPE") => EtcItemType::Recipe,
             Some("MATERIAL") => EtcItemType::Material,
+            Some("SOULSHOT") => EtcItemType::Soulshot,
             Some("BOLT") => EtcItemType::Bolt,
             Some("LURE") => EtcItemType::Lure,
             Some("CASTLE_GUARD") => EtcItemType::CastleGuard,

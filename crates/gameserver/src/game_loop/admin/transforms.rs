@@ -548,7 +548,11 @@ pub(crate) fn refresh_transform_visuals(world: &World, target: i32) {
             crate::game_loop::helpers::send_to_client(
                 world,
                 cid,
-                crate::network::server_packets::skill_cool_time(reuses, world.tick),
+                crate::network::server_packets::skill_cool_time(
+                    reuses,
+                    world.tick,
+                    &world.data.skill_data,
+                ),
             );
         }
     }
