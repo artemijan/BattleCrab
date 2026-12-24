@@ -46,6 +46,7 @@ fn fixture() -> (World, UnboundedReceiver<bytes::Bytes>, i32) {
 
 fn place(world: &mut World, oid: i32, to: (i32, i32, i32)) {
     crate::game_loop::space::position::set_position(world, oid, to);
+    crate::game_loop::space::visibility::update_region(world, oid);
 }
 
 fn ex(op: u16, ints: &[i32]) -> Vec<u8> {

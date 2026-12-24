@@ -540,3 +540,18 @@ findings.
 | Quests | Saving Santa's four lost-round lines (J, fixed); stale accept re-presses answer as Java across the shared and if-chain quests, gifts kept one-time (J, fixed); a split trade stack is a new item; Q454's struck soldier |
 | Skills | NPC transforms (ChangeBody, Transformation, the `isNpc` branches, `NpcInfo`'s transformation block); a bare-handed player attacks as Java's fists (`NONE`); auto play follows the party leader; auto use casts servitor and pet skills; the swamp slows summons |
 | Merge | the game thread receives `Server.ini` (it ran on `ServerConfig::default()`: pet names were refused on every server, `MaximumOnlineUsers` read 0); `Attackable.addDamage`'s walker stop; NPC invisibility keeps a GM's target; one item-target component; `//quest_info` on the new timer store; the summon swamp check behind the zone distance filter |
+
+## Round 26 (2026-12-24)
+
+Audits: `parity-audit-2026-12-24-round26-backlog-*` (four slices). The fourth
+backlog round: the remaining open items that need no user decision; the
+fixed lines pruned, the rest re-recorded with the new findings.
+
+| What | Result |
+|---|---|
+| Skills | the buff list keyed by (skill, caster) as Java's one `BuffInfo` per pair: two casters' subordinate copies coexist and expire apart, every consumer moved (expiry tasks, tick chains, exit effects, buff messages, steal); an NPC's attack type and weapon masteries from its template; flying transforms skip geodata and the ground snap, an untransformed NPC thinks at once (J, fixed: a flying template is grounded by Java's untransform) |
+| Movement | the player attack chase is `directMove` (clamped, IDLE when blocked point-blank); cast/follow/pick-up/talk chases pathfind through the path worker; `ARRIVED_REVALIDATE` on every leg over 3 s; a `FriendlyNpc` and an NPC in an inactive region move off geodata; `NpcAi.target` replaces the stand-in pawn target; `doCast`'s moving-attackable refusal compared, matches |
+| World/instances | 3D world regions (16 layers of 2000 units, `calculateRegionZ`; J, fixed: z = 16000 stays in the top layer); MinionRespawnTask revives the same minion object after its corpse decays; a held ground-item target released when the item leaves; `TradeStart` availability byte and the hero diary's object id 0; instance enter headings; Maguen's strict `< 100`, Balok teleports a dead prisoner |
+| Admin/other | UserInfo partial masks for titles, reputation, vitality, rooms, wars, clan creation, beauty shop and hennas; `//setundying`/`//setinvis`/`//ave_abnormal` and FightCalculator on doors; boot order compared (the Rune gatekeeper now leaves when Venom is dead at boot); sub-pledge clan skills restored, applied per sub-unit and listed as squad skills |
+| Merge | the Cruma lift's world region follows it between height layers (`setXYZ`) |
+

@@ -192,7 +192,11 @@ fn venom_start_removes_the_gatekeeper_when_venom_is_dead() {
     let keeper = crate::game_loop::npc::spawn_npc_at(&mut world, 35506, 300, 0, -100, 0).unwrap();
     crate::game_loop::upkeep::global_vars::set(&mut world, "VenomStatus", 1);
     crate::scripts::venom::start(&mut world);
-    assert!(world.quest_timers.has("Venom", "keeper_gone", keeper, 0));
+    assert!(
+        world
+            .script_timers
+            .has_on_npc("Venom", "keeper_gone", keeper)
+    );
 }
 
 /// `Clan.addSkillEffects`: `_subPledgeSkills` (sub type 0) go to main-pledge

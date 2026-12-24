@@ -19,15 +19,22 @@ need an audit first. V items come first in each group.
 
 ## Skills/effects
 
+- [ ] **M** `combat::attack::active_weapon_id` still returns an NPC's template `rhand` (Java's `Npc.getActiveWeaponItem()` is null): NPC archers wait out a bow reload, and it feeds the arrow-behind-cover block, the cancel-by-hit bow branch, the polearm sweep weapon id and the soulshot grade — round26-backlog-skills §Left
 - [ ] **M** Transformed summons: `stopTransformation`'s THINK waits for the summon AI's next tick (the summon AI has no out-of-band think) — round25-backlog-skills §Left
 - [ ] **M** SkillList lacks Java's 300 ms debounce (sendSkillList coalesces the calls within 300 ms and sends AcquireSkillList with it) — round23-backlog-skills §41
 
 ## NPC/AI
 
+- [ ] **M** A player chase on a geodata route re-aims every second after the 2 s window (the player think runs every tick), so the ActionFailed on a same-cell re-aim is sent more often than in Java — round26-backlog-movement §Left
+- [ ] **M** The NPC cast ladder does not point `NpcAi.target` at its heal/buff target (`AttackableAI.setTarget(healTarget/buffTarget)`) — round26-backlog-movement §Left
+- [ ] **M** When the geodata block leaves an NPC nothing to walk, Java sets IDLE; the port returns; the NPC move has no `isOnGeodataPath` same-cell check — round26-backlog-movement §Left
+- [ ] **M** World x/y bounds: Java disposes an object that falls off the region grid and pulls spawn points more than 5000 outside it back in; the port's x/y regions are unbounded — round26-backlog-world §Left
 - [ ] **M** AttackableAI leash: Java sets the MOVE_TO intention to the spawn point (the mob walks back); the port teleports it home (a documented deviation) — round23-backlog-npc-ai §10, §Left
 
 ## Network/packets
 
+- [ ] **M** Henna changes send UserInfo to the player only; onlookers get no CharInfo — round26-backlog-admin-other §Left
+- [ ] **M** `send_door_info` never sends a GM the targetable `StaticObjectInfo` of a hidden door — round26-backlog-admin-other §Left
 - [ ] **M** `CharacterCreate` has no `FakePlayerData.getProperName` refusal (bites only with fake players loaded) — round24-backlog-net-a §Left
 - [ ] **M** UserInfo partial masks: `broadcastModifiedStats`' per-stat masks (SLOTS/ENCHANTLEVEL + the changed stats' blocks) not ported — the port's stat recompute has no changed-stat set and sends the full UserInfo — round9-info-packets §UserInfo 6, round26-backlog-admin-other §1
 - [ ] **M** AttackRequest on an unselected target selects and attacks in one step; Java's target.onAction only selects. Needs a decision — round10-combat-packets §2.8, round23-backlog-net-a §19

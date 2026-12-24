@@ -219,6 +219,11 @@ pub(crate) fn handle_step(world: &mut World, shuttle: i32) {
         along(way.from.2, way.to.2),
     );
     set_position(world, shuttle, at);
+    // `setXYZ` moves the lift into the world region of its new height (the
+    // Cruma lift spans four 2000-unit layers).
+    if let Some(c) = world.objects.get_component_mut::<RegionCell>(&shuttle) {
+        c.0 = region_of(at.0, at.1, at.2);
+    }
     for rider in airships::riders(world, shuttle) {
         set_position(world, rider, at);
         visibility::update_region(world, rider);
