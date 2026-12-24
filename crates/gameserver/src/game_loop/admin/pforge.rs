@@ -14,9 +14,10 @@
 //! **`cs` (client→server) refuses, exactly as Java does.** Java's branch is
 //! `throw new UnsupportedOperationException("Not implemented yet!")` with the
 //! real body commented out above it — forging *inbound* packets was never
-//! shipped upstream. It is refused here for that reason and not because the
-//! port deferred it; without this note the refusal reads as a porting gap and
-//! invites someone to "finish" a feature that does not exist.
+//! shipped upstream. The throw lands in the command's catch, which shows the
+//! send usage and the main page; the port answers the same. Without this note
+//! the refusal reads as a porting gap and invites someone to "finish" a
+//! feature that does not exist.
 
 use crate::game_loop::helpers::send_to_client;
 use crate::game_loop::net::broadcast;
@@ -191,61 +192,64 @@ fn substitute(world: &World, gm_oid: i32, token: &str) -> Option<String> {
     let target = || -> Option<i32> {
         crate::game_loop::combat::target::current(world, gm_oid).filter(|&t| t != 0)
     };
-    let name_of = |oid: i32| {
+    // A player's name or title, else the NPC template's (`getName` /
+    // `asCreature().getTitle()`).
+    let creature_text = |oid: i32, title: bool| {
         world
             .objects
             .get_component::<crate::model::Player>(&oid)
-            .map(|p| p.name.clone())
+            .map(|p| if title { &p.title } else { &p.name }.clone())
             .or_else(|| {
                 world
                     .objects
                     .get_component::<crate::model::npc::Npc>(&oid)
                     .and_then(|n| world.data.npc_data.get(n.npc_id))
-                    .map(|t| t.name.clone())
+                    .map(|t| if title { &t.title } else { &t.name }.clone())
             })
     };
     let s = match token {
         "$oid" => gm_oid.to_string(),
         "$boid" | "$tboid" => "0".to_string(),
-        "$title" => world
-            .objects
-            .get_component::<crate::model::Player>(&gm_oid)
-            .map(|p| p.title.clone())
-            .unwrap_or_default(),
-        "$name" => name_of(gm_oid).unwrap_or_default(),
+        "$title" => creature_text(gm_oid, true).unwrap_or_default(),
+        "$name" => creature_text(gm_oid, false).unwrap_or_default(),
         "$x" => pos(gm_oid)?.x.to_string(),
         "$y" => pos(gm_oid)?.y.to_string(),
         "$z" => pos(gm_oid)?.z.to_string(),
         "$heading" => pos(gm_oid)?.heading.to_string(),
         "$toid" => target().unwrap_or(0).to_string(),
-        "$tname" => target().and_then(name_of).unwrap_or_default(),
-        "$ttitle" => target()
-            .and_then(|t| {
-                world
-                    .objects
-                    .get_component::<crate::model::Player>(&t)
-                    .map(|p| p.title.clone())
-            })
+        "$tname" => target()
+            .and_then(|t| creature_text(t, false))
             .unwrap_or_default(),
-        "$tx" => pos(target()?)?.x.to_string(),
-        "$ty" => pos(target()?)?.y.to_string(),
-        "$tz" => pos(target()?)?.z.to_string(),
-        "$theading" => pos(target()?)?.heading.to_string(),
+        "$ttitle" => target()
+            .and_then(|t| creature_text(t, true))
+            .unwrap_or_default(),
+        // No target is "0" (Java's `else` branches).
+        "$tx" => target().and_then(pos).map_or(0, |p| p.x).to_string(),
+        "$ty" => target().and_then(pos).map_or(0, |p| p.y).to_string(),
+        "$tz" => target().and_then(pos).map_or(0, |p| p.z).to_string(),
+        "$theading" => target().and_then(pos).map_or(0, |p| p.heading).to_string(),
         _ => return None,
     };
     Some(s)
 }
 
+/// Why a forged packet could not be built.
+#[derive(Debug, PartialEq)]
+enum BuildError {
+    /// A format char with no value left: Java's "Not enough values!".
+    NotEnoughValues,
+    /// A piece that will not parse as its type: Java's catch, usage only.
+    Unparsable,
+}
+
 /// Assemble the packet body: the opcodes (typed by position) then each operand.
-/// `None` when any piece will not parse, which is Java falling into its catch
-/// and re-showing the usage.
 fn build_packet(
     world: &World,
     gm_oid: i32,
     opcodes: &[String],
     format: &str,
     values: &[String],
-) -> Option<Vec<u8>> {
+) -> Result<Vec<u8>, BuildError> {
     let mut w = PacketWriter::new();
     for (i, op) in opcodes.iter().enumerate() {
         let ty = match i {
@@ -254,18 +258,17 @@ fn build_packet(
             _ => 'd',
         };
         if !write_operand(&mut w, ty, op) {
-            return None;
+            return Err(BuildError::Unparsable);
         }
     }
     for (i, ty) in format.chars().enumerate() {
-        // "Not enough values!"
-        let raw = values.get(i)?;
+        let raw = values.get(i).ok_or(BuildError::NotEnoughValues)?;
         let resolved = substitute(world, gm_oid, raw).unwrap_or_else(|| raw.clone());
         if !write_operand(&mut w, ty, &resolved) {
-            return None;
+            return Err(BuildError::Unparsable);
         }
     }
-    Some(w.into_bytes())
+    Ok(w.into_bytes())
 }
 
 /// `//forge` — the main page.
@@ -278,7 +281,13 @@ pub(super) fn admin_forge(world: &mut World, client_id: u32) {
 /// Java's tokenizer reads opcodes until a bare `;`, then optionally a format.
 /// The page it renders carries a `%send_bypass%` that calls `//forge_send`
 /// back with `$v0…$vN` placeholders the client fills from the input boxes.
+///
+/// Java's arm is `startsWith("admin_forge_values ")`, so a bare
+/// `//forge_values` misses it and does nothing.
 pub(super) fn admin_forge_values(world: &mut World, client_id: u32, args: &[&str]) {
+    if args.is_empty() {
+        return;
+    }
     let mut opcodes: Vec<String> = Vec::new();
     let mut rest = args.iter();
     for tok in rest.by_ref() {
@@ -364,10 +373,10 @@ fn show_values_page(world: &mut World, client_id: u32, opcodes: &[String], forma
     );
 }
 
-/// `//forge_send sc|sb|cs <op1[;op2[;op3]]> [format v1 … vN]`.
+/// `//forge_send sc|sb|cs <op1[;op2[;op3]]> [format v1 … vN]`. A bare
+/// `//forge_send` misses Java's `"admin_forge_send "` arm and does nothing.
 pub(super) fn admin_forge_send(world: &mut World, client_id: u32, gm_oid: i32, args: &[&str]) {
     let Some(method) = args.first() else {
-        show_send_usage(world, client_id);
         return;
     };
     if !validate_method(method) {
@@ -385,32 +394,33 @@ pub(super) fn admin_forge_send(world: &mut World, client_id: u32, gm_oid: i32, a
         show_send_usage(world, client_id);
         return;
     }
-    let format = args.get(2).map(|f| (*f).to_string()).unwrap_or_default();
-    if !validate_format(&format) {
+    let format = args.get(2).map(|f| (*f).to_string());
+    if let Some(f) = &format
+        && !validate_format(f)
+    {
         send_message(world, client_id, "Format invalid!");
         show_send_usage(world, client_id);
         return;
     }
     let values: Vec<String> = args.iter().skip(3).map(|v| (*v).to_string()).collect();
 
-    // Java: the `cs` body is commented out and the live path throws
-    // `UnsupportedOperationException("Not implemented yet!")`. Forging an
-    // *inbound* packet was never shipped upstream, so this refuses for the
-    // same reason rather than as a port deferral.
-    if *method == "cs" {
-        send_message(
-            world,
-            client_id,
-            "Method 'cs' (client->server) is not implemented — it is unimplemented in Java too.",
-        );
-        show_values_page(world, client_id, &opcodes, Some(&format));
-        return;
-    }
-
-    let Some(bytes) = build_packet(world, gm_oid, &opcodes, &format, &values) else {
-        send_message(world, client_id, "Not enough values!");
-        show_send_usage(world, client_id);
-        return;
+    let bytes = match build_packet(
+        world,
+        gm_oid,
+        &opcodes,
+        format.as_deref().unwrap_or(""),
+        &values,
+    ) {
+        Ok(bytes) => bytes,
+        Err(BuildError::NotEnoughValues) => {
+            send_message(world, client_id, "Not enough values!");
+            show_send_usage(world, client_id);
+            return;
+        }
+        Err(BuildError::Unparsable) => {
+            show_send_usage(world, client_id);
+            return;
+        }
     };
 
     match *method {
@@ -419,9 +429,14 @@ pub(super) fn admin_forge_send(world: &mut World, client_id: u32, gm_oid: i32, a
         }
         // `broadcastPacket` — everyone who can see the GM, the GM included.
         "sb" => broadcast::broadcast_including_self(world, gm_oid, &bytes),
-        _ => unreachable!("validate_method"),
+        // `cs`: Java's `throw new UnsupportedOperationException` into the
+        // catch (module note).
+        _ => {
+            show_send_usage(world, client_id);
+            return;
+        }
     }
-    show_values_page(world, client_id, &opcodes, Some(&format));
+    show_values_page(world, client_id, &opcodes, format.as_deref());
 }
 
 #[cfg(test)]
@@ -499,10 +514,15 @@ mod tests {
     #[test]
     fn a_missing_value_aborts_the_whole_packet() {
         let (world, ..) = crate::game_loop::tests::admin_world();
-        assert!(build_packet(&world, 1, &["0x2F".into()], "dd", &["1".into()]).is_none());
-        assert!(
-            build_packet(&world, 1, &["0x2F".into()], "dd", &["1".into(), "2".into()]).is_some()
+        assert_eq!(
+            build_packet(&world, 1, &["0x2F".into()], "dd", &["1".into()]),
+            Err(BuildError::NotEnoughValues)
         );
+        assert_eq!(
+            build_packet(&world, 1, &["0x2F".into()], "d", &["x".into()]),
+            Err(BuildError::Unparsable)
+        );
+        assert!(build_packet(&world, 1, &["0x2F".into()], "dd", &["1".into(), "2".into()]).is_ok());
     }
 
     #[test]

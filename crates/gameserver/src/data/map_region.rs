@@ -75,7 +75,14 @@ pub struct MapRegionData {
     /// `bannedRaces` per region name: a race that may not respawn there, and
     /// the region it is sent to instead.
     banned_races: HashMap<String, HashMap<Race, String>>,
+    /// `town` per region name (`MapRegion.getTown`, the `//zone_check` "Closest
+    /// Town" line).
+    #[serde(default)]
+    towns: HashMap<String, String>,
 }
+
+/// Java `MapRegionData.DEFAULT_TOWN`: the closest town off the map.
+const DEFAULT_TOWN: &str = "Aden Castle Town";
 
 /// `getMapRegionX/Y`: world coordinate → 32768-unit map tile index.
 fn map_tile_x(x: i32) -> i32 {
@@ -94,10 +101,17 @@ impl MapRegionData {
         let mut regions = Vec::new();
         let mut chaotic_points = HashMap::new();
         let mut banned_races = HashMap::new();
+        let mut towns = HashMap::new();
         let dir = format!("{file_path}{MAPREGION_DIR}");
         {
             for path in xml::xml_files_in(&dir) {
-                parse_file(&path, &mut regions, &mut chaotic_points, &mut banned_races);
+                parse_file(
+                    &path,
+                    &mut regions,
+                    &mut chaotic_points,
+                    &mut banned_races,
+                    &mut towns,
+                );
             }
         }
         let respawn_zones = parse_respawn_zones(&format!("{file_path}{RESPAWN_ZONE_FILE}"));
@@ -111,6 +125,7 @@ impl MapRegionData {
             respawn_zones,
             chaotic_points,
             banned_races,
+            towns,
         }
     }
 
@@ -121,6 +136,7 @@ impl MapRegionData {
             respawn_zones: Vec::new(),
             chaotic_points: HashMap::new(),
             banned_races: HashMap::new(),
+            towns: HashMap::new(),
         }
     }
 
@@ -132,6 +148,7 @@ impl MapRegionData {
             respawn_zones: Vec::new(),
             chaotic_points: HashMap::new(),
             banned_races: HashMap::new(),
+            towns: HashMap::new(),
         }
     }
 
@@ -143,7 +160,30 @@ impl MapRegionData {
             respawn_zones,
             chaotic_points: HashMap::new(),
             banned_races: HashMap::new(),
+            towns: HashMap::new(),
         }
+    }
+
+    /// `getMapRegionX(posX)` / `getMapRegionY(posY)`: the map tile indices.
+    pub fn tile_of(x: i32, y: i32) -> (i32, i32) {
+        (map_tile_x(x), map_tile_y(y))
+    }
+
+    /// `getClosestTownName(creature)`: the `town` of the map tile's region,
+    /// `"Aden Castle Town"` off the map.
+    pub fn closest_town_name(&self, x: i32, y: i32) -> &str {
+        self.region_at(x, y)
+            .and_then(|r| self.towns.get(&r.name))
+            .map_or(DEFAULT_TOWN, String::as_str)
+    }
+
+    /// `getSpawnLocByRegionName(name)` → `MapRegion.getSpawnLoc()`: the
+    /// region's ordinary respawn point, `pick` choosing among them
+    /// (`RandomRespawnInTownEnabled`; the caller rolls). `None` for an unknown
+    /// region or one with no points.
+    pub fn spawn_loc_by_region_name(&self, name: &str, pick: usize) -> Option<(i32, i32, i32)> {
+        let points = &self.region_by_name(name)?.respawn_points;
+        (!points.is_empty()).then(|| points[pick % points.len()])
     }
 
     /// `getMapRegion(locX, locY)`.
@@ -303,6 +343,7 @@ fn parse_file(
     out: &mut Vec<MapRegion>,
     chaotic_points: &mut HashMap<String, Vec<(i32, i32, i32)>>,
     banned_races: &mut HashMap<String, HashMap<Race, String>>,
+    towns: &mut HashMap<String, String>,
 ) {
     let Ok(content) = std::fs::read_to_string(path) else {
         return;
@@ -325,6 +366,9 @@ fn parse_file(
         let attr = |key: &str| attr_str(&e, key);
         match e.name().as_ref() {
             "region" => {
+                if let (Some(name), Some(town)) = (attr("name"), attr("town")) {
+                    towns.insert(name, town);
+                }
                 cur = Some(MapRegion {
                     name: attr("name").unwrap_or_default(),
                     loc_id: attr("locId").and_then(|v| v.parse().ok()).unwrap_or(0),

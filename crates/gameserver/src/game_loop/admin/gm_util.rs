@@ -8,7 +8,6 @@
 use crate::game_loop::combat::target;
 use crate::game_loop::helpers::{send_message, send_sm_bare_to_client};
 use crate::game_loop::net::broadcast;
-use crate::game_loop::space::position;
 use crate::game_loop::space::position::maybe_position;
 use crate::game_loop::{clans, helpers, npc, skills};
 use crate::model::Player;
@@ -382,31 +381,6 @@ pub(super) fn admin_loadhtml(world: &mut World, client_id: u32, args: &[&str]) {
     super::menu::send_admin_html_content(world, client_id, &content);
 }
 
-/// `AdminDebug`'s `//showdoors` — list the doors visible from the GM's region.
-pub(super) fn admin_showdoors(world: &mut World, client_id: u32, object_id: i32) {
-    let Some(region) = position::region_cell_of(world, object_id) else {
-        return;
-    };
-    let ids = world.doors_visible_from(region);
-    send_message(
-        world,
-        client_id,
-        &format!("=== Doors in view ({}) ===", ids.len()),
-    );
-    for oid in ids {
-        if let Some(d) = world
-            .objects
-            .get_component::<crate::model::door::Door>(&oid)
-        {
-            send_message(
-                world,
-                client_id,
-                &format!("  door {} (obj {oid})", d.door_id),
-            );
-        }
-    }
-}
-
 /// Port of `AdminDebug` — `//debug [packets|doors|geodata|movement] [on|off]
 /// [menu]`. Bare `//debug` opens the four-toggle Debug panel (`debug.htm`,
 /// its `%…_status%` tokens filled from live state — Java `showMenu`; the old
@@ -416,21 +390,22 @@ pub(super) fn admin_showdoors(world: &mut World, client_id: u32, object_id: i32)
 /// doors/geodata/movement visualizers (Java `setDoorDebugging`/
 /// `setGeodataDebugging`/`setMovementDebugging` per-player draw tasks) run
 /// through `admin::debug_draw` over `ExServerPrimitive`, landed since.
+///
+/// Java lower-cases the whole line, and a value token is "on" or anything else
+/// (off): `st.nextToken().equals("on")`.
 pub(super) fn admin_debug(world: &mut World, client_id: u32, object_id: i32, args: &[&str]) {
-    let Some(&sub) = args.first() else {
+    let args: Vec<String> = args.iter().map(|a| a.to_lowercase()).collect();
+    let Some(sub) = args.first().map(String::as_str) else {
         return show_debug_menu(world, client_id, object_id);
     };
     // The htm buttons send e.g. `admin_debug packets on menu` — the trailing
     // literal re-renders the panel (Java `command.contains("menu")`).
-    let menu = args.contains(&"menu");
+    let menu = args.iter().any(|a| a.contains("menu"));
+    let value = args.get(1).map(|v| v == "on");
     match sub {
         "packet" | "packets" => {
-            let on = match args.get(1).copied() {
-                Some("on") => true,
-                Some("off") => false,
-                // Bare `//debug packets` toggles (Java's no-token branch).
-                _ => !world.debug_packets,
-            };
+            // Bare `//debug packets` toggles (Java's no-token branch).
+            let on = value.unwrap_or(!world.debug_packets);
             world.debug_packets = on;
             send_message(
                 world,
@@ -456,11 +431,7 @@ pub(super) fn admin_debug(world: &mut World, client_id: u32, object_id: i32, arg
                 "geodata" => geo,
                 _ => movement,
             };
-            let on = match args.get(1).copied() {
-                Some("on") => true,
-                Some("off") => false,
-                _ => !current,
-            };
+            let on = value.unwrap_or(!current);
             super::debug_draw::set_debug(world, client_id, object_id, kind, on);
             if menu {
                 show_debug_menu(world, client_id, object_id);

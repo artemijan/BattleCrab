@@ -67,6 +67,15 @@ pub enum DbEvent {
         name: String,
         detail: Option<crate::db::CharDetailRow>,
     },
+    /// `DbCommand::MoveOfflineCharacter`'s answer: whether a row changed.
+    OfflineCharacterMoved {
+        client_id: u32,
+        char_name: String,
+        x: i32,
+        y: i32,
+        z: i32,
+        moved: bool,
+    },
     /// A reserved object-id block `[start, end)` for the game thread's
     /// runtime allocations (loot items). One is pushed unprompted at boot.
     IdBlock { start: i64, end: i64 },

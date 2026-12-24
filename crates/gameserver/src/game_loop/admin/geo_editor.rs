@@ -113,8 +113,9 @@ pub(super) fn admin_ge(world: &mut World, client_id: u32, object_id: i32, args: 
         admin_geoedit(world, client_id, object_id);
         return;
     }
+    // Java's `parseInt(st.nextToken())` pair throws on a bad or missing
+    // number, and the command does nothing.
     let (Some(gx), Some(gy)) = (nth_arg::<i32>(args, 0), nth_arg::<i32>(args, 1)) else {
-        send_message(world, client_id, "Usage: //ge <geoX> <geoY>");
         return;
     };
     let Some(pos) = maybe_position(world, object_id) else {
@@ -192,16 +193,22 @@ pub(super) fn admin_geo_nswe(
     let Some(pos) = maybe_position(world, object_id) else {
         return;
     };
-    // Java reads the pair as `geoX geoY`; a partial pair falls back to the
-    // GM's own cell, as `hasMoreTokens()` does there.
-    let (gx, gy) = match (nth_arg::<i32>(args, 0), nth_arg::<i32>(args, 1)) {
-        (Some(x), Some(y)) => (x, y),
-        // NOTE: Java's `admin_geodisablenorth` branch reads its default geoX
-        // through `getGeoY(getX())` — a copy-paste slip that would edit a cell
-        // 4096 columns away. Every other branch uses `getGeoX`, and the panel
-        // always passes explicit coords, so the slip is only reachable by
-        // typing `//geodisablenorth` bare; ported as the correct `getGeoX`.
-        _ => (world.geo.get_geo_x(pos.x), world.geo.get_geo_y(pos.y)),
+    // Java reads each coordinate as `hasMoreTokens() ? parseInt(next) :
+    // own cell`: a lone token is the geoX, and a token that does not parse
+    // throws, so the command does nothing.
+    //
+    // Java's `admin_geodisablenorth` branch reads its default geoX through
+    // `getGeoY(getX())` — a copy-paste slip that would edit a cell 4096
+    // columns away (J, fixed: `getGeoX`, as every other branch).
+    let coord = |i: usize, own: i32| match args.get(i) {
+        None => Some(own),
+        Some(t) => t.parse::<i32>().ok(),
+    };
+    let (Some(gx), Some(gy)) = (
+        coord(0, world.geo.get_geo_x(pos.x)),
+        coord(1, world.geo.get_geo_y(pos.y)),
+    ) else {
+        return;
     };
     if !world.geo.has_geo_pos(gx, gy) {
         send_message(world, client_id, "There is no geodata at this position.");
@@ -212,6 +219,7 @@ pub(super) fn admin_geo_nswe(
     } else {
         world.geo.unset_nearest_nswe(gx, gy, pos.z, nswe);
     }
+    // The short forms re-open the panel; the long forms answer nothing.
     if reopen_panel {
         admin_ge(
             world,
@@ -219,25 +227,6 @@ pub(super) fn admin_geo_nswe(
             object_id,
             &[&gx.to_string(), &gy.to_string()],
         );
-    } else {
-        send_message(
-            world,
-            client_id,
-            &format!(
-                "Cell {gx},{gy}: {} {}.",
-                dir_name(nswe),
-                if enable { "enabled" } else { "disabled" }
-            ),
-        );
-    }
-}
-
-fn dir_name(nswe: u8) -> &'static str {
-    match nswe {
-        geo::NSWE_NORTH => "north",
-        geo::NSWE_SOUTH => "south",
-        geo::NSWE_EAST => "east",
-        _ => "west",
     }
 }
 
@@ -294,11 +283,6 @@ pub(super) fn admin_geosaveall(world: &mut World, client_id: u32) {
     };
     let geo = world.geo.clone();
     let tiles = geo.loaded_tiles();
-    send_message(
-        world,
-        client_id,
-        &format!("Saving {} regions in the background...", tiles.len()),
-    );
     std::thread::spawn(move || {
         let say = |text: String| {
             out.send(bytes::Bytes::from(server_packets::system_message_with(

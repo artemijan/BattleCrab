@@ -2,8 +2,7 @@
 //! `admincommandhandlers/AdminInstance`: an overview page (`//instance`), a
 //! template list + per-template detail (`//listinstances` / `//instancelist
 //! id=N`), and create / teleport / destroy, each of which redraws the detail
-//! page. The per-player instance-reuse view (`AdminInstanceZone`) is deferred
-//! with reuse-time tracking.
+//! page. `AdminInstanceZone`'s per-player reuse view sits at the bottom.
 
 use super::menu::show_admin_html_replace;
 use super::send_message;
@@ -47,14 +46,9 @@ pub(super) fn admin_instance_list(world: &World, client_id: u32, args: &[&str]) 
 /// instance from the template and move the chosen group into it, then redraw
 /// its detail page.
 pub(super) fn admin_instance_create(world: &mut World, client_id: u32, gm_oid: i32, args: &[&str]) {
-    let Some(template_id) = nth_arg::<i32>(args, 0) else {
-        send_message(
-            world,
-            client_id,
-            "Usage: //instancecreate <templateId> [Alone|Party]",
-        );
-        return;
-    };
+    // `StringUtil.parseNextInt(st, 0)`: a missing or bad id is template 0,
+    // which does not exist.
+    let template_id = nth_arg::<i32>(args, 0).unwrap_or(0);
     if world.data.instance_templates.get(template_id).is_none() {
         send_message(world, client_id, "Wrong parameters! Please try again.");
         return;
@@ -90,13 +84,14 @@ pub(super) fn admin_instance_create(world: &mut World, client_id: u32, gm_oid: i
     }
     send_template_details(world, client_id, template_id);
 }
-fn check_instance_template_for(world: &World, id: i32, client_id: u32) -> Option<i32> {
-    let t = world.instances.get(id).map(|i| i.template_id);
-    if t.is_none() {
-        send_message(world, client_id, &format!("No instance {id}."));
-    }
-    t
+
+/// The live instance a `parseNextInt(st, -1)` id names, as its template id.
+/// Java answers a missing, bad or unknown id with nothing.
+fn live_instance_template(world: &World, args: &[&str]) -> Option<(i32, i32)> {
+    let id = nth_arg::<i32>(args, 0).unwrap_or(-1);
+    world.instances.get(id).map(|i| (id, i.template_id))
 }
+
 /// `//instanceteleport <instanceId>`: enter an existing instance, then redraw
 /// its detail page.
 pub(super) fn admin_instance_teleport(
@@ -105,11 +100,7 @@ pub(super) fn admin_instance_teleport(
     gm_oid: i32,
     args: &[&str],
 ) {
-    let Some(id) = nth_arg::<i32>(args, 0) else {
-        send_message(world, client_id, "Usage: //instanceteleport <instanceId>");
-        return;
-    };
-    let Some(template_id) = check_instance_template_for(world, id, client_id) else {
+    let Some((id, template_id)) = live_instance_template(world, args) else {
         return;
     };
     instances::enter(world, gm_oid, id);
@@ -119,11 +110,7 @@ pub(super) fn admin_instance_teleport(
 /// `//instancedestroy <instanceId>`: tear an instance down (ousting anyone
 /// inside), then redraw its template detail page.
 pub(super) fn admin_instance_destroy(world: &mut World, client_id: u32, args: &[&str]) {
-    let Some(id) = nth_arg::<i32>(args, 0) else {
-        send_message(world, client_id, "Usage: //instancedestroy <instanceId>");
-        return;
-    };
-    let Some(template_id) = check_instance_template_for(world, id, client_id) else {
+    let Some((id, template_id)) = live_instance_template(world, args) else {
         return;
     };
     let count = world.instances.member_count(id);
@@ -169,7 +156,8 @@ fn send_template_list(world: &World, client_id: u32, page: i32) {
 
     let pages = templates.len().div_ceil(TEMPLATES_PER_PAGE) as i32;
     let current = page.clamp(0, (pages - 1).max(0));
-    let pager = if pages > 1 {
+    // Java wraps the pager whenever there is a page at all (`getPages() > 0`).
+    let pager = if pages > 0 {
         format!(
             "<center><table width=\"100%\" cellspacing=0><tr>{}</tr></table></center>",
             super::spawn::next_prev_pager("bypass -h admin_instancelist", current, pages, " page=")
@@ -293,54 +281,69 @@ fn kv_int(args: &[&str], key: &str) -> Option<i32> {
 // ---------------------------------------------------------------------------
 
 /// `//instancezone [playername]` — the reuse ("re-enter") times a character is
-/// holding, as a page with a Clear button per row. Falls back to the current
-/// **target** when no name is given, and to the GM themself when there is no
-/// target either.
+/// holding, as a page with a Clear button per row. Without a name it is the
+/// targeted player's page; a target that is no player shows nothing, and no
+/// target at all the GM's own.
 pub(super) fn admin_instancezone(world: &mut World, client_id: u32, object_id: i32, args: &[&str]) {
     let subject = match args.first() {
-        Some(name) if !name.trim().is_empty() => {
-            match super::find_online_player(world, name.trim()) {
-                Some(oid) => oid,
-                None => {
-                    send_message(
-                        world,
-                        client_id,
-                        &format!("The player {name} is not online"),
-                    );
-                    send_message(world, client_id, "Usage: //instancezone [playername]");
-                    return;
-                }
+        Some(name) => match super::find_online_player(world, name) {
+            Some(oid) => oid,
+            None => {
+                send_message(
+                    world,
+                    client_id,
+                    &format!("The player {name} is not online"),
+                );
+                send_message(world, client_id, "Usage: //instancezone [playername]");
+                return;
             }
-        }
-        // No name: Java uses the target if it is a player, and otherwise falls
-        // through to `display(activeChar, activeChar)`.
-        _ => {
-            crate::game_loop::combat::target::current_player(world, object_id).unwrap_or(object_id)
-        }
+        },
+        None => match crate::game_loop::combat::target::current(world, object_id) {
+            Some(t) if world.objects.has_component::<crate::model::Player>(&t) => t,
+            Some(_) => return,
+            None => object_id,
+        },
     };
     display_instance_times(world, client_id, subject);
 }
 
 /// `//instancezone_clear <playername> <instanceId>` — drop one reuse entry,
 /// tell the GM and the player, and redraw the GM's own page (Java's
-/// `display(activeChar, activeChar)`).
+/// `display(activeChar, activeChar)`). Any failure is Java's catch: "Failed
+/// clearing instance time: " with the exception's message, then the usage
+/// line.
 pub(super) fn admin_instancezone_clear(
     world: &mut World,
     client_id: u32,
     object_id: i32,
     args: &[&str],
 ) {
-    let usage = "Usage: //instancezone_clear <playername> [instanceId]";
-    let (Some(name), Some(template_id)) = (args.first(), nth_arg::<i32>(args, 1)) else {
-        send_message(world, client_id, "Failed clearing instance time: ");
-        send_message(world, client_id, usage);
+    let fail = |world: &World, why: String| {
+        send_message(
+            world,
+            client_id,
+            &format!("Failed clearing instance time: {why}"),
+        );
+        send_message(
+            world,
+            client_id,
+            "Usage: //instancezone_clear <playername> [instanceId]",
+        );
+    };
+    // Java's order: the player token, then `parseInt` of the id (a missing
+    // token's `NoSuchElementException` has no message, a bad one is
+    // `NumberFormatException`'s `For input string: "x"`), then the offline
+    // player's null dereference.
+    let (Some(name), Some(id_token)) = (args.first(), args.get(1)) else {
+        fail(world, "null".to_string());
         return;
     };
-    // Java resolves the player first and throws (into the same message pair)
-    // when they are offline.
-    let Some(target) = super::find_online_player(world, name.trim()) else {
-        send_message(world, client_id, "Failed clearing instance time: ");
-        send_message(world, client_id, usage);
+    let Ok(template_id) = id_token.parse::<i32>() else {
+        fail(world, format!("For input string: \"{id_token}\""));
+        return;
+    };
+    let Some(target) = super::find_online_player(world, name) else {
+        fail(world, "null".to_string());
         return;
     };
     // `InstanceManager.getInstanceName` (`InstanceNames.xml`), Java's
@@ -352,10 +355,11 @@ pub(super) fn admin_instancezone_clear(
         .unwrap_or("null")
         .to_string();
     crate::game_loop::space::instances::delete_instance_time(world, target, template_id);
+    let player_name = crate::game_loop::helpers::player_name_or_empty(world, target);
     send_message(
         world,
         client_id,
-        &format!("Instance zone {instance_name} cleared for player {name}"),
+        &format!("Instance zone {instance_name} cleared for player {player_name}"),
     );
     if let Some(cid) = crate::game_loop::helpers::client_for_player(world, target) {
         send_message(
@@ -389,7 +393,7 @@ fn display_instance_times(world: &mut World, client_id: u32, subject: i32) {
         ));
     }
     let html = format!(
-        "<html><center><table width=260>\
+        "<html><title>Instances</title><center><table width=260>\
          <tr><td width=40><button value=\"Main\" action=\"bypass admin_admin\" width=40 height=21 \
          back=\"L2UI_ct1.button_df\" fore=\"L2UI_ct1.button_df\"></td>\
          <td width=180><center>Character Instances</center></td>\

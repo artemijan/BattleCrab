@@ -56,8 +56,6 @@ pub(crate) enum Reject {
     /// also skips whatever the command would have run afterwards — a menu
     /// re-show, typically. Callers that have such a tail check for this variant.
     Abort(String),
-    /// Java returns without telling the player anything.
-    Silent,
 }
 
 /// A handler result: `Ok` on the paths that did something, `Err` on a refusal.
@@ -75,8 +73,6 @@ pub(crate) trait OrReject<T> {
     fn or_msg(self, text: impl Into<String>) -> Guard<T>;
     /// Bail the way a Java exception would: print, and skip the command's tail.
     fn or_abort(self, text: impl Into<String>) -> Guard<T>;
-    /// Bail without telling the player anything.
-    fn or_silent(self) -> Guard<T>;
 }
 
 impl<T> OrReject<T> for Option<T> {
@@ -95,13 +91,9 @@ impl<T> OrReject<T> for Option<T> {
     fn or_abort(self, text: impl Into<String>) -> Guard<T> {
         self.ok_or_else(|| Reject::Abort(text.into()))
     }
-
-    fn or_silent(self) -> Guard<T> {
-        self.ok_or(Reject::Silent)
-    }
 }
 
-/// Send the one line a [`Reject`] asks for. `Silent` sends nothing.
+/// Send the one line a [`Reject`] asks for.
 pub(crate) fn report(world: &World, client_id: u32, reject: Reject) {
     match reject {
         Reject::Sm(id) => helpers::send_sm_to_client(world, client_id, id, &[]),
@@ -109,7 +101,6 @@ pub(crate) fn report(world: &World, client_id: u32, reject: Reject) {
         Reject::Msg(text) | Reject::Abort(text) => {
             helpers::send_sm_to_client(world, client_id, sm_ids::S1_2, &[SmParam::Text(text)])
         }
-        Reject::Silent => {}
     }
 }
 

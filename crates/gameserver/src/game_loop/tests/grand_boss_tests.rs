@@ -305,13 +305,13 @@ fn respawnall_puts_the_grand_bosses_back() {
         .concat(),
     );
 
-    // The command really ran: it reports its tally.
+    // The command really ran: it tells the GMs so.
     let texts: Vec<String> = drain(&mut gm_rx)
         .iter()
         .filter_map(|p| system_message_text(p))
         .collect();
     assert!(
-        texts.iter().any(|t| t.contains("respawned")),
+        texts.iter().any(|t| t == "NPC respawn completed!"),
         "//respawnall ran: {texts:?}"
     );
     assert!(

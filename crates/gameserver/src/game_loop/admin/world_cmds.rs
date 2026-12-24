@@ -11,10 +11,9 @@
 use crate::data::zone_data::ZoneKind;
 use crate::game_loop::helpers::player_name_or_empty;
 use crate::game_loop::helpers::send_to_client;
-use crate::game_loop::helpers::{nth_arg, send_message, send_sm_bare_to_client};
+use crate::game_loop::helpers::{send_message, send_sm_bare_to_client};
 use crate::game_loop::npc::doors;
 use crate::game_loop::space::position::maybe_position;
-use crate::model::components::space::ZoneFlags;
 
 use crate::model::door::Door;
 use crate::network::server_packets;
@@ -29,6 +28,8 @@ use crate::game_loop::space::position;
 
 /// `AdminDoorControl`'s `//open`/`//close [doorId]` and `//openall`/`//closeall`
 /// — toggle one door (by template id, or the targeted door) or every door.
+/// Java answers only a missing target ("Incorrect target."); a door id that
+/// does not parse, an unknown id and the all-doors forms are silent.
 pub(super) fn admin_door(
     world: &mut World,
     client_id: u32,
@@ -38,23 +39,20 @@ pub(super) fn admin_door(
     args: &[&str],
 ) {
     if all {
+        // `command.equals(...)`: anything after the word misses the arm.
+        if !args.is_empty() {
+            return;
+        }
         let door_oids: Vec<i32> = world.door_regions.values().flatten().copied().collect();
         for oid in door_oids {
             toggle(world, oid, open);
         }
-        send_message(
-            world,
-            client_id,
-            if open {
-                "All doors opened."
-            } else {
-                "All doors closed."
-            },
-        );
         return;
     }
-    if let Some(door_id) = nth_arg::<i32>(args, 0) {
-        doors::open_close_by_door_id(world, door_id, open);
+    if let Some(token) = args.first() {
+        if let Ok(door_id) = token.parse::<i32>() {
+            doors::open_close_by_door_id(world, door_id, open);
+        }
         return;
     }
     // No id → the targeted door.
@@ -75,34 +73,122 @@ fn toggle(world: &mut World, door_oid: i32, open: bool) {
     }
 }
 
-/// `AdminZone`/`AdminZones`'s `//zones` / `//zone_check` — report which zones the
-/// GM currently stands in (Java opens a map-region HTML; text here).
-pub(super) fn admin_zones(world: &mut World, client_id: u32, object_id: i32) {
-    let mask = world
-        .objects
-        .get_component::<ZoneFlags>(&object_id)
-        .map_or(0, |z| z.mask);
-    let mut names = Vec::new();
-    for (kind, label) in [
-        (ZoneKind::Peace, "Peace"),
-        (ZoneKind::Water, "Water"),
-        (ZoneKind::NoRestart, "NoRestart"),
-        (ZoneKind::Pvp, "PvP"),
-    ] {
-        if mask & kind.bit() != 0 {
-            names.push(label);
-        }
+/// Java's `%FLAG%` value: a highlighted YES, or NO.
+fn yes_no(on: bool) -> String {
+    if on {
+        "<font color=\"LEVEL\">YES</font>".to_string()
+    } else {
+        "NO".to_string()
     }
-    send_message(world, client_id, "=== Zones here ===");
+}
+
+/// `AdminZone.showHtml` — `zone.htm`: one YES/NO per zone kind the GM stands
+/// in, and the zones themselves (name and id below 300000, else the bare id).
+///
+/// Java also lists the spawn territories covering the GM; the port keeps
+/// those in `SpawnData`, not the zone index, so they are left out.
+fn show_zone_html(world: &World, client_id: u32, object_id: i32) {
+    use crate::game_loop::space::zones::in_zone;
+    let Some(pos) = maybe_position(world, object_id) else {
+        return;
+    };
+    let flag = |kind: ZoneKind| yes_no(in_zone(world, object_id, kind));
+    let mut zlist = String::new();
+    for zone in world.data.zone_data.zones_at(pos.x, pos.y, pos.z) {
+        if zone.name.is_empty() {
+            zlist.push_str(&zone.id.to_string());
+        } else {
+            zlist.push_str(&zone.name);
+            if zone.id < 300_000 {
+                zlist.push_str(&format!(" ({})", zone.id));
+            }
+            zlist.push_str("<br1>");
+        }
+        zlist.push(' ');
+    }
+    super::menu::show_admin_html_replace(
+        world,
+        client_id,
+        "zone.htm",
+        &[
+            ("PEACE", flag(ZoneKind::Peace)),
+            ("PVP", flag(ZoneKind::Pvp)),
+            ("SIEGE", flag(ZoneKind::Siege)),
+            ("CASTLE", flag(ZoneKind::Castle)),
+            ("FORT", flag(ZoneKind::Fort)),
+            ("HQ", flag(ZoneKind::Hq)),
+            ("CLANHALL", flag(ZoneKind::ClanHall)),
+            ("LAND", flag(ZoneKind::Landing)),
+            ("NOLAND", flag(ZoneKind::NoLanding)),
+            ("NOSUMMON", flag(ZoneKind::NoSummonFriend)),
+            ("WATER", flag(ZoneKind::Water)),
+            ("FISHING", flag(ZoneKind::Fishing)),
+            ("SWAMP", flag(ZoneKind::Swamp)),
+            // `ZoneId.DANGER_AREA` is what the damage and effect zones set.
+            (
+                "DANGER",
+                yes_no(
+                    in_zone(world, object_id, ZoneKind::Damage)
+                        || in_zone(world, object_id, ZoneKind::Effect),
+                ),
+            ),
+            ("NOSTORE", flag(ZoneKind::NoStore)),
+            ("SCRIPT", flag(ZoneKind::Script)),
+            ("TAX", flag(ZoneKind::Tax)),
+            ("ZLIST", zlist),
+        ],
+    );
+}
+
+/// `AdminZone`'s `//zone_check` — `zone.htm`, then the map region, the geo
+/// region, the closest town and (outside an instance) the restart points.
+///
+/// The castle, clan hall and siege-flag restarts are Java's
+/// `getTeleToLocation` for those types; for a GM who owns no such residence
+/// (and is in no siege) each falls back to the town point, which is what the
+/// port prints for all four.
+pub(super) fn admin_zone_check(world: &mut World, client_id: u32, object_id: i32) {
+    show_zone_html(world, client_id, object_id);
+    let Some(pos) = maybe_position(world, object_id) else {
+        return;
+    };
+    let (rx, ry) = crate::data::MapRegionData::tile_of(pos.x, pos.y);
+    let loc_id = world
+        .data
+        .map_region
+        .region_at(pos.x, pos.y)
+        .map_or(0, |r| r.loc_id);
     send_message(
         world,
         client_id,
-        &if names.is_empty() {
-            "None".to_string()
-        } else {
-            names.join(", ")
-        },
+        &format!("MapRegion: x:{rx} y:{ry} ({loc_id})"),
     );
+    let geo_x = (((pos.x + 327_680) >> 4) >> 11) + 10;
+    let geo_y = (((pos.y + 262_144) >> 4) >> 11) + 10;
+    send_message(world, client_id, &format!("GeoRegion: {geo_x}_{geo_y}"));
+    let town = world
+        .data
+        .map_region
+        .closest_town_name(pos.x, pos.y)
+        .to_string();
+    send_message(world, client_id, &format!("Closest Town: {town}"));
+    if crate::game_loop::helpers::instance_of(world, object_id) != 0 {
+        return;
+    }
+    let pick = if world.cfg.character.random_respawn_in_town {
+        world.roll(64) as usize
+    } else {
+        0
+    };
+    let (x, y, z) = crate::game_loop::combat::death::restart::town_location(world, object_id, pick)
+        .unwrap_or((pos.x, pos.y, pos.z));
+    for kind in ["Castle", "ClanHall", "SiegeFlag", "Town"] {
+        send_message(
+            world,
+            client_id,
+            &format!("TeleToLocation ({kind}): x:{x} y:{y} z:{z}"),
+        );
+    }
 }
 
 /// `AdminZone`'s `//zone_visual <id|all>` — drop a line of adena along each
@@ -127,8 +213,9 @@ pub(super) fn admin_zone_visual(world: &mut World, client_id: u32, object_id: i3
         return;
     };
 
+    let all = arg.eq_ignore_ascii_case("all");
     let mut points: Vec<(i32, i32)> = Vec::new();
-    if arg.eq_ignore_ascii_case("all") {
+    if all {
         let forms: Vec<_> = world
             .data
             .zone_data
@@ -146,8 +233,8 @@ pub(super) fn admin_zone_visual(world: &mut World, client_id: u32, object_id: i3
             .iter()
             .find(|z| z.id == zone_id)
             .map(|z| z.territory.form.clone());
+        // `getZoneById(id).visualizeZone(...)` throws on an unknown id.
         let Some(form) = form else {
-            send_message(world, client_id, &format!("No zone with id {zone_id}."));
             return;
         };
         border_points(&form, &mut points);
@@ -169,24 +256,22 @@ pub(super) fn admin_zone_visual(world: &mut World, client_id: u32, object_id: i3
         );
         world.zone_debug_items.push(oid);
     }
-    send_message(
-        world,
-        client_id,
-        &format!("{} zone markers dropped.", world.zone_debug_items.len()),
-    );
+    // Java re-serves `zone.htm` after `all`; a single zone answers nothing.
+    if all {
+        show_zone_html(world, client_id, object_id);
+    }
 }
 
 /// `//zone_visual_clear` → `ZoneManager.clearDebugItems()`: every marker this
-/// GM session dropped decays.
-pub(super) fn admin_zone_visual_clear(world: &mut World, client_id: u32) {
+/// GM session dropped decays, and `zone.htm` is served again.
+pub(super) fn admin_zone_visual_clear(world: &mut World, client_id: u32, object_id: i32) {
     let markers = std::mem::take(&mut world.zone_debug_items);
-    let count = markers.len();
     for oid in markers {
         if let Some(region) = position::region_cell_of(world, oid) {
             crate::game_loop::items::ground_items::despawn_ground_item(world, oid, region);
         }
     }
-    send_message(world, client_id, &format!("{count} zone markers cleared."));
+    show_zone_html(world, client_id, object_id);
 }
 
 /// `ZoneForm.visualizeZone`, one arm per shape. `STEP` is Java's 10.
@@ -243,14 +328,19 @@ fn border_points(form: &crate::data::spawn_data::ZoneForm, out: &mut Vec<(i32, i
 }
 
 /// `AdminShop`'s `//buy <buyListId>` — open a buy window for a merchant buy-list
-/// (admin path skips the npc-allowed check Java also bypasses).
+/// (admin path skips the npc-allowed check Java also bypasses). No id is
+/// "Please specify buylist."; an id that does not parse or names no list is
+/// a bare `ActionFailed` (Java logs it).
 pub(super) fn admin_buy(world: &mut World, client_id: u32, object_id: i32, args: &[&str]) {
-    let Some(list_id) = nth_arg::<i32>(args, 0) else {
+    if args.is_empty() {
         send_message(world, client_id, "Please specify buylist.");
         return;
-    };
+    }
+    // `Integer.parseInt(command.substring(10))`: the rest of the line.
+    let list_id = args.join(" ").parse::<i32>().unwrap_or(-1);
     let Some(list) = world.data.buy_lists.get(list_id) else {
-        send_message(world, client_id, &format!("Buylist {list_id} not found."));
+        tracing::warn!("no buylist with id:{list_id}");
+        send_to_client(world, client_id, server_packets::action_failed());
         return;
     };
     let refund_items = crate::game_loop::commerce::shop::refund_items_of(world, object_id);
@@ -283,6 +373,31 @@ pub(super) fn admin_buy(world: &mut World, client_id: u32, object_id: i32, args:
             false,
             crate::game_loop::servitor::active_pet_collar(world, object_id),
         ),
+    );
+}
+
+/// `AdminShop`'s `//multisell <listId>` / `//exc_multisell <listId>` — open a
+/// multisell list with no NPC (`separateAndSend(listId, player, null, …)`),
+/// the `exc` form inventory-only. No or a bad id is "Please specify multisell
+/// list ID.".
+pub(super) fn admin_multisell(
+    world: &mut World,
+    client_id: u32,
+    object_id: i32,
+    args: &[&str],
+    inventory_only: bool,
+) {
+    let Ok(list_id) = args.join(" ").trim().parse::<i32>() else {
+        send_message(world, client_id, "Please specify multisell list ID.");
+        return;
+    };
+    crate::game_loop::commerce::multisell::separate_and_send(
+        world,
+        client_id,
+        object_id,
+        None,
+        list_id,
+        inventory_only,
     );
 }
 
@@ -335,7 +450,9 @@ pub(super) fn admin_clan_info(world: &mut World, client_id: u32, object_id: i32)
 /// `AdminGeodata`'s read-only queries: `//geo_pos` / `//geo_spawn_pos` (report
 /// the GM's geo coordinates + height) and `//geo_can_move` / `//geo_can_see`
 /// (line-of-sight from the GM to the current target).
-pub(super) fn admin_geo_pos(world: &mut World, client_id: u32, object_id: i32, spawn: bool) {
+///
+/// Both read `getHeight` — `//geo_spawn_pos` is a copy of `//geo_pos` in Java.
+pub(super) fn admin_geo_pos(world: &mut World, client_id: u32, object_id: i32) {
     let Some(pos) = maybe_position(world, object_id) else {
         return;
     };
@@ -345,11 +462,7 @@ pub(super) fn admin_geo_pos(world: &mut World, client_id: u32, object_id: i32, s
         send_message(world, client_id, "There is no geodata at this position.");
         return;
     }
-    let gz = if spawn {
-        geo.get_spawn_height(pos.x, pos.y, pos.z)
-    } else {
-        geo.get_height(pos.x, pos.y, pos.z)
-    };
+    let gz = geo.get_height(pos.x, pos.y, pos.z);
     send_message(
         world,
         client_id,
@@ -360,7 +473,11 @@ pub(super) fn admin_geo_pos(world: &mut World, client_id: u32, object_id: i32, s
     );
 }
 
-pub(super) fn admin_geo_can_see(world: &mut World, client_id: u32, object_id: i32) {
+/// `//geo_can_move` asks the same line-of-sight question as `//geo_can_see`
+/// and answers "Can move beeline." / "Can not move beeline!"; `//geo_can_see`
+/// answers "Can see target." or `CANNOT_SEE_TARGET`. No target is
+/// `INVALID_TARGET`.
+pub(super) fn admin_geo_can_see(world: &mut World, client_id: u32, object_id: i32, can_move: bool) {
     let Some(target) = target::current(world, object_id) else {
         send_sm_bare_to_client(world, client_id, server_packets::sm_ids::INVALID_TARGET);
         return;
@@ -374,15 +491,14 @@ pub(super) fn admin_geo_can_see(world: &mut World, client_id: u32, object_id: i3
     let visible = world
         .geo_of(object_id)
         .can_see_target(a.x, a.y, a.z, b.x, b.y, b.z);
-    send_message(
-        world,
-        client_id,
-        if visible {
-            "Can see target."
-        } else {
-            "Cannot see target."
-        },
-    );
+    match (can_move, visible) {
+        (true, true) => send_message(world, client_id, "Can move beeline."),
+        (true, false) => send_message(world, client_id, "Can not move beeline!"),
+        (false, true) => send_message(world, client_id, "Can see target."),
+        (false, false) => {
+            send_sm_bare_to_client(world, client_id, server_packets::sm_ids::CANNOT_SEE_TARGET)
+        }
+    }
 }
 
 /// `AdminGeodata`'s `//geomap` — the geodata tile (region file) the GM stands in
@@ -489,7 +605,7 @@ fn close_logins_near_the_end(world: &mut World, remaining_secs: u64) {
 }
 
 /// Java `StringUtil.isNumeric`: non-empty, every char a digit.
-fn is_numeric(s: &str) -> bool {
+pub(super) fn is_numeric(s: &str) -> bool {
     !s.is_empty() && s.chars().all(|c| c.is_ascii_digit())
 }
 

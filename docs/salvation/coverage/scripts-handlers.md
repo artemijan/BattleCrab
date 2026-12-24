@@ -213,7 +213,7 @@ By directory:
 | Java path | Lines | Status | Port location | Audit ref / note |
 |---|---:|---|---|---|
 | `chat/commands/admin/AdminAdmin.java` | 529 | audited, round 18 | game_loop/admin/mod.rs, flags.rs, menu.rs, gm_util.rs, hero.rs | Round 18 (`parity-audit-2026-12-24-round18-admin-characters.md`) §11: diet off (J), tradeoff, worldchat, checkolympiad fixed |
-| `chat/commands/admin/AdminAnnouncements.java` | 559 | ported, not audited | game_loop/admin/announcements.rs |  |
+| `chat/commands/admin/AdminAnnouncements.java` | 559 | audited, round 20 | game_loop/admin/announcements.rs | Round 20 (`parity-audit-2026-12-24-round20-admin-world.md`) §10: matching |
 | `chat/commands/admin/AdminAugment.java` | 125 | audited, round 19 | game_loop/admin/items.rs | Round 19 (`parity-audit-2026-12-24-round19-admin-stats-items-skills.md`) §7: matching |
 | `chat/commands/admin/AdminBuffs.java` | 601 | audited, round 19 | game_loop/admin/skills.rs | Round 19 (`parity-audit-2026-12-24-round19-admin-stats-items-skills.md`) §2: buff target/level, stopbuff/stopallbuffs/viewblockedeffects by object id, switch_gm_buffs fixed |
 | `chat/commands/admin/AdminCamera.java` | 94 | audited, round 19 | game_loop/admin/effects.rs | Round 19 (`parity-audit-2026-12-24-round19-admin-stats-items-skills.md`) §10: matching (R14b F160 kept) |
@@ -223,11 +223,11 @@ By directory:
 | `chat/commands/admin/AdminClanHall.java` | 321 | ported, not audited | game_loop/admin/gm_util.rs | R2 clan halls "Not covered" |
 | `chat/commands/admin/AdminCreateItem.java` | 439 | audited, round 19 | game_loop/admin/items.rs | Round 19 (`parity-audit-2026-12-24-round19-admin-stats-items-skills.md`) §7: enchant token, give_item_to_all, create_coin fixed (J) |
 | `chat/commands/admin/AdminCursedWeapons.java` | 238 | ported, not audited | game_loop/admin/cursed_weapons.rs |  |
-| `chat/commands/admin/AdminDebug.java` | 420 | ported, not audited | game_loop/admin/debug_draw.rs |  |
-| `chat/commands/admin/AdminDelete.java` | 197 | ported, not audited | game_loop/admin/spawn.rs |  |
+| `chat/commands/admin/AdminDebug.java` | 420 | audited, round 20 | game_loop/admin/debug_draw.rs | Round 20 (`parity-audit-2026-12-24-round20-admin-world.md`) §5: value is on/off, movement refusal while moving |
+| `chat/commands/admin/AdminDelete.java` | 197 | audited, round 20 | game_loop/admin/spawn.rs | Round 20 (`parity-audit-2026-12-24-round20-admin-world.md`) §2: range form, Java lines, `//delete_group` added |
 | `chat/commands/admin/AdminDestroyItems.java` | 68 | audited, round 19 | game_loop/admin/items.rs | Round 19 (`parity-audit-2026-12-24-round19-admin-stats-items-skills.md`) §7: port-only lines removed |
 | `chat/commands/admin/AdminDisconnect.java` | 80 | audited, round 18 | game_loop/admin/moderation.rs | Round 18 (`parity-audit-2026-12-24-round18-admin-characters.md`) §5: self refusal, silent no target fixed |
-| `chat/commands/admin/AdminDoorControl.java` | 240 | ported, not audited | game_loop/admin/world_cmds.rs |  |
+| `chat/commands/admin/AdminDoorControl.java` | 240 | audited, round 20 | game_loop/admin/world_cmds.rs | Round 20 (`parity-audit-2026-12-24-round20-admin-world.md`) §5: silent door commands, `//showdoors` draws |
 | `chat/commands/admin/AdminEditChar.java` | 1768 | audited, round 18 | game_loop/admin/editchar.rs, character.rs, vitals.rs, hero.rs, moderation.rs | Round 18 (`parity-audit-2026-12-24-round18-admin-characters.md`) §1–2, §6: Java html and setter gates fixed. Left: petinfo race/AI, setclass skill reset |
 | `chat/commands/admin/AdminEffects.java` | 799 | audited, round 19 | game_loop/admin/effects.rs | Round 19 (`parity-audit-2026-12-24-round19-admin-stats-items-skills.md`) §3: para/bighead/setteam targets and silence, setinvis, ave_abnormal lines fixed; Left: NPC invisibility, AVE radius players only |
 | `chat/commands/admin/AdminElement.java` | 196 | audited, round 19 | game_loop/admin/character.rs | Round 19 (`parity-audit-2026-12-24-round19-admin-stats-items-skills.md`) §7: matching (J: null attribute shows None) |
@@ -235,14 +235,14 @@ By directory:
 | `chat/commands/admin/AdminEvents.java` | 168 | ported, not audited | game_loop/admin/events.rs | PLAN R14b: TvT only (Java's other custom events not ported) |
 | `chat/commands/admin/AdminExpSp.java` | 209 | audited, round 19 | game_loop/admin/character.rs | Round 19 (`parity-audit-2026-12-24-round19-admin-stats-items-skills.md`) §6: SP int parse, class name fixed |
 | `chat/commands/admin/AdminFakePlayers.java` | 88 | n/a | - | `EnableFakePlayers = False`; fake players not ported |
-| `chat/commands/admin/AdminFence.java` | 228 | ported, not audited | game_loop/admin/fences.rs |  |
+| `chat/commands/admin/AdminFence.java` | 228 | audited, round 20 | game_loop/admin/fences.rs | Round 20 (`parity-audit-2026-12-24-round20-admin-world.md`) §7: bad-id line (F267 kept) |
 | `chat/commands/admin/AdminFightCalculator.java` | 368 | ported, not audited | game_loop/admin/fight_calculator.rs | PLAN R14b (F165) |
 | `chat/commands/admin/AdminFortSiege.java` | 193 | ported, not audited | game_loop/admin/fort_siege.rs |  |
-| `chat/commands/admin/AdminGeodata.java` | 705 | ported, not audited | game_loop/admin/geo_editor.rs | Server runs without geodata for now (D5) |
+| `chat/commands/admin/AdminGeodata.java` | 705 | audited, round 20 | game_loop/admin/geo_editor.rs | Round 20 (`parity-audit-2026-12-24-round20-admin-world.md`) §6: geo_can_move/see lines, silent long forms. Left: `//geomap_reload` |
 | `chat/commands/admin/AdminGm.java` | 56 | audited, round 18 | game_loop/admin/moderation.rs | Round 18 (`parity-audit-2026-12-24-round18-admin-characters.md`) §5: reply fixed |
 | `chat/commands/admin/AdminGmChat.java` | 132 | audited, round 18 | game_loop/admin/moderation.rs | Round 18 (`parity-audit-2026-12-24-round18-admin-characters.md`) §5–6: substring, snoop replies fixed |
 | `chat/commands/admin/AdminGmSpeed.java` | 120 | audited, round 19 | game_loop/admin/teleport.rs | Round 19 (`parity-audit-2026-12-24-round19-admin-stats-items-skills.md`) §8: reply format fixed; Left: multiplier model |
-| `chat/commands/admin/AdminGoto.java` | 207 | ported, not audited | game_loop/admin/teleport.rs | PLAN R14b (F161) |
+| `chat/commands/admin/AdminGoto.java` | 207 | audited, round 20 | game_loop/admin/teleport.rs | Round 20 (`parity-audit-2026-12-24-round20-admin-world.md`) §4: matching (R14b F161 kept) |
 | `chat/commands/admin/AdminGraciaSeeds.java` | 89 | ported, not audited | game_loop/admin/gracia_seeds.rs |  |
 | `chat/commands/admin/AdminGrandBoss.java` | 447 | ported, not audited | game_loop/admin/grand_boss.rs |  |
 | `chat/commands/admin/AdminHeal.java` | 129 | audited, round 19 | game_loop/admin/vitals.rs | Round 19 (`parity-audit-2026-12-24-round19-admin-stats-items-skills.md`) §5: radius honoured (J), dead skipped |
@@ -250,8 +250,8 @@ By directory:
 | `chat/commands/admin/AdminHide.java` | 86 | audited, round 19 | game_loop/admin/flags.rs | Round 19 (`parity-audit-2026-12-24-round19-admin-stats-items-skills.md`) §4: on/off argument fixed |
 | `chat/commands/admin/AdminHtml.java` | 121 | audited, round 18 | game_loop/admin/gm_util.rs | Round 18 (`parity-audit-2026-12-24-round18-admin-characters.md`) §9: loadhtml from the datapack root fixed |
 | `chat/commands/admin/AdminHwid.java` | 84 | audited, round 18 | game_loop/admin/moderation.rs | Round 18 (`parity-audit-2026-12-24-round18-admin-characters.md`) §6: charhwinfo.htm fixed |
-| `chat/commands/admin/AdminInstance.java` | 322 | ported, not audited | game_loop/admin/instance.rs |  |
-| `chat/commands/admin/AdminInstanceZone.java` | 147 | ported, not audited | game_loop/admin/instance.rs |  |
+| `chat/commands/admin/AdminInstance.java` | 322 | audited, round 20 | game_loop/admin/instance.rs | Round 20 (`parity-audit-2026-12-24-round20-admin-world.md`) §9: silent bad/unknown ids, pager |
+| `chat/commands/admin/AdminInstanceZone.java` | 147 | audited, round 20 | game_loop/admin/instance.rs | Round 20 (`parity-audit-2026-12-24-round20-admin-world.md`) §9: non-player target, clear failure text |
 | `chat/commands/admin/AdminInvul.java` | 126 | audited, round 19 | game_loop/admin/flags.rs | Round 19 (`parity-audit-2026-12-24-round19-admin-stats-items-skills.md`) §4: Java lines and target replies fixed; Left: setundying on NPCs |
 | `chat/commands/admin/AdminKick.java` | 81 | audited, round 18 | game_loop/admin/moderation.rs | Round 18 (`parity-audit-2026-12-24-round18-admin-characters.md`) §5: name only, Java replies fixed. Left: kick_non_gm leaves offline shops |
 | `chat/commands/admin/AdminKill.java` | 166 | audited, round 19 | game_loop/admin/vitals.rs | Round 19 (`parity-audit-2026-12-24-round19-admin-stats-items-skills.md`) §5: name+radius sweep, Invalid radius fixed; kill_monster kept (J) |
@@ -263,8 +263,8 @@ By directory:
 | `chat/commands/admin/AdminMissingHtmls.java` | 179 | audited, round 18 | game_loop/admin/missing_htmls.rs | Round 18 (`parity-audit-2026-12-24-round18-admin-characters.md`) §12: matching |
 | `chat/commands/admin/AdminOlympiad.java` | 296 | ported, not audited | game_loop/admin/olympiad.rs | R3 Olympiad "Not reached"; PLAN R14b (F163, F164) |
 | `chat/commands/admin/AdminOnline.java` | 114 | audited, round 18 | game_loop/admin/gm_util.rs | Round 18 (`parity-audit-2026-12-24-round18-admin-characters.md`) §7: Java report fixed. Left: peak count |
-| `chat/commands/admin/AdminPForge.java` | 665 | ported, not audited | game_loop/admin/pforge.rs |  |
-| `chat/commands/admin/AdminPathNode.java` | 77 | ported, not audited | game_loop/admin/world_cmds.rs |  |
+| `chat/commands/admin/AdminPForge.java` | 665 | audited, round 20 | game_loop/admin/pforge.rs | Round 20 (`parity-audit-2026-12-24-round20-admin-world.md`) §10: bare forms silent, value/cs failures as Java |
+| `chat/commands/admin/AdminPathNode.java` | 77 | audited, round 20 | game_loop/admin/world_cmds.rs | Round 20 (`parity-audit-2026-12-24-round20-admin-world.md`) §6: matching |
 | `chat/commands/admin/AdminPcCafePoints.java` | 216 | audited, round 19 | game_loop/admin/points.rs | Round 19 (`parity-audit-2026-12-24-round19-admin-stats-items-skills.md`) §10: negative increase (J) fixed |
 | `chat/commands/admin/AdminPetition.java` | 133 | audited, round 18 | game_loop/moderation/petition.rs | Round 18 (`parity-audit-2026-12-24-round18-admin-characters.md`) §10: accept order, force_peti (J) fixed |
 | `chat/commands/admin/AdminPledge.java` | 266 | ported, not audited | game_loop/admin/pledge.rs |  |
@@ -272,28 +272,28 @@ By directory:
 | `chat/commands/admin/AdminPrimePoints.java` | 195 | audited, round 19 | game_loop/admin/points.rs | Round 19 (`parity-audit-2026-12-24-round19-admin-stats-items-skills.md`) §10: negative increase and set echo (J), rewardOnline skip fixed |
 | `chat/commands/admin/AdminPunishment.java` | 470 | audited, round 18 | game_loop/admin/moderation.rs | Round 18 (`parity-audit-2026-12-24-round18-admin-characters.md`) §3: console and shortcuts rewritten on Java. Left: IP DNS/own-host check |
 | `chat/commands/admin/AdminQuest.java` | 406 | ported, not audited | game_loop/admin/gm_util.rs |  |
-| `chat/commands/admin/AdminRegions.java` | 117 | ported, not audited | game_loop/admin/debug_draw.rs | PLAN R14b |
+| `chat/commands/admin/AdminRegions.java` | 117 | audited, round 20 | game_loop/admin/debug_draw.rs | Round 20 (`parity-audit-2026-12-24-round20-admin-world.md`) §7: matching |
 | `chat/commands/admin/AdminReload.java` | 377 | audited, round 18 | game_loop/admin/gm_util.rs | Round 18 (`parity-audit-2026-12-24-round18-admin-characters.md`) §11: GM broadcast, missing sections fixed. Left: compiled-in/unheld sections |
 | `chat/commands/admin/AdminRepairChar.java` | 111 | audited, round 18 | game_loop/admin/moderation.rs | Round 18 (`parity-audit-2026-12-24-round18-admin-characters.md`) §6: paperdoll only (J) fixed |
 | `chat/commands/admin/AdminRes.java` | 174 | audited, round 19 | game_loop/admin/vitals.rs | Round 19 (`parity-audit-2026-12-24-round19-admin-stats-items-skills.md`) §5: any dead target, config share fixed; Left: dead pets |
 | `chat/commands/admin/AdminRide.java` | 147 | audited, round 19 | game_loop/admin/mounts.rs, transforms.rs | Round 19 (`parity-audit-2026-12-24-round19-admin-stats-items-skills.md`) §9: SM and unride fixed; visual refresh kept |
-| `chat/commands/admin/AdminScan.java` | 214 | ported, not audited | game_loop/admin/spawn.rs |  |
+| `chat/commands/admin/AdminScan.java` | 214 | audited, round 20 | game_loop/admin/spawn.rs | Round 20 (`parity-audit-2026-12-24-round20-admin-world.md`) §3: delete link lines, no redraw |
 | `chat/commands/admin/AdminServerInfo.java` | 174 | audited, round 18 | game_loop/admin/moderation.rs | Round 18 (`parity-audit-2026-12-24-round18-admin-characters.md`) §7: serverinfo.htm fixed. Left: JVM fields |
-| `chat/commands/admin/AdminShop.java` | 129 | ported, not audited | game_loop/admin/world_cmds.rs |  |
+| `chat/commands/admin/AdminShop.java` | 129 | audited, round 20 | game_loop/admin/world_cmds.rs | Round 20 (`parity-audit-2026-12-24-round20-admin-world.md`) §8: `//multisell`/`//exc_multisell` added, buy ActionFailed |
 | `chat/commands/admin/AdminShowQuests.java` | 400 | ported, not audited | game_loop/admin/editchar.rs, gm_util.rs |  |
 | `chat/commands/admin/AdminShutdown.java` | 129 | audited, round 18 | game_loop/admin/world_cmds.rs | Round 18 (`parity-audit-2026-12-24-round18-admin-characters.md`) §8: form and usage fixed. Left: heap field |
 | `chat/commands/admin/AdminSkill.java` | 849 | audited, round 19 | game_loop/admin/skills.rs, pledge.rs | Round 19 (`parity-audit-2026-12-24-round19-admin-stats-items-skills.md`) §1: add/remove/give/get/reset skills, browser pages, add_clan_skill fixed; Left: cast doCast, setskill persists |
-| `chat/commands/admin/AdminSpawn.java` | 929 | ported, not audited | game_loop/admin/spawn.rs | 929 lines |
-| `chat/commands/admin/AdminSummon.java` | 84 | ported, not audited | game_loop/admin/spawn.rs |  |
+| `chat/commands/admin/AdminSpawn.java` | 929 | audited, round 20 | game_loop/admin/spawn.rs | Round 20 (`parity-audit-2026-12-24-round20-admin-world.md`) §1: name walk, instance/minions, Java lines, `//circlespawn`. Left: runtime spawns do not respawn, `//spawn_misc` |
+| `chat/commands/admin/AdminSummon.java` | 84 | audited, round 20 | game_loop/admin/spawn.rs | Round 20 (`parity-audit-2026-12-24-round20-admin-world.md`) §3: Java lines, items via create_item |
 | `chat/commands/admin/AdminSuperHaste.java` | 92 | audited, round 19 | game_loop/admin/teleport.rs | Round 19 (`parity-audit-2026-12-24-round19-admin-stats-items-skills.md`) §8: levels 0-4, time, usage fixed |
 | `chat/commands/admin/AdminTarget.java` | 75 | audited, round 18 | game_loop/admin/moderation.rs | Round 18 (`parity-audit-2026-12-24-round18-admin-characters.md`) §5: substring and replies fixed |
 | `chat/commands/admin/AdminTargetSay.java` | 76 | audited, round 18 | game_loop/admin/gm_util.rs | Round 18 (`parity-audit-2026-12-24-round18-admin-characters.md`) §9: substring, NPC_GENERAL fixed |
-| `chat/commands/admin/AdminTeleport.java` | 613 | ported, not audited | game_loop/admin/teleport.rs |  |
+| `chat/commands/admin/AdminTeleport.java` | 613 | audited, round 20 | game_loop/admin/teleport.rs | Round 20 (`parity-audit-2026-12-24-round20-admin-world.md`) §4: recall (offline too), teleportToCharacter, sendhome, teleport_character (J), recall_npc, show_teleport |
 | `chat/commands/admin/AdminTest.java` | 102 | audited, round 18 | game_loop/admin/gm_util.rs | Round 18 (`parity-audit-2026-12-24-round18-admin-characters.md`) §9: unknown skill silent fixed |
 | `chat/commands/admin/AdminTransform.java` | 123 | audited, round 19 | game_loop/admin/transforms.rs | Round 19 (`parity-audit-2026-12-24-round19-admin-stats-items-skills.md`) §9: target, sit/water/mount checks, usage fixed |
 | `chat/commands/admin/AdminVitality.java` | 102 | audited, round 19 | game_loop/admin/character.rs | Round 19 (`parity-audit-2026-12-24-round19-admin-stats-items-skills.md`) §6: Java target lines; GM reports kept |
-| `chat/commands/admin/AdminZone.java` | 184 | ported, not audited | game_loop/admin/world_cmds.rs |  |
-| `chat/commands/admin/AdminZoneBuild.java` | 118 | ported, not audited | game_loop/admin/zone_build.rs | PLAN R14b (F162) |
+| `chat/commands/admin/AdminZone.java` | 184 | audited, round 20 | game_loop/admin/world_cmds.rs | Round 20 (`parity-audit-2026-12-24-round20-admin-world.md`) §7: `zone.htm` + region lines, `//zones` removed. Left: spawn territories |
+| `chat/commands/admin/AdminZoneBuild.java` | 118 | audited, round 20 | game_loop/admin/zone_build.rs | Round 20 (`parity-audit-2026-12-24-round20-admin-world.md`) §7: matching (R14b F162 kept) |
 
 ### chat/commands/user
 
