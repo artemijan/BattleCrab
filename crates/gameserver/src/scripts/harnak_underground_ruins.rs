@@ -145,12 +145,12 @@ pub struct HarnakUndergroundRuins;
 
 /// `startQuestTimer(event, delay, npc, player)`, `npc` 0 for Java's `null`.
 fn timer(ctx: &mut QuestCtx, event: &str, delay_ms: u64, npc: i32) {
-    ctx.start_quest_timer_on(&format!("{event}#{npc}"), delay_ms, npc);
+    ctx.start_quest_timer_on(event, delay_ms, npc);
 }
 
 /// `cancelQuestTimer("fail_instance", null, player)`.
 fn cancel_fail_timer(ctx: &mut QuestCtx) {
-    ctx.cancel_quest_timer("fail_instance#0");
+    ctx.cancel_quest_timer_on("fail_instance", 0);
 }
 
 fn screen_message(ctx: &QuestCtx, npc_string_id: i32, time: i32) {
@@ -448,8 +448,7 @@ impl QuestScript for HarnakUndergroundRuins {
     }
 
     fn on_timer(&self, ctx: &mut QuestCtx, name: &str) {
-        let event = name.split_once('#').map_or(name, |(event, _)| event);
-        Self::event(ctx, event);
+        Self::event(ctx, name);
     }
 
     fn on_kill(&self, ctx: &mut QuestCtx) {

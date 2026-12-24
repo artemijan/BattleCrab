@@ -792,17 +792,11 @@ struct TimerRow {
 /// `toString()` — `<Class>:<name>(<id>)[<object id>]`, `null` for none.
 /// Only one quest's timers are walked, on a GM command.
 fn quest_timer_rows(world: &mut World, quest: &str) -> Vec<Vec<(TimerRow, String)>> {
-    use crate::model::components::social::QuestTimerSeqs;
-    let mut found: Vec<(i32, String, u64, i32)> = Vec::new();
-    world
-        .objects
-        .for_each_mut::<(&Player, &QuestTimerSeqs)>(|(p, timers)| {
-            for ((q, name), (seq, npc)) in &timers.0 {
-                if *q == quest {
-                    found.push((p.object_id, name.clone(), *seq, *npc));
-                }
-            }
-        });
+    let found: Vec<(i32, String, u64, i32)> = world
+        .quest_timers
+        .of_quest(quest)
+        .map(|(name, npc, player, seq)| (player, name.to_string(), seq, npc))
+        .collect();
     let mut by_name: std::collections::BTreeMap<String, Vec<(TimerRow, String)>> =
         std::collections::BTreeMap::new();
     for (player, name, seq, npc) in found {
@@ -824,10 +818,15 @@ fn quest_timer_rows(world: &mut World, quest: &str) -> Vec<Vec<(TimerRow, String
         by_name.entry(name.clone()).or_default().push((
             TimerRow {
                 name,
-                player: format!(
-                    "Player:{}[{player}]",
-                    helpers::player_name_or_empty(world, player)
-                ),
+                // `getPlayer()`: `null` for a player-less timer.
+                player: if player == 0 {
+                    "null".to_string()
+                } else {
+                    format!(
+                        "Player:{}[{player}]",
+                        helpers::player_name_or_empty(world, player)
+                    )
+                },
                 seq,
             },
             npc_text,

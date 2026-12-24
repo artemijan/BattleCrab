@@ -115,6 +115,7 @@ fn request_stop_move_clears_movement_and_pending_path() {
             speed: 0.0,
             geo_path: None,
             progress: None,
+            last_broadcast_tick: None,
         }),
     );
     world.objects.add_components(&5001, PathWait { seq: 42 });

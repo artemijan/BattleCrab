@@ -42,6 +42,15 @@ pub struct MpStatusSent {
     pub cur_mp: i32,
 }
 
+/// `CreatureStatus._regTask` for an NPC: the regen task started when it
+/// first fell below full HP or MP, firing every regeneration period from then
+/// (`scheduleAtFixedRate(doRegeneration, period, period)`) until it is full
+/// or dead. `next_tick` is the task's next run.
+#[derive(Component, Debug, Clone, Copy)]
+pub struct NpcRegenTask {
+    pub next_tick: u64,
+}
+
 /// One bar of Java's `needHpUpdate`/`needCpUpdate`/`needMpUpdate` hysteresis
 /// (`_hpUpdateIncCheck`, `_hpUpdateDecCheck`, `_hpUpdateInterval`): a party
 /// window hears of the bar only once it leaves its last pixel bracket.

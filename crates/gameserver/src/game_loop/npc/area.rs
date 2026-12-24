@@ -1,7 +1,6 @@
 //! Global, player-less lifecycles from the `ai/areas` and `ai/others`
-//! scripts — beats that cannot ride the quest-timer machinery because that is
-//! anchored to a player (`QuestTimerSeqs`), while these run from boot with
-//! nobody online.
+//! scripts — beats that run from boot with nobody online, kept as plain
+//! scheduled tasks (they predate player-less quest timers).
 //!
 //! The **Mammons** (`ai/others/Mammons`) move between towns on such a beat.
 
@@ -170,9 +169,8 @@ const DEFENDERS_TELEPORTED_STRING_ID: i32 = 1_000_443;
 const NPC_SHOUT: i32 = 23;
 
 /// Java `startQuestTimer("MASS_TELEPORT", time, npc, null)`. The timer is
-/// npc-anchored with **no player**, so it cannot ride `QuestTimerSeqs` (which
-/// hangs off the player) — it is a plain scheduled task, like the other beats
-/// in this module. Re-arming is prevented by the caller's `scriptValue` gate,
+/// npc-anchored with **no player** — a plain scheduled task, like the other
+/// beats in this module. Re-arming is prevented by the caller's `scriptValue` gate,
 /// the same way Java's is.
 pub(crate) fn arm_castle_mass_teleport(world: &mut World, npc_oid: i32, delay_ms: u64) {
     world.scheduler.schedule(
@@ -273,17 +271,10 @@ pub(crate) fn handle_day_night_check(world: &mut World, was_night: bool) {
     );
 }
 
+/// `npc.isInCombat()`: `getAI().isAutoAttacking()`, set with the attack
+/// stance (a blow taken or a swing) and cleared when it runs out — not a hate
+/// list, which outlasts the fight.
 pub(crate) fn npc_in_combat(world: &World, oid: i32) -> bool {
-    world
-        .objects
-        .get_component::<crate::model::npc::AggroList>(&oid)
-        .is_some_and(|a| !a.0.is_empty())
-}
-
-/// Eilhalder's `npc.isInCombat()`: `getAI().isAutoAttacking()`, set with the
-/// attack stance and cleared when it runs out — not a hate list, which
-/// outlasts the fight.
-fn eilhalder_in_combat(world: &World, oid: i32) -> bool {
     crate::game_loop::combat::has_attack_stance(world, oid)
 }
 
@@ -300,7 +291,7 @@ pub(crate) fn eilhalder_on_day_night_change(world: &mut World, night: bool) {
     });
     match alive {
         Some((oid, true)) if !night => {
-            if eilhalder_in_combat(world, oid) {
+            if npc_in_combat(world, oid) {
                 world.scheduler.schedule(
                     world.tick + EILHALDER_DESPAWN_RETRY_TICKS,
                     ScheduledTask::EilhalderDespawnRetry,
@@ -329,7 +320,7 @@ pub(crate) fn handle_eilhalder_despawn_retry(world: &mut World) {
     let Some(oid) = find_by_npc_id(world, EILHALDER) else {
         return;
     };
-    if eilhalder_in_combat(world, oid) {
+    if npc_in_combat(world, oid) {
         world.scheduler.schedule(
             world.tick + EILHALDER_DESPAWN_RETRY_TICKS,
             ScheduledTask::EilhalderDespawnRetry,

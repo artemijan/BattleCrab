@@ -209,7 +209,6 @@ fn add_level_on_a_servitor_moves_its_stat() {
 /// `//quest_info` lists the script's live `startQuestTimer` timers.
 #[test]
 fn quest_info_lists_the_timers() {
-    use crate::model::components::social::QuestTimerSeqs;
     let (mut world, _db, mut gm, _pl) = gm_and_player();
     let quest = world
         .quests
@@ -217,9 +216,9 @@ fn quest_info_lists_the_timers() {
         .by_name("Q00903_TheCallOfAntharas")
         .expect("the quest")
         .name();
-    let mut timers = QuestTimerSeqs::default();
-    timers.0.insert((quest, "CHECK".to_string()), (7, 0));
-    world.objects.add_components(&GM, timers);
+    crate::game_loop::quests::timers::start_quest_timer(
+        &mut world, quest, "CHECK", 60_000, 0, GM, false,
+    );
     gm_cmd(&mut world, &format!("quest_info {quest}"));
     let page = drain(&mut gm)
         .iter()

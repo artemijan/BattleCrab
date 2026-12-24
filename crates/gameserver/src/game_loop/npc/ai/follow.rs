@@ -27,6 +27,16 @@ const FOLLOW_ABANDON_DISTANCE: f64 = 3000.0;
 /// `AbstractAI.startFollow(target)`: replace any follow, set the AI target,
 /// and run the first pass at once (`addNormalFollow` calls `follow` itself).
 pub(crate) fn start_follow(world: &mut World, npc_oid: i32, target_oid: i32) {
+    begin_follow(world, npc_oid, target_oid, false);
+}
+
+/// `setIntention(FOLLOW, target)` → `CreatureAI.onIntentionFollow`'s
+/// `startFollow`, with the FOLLOW intention kept for the move broadcast.
+pub(crate) fn start_follow_intention(world: &mut World, npc_oid: i32, target_oid: i32) {
+    begin_follow(world, npc_oid, target_oid, true);
+}
+
+fn begin_follow(world: &mut World, npc_oid: i32, target_oid: i32, follow_intention: bool) {
     stop_follow(world, npc_oid);
     let seq = world.next_request_seq();
     world.objects.add_components(
@@ -34,6 +44,7 @@ pub(crate) fn start_follow(world: &mut World, npc_oid: i32, target_oid: i32) {
         NpcFollow {
             target_object_id: target_oid,
             seq,
+            follow_intention,
         },
     );
     if let Some(ai) = world.objects.get_component_mut::<NpcAi>(&npc_oid) {

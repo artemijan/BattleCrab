@@ -65,6 +65,7 @@ fn set_moving(world: &mut World, oid: i32, moving: bool, running: bool) {
                 speed: 0.0,
                 geo_path: None,
                 progress: None,
+                last_broadcast_tick: None,
             }),
         );
     } else {

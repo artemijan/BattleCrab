@@ -673,15 +673,6 @@ pub(crate) fn npc_receive_damage(
                 .objects
                 .get_component::<Npc>(&attacker_oid)
                 .is_some_and(|n| n.friendly_ai(world)));
-    // `Defender.addDamageHate`: nothing from another `Defender`.
-    let attacker_ignored = attacker_ignored
-        || crate::game_loop::siege::defender_refuses_hate(
-            world,
-            npc_oid,
-            attacker_oid,
-            damage.trunc(),
-            1.0,
-        );
     let trap_hit = crate::game_loop::skills::trap::is_triggered_trap(world, attacker_oid);
     // `addDamage` → `notifyAction(ATTACKED)` → `AttackableAI.onActionAttacked`'s
     // faction call, ahead of this blow's hate and of `NpcStatus` putting the
@@ -700,63 +691,82 @@ pub(crate) fn npc_receive_damage(
     let holder = npc::ai::hate::hate_holder(world, attacker_oid);
     // `addDamageHate`: `if (attacker == this) return;`. A monster whose own
     // poison ticked on it turned on itself.
+    // `addDamage(attacker, (int) value, skill)`: hate is
+    // `(long) damage * 100 / (getLevel() + 7)`, integer division.
+    //
+    // `Attackable.reduceCurrentHp` then scales it by the attacker's
+    // `HATE_ATTACK` — but **only when `skill == null`**, i.e. for an
+    // auto-attack. A skill's hate is deliberately not amplified, which is
+    // why Sword/Blunt Weapon Mastery (217) helps a tank hold aggro through
+    // ordinary swings and does nothing for their taunts. `hateValue *=`
+    // on a `long` and the `(int)` cast truncate the product.
+    let hate = ((damage as i64 * 100 / i64::from(level + 7)) as f64 * hate_attack_mul).trunc();
+    // "traps does not cause aggro" — damage is tallied, hate is not.
+    // Any other blow whose hate comes to 0 still adds 1 (`addDamageHate`'s
+    // two `aggro == 0` arms).
+    let hate = if trap_hit {
+        0.0
+    } else if hate == 0.0 {
+        1.0
+    } else {
+        hate
+    };
+    // `Defender.addDamageHate` refuses the hate (and the damage tally) of
+    // another `Defender`, and a field defender's zero-damage touch. Only the
+    // two `addDamageHate` calls are refused: `addDamage` still notifies
+    // ATTACKED, so the reflex (intention, run, stance) runs, and with no hate
+    // the next think goes back to ACTIVE.
+    let refuse_fresh =
+        crate::game_loop::siege::defender_refuses_hate(world, npc_oid, attacker_oid, 0.0, 1.0);
+    let refuse_blow = crate::game_loop::siege::defender_refuses_hate(
+        world,
+        npc_oid,
+        attacker_oid,
+        damage.trunc(),
+        hate,
+    );
     if !folk && !attacker_ignored && attacker_oid != npc_oid {
         let (mut aggro, mut ai, speeds) = world
             .objects
             .get_many_mut::<(&mut AggroList, &mut NpcAi, &Speeds)>(&npc_oid)?;
-        // `addDamage(attacker, (int) value, skill)`: hate is
-        // `(long) damage * 100 / (getLevel() + 7)`, integer division;
-        // `onEvtAttacked`: reset the calm-after-spawn counter, arm the attack
-        // timeout, run.
-        //
-        // `Attackable.reduceCurrentHp` then scales it by the attacker's
-        // `HATE_ATTACK` — but **only when `skill == null`**, i.e. for an
-        // auto-attack. A skill's hate is deliberately not amplified, which is
-        // why Sword/Blunt Weapon Mastery (217) helps a tank hold aggro through
-        // ordinary swings and does nothing for their taunts. `hateValue *=`
-        // on a `long` and the `(int)` cast truncate the product.
-        let hate = ((damage as i64 * 100 / i64::from(level + 7)) as f64 * hate_attack_mul).trunc();
-        // "traps does not cause aggro" — damage is tallied, hate is not.
-        // Any other blow whose hate comes to 0 still adds 1 (`addDamageHate`'s
-        // two `aggro == 0` arms).
-        let hate = if trap_hit {
-            0.0
-        } else if hate == 0.0 {
-            1.0
-        } else {
-            hate
-        };
-        // The damage tally is kept either way — it is what `doDie` reads to
-        // decide who gets the kill credit, and that is true of a summon that
-        // never fought back. `AggroInfo` sums whole damage.
         // `onActionAttacked`, ahead of the blow's own hate: "Add the attacker
         // to the _aggroList of the actor if not present" —
         // `addDamageHate(attacker, 0, 1)`. Keyed on the attacker itself, as
         // `isInAggroList(attacker)` is (a totem never is: its hate goes on).
         let fresh = !aggro.0.contains_key(&attacker_oid);
-        let entry = aggro.0.entry(holder).or_default();
-        entry.damage += damage.trunc();
-        if friendly_victim {
-            entry.hate += hate;
-        } else if summon_retaliates && !trap_hit {
-            if fresh {
-                entry.hate += 1.0;
+        let reflex = !friendly_victim && summon_retaliates && !trap_hit;
+        if reflex && fresh && !refuse_fresh {
+            aggro.0.entry(holder).or_default().hate += 1.0;
+        }
+        // `me.getMostHated() != getTarget()`, read after that touch and
+        // before the blow's own hate.
+        let most_hated = aggro.most_hated();
+        // The damage tally is kept either way — it is what `doDie` reads to
+        // decide who gets the kill credit, and that is true of a summon that
+        // never fought back. `AggroInfo` sums whole damage.
+        if !refuse_blow {
+            let entry = aggro.0.entry(holder).or_default();
+            entry.damage += damage.trunc();
+            if friendly_victim || reflex {
+                entry.hate += hate;
             }
-            entry.hate += hate;
+        }
+        if reflex {
+            // `onEvtAttacked`: reset the calm-after-spawn counter, arm the
+            // attack timeout, run.
             if ai.global_aggro < 0 {
                 ai.global_aggro = 0;
             }
             ai.attack_timeout_tick = now + ATTACK_TIMEOUT_TICKS;
             became_running = !speeds.running;
-            // `if (!me.isCoreAIDisabled())`: the ATTACK intention. Set when it
-            // was not ATTACK, `CreatureAI.onIntentionAttack` thinks at once
-            // (`notifyAction(THINK)`) rather than on the next 1 s tick. (The
-            // monster AI keeps no target of its own — it reads the most-hated
-            // every think — so Java's re-think on a most-hated change is not
-            // repeated here.)
+            // `if (!me.isCoreAIDisabled())`: `setIntention(ATTACK, attacker)`
+            // when the intention was not ATTACK, or when the most-hated is not
+            // the AI's target. `CreatureAI.onIntentionAttack` then thinks at
+            // once (`notifyAction(THINK)`) rather than on the next 1 s tick —
+            // on a change of intention, or of target (`getTarget() !=
+            // attacker`).
             if !core_ai_disabled {
-                think_now = ai.intention != NpcIntention::Attack;
-                ai.intention = NpcIntention::Attack;
+                think_now = attack_intention_on_attacked(&mut ai, attacker_oid, most_hated);
             }
             attacked_reflex = true;
         }
@@ -1111,6 +1121,30 @@ fn notify_quest_attack(world: &mut World, npc_oid: i32, attacker_oid: i32, damag
     }
 }
 
+/// `AttackableAI.onActionAttacked`'s intention step with the core AI on:
+/// `setIntention(ATTACK, attacker)` when the intention is not ATTACK, or when
+/// the most-hated is not the AI's target. `CreatureAI.onIntentionAttack`
+/// then sets the target and thinks on a change of intention, and on a change
+/// of target only (`getTarget() != attacker`); the same target is a no-op
+/// (`clientActionFailed`, which reaches no client from an NPC). Returns
+/// whether the NPC thinks now.
+fn attack_intention_on_attacked(
+    ai: &mut NpcAi,
+    attacker_oid: i32,
+    most_hated: Option<i32>,
+) -> bool {
+    if ai.intention != NpcIntention::Attack {
+        ai.intention = NpcIntention::Attack;
+        ai.target = attacker_oid;
+        return true;
+    }
+    if most_hated != Some(ai.target) && ai.target != attacker_oid {
+        ai.target = attacker_oid;
+        return true;
+    }
+    false
+}
+
 /// `AttackableAI.MAX_ATTACK_TIMEOUT`: 1200 game ticks (120 s) without combat
 /// activity against the target ends the chase.
 pub(crate) const ATTACK_TIMEOUT_TICKS: u64 = 1200;
@@ -1155,12 +1189,9 @@ pub(crate) fn npc_wake_on_attacked(world: &mut World, npc_oid: i32, attacker_oid
         }
         ai.attack_timeout_tick = now + ATTACK_TIMEOUT_TICKS;
         // `if (!me.isCoreAIDisabled())`: the ATTACK intention, and with a
-        // change of intention the think at once.
-        let first = !core_ai_disabled && ai.intention != NpcIntention::Attack;
-        if !core_ai_disabled {
-            ai.intention = NpcIntention::Attack;
-        }
-        first
+        // change of intention or of target the think at once.
+        let most_hated = aggro.most_hated();
+        !core_ai_disabled && attack_intention_on_attacked(&mut ai, attacker_oid, most_hated)
     };
     npc::ai::set_running(world, npc_oid);
     if think_now {

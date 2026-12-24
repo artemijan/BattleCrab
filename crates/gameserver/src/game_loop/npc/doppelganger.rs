@@ -124,7 +124,7 @@ pub(crate) fn summon(
         super::introduce_npc(world, oid);
         // `followSummoner(true)`: run to the summoner.
         super::ai::set_running(world, oid);
-        super::ai::follow::start_follow(world, oid, caster);
+        super::ai::follow::start_follow_intention(world, oid, caster);
         world.scheduler.schedule(
             world.tick + ms_to_ticks(ATTACK_PERIOD_MS),
             ScheduledTask::DoppelgangerTick { npc_oid: oid },
@@ -295,7 +295,7 @@ fn hunt(world: &mut World, clone: i32, owner: i32, prey: i32) {
         if let Some(d) = world.objects.get_component_mut::<Doppelganger>(&clone) {
             d.hunting = None;
         }
-        super::ai::follow::start_follow(world, clone, owner);
+        super::ai::follow::start_follow_intention(world, clone, owner);
         return;
     }
     if reach == Some(false) {

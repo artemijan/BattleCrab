@@ -140,6 +140,10 @@ pub struct Following {
 pub struct NpcFollow {
     pub target_object_id: i32,
     pub seq: u64,
+    /// Started through `setIntention(FOLLOW, target)` rather than a plain
+    /// `startFollow`: only then does `broadcastMoveToLocation` announce the
+    /// follower's moves as `MoveToPawn` (its ATTACK/FOLLOW intention test).
+    pub follow_intention: bool,
 }
 
 /// The 2 s `notifyActionArrivedRevalidate` fired for a running follow: the

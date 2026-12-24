@@ -194,9 +194,27 @@ fn npc_geo_move(world: &mut World, npc_oid: i32, dest: (i32, i32, i32), pawn: Op
         return;
     }
 
+    let (mut x, mut y, mut z) = dest;
+    // `isInsideZone(WATER) && !isInsideZone(CASTLE)`: a swimmer's move is cut
+    // to 700 units along its line, and it moves off the geodata.
+    let in_water = npc_in_water(world, npc_oid, start);
+    if in_water {
+        let (dx, dy, dz) = (
+            f64::from(x - start.0),
+            f64::from(y - start.1),
+            f64::from(z - start.2),
+        );
+        let distance = dx.hypot(dy);
+        if distance > 700.0 {
+            let divider = 700.0 / distance;
+            x = start.0 + (divider * dx) as i32;
+            y = start.1 + (divider * dy) as i32;
+            z = start.2 + (divider * dz) as i32;
+        }
+    }
+
     // GEODATA MOVEMENT CHECKS AND PATHFINDING — the NPC half of
     // `Creature.moveToLocation`, which Java shares between players and mobs.
-    let (mut x, mut y, mut z) = dest;
     let (original_x, original_y, original_z) = (x, y, z);
     let original_distance = {
         let dx = (x - start.0) as f64;
@@ -212,14 +230,11 @@ fn npc_geo_move(world: &mut World, npc_oid: i32, dest: (i32, i32, i32), pawn: Op
     // like any other walk and falls back to the path worker (stairs), which
     // is the retail-faithful outcome the rest of Java's design (LOS-gated
     // aggro and engagement) clearly intends.
-    // A flying NPC (`isFlying()`, from the template) skips the whole
-    // geodata block and moves on a 3D line.
+    // A flying NPC (`isFlying()`, from the template) or a swimming one
+    // skips the whole geodata block and moves on a 3D line.
     let flying = crate::game_loop::npc::npc_template(world, npc_oid).is_some_and(|t| t.flying);
-    if world.path_finding > 0
-        && !flying
-        && original_distance <= 3000.0
-        && !(start.2 - z > 300 && original_distance < 300.0)
-    {
+    let geodata = world.path_finding > 0 && !flying && !in_water;
+    if geodata && original_distance <= 3000.0 && !(start.2 - z > 300 && original_distance < 300.0) {
         let (vx, vy, vz) = world
             .geo_of(npc_oid)
             .get_valid_location(start.0, start.1, start.2, x, y, z);
@@ -238,8 +253,17 @@ fn npc_geo_move(world: &mut World, npc_oid: i32, dest: (i32, i32, i32), pawn: Op
     // path worker for a route to the *original* destination. `playable: false`
     // is Java's cheaper single-pass filter for AI movers. The move starts when
     // the reply lands in `handle_path_result`. Java's threshold is
-    // `isPlayer() ? 30 : 15`.
-    if world.path_finding > 0 && !flying && (original_distance - distance) > 15.0 {
+    // `isPlayer() ? 30 : 15`; a monster also searches for a "dangerous fall"
+    // (`|dz| > 100` within 500 — measured on the request, since the port
+    // always clamps), and a control-blocked mover never searches.
+    let template = crate::game_loop::npc::npc_template(world, npc_oid);
+    let monster = template.is_some_and(|t| t.is_monster());
+    let attackable = template.is_some_and(|t| t.is_attackable_class());
+    let dangerous_fall = monster && (original_z - start.2).abs() > 100 && original_distance < 500.0;
+    if geodata
+        && ((original_distance - distance) > 15.0 || dangerous_fall)
+        && !abnormal::is_control_blocked(world, npc_oid)
+    {
         // One outstanding request at a time: the AI re-issues a chase every
         // think (1 s), which would otherwise flood the worker with duplicates
         // for the same mob.
@@ -248,10 +272,6 @@ fn npc_geo_move(world: &mut World, npc_oid: i32, dest: (i32, i32, i32), pawn: Op
             .has_component::<crate::model::components::space::PathWait>(&npc_oid)
         {
             return;
-        }
-        // A routed chase: `_clientMovingToPawnOffset = 0`.
-        if let Some(ai) = world.objects.get_component_mut::<NpcAi>(&npc_oid) {
-            ai.pawn_offset = 0;
         }
         let seq = world.next_path_seq();
         world
@@ -266,6 +286,7 @@ fn npc_geo_move(world: &mut World, npc_oid: i32, dest: (i32, i32, i32), pawn: Op
             from: start,
             to: (original_x, original_y, original_z),
             playable: false,
+            attackable,
             instance: crate::game_loop::helpers::instance_of(world, npc_oid),
         });
         return;
@@ -274,8 +295,48 @@ fn npc_geo_move(world: &mut World, npc_oid: i32, dest: (i32, i32, i32), pawn: Op
     if distance < 1.0 {
         return;
     }
-    // A floating mover is timed over the 3D distance.
-    let travel = if flying {
+    begin_npc_move(
+        world,
+        npc_oid,
+        start,
+        (x, y, z),
+        speed,
+        flying || in_water,
+        pawn,
+        region,
+    );
+}
+
+/// `isInsideZone(ZoneId.WATER) && !isInsideZone(ZoneId.CASTLE)` for an NPC:
+/// the water state its zone check last recorded.
+fn npc_in_water(world: &World, npc_oid: i32, (x, y, z): (i32, i32, i32)) -> bool {
+    world
+        .objects
+        .get_component::<crate::model::components::space::NpcZoneCheck>(&npc_oid)
+        .is_some_and(|c| c.in_water)
+        && !world.data.zone_data.in_castle_zone(x, y, z)
+}
+
+/// The tail of `Creature.moveToLocation` for an NPC: store the `MoveData`
+/// and announce it — `MoveToPawn` for a chase that is a plain direct move
+/// (`AbstractAI.moveToPawn`), `MoveToLocation` for anything else (a routed
+/// move announces on the path worker's reply in `start_move`). A floating
+/// mover is timed over the 3D distance.
+#[allow(clippy::too_many_arguments)]
+fn begin_npc_move(
+    world: &mut World,
+    npc_oid: i32,
+    start: (i32, i32, i32),
+    (x, y, z): (i32, i32, i32),
+    speed: f64,
+    floating: bool,
+    pawn: Option<PawnRef>,
+    region: (i32, i32),
+) {
+    let dx = (x - start.0) as f64;
+    let dy = (y - start.1) as f64;
+    let distance = (dx * dx + dy * dy).sqrt();
+    let travel = if floating {
         let dz = (z - start.2) as f64;
         (distance * distance + dz * dz).sqrt()
     } else {
@@ -301,12 +362,11 @@ fn npc_geo_move(world: &mut World, npc_oid: i32, dest: (i32, i32, i32), pawn: Op
             speed,
             geo_path: None,
             progress: None,
+            // `moveTo`'s `broadcastMoveToLocation()` stamps the move; a
+            // chase's direct `MoveToPawn` broadcast does not.
+            last_broadcast_tick: pawn.is_none().then_some(start_tick),
         }),
     );
-    // `AbstractAI.moveToPawn`: a chase that ended up as a plain direct move
-    // announces `MoveToPawn`; everything else (including any routed move —
-    // handled on the path worker's reply in `start_move`) announces
-    // `MoveToLocation`.
     let pkt = match &pawn {
         Some(p) => server_packets::move_to_pawn(
             npc_oid,
@@ -322,4 +382,44 @@ fn npc_geo_move(world: &mut World, npc_oid: i32, dest: (i32, i32, i32), pawn: Op
         None => server_packets::move_to_location(npc_oid, x, y, z, start.0, start.1, start.2),
     };
     broadcast::broadcast_near_region_in(world, region, instance_of(world, npc_oid), &pkt);
+}
+
+/// `Creature.moveToLocation`'s "No path found" branch for an NPC: the move
+/// goes straight to the requested point, off the geodata
+/// (`disregardingGeodata`). A chase still announces `MoveToPawn`, as it is
+/// on no route. Called with the path worker's empty reply.
+pub(crate) fn npc_no_path_move(world: &mut World, npc_oid: i32, to: (i32, i32, i32)) {
+    if abnormal::is_movement_disabled(world, npc_oid) {
+        return;
+    }
+    let (Some(speed), Some(pos), Some(region)) = (
+        world
+            .objects
+            .get_component::<Speeds>(&npc_oid)
+            .map(Speeds::move_speed),
+        maybe_position(world, npc_oid),
+        region_cell_of(world, npc_oid),
+    ) else {
+        return;
+    };
+    if speed <= 0.0 {
+        return;
+    }
+    let start = (pos.x, pos.y, pos.z);
+    if f64::from(to.0 - start.0).hypot(f64::from(to.1 - start.1)) < 1.0 {
+        return;
+    }
+    let pawn = world
+        .objects
+        .get_component::<NpcAi>(&npc_oid)
+        .filter(|ai| ai.pawn_target != 0)
+        .map(|ai| (ai.pawn_target, ai.pawn_offset))
+        .and_then(|(target_oid, offset)| {
+            maybe_position(world, target_oid).map(|t| PawnRef {
+                target_oid,
+                offset,
+                target_pos: (t.x, t.y, t.z),
+            })
+        });
+    begin_npc_move(world, npc_oid, start, to, speed, false, pawn, region);
 }

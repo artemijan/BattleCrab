@@ -752,8 +752,9 @@ pub(crate) fn apply_due_tasks(world: &mut World) {
                 player,
                 npc,
                 seq,
+                period,
             } => {
-                quests::handle_quest_timer(world, quest, &name, player, npc, seq);
+                quests::handle_quest_timer(world, quest, &name, player, npc, seq, period);
             }
             ScheduledTask::WalkerStart { npc_oid, route_idx } => {
                 crate::game_loop::npc::walkers::handle_walker_start(world, npc_oid, route_idx);

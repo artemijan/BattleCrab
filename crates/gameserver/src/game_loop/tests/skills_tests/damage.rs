@@ -121,6 +121,7 @@ fn moving_mob_death_broadcasts_stop_move() {
             speed: 0.0,
             geo_path: None,
             progress: None,
+            last_broadcast_tick: None,
         }),
     );
     drain(&mut a_rx);

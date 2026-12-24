@@ -899,7 +899,7 @@ impl HuntForSanta {
     fn take_blessings(ctx: &mut QuestCtx) {
         for (skill, timer) in BLESSINGS {
             ctx.stop_skill_effects(ctx.player, skill);
-            ctx.cancel_quest_timer(timer);
+            ctx.cancel_quest_timer_on(timer, 0);
         }
     }
 
@@ -1155,7 +1155,7 @@ impl QuestScript for RudolphsBlessing {
         if summoned {
             ctx.start_quest_timer_on(RUDOLPH_EAT, RUDOLPH_EVERY_MS, 0);
         } else {
-            ctx.cancel_quest_timer(RUDOLPH_EAT);
+            ctx.cancel_quest_timer_on(RUDOLPH_EAT, 0);
         }
     }
     /// Two Fresh Herbs each time, for his thanks.

@@ -198,7 +198,7 @@ fn a_pet_regenerates_from_its_pet_row() {
         v.cur_mp = 1.0;
     }
 
-    crate::game_loop::stats::regen::run_npc_regen_tick(&mut world);
+    crate::game_loop::stats::regen::regen_all_npcs_now(&mut world);
 
     let v = world.objects.get_component::<Vitals>(&pet_oid).unwrap();
     assert_eq!(v.cur_hp, 12.0, "regen_hp 2.0 from the pet row");
@@ -227,7 +227,7 @@ fn pet_regen_stops_at_full() {
         .unwrap()
         .cur_hp = max_hp as f64 - 0.5;
 
-    crate::game_loop::stats::regen::run_npc_regen_tick(&mut world);
+    crate::game_loop::stats::regen::regen_all_npcs_now(&mut world);
     assert_eq!(
         world
             .objects
@@ -256,7 +256,7 @@ fn pet_regen_uses_the_pet_multiplier() {
     world.cfg.npc.pet_hp_regen_multiplier = 2.0;
     world.cfg.npc.hp_regen_multiplier = 100.0;
 
-    crate::game_loop::stats::regen::run_npc_regen_tick(&mut world);
+    crate::game_loop::stats::regen::regen_all_npcs_now(&mut world);
     assert_eq!(
         world
             .objects
@@ -276,7 +276,7 @@ fn a_dead_pet_does_not_regenerate() {
     let pet_oid = summoned_pet(&mut world);
     crate::game_loop::npc::npc_do_die(&mut world, pet_oid, OWNER);
 
-    crate::game_loop::stats::regen::run_npc_regen_tick(&mut world);
+    crate::game_loop::stats::regen::regen_all_npcs_now(&mut world);
     let v = world.objects.get_component::<Vitals>(&pet_oid).unwrap();
     assert_eq!(v.cur_hp, 0.0, "a corpse stays a corpse");
     assert!(v.dead);

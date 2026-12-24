@@ -39,7 +39,7 @@ impl QuestCtx<'_> {
             return;
         }
         crate::game_loop::combat::npc_client_stop_auto_attack(self.world, npc);
-        ai::follow::start_follow(self.world, npc, target);
+        ai::follow::start_follow_intention(self.world, npc, target);
     }
 
     /// `npc.getAI().stopFollow()` and `setIntention(Intention.IDLE)`.

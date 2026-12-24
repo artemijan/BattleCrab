@@ -1005,14 +1005,19 @@ pub(crate) fn movement_tick(world: &mut World) {
     // shortened to attack range, so arrival means "in range".
     // `updatePosition`'s tail: an attackable chasing a target re-announces
     // its move once a second (`broadcastMoveToLocation()`, throttled to 10
-    // game ticks since the last announcement — the move's start or its last
-    // route point, where the port's `start_tick` is reset too).
+    // game ticks since the move's `lastBroadcastTime`). A move never
+    // announced through it (a direct chase's `MoveToPawn`) resends on its
+    // first update — never on the tick it was made, which Java's
+    // `updatePosition` skips (`moveTimestamp == gameTicks`).
     for &id in &outcome.moved_npcs {
         let Some(Movement(m)) = world.objects.get_component::<Movement>(&id) else {
             continue;
         };
-        let elapsed = world.tick.saturating_sub(m.start_tick);
-        if elapsed == 0 || elapsed % 10 != 0 {
+        let due = match m.last_broadcast_tick {
+            Some(last) => world.tick.saturating_sub(last) >= 10,
+            None => world.tick != m.start_tick,
+        };
+        if !due {
             continue;
         }
         let chasing = world
@@ -1024,6 +1029,9 @@ pub(crate) fn movement_tick(world: &mut World) {
                 .is_some_and(|t| t.is_attackable_class())
         {
             broadcast_move_to_location(world, id);
+            if let Some(Movement(m)) = world.objects.get_component_mut::<Movement>(&id) {
+                m.last_broadcast_tick = Some(world.tick);
+            }
         }
     }
     for id in &outcome.arrived {
@@ -1116,7 +1124,8 @@ fn broadcast_move_to_location(world: &World, id: i32) {
                     && (ai.intention == crate::model::npc::NpcIntention::Attack
                         || world
                             .objects
-                            .has_component::<crate::model::components::space::NpcFollow>(&id))
+                            .get_component::<crate::model::components::space::NpcFollow>(&id)
+                            .is_some_and(|f| f.follow_intention))
             })
             .map(|ai| (ai.pawn_target, ai.pawn_offset))
     };

@@ -392,6 +392,8 @@ pub struct World {
     pub quests: std::sync::Arc<crate::game_loop::quests::QuestRegistry>,
     /// Every script's `getTimers()` holders (see `quests::timers`).
     pub script_timers: crate::game_loop::quests::timers::ScriptTimers,
+    /// Every script's pending `startQuestTimer` (`Quest._questTimers`).
+    pub quest_timers: crate::game_loop::quests::timers::QuestTimers,
     pub long_time_events: crate::game_loop::events::long_time_event::LongTimeEvents,
     pub saving_santa: crate::scripts::saving_santa::SavingSantaState,
     /// Java `WorldRegion`'s activation state, one entry per region the grid
@@ -837,6 +839,7 @@ impl World {
             cfg: crate::config::CombatConfig::default(),
             quests: std::sync::Arc::new(crate::scripts::build_registry()),
             script_timers: Default::default(),
+            quest_timers: Default::default(),
             long_time_events: Default::default(),
             saving_santa: Default::default(),
             region_activation: std::collections::HashMap::new(),

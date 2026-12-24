@@ -60,6 +60,12 @@ pub struct MoveData {
     /// which starts from `start_tick` and the mover's position, as Java's
     /// `moveTimestamp == 0` branch does.
     pub progress: Option<(u64, f64, f64)>,
+    /// `MoveData.lastBroadcastTime`: the tick `broadcastMoveToLocation` last
+    /// announced this move, `None` before any (Java's 0). A move that starts
+    /// on `MoveToLocation` (`moveTo`, a routed move) or a route point sets it;
+    /// a direct chase's `MoveToPawn` does not, so its first update resends at
+    /// once. A mid-leg speed change keeps it.
+    pub last_broadcast_tick: Option<u64>,
 }
 
 /// Port of `Util.calculateHeadingFrom(double dx, double dy)`.
@@ -409,6 +415,8 @@ fn advance_route(
     m.start_tick = now;
     // A fresh `MoveData`: its first update starts from here.
     m.progress = None;
+    // `moveToNextRoutePoint`'s `broadcastMoveToLocation(true)`.
+    m.last_broadcast_tick = Some(now);
     let dx = (dest_x - pos.x) as f64;
     let dy = (dest_y - pos.y) as f64;
     let distance = (dx * dx + dy * dy).sqrt();

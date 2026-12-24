@@ -390,6 +390,7 @@ mod round24_backlog_quests_tests;
 mod round25_backlog_admin_tests;
 mod round25_backlog_bosses_tests;
 mod round25_backlog_net_tests;
+mod round25_backlog_npc_ai_tests;
 mod round25_backlog_other_tests;
 mod round25_backlog_quests_tests;
 mod round7_area_scripts_tests;

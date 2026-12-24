@@ -76,11 +76,11 @@ fn check(ctx: &mut QuestCtx) {
         .iter()
         .any(|&marker| ctx.in_range_of_npc(marker, 1000, false));
     if !out {
-        ctx.start_quest_timer("CHECK", 1000);
         return;
     }
     ctx.start_quest_timer("STOP", 1000);
     ctx.start_quest_timer("BYE", 3000);
+    ctx.cancel_quest_timer("CHECK");
     // `npc.broadcastPacket(new CreatureSay(npc, NPC_GENERAL, AH_FRESH_AIR))`;
     // the `broadcastNpcSay(npc, player, …, false)` after it is
     // `npc.sendPacket`, which reaches nobody.
@@ -138,7 +138,8 @@ impl QuestScript for Q00457LostAndFound {
                 ctx.start_quest();
                 ctx.set_npc_var_int(ESCORT, player);
                 ctx.npc_follow_intention(npc, player);
-                ctx.start_quest_timer("CHECK", 1000);
+                // `startQuestTimer("CHECK", 1000, npc, player, true)`: repeating.
+                ctx.start_quest_timer_full("CHECK", 1000, npc, player, true);
                 ctx.start_quest_timer("TIME_LIMIT", 600_000);
                 ctx.start_quest_timer("TALK_TIME", 120_000);
                 ctx.start_quest_timer("TALK_TIME2", 30_000);

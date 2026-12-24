@@ -150,6 +150,7 @@ fn moving_npc_skips_random_animation() {
             speed: 0.0,
             geo_path: None,
             progress: None,
+            last_broadcast_tick: None,
         }),
     );
     drain(&mut a_rx);

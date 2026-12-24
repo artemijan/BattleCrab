@@ -26,14 +26,11 @@ pub(crate) fn first_hero_name(world: &World, candidates: &[i32]) -> Option<Strin
     })
 }
 
-/// A boss's `isInCombat()`: it holds hate on someone. (The port puts an NPC in
-/// attack stance only when it swings; Java's `onEvtAttacked` does so on the
-/// first blow taken, which is when the hate list fills.)
+/// A boss's `isInCombat()`: `getAI().isAutoAttacking()`, the attack stance a
+/// blow taken or a swing starts (`onActionAttacked` → `clientStartAutoAttack`)
+/// and its timeout ends — not the hate list, which outlasts the fight.
 pub(crate) fn in_combat(world: &World, npc_oid: i32) -> bool {
-    world
-        .objects
-        .get_component::<crate::model::npc::AggroList>(&npc_oid)
-        .is_some_and(|a| !a.0.is_empty())
+    crate::game_loop::combat::has_attack_stance(world, npc_oid)
 }
 
 /// Every NPC standing in zone `zone_id` (Java `zone.getCharactersInside()`

@@ -32,18 +32,9 @@ need an audit first. V items come first in each group.
 
 ## NPC/AI
 
-- [ ] **M** Java's re-think when a struck mob's most-hated is not its AI target is not reproduced: the monster AI keeps no `AbstractAI._target` — round24-backlog-npc-ai §1, §Left
-- [ ] **M** `bosses::common::in_combat` and `npc::area::npc_in_combat` still read a non-empty hate list as `isInCombat`; a blow now starts the stance, so they could read `has_attack_stance` — round24-backlog-npc-ai §Left
-- [ ] **M** A Defender struck by another Defender skips the whole reflex; Java still sets ATTACK, runs and enters stance (no hate, so the next think goes back to ACTIVE) — round24-backlog-npc-ai §Left
-- [ ] **M** NPC and summon teleports (`npc::relocate_npc`) do not ground z on the geodata or add Java's `z += 5` — round24-backlog-other-b §3
-- [ ] **M** Movement: the 10-tick chase-resend throttle restarts on a mid-leg speed rebase; a plain `startFollow` NPC announces `MoveToPawn` like a FOLLOW one — round24-backlog-net-a §2
-- [ ] **M** NPC no-path fallbacks missing: the Attackable 500-unit grid search, the straight move, dangerousFall, the control-blocked gate, the NPC water clip — round8-creature §8.8, round23-backlog-npc-ai §13
-- [ ] **M** Regen task phase: Java starts it on the first HP loss; the port runs one global 3 s tick (up to 3 s offset on the first tick) — round9-hp-npc §4, round23-backlog-npc-ai §16
-- [ ] **M** MinionRespawnTask revives the same minion object; the port spawns a fresh one through the top-up — round13-npc-world §3.3, round23-backlog-npc-ai §28
-- [ ] **M** The player chase never pathfinds (`chase_pawn` sets `geo_path: None`), so Java's 2 s geodata re-aim timeout never applies — chase re-aim check 2026-12-24, round23-backlog-npc-ai §36
-- [ ] **M** World regions are 2D (Salvation's use 2000-unit z layers) — round14-zones-world §8.2, round23-backlog-npc-ai §40, round24-backlog-npc-ai §19
-- [ ] **M** No player-less or repeating QuestTimer (`startQuestTimer` hangs off a player) — round15-quest-runtime-instances §2.2–2.3, round24-backlog-npc-ai §20
-- [ ] **M** Quest timers are keyed (quest, name) per player, not (npc, player) — round15-quest-api §4.2, round23-backlog-npc-ai §42
+- [ ] **M** MinionRespawnTask revives the same minion object; the port spawns a fresh one through the top-up — round13-npc-world §3.3, round23-backlog-npc-ai §28, round25-backlog-npc-ai §8
+- [ ] **M** The player's non-attack chases (cast, follow, pick-up, talk) never pathfind (`chase_pawn` sets `geo_path: None`), so Java's search and its 2 s geodata re-aim timeout never apply; the attack chase is Java's `directMove` and matches — chase re-aim check 2026-12-24, round23-backlog-npc-ai §36, round25-backlog-npc-ai §9
+- [ ] **M** World regions are 2D (Salvation's use 2000-unit z layers) — round14-zones-world §8.2, round23-backlog-npc-ai §40, round24-backlog-npc-ai §19, round25-backlog-npc-ai §10
 - [ ] **M** AttackableAI leash: Java sets the MOVE_TO intention to the spawn point (the mob walks back); the port teleports it home (a documented deviation) — round23-backlog-npc-ai §10, §Left
 
 ## Network/packets

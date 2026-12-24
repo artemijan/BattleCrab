@@ -120,7 +120,7 @@ impl QuestScript for Q00500BrothersBoundInChains {
         if summoned {
             ctx.start_quest_timer_on(BUFF, 2500, 0);
         } else {
-            ctx.cancel_quest_timer(BUFF);
+            ctx.cancel_quest_timer_on(BUFF, 0);
             let player = ctx.player;
             ctx.stop_skill_effects(player, HOUR_OF_PENITENCE);
         }

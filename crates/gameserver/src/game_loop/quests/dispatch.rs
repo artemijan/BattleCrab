@@ -9,7 +9,6 @@ use super::show_result;
 use crate::game_loop::{helpers, npc};
 
 use crate::model::components::player::{LastFolkNpc, LastQuestNpc};
-use crate::model::components::social::QuestTimerSeqs;
 use crate::model::components::social::Quests;
 use crate::model::quest::state;
 use crate::network::enter_world as ew;
@@ -1291,8 +1290,11 @@ pub(crate) fn handle_request_change_to_awakened_class(
     }
 }
 
-/// `ScheduledTask::QuestTimer` firing: seq-check against `QuestTimerSeqs`,
-/// then `on_timer`.
+/// `ScheduledTask::QuestTimer` firing (`QuestTimer.ScheduleTimerTask.run`):
+/// seq-check against `World::quest_timers` (a one-shot leaves it, a
+/// repeating one re-arms), then `notifyEvent(name, npc, player)` → `on_timer`.
+/// Either side may be 0: a player-less timer runs with no player and no
+/// client.
 pub(crate) fn handle_quest_timer(
     world: &mut World,
     quest: &'static str,
@@ -1300,19 +1302,19 @@ pub(crate) fn handle_quest_timer(
     player: i32,
     npc: i32,
     seq: u64,
+    period: Option<u64>,
 ) {
-    let live = world
-        .objects
-        .get_component::<QuestTimerSeqs>(&player)
-        .and_then(|t| t.0.get(&(quest, name.to_string())).copied());
-    if live.map(|(s, _)| s) != Some(seq) {
-        return; // cancelled or superseded
-    }
-    if let Some(t) = world.objects.get_component_mut::<QuestTimerSeqs>(&player) {
-        t.0.remove(&(quest, name.to_string()));
-    }
-    let Some(client_id) = helpers::client_for_player(world, player) else {
+    if !super::timers::take_due_quest_timer(world, (quest, name, npc, player), seq, period) {
         return;
+    }
+    // A player's timers are stopped at logout (`Player.deleteMe`).
+    let client_id = if player == 0 {
+        0
+    } else {
+        let Some(client_id) = helpers::client_for_player(world, player) else {
+            return;
+        };
+        client_id
     };
     let registry = world.quests.clone();
     let Some(script) = registry.by_name(quest) else {

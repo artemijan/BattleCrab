@@ -687,6 +687,7 @@ pub(crate) fn intention_move_to(
             from: (cur.x, cur.y, cur.z),
             to: (original_x, original_y, original_z),
             playable: true,
+            attackable: false,
             instance: crate::game_loop::helpers::instance_of(world, object_id),
         });
         return;
@@ -788,11 +789,14 @@ pub(crate) fn handle_path_result(world: &mut World, ev: PathEvent) {
     // destination" block clamps a playable's walk under 3000 units (not an
     // intentional fall) to the last reachable point — the player runs up to
     // the wall. Only a clamp that leaves nothing to walk answers
-    // `ActionFailed`. The NPC fallbacks are not ported.
+    // `ActionFailed`. An NPC (whose 500-unit grid search, for an
+    // `Attackable`, ran on the worker) goes straight to the destination, off
+    // the geodata.
     let points = match path {
         Some(p) if p.len() > 1 => p,
         _ => {
             if !is_player {
+                crate::game_loop::npc::ai::movement::npc_no_path_move(world, object_id, to);
                 return;
             }
             let (dx, dy) = ((to.0 - cur.x) as f64, (to.1 - cur.y) as f64);
@@ -814,6 +818,14 @@ pub(crate) fn handle_path_result(world: &mut World, ev: PathEvent) {
         }
     };
 
+    // A routed chase: `_clientMovingToPawnOffset = 0`.
+    if !is_player
+        && let Some(ai) = world
+            .objects
+            .get_component_mut::<crate::model::npc::NpcAi>(&object_id)
+    {
+        ai.pawn_offset = 0;
+    }
     let first = points[0];
     let geo_path = GeoPath {
         points,
@@ -893,6 +905,8 @@ pub(crate) fn start_move(
             speed,
             geo_path,
             progress: None,
+            // `broadcastMoveToLocation()` below.
+            last_broadcast_tick: Some(start_tick),
         }),
     );
 

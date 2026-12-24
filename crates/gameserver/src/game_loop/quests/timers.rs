@@ -1,7 +1,8 @@
 //! Java `Quest.getTimers()` — the per-script `TimerExecutor<String>`: one-shot
 //! and repeating timers keyed by `(event, npc, player)`, fired into
-//! `onTimerEvent`. Separate from the older `startQuestTimer` (per-player
-//! `QuestTimerSeqs`), which Salvation scripts still use alongside it.
+//! `onTimerEvent`. Separate from the older `startQuestTimer`
+//! ([`QuestTimers`], `Quest._questTimers`), which Salvation scripts still use
+//! alongside it.
 //!
 //! Each live holder is an entry in [`ScriptTimers`] carrying the seq its
 //! scheduled task was armed with. Cancelling removes the entry; Java's
@@ -98,25 +99,164 @@ pub(crate) fn stop_timer_holders(world: &mut World, npc_oid: i32) {
     }
 }
 
-/// `Npc.onDecay` → `stopQuestTimers`: cancel every player's quest timer bound
-/// to `npc_oid`, freeing its name. Run when the NPC leaves the world, as in
+/// `QuestTimer.equals`' identity: quest, name, npc (0 = none), player
+/// (0 = none).
+type QuestTimerKey = (&'static str, String, i32, i32);
+
+/// `Quest._questTimers`: every pending `startQuestTimer`, keyed as Java's
+/// `getQuestTimer(name, npc, player)` looks it up, holding the seq its
+/// scheduled task carries. Cancelling removes the entry, so the task no-ops.
+/// Not persisted, like Java.
+#[derive(Default)]
+pub struct QuestTimers(HashMap<QuestTimerKey, u64>);
+
+impl QuestTimers {
+    /// `quest`'s pending timers: name, npc, player (0 = none) and the seq
+    /// their task carries (start order).
+    pub(crate) fn of_quest<'a>(
+        &'a self,
+        quest: &'a str,
+    ) -> impl Iterator<Item = (&'a str, i32, i32, u64)> + 'a {
+        self.0
+            .iter()
+            .filter(move |((q, ..), _)| *q == quest)
+            .map(|((_, name, npc, player), seq)| (name.as_str(), *npc, *player, *seq))
+    }
+
+    /// Whether `quest` holds a pending `name` timer on `npc` for `player`.
+    #[cfg(test)]
+    pub(crate) fn has(&self, quest: &str, name: &str, npc: i32, player: i32) -> bool {
+        self.0
+            .keys()
+            .any(|(q, n, k, p)| *q == quest && n == name && *k == npc && *p == player)
+    }
+
+    /// Pending timers of every quest.
+    #[cfg(test)]
+    pub(crate) fn len(&self) -> usize {
+        self.0.len()
+    }
+}
+
+/// `Quest.startQuestTimer(name, time, npc, player, repeating)`: refused while
+/// the same `(name, npc, player)` timer is pending (`getQuestTimer(...) ==
+/// null`) — a script that restarts a timer on every hit (Den of Evil's
+/// low-HP reward) fires it once, counted from the first call. A fired
+/// one-shot or a cancelled timer leaves the map, freeing the key. A
+/// repeating timer runs every `delay_ms` (`scheduleAtFixedRate(task, time,
+/// time)`) until cancelled.
+#[allow(clippy::too_many_arguments)]
+pub(crate) fn start_quest_timer(
+    world: &mut World,
+    quest: &'static str,
+    name: &str,
+    delay_ms: u64,
+    npc: i32,
+    player: i32,
+    repeating: bool,
+) {
+    let key = (quest, name.to_string(), npc, player);
+    // A pending timer whose NPC has left the world was stopped with it
+    // (`stop_quest_timers`); one that left by another path is free too.
+    if world.quest_timers.0.contains_key(&key) && (npc == 0 || world.objects.contains_id(&npc)) {
+        return;
+    }
+    let seq = world.next_request_seq();
+    let ticks = ms_to_ticks(delay_ms);
+    world.quest_timers.0.insert(key, seq);
+    world.scheduler.schedule(
+        world.tick + ticks,
+        ScheduledTask::QuestTimer {
+            quest,
+            name: name.to_string(),
+            player,
+            npc,
+            seq,
+            period: repeating.then_some(ticks),
+        },
+    );
+}
+
+/// `Quest.cancelQuestTimer(name, npc, player)`: the one timer with that key.
+pub(crate) fn cancel_quest_timer(
+    world: &mut World,
+    quest: &'static str,
+    name: &str,
+    npc: i32,
+    player: i32,
+) {
+    world
+        .quest_timers
+        .0
+        .remove(&(quest, name.to_string(), npc, player));
+}
+
+/// `Quest.cancelQuestTimers(name)`: every timer of that name, whatever its
+/// NPC and player.
+pub(crate) fn cancel_quest_timers(world: &mut World, quest: &'static str, name: &str) {
+    world
+        .quest_timers
+        .0
+        .retain(|(q, n, _, _), _| !(*q == quest && n == name));
+}
+
+/// `QuestTimer.ScheduleTimerTask.run`'s bookkeeping: whether the task armed
+/// with `seq` is still the live one, and if so a one-shot leaves the map
+/// (`cancel()`) while a repeating one re-arms.
+pub(crate) fn take_due_quest_timer(
+    world: &mut World,
+    key: (&'static str, &str, i32, i32),
+    seq: u64,
+    period: Option<u64>,
+) -> bool {
+    let (quest, name, npc, player) = key;
+    let key = (quest, name.to_string(), npc, player);
+    if world.quest_timers.0.get(&key) != Some(&seq) {
+        return false; // cancelled or superseded
+    }
+    match period {
+        Some(ticks) => world.scheduler.schedule(
+            world.tick + ticks.max(1),
+            ScheduledTask::QuestTimer {
+                quest,
+                name: key.1,
+                player,
+                npc,
+                seq,
+                period,
+            },
+        ),
+        None => {
+            world.quest_timers.0.remove(&key);
+        }
+    }
+    true
+}
+
+/// `Npc.onDecay` → `stopQuestTimers`: cancel every quest timer bound to
+/// `npc_oid`, freeing its key. Run when the NPC leaves the world, as in
 /// Java: a timer started on it afterwards (a script that removes its NPCs and
 /// then schedules on the one it was called for) still fires.
 pub(crate) fn stop_quest_timers(world: &mut World, npc_oid: i32) {
     world
-        .objects
-        .for_each_mut::<&mut crate::model::components::social::QuestTimerSeqs>(|mut timers| {
-            timers.0.retain(|_, (_, npc)| *npc != npc_oid);
-        });
+        .quest_timers
+        .0
+        .retain(|(_, _, npc, _), _| *npc != npc_oid);
 }
 
-/// `Player.deleteMe`'s `TimerHolder.cancelTask` loop. Java leaves the holder
-/// in the map, but keyed by a `Player` object nothing reaches again: the
+/// `Player.deleteMe`'s two timer loops: `cancelTask` on each quest timer
+/// bound to the player (which leaves `Quest._questTimers`), and the
+/// `TimerHolder.cancelTask` loop. For the latter Java leaves the holder in
+/// the map, but keyed by a `Player` object nothing reaches again: the
 /// character's next login is a new object, so no `hasTimer`, `cancelTimer` or
 /// `addTimer` ever matches it. The port keys by the character id, which the
 /// next login reuses, so the stopped holders go: kept, they would answer
 /// `hasTimer` for the new session (round 15).
 pub(crate) fn drop_player_timer_holders(world: &mut World, player: i32) {
+    world
+        .quest_timers
+        .0
+        .retain(|(_, _, _, holder), _| *holder != player);
     world
         .script_timers
         .0

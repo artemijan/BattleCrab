@@ -610,7 +610,7 @@ fn engage(world: &mut World, player_oid: i32, target: i32, s: &AutoPlaySettings)
     }
 }
 
-/// Java `creature.getAI().isAutoAttacking()`: an NPC holding hate, or a
+/// Java `creature.getAI().isAutoAttacking()`: an NPC's auto-attack flag, or a
 /// creature in its combat stance.
 fn target_in_combat(world: &World, target: i32) -> bool {
     crate::game_loop::npc::bosses::common::in_combat(world, target)

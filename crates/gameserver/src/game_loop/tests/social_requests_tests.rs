@@ -153,6 +153,7 @@ fn a_moving_requester_asks_on_arrival() {
             speed: 0.0,
             geo_path: None,
             progress: None,
+            last_broadcast_tick: None,
         }),
     );
     drain(&mut b_rx);

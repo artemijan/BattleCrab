@@ -1117,6 +1117,7 @@ fn chase_pawn(
             speed,
             geo_path: None,
             progress: None,
+            last_broadcast_tick: None,
         }),
     );
     // `_moveToPawnTimeout = gameTicks + 1000 / MILLIS_IN_TICK` — Java's game
