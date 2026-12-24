@@ -181,7 +181,7 @@ impl QuestScript for EndrigosHunt {
             return;
         };
         for member in ctx.players_for_each(true, false) {
-            if !ctx.in_range_of_npc(member, range, false) {
+            if !ctx.check_if_in_range(member, range, false) {
                 continue;
             }
             ctx.retarget(member);

@@ -71,10 +71,14 @@ impl QuestScript for Q10793SaveTheSouls {
         match event {
             "33849-03.htm" | "33849-04.htm" => {}
             "33849-05.htm" => {
-                if !ctx.is_created() || self.start_condition_html(ctx).is_some() {
-                    return None;
+                // Java's `startQuest` does nothing past CREATED and the page
+                // still shows; a failed offer is refused (J, fixed: Java starts).
+                if ctx.is_created() {
+                    if self.start_condition_html(ctx).is_some() {
+                        return None;
+                    }
+                    ctx.start_quest();
                 }
-                ctx.start_quest();
             }
             "33849-08.html" => {
                 if ctx.is_started() && ctx.is_cond(2) {

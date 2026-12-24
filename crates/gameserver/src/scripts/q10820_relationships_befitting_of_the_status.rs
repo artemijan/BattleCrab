@@ -65,12 +65,18 @@ impl QuestScript for Q10820RelationshipsBefittingOfTheStatus {
         match event {
             "32615-04.htm" => {}
             "32615-07.html" => {
-                if !ctx.is_created() || self.start_condition_html(ctx).is_some() {
-                    return None;
+                // Java's `startQuest` does nothing past CREATED and the page
+                // still shows; the rest of the start runs again there (a second
+                // item, a reset step) and a failed offer is refused (J, fixed:
+                // once, from CREATED).
+                if ctx.is_created() {
+                    if self.start_condition_html(ctx).is_some() {
+                        return None;
+                    }
+                    ctx.start_quest();
+                    ctx.give_items(CITRINE_PENDANT_RECIPE, 1);
+                    ctx.give_items(CITRINE_PENDANT_FRAGMENT, 10);
                 }
-                ctx.start_quest();
-                ctx.give_items(CITRINE_PENDANT_RECIPE, 1);
-                ctx.give_items(CITRINE_PENDANT_FRAGMENT, 10);
             }
             "32615-05.htm" => {
                 if !ctx.is_in_category("WARSMITH_GROUP") {

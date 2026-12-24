@@ -117,10 +117,14 @@ impl QuestScript for Q00196SevenSignsSealOfTheEmperor {
         let shown = match event {
             "30969-02.htm" | "30969-03.htm" | "30969-04.htm" => true,
             "30969-05.html" => {
-                if !ctx.is_created() || self.start_condition_html(ctx).is_some() {
-                    return None;
+                // Java's `startQuest` does nothing past CREATED and the page
+                // still shows; a failed offer is refused (J, fixed: Java starts).
+                if ctx.is_created() {
+                    if self.start_condition_html(ctx).is_some() {
+                        return None;
+                    }
+                    ctx.start_quest();
                 }
-                ctx.start_quest();
                 true
             }
             "ssq_mammon" if cond == 1 && ctx.npc_id == IASON_HEINE => {

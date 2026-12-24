@@ -86,10 +86,14 @@ impl QuestScript for Q10330ToTheRuinsOfYeSagira {
             "32169-06.html" => Some(event.to_string()),
             "32153-04.htm" | "32147-04.htm" | "32150-04.htm" | "32160-04.htm" | "32157-04.htm"
             | "32146-04.htm" => {
-                if !ctx.is_created() || self.start_condition_html(ctx).is_some() {
-                    return None;
+                // Java's `startQuest` does nothing past CREATED and the page
+                // still shows; a failed offer is refused (J, fixed: Java starts).
+                if ctx.is_created() {
+                    if self.start_condition_html(ctx).is_some() {
+                        return None;
+                    }
+                    ctx.start_quest();
                 }
-                ctx.start_quest();
                 Some(event.to_string())
             }
             "32169-03.html" => {

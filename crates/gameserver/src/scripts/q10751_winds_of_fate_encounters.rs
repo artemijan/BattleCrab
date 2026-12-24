@@ -233,15 +233,23 @@ impl QuestScript for Q10751WindsOfFateEncounters {
             | "33943-05.html" | "33943-06.html" | "33943-07.html" | "33943-08.html"
             | "33943-09.html" | "33943-10.html" => {}
             "33931-02.htm" => {
-                if !ctx.is_created() || self.start_condition_html(ctx).is_some() {
-                    return None;
+                // Java's `startQuest` does nothing past CREATED and the page
+                // still shows; the rest of the start runs again there (a reset
+                // step) and a failed offer is refused (J, fixed: once, from
+                // CREATED).
+                if ctx.is_created() {
+                    if self.start_condition_html(ctx).is_some() {
+                        return None;
+                    }
+                    ctx.start_quest();
+                    if ctx.is_mage_class() {
+                        ctx.set_cond(0, false);
+                        ctx.set_cond(3, true);
+                    } else {
+                        ctx.set_cond(2, true);
+                    }
                 }
-                ctx.start_quest();
-                if ctx.is_mage_class() {
-                    ctx.set_cond(0, false);
-                    ctx.set_cond(3, true);
-                } else {
-                    ctx.set_cond(2, true);
+                if !ctx.is_mage_class() {
                     return Some("33931-03.htm".to_string());
                 }
             }

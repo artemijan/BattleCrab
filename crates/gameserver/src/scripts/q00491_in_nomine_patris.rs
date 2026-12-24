@@ -66,10 +66,14 @@ impl QuestScript for Q00491InNominePatris {
         match event {
             "33649-02.htm" | "33649-03.htm" => {}
             "33649-04.htm" => {
-                if !ctx.is_created() || self.start_condition_html(ctx).is_some() || !awakened(ctx) {
-                    return None;
+                // Java's `startQuest` does nothing past CREATED and the page
+                // still shows; a failed offer is refused (J, fixed: Java starts).
+                if ctx.is_created() {
+                    if self.start_condition_html(ctx).is_some() || !awakened(ctx) {
+                        return None;
+                    }
+                    ctx.start_quest();
                 }
-                ctx.start_quest();
                 ctx.npc_say_of(npc, HURRY_AND_DEFEAT_THOSE_MONSTERS);
             }
             "33649-06.html" if ctx.is_started() && ctx.is_cond(2) => {

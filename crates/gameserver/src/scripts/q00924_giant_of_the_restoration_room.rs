@@ -68,10 +68,14 @@ impl QuestScript for Q00924GiantOfTheRestorationRoom {
             "34217-02.htm" | "34217-03.htm" | "34217-04.htm" | "34217-04a.htm"
             | "34217-04b.htm" | "34217-06.html" | "34217-06a.html" | "34217-06b.html" => {}
             "select_mission" => {
-                if !ctx.is_created() || self.start_condition_html(ctx).is_some() {
-                    return None;
+                // Java's `startQuest` does nothing past CREATED and the page
+                // still shows; a failed offer is refused (J, fixed: Java starts).
+                if ctx.is_created() {
+                    if self.start_condition_html(ctx).is_some() {
+                        return None;
+                    }
+                    ctx.start_quest();
                 }
-                ctx.start_quest();
                 return Some(missions(ctx).to_string());
             }
             "return" => {

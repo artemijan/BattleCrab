@@ -77,11 +77,17 @@ impl QuestScript for Q10286ReunionWithSirra {
         let step = super::q10285_meeting_sirra::hideout_step(ctx);
         match event {
             "32020-02.htm" => {
-                if !ctx.is_created() || self.start_condition_html(ctx).is_some() {
-                    return None;
+                // Java's `startQuest` does nothing past CREATED and the page
+                // still shows; the rest of the start runs again there (a second
+                // item, a reset step) and a failed offer is refused (J, fixed:
+                // once, from CREATED).
+                if ctx.is_created() {
+                    if self.start_condition_html(ctx).is_some() {
+                        return None;
+                    }
+                    ctx.start_quest();
+                    ctx.set_memo_state(1);
                 }
-                ctx.start_quest();
-                ctx.set_memo_state(1);
             }
             "32020-03.html" | "32760-02.html" | "32760-03.html" | "32760-04.html" if step >= 0 => {}
             "32760-05.html" if step == 0 && ctx.npc_id == JINIA => {

@@ -103,14 +103,22 @@ impl QuestScript for Q00648AnIceMerchantsDream {
         let pick = |a: &'static str, b: &'static str| Some(if done115 { b } else { a }.to_string());
         match event {
             "ACCEPT" => {
-                if !ctx.is_created() || ctx.npc_id != RAFFORTY || ctx.player_level() < MIN_LEVEL {
-                    return None;
+                // Java's `startQuest` does nothing past CREATED and the page
+                // still shows; the rest of the start runs again there (a reset
+                // step) and a failed offer is refused (J, fixed: once, from
+                // CREATED).
+                if ctx.is_created() {
+                    if ctx.npc_id != RAFFORTY || ctx.player_level() < MIN_LEVEL {
+                        return None;
+                    }
+                    ctx.start_quest();
+                    if !done115 {
+                        ctx.set_cond(2, false);
+                    }
                 }
-                ctx.start_quest();
                 if done115 {
                     Some("32020-04.htm".to_string())
                 } else {
-                    ctx.set_cond(2, false);
                     Some("32020-05.htm".to_string())
                 }
             }

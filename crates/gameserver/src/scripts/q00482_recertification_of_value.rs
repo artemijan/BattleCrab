@@ -91,11 +91,17 @@ impl QuestScript for Q00482RecertificationOfValue {
             | "liason_starter2_q0482_06.htm"
             | "liason_starter2_q0482_07.htm" => Some(event.to_string()),
             "liason_starter2_q0482_08.htm" => {
-                if !ctx.is_created() || self.start_condition_html(ctx).is_some() {
-                    return None;
+                // Java's `startQuest` does nothing past CREATED and the page
+                // still shows; the rest of the start runs again there (a second
+                // item, a reset step) and a failed offer is refused (J, fixed:
+                // once, from CREATED).
+                if ctx.is_created() {
+                    if self.start_condition_html(ctx).is_some() {
+                        return None;
+                    }
+                    ctx.start_quest();
+                    ctx.set_memo_state(1);
                 }
-                ctx.start_quest();
-                ctx.set_memo_state(1);
                 Some(event.to_string())
             }
             // J, fixed: Kyuori's `02` page links to `04`, which Java's switch

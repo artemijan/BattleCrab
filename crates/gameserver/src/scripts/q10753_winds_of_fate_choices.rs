@@ -203,6 +203,18 @@ impl QuestScript for Q10753WindsOfFateChoices {
             ATELIA,
         ]
     }
+
+    fn item_add_items(&self) -> &[i32] {
+        &[ATHREAS_BELONGINGS]
+    }
+
+    /// Java's `ON_PLAYER_ITEM_ADD` on the belongings, for one got any other
+    /// way than the bypass that gives it (which moves the step itself).
+    fn on_item_add(&self, ctx: &mut QuestCtx, _item_id: i32) {
+        if ctx.has_qs() && ctx.is_cond(9) && ctx.quest_items_count(ATHREAS_BELONGINGS) >= 4 {
+            ctx.set_cond(10, true);
+        }
+    }
     fn handles_global_events(&self) -> bool {
         true
     }
@@ -229,11 +241,17 @@ impl QuestScript for Q10753WindsOfFateChoices {
             | "33932-03.html" | "33932-04.html" | "33932-05.html" | "33932-06.html"
             | "33931-02.html" => {}
             "33943-04.html" | "33942-04.html" => {
-                if !ctx.is_created() || self.start_condition_html(ctx).is_some() {
-                    return None;
+                // Java's `startQuest` does nothing past CREATED and the page
+                // still shows; the rest of the start runs again there (a second
+                // item, a reset step) and a failed offer is refused (J, fixed:
+                // once, from CREATED).
+                if ctx.is_created() {
+                    if self.start_condition_html(ctx).is_some() {
+                        return None;
+                    }
+                    ctx.give_items(PROPHECY_MACHINE, 1);
+                    ctx.start_quest();
                 }
-                ctx.give_items(PROPHECY_MACHINE, 1);
-                ctx.start_quest();
             }
             // Java sets cond 2 whatever the step, so a second click on
             // Arkenias' button at a later step took the quest back to it.

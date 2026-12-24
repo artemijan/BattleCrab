@@ -54,12 +54,17 @@ impl QuestScript for Q10561AcrossTheDeathLine {
         match (event, ctx.cond()) {
             ("34362-02.htm" | "34362-03.htm", _) | ("34362-05.html" | "34362-06.html", 1) => {}
             ("34362-04.htm", _) => {
-                if !ctx.is_created() || self.start_condition_html(ctx).is_some() {
+                // Java's `startQuest` does nothing past CREATED and the page
+                // still shows (the help too); a failed offer is refused (J,
+                // fixed: Java starts).
+                if ctx.is_created() && self.start_condition_html(ctx).is_some() {
                     return None;
                 }
                 // The client's help on the death penalty.
                 ctx.tutorial_show_id(60);
-                ctx.start_quest();
+                if ctx.is_created() {
+                    ctx.start_quest();
+                }
             }
             ("34362-07.html", 1) => ctx.set_cond(2, true),
             ("34413-02.html", 2) => ctx.set_cond(3, true),

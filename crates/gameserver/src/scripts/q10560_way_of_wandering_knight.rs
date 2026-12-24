@@ -62,10 +62,14 @@ impl QuestScript for Q10560WayOfWanderingKnight {
         match (event, ctx.cond()) {
             ("34362-02.htm" | "34362-03.htm", _) | ("34362-11.html", 4) | ("32327-02.html", 2) => {}
             ("34362-04.htm", _) => {
-                if !ctx.is_created() || self.start_condition_html(ctx).is_some() {
-                    return None;
+                // Java's `startQuest` does nothing past CREATED and the page
+                // still shows; a failed offer is refused (J, fixed: Java starts).
+                if ctx.is_created() {
+                    if self.start_condition_html(ctx).is_some() {
+                        return None;
+                    }
+                    ctx.start_quest();
                 }
-                ctx.start_quest();
             }
             // The client's help on joining a clan, and on creating one.
             ("34362-05.html", 1) => ctx.tutorial_show_id(46),

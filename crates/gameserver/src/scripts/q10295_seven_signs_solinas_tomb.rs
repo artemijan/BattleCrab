@@ -187,10 +187,14 @@ impl QuestScript for Q10295SevenSignsSolinasTomb {
             | "32837-03.html" | "32793-02.html" | "32793-03.html" | "32793-05.html"
             | "32793-06.html" | "32793-07.html" => return Some(event.to_string()),
             "32792-03.htm" => {
-                if !ctx.is_created() || self.start_condition_html(ctx).is_some() {
-                    return None;
+                // Java's `startQuest` does nothing past CREATED and the page
+                // still shows; a failed offer is refused (J, fixed: Java starts).
+                if ctx.is_created() {
+                    if self.start_condition_html(ctx).is_some() {
+                        return None;
+                    }
+                    ctx.start_quest();
                 }
-                ctx.start_quest();
                 return Some(event.to_string());
             }
             _ => {}

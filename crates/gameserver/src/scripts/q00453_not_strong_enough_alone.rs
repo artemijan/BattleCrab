@@ -92,10 +92,14 @@ impl QuestScript for Q00453NotStrongEnoughAlone {
         match event {
             "32734-04.html" | "32734-05.htm" => {}
             "32734-06.htm" => {
-                if !ctx.is_created() || self.start_condition_html(ctx).is_some() {
-                    return None;
+                // Java's `startQuest` does nothing past CREATED and the page
+                // still shows; a failed offer is refused (J, fixed: Java starts).
+                if ctx.is_created() {
+                    if self.start_condition_html(ctx).is_some() {
+                        return None;
+                    }
+                    ctx.start_quest();
                 }
-                ctx.start_quest();
             }
             "32734-07.html" if ctx.is_cond(1) => {
                 ctx.set_cond(2, true);

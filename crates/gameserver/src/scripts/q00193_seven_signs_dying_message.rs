@@ -118,11 +118,17 @@ impl QuestScript for Q00193SevenSignsDyingMessage {
         let has = |ctx: &QuestCtx, item| ctx.quest_items_count(item) > 0;
         let shown = match event {
             "30191-02.html" => {
-                if !ctx.is_created() || self.start_condition_html(ctx).is_some() {
-                    return None;
+                // Java's `startQuest` does nothing past CREATED and the page
+                // still shows; the rest of the start runs again there (a second
+                // item, a reset step) and a failed offer is refused (J, fixed:
+                // once, from CREATED).
+                if ctx.is_created() {
+                    if self.start_condition_html(ctx).is_some() {
+                        return None;
+                    }
+                    ctx.give_items(JACOBS_NECKLACE, 1);
+                    ctx.start_quest();
                 }
-                ctx.give_items(JACOBS_NECKLACE, 1);
-                ctx.start_quest();
                 true
             }
             "32569-02.html" | "32569-03.html" | "32569-04.html" => {

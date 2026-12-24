@@ -50,12 +50,18 @@ impl QuestScript for Q10732AForeignLand {
         match event {
             "33931-02.htm" => {}
             "33931-03.htm" => {
-                if !ctx.is_created() || self.start_condition_html(ctx).is_some() {
-                    return None;
+                // Java's `startQuest` does nothing past CREATED and the page
+                // still shows; the rest of the start runs again there (a second
+                // item, a reset step) and a failed offer is refused (J, fixed:
+                // once, from CREATED).
+                if ctx.is_created() {
+                    if self.start_condition_html(ctx).is_some() {
+                        return None;
+                    }
+                    ctx.start_quest();
+                    ctx.set_cond(2, false); // arrow hack
+                    ctx.set_cond(1, false);
                 }
-                ctx.start_quest();
-                ctx.set_cond(2, false); // arrow hack
-                ctx.set_cond(1, false);
                 ctx.show_usm(ERTHEIA_FIRST_QUEST_USM);
             }
             "33932-02.html" => {

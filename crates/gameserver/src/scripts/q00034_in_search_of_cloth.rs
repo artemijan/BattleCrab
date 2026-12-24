@@ -110,10 +110,14 @@ impl QuestScript for Q00034InSearchOfCloth {
         }
         match event {
             "30088-03.htm" => {
-                if !ctx.is_created() || ctx.player_level() < MIN_LEVEL {
-                    return None;
+                // Java's `startQuest` does nothing past CREATED and the page
+                // still shows; a failed offer is refused (J, fixed: Java starts).
+                if ctx.is_created() {
+                    if ctx.player_level() < MIN_LEVEL {
+                        return None;
+                    }
+                    ctx.start_quest();
                 }
-                ctx.start_quest();
             }
             "30294-02.html" => ctx.set_cond(2, true),
             "30088-06.html" => ctx.set_cond(3, true),

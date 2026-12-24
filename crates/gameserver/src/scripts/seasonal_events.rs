@@ -1269,7 +1269,7 @@ impl QuestScript for CharacterBirthday {
         if about >= 3 {
             return Some("busy.htm".to_string());
         }
-        if ctx.in_range_of_npc(ctx.player, 10, true) {
+        if ctx.check_if_in_range(ctx.player, 10, true) {
             return Some("tooclose.htm".to_string());
         }
         let (x, y, z, _) = ctx.npc_location(ctx.player)?;

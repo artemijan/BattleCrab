@@ -75,10 +75,14 @@ impl QuestScript for Q00310OnlyWhatRemains {
         }
         match event {
             "32640-04.htm" => {
-                if !ctx.is_created() || self.start_condition_html(ctx).is_some() {
-                    return None;
+                // Java's `startQuest` does nothing past CREATED and the page
+                // still shows; a failed offer is refused (J, fixed: Java starts).
+                if ctx.is_created() {
+                    if self.start_condition_html(ctx).is_some() {
+                        return None;
+                    }
+                    ctx.start_quest();
                 }
-                ctx.start_quest();
             }
             "32640-quit.html" => ctx.exit_quest(true, true),
             "32640-02.htm" | "32640-03.htm" | "32640-05.html" | "32640-06.html"

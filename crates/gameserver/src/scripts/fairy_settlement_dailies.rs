@@ -251,10 +251,14 @@ impl QuestScript for Q00773ToCalmTheFlood {
         match event {
             "fairy_civilian_quest_q0773_03.htm" | "fairy_civilian_quest_q0773_04.htm" => {}
             "fairy_civilian_quest_q0773_05.htm" => {
-                if !ctx.is_created() || self.start_condition_html(ctx).is_some() {
-                    return None;
+                // Java's `startQuest` does nothing past CREATED and the page
+                // still shows; a failed offer is refused (J, fixed: Java starts).
+                if ctx.is_created() {
+                    if self.start_condition_html(ctx).is_some() {
+                        return None;
+                    }
+                    ctx.start_quest();
                 }
-                ctx.start_quest();
             }
             "fairy_civilian_quest_q0773_10.htm" if ctx.is_cond(2) => {
                 if ctx.player_level() < 88 {

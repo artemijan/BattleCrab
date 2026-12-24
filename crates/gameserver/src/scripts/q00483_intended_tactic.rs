@@ -72,10 +72,14 @@ impl QuestScript for Q00483IntendedTactic {
         match event {
             "33357-05.htm" | "33357-06.htm" | "33357-07.htm" => Some(event.to_string()),
             "33357-08.htm" => {
-                if !ctx.is_created() || self.start_condition_html(ctx).is_some() {
-                    return None;
+                // Java's `startQuest` does nothing past CREATED and the page
+                // still shows; a failed offer is refused (J, fixed: Java starts).
+                if ctx.is_created() {
+                    if self.start_condition_html(ctx).is_some() {
+                        return None;
+                    }
+                    ctx.start_quest();
                 }
-                ctx.start_quest();
                 Some(event.to_string())
             }
             "endquest" if ctx.is_started() && ctx.is_cond(2) => {

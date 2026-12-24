@@ -51,10 +51,14 @@ impl QuestScript for Q00553OlympiadUndefeated {
         }
         match event {
             "31688-03.html" => {
-                if !ctx.is_created() || !qualifies(ctx) {
-                    return None;
+                // Java's `startQuest` does nothing past CREATED and the page
+                // still shows; a failed offer is refused (J, fixed: Java starts).
+                if ctx.is_created() {
+                    if !qualifies(ctx) {
+                        return None;
+                    }
+                    ctx.start_quest();
                 }
-                ctx.start_quest();
             }
             "31688-04.html" => {
                 let count = ctx.quest_items_count(WIN_CONF_2) + ctx.quest_items_count(WIN_CONF_5);

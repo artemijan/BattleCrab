@@ -50,10 +50,14 @@ impl QuestScript for Q10562TakeUpArms {
         match (event, ctx.cond()) {
             ("34362-02.htm" | "34362-03.htm", _) => {}
             ("34362-04.htm", _) => {
-                if !ctx.is_created() || self.start_condition_html(ctx).is_some() {
-                    return None;
+                // Java's `startQuest` does nothing past CREATED and the page
+                // still shows; a failed offer is refused (J, fixed: Java starts).
+                if ctx.is_created() {
+                    if self.start_condition_html(ctx).is_some() {
+                        return None;
+                    }
+                    ctx.start_quest();
                 }
-                ctx.start_quest();
             }
             ("34413-02.html", 1) => ctx.set_cond(2, true),
             ("34362-06.html", 3) => {

@@ -48,10 +48,14 @@ impl QuestScript for Q00119LastImperialPrince {
         match event {
             "31453-02.htm" | "31453-03.htm" | "31453-10.html" => {}
             "31453-04.html" => {
-                if !ctx.is_created() || ctx.player_level() < MIN_LEVEL || !has_brooch(ctx) {
-                    return None;
+                // Java's `startQuest` does nothing past CREATED and the page
+                // still shows; a failed offer is refused (J, fixed: Java starts).
+                if ctx.is_created() {
+                    if ctx.player_level() < MIN_LEVEL || !has_brooch(ctx) {
+                        return None;
+                    }
+                    ctx.start_quest();
                 }
-                ctx.start_quest();
             }
             "31453-11.html" if ctx.is_started() && ctx.is_cond(2) => {
                 ctx.give_adena(150292, true);

@@ -168,7 +168,7 @@ impl QuestScript for MuseumDungeon {
         if ctx.npc_script_value() != 0
             || skill_id != SPOIL
             || ctx.player_target() != Some(npc)
-            || !ctx.in_range_of_npc(ctx.player, 199, false)
+            || !ctx.in_range_of_npc(ctx.player, 200, false)
         {
             return;
         }

@@ -65,10 +65,14 @@ impl QuestScript for Q10377TheInvadedExecutionGrounds {
             | "hitsran_q10377_02.html"
             | "warden_roderik_q10377_02.html" => {}
             "sylvain_q10377_06.htm" => {
-                if !ctx.is_created() || self.start_condition_html(ctx).is_some() {
-                    return None;
+                // Java's `startQuest` does nothing past CREATED and the page
+                // still shows; a failed offer is refused (J, fixed: Java starts).
+                if ctx.is_created() {
+                    if self.start_condition_html(ctx).is_some() {
+                        return None;
+                    }
+                    ctx.start_quest();
                 }
-                ctx.start_quest();
                 let name = ctx.player_name();
                 crate::game_loop::npc::say::npc_say_param(
                     ctx.world,

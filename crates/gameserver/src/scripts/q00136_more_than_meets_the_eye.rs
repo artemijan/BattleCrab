@@ -94,10 +94,14 @@ impl QuestScript for Q00136MoreThanMeetsTheEye {
             "30832-05.html" | "30832-06.html" | "30832-12.html" | "30832-13.html"
             | "30832-18.html" => {}
             "30832-03.htm" => {
-                if !ctx.is_created() || ctx.player_level() < MIN_LEVEL {
-                    return None;
+                // Java's `startQuest` does nothing past CREATED and the page
+                // still shows; a failed offer is refused (J, fixed: Java starts).
+                if ctx.is_created() {
+                    if ctx.player_level() < MIN_LEVEL {
+                        return None;
+                    }
+                    ctx.start_quest();
                 }
-                ctx.start_quest();
             }
             "30832-07.html" if cond == 1 => ctx.set_cond(2, true),
             "30832-11.html" if cond == 5 && talked == 1 => ctx.set_var(TALKED, "2".to_string()),

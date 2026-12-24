@@ -72,10 +72,14 @@ impl QuestScript for Q00902ReclaimOurEra {
         let route = match event {
             "31340-04.htm" => return Some(event.to_string()),
             "31340-05.html" => {
-                if !ctx.is_created() || self.start_condition_html(ctx).is_some() {
-                    return None;
+                // Java's `startQuest` does nothing past CREATED and the page
+                // still shows; a failed offer is refused (J, fixed: Java starts).
+                if ctx.is_created() {
+                    if self.start_condition_html(ctx).is_some() {
+                        return None;
+                    }
+                    ctx.start_quest();
                 }
-                ctx.start_quest();
                 return Some(event.to_string());
             }
             "31340-06.html" => 2,

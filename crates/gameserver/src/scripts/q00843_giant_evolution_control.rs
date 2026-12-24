@@ -86,10 +86,14 @@ impl QuestScript for Q00843GiantEvolutionControl {
         match event {
             "giantchaser_officer_q0843_07.htm" => {}
             "quest_accept" => {
-                if !ctx.is_created() || self.start_condition_html(ctx).is_some() {
-                    return None;
+                // Java's `startQuest` does nothing past CREATED and the page
+                // still shows; a failed offer is refused (J, fixed: Java starts).
+                if ctx.is_created() {
+                    if self.start_condition_html(ctx).is_some() {
+                        return None;
+                    }
+                    ctx.start_quest();
                 }
-                ctx.start_quest();
                 return Some(missions(ctx, "05"));
             }
             _ => return None,

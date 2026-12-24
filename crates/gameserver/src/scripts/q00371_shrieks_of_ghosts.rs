@@ -65,10 +65,14 @@ impl QuestScript for Q00371ShrieksOfGhosts {
         }
         let page = match event {
             "30867-02.htm" => {
-                if !ctx.is_created() || ctx.npc_id != REVA || ctx.player_level() < MIN_LEVEL {
-                    return None;
+                // Java's `startQuest` does nothing past CREATED and the page
+                // still shows; a failed offer is refused (J, fixed: Java starts).
+                if ctx.is_created() {
+                    if ctx.npc_id != REVA || ctx.player_level() < MIN_LEVEL {
+                        return None;
+                    }
+                    ctx.start_quest();
                 }
-                ctx.start_quest();
                 event
             }
             "30867-05.html" => {

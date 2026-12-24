@@ -726,6 +726,12 @@ pub struct World {
     /// skill lands, so the heal handlers add the `ADDITIONAL_POTION_*`
     /// bonuses. Transient — set around the apply and cleared after it.
     pub(crate) skill_item_potion: bool,
+    /// Items that reached a player's inventory with a script listening to
+    /// them: `(player, item_id, created)`, `created` when a new instance was
+    /// made. Java's `ON_PLAYER_ITEM_ADD` / `ON_ITEM_CREATE` are
+    /// `notifyEventAsync`; the port runs them at the end of the tick
+    /// ([`crate::game_loop::quests::drain_item_events`]).
+    pub(crate) pending_item_events: Vec<(i32, i32, bool)>,
     /// Test hook: pre-queued values returned by `roll()` before touching the
     /// RNG. Cheaper and more explicit than seed archaeology in tests.
     #[cfg(test)]
@@ -899,6 +905,7 @@ impl World {
             rng: std::cell::RefCell::new(rand::make_rng()),
             quest_attack_skill: None,
             skill_item_potion: false,
+            pending_item_events: Vec::new(),
             #[cfg(test)]
             forced_rolls: std::cell::RefCell::new(std::collections::VecDeque::new()),
             #[cfg(test)]

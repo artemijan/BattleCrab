@@ -107,10 +107,14 @@ impl QuestScript for Q00033MakeAPairOfDressShoes {
         }
         match event {
             "30838-03.htm" => {
-                if !ctx.is_created() || ctx.player_level() < MIN_LEVEL {
-                    return None;
+                // Java's `startQuest` does nothing past CREATED and the page
+                // still shows; a failed offer is refused (J, fixed: Java starts).
+                if ctx.is_created() {
+                    if ctx.player_level() < MIN_LEVEL {
+                        return None;
+                    }
+                    ctx.start_quest();
                 }
-                ctx.start_quest();
             }
             "30838-06.html" => ctx.set_cond(3, true),
             "30838-13.html" => {

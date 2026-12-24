@@ -56,11 +56,17 @@ impl QuestScript for Q10288SecretMission {
                 }
             }
             "31350-05.htm" => {
-                if !ctx.is_created() || ctx.player_level() < MIN_LEVEL {
-                    return None;
+                // Java's `startQuest` does nothing past CREATED and the page
+                // still shows; the rest of the start runs again there (a second
+                // item, a reset step) and a failed offer is refused (J, fixed:
+                // once, from CREATED).
+                if ctx.is_created() {
+                    if ctx.player_level() < MIN_LEVEL {
+                        return None;
+                    }
+                    ctx.start_quest();
+                    ctx.give_items(LETTER, 1);
                 }
-                ctx.start_quest();
-                ctx.give_items(LETTER, 1);
             }
             "32780-03.html" => {
                 if ctx.npc_id != AQUILANI {

@@ -60,10 +60,14 @@ impl QuestScript for Q10456OperationRescue {
         match event {
             "31590-02.htm" | "31590-03.htm" => {}
             "31590-04.htm" => {
-                if !ctx.is_created() || self.start_condition_html(ctx).is_some() {
-                    return None;
+                // Java's `startQuest` does nothing past CREATED and the page
+                // still shows; a failed offer is refused (J, fixed: Java starts).
+                if ctx.is_created() {
+                    if self.start_condition_html(ctx).is_some() {
+                        return None;
+                    }
+                    ctx.start_quest();
                 }
-                ctx.start_quest();
                 ctx.npc_say(I_HOPE_THEY_ARE_SAFE);
             }
             "31590-08.html" if ctx.is_cond(2) => {

@@ -45,11 +45,17 @@ impl QuestScript for Q10843AnomalyInTheEnchantedValley {
         match event {
             "30610-02.htm" | "30610-03.htm" | "30610-04.htm" | "30747-02.html" => {}
             "30610-05.htm" => {
-                if !ctx.is_created() || self.start_condition_html(ctx).is_some() {
-                    return None;
+                // Java's `startQuest` does nothing past CREATED and the page
+                // still shows; the rest of the start runs again there (a second
+                // item, a reset step) and a failed offer is refused (J, fixed:
+                // once, from CREATED).
+                if ctx.is_created() {
+                    if self.start_condition_html(ctx).is_some() {
+                        return None;
+                    }
+                    ctx.start_quest();
+                    ctx.give_items(SOE, 1);
                 }
-                ctx.start_quest();
-                ctx.give_items(SOE, 1);
                 ctx.send_screen_message_npc_string(TALK_TO_MIMYU, 2, 8000);
             }
             "30747-03.html" if ctx.is_cond(1) => {

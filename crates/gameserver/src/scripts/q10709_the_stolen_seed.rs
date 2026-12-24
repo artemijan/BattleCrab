@@ -99,11 +99,17 @@ impl QuestScript for Q10709TheStolenSeed {
         match event {
             "33866-02.htm" | "33866-03.htm" => {}
             "33866-04.htm" => {
-                if !ctx.is_created() || self.start_condition_html(ctx).is_some() {
-                    return None;
+                // Java's `startQuest` does nothing past CREATED and the page
+                // still shows; the rest of the start runs again there (a second
+                // item, a reset step) and a failed offer is refused (J, fixed:
+                // once, from CREATED).
+                if ctx.is_created() {
+                    if self.start_condition_html(ctx).is_some() {
+                        return None;
+                    }
+                    ctx.start_quest();
+                    ctx.give_items(MEMORY_FRAGMENT, 1);
                 }
-                ctx.start_quest();
-                ctx.give_items(MEMORY_FRAGMENT, 1);
             }
             "33866-07.html" if ctx.is_cond(3) && ctx.quest_items_count(FRAGMENT) >= 1 => {
                 ctx.exit_quest(false, true);

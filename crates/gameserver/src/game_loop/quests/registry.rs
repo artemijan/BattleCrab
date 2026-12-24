@@ -32,6 +32,10 @@ pub struct QuestRegistry {
     instance_enter: HashMap<i32, Vec<usize>>,
     first_talk: HashMap<i32, Vec<usize>>,
     item_talk: HashMap<i32, Vec<usize>>,
+    /// `ON_PLAYER_ITEM_ADD` listeners, by item template.
+    item_add: HashMap<i32, Vec<usize>>,
+    /// `ON_ITEM_CREATE` listeners, by item template.
+    item_create: HashMap<i32, Vec<usize>>,
     /// Scripts with `handles_global_events()` (login / tutorial-mark /
     /// item-pickup listeners).
     global_events: Vec<usize>,
@@ -70,6 +74,8 @@ impl QuestRegistry {
         // `ChamberOfProphecies`), whose pages never apply at the same time.
         let mut first_talk: HashMap<i32, Vec<usize>> = HashMap::new();
         let mut item_talk: HashMap<i32, Vec<usize>> = HashMap::new();
+        let mut item_add: HashMap<i32, Vec<usize>> = HashMap::new();
+        let mut item_create: HashMap<i32, Vec<usize>> = HashMap::new();
         let mut global_events: Vec<usize> = Vec::new();
         let mut olympiad_results: Vec<usize> = Vec::new();
         let mut ceremony_results: Vec<usize> = Vec::new();
@@ -147,6 +153,12 @@ impl QuestRegistry {
             for &id in s.item_talk_items() {
                 item_talk.entry(id).or_default().push(idx);
             }
+            for &id in s.item_add_items() {
+                item_add.entry(id).or_default().push(idx);
+            }
+            for &id in s.item_create_items() {
+                item_create.entry(id).or_default().push(idx);
+            }
             for &id in s.damage_received_npcs() {
                 damage_received.entry(id).or_default().push(idx);
             }
@@ -180,6 +192,8 @@ impl QuestRegistry {
             spell_finished,
             first_talk,
             item_talk,
+            item_add,
+            item_create,
             global_events,
             olympiad_results,
             ceremony_results,
@@ -217,6 +231,27 @@ impl QuestRegistry {
             .get(&npc_id)
             .map(|v| v.iter().map(|&i| self.scripts[i].clone()).collect())
             .unwrap_or_default()
+    }
+
+    /// Scripts with an `ON_PLAYER_ITEM_ADD` listener on item `id`.
+    pub fn item_add_quests(&self, id: i32) -> Vec<Arc<dyn QuestScript>> {
+        self.item_add
+            .get(&id)
+            .map(|v| v.iter().map(|&i| self.scripts[i].clone()).collect())
+            .unwrap_or_default()
+    }
+
+    /// Scripts with an `ON_ITEM_CREATE` listener on item `id`.
+    pub fn item_create_quests(&self, id: i32) -> Vec<Arc<dyn QuestScript>> {
+        self.item_create
+            .get(&id)
+            .map(|v| v.iter().map(|&i| self.scripts[i].clone()).collect())
+            .unwrap_or_default()
+    }
+
+    /// Java `hasListener(ON_PLAYER_ITEM_ADD | ON_ITEM_CREATE, template)`.
+    pub fn has_item_listener(&self, id: i32) -> bool {
+        self.item_add.contains_key(&id) || self.item_create.contains_key(&id)
     }
 
     /// Scripts with an `ON_ITEM_TALK` listener on item `id`.

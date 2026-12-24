@@ -67,10 +67,14 @@ impl QuestScript for Q10358DividedSakumPoslof {
         match event {
             "33510-02.htm" | "31795-04.html" => Some(event.to_string()),
             "33510-03.html" => {
-                if !ctx.is_created() || self.start_condition_html(ctx).is_some() {
-                    return None;
+                // Java's `startQuest` does nothing past CREATED and the page
+                // still shows; a failed offer is refused (J, fixed: Java starts).
+                if ctx.is_created() {
+                    if self.start_condition_html(ctx).is_some() {
+                        return None;
+                    }
+                    ctx.start_quest();
                 }
-                ctx.start_quest();
                 Some(event.to_string())
             }
             "31795-05.html" if ctx.is_cond(4) => {

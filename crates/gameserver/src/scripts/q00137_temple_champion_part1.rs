@@ -70,10 +70,14 @@ impl QuestScript for Q00137TempleChampionPart1 {
         }
         match event {
             "30070-02.htm" => {
-                if !ctx.is_created() || self.start_condition_html(ctx).is_some() {
-                    return None;
+                // Java's `startQuest` does nothing past CREATED and the page
+                // still shows; a failed offer is refused (J, fixed: Java starts).
+                if ctx.is_created() {
+                    if self.start_condition_html(ctx).is_some() {
+                        return None;
+                    }
+                    ctx.start_quest();
                 }
-                ctx.start_quest();
             }
             // Round 5: Java sets the step at any cond, which at cond 3 skips
             // the hand-in; the pages belong to cond 1.

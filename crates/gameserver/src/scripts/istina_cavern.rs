@@ -383,7 +383,7 @@ fn bind_istina(ctx: &mut QuestCtx, world: i32) {
     let killer = haters(ctx)
         .into_iter()
         .filter(|&(o, _, damage)| {
-            damage > 1.0 && is_player(ctx, o) && ctx.in_range_of_npc(o, range, true)
+            damage > 1.0 && is_player(ctx, o) && ctx.check_if_in_range(o, range, true)
         })
         .max_by(|a, b| a.2.total_cmp(&b.2));
     ctx.set_instance_param(world, KILLER, killer.map_or(0, |k| i64::from(k.0)));

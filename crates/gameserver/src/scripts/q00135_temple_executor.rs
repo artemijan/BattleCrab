@@ -85,10 +85,14 @@ impl QuestScript for Q00135TempleExecutor {
             "30291-02a.html" | "30291-04.html" | "30291-05.html" | "30291-06.html"
             | "30068-08.html" | "30068-09.html" | "30068-10.html" => {}
             "30068-03.htm" => {
-                if !ctx.is_created() || ctx.player_level() < MIN_LEVEL {
-                    return None;
+                // Java's `startQuest` does nothing past CREATED and the page
+                // still shows; a failed offer is refused (J, fixed: Java starts).
+                if ctx.is_created() {
+                    if ctx.player_level() < MIN_LEVEL {
+                        return None;
+                    }
+                    ctx.start_quest();
                 }
-                ctx.start_quest();
             }
             // J, fixed: Java moves both from any step, sending a finished hunt
             // back to the start.

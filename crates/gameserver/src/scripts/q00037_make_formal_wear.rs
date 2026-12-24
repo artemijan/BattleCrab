@@ -111,10 +111,14 @@ impl QuestScript for Q00037MakeFormalWear {
         let cond = ctx.cond();
         match event {
             "30842-03.htm" => {
-                if !ctx.is_created() || ctx.player_level() < MIN_LEVEL {
-                    return None;
+                // Java's `startQuest` does nothing past CREATED and the page
+                // still shows; a failed offer is refused (J, fixed: Java starts).
+                if ctx.is_created() {
+                    if ctx.player_level() < MIN_LEVEL {
+                        return None;
+                    }
+                    ctx.start_quest();
                 }
-                ctx.start_quest();
             }
             "31520-02.html" if ctx.is_started() && cond == 1 => {
                 ctx.give_items(SIGNET_RING, 1);

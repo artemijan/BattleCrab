@@ -56,10 +56,11 @@ impl QuestScript for Q00645GhostsOfBatur {
         }
         match event {
             "32017-03.htm" => {
-                if !ctx.is_created() {
-                    return None;
+                // Java's `startQuest` does nothing past CREATED and the page
+                // still shows.
+                if ctx.is_created() {
+                    ctx.start_quest();
                 }
-                ctx.start_quest();
             }
             "32017-06.html" | "32017-08.html" => {}
             "32017-09.html" => ctx.exit_quest(true, true),

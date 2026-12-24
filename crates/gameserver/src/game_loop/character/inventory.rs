@@ -328,6 +328,16 @@ pub(crate) fn give_transferred_item(
         // The giver's half is noted by the removal; this is the other side
         // of the same audit trail.
         record_item_change(world, receiver, src.item_id, count, "transfer");
+        // Java's `transferItem` ends in the receiver's `addItem`, which fires
+        // `ON_PLAYER_ITEM_ADD` for its `actor` — the giver, whose own quest
+        // the listener then checks (J, fixed: the receiver's). A split stack
+        // is also a new instance there (`ON_ITEM_CREATE`); here it is an add
+        // only.
+        if world.quests.has_item_listener(src.item_id) {
+            world
+                .pending_item_events
+                .push((receiver, src.item_id, false));
+        }
     }
 }
 
@@ -390,8 +400,16 @@ pub(crate) fn add_inventory_item_tracked(
     // which every path funnels through. This wrapper is the equivalent choke
     // point: recording here rather than at each caller is what stops a new item
     // source from silently escaping the audit.
-    if added.is_some() {
+    if let Some(added) = &added {
         record_item_change(world, player_oid, item_id, count, "add");
+        // Java `PlayerInventory.addItem` / `ItemManager.createItem`: the
+        // template's script listeners, run at the end of the tick.
+        if world.quests.has_item_listener(item_id) {
+            let created = added.iter().any(|&(_, new)| new);
+            world
+                .pending_item_events
+                .push((player_oid, item_id, created));
+        }
     }
     added
 }

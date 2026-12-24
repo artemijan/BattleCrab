@@ -133,10 +133,14 @@ impl QuestScript for Q00617GatherTheFlames {
         }
         match event {
             "31539-03.htm" | "31271-03.htm" => {
-                if !ctx.is_created() || ctx.player_level() < 74 {
-                    return None;
+                // Java's `startQuest` does nothing past CREATED and the page
+                // still shows; a failed offer is refused (J, fixed: Java starts).
+                if ctx.is_created() {
+                    if ctx.player_level() < 74 {
+                        return None;
+                    }
+                    ctx.start_quest();
                 }
-                ctx.start_quest();
                 Some(event.to_string())
             }
             "31539-06.html" => Some(event.to_string()),

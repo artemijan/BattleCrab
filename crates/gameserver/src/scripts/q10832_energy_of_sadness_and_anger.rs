@@ -89,6 +89,22 @@ impl QuestScript for Q10832EnergyOfSadnessAndAnger {
         &[SAD_ENERGY, ANGRY_ENERGY]
     }
 
+    fn item_add_items(&self) -> &[i32] {
+        &[ANGRY_ENERGY, SAD_ENERGY]
+    }
+
+    /// Java's `ON_PLAYER_ITEM_ADD` on the two energies, for one got any
+    /// other way than the kill below (which moves the step itself).
+    fn on_item_add(&self, ctx: &mut QuestCtx, _item_id: i32) {
+        if ctx.has_qs()
+            && ctx.is_cond(1)
+            && ctx.quest_items_count(ANGRY_ENERGY) > 0
+            && ctx.quest_items_count(SAD_ENERGY) > 0
+        {
+            ctx.set_cond(2, true);
+        }
+    }
+
     fn start_condition_html(&self, ctx: &mut QuestCtx) -> Option<String> {
         (ctx.player_level() < MIN_LEVEL || !ctx.other_quest_completed("Q10831_UnbelievableSight"))
             .then(|| "34056-00.htm".to_string())

@@ -71,11 +71,17 @@ impl QuestScript for Q00237WindsOfChange {
             | "30969-08a.html" | "30969-08b.html" | "30969-08c.html" | "30897-02.html"
             | "30925-02.html" => true,
             "30899-06.html" => {
-                if !ctx.is_created() || self.start_condition_html(ctx).is_some() {
-                    return None;
+                // Java's `startQuest` does nothing past CREATED and the page
+                // still shows; the rest of the start runs again there (a second
+                // item, a reset step) and a failed offer is refused (J, fixed:
+                // once, from CREATED).
+                if ctx.is_created() {
+                    if self.start_condition_html(ctx).is_some() {
+                        return None;
+                    }
+                    ctx.start_quest();
+                    ctx.give_items(FLAUENS_LETTER, 1);
                 }
-                ctx.start_quest();
-                ctx.give_items(FLAUENS_LETTER, 1);
                 true
             }
             "30969-02.html" => {

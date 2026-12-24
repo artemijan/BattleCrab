@@ -258,10 +258,14 @@ impl QuestScript for Q00663SeductiveWhispers {
             "30846-02.htm" | "30846-04.htm" | "30846-05.html" | "30846-11.html"
             | "30846-12.html" | "30846-14.html" | "30846-19.html" => {}
             "30846-03.htm" => {
-                if !ctx.is_created() || self.start_condition_html(ctx).is_some() {
-                    return None;
+                // Java's `startQuest` does nothing past CREATED and the page
+                // still shows; a failed offer is refused (J, fixed: Java starts).
+                if ctx.is_created() {
+                    if self.start_condition_html(ctx).is_some() {
+                        return None;
+                    }
+                    ctx.start_quest();
                 }
-                ctx.start_quest();
             }
             "30846-10.html" => ctx.exit_quest(true, true),
             "30846-06.html" if started => {

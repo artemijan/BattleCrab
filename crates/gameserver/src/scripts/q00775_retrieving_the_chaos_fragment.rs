@@ -76,10 +76,14 @@ impl QuestScript for Q00775RetrievingTheChaosFragment {
             "31595-02.htm" | "31595-03.htm" | "31595-04.htm" | "31595-04a.htm"
             | "31595-04b.htm" | "31595-06.html" | "31595-06a.html" | "31595-06b.html" => {}
             "select_mission" => {
-                if !ctx.is_created() || self.start_condition_html(ctx).is_some() {
-                    return None;
+                // Java's `startQuest` does nothing past CREATED and the page
+                // still shows; a failed offer is refused (J, fixed: Java starts).
+                if ctx.is_created() {
+                    if self.start_condition_html(ctx).is_some() {
+                        return None;
+                    }
+                    ctx.start_quest();
                 }
-                ctx.start_quest();
                 return Some(missions(ctx).to_string());
             }
             "return" => {
