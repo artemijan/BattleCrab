@@ -109,7 +109,7 @@ pub mod fairy_settlement_dailies;
 mod fame_manager;
 pub(crate) mod fantasy_isle;
 mod fioren;
-mod forge_of_the_gods;
+pub(crate) mod forge_of_the_gods;
 mod fortress_dungeon;
 mod fortress_of_the_dead;
 pub(crate) mod fortress_services;
@@ -1541,6 +1541,7 @@ pub fn build_registry() -> QuestRegistry {
         Arc::new(q10338_seize_your_destiny::Q10338SeizeYourDestiny),
         Arc::new(harnak_underground_ruins::HarnakUndergroundRuins),
         Arc::new(cruma_alarm::CrumaAlarm),
+        Arc::new(cruma_alarm::CrumaTower),
         Arc::new(awakening_master::AwakeningMaster),
         // Salvation S8 — the Ertheia class transfers and their instances.
         Arc::new(q10751_winds_of_fate_encounters::Q10751WindsOfFateEncounters),
@@ -1612,6 +1613,7 @@ pub fn build_registry() -> QuestRegistry {
         // ai/areas — slice 4: the allied-tribe service NPCs (mirror pair).
         // ai/areas — slice 5.
         Arc::new(forge_of_the_gods::ForgeOfTheGods),
+        Arc::new(forge_of_the_gods::Rooney),
         // ai/areas — slice 6: the Beast Farm feeding chain (BeastFarm.java's
         // Gracia revamp NPCs never spawn on this dist — dead content).
         Arc::new(beast_farm::BeastFarm),

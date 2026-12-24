@@ -166,12 +166,14 @@ const TOI_NPCS: &[i32] = &[
     30954, // Dimension Vortex 3
 ];
 
-/// Dimension stones (Java flags a `4401` mismatch and keeps these anyway).
-const GREEN_DIMENSION_STONE: i32 = 4404;
-const BLUE_DIMENSION_STONE: i32 = 4405;
-const RED_DIMENSION_STONE: i32 = 4406;
-/// What one stone costs at the trade counter.
-const STONE_PRICE: i64 = 100_000;
+/// The Green, Blue and Red Dimensional Stones (4404–4406 are their shards,
+/// which no vortex takes).
+const GREEN_DIMENSION_STONE: i32 = 4401;
+const BLUE_DIMENSION_STONE: i32 = 4402;
+const RED_DIMENSION_STONE: i32 = 4403;
+/// What one stone costs at the trade counter (`player.getAdena() >= 10000`;
+/// the sellers' pages say "10,000 Adena").
+const STONE_PRICE: i64 = 10_000;
 
 /// `TOI_FLOORS` + `TOI_FLOOR_ITEMS`: floor → destination and the stone it eats.
 const TOI_FLOORS: &[(&str, (i32, i32, i32), i32)] = &[
@@ -215,10 +217,11 @@ impl QuestScript for ToIVortex {
                 return Some("no-stones.htm".to_string());
             }
             ctx.take_items(item_id, 1);
-            ctx.teleport_to(loc.0, loc.1, loc.2);
+            // `teleToLocation(loc, true)`: within the teleport offset.
+            ctx.teleport_scattered(loc.0, loc.1, loc.2);
             return None;
         }
-        // The trade counter: 100k adena for one stone of the named colour.
+        // The trade counter: 10k adena for one stone of the named colour.
         let stone = match event {
             "GREEN" => GREEN_DIMENSION_STONE,
             "BLUE" => BLUE_DIMENSION_STONE,

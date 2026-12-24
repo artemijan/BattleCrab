@@ -101,6 +101,8 @@ impl QuestScript for GuillotineFortress {
 }
 
 const LAMENT: &str = "SPAM_TEXT";
+/// How far a lament carries.
+const LAMENT_RADIUS: f64 = 1000.0;
 
 /// The executed maiden, the tortured dwarf and the one burned alive.
 pub struct Spirit;
@@ -142,6 +144,8 @@ impl QuestScript for Spirit {
             _ => (1801516, 11),
         };
         let line = first + ctx.roll(count);
-        ctx.npc_say(line);
+        // `broadcastSay(NPC_GENERAL, line, 1000)`: heard within 1000, not
+        // the usual 1250.
+        crate::game_loop::npc::say::npc_say_within(ctx.world, ctx.npc, line, LAMENT_RADIUS);
     }
 }

@@ -14,7 +14,7 @@
 
 use super::nikola_contract::{ALARM_OF_GIANT, SPAWNED};
 use super::{q00184_art_of_persuasion as q184, q00185_nikolas_cooperation as q185};
-use crate::game_loop::quests::{QuestCtx, QuestScript};
+use crate::game_loop::quests::{DamageReturn, QuestCtx, QuestScript};
 
 const THE_ALARM_WILL_SELF_DESTRUCT_IN_2_MINUTES: i32 = 18451;
 const SELF_DESTRUCT_IN_60: i32 = 18452;
@@ -169,5 +169,95 @@ impl QuestScript for CrumaAlarm {
             }
             _ => {}
         }
+    }
+}
+
+// ---------------------------------------------------------------------------
+// CrumaTower (`ai/areas/CrumaTower/CrumaTower.java`)
+// ---------------------------------------------------------------------------
+
+/// Carsus, at the tower's entrance.
+const CARSUS: i32 = 30483;
+/// The teleport devices of the lower floors.
+const TELEPORT_DEVICE: i32 = 33157;
+/// "You can go to Underground Lv. 3 using the elevator in the back."
+const YOU_CAN_GO_TO_UNDERGROUND_LV_3: i32 = 1802656;
+const MESSAGE: &str = "MESSAGE";
+const MESSAGE_MS: u64 = 15_000;
+
+/// Carsus points at the elevator every 15 s; a struck teleport device sends
+/// its attacker to the spot its `teleport` parameter names.
+pub struct CrumaTower;
+
+impl QuestScript for CrumaTower {
+    fn id(&self) -> i32 {
+        -1
+    }
+    fn name(&self) -> &'static str {
+        "CrumaTower"
+    }
+    fn html_dir(&self) -> &'static str {
+        "ai/areas/CrumaTower"
+    }
+    fn start_npcs(&self) -> &[i32] {
+        &[]
+    }
+    fn talk_npcs(&self) -> &[i32] {
+        &[]
+    }
+    fn spawn_npcs(&self) -> &[i32] {
+        &[CARSUS]
+    }
+    fn damage_received_npcs(&self) -> &[i32] {
+        &[TELEPORT_DEVICE]
+    }
+
+    fn on_talk(&self, _ctx: &mut QuestCtx) -> Option<String> {
+        None
+    }
+
+    fn on_spawn(&self, ctx: &mut QuestCtx) {
+        ctx.add_timer(MESSAGE, MESSAGE_MS, ctx.npc, 0);
+    }
+
+    fn on_timer_event(&self, ctx: &mut QuestCtx, event: &str) {
+        let npc = ctx.npc;
+        if event != MESSAGE || npc == 0 || ctx.npc_location(npc).is_none() {
+            return;
+        }
+        ctx.npc_say_of(npc, YOU_CAN_GO_TO_UNDERGROUND_LV_3);
+        ctx.add_timer(MESSAGE, MESSAGE_MS, npc, ctx.player);
+    }
+
+    /// `onCreatureDamageReceived`: the device's `teleport` parameter is
+    /// `x;y;z`. None of this dist's devices carries one, so Java's lookup
+    /// throws, is caught and logged, and nobody moves; the same here.
+    fn on_damage_received(
+        &self,
+        ctx: &mut QuestCtx,
+        attacker: i32,
+        _damage: f64,
+        _skill: bool,
+    ) -> Option<DamageReturn> {
+        let spot: Option<Vec<i32>> = ctx.npc_param(ctx.npc, "teleport").and_then(|v| {
+            v.split(';')
+                .map(|n| n.trim().parse().ok())
+                .collect::<Option<Vec<i32>>>()
+        });
+        match spot.as_deref() {
+            Some(&[x, y, z, ..]) => {
+                if ctx
+                    .world
+                    .objects
+                    .has_component::<crate::model::Player>(&attacker)
+                {
+                    crate::game_loop::combat::death::teleport_player(ctx.world, attacker, x, y, z);
+                } else {
+                    crate::game_loop::npc::relocate_npc(ctx.world, attacker, x, y, z, 0);
+                }
+            }
+            _ => tracing::warn!("Invalid location for Cruma Tower teleport device."),
+        }
+        None
     }
 }

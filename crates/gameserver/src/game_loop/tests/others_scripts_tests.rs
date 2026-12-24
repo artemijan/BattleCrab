@@ -1323,7 +1323,7 @@ fn arena_manager_buff_package_lands_all_six() {
 #[test]
 fn toi_vortex_trades_a_stone_for_a_ride() {
     const VORTEX: i32 = 30952;
-    const GREEN_STONE: i32 = 4404;
+    const GREEN_STONE: i32 = 4401;
     let (mut world, _db, _l) = quest_test_world();
     add_test_npc(&mut world, NPC_OID, VORTEX, "Folk", 70, 100, 0, 0);
     let mut rx = ingame_player(&mut world, 1, 8852, 60, 0, 0);
@@ -1360,19 +1360,20 @@ fn toi_vortex_trades_a_stone_for_a_ride() {
         0,
         "the stone is spent"
     );
+    // `teleToLocation(loc, true)` lands within the teleport offset.
     let pos = *world.objects.get_component::<Position>(&8852).unwrap();
-    assert_eq!(
-        (pos.x, pos.y),
-        (114356, 13423),
-        "teleported to the first floor"
+    assert!(
+        (pos.x - 114356).abs() <= 200 && (pos.y - 13423).abs() <= 200,
+        "teleported to the first floor, got {:?}",
+        (pos.x, pos.y)
     );
 }
 
-/// The stone counter sells one green stone for 100k adena.
+/// The stone counter sells one green stone for 10k adena.
 #[test]
 fn toi_vortex_sells_dimension_stones() {
     const KEPLON: i32 = 30949;
-    const GREEN_STONE: i32 = 4404;
+    const GREEN_STONE: i32 = 4401;
     let (mut world, _db, _l) = quest_test_world();
     add_test_npc(&mut world, NPC_OID, KEPLON, "Folk", 70, 100, 0, 0);
     let mut rx = ingame_player(&mut world, 1, 8853, 60, 0, 0);
@@ -1384,7 +1385,7 @@ fn toi_vortex_sells_dimension_stones() {
         1,
         &bypass_body(&format!("npc_{NPC_OID}_Script ToIVortex GREEN")),
     );
-    assert_eq!(adena_of(&mut world, 8853), 50_000, "100k for a stone");
+    assert_eq!(adena_of(&mut world, 8853), 140_000, "10k for a stone");
     assert_eq!(
         world
             .objects

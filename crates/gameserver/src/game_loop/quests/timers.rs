@@ -40,6 +40,14 @@ impl ScriptTimers {
     pub(crate) fn len(&self) -> usize {
         self.0.len()
     }
+
+    /// Whether `script` holds an `event` timer on `npc`, for any player.
+    #[cfg(test)]
+    pub(crate) fn has_on_npc(&self, script: &str, event: &str, npc: i32) -> bool {
+        self.0
+            .keys()
+            .any(|(s, e, n, _)| *s == script && e == event && *n == npc)
+    }
 }
 
 /// `TimerExecutor.addTimer` / `addRepeatingTimer`: a same-key holder is

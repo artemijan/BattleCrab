@@ -4,9 +4,7 @@
 //! content.
 
 use crate::data::item_data::ADENA_ID;
-use crate::game_loop::items::ground_items::lock_npc_drop;
 use crate::game_loop::quests::{QuestCtx, QuestScript};
-use crate::game_loop::space::position::pos_of;
 
 const RAGNA_ORC_COMMANDER: i32 = 22694;
 const RAGNA_ORC_SEER: i32 = 22697;
@@ -128,25 +126,30 @@ impl QuestScript for FrightenedRagnaOrc {
     fn on_kill(&self, ctx: &mut QuestCtx) {
         let msg = SAY_DEATH[ctx.roll(2) as usize];
         ctx.npc_say(msg);
-        ctx.cancel_quest_timer("say");
-        ctx.cancel_quest_timer("reward");
+        // `cancelQuestTimer("say", npc, null)`, `("reward", npc, killer)`.
+        let (npc, killer) = (ctx.npc, ctx.player);
+        ctx.cancel_timer("say", npc, 0);
+        ctx.cancel_timer("reward", npc, killer);
     }
 
     fn on_attack(&self, ctx: &mut QuestCtx) {
+        let (npc, attacker) = (ctx.npc, ctx.player);
         match ctx.npc_script_value() {
             0 => {
                 ctx.set_npc_script_value(1);
-                let delay = (ctx.roll(5) + 3) as u64 * 1000;
-                ctx.start_quest_timer("say", delay);
+                // `startQuestTimer("say", (getRandom(5) + 3) * 1000, npc,
+                // null, true)`: the period is drawn once.
+                let period = (ctx.roll(5) + 3) as u64 * 1000;
+                ctx.add_repeating_timer("say", period, npc, 0);
             }
             1 => {
                 let low_hp = ctx
                     .world
                     .objects
-                    .get_component::<crate::model::components::stats::Vitals>(&ctx.npc)
+                    .get_component::<crate::model::components::stats::Vitals>(&npc)
                     .is_some_and(|v| v.cur_hp < v.max_hp as f64 * 0.2);
                 if low_hp {
-                    ctx.start_quest_timer("reward", 10_000);
+                    ctx.add_timer("reward", 10_000, npc, attacker);
                     ctx.npc_say(SAY_BRIBE);
                     ctx.set_npc_script_value(2);
                 }
@@ -155,45 +158,42 @@ impl QuestScript for FrightenedRagnaOrc {
         }
     }
 
-    fn on_timer(&self, ctx: &mut QuestCtx, name: &str) {
-        let dead = ctx
-            .world
-            .objects
-            .get_component::<crate::model::components::stats::Vitals>(&ctx.npc)
-            .is_none_or(|v| v.dead);
+    /// Java keys these timers by NPC (and, for the reward, the attacker who
+    /// heard the bribe), so two players can each frighten an orc at once.
+    fn on_timer_event(&self, ctx: &mut QuestCtx, name: &str) {
+        let npc = ctx.npc;
+        let dead = ctx.is_oid_dead(npc);
         match name {
             "say" => {
                 // Repeating while he is merely frightened (script value 1).
                 if dead || ctx.npc_script_value() != 1 {
+                    ctx.cancel_timer("say", npc, 0);
                     return;
                 }
                 let msg = SAY_SCARED[ctx.roll(2) as usize];
                 ctx.npc_say(msg);
-                let delay = (ctx.roll(5) + 3) as u64 * 1000;
-                ctx.start_quest_timer("say", delay);
             }
             "reward" => {
-                if dead || ctx.npc_script_value() != 2 {
-                    return;
+                if !dead && ctx.npc_script_value() == 2 {
+                    // Two separate draws, as Java makes them.
+                    if ctx.roll(100_000) < CHANCE_BIG {
+                        let msg = SAY_THANKS[ctx.roll(2) as usize];
+                        ctx.npc_say(msg);
+                        ctx.set_npc_script_value(3);
+                        cast_vanish(ctx);
+                        drop_adena(ctx, ADENA_BIG);
+                    } else if ctx.roll(100_000) < CHANCE_SMALL {
+                        let msg = SAY_SORRY[ctx.roll(2) as usize];
+                        ctx.npc_say(msg);
+                        ctx.set_npc_script_value(3);
+                        cast_vanish(ctx);
+                        drop_adena(ctx, ADENA_SMALL);
+                    } else {
+                        let msg = SAY_LIE[ctx.roll(2) as usize];
+                        ctx.npc_say(msg);
+                    }
+                    ctx.add_timer("despawn", 1000, npc, 0);
                 }
-                let roll = ctx.roll(100_000);
-                if roll < CHANCE_BIG {
-                    let msg = SAY_THANKS[ctx.roll(2) as usize];
-                    ctx.npc_say(msg);
-                    ctx.set_npc_script_value(3);
-                    cast_vanish(ctx);
-                    drop_adena(ctx, ADENA_BIG);
-                } else if roll < CHANCE_SMALL {
-                    let msg = SAY_SORRY[ctx.roll(2) as usize];
-                    ctx.npc_say(msg);
-                    ctx.set_npc_script_value(3);
-                    cast_vanish(ctx);
-                    drop_adena(ctx, ADENA_SMALL);
-                } else {
-                    let msg = SAY_LIE[ctx.roll(2) as usize];
-                    ctx.npc_say(msg);
-                }
-                ctx.start_quest_timer("despawn", 1000);
             }
             "despawn" => {
                 // Java plays a run-away intention in the same breath as
@@ -210,26 +210,11 @@ fn cast_vanish(ctx: &mut QuestCtx) {
     ctx.npc_cast(npc, npc, VANISH_SKILL, 1);
 }
 
-/// Java drops ten separate stacks on the ground (`npc.dropItem` × 10, no
-/// auto-loot branch), each protected for the rescuer.
+/// Java's `npc.dropItem(player, ADENA, n)` ten times: ten stacks scattered
+/// around him (`Npc.dropItem`'s ±70), each protected for the rescuer, no
+/// auto-loot branch.
 fn drop_adena(ctx: &mut QuestCtx, per_stack: i64) {
-    let Some((x, y, z)) = pos_of(ctx.world, ctx.npc) else {
-        return;
-    };
-    let npc = ctx.npc;
-    let player = ctx.player;
     for _ in 0..10 {
-        let ground_oid = crate::game_loop::items::ground_items::spawn_ground_item(
-            ctx.world,
-            ADENA_ID,
-            per_stack,
-            0,
-            x,
-            y,
-            z,
-            npc,
-            crate::game_loop::items::ground_items::DropSource::Npc,
-        );
-        lock_npc_drop(ctx.world, ground_oid, npc, player);
+        ctx.drop_item_from_npc(ADENA_ID, per_stack);
     }
 }

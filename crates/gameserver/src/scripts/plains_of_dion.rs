@@ -6,9 +6,7 @@ use crate::game_loop::npc::ai;
 use crate::game_loop::npc::say::npc_say_param;
 use crate::game_loop::quests::{QuestCtx, QuestScript};
 use crate::game_loop::space::position::maybe_position;
-use crate::model::components::space::Position;
-use crate::model::components::stats::Vitals;
-use crate::model::npc::AggroList;
+use crate::model::components::combat::AttackState;
 
 const DELU_LIZARDMEN: [i32; 3] = [
     21104, // Delu Lizardman Supplier
@@ -82,46 +80,33 @@ impl QuestScript for PlainsOfDion {
             .get(ctx.npc_id)
             .map(|t| t.clan_help_range)
             .unwrap_or(0);
-        let Some(origin) = ctx
-            .world
-            .objects
-            .get_component::<Position>(&ctx.npc)
-            .copied()
-        else {
+        let Some(origin) = maybe_position(ctx.world, ctx.npc) else {
             return;
         };
-        // `forEachVisibleObjectInRange(npc, Monster, clanHelpRange)`: every
-        // idle, living Delu in range and line of sight joins in.
-        let self_oid = ctx.npc;
-        let mut helpers: Vec<i32> = Vec::new();
-        ctx.world
-            .objects
-            .for_each_mut::<(&crate::model::npc::Npc, &Position, &Vitals)>(|(n, p, v)| {
-                if n.object_id != self_oid
-                    && DELU_LIZARDMEN.contains(&n.npc_id)
-                    && !v.dead
-                    && origin.distance_2d(p) <= help_range as f64
-                {
-                    helpers.push(n.object_id);
-                }
-            });
+        // `forEachVisibleObjectInRange(npc, Monster, clanHelpRange)` (3D, its
+        // instance): every Delu there not mid-swing (`isAttackingNow`), alive
+        // and in line of sight joins in.
+        let now = ctx.world.tick;
+        let helpers: Vec<i32> = ctx
+            .visible_npcs(ctx.npc, Some(help_range))
+            .into_iter()
+            .filter(|&n| {
+                crate::game_loop::npc::npc_id_of(ctx.world, n)
+                    .is_some_and(|id| DELU_LIZARDMEN.contains(&id))
+                    && !ctx.is_oid_dead(n)
+                    && !ctx
+                        .world
+                        .objects
+                        .get_component::<AttackState>(&n)
+                        .is_some_and(|a| a.attack_end_tick > now)
+            })
+            .collect();
         for helper in helpers {
-            let idle = ctx
-                .world
-                .objects
-                .get_component::<AggroList>(&helper)
-                .is_none_or(|a| a.0.is_empty());
-            if !idle {
-                continue;
-            }
-            let sees = {
-                let (hp, op) = (maybe_position(ctx.world, helper), origin);
-                hp.is_some_and(|hp| {
-                    ctx.world
-                        .geo
-                        .can_see_target(op.x, op.y, op.z, hp.x, hp.y, hp.z)
-                })
-            };
+            let sees = maybe_position(ctx.world, helper).is_some_and(|hp| {
+                ctx.world
+                    .geo
+                    .can_see_target(origin.x, origin.y, origin.z, hp.x, hp.y, hp.z)
+            });
             if !sees {
                 continue;
             }

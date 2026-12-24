@@ -2,9 +2,7 @@
 //! drop the Anteroom Key, Triol's Laypersons the Chapel Key, Triol's
 //! Priests the Key of Darkness — 10% each, honoring `AutoLoot`.
 
-use crate::game_loop::items::ground_items::lock_npc_drop;
 use crate::game_loop::quests::{QuestCtx, QuestScript};
-use crate::game_loop::space::position::pos_of;
 
 const ANTEROOM_KEY: i32 = 8273;
 const CHAPEL_KEY: i32 = 8274;
@@ -56,24 +54,8 @@ impl QuestScript for PaganKeys {
             ctx.give_items(key, 1);
             return;
         }
-        // Java `npc.dropItem(killer, key, 1)` — toss it on the corpse with
-        // the killer's 15 s pickup protection (the death-drop rules).
-        let Some((x, y, z)) = pos_of(ctx.world, ctx.npc) else {
-            return;
-        };
-        let npc_oid = ctx.npc;
-        let player = ctx.player;
-        let ground_oid = crate::game_loop::items::ground_items::spawn_ground_item(
-            ctx.world,
-            key,
-            1,
-            0,
-            x,
-            y,
-            z,
-            npc_oid,
-            crate::game_loop::items::ground_items::DropSource::Npc,
-        );
-        lock_npc_drop(ctx.world, ground_oid, npc_oid, player);
+        // Java `npc.dropItem(killer, key, 1)`: on the ground within 70 of
+        // the corpse, with the killer's pickup protection.
+        ctx.drop_item_from_npc(key, 1);
     }
 }

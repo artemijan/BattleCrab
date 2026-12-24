@@ -19,8 +19,9 @@
 //! despawned before the player leaves in every path that removes either.
 
 use crate::game_loop::combat::has_attack_stance;
-use crate::game_loop::npc::cast::cast_checked;
+use crate::game_loop::npc::cast::check_use_conditions;
 use crate::game_loop::quests::{QuestCtx, QuestScript};
+use crate::game_loop::servitor::{summon_cast_intention, summon_follows};
 use crate::game_loop::skills::abnormal::has_abnormal_type;
 use crate::game_loop::skills::skill_by_id;
 use crate::model::components::stats::Vitals;
@@ -112,9 +113,8 @@ pub(crate) fn handle_heal_tick(world: &mut World, pet_oid: i32) {
 /// tops up anyone under 80 %, Greater Heal Trick is held back for under 15 %.
 ///
 /// SKIP(census): Java saves and restores `getFollowStatus()` around the cast,
-/// because `AI_INTENTION_CAST` clears it. The port's ordered cast goes through
-/// `npc_cast` and never touches the follow flag, so there is nothing to
-/// restore.
+/// because `AI_INTENTION_CAST` clears it. The port's cast order never touches
+/// the follow flag, so there is nothing to restore.
 fn cast_heal(
     world: &mut World,
     pet_oid: i32,
@@ -144,9 +144,13 @@ fn cast_heal(
     let Some(skill) = crate::game_loop::skills::skill_by_id(world, skill_id, level) else {
         return;
     };
-    // `SkillCaster.checkUseConditions` + the cast itself, through the same
-    // path an ordered pet skill takes — so MP cost, mute and cooldowns apply.
-    crate::game_loop::npc::cast::cast_checked(world, pet_oid, owner_oid, &skill);
+    // `SkillCaster.checkUseConditions` (MP, mute, reuse, a cast running),
+    // then `setIntention(CAST)`: the pet walks up to an owner out of reach.
+    // The "Your pet uses" line only follows a cast that was let through.
+    if !crate::game_loop::npc::cast::check_use_conditions(world, pet_oid, &skill) {
+        return;
+    }
+    crate::game_loop::servitor::summon_cast_intention(world, pet_oid, owner_oid, &skill);
     crate::game_loop::helpers::send_sm_to_player(
         world,
         owner_oid,
@@ -224,14 +228,12 @@ impl QuestScript for ImprovedBabyPets {
             }
         } else if has_attack_stance(ctx.world, owner) {
             let (hp, mp) = (ctx.hp_fraction_of(owner), ctx.mp_fraction_of(owner));
-            if hp < 0.3 {
-                heal_owner(ctx, step.clamp(0, 3), 2);
-            } else if ctx.npc_param_int(pet, "heal_type", 0) == 1 {
-                if hp < 0.7 {
-                    heal_owner(ctx, step.clamp(0, 3), 1);
-                }
-            } else if mp < 0.6 {
-                heal_owner(ctx, step.clamp(0, 5), 1);
+            match ctx.npc_param_int(pet, "heal_type", 0) {
+                1 if hp < 0.3 => heal_owner(ctx, step.clamp(0, 3), 2),
+                1 if hp < 0.7 => heal_owner(ctx, step.clamp(0, 3), 1),
+                0 if hp < 0.3 => heal_owner(ctx, step.clamp(0, 3), 2),
+                0 if mp < 0.6 => heal_owner(ctx, step.clamp(0, 5), 1),
+                _ => {}
             }
         }
     }
@@ -265,7 +267,10 @@ fn heal_owner(ctx: &mut QuestCtx, step: i32, n: i32) {
 }
 
 /// The pet casts `name` on its owner, or on itself where `target` is 1, unless
-/// the owner has something of the kind already.
+/// the owner has something of the kind already. Java's order: the skill's use
+/// conditions; then, for a pet on Hold, the owner within cast range (a
+/// following pet walks up, `setIntention(CAST)`); then the owner's abnormal;
+/// then a target type of 0–2.
 fn pet_casts(ctx: &mut QuestCtx, name: &str, target: &str) -> bool {
     let (pet, owner) = (ctx.npc, ctx.player);
     let Some((id, level)) = spell(ctx, name) else {
@@ -274,18 +279,21 @@ fn pet_casts(ctx: &mut QuestCtx, name: &str, target: &str) -> bool {
     let Some(skill) = skill_by_id(ctx.world, id, level) else {
         return false;
     };
-    if has_abnormal_type(ctx.world, owner, &skill.abnormal_type)
-        || !ctx.in_range_of_npc(owner, skill.cast_range, true)
-    {
+    if !check_use_conditions(ctx.world, pet, &skill) {
+        return false;
+    }
+    if !summon_follows(ctx.world, pet) && !ctx.in_range_of_npc(owner, skill.cast_range, true) {
+        return false;
+    }
+    if has_abnormal_type(ctx.world, owner, &skill.abnormal_type) {
         return false;
     }
     let target = match ctx.npc_param_int(pet, target, 0) {
+        0 | 2 => owner,
         1 => pet,
-        _ => owner,
+        _ => return false,
     };
-    if !cast_checked(ctx.world, pet, target, &skill) {
-        return false;
-    }
+    summon_cast_intention(ctx.world, pet, target, &skill);
     crate::game_loop::helpers::send_sm_to_player(
         ctx.world,
         owner,
