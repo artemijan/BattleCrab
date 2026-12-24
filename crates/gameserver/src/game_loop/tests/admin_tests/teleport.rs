@@ -52,6 +52,9 @@ fn admin_recall_brings_player_to_gm() {
 fn admin_goto_char_menu_uses_the_named_character_not_the_target() {
     use model::components::space::Position;
     let (mut world, ..) = admin_world();
+    // Java's `teleToLocation(loc, true)` scatters the arrival; with the
+    // offset off the landing spot is exact.
+    world.cfg.character.offset_on_teleport_enabled = false;
     let mut gm_rx = ingame_player_access(&mut world, 1, 7305, 100);
     let mut other_rx = ingame_player_access(&mut world, 2, 7306, 0);
     drain(&mut gm_rx);
@@ -263,9 +266,10 @@ fn debug_panel_movement_toggle_draws_walk_line() {
     );
 }
 
-/// `AdminMenu.teleportToCharacter` reopens `charmanage.htm` on every path but
-/// the unresolved target, which returns straight out. The self-target case is
-/// the counterexample that stops the tail from being read as "on success only".
+/// `AdminMenu`'s `//goto_char_menu <name>` (`substring(21)`): a bare command
+/// does nothing at all, a name not online is
+/// `THAT_PLAYER_IS_NOT_CURRENTLY_ONLINE` with no page, and your own name is
+/// refused by message while `charmanage.htm` still re-opens.
 #[test]
 fn goto_char_reopens_the_page_except_on_an_unresolved_target() {
     use model::components::combat::TargetRef;
@@ -273,18 +277,28 @@ fn goto_char_reopens_the_page_except_on_an_unresolved_target() {
     let mut gm_rx = ingame_player_access(&mut world, 1, 7811, 100);
     drain(&mut gm_rx);
 
-    // Nothing targeted → INVALID_TARGET and no page.
+    // Bare: Java's `substring(21)` throws into an empty catch — even with a
+    // target selected, nothing happens.
+    world.objects.add_components(&7811, TargetRef(Some(7811)));
     on_packet(&mut world, 1, build_admin("goto_char_menu"));
     let pkts = drain(&mut gm_rx);
+    assert_eq!(count_system_messages(&pkts), 0, "no reply");
+    assert!(!has_admin_html(&pkts), "no char-manage page");
+
+    // A name nobody online carries → not online, and no page.
+    on_packet(&mut world, 1, build_admin("goto_char_menu Nobody"));
+    let pkts = drain(&mut gm_rx);
     assert!(
-        has_system_message(&pkts, server_packets::sm_ids::INVALID_TARGET),
-        "INVALID_TARGET"
+        has_system_message(
+            &pkts,
+            server_packets::sm_ids::THAT_PLAYER_IS_NOT_CURRENTLY_ONLINE
+        ),
+        "THAT_PLAYER_IS_NOT_CURRENTLY_ONLINE"
     );
     assert!(!has_admin_html(&pkts), "no char-manage page");
 
-    // Targeting yourself is refused by message, but the page still re-opens.
-    world.objects.add_components(&7811, TargetRef(Some(7811)));
-    on_packet(&mut world, 1, build_admin("goto_char_menu"));
+    // Your own name is refused by message, but the page still re-opens.
+    on_packet(&mut world, 1, build_admin("goto_char_menu P7811"));
     let pkts = drain(&mut gm_rx);
     assert!(
         has_system_message(

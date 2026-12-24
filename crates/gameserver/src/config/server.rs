@@ -221,7 +221,7 @@ fn split_ints(s: &str, sep: char) -> Vec<i32> {
 }
 
 /// Port of `Config.getServerTypeId` — comma-separated type names → bitmask.
-fn parse_server_type(types: &str) -> i32 {
+pub(crate) fn parse_server_type(types: &str) -> i32 {
     let mut server_type = 0;
     for c_type in types.split(',') {
         server_type |= match c_type.trim().to_lowercase().as_str() {

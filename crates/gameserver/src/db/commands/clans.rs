@@ -688,6 +688,20 @@ pub(super) async fn update_clan_new_leader(
     .await;
 }
 
+pub(super) async fn update_char_clan_create_expiry(
+    db: &DatabaseConnection,
+    char_id: i32,
+    expiry: i64,
+) {
+    set_char_col(
+        db,
+        char_id,
+        entity::characters::Column::ClanCreateExpiryTime,
+        expiry.into(),
+    )
+    .await;
+}
+
 pub(super) async fn update_char_clan_join_expiry(
     db: &DatabaseConnection,
     char_id: i32,

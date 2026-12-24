@@ -327,22 +327,24 @@ pub(crate) fn accept_petition(world: &mut World, gm: i32, id: i32) {
         );
         return;
     }
-    // Already under consultation (has a responder)?
-    let taken = world
+    // Java's order: `isPetitionInProcess(id)` (state IN_PROCESS) is "being
+    // processed"; then `acceptPetition` fails — "not under consultation" —
+    // for an unknown id or one that already has a responder.
+    let state = world
         .petitions
         .pending
         .get(&id)
-        .map(|p| p.state == PetitionState::InProcess || p.responder.is_some());
-    match taken {
-        None => {
-            send_sm(world, gm, sm_ids::NOT_UNDER_PETITION_CONSULTATION, &[]);
-            return;
-        }
-        Some(true) => {
+        .map(|p| (p.state == PetitionState::InProcess, p.responder.is_some()));
+    match state {
+        Some((true, _)) => {
             send_sm(world, gm, sm_ids::YOUR_PETITION_IS_BEING_PROCESSED, &[]);
             return;
         }
-        Some(false) => {}
+        None | Some((false, true)) => {
+            send_sm(world, gm, sm_ids::NOT_UNDER_PETITION_CONSULTATION, &[]);
+            return;
+        }
+        Some((false, false)) => {}
     }
 
     let gm_name = player_name_or_empty(world, gm);
@@ -602,7 +604,14 @@ pub(crate) fn force_petition(world: &mut World, gm: i32, target: i32, text: &str
     let pooled = world.alloc_object_id();
     let id = world
         .petitions
-        .submit(pooled, target, name, text.to_string(), ptype);
+        .submit(pooled, target, name.clone(), text.to_string(), ptype);
+    // `submitPetition` announces every petition to the GMs, forced or not.
+    broadcast_to_gms(
+        world,
+        target,
+        "Petition System",
+        &format!("{name} has submitted a new petition."),
+    );
     accept_petition(world, gm, id);
     true
 }

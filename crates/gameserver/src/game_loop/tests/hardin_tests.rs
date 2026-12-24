@@ -148,6 +148,10 @@ fn admin_setclass_on_the_base_class_forgets_the_original_class() {
         Some(SIGEL_PHOENIX_KNIGHT)
     );
 
+    // `//setclass` acts on the targeted player only.
+    world
+        .objects
+        .add_components(&PLAYER, TargetRef(Some(PLAYER)));
     crate::game_loop::admin::use_admin_command(
         &mut world,
         1,

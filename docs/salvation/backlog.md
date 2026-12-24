@@ -291,9 +291,8 @@ need an audit first. V items come first in each group.
 
 - [ ] **M** Snoop: NPC lines and announcements are not mirrored to snoopers (Java's CreatureSay.runImpl mirrors every line a receiver gets) — 2026-12-22-round2 §Status (Chat 1.12)
 - [ ] **M** Not compared: AdminClanHall — 2026-12-22-round2 §Clan halls, Not covered
-- [ ] **M** Not compared: AdminOlympiad and the hero admin commands (`//sethero`, `//givehero`, `//olympiad_game`) — 2026-12-23-round3 §Olympiad, Not reached
+- [ ] **M** Not compared: AdminOlympiad (`//olympiad_game`) — 2026-12-23-round3 §Olympiad, Not reached
 - [ ] **M** Fixed values set by CreatureStat skip validateValue in Java; the port's callers clamp after finalize (only admin commands set them) — round8-stats-formulas §Left as they are
-- [ ] **M** Not compared: //reload and CustomSkillsLoad for skills — round8-templates §Not reached
 - [ ] **M** EffectList.add: the GM canGiveDamage debuff refusal not ported — round9-skill-runtime §3.4
 - [ ] **M** NpcShiftClick GM window: stat-cell number formatting not compared cell by cell — round10-item-click-handlers §7
 - [ ] **M** UseItem GM branch runs `admin_use_item` without Java's obj.isItem() test — round11-inventory-packets §1.3

@@ -18,6 +18,7 @@ use tracing::warn;
 use crate::enums::AdminTeleportType;
 use crate::model::Player;
 use crate::model::inventory::PaperdollSlot;
+use crate::model::punishment::{PunishmentAffect, PunishmentType};
 use crate::network::server_packets::{self, sm_ids};
 use crate::session::ClientSession;
 use crate::world::World;
@@ -177,6 +178,8 @@ pub(crate) fn use_admin_command(world: &mut World, client_id: u32, full: &str, u
         send_to_client(
             world,
             client_id,
+            // Java reads "want execute"; the grammar fix is a recorded
+            // deliberate deviation (round 14).
             server_packets::confirm_dlg_text(&format!(
                 "Are you sure you want to execute command '{display}' ?"
             )),
@@ -303,6 +306,15 @@ pub(crate) fn handle_dlg_answer(
     let Some(command) = pending else { return };
     if answer.answer == 1 {
         use_admin_command(world, client_id, &command, false);
+    }
+}
+
+/// `AdminPetition`'s `Integer.parseInt(command.split(" ")[1])`, -1 when the
+/// id is missing or not a number.
+fn petition_id(full: &str) -> i32 {
+    match full.split(' ').nth(1).map(str::parse) {
+        Some(Ok(id)) => id,
+        _ => -1,
     }
 }
 
@@ -440,7 +452,7 @@ fn dispatch(world: &mut World, client_id: u32, object_id: i32, command: &str, fu
         // Give an item to every online player.
         "admin_give_item_to_all" => admin_give_item_to_all(world, client_id, &args),
         // Disconnect a player (named or targeted).
-        "admin_kick" => admin_kick(world, client_id, object_id, &args),
+        "admin_kick" => admin_kick(world, client_id, &args),
         // Add/remove exp/sp to the targeted player (Java requires a target).
         "admin_add_exp_sp" => admin_add_exp_sp(world, client_id, object_id, &args),
         "admin_remove_exp_sp" => admin_remove_exp_sp(world, client_id, object_id, &args),
@@ -449,51 +461,122 @@ fn dispatch(world: &mut World, client_id: u32, object_id: i32, command: &str, fu
         "admin_add_level" => admin_change_level(world, client_id, object_id, &args, false),
         "admin_set_level" => admin_change_level(world, client_id, object_id, &args, true),
         // Broadcast a message to all online GMs.
-        "admin_gmchat" => admin_gmchat(world, client_id, object_id, &args),
+        "admin_gmchat" => admin_gmchat(world, object_id, full, false),
         // Set a player's access level (persisted).
         "admin_changelvl" => admin_changelvl(world, client_id, object_id, &args),
         // Deactivate the caller's own GM access for this session.
         "admin_gm" => admin_gm(world, client_id, object_id),
         // Disconnect the targeted player.
         "admin_character_disconnect" => admin_character_disconnect(world, client_id, object_id),
-        // Jail / release a player (Java `AdminPunishment`, G31).
-        "admin_jail" => admin_jail(world, client_id, object_id, &args),
-        "admin_unjail" => admin_unjail(world, client_id, &args),
-        // Ban / chat-ban / party-ban (Java `AdminPunishment`, G31 slice 2).
-        "admin_ban_char" | "admin_ban" => admin_ban_char(world, client_id, object_id, &args),
-        "admin_unban_char" | "admin_unban" => admin_unban_char(world, client_id, &args),
-        "admin_ban_acc" => admin_ban_acc(world, client_id, object_id, &args),
-        "admin_unban_acc" => admin_unban_acc(world, client_id, &args),
-        "admin_ban_chat" | "admin_chatban" => admin_ban_chat(world, client_id, object_id, &args),
-        "admin_unban_chat" | "admin_chatunban" => admin_unban_chat(world, client_id, &args),
-        "admin_ban_party" | "admin_partyban" => admin_ban_party(world, client_id, object_id, &args),
-        "admin_unban_party" | "admin_partyunban" => admin_unban_party(world, client_id, &args),
+        // `AdminPunishment`'s shortcuts: `//ban_char`, `//jail`, … each re-issue
+        // `//punishment_add` / `//punishment_remove` with a fixed affect, type
+        // and reason (Java `onCommand(String.format(…))`).
+        "admin_ban_char" => admin_punish_shortcut(
+            world,
+            client_id,
+            object_id,
+            full,
+            PunishmentAffect::Character,
+            PunishmentType::Ban,
+            "Banned by admin",
+        ),
+        "admin_unban_char" => admin_unpunish_shortcut(
+            world,
+            client_id,
+            object_id,
+            full,
+            PunishmentAffect::Character,
+            PunishmentType::Ban,
+        ),
+        "admin_ban_acc" => admin_punish_shortcut(
+            world,
+            client_id,
+            object_id,
+            full,
+            PunishmentAffect::Account,
+            PunishmentType::Ban,
+            "Banned by admin",
+        ),
+        "admin_unban_acc" => admin_unpunish_shortcut(
+            world,
+            client_id,
+            object_id,
+            full,
+            PunishmentAffect::Account,
+            PunishmentType::Ban,
+        ),
+        "admin_ban_hwid" => admin_punish_shortcut(
+            world,
+            client_id,
+            object_id,
+            full,
+            PunishmentAffect::Hwid,
+            PunishmentType::Ban,
+            "Banned by admin",
+        ),
+        "admin_unban_hwid" => admin_unpunish_shortcut(
+            world,
+            client_id,
+            object_id,
+            full,
+            PunishmentAffect::Hwid,
+            PunishmentType::Ban,
+        ),
+        "admin_ban_chat" => admin_punish_shortcut(
+            world,
+            client_id,
+            object_id,
+            full,
+            PunishmentAffect::Character,
+            PunishmentType::ChatBan,
+            "Chat banned by admin",
+        ),
+        "admin_unban_chat" => admin_unpunish_shortcut(
+            world,
+            client_id,
+            object_id,
+            full,
+            PunishmentAffect::Character,
+            PunishmentType::ChatBan,
+        ),
+        "admin_jail" => admin_punish_shortcut(
+            world,
+            client_id,
+            object_id,
+            full,
+            PunishmentAffect::Character,
+            PunishmentType::Jail,
+            "Jailed by admin",
+        ),
+        "admin_unjail" => admin_unpunish_shortcut(
+            world,
+            client_id,
+            object_id,
+            full,
+            PunishmentAffect::Character,
+            PunishmentType::Jail,
+        ),
         // Petitions (Java `AdminPetition`, G31 slice 3).
         "admin_view_petitions" => super::moderation::petition::send_pending_list(world, object_id),
+        // Java parses `split(" ")[1]` once for all of them, -1 when absent.
         "admin_view_petition" => {
-            if let Some(id) = args.first().and_then(|a| a.parse().ok()) {
-                super::moderation::petition::view_petition(world, object_id, id);
-            }
+            super::moderation::petition::view_petition(world, object_id, petition_id(full));
         }
         "admin_accept_petition" => {
-            if let Some(id) = args.first().and_then(|a| a.parse().ok()) {
-                super::moderation::petition::accept_petition(world, object_id, id);
-            }
+            super::moderation::petition::accept_petition(world, object_id, petition_id(full));
         }
         "admin_reject_petition" => {
-            if let Some(id) = args.first().and_then(|a| a.parse().ok()) {
-                super::moderation::petition::reject_petition(world, object_id, id);
-            }
+            super::moderation::petition::reject_petition(world, object_id, petition_id(full));
         }
         "admin_reset_petitions" => super::moderation::petition::reset_petitions(world, object_id),
         // Login-ban relay + IP tools (Java `AdminEditChar`/login link, G31 slice 4).
         "admin_login_ban" => admin_login_ban(world, client_id, &args),
         "admin_login_unban" => admin_login_unban(world, client_id, &args),
-        "admin_find_ip" => admin_find_ip(world, client_id, &args),
-        "admin_find_dualbox" => admin_find_dualbox(world, client_id, &args, false),
+        "admin_find_ip" => admin_find_ip(world, client_id, full),
+        "admin_find_dualbox" => admin_find_dualbox(world, client_id, full, false),
         "admin_tracert" => admin_tracert(world, client_id, object_id, &args),
-        "admin_snoop" => admin_snoop(world, client_id, object_id, &args),
-        "admin_hwid" | "admin_hwinfo" => admin_hwid(world, client_id, object_id, &args),
+        "admin_snoop" => admin_snoop(world, client_id, object_id, full),
+        "admin_hwid" | "admin_hwinfo" => admin_hwid(world, client_id, object_id),
         // Repair a broken offline character (Java `AdminRepairChar`, G33).
         "admin_repair" | "admin_restore" => admin_repair_char(world, client_id, &args),
         // Broadcast a message to every online player.
@@ -546,7 +629,7 @@ fn dispatch(world: &mut World, client_id: u32, object_id: i32, command: &str, fu
         // Despawn the targeted NPC.
         "admin_delete" => admin_delete(world, client_id, object_id),
         // Target a player by name.
-        "admin_target" => admin_target(world, client_id, object_id, &args),
+        "admin_target" => admin_target(world, client_id, object_id, full),
         // Invulnerability / undying toggles (self or targeted player).
         "admin_invul" => toggle_flag(world, client_id, object_id, GmFlag::Invul),
         "admin_setinvul" => toggle_flag_on_target(world, client_id, object_id, GmFlag::Invul),
@@ -648,19 +731,17 @@ fn dispatch(world: &mut World, client_id: u32, object_id: i32, command: &str, fu
         "admin_stopbuff" => admin_stopbuff(world, client_id, object_id, &args),
         "admin_stopallbuffs" => admin_stopallbuffs(world, client_id, object_id),
         // EditChar field setters (target player or self).
-        "admin_setreputation" => {
-            set_int_field(world, client_id, object_id, IntField::Reputation, &args)
-        }
-        "admin_nokarma" => set_field_value(world, client_id, object_id, IntField::Reputation, 0),
-        "admin_setfame" => set_int_field(world, client_id, object_id, IntField::Fame, &args),
-        "admin_setpk" => set_int_field(world, client_id, object_id, IntField::Pk, &args),
-        "admin_setpvp" => set_int_field(world, client_id, object_id, IntField::Pvp, &args),
+        "admin_setreputation" => admin_setreputation(world, client_id, object_id, &args),
+        "admin_nokarma" => admin_nokarma(world, client_id, object_id),
+        "admin_setfame" => admin_set_counter(world, client_id, object_id, Counter::Fame, &args),
+        "admin_setpk" => admin_set_counter(world, client_id, object_id, Counter::Pk, &args),
+        "admin_setpvp" => admin_set_counter(world, client_id, object_id, Counter::Pvp, &args),
         // Fill the targeted pet's food bar.
         "admin_fullfood" => admin_fullfood(world, client_id, object_id),
-        "admin_settitle" => admin_set_title(world, client_id, object_id, &args),
-        "admin_setcolor" => admin_set_color(world, client_id, object_id, &args, false),
-        "admin_settcolor" => admin_set_color(world, client_id, object_id, &args, true),
-        "admin_setsex" => admin_set_sex(world, client_id, object_id),
+        "admin_settitle" => admin_set_title(world, client_id, object_id, full),
+        "admin_setcolor" => admin_set_color(world, client_id, object_id, full, false),
+        "admin_settcolor" => admin_set_color(world, client_id, object_id, full, true),
+        "admin_setsex" => admin_set_sex(world, object_id),
         "admin_set_hp" => set_vital(world, client_id, object_id, Vital::Hp, &args),
         "admin_set_mp" => set_vital(world, client_id, object_id, Vital::Mp, &args),
         "admin_set_cp" => set_vital(world, client_id, object_id, Vital::Cp, &args),
@@ -671,15 +752,14 @@ fn dispatch(world: &mut World, client_id: u32, object_id: i32, command: &str, fu
         // AdminEditChar breadth — info/search, rename, party, pvp-flag, clan penalty.
         "admin_current_player" => admin_character_info(world, client_id, object_id, &args, true),
         "admin_character_info" => admin_character_info(world, client_id, object_id, &args, false),
-        "admin_character_list" | "admin_show_characters" => {
-            admin_character_list(world, client_id, &args)
-        }
-        "admin_find_character" => admin_find_character(world, client_id, object_id, &args),
-        "admin_find_account" => admin_find_account(world, client_id, &args),
-        "admin_edit_character" => admin_edit_character(world, client_id, object_id),
-        "admin_changename" => admin_changename(world, client_id, object_id, &args),
+        "admin_character_list" => admin_character_list(world, client_id, 0),
+        "admin_show_characters" => admin_show_characters(world, client_id, full),
+        "admin_find_character" => admin_find_character(world, client_id, object_id, full),
+        "admin_find_account" => admin_find_account(world, client_id, full),
+        "admin_edit_character" => admin_edit_character(world, client_id, object_id, &args),
+        "admin_changename" => admin_changename(world, client_id, object_id, full),
         "admin_set_pvp_flag" => admin_set_pvp_flag(world, client_id, object_id),
-        "admin_partyinfo" => admin_partyinfo(world, client_id, object_id, &args),
+        "admin_partyinfo" => admin_partyinfo(world, client_id, object_id, full),
         "admin_remove_clan_penalty" => admin_remove_clan_penalty(world, client_id, &args),
         "admin_setparam" => admin_setparam(world, client_id, object_id, &args, true),
         "admin_unsetparam" => admin_setparam(world, client_id, object_id, &args, false),
@@ -692,15 +772,20 @@ fn dispatch(world: &mut World, client_id: u32, object_id: i32, command: &str, fu
         "admin_diet" => admin_diet(world, client_id, object_id, &args),
         "admin_worldchat" => admin_worldchat(world, client_id, object_id, &args),
         "admin_online" => admin_online(world, client_id),
-        "admin_targetsay" => admin_targetsay(world, client_id, object_id, &args),
-        "admin_msg" => admin_msg(world, client_id, &args),
-        "admin_html" | "admin_loadhtml" => admin_html(world, client_id, &args),
+        "admin_targetsay" => admin_targetsay(world, client_id, object_id, full),
+        "admin_msg" => admin_msg(world, client_id, full),
+        "admin_msgx" => admin_msgx(world, client_id, full),
+        "admin_html" => admin_html(world, client_id, &args),
+        "admin_loadhtml" => admin_loadhtml(world, client_id, &args),
         "admin_showdoors" => admin_showdoors(world, client_id, object_id),
         "admin_debug" => admin_debug(world, client_id, object_id, &args),
-        "admin_stats" => admin_stats(world, client_id),
         // `AdminAdmin`'s live-rates panel and its setter.
         "admin_config_server" => admin_config_server(world, client_id),
         "admin_setconfig" => admin_setconfig(world, client_id, &args),
+        // `AdminAdmin` lists these, but its `onCommand` has no branch for
+        // them (only `startsWith("admin_set")`-free tests): Java does nothing.
+        "admin_set" | "admin_set_mod" => {}
+        "admin_checkolympiad" => admin_checkolympiad(world, client_id),
         // `AdminTest`'s `//skill_test <id>` — play a skill's animation.
         "admin_skill_test" => admin_skill_test(world, client_id, object_id, &args),
         // `AdminLogin`'s Server Management Menu — the page the `//server_*`
@@ -712,10 +797,13 @@ fn dispatch(world: &mut World, client_id: u32, object_id: i32, command: &str, fu
         "admin_instancezone" => admin_instancezone(world, client_id, object_id, &args),
         "admin_instancezone_clear" => admin_instancezone_clear(world, client_id, object_id, &args),
         "admin_kick_non_gm" => admin_kick_non_gm(world, client_id),
-        "admin_gmchat_menu" => show_admin_html(world, client_id, "gm_menu.htm"),
-        // --- AdminMenu action buttons — delegate to the underlying handlers ---
-        "admin_char_manage" => admin_character_info(world, client_id, object_id, &args, false),
-        "admin_goto_char_menu" => admin_goto_char(world, client_id, object_id, &args),
+        "admin_gmchat_menu" => {
+            admin_gmchat(world, object_id, full, true);
+            show_admin_html(world, client_id, "gm_menu.htm");
+        }
+        // --- `AdminMenu`: the character-management panel and its buttons ---
+        "admin_char_manage" => admin_char_manage(world, client_id),
+        "admin_goto_char_menu" => admin_goto_char_menu(world, client_id, object_id, full),
         "admin_goto" => admin_goto(world, client_id, object_id, &args),
         "admin_help" => menu::show_admin_html(world, client_id, "help.htm"),
         "admin_commands" => menu::admin_commands(world, client_id, &args),
@@ -750,12 +838,14 @@ fn dispatch(world: &mut World, client_id: u32, object_id: i32, command: &str, fu
         "admin_cam" | "admin_camex" | "admin_cam3" => {
             admin_camera(world, client_id, object_id, command, &args)
         }
-        "admin_recall_char_menu" => admin_recall(world, client_id, object_id, &args),
-        "admin_recall_party_menu" => admin_recall_party(world, client_id, object_id, &args),
-        "admin_recall_clan_menu" => admin_recall_clan(world, client_id, object_id, &args),
-        "admin_kick_menu" => admin_kick(world, client_id, object_id, &args),
-        "admin_kill_menu" => admin_kill(world, client_id, object_id, &args, false),
-        "admin_teleport_character_to_menu" => show_admin_html(world, client_id, "teleports.htm"),
+        "admin_recall_char_menu" => admin_recall_char_menu(world, client_id, object_id, full),
+        "admin_recall_party_menu" => admin_recall_party_menu(world, client_id, object_id, full),
+        "admin_recall_clan_menu" => admin_recall_clan_menu(world, client_id, object_id, full),
+        "admin_kick_menu" => admin_kick_menu(world, client_id, &args),
+        "admin_kill_menu" => admin_kill_menu(world, client_id, object_id, full),
+        "admin_teleport_character_to_menu" => {
+            admin_teleport_character_to_menu(world, client_id, full)
+        }
 
         // --- AdminDoorControl / AdminZone / AdminShop / AdminClan (B6) ---
         "admin_open" => admin_door(world, client_id, object_id, true, false, &args),
@@ -970,24 +1060,28 @@ fn dispatch(world: &mut World, client_id: u32, object_id: i32, command: &str, fu
         "admin_summon_info" => admin_summon_info(world, client_id, object_id),
         "admin_summon_setlvl" => admin_summon_setlvl(world, client_id, object_id, &args),
         "admin_show_pet_inv" => admin_show_pet_inv(world, client_id, object_id, &args),
-        // Strict = plain dualbox grouping: Java narrows by IP+tracert pack,
-        // and no per-client tracert is recorded in this port.
-        "admin_strict_find_dualbox" => admin_find_dualbox(world, client_id, &args, true),
+        // Strict: Java narrows by IP + tracert pack; no per-client tracert is
+        // recorded in this port, so it groups by IP (round 18 Left).
+        "admin_strict_find_dualbox" => admin_find_dualbox(world, client_id, full, true),
         // `AdminPunishment` console + `AdminMenu` ban wrappers + `//force_peti`.
-        "admin_punishment" => admin_punishment(world, client_id, object_id, &args),
-        "admin_punishment_add" => admin_punishment_add(world, client_id, object_id, &args),
-        "admin_punishment_remove" => admin_punishment_remove(world, client_id, &args),
-        "admin_ban_menu" => admin_ban_menu(world, client_id, object_id, &args),
+        "admin_punishment" => admin_punishment(world, client_id, object_id, full),
+        "admin_punishment_add" => admin_punishment_add(world, client_id, object_id, full),
+        "admin_punishment_remove" => admin_punishment_remove(world, client_id, object_id, full),
+        "admin_ban_menu" => admin_ban_menu(world, client_id, full, false),
+        "admin_unban_menu" => admin_ban_menu(world, client_id, full, true),
         // Category-4 sweep: spawns / clans / panels.
         // Server control (`AdminShutdown` / `AdminLogin`).
-        "admin_server_shutdown" => admin_server_shutdown(world, client_id, &args, false),
-        "admin_server_restart" => admin_server_shutdown(world, client_id, &args, true),
-        "admin_server_abort" => admin_server_abort(world, client_id),
-        "admin_server_gm_only"
-        | "admin_server_all"
-        | "admin_server_max_player"
-        | "admin_server_list_age"
-        | "admin_server_list_type" => admin_server_status(world, client_id, command, &args),
+        "admin_server_shutdown" => admin_server_shutdown(world, client_id, object_id, full, false),
+        "admin_server_restart" => admin_server_shutdown(world, client_id, object_id, full, true),
+        "admin_server_abort" => admin_server_abort(world, object_id),
+        // Java tests `command.equals` for these two.
+        "admin_server_gm_only" | "admin_server_all" if args.is_empty() => {
+            admin_server_gm_only(world, client_id, command == "admin_server_gm_only")
+        }
+        "admin_server_gm_only" | "admin_server_all" => {}
+        "admin_server_max_player" => admin_server_max_player(world, client_id, &args),
+        "admin_server_list_type" => admin_server_list_type(world, client_id, &args),
+        "admin_server_list_age" => admin_server_list_age(world, client_id, &args),
         // Olympiad manual controls (`AdminAdmin`).
         "admin_endolympiad" => {
             super::olympiad::handle_olympiad_end(world);
@@ -995,7 +1089,8 @@ fn dispatch(world: &mut World, client_id: u32, object_id: i32, command: &str, fu
         }
         "admin_saveolymp" => {
             super::olympiad::save_all(world);
-            send_message(world, client_id, "Olympiad system saved.");
+            // Java's lower-case "olympiad".
+            send_message(world, client_id, "olympiad system saved.");
         }
         // Java `settruehero` is NOT a synonym for `sethero`: it toggles
         // `Player._trueHero`, a separate flag with its own `100 : 0` byte in
@@ -1012,10 +1107,10 @@ fn dispatch(world: &mut World, client_id: u32, object_id: i32, command: &str, fu
         "admin_setcharquest" => admin_setcharquest(world, client_id, &args),
         // Tail polish: tradeoff / cond overrides / quest info / clan halls /
         // reload / gm-buff switch.
-        "admin_tradeoff" => admin_tradeoff(world, client_id, object_id, &args),
+        "admin_tradeoff" => admin_tradeoff(world, client_id, object_id, full),
         "admin_quest_info" => admin_quest_info(world, client_id, &args),
         "admin_clanhall" => admin_clanhall(world, client_id, object_id, &args),
-        "admin_reload" => admin_reload(world, client_id, &args),
+        "admin_reload" => admin_reload(world, client_id, object_id, &args),
         "admin_switch_gm_buffs" => admin_switch_gm_buffs(world, client_id),
 
         "admin_spawnnight" => admin_spawn_phase(world, client_id, true),
@@ -1029,10 +1124,17 @@ fn dispatch(world: &mut World, client_id: u32, object_id: i32, command: &str, fu
         "admin_bbs" => admin_bbs(world, client_id, object_id),
         "admin_viewblockedeffects" => admin_viewblockedeffects(world, client_id, object_id),
 
-        "admin_unban_menu" => admin_unban_menu(world, client_id, &args),
+        // J, fixed: Java's `command.substring(15)` keeps the "i " of
+        // "admin_force_peti " in the text, and a bare command submits "i".
+        // The text is what follows the command; no text is the usage line.
         "admin_force_peti" => {
-            let text = args.join(" ");
+            let text = full.get(17..).unwrap_or("").to_string();
             match target::current_player(world, object_id) {
+                None => helpers::send_sm_bare_to_client(
+                    world,
+                    client_id,
+                    sm_ids::THAT_IS_AN_INCORRECT_TARGET,
+                ),
                 _ if text.is_empty() => send_message(world, client_id, "Usage: //force_peti text"),
                 Some(target) => {
                     if !super::moderation::petition::force_petition(world, object_id, target, &text)
@@ -1040,11 +1142,6 @@ fn dispatch(world: &mut World, client_id: u32, object_id: i32, command: &str, fu
                         send_message(world, client_id, "That player already has a petition.");
                     }
                 }
-                None => helpers::send_sm_bare_to_client(
-                    world,
-                    client_id,
-                    sm_ids::THAT_IS_AN_INCORRECT_TARGET,
-                ),
             }
         }
 

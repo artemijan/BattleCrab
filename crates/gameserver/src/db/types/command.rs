@@ -651,6 +651,12 @@ pub enum DbCommand {
         char_id: i32,
         expiry: i64,
     },
+    /// `characters.clan_create_expiry_time` alone (`//remove_clan_penalty
+    /// create` on an offline character).
+    UpdateCharClanCreateExpiry {
+        char_id: i32,
+        expiry: i64,
+    },
     /// `Clan.setRankPrivs` — upsert one `clan_privs` row (party is always 0).
     SaveClanRankPrivs {
         clan_id: i32,

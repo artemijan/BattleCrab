@@ -226,8 +226,9 @@ fn end_effect(world: &mut World, task: &Punishment) {
 // layer and the login re-apply.
 // ---------------------------------------------------------------------------
 
-/// `//jail <name> [minutes]` for an online character (CHARACTER/JAIL).
-/// `minutes == 0` jails forever.
+/// CHARACTER/JAIL for an online character, `minutes == 0` forever. The admin
+/// commands go through `start_punishment`; tests keep this shorthand.
+#[cfg(test)]
 pub(crate) fn jail_character(
     world: &mut World,
     char_id: i32,
@@ -246,7 +247,8 @@ pub(crate) fn jail_character(
     )
 }
 
-/// `//unjail <name>` — drop a character's jail.
+/// Drop a character's jail (test shorthand, like [`jail_character`]).
+#[cfg(test)]
 pub(crate) fn unjail_character(world: &mut World, char_id: i32) -> bool {
     stop_punishment(
         world,

@@ -1,15 +1,12 @@
-//! `AdminEditChar` breadth — the character info/search, rename, party info,
-//! pvp-flag and clan-penalty subcommands whose backing state exists in the
-//! port. The info/search commands (`//character_info`, `//character_list`/
-//! `//show_characters`, `//find_character`, `//edit_character`) render the same
-//! HTML windows as Java (`charinfo`/`charlist`/`charfind`/`charedit.htm`), with
-//! stats not yet computed in the port defaulted. `//fullfood` is wired as a
-//! pet-blocked stub (see [`admin_fullfood`]); the other pet/summon subcommands
-//! (`//summon_info`, `//show_pet_inv`, `//summon_setlvl`, `//unsummon`),
-//! `//setparam`/`//unsetparam` (no fixed-stat API) and `//setnoble`/`//rec`
-//! (fields not modelled) stay on the not-implemented path. The IP/dualbox tools
-//! (`//find_ip`, `//find_dualbox`, `//tracert`) live in [`super::moderation`]
-//! since G31.
+//! `AdminEditChar` — the character info/search windows, rename, party info,
+//! pvp flag, clan penalty, fixed stats and the pet/summon subcommands. The
+//! IP/dualbox tools (`//find_ip`, `//find_dualbox`, `//tracert`) live in
+//! [`super::moderation`]; the field setters (`//setreputation`, `//setpk`,
+//! `//setclass`, `//settitle`, …) in [`super::character`].
+//!
+//! Round 18 compared each command against Java: parsing (`command.substring`
+//! where Java uses it, so names keep their spaces), the target gates and the
+//! replies are Java's.
 
 use crate::game_loop::admin::find_online_player;
 use crate::game_loop::helpers::{send_message, send_sm_bare_to_client};
@@ -23,10 +20,14 @@ use crate::game_loop::combat::target;
 use crate::network::server_packets::sm_ids;
 use crate::world::World;
 
-/// Object ids of every in-game player (Java `World.getPlayers()`), name-sorted
-/// for stable listing.
-fn online_players(world: &World) -> Vec<i32> {
-    let mut ids: Vec<i32> = world.in_game_player_oids().collect();
+/// Java `World.getPlayers()`: every player object, offline shops included,
+/// name-sorted for a stable listing. (Java sorts by `getUptime`; the port
+/// keeps no login stamp, so the order is by name.)
+pub(super) fn online_players(world: &World) -> Vec<i32> {
+    let mut ids: Vec<i32> = world
+        .in_game_player_oids()
+        .chain(world.offline_traders.keys().copied())
+        .collect();
     ids.sort_by_key(|oid| {
         world
             .objects
@@ -34,7 +35,18 @@ fn online_players(world: &World) -> Vec<i32> {
             .map(|p| p.name.clone())
             .unwrap_or_default()
     });
+    ids.dedup();
     ids
+}
+
+/// `ClassListData.getClass(id).getClassName()`, the id itself if the table
+/// lacks it.
+fn class_name(world: &World, class_id: i32) -> String {
+    world
+        .data
+        .class_list
+        .class_name(class_id)
+        .map_or_else(|| class_id.to_string(), str::to_string)
 }
 
 /// HP/MP and CP for an admin read-out, zeroed when the object carries neither
@@ -66,7 +78,6 @@ fn panel_vitals(
     (vit, cp)
 }
 
-/// `//current_player` / `//character_info [name]` — dump a player's key fields.
 /// `AdminEditChar`'s `//fullfood` — fill the targeted **pet**'s food bar.
 ///
 /// Java's gate is `target.isPet()`, which is narrower than "an owned summon": a
@@ -110,6 +121,14 @@ pub(super) fn admin_fullfood(world: &mut World, client_id: u32, gm_object_id: i3
     }
 }
 
+/// `//current_player` (the GM himself) and `//character_info [name]`.
+///
+/// Java `showCharacterInfo`: a name (`split(" ")[1]`) or `//current_player`
+/// names the player explicitly and also runs `activeChar.setTarget(player)`,
+/// so the buttons of `charinfo.htm` act on him; a bare `//character_info`
+/// describes the selected player and leaves the target alone, or answers
+/// `INVALID_TARGET`. A name that is not online falls back to the GM's player
+/// target (`showCharacterInfo(activeChar, null)`) and is silent without one.
 pub(super) fn admin_character_info(
     world: &mut World,
     client_id: u32,
@@ -117,22 +136,15 @@ pub(super) fn admin_character_info(
     args: &[&str],
     self_only: bool,
 ) {
-    // Java `showCharacterInfo` reaches the player one of three ways, and the two
-    // that name him explicitly (`//current_player`, or a name coming from the
-    // char list / find-results links) also run `activeChar.setTarget(player)` —
-    // the `else` branch of `showCharacterInfo`. Every button on `charinfo.htm`
-    // (`Lv/Exp/Sp`, enchant, karma, …) then acts on that target, so the GM's
-    // pick from the list has to carry over. The third way — a bare
-    // `//character_info` describing the already-selected target — leaves it be.
     let (target, retarget) = if self_only {
         (object_id, true)
     } else if let Some(name) = args.first() {
         match find_online_player(world, name) {
             Some(t) => (t, true),
-            None => {
-                send_sm_bare_to_client(world, client_id, sm_ids::INVALID_TARGET);
-                return;
-            }
+            None => match target::current_player(world, object_id) {
+                Some(t) => (t, false),
+                None => return,
+            },
         }
     } else {
         match target::current_player(world, object_id) {
@@ -146,8 +158,51 @@ pub(super) fn admin_character_info(
     if retarget {
         crate::game_loop::combat::target::set_target(world, client_id, object_id, Some(target));
     }
+    gather_character_info(world, client_id, target, "charinfo.htm");
+}
+
+/// Java `gatherCharacterInfo(activeChar, player, filename)` — fills
+/// `charinfo.htm` or `charedit.htm` (each uses the tokens it has).
+fn gather_character_info(world: &mut World, client_id: u32, target: i32, file: &str) {
     let Some(p) = world.objects.get_component::<Player>(&target).cloned() else {
         return;
+    };
+    // The IP/HWID come off the target's `GameClient`, "N/A"/"Unknown" when
+    // there is none, and the GM is told which case it was. An offline trader
+    // is the port's detached client — its session is gone but the `Player`
+    // stays.
+    let (ip, hwid, protocol) = match helpers::client_for_player(world, target) {
+        Some(cid) => (
+            world
+                .clients
+                .get(&cid)
+                .map(|cs| cs.addr().ip().to_string())
+                .unwrap_or_else(|| "N/A".into()),
+            world
+                .hwids
+                .get(&cid)
+                .map(|h| h.mac_address.clone())
+                .unwrap_or_else(|| "Unknown".into()),
+            world
+                .protocol_versions
+                .get(&cid)
+                .copied()
+                .unwrap_or(0)
+                .to_string(),
+        ),
+        None => {
+            let detached = super::super::commerce::offline_trade::is_offline_trader(world, target);
+            send_message(
+                world,
+                client_id,
+                if detached {
+                    "Client is detached."
+                } else {
+                    "Client is null."
+                },
+            );
+            ("N/A".to_string(), "Unknown".to_string(), "NULL".to_string())
+        }
     };
     let pos = maybe_position(world, target).unwrap_or(components::space::Position {
         x: 0,
@@ -171,92 +226,105 @@ pub(super) fn admin_character_info(
         .get_component::<components::combat::PvpState>(&target)
         .map(|s| s.flag)
         .unwrap_or(0);
-    let clan = if p.clan_id == 0 {
-        "None".to_string()
+    // `"<a action=\"bypass -h admin_clan_info " + objectId + "\">" + name +
+    // "</a>"`, or Java's `String.valueOf(null)`.
+    let clan = world
+        .clans
+        .get(&p.clan_id)
+        .filter(|_| p.clan_id != 0)
+        .map_or_else(
+            || "null".to_string(),
+            |c| {
+                format!(
+                    "<a action=\"bypass -h admin_clan_info {target}\">{}</a>",
+                    c.name
+                )
+            },
+        );
+    let (load, max_load) = (
+        world
+            .objects
+            .get_component::<crate::model::inventory::Inventory>(&target)
+            .map_or(0, |inv| {
+                crate::game_loop::stats::weight::total_load(inv, &world.data)
+            }),
+        crate::game_loop::stats::weight::max_load(world, target),
+    );
+    let percent = if max_load > 0 {
+        format!("{:.2}", load as f32 / max_load as f32 * 100.0)
     } else {
-        p.clan_id.to_string()
+        "0.00".to_string()
     };
-    // Java `gatherCharacterInfo` reads the IP/HWID off the target's `GameClient`
-    // and falls back to "N/A"/"Unknown" when there is none (client null or
-    // detached), telling the GM which case it was. An offline trader is the
-    // port's detached client — its session is gone but the `Player` stays.
-    let (ip, hwid, protocol) = match helpers::client_for_player(world, target) {
-        Some(cid) => (
-            world
-                .clients
-                .get(&cid)
-                .map(|cs| cs.addr().ip().to_string())
-                .unwrap_or_else(|| "N/A".into()),
-            world
-                .hwids
-                .get(&cid)
-                .map(|h| h.mac_address.clone())
-                .unwrap_or_else(|| "Unknown".into()),
-            // Java `client.getProtocolVersion()`. Reported by the handshake and
-            // kept for the connection's lifetime; `0` means the client has not
-            // announced one yet, which is also `GameClient`'s initial value.
-            world
-                .protocol_versions
-                .get(&cid)
-                .copied()
-                .unwrap_or(0)
-                .to_string(),
-        ),
-        None => {
-            let detached = super::super::commerce::offline_trade::is_offline_trader(world, target);
-            send_message(
-                world,
-                client_id,
-                if detached {
-                    "Client is detached."
-                } else {
-                    "Client is null."
-                },
-            );
-            ("N/A".to_string(), "Unknown".to_string(), "0".to_string())
-        }
+    let al = world.data.admin.access_level(p.access_level);
+    let access = format!("{} ({})", al.level, al.name);
+    let instance_id = helpers::instance_of(world, target);
+    let inst = if instance_id > 0 {
+        let name = world
+            .instances
+            .get(instance_id)
+            .and_then(|i| world.data.instance_templates.get(i.template_id))
+            .and_then(|t| t.name.clone())
+            .unwrap_or_else(|| "UnknownInstance".to_string());
+        format!(
+            " {name}</td><td><button value=\"Go\" action=\"bypass -h admin_instanceteleport {instance_id}\"width=60 height=20 back=\"L2UI_CT1.Button_DF_Down\" fore=\"L2UI_CT1.Button_DF\">"
+        )
+    } else {
+        "NONE".to_string()
     };
-    // Fill `charinfo.htm`. Stats not computed in the port yet (regen/load/
-    // ai/instance) default to `0`/`N/A`; class is the numeric id (no client-code
-    // table ported).
+    let noblesse = if p.is_exalted {
+        "Exalted"
+    } else if p.is_noble {
+        "Noble"
+    } else {
+        "No"
+    };
     let r: Vec<(&str, String)> = vec![
         ("name", p.name.clone()),
-        ("account", p.account.clone()),
-        ("ip", ip),
-        ("hwid", hwid),
-        ("protocol", protocol),
         ("level", p.level.to_string()),
-        ("class", p.class_id.to_string()),
-        ("baseclass", p.base_class_id.to_string()),
+        ("clan", clan),
         ("xp", p.exp.to_string()),
         ("sp", p.sp.to_string()),
-        ("reputation", p.reputation.to_string()),
-        ("pvpflag", pvp_flag.to_string()),
-        ("pvpkills", p.pvp_kills.to_string()),
-        ("pkkills", p.pk_kills.to_string()),
-        ("clan", clan),
-        ("noblesse", "false".into()),
+        ("class", class_name(world, p.class_id)),
+        ("ordinal", p.class_id.to_string()),
+        ("baseclass", class_name(world, p.base_class_id)),
+        ("x", pos.x.to_string()),
+        ("y", pos.y.to_string()),
+        ("z", pos.z.to_string()),
+        ("heading", pos.heading.to_string()),
         ("currenthp", (vit.cur_hp as i64).to_string()),
         ("maxhp", vit.max_hp.to_string()),
+        ("reputation", p.reputation.to_string()),
         ("currentmp", (vit.cur_mp as i64).to_string()),
         ("maxmp", vit.max_mp.to_string()),
+        ("pvpflag", pvp_flag.to_string()),
         ("currentcp", (cp.cur_cp as i64).to_string()),
         ("maxcp", cp.max_cp.to_string()),
+        ("pvpkills", p.pvp_kills.to_string()),
+        ("pkkills", p.pk_kills.to_string()),
+        ("currentload", load.to_string()),
+        ("maxload", max_load.to_string()),
+        ("percent", percent),
         ("patk", (cs.p_atk as i64).to_string()),
-        ("pdef", (cs.p_def as i64).to_string()),
         ("matk", (cs.m_atk as i64).to_string()),
+        ("pdef", (cs.p_def as i64).to_string()),
         ("mdef", (cs.m_def as i64).to_string()),
-        ("patkspd", cs.p_atk_spd.to_string()),
-        ("matkspd", cs.m_atk_spd.to_string()),
-        ("critical", (cs.crit_hit as i64).to_string()),
         ("accuracy", cs.accuracy.to_string()),
         ("evasion", cs.evasion.to_string()),
+        ("critical", (cs.crit_hit as i64).to_string()),
         ("runspeed", (spd as i64).to_string()),
-        ("hpregen", "0".into()),
-        ("mpregen", "0".into()),
-        ("cpregen", "0".into()),
-        ("currentload", "0".into()),
-        ("maxload", "0".into()),
+        ("patkspd", cs.p_atk_spd.to_string()),
+        ("matkspd", cs.m_atk_spd.to_string()),
+        (
+            "hpregen",
+            crate::game_loop::stats::regen::hp_regen_rate(world, target).to_string(),
+        ),
+        ("mpregen", "N/A".into()),
+        ("cpregen", "N/A".into()),
+        ("access", access),
+        ("account", p.account.clone()),
+        ("ip", ip),
+        ("protocol", protocol),
+        ("hwid", hwid),
         ("ai", "N/A".into()),
         (
             "autoplay",
@@ -268,56 +336,70 @@ pub(super) fn admin_character_info(
                 "<br1>AutoPlay: Disabled".into()
             },
         ),
-        ("inst", "0".into()),
-        ("x", pos.x.to_string()),
-        ("y", pos.y.to_string()),
-        ("z", pos.z.to_string()),
-        ("heading", pos.heading.to_string()),
+        ("inst", inst),
+        ("noblesse", noblesse.to_string()),
     ];
-    super::menu::show_admin_html_replace(world, client_id, "charinfo.htm", &r);
+    super::menu::show_admin_html_replace(world, client_id, file, &r);
 }
 
-/// One `charlist`/`charfind` table row (Java `listCharacters`/`findCharacter`
-/// body): a name link to `admin_character_info`, class id and level.
-fn char_row(name: &str, class_id: i32, level: i32) -> String {
+/// One `charlist`/`charfind`/`ipfind` table row: a name link to
+/// `admin_character_info` (greyed for an offline shop), class name, level.
+pub(super) fn char_row(world: &World, p: &Player) -> String {
+    let shown = if super::super::commerce::offline_trade::is_offline_trader(world, p.object_id) {
+        format!("<font color=\"808080\">{}</font>", p.name)
+    } else {
+        p.name.clone()
+    };
     format!(
-        "<tr><td width=80><a action=\"bypass -h admin_character_info {name}\">{name}</a></td>\
-         <td width=110>{class_id}</td><td width=40>{level}</td></tr>"
+        "<tr><td width=80><a action=\"bypass -h admin_character_info {}\">{shown}</a></td><td width=110>{}</td><td width=40>{}</td></tr>",
+        p.name,
+        class_name(world, p.class_id),
+        p.level
     )
 }
 
-/// `//character_list` / `//show_characters <page>` — the paginated online roster
-/// as `charlist.htm` (Java `listCharacters`, 20 per page).
-pub(super) fn admin_character_list(world: &mut World, client_id: u32, args: &[&str]) {
+/// `//character_list` and `//show_characters <page>` (`substring(22)`, a
+/// `page=` prefix stripped): the paginated roster on `charlist.htm`, 20 a
+/// page (Java `listCharacters`). `//show_characters` without a page is the
+/// usage line; a page that is not a number is Java's uncaught
+/// `NumberFormatException` — nothing.
+pub(super) fn admin_show_characters(world: &mut World, client_id: u32, full: &str) {
+    let Some(val) = full.get(22..) else {
+        send_message(world, client_id, "Usage: //show_characters <page_number>");
+        return;
+    };
+    let Ok(page) = val.replace("page=", "").parse::<i32>() else {
+        return;
+    };
+    admin_character_list(world, client_id, page);
+}
+
+/// Java `listCharacters(activeChar, page)`, through `PageBuilder`: a page past
+/// the end shows the last one, and the pager only appears past one page.
+pub(super) fn admin_character_list(world: &mut World, client_id: u32, page: i32) {
     const PER_PAGE: usize = 20;
-    let page = helpers::nth_arg::<usize>(args, 0).unwrap_or(0);
     let ids = online_players(world);
-    let pages = ids.len().div_ceil(PER_PAGE).max(1);
-    let page = page.min(pages.saturating_sub(1));
+    let pages = ids.len().div_ceil(PER_PAGE) as i32;
+    let page = page.clamp(0, (pages - 1).max(0)) as usize;
     let players: String = ids
         .iter()
         .skip(page * PER_PAGE)
         .take(PER_PAGE)
         .filter_map(|oid| world.objects.get_component::<Player>(oid))
-        .map(|p| char_row(&p.name, p.class_id, p.level))
+        .map(|p| char_row(world, p))
         .collect();
-    // Pager (Java `PageBuilder`): a link per page when there's more than one.
-    let pager = if pages > 1 {
-        (0..pages)
-            .map(|i| {
-                format!(
-                    "<td><a action=\"bypass -h admin_show_characters {i}\">{}</a></td>",
-                    i + 1
-                )
-            })
-            .collect::<String>()
+    let pages_block = if pages > 1 {
+        format!(
+            "<table width=280 cellspacing=0><tr>{}</tr></table>",
+            super::spawn::next_prev_pager(
+                "bypass -h admin_show_characters",
+                page as i32,
+                pages,
+                " page="
+            )
+        )
     } else {
         String::new()
-    };
-    let pages_block = if pager.is_empty() {
-        String::new()
-    } else {
-        format!("<table width=280 cellspacing=0><tr>{pager}</tr></table>")
     };
     super::menu::show_admin_html_replace(
         world,
@@ -327,61 +409,66 @@ pub(super) fn admin_character_list(world: &mut World, client_id: u32, args: &[&s
     );
 }
 
-/// `//find_character <name>` — case-insensitive substring match rendered as
-/// `charfind.htm` (Java `findCharacter`, capped at 20 rows).
+/// `//find_character <name>` (`substring(21)`) — case-insensitive substring
+/// match on `charfind.htm`, at most 21 rows (Java `findCharacter`).
 ///
 /// The main menu's "Find" button is `admin_find_character $qbox`, so an empty
 /// quick box arrives with no argument and [`super::quick_box_player_name`]
 /// stands the targeted player in for the missing name. With nothing targeted
 /// this keeps Java's usage line + full character list.
-pub(super) fn admin_find_character(
-    world: &mut World,
-    client_id: u32,
-    object_id: i32,
-    args: &[&str],
-) {
-    let Some(needle) = super::quick_box_player_name(world, object_id, args) else {
-        // Java: empty name → usage sysmsg, then the full character list.
+pub(super) fn admin_find_character(world: &mut World, client_id: u32, object_id: i32, full: &str) {
+    let typed: Vec<&str> = full.get(21..).map_or(Vec::new(), |s| vec![s]);
+    let Some(needle) = super::quick_box_player_name(world, object_id, &typed) else {
         send_message(world, client_id, "Usage: //find_character <character_name>");
-        admin_character_list(world, client_id, &[]);
+        admin_character_list(world, client_id, 0);
         return;
     };
-    let ids = online_players(world);
     let mut rows = String::new();
     let mut found = 0;
-    for p in ids
-        .iter()
-        .filter_map(|oid| world.objects.get_component::<Player>(oid))
-    {
+    for oid in online_players(world) {
+        let Some(p) = world.objects.get_component::<Player>(&oid) else {
+            continue;
+        };
         if p.name.to_lowercase().contains(&needle) {
-            rows.push_str(&char_row(&p.name, p.class_id, p.level));
+            rows.push_str(&char_row(world, p));
             found += 1;
-            if found > 20 {
-                break;
-            }
+        }
+        if found > 20 {
+            break;
         }
     }
+    let (number, end) = match found {
+        0 => ("0".to_string(), "s. Please try again."),
+        n if n > 20 => (
+            " more than 20".to_string(),
+            "s.<br>Please refine your search to see all of the results.",
+        ),
+        1 => ("1".to_string(), "."),
+        n => (n.to_string(), "s."),
+    };
     super::menu::show_admin_html_replace(
         world,
         client_id,
         "charfind.htm",
         &[
             ("results", rows),
-            ("number", found.to_string()),
-            ("end", String::new()),
+            ("number", number),
+            ("end", end.to_string()),
         ],
     );
 }
 
-/// `//find_account <name>` — list every online character on the named player's
-/// account (Java also lists offline chars from the DB; online-only here).
-pub(super) fn admin_find_account(world: &mut World, client_id: u32, args: &[&str]) {
-    let Some(name) = args.first() else {
+/// `//find_account <name>` (`substring(19)`) — the named online player's
+/// account and every character on it (`getAccountChars`, offline ones
+/// included) on `accountinfo.htm`. An unknown name is Java's caught
+/// exception: the usage line and the character list.
+pub(super) fn admin_find_account(world: &mut World, client_id: u32, full: &str) {
+    let Some((name, target)) = full
+        .get(19..)
+        .and_then(|name| find_online_player(world, name).map(|t| (name, t)))
+    else {
         send_message(world, client_id, "Usage: //find_account <player_name>");
-        return;
-    };
-    let Some(target) = find_online_player(world, name) else {
-        send_sm_bare_to_client(world, client_id, sm_ids::INVALID_TARGET);
+        admin_character_list(world, client_id, 0);
         return;
     };
     let Some(account) = world
@@ -391,68 +478,65 @@ pub(super) fn admin_find_account(world: &mut World, client_id: u32, args: &[&str
     else {
         return;
     };
-    send_message(
+    // `Player.getAccountChars()`: the account's other characters, as the
+    // session read them at login.
+    let mut chars: Vec<(i32, String)> = helpers::client_for_player(world, target)
+        .and_then(|cid| match world.clients.get(&cid) {
+            Some(crate::session::ClientSession::InGame(s)) => Some(s.account_chars().to_vec()),
+            _ => None,
+        })
+        .unwrap_or_default();
+    chars.sort();
+    let characters = chars
+        .into_iter()
+        .map(|(_, n)| n)
+        .collect::<Vec<_>>()
+        .join("<br1>");
+    super::menu::show_admin_html_replace(
         world,
         client_id,
-        &format!("=== Account '{account}' (online) ==="),
+        "accountinfo.htm",
+        &[
+            ("account", account),
+            ("player", name.to_string()),
+            ("characters", characters),
+        ],
     );
-    for oid in online_players(world) {
-        if let Some(p) = world.objects.get_component::<Player>(&oid)
-            && p.account == account
-        {
-            send_message(world, client_id, &format!("  {} (Lv {})", p.name, p.level));
-        }
+}
+
+/// `//edit_character [name]` — `charedit.htm` for the named online player or
+/// the targeted one (Java `editCharacter`); a name not online is silent, no
+/// name and no player target is `INVALID_TARGET`.
+pub(super) fn admin_edit_character(
+    world: &mut World,
+    client_id: u32,
+    object_id: i32,
+    args: &[&str],
+) {
+    let target = match args.first() {
+        Some(name) => find_online_player(world, name),
+        None => match target::current_player(world, object_id) {
+            Some(t) => Some(t),
+            None => {
+                send_sm_bare_to_client(world, client_id, sm_ids::INVALID_TARGET);
+                return;
+            }
+        },
+    };
+    if let Some(target) = target {
+        gather_character_info(world, client_id, target, "charedit.htm");
     }
 }
 
-/// `//edit_character [name]` — Java opens the char-edit HTML panel; we route to
-/// the admin `charedit.htm` (falls back to the retail missing-text placeholder).
-/// `//edit_character` — the `charedit.htm` field-editor for the current target
-/// (Java `editCharacter`). Falls back to `INVALID_TARGET` with no player target.
-pub(super) fn admin_edit_character(world: &mut World, client_id: u32, object_id: i32) {
-    let Some(target) = target::current_player(world, object_id) else {
-        send_sm_bare_to_client(world, client_id, sm_ids::INVALID_TARGET);
-        return;
-    };
-    let Some(p) = world.objects.get_component::<Player>(&target).cloned() else {
-        return;
-    };
-    let (vit, cp) = panel_vitals(world, target);
-    let percent = if vit.max_hp > 0 {
-        (vit.cur_hp / vit.max_hp as f64 * 100.0) as i64
-    } else {
-        0
-    };
-    let r: Vec<(&str, String)> = vec![
-        ("name", p.name.clone()),
-        ("access", p.access_level.to_string()),
-        ("class", p.class_id.to_string()),
-        ("currenthp", (vit.cur_hp as i64).to_string()),
-        ("maxhp", vit.max_hp.to_string()),
-        ("currentmp", (vit.cur_mp as i64).to_string()),
-        ("maxmp", vit.max_mp.to_string()),
-        ("currentcp", (cp.cur_cp as i64).to_string()),
-        ("maxcp", cp.max_cp.to_string()),
-        ("currentload", "0".into()),
-        ("maxload", "0".into()),
-        ("percent", percent.to_string()),
-        ("reputation", p.reputation.to_string()),
-        ("pvpkills", p.pvp_kills.to_string()),
-        ("pkkills", p.pk_kills.to_string()),
-        ("noblesse", "false".into()),
-    ];
-    super::menu::show_admin_html_replace(world, client_id, "charedit.htm", &r);
-}
-
-/// `//changename <newname>` — rename the targeted player. Refused when any
-/// character, online or not, already has the name.
-pub(super) fn admin_changename(world: &mut World, client_id: u32, object_id: i32, args: &[&str]) {
-    let Some(new_name) = args.first().map(|s| s.to_string()) else {
+/// `//changename <newname>` (`substring(17)`, spaces kept) — rename the
+/// targeted player. No player target is silent; a taken name (online or
+/// not) is refused.
+pub(super) fn admin_changename(world: &mut World, client_id: u32, object_id: i32, full: &str) {
+    let Some(new_name) = full.get(17..).map(str::to_string) else {
         send_message(world, client_id, "Usage: //setname new_name_for_target");
         return;
     };
     let Some(target) = target::current_player(world, object_id) else {
-        send_sm_bare_to_client(world, client_id, sm_ids::INVALID_TARGET);
         return;
     };
     if crate::game_loop::character::rename::name_exists(world, &new_name) {
@@ -472,33 +556,35 @@ pub(super) fn admin_changename(world: &mut World, client_id: u32, object_id: i32
     super::visibility::update_region(world, target);
 }
 
-/// `//set_pvp_flag` — toggle the target playable's PvP flag (Java
-/// `updatePvPFlag(abs(flag - 1))`).
+/// `//set_pvp_flag` — toggle the target **playable**'s PvP flag (Java
+/// `updatePvPFlag(abs(flag - 1))`; a summon flags its owner).
 pub(super) fn admin_set_pvp_flag(world: &mut World, client_id: u32, object_id: i32) {
-    let Some(target) = target::current_player(world, object_id) else {
+    let Some(target) =
+        target::current(world, object_id).filter(|&t| helpers::is_playable(world, t))
+    else {
         send_sm_bare_to_client(world, client_id, sm_ids::INVALID_TARGET);
         return;
     };
+    // A summon's flag is its owner's (`Summon.getPvpFlag`/`updatePvPFlag`).
+    let flagged = crate::game_loop::servitor::owner_of(world, target).unwrap_or(target);
     let cur = world
         .objects
-        .get_component::<components::combat::PvpState>(&target)
+        .get_component::<components::combat::PvpState>(&flagged)
         .map_or(0, |s| s.flag);
     let next = (cur as i32 - 1).unsigned_abs() as u8;
-    crate::game_loop::combat::pvp::update_pvp_flag(world, target, next);
+    crate::game_loop::combat::pvp::update_pvp_flag(world, flagged, next);
 }
 
-/// `//partyinfo [name]` — list the target player's party roster (Java opens an
-/// HTML window; text here).
-pub(super) fn admin_partyinfo(world: &mut World, client_id: u32, object_id: i32, args: &[&str]) {
-    let target = match args.first().and_then(|n| find_online_player(world, n)) {
-        Some(t) => t,
-        None => match target::current_player(world, object_id) {
-            Some(t) => t,
-            None => {
-                send_sm_bare_to_client(world, client_id, sm_ids::INVALID_TARGET);
-                return;
-            }
-        },
+/// `//partyinfo [name]` (`substring(16)`) — the named or targeted player's
+/// party on `partyinfo.htm` (Java `gatherPartyInfo`).
+pub(super) fn admin_partyinfo(world: &mut World, client_id: u32, object_id: i32, full: &str) {
+    let target = full
+        .get(16..)
+        .and_then(|name| find_online_player(world, name))
+        .or_else(|| target::current(world, object_id));
+    let Some(target) = target.filter(|t| world.objects.has_component::<Player>(t)) else {
+        send_sm_bare_to_client(world, client_id, sm_ids::INVALID_TARGET);
+        return;
     };
     let target_name = helpers::player_name_or_empty(world, target);
     let Some(components::social::PartyRef(pid)) = world
@@ -506,42 +592,80 @@ pub(super) fn admin_partyinfo(world: &mut World, client_id: u32, object_id: i32,
         .get_component::<components::social::PartyRef>(&target)
         .copied()
     else {
-        // Java: not-in-party still opens the window (empty party table).
-        super::menu::show_admin_html_replace(
+        send_message(
             world,
             client_id,
-            "partyinfo.htm",
-            &[("player", target_name), ("party", String::new())],
+            &format!("{target_name} is not in a party."),
         );
         return;
     };
-    let members = world
-        .parties
-        .get(&pid)
-        .map(|p| p.members.clone())
-        .unwrap_or_default();
-    let mut rows = String::new();
-    for oid in members {
-        if let Some(p) = world.objects.get_component::<Player>(&oid) {
-            rows.push_str(&format!(
-                "<tr><td><table width=270 border=0 cellpadding=2><tr><td width=30 align=right>{}</td>\
-                 <td width=130><a action=\"bypass -h admin_character_info {}\">{}</a></td>\
-                 <td width=110 align=right>{}</td></tr></table></td></tr>",
-                p.level, p.name, p.name, p.class_id
-            ));
+    let Some(party) = world.parties.get(&pid) else {
+        return;
+    };
+    let members = party.members.clone();
+    let leader = members.first().copied();
+    // `PartyDistributionType.name().replace('_', ' ')`.
+    let loot = {
+        use crate::model::party::LootRule;
+        match party.distribution {
+            LootRule::FindersKeepers => "FINDERS KEEPERS",
+            LootRule::Random => "RANDOM",
+            LootRule::RandomIncludingSpoil => "RANDOM INCLUDING SPOIL",
+            LootRule::ByTurn => "BY TURN",
+            LootRule::ByTurnIncludingSpoil => "BY TURN INCLUDING SPOIL",
         }
+    };
+    let mut text = String::from(
+        "<tr><td><table width=290 border=0 cellpadding=2 bgcolor=333333><tr>\
+         <td width=30 align=center><font color=\"LEVEL\">Lvl</font></td><td width=20></td>\
+         <td width=110><font color=\"LEVEL\">Name</font></td>\
+         <td width=110 align=center><font color=\"LEVEL\">Class</font></td>\
+         </tr></table></td></tr>",
+    );
+    let mut color = true;
+    for oid in members {
+        let Some(p) = world.objects.get_component::<Player>(&oid) else {
+            continue;
+        };
+        text.push_str(&format!(
+            "<tr><td><table width=290 border=0 {}cellpadding=2><tr><td width=30 align=center>{}</td>",
+            if color { "bgcolor=000000 " } else { "" },
+            p.level
+        ));
+        if Some(oid) == leader {
+            text.push_str("<td width=20 align=center><img src=\"L2UI_CH3.party_leadericon\" width=12 height=12></td>");
+        } else {
+            text.push_str("<td width=20></td>");
+        }
+        text.push_str(&format!(
+            "<td width=110><a action=\"bypass -h admin_character_info {0}\">{0}</a></td><td width=110 align=center>{1}</td></tr></table></td></tr>",
+            p.name,
+            class_name(world, p.class_id)
+        ));
+        color = !color;
     }
+    let loot_info = format!(
+        "<tr><td><table width=290 border=0 cellpadding=0 bgcolor=000000><tr><td align=center><font color=\"LEVEL\">Loot:</font> {loot}</td></tr></table></td></tr>"
+    );
+    let recall = format!(
+        "<button value=\"Recall Party\" action=\"bypass -h admin_recall_party_menu {target_name}\" width=\"80\" height=\"27\" back=\"L2UI_CT1.Button_DF_Down\" fore=\"L2UI_CT1.Button_DF\">"
+    );
     super::menu::show_admin_html_replace(
         world,
         client_id,
         "partyinfo.htm",
-        &[("player", target_name), ("party", rows)],
+        &[
+            ("party_loot", loot_info),
+            ("player", target_name),
+            ("party", text),
+            ("recall_party", recall),
+        ],
     );
 }
 
 /// `AdminEditChar`'s `//setparam <stat> <value>` / `//unsetparam <stat>` — set
-/// or clear a fixed-value override on one of the target's combat stats (Java
-/// `CreatureStat.addFixedValue`/`removeFixedValue`), then recompute + broadcast.
+/// or clear a fixed-value override on one of the target creature's stats
+/// (Java `CreatureStat.addFixedValue`/`removeFixedValue`), then recompute.
 /// `maxHp`/`maxMp` compute on a separate path and aren't overridable here.
 pub(super) fn admin_setparam(
     world: &mut World,
@@ -550,33 +674,41 @@ pub(super) fn admin_setparam(
     args: &[&str],
     set: bool,
 ) {
-    let Some(stat) = args.first().and_then(|s| stat_from_name(s)) else {
-        send_message(
-            world,
-            client_id,
-            if set {
-                "Syntax: //setparam <stat> <value>"
-            } else {
-                "Syntax: //unsetparam <stat>"
-            },
-        );
-        if !args.is_empty() {
-            send_message(world, client_id, "Couldn't find such stat!");
-        }
+    let syntax = if set {
+        "Syntax: //setparam <stat> <value>"
+    } else {
+        "Syntax: //unsetparam <stat>"
+    };
+    // Java: no creature target → INVALID_TARGET, before any parsing.
+    let Some(target) = target::current(world, object_id).filter(|oid| {
+        world
+            .objects
+            .has_component::<components::stats::StatModifiers>(oid)
+    }) else {
+        send_sm_bare_to_client(world, client_id, sm_ids::INVALID_TARGET);
         return;
     };
-    let target = target::current(world, object_id)
-        .filter(|oid| {
-            world
-                .objects
-                .has_component::<components::stats::StatModifiers>(oid)
-        })
-        .unwrap_or(object_id);
+    let Some(&name) = args.first() else {
+        send_message(world, client_id, syntax);
+        return;
+    };
+    if set && args.len() < 2 {
+        send_message(world, client_id, syntax);
+        return;
+    }
+    let Some(stat) = stat_from_name(name) else {
+        send_message(world, client_id, "Couldn't find such stat!");
+        return;
+    };
     if set {
         let Some(value) = helpers::nth_arg::<f64>(args, 1) else {
-            send_message(world, client_id, "Syntax: //setparam <stat> <value>");
+            send_message(world, client_id, syntax);
             return;
         };
+        if value < 0.0 {
+            send_message(world, client_id, "Non negative values are only allowed!");
+            return;
+        }
         if let Some(m) = world
             .objects
             .get_component_mut::<components::stats::StatModifiers>(&target)
@@ -586,7 +718,7 @@ pub(super) fn admin_setparam(
         send_message(
             world,
             client_id,
-            &format!("Fixed stat {} set to {value}.", args[0]),
+            &format!("Fixed stat: {} has been set to {value:?}", stat_label(stat)),
         );
     } else {
         if let Some(m) = world
@@ -598,39 +730,61 @@ pub(super) fn admin_setparam(
         send_message(
             world,
             client_id,
-            &format!("Fixed stat {} has been removed.", args[0]),
+            &format!("Fixed stat: {} has been removed.", stat_label(stat)),
         );
     }
     helpers::recalculate_player_stats_and_vitals(world, target);
     crate::game_loop::character::player_info::broadcast_user_info(world, target);
 }
 
-/// Map a `//setparam` stat token (the XML `getValue()` name) to the engine
-/// [`Stat`]. Only the combat stats the finalizers compute are settable.
-fn stat_from_name(name: &str) -> Option<crate::model::stats::Stat> {
+/// The settable stats: `(Stat, enum name, xml value)`. Java matches either
+/// spelling case-insensitively and prints the enum name.
+const SETTABLE_STATS: [(crate::model::stats::Stat, &str, &str); 14] = {
     use crate::model::stats::Stat;
-    Some(match name {
-        "pAtk" => Stat::PhysicalAttack,
-        "pDef" => Stat::PhysicalDefence,
-        "mAtk" => Stat::MagicalAttack,
-        "mDef" => Stat::MagicalDefence,
-        "pAtkSpd" => Stat::PhysicalAttackSpeed,
-        "mAtkSpd" => Stat::MagicAttackSpeed,
-        "critRate" => Stat::CriticalRate,
-        "mCritRate" => Stat::MagicCriticalRate,
-        "accCombat" => Stat::AccuracyCombat,
-        "accMagic" => Stat::AccuracyMagic,
-        "rEvas" => Stat::EvasionRate,
-        "mEvas" => Stat::MagicEvasionRate,
-        "runSpd" => Stat::RunSpeed,
-        "walkSpd" => Stat::WalkSpeed,
-        _ => return None,
-    })
+    [
+        (Stat::PhysicalAttack, "PHYSICAL_ATTACK", "pAtk"),
+        (Stat::PhysicalDefence, "PHYSICAL_DEFENCE", "pDef"),
+        (Stat::MagicalAttack, "MAGIC_ATTACK", "mAtk"),
+        (Stat::MagicalDefence, "MAGICAL_DEFENCE", "mDef"),
+        (
+            Stat::PhysicalAttackSpeed,
+            "PHYSICAL_ATTACK_SPEED",
+            "pAtkSpd",
+        ),
+        (Stat::MagicAttackSpeed, "MAGIC_ATTACK_SPEED", "mAtkSpd"),
+        (Stat::CriticalRate, "CRITICAL_RATE", "critRate"),
+        (Stat::MagicCriticalRate, "MAGIC_CRITICAL_RATE", "mCritRate"),
+        (Stat::AccuracyCombat, "ACCURACY_COMBAT", "accCombat"),
+        (Stat::AccuracyMagic, "ACCURACY_MAGIC", "accMagic"),
+        (Stat::EvasionRate, "EVASION_RATE", "rEvas"),
+        (Stat::MagicEvasionRate, "MAGIC_EVASION_RATE", "mEvas"),
+        (Stat::RunSpeed, "RUN_SPEED", "runSpd"),
+        (Stat::WalkSpeed, "WALK_SPEED", "walkSpd"),
+    ]
+};
+
+/// Map a `//setparam` stat token to the engine [`Stat`](crate::model::stats::Stat).
+fn stat_from_name(name: &str) -> Option<crate::model::stats::Stat> {
+    SETTABLE_STATS
+        .iter()
+        .find(|(_, e, v)| name.eq_ignore_ascii_case(e) || name.eq_ignore_ascii_case(v))
+        .map(|(s, ..)| *s)
 }
 
-/// `//remove_clan_penalty create|join <name>` — clear a clan cooldown. Only the
-/// `create` cooldown is modelled (`clan_create_expiry_time`); `join` reports it
-/// isn't tracked. Applies to an online target in memory.
+fn stat_label(stat: crate::model::stats::Stat) -> &'static str {
+    SETTABLE_STATS
+        .iter()
+        .find(|(s, ..)| *s == stat)
+        .map_or("", |(_, e, _)| e)
+}
+
+/// `//remove_clan_penalty join|create <name>` — clear a clan cooldown on the
+/// named character: in memory when online, else on the `characters` row.
+/// Exactly three tokens, else the usage line.
+///
+/// **J, fixed:** Java's offline `UPDATE characters SET clan_create_expiry_time
+/// WHERE …` has no `= 0`, so it is an SQL error and the penalty stays, while
+/// the GM is still told it was removed. The port writes the `0`.
 pub(super) fn admin_remove_clan_penalty(world: &mut World, client_id: u32, args: &[&str]) {
     let [kind, name] = args else {
         send_message(
@@ -640,21 +794,22 @@ pub(super) fn admin_remove_clan_penalty(world: &mut World, client_id: u32, args:
         );
         return;
     };
-    let is_create = kind.eq_ignore_ascii_case("create");
-    if !is_create {
-        send_message(
-            world,
-            client_id,
-            "The clan join penalty is not tracked in this build.",
-        );
-        return;
-    }
-    let Some(target) = find_online_player(world, name) else {
-        send_message(world, client_id, &format!("Player '{name}' is not online."));
-        return;
-    };
-    if let Some(p) = world.objects.get_component_mut::<Player>(&target) {
-        p.clan_create_expiry_time = 0;
+    let create = kind.eq_ignore_ascii_case("create");
+    if let Some(target) = find_online_player(world, name) {
+        if let Some(p) = world.objects.get_component_mut::<Player>(&target) {
+            if create {
+                p.clan_create_expiry_time = 0;
+            } else {
+                p.clan_join_expiry_time = 0;
+            }
+        }
+    } else if let Some(char_id) = crate::game_loop::mail::char_id_by_name(world, name) {
+        let cmd = if create {
+            crate::db::DbCommand::UpdateCharClanCreateExpiry { char_id, expiry: 0 }
+        } else {
+            crate::db::DbCommand::UpdateCharClanJoinExpiry { char_id, expiry: 0 }
+        };
+        let _ = world.db.send(cmd);
     }
     send_message(
         world,
@@ -664,20 +819,27 @@ pub(super) fn admin_remove_clan_penalty(world: &mut World, client_id: u32, args:
 }
 
 // ---------------------------------------------------------------------------
-// Pet / summon subcommands + `//rec` (`AdminEditChar`, category-4 sweep)
+// Pet / summon subcommands + `//rec`
 // ---------------------------------------------------------------------------
 
-/// `//rec <n>` — set the targeted player's Recommend count (Java
-/// `setRecomHave` + `broadcastUserInfo` + both messages).
+/// `//rec <n>` (`substring(10)`) — set the targeted player's Recommend count
+/// (Java `setRecomHave` + `broadcastUserInfo` + both messages). Java's
+/// try/catch prints the usage line for a bad number *and* for no target at
+/// all (the null target throws); a non-player target is `INVALID_TARGET`.
 pub(super) fn admin_rec(world: &mut World, client_id: u32, object_id: i32, args: &[&str]) {
-    let Some(val) = helpers::nth_arg::<i32>(args, 0) else {
-        send_message(world, client_id, "Usage: //rec number");
+    let usage = "Usage: //rec number";
+    let Some(val) = args.first().and_then(|a| a.parse::<i32>().ok()) else {
+        send_message(world, client_id, usage);
         return;
     };
-    let Some(target) = target::current_player(world, object_id) else {
+    let Some(target) = target::current(world, object_id) else {
+        send_message(world, client_id, usage);
+        return;
+    };
+    if !world.objects.has_component::<Player>(&target) {
         send_sm_bare_to_client(world, client_id, sm_ids::INVALID_TARGET);
         return;
-    };
+    }
     // Java clamps inside the setter — `setRecomHave` is
     // `Math.min(Math.max(value, 0), 255)` — so `//rec 99999` lands on 255 and
     // `//rec -5` on 0 rather than storing the number typed (GitHub #7).
@@ -753,14 +915,31 @@ pub(super) fn admin_summon_info(world: &mut World, client_id: u32, object_id: i3
         });
     let owner_name = helpers::player_name_or_empty(world, owner);
     let (level, exp) = pet.map_or((npc_level, 0), |p| (p.level, p.exp));
-    let (class, inv, food) = if let Some(p) = pet {
+    // The owner's object id: Java's `target.asPlayer().getObjectId()`, which
+    // `//show_pet_inv` resolves back through `World.getPet(ownerId)`.
+    let (class, inv, food, load) = if let Some(p) = pet {
+        let load = world
+            .objects
+            .get_component::<crate::model::inventory::Inventory>(&summon_oid)
+            .map_or(0, |inv| {
+                crate::game_loop::stats::weight::total_load(inv, &world.data)
+            });
         (
             "Pet",
             format!(" <a action=\"bypass admin_show_pet_inv {owner}\">view</a>"),
             format!("{}/{}", p.fed, p.max_fed),
+            format!(
+                "{load}/{}",
+                crate::game_loop::stats::weight::max_load(world, summon_oid)
+            ),
         )
     } else {
-        ("Servitor", "none".to_string(), "N/A".to_string())
+        (
+            "Servitor",
+            "none".to_string(),
+            "N/A".to_string(),
+            "N/A".to_string(),
+        )
     };
     super::menu::show_admin_html_replace(
         world,
@@ -780,29 +959,33 @@ pub(super) fn admin_summon_info(world: &mut World, client_id: u32, object_id: i3
             ("ai", "N/A".to_string()),
             ("hp", format!("{cur_hp}/{max_hp}")),
             ("mp", format!("{cur_mp}/{max_mp}")),
-            ("karma", "0".to_string()),
+            // A summon's reputation is its owner's (`Summon.getReputation`).
+            (
+                "karma",
+                world
+                    .objects
+                    .get_component::<Player>(&owner)
+                    .map_or(0, |p| p.reputation)
+                    .to_string(),
+            ),
             ("race", "N/A".to_string()),
             ("inv", inv),
-            // Weight isn't tracked on the pet inventory in this port.
             ("food", food),
-            ("load", "N/A".to_string()),
+            ("load", load),
         ],
     );
 }
 
-/// `//summon_setlvl <n>` — set the targeted *pet*'s level by moving its exp
-/// to `exp_for_level(n)` (Java add/removeExp), then re-run the per-level stat
-/// row and the collar-enchant sync.
+/// `//summon_setlvl <n>` (`substring(20)`) — set the targeted *pet*'s level by
+/// moving its exp to `exp_for_level(n)` (Java add/removeExp), then re-run the
+/// per-level stat row and the collar-enchant sync. Java swallows every
+/// parse error and unknown level silently.
 pub(super) fn admin_summon_setlvl(
     world: &mut World,
     client_id: u32,
     object_id: i32,
     args: &[&str],
 ) {
-    let Some(level) = helpers::nth_arg::<i32>(args, 0) else {
-        send_message(world, client_id, "Usage: //summon_setlvl level");
-        return;
-    };
     let Some((pet_oid, owner)) = targeted_summon(world, object_id).filter(|(oid, _)| {
         world
             .objects
@@ -811,12 +994,14 @@ pub(super) fn admin_summon_setlvl(
         send_message(world, client_id, "Usable only with Pets");
         return;
     };
+    let Some(level) = args.first().and_then(|a| a.parse::<i32>().ok()) else {
+        return;
+    };
     let npc_id = npc::npc_id_of(world, pet_oid).unwrap_or(0);
     let Some((exp, max_fed)) = world.data.pet_data.get(npc_id).and_then(|t| {
         t.level_row(level)
             .map(|_| (t.exp_for_level(level), t.max_meal(level)))
     }) else {
-        send_message(world, client_id, "That species has no such level.");
         return;
     };
     if let Some(p) = world
@@ -830,24 +1015,23 @@ pub(super) fn admin_summon_setlvl(
     }
     crate::game_loop::servitor::recalculate_pet_stats(world, pet_oid);
     crate::game_loop::servitor::sync_collar_enchant(world, owner, pet_oid);
-    send_message(world, client_id, &format!("Pet level set to {level}."));
 }
 
 /// `//show_pet_inv [ownerObjectId]` — `GMViewItemList` of the targeted pet's
 /// own inventory (or the pet of the player with the given object id).
 pub(super) fn admin_show_pet_inv(world: &mut World, client_id: u32, object_id: i32, args: &[&str]) {
-    // Java's argument is the *owner's* object id (`World.getPet(ownerId)`).
-    let pet_oid = helpers::nth_arg::<i32>(args, 0)
-        .and_then(|owner| crate::game_loop::servitor::pet_of(world, owner))
-        .or_else(|| {
-            targeted_summon(world, object_id)
-                .map(|(oid, _)| oid)
-                .filter(|oid| {
-                    world
-                        .objects
-                        .has_component::<components::summons::PetOf>(oid)
-                })
-        });
+    // Java's argument is the *owner's* object id (`World.getPet(ownerId)`); a
+    // missing or bad one falls back to the target.
+    let pet_oid = match helpers::nth_arg::<i32>(args, 0) {
+        Some(owner) => crate::game_loop::servitor::pet_of(world, owner),
+        None => targeted_summon(world, object_id)
+            .map(|(oid, _)| oid)
+            .filter(|oid| {
+                world
+                    .objects
+                    .has_component::<components::summons::PetOf>(oid)
+            }),
+    };
     let Some(pet_oid) = pet_oid else {
         send_message(world, client_id, "Usable only with Pets");
         return;
@@ -860,7 +1044,6 @@ pub(super) fn admin_show_pet_inv(world: &mut World, client_id: u32, object_id: i
         .objects
         .get_component::<crate::model::inventory::Inventory>(&pet_oid)
     else {
-        send_message(world, client_id, "This pet carries no inventory.");
         return;
     };
     let pkt =

@@ -582,10 +582,14 @@ pub(super) async fn repair_character(db: &DatabaseConnection, char_name: String)
                 .exec(db)
                 .await,
         );
+        // J, fixed: Java's `UPDATE items SET loc="INVENTORY" WHERE owner_id=?`
+        // also pulls the warehouse, freight and mail items into the bag;
+        // the repair is for the equipped ones.
         warn_err(
             entity::items::Entity::update_many()
                 .col_expr(entity::items::Column::Loc, "INVENTORY".into())
                 .filter(entity::items::Column::OwnerId.eq(obj_id))
+                .filter(entity::items::Column::Loc.eq("PAPERDOLL"))
                 .exec(db)
                 .await,
         );

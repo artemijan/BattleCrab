@@ -8,6 +8,7 @@ use super::*;
 #[test]
 fn admin_serverinfo_runs_for_gm() {
     let (mut world, ..) = admin_world();
+    world.data.root = crate::data::DIST_GAME.to_string();
     let mut gm_rx = ingame_player_access(&mut world, 1, 5001, 100);
     drain(&mut gm_rx);
 
@@ -21,7 +22,10 @@ fn admin_serverinfo_runs_for_gm() {
         .concat(),
     );
     let pkts = drain(&mut gm_rx);
-    assert_eq!(count_system_messages(&pkts), 3, "three server-info lines");
+    // Java's `serverinfo.htm`, tokens filled — no plain-text lines.
+    let html = last_admin_html(&pkts).expect("serverinfo.htm");
+    assert!(!html.contains("%onlineall%"), "tokens replaced: {html}");
+    assert_eq!(count_system_messages(&pkts), 0);
 }
 
 /// `//instancelist id=<t>` (G27) serves the real detail html with the live

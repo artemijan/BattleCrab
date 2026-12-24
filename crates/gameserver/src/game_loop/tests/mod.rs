@@ -332,6 +332,7 @@ mod round17_economy_leftovers_tests;
 mod round17_map_info_premium_packets_tests;
 mod round17_player_holders_tests;
 mod round17_vehicles_doors_misc_tests;
+mod round18_admin_characters_tests;
 mod round7_area_scripts_tests;
 mod rune_tests;
 mod sailren_tests;

@@ -202,73 +202,151 @@ pub(super) fn admin_change_level(
     super::death::notify_new_skills(world, target, current);
 }
 
-/// The integer `Player` fields `//editchar` can set directly.
-#[derive(Clone, Copy)]
-pub(super) enum IntField {
-    Reputation,
-    Fame,
-    Pk,
-    Pvp,
-}
-
-impl IntField {
-    fn label(self) -> &'static str {
-        match self {
-            IntField::Reputation => "Reputation",
-            IntField::Fame => "Fame",
-            IntField::Pk => "PK count",
-            IntField::Pvp => "PvP count",
-        }
-    }
-}
-
-/// `//setreputation`/`//setfame`/`//setpk`/`//setpvp <n>` — set an integer field
-/// on the target player (or self).
-pub(super) fn set_int_field(
-    world: &mut World,
-    client_id: u32,
-    object_id: i32,
-    field: IntField,
-    args: &[&str],
-) {
-    let Some(value) = helpers::nth_arg::<i32>(args, 0) else {
-        helpers::send_message(
-            world,
-            client_id,
-            &format!("Usage: //set{} <value>", field.label().to_lowercase()),
-        );
+/// `AdminEditChar.setTargetReputation`: clamp to `MaxReputation`, set, tell
+/// the player and the GM. A non-player target is silently ignored.
+fn set_target_reputation(world: &mut World, client_id: u32, target: i32, value: i32) {
+    let Some(old) = world
+        .objects
+        .get_component::<Player>(&target)
+        .map(|p| p.reputation)
+    else {
         return;
     };
-    set_field_value(world, client_id, object_id, field, value);
-}
-
-pub(super) fn set_field_value(
-    world: &mut World,
-    client_id: u32,
-    object_id: i32,
-    field: IntField,
-    value: i32,
-) {
-    let target = target_player(world, object_id);
-    let fame_ceiling = world.cfg.character.max_personal_fame_points.max(0);
-    if let Some(p) = world.objects.get_component_mut::<Player>(&target) {
-        match field {
-            IntField::Reputation => p.reputation = value,
-            // Clamped like every other fame write (`Player.setFame`);
-            // `//set fame` cannot exceed `MaxPersonalFamePoints` either.
-            IntField::Fame => {
-                p.fame = value.clamp(0, fame_ceiling);
-            }
-            IntField::Pk => p.pk_kills = value,
-            IntField::Pvp => p.pvp_kills = value,
-        }
+    let value = value.min(world.cfg.pvp.max_reputation);
+    // `Player.setReputation` already announces a change; Java's handler then
+    // sends the same line again, so a changed value read twice (J, fixed:
+    // once). An unchanged value is announced by the handler alone.
+    crate::game_loop::combat::pvp::set_reputation(world, target, value);
+    if old == value {
+        helpers::send_sm_to_player(
+            world,
+            target,
+            sm_ids::YOUR_REPUTATION_HAS_BEEN_CHANGED_TO_S1,
+            &[crate::network::server_packets::SmParam::Int(value)],
+        );
     }
-    crate::game_loop::character::player_info::broadcast_user_info(world, target);
+    let name = helpers::player_name_or_empty(world, target);
     helpers::send_message(
         world,
         client_id,
-        &format!("{} set to {value}.", field.label()),
+        &format!("Successfully Changed karma for {name} from ({old}) to ({value})."),
     );
+}
+
+/// `//setreputation <n>` — Java's try/catch answers the usage line for a bad
+/// number and for no target at all (the null target throws inside it).
+pub(super) fn admin_setreputation(
+    world: &mut World,
+    client_id: u32,
+    object_id: i32,
+    args: &[&str],
+) {
+    let usage = "Usage: //setreputation <new_reputation_value>";
+    let (Some(value), Some(target)) = (
+        args.first().and_then(|a| a.parse::<i32>().ok()),
+        target::current(world, object_id),
+    ) else {
+        helpers::send_message(world, client_id, usage);
+        return;
+    };
+    set_target_reputation(world, client_id, target, value);
+}
+
+/// `//nokarma` — a negative reputation on the targeted player back to 0.
+pub(super) fn admin_nokarma(world: &mut World, client_id: u32, object_id: i32) {
+    let Some(target) = target::current_player(world, object_id) else {
+        helpers::send_message(world, client_id, "You must target a player.");
+        return;
+    };
+    if world
+        .objects
+        .get_component::<Player>(&target)
+        .is_some_and(|p| p.reputation < 0)
+    {
+        set_target_reputation(world, client_id, target, 0);
+    }
+}
+
+/// The PK / PvP / Fame counters `//setpk`, `//setpvp` and `//setfame` write.
+#[derive(Clone, Copy, PartialEq, Eq)]
+pub(super) enum Counter {
+    Pk,
+    Pvp,
+    Fame,
+}
+
+/// `//setpk <n>`, `//setpvp <n>`, `//setfame <n>` on the targeted player.
+///
+/// The gates are Java's, which differ per command: `//setfame` first needs the
+/// fame system on; `//setpk` tests `target.isPlayer()` without a null check,
+/// so no target at all lands in the catch (the usage line) while the other
+/// two answer `INVALID_TARGET`.
+pub(super) fn admin_set_counter(
+    world: &mut World,
+    client_id: u32,
+    object_id: i32,
+    counter: Counter,
+    args: &[&str],
+) {
+    if counter == Counter::Fame && !world.cfg.character.enable_fame_system {
+        helpers::send_message(
+            world,
+            client_id,
+            "Fame system is not enabled on the server!",
+        );
+        return;
+    }
+    let usage = match counter {
+        Counter::Pk => "Usage: //setpk <pk_count>",
+        Counter::Pvp => "Usage: //setpvp <pvp_count>",
+        Counter::Fame => "Usage: //setfame <new_fame_value>",
+    };
+    let Some(value) = args.first().and_then(|a| a.parse::<i32>().ok()) else {
+        helpers::send_message(world, client_id, usage);
+        return;
+    };
+    let target = target::current(world, object_id);
+    if target.is_none() && counter == Counter::Pk {
+        helpers::send_message(world, client_id, usage);
+        return;
+    }
+    let Some(target) = target.filter(|t| world.objects.has_component::<Player>(t)) else {
+        helpers::send_sm_bare_to_client(world, client_id, sm_ids::INVALID_TARGET);
+        return;
+    };
+    let fame_ceiling = world.cfg.character.max_personal_fame_points.max(0);
+    if let Some(p) = world.objects.get_component_mut::<Player>(&target) {
+        match counter {
+            Counter::Pk => p.pk_kills = value,
+            Counter::Pvp => p.pvp_kills = value,
+            // `Player.setFame` clamps to `MaxPersonalFamePoints`; Java's
+            // messages still print the number typed.
+            Counter::Fame => p.fame = value.clamp(0, fame_ceiling),
+        }
+    }
+    if counter == Counter::Pvp {
+        crate::game_loop::combat::pvp::update_pvp_title_and_color(world, target, false);
+    }
+    crate::game_loop::character::player_info::broadcast_user_info(world, target);
+    let name = helpers::player_name_or_empty(world, target);
+    let (to_player, to_gm) = match counter {
+        Counter::Pk => (
+            format!("A GM changed your PK count to {value}"),
+            format!("{name}'s PK count changed to {value}"),
+        ),
+        Counter::Pvp => (
+            format!("A GM changed your PVP count to {value}"),
+            format!("{name}'s PVP count changed to {value}"),
+        ),
+        // J, fixed: Java tells the player "your Reputation points" here, a
+        // copy of the `//setreputation` line; it is the fame that changed.
+        Counter::Fame => (
+            format!("A GM changed your Fame points to {value}"),
+            format!("{name}'s Fame changed to {value}"),
+        ),
+    };
+    helpers::send_text(world, target, &to_player);
+    helpers::send_message(world, client_id, &to_gm);
 }
 
 /// `AdminVitality`'s `//set_vitality <n>` / `//full_vitality` / `//empty_vitality`
@@ -362,89 +440,107 @@ pub(super) fn admin_vitality(
     crate::game_loop::character::player_info::broadcast_user_info(world, target);
 }
 
-/// `AdminEditChar`'s `//setclass <id>` — change the target player's (or self's)
-/// class. Reuses `set_level` at the current level to recompute vitals/stats and
-/// grant the new class's skills, then rebroadcasts. With no argument, opens the
-/// `setclass/` class-picker menu (Java's catch branch).
+/// `//setclass <id>` (`substring(15).trim()`): a bare command opens the class
+/// picker; a non-number, an unknown id or the class the player already has is
+/// the usage line; no player target is silent.
 ///
-/// (A marker here claimed Java pruned the old class's skills. It does not:
-/// `setClassId` → `rewardSkills` only ever *adds*, and its one removal path,
-/// `checkPlayerSkills`, downgrades by **level**, never by class. That path is
-/// already run via `set_level`. What was genuinely missing — dropping hennas
-/// the new class may not wear — now happens in `subclass::set_class_id`.)
+/// (A marker here claimed Java pruned the old class's skills by level. Java's
+/// `//setclass` in fact removes *every* skill and re-runs `rewardSkills`; the
+/// port keeps the learned skills — listed in the round 18 audit's Left.)
 pub(super) fn admin_setclass(world: &mut World, client_id: u32, object_id: i32, args: &[&str]) {
-    // Java: no (parseable) argument throws StringIndexOutOfBoundsException and
-    // opens the class-picker menu instead of printing a usage line.
-    let Some(class_id) = helpers::nth_arg::<i32>(args, 0) else {
+    let usage = "Usage: //setclass <valid_new_classid>";
+    let Some(raw) = args.first() else {
         super::menu::show_admin_html(world, client_id, "setclass/human_fighter.htm");
         return;
     };
-    if world.data.player_templates.get(class_id).is_none() {
-        helpers::send_message(
-            world,
-            client_id,
-            &format!("Class id {class_id} does not exist."),
-        );
+    let Ok(class_id) = raw.parse::<i32>() else {
+        helpers::send_message(world, client_id, usage);
+        return;
+    };
+    let Some(target) = target::current_player(world, object_id) else {
+        return;
+    };
+    let current = world
+        .objects
+        .get_component::<Player>(&target)
+        .map(|p| (p.class_id, p.class_index));
+    if world.data.player_templates.get(class_id).is_none()
+        || current.is_some_and(|(c, _)| c == class_id)
+    {
+        helpers::send_message(world, client_id, usage);
         return;
     }
-    let target = target_player(world, object_id);
-    // Java: a new class on the base class reverts Hardin's re-awakening
+    // A new class on the base class reverts Hardin's re-awakening
     // (`resetOriginalClass`).
-    let reset = world
-        .objects
-        .get_component::<crate::model::Player>(&target)
-        .is_some_and(|p| p.class_id != class_id && p.class_index == 0);
-    if reset {
-        if let Some(p) = world
-            .objects
-            .get_component_mut::<crate::model::Player>(&target)
-        {
+    if current.is_some_and(|(_, index)| index == 0) {
+        if let Some(p) = world.objects.get_component_mut::<Player>(&target) {
             p.original_class_id = None;
         }
         helpers::unset_player_var(world, target, crate::model::ORIGINAL_CLASS_VAR);
     }
-    // Routed through the shared occupation-change mechanic. This used to set
-    // `base_class_id` unconditionally, which — now that subclasses exist —
-    // would rewrite the character's *base* class while standing on a subclass.
-    if crate::game_loop::character::subclass::set_class_id(world, target, class_id) {
-        helpers::send_message(world, client_id, &format!("Class set to {class_id}."));
-    } else {
-        helpers::send_message(
-            world,
-            client_id,
-            &format!("Class id {class_id} does not exist."),
-        );
+    // Routed through the shared occupation-change mechanic, which sets the
+    // active class on whichever slot is standing (base or subclass).
+    if !crate::game_loop::character::subclass::set_class_id(world, target, class_id) {
+        helpers::send_message(world, client_id, usage);
+        return;
     }
+    let class_name = world
+        .data
+        .class_list
+        .class_name(class_id)
+        .map_or_else(|| class_id.to_string(), str::to_string);
+    helpers::send_text(
+        world,
+        target,
+        &format!("A GM changed your class to {class_name}."),
+    );
+    let name = helpers::player_name_or_empty(world, target);
+    helpers::send_message(world, client_id, &format!("{name} is a {class_name}."));
 }
 
-/// `//settitle <text>` — set the target player's title.
-pub(super) fn admin_set_title(world: &mut World, client_id: u32, object_id: i32, args: &[&str]) {
-    let title = args.join(" ");
-    let target = target_player(world, object_id);
+/// `//settitle <text>` (`substring(15)`, spaces kept) on the targeted player;
+/// no player target is silent.
+pub(super) fn admin_set_title(world: &mut World, client_id: u32, object_id: i32, full: &str) {
+    let Some(title) = full.get(15..) else {
+        helpers::send_message(world, client_id, "You need to specify the new title.");
+        return;
+    };
+    let Some(target) = target::current_player(world, object_id) else {
+        return;
+    };
     if let Some(p) = world.objects.get_component_mut::<Player>(&target) {
         // `setTitle`: over 21 characters keeps the first 20.
-        p.title = crate::model::player_title(&title);
+        p.title = crate::model::player_title(title);
     }
+    helpers::send_text(world, target, "Your title has been changed by a GM");
     crate::game_loop::character::player_info::broadcast_user_info(world, target);
-    helpers::send_message(world, client_id, "Title changed.");
 }
 
-/// `//setcolor`/`//settcolor <hex>` — set the target player's name/title color.
+/// `//setcolor` / `//settcolor <hex>` (`Integer.decode("0x" + val)`) — the
+/// targeted player's name / title colour. No player target is silent; a bad
+/// colour is "You need to specify a valid new color.".
 pub(super) fn admin_set_color(
     world: &mut World,
     client_id: u32,
     object_id: i32,
-    args: &[&str],
+    full: &str,
     title: bool,
 ) {
-    let Some(color) = args
-        .first()
-        .and_then(|s| i32::from_str_radix(s.trim_start_matches("0x"), 16).ok())
-    else {
-        helpers::send_message(world, client_id, "Usage: //setcolor <hex, e.g. FF0000>");
+    let bad = "You need to specify a valid new color.";
+    let Some(val) = full.get(if title { 16 } else { 15 }..) else {
+        helpers::send_message(world, client_id, bad);
         return;
     };
-    let target = target_player(world, object_id);
+    let Some(target) = target::current_player(world, object_id) else {
+        return;
+    };
+    let Some(color) = i64::from_str_radix(val, 16)
+        .ok()
+        .and_then(|c| i32::try_from(c).ok())
+    else {
+        helpers::send_message(world, client_id, bad);
+        return;
+    };
     if let Some(p) = world.objects.get_component_mut::<Player>(&target) {
         if title {
             p.title_color = color;
@@ -452,18 +548,29 @@ pub(super) fn admin_set_color(
             p.name_color = color;
         }
     }
+    helpers::send_text(
+        world,
+        target,
+        if title {
+            "Your title color has been changed by a GM"
+        } else {
+            "Your name color has been changed by a GM"
+        },
+    );
     crate::game_loop::character::player_info::broadcast_user_info(world, target);
-    helpers::send_message(world, client_id, "Color changed.");
 }
 
-/// `//setsex` — flip the target player's gender.
-pub(super) fn admin_set_sex(world: &mut World, client_id: u32, object_id: i32) {
-    let target = target_player(world, object_id);
+/// `//setsex` — flip the targeted player's gender; no player target is
+/// silent, and only the player is told.
+pub(super) fn admin_set_sex(world: &mut World, object_id: i32) {
+    let Some(target) = target::current_player(world, object_id) else {
+        return;
+    };
     if let Some(p) = world.objects.get_component_mut::<Player>(&target) {
         p.is_female = !p.is_female;
     }
+    helpers::send_text(world, target, "Your gender has been changed by a GM");
     crate::game_loop::character::player_info::broadcast_user_info(world, target);
-    helpers::send_message(world, client_id, "Gender flipped.");
 }
 
 /// `AdminEnchant`'s per-slot `//set<slot> <value>` — set the enchant level of

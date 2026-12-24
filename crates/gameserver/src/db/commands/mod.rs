@@ -726,6 +726,9 @@ pub(crate) async fn run(
             DbCommand::UpdateCharClanJoinExpiry { char_id, expiry } => {
                 clans::update_char_clan_join_expiry(&db, char_id, expiry).await
             }
+            DbCommand::UpdateCharClanCreateExpiry { char_id, expiry } => {
+                clans::update_char_clan_create_expiry(&db, char_id, expiry).await
+            }
             DbCommand::DestroyClan {
                 clan_id,
                 leader_id,
