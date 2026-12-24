@@ -715,6 +715,23 @@ const GEODATA_REPATH_EXTRA_TICKS: u64 = 10;
 const REVALIDATE_MIN_LEG_TICKS: u64 = 30;
 const REVALIDATE_DELAY_TICKS: u64 = 20;
 
+/// `CreatureFollowTaskManager`: `schedulePriorityTaskAtFixedRate(new
+/// CreatureFollowAttackTask(), 500, 500)` — the attack-follow task (the one
+/// `startFollow(target, range)` registers with) runs on one server-wide 500 ms
+/// grid. Only `addAttackFollow`'s immediate `follow()` call is off the grid.
+///
+/// It is the follow task, not the think, that re-aims a chase, so the grid
+/// shapes two things: a walk that ended out of reach waits for the next grid
+/// point (0–500 ms) before it is re-issued, and `moveToPawn`'s 1 s throttle is
+/// only re-tested on grid points — the first re-aim after the click lands
+/// 1.0–1.5 s in, every later one exactly 1 s apart.
+const ATTACK_FOLLOW_PERIOD_MS: u64 = 500;
+
+/// Whether this tick is one of [`ATTACK_FOLLOW_PERIOD_MS`]'s grid points.
+fn attack_follow_task_due(tick: u64) -> bool {
+    tick.is_multiple_of(ms_to_ticks(ATTACK_FOLLOW_PERIOD_MS))
+}
+
 /// `CreatureFollowTaskManager.follow`: past this the follow gives up entirely
 /// ("if the target is too far — maybe also teleported") and the intention goes
 /// idle, rather than starting a cross-map walk.
@@ -808,7 +825,9 @@ fn maybe_move_to_pawn(
             .objects
             .has_component::<components::space::FollowRevalidate>(&object_id);
         if walking && !revalidate {
-            follow_step(world, object_id, target_object_id, target, follow.offset);
+            if attack_follow_task_due(world.tick) {
+                follow_step(world, object_id, target_object_id, target, follow.offset);
+            }
             return true;
         }
         world
@@ -816,9 +835,13 @@ fn maybe_move_to_pawn(
             .remove_component::<components::space::FollowRevalidate>(&object_id);
         // `if (isFollowing())`: engage anywhere inside `reach + 100`, and stop
         // following. The next think starts from the strict gate again — swing,
-        // chase, swing against a fleeing target.
+        // chase, swing against a fleeing target. Out of the band the think
+        // itself does nothing (`return true`): the walk is re-issued by the
+        // follow task at its next grid point.
         if distance > reach + FOLLOW_ENGAGE_SLACK {
-            follow_step(world, object_id, target_object_id, target, follow.offset);
+            if attack_follow_task_due(world.tick) {
+                follow_step(world, object_id, target_object_id, target, follow.offset);
+            }
             return true;
         }
         stop_follow(world, object_id);
