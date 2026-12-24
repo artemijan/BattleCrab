@@ -131,7 +131,7 @@ impl QuestScript for Q00035FindGlitteringJewelry {
 
     fn on_kill(&self, ctx: &mut QuestCtx) {
         // `getRandomPartyMember(player, 2)`, then a coin flip.
-        if !ctx.retarget_random_party_member(2, 1) || ctx.roll(2) != 0 {
+        if !ctx.retarget_random_party_member_on_cond(2) || ctx.roll(2) != 0 {
             return;
         }
         ctx.give_items(ROUGH_JEWEL, 1);

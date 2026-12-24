@@ -796,7 +796,7 @@ impl QuestScript for Lindvior {
         let attacker = ctx.player;
         for player in raid(ctx.world) {
             ctx.retarget(player);
-            ctx.give_item_randomly(SCALE, count, -1, SCALE_CHANCE, true);
+            ctx.give_item_randomly_without_npc(SCALE, count, -1, SCALE_CHANCE, true);
         }
         ctx.retarget(attacker);
         None

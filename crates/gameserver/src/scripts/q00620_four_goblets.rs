@@ -438,7 +438,7 @@ impl QuestScript for Q00620FourGoblets {
             BOSS_4 => GOBLETS[3],
             _ => return,
         };
-        if ctx.retarget_random_party_member(1, 1)
+        if ctx.retarget_random_party_member_on_cond(1)
             && crate::geo::distance::within_3d(ctx.world, ctx.npc, ctx.player, 1000.0)
             && count(ctx, goblet) < 1
         {

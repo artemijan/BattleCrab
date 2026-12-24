@@ -113,7 +113,7 @@ impl QuestScript for Q00618IntoTheFlame {
         let Some(&(_, chance)) = MONSTERS.iter().find(|m| m.0 == ctx.npc_id) else {
             return;
         };
-        if !ctx.retarget_random_party_member(2, 1)
+        if !ctx.retarget_random_party_member_on_cond(2)
             || ctx.quest_items_count(VACUALITE_ORE) >= REQUIRED_COUNT
             || ctx.roll(1000) >= chance
         {

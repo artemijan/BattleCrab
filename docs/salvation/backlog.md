@@ -50,7 +50,6 @@ need an audit first. V items come first in each group.
 - [ ] **M** Cursed weapon region message uses the monster's coordinates — round13-skill-trees-item-data §7.1.6
 - [ ] **M** ItemsOnGroundManager: the port stores drop_time -1 for an NPC drop whose decay is not armed (Java keeps a real stamp) — round13-skill-trees-item-data §7.2.3
 - [ ] **M** Loot protection: Java has ownerId (CC-aware) plus DropProtection (15 s, killer's party only) on every NPC drop; the port has one CC-aware owner check, so a CC member outside the killer's party loots at once — round13-skill-trees-item-data §7.3.1
-- [ ] **M** Quest-script drops (`QuestCtx::drop_item_from_npc`) skip Npc.dropItem (protection, scatter, geo) — round13-skill-trees-item-data §7.3.2
 - [ ] **M** The `pets` DB row is deleted on only three item-destroy paths; should be every collar destroy — round13-skill-trees-item-data §7.3.2
 - [ ] **J** Drop roll kept as Java writes it: grouped drops roll per line against the cumulative chance, and the occurrence test applies the per-id rate twice (`NpcTemplate.calculateDrops`, pinned by `drop_parity_tests`); fix per the Salvation-quirks rule — 2026-12-22 §Status (Drops), §E
 - [ ] **J** Duplicate item id 48133 in two ItemData files: Java keeps whichever its hash set puts last, the port the one that sorts first; pick one rule on purpose — round8-templates §ItemData 12
@@ -252,9 +251,7 @@ need an audit first. V items come first in each group.
 - [ ] **M** Not audited: fishing quest Q10575 (`best_choice_missions.rs`) beyond the shared cast — round4-fishing §Not reached
 - [ ] **M** Not audited: Q726 (fortress/castle dungeon) and Q833 Devil's Treasure (Mystic Tavern) — round5-quests-a §Not reached, round6-quests-c §Not reached
 - [ ] **M** Not audited on its own: Q497 (`kartia_incarnations.rs`), marked partial in coverage/quests.md — round5-quests-a §Not reached
-- [ ] **M** `QuestCtx::give_item_randomly` lacks Java giveItemRandomly's validateCapacityByItemId check (a full inventory drops nothing) — round5-quests-b §Not reached
 - [ ] **M** Start-condition order: Java's conditions are an unordered ConcurrentHashMap key set; the port checks a fixed order (10391, 10392, 10394, 10395, 10460 and others) — round5-quests-b §Not reached, round6-quests-b §Not reached
-- [ ] **M** Lindvior's scale drops call the npc-less giveItemRandomly (no champion bonus); the boss script was not switched to `give_item_randomly_without_npc` — round6-quests-b §Fourteen scripts
 - [ ] **M** Not compared: PowerOf* halls (`balthus_powers.rs`) and Faeron Village beyond the awakening, against their Java instance scripts — round6-quests-b §Not reached
 - [ ] **M** Not checked: world spawns of Kanilov, Poslof and Sakum (Q10360/10335) — round6-quests-b §Not reached
 - [ ] **M** Quest html page texts not compared, except where a page decides a flow — round6-quests-b §Not reached

@@ -187,7 +187,7 @@ impl QuestScript for Q00142FallenAngelRequestOfDawn {
         let Some(&(_, chance)) = MOBS.iter().find(|(mob, _)| *mob == id) else {
             return;
         };
-        if !ctx.retarget_random_party_member(4, 1) || ctx.roll(1000) >= chance {
+        if !ctx.retarget_random_party_member_on_cond(4) || ctx.roll(1000) >= chance {
             return;
         }
         ctx.give_items(PROPHECY_FRAGMENT, 1);

@@ -187,7 +187,7 @@ impl QuestScript for Q00270TheOneWhoEndsSilence {
         let Some((chance, at_least_one)) = drop_of(ctx.npc_id) else {
             return;
         };
-        if !ctx.retarget_random_party_member(1, 1) {
+        if !ctx.retarget_random_party_member_on_cond(1) {
             return;
         }
         let count = i64::from(ctx.roll(1000) < chance) + i64::from(at_least_one);

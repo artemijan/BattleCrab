@@ -349,8 +349,7 @@ impl<'w> QuestCtx<'w> {
         if self.simulated {
             return None;
         }
-        let spawned = crate::game_loop::npc::spawn_npc_at(self.world, npc_id, x, y, z, -1)?;
-        crate::game_loop::npc::introduce_npc(self.world, spawned);
+        let spawned = spawn_world_npc(self.world, npc_id, x, y, z, -1)?;
         self.link_summoned(spawned);
         crate::game_loop::ai::seed_attack(self.world, spawned, self.player);
         Some(spawned)
@@ -366,12 +365,13 @@ impl<'w> QuestCtx<'w> {
             return None;
         }
         let (mut x, mut y, z) = pos_of(self.world, self.npc)?;
+        // `pos.getHeading()`: the newcomer faces the way the NPC does.
+        let heading = self.npc_heading(self.npc);
         if random_offset {
             let (dx, dy) = crate::game_loop::npc::random_spawn_offset(self.world);
             (x, y) = (x + dx, y + dy);
         }
-        let spawned = crate::game_loop::npc::spawn_npc_at(self.world, npc_id, x, y, z, -1)?;
-        crate::game_loop::npc::introduce_npc(self.world, spawned);
+        let spawned = spawn_world_npc(self.world, npc_id, x, y, z, heading)?;
         self.link_summoned(spawned);
         Some(spawned)
     }
@@ -387,7 +387,8 @@ impl<'w> QuestCtx<'w> {
         despawn_ms: u64,
         instance_id: i32,
     ) -> Option<i32> {
-        if self.simulated {
+        // Java refuses `(0, 0)` as "invalid spawn coordinates".
+        if self.simulated || (x == 0 && y == 0) {
             return None;
         }
         if random_offset {
@@ -405,14 +406,7 @@ impl<'w> QuestCtx<'w> {
                 heading,
             )?
         } else {
-            let oid = crate::game_loop::npc::spawn_npc_at(self.world, npc_id, x, y, z, heading)?;
-            crate::game_loop::npc::introduce_npc(self.world, oid);
-            // `WalkingManager.onSpawn` runs for every spawn: a quest NPC
-            // placed on a route's spawn point walks it (10742's Ricky).
-            crate::game_loop::walkers::on_npc_spawn(self.world, oid, npc_id);
-            // `Spawn.initializeNpc`: its escort comes with it.
-            crate::game_loop::npc::minions::spawn_minions(self.world, oid);
-            oid
+            spawn_world_npc(self.world, npc_id, x, y, z, heading)?
         };
         if despawn_ms > 0 {
             self.schedule_despawn(spawned, despawn_ms);
@@ -647,6 +641,51 @@ impl<'w> QuestCtx<'w> {
         true
     }
 
+    /// Java `getRandomPartyMember(player, cond)` (its `"cond"` variable
+    /// form) — re-target this ctx at the pick and return whether there was
+    /// one. Unlike [`Self::retarget_random_party_member`] (Java's
+    /// `getRandomPartyMemberState`), it weights nobody and filters before it
+    /// picks: solo, the player qualifies on the cond alone, with no range
+    /// check; in a party, the candidates are the members on that cond, in
+    /// the player's instance and within `AltPartyRange` (3D) of the player's
+    /// target (the player itself without one), and the pick is uniform among
+    /// them, so a member who stands too far away never costs the drop.
+    pub fn retarget_random_party_member_on_cond(&mut self, cond: i32) -> bool {
+        let name = self.script.name();
+        let on_cond = |world: &World, oid: i32| {
+            world
+                .objects
+                .get_component::<Quests>(&oid)
+                .and_then(|q| q.0.get(name))
+                .is_some_and(|qs| qs.state == state::STARTED && qs.cond() == cond)
+        };
+        let player = self.player;
+        let members: Vec<i32> =
+            crate::game_loop::party::party_members(self.world, player).unwrap_or_default();
+        if members.is_empty() {
+            return on_cond(self.world, player);
+        }
+        let target = crate::game_loop::combat::target::current(self.world, player)
+            .filter(|&t| maybe_position(self.world, t).is_some())
+            .unwrap_or(player);
+        let instance = crate::game_loop::helpers::instance_of(self.world, player);
+        let range = f64::from(self.world.cfg.character.alt_party_range);
+        let candidates: Vec<i32> = members
+            .into_iter()
+            .filter(|&m| {
+                on_cond(self.world, m)
+                    && crate::game_loop::helpers::instance_of(self.world, m) == instance
+                    && crate::geo::distance::within_3d(self.world, m, target, range)
+            })
+            .collect();
+        if candidates.is_empty() {
+            return false;
+        }
+        let pick = candidates[self.world.roll(candidates.len() as i32) as usize];
+        self.retarget(pick);
+        true
+    }
+
     /// Point this ctx at another player, so every later give/set lands on
     /// them: for scripts that pick a party member their own way.
     pub fn retarget(&mut self, player: i32) {
@@ -662,8 +701,7 @@ impl<'w> QuestCtx<'w> {
         if self.simulated {
             return None;
         }
-        let spawned = crate::game_loop::npc::spawn_npc_at(self.world, npc_id, x, y, z, 0)?;
-        crate::game_loop::npc::introduce_npc(self.world, spawned);
+        let spawned = spawn_world_npc(self.world, npc_id, x, y, z, 0)?;
         self.link_summoned(spawned);
         Some(spawned)
     }
@@ -928,9 +966,12 @@ impl<'w> QuestCtx<'w> {
     }
 
     /// `Quest.startQuestTimer(name, time, npc, player)` — non-repeating
-    /// only. Starting a timer with a live same-key predecessor supersedes it
-    /// (Java refuses duplicates instead; superseding is the safer default
-    /// for the seq scheme and no shipped script relies on the refusal).
+    /// only. A timer of the same name still pending for this player is kept
+    /// and the new one refused, as Java's `getQuestTimer(...) == null` guard
+    /// does: a script that restarts a timer on every hit (Den of Evil's
+    /// low-HP reward) fires it once, counted from the first call, not from
+    /// the last. A fired or cancelled timer leaves the map, so the name is
+    /// free again.
     pub fn start_quest_timer(&mut self, name: &str, delay_ms: u64) {
         self.start_quest_timer_on(name, delay_ms, self.npc);
     }
@@ -942,8 +983,16 @@ impl<'w> QuestCtx<'w> {
         if self.simulated {
             return;
         }
-        let seq = self.world.next_request_seq();
         let quest = self.script.name();
+        if self
+            .world
+            .objects
+            .get_component::<QuestTimerSeqs>(&self.player)
+            .is_some_and(|t| t.0.contains_key(&(quest, name.to_string())))
+        {
+            return;
+        }
+        let seq = self.world.next_request_seq();
         {
             let timers = self
                 .world
@@ -973,16 +1022,35 @@ impl<'w> QuestCtx<'w> {
         );
     }
 
-    /// `QuestTimer.cancel`: bump the stored seq so the scheduled task
-    /// no-ops.
+    /// `QuestTimer.cancel`: forget the pending timer, so its scheduled task
+    /// no-ops and the name can be started again.
     pub fn cancel_quest_timer(&mut self, name: &str) {
-        let seq = self.world.next_request_seq();
         if let Some(t) = self
             .world
             .objects
             .get_component_mut::<QuestTimerSeqs>(&self.player)
         {
-            t.0.insert((self.script.name(), name.to_string()), seq);
+            t.0.remove(&(self.script.name(), name.to_string()));
         }
     }
+}
+
+/// `Spawn.doSpawn` for a script's open-world `addSpawn`: the NPC appears to
+/// those around, walks its route when it stands on a route's spawn point
+/// (`WalkingManager.onSpawn`, 10742's Ricky) and brings its escort
+/// (`Spawn.initializeNpc`'s minions), whichever helper the script spawned it
+/// through.
+fn spawn_world_npc(
+    world: &mut World,
+    npc_id: i32,
+    x: i32,
+    y: i32,
+    z: i32,
+    heading: i32,
+) -> Option<i32> {
+    let oid = crate::game_loop::npc::spawn_npc_at(world, npc_id, x, y, z, heading)?;
+    crate::game_loop::npc::introduce_npc(world, oid);
+    crate::game_loop::walkers::on_npc_spawn(world, oid, npc_id);
+    crate::game_loop::npc::minions::spawn_minions(world, oid);
+    Some(oid)
 }

@@ -145,7 +145,7 @@ impl QuestScript for Q00034InSearchOfCloth {
     fn on_kill(&self, ctx: &mut QuestCtx) {
         // `getRandomPartyMember(player, 4)`, then a coin flip (F58: to the
         // member picked).
-        if !ctx.retarget_random_party_member(4, 1) || ctx.roll(2) != 0 {
+        if !ctx.retarget_random_party_member_on_cond(4) || ctx.roll(2) != 0 {
             return;
         }
         ctx.give_items(SPINNERET, 1);

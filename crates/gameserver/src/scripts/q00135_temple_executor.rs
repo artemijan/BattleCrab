@@ -105,7 +105,7 @@ impl QuestScript for Q00135TempleExecutor {
     }
 
     fn on_kill(&self, ctx: &mut QuestCtx) {
-        if !ctx.retarget_random_party_member(3, 1) {
+        if !ctx.retarget_random_party_member_on_cond(3) {
             return;
         }
         let chance = MOBS

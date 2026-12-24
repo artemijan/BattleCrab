@@ -114,7 +114,7 @@ impl QuestScript for Q00036MakeASewingKit {
 
     fn on_kill(&self, ctx: &mut QuestCtx) {
         // `getRandomPartyMember(player, 1)`, then a coin flip.
-        if !ctx.retarget_random_party_member(1, 1) || ctx.roll(2) != 0 {
+        if !ctx.retarget_random_party_member_on_cond(1) || ctx.roll(2) != 0 {
             return;
         }
         ctx.give_items(REINFORCED_IRON, 1);

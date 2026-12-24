@@ -162,7 +162,7 @@ impl QuestScript for Q00198SevenSignsEmbryo {
 
     fn on_kill(&self, ctx: &mut QuestCtx) {
         // `getRandomPartyMember(player, 1)`, then the range check.
-        if !ctx.retarget_random_party_member(1, 1) {
+        if !ctx.retarget_random_party_member_on_cond(1) {
             return;
         }
         let (npc, player) = (ctx.npc, ctx.player);

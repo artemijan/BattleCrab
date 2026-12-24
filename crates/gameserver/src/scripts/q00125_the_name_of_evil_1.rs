@@ -287,7 +287,7 @@ impl QuestScript for Q00125TheNameOfEvil1 {
 
     fn on_kill(&self, ctx: &mut QuestCtx) {
         // `getRandomPartyMember(player, 3)`.
-        if !ctx.retarget_random_party_member(3, 1) {
+        if !ctx.retarget_random_party_member_on_cond(3) {
             return;
         }
         if let Some(chance) = claw_chance(ctx.npc_id) {
