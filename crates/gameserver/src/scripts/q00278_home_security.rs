@@ -68,10 +68,14 @@ impl QuestScript for Q00278HomeSecurity {
             "31537-02.htm" if !old_enough => return Some("31537-03.html".to_string()),
             "31537-02.htm" => {}
             "31537-04.htm" => {
-                if !ctx.is_created() || !old_enough {
-                    return None;
+                // Java's `startQuest` does nothing past CREATED and the page
+                // still shows; a failed offer is refused (J, fixed: Java starts).
+                if ctx.is_created() {
+                    if !old_enough {
+                        return None;
+                    }
+                    ctx.start_quest();
                 }
-                ctx.start_quest();
             }
             "31537-07.html" => {
                 if !ctx.is_cond(2) || ctx.quest_items_count(SEL_MAHUM_MANE) < MANE_COUNT {

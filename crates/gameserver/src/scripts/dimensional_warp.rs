@@ -114,13 +114,13 @@ impl QuestScript for DimensionalWarp {
     }
 
     fn on_kill(&self, ctx: &mut QuestCtx) {
-        let range = ctx.world.cfg.character.alt_party_range;
-        for player in ctx.players_for_each(true, false) {
-            if !ctx.in_range_of_npc(player, range, true) {
-                continue;
-            }
-            ctx.retarget(player);
-            if !ctx.is_cond(1) {
+        // Java runs `getRandomPartyMemberState(member, 1, 3, npc)` once for
+        // every party member (the killer alone when solo): each run credits
+        // one random member on cond 1, that member weighted 3x, if the pick
+        // stands in range.
+        for member in ctx.players_for_each(true, false) {
+            ctx.retarget(member);
+            if !ctx.retarget_random_party_member(1, 3) {
                 continue;
             }
             let killed = ctx.get_int(self.killed_var) + 1;

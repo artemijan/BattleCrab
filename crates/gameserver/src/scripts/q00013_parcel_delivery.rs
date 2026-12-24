@@ -44,11 +44,17 @@ impl QuestScript for Q00013ParcelDelivery {
         }
         match event {
             "31274-02.html" => {
-                if !ctx.is_created() || self.start_condition_html(ctx).is_some() {
-                    return None;
+                // Java's `startQuest` does nothing past CREATED and the page
+                // still shows; the rest of the start runs again there (a second
+                // item, a reset step) and a failed offer is refused (J, fixed:
+                // once, from CREATED).
+                if ctx.is_created() {
+                    if self.start_condition_html(ctx).is_some() {
+                        return None;
+                    }
+                    ctx.start_quest();
+                    ctx.give_items(PACKAGE, 1);
                 }
-                ctx.start_quest();
-                ctx.give_items(PACKAGE, 1);
             }
             "31539-01.html" => {
                 if !ctx.is_started() || !ctx.is_cond(1) || ctx.quest_items_count(PACKAGE) == 0 {

@@ -108,6 +108,9 @@ impl QuestScript for Q00906TheCallOfValakas {
                 continue;
             }
             ctx.retarget(player);
+            // Java checks only that a quest state exists, so a finished or
+            // already-done player takes another fragment and a cond-2 write
+            // (J, fixed: the fragment comes at cond 1, the step it is for).
             if ctx.is_cond(1) {
                 ctx.give_items(LAVASAURUS_ALPHA_FRAGMENT, 1);
                 ctx.play_sound(quest_sounds::ITEMGET);

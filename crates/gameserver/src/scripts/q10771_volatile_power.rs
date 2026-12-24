@@ -70,11 +70,17 @@ impl QuestScript for Q10771VolatilePower {
         match event {
             "30484-02.htm" | "30484-03.htm" | "30484-04.htm" => {}
             "30484-05.htm" => {
-                if !ctx.is_created() || self.start_condition_html(ctx).is_some() {
-                    return None;
+                // Java's `startQuest` does nothing past CREATED and the page
+                // still shows; the rest of the start runs again there (a second
+                // item, a reset step) and a failed offer is refused (J, fixed:
+                // once, from CREATED).
+                if ctx.is_created() {
+                    if self.start_condition_html(ctx).is_some() {
+                        return None;
+                    }
+                    ctx.start_quest();
+                    ctx.give_items(SHINING_MYSTERIOUS_FRAGMENT, 20);
                 }
-                ctx.start_quest();
-                ctx.give_items(SHINING_MYSTERIOUS_FRAGMENT, 20);
             }
             "30484-08.html" => {
                 if ctx.is_cond(3) {

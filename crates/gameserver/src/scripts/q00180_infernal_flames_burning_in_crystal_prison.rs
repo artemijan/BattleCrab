@@ -49,10 +49,14 @@ impl QuestScript for Q00180InfernalFlamesBurningInCrystalPrison {
         match event {
             "33044-04.htm" | "33044-05.htm" => {}
             "33044-06.html" => {
-                if !ctx.is_created() || self.start_condition_html(ctx).is_some() {
-                    return None;
+                // Java's `startQuest` does nothing past CREATED and the page
+                // still shows; a failed offer is refused (J, fixed: Java starts).
+                if ctx.is_created() {
+                    if self.start_condition_html(ctx).is_some() {
+                        return None;
+                    }
+                    ctx.start_quest();
                 }
-                ctx.start_quest();
             }
             _ => return None,
         }

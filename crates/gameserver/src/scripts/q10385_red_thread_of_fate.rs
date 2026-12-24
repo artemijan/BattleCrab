@@ -250,14 +250,20 @@ impl QuestScript for Q10385RedThreadOfFate {
             | "30166-02.html" | "31539-07.html" | "31539-08.html" | "33748-02.html"
             | "30031-02.html" | "33751-01.html" | "33751-02.html" => true,
             "33491-03.html" => {
-                if !ctx.is_created() || self.start_condition_html(ctx).is_some() {
-                    return None;
+                // Java's `startQuest` does nothing past CREATED and the page
+                // still shows; the rest of the start runs again there (a second
+                // item, a reset step) and a failed offer is refused (J, fixed:
+                // once, from CREATED).
+                if ctx.is_created() {
+                    if self.start_condition_html(ctx).is_some() {
+                        return None;
+                    }
+                    ctx.start_quest();
+                    ctx.set_cond(2, false);
+                    ctx.set_cond(1, false);
+                    ctx.give_items(MYSTERIOUS_LETTER, 1);
                 }
-                ctx.start_quest();
                 // `setCond(2)` and back: the arrow over Morelyn.
-                ctx.set_cond(2, false);
-                ctx.set_cond(1, false);
-                ctx.give_items(MYSTERIOUS_LETTER, 1);
                 banner(ctx, READ_THE_MYSTERIOUS_LETTER);
                 true
             }

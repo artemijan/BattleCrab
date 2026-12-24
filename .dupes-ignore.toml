@@ -3257,3 +3257,115 @@ reason = "two friend notices sent at different points of EnterWorld, each its ow
 [[ignore]]
 fingerprint = "eaf1c1208a0f5bfe"
 reason = "two short loops over different sets (onlookers' relations, a summoner's clones); alike in shape only"
+
+[[ignore]]
+fingerprint = "806b0b499ced0444"
+reason = "separate quests' on_event bodies, alike in shape after the stale-accept fix (round 24); each ports its own Java"
+
+[[ignore]]
+fingerprint = "1ec66ff6d70c147c"
+reason = "separate quests' on_event bodies, alike in shape after the stale-accept fix (round 24); each ports its own Java"
+
+[[ignore]]
+fingerprint = "65ac589b03194682"
+reason = "separate quests' on_event bodies, alike in shape after the stale-accept fix (round 24); each ports its own Java"
+
+[[ignore]]
+fingerprint = "0d6f69c6edf16293"
+reason = "separate quests' on_event bodies, alike in shape after the stale-accept fix (round 24); each ports its own Java"
+
+[[ignore]]
+fingerprint = "1bdf5897c04289b3"
+reason = "separate quests' on_event bodies, alike in shape after the stale-accept fix (round 24); each ports its own Java"
+
+[[ignore]]
+fingerprint = "421d13eb6652bad2"
+reason = "separate quests' on_event bodies, alike in shape after the stale-accept fix (round 24); each ports its own Java"
+
+[[ignore]]
+fingerprint = "4707f9c183e3a061"
+reason = "separate quests' on_event bodies, alike in shape after the stale-accept fix (round 24); each ports its own Java"
+
+[[ignore]]
+fingerprint = "4d599631ec70924b"
+reason = "separate quests' on_event bodies, alike in shape after the stale-accept fix (round 24); each ports its own Java"
+
+[[ignore]]
+fingerprint = "6b87395f4173bf03"
+reason = "separate quests' on_event bodies, alike in shape after the stale-accept fix (round 24); each ports its own Java"
+
+[[ignore]]
+fingerprint = "7e42290dee8289fa"
+reason = "separate quests' on_event bodies, alike in shape after the stale-accept fix (round 24); each ports its own Java"
+
+[[ignore]]
+fingerprint = "ba3985f9919830e3"
+reason = "separate quests' on_event bodies, alike in shape after the stale-accept fix (round 24); each ports its own Java"
+
+[[ignore]]
+fingerprint = "ecb6a00feb67ac22"
+reason = "separate quests' on_event bodies, alike in shape after the stale-accept fix (round 24); each ports its own Java"
+
+[[ignore]]
+fingerprint = "6303893f0527a66f"
+reason = "separate quests' on_event bodies, alike in shape after the stale-accept fix (round 24); each ports its own Java"
+
+[[ignore]]
+fingerprint = "7c3322b5c1887803"
+reason = "separate quests' on_event bodies, alike in shape after the stale-accept fix (round 24); each ports its own Java"
+
+[[ignore]]
+fingerprint = "582bccc5e8ecf226"
+reason = "separate quests' on_event bodies, alike in shape after the stale-accept fix (round 24); each ports its own Java"
+
+[[ignore]]
+fingerprint = "69ea3dfd53682de2"
+reason = "separate quests' on_event bodies, alike in shape after the stale-accept fix (round 24); each ports its own Java"
+
+[[ignore]]
+fingerprint = "845d73788a8811db"
+reason = "separate quests' on_event bodies, alike in shape after the stale-accept fix (round 24); each ports its own Java"
+
+[[ignore]]
+fingerprint = "0f146c55ed82e88a"
+reason = "separate quests' on_event bodies, alike in shape after the stale-accept fix (round 24); each ports its own Java"
+
+[[ignore]]
+fingerprint = "8f7d3fe681e2b7e7"
+reason = "two quests' ON_PLAYER_ITEM_ADD listeners, each on its own item and step"
+
+[[ignore]]
+fingerprint = "47b7df3be2ecbb9d"
+reason = "quest event dispatchers for different events (bypass, item create); alike in shape only"
+
+[[ignore]]
+fingerprint = "1f868e890be22078"
+reason = "separate quests' on_event bodies, alike in shape after the stale-accept fix (round 24); each ports its own Java"
+
+[[ignore]]
+fingerprint = "3b5cbd6a474bd96f"
+reason = "separate quests' on_event bodies, alike in shape after the stale-accept fix (round 24); each ports its own Java"
+
+[[ignore]]
+fingerprint = "7fb257c5be11f18f"
+reason = "separate quests' on_event bodies, alike in shape after the stale-accept fix (round 24); each ports its own Java"
+
+[[ignore]]
+fingerprint = "33bbd33115dd0368"
+reason = "separate quests' on_event bodies, alike in shape after the stale-accept fix (round 24); each ports its own Java"
+
+[[ignore]]
+fingerprint = "af2cecd24f6c1648"
+reason = "separate quests' on_event bodies, alike in shape after the stale-accept fix (round 24); each ports its own Java"
+
+[[ignore]]
+fingerprint = "4942f03c81b66704"
+reason = "separate quests' on_event bodies, alike in shape after the stale-accept fix (round 24); each ports its own Java"
+
+[[ignore]]
+fingerprint = "8bc06d3835baeb19"
+reason = "separate quests' on_event bodies, alike in shape after the stale-accept fix (round 24); each ports its own Java"
+
+[[ignore]]
+fingerprint = "d0b3f4d136408f04"
+reason = "separate quests' on_event bodies, alike in shape after the stale-accept fix (round 24); each ports its own Java"

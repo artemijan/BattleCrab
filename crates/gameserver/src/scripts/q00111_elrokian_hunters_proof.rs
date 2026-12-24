@@ -217,11 +217,17 @@ impl QuestScript for Q00111ElrokianHuntersProof {
             | "32113-22.html" | "32113-23.html" | "32113-24.html" | "32115-08.html"
             | "32116-03.html" => Some(event.to_string()),
             "32113-03.html" => {
-                if !ctx.is_created() || self.start_condition_html(ctx).is_some() {
-                    return None;
+                // Java's `startQuest` does nothing past CREATED and the page
+                // still shows; the rest of the start runs again there (a second
+                // item, a reset step) and a failed offer is refused (J, fixed:
+                // once, from CREATED).
+                if ctx.is_created() {
+                    if self.start_condition_html(ctx).is_some() {
+                        return None;
+                    }
+                    ctx.start_quest();
+                    ctx.set_memo_state(1);
                 }
-                ctx.start_quest();
-                ctx.set_memo_state(1);
                 Some(event.to_string())
             }
             "32113-15.html" => {

@@ -73,10 +73,14 @@ impl QuestScript for Q00792TheSuperionGiants {
             "34243-02.htm" | "34243-03.htm" | "34243-04.htm" | "34243-04a.htm"
             | "34243-04b.htm" | "34243-06.html" | "34243-06a.html" | "34243-06b.html" => {}
             "select_mission" => {
-                if !ctx.is_created() || self.start_condition_html(ctx).is_some() {
-                    return None;
+                // Java's `startQuest` does nothing past CREATED and the page
+                // still shows; a failed offer is refused (J, fixed: Java starts).
+                if ctx.is_created() {
+                    if self.start_condition_html(ctx).is_some() {
+                        return None;
+                    }
+                    ctx.start_quest();
                 }
-                ctx.start_quest();
                 return Some(missions(ctx).to_string());
             }
             "return" => {

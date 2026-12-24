@@ -162,10 +162,14 @@ impl QuestScript for Q00194SevenSignsMammonsContract {
         };
         let shown = match event {
             "30760-02.html" => {
-                if !ctx.is_created() || self.start_condition_html(ctx).is_some() {
-                    return None;
+                // Java's `startQuest` does nothing past CREATED and the page
+                // still shows; a failed offer is refused (J, fixed: Java starts).
+                if ctx.is_created() {
+                    if self.start_condition_html(ctx).is_some() {
+                        return None;
+                    }
+                    ctx.start_quest();
                 }
-                ctx.start_quest();
                 true
             }
             "30760-03.html" => cond == 1,

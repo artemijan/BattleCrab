@@ -48,8 +48,8 @@ impl QuestScript for Q10766ANewCraft {
     fn quest_items(&self) -> &[i32] {
         &[AIR_STONE, WINDY_HEALING_POTION_1]
     }
-    fn handles_global_events(&self) -> bool {
-        true
+    fn item_create_items(&self) -> &[i32] {
+        &[AIR_STONE, WINDY_HEALING_POTION_1]
     }
 
     fn start_condition_html(&self, ctx: &mut QuestCtx) -> Option<String> {

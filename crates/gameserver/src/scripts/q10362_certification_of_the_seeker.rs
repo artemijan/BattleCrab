@@ -63,12 +63,18 @@ impl QuestScript for Q10362CertificationOfTheSeeker {
         match event {
             "32977-02.htm" | "32977-03.htm" | "33449-02.html" => Some(event.to_string()),
             "32977-04.htm" => {
-                if !ctx.is_created() || self.start_condition_html(ctx).is_some() {
-                    return None;
+                // Java's `startQuest` does nothing past CREATED and the page
+                // still shows; the rest of the start runs again there (a second
+                // item, a reset step) and a failed offer is refused (J, fixed:
+                // once, from CREATED).
+                if ctx.is_created() {
+                    if self.start_condition_html(ctx).is_some() {
+                        return None;
+                    }
+                    ctx.start_quest();
+                    ctx.set_memo_state_ex(STALKER, 0);
+                    ctx.set_memo_state_ex(CRAWLER, 0);
                 }
-                ctx.start_quest();
-                ctx.set_memo_state_ex(STALKER, 0);
-                ctx.set_memo_state_ex(CRAWLER, 0);
                 Some(event.to_string())
             }
             "33449-03.html" if ctx.is_cond(1) => {

@@ -78,11 +78,17 @@ impl QuestScript for Q10284AcquisitionOfDivineSword {
         }
         match event {
             "32020-02.html" => {
-                if !ctx.is_created() || self.start_condition_html(ctx).is_some() {
-                    return None;
+                // Java's `startQuest` does nothing past CREATED and the page
+                // still shows; the rest of the start runs again there (a second
+                // item, a reset step) and a failed offer is refused (J, fixed:
+                // once, from CREATED).
+                if ctx.is_created() {
+                    if self.start_condition_html(ctx).is_some() {
+                        return None;
+                    }
+                    ctx.start_quest();
+                    ctx.set_memo_state(1);
                 }
-                ctx.start_quest();
-                ctx.set_memo_state(1);
             }
             "32020-03.html" | "32760-02a.html" | "32760-02b.html" | "32760-03a.html"
             | "32760-03b.html" | "32760-04a.html" | "32760-04b.html" => {

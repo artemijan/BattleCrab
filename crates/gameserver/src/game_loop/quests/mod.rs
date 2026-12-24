@@ -348,10 +348,26 @@ pub trait QuestScript: Send + Sync {
     fn on_item_improved(&self, ctx: &mut QuestCtx, item_id: i32) {
         let _ = (ctx, item_id);
     }
-    /// `ON_ITEM_CREATE` on an item template: the player has made `item_id`
-    /// (fired by alchemy, the one way the scripts that listen make theirs).
+    /// `ON_ITEM_CREATE` on an item template: the player has made `item_id`.
+    /// Fired for the ids in [`Self::item_create_items`]: by alchemy at every
+    /// craft, and at the end of the tick for any other new instance that
+    /// reaches the player (Java `ItemManager.createItem`, async).
     fn on_item_create(&self, ctx: &mut QuestCtx, item_id: i32) {
         let _ = (ctx, item_id);
+    }
+    /// The item templates this script's `ON_ITEM_CREATE` listener is on.
+    fn item_create_items(&self) -> &[i32] {
+        &[]
+    }
+    /// `ON_PLAYER_ITEM_ADD` on an item template: `item_id` reached the
+    /// player's inventory, by any path (a quest, a GM, a trade, a pickup).
+    /// Java's `notifyEventAsync`: run at the end of the tick. `ctx.npc` is 0.
+    fn on_item_add(&self, ctx: &mut QuestCtx, item_id: i32) {
+        let _ = (ctx, item_id);
+    }
+    /// The item templates this script's `ON_PLAYER_ITEM_ADD` listener is on.
+    fn item_add_items(&self) -> &[i32] {
+        &[]
     }
     /// `ON_ATTACKABLE_KILL` on `GLOBAL_MONSTERS`: the player has killed a
     /// monster, whichever it is.
@@ -481,7 +497,7 @@ pub(crate) mod timers;
 
 pub(crate) use ctx::{QuestCtx, add_quest_exp_and_sp};
 pub(crate) use dispatch::{
-    handle_creature_see_sweep, handle_quest_timer, handle_request_quest_abort,
+    drain_item_events, handle_creature_see_sweep, handle_quest_timer, handle_request_quest_abort,
     handle_request_quest_list, handle_tutorial_bypass, notify_ability_points_changed,
     notify_agathion, notify_aggro_range_enter, notify_attack, notify_castle_siege_finish,
     notify_first_talk, notify_fishing, notify_item_create, notify_item_improved,

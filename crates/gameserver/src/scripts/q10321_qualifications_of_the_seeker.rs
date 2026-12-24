@@ -46,12 +46,18 @@ impl QuestScript for Q10321QualificationsOfTheSeeker {
         }
         match event {
             "32975-03.htm" => {
-                if !ctx.is_created() || self.start_condition_html(ctx).is_some() {
-                    return None;
+                // Java's `startQuest` does nothing past CREATED and the page
+                // still shows; the rest of the start runs again there (a second
+                // item, a reset step) and a failed offer is refused (J, fixed:
+                // once, from CREATED).
+                if ctx.is_created() {
+                    if self.start_condition_html(ctx).is_some() {
+                        return None;
+                    }
+                    ctx.start_quest();
+                    ctx.set_cond(2, false); // arrow hack
+                    ctx.set_cond(1, false);
                 }
-                ctx.start_quest();
-                ctx.set_cond(2, false); // arrow hack
-                ctx.set_cond(1, false);
                 ctx.tutorial_show_id(11);
                 Some(event.to_string())
             }

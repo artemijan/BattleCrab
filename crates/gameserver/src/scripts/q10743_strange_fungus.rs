@@ -63,10 +63,14 @@ impl QuestScript for Q10743StrangeFungus {
         match event {
             "33952-02.htm" | "33953-02.html" | "33953-04.html" => {}
             "33952-03.htm" => {
-                if !ctx.is_created() || self.start_condition_html(ctx).is_some() {
-                    return None;
+                // Java's `startQuest` does nothing past CREATED and the page
+                // still shows; a failed offer is refused (J, fixed: Java starts).
+                if ctx.is_created() {
+                    if self.start_condition_html(ctx).is_some() {
+                        return None;
+                    }
+                    ctx.start_quest();
                 }
-                ctx.start_quest();
             }
             "33953-03.html" => {
                 if ctx.is_cond(2) {

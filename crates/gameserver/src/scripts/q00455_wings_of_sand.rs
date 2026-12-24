@@ -96,10 +96,11 @@ impl QuestScript for Q00455WingsOfSand {
         match event {
             "32864-02.htm" | "32864-03.htm" | "32864-04.htm" => {}
             "32864-05.htm" => {
-                if !ctx.is_created() {
-                    return None;
+                // Java's `startQuest` does nothing past CREATED and the page
+                // still shows.
+                if ctx.is_created() {
+                    ctx.start_quest();
                 }
-                ctx.start_quest();
             }
             _ => return None,
         }

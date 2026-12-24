@@ -93,10 +93,14 @@ impl QuestScript for Q00134TempleMissionary {
         match event {
             "30067-05.html" | "30067-09.html" | "31418-07.html" => {}
             "30067-03.htm" => {
-                if !ctx.is_created() || ctx.player_level() < MIN_LEVEL {
-                    return None;
+                // Java's `startQuest` does nothing past CREATED and the page
+                // still shows; a failed offer is refused (J, fixed: Java starts).
+                if ctx.is_created() {
+                    if ctx.player_level() < MIN_LEVEL {
+                        return None;
+                    }
+                    ctx.start_quest();
                 }
-                ctx.start_quest();
             }
             // J, fixed: Java moves these from any step, so a player with the
             // reports in hand could send the quest back to the start.

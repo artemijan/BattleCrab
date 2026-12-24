@@ -393,6 +393,8 @@ fn run(shutdown: Shutdown, ch: GameThreadChannels) {
         // records here, where the config gate and the owning player exist.
         // Every tick: a record that waits is a record that a crash loses.
         timed!("item_audit", inventory::drain_item_audit(&mut world));
+        // The item listeners queued by this tick's adds (Java: async).
+        timed!("item_events", quests::drain_item_events(&mut world));
         timed!(
             "item_lock",
             items::item_lock::drop_requests_of_removed_sweep(&mut world)

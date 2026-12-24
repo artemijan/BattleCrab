@@ -92,10 +92,14 @@ impl QuestScript for Q00195SevenSignsSecretRitualOfThePriests {
         let shown = match event {
             "31001-03.html" | "31001-04.html" | "31001-05.html" | "32580-03.html" => true,
             "31001-06.html" => {
-                if !ctx.is_created() || self.start_condition_html(ctx).is_some() {
-                    return None;
+                // Java's `startQuest` does nothing past CREATED and the page
+                // still shows; a failed offer is refused (J, fixed: Java starts).
+                if ctx.is_created() {
+                    if self.start_condition_html(ctx).is_some() {
+                        return None;
+                    }
+                    ctx.start_quest();
                 }
-                ctx.start_quest();
                 true
             }
             "32576-02.html" if cond == 1 => {

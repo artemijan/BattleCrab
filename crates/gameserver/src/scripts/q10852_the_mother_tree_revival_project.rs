@@ -78,10 +78,14 @@ impl QuestScript for Q10852TheMotherTreeRevivalProject {
         match event {
             "34233-02.htm" | "34233-03.htm" | "34233-04.htm" | "34233-08.html" => {}
             "34233-05.htm" => {
-                if !ctx.is_created() || self.start_condition_html(ctx).is_some() {
-                    return None;
+                // Java's `startQuest` does nothing past CREATED and the page
+                // still shows; a failed offer is refused (J, fixed: Java starts).
+                if ctx.is_created() {
+                    if self.start_condition_html(ctx).is_some() {
+                        return None;
+                    }
+                    ctx.start_quest();
                 }
-                ctx.start_quest();
                 return Some("34233-05.html".to_string());
             }
             "34233-09.html" if ctx.is_cond(2) => {

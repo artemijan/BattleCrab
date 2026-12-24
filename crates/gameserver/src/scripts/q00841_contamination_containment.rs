@@ -91,10 +91,14 @@ impl QuestScript for Q00841ContaminationContainment {
         match event {
             "guardian_leader_q0841_07.htm" | "guardian_leader_q0841_07a.htm" => {}
             "quest_accept" => {
-                if !ctx.is_created() || self.start_condition_html(ctx).is_some() {
-                    return None;
+                // Java's `startQuest` does nothing past CREATED and the page
+                // still shows; a failed offer is refused (J, fixed: Java starts).
+                if ctx.is_created() {
+                    if self.start_condition_html(ctx).is_some() {
+                        return None;
+                    }
+                    ctx.start_quest();
                 }
-                ctx.start_quest();
                 return Some(missions(ctx, "05"));
             }
             _ => return None,
@@ -137,6 +141,10 @@ impl QuestScript for Q00841ContaminationContainment {
         if !(2..=4).contains(&cond) {
             return;
         }
+        // Java's arms (dead behind its cond-1 check, F237) move on only at
+        // the kill after the count is reached (`if (killed >= N) setCond;
+        // else count++`), with no sound on it. J, fixed: the step moves on
+        // the kill that reaches the 30/60/90 the pages ask for.
         let killed = ctx.get_int(KILLED) + 1;
         ctx.set_var(KILLED, killed.to_string());
         if killed >= (cond - 1) * 30 {

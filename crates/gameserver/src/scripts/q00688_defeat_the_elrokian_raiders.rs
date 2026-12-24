@@ -68,10 +68,14 @@ impl QuestScript for Q00688DefeatTheElrokianRaiders {
         match event {
             "32105-02.htm" | "32105-10.html" => Some(event.to_string()),
             "32105-03.html" => {
-                if !ctx.is_created() || ctx.player_level() < MIN_LEVEL {
-                    return None;
+                // Java's `startQuest` does nothing past CREATED and the page
+                // still shows; a failed offer is refused (J, fixed: Java starts).
+                if ctx.is_created() {
+                    if ctx.player_level() < MIN_LEVEL {
+                        return None;
+                    }
+                    ctx.start_quest();
                 }
-                ctx.start_quest();
                 Some(event.to_string())
             }
             "32105-06.html" => {

@@ -696,9 +696,35 @@ pub(crate) fn notify_item_improved(world: &mut World, client_id: u32, player: i3
 /// `ItemManager.createItem` → the template's listeners).
 pub(crate) fn notify_item_create(world: &mut World, client_id: u32, player: i32, item_id: i32) {
     let registry = world.quests.clone();
-    for script in registry.global_event_quests() {
+    for script in registry.item_create_quests(item_id) {
         let mut ctx = QuestCtx::new(world, client_id, player, 0, script.clone());
         script.on_item_create(&mut ctx, item_id);
+    }
+}
+
+/// Runs the item listeners queued this tick in
+/// [`World::pending_item_events`]: `ON_PLAYER_ITEM_ADD` for every add, and
+/// `ON_ITEM_CREATE` when a new instance was made. Java fires both with
+/// `notifyEventAsync`, so they run after the code that gave the item. A
+/// player gone by then is skipped (Java's `actor` is still there, but every
+/// listener only moves the player's own quest on).
+pub(crate) fn drain_item_events(world: &mut World) {
+    if world.pending_item_events.is_empty() {
+        return;
+    }
+    let events = std::mem::take(&mut world.pending_item_events);
+    let registry = world.quests.clone();
+    for (player, item_id, created) in events {
+        let Some(client_id) = helpers::client_for_player(world, player) else {
+            continue;
+        };
+        if created {
+            notify_item_create(world, client_id, player, item_id);
+        }
+        for script in registry.item_add_quests(item_id) {
+            let mut ctx = QuestCtx::new(world, client_id, player, 0, script.clone());
+            script.on_item_add(&mut ctx, item_id);
+        }
     }
 }
 

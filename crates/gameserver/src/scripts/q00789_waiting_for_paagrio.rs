@@ -65,10 +65,14 @@ impl QuestScript for Q00789WaitingForPaagrio {
             | "harpe_zu_hestui_q0789_05.htm"
             | "harpe_zu_hestui_q0789_13.htm" => {}
             "quest_accept" => {
-                if !ctx.is_created() || self.start_condition_html(ctx).is_some() {
-                    return None;
+                // Java's `startQuest` does nothing past CREATED and the page
+                // still shows; a failed offer is refused (J, fixed: Java starts).
+                if ctx.is_created() {
+                    if self.start_condition_html(ctx).is_some() {
+                        return None;
+                    }
+                    ctx.start_quest();
                 }
-                ctx.start_quest();
                 return Some("harpe_zu_hestui_q0789_06.htm".to_string());
             }
             "continue" => {

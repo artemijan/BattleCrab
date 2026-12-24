@@ -86,10 +86,14 @@ impl QuestScript for Q00627HeartInSearchOfPower {
         let cond = if ctx.is_started() { ctx.cond() } else { 0 };
         match event {
             "31518-02.htm" => {
-                if !ctx.is_created() || self.start_condition_html(ctx).is_some() {
-                    return None;
+                // Java's `startQuest` does nothing past CREATED and the page
+                // still shows; a failed offer is refused (J, fixed: Java starts).
+                if ctx.is_created() {
+                    if self.start_condition_html(ctx).is_some() {
+                        return None;
+                    }
+                    ctx.start_quest();
                 }
-                ctx.start_quest();
             }
             "31518-06.html" if cond == 2 => {
                 if ctx.quest_items_count(BEAD_OF_OBEDIENCE) < BEADS_REQUIRED {

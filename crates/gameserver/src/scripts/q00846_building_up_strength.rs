@@ -106,10 +106,14 @@ impl QuestScript for Q00846BuildingUpStrength {
         match event {
             "roayl_quartermaster_q0846_07.htm" | "roayl_quartermaster_q0846_07a.htm" => {}
             "quest_accept" => {
-                if !ctx.is_created() || self.start_condition_html(ctx).is_some() {
-                    return None;
+                // Java's `startQuest` does nothing past CREATED and the page
+                // still shows; a failed offer is refused (J, fixed: Java starts).
+                if ctx.is_created() {
+                    if self.start_condition_html(ctx).is_some() {
+                        return None;
+                    }
+                    ctx.start_quest();
                 }
-                ctx.start_quest();
                 return Some(missions(ctx, "05"));
             }
             _ => return None,

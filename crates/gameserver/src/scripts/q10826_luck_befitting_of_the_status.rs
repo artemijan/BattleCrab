@@ -78,11 +78,17 @@ impl QuestScript for Q10826LuckBefittingOfTheStatus {
         match event {
             "31126-04.htm" | "31126-05.htm" => {}
             "31126-06.html" => {
-                if !ctx.is_created() || self.start_condition_html(ctx).is_some() {
-                    return None;
+                // Java's `startQuest` does nothing past CREATED and the page
+                // still shows; the rest of the start runs again there (a second
+                // item, a reset step) and a failed offer is refused (J, fixed:
+                // once, from CREATED).
+                if ctx.is_created() {
+                    if self.start_condition_html(ctx).is_some() {
+                        return None;
+                    }
+                    ctx.start_quest();
+                    ctx.give_items(LADY_KNIFE, 1);
                 }
-                ctx.start_quest();
-                ctx.give_items(LADY_KNIFE, 1);
             }
             "31126-08.html" if ctx.is_cond(1) && !(ctx.quest_items_count(LADY_KNIFE) > 0) => {
                 ctx.give_items(LADY_KNIFE, 1);

@@ -83,10 +83,14 @@ impl QuestScript for Q00901HowLavasaurusesAreMade {
             "32049-03.htm" | "32049-08.html" | "32049-09.html" | "32049-10.html"
             | "32049-11.html" => {}
             "32049-04.htm" => {
-                if !ctx.is_created() || ctx.player_level() < MIN_LEVEL {
-                    return None;
+                // Java's `startQuest` does nothing past CREATED and the page
+                // still shows; a failed offer is refused (J, fixed: Java starts).
+                if ctx.is_created() {
+                    if ctx.player_level() < MIN_LEVEL {
+                        return None;
+                    }
+                    ctx.start_quest();
                 }
-                ctx.start_quest();
             }
             _ => {
                 let &(_, totem) = TOTEMS.iter().find(|(page, _)| *page == event)?;

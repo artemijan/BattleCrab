@@ -83,6 +83,18 @@ impl QuestScript for Q00743AtTheAltarOfOblivion {
         &[ESSENCE_OF_EVIL_THOUGHTS]
     }
 
+    fn item_add_items(&self) -> &[i32] {
+        &[ESSENCE_OF_EVIL_THOUGHTS]
+    }
+
+    /// Java's `ON_PLAYER_ITEM_ADD` on the essence, for one got any other way
+    /// than the kill below (which moves the step itself).
+    fn on_item_add(&self, ctx: &mut QuestCtx, _item_id: i32) {
+        if ctx.has_qs() && ctx.is_cond(1) && ctx.quest_items_count(ESSENCE_OF_EVIL_THOUGHTS) > 0 {
+            ctx.set_cond(2, true);
+        }
+    }
+
     fn start_condition_html(&self, ctx: &mut QuestCtx) -> Option<String> {
         (ctx.player_level() < MIN_LEVEL
             || !ctx.other_quest_completed("Q10832_EnergyOfSadnessAndAnger")

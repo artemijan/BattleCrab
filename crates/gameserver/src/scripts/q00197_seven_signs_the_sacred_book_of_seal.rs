@@ -91,10 +91,14 @@ impl QuestScript for Q00197SevenSignsTheSacredBookOfSeal {
         let shown = match event {
             "32593-02.htm" | "32593-03.htm" => true,
             "32593-04.html" => {
-                if !ctx.is_created() || self.start_condition_html(ctx).is_some() {
-                    return None;
+                // Java's `startQuest` does nothing past CREATED and the page
+                // still shows; a failed offer is refused (J, fixed: Java starts).
+                if ctx.is_created() {
+                    if self.start_condition_html(ctx).is_some() {
+                        return None;
+                    }
+                    ctx.start_quest();
                 }
-                ctx.start_quest();
                 true
             }
             "32593-08.html" => cond == 6 && sculpture && has(ctx, MYSTERIOUS_HAND_WRITTEN_TEXT),

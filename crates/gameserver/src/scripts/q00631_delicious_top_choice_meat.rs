@@ -69,13 +69,14 @@ impl QuestScript for Q00631DeliciousTopChoiceMeat {
         }
         match event {
             "quest_accept" => {
-                if !ctx.is_created() {
-                    return None;
-                }
+                // Java's `startQuest` does nothing past CREATED and the page
+                // still shows.
                 if ctx.player_level() < MIN_LEVEL {
                     return Some("31537-03.html".to_string());
                 }
-                ctx.start_quest();
+                if ctx.is_created() {
+                    ctx.start_quest();
+                }
                 Some("31537-02.html".to_string())
             }
             "31537-06.html" => {

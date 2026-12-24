@@ -89,6 +89,8 @@ impl QuestScript for ErtheiaDragonValleyHunt {
                 if self.start_condition_html(ctx).is_some() {
                     return None;
                 }
+                // 10799's Java case starts the quest and returns null, so no
+                // page shows (F204, J, fixed: the page is shown, as 10800's).
                 ctx.start_quest();
             }
             _ => {

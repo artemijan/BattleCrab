@@ -54,8 +54,8 @@ impl QuestScript for Q10767AWholeNewLevelOfAlchemy {
             HIGH_GRADE_LOVE_POTION,
         ]
     }
-    fn handles_global_events(&self) -> bool {
-        true
+    fn item_create_items(&self) -> &[i32] {
+        &POTIONS
     }
 
     fn start_condition_html(&self, ctx: &mut QuestCtx) -> Option<String> {

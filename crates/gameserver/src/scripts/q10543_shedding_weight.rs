@@ -67,13 +67,19 @@ impl QuestScript for Q10543SheddingWeight {
         match event {
             "32974-02.htm" | "30005-02.html" => Some(event.to_string()),
             "32974-03.htm" => {
-                if !ctx.is_created() || self.start_condition_html(ctx).is_some() {
-                    return None;
+                // Java's `startQuest` does nothing past CREATED and the page
+                // still shows; the rest of the start runs again there (a second
+                // item, a reset step) and a failed offer is refused (J, fixed:
+                // once, from CREATED).
+                if ctx.is_created() {
+                    if self.start_condition_html(ctx).is_some() {
+                        return None;
+                    }
+                    ctx.start_quest();
+                    ctx.set_cond(2, false); // arrow hack
+                    ctx.set_cond(1, false);
+                    ctx.give_items(NOVICE_TRAINING_LOG, 1);
                 }
-                ctx.start_quest();
-                ctx.set_cond(2, false); // arrow hack
-                ctx.set_cond(1, false);
-                ctx.give_items(NOVICE_TRAINING_LOG, 1);
                 Some(event.to_string())
             }
             "30005-03.html" if ctx.is_cond(1) => {

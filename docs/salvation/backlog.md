@@ -115,23 +115,16 @@ need an audit first. V items come first in each group.
 
 ## Quests
 
-- [ ] **M** A re-clicked stale accept button answers nothing where Java returns the page: left only for the start buttons whose Java case does more than `startQuest` (an item, a sound, a teleport) or whose port arm has another shape; the ~150 plain ones were fixed in round 23 — round7-quests-a §10398, round23-backlog-quests §7
-- [ ] **M** `in_range_of_npc` (plain distance) in the non-quest AI/instance scripts (anais, balok_warzone, ice_queens_castle_battle, nerva_prison, seed_of_annihilation, beleth, trasken and others) not compared against Java's `checkIfInRange` (radii, instance); the quest scripts were sorted in round 23 — round7-quests-b §Not reached, round23-backlog-quests §10
+- [ ] **M** A re-clicked stale accept button answers nothing where Java returns the page: left for the arms in the shared multi-quest files (adventurer_daily_hunt, chain_key_quest, crystal_caverns_daily, dimensional_warp, dragon_valley_hunt, ertheia_assassination, fairy_settlement_dailies 585/586, garden_of_genesis_dailies, kekropus_boss_quest, mysterious_suggestion, swampland_dailies, under_foot, within_the_darkness, best_choice_missions, dragon_jewel, endrigos_hunts, faction_hunt_daily, hierarch_altar_round, nikola_contract, pet_ticket_quest, third_class_transfer_quest) and the if-chain Java of 19, 146, 240, 270, 386, 421, 451, 452, 754, 10274, 10290, 10291, 10552–10557, 10559, 10735, 10845, 10854, 10881, plus 10812/10874/10876/10877/10880/10883 (Java's `hasItem` gate) and 142/143 — round7-quests-a §10398, round23-backlog-quests §7, round24-backlog-quests §1
+- [ ] **M** `seal_of_shilen_missions.rs` (493, 569) gates the kill credit on a 3D AltPartyRange that Java's `actionForEachPlayer` does not have, with no recorded reason (keep or drop: user decision) — round23-backlog-quests §10, round24-backlog-quests §2
 - [ ] **M** Movie ids 24-30 not checked against the client's movie table — round9-quests §Not reached, round23-backlog-quests §19
 - [ ] **M** Q454: the soldier's `onAttacked` half (script value 1, AI reset, `SAY_TIMER1`) needs the Folk soldier to be struck, which nothing allows; the `onCreatureSee` run was ported in round 23 — round9-quests §Not reached, round23-backlog-quests §21
 - [ ] **M** Q465: nothing in Java frees a Fairy Citizen (32923), so no Mark of Friendship is given and the quest cannot finish; a stranger's freed citizen gets the no-quest page where Java shows nothing — round22-quests-b7 §Left, round23-backlog-quests §24
 - [ ] **M** Q10876, 10882, 10883: no source for the stew, the storybooks or the two bosses (Java's own TODOs), so they cannot finish — round22-quests-b9 §Left, round23-backlog-quests §31
-- [ ] **M** Q10766/10767: only alchemy fires the new item-create event; an item got by trade or a GM moves the quest on at the next talk — round22-quests-b11 §Left, round23-backlog-quests §32
 - [ ] **M** Q188 is offered to anyone who finished 184 without a certificate, even after spending it on 186 (as Java; 185's path checks 186/187 untaken): bug or intended choice needs a user decision — round22-quests-b5 §Left, round23-backlog-quests §33
 - [ ] **M** Q10353, 482, 483: Rieyi, Kyuori and Ende spawn nowhere in Salvation's data; 10353's buttons name a `Rieye` script Java lacks too — round22-quests-b5 §Left, round23-backlog-quests §34
-- [ ] **M** Q10799: Java's accept (`33973-04.htm`) starts the quest and returns null (no page); the port shows the page — round23-backlog-quests §Left
-- [ ] **M** Q841: Java advances the step on the kill *after* the count reaches 30/60/90 (`if (killed >= N) setCond; else count++`), with no item sound on that kill; the port advances on the kill that reaches the count — round23-backlog-quests §Left
-- [ ] **M** Dimensional Warp 10801–10807: Java credits one random party member in range (`getRandomPartyMemberState(killer, 1, 3, npc)`); `dimensional_warp.rs` credits every member in range — round23-backlog-quests §Left
-- [ ] **M** The ON_PLAYER_ITEM_ADD listeners (743, 10753, 10832, 10836) and ON_ITEM_CREATE (10766/10767) do not fire for a GM-created item: each port script runs its listener only where it gives the item itself — round23-backlog-quests §23, §Left
 - [ ] **J** Q623 The Finest Food: a roll of 940–999 takes 300 ingredients and pays nothing (Java quirk copied) — round5-quests-a §623.1, round23-backlog-quests §36
 - [ ] **J** Q10530: Java's Den of Evil hint shown at Dragon Valley is kept as written — round7-quests-b §Not reached, round23-backlog-quests §37
-- [ ] **J** Q906: Java gives the fragment at any quest state (no cond check); the port gives it at cond 1 only (kept as J) — round23-backlog-quests §Left
-- [ ] **J** Quest `takeItems` on a non-stackable item: Java clamps the count to the first instance; the port's quest code takes the full count (J-fixed; noted, not changed) — round23-backlog-items-data §Left
 
 ## Admin
 

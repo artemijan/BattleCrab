@@ -60,10 +60,14 @@ impl QuestScript for Q00450GraveRobberRescue {
         match event {
             "32650-04.htm" | "32650-05.htm" | "32650-06.html" => {}
             "32650-07.htm" => {
-                if !ctx.is_created() || ctx.player_level() < MIN_LEVEL {
-                    return None;
+                // Java's `startQuest` does nothing past CREATED and the page
+                // still shows; a failed offer is refused (J, fixed: Java starts).
+                if ctx.is_created() {
+                    if ctx.player_level() < MIN_LEVEL {
+                        return None;
+                    }
+                    ctx.start_quest();
                 }
-                ctx.start_quest();
             }
             _ => return None,
         }
