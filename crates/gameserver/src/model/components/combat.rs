@@ -157,6 +157,16 @@ pub struct AttackThinkHold {
     pub until_tick: u64,
 }
 
+/// A player's ATTACK intention that `doAutoAttack` refused for a non-attack
+/// weapon (a fishing rod, a flag): Java sends the message and `ActionFailed`
+/// and returns, keeping the intention, and nothing thinks again until the next
+/// AI event — a new attack target, a cast, any other intention. The port's
+/// attack think runs every tick, so this holds it until one of those clears
+/// the marker (`attack_intent`, `resume_attack_intent`, `useMagic`'s CAST,
+/// `set_player_idle_intention`).
+#[derive(Component, Debug, Clone, Copy, Default)]
+pub struct AttackDormant;
+
 /// A **summon's** or monster's charged shots — Java's
 /// `Creature._chargedShots`.
 ///

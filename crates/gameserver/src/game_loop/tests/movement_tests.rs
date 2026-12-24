@@ -1038,7 +1038,9 @@ fn idle_monster_without_random_walk_stays_put() {
 /// drops the server-side walk, plants the player where the client says it
 /// stopped, and tells everyone (including the mover — Java's
 /// `broadcastPacket` on `StopMove` from `clientStopMoving`) to stop the
-/// animation. A pending cast intention is dropped with it.
+/// animation. That is a walk under an attack intention, which survives; a
+/// MOVE_TO or CAST walk goes IDLE first and stops at the server's position
+/// (`round36_backlog_tail_tests`).
 #[test]
 fn a_client_stuck_report_stops_the_walk_where_it_says() {
     let (mut world, ..) = cast_test_world();
@@ -1054,10 +1056,7 @@ fn a_client_stuck_report_stops_the_walk_where_it_says() {
     assert!(world.objects.has_component::<Movement>(&3001), "walking");
     world.objects.add_components(
         &3001,
-        Intent(model::PlayerIntent::Cast {
-            skill_id: 1177,
-            ctrl: false,
-            shift: false,
+        Intent(model::PlayerIntent::Attack {
             target_object_id: 3002,
         }),
     );
@@ -1078,8 +1077,8 @@ fn a_client_stuck_report_stops_the_walk_where_it_says() {
         "the walk is dropped, not resumed toward 5000"
     );
     assert!(
-        !world.objects.has_component::<Intent>(&3001),
-        "the queued cast intention goes with it"
+        world.objects.has_component::<Intent>(&3001),
+        "the attack intention survives"
     );
     let pos = world.objects.get_component::<Position>(&3001).unwrap();
     assert_eq!(

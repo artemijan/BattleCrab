@@ -1160,14 +1160,17 @@ pub(crate) fn handle_validate_position(world: &mut World, client_id: u32, body: 
 /// `EVT_ARRIVED_BLOCKED`: the client reports that the move it was walking is
 /// blocked, at the location it actually reached.
 ///
-/// Java's `CreatureAI.onActionArrivedBlocked` drops a `MOVE_TO`/`CAST`
-/// intention back to `ACTIVE`, then `clientStopMoving(location)`, then
-/// re-thinks. `clientStopMoving` stops only a creature that **is moving**
-/// (`if (_actor.isMoving()) _actor.stopMove(loc)`): the in-flight move (and any
-/// pending path request) is dropped, the player is placed where the client
-/// says it stopped, and `StopMove` goes out to everyone including the mover.
-/// A player standing still is neither moved nor announced, so the packet
-/// cannot place a character anywhere it asks.
+/// Java's `CreatureAI.onActionArrivedBlocked` first drops a `MOVE_TO`/`CAST`
+/// intention with `setIntention(ACTIVE)`, which for a player is
+/// `setIntention(IDLE)`: its `clientStopMoving(null)` stops the walk at the
+/// **server's** position (`stopMove(null)`, `StopMove` to everyone). The
+/// following `clientStopMoving(location)` then finds nothing moving, so the
+/// client's point is never applied. Only a walk under another intention (an
+/// attack, interact or pick-up chase, a follow) reaches `stopMove(location)`:
+/// the move (and any pending path request) is dropped, the player is placed
+/// where the client says it stopped, and `StopMove` goes out to everyone
+/// including the mover. A player standing still is neither moved nor
+/// announced, so the packet cannot place a character anywhere it asks.
 pub(crate) fn handle_cannot_move_anymore(world: &mut World, client_id: u32, body: &[u8]) {
     let mut r = commons::network::PacketReader::new(body);
     let Some([x, y, z, heading]) = r.read_i32_array::<4>() else {
@@ -1177,25 +1180,21 @@ pub(crate) fn handle_cannot_move_anymore(world: &mut World, client_id: u32, body
         return;
     };
 
-    let moving = is_moving(world, object_id);
-
     // `if (getIntention() == MOVE_TO || getIntention() == CAST) setIntention(ACTIVE)`
-    // — an attack or interact intention survives, and its own think re-issues
-    // the walk.
-    let clear = matches!(
+    // — an attack, interact, pick-up or follow intention survives, and its
+    // own think re-issues the walk.
+    let cast = matches!(
         world
             .objects
             .get_component::<components::combat::Intent>(&object_id)
             .map(|i| i.0),
         Some(crate::model::PlayerIntent::Cast { .. })
     );
-    if clear {
-        world
-            .objects
-            .remove_component::<components::combat::Intent>(&object_id);
+    if cast || is_move_to_intention(world, object_id) {
+        crate::game_loop::combat::set_player_idle_intention(world, object_id);
     }
 
-    if !moving {
+    if !is_moving(world, object_id) {
         return;
     }
     // `stopMove(loc)`: `_move = null`, `_cursorKeyMovement = false`, and land
@@ -1216,6 +1215,22 @@ pub(crate) fn handle_cannot_move_anymore(world: &mut World, client_id: u32, body
         object_id,
         &server_packets::stop_move(object_id, x, y, z, heading),
     );
+}
+
+/// A player's `Intention.MOVE_TO` as the port holds it: a walk under way
+/// (or a path search still out) with no intention component and no follow —
+/// the plain click or keyboard walk (`MoveBackwardToLocation` →
+/// `setIntention(MOVE_TO)`). An attack, cast, interact or pick-up chase
+/// carries its `Intent`, a follow its `Following`.
+pub(crate) fn is_move_to_intention(world: &World, object_id: i32) -> bool {
+    world.objects.has_component::<Player>(&object_id)
+        && is_moving(world, object_id)
+        && !world
+            .objects
+            .has_component::<components::combat::Intent>(&object_id)
+        && !world
+            .objects
+            .has_component::<components::space::Following>(&object_id)
 }
 
 /// `StartRotating` (0x5B) — the client turning on the spot with the keyboard,

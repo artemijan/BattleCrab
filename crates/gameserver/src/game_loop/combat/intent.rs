@@ -311,6 +311,11 @@ pub(crate) fn attack_intent(
         return;
     }
     stop_follow(world, object_id);
+    // A new ATTACK intention thinks (`onIntentionAttack` → THINK), a held
+    // non-attack-weapon refusal included.
+    world
+        .objects
+        .remove_component::<components::combat::AttackDormant>(&object_id);
     world.objects.add_components(
         &object_id,
         components::combat::Intent(PlayerIntent::Attack { target_object_id }),
@@ -343,6 +348,9 @@ fn forced_npc_attack_allowed(world: &World, attacker_oid: i32, target_oid: i32) 
 /// this only sets the intent and thinks once.
 pub(crate) fn resume_attack_intent(world: &mut World, object_id: i32, target_object_id: i32) {
     stop_follow(world, object_id);
+    world
+        .objects
+        .remove_component::<components::combat::AttackDormant>(&object_id);
     world.objects.add_components(
         &object_id,
         components::combat::Intent(PlayerIntent::Attack { target_object_id }),
@@ -614,6 +622,14 @@ fn player_attack_think(world: &mut World, object_id: i32) {
         return;
     };
 
+    // A swing refused for a non-attack weapon: Java's AI waits for its next
+    // event, which clears the marker.
+    if world
+        .objects
+        .has_component::<components::combat::AttackDormant>(&object_id)
+    {
+        return;
+    }
     let dead = helpers::is_dead(world, object_id);
     if dead
         || world
@@ -631,12 +647,11 @@ fn player_attack_think(world: &mut World, object_id: i32) {
     if crate::game_loop::abnormal::is_blocked_from_actions(world, object_id) {
         return;
     }
-    // Target gone or dead → drop the intent (Java `checkTargetLostOrDead` →
-    // ACTIVE intention). A breached siege gate counts as dead.
+    // Target gone or dead → Java `checkTargetLostOrDead` → `setIntention(ACTIVE)`,
+    // IDLE for a player: the chase (follow and walk) stops too. A breached
+    // siege gate counts as dead.
     if target_is_dead(world, target_object_id) {
-        world
-            .objects
-            .remove_component::<components::combat::Intent>(&object_id);
+        set_player_idle_intention(world, object_id);
         return;
     }
     // Mid-swing: wait for the attack period to pass (`isAttackingNow`).
@@ -665,9 +680,17 @@ fn player_attack_think(world: &mut World, object_id: i32) {
         .has_component::<components::combat::QueuedAction>(&object_id)
     {
         run_queued_action(world, object_id, false);
+        // A cast takes over; a replay refused inside `castSkill` set the
+        // player IDLE (`doCast`'s failed cast), which ends the loop too.
         if world
             .objects
             .has_component::<components::combat::Casting>(&object_id)
+            || !world
+                .objects
+                .get_component::<components::combat::Intent>(&object_id)
+                .is_some_and(|i| {
+                    matches!(i.0, PlayerIntent::Attack { target_object_id: t } if t == target_object_id)
+                })
         {
             return;
         }
@@ -789,6 +812,9 @@ pub(crate) fn set_player_idle_intention(world: &mut World, object_id: i32) {
     world
         .objects
         .remove_component::<components::combat::Intent>(&object_id);
+    world
+        .objects
+        .remove_component::<components::combat::AttackDormant>(&object_id);
     if matches!(
         world.objects.get_component::<QueuedAction>(&object_id),
         Some(QueuedAction::Move { .. })
@@ -796,6 +822,71 @@ pub(crate) fn set_player_idle_intention(world: &mut World, object_id: i32) {
         world.objects.remove_component::<QueuedAction>(&object_id);
     }
     position::stop_movement(world, object_id);
+}
+
+/// `checkTargetLost`'s geodata leg for a player's walk-to-cast: moving, it
+/// asks `canMoveToTarget` from where it stands to the target; standing,
+/// `canSeeTarget`.
+fn cast_target_reachable(world: &World, object_id: i32, target_object_id: i32) -> bool {
+    let (Some(from), Some(to)) = (
+        maybe_position(world, object_id),
+        maybe_position(world, target_object_id),
+    ) else {
+        return true;
+    };
+    if position::is_moving(world, object_id) {
+        world
+            .geo_of(object_id)
+            .can_move_to_target(from.x, from.y, from.z, to.x, to.y, to.z)
+    } else {
+        position::can_see_object(world, object_id, &from, target_object_id, &to)
+    }
+}
+
+/// The object a player's AI holds as its target (`AbstractAI.getTarget()`):
+/// the attack, interact, follow or pick-up intention's. A cast's target is
+/// the AI's cast target instead (`setCastTarget`), so it is not one.
+pub(crate) fn ai_target(world: &World, object_id: i32) -> Option<i32> {
+    match world
+        .objects
+        .get_component::<components::combat::Intent>(&object_id)?
+        .0
+    {
+        PlayerIntent::Attack { target_object_id }
+        | PlayerIntent::Interact { target_object_id }
+        | PlayerIntent::Follow { target_object_id } => Some(target_object_id),
+        PlayerIntent::PickUp { item_object_id } => Some(item_object_id),
+        PlayerIntent::Cast { .. } => None,
+    }
+}
+
+/// `CreatureAI.onActionForgetObject` at a player's AI, for `object_id`
+/// leaving its sight (`World.removeVisibleObject` / `switchRegion`): when the
+/// AI's target is the object, `setTarget(null)`, a running follow stops
+/// (`clientStopMoving` + `stopFollow`), and, the intention not being MOVE_TO
+/// (a player holding a target never is), `setIntention(ACTIVE)` — IDLE. The
+/// handler's `abortCast` of a cast aimed at the object is not part of this.
+pub(crate) fn player_forget_object(world: &mut World, player_oid: i32, object_id: i32) {
+    if ai_target(world, player_oid) == Some(object_id) {
+        set_player_idle_intention(world, player_oid);
+    }
+}
+
+/// [`player_forget_object`] for every player whose AI holds `object_id`, for
+/// an object leaving the world (despawn, decay, a ground item taken, a
+/// teleport's `decayMe`).
+pub(crate) fn players_forget_object(world: &mut World, object_id: i32) {
+    let mut holders: Vec<i32> = Vec::new();
+    world
+        .objects
+        .for_each_mut::<(&crate::model::Player, &components::combat::Intent)>(|(p, _)| {
+            holders.push(p.object_id);
+        });
+    for holder in holders {
+        if holder != object_id {
+            player_forget_object(world, holder, object_id);
+        }
+    }
 }
 
 /// `Creature.moveToLocation` / `moveToNextRoutePoint`: `if ((ticksToMove *
@@ -1507,28 +1598,37 @@ pub(crate) fn player_cast_think(world: &mut World, object_id: i32) {
     {
         return;
     }
-    // `checkTargetLost`: a dead or vanished target drops the intention. A
+    // `checkTargetLost`: a dead or vanished target drops the intention —
+    // `setIntention(ACTIVE)`, IDLE for a player, so the walk stops too. A
     // siege door carries no `Vitals` (its HP lives on the `Door` component), so
     // use the door-aware `target_is_dead` — otherwise `vitals_of` reads `None`
     // for a door and the walk-to-cast is abandoned before it starts.
     if target_is_dead(world, target_object_id) {
-        world
-            .objects
-            .remove_component::<components::combat::Intent>(&object_id);
+        set_player_idle_intention(world, object_id);
         return;
     }
-    let cast_range = world
+    let skill = world
         .objects
         .get_component::<components::skills::SkillBook>(&object_id)
         .and_then(|book| book.0.get(&skill_id))
         .and_then(|&level| world.data.skill_data.get(skill_id, level))
-        .map(|s| s.cast_range);
-    let Some(cast_range) = cast_range else {
+        .map(|s| (s.cast_range, s.is_bad() && s.affect_range > 0));
+    let Some((cast_range, negative_area)) = skill else {
         world
             .objects
             .remove_component::<components::combat::Intent>(&object_id);
         return;
     };
+    // `checkTargetLost`'s geodata leg, for a skill with a negative effect and
+    // an affect range: a moving player that can no longer walk to the target
+    // (`canMoveToTarget`), or a standing one that cannot see it
+    // (`canSeeTarget`), goes IDLE. J, fixed: Java reads the AI's `_skill`,
+    // which the interact and pick-up thinks also run with the last cast's
+    // skill still set; the port applies the leg to the cast it belongs to.
+    if negative_area && !cast_target_reachable(world, object_id, target_object_id) {
+        set_player_idle_intention(world, object_id);
+        return;
+    }
     // `maybeMoveToPawn(target, getMagicalAttackRange(skill))` — the same helper
     // `thinkAttack` uses, with the skill's cast range in place of the weapon's
     // attack range. Its reach (`castRange` + both collision radii, 2D) is the
@@ -1705,11 +1805,9 @@ fn player_interact_think(world: &mut World, object_id: i32) {
     {
         return;
     }
-    // Target gone → drop the intention (Java `checkTargetLost`).
+    // Target gone → Java `checkTargetLost` → `setIntention(ACTIVE)`: IDLE.
     let Some(target) = combatant(world, target_object_id) else {
-        world
-            .objects
-            .remove_component::<components::combat::Intent>(&object_id);
+        set_player_idle_intention(world, object_id);
         return;
     };
     const INTERACT_APPROACH_RANGE: i32 = 36;
@@ -1819,16 +1917,15 @@ fn player_pickup_think(world: &mut World, object_id: i32) {
     {
         return;
     }
-    // `checkTargetLost` — someone else got there first, or it decayed.
+    // `checkTargetLost` — someone else got there first, or it decayed:
+    // `setIntention(ACTIVE)`, IDLE for a player.
     let (Some(item_pos), true) = (
         maybe_position(world, item_object_id),
         world
             .objects
             .has_component::<components::commerce::GroundItem>(&item_object_id),
     ) else {
-        world
-            .objects
-            .remove_component::<components::combat::Intent>(&object_id);
+        set_player_idle_intention(world, object_id);
         return;
     };
     // The item is a plain `WorldObject`, so `maybeMoveToPawn` adds only the

@@ -634,94 +634,116 @@ pub(crate) fn use_magic_on(
         return;
     }
 
-    // `checkUseConditions`' opening line: `skill.isFlyType() &&
-    // caster.isMovementDisabled()` — a rooted caster cannot rush. Bare
-    // ActionFailed, no message.
-    if skill.fly.is_some() && crate::game_loop::abnormal::is_movement_disabled(world, object_id) {
-        helpers::send_action_failed(world, client_id);
-        return;
-    }
-    // `ON_CREATURE_SKILL_USE`, next in `checkUseConditions`: `BlockSkill`'s
-    // listener terminates the cast.
-    if crate::game_loop::skills::effects::skill_use_blocked(world, object_id, &skill) {
-        helpers::send_action_failed(world, client_id);
-        return;
-    }
+    // `setIntention(CAST)` (`changeIntention`): a held non-attack-weapon
+    // refusal is over — the ATTACK intention resumes after the cast.
+    world
+        .objects
+        .remove_component::<components::combat::AttackDormant>(&object_id);
 
-    // MP/HP prechecks (`checkUseConditions`).
-    // Java `checkUseConditions`: `getMpConsume(skill) + getMpInitialConsume(skill)`
-    // — the consume is rate-scaled, the *initial* consume is not.
-    let scaled_mp_consume =
-        crate::game_loop::skills::effects::mp_consume_for(world, object_id, &skill);
-    let Some(v) = world
-        .objects
-        .get_component::<components::stats::Vitals>(&object_id)
-    else {
-        return;
-    };
-    if v.cur_mp < (skill.mp_initial_consume + scaled_mp_consume) as f64 {
-        helpers::send_sm_and_action_failed(world, client_id, sm_ids::NOT_ENOUGH_MP, &[]);
-        return;
-    }
-    if v.cur_hp <= skill.hp_consume as f64 {
-        helpers::send_sm_and_action_failed(world, client_id, sm_ids::NOT_ENOUGH_HP, &[]);
-        return;
-    }
-    // `checkUseConditions`' weapon gate: a non-GM holding a
-    // `useWeaponSkillsOnly` weapon casts only its NORMAL item skills. Java's
-    // `getSkills(NORMAL)` is null — no gate — only when the weapon has no
-    // `<skills>` at all; one with only typed skills refuses everything. The
-    // message alone, no ActionFailed.
-    let rhand = world
-        .objects
-        .get_component::<crate::model::inventory::Inventory>(&object_id)
-        .map(|inv| inv.paperdoll_item_id(crate::model::inventory::PaperdollSlot::RHand))
-        .unwrap_or(0);
-    if rhand != 0
-        && world.data.item_data.uses_weapon_skills_only(rhand)
-        && !world
+    // From here to the range gate Java runs inside `doCast` →
+    // `SkillCaster.castSkill` (`checkUseConditions` and the Olympiad
+    // countdown), after `useMagic` has set the CAST intention. A refusal
+    // there is `doCast`'s failed cast: `ActionFailed.get(castingType)` and
+    // `setIntention(ACTIVE)` — IDLE for a player, so an attack it interrupts,
+    // a follow and a walk all end.
+    let refused_in_cast_skill = 'cast_skill: {
+        // `checkUseConditions`' opening line: `skill.isFlyType() &&
+        // caster.isMovementDisabled()` — a rooted caster cannot rush. Bare
+        // ActionFailed, no message.
+        if skill.fly.is_some() && crate::game_loop::abnormal::is_movement_disabled(world, object_id)
+        {
+            helpers::send_action_failed(world, client_id);
+            break 'cast_skill true;
+        }
+        // `ON_CREATURE_SKILL_USE`, next in `checkUseConditions`: `BlockSkill`'s
+        // listener terminates the cast.
+        if crate::game_loop::skills::effects::skill_use_blocked(world, object_id, &skill) {
+            helpers::send_action_failed(world, client_id);
+            break 'cast_skill true;
+        }
+
+        // MP/HP prechecks (`checkUseConditions`).
+        // Java `checkUseConditions`: `getMpConsume(skill) + getMpInitialConsume(skill)`
+        // — the consume is rate-scaled, the *initial* consume is not.
+        let scaled_mp_consume =
+            crate::game_loop::skills::effects::mp_consume_for(world, object_id, &skill);
+        let Some(v) = world
             .objects
-            .get_component::<Player>(&object_id)
-            .is_some_and(|p| p.is_gm(&world.data))
-        && let Some(weapon) = world.data.item_data.get(rhand)
-        && !(weapon.item_skills.is_empty() && weapon.typed_skills.is_empty())
-        && !weapon.item_skills.iter().any(|&(id, _)| id == skill.id)
-    {
-        helpers::send_to_client(
-            world,
-            client_id,
-            server_packets::system_message_with(
-                sm_ids::THAT_WEAPON_CANNOT_USE_ANY_OTHER_SKILL_EXCEPT_THE_WEAPON_S_SKILL,
-                &[],
-            ),
-        );
-        return;
-    }
-    // Reagent gate (`SkillCaster.checkUseConditions`): the skill's
-    // `itemConsumeId × itemConsumeCount` must be in inventory — SM 2156.
-    // (Java uses a different message for SUMMON-effect skills; that path is
-    // G29's.) The consume itself happens at cast start (`start_casting`).
-    if skill.item_consume_id > 0 && skill.item_consume_count > 0 {
-        let have = world
+            .get_component::<components::stats::Vitals>(&object_id)
+        else {
+            return;
+        };
+        if v.cur_mp < (skill.mp_initial_consume + scaled_mp_consume) as f64 {
+            helpers::send_sm_and_action_failed(world, client_id, sm_ids::NOT_ENOUGH_MP, &[]);
+            break 'cast_skill true;
+        }
+        if v.cur_hp <= skill.hp_consume as f64 {
+            helpers::send_sm_and_action_failed(world, client_id, sm_ids::NOT_ENOUGH_HP, &[]);
+            break 'cast_skill true;
+        }
+        // `checkUseConditions`' weapon gate: a non-GM holding a
+        // `useWeaponSkillsOnly` weapon casts only its NORMAL item skills. Java's
+        // `getSkills(NORMAL)` is null — no gate — only when the weapon has no
+        // `<skills>` at all; one with only typed skills refuses everything.
+        // `checkUseConditions` sends the message alone; the `ActionFailed` is
+        // `doCast`'s, below.
+        let rhand = world
             .objects
             .get_component::<crate::model::inventory::Inventory>(&object_id)
-            .map(|inv| inv.count_of(skill.item_consume_id))
+            .map(|inv| inv.paperdoll_item_id(crate::model::inventory::PaperdollSlot::RHand))
             .unwrap_or(0);
-        if have < skill.item_consume_count as i64 {
-            helpers::send_sm_and_action_failed(
+        if rhand != 0
+            && world.data.item_data.uses_weapon_skills_only(rhand)
+            && !world
+                .objects
+                .get_component::<Player>(&object_id)
+                .is_some_and(|p| p.is_gm(&world.data))
+            && let Some(weapon) = world.data.item_data.get(rhand)
+            && !(weapon.item_skills.is_empty() && weapon.typed_skills.is_empty())
+            && !weapon.item_skills.iter().any(|&(id, _)| id == skill.id)
+        {
+            helpers::send_to_client(
                 world,
                 client_id,
-                sm_ids::THERE_ARE_NOT_ENOUGH_NECESSARY_ITEMS_TO_USE_THE_SKILL,
-                &[],
+                server_packets::system_message_with(
+                    sm_ids::THAT_WEAPON_CANNOT_USE_ANY_OTHER_SKILL_EXCEPT_THE_WEAPON_S_SKILL,
+                    &[],
+                ),
             );
-            return;
+            break 'cast_skill true;
         }
-    }
-    if refused_in_sayune_zone(world, client_id, object_id)
-        || refused_on_air_ship(world, client_id, object_id, &skill)
-        || refused_for_fame_or_clan_reputation(world, client_id, object_id, &skill)
-        || refused_in_olympiad(world, client_id, object_id, target_oid, &skill)
-    {
+        // Reagent gate (`SkillCaster.checkUseConditions`): the skill's
+        // `itemConsumeId × itemConsumeCount` must be in inventory — SM 2156.
+        // (Java uses a different message for SUMMON-effect skills; that path is
+        // G29's.) The consume itself happens at cast start (`start_casting`).
+        if skill.item_consume_id > 0 && skill.item_consume_count > 0 {
+            let have = world
+                .objects
+                .get_component::<crate::model::inventory::Inventory>(&object_id)
+                .map(|inv| inv.count_of(skill.item_consume_id))
+                .unwrap_or(0);
+            if have < skill.item_consume_count as i64 {
+                helpers::send_sm_and_action_failed(
+                    world,
+                    client_id,
+                    sm_ids::THERE_ARE_NOT_ENOUGH_NECESSARY_ITEMS_TO_USE_THE_SKILL,
+                    &[],
+                );
+                break 'cast_skill true;
+            }
+        }
+        if refused_in_sayune_zone(world, client_id, object_id)
+            || refused_on_air_ship(world, client_id, object_id, &skill)
+            || refused_for_fame_or_clan_reputation(world, client_id, object_id, &skill)
+            || refused_in_olympiad(world, client_id, object_id, target_oid, &skill)
+        {
+            break 'cast_skill true;
+        }
+        false
+    };
+    if refused_in_cast_skill {
+        helpers::send_action_failed(world, client_id);
+        crate::game_loop::combat::set_player_idle_intention(world, object_id);
         return;
     }
 
@@ -764,7 +786,8 @@ pub(crate) fn use_magic_on(
 
     // Past every reject: this click is now the player's order — a walk-to-cast
     // still in flight is superseded (Java: each accepted `useMagic` sets a
-    // fresh CAST intention; a rejected one leaves the old intention running).
+    // fresh CAST intention; one `useMagic` rejects leaves the old intention
+    // running, while a `castSkill` refusal above went IDLE).
     crate::game_loop::combat::stop_follow(world, object_id);
     crate::game_loop::social::couple_action::on_intention(world, object_id, true);
     if matches!(

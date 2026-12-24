@@ -7,11 +7,11 @@ use crate::data::item_data::template::ItemTemplate;
 use crate::model::inventory::Inventory;
 use crate::model::stats::Stat;
 
-const ATTACKER: i32 = 2001;
-const CID: u32 = 1;
+pub(super) const ATTACKER: i32 = 2001;
+pub(super) const CID: u32 = 1;
 const DUAL_ID: i32 = 8200;
 const POLE_ID: i32 = 8201;
-const SWORD_ID: i32 = 8202;
+pub(super) const SWORD_ID: i32 = 8202;
 
 fn weapon_template(item_id: i32, name: &str, radius: i32, angle: i32) -> ItemTemplate {
     ItemTemplate {
@@ -74,7 +74,7 @@ fn weapon_template(item_id: i32, name: &str, radius: i32, angle: i32) -> ItemTem
     }
 }
 
-fn melee_world() -> (World, db::CmdRx, UnboundedReceiver<LoginLinkCommand>) {
+pub(super) fn melee_world() -> (World, db::CmdRx, UnboundedReceiver<LoginLinkCommand>) {
     let (mut world, db, l) = cast_test_world();
     // Real geometry: a polearm reaches 66 with a 120° arc; a sword 40/120.
     world
@@ -104,7 +104,7 @@ fn melee_world() -> (World, db::CmdRx, UnboundedReceiver<LoginLinkCommand>) {
     (world, db, l)
 }
 
-fn equip(world: &mut World, item_id: i32) {
+pub(super) fn equip(world: &mut World, item_id: i32) {
     let obj_id = 0x5100_0000 + item_id;
     let World { objects, data, .. } = world;
     let inv = objects

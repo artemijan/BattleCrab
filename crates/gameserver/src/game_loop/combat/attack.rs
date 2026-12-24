@@ -108,7 +108,8 @@ pub(crate) fn do_auto_attack(world: &mut World, attacker_oid: i32, target_oid: i
                 &[],
             );
         }
-        // `getAI().setIntention(ACTIVE)`: IDLE for a player.
+        // `getAI().setIntention(ACTIVE)`: IDLE for a player, an NPC's AI back
+        // to its scan (as `refuses_swing` does); a summon's order is dropped.
         if world
             .objects
             .has_component::<crate::model::Player>(&attacker_oid)
@@ -116,14 +117,22 @@ pub(crate) fn do_auto_attack(world: &mut World, attacker_oid: i32, target_oid: i
             super::set_player_idle_intention(world, attacker_oid);
         } else {
             world.objects.remove_component::<Intent>(&attacker_oid);
+            if world
+                .objects
+                .has_component::<crate::model::npc::Npc>(&attacker_oid)
+                && !helpers::is_playable(world, attacker_oid)
+            {
+                npc::ai::set_active_intention(world, attacker_oid);
+            }
         }
         return;
     }
 
     // `if (!weaponItem.isAttackWeapon() && !isGM())`: the corroded fishing
     // rods and the siege / territory flags cannot strike. Only a player holds
-    // a weapon item here (`Npc.getActiveWeaponItem` is null). The intent is
-    // dropped as for the LOS refusal, so the loop does not retry every tick.
+    // a weapon item here (`Npc.getActiveWeaponItem` is null). Java keeps the
+    // ATTACK intention and nothing thinks again until the next AI event, so
+    // the intent stays and `AttackDormant` holds the every-tick think.
     let non_attack_weapon = world
         .objects
         .get_component::<crate::model::Player>(&attacker_oid)
@@ -146,7 +155,12 @@ pub(crate) fn do_auto_attack(world: &mut World, attacker_oid: i32, target_oid: i
         if let Some(client_id) = helpers::client_for_player(world, attacker_oid) {
             helpers::send_sm_and_action_failed(world, client_id, sm, &[]);
         }
-        world.objects.remove_component::<Intent>(&attacker_oid);
+        if world.objects.has_component::<Intent>(&attacker_oid) {
+            world.objects.add_components(
+                &attacker_oid,
+                crate::model::components::combat::AttackDormant,
+            );
+        }
         return;
     }
 

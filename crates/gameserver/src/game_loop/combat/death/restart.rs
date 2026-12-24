@@ -6,7 +6,6 @@ use crate::game_loop::space::position;
 use crate::game_loop::space::position::maybe_position;
 
 use crate::model::Player;
-use crate::model::components::combat::Intent;
 use crate::model::components::space::Position;
 use crate::model::components::stats::Vitals;
 use crate::network::client_packets as cp;
@@ -734,7 +733,6 @@ pub(crate) fn teleport_player_headed(
     } else {
         world.geo.get_height(x, y, z)
     } + 5;
-    world.objects.remove_component::<Intent>(&player_oid);
     world
         .objects
         .remove_component::<crate::model::components::combat::QueuedAction>(&player_oid);
@@ -756,6 +754,9 @@ pub(crate) fn teleport_player_headed(
     // F47: a summoner's Clone Attack clones do not follow a teleport.
     crate::game_loop::npc::doppelganger::remove_all_of(world, player_oid);
     crate::game_loop::combat::target::drop_target_notify(world, player_oid);
+    // `getAI().setIntention(ACTIVE)` after `setTeleporting(true)`: IDLE for a
+    // player — the intention goes and a follow (an attack chase's too) stops.
+    crate::game_loop::combat::set_player_idle_intention(world, player_oid);
     if !world.objects.has_component::<Position>(&player_oid) {
         return;
     }

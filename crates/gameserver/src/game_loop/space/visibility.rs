@@ -671,6 +671,14 @@ pub(crate) fn update_region(world: &mut World, object_id: i32) {
             crate::game_loop::combat::target::drop_target_notify(world, object_id);
         }
     }
+    // `EVT_FORGET_OBJECT` at the mover's own AI for what dropped out of its
+    // block: an AI target (attack, interact, follow, pick-up) out of sight
+    // sets the player IDLE.
+    if let Some(aim) = crate::game_loop::combat::ai_target(world, object_id)
+        && region_cell_of(world, aim).is_some_and(|r| !regions_adjacent(new, r))
+    {
+        crate::game_loop::combat::player_forget_object(world, object_id, aim);
+    }
 
     // Java also fires `EVT_FORGET_OBJECT` at the AI of everything that just
     // dropped out of the mover's block. For an `Attackable` mid-fight that
@@ -857,6 +865,7 @@ pub(crate) fn update_region(world: &mut World, object_id: i32) {
             // Target drops (with their TargetUnselected) precede the
             // DeleteObject, as in Java. The mover's own target was already
             // handled above; the guard makes a second call a no-op anyway.
+            crate::game_loop::combat::player_forget_object(world, other_id, object_id);
             drop_target_if_pointing_at(world, other_id, object_id);
             drop_target_if_pointing_at(world, object_id, other_id);
             send_to_client(
@@ -899,7 +908,9 @@ pub(crate) fn on_leave_world(world: &mut World, object_id: i32) {
     }
     for (cid, other_id) in observers {
         // TargetUnselected before DeleteObject (Java `removeVisibleObject`
-        // runs `setTarget(null)` first) — see `drop_target_notify`.
+        // runs `setTarget(null)` first) — see `drop_target_notify`. The
+        // observer's AI forgets the leaver first (`EVT_FORGET_OBJECT`).
+        crate::game_loop::combat::player_forget_object(world, other_id, object_id);
         drop_target_if_pointing_at(world, other_id, object_id);
         send_to_client(world, cid, server_packets::delete_object(object_id));
     }
@@ -1049,6 +1060,7 @@ pub(crate) fn update_npc_region(world: &mut World, npc_object_id: i32) {
                 cs.send(pkt.clone());
             }
         } else {
+            crate::game_loop::combat::player_forget_object(world, player_id, npc_object_id);
             drop_target_if_pointing_at(world, player_id, npc_object_id);
             send_to_client(world, cid, server_packets::delete_object(npc_object_id));
         }
@@ -1148,6 +1160,20 @@ pub(crate) fn movement_tick(world: &mut World) {
             .has_component::<crate::model::components::combat::Casting>(id)
         {
             crate::game_loop::space::position::client_stopped_moving(world, *id);
+            // `if (getIntention() == MOVE_TO) setIntention(ACTIVE)`: IDLE for a
+            // player, which also forgets a move held back for later. The walk
+            // just ended, so MOVE_TO is a player with no intention and no
+            // follow (see `is_move_to_intention`).
+            if world.objects.has_component::<crate::model::Player>(id)
+                && !world
+                    .objects
+                    .has_component::<crate::model::components::combat::Intent>(id)
+                && !world
+                    .objects
+                    .has_component::<crate::model::components::space::Following>(id)
+            {
+                crate::game_loop::combat::set_player_idle_intention(world, *id);
+            }
         }
         crate::game_loop::social::couple_action::on_arrived(world, *id);
         crate::game_loop::character::sit_stand::on_arrived(world, *id);
