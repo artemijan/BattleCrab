@@ -819,6 +819,13 @@ fn setclass_drops_a_dye_the_new_class_cannot_wear() {
     // Find a dye this dist restricts, and a class that may not wear it. Driven
     // off `list_for_class`: a dye that some class can wear and another cannot is
     // exactly the case the removal exists for.
+    // `//setclass` refuses the class the player already has (Java's
+    // `getId() != classidval`), so the forbidden class must be another one.
+    let current = world
+        .objects
+        .get_component::<Player>(&7140)
+        .unwrap()
+        .class_id;
     let (dye_id, forbidden_class) = (0..88)
         .filter(|c| world.data.player_templates.get(*c).is_some())
         .find_map(|allowed_class| {
@@ -830,7 +837,9 @@ fn setclass_drops_a_dye_the_new_class_cannot_wear() {
                 .dye_id;
             let h = world.data.hennas.get(dye)?;
             let bad = (0..88).find(|c| {
-                world.data.player_templates.get(*c).is_some() && !h.is_allowed_class(*c)
+                *c != current
+                    && world.data.player_templates.get(*c).is_some()
+                    && !h.is_allowed_class(*c)
             })?;
             Some((dye, bad))
         })

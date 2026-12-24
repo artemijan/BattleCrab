@@ -256,6 +256,9 @@ fn lilith_escort_turns_on_a_healer() {
 fn helios_strikes_no_more_once_out_of_the_fight() {
     use crate::model::components::combat::Casting;
     let (mut world, _rx, kekropus) = super::helios_tests::superion();
+    // His skill choice is rolled: seeded (unseeded, the old three-second
+    // window failed now and then under load).
+    *world.rng.borrow_mut() = rand::SeedableRng::seed_from_u64(7);
     let boss = super::helios_tests::begin(&mut world, kekropus);
     super::helios_tests::hold_court(&mut world);
     // The raid steps back out of his aggro range (1000), within his reach.
@@ -266,12 +269,15 @@ fn helios_strikes_no_more_once_out_of_the_fight() {
         world.set_player_region(member, crate::world::region_of(at.0, at.1));
     }
     super::tauti_tests::strike(&mut world, boss, 0.9);
-    pass(&mut world, 3);
-    assert!(
+    // Each blow is a chance roll per skill timer: wait, second by second, for
+    // the first one (deterministic with the seed above).
+    let struck = (0..60).any(|_| {
+        super::tauti_tests::strike(&mut world, boss, 0.9);
+        pass(&mut world, 1);
         world.objects.has_component::<Casting>(&boss)
-            || !super::tauti_tests::casts(&mut world, boss, None, 3).is_empty(),
-        "in the fight he strikes"
-    );
+            || !super::tauti_tests::casts(&mut world, boss, None, 1).is_empty()
+    });
+    assert!(struck, "in the fight he strikes");
     world
         .objects
         .remove_component::<crate::model::npc::AggroList>(&boss);
