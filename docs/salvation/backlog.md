@@ -151,7 +151,6 @@ need an audit first. V items come first in each group.
 - [ ] **M** QuestTimer is not cancelled on NPC decay (call sites bind the context NPC by default where Java may pass null); no player-less or repeating QuestTimer — round15-quest-runtime-instances §2.2–2.3
 - [ ] **M** Quest timers are keyed (quest, name) per player, not (npc, player) — round15-quest-api §4.2
 - [ ] **M** The Block-Carrying Girl does not respawn within her nine seconds — round15-residences-minigames-seasonal §6.2
-- [ ] **M** Siege Defender AI: `returnHome` radii (40, commander 200), `useMagic` heal target, `addDamageHate`'s zero-hate skip, `onAction`'s 600 height limit — round16-castles-forts §4.4
 - [ ] **M** `Doorman.isAutoAttackable` for a monster is never asked; `SiegeFlag.onAction`'s 100 height limit not checked — round16-castles-forts §7.2, §8.2
 
 ## Network/packets

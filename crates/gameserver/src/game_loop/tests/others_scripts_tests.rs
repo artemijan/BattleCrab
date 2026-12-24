@@ -378,8 +378,13 @@ fn castle_doorman_opens_the_gates_except_during_a_siege() {
     let (mut world, _db, _l) = castle_world(GLUDIO_DOORMAN_OUTER, DOORMAN_POS);
     // Gludio's outer gate pair, named by the doorman's template parameters.
     let (door1, door2) = (19_210_001, 19_210_002);
-    model::door::spawn_door_for_test(&mut world, test_door(door1, DoorOpenMethod::None));
-    model::door::spawn_door_for_test(&mut world, test_door(door2, DoorOpenMethod::None));
+    // Where the gates stand, in Gludio's siege zone: `Castle.openCloseDoor`
+    // moves the castle's own doors only.
+    for (door, x) in [(door1, -18481), (door2, -18219)] {
+        let mut t = test_door(door, DoorOpenMethod::None);
+        (t.x, t.y, t.z) = (x, 113_065, -2476);
+        model::door::spawn_door_for_test(&mut world, t);
+    }
     {
         let mut t = crate::data::npc_data::default_template(GLUDIO_DOORMAN_OUTER);
         t.type_name = "Folk".into();

@@ -29,10 +29,12 @@ use crate::model::fort::{STATE_CONTRACTED, STATE_INDEPENDENT};
 use crate::network::server_packets::SmParam;
 use crate::network::server_packets::sm_ids;
 
-/// The Lord's Crown and the two side cloaks.
+/// The Lord's Crown and the two side cloaks: the lord's own (Cloak of Radiant
+/// Light, Cloak of Cold Darkness). The port gave the court magician's member
+/// cloaks (34925/34926) instead.
 const CROWN: i32 = 6841;
-const LORD_CLOAK_OF_LIGHT: i32 = 34925;
-const LORD_CLOAK_OF_DARK: i32 = 34926;
+const LORD_CLOAK_OF_LIGHT: i32 = 34996;
+const LORD_CLOAK_OF_DARK: i32 = 34997;
 
 /// Java `BUFFS` — the buffer function's 28-entry cast list, indexed by the
 /// `cast_buff <index>` bypass off `castlebuff-05/08.html`.
@@ -84,8 +86,7 @@ const CHAMBERLAIN_IDS: &[i32] = &[
 ];
 
 /// The static pages the manor branch navigates between (Java lists these as
-/// pass-through `event`s in `onEvent`). Everything else is either a wired verb
-/// or an unported console branch.
+/// pass-through `event`s in `onEvent`). Everything else is a verb below.
 const MANOR_PAGES: &[&str] = &[
     "chamberlain-01.html",
     "manor-help-01.html",
@@ -240,6 +241,11 @@ fn deposit(ctx: &mut QuestCtx, amount: i64) -> Option<String> {
 fn withdraw(ctx: &mut QuestCtx, amount: i64) -> Option<String> {
     if !vault_access(ctx) {
         return Some("chamberlain-21.html".to_string());
+    }
+    // J, fixed: Java parses a negative amount and takes the success branch —
+    // the treasury gains it and the player is "paid" nothing. Nothing moves.
+    if amount < 0 {
+        return Some("chamberlain-01.html".to_string());
     }
     let balance = castle_treasury(ctx);
     if amount > balance {
@@ -449,12 +455,9 @@ fn operate_door<'a>(
         return Some("chamberlain-08.html".to_string());
     }
     let open = tokens.next().and_then(|t| t.parse::<i32>().ok()) == Some(1);
+    let castle_id = chamberlain_castle_id(ctx.npc_id)?;
     for door_id in tokens.filter_map(|t| t.parse::<i32>().ok()) {
-        if open {
-            crate::game_loop::npc::doors::open_door_by_id(ctx.world, door_id);
-        } else {
-            close_door_by_id(ctx.world, door_id);
-        }
+        crate::game_loop::siege::doors::open_close_door(ctx.world, castle_id, door_id, open);
     }
     Some(
         if open {
@@ -464,23 +467,6 @@ fn operate_door<'a>(
         }
         .to_string(),
     )
-}
-
-/// `Door.closeMe` by door id (the mirror of `open_door_by_id`).
-fn close_door_by_id(world: &mut crate::world::World, door_id: i32) {
-    let oid = world.door_regions.values().flatten().copied().find(|oid| {
-        world
-            .objects
-            .get_component::<crate::model::components::space::InstanceDoorOpen>(oid)
-            .is_none()
-            && world
-                .objects
-                .get_component::<crate::model::door::Door>(oid)
-                .is_some_and(|d| d.door_id == door_id)
-    });
-    if let Some(oid) = oid {
-        crate::game_loop::npc::doors::close_door(world, oid);
-    }
 }
 
 // ---------------------------------------------------------------------------
@@ -535,8 +521,18 @@ fn upgrade_doors_confirm<'a>(
     let ty = tokens.next()?.parse::<i32>().ok()?;
     let level = tokens.next()?.parse::<i32>().ok()?;
     let price = door_upgrade_price(ctx, ty, level);
-    let doors: Vec<i32> = tokens.filter_map(|t| t.parse::<i32>().ok()).collect();
+    let castle_id = chamberlain_castle_id(ctx.npc_id)?;
+    // `castle.getDoor(doors[0])`, and `setDoorUpgrade` by the same lookup:
+    // another castle's door is not upgraded (the bypass named any door).
+    let ours = |ctx: &QuestCtx, id: i32| {
+        crate::game_loop::siege::doors::castle_door(ctx.world, castle_id, id).is_some()
+    };
+    let mut doors: Vec<i32> = tokens.filter_map(|t| t.parse::<i32>().ok()).collect();
     let &first = doors.first()?;
+    if !ours(ctx, first) {
+        return None;
+    }
+    doors.retain(|&id| ours(ctx, id));
     let current = door_upgrade_ratio(ctx.world, first);
     if current >= level {
         return Some(

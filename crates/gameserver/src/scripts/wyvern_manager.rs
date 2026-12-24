@@ -7,8 +7,8 @@
 //! (`AllowRideWyvernAlways = False`) every *castle* manager answers with the
 //! Seal of Strife block page (`wyvernmanager-dusk.html`) and never mounts —
 //! Java behaves identically (Seven Signs is gone from the codebase but the
-//! flag gates on) — so only the clan-hall manager (35419, unspawned hall) and
-//! GM `//ride_wyvern` produce actual wyverns until the flag is flipped.
+//! flag gates on) — so only the clan-hall managers (35419, 35638) and GM
+//! `//ride_wyvern` produce actual wyverns until the flag is flipped.
 //!
 //! The fortress managers (36457–36477) answer to the leader of the clan that
 //! holds the fortress, and their wyverns fly whatever the flag says.
@@ -24,14 +24,18 @@ const CRYSTAL_B_GRADE: i32 = 1460;
 const WYVERN: i32 = 12621;
 const WYVERN_FEE: i64 = 25;
 const STRIDER_LEVEL: i32 = 55;
+/// `MountType.STRIDER`.
+const MOUNT_STRIDER: u8 = 1;
 /// The strider species (incl. event ones) a wyvern can be exchanged for.
 const STRIDERS: &[i32] = &[12526, 12527, 12528, 16038, 16039, 16040, 16068, 13197];
 
-/// Castle managers + the clan-hall manager (35419). `MANAGERS` in Java.
+/// Castle managers, the clan-hall managers (35419, and Valens 35638 at the
+/// Fortress of the Dead, whom the port had left out) and the fortress
+/// managers. `MANAGERS` in Java.
 const MANAGER_IDS: &[i32] = &[
-    35101, 35143, 35185, 35227, 35275, 35317, 35364, 35510, 35536, 35556, 35419, 36457, 36458,
-    36459, 36460, 36461, 36462, 36463, 36464, 36465, 36466, 36467, 36468, 36469, 36470, 36471,
-    36472, 36473, 36474, 36475, 36476, 36477,
+    35101, 35143, 35185, 35227, 35275, 35317, 35364, 35510, 35536, 35556, 35419, 35638, 36457,
+    36458, 36459, 36460, 36461, 36462, 36463, 36464, 36465, 36466, 36467, 36468, 36469, 36470,
+    36471, 36472, 36473, 36474, 36475, 36476, 36477,
 ];
 
 #[derive(PartialEq)]
@@ -43,7 +47,7 @@ enum ManagerType {
 
 fn manager_type(npc_id: i32) -> ManagerType {
     match npc_id {
-        35419 => ManagerType::ClanHall,
+        35419 | 35638 => ManagerType::ClanHall,
         36457..=36477 => ManagerType::Fort,
         _ => ManagerType::Castle,
     }
@@ -125,8 +129,12 @@ impl QuestScript for WyvernManager {
             "RideWyvern" => {
                 let cfg = &ctx.world.cfg.feature;
                 if !cfg.allow_ride_wyvern_always {
+                    // A clan leader in a siege is refused unless the castle
+                    // standing here is his (`CastleManager.getCastle(npc)`).
                     if !cfg.allow_ride_wyvern_during_siege
-                        && (manager_in_siege(ctx) || player_in_siege(ctx))
+                        && ctx.is_clan_leader()
+                        && (player_in_siege(ctx) || manager_in_siege(ctx))
+                        && !is_castle_lord_here(ctx)
                     {
                         // Java `player.sendMessage(...)` — the plain-text SM.
                         crate::game_loop::helpers::send_sm_to_client(
@@ -134,7 +142,7 @@ impl QuestScript for WyvernManager {
                             ctx.client_id,
                             sm_ids::S1_2,
                             &[SmParam::Text(
-                                "You cannot summon wyvern while in siege.".to_string(),
+                                "You cannot summon a wyvern during a siege.".to_string(),
                             )],
                         );
                         return None;
@@ -176,6 +184,16 @@ fn mount_wyvern(ctx: &mut QuestCtx) -> String {
             p.is_mounted() && p.mount_level >= STRIDER_LEVEL && STRIDERS.contains(&p.mount_npc_id)
         });
     if !riding_strider {
+        // Not on a strider at all (a low one, or another kind, gets the page
+        // alone).
+        let strider = ctx
+            .world
+            .objects
+            .get_component::<Player>(&ctx.player)
+            .is_some_and(|p| p.mount_type == MOUNT_STRIDER);
+        if !strider {
+            ctx.send_sm(sm_ids::YOU_MAY_ONLY_RIDE_A_WYVERN_WHILE_YOU_RE_RIDING_A_STRIDER);
+        }
         return replace_part(ctx, "wyvernmanager-05.html");
     }
     if !(is_owner_clan(ctx) && ctx.quest_items_count(CRYSTAL_B_GRADE) >= WYVERN_FEE) {
@@ -187,6 +205,23 @@ fn mount_wyvern(ctx: &mut QuestCtx) -> String {
     // Java `player.mount(WYVERN, 0, true)` — MountType.WYVERN ordinal 2.
     crate::game_loop::admin::mounts::mount(ctx.world, player, WYVERN, 2, true);
     "wyvernmanager-04.html".to_string()
+}
+
+/// `CastleManager.getCastle(npc)` owned by the player's clan: the castle lord's
+/// exemption from the siege refusal.
+fn is_castle_lord_here(ctx: &QuestCtx) -> bool {
+    let Some(pos) = ctx.world.objects.get_component::<Position>(&ctx.npc) else {
+        return false;
+    };
+    let clan_id = ctx.player_clan_id();
+    clan_id != 0
+        && ctx
+            .world
+            .data
+            .zone_data
+            .siege_castle_at(pos.x, pos.y, pos.z)
+            .and_then(|id| crate::game_loop::siege::owner_clan_id_opt(ctx.world, id))
+            == Some(clan_id)
 }
 
 /// Java `isOwnerClan`: the player must be the *leader* of the clan owning

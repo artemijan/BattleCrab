@@ -5,27 +5,22 @@
 //! bypasses handled here; the state-changing verbs (`create_clan $name`,
 //! `multisell`) are `npc_…` bypasses handled by the
 //! bypass router (`create_clan` in `game_loop/clans.rs`; the rest are
-//! unported and log-drop). The Clan Advent login/logout skill listeners are
-//! not ported (no clan skills).
+//! unported and log-drop). The Clan Advent listeners (login, logout,
+//! profession change, clan join and leave) live in
+//! [`crate::game_loop::clans::clan_skills`] and `membership`.
 
 use crate::game_loop::quests::{QuestCtx, QuestScript};
 
 use super::VILLAGE_MASTERS as NPCS;
 
 /// Pages that require clan leadership, remapped to their `-no` variant for
-/// everyone else (the Java `LEADER_REQUIRED` map verbatim).
-const LEADER_REQUIRED: [(&str, &str); 11] = [
+/// everyone else (the Java `LEADER_REQUIRED` map verbatim). The port had seven
+/// more entries (`9000-12a` … `9000-15`), pages this dist does not ship.
+const LEADER_REQUIRED: [(&str, &str); 4] = [
     ("9000-03.htm", "9000-03-no.htm"),
     ("9000-04.htm", "9000-04-no.htm"),
     ("9000-05.htm", "9000-05-no.htm"),
     ("9000-07.htm", "9000-07-no.htm"),
-    ("9000-12a.htm", "9000-07-no.htm"),
-    ("9000-12b.htm", "9000-07-no.htm"),
-    ("9000-13a.htm", "9000-07-no.htm"),
-    ("9000-13b.htm", "9000-07-no.htm"),
-    ("9000-14a.htm", "9000-07-no.htm"),
-    ("9000-14b.htm", "9000-07-no.htm"),
-    ("9000-15.htm", "9000-07-no.htm"),
 ];
 
 pub struct ClanMaster;

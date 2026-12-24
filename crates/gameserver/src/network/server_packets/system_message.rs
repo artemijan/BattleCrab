@@ -131,6 +131,8 @@ pub mod sm_ids {
     /// "You are out of feed. Mount status canceled." — the mount feed task's
     /// force-dismount when the gauge empties.
     pub const YOU_ARE_OUT_OF_FEED_MOUNT_STATUS_CANCELED: i16 = 1248;
+    /// The wyvern manager, to someone not riding a strider.
+    pub const YOU_MAY_ONLY_RIDE_A_WYVERN_WHILE_YOU_RE_RIDING_A_STRIDER: i16 = 1249;
     /// `That character does not exist.` — the freight send with no other
     /// character on the account.
     pub const THAT_CHARACTER_DOES_NOT_EXIST: i16 = 873;
