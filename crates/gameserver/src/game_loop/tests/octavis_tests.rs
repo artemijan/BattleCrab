@@ -45,6 +45,9 @@ const EXTREME: Arena = Arena {
 fn place_all(world: &mut World, at: (i32, i32, i32)) {
     for member in RAID {
         set_position(world, member, at);
+        // `setXYZ` moves the region too: the bosses' `checkHate` forgets an
+        // attacker outside their surrounding regions.
+        visibility::update_region(world, member);
     }
 }
 

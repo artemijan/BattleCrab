@@ -1573,6 +1573,11 @@ fn sitting_down_keeps_the_combat_stance_ticking_toward_its_own_expiry() {
         &world.data.stat_bonus,
     );
     world.objects.add_components(&npc_oid, cs);
+    // A struck monster thinks in the blow and swings back; every hit it lands
+    // re-arms the stance, which this test must not be measuring.
+    world
+        .objects
+        .add_components(&npc_oid, model::components::combat::CoreAiDisabled);
 
     handle_action(&mut world, 1, &action_body(npc_oid, 0));
     world.force_rolls([0, 99, 10]);

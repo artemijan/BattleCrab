@@ -1274,6 +1274,8 @@ async fn character_create_inserts_into_real_schema() {
     };
     let mut world = World::new(link_tx, 7, 3, 0, data, db_tx);
     apply_dist_general_config(&mut world);
+    // As in `test_world`: fixtures drive a whole interaction from one tick.
+    world.cfg.flood_protector = crate::config::FloodProtectorsConfig::disabled();
 
     let (out_tx, _out_rx) = tokio::sync::mpsc::unbounded_channel();
     let account = format!("acct{}", std::process::id());
@@ -1708,6 +1710,8 @@ fn cast_test_world() -> (World, db::CmdRx, UnboundedReceiver<LoginLinkCommand>) 
 
     let mut world = World::new(link_tx, 7, 3, 0, data, db_tx.clone());
     apply_dist_general_config(&mut world);
+    // As in `test_world`: fixtures drive a whole interaction from one tick.
+    world.cfg.flood_protector = crate::config::FloodProtectorsConfig::disabled();
     (world, db_rx, link_rx)
 }
 /// A session authenticated as `account` and sitting in the lobby with `chars`

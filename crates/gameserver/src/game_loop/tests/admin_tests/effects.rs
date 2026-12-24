@@ -1130,15 +1130,29 @@ fn admin_gmspeed_scales_a_targeted_npc() {
         .add_components(&7110, TargetRef(Some(NPC_OID)));
     drain(&mut gm_rx);
 
+    let base_run = world
+        .objects
+        .get_component::<Speeds>(&NPC_OID)
+        .unwrap()
+        .base_run_spd;
     on_packet(&mut world, 1, build_admin("gmspeed 5"));
+    // `addFixedValue(stat, base × mult)`, as on a player.
+    assert_eq!(
+        world
+            .objects
+            .get_component::<model::components::stats::GmSpeedFixed>(&NPC_OID)
+            .map(|g| g.0),
+        Some(5.0),
+        "the NPC target is scaled"
+    );
     assert_eq!(
         world
             .objects
             .get_component::<Speeds>(&NPC_OID)
             .unwrap()
-            .move_multiplier,
-        5.0,
-        "the NPC target is scaled"
+            .run_spd,
+        base_run * 5.0,
+        "its run speed fixed at template base × 5"
     );
     assert_eq!(
         world

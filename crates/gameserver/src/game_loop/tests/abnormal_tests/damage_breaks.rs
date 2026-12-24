@@ -114,6 +114,10 @@ fn a_hit_can_strip_a_real_target_mark() {
         has(&world, NPC_OID, REAL_TARGET_ID),
         "a DoT tick does not roll"
     );
+    // The tick woke the monster, whose think in the blow may have drawn the
+    // pinned roll; pin it again for the hit.
+    world.clear_forced_rolls();
+    world.force_rolls([0]);
     hit(&mut world, NPC_OID);
     assert!(!has(&world, NPC_OID, REAL_TARGET_ID));
 }

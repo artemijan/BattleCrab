@@ -421,6 +421,9 @@ fn cubic_damage_scales_off_the_cubic_not_the_owner() {
 
         summon_cubic(&mut world, OWNER, OWNER, CUBIC_ID, 1);
         let before = hp(&world, FOE);
+        // The skill pick, its success roll, then no magic crit (rolled in
+        // the damage handler), so the two runs compare like for like.
+        world.force_rolls([0, 0, 999]);
         handle_cubic_action(&mut world, OWNER, CUBIC_ID);
         before - hp(&world, FOE)
     };

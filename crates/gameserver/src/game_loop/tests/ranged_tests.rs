@@ -502,6 +502,11 @@ fn a_bow_hits_for_twice_the_melee_coefficient() {
             .expect("target");
         v.max_hp = 1_000_000;
         v.cur_hp = 1_000_000.0;
+        // Struck targets think in the blow and would fight the archer to
+        // death over 120 swings; with the core AI off they only take hits.
+        world
+            .objects
+            .add_components(&oid, model::components::combat::CoreAiDisabled);
     }
 
     let ranged = mean_damage(&mut world, ARCHER, NPC_OID, 60);

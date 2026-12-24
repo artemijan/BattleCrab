@@ -1311,10 +1311,6 @@ pub(crate) fn handle_quest_timer(
     if let Some(t) = world.objects.get_component_mut::<QuestTimerSeqs>(&player) {
         t.0.remove(&(quest, name.to_string()));
     }
-    // `Npc.onDecay` → `stopQuestTimers`: the NPC it was bound to is gone.
-    if npc != 0 && !world.objects.contains_id(&npc) {
-        return;
-    }
     let Some(client_id) = helpers::client_for_player(world, player) else {
         return;
     };

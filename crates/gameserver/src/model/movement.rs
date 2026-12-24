@@ -176,6 +176,9 @@ pub fn tick(world: &mut crate::world::World) -> TickOutcome {
     let now = world.tick;
     let mut out = TickOutcome::default();
     let mut arrived: Vec<i32> = Vec::new();
+    // NPCs whose step this tick changed z by more than 300, with where they
+    // stood before it (the Attackable layer-jump guard below).
+    let mut layer_jumps: Vec<(i32, (i32, i32, i32))> = Vec::new();
     world.objects.for_each_mut::<(
         &mut Movement,
         &mut Position,
@@ -187,6 +190,12 @@ pub fn tick(world: &mut crate::world::World) -> TickOutcome {
             rebase_on_speed_change(&mut m.0, now, sp.move_speed());
         }
         let (x, y, z, done) = advance(&m.0, now);
+        if let Some(npc) = npc
+            && !done
+            && (z - pos.z).abs() > 300
+        {
+            layer_jumps.push((npc.object_id, (pos.x, pos.y, pos.z)));
+        }
         pos.x = x;
         pos.y = y;
         pos.z = z;
@@ -222,7 +231,54 @@ pub fn tick(world: &mut crate::world::World) -> TickOutcome {
         world.objects.remove_component::<Movement>(&id);
     }
     out.arrived = arrived;
+    layer_jump_guard(world, layer_jumps);
     out
+}
+
+/// `updatePosition`: "Prevent attackables teleporting to another ground
+/// layer while moving" — an `Attackable` that is neither flying nor in water
+/// and whose partial step would change its z by more than 300 does not take
+/// the step: one with a spawn is teleported onto it, its lists cleared and
+/// its AI idle; a spawnless one (a minion) just stops where it stood.
+fn layer_jump_guard(world: &mut crate::world::World, jumps: Vec<(i32, (i32, i32, i32))>) {
+    use crate::model::components::space::{Movement, Position};
+    for (id, (px, py, pz)) in jumps {
+        let Some(t) = crate::game_loop::npc::npc_template(world, id) else {
+            continue;
+        };
+        if !t.is_attackable_class()
+            || t.flying
+            || crate::game_loop::space::position::is_in_water(world, id)
+        {
+            continue;
+        }
+        if world
+            .objects
+            .has_component::<crate::game_loop::npc::minions::MinionOf>(&id)
+        {
+            world.objects.remove_component::<Movement>(&id);
+            if let Some(pos) = world.objects.get_component_mut::<Position>(&id) {
+                pos.x = px;
+                pos.y = py;
+                pos.z = pz;
+            }
+            continue;
+        }
+        let Some(spawn) = world
+            .objects
+            .get_component::<crate::model::npc::Npc>(&id)
+            .map(|n| n.spawn_loc)
+        else {
+            continue;
+        };
+        let heading = world
+            .objects
+            .get_component::<Position>(&id)
+            .map_or(0, |p| p.heading);
+        // `relocate_npc` stops the move, clears the aggro list (the attack-by
+        // list is the same structure here) and drops the AI to rest.
+        crate::game_loop::npc::relocate_npc(world, id, spawn.0, spawn.1, spawn.2, heading);
+    }
 }
 
 /// `Creature.moveToNextRoutePoint`, minus the packet send (the caller's job):

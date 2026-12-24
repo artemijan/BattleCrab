@@ -368,7 +368,17 @@ fn dagger_blows_deal_damage_and_backstab_requires_flank() {
         .unwrap()
         .cur_hp = hp0;
 
-    // Backstab from behind — lands.
+    // Backstab from behind — lands. The first blow woke the mob, whose think
+    // in the blow turned it on the caster; put its back to them again.
+    world.clear_forced_rolls();
+    world
+        .objects
+        .remove_component::<model::components::space::Movement>(&npc_oid);
+    world
+        .objects
+        .get_component_mut::<Position>(&npc_oid)
+        .unwrap()
+        .heading = 0;
     let backstab = world.data.skill_data.get(30, 1).expect("Backstab").clone();
     world.force_rolls([0, 999_999]);
     effects::apply_skill_effects(&mut world, 3001, npc_oid, &backstab);

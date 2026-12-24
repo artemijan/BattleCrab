@@ -96,8 +96,9 @@ fn teredor_far_poison_on_the_blow_that_sends_him_off() {
     let far = (at.0 + 1000, at.1, at.2);
     set_position(&mut world, PLAYER, far);
     clear(&mut world, id, 18998);
-    // The hit's real-target break roll comes first, then the far poison.
-    world.force_rolls([99, 0]);
+    // The hit's real-target break roll comes first, then the struck boss's
+    // think in the blow takes one, then the far poison.
+    world.force_rolls([99, 99, 0]);
     strike(&mut world, teredor, 0.75);
     world.clear_forced_rolls();
     assert!(!is_targetable(&world, teredor), "he walks off");

@@ -711,6 +711,13 @@ fn castle_teleporter_serves_defenders_during_a_siege() {
         siege.in_progress = true;
         siege.add_clan(77, SiegeClanType::Owner);
     }
+    // `getSiegeState()` is the player's own flag, stamped on the clan's
+    // members when the siege starts (`updatePlayerSiegeStateFlags`).
+    world
+        .objects
+        .get_component_mut::<Player>(&8818)
+        .unwrap()
+        .siege_state = 2;
     let at_war = talk_to_npc(&mut world, 1, &mut rx);
     assert!(
         at_war.contains("teleportMe"),

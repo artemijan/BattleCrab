@@ -63,11 +63,25 @@ fn crystallizing_is_not_flood_protected() {
 fn a_flooded_freight_send_is_worded() {
     let (mut world, ..) = test_world();
     set_flood_config(&mut world, "FloodProtectorTransactionInterval = 6000\n");
-    let mut rx = ingame_player(&mut world, 1, PLAYER, 0, 0, 0);
+    // The recipient is one of the account's characters: a stranger returns
+    // ahead of the flood check, as in Java.
+    let bundle = Player::from_char(&world.data, &dummy_char(PLAYER, "Sender"));
+    let mut rx = ingame_bundle(
+        &mut world,
+        1,
+        vec![dummy_char(PLAYER, "Sender"), dummy_char(PLAYER + 1, "Alt")],
+        bundle,
+    );
     assert!(flood::gate(&mut world, 1, FloodAction::Transaction));
     drain(&mut rx);
 
-    on_packet(&mut world, 1, vec![cop::REQUEST_PACKAGE_SEND, 0, 0, 0, 0]);
+    let mut w = commons::network::PacketWriter::new();
+    w.write_u8(cop::REQUEST_PACKAGE_SEND);
+    w.write_i32(PLAYER + 1);
+    w.write_i32(1);
+    w.write_i32(1);
+    w.write_i64(1);
+    on_packet(&mut world, 1, w.into_bytes());
     assert!(says(
         &drain(&mut rx),
         "You are sending freight packages too fast."

@@ -37,8 +37,19 @@ fn resisted_debuff_still_aggros_monster() {
     world.force_rolls([0, 90]);
     handle_request_magic_skill_use(&mut world, 1, &magic_skill_use_body(1160, false));
 
-    // Run the cast to completion (launch + finish phases).
-    advance_ticks(&mut world, 60);
+    // Run the cast to completion (launch + finish phases), and look the moment
+    // the caster lands on the list: the woken mob then fights a 100 HP caster
+    // on unpinned rolls, and a dead target sends it back to ACTIVE.
+    for _ in 0..60 {
+        advance_ticks(&mut world, 1);
+        if world
+            .objects
+            .get_component::<AggroList>(&npc_oid)
+            .is_some_and(|a| a.0.contains_key(&3001))
+        {
+            break;
+        }
+    }
 
     // The debuff resisted (the resist line fired above), yet the mob is now
     // attacking the caster: `callSkill` woke its AI + added hate regardless.

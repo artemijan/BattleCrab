@@ -187,6 +187,10 @@ fn quest_q00420_little_wing() {
         qs.vars.insert("cond".to_string(), "6".to_string());
     }
     give_item(&mut w2, 3001, 0x0420_9000, DELUXE_FAIRY_STONE, 1);
+    // The struck fae would think in the blow and draw from the queue ahead of
+    // the script; with its core AI off only the two rolls below are taken.
+    w2.objects
+        .add_components(&NPC_OID, model::components::combat::CoreAiDisabled);
     // `calcRealTargetBreak` (50, no break), then onAttack roll(100)==0 < 30 →
     // shatter.
     w2.force_rolls([50, 0]);

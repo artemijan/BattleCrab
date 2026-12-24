@@ -440,8 +440,12 @@ pub(crate) fn on_assist(world: &mut World, victim_oid: i32, attacker_oid: i32) {
         Some(m) => (m.0, false),
         None => (victim_oid, true),
     };
-    // Only packs participate.
-    if !caller_is_master && world.objects.get_component::<Vitals>(&master_oid).is_none() {
+    // Only packs participate: Java calls `onAssist` only when the leader
+    // `hasMinions()` (its minion list exists), so a lone monster gives
+    // itself no leader's hate.
+    if !world.objects.has_component::<Minions>(&master_oid)
+        || (!caller_is_master && world.objects.get_component::<Vitals>(&master_oid).is_none())
+    {
         return;
     }
 

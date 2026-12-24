@@ -1475,7 +1475,8 @@ pub(crate) fn despawn_npc(world: &mut World, npc_oid: i32, region: (i32, i32)) {
     // instanced players who can see the NPC (G27).
     let instance = instance_of(world, npc_oid);
     let npc_id = npc_id_of(world, npc_oid);
-    // `Npc.onDecay` → `stopTimerHolders`.
+    // `Npc.onDecay` → `stopQuestTimers`, `stopTimerHolders`.
+    crate::game_loop::quests::timers::stop_quest_timers(world, npc_oid);
     crate::game_loop::quests::timers::stop_timer_holders(world, npc_oid);
     world.objects.despawn(&npc_oid);
     if let Some(npc_id) = npc_id

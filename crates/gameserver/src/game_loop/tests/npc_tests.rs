@@ -1064,11 +1064,15 @@ fn region_crossing_exchanges_delete_object_and_char_info() {
         "ring released before the delete"
     );
     assert_eq!(delete_object_id(&to_watcher[1]), 6201);
+    // The arrival `MoveToLocation` (`updatePosition`, after the region
+    // change) follows the delete.
     let to_mover: Vec<_> = drain(&mut mover_rx)
         .into_iter()
         .filter(|p| p[0] != server_packets::opcodes::EX)
         .collect();
-    assert_eq!(delete_object_id(to_mover.last().unwrap()), 6202);
+    let (arrival, rest) = to_mover.split_last().unwrap();
+    assert_eq!(arrival[0], server_packets::opcodes::MOVE_TO_LOCATION);
+    assert_eq!(delete_object_id(rest.last().unwrap()), 6202);
     assert_eq!(
         world.objects.get_component::<TargetRef>(&6202).unwrap().0,
         None,
@@ -1086,18 +1090,21 @@ fn region_crossing_exchanges_delete_object_and_char_info() {
         world.tick += 1;
         visibility::movement_tick(&mut world);
     }
-    // CharInfo, its paired RelationChanged (Java `sendInfo`), then the in-flight move.
+    // CharInfo, its paired RelationChanged (Java `sendInfo`), the in-flight
+    // move, then the arrival `MoveToLocation`.
     let to_watcher = drain(&mut watcher_rx);
-    assert_eq!(to_watcher.len(), 3);
+    assert_eq!(to_watcher.len(), 4);
     assert_eq!(char_info_object_id(&to_watcher[0]), 6201);
     assert_eq!(to_watcher[1][0], server_packets::opcodes::RELATION_CHANGED);
     assert_eq!(to_watcher[2][0], server_packets::opcodes::MOVE_TO_LOCATION);
+    assert_eq!(to_watcher[3][0], server_packets::opcodes::MOVE_TO_LOCATION);
     let to_mover = drain(&mut mover_rx);
     assert_eq!(
         to_mover.len(),
-        2,
-        "watcher isn't moving → CharInfo + RelationChanged only"
+        3,
+        "watcher isn't moving → CharInfo + RelationChanged, then the mover's own arrival"
     );
+    assert_eq!(to_mover[2][0], server_packets::opcodes::MOVE_TO_LOCATION);
     assert_eq!(char_info_object_id(&to_mover[0]), 6202);
     assert_eq!(to_mover[1][0], server_packets::opcodes::RELATION_CHANGED);
 }

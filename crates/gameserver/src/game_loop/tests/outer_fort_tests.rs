@@ -181,6 +181,10 @@ fn a_commander_who_strengthens_himself() {
     let p = pos_of(&world, gun_at(&world, id, DEVIANNE_1)).unwrap();
     stand(&mut world, PLAYER, p);
     let grom = summon(&mut world, id, DEVIANNE_1, 26201);
+    // Next to him: the struck commander thinks in the blow, and one sent
+    // chasing could not cast ("Attackables cannot cast while moving").
+    let at = pos_of(&world, grom).unwrap();
+    stand(&mut world, PLAYER, (at.0 + 30, at.1, at.2));
     strike(&mut world, grom, 0.4);
     assert!(says(&drain(&mut rx), 14_250_062));
     let cast = world.objects.get_component::<Casting>(&grom);

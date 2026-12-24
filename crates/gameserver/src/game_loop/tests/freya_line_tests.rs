@@ -531,7 +531,17 @@ fn to_stage_1(world: &mut World, gate: i32, enter: &str) {
     fight_on(world, 61);
     stand_by(world, sirra);
     event(world, sirra, BATTLE, "portInside");
-    fight_on(world, 57);
+    // The stage's wave brings one Glacier (as many as the status); it casts
+    // Ice Stone on itself 21.4 s later and dies, and its replacement comes
+    // 30–60 s after that on an unpinned roll, so count it as the wave lands.
+    let mut glaciers = None;
+    for _ in 0..57 {
+        fight_on(world, 1);
+        if glaciers.is_none() && !inner(world, 18853).is_empty() {
+            glaciers = Some(inner(world, 18853).len());
+        }
+    }
+    assert_eq!(glaciers, Some(1), "a Glacier");
     assert_eq!(world.instances.status(inside(world)), 1);
     assert_eq!(inner(world, 29177).len(), 1, "Freya on her throne");
 }
@@ -630,7 +640,6 @@ fn the_fight_with_freya() {
     }
     fight_on(&mut world, 3);
     assert_eq!(inner(&world, 18855).len(), 11);
-    assert_eq!(inner(&world, 18853).len(), 1, "a Glacier");
     to_stage_3(&mut world, 18855, 25699, 29179);
 
     let freya = inner(&world, 29179)[0];

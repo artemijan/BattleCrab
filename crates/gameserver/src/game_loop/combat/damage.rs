@@ -729,11 +729,19 @@ pub(crate) fn npc_receive_damage(
         // The damage tally is kept either way — it is what `doDie` reads to
         // decide who gets the kill credit, and that is true of a summon that
         // never fought back. `AggroInfo` sums whole damage.
+        // `onActionAttacked`, ahead of the blow's own hate: "Add the attacker
+        // to the _aggroList of the actor if not present" —
+        // `addDamageHate(attacker, 0, 1)`. Keyed on the attacker itself, as
+        // `isInAggroList(attacker)` is (a totem never is: its hate goes on).
+        let fresh = !aggro.0.contains_key(&attacker_oid);
         let entry = aggro.0.entry(holder).or_default();
         entry.damage += damage.trunc();
         if friendly_victim {
             entry.hate += hate;
         } else if summon_retaliates && !trap_hit {
+            if fresh {
+                entry.hate += 1.0;
+            }
             entry.hate += hate;
             if ai.global_aggro < 0 {
                 ai.global_aggro = 0;
@@ -1138,7 +1146,8 @@ pub(crate) fn npc_wake_on_attacked(world: &mut World, npc_oid: i32, attacker_oid
         else {
             return;
         };
-        if !refused {
+        // "Add the attacker to the _aggroList of the actor if not present."
+        if !refused && !aggro.0.contains_key(&attacker_oid) {
             aggro.0.entry(holder).or_default().hate += hate;
         }
         if ai.global_aggro < 0 {

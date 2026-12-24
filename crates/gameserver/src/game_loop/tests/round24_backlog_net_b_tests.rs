@@ -165,9 +165,11 @@ fn owner_rows_answer_the_visual_id_and_the_available_byte() {
     assert_eq!(hidden.visual_id(&item), 0);
 
     let rows = [(&item, &template)];
-    let shown = server_packets::ex_reply_post_item_list(0, &rows, &all);
-    let held = server_packets::ex_reply_post_item_list(0, &rows, &hidden);
-    assert_eq!(shown.len(), held.len());
+    let shown = server_packets::ex_reply_post_item_list(2, &rows, &all);
+    let held = server_packets::ex_reply_post_item_list(2, &rows, &hidden);
+    // A hidden visual drops the VISUAL_ID block (Java's mask sets it only for
+    // a visual id above 0), so the held row is 4 bytes shorter.
+    assert_eq!(shown.len(), held.len() + 4);
     assert_ne!(shown, held, "the available byte and visual id differ");
 }
 

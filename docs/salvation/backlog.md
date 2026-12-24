@@ -19,6 +19,8 @@ need an audit first. V items come first in each group.
 
 ## Skills/effects
 
+- [ ] **J** Polearm sweep angle: the port wraps the heading difference at 180°; Java's `Math.abs(calculateDirectionTo(obj) - headingAngle) > angle` does not wrap, so near heading 0°/360° Java skips targets the port sweeps — round24-backlog-other-a §Left
+- [ ] **M** `apply_transform_state` gives a non-summon NPC the player path (male template z lift and collision); Java uses the NPC template's sex and `broadcastInfo`, and `NpcInfo` carries no transformation block — round24-backlog-net-a §Left
 - [ ] **M** ChangeBody and Transformation on NPCs: only players have a transform state in the port — round8-effects-control §Not reached, round23-backlog-skills §8, §36
 - [ ] **M** The same skill from two casters: the buff list is keyed by skill id — round8-templates §Not reached, round23-backlog-skills §15
 - [ ] **M** findFistsWeaponItem: a bare-handed player's `getActiveWeaponItem()` is the fist template; still read as "no weapon" by `getAttackType` (fist = `NONE`, not the template's `FIST`: weapon trait, weapon-kind conditions), `PlayableStat.getPhysicalAttackRadius/Angle` (fist 40/120), `RequestAutoSoulShot`'s fist refusal, and the fist is the login class's, not the current one's (blow crit and UserInfo range done) — round10-player-a §Not reached, round23-backlog-skills §24, round24-backlog-items-skills §11
@@ -30,6 +32,11 @@ need an audit first. V items come first in each group.
 
 ## NPC/AI
 
+- [ ] **M** Java's re-think when a struck mob's most-hated is not its AI target is not reproduced: the monster AI keeps no `AbstractAI._target` — round24-backlog-npc-ai §1, §Left
+- [ ] **M** `bosses::common::in_combat` and `npc::area::npc_in_combat` still read a non-empty hate list as `isInCombat`; a blow now starts the stance, so they could read `has_attack_stance` — round24-backlog-npc-ai §Left
+- [ ] **M** A Defender struck by another Defender skips the whole reflex; Java still sets ATTACK, runs and enters stance (no hate, so the next think goes back to ACTIVE) — round24-backlog-npc-ai §Left
+- [ ] **M** NPC and summon teleports (`npc::relocate_npc`) do not ground z on the geodata or add Java's `z += 5` — round24-backlog-other-b §3
+- [ ] **M** Movement: the 10-tick chase-resend throttle restarts on a mid-leg speed rebase; a plain `startFollow` NPC announces `MoveToPawn` like a FOLLOW one — round24-backlog-net-a §2
 - [ ] **M** NPC no-path fallbacks missing: the Attackable 500-unit grid search, the straight move, dangerousFall, the control-blocked gate, the NPC water clip — round8-creature §8.8, round23-backlog-npc-ai §13
 - [ ] **M** Regen task phase: Java starts it on the first HP loss; the port runs one global 3 s tick (up to 3 s offset on the first tick) — round9-hp-npc §4, round23-backlog-npc-ai §16
 - [ ] **M** MinionRespawnTask revives the same minion object; the port spawns a fresh one through the top-up — round13-npc-world §3.3, round23-backlog-npc-ai §28
@@ -41,6 +48,8 @@ need an audit first. V items come first in each group.
 
 ## Network/packets
 
+- [ ] **M** NPC StatusUpdate outside regen: `broadcast_hp_bar` (heals, siege door HP) sends MAX_HP/CUR_HP only, and `helpers::spend_mp` sends nothing; Java's `broadcastStatusUpdate` adds the MP pair when it changed — round24-backlog-other-a §Left, round24-backlog-net-b §Left
+- [ ] **M** `CharacterCreate` has no `FakePlayerData.getProperName` refusal (bites only with fake players loaded) — round24-backlog-net-a §Left
 - [ ] **M** UserInfo always sends the full mask; Java sends only the requested blocks on partial updates — round9-info-packets §UserInfo 6, round23-backlog-net-a §9
 - [ ] **M** AttackRequest on an unselected target selects and attacks in one step; Java's target.onAction only selects. Needs a decision — round10-combat-packets §2.8, round23-backlog-net-a §19
 - [ ] **M** ItemClick refusal: the item stands in as no target (the port's target is creature-only), so a second refused click on the same ticket does not get Java's `ValidateLocation(item)` for an unchanged target — round10-item-click-handlers §Not reached, round24-backlog-net-a §10
@@ -56,9 +65,25 @@ need an audit first. V items come first in each group.
 
 ## Bosses/instances
 
+- [ ] **M** Grand bosses: Lindvior/Helios placeholder spawn, `respawn_time` kept on respawn, Kelbim's boot quake and door open — round24-backlog-bosses §3
+- [ ] **M** Airship: the duplicate stop packet, the helm's `onActionRequest`, captain info order (no client effect) — round24-backlog-bosses §8
+- [ ] **M** Mercenary ticket: `ValidateLocation(item)` on a re-click of the same ticket — round24-backlog-bosses §10
+- [ ] **M** The `spawnAnimation` npc attribute is not parsed (Baylor, Chamber of Prophecies) — round24-backlog-bosses §4
+- [ ] **M** `nerva_prison.rs` door search ignores the instance (Java's `getVisibleObjectsInRange` finds only the same instance's doors) — round24-backlog-quests §Left
+- [ ] **M** `special_boss_missions.rs` 571–573 send no NPC log list after each kill below the count (Java `sendNpcLogList(killer)`) — round24-backlog-quests §Left
+- [ ] **M** `istina_cavern.rs` `bind_istina`: on equal damage Java keeps the first player found (the port's `max_by` the last); Java sums damage per player across aggro entries into `REWARD_DAMAGE` — round24-backlog-quests §Left
+- [ ] **M** `balok_warzone.rs` imprison: Java rolls for every player within 300, dead included, and can imprison several; the port skips the dead and stops at the first — round24-backlog-quests §Left
+- [ ] **M** `story_of_tauti.rs` hunt: Java also runs Deton to a random spot near each player and re-arms the timer per player while Balok is out of combat — round24-backlog-quests §Left
+- [ ] **M** `mithril_mine.rs` BUFF: Java re-arms the 30 s timer whatever the script value; the port only while FIGHTING — round24-backlog-quests §Left
+- [ ] **M** `seed_of_annihilation.rs` Maguen: `DIST_CHECK_TIMER` skips Java's `IS_NEAR_PLAYER == 0` guard — round24-backlog-quests §Left
+- [ ] **M** `ice_queens_castle_battle.rs` `cast_within_range` adds a 2D cast-range check before casting; Java casts and lets the NPC walk into range — round24-backlog-quests §Left
+- [ ] **M** Performance: NPC zone revalidation does a zone-grid lookup per moved NPC per tick with Apherus/SoA registered (no 100-unit throttle as players have); `cancel_where` (O(queue)) still runs on grand boss respawn, boot resolve and TvT stop — round24-backlog-bosses §Left
 
 ## Quests
 
+- [ ] **M** Saving Santa: the `onAggroRangeEnter` line (`NPC_STRINGS[8]`) is missing; the random line is `AH_OKAY` + roll(3) where Java's is `NPC_STRINGS[10 + rnd(4)]` — round24-backlog-net-b §Left
+- [ ] **M** Stale accept buttons also left in the `hasItem`-gated Lionel quests and 142/143 — round24-backlog-quests §Left
+- [ ] **M** A split trade stack is a new instance in Java (`ON_ITEM_CREATE`); the port passes it as an add only — round24-backlog-quests §Left
 - [ ] **M** A re-clicked stale accept button answers nothing where Java returns the page: left for the arms in the shared multi-quest files (adventurer_daily_hunt, chain_key_quest, crystal_caverns_daily, dimensional_warp, dragon_valley_hunt, ertheia_assassination, fairy_settlement_dailies 585/586, garden_of_genesis_dailies, kekropus_boss_quest, mysterious_suggestion, swampland_dailies, under_foot, within_the_darkness, best_choice_missions, dragon_jewel, endrigos_hunts, faction_hunt_daily, hierarch_altar_round, nikola_contract, pet_ticket_quest, third_class_transfer_quest) and the if-chain Java of 19, 146, 240, 270, 386, 421, 451, 452, 754, 10274, 10290, 10291, 10552–10557, 10559, 10735, 10845, 10854, 10881, plus 10812/10874/10876/10877/10880/10883 (Java's `hasItem` gate) and 142/143 — round7-quests-a §10398, round23-backlog-quests §7, round24-backlog-quests §1
 - [ ] **M** `seal_of_shilen_missions.rs` (493, 569) gates the kill credit on a 3D AltPartyRange that Java's `actionForEachPlayer` does not have, with no recorded reason (keep or drop: user decision) — round23-backlog-quests §10, round24-backlog-quests §2
 - [ ] **M** Movie ids 24-30 not checked against the client's movie table — round9-quests §Not reached, round23-backlog-quests §19
@@ -72,6 +97,7 @@ need an audit first. V items come first in each group.
 
 ## Admin
 
+- [ ] **M** `DatabaseSpawnManager.deleteSpawn` for `//delete` of a db-saved boss not compared; `//add_level` on servitors; `//quest_info` Timers rows — round24-backlog-admin §Left
 - [ ] **M** SpawnData.deleteSpawn's territory branch (a territory spawn's group lines) not ported: the port's territories carry no names; `//respawnall` re-runs the in-memory spawn data and does not re-read the spawn files (Java's `SpawnData.init()`), so a GM's permanent spawn comes back only after a restart — round11-world-data §Not reached, round23-backlog-admin §6, round24-backlog-admin §2
 - [ ] **M** `//geomap_reload` (GeoEngine.reloadRegion) not ported; needs the region table behind a lock or atomic swap — round12-geodata §Left, round23-backlog-admin §8
 - [ ] **M** Shutdown: restart/shutdown exit codes, `PrecautionaryRestartManager`, DB backup; per-manager save list not checked one by one — round15-lifecycle-vehicles §Left, round23-backlog-admin §9
@@ -86,6 +112,7 @@ need an audit first. V items come first in each group.
 
 ## Other
 
+- [ ] **M** Character names (`CharacterCreate`, `RequestCharacterNameCreatable`), the name-change ticket and pet names use their own letter-or-digit checks (pet names allow an empty or non-BMP name); Java uses `StringUtil.isAlphaNumeric` for all, now `commons::util::is_alpha_numeric` — round24-backlog-other-b §8
 - [ ] **M** Item auction / commission DB-failure branches (deleteItemFromDB false, insert exceptions) not ported; the port's writes are fire-and-forget — round4-auction §Not reached, round23-backlog-other-a §11
 - [ ] **M** Movement details: an NPC's arrival sync (`broadcastMoveToLocation(true)`'s NPC branch, `MoveToPawn` toward an ATTACK/FOLLOW target), arrival timing (Java moves a fraction of the remaining 3D distance minus collision each tick), destination rounding — round8-creature §8.9, round24-backlog-other-a §7
 - [ ] **M** In-game clock anchored to UTC midnight; Java's GameTimeTaskManager._referenceTime is local midnight, so on a non-UTC server day/night and the CharSelected clock shift — round10-player-ai §6.1, round23-backlog-other-b §1

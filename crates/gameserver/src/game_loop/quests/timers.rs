@@ -98,6 +98,18 @@ pub(crate) fn stop_timer_holders(world: &mut World, npc_oid: i32) {
     }
 }
 
+/// `Npc.onDecay` → `stopQuestTimers`: cancel every player's quest timer bound
+/// to `npc_oid`, freeing its name. Run when the NPC leaves the world, as in
+/// Java: a timer started on it afterwards (a script that removes its NPCs and
+/// then schedules on the one it was called for) still fires.
+pub(crate) fn stop_quest_timers(world: &mut World, npc_oid: i32) {
+    world
+        .objects
+        .for_each_mut::<&mut crate::model::components::social::QuestTimerSeqs>(|mut timers| {
+            timers.0.retain(|_, (_, npc)| *npc != npc_oid);
+        });
+}
+
 /// `Player.deleteMe`'s `TimerHolder.cancelTask` loop. Java leaves the holder
 /// in the map, but keyed by a `Player` object nothing reaches again: the
 /// character's next login is a new object, so no `hasTimer`, `cancelTimer` or

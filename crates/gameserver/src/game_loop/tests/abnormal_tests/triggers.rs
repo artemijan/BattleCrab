@@ -32,7 +32,10 @@ fn hate_attack_scales_auto_attack_hate_only() {
         10.0,
         combat::DamageHit::default(),
     );
-    let plain = hate_of(&world);
+    // Less `onActionAttacked`'s first-contact 1, which the second blow
+    // does not bring.
+    let first = hate_of(&world);
+    let plain = first - 1.0;
     assert!(plain > 0.0, "baseline hate: {plain}");
 
     let mut mods = world
@@ -51,7 +54,7 @@ fn hate_attack_scales_auto_attack_hate_only() {
         10.0,
         combat::DamageHit::default(),
     );
-    let after_auto = hate_of(&world) - plain;
+    let after_auto = hate_of(&world) - first;
     assert!(
         (after_auto - plain * 3.0).abs() < 1e-6,
         "an auto-attack's hate is tripled ({plain} → {after_auto})"

@@ -246,7 +246,9 @@ fn info_of(world: &World, npc: i32, attacker: i32) -> Option<(f64, f64)> {
 
 /// `Attackable.addDamage`: `(long) damage * 100 / (getLevel() + 7)`, whole
 /// numbers, on the `(int)` damage; a blow whose hate comes to 0 still adds 1
-/// (`addDamageHate`'s `aggro == 0` arm), and the tally sums whole damage.
+/// (`addDamageHate`'s `aggro == 0` arm), and the tally sums whole damage. The
+/// first blow also brings `onActionAttacked`'s 1 for an attacker not yet on
+/// the list.
 #[test]
 fn a_hits_hate_is_whole_numbers_and_never_zero() {
     let (mut world, _db_rx, _link_rx) = combat_test_world();
@@ -256,14 +258,14 @@ fn a_hits_hate_is_whole_numbers_and_never_zero() {
     combat::npc_receive_damage(&mut world, MOB, PLAYER, 10.9, combat::DamageHit::SKILL);
     assert_eq!(
         info_of(&world, MOB, PLAYER),
-        Some((37.0, 10.0)),
-        "1000 / 27 = 37"
+        Some((38.0, 10.0)),
+        "1 on first contact, then 1000 / 27 = 37"
     );
     combat::npc_receive_damage(&mut world, MOB, PLAYER, 0.2, combat::DamageHit::SKILL);
     assert_eq!(
         info_of(&world, MOB, PLAYER),
-        Some((38.0, 10.0)),
-        "a 0 hate blow adds 1"
+        Some((39.0, 10.0)),
+        "a 0 hate blow adds 1, and no second first-contact 1"
     );
 }
 
@@ -317,7 +319,9 @@ fn a_players_totem_hands_its_hate_to_the_player() {
     );
 
     combat::npc_receive_damage(&mut world, MOB, totem, 27.0, combat::DamageHit::SKILL);
-    assert_eq!(info_of(&world, MOB, PLAYER), Some((100.0, 27.0)));
+    // 2700 / 27 = 100, plus `onActionAttacked`'s 1: `isInAggroList(totem)`
+    // is false, the totem never being on the list itself.
+    assert_eq!(info_of(&world, MOB, PLAYER), Some((101.0, 27.0)));
     assert_eq!(info_of(&world, MOB, totem), None, "the totem holds nothing");
 }
 

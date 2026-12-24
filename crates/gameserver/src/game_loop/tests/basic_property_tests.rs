@@ -206,7 +206,9 @@ fn a_landed_stun_accrues_and_a_resisted_one_does_not() {
         v.max_hp = 1_000_000;
         v.cur_hp = 1_000_000.0;
     }
-    world.force_rolls([99; 8]);
+    // The hit also wakes the mob, whose think in the blow draws from the
+    // same queue ahead of the stun's land roll.
+    world.force_rolls([99; 64]);
     effects::apply_skill_effects(&mut world, PLAYER, MOB, &skill);
     assert_eq!(
         resist_level(&world, MOB, BasicProperty::Physical),

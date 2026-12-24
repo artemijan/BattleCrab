@@ -502,3 +502,23 @@ the fixed ones and the rest re-recorded.
 | Skills (48) | magic crit rolled per damage/heal handler; `attachSkillList` stance skills; Inner Rhythm's party target and the vitality peace-zone exit bonus (J, fixed); ClassChange runs 500 ms after the cast |
 | Merge | the passive-conditions gate on started skills kept (J, fixed: Java starts a failing passive's triggers); a second click on a peaceful player sends one ActionFailed; Player/Summon shift-click retarget only a new target; an unknown `//delete_item` id answers "Item doesn't have owner." (J, fixed: Java's NPE); tests re-pinned to the per-handler magic crit |
 | Scroll of Escape: Ketra Orc Outpost | 37035–37037, 37039, 37040 had no item handler in the datapack (Java does nothing on use); they now cast their teleport skill as every other destination scroll (J, fixed) |
+
+## Round 24 (2026-12-24)
+
+Audits: `parity-audit-2026-12-24-round24-backlog-*` (nine slices). The
+second backlog round: the open backlog split across nine agents, each item
+compared against Java again and fixed or kept; the fixed lines were pruned
+and the rest re-recorded, with the new findings added.
+
+| What | Result |
+|---|---|
+| Admin | GM permanent spawns written to `data/spawns/Others/*.xml` as Java does; `//recall_npc` re-creates the spawn at the GM; `//gmspeed` on an NPC fixes its speeds at template base × the multiplier |
+| Bosses/instances | the Venom gatekeeper no longer respawns and is deleted every minute while Venom is dead; Apherus's prison and the Seed of Annihilation ways move summons and NPCs too; the Sel Mahum campfire, the Story of Freya/Tauti fights and the Pailaka Rune Castle follow Java; grand bosses keep position and full HP/MP at death and a respawn leaves no second timer; an airship's flight time follows a mid-flight speed change; castle defenders are read from the player's own siege flag |
+| Items/skills | 53 items whose skill fixed the double spend (`ItemData::fix_item_skill_actions`); buff messages carry the skill's sub-level |
+| Network A | the arrival `MoveToLocation` for every mover and an attackable's once-a-second chase resend; an item click drops a target over 3000 in Z |
+| Network B | the owner's item rows filter the visual id and write the available byte; NpcSay reaches every known player; skill names with a display id go as text; NPC StatusUpdate sends MP only when it changed; MagicSkillUse carries the reuse delay; party and clan/alliance invites keep separate slots |
+| NPC/AI | a struck mob thinks inside the blow and enters attack stance on the first hit; a core-AI-off monster still scans, walks home and wanders; NPCs revalidate the water zone; siege defenders refuse each other's hate; Kamaloka minions respawn whoever killed them; scripts' returnHome as Java |
+| Other A | aggro scans use the object form of canSeeTarget; the siege fame chain is generation-tokened; the polearm sweep hits doors; the bow branch of calcAtkBreak; a player's direct walk takes the geodata floor; the Attackable layer-jump guard |
+| Other B | the ServerBypass flood protector; the scheduler cancels without a heap rebuild for despawn groups and day/night; freight to an offline recipient waits for its preview; `is_alpha_numeric` shared |
+| Quests | about 185 scripts: one-time starts from CREATED (J, fixed: Java restarts on a repeated button), item listeners (`ON_ITEM_CREATE`, `ON_PLAYER_ITEM_ADD`) end of tick; zone scripts that hear NPCs |
+| Merge | one arrival broadcast (Network A's) and Java's two-step walk z kept from the two overlapping ports; `onActionAttacked`'s first-contact hate (+1 for an attacker not yet on the list) added, and the lone-monster `onAssist` that stood in for it removed (Java calls it only when `hasMinions()`); quest timers cancelled when their NPC leaves the world (`stopQuestTimers`) instead of refused at fire time, so a timer started after the NPC is gone still fires as in Java; the unarmed UserInfo attack range is the fists' 40 (`getActiveWeaponItem` never null); tests re-pinned to the think inside the blow |

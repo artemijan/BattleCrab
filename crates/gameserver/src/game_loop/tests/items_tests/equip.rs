@@ -888,17 +888,13 @@ fn equipping_gear_updates_max_hp_mp() {
 }
 
 /// `UserInfo`'s STATS block leads with the character's physical attack range —
-/// Java's `getActiveWeaponItem() != null ? 40 : 20`. The client walks to that
-/// distance before swinging, so an armed player reporting the unarmed 20 closes
-/// further than they need to.
+/// Java's `getActiveWeaponItem() != null ? 40 : 20`. `Player.getActiveWeaponItem`
+/// answers the class's fist template when nothing is held, so the branch never
+/// sees null: bare-handed and armed both report 40.
 ///
-/// It was hard-coded to 20. The branch is weapon *presence*, not type.
-///
-/// Asserted by **diffing** the armed and unarmed packets rather than seeking a
-/// byte offset: a first draft searched for the STATS block length (56) and
-/// matched a coincidental `[56, 0]` in an earlier field, reading 51.
+/// Read as the STATS block length (56) followed by the range, in both packets.
 #[test]
-fn the_user_info_stats_block_reports_weapon_attack_range() {
+fn the_user_info_stats_block_reports_the_fist_range_bare_handed() {
     let (mut world, ..) = test_world();
     let _rx = ingame_player(&mut world, 1, 8300, 0, 0, 0);
 
@@ -906,34 +902,19 @@ fn the_user_info_stats_block_reports_weapon_attack_range() {
         let view = model::PlayerView::of(&world.objects, 8300).unwrap();
         crate::network::user_info::user_info(&view, &world.data, &world.cfg.character, 0)
     };
+    let has = |pkt: &[u8], range: u8| pkt.windows(4).any(|w| w == [56, 0, range, 0]);
 
     let unarmed = packet(&world);
+    assert!(has(&unarmed, 40), "bare hands report the fists' 40");
+    assert!(!has(&unarmed, 20), "never the 20 of a null weapon");
 
-    // item 1 is a Short Sword; any right-hand item takes the branch.
+    // item 1 is a Short Sword.
     let weapon = item_row(8_300_001, 1, 1, model::inventory::PaperdollSlot::RHand);
     world
         .objects
         .add_components(&8300, Inventory::from_rows(&[weapon]));
-    let armed = packet(&world);
-
-    assert_eq!(unarmed.len(), armed.len(), "same layout either way");
-    let diffs: Vec<usize> = (0..unarmed.len())
-        .filter(|&i| unarmed[i] != armed[i])
-        .collect();
-    // Equipping also fills the paperdoll and enchant blocks, so isolate the
-    // one i16 that flips 20 -> 40.
-    let range_at = diffs
-        .iter()
-        .copied()
-        .find(|&i| {
-            i + 1 < unarmed.len()
-                && i16::from_le_bytes([unarmed[i], unarmed[i + 1]]) == 20
-                && i16::from_le_bytes([armed[i], armed[i + 1]]) == 40
-        })
-        .expect("an i16 that reads 20 unarmed and 40 armed");
-    assert_eq!(
-        i16::from_le_bytes([armed[range_at], armed[range_at + 1]]),
-        40,
+    assert!(
+        has(&packet(&world), 40),
         "the armed attack range reaches the client"
     );
 }

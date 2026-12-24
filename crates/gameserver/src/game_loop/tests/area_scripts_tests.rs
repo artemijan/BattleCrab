@@ -1212,6 +1212,9 @@ fn trex_hunts_a_herbivore_on_sight() {
     register_npc(&mut world, 22202, "Monster", 74);
     add_test_npc(&mut world, NPC_OID + 700, 22215, "Monster", 76, 0, 0, 0);
     add_test_npc(&mut world, NPC_OID + 701, 22202, "Monster", 74, 200, 0, 0);
+    // `updateSeenCreatures` runs only in an active region: a player is
+    // around, out of the Trex's sight.
+    let _rx = ingame_player(&mut world, 1, 3001, 0, 1900, 0);
 
     quests::handle_creature_see_sweep(&mut world);
     assert!(
