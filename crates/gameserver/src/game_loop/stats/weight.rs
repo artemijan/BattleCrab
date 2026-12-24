@@ -208,6 +208,8 @@ pub(crate) fn refresh_weight_penalty(world: &mut World, object_id: i32) {
     }
 
     let effects = penalty_effects(world, level);
+    // `recalculateStats(true)`'s copy of the old maps, for the diff below.
+    let before = crate::game_loop::character::player_info::stat_snapshot(world, object_id);
     let edited = crate::game_loop::stats::context::with_stat_ctx(world, object_id, |ctx| {
         // Remove first so the modifier maps rebuild from the remaining buffs —
         // otherwise stepping 2 → 3 would stack both levels' speed maluses.
@@ -225,10 +227,17 @@ pub(crate) fn refresh_weight_penalty(world: &mut World, object_id: i32) {
         components::stats::WeightPenalty { level, overloaded },
     );
 
-    // Java: `sendPacket(new EtcStatusUpdate(this)); broadcastUserInfo();`
+    // `addSkill` / `removeSkill` → `recalculateStats(true)` →
+    // `broadcastModifiedStats`: the masked `UserInfo` for the 4270 swap. Its
+    // own `refreshOverloaded`, if the swap moved a weight stat, finds the band
+    // just stored and does nothing.
+    crate::game_loop::character::player_info::broadcast_modified_stats(world, object_id, before);
+    // Then Java's `if (broadcast) { sendPacket(new EtcStatusUpdate(this));
+    // broadcastUserInfo(); }`: the full `UserInfo` to the player and
+    // `CharInfo` to onlookers.
     if let Some(client_id) = crate::game_loop::helpers::client_for_player(world, object_id) {
         crate::game_loop::helpers::send_etc_status_update(world, client_id, object_id);
-        crate::game_loop::character::player_info::send_user_info(world, object_id);
+        crate::game_loop::character::player_info::broadcast_user_info(world, object_id);
     }
     // The weight bar itself rides in `ExUserInfoInvenWeight`, which the
     // inventory-update helper already sends on every item change.

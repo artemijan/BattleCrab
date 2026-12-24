@@ -67,10 +67,12 @@ fn expertise_penalty_bonus(world: &World, object_id: i32) -> i32 {
 
 /// Port of `Player.refreshExpertisePenalty`. Recomputes the weapon/armor grade
 /// penalties from currently-equipped gear versus the character's expertise
-/// level, (re)applies the penalty debuff skills, and resends `EtcStatusUpdate`
-/// and `UserInfo` when the penalty changed. No-op when `Config.ExpertisePenalty`
-/// is off (Java returns early) or when nothing changed. Call after any
-/// equip/unequip and at enter-world.
+/// level, (re)applies the penalty debuff skills and, when the penalty
+/// changed, sends what Java's `addSkill` / `removeSkill` →
+/// `recalculateStats(true)` sends (`broadcastModifiedStats`: the masked
+/// `UserInfo` and `CharInfo`), then the skill list and `EtcStatusUpdate`.
+/// No-op when `Config.ExpertisePenalty` is off (Java returns early) or when
+/// nothing changed. Call after any equip/unequip and at enter-world.
 pub(crate) fn refresh_expertise_penalty(world: &mut World, object_id: i32) {
     if !world.cfg.character.expertise_penalty {
         return;
@@ -111,6 +113,8 @@ pub(crate) fn refresh_expertise_penalty(world: &mut World, object_id: i32) {
     let weapon_effects = penalty_effects(world, WEAPON_GRADE_PENALTY, weapon_penalty);
     let armor_effects = penalty_effects(world, ARMOR_GRADE_PENALTY, armor_penalty);
 
+    // `recalculateStats(true)`'s copy of the old maps, for the diff below.
+    let before = crate::game_loop::character::player_info::stat_snapshot(world, object_id);
     // --- apply phase: swap the penalty buffs, recompute stats. Scoped so the
     // entity-store borrow ends before the component/packet work below. ---
     {
@@ -148,16 +152,21 @@ pub(crate) fn refresh_expertise_penalty(world: &mut World, object_id: i32) {
         ep.armor = armor_penalty;
     }
 
-    // Java sends `sendSkillList()` ("Update expertise penalty icon in skill
-    // list") then `EtcStatusUpdate` on change; the stat change (Java's
-    // addSkill/removeSkill → broadcastUserInfo) also needs a fresh `UserInfo`.
+    // `addSkill` / `removeSkill` → `recalculateStats(true)` →
+    // `broadcastModifiedStats`: the masked `UserInfo` (Java has no full one
+    // here). Its own `refreshExpertisePenalty` finds the penalty just stored
+    // and does nothing. Java recalculates once per penalty skill; the port
+    // swaps both in one recompute, so a weapon and armor change together send
+    // one mask with both changes.
+    crate::game_loop::character::player_info::broadcast_modified_stats(world, object_id, before);
+    // Then `sendSkillList()` ("Update expertise penalty icon in skill list")
+    // and `EtcStatusUpdate`.
     if let Some(client_id) = crate::game_loop::helpers::client_for_player(world, object_id) {
         if let Some(packet) = crate::game_loop::helpers::skill_list_packet(world, object_id) {
             crate::game_loop::helpers::send_to_client(world, client_id, packet);
             crate::game_loop::character::subclass::send_acquire_skill_list(world, object_id);
         }
         crate::game_loop::helpers::send_etc_status_update(world, client_id, object_id);
-        crate::game_loop::character::player_info::send_user_info(world, object_id);
     }
 }
 

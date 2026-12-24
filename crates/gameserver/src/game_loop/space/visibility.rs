@@ -1084,14 +1084,6 @@ pub(crate) fn movement_tick(world: &mut World) {
         update_npc_region(world, id);
         crate::game_loop::space::zones::revalidate_npc_zone(world, id, false);
     }
-    // `CreatureAI.onEvtArrived`: "if the Intention was AI_INTENTION_MOVE_TO,
-    // set the Intention to AI_INTENTION_ACTIVE" — a mob that finishes its flee
-    // leg starts thinking again (and re-acquires a target if the fear has since
-    // worn off; if it hasn't, the next fear tick shoves it onward) — and then
-    // `onEvtThink()`, right here on the 100 ms movement tick rather than at the
-    // next 1 s AI period. That trailing think is what lets a mob that just
-    // closed on its target swing immediately: the chase destination is already
-    // shortened to attack range, so arrival means "in range".
     // `updatePosition`'s tail: an attackable chasing a target re-announces
     // its move once a second (`broadcastMoveToLocation()`, throttled to 10
     // game ticks since the move's `lastBroadcastTime`). A move never
@@ -1132,32 +1124,27 @@ pub(crate) fn movement_tick(world: &mut World) {
         if !outcome.route_stopped.contains(id) {
             broadcast_move_to_location(world, *id);
         }
+        // `notifyAction(ARRIVED)`. An NPC (or summon) runs
+        // `CreatureAI.onActionArrived` — shared with the in-place arrival —
+        // and then `ON_NPC_MOVE_FINISHED` for every NPC whatever its AI
+        // (players run their own and never reach it). Java notifies async,
+        // so it lands after the think.
+        if crate::game_loop::combat::is_npc_oid(*id) {
+            if crate::game_loop::npc::ai::on_npc_action_arrived(world, *id)
+                && let Some(npc_id) = crate::game_loop::npc::npc_id_of(world, *id)
+            {
+                crate::game_loop::quests::dispatch::notify_move_finished(world, *id, npc_id);
+            }
+            continue;
+        }
         // `CreatureAI.onActionArrived` opens with `revalidateZone(true)`: a
         // short walk across a zone border is not left to the 100-unit filter.
         crate::game_loop::space::zones::revalidate_zone(world, *id, true);
-        if crate::game_loop::combat::is_npc_oid(*id) {
-            crate::game_loop::space::zones::revalidate_npc_zone(world, *id, true);
-        }
         crate::game_loop::social::couple_action::on_arrived(world, *id);
         crate::game_loop::character::sit_stand::on_arrived(world, *id);
         // The keyboard walk ends with its walk (F269).
         if let Some(p) = world.objects.get_component_mut::<crate::model::Player>(id) {
             p.cursor_key_movement = false;
-        }
-        if let Some(ai) = world
-            .objects
-            .get_component_mut::<crate::model::npc::NpcAi>(id)
-        {
-            if ai.intention == crate::model::npc::NpcIntention::MoveTo {
-                ai.intention = crate::model::npc::NpcIntention::Active;
-            }
-            crate::game_loop::npc::ai::on_npc_arrived(world, *id);
-        }
-        // `onActionArrived`'s `ON_NPC_MOVE_FINISHED`, for every NPC whatever
-        // its AI (players run their own and never reach it). Java notifies
-        // async, so it lands after the think above.
-        if let Some(npc_id) = crate::game_loop::npc::npc_id_of(world, *id) {
-            crate::game_loop::quests::dispatch::notify_move_finished(world, *id, npc_id);
         }
     }
     // Route advances need a `MoveToLocation` for the new segment — unlike
@@ -1165,7 +1152,10 @@ pub(crate) fn movement_tick(world: &mut World) {
     // (Java `moveToNextRoutePoint` → `broadcastMoveToLocation`).
     for id in outcome.route_advanced {
         // A route point is an arrival too (`onActionArrived` →
-        // `revalidateZone(true)` before `moveToNextRoutePoint`).
+        // `revalidateZone(true)` before `moveToNextRoutePoint`). J, fixed:
+        // Java skips the whole `onActionArrived` for a mover casting at a
+        // route point, which leaves it halted there with its move still set
+        // and never arriving; the port walks it on along its route.
         crate::game_loop::space::zones::revalidate_zone(world, id, true);
         announce_route_point(world, id);
     }

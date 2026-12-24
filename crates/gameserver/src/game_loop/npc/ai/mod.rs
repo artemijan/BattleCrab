@@ -5,7 +5,7 @@
 //! `AttackableThinkTaskManager.TASK_DELAY`) is the *idle* cadence only. Java
 //! also re-enters `onEvtThink()` off the 100 ms fast paths, and so does this
 //! module: [`on_npc_attack_ready`] (`EVT_READY_TO_ACT`, the swing period
-//! elapsing) and [`on_npc_arrived`] (`EVT_ARRIVED`, the chase closing). The
+//! elapsing) and [`on_npc_action_arrived`] (`ARRIVED`, the chase closing). The
 //! second one is what makes a mob swing the instant it reaches its target
 //! instead of standing in range for up to a second.
 //!
@@ -367,57 +367,45 @@ pub(crate) fn on_npc_arrived_revalidate(world: &mut World, npc_oid: i32) {
     think(world, npc_oid);
 }
 
-/// `CtrlEvent.EVT_ARRIVED` → `CreatureAI.onEvtArrived` — an NPC reached its
-/// destination this movement tick (100 ms), so it thinks *immediately* instead
-/// of waiting out the rest of the 1 s AI period.
+/// `notifyAction(ARRIVED)` → `CreatureAI.onActionArrived`, for both NPC
+/// arrivals: the movement tick's (`visibility::movement_tick`, a leg that
+/// reached its end) and `Creature.moveToLocation`'s in-place one
+/// ([`on_npc_arrived_in_place`]). Returns whether the arrival ran to its
+/// end, where the caller sends `ON_NPC_MOVE_FINISHED` its own way (Java
+/// notifies async).
 ///
-/// This is what makes a mob swing the moment it closes: `moveToPawn` shortens
-/// the chase destination to `range - 5` (`Creature.moveToLocation`'s offset
-/// branch), so arrival *is* "in attack range", and Java's `onEvtArrived` ends
-/// with `onEvtThink()` → `thinkAttack()` → `doAutoAttack(target)`. Without this
-/// hook the mob stands in range for up to a full second before its first hit.
-///
-/// The caller has already applied the `AI_INTENTION_MOVE_TO` → `ACTIVE` reset
-/// that `onEvtArrived` does ahead of the think.
-pub(crate) fn on_npc_arrived(world: &mut World, npc_oid: i32) {
-    // `AbstractAI.notifyEvent`: "happens e.g. from stopmove but we don't
-    // process it if we're casting" — a mob that arrived mid-cast defers to the
-    // cast finishing.
-    if world.objects.has_component::<Casting>(&npc_oid) {
-        return;
-    }
-    // `AttackableAI.onEvtThink` bails unless the actor's region and its
-    // neighbors are active; the 1 s tick pre-filters on that, so an
-    // out-of-band think has to test it itself.
-    if !region_active(world, npc_oid) {
-        return;
-    }
-    think(world, npc_oid);
-}
-
-/// `notifyAction(ARRIVED)` from `Creature.moveToLocation`'s `distance < 1`
-/// / `distance - offset <= 0` gate, with no new leg: `CreatureAI.
-/// onActionArrived` — not while casting (`notifyAction`'s gate),
-/// `revalidateZone(true)`, `moveToNextRoutePoint` (a move still on a geodata
-/// route goes on to its next route point and nothing else runs; any other
-/// move still under way is cancelled, without a `StopMove`),
-/// `clientStoppedMoving`, MOVE_TO → ACTIVE, `WalkingManager.onArrived`,
-/// `ON_NPC_MOVE_FINISHED` and the think. A move issued from inside the NPC's
-/// own think does not think again (`AttackableAI.onActionThink`'s
-/// `_thinking`).
+/// - Not while casting: `notifyAction`'s "happens e.g. from stopmove but we
+///   don't process it if we're casting" skips the whole `onActionArrived`
+///   (the zone revalidate, MOVE_TO → ACTIVE, the event and the think).
+/// - `revalidateZone(true)`: a short walk across a zone border is not left to
+///   the 100-unit filter.
+/// - `moveToNextRoutePoint`: a move still on a geodata route goes on to its
+///   next route point and nothing else runs; any other move still under way
+///   is cancelled, without a `StopMove`. The movement tick has already
+///   stepped its routes and dropped the finished move, so for its arrivals
+///   this finds nothing.
+/// - `clientStoppedMoving`: a `moveToPawn` offset still set (the end of a
+///   direct chase leg) is zeroed and `StopMove` broadcast.
+/// - MOVE_TO → ACTIVE, then the think, right away instead of at the next 1 s
+///   AI period. This is what makes a mob swing the moment it closes:
+///   `moveToPawn` shortens the chase destination to `range - 5`, so arrival
+///   *is* "in attack range". A move issued from inside the NPC's own think
+///   does not think again (`AttackableAI.onActionThink`'s `_thinking`), and
+///   `onEvtThink` bails unless the NPC's region and its neighbours are
+///   active.
 ///
 /// `WalkingManager.onArrived` is the walker sweep (`walkers::walker_tick`),
 /// which takes a travelling walker with no move left for arrived on the next
 /// tick. J, fixed: Java's `onArrived` also runs for a walker already waiting
 /// at its node (an in-place arrival while it waits) and steps its route a
 /// second node on; the sweep only ends a leg it is on.
-pub(crate) fn on_npc_arrived_in_place(world: &mut World, npc_oid: i32) {
+pub(crate) fn on_npc_action_arrived(world: &mut World, npc_oid: i32) -> bool {
     if world.objects.has_component::<Casting>(&npc_oid) {
-        return;
+        return false;
     }
     crate::game_loop::space::zones::revalidate_npc_zone(world, npc_oid, true);
     if move_to_next_route_point(world, npc_oid) {
-        return;
+        return false;
     }
     client_stopped_moving(world, npc_oid);
     let thinking = match world.objects.get_component_mut::<NpcAi>(&npc_oid) {
@@ -427,15 +415,24 @@ pub(crate) fn on_npc_arrived_in_place(world: &mut World, npc_oid: i32) {
             }
             ai.thinking
         }
-        None => return,
+        None => return true,
     };
-    // Java notifies async: the scripts hear it after this call returns.
-    world.scheduler.schedule(
-        world.tick,
-        crate::scheduler::ScheduledTask::NpcMoveFinished { object_id: npc_oid },
-    );
-    if !thinking {
-        on_npc_arrived(world, npc_oid);
+    if !thinking && region_active(world, npc_oid) {
+        think(world, npc_oid);
+    }
+    true
+}
+
+/// `notifyAction(ARRIVED)` from `Creature.moveToLocation`'s `distance < 1`
+/// / `distance - offset <= 0` gate, with no new leg: [`on_npc_action_arrived`],
+/// with `ON_NPC_MOVE_FINISHED` queued, as the move may have been issued from
+/// inside a script handler.
+pub(crate) fn on_npc_arrived_in_place(world: &mut World, npc_oid: i32) {
+    if on_npc_action_arrived(world, npc_oid) {
+        world.scheduler.schedule(
+            world.tick,
+            crate::scheduler::ScheduledTask::NpcMoveFinished { object_id: npc_oid },
+        );
     }
 }
 

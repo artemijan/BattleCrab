@@ -405,6 +405,7 @@ mod round28_backlog_combat_tests;
 mod round28_backlog_misc_tests;
 mod round29_backlog_leftovers_tests;
 mod round29_backlog_userinfo_tests;
+mod round30_backlog_tail_tests;
 mod round7_area_scripts_tests;
 mod rune_tests;
 mod sailren_tests;
