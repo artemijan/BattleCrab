@@ -48,16 +48,12 @@ need an audit first. V items come first in each group.
 
 ## Network/packets
 
-- [ ] **M** NPC StatusUpdate outside regen: `broadcast_hp_bar` (heals, siege door HP) sends MAX_HP/CUR_HP only, and `helpers::spend_mp` sends nothing; Java's `broadcastStatusUpdate` adds the MP pair when it changed — round24-backlog-other-a §Left, round24-backlog-net-b §Left
 - [ ] **M** `CharacterCreate` has no `FakePlayerData.getProperName` refusal (bites only with fake players loaded) — round24-backlog-net-a §Left
 - [ ] **M** UserInfo always sends the full mask; Java sends only the requested blocks on partial updates — round9-info-packets §UserInfo 6, round23-backlog-net-a §9
 - [ ] **M** AttackRequest on an unselected target selects and attacks in one step; Java's target.onAction only selects. Needs a decision — round10-combat-packets §2.8, round23-backlog-net-a §19
-- [ ] **M** ItemClick refusal: the item stands in as no target (the port's target is creature-only), so a second refused click on the same ticket does not get Java's `ValidateLocation(item)` for an unchanged target — round10-item-click-handlers §Not reached, round24-backlog-net-a §10
 - [ ] **M** Item row T1 of an unworn item is 0, not Item._locData (slot saved by RequestSaveInventoryOrder); check whether the client grid reads it — round11-inventory-packets §3.2, round23-backlog-net-a §32
 - [ ] **M** sendItemList/sendInventoryUpdate/updateAdenaAndWeight/sendStorageMaxCount have no 100/250/800 ms debounce like Java (one update per change, decision F131) — round11-inventory-packets §3.6, round11-player-c/-d §Not reached, round23-backlog-net-a §33
-- [ ] **M** Per-player html action registry (`addHtmlAction`/`validateHtmlAction`/`clearHtmlActions`) not ported: a client can send any bypass, not only one from its last page — round12-bypass-board-commands §Left, round11-player-c §Not reached, round23-backlog-net-b §2
-- [ ] **M** Item.getVisualId() race filter not applied to rows of another player's item (trade, private store, mail attachment, commission listing): those still write the stored visual id; the owner's own rows filter — round12-items-b §4.5, round23-backlog-net-b §6, round24-backlog-net-b §2
-- [ ] **M** `TeleportToLocation` heading: headed teleports (a Java `Location` with a heading, which sets the heading and sends it) are not ported; every player teleport sends 0 — round23-backlog-admin §22, round24-backlog-net-b §8
+- [ ] **M** `TeleportToLocation` heading: an instance template's enter `<location heading>` is not read (only MemoryOfDisaster sets one, 52800), so instance entry still sends 0 — round23-backlog-admin §22, round24-backlog-net-b §8, round25-backlog-net §6
 - [ ] **V** Client check: the summon-type byte now follows Java (servitor 1, pet 2); confirm the pet/servitor windows and party summon rows — round14-summons-pets §1.1, round23-backlog-net-b §17
 - [ ] **V** Client check: type-1 `ExShowScreenMessage` (TvT banners, Sibi coin line) and the SystemMessage byte parameter (type 20, CoC countdown) — round14-npc-dialogs-messages §6, round23-backlog-net-b §18
 - [ ] **M** `ExStorageMaxCount`'s 300 ms debounce (the F131 one-update-per-change decision) — round16-skill-progression-windows §2.4, round23-backlog-net-b §27

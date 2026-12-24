@@ -74,6 +74,13 @@ pub struct DistrustTarget(pub i32);
 #[derive(Component, Debug, Clone, Copy, Default, PartialEq, Eq)]
 pub struct TargetRef(pub Option<i32>);
 
+/// A ground item held as the target: the one non-creature target Java's
+/// `Player.setTarget` takes in play (`ItemClick`'s mercenary-ticket refusal).
+/// [`TargetRef`] stays creature-only and reads `None` meanwhile; every
+/// target write (`combat::target::set_ref`) drops this.
+#[derive(Component, Debug, Clone, Copy, PartialEq, Eq)]
+pub struct ItemTargetRef(pub i32);
+
 /// An in-flight cast — **present only mid-cast** (Java's single NORMAL
 /// `SkillCaster` slot, `Player.cast` before stage 2). The generation counter
 /// (`Player.cast_seq`) stays on the player: it must survive across casts for

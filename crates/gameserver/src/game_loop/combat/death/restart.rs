@@ -683,6 +683,21 @@ fn scattered_spot_by(
 }
 
 pub(crate) fn teleport_player(world: &mut World, player_oid: i32, x: i32, y: i32, z: i32) {
+    teleport_player_headed(world, player_oid, x, y, z, 0);
+}
+
+/// `teleToLocation(x, y, z, heading)` / `teleToLocation(Location)` with the
+/// location's heading: `TeleportToLocation` carries `heading`, and a non-zero
+/// one becomes the player's own after the move (`setHeading`, skipped for 0,
+/// so [`teleport_player`]'s 0 keeps the current facing).
+pub(crate) fn teleport_player_headed(
+    world: &mut World,
+    player_oid: i32,
+    x: i32,
+    y: i32,
+    z: i32,
+    heading: i32,
+) {
     let Some(pending_revive) = world
         .objects
         .get_component::<Player>(&player_oid)
@@ -741,13 +756,9 @@ pub(crate) fn teleport_player(world: &mut World, player_oid: i32, x: i32, y: i32
     // F47: a summoner's Clone Attack clones do not follow a teleport.
     crate::game_loop::npc::doppelganger::remove_all_of(world, player_oid);
     crate::game_loop::combat::target::drop_target_notify(world, player_oid);
-    let Some(heading) = world
-        .objects
-        .get_component::<Position>(&player_oid)
-        .map(|p| p.heading)
-    else {
+    if !world.objects.has_component::<Position>(&player_oid) {
         return;
-    };
+    }
     if let Some(p) = world.objects.get_component_mut::<Player>(&player_oid) {
         p.teleporting = true;
     }
@@ -759,14 +770,23 @@ pub(crate) fn teleport_player(world: &mut World, player_oid: i32, x: i32, y: i32
     crate::game_loop::space::visibility::on_leave_world(world, player_oid);
     crate::game_loop::quests::dispatch::forget_seen_creature(world, player_oid);
     // `new TeleportToLocation(this, x, y, z, heading)` carries the call's
-    // heading, which is 0 for every `teleToLocation(x, y, z)` this stands
-    // for; `setHeading` is skipped for 0, so the creature keeps its own.
+    // heading (0 for a plain `teleToLocation(x, y, z)`).
     broadcast::broadcast_including_self(
         world,
         player_oid,
-        &server_packets::teleport_to_location(player_oid, x, y, z, 0),
+        &server_packets::teleport_to_location(player_oid, x, y, z, heading),
     );
     position::set_position(world, player_oid, (x, y, z));
+    // "Also adjust heading": `if (heading != 0) setHeading(heading)`.
+    if heading != 0
+        && let Some(pos) = world.objects.get_component_mut::<Position>(&player_oid)
+    {
+        pos.heading = heading;
+    }
+    let heading = world
+        .objects
+        .get_component::<Position>(&player_oid)
+        .map_or(0, |p| p.heading);
     // Through `World`, not the component directly, so `player_regions` moves
     // with the cell (an untracked teleport would leave the player receiving
     // broadcasts for the region they left).

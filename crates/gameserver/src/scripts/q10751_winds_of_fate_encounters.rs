@@ -89,10 +89,12 @@ pub(super) fn tutorial_bypass(
         "_teleport" => {
             ctx.tutorial_close_html();
             tutorial_teleport(ctx, teleport_loc);
+            ctx.clear_tutorial_html_actions();
         }
         "_close" => {
             ctx.tutorial_close_html();
             ctx.tutorial_show_question_mark(quest_id, 1);
+            ctx.clear_tutorial_html_actions();
         }
         _ => {}
     }

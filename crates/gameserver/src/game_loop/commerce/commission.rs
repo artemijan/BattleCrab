@@ -65,7 +65,8 @@ fn line<'a>(world: &'a World, c: &'a CommissionItem) -> Option<CommissionLine<'a
         price_per_unit: c.price_per_unit,
         duration_days: c.duration_days,
         end_seconds: (c.end_millis() / 1000) as i32,
-        item: &c.item,
+        // `new ItemInfo(item)` at listing: the visual id the seller answers.
+        item: crate::game_loop::items::conditions::with_owner_visual(world, c.owner_id, c.item),
         template: world.data.item_data.get(c.item.item_id)?,
     })
 }

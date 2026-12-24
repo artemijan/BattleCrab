@@ -252,6 +252,16 @@ impl<'w> QuestCtx<'w> {
         self.send(server_packets::tutorial_close_html());
     }
 
+    /// `player.clearHtmlActions(HtmlActionScope.TUTORIAL_HTML)`. Only the
+    /// `ON_PLAYER_BYPASS` handlers call it, which never run simulated.
+    pub fn clear_tutorial_html_actions(&mut self) {
+        crate::game_loop::client::bypass::clear_html_actions(
+            self.world,
+            self.client_id,
+            crate::network::html_actions::HtmlActionScope::TutorialHtml,
+        );
+    }
+
     /// `new ExTutorialShowId(id)` — the client's built-in tutorial step.
     pub fn tutorial_show_id(&mut self, id: i32) {
         self.send(server_packets::ex_tutorial_show_id(id));

@@ -1353,7 +1353,13 @@ pub(in crate::game_loop) fn show_clan_notice_at_login(
         "%notice_text%",
         &text.replace("\r\n", "<br>").replace('\n', "<br>"),
     );
-    send_to_client(world, client_id, server_packets::npc_html_message(0, &html));
+    // `notice.disableValidation()`: the notice text is the clan's, so none of
+    // its actions are recorded.
+    crate::game_loop::helpers::send_html_unvalidated(
+        world,
+        client_id,
+        server_packets::npc_html_message(0, &html),
+    );
 }
 
 /// `EnterWorld`'s `Config.SERVER_NEWS` branch: `html/servnews.htm`, shown only

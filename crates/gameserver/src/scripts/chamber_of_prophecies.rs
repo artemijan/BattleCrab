@@ -35,8 +35,8 @@ const DOOR_2: i32 = 17230102;
 const DOOR_3: i32 = 17230103;
 const DOOR_4: i32 = 17230104;
 const TEMPLATE_ID: i32 = 255;
-const FIRST_ROOM_LOC: (i32, i32, i32) = (-88503, 184754, -10440);
-const THIRD_ROOM_LOC: (i32, i32, i32) = (-88506, 177151, -10445);
+const FIRST_ROOM_LOC: (i32, i32, i32, i32) = (-88503, 184754, -10440, 48891);
+const THIRD_ROOM_LOC: (i32, i32, i32, i32) = (-88506, 177151, -10445, 48891);
 /// `ExShowUsm.USM_Q015_E`.
 const USM_Q015_E: i32 = 15;
 
@@ -195,12 +195,12 @@ impl ChamberOfProphecies {
             ctx.spawn_instance_group(world, "q10753_16_instance_halter_1_1");
             ctx.spawn_instance_group(world, "wof_room1");
         }
-        let (x, y, z) = if ctx.instance_status(world) < 3 {
+        let (x, y, z, heading) = if ctx.instance_status(world) < 3 {
             FIRST_ROOM_LOC
         } else {
             THIRD_ROOM_LOC
         };
-        ctx.teleport_to(x, y, z);
+        ctx.teleport_to_with_heading(x, y, z, heading);
         let (npc, player) = (ctx.npc, ctx.player);
         ctx.cancel_timer("CHECK_STATUS", npc, player);
         let kain = Self::npc_of(ctx, world, KAIN_VAN_HALTER);

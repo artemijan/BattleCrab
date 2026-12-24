@@ -510,7 +510,7 @@ fn lekon_sells_the_license() {
         .objects
         .add_components(&LEADER, crate::model::components::player::LastFolkNpc(npc));
     let licence = |f: &mut Fixture| {
-        crate::game_loop::client::bypass::handle_request_bypass_to_server(
+        super::handle_request_bypass_to_server(
             &mut f.world,
             1,
             &bypass_body("Script Lekon licence"),
@@ -555,7 +555,7 @@ fn nottingale_sends_those_without_a_ship_to_lekon() {
         .objects
         .add_components(&LEADER, crate::model::components::player::LastFolkNpc(npc));
     let ask = |f: &mut Fixture, page: &str| {
-        crate::game_loop::client::bypass::handle_request_bypass_to_server(
+        super::handle_request_bypass_to_server(
             &mut f.world,
             1,
             &bypass_body(&format!("Script Nottingale {page}")),

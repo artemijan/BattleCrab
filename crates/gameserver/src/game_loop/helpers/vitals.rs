@@ -122,9 +122,25 @@ pub(crate) fn is_friend(world: &World, owner_oid: i32, target_oid: i32) -> bool 
 /// refusal (a system message, a toggle that switches off, a different HTML
 /// page), so the affordability test stays with the caller and only the clamped
 /// subtraction lives here.
+///
+/// An NPC whose MP changed broadcasts its status (`CreatureStatus.setCurrentMp`
+/// → `broadcastStatusUpdate`: `(int)` old MP against the new value, nothing
+/// for a dead one), so its MP bar follows a cast.
 pub(crate) fn spend_mp(world: &mut World, object_id: i32, amount: f64) {
-    if let Some(v) = world.objects.get_component_mut::<Vitals>(&object_id) {
-        v.cur_mp = (v.cur_mp - amount).max(0.0);
+    let changed = match world.objects.get_component_mut::<Vitals>(&object_id) {
+        Some(v) => {
+            let before = v.cur_mp as i32;
+            v.cur_mp = (v.cur_mp - amount).max(0.0);
+            !v.dead && f64::from(before) != v.cur_mp
+        }
+        None => false,
+    };
+    if changed
+        && world
+            .objects
+            .has_component::<crate::model::npc::Npc>(&object_id)
+    {
+        crate::game_loop::stats::regen::broadcast_npc_status(world, object_id);
     }
 }
 

@@ -368,7 +368,12 @@ pub(crate) fn show_hero_diary(world: &mut World, client_id: u32, npc_oid: i32, a
         .replace("%list%", &list)
         .replace("%buttprev%", &prev)
         .replace("%buttnext%", &next);
-    send_to_client(world, client_id, sp::npc_html_message(npc_oid, &html));
+    // `diaryReply.disableValidation()`: the diary lines are the hero's text.
+    crate::game_loop::helpers::send_html_unvalidated(
+        world,
+        client_id,
+        sp::npc_html_message(npc_oid, &html),
+    );
 }
 
 /// Format one diary entry's action (Java `showHeroDiary`'s three `ACTION_*`

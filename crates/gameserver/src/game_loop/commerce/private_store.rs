@@ -39,8 +39,10 @@ fn instance(object_id: i32, item_id: i32, count: i64, enchant: i32) -> ItemInsta
 
 /// A sell row as Java's `TradeItem(Item)` shows it: the seller's instance,
 /// attributes and all, at the row's count.
+/// The store line's `TradeItem`: the live item at the listed count and
+/// enchant, carrying the visual id the owner answers.
 fn offered(world: &World, owner: i32, s: &StoreItem) -> ItemInstance {
-    world
+    let item = world
         .objects
         .get_component::<Inventory>(&owner)
         .and_then(|inv| inv.by_object_id(s.object_id))
@@ -51,7 +53,8 @@ fn offered(world: &World, owner: i32, s: &StoreItem) -> ItemInstance {
                 enchant_level: s.enchant,
                 ..*live
             },
-        )
+        );
+    crate::game_loop::items::conditions::with_owner_visual(world, owner, item)
 }
 
 fn store_type(world: &World, owner: i32) -> u8 {
@@ -117,8 +120,11 @@ fn send_manage_sell_window(world: &mut World, client_id: u32, owner: i32, packag
                     }
                     item.count -= on_list;
                 }
+                // `new TradeItem(item, …)` copies the owner's visual id.
                 Some(StoreLine {
-                    item,
+                    item: crate::game_loop::items::conditions::with_owner_visual(
+                        world, owner, item,
+                    ),
                     template: t,
                     price: 0,
                 })

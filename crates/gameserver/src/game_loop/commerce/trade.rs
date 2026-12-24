@@ -302,7 +302,13 @@ fn open_window(world: &World, viewer: i32, partner: i32) {
                         lists_bound_items,
                     )
                 })
-                .map(|(it, t)| (*it, t))
+                // `ItemInfo(Item)`: the look the viewer's race answers.
+                .map(|(it, t)| {
+                    (
+                        crate::game_loop::items::conditions::with_owner_visual(world, viewer, *it),
+                        t,
+                    )
+                })
                 .collect()
         })
         .unwrap_or_default();
@@ -380,11 +386,16 @@ pub(crate) fn handle_add_item(world: &mut World, client_id: u32, body: &[u8]) {
     let Some(t) = world.data.item_data.get(live.item_id) else {
         return;
     };
-    // Java's `TradeItem(Item)`: the instance as it is, at the offered count.
-    let inst = ItemInstance {
-        count: added.count,
-        ..live
-    };
+    // Java's `TradeItem(Item)`: the instance as it is, at the offered count,
+    // with the visual id its owner answers copied in.
+    let inst = crate::game_loop::items::conditions::with_owner_visual(
+        world,
+        me,
+        ItemInstance {
+            count: added.count,
+            ..live
+        },
+    );
     for send_type in [1, 2] {
         send(world, me, sp::trade_add(send_type, true, &inst, t));
     }

@@ -253,11 +253,7 @@ fn a_bare_script_event_resolves_its_npc_like_process_script_event() {
     use crate::model::components::player::{LastFolkNpc, LastQuestNpc};
     let (mut world, _rx, log) = hook_world(0, 0, 0);
     let bare = |world: &mut World| {
-        crate::game_loop::client::bypass::handle_request_bypass_to_server(
-            world,
-            1,
-            &bypass_body("Script HookTest ping"),
-        );
+        super::handle_request_bypass_to_server(world, 1, &bypass_body("Script HookTest ping"));
     };
     bare(&mut world);
     assert!(take(&log).is_empty(), "no NPC clicked yet");

@@ -11,6 +11,7 @@ use super::delete_message;
 use super::persist_flags;
 use super::refuse_attachments_outside_peace_zone;
 use crate::game_loop::helpers::send_to_player;
+use crate::model::inventory::ItemInstance;
 use crate::network::server_packets;
 use crate::world::World;
 pub(crate) fn handle_received_post(world: &mut World, client_id: u32, body: &[u8]) {
@@ -46,7 +47,8 @@ pub(crate) fn handle_received_post(world: &mut World, client_id: u32, body: &[u8
     } else {
         char_name_by_id(world, m.sender_id)
     };
-    let items = attachment_views(world, message_id);
+    let shown = sender_visuals(world, m.sender_id, &attachment_views(world, message_id));
+    let items: Vec<_> = shown.iter().map(|(it, t)| (it, *t)).collect();
     let pkt = server_packets::ex_reply_received_post(m, &sender_name, &items);
     send_to_player(world, player, pkt);
     send_to_player(
@@ -101,7 +103,8 @@ pub(crate) fn handle_sent_post(world: &mut World, client_id: u32, body: &[u8]) {
         m.has_attachments,
         m.returned,
     );
-    let items = attachment_views(world, message_id);
+    let shown = sender_visuals(world, player, &attachment_views(world, message_id));
+    let items: Vec<_> = shown.iter().map(|(it, t)| (it, *t)).collect();
     let pkt = server_packets::ex_reply_sent_post(
         message_id,
         locked,
@@ -198,4 +201,29 @@ fn handle_delete_post(world: &mut World, client_id: u32, body: &[u8], received: 
         server_packets::ex_change_post_state(received, &deleted, crate::model::mail::STATE_DELETED),
     );
     // No `ExUnReadMailCount`: Java sends it only at login and arrival.
+}
+
+/// The attachment rows as `writeItem(Item)` shows them: the attachments
+/// belong to the sender (`Mail(_senderId, …)`), so the visual id is the one
+/// the sender answers while online.
+fn sender_visuals<'a>(
+    world: &World,
+    sender: i32,
+    items: &[(
+        &ItemInstance,
+        &'a crate::data::item_data::template::ItemTemplate,
+    )],
+) -> Vec<(
+    ItemInstance,
+    &'a crate::data::item_data::template::ItemTemplate,
+)> {
+    items
+        .iter()
+        .map(|&(it, t)| {
+            (
+                crate::game_loop::items::conditions::with_owner_visual(world, sender, *it),
+                t,
+            )
+        })
+        .collect()
 }

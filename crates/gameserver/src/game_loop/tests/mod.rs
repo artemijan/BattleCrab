@@ -387,6 +387,7 @@ mod round24_backlog_npc_ai_tests;
 mod round24_backlog_other_a_tests;
 mod round24_backlog_other_b_tests;
 mod round24_backlog_quests_tests;
+mod round25_backlog_net_tests;
 mod round7_area_scripts_tests;
 mod rune_tests;
 mod sailren_tests;
@@ -2116,10 +2117,47 @@ fn add_test_npc(
 
 const NPC_OID: i32 = game_loop::npc::FIRST_NPC_OBJECT_ID;
 
+/// A client only sends a bypass or link a page offered it
+/// (`validateHtmlAction`); a test skips the page, so this records `action` as
+/// offered, bound to the last folk NPC when the player stands within
+/// interaction distance of it (the NPC whose page it would have been), else
+/// to no NPC.
+fn offer_html_action(world: &World, client_id: u32, action: &str) {
+    let origin = world
+        .player_oid(client_id)
+        .and_then(|player| {
+            world
+                .objects
+                .get_component::<model::components::player::LastFolkNpc>(&player)
+                .map(|last| last.0)
+                .filter(|&npc| {
+                    crate::geo::distance::within_3d(
+                        world,
+                        player,
+                        npc,
+                        game_loop::combat::target::INTERACTION_DISTANCE,
+                    )
+                })
+        })
+        .unwrap_or(0);
+    if let Some(cache) = world
+        .clients
+        .get(&client_id)
+        .and_then(|cs| cs.html_actions())
+    {
+        cache.borrow_mut().build(
+            crate::network::html_actions::HtmlActionScope::NpcHtml,
+            origin,
+            &format!("<a action=\"bypass -h {action}\">"),
+        );
+    }
+}
+
 /// `RequestBypassToServer` as the client sends it. A client only holds an
 /// `npc_<objectId>_…` button after clicking that NPC, which records it as the
 /// last folk NPC (`NpcClick`); the tests skip the click, so this records it
-/// for them before routing — `processScriptEvent` resolves its NPC from it.
+/// for them before routing — `processScriptEvent` resolves its NPC from it —
+/// and offers the command ([`offer_html_action`]).
 fn handle_request_bypass_to_server(world: &mut World, client_id: u32, body: &[u8]) {
     if let Some(npc) = crate::network::client_packets::social::read_bypass_command(body)
         .as_deref()
@@ -2131,6 +2169,9 @@ fn handle_request_bypass_to_server(world: &mut World, client_id: u32, body: &[u8
         world
             .objects
             .add_components(&player, model::components::player::LastFolkNpc(npc));
+    }
+    if let Some(command) = crate::network::client_packets::social::read_bypass_command(body) {
+        offer_html_action(world, client_id, &command);
     }
     super::client::bypass::handle_request_bypass_to_server(world, client_id, body);
 }
