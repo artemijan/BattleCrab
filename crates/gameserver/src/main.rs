@@ -51,7 +51,7 @@ fn heap_bytes() -> Option<u64> {
 }
 
 #[tokio::main]
-async fn main() -> Result<(), Box<dyn std::error::Error>> {
+async fn main() -> Result<std::process::ExitCode, Box<dyn std::error::Error>> {
     // Where the datapack lives, as a path *prefix*. The process deliberately
     // does NOT chdir into it: everything datapack-relative is addressed through
     // this root, so anything that is not part of the datapack — above all the
@@ -387,8 +387,11 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
             "game thread terminated unexpectedly (panic); exiting nonzero for restart".into(),
         );
     }
-    info!("GameServer: shutdown complete.");
-    Ok(())
+    // Java's exit status: 2 after a restart countdown (`startServer.sh`
+    // loops on it), 0 otherwise.
+    let code = shutdown.exit_code();
+    info!("GameServer: shutdown complete (exit status {code}).");
+    Ok(std::process::ExitCode::from(code))
 }
 
 /// Locates the datapack and returns it as a path **prefix** (empty, or ending

@@ -242,6 +242,91 @@ pub(crate) fn admin_add_pet_level(world: &mut World, owner_oid: i32, pet_oid: i3
     super::broadcast_summon_info(world, pet_oid, false);
 }
 
+/// A servitor's `getStat().getExp()`: the summon effect's
+/// `setExp(getExpForLevel(level))` (`maxPetLevel - 1` for a template at or
+/// past the top pet level), or what `//add_level` left.
+pub(crate) fn servitor_exp(world: &World, servitor_oid: i32, template_level: i32) -> i64 {
+    if let Some(s) = world
+        .objects
+        .get_component::<crate::model::components::summons::ServitorStat>(&servitor_oid)
+    {
+        return s.exp;
+    }
+    let max_pet_level = i32::from(world.data.experience.max_pet_level);
+    let level = if template_level >= max_pet_level {
+        max_pet_level - 1
+    } else {
+        template_level
+    };
+    world.data.experience.exp_for_level(level)
+}
+
+/// `//add_level` on a servitor: Java's `PlayableStat.addLevel` on its
+/// `SummonStat` — the stat's own level (1 after summoning) moves, capped at
+/// `ExperienceData.getMaxLevel() - 1` (refused at the cap), the exp is pulled
+/// into the new level's band, and a rise refills HP and MP (whose status
+/// broadcast is `updateAndBroadcastStatus(1)`). The level itself shows
+/// nowhere: `Servitor.getLevel()` is the template's.
+pub(crate) fn admin_add_servitor_level(
+    world: &mut World,
+    owner_oid: i32,
+    servitor_oid: i32,
+    amount: i32,
+) {
+    let Some(template_level) =
+        crate::game_loop::npc::npc_template(world, servitor_oid).map(|t| t.level)
+    else {
+        return;
+    };
+    let (level, exp) = world
+        .objects
+        .get_component::<crate::model::components::summons::ServitorStat>(&servitor_oid)
+        .map_or_else(
+            || (1, servitor_exp(world, servitor_oid, template_level)),
+            |s| (s.level, s.exp),
+        );
+    let max_level = i32::from(world.data.experience.max_level);
+    let mut value = amount;
+    if level + value > max_level - 1 {
+        if level < max_level - 1 {
+            value = max_level - 1 - level;
+        } else {
+            return;
+        }
+    }
+    let increased = value > 0;
+    // `setLevel((byte) value)`.
+    let new_level = i32::from((level + value) as i8);
+    let exp_table = &world.data.experience;
+    let exp = if exp >= exp_table.exp_for_level(new_level + 1)
+        || exp_table.exp_for_level(new_level) > exp
+    {
+        exp_table.exp_for_level(new_level)
+    } else {
+        exp
+    };
+    world.objects.add_components(
+        &servitor_oid,
+        crate::model::components::summons::ServitorStat {
+            level: new_level,
+            exp,
+        },
+    );
+    if !increased {
+        return;
+    }
+    if !is_dead(world, servitor_oid)
+        && let Some(v) = world
+            .objects
+            .get_component_mut::<crate::model::components::stats::Vitals>(&servitor_oid)
+    {
+        v.cur_hp = v.max_hp as f64;
+        v.cur_mp = v.max_mp as f64;
+    }
+    send_pet_info(world, owner_oid, servitor_oid, PetInfoKind::Default);
+    super::broadcast_summon_info(world, servitor_oid, false);
+}
+
 /// `PlayerStat.addLevel`'s "Synchronize level with pet if possible": a
 /// level-synced pet moves to its owner's new level, up or down, with full HP
 /// and MP.

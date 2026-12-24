@@ -318,7 +318,8 @@ pub(crate) fn admin_cw_add(world: &mut World, client_id: u32, gm_object_id: i32,
         return;
     }
     // `CursedWeapon.activate`: a mounted target is set down first; a refused
-    // dismount (a wyvern in mid-air) fails the grant.
+    // dismount (a wyvern in mid-air) fails the pick-up and the weapon is
+    // dropped at the target's feet (`dropItem(DROP, item, null, true)`).
     if !crate::game_loop::items::cursed_weapon::set_down(world, target) {
         crate::game_loop::helpers::send_sm_to_player(
             world,
@@ -326,6 +327,16 @@ pub(crate) fn admin_cw_add(world: &mut World, client_id: u32, gm_object_id: i32,
             sm_ids::YOU_HAVE_FAILED_TO_PICK_UP_S1,
             &[SmParam::ItemName(item_id)],
         );
+        crate::game_loop::items::cursed_weapon::drop_at_feet(world, idx, target);
+        // `cw.setEndTime(now + duration*60000); cw.reActivate();` follow.
+        // J, fixed: Java's `reActivate` marks the weapon *activated* with
+        // nobody holding it, so its end of life takes the "removed offline"
+        // branch and leaves the item on the ground for good; it is a dropped
+        // weapon here, whose life task clears the ground item.
+        let duration = world.cursed_weapons[idx].duration as i64;
+        world.cursed_weapons[idx].end_time = now_millis() + duration * 60_000;
+        super::super::items::cursed_weapon::arm_expiry(world, idx);
+        redraw_panel(world, client_id);
         return;
     }
     activate(world, idx, target);

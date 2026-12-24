@@ -140,6 +140,18 @@ pub struct PetOf {
     pub exp_before_death: i64,
 }
 
+/// Java `SummonStat`'s own level and exp for a **servitor**, once an admin
+/// `//add_level` has moved them. A servitor's `getLevel()` is its template's
+/// (`Servitor.getLevel` overrides the stat), so this level shows nowhere; the
+/// exp is the one `PetSummonInfo` / `PetStatusUpdate` send. Without the
+/// component the stat is as the summon effect leaves it: level 1, exp
+/// `getExpForLevel(template level)` (`maxPetLevel - 1` at the top).
+#[derive(Component, Debug, Clone, Copy)]
+pub struct ServitorStat {
+    pub level: i32,
+    pub exp: i64,
+}
+
 /// Marks a cubic's stats-only caster entity and links it back to its owner.
 ///
 /// Java's `Cubic.getLevel()` is `return _owner.getLevel()` — a cubic borrows

@@ -143,10 +143,13 @@ fn show_zone_html(world: &World, client_id: u32, object_id: i32) {
 /// region, the closest town and (outside an instance) the restart points.
 ///
 /// The castle, clan hall and siege-flag restarts are Java's
-/// `getTeleToLocation` for those types; for a GM who owns no such residence
-/// (and is in no siege) each falls back to the town point. The clan hall line
-/// is the GM's clan's hall `ownerRestartPoint` when it holds one and the GM
-/// is not flying; the castle and siege-flag lines print the town point.
+/// `getTeleToLocation` for those types, each only for a GM in a clan who is
+/// not flying: the clan's hall `ownerRestartPoint`; the clan's castle (or
+/// the one it defends where the GM stands, its siege running) residence
+/// point, the chaotic one under negative reputation; the clan's siege camp
+/// at a running siege. Anything else falls back to the town point. Java's
+/// spawn-territory lines (`ZoneManager.getSpawnTerritories`, the
+/// `NpcSpawnTerritory` zones) list nothing: this dist has no such zone.
 pub(super) fn admin_zone_check(world: &mut World, client_id: u32, object_id: i32) {
     show_zone_html(world, client_id, object_id);
     let Some(pos) = maybe_position(world, object_id) else {
@@ -182,24 +185,28 @@ pub(super) fn admin_zone_check(world: &mut World, client_id: u32, object_id: i32
     };
     let town = crate::game_loop::combat::death::restart::town_location(world, object_id, pick)
         .unwrap_or((pos.x, pos.y, pos.z));
-    // `getTeleToLocation(CLANHALL)`: `clan != null && !isFlyingMounted() &&
-    // !isFlying()` → `getClanHallByClan(clan).getOwnerLocation()`.
-    let clan_hall = world
+    // `getTeleToLocation`'s residence arms run for `clan != null &&
+    // !isFlyingMounted() && !isFlying()`.
+    let clan_id = world
         .objects
         .get_component::<crate::model::Player>(&object_id)
         .filter(|p| p.clan_id != 0 && !p.is_flying())
-        .and_then(|p| {
-            world
-                .clan_halls
-                .values()
-                .find(|h| h.owner_id == p.clan_id)
-                .map(|h| h.owner_restart)
-        })
+        .map(|p| p.clan_id);
+    // `CLANHALL` → `getClanHallByClan(clan).getOwnerLocation()`.
+    let hall = clan_id.and_then(|c| world.clan_halls.values().find(|h| h.owner_id == c));
+    let clan_hall = hall.map_or(town, |h| h.owner_restart);
+    // `CASTLE` → the residence zone's spawn point.
+    let castle = clan_id
+        .and_then(|_| crate::game_loop::combat::death::restart::castle_restart(world, object_id))
+        .unwrap_or(town);
+    // `SIEGEFLAG` → one of the clan's flags at the running siege.
+    let flag = clan_id
+        .and_then(|_| crate::game_loop::combat::death::restart::camp_restart(world, object_id))
         .unwrap_or(town);
     for (kind, (x, y, z)) in [
-        ("Castle", town),
+        ("Castle", castle),
         ("ClanHall", clan_hall),
-        ("SiegeFlag", town),
+        ("SiegeFlag", flag),
         ("Town", town),
     ] {
         send_message(
@@ -762,7 +769,11 @@ pub(crate) fn server_shutdown_tick(world: &mut World, beat_deadline: u64) {
     }
     if world.tick >= deadline {
         if let Some(signal) = &world.shutdown_signal {
-            signal.request();
+            if restart {
+                signal.request_restart();
+            } else {
+                signal.request();
+            }
         }
         tracing::info!(
             "GM {} requested — stopping the game thread (save-all runs on exit).",

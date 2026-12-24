@@ -46,8 +46,8 @@ pub(crate) use death::{
     hand_hate_to_owner, pet_decay, pet_do_die, pet_restore_exp, store_effects_on_death,
 };
 pub(crate) use exp::{
-    add_pet_exp, admin_add_pet_level, split_exp_with_pet, sync_collar_enchant,
-    sync_pet_level_with_owner,
+    add_pet_exp, admin_add_pet_level, admin_add_servitor_level, servitor_exp, split_exp_with_pet,
+    sync_collar_enchant, sync_pet_level_with_owner,
 };
 #[cfg(test)]
 pub(crate) use feeding::apply_feed;
@@ -804,7 +804,15 @@ fn pet_status_view(
         .get_component::<crate::model::Player>(&owner_oid)
         .map(|p| p.name.clone())?;
     let (cur_fed, max_fed) = fed_pair(world, servitor, pet);
-    let (level, exp) = pet.map_or((template.level, 0), |p| (p.level, p.exp));
+    let (level, exp) = pet.map_or_else(
+        || {
+            (
+                template.level,
+                servitor_exp(world, servitor_oid, template.level),
+            )
+        },
+        |p| (p.level, p.exp),
+    );
     let (exp_this_level, exp_next_level) = exp_bar_ends(world, template.id, pet.is_some(), level);
     Some(server_packets::PetStatusView {
         summon_type: i32::from(summon_type(world, servitor_oid)),
@@ -928,8 +936,18 @@ fn build_pet_info(
     // `getStat().getSp()`, `getLevel()`, `getExp()`; then the bar's ends,
     // `getExpForThisLevel()` (the exp itself when below it) and
     // `getExpForNextLevel()`: a pet's from its own table, a servitor's from
-    // the players' one, both 0 at the top pet levels. A servitor has no exp.
-    let (level, exp, sp) = pet.map_or((template.level, 0, 0), |p| (p.level, p.exp, p.sp));
+    // the players' one, both 0 at the top pet levels. A servitor's exp is
+    // its `SummonStat`'s (`servitor_exp`), its sp 0.
+    let (level, exp, sp) = pet.map_or_else(
+        || {
+            (
+                template.level,
+                servitor_exp(world, servitor_oid, template.level),
+                0,
+            )
+        },
+        |p| (p.level, p.exp, p.sp),
+    );
     let (this_level, next_level) = exp_bar_ends(world, template.id, pet.is_some(), level);
     w.write_i64(sp);
     w.write_u8(level as u8);

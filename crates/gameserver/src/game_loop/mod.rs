@@ -125,9 +125,12 @@ pub(crate) fn tick_overruns() -> &'static commons::metrics::Counter {
 }
 
 /// Signal shared with the async side (ctrl-c / scheduled restart) to stop the
-/// loop after the current tick finishes.
+/// loop after the current tick finishes, and whether the stop is a restart.
 #[derive(Clone, Default)]
-pub struct Shutdown(Arc<AtomicBool>);
+pub struct Shutdown {
+    requested: Arc<AtomicBool>,
+    restart: Arc<AtomicBool>,
+}
 
 impl Shutdown {
     pub fn new() -> Self {
@@ -135,11 +138,29 @@ impl Shutdown {
     }
 
     pub fn request(&self) {
-        self.0.store(true, Ordering::SeqCst);
+        self.requested.store(true, Ordering::SeqCst);
+    }
+
+    /// The end of a GM / scheduled restart countdown (`Shutdown.run`'s
+    /// `GM_RESTART`): stop, and exit with Java's restart status.
+    pub fn request_restart(&self) {
+        self.restart.store(true, Ordering::SeqCst);
+        self.request();
     }
 
     pub fn is_requested(&self) -> bool {
-        self.0.load(Ordering::SeqCst)
+        self.requested.load(Ordering::SeqCst)
+    }
+
+    /// Java's exit status for the stop: `System.exit(2)` after a restart
+    /// countdown, 0 for a shutdown countdown or a signal (`SIGTERM`, the JVM
+    /// hook's normal exit). The start scripts restart the server on 2.
+    pub fn exit_code(&self) -> u8 {
+        if self.restart.load(Ordering::SeqCst) {
+            2
+        } else {
+            0
+        }
     }
 }
 

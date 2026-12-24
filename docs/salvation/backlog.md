@@ -97,15 +97,10 @@ need an audit first. V items come first in each group.
 
 ## Admin
 
-- [ ] **M** `DatabaseSpawnManager.deleteSpawn` for `//delete` of a db-saved boss not compared; `//add_level` on servitors; `//quest_info` Timers rows — round24-backlog-admin §Left
-- [ ] **M** SpawnData.deleteSpawn's territory branch (a territory spawn's group lines) not ported: the port's territories carry no names; `//respawnall` re-runs the in-memory spawn data and does not re-read the spawn files (Java's `SpawnData.init()`), so a GM's permanent spawn comes back only after a restart — round11-world-data §Not reached, round23-backlog-admin §6, round24-backlog-admin §2
 - [ ] **M** `//geomap_reload` (GeoEngine.reloadRegion) not ported; needs the region table behind a lock or atomic swap — round12-geodata §Left, round23-backlog-admin §8
-- [ ] **M** Shutdown: restart/shutdown exit codes, `PrecautionaryRestartManager`, DB backup; per-manager save list not checked one by one — round15-lifecycle-vehicles §Left, round23-backlog-admin §9
+- [ ] **M** Shutdown: `PrecautionaryRestartManager` and the DB backup not ported (both off in the dist: `PrecautionaryRestartEnabled = False`, `BackupDatabase = False`) — round15-lifecycle-vehicles §Left, round23-backlog-admin §9, round25-backlog-admin §4
 - [ ] **M** `charinfo.htm`'s AI intention: Java's pre-first-move `IDLE` not tracked (the port reads `ACTIVE`) — round18-admin-characters §Left, round23-backlog-admin §14, round24-backlog-admin §5
-- [ ] **M** `//cast` applies effects without `doCast` or target-type resolution — round19-admin-stats-items-skills §Left, round23-backlog-admin §15
-- [ ] **M** `//setundying`/`//setinvis` on NPCs; `//ave_abnormal` radius form reaches players only — round19-admin-stats-items-skills §Left, round23-backlog-admin §16, round24-backlog-admin §7
-- [ ] **M** `//zone_check` leaves out spawn territories and shows the town point for castle/hall/flag lines — round20-admin-world §Left, round23-backlog-admin §18, round24-backlog-admin §9
-- [ ] **M** `//cw_add` to a rider whose dismount is refused grants nothing (Java drops the weapon at the target's feet); FightCalculator answers `INVALID_TARGET` on a door; `//quest_info` lists listener types in a fixed order with no Timers rows — round21-admin-bosses-events-quests §Left, round23-backlog-admin §21, round24-backlog-admin §11
+- [ ] **M** FightCalculator answers `INVALID_TARGET` on a door (no door combat stats); `//quest_info` lists listener types in a fixed order (no ordered listener registry) — round21-admin-bosses-events-quests §Left, round23-backlog-admin §21, round24-backlog-admin §11, round25-backlog-admin §9
 
 ## Data/datapack
 

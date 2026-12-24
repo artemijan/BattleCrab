@@ -3381,3 +3381,7 @@ reason = "thin forwarders over different targets (start_attack_intent, trigger_c
 [[ignore]]
 fingerprint = "3e29ca6becef2a16"
 reason = "QuestCtx one-line forwarders to different engine calls; regrouped round 24"
+
+[[ignore]]
+fingerprint = "a8d11c1792e8857d"
+reason = "QuestCtx one-line forwarders to different engine calls; regrouped round 25 (npc_set_invisible now forwards)"

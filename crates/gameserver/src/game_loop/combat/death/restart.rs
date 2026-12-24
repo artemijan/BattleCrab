@@ -501,7 +501,7 @@ fn residence_point(
 }
 
 /// `getTeleToLocation(player, SIEGEFLAG)`: an attacker's camp, if one stands.
-fn camp_restart(world: &World, player_oid: i32) -> Option<(i32, i32, i32)> {
+pub(crate) fn camp_restart(world: &World, player_oid: i32) -> Option<(i32, i32, i32)> {
     let clan_id = clan_of(world, player_oid)?;
     let id = crate::game_loop::combat::pvp::active_siege_residence(world, player_oid)?;
     let siege = world.sieges.get(&id)?;

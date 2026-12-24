@@ -135,9 +135,10 @@ pub(crate) fn respawn_runtime_spawn(world: &mut World, spawn: RuntimeSpawn) {
 }
 
 /// `SpawnData.deleteSpawn` for an NPC going by a GM's hand: the line of its
-/// spawn out of the file it came from. A territory spawn's group is not
-/// edited (the port's territories carry no names to find it by), nor a
-/// `DatabaseSpawnManager` boss's (Java deletes its database row instead).
+/// spawn out of the file it came from. A territory spawn's group goes
+/// through [`delete_territory_spawn`] instead, and a `DatabaseSpawnManager`
+/// boss's record through `boss_respawn::delete_db_spawn` (Java deletes its
+/// database row and leaves the file).
 pub(super) fn delete_spawn_line(world: &World, oid: i32) {
     if let Some(spawn) = world.objects.get_component::<RuntimeSpawn>(&oid) {
         if spawn.permanent {
@@ -1157,6 +1158,9 @@ fn delete_group(world: &mut World, client_id: u32, target: i32) {
         return;
     };
     let name = npc::npc_name_or_empty(world, target);
+    if !delete_db_spawn_of(world, target) {
+        delete_territory_spawn(world, spawn_idx, group_idx);
+    }
     npc::spawn_scripts::despawn_group(world, spawn_idx, group_idx);
     send_message(
         world,
@@ -1179,9 +1183,46 @@ fn delete_npc(world: &mut World, client_id: u32, target: i32) {
         return;
     }
     let name = npc::npc_name_or_empty(world, target);
-    delete_spawn_line(world, target);
+    // `if (DatabaseSpawnManager.isDefined(spawn.getId())) deleteSpawn(spawn,
+    // true); else SpawnData.deleteSpawn(spawn)`.
+    if !delete_db_spawn_of(world, target) {
+        delete_spawn_line(world, target);
+    }
     npc::despawn_npc_by_oid(world, target);
     send_message(world, client_id, &format!("Deleted {name} from {target}."));
+}
+
+/// `DatabaseSpawnManager.isDefined(spawn.getId())` → `deleteSpawn(spawn,
+/// true)` for the NPC's id; `false` when the manager does not hold it.
+fn delete_db_spawn_of(world: &mut World, oid: i32) -> bool {
+    npc::npc_id_of(world, oid)
+        .is_some_and(|id| crate::game_loop::boss_respawn::delete_db_spawn(world, id))
+}
+
+/// `SpawnData.deleteSpawn`'s territory branch for a territory spawn's group:
+/// the spawn's group (a group with territories of its own) or the whole
+/// spawn (territories on the spawn template, Java's `simpleTerritory`) comes
+/// out of its file. See [`super::spawn_file::delete_territory_spawn`] for the
+/// Java bug this fixes.
+fn delete_territory_spawn(world: &World, spawn_idx: usize, group_idx: usize) {
+    let spawns = &world.data.spawn_data.spawns;
+    let Some(template) = spawns.get(spawn_idx) else {
+        return;
+    };
+    // The template's place among its file's `<spawn>` elements: templates
+    // are loaded file by file in document order.
+    let ordinal = spawns[..spawn_idx]
+        .iter()
+        .filter(|t| t.file == template.file)
+        .count();
+    // Explicit `<group>`s are kept in document order; the implicit group of
+    // bare `<npc>` lines is pushed after them.
+    let group = template
+        .groups
+        .get(group_idx)
+        .filter(|g| !g.territories.is_empty())
+        .map(|_| group_idx);
+    super::spawn_file::delete_territory_spawn(world, &template.file, ordinal, group);
 }
 
 /// The spawn line an NPC came from, when that line's group (or, failing that,
