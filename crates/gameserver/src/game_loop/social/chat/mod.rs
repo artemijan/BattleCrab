@@ -782,7 +782,8 @@ pub(crate) fn handle_say2(world: &mut World, client_id: u32, body: &[u8]) {
         ChatType::Boat
         | ChatType::Announcement
         | ChatType::CriticalAnnounce
-        | ChatType::Battlefield => {}
+        | ChatType::Battlefield
+        | ChatType::NpcGeneral => {}
     }
 }
 

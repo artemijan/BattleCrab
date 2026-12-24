@@ -1,15 +1,10 @@
 //! GM utility, comms and session commands — `AdminAdmin` (GM list, diet,
-//! world-chat), `AdminOnline`, `AdminTargetSay`, `AdminMessages`,
-//! `AdminAnnouncements`, `AdminHtml`, `AdminDebug`, `AdminTest`, the
-//! `AdminMenu` action buttons, and `AdminKick`'s `//kick_non_gm`.
-//!
-//! Subsystem-blocked siblings (`//snoop`, `//reload`, `//setconfig`/`//set_mod`/
-//! `//config_server`, the hero/olympiad commands, `//ban_menu`/`//unban_menu`,
-//! `//fight_calculator`, the missing-html scanners) stay on the not-implemented
-//! path — they need chat-snoop, live-config, olympiad or punishment systems the
-//! server has not ported.
+//! world chat, trade refusal, `//checkolympiad`, the live-rates panel),
+//! `AdminOnline`, `AdminTargetSay`, `AdminMessages`, `AdminHtml`,
+//! `AdminDebug`, `AdminTest` and `AdminReload`. Round 18 compared the
+//! `AdminAdmin`/`Online`/`TargetSay`/`Messages`/`Html`/`Test`/`Reload` parts
+//! against Java.
 
-use crate::game_loop::admin::find_online_player;
 use crate::game_loop::combat::target;
 use crate::game_loop::helpers::{send_message, send_sm_bare_to_client};
 use crate::game_loop::net::broadcast;
@@ -18,10 +13,8 @@ use crate::game_loop::space::position::maybe_position;
 use crate::game_loop::{clans, helpers, npc, skills};
 use crate::model::Player;
 use crate::model::components::player::AdminFlags;
-use crate::model::components::social::PartyRef;
 use crate::model::npc::Npc;
 use crate::network::server_packets::{self, sm_ids};
-use crate::session::ClientSession;
 use crate::world::World;
 
 /// `AdminAdmin`'s `//gmliston` / `//gmlistoff` — register/unregister from the
@@ -42,23 +35,25 @@ pub(super) fn admin_gmlist(world: &mut World, client_id: u32, on: bool) {
     super::menu::show_admin_html(world, client_id, "gm_menu.htm");
 }
 
-/// `AdminAdmin`'s `//diet on|off` — toggle weight-overload immunity
-/// (`AdminFlags.diet`). Honoured by `weight::penalty_level`, which returns 0 in
-/// diet mode however much the GM carries, and by `weight::is_overloaded`.
+/// `AdminAdmin`'s `//diet [on|off]` — weight-overload immunity
+/// (`AdminFlags.diet`), honoured by `weight::penalty_level` and
+/// `weight::is_overloaded`. Anything but `on`/`off` toggles; the overload is
+/// re-evaluated and `gm_menu.htm` comes back either way.
+///
+/// **J, fixed:** Java reads a *second* token for the `off` test, so
+/// `//diet off` threw and fell into the toggle — off turned diet *on* when it
+/// was off. `off` here always turns it off.
 pub(super) fn admin_diet(world: &mut World, client_id: u32, object_id: i32, args: &[&str]) {
     let mut flags = world
         .objects
         .get_component::<AdminFlags>(&object_id)
         .copied()
         .unwrap_or_default();
-    match args.first().copied() {
-        Some("on") => flags.diet = true,
-        Some("off") => flags.diet = false,
-        _ => {
-            send_message(world, client_id, "Usage: //diet on|off");
-            return;
-        }
-    }
+    flags.diet = match args.first() {
+        Some(a) if a.eq_ignore_ascii_case("on") => true,
+        Some(a) if a.eq_ignore_ascii_case("off") => false,
+        _ => !flags.diet,
+    };
     world.objects.add_components(&object_id, flags);
     send_message(
         world,
@@ -69,90 +64,282 @@ pub(super) fn admin_diet(world: &mut World, client_id: u32, object_id: i32, args
             "Diet mode off."
         },
     );
+    crate::game_loop::stats::weight::refresh_weight_penalty(world, object_id);
+    super::menu::show_admin_html(world, client_id, "gm_menu.htm");
 }
 
-/// `AdminAdmin`'s `//worldchat shout <message>` — broadcast to every online
-/// player. Java uses `ChatType.WORLD`; the port's `ChatType` has no WORLD, so
-/// this sends the message as a system-message text line (the same simplification
-/// as `//announce`).
+/// `AdminAdmin`'s `//worldchat shout|see|set` — speak on the world channel
+/// as the GM (to everyone who does not block him, no quota), read or set the
+/// targeted player's used count; anything else lists the three forms.
 pub(super) fn admin_worldchat(world: &mut World, client_id: u32, object_id: i32, args: &[&str]) {
-    match args.first().copied() {
-        Some("shout") => {
-            let text = args[1..].join(" ");
-            if text.is_empty() {
-                send_message(world, client_id, "Usage: //worldchat shout <message>");
+    use crate::game_loop::social::chat;
+    match args.first().copied().unwrap_or("") {
+        "shout" => {
+            // Java appends a space after every token.
+            let text: String = args[1..].iter().map(|t| format!("{t} ")).collect();
+            let name = helpers::player_name_or_empty(world, object_id);
+            let say = server_packets::creature_say(
+                object_id,
+                crate::enums::ChatType::World,
+                &name,
+                &text,
+                None,
+            );
+            for listener in world.in_game_player_oids().collect::<Vec<_>>() {
+                if chat::block_list::is_not_blocked(world, listener, object_id) {
+                    helpers::send_to_player(world, listener, say.clone());
+                }
+            }
+        }
+        sub @ ("see" | "set") => {
+            let Some(target) = target::current_player(world, object_id) else {
+                send_sm_bare_to_client(world, client_id, sm_ids::THAT_IS_AN_INCORRECT_TARGET);
+                return;
+            };
+            let min = world.cfg.general.world_chat_min_level;
+            let (name, level) = world
+                .objects
+                .get_component::<Player>(&target)
+                .map(|p| (p.name.clone(), p.level))
+                .unwrap_or_default();
+            if level < min {
+                send_message(
+                    world,
+                    client_id,
+                    &format!("Your target's level is below the minimum: {min}"),
+                );
                 return;
             }
-            let name = helpers::player_name_or_empty(world, object_id);
-            broadcast_text(world, &format!("{name}: {text}"));
+            let points = chat::world_chat_points(world, target);
+            if sub == "see" {
+                let used = helpers::player_var_int(
+                    world,
+                    target,
+                    crate::model::components::player::WORLD_CHAT_USED,
+                    0,
+                );
+                send_message(
+                    world,
+                    client_id,
+                    &format!(
+                        "{name}: has used world chat {used} times out of maximum {points} times."
+                    ),
+                );
+                return;
+            }
+            let Some(value) = args
+                .get(1)
+                .filter(|v| !v.is_empty() && v.chars().all(|c| c.is_ascii_digit()))
+                .and_then(|v| v.parse::<i32>().ok().map(|n| (*v, n)))
+            else {
+                send_message(
+                    world,
+                    client_id,
+                    "Incorrect syntax, use: //worldchat set <times used>",
+                );
+                return;
+            };
+            // Java prints the *maximum* as the "from" value.
+            send_message(
+                world,
+                client_id,
+                &format!("{name}: times used changed from {points} to {}", value.0),
+            );
+            helpers::set_player_var_int(
+                world,
+                target,
+                crate::model::components::player::WORLD_CHAT_USED,
+                value.1,
+            );
+            if world.cfg.general.world_chat_enabled {
+                let left = chat::world_chat_points_left(world, target);
+                helpers::send_to_player(world, target, server_packets::ex_world_chat_cnt(left));
+            }
         }
-        _ => send_message(world, client_id, "Usage: //worldchat shout <message>"),
-    }
-}
-
-/// `AdminOnline`'s `//online` — online-player counts. IP/offline-mode stats are
-/// dropped (no per-client IP is tracked here).
-pub(super) fn admin_online(world: &mut World, client_id: u32) {
-    let mut total = 0;
-    let mut gms = 0;
-    for cs in world.clients.values() {
-        if let ClientSession::InGame(s) = cs {
-            total += 1;
-            if world
-                .objects
-                .get_component::<Player>(&s.player_object_id())
-                .is_some_and(|p| p.is_gm(&world.data))
-            {
-                gms += 1;
+        _ => {
+            for line in [
+                "Possible commands:",
+                " - Send message: //worldchat shout <text>",
+                " - See your target's points: //worldchat see",
+                " - Change your target's points: //worldchat set <points>",
+            ] {
+                send_message(world, client_id, line);
             }
         }
     }
-    send_message(world, client_id, "=== Online ===");
-    send_message(
-        world,
-        client_id,
-        &format!("Players online: {total} (GMs: {gms})"),
-    );
 }
 
-/// `AdminTargetSay`'s `//targetsay <text>` — make the current target say `text`.
-pub(super) fn admin_targetsay(world: &mut World, client_id: u32, object_id: i32, args: &[&str]) {
+/// `AdminOnline`'s `//online` — Java's ten-line report over every player
+/// object, offline shops included.
+pub(super) fn admin_online(world: &mut World, client_id: u32) {
+    let mut ips = std::collections::HashSet::new();
+    let (mut total, mut online, mut offline) = (0, 0, 0);
+    let (mut peace, mut not_peace, mut instanced, mut combat) = (0, 0, 0, 0);
+    for oid in super::editchar::online_players(world) {
+        total += 1;
+        if let Some(addr) = helpers::client_for_player(world, oid)
+            .and_then(|cid| world.clients.get(&cid))
+            .map(|cs| cs.addr().ip())
+        {
+            ips.insert(addr);
+        }
+        if crate::game_loop::commerce::offline_trade::is_offline_trader(world, oid) {
+            offline += 1;
+        } else {
+            online += 1;
+        }
+        use crate::data::zone_data::ZoneKind;
+        use crate::game_loop::space::zones::has_zone_flag;
+        if has_zone_flag(world, oid, ZoneKind::Peace) {
+            peace += 1;
+        } else {
+            not_peace += 1;
+        }
+        if helpers::instance_of(world, oid) > 0 {
+            instanced += 1;
+        }
+        let flagged = world
+            .objects
+            .get_component::<crate::model::components::combat::PvpState>(&oid)
+            .is_some_and(|s| s.flag > 0);
+        if crate::game_loop::combat::has_attack_stance(world, oid)
+            || flagged
+            || has_zone_flag(world, oid, ZoneKind::Pvp)
+            || has_zone_flag(world, oid, ZoneKind::Siege)
+        {
+            combat += 1;
+        }
+    }
+    let lines = [
+        "Online Player Report".to_string(),
+        format!("Total count: {total}"),
+        format!("Total online: {online}"),
+        format!("Total offline: {offline}"),
+        // Java's `World.MAX_CONNECTED_COUNT` is the peak since boot; the port
+        // keeps no peak, so this is the current count (audit Left).
+        format!("Max connected: {total}"),
+        format!("Unique IPs: {}", ips.len()),
+        format!("In peace zone: {peace}"),
+        format!("Not in peace zone: {not_peace}"),
+        format!("In instances: {instanced}"),
+        format!("In combat: {combat}"),
+    ];
+    for line in lines {
+        send_message(world, client_id, &line);
+    }
+}
+
+/// `AdminTargetSay`'s `//targetsay <text>` (`substring(16)`, spaces kept) —
+/// the targeted creature says it (`GENERAL` for a player, `NPC_GENERAL` for
+/// anything else). A static object or non-creature is `INVALID_TARGET`; no
+/// target at all, or no text, is the usage line (Java's caught exceptions).
+pub(super) fn admin_targetsay(world: &mut World, client_id: u32, object_id: i32, full: &str) {
+    let usage = "Usage: //targetsay <text>";
     let Some(target) = target::current(world, object_id) else {
-        send_sm_bare_to_client(world, client_id, sm_ids::INVALID_TARGET);
+        send_message(world, client_id, usage);
         return;
     };
-    if args.is_empty() {
-        send_message(world, client_id, "Usage: //targetsay <text>");
-        return;
-    }
-    let text = args.join(" ");
-    // Java uses GENERAL for players and NPC_GENERAL for NPCs; the port's
-    // `ChatType` has no NPC variant, so both use General (documented).
-    let name = if let Some(p) = world.objects.get_component::<Player>(&target) {
-        p.name.clone()
-    } else if let Some(npc) = world.objects.get_component::<Npc>(&target) {
-        world
-            .data
-            .npc_data
-            .get(npc.npc_id)
-            .map(|t| t.name.clone())
-            .unwrap_or_default()
+    let (name, chat_type) = if let Some(p) = world.objects.get_component::<Player>(&target) {
+        (p.name.clone(), crate::enums::ChatType::General)
+    } else if world.objects.has_component::<Npc>(&target)
+        && world
+            .objects
+            .has_component::<crate::model::components::stats::Vitals>(&target)
+    {
+        (
+            npc::npc_name_or_empty(world, target),
+            crate::enums::ChatType::NpcGeneral,
+        )
     } else {
         send_sm_bare_to_client(world, client_id, sm_ids::INVALID_TARGET);
         return;
     };
-    let say =
-        server_packets::creature_say(target, crate::enums::ChatType::General, &name, &text, None);
+    let Some(text) = full.get(16..) else {
+        send_message(world, client_id, usage);
+        return;
+    };
+    let say = server_packets::creature_say(target, chat_type, &name, text, None);
     broadcast::broadcast_including_self(world, target, &say);
 }
 
-/// `AdminMessages`'s `//msg <id>` — send the raw `SystemMessage(id)` to the GM.
-pub(super) fn admin_msg(world: &mut World, client_id: u32, args: &[&str]) {
-    let Some(id) = helpers::nth_arg::<i16>(args, 0) else {
+/// `AdminMessages`' `//msg <id>` (`substring(10).trim()`) — the raw
+/// `SystemMessage(id)` to the GM.
+pub(super) fn admin_msg(world: &mut World, client_id: u32, full: &str) {
+    let Some(id) = full.get(10..).and_then(|s| s.trim().parse::<i32>().ok()) else {
         send_message(world, client_id, "Command format: //msg <SYSTEM_MSG_ID>");
         return;
     };
-    send_sm_bare_to_client(world, client_id, id);
+    send_sm_bare_to_client(world, client_id, id as i16);
+}
+
+/// `AdminMessages`' `//msgx <id> [item:Id] [skill:Id] [npc:Id] [zone:x,y,z]
+/// [castle:Id] [str:'text']` — a system message with typed parameters. At
+/// least one parameter is required (Java: `tokens.length <= 2` is the usage
+/// line). A malformed parameter reports "Exception: …" and is skipped.
+pub(super) fn admin_msgx(world: &mut World, client_id: u32, full: &str) {
+    use crate::network::server_packets::SmParam;
+    let tokens: Vec<&str> = full.split(' ').collect();
+    let Some(id) = tokens
+        .get(1)
+        .filter(|t| tokens.len() > 2 && !t.is_empty() && t.chars().all(|c| c.is_ascii_digit()))
+        .and_then(|t| t.parse::<i32>().ok())
+    else {
+        send_message(
+            world,
+            client_id,
+            "Command format: //msgx <SYSTEM_MSG_ID> [item:Id] [skill:Id] [npc:Id] [zone:x,y,x] [castle:Id] [str:'text']",
+        );
+        return;
+    };
+    let mut params = Vec::new();
+    let mut last_pos: Option<usize> = None;
+    for val in &tokens[2..] {
+        let int = |s: &str| s.parse::<i32>().map_err(|e| e.to_string());
+        let param = if let Some(v) = val.strip_prefix("item:") {
+            int(v).map(SmParam::ItemName)
+        } else if let Some(v) = val.strip_prefix("skill:") {
+            int(v).map(|id| SmParam::SkillName { id, level: 1 })
+        } else if let Some(v) = val.strip_prefix("npc:") {
+            int(v).map(SmParam::NpcName)
+        } else if let Some(v) = val.strip_prefix("zone:") {
+            let parts: Vec<&str> = v.split(',').collect();
+            match parts.as_slice() {
+                [x, .., z] if parts.len() >= 3 => {
+                    let y = parts[1];
+                    (|| {
+                        Ok(SmParam::ZoneName {
+                            x: int(x)?,
+                            y: int(y)?,
+                            z: int(z)?,
+                        })
+                    })()
+                }
+                _ => Err("bad zone".to_string()),
+            }
+        } else if let Some(v) = val.strip_prefix("castle:") {
+            int(v).map(SmParam::CastleName)
+        } else if val.starts_with("str:") {
+            // Java's quote scan over the whole command line.
+            let from = last_pos.map_or(1, |p| p + 1);
+            match full[from.min(full.len())..].find('\'').map(|i| i + from) {
+                Some(pos) => match full[pos + 1..].find('\'').map(|i| i + pos + 1) {
+                    Some(end) => {
+                        last_pos = Some(end);
+                        Ok(SmParam::Text(full[pos + 1..end].to_string()))
+                    }
+                    None => Err("unterminated string".to_string()),
+                },
+                None => Err("missing quote".to_string()),
+            }
+        } else {
+            continue;
+        };
+        match param {
+            Ok(p) => params.push(p),
+            Err(e) => send_message(world, client_id, &format!("Exception: {e}")),
+        }
+    }
+    helpers::send_sm_to_client(world, client_id, id as i16, &params);
 }
 
 /// `Config.GM_ANNOUNCER_NAME` (**False** here): Java's
@@ -171,14 +358,28 @@ pub(super) fn with_announcer_name(world: &World, object_id: i32, text: String) -
     }
 }
 
-/// `AdminHtml`'s `//html <path>` / `//loadhtml <path>` — serve an admin HTML
-/// file by relative path.
+/// `AdminHtml`'s `//html <path>` — an admin page by path under
+/// `data/html/admin/`.
 pub(super) fn admin_html(world: &mut World, client_id: u32, args: &[&str]) {
     let Some(path) = args.first() else {
         send_message(world, client_id, "Usage: //html path");
         return;
     };
     super::menu::show_admin_html(world, client_id, path);
+}
+
+/// `AdminHtml`'s `//loadhtml <path>` — a page by path under the datapack
+/// root, read from disk past the cache (Java `HtmCache.loadFile`); a missing
+/// file is Java's "My text is missing" page.
+pub(super) fn admin_loadhtml(world: &mut World, client_id: u32, args: &[&str]) {
+    let Some(path) = args.first() else {
+        send_message(world, client_id, "Usage: //loadhtml path");
+        return;
+    };
+    let file = format!("{}{path}", world.data.root);
+    let content = std::fs::read_to_string(&file)
+        .unwrap_or_else(|_| format!("<html><body>My text is missing:<br>{path}</body></html>"));
+    super::menu::send_admin_html_content(world, client_id, &content);
 }
 
 /// `AdminDebug`'s `//showdoors` — list the doors visible from the GM's region.
@@ -302,142 +503,6 @@ fn show_debug_menu(world: &World, client_id: u32, object_id: i32) {
     );
 }
 
-/// `AdminTest`'s `//stats` — server-wide counts.
-pub(super) fn admin_stats(world: &mut World, client_id: u32) {
-    let online = world
-        .clients
-        .values()
-        .filter(|c| matches!(c, ClientSession::InGame(_)))
-        .count();
-    let npcs: usize = world.npc_regions.values().map(|v| v.len()).sum();
-    send_message(world, client_id, "=== Stats ===");
-    send_message(
-        world,
-        client_id,
-        &format!(
-            "Online: {online}  NPCs: {npcs}  Parties: {}  Tick: {}",
-            world.parties.len(),
-            world.tick
-        ),
-    );
-}
-
-/// `AdminKick`'s `//kick_non_gm` — disconnect every online non-GM player.
-pub(super) fn admin_kick_non_gm(world: &mut World, client_id: u32) {
-    let targets: Vec<i32> = world
-        .in_game_player_oids()
-        .filter(|oid| {
-            !world
-                .objects
-                .get_component::<Player>(oid)
-                .is_some_and(|p| p.is_gm(&world.data))
-        })
-        .collect();
-    let n = targets.len();
-    for oid in targets {
-        helpers::disconnect_player(world, oid);
-    }
-    send_message(world, client_id, &format!("Kicked {n} non-GM player(s)."));
-}
-
-/// The `AdminMenu` character-panel convention: the button carries the name of
-/// the character already chosen on the previous page, so the name argument wins
-/// and the GM's own selection is only a fallback for a blank QuickBox.
-fn resolve_named_or_target(world: &World, object_id: i32, args: &[&str]) -> Option<i32> {
-    match args.first() {
-        Some(name) => find_online_player(world, name),
-        None => target::current_player(world, object_id),
-    }
-}
-
-/// `AdminMenu`'s `//recall_party_menu <name>` — recall the named character's
-/// whole party to the GM. Like the "Go To" button, the Character panel passes
-/// the character chosen on the previous page (`$qbox`), and Java resolves it
-/// with `World.getPlayer(command.substring(24))`; only a blank name falls back
-/// to the GM's current target. A character with no party is simply recalled
-/// alone (Java sends "Player is not in party." and still teleports them).
-pub(super) fn admin_recall_party(world: &mut World, client_id: u32, object_id: i32, args: &[&str]) {
-    let Some(target) = resolve_named_or_target(world, object_id, args) else {
-        send_sm_bare_to_client(world, client_id, sm_ids::INVALID_TARGET);
-        return;
-    };
-    let Some(PartyRef(pid)) = world.objects.get_component::<PartyRef>(&target).copied() else {
-        send_message(world, client_id, "Player is not in party.");
-        recall_all(world, object_id, &[target]);
-        return;
-    };
-    let members = world
-        .parties
-        .get(&pid)
-        .map(|p| p.members.clone())
-        .unwrap_or_default();
-    recall_all(world, object_id, &members);
-    send_message(
-        world,
-        client_id,
-        &format!("Recalled {} party member(s).", members.len()),
-    );
-}
-
-/// `AdminMenu`'s `//recall_clan_menu <name>` — recall the named character's
-/// online clan members to the GM. Name resolution matches
-/// [`admin_recall_party`] (Java `command.substring(23)`), and a clanless
-/// character is recalled alone.
-pub(super) fn admin_recall_clan(world: &mut World, client_id: u32, object_id: i32, args: &[&str]) {
-    let Some(target) = resolve_named_or_target(world, object_id, args) else {
-        send_sm_bare_to_client(world, client_id, sm_ids::INVALID_TARGET);
-        return;
-    };
-    let Some(clan_id) = clans::clan_of(world, target) else {
-        send_message(world, client_id, "Player is not in a clan.");
-        recall_all(world, object_id, &[target]);
-        return;
-    };
-    let members: Vec<i32> = world
-        .in_game_player_oids()
-        .filter(|oid| {
-            world
-                .objects
-                .get_component::<Player>(oid)
-                .map(|p| p.clan_id)
-                == Some(clan_id)
-        })
-        .collect();
-    recall_all(world, object_id, &members);
-    send_message(
-        world,
-        client_id,
-        &format!("Recalled {} clan member(s).", members.len()),
-    );
-}
-
-/// Teleport each of `members` to the GM's position.
-fn recall_all(world: &mut World, gm_oid: i32, members: &[i32]) {
-    let Some(pos) = maybe_position(world, gm_oid) else {
-        return;
-    };
-    for &oid in members {
-        super::death::teleport_player(world, oid, pos.x, pos.y, pos.z);
-    }
-}
-
-/// Broadcast a plain text line to every online player as a `$s1` system message.
-fn broadcast_text(world: &World, text: &str) {
-    broadcast_packet(
-        world,
-        server_packets::system_message_with(
-            sm_ids::S1_2,
-            &[server_packets::SmParam::Text(text.to_string())],
-        ),
-    );
-}
-
-/// Send one prebuilt packet to every online player (Java
-/// `Broadcast.toAllOnlinePlayers`).
-fn broadcast_packet(world: &World, packet: Vec<u8>) {
-    world.broadcast_to_all_online(&packet);
-}
-
 // ---------------------------------------------------------------------------
 // Panel commands (category-4 sweep)
 // ---------------------------------------------------------------------------
@@ -497,39 +562,35 @@ pub(super) fn admin_viewblockedeffects(world: &mut World, client_id: u32, object
 // switch_gm_buffs
 // ---------------------------------------------------------------------------
 
-/// `//tradeoff on|off|status` (Java `AdminAdmin`).
-pub(super) fn admin_tradeoff(world: &mut World, client_id: u32, object_id: i32, args: &[&str]) {
-    match args.first().copied() {
-        Some("on") | Some("off") => {
-            let on = args[0] == "on";
-            if let Some(p) = world.objects.get_component_mut::<Player>(&object_id) {
-                p.trade_refusal = on;
-            }
-            send_message(
-                world,
-                client_id,
-                if on {
-                    "Trade refusal enabled"
-                } else {
-                    "Trade refusal disabled"
-                },
-            );
+/// `AdminAdmin`'s `//tradeoff [on|off]` (`substring(15)`): `on`/`off` set
+/// trade refusal, no argument toggles it, any other word changes nothing;
+/// `gm_menu.htm` follows.
+pub(super) fn admin_tradeoff(world: &mut World, client_id: u32, object_id: i32, full: &str) {
+    let current = world
+        .objects
+        .get_component::<Player>(&object_id)
+        .is_some_and(|p| p.trade_refusal);
+    let next = match full.get(15..) {
+        None => Some(!current),
+        Some(m) if m.eq_ignore_ascii_case("on") => Some(true),
+        Some(m) if m.eq_ignore_ascii_case("off") => Some(false),
+        Some(_) => None,
+    };
+    if let Some(on) = next {
+        if let Some(p) = world.objects.get_component_mut::<Player>(&object_id) {
+            p.trade_refusal = on;
         }
-        _ => {
-            let on = world
-                .objects
-                .get_component::<Player>(&object_id)
-                .is_some_and(|p| p.trade_refusal);
-            send_message(
-                world,
-                client_id,
-                &format!(
-                    "Trade refusal now {}",
-                    if on { "enabled" } else { "disabled" }
-                ),
-            );
-        }
+        send_message(
+            world,
+            client_id,
+            if on {
+                "Trade refusal enabled."
+            } else {
+                "Trade refusal disabled."
+            },
+        );
     }
+    super::menu::show_admin_html(world, client_id, "gm_menu.htm");
 }
 
 /// `AdminQuest`'s `//show_quests` — the quest scripts registered on the
@@ -681,89 +742,189 @@ pub(super) fn admin_clanhall(world: &mut World, client_id: u32, object_id: i32, 
     }
 }
 
-/// `//reload <section>` — re-read a data section from disk (Java
-/// `AdminReload`, narrowed to the loaders this port has; scripts are
-/// compiled in).
-pub(super) fn admin_reload(world: &mut World, client_id: u32, args: &[&str]) {
+const RELOAD_USAGE: &str = "Usage: //reload <config|access|npc|quest [quest_id|quest_name]|walker|htm[l] [file|directory]|multisell|buylist|teleport|skill|item|door|effect|handler|enchant|options|fishing|clanshop>";
+
+/// `AdminReload`'s `//reload <section>` — re-read a data section from disk.
+/// No section is `reload.htm` + the usage line; an unknown one the usage
+/// line. Each reload is announced to every GM ("Name: Reloaded X.") and ends
+/// with Java's warning line. Sections whose Java loader re-reads something
+/// the port compiles in (scripts, effect/handler classes) or does not hold
+/// as reloadable data (doors, zones, crests, prime shop, attendance, fake
+/// player chat, localisations) say so instead.
+pub(super) fn admin_reload(world: &mut World, client_id: u32, object_id: i32, args: &[&str]) {
+    use crate::data;
     let Some(&what) = args.first() else {
-        send_message(
-            world,
-            client_id,
-            "Usage: //reload <config|access|npc|skill|item|multisell|buylist|teleport|fishing|html>",
-        );
+        super::menu::show_admin_html(world, client_id, "reload.htm");
+        send_message(world, client_id, RELOAD_USAGE);
         return;
     };
     let root = world.data.root.clone();
-    let msg = match what {
+    let what_lc = what.to_lowercase();
+    let reloaded = match what_lc.as_str() {
         "config" => {
             world.cfg = crate::config::Config::load_from(&root).combat();
-            "Configs reloaded."
+            "Configs."
         }
         "access" => {
-            world.data.admin = crate::data::AdminData::load_from(&root);
-            "Access levels reloaded."
+            world.data.admin = data::AdminData::load_from(&root);
+            "Access."
         }
         "npc" => {
-            world.data.npc_data = crate::data::NpcData::load_from(&root);
-            "NPC templates reloaded (respawn with //respawnall to apply)."
+            world.data.npc_data =
+                data::NpcData::load_from_with(&root, world.cfg.general.custom_npc_data);
+            "Npcs."
         }
-        "skill" => {
-            world.data.skill_data = crate::data::SkillData::load_from(&root);
-            "Skill data reloaded."
+        "walker" => {
+            world.data.routes = data::RouteData::load_from(&root);
+            send_message(world, client_id, "All walkers have been reloaded");
+            "Walkers."
         }
-        "item" => {
-            world.data.item_data = crate::data::ItemData::load_from(&root);
-            "Item templates reloaded."
+        "htm" | "html" => {
+            admin_reload_html(world, client_id, object_id, &root, args.get(1).copied());
+            ""
         }
         "multisell" => {
-            world.data.multisells = crate::data::MultisellData::load_from(
+            world.data.multisells = data::MultisellData::load_from(
                 &root,
                 &world.data.item_data,
                 world.cfg.general.custom_multisell_load,
                 world.cfg.general.correct_prices,
             );
-            "Multisell lists reloaded."
+            "Multisells."
         }
         "buylist" => {
-            world.data.buy_lists = crate::data::BuyListData::load_from(
+            world.data.buy_lists = data::BuyListData::load_from(
                 &root,
                 &world.data.item_data,
                 world.cfg.general.custom_buylist_load,
                 world.cfg.general.correct_prices,
             );
-            "Buylists reloaded."
+            "Buylists."
         }
         "teleport" => {
-            world.data.teleporters = crate::data::TeleporterData::load_from(&root);
-            "Teleporter lists reloaded."
+            world.data.teleporters = data::TeleporterData::load_from(&root);
+            "Teleports."
+        }
+        "skill" => {
+            world.data.skill_data =
+                data::SkillData::load_from_with(&root, world.cfg.general.custom_skills_load);
+            "Skills."
+        }
+        "item" => {
+            world.data.item_data =
+                data::ItemData::load_from_with(&root, world.cfg.general.custom_items_load);
+            "Items."
+        }
+        "cw" => {
+            world.data.cursed_weapons = data::CursedWeaponData::load_from(&root);
+            "Cursed Weapons."
+        }
+        "enchant" => {
+            world.data.enchant = data::EnchantData::load_from(&root);
+            "item enchanting data."
+        }
+        "transform" => {
+            world.data.transforms = data::TransformData::load_from(&root);
+            let learnable = world.data.skill_trees.all_learnable_skill_ids();
+            world.data.transforms.forget_learnable(&learnable);
+            "transform data."
+        }
+        "crystalizable" => {
+            world.data.item_crystallization =
+                data::item_crystallization::ItemCrystallizationData::load_from(
+                    &root,
+                    &world.data.item_data,
+                );
+            "item crystalization data."
+        }
+        "appearance" => {
+            world.data.appearance =
+                data::appearance_data::AppearanceData::load_from(&root, &world.data.item_data);
+            "appearance item data."
+        }
+        "sayune" => {
+            world.data.sayune = data::sayune_data::SayuneData::load_from(&root);
+            "Sayune data."
+        }
+        "sets" => {
+            world.data.armor_sets = data::armor_set_data::ArmorSetData::load_from(&root);
+            "Armor sets data."
+        }
+        "options" => {
+            world.data.options = data::OptionData::load_from(&root);
+            "Options data."
         }
         "fishing" => {
-            world.data.fishing_data = crate::data::FishingData::load_from(&root);
-            "Fishing data reloaded."
+            world.data.fishing_data = data::FishingData::load_from(&root);
+            "Fishing data."
         }
-        "quest" | "script" => "Scripts are compiled in — rebuild and restart to change them.",
-        "htm" | "html" => {
-            admin_reload_html(world, client_id, &root, args.get(1).copied());
-            return;
+        "clanshop" => {
+            world.data.clan_shop =
+                data::clan_shop_data::ClanShopData::load_from(&root, &world.data.item_data);
+            "Clan Shop data."
         }
-        _ => {
+        "instance" => {
+            world.data.instance_templates = data::instance_data::InstanceData::load_from(&root);
+            "Instances data."
+        }
+        "combination" => {
+            world.data.combination_items =
+                data::combination_items::CombinationItemsData::load_from(&root);
+            "Combination data."
+        }
+        "variation" => {
+            world.data.variations = data::VariationData::load_from(&root);
+            "Variation data."
+        }
+        "quest" | "effect" | "handler" => {
             send_message(
                 world,
                 client_id,
-                &format!("Unknown reload section '{what}'."),
+                "Scripts and handlers are compiled in — rebuild and restart to change them.",
             );
             return;
         }
+        "door" | "zone" | "crest" | "primeshop" | "attendance" | "fakeplayerchat"
+        | "localisations" => {
+            send_message(
+                world,
+                client_id,
+                &format!("Reloading '{what_lc}' at runtime is not supported here."),
+            );
+            return;
+        }
+        _ => {
+            send_message(world, client_id, RELOAD_USAGE);
+            return;
+        }
     };
-    send_message(world, client_id, msg);
+    if !reloaded.is_empty() {
+        let name = helpers::player_name_or_empty(world, object_id);
+        crate::game_loop::moderation::punishment::broadcast_message_to_gms(
+            world,
+            &format!("{name}: Reloaded {reloaded}"),
+        );
+    }
+    send_message(
+        world,
+        client_id,
+        "WARNING: There are several known issues regarding this feature. Reloading server data during runtime is STRONGLY NOT RECOMMENDED for live servers, just for developing environments.",
+    );
 }
 
 /// `//reload html [path]` — Java `AdminReload`'s `htm`/`html` branch. With a
 /// path, re-read that file or directory under `data/html/` into the cache;
 /// without, `HtmCache.reload()`: the eager cache reloads the whole tree, the
 /// lazy one forgets what it read.
-fn admin_reload_html(world: &World, client_id: u32, root: &str, path: Option<&str>) {
+fn admin_reload_html(
+    world: &World,
+    client_id: u32,
+    object_id: i32,
+    root: &str,
+    path: Option<&str>,
+) {
     use crate::data::htm_cache;
+    let name = helpers::player_name_or_empty(world, object_id);
     let Some(path) = path else {
         let stats = htm_cache::reload_cache(root);
         send_message(
@@ -775,19 +936,27 @@ fn admin_reload_html(world: &World, client_id: u32, root: &str, path: Option<&st
                 stats.files
             ),
         );
+        crate::game_loop::moderation::punishment::broadcast_message_to_gms(
+            world,
+            &format!("{name}: Reloaded Htms."),
+        );
         return;
     };
     let file = std::path::PathBuf::from(format!("{root}data/html/{path}"));
-    let msg = match htm_cache::reload_cache_path(&file) {
-        Some(_) => format!(
-            "Reloaded Htm File:{}.",
-            file.file_name()
-                .map(|n| n.to_string_lossy().into_owned())
-                .unwrap_or_default()
-        ),
-        None => "File or Directory does not exist.".to_string(),
-    };
-    send_message(world, client_id, &msg);
+    match htm_cache::reload_cache_path(&file) {
+        Some(_) => {
+            crate::game_loop::moderation::punishment::broadcast_message_to_gms(
+                world,
+                &format!(
+                    "{name}: Reloaded Htm File:{}.",
+                    file.file_name()
+                        .map(|n| n.to_string_lossy().into_owned())
+                        .unwrap_or_default()
+                ),
+            );
+        }
+        None => send_message(world, client_id, "File or Directory does not exist."),
+    }
 }
 
 /// `//switch_gm_buffs` — Java swaps the GM special-skill tree for the aura
@@ -903,8 +1072,8 @@ pub(super) fn admin_skill_test(world: &mut World, client_id: u32, object_id: i32
     } else {
         object_id
     };
+    // Java: an unknown skill does nothing.
     let Some(skill) = skills::skill_by_id(world, skill_id, 1) else {
-        send_message(world, client_id, usage);
         return;
     };
     let (Some(caster_pos), Some(gm_pos)) = (
@@ -933,4 +1102,72 @@ pub(super) fn admin_skill_test(world: &mut World, client_id: u32, object_id: i32
         skill.hit_time,
     );
     broadcast::broadcast_including_self(world, caster_oid, &pkt);
+}
+
+/// Java `TimeUtil.formatDuration`, then `AdminAdmin`'s two `replaceAll`s
+/// (`",? \\d+ seconds?"`, `",? \\d+ milliseconds?"`). The patterns need a
+/// space before the number, so a seconds or milliseconds part that *leads*
+/// the string survives them.
+fn olympiad_time_left(millis: i64) -> String {
+    if millis < 1 {
+        return "0 milliseconds".to_string();
+    }
+    let unit = |n: i64, name: &str| format!("{n} {name}{}", if n > 1 { "s" } else { "" });
+    let (days, rest) = (millis / 86_400_000, millis % 86_400_000);
+    let (hours, rest) = (rest / 3_600_000, rest % 3_600_000);
+    let (minutes, rest) = (rest / 60_000, rest % 60_000);
+    let (seconds, ms) = (rest / 1000, rest % 1000);
+    let mut parts = Vec::new();
+    for (n, name) in [(days, "day"), (hours, "hour"), (minutes, "minute")] {
+        if n > 0 {
+            parts.push(unit(n, name));
+        }
+    }
+    if parts.is_empty() {
+        // Only a leading part escapes the patterns.
+        if seconds > 0 {
+            parts.push(unit(seconds, "second"));
+        } else if ms > 0 {
+            parts.push(unit(ms, "millisecond"));
+        }
+    }
+    parts.join(", ")
+}
+
+/// `TimeUtil.getDateTimeString` — `dd/MM/yyyy HH:mm:ss`.
+fn date_time_string(millis: i64) -> String {
+    let (year, month, day, hour, minute, second) = commons::util::civil_from_millis(millis);
+    format!("{day:02}/{month:02}/{year:04} {hour:02}:{minute:02}:{second:02}")
+}
+
+/// `AdminAdmin`'s `//checkolympiad` — the period-end and weekly-change
+/// clocks on Java's built-in page.
+pub(super) fn admin_checkolympiad(world: &World, client_id: u32) {
+    let now = commons::util::now_millis();
+    let to_end = world.olympiad.olympiad_end - now;
+    let to_week = world.olympiad.next_weekly_change - now;
+    let row = |label: &str, value: &str| {
+        format!(
+            "<tr><td width=120>{label}</td><td width=120><font color=\"LEVEL\">{value}</font></td></tr>"
+        )
+    };
+    let html = format!(
+        "<html><title>Olympiad Period</title><body>\
+         <center><table width=280>\
+         <tr><td width=60><button value=\"Main\" action=\"bypass admin_admin\" width=60 height=15 back=\"sek.cbui94\" fore=\"sek.cbui92\"></td>\
+         <td width=150><center>Olympiad Info</center></td>\
+         <td width=60><button value=\"Back\" action=\"bypass admin_admin2\" width=60 height=15 back=\"sek.cbui94\" fore=\"sek.cbui92\"></td></tr>\
+         </table></center><br>\
+         <center><table width=280 bgcolor=\"000000\">\
+         <tr><td width=120>Current Time:</td><td width=140><font color=\"LEVEL\">{}</font></td></tr></table></center><br><br>\
+         <center><table width=280 bgcolor=\"000000\">{}{}</table></center><br>\
+         <center><table width=280 bgcolor=\"000000\">{}{}</table></center><br>\
+         </body></html>",
+        date_time_string(now),
+        row("Olympiad Period Ends:", &date_time_string(now + to_end)),
+        row("Time Left:", &olympiad_time_left(to_end)),
+        row("Next Weekly Change:", &date_time_string(now + to_week)),
+        row("Time Left:", &olympiad_time_left(to_week)),
+    );
+    super::menu::send_admin_html_content(world, client_id, &html);
 }

@@ -540,7 +540,9 @@ fn punishment_console_add_info_remove() {
     on_packet(
         &mut world,
         1,
-        build_admin("punishment_remove 7502 CHARACTER JAIL"),
+        // A CHARACTER key is the name (`CharInfoTable.doesCharNameExist`),
+        // the same one the info page's Remove link carries.
+        build_admin(&format!("punishment_remove {victim_name} CHARACTER JAIL")),
     );
     on_packet(
         &mut world,

@@ -4,7 +4,7 @@
 
 use super::*;
 
-use crate::game_loop::admin::moderation::{characters_from_ip, dualbox_ips};
+use crate::game_loop::admin::moderation::dualbox_ips;
 use crate::loginlink::LoginLinkCommand;
 
 /// Drain the pending game→login commands.
@@ -62,16 +62,29 @@ fn login_unban_relays_a_zero_access_level() {
 fn find_ip_lists_only_matching_players() {
     // The test session fixture connects everyone from 127.0.0.1.
     let (mut world, ..) = admin_world();
-    let _a = ingame_player(&mut world, 1, 3001, 0, 0, 0);
+    world.data.root = crate::data::DIST_GAME.to_string();
+    let mut gm_rx = ingame_player_access(&mut world, 1, 3001, 100);
     let _b = ingame_player(&mut world, 2, 3002, 0, 0, 0);
+    drain(&mut gm_rx);
 
-    let mut hits = characters_from_ip(&world, "127.0.0.1");
-    hits.sort_unstable();
-    assert_eq!(hits, vec![3001, 3002], "both share the fixture IP");
-    assert!(
-        characters_from_ip(&world, "10.0.0.9").is_empty(),
-        "a different IP matches nobody"
-    );
+    on_packet(&mut world, 1, build_admin("find_ip 127.0.0.1"));
+    let html = last_html(&drain(&mut gm_rx)).expect("ipfind.htm");
+    assert!(html.contains("P3001") && html.contains("P3002"), "{html}");
+
+    on_packet(&mut world, 1, build_admin("find_ip 10.0.0.9"));
+    let html = last_html(&drain(&mut gm_rx)).expect("ipfind.htm");
+    assert!(!html.contains("P3002"), "a different IP matches nobody");
+}
+
+/// The html body of the most recent `NpcHtmlMessage`.
+fn last_html(packets: &[Vec<u8>]) -> Option<String> {
+    let pkt = packets
+        .iter()
+        .rev()
+        .find(|p| p[0] == server_packets::opcodes::NPC_HTML_MESSAGE)?;
+    let mut r = commons::network::PacketReader::new(&pkt[1..]);
+    r.read_i32()?;
+    r.read_string()
 }
 
 #[test]

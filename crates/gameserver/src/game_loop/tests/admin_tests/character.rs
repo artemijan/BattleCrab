@@ -13,13 +13,36 @@ fn admin_editchar_info_commands_use_html() {
     let mut rx = ingame_player_access(&mut world, 1, 6432, 100);
     drain(&mut rx);
 
-    // //show_characters → charlist.htm (with the caller's own row).
+    // A bare //show_characters is Java's `substring(22)` throwing: the usage
+    // line, no window.
     on_packet(
         &mut world,
         1,
         [
             vec![cop::SEND_BYPASS_BUILD_CMD],
             build_cmd_body("show_characters"),
+        ]
+        .concat(),
+    );
+    let pkts = drain(&mut rx);
+    assert!(
+        pkts.iter()
+            .filter_map(|p| system_message_text(p))
+            .any(|t| t == "Usage: //show_characters <page_number>"),
+        "bare command is the usage line"
+    );
+    assert!(
+        !pkts.iter().any(|p| decode_npc_html(p).is_some()),
+        "and no window"
+    );
+
+    // //show_characters <page> → charlist.htm (with the caller's own row).
+    on_packet(
+        &mut world,
+        1,
+        [
+            vec![cop::SEND_BYPASS_BUILD_CMD],
+            build_cmd_body("show_characters 0"),
         ]
         .concat(),
     );
@@ -536,7 +559,8 @@ fn admin_editchar_field_setters() {
     assert!(p(&world).is_female, "gender flipped");
 }
 
-/// `//set_hp <n>` sets the caster's current HP (clamped to max).
+/// `//set_hp <n>` sets the targeted creature's current HP (clamped to max).
+/// Java has no self fallback: nothing targeted is `INVALID_TARGET`.
 #[test]
 fn admin_set_hp_sets_current_hp() {
     let (mut world, ..) = admin_world();
@@ -548,6 +572,15 @@ fn admin_set_hp_sets_current_hp() {
         v.dead = false;
     }
 
+    // No target: refused, the GM's own HP untouched.
+    on_packet(&mut world, 1, build_admin("set_hp 100"));
+    assert!(
+        has_system_message(&drain(&mut gm_rx), server_packets::sm_ids::INVALID_TARGET),
+        "INVALID_TARGET without a target"
+    );
+    assert_eq!(pvit(&world, 8303).cur_hp, 500.0, "no self fallback");
+
+    world.objects.add_components(&8303, TargetRef(Some(8303)));
     on_packet(&mut world, 1, build_admin("set_hp 100"));
     assert_eq!(pvit(&world, 8303).cur_hp, 100.0, "HP set to 100");
     // Clamps above max.
@@ -571,6 +604,8 @@ fn admin_setclass_changes_class() {
         0
     );
 
+    // `//setclass` acts on the targeted player only.
+    world.objects.add_components(&8701, TargetRef(Some(8701)));
     on_packet(&mut world, 1, build_admin("setclass 1"));
     let p = world.objects.get_component::<Player>(&8701).unwrap();
     assert_eq!(p.class_id, 1, "class changed to 1");
@@ -595,6 +630,8 @@ fn admin_setclass_grants_advanced_class_skills() {
     // Warlord's 2nd-class skills gate at getLevel 40.
     set_level(&mut world, 8703, 40);
 
+    // `//setclass` acts on the targeted player only.
+    world.objects.add_components(&8703, TargetRef(Some(8703)));
     on_packet(&mut world, 1, build_admin("setclass 3")); // Warlord (2nd class)
 
     let p = world.objects.get_component::<Player>(&8703).unwrap();
@@ -615,6 +652,8 @@ fn admin_setclass_rejects_unknown() {
     let mut gm_rx = ingame_player_access(&mut world, 1, 8702, 100);
     drain(&mut gm_rx);
 
+    // `//setclass` acts on the targeted player only.
+    world.objects.add_components(&8702, TargetRef(Some(8702)));
     on_packet(&mut world, 1, build_admin("setclass 99999"));
     assert_eq!(
         world
@@ -800,6 +839,7 @@ fn setclass_drops_a_dye_the_new_class_cannot_wear() {
     world
         .objects
         .add_components(&7140, HennaSlots([Some(dye_id), None, None, None]));
+    world.objects.add_components(&7140, TargetRef(Some(7140)));
     on_packet(
         &mut world,
         1,

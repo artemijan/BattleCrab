@@ -2,7 +2,7 @@
 //! `//set_cp` EditChar vitals, and `AdminKill`. All operate on the current
 //! target (or the GM) and push the resulting `StatusUpdate`.
 
-use crate::game_loop::admin::{find_online_player, target_player};
+use crate::game_loop::admin::find_online_player;
 use crate::game_loop::combat::target;
 use crate::game_loop::helpers::{nth_arg, send_message, send_sm_bare_to_client};
 use crate::game_loop::net::broadcast;
@@ -190,15 +190,16 @@ fn full_restore(world: &mut World, target: i32) {
 }
 
 /// The vitals `//editchar` can set directly.
-#[derive(Clone, Copy)]
+#[derive(Clone, Copy, PartialEq, Eq)]
 pub(super) enum Vital {
     Hp,
     Mp,
     Cp,
 }
 
-/// `//set_hp`/`//set_mp`/`//set_cp <n>` — set a vital on the target player (or
-/// self), clamped to its max, with a `StatusUpdate`.
+/// `//set_hp`/`//set_mp`/`//set_cp <n>` — set a vital on the targeted
+/// **creature** (Java `setCurrentHp/Mp/Cp`, clamped to its max). No creature
+/// target is `INVALID_TARGET`; a missing or bad number the usage line.
 pub(super) fn set_vital(
     world: &mut World,
     client_id: u32,
@@ -206,11 +207,21 @@ pub(super) fn set_vital(
     vital: Vital,
     args: &[&str],
 ) {
-    let Some(value) = nth_arg::<f64>(args, 0) else {
-        send_message(world, client_id, "Usage: //set_hp <value>");
+    let usage = match vital {
+        Vital::Hp => "Usage: //set_hp 1000",
+        Vital::Mp => "Usage: //set_mp 1000",
+        Vital::Cp => "Usage: //set_cp 1000",
+    };
+    let Some(target) =
+        target::current(world, object_id).filter(|t| world.objects.has_component::<Vitals>(t))
+    else {
+        send_sm_bare_to_client(world, client_id, server_packets::sm_ids::INVALID_TARGET);
         return;
     };
-    let target = target_player(world, object_id);
+    let Some(value) = nth_arg::<f64>(args, 0) else {
+        send_message(world, client_id, usage);
+        return;
+    };
     let update = {
         match vital {
             Vital::Hp | Vital::Mp => {
@@ -230,6 +241,7 @@ pub(super) fn set_vital(
                 }
             }
             Vital::Cp => {
+                // `setCurrentCp` on a creature without CP changes nothing.
                 let Some(pv) = world.objects.get_component_mut::<PlayerVitals>(&target) else {
                     return;
                 };
@@ -238,9 +250,14 @@ pub(super) fn set_vital(
             }
         }
     };
-    let packet = server_packets::status_update(target, true, 0, &[update]);
-    super::helpers::send_to_player(world, target, packet);
-    super::party::notify_party_vitals(world, target);
+    if world.objects.has_component::<crate::model::Player>(&target) {
+        let packet = server_packets::status_update(target, true, 0, &[update]);
+        super::helpers::send_to_player(world, target, packet);
+        super::party::notify_party_vitals(world, target);
+    } else if vital == Vital::Hp {
+        // An NPC's HP bar is what the watchers around it see.
+        crate::game_loop::skills::instant::broadcast_hp_bar(world, target, 0);
+    }
 }
 
 /// `AdminKill`'s `//kill [name|radius]` — kill the current target (player or
@@ -336,7 +353,7 @@ pub(super) fn admin_kill(
 /// and a player's own `//invul` **is** honoured by the damage path, which is
 /// what Java does too — its `reduceCurrentHp` refuses on `isInvul` and only the
 /// non-player branch clears the flag first.
-fn kill_creature(world: &mut World, target: i32, killer_oid: i32) {
+pub(super) fn kill_creature(world: &mut World, target: i32, killer_oid: i32) {
     use crate::game_loop::combat::{DamageHit, apply_physical_damage};
 
     if world.objects.has_component::<Player>(&target) {

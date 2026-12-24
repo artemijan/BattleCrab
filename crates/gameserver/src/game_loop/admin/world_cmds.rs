@@ -488,22 +488,82 @@ fn close_logins_near_the_end(world: &mut World, remaining_secs: u64) {
     }
 }
 
-/// `//server_shutdown [sec]` / `//server_restart [sec]` — start the countdown
-/// (Java `Shutdown.startShutdown`). The final tick requests the game thread's
-/// graceful stop, which runs the save-all path `main` already wires; under
-/// systemd a "restart" is the same stop with the service manager bringing the
-/// process back (Java's dedicated restart exit code isn't needed).
+/// Java `StringUtil.isNumeric`: non-empty, every char a digit.
+fn is_numeric(s: &str) -> bool {
+    !s.is_empty() && s.chars().all(|c| c.is_ascii_digit())
+}
+
+/// `AdminShutdown`'s `//server_shutdown <sec>` / `//server_restart <sec>`
+/// (`substring(22)` / `substring(21)`): a number starts the countdown (Java
+/// `Shutdown.startShutdown(activeChar, …)`); anything else is the usage line
+/// and the form; nothing at all is the form alone (`shutdown.htm`).
+///
+/// The final tick requests the game thread's graceful stop, which runs the
+/// save-all path `main` already wires; under systemd a "restart" is the same
+/// stop with the service manager bringing the process back.
 pub(super) fn admin_server_shutdown(
     world: &mut World,
     client_id: u32,
-    args: &[&str],
+    object_id: i32,
+    full: &str,
     restart: bool,
 ) {
-    let Some(secs) = nth_arg::<u64>(args, 0) else {
-        send_message(world, client_id, "Usage: //server_shutdown <seconds>");
+    let Some(val) = full.get(if restart { 21 } else { 22 }..) else {
+        send_shutdown_form(world, client_id);
         return;
     };
-    begin_shutdown(world, secs as i32, restart);
+    if !is_numeric(val) {
+        send_message(
+            world,
+            client_id,
+            if restart {
+                "Usage: //server_restart <seconds>"
+            } else {
+                "Usage: //server_shutdown <seconds>"
+            },
+        );
+        send_shutdown_form(world, client_id);
+        return;
+    }
+    // `Integer.parseInt` past `i32` throws out of the handler: nothing.
+    let Ok(seconds) = val.parse::<i32>() else {
+        return;
+    };
+    tracing::warn!(
+        "GM: {}({object_id}) issued shutdown command. {} in {seconds} seconds!",
+        player_name_or_empty(world, object_id),
+        if restart {
+            "restarting"
+        } else {
+            "shutting down"
+        }
+    );
+    begin_shutdown(world, seconds, restart);
+}
+
+/// `AdminShutdown.sendHtmlForm` — `shutdown.htm` with the player count and
+/// the game clock (`h:mm a`). Java's `%used%` is the JVM heap in use, which
+/// has no counterpart here.
+fn send_shutdown_form(world: &World, client_id: u32) {
+    let t = crate::game_loop::upkeep::game_time::game_time_minutes();
+    let (h, m) = (t / 60, t % 60);
+    let (h12, ampm) = match h {
+        0 => (12, "AM"),
+        1..=11 => (h, "AM"),
+        12 => (12, "PM"),
+        _ => (h - 12, "PM"),
+    };
+    let count = world.in_game_player_oids().count() + world.offline_traders.len();
+    super::menu::show_admin_html_replace(
+        world,
+        client_id,
+        "shutdown.htm",
+        &[
+            ("count", count.to_string()),
+            ("used", "N/A".to_string()),
+            ("time", format!("{h12}:{m:02} {ampm}")),
+        ],
+    );
 }
 
 /// `Shutdown.startShutdown(null, seconds, restart)` — the countdown itself,
@@ -543,12 +603,21 @@ pub(crate) fn begin_shutdown(world: &mut World, seconds: i32, restart: bool) {
 /// unconditionally, so aborting a countdown on a GM-only server opened it to
 /// everyone (even an abort before the last minute, when nothing had changed).
 /// Only the restore is kept.
-pub(super) fn admin_server_abort(world: &mut World, client_id: u32) {
+pub(super) fn admin_server_abort(world: &mut World, object_id: i32) {
     use crate::loginlink::status;
+    // Java's `abort` with no counter running only logs.
     let Some((_, restart)) = world.pending_shutdown.take() else {
-        send_message(world, client_id, "No shutdown is in progress.");
         return;
     };
+    tracing::warn!(
+        "GM: {}({object_id}) issued shutdown ABORT. {} has been stopped!",
+        player_name_or_empty(world, object_id),
+        if restart {
+            "restarting"
+        } else {
+            "shutting down"
+        }
+    );
     if world.login.server_status == status::STATUS_DOWN {
         let back = if world.cfg.general.server_gm_only {
             status::STATUS_GM_ONLY
@@ -614,53 +683,16 @@ pub(crate) fn server_shutdown_tick(world: &mut World, beat_deadline: u64) {
     schedule_shutdown_tick(world);
 }
 
-/// `AdminLogin`'s `ServerStatus` toggles — pushed straight over the login
-/// link. `//server_gm_only`/`//server_all` flip the listing status,
-/// `//server_max_player <n>`, `//server_list_age <0|15|18>`, and
-/// `//server_list_type <n>` set their attributes (Java's named-type parsing
-/// accepts the numeric bitmask here).
-pub(super) fn admin_server_status(world: &mut World, client_id: u32, cmd: &str, args: &[&str]) {
+/// Push login-server attributes and remember the ones `//server_login`'s
+/// page reads back (Java keeps them on `LoginServerThread`).
+fn push_server_status(world: &mut World, attrs: Vec<(i32, i32)>) {
     use crate::loginlink::{LoginLinkCommand, status};
-    let attrs: Vec<(i32, i32)> = match cmd {
-        "admin_server_gm_only" => vec![(status::SERVER_LIST_STATUS, status::STATUS_GM_ONLY)],
-        "admin_server_all" => vec![(status::SERVER_LIST_STATUS, status::STATUS_AUTO)],
-        "admin_server_max_player" => {
-            let Some(n) = nth_arg::<i32>(args, 0) else {
-                send_message(world, client_id, "Format: //server_max_player <number>");
-                return;
-            };
-            vec![(status::MAX_PLAYERS, n)]
-        }
-        "admin_server_list_age" => {
-            let age = match nth_arg::<i32>(args, 0) {
-                Some(15) => status::SERVER_AGE_15,
-                Some(18) => status::SERVER_AGE_18,
-                Some(0) => status::SERVER_AGE_ALL,
-                _ => {
-                    send_message(world, client_id, "Format: //server_list_age <0|15|18>");
-                    return;
-                }
-            };
-            vec![(status::SERVER_AGE, age)]
-        }
-        "admin_server_list_type" => {
-            let Some(n) = nth_arg::<i32>(args, 0) else {
-                send_message(world, client_id, "Format: //server_list_type <type mask>");
-                return;
-            };
-            vec![(status::SERVER_TYPE, n)]
-        }
-        _ => return,
-    };
-    // Java's `setServerStatus`/`setMaxPlayer` keep the pushed value on the
-    // `LoginServerThread`, which is where `//server_login`'s page reads it
-    // back from. Remember it here for the same reason.
     for &(attr, value) in &attrs {
         match attr {
             status::SERVER_LIST_STATUS => {
                 world.login.server_status = value;
-                // `GeneralConfig.SERVER_GMONLY = true|false`: what a
-                // cancelled shutdown later lists the server as.
+                // `GeneralConfig.SERVER_GMONLY`: what a cancelled shutdown
+                // later lists the server as.
                 world.cfg.general.server_gm_only = value == status::STATUS_GM_ONLY;
             }
             status::MAX_PLAYERS => world.login.max_players = value,
@@ -671,14 +703,100 @@ pub(super) fn admin_server_status(world: &mut World, client_id: u32, cmd: &str, 
         .login
         .link
         .send(LoginLinkCommand::ServerStatus { attrs });
+}
+
+/// `AdminLogin`'s `//server_gm_only` and `//server_all`.
+pub(super) fn admin_server_gm_only(world: &mut World, client_id: u32, gm_only: bool) {
+    use crate::loginlink::status;
+    let value = if gm_only {
+        status::STATUS_GM_ONLY
+    } else {
+        status::STATUS_AUTO
+    };
+    push_server_status(world, vec![(status::SERVER_LIST_STATUS, value)]);
     send_message(
         world,
         client_id,
-        "Server status updated on the login server.",
+        if gm_only {
+            "Server is now GM only"
+        } else {
+            "Server is not GM only anymore"
+        },
     );
-    // Every branch of `AdminLogin` ends with `showMainPage(activeChar)` — the
-    // page is the panel these buttons live on, so it redraws with the value
-    // that just changed.
+    admin_server_login(world, client_id);
+}
+
+/// `AdminLogin`'s `//server_max_player <n>`.
+pub(super) fn admin_server_max_player(world: &mut World, client_id: u32, args: &[&str]) {
+    let Some(number) = args.first() else {
+        send_message(world, client_id, "Format is server_max_player <max>");
+        return;
+    };
+    let Ok(n) = number.parse::<i32>() else {
+        send_message(world, client_id, "Max players must be a number.");
+        return;
+    };
+    push_server_status(world, vec![(crate::loginlink::status::MAX_PLAYERS, n)]);
+    send_message(world, client_id, &format!("maxPlayer set to {number}"));
+    admin_server_login(world, client_id);
+}
+
+/// `AdminLogin`'s `//server_list_type <n | name…>` — a number is the bitmask,
+/// otherwise the words are `ServerConfig.getServerTypeId`'s.
+pub(super) fn admin_server_list_type(world: &mut World, client_id: u32, args: &[&str]) {
+    if args.is_empty() {
+        send_message(
+            world,
+            client_id,
+            "Format is server_list_type <normal/relax/test/nolabel/restricted/event/free>",
+        );
+        return;
+    }
+    let new_type = args[0]
+        .parse::<i32>()
+        .unwrap_or_else(|_| crate::config::server::parse_server_type(&args.join(",")));
+    if world.cfg.server.server_list_type != new_type {
+        world.cfg.server.server_list_type = new_type;
+        push_server_status(
+            world,
+            vec![(crate::loginlink::status::SERVER_TYPE, new_type)],
+        );
+        send_message(
+            world,
+            client_id,
+            &format!("Server Type changed to {}", server_type_name(new_type)),
+        );
+    } else {
+        send_message(
+            world,
+            client_id,
+            &format!("Server Type is already {}", server_type_name(new_type)),
+        );
+    }
+    admin_server_login(world, client_id);
+}
+
+/// `AdminLogin`'s `//server_list_age <n>`.
+///
+/// **J, fixed:** Java compares against `SERVER_LIST_AGE` but then writes the
+/// age into `SERVER_LIST_TYPE`, so the listing type was clobbered and every
+/// later run of the same age said "changed" again. The age is stored here.
+pub(super) fn admin_server_list_age(world: &mut World, client_id: u32, args: &[&str]) {
+    let Some(mode) = args.first() else {
+        send_message(world, client_id, "Format is server_list_age <number>");
+        return;
+    };
+    let Ok(age) = mode.parse::<i32>() else {
+        send_message(world, client_id, "Age must be a number");
+        return;
+    };
+    if world.cfg.server.server_list_age != age {
+        world.cfg.server.server_list_age = age;
+        push_server_status(world, vec![(crate::loginlink::status::SERVER_AGE, age)]);
+        send_message(world, client_id, &format!("Server Age changed to {age}"));
+    } else {
+        send_message(world, client_id, &format!("Server Age is already {age}"));
+    }
     admin_server_login(world, client_id);
 }
 

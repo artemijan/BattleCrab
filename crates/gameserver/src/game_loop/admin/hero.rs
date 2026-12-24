@@ -49,18 +49,9 @@ pub(super) fn admin_settruehero(world: &mut World, client_id: u32, gm_object_id:
     let Some(p) = world.objects.get_component_mut::<Player>(&target) else {
         return;
     };
+    // Java answers nothing; the glow byte is the reply.
     p.true_hero = !p.true_hero;
-    let now = p.true_hero;
     crate::game_loop::character::player_info::broadcast_user_info(world, target);
-    send_message(
-        world,
-        client_id,
-        if now {
-            "True hero status is now on."
-        } else {
-            "True hero status is now off."
-        },
-    );
 }
 
 /// `//givehero` (confirmDlg) — the Olympiad hero-claim path.
@@ -148,26 +139,45 @@ pub(crate) fn set_hero(world: &mut World, target: i32, hero: bool) {
     crate::game_loop::character::player_info::broadcast_user_info(world, target);
 }
 
-/// `//setnoble` — toggle the target's nobless (Java `AdminEditChar`'s
-/// `admin_setnoble`, which flips `setNoble(!isNoble())` on the target or self).
+/// `AdminEditChar`'s `//setnoble` — the targeted player, else the GM himself
+/// (Java never answers `INVALID_TARGET` here), cycles through the three noble
+/// levels: none → Noble → Exalted → none, each with its own line to the player.
 pub(super) fn admin_setnoble(world: &mut World, client_id: u32, gm_object_id: i32) {
-    // Java reuses the same target resolution as the hero commands.
-    let Some(target) = hero_target(world, gm_object_id) else {
-        send_sm_bare_to_client(world, client_id, sm_ids::INVALID_TARGET);
-        return;
-    };
-    let now = world
+    let target = super::target_player(world, gm_object_id);
+    let Some((noble, exalted)) = world
         .objects
         .get_component::<Player>(&target)
-        .is_some_and(|p| p.is_noble);
-    set_noble(world, target, !now);
-    let msg = if now {
-        "You are no longer a noblesse."
-    } else {
-        "You are now a noblesse."
+        .map(|p| (p.is_noble, p.is_exalted))
+    else {
+        return;
+    };
+    let msg = match (noble, exalted) {
+        (true, true) => {
+            set_noble(world, target, false);
+            "A GM removed your nobless status!"
+        }
+        (true, false) => {
+            if let Some(p) = world.objects.get_component_mut::<Player>(&target) {
+                p.is_exalted = true;
+            }
+            crate::game_loop::character::player_info::broadcast_user_info(world, target);
+            "A GM changed your nobless status to exalted!"
+        }
+        _ => {
+            set_noble(world, target, true);
+            "A GM added you nobless status!"
+        }
     };
     if let Some(cid) = crate::game_loop::helpers::client_for_player(world, target) {
         send_message(world, cid, msg);
+    }
+    if target != gm_object_id {
+        let name = crate::game_loop::helpers::player_name_or_empty(world, target);
+        send_message(
+            world,
+            client_id,
+            &format!("You've changed nobless status of: {name}"),
+        );
     }
 }
 

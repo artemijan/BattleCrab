@@ -157,3 +157,311 @@ pub(super) fn admin_instancezones(world: &World, client_id: u32, args: &[&str]) 
         10,
     );
 }
+
+// ---------------------------------------------------------------------------
+// `AdminMenu` — the character-management panel (`charmanage.htm`) and the
+// buttons on it. Round 18: parsing (`command.substring(n)`), gates, replies and
+// the page each command ends on are Java's.
+// ---------------------------------------------------------------------------
+
+/// `AdminMenu.showMainPage`.
+fn show_char_manage(world: &World, client_id: u32) {
+    show_admin_html(world, client_id, "charmanage.htm");
+}
+
+/// `AdminMenu.teleportCharacter`: tell the player, teleport him with Java's
+/// random offset, and put the panel back up. A null player only redraws.
+fn menu_teleport_character(
+    world: &mut World,
+    client_id: u32,
+    player: Option<i32>,
+    (x, y, z): (i32, i32, i32),
+    message: &str,
+) {
+    if let Some(player) = player {
+        if let Some(cid) = crate::game_loop::helpers::client_for_player(world, player) {
+            crate::game_loop::helpers::send_message(world, cid, message);
+        }
+        crate::game_loop::combat::death::teleport_player_scattered(world, player, x, y, z);
+    }
+    show_char_manage(world, client_id);
+}
+
+fn gm_spot(world: &World, object_id: i32) -> Option<(i32, i32, i32)> {
+    crate::game_loop::space::position::maybe_position(world, object_id).map(|p| (p.x, p.y, p.z))
+}
+
+/// `//char_manage` — the panel itself.
+pub(super) fn admin_char_manage(world: &World, client_id: u32) {
+    show_char_manage(world, client_id);
+}
+
+/// `//teleport_character_to_menu <name> <x> <y> <z>` — exactly five parts, or
+/// only the panel. A coordinate that is not a number throws out of Java's
+/// handler before the panel is drawn: nothing.
+pub(super) fn admin_teleport_character_to_menu(world: &mut World, client_id: u32, full: &str) {
+    let data: Vec<&str> = full.split(' ').collect();
+    if data.len() == 5 {
+        let player = super::find_online_player(world, data[1]);
+        let (Ok(x), Ok(y), Ok(z)) = (data[2].parse(), data[3].parse(), data[4].parse()) else {
+            return;
+        };
+        if player.is_some() {
+            menu_teleport_character(
+                world,
+                client_id,
+                player,
+                (x, y, z),
+                "Admin is teleporting you.",
+            );
+        }
+    }
+    show_char_manage(world, client_id);
+}
+
+/// `//recall_char_menu <name>` (`substring(23)`) — bring the player to the GM,
+/// then clear the GM's target.
+pub(super) fn admin_recall_char_menu(
+    world: &mut World,
+    client_id: u32,
+    object_id: i32,
+    full: &str,
+) {
+    let Some(name) = full.get(23..) else {
+        return;
+    };
+    let player = super::find_online_player(world, name);
+    let Some(spot) = gm_spot(world, object_id) else {
+        return;
+    };
+    menu_teleport_character(world, client_id, player, spot, "Admin is teleporting you.");
+    super::target::set_target(world, client_id, object_id, None);
+}
+
+/// `//recall_party_menu <name>` (`substring(24)`) — the player's whole party
+/// to the GM; a partyless player comes alone.
+pub(super) fn admin_recall_party_menu(
+    world: &mut World,
+    client_id: u32,
+    object_id: i32,
+    full: &str,
+) {
+    use crate::game_loop::helpers::send_message;
+    if full.len() <= 23 {
+        send_message(world, client_id, "Usage: //recall_party_menu <playerName>");
+        return;
+    }
+    let Some(player) = full
+        .get(24..)
+        .and_then(|name| super::find_online_player(world, name))
+    else {
+        crate::game_loop::helpers::send_sm_bare_to_client(
+            world,
+            client_id,
+            crate::network::server_packets::sm_ids::INVALID_TARGET,
+        );
+        return;
+    };
+    let Some(spot) = gm_spot(world, object_id) else {
+        return;
+    };
+    let party = world
+        .objects
+        .get_component::<crate::model::components::social::PartyRef>(&player)
+        .and_then(|r| world.parties.get(&r.0))
+        .map(|p| p.members.clone());
+    let Some(members) = party else {
+        send_message(world, client_id, "Player is not in party.");
+        menu_teleport_character(
+            world,
+            client_id,
+            Some(player),
+            spot,
+            "Admin is teleporting you.",
+        );
+        return;
+    };
+    for &member in &members {
+        menu_teleport_character(
+            world,
+            client_id,
+            Some(member),
+            spot,
+            "Your party is being teleported by an Admin.",
+        );
+    }
+    let leader = members
+        .first()
+        .map(|&l| crate::game_loop::helpers::player_name_or_empty(world, l))
+        .unwrap_or_default();
+    send_message(
+        world,
+        client_id,
+        &format!(
+            "You have teleported the party of {leader} ({} members).",
+            members.len()
+        ),
+    );
+}
+
+/// `//recall_clan_menu <name>` (`substring(23)`) — the player's online clan
+/// members to the GM; a clanless player comes alone.
+pub(super) fn admin_recall_clan_menu(
+    world: &mut World,
+    client_id: u32,
+    object_id: i32,
+    full: &str,
+) {
+    use crate::game_loop::helpers::send_message;
+    if full.len() <= 22 {
+        send_message(world, client_id, "Usage: //recall_clan_menu <playerName>");
+        return;
+    }
+    let Some(player) = full
+        .get(23..)
+        .and_then(|name| super::find_online_player(world, name))
+    else {
+        crate::game_loop::helpers::send_sm_bare_to_client(
+            world,
+            client_id,
+            crate::network::server_packets::sm_ids::INVALID_TARGET,
+        );
+        return;
+    };
+    let Some(spot) = gm_spot(world, object_id) else {
+        return;
+    };
+    let Some(clan_id) = super::clans::clan_of(world, player) else {
+        send_message(world, client_id, "Player is not in a clan.");
+        menu_teleport_character(
+            world,
+            client_id,
+            Some(player),
+            spot,
+            "Admin is teleporting you.",
+        );
+        return;
+    };
+    let members = crate::game_loop::clans::clan_skills::online_members(world, clan_id);
+    for &member in &members {
+        menu_teleport_character(
+            world,
+            client_id,
+            Some(member),
+            spot,
+            "Your clan is being teleported by an Admin.",
+        );
+    }
+    let clan_name = world
+        .clans
+        .get(&clan_id)
+        .map(|c| c.name.clone())
+        .unwrap_or_default();
+    send_message(
+        world,
+        client_id,
+        &format!(
+            "You have teleported the clan \"{clan_name}\" ({} members).",
+            members.len()
+        ),
+    );
+}
+
+/// `//goto_char_menu <name>` (`substring(21)`) — the GM to the named player
+/// (Java `teleportToCharacter`): not online is `THAT_PLAYER_IS_NOT_CURRENTLY_
+/// ONLINE` with no page; yourself is `YOU_CANNOT_USE_THIS_ON_YOURSELF`.
+pub(super) fn admin_goto_char_menu(world: &mut World, client_id: u32, object_id: i32, full: &str) {
+    use crate::network::server_packets::sm_ids;
+    let Some(name) = full.get(21..) else {
+        return;
+    };
+    let Some(player) = super::find_online_player(world, name) else {
+        crate::game_loop::helpers::send_sm_bare_to_client(
+            world,
+            client_id,
+            sm_ids::THAT_PLAYER_IS_NOT_CURRENTLY_ONLINE,
+        );
+        return;
+    };
+    if player == object_id {
+        crate::game_loop::helpers::send_sm_bare_to_client(
+            world,
+            client_id,
+            sm_ids::YOU_CANNOT_USE_THIS_ON_YOURSELF,
+        );
+    } else if let Some((x, y, z)) = gm_spot(world, player) {
+        crate::game_loop::combat::death::teleport_player_scattered(world, object_id, x, y, z);
+        let target_name = crate::game_loop::helpers::player_name_or_empty(world, player);
+        crate::game_loop::helpers::send_message(
+            world,
+            client_id,
+            &format!("You're teleporting yourself to character {target_name}"),
+        );
+    }
+    show_char_manage(world, client_id);
+}
+
+/// `//kill_menu` (the bare command only — `command.equals`) — kill the
+/// target: `charmanage.htm` after a player, `main_menu.htm` otherwise. No
+/// target at all throws in Java (nothing); a non-creature is
+/// `INVALID_TARGET`.
+pub(super) fn admin_kill_menu(world: &mut World, client_id: u32, object_id: i32, full: &str) {
+    if !full.trim().eq_ignore_ascii_case("admin_kill_menu") {
+        return;
+    }
+    let Some(target) = super::target::current(world, object_id) else {
+        return;
+    };
+    let creature = world
+        .objects
+        .has_component::<crate::model::components::stats::Vitals>(&target);
+    let mut file = "main_menu.htm";
+    if creature {
+        if world.objects.has_component::<crate::model::Player>(&target) {
+            file = "charmanage.htm";
+        }
+        super::vitals::kill_creature(world, target, object_id);
+    } else {
+        crate::game_loop::helpers::send_sm_bare_to_client(
+            world,
+            client_id,
+            crate::network::server_packets::sm_ids::INVALID_TARGET,
+        );
+    }
+    show_admin_html(world, client_id, file);
+}
+
+/// `//kick_menu <name>` — log the named player out, tell the GM either way,
+/// and put the panel back up.
+pub(super) fn admin_kick_menu(world: &mut World, client_id: u32, args: &[&str]) {
+    if let Some(name) = args.first() {
+        let text = match super::find_online_player(world, name) {
+            Some(player) => {
+                let shown = crate::game_loop::helpers::player_name_or_empty(world, player);
+                crate::game_loop::helpers::disconnect_player(world, player);
+                format!("You kicked {shown} from the game.")
+            }
+            None => format!("Player {name} was not found in the game."),
+        };
+        crate::game_loop::helpers::send_message(world, client_id, &text);
+    }
+    show_char_manage(world, client_id);
+}
+
+/// `//ban_menu <name…>` / `//unban_menu <name…>` — re-issue the rest of the
+/// line as `admin_ban_char` / `admin_unban_char` through the full command path
+/// (access check and confirm dialog included, Java's `onCommand(…, true)`),
+/// then the panel.
+pub(super) fn admin_ban_menu(world: &mut World, client_id: u32, full: &str, unban: bool) {
+    let (prefix_len, sub) = if unban {
+        (16, "admin_unban_char")
+    } else {
+        (14, "admin_ban_char")
+    };
+    if full.split_whitespace().count() > 1
+        && let Some(rest) = full.get(prefix_len..)
+    {
+        super::use_admin_command(world, client_id, &format!("{sub}{rest}"), true);
+    }
+    show_char_manage(world, client_id);
+}
