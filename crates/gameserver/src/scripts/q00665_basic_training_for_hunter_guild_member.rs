@@ -136,10 +136,32 @@ impl QuestScript for Q00665BasicTraining {
         Some(page.to_string())
     }
 
+    /// Java's `getRandomPartyMemberState(killer, -1, 3, npc)`: one member
+    /// drawn, the killer three times over, within `AltPartyRange` (3D). The
+    /// draw is among those still hunting (cond 2 or 3) only (F211), and one
+    /// draw over both missions: drawing the basic mission's hunters first
+    /// left the intermediate ones of the party without a kill until every
+    /// basic one was done.
     fn on_kill(&self, ctx: &mut QuestCtx) {
-        if !ctx.retarget_random_party_member(2, 3) && !ctx.retarget_random_party_member(3, 3) {
+        let killer = ctx.player;
+        let range = ctx.world.cfg.character.alt_party_range;
+        let mut candidates = Vec::new();
+        for member in ctx.players_for_each(true, false) {
+            ctx.retarget(member);
+            if ctx.is_started()
+                && matches!(ctx.cond(), 2 | 3)
+                && ctx.in_range_of_npc(member, range, true)
+            {
+                let weight = if member == killer { 3 } else { 1 };
+                candidates.extend(std::iter::repeat_n(member, weight));
+            }
+        }
+        ctx.retarget(killer);
+        if candidates.is_empty() {
             return;
         }
+        let pick = candidates[ctx.roll(candidates.len() as i32) as usize];
+        ctx.retarget(pick);
         let kills = ctx.get_int(KILLS) + 1;
         ctx.set_var(KILLS, kills.to_string());
         ctx.play_sound(quest_sounds::ITEMGET);

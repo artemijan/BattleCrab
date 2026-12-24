@@ -151,6 +151,8 @@ impl QuestScript for Q00749TiesWithTheGuardians {
                     let times = (1 + i32::from(intermediate)) * (1 + i32::from(token));
                     ctx.exit_quest_type(QuestType::Daily, true);
                     ctx.add_exp_and_sp(EXP * i64::from(times), SP * i64::from(times));
+                    // Java pays the Giant Trackers, whose mission this is not
+                    // (J, fixed): Rafini is a Mother Tree Guardian.
                     ctx.add_faction_points(Faction::MotherTreeGuardians, POINTS * times);
                     if intermediate { "13a" } else { "13" }
                 }

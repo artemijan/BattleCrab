@@ -119,7 +119,8 @@ impl QuestScript for Q00466PlacingMySmallPower {
             }
             (_, 4) if ctx.quest_items_count(TIMINIELS_TONIC) < NEEDED => "32895-06.html",
             (_, 4) => {
-                ctx.set_cond(5, true);
+                // Java's `setCond(5)`, without the sound.
+                ctx.set_cond(5, false);
                 "32895-07.html"
             }
             (_, 5) => "32895-07.html",

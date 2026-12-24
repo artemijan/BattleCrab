@@ -104,9 +104,11 @@ impl QuestScript for Q00462StuffedAncientHeroes {
         }
         let kills = ctx.get_int(KILL_COUNT) + 1;
         ctx.set_var(KILL_COUNT, kills.to_string());
+        // Java: the first kill moves on with the sound, the second to the
+        // tenth silently, and only those past ten play the item sound.
         match kills {
             1 => ctx.set_cond(2, true),
-            2 => ctx.set_cond(3, true),
+            2..=10 => ctx.set_cond(3, false),
             _ => ctx.play_sound(quest_sounds::ITEMGET),
         }
     }

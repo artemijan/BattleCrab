@@ -129,10 +129,10 @@ Helper classes (not counted above):
 | Q00460_PreciousResearchMaterial | 142 | 85+ | audited | `q00460_precious_research_material.rs` | round22-quests-b12 |
 | Q00462_StuffedAncientHeroes | 213 | 95+ | ported, not audited | `q00462_stuffed_ancient_heroes.rs` | ported from Java in S12 batches |
 | Q00464_Oath | 316 | 82+* | audited | `q00464_oath.rs` | round 9; also F206 |
-| Q00465_WeAreFriends | 167 | 88+ | partial | `q00465_we_are_friends.rs` | F217 (named fixes only) |
-| Q00466_PlacingMySmallPower | 265 | 90+ | partial | `q00466_placing_my_small_power.rs` | F216 (named fixes only) |
-| Q00468_BeLostInTheMysteriousScent | 211 | 90+ | partial | `garden_of_genesis_dailies.rs` | F217 (named fixes only) |
-| Q00469_SuspiciousGardener | 167 | 90+ | partial | `garden_of_genesis_dailies.rs` | F217 (named fixes only) |
+| Q00465_WeAreFriends | 167 | 88+ | audited | `q00465_we_are_friends.rs` | round22-quests-b7; Left: unfinishable in Java (nothing frees a Fairy Citizen) |
+| Q00466_PlacingMySmallPower | 265 | 90+ | audited | `q00466_placing_my_small_power.rs` | round22-quests-b7 |
+| Q00468_BeLostInTheMysteriousScent | 211 | 90+ | audited | `garden_of_genesis_dailies.rs` | round22-quests-b7; Left: Java's level refusal page is not in the datapack |
+| Q00469_SuspiciousGardener | 167 | 90+ | audited | `garden_of_genesis_dailies.rs` | round22-quests-b7 |
 | Q00470_DivinityProtector | 170 | 60-64 | audited | `q00470_divinity_protector.rs` | round5-quests-a |
 | Q00471_BreakingThroughTheEmeraldSquare | 131 | 97+ | audited | `q00471_breaking_through_the_emerald_square.rs` | round6-quests-a* |
 | Q00472_ChallengeSteamCorridor | 132 | 97+ | audited | `q00472_challenge_steam_corridor.rs` | round6-quests-a* |
@@ -200,15 +200,15 @@ Helper classes (not counted above):
 | Q00655_AGrandPlanForTamingWildBeasts | 40 | max lvl+ | n/a | — | Java `not_done/` stub: loaded by QuestMasterHandler but only a start NPC and `addCondMinLevel(PLAYER_MAXIMUM_LEVEL)`, no steps; not ported |
 | Q00662_AGameOfCards | 808 | 61+* | audited | `q00662_a_game_of_cards.rs` | PLAN S12 re-check 1-3 (2026-12-08); also F71 |
 | Q00663_SeductiveWhispers | 540 | 50+ | partial | `q00663_seductive_whispers.rs` | F187 (named fixes only) |
-| Q00665_BasicTrainingForHunterGuildMember | 280 | 85+ | partial | `q00665_basic_training_for_hunter_guild_member.rs` | F211 (named fixes only) |
-| Q00666_HunterGuildMembersKnowledge | 188 | 85+ | partial | `hunter_guild_hunts.rs` | F211 (named fixes only) |
-| Q00667_HowToCoverShilensEyes | 238 | 85+ | partial | `q00667_how_to_cover_shilens_eyes.rs` | F211, F233 (named fixes only) |
-| Q00668_ABattleWithTheGiants | 177 | 85+ | partial | `hunter_guild_hunts.rs` | F211 (named fixes only) |
-| Q00669_DesperateFightWithTheDragons | 176 | 85+ | partial | `hunter_guild_hunts.rs` | F211 (named fixes only) |
-| Q00670_DefeatingTheLordOfSeed | 177 | 85+ | partial | `hunter_guild_hunts.rs` | F211 (named fixes only) |
-| Q00671_PathToFindingThePast | 188 | 85+ | partial | `hunter_guild_hunts.rs` | F211 (named fixes only) |
-| Q00672_ArchenemyEmbryo | 174 | 85+ | partial | `hunter_guild_hunts.rs` | F211 (named fixes only) |
-| Q00673_BelethAmbition | 175 | 85+ | partial | `hunter_guild_hunts.rs` | F211 (named fixes only) |
+| Q00665_BasicTrainingForHunterGuildMember | 280 | 85+ | audited | `q00665_basic_training_for_hunter_guild_member.rs` | round22-quests-b7 |
+| Q00666_HunterGuildMembersKnowledge | 188 | 85+ | audited | `hunter_guild_hunts.rs` | round22-quests-b7 |
+| Q00667_HowToCoverShilensEyes | 238 | 85+ | audited | `q00667_how_to_cover_shilens_eyes.rs` | round22-quests-b7 |
+| Q00668_ABattleWithTheGiants | 177 | 85+ | audited | `hunter_guild_hunts.rs` | round22-quests-b7 |
+| Q00669_DesperateFightWithTheDragons | 176 | 85+ | audited | `hunter_guild_hunts.rs` | round22-quests-b7 |
+| Q00670_DefeatingTheLordOfSeed | 177 | 85+ | audited | `hunter_guild_hunts.rs` | round22-quests-b7 |
+| Q00671_PathToFindingThePast | 188 | 85+ | audited | `hunter_guild_hunts.rs` | round22-quests-b7 |
+| Q00672_ArchenemyEmbryo | 174 | 85+ | audited | `hunter_guild_hunts.rs` | round22-quests-b7 |
+| Q00673_BelethAmbition | 175 | 85+ | audited | `hunter_guild_hunts.rs` | round22-quests-b7 |
 | Q00674_ChangesInTheShadowOfTheMotherTree | 403 | 103+ | audited | `q00674_changes_in_the_shadow_of_the_mother_tree.rs` | round6-quests-c* |
 | Q00675_WhatTheThreadOfThePastShows | 381 | 103+ | audited | `q00675_what_the_thread_of_the_past_shows.rs` | round6-quests-c* |
 | Q00688_DefeatTheElrokianRaiders | 162 | 75+* | audited | `q00688_defeat_the_elrokian_raiders.rs` | PLAN S12 re-check 1-3 (2026-12-08); round5-quests-a |
@@ -222,7 +222,7 @@ Helper classes (not counted above):
 | Q00746_TheReasonOneCannotWait | 40 | max lvl+ | n/a | — | Java `not_done/` stub: loaded by QuestMasterHandler but only a start NPC and `addCondMinLevel(PLAYER_MAXIMUM_LEVEL)`, no steps; not ported |
 | Q00747_DefendingTheForsakenPlains | 261 | 56-60 | partial | `q00747_defending_the_forsaken_plains.rs` | F176 (named fixes only) |
 | Q00748_EndlessRevenge | 231 | 61-64 | partial | `q00748_endless_revenge.rs` | F193 (named fixes only) |
-| Q00749_TiesWithTheGuardians | 348 | 88+ | partial | `q00749_ties_with_the_guardians.rs` | F217 (named fixes only) |
+| Q00749_TiesWithTheGuardians | 348 | 88+ | audited | `q00749_ties_with_the_guardians.rs` | round22-quests-b7 |
 | Q00750_SevenFlowers | 40 | max lvl+ | n/a | — | Java `not_done/` stub: loaded by QuestMasterHandler but only a start NPC and `addCondMinLevel(PLAYER_MAXIMUM_LEVEL)`, no steps; not ported |
 | Q00751_LiberatingTheSpirits | 193 | 95+ | partial | `q00751_liberating_the_spirits.rs` | F222 (named fixes only) |
 | Q00752_UncoverTheSecret | 203 | 93+ | audited | `isle_of_souls_dailies.rs` | round22-quests-b6 |
@@ -317,20 +317,20 @@ Helper classes (not counted above):
 | Q10296_SevenSignsOneWhoSeeksThePowerOfTheSeal | 277 | 81+ | audited | `q10296_seven_signs_power_of_the_seal.rs` | round 9; also F210 |
 | Q10297_GrandOpeningComeToOurPub | 257 | 99+ | audited | `q10297_grand_opening_come_to_our_pub.rs` | round22-quests-b12 |
 | Q10298_WastelandQueen | 40 | max lvl+ | n/a | — | Java `not_done/` stub: loaded by QuestMasterHandler but only a start NPC and `addCondMinLevel(PLAYER_MAXIMUM_LEVEL)`, no steps; not ported |
-| Q10301_ShadowOfTerrorBlackishRedFog | 295 | 88+ | partial | `q10301_shadow_of_terror_blackish_red_fog.rs` | F216 (named fixes only) |
-| Q10302_UnsettlingShadowAndRumors | 257 | 88+ | partial | `q10302_unsettling_shadow_and_rumors.rs` | F216 (named fixes only) |
-| Q10303_CrossroadsBetweenLightAndDarkness | 275 | 90+* | partial | `q10303_crossroads_between_light_and_darkness.rs` | F216 (named fixes only) |
-| Q10304_ForForgottenHeroes | 329 | 90+* | partial | `q10304_for_forgotten_heroes.rs` | F216, F221 (named fixes only) |
-| Q10305_UnstoppableFutileEfforts | 164 | 88+ | partial | `q10305_unstoppable_futile_efforts.rs` | F216 (named fixes only) |
-| Q10306_TheCorruptedLeader | 149 | 90+ | partial | `q10306_the_corrupted_leader.rs` | F216 (named fixes only) |
-| Q10307_TheCorruptedLeaderHisTruth | 166 | 90+ | partial | `q10307_the_corrupted_leader_his_truth.rs` | F216 (named fixes only) |
-| Q10310_TwistedCreationTree | 259 | 90+ | partial | `q10310_twisted_creation_tree.rs` | F216 (named fixes only) |
-| Q10311_PeacefulDaysAreOver | 132 | 90+ | ported, not audited | `q10311_peaceful_days_are_over.rs` | ported from Java in S12 batches |
-| Q10312_AbandonedGodsCreature | 161 | 90+ | partial | `q10312_abandoned_gods_creature.rs` | F216 (named fixes only) |
-| Q10315_ToThePrisonOfDarkness | 163 | 90+ | partial | `q10315_to_the_prison_of_darkness.rs` | F217 (named fixes only) |
-| Q10316_UndecayingMemoryOfThePast | 171 | 90+ | partial | `q10316_undecaying_memory_of_the_past.rs` | F217 (named fixes only) |
-| Q10317_OrbisWitch | 127 | 95+ | partial | `q10317_orbis_witch.rs` | F217 (named fixes only) |
-| Q10318_DecayingDarkness | 221 | 95+ | partial | `q10318_decaying_darkness.rs` | F217 (named fixes only) |
+| Q10301_ShadowOfTerrorBlackishRedFog | 295 | 88+ | audited | `q10301_shadow_of_terror_blackish_red_fog.rs` | round22-quests-b7 |
+| Q10302_UnsettlingShadowAndRumors | 257 | 88+ | audited | `q10302_unsettling_shadow_and_rumors.rs` | round22-quests-b7 |
+| Q10303_CrossroadsBetweenLightAndDarkness | 275 | 90+* | audited | `q10303_crossroads_between_light_and_darkness.rs` | round22-quests-b7 |
+| Q10304_ForForgottenHeroes | 329 | 90+* | audited | `q10304_for_forgotten_heroes.rs` | round22-quests-b7 |
+| Q10305_UnstoppableFutileEfforts | 164 | 88+ | audited | `q10305_unstoppable_futile_efforts.rs` | round22-quests-b7 |
+| Q10306_TheCorruptedLeader | 149 | 90+ | audited | `q10306_the_corrupted_leader.rs` | round22-quests-b7 |
+| Q10307_TheCorruptedLeaderHisTruth | 166 | 90+ | audited | `q10307_the_corrupted_leader_his_truth.rs` | round22-quests-b7 |
+| Q10310_TwistedCreationTree | 259 | 90+ | audited | `q10310_twisted_creation_tree.rs` | round22-quests-b7 |
+| Q10311_PeacefulDaysAreOver | 132 | 90+ | audited | `q10311_peaceful_days_are_over.rs` | round22-quests-b7 |
+| Q10312_AbandonedGodsCreature | 161 | 90+ | audited | `q10312_abandoned_gods_creature.rs` | round22-quests-b7 |
+| Q10315_ToThePrisonOfDarkness | 163 | 90+ | audited | `q10315_to_the_prison_of_darkness.rs` | round22-quests-b7 |
+| Q10316_UndecayingMemoryOfThePast | 171 | 90+ | audited | `q10316_undecaying_memory_of_the_past.rs` | round22-quests-b7 |
+| Q10317_OrbisWitch | 127 | 95+ | audited | `q10317_orbis_witch.rs` | round22-quests-b7 |
+| Q10318_DecayingDarkness | 221 | 95+ | audited | `q10318_decaying_darkness.rs` | round22-quests-b7 |
 | Q10320_LetsGoToTheCentralSquare | 159 | <=20 | audited | `q10320_lets_go_to_the_central_square.rs` | round5-quests-b |
 | Q10321_QualificationsOfTheSeeker | 117 | <=20 | audited | `q10321_qualifications_of_the_seeker.rs` | round5-quests-b |
 | Q10330_ToTheRuinsOfYeSagira | 254 | 7-20 | audited | `q10330_to_the_ruins_of_ye_sagira.rs` | parity-audit-2026-12-22 §D/§F + parity-checked; round6-quests-b*; also F80 |
