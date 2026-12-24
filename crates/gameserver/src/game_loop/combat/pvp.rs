@@ -737,6 +737,7 @@ pub(crate) fn update_pvp_flag(world: &mut World, object_id: i32, value: u8) {
         }
         st.flag = value;
     }
+    crate::game_loop::npc::doppelganger::sync_pvp_flag(world, object_id, value);
     let reputation = world
         .objects
         .get_component::<Player>(&object_id)

@@ -170,7 +170,10 @@ pub(crate) fn apply_due_tasks(world: &mut World) {
                 crate::game_loop::events::ceremony_of_chaos::on_step(world, step);
             }
             ScheduledTask::BlockCheckerGirlLeaves { npc_oid } => {
-                crate::game_loop::npc::despawn_npc_by_oid(world, npc_oid);
+                crate::game_loop::events::block_checker::girl_leaves(world, npc_oid);
+            }
+            ScheduledTask::BlockCheckerGirlRespawn { x, y, leaves_tick } => {
+                crate::game_loop::events::block_checker::spawn_girl(world, x, y, leaves_tick);
             }
             ScheduledTask::DoppelgangerTick { npc_oid } => {
                 crate::game_loop::npc::doppelganger::handle_tick(world, npc_oid);
@@ -688,6 +691,12 @@ pub(crate) fn apply_due_tasks(world: &mut World) {
                 seq,
             } => {
                 quests::handle_quest_timer(world, quest, &name, player, npc, seq);
+            }
+            ScheduledTask::WalkerStart { npc_oid, route_idx } => {
+                crate::game_loop::npc::walkers::handle_walker_start(world, npc_oid, route_idx);
+            }
+            ScheduledTask::SummonAvoid { summon_oid } => {
+                crate::game_loop::servitor::summon_avoid_run(world, summon_oid);
             }
             ScheduledTask::NpcFollow { npc_oid, seq } => {
                 crate::game_loop::npc::ai::follow::handle_npc_follow(world, npc_oid, seq);

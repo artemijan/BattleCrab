@@ -43,7 +43,9 @@ pub(crate) fn run_regen_tick(world: &mut World) {
                         && v.cur_mp >= v.max_mp as f64
                         && pv.cur_cp >= pv.max_cp as f64)
             });
-        if skip {
+        // A duellist knocked out has `stopHpMpRegeneration()` until the duel
+        // lets them go.
+        if skip || crate::game_loop::combat::duel::knocked_out(world, object_id) {
             continue;
         }
         // Java reads the move type live inside the finalizer

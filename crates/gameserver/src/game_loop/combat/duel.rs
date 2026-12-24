@@ -1119,6 +1119,13 @@ pub(crate) fn end_duel(world: &mut World, duel_id: u32, result: DuelResult) {
     for &oid in &everyone {
         world.objects.remove_component::<DuelRef>(&oid);
         set_duel_team(world, oid, TEAM_NONE);
+        // `setInDuel(0)` for a `DUELSTATE_DEAD` player: `enableAllSkills()`
+        // (the regen restarts once `knocked_out` no longer holds).
+        if duel.defeated.contains(&oid) {
+            world
+                .objects
+                .remove_component::<crate::model::components::combat::SkillsDisabled>(&oid);
+        }
     }
     // `restorePlayerConditions`. (Java's `PlayerCondition` also has a
     // duel-debuff removal list, but its feeder — `DuelManager.onBuff` — has
@@ -1199,6 +1206,7 @@ pub(crate) fn on_remove_from_party(world: &mut World, oid: i32) {
         let Some(d) = world.duels.get_mut(&duel_id) else {
             return;
         };
+        let was_defeated = d.defeated.contains(&m);
         d.team_a.retain(|&x| x != m);
         d.team_b.retain(|&x| x != m);
         let spot = d
@@ -1208,6 +1216,12 @@ pub(crate) fn on_remove_from_party(world: &mut World, oid: i32) {
             .map(|i| d.member_snapshot.remove(i).2);
         world.objects.remove_component::<DuelRef>(&m);
         set_duel_team(world, m, TEAM_NONE);
+        // `setInDuel(0)` for a `DUELSTATE_DEAD` player: `enableAllSkills()`.
+        if was_defeated {
+            world
+                .objects
+                .remove_component::<crate::model::components::combat::SkillsDisabled>(&m);
+        }
         if let Some((x, y, z)) = spot {
             world
                 .objects
@@ -1244,8 +1258,26 @@ pub(crate) fn duel_lethal_guard(world: &mut World, target: i32, damage: f64) -> 
         return false;
     }
     v.cur_hp = 1.0;
+    // `disableAllSkills(); stopHpMpRegeneration();` — the regen half is
+    // [`knocked_out`], which the regen tick asks; both end when the duel
+    // lets the player go (`setInDuel(0)`).
+    world
+        .objects
+        .add_components(&target, crate::model::components::combat::SkillsDisabled);
     on_player_defeat(world, duel_id, target);
     true
+}
+
+/// `getDuelState() == DUELSTATE_DEAD` in a live duel: the defeated duellist's
+/// regeneration is stopped (`stopHpMpRegeneration`).
+pub(crate) fn knocked_out(world: &World, oid: i32) -> bool {
+    let Some(duel_id) = live_duel_id(world, oid) else {
+        return false;
+    };
+    world
+        .duels
+        .get(&duel_id)
+        .is_some_and(|d| d.defeated.contains(&oid))
 }
 
 /// `Duel.onPlayerDefeat`: the victim is `DUELSTATE_DEAD`; in a 1v1 the other

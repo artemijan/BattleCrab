@@ -105,53 +105,29 @@ need an audit first. V items come first in each group.
 
 ## NPC/AI
 
-- [ ] **V** PlayerClick on a non-attackable player: Java sets FOLLOW; the port has no player follow intention (sends only ActionFailed) — round10-item-click-handlers §4.3
-- [ ] **V** SummonClick on another player's summon: Java's FOLLOW not ported (no player follow intention) — round10-item-click-handlers §4.4
-- [ ] **V** NpcClick talk: the NPC's onRandomAnimation on talk not done (Folk carry no NpcAi throttle) — round10-item-click-handlers §5.2
-- [ ] **M** Passive-stance sidestep (SummonAI.avoidAttack): the port moves at once, not on Java's next 100 ms tick, and an evaded blow does not trigger it — 2026-12-22-round2 §Status (Pets 2.9)
-- [ ] **M** Not compared line by line: unsummon on a subclass change (Player.setActiveClass) — 2026-12-22-round2 §Pets, Not reached
 - [ ] **M** Being attacked should make an NPC think at once (Java onIntentionAttack after the first blow); the port waits for the next 1 s think — round7-monster-ai §4.4
 - [ ] **M** NPC isInCombat (attack stance) not modelled; the ATTACK intention stands in (RandomAnimation, minion onAssist) — round7-monster-ai §5.2
 - [ ] **M** CreatureSeeTaskManager: Java sweeps only NPCs in active regions; `handle_creature_see_sweep` sweeps every registered creature (~34 test fixtures depend on this) — round7-monster-ai §6.1
 - [ ] **M** CoreAiDisabled: the port's early return skips the thinkActive scan bookkeeping and the leash that Java still runs — round7-monster-ai §6.3
-- [ ] **M** set_active sets walking speed; Java's setIntention(ACTIVE) leaves the gait to thinkActive — round7-monster-ai §6.4
 - [ ] **M** The `[A]` aggressive title decoration ignores the PASSIVE effect (npc_info cannot read effects) — round8-creature §7.10
 - [ ] **M** NPC setRunning: no run-speed guard and no NpcInfo resend — round8-creature §7.12
 - [ ] **M** NPC no-path fallbacks missing: the Attackable 500-unit grid search, the straight move, dangerousFall, the control-blocked gate, the NPC water clip — round8-creature §8.8
-- [ ] **M** Not compared: NPC AI skill categorisation (`npc_ai_skills.rs`) — round8-templates §Not reached
-- [ ] **M** PlayerStatus duel defeat: also set the attacker's AI ACTIVE with ActionFailed, disableAllSkills and stop regen on the loser — round9-hp-npc §1.7
 - [ ] **M** Regen task phase: Java starts it on the first HP loss; the port runs one global 3 s tick (up to 3 s offset on the first tick) — round9-hp-npc §4
-- [ ] **M** Npc.broadcastSay with NPC_GENERAL should use radius 1250; the port's say helpers take the radius from each caller (per-caller review) — round9-hp-npc §6.4
-- [ ] **M** Not audited: Npc.getCastle/getClanHall lookups and their range rules — round9-hp-npc §Not reached
-- [ ] **M** Not audited: Attackable.returnHome — round9-hp-npc §Not reached
-- [ ] **M** Not audited: Playable.checkIfPvP and the rest of Playable after doDie — round9-hp-npc §Not reached
-- [ ] **M** DecoyClick not compared; reachable now that round 13 spawns a real Decoy (Confusion Decoy 10775) — round10-item-click-handlers §Not reached
+- [ ] **M** Npc.getClanHall: the clan-hall-zone branch for 33360 (the port registers no ClanHallManager for it) — round9-hp-npc §Not reached
 - [ ] **M** setReputation guard wake (IDLE guards go ACTIVE when a player turns PK) not ported; port guards always scan — round10-player-a §2.4
-- [ ] **M** PlayerAI.onActionAttacked from SkillCaster (bad non-damage skill on a player): the servitor owner-defence hook sits only on the damage path — round10-player-ai §Not reached
-- [ ] **M** Passive.onStart (Veil 106, Requiem 1049) sets only the PASSIVE flag; Java also drops the monster's target, sets it walking and sets intention ACTIVE — round11-stat-effects §4.1
-- [ ] **M** WalkingManager: onArrived's 10-unit "really arrived" check and the 10 s startMoving retry for a busy NPC not ported — round11-world-data §Not reached
-- [ ] **M** NPC passive skills are not gated by their conditions: `npc_stats::npc_passive_mods` folds template passives with no PASSIVE-scope check; Java checks them on the NPC's recalculation — round11-passive-conditions §4.2, round12-clan-passives-night §4.2
 - [ ] **M** MinionList.onAssist leader test is `!_master.isInCombat()` (attack stance, 15 s tail); the port checks for an attack intention — round13-npc-world §3.2
 - [ ] **M** MinionRespawnTask revives the same minion object; the port spawns a fresh one through the top-up — round13-npc-world §3.3
 - [ ] **M** NpcStat.getPhysicalAttackAngle (template `width`) not ported; only NPC multi-target auto-attack (ATTACK_COUNT_MAX > 1) reads it; the sweep itself is not ported either — round13-npc-world §5.2, round8-templates §Not reached
-- [ ] **M** FriendlyMob (5 quest pixies) has no AI in the port; Java runs AttackableAI, so they hit back when struck — round13-npc-world §6.2
-- [ ] **M** CommandChannelTimer expires the loot claim on a 10 s poll (interval to interval + 10 s); the port expires it exactly at the interval — round13-npc-world §7.3
 - [ ] **M** Decoy.sendPacket forwards packets to the owner; the port has no such forwarding (nothing sends to a decoy today) — round13-skill-objects §3.4
-- [ ] **M** Doppelganger copies the owner's pvp flag and team once at spawn; Java reads them live — round13-skill-objects §3.5
-- [ ] **M** Doppelganger's 3-arg reduceCurrentHp damage message to the owner not ported — round13-skill-objects §3.6
-- [ ] **M** NPC normal follow re-aims on a 1 s chain timed from each follow's start, not Java's one server-wide 1000 ms `CreatureFollowTaskManager` schedule — chase re-aim check 2026-12-24
+- [ ] **M** Doppelganger copies the owner's team once at spawn; Java reads it live — round13-skill-objects §3.5
 - [ ] **M** The player chase never pathfinds (`chase_pawn` sets `geo_path: None`), so Java's 2 s geodata re-aim timeout never applies — chase re-aim check 2026-12-24
-- [ ] **M** Summon `setImmobilized` does not remember the follow state — round14-summons-pets §2.4
-- [ ] **M** Pet `doRevive`'s `setRunning` (port pets always run); `Pet.getSkillLevel` — round14-summons-pets §3.2, §3.4
+- [ ] **M** `Pet.getSkillLevel` (no pet-path reader; only OpCheckSkill on a pet under level 10 could tell) — round14-summons-pets §3.4
 - [ ] **M** TeleportZone does not teleport NPCs; WaterZone does not refresh NpcInfo for NPCs — round14-zones-world §4.2, §4.3
 - [ ] **M** World regions are 2D (Salvation's use z layers); no explicit IDLE→ACTIVE wake in `World.addVisibleObject` — round14-zones-world §8.2, §8.3
 - [ ] **M** QuestTimer is not cancelled on NPC decay (call sites bind the context NPC by default where Java may pass null); no player-less or repeating QuestTimer — round15-quest-runtime-instances §2.2–2.3
 - [ ] **M** Quest timers are keyed (quest, name) per player, not (npc, player) — round15-quest-api §4.2
-- [ ] **M** The Block-Carrying Girl does not respawn within her nine seconds — round15-residences-minigames-seasonal §6.2
-- [ ] **M** `Doorman.isAutoAttackable` for a monster is never asked; `SiegeFlag.onAction`'s 100 height limit not checked — round16-castles-forts §7.2, §8.2
 - [ ] **M** Siege Defender: `addDamageHate`'s zero-hate skip for a registered defender; `useMagic` heal target (J: Java picks another field's defenders) — round18-castle-fort-scripts §4.4–4.5
-- [ ] **M** Kamaloka first-room minion killed by no player is not respawned; Kartia Watchman's flight at half HP and the walk after a route's end; Elise's 1 % heal floor read as dead — round18-kamaloka-kartia §2.3, §4.4, §5.4
-- [ ] **M** HurnakMobMsg: a dead Noctum/Krakia's pending ATTACK line is not said — round18-class-skill-npcs §4.2
+- [ ] **M** Kamaloka first-room minion killed by no player is not respawned; Kartia Watchman's walk after a route's end — round18-kamaloka-kartia §2.3, §4.4
 
 ## Network/packets
 

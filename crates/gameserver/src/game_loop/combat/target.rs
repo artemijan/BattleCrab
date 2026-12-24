@@ -99,9 +99,14 @@ pub(crate) fn is_auto_attackable(world: &World, attacker_oid: i32, target_oid: i
     // FortManager) and `Warehouse.isAutoAttackable`: open to a monster,
     // otherwise the plain NPC's answer below. Round 17: only the commission
     // manager had it, so a monster's area skill passed over the others.
+    // `Doorman.isAutoAttackable` (and `FortDoorman`, its subclass) is the same.
     if (crate::game_loop::commerce::shop::is_merchant(world, target_oid)
-        || npc_template(world, target_oid)
-            .is_some_and(|t| matches!(t.type_name.as_str(), "CommissionManager" | "Warehouse")))
+        || npc_template(world, target_oid).is_some_and(|t| {
+            matches!(
+                t.type_name.as_str(),
+                "CommissionManager" | "Warehouse" | "Doorman" | "FortDoorman"
+            )
+        }))
         && npc_template(world, attacker_oid).is_some_and(|t| t.is_monster())
     {
         return true;
@@ -370,6 +375,7 @@ pub(crate) fn handle_action(world: &mut World, client_id: u32, body: &[u8]) {
         && (clicked_player
             || (clicked_npc
                 && crate::game_loop::servitor::owner_of(world, pkt.object_id).is_none()
+                && crate::game_loop::npc::decoy::owner_of(world, pkt.object_id).is_none()
                 && !crate::game_loop::skills::trap::is_trap(world, pkt.object_id)))
     {
         helpers::send_action_failed(world, client_id);
@@ -500,8 +506,7 @@ pub(crate) fn handle_action(world: &mut World, client_id: u32, body: &[u8]) {
         {
             // `PlayerClick`'s second click on a player it may attack: the
             // attack, unless the cursed-weapon level rule forbids it, which
-            // leaves only the `ActionFailed` sent below. (A player it may not
-            // attack is followed in Java; the port has no follow intention.)
+            // leaves only the `ActionFailed` sent below.
             if !cursed_weapon_blocks_attack(world, object_id, pkt.object_id) {
                 crate::game_loop::combat::start_attack_intent(
                     world,
@@ -510,6 +515,12 @@ pub(crate) fn handle_action(world: &mut World, client_id: u32, body: &[u8]) {
                     pkt.object_id,
                 );
             }
+        } else if already_targeted && pkt.object_id != object_id && !shift {
+            // `PlayerClick`'s second click on a player it may not attack: an
+            // `ActionFailed` "avoids player getting stuck", then
+            // `setIntention(FOLLOW, target)`.
+            helpers::send_action_failed(world, client_id);
+            crate::game_loop::combat::start_follow_intent(world, object_id, pkt.object_id);
         } else {
             set_target(world, client_id, object_id, Some(pkt.object_id));
         }
@@ -523,8 +534,11 @@ pub(crate) fn handle_action(world: &mut World, client_id: u32, body: &[u8]) {
             // `EffectPoint.onAction`/`onActionShift`: a symbol totem answers
             // every click, shift and GM included, with `ActionFailed` alone.
             helpers::send_action_failed(world, client_id);
-        } else if crate::game_loop::skills::trap::is_trap(world, pkt.object_id) {
-            // `TrapClick`: select it, nothing more.
+        } else if crate::game_loop::skills::trap::is_trap(world, pkt.object_id)
+            || crate::game_loop::npc::decoy::owner_of(world, pkt.object_id).is_some()
+        {
+            // `TrapClick` / `DecoyClick`: select it, nothing more, whatever
+            // the click (a decoy is a `Creature`, not an `Npc`).
             set_target(world, client_id, object_id, Some(pkt.object_id));
         } else if npc
             .template(world)
@@ -1200,9 +1214,8 @@ pub(crate) fn interact_with_npc(
     // `PetClick`/`SummonClick` on **someone else's** summon: a summon is no
     // `Npc` in Java, so it never talks. It is attacked when its owner may be
     // (`Summon.isAutoAttackable`); otherwise a pet beyond 150 is walked up
-    // to and a near one does nothing, and a servitor gets the
-    // `ActionFailed` that precedes Java's follow (the port has no follow
-    // intention).
+    // to and a near one does nothing, and a servitor gets an `ActionFailed`
+    // and is followed (`setIntention(FOLLOW, target)`).
     if let Some(owner) = crate::game_loop::servitor::owner_of(world, npc_object_id) {
         let is_pet = world
             .objects
@@ -1220,6 +1233,7 @@ pub(crate) fn interact_with_npc(
             }
         } else {
             helpers::send_action_failed(world, client_id);
+            crate::game_loop::combat::start_follow_intent(world, object_id, npc_object_id);
         }
         return;
     }
@@ -1267,10 +1281,10 @@ pub(crate) fn interact_with_npc(
         helpers::send_action_failed(world, client_id);
         return;
     }
-    // `TamedBeast.onAction`: the second click attacks when the beast is
-    // auto-attackable and within 100 in height, otherwise it is an
-    // `ActionFailed` — a tamed beast never talks.
-    if t.type_name == "TamedBeast" {
+    // `TamedBeast.onAction` / `SiegeFlag.onAction`: the second click attacks
+    // when the beast (the flag) is auto-attackable and within 100 in height,
+    // otherwise it is an `ActionFailed` — neither ever talks.
+    if matches!(t.type_name.as_str(), "TamedBeast" | "SiegeFlag") {
         let z_ok = matches!(
             (
                 maybe_position(world, object_id),
@@ -1410,6 +1424,7 @@ pub(crate) fn interact_with_npc(
                 n.z,
             ),
         );
+        crate::game_loop::npc::ai::animate_on_talk(world, npc_object_id);
     }
     // A player still moving inside the interaction distance goes ACTIVE, and
     // talking to a moving NPC stops the player: either way the walk ends.

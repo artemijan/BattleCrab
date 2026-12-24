@@ -320,11 +320,11 @@ impl Npc {
     // `Npc` instances and tweak synthetic templates after spawn, and the
     // template must stay their source of truth.
 
-    /// Runs the `AttackableAI` subtree: monster or town guard.
+    /// Runs the `AttackableAI` subtree: monster, town guard or `FriendlyMob`.
     pub fn attackable_ai(&self, world: &World) -> bool {
         if cfg!(test) {
             self.template(world)
-                .is_some_and(|t| t.is_monster() || t.is_guard())
+                .is_some_and(crate::data::npc_data::NpcTemplate::runs_attackable_ai)
         } else {
             self.attackable_ai
         }

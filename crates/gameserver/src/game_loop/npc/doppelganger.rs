@@ -30,9 +30,10 @@
 //!   a clone that followed its summoner away still hit the target from up to
 //!   a region off. The port swings only within the clone's attack range.
 //!
-//! Not modelled: the "has received damage" line to the summoner (Java sends
-//! it only from the three-argument `reduceCurrentHp`, the same gap as
-//! `Summon`'s), and the olympiad damage tally.
+//! The "has received damage" line to the summoner (the three-argument
+//! `reduceCurrentHp`) is `combat::damage_message::creature_received_damage`.
+//! The summoner's PvP flag is read live (`sync_pvp_flag`); the team is still
+//! copied once at spawn. Not modelled: the olympiad damage tally.
 
 use crate::game_loop::helpers;
 use crate::model::Player;
@@ -342,9 +343,9 @@ pub(crate) fn remove(world: &mut World, clone: i32) {
     super::despawn_npc_by_oid(world, clone);
 }
 
-/// `Player.doDie`'s loop (F46), and the summoner's teleport (F47).
-pub(crate) fn remove_all_of(world: &mut World, owner: i32) {
-    let clones: Vec<i32> = world
+/// The summoner's live clones (its `SummonedNpcs` that are doppelgangers).
+fn clones_of(world: &World, owner: i32) -> Vec<i32> {
+    world
         .objects
         .get_component::<SummonedNpcs>(&owner)
         .map(|l| {
@@ -353,8 +354,22 @@ pub(crate) fn remove_all_of(world: &mut World, owner: i32) {
                 .filter(|&oid| is_doppelganger(world, oid))
                 .collect()
         })
-        .unwrap_or_default();
-    for clone in clones {
-        remove(world, clone);
+        .unwrap_or_default()
+}
+
+/// `Player.doDie`'s loop (F46), and the summoner's teleport (F47).
+pub(crate) fn remove_all_of(world: &mut World, owner: i32) {
+    clones_of(world, owner)
+        .into_iter()
+        .for_each(|clone| remove(world, clone));
+}
+
+/// `Doppelganger.getPvpFlag()` reads the summoner's flag live: when the
+/// summoner's flag changes, its clones carry the new value from then on.
+pub(crate) fn sync_pvp_flag(world: &mut World, owner: i32, value: u8) {
+    for clone in clones_of(world, owner) {
+        if let Some(npc) = world.objects.get_component_mut::<super::Npc>(&clone) {
+            npc.pvp_flag = value;
+        }
     }
 }

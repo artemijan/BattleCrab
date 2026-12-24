@@ -208,7 +208,7 @@ fn check_action(ctx: &mut QuestCtx, world: i32, role: Role) {
     }
 }
 
-/// `healFriends`: several below 80% are healed by a fifth of their HP, the
+/// `healFriends`: several below 80% (and above 1%) are healed by a fifth of their HP, the
 /// skill itself being for show; one gets Radiant Heal; with none, the player
 /// is recharged below half MP.
 fn heal(ctx: &mut QuestCtx, world: i32) {
@@ -219,7 +219,12 @@ fn heal(ctx: &mut QuestCtx, world: i32) {
         .into_iter()
         .filter(|&o| npc_id_of(ctx.world, o).is_some_and(|id| HELPERS.contains(&id)))
         .chain(player)
-        .filter(|&o| !ctx.is_oid_dead(o) && ctx.hp_fraction_of(o) < 0.8)
+        // `(percent < 80) && (percent > 1)` on the whole-number
+        // `getCurrentHpPercent`: a friend at 1% or less is not healed.
+        .filter(|&o| {
+            let percent = (ctx.hp_fraction_of(o) * 100.0) as i32;
+            !ctx.is_oid_dead(o) && percent < 80 && percent > 1
+        })
         .collect();
     let cast = |ctx: &mut QuestCtx, key: &str, target: i32, line: i32| {
         let Some(skill) = ctx.instance_template_skill(world, key) else {

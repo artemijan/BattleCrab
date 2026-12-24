@@ -13,8 +13,13 @@ use crate::scheduler::ScheduledTask;
 use crate::world::World;
 use commons::util::rnd;
 
-/// `CreatureFollowNormalTask`'s period.
-const FOLLOW_PERIOD_TICKS: u64 = 10;
+/// The next point of `CreatureFollowNormalTask`'s one server-wide 1000 ms
+/// schedule after `tick`: every follower is re-aimed on the same grid, not a
+/// second after its own follow started.
+fn next_follow_tick(tick: u64) -> u64 {
+    let period = crate::scheduler::ms_to_ticks(crate::game_loop::combat::NORMAL_FOLLOW_PERIOD_MS);
+    (tick / period + 1) * period
+}
 
 /// `follow`'s "if the target is too far (maybe also teleported)" bound.
 const FOLLOW_ABANDON_DISTANCE: f64 = 3000.0;
@@ -36,7 +41,7 @@ pub(crate) fn start_follow(world: &mut World, npc_oid: i32, target_oid: i32) {
     }
     follow(world, npc_oid);
     world.scheduler.schedule(
-        world.tick + FOLLOW_PERIOD_TICKS,
+        next_follow_tick(world.tick),
         ScheduledTask::NpcFollow { npc_oid, seq },
     );
 }
@@ -46,7 +51,8 @@ pub(crate) fn stop_follow(world: &mut World, npc_oid: i32) {
     world.objects.remove_component::<NpcFollow>(&npc_oid);
 }
 
-/// `ScheduledTask::NpcFollow`: one pass, then the next one a second later.
+/// `ScheduledTask::NpcFollow`: one pass, then the next one at the task's next
+/// grid point.
 pub(crate) fn handle_npc_follow(world: &mut World, npc_oid: i32, seq: u64) {
     let live = world
         .objects
@@ -62,7 +68,7 @@ pub(crate) fn handle_npc_follow(world: &mut World, npc_oid: i32, seq: u64) {
         .is_some_and(|f| f.seq == seq)
     {
         world.scheduler.schedule(
-            world.tick + FOLLOW_PERIOD_TICKS,
+            next_follow_tick(world.tick),
             ScheduledTask::NpcFollow { npc_oid, seq },
         );
     }

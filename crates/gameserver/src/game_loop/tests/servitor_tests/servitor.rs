@@ -1647,8 +1647,12 @@ fn a_passive_summon_sidesteps_a_strangers_blow() {
     // A stranger's does. A turn of 0° (`Rnd.get(-90, 90)` → 0) heads along
     // `atan2(owner − me)`, so the point is 70 past the owner: (−70, 0). The
     // hit's real-target break rolls first (99: no break).
+    // The step waits for the avoid task's next 100 ms run.
     world.force_rolls([99, 90]);
     combat::npc_receive_damage(&mut world, servitor, FOE, 1.0, combat::DamageHit::default());
+    assert!(world.objects.get_component::<Movement>(&servitor).is_none());
+    world.tick += 1;
+    crate::game_loop::tasks::apply_due_tasks(&mut world);
     let m = world
         .objects
         .get_component::<Movement>(&servitor)
@@ -1687,6 +1691,8 @@ fn a_defending_or_distant_summon_does_not_sidestep() {
         .unwrap()
         .defending = true;
     combat::npc_receive_damage(&mut world, servitor, FOE, 1.0, combat::DamageHit::default());
+    world.tick += 1;
+    crate::game_loop::tasks::apply_due_tasks(&mut world);
     let moved_aside = world
         .objects
         .get_component::<Movement>(&servitor)

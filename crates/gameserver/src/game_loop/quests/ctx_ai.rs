@@ -352,6 +352,14 @@ impl QuestCtx<'_> {
         } else {
             self.world.objects.remove_component::<Immobilized>(&npc);
         }
+        // `Summon.setImmobilized`'s follow memory.
+        if self
+            .world
+            .objects
+            .has_component::<crate::model::components::summons::ServitorOf>(&npc)
+        {
+            crate::game_loop::servitor::set_immobilized_follow(self.world, npc, value);
+        }
     }
 
     /// `DecayTaskManager.cancel(npc)`: the corpse stays until a script

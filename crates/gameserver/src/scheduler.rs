@@ -651,6 +651,13 @@ pub enum ScheduledTask {
     BlockCheckerGirlLeaves {
         npc_oid: i32,
     },
+    /// The girl's `Spawn` (respawn delay 1 s) bringing a killed girl back at
+    /// her spot while her 9 s last.
+    BlockCheckerGirlRespawn {
+        x: i32,
+        y: i32,
+        leaves_tick: u64,
+    },
     /// `TrapTask`: a trap's 1 s lifetime/trigger check.
     TrapTick {
         npc_oid: i32,
@@ -867,6 +874,17 @@ pub enum ScheduledTask {
         player: i32,
         npc: i32,
         seq: u64,
+    },
+    /// `WalkingManager.startMoving`'s 10 s retry for an NPC that was busy
+    /// when its route should have started (`npc::walkers`).
+    WalkerStart {
+        npc_oid: i32,
+        route_idx: usize,
+    },
+    /// `SummonAI.run`, the 100 ms avoid task: the sidestep a blow asked for
+    /// (`summon_avoid_run`).
+    SummonAvoid {
+        summon_oid: i32,
     },
     /// One 1 s pass of `CreatureFollowTaskManager`'s normal follow for an
     /// NPC (`npc::ai::follow`); stale once `NpcFollow.seq` moved on.

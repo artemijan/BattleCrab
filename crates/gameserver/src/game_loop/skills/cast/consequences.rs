@@ -102,6 +102,28 @@ pub(super) fn apply_cast_consequences(
                 player_object_id,
                 target_oid,
             );
+            // "notify target AI about the attack" (`!hasEffectType(HATE)`),
+            // damage or not: `PlayerAI.onActionAttacked` sends the defending
+            // servitors after the caster; `SummonAI.onActionAttacked` has a
+            // defending summon call its owner's defenders, and a passive one
+            // sidestep.
+            if !skill.has_hate_effect() && target_oid != player_object_id {
+                if target_is_player {
+                    crate::game_loop::servitor::defend_owner(world, target_oid, player_object_id);
+                } else if world
+                    .objects
+                    .get_component::<crate::model::components::summons::ServitorOf>(&target_oid)
+                    .is_some_and(|l| l.defending)
+                {
+                    crate::game_loop::servitor::all_servitors_defend(
+                        world,
+                        target_oid,
+                        player_object_id,
+                    );
+                } else {
+                    crate::game_loop::servitor::avoid_attack(world, target_oid, player_object_id);
+                }
+            }
         } else if target_is_monster {
             // `callSkill`: a bad skill on an attackable *always* adds hate
             // (`addDamageHate(caster, 0, -effectPoint)`) and wakes its AI

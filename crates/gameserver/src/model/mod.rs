@@ -160,6 +160,15 @@ pub enum PlayerIntent {
     PickUp {
         item_object_id: i32,
     },
+    /// Java `Intention.FOLLOW` (`CreatureAI.onIntentionFollow` →
+    /// `startFollow(target)`): `CreatureFollowTaskManager`'s normal follow,
+    /// which every server-wide second walks back to a fresh `Rnd.get(50, 100)`
+    /// of the target and gives up past 3000. Set by `PlayerClick`'s and
+    /// `SummonClick`'s second click on a player or summon that may not be
+    /// attacked.
+    Follow {
+        target_object_id: i32,
+    },
 }
 
 /// One live cooldown (Java `TimeStamp`, trimmed): `SkillCoolTime` reports the

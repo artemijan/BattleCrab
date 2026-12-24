@@ -884,8 +884,8 @@ pub(crate) fn npc_receive_damage(
     if !hit.dot {
         pet_damage_notice(world, npc_oid, attacker_oid, reduce);
     }
-    // `SummonAI.avoidAttack`: a passive summon steps aside. Java moves it on
-    // the next 100 ms avoid-task run, which skips a summon this hit killed.
+    // `SummonAI.avoidAttack`: a passive summon steps aside on the next
+    // 100 ms avoid-task run, which skips a summon this hit killed.
     if !died
         && world
             .objects
@@ -1504,6 +1504,29 @@ pub(crate) fn player_receive_damage_ex(
     let duel_defeat = lethal
         && !can_cheat_death
         && crate::game_loop::combat::duel::duel_lethal_guard(world, player_oid, remaining);
+    // The duel defeat's `attacker.getAI().setIntention(ACTIVE)` and the
+    // attacker's `ActionFailed`.
+    if duel_defeat && attacker_oid != player_oid {
+        if world
+            .objects
+            .has_component::<crate::model::Player>(&attacker_oid)
+        {
+            // `onIntentionActive` stops the walk of an actor leaving
+            // another intention.
+            if world
+                .objects
+                .remove_component::<crate::model::components::combat::Intent>(&attacker_oid)
+                .is_some()
+            {
+                crate::game_loop::space::position::stop_movement(world, attacker_oid);
+            }
+            if let Some(cid) = helpers::client_for_player(world, attacker_oid) {
+                helpers::send_action_failed(world, cid);
+            }
+        } else if is_npc_oid(attacker_oid) {
+            npc::ai::set_active_intention(world, attacker_oid);
+        }
+    }
     let (cp_after, hp_after) = {
         let Some((mut vitals, pvitals)) = world
             .objects

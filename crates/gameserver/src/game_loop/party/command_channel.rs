@@ -1087,8 +1087,8 @@ use crate::model::components::commerce::RaidLootRights;
 /// `Attackable.reduceCurrentHp`'s loot-privilege block: the first command
 /// channel of `RaidLootRightsCCSize`+ members to strike a raid boss (never a
 /// minion) owns its drops; every later hit from the same channel refreshes
-/// the claim. Java polls a 10 s timer to expire it — the port expires lazily
-/// via [`loot_rights_cc`].
+/// the claim. Java polls a 10 s timer to expire it — the port works out the
+/// poll that would have expired it in [`loot_rights_cc`].
 pub(crate) fn on_raid_attacked_loot_rights(world: &mut World, npc_oid: i32, attacker_oid: i32) {
     // Boss only (`!isMinion()`), and only a real raid.
     if world
@@ -1131,6 +1131,7 @@ pub(crate) fn on_raid_attacked_loot_rights(world: &mut World, npc_oid: i32, atta
                 RaidLootRights {
                     cc_id,
                     last_attack_tick: now,
+                    claim_tick: now,
                 },
             );
             broadcast_to_cc(
@@ -1148,14 +1149,23 @@ pub(crate) fn on_raid_attacked_loot_rights(world: &mut World, npc_oid: i32, atta
     }
 }
 
+/// `CommandChannelTimer`'s period: the claim is looked at every 10 s.
+const LOOT_RIGHTS_POLL_MS: u64 = 10_000;
+
 /// The command channel currently holding looting rights on this NPC, if the
-/// claim hasn't expired (`RaidLootRightsInterval` since the last hit).
+/// claim hasn't expired. `CommandChannelTimer` runs 10 s after the claim and
+/// every 10 s after that, and drops the claim at the first run that finds more
+/// than `RaidLootRightsInterval` since the last hit — so a claim lasts from
+/// the interval up to the interval + 10 s past the last hit.
 pub(crate) fn loot_rights_cc(world: &World, npc_oid: i32) -> Option<u32> {
     let r = world.objects.get_component::<RaidLootRights>(&npc_oid)?;
-    let interval_ticks = world.cfg.character.raid_loot_rights_interval * 10;
-    (world.tick.saturating_sub(r.last_attack_tick) <= interval_ticks
-        && world.command_channels.contains_key(&r.cc_id))
-    .then_some(r.cc_id)
+    let interval =
+        crate::scheduler::ms_to_ticks(world.cfg.character.raid_loot_rights_interval * 1000);
+    let poll = crate::scheduler::ms_to_ticks(LOOT_RIGHTS_POLL_MS).max(1);
+    // The first poll `claim + poll * n` (n >= 1) past `last + interval`.
+    let n = (r.last_attack_tick + interval).saturating_sub(r.claim_tick) / poll + 1;
+    let expires = r.claim_tick + poll * n;
+    (world.tick < expires && world.command_channels.contains_key(&r.cc_id)).then_some(r.cc_id)
 }
 
 /// `Player.isInLooterParty(ownerId)` called on the picker: true when the
