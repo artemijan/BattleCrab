@@ -49,17 +49,62 @@ pub(crate) fn revalidate_zone(world: &mut World, object_id: i32, force: bool) {
         }
     }
 
-    let new_mask = apply_zone_config(
-        world,
-        object_id,
-        (pos.x, pos.y, pos.z),
-        world.data.zone_data.mask_at(pos.x, pos.y, pos.z),
-    );
+    // `ZoneRegion.revalidateZones` returns at once for a creature mid-teleport
+    // (after `Creature.revalidateZone` has stored the spot): the zones it is
+    // listed in stay as they were until `onTeleported` forces the check at the
+    // arrival.
+    if world
+        .objects
+        .get_component::<crate::model::Player>(&object_id)
+        .is_some_and(|p| p.teleporting)
+    {
+        if let Some(f) = world.objects.get_component_mut::<ZoneFlags>(&object_id) {
+            f.last_validate = (pos.x, pos.y, pos.z);
+        }
+        return;
+    }
+
+    let geo_mask = world.data.zone_data.mask_at(pos.x, pos.y, pos.z);
+    let new_mask = apply_zone_config(world, object_id, (pos.x, pos.y, pos.z), geo_mask);
 
     let old_mask = flags.mask;
     if let Some(f) = world.objects.get_component_mut::<ZoneFlags>(&object_id) {
         f.mask = new_mask;
         f.last_validate = (pos.x, pos.y, pos.z);
+    }
+
+    // `ArenaZone.onEnter/onExit` and `JailZone`'s `JAIL_IS_PVP` arm.
+    combat_zone_messages(
+        world,
+        object_id,
+        &flags,
+        (old_mask, new_mask),
+        geo_mask,
+        &pos,
+    );
+
+    // `MotherTreeZone.onEnter/onExit`: the zone's own messages.
+    let mother_tree = mother_tree_zone_of(world, object_id);
+    if mother_tree != flags.mother_tree {
+        if let Some(f) = world.objects.get_component_mut::<ZoneFlags>(&object_id) {
+            f.mother_tree = mother_tree;
+        }
+        let msg = |i: Option<usize>, enter: bool| {
+            i.and_then(|i| world.data.zone_data.zones[i].mother_tree)
+                .map_or(0, |m| {
+                    if enter {
+                        m.enter_msg_id
+                    } else {
+                        m.leave_msg_id
+                    }
+                })
+        };
+        let (left, entered) = (msg(flags.mother_tree, false), msg(mother_tree, true));
+        for id in [left, entered] {
+            if id != 0 {
+                send_sm_bare_to_player(world, object_id, id as i16);
+            }
+        }
     }
 
     // `SiegeZone.onEnter` → `startFameTask` for a registered participant. The
@@ -181,7 +226,8 @@ pub(crate) fn revalidate_zone(world: &mut World, object_id: i32, force: bool) {
 
     // Peace/NoRestart have no enter/exit side effects — membership itself is
     // the state their consumers check (`is_inside_peace_zone`; NO_RESTART has
-    // no reader in this Mobius version beyond the login-inside teleport).
+    // no reader in this Mobius version beyond the login-inside teleport,
+    // `on_player_login_inside`).
 
     // JailZone.onExit (G31): a jailed player who has wandered out of the prison
     // is teleported straight back. Geometry-queried (jail claims no mask bit).
@@ -282,15 +328,16 @@ fn revalidate_teleport_zones(world: &mut World, object_id: i32, pos: (i32, i32, 
 }
 
 /// `ZoneType.revalidateInZone` for the zones a script listens on: enter
-/// for each newly containing zone, exit for each one left. Geometry only —
-/// none of these zones sets a parameter, so `_checkAffected` stays off and
-/// Java ignores the instance too.
+/// for each newly containing zone, exit for each one left. A zone with a
+/// parameter (`default_enabled`, `instanceId`: three on this dist) lists only
+/// whom `isAffected` lets in.
 fn revalidate_script_zones(world: &mut World, object_id: i32, pos: (i32, i32, i32)) {
     let registry = world.quests.clone();
     let now: Vec<i32> = world
         .data
         .zone_data
         .zones_at(pos.0, pos.1, pos.2)
+        .filter(|z| is_affected(world, object_id, z))
         .map(|z| z.id)
         .filter(|&id| registry.has_zone_listener(id))
         .collect();
@@ -399,7 +446,7 @@ fn apply_zone_config(world: &World, object_id: i32, pos: (i32, i32, i32), mask: 
 /// `updatePvPStatus` on leaving a siege for GENERAL is the PvP flag
 /// [`refresh_siege_zone_flag`] already starts on the way out.
 fn update_danger_and_compass(world: &mut World, object_id: i32, mask: u8, pos: (i32, i32, i32)) {
-    let (altered, danger) = super::effect_zones::altered_and_danger_at(world, pos);
+    let (altered, danger) = super::effect_zones::altered_and_danger_at(world, object_id, pos);
     let Some(flags) = world
         .objects
         .get_component::<ZoneFlags>(&object_id)
@@ -464,7 +511,8 @@ pub(crate) fn refresh_siege_zone_flag(world: &mut World, object_id: i32) {
 /// updateZoneStatusForCharactersInside` on an inactive zone): they are told
 /// they left the combat zone but, unlike `onExit`, are not PvP-flagged.
 fn update_siege_zone_flag(world: &mut World, object_id: i32, walked_out: bool) {
-    let now_active_siege = pvp::active_siege_residence(world, object_id).is_some();
+    let residence = pvp::active_siege_residence(world, object_id);
+    let now_active_siege = residence.is_some();
     let was = world
         .objects
         .get_component::<ZoneFlags>(&object_id)
@@ -481,8 +529,15 @@ fn update_siege_zone_flag(world: &mut World, object_id: i32, walked_out: bool) {
         server_packets::sm_ids::YOU_HAVE_LEFT_A_COMBAT_ZONE
     };
     send_sm_bare_to_player(world, object_id, msg);
-    if now_active_siege {
-        dismount_for_siege(world, object_id);
+    if let Some(residence) = residence {
+        dismount_for_siege(world, object_id, residence);
+    } else if world
+        .objects
+        .get_component::<crate::model::Player>(&object_id)
+        .is_some_and(|p| p.mount_type == MOUNT_WYVERN)
+    {
+        // `onExit` / the zone going inactive: `exitedNoLanding()`.
+        crate::game_loop::admin::mounts::exited_no_landing(world, object_id);
     }
     // UserInfo — the in-siege crown bit (0x80) toggles with zone presence.
     crate::game_loop::character::player_info::broadcast_user_info(world, object_id);
@@ -496,23 +551,57 @@ fn update_siege_zone_flag(world: &mut World, object_id: i32, walked_out: bool) {
     }
 }
 
-/// `SiegeZone.onEnter`'s two mount legs, both gated on
-/// `AllowRideMountsDuringSiege` (**False** on this dist): a mounted player is
-/// **dismounted**, and one wearing a `RIDING_MODE` transformation (the
-/// horse/bike rides) is **untransformed**. Silent in Java — neither sends a
-/// message.
-///
-/// The wyvern leg above them is gated on `AllowRideWyvernDuringSiege`, True
-/// here, so it never fires.
-pub(crate) fn dismount_for_siege(world: &mut World, object_id: i32) {
+/// `MountType.WYVERN` / `MountType.STRIDER`.
+const MOUNT_WYVERN: u8 = 2;
+const MOUNT_STRIDER: u8 = 1;
+
+/// `SiegeZone.onEnter`'s mount rules, all skipped with
+/// `AllowRideMountsDuringSiege` (**False** on this dist). A GM is told the
+/// restriction is waived. A wyvern rider who is not the castle's lord (the
+/// owning clan's leader) is warned and dismounted 5 s later unless they leave
+/// (`enteredNoLanding(DISMOUNT_DELAY)`); any other mount is dropped at once,
+/// save the lord's strider; and a `RIDING_MODE` transformation (the horse and
+/// bike rides) ends. `residence` is the castle or fortress of the zone — a
+/// fortress or Gainak (0) has no castle, so nobody is its lord.
+pub(crate) fn dismount_for_siege(world: &mut World, object_id: i32, residence: i32) {
     if world.cfg.feature.allow_ride_mounts_during_siege {
         return;
     }
-    let (mounted, transform_id) = world
+    if crate::game_loop::helpers::is_gm(world, object_id) {
+        if let Some(cid) = crate::game_loop::helpers::client_for_player(world, object_id) {
+            crate::game_loop::helpers::send_message(
+                world,
+                cid,
+                "You have entered a siege zone. GM dismount restrictions are ignored.",
+            );
+        }
+        return;
+    }
+    let Some((mount_type, mounted, transform_id, clan_id, leader)) = world
         .objects
         .get_component::<crate::model::Player>(&object_id)
-        .map_or((false, 0), |p| (p.is_mounted(), p.transform_id));
-    if mounted {
+        .map(|p| {
+            (
+                p.mount_type,
+                p.is_mounted(),
+                p.transform_id,
+                p.clan_id,
+                p.clan_leader,
+            )
+        })
+    else {
+        return;
+    };
+    let castle_lord = residence > 0
+        && !crate::data::zone_data::is_fort(residence)
+        && leader
+        && clan_id != 0
+        && crate::game_loop::siege::owner_clan_id_opt(world, residence) == Some(clan_id);
+    if mount_type == MOUNT_WYVERN {
+        if !castle_lord {
+            crate::game_loop::admin::mounts::entered_no_landing(world, object_id);
+        }
+    } else if mounted && !(mount_type == MOUNT_STRIDER && castle_lord) {
         crate::game_loop::admin::mounts::dismount(world, object_id);
     }
     if transform_id != 0
@@ -652,4 +741,251 @@ pub(crate) fn in_zone(world: &World, object_id: i32, zone_kind: ZoneKind) -> boo
             .zones_at(p.x, p.y, p.z)
             .any(|z| z.kind == zone_kind)
     })
+}
+
+/// `ArenaZone.onEnter/onExit`: the combat-zone messages, sent only when the
+/// player was not (on entry) or is no longer (on exit) inside a PvP zone —
+/// Java's `isInsideZone(ZoneId.PVP)`, which a peace zone overlapping the arena
+/// turns off. And `JailZone`'s `JAIL_IS_PVP` arm, which sends them on every
+/// crossing of the prison wall.
+fn combat_zone_messages(
+    world: &mut World,
+    object_id: i32,
+    flags: &ZoneFlags,
+    (old_mask, new_mask): (u8, u8),
+    geo_mask: u8,
+    pos: &crate::model::components::space::Position,
+) {
+    let pvp = |m: u8| m & ZoneKind::Pvp.bit() != 0 && m & ZoneKind::Peace.bit() == 0;
+    let in_arena = geo_mask & ZoneKind::Pvp.bit() != 0;
+    let in_jail = world.data.zone_data.in_jail_zone(pos.x, pos.y, pos.z);
+    if let Some(f) = world.objects.get_component_mut::<ZoneFlags>(&object_id) {
+        f.in_arena = in_arena;
+        f.in_jail = in_jail;
+    }
+    let jail_pvp = world.cfg.general.jail_is_pvp;
+    let mut msgs = Vec::new();
+    if flags.in_arena && !in_arena && !pvp(new_mask) {
+        msgs.push(server_packets::sm_ids::YOU_HAVE_LEFT_A_COMBAT_ZONE);
+    }
+    if jail_pvp && flags.in_jail && !in_jail {
+        msgs.push(server_packets::sm_ids::YOU_HAVE_LEFT_A_COMBAT_ZONE);
+    }
+    if in_arena && !flags.in_arena && !pvp(old_mask) {
+        msgs.push(server_packets::sm_ids::YOU_HAVE_ENTERED_A_COMBAT_ZONE);
+    }
+    if jail_pvp && in_jail && !flags.in_jail {
+        msgs.push(server_packets::sm_ids::YOU_HAVE_ENTERED_A_COMBAT_ZONE);
+    }
+    for msg in msgs {
+        send_sm_bare_to_player(world, object_id, msg);
+    }
+}
+
+/// The `MotherTreeZone` (index into `ZoneData::zones`) whose list the player
+/// is on: the first one here that affects them (`affectedRace` keeps the
+/// Elven Village trees for elves).
+fn mother_tree_zone_of(world: &World, object_id: i32) -> Option<usize> {
+    let pos = maybe_position(world, object_id)?;
+    world
+        .data
+        .zone_data
+        .zone_indices_at(pos.x, pos.y, pos.z)
+        .find(|&i| {
+            let zone = &world.data.zone_data.zones[i];
+            zone.kind == ZoneKind::MotherTree && is_affected(world, object_id, zone)
+        })
+}
+
+/// Java `isInsideZone(ZoneId.MOTHER_TREE)` + `ZoneManager.getZone(player,
+/// MotherTreeZone.class)`: the regen bonuses of the mother tree the player is
+/// listed in.
+pub(crate) fn mother_tree_of(
+    world: &World,
+    object_id: i32,
+) -> Option<&crate::data::zone_data::MotherTreeParams> {
+    mother_tree_zone_of(world, object_id)
+        .and_then(|i| world.data.zone_data.zones[i].mother_tree.as_ref())
+}
+
+/// Java `ZoneType.isAffected` for a player: whether the zone puts them on its
+/// list at all. Only a zone with `_checkAffected` filters. Such a zone works
+/// in the open world unless it names an instance template, and inside an
+/// instance only when it names that instance's template; then it must be
+/// enabled, the level within its band, the class allowed (`targetClass`) and
+/// the race listed when it lists races.
+pub(crate) fn is_affected(
+    world: &World,
+    object_id: i32,
+    zone: &crate::data::zone_data::Zone,
+) -> bool {
+    let rules = &zone.rules;
+    if !rules.check_affected {
+        return true;
+    }
+    let instance = crate::game_loop::helpers::instance_of(world, object_id);
+    let template = world.instances.get(instance).map_or(0, |i| i.template_id);
+    if (instance != 0 || rules.instance_template_id > 0) && template != rules.instance_template_id {
+        return false;
+    }
+    if !zone_enabled(zone) {
+        return false;
+    }
+    let level = crate::game_loop::helpers::level_of(world, object_id).unwrap_or(0);
+    if level < rules.min_level || level > rules.max_level {
+        return false;
+    }
+    // `targetClass="Npc"`: a player is not that instance type.
+    if zone.effect.as_ref().is_some_and(|e| !e.casts_on_players) {
+        return false;
+    }
+    let race = crate::game_loop::helpers::player_race_or_human(world, object_id) as i32;
+    rules.races.is_empty() || rules.races.contains(&race)
+}
+
+/// `ZoneType.isEnabled()`: the live flag of the kinds that carry one, else
+/// the zone's `default_enabled`.
+fn zone_enabled(zone: &crate::data::zone_data::Zone) -> bool {
+    if let Some(e) = &zone.effect {
+        return e.enabled;
+    }
+    if let Some(d) = &zone.damage {
+        return d.enabled;
+    }
+    if let Some(s) = &zone.swamp {
+        return s.enabled;
+    }
+    !zone.rules.disabled
+}
+
+/// Java `isInsideZone(ZoneId.NO_SUMMON_FRIEND)`: a `NoSummonFriendZone` or a
+/// `ResidenceTeleportZone` here, or a siege zone whose siege is running
+/// (`SiegeZone.onEnter` sets the flag while active).
+pub(crate) fn in_no_summon_friend(world: &World, object_id: i32) -> bool {
+    maybe_position(world, object_id).is_some_and(|pos| {
+        world
+            .data
+            .zone_data
+            .in_no_summon_friend_zone(pos.x, pos.y, pos.z)
+    }) || pvp::active_siege_residence(world, object_id).is_some()
+}
+
+/// `ZoneType.onPlayerLoginInside` for the zones the player logs in to, from
+/// `Player.onPlayerEnter`. `NoRestartZone`: one who was away longer than the
+/// zone's `restartTime`, on a server up longer than its `restartAllowedTime`,
+/// wakes in town. `BalthusKnightZone`'s turn is the `BalthusStigMach`
+/// script's login hook.
+pub(crate) fn on_player_login_inside(world: &mut World, object_id: i32, last_access_ms: i64) {
+    let Some(pos) = maybe_position(world, object_id) else {
+        return;
+    };
+    let now = world.now_millis();
+    // `GameServer.getStartTime()`: the loop ticks from boot.
+    let uptime = (world.tick * 100) as i64;
+    let send_home = world
+        .data
+        .zone_data
+        .zones_at(pos.x, pos.y, pos.z)
+        .filter(|z| z.kind == ZoneKind::NoRestart && !z.rules.disabled)
+        .any(|z| {
+            now - last_access_ms > z.rules.restart_time_ms
+                && uptime > z.rules.restart_allowed_time_ms
+        });
+    if send_home {
+        let pick = town_pick(world);
+        crate::game_loop::death::teleport_to_town(world, object_id, pick);
+    }
+}
+
+/// The respawn point a `teleToLocation(TeleportWhereType.TOWN)` takes:
+/// random with `RandomRespawnInTownEnabled`, else the first.
+fn town_pick(world: &World) -> usize {
+    if world.cfg.character.random_respawn_in_town {
+        world.roll(i32::MAX) as usize
+    } else {
+        0
+    }
+}
+
+/// `ZoneType.onPlayerLogoutInside` from `Player.deleteMe`. `SiegeZone`: one
+/// who logs out on a running siege's battlefield and is not of the clan that
+/// holds it is stored in town. Java compares the player's clan id with the
+/// *castle* id, which never match, and has no active check, so everyone in
+/// any siege zone at any time would be sent off (J, fixed: the owner's clan
+/// stays, and only while the siege runs). Java's teleport also comes after
+/// `storeMe`, so it never reached the database (J, fixed: the position is
+/// moved before the save).
+pub(crate) fn on_player_logout_inside(world: &mut World, object_id: i32) {
+    let Some(residence) = pvp::active_siege_residence(world, object_id) else {
+        return;
+    };
+    let clan_id = crate::game_loop::clans::clan_of_or_zero(world, object_id);
+    let owner = if crate::data::zone_data::is_fort(residence) {
+        world.forts.get(&residence).map_or(0, |f| f.owner_id)
+    } else {
+        crate::game_loop::siege::owner_clan_id_opt(world, residence).unwrap_or(0)
+    };
+    if clan_id != 0 && clan_id == owner {
+        return;
+    }
+    let pick = town_pick(world);
+    if let Some((x, y, z)) =
+        crate::game_loop::combat::death::restart::town_location(world, object_id, pick)
+        && let Some(pos) = world
+            .objects
+            .get_component_mut::<crate::model::components::space::Position>(&object_id)
+    {
+        pos.x = x;
+        pos.y = y;
+        pos.z = z;
+    }
+}
+
+/// `ResidenceZone.banishForeigners(owningClanId)` for a castle's `CastleZone`
+/// or a fortress' `FortZone`: everyone on the grounds who is not of the
+/// owning clan (everyone, when nobody owns it) goes to the zone's banish
+/// points (`getBanishSpawnLoc()`, which answers with the owner-restart points
+/// when the zone lists none), scattered (`teleToLocation(loc, true)`).
+///
+/// The castle used to ask the `ResidenceTeleportZone` instead — the small
+/// owner-restart patch — and drop the banished on its own points, inside the
+/// castle.
+pub(crate) fn banish_foreigners(world: &mut World, residence_id: i32, owner_clan: i32) {
+    let Some(points) = world
+        .data
+        .residence_restart_points
+        .get(&residence_id)
+        .map(|p| {
+            if p.banish.is_empty() {
+                p.spawn.clone()
+            } else {
+                p.banish.clone()
+            }
+        })
+        .filter(|p| !p.is_empty())
+    else {
+        return;
+    };
+    let fort = crate::data::zone_data::is_fort(residence_id);
+    let foreigners: Vec<i32> = world
+        .in_game_player_oids()
+        .filter(|&oid| {
+            let clan_id = crate::game_loop::clans::clan_of_or_zero(world, oid);
+            !(owner_clan != 0 && clan_id == owner_clan)
+                && maybe_position(world, oid).is_some_and(|p| {
+                    let zones = &world.data.zone_data;
+                    let at = if fort {
+                        zones.fort_zone_at(p.x, p.y, p.z)
+                    } else {
+                        zones.castle_zone_at(p.x, p.y, p.z)
+                    };
+                    at == Some(residence_id)
+                })
+        })
+        .collect();
+    for oid in foreigners {
+        let pick = town_pick(world) % points.len();
+        let (x, y, z) = points[pick];
+        crate::game_loop::death::teleport_player_scattered(world, oid, x, y, z);
+    }
 }

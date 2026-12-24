@@ -200,7 +200,8 @@ impl Territory {
                 }
                 inside
             }
-            ZoneForm::Cuboid { x1, x2, y1, y2 } => px >= *x1 && px <= *x2 && py >= *y1 && py <= *y2,
+            // `java.awt.Rectangle.contains`: the far edges are outside.
+            ZoneForm::Cuboid { x1, x2, y1, y2 } => px >= *x1 && px < *x2 && py >= *y1 && py < *y2,
             ZoneForm::Cylinder { x, y, rad } => {
                 let (dx, dy) = ((px - x) as i64, (py - y) as i64);
                 dx * dx + dy * dy <= (*rad as i64) * (*rad as i64)

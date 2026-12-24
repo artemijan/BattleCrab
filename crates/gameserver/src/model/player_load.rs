@@ -461,6 +461,7 @@ impl Player {
             lost_exp_on_death: c.lost_exp_on_death,
             online_time: c.online_time,
             online_begin_ms: commons::util::now_millis(),
+            last_access: c.last_access,
             revive_request: None,
             summon_request: None,
             pending_pet_collar: None,

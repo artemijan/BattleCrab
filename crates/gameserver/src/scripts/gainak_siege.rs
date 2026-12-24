@@ -114,7 +114,7 @@ pub(crate) fn on_player_death(world: &mut World, killer: i32, victim: i32) {
 /// rules.
 fn enter_battlefield(world: &mut World, player: i32) {
     send_sm_bare_to_player(world, player, sm_ids::YOU_HAVE_ENTERED_A_COMBAT_ZONE);
-    dismount_for_siege(world, player);
+    dismount_for_siege(world, player, 0);
 }
 
 fn spawn_assassin(ctx: &mut QuestCtx, loc: (i32, i32, i32, i32)) {

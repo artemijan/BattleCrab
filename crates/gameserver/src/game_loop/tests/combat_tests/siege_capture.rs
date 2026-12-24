@@ -434,6 +434,7 @@ fn tax_zone_npc_wears_owner_crest_when_display_is_on() {
         mother_tree: None,
         sayune_map_id: -1,
         sayune_shut: false,
+        rules: Default::default(),
         teleport: None,
     };
     world.data.zone_data.insert(tax_zone(3));

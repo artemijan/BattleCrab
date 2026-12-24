@@ -963,6 +963,7 @@ fn fs_world() -> (World, db::CmdRx, UnboundedReceiver<LoginLinkCommand>) {
         mother_tree: None,
         sayune_map_id: -1,
         sayune_shut: false,
+        rules: Default::default(),
         teleport: None,
     });
     for id in [

@@ -669,6 +669,7 @@ fn register_hq_zones(world: &mut World) {
             mother_tree: None,
             sayune_map_id: -1,
             sayune_shut: false,
+            rules: Default::default(),
             teleport: None,
         });
     }

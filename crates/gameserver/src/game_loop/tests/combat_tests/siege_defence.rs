@@ -837,6 +837,7 @@ fn a_bought_trap_arms_with_its_flame_tower() {
             mother_tree: None,
             sayune_map_id: -1,
             sayune_shut: false,
+            rules: Default::default(),
             teleport: None,
         });
     }

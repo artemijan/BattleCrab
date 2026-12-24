@@ -115,14 +115,70 @@ pub(crate) fn refresh_active_regions(world: &mut World) -> HashSet<(i32, i32)> {
         }
     }
     // Expire, so the map tracks the live set rather than every cell ever
-    // visited.
+    // visited. A cell that was awake and expires is `setActive(false)`.
+    let gone_dark: Vec<(i32, i32)> = world
+        .region_activation
+        .iter()
+        .filter(|(_, a)| a.active_until < now && a.activate_at <= a.active_until)
+        .map(|(k, _)| *k)
+        .collect();
     world.region_activation.retain(|_, a| a.active_until >= now);
+    for cell in gone_dark {
+        switch_ai_off(world, cell);
+    }
     world
         .region_activation
         .iter()
         .filter(|(_, a)| now >= a.activate_at)
         .map(|(k, _)| *k)
         .collect()
+}
+
+/// `WorldRegion.switchAI(false)` for a region going dark: every attackable in
+/// it drops its target, stops, loses its effects and its aggro list, is put
+/// back on its spawn when it drifted past `MaxDriftRange`, and goes idle with
+/// its attack aborted. Without it a mob left behind kept its hate, its
+/// debuffs and its spot until a player came back.
+fn switch_ai_off(world: &mut World, cell: (i32, i32)) {
+    let npcs: Vec<i32> = world.npc_regions.get(&cell).cloned().unwrap_or_default();
+    let drift = f64::from(world.cfg.npc.max_drift_range);
+    for npc_oid in npcs {
+        let Some((spawn, attackable)) = world
+            .objects
+            .get_component::<crate::model::npc::Npc>(&npc_oid)
+            .map(|n| (n.spawn_loc, n.attackable_ai(world)))
+        else {
+            continue;
+        };
+        if !attackable
+            || world
+                .objects
+                .get_component::<Vitals>(&npc_oid)
+                .is_none_or(|v| v.dead)
+        {
+            continue;
+        }
+        if let Some(ai) = world.objects.get_component_mut::<NpcAi>(&npc_oid) {
+            ai.target = 0;
+            ai.intention = NpcIntention::Active;
+        }
+        world.objects.remove_component::<Movement>(&npc_oid);
+        crate::game_loop::skills::effects::expire_active_buffs(world, npc_oid);
+        hate::clear_aggro(world, npc_oid);
+        if let Some(pos) = crate::game_loop::space::position::maybe_position(world, npc_oid)
+            && f64::from(pos.x - spawn.0).hypot(f64::from(pos.y - spawn.1)) > drift
+        {
+            crate::game_loop::npc::relocate_npc(
+                world,
+                npc_oid,
+                spawn.0,
+                spawn.1,
+                spawn.2,
+                pos.heading,
+            );
+        }
+        crate::game_loop::combat::abort_attack(world, npc_oid);
+    }
 }
 
 /// One AI pass over every living monster in an active region — Java gates

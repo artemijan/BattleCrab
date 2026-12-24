@@ -77,7 +77,7 @@ pub enum ZoneKind {
     /// headquarters. `BuildCampSkillCondition` refuses the cast anywhere else,
     /// so without these a base camp could go up in the middle of the courtyard.
     /// Its `<stat name="castleId">` is held in [`Zone::castle_id`]; queried by
-    /// geometry (`hq_residence_at`), so it claims no membership bit.
+    /// geometry (`in_hq_zone`), so it claims no membership bit.
     Hq,
     /// Java `TaxZone` (`tax.xml`): the territory whose merchant trade feeds a
     /// castle's treasury. Its `<stat name="domainId">` is the castle id, held in
@@ -178,7 +178,7 @@ impl ZoneKind {
             ZoneKind::Jail => 0,
             // Queried by geometry (`residence_teleport_zone`), no bit (mask full).
             ZoneKind::ResidenceTeleport => 0,
-            // Queried by geometry (`hq_residence_at`), no membership bit (mask full).
+            // Queried by geometry (`in_hq_zone`), no membership bit (mask full).
             ZoneKind::Hq => 0,
             // Queried by geometry (`tax_castle_at`), no bit (mask full).
             ZoneKind::Tax => 0,
@@ -227,6 +227,38 @@ pub struct Zone {
     pub sayune_shut: bool,
     /// `TeleportZone` parameters; `None` for every other kind.
     pub teleport: Option<TeleportZoneParams>,
+    /// The base `ZoneType` parameters (`isAffected`) and the few per-kind
+    /// flags that have no params struct of their own.
+    pub rules: ZoneRules,
+}
+
+/// Java `ZoneType`'s own parameters, which gate `revalidateInZone` through
+/// `isAffected`, plus the per-kind flags that need no struct of their own.
+///
+/// `check_affected` is Java's `_checkAffected`: set by any `<stat>` that
+/// reaches `ZoneType.setParameter` (a kind's own parameters do not), and by
+/// the `EffectZone`/`DamageZone` constructors' `setTargetType(Playable)`. Only
+/// a zone that has it filters who it affects — and one that does affects no
+/// creature in an instance unless its `instanceId` names that instance's
+/// template.
+#[derive(Debug, Clone, Default, serde::Serialize, serde::Deserialize)]
+pub struct ZoneRules {
+    pub check_affected: bool,
+    /// `instanceId` as `ZoneType` reads it (0: the open world).
+    pub instance_template_id: i32,
+    /// `affectedRace` (Java `Race` ordinals); empty for any race.
+    pub races: Vec<i32>,
+    /// `affectedLvlMin` / `affectedLvlMax` (Java defaults 0 and 255).
+    pub min_level: i32,
+    pub max_level: i32,
+    /// `default_enabled = false` on a kind with no params struct of its own
+    /// (`NoRestartZone`, `ScriptZone`).
+    pub disabled: bool,
+    /// `PeaceZone`'s `allowStore = false`: the zone also hands out NO_STORE.
+    pub no_store: bool,
+    /// `NoRestartZone`'s `restartTime` and `restartAllowedTime`, in ms.
+    pub restart_time_ms: i64,
+    pub restart_allowed_time_ms: i64,
 }
 
 /// Java `TeleportZone`'s `<stat>`s.
@@ -241,10 +273,10 @@ pub struct TeleportZoneParams {
 /// Java `MotherTreeZone`'s four `<stat>`s. The regen pair is what the HP/MP
 /// finalizers add; the message pair fires on the zone boundary.
 ///
-/// `affectedRace` also appears on the Elven Village zones and is **not** parsed
-/// here — Java's `MotherTreeZone.setParameter` does not handle it either, so it
-/// falls through to the base `ZoneType` bag that no consumer reads. An elf and
-/// a dwarf standing in the nursery get the same bonus in Java, and do here.
+/// `affectedRace` on the Elven Village zones is not one of them: it falls
+/// through to `ZoneType.setParameter` ([`ZoneRules::races`]), and `isAffected`
+/// then lists elves only — a dwarf in the nursery gets neither the messages nor
+/// the bonus.
 #[derive(Debug, Clone, Copy, Default, serde::Serialize, serde::Deserialize)]
 pub struct MotherTreeParams {
     pub hp_regen_bonus: i32,
@@ -397,6 +429,9 @@ impl ZoneData {
             // one (`territory_war_hq.xml`) has no war to serve.
             ("castle_hq.xml", ZoneKind::Hq),
             ("fortress_hq.xml", ZoneKind::Hq),
+            // Java loads every file, so `territory_war_hq.xml`'s 19 `HqZone`s
+            // hand out `ZoneId.HQ` too (their `territoryId` is swallowed).
+            ("territory_war_hq.xml", ZoneKind::Hq),
             // `castle_hall.xml` is uniformly `CastleZone` (9 of them, one per
             // castle) — `ZoneId.CASTLE`, which `Creature.moveToLocation` reads
             // as the exception to its water branch. Its `<spawn>` list is the
@@ -680,24 +715,26 @@ impl ZoneData {
             .map(|zn| zn.castle_id)
     }
 
-    /// Java `ZoneManager.getZone(player, MotherTreeZone.class)` — the mother
-    /// tree covering this point, with its regen bonuses.
-    pub fn mother_tree_at(&self, x: i32, y: i32, z: i32) -> Option<&MotherTreeParams> {
-        self.zones_at(x, y, z)
-            .find(|zn| zn.kind == ZoneKind::MotherTree)
-            .and_then(|zn| zn.mother_tree.as_ref())
-    }
-
-    /// Java `isInsideZone(ZoneId.NO_STORE)`.
+    /// Java `isInsideZone(ZoneId.NO_STORE)` from the zones that always set it:
+    /// a `NoStoreZone`, or a `PeaceZone` with `allowStore = false` (the six
+    /// Seven Signs peace zones).
     pub fn in_no_store_zone(&self, x: i32, y: i32, z: i32) -> bool {
-        self.zones_at(x, y, z)
-            .any(|zn| zn.kind == ZoneKind::NoStore)
+        self.zones_at(x, y, z).any(|zn| {
+            zn.kind == ZoneKind::NoStore || (zn.kind == ZoneKind::Peace && zn.rules.no_store)
+        })
     }
 
-    /// Java `isInsideZone(ZoneId.NO_SUMMON_FRIEND)`.
+    /// Java `isInsideZone(ZoneId.NO_SUMMON_FRIEND)` from the zones that always
+    /// set it: a `NoSummonFriendZone` and a `ResidenceTeleportZone` (its
+    /// "FIXME: Custom ?" flag). An active `SiegeZone` adds it too, which needs
+    /// the siege state (`zones::in_no_summon_friend`).
     pub fn in_no_summon_friend_zone(&self, x: i32, y: i32, z: i32) -> bool {
-        self.zones_at(x, y, z)
-            .any(|zn| zn.kind == ZoneKind::NoSummonFriend)
+        self.zones_at(x, y, z).any(|zn| {
+            matches!(
+                zn.kind,
+                ZoneKind::NoSummonFriend | ZoneKind::ResidenceTeleport
+            )
+        })
     }
 
     /// Java `ZoneManager.getZone(creature, SayuneZone.class)` — the index
@@ -713,13 +750,11 @@ impl ZoneData {
             .any(|zn| zn.kind == ZoneKind::Landing)
     }
 
-    /// Java `isInsideZone(ZoneId.HQ)` — the castle or fortress whose
-    /// headquarters area covers this point, if any
-    /// (`BuildCampSkillCondition`'s last gate).
-    pub fn hq_residence_at(&self, x: i32, y: i32, z: i32) -> Option<i32> {
-        self.zones_at(x, y, z)
-            .find(|zn| zn.kind == ZoneKind::Hq)
-            .map(|zn| zn.castle_id)
+    /// Java `isInsideZone(ZoneId.HQ)` — any headquarters area covers this
+    /// point (`BuildCampSkillCondition`'s last gate). Java never asks which
+    /// residence the area belongs to.
+    pub fn in_hq_zone(&self, x: i32, y: i32, z: i32) -> bool {
+        self.zones_at(x, y, z).any(|zn| zn.kind == ZoneKind::Hq)
     }
 
     /// Java `isInsideZone(ZoneId.NO_BOOKMARK)` — a `ConditionZone` declaring
@@ -786,6 +821,46 @@ fn kind_from_type(ty: &str) -> Option<ZoneKind> {
     })
 }
 
+/// Whether the kind's own `setParameter` takes the `<stat>` — one it does not
+/// falls through to `ZoneType.setParameter`, which sets `_checkAffected`.
+fn kind_handles_stat(kind: ZoneKind, name: &str) -> bool {
+    let ci = |names: &[&str]| names.iter().any(|n| n.eq_ignore_ascii_case(name));
+    match kind {
+        ZoneKind::NoRestart => ci(&["restartAllowedTime", "restartTime", "instanceId"]),
+        ZoneKind::Siege => matches!(name, "castleId" | "fortId"),
+        ZoneKind::Castle => name == "castleId",
+        ZoneKind::Fort => name == "fortId",
+        ZoneKind::ClanHall => name == "clanHallId",
+        ZoneKind::Hq => matches!(name, "castleId" | "fortId" | "clanHallId" | "territoryId"),
+        ZoneKind::Effect => matches!(
+            name,
+            "chance"
+                | "initialDelay"
+                | "reuse"
+                | "bypassSkillConditions"
+                | "maxDynamicSkillCount"
+                | "showDangerIcon"
+                | "skillIdLvl"
+                | "removeEffectsOnExit"
+        ),
+        ZoneKind::Damage => {
+            matches!(name, "dmgHPSec" | "dmgMPSec" | "castleId") || ci(&["initialDelay", "reuse"])
+        }
+        ZoneKind::Swamp => matches!(name, "move_bonus" | "castleId" | "eventId"),
+        ZoneKind::Tax => ci(&["domainId"]),
+        ZoneKind::Condition => ci(&["NoBookmark", "NoItemDrop"]),
+        ZoneKind::MotherTree => matches!(
+            name,
+            "enterMsgId" | "leaveMsgId" | "MpRegenBonus" | "HpRegenBonus"
+        ),
+        ZoneKind::Sayune => name == "mapId",
+        ZoneKind::Teleport => matches!(name, "oustX" | "oustY" | "oustZ"),
+        ZoneKind::ResidenceTeleport => name == "residenceId",
+        ZoneKind::NoLanding => name == "dismountDelay",
+        _ => false,
+    }
+}
+
 /// `skillIdLvl="4150-7;4148-1;"` → `[(4150, 7), (4148, 1)]`.
 fn parse_skill_id_lvl(raw: &str) -> Vec<(i32, i32)> {
     raw.split(';')
@@ -841,6 +916,7 @@ fn parse_file(
         sayune_map_id: i32,
         oust: (i32, i32, i32),
         template_id: i32,
+        rules: ZoneRules,
     }
     let mut cur: Option<Pending> = None;
 
@@ -922,6 +998,7 @@ fn parse_file(
                             to: p.oust,
                             template_id: p.template_id,
                         }),
+                        rules: p.rules,
                     });
                 }
                 continue;
@@ -975,7 +1052,18 @@ fn parse_file(
                     sayune_map_id: -1,
                     oust: (-1, -1, -1),
                     template_id: 0,
+                    rules: ZoneRules {
+                        max_level: 255,
+                        ..ZoneRules::default()
+                    },
                 });
+                // `EffectZone` and `DamageZone` call `setTargetType(Playable)`
+                // in their constructors, which sets `_checkAffected`.
+                if let Some(p) = cur.as_mut()
+                    && matches!(p.kind, ZoneKind::Effect | ZoneKind::Damage)
+                {
+                    p.rules.check_affected = true;
+                }
                 // A zone whose `type=` names a kind we don't port yet is
                 // skipped outright rather than mis-filed under the fallback.
                 if let Some(ty) = attr_str(&e, "type")
@@ -1010,6 +1098,20 @@ fn parse_file(
                     continue;
                 };
                 let val = attr_str(&e, "val").unwrap_or_default();
+                if !kind_handles_stat(p.kind, &name) {
+                    // `ZoneType.setParameter`: `_checkAffected = true`, then
+                    // the base parameters.
+                    p.rules.check_affected = true;
+                    match name.as_str() {
+                        "affectedRace" => p.rules.races.extend(val.parse::<i32>().ok()),
+                        "affectedLvlMin" => p.rules.min_level = val.parse().unwrap_or(0),
+                        "affectedLvlMax" => p.rules.max_level = val.parse().unwrap_or(255),
+                        "allowStore" => p.rules.no_store = !val.eq_ignore_ascii_case("true"),
+                        "instanceId" => p.rules.instance_template_id = val.parse().unwrap_or(0),
+                        "default_enabled" => p.rules.disabled = !val.eq_ignore_ascii_case("true"),
+                        _ => {}
+                    }
+                }
                 match name.as_str() {
                     "castleId" | "fortId" => p.castle_id = val.parse().unwrap_or(0),
                     // `ResidenceTeleportZone` names its castle `residenceId`.
@@ -1031,8 +1133,20 @@ fn parse_file(
                     "removeEffectsOnExit" => p.remove_effects_on_exit = val == "true",
                     // `Boolean.parseBoolean`: anything but "true" is false.
                     "showDangerIcon" => p.show_danger_icon = val.eq_ignore_ascii_case("true"),
-                    "damageHPPerSec" => p.dmg_hp = val.parse().unwrap_or(p.dmg_hp),
-                    "damageMPPerSec" => p.dmg_mp = val.parse().unwrap_or(p.dmg_mp),
+                    // `DamageZone.setParameter` reads `dmgHPSec`/`dmgMPSec`.
+                    "dmgHPSec" if p.kind == ZoneKind::Damage => {
+                        p.dmg_hp = val.parse().unwrap_or(p.dmg_hp);
+                    }
+                    "dmgMPSec" if p.kind == ZoneKind::Damage => {
+                        p.dmg_mp = val.parse().unwrap_or(p.dmg_mp);
+                    }
+                    // `NoRestartZone`: seconds in the file, ms in the zone.
+                    "restartTime" if p.kind == ZoneKind::NoRestart => {
+                        p.rules.restart_time_ms = val.parse::<i64>().unwrap_or(0) * 1000;
+                    }
+                    "restartAllowedTime" if p.kind == ZoneKind::NoRestart => {
+                        p.rules.restart_allowed_time_ms = val.parse::<i64>().unwrap_or(0) * 1000;
+                    }
                     "HpRegenBonus" => p.hp_regen_bonus = val.parse().unwrap_or(0),
                     "MpRegenBonus" => p.mp_regen_bonus = val.parse().unwrap_or(0),
                     "enterMsgId" => p.enter_msg_id = val.parse().unwrap_or(0),
@@ -1112,7 +1226,8 @@ mod tests {
         // 2723 → 2762: `custom_no_store.xml`'s 18 go (its `<list
         // enabled="false">`); `krateis_cube.xml`'s 9, `ctf_event_zone.xml`'s
         // 2 and `ssq.xml`'s 46 come in.
-        assert_eq!(data.zones.len(), 2762);
+        // 2762 → 2781: `territory_war_hq.xml`'s 19 `HqZone`s.
+        assert_eq!(data.zones.len(), 2781);
         assert_eq!(
             data.zones
                 .iter()
@@ -1248,6 +1363,7 @@ mod tests {
             mother_tree: None,
             sayune_map_id: -1,
             sayune_shut: false,
+            rules: Default::default(),
             teleport: None,
         });
         assert_eq!(data.mask_at(500, 500, 0), ZoneKind::Peace.bit());
@@ -1385,14 +1501,13 @@ mod hq_zone_tests {
             .filter(|z| z.kind == ZoneKind::Hq)
             .collect();
         let of_forts = hq.iter().filter(|z| is_fort(z.castle_id)).count();
-        assert_eq!((hq.len(), of_forts), (40, 21));
-        assert!(
-            hq.iter().all(|z| z.castle_id > 0),
-            "each names the castle or fortress it belongs to"
-        );
+        // 19 castle, 21 fortress and 19 territory-war patches; the last
+        // name a `territoryId` Java swallows, so they belong to no residence.
+        assert_eq!((hq.len(), of_forts), (59, 21));
+        assert_eq!(hq.iter().filter(|z| z.castle_id == 0).count(), 19);
         // Gludio (1) owns the first two patches; one of its nodes is inside.
-        assert_eq!(data.hq_residence_at(-18000, 115000, 0), Some(1));
+        assert!(data.in_hq_zone(-18000, 115000, 0));
         // A point far outside every patch is in none.
-        assert_eq!(data.hq_residence_at(0, 0, 0), None);
+        assert!(!data.in_hq_zone(0, 0, 0));
     }
 }

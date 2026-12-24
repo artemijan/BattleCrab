@@ -308,15 +308,16 @@ pub(crate) fn check_summon_target_status(
             text(),
         ));
     }
-    // `ZoneId.NO_SUMMON_FRIEND` and `ZoneId.JAIL`. Neither zone kind exists in
-    // the port's zone data, so the jail *state* stands in for the jail zone —
-    // the same substitution `conditions::call_pc` already makes for the
-    // caster-side gate. `NO_SUMMON_FRIEND` has no stand-in and is unreachable.
-    if world
+    // `ZoneId.NO_SUMMON_FRIEND` and `ZoneId.JAIL` where the target stands,
+    // plus the jail *state*, as the caster-side gate (`conditions::call_pc`)
+    // also reads it.
+    let jailed = world
         .objects
         .get_component::<crate::model::Player>(&member)
-        .is_some_and(|p| p.jailed)
-    {
+        .is_some_and(|p| p.jailed);
+    let in_jail = crate::game_loop::space::position::maybe_position(world, member)
+        .is_some_and(|pos| world.data.zone_data.in_jail_zone(pos.x, pos.y, pos.z));
+    if jailed || in_jail || crate::game_loop::space::zones::in_no_summon_friend(world, member) {
         return Some((
             sm_ids::C1_IS_IN_AN_AREA_WHICH_BLOCKS_SUMMONING_OR_TELEPORTING,
             text(),

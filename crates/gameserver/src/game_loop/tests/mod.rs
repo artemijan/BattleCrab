@@ -314,6 +314,7 @@ mod round14_clan_admin_tests;
 mod round14_npc_dialogs_messages_tests;
 mod round14_pets_clans_daily_tests;
 mod round14_summons_pets_tests;
+mod round14_zones_world_tests;
 mod round7_area_scripts_tests;
 mod rune_tests;
 mod sailren_tests;
@@ -2992,6 +2993,7 @@ fn insert_zone(
         mother_tree: None,
         sayune_map_id: -1,
         sayune_shut: false,
+        rules: Default::default(),
         teleport: None,
     });
 }
@@ -3169,6 +3171,7 @@ fn insert_siege_zone(world: &mut World, castle_id: i32, x1: i32, x2: i32, y1: i3
         mother_tree: None,
         sayune_map_id: -1,
         sayune_shut: false,
+        rules: Default::default(),
         teleport: None,
     });
 }
@@ -3194,6 +3197,7 @@ fn insert_hq_zone(world: &mut World, castle_id: i32, x1: i32, x2: i32, y1: i32, 
         mother_tree: None,
         sayune_map_id: -1,
         sayune_shut: false,
+        rules: Default::default(),
         teleport: None,
     });
 }

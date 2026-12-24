@@ -992,6 +992,7 @@ fn insert_tax_zone_for(world: &mut World, castle_id: i32) {
         mother_tree: None,
         sayune_map_id: -1,
         sayune_shut: false,
+        rules: Default::default(),
         teleport: None,
     });
 }

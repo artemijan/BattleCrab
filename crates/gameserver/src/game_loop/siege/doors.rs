@@ -356,14 +356,24 @@ pub(crate) fn oust_all_players(world: &mut World, castle_id: i32) {
         .collect();
 
     for oid in inside {
-        // `ZoneRespawn.getSpawnLoc()` picks a random point per player.
+        // `ZoneRespawn.getSpawnLoc()`: a random point per player with
+        // `RandomRespawnInTownEnabled`, else the first; then
+        // `teleToLocation(loc, 200)` scatters the arrival.
         let spawns: Vec<(i32, i32, i32)> = world
             .data
             .zone_data
             .residence_teleport_spawns(castle_id)
             .to_vec();
-        let idx = world.roll(spawns.len() as i32) as usize;
-        let (x, y, z) = spawns[idx];
-        crate::game_loop::death::teleport_player(world, oid, x, y, z);
+        let idx = if world.cfg.character.random_respawn_in_town {
+            world.roll(spawns.len() as i32) as usize
+        } else {
+            0
+        };
+        crate::game_loop::combat::death::restart::teleport_player_offset(
+            world,
+            oid,
+            spawns[idx],
+            200,
+        );
     }
 }

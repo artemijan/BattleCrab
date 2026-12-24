@@ -1152,8 +1152,14 @@ pub(crate) fn handle_enter_world(world: &mut World, client_id: u32) {
     crate::game_loop::mail::on_enter_world(world, object_id);
     // `Player.onPlayerEnter` → `startWarnUserTakeBreak`.
     crate::game_loop::character::take_break::start(world, object_id);
-    // Java `Player.onPlayerEnter` → `ON_PLAYER_LOGIN` listeners — the
-    // tutorial window's entry point (it queues its own 26 s timer).
+    // `Player.onPlayerEnter`: the zones' `onPlayerLoginInside` (a long absence
+    // from a boss lair ends in town), then the `ON_PLAYER_LOGIN` listeners —
+    // the tutorial window's entry point (it queues its own 26 s timer).
+    let last_access = world
+        .objects
+        .get_component::<crate::model::Player>(&object_id)
+        .map_or(0, |p| p.last_access);
+    crate::game_loop::space::zones::on_player_login_inside(world, object_id, last_access);
     crate::game_loop::quests::notify_login(world, client_id, object_id);
     // …and `PremiumManager`'s: the premium flag (`ExBrPremiumState`).
     crate::game_loop::admin::premium::on_enter_world(world, object_id);

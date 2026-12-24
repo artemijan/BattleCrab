@@ -64,6 +64,7 @@ fn add_jail_zone(world: &mut World) {
         mother_tree: None,
         sayune_map_id: -1,
         sayune_shut: false,
+        rules: Default::default(),
         teleport: None,
     });
 }

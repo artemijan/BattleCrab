@@ -38,6 +38,7 @@ fn sayune_zone(map_id: i32) -> Zone {
         mother_tree: None,
         sayune_map_id: map_id,
         sayune_shut: false,
+        rules: Default::default(),
         teleport: None,
     }
 }

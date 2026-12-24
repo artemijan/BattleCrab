@@ -139,7 +139,11 @@ pub(crate) fn handle_request_restart_point(world: &mut World, client_id: u32, bo
 ///
 /// `pick` chooses among the points of whichever list answers (the caller
 /// rolls it). `None` without a position or when the region has no point.
-fn town_location(world: &World, player_oid: i32, pick: usize) -> Option<(i32, i32, i32)> {
+pub(crate) fn town_location(
+    world: &World,
+    player_oid: i32,
+    pick: usize,
+) -> Option<(i32, i32, i32)> {
     let pos = maybe_position(world, player_oid)?;
     let race = helpers::player_race_or_human(world, player_oid);
     if world
@@ -551,6 +555,22 @@ pub(crate) fn teleport_player_scattered(
     teleport_player(world, player_oid, x, y, z);
 }
 
+/// `teleToLocation(loc, randomOffset)` with an explicit offset — the
+/// `ResidenceTeleportZone` oust's 200.
+pub(crate) fn teleport_player_offset(
+    world: &mut World,
+    player_oid: i32,
+    (x, y, z): (i32, i32, i32),
+    offset: i32,
+) {
+    let flying = world
+        .objects
+        .get_component::<Player>(&player_oid)
+        .is_some_and(|p| p.is_flying());
+    let (x, y, z) = scattered_spot_by(world, player_oid, (x, y, z), flying, offset);
+    teleport_player(world, player_oid, x, y, z);
+}
+
 /// `teleToLocation(x, y, z, heading, randomOffset, instance)`'s scatter:
 /// `Rnd.get(-o, o)` on x and y, re-rolled (up to 100 times) while the spot is
 /// within `min(collisionRadius·2, o)` of the point or the point cannot see or
@@ -562,7 +582,23 @@ pub(crate) fn scattered_spot(
     (x0, y0, z): (i32, i32, i32),
     flying: bool,
 ) -> (i32, i32, i32) {
-    let offset = world.cfg.character.teleport_offset();
+    scattered_spot_by(
+        world,
+        oid,
+        (x0, y0, z),
+        flying,
+        world.cfg.character.teleport_offset(),
+    )
+}
+
+/// [`scattered_spot`] with the offset given.
+fn scattered_spot_by(
+    world: &World,
+    oid: i32,
+    (x0, y0, z): (i32, i32, i32),
+    flying: bool,
+    offset: i32,
+) -> (i32, i32, i32) {
     if offset <= 0 {
         return (x0, y0, z);
     }

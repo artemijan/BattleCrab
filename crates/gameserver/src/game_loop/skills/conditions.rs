@@ -1328,12 +1328,7 @@ fn build_camp(world: &World, caster: i32) -> Result<(), Refusal> {
     {
         return Err(Refusal(None));
     }
-    if world
-        .data
-        .zone_data
-        .hq_residence_at(pos.x, pos.y, pos.z)
-        .is_none()
-    {
+    if !world.data.zone_data.in_hq_zone(pos.x, pos.y, pos.z) {
         return Err(Refusal(Some(RefusalLine::Sm(
             sm_ids::YOU_CANNOT_SET_UP_A_BASE_HERE,
         ))));
@@ -1611,13 +1606,9 @@ fn call_pc(world: &World, caster: i32, target: i32) -> Result<(), Refusal> {
     // `isInsideZone(NO_SUMMON_FRIEND) || isInsideZone(JAIL) || isFlyingMounted()`
     // — plus the jail *punishment* state, which the port tracks separately from
     // the zone and which Java reaches through `PunishmentAffect` instead.
-    let in_blocked_zone = maybe_position(world, caster).is_some_and(|pos| {
-        world
-            .data
-            .zone_data
-            .in_no_summon_friend_zone(pos.x, pos.y, pos.z)
-            || world.data.zone_data.in_jail_zone(pos.x, pos.y, pos.z)
-    });
+    let in_blocked_zone = crate::game_loop::space::zones::in_no_summon_friend(world, caster)
+        || maybe_position(world, caster)
+            .is_some_and(|pos| world.data.zone_data.in_jail_zone(pos.x, pos.y, pos.z));
     if p.jailed || in_blocked_zone || p.transform_flying {
         return Err(Refusal(Some(RefusalLine::Sm(
             sm_ids::YOU_CANNOT_USE_SUMMONING_OR_TELEPORTING_IN_THIS_AREA,

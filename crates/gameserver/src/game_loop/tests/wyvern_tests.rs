@@ -799,7 +799,7 @@ fn a_siege_zone_refuses_and_strips_mounts() {
 
     // …until the siege catches up with the rider, which dismounts them
     // (`SiegeZone.onEnter`, reached from `refresh_siege_zone_flag`).
-    zones::dismount_for_siege(&mut world, 3001);
+    zones::dismount_for_siege(&mut world, 3001, 0);
     assert!(
         !world
             .objects
