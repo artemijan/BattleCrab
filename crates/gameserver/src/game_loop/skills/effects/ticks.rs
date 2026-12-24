@@ -1187,6 +1187,15 @@ fn handle_buff_expire_inner(world: &mut World, player_object_id: i32, skill_id: 
                     .iter()
                     .any(|e| matches!(e, SkillEffect::Compelling))
             });
+        // `Transformation.onExit` / `ChangeBody.onExit` on a summon:
+        // `stopTransformation(false)` (see `remove_transform_state`).
+        if world
+            .objects
+            .has_component::<crate::model::components::summons::SummonTransform>(&player_object_id)
+            && is_transform_buff(world, player_object_id, skill_id)
+        {
+            crate::game_loop::admin::transforms::remove_transform_state(world, player_object_id);
+        }
         if let Some(b) = world.objects.get_component_mut::<Buffs>(&player_object_id) {
             b.0.retain(|x| x.skill_id != skill_id);
         }
@@ -1220,16 +1229,7 @@ fn handle_buff_expire_inner(world: &mut World, player_object_id: i32, skill_id: 
     // packets (AVE + SkillList) to piggyback on the `broadcast_user_info` call
     // a few lines down rather than sending a second `UserInfo`.
     let skill_level = maybe_buff_level(world, player_object_id, skill_id);
-    let is_transform = skill_level.is_some_and(|lvl| {
-        world.data.skill_data.get(skill_id, lvl).is_some_and(|s| {
-            s.effects.iter().any(|e| {
-                matches!(
-                    e,
-                    SkillEffect::Transform { .. } | SkillEffect::ChangeBody { .. }
-                )
-            })
-        })
-    });
+    let is_transform = is_transform_buff(world, player_object_id, skill_id);
     if is_transform {
         crate::game_loop::admin::transforms::remove_transform_state(world, player_object_id);
     }
@@ -1353,4 +1353,19 @@ fn handle_buff_expire_inner(world: &mut World, player_object_id: i32, skill_id: 
         refresh_abnormal_visuals(world, player_object_id);
     }
     super::icons::update_effect_icons(world, player_object_id);
+}
+
+/// Whether `object_id`'s running buff of `skill_id` is a `Transformation` or
+/// `ChangeBody` one — whose `onExit` is `stopTransformation(false)`.
+fn is_transform_buff(world: &World, object_id: i32, skill_id: i32) -> bool {
+    maybe_buff_level(world, object_id, skill_id)
+        .and_then(|lvl| world.data.skill_data.get(skill_id, lvl))
+        .is_some_and(|s| {
+            s.effects.iter().any(|e| {
+                matches!(
+                    e,
+                    SkillEffect::Transform { .. } | SkillEffect::ChangeBody { .. }
+                )
+            })
+        })
 }

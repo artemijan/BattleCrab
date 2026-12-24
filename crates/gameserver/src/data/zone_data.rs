@@ -26,7 +26,7 @@ use crate::data::xml::{attr_i32, attr_str};
 
 /// Java `ZoneManager.SHIFT_BY` (15) — zone-grid cells are one map tile, not
 /// the 2048-unit visibility cells (`World::REGION_SHIFT` = 11).
-const ZONE_SHIFT: i32 = 15;
+pub(crate) const ZONE_SHIFT: i32 = 15;
 
 /// The zone families this slice loads (3 of Java's 35 `ZoneType` classes).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, serde::Serialize, serde::Deserialize)]

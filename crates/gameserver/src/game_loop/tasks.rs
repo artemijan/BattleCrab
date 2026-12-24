@@ -299,6 +299,14 @@ pub(crate) fn apply_due_tasks(world: &mut World) {
             ScheduledTask::EquipSlotResend { object_id } => {
                 crate::game_loop::items::send_equip_slot_snapshot(world, object_id);
             }
+            ScheduledTask::ClearBlink { object_id } => {
+                if let Some(p) = world
+                    .objects
+                    .get_component_mut::<crate::model::Player>(&object_id)
+                {
+                    p.blink_active = false;
+                }
+            }
             ScheduledTask::GrandBossRespawn { boss_id } => {
                 grand_boss::handle_grand_boss_respawn(world, boss_id);
             }

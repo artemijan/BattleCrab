@@ -59,16 +59,9 @@ need an audit first. V items come first in each group.
 
 ## Network/packets
 
-- [ ] **M** NPC attack stance: `onActionBlocked`'s AutoAttackStop for a stunned NPC and the FOLLOW intention's `clientStopAutoAttack` are not wired (start/stop on hit, ACTIVE/MOVE_TO and expiry are) — round7-monster-ai §Not reached, round23-backlog-net-a §4
-- [ ] **M** broadcastMoveToLocation: Java resends MoveToPawn/MoveToLocation once a second while an attackable chases an ATTACK/FOLLOW target, broadcasts again on arrival, and gates targetless NPC moves on an active region; the port sends at move start and route advance only — round8-creature §Not reached, round23-backlog-net-a §6
 - [ ] **M** UserInfo always sends the full mask; Java sends only the requested blocks on partial updates — round9-info-packets §UserInfo 6, round23-backlog-net-a §9
-- [ ] **M** SummonInfo: the summon transformation block not modelled (summons take no transformation in the port) — round9-info-packets §Not reached, round23-backlog-net-a §13
-- [ ] **M** GameClient.sendPacket drops SkillList, AcquireSkillList, ExUserInfoAbnormalVisualEffect, AbnormalStatusUpdate and ExAbnormalStatusUpdateFromTarget while `isChangingClass()`; the port has no class-change lock window — round9-session §Not reached, round23-backlog-net-a §15
-- [ ] **M** CharacterCreate race/class/appearance checks run in a different order from Java (only matters for a forged packet) — round9-session §2.3, round23-backlog-net-a §17
 - [ ] **M** AttackRequest on an unselected target selects and attacks in one step; Java's target.onAction only selects. Needs a decision — round10-combat-packets §2.8, round23-backlog-net-a §19
-- [ ] **M** MoveToLocation: the port corrects the target Z by collision height, which Java 368d1d560b0 does not (added later, 7680f6aba); geodata adaptation to decide on — round10-combat-packets §3.7, round23-backlog-net-a §20
-- [ ] **M** ValidatePosition clears the blink flag at once (Java after 100 ms) and also re-runs zone revalidation — round10-combat-packets §3.8, round23-backlog-net-a §21
-- [ ] **M** ItemClick refusal: Java's `setTarget(item)` is not modelled (the IDLE intention is); the port's target model is creature-only — round10-item-click-handlers §Not reached, round23-backlog-net-a §26
+- [ ] **M** ItemClick refusal: the item stands in as no target (the port's target is creature-only), so a second refused click on the same ticket does not get Java's `ValidateLocation(item)` for an unchanged target — round10-item-click-handlers §Not reached, round24-backlog-net-a §10
 - [ ] **M** Item row T1 of an unworn item is 0, not Item._locData (slot saved by RequestSaveInventoryOrder); check whether the client grid reads it — round11-inventory-packets §3.2, round23-backlog-net-a §32
 - [ ] **M** sendItemList/sendInventoryUpdate/updateAdenaAndWeight/sendStorageMaxCount have no 100/250/800 ms debounce like Java (one update per change, decision F131) — round11-inventory-packets §3.6, round11-player-c/-d §Not reached, round23-backlog-net-a §33
 - [ ] **M** Per-player html action registry (`addHtmlAction`/`validateHtmlAction`/`clearHtmlActions`) not ported: a client can send any bypass, not only one from its last page — round12-bypass-board-commands §Left, round11-player-c §Not reached, round23-backlog-net-b §2

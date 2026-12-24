@@ -20,6 +20,28 @@ impl QuestCtx<'_> {
         ai::follow::start_follow(self.world, npc, target);
     }
 
+    /// `npc.getAI().setIntention(Intention.FOLLOW, target)` —
+    /// `CreatureAI.onIntentionFollow`: refused (silently, an NPC has no client
+    /// for the `ActionFailed`) while the NPC cannot cast or is casting, cannot
+    /// move, is dead or would follow itself; else `clientStopAutoAttack`
+    /// (`AutoAttackStop` when the NPC was in combat) and `startFollow`.
+    pub fn npc_follow_intention(&mut self, npc: i32, target: i32) {
+        if self.simulated
+            || npc == target
+            || crate::game_loop::abnormal::all_skills_disabled(self.world, npc)
+            || self
+                .world
+                .objects
+                .has_component::<crate::model::components::combat::Casting>(&npc)
+            || crate::game_loop::abnormal::is_movement_disabled(self.world, npc)
+            || helpers::is_dead(self.world, npc)
+        {
+            return;
+        }
+        crate::game_loop::combat::npc_client_stop_auto_attack(self.world, npc);
+        ai::follow::start_follow(self.world, npc, target);
+    }
+
     /// `npc.getAI().stopFollow()` and `setIntention(Intention.IDLE)`.
     pub fn npc_stop_follow(&mut self, npc: i32) {
         if self.simulated {

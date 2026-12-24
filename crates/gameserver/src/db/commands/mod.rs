@@ -9,6 +9,7 @@ use super::boot;
 use super::clean_up_database;
 use super::clear_ground_items;
 use super::create_character;
+use super::create_checks;
 use super::delete_char;
 use super::load_hero_fights;
 use super::load_next_id;
@@ -123,6 +124,17 @@ pub(crate) async fn run(
                     // served from this cache (events are handled in order on the game loop).
                     reload(&db, &event_tx, client_id, data.account.clone(), false).await;
                 }
+                let _ = event_tx.send(DbEvent::CharacterCreated { client_id, result });
+            }
+            DbCommand::RefuseCharacterCreate {
+                client_id,
+                account,
+                name,
+            } => {
+                let result = match create_checks(&db, max_characters, &account, &name).await {
+                    Err(refusal) => refusal,
+                    Ok(_) => CreateResult::Fail,
+                };
                 let _ = event_tx.send(DbEvent::CharacterCreated { client_id, result });
             }
             DbCommand::MarkDelete {

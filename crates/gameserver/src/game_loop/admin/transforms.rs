@@ -231,6 +231,21 @@ pub(crate) fn apply_transform_state(
     // Java `getTransformationDisplayId()`: 0 for a non-visual transform
     // (`is_visual="0"`), which keeps the character's own model.
     let display_id = if tf.visual { tf.display_id } else { 0 };
+    // A summon: `Transform.getTemplate` is null for it (neither a player nor
+    // an `Npc`), so `onTransform` only aborts the swing and the cast; the
+    // transform itself is what `SummonInfo` reads.
+    if crate::game_loop::servitor::owner_of(world, target).is_some() {
+        crate::game_loop::combat::abort_attack(world, target);
+        crate::game_loop::skills::cast::abort_cast(world, target);
+        world.objects.add_components(
+            &target,
+            crate::model::components::summons::SummonTransform {
+                transform_id,
+                display_id,
+            },
+        );
+        return;
+    }
     let flying = tf.flying;
     let tmpl = tf.template(is_female);
     let (radius, height) = (tmpl.collision_radius, tmpl.collision_height);
@@ -466,6 +481,17 @@ pub(super) fn restore_class_collision(world: &mut World, target: i32) {
 }
 
 pub(crate) fn remove_transform_state(world: &mut World, target: i32) -> bool {
+    // A summon's untransform: `onUntransform` aborts the swing and the cast,
+    // and with no template there is nothing else to undo or broadcast.
+    if world
+        .objects
+        .remove_component::<crate::model::components::summons::SummonTransform>(&target)
+        .is_some()
+    {
+        crate::game_loop::combat::abort_attack(world, target);
+        crate::game_loop::skills::cast::abort_cast(world, target);
+        return false;
+    }
     let transform_id = world
         .objects
         .get_component::<Player>(&target)

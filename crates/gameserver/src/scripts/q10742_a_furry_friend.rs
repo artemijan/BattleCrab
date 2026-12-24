@@ -132,7 +132,7 @@ impl QuestScript for Q10742AFurryFriend {
                 let at = ctx.npc_location(player)?;
                 if let Some(ricky) = Self::spawn_ricky(ctx, at, true, 120_000) {
                     ctx.npc_set_running(ricky);
-                    ctx.npc_start_follow(ricky, player);
+                    ctx.npc_follow_intention(ricky, player);
                     ctx.start_quest_timer_on("CHECK_RICKY_DISTANCE", 2500, ricky);
                 }
                 None
@@ -150,7 +150,7 @@ impl QuestScript for Q10742AFurryFriend {
                 }
                 // "Follow was breaking sometimes, making sure it doesn't
                 // happen."
-                ctx.npc_start_follow(ricky, player);
+                ctx.npc_follow_intention(ricky, player);
                 let Some(distance) = Self::distance_2d(ctx, player, ricky) else {
                     return;
                 };

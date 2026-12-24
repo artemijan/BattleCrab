@@ -964,32 +964,8 @@ pub(crate) fn movement_tick(world: &mut World) {
         // 100-unit `last_validate` filter inside keeps this cheap per tick.
         crate::game_loop::space::zones::revalidate_zone(world, *id, false);
     }
-    for id in outcome.moved_npcs {
+    for &id in &outcome.moved_npcs {
         update_npc_region(world, id);
-    }
-    // `updatePosition`: "Broadcast MoveToLocation on arrived" — `arrived &&
-    // !isOnGeodataPath()` → `broadcastMoveToLocation(true)`, while `_move`
-    // still holds the destination, so the packet's start and end are both
-    // the spot reached. A playable always sends `MoveToLocation`; an NPC's
-    // branch (`MoveToPawn` toward an ATTACK/FOLLOW target) is not ported.
-    for &id in &outcome.arrived_at_destination {
-        if !crate::game_loop::helpers::is_playable(world, id) {
-            continue;
-        }
-        let Some(pos) = crate::game_loop::space::position::maybe_position(world, id) else {
-            continue;
-        };
-        let pkt = server_packets::move_to_location(id, pos.x, pos.y, pos.z, pos.x, pos.y, pos.z);
-        if world.objects.has_component::<crate::model::Player>(&id) {
-            broadcast::broadcast_including_self(world, id, &pkt);
-        } else if let Some(region) = region_cell_of(world, id) {
-            broadcast::broadcast_near_region_in(
-                world,
-                region,
-                crate::game_loop::helpers::instance_of(world, id),
-                &pkt,
-            );
-        }
     }
     // `CreatureAI.onEvtArrived`: "if the Intention was AI_INTENTION_MOVE_TO,
     // set the Intention to AI_INTENTION_ACTIVE" — a mob that finishes its flee
@@ -999,7 +975,36 @@ pub(crate) fn movement_tick(world: &mut World) {
     // next 1 s AI period. That trailing think is what lets a mob that just
     // closed on its target swing immediately: the chase destination is already
     // shortened to attack range, so arrival means "in range".
+    // `updatePosition`'s tail: an attackable chasing a target re-announces
+    // its move once a second (`broadcastMoveToLocation()`, throttled to 10
+    // game ticks since the last announcement — the move's start or its last
+    // route point, where the port's `start_tick` is reset too).
+    for &id in &outcome.moved_npcs {
+        let Some(Movement(m)) = world.objects.get_component::<Movement>(&id) else {
+            continue;
+        };
+        let elapsed = world.tick.saturating_sub(m.start_tick);
+        if elapsed == 0 || elapsed % 10 != 0 {
+            continue;
+        }
+        let chasing = world
+            .objects
+            .get_component::<crate::model::npc::NpcAi>(&id)
+            .is_some_and(|ai| ai.pawn_target != 0);
+        if chasing
+            && crate::game_loop::npc::npc_template(world, id)
+                .is_some_and(|t| t.is_attackable_class())
+        {
+            broadcast_move_to_location(world, id);
+        }
+    }
     for id in &outcome.arrived {
+        // "Broadcast MoveToLocation on arrived": `updatePosition`, ahead of
+        // the `ARRIVED` event, for a mover that is not stopping part-way along
+        // a geodata route.
+        if !outcome.route_stopped.contains(id) {
+            broadcast_move_to_location(world, *id);
+        }
         // `CreatureAI.onActionArrived` opens with `revalidateZone(true)`: a
         // short walk across a zone border is not left to the 100-unit filter.
         crate::game_loop::space::zones::revalidate_zone(world, *id, true);
@@ -1040,6 +1045,62 @@ pub(crate) fn movement_tick(world: &mut World) {
         );
         broadcast::broadcast_including_self(world, id, &pkt);
     }
+}
+
+/// `Creature.broadcastMoveToLocation` for a mover the movement tick reached:
+/// a playable (player or summon) sends `MoveToLocation`; an NPC chasing in
+/// the ATTACK or FOLLOW intention sends `MoveToPawn` toward its pawn unless
+/// its move is still on a geodata route, anything else `MoveToLocation`.
+/// Java's "neighbouring region active" gate on a targetless NPC is the
+/// broadcast's own reach here. On arrival the move is already gone, and the
+/// destination is where the mover stands.
+fn broadcast_move_to_location(world: &World, id: i32) {
+    let Some(pos) = crate::game_loop::space::position::maybe_position(world, id) else {
+        return;
+    };
+    let (dest, on_route) = world.objects.get_component::<Movement>(&id).map_or(
+        ((pos.x, pos.y, pos.z), false),
+        |Movement(m)| {
+            (
+                (m.dest_x, m.dest_y, m.dest_z),
+                m.geo_path.as_ref().is_some_and(|g| g.has_next()),
+            )
+        },
+    );
+    let is_player = world.objects.has_component::<crate::model::Player>(&id);
+    let to_location =
+        || server_packets::move_to_location(id, dest.0, dest.1, dest.2, pos.x, pos.y, pos.z);
+    if is_player {
+        broadcast::broadcast_including_self(world, id, &to_location());
+        return;
+    }
+    let pawn = if crate::game_loop::servitor::owner_of(world, id).is_some() {
+        None
+    } else {
+        world
+            .objects
+            .get_component::<crate::model::npc::NpcAi>(&id)
+            .filter(|ai| {
+                ai.pawn_target != 0
+                    && (ai.intention == crate::model::npc::NpcIntention::Attack
+                        || world
+                            .objects
+                            .has_component::<crate::model::components::space::NpcFollow>(&id))
+            })
+            .map(|ai| (ai.pawn_target, ai.pawn_offset))
+    };
+    let pkt = match pawn {
+        Some((target, offset)) if target != id && !on_route => {
+            match crate::game_loop::space::position::maybe_position(world, target) {
+                Some(t) => server_packets::move_to_pawn(
+                    id, target, offset, pos.x, pos.y, pos.z, t.x, t.y, t.z,
+                ),
+                None => to_location(),
+            }
+        }
+        _ => to_location(),
+    };
+    broadcast::broadcast_from(world, id, &pkt);
 }
 
 /// Clear `viewer`'s selection if it points at `object_id`.

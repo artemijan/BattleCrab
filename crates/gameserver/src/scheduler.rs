@@ -134,6 +134,12 @@ pub enum ScheduledTask {
     EquipSlotResend {
         object_id: i32,
     },
+    /// `ValidatePosition`'s `ThreadPool.schedule(() ->
+    /// player.setBlinkActive(false), 100)`: the out-of-sync report that met
+    /// an active blink clears it 100 ms later, not at once.
+    ClearBlink {
+        object_id: i32,
+    },
     /// `DismountTask`: `NoLandingZone.onEnter`'s delayed dismount of a wyvern
     /// rider. Stale unless `due` is still the player's
     /// `ZoneFlags::no_landing_dismount_due` (leaving the zone clears it).
