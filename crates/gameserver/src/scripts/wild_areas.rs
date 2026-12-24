@@ -434,8 +434,12 @@ impl QuestScript for WildAreas {
                 }
             }
             22768..=22774 => {
-                if ctx.roll(1000) == 0 {
-                    ambush(ctx, TANTA_GUARD, 1, npc, 0);
+                // `addSpawn(TANTA_GUARD, npc)`: on the very spot.
+                if ctx.roll(1000) == 0
+                    && let Some(place) = ctx.npc_location(npc)
+                    && let Some(guard) = ctx.add_spawn(TANTA_GUARD, place, false, 0, 0)
+                {
+                    ctx.npc_attack_player_desire(guard, player);
                 }
                 lizardmans_gifts(ctx);
             }
@@ -462,15 +466,21 @@ impl QuestScript for WildAreas {
         }
     }
 
-    fn on_creature_see(&self, ctx: &mut QuestCtx, _creature: i32) {
-        let (npc, player) = (ctx.npc, ctx.player);
-        if player == 0 {
-            return;
-        }
+    /// `creature.isPlayable()`: a summon seen counts for its owner, and the
+    /// curse is looked for on the one seen.
+    fn on_creature_see(&self, ctx: &mut QuestCtx, creature: i32) {
+        let npc = ctx.npc;
+        let player = match ctx.player {
+            0 => match crate::game_loop::servitor::owner_of(ctx.world, creature) {
+                Some(owner) => owner,
+                None => return,
+            },
+            player => player,
+        };
         if [CHEST_GUARD, CHEST_GUARD_CAPTAIN].contains(&ctx.npc_id) {
             ctx.npc_do_cast(npc, player, BLAZE);
             ctx.npc_attack_player_desire(npc, player);
-        } else if ctx.is_affected_by_skill(player, BETRAYAL.0) {
+        } else if ctx.is_affected_by_skill(creature, BETRAYAL.0) {
             ctx.npc_attack_player_desire(npc, player);
         }
     }

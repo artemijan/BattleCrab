@@ -14,10 +14,10 @@ use crate::game_loop::npc::npc_id_of;
 use crate::game_loop::quests::{QuestCtx, QuestScript};
 use crate::game_loop::space::position::maybe_position;
 use crate::model::components::space::Position;
-use crate::model::components::stats::Vitals;
 use crate::model::npc::AggroList;
 
 const EGG: i32 = 18344;
+const SAILREN: i32 = 29065;
 pub(crate) const SPRIGANT_ANESTHESIA: i32 = 18345;
 pub(crate) const SPRIGANT_POISON: i32 = 18346;
 const TREX: [i32; 3] = [22215, 22216, 22217];
@@ -41,6 +41,10 @@ const CREATURE_SEE_NPCS: [i32; 20] = [
     22223, 22224, 22225, 22226, 22227, ORNIT, DEINO,
 ];
 
+const GHOST_DESPAWN: &str = "GHOST_DESPAWN";
+const START_INVUL: &str = "START_INVUL";
+const START_INVUL_2: &str = "START_INVUL_2";
+
 /// Sprigant trap skills.
 const ANESTHESIA: i32 = 5085;
 const DEADLY_POISON: i32 = 5086;
@@ -51,6 +55,41 @@ const LONG_RANGE_STUN: i32 = 5120;
 const SPECIAL_STUN: i32 = 5083;
 const SPECIAL_SILENCE: i32 = 5081;
 const SPECIAL_SPIN: i32 = 5082;
+/// Presentation - Tyranno: the hunt of a herbivore.
+const CREW_SKILL: i32 = 6172;
+/// Invincible, which a Tyrannosaurus takes after its hunt.
+const INVINCIBLE: i32 = 5225;
+/// Deinonychus Mesozoic Stone, a pet's collar.
+const DEINONYCHUS: i32 = 14828;
+const LIFE_STONE_ACQUIRED: i32 = 1_800_878;
+const LIFE_STONE_NO_ROOM: i32 = 1_800_879;
+/// Those whose death may leave the stone.
+const KILL_NPCS: [i32; 4] = [EGG, SAILREN, DEINO, ORNIT];
+/// The spawn listeners: the Sprigants, the Trex and the ordinary dinosaurs.
+const SPAWN_NPCS: [i32; 22] = [
+    SPRIGANT_ANESTHESIA,
+    SPRIGANT_POISON,
+    22215,
+    22216,
+    22217,
+    22196,
+    22198,
+    22200,
+    22202,
+    22203,
+    22205,
+    22208,
+    22210,
+    22211,
+    22213,
+    22223,
+    22224,
+    22225,
+    22226,
+    22227,
+    ORNIT,
+    DEINO,
+];
 
 pub struct PrimevalIsle;
 
@@ -74,7 +113,10 @@ impl QuestScript for PrimevalIsle {
         &ATTACK_NPCS
     }
     fn spawn_npcs(&self) -> &[i32] {
-        &[SPRIGANT_ANESTHESIA, SPRIGANT_POISON]
+        &SPAWN_NPCS
+    }
+    fn kill_npcs(&self) -> &[i32] {
+        &KILL_NPCS
     }
     fn aggro_enter_npcs(&self) -> &[i32] {
         &TREX
@@ -101,12 +143,82 @@ impl QuestScript for PrimevalIsle {
     }
 
     fn on_spawn(&self, ctx: &mut QuestCtx) {
-        // A Sprigant starts its 15 s trap cycle the moment it stands up.
         let npc = ctx.npc;
-        ctx.world.scheduler.schedule(
-            ctx.world.tick + 150,
-            crate::scheduler::ScheduledTask::SprigantTrap { npc_oid: npc },
-        );
+        if [SPRIGANT_ANESTHESIA, SPRIGANT_POISON].contains(&ctx.npc_id) {
+            // A Sprigant starts its 15 s trap cycle the moment it stands up.
+            ctx.world.scheduler.schedule(
+                ctx.world.tick + 150,
+                crate::scheduler::ScheduledTask::SprigantTrap { npc_oid: npc },
+            );
+        } else if TREX.contains(&ctx.npc_id) {
+            // `CollectGhost`: a Tyrannosaurus left alone for its despawn time
+            // (minutes) goes away.
+            if ai_int(ctx, "CollectGhost") == 1 {
+                let minutes = ctx
+                    .world
+                    .data
+                    .npc_data
+                    .get(ctx.npc_id)
+                    .and_then(|t| t.ai_params.get("CollectGhostDespawnTime"))
+                    .and_then(|v| v.parse::<u64>().ok())
+                    .unwrap_or(30);
+                ctx.add_timer(GHOST_DESPAWN, minutes * 60_000, npc, 0);
+            }
+        } else {
+            ctx.set_npc_var_int("SELFBUFF_USED", 0);
+            ctx.set_npc_var_int("SKILL_MULTIPLER", 1);
+        }
+    }
+
+    fn on_timer_event(&self, ctx: &mut QuestCtx, event: &str) {
+        let npc = ctx.npc;
+        if ctx.is_oid_dead(npc) {
+            return;
+        }
+        match event {
+            GHOST_DESPAWN if ctx.npc_is_attacking(npc) => {
+                ctx.add_timer(GHOST_DESPAWN, 1_800_000, npc, 0);
+            }
+            GHOST_DESPAWN => ctx.delete_npc(),
+            START_INVUL => {
+                ctx.npc_cast(npc, npc, INVINCIBLE, 1);
+                ctx.add_timer(START_INVUL_2, 30_000, npc, 0);
+            }
+            START_INVUL_2 => ctx.apply_skill_effects(INVINCIBLE, 1, npc, npc),
+            _ => {}
+        }
+    }
+
+    /// The stone of the beginning: always from Sailren (to one of the
+    /// party), 3% from an egg or an Ornithomimus that fled; never from a
+    /// Deinonychus.
+    fn on_kill(&self, ctx: &mut QuestCtx) {
+        let id = ctx.npc_id;
+        if id == DEINO || (id == ORNIT && ctx.npc_script_value() != 1) {
+            return;
+        }
+        if id != SAILREN && ctx.roll(100) >= 3 {
+            return;
+        }
+        if id == SAILREN {
+            let party = ctx.party_members();
+            if !party.is_empty() {
+                let pick = party[ctx.roll(party.len() as i32) as usize];
+                ctx.retarget(pick);
+            }
+        }
+        if !ctx.is_inventory_under_80() {
+            ctx.send_screen_message_npc_string(LIFE_STONE_NO_ROOM, 2, 6000);
+            return;
+        }
+        ctx.give_items(DEINONYCHUS, 1);
+        let no_pet = crate::game_loop::servitor::pet_of(ctx.world, ctx.player).is_none();
+        if let Some(stone) = ctx.item_object_id(DEINONYCHUS)
+            && no_pet
+        {
+            crate::game_loop::items::etc_item::use_item_by_object_id(ctx.world, ctx.player, stone);
+        }
+        ctx.send_screen_message_npc_string(LIFE_STONE_ACQUIRED, 2, 6000);
     }
 
     /// The Tyrannosaurus notices you before it charges: a bark, a dropped
@@ -130,10 +242,22 @@ impl QuestScript for PrimevalIsle {
         );
     }
 
-    /// Java `onSpellFinished`: a finished Berserk under 60% HP locks the
-    /// ladder state (script value 3) and re-fixes the most hated. (The
-    /// `< 30%` else-branch is unreachable — 30 < 60 — ported as written.)
+    /// Java `onSpellFinished`: the hunt ends with the prey's death and, four
+    /// seconds on, the Trex's invincibility; a finished Berserk under 60% HP
+    /// locks the ladder state (script value 3) and re-fixes the most hated.
+    /// (The `< 30%` else-branch is unreachable — 30 < 60 — ported as
+    /// written.)
     fn on_spell_finished(&self, ctx: &mut QuestCtx, skill_id: i32) {
+        if skill_id == CREW_SKILL {
+            let npc = ctx.npc;
+            ctx.add_timer(START_INVUL, 4000, npc, 0);
+            if let Some(prey) = ctx.npc_target(npc)
+                && npc_id_of(ctx.world, prey).is_some()
+                && !ctx.is_oid_dead(prey)
+            {
+                ctx.npc_do_die(prey, npc);
+            }
+        }
         if skill_id != BERSERK {
             return;
         }
@@ -178,23 +302,9 @@ fn egg_on_attack(ctx: &mut QuestCtx) {
         return;
     }
     ctx.set_npc_script_value(1);
-    let Some(origin) = ctx
-        .world
-        .objects
-        .get_component::<Position>(&ctx.npc)
-        .copied()
-    else {
-        return;
-    };
-    let egg_oid = ctx.npc;
-    let mut nearby: Vec<i32> = Vec::new();
-    ctx.world
-        .objects
-        .for_each_mut::<(&crate::model::npc::Npc, &Position, &Vitals)>(|(n, p, v)| {
-            if n.object_id != egg_oid && !v.dead && origin.distance_2d(p) <= 500.0 {
-                nearby.push(n.object_id);
-            }
-        });
+    // `forEachVisibleObjectInRange(npc, Attackable.class, 500)`.
+    let mut nearby = ctx.visible_npcs(ctx.npc, Some(500));
+    nearby.retain(|&oid| ctx.npc_is_attackable_class(oid) && !ctx.is_oid_dead(oid));
     for mob in nearby {
         // `isSummon ? killer.getServitors()… : killer` — the newcomer goes for
         // whatever landed the kill, pet included.
@@ -229,7 +339,10 @@ fn trex_on_attack(ctx: &mut QuestCtx) {
             .get_component::<Position>(&ctx.player)
             .copied();
         match (a, b) {
-            (Some(a), Some(b)) => a.distance_2d(&b) > 100.0,
+            // `calculateDistance(npc, attacker, true, false)`: with z.
+            (Some(a), Some(b)) => {
+                crate::geo::distance::dist3d_xyz(a.x, a.y, a.z, b.x, b.y, b.z) > 100.0
+            }
             _ => return,
         }
     };
@@ -260,9 +373,8 @@ fn trex_on_attack(ctx: &mut QuestCtx) {
 /// Java `onCreatureSee`, the MONSTERS × player arm: Deino (30 %) and Ornit
 /// (first sighting) spook and lead the herd away — aggro dropped, running
 /// 3000 units directly away from the player; everyone else with `ag_type` 1
-/// opens with a parameter special. `SKILL_MULTIPLER` reads the value the last
-/// `onAttack` set — 0 before first blood, so an unbloodied special only fires
-/// on a rolled 0 (Java's `getRandom(100) <= prob * 0`), ported as-is.
+/// opens with a parameter special. `SKILL_MULTIPLER` is 1 from the spawn, 2
+/// once a blow has brought it to half its health.
 fn monster_on_creature_see(ctx: &mut QuestCtx, creature: i32) {
     if ctx.player == 0 {
         return; // only players spook the herd (Java `creature.isPlayer()`)
@@ -324,7 +436,6 @@ fn monster_on_creature_see(ctx: &mut QuestCtx, creature: i32) {
 /// Java `onCreatureSee`, the else arm: a Tyrannosaurus sighting a herbivore
 /// hunts it — the Presentation - Tyranno crew skill, then a running charge.
 fn trex_on_creature_see(ctx: &mut QuestCtx, creature: i32) {
-    const CREW_SKILL: i32 = 6172;
     let prey_id = npc_id_of(ctx.world, creature);
     if !prey_id.is_some_and(|id| VEGETABLE.contains(&id)) {
         return;
@@ -491,7 +602,10 @@ pub(crate) fn handle_trex_attack(world: &mut crate::world::World, trex_oid: i32,
         let a = maybe_position(world, trex_oid);
         let b = maybe_position(world, player_oid);
         match (a, b) {
-            (Some(a), Some(b)) => a.distance_2d(&b) <= 800.0,
+            // `isInsideRadius3D(npc, 800)`.
+            (Some(a), Some(b)) => {
+                crate::geo::distance::dist3d_xyz(a.x, a.y, a.z, b.x, b.y, b.z) <= 800.0
+            }
             _ => false,
         }
     };

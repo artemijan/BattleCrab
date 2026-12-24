@@ -1483,6 +1483,7 @@ pub fn build_registry() -> QuestRegistry {
         Arc::new(limit_barrier::SeeThroughSilentMove),
         Arc::new(siege_guards::SiegeGuards),
         Arc::new(area_scenes::GardenOfSpirits),
+        Arc::new(area_scenes::Isabella),
         Arc::new(seed_of_annihilation::SeedOfAnnihilation),
         Arc::new(seed_of_annihilation::Nemo),
         Arc::new(seed_of_annihilation::Maguen),

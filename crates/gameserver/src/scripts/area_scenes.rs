@@ -1,11 +1,13 @@
 //! Small scenes — port of `ai/areas/KeucereusAllianceBase/GeneralDilios`,
 //! `ai/areas/Rune/AltarOfSacrifice`,
 //! `ai/areas/WharfGludioAirships/ZealotOfShilen`,
-//! `ai/areas/KeucereusAllianceBase/LindviorScene` and
-//! `ai/areas/GardenOfSpirits/GardenOfSpirits`.
+//! `ai/areas/KeucereusAllianceBase/LindviorScene`,
+//! `ai/areas/GardenOfSpirits/GardenOfSpirits` and
+//! `ai/areas/GardenOfSpirits/Isabella`.
 //!
 //! F257: Lindvior, after a server start on a Saturday, came on Wednesday.
 
+use crate::game_loop::npc::doors::set_door_by_id;
 use crate::game_loop::npc::npc_template;
 use crate::game_loop::quests::{QuestCtx, QuestScript, timers};
 use crate::game_loop::siege::next_siege_millis;
@@ -347,6 +349,124 @@ impl QuestScript for GardenOfSpirits {
         {
             let (x, y, z) = PORTALS[i];
             ctx.teleport_to(x, y, z);
+        }
+    }
+}
+
+const ISABELLA: i32 = 26131;
+const CROA: i32 = 26132;
+const AMIS: i32 = 26133;
+const CROAMIS: i32 = 23563;
+const ISABELLAS_DOORS: [i32; 2] = [18_200_001, 18_200_002];
+const CROAMIS_POST: (i32, i32, i32, i32) = (-51_033, 82_405, -4882, 44_107);
+/// Who comes at each of the queen's calls, where, and whether a little off
+/// the spot.
+const ISABELLAS_GUARD: [(i32, (i32, i32, i32, i32), bool); 6] = [
+    (CROA, (-51_104, 83_436, -5120, 61_567), false),
+    (AMIS, (-50_307, 83_662, -5120, 45_183), false),
+    (CROA, (-50_259, 82_825, -5120, 23_684), false),
+    (AMIS, (-50_183, 82_901, -5120, 28_180), false),
+    (CROA, (-50_387, 83_732, -5112, 45_183), false),
+    (AMIS, (-51_157, 83_298, -5112, 64_987), true),
+];
+/// How long a called guard stays.
+const GUARD_STAYS_MS: u64 = 300_000;
+/// The health (percent) at which the queen calls, the first to the third time.
+const ISABELLAS_CALLS: [f64; 3] = [80.0, 50.0, 10.0];
+
+/// Isabella, the queen of the Garden of Spirits: Croamis keeps her door, and
+/// she calls her guard three times in the fight.
+pub struct Isabella;
+
+impl QuestScript for Isabella {
+    fn id(&self) -> i32 {
+        -1
+    }
+
+    fn name(&self) -> &'static str {
+        "Isabella"
+    }
+
+    fn html_dir(&self) -> &'static str {
+        "ai/areas/GardenOfSpirits"
+    }
+
+    fn start_npcs(&self) -> &[i32] {
+        &[]
+    }
+
+    fn talk_npcs(&self) -> &[i32] {
+        &[]
+    }
+
+    fn attack_npcs(&self) -> &[i32] {
+        &[ISABELLA]
+    }
+
+    fn spawn_npcs(&self) -> &[i32] {
+        &[ISABELLA, CROAMIS]
+    }
+
+    fn kill_npcs(&self) -> &[i32] {
+        &[ISABELLA, CROAMIS]
+    }
+
+    fn on_talk(&self, _ctx: &mut QuestCtx) -> Option<String> {
+        None
+    }
+
+    fn on_spawn(&self, ctx: &mut QuestCtx) {
+        let npc = ctx.npc;
+        if ctx.npc_id == ISABELLA {
+            ctx.add_spawn(CROAMIS, CROAMIS_POST, false, 0, 0);
+            return;
+        }
+        ctx.npc_set_random_walking(npc, false);
+        let (x, y, z, heading) = CROAMIS_POST;
+        ctx.npc_teleport(npc, (x, y, z));
+        ctx.npc_set_heading(npc, heading);
+        for door in ISABELLAS_DOORS {
+            set_door_by_id(ctx.world, door, false);
+        }
+    }
+
+    fn on_attack(&self, ctx: &mut QuestCtx) {
+        let npc = ctx.npc;
+        if ctx.is_oid_dead(npc) {
+            return;
+        }
+        let calls = ctx.npc_script_value();
+        let Some(&at) = ISABELLAS_CALLS.get(calls as usize) else {
+            return;
+        };
+        if ctx.npc_hp_ratio() * 100.0 <= at {
+            ctx.add_timer("SPAWN", 500, npc, ctx.player);
+            ctx.set_npc_script_value(calls + 1);
+        }
+    }
+
+    fn on_timer_event(&self, ctx: &mut QuestCtx, _event: &str) {
+        let player = ctx.player;
+        for (id, place, off_the_spot) in ISABELLAS_GUARD {
+            if let Some(guard) = ctx.add_spawn(id, place, off_the_spot, GUARD_STAYS_MS, 0)
+                && player != 0
+            {
+                ctx.npc_attack_player_desire(guard, player);
+            }
+        }
+    }
+
+    fn on_kill(&self, ctx: &mut QuestCtx) {
+        if ctx.npc_id == CROAMIS {
+            for door in ISABELLAS_DOORS {
+                set_door_by_id(ctx.world, door, true);
+            }
+            return;
+        }
+        for id in [CROA, AMIS] {
+            for guard in ctx.npcs_near(id, 1500) {
+                ctx.delete_npc_of(guard);
+            }
         }
     }
 }
