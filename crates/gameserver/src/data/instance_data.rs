@@ -140,7 +140,7 @@ pub struct InstanceTemplate {
     /// `maxWorlds` — concurrent copies allowed, or -1 for unlimited.
     pub max_worlds: i32,
     /// `<time duration>` — how long the instance stays up, in minutes. Java's
-    /// default is -1, never ending; 0 destroys it at once.
+    /// default is -1, never ending; only a positive value is taken.
     pub duration_min: i32,
     /// `<time empty>` — how many minutes an emptied instance lingers before
     /// teardown (Java `TimeUnit.MINUTES`). -1 (the default) never destroys it
@@ -484,7 +484,9 @@ fn handle_open(e: &BytesStart, p: &mut Parsed) {
             *p.max_worlds = attr_i32(e, "maxWorlds").unwrap_or(-1);
         }
         "time" => {
-            *p.duration_min = attr_i32(e, "duration").unwrap_or(-1);
+            // `setDuration` ignores anything but a positive value, so a
+            // `duration="0"` never ends rather than ending at once (round 15).
+            *p.duration_min = attr_i32(e, "duration").filter(|&v| v > 0).unwrap_or(-1);
             // `setEmptyDestroyTime` ignores a negative value.
             if let Some(empty) = attr_i32(e, "empty").filter(|&v| v >= 0) {
                 *p.empty_destroy_min = empty;

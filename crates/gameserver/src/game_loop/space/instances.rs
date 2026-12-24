@@ -266,6 +266,10 @@ fn spawn_instance_doors(
             continue;
         };
         // The instance node's `<openStatus>` merges over the door template's.
+        // J, fixed: Java's `DoorData.parseDoor` also writes `baseHpMax = 1`
+        // into every instance `<doorlist>` node, and the merge puts it over
+        // the template's HP, so each instance door has 1 HP; a guard meant
+        // for templates with no HP at all. The copy keeps the template's HP.
         let default_open = door.open_by_default.unwrap_or(t.open_by_default);
         let (x, y, z, hp) = (t.x, t.y, t.z, t.hp_max);
         let object_id = world.next_npc_object_id;
@@ -323,11 +327,15 @@ pub(crate) fn open_close_door(world: &mut World, instance_id: i32, door_id: i32,
     else {
         return;
     };
-    if let Some(state) = world
+    // Java opens only a closed door and closes only an open one: a door
+    // already so is left alone, with no status sent (round 15).
+    match world
         .objects
         .get_component_mut::<InstanceDoorOpen>(&door_oid)
     {
-        state.0 = open;
+        Some(state) if state.0 == open => return,
+        Some(state) => state.0 = open,
+        None => {}
     }
     world.geo.doors.set_open_in(instance_id, door_id, open);
     // The copy carries its `InstanceId`, so the shared broadcast scopes it to
@@ -337,7 +345,8 @@ pub(crate) fn open_close_door(world: &mut World, instance_id: i32, door_id: i32,
 
 /// Spawn a named (non-`spawnByDefault`) group into a live instance and return
 /// the spawned NPC object ids (Java `Instance.spawnGroup`). Each NPC is tagged
-/// into the instance and recorded for teardown.
+/// into the instance and recorded for teardown. Group names match with case
+/// ignored, as `SpawnTemplate.getGroupsByName` does (round 15).
 pub(crate) fn spawn_group(world: &mut World, instance_id: i32, group_name: &str) -> Vec<i32> {
     let Some(template_id) = world.instances.get(instance_id).map(|i| i.template_id) else {
         return Vec::new();
@@ -347,7 +356,7 @@ pub(crate) fn spawn_group(world: &mut World, instance_id: i32, group_name: &str)
     };
     let mut spawned = Vec::new();
     for (group_idx, group) in template.groups.iter().enumerate() {
-        if group.name != group_name {
+        if !group.name.eq_ignore_ascii_case(group_name) {
             continue;
         }
         for (npc_idx, line) in group.npcs.iter().enumerate() {
@@ -650,7 +659,7 @@ pub(crate) fn despawn_group(world: &mut World, instance_id: i32, group_name: &st
                 .objects
                 .get_component::<InstanceSpawn>(oid)
                 .and_then(|s| template.groups.get(s.group_idx))
-                .is_some_and(|g| g.name == group_name)
+                .is_some_and(|g| g.name.eq_ignore_ascii_case(group_name))
         })
         .collect();
     for npc_oid in npcs {

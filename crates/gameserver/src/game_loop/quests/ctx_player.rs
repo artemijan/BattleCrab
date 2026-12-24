@@ -720,8 +720,20 @@ impl<'w> QuestCtx<'w> {
     /// `memoState` (`QuestState.MEMO_VAR`), a second progress axis alongside
     /// `cond`: `cond` drives the client's quest window, `memoState` is the
     /// script's own bookkeeping and is never shown.
+    ///
+    /// 0 unless the quest is STARTED, as Java's (round 15); `is_memo_state`
+    /// reads the variable as it is.
     pub fn memo_state(&self) -> i32 {
-        self.get_int("memoState")
+        self.started_int("memoState")
+    }
+
+    /// A quest variable as an int, 0 unless the quest is STARTED (the gate
+    /// Java's `getMemoState`/`getMemoStateEx` share).
+    fn started_int(&self, var: &str) -> i32 {
+        if !self.is_started() {
+            return 0;
+        }
+        self.get_int(var)
     }
 
     /// `QuestState.setMemoState(value)`.
@@ -732,8 +744,9 @@ impl<'w> QuestCtx<'w> {
     /// `QuestState.getMemoStateEx(slot)` — a *second*, slotted memo axis
     /// (`QuestState.MEMO_EX_VAR + slot`), independent of `memoState`. Quest
     /// 417 packs two counters into one slot via tens/units arithmetic.
+    /// 0 unless the quest is STARTED, as Java's (round 15).
     pub fn memo_state_ex(&self, slot: i32) -> i32 {
-        self.get_int(&format!("memoStateEx{slot}"))
+        self.started_int(&format!("memoStateEx{slot}"))
     }
 
     /// `QuestState.setMemoStateEx(slot, value)`.

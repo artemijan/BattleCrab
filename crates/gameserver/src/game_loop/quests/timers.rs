@@ -6,9 +6,10 @@
 //! Each live holder is an entry in [`ScriptTimers`] carrying the seq its
 //! scheduled task was armed with. Cancelling removes the entry; Java's
 //! `stopTimerHolders` (NPC decay, player logout) only kills the task and
-//! leaves the holder in the executor's map, so that path re-keys the entry
+//! leaves the holder in the executor's map, so the NPC path re-keys the entry
 //! to a fresh seq instead — `hasTimer` keeps answering true for it exactly
-//! as Java's does, and the armed task no-ops.
+//! as Java's does, and the armed task no-ops. The logout path drops the
+//! player's entries: see [`drop_player_timer_holders`].
 
 use super::QuestCtx;
 use crate::game_loop::helpers;
@@ -67,20 +68,34 @@ pub(crate) fn add(
     );
 }
 
-/// `TimerHolder.cancelTask` for every holder bound to `oid` as its NPC or
-/// its player (`Npc.stopTimerHolders` on decay, `Player.deleteMe`'s loop).
-pub(crate) fn stop_timer_holders(world: &mut World, oid: i32) {
+/// `TimerHolder.cancelTask` for every holder bound to `npc_oid` as its NPC
+/// (`Npc.stopTimerHolders` on decay). The holders stay in the map, as Java's
+/// do, so `hasTimer` still answers true for them.
+pub(crate) fn stop_timer_holders(world: &mut World, npc_oid: i32) {
     let keys: Vec<TimerKey> = world
         .script_timers
         .0
         .keys()
-        .filter(|(_, _, npc, player)| *npc == oid || *player == oid)
+        .filter(|(_, _, npc, _)| *npc == npc_oid)
         .cloned()
         .collect();
     for key in keys {
         let seq = world.next_request_seq();
         world.script_timers.0.insert(key, seq);
     }
+}
+
+/// `Player.deleteMe`'s `TimerHolder.cancelTask` loop. Java leaves the holder
+/// in the map, but keyed by a `Player` object nothing reaches again: the
+/// character's next login is a new object, so no `hasTimer`, `cancelTimer` or
+/// `addTimer` ever matches it. The port keys by the character id, which the
+/// next login reuses, so the stopped holders go: kept, they would answer
+/// `hasTimer` for the new session (round 15).
+pub(crate) fn drop_player_timer_holders(world: &mut World, player: i32) {
+    world
+        .script_timers
+        .0
+        .retain(|(_, _, _, holder_player), _| *holder_player != player);
 }
 
 /// `TimerHolder.run`: `onTimerPostExecute` (a one-shot leaves the map; a

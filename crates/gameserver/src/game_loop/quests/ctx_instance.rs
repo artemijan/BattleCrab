@@ -196,7 +196,7 @@ impl QuestCtx<'_> {
     }
 
     /// `Instance.getNpcsOfGroup(name, npc -> !npc.isDead())`: those the named
-    /// group spawned that still live.
+    /// group spawned that still live. The name matches with case ignored.
     pub fn instance_group_npcs(&self, instance_id: i32, name: &str) -> Vec<i32> {
         let template = self.instance_template(instance_id);
         let Some(template) = self.world.data.instance_templates.get(template) else {
@@ -207,7 +207,7 @@ impl QuestCtx<'_> {
                 .objects
                 .get_component::<crate::model::components::space::InstanceSpawn>(oid)
                 .and_then(|s| template.groups.get(s.group_idx))
-                .is_some_and(|g| g.name == name)
+                .is_some_and(|g| g.name.eq_ignore_ascii_case(name))
         };
         let mut npcs = self.instance_all_alive_npcs(instance_id);
         npcs.retain(in_group);
