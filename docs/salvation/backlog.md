@@ -22,8 +22,11 @@ need an audit first. V items come first in each group.
 
 ## NPC/AI
 
+- [ ] **M** `stop_movement` does not drop a path search still out (`PathWait`), so a chase stopped mid-search starts when the reply lands; Java's search is synchronous — round31-backlog-tail §Left
 ## Network/packets
 
+- [ ] **M** Item/option skills (Expertise runes, weight-limit items, agathions) are granted after the EnterWorld burst, so a penalty they move is refreshed post-spawn with packets; Java grants them before its penalty refreshes — round31-backlog-tail §Left
+- [ ] **M** The skill list shows only the grade penalties; Java's would also list 4270 (weight penalty) — not compared — round31-backlog-tail §Left
 - [ ] **M** `CharacterCreate` has no `FakePlayerData.getProperName` refusal (bites only with fake players loaded) — round24-backlog-net-a §Left
 - [ ] **M** Item row T1 of an unworn item is 0, not Item._locData (slot saved by RequestSaveInventoryOrder); check whether the client grid reads it — round11-inventory-packets §3.2, round23-backlog-net-a §32
 - [ ] **V** Client check: the summon-type byte now follows Java (servitor 1, pet 2); confirm the pet/servitor windows and party summon rows — round14-summons-pets §1.1, round23-backlog-net-b §17

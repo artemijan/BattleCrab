@@ -599,3 +599,12 @@ Audit: `parity-audit-2026-12-24-round30-backlog-tail.md`.
 | UserInfo | the expertise refresh sends the masked UserInfo + CharInfo before the skill list; the weight refresh sends the masked UserInfo, EtcStatusUpdate and the full UserInfo as `refreshOverloaded(true)`; the quest attribute and admin skill-removal paths compared, match |
 | Merge | the movement-tick arrival picks NPCs by their `Npc` component, not by object-id range |
 
+## Round 31 (2026-12-24)
+
+Audit: `parity-audit-2026-12-24-round31-backlog-tail.md`.
+
+| What | Result |
+|---|---|
+| Stop-move | `clientStoppedMoving` shared by NPCs and players: a player's chase leg ends with StopMove (self included), skipped while casting; `stop_movement` zeroes the chase offset as `clientStopMoving` (kept while a path search is out) |
+| Login | the expertise and weight penalties are folded in at load, as `Player.restore` does before `setClient`: the burst's SkillList and EtcStatusUpdate carry them, no post-spawn penalty packets; the burst's `ExUserInfoInvenWeight` sends the real weight limit (it sent 0) |
+
