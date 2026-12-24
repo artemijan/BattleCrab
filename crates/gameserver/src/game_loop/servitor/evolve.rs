@@ -66,16 +66,28 @@ const RESTORE: [(i32, i32, i32, i32); 5] = [
     (5, 10310, 4424, 55),  // Red Twilight Strider → Twilight Strider
 ];
 
-/// Serve one of the manager's refusal pages (`evolve_no.htm` /
-/// `restore_no.htm` / `exchange_no.htm`) — Java's answer to every failed
-/// attempt, with no system message of its own.
+/// Serve one of the manager's pages: a refusal (`evolve_no.htm` /
+/// `restore_no.htm` / `exchange_no.htm`, Java's answer to every failed
+/// attempt, with no system message of its own) or, after an exchange, its own
+/// `petmanager/<npcId>.htm`.
+///
+/// **J, fixed:** Java's `NpcHtmlMessage` here replaces nothing, so the
+/// exchange's return page goes out with its `npc_%objectId%_…` links
+/// unfilled and every button on it is dead. Both placeholders are filled,
+/// as `showChatWindow` does.
 fn refuse(world: &mut World, client_id: u32, npc_object_id: i32, file: &str) {
+    let npc_name = crate::game_loop::npc::npc_template(world, npc_object_id)
+        .map(|t| t.name.clone())
+        .unwrap_or_default();
     let html = crate::data::htm_cache::read_htm_for_client(
         world,
         client_id,
         format!("{}data/html/{file}", world.data.root),
     )
-    .map(|c| c.replace("%objectId%", &npc_object_id.to_string()))
+    .map(|c| {
+        c.replace("%objectId%", &npc_object_id.to_string())
+            .replace("%npcname%", &npc_name)
+    })
     .unwrap_or_default();
     send_to_client(
         world,
@@ -94,6 +106,23 @@ fn button_of(command: &str) -> Option<i32> {
         .and_then(|t| t.parse::<i32>().ok())
 }
 
+/// The button of a `exchange <n>` / `evolve <n>` / `restore <n>` command,
+/// asked of a pet manager. The three verbs live on
+/// `PetManager.onBypassFeedback` alone: on any other NPC Java hands them to
+/// `Npc.onBypassFeedback`, where nothing claims them.
+fn manager_button(world: &World, npc_object_id: i32, command: &str) -> Option<i32> {
+    if !crate::game_loop::npc::npc_template(world, npc_object_id)
+        .is_some_and(|t| t.type_name == "PetManager")
+    {
+        return None;
+    }
+    let button = button_of(command);
+    if button.is_none() {
+        warn!("PetManager: bad command [{command}].");
+    }
+    button
+}
+
 /// `PetManager.onBypassFeedback`'s `exchange` branch: destroy the ticket, add
 /// the collar. Java's `exchange` helper takes exactly one ticket.
 pub(crate) fn handle_exchange(
@@ -103,18 +132,15 @@ pub(crate) fn handle_exchange(
     npc_object_id: i32,
     command: &str,
 ) {
-    let Some(button) = button_of(command) else {
-        warn!("PetManager: bad exchange command [{command}].");
+    let Some(button) = manager_button(world, npc_object_id, command) else {
         return;
     };
     let Some(&(_, ticket, collar)) = EXCHANGE.iter().find(|(b, ..)| *b == button) else {
         return; // Java's switch has no default — nothing happens.
     };
-    let has_ticket = world
-        .objects
-        .get_component::<Inventory>(&player_oid)
-        .is_some_and(|inv| inv.count_of(ticket) >= 1);
-    if !has_ticket {
+    // `player.destroyItemByItemId(null, take, 1, this, true)`: the
+    // disappear message, or `INCORRECT_ITEM_COUNT_2` without a ticket.
+    if !inventory::destroy_item_by_item_id(world, player_oid, ticket, 1) {
         refuse(
             world,
             client_id,
@@ -123,51 +149,75 @@ pub(crate) fn handle_exchange(
         );
         return;
     }
-    if let Some(inv) = world.objects.get_component_mut::<Inventory>(&player_oid) {
-        inv.remove_item(ticket, 1);
-    }
-    let _ = inventory::add_inventory_item(world, player_oid, collar, 1);
-    inventory::send_inventory_item_list(world, player_oid);
+    // `player.addItem(NONE, give, 1, this, true)`: "You have obtained $s1."
+    let src = crate::model::inventory::ItemInstance::detached(0, collar, 1, 0);
+    let sm = server_packets::system_message_with(
+        sm_ids::YOU_HAVE_OBTAINED_S1,
+        &[server_packets::SmParam::ItemName(collar)],
+    );
+    inventory::give_item_carrying(world, client_id, player_oid, collar, 1, &src, sm);
+    // Then the manager's own page again.
+    let npc_id = crate::game_loop::npc::npc_template(world, npc_object_id).map_or(0, |t| t.id);
+    refuse(
+        world,
+        client_id,
+        npc_object_id,
+        &format!("petmanager/{npc_id}.htm"),
+    );
 }
 
-/// `Evolve.doEvolve`: the summoned pet becomes its evolved form.
-pub(crate) fn handle_evolve(
+/// `PetManager.onBypassFeedback`'s `evolve` and `restore` branches, told
+/// apart by the command's prefix as Java does: `evolve` (`Evolve.doEvolve`)
+/// turns the summoned pet into its evolved form; `restore`
+/// (`Evolve.doRestore`) swaps an evolved/seasonal collar in the inventory back
+/// for its base form and summons it.
+pub(crate) fn handle_evolve_or_restore(
     world: &mut World,
     client_id: u32,
     player_oid: i32,
     npc_object_id: i32,
     command: &str,
 ) {
-    let Some(button) = button_of(command) else {
-        warn!("PetManager: bad evolve command [{command}].");
-        return;
+    let table = if command.starts_with("restore") {
+        (
+            &RESTORE[..],
+            do_restore as Swap,
+            "petmanager/restore_no.htm",
+        )
+    } else {
+        (&EVOLVE[..], do_evolve as Swap, "petmanager/evolve_no.htm")
     };
-    let Some(&(_, take, give, min_level)) = EVOLVE.iter().find(|(b, ..)| *b == button) else {
-        return;
-    };
-    if !do_evolve(world, player_oid, npc_object_id, take, give, min_level) {
-        refuse(world, client_id, npc_object_id, "petmanager/evolve_no.htm");
-    }
+    run_table(
+        world,
+        client_id,
+        (player_oid, npc_object_id),
+        command,
+        table,
+    );
 }
 
-/// `Evolve.doRestore`: an evolved/seasonal collar in the inventory is swapped
-/// back for its base form and summoned.
-pub(crate) fn handle_restore(
+/// `do_evolve` / `do_restore`: `(player, npc, take, give, min level)`.
+type Swap = fn(&mut World, i32, i32, i32, i32, i32) -> bool;
+
+/// The `evolve`/`restore` switch: the button's `(take, give, min level)` row
+/// handed to the swap, and the refusal page when it fails. A bad command or a
+/// button the switch has no case for does nothing (Java's switch has no
+/// default).
+fn run_table(
     world: &mut World,
     client_id: u32,
-    player_oid: i32,
-    npc_object_id: i32,
+    (player_oid, npc_object_id): (i32, i32),
     command: &str,
+    (table, swap, refusal): (&[(i32, i32, i32, i32)], Swap, &str),
 ) {
-    let Some(button) = button_of(command) else {
-        warn!("PetManager: bad restore command [{command}].");
+    let Some(button) = manager_button(world, npc_object_id, command) else {
         return;
     };
-    let Some(&(_, take, give, min_level)) = RESTORE.iter().find(|(b, ..)| *b == button) else {
+    let Some(&(_, take, give, min_level)) = table.iter().find(|(b, ..)| *b == button) else {
         return;
     };
-    if !do_restore(world, player_oid, npc_object_id, take, give, min_level) {
-        refuse(world, client_id, npc_object_id, "petmanager/restore_no.htm");
+    if !swap(world, player_oid, npc_object_id, take, give, min_level) {
+        refuse(world, client_id, npc_object_id, refusal);
     }
 }
 

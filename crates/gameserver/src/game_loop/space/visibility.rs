@@ -245,8 +245,8 @@ fn send_char_info_with(
 /// client needs the summon packet to render the owner's name under it and to
 /// treat it as a summon rather than a monster.
 ///
-/// The **owner** is excluded here: they already got `PetSummonInfo` when it was
-/// summoned, and Java likewise splits the two in `Summon.sendInfo`.
+/// The **owner** gets Java's other half of `Summon.sendInfo`:
+/// `PetSummonInfo` (and a pet's `PetItemList`).
 fn send_summon_info(
     world: &World,
     session: &ClientSession,
@@ -261,7 +261,9 @@ fn send_summon_info(
         return false;
     };
     if link.owner_object_id == viewer_oid {
-        return true; // the owner's view is the PetInfo one
+        // The owner's view is the `PetSummonInfo` one.
+        crate::game_loop::servitor::send_info_to_owner(world, viewer_oid, servitor_oid);
+        return true;
     }
     // `Summon.sendInfo`: `new SummonInfo(this, player, 0)`.
     if let Some(pkt) =

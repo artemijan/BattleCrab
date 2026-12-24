@@ -225,10 +225,13 @@ pub(crate) fn npc_finalized_stats(
     // `SpeedFinalizer.validateValue`: a summon is held to `[1,
     // MaxRunSpeedSummon]` (350 — "in retail maximum run speed is 350 for
     // summons and 300 for players"); any other NPC is unbounded above.
+    // `SummonStat.getRunSpeed`/`getWalkSpeed` then add `RunSpeedBoost` and
+    // cap at `MaxRunSpeedSummon` again.
     let speed = |stat: Stat, base: f64| {
         let v = finalize(&mods, stat, base);
         if mods_in.playable {
-            v.clamp(1.0, caps.max_run_speed_summon)
+            (v.clamp(1.0, caps.max_run_speed_summon) + caps.run_spd_boost)
+                .min(caps.max_run_speed_summon)
         } else {
             v
         }

@@ -578,7 +578,8 @@ fn restore_reads_the_level_off_the_collar_enchant() {
         inv.set_item_enchant(snow, 56);
     }
 
-    evolve::handle_restore(&mut world, CID, OWNER, 0, "restore 1");
+    add_test_npc(&mut world, NPC_OID + 30, 30827, "PetManager", 5, 60, 0, 0);
+    evolve::handle_evolve_or_restore(&mut world, CID, OWNER, NPC_OID + 30, "restore 1");
 
     let inv = world.objects.get_component::<Inventory>(&OWNER).unwrap();
     assert_eq!(inv.count_of(10307), 0, "the seasonal collar is consumed");

@@ -65,6 +65,16 @@ pub(crate) fn is_auto_attackable(world: &World, attacker_oid: i32, target_oid: i
     {
         return is_auto_attackable(world, attacker_oid, owner);
     }
+    // `TamedBeast.isAutoAttackable`: `!_isFreyaBeast` — and the Beast Farm's
+    // Freya beasts are the only tamed beasts Salvation makes, so nothing
+    // auto-attacks one (its `TamedBeast` template type would otherwise count
+    // as a monster below).
+    if world
+        .objects
+        .has_component::<components::summons::TamedBeastOf>(&target_oid)
+    {
+        return false;
+    }
     // `Summon.isAutoAttackable`: whatever its owner is — asked here for an NPC
     // attacker only, which is what lets a monster chase (`checkTarget`) or
     // reconsider onto a servitor or pet. Playable attackers keep the
@@ -1246,6 +1256,29 @@ pub(crate) fn interact_with_npc(
     // nothing.
     if t.type_name == "Block" {
         helpers::send_action_failed(world, client_id);
+        return;
+    }
+    // `TamedBeast.onAction`: the second click attacks when the beast is
+    // auto-attackable and within 100 in height, otherwise it is an
+    // `ActionFailed` — a tamed beast never talks.
+    if t.type_name == "TamedBeast" {
+        let z_ok = matches!(
+            (
+                maybe_position(world, object_id),
+                maybe_position(world, npc_object_id),
+            ),
+            (Some(a), Some(b)) if (a.z - b.z).abs() < 100
+        );
+        if z_ok && is_auto_attackable(world, object_id, npc_object_id) {
+            crate::game_loop::combat::start_attack_intent(
+                world,
+                client_id,
+                object_id,
+                npc_object_id,
+            );
+        } else {
+            helpers::send_action_failed(world, client_id);
+        }
         return;
     }
     // `ArtefactClick`: no attack and no talk — out of reach the player walks

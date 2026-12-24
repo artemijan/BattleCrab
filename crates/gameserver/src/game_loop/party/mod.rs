@@ -65,17 +65,17 @@ pub(crate) fn member_view(world: &World, object_id: i32) -> Option<PartyMemberVi
 }
 
 /// A member's pet and servitor as party-window rows (Java writes the pet
-/// first, then servitors). Reads the owner's `SummonRef` link rather than
+/// first, then servitors; `getSummonType()`: pet 2, servitor 1). Reads the owner's `SummonRef` link rather than
 /// sweeping — which is what makes this callable from `&World`.
 fn summon_views(world: &World, owner_oid: i32) -> Vec<server_packets::PartySummonView> {
     use crate::game_loop::servitor::{pet_of, servitors_of};
     pet_of(world, owner_oid)
-        .map(|oid| (oid, 1u8))
+        .map(|oid| (oid, 2u8))
         .into_iter()
         .chain(
             servitors_of(world, owner_oid)
                 .into_iter()
-                .map(|oid| (oid, 2u8)),
+                .map(|oid| (oid, 1u8)),
         )
         .filter_map(|(oid, summon_type)| {
             let npc = world

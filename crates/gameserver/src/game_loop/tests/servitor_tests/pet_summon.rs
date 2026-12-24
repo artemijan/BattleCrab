@@ -143,7 +143,8 @@ fn a_collar_not_in_the_inventory_cannot_summon() {
     assert_eq!(summon_pet(&mut world, OWNER), None, "no collar, no pet");
 }
 
-/// A pet's `PetInfo` declares `summonType` **1**, where a servitor's is 2 —
+/// A pet's `PetInfo` declares `summonType` **2**, where a servitor's is 1
+/// (Java `Pet.getSummonType()` / `Servitor.getSummonType()`) —
 /// that byte is how the client decides to offer the pet inventory and food bar.
 #[test]
 fn a_pet_declares_the_pet_summon_type() {
@@ -158,9 +159,9 @@ fn a_pet_declares_the_pet_summon_type() {
         .into_iter()
         .find(|p| p.first() == Some(&server_packets::opcodes::PET_INFO))
         .expect("PetInfo sent");
-    assert_eq!(pkt[1], 1, "summonType 1 = pet");
+    assert_eq!(pkt[1], 2, "summonType 2 = pet");
 
-    // And the servitor path still says 2.
+    // And the servitor path says 1.
     let mut rx2 = ingame_caster(&mut world, 3, OWNER + 2, 0, 0);
     let _ = drain(&mut rx2);
     summon_servitor(&mut world, OWNER + 2, PANTHER, 283, 0, 0, 0).unwrap();
@@ -168,7 +169,7 @@ fn a_pet_declares_the_pet_summon_type() {
         .into_iter()
         .find(|p| p.first() == Some(&server_packets::opcodes::PET_INFO))
         .expect("PetInfo sent");
-    assert_eq!(s_pkt[1], 2, "summonType 2 = servitor");
+    assert_eq!(s_pkt[1], 1, "summonType 1 = servitor");
 }
 
 // ---------------------------------------------------------------------------
@@ -214,7 +215,7 @@ fn a_pet_reports_the_pet_summon_type_in_the_party_window() {
 
     let view = crate::game_loop::party::member_view(&world, OWNER).unwrap();
     assert_eq!(view.summons.len(), 1);
-    assert_eq!(view.summons[0].summon_type, 1, "1 = pet");
+    assert_eq!(view.summons[0].summon_type, 2, "2 = pet");
 }
 
 /// **A pet is not a servitor.** Java's handler returns `getAnyServitor()`,
@@ -242,9 +243,10 @@ fn a_pet_ticket_exchanges_for_a_collar() {
     let _rx = ingame_caster(&mut world, CID, OWNER, 0, 0);
     world.data.item_data = dist::items_owned();
     world.id_pool = 0x4500_0000..0x4500_0100;
+    add_test_npc(&mut world, NPC_OID + 30, 30827, "PetManager", 5, 60, 0, 0);
 
     // No ticket → nothing.
-    evolve::handle_exchange(&mut world, CID, OWNER, 0, "exchange 1");
+    evolve::handle_exchange(&mut world, CID, OWNER, NPC_OID + 30, "exchange 1");
     let count_of = |w: &World, id: i32| {
         w.objects
             .get_component::<Inventory>(&OWNER)
@@ -255,7 +257,7 @@ fn a_pet_ticket_exchanges_for_a_collar() {
 
     // Kookaburra ticket 7585 → collar 6650.
     inventory::add_inventory_item(&mut world, OWNER, 7585, 1).unwrap();
-    evolve::handle_exchange(&mut world, CID, OWNER, 0, "exchange 1");
+    evolve::handle_exchange(&mut world, CID, OWNER, NPC_OID + 30, "exchange 1");
     assert_eq!(count_of(&world, 7585), 0, "the ticket is taken");
     assert_eq!(count_of(&world, 6650), 1, "the collar is given");
 }

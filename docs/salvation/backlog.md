@@ -112,11 +112,7 @@ need an audit first. V items come first in each group.
 - [ ] **V** NpcClick talk: the NPC's onRandomAnimation on talk not done (Folk carry no NpcAi throttle) — round10-item-click-handlers §5.2
 - [ ] **M** Passive-stance sidestep (SummonAI.avoidAttack): the port moves at once, not on Java's next 100 ms tick, and an evaded blow does not trigger it — 2026-12-22-round2 §Status (Pets 2.9)
 - [ ] **M** Not compared: ExAlchemySkillList contents, and the Trandon, Monk of Chaos, Healer Trainer and Alchemist Manager scripts beyond the list openers — 2026-12-22-round2 §Skill learning, Not covered
-- [ ] **M** Not compared: pet resurrection (reviveRequest/reviveAnswer for a pet, Pet.doRevive restarting the feed task, `resurrect.rs`) — 2026-12-22-round2 §Pets, Not reached
-- [ ] **M** Not compared: Summon.isInvul while the owner is spawn-protected — 2026-12-22-round2 §Pets, Not reached
-- [ ] **M** Not compared: pet evolve (`servitor/evolve.rs`), baby-pet and Sin Eater scripts, tamed beasts beyond the teleport loss — 2026-12-22-round2 §Pets, Not reached
 - [ ] **M** Not compared line by line: unsummon on a subclass change (Player.setActiveClass) — 2026-12-22-round2 §Pets, Not reached
-- [ ] **M** Summon.doDie handing the dead summon's damage/hate on nearby mobs to the owner (addDamageHate(owner, …)) not ported — 2026-12-22-round2 §5
 - [ ] **M** Not checked: CommissionManager.isAutoAttackable (monsters may attack the commission manager) — round4-auction §Not reached
 - [ ] **M** Being attacked should make an NPC think at once (Java onIntentionAttack after the first blow); the port waits for the next 1 s think — round7-monster-ai §4.4
 - [ ] **M** NPC isInCombat (attack stance) not modelled; the ATTACK intention stands in (RandomAnimation, minion onAssist) — round7-monster-ai §5.2
@@ -126,7 +122,6 @@ need an audit first. V items come first in each group.
 - [ ] **M** The `[A]` aggressive title decoration ignores the PASSIVE effect (npc_info cannot read effects) — round8-creature §7.10
 - [ ] **M** NPC setRunning: no run-speed guard and no NpcInfo resend — round8-creature §7.12
 - [ ] **M** NPC no-path fallbacks missing: the Attackable 500-unit grid search, the straight move, dangerousFall, the control-blocked gate, the NPC water clip — round8-creature §8.8
-- [ ] **M** Not compared: Summon/Doppelganger/Cubic.onTeleported — round8-creature §Not reached
 - [ ] **M** Not compared: NPC AI skill categorisation (`npc_ai_skills.rs`) — round8-templates §Not reached
 - [ ] **M** PlayerStatus duel defeat: also set the attacker's AI ACTIVE with ActionFailed, disableAllSkills and stop regen on the loser — round9-hp-npc §1.7
 - [ ] **M** Regen task phase: Java starts it on the first HP loss; the port runs one global 3 s tick (up to 3 s offset on the first tick) — round9-hp-npc §4
@@ -154,7 +149,6 @@ need an audit first. V items come first in each group.
 
 ## Network/packets
 
-- [ ] **V** Summon type byte swapped against Java (Java servitor=1, pet=2; the port writes pet=1, servitor=2) in PetSummonInfo, PetStatusUpdate, PetStatusShow, PetDelete, ExPartyPetWindow* and the party rows (`servitor::summon_type`, `party::summon_views`); check the client before flipping — round13-net-b5 §1.3, 2026-12-22-round2 §1.1
 - [ ] **M** Not compared: canManufacture/canPerformTransaction flood protectors on the recipe packets — 2026-12-22-round2 §Crafting/augment, Not reached
 - [ ] **M** Not compared: order of friend online/offline notices at EnterWorld and logout — 2026-12-22-round2 §Chat, Not covered
 - [ ] **M** Manor RequestProcureCropList: Java takes the castle from npc.getCastle() and refuses a mismatched manor_id; the port trusts the packet — round4-manor §Not reached
@@ -200,7 +194,6 @@ need an audit first. V items come first in each group.
 - [ ] **M** The "available" byte is still 1 in other ItemInfo(Item) rows: GMViewItemList, warehouse deposit list, ExBuySellList sell tab, ExRpItemLink, attribute/ensoul windows — round12-items-b §1.3
 - [ ] **M** Item.getVisualId() race filter not applied to item rows (0 when the appearance stone's races exclude the owner) — round12-items-b §4.5
 - [ ] **M** SummonNpc `isSummonSpawn` spawn-animation flag not sent — round12-summon-gather-aggro §4.7
-- [ ] **M** Summon.sendInfo re-show to the owner: Java sends PetSummonInfo(isDead()?0:1) plus PetItemList for a pet; the port always sends 1, adds PetStatusUpdate/ExPartyPetWindowUpdate and skips PetItemList — round13-net-b5 §1.4
 - [ ] **M** ExUnReadMailCount: Java sends it only at login and on arrival; the port also sends it after read/delete/return/expire (`mail send_unread_count`) — round13-net-b5 §3.2, round12-item-conditions-timers §3.6
 - [ ] **M** ExEnchantSkillInfo route order: Java's HashSet order (2001, 4001, 1001, 3001); the port sends ascending — round13-skill-trees-item-data §2.1
 
