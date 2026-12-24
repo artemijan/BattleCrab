@@ -398,7 +398,10 @@ impl QuestScript for EvilIncubator {
         let player = ctx.player;
         let (quest, cond) = started_cond(ctx, player)?;
         if event == "enterInstance" {
-            ctx.enter_instance(TEMPLATE_ID);
+            // J, fixed: Java set cond 5 even when the entry was refused (the
+            // player already bound to another instance), the page saying to
+            // go and see the captain.
+            ctx.enter_instance(TEMPLATE_ID)?;
             set_cond(ctx, player, quest, 5, false);
             return Some("33165-01.html".to_string());
         }

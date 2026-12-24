@@ -378,7 +378,7 @@ Paths relative to `dist/game/data/scripts/`; port paths relative to `crates/game
 | Halls of the eight powers, 8 files in `instances/BalthusKnights/`: PowerOfAbelius/PowerOfAbelius.java (104), PowerOfCranigg/PowerOfCranigg.java (99), PowerOfKashnaga/PowerOfKashnaga.java (99), PowerOfLakcis/PowerOfLakcis.java (95), PowerOfNaviarope/PowerOfNaviarope.java (95), PowerOfRaister/PowerOfRaister.java (109), PowerOfSapyros/PowerOfSapyros.java (111), PowerOfSoltkreig/PowerOfSoltkreig.java (109) | 821 | ported, not audited | scripts/balthus_powers.rs |  | F253 |
 | `instances/CastleDungeon/CastleDungeon.java` | 258 | audited, round 18 | scripts/castle_dungeon.rs | parity-audit-2026-12-24-round18-castle-fort-scripts §7: matching. Left: script conditions asked before the template's | F251 |
 | `instances/CeremonyOfChaos/CeremonyOfChaos.java` | 1060 | ported, not audited | game_loop/events/ceremony_of_chaos.rs |  | F265 |
-| `instances/ChamberOfProphecies/ChamberOfProphecies.java` | 574 | ported, not audited | scripts/chamber_of_prophecies.rs |  |  |
+| `instances/ChamberOfProphecies/ChamberOfProphecies.java` | 574 | audited | scripts/chamber_of_prophecies.rs | parity-audit-2026-12-24-round19-pailaka-seven-signs §1 |  |
 | `instances/ChambersOfDelusion/ChamberOfDelusion.java` | 461 | ported, not audited | scripts/chamber_of_delusion.rs |  | F247 |
 | `instances/CommandPost/CommandPost.java` | 483 | ported, not audited | scripts/command_post.rs |  | F249 |
 | `instances/CrystalCaverns/CrystalCavernsCoralGarden.java` | 249 | ported, not audited | scripts/crystal_caverns_coral_garden.rs |  | F248 |
@@ -390,21 +390,21 @@ Paths relative to `dist/game/data/scripts/`; port paths relative to `crates/game
 | `instances/DimensionalWrap/DimensionalTrap.java` | 175 | ported, not audited | scripts/dimensional_wrap.rs |  | F250 |
 | `instances/DimensionalWrap/DimensionalWrap.java` | 835 | ported, not audited | scripts/dimensional_wrap.rs |  | F250 |
 | `instances/EvasHiddenSpace/EvasHiddenSpace.java` | 92 | audited | scripts/evas_hidden_space.rs | R18-class-skill (`parity-audit-2026-12-24-round18-class-skill-npcs.md`) |  |
-| `instances/EvilIncubator/EvilIncubator.java` | 565 | ported, not audited | scripts/evil_incubator.rs |  |  |
+| `instances/EvilIncubator/EvilIncubator.java` | 565 | audited | scripts/evil_incubator.rs | parity-audit-2026-12-24-round19-pailaka-seven-signs §2; Left: re-entry restarts at cond 5, wave_7 never spawned (as in Java) |  |
 | `instances/FaeronTrainingGrounds1/FaeronTrainingGrounds1.java` | 259 | audited | scripts/faeron_training_grounds.rs | R5-QB (read with 10735) | F84 |
 | `instances/FaeronTrainingGrounds2/FaeronTrainingGrounds2.java` | 259 | audited | scripts/faeron_training_grounds.rs | R18-class-skill (`parity-audit-2026-12-24-round18-class-skill-npcs.md`) |  |
 | `instances/FortressDungeon/FortressDungeon.java` | 276 | audited, round 18 | scripts/fortress_dungeon.rs | parity-audit-2026-12-24-round18-castle-fort-scripts §7: matching. Left: script conditions asked before the template's |  |
 | `instances/FortressOfTheDead/FortressOfTheDead.java` | 178 | ported, not audited | scripts/fortress_of_the_dead.rs |  |  |
 | `instances/Fortuna/Fortuna.java` | 535 | ported, not audited | scripts/fortuna.rs |  | F221 |
 | `instances/HarnakUndergroundRuins/HarnakUndergroundRuins.java` | 744 | audited | scripts/harnak_underground_ruins.rs | R18-class-skill (`parity-audit-2026-12-24-round18-class-skill-npcs.md`); Left: `moveNpcRoom1` timer has no handler |  |
-| Jinia guild hideouts, 4 files in `instances/`: JiniaGuildHideout1/JiniaGuildHideout1.java (71), JiniaGuildHideout2/JiniaGuildHideout2.java (71), JiniaGuildHideout3/JiniaGuildHideout3.java (71), JiniaGuildHideout4/JiniaGuildHideout4.java (71) | 284 | ported, not audited | scripts/jinia_guild_hideout.rs |  | F207 |
+| Jinia guild hideouts, 4 files in `instances/`: JiniaGuildHideout1/JiniaGuildHideout1.java (71), JiniaGuildHideout2/JiniaGuildHideout2.java (71), JiniaGuildHideout3/JiniaGuildHideout3.java (71), JiniaGuildHideout4/JiniaGuildHideout4.java (71) | 284 | audited | scripts/jinia_guild_hideout.rs | parity-audit-2026-12-24-round19-pailaka-seven-signs §11 | F207 |
 | `instances/Kamaloka/Kamaloka.java` | 899 | audited | scripts/kamaloka.rs | parity-audit-2026-12-24-round18-kamaloka-kartia §2; Left: minion killed by no player not respawned |  |
 | `instances/KaraphonHabitat/KaraphonHabitat.java` | 96 | audited | scripts/karaphon_habitat.rs | R18-class-skill (`parity-audit-2026-12-24-round18-class-skill-npcs.md`) |  |
 | `instances/KartiasLabyrinth/KartiaBoss.java` | 153 | audited | scripts/kartias_labyrinth.rs | parity-audit-2026-12-24-round18-kamaloka-kartia §4 | F214 |
 | Kartia helpers, 6 files in `instances/KartiasLabyrinth/`: KartiaHelperAdolph.java (308), KartiaHelperBarton.java (272), KartiaHelperElise.java (296), KartiaHelperEliyah.java (192), KartiaHelperGuardian.java (253), KartiaHelperHayuk.java (257) | 1578 | audited | scripts/kartia_helpers.rs | parity-audit-2026-12-24-round18-kamaloka-kartia §5 | F214 |
 | `instances/KartiasLabyrinth/KartiaSupportTroop.java` | 87 | audited | scripts/kartia_helpers.rs | parity-audit-2026-12-24-round18-kamaloka-kartia §5 | F214 |
 | `instances/KartiasLabyrinth/KartiasLabyrinth.java` | 949 | audited | scripts/kartias_labyrinth.rs | parity-audit-2026-12-24-round18-kamaloka-kartia §4; Left: Watchman flight, walk after route | F214 |
-| `instances/LabyrinthOfBelis/LabyrinthOfBelis.java` | 599 | ported, not audited | scripts/labyrinth_of_belis.rs |  |  |
+| `instances/LabyrinthOfBelis/LabyrinthOfBelis.java` | 599 | audited | scripts/labyrinth_of_belis.rs | parity-audit-2026-12-24-round19-pailaka-seven-signs §3; Left: kills by the officer do not count (as in Java) |  |
 | `instances/MemoryOfDisaster/MemoryOfDisaster.java` | 1036 | ported, not audited | scripts/memory_of_disaster.rs |  | F252 |
 | `instances/MessiahOuter/MessiahOuter.java` | 1302 | ported, not audited | scripts/messiah_outer.rs |  | F251 |
 | `instances/MithrilMine/MithrilMine.java` | 216 | audited | scripts/mithril_mine.rs | R18-class-skill (`parity-audit-2026-12-24-round18-class-skill-npcs.md`) |  |
@@ -414,20 +414,20 @@ Paths relative to `dist/game/data/scripts/`; port paths relative to `crates/game
 | `instances/MysticTavern/StoryOfTauti/StoryOfTauti.java` | 988 | ported, not audited | scripts/story_of_tauti.rs |  | F252 |
 | `instances/NightmareKamaloka/NightmareKamaloka.java` | 180 | audited | scripts/nightmare_kamaloka.rs | parity-audit-2026-12-24-round18-kamaloka-kartia §3 | F247 |
 | `instances/NornilsGarden/NornilsGarden.java` | 320 | ported, not audited | scripts/nornils_garden.rs |  | F220 |
-| `instances/Nursery/Nursery.java` | 476 | ported, not audited | scripts/nursery.rs |  | F246 |
-| `instances/PailakaDevilsLegacy/PailakaDevilsLegacy.java` | 304 | ported, not audited | scripts/pailaka_devils_legacy.rs |  | F245 |
-| `instances/PailakaInjuredDragon/PailakaInjuredDragon.java` | 641 | ported, not audited | scripts/pailaka_injured_dragon.rs |  | F245 |
-| `instances/PailakaRuneCastle/PailakaRuneCastle.java` | 350 | ported, not audited | scripts/pailaka_rune_castle.rs |  | F245 |
-| `instances/PailakaSongOfIceAndFire/PailakaSongOfIceAndFire.java` | 193 | ported, not audited | scripts/pailaka_song_of_ice_and_fire.rs |  | F245 |
+| `instances/Nursery/Nursery.java` | 476 | audited | scripts/nursery.rs | parity-audit-2026-12-24-round19-pailaka-seven-signs §4 | F246 |
+| `instances/PailakaDevilsLegacy/PailakaDevilsLegacy.java` | 304 | audited | scripts/pailaka_devils_legacy.rs | parity-audit-2026-12-24-round19-pailaka-seven-signs §5 | F245 |
+| `instances/PailakaInjuredDragon/PailakaInjuredDragon.java` | 641 | audited | scripts/pailaka_injured_dragon.rs | parity-audit-2026-12-24-round19-pailaka-seven-signs §6; Left: LongRangeGuardRate (no NPC has it) | F245 |
+| `instances/PailakaRuneCastle/PailakaRuneCastle.java` | 350 | audited | scripts/pailaka_rune_castle.rs | parity-audit-2026-12-24-round19-pailaka-seven-signs §7; Left: waves sent by hate, not 1-HP blows | F245 |
+| `instances/PailakaSongOfIceAndFire/PailakaSongOfIceAndFire.java` | 193 | audited | scripts/pailaka_song_of_ice_and_fire.rs | parity-audit-2026-12-24-round19-pailaka-seven-signs §8 | F245 |
 | `instances/PrisonOfDarkness/PrisonOfDarkness.java` | 410 | ported, not audited | scripts/prison_of_darkness.rs |  | F219 |
-| `instances/SSQDisciplesNecropolisPast/SSQDisciplesNecropolisPast.java` | 454 | ported, not audited | scripts/ssq_disciples_necropolis_past.rs |  | F246 |
-| `instances/SSQElcadiasTent/SSQElcadiasTent.java` | 84 | ported, not audited | scripts/ssq_elcadias_tent.rs |  |  |
-| `instances/SSQHideoutOfTheDawn/SSQHideoutOfTheDawn.java` | 60 | ported, not audited | scripts/ssq_hideout_of_the_dawn.rs |  |  |
-| `instances/SSQLibraryOfSages/SSQLibraryOfSages.java` | 133 | ported, not audited | scripts/ssq_library_of_sages.rs |  | F210 |
-| `instances/SSQMonasteryOfSilence/SSQMonasteryOfSilence.java` | 246 | ported, not audited | scripts/ssq_monastery_of_silence.rs |  | F210 |
-| `instances/SSQSanctumOftheLordsOfDawn/SSQSanctumOftheLordsOfDawn.java` | 221 | ported, not audited | scripts/ssq_sanctum_of_the_lords_of_dawn.rs |  | F246 |
+| `instances/SSQDisciplesNecropolisPast/SSQDisciplesNecropolisPast.java` | 454 | audited | scripts/ssq_disciples_necropolis_past.rs | parity-audit-2026-12-24-round19-pailaka-seven-signs §9 | F246 |
+| `instances/SSQElcadiasTent/SSQElcadiasTent.java` | 84 | audited | scripts/ssq_elcadias_tent.rs | parity-audit-2026-12-24-round19-pailaka-seven-signs §10 |  |
+| `instances/SSQHideoutOfTheDawn/SSQHideoutOfTheDawn.java` | 60 | audited | scripts/ssq_hideout_of_the_dawn.rs | parity-audit-2026-12-24-round19-pailaka-seven-signs §10 |  |
+| `instances/SSQLibraryOfSages/SSQLibraryOfSages.java` | 133 | audited | scripts/ssq_library_of_sages.rs | parity-audit-2026-12-24-round19-pailaka-seven-signs §10 | F210 |
+| `instances/SSQMonasteryOfSilence/SSQMonasteryOfSilence.java` | 246 | audited | scripts/ssq_monastery_of_silence.rs | parity-audit-2026-12-24-round19-pailaka-seven-signs §10 | F210 |
+| `instances/SSQSanctumOftheLordsOfDawn/SSQSanctumOftheLordsOfDawn.java` | 221 | audited | scripts/ssq_sanctum_of_the_lords_of_dawn.rs | parity-audit-2026-12-24-round19-pailaka-seven-signs §10 | F246 |
 | `instances/TaintedDimension/TaintedDimension.java` | 321 | ported, not audited | scripts/tainted_dimension.rs |  | F250 |
-| `instances/TalkingIslandPast/TalkingIslandPast.java` | 145 | ported, not audited | scripts/talking_island_past.rs |  | F246 |
+| `instances/TalkingIslandPast/TalkingIslandPast.java` | 145 | audited | scripts/talking_island_past.rs | parity-audit-2026-12-24-round19-pailaka-seven-signs §10 | F246 |
 
 ### `vehicles` (9 files, 1,878 lines)
 

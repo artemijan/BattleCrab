@@ -53,7 +53,20 @@ const GO_NOW_KAIN_CAN_HANDLE_THIS: i32 = 1802647;
 const LEAVE_THIS_TO_ME_GO: i32 = 1802646;
 const LEAVE_THIS_PLACE_TO_KAIN_NGO_TO_THE_NEXT_ROOM: i32 = 1802614;
 
+/// The status the Mysterious Wizard's last page sets: the Atelia is the
+/// player's and the chamber is done.
+const WIZARD_DONE: i32 = 6;
+
 pub struct ChamberOfProphecies;
+
+/// Q10753 at Gereth's step: cond 14 (his first page), or 15/16 (his page
+/// for a way back in).
+fn on_gereths_step(ctx: &mut QuestCtx) -> bool {
+    ctx.with_other_quest(q10753::QUEST_NAME, |qs| {
+        qs.has_qs() && qs.is_started() && (14..=16).contains(&qs.cond())
+    })
+    .unwrap_or(false)
+}
 
 /// `startQuestTimer(name, time, npc, player[, repeating])`: refused while a
 /// same-key timer lives.
@@ -262,9 +275,10 @@ impl QuestScript for ChamberOfProphecies {
                 );
                 return Some(event.to_string());
             }
+            // J, fixed: Java set cond 16 for any state of the quest, even when
+            // the entry was refused (level 85) or the quest long past Gereth.
             "enterInstance" => {
-                if ctx.has_other_quest_state(q10753::QUEST_NAME) {
-                    ctx.enter_instance(TEMPLATE_ID);
+                if on_gereths_step(ctx) && ctx.enter_instance(TEMPLATE_ID).is_some() {
                     if ctx.quest_items_count(PROPHECY_MACHINE) > 0 {
                         ctx.take_items(PROPHECY_MACHINE, 1);
                     }
@@ -335,21 +349,24 @@ impl QuestScript for ChamberOfProphecies {
                 }
                 ctx.cancel_timer("BROADCAST_TEXT", npc, player);
             }
-            "exit" => {
+            // J, fixed: Java let `exit` (and its cond 17) through from anywhere,
+            // at any step; see `status`.
+            "exit" if world != 0 && ctx.instance_status(world) >= WIZARD_DONE => {
                 start_timer(ctx, "finish", 3000, npc, false);
                 ctx.send_sm_int(
                     sm_ids::THIS_DUNGEON_WILL_EXPIRE_IN_S1_MIN_YOU_WILL_BE_FORCED_OUT_OF_THE_DUNGEON_WHEN_THE_TIME_EXPIRES,
                     1,
                 );
                 ctx.with_other_quest(q10753::QUEST_NAME, |qs| {
-                    if qs.has_qs() {
+                    if qs.has_qs() && qs.is_started() && qs.is_cond(16) {
                         qs.set_cond(17, true);
                     }
                 });
             }
             // Everything below needs the player inside this instance.
             _ if world == 0 => {}
-            "33996-02.html" => {
+            // A second touch of a Grail already gone gives no second Atelia.
+            "33996-02.html" if ctx.instance_npc(world, GRAIL).is_some() => {
                 ctx.open_close_instance_door(world, DOOR_4, false);
                 ctx.instance_show_usm(world, USM_Q015_E);
                 ctx.despawn_instance_group(world, "q10753_16_instance_grail");
@@ -365,8 +382,13 @@ impl QuestScript for ChamberOfProphecies {
                 return Some(event.to_string());
             }
             "teleport" => Self::teleport(ctx, world),
+            // J, fixed: Java offered Kain's farewell (`exit`, cond 17) from
+            // status 5, which room 3's second wave already sets, before the
+            // Grail was touched: the player left without the Atelia and Queen
+            // Navari never took the quest further. The farewell waits for the
+            // wizard's last page (status 6).
             "status" => {
-                let html = if ctx.instance_status(world) < 5 {
+                let html = if ctx.instance_status(world) < WIZARD_DONE {
                     "31639-01.html"
                 } else {
                     "31639-02.html"

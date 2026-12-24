@@ -235,7 +235,6 @@ need an audit first. V items come first in each group.
 - [ ] **M** Istina battleTeleport answers only while the fight is on; Java teleports in any status — round5-bosses-b §5.2
 - [ ] **M** Freya IceQueensCastle ATTACK_KNIGHT: the port adds hate only; Java also sets the attack intention — round5-bosses-b §7.1
 - [ ] **M** Not traced: grand boss respawn bookkeeping on kill (GrandBossManager status and respawn_time) boss by boss — round5-bosses-b §Not reached
-- [ ] **M** Not audited: instance scripts SSQDisciplesNecropolisPast (196's Seals of Binding, Lilims, doors) and SSQSanctumOftheLordsOfDawn — round9-quests §Not reached
 - [ ] **M** Not compared: Seven Signs/Freya instance templates' spawn lists and door states beyond what the scripts name — round9-quests §Not reached
 - [ ] **M** Not audited: Ice Queen's Castle fights (IceQueensCastle, IceQueensCastleBattle, FreyasSteward, Sirra), only the 10285/10286 hand-offs — round9-quests §Not reached
 - [ ] **J** Sailren: a kill outside the zone is ignored (Java behaviour copied) — round5-bosses-a §7.9
