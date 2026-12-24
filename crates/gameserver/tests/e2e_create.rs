@@ -199,13 +199,14 @@ impl LoginClient {
 /// `PlayFail` (`is_login_possible` false) means the game server has not yet
 /// registered and reported itself up — on a loaded CI runner that can take
 /// longer than the fixed wait after `start_game` (seen as "PlayOk: 6 != 7").
-/// The flow is retried until it is, for up to 10 s.
+/// The flow is retried until it is, for up to 10 s. This is also the wait for
+/// the game server's boot: the tests log in as soon as both servers listen.
 async fn do_login(addr: std::net::SocketAddr, user: &str, password: &str) -> (i32, i32, i32, i32) {
-    for _ in 0..100 {
+    for _ in 0..400 {
         if let Some(keys) = try_login(addr, user, password).await {
             return keys;
         }
-        tokio::time::sleep(Duration::from_millis(100)).await;
+        tokio::time::sleep(Duration::from_millis(25)).await;
     }
     panic!("PlayOk: the game server never became available");
 }
@@ -274,10 +275,20 @@ async fn try_login(
 
 // ---------- game server ----------
 
+/// The datapack, parsed off the async threads from the cwd (`dist/game`) the
+/// caller has set, while the databases and the login server start.
+fn load_game_data() -> tokio::task::JoinHandle<gameserver::data::GameData> {
+    tokio::task::spawn_blocking(gameserver::data::GameData::load)
+}
+
+/// `security` is the shipped `Security.ini` defaults unless the test says
+/// otherwise; both the game thread and the listener get it.
 async fn start_game(
     gs_login_addr: std::net::SocketAddr,
     db_url: String,
     cfg: gameserver::config::CombatConfig,
+    data: gameserver::data::GameData,
+    security: gameserver::config::SecurityConfig,
 ) -> std::net::SocketAddr {
     use gameserver::db::{self, DbCommand};
     use gameserver::events::GameEvent;
@@ -312,7 +323,6 @@ async fn start_game(
     let (path_tx, path_req_rx) = std::sync::mpsc::channel();
     gameserver::geo::worker::spawn(geo.clone(), Default::default(), path_req_rx, path_event_tx);
 
-    let data = gameserver::data::GameData::load();
     let (login_ready_tx, login_ready_rx) = tokio::sync::oneshot::channel::<()>();
     let _game = game_loop::spawn(
         Shutdown::new(),
@@ -331,7 +341,7 @@ async fn start_game(
             delete_days: 3,
             starting_adena: 100,
             cfg,
-            security: gameserver::config::SecurityConfig::default(),
+            security: security.clone(),
         },
     );
 
@@ -363,9 +373,7 @@ async fn start_game(
         protocol_list: vec![110],
         server_id: 1,
         is_classic: true,
-        // The shipped `Security.ini` defaults, so the transport limits are
-        // exercised by the end-to-end tests rather than bypassed by them.
-        security: gameserver::config::SecurityConfig::default(),
+        security,
         // The dist `Network.ini` policy, so the e2e path runs with dropping
         // armed (the threshold is far above anything this test queues).
         drop_packets: true,
@@ -506,87 +514,124 @@ async fn enter_lobby(
 /// The S5 gate: a level-1 character of every starting class (`FIRST_CLASS_GROUP`,
 /// all seven races) is created, persists, and enters the world, and its
 /// UserInfo carries the race, class and the template's LUC/CHA.
+///
+/// The classes go through at once, each on its own account. Done one after
+/// another they spent 600 ms each waiting out the listener's connection
+/// flood window (`FastConnectionTime` 350 ms between two connections from one
+/// address), so this test turns that rule off; `full_login_to_character_create`
+/// still runs with the shipped `Security.ini` defaults.
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
 async fn every_starting_class_creates_and_enters_the_world() {
-    let test_db = migrated_db("e2e_classes").await;
     std::env::set_current_dir(concat!(env!("CARGO_MANIFEST_DIR"), "/../../dist/game")).unwrap();
-    let (login_addr, gs_addr) = start_login().await;
-    let game_addr = start_game(gs_addr, test_db.url.clone(), {
-        let mut cfg = gameserver::config::CombatConfig::default();
-        cfg.character.disable_tutorial = true;
-        cfg
-    })
+    let data = load_game_data();
+    let (test_db, (login_addr, gs_addr)) = tokio::join!(migrated_db("e2e_classes"), start_login());
+    let data = data.await.unwrap();
+    let templates = Arc::new(data.player_templates.clone());
+    let security = gameserver::config::SecurityConfig {
+        enable_connection_flood_protection: false,
+        ..Default::default()
+    };
+    let game_addr = start_game(
+        gs_addr,
+        test_db.url.clone(),
+        {
+            let mut cfg = gameserver::config::CombatConfig::default();
+            cfg.character.disable_tutorial = true;
+            cfg
+        },
+        data,
+        security,
+    )
     .await;
-    tokio::time::sleep(Duration::from_millis(600)).await;
-    let templates = gameserver::data::player_template::PlayerTemplateData::load();
 
+    let mut classes = tokio::task::JoinSet::new();
     for (n, &(class_id, race, _)) in gameserver::data::player_template::CREATABLE_CLASSES
         .iter()
         .enumerate()
     {
-        let race = race as i32;
-        // Ertheia is female-only, and class 124 is the female Kamael soldier.
-        let female = race == 6 || class_id == 124;
-        let account = format!("cls{}x{n}", std::process::id() % 10000);
-        let name = format!("C{}x{n}", std::process::id() % 10000);
-
-        let mut g = enter_lobby(login_addr, game_addr, &account).await;
-        assert_eq!(g.recv().await[0], 0x09, "CharSelectionInfo");
-        let mut w = PacketWriter::new();
-        w.write_u8(0x0C); // CharacterCreate
-        w.write_bytes(&u16str(&name));
-        w.write_i32(race);
-        w.write_i32(i32::from(female));
-        w.write_i32(class_id);
-        for _ in 0..9 {
-            w.write_i32(0); // six stats, hair style, hair colour, face
-        }
-        g.send(&w.into_bytes()).await;
-        let created = g.recv().await;
-        assert_eq!(created[0], 0x0F, "class {class_id}: CharCreateOk");
-        drop(g);
-        tokio::time::sleep(Duration::from_millis(300)).await;
-
-        let mut g = enter_lobby(login_addr, game_addr, &account).await;
-        let sel = g.recv().await;
-        assert_eq!(sel[0], 0x09, "CharSelectionInfo on relogin");
-        assert_eq!(i32::from_le_bytes(sel[1..5].try_into().unwrap()), 1);
-        let mut w = PacketWriter::new();
-        w.write_u8(0x12); // CharacterSelect
-        w.write_i32(0);
-        w.write_i16(0);
-        w.write_i32(0);
-        w.write_i32(0);
-        w.write_i32(0);
-        g.send(&w.into_bytes()).await;
-        assert_eq!(g.recv().await[0], 0x0B, "class {class_id}: CharSelected");
-        g.send(&[0xD0, 0x21, 0x00]).await;
-        assert_eq!(g.recv().await[0], 0xFE, "ExUISetting");
-        g.send(&[0x11]).await; // EnterWorld
-        let ui = g.recv().await;
-        assert_eq!(ui[0], 0x32, "class {class_id}: UserInfo");
-
-        // RELATION (4) then BASIC_INFO: len, name, gm, race, sex, base class,
-        // class, level; then BASE_STATS: len and eight shorts, LUC/CHA last.
-        let short = |p: usize| i16::from_le_bytes([ui[p], ui[p + 1]]);
-        let basic = 18;
-        let name_units = short(basic + 2) as usize;
-        let p = basic + 4 + name_units * 2;
-        assert_eq!(i32::from(ui[p + 1]), race, "class {class_id}: race");
-        assert_eq!(ui[p + 2] != 0, female, "class {class_id}: sex");
-        let class = |o: usize| i32::from_le_bytes(ui[p + o..p + o + 4].try_into().unwrap());
-        assert_eq!((class(3), class(7)), (class_id, class_id));
-        assert_eq!(ui[p + 11], 1, "class {class_id}: level 1");
-        let stats = basic + short(basic) as usize;
-        let t = templates.get(class_id).unwrap();
-        assert_eq!(
-            (short(stats + 14), short(stats + 16)),
-            (t.base_luc as i16, t.base_cha as i16),
-            "class {class_id}: LUC/CHA"
-        );
-        drop(g);
-        tokio::time::sleep(Duration::from_millis(300)).await;
+        let templates = templates.clone();
+        classes.spawn(async move {
+            create_and_enter(login_addr, game_addr, n, class_id, race as i32, &templates).await;
+        });
     }
+    while let Some(done) = classes.join_next().await {
+        if let Err(e) = done {
+            std::panic::resume_unwind(e.into_panic());
+        }
+    }
+}
+
+/// One class of [`every_starting_class_creates_and_enters_the_world`], on its
+/// own account and name (`n`).
+async fn create_and_enter(
+    login_addr: std::net::SocketAddr,
+    game_addr: std::net::SocketAddr,
+    n: usize,
+    class_id: i32,
+    race: i32,
+    templates: &gameserver::data::player_template::PlayerTemplateData,
+) {
+    // Ertheia is female-only, and class 124 is the female Kamael soldier.
+    let female = race == 6 || class_id == 124;
+    let account = format!("cls{}x{n}", std::process::id() % 10000);
+    let name = format!("C{}x{n}", std::process::id() % 10000);
+
+    let mut g = enter_lobby(login_addr, game_addr, &account).await;
+    assert_eq!(g.recv().await[0], 0x09, "CharSelectionInfo");
+    let mut w = PacketWriter::new();
+    w.write_u8(0x0C); // CharacterCreate
+    w.write_bytes(&u16str(&name));
+    w.write_i32(race);
+    w.write_i32(i32::from(female));
+    w.write_i32(class_id);
+    for _ in 0..9 {
+        w.write_i32(0); // six stats, hair style, hair colour, face
+    }
+    g.send(&w.into_bytes()).await;
+    let created = g.recv().await;
+    assert_eq!(created[0], 0x0F, "class {class_id}: CharCreateOk");
+    drop(g);
+    // Let the logout reach the login server, or it refuses the same account
+    // as still in game.
+    tokio::time::sleep(Duration::from_millis(300)).await;
+
+    let mut g = enter_lobby(login_addr, game_addr, &account).await;
+    let sel = g.recv().await;
+    assert_eq!(sel[0], 0x09, "CharSelectionInfo on relogin");
+    assert_eq!(i32::from_le_bytes(sel[1..5].try_into().unwrap()), 1);
+    let mut w = PacketWriter::new();
+    w.write_u8(0x12); // CharacterSelect
+    w.write_i32(0);
+    w.write_i16(0);
+    w.write_i32(0);
+    w.write_i32(0);
+    w.write_i32(0);
+    g.send(&w.into_bytes()).await;
+    assert_eq!(g.recv().await[0], 0x0B, "class {class_id}: CharSelected");
+    g.send(&[0xD0, 0x21, 0x00]).await;
+    assert_eq!(g.recv().await[0], 0xFE, "ExUISetting");
+    g.send(&[0x11]).await; // EnterWorld
+    let ui = g.recv().await;
+    assert_eq!(ui[0], 0x32, "class {class_id}: UserInfo");
+
+    // RELATION (4) then BASIC_INFO: len, name, gm, race, sex, base class,
+    // class, level; then BASE_STATS: len and eight shorts, LUC/CHA last.
+    let short = |p: usize| i16::from_le_bytes([ui[p], ui[p + 1]]);
+    let basic = 18;
+    let name_units = short(basic + 2) as usize;
+    let p = basic + 4 + name_units * 2;
+    assert_eq!(i32::from(ui[p + 1]), race, "class {class_id}: race");
+    assert_eq!(ui[p + 2] != 0, female, "class {class_id}: sex");
+    let class = |o: usize| i32::from_le_bytes(ui[p + o..p + o + 4].try_into().unwrap());
+    assert_eq!((class(3), class(7)), (class_id, class_id));
+    assert_eq!(ui[p + 11], 1, "class {class_id}: level 1");
+    let stats = basic + short(basic) as usize;
+    let t = templates.get(class_id).unwrap();
+    assert_eq!(
+        (short(stats + 14), short(stats + 16)),
+        (t.base_luc as i16, t.base_cha as i16),
+        "class {class_id}: LUC/CHA"
+    );
 }
 
 // This test was broken (a 120 s timeout, not an assertion failure) from its
@@ -610,36 +655,45 @@ async fn every_starting_class_creates_and_enters_the_world() {
 // suite's longest test).
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
 async fn full_login_to_character_create() {
-    // A fresh game database with the real schema, from the migrations.
-    let test_db = migrated_db("e2e").await;
-    let db_url = test_db.url.clone();
     std::env::set_current_dir(concat!(env!("CARGO_MANIFEST_DIR"), "/../../dist/game")).unwrap();
-
-    let (login_addr, gs_addr) = start_login().await;
-    let game_addr = start_game(gs_addr, db_url.clone(), {
-        // This dist runs `EnableVitality = True`, and `EnterWorld` gates the
-        // `ExVitalityEffectInfo` block on it — the burst this test walks
-        // packet-by-packet only matches with it on.
-        let mut cfg = gameserver::config::CombatConfig::default();
-        cfg.character.enable_vitality = true;
-        // The one protector this scripted client cannot satisfy: it re-selects
-        // its character milliseconds after the first select, and the 3-second
-        // `CharacterSelect` window silently swallows that (see the re-select
-        // below). Only this slot is turned off; the other fourteen still gate
-        // the flow.
-        cfg.flood_protector
-            .disable(gameserver::config::flood_protector::FloodAction::CharacterSelect);
-        // The fresh Human Mystic arms the Q255 newbie tutorial on login, which
-        // fires 5 s later and starts the quest — pushing an unsolicited
-        // `QuestList` (+ tutorial voice/html). On a loaded CI runner the test
-        // is still mid-exchange by then, and the QuestList lands where a
-        // request's reply is expected (seen as "ExSendManorList: 134 != 254").
-        cfg.character.disable_tutorial = true;
-        cfg
-    })
+    let data = load_game_data();
+    // A fresh game database with the real schema, from the migrations.
+    let (test_db, (login_addr, gs_addr)) = tokio::join!(migrated_db("e2e"), start_login());
+    let db_url = test_db.url.clone();
+    // The server's datapack, and the one the HP/MP checks below read.
+    let data = data.await.unwrap();
+    let game_addr = start_game(
+        gs_addr,
+        db_url.clone(),
+        {
+            // This dist runs `EnableVitality = True`, and `EnterWorld` gates the
+            // `ExVitalityEffectInfo` block on it — the burst this test walks
+            // packet-by-packet only matches with it on.
+            let mut cfg = gameserver::config::CombatConfig::default();
+            cfg.character.enable_vitality = true;
+            // The one protector this scripted client cannot satisfy: it re-selects
+            // its character milliseconds after the first select, and the 3-second
+            // `CharacterSelect` window silently swallows that (see the re-select
+            // below). Only this slot is turned off; the other fourteen still gate
+            // the flow.
+            cfg.flood_protector
+                .disable(gameserver::config::flood_protector::FloodAction::CharacterSelect);
+            // The fresh Human Mystic arms the Q255 newbie tutorial on login, which
+            // fires 5 s later and starts the quest — pushing an unsolicited
+            // `QuestList` (+ tutorial voice/html). On a loaded CI runner the test
+            // is still mid-exchange by then, and the QuestList lands where a
+            // request's reply is expected (seen as "ExSendManorList: 134 != 254").
+            cfg.character.disable_tutorial = true;
+            cfg
+        },
+        data.clone(),
+        {
+            // The shipped `Security.ini` defaults, so the transport limits are
+            // exercised by this end-to-end test rather than bypassed.
+            gameserver::config::SecurityConfig::default()
+        },
+    )
     .await;
-    // Give the game server time to register with the login server.
-    tokio::time::sleep(Duration::from_millis(600)).await;
 
     let account = format!("e2e{}", std::process::id() % 100000);
     let (lo1, lo2, po1, po2) = do_login(login_addr, &account, "pw").await;
@@ -786,7 +840,6 @@ async fn full_login_to_character_create() {
     // Walk the masked blocks to MAX_HPCPMP and check the computed HP/MP match the
     // model (base level-table HP/MP × CON/MEN bonus, truncated like Java).
     let (max_hp, max_mp) = parse_userinfo_hpmp(&ui);
-    let data = gameserver::data::GameData::load(); // cwd is dist/game
     let mystic = data.player_templates.get(10).unwrap();
     // The Human Mystic enters world wearing its initial gear (Apprentice's
     // Tunic +19 MP, Stockings +10 MP), so the enter-world UserInfo Max MP is
@@ -1006,7 +1059,6 @@ async fn full_login_to_character_create() {
     // --- Logout (0x00): LeaveWorld, then the server closes the connection.
     g2.send(&[0x00]).await;
     assert_eq!(g2.recv_skip_status_update().await[0], 0x84, "LeaveWorld");
-    tokio::time::sleep(Duration::from_millis(300)).await; // let the store land
 
     // The Mystic's 8 initial skills were written to character_skills: the class
     // tree's 5 level-1 autoGet skills plus the common tree's Lucky, Common Craft
@@ -1015,12 +1067,23 @@ async fn full_login_to_character_create() {
     use models::entity::{character_skills, characters};
     use sea_orm::{ColumnTrait, EntityTrait, PaginatorTrait, QueryFilter};
     let check = commons::db::connect(&db_url, 1).await.unwrap();
-    let stored = characters::Entity::find()
-        .filter(characters::Column::CharName.eq(name.as_str()))
-        .one(&check)
-        .await
-        .unwrap()
-        .expect("the created character");
+    // The store lands on the database thread after `LeaveWorld`: read the row
+    // until it shows the logout, for up to 5 s.
+    let mut stored;
+    let mut waits = 0;
+    loop {
+        stored = characters::Entity::find()
+            .filter(characters::Column::CharName.eq(name.as_str()))
+            .one(&check)
+            .await
+            .unwrap()
+            .expect("the created character");
+        if (stored.online == Some(0) && stored.last_access > 0) || waits == 200 {
+            break;
+        }
+        waits += 1;
+        tokio::time::sleep(Duration::from_millis(25)).await;
+    }
     let skill_count = character_skills::Entity::find()
         .filter(character_skills::Column::CharId.eq(stored.char_id))
         .count(&check)
@@ -1122,7 +1185,14 @@ async fn drop_check() {
         cfg.rates.drop_amount_by_id.get(&57),
         cfg.character.auto_loot,
     );
-    let game_addr = start_game(gs_addr, db_url.clone(), cfg).await;
+    let game_addr = start_game(
+        gs_addr,
+        db_url.clone(),
+        cfg,
+        gameserver::data::GameData::load(),
+        gameserver::config::SecurityConfig::default(),
+    )
+    .await;
     tokio::time::sleep(Duration::from_millis(600)).await;
 
     let account = format!("drop{}", std::process::id() % 100000);

@@ -598,9 +598,14 @@ impl Robot {
     }
 }
 
+/// How many tests the walks are dealt into, one `the_robot_walks_part_N` each.
+/// A quest is a fresh dist world, about 0.4 s on CI, and each test decodes the
+/// datapack once; 32 parts of five or six quests keep a part near 3 s.
+const PARTS: usize = 32;
+
 fn walk(part: usize) {
     let mut wrong = Vec::new();
-    for &id in BLOCK.iter().skip(part).step_by(8) {
+    for &id in BLOCK.iter().skip(part).step_by(PARTS) {
         let stuck = STUCK.iter().find(|(quest, _)| *quest == id);
         match (Robot::new(id).walk(), stuck) {
             (Err(how), None) => wrong.push(format!("{id}: {how}")),
@@ -649,4 +654,124 @@ fn the_robot_walks_part_6() {
 #[test]
 fn the_robot_walks_part_7() {
     walk(7);
+}
+
+#[test]
+fn the_robot_walks_part_8() {
+    walk(8);
+}
+
+#[test]
+fn the_robot_walks_part_9() {
+    walk(9);
+}
+
+#[test]
+fn the_robot_walks_part_10() {
+    walk(10);
+}
+
+#[test]
+fn the_robot_walks_part_11() {
+    walk(11);
+}
+
+#[test]
+fn the_robot_walks_part_12() {
+    walk(12);
+}
+
+#[test]
+fn the_robot_walks_part_13() {
+    walk(13);
+}
+
+#[test]
+fn the_robot_walks_part_14() {
+    walk(14);
+}
+
+#[test]
+fn the_robot_walks_part_15() {
+    walk(15);
+}
+
+#[test]
+fn the_robot_walks_part_16() {
+    walk(16);
+}
+
+#[test]
+fn the_robot_walks_part_17() {
+    walk(17);
+}
+
+#[test]
+fn the_robot_walks_part_18() {
+    walk(18);
+}
+
+#[test]
+fn the_robot_walks_part_19() {
+    walk(19);
+}
+
+#[test]
+fn the_robot_walks_part_20() {
+    walk(20);
+}
+
+#[test]
+fn the_robot_walks_part_21() {
+    walk(21);
+}
+
+#[test]
+fn the_robot_walks_part_22() {
+    walk(22);
+}
+
+#[test]
+fn the_robot_walks_part_23() {
+    walk(23);
+}
+
+#[test]
+fn the_robot_walks_part_24() {
+    walk(24);
+}
+
+#[test]
+fn the_robot_walks_part_25() {
+    walk(25);
+}
+
+#[test]
+fn the_robot_walks_part_26() {
+    walk(26);
+}
+
+#[test]
+fn the_robot_walks_part_27() {
+    walk(27);
+}
+
+#[test]
+fn the_robot_walks_part_28() {
+    walk(28);
+}
+
+#[test]
+fn the_robot_walks_part_29() {
+    walk(29);
+}
+
+#[test]
+fn the_robot_walks_part_30() {
+    walk(30);
+}
+
+#[test]
+fn the_robot_walks_part_31() {
+    walk(31);
 }
