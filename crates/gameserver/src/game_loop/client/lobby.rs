@@ -897,7 +897,7 @@ pub(crate) fn handle_enter_world(world: &mut World, client_id: u32) {
     // A clan member gets the clan packets from `clans::on_enter_world`; the
     // clanless get the recruitment-board alarm instead.
     if player.clan_id == 0 {
-        session.send(ew::ex_pledge_waiting_list_alarm());
+        session.send(server_packets::ex_pledge_waiting_list_alarm());
     }
     session.send(ew::ex_subjob_info(player, ew::SUBJOB_NO_CHANGES));
     let max_load = crate::game_loop::stats::weight::max_load(world, player.object_id);

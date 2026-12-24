@@ -246,8 +246,8 @@ Grouped by package. A subpackage whose files all share one status and reference 
 | `clientpackets/RequestPetitionCancel` | 87 | ported, not audited | game_loop/moderation/petition.rs |  |
 | `clientpackets/RequestPetitionFeedback` | 75 | ported, not audited | game_loop/moderation/petition.rs, db/types/command.rs (+1) |  |
 | `clientpackets/RequestPledgeCrest` | 51 | audited | game_loop/clans/crests.rs, network/server_packets/clan.rs | parity-audit-2026-12-24-round14-clan-admin §4 |
-| `clientpackets/RequestPledgeDraftListApply` | 84 | ported, not audited | game_loop/clans/recruit.rs |  |
-| `clientpackets/RequestPledgeDraftListSearch` | 65 | ported, not audited | game_loop/clans/recruit.rs |  |
+| `clientpackets/RequestPledgeDraftListApply` | 84 | audited | game_loop/clans/recruit.rs | parity-audit-2026-12-24-round15-clan-recruit-pledge-v2 §1 |
+| `clientpackets/RequestPledgeDraftListSearch` | 65 | audited | game_loop/clans/recruit.rs | parity-audit-2026-12-24-round15-clan-recruit-pledge-v2 §1. Left: offline rows show the registration-time copy |
 | `clientpackets/RequestPledgeExtendedInfo` | 35 | n/a | network/client_packets/mod.rs | empty runImpl in Java (client_packets/mod.rs) |
 | `clientpackets/RequestPledgeInfo` | 55 | audited | game_loop/clans/mod.rs, network/server_packets/clan.rs | parity-audit-2026-12-24-round14-clan-admin §1 |
 | `clientpackets/RequestPledgeMemberInfo` | 67 | audited | game_loop/clans/ranks.rs | parity-audit-2026-12-24-round14-clan-admin §2 |
@@ -255,20 +255,20 @@ Grouped by package. A subpackage whose files all share one status and reference 
 | `clientpackets/RequestPledgeMemberPowerInfo` | 65 | audited | game_loop/clans/ranks.rs | parity-audit-2026-12-24-round14-clan-admin §2 |
 | `clientpackets/RequestPledgePower` | 77 | audited | game_loop/clans/ranks.rs, model/clan.rs | parity-audit-2026-12-24-round14-clan-admin §2 |
 | `clientpackets/RequestPledgePowerGradeList` | 49 | audited | game_loop/clans/ranks.rs | parity-audit-2026-12-24-round14-clan-admin §2 |
-| `clientpackets/RequestPledgeRecruitApplyInfo` | 61 | ported, not audited | game_loop/clans/mod.rs |  |
-| `clientpackets/RequestPledgeRecruitBoardAccess` | 111 | ported, not audited | game_loop/clans/recruit.rs |  |
-| `clientpackets/RequestPledgeRecruitBoardDetail` | 54 | ported, not audited | game_loop/clans/recruit.rs |  |
-| `clientpackets/RequestPledgeRecruitBoardSearch` | 76 | ported, not audited | game_loop/clans/recruit.rs |  |
-| `clientpackets/RequestPledgeRecruitInfo` | 54 | ported, not audited | game_loop/clans/mod.rs |  |
+| `clientpackets/RequestPledgeRecruitApplyInfo` | 61 | audited | game_loop/clans/mod.rs | parity-audit-2026-12-24-round15-clan-recruit-pledge-v2 §1 |
+| `clientpackets/RequestPledgeRecruitBoardAccess` | 111 | audited | game_loop/clans/recruit.rs | parity-audit-2026-12-24-round15-clan-recruit-pledge-v2 §1 |
+| `clientpackets/RequestPledgeRecruitBoardDetail` | 54 | audited | game_loop/clans/recruit.rs | parity-audit-2026-12-24-round15-clan-recruit-pledge-v2 §1 |
+| `clientpackets/RequestPledgeRecruitBoardSearch` | 76 | audited | game_loop/clans/recruit.rs | parity-audit-2026-12-24-round15-clan-recruit-pledge-v2 §1. Left: unsorted order is map order |
+| `clientpackets/RequestPledgeRecruitInfo` | 54 | audited | game_loop/clans/mod.rs | parity-audit-2026-12-24-round15-clan-recruit-pledge-v2 §1 |
 | `clientpackets/RequestPledgeReorganizeMember` | 91 | audited | game_loop/clans/ranks.rs | parity-audit-2026-12-24-round14-clan-admin §2 |
 | `clientpackets/RequestPledgeSetAcademyMaster` | 158 | audited | game_loop/clans/academy.rs, model/clan.rs | parity-audit-2026-12-24-round14-clan-admin §3 |
 | `clientpackets/RequestPledgeSetMemberPowerGrade` | 88 | audited | game_loop/clans/ranks.rs | parity-audit-2026-12-24-round14-clan-admin §2 |
-| `clientpackets/RequestPledgeSignInForOpenJoiningMethod` | 136 | ported, not audited | game_loop/clans/recruit.rs, model/clan_entry.rs |  |
-| `clientpackets/RequestPledgeWaitingApplied` | 48 | ported, not audited | game_loop/clans/recruit.rs |  |
-| `clientpackets/RequestPledgeWaitingApply` | 81 | ported, not audited | game_loop/clans/recruit.rs |  |
-| `clientpackets/RequestPledgeWaitingList` | 46 | ported, not audited | game_loop/clans/recruit.rs |  |
-| `clientpackets/RequestPledgeWaitingUser` | 59 | ported, not audited | game_loop/clans/recruit.rs |  |
-| `clientpackets/RequestPledgeWaitingUserAccept` | 131 | ported, not audited | game_loop/clans/recruit.rs |  |
+| `clientpackets/RequestPledgeSignInForOpenJoiningMethod` | 136 | audited | game_loop/clans/recruit.rs, model/clan_entry.rs | parity-audit-2026-12-24-round15-clan-recruit-pledge-v2 §1 |
+| `clientpackets/RequestPledgeWaitingApplied` | 48 | audited | game_loop/clans/recruit.rs | parity-audit-2026-12-24-round15-clan-recruit-pledge-v2 §1 |
+| `clientpackets/RequestPledgeWaitingApply` | 81 | audited | game_loop/clans/recruit.rs | parity-audit-2026-12-24-round15-clan-recruit-pledge-v2 §1 |
+| `clientpackets/RequestPledgeWaitingList` | 46 | audited | game_loop/clans/recruit.rs | parity-audit-2026-12-24-round15-clan-recruit-pledge-v2 §1. Left: any member may read the queue, as in Java |
+| `clientpackets/RequestPledgeWaitingUser` | 59 | audited | game_loop/clans/recruit.rs | parity-audit-2026-12-24-round15-clan-recruit-pledge-v2 §1. Left: any member may read the queue, as in Java |
+| `clientpackets/RequestPledgeWaitingUserAccept` | 131 | audited | game_loop/clans/recruit.rs | parity-audit-2026-12-24-round15-clan-recruit-pledge-v2 §1 |
 | `clientpackets/RequestPledgeWarList` | 57 | audited | game_loop/clans/wars.rs | parity-audit-2026-12-24-round14-clan-admin §6 |
 | `clientpackets/RequestPostAttachment` | 261 | audited | game_loop/mail/attachments.rs | parity-audit-2026-12-22 §B Mail; parity-checked "Mail send, read, cancel, lists" |
 | `clientpackets/RequestPostItemList` | 62 | audited | game_loop/mail/mod.rs | parity-audit-2026-12-22 §B Mail; parity-checked "Mail send, read, cancel, lists" |
@@ -482,21 +482,21 @@ Grouped by package. A subpackage whose files all share one status and reference 
 
 | Java path | Lines | Status | Port location | Audit ref / note |
 |---|---:|---|---|---|
-| `clientpackets/pledgeV2/RequestExPledgeAnnounce` | 57 | ported, not audited | game_loop/clans/announce.rs |  |
-| `clientpackets/pledgeV2/RequestExPledgeAnnounceSet` | 62 | partial | game_loop/clans/announce.rs | PLAN F12 |
-| `clientpackets/pledgeV2/RequestExPledgeContributionInfo` | 51 | ported, not audited | game_loop/clans/contribution.rs |  |
-| `clientpackets/pledgeV2/RequestExPledgeContributionRank` | 58 | partial | game_loop/clans/contribution.rs | PLAN F11 |
-| `clientpackets/pledgeV2/RequestExPledgeContributionReward` | 70 | partial | game_loop/clans/contribution.rs | PLAN F10 |
-| `clientpackets/pledgeV2/RequestExPledgeItemBuy` | 109 | partial | game_loop/clans/shop.rs, data/clan_shop_data.rs | PLAN F6 |
-| `clientpackets/pledgeV2/RequestExPledgeItemList` | 48 | ported, not audited | game_loop/clans/shop.rs |  |
-| `clientpackets/pledgeV2/RequestExPledgeLevelUp` | 54 | ported, not audited | game_loop/clans/ranks.rs |  |
-| `clientpackets/pledgeV2/RequestExPledgeMasteryInfo` | 48 | partial | game_loop/clans/mastery.rs | PLAN F1, F4 |
-| `clientpackets/pledgeV2/RequestExPledgeMasteryReset` | 72 | partial | game_loop/clans/mastery.rs | PLAN F1, F4 |
-| `clientpackets/pledgeV2/RequestExPledgeMasterySet` | 119 | partial | game_loop/clans/mastery.rs, game_loop/skills/acquire.rs | parity-audit-2026-12-22-round2 §1 (clan skills route) + PLAN F1 |
-| `clientpackets/pledgeV2/RequestExPledgeMissionInfo` | 50 | ported, not audited | game_loop/clans/mission.rs |  |
-| `clientpackets/pledgeV2/RequestExPledgeMissionReward` | 86 | ported, not audited | game_loop/clans/mission.rs |  |
-| `clientpackets/pledgeV2/RequestExPledgeSkillActivate` | 123 | partial | game_loop/clans/mastery.rs | PLAN F2, F3 |
-| `clientpackets/pledgeV2/RequestExPledgeSkillInfo` | 103 | partial | game_loop/clans/mastery.rs | PLAN F2, F3 |
+| `clientpackets/pledgeV2/RequestExPledgeAnnounce` | 57 | audited | game_loop/clans/announce.rs | parity-audit-2026-12-24-round15-clan-recruit-pledge-v2 §3 |
+| `clientpackets/pledgeV2/RequestExPledgeAnnounceSet` | 62 | audited | game_loop/clans/announce.rs | parity-audit-2026-12-24-round15-clan-recruit-pledge-v2 §3 + PLAN F12 |
+| `clientpackets/pledgeV2/RequestExPledgeContributionInfo` | 51 | audited | game_loop/clans/contribution.rs | parity-audit-2026-12-24-round15-clan-recruit-pledge-v2 §4 |
+| `clientpackets/pledgeV2/RequestExPledgeContributionRank` | 58 | audited | game_loop/clans/contribution.rs | parity-audit-2026-12-24-round15-clan-recruit-pledge-v2 §4 + PLAN F11 |
+| `clientpackets/pledgeV2/RequestExPledgeContributionReward` | 70 | audited | game_loop/clans/contribution.rs | parity-audit-2026-12-24-round15-clan-recruit-pledge-v2 §4 + PLAN F10 |
+| `clientpackets/pledgeV2/RequestExPledgeItemBuy` | 109 | audited | game_loop/clans/shop.rs, data/clan_shop_data.rs | parity-audit-2026-12-24-round15-clan-recruit-pledge-v2 §5 + PLAN F6 |
+| `clientpackets/pledgeV2/RequestExPledgeItemList` | 48 | audited | game_loop/clans/shop.rs | parity-audit-2026-12-24-round15-clan-recruit-pledge-v2 §5 |
+| `clientpackets/pledgeV2/RequestExPledgeLevelUp` | 54 | audited | game_loop/clans/ranks.rs | parity-audit-2026-12-24-round15-clan-recruit-pledge-v2 §3 |
+| `clientpackets/pledgeV2/RequestExPledgeMasteryInfo` | 48 | audited | game_loop/clans/mastery.rs | parity-audit-2026-12-24-round15-clan-recruit-pledge-v2 §6 + PLAN F1, F4 |
+| `clientpackets/pledgeV2/RequestExPledgeMasteryReset` | 72 | audited | game_loop/clans/mastery.rs | parity-audit-2026-12-24-round15-clan-recruit-pledge-v2 §6 + PLAN F1, F4 |
+| `clientpackets/pledgeV2/RequestExPledgeMasterySet` | 119 | audited | game_loop/clans/mastery.rs, game_loop/skills/acquire.rs | parity-audit-2026-12-24-round15-clan-recruit-pledge-v2 §6 + parity-audit-2026-12-22-round2 §1 (clan skills route) + PLAN F1 |
+| `clientpackets/pledgeV2/RequestExPledgeMissionInfo` | 50 | audited | game_loop/clans/mission.rs | parity-audit-2026-12-24-round15-clan-recruit-pledge-v2 §7 |
+| `clientpackets/pledgeV2/RequestExPledgeMissionReward` | 86 | audited | game_loop/clans/mission.rs | parity-audit-2026-12-24-round15-clan-recruit-pledge-v2 §7 |
+| `clientpackets/pledgeV2/RequestExPledgeSkillActivate` | 123 | audited | game_loop/clans/mastery.rs | parity-audit-2026-12-24-round15-clan-recruit-pledge-v2 §6 + PLAN F2, F3 |
+| `clientpackets/pledgeV2/RequestExPledgeSkillInfo` | 103 | audited | game_loop/clans/mastery.rs | parity-audit-2026-12-24-round15-clan-recruit-pledge-v2 §6 + PLAN F2, F3 |
 
 ### `clientpackets/primeshop/` (6 files, 676 lines)
 
@@ -758,17 +758,17 @@ Grouped by package. A subpackage whose files all share one status and reference 
 | `serverpackets/ExPartyRoomMember` | 70 | ported, not audited | network/server_packets/party_room.rs |  |
 | `serverpackets/ExPetInfo` | 432 | audited, round 9 | network/server_packets/npc.rs (summon_info, pet flag), game_loop/servitor/lifetime.rs | parity-audit-2026-12-23-round9-info-packets.md: per-viewer SummonInfo body (see SummonInfo); water/fly/transform blocks not modelled; earlier: R7 port: same body as SummonInfo under EX_PET_INFO, to everyone but the owner; game_loop/tests/servitor_tests/pet_packets.rs `others_see_a_summoned_pet_as_ex_pet_info`, `a_pet_coming_into_view_is_introduced_with_ex_pet_info`. Shares the SummonInfo writer's gaps (teleport flag on the visibility path, clan/team/abnormal blocks) |
 | `serverpackets/ExPlayScene` | 39 | n/a |  | Java never sends it (no reference outside its own class) |
-| `serverpackets/ExPledgeCount` | 42 | ported, not audited | network/server_packets/clan.rs |  |
-| `serverpackets/ExPledgeDraftListSearch` | 52 | ported, not audited | network/server_packets/clan.rs |  |
+| `serverpackets/ExPledgeCount` | 42 | audited | network/server_packets/clan.rs | parity-audit-2026-12-24-round15-clan-recruit-pledge-v2 §2 |
+| `serverpackets/ExPledgeDraftListSearch` | 52 | audited | network/server_packets/clan.rs | parity-audit-2026-12-24-round15-clan-recruit-pledge-v2 §2 |
 | `serverpackets/ExPledgeEmblem` | 63 | audited | network/server_packets/clan.rs | parity-audit-2026-12-24-round14-clan-admin §4 |
-| `serverpackets/ExPledgeRecruitApplyInfo` | 42 | ported, not audited | network/server_packets/clan.rs |  |
-| `serverpackets/ExPledgeRecruitBoardDetail` | 47 | ported, not audited | network/server_packets/clan.rs |  |
-| `serverpackets/ExPledgeRecruitBoardSearch` | 83 | ported, not audited | network/server_packets/clan.rs |  |
-| `serverpackets/ExPledgeRecruitInfo` | 56 | ported, not audited | network/server_packets/clan.rs |  |
-| `serverpackets/ExPledgeWaitingList` | 52 | ported, not audited | network/server_packets/clan.rs |  |
-| `serverpackets/ExPledgeWaitingListAlarm` | 35 | ported, not audited | network/server_packets/clan.rs, network/enter_world.rs |  |
-| `serverpackets/ExPledgeWaitingListApplied` | 57 | ported, not audited | network/server_packets/clan.rs |  |
-| `serverpackets/ExPledgeWaitingUser` | 43 | ported, not audited | network/server_packets/clan.rs |  |
+| `serverpackets/ExPledgeRecruitApplyInfo` | 42 | audited | network/server_packets/clan.rs | parity-audit-2026-12-24-round15-clan-recruit-pledge-v2 §2 |
+| `serverpackets/ExPledgeRecruitBoardDetail` | 47 | audited | network/server_packets/clan.rs | parity-audit-2026-12-24-round15-clan-recruit-pledge-v2 §2 |
+| `serverpackets/ExPledgeRecruitBoardSearch` | 83 | audited | network/server_packets/clan.rs | parity-audit-2026-12-24-round15-clan-recruit-pledge-v2 §2 |
+| `serverpackets/ExPledgeRecruitInfo` | 56 | audited | network/server_packets/clan.rs | parity-audit-2026-12-24-round15-clan-recruit-pledge-v2 §2 |
+| `serverpackets/ExPledgeWaitingList` | 52 | audited | network/server_packets/clan.rs | parity-audit-2026-12-24-round15-clan-recruit-pledge-v2 §2. Left: offline rows show the registration-time copy |
+| `serverpackets/ExPledgeWaitingListAlarm` | 35 | audited | network/server_packets/clan.rs, network/enter_world.rs | parity-audit-2026-12-24-round15-clan-recruit-pledge-v2 §2 |
+| `serverpackets/ExPledgeWaitingListApplied` | 57 | audited | network/server_packets/clan.rs | parity-audit-2026-12-24-round15-clan-recruit-pledge-v2 §2 |
+| `serverpackets/ExPledgeWaitingUser` | 43 | audited | network/server_packets/clan.rs | parity-audit-2026-12-24-round15-clan-recruit-pledge-v2 §2 |
 | `serverpackets/ExPrivateStoreBuyingResult` | 48 | audited | network/server_packets/private_store.rs | parity-audit-2026-12-22 §B Private store; parity-checked Economy |
 | `serverpackets/ExPrivateStoreSellingResult` | 48 | audited | network/server_packets/private_store.rs | parity-audit-2026-12-22 §B Private store; parity-checked Economy |
 | `serverpackets/ExPrivateStoreSetWholeMsg` | 56 | audited | network/server_packets/private_store.rs | parity-audit-2026-12-22 §B Private store; parity-checked Economy |
@@ -1162,17 +1162,17 @@ Grouped by package. A subpackage whose files all share one status and reference 
 
 | Java path | Lines | Status | Port location | Audit ref / note |
 |---|---:|---|---|---|
-| `serverpackets/pledgeV2/ExPledgeAnnounce` | 54 | ported, not audited | network/server_packets/clan.rs |  |
-| `serverpackets/pledgeV2/ExPledgeContributionInfo` | 98 | ported, not audited | network/server_packets/clan.rs |  |
-| `serverpackets/pledgeV2/ExPledgeContributionRank` | 94 | partial | network/server_packets/clan.rs | PLAN F11 |
-| `serverpackets/pledgeV2/ExPledgeItemBuy` | 46 | ported, not audited | network/server_packets/clan.rs |  |
-| `serverpackets/pledgeV2/ExPledgeItemList` | 71 | ported, not audited | network/server_packets/clan.rs |  |
-| `serverpackets/pledgeV2/ExPledgeMasteryInfo` | 87 | partial | network/server_packets/clan.rs | PLAN F1, F4 |
-| `serverpackets/pledgeV2/ExPledgeMissionInfo` | 121 | ported, not audited | network/server_packets/clan.rs |  |
-| `serverpackets/pledgeV2/ExPledgeMissionRewardCount` | 51 | ported, not audited | network/server_packets/clan.rs |  |
-| `serverpackets/pledgeV2/ExPledgeShowInfoUpdate` | 59 | ported, not audited | network/server_packets/clan.rs |  |
+| `serverpackets/pledgeV2/ExPledgeAnnounce` | 54 | audited | network/server_packets/clan.rs | parity-audit-2026-12-24-round15-clan-recruit-pledge-v2 §3 |
+| `serverpackets/pledgeV2/ExPledgeContributionInfo` | 98 | audited | network/server_packets/clan.rs | parity-audit-2026-12-24-round15-clan-recruit-pledge-v2 §4 |
+| `serverpackets/pledgeV2/ExPledgeContributionRank` | 94 | audited | network/server_packets/clan.rs | parity-audit-2026-12-24-round15-clan-recruit-pledge-v2 §4 + PLAN F11 |
+| `serverpackets/pledgeV2/ExPledgeItemBuy` | 46 | audited | network/server_packets/clan.rs | parity-audit-2026-12-24-round15-clan-recruit-pledge-v2 §5 |
+| `serverpackets/pledgeV2/ExPledgeItemList` | 71 | audited | network/server_packets/clan.rs | parity-audit-2026-12-24-round15-clan-recruit-pledge-v2 §5. Left: no row guard for a missing item template (never loaded) |
+| `serverpackets/pledgeV2/ExPledgeMasteryInfo` | 87 | audited | network/server_packets/clan.rs | parity-audit-2026-12-24-round15-clan-recruit-pledge-v2 §6 + PLAN F1, F4 |
+| `serverpackets/pledgeV2/ExPledgeMissionInfo` | 121 | audited | network/server_packets/clan.rs | parity-audit-2026-12-24-round15-clan-recruit-pledge-v2 §7 |
+| `serverpackets/pledgeV2/ExPledgeMissionRewardCount` | 51 | audited | network/server_packets/clan.rs | parity-audit-2026-12-24-round15-clan-recruit-pledge-v2 §7 |
+| `serverpackets/pledgeV2/ExPledgeShowInfoUpdate` | 59 | audited | network/server_packets/clan.rs | parity-audit-2026-12-24-round15-clan-recruit-pledge-v2 §3 |
 | `serverpackets/pledgeV2/ExPledgeSkillActivate` | 46 | n/a |  | Java never sends it (no reference outside its own class) |
-| `serverpackets/pledgeV2/ExPledgeSkillInfo` | 55 | partial | network/server_packets/clan.rs | PLAN F2, F3 |
+| `serverpackets/pledgeV2/ExPledgeSkillInfo` | 55 | audited | network/server_packets/clan.rs | parity-audit-2026-12-24-round15-clan-recruit-pledge-v2 §6 + PLAN F2, F3 |
 
 ### `serverpackets/primeshop/` (4 files, 276 lines)
 

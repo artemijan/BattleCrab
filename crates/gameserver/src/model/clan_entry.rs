@@ -43,6 +43,11 @@ pub struct PledgeApplicantInfo {
     pub message: String,
 }
 
+/// `PledgeRecruitInfo.application_type` of an open listing: anyone may join
+/// through `RequestPledgeSignInForOpenJoiningMethod` (Java's read comment:
+/// "0 - Allow, 1 - Public").
+pub const APPLICATION_TYPE_OPEN: i32 = 1;
+
 /// `ClanEntryManager.LOCK_TIME` (5 minutes) in ticks — the cooldown after
 /// cancelling a waiting-list/applicant-board entry before re-registering.
 pub const LOCK_TIME_TICKS: u64 = 5 * 60 * 10;

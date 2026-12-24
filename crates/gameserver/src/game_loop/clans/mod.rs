@@ -435,6 +435,9 @@ pub(crate) fn destroy_clan(world: &mut World, clan_id: i32) {
         clan_id,
         &crate::network::enter_world::system_message(sm_ids::CLAN_HAS_DISPERSED),
     );
+    // `ClanEntryManager.removeFromClanList`: the clan's recruitment listing
+    // goes with it (row and memory).
+    recruit::remove_from_clan_list(world, clan_id);
     // Java `ClanHallData.getClanHallByClan(clan)` -> `hall.setOwner(null)`: the
     // clan's hall goes back to the free pool, its functions removed. Done
     // while the roster still stands, as in Java, so the members' clan window

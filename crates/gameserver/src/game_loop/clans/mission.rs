@@ -184,8 +184,8 @@ fn send_displayable_info(world: &World, oid: i32) {
 }
 
 /// `ExPledgeMissionRewardCount`: the repeatable claims made this week,
-/// against 16 (18 for a noble; Java's 20 for an honorable noble has no
-/// counterpart here).
+/// against 16 (18 for a noble, 20 for an exalted one: Java's noble level 1
+/// and 2).
 fn send_reward_count(world: &World, oid: i32) {
     let done = world
         .objects

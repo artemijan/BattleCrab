@@ -1092,11 +1092,6 @@ pub fn ex_user_info_equip_slot(
     w.into_bytes()
 }
 
-/// `ExPledgeWaitingListAlarm` (0x147) — no body.
-pub fn ex_pledge_waiting_list_alarm() -> Vec<u8> {
-    ex(0x147).into_bytes()
-}
-
 /// `ExRotation` (0xC2).
 pub fn ex_rotation(object_id: i32, heading: i32) -> Vec<u8> {
     let mut w = ex(0xC2);

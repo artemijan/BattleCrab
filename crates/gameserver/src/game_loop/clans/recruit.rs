@@ -9,7 +9,7 @@ use crate::game_loop::helpers::player_name_or_empty;
 use crate::game_loop::helpers::send_sm_to_player as send_sm_with;
 use crate::game_loop::helpers::send_to_client;
 use crate::model::Player;
-use crate::model::clan::CL_MANAGE_RANKS;
+use crate::model::clan::{CL_JOIN_CLAN, CL_MANAGE_RANKS};
 use crate::network::server_packets;
 use crate::network::server_packets::SmParam;
 use crate::network::server_packets::sm_ids;
@@ -18,7 +18,8 @@ use commons::network::PacketReader;
 use commons::util::now_millis;
 
 use crate::model::clan_entry::{
-    LOCK_TIME_TICKS, PledgeApplicantInfo, PledgeRecruitInfo, PledgeWaitingInfo,
+    APPLICATION_TYPE_OPEN, LOCK_TIME_TICKS, PledgeApplicantInfo, PledgeRecruitInfo,
+    PledgeWaitingInfo,
 };
 
 fn is_player_recruit_locked(world: &World, player_id: i32) -> bool {
@@ -50,6 +51,29 @@ fn clan_lock_minutes(world: &World, clan_id: i32) -> i64 {
         .get(&clan_id)
         .map(|&t| (t.saturating_sub(world.tick) / 600) as i64)
         .unwrap_or(0)
+}
+
+/// Java `PledgeWaitingInfo`/`PledgeApplicantInfo.getPlayerName`/
+/// `getPlayerLvl`/`getClassId`: while the player is in the world the name,
+/// level and class are read from them, else the stored copy. `class_id` is
+/// the stored class (0 for an application, which Java never fills in at
+/// load or apply time).
+///
+/// J, fixed: Java refreshes the class only when the base class differs from
+/// the cached one, so a Human Fighter-based player (base class 0) applying
+/// with the cache at 0 always showed class 0. The port shows the current
+/// class of any player in the world.
+fn live_identity(
+    world: &World,
+    player_id: i32,
+    name: &str,
+    level: i32,
+    class_id: i32,
+) -> (String, i32, i32) {
+    match world.objects.get_component::<Player>(&player_id) {
+        Some(p) => (p.name.clone(), p.level, p.class_id),
+        None => (name.to_string(), level, class_id),
+    }
 }
 
 /// `ClanEntryManager.addPlayerApplicationToClan`.
@@ -155,7 +179,7 @@ fn update_clan_list(world: &mut World, clan_id: i32, info: PledgeRecruitInfo) ->
 }
 
 /// `ClanEntryManager.removeFromClanList` — also arms the re-registration lock.
-fn remove_from_clan_list(world: &mut World, clan_id: i32) -> bool {
+pub(crate) fn remove_from_clan_list(world: &mut World, clan_id: i32) -> bool {
     if !world.recruit_clans.contains_key(&clan_id) {
         return false;
     }
@@ -546,7 +570,11 @@ fn send_waiting_list(world: &World, client_id: u32, clan_id: i32) {
         .get(&clan_id)
         .map(|m| {
             m.values()
-                .map(|a| (a.player_id, a.name.clone(), 0, a.level))
+                .map(|a| {
+                    let (name, level, class_id) =
+                        live_identity(world, a.player_id, &a.name, a.level, 0);
+                    (a.player_id, name, class_id, level)
+                })
                 .collect()
         })
         .unwrap_or_default();
@@ -605,9 +633,24 @@ pub(crate) fn handle_request_pledge_waiting_user_accept(
     let Some(_clan_id_echo) = r.read_i32() else {
         return;
     };
-    let Some((clan_id, _, _)) = clan_membership(world, player) else {
+    let Some((clan_id, privs, _)) = clan_membership(world, player) else {
         return;
     };
+    // J, fixed: Java lets any member accept or reject an application. The
+    // port asks for the invite privilege, as `RequestJoinPledge` does.
+    if !world
+        .clans
+        .get(&clan_id)
+        .is_some_and(|c| c.has_privilege(player, privs, CL_JOIN_CLAN))
+    {
+        send_sm_with(
+            world,
+            player,
+            sm_ids::YOU_ARE_NOT_AUTHORIZED_TO_DO_THAT,
+            &[],
+        );
+        return;
+    }
     if accept != 1 {
         remove_player_application(world, clan_id, player_id);
         return;
@@ -635,6 +678,31 @@ pub(crate) fn handle_request_pledge_waiting_user_accept(
         }
         return;
     }
+    // J, fixed: Java's accept skips the two clan-side join checks its own
+    // `RequestPledgeSignInForOpenJoiningMethod` makes, so a clan could take
+    // a member the day it dismissed one, or past its member cap. The
+    // acceptor gets the same messages.
+    let Some(clan) = world.clans.get(&clan_id) else {
+        return;
+    };
+    if clan.char_penalty_expiry_time > now_millis() {
+        send_sm_with(
+            world,
+            player,
+            sm_ids::AFTER_A_CLAN_MEMBER_IS_DISMISSED_FROM_A_CLAN_THE_CLAN_MUST_WAIT_AT_LEAST_A_DAY_BEFORE_ACCEPTING_A_NEW_MEMBER,
+            &[],
+        );
+        return;
+    }
+    if clan.sub_pledge_members_count(0) >= world.data.clan_levels.member_limit(clan.level, 0) {
+        send_sm_with(
+            world,
+            player,
+            sm_ids::S1_IS_FULL_AND_CANNOT_ACCEPT_ADDITIONAL_CLAN_MEMBERS_AT_THIS_TIME,
+            &[SmParam::Text(clan.name.clone())],
+        );
+        return;
+    }
     add_clan_member(world, clan_id, player_id, 0);
     remove_player_application(world, clan_id, player_id);
 }
@@ -647,10 +715,11 @@ pub(crate) fn handle_request_pledge_draft_list_search(
     ex_body: &[u8],
 ) {
     let mut r = PacketReader::new(ex_body);
-    let Some(level_min) = r.read_i32() else {
+    // Java clamps both bounds to 0..=107 as it reads them.
+    let Some(level_min) = r.read_i32().map(|v| v.clamp(0, 107)) else {
         return;
     };
-    let Some(level_max) = r.read_i32() else {
+    let Some(level_max) = r.read_i32().map(|v| v.clamp(0, 107)) else {
         return;
     };
     let Some(_class_id) = r.read_i32() else {
@@ -663,36 +732,33 @@ pub(crate) fn handle_request_pledge_draft_list_search(
     };
     let descending = descending_raw == 2;
 
-    let mut rows: Vec<&PledgeWaitingInfo> = if query.is_empty() {
-        world
-            .recruit_waiting
-            .values()
-            .filter(|p| p.level >= level_min && p.level <= level_max)
+    // `(player_id, name, karma, class_id, level)`, the name, level and class
+    // read live for a player in the world (the filter and the sort use them
+    // too, as Java's getters do).
+    let all = world.recruit_waiting.values().map(|p| {
+        let (name, level, class_id) =
+            live_identity(world, p.player_id, &p.name, p.level, p.class_id);
+        (p.player_id, name, p.karma, class_id, level)
+    });
+    let mut out: Vec<(i32, String, i32, i32, i32)> = if query.is_empty() {
+        all.filter(|r| r.4 >= level_min && r.4 <= level_max)
             .collect()
     } else {
         let q = query.to_lowercase();
-        world
-            .recruit_waiting
-            .values()
-            .filter(|p| p.name.to_lowercase().contains(&q))
-            .collect()
+        all.filter(|r| r.1.to_lowercase().contains(&q)).collect()
     };
     if query.is_empty() {
         let sort_by = sort.clamp(1, 4);
-        rows.sort_by(|a, b| {
+        out.sort_by(|a, b| {
             let ord = match sort_by {
-                1 => a.name.cmp(&b.name),
-                2 => a.karma.cmp(&b.karma),
-                3 => a.level.cmp(&b.level),
-                _ => a.class_id.cmp(&b.class_id),
+                1 => a.1.cmp(&b.1),
+                2 => a.2.cmp(&b.2),
+                3 => a.4.cmp(&b.4),
+                _ => a.3.cmp(&b.3),
             };
             if descending { ord.reverse() } else { ord }
         });
     }
-    let out: Vec<_> = rows
-        .iter()
-        .map(|p| (p.player_id, p.name.clone(), p.karma, p.class_id, p.level))
-        .collect();
     send_to_client(
         world,
         client_id,
@@ -718,6 +784,9 @@ pub(crate) fn handle_request_pledge_draft_list_apply(
     let Some(p) = world.objects.get_component::<Player>(&player) else {
         return;
     };
+    // J, fixed: Java refuses anyone but a clan leader, so no clanless player
+    // could ever join the waiting list it exists for. The port takes the
+    // clanless and refuses clan members with Java's message.
     if p.clan_id != 0 {
         send_sm_with(
             world,
@@ -783,7 +852,12 @@ pub(crate) fn handle_request_pledge_sign_in_for_open_joining_method(
     let Some(recruit) = world.recruit_clans.get(&clan_id) else {
         return;
     };
-    let _ = recruit;
+    // J, fixed: Java joins the player whatever the listing's joining method,
+    // so this packet skipped the leader's approval on an "apply" listing.
+    // Only an open listing (`application_type` 1) takes a self-join.
+    if recruit.application_type != APPLICATION_TYPE_OPEN {
+        return;
+    }
     let Some(p) = world.objects.get_component::<Player>(&player) else {
         return;
     };
