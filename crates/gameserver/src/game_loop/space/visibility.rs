@@ -438,6 +438,37 @@ pub(crate) fn set_summon_invisible(world: &mut World, servitor_oid: i32, invisib
     }
 }
 
+/// `npc.setInvisible(value)` for an NPC that is no summon: hidden, it is
+/// drawn for GMs only — `DeleteObject` to every other player in its instance
+/// who sees it, its holders' targets released; shown again, it is introduced
+/// to everyone around (`broadcastInfo`).
+pub(crate) fn set_npc_invisible(world: &mut World, npc: i32, invisible: bool) {
+    use crate::model::components::space::HiddenNpc;
+    if invisible {
+        world.objects.add_components(&npc, HiddenNpc);
+        crate::game_loop::combat::target::release_target_holders(world, npc);
+        let Some(region) = region_cell_of(world, npc) else {
+            return;
+        };
+        let instance = crate::game_loop::helpers::instance_of(world, npc);
+        let gone = bytes::Bytes::from(server_packets::delete_object(npc));
+        let viewers: Vec<i32> = world
+            .players_visible_from(region)
+            .filter(|&p| p != npc && crate::game_loop::helpers::instance_of(world, p) == instance)
+            .collect();
+        for player in viewers {
+            if !crate::game_loop::helpers::is_gm(world, player)
+                && let Some(cs) = world.clients.session_of_player(player)
+            {
+                cs.send(gone.clone());
+            }
+        }
+    } else {
+        world.objects.remove_component::<HiddenNpc>(&npc);
+        crate::game_loop::npc::introduce_npc(world, npc);
+    }
+}
+
 /// A hidden servitor is drawn for GMs only.
 pub(crate) fn summon_hidden_from(world: &World, servitor_oid: i32, viewer: i32) -> bool {
     world

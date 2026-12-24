@@ -3417,3 +3417,7 @@ reason = "one script per Java quest: the same accept shape (start only from CREA
 [[ignore]]
 fingerprint = "ff1e574d8fb8fdca"
 reason = "one script per Java quest: the same accept shape (start only from CREATED, page on a re-press), each its own quest's pages and items"
+
+[[ignore]]
+fingerprint = "a8d11c1792e8857d"
+reason = "QuestCtx one-line forwarders to different engine calls; regrouped round 25 (npc_set_invisible now forwards)"

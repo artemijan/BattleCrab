@@ -152,27 +152,37 @@ pub(super) fn admin_change_level(
     if !set {
         // `if (target playable) addLevel(Byte.parseByte(val))`: no target is
         // silent before the number is even read. A pet goes through
-        // `PetStat.addLevel`.
-        let pet = target::current(world, object_id).filter(|t| {
-            world
-                .objects
-                .has_component::<crate::model::components::summons::PetOf>(t)
-        });
-        if target.is_none() && pet.is_none() {
+        // `PetStat.addLevel`, a servitor through its `SummonStat`'s
+        // `PlayableStat.addLevel`.
+        let summon = target::current(world, object_id)
+            .filter(|&t| crate::game_loop::servitor::owner_of(world, t).is_some());
+        if target.is_none() && summon.is_none() {
             return;
         }
         let Some(value) = helpers::nth_arg::<i8>(args, 0) else {
             helpers::send_message(world, client_id, "Wrong Number Format");
             return;
         };
-        if let Some(pet) = pet {
-            if let Some(owner) = crate::game_loop::servitor::owner_of(world, pet) {
-                crate::game_loop::servitor::admin_add_pet_level(
-                    world,
-                    owner,
-                    pet,
-                    i32::from(value),
-                );
+        if let Some(summon) = summon {
+            if let Some(owner) = crate::game_loop::servitor::owner_of(world, summon) {
+                if world
+                    .objects
+                    .has_component::<crate::model::components::summons::PetOf>(&summon)
+                {
+                    crate::game_loop::servitor::admin_add_pet_level(
+                        world,
+                        owner,
+                        summon,
+                        i32::from(value),
+                    );
+                } else {
+                    crate::game_loop::servitor::admin_add_servitor_level(
+                        world,
+                        owner,
+                        summon,
+                        i32::from(value),
+                    );
+                }
             }
             return;
         }

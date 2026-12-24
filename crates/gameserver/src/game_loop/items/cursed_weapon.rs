@@ -245,6 +245,38 @@ pub(crate) fn try_pickup(
     arm_expiry(world, idx);
 }
 
+/// `Player.dropItem(DROP, item, null, true)` of a cursed weapon a rider could
+/// not take up (`CursedWeapon.activate`'s refused dismount, reached from
+/// `//cw_add`): it lands within 25 of the player and "You have dropped $s1."
+/// follows. The weapon is a dropped one from here (its ground item never
+/// auto-destroys), taken up by the next pick-up.
+pub(crate) fn drop_at_feet(world: &mut World, idx: usize, player_oid: i32) {
+    let item_id = world.cursed_weapons[idx].item_id;
+    let Some(oid) = crate::game_loop::items::ground_items::drop_item_from_player(
+        world,
+        player_oid,
+        item_id,
+        1,
+        0,
+        DropSource::CursedWeapon,
+        None,
+    ) else {
+        return;
+    };
+    {
+        let cw = &mut world.cursed_weapons[idx];
+        cw.is_activated = false;
+        cw.is_dropped = true;
+        cw.dropped_item_oid = oid;
+    }
+    crate::game_loop::helpers::send_sm_to_player(
+        world,
+        player_oid,
+        sm_ids::YOU_HAVE_DROPPED_S1,
+        &[SmParam::ItemName(item_id)],
+    );
+}
+
 /// `CursedWeapon.activate`'s `isMounted() && !dismount()`: set a mounted
 /// player down; whether they now stand on foot (a wyvern in mid-air refuses).
 pub(crate) fn set_down(world: &mut World, player_oid: i32) -> bool {

@@ -114,23 +114,40 @@ pub(super) fn admin_invis_menu(world: &mut World, client_id: u32, object_id: i32
     super::menu::show_admin_html(world, client_id, "gm_menu.htm");
 }
 
-/// `admin_setinvis` — toggle invisibility on the *targeted player*: "You've
-/// made NAME invisible." / "visible." to the GM, nothing to the target. Java
-/// flips any targeted Creature; NPC invisibility isn't modeled in the port,
-/// so a non-player target gets Java's no-creature answer, INVALID_TARGET.
+/// `admin_setinvis` — toggle invisibility on the targeted creature: "You've
+/// made NAME invisible." / "visible." to the GM, nothing to the target; no
+/// creature target is INVALID_TARGET. A player goes through the GM hide path
+/// (`broadcastUserInfo` and the owner's visual update), a summon through
+/// `Summon.setInvisible`, any other NPC through `WorldObject.setInvisible`
+/// (shown to GMs only while hidden).
 pub(super) fn admin_setinvis(world: &mut World, client_id: u32, object_id: i32) {
-    let Some(target) = target::current_player(world, object_id) else {
+    let Some(target) =
+        target::current(world, object_id).filter(|&t| crate::game_loop::npc::is_creature(world, t))
+    else {
         send_sm_bare_to_client(world, client_id, server_packets::sm_ids::INVALID_TARGET);
         return;
     };
-    let hidden = !world
-        .objects
-        .get_component::<AdminFlags>(&target)
-        .is_some_and(|f| f.hidden);
-    crate::game_loop::space::visibility::set_invisible(world, target, hidden);
-    if let Some(target_client) = helpers::client_for_player(world, target) {
-        send_invisible_visual(world, target_client, target, hidden);
-    }
+    let hidden = if world.objects.has_component::<Player>(&target) {
+        let hidden = !world
+            .objects
+            .get_component::<AdminFlags>(&target)
+            .is_some_and(|f| f.hidden);
+        crate::game_loop::space::visibility::set_invisible(world, target, hidden);
+        if let Some(target_client) = helpers::client_for_player(world, target) {
+            send_invisible_visual(world, target_client, target, hidden);
+        }
+        hidden
+    } else {
+        let hidden = !world
+            .objects
+            .has_component::<crate::model::components::space::HiddenNpc>(&target);
+        if crate::game_loop::servitor::owner_of(world, target).is_some() {
+            crate::game_loop::space::visibility::set_summon_invisible(world, target, hidden);
+        } else {
+            crate::game_loop::space::visibility::set_npc_invisible(world, target, hidden);
+        }
+        hidden
+    };
     let name = helpers::object_name(world, target);
     helpers::send_message(
         world,
@@ -346,18 +363,23 @@ fn register_gm(world: &mut World, object_id: i32, access_level: i32) {
     }
 }
 
-/// `//setinvul` / `//setundying` — toggle the flag on the targeted player:
-/// the player is told "You are now …", the GM "You made X …" (when it is not
-/// the GM itself). No player target is "You must target a player." (Java's
-/// `//setundying` takes any creature, "You must target a creature."; NPCs
-/// carry no undying flag in the port, so an NPC target gets that line too).
+/// `//setinvul` / `//setundying` — toggle the flag on the target: `//setinvul`
+/// takes a player ("You must target a player."), `//setundying` any creature,
+/// an NPC or a summon too ("You must target a creature."; an NPC's flag is
+/// the one `damage_message::is_undying` reads). A player target is told "You
+/// are now …"; the GM gets "You made X …" when the target is not the GM.
 pub(super) fn toggle_flag_on_target(
     world: &mut World,
     client_id: u32,
     object_id: i32,
     flag: GmFlag,
 ) {
-    let Some(target) = target::current_player(world, object_id) else {
+    let target = match flag {
+        GmFlag::Invul => target::current_player(world, object_id),
+        GmFlag::Undying => target::current(world, object_id)
+            .filter(|&t| crate::game_loop::npc::is_creature(world, t)),
+    };
+    let Some(target) = target else {
         helpers::send_message(
             world,
             client_id,
@@ -369,14 +391,12 @@ pub(super) fn toggle_flag_on_target(
         return;
     };
     let on = set_flag(world, target, flag);
-    let line = format!("You are now {}", flag.state(on));
-    helpers::send_text(world, target, &line);
+    if world.objects.has_component::<Player>(&target) {
+        let line = format!("You are now {}", flag.state(on));
+        helpers::send_text(world, target, &line);
+    }
     if target != object_id {
-        let name = world
-            .objects
-            .get_component::<Player>(&target)
-            .map(|p| p.name.clone())
-            .unwrap_or_default();
+        let name = helpers::object_name(world, target);
         helpers::send_message(
             world,
             client_id,
@@ -453,6 +473,16 @@ fn show_ave_menu(world: &World, client_id: u32, page: i32) {
 /// packet — which is why `//para` used to change nothing a player could see
 /// (GitHub #10).
 pub(crate) fn push_admin_visuals(world: &mut World, target: i32) {
+    // An NPC's `updateAbnormalVisualEffects`: `NpcInfoAbnormalVisualEffect`
+    // to its viewers; a summon's redraws its `SummonInfo`.
+    if !world.objects.has_component::<Player>(&target) {
+        if crate::game_loop::servitor::owner_of(world, target).is_some() {
+            crate::game_loop::servitor::broadcast_summon_info(world, target, false);
+        } else {
+            crate::game_loop::npc::object_info::update_abnormal_visual_effects(world, target);
+        }
+        return;
+    }
     crate::game_loop::character::player_info::broadcast_user_info(world, target);
     let Some(cid) = helpers::client_for_player(world, target) else {
         return;
@@ -520,12 +550,12 @@ pub(super) fn admin_ave_abnormal(world: &mut World, client_id: u32, object_id: i
     }
     .unwrap_or(0);
 
-    // Target set: everyone in radius (Java: every visible `WorldObject`, the
-    // GM excluded; the port's AVE storage is player-only), else the target,
-    // else self.
+    // Target set: every creature in radius (Java: every visible
+    // `WorldObject`, the GM excluded; `performAbnormalVisualEffect` passes
+    // over what is no creature), else the target, else self.
     let single = radius <= 0;
     let targets: Vec<i32> = if !single {
-        super::creatures_in_range(world, object_id, radius, true, false)
+        super::creatures_in_range(world, object_id, radius, true, true)
     } else {
         let target = target::current(world, object_id).unwrap_or(object_id);
         if !crate::game_loop::npc::is_creature(world, target) {

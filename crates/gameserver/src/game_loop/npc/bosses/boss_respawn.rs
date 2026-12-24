@@ -164,6 +164,33 @@ pub(crate) fn on_boss_death(world: &mut World, npc_oid: i32) {
     }
 }
 
+/// `DatabaseSpawnManager.isDefined(npcId)` + `deleteSpawn(spawn, true)`, the
+/// `//delete` / `//delete_group` branch for an NPC id the manager holds: the
+/// manager forgets the boss (no shutdown save, no status), its pending
+/// respawn is cancelled and its `npc_respawns` row deleted. The spawn file is
+/// left alone, so the next boot's static pass hands the boss back to the
+/// manager with a fresh row, as in Java. Like Java the test is by npc id, so
+/// a GM-spawned copy of a managed boss takes the managed boss's record with
+/// it. `false` when the id is not managed (the caller edits the spawn file).
+pub(crate) fn delete_db_spawn(world: &mut World, npc_id: i32) -> bool {
+    let Some(spawn_ref) = world.boss_spawn_refs.remove(&npc_id) else {
+        return false;
+    };
+    let (s, g, n) = spawn_ref;
+    world.scheduler.cancel_where(|t| match t {
+        ScheduledTask::BossRespawn { spawn_ref: r } => *r == spawn_ref,
+        ScheduledTask::NpcRespawn {
+            spawn_idx,
+            group_idx,
+            npc_idx,
+            ..
+        } => (*spawn_idx, *group_idx, *npc_idx) == (s, g, n),
+        _ => false,
+    });
+    let _ = world.db.send(DbCommand::DeleteNpcRespawn { npc_id });
+    true
+}
+
 /// Is this NPC one the DB owns? (`NpcSpawnDef.db_save` on its spawn line.)
 pub(crate) fn is_db_saved(world: &World, spawn_ref: (usize, usize, usize)) -> bool {
     npc_spawn_def(world, spawn_ref).is_some_and(|d| d.db_save)

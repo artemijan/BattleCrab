@@ -646,7 +646,8 @@ pub(super) fn admin_show_quests(world: &mut World, client_id: u32, object_id: i3
 /// test is `startsWith("admin_quest_info ")`), and a named one opened a
 /// port-made page with a different not-found line. The listener types are
 /// the `EventType`s of the hooks the script registers, in a fixed order where
-/// Java has registration order; the quest-timer rows are not shown.
+/// Java has registration order. The Timers rows list the script's live
+/// `startQuestTimer` timers (`quest.getQuestTimers()`).
 pub(super) fn admin_quest_info(world: &mut World, client_id: u32, args: &[&str]) {
     if args.is_empty() {
         return;
@@ -716,6 +717,7 @@ pub(super) fn admin_quest_info(world: &mut World, client_id: u32, args: &[&str])
             listed.push(id.to_string());
             counter += 1;
             if counter > 20 {
+                counter = 0;
                 break;
             }
         }
@@ -739,6 +741,29 @@ pub(super) fn admin_quest_info(world: &mut World, client_id: u32, args: &[&str])
     if !items.is_empty() {
         sb.push_str(&row("Items", &items));
     }
+    // `quest.getQuestTimers()`: each name's timers, the 11th row and on cut
+    // per name once the running counter passes 10 (Java breaks only the
+    // inner loop).
+    let mut timers = String::new();
+    for list in quest_timer_rows(world, name) {
+        for (timer, npc) in list {
+            timers.push_str(&row(
+                &timer.name,
+                &format!(
+                    "Active: true Repeatable: false Player: {} Npc: {npc}",
+                    timer.player
+                ),
+            ));
+            counter += 1;
+            if counter > 10 {
+                break;
+            }
+        }
+    }
+    if !timers.is_empty() {
+        sb.push_str(&row("Timers", ""));
+        sb.push_str(&timers);
+    }
     let header = format!(
         "<table><tr><td width=\"50\" align=\"left\"><a action=\"bypass -h admin_quest_reload {name}\">Reload</a></td> \
          <td width=\"150\"  align=\"center\"><a action=\"bypass -h admin_quest_info {name}\">{name}</a></td> \
@@ -750,6 +775,85 @@ pub(super) fn admin_quest_info(world: &mut World, client_id: u32, args: &[&str])
         "npc-quests.htm",
         &[("quests", sb), ("questName", header)],
     );
+}
+
+/// One live `QuestTimer` as `//quest_info` prints it: `toString()` (the
+/// name) and `getPlayer()` (`Player:<name>[<id>]`).
+struct TimerRow {
+    name: String,
+    player: String,
+    seq: u64,
+}
+
+/// The script's pending `startQuestTimer` timers, grouped by name in Java's
+/// `HashMap<String, List<QuestTimer>>` iteration order (bucket order of
+/// `String.hashCode` at the map's capacity; same-bucket names by name), each
+/// name's timers in start order. Each row carries `getNpc()`'s
+/// `toString()` — `<Class>:<name>(<id>)[<object id>]`, `null` for none.
+/// Only one quest's timers are walked, on a GM command.
+fn quest_timer_rows(world: &mut World, quest: &str) -> Vec<Vec<(TimerRow, String)>> {
+    use crate::model::components::social::QuestTimerSeqs;
+    let mut found: Vec<(i32, String, u64, i32)> = Vec::new();
+    world
+        .objects
+        .for_each_mut::<(&Player, &QuestTimerSeqs)>(|(p, timers)| {
+            for ((q, name), (seq, npc)) in &timers.0 {
+                if *q == quest {
+                    found.push((p.object_id, name.clone(), *seq, *npc));
+                }
+            }
+        });
+    let mut by_name: std::collections::BTreeMap<String, Vec<(TimerRow, String)>> =
+        std::collections::BTreeMap::new();
+    for (player, name, seq, npc) in found {
+        // A timer bound to an NPC that has left the world was stopped with it.
+        if npc != 0 && !world.objects.contains_id(&npc) {
+            continue;
+        }
+        let npc_text = if npc == 0 {
+            "null".to_string()
+        } else {
+            let class =
+                npc::npc_template(world, npc).map_or(String::new(), |t| t.type_name.clone());
+            let id = npc::npc_id_of(world, npc).unwrap_or(0);
+            format!(
+                "{class}:{}({id})[{npc}]",
+                npc::npc_name_or_empty(world, npc)
+            )
+        };
+        by_name.entry(name.clone()).or_default().push((
+            TimerRow {
+                name,
+                player: format!(
+                    "Player:{}[{player}]",
+                    helpers::player_name_or_empty(world, player)
+                ),
+                seq,
+            },
+            npc_text,
+        ));
+    }
+    let mut lists: Vec<(String, Vec<(TimerRow, String)>)> = by_name.into_iter().collect();
+    for (_, list) in &mut lists {
+        list.sort_by_key(|(t, _)| t.seq);
+    }
+    // `HashMap`'s table: 16 buckets, doubled while the size passes 3/4 of it.
+    let mut capacity = 16usize;
+    while lists.len() * 4 > capacity * 3 {
+        capacity *= 2;
+    }
+    lists.sort_by_key(|(name, _)| java_hash_bucket(name, capacity));
+    lists.into_iter().map(|(_, list)| list).collect()
+}
+
+/// `HashMap`'s bucket for a `String` key: `hashCode()` (UTF-16 code units,
+/// `31 * h + c`) spread by `h ^ (h >>> 16)`, masked to the table size.
+fn java_hash_bucket(key: &str, capacity: usize) -> usize {
+    let h = key
+        .encode_utf16()
+        .fold(0i32, |h, c| h.wrapping_mul(31).wrapping_add(i32::from(c)));
+    let spread = h ^ ((h as u32) >> 16) as i32;
+    (spread as u32 as usize) & (capacity - 1)
 }
 
 const RELOAD_USAGE: &str = "Usage: //reload <config|access|npc|quest [quest_id|quest_name]|walker|htm[l] [file|directory]|multisell|buylist|teleport|skill|item|door|effect|handler|enchant|options|fishing|clanshop>";
