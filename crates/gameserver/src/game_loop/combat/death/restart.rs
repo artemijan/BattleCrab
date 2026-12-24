@@ -71,7 +71,17 @@ pub(crate) fn handle_request_restart_point(world: &mut World, client_id: u32, bo
                 return;
             };
             restore_clanhall_exp(world, object_id);
-            Some(loc)
+            // `getTeleToLocation(CLANHALL)` skips the hall for a flier and
+            // falls through to the town (round 23).
+            let flying = world
+                .objects
+                .get_component::<Player>(&object_id)
+                .is_some_and(|p| p.is_flying());
+            if flying {
+                town_location(world, object_id, pick)
+            } else {
+                Some(loc)
+            }
         }
         // "to castle": to whoever attacks the castle they fell at, the town.
         // The clan's own castle gives its exp back either way.
@@ -566,8 +576,10 @@ pub(crate) fn teleport_player_offset(
 /// `teleToLocation(x, y, z, heading, randomOffset, instance)`'s scatter:
 /// `Rnd.get(-o, o)` on x and y, re-rolled (up to 100 times) while the spot is
 /// within `min(collisionRadius·2, o)` of the point or the point cannot see or
-/// walk to it, then — unless flying — clamped by `getValidLocation`. The
-/// point itself when the offset is 0.
+/// walk to it, then — unless flying — clamped by `getValidLocation`. Java
+/// runs the block when `OffsetOnTeleportEnabled` is on or the offset is above
+/// 0, so with the flag on an offset of 0 still spends its two rolls and lands
+/// on `getValidLocation`'s floor; with it off, the point itself.
 pub(crate) fn scattered_spot(
     world: &World,
     oid: i32,
@@ -583,6 +595,17 @@ pub(crate) fn scattered_spot(
     )
 }
 
+/// [`scattered_spot_by`] for the tests: the int-offset overload's spot.
+#[cfg(test)]
+pub(crate) fn teleport_offset_spot_for_test(
+    world: &World,
+    oid: i32,
+    point: (i32, i32, i32),
+    offset: i32,
+) -> (i32, i32, i32) {
+    scattered_spot_by(world, oid, point, false, offset)
+}
+
 /// [`scattered_spot`] with the offset given.
 fn scattered_spot_by(
     world: &World,
@@ -591,9 +614,10 @@ fn scattered_spot_by(
     flying: bool,
     offset: i32,
 ) -> (i32, i32, i32) {
-    if offset <= 0 {
+    if !world.cfg.character.offset_on_teleport_enabled && offset <= 0 {
         return (x0, y0, z);
     }
+    let offset = offset.max(0);
     let span = offset * 2 + 1;
     let collision = crate::game_loop::combat::combatant(world, oid)
         .map_or(0.0, |c| c.collision_radius * 2.0)

@@ -92,6 +92,12 @@ pub(crate) struct NpcStatMods {
     /// to the `Max*` caps (P/M Atk, both attack speeds, crit, skill crit,
     /// evasion); for every other NPC Java's bound is `Double.MAX_VALUE`.
     pub playable: bool,
+    /// The `(pDef, mDef)` the defence finalizers floor at (× 0.2):
+    /// `getTemplate().getBaseValue(stat, 0)`, the NPC template's own value.
+    /// `None` takes the passed template's. A pet passes its NPC template's,
+    /// because its stats run over a template rewritten with the pet row
+    /// (Java's base is the row, the floor the NPC template; round 23).
+    pub def_floor_base: Option<(f64, f64)>,
 }
 
 impl Default for NpcStatMods {
@@ -104,6 +110,7 @@ impl Default for NpcStatMods {
             raid_p_def: 1.0,
             raid_m_def: 1.0,
             playable: false,
+            def_floor_base: None,
         }
     }
 }
@@ -171,14 +178,17 @@ pub(crate) fn npc_finalized_stats(
     let mods = npc_modifiers(data, t, buffs);
     // `creature.isPlayable() ? Max… : Double.MAX_VALUE`.
     let cap = |max: f64| if mods_in.playable { max } else { f64::MAX };
+    let (floor_p_def, floor_m_def) = mods_in
+        .def_floor_base
+        .unwrap_or((t.base_p_def, t.base_m_def));
     let combat = CombatStats {
         p_atk: finalize(&mods, Stat::PhysicalAttack, base.p_atk).clamp(0.0, cap(caps.max_p_atk)),
         m_atk: finalize(&mods, Stat::MagicalAttack, base.m_atk).clamp(0.0, cap(caps.max_m_atk)),
         // `P|MDefenseFinalizer.defaultValue`'s floor is
         // `getTemplate().getBaseValue(stat, 0) × 0.2` — the raw template
         // value, before the level mod and the raid multiplier.
-        p_def: finalize_def(&mods, Stat::PhysicalDefence, base.p_def, t.base_p_def * 0.2),
-        m_def: finalize_def(&mods, Stat::MagicalDefence, base.m_def, t.base_m_def * 0.2),
+        p_def: finalize_def(&mods, Stat::PhysicalDefence, base.p_def, floor_p_def * 0.2),
+        m_def: finalize_def(&mods, Stat::MagicalDefence, base.m_def, floor_m_def * 0.2),
         p_atk_spd: finalize_speed(&mods, Stat::PhysicalAttackSpeed, p_atk_spd)
             .clamp(1.0, cap(caps.max_p_atk_speed)) as i32,
         m_atk_spd: finalize_speed(&mods, Stat::MagicAttackSpeed, m_atk_spd)

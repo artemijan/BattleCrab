@@ -120,6 +120,9 @@ pub(crate) struct Combatant {
     pub shield_rate: f64,
     /// This actor's CON bonus (for the perfect-block roll).
     pub con_bonus: f64,
+    /// `getSecondaryWeaponItem()` is a non-sigil armour piece: Java's
+    /// `calcShldUse` returns before any roll without one.
+    pub holds_shield: bool,
 }
 
 /// A door's collision radius (the gate carries no `Collision` component):
@@ -155,6 +158,7 @@ pub(crate) fn stationary_pawn(pos: &Position) -> Combatant {
         shield_def: 0.0,
         shield_rate: 0.0,
         con_bonus: 1.0,
+        holds_shield: false,
     }
 }
 pub(crate) fn combatant(world: &World, object_id: i32) -> Option<Combatant> {
@@ -193,6 +197,7 @@ pub(crate) fn combatant(world: &World, object_id: i32) -> Option<Combatant> {
             shield_def: 0.0,
             shield_rate: 0.0,
             con_bonus: 1.0,
+            holds_shield: false,
         });
     }
     // A static object (a town map, a sign) is walked up to and read; it
@@ -211,7 +216,7 @@ pub(crate) fn combatant(world: &World, object_id: i32) -> Option<Combatant> {
     let collision = world.objects.get_component::<Collision>(&object_id)?;
     let vitals = world.objects.get_component::<Vitals>(&object_id)?;
     let cs = world.objects.get_component::<CombatStats>(&object_id)?;
-    let (shield_def, shield_rate, con_bonus) = shield_stats(world, object_id);
+    let (shield_def, shield_rate, con_bonus, holds_shield) = shield_stats(world, object_id);
     Some(Combatant {
         x: pos.x,
         y: pos.y,
@@ -235,6 +240,7 @@ pub(crate) fn combatant(world: &World, object_id: i32) -> Option<Combatant> {
         shield_def,
         shield_rate,
         con_bonus,
+        holds_shield,
     })
 }
 
@@ -491,25 +497,58 @@ pub(crate) fn send_shield_message(world: &World, target_oid: i32, shield: u8) {
 /// (`getAttackType().isRanged()`, an NPC archer's template type included)
 /// raises the rate by 30 %.
 ///
-/// The two rolls are consumed even when the target has no shield — it is the
-/// *rate* that is zero, not the roll that is skipped — the same shape as the
-/// swing's [`attack::roll_landed_hit`].
+/// The rolls follow Java's shape (round 23): none without a shield or from
+/// outside the arc, the perfect-block roll only after the block roll landed.
 pub(crate) fn roll_shield_use(world: &mut World, attacker_oid: i32, target_oid: i32) -> u8 {
-    use crate::model::formulas::physical::calc_shield_use;
-    let (_, shield_rate, con_bonus) = shield_stats(world, target_oid);
-    let from_behind = outside_shield_arc(world, attacker_oid, target_oid);
+    let (_, shield_rate, con_bonus, holds_shield) = shield_stats(world, target_oid);
     let ranged = ranged::is_ranged(ranged::attack_type(world, attacker_oid));
-    let (rate_roll, perfect_roll) = (world.roll(100), world.roll(100));
-    let shield = calc_shield_use(
+    let shield = roll_block(
+        world,
+        (attacker_oid, target_oid),
+        holds_shield,
         shield_rate,
         con_bonus,
         ranged,
-        from_behind,
-        rate_roll,
-        perfect_roll,
     );
     send_shield_message(world, target_oid, shield);
     shield
+}
+
+/// `calcShldUse`'s rolls, shared by the skill path and the swing: Java
+/// returns before `Rnd.get` when the target holds no shield or the attacker
+/// stands outside its arc, and reads the perfect-block roll only inside the
+/// `shldRate > Rnd.get(100)` branch.
+pub(crate) fn roll_block(
+    world: &mut World,
+    (attacker_oid, target_oid): (i32, i32),
+    holds_shield: bool,
+    shield_rate: f64,
+    con_bonus: f64,
+    ranged: bool,
+) -> u8 {
+    use crate::model::formulas::physical::{SHIELD_NONE, calc_shield_use};
+    if !holds_shield || outside_shield_arc(world, attacker_oid, target_oid) {
+        return SHIELD_NONE;
+    }
+    let rate = if ranged {
+        shield_rate * 1.3
+    } else {
+        shield_rate
+    };
+    let rate_roll = world.roll(100);
+    let perfect_roll = if rate > f64::from(rate_roll) {
+        world.roll(100)
+    } else {
+        0
+    };
+    calc_shield_use(
+        shield_rate,
+        con_bonus,
+        ranged,
+        false,
+        rate_roll,
+        perfect_roll,
+    )
 }
 
 /// `calcShldUse`'s `degreeside` test: the attacker is more than 60° off the
@@ -537,10 +576,11 @@ fn outside_shield_arc(world: &World, attacker_oid: i32, target_oid: i32) -> bool
     off.min(360.0 - off) > 60.0
 }
 
-/// A creature's shield block stats: `(shieldDef, shieldRate×CON, conBonus)`.
+/// A creature's shield block stats: `(shieldDef, shieldRate×CON, conBonus,
+/// holdsShield)`.
 /// A player's come from the shield in its left hand; an NPC's from its
 /// template (see [`npc_shield_stats`]).
-pub(crate) fn shield_stats(world: &World, object_id: i32) -> (f64, f64, f64) {
+pub(crate) fn shield_stats(world: &World, object_id: i32) -> (f64, f64, f64, bool) {
     use crate::model::components::stats::{BaseStats, StatModifiers};
     use crate::model::inventory::{Inventory, PaperdollSlot};
     use crate::model::stats::Stat;
@@ -555,13 +595,14 @@ pub(crate) fn shield_stats(world: &World, object_id: i32) -> (f64, f64, f64) {
             inv.paperdoll_item(PaperdollSlot::LHand)
                 .map(|it| it.item_id)
         })
+        .filter(|&id| is_shield_item(world, id))
         .and_then(|id| world.data.item_data.item_stats(id));
     // Java `Formulas.calcShldUse` bails on `!(secondaryWeaponItem instanceof
     // Armor)` *before* ever reading `Stat.SHIELD_DEFENCE`/`_RATE` — so a buff
     // like Residence Shield Defense (+225 DIFF) contributes nothing without an
     // actual shield equipped, matching the early return here.
     let Some(shield) = shield else {
-        return (0.0, 0.0, con_bonus);
+        return (0.0, 0.0, con_bonus, false);
     };
     let (def, rate) = (
         shield.shield_def.unwrap_or(0) as f64,
@@ -580,7 +621,19 @@ pub(crate) fn shield_stats(world: &World, object_id: i32) -> (f64, f64, f64) {
         ),
         None => (def, rate),
     };
-    (def, rate * con_bonus, con_bonus)
+    (def, rate * con_bonus, con_bonus, true)
+}
+
+/// `calcShldUse`'s `item instanceof Armor && getItemType() != SIGIL`: arrows
+/// in the left hand, or a sigil, block nothing and spend no roll.
+fn is_shield_item(world: &World, item_id: i32) -> bool {
+    use crate::data::item_data::kinds::{ArmorType, ItemKind};
+    world
+        .data
+        .item_data
+        .get(item_id)
+        .is_some_and(|it| it.kind == ItemKind::Armor)
+        && world.data.item_data.armor_type(item_id) != ArmorType::Sigil
 }
 
 /// [`shield_stats`] for an NPC. `calcShldUse` asks `getSecondaryWeaponItem()`
@@ -590,23 +643,20 @@ pub(crate) fn shield_stats(world: &World, object_id: i32) -> (f64, f64, f64) {
 /// `baseShldRate` for anything that is not playable. The 209 templates with a
 /// `shieldRate` never blocked before round 8. The rate is scaled by the
 /// template's CON bonus like a player's.
-fn npc_shield_stats(world: &World, object_id: i32) -> (f64, f64, f64) {
-    use crate::data::item_data::kinds::{ArmorType, ItemKind};
+fn npc_shield_stats(world: &World, object_id: i32) -> (f64, f64, f64, bool) {
     let Some(t) = crate::game_loop::npc::npc_template(world, object_id) else {
-        return (0.0, 0.0, 1.0);
+        return (0.0, 0.0, 1.0, false);
     };
     let con_bonus = world.data.stat_bonus.bonus(BaseStat::Con, t.base_con);
-    let holds_shield = t.lhand != 0
-        && world
-            .data
-            .item_data
-            .get(t.lhand)
-            .is_some_and(|it| it.kind == ItemKind::Armor)
-        && world.data.item_data.armor_type(t.lhand) != ArmorType::Sigil;
-    if !holds_shield {
-        return (0.0, 0.0, con_bonus);
+    if t.lhand == 0 || !is_shield_item(world, t.lhand) {
+        return (0.0, 0.0, con_bonus, false);
     }
-    (t.base_shld_def, t.base_shld_rate * con_bonus, con_bonus)
+    (
+        t.base_shld_def,
+        t.base_shld_rate * con_bonus,
+        con_bonus,
+        true,
+    )
 }
 
 /// `Stat.SHOTS_BONUS` for whoever is swinging — Java reads it live off

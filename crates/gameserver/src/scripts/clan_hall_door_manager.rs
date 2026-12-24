@@ -49,7 +49,7 @@ impl QuestScript for ClanHallDoorManager {
     }
 
     fn on_first_talk(&self, ctx: &mut QuestCtx) -> Option<String> {
-        let (owner_id, _) = hall_ownership(ctx.world, ctx.npc_id)?;
+        let (owner_id, _) = hall_ownership(ctx.world, ctx.npc, ctx.npc_id)?;
         if !ctx.is_owning_clan(owner_id) && owner_id <= 0 {
             return Some("ClanHallDoorManager-02.html".to_string()); // unowned
         }
@@ -81,7 +81,7 @@ impl QuestScript for ClanHallDoorManager {
             Some("index") => self.on_first_talk(ctx),
             Some("manageDoors") => {
                 let token = parts.next();
-                let (owner_id, hall_id) = hall_ownership(ctx.world, ctx.npc_id)?;
+                let (owner_id, hall_id) = hall_ownership(ctx.world, ctx.npc, ctx.npc_id)?;
                 // Owning clan + an open/close token + CH_OPEN_DOOR privilege,
                 // else "no authority" (Java tests all three before touching a
                 // door, so a bare `manageDoors` closes nothing).

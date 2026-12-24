@@ -38,7 +38,21 @@ pub fn calc_atk_spd_multiplier(
         .get(&Stat::PhysicalAttackSpeed)
         .copied()
         .unwrap_or(0.0);
-    let weapon_attack_speed = weapon_p_atk_spd.unwrap_or(t.base_p_atk_spd as f64);
+    // `calcWeaponBaseValue` under a transform (round 23): a form the weapon
+    // branch excludes (anything but COMBAT / MODE_CHANGE) swings at its
+    // `<base attackSpeed>`, else the class base, and the weapon is not read —
+    // the rule `Player::recalculate_stats` applies to the attack-speed stat.
+    let tf_base = (p.transform_id != 0)
+        .then(|| data.transforms.get(p.transform_id))
+        .flatten()
+        .filter(|tf| !tf.kind.weapon_overrides_base())
+        .map(|tf| tf.template(p.is_female).base.as_ref());
+    let weapon_attack_speed = match tf_base {
+        Some(b) => b
+            .and_then(|b| b.attack_speed)
+            .unwrap_or(t.base_p_atk_spd as f64),
+        None => weapon_p_atk_spd.unwrap_or(t.base_p_atk_spd as f64),
+    };
     dex_bonus * (weapon_attack_speed / 333.0) * mul + add / 333.0
 }
 

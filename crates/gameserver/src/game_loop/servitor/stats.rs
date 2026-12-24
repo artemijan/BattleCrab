@@ -153,6 +153,7 @@ pub(crate) fn recalculate_pet_stats(world: &mut World, pet_oid: i32) {
             &buffs,
             crate::model::npc_stats::NpcStatMods {
                 playable: true,
+                def_floor_base: Some((template.base_p_def, template.base_m_def)),
                 ..Default::default()
             },
         );

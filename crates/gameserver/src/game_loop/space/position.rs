@@ -832,6 +832,7 @@ pub(crate) fn start_move(
             dest_z: target_z,
             start_tick,
             total_ticks,
+            speed,
             geo_path,
         }),
     );
@@ -870,6 +871,9 @@ pub(crate) fn handle_validate_position(world: &mut World, client_id: u32, body: 
         || world
             .objects
             .has_component::<components::player::Observing>(&object_id)
+        || world
+            .objects
+            .has_component::<components::player::OlympiadObserver>(&object_id)
         || world
             .objects
             .get_component::<Player>(&object_id)

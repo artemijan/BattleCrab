@@ -245,9 +245,10 @@ fn is_owner_clan(ctx: &QuestCtx) -> bool {
         ManagerType::Castle => manager_castle_id(ctx.npc_id).is_some_and(|castle_id| {
             crate::game_loop::manor::castle_owner_clan_id(ctx.world, castle_id) == Some(p.clan_id)
         }),
-        // `npc.getClanHall()` resolves by zone; on this dist no clan-hall zone
-        // covers 35419's spawn (Devastated Castle is not among the 48 halls),
-        // so this is `None` → false, matching Java's null-hall branch.
+        // `npc.getClanHall()` looks the template up in the halls' `<npcs>`
+        // lists; no hall lists 35419 or 35638 on this dist (Devastated Castle
+        // and Fortress of the Dead are not among the halls), so this is
+        // `None` → false, matching Java's null-hall branch.
         ManagerType::ClanHall => hall_id_of_npc(ctx).is_some_and(|hall_id| {
             ctx.world
                 .clan_halls
@@ -258,11 +259,10 @@ fn is_owner_clan(ctx: &QuestCtx) -> bool {
     }
 }
 
-/// The clan hall whose zone contains this manager NPC (Java
-/// `npc.getClanHall()`).
+/// Java `npc.getClanHall()`: by zone only for the Provisional Hall Manager,
+/// otherwise the hall whose `<npcs>` list names the template.
 fn hall_id_of_npc(ctx: &QuestCtx) -> Option<i32> {
-    let pos = ctx.world.objects.get_component::<Position>(&ctx.npc)?;
-    ctx.world.data.zone_data.clan_hall_at(pos.x, pos.y, pos.z)
+    crate::game_loop::clans::hall_auction::hall_of_npc(ctx.world, ctx.npc, ctx.npc_id)
 }
 
 /// Java `isInSiege(npc)`: castle managers check their castle's siege zone;

@@ -40,7 +40,7 @@ pub(crate) fn defence_after_shield(
     if ignore_shield_defence {
         return Some(base_defence);
     }
-    let (shield_def, _, _) = crate::game_loop::combat::shield_stats(world, target_oid);
+    let (shield_def, _, _, _) = crate::game_loop::combat::shield_stats(world, target_oid);
     match crate::game_loop::combat::roll_shield_use(world, attacker_oid, target_oid) {
         formulas::physical::SHIELD_PERFECT => None,
         formulas::physical::SHIELD_SUCCEED => Some(base_defence + shield_def),
@@ -327,7 +327,8 @@ pub(crate) fn calc_counter_attack(
         target_oid,
         crate::model::stats::Stat::VengeanceSkillPhysicalDamage,
     );
-    if chance <= 0.0 || (world.roll(100) as f64) >= chance {
+    // Java rolls even when the chance is 0 (round 23: RNG shape).
+    if (world.roll(100) as f64) >= chance {
         return;
     }
     let (target_p_atk, attacker_p_def) = (
@@ -467,7 +468,8 @@ pub(crate) fn apply_skill_damage(
             crate::model::stats::Stat::VengeanceSkillMagicDamage,
             0.0,
         );
-        if chance > 0.0 && chance > f64::from(world.roll(100)) {
+        // Rolled even at a 0 chance, as Java (round 23: RNG shape).
+        if chance > f64::from(world.roll(100)) {
             crate::game_loop::combat::apply_physical_damage(
                 world,
                 target_oid,
@@ -1185,6 +1187,10 @@ pub(crate) fn real_damage(
             .has_component::<crate::model::Player>(&target_oid);
         if new_hp < 0.5 {
             if is_player {
+                // Java skips `doDie` for an Olympiad fighter but, having set the
+                // HP directly, never reaches `PlayerStatus.reduceHp`'s fall, so
+                // the fighter stands at 0 HP (J, fixed): `player_do_die` makes
+                // them fall as the match means.
                 crate::game_loop::death::player_do_die(world, target_oid, caster_oid);
             } else {
                 npc::npc_do_die(world, target_oid, caster_oid);

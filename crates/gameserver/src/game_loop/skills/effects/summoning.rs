@@ -50,6 +50,7 @@ pub(crate) fn summon_npc(
         .has_component::<crate::model::Player>(&target_oid)
         || helpers::is_alike_dead(world, target_oid)
         || crate::game_loop::space::observation::is_observing(world, target_oid)
+        || crate::game_loop::olympiad::is_observing(world, target_oid)
         || world
             .objects
             .get_component::<crate::model::Player>(&target_oid)
@@ -304,9 +305,12 @@ pub(crate) fn check_summon_target_status(
             Vec::new(),
         ));
     }
+    // `inObserverMode()`: the Olympiad's spectator and the Broadcasting
+    // Tower's alike.
     if world
         .objects
         .has_component::<crate::model::components::player::OlympiadObserver>(&member)
+        || crate::game_loop::space::observation::is_observing(world, member)
         || crate::game_loop::olympiad::registration::is_registered_in_comp(world, member)
     {
         return Some((

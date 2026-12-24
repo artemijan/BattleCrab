@@ -381,6 +381,11 @@ pub(crate) fn do_revive(world: &mut World, player_oid: i32) -> bool {
             ],
         ),
     );
+    // `Player.doRevive`: `sendPacket(new EtcStatusUpdate(this))` after
+    // `Creature.doRevive` (round 23: not sent).
+    if let Some(client_id) = helpers::client_for_player(world, player_oid) {
+        helpers::send_etc_status_update(world, client_id, player_oid);
+    }
     true
 }
 

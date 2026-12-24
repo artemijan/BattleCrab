@@ -147,6 +147,7 @@ fn moving_npc_skips_random_animation() {
             dest_z: 0,
             start_tick: 100,
             total_ticks: 100,
+            speed: 0.0,
             geo_path: None,
         }),
     );

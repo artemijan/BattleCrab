@@ -62,6 +62,7 @@ fn set_moving(world: &mut World, oid: i32, moving: bool, running: bool) {
                 // Long enough that the mover never arrives mid-test and
                 // silently drops back to Standing.
                 total_ticks: 1_000_000,
+                speed: 0.0,
                 geo_path: None,
             }),
         );

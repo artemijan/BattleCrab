@@ -252,10 +252,11 @@ pub(crate) fn apply_attack_hit(
     if attacker != target && world.objects.has_component::<crate::model::Player>(&target) {
         crate::game_loop::servitor::defend_owner(world, target, attacker);
     }
-    absorb_damage_to_hp(world, attacker, target, damage, hit.dot, skill_magic);
-    absorb_damage_to_mp(world, attacker, target, damage, hit.dot, skill_magic);
+    absorb_damage_to_hp(world, attacker, target, damage, skill_magic);
+    absorb_damage_to_mp(world, attacker, target, damage, skill_magic);
     apply_physical_damage(world, attacker, target, damage, hit);
     reflect_damage(world, attacker, target, damage, hit, skill_magic);
+    attack_break(world, target, damage);
 }
 
 /// `Creature.doAttack`'s "Absorb HP from the damage inflicted" block.
@@ -274,14 +275,11 @@ fn absorb_damage_to_hp(
     attacker: i32,
     target: i32,
     damage: f64,
-    is_dot: bool,
     skill_magic: Option<bool>,
 ) {
     use crate::model::components::stats::{StatModifiers, Vitals};
     use crate::model::stats::Stat;
-    if is_dot || damage <= 0.0 {
-        return;
-    }
+    // Java has no DoT gate here: a DoT tick is a `doAttack` too (round 23).
     if skill_magic.is_some() && !world.cfg.character.vampiric_attack_works_with_skills {
         return;
     }
@@ -367,14 +365,11 @@ fn absorb_damage_to_mp(
     attacker: i32,
     target: i32,
     damage: f64,
-    is_dot: bool,
     skill_magic: Option<bool>,
 ) {
     use crate::model::components::stats::{StatModifiers, Vitals};
     use crate::model::stats::Stat;
-    if is_dot || damage <= 0.0 {
-        return;
-    }
+    // Java has no DoT gate here: a DoT tick is a `doAttack` too (round 23).
     if skill_magic.is_none() && !world.cfg.character.mp_vampiric_attack_work_with_melee {
         return;
     }
@@ -442,7 +437,7 @@ fn reflect_damage(
 ) {
     use crate::model::components::stats::{CombatStats, StatModifiers, Vitals};
     use crate::model::stats::Stat;
-    if hit.dot || damage <= 0.0 {
+    if hit.dot || hit.reflect || damage <= 0.0 {
         return;
     }
     if helpers::is_dead(world, target) || crate::game_loop::abnormal::is_hp_blocked(world, target) {
@@ -490,8 +485,10 @@ fn reflect_damage(
     }
     // `target.doAttack(reflectedDamage, this, skill, isDOT, directlyToHp,
     // critical, true)` — the hit's own skill and criticality ride along, and
-    // the `reflect` flag is what stops this from bouncing back again.
-    apply_physical_damage(
+    // the `reflect` flag is what stops this from bouncing back again. It is a
+    // `doAttack` (round 23): the reflector's absorbs run on it and it can
+    // break the attacker's cast.
+    apply_attack_hit(
         world,
         target,
         attacker,
@@ -1613,54 +1610,63 @@ pub(crate) fn player_receive_damage_ex(
 
     if died {
         crate::game_loop::death::player_do_die(world, player_oid, attacker_oid);
+    }
+    // The cast break is `doAttack`'s, not `reduceHp`'s: see [`attack_break`].
+}
+
+/// `Creature.doAttack`'s last step: `if (!target.isRaid() &&
+/// Formulas.calcAtkBreak(target, damage)) { breakAttack(); breakCast(); }`.
+/// Round 23: it sat in the player's `reduceHp`, so falling and drowning could
+/// break a cast and a casting NPC was never broken by damage; now every
+/// `doAttack` (swing, skill hit, DoT tick, reflected damage) ends here and
+/// nothing else does.
+///
+/// `calcAtkBreak`'s early outs: a channeler, a caster under Mana Burst's
+/// `DC_MOD` ("cannot interrupt targets affected by Burst"), a raid (a boss or
+/// a raid minion) and an HP-blocked caster are never broken, and roll nothing.
+/// Only the cast half (`ALT_GAME_CANCEL_CAST`) is modelled; the bow half
+/// breaks a bow swing in flight.
+fn attack_break(world: &mut World, target: i32, damage: f64) {
+    let is_raid = crate::game_loop::npc::npc_template(world, target).is_some_and(|t| t.is_raid())
+        || crate::game_loop::npc::minions::is_raid_minion(world, target);
+    let breakable = !is_raid
+        && world
+            .objects
+            .get_component::<Casting>(&target)
+            .is_some_and(|c| !c.0.launched)
+        && !crate::game_loop::skills::cast::trigger::is_channeling(world, target)
+        && !crate::game_loop::abnormal::has_abnormal_type(world, target, "DC_MOD")
+        && !crate::game_loop::abnormal::is_hp_blocked(world, target);
+    if !breakable {
         return;
     }
-
-    // Cast break on hit (`Formulas.calcAtkBreak`, same roll as the magic
-    // damage path).
-    // `calcAtkBreak`'s early outs: a channeler, a caster under Mana Burst's
-    // `DC_MOD` ("cannot interrupt targets affected by Burst") and an
-    // HP-blocked caster are never broken, and roll nothing.
-    let breakable = world
+    let men = match world
         .objects
-        .get_component::<Casting>(&player_oid)
-        .is_some_and(|c| !c.0.launched)
-        && !crate::game_loop::skills::cast::trigger::is_channeling(world, player_oid)
-        && !crate::game_loop::abnormal::has_abnormal_type(world, player_oid, "DC_MOD")
-        && !crate::game_loop::abnormal::is_hp_blocked(world, player_oid);
-    if breakable {
-        let men_bonus = {
-            let men = world
-                .objects
-                .get_component::<crate::model::components::stats::BaseStats>(&player_oid)
-                .map(|b| b.men)
-                .unwrap_or(0);
-            world.data.stat_bonus.bonus(BaseStat::Men, men)
-        };
-        // `Stat.ATTACK_CANCEL` modifiers (Concentration etc.) lower the rate.
-        let (cancel_add, cancel_mul) = world
-            .objects
-            .get_component::<crate::model::components::stats::StatModifiers>(&player_oid)
-            .map(|m| {
-                use crate::model::stats::Stat::AttackCancel;
-                (
-                    m.add.get(&AttackCancel).copied().unwrap_or(0.0),
-                    m.mul.get(&AttackCancel).copied().unwrap_or(1.0),
-                )
-            })
-            .unwrap_or((0.0, 1.0));
-        let break_roll = world.roll(100);
-        // The caller already established the target is casting and still
-        // abortable, so the `cast` branch is the one that can apply here; the
-        // `bow` branch belongs to an auto-attack in flight, which this path
-        // does not model.
-        let applies = world.cfg.character.alt_game_cancel_cast;
-        if formulas::progression::calc_atk_break(
-            damage, men_bonus, break_roll, cancel_add, cancel_mul, applies,
-        ) {
-            // `breakCast` sends YOUR_CASTING_HAS_BEEN_INTERRUPTED and
-            // nothing else.
-            break_cast(world, player_oid);
-        }
+        .get_component::<crate::model::components::stats::BaseStats>(&target)
+    {
+        Some(b) => b.men,
+        None => crate::game_loop::npc::npc_template(world, target).map_or(0, |t| t.base_men),
+    };
+    let men_bonus = world.data.stat_bonus.bonus(BaseStat::Men, men);
+    // `Stat.ATTACK_CANCEL` modifiers (Concentration etc.) lower the rate.
+    let (cancel_add, cancel_mul) = world
+        .objects
+        .get_component::<crate::model::components::stats::StatModifiers>(&target)
+        .map(|m| {
+            use crate::model::stats::Stat::AttackCancel;
+            (
+                m.add.get(&AttackCancel).copied().unwrap_or(0.0),
+                m.mul.get(&AttackCancel).copied().unwrap_or(1.0),
+            )
+        })
+        .unwrap_or((0.0, 1.0));
+    let break_roll = world.roll(100);
+    let applies = world.cfg.character.alt_game_cancel_cast;
+    if formulas::progression::calc_atk_break(
+        damage, men_bonus, break_roll, cancel_add, cancel_mul, applies,
+    ) {
+        // `breakCast` sends YOUR_CASTING_HAS_BEEN_INTERRUPTED to a player
+        // and nothing else.
+        break_cast(world, target);
     }
 }

@@ -623,6 +623,20 @@ pub(crate) fn handle_mount_feed_tick(world: &mut World, target: i32) {
     if max_feed(world, target).is_none() {
         return;
     }
+    // `Player.doDie` → `stopFeed()`, `doRevive` → `startFeed(_mountNpcId)`:
+    // a dead rider's mount eats nothing (round 23: it kept eating). The
+    // chain keeps ticking through the death instead of being cancelled and
+    // re-armed, so the 10 s phase is the old one after a revive. J, fixed:
+    // Java's `startFeed` on the revive also refills the bar to the maximum
+    // (it is the mount-up path), so dying would feed the mount; the port
+    // keeps the food it had.
+    if crate::game_loop::helpers::is_dead(world, target) {
+        world.scheduler.schedule(
+            world.tick + FEED_TICK_SECS * TICKS_PER_SECOND,
+            crate::scheduler::ScheduledTask::MountFeedTick { player_oid: target },
+        );
+        return;
+    }
     let consume = feed_consume(world, target);
     let feed = world
         .objects

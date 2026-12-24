@@ -47,8 +47,13 @@ pub struct MoveData {
     /// Ticks (100ms each, matching `Formulas.TICKS_PER_SECOND` = `world`'s own
     /// 10-ticks/sec loop) needed to cover the full distance at the speed in
     /// effect when the move started. Fixed for one segment — a route advance
-    /// recomputes it at the speed in effect then.
+    /// recomputes it at the speed in effect then, and a speed change mid-leg
+    /// rebases it ([`rebase_on_speed_change`]).
     pub total_ticks: u64,
+    /// The move speed `total_ticks` was computed at. Java's `updatePosition`
+    /// reads the live speed every tick; [`tick`] rebases the leg when the
+    /// mover's speed no longer matches this. 0 = not recorded, never rebased.
+    pub speed: f64,
     /// The remaining pathfound route, `None` for plain straight moves.
     pub geo_path: Option<GeoPath>,
 }
@@ -103,6 +108,30 @@ fn advance(m: &MoveData, now: u64) -> (i32, i32, i32, bool) {
     }
 }
 
+/// `Creature.updatePosition` reads `getMoveSpeed()` on every tick, so a slow
+/// or a haste landing mid-walk changes the pace of the leg in progress. The
+/// port times a leg once, so on a speed change it restarts the leg from where
+/// the mover stands now, with the ticks left scaled by `old / new` (the leg's
+/// own 2D or 3D measure carries over). Returns whether `m` changed.
+fn rebase_on_speed_change(m: &mut MoveData, now: u64, speed: f64) -> bool {
+    if m.speed <= 0.0 || speed <= 0.0 || (m.speed - speed).abs() < 1e-9 {
+        return false;
+    }
+    let elapsed = now.saturating_sub(m.start_tick);
+    if elapsed >= m.total_ticks {
+        return false;
+    }
+    let (x, y, z, _) = advance(m, now);
+    let left = (m.total_ticks - elapsed) as f64 * m.speed / speed;
+    m.start_x = x;
+    m.start_y = y;
+    m.start_z = z;
+    m.start_tick = now;
+    m.total_ticks = (left.round() as u64).max(1);
+    m.speed = speed;
+    true
+}
+
 /// What `tick` observed, so the caller can fire the follow-up packets/events.
 #[derive(Debug, Default)]
 pub struct TickOutcome {
@@ -149,6 +178,9 @@ pub fn tick(world: &mut crate::world::World) -> TickOutcome {
         Option<&crate::model::Player>,
         Option<&crate::model::npc::Npc>,
     )>(|(mut m, mut pos, speeds, player, npc)| {
+        if let Some(sp) = speeds {
+            rebase_on_speed_change(&mut m.0, now, sp.move_speed());
+        }
         let (x, y, z, done) = advance(&m.0, now);
         pos.x = x;
         pos.y = y;
@@ -171,6 +203,15 @@ pub fn tick(world: &mut crate::world::World) -> TickOutcome {
             }
         }
     });
+    // `moveToNextRoutePoint`: `if (speed <= 0 || isMovementDisabled())` the
+    // move is cancelled and the mover has arrived at the route point (round
+    // 23: a rooted or stunned mover walked on along its path). Checked after
+    // the sweep, which cannot read the effect flags.
+    let (stopped, advanced): (Vec<i32>, Vec<i32>) = std::mem::take(&mut out.route_advanced)
+        .into_iter()
+        .partition(|&id| crate::game_loop::abnormal::is_movement_disabled(world, id));
+    out.route_advanced = advanced;
+    arrived.extend(stopped);
     for &id in &arrived {
         world.objects.remove_component::<Movement>(&id);
     }
@@ -217,6 +258,7 @@ fn advance_route(
     let dy = (dest_y - pos.y) as f64;
     let distance = (dx * dx + dy * dy).sqrt();
     m.total_ticks = ((10.0 * distance / speed).round() as u64).max(1);
+    m.speed = speed;
     if distance != 0.0 {
         pos.heading = calculate_heading(dx, dy);
     }

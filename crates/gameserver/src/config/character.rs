@@ -947,21 +947,21 @@ impl CharacterConfig {
             .max(self.inventory_max_gm)
     }
 
-    /// `(randomOffset) ? Config.MAX_OFFSET_ON_TELEPORT : 0`, with
-    /// `OFFSET_ON_TELEPORT_ENABLED` folded in — the radius a *scattering*
-    /// teleport lands within, or `0` when it should land on the exact point.
+    /// `(randomOffset) ? Config.MAX_OFFSET_ON_TELEPORT : 0` for a `true`
+    /// randomOffset: the radius a *scattering* teleport lands within.
+    /// `OFFSET_ON_TELEPORT_ENABLED` does not gate it: Java's
+    /// `teleToLocation(…, int randomOffset, …)` runs its scatter block when the
+    /// flag is on **or** the offset is above 0 (round 23), so the flag only
+    /// adds the block to an offset-0 call (see `restart::scattered_spot_by`).
     ///
-    /// Java applies this only where the caller asks for it, which on this dist
-    /// is four places: the jail zone, a residence-hall teleport zone, the
+    /// Java asks for it only where the caller does, which on this dist is
+    /// four places: the jail zone, a residence-hall teleport zone, the
     /// Olympiad observer's return to `_lastLoc`, and summons following their
-    /// owner. Every other teleport — gatekeepers, quests, `//tp` — is exact,
-    /// so this must never be folded into the shared teleport path.
+    /// owner. Every other teleport — gatekeepers, quests, `//tp` — goes
+    /// through the plain overload, so this must never be folded into the
+    /// shared teleport path.
     pub fn teleport_offset(&self) -> i32 {
-        if self.offset_on_teleport_enabled {
-            self.max_offset_on_teleport.max(0)
-        } else {
-            0
-        }
+        self.max_offset_on_teleport.max(0)
     }
 
     /// `MAX_SP` as `PlayableStat` uses it: Java stores

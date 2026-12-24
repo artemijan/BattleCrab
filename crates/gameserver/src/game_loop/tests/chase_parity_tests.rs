@@ -227,6 +227,7 @@ fn a_fleeing_target_is_caught_inside_the_slack() {
             dest_z: 0,
             start_tick: world.tick,
             total_ticks: 200,
+            speed: 0.0,
             geo_path: None,
         }),
     );
@@ -281,6 +282,7 @@ fn a_moving_pawn_is_chased_100_units_deeper() {
                     dest_z: 0,
                     start_tick: world.tick,
                     total_ticks: 200,
+                    speed: 0.0,
                     geo_path: None,
                 }),
             );

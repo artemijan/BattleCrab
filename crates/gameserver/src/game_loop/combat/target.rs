@@ -264,8 +264,11 @@ pub(crate) fn handle_action(world: &mut World, client_id: u32, body: &[u8]) {
 
     // `Action.runImpl`: a spectator clicks nothing, and is told so. The
     // Broadcasting Tower's free-look camera would otherwise let a viewer
-    // target and act on whatever it is pointed at.
-    if crate::game_loop::space::observation::is_observing(world, object_id) {
+    // target and act on whatever it is pointed at. `inObserverMode()` is the
+    // Olympiad's spectator too.
+    if crate::game_loop::space::observation::is_observing(world, object_id)
+        || crate::game_loop::olympiad::is_observing(world, object_id)
+    {
         helpers::send_sm_and_action_failed(
             world,
             client_id,

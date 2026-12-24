@@ -161,17 +161,33 @@ fn set_observer_flags(world: &mut World, player_oid: i32, on: bool) {
     });
 }
 
-/// `updateZoneInfoForObservers`: the spectators see the new pair. F259: Java
-/// stops at the first one who has left.
-pub(super) fn refresh_observers(world: &World, arena: usize) {
+/// `updateZoneInfoForObservers`: every spectator of the stadium enters
+/// observer mode again (`enterOlympiadObserverMode`: back to the stand, mode 3
+/// re-sent) and gets the new pair's bars (`sendOlympiadInfo`). Round 23: the
+/// port re-sent the bars only.
+///
+/// J, fixed: Java's loop over the instance's players `return`s at the first
+/// one not observing, and by now the two fighters stand in the same instance,
+/// so whether any spectator is refreshed depends on set order. Every
+/// spectator is refreshed here, as the loop means (F259 had kept the bars
+/// half).
+pub(super) fn refresh_observers(world: &mut World, arena: usize) {
+    let mut spectators = Vec::new();
     for oid in world.in_game_player_oids() {
         let watching = world
             .objects
             .get_component::<OlympiadObserver>(&oid)
             .is_some_and(|o| o.arena == arena as i32);
         if watching {
-            stadium::send_match_info(world, arena, oid);
+            spectators.push(oid);
         }
+    }
+    for oid in spectators {
+        let Some(client_id) = helpers::client_for_player(world, oid) else {
+            continue;
+        };
+        enter_observer(world, client_id, oid, arena);
+        stadium::send_match_info(world, arena, oid);
     }
 }
 

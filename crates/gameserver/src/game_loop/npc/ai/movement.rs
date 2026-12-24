@@ -287,6 +287,7 @@ fn npc_geo_move(world: &mut World, npc_oid: i32, dest: (i32, i32, i32), pawn: Op
             dest_z: z,
             start_tick,
             total_ticks,
+            speed,
             geo_path: None,
         }),
     );

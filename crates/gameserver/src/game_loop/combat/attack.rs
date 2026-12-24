@@ -495,10 +495,11 @@ fn active_weapon_id(world: &World, oid: i32) -> i32 {
 
 /// `doAutoAttack`'s refusals between the attack-disabled gate and
 /// `stopEffectsOnAction`: an untargetable target; an NPC swinging at a
-/// fake-dead one; a transform that cannot attack (`normal_attackable="0"`);
+/// fake-dead one, a target outside the surrounding regions, a player swinging
+/// at a dead one; a transform that cannot attack (`normal_attackable="0"`);
 /// and for a player or a summon (`asPlayer()` is the owner) a siege ally and
-/// a target now inside a peace zone, which also drop the attack. True when
-/// the swing is refused.
+/// a target now inside a peace zone, which also drop the attack, and an
+/// event team-mate. True when the swing is refused.
 fn refuses_swing(world: &mut World, attacker_oid: i32, target_oid: i32) -> bool {
     if !super::target::is_targetable(world, target_oid) {
         return true;
@@ -523,8 +524,28 @@ fn refuses_swing(world: &mut World, attacker_oid: i32, target_oid: i32) -> bool 
             npc::ai::set_active_intention(world, attacker_oid);
         }
     };
-    if attacker_is_npc && helpers::is_alike_dead(world, target_oid) {
+    // `(isNpc() && target.isAlikeDead()) || !isInSurroundingRegion(target)
+    // || (isPlayer() && target.isDead())`: intention ACTIVE and ActionFailed.
+    // Round 23: only the first leg was ported.
+    let surrounding = match (
+        position::region_cell_of(world, attacker_oid),
+        position::region_cell_of(world, target_oid),
+    ) {
+        (Some(a), Some(b)) => (a.0 - b.0).abs() <= 1 && (a.1 - b.1).abs() <= 1,
+        // A gate carries no region cell; it is reached by its own swing.
+        _ => true,
+    };
+    let attacker_is_player = world
+        .objects
+        .has_component::<crate::model::Player>(&attacker_oid);
+    if (attacker_is_npc && helpers::is_alike_dead(world, target_oid))
+        || !surrounding
+        || (attacker_is_player && helpers::is_dead(world, target_oid))
+    {
         drop_attack(world);
+        if let Some(cid) = client {
+            helpers::send_action_failed(world, cid);
+        }
         return true;
     }
     let cannot_attack_form = world
@@ -560,6 +581,27 @@ fn refuses_swing(world: &mut World, attacker_oid: i32, target_oid: i32) -> bool 
         }
         return true;
     }
+    // "Events": `player.isOnEvent() && !player.isOnSoloEvent() &&
+    // target.isPlayable() && player.getTeam() == target.asPlayer().getTeam()`
+    // refuses with ActionFailed and keeps the intention (round 23: missing).
+    let team_of = |oid: i32| {
+        world
+            .objects
+            .get_component::<crate::model::Player>(&oid)
+            .map(|p| (p.on_event, p.on_solo_event, p.team))
+    };
+    if let Some((true, false, team)) = team_of(player)
+        && helpers::is_playable(world, target_oid)
+        && team_of(crate::game_loop::combat::pvp::acting_player(
+            world, target_oid,
+        ))
+        .is_some_and(|(_, _, t)| t == team)
+    {
+        if let Some(cid) = client {
+            helpers::send_action_failed(world, cid);
+        }
+        return true;
+    }
     false
 }
 
@@ -589,10 +631,7 @@ fn sweep_targets(world: &World, attacker_oid: i32, main_target: i32, weapon_id: 
     {
         return Vec::new();
     }
-    let Some(template) = world.data.item_data.get(weapon_id) else {
-        return Vec::new();
-    };
-    let (radius, angle) = (template.attack_radius, template.attack_angle);
+    let (radius, angle) = sweep_radius_angle(world, attacker_oid, weapon_id);
     if radius <= 0 || angle <= 0 {
         return Vec::new();
     }
@@ -603,30 +642,46 @@ fn sweep_targets(world: &World, attacker_oid: i32, main_target: i32, weapon_id: 
         return Vec::new();
     };
     let heading_deg = origin.heading as f64 * 360.0 / 65536.0;
+    let instance = helpers::instance_of(world, attacker_oid);
 
+    // `getVisibleObjectsInRange(this, Creature.class, maxRadius)`: every
+    // creature of the surrounding regions in the same instance, within the
+    // radius in 3D — players and summons as well as NPCs (round 23; the port
+    // took template-auto-attackable NPCs only). Doors are left out: a swept
+    // gate would need the door swing's own damage path.
+    let candidates: Vec<i32> = world
+        .players_visible_from(region)
+        .chain(world.npcs_visible_from(region))
+        .collect();
     let mut out = Vec::new();
     let mut room = max_targets - 1; // the main target already used one
-    for candidate in world.npcs_visible_from(region) {
+    for candidate in candidates {
         if room <= 0 {
             break;
         }
         if candidate == main_target || candidate == attacker_oid {
             continue;
         }
-        if vitals_of(world, candidate).map(|v| v.dead).unwrap_or(true) {
-            continue;
-        }
-        // Only auto-attackable creatures are swept up (Java `isAutoAttackable`).
-        let attackable =
-            npc::npc_template(world, candidate).is_some_and(|t| t.is_auto_attackable());
-        if !attackable {
+        if helpers::instance_of(world, candidate) != instance {
             continue;
         }
         let Some(pos) = maybe_position(world, candidate) else {
             continue;
         };
-        let (dx, dy) = ((pos.x - origin.x) as f64, (pos.y - origin.y) as f64);
-        if (dx * dx + dy * dy).sqrt() > radius as f64 {
+        let (dx, dy, dz) = (
+            (pos.x - origin.x) as f64,
+            (pos.y - origin.y) as f64,
+            (pos.z - origin.z) as f64,
+        );
+        if (dx * dx + dy * dy + dz * dz).sqrt() > radius as f64 {
+            continue;
+        }
+        // `obj.isAlikeDead()`: dead or playing dead.
+        if vitals_of(world, candidate).is_none() || helpers::is_alike_dead(world, candidate) {
+            continue;
+        }
+        // `obj.isAutoAttackable(this)`, the same gate a click goes through.
+        if !super::target::is_auto_attackable(world, attacker_oid, candidate) {
             continue;
         }
         // `Math.abs(calculateDirectionTo(obj) - headingAngle) > angle` → skip.
@@ -642,6 +697,24 @@ fn sweep_targets(world: &World, attacker_oid: i32, main_target: i32, weapon_id: 
         room -= 1;
     }
     out
+}
+
+/// `getStat().getPhysicalAttackRadius()` / `getPhysicalAttackAngle()`: a
+/// playable reads its active weapon's `damage_range` (40 and 0 bare-handed;
+/// a summon has no weapon item); any other NPC swings over 40 and its
+/// template's `<attack width>` (`NpcStat`; Java's default 120). Round 23:
+/// NPC attackers never swept.
+fn sweep_radius_angle(world: &World, attacker_oid: i32, weapon_id: i32) -> (i32, i32) {
+    if helpers::is_playable(world, attacker_oid) {
+        if !is_npc_oid(attacker_oid)
+            && let Some(t) = world.data.item_data.get(weapon_id)
+        {
+            return (t.attack_radius, t.attack_angle);
+        }
+        return (40, 0);
+    }
+    let angle = npc::npc_template(world, attacker_oid).map_or(0, |t| t.base_attack_angle);
+    (40, angle)
 }
 
 /// `ScheduledTask::AttackHit` — `onHitTimeNotDual` + `onHitTarget`: the swing
@@ -867,21 +940,17 @@ pub(crate) fn roll_landed_hit(
     ss: bool,
     shots_bonus: f64,
 ) -> (bool, f64, u8) {
-    // Shield block (`calcShldUse`): a back attack (attacker outside the
-    // 120° front arc) can't be blocked, and a **bow** attacker raises
-    // the block rate by 30 % (`attacker.getAttackType().isRanged()`).
-    // Java's `degreeside` is 360 rather than 120 while the defender is
-    // affected by `PHYSICAL_SHIELD_ANGLE_ALL` (Aegis), which makes every
-    // angle a front angle — so the back-attack exemption simply drops.
-    let from_behind = matches!(position, crate::model::movement::Position::Back)
-        && !crate::game_loop::abnormal::shields_from_all_angles(world, target_oid);
-    let shield = formulas::physical::calc_shield_use(
+    // Shield block (`calcShldUse`): the same 120° front arc and roll shape
+    // as a skill's (round 23; the swing used the FRONT/SIDE/BACK bands, so a
+    // side swing could be blocked), and a **bow** attacker raises the block
+    // rate by 30 % (`attacker.getAttackType().isRanged()`).
+    let shield = super::roll_block(
+        world,
+        (attacker_oid, target_oid),
+        target.holds_shield,
         target.shield_rate,
         target.con_bonus,
         super::ranged::is_ranged(attack_type),
-        from_behind,
-        world.roll(100),
-        world.roll(100),
     );
     let crit_roll = world.roll(1000);
     // `DEFENCE_CRITICAL_RATE`/`_ADD` are read off the **defender** — Light

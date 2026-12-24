@@ -56,6 +56,7 @@ fn gospawn_teleports_to_the_listed_spawn() {
     // Java's `teleToLocation(loc, true)` scatters; switched off to read the
     // exact point.
     world.cfg.character.offset_on_teleport_enabled = false;
+    world.cfg.character.max_offset_on_teleport = 0;
     let mut gm_rx = ingame_player_access(&mut world, 1, 7206, 100);
     drain(&mut gm_rx);
 
@@ -723,6 +724,7 @@ fn list_spawns_with_an_empty_quick_box_uses_the_target() {
 fn gospawn_with_an_empty_quick_box_uses_the_target() {
     let (mut world, ..) = admin_world();
     world.cfg.character.offset_on_teleport_enabled = false;
+    world.cfg.character.max_offset_on_teleport = 0;
     let mut gm_rx = ingame_player_access(&mut world, 1, 7208, 100);
     drain(&mut gm_rx);
 

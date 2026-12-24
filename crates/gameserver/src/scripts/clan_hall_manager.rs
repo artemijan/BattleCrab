@@ -7,10 +7,15 @@
 //!
 //! Ported branch by branch from Java's `onEvent` / `onFirstTalk` /
 //! `onCreatureSee`; a branch that leaves Java's `htmltext` null answers
-//! `None` here (no window). The Provisional Hall Manager (33360) and its
-//! `-01b` / `-11b` pages are not ported.
+//! `None` here (no window). The Provisional Hall Manager (33360) serves the
+//! nine provisional halls: its hall is the one whose zone it stands in
+//! ([`hall_ownership`]), its console is `-01b` (no doors, no overdue page),
+//! its function menu `-11b` (no decor), and its item shop is the hall's
+//! buylist rather than its own.
 
-use crate::game_loop::clans::hall_auction::{banish_others, hall_ownership, open_close_hall_doors};
+use crate::game_loop::clans::hall_auction::{
+    PROVISIONAL_HALL_MANAGER, banish_others, hall_ownership, open_close_hall_doors,
+};
 use crate::game_loop::clans::hall_function;
 
 use crate::game_loop::quests::{QuestCtx, QuestScript};
@@ -21,17 +26,55 @@ use crate::world::World;
 
 /// `CLANHALL_MANAGERS` — every clan-hall manager NPC.
 const MANAGERS: &[i32] = &[
-    35384, 35386, 35388, 35390, // Gludio
-    35400, 35392, 35394, 35396, 35398, // Gludin
-    35403, 35405, 35407, // Dion
-    35439, 35441, 35443, 35445, 35447, 35449, // Aden
-    35451, 35453, 35455, 35457, 35459, // Giran
-    35461, 35463, 35465, 35467, // Goddard
-    35566, 35568, 35570, 35572, 35574, 35576, 35578, // Rune
-    35580, 35582, 35584, 35586, // Schuttgart
-    36721, 36723, 36725, 36727, // Gludio Outskirts
-    36729, 36731, 36733, 36735, // Dion Outskirts
-    36737, 36739, // Floran Village
+    35384,
+    35386,
+    35388,
+    35390, // Gludio
+    35400,
+    35392,
+    35394,
+    35396,
+    35398, // Gludin
+    35403,
+    35405,
+    35407, // Dion
+    35439,
+    35441,
+    35443,
+    35445,
+    35447,
+    35449, // Aden
+    35451,
+    35453,
+    35455,
+    35457,
+    35459, // Giran
+    35461,
+    35463,
+    35465,
+    35467, // Goddard
+    35566,
+    35568,
+    35570,
+    35572,
+    35574,
+    35576,
+    35578, // Rune
+    35580,
+    35582,
+    35584,
+    35586, // Schuttgart
+    36721,
+    36723,
+    36725,
+    36727, // Gludio Outskirts
+    36729,
+    36731,
+    36733,
+    36735, // Dion Outskirts
+    36737,
+    36739,                    // Floran Village
+    PROVISIONAL_HALL_MANAGER, // Talking Island
 ];
 
 const NO_AUTHORITY: &str = "ClanHallManager-noAuthority.html";
@@ -106,7 +149,7 @@ impl QuestScript for ClanHallManager {
         {
             return;
         }
-        let Some((_, hall_id)) = hall_ownership(ctx.world, ctx.npc_id) else {
+        let Some((_, hall_id)) = hall_ownership(ctx.world, ctx.npc, ctx.npc_id) else {
             return;
         };
         let pkt = crate::network::server_packets::agit_deco_info(ctx.world, hall_id);
@@ -114,9 +157,12 @@ impl QuestScript for ClanHallManager {
     }
 
     fn on_first_talk(&self, ctx: &mut QuestCtx) -> Option<String> {
-        let (owner_id, hall_id) = hall_ownership(ctx.world, ctx.npc_id).unwrap_or((0, 0));
+        let (owner_id, hall_id) = hall_ownership(ctx.world, ctx.npc, ctx.npc_id).unwrap_or((0, 0));
         if !ctx.is_owning_clan(owner_id) {
             return Some(page("03"));
+        }
+        if ctx.npc_id == PROVISIONAL_HALL_MANAGER {
+            return Some(page("01b"));
         }
         // Your hall's console — or the overdue-rent notice with the days left
         // before the hall is taken back.
@@ -131,7 +177,7 @@ impl QuestScript for ClanHallManager {
     }
 
     fn on_event(&self, ctx: &mut QuestCtx, event: &str) -> Option<String> {
-        let (owner_id, hall_id) = hall_ownership(ctx.world, ctx.npc_id)?;
+        let (owner_id, hall_id) = hall_ownership(ctx.world, ctx.npc, ctx.npc_id)?;
         // The whole console is owner-only (Java's outer
         // `clanHall != null && isOwningClan` gate; anyone else gets no page).
         if !ctx.is_owning_clan(owner_id) {
@@ -140,6 +186,7 @@ impl QuestScript for ClanHallManager {
         let mut parts = event.split_whitespace();
         match parts.next()? {
             // Back to the console — not while the rent is overdue.
+            "index" if ctx.npc_id == PROVISIONAL_HALL_MANAGER => Some(page("01b")),
             "index" => (cost_fail_days(ctx.world, hall_id) == 0).then(|| page("01")),
             "manageDoors" => {
                 if !ctx.has_clan_privilege(CH_OPEN_DOOR) {
@@ -306,9 +353,15 @@ impl ClanHallManager {
                 let func_id = ctx.world.data.residence_functions.id_of_type("ITEM")?;
                 match hall_function::function_level(ctx.world, hall_id, func_id) {
                     // Java `showBuyWindow(player, npcId·"0"·(level-1))` — the
-                    // three item-function tiers map to buylists npcId*100 + 0/1/2.
+                    // three item-function tiers map to buylists npcId*100 + 0/1/2;
+                    // the Provisional Hall Manager uses the hall id instead.
                     level @ 1..=3 => {
-                        let list_id = ctx.npc_id * 100 + (level - 1);
+                        let owner = if ctx.npc_id == PROVISIONAL_HALL_MANAGER {
+                            hall_id
+                        } else {
+                            ctx.npc_id
+                        };
+                        let list_id = owner * 100 + (level - 1);
                         crate::game_loop::commerce::shop::show_buy_window(
                             ctx.world,
                             ctx.client_id,
@@ -346,7 +399,11 @@ impl ClanHallManager {
         parts: &mut std::str::SplitWhitespace,
     ) -> Option<String> {
         let Some(verb) = parts.next() else {
-            return Some(page("11"));
+            return Some(page(if ctx.npc_id == PROVISIONAL_HALL_MANAGER {
+                "11b"
+            } else {
+                "11"
+            }));
         };
         // Java tests `st.countTokens()` before reading any argument.
         let args: Vec<&str> = parts.collect();

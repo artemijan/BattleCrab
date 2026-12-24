@@ -150,6 +150,7 @@ fn a_moving_requester_asks_on_arrival() {
             dest_z: -3000,
             start_tick: world.tick,
             total_ticks: 100,
+            speed: 0.0,
             geo_path: None,
         }),
     );

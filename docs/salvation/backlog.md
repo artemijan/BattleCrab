@@ -297,36 +297,14 @@ need an audit first. V items come first in each group.
 
 ## Other
 
-- [ ] **V** A speed change mid-walk does not reach the leg in progress (the port interpolates over a tick count fixed at the start; MoveData needs a speed and a rebase) — round8-creature §8.6
-- [ ] **M** Party vitality: a raid minion is charged at the mob divisor, not the boss one — 2026-12-22 §Status (Party vitality)
-- [ ] **M** Siege kill/death counters are kept per siege, not on the clan as Java does — 2026-12-22 §Status (Siege counters)
-- [ ] **M** Class switch: `character_skills_save` rows for a non-active class from before the per-class store can bring back an old buff on the first switch (needs a one-off cleanup) — 2026-12-22 §Status (Class switch)
-- [ ] **M** Not compared: provisional clan halls and the 33360 manager branch (ClanHallManager-01b/11b, zone-based Npc.getClanHall()) — 2026-12-22-round2 §Clan halls, Not covered
-- [ ] **M** Not compared: ClanHallZone flag users, restart-to-clan-hall location, EXP restore arithmetic — 2026-12-22-round2 §Clan halls, Not covered
-- [ ] **M** Not compared: the ~80 other isInOlympiadMode()/inObserverMode() call sites (skill conditions, dispels, CallPc, trade/party/friend refusals, AutoPotion) — 2026-12-23-round3 §Olympiad, Not reached
-- [ ] **M** Not compared: the Olympiad branch of PlayerStatus.reduceHp (pending revive at 0 HP) — 2026-12-23-round3 §Olympiad, Not reached, round9-hp-npc §Not reached
-- [ ] **M** updateZoneInfoForObservers: Java re-teleports each spectator to the stand and re-sends mode 3; the port re-sends the bars only — 2026-12-23-round3 §Olympiad, Not reached
-- [ ] **M** Not compared: Hero.loadFights current-month cut, and an unclaimed hero's pages before the next restart (Java shows none) — 2026-12-23-round3 §Olympiad, Not reached
+- [ ] **M** Olympiad: one spectator spot per stadium (Java a random `spectatorSpawns` entry); admin/script kills of a competitor take the fall path; CoC start's exit for an olympiad spectator — round23-backlog-other-a §7–9
 - [ ] **M** Item auction / commission DB-failure branches (deleteItemFromDB false, insert exceptions) not ported; the port's writes are fire-and-forget — round4-auction §Not reached
-- [ ] **M** Shield rolls when the target has no shield: the port spends both Rnd rolls where Java returns before them (RNG shape, also on the swing) — round7-effects-damage §Not reached
-- [ ] **M** Auto-attack shield arc (`combat/attack.rs` roll_landed_hit) still uses the FRONT/SIDE/BACK bands instead of calcShldUse's 120° front arc — round7-effects-damage §Not reached
-- [ ] **M** OffsetOnTeleportEnabled not folded into the scatter offset in `restart::scattered_spot` — round8-creature §2.5
-- [ ] **M** Polearm sweep only takes NPCs auto-attackable by template (Java takes every visible creature that isAutoAttackable); NPC attackers never sweep — round8-creature §5.2
-- [ ] **M** DoT ticks do not feed absorb, and reflected damage does not go back through doAttack — round8-creature §6.5
-- [ ] **M** Damage cast-break sits in player_receive_damage_ex, not at the end of doAttack: falling and drowning can break a cast, and a casting NPC is never broken by damage — round8-creature §6.6, round8-stats-formulas
+- [ ] **M** `teleToLocation(loc, false)` callers with OffsetOnTeleportEnabled on scatter in Java; the port teleports them exactly (not audited caller by caller) — round23-backlog-other-a §14
+- [ ] **M** Polearm sweep leaves doors out — round23-backlog-other-a §15
+- [ ] **M** Bow-draw cast break not modelled — round23-backlog-other-a §17
 - [ ] **M** A player's walk keeps the client's z; Java takes the geodata floor — round8-creature §8.7
-- [ ] **M** Movement details: no MoveToLocation sync on arrival, arrival timing (3D minus collision), the Attackable layer-jump guard, route points ignore movement-disabled, destination rounding — round8-creature §8.9
-- [ ] **M** Not compared (Creature): getAI/initAI wiring, ZoneRegion death/revive, PlayerStatus beyond the break ordering, Player.doRevive extras, fullRestore callers — round8-creature §Not reached
-- [ ] **M** Not compared (Creature): attacker-side ON_CREATURE_ATTACK listeners, the event-team check, the surrounding-region check, immobile-damage stats, Doppelganger/Trap doAttack — round8-creature §Not reached
-- [ ] **M** Not compared (Creature): isInCombat, stopStunning, the summon run/walk leg, computeStatusUpdate, setXYZ, getMoveType, getAttackType's transform base type — round8-creature §Not reached
-- [ ] **M** Q10790 module note says "after 10789", but Java (and the port) has no completed-quest condition; fix the comment — round8-quests §10790
-- [ ] **M** Pet defence floor uses the pet row's base; Java floors at the NPC template base × 0.2 — round8-stats-formulas §Left as they are
-- [ ] **M** Counter and reflect skip their Rnd roll when the chance is ≤ 0, where Java still uses it up (RNG shape) — round8-stats-formulas §Left as they are
-- [ ] **M** Not compared: transform base accuracy and evasion, calcAtkSpdMultiplier under a transform — round8-stats-formulas §Not reached
-- [ ] **M** Not compared line by line: Formulas.calcLethal — round8-stats-formulas §Not reached
-- [ ] **M** Not reached: UserInfo.isSubclassLocked and the MULTILANG_ENABLE localisation pass — round9-info-packets §Not reached
-- [ ] **M** Not audited: getRace's PLAYER_RACE variable (Balthus Knight creation race) and getBaseTemplate's original class — round10-player-a §Not reached
-- [ ] **M** Not audited: PlayerStat.onRecalculateStats' 50 ms debounce — round10-player-a §Not reached
+- [ ] **M** Movement details: no MoveToLocation sync on arrival, arrival timing (3D minus collision), the Attackable layer-jump guard, destination rounding — round8-creature §8.9
+- [ ] **M** Not compared (Creature): the summon run/walk leg, computeStatusUpdate, setXYZ — round8-creature §Not reached
 - [ ] **M** Not audited: Player fields block (lines 1-860) beyond the fields the audited methods read — round10-player-a §Not reached
 - [ ] **M** In-game clock anchored to UTC midnight; Java's GameTimeTaskManager._referenceTime is local midnight, so on a non-UTC server day/night and the CharSelected clock shift — round10-player-ai §6.1
 - [ ] **M** Olympiad fighter's pre-arena _lastLoc not saved by storeCharBase during a match (the port keeps Fighter::return_pos) — round10-player-b §4.4

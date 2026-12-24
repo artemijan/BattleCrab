@@ -364,6 +364,7 @@ mod round22_quests_b7_hunters_guild_tests;
 mod round22_quests_b8_seeds_tauti_tests;
 mod round22_quests_b9_exalted_atelia_tests;
 mod round23_backlog_net_b_tests;
+mod round23_backlog_other_a_tests;
 mod round23_backlog_quests_tests;
 mod round7_area_scripts_tests;
 mod rune_tests;
@@ -2288,6 +2289,7 @@ fn combat_test_world() -> (World, db::CmdRx, UnboundedReceiver<LoginLinkCommand>
     // A restart lands scattered (`MaxOffsetOnTeleport`); pinned off so the
     // tests can read the spot.
     world.cfg.character.offset_on_teleport_enabled = false;
+    world.cfg.character.max_offset_on_teleport = 0;
     (world, db_rx, link_rx)
 }
 
