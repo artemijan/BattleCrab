@@ -189,7 +189,7 @@ impl QuestScript for Q00193SevenSignsDyingMessage {
     fn on_kill(&self, ctx: &mut QuestCtx) {
         let monster = ctx.npc;
         // `getRandomPartyMember(player, 4)`, then the range check.
-        if !ctx.retarget_random_party_member(4, 1) {
+        if !ctx.retarget_random_party_member_on_cond(4) {
             return;
         }
         ctx.give_items(SCULPTURE_OF_DOUBT, 1);

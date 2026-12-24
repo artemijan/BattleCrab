@@ -83,7 +83,7 @@ impl QuestScript for Q00146TheZeroHour {
     }
 
     fn on_kill(&self, ctx: &mut QuestCtx) {
-        if !ctx.retarget_random_party_member(1, 1) || ctx.quest_items_count(FANG) > 0 {
+        if !ctx.retarget_random_party_member_on_cond(1) || ctx.quest_items_count(FANG) > 0 {
             return;
         }
         ctx.give_items(FANG, 1);

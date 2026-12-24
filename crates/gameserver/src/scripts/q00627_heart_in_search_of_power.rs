@@ -131,7 +131,7 @@ impl QuestScript for Q00627HeartInSearchOfPower {
         let Some(&(_, chance)) = MONSTERS.iter().find(|m| m.0 == ctx.npc_id) else {
             return;
         };
-        if !ctx.retarget_random_party_member(1, 1) || ctx.roll(1000) >= chance {
+        if !ctx.retarget_random_party_member_on_cond(1) || ctx.roll(1000) >= chance {
             return;
         }
         ctx.give_items(BEAD_OF_OBEDIENCE, 1);

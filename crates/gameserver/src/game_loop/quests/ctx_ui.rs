@@ -320,28 +320,23 @@ impl<'w> QuestCtx<'w> {
             .unwrap_or(0)
     }
 
-    /// `Npc.dropItem(killer, …)`: toss an item on the ground at the involved
-    /// NPC's feet (the tutorial gremlins' Blue Gemstone).
+    /// `Npc.dropItem(player, itemId, count)`: the item on the ground beside
+    /// the involved NPC, as a monster's drop lands — scattered within 70 on x
+    /// and y, 20 above, pulled back to a walkable cell, one object per piece
+    /// of a non-stackable (`MultipleItemDrop`) — and protected for the acting
+    /// player for the ordinary 15 s.
     pub fn drop_item_from_npc(&mut self, item_id: i32, count: i64) {
-        let Some(pos) = self
-            .world
-            .objects
-            .get_component::<crate::model::components::space::Position>(&self.npc)
-            .copied()
-        else {
+        if self.simulated || self.world.data.item_data.get(item_id).is_none() {
             return;
-        };
-        let npc = self.npc;
-        crate::game_loop::items::ground_items::spawn_ground_item(
+        }
+        let (npc, player) = (self.npc, self.player);
+        crate::game_loop::items::ground_items::drop_item_from_npc(
             self.world,
+            npc,
             item_id,
             count,
-            0,
-            pos.x,
-            pos.y,
-            pos.z,
-            npc,
-            crate::game_loop::items::ground_items::DropSource::Npc,
+            player,
+            crate::game_loop::items::ground_items::LOOT_PROTECTION_TICKS,
         );
     }
 

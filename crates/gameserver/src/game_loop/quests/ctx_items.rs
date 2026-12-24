@@ -5,11 +5,15 @@ use super::QuestCtx;
 use super::add_quest_exp_and_sp;
 use crate::data::item_data::ADENA_ID;
 use crate::game_loop::character::faction::Faction;
+use crate::game_loop::character::inventory::give_item_carrying;
 use crate::game_loop::character::inventory::give_item_with_earned_message;
+use crate::game_loop::character::inventory::send_disappeared;
 use crate::game_loop::character::inventory::take_items;
 use crate::model::inventory::Inventory;
 use crate::network::server_packets;
+use crate::network::server_packets::SmParam;
 use crate::network::server_packets::quest_sounds;
+use crate::network::server_packets::sm_ids;
 use crate::world::World;
 use tracing::warn;
 
@@ -56,19 +60,40 @@ impl<'w> QuestCtx<'w> {
         give_item_with_earned_message(self.world, self.client_id, self.player, item_id, count);
     }
 
-    /// `AbstractScript.rewardItems` — the turn-in variant with the reward
-    /// multipliers (`RateQuestRewardAdena` for adena, `RateQuestReward`
-    /// otherwise; the per-EtcItem-type multiplier split is unported).
+    /// `Quest.rewardItems` — the turn-in variant with the reward multipliers:
+    /// `RateQuestRewardAdena` for adena; otherwise, with
+    /// `UseQuestRewardMultipliers` on, the per-type rate of an EtcItem
+    /// (potion, scroll, recipe, material, else `RateQuestReward`) and none at
+    /// all for a weapon or armor piece, as Java's `instanceof EtcItem` arm
+    /// leaves them; with it off, the flat `RateQuestReward`. An id without a
+    /// template gives nothing.
     pub fn reward_items(&mut self, item_id: i32, count: i64) {
+        use crate::data::item_data::kinds::{EtcItemType, ItemKind};
         if self.simulated || count <= 0 {
             return;
         }
-        let rate = if item_id == ADENA_ID {
-            self.world.cfg.rates.rate_quest_reward_adena
-        } else {
-            self.world.cfg.rates.rate_quest_reward
+        let Some(template) = self.world.data.item_data.get(item_id) else {
+            return;
         };
-        let count = (count as f64 * rate) as i64;
+        let rates = &self.world.cfg.rates;
+        let rate = if item_id == ADENA_ID {
+            Some(rates.rate_quest_reward_adena)
+        } else if rates.use_quest_reward_multipliers {
+            (template.kind == ItemKind::Etc).then_some(match template.etc_item_type {
+                EtcItemType::Potion => rates.rate_quest_reward_potion,
+                EtcItemType::EnchtWp | EtcItemType::EnchtAm | EtcItemType::Scroll => {
+                    rates.rate_quest_reward_scroll
+                }
+                EtcItemType::Recipe => rates.rate_quest_reward_recipe,
+                EtcItemType::Material => rates.rate_quest_reward_material,
+                _ => rates.rate_quest_reward,
+            })
+        } else {
+            Some(rates.rate_quest_reward)
+        };
+        // `long *= float`: truncated, and saturating where Java's catch
+        // falls back to `Long.MAX_VALUE`.
+        let count = rate.map_or(count, |r| (count as f64 * r) as i64);
         give_item_with_earned_message(self.world, self.client_id, self.player, item_id, count);
     }
 
@@ -186,16 +211,36 @@ impl<'w> QuestCtx<'w> {
             min + i64::from(self.world.roll((max - min + 1) as i32))
         };
         let random = self.world.roll_f64();
-        if chance_with_bonus >= random && amount_to_give > 0 {
+        // `player.getInventory().validateCapacityByItemId(itemId)`: a full bag
+        // (the quest bag for a quest item) takes nothing.
+        if chance_with_bonus >= random && amount_to_give > 0 && self.has_room_for(item_id) {
             if limit > 0 && current + amount_to_give > limit {
                 amount_to_give = limit - current;
             }
-            give_item_with_earned_message(
+            // `player.addItem(QUEST, …, sendMessage = true)`: the QUEST arm of
+            // `Player.addItem`'s message, "You have earned" for adena too
+            // (no `sendItemGetMessage` adena line here).
+            let sm = if amount_to_give > 1 {
+                server_packets::system_message_with(
+                    sm_ids::YOU_HAVE_EARNED_S2_S1_S,
+                    &[SmParam::ItemName(item_id), SmParam::Long(amount_to_give)],
+                )
+            } else {
+                server_packets::system_message_with(
+                    sm_ids::YOU_HAVE_EARNED_S1,
+                    &[SmParam::ItemName(item_id)],
+                )
+            };
+            let src =
+                crate::model::inventory::ItemInstance::detached(0, item_id, amount_to_give, 0);
+            give_item_carrying(
                 self.world,
                 self.client_id,
                 self.player,
                 item_id,
                 amount_to_give,
+                &src,
+                sm,
             );
             if current + amount_to_give == limit {
                 if play_sound {
@@ -211,13 +256,68 @@ impl<'w> QuestCtx<'w> {
         false
     }
 
-    /// `AbstractScript.takeItems` (negative count = all). Returns whether
-    /// anything was taken.
+    /// `PlayerInventory.validateCapacityByItemId`: one slot unless a stack
+    /// of `item_id` is already held, measured against the quest bag for a
+    /// quest item.
+    fn has_room_for(&self, item_id: i32) -> bool {
+        let stack_held = self
+            .world
+            .objects
+            .get_component::<Inventory>(&self.player)
+            .and_then(|inv| inv.first_of_item(item_id))
+            .is_some()
+            && self
+                .world
+                .data
+                .item_data
+                .get(item_id)
+                .is_some_and(|t| t.is_stackable);
+        let quest_item = self
+            .world
+            .data
+            .item_data
+            .get(item_id)
+            .is_some_and(|t| t.is_quest_item);
+        crate::game_loop::stats::weight::validate_capacity_of(
+            self.world,
+            self.player,
+            i64::from(!stack_held),
+            quest_item,
+        )
+    }
+
+    /// `Quest.takeItems` (negative count = all). Returns whether anything
+    /// was taken.
+    ///
+    /// Java destroys through `player.destroyItemByItemId(QUEST, …,
+    /// sendMessage = true)`, so every take says what left: "S1 adena
+    /// disappeared" (`reduceAdena`), else "S2 S1(s) disappeared" / "S1
+    /// disappeared", after the `InventoryUpdate`. The registered-item sweep
+    /// of `exitQuest` comes through here too.
+    ///
+    /// J, fixed: Java clamps the amount to the first instance's count, so on
+    /// a non-stackable item `-1` (or any amount) took one piece; the port
+    /// takes what was asked for, "-1 = all" included.
     pub fn take_items(&mut self, item_id: i32, count: i64) -> bool {
         if self.simulated {
             return false;
         }
-        take_items(self.world, self.client_id, self.player, item_id, count)
+        let before = self.quest_items_count(item_id);
+        if !take_items(self.world, self.client_id, self.player, item_id, count) {
+            return false;
+        }
+        let removed = before - self.quest_items_count(item_id);
+        if item_id == ADENA_ID {
+            crate::game_loop::helpers::send_sm_to_client(
+                self.world,
+                self.client_id,
+                sm_ids::S1_ADENA_DISAPPEARED,
+                &[SmParam::Long(removed)],
+            );
+        } else {
+            send_disappeared(self.world, self.client_id, item_id, removed);
+        }
+        true
     }
 
     /// `AbstractScript.addExpAndSp` — quest XP/SP with the

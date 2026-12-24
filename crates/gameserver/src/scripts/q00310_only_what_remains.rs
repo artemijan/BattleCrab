@@ -117,7 +117,7 @@ impl QuestScript for Q00310OnlyWhatRemains {
         let Some(&(_, chance)) = MOBS.iter().find(|(id, _)| *id == ctx.npc_id) else {
             return;
         };
-        if !ctx.retarget_random_party_member(1, 1) || ctx.roll(1000) >= chance {
+        if !ctx.retarget_random_party_member_on_cond(1) || ctx.roll(1000) >= chance {
             return;
         }
         ctx.give_items(DIRTY_BEAD, 1);

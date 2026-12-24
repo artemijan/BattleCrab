@@ -469,6 +469,11 @@ pub enum EtcItemType {
     /// `ENCHT_ATTR_RUNE` — the runes whose passives work from the bag
     /// (`Item.hasPassiveSkills`).
     EnchtAttrRune,
+    /// `RECIPE` and `MATERIAL` — only `Quest.rewardItems`' per-type
+    /// multipliers (`RateQuestRewardRecipe` / `RateQuestRewardMaterial`)
+    /// read them.
+    Recipe,
+    Material,
 }
 
 impl EtcItemType {
@@ -479,6 +484,8 @@ impl EtcItemType {
             Some("ELIXIR") => EtcItemType::Elixir,
             Some("SCROLL") => EtcItemType::Scroll,
             Some("ENCHT_ATTR_RUNE") => EtcItemType::EnchtAttrRune,
+            Some("RECIPE") => EtcItemType::Recipe,
+            Some("MATERIAL") => EtcItemType::Material,
             Some("BOLT") => EtcItemType::Bolt,
             Some("LURE") => EtcItemType::Lure,
             Some("CASTLE_GUARD") => EtcItemType::CastleGuard,

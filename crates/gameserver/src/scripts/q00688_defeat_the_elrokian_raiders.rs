@@ -113,7 +113,7 @@ impl QuestScript for Q00688DefeatTheElrokianRaiders {
 
     fn on_kill(&self, ctx: &mut QuestCtx) {
         // `getRandomPartyMember(player, 1)`.
-        if !ctx.retarget_random_party_member(1, 1) {
+        if !ctx.retarget_random_party_member_on_cond(1) {
             return;
         }
         // A plain `getRandom(1000) < DROP_RATE`, then `rewardItems` scales the

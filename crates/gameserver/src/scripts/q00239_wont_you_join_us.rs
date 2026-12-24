@@ -130,7 +130,7 @@ impl QuestScript for Q00239WontYouJoinUs {
         } else {
             (3, ENCHANTED_GOLEM_FRAGMENT, FRAGMENTS_NEEDED, 4)
         };
-        if !ctx.retarget_random_party_member(cond, 1) {
+        if !ctx.retarget_random_party_member_on_cond(cond) {
             return;
         }
         if cond == 3 && ctx.roll(100) >= CHANCE_FOR_FRAGMENT {

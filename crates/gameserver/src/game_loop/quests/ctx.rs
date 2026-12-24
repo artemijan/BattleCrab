@@ -56,15 +56,19 @@ pub(crate) fn add_quest_exp_and_sp(world: &mut World, player: i32, exp: i64, sp:
     // multiplies `addExp` by the premium rate and only then by
     // `RATE_QUEST_REWARD_XP`. Both are 1 on this dist, so the ordering is
     // currently unobservable, but it is what decides the rounding.
-    let (mut exp, mut sp) = (exp as f64, sp as f64);
+    // `addExp *= …` / `addSp *= …` are narrowing compound assignments on a
+    // `long` and an `int`: truncated before the server rate applies.
+    let (mut exp, mut sp) = (exp, sp);
     if world.cfg.premium.enabled
         && crate::game_loop::admin::premium::has_premium_status(world, player)
     {
-        exp *= world.cfg.premium.rate_quest_xp;
-        sp *= world.cfg.premium.rate_quest_sp;
+        exp = (exp as f64 * world.cfg.premium.rate_quest_xp) as i64;
+        sp = (sp as f64 * world.cfg.premium.rate_quest_sp) as i32 as i64;
     }
-    let exp = (exp * world.cfg.rates.rate_quest_reward_xp) as i64;
-    let sp = (sp * world.cfg.rates.rate_quest_reward_sp) as i64;
+    // `Stat.EXPSP_RATE` wraps both in Java, but no effect in this datapack
+    // modifies it, so its value is the base passed in.
+    let exp = (exp as f64 * world.cfg.rates.rate_quest_reward_xp) as i64;
+    let sp = (sp as f64 * world.cfg.rates.rate_quest_reward_sp) as i32 as i64;
     // Java routes quest rewards through `Player.addExpAndSp(exp, sp)`, the
     // two-arg overload — `useBonuses = false`, so vitality neither boosts the
     // reward nor is spent on it.

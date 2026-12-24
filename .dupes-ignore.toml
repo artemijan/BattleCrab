@@ -3033,3 +3033,11 @@ reason = "packet writers with the same field layout; each is its own packet"
 [[ignore]]
 fingerprint = "286f37791fcd372e"
 reason = "packet writers with the same field layout; each is its own packet"
+
+[[ignore]]
+fingerprint = "333b2761473da6b9"
+reason = " each quest's kill rule: its own cond, item and count "
+
+[[ignore]]
+fingerprint = "1a269b448a264fee"
+reason = " each quest's kill rule: its own conds, items and chances "

@@ -74,7 +74,7 @@ impl QuestScript for Q00645GhostsOfBatur {
             return;
         };
         // `getRandomPartyMember(killer, 1)`, then the range check.
-        if !ctx.retarget_random_party_member(1, 1) || ctx.roll(1000) >= chance {
+        if !ctx.retarget_random_party_member_on_cond(1) || ctx.roll(1000) >= chance {
             return;
         }
         ctx.give_items(CURSED_BURIAL_ITEMS, 1);

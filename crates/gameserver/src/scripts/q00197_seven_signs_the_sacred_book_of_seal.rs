@@ -163,7 +163,7 @@ impl QuestScript for Q00197SevenSignsTheSacredBookOfSeal {
     fn on_kill(&self, ctx: &mut QuestCtx) {
         let monster = ctx.npc;
         // `getRandomPartyMember(player, 3)`, then the range check.
-        if !ctx.retarget_random_party_member(3, 1) {
+        if !ctx.retarget_random_party_member_on_cond(3) {
             return;
         }
         ctx.give_items(SCULPTURE_OF_DOUBT, 1);

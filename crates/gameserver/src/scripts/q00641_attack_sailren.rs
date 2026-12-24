@@ -93,7 +93,7 @@ impl QuestScript for Q00641AttackSailren {
 
     fn on_kill(&self, ctx: &mut QuestCtx) {
         // `getRandomPartyMember(player, 1)`.
-        if !ctx.retarget_random_party_member(1, 1) {
+        if !ctx.retarget_random_party_member_on_cond(1) {
             return;
         }
         ctx.give_items(GAZKH_FRAGMENT, 1);

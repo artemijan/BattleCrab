@@ -106,7 +106,7 @@ impl QuestScript for Q00139ShadowFoxPart1 {
     }
 
     fn on_kill(&self, ctx: &mut QuestCtx) {
-        if !ctx.retarget_random_party_member(2, 1) {
+        if !ctx.retarget_random_party_member_on_cond(2) {
             return;
         }
         if ctx.get_var("talk").is_none() && ctx.roll(100) < DROP_CHANCE {

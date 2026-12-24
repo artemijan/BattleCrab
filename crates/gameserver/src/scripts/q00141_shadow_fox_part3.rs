@@ -88,7 +88,7 @@ impl QuestScript for Q00141ShadowFoxPart3 {
     }
 
     fn on_kill(&self, ctx: &mut QuestCtx) {
-        if !ctx.retarget_random_party_member(2, 1) {
+        if !ctx.retarget_random_party_member_on_cond(2) {
             return;
         }
         let chance = MOBS

@@ -1026,7 +1026,7 @@ folded into one row that names every file. Paths are relative to `model/`.
 | `script/InstanceScript.java` | 305 | ported, not audited | game_loop/quests/ (instance hooks) |  |
 | `script/LongTimeEvent.java` | 614 | ported, not audited | game_loop/events/long_time_event.rs |  |
 | `script/NpcLogListHolder.java` | 58 | n/a |  | base class / holder / constants |
-| `script/Quest.java` | 6384 | partial | game_loop/quests/ | startQuest log list, showQuestWindow refusals (parity-audit-2026-12-22 §D/F). The quest API used by every script (giveItems, rewards, timers, spawn helpers, party helpers) not compared as such |
+| `script/Quest.java` | 6384 | audited | game_loop/quests/ | parity-audit-2026-12-24-round15-quest-api (items, rewards and rates, party helpers, timers, spawns, drops, UI helpers); earlier: startQuest log list, showQuestWindow refusals (parity-audit-2026-12-22 §D/F). Left: no radar marker list; timers keyed (quest, name) per player; `getRandomPartyMember(player)`/`(player, npc)` unshared |
 | `script/QuestCondition.java` | 68 | n/a |  | base class / holder / constants |
 | `script/QuestSound.java` | 182 | ported, not audited | network/server_packets/quest.rs |  |
 | `script/QuestState.java` | 872 | partial | game_loop/quests/ctx.rs | setCond completed-step flags (parity-audit-2026-12-23-round5-quests-b §10364/10365) |
