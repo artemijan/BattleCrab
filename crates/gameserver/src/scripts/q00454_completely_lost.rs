@@ -11,7 +11,7 @@
 //! a forced attack under `AltAttackableNpcs`) calms him and he gasps.
 //!
 //! His script value is Java's: 0 rushing, 1 struck, 2 on the way, 3 at
-//! Ermian's side.
+//! Ermian's side (a blow on the way no longer stops him: J, fixed).
 //!
 //! F176 on the start button. F209, against Java:
 //! - a soldier promised to someone who then logged out or gave the quest up
@@ -177,8 +177,8 @@ fn whisper(ctx: &mut QuestCtx, leader: i32, line: i32) {
     ctx.npc_say_typed_to_player(NPC_GENERAL, line);
 }
 
-/// `SCE_A_SEED_ESCORT_QUEST_SUCCESS` once Ermian is near (`isScriptValue(2)`:
-/// a soldier struck on the way, as in Java, no longer arrives).
+/// `SCE_A_SEED_ESCORT_QUEST_SUCCESS` once Ermian is near (`isScriptValue(2)`;
+/// a blow on the way leaves value 2, see `on_damage_received`).
 fn arrive(ctx: &mut QuestCtx) -> bool {
     let soldier = ctx.npc;
     if ctx.npc_script_value() != 2 || ctx.npcs_near(ERMIAN, 300).is_empty() {
@@ -265,6 +265,12 @@ impl QuestScript for Q00454CompletelyLost {
     /// (he stops where he is), and the gasp two seconds later. Its
     /// `TerminateReturn` goes to `notifyEvent`, which drops it: the blow
     /// lands (and a Folk keeps his HP).
+    ///
+    /// J, fixed: Java does the same on the way (script value 2), which drops
+    /// the follow and fails `onMoveFinished`'s `isScriptValue(2)`, so a
+    /// soldier struck mid-escort never arrives and the escort runs out of
+    /// time. The blow is meant to calm the rushing soldier (value 0); on the
+    /// way he only gasps, keeps value 2 and keeps following.
     fn on_damage_received(
         &self,
         ctx: &mut QuestCtx,
@@ -276,6 +282,10 @@ impl QuestScript for Q00454CompletelyLost {
             return None;
         }
         let soldier = ctx.npc;
+        if ctx.npc_script_value() == 2 {
+            ctx.add_timer("SAY_TIMER1", 2000, soldier, 0);
+            return None;
+        }
         ctx.set_npc_script_value(1);
         ctx.npc_stop_follow(soldier);
         ctx.npc_stop_move(soldier);

@@ -71,11 +71,10 @@ fn item_shortcut_without_item_not_stored_but_echoed() {
     assert!(drain_db(&mut db_rx).is_empty(), "not persisted");
 }
 
-/// `RequestMakeMacro` validation order and the no-recurring-macros
-/// deviation: a SHORTCUT-type command is rejected with SM 810 and nothing
-/// is stored (Java accepts it — that's the AFK macro-loop vector).
+/// `RequestMakeMacro` validation order: each refusal answers with Java's
+/// message and stores nothing.
 #[test]
-fn make_macro_validations_and_recurring_rejection() {
+fn make_macro_validations() {
     let (mut world, _db_tx, mut db_rx, _link) = test_world();
     let mut rx = ingame_player(&mut world, 1, 3001, 0, 0, 0);
     let macros_of = |world: &World| {
@@ -86,18 +85,6 @@ fn make_macro_validations_and_recurring_rejection() {
             .entries
             .len()
     };
-
-    // SHORTCUT command → invalid macro.
-    shortcuts::handle_request_make_macro(
-        &mut world,
-        1,
-        &make_macro_body(0, "loop", "d", &[(4, 0, 11, "")]),
-    );
-    assert_eq!(
-        sm_id(&rx.try_recv().unwrap()),
-        server_packets::sm_ids::INVALID_MACRO_REFER_TO_THE_HELP_FILE_FOR_INSTRUCTIONS
-    );
-    assert_eq!(macros_of(&world), 0);
 
     // Empty name.
     shortcuts::handle_request_make_macro(

@@ -92,11 +92,12 @@ impl QuestScript for Q00493KickingOutUnwelcomeGuests {
         Some(page.to_string())
     }
 
+    /// Java's `executeForEachPlayer(…, true, false)`: every party member on
+    /// step 1 takes the kill, wherever they stand (no range check).
     fn on_kill(&self, ctx: &mut QuestCtx) {
-        let range = ctx.world.cfg.character.alt_party_range;
         for player in ctx.players_for_each(true, false) {
             ctx.retarget(player);
-            if !ctx.is_cond(1) || !ctx.in_range_of_npc(player, range, true) {
+            if !ctx.is_cond(1) {
                 continue;
             }
             let var = ctx.npc_id.to_string();

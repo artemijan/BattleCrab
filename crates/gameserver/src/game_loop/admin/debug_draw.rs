@@ -478,13 +478,12 @@ pub(crate) fn move_tick(world: &mut World, object_id: i32) {
 // `AdminRegions`
 // ---------------------------------------------------------------------------
 
-/// Java `World`'s array re-basing: the port keys regions by the raw shifted
-/// coordinate, and the drawing rebuilds Java's array indices from these.
-const OFFSET_X: i32 = 144; // |WORLD_X_MIN >> SHIFT_BY|
-const OFFSET_Y: i32 = 128; // |WORLD_Y_MIN >> SHIFT_BY|
-const REGIONS_X: i32 = 288; // (WORLD_X_MAX >> SHIFT_BY) + OFFSET_X
-const REGIONS_Y: i32 = 272; // (WORLD_Y_MAX >> SHIFT_BY) + OFFSET_Y
-use crate::world::{REGIONS_Z, WORLD_Z_MIN, Z_REGION_SIZE};
+// Java `World`'s array re-basing: the port keys regions by the raw shifted
+// coordinate, and the drawing rebuilds Java's array indices from
+// `world.rs`'s offsets.
+use crate::world::{
+    REGION_OFFSET_X, REGION_OFFSET_Y, REGIONS_X, REGIONS_Y, REGIONS_Z, WORLD_Z_MIN, Z_REGION_SIZE,
+};
 /// `java.awt.Color.ORANGE`.
 const ORANGE: u32 = 0xFFC800;
 
@@ -493,8 +492,8 @@ const ORANGE: u32 = 0xFFC800;
 /// [`crate::world::region_z`] (z exactly `WORLD_Z_MAX` is the top layer).
 fn java_region(x: i32, y: i32, z: i32) -> Option<(i32, i32, i32)> {
     let (x, y, rz) = crate::world::region_of(x, y, z);
-    let rx = x + OFFSET_X;
-    let ry = y + OFFSET_Y;
+    let rx = x + REGION_OFFSET_X;
+    let ry = y + REGION_OFFSET_Y;
     ((0..=REGIONS_X).contains(&rx) && (0..=REGIONS_Y).contains(&ry)).then_some((rx, ry, rz))
 }
 
@@ -538,9 +537,9 @@ pub(super) fn admin_regions(world: &mut World, client_id: u32, object_id: i32, c
     let mut lines = Vec::with_capacity(27 * 12);
     for wr in surrounding_regions(region) {
         let (rx, ry, rz) = wr;
-        let min_x = (rx - OFFSET_X) << crate::world::REGION_SHIFT;
+        let min_x = (rx - REGION_OFFSET_X) << crate::world::REGION_SHIFT;
         let max_x = min_x + (1 << crate::world::REGION_SHIFT);
-        let min_y = (ry - OFFSET_Y) << crate::world::REGION_SHIFT;
+        let min_y = (ry - REGION_OFFSET_Y) << crate::world::REGION_SHIFT;
         let max_y = min_y + (1 << crate::world::REGION_SHIFT);
         let min_z = WORLD_Z_MIN + rz * Z_REGION_SIZE;
         let max_z = min_z + Z_REGION_SIZE;

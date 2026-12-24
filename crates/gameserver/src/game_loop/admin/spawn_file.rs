@@ -19,16 +19,11 @@ use std::path::{Path, PathBuf};
 
 use tracing::{info, warn};
 
-use crate::world::World;
+use crate::geo::{TILE_X_MIN, TILE_Y_MIN};
+use crate::world::{WORLD_X_MIN, WORLD_Y_MIN, World};
 
 /// Java's `OTHER_XML_FOLDER`, under the datapack root.
 const OTHER_XML_FOLDER: &str = "data/spawns/Others";
-/// `World.TILE_X_MIN` / `TILE_Y_MIN` and the world's low corner
-/// (`(TILE_MIN - TILE_ZERO_COORD) * TILE_SIZE`).
-const TILE_X_MIN: i32 = 11;
-const TILE_Y_MIN: i32 = 10;
-const WORLD_X_MIN: i32 = (TILE_X_MIN - 20) * 32768;
-const WORLD_Y_MIN: i32 = (TILE_Y_MIN - 18) * 32768;
 
 /// One spawn as `addNewSpawn` writes it.
 #[derive(Debug, Clone, Copy)]

@@ -460,7 +460,7 @@ fn the_vaccine_in_use() {
 }
 
 /// What the quest window counts, the modules 587 wants beside the kills, the
-/// third of 752's Yin kind, and a party member too far away.
+/// third of 752's Yin kind, and 493's credit to a party member far away.
 #[test]
 fn counts_and_ranges() {
     let (mut world, _rx) = ti_world(95);
@@ -498,5 +498,9 @@ fn counts_and_ranges() {
     kill(&mut world, 23147);
     assert_eq!(log(&mut world, Q493)[0], (23147, false, 1));
     let quests = world.objects.get_component::<Quests>(&MATE).unwrap();
-    assert!(!quests.0[Q493].vars.contains_key("23147"), "too far");
+    assert_eq!(
+        quests.0[Q493].vars.get("23147").map(String::as_str),
+        Some("1"),
+        "Java's actionForEachPlayer has no range"
+    );
 }
