@@ -19,6 +19,7 @@ use models::sea_orm::ActiveValue::Set;
 use models::sea_orm::Condition;
 use models::sea_orm::DatabaseConnection;
 use models::sea_orm::sea_query::OnConflict;
+use models::sea_orm::sea_query::{Expr, ExprTrait, Func};
 use models::sea_orm::{ColumnTrait, EntityTrait, QueryFilter};
 
 pub(super) async fn insert_friend_pair(db: &DatabaseConnection, a: i32, b: i32) {
@@ -479,7 +480,9 @@ pub(super) async fn delete_contact(db: &DatabaseConnection, char_id: i32, contac
 }
 
 /// `SELECT p.name FROM pets p JOIN items i ON p.item_obj_id = i.object_id
-/// WHERE p.name=? AND i.item_id=?`.
+/// WHERE p.name=? AND i.item_id=?`. Java's `pets` table is
+/// `utf8_unicode_ci`, so the name match ignores case: `lower()` on both
+/// sides, as the character-name check does.
 pub(super) async fn check_pet_name(
     db: &DatabaseConnection,
     event_tx: &EventTx,
@@ -488,7 +491,9 @@ pub(super) async fn check_pet_name(
     pet_item_id: i32,
 ) {
     let collars: Vec<i32> = entity::pets::Entity::find()
-        .filter(entity::pets::Column::Name.eq(name.clone()))
+        .filter(
+            Expr::expr(Func::lower(Expr::col(entity::pets::Column::Name))).eq(name.to_lowercase()),
+        )
         .all(db)
         .await
         .unwrap_or_default()

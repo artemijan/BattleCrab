@@ -7,8 +7,9 @@
 //! On Wednesday it also resets the clan contribution and the clan mission
 //! claim count; on the 1st, the Ceremony of Chaos.
 //!
-//! Not ported yet, because their systems are not: the prime shop and
-//! attendance resets.
+//! A reset missed while the server was down runs at boot
+//! ([`catch_up_at_boot`]). The prime shop and attendance resets are left out:
+//! both systems are off by config on this dist.
 //!
 //! The port computes 06:30 in **UTC** (not server-local like Java's `Calendar`),
 //! so "Wednesday" here is UTC-Wednesday — consistent with the reco reset this
@@ -48,9 +49,8 @@ pub(crate) fn handle_daily_reset(world: &mut World) {
 /// The sub-resets themselves, with the weekday decided by the caller — split
 /// out so a test can run either branch without moving the wall clock.
 pub(crate) fn run_reset(world: &mut World, weekly: bool) {
-    // Java `onReset`'s first line: stamp the reset. Salvation's boot catch-up
-    // reads it back; the port does not have that catch-up yet (see
-    // `schedule_initial_daily_reset`).
+    // Java `onReset`'s first line: stamp the reset, which the boot catch-up
+    // (`catch_up_at_boot`) reads back.
     super::global_vars::set(
         world,
         super::global_vars::DAILY_TASK_RESET,
@@ -250,13 +250,9 @@ fn clan_leader_apply(world: &mut World) {
 }
 
 /// Schedule the first `DailyReset` for the next 06:30 UTC (Java
-/// `DailyResetManager`'s constructor). Called once at game-loop start.
-///
-/// **Gap:** Salvation also runs `onReset()` at boot when today's 06:30 has
-/// passed and the stored `DAILY_TASK_RESET` stamp is older than it, so a reset
-/// missed while the server was down is caught up. The port does not, yet:
-/// the stamp and the clans arrive from the DB after this runs. A missed
-/// reset waits for the next 06:30.
+/// `DailyResetManager`'s constructor). Called once at game-loop start; the
+/// constructor's catch-up half is [`catch_up_at_boot`], which needs the boot
+/// loads first.
 pub(crate) fn schedule_initial_daily_reset(world: &mut World) {
     let now = commons::util::now_millis();
     let ms_of_day = now.rem_euclid(MILLIS_PER_DAY);
@@ -268,6 +264,52 @@ pub(crate) fn schedule_initial_daily_reset(world: &mut World) {
     world
         .scheduler
         .schedule(world.tick + delay_ticks, ScheduledTask::DailyReset);
+    // `scheduleAtFixedRate(this::onSave, 1800000, 1800000)`.
+    world.scheduler.schedule(
+        world.tick + ms_to_ticks(SAVE_PERIOD_MS),
+        ScheduledTask::DailyResetSave,
+    );
+}
+
+/// `onSave`'s period, 30 minutes.
+const SAVE_PERIOD_MS: i64 = 1_800_000;
+
+/// Java `DailyResetManager.onSave`: `GlobalVariablesManager.storeMe()` (the
+/// port writes each variable as it is set, so there is nothing to flush) and,
+/// during the competition period, `Olympiad.saveOlympiadStatus()`. Without
+/// it the noble points earned since boot were written only at shutdown, so
+/// a crash lost them.
+pub(crate) fn handle_save(world: &mut World) {
+    if world.olympiad.in_comp_period {
+        crate::game_loop::olympiad::save_all(world);
+        tracing::info!("Olympiad System: Data updated.");
+    }
+    world.scheduler.schedule(
+        world.tick + ms_to_ticks(SAVE_PERIOD_MS),
+        ScheduledTask::DailyResetSave,
+    );
+}
+
+/// The catch-up half of Java `DailyResetManager`'s constructor: when today's
+/// 06:30 has passed and the stored `DAILY_TASK_RESET` stamp is not later than
+/// it, the reset missed while the server was down runs now. Called once the
+/// boot loads are in (the stamp comes with the global variables, the pending
+/// leader transfers with the clans), before the login link opens, so no one
+/// is online yet — as in Java, which builds the manager at the end of boot.
+pub(crate) fn catch_up_at_boot(world: &mut World) {
+    let now = commons::util::now_millis();
+    let last = super::global_vars::get_i64(world, super::global_vars::DAILY_TASK_RESET, 0);
+    if missed_reset(now, last) {
+        tracing::info!("DailyResetManager: Daily task will run now.");
+        run_reset(world, is_weekly_reset_day(now));
+    }
+}
+
+/// `!(currentTime < currentResetTime || DAILY_TASK_RESET > currentResetTime)`,
+/// with `currentResetTime` today's 06:30.
+fn missed_reset(now: i64, last_reset: i64) -> bool {
+    let today_reset = now - now.rem_euclid(MILLIS_PER_DAY) + DAILY_RESET_MS_OF_DAY;
+    now >= today_reset && last_reset <= today_reset
 }
 
 #[cfg(test)]
@@ -284,5 +326,23 @@ mod tests {
         // A modern Wednesday: 2024-01-03.
         assert!(is_weekly_reset_day(19725 * MILLIS_PER_DAY));
         assert!(!is_weekly_reset_day(19726 * MILLIS_PER_DAY));
+    }
+
+    /// Java's boot check: before today's 06:30 nothing runs; after it, a
+    /// stamp at or before 06:30 (or none) means the reset was missed.
+    #[test]
+    fn a_reset_missed_while_down_is_caught_up() {
+        let day = 19725 * MILLIS_PER_DAY;
+        let reset = day + DAILY_RESET_MS_OF_DAY;
+        assert!(!missed_reset(reset - 1, 0), "before 06:30: wait for it");
+        assert!(missed_reset(reset + 60_000, 0), "never reset: run now");
+        assert!(
+            missed_reset(reset + 60_000, reset - MILLIS_PER_DAY),
+            "yesterday's stamp: run now"
+        );
+        assert!(
+            !missed_reset(reset + 60_000, reset + 1_000),
+            "already reset today"
+        );
     }
 }

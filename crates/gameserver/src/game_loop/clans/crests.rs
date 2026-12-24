@@ -32,6 +32,73 @@ fn create_crest(world: &mut World, data: &[u8], kind: i32) -> i32 {
     id
 }
 
+/// `CrestTable.load`, run once the clans are in: keep the crests a clan uses,
+/// delete the rest (all but the newest id, which is never reused), drop rows
+/// of an unknown type, then clear any clan crest id whose bitmap is gone
+/// (`changeClanCrest(0)` / `changeLargeCrest(0)` / `changeAllyCrest(0, true)`;
+/// no member is online at boot, so only the rows are written).
+pub(crate) fn load_crests(world: &mut World, crests: Vec<clan::Crest>) {
+    let in_use: std::collections::HashSet<i32> = world
+        .clans
+        .values()
+        .flat_map(|c| [c.crest_id, c.crest_large_id, c.ally_crest_id])
+        .filter(|&id| id != 0)
+        .collect();
+    world.crests.clear();
+    // `_nextId` is one past the highest stored id, kept or not.
+    world.next_crest_id = crests.iter().map(|c| c.id + 1).max().unwrap_or(1).max(1);
+    for crest in crests {
+        if !in_use.contains(&crest.id) && crest.id != world.next_crest_id - 1 {
+            remove_crest(world, crest.id);
+            continue;
+        }
+        if !(clan::CREST_TYPE_PLEDGE..=clan::CREST_TYPE_ALLY).contains(&crest.kind) {
+            tracing::warn!("Unknown crest type found in database. Type:{}", crest.kind);
+            continue;
+        }
+        world.crests.insert(crest.id, crest);
+    }
+    let mut clan_ids: Vec<i32> = world.clans.keys().copied().collect();
+    clan_ids.sort_unstable();
+    for clan_id in clan_ids {
+        let Some(c) = world.clans.get(&clan_id) else {
+            continue;
+        };
+        let (small, large, ally) = (c.crest_id, c.crest_large_id, c.ally_crest_id);
+        let missing = |id: i32| id != 0 && !world.crests.contains_key(&id);
+        let (small, large, ally) = (missing(small), missing(large), missing(ally));
+        if let Some(c) = world.clans.get_mut(&clan_id) {
+            if small {
+                c.crest_id = 0;
+            }
+            if large {
+                c.crest_large_id = 0;
+            }
+            if ally {
+                c.ally_crest_id = 0;
+            }
+        }
+        if small {
+            let _ = world.db.send(DbCommand::UpdateClanCrest {
+                clan_id,
+                crest_id: 0,
+            });
+        }
+        if large {
+            let _ = world.db.send(DbCommand::UpdateClanCrestLarge {
+                clan_id,
+                crest_large_id: 0,
+            });
+        }
+        if ally {
+            let _ = world.db.send(DbCommand::UpdateClanAllyCrestSelf {
+                clan_id,
+                ally_crest_id: 0,
+            });
+        }
+    }
+}
+
 /// `CrestTable.removeCrest`: drop the bitmap, but never delete (or let a
 /// caller reuse) the most recently allocated id — Java's guard against a
 /// stale client cache showing the wrong image for a brand-new crest.

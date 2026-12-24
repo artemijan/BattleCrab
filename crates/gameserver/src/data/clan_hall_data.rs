@@ -60,7 +60,8 @@ fn parse_file(content: &str, out: &mut HashMap<i32, ClanHall>) {
             Event::Start(e) if e.name().as_ref() == "clanHall" => {
                 current = Some(ClanHall {
                     id: attr_i32(&e, "id").unwrap_or(0),
-                    name: attr(&e, "name").unwrap_or_default(),
+                    // `parseString(…, "name", "None")`.
+                    name: attr(&e, "name").unwrap_or_else(|| "None".to_string()),
                     grade: ClanHallGrade::from_name(&attr(&e, "grade").unwrap_or_default()),
                     hall_type: ClanHallType::from_name(&attr(&e, "type").unwrap_or_default()),
                     min_bid: 0,

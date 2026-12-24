@@ -183,6 +183,8 @@ pub(crate) fn notify_party_vitals(world: &World, object_id: i32) {
     notify_party_window(world, object_id, server_packets::party_window_flags::VITALS);
     // `broadcastStatusUpdate` goes to the Olympiad's audience as well.
     crate::game_loop::olympiad::stadium::broadcast_status(world, object_id);
+    // …and, in a duel, to the other side's duel panel.
+    crate::game_loop::combat::duel::broadcast_status_to_opposite_team(world, object_id);
 }
 
 /// The all-flags variant (level-ups — Java `PartySmallWindowUpdate(this, true)`).

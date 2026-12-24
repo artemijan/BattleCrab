@@ -301,9 +301,9 @@ need an audit first. V items come first in each group.
 - [ ] **M** Siege kill/death counters are kept per siege, not on the clan as Java does — 2026-12-22 §Status (Siege counters)
 - [ ] **M** Class switch: `character_skills_save` rows for a non-active class from before the per-class store can bring back an old buff on the first switch (needs a one-off cleanup) — 2026-12-22 §Status (Class switch)
 - [ ] **M** Not compared: voiced handler internals (`.offline`, `.premium`, auto-play, banking texts) — 2026-12-22-round2 §Chat, Not covered
-- [ ] **M** Not compared: contacts (`contacts.rs`) and mentoring (MentorManager bonds, ConfirmMenteeAdd checks) — 2026-12-22-round2 §Chat, Not covered, round9-town-npcs §Not reached
+- [ ] **M** Not compared: contacts (`contacts.rs`) — 2026-12-22-round2 §Chat, Not covered, round9-town-npcs §Not reached
 - [ ] **M** Not compared: provisional clan halls and the 33360 manager branch (ClanHallManager-01b/11b, zone-based Npc.getClanHall()) — 2026-12-22-round2 §Clan halls, Not covered
-- [ ] **M** Not compared: ClanHallData loading, hall teleport list and fees, ClanHallZone flag users, restart-to-clan-hall location, EXP restore arithmetic — 2026-12-22-round2 §Clan halls, Not covered
+- [ ] **M** Not compared: ClanHallZone flag users, restart-to-clan-hall location, EXP restore arithmetic — 2026-12-22-round2 §Clan halls, Not covered
 - [ ] **M** Not compared: the ~80 other isInOlympiadMode()/inObserverMode() call sites (skill conditions, dispels, CallPc, trade/party/friend refusals, AutoPotion) — 2026-12-23-round3 §Olympiad, Not reached
 - [ ] **M** Not compared: the Olympiad branch of PlayerStatus.reduceHp (pending revive at 0 HP) — 2026-12-23-round3 §Olympiad, Not reached, round9-hp-npc §Not reached
 - [ ] **M** updateZoneInfoForObservers: Java re-teleports each spectator to the stand and re-sends mode 3; the port re-sends the bars only — 2026-12-23-round3 §Olympiad, Not reached
