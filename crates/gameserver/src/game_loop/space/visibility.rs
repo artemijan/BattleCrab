@@ -520,10 +520,8 @@ pub(crate) fn on_enter_world(world: &World, client_id: u32, object_id: i32) {
         }
         send_static_object_info(world, my_session, so_id);
     }
-    for (_, packets) in vehicles_visible_from(world, my_region) {
-        for pkt in packets {
-            my_session.send(pkt);
-        }
+    for (ship, packets) in vehicles_visible_from(world, my_region) {
+        send_vehicle_info(world, my_session, ship, packets);
     }
     for item_id in world.ground_items_visible_from(my_region) {
         if crate::game_loop::helpers::instance_of(world, item_id) != my_instance {
@@ -685,9 +683,7 @@ pub(crate) fn update_region(world: &mut World, object_id: i32) {
                 .get_component::<RegionCell>(&ship)
                 .is_some_and(|c| !regions_adjacent(old, c.0))
             {
-                for pkt in packets {
-                    cs.send(pkt);
-                }
+                send_vehicle_info(world, cs, ship, packets);
             }
         }
         for (ship, _) in vehicles_visible_from(world, old) {
@@ -966,7 +962,6 @@ pub(crate) fn movement_tick(world: &mut World) {
     }
     for &id in &outcome.moved_npcs {
         update_npc_region(world, id);
-        crate::game_loop::space::zones::revalidate_npc_script_zones(world, id);
         crate::game_loop::space::zones::revalidate_npc_zone(world, id, false);
     }
     // `CreatureAI.onEvtArrived`: "if the Intention was AI_INTENTION_MOVE_TO,
@@ -1176,8 +1171,10 @@ pub(crate) fn vehicle_changed_region(
         .collect();
     let seen_before: Vec<i32> = world.in_game_players_visible_from(old).collect();
     for &p in seen_now.iter().filter(|p| !seen_before.contains(p)) {
-        for pkt in packets {
-            crate::game_loop::helpers::send_to_player(world, p, pkt.clone());
+        if let Some(cs) = crate::game_loop::helpers::client_for_player(world, p)
+            .and_then(|cid| world.clients.get(&cid))
+        {
+            send_vehicle_info(world, cs, vehicle, packets.to_vec());
         }
     }
     for p in seen_before
@@ -1185,6 +1182,29 @@ pub(crate) fn vehicle_changed_region(
         .filter(|p| !seen_now.contains(p) && !aboard.contains(p))
     {
         crate::game_loop::helpers::send_to_player(world, p, server_packets::delete_object(vehicle));
+    }
+}
+
+/// A ship's `sendInfo` packets to one session. A clan airship's
+/// (`ControllableAirShip.sendInfo`) puts its captain's own `sendInfo` after
+/// the ship's `ExAirShipInfo` and before the flight (`describeStateToPlayer`),
+/// so the steerer is drawn on a ship the client already knows.
+fn send_vehicle_info(world: &World, session: &ClientSession, ship: i32, packets: Vec<Vec<u8>>) {
+    let mut packets = packets.into_iter();
+    if let Some(info) = packets.next() {
+        session.send(info);
+    }
+    let viewer = match session {
+        ClientSession::InGame(s) => s.player_object_id(),
+        _ => 0,
+    };
+    if let Some(captain) = crate::game_loop::space::airships::captain_of(world, ship)
+        && captain != viewer
+    {
+        send_char_info(world, session, captain);
+    }
+    for pkt in packets {
+        session.send(pkt);
     }
 }
 

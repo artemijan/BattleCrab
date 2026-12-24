@@ -116,7 +116,9 @@ fn end(world: &mut World) {
 }
 
 /// He is back, or the server has started with him: the way to him opens.
-pub fn reset(world: &mut World) {
+/// Only his `unlock_kelbim` timer (`quake`) shakes the world; Java's
+/// constructor opens the doors and sets him ALIVE without it.
+pub fn reset(world: &mut World, quake: bool) {
     end(world);
     for door in DOORS {
         set_door_by_id(world, door, true);
@@ -124,8 +126,10 @@ pub fn reset(world: &mut World) {
     if grand_boss::status(world, KELBIM) != Some(grand_boss::ALIVE) {
         grand_boss::set_status(world, KELBIM, grand_boss::ALIVE);
     }
-    let (x, y, z) = QUAKE;
-    world.broadcast_to_all_online(&sp::earthquake(x, y, z, 20, 10));
+    if quake {
+        let (x, y, z) = QUAKE;
+        world.broadcast_to_all_online(&sp::earthquake(x, y, z, 20, 10));
+    }
 }
 
 /// `stage_all_spawn_minions`, the more the further he is.

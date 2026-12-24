@@ -6,7 +6,8 @@
 //! the prison had shut. Whoever knew the button had their answer through the
 //! bars.
 
-use crate::game_loop::npc::doors::{close_door, open_door};
+use crate::game_loop::helpers::instance_of;
+use crate::game_loop::npc::doors::{close_door, door_open_state, open_door};
 use crate::game_loop::npc::{introduce_npc, spawn_npc_at};
 use crate::game_loop::quests::{QuestCtx, QuestScript};
 use crate::model::door::Door;
@@ -62,13 +63,17 @@ pub(crate) fn spawn_at_boot(world: &mut World) {
     }
 }
 
-/// The doors within reach of this NPC.
+/// The doors within reach of this NPC, in its own instance only (Java
+/// `World.getVisibleObjectsInRange` sees one instance's objects).
 fn doors(ctx: &mut QuestCtx) -> Vec<(i32, i32)> {
     let mut doors = Vec::new();
     ctx.world
         .objects
         .for_each_mut::<&Door>(|d| doors.push((d.object_id, d.door_id)));
-    doors.retain(|&(oid, _)| ctx.in_range_of_npc(oid, NEAR, true));
+    let here = instance_of(ctx.world, ctx.npc);
+    doors.retain(|&(oid, _)| {
+        instance_of(ctx.world, oid) == here && ctx.in_range_of_npc(oid, NEAR, true)
+    });
     doors
 }
 
@@ -242,7 +247,7 @@ impl QuestScript for Kaysen {
         if event == "CALL" {
             let shut = doors(ctx)
                 .iter()
-                .any(|&(_, id)| !ctx.world.geo.doors.is_open(id));
+                .any(|&(oid, id)| !door_open_state(ctx.world, oid, id));
             if shut {
                 ctx.npc_say(GET_ME_OUT_OF_HERE);
             }

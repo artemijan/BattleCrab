@@ -226,26 +226,34 @@ fn check_flower(ctx: &mut QuestCtx, world: i32) {
     ctx.add_timer("check_flower", 3000, stakato, 0);
 }
 
-/// `attack_player`: at everyone within 1500, till the fight is on.
+/// `attack_player`: at everyone within 1500. For each living one Deton is
+/// set running and the hunter moves to a spot within 40 of him, then wants
+/// him; for each one, living or not, the hunter re-arms its own timer per
+/// player (`startQuestTimer(…, npc, pl)`, one per name/NPC/player) while it
+/// lives and is out of combat.
 fn hunt(ctx: &mut QuestCtx, world: i32) {
     let hunter = ctx.npc;
-    if ctx.npc_most_hated(hunter).is_some() {
-        return;
-    }
     for player in ctx.instance_players(world) {
-        if ctx.in_range_of_npc(player, 1500, true)
-            && !crate::game_loop::helpers::is_dead(ctx.world, player)
-        {
-            // `addMoveToDesire` to a spot within 40 of the player, then the
-            // attack desire.
+        if !ctx.in_range_of_npc(player, 1500, true) {
+            continue;
+        }
+        if !crate::game_loop::helpers::is_dead(ctx.world, player) {
+            if let Some(deton) = ctx.instance_npc(world, DETON) {
+                ctx.npc_set_running(deton);
+            }
             if let Some((x, y, z, _)) = ctx.npc_location(player) {
                 let (dx, dy) = (ctx.roll(81) - 40, ctx.roll(81) - 40);
                 ctx.npc_move_to(hunter, (x + dx, y + dy, z));
             }
             ctx.npc_attack_player_desire(hunter, player);
         }
+        if !ctx.is_oid_dead(hunter)
+            && !crate::game_loop::combat::has_attack_stance(ctx.world, hunter)
+            && !ctx.has_timer("attack_player", hunter, player)
+        {
+            ctx.add_timer("attack_player", 5000, hunter, player);
+        }
     }
-    ctx.add_timer("attack_player", 5000, hunter, 0);
 }
 
 /// `clone_N`: the Nth player's double, and half a second on the player is in

@@ -79,6 +79,15 @@ pub(crate) fn spawn_template_npc(
         .objects
         .add_components(&oid, InstanceSpawn { group_idx, npc_idx });
     world.instances.record_npc(instance_id, oid);
+    // `spawnAnimation` → `Spawn.doSpawn(true)`: shown as summoned. Java never
+    // clears the flag, and a respawn reuses the same NPC, so it stays.
+    if spawn.spawn_animation
+        && let Some(npc) = world
+            .objects
+            .get_component_mut::<crate::model::npc::Npc>(&oid)
+    {
+        npc.show_summon_animation = true;
+    }
     // `Spawn.doSpawn` shows the NPC to whoever is already inside.
     crate::game_loop::npc::introduce_npc(world, oid);
     crate::game_loop::npc::on_spawn_announce(world, oid);
