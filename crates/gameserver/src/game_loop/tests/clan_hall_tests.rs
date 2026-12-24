@@ -98,7 +98,7 @@ use crate::model::clan::Clan;
 const ONYX: i32 = 27;
 const OTHER_HALL: i32 = 22;
 
-fn mk_clan(id: i32, level: i32) -> Clan {
+pub(super) fn mk_clan(id: i32, level: i32) -> Clan {
     Clan {
         id,
         name: format!("Clan{id}"),

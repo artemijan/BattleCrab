@@ -340,11 +340,14 @@ impl QuestScript for MemoryOfDisaster {
             return;
         }
         match event {
+            // `instance.getPlayers().forEach(…)`: everyone in the world.
             "OPENING_SCENE" => {
                 ctx.instance_event_trigger(world, FIRE_IN_DWARVEN_VILLAGE, true);
-                ctx.play_movie(player, SC_AWAKENING_OPENING);
-                ctx.add_timer("EARTHQUAKE", 10_000, 0, player);
-                ctx.add_timer("END_OF_OPENING_SCENE", 32_000, 0, player);
+                for p in ctx.instance_players(world) {
+                    ctx.play_movie(p, SC_AWAKENING_OPENING);
+                    ctx.add_timer("EARTHQUAKE", 10_000, 0, p);
+                    ctx.add_timer("END_OF_OPENING_SCENE", 32_000, 0, p);
+                }
             }
             "EARTHQUAKE" => {
                 ctx.instance_earthquake(world, player, 50, 4);

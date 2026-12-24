@@ -203,15 +203,15 @@ pub(crate) fn handle_castle_mass_teleport(world: &mut World, npc_oid: i32) {
         DEFENDERS_TELEPORTED_STRING_ID,
         &name,
     );
-    // Java scopes the shout to `MapRegionManager.getMapRegionLocId` — every
-    // player in the gatekeeper's map region hears it, whether or not they can
-    // see the NPC. Same bucket rule as the SHOUT chat path: two off-map
-    // players share Java's `0` region.
+    // Java scopes the shout to `MapRegionData.getMapRegionLocId` — every
+    // player whose map region has the gatekeeper's `locId` hears it, whether
+    // or not they can see the NPC. The compare is on `locId`, not the region:
+    // several regions share one (and off-map is `0`).
     let from_region = world
         .data
         .map_region
         .region_at(x, y)
-        .map(|r| r.name.clone());
+        .map_or(0, |r| r.loc_id);
     for cs in world.clients.values() {
         let ClientSession::InGame(s) = cs else {
             continue;
@@ -224,7 +224,7 @@ pub(crate) fn handle_castle_mass_teleport(world: &mut World, npc_oid: i32) {
             .data
             .map_region
             .region_at(p.x, p.y)
-            .map(|r| r.name.clone());
+            .map_or(0, |r| r.loc_id);
         if from_region == other_region {
             cs.send(say.clone());
         }

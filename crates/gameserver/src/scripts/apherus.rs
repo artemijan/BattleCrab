@@ -10,7 +10,7 @@
 //! F218: Java never noted that the gates were open, so whoever went in was
 //! sent to town, and each click on a gate took another key.
 
-use crate::game_loop::helpers::{is_gm, player_name, send_to_client};
+use crate::game_loop::helpers::{is_gm, is_playable, player_name, send_to_client};
 use crate::game_loop::net::broadcast::broadcast_from;
 use crate::game_loop::npc::doors::set_door_by_id;
 use crate::game_loop::npc::npc_id_of;
@@ -32,8 +32,8 @@ const LOOKOUT: i32 = 22964;
 const PACKAGES: [i32; 3] = [19001, 19002, 19003];
 
 const BREAK_INVINCIBILITY: &str = "buff";
-/// Java's zone enter and exit for the boss: the server tells a script only of
-/// players, so he looks each second where he is.
+/// Java's zone enter and exit for the boss (`isRaid`): he looks each second
+/// where he is, which also catches him being put inside without moving.
 const WHERE_AM_I: &str = "where";
 /// Between the zone's floor and ceiling, -877 and -857.
 const PRISON_Z: i32 = -867;
@@ -195,9 +195,24 @@ impl QuestScript for Apherus {
         }
     }
 
+    fn zone_hears_npcs(&self) -> bool {
+        true
+    }
+
+    /// `onEnterZone`: a playable (a player, or a summon) walking into the shut
+    /// prison goes to town. The boss's own enter/exit (`isRaid`) stays with
+    /// the `WHERE_AM_I` poll.
     fn on_enter_zone(&self, ctx: &mut QuestCtx, creature: i32, _zone_id: i32) {
-        if ctx.player != 0 && !is_open(ctx) && !is_gm(ctx.world, creature) {
+        if !is_playable(ctx.world, creature) || is_open(ctx) || is_gm(ctx.world, creature) {
+            return;
+        }
+        if ctx.player != 0 {
             crate::game_loop::combat::death::teleport_to_town(ctx.world, creature, 0);
+        } else if let Some((x, y, z)) =
+            crate::game_loop::combat::death::restart::town_location(ctx.world, creature, 0)
+        {
+            // `Summon.teleToLocation(TOWN)`: `getNearestTownRespawn`.
+            crate::game_loop::npc::relocate_npc(ctx.world, creature, x, y, z, 0);
         }
     }
 }

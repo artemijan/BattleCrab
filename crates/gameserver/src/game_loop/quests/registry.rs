@@ -27,6 +27,8 @@ pub struct QuestRegistry {
     menu_select: HashMap<i32, Vec<usize>>,
     enter_zone: HashMap<i32, Vec<usize>>,
     exit_zone: HashMap<i32, Vec<usize>>,
+    /// Zones a script with `zone_hears_npcs()` listens on.
+    npc_zone: std::collections::HashSet<i32>,
     creature_death: HashMap<i32, Vec<usize>>,
     damage_received: HashMap<i32, Vec<usize>>,
     instance_enter: HashMap<i32, Vec<usize>>,
@@ -66,6 +68,7 @@ impl QuestRegistry {
         let mut menu_select: HashMap<i32, Vec<usize>> = HashMap::new();
         let mut enter_zone: HashMap<i32, Vec<usize>> = HashMap::new();
         let mut exit_zone: HashMap<i32, Vec<usize>> = HashMap::new();
+        let mut npc_zone = std::collections::HashSet::new();
         let mut creature_death: HashMap<i32, Vec<usize>> = HashMap::new();
         let mut damage_received: HashMap<i32, Vec<usize>> = HashMap::new();
         let mut instance_enter: HashMap<i32, Vec<usize>> = HashMap::new();
@@ -144,6 +147,9 @@ impl QuestRegistry {
             for &id in s.exit_zone_ids() {
                 exit_zone.entry(id).or_default().push(idx);
             }
+            if s.zone_hears_npcs() {
+                npc_zone.extend(s.enter_zone_ids().iter().chain(s.exit_zone_ids()));
+            }
             for &id in s.creature_death_npcs() {
                 creature_death.entry(id).or_default().push(idx);
             }
@@ -185,6 +191,7 @@ impl QuestRegistry {
             route_finished,
             menu_select,
             enter_zone,
+            npc_zone,
             exit_zone,
             creature_death,
             damage_received,
@@ -456,6 +463,16 @@ impl QuestRegistry {
     /// Whether any script listens for entry into or exit from zone `id`.
     pub fn has_zone_listener(&self, id: i32) -> bool {
         self.enter_zone.contains_key(&id) || self.exit_zone.contains_key(&id)
+    }
+
+    /// Whether a script whose zone hooks hear NPCs listens on zone `id`.
+    pub fn has_npc_zone_listener(&self, id: i32) -> bool {
+        self.npc_zone.contains(&id)
+    }
+
+    /// Whether any script's zone hooks hear NPCs at all.
+    pub fn any_npc_zone_listener(&self) -> bool {
+        !self.npc_zone.is_empty()
     }
 
     /// Whether any script watches `npc_id` for creatures entering sight.

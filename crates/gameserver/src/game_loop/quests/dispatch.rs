@@ -1104,21 +1104,37 @@ fn ctx_player_of(world: &World, creature: i32) -> (i32, u32) {
 
 /// `ON_CREATURE_ZONE_ENTER` on a script-listened zone.
 pub(crate) fn notify_enter_zone(world: &mut World, creature: i32, zone_id: i32) {
-    let registry = world.quests.clone();
-    let (player, client_id) = ctx_player_of(world, creature);
-    for script in registry.enter_zone_quests(zone_id) {
-        let mut ctx = QuestCtx::new(world, client_id, player, 0, script.clone());
-        script.on_enter_zone(&mut ctx, creature, zone_id);
-    }
+    notify_zone(world, creature, zone_id, true);
 }
 
 /// `ON_CREATURE_ZONE_EXIT` on a script-listened zone.
 pub(crate) fn notify_exit_zone(world: &mut World, creature: i32, zone_id: i32) {
+    notify_zone(world, creature, zone_id, false);
+}
+
+/// The zone's enter (`enter`) or exit listeners; an NPC is heard only by the
+/// scripts that ask for it (`zone_hears_npcs`).
+fn notify_zone(world: &mut World, creature: i32, zone_id: i32, enter: bool) {
     let registry = world.quests.clone();
     let (player, client_id) = ctx_player_of(world, creature);
-    for script in registry.exit_zone_quests(zone_id) {
+    let npc = world
+        .objects
+        .has_component::<crate::model::npc::Npc>(&creature);
+    let scripts = if enter {
+        registry.enter_zone_quests(zone_id)
+    } else {
+        registry.exit_zone_quests(zone_id)
+    };
+    for script in scripts {
+        if npc && !script.zone_hears_npcs() {
+            continue;
+        }
         let mut ctx = QuestCtx::new(world, client_id, player, 0, script.clone());
-        script.on_exit_zone(&mut ctx, creature, zone_id);
+        if enter {
+            script.on_enter_zone(&mut ctx, creature, zone_id);
+        } else {
+            script.on_exit_zone(&mut ctx, creature, zone_id);
+        }
     }
 }
 

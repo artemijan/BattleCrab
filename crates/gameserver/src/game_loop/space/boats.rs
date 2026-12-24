@@ -451,6 +451,7 @@ fn place_new_boat(world: &mut World, route: boat::RouteId, heading: i32) -> i32 
                 leg,
                 heading,
                 moving: false,
+                waiting: false,
                 from: (start.x, start.y, start.z),
                 start_tick: world.tick,
                 travel_ticks: 0,
@@ -652,7 +653,9 @@ pub(crate) fn handle_voyage_shout(world: &mut World, boat_oid: i32, schedule: u1
     let Some(boat) = world.objects.get_component::<boat::Boat>(&boat_oid) else {
         return;
     };
-    if !boat.moving {
+    // Docked: anchored at a harbor. Stopped off a busy harbor is still the
+    // voyage, and its lines go out.
+    if !boat.moving && !boat.waiting {
         return;
     }
     let route = world.boat_routes.get(boat.route);
@@ -958,6 +961,7 @@ fn wait_off_busy_harbor(world: &mut World, boat_oid: i32) -> bool {
     let Some(line) = busy_line.filter(|_| occupied) else {
         if let Some(b) = world.objects.get_component_mut::<boat::Boat>(&boat_oid) {
             b.busy_polls = 0;
+            b.waiting = false;
         }
         return false;
     };
@@ -966,6 +970,11 @@ fn wait_off_busy_harbor(world: &mut World, boat_oid: i32) -> bool {
         broadcast_to_route_docks(world, boat_oid, &say);
     }
     if let Some(b) = world.objects.get_component_mut::<boat::Boat>(&boat_oid) {
+        // Arrived at the waypoint, so stopped (`isMoving()` false) while it
+        // waits: no `VehicleDeparture` in its description, and riders may
+        // step off as at any stop. `move_to_next` sets it moving again.
+        b.moving = false;
+        b.waiting = true;
         // `_shoutCount++; if (_shoutCount > 35) _shoutCount = 0;`
         b.busy_polls = if b.busy_polls >= 35 {
             0

@@ -79,9 +79,14 @@ fn spawn_wave(ctx: &mut QuestCtx, world: i32) {
             continue;
         }
         let victim = victims[ctx.roll(victims.len() as i32) as usize];
-        ctx.npc_add_damage_hate(victim, monster, 1.0, 1.0);
+        // Java's 1-HP blows each way (its own "TODO: find a better way for
+        // attack"), which seed both hate lists through the damage path.
+        ctx.npc_reduce_current_hp(victim, 1.0, monster);
         ctx.npc_attack_desire(victim, monster);
-        ctx.npc_add_damage_hate(monster, victim, 1.0, 1.0);
+        ctx.npc_attack_desire(monster, victim);
+        ctx.npc_set_running(victim);
+        ctx.npc_reduce_current_hp(monster, 1.0, victim);
+        ctx.npc_set_random_walking(monster, false);
         ctx.npc_set_running(monster);
         if let Some((x, y, z, _)) = ctx.npc_location(victim) {
             ctx.npc_move_to(monster, (x, y, z));

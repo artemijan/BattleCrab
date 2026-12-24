@@ -208,6 +208,13 @@ pub trait QuestScript: Send + Sync {
     fn exit_zone_ids(&self) -> &[i32] {
         &[]
     }
+    /// Whether this script's zone hooks also hear NPCs (summons, monsters),
+    /// as Java's do for any creature. Off by default: most zone scripts were
+    /// written against players, and NPC zone revalidation runs only for the
+    /// zones of scripts that ask for it.
+    fn zone_hears_npcs(&self) -> bool {
+        false
+    }
     /// `onEnterZone(creature, zone)`. `ctx.player` is the creature when it is
     /// a player, else 0; `ctx.npc` is 0.
     fn on_enter_zone(&self, ctx: &mut QuestCtx, creature: i32, zone_id: i32) {

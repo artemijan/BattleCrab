@@ -487,6 +487,24 @@ pub(crate) fn destroy_clan(world: &mut World, clan_id: i32) {
     // `ClanEntryManager.removeFromClanList`: the clan's recruitment listing
     // goes with it (row and memory).
     recruit::remove_from_clan_list(world, clan_id);
+    // `if (castleId == 0) for each siege: siege.removeSiegeClan(clan)`: a
+    // clan without a castle leaves every castle siege it signed up for
+    // (`checkIsRegistered`), the row deleted and the roster reloaded. A
+    // castle owner cannot dissolve (`YOU_CANNOT_DISSOLVE_…_CASTLE`), and Java
+    // never calls `Castle.removeOwner` from here.
+    let owns_castle = world.clans.get(&clan_id).is_some_and(|c| c.castle_id != 0);
+    if !owns_castle {
+        let mut castles: Vec<i32> = world
+            .sieges
+            .iter()
+            .filter(|(_, s)| s.is_registered(clan_id))
+            .map(|(&id, _)| id)
+            .collect();
+        castles.sort_unstable();
+        for castle_id in castles {
+            crate::game_loop::siege::remove_registration(world, castle_id, clan_id);
+        }
+    }
     // Java `ClanHallData.getClanHallByClan(clan)` -> `hall.setOwner(null)`: the
     // clan's hall goes back to the free pool, its functions removed. Done
     // while the roster still stands, as in Java, so the members' clan window

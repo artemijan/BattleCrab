@@ -172,14 +172,28 @@ pub(crate) fn on_grand_boss_killed(world: &mut World, boss_id: i32) {
     {
         roar(world, oid, "BS02_D");
     }
+    // `setStatSet` → `updateDb`: the full row, from the registered boss — its
+    // corpse's place and, because it `isDead()`, its *max* HP/MP.
+    let corpse = find_spawned(world, boss_id).map(|oid| {
+        let pos = crate::game_loop::space::position::maybe_position(world, oid);
+        let max = world
+            .objects
+            .get_component::<crate::model::components::stats::Vitals>(&oid)
+            .map(|v| (f64::from(v.max_hp), f64::from(v.max_mp)));
+        (pos, max)
+    });
     let dead = dead_status(boss_id);
     if let Some(b) = world.grand_bosses.get_mut(&boss_id) {
         b.status = dead;
         b.respawn_time = now_millis() + respawn_millis;
-        // Java stores the *stored* HP/MP as full so a restored boss comes back
-        // whole; a dead boss's live HP is meaningless.
-        b.current_hp = 0.0;
-        b.current_mp = 0.0;
+        if let Some((pos, max)) = corpse {
+            if let Some(p) = pos {
+                (b.loc_x, b.loc_y, b.loc_z, b.heading) = (p.x, p.y, p.z, p.heading);
+            }
+            if let Some((hp, mp)) = max {
+                (b.current_hp, b.current_mp) = (hp, mp);
+            }
+        }
     }
     persist(world, boss_id);
 
@@ -205,12 +219,23 @@ pub(crate) fn handle_grand_boss_respawn(world: &mut World, boss_id: i32) {
     if status(world, boss_id) == Some(ALIVE) {
         return;
     }
+    // `cancelQuestTimer(*_UNLOCK)`: an administrator's respawn leaves no
+    // timer behind to bring a second boss — or, once this one has died
+    // again, to bring him back before his new window.
+    cancel_respawn_timer(world, boss_id);
     if let Some(b) = world.grand_bosses.get_mut(&boss_id) {
         b.status = ALIVE;
         b.respawn_time = 0;
     }
     persist(world, boss_id);
     spawn_from_record(world, boss_id, true);
+}
+
+/// Drop a boss's armed `*_UNLOCK` timer. O(queue), and only on a respawn.
+fn cancel_respawn_timer(world: &mut World, boss_id: i32) {
+    world.scheduler.cancel_where(
+        |t| matches!(t, ScheduledTask::GrandBossRespawn { boss_id: b } if *b == boss_id),
+    );
 }
 
 /// Boot resolution — Java's `onSpawn`/init block, which is a three-way branch
@@ -238,6 +263,8 @@ pub(crate) fn resolve_at_boot(world: &mut World) {
                     .map(|b| b.respawn_time - now_millis())
                     .unwrap_or(0);
                 if remaining > 0 {
+                    // `//respawnall` runs this again: one timer, not two.
+                    cancel_respawn_timer(world, boss_id);
                     world.scheduler.schedule(
                         world.tick + crate::scheduler::ms_to_ticks(remaining).max(1),
                         ScheduledTask::GrandBossRespawn { boss_id },

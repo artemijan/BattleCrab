@@ -586,11 +586,10 @@ pub(crate) fn fly_to(world: &mut World, ship: i32, to: (i32, i32, i32)) {
     }
     let tick = world.tick;
     let Some(seq) = world.objects.get_component_mut::<AirShip>(&ship).map(|a| {
-        let travel_ms = dist / a.move_speed().max(0.01) * 1000.0;
         a.from = from;
         a.moving_to = Some(to);
         a.start_tick = tick;
-        a.travel_ticks = ms_to_ticks(travel_ms.max(100.0) as u64).max(1);
+        a.travel_ticks = travel_ticks(a, dist);
         a.move_seq += 1;
         a.move_seq
     }) else {
@@ -602,6 +601,46 @@ pub(crate) fn fly_to(world: &mut World, ship: i32, to: (i32, i32, i32)) {
         .map_or(1, |a| a.travel_ticks);
     let pkt = sp::ex_move_to_location_air_ship(ship, to, from);
     broadcast::broadcast_near_region(world, region_of(from.0, from.1), &pkt);
+    world
+        .scheduler
+        .schedule(tick + travel, ScheduledTask::AirShipArrive { ship, seq });
+    schedule_zone_edge(world, ship);
+}
+
+/// How many ticks `dist` takes at the ship's speed now.
+fn travel_ticks(a: &AirShip, dist: f64) -> u64 {
+    let travel_ms = dist / a.move_speed().max(0.01) * 1000.0;
+    ms_to_ticks(travel_ms.max(100.0) as u64).max(1)
+}
+
+/// Java reads `getMoveSpeed()` on every movement update, so a ship whose
+/// speed changes mid-flight (its tank runs dry or is refilled, it enters or
+/// leaves a dock) flies the rest of the way at the new speed. Sends nothing:
+/// neither does Java (the fuel changes broadcast `ExAirShipInfo` themselves).
+pub(crate) fn retime(world: &mut World, ship: i32) {
+    if !is_moving(world, ship) {
+        return;
+    }
+    let Some(from) = current_position(world, ship) else {
+        return;
+    };
+    place(world, ship, from);
+    let tick = world.tick;
+    let Some((seq, travel)) = world
+        .objects
+        .get_component_mut::<AirShip>(&ship)
+        .and_then(|a| {
+            let to = a.moving_to?;
+            let dist = crate::geo::distance::dist3d_xyz(from.0, from.1, from.2, to.0, to.1, to.2);
+            a.from = from;
+            a.start_tick = tick;
+            a.travel_ticks = travel_ticks(a, dist);
+            a.move_seq += 1;
+            Some((a.move_seq, a.travel_ticks))
+        })
+    else {
+        return;
+    };
     world
         .scheduler
         .schedule(tick + travel, ScheduledTask::AirShipArrive { ship, seq });
@@ -836,16 +875,33 @@ pub(crate) fn on_logout(world: &mut World, player: i32) {
     }
 }
 
-/// `AirShip.deleteMe`: the ship stops, sets everyone down, leaves its dock
-/// zone and is gone; a clan airship's fuel is kept with its licence.
+/// `AirShip.deleteMe`: the ship stops where it is (`stopMove`, with its
+/// `ExStopMoveAirShip`), sets everyone down, leaves its dock zone and is gone;
+/// a clan airship's fuel is kept with its licence.
 pub(crate) fn delete_ship(world: &mut World, ship: i32) {
     if !is_air_ship(world, ship) {
         return;
     }
-    if let Some(a) = world.objects.get_component_mut::<AirShip>(&ship) {
-        a.moving_to = None;
-        a.move_seq += 1;
-        a.path = None;
+    let at = current_position(world, ship);
+    let was_moving = world
+        .objects
+        .get_component_mut::<AirShip>(&ship)
+        .is_some_and(|a| {
+            a.move_seq += 1;
+            a.path = None;
+            a.moving_to.take().is_some()
+        });
+    if let Some(at) = at.filter(|_| was_moving) {
+        place(world, ship, at);
+        let heading = world
+            .objects
+            .get_component::<Position>(&ship)
+            .map_or(0, |p| p.heading);
+        broadcast::broadcast_near_region(
+            world,
+            region_of(at.0, at.1),
+            &sp::ex_stop_move_air_ship(ship, at, heading),
+        );
     }
     oust_players(world, ship);
     if let Some(at) = maybe_position(world, ship) {

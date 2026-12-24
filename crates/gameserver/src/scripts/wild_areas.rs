@@ -110,10 +110,22 @@ fn bestow(ctx: &mut QuestCtx, from: i32, to: i32, skill: i32) {
 }
 
 /// `count` of `npc` around `place` who fall upon whoever is acting.
-fn ambush(ctx: &mut QuestCtx, npc: i32, count: usize, around: i32, stays_ms: u64) {
-    let Some(place) = ctx.npc_location(around) else {
+/// `count` of `npc` on `around`'s spot, facing as `around` does unless
+/// `heading` says otherwise, each set on the player.
+fn ambush(
+    ctx: &mut QuestCtx,
+    npc: i32,
+    count: usize,
+    around: i32,
+    stays_ms: u64,
+    heading: Option<i32>,
+) {
+    let Some(mut place) = ctx.npc_location(around) else {
         return;
     };
+    if let Some(heading) = heading {
+        place.3 = heading;
+    }
     for _ in 0..count {
         if let Some(npc) = ctx.add_spawn(npc, place, true, stays_ms, 0) {
             ctx.npc_attack_player_desire(npc, ctx.player);
@@ -354,7 +366,9 @@ impl QuestScript for WildAreas {
                     .objects
                     .get_component::<crate::model::npc::Npc>(&npc)
                     .map_or(0, |n| n.respawn_secs.max(0) as u64 * 1000);
-                ambush(ctx, SPICULA_ELITE_GUARD, 4, npc, stays);
+                // `attacker.getHeading() + 32500`, unwrapped as Java sends it.
+                let heading = ctx.npc_location(player).map(|(.., h)| h + 32_500);
+                ambush(ctx, SPICULA_ELITE_GUARD, 4, npc, stays, heading);
                 ctx.delete_npc();
             }
             20965..=20973 => {
@@ -390,7 +404,7 @@ impl QuestScript for WildAreas {
                 if let Some(&minion) = live_pack(ctx.world, npc).first() {
                     ctx.cast_visual_at(npc, npc, CALLS, 1, 1000);
                     let avenger = if id == NURSE { CAPTAIN } else { GUARD };
-                    ambush(ctx, avenger, 3, minion, 0);
+                    ambush(ctx, avenger, 3, minion, 0, None);
                 }
             }
             BABY | FEMALE => {
@@ -445,7 +459,7 @@ impl QuestScript for WildAreas {
             }
             PERSONAL_MAGICIAN => {
                 if ctx.roll(100) < 5 {
-                    ambush(ctx, ADEN_RAIDER, 6, player, 180_000);
+                    ambush(ctx, ADEN_RAIDER, 6, player, 180_000, None);
                 }
             }
             id if QUARTERMASTERS.contains(&id) => {
@@ -499,11 +513,15 @@ impl QuestScript for WildAreas {
         if skill_id != GROWTH_ACCELERATOR || !targets.contains(&npc) || ctx.is_oid_dead(npc) {
             return;
         }
-        let Some(place) = ctx.npc_location(npc) else {
+        let Some((x, y, z, _)) = ctx.npc_location(npc) else {
             return;
         };
+        // `calculateHeadingFrom(npc, caster)`: the chief faces the caster.
+        let heading = ctx.npc_location(ctx.player).map_or(0, |(px, py, ..)| {
+            crate::model::movement::calculate_heading(f64::from(px - x), f64::from(py - y))
+        });
         ctx.npc_do_die(npc, ctx.player);
-        if let Some(chief) = ctx.add_spawn(STAKATO_CHIEF, place, false, 0, 0) {
+        if let Some(chief) = ctx.add_spawn(STAKATO_CHIEF, (x, y, z, heading), false, 0, 0) {
             ctx.npc_attack_player_desire(chief, ctx.player);
         }
     }

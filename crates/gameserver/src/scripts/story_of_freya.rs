@@ -265,9 +265,17 @@ impl QuestScript for StoryOfFreya {
                 let Some(ice_knight) = ctx.instance_npc(world, ICE_KNIGHT) else {
                     return;
                 };
-                for knight in ctx.instance_alive_npcs(world, KNIGHT) {
+                // The Knights within 300 of him; a 1-point blow each way so
+                // each hates the other, then the Knight's attack order.
+                let knights: Vec<i32> = ctx
+                    .visible_npcs(ice_knight, Some(300))
+                    .into_iter()
+                    .filter(|&n| npc_id_of(ctx.world, n) == Some(KNIGHT))
+                    .collect();
+                for knight in knights {
                     ctx.npc_set_invul(knight, true);
                     ctx.npc_reduce_current_hp(ice_knight, 1.0, knight);
+                    ctx.npc_reduce_current_hp(knight, 1.0, ice_knight);
                     ctx.npc_attack_desire(knight, ice_knight);
                 }
             }
