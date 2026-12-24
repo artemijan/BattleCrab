@@ -773,6 +773,31 @@ pub(crate) fn stop_follow(world: &mut World, object_id: i32) {
         .remove_component::<components::space::FollowRevalidate>(&object_id);
 }
 
+/// A player's `setIntention(IDLE)`, and so also its `setIntention(ACTIVE)`:
+/// `PlayerAI.onIntentionActive` is `setIntention(IDLE)`, so a player never
+/// takes `CreatureAI.onIntentionActive`'s already-ACTIVE early return and
+/// its region check. `setIntention` runs `stopFollow()`, then
+/// `CreatureAI.onIntentionIdle`: `changeIntention(IDLE)` drops the
+/// intention with its target (`PlayerAI.changeIntention` also forgets
+/// `_nextIntention`, the move held back mid-swing or mid-cast),
+/// `setCastTarget(null)` (the port keeps a cast's target in its `Intent`),
+/// `clientStopMoving(null)` and `clientStopAutoAttack()`, which for a player
+/// only keeps the attack stance running, as the port's stance timer does.
+pub(crate) fn set_player_idle_intention(world: &mut World, object_id: i32) {
+    use components::combat::QueuedAction;
+    stop_follow(world, object_id);
+    world
+        .objects
+        .remove_component::<components::combat::Intent>(&object_id);
+    if matches!(
+        world.objects.get_component::<QueuedAction>(&object_id),
+        Some(QueuedAction::Move { .. })
+    ) {
+        world.objects.remove_component::<QueuedAction>(&object_id);
+    }
+    position::stop_movement(world, object_id);
+}
+
 /// `Creature.moveToLocation` / `moveToNextRoutePoint`: `if ((ticksToMove *
 /// MILLIS_IN_TICK) > 3000) schedule(new NotifyAITask(this,
 /// ARRIVED_REVALIDATE), 2000)` — for every leg, a player's or an NPC's.
@@ -1281,11 +1306,7 @@ fn chase_geodata(
 /// `setIntention(IDLE)` (the walk and the auto-attack stop) and
 /// `ActionFailed`.
 fn chase_goes_idle(world: &mut World, object_id: i32) {
-    world
-        .objects
-        .remove_component::<components::combat::Intent>(&object_id);
-    stop_follow(world, object_id);
-    position::stop_movement(world, object_id);
+    set_player_idle_intention(world, object_id);
     if let Some(cid) = helpers::client_for_player(world, object_id) {
         helpers::send_action_failed(world, cid);
     }

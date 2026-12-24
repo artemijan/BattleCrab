@@ -963,9 +963,8 @@ fn stop_fighting(world: &mut World, duel_id: u32) {
     };
     for oid in duel.everyone() {
         crate::game_loop::skills::cast::abort_cast(world, oid);
-        world
-            .objects
-            .remove_component::<crate::model::components::combat::Intent>(&oid);
+        // `setIntention(ACTIVE)`, IDLE for a player: the walk stops too.
+        crate::game_loop::combat::set_player_idle_intention(world, oid);
         if let Some(cid) = helpers::client_for_player(world, oid) {
             crate::game_loop::combat::target::set_target(world, cid, oid, None);
             helpers::send_action_failed(world, cid);

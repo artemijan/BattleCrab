@@ -108,7 +108,15 @@ pub(crate) fn do_auto_attack(world: &mut World, attacker_oid: i32, target_oid: i
                 &[],
             );
         }
-        world.objects.remove_component::<Intent>(&attacker_oid);
+        // `getAI().setIntention(ACTIVE)`: IDLE for a player.
+        if world
+            .objects
+            .has_component::<crate::model::Player>(&attacker_oid)
+        {
+            super::set_player_idle_intention(world, attacker_oid);
+        } else {
+            world.objects.remove_component::<Intent>(&attacker_oid);
+        }
         return;
     }
 
@@ -532,11 +540,15 @@ fn refuses_swing(world: &mut World, attacker_oid: i32, target_oid: i32) -> bool 
         .objects
         .has_component::<crate::model::npc::Npc>(&attacker_oid)
         && !helpers::is_playable(world, attacker_oid);
-    // `getAI().setIntention(ACTIVE)`: a player's (or a summon's) attack order
-    // is dropped, an NPC's AI goes back to its scan. The summon AI re-decides
-    // on its own beat, so it is not touched here.
+    // `getAI().setIntention(ACTIVE)`: a player goes IDLE (its order, follow
+    // and walk stop), an NPC's AI goes back to its scan. The summon AI
+    // re-decides on its own beat, so only its order is dropped.
     let drop_attack = |world: &mut World| {
-        world.objects.remove_component::<Intent>(&attacker_oid);
+        if player == Some(attacker_oid) {
+            super::set_player_idle_intention(world, attacker_oid);
+        } else {
+            world.objects.remove_component::<Intent>(&attacker_oid);
+        }
         if attacker_is_npc {
             npc::ai::set_active_intention(world, attacker_oid);
         }

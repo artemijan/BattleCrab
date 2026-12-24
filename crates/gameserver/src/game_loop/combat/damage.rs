@@ -1584,15 +1584,9 @@ pub(crate) fn player_receive_damage_ex(
             .objects
             .has_component::<crate::model::Player>(&attacker_oid)
         {
-            // `onIntentionActive` stops the walk of an actor leaving
-            // another intention.
-            if world
-                .objects
-                .remove_component::<crate::model::components::combat::Intent>(&attacker_oid)
-                .is_some()
-            {
-                crate::game_loop::space::position::stop_movement(world, attacker_oid);
-            }
+            // A player's ACTIVE is `setIntention(IDLE)`: the walk stops
+            // whatever the intention was.
+            crate::game_loop::combat::set_player_idle_intention(world, attacker_oid);
             if let Some(cid) = helpers::client_for_player(world, attacker_oid) {
                 helpers::send_action_failed(world, cid);
             }

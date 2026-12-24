@@ -520,12 +520,8 @@ pub(crate) fn on_action(
                 _ => drop_target_notify(world, object_id),
             }
             helpers::send_action_failed(world, client_id);
-            // `player.getAI().setIntention(IDLE)`: the intention is dropped
-            // and a walk stops (`clientStopMoving`).
-            world
-                .objects
-                .remove_component::<components::combat::Intent>(&object_id);
-            crate::game_loop::space::position::stop_movement(world, object_id);
+            // `player.getAI().setIntention(IDLE)`.
+            crate::game_loop::combat::set_player_idle_intention(world, object_id);
         } else if !world
             .objects
             .get_component::<model::Player>(&object_id)
@@ -1513,10 +1509,11 @@ pub(crate) fn interact_with_npc(
         crate::game_loop::npc::ai::animate_on_talk(world, npc_object_id);
     }
     // `isMoving()` on both sides, so a path search still out counts. A
-    // player still moving inside the interaction distance goes ACTIVE
-    // (`clientStopMoving(null)`).
+    // player still moving inside the interaction distance gets
+    // `setIntention(ACTIVE)`, which for a player is IDLE: the follow, the
+    // intention and a held-back move go, and the walk stops.
     if crate::game_loop::space::position::is_moving(world, object_id) {
-        crate::game_loop::space::position::stop_movement(world, object_id);
+        crate::game_loop::combat::set_player_idle_intention(world, object_id);
     }
     // Talking to a moving NPC is `player.stopMove(null)`: unconditional, so a
     // standing player's `StopMove` goes out too, and `_move = null` drops a

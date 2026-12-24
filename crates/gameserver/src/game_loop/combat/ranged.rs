@@ -223,9 +223,8 @@ pub(crate) fn report_refusal(world: &mut World, attacker_oid: i32, why: RangedRe
             send_action_failed(world, client_id);
         }
         RangedRefusal::OutOfAmmo => {
-            world
-                .objects
-                .remove_component::<crate::model::components::combat::Intent>(&attacker_oid);
+            // `getAI().setIntention(ACTIVE)`, IDLE for a player.
+            crate::game_loop::combat::set_player_idle_intention(world, attacker_oid);
             crate::game_loop::helpers::send_sm_and_action_failed(
                 world,
                 client_id,
