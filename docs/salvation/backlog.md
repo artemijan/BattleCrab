@@ -151,6 +151,9 @@ need an audit first. V items come first in each group.
 - [ ] **M** Quest timers are keyed (quest, name) per player, not (npc, player) — round15-quest-api §4.2
 - [ ] **M** The Block-Carrying Girl does not respawn within her nine seconds — round15-residences-minigames-seasonal §6.2
 - [ ] **M** `Doorman.isAutoAttackable` for a monster is never asked; `SiegeFlag.onAction`'s 100 height limit not checked — round16-castles-forts §7.2, §8.2
+- [ ] **M** Siege Defender: `addDamageHate`'s zero-hate skip for a registered defender; `useMagic` heal target (J: Java picks another field's defenders) — round18-castle-fort-scripts §4.4–4.5
+- [ ] **M** Kamaloka first-room minion killed by no player is not respawned; Kartia Watchman's flight at half HP and the walk after a route's end; Elise's 1 % heal floor read as dead — round18-kamaloka-kartia §2.3, §4.4, §5.4
+- [ ] **M** HurnakMobMsg: a dead Noctum/Krakia's pending ATTACK line is not said — round18-class-skill-npcs §4.2
 
 ## Network/packets
 
@@ -246,6 +249,9 @@ need an audit first. V items come first in each group.
 - [ ] **M** `Castle.removeOwner` through clan dissolution not compared — round16-castles-forts §1.3
 - [ ] **M** Duel arena closes after the teleport home, not when the duel is decided; arena spawns are a fixed pair, not a random spawn from each half — round17-player-holders §1.14
 - [ ] **M** Krateis' Cube respawn heals fully, not by the revive ratios — round17-vehicles-doors-misc §3.3
+- [ ] **M** Balok's kill: Java's `removeNpcs()` makes corpses, eye and gate vanish at once; the port lets them decay — round18-r18-bosses-seeds §3.2
+- [ ] **M** Toyron reads the instance the player stands in (Java `getPlayerInstance(player, true)`); castle/fortress dungeons ask the script's conditions before the template's (refusal page only) — round18-class-skill-npcs §2.2; round18-castle-fort-scripts §7.2
+- [ ] **M** GainakSiege: no `NO_SUMMON_FRIEND` on the battlefield while active (Java FIXME) — round18-missing-scripts §2.5
 
 ## Quests
 
@@ -297,6 +303,9 @@ need an audit first. V items come first in each group.
 - [ ] **M** Shutdown: restart/shutdown exit codes, `PrecautionaryRestartManager`, DB backup; per-manager save list not checked one by one — round15-lifecycle-vehicles §Left
 - [ ] **M** `AdminCommandHandler` confirm text: Java "want execute", port "want to execute" — round17-beauty-contacts-gm-packets §Left
 - [ ] **M** PunishmentTask: an ended row is deleted (Java keeps it with expiration = now); a punishment started already expired is applied and stored — round17-player-holders §9.4
+- [ ] **M** `//setclass` keeps learned skills (Java clears and re-rewards) — round18-admin-characters §Left
+- [ ] **M** IP punishment: no DNS resolution, no own-host refusal, `$` not doubled in reasons; `//kick_non_gm` leaves offline shops; `//force_peti` refuses a second petition for one player — round18-admin-characters §Left
+- [ ] **M** `petinfo.htm` race/AI and `charinfo.htm` MP/CP regen and AI intention show N/A; `//online` peak count is the current count — round18-admin-characters §Left
 
 ## Data/datapack
 
@@ -520,6 +529,9 @@ need an audit first. V items come first in each group.
 - [ ] **M** AdminData undefined access level, SchemeBuffer NPC pages, wedding cleanup, AntiFeedManager — no such id / NPC not spawned / mod not ported / disabled on the dist — round16-admin-services §Left
 - [ ] **M** `ExBasicActionList` id order, cursed weapon list order, MPCC accept left pending, second `RequestShuttleGetOn` — HashMap order or same as Java — round16-skill-progression-windows §4.5; round16-vehicle-minigame-packets §4.5, §6.2; round16-cc-duels-side-systems §4.4
 - [ ] **M** Skill/item displayId, premium herb arm, Olympiad ObserverReturn, observation setBlockActions, vote fake-player arm, enchant down supports/attribute safe scrolls, controllable airship helm, door group cascades/emitters, wedding mod — none on the dist / covered by other gates / mod off — round17-beauty-contacts-gm-packets; round17-map-info-premium-packets; round17-economy-leftovers; round17-vehicles-doors-misc; round17-player-holders
+- [ ] **M** `//tracert` hops, strict-dualbox hardware pack, JVM fields in `//serverinfo`/`//server_shutdown`, `//reload` of compiled-in sections, port-only `//login_ban` kept — no JVM / compiled in / login relay — round18-admin-characters §Left
+- [ ] **M** Minigame restart torchlight (hand-made bypass), Harnak untriggered timers, Wastelands corpse fixation — unreachable / no trigger in Java / sensible reading — round18-class-skill-npcs §3.2, §5.3; round18-missing-scripts §4.4
+
 
 
 

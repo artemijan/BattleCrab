@@ -380,6 +380,24 @@ core rounds (model, managers, network, core-ai) except the login server.
 
 Left items went to `backlog.md` (14 lines tagged `round17-`).
 
+## Round 18 (2026-12-24)
+
+Audits: `parity-audit-2026-12-24-round18-missing-scripts`,
+`-class-skill-npcs`, `-kamaloka-kartia`, `-castle-fort-scripts`,
+`-r18-bosses-seeds`, `-admin-characters`. First scripts/admin round.
+
+| What | Result |
+|---|---|
+| The six "missing" scripts (scripts batch 17) | already ported in round 7; audited: Gainak's war now reaches summons and NPCs, a battlefield logout during the war goes to town, the Wastelands shout carries 1,000 |
+| Class and skill NPCs, Talking Island core (scripts batch 2) | fixed: Monk of Chaos, Trandon and Healer Trainer resets now remove the skills' effects and shortcuts, Harnak's seals can be released (J, fixed) and count down per seal (J, fixed) |
+| Kamaloka and Kartia (scripts batch 3) | all 19 Kamaloka templates matched; fixed: Incarnation clones follow the summoner's next target, Kartia boss minions from the boss parameters (party bosses call none, datapack as written), Nightmare Kamaloka re-entry message to the others only |
+| Castles, fortresses, clan services (scripts batch 4) | fixed: the lord's cloaks, negative treasury withdrawal (J, fixed), chamberlain/door manager act on their own castle's doors only, siege guard click rules, Wyvern manager (Valens, the siege refusal, SM 1249), Clan Trader rights (J, fixed), Clan Advent not saved with buffs (J, fixed) |
+| R18 raid bosses and the Seeds (scripts batch 5) | fixed: suicide skills kill the NPC caster (core), Frintezza's suicidal soldier counts (J, fixed), Valakas's target choice and entry counter reset (J, fixed), Helios's in-combat gate, Balok drains a warden once, Teredor's whole-percent bands and far poison, Energy Seed close timer (J, fixed) and boot state |
+| Admin: characters and moderation (admin A1) | Java's character windows and setter rules, the punishment console and shortcuts (plus `//ban_hwid`), the AdminMenu panel, `//online`, server commands, `//reload` sections; seven Java bugs fixed (`//diet off`, `//server_list_age`, `//repair` moving every item, …); port-only aliases (`//ban`, `//chatban`, `//stats`, …) removed — none is in AdminCommands.xml |
+| Merge: 4 failures | two Teredor fixtures (the strike helper's extra point; the real-target roll ahead of the poison roll), a setclass test that could pick the current class, and an unseeded Helios test (flaky, now seeded) |
+
+Left items went to `backlog.md` (11 lines tagged `round18-`).
+
 ## Not yet checked
 
 The remaining quests (each round 5 and 6 file lists which it covered),

@@ -164,6 +164,9 @@ fn collect(world: &mut World, maguen: i32) -> i32 {
 #[test]
 fn nemo_lends_a_maguen_for_a_trial() {
     let (mut world, mut rx) = world_of(85);
+    // The colour and the plasma's landing are rolled: seeded (unseeded, the
+    // plasma missed now and then under load).
+    *world.rng.borrow_mut() = rand::SeedableRng::seed_from_u64(7);
     let nemo = npc_here(&mut world, 32735);
     event(&mut world, nemo, "Nemo", "giveCollector");
     event(&mut world, nemo, "Nemo", "giveCollector");
