@@ -147,43 +147,43 @@ Helper classes (not counted above):
 | Q00491_InNominePatris | 165 | 76-81 | audited | `q00491_in_nomine_patris.rs` | round 7b |
 | Q00492_TombRaiders | 154 | 80+ | partial | `q00492_tomb_raiders.rs` | F202 (named fixes only) |
 | Q00493_KickingOutUnwelcomeGuests | 189 | 95+ | ported, not audited | `seal_of_shilen_missions.rs` | ported from Java in S12 batches |
-| Q00494_IncarnationOfGreedZellakaGroup | 145 | 85-89 | partial | `kartia_incarnations.rs` | F214 (named fixes only) |
+| Q00494_IncarnationOfGreedZellakaGroup | 145 | 85-89 | audited | `kartia_incarnations.rs` | round22-quests-b6 |
 | Q00495_IncarnationOfJealousyPellineGroup | 145 | 90-94 | audited | `kartia_incarnations.rs` | round6-quests-a*; also F214 |
 | Q00496_IncarnationOfGluttonyKaliosGroup | 145 | 95-99 | audited | `kartia_incarnations.rs` | round6-quests-a*; also F214 |
-| Q00497_IncarnationOfGreedZellakaSolo | 139 | 85-89 | partial | `kartia_incarnations.rs` | F214 (named fixes only) |
+| Q00497_IncarnationOfGreedZellakaSolo | 139 | 85-89 | audited | `kartia_incarnations.rs` | round22-quests-b6 |
 | Q00498_IncarnationOfJealousyPellineSolo | 139 | 90-94 | audited | `kartia_incarnations.rs` | round6-quests-a*; also F214 |
-| Q00499_IncarnationOfGluttonyKaliosSolo | 139 | 95-99 | partial | `kartia_incarnations.rs` | F214 (named fixes only) |
+| Q00499_IncarnationOfGluttonyKaliosSolo | 139 | 95-99 | audited | `kartia_incarnations.rs` | round22-quests-b6 |
 | Q00500_BrothersBoundInChains | 264 | 85+ | audited | `q00500_brothers_bound_in_chains.rs` | round5-quests-a |
 | Q00504_CompetitionForTheBanditStronghold | 40 | max lvl+ | n/a | — | Java `not_done/` stub: loaded by QuestMasterHandler but only a start NPC and `addCondMinLevel(PLAYER_MAXIMUM_LEVEL)`, no steps; not ported |
 | Q00511_AwlUnderFoot | 142 | 85+ | partial | `q00511_awl_under_foot.rs` | F260 (named fixes only); F237 blanket (step/pay buttons, party kill credit, unset steps; robot-finished) |
 | Q00512_BladeUnderFoot | 133 | 90+ | partial | `q00512_blade_under_foot.rs` | F237 blanket (step/pay buttons, party kill credit, unset steps; robot-finished) |
 | Q00551_OlympiadStarter | 273 | 75+* | partial | `q00551_olympiad_starter.rs` | F259 (named fixes only) |
 | Q00553_OlympiadUndefeated | 198 | 75+* | audited | `q00553_olympiad_undefeated.rs` | round5-quests-a; also F259 |
-| Q00561_BasicMissionHarnakUndergroundRuins | 227 | 85-87 | partial | `q00561_basic_mission_harnak_underground_ruins.rs` | F212 (named fixes only) |
-| Q00562_BasicMissionAltarOfEvil | 282 | 85-88 | partial | `altar_and_fairy_missions.rs` | F212 (named fixes only) |
-| Q00563_BasicMissionBloodySwampland | 196 | 86-90 | partial | `q00563_basic_mission_bloody_swampland.rs` | F212 (named fixes only) |
-| Q00564_BasicMissionKartiasLabyrinthSolo | 217 | 85-97 | partial | `kartia_missions.rs` | F214 (named fixes only) |
-| Q00565_BasicMissionFairySettlementWest | 283 | 88-92 | partial | `altar_and_fairy_missions.rs` | F213 (named fixes only) |
-| Q00566_BasicMissionFairySettlementEast | 283 | 90-94 | partial | `altar_and_fairy_missions.rs` | F213 (named fixes only) |
-| Q00567_BasicMissionIsleOfSouls | 269 | 93-94 | partial | `isle_of_souls_missions.rs` | F215 (named fixes only) |
-| Q00568_SpecialMissionNornilsCave | 269 | 93-95 | partial | `isle_of_souls_missions.rs` | F215 (named fixes only) |
-| Q00569_BasicMissionSealOfShilen | 183 | 94-96 | partial | `seal_of_shilen_missions.rs` | F215 (named fixes only) |
-| Q00570_SpecialMissionKartiasLabyrinthParty | 214 | 87-99 | partial | `kartia_missions.rs` | F214 (named fixes only) |
-| Q00571_SpecialMissionProofOfUnityFieldRaid | 198 | 86-88 | partial | `special_boss_missions.rs` | F213 (named fixes only) |
-| Q00572_SpecialMissionProofOfCourageFieldRaid | 203 | 88-92 | partial | `special_boss_missions.rs` | F213 (named fixes only) |
-| Q00573_SpecialMissionProofOfStrengthFieldRaid | 197 | 92-95 | partial | `special_boss_missions.rs` | F213 (named fixes only) |
-| Q00574_SpecialMissionNornilsGarden | 148 | 93-96 | partial | `special_boss_missions.rs` | F213 (named fixes only) |
+| Q00561_BasicMissionHarnakUndergroundRuins | 227 | 85-87 | audited | `q00561_basic_mission_harnak_underground_ruins.rs` | round22-quests-b6 |
+| Q00562_BasicMissionAltarOfEvil | 282 | 85-88 | audited | `altar_and_fairy_missions.rs` | round22-quests-b6 |
+| Q00563_BasicMissionBloodySwampland | 196 | 86-90 | audited | `q00563_basic_mission_bloody_swampland.rs` | round22-quests-b6 (Left: Vollodos repeats his page at cond 3) |
+| Q00564_BasicMissionKartiasLabyrinthSolo | 217 | 85-97 | audited | `kartia_missions.rs` | round22-quests-b6 |
+| Q00565_BasicMissionFairySettlementWest | 283 | 88-92 | audited | `altar_and_fairy_missions.rs` | round22-quests-b6 |
+| Q00566_BasicMissionFairySettlementEast | 283 | 90-94 | audited | `altar_and_fairy_missions.rs` | round22-quests-b6 |
+| Q00567_BasicMissionIsleOfSouls | 269 | 93-94 | audited | `isle_of_souls_missions.rs` | round22-quests-b6 |
+| Q00568_SpecialMissionNornilsCave | 269 | 93-95 | audited | `isle_of_souls_missions.rs` | round22-quests-b6 (Left: needs 588, whose larva never spawns) |
+| Q00569_BasicMissionSealOfShilen | 183 | 94-96 | audited | `seal_of_shilen_missions.rs` | round22-quests-b6 |
+| Q00570_SpecialMissionKartiasLabyrinthParty | 214 | 87-99 | audited | `kartia_missions.rs` | round22-quests-b6 |
+| Q00571_SpecialMissionProofOfUnityFieldRaid | 198 | 86-88 | audited | `special_boss_missions.rs` | round22-quests-b6 |
+| Q00572_SpecialMissionProofOfCourageFieldRaid | 203 | 88-92 | audited | `special_boss_missions.rs` | round22-quests-b6 |
+| Q00573_SpecialMissionProofOfStrengthFieldRaid | 197 | 92-95 | audited | `special_boss_missions.rs` | round22-quests-b6 |
+| Q00574_SpecialMissionNornilsGarden | 148 | 93-96 | audited | `special_boss_missions.rs` | round22-quests-b6 |
 | Q00575_SpecialMissionFortuna | 40 | max lvl+ | n/a | — | Java `not_done/` stub: loaded by QuestMasterHandler but only a start NPC and `addCondMinLevel(PLAYER_MAXIMUM_LEVEL)`, no steps; not ported |
-| Q00576_SpecialMissionDefeatSpezion | 142 | 90-94 | partial | `special_boss_missions.rs` | F213 (named fixes only) |
-| Q00580_BeyondTheMemories | 219 | 85+ | partial | `q00580_beyond_the_memories.rs` | F212 (named fixes only) |
-| Q00581_ThePurificationRitual | 220 | 85-95 | partial | `swampland_dailies.rs` | F212 (named fixes only) |
-| Q00582_WashBloodWithBlood | 223 | 85-95 | partial | `swampland_dailies.rs` | F212 (named fixes only) |
-| Q00583_MeaningOfSurvival | 221 | 86-96 | partial | `swampland_dailies.rs` | F212 (named fixes only) |
-| Q00584_NeverSayGoodBye | 224 | 86-96 | partial | `swampland_dailies.rs` | F212 (named fixes only) |
-| Q00585_CantGoAgainstTheTime | 169 | 88-98 | partial | `fairy_settlement_dailies.rs` | F213 (named fixes only) |
-| Q00586_MutatedCreatures | 149 | 90-100 | partial | `fairy_settlement_dailies.rs` | F213 (named fixes only) |
-| Q00587_MoreAggressiveOperation | 231 | 93-103 | ported, not audited | `isle_of_souls_dailies.rs` | ported from Java in S12 batches |
-| Q00588_HeadOnCrash | 171 | 93-103 | partial | `isle_of_souls_dailies.rs` | F215 (named fixes only) |
+| Q00576_SpecialMissionDefeatSpezion | 142 | 90-94 | audited | `special_boss_missions.rs` | round22-quests-b6 |
+| Q00580_BeyondTheMemories | 219 | 85+ | audited | `q00580_beyond_the_memories.rs` | round22-quests-b6 |
+| Q00581_ThePurificationRitual | 220 | 85-95 | audited | `swampland_dailies.rs` | round22-quests-b6 |
+| Q00582_WashBloodWithBlood | 223 | 85-95 | audited | `swampland_dailies.rs` | round22-quests-b6 |
+| Q00583_MeaningOfSurvival | 221 | 86-96 | audited | `swampland_dailies.rs` | round22-quests-b6 |
+| Q00584_NeverSayGoodBye | 224 | 86-96 | audited | `swampland_dailies.rs` | round22-quests-b6 |
+| Q00585_CantGoAgainstTheTime | 169 | 88-98 | audited | `fairy_settlement_dailies.rs` | round22-quests-b6 |
+| Q00586_MutatedCreatures | 149 | 90-100 | audited | `fairy_settlement_dailies.rs` | round22-quests-b6 |
+| Q00587_MoreAggressiveOperation | 231 | 93-103 | audited | `isle_of_souls_dailies.rs` | round22-quests-b6 |
+| Q00588_HeadOnCrash | 171 | 93-103 | audited | `isle_of_souls_dailies.rs` | round22-quests-b6 (Left: no Spicula Larva spawn in the datapack) |
 | Q00617_GatherTheFlames | 235 | 74+* | audited | `q00617_gather_the_flames.rs` | PLAN S12 re-check 1-3 (2026-12-08); also F67 |
 | Q00618_IntoTheFlame | 204 | 60+* | partial | `q00618_into_the_flame.rs` | F188 (named fixes only) |
 | Q00620_FourGoblets | 1241 | 74-80 | audited | `q00620_four_goblets.rs` | PLAN S12 re-check 1-3 (2026-12-08); also F72-F74, F176 |
@@ -225,8 +225,8 @@ Helper classes (not counted above):
 | Q00749_TiesWithTheGuardians | 348 | 88+ | partial | `q00749_ties_with_the_guardians.rs` | F217 (named fixes only) |
 | Q00750_SevenFlowers | 40 | max lvl+ | n/a | — | Java `not_done/` stub: loaded by QuestMasterHandler but only a start NPC and `addCondMinLevel(PLAYER_MAXIMUM_LEVEL)`, no steps; not ported |
 | Q00751_LiberatingTheSpirits | 193 | 95+ | partial | `q00751_liberating_the_spirits.rs` | F222 (named fixes only) |
-| Q00752_UncoverTheSecret | 203 | 93+ | partial | `isle_of_souls_dailies.rs` | F215 (named fixes only) |
-| Q00753_ReactingToACrisis | 215 | 93+ | partial | `isle_of_souls_dailies.rs` | F215 (named fixes only) |
+| Q00752_UncoverTheSecret | 203 | 93+ | audited | `isle_of_souls_dailies.rs` | round22-quests-b6 |
+| Q00753_ReactingToACrisis | 215 | 93+ | audited | `isle_of_souls_dailies.rs` | round22-quests-b6 (Left: vaccine checks skill targets, not the caster's target) |
 | Q00754_AssistingTheRebelForces | 189 | 97+ | partial | `q00754_assisting_the_rebel_forces.rs` | F227 (named fixes only) |
 | Q00755_InNeedOfPetras | 136 | 97+ | partial | `q00755_in_need_of_petras.rs` | F227 (named fixes only) |
 | Q00756_TopQualityPetra | 142 | 97+ | partial | `q00756_top_quality_petra.rs` | F216, F227 (named fixes only) |
@@ -240,8 +240,8 @@ Helper classes (not counted above):
 | Q00764_WeakeningTheVarkaSilenosForces | 264 | 76-80 | audited | `q00764_weakening_the_varka_silenos_forces.rs` | round 7b |
 | Q00765_WeakeningTheKetraOrcForces | 264 | 76-80 | audited | `q00765_weakening_the_ketra_orc_forces.rs` | round 7b |
 | Q00772_PurifyingSouls | 193 | 99+ | audited | `q00772_purifying_souls.rs` | round6-quests-a*; round6-quests-c* |
-| Q00773_ToCalmTheFlood | 274 | 88-98 | ported, not audited | `fairy_settlement_dailies.rs` | ported from Java in S12 batches |
-| Q00774_DreamingOfPeace | 206 | 90-100 | partial | `fairy_settlement_dailies.rs` | F213 (named fixes only) |
+| Q00773_ToCalmTheFlood | 274 | 88-98 | audited | `fairy_settlement_dailies.rs` | round22-quests-b6 |
+| Q00774_DreamingOfPeace | 206 | 90-100 | audited | `fairy_settlement_dailies.rs` | round22-quests-b6 |
 | Q00775_RetrievingTheChaosFragment | 379 | 99+ | audited | `q00775_retrieving_the_chaos_fragment.rs` | round6-quests-a*; round6-quests-c* |
 | Q00776_SlayDarkLordEkimus | 153 | 95+ | audited | `q00776_slay_dark_lord_ekimus.rs` | round6-quests-a* |
 | Q00777_SlayDarkLordTiat | 154 | 93-97 | partial | `q00777_slay_dark_lord_tiat.rs` | F235 (named fixes only) |

@@ -60,7 +60,11 @@ impl QuestScript for Q00563BasicMissionBloodySwampland {
                 }
                 ctx.start_quest();
             }
-            "34413-06.html" if is_done(ctx) => {
+            "34413-06.html" if !is_done(ctx) => {
+                // Java's answer to a click before Vollodos's quests are done.
+                return ctx.is_started().then(|| "34413-07.html".to_string());
+            }
+            "34413-06.html" => {
                 ctx.give_items(SCROLL_OF_ESCAPE_BLOODY_SWAMPLAND, 1);
                 ctx.add_exp_and_sp(429_526_470, 429_510);
                 ctx.add_faction_points(Faction::AdventureGuild, 220);
