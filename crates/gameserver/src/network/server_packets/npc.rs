@@ -116,6 +116,7 @@ pub fn npc_title(
     base_title: &str,
     cfg: &crate::config::NpcConfig,
     champion_title: Option<&str>,
+    pacified: bool,
 ) -> String {
     if !t.is_monster() || (!cfg.show_npc_level && !cfg.show_npc_aggression) {
         // Java: `if (isChampion()) return Config.CHAMP_TITLE;` — the template
@@ -136,7 +137,8 @@ pub fn npc_title(
         if !title.is_empty() {
             title.push(' ');
         }
-        if t.is_aggressive {
+        // `Monster.isAggressive()`: the template flag, off under PASSIVE.
+        if t.is_aggressive && !pacified {
             title.push_str("[A]");
         }
         if !t.clans.is_empty() && t.clan_help_range > 0 {
@@ -243,6 +245,8 @@ pub fn npc_info(
         in_combat,
         invisible,
         in_water,
+        team,
+        pacified,
         combat,
     } = v;
     use NpcInfoType as T;
@@ -258,7 +262,7 @@ pub fn npc_info(
     let team = if is_champion && champion_cfg.aura {
         TEAM_RED
     } else {
-        npc.team
+        *team
     };
 
     // A per-instance `setTitle` (an EffectPoint seal naming its caster)
@@ -268,6 +272,7 @@ pub fn npc_info(
         npc.title_override.as_deref().unwrap_or(&t.title),
         cfg,
         champion_title,
+        *pacified,
     );
 
     let mut b = Blocks::new(&title, &t.name);
@@ -1253,6 +1258,8 @@ mod tests {
             in_combat: false,
             invisible: false,
             in_water: false,
+            team: 0,
+            pacified: false,
             combat: None,
         };
 
@@ -1320,6 +1327,8 @@ mod tests {
                     in_combat,
                     invisible: false,
                     in_water: false,
+                    team: 0,
+                    pacified: false,
                     combat: None,
                 },
                 &t,
@@ -1362,6 +1371,8 @@ mod tests {
                     in_combat: false,
                     invisible: false,
                     in_water: false,
+                    team: 0,
+                    pacified: false,
                     combat: None,
                 },
                 &t,
@@ -1406,6 +1417,8 @@ mod tests {
             in_combat: false,
             invisible: false,
             in_water: false,
+            team: 0,
+            pacified: false,
             combat: None,
         };
 
@@ -1466,30 +1479,39 @@ mod tests {
         t.clan_help_range = 300;
 
         let mut cfg = crate::config::NpcConfig::default();
-        assert_eq!(super::npc_title(&t, &t.title, &cfg, None), ""); // both off → template title
+        assert_eq!(super::npc_title(&t, &t.title, &cfg, None, false), ""); // both off → template title
         cfg.show_npc_level = true;
         cfg.show_npc_aggression = true;
-        assert_eq!(super::npc_title(&t, &t.title, &cfg, None), "Lv 20 [A][G]");
+        assert_eq!(
+            super::npc_title(&t, &t.title, &cfg, None, false),
+            "Lv 20 [A][G]"
+        );
 
         t.is_aggressive = false;
         t.clan_help_range = 0;
         // Java writes the separator space even when no flag follows.
-        assert_eq!(super::npc_title(&t, &t.title, &cfg, None), "Lv 20 ");
+        assert_eq!(super::npc_title(&t, &t.title, &cfg, None, false), "Lv 20 ");
 
         cfg.show_npc_level = false;
         t.is_aggressive = true;
         t.title = "Raid Fighter".into();
         assert_eq!(
-            super::npc_title(&t, &t.title, &cfg, None),
+            super::npc_title(&t, &t.title, &cfg, None, false),
             "[A] Raid Fighter"
         );
         // A per-instance `setTitle` replaces `_title`, and `getTitle()` still
         // decorates it.
-        assert_eq!(super::npc_title(&t, "Kaira", &cfg, None), "[A] Kaira");
+        assert_eq!(
+            super::npc_title(&t, "Kaira", &cfg, None, false),
+            "[A] Kaira"
+        );
 
         // Non-monsters keep their template title untouched.
         t.type_name = "Folk".into();
-        assert_eq!(super::npc_title(&t, &t.title, &cfg, None), "Raid Fighter");
+        assert_eq!(
+            super::npc_title(&t, &t.title, &cfg, None, false),
+            "Raid Fighter"
+        );
     }
     /// `NpcInfo` reports the **live** attack/cast speeds (`getStat()`) and
     /// the two animation multipliers — a hasted mob swings at its real
@@ -1522,6 +1544,8 @@ mod tests {
                 in_combat: false,
                 invisible: false,
                 in_water: false,
+                team: 0,
+                pacified: false,
                 combat: Some(&combat),
             },
             &t,
@@ -1562,6 +1586,8 @@ mod tests {
                     in_combat: false,
                     invisible: false,
                     in_water: false,
+                    team: 0,
+                    pacified: false,
                     combat: None,
                 },
                 &t,

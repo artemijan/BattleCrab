@@ -388,7 +388,7 @@ fn monster_on_creature_see(ctx: &mut QuestCtx, creature: i32) {
             a.0.clear();
         }
         ctx.set_npc_script_value(1);
-        set_running(ctx, npc);
+        ctx.npc_set_running(npc);
         // `calculateHeadingFrom(creature, npc)` — the direction from the
         // player *to* the dino, extended 3000 units: straight away.
         let (from, at) = (
@@ -449,7 +449,7 @@ fn trex_on_creature_see(ctx: &mut QuestCtx, creature: i32) {
     }
     let npc = ctx.npc;
     ctx.npc_cast(npc, creature, CREW_SKILL, 1);
-    set_running(ctx, npc);
+    ctx.npc_set_running(npc);
     ai::seed_attack(ctx.world, npc, creature);
 }
 
@@ -477,7 +477,7 @@ fn monster_on_attack(ctx: &mut QuestCtx) {
         if let Some((id, lvl)) = buff {
             set_npc_var(ctx, "SELFBUFF_USED", 1);
             ctx.npc_cast(npc, npc, id, lvl);
-            set_running(ctx, npc);
+            ctx.npc_set_running(npc);
             if let Some(t) = target {
                 ai::seed_attack(ctx.world, npc, t);
             }
@@ -508,17 +508,6 @@ fn monster_on_attack(ctx: &mut QuestCtx) {
         && let Some((id, lvl)) = s2
     {
         ctx.npc_cast(npc, t, id, lvl);
-    }
-}
-
-/// Java `npc.setRunning()` — the run flag lives on the `Speeds` component.
-fn set_running(ctx: &mut QuestCtx, npc: i32) {
-    if let Some(sp) = ctx
-        .world
-        .objects
-        .get_component_mut::<crate::model::components::stats::Speeds>(&npc)
-    {
-        sp.running = true;
     }
 }
 

@@ -448,15 +448,14 @@ pub(crate) fn on_assist(world: &mut World, victim_oid: i32, attacker_oid: i32) {
     let master_is_raid = npc_template(world, master_oid)
         .is_some_and(|t| matches!(t.type_name.as_str(), "RaidBoss" | "GrandBoss"));
 
-    // The leader wakes with 1 hate, unless it's already fighting.
+    // The leader wakes with 1 hate, unless it's already fighting
+    // (`isInCombat()`: its attack stance, which outlasts the fight by up to
+    // 15 s).
     let master_alive = world
         .objects
         .get_component::<Vitals>(&master_oid)
         .is_some_and(|v| !v.dead);
-    let master_engaged = world
-        .objects
-        .get_component::<npc::NpcAi>(&master_oid)
-        .is_some_and(|ai| ai.intention == npc::NpcIntention::Attack);
+    let master_engaged = game_loop::combat::has_attack_stance(world, master_oid);
     if master_alive && !master_engaged {
         add_hate(world, master_oid, attacker_oid, 1.0);
     }
@@ -466,10 +465,7 @@ pub(crate) fn on_assist(world: &mut World, victim_oid: i32, attacker_oid: i32) {
     for oid in live_pack(world, master_oid) {
         // A minion already in a fight of its own is left alone unless the
         // leader itself was the one struck.
-        let engaged = world
-            .objects
-            .get_component::<npc::NpcAi>(&oid)
-            .is_some_and(|ai| ai.intention == npc::NpcIntention::Attack);
+        let engaged = game_loop::combat::has_attack_stance(world, oid);
         if caller_is_master || !engaged {
             add_hate(world, oid, attacker_oid, aggro);
         }

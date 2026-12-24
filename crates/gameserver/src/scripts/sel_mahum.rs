@@ -452,10 +452,10 @@ impl QuestScript for SelMahum {
                 ctx.npc_set_running(npc);
                 ctx.npc_set_display_effect(npc, NO_SIGN);
             }
-            "GOES_HOME" if !ctx.npc_is_attacking(npc) => {
-                if let Some(home) = ctx.npc_spawn_point(npc) {
-                    ctx.npc_move_to(npc, home);
-                }
+            // `return_from_fire`: `npc.asMonster().returnHome()` — the aggro
+            // list cleared and MOVE_TO the spawn.
+            "GOES_HOME" if !ctx.npc_is_attacking(npc) && !ctx.is_oid_dead(npc) => {
+                ctx.npc_return_home(npc);
             }
             // The call of a comrade under attack (`npc::ai::faction`).
             TO_ARMS => to_arms(ctx, npc),

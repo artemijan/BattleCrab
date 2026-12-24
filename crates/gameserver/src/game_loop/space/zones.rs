@@ -19,6 +19,58 @@ use crate::world::World;
 
 use crate::game_loop::helpers::{send_sm_bare_to_player, send_to_player};
 
+/// `Creature.revalidateZone(force)` for an NPC (not a summon): past
+/// `MaxDriftRange` of movement out of combat (100 in it) or when forced, the
+/// zones are checked again. Of the zone types only `WaterZone` acts on an NPC:
+/// entering or leaving water resends its `NpcInfo` (`ServerObjectInfo` for a
+/// speedless one) to every viewer. The first check after a spawn only records
+/// the state, which the spawn's own `NpcInfo` already carried. TeleportZone
+/// targets players only on this dist (`targetClass="Player"` on all 36).
+pub(crate) fn revalidate_npc_zone(world: &mut World, npc_oid: i32, force: bool) {
+    use crate::model::components::space::NpcZoneCheck;
+    if crate::game_loop::servitor::owner_of(world, npc_oid).is_some() {
+        return;
+    }
+    let Some(pos) = maybe_position(world, npc_oid) else {
+        return;
+    };
+    let here = (pos.x, pos.y, pos.z);
+    let prev = world
+        .objects
+        .get_component::<NpcZoneCheck>(&npc_oid)
+        .copied();
+    if let Some(prev) = prev
+        && !force
+    {
+        let (lx, ly, lz) = prev.last_validate;
+        let (dx, dy, dz) = (
+            f64::from(pos.x - lx),
+            f64::from(pos.y - ly),
+            f64::from(pos.z - lz),
+        );
+        let limit = if crate::game_loop::combat::has_attack_stance(world, npc_oid) {
+            100.0
+        } else {
+            f64::from(world.cfg.npc.max_drift_range)
+        };
+        if dx * dx + dy * dy + dz * dz < limit * limit {
+            return;
+        }
+    }
+    let in_water = crate::game_loop::space::visibility::in_water_zone(world, npc_oid);
+    let check = NpcZoneCheck {
+        last_validate: here,
+        in_water,
+    };
+    match world.objects.get_component_mut::<NpcZoneCheck>(&npc_oid) {
+        Some(c) => *c = check,
+        None => world.objects.add_components(&npc_oid, check),
+    }
+    if prev.is_some_and(|p| p.in_water != in_water) {
+        crate::game_loop::npc::introduce_npc(world, npc_oid);
+    }
+}
+
 /// Java `Creature.revalidateZone(force)` for a player. Recomputes the
 /// membership mask at the current position and applies the enter/exit
 /// effects of every bit that flipped.

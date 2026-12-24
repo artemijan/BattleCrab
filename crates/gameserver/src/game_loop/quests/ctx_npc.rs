@@ -1016,17 +1016,21 @@ impl<'w> QuestCtx<'w> {
 
     /// [`Self::start_quest_timer`] carrying another NPC (0 for Java's
     /// `null`). The key stays `(quest, name)` per player, so a script whose
-    /// Java timers differ only by NPC puts the NPC in the name.
+    /// Java timers differ only by NPC puts the NPC in the name. A timer bound
+    /// to an NPC is stopped when that NPC decays.
     pub fn start_quest_timer_on(&mut self, name: &str, delay_ms: u64, npc: i32) {
         if self.simulated {
             return;
         }
         let quest = self.script.name();
+        // A pending timer whose NPC has decayed was stopped with it, so its
+        // name is free again.
         if self
             .world
             .objects
             .get_component::<QuestTimerSeqs>(&self.player)
-            .is_some_and(|t| t.0.contains_key(&(quest, name.to_string())))
+            .and_then(|t| t.0.get(&(quest, name.to_string())).copied())
+            .is_some_and(|(_, bound)| bound == 0 || self.world.objects.contains_id(&bound))
         {
             return;
         }
@@ -1038,11 +1042,11 @@ impl<'w> QuestCtx<'w> {
                 .get_component_mut::<QuestTimerSeqs>(&self.player);
             match timers {
                 Some(t) => {
-                    t.0.insert((quest, name.to_string()), seq);
+                    t.0.insert((quest, name.to_string()), (seq, npc));
                 }
                 None => {
                     let mut map = QuestTimerSeqs::default();
-                    map.0.insert((quest, name.to_string()), seq);
+                    map.0.insert((quest, name.to_string()), (seq, npc));
                     self.world.objects.add_components(&self.player, map);
                 }
             }

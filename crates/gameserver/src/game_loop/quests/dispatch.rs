@@ -870,7 +870,13 @@ pub(crate) fn handle_creature_see_sweep(world: &mut World) {
             watchers.push((n.object_id, n.npc_id, r.0, *p));
         }
     });
+    let always_on = world.cfg.general.grids_always_on;
     for (npc_oid, npc_id, region, pos) in watchers {
+        // `updateSeenCreatures`: "Check if region and its neighbors are
+        // active." — a watcher with no player around sees nothing.
+        if !always_on && !crate::game_loop::npc::ai::region_active(world, npc_oid) {
+            continue;
+        }
         let range = {
             let aggro = world.data.npc_data.get(npc_id).map_or(0, |t| t.aggro_range);
             f64::from(if aggro > 0 {
@@ -1257,11 +1263,15 @@ pub(crate) fn handle_quest_timer(
         .objects
         .get_component::<QuestTimerSeqs>(&player)
         .and_then(|t| t.0.get(&(quest, name.to_string())).copied());
-    if live != Some(seq) {
+    if live.map(|(s, _)| s) != Some(seq) {
         return; // cancelled or superseded
     }
     if let Some(t) = world.objects.get_component_mut::<QuestTimerSeqs>(&player) {
         t.0.remove(&(quest, name.to_string()));
+    }
+    // `Npc.onDecay` → `stopQuestTimers`: the NPC it was bound to is gone.
+    if npc != 0 && !world.objects.contains_id(&npc) {
+        return;
     }
     let Some(client_id) = helpers::client_for_player(world, player) else {
         return;

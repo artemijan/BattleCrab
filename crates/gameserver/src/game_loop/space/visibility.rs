@@ -966,6 +966,7 @@ pub(crate) fn movement_tick(world: &mut World) {
     }
     for id in outcome.moved_npcs {
         update_npc_region(world, id);
+        crate::game_loop::space::zones::revalidate_npc_zone(world, id, false);
     }
     // `CreatureAI.onEvtArrived`: "if the Intention was AI_INTENTION_MOVE_TO,
     // set the Intention to AI_INTENTION_ACTIVE" — a mob that finishes its flee
@@ -979,6 +980,9 @@ pub(crate) fn movement_tick(world: &mut World) {
         // `CreatureAI.onActionArrived` opens with `revalidateZone(true)`: a
         // short walk across a zone border is not left to the 100-unit filter.
         crate::game_loop::space::zones::revalidate_zone(world, *id, true);
+        if crate::game_loop::combat::is_npc_oid(*id) {
+            crate::game_loop::space::zones::revalidate_npc_zone(world, *id, true);
+        }
         crate::game_loop::social::couple_action::on_arrived(world, *id);
         crate::game_loop::character::sit_stand::on_arrived(world, *id);
         // The keyboard walk ends with its walk (F269).

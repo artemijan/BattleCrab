@@ -113,9 +113,11 @@ pub struct Quests(pub HashMap<String, crate::model::quest::QuestState>);
 /// Live quest-timer generations, keyed by `(quest name, timer name)` — the
 /// cancellation side of `ScheduledTask::QuestTimer` (a fired task whose seq
 /// no longer matches is stale). Starting a timer bumps the seq; so does
-/// cancelling (Java's `QuestTimer.cancel`). Not persisted, like Java.
+/// cancelling (Java's `QuestTimer.cancel`). The value is `(seq, npc)`: a
+/// timer bound to an NPC (`npc != 0`) dies with it (`Npc.onDecay` →
+/// `stopQuestTimers`). Not persisted, like Java.
 #[derive(Component, Debug, Clone, Default)]
-pub struct QuestTimerSeqs(pub HashMap<(&'static str, String), u64>);
+pub struct QuestTimerSeqs(pub HashMap<(&'static str, String), (u64, i32)>);
 
 /// Java `Player._multiSociaAction` / `_multiSocialTarget`: the couple social
 /// this player asked `target` for, until the answer comes.

@@ -32,8 +32,8 @@
 //!
 //! The "has received damage" line to the summoner (the three-argument
 //! `reduceCurrentHp`) is `combat::damage_message::creature_received_damage`.
-//! The summoner's PvP flag is read live (`sync_pvp_flag`); the team is still
-//! copied once at spawn. Not modelled: the olympiad damage tally.
+//! The summoner's PvP flag is read live (`sync_pvp_flag`), and so is the
+//! team (`NpcView::of`). Not modelled: the olympiad damage tally.
 
 use crate::game_loop::helpers;
 use crate::model::Player;
@@ -64,7 +64,7 @@ pub(crate) fn summon(
     if owner.is_mounted() {
         return;
     }
-    let (clan_id, team) = (owner.clan_id, owner.team);
+    let clan_id = owner.clan_id;
     if world.data.npc_data.get(npc_id).is_none() {
         return;
     }
@@ -95,7 +95,6 @@ pub(crate) fn summon(
         if let Some(npc) = world.objects.get_component_mut::<super::Npc>(&oid) {
             npc.clone_object_id = caster;
             npc.crest_clan_id = clan_id;
-            npc.team = team;
             npc.pvp_flag = pvp_flag;
         }
         world.objects.add_components(

@@ -114,7 +114,7 @@ impl QuestScript for Q00500BrothersBoundInChains {
             return;
         }
         if summoned {
-            ctx.start_quest_timer(BUFF, 2500);
+            ctx.start_quest_timer_on(BUFF, 2500, 0);
         } else {
             ctx.cancel_quest_timer(BUFF);
             let player = ctx.player;
@@ -126,7 +126,7 @@ impl QuestScript for Q00500BrothersBoundInChains {
         if name == BUFF && ctx.agathion_id() == SIN_EATER {
             let player = ctx.player;
             ctx.apply_skill_effects(HOUR_OF_PENITENCE, 1, player, player);
-            ctx.start_quest_timer(BUFF, 270_000);
+            ctx.start_quest_timer_on(BUFF, 270_000, 0);
         }
     }
 

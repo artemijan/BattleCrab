@@ -273,6 +273,15 @@ impl ZoneFlags {
 }
 
 /// Java `Player._taskWater` — the drowning clock, present exactly while
+/// An NPC's side of `Creature.revalidateZone`, kept for the one zone whose
+/// enter/exit reaches an NPC: `WaterZone` resends its `NpcInfo` (the swim
+/// flag). `last_validate` is `_lastZoneValidateLocation`.
+#[derive(Component, Debug, Clone, Copy)]
+pub struct NpcZoneCheck {
+    pub last_validate: (i32, i32, i32),
+    pub in_water: bool,
+}
+
 /// `Player.isInWater()` is true. Java holds a `ScheduledFuture` whose initial
 /// delay is the breath gauge and whose period is 1 s; the port keeps the tick
 /// the next damage beat is due on and lets
