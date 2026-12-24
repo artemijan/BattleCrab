@@ -353,6 +353,7 @@ mod round20_small_area_scripts_tests;
 mod round20_talking_island_folk_tests;
 mod round21_admin_residences_clans_tests;
 mod round21_shiftclick_user_actions_tests;
+mod round21_voiced_commands_tests;
 mod round7_area_scripts_tests;
 mod rune_tests;
 mod sailren_tests;

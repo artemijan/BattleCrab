@@ -101,7 +101,6 @@ need an audit first. V items come first in each group.
 - [ ] **J** RecoverVitalityInPeaceZone onExit amount×100 bonus never fires in Java (removeActive drops the BuffInfo first); the port does not pay it either; decide whether to fix — round13-utility-effects §5.6
 - [ ] **M** Auto play: FOLLOW on the party leader (no player follow intention); servitor assist at the player's target — round14-automation-handlers-flood §Left
 - [ ] **M** Auto use: servitor/pet skills and the auto-action loop — round14-automation-handlers-flood §Left
-- [ ] **M** `.playskills`/`.playitems`/`.playpotion` pages: Java's filters and 7-row paging with icons — round14-automation-handlers-flood §Left
 - [ ] **M** EffectZone skill conditions, `unitTick`, `maxDynamicSkillCount`; SwampZone `eventId` triggers and summon slowdown — round14-zones-world §2.4–2.7
 
 ## NPC/AI
@@ -340,7 +339,6 @@ need an audit first. V items come first in each group.
 - [ ] **M** Party vitality: a raid minion is charged at the mob divisor, not the boss one — 2026-12-22 §Status (Party vitality)
 - [ ] **M** Siege kill/death counters are kept per siege, not on the clan as Java does — 2026-12-22 §Status (Siege counters)
 - [ ] **M** Class switch: `character_skills_save` rows for a non-active class from before the per-class store can bring back an old buff on the first switch (needs a one-off cleanup) — 2026-12-22 §Status (Class switch)
-- [ ] **M** Not compared: voiced handler internals (`.offline`, `.premium`, auto-play, banking texts) — 2026-12-22-round2 §Chat, Not covered
 - [ ] **M** Not compared: provisional clan halls and the 33360 manager branch (ClanHallManager-01b/11b, zone-based Npc.getClanHall()) — 2026-12-22-round2 §Clan halls, Not covered
 - [ ] **M** Not compared: ClanHallZone flag users, restart-to-clan-hall location, EXP restore arithmetic — 2026-12-22-round2 §Clan halls, Not covered
 - [ ] **M** Not compared: the ~80 other isInOlympiadMode()/inObserverMode() call sites (skill conditions, dispels, CallPc, trade/party/friend refusals, AutoPotion) — 2026-12-23-round3 §Olympiad, Not reached

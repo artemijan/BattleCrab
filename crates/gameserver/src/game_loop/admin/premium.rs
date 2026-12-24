@@ -332,7 +332,8 @@ pub(crate) fn format_datetime(millis: i64) -> String {
 ///
 /// The rates shown are Java's arithmetic verbatim: the premium multiplier is
 /// applied *on top of* the base rate (`RATE_XP * PREMIUM_RATE_XP`), so the page
-/// reports the effective rate rather than the multiplier.
+/// reports the effective rate rather than the multiplier. The markup is
+/// Java's, row by row (the two layouts differ in spacing and rule wording).
 pub(crate) fn show_premium_panel(world: &World, client_id: u32, object_id: i32) {
     let Some(player) = world
         .objects
@@ -343,65 +344,95 @@ pub(crate) fn show_premium_panel(world: &World, client_id: u32, object_id: i32) 
     let end_date = get_premium_expiration(world, &player.account);
     let r = &world.cfg.rates;
     let p = &world.cfg.premium;
-    // Java prints raw `double`s, so a 1.0 rate reads "x1.0" rather than "x1".
-    let row = |label: &str, value: f64| {
-        format!("<tr><td>{label}: <font color=\"LEVEL\"> x{value}<br1></font></td></tr>")
-    };
-    let premium_rows = format!(
-        "{}{}{}{}{}{}",
-        row("Rate XP", r.rate_xp * p.rate_xp),
-        row("Rate SP", r.rate_sp * p.rate_sp),
-        row(
+    // The rates are Java `float`s, printed by `Float.toString`: a whole value
+    // keeps its ".0" ("x2.0"), which `{:?}` on an `f32` matches.
+    let f = |v: f64| format!("{:?}", v as f32);
+    let fm = |a: f64, b: f64| format!("{:?}", (a as f32) * (b as f32));
+    let rates = [
+        ("Rate XP", r.rate_xp, p.rate_xp),
+        ("Rate SP", r.rate_sp, p.rate_sp),
+        (
             "Drop Chance",
-            r.death_drop_chance_multiplier * p.rate_drop_chance
+            r.death_drop_chance_multiplier,
+            p.rate_drop_chance,
         ),
-        row(
+        (
             "Drop Amount",
-            r.death_drop_amount_multiplier * p.rate_drop_amount
+            r.death_drop_amount_multiplier,
+            p.rate_drop_amount,
         ),
-        row(
+        (
             "Spoil Chance",
-            r.spoil_drop_chance_multiplier * p.rate_spoil_chance
+            r.spoil_drop_chance_multiplier,
+            p.rate_spoil_chance,
         ),
-        row(
+        (
             "Spoil Amount",
-            r.spoil_drop_amount_multiplier * p.rate_spoil_amount
+            r.spoil_drop_amount_multiplier,
+            p.rate_spoil_amount,
         ),
-    );
-    const RULES: &str = concat!(
-        "<tr><td> <font color=\"70FFCA\">1. Premium benefits CAN NOT BE TRANSFERED.<br1></font></td></tr>",
-        "<tr><td> <font color=\"70FFCA\">2. Premium does not effect party members.<br1></font></td></tr>",
-        "<tr><td> <font color=\"70FFCA\">3. Premium benefits effect ALL characters in same account.</font></td></tr>",
-    );
-    let html = if end_date == 0 {
-        format!(
-            "<html><body><title>Account Details</title><center><table>\
-             <tr><td><center>Account Status: <font color=\"LEVEL\">Normal<br></font></td></tr>\
-             {}{}{}{}{}{}\
-             <tr><td><center>Premium Info &amp; Rules<br></td></tr>\
-             {premium_rows}{RULES}</table></center></body></html>",
-            row("Rate XP", r.rate_xp),
-            row("Rate SP", r.rate_sp),
-            row("Drop Chance", r.death_drop_chance_multiplier),
-            row("Drop Amount", r.death_drop_amount_multiplier),
-            row("Spoil Chance", r.spoil_drop_chance_multiplier),
-            row("Spoil Amount", r.spoil_drop_amount_multiplier),
-        )
+    ];
+    let mut html = String::new();
+    if end_date == 0 {
+        html.push_str("<html><body><title>Account Details</title><center><table>");
+        html.push_str(
+            "<tr><td><center>Account Status: <font color=\"LEVEL\">Normal<br></font></td></tr>",
+        );
+        // Java's base rows: the first two end `<br1>`, the four drop/spoil
+        // rows carry a stray `<br>` after the row, the last `<br><br>`.
+        for (i, (label, base, _)) in rates.iter().enumerate() {
+            let tail = match i {
+                0 | 1 => "<br1></font></td></tr>",
+                5 => "<br><br></font></td></tr><br>",
+                _ => "<br1></font></td></tr><br>",
+            };
+            html.push_str(&format!(
+                "<tr><td>{label}: <font color=\"LEVEL\"> x{}{tail}",
+                f(*base)
+            ));
+        }
+        html.push_str("<tr><td><center>Premium Info & Rules<br></td></tr>");
+        for (label, base, mult) in &rates {
+            html.push_str(&format!(
+                "<tr><td>{label}: <font color=\"LEVEL\"> x{}<br1></font></td></tr>",
+                fm(*base, *mult)
+            ));
+        }
+        html.push_str(concat!(
+            "<tr><td> <font color=\"70FFCA\">1. Premium benefits CAN NOT BE TRANSFERED.<br1></font></td></tr>",
+            "<tr><td> <font color=\"70FFCA\">2. Premium does not effect party members.<br1></font></td></tr>",
+            "<tr><td> <font color=\"70FFCA\">3. Premium benefits effect ALL characters in same account.</font></td></tr>",
+        ));
     } else {
-        format!(
-            "<html><body><title>Premium Account Details</title><center><table>\
-             <tr><td><center>Account Status: <font color=\"LEVEL\">Premium<br></font></td></tr>\
-             {premium_rows}\
-             <tr><td>Expires: <font color=\"00A5FF\">{}</font></td></tr>\
-             <tr><td>Current Date: <font color=\"70FFCA\">{}<br><br></font></td></tr>\
-             <tr><td><center>Premium Info &amp; Rules<br></center></td></tr>\
-             {RULES}\
-             <tr><td><center>Thank you for supporting our server.</td></tr>\
-             </table></center></body></html>",
-            format_datetime(end_date),
-            format_datetime(commons::util::now_millis()),
-        )
-    };
+        html.push_str("<html><body><title>Premium Account Details</title><center><table>");
+        html.push_str(
+            "<tr><td><center>Account Status: <font color=\"LEVEL\">Premium<br></font></td></tr>",
+        );
+        for (i, (label, base, mult)) in rates.iter().enumerate() {
+            // Java's Rate SP row has two spaces before `<br1>`.
+            let gap = if i == 1 { "  " } else { " " };
+            html.push_str(&format!(
+                "<tr><td>{label}: <font color=\"LEVEL\">x{}{gap}<br1></font></td></tr>",
+                fm(*base, *mult)
+            ));
+        }
+        html.push_str(&format!(
+            "<tr><td>Expires: <font color=\"00A5FF\">{}</font></td></tr>",
+            format_datetime(end_date)
+        ));
+        html.push_str(&format!(
+            "<tr><td>Current Date: <font color=\"70FFCA\">{}<br><br></font></td></tr>",
+            format_datetime(commons::util::now_millis())
+        ));
+        html.push_str(concat!(
+            "<tr><td><center>Premium Info & Rules<br></center></td></tr>",
+            "<tr><td><font color=\"70FFCA\">1. Premium accounts CAN NOT BE TRANSFERED.<br1></font></td></tr>",
+            "<tr><td><font color=\"70FFCA\">2. Premium does not effect party members.<br1></font></td></tr>",
+            "<tr><td><font color=\"70FFCA\">3. Premium account effects ALL characters in same account.<br><br><br></font></td></tr>",
+            "<tr><td><center>Thank you for supporting our server.</td></tr>",
+        ));
+    }
+    html.push_str("</table></center></body></html>");
     send_to_client(
         world,
         client_id,

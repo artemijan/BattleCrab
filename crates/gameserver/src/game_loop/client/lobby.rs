@@ -1187,6 +1187,8 @@ pub(crate) fn handle_enter_world(world: &mut World, client_id: u32) {
     crate::game_loop::character::skill_transfer::on_enter_world(world, object_id);
     // The `loginmonth` and `loginweekend` daily missions, on the same event.
     crate::game_loop::clans::mission::on_login(world, object_id);
+    // `AutoPlay`'s `ON_PLAYER_LOGIN`: the saved panel, and `ResumeAutoPlay`.
+    crate::game_loop::automation::play::on_login(world, client_id, object_id);
     // `OnPlayerMenteeStatus` / `OnPlayerMentorStatus`, right after the login
     // event.
     crate::game_loop::social::mentoring::on_enter_world(world, object_id);

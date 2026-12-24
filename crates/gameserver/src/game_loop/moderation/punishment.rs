@@ -659,7 +659,7 @@ const CHAT_BAN_VISUAL_DELAY_MS: u64 = 5500;
 const NO_CHAT_VISUAL: i16 = 68;
 
 /// `startAbnormalVisualEffect(NO_CHAT)` / `stopAbnormalVisualEffect(NO_CHAT)`.
-fn set_no_chat_visual(world: &mut World, object_id: i32, on: bool) {
+pub(crate) fn set_no_chat_visual(world: &mut World, object_id: i32, on: bool) {
     use crate::model::components::player::AdminVisuals;
     let mut visuals = world
         .objects

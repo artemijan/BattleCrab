@@ -10,7 +10,6 @@ use crate::game_loop::helpers::instance_of;
 use crate::game_loop::helpers::is_alike_dead;
 use crate::game_loop::helpers::is_dead;
 use crate::game_loop::helpers::is_playable;
-use crate::game_loop::helpers::nth_arg;
 use crate::game_loop::helpers::send_to_client;
 use crate::game_loop::space::position::maybe_position;
 use crate::model::Player;
@@ -41,40 +40,64 @@ const LONG_RANGE: f64 = 1400.0;
 /// Java skips a creature this far (or more) above or below.
 const MAX_Z_DIFF: i32 = 800;
 
-/// `.play` / `.playskills` / `.playitems` / `.playpotion` — slice 1 answers the
-/// main panel and its toggles; the three sub-pages land with auto-use.
+/// `voiced/AutoPlay.onCommand` — `.play [toggle]` here; `.playskills`,
+/// `.playitems` and `.playpotion` are auto use's pages.
 pub(crate) fn handle_voiced(
     world: &mut World,
     client_id: u32,
     player_oid: i32,
     command: &str,
-    args: &[&str],
+    params: Option<&str>,
 ) {
     if !world.cfg.auto_play.enabled {
         return;
     }
-    // `AutoPlayPremium`: the whole panel is premium-only here.
+    // `AutoPlayPremium`: the whole command is premium-only, with Java's
+    // screen message, chat line and `ActionFailed`.
     if world.cfg.auto_play.premium_only
         && !crate::game_loop::admin::premium::has_premium_status(world, player_oid)
     {
+        const TEXT: &str = "This command is only available to premium players.";
+        send_to_client(
+            world,
+            client_id,
+            crate::network::server_packets::ex_show_screen_message(TEXT, 2, 5000),
+        );
+        crate::game_loop::helpers::send_message(world, client_id, TEXT);
+        send_to_client(
+            world,
+            client_id,
+            crate::network::server_packets::action_failed(),
+        );
         return;
     }
     if command != "play" {
-        // The three sub-panels are auto-use's.
-        super::use_items::handle_voiced(world, client_id, player_oid, command, args);
+        super::use_items::handle_voiced(world, client_id, player_oid, command, params);
         return;
     }
-    match args.first().copied() {
-        Some("start") => start(world, client_id, player_oid),
-        Some("stop") => stop(world, player_oid),
-        _ => apply_toggle(world, player_oid, args),
+    if let Some(params) = params {
+        // `params.toLowerCase().split(" ")`.
+        let lower = params.to_lowercase();
+        let parts: Vec<&str> = lower.split(' ').collect();
+        match parts[0] {
+            // `startAutoPlay` + `startAutoUseTask`: auto use runs while auto
+            // play does, so the one flag covers both.
+            "start" => start(world, client_id, player_oid),
+            "stop" => {
+                stop(world, player_oid);
+                // `stopAutoUseTask` resets the skill order whether or not the
+                // player was in the pool.
+                super::use_items::reset_skill_order(world, player_oid);
+            }
+            _ => apply_toggle(world, player_oid, &parts),
+        }
     }
     send_panel(world, client_id, player_oid);
 }
 
 /// One `.play <toggle>` press. Java's switch, verbatim.
-fn apply_toggle(world: &mut World, player_oid: i32, args: &[&str]) {
-    let Some(&verb) = args.first() else {
+fn apply_toggle(world: &mut World, player_oid: i32, parts: &[&str]) {
+    let Some(&verb) = parts.first() else {
         return;
     };
     let Some(mut s) = settings(world, player_oid) else {
@@ -90,8 +113,14 @@ fn apply_toggle(world: &mut World, player_oid: i32, args: &[&str]) {
         "mode2" => s.next_target_mode = 2,
         "mode3" => s.next_target_mode = 3,
         "percent" => {
-            if let Some(v) = nth_arg::<i32>(args, 1) {
-                s.potion_percent = v.clamp(0, 100);
+            // `StringUtil.isNumeric` (digits only), then `parseInt` clamped
+            // to 0..=100. J, fixed: a digit string past `int` throws in Java;
+            // here it is simply over 100.
+            match parts.get(1) {
+                Some(v) if !v.is_empty() && v.bytes().all(|b| b.is_ascii_digit()) => {
+                    s.potion_percent = v.parse::<i32>().map_or(100, |v| v.clamp(0, 100));
+                }
+                _ => return,
             }
         }
         _ => return,
@@ -148,7 +177,8 @@ pub(crate) fn stop(world: &mut World, player_oid: i32) {
     super::use_items::reset_skill_order(world, player_oid);
 }
 
-/// `data/html/mods/AutoPlay/Main.htm` with its checkbox / radio tokens filled.
+/// `data/html/mods/AutoPlay/Main.htm` with its checkbox / radio tokens and
+/// Java's button blocks filled.
 fn send_panel(world: &World, client_id: u32, player_oid: i32) {
     let Some(s) = settings(world, player_oid) else {
         return;
@@ -167,6 +197,7 @@ fn send_panel(world: &World, client_id: u32, player_oid: i32) {
             "L2UI_CH3.radiobutton1"
         }
     };
+    let cfg = &world.cfg.auto_play;
     let mut html = crate::data::htm_cache::read_htm_for(
         world,
         player_oid,
@@ -183,45 +214,19 @@ fn send_panel(world: &World, client_id: u32, player_oid: i32) {
         .replace("%mode1%", radio(s.next_target_mode == 1))
         .replace("%mode2%", radio(s.next_target_mode == 2))
         .replace("%mode3%", radio(s.next_target_mode == 3))
-        .replace("%percent%", &s.potion_percent.to_string());
-    // Each sub-panel button exists only when its own config flag is on, which
-    // is how Java hides a disabled half of the feature.
-    for (token, on, cmd, label) in [
-        (
-            "%skill_button%",
-            world.cfg.auto_play.skill,
-            "playskills",
-            "Select Skills",
-        ),
-        (
-            "%item_button%",
-            world.cfg.auto_play.item,
-            "playitems",
-            "Select Supply Items",
-        ),
-        (
+        // Each sub-page button exists only with its own config flag.
+        .replace("%skill_button%", if cfg.skill { SKILL_BUTTON } else { "" })
+        .replace("%item_button%", if cfg.item { ITEM_BUTTON } else { "" })
+        .replace(
             "%potion_button%",
-            world.cfg.auto_play.potion,
-            "playpotion",
-            "Select Healing Potion",
-        ),
-    ] {
-        let button = if on {
-            format!(
-                "<button action=\"bypass voice .{cmd}\" value=\"{label}\" \
-                 width=240 height=31>"
-            )
-        } else {
-            String::new()
-        };
-        html = html.replace(token, &button);
-    }
-    let status = if s.active {
-        "<button action=\"bypass voice .play stop\" value=\"Stop\" width=240 height=31>"
-    } else {
-        "<button action=\"bypass voice .play start\" value=\"Start\" width=240 height=31>"
-    };
-    html = html.replace("%status_button%", status);
+            if cfg.potion { POTION_BUTTON } else { "" },
+        )
+        // After the potion block, which carries its own `%percent%`.
+        .replace("%percent%", &s.potion_percent.to_string())
+        .replace(
+            "%status_button%",
+            if s.active { STOP_BUTTON } else { START_BUTTON },
+        );
     send_to_client(
         world,
         client_id,
@@ -229,7 +234,147 @@ fn send_panel(world: &World, client_id: u32, player_oid: i32) {
     );
 }
 
-/// `AutoPlayTaskManager.AutoPlay.run` — one pass over every active player.
+/// `AutoPlay.java`'s `%skill_button%` block.
+const SKILL_BUTTON: &str = "<br><table width=295><tr><td height=31><center><button action=\"bypass voice .playskills\" value=\"Select Skills\" width=240 height=31 back=\"L2UI_CT1.HtmlWnd_DF_Level_Down\" fore=\"L2UI_CT1.HtmlWnd_DF_Level\"></center></td></tr></table>";
+/// `%item_button%`.
+const ITEM_BUTTON: &str = "<br><table width=295><tr><td height=31><center><button action=\"bypass voice .playitems\" value=\"Select Supply Items\" width=240 height=31 back=\"L2UI_CT1.OlympiadWnd_DF_BuyEquip_Down\" fore=\"L2UI_CT1.OlympiadWnd_DF_BuyEquip\"></center></td></tr></table>";
+/// `%potion_button%`, with the HP-percent box and its Apply button.
+const POTION_BUTTON: &str = "<br><table width=295><tr><td height=31><center><button action=\"bypass voice .playpotion\" value=\"Select Healing Potion\" width=240 height=31 back=\"L2UI_CT1.OlympiadWnd_DF_Reward_Down\" fore=\"L2UI_CT1.OlympiadWnd_DF_Reward\"></center></td></tr><tr><td height=31><center><table width=150><tr><td width=120><font color=\"CDB67F\">HP Percent (%percent%)</font></td><td><edit var=\"percentbox\" width=30 height=15></td><td><button value=\"Apply\" action=\"bypass voice .play percent $percentbox\" width=45 height=21 back=\"L2UI_CT1.Button_DF_Down\" fore=\"L2UI_CT1.Button_DF\"></td></tr></table></center></td></tr></table>";
+/// `%status_button%` while playing.
+const STOP_BUTTON: &str = "<table width=295><tr><td height=31><center><table width=295><tr><td height=31><center><button action=\"bypass voice .play stop\" value=\"Stop\" width=240 height=31 back=\"L2UI_CT1.HtmlWnd_DF_Campaign_Down\" fore=\"L2UI_CT1.HtmlWnd_DF_Campaign\"></td></tr></table></center></td></tr></table>";
+/// `%status_button%` otherwise.
+const START_BUTTON: &str = "<table width=295><tr><td height=31><center><table width=295><tr><td height=31><center><button action=\"bypass voice .play start\" value=\"Start\" width=240 height=31 back=\"L2UI_CT1.HtmlWnd_DF_Campaign_Down\" fore=\"L2UI_CT1.HtmlWnd_DF_Campaign\"></td></tr></table></center></td></tr></table>";
+
+/// The `AUTO_USE_ACTIONS` id of the attack box (`AUTO_ATTACK_ACTION`).
+const AUTO_ATTACK_ACTION: i32 = 2;
+/// `PlayerVariables`' auto-play keys.
+const VAR_SETTINGS: &str = "AUTO_USE_SETTINGS";
+const VAR_ACTIONS: &str = "AUTO_USE_ACTIONS";
+const VAR_BUFFS: &str = "AUTO_USE_BUFFS";
+const VAR_SKILLS: &str = "AUTO_USE_SKILLS";
+const VAR_ITEMS: &str = "AUTO_USE_ITEMS";
+const VAR_POTION: &str = "AUTO_USE_POTION";
+
+/// `StatSet.getIntegerList`: a comma-separated list, empty when absent. J,
+/// fixed: Java throws on a malformed entry (and the whole login listener with
+/// it); here the entry is skipped.
+fn int_list(world: &World, player_oid: i32, key: &str) -> Vec<i32> {
+    crate::game_loop::helpers::player_var(world, player_oid, key)
+        .map(|v| v.split(',').filter_map(|e| e.parse().ok()).collect())
+        .unwrap_or_default()
+}
+
+/// `StatSet.setIntegerList`: an empty list removes the key.
+fn set_int_list(world: &mut World, player_oid: i32, key: &str, list: &[i32]) {
+    if list.is_empty() {
+        crate::game_loop::helpers::unset_player_var(world, player_oid, key);
+    } else {
+        let joined: Vec<String> = list.iter().map(i32::to_string).collect();
+        crate::game_loop::helpers::set_player_var(world, player_oid, key, joined.join(","));
+    }
+}
+
+/// `AutoPlay`'s `ON_PLAYER_LOGIN` listener: the login announcement, the four
+/// auto-use lists and the potion, then the seven settings; with
+/// `ResumeAutoPlay` a player who logged out playing starts again.
+///
+/// J, fixed: Java resumes only `AutoPlayTaskManager`, leaving
+/// `AutoUseTaskManager` off until the player stops and restarts; here auto
+/// use follows auto play as it does after `.play start`.
+pub(crate) fn on_login(world: &mut World, client_id: u32, player_oid: i32) {
+    if !world.cfg.auto_play.enabled {
+        return;
+    }
+    if !world.cfg.auto_play.login_message.is_empty() {
+        let packet = crate::network::server_packets::creature_say(
+            0,
+            crate::enums::ChatType::Announcement,
+            "AutoPlay",
+            &world.cfg.auto_play.login_message,
+            None,
+        );
+        send_to_client(world, client_id, packet);
+    }
+    let actions = int_list(world, player_oid, VAR_ACTIONS);
+    let mut u = super::use_items::settings(world, player_oid);
+    // Java's lists are sets (the skills a list): an id is added once.
+    for (list, key) in [
+        (&mut u.buffs, VAR_BUFFS),
+        (&mut u.skills, VAR_SKILLS),
+        (&mut u.supply_items, VAR_ITEMS),
+    ] {
+        for id in int_list(world, player_oid, key) {
+            if !list.contains(&id) {
+                list.push(id);
+            }
+        }
+    }
+    u.potion_item = crate::game_loop::helpers::player_var_int(world, player_oid, VAR_POTION, 0);
+    world.objects.add_components(&player_oid, u);
+
+    let Some(mut s) = settings(world, player_oid) else {
+        return;
+    };
+    if actions.contains(&AUTO_ATTACK_ACTION) {
+        s.auto_attack = true;
+    }
+    let list = int_list(world, player_oid, VAR_SETTINGS);
+    // J, fixed: Java reads seven entries and throws on a shorter list.
+    if list.len() < 7 {
+        store(world, player_oid, s);
+        return;
+    }
+    s.options = list[0];
+    s.potion_percent = list[5];
+    s.pickup = list[2] == 1;
+    s.next_target_mode = list[3];
+    s.short_range = list[4] == 1;
+    s.respectful_hunting = list[6] == 1;
+    let resume = world.cfg.auto_play.resume && list[1] == 1;
+    store(world, player_oid, s);
+    if resume {
+        start(world, client_id, player_oid);
+    }
+}
+
+/// `AutoPlay`'s `ON_PLAYER_LOGOUT` listener: the lists, the potion and the
+/// seven settings go into `PlayerVariables`, which the logout save writes.
+///
+/// J, fixed: Java writes back the potion *variable* it read at login, not the
+/// potion now chosen, so a potion picked during the session is never kept;
+/// here the current one is saved.
+pub(crate) fn on_logout(world: &mut World, player_oid: i32) {
+    if !world.cfg.auto_play.enabled {
+        return;
+    }
+    let s = settings(world, player_oid).unwrap_or_default();
+    let u = super::use_items::settings(world, player_oid);
+    let actions: Vec<i32> = if s.auto_attack {
+        vec![AUTO_ATTACK_ACTION]
+    } else {
+        Vec::new()
+    };
+    set_int_list(world, player_oid, VAR_ACTIONS, &actions);
+    set_int_list(world, player_oid, VAR_BUFFS, &u.buffs);
+    set_int_list(world, player_oid, VAR_SKILLS, &u.skills);
+    set_int_list(world, player_oid, VAR_ITEMS, &u.supply_items);
+    if u.potion_item < 1 {
+        crate::game_loop::helpers::unset_player_var(world, player_oid, VAR_POTION);
+    } else {
+        crate::game_loop::helpers::set_player_var_int(world, player_oid, VAR_POTION, u.potion_item);
+    }
+    let list = [
+        s.options,
+        i32::from(s.active),
+        i32::from(s.pickup),
+        s.next_target_mode,
+        i32::from(s.short_range),
+        s.potion_percent,
+        i32::from(s.respectful_hunting),
+    ];
+    set_int_list(world, player_oid, VAR_SETTINGS, &list);
+}
+
 /// `AutoPlayTaskManager.AutoPlay.run` — one pass over every active player.
 pub(crate) fn tick(world: &mut World) {
     let active: Vec<i32> = world
