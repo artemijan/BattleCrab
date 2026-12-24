@@ -456,6 +456,32 @@ fn run_for_player(world: &mut World, player_oid: i32) {
     }
 }
 
+/// Java's "logic adjustment for summons not attacking", ahead of the
+/// auto-attack check: every servitor (`getServitors()`, so not the pet) that
+/// is not moving, not disabled and neither attacking nor casting is set to
+/// attack a target the player may attack (`setIntention(ATTACK, creature)`).
+/// The caller has already checked the player sees the target.
+fn assist_with_servitors(world: &mut World, player_oid: i32, target: i32) {
+    if !target::is_auto_attackable(world, player_oid, target) {
+        return;
+    }
+    for summon in crate::game_loop::servitor::servitors_of(world, player_oid) {
+        let busy = is_moving(world, summon)
+            || is_alike_dead(world, summon)
+            || crate::game_loop::abnormal::is_blocked_from_actions(world, summon)
+            || world
+                .objects
+                .get_component::<crate::model::npc::NpcAi>(&summon)
+                .is_some_and(|ai| ai.intention == crate::model::npc::NpcIntention::Attack)
+            || world
+                .objects
+                .has_component::<crate::model::components::summons::SummonCastOrder>(&summon);
+        if !busy {
+            crate::game_loop::servitor::summon_attack(world, summon, target);
+        }
+    }
+}
+
 /// Java's Spoil (254) branch: a dead monster this player (or their looter
 /// party) spoiled is walked to and swept with Sweeper (42). Returns whether
 /// the pass was spent.
@@ -530,6 +556,7 @@ fn engage(world: &mut World, player_oid: i32, target: i32, s: &AutoPlaySettings)
         clear_target(world, player_oid);
         return;
     }
+    assist_with_servitors(world, player_oid, target);
     if !s.auto_attack {
         return;
     }

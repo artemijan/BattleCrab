@@ -288,6 +288,14 @@ pub struct Skill {
     /// Java `Skill.isNecessaryToggle()` — a toggle that recasting does not
     /// switch off; only a sibling in its toggle group replaces it.
     pub necessary_toggle: bool,
+    /// Java `attachToggleGroupId` (default -1): the toggle group whose live
+    /// member picks this skill's variant from `attach_skills`
+    /// (`Skill.getAttachedSkill`). Set on the 17 Feoh elemental attacks.
+    pub attach_toggle_group_id: i32,
+    /// Java `attachSkillList` as `(requiredSkillId, skillId)` pairs — the
+    /// stance a variant needs and the variant cast in its place. The holders'
+    /// own levels are 1 on every item of this dist.
+    pub attach_skills: Vec<(i32, i32)>,
     /// Java `SkillOperateType.isFlyType()` — set for the rush skills, whose
     /// cast moves the caster (`cast::fly`). `None` for everything else.
     pub fly: Option<target::SkillFly>,
@@ -549,6 +557,8 @@ impl Default for Skill {
             synergy: false,
             not_broadcastable: false,
             necessary_toggle: false,
+            attach_toggle_group_id: -1,
+            attach_skills: Vec::new(),
             fly: None,
             self_effects: Vec::new(),
             pve_effects: Vec::new(),

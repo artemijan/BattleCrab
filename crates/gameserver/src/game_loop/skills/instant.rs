@@ -25,9 +25,10 @@ use crate::network::server_packets::{SmParam, sm_ids};
 pub(super) struct CastCtx {
     pub caster_oid: i32,
     pub target_oid: i32,
-    /// Magic crit for this cast — Java rolls once per `instant()`; skills carry
-    /// a single instant effect, so one roll covers them all.
-    pub mcrit: bool,
+    /// Whether this application may magic-crit at all: true for a cast,
+    /// false for a damage-over-time tick ("a tick never crits"). The roll
+    /// itself is [`CastCtx::roll_mcrit`], taken where each handler takes it.
+    pub can_crit: bool,
     /// Soulshot charged (physical/thrown skills).
     pub ss: bool,
     /// Spiritshot / blessed spiritshot charged (magic skills).
@@ -39,6 +40,18 @@ pub(super) struct CastCtx {
     /// Which of `Heal.instant`'s three caster arms the effector answers to —
     /// `isPlayer() && isMageClass()`, `isSummon()` or `isNpc()`.
     pub heal_caster: formulas::heal::HealCaster,
+}
+
+impl CastCtx {
+    /// `Formulas.calcCrit(skill.getMagicCriticalRate(), effector, effected,
+    /// skill)` — rolled inside each damage/heal handler at the point Java
+    /// rolls it, so a skill with no such effect takes no roll. Only a magic
+    /// skill can crit; the roll is still spent for any other.
+    pub(super) fn roll_mcrit(&self, world: &mut World, skill: &Skill) -> bool {
+        self.can_crit
+            && effects::roll_magic_crit(world, self.caster_oid, self.target_oid, skill)
+            && skill.magic_type == 1
+    }
 }
 
 /// Java `Formulas.calcMagicDam` together with the multiplier tail every
@@ -68,9 +81,10 @@ fn magic_damage(
     power: f64,
     m_def: f64,
     is_drain: bool,
+    mcrit: bool,
 ) -> f64 {
     let m_atk = effects::caster_m_atk(world, ctx.caster_oid);
-    magic_damage_with(world, ctx, skill, m_atk, power, m_def, is_drain)
+    magic_damage_with(world, ctx, skill, m_atk, power, m_def, is_drain, mcrit)
 }
 
 /// `MagicalDamageOverTime.onActionTime`'s `calcMagicDam(effector, effected,
@@ -87,7 +101,7 @@ pub(crate) fn magical_dot_damage(
     let ctx = CastCtx {
         caster_oid,
         target_oid,
-        mcrit: false,
+        can_crit: false,
         ss: false,
         sps: false,
         bss: false,
@@ -96,11 +110,12 @@ pub(crate) fn magical_dot_damage(
         heal_caster: formulas::heal::HealCaster::Npc,
     };
     let m_def = effects::target_m_def(world, target_oid);
-    magic_damage(world, &ctx, skill, power, m_def, false)
+    magic_damage(world, &ctx, skill, power, m_def, false, false)
 }
 
 /// [`magic_damage`] with the caster's mAtk supplied — `MagicalSoulDamage`
 /// scales it by its souls before handing it to `calcMagicDam`.
+#[allow(clippy::too_many_arguments)]
 fn magic_damage_with(
     world: &mut World,
     ctx: &CastCtx,
@@ -109,11 +124,11 @@ fn magic_damage_with(
     power: f64,
     m_def: f64,
     is_drain: bool,
+    mcrit: bool,
 ) -> f64 {
     let CastCtx {
         caster_oid,
         target_oid,
-        mcrit,
         sps,
         bss,
         shots_bonus,
@@ -147,16 +162,16 @@ fn magic_damage_with(
 }
 
 /// The `apply_skill_damage` tail all four [`magic_damage`] callers share: a
-/// magic hit crediting the cast's single magic-crit roll and carrying the
+/// magic hit crediting the handler's magic-crit roll and carrying the
 /// skill's over-hit flag and id.
-fn apply_magic_hit(world: &mut World, ctx: &CastCtx, skill: &Skill, damage: f64) {
+fn apply_magic_hit(world: &mut World, ctx: &CastCtx, skill: &Skill, damage: f64, mcrit: bool) {
     effects::apply_skill_damage(
         world,
         ctx.caster_oid,
         ctx.target_oid,
         effects::SkillHit {
             damage,
-            crit: ctx.mcrit,
+            crit: mcrit,
             is_magic: true,
             over_hit: skill.over_hit,
             skill_id: skill.id,
@@ -193,7 +208,8 @@ pub(super) fn magical_attack(
     race_modifier: f64,
 ) {
     let m_def = effects::target_m_def(world, ctx.target_oid);
-    let mut damage = magic_damage(world, ctx, skill, power, m_def, false);
+    let mcrit = ctx.roll_mcrit(world, skill);
+    let mut damage = magic_damage(world, ctx, skill, power, m_def, false, mcrit);
     if has_debuff(world, ctx.target_oid) {
         damage *= debuff_modifier;
     }
@@ -202,7 +218,7 @@ pub(super) fn magical_attack(
     {
         damage *= race_modifier;
     }
-    apply_magic_hit(world, ctx, skill, damage);
+    apply_magic_hit(world, ctx, skill, damage, mcrit);
 }
 
 /// `MagicalDamageByAbnormalSlot.instant` past its abnormal gate: the bare
@@ -214,8 +230,9 @@ pub(super) fn magical_attack_by_abnormal_slot(
     power: f64,
 ) {
     let m_def = effects::target_m_def(world, ctx.target_oid);
-    let damage = magic_damage(world, ctx, skill, power, m_def, false);
-    apply_magic_hit(world, ctx, skill, damage);
+    let mcrit = ctx.roll_mcrit(world, skill);
+    let damage = magic_damage(world, ctx, skill, power, m_def, false, mcrit);
+    apply_magic_hit(world, ctx, skill, damage, mcrit);
 }
 
 /// `MagicalAbnormalDispelDamage.instant`: nothing unless the caster stands
@@ -243,7 +260,8 @@ pub(super) fn magical_abnormal_dispel_attack(
 /// `MagicalDamageByAbnormal.instant`: the bare `calcMagicDam`, then
 /// `× (buffCount · 0.3 + 1.3) / 4` over the target's good buffs — Java's
 /// `getBuffCount()` counts the `BUFF` buff type only (no trigger, dance,
-/// toggle, debuff or passive).
+/// toggle, debuff or passive), less `_hiddenBuffs`: every entry an herb or
+/// an irreplaceable buff has parked, whatever its type.
 pub(super) fn magical_attack_by_abnormal(
     world: &mut World,
     ctx: &CastCtx,
@@ -252,7 +270,8 @@ pub(super) fn magical_attack_by_abnormal(
 ) {
     use crate::model::skill::target::OperateType;
     let m_def = effects::target_m_def(world, ctx.target_oid);
-    let mut damage = magic_damage(world, ctx, skill, power, m_def, false);
+    let mcrit = ctx.roll_mcrit(world, skill);
+    let mut damage = magic_damage(world, ctx, skill, power, m_def, false, mcrit);
     let buff_count = world
         .objects
         .get_component::<Buffs>(&ctx.target_oid)
@@ -271,10 +290,11 @@ pub(super) fn magical_attack_by_abnormal(
                                 && !s.is_debuff
                         })
                 })
-                .count()
+                .count() as i64
+                - b.0.iter().filter(|e| !e.passive && !e.in_use).count() as i64
         });
     damage *= ((buff_count as f64 * 0.3) + 1.3) / 4.0;
-    apply_magic_hit(world, ctx, skill, damage);
+    apply_magic_hit(world, ctx, skill, damage, mcrit);
 }
 
 /// The souls `PhysicalSoulDamage`/`MagicalSoulDamage` spend:
@@ -311,8 +331,9 @@ pub(super) fn magical_soul_attack(world: &mut World, ctx: &CastCtx, skill: &Skil
     };
     let m_atk = effects::caster_m_atk(world, ctx.caster_oid) * (1.0 + souls as f64 * 0.022);
     let m_def = effects::target_m_def(world, ctx.target_oid);
-    let damage = magic_damage_with(world, ctx, skill, m_atk, power, m_def, false);
-    apply_magic_hit(world, ctx, skill, damage);
+    let mcrit = ctx.roll_mcrit(world, skill);
+    let damage = magic_damage_with(world, ctx, skill, m_atk, power, m_def, false, mcrit);
+    apply_magic_hit(world, ctx, skill, damage, mcrit);
 }
 
 /// `MagicalAttackRange.instant` — `magical_attack`'s core with Java's shield
@@ -335,6 +356,8 @@ pub(super) fn magical_attack_range(
     // every angle a front angle), with its message.
     let (target_shield_def, _, _, _) = crate::game_loop::combat::shield_stats(world, target_oid);
     let shield = crate::game_loop::combat::roll_shield_use(world, caster_oid, target_oid);
+    // Java rolls the crit after the shield, a perfect block included.
+    let mcrit = ctx.roll_mcrit(world, skill);
     let damage = if shield == formulas::physical::SHIELD_PERFECT {
         1.0
     } else {
@@ -342,9 +365,9 @@ pub(super) fn magical_attack_range(
         if shield == formulas::physical::SHIELD_SUCCEED {
             m_def += (target_shield_def * shield_def_percent) / 100.0;
         }
-        magic_damage(world, ctx, skill, power, m_def, false)
+        magic_damage(world, ctx, skill, power, m_def, false, mcrit)
     };
-    apply_magic_hit(world, ctx, skill, damage);
+    apply_magic_hit(world, ctx, skill, damage, mcrit);
 }
 
 pub(super) fn magical_attack_mp(
@@ -358,7 +381,6 @@ pub(super) fn magical_attack_mp(
     let CastCtx {
         caster_oid,
         target_oid,
-        mcrit,
         sps,
         bss,
         shots_bonus,
@@ -408,11 +430,9 @@ pub(super) fn magical_attack_mp(
     // All four skills are `<isMagic>1</isMagic>`, and `calcCrit`'s
     // magic branch **discards the rate it was passed** and reads
     // the caster's `MAGIC_CRITICAL_RATE` stat instead — so
-    // `<magicCriticalRate>` is dead input here, and the roll is
-    // exactly the per-cast `mcrit` already computed above (same
-    // stat, same roll).
-    // Only the effect's own `critical` flag gates it.
-    let drain_crit = critical && mcrit;
+    // `<magicCriticalRate>` is dead input here. Rolled after the shield, and
+    // only when the effect's own `critical` flag is set.
+    let drain_crit = critical && ctx.roll_mcrit(world, skill);
     let target_max_mp = world
         .objects
         .get_component::<Vitals>(&target_oid)
@@ -738,7 +758,11 @@ pub(super) fn lethal(
     }
     // None of the four outcome messages below take parameters
     // (`"Lethal Strike!"`, `"Half-Kill!"`, …).
-    let caster_client = helpers::client_for_player(world, caster_oid);
+    // `effector.sendPacket`: a summon forwards it to its owner.
+    let caster_client = helpers::client_for_player(world, caster_oid).or_else(|| {
+        crate::game_loop::servitor::owner_of(world, caster_oid)
+            .and_then(|owner| helpers::client_for_player(world, owner))
+    });
     let is_player_target = world
         .objects
         .get_component::<crate::model::Player>(&target_oid)
@@ -871,7 +895,8 @@ pub(super) fn hp_drain(
         ..
     } = *ctx;
     let m_def = effects::target_m_def(world, target_oid);
-    let damage = magic_damage(world, ctx, skill, power, m_def, true);
+    let mcrit = ctx.roll_mcrit(world, skill);
+    let damage = magic_damage(world, ctx, skill, power, m_def, true, mcrit);
 
     // `HpDrain.instant()`: the drained HP is what's actually removed
     // — CP absorbs first (player targets only; NPCs have no CP),
@@ -921,7 +946,7 @@ pub(super) fn hp_drain(
             crate::game_loop::party::notify_party_vitals(world, caster_oid);
         }
     }
-    apply_magic_hit(world, ctx, skill, damage);
+    apply_magic_hit(world, ctx, skill, damage, mcrit);
 }
 
 pub(super) fn open_door(
@@ -1084,8 +1109,9 @@ pub(super) fn death_link(world: &mut World, ctx: &CastCtx, skill: &Skill, power:
     }
     let scaled = power * (-((v.cur_hp * 2.0) / v.max_hp as f64) + 2.0);
     let m_def = effects::target_m_def(world, target_oid);
-    let damage = magic_damage(world, ctx, skill, scaled, m_def, false);
-    apply_magic_hit(world, ctx, skill, damage);
+    let mcrit = ctx.roll_mcrit(world, skill);
+    let damage = magic_damage(world, ctx, skill, scaled, m_def, false, mcrit);
+    apply_magic_hit(world, ctx, skill, damage, mcrit);
 }
 
 pub(super) fn cp_heal_percent(world: &mut World, ctx: &CastCtx, power: f64) {
@@ -1296,7 +1322,6 @@ fn scaled_heal(
     let CastCtx {
         caster_oid,
         target_oid,
-        mcrit,
         sps,
         bss,
         heal_caster,
@@ -1324,8 +1349,10 @@ fn scaled_heal(
     );
     amount *= helpers::stat_value(world, target_oid, Stat::HealEffect, 1.0);
     amount += helpers::stat_value(world, target_oid, Stat::HealEffectAdd, 0.0);
-    // "Heal critic, since CT2.3 Gracia Final." `mcrit` is already gated on
-    // `skill.isMagic()`; `forced_crit` is `HpCpHeal`'s second way in.
+    // "Heal critic, since CT2.3 Gracia Final." `skill.isMagic() &&
+    // calcCrit(…)`, rolled here and nowhere else in the heal; `forced_crit`
+    // is `HpCpHeal`'s second way in, tested after the roll.
+    let mcrit = skill.magic_type == 1 && ctx.roll_mcrit(world, skill);
     if mcrit || forced_crit {
         amount *= 3.0;
         helpers::send_sm_bare_to_player(world, caster_oid, sm_ids::M_CRITICAL);

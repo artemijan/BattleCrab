@@ -41,7 +41,7 @@ pub(crate) use progression::reward_skills;
 pub(crate) use progression::{
     add_exp_and_sp, add_level, cap_level, consume_kill_vitality, level_for_exp,
     maybe_skill_remove_on_delevel, new_skill_count, notify_new_skills, overhit_bonus,
-    race_skill_grants, remove_exp_and_sp, reward_skill_grants, set_level,
+    race_skill_grants, remove_exp_and_sp, reward_skill_grants, set_level, stop_replaced_toggles,
 };
 pub(crate) use restart::{
     TELEPORT_WATCHDOG_PERIOD, castle_restart, die_options, fort_restart, handle_appearing,

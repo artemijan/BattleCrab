@@ -30,6 +30,12 @@ pub(crate) fn check_skill_reuse(
     if timestamp.is_none() && !disable_locked(world, object_id, skill) {
         return true;
     }
+    // "Don't send packet for Raise/Focus Shield if Final Ultimate Defense is
+    // active." J, fixed: Java's condition reads `FUD == null && (10020 ||
+    // 10021)`, so it tells *only* the two shields, and only without FUD —
+    // every other skill on reuse answers with a bare `ActionFailed`. The
+    // port tells every skill but the two shields under FUD, as the comment
+    // means.
     let tells = !(matches!(skill.id, 10020 | 10021)
         && crate::game_loop::abnormal::has_buff(world, object_id, 10017));
     if !tells {
@@ -216,15 +222,19 @@ pub(crate) fn is_disabled_by_state(world: &World, object_id: i32, skill: &Skill)
 }
 
 /// `isAffected(CONDITIONAL_BLOCK_ACTIONS) && !isBlockedActionsAllowedSkill(skill)`.
+///
+/// On a raid `BlockActions.onStart` returns before `addBlockActionsAllowedSkill`,
+/// so the flag still counts but nothing is whitelisted: every skill is refused.
 fn refused_by_conditional_block(world: &World, object_id: i32, skill_id: i32) -> bool {
     use crate::model::skill::effects::SkillEffect;
+    let raid = crate::game_loop::npc::is_raid_npc(world, object_id);
     let mut conditional = false;
     for held in crate::game_loop::skills::effects::triggers::started_skills(world, object_id) {
         for effect in &held.effects {
             if let SkillEffect::BlockActions { allowed_skills } = effect
                 && !allowed_skills.is_empty()
             {
-                if allowed_skills.contains(&skill_id) {
+                if !raid && allowed_skills.contains(&skill_id) {
                     return false;
                 }
                 conditional = true;

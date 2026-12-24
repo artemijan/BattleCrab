@@ -174,7 +174,7 @@ pub(crate) fn general_conditions_pass(
 /// datapack artefact of Java evaluating party conditions with no party
 /// context, not a deliberate switch-off — reproducing it would make an
 /// advertised bonus flicker with the player's selection to match what is
-/// plainly a Java-side accident. So it passes here.
+/// plainly a Java-side accident. So it passes here (J, fixed).
 ///
 /// Cost: `passive_conditions` is empty on all but 84 skills of this dist, so
 /// for nearly every passive this is a test of an empty slice; the carriers
@@ -252,6 +252,11 @@ pub(crate) fn send_refusal(
 /// The generic message is suppressed when the caster aimed a **bad** skill at
 /// themselves — Java's `!((creature == object) && isBad())` guard, which exists
 /// so the AoE-on-self resolution of an offensive skill doesn't spam the caster.
+///
+/// J, fixed: `OpResurrection` (on a living target), `BuildCamp` and
+/// `PossessHolything` send `S1_CANNOT_BE_USED_DUE_TO_UNSUITABLE_TERMS`
+/// themselves and `checkCondition` sends it again, so Java shows the line
+/// twice. The port sends it once.
 pub(crate) fn send_refusal_lines(
     world: &World,
     client_id: u32,

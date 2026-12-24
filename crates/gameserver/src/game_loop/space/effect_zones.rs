@@ -111,6 +111,23 @@ pub(crate) fn effect_zone_tick(world: &mut World) {
                 // refresh a buff the player already has at this level or
                 // better. Without this the Hot Springs trio would re-cast every
                 // 6 s forever.
+                // `_bypassConditions || skill.checkCondition(character,
+                // character)`: no dist zone sets `bypassSkillConditions`, so
+                // the GENERAL and TARGET blocks always count — Aqua Elf
+                // Transformation (2994)'s `CanTransform`, Leaking Magic -
+                // Eradication (16734)'s `OpTargetPc`/`OpResurrection`.
+                if let Err(refusal) =
+                    crate::game_loop::skills::conditions::check_cast(world, oid, &skill, oid)
+                {
+                    if let Some(client_id) =
+                        crate::game_loop::helpers::client_for_player(world, oid)
+                    {
+                        crate::game_loop::skills::conditions::send_refusal_lines(
+                            world, client_id, oid, &skill, oid, &refusal,
+                        );
+                    }
+                    continue;
+                }
                 if already_affected_at_least(world, oid, skill_id, skill_level) {
                     continue;
                 }
@@ -269,12 +286,13 @@ pub(crate) fn damage_zone_tick(world: &mut World) {
     }
 }
 
-/// The `SwampZone` multiplier at a point — `SpeedFinalizer`'s
-/// `baseValue *= zone.getMoveBonus()` for a playable inside one. `1.0` when
-/// not in a swamp. Castle-trap swamps only bite during their siege.
-pub(crate) fn swamp_multiplier_at(world: &World, oid: i32) -> f64 {
+/// The `SwampZone` the creature is inside, as `(multiplier, eventId)` —
+/// `SpeedFinalizer`'s `baseValue *= zone.getMoveBonus()` for a playable inside
+/// one. `(1.0, 0)` when not in a swamp. Castle-trap swamps only bite during
+/// their siege.
+pub(crate) fn swamp_at(world: &World, oid: i32) -> (f64, i32) {
     let Some(pos) = maybe_position(world, oid) else {
-        return 1.0;
+        return (1.0, 0);
     };
     for idx in world.data.zone_data.zone_indices_at(pos.x, pos.y, pos.z) {
         let zone = &world.data.zone_data.zones[idx];
@@ -298,9 +316,9 @@ pub(crate) fn swamp_multiplier_at(world: &World, oid: i32) -> f64 {
                 continue;
             }
         }
-        return p.move_bonus;
+        return (p.move_bonus, p.event_id);
     }
-    1.0
+    (1.0, 0)
 }
 
 /// `castle.getSiege().isInProgress()`.

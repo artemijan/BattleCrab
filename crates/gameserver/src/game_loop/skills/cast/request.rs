@@ -159,6 +159,41 @@ pub(crate) fn karma_forbids_teleport(world: &World, object_id: i32) -> bool {
             .is_some_and(|p| p.reputation < 0)
 }
 
+/// Java `Skill.getAttachedSkill(creature)`, its stance half: the first buff
+/// whose skill is in `attach_toggle_group_id`'s group picks the
+/// `attach_skills` entry it requires, cast at `min(maxLevel, level)` and the
+/// clicked skill's sub-level. `None` when nothing is attached. The double-cast
+/// half is unreachable here — no skill on this dist carries a `DoubleCast`
+/// effect, so `DOUBLE_CAST` is never set.
+pub(crate) fn attached_skill(
+    world: &World,
+    object_id: i32,
+    skill: &crate::model::skill::Skill,
+) -> Option<crate::model::skill::Skill> {
+    if skill.attach_toggle_group_id <= 0 || skill.attach_skills.is_empty() {
+        return None;
+    }
+    let buffs = world
+        .objects
+        .get_component::<crate::model::components::skills::Buffs>(&object_id)?;
+    let toggle = buffs.0.iter().find(|b| {
+        world
+            .data
+            .skill_data
+            .get(b.skill_id, b.skill_level)
+            .is_some_and(|s| s.toggle_group_id == skill.attach_toggle_group_id)
+    })?;
+    let &(_, attached_id) = skill
+        .attach_skills
+        .iter()
+        .find(|&&(required, _)| required == toggle.skill_id)?;
+    let data = &world.data.skill_data;
+    let level = data.max_level(attached_id).min(skill.level);
+    data.get_enchanted(attached_id, level, skill.sub_level)
+        .or_else(|| data.get(attached_id, level))
+        .cloned()
+}
+
 /// Port of `Player.useMagic`'s guards + `SkillCaster.castSkill`/
 /// `checkUseConditions`, entered from the packet handler and from the
 /// queued-skill replay (`run_queued_action`).
@@ -235,6 +270,12 @@ pub(crate) fn use_magic_on(
         helpers::send_action_failed(world, client_id);
         return;
     }
+    // `Player.useMagic`: "Support for wizard skills with stances (Fire, Water,
+    // Wind, Earth)" — under a stance, an Elemental Spike/Crash/… casts as the
+    // stance's variant, and every check below is the variant's. The queue
+    // slot and the walk-to-cast intent keep the clicked id, so their replay
+    // resolves the variant again against the stance then up.
+    let skill = attached_skill(world, object_id, &skill).unwrap_or(skill);
 
     // No casting while stunned, asleep or paralyzed, or while a script has
     // locked skills outright (the TvT freeze) — but for a skill that may be
@@ -526,9 +567,12 @@ pub(crate) fn use_magic_on(
         crate::game_loop::skills::conditions::send_refusal(
             world, client_id, object_id, &skill, target_oid, &refusal,
         );
-        // "Upon failed conditions, next action is called." Left: the CAST
-        // next action, which in Java re-enters the cast intention past the
-        // condition that just failed.
+        // "Upon failed conditions, next action is called." J, fixed: Java's
+        // CAST next action sets the CAST intention, and the AI's cast path
+        // (`SkillCaster.castSkill`) never asks `checkCondition` again, so the
+        // 12 `nextAction CAST` skills go off past the condition that just
+        // refused them. The port leaves a refused cast refused; only the
+        // ATTACK next action follows.
         if skill.next_action == crate::model::skill::NextAction::Attack
             && target_oid != object_id
             && crate::game_loop::combat::target::is_auto_attackable(world, object_id, target_oid)

@@ -194,9 +194,13 @@ pub(crate) fn can_be_seen(world: &World, trap_oid: i32, viewer: i32) -> bool {
         {
             return false;
         }
-        // Olympiad: an opponent never sees it (each match has two sides).
+        // Olympiad: a competitor on the other side never sees it
+        // (`getOlympiadSide() != owner side`). One on the same side number —
+        // only ever in another stadium, 1v1 — falls through as Java does.
+        let side = |oid| world.olympiad.match_of(oid).and_then(|m| m.side_of(oid));
         if crate::game_loop::olympiad::matches::in_match(world, owner)
             && crate::game_loop::olympiad::matches::in_match(world, viewer)
+            && side(viewer) != side(owner)
         {
             return false;
         }

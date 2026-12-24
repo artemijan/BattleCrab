@@ -254,9 +254,8 @@ pub(crate) fn handle_dam_over_time_tick(
             // peace zone gains `amount`, capped at the maximum and set quietly
             // (`setVitalityPoints(v, true)`). Its `false` returns only stop a
             // toggle, and every carrier is a timed buff, so a tick outside town
-            // just does nothing. Its `onExit` bonus (`amount × 100`) never
-            // fires: `EffectList.removeActive` drops the buff before `onExit`
-            // looks it up with `getBuffInfoBySkillId`.
+            // just does nothing. Its `onExit` bonus (`amount × 100`) is paid
+            // on expiry by `handle_buff_finish`.
             SkillEffect::RecoverVitalityInPeaceZone { amount, ticks } if *ticks > 0 => {
                 interval = dot_interval_ticks(*ticks, ratio_ms);
                 if world.objects.has_component::<crate::model::Player>(&target_oid)
@@ -778,7 +777,50 @@ pub(crate) fn handle_buff_finish(
             .into_iter()
             .partition(|r| r.0 == skill_id);
 
+    // `RecoverVitalityInPeaceZone.onExit`'s `amount × 100` bonus. J, fixed:
+    // Java's `EffectList.removeActive` drops the `BuffInfo` before `onExit`
+    // looks it up with `getBuffInfoBySkillId`, so the bonus never fires. The
+    // carriers promise it ("When the buff expires, you also receive a fixed
+    // boost regardless of zone", Noelle's Gift 16423), so the port pays it to
+    // a player whose buff ran its course — not one dispelled or killed.
+    let expiry_vitality: f64 = if was_active && finish == FinishType::Normal {
+        world
+            .objects
+            .get_component::<crate::model::components::skills::Buffs>(&player_object_id)
+            .and_then(|b| b.0.iter().find(|b| b.skill_id == skill_id))
+            .and_then(|b| world.data.skill_data.get(skill_id, b.skill_level))
+            .map_or(0.0, |s| {
+                s.effects
+                    .iter()
+                    .filter_map(|e| match e {
+                        SkillEffect::RecoverVitalityInPeaceZone { amount, .. } => {
+                            Some(amount * 100.0)
+                        }
+                        _ => None,
+                    })
+                    .sum()
+            })
+    } else {
+        0.0
+    };
     handle_buff_expire_inner(world, player_object_id, skill_id);
+    if expiry_vitality != 0.0
+        && world
+            .objects
+            .has_component::<crate::model::Player>(&player_object_id)
+    {
+        let points = (f64::from(crate::game_loop::character::vitality::vitality_points(
+            world,
+            player_object_id,
+        )) + expiry_vitality)
+            .min(f64::from(crate::model::MAX_VITALITY_POINTS));
+        crate::game_loop::character::vitality::set_vitality_points(
+            world,
+            player_object_id,
+            points as i32,
+            true,
+        );
+    }
     if was_active {
         crate::game_loop::skills::limits::on_removed(world, player_object_id, skill_id);
         if let Some(&row) = finishing.first() {

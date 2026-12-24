@@ -322,6 +322,9 @@ pub struct SwampZoneParams {
     pub move_bonus: f64,
     pub enabled: bool,
     pub castle_id: i32,
+    /// `eventId`: the `OnEventTrigger` a player is sent on entering (on) and
+    /// leaving (off); 0 for none. Only the castle swamps set it.
+    pub event_id: i32,
 }
 
 /// Java `EffectZone`'s `<stat>` block. Defaults are the Java field
@@ -907,6 +910,7 @@ fn parse_file(
         dmg_hp: i32,
         dmg_mp: i32,
         move_bonus: f64,
+        event_id: i32,
         spawns: Vec<(i32, i32, i32)>,
         no_item_drop: bool,
         no_bookmark: bool,
@@ -954,6 +958,7 @@ fn parse_file(
                         move_bonus: p.move_bonus,
                         enabled: p.enabled,
                         castle_id: p.castle_id,
+                        event_id: p.event_id,
                     });
                     let condition =
                         (p.kind == ZoneKind::Condition).then_some(ConditionZoneParams {
@@ -1043,6 +1048,7 @@ fn parse_file(
                     dmg_hp: 200,
                     dmg_mp: 0,
                     move_bonus: 0.5,
+                    event_id: 0,
                     spawns: Vec::new(),
                     no_item_drop: false,
                     no_bookmark: false,
@@ -1115,6 +1121,9 @@ fn parse_file(
                 }
                 match name.as_str() {
                     "castleId" | "fortId" => p.castle_id = val.parse().unwrap_or(0),
+                    "eventId" if p.kind == ZoneKind::Swamp => {
+                        p.event_id = val.parse().unwrap_or(0);
+                    }
                     // `ResidenceTeleportZone` names its castle `residenceId`.
                     "residenceId" if p.kind == ZoneKind::ResidenceTeleport => {
                         p.castle_id = val.parse().unwrap_or(0);

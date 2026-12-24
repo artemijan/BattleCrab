@@ -169,11 +169,32 @@ pub(crate) fn revalidate_zone(world: &mut World, object_id: i32, force: bool) {
     // when it actually changed, recompute the speeds and rebroadcast UserInfo
     // (Java's `broadcastUserInfo()` on both edges). The mask bit answers the
     // common "not in any swamp" case without the per-zone walk.
-    let swamp = if new_mask & crate::data::zone_data::ZoneKind::Swamp.bit() != 0 {
-        super::effect_zones::swamp_multiplier_at(world, object_id)
+    let (swamp, swamp_event) = if new_mask & crate::data::zone_data::ZoneKind::Swamp.bit() != 0 {
+        super::effect_zones::swamp_at(world, object_id)
     } else {
-        1.0
+        (1.0, 0)
     };
+    // `SwampZone.onEnter`/`onExit`: a zone with an `eventId` turns its
+    // `OnEventTrigger` on for a player who walks in, off for one who leaves.
+    if swamp_event != flags.swamp_event {
+        if let Some(f) = world.objects.get_component_mut::<ZoneFlags>(&object_id) {
+            f.swamp_event = swamp_event;
+        }
+        if flags.swamp_event > 0 {
+            crate::game_loop::helpers::send_to_player(
+                world,
+                object_id,
+                crate::network::enter_world::event_trigger(flags.swamp_event, false),
+            );
+        }
+        if swamp_event > 0 {
+            crate::game_loop::helpers::send_to_player(
+                world,
+                object_id,
+                crate::network::enter_world::event_trigger(swamp_event, true),
+            );
+        }
+    }
     let swamp_changed = world
         .objects
         .get_component::<Speeds>(&object_id)

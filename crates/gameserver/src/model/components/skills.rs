@@ -44,6 +44,20 @@ impl TransformGrantedSkills {
         }
     }
 
+    /// Java `addSkill` while a transform skill shadows `id`: the learned map
+    /// takes the new level, the transform's stays on top. Here that is the
+    /// saved pre-transform level, which `restore` hands back on untransform.
+    /// Returns whether `id` was a granted one (the book itself is left alone).
+    pub fn learn_under(&mut self, id: i32, level: i32) -> bool {
+        match self.0.iter_mut().find(|(granted, _)| *granted == id) {
+            Some((_, previous)) => {
+                *previous = Some(level);
+                true
+            }
+            None => false,
+        }
+    }
+
     /// The level a save writes for a book entry: the pre-transform level of a
     /// granted id (`None`: no row), else `level` itself.
     pub fn stored_level(&self, id: i32, level: i32) -> Option<i32> {

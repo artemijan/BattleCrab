@@ -307,6 +307,15 @@ pub(crate) fn set_active_class(world: &mut World, player_oid: i32, class_index: 
         .map(|e| e.0.clone())
         .unwrap_or_default();
     let hero_skills: Vec<(i32, i32)> = world.data.skill_trees.hero_skills().to_vec();
+    // `getNobleSkillAutoGetTree`: the noble tree less the Exalted skills.
+    let noble_auto_get: Vec<(i32, i32)> = world
+        .data
+        .skill_trees
+        .noble_skills()
+        .iter()
+        .copied()
+        .filter(|(id, _)| !DUAL_CLASS_SKILLS.contains(id))
+        .collect();
     let outgoing: Vec<(i32, i32, i32)> = world
         .objects
         .get_component::<SkillBook>(&player_oid)
@@ -320,6 +329,10 @@ pub(crate) fn set_active_class(world: &mut World, player_oid: i32, class_index: 
                 // Nor the hero skills: Java's `regiveTemporarySkills` grants
                 // them again only while the character is still a hero.
                 .filter(|(id, _)| !hero_skills.iter().any(|(h, _)| h == *id))
+                // Nor the noble autoGet skills: `regiveTemporarySkills` →
+                // `setNobleLevel` grants them again on every class while
+                // the character is nobless.
+                .filter(|(id, _)| !noble_auto_get.iter().any(|(n, _)| n == *id))
                 .map(|(id, lvl)| (*id, *lvl, outgoing_enchants.get(id).copied().unwrap_or(0)))
                 .collect()
         })
@@ -338,6 +351,12 @@ pub(crate) fn set_active_class(world: &mut World, player_oid: i32, class_index: 
         .objects
         .get_component::<Player>(&player_oid)
         .is_some_and(|p| p.is_hero && p.base_class_id == p.class_id);
+    // `regiveTemporarySkills` → `setNobleLevel(_nobleLevel)` while nobless:
+    // every class, a never-played slot included.
+    let noble = world
+        .objects
+        .get_component::<Player>(&player_oid)
+        .is_some_and(|p| p.is_noble);
     if let Some(book) = world.objects.get_component_mut::<SkillBook>(&player_oid) {
         book.0.clear();
         // A slot played before restores exactly what it knew — including
@@ -347,6 +366,11 @@ pub(crate) fn set_active_class(world: &mut World, player_oid: i32, class_index: 
         }
         if hero_on_base {
             for &(id, lvl) in &hero_skills {
+                book.0.insert(id, lvl);
+            }
+        }
+        if noble {
+            for &(id, lvl) in &noble_auto_get {
                 book.0.insert(id, lvl);
             }
         }
@@ -618,12 +642,12 @@ fn swap_class_bank(
 /// lays on, and the lock against the next one.
 const IDENTITY_CRISIS: i32 = 1570;
 
-/// `ClassChange.instant`: the class panel's switch to slot `index`.
+/// `ClassChange.instant`'s scheduled body: the class panel's switch to slot
+/// `index`, run 500 ms after the cast lands (`ScheduledTask::ClassChange`).
 ///
-/// Java runs it 500 ms later on another thread, only to keep the character
-/// save out of the packet thread; the port runs it at once. Its
-/// `isSubclassLocked` term is the lock this module does not model (see the
-/// header).
+/// Its `isSubclassLocked` term never holds here: Java takes that lock only for
+/// the length of `setActiveClass` / `addSubClass` / `modifySubClass`, which run
+/// to completion inside one tick on the port.
 pub(crate) fn class_change_skill(world: &mut World, player_oid: i32, index: i32) {
     let Some(transformed) = world
         .objects

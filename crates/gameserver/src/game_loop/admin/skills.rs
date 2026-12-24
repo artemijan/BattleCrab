@@ -247,6 +247,7 @@ fn give_available_skills(
         .filter(|(id, _)| !replaced.contains(id))
         .collect();
     let count = super::death::new_skill_count(&granted, &known);
+    super::death::stop_replaced_toggles(world, target, &granted);
     if let Some(book) = world.objects.get_component_mut::<SkillBook>(&target) {
         for &(id, lvl) in &granted {
             book.0.insert(id, lvl);

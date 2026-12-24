@@ -420,6 +420,15 @@ pub(crate) fn build_skill(
             // Java `set.getBoolean("isNecessaryToggle", false)`.
             necessary_toggle: value_at(values, "isNecessaryToggle", level)
                 .is_some_and(|v| v.eq_ignore_ascii_case("true")),
+            attach_toggle_group_id: get_i("attachToggleGroupId", -1),
+            attach_skills: value_at(values, "attachSkillList", level)
+                .unwrap_or("")
+                .split(';')
+                .filter_map(|pair| {
+                    let (required, skill) = pair.split_once(',')?;
+                    Some((required.trim().parse().ok()?, skill.trim().parse().ok()?))
+                })
+                .collect(),
             fly,
             self_effects,
             pve_effects,

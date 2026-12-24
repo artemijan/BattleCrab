@@ -228,6 +228,7 @@ fn a_swamp_slows_the_player_down() {
             move_bonus: 0.2,
             enabled: true,
             castle_id: 0,
+            event_id: 0,
         },
     );
 
@@ -264,6 +265,7 @@ fn leaving_the_swamp_restores_full_speed() {
             move_bonus: 0.2,
             enabled: true,
             castle_id: 0,
+            event_id: 0,
         },
     );
     {
@@ -301,6 +303,7 @@ fn a_castle_swamp_is_inert_outside_a_siege() {
             move_bonus: 0.2,
             enabled: true,
             castle_id: CASTLE,
+            event_id: 0,
         },
     );
     {
