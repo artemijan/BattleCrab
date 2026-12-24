@@ -6,13 +6,21 @@ use crate::game_loop::items::ground_items::lock_npc_drop;
 use crate::game_loop::npc::ai;
 use crate::game_loop::npc::npc_id_of;
 use crate::game_loop::npc::say::npc_say;
-use crate::game_loop::quests::{QuestCtx, QuestScript};
+use crate::game_loop::quests::{QuestCtx, QuestScript, timers};
 use crate::game_loop::skills::skill_by_id;
 use crate::game_loop::space::position::maybe_position;
 use crate::game_loop::space::position::region_cell_of;
-use crate::model::components::player::AdminFlags;
 use crate::model::components::space::Position;
 use crate::model::components::stats::Vitals;
+use crate::world::World;
+
+const NAME: &str = "FourSepulchers";
+const ANNOUNCE: &str = "ANNOUNCE";
+const NPC_SHOUT: i32 = 23;
+/// `MANAGER_MESSAGES`: "You may now enter the Sepulcher." and "If you place
+/// your hand on the stone statue in front of each sepulcher, you will be
+/// able to enter."
+const MANAGER_MESSAGES: [i32; 2] = [1_000_500, 1_000_501];
 
 const ROOM_3_VICTIM: i32 = 18150;
 const ROOM_3_CHEST_REWARDER: i32 = 18158;
@@ -35,11 +43,13 @@ fn charm_skill(npc_id: i32) -> Option<i32> {
     })
 }
 
-/// `CHARM_MSG` (Java carries two mismatched ids and flags them; ported as shipped).
+/// `CHARM_MSG`: the P. Atk., the defence and twice the poison device (Java
+/// flags the fourth with a TODO; ported as shipped).
 fn charm_msg(npc_id: i32) -> i32 {
     match npc_id {
-        18196 | 18197 => 1010480, // P. Atk reduction device destroyed
-        _ => 1010479,             // poison device destroyed
+        18196 => 1010480, // P. Atk reduction device destroyed
+        18197 => 1010481, // defence reduction device destroyed
+        _ => 1010479,     // poison device destroyed
     }
 }
 
@@ -93,14 +103,37 @@ const KILL_NPCS: [i32; 10] = [
     ROOM_6_REWARD_CHEST,
 ];
 
-const SPAWN_NPCS: [i32; 6] = [
+const SPAWN_NPCS: [i32; 11] = [
     ROOM_3_VICTIM,
     18196,
     18197,
     18198,
     18199,
     ROOM_5_STATUE_GUARD,
+    ROOM_6_REWARD_CHEST,
+    25346,
+    25342,
+    25339,
+    25349,
 ];
+
+/// Real milliseconds to the next `hh:55:00`, never this very minute
+/// (`ENTRY_TIME`; `calendar.get(MINUTE) >= ENTRY_TIME` goes an hour on).
+fn until_announce(now_ms: i64) -> u64 {
+    let into_hour = now_ms.rem_euclid(3_600_000);
+    let mut at = fs::ENTRY_MINUTE * 60_000;
+    if into_hour / 60_000 >= fs::ENTRY_MINUTE {
+        at += 3_600_000;
+    }
+    (at - into_hour) as u64
+}
+
+/// The constructor's `startQuestTimer("ANNOUNCE", …)`: at five to every hour
+/// the four managers call people in.
+pub(crate) fn start(world: &mut World) {
+    let wait = until_announce(commons::util::now_millis());
+    timers::add(world, NAME, ANNOUNCE, wait, 0, 0, false);
+}
 
 pub struct FourSepulchers;
 
@@ -109,7 +142,7 @@ impl QuestScript for FourSepulchers {
         -1
     }
     fn name(&self) -> &'static str {
-        "FourSepulchers"
+        NAME
     }
     fn html_dir(&self) -> &'static str {
         "ai/areas/ImperialTomb/FourSepulchers"
@@ -161,19 +194,20 @@ impl QuestScript for FourSepulchers {
     }
 
     fn on_event(&self, ctx: &mut QuestCtx, event: &str) -> Option<String> {
+        // The bypasses are Java's `ENTER` and `OPEN_GATE` (R19: the port
+        // listened for `Enter` and `OpenGate`, which no page sends).
         match event {
-            "Enter" => {
-                if !crate::game_loop::activities::four_sepulchers::quest_started_or_completed(
-                    ctx.world,
-                    ctx.player,
-                    "Q00620_FourGoblets",
-                ) {
+            "ENTER" => {
+                // J, fixed: Java answers a quest that is not under way with
+                // the event name itself, as a chat line.
+                if !quest_started(ctx) {
                     return Some(ctx.no_quest_html());
                 }
                 let npc_id = ctx.npc_id;
                 let npc = ctx.npc;
                 let player = ctx.player;
-                match fs::try_enter(ctx.world, npc, player) {
+                let now = commons::util::now_millis();
+                match fs::try_enter(ctx.world, npc, player, now) {
                     // Java asks for "-FULL.htm" but the datapack ships ".html" —
                     // the working file wins over the typo.
                     fs::EnterOutcome::Full => Some(format!("{npc_id}-FULL.html")),
@@ -186,19 +220,15 @@ impl QuestScript for FourSepulchers {
                         Some(with_member(ctx, &format!("{npc_id}-SE.html"), &name))
                     }
                     fs::EnterOutcome::NotTime => Some(format!("{npc_id}-NE.html")),
+                    fs::EnterOutcome::Overweight => None,
                     fs::EnterOutcome::Ok => Some(format!("{npc_id}-OK.html")),
                 }
             }
-            "OpenGate" => {
-                if !crate::game_loop::activities::four_sepulchers::quest_started_or_completed(
-                    ctx.world,
-                    ctx.player,
-                    "Q00620_FourGoblets",
-                ) {
+            "OPEN_GATE" => {
+                // `qs.isStarted() && npc.isScriptValue(0)`, else the no-quest
+                // page.
+                if !quest_started(ctx) || ctx.npc_script_value() != 0 {
                     return Some(ctx.no_quest_html());
-                }
-                if ctx.npc_script_value() != 0 {
-                    return None;
                 }
                 if ctx.item_object_id(fs::CHAPEL_KEY).is_some() {
                     ctx.set_npc_script_value(1);
@@ -250,26 +280,48 @@ impl QuestScript for FourSepulchers {
         }
     }
 
+    fn on_timer_event(&self, ctx: &mut QuestCtx, event: &str) {
+        if event != ANNOUNCE {
+            return;
+        }
+        for manager in [
+            fs::CONQUEROR_MANAGER,
+            fs::EMPEROR_MANAGER,
+            fs::GREAT_SAGES_MANAGER,
+            fs::JUDGE_MANAGER,
+        ] {
+            // `World.getNpc(managerId)`: the first of them.
+            let Some(&oid) = ctx.world.npcs_with_id(manager).first() else {
+                tracing::warn!("Four Sepulcher Manager with ID {manager} is missing!");
+                continue;
+            };
+            for line in MANAGER_MESSAGES {
+                ctx.npc_say_typed(oid, NPC_SHOUT, line);
+            }
+        }
+        let wait = until_announce(commons::util::now_millis());
+        ctx.add_timer(ANNOUNCE, wait, 0, 0);
+    }
+
     fn on_spawn(&self, ctx: &mut QuestCtx) {
         let npc = ctx.npc;
+        ctx.npc_set_random_walking(npc, false);
         match ctx.npc_id {
             ROOM_3_VICTIM => {
+                // `disableCoreAI(true)`, `setRunning()`.
+                ctx.npc_disable_core_ai(npc);
+                ctx.npc_set_running(npc);
                 ctx.world.scheduler.schedule(
                     ctx.world.tick + 10,
                     crate::scheduler::ScheduledTask::FsVictimFlee { npc_oid: npc },
                 );
             }
             ROOM_5_STATUE_GUARD => {
-                // Petrified for the first five minutes: untouchable and, for
-                // the look of it, wearing Petrification.
-                ctx.world.objects.add_components(
-                    &npc,
-                    AdminFlags {
-                        invul: true,
-                        untargetable: true,
-                        ..Default::default()
-                    },
-                );
+                // Petrified (Fake Petrification blocks its actions) for the
+                // first five minutes, and stays where it comes to life. Java
+                // has the untargetable and invulnerable lines commented out:
+                // it can be struck while it stands still.
+                ctx.npc_stay_put(npc);
                 if let Some(skill) = skill_by_id(ctx.world, PETRIFY, 1) {
                     crate::game_loop::npc::cast::start_cast(ctx.world, npc, npc, &skill);
                 }
@@ -343,9 +395,8 @@ fn drop_adena_reward(ctx: &mut QuestCtx) {
     lock_npc_drop(ctx.world, ground_oid, npc, player);
 }
 
-/// `VICTIM_FLEE` — the room-3 victim scrambles around its room crying for
-/// help every three seconds. (Java wanders around the spawn point; the port
-/// wanders around the current spot — the room walls bound both.)
+/// `VICTIM_FLEE` — the room-3 victim scrambles about its spawn point crying
+/// for help every three seconds; it runs only while within 600 of it.
 pub(crate) fn handle_victim_flee(world: &mut crate::world::World, npc_oid: i32) {
     let alive = world
         .objects
@@ -357,9 +408,20 @@ pub(crate) fn handle_victim_flee(world: &mut crate::world::World, npc_oid: i32) 
     let Some(pos) = maybe_position(world, npc_oid) else {
         return;
     };
+    let Some(home) = world
+        .objects
+        .get_component::<crate::model::npc::Npc>(&npc_oid)
+        .map(|n| n.spawn_loc)
+    else {
+        return;
+    };
+    // `getRandom(-400, 400)` about the spawn, at the victim's own height.
     let dx = world.roll(801) - 400;
     let dy = world.roll(801) - 400;
-    ai::move_npc_to(world, npc_oid, pos.x + dx, pos.y + dy, pos.z);
+    let away = f64::from(pos.x - home.0).hypot(f64::from(pos.y - home.1));
+    if away < 600.0 {
+        ai::move_npc_to(world, npc_oid, home.0 + dx, home.1 + dy, pos.z);
+    }
     let msg = VICTIM_MSG[world.roll(3) as usize];
     if let Some(npc_id) = npc_id_of(world, npc_oid) {
         let pkt = crate::network::server_packets::npc_say(npc_oid, npc_id, msg);
@@ -373,12 +435,19 @@ pub(crate) fn handle_victim_flee(world: &mut crate::world::World, npc_oid: i32) 
     );
 }
 
-/// `REMOVE_PETRIFY` — five minutes up: the statue comes alive.
+/// `REMOVE_PETRIFY` — five minutes up: the statue comes alive
+/// (`stopSkillEffects(PETRIFY)`; the petrification would last six).
 pub(crate) fn handle_remove_petrify(world: &mut crate::world::World, npc_oid: i32) {
-    if let Some(flags) = world.objects.get_component_mut::<AdminFlags>(&npc_oid) {
-        flags.invul = false;
-        flags.untargetable = false;
-    }
+    crate::game_loop::skills::effects::handle_buff_expire(world, npc_oid, PETRIFY);
+}
+
+/// `qs.isStarted()` for Four Goblets.
+fn quest_started(ctx: &QuestCtx) -> bool {
+    ctx.world
+        .objects
+        .get_component::<crate::model::components::social::Quests>(&ctx.player)
+        .and_then(|q| q.0.get("Q00620_FourGoblets"))
+        .is_some_and(|qs| qs.state == crate::model::quest::state::STARTED)
 }
 
 /// Load a script html and fill Java's `%member%` placeholder.

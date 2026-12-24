@@ -282,6 +282,20 @@ pub(crate) fn do_revive_with(
     crate::game_loop::character::player_info::broadcast_user_info(world, player_oid);
 }
 
+/// `Player.doRevive(double revivePower)` with no skill behind it: the config
+/// respawn shares of `doRevive()` and `revivePower`% of the lost XP back.
+pub(crate) fn do_revive_power(world: &mut World, player_oid: i32, restore_percent: f64) {
+    do_revive(world, player_oid);
+    let restored = world
+        .objects
+        .get_component_mut::<Player>(&player_oid)
+        .and_then(|p| take_lost_exp(p, restore_percent));
+    if let Some(restored) = restored {
+        crate::game_loop::combat::death::progression::add_exp(world, player_oid, restored);
+    }
+    crate::game_loop::character::player_info::broadcast_user_info(world, player_oid);
+}
+
 /// `restoreExp`'s amount: `percent` of what the death cost, consuming the
 /// record. `None` when nothing was lost.
 pub(crate) fn take_lost_exp(p: &mut Player, percent: f64) -> Option<i64> {

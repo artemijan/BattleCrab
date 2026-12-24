@@ -443,7 +443,9 @@ fn respawn(world: &mut World, i: usize, player: i32, left: i32) {
         }
     }
     arena::strip(world, player);
-    arena::raise(world, player);
+    // `respawnEffects`: `doRevive(100.)`, the config respawn shares (65 % HP
+    // on the stock config) and all the XP back; not a full heal.
+    death::do_revive_power(world, player, 100.0);
     to_waiting_room(world, i, player);
 }
 

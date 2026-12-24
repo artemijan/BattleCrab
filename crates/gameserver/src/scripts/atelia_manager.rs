@@ -251,6 +251,9 @@ impl QuestScript for AteliaManager {
                 ctx.npc_do_cast(ctx.npc, ctx.player, (POISONOUS_ATELIA, level));
             }
         } else if chance <= 90 {
+            // J, fixed: Java shouts at `chance > 90` (nine blows in ten) and
+            // `ATELIA_MSG[getRandom(1)]`, the first line only; one in eleven,
+            // any of the four.
             let line = LINES[ctx.roll(4) as usize];
             ctx.npc_say(line);
         }

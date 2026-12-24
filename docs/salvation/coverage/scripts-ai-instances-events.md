@@ -56,10 +56,10 @@ Paths relative to `dist/game/data/scripts/`; port paths relative to `crates/game
 | `ai/areas/Aden/Penny/Penny.java` | 84 | audited, round 18 (parity-audit-2026-12-24-round18-missing-scripts.md) | scripts/area_npcs.rs | one of three greeting voices + 34413.html; medal buttons empty as in Java; test `herphah_tarti_and_penny_show_their_pages` |  |
 | `ai/areas/Aden/Ruine/Ruine.java` | 103 | ported, not audited | scripts/ruine.rs |  |  |
 | `ai/areas/Aden/Tarti/Tarti.java` | 63 | audited, round 18 (parity-audit-2026-12-24-round18-missing-scripts.md) | scripts/area_npcs.rs | one of three greeting voices + 34360.html; shares the name "Tarti" with `BalthusTarti` (neither has events); test `herphah_tarti_and_penny_show_their_pages` |  |
-| `ai/areas/AncientCityArcan/AncientArcanCity.java` | 168 | ported, not audited | scripts/arcan_city.rs |  |  |
+| `ai/areas/AncientCityArcan/AncientArcanCity.java` | 168 | audited, round 19 (parity-audit-2026-12-24-round19-late-areas.md) | scripts/arcan_city.rs | §5: screen message effect flag F |  |
 | `ai/areas/AncientCityArcan/Lykus/Lykus.java` | 99 | ported, not audited | scripts/area_npcs.rs |  | F255 |
 | `ai/areas/AncientCityArcan/Mumu/Mumu.java` | 71 | ported, not audited | scripts/area_npcs.rs |  | F255 |
-| `ai/areas/AteliaFortress/AteliaManager/AteliaManager.java` | 737 | ported, not audited | scripts/atelia_manager.rs |  | F257 |
+| `ai/areas/AteliaFortress/AteliaManager/AteliaManager.java` | 737 | audited, round 19 (parity-audit-2026-12-24-round19-late-areas.md) | scripts/atelia_manager.rs | §4: matching (F257 fixes kept, J noted); Left: alert squads go after 30 min, 18 spies, third-floor range | F257 |
 | `ai/areas/AteliaFortress/TeleportDevice/TeleportDevice.java` | 96 | ported, not audited | scripts/area_npcs.rs |  | F255 |
 | `ai/areas/BeastFarm/BabyPets.java` | 123 | ported, not audited | scripts/baby_pets.rs |  | F257 |
 | `ai/areas/BeastFarm/BeastFarm.java` | 484 | partial | scripts/beast_farm.rs | R5-QA (q20): the taming jewel only | F23 |
@@ -88,10 +88,10 @@ Paths relative to `dist/game/data/scripts/`; port paths relative to `crates/game
 | `ai/areas/FaeronVillage/RemembranceTower/RemembranceTower.java` | 71 | ported, not audited | scripts/remembrance_tower.rs |  |  |
 | `ai/areas/FairySettlement/LargeCocoon/LargeCocoon.java` | 353 | ported, not audited | scripts/large_cocoon.rs |  |  |
 | `ai/areas/FairySettlement/Wisp.java` | 95 | ported, not audited | scripts/area_monsters.rs |  | F255 |
-| `ai/areas/FantasyIsle/HandysBlockCheckerEvent.java` | 109 | ported, not audited | scripts/handys_block_checker.rs |  |  |
-| `ai/areas/FantasyIsle/KrateisCube.java` | 83 | ported, not audited | scripts/krateis_cube.rs, game_loop/events/krateis_cube.rs |  | F263 |
-| `ai/areas/FantasyIsle/Parade.java` | 301 | ported, not audited | scripts/fantasy_isle.rs |  | F257 |
-| `ai/areas/FantasyIsle/TalentShow.java` | 524 | ported, not audited | scripts/fantasy_isle.rs |  | F257 |
+| `ai/areas/FantasyIsle/HandysBlockCheckerEvent.java` | 109 | audited, round 19 (parity-audit-2026-12-24-round19-late-areas.md) | scripts/handys_block_checker.rs | §6.1: matching; Left: disabled event answers nothing |  |
+| `ai/areas/FantasyIsle/KrateisCube.java` | 83 | audited, round 19 (parity-audit-2026-12-24-round19-late-areas.md) | scripts/krateis_cube.rs, game_loop/events/krateis_cube.rs | §6.2: matching; respawn by the config shares F (backlog r17 §3.3) | F263 |
+| `ai/areas/FantasyIsle/Parade.java` | 301 | audited, round 19 (parity-audit-2026-12-24-round19-late-areas.md) | scripts/fantasy_isle.rs | §6.3: matching | F257 |
+| `ai/areas/FantasyIsle/TalentShow.java` | 524 | audited, round 19 (parity-audit-2026-12-24-round19-late-areas.md) | scripts/fantasy_isle.rs | §6.4: matching | F257 |
 | `ai/areas/ForestOfTheDead/EilhalderVonHellmann.java` | 94 | ported, not audited | game_loop/npc/area.rs |  |  |
 | `ai/areas/ForgeOfTheGods/ForgeOfTheGods.java` | 208 | ported, not audited | scripts/forge_of_the_gods.rs |  |  |
 | `ai/areas/ForgeOfTheGods/Rooney.java` | 144 | ported, not audited | scripts/forge_of_the_gods.rs |  | F67 |
@@ -116,16 +116,16 @@ Paths relative to `dist/game/data/scripts/`; port paths relative to `crates/game
 | `ai/areas/GuillotineFortress/GuillotineFortress.java` | 113 | ported, not audited | scripts/guillotine_fortress.rs |  | F222 |
 | `ai/areas/GuillotineFortress/Spirit.java` | 139 | ported, not audited | scripts/guillotine_fortress.rs |  | F197 |
 | `ai/areas/Heine/WrapGate.java` | 77 | ported, not audited | scripts/area_npcs.rs |  | F255 |
-| `ai/areas/HellboundIsland/BelethsMagicCircle/EnchantedMegaliths.java` | 341 | ported, not audited | scripts/enchanted_megaliths.rs |  | F257 |
+| `ai/areas/HellboundIsland/BelethsMagicCircle/EnchantedMegaliths.java` | 341 | audited, round 19 (parity-audit-2026-12-24-round19-late-areas.md) | scripts/enchanted_megaliths.rs | §7.1: matching | F257 |
 | `ai/areas/HellboundIsland/LeonaBlackbird/LeonaBlackbird.java` | 74 | ported, not audited | scripts/area_npcs.rs |  | F255 |
 | `ai/areas/HellboundIsland/Masa/Masa.java` | 96 | ported, not audited | scripts/area_monsters.rs |  | F255 |
 | `ai/areas/HellboundIsland/Theorn/Theorn.java` | 245 | ported, not audited | scripts/area_npcs.rs |  | F255 F257 |
 | `ai/areas/HotSprings/HotSprings.java` | 110 | ported, not audited | scripts/hot_springs.rs |  |  |
 | `ai/areas/HuntersVillage/Merlot/Merlot.java` | 108 | ported, not audited | scripts/merlot.rs | parity-checked: "ported 2026-12-22" (page-button census), not compared |  |
-| `ai/areas/ImperialTomb/BloodySuccubus.java` | 285 | ported, not audited | scripts/succubi.rs |  | F257 |
-| `ai/areas/ImperialTomb/FourSepulchers/FourSepulchers.java` | 813 | ported, not audited | scripts/four_sepulchers.rs, game_loop/activities/four_sepulchers.rs |  |  |
-| `ai/areas/ImperialTomb/Zenya/Zenya.java` | 84 | ported, not audited | scripts/zenya.rs | parity-checked: "ported 2026-12-22" (page-button census), not compared |  |
-| `ai/areas/IsleOfPrayer/DarkWaterDragon.java` | 246 | ported, not audited | scripts/dark_water_dragon.rs |  | F257 |
+| `ai/areas/ImperialTomb/BloodySuccubus.java` | 285 | audited, round 19 (parity-audit-2026-12-24-round19-late-areas.md) | scripts/succubi.rs | §7.3: matching | F257 |
+| `ai/areas/ImperialTomb/FourSepulchers/FourSepulchers.java` | 813 | audited, round 19 (parity-audit-2026-12-24-round19-late-areas.md) | scripts/four_sepulchers.rs, game_loop/activities/four_sepulchers.rs | §1: ENTER/OPEN_GATE bypasses, entry at :55, chest on the hour, 50-min oust to town, announcements, gatekeeper reset, goblets, wave-2 roll, statue/victim F |  |
+| `ai/areas/ImperialTomb/Zenya/Zenya.java` | 84 | audited, round 19 (parity-audit-2026-12-24-round19-late-areas.md) | scripts/zenya.rs | parity-checked: "ported 2026-12-22" (page-button census), not compared; §7.4: matching |  |
+| `ai/areas/IsleOfPrayer/DarkWaterDragon.java` | 246 | audited, round 19 (parity-audit-2026-12-24-round19-late-areas.md) | scripts/dark_water_dragon.rs | §7.2: matching | F257 |
 | `ai/areas/IsleOfPrayer/EvasGiftBox.java` | 65 | ported, not audited | scripts/area_monsters.rs |  | F255 |
 | `ai/areas/IsleOfPrayer/IsleOfPrayer.java` | 79 | ported, not audited | scripts/area_monsters.rs |  | F255 |
 | `ai/areas/IsleOfPrayer/Rignos/Rignos.java` | 115 | ported, not audited | scripts/area_npcs.rs |  | F255 |
@@ -157,12 +157,12 @@ Paths relative to `dist/game/data/scripts/`; port paths relative to `crates/game
 | `ai/areas/RuinsOfAgony/RoAGuard.java` | 61 | ported, not audited | scripts/talking_island_folk.rs |  | F254 |
 | `ai/areas/RuinsOfDespair/RoDGuard.java` | 61 | ported, not audited | scripts/talking_island_folk.rs |  | F254 |
 | `ai/areas/Rune/AltarOfSacrifice/AltarOfSacrifice.java` | 126 | audited | scripts/area_scenes.rs | R19-outposts (`parity-audit-2026-12-24-round19-outposts-wild-areas.md`) §6 | F256 |
-| `ai/areas/Rune/RuneCastle/Venom/Venom.java` | 439 | ported, not audited | scripts/venom.rs | R3 lists Venom under "Not reached" | F257 |
-| `ai/areas/SeedOfAnnihilation/Klemis/Klemis.java` | 74 | ported, not audited | scripts/area_npcs.rs |  | F255 |
-| `ai/areas/SeedOfAnnihilation/Maguen.java` | 399 | ported, not audited | scripts/seed_of_annihilation.rs |  | F246 F257 |
-| `ai/areas/SeedOfAnnihilation/Nemo/Nemo.java` | 133 | ported, not audited | scripts/seed_of_annihilation.rs |  | F257 |
-| `ai/areas/SeedOfAnnihilation/SeedOfAnnihilation.java` | 387 | ported, not audited | scripts/seed_of_annihilation.rs |  | F257 |
-| `ai/areas/SeedOfAnnihilation/Seyo/Seyo.java` | 187 | ported, not audited | scripts/area_npcs.rs |  | F255 |
+| `ai/areas/Rune/RuneCastle/Venom/Venom.java` | 439 | audited, round 19 (parity-audit-2026-12-24-round19-late-areas.md) | scripts/venom.rs | R3 lists Venom under "Not reached"; §2: teleports locked outside siege, wounded return, marked mass-teleport company F; Left: Massymore kept (J) | F257 |
+| `ai/areas/SeedOfAnnihilation/Klemis/Klemis.java` | 74 | audited, round 19 (parity-audit-2026-12-24-round19-late-areas.md) | scripts/area_npcs.rs | §3.3: matching | F255 |
+| `ai/areas/SeedOfAnnihilation/Maguen.java` | 399 | audited, round 19 (parity-audit-2026-12-24-round19-late-areas.md) | scripts/seed_of_annihilation.rs | §3: summon-spawn look F; Left: ways teleport players only | F246 F257 |
+| `ai/areas/SeedOfAnnihilation/Nemo/Nemo.java` | 133 | audited, round 19 (parity-audit-2026-12-24-round19-late-areas.md) | scripts/seed_of_annihilation.rs | §3: summon-spawn look F | F257 |
+| `ai/areas/SeedOfAnnihilation/SeedOfAnnihilation.java` | 387 | audited, round 19 (parity-audit-2026-12-24-round19-late-areas.md) | scripts/seed_of_annihilation.rs | §3.3: matching; Left: ways teleport players only, Q454 soldier by follow | F257 |
+| `ai/areas/SeedOfAnnihilation/Seyo/Seyo.java` | 187 | audited, round 19 (parity-audit-2026-12-24-round19-late-areas.md) | scripts/area_npcs.rs | §3.2: line parameters F | F255 |
 | `ai/areas/SeedOfHellfire/Zofan.java` | 81 | audited, round 18 (parity-audit-2026-12-24-round18-missing-scripts.md) | scripts/zofan.rs | spawn-param minions outside instances; test `a_zofan_brings_the_family_its_spawn_line_names` |  |
 | `ai/areas/SelMahumTrainingGrounds/SelMahumDrill.java` | 318 | audited | scripts/sel_mahum.rs | R19-outposts (`parity-audit-2026-12-24-round19-outposts-wild-areas.md`) §2 | F256 F271 |
 | `ai/areas/SelMahumTrainingGrounds/SelMahumSquad.java` | 413 | audited | scripts/sel_mahum.rs | R19-outposts (`parity-audit-2026-12-24-round19-outposts-wild-areas.md`) §2; Left: campfire-end scope, soup-failure TODO | F256 F271 |

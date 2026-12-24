@@ -939,9 +939,9 @@ fn sprigant_casts_its_trap() {
 // ---------------------------------------------------------------------------
 
 /// The hall coordinates the test zone must cover (sepulcher 1).
-const FS_HALL: (i32, i32) = (182000, -85500);
+pub(super) const FS_HALL: (i32, i32) = (182000, -85500);
 
-fn fs_world() -> (World, db::CmdRx, UnboundedReceiver<LoginLinkCommand>) {
+pub(super) fn fs_world() -> (World, db::CmdRx, UnboundedReceiver<LoginLinkCommand>) {
     let (mut world, db, l) = combat_test_world();
     // Sepulcher 1's script zone, generously covering the whole hall strip.
     world.data.zone_data.insert(crate::data::zone_data::Zone {
@@ -999,7 +999,7 @@ fn fs_world() -> (World, db::CmdRx, UnboundedReceiver<LoginLinkCommand>) {
     (world, db, l)
 }
 
-fn fs_party(world: &mut World, oids: [i32; 4]) -> Vec<UnboundedReceiver<bytes::Bytes>> {
+pub(super) fn fs_party(world: &mut World, oids: [i32; 4]) -> Vec<UnboundedReceiver<bytes::Bytes>> {
     let mut rxs = Vec::new();
     for (i, oid) in oids.into_iter().enumerate() {
         rxs.push(ingame_player(
@@ -1034,8 +1034,8 @@ fn fs_party(world: &mut World, oids: [i32; 4]) -> Vec<UnboundedReceiver<bytes::B
 }
 
 /// The admission ritual: a 4-player party with passes and the quest gets
-/// teleported into the hall, passes collected, used passes issued; the
-/// 3-minute chest and 60-minute bell are armed.
+/// teleported into the hall at five to the hour, passes collected, used
+/// passes issued; the chest on the hour and the 50-minute bell are armed.
 #[test]
 fn four_sepulchers_admission_and_first_wave() {
     use crate::game_loop::activities::four_sepulchers as fs;
@@ -1052,7 +1052,9 @@ fn four_sepulchers_admission_and_first_wave() {
     );
     let _rxs = fs_party(&mut world, [5001, 5002, 5003, 5004]);
 
-    match fs::try_enter(&mut world, NPC_OID + 800, 5001) {
+    // 12:55 on some day: the entry minute.
+    let five_to = 470_000 * 3_600_000 + 55 * 60_000;
+    match fs::try_enter(&mut world, NPC_OID + 800, 5001, five_to) {
         fs::EnterOutcome::Ok => {}
         _ => panic!("the ritual should admit them"),
     }
@@ -1071,13 +1073,13 @@ fn four_sepulchers_admission_and_first_wave() {
         );
     }
     // Re-entry is barred while the window runs.
-    match fs::try_enter(&mut world, NPC_OID + 800, 5001) {
+    match fs::try_enter(&mut world, NPC_OID + 800, 5001, five_to) {
         fs::EnterOutcome::Full | fs::EnterOutcome::NotTime => {}
         _ => panic!("second entry must be refused"),
     }
 
-    // The 3-minute chest appears...
-    advance_ticks(&mut world, 3 * 60 * 10 + 5);
+    // The chest appears on the hour...
+    advance_ticks(&mut world, 5 * 60 * 10 + 5);
     assert_eq!(npc_count(&mut world, fs::MYSTERIOUS_CHEST), 1, "chest up");
 
     // ...the party opens it: wave 1 has no rows in this fixture, so advance
@@ -1093,7 +1095,9 @@ fn four_sepulchers_admission_and_first_wave() {
         .get_component_mut::<Vitals>(&mob)
         .unwrap()
         .dead = true;
-    advance_ticks(&mut world, 60);
+    // One in two the key chest comes (`getRandomBoolean()`); pin it.
+    world.force_rolls([1]);
+    fs::handle_wave_check(&mut world, 1);
     assert_eq!(
         npc_count(&mut world, fs::KEY_CHEST),
         1,
@@ -1158,49 +1162,6 @@ fn four_sepulchers_real_spawn_table_loads() {
             );
         }
     }
-}
-
-// ---------------------------------------------------------------------------
-// Four Sepulchers — the persisted re-entry gate
-// ---------------------------------------------------------------------------
-
-/// The 60-minute re-entry gate survives a restart.
-///
-/// Java keys each hall's stamp by **manager NPC id** (`"FourSepulchers" +
-/// npcId`), not by hall index — that mapping is part of the storage format, so
-/// it is asserted rather than assumed.
-#[test]
-fn the_sepulcher_entry_stamps_round_trip_through_global_variables() {
-    use crate::game_loop::activities::four_sepulchers as fs;
-    use crate::game_loop::upkeep::global_vars;
-
-    let (mut world, _db, _l) = quest_test_world();
-    let stamp = 1_700_000_000_000i64;
-    for (sepulcher, manager) in [
-        (1, fs::CONQUEROR_MANAGER),
-        (2, fs::EMPEROR_MANAGER),
-        (3, fs::GREAT_SAGES_MANAGER),
-        (4, fs::JUDGE_MANAGER),
-    ] {
-        global_vars::set(
-            &mut world,
-            &global_vars::four_sepulchers_key(manager),
-            stamp + sepulcher as i64,
-        );
-    }
-
-    // Fresh boot: the in-memory clock starts at zero, then rehydrates.
-    assert_eq!(
-        world.four_sepulchers.last_entry_ms, [0; 4],
-        "baseline: nothing loaded yet"
-    );
-    fs::restore_entry_times(&mut world);
-
-    assert_eq!(
-        world.four_sepulchers.last_entry_ms,
-        [stamp + 1, stamp + 2, stamp + 3, stamp + 4],
-        "each hall recovers its own stamp, in hall order"
-    );
 }
 
 #[test]

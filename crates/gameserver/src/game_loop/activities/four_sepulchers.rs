@@ -1,13 +1,14 @@
 //! Four Sepulchers (`ai/areas/ImperialTomb/FourSepulchers`) — the Imperial
 //! Tomb party dungeon: a leader with a 4+ party, Entrance Passes and the
-//! Four Goblets quest enters one of four sepulchers for a 60-minute time
-//! attack; waves spawn behind mysterious chests, key chests open the next
-//! chapel gate, and the hall boss pays each member a sepulcher goblet.
+//! Four Goblets quest enters one of four sepulchers in the last five minutes
+//! of an hour; the first mysterious chest comes on the hour, waves spawn
+//! behind mysterious chests, key chests open the next chapel gate, the hall
+//! boss pays each member a sepulcher goblet, and fifty minutes after the
+//! entry everyone still inside is sent to town.
 //!
-//! World state is [`FsState`] on [`World`], with each hall's last entry time
-//! persisted to `global_variables` exactly as Java keys it
-//! (`"FourSepulchers" + managerNpcId`) and rehydrated at boot, so the
-//! 60-minute re-entry gate survives a restart.
+//! World state is [`FsState`] on [`World`]. R19: the port had an older
+//! chronicle's sepulchers (a 60-minute run at any time, gated by a stored
+//! entry stamp, the chest three minutes in); Salvation's runs by the clock.
 
 use crate::game_loop::character::inventory;
 use crate::game_loop::helpers::player_name_or_empty;
@@ -35,11 +36,12 @@ pub(crate) const ANTIQUE_BROOCH: i32 = 7262;
 const GOBLET_BASE: i32 = 7255;
 
 pub(crate) const PARTY_MEMBER_COUNT: usize = 4;
-/// `ENTRY_DELAY` (3 min) until the first mysterious chest appears.
-const ENTRY_DELAY_TICKS: u64 = 3 * 60 * 10;
-/// `TIME_ATTACK` (60 min): the run length and the re-entry cooldown.
-const TIME_ATTACK_MINUTES: i64 = 60;
-const TIME_ATTACK_TICKS: u64 = (TIME_ATTACK_MINUTES as u64) * 60 * 10;
+/// `ENTRY_TIME`: the minute of the hour from which the halls let people in.
+pub(crate) const ENTRY_MINUTE: i64 = 55;
+/// `EVENT_TIME` (50 min): from the entry until everyone is sent out.
+const EVENT_MS: u64 = 50 * 60_000;
+/// The chapel gatekeepers, five to a hall.
+const GATEKEEPERS: std::ops::RangeInclusive<i32> = 31925..=31944;
 
 /// The four halls' script zones (`royal_rush_script_*`).
 const ZONES: [i32; 4] = [200221, 200222, 200224, 200223]; // conqueror, emperor, sages, judge
@@ -114,9 +116,6 @@ const CHEST_SPAWNS: [(i32, i32, i32, i32, i32, i32); 20] = [
 /// Per-run state for the four halls (index = sepulcher - 1).
 #[derive(Debug, Default)]
 pub struct FsState {
-    /// Last entry unix-millis per hall — the 60-minute re-entry gate
-    /// (Java `GlobalVariablesManager "FourSepulchers<npcId>"`).
-    pub last_entry_ms: [i64; 4],
     /// The current wave (Java `STORED_PROGRESS`), 1-based.
     pub progress: [i32; 4],
     /// The tracked wave spawns (`STORED_MONSTER_SPAWNS`) for the
@@ -127,22 +126,6 @@ pub struct FsState {
 impl FsState {
     fn idx(sepulcher: i32) -> usize {
         (sepulcher.clamp(1, 4) - 1) as usize
-    }
-}
-
-/// Reload the per-hall entry stamps from `global_variables` at boot.
-///
-/// Without this the 60-minute re-entry gate reset on every restart. Java has no
-/// explicit restore step because its check reads the variable directly; this
-/// port keeps the stamps in [`FsState`] for the rest of the run, so they are
-/// hydrated once here.
-pub(crate) fn restore_entry_times(world: &mut World) {
-    for sepulcher in 1..=4 {
-        let key = crate::game_loop::upkeep::global_vars::four_sepulchers_key(sepulcher_manager(
-            sepulcher,
-        ));
-        let stamp = crate::game_loop::upkeep::global_vars::get_i64(world, &key, 0);
-        world.four_sepulchers.last_entry_ms[FsState::idx(sepulcher)] = stamp;
     }
 }
 
@@ -194,21 +177,35 @@ pub(crate) enum EnterOutcome {
     NoQuest(String),
     /// A member has no Entrance Pass (name attached).
     NoPass(String),
-    /// The hall's 60-minute window is still running.
+    /// Not in the last five minutes of the hour.
     NotTime,
+    /// A member carries too much; told by a system message, no page.
+    Overweight,
     /// In — the run started.
     Ok,
 }
 
-/// `tryEnter` — the whole admission ritual.
-pub(crate) fn try_enter(world: &mut World, manager_oid: i32, player: i32) -> EnterOutcome {
+/// `checkIfInRange(range, a, b, true)`: with the height.
+fn within_3d(a: &Position, b: &Position, range: f64) -> bool {
+    let (dx, dy, dz) = (
+        f64::from(a.x - b.x),
+        f64::from(a.y - b.y),
+        f64::from(a.z - b.z),
+    );
+    dx * dx + dy * dy + dz * dz <= range * range
+}
+
+/// `tryEnter` — the whole admission ritual, in Java's order.
+pub(crate) fn try_enter(
+    world: &mut World,
+    manager_oid: i32,
+    player: i32,
+    now_ms: i64,
+) -> EnterOutcome {
     let manager_id = npc_id_of(world, manager_oid).unwrap_or(0);
     let Some(zone_id) = manager_zone(manager_id) else {
         return EnterOutcome::Full;
     };
-    if any_player_inside(world, zone_id) {
-        return EnterOutcome::Full;
-    }
     let party = world
         .objects
         .get_component::<crate::model::components::social::PartyRef>(&player)
@@ -217,13 +214,21 @@ pub(crate) fn try_enter(world: &mut World, manager_oid: i32, player: i32) -> Ent
     let Some(party) = party else {
         return EnterOutcome::SmallParty;
     };
-    if party.members.len() < PARTY_MEMBER_COUNT {
-        return EnterOutcome::SmallParty;
-    }
     if party.members.first() != Some(&player) {
         return EnterOutcome::NotLeader;
     }
     let members = party.members.clone();
+    if any_player_inside(world, zone_id) {
+        return EnterOutcome::Full;
+    }
+    if members.len() < PARTY_MEMBER_COUNT {
+        return EnterOutcome::SmallParty;
+    }
+    // `(currentTimeMillis() / 1000 / 60) % 60`: the minute of the hour.
+    let minute = (now_ms / 60_000).rem_euclid(60);
+    if minute < ENTRY_MINUTE {
+        return EnterOutcome::NotTime;
+    }
     for &mem in &members {
         if !quest_started_or_completed(world, mem, "Q00620_FourGoblets") {
             return EnterOutcome::NoQuest(player_name_or_empty(world, mem));
@@ -231,17 +236,27 @@ pub(crate) fn try_enter(world: &mut World, manager_oid: i32, player: i32) -> Ent
         if crate::game_loop::character::inventory::count_of(world, mem, ENTRANCE_PASS) < 1 {
             return EnterOutcome::NoPass(player_name_or_empty(world, mem));
         }
+        // J, fixed: Java weighs the leader once for every member.
+        let penalty = world
+            .objects
+            .get_component::<crate::model::components::stats::WeightPenalty>(&mem)
+            .map_or(0, |w| w.level);
+        if penalty >= 3 {
+            crate::game_loop::helpers::send_sm_bare_to_player(
+                world,
+                mem,
+                crate::network::server_packets::sm_ids::UNABLE_TO_PROCESS_THIS_REQUEST_UNTIL_YOUR_INVENTORY_S_WEIGHT_AND_SLOT_COUNT_ARE_LESS_THAN_80_PERCENT_OF_CAPACITY,
+            );
+            return EnterOutcome::Overweight;
+        }
     }
     let sepulcher = manager_sepulcher(manager_id);
-    let now = commons::util::now_millis();
-    let ready_at =
-        world.four_sepulchers.last_entry_ms[FsState::idx(sepulcher)] + TIME_ATTACK_MINUTES * 60_000;
-    if ready_at > now {
-        return EnterOutcome::NotTime;
-    }
 
     // Sweep leftovers from the previous run: monsters and the service NPCs.
-    clear_hall(world, zone_id, false);
+    clear_hall(world, zone_id);
+    // J, fixed: a gatekeeper's `setScriptValue(1)` was never undone, so each
+    // gate opened once a server start. Each run they open again.
+    reset_gatekeepers(world, zone_id);
     // Room-4 trap zones off until wave 4 turns them back on.
     set_room4_effect_zones(world, sepulcher, false);
     for (s, _, door) in DOORS {
@@ -250,18 +265,21 @@ pub(crate) fn try_enter(world: &mut World, manager_oid: i32, player: i32) -> Ent
         }
     }
 
-    // Teleport the nearby members in, collect the toll.
+    // Teleport the members within 700 of the leader in, 80 about the hall's
+    // start (`teleToLocation(loc, 80)`), and collect the toll.
     let leader_pos = maybe_position(world, player);
     let (hx, hy, hz) = start_hall(manager_id);
     for &mem in &members {
         let near = match (leader_pos, maybe_position(world, mem)) {
-            (Some(a), Some(b)) => a.distance_2d(&b) <= 700.0,
+            (Some(a), Some(b)) => within_3d(&a, &b, 700.0),
             _ => false,
         };
         if !near {
             continue;
         }
-        crate::game_loop::death::teleport_player(world, mem, hx, hy, hz);
+        let x = hx + world.roll(161) - 80;
+        let y = hy + world.roll(161) - 80;
+        crate::game_loop::death::teleport_player(world, mem, x, y, hz);
         take_item(world, mem, ENTRANCE_PASS, 1);
         take_item(world, mem, CHAPEL_KEY, -1);
         if crate::game_loop::character::inventory::count_of(world, mem, ANTIQUE_BROOCH) < 1 {
@@ -270,26 +288,37 @@ pub(crate) fn try_enter(world: &mut World, manager_oid: i32, player: i32) -> Ent
     }
 
     let idx = FsState::idx(sepulcher);
-    world.four_sepulchers.last_entry_ms[idx] = now;
-    // Java `vars.set("FourSepulchers" + npcId, currentTimeMillis())` — the
-    // 60-minute re-entry gate has to survive a restart, or a reboot hands
-    // everyone a free re-entry.
-    crate::game_loop::upkeep::global_vars::set(
-        world,
-        &crate::game_loop::upkeep::global_vars::four_sepulchers_key(sepulcher_manager(sepulcher)),
-        now,
-    );
     world.four_sepulchers.progress[idx] = 1;
     world.four_sepulchers.wave_spawns[idx].clear();
+    // `SPAWN_MYSTERIOUS_CHEST` after `(60 - currentMinute)` whole minutes.
+    // J, fixed: Java arms it before the members are checked, so a refused
+    // party still had a chest on the hour.
+    let chest_ms = ((60 - minute) * 60_000) as u64;
     world.scheduler.schedule(
-        world.tick + ENTRY_DELAY_TICKS,
+        world.tick + crate::scheduler::ms_to_ticks(chest_ms),
         ScheduledTask::FsMysteriousChest { sepulcher },
     );
     world.scheduler.schedule(
-        world.tick + TIME_ATTACK_TICKS,
+        world.tick + crate::scheduler::ms_to_ticks(EVENT_MS),
         ScheduledTask::FsOust { sepulcher },
     );
     EnterOutcome::Ok
+}
+
+/// The chapel gatekeepers of a hall open their gates again.
+fn reset_gatekeepers(world: &mut World, zone_id: i32) {
+    let World { objects, data, .. } = world;
+    objects.for_each_mut::<(&mut crate::model::npc::Npc, &Position)>(|(mut n, pos)| {
+        if GATEKEEPERS.contains(&n.npc_id)
+            && data
+                .zone_data
+                .zones
+                .iter()
+                .any(|z| z.id == zone_id && z.contains(pos.x, pos.y, pos.z))
+        {
+            n.script_value = 0;
+        }
+    });
 }
 
 pub(crate) fn manager_sepulcher(manager_id: i32) -> i32 {
@@ -348,8 +377,9 @@ pub(crate) fn spawn_next_wave(world: &mut World, sepulcher: i32) {
     }
 }
 
-/// `WAVE_DEFEATED_CHECK` — all tracked spawns dead? Wave < 5 pays a key
-/// chest at the last corpse; wave 5 rolls straight into wave 6.
+/// `WAVE_DEFEATED_CHECK` — all tracked spawns dead? Wave 2 fills the room
+/// again or pays a key chest at the last corpse, one in two; wave 5 rolls
+/// straight into wave 6.
 pub(crate) fn handle_wave_check(world: &mut World, sepulcher: i32) {
     let idx = FsState::idx(sepulcher);
     let spawns = world.four_sepulchers.wave_spawns[idx].clone();
@@ -379,7 +409,12 @@ pub(crate) fn handle_wave_check(world: &mut World, sepulcher: i32) {
     }
     world.four_sepulchers.wave_spawns[idx].clear();
     let wave = world.four_sepulchers.progress[idx];
-    if wave < 5 {
+    if wave == 2 {
+        // `getRandomBoolean()`: the room fills again, or the key chest comes.
+        if world.roll(2) == 0 {
+            spawn_next_wave(world, sepulcher);
+            return;
+        }
         let (x, y, z) = last_pos.unwrap_or_else(|| {
             let (hx, hy, hz) = start_hall(sepulcher_manager(sepulcher));
             (hx, hy, hz)
@@ -419,8 +454,8 @@ pub(crate) fn open_gate(world: &mut World, sepulcher: i32) {
     }
 }
 
-/// A hall boss fell: goblets for the party, the exit teleporter, and the
-/// (vestigial) progress bump.
+/// A hall boss fell: goblets for the party, the next wave, the exit
+/// teleporter, and the (vestigial) progress bump.
 pub(crate) fn on_boss_killed(world: &mut World, boss_oid: i32, killer: i32) {
     let sepulcher = sepulcher_of(world, killer);
     if sepulcher == 0 {
@@ -431,26 +466,42 @@ pub(crate) fn on_boss_killed(world: &mut World, boss_oid: i32, killer: i32) {
 
     let members: Vec<i32> =
         crate::game_loop::party::party_members(world, killer).unwrap_or_default();
+    let range = f64::from(world.cfg.character.alt_party_range);
     let killer_pos = maybe_position(world, killer);
+    let goblet = GOBLET_BASE + sepulcher;
     for mem in members {
+        // `checkIfInRange(ALT_PARTY_RANGE, killer, mem, true)`.
         let near = match (killer_pos, maybe_position(world, mem)) {
-            (Some(a), Some(b)) => a.distance_2d(&b) <= 1500.0,
+            (Some(a), Some(b)) => within_3d(&a, &b, range),
             _ => false,
         };
-        // Java quirk ported as-is: the quest gate re-checks the *killer's*
-        // quest state for every member.
-        if near && quest_started_or_completed(world, killer, "Q00620_FourGoblets") {
-            give_item(world, mem, GOBLET_BASE + sepulcher, 1);
+        // The member's own quest, started, and neither the brooch nor this
+        // hall's goblet yet.
+        let started = world
+            .objects
+            .get_component::<crate::model::components::social::Quests>(&mem)
+            .and_then(|q| q.0.get("Q00620_FourGoblets"))
+            .is_some_and(|qs| qs.state == crate::model::quest::state::STARTED);
+        let count = |id| crate::game_loop::character::inventory::count_of(world, mem, id);
+        if near && started && count(ANTIQUE_BROOCH) < 1 && count(goblet) < 1 {
+            give_item(world, mem, goblet, 1);
+            crate::game_loop::helpers::send_to_player(
+                world,
+                mem,
+                crate::network::server_packets::play_sound("ItemSound.quest_middle"),
+            );
         }
     }
     spawn_next_wave(world, sepulcher);
+    // `addSpawn(TELEPORTER, npc, true, 0, false)`: about the corpse.
     if let Some(p) = maybe_position(world, boss_oid) {
-        crate::game_loop::npc::spawn_npc_at(world, TELEPORTER, p.x, p.y, p.z, 0);
+        let (dx, dy) = crate::game_loop::npc::random_spawn_offset(world);
+        crate::game_loop::npc::spawn_npc_at(world, TELEPORTER, p.x + dx, p.y + dy, p.z, 0);
     }
 }
 
-/// The 60-minute bell: everyone still inside is walked out (Java
-/// `oustAllPlayers`), and the hall is swept clean.
+/// Fifty minutes after the entry (`oustAllPlayers`): everyone still inside
+/// goes to the nearest town. The hall is swept at the next entry, as Java's.
 pub(crate) fn handle_oust(world: &mut World, sepulcher: i32) {
     let zone_id = ZONES[FsState::idx(sepulcher)];
     let mut inside: Vec<i32> = Vec::new();
@@ -467,26 +518,14 @@ pub(crate) fn handle_oust(world: &mut World, sepulcher: i32) {
             }
         });
     }
-    let (hx, hy, hz) = manager_exit(sepulcher);
     for player in inside {
-        crate::game_loop::death::teleport_player(world, player, hx, hy, hz);
-    }
-    clear_hall(world, zone_id, true);
-}
-
-/// Players ousted at time-up land back at their hall's manager.
-fn manager_exit(sepulcher: i32) -> (i32, i32, i32) {
-    match sepulcher {
-        1 => (181589, -87910, -7200),
-        2 => (177826, -88917, -7216),
-        3 => (173195, -88257, -7200),
-        _ => (175591, -87021, -7200),
+        crate::game_loop::death::teleport_to_town(world, player, 0);
     }
 }
 
 /// Despawn a hall's run content: monsters, plus the service NPCs
 /// (mysterious/key chests and the exit teleporter).
-fn clear_hall(world: &mut World, zone_id: i32, _include_players: bool) {
+fn clear_hall(world: &mut World, zone_id: i32) {
     let mut goners: Vec<(i32, (i32, i32))> = Vec::new();
     {
         let World { objects, data, .. } = world;

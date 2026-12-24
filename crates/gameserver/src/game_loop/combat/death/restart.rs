@@ -219,15 +219,7 @@ fn fixed_restart(world: &mut World, client_id: u32, object_id: i32) {
     if !paid {
         return;
     }
-    do_revive(world, object_id);
-    let restored = world
-        .objects
-        .get_component_mut::<Player>(&object_id)
-        .and_then(|p| super::resurrect::take_lost_exp(p, 100.0));
-    if let Some(restored) = restored {
-        super::progression::add_exp(world, object_id, restored);
-    }
-    crate::game_loop::character::player_info::broadcast_user_info(world, object_id);
+    super::resurrect::do_revive_power(world, object_id, 100.0);
 }
 
 /// Java `Die`'s constructor: which restart buttons this corpse is offered.

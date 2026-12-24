@@ -339,6 +339,7 @@ mod round18_kamaloka_kartia_tests;
 mod round18_missing_scripts_tests;
 mod round18_r18_bosses_seeds_tests;
 mod round19_caverns_chambers_tests;
+mod round19_late_areas_tests;
 mod round19_outposts_wild_areas_tests;
 mod round19_pailaka_seven_signs_tests;
 mod round19_story_raid_instances_tests;

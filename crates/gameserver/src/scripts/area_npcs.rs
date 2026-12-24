@@ -634,30 +634,28 @@ fn seyo(ctx: &mut QuestCtx, event: &str) -> Option<String> {
     ctx.add_timer(RESTS, 5000, ctx.npc, 0);
     ctx.take_items(STONE_FRAGMENT, stake);
     let name = ctx.player_name();
-    // What comes back, the line and whether it has the number in it.
-    let (won, line, counted) = match stake {
-        1 if ctx.roll(100) == 0 => (100, 1_801_155, false),
-        1 => (0, 1_801_156, false),
+    // What comes back, the line, and how many of the name and the number it
+    // carries: Java passes no parameter to a line that has none.
+    let (won, line, params) = match stake {
+        1 if ctx.roll(100) == 0 => (100, 1_801_155, 1),
+        1 => (0, 1_801_156, 1),
         5 => match ctx.roll(100) {
-            0..=19 => (0, 1_801_159, false),
-            20..=79 => (1, 1_801_158, false),
-            _ => (10 + ctx.roll(7), 1_801_157, true),
+            0..=19 => (0, 1_801_159, 1),
+            20..=79 => (1, 1_801_158, 0),
+            _ => (10 + ctx.roll(7), 1_801_157, 2),
         },
         _ => match ctx.roll(10_000) {
-            0 => (10_000, 1_801_160, false),
-            1..=9 => (1, 1_801_162, false),
-            _ => (1 + ctx.roll(100), 1_801_161, false),
+            0 => (10_000, 1_801_160, 1),
+            1..=9 => (1, 1_801_162, 0),
+            _ => (1 + ctx.roll(100), 1_801_161, 0),
         },
     };
     if won > 0 {
         ctx.give_items(STONE_FRAGMENT, i64::from(won));
     }
     let number = won.to_string();
-    if counted {
-        ctx.npc_say_params(line, &[&name, &number]);
-    } else {
-        ctx.npc_say_params(line, &[&name]);
-    }
+    let all = [name.as_str(), number.as_str()];
+    ctx.npc_say_params(line, &all[..params]);
     None
 }
 

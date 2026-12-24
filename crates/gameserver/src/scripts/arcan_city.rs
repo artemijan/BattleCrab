@@ -9,7 +9,7 @@ use crate::game_loop::npc::spawn_scripts::{despawn_group, spawn_group};
 use crate::game_loop::quests::{QuestCtx, QuestScript, timers};
 use crate::game_loop::space::zones::players_in_zone;
 use crate::network::enter_world::event_trigger;
-use crate::network::server_packets::{earthquake, ex_show_screen_message_npc_string};
+use crate::network::server_packets::{earthquake, ex_show_screen_message_npc_string_effect};
 use crate::world::World;
 
 const NAME: &str = "AncientArcanCity";
@@ -97,7 +97,9 @@ impl QuestScript for AncientArcanCity {
         for player in players_in_zone(ctx.world, CITY) {
             show_lights(ctx.world, player);
             if begins {
-                let line = ex_show_screen_message_npc_string(THE_GROUND_SHAKES, 2, 5000, &[]);
+                // `showOnScreenMsg(…, TOP_CENTER, 5000, true)`: with the effect.
+                let line =
+                    ex_show_screen_message_npc_string_effect(THE_GROUND_SHAKES, 2, 5000, true, &[]);
                 send_to_player(ctx.world, player, line);
                 send_to_player(ctx.world, player, earthquake(207_088, 88_720, -1128, 10, 5));
             }

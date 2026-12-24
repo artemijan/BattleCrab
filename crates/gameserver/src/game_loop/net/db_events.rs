@@ -89,7 +89,6 @@ pub(crate) fn handle_db_event(world: &mut World, event: DbEvent) {
         DbEvent::GlobalVariablesLoaded { entries } => {
             info!("GameLoop: loaded {} global variables.", entries.len());
             world.global_vars = entries.into_iter().collect();
-            crate::game_loop::activities::four_sepulchers::restore_entry_times(world);
             crate::scripts::provisional_halls::restore_resets(world);
             crate::scripts::energy_seeds::start(world);
             crate::scripts::ramona::start(world);
