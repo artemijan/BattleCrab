@@ -46,11 +46,16 @@ impl QuestScript for NameChangeTicket {
         }
         // Java's `command.split(" ")[2]` throws on a missing name, which
         // ends the listener: nothing happens.
-        let Some(new_name) = command.split(' ').nth(2).map(str::trim) else {
+        // Java's `trim()` strips the chars up to U+0020 only.
+        let Some(new_name) = command
+            .split(' ')
+            .nth(2)
+            .map(|n| n.trim_matches(|c: char| c <= ' '))
+        else {
             return;
         };
         // `StringUtil.isAlphaNumeric`: not empty, letters and digits only.
-        if new_name.is_empty() || !new_name.chars().all(char::is_alphanumeric) {
+        if !commons::util::is_alpha_numeric(new_name) {
             message(ctx, "Name must only contain alphanumeric characters.");
             return;
         }

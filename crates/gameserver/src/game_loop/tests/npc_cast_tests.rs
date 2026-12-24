@@ -295,6 +295,7 @@ fn npc_movement(world: &mut World) {
             total_ticks: 100,
             speed: 0.0,
             geo_path: None,
+            progress: None,
         }),
     );
 }

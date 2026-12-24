@@ -112,14 +112,13 @@ need an audit first. V items come first in each group.
 
 ## Other
 
-- [ ] **M** Character names (`CharacterCreate`, `RequestCharacterNameCreatable`), the name-change ticket and pet names use their own letter-or-digit checks (pet names allow an empty or non-BMP name); Java uses `StringUtil.isAlphaNumeric` for all, now `commons::util::is_alpha_numeric` — round24-backlog-other-b §8
 - [ ] **M** Item auction / commission DB-failure branches (deleteItemFromDB false, insert exceptions) not ported; the port's writes are fire-and-forget — round4-auction §Not reached, round23-backlog-other-a §11
-- [ ] **M** Movement details: an NPC's arrival sync (`broadcastMoveToLocation(true)`'s NPC branch, `MoveToPawn` toward an ATTACK/FOLLOW target), arrival timing (Java moves a fraction of the remaining 3D distance minus collision each tick), destination rounding — round8-creature §8.9, round24-backlog-other-a §7
+- [ ] **M** Movement: NPCs and summons hold no `_target`, so `pawn_target` stands in for it in the arrival sync and the collision term; a plain `moveTo` during ATTACK clears it, and the port then announces `MoveToLocation` where Java sends `MoveToPawn` (offset 0) and takes the NPC's own radius instead of the target's — round8-creature §8.9, round25-backlog-other §3
 - [ ] **M** In-game clock anchored to UTC midnight; Java's GameTimeTaskManager._referenceTime is local midnight, so on a non-UTC server day/night and the CharSelected clock shift — round10-player-ai §6.1, round23-backlog-other-b §1
 - [ ] **M** Teleport half-price window reads UTC; Java reads server local time — round13-skill-trees-item-data §5.6, round23-backlog-other-b §15
 - [ ] **M** Login link: `sendTempBan`/`sendMail` (SecondaryAuth, off on the dist) and `sendChangePassword` (`AllowChangePassword`, off) callers not ported — round15-lifecycle-vehicles §Left, round23-backlog-other-b §23
 - [ ] **M** Cron (`SchedulingPattern`) and LongTimeEvent dates run in UTC — round15-lifecycle-vehicles §Left; round15-quest-runtime-instances §5.4, round23-backlog-other-b §24
-- [ ] **M** GameServer boot order not compared per manager beyond the offline-trader restore (now last, as in Java) — round15-lifecycle-vehicles §Left, round23-backlog-other-b §25, round24-backlog-other-b §7
+- [ ] **M** GameServer boot order: the DB boot stream's cross-handler reads are compared; the static loaders (merged into `GameData`) and the scripts started at `GlobalVariablesLoaded` (Java's `ScriptManager` runs after clans, castles and the olympiad) are not — round15-lifecycle-vehicles §Left, round25-backlog-other §5
 - [ ] **M** Sub-pledge clan skill rows folded into / dropped from the main set at restore (no per-sub-unit skill model; nothing on the dist writes them) — round16-clans §1.3, round23-backlog-other-b §27, round24-backlog-other-b §8
 - [ ] **M** Teleporter half-price window read in UTC — round17-economy-leftovers §Left, round23-backlog-other-b §31
 - [ ] **M** `Clan.setLevel` creates a clan forum DB row (`ForumsBBSManager`, ClanRoot) when the community board is on; the port does not (nothing reads the row) — round23-backlog-other-b §3, §Left

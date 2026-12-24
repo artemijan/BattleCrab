@@ -865,10 +865,11 @@ pub(crate) fn start_move(
     else {
         return;
     };
+    // `ticksToMove = (int) (TICKS_PER_SECOND * distance / speed)`.
     let total_ticks = if speed > 0.0 {
-        ((10.0 * distance / speed).round() as u64).max(1)
+        (10.0 * distance / speed) as u64
     } else {
-        1
+        0
     };
     let start_tick = world.tick;
 
@@ -891,6 +892,7 @@ pub(crate) fn start_move(
             total_ticks,
             speed,
             geo_path,
+            progress: None,
         }),
     );
 

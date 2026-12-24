@@ -95,7 +95,8 @@ fn castle_functions_are_saved_and_come_back_after_a_restart() {
         rate_ms: 86_400_000,
         end_time: commons::util::now_millis() + 3_600_000,
     };
-    treasury::resume_castle_functions(&mut world, vec![(CASTLE, 3, func)]);
+    treasury::store_castle_functions(&mut world, vec![(CASTLE, 3, func)]);
+    treasury::arm_castle_function_renewals(&mut world);
     assert_eq!(
         treasury::castle_function(&world, CASTLE, 3).map(|f| f.level),
         Some(40)

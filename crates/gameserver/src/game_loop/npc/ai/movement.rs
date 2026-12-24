@@ -300,6 +300,7 @@ fn npc_geo_move(world: &mut World, npc_oid: i32, dest: (i32, i32, i32), pawn: Op
             total_ticks,
             speed,
             geo_path: None,
+            progress: None,
         }),
     );
     // `AbstractAI.moveToPawn`: a chase that ended up as a plain direct move
