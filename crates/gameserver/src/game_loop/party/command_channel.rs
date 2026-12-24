@@ -142,7 +142,8 @@ fn has_forming_right(world: &World, object_id: i32) -> bool {
         if clan.leader_id == object_id && clan.level >= FORMING_CLAN_LEVEL {
             return true;
         }
-        if clan.pledge_class_of(object_id) >= FORMING_PLEDGE_CLASS
+        // `player.getPledgeClass()`, the noble/hero floor included.
+        if player.pledge_class >= FORMING_PLEDGE_CLASS
             && world
                 .objects
                 .get_component::<crate::model::components::skills::SkillBook>(&object_id)
@@ -730,17 +731,10 @@ pub(crate) fn create_cc_room(world: &mut World, leader: i32, party_id: u32) {
         MPCC_ROOM_MAX_MEMBERS,
         leader,
     );
-    super::rooms::record_history(world, room_id);
+    // The constructor's `addMember(leader)` first: off the waiting list,
+    // `notifyNewMember`'s new-player half, the CLAN UserInfo; then
+    // `onRoomCreation` (SM 3000); then the history row.
     world.matching_rooms.remove_from_waiting_list(leader);
-    super::rooms::set_in_room_flag(world, leader, true);
-    crate::game_loop::character::player_info::broadcast_user_info(world, leader);
-    // `onRoomCreation` (SM 3000) + `notifyNewMember`'s new-player half.
-    send_sm(
-        world,
-        leader,
-        sm_ids::THE_COMMAND_CHANNEL_MATCHING_ROOM_WAS_CREATED,
-        &[],
-    );
     if let Some(info) = cc_room_info_packet(world, room_id) {
         send_to_player(world, leader, info);
     }
@@ -750,6 +744,15 @@ pub(crate) fn create_cc_room(world: &mut World, leader: i32, party_id: u32) {
         leader,
         server_packets::ex_mpcc_room_member(cc_room_member_type(world, room_id, leader), &views),
     );
+    super::rooms::set_in_room_flag(world, leader, true);
+    crate::game_loop::character::player_info::broadcast_user_info(world, leader);
+    send_sm(
+        world,
+        leader,
+        sm_ids::THE_COMMAND_CHANNEL_MATCHING_ROOM_WAS_CREATED,
+        &[],
+    );
+    super::rooms::record_history(world, room_id);
 }
 
 /// `CommandChannelMatchingRoom.notifyNewMember` behind `addMember`'s gate.

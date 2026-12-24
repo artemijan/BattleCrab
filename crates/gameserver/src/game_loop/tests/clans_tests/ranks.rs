@@ -5,8 +5,8 @@
 use super::*;
 
 /// The pure `calculatePledgeClass` table for a main-clan member (`Clan::
-/// pledge_class_of`): a clan below level 4 yields 0 for everyone (no crown);
-/// the leader outranks the members from level 4 up.
+/// pledge_class_of`): a clan below level 4 takes Java's `default` arm, 1 for
+/// everyone; the leader outranks the members from level 4 up.
 #[test]
 fn pledge_class_table_matches_calculate_pledge_class() {
     use crate::model::clan::Clan;
@@ -39,8 +39,8 @@ fn pledge_class_table_matches_calculate_pledge_class() {
     };
     // (leader, member) expected pledge class per clan level.
     for (level, leader, member) in [
-        (0, 0, 0),
-        (3, 0, 0),
+        (0, 1, 1),
+        (3, 1, 1),
         (4, 3, 0),
         (5, 4, 2),
         (6, 5, 3),
@@ -89,14 +89,14 @@ fn set_clan_level_leaves_member_pledge_class_alone() {
         .get_component::<Player>(&3001)
         .unwrap()
         .clan_id;
-    // A fresh (level 0) clan gives the leader no crown.
+    // A fresh (level 0) clan: `calculatePledgeClass`'s `default` arm.
     assert_eq!(
         world
             .objects
             .get_component::<Player>(&3001)
             .unwrap()
             .pledge_class,
-        0
+        1
     );
     drain(&mut a_rx);
 
@@ -107,7 +107,7 @@ fn set_clan_level_leaves_member_pledge_class_alone() {
             .get_component::<Player>(&3001)
             .unwrap()
             .pledge_class,
-        0,
+        1,
         "no recompute on the level change"
     );
     let pkts = drain(&mut a_rx);

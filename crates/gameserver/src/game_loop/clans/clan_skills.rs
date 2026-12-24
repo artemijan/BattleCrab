@@ -114,11 +114,7 @@ fn member_qualifies_for_clan_skill(
     else {
         return true;
     };
-    let pledge_class = world
-        .clans
-        .get(&clan_id)
-        .map(|c| c.pledge_class_of(member_oid))
-        .unwrap_or(0);
+    let pledge_class = super::pledge_class_in(world, clan_id, member_oid);
     pledge_class as i32 + 1 >= req as i32
 }
 
@@ -390,10 +386,11 @@ pub(crate) fn strip_residential_skills_from_clan(
     }
 }
 
-/// Java `Clan.setNewLeader` as `//clan_changeleader` forces it: swap the
-/// leader id, move the full-privilege mask, refresh both players' flags and
-/// UserInfo, tell the clan, and persist. (The player-initiated deliberate
-/// transfer flow stays unported; this is the GM override.)
+/// Java `Clan.setNewLeader`: swap the leader id, move the full-privilege
+/// mask, refresh both players' flags and UserInfo, reset the clan window, tell
+/// the clan, and persist. Run by `//clan_changeleader`, the weekly delivery of
+/// a nominated successor, and the village master when
+/// `AltClanLeaderInstantActivation` is on.
 pub(crate) fn force_new_leader(world: &mut World, clan_id: i32, new_leader: i32) -> bool {
     let Some(old_leader) = world.clans.get(&clan_id).map(|c| c.leader_id) else {
         return false;
@@ -401,6 +398,8 @@ pub(crate) fn force_new_leader(world: &mut World, clan_id: i32, new_leader: i32)
     if old_leader == new_leader {
         return false;
     }
+    // `setNewLeader`: an ex-leader on a wyvern is put on the ground first.
+    super::dismount_leader_wyvern(world, clan_id);
     if let Some(c) = world.clans.get_mut(&clan_id) {
         c.leader_id = new_leader;
         c.new_leader_id = 0;
@@ -417,13 +416,15 @@ pub(crate) fn force_new_leader(world: &mut World, clan_id: i32, new_leader: i32)
         // Java `Clan.setNewLeader` re-derives **both** ranks through
         // `setPledgeClass(calculatePledgeClass(...))` — the handover moves the
         // crown, and with it the pledge class the clan-rank gear is gated on.
-        let pledge_class = world
-            .clans
-            .get(&clan_id)
-            .map_or(0, |c| c.pledge_class_of(oid));
+        let pledge_class = super::pledge_class_in(world, clan_id, oid);
         if let Some(p) = world.objects.get_component_mut::<Player>(&oid) {
             p.clan_leader = is_leader;
-            p.clan_privs = if is_leader { i32::MAX } else { 0 };
+            // `getClanPrivileges().enableAll()` / `disableAll()`.
+            p.clan_privs = if is_leader {
+                crate::model::clan::ALL_CLAN_PRIVILEGES
+            } else {
+                0
+            };
             p.pledge_class = pledge_class;
         }
         if world.objects.has_component::<Player>(&oid) {
@@ -438,7 +439,16 @@ pub(crate) fn force_new_leader(world: &mut World, clan_id: i32, new_leader: i32)
             crate::game_loop::character::player_info::broadcast_user_info(world, oid);
         }
     }
-    let name = helpers::player_name_or_empty(world, new_leader);
+    // `broadcastClanStatus()`, then the message with `member.getName()` —
+    // the roster's spelling, so an offline nominee (the weekly delivery) is
+    // named too.
+    super::broadcast_clan_status(world, clan_id);
+    let name = world
+        .clans
+        .get(&clan_id)
+        .and_then(|c| c.member(new_leader))
+        .map(|m| m.name.clone())
+        .unwrap_or_else(|| helpers::player_name_or_empty(world, new_leader));
     for oid in online_members(world, clan_id) {
         helpers::send_sm_to_player(
             world,

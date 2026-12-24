@@ -572,8 +572,9 @@ pub(crate) fn handle_request_pledge_reorganize_member(
     broadcast_clan_status(world, clan_id);
 }
 
-/// `VillageMaster`'s `change_clan_leader <name>` bypass — the delegated
-/// transfer flow (`AltClanLeaderInstantActivation = False` on this dist):
+/// `VillageMaster`'s `change_clan_leader <name>` bypass. With
+/// `AltClanLeaderInstantActivation` on, `setNewLeader` runs at once; otherwise
+/// (the dist's `False`) the delegated transfer flow:
 /// stamp `new_leader_id` + the confirmation html. The `setNewLeader` half runs
 /// at the **Wednesday** daily reset (`daily_tasks::clan_leader_apply`, Java
 /// `DailyTaskManager.clanLeaderApply`), so the stamp can wait up to a week.
@@ -585,6 +586,11 @@ pub(crate) fn handle_change_clan_leader(
     args: &str,
 ) {
     let name = args.trim();
+    // Java's first test, ahead of the leader check.
+    if name.is_empty() {
+        helpers::send_sm_bare_to_client(world, client_id, sm_ids::PLEASE_CREATE_YOUR_CLAN_NAME);
+        return;
+    }
     let Some(p) = world.objects.get_component::<Player>(&player_oid) else {
         return;
     };
@@ -627,6 +633,11 @@ pub(crate) fn handle_change_clan_leader(
             player_oid,
             sm_ids::THAT_PRIVILEGE_CANNOT_BE_GRANTED_TO_A_CLAN_ACADEMY_MEMBER,
         );
+        return;
+    }
+    // `AltClanLeaderInstantActivation`: the crown moves at once, no page.
+    if world.cfg.character.alt_clan_leader_instant_activation {
+        super::force_new_leader(world, clan_id, member.char_id);
         return;
     }
     let already_pending = world

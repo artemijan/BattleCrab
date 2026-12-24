@@ -291,6 +291,17 @@ pub mod sm_ids {
     /// "A player can only be granted a title if the clan is level 3 or above."
     pub const THE_CLAN_MUST_BE_LEVEL_3_OR_ABOVE_TO_GRANT_A_TITLE: i16 = 271;
     pub const THE_CLAN_SKILL_S1_HAS_BEEN_ADDED: i16 = 1788;
+    /// "Since the Clan Reputation has dropped below 0, your clan skill(s) will
+    /// be de-activated." (`Clan.setReputationScore`).
+    pub const SINCE_THE_CLAN_REPUTATION_HAS_DROPPED_BELOW_0_YOUR_CLAN_SKILL_S_WILL_BE_DE_ACTIVATED:
+        i16 = 1789;
+    /// "Clan skills will now be activated since the Clan Reputation is 1 or
+    /// higher." (`Clan.setReputationScore`).
+    pub const CLAN_SKILLS_WILL_NOW_BE_ACTIVATED_SINCE_THE_CLAN_REPUTATION_IS_1_OR_HIGHER: i16 =
+        1862;
+    /// "Please create your clan name." (`VillageMaster`'s `change_clan_leader`
+    /// with no name).
+    pub const PLEASE_CREATE_YOUR_CLAN_NAME: i16 = 188;
     pub const CLAN_HAS_DISPERSED: i16 = 193;
     pub const YOUR_CLAN_LEVEL_HAS_RISEN: i16 = 274;
     pub const YOUR_CONTRIBUTION_SCORE_HAS_INCREASED_BY_S1: i16 = 1267;

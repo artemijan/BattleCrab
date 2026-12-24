@@ -328,7 +328,7 @@ folded into one row that names every file. Paths are relative to `model/`.
 | `actor/instance/UCHelper.java` | 94 | ported, not audited | game_loop/events/underground_coliseum.rs |  |
 | `actor/instance/UCManager.java` | 286 | ported, not audited | game_loop/events/underground_coliseum.rs |  |
 | `actor/instance/UCTower.java` | 91 | ported, not audited | game_loop/events/underground_coliseum.rs |  |
-| `actor/instance/VillageMaster.java` | 340 | partial | game_loop/client/bypass.rs, game_loop/clans/ | parity-audit-2026-12-22 §C Clan (create, join, level-up) and §D class pages. Not compared: alliance create/dissolve, subpledges, rename |
+| `actor/instance/VillageMaster.java` | 340 | audited, round 16 | game_loop/client/bypass.rs, game_loop/clans/ | parity-audit-2026-12-24-round16-clans §6 (change_clan_leader, instant activation, create/dissolve ally, dissolve/recover clan; Salvation has no sub-pledge or rename bypasses). Earlier: parity-audit-2026-12-22 §C Clan (create, join, level-up) and §D class pages. Left: alliance names accept non-decimal numerics |
 | `actor/instance/Warehouse.java` | 68 | partial | game_loop/commerce/warehouse.rs | parity-audit-2026-12-22 §B Warehouse |
 
 ### `actor/request`
@@ -492,12 +492,12 @@ folded into one row that names every file. Paths are relative to `model/`.
 
 | Java path | lines | status | port location | audit ref / note |
 |---|---:|---|---|---|
-| `clan/Clan.java` | 2888 | partial | model/clan.rs, game_loop/clans/ | parity-audit-2026-12-22 §C Clan (create, join, war, academy, notice, level-up), parity-audit-2026-12-22-round2 chat 4 (clan chat block list). Not compared: reputation/skills/subpledges/crests/ranks, storeMe/restore, warehouse |
+| `clan/Clan.java` | 2888 | audited, round 16 | model/clan.rs, game_loop/clans/ | parity-audit-2026-12-24-round16-clans §1, §3, §4 (reputation crossing, clan skills, setNewLeader, members, sub-pledges, store/restore). Earlier: parity-audit-2026-12-22 §C Clan, parity-audit-2026-12-22-round2 chat 4, round14-clan-admin (crests, ranks, ally/clan join conditions), round12-items-a (warehouse). Left: sub-pledge skill rows, expired penalties not zeroed at restore |
 | `clan/ClanAccess.java` | 57 | audited | model/clan.rs | parity-audit-2026-12-22-round2 clan halls Compared (privilege ordinals) |
 | `clan/ClanInfo.java` | 49 | n/a |  | data holder |
-| `clan/ClanMember.java` | 974 | ported, not audited | model/clan.rs |  |
-| `clan/ClanPrivileges.java` | 182 | ported, not audited | model/clan.rs | privilege bitmask |
-| `clan/ClanWar.java` | 347 | partial | game_loop/clans/wars.rs | parity-audit-2026-12-22 §C Clan (level, costs, mutual). Not compared: war state machine timers, kill counting |
+| `clan/ClanMember.java` | 974 | audited, round 16 | model/clan.rs | parity-audit-2026-12-24-round16-clans §2 (calculatePledgeClass), §4 |
+| `clan/ClanPrivileges.java` | 182 | audited, round 16 | model/clan.rs | parity-audit-2026-12-24-round16-clans §3.1, §4.3 |
+| `clan/ClanWar.java` | 347 | audited, round 16 | game_loop/clans/wars.rs | parity-audit-2026-12-24-round16-clans §5. Earlier: parity-audit-2026-12-22 §C Clan (level, costs, mutual) |
 | `clan/Crest.java` | 51 | n/a | world.rs | data holder |
 
 ### `clan/entry`
@@ -739,8 +739,8 @@ folded into one row that names every file. Paths are relative to `model/`.
 
 | Java path | lines | status | port location | audit ref / note |
 |---|---:|---|---|---|
-| `groups/AbstractPlayerGroup.java` | 228 | partial | game_loop/party/ | parity-audit-2026-12-22-round2 chat 4 (broadcastCreatureSay block list) |
-| `groups/CommandChannel.java` | 262 | ported, not audited | game_loop/party/command_channel.rs |  |
+| `groups/AbstractPlayerGroup.java` | 228 | audited, round 16 | game_loop/party/ | parity-audit-2026-12-24-round16-clans §7. Earlier: parity-audit-2026-12-22-round2 chat 4 |
+| `groups/CommandChannel.java` | 262 | audited, round 16 | game_loop/party/command_channel.rs | parity-audit-2026-12-24-round16-clans §7 |
 | `groups/Party.java` | 1260 | audited | model/party.rs, game_loop/party/ | parity-audit-2026-12-22 §A Exp (party exp) and §C Party (invite chain, timers, disband, leader, oust, loot rule, adena split) + parity-checked |
 | `groups/PartyDistributionType.java` | 79 | audited | model/party.rs | parity-audit-2026-12-22 §C Party (loot rule) |
 | `groups/PartyExpType.java` | 33 | n/a |  | plain enum |
@@ -750,12 +750,12 @@ folded into one row that names every file. Paths are relative to `model/`.
 
 | Java path | lines | status | port location | audit ref / note |
 |---|---:|---|---|---|
-| `groups/matching/CommandChannelMatchingRoom.java` | 143 | ported, not audited | game_loop/party/rooms.rs |  |
+| `groups/matching/CommandChannelMatchingRoom.java` | 143 | audited, round 16 | game_loop/party/rooms.rs | parity-audit-2026-12-24-round16-clans §8 |
 | `groups/matching/MatchingMemberType.java` | 31 | n/a | model/matching_room.rs | plain enum |
-| `groups/matching/MatchingRoom.java` | 208 | ported, not audited | model/matching_room.rs, game_loop/party/rooms.rs |  |
+| `groups/matching/MatchingRoom.java` | 208 | audited, round 16 | model/matching_room.rs, game_loop/party/rooms.rs | parity-audit-2026-12-24-round16-clans §8; round15-party-window-rooms §2 |
 | `groups/matching/MatchingRoomHistory.java` | 46 | n/a |  | data holder |
 | `groups/matching/MatchingRoomType.java` | 26 | n/a | model/matching_room.rs | plain enum |
-| `groups/matching/PartyMatchingRoom.java` | 140 | ported, not audited | game_loop/party/rooms.rs |  |
+| `groups/matching/PartyMatchingRoom.java` | 140 | audited, round 16 | game_loop/party/rooms.rs | parity-audit-2026-12-24-round16-clans §8; round15-party-window-rooms §2 |
 | `groups/matching/PartyMatchingRoomLevelType.java` | 27 | n/a | model/matching_room.rs | plain enum |
 
 ### `html`
@@ -1007,12 +1007,12 @@ folded into one row that names every file. Paths are relative to `model/`.
 
 | Java path | lines | status | port location | audit ref / note |
 |---|---:|---|---|---|
-| `residences/AbstractResidence.java` | 368 | partial | game_loop/clans/hall_function.rs | parity-audit-2026-12-22-round2 clan halls (functions, addFunction J 24) |
+| `residences/AbstractResidence.java` | 368 | audited, round 16 | game_loop/clans/hall_function.rs | parity-audit-2026-12-24-round16-clans §9. Earlier: parity-audit-2026-12-22-round2 clan halls (functions, addFunction J 24) |
 | `residences/Bidder.java` | 70 | audited | game_loop/clans/hall_auction.rs | parity-audit-2026-12-22-round2 §3 Auction |
-| `residences/ClanHall.java` | 412 | partial | game_loop/clans/hall_auction.rs | parity-audit-2026-12-22-round2 §3 Ownership and rent. Not covered: teleports, doors, banish, provisional halls |
+| `residences/ClanHall.java` | 412 | audited, round 16 | game_loop/clans/hall_auction.rs | parity-audit-2026-12-24-round16-clans §9 (lease check, banish, doors). Earlier: parity-audit-2026-12-22-round2 §3 Ownership and rent |
 | `residences/ClanHallAuction.java` | 187 | audited | game_loop/clans/hall_auction.rs | parity-audit-2026-12-22-round2 §3 Auction |
 | `residences/ClanHallTeleportHolder.java` | 53 | n/a | data/residence_function_data.rs | data holder / enum |
-| `residences/ResidenceFunction.java` | 193 | partial | game_loop/clans/hall_function.rs | parity-audit-2026-12-22-round2 §3 Manager (renewal, expiry) |
+| `residences/ResidenceFunction.java` | 193 | audited, round 16 | game_loop/clans/hall_function.rs | parity-audit-2026-12-24-round16-clans §9. Earlier: parity-audit-2026-12-22-round2 §3 Manager (renewal, expiry) |
 | `residences/ResidenceFunctionTemplate.java` | 101 | n/a | data/residence_function_data.rs | data holder / enum |
 | `residences/ResidenceFunctionType.java` | 37 | n/a | scripts/clan_hall_manager.rs | data holder / enum |
 | `residences/ResidenceType.java` | 27 | n/a | game_loop/skills/conditions.rs | data holder / enum |
