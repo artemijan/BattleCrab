@@ -2066,7 +2066,9 @@ async fn instance_reenter_times_persist() {
         DbEvent::CharactersLoaded { chars, .. } => chars[0].object_id,
         _ => panic!("expected CharactersLoaded"),
     };
-    for (instance_id, time) in [(253, 1_000), (253, 2_000), (194, 3_000)] {
+    // Future times: a boot's `cleanTimestamps` deletes every row already due.
+    const T: i64 = 4_000_000_000_000;
+    for (instance_id, time) in [(253, T + 1_000), (253, T + 2_000), (194, T + 3_000)] {
         cmd_tx
             .send(DbCommand::InsertInstanceTime {
                 char_id,
@@ -2101,7 +2103,7 @@ async fn instance_reenter_times_persist() {
     };
     assert_eq!(
         rows,
-        vec![(char_id, 253, 1_000)],
+        vec![(char_id, 253, T + 1_000)],
         "the first time kept, 194 gone"
     );
     cmd_tx.send(DbCommand::Shutdown).unwrap();
