@@ -63,6 +63,7 @@ need an audit first. V items come first in each group.
 
 ## Other
 
+- [ ] **T** Test suite speed on CI (user request 2026-12-24): analysis and plan in `docs/test-suite-optimization.md` — CI pipeline (drop the redundant build step, no debuginfo, sharded nextest archive; then re-enable PostgreSQL), datapack loading in tests (Arc + copy-on-write `world.data`, per-catalogue snapshots), the >10 s tail
 - [ ] **M** Item auction / commission DB-failure branches (deleteItemFromDB false, insert exceptions) not ported; the port's writes are fire-and-forget — round4-auction §Not reached, round23-backlog-other-a §11
 - [ ] **M** In-game clock anchored to UTC midnight; Java's GameTimeTaskManager._referenceTime is local midnight, so on a non-UTC server day/night and the CharSelected clock shift — round10-player-ai §6.1, round23-backlog-other-b §1
 - [ ] **M** Teleport half-price window reads UTC; Java reads server local time — round13-skill-trees-item-data §5.6, round23-backlog-other-b §15
