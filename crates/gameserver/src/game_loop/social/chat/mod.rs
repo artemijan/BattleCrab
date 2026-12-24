@@ -810,7 +810,7 @@ pub(crate) fn handle_say2(world: &mut World, client_id: u32, body: &[u8]) {
 /// account-password path, since the game server does not hold credentials.
 ///
 /// The `voice .<command> [params]` html bypass (`bypass/npc/VoiceCommand`)
-/// reaches the same table through here.
+/// splits on its own and calls [`run_voiced`] directly.
 pub(crate) fn voiced_command(
     world: &mut World,
     client_id: u32,

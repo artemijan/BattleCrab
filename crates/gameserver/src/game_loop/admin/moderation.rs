@@ -716,7 +716,12 @@ pub(crate) fn voiced_chat_admin(
         .objects
         .get_component::<Player>(&object_id)
         .map_or(0, |p| p.access_level);
-    if !world.data.admin.has_access(command, access_level) {
+    // Java asks `hasAccess(command, …)` with the bare name, but rights are
+    // keyed `"admin_" + command`: the lookup misses and only the highest
+    // level passes, though AdminCommands.xml grants `banchat` & co. at 30
+    // (J, fixed: the right is read under its real key).
+    let right = format!("admin_{command}");
+    if !world.data.admin.has_access(&right, access_level) {
         return;
     }
     let ban = matches!(command, "banchat" | "chatban");
@@ -769,7 +774,7 @@ pub(crate) fn voiced_chat_admin(
             send_message(world, client_id, "You can't ban a GM!");
             return;
         }
-        if world.data.admin.has_access(command, target_level) {
+        if world.data.admin.has_access(&right, target_level) {
             send_message(world, client_id, "You can't ban moderator!");
             return;
         }

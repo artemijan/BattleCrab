@@ -170,12 +170,15 @@ fn banking_shows_the_new_goldbar() {
     world.cfg.banking.enabled = true;
     world.cfg.banking.adena = 1000;
     world.cfg.banking.goldbars = 1;
+    // The goldbar is a new item: it needs an object id and its template.
+    world.id_pool = 0x4000_0000..0x4000_0100;
+    world.data.item_data = crate::data::dist::items_owned();
     let mut rx = ingame_player(&mut world, 1, MOD, 0, 0, 0);
     give_to_player(&mut world, 57, 1000, 0x7000_0600, MOD);
     drain(&mut rx);
     say(&mut world, ".deposit");
     let updates = drain(&mut rx).iter().filter(|p| p[0] == 0x21).count();
-    assert!(updates >= 2, "the adena taken and the goldbar given");
+    assert_eq!(updates, 2, "the adena taken and the goldbar given");
 }
 
 /// `.premium` prints Java's `float`s ("x1.0", "x2.0") and its raw `&`.
@@ -319,6 +322,7 @@ fn the_skill_page_filters_and_pages() {
     // A passive is not on the page, so it cannot be added.
     say(&mut world, ".playskills 1 5100");
     assert_eq!(use_items::settings(&world, MOD).buffs, vec![5009]);
+    drain(&mut rx);
     // A page past the last shows the last.
     say(&mut world, ".playskills 9");
     assert!(html_of(&drain(&mut rx)).contains("Page 2 of 2"));
