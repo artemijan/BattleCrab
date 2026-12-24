@@ -9,6 +9,7 @@
 //! nobody in it.
 
 use super::crystal_caverns::{self as caverns, ENTRANCE, MIDDLE_CENTER};
+use crate::game_loop::npc::spawn_scripts::SpawnActivity;
 use crate::game_loop::quests::{QuestCtx, QuestScript};
 use crate::game_loop::space::zones::set_teleport_zone_enabled;
 
@@ -60,6 +61,13 @@ fn set_up(ctx: &mut QuestCtx, world: i32) {
         }
         ctx.npc_set_targetable(fire, false);
         ctx.npc_set_invul(fire, true);
+        // `setRandomAnimation(false)`, `setRandomWalking(false)`.
+        let still = SpawnActivity {
+            random_walk: false,
+            random_animation: false,
+            return_home: true,
+        };
+        ctx.world.objects.add_components(&fire, still);
         ctx.npc_disable_core_ai(fire);
     }
 }
@@ -188,12 +196,12 @@ impl QuestScript for SteamCorridor {
         } else {
             TRAP_2
         };
-        if let Some((x, y, z, h)) = ctx.npc_location(detector) {
+        if let Some(at) = ctx.npc_location(detector) {
             let mut set = 0;
-            // Java rolls anew before each.
+            // Java rolls anew before each; `addSpawn`'s random offset, 50 to
+            // 100 off on each axis.
             while set < ctx.roll(5) {
-                let at = (x + ctx.roll(101) - 50, y + ctx.roll(101) - 50, z, h);
-                if let Some(trap) = ctx.spawn_in_instance(world, trap, at) {
+                if let Some(trap) = ctx.add_spawn(trap, at, true, 0, world) {
                     ctx.set_npc_var_int_of(trap, "TIMER_VAL", 4);
                 }
                 set += 1;

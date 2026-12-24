@@ -16,6 +16,7 @@ use crate::game_loop::npc::ai::set_walking;
 use crate::game_loop::quests::{QuestCtx, QuestScript};
 use crate::game_loop::space::position::pos_of;
 use crate::game_loop::space::zones::players_in_zone;
+use crate::network::server_packets::sm_ids;
 
 pub const TEMPLATE_ID: i32 = 259;
 
@@ -201,7 +202,18 @@ impl QuestScript for CommandPost {
     }
 
     fn on_event(&self, ctx: &mut QuestCtx, event: &str) -> Option<String> {
-        if event == "enterInstance" && ctx.npc_id == DEVIANNE && may_enter(ctx, TEMPLATE_ID) {
+        // Its own words for one who stands off or is not due yet.
+        let not_yet =
+            sm_ids::YOU_HAVE_ENTERED_ANOTHER_INSTANT_ZONE_THEREFORE_YOU_CANNOT_ENTER_CORRESPONDING_DUNGEON;
+        if event == "enterInstance"
+            && ctx.npc_id == DEVIANNE
+            && may_enter(
+                ctx,
+                TEMPLATE_ID,
+                "must go closer to Gatekeeper Spirit.",
+                not_yet,
+            )
+        {
             ctx.enter_instance(TEMPLATE_ID);
         }
         None

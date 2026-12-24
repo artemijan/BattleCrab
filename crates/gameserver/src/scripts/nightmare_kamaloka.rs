@@ -28,8 +28,9 @@ const GUARDIANS: [(i32, Option<i32>); 5] = [
 pub struct NightmareKamaloka;
 
 /// What the template's own conditions do not ask of a party. Whoever has the
-/// instance already comes back as they please.
-pub(super) fn may_enter(ctx: &mut QuestCtx, template_id: i32) -> bool {
+/// instance already comes back as they please. `too_far` follows a member's
+/// name when they stand off; `not_yet` names one whose time has not come.
+pub(super) fn may_enter(ctx: &mut QuestCtx, template_id: i32, too_far: &str, not_yet: i16) -> bool {
     let inside = ctx
         .world
         .instances
@@ -57,7 +58,7 @@ pub(super) fn may_enter(ctx: &mut QuestCtx, template_id: i32) -> bool {
     for &member in &members {
         let name = player_name_or_empty(ctx.world, member);
         if !crate::geo::distance::within_3d(ctx.world, npc, member, 1000.0) {
-            let text = format!("Player {name} must come closer.");
+            let text = format!("Player {name} {too_far}");
             send_message(ctx.world, ctx.client_id, &text);
             return false;
         }
@@ -66,7 +67,7 @@ pub(super) fn may_enter(ctx: &mut QuestCtx, template_id: i32) -> bool {
             // `broadcastToPartyMembers(member, msg)`: the others are told.
             for &to in members.iter().filter(|&&to| to != member) {
                 let name = SmParam::Text(name.clone());
-                send_sm_to_player(ctx.world, to, sm_ids::C1_MAY_NOT_RE_ENTER_YET, &[name]);
+                send_sm_to_player(ctx.world, to, not_yet, &[name]);
             }
             return false;
         }
@@ -106,7 +107,12 @@ impl QuestScript for NightmareKamaloka {
         if event != "enterInstance" || ctx.npc_id != KURTIZ {
             return None;
         }
-        if may_enter(ctx, TEMPLATE_ID) {
+        if may_enter(
+            ctx,
+            TEMPLATE_ID,
+            "must come closer.",
+            sm_ids::C1_MAY_NOT_RE_ENTER_YET,
+        ) {
             ctx.enter_instance(TEMPLATE_ID);
         }
         None

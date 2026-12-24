@@ -68,7 +68,7 @@ pub(super) fn arrive(world: &mut World) -> i32 {
 }
 
 /// On to the Monday half-day when `cavern` is open, and in.
-fn enter(world: &mut World, cavern: i32) -> i32 {
+pub(super) fn enter(world: &mut World, cavern: i32) -> i32 {
     let portal = npc_here(world, 33522);
     let monday = 1_797_811_200_000;
     let when = (0..14)

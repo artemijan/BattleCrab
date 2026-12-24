@@ -146,7 +146,7 @@ Paths relative to `dist/game/data/scripts/`; port paths relative to `crates/game
 | `ai/areas/OrcBarracks/OrcBarracks.java` | 88 | ported, not audited | scripts/area_monsters.rs |  | F255 |
 | `ai/areas/PaganTemple/PaganKeys.java` | 112 | ported, not audited | scripts/pagan_keys.rs |  |  |
 | `ai/areas/PaganTemple/PaganTeleporters/PaganTeleporters.java` | 145 | ported, not audited | scripts/pagan_teleporters.rs |  |  |
-| `ai/areas/Parnassus/EntrancePortalToCrystalCaverns/EntrancePortalToCrystalCaverns.java` | 214 | ported, not audited | scripts/crystal_caverns.rs |  | F248 |
+| `ai/areas/Parnassus/EntrancePortalToCrystalCaverns/EntrancePortalToCrystalCaverns.java` | 214 | audited | scripts/crystal_caverns.rs | parity-audit-2026-12-24-round19-caverns-chambers §1 | F248 |
 | `ai/areas/Parnassus/Fioren/Fioren.java` | 61 | ported, not audited | scripts/fioren.rs | parity-checked: "ported 2026-12-22" (page-button census), not compared |  |
 | `ai/areas/PlainsOfDion/PlainsOfDion.java` | 94 | ported, not audited | scripts/plains_of_dion.rs |  |  |
 | `ai/areas/PlainsOfLizardman/PlainsOfLizardman.java` | 248 | ported, not audited | scripts/wild_areas.rs |  | F256 |
@@ -369,8 +369,8 @@ Paths relative to `dist/game/data/scripts/`; port paths relative to `crates/game
 | Java path | Lines | Status | Port location | Audit ref / note | F |
 |---|---:|---|---|---|---|
 | `instances/AdventOfDelusion/AdventOfDelusion.java` | 99 | audited | scripts/advent_of_delusion.rs | R18-class-skill (`parity-audit-2026-12-24-round18-class-skill-npcs.md`) |  |
-| `instances/AltarOfShilen/AltarOfShilen.java` | 738 | ported, not audited | scripts/altar_of_shilen.rs |  | F248 |
-| `instances/AshenShadowRevolutionaries/AshenShadowRevolutionaries.java` | 381 | ported, not audited | scripts/ashen_shadow_revolutionaries.rs |  | F249 |
+| `instances/AltarOfShilen/AltarOfShilen.java` | 738 | audited | scripts/altar_of_shilen.rs | parity-audit-2026-12-24-round19-caverns-chambers §5 | F248 |
+| `instances/AshenShadowRevolutionaries/AshenShadowRevolutionaries.java` | 381 | audited | scripts/ashen_shadow_revolutionaries.rs | parity-audit-2026-12-24-round19-caverns-chambers §8; Left: town-exit teleport a second late, skips the dead | F249 |
 | `instances/BalthusKnights/AntharasNest.java` | 179 | ported, not audited | scripts/antharas_nest.rs |  | F253 |
 | `instances/BalthusKnights/FaeronVillage/FaeronVillage.java` | 91 | ported, not audited | scripts/balthus_powers.rs |  | F253 |
 | `instances/BalthusKnights/HatchlingCage.java` | 115 | audited | scripts/hatchling_nests.rs | R6-QB (branch a54521f, unmerged), with 10552 | F253 |
@@ -379,16 +379,16 @@ Paths relative to `dist/game/data/scripts/`; port paths relative to `crates/game
 | `instances/CastleDungeon/CastleDungeon.java` | 258 | audited, round 18 | scripts/castle_dungeon.rs | parity-audit-2026-12-24-round18-castle-fort-scripts §7: matching. Left: script conditions asked before the template's | F251 |
 | `instances/CeremonyOfChaos/CeremonyOfChaos.java` | 1060 | ported, not audited | game_loop/events/ceremony_of_chaos.rs |  | F265 |
 | `instances/ChamberOfProphecies/ChamberOfProphecies.java` | 574 | ported, not audited | scripts/chamber_of_prophecies.rs |  |  |
-| `instances/ChambersOfDelusion/ChamberOfDelusion.java` | 461 | ported, not audited | scripts/chamber_of_delusion.rs |  | F247 |
-| `instances/CommandPost/CommandPost.java` | 483 | ported, not audited | scripts/command_post.rs |  | F249 |
-| `instances/CrystalCaverns/CrystalCavernsCoralGarden.java` | 249 | ported, not audited | scripts/crystal_caverns_coral_garden.rs |  | F248 |
-| `instances/CrystalCaverns/CrystalCavernsEmeraldSquare.java` | 412 | ported, not audited | scripts/crystal_caverns_emerald_square.rs |  | F248 |
-| `instances/CrystalCaverns/CrystalCavernsSteamCorridor.java` | 393 | ported, not audited | scripts/crystal_caverns_steam_corridor.rs |  | F248 |
-| `instances/DarkCloudMansion/DarkCloudMansion.java` | 453 | ported, not audited | scripts/dark_cloud_mansion.rs |  | F247 |
-| `instances/DimensionMakkum/DimensionMakkum.java` | 116 | ported, not audited | scripts/dimension_makkum.rs |  | F250 |
-| `instances/DimensionalWrap/DimensionalArchon.java` | 80 | ported, not audited | scripts/dimensional_wrap.rs |  | F250 |
-| `instances/DimensionalWrap/DimensionalTrap.java` | 175 | ported, not audited | scripts/dimensional_wrap.rs |  | F250 |
-| `instances/DimensionalWrap/DimensionalWrap.java` | 835 | ported, not audited | scripts/dimensional_wrap.rs |  | F250 |
+| `instances/ChambersOfDelusion/ChamberOfDelusion.java` | 461 | audited | scripts/chamber_of_delusion.rs | parity-audit-2026-12-24-round19-caverns-chambers §7; Left: chests' call reaches the instance, not 2000 | F247 |
+| `instances/CommandPost/CommandPost.java` | 483 | audited | scripts/command_post.rs | parity-audit-2026-12-24-round19-caverns-chambers §9 | F249 |
+| `instances/CrystalCaverns/CrystalCavernsCoralGarden.java` | 249 | audited | scripts/crystal_caverns_coral_garden.rs | parity-audit-2026-12-24-round19-caverns-chambers §2 | F248 |
+| `instances/CrystalCaverns/CrystalCavernsEmeraldSquare.java` | 412 | audited | scripts/crystal_caverns_emerald_square.rs | parity-audit-2026-12-24-round19-caverns-chambers §3 | F248 |
+| `instances/CrystalCaverns/CrystalCavernsSteamCorridor.java` | 393 | audited | scripts/crystal_caverns_steam_corridor.rs | parity-audit-2026-12-24-round19-caverns-chambers §4 | F248 |
+| `instances/DarkCloudMansion/DarkCloudMansion.java` | 453 | audited | scripts/dark_cloud_mansion.rs | parity-audit-2026-12-24-round19-caverns-chambers §6 | F247 |
+| `instances/DimensionMakkum/DimensionMakkum.java` | 116 | audited | scripts/dimension_makkum.rs | parity-audit-2026-12-24-round19-caverns-chambers §10 | F250 |
+| `instances/DimensionalWrap/DimensionalArchon.java` | 80 | audited | scripts/dimensional_wrap.rs | parity-audit-2026-12-24-round19-caverns-chambers §11 | F250 |
+| `instances/DimensionalWrap/DimensionalTrap.java` | 175 | audited | scripts/dimensional_wrap.rs | parity-audit-2026-12-24-round19-caverns-chambers §11 | F250 |
+| `instances/DimensionalWrap/DimensionalWrap.java` | 835 | audited | scripts/dimensional_wrap.rs | parity-audit-2026-12-24-round19-caverns-chambers §11 | F250 |
 | `instances/EvasHiddenSpace/EvasHiddenSpace.java` | 92 | audited | scripts/evas_hidden_space.rs | R18-class-skill (`parity-audit-2026-12-24-round18-class-skill-npcs.md`) |  |
 | `instances/EvilIncubator/EvilIncubator.java` | 565 | ported, not audited | scripts/evil_incubator.rs |  |  |
 | `instances/FaeronTrainingGrounds1/FaeronTrainingGrounds1.java` | 259 | audited | scripts/faeron_training_grounds.rs | R5-QB (read with 10735) | F84 |
@@ -426,7 +426,7 @@ Paths relative to `dist/game/data/scripts/`; port paths relative to `crates/game
 | `instances/SSQLibraryOfSages/SSQLibraryOfSages.java` | 133 | ported, not audited | scripts/ssq_library_of_sages.rs |  | F210 |
 | `instances/SSQMonasteryOfSilence/SSQMonasteryOfSilence.java` | 246 | ported, not audited | scripts/ssq_monastery_of_silence.rs |  | F210 |
 | `instances/SSQSanctumOftheLordsOfDawn/SSQSanctumOftheLordsOfDawn.java` | 221 | ported, not audited | scripts/ssq_sanctum_of_the_lords_of_dawn.rs |  | F246 |
-| `instances/TaintedDimension/TaintedDimension.java` | 321 | ported, not audited | scripts/tainted_dimension.rs |  | F250 |
+| `instances/TaintedDimension/TaintedDimension.java` | 321 | audited | scripts/tainted_dimension.rs | parity-audit-2026-12-24-round19-caverns-chambers §12 | F250 |
 | `instances/TalkingIslandPast/TalkingIslandPast.java` | 145 | ported, not audited | scripts/talking_island_past.rs |  | F246 |
 
 ### `vehicles` (9 files, 1,878 lines)

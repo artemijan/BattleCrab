@@ -8,9 +8,10 @@
 
 use super::nightmare_kamaloka::may_enter;
 use super::pailaka_song_of_ice_and_fire::send_back;
-use crate::game_loop::npc::spawn_scripts::SpawnActivity;
+use crate::game_loop::npc::spawn_scripts::{SpawnActivity, random_animation_enabled};
 use crate::game_loop::quests::{QuestCtx, QuestScript};
 use crate::game_loop::space::instances;
+use crate::network::server_packets::sm_ids;
 
 pub const TEMPLATE_ID: i32 = 260;
 
@@ -162,7 +163,8 @@ impl QuestScript for AshenShadowRevolutionaries {
 
     fn on_event(&self, ctx: &mut QuestCtx, event: &str) -> Option<String> {
         if event == "enterInstance" && ctx.npc_id == NETI {
-            if may_enter(ctx, TEMPLATE_ID) {
+            let not_yet = sm_ids::C1_MAY_NOT_RE_ENTER_YET;
+            if may_enter(ctx, TEMPLATE_ID, "must come closer.", not_yet) {
                 ctx.enter_instance(TEMPLATE_ID);
             }
             return None;
@@ -248,10 +250,15 @@ impl QuestScript for AshenShadowRevolutionaries {
 
     fn on_spawn(&self, ctx: &mut QuestCtx) {
         let npc = ctx.npc;
-        // `setRandomWalking(false)`.
+        // `setRandomWalking(false)`; the animation stays the template's.
+        let animates = ctx
+            .world
+            .objects
+            .get_component::<crate::model::npc::Npc>(&npc)
+            .is_some_and(|n| n.random_animation(ctx.world));
         let activity = SpawnActivity {
             random_walk: false,
-            random_animation: true,
+            random_animation: random_animation_enabled(ctx.world, npc, animates),
             return_home: true,
         };
         ctx.world.objects.add_components(&npc, activity);
