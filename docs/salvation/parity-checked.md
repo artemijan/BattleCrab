@@ -608,3 +608,13 @@ Audit: `parity-audit-2026-12-24-round31-backlog-tail.md`.
 | Stop-move | `clientStoppedMoving` shared by NPCs and players: a player's chase leg ends with StopMove (self included), skipped while casting; `stop_movement` zeroes the chase offset as `clientStopMoving` (kept while a path search is out) |
 | Login | the expertise and weight penalties are folded in at load, as `Player.restore` does before `setClient`: the burst's SkillList and EtcStatusUpdate carry them, no post-spawn penalty packets; the burst's `ExUserInfoInvenWeight` sends the real weight limit (it sent 0) |
 
+## Round 32 (2026-12-24)
+
+Audit: `parity-audit-2026-12-24-round32-backlog-tail.md`.
+
+| What | Result |
+|---|---|
+| Stop-move | a stop during a path search drops the search (Java's search is inline, so `isMoving()` holds): StopMove, offset zeroed, the late reply starts nothing |
+| Login | the player is spawned before the EnterWorld burst and restored silently in `Player.restore` order (augments, enchant options, soul crystals, agathions, item skills and runes, dyes, dual-class, abilities, passives, then the weight and expertise penalties); the burst's SkillList and UserInfo carry the grants; no post-burst grant packets |
+| Skill list | 4270 (weight penalty) listed at its band, as `refreshOverloaded` adds it to `_skills` |
+
