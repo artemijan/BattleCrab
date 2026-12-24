@@ -372,10 +372,11 @@ impl QuestScript for HurnakMobMsg {
         ctx.npc_say(line);
     }
 
+    /// `onEvent("ATTACK")` says the line whatever became of the NPC: one
+    /// killed while the timer ran says it from its corpse (the timer dies
+    /// with the corpse's decay).
     fn on_timer_event(&self, ctx: &mut QuestCtx, _event: &str) {
-        if !ctx.is_oid_dead(ctx.npc) {
-            let line = WHEN_STRUCK[ctx.roll(3) as usize];
-            ctx.npc_say(line);
-        }
+        let line = WHEN_STRUCK[ctx.roll(3) as usize];
+        ctx.npc_say(line);
     }
 }

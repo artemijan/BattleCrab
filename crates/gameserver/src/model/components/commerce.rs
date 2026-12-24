@@ -43,12 +43,16 @@ pub struct GroundItem {
 
 /// Java `Attackable._firstCommandChannelAttacked` + `_commandChannelLastAttack`:
 /// the command channel that earned raid looting rights on this boss, refreshed
-/// on every hit from that channel. Expires `RaidLootRightsInterval` after the
-/// last hit — lazily (checked on read) instead of Java's 10 s polling timer.
+/// on every hit from that channel. Expires at the first of Java's 10 s
+/// `CommandChannelTimer` polls (counted from the claim) that finds more than
+/// `RaidLootRightsInterval` since the last hit — worked out on read instead of
+/// a polling timer.
 #[derive(Component, Debug, Clone, Copy)]
 pub struct RaidLootRights {
     pub cc_id: u32,
     pub last_attack_tick: u64,
+    /// When the claim was made: the polls run 10 s, 20 s, ... after it.
+    pub claim_tick: u64,
 }
 
 /// One line in a player's private sell store (Java `TradeItem`): the inventory

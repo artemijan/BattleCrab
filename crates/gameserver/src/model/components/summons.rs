@@ -39,6 +39,18 @@ pub struct SummonHold;
 /// walks it in (`maybeMoveToPawn(target, getMagicalAttackRange(skill))`) and
 /// casts on arrival. Dropped on the cast, on the target vanishing, and on any
 /// other order.
+/// Java `Summon._previousFollowStatus`: the follow state `setImmobilized(true)`
+/// saw, restored by `setImmobilized(false)`. Absent = Java's initial `true`.
+#[derive(Component, Debug, Clone, Copy)]
+pub struct SummonPreviousFollow(pub bool);
+
+/// Java `SummonAI._startAvoid`: a blow set it, and the summon's 100 ms avoid
+/// task consumes it on its next run (only while that task runs, in the
+/// ACTIVE/FOLLOW intentions, so a flag set during an attack waits for the
+/// follow to resume).
+#[derive(Component, Debug, Clone, Copy)]
+pub struct SummonAvoidPending;
+
 #[derive(Component, Debug, Clone, Copy)]
 pub struct SummonCastOrder {
     pub skill_id: i32,

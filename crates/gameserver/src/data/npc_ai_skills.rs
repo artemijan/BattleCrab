@@ -174,27 +174,61 @@ fn classify(skill: &crate::model::skill::Skill) -> Vec<AiSkillScope> {
     scopes
 }
 
+// The effect lists below are the handlers whose `getEffectType()` returns
+// the `EffectType`s `NpcData.parse` asks about.
+
+/// `DISPEL` (`DispelAll`, `DispelByCategory`, `DispelBySlotProbability`) and
+/// `DISPEL_BY_SLOT` (`DispelBySlot`, `DispelBySlotMyself`; `DispelCaster` is
+/// not on this dist's skills).
 fn is_dispel(e: &SkillEffect) -> bool {
     matches!(
         e,
-        SkillEffect::DispelBySlot { .. } | SkillEffect::DispelBySlotProbability { .. }
+        SkillEffect::DispelAll
+            | SkillEffect::DispelByCategory { .. }
+            | SkillEffect::DispelBySlot { .. }
+            | SkillEffect::DispelBySlotMyself { .. }
+            | SkillEffect::DispelBySlotProbability { .. }
     )
 }
+/// `HEAL`: `Heal`, `HealPercent`, `HpCpHeal` (not `HealOverTime`, whose type
+/// is `NONE`).
 fn is_heal(e: &SkillEffect) -> bool {
     matches!(
         e,
-        SkillEffect::Heal { .. } | SkillEffect::HealOverTime { .. }
+        SkillEffect::Heal { .. } | SkillEffect::HealPercent { .. } | SkillEffect::HpCpHeal { .. }
     )
 }
+/// The ATTACK arm's five types. `PHYSICAL_ATTACK`: `PhysicalDamage`,
+/// `PhysicalDamageSaveHp`, `PhysicalDamageWeaponBonus`, `PhysicalSoulDamage`,
+/// `EnergyDamage` and the blows `FatalBlow`/`Backstab`/`SoulBlow`;
+/// `PHYSICAL_ATTACK_HP_LINK`, `DEATH_LINK` and `HP_DRAIN` one handler each;
+/// `MAGICAL_ATTACK`: the `MagicalDamage*` family, `MagicalSoulDamage`,
+/// `MagicalAbnormalDispelDamage`. `VampiricAttack` is a stat pump of type
+/// `NONE`.
 fn is_attack(e: &SkillEffect) -> bool {
-    matches!(
+    let physical = matches!(
         e,
         SkillEffect::PhysicalDamage { .. }
-            | SkillEffect::MagicalDamage { .. }
-            | SkillEffect::HpDrain { .. }
+            | SkillEffect::PhysicalDamageSaveHp { .. }
+            | SkillEffect::PhysicalDamageWeaponBonus { .. }
+            | SkillEffect::PhysicalSoulDamage { .. }
+            | SkillEffect::EnergyDamage { .. }
             | SkillEffect::Blow { .. }
-            | SkillEffect::VampiricAttack { .. }
-    )
+            | SkillEffect::PhysicalDamageHpLink { .. }
+            | SkillEffect::DeathLink { .. }
+            | SkillEffect::HpDrain { .. }
+    );
+    physical
+        || matches!(
+            e,
+            SkillEffect::MagicalDamage { .. }
+                | SkillEffect::MagicalDamageByAbnormal { .. }
+                | SkillEffect::MagicalDamageByAbnormalSlot { .. }
+                | SkillEffect::MagicalDamageMp { .. }
+                | SkillEffect::MagicalDamageRange { .. }
+                | SkillEffect::MagicalSoulDamage { .. }
+                | SkillEffect::MagicalAbnormalDispelDamage { .. }
+        )
 }
 fn is_sleep(_e: &SkillEffect) -> bool {
     false
@@ -205,16 +239,21 @@ fn is_block_actions(e: &SkillEffect) -> bool {
 fn is_root(e: &SkillEffect) -> bool {
     matches!(e, SkillEffect::Root)
 }
+/// `MUTE`: `Mute` only (`PhysicalMute` is `NONE`).
 fn is_mute(e: &SkillEffect) -> bool {
-    matches!(e, SkillEffect::Mute | SkillEffect::PhysicalMute)
+    matches!(e, SkillEffect::Mute)
 }
 fn is_block_control(e: &SkillEffect) -> bool {
     matches!(e, SkillEffect::BlockControl)
 }
+/// `DMG_OVER_TIME` (`DamOverTime`; `HpToOwner` is not ported) and
+/// `DMG_OVER_TIME_PERCENT` (`DamOverTimePercent`). `ManaDamOverTime` is
+/// `NONE` and `MagicalDamageOverTime` is `MAGICAL_DMG_OVER_TIME`, neither
+/// asked.
 fn is_dot(e: &SkillEffect) -> bool {
     matches!(
         e,
-        SkillEffect::DamOverTime { .. } | SkillEffect::ManaDamOverTime { .. }
+        SkillEffect::DamOverTime { .. } | SkillEffect::DamOverTimePercent { .. }
     )
 }
 fn is_resurrection(_e: &SkillEffect) -> bool {

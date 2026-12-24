@@ -26,6 +26,25 @@ use commons::util::rnd;
 /// as much as a second at each node.
 pub(crate) const WALKER_PERIOD: u64 = 1;
 
+/// `startMoving`'s 10 s retry for a busy NPC, and the walk check task's
+/// period, which re-sends a walker that stopped short of its node.
+const WALK_CHECK_MS: u64 = 10_000;
+
+/// `WalkingManager.onArrived`'s "really arrived" radius (2D).
+const NODE_ARRIVAL_RADIUS: f64 = 10.0;
+
+/// `ScheduledTask::WalkerStart`: `startMoving`'s retry, unless the NPC has
+/// died, gone, or got onto a route meanwhile.
+pub(crate) fn handle_walker_start(world: &mut World, npc_oid: i32, route_idx: usize) {
+    if world
+        .objects
+        .has_component::<crate::model::npc::Npc>(&npc_oid)
+        && !world.objects.has_component::<WalkState>(&npc_oid)
+    {
+        begin(world, npc_oid, route_idx);
+    }
+}
+
 /// Where an NPC is along its route (Java `WalkInfo`).
 #[derive(Debug, Clone, Copy, bevy_ecs::component::Component)]
 pub struct WalkState {
@@ -90,6 +109,19 @@ pub(crate) fn start_route(world: &mut World, npc_oid: i32, route: &str) {
 /// walks (or runs) to it at once.
 fn begin(world: &mut World, npc_oid: i32, route_idx: usize) {
     if is_dead(world, npc_oid) {
+        return;
+    }
+    // "only if not already moved / not engaged in battle": an NPC whose
+    // intention is not ACTIVE (or IDLE) tries again 10 s later.
+    if world
+        .objects
+        .get_component::<NpcAi>(&npc_oid)
+        .is_some_and(|ai| ai.intention != NpcIntention::Active)
+    {
+        world.scheduler.schedule(
+            world.tick + crate::scheduler::ms_to_ticks(WALK_CHECK_MS),
+            crate::scheduler::ScheduledTask::WalkerStart { npc_oid, route_idx },
+        );
         return;
     }
     let Some(route) = world.data.routes.get(route_idx) else {
@@ -206,6 +238,41 @@ pub(crate) fn walker_tick(world: &mut World) {
         }
 
         if state.travelling {
+            // A walker that stopped short of its node waits for the walk
+            // check task, which sends it on to the same node.
+            if state.resume_at != 0 {
+                if world.tick >= state.resume_at {
+                    state.resume_at = 0;
+                    world.objects.add_components(&oid, state);
+                    go_to_node(world, oid, state.route_idx, state.node);
+                }
+                continue;
+            }
+            // `onArrived` notifies `ON_NPC_MOVE_NODE_ARRIVED` first, then
+            // goes on only when the NPC is really within 10 of the node.
+            let npc_id = super::npc_id_of(world, oid);
+            if let Some(npc_id) = npc_id {
+                crate::game_loop::quests::dispatch::notify_node_arrived(world, oid, npc_id);
+            }
+            let at_node = world
+                .data
+                .routes
+                .get(state.route_idx)
+                .and_then(|r| r.nodes.get(state.node))
+                .map(|n| (n.x, n.y))
+                .zip(crate::game_loop::space::position::maybe_position(
+                    world, oid,
+                ))
+                .is_some_and(|((x, y), p)| {
+                    f64::from(p.x - x).hypot(f64::from(p.y - y)) <= NODE_ARRIVAL_RADIUS
+                });
+            if !at_node {
+                if world.objects.has_component::<WalkState>(&oid) {
+                    state.resume_at = world.tick + crate::scheduler::ms_to_ticks(WALK_CHECK_MS);
+                    world.objects.add_components(&oid, state);
+                }
+                continue;
+            }
             // The `Movement` vanished, so the NPC reached `node`: bank its
             // delay, then wait (Java schedules `ArrivedTask` with the node's
             // `delay` and blocks the walk check meanwhile).
@@ -235,10 +302,6 @@ pub(crate) fn walker_tick(world: &mut World) {
             // delay.
             let mut forward = state.forward;
             let over = advance(route, state.node, &mut forward).is_none();
-            let npc_id = super::npc_id_of(world, oid);
-            if let Some(npc_id) = npc_id {
-                crate::game_loop::quests::dispatch::notify_node_arrived(world, oid, npc_id);
-            }
             state.travelling = false;
             state.resume_at = world.tick + delay_ticks;
             if over {
@@ -284,6 +347,7 @@ pub(crate) fn walker_tick(world: &mut World) {
         };
         state.node = next;
         state.travelling = true;
+        state.resume_at = 0;
         world.objects.add_components(&oid, state);
 
         go_to_node(world, oid, state.route_idx, next);

@@ -207,6 +207,12 @@ pub(crate) fn set_active_class(world: &mut World, player_oid: i32, class_index: 
     // database under the index being left.
     let outgoing_effects = crate::game_loop::net::store_player_for_class_switch(world, player_oid);
 
+    // `getServitors().values().forEach(s -> s.unSummon(this))`: the
+    // servitors go before the class template changes; a pet stays.
+    for servitor in crate::game_loop::servitor::servitors_of(world, player_oid) {
+        crate::game_loop::servitor::unsummon(world, servitor);
+    }
+
     // The outgoing class's effects end here, before its skill book is banked,
     // so a skill an effect lent goes with it. Java's three sweeps in one:
     // everything that does not stay after death, everything that is neither a

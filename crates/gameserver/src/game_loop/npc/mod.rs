@@ -693,7 +693,7 @@ fn build_npc_entity(
             t.weapon_enchant
         },
         champion,
-        attackable_ai: t.is_monster() || t.is_guard(),
+        attackable_ai: t.runs_attackable_ai(),
         friendly_ai: t.type_name == "FriendlyNpc",
         is_guard: t.is_guard(),
         is_defender: crate::model::npc::is_defender_type(&t.type_name),
@@ -1137,6 +1137,7 @@ pub(crate) fn npc_do_die(world: &mut World, npc_oid: i32, killer_oid: i32) {
         }
         (corpse_secs, max_hp)
     };
+    crate::game_loop::events::block_checker::on_girl_death(world, npc_oid);
     // `Creature.doDie`: the `ON_CREATURE_DEATH` listeners run right after the
     // dead flag is set, ahead of the rewards and the kill notifications.
     if let Some(npc_id) = npc_id_of(world, npc_oid) {

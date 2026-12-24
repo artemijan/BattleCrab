@@ -329,6 +329,26 @@ pub(crate) fn fear_action(world: &mut World, effector: Option<i32>, effected: i3
 /// restored at login or stolen by `StealAbnormal` starts again, as Java's
 /// `applyEffects` does there. The `continuousInstant` half (`AirBind`,
 /// `Disarmor`, the knock-down) runs earlier, ahead of the stacking check.
+/// `Passive.onStart` on an attackable: `setTarget(null)`, `setWalking()`,
+/// `setIntention(ACTIVE)` — `onIntentionActive` stops the movement when the
+/// intention changes.
+fn passive_start(world: &mut World, npc_oid: i32) {
+    let was_active = world
+        .objects
+        .get_component::<crate::model::npc::NpcAi>(&npc_oid)
+        .is_some_and(|ai| ai.intention == crate::model::npc::NpcIntention::Active);
+    if let Some(ai) = world
+        .objects
+        .get_component_mut::<crate::model::npc::NpcAi>(&npc_oid)
+    {
+        ai.target = 0;
+    }
+    npc::ai::set_active(world, npc_oid);
+    if !was_active {
+        npc::ai::stop_npc(world, npc_oid);
+    }
+}
+
 pub(crate) fn start_effects(world: &mut World, caster_oid: i32, target_oid: i32, skill: &Skill) {
     use crate::model::punishment::PunishmentType;
     use crate::model::skill::effects::SkillEffect;
@@ -359,6 +379,20 @@ pub(crate) fn start_effects(world: &mut World, caster_oid: i32, target_oid: i32,
                 fear_action(world, Some(caster_oid), target_oid);
             }
             SkillEffect::FakeDeath { .. } => fake_death(world, target_oid),
+            // `Passive.onStart`: besides the `PASSIVE` flag the gates read, an
+            // attackable that is no raid drops its target, walks and goes
+            // `ACTIVE` (which stops it where it stands). Its hate list stays,
+            // so the next `thinkActive` may pick the most hated again.
+            SkillEffect::Passive
+                if !is_player
+                    && !npc::is_raid_npc(world, target_oid)
+                    && world
+                        .objects
+                        .get_component::<crate::model::npc::Npc>(&target_oid)
+                        .is_some_and(|n| n.attackable(world)) =>
+            {
+                passive_start(world, target_oid);
+            }
             SkillEffect::Betray => super::summoning::betray(world, caster_oid, target_oid),
             // `Transformation.onStart` — the state half of `//transform`; the
             // landed buff's `UserInfo` and the transform extras follow in the

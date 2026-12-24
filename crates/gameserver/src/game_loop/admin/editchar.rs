@@ -784,6 +784,7 @@ fn player_intention_name(world: &World, oid: i32) -> &'static str {
             PlayerIntent::Cast { .. } => "CAST",
             PlayerIntent::Interact { .. } => "INTERACT",
             PlayerIntent::PickUp { .. } => "PICK_UP",
+            PlayerIntent::Follow { .. } => "FOLLOW",
         };
     }
     if world

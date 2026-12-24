@@ -51,6 +51,31 @@ fn set_follow_status(world: &mut World, summon_oid: i32, value: bool) {
     }
 }
 
+/// `Summon.setImmobilized(value)` past `Creature.setImmobilized`: rooted, the
+/// summon remembers whether it was following and stops following; released,
+/// it gets that follow state back.
+pub(crate) fn set_immobilized_follow(world: &mut World, summon_oid: i32, value: bool) {
+    use crate::model::components::summons::SummonPreviousFollow;
+    if value {
+        let following = world
+            .objects
+            .get_component::<ServitorOf>(&summon_oid)
+            .is_some_and(|l| l.following);
+        world
+            .objects
+            .add_components(&summon_oid, SummonPreviousFollow(following));
+        if following {
+            set_follow_status(world, summon_oid, false);
+        }
+    } else {
+        let previous = world
+            .objects
+            .get_component::<SummonPreviousFollow>(&summon_oid)
+            .is_none_or(|p| p.0);
+        set_follow_status(world, summon_oid, previous);
+    }
+}
+
 /// `getAI().setIntention(Intention.FOLLOW, owner)` on a summon that may be
 /// doing something else: whatever it was attacking or walking up to cast on
 /// is dropped and it trails its owner. The Hold toggle is not touched.
@@ -129,6 +154,19 @@ pub(crate) fn servitor_follow_tick(world: &mut World, servitor_oid: i32) {
     let Some(owner_oid) = super::owner_of(world, servitor_oid) else {
         return;
     };
+    // A `_startAvoid` left over from a blow taken while the avoid task was
+    // stopped: the task runs again now the summon follows.
+    if world
+        .objects
+        .has_component::<crate::model::components::summons::SummonAvoidPending>(&servitor_oid)
+    {
+        world.scheduler.schedule(
+            world.tick + 1,
+            crate::scheduler::ScheduledTask::SummonAvoid {
+                summon_oid: servitor_oid,
+            },
+        );
+    }
     // `CreatureFollowTaskManager.follow(summon, -1)`, once a second: back to
     // a fresh `Rnd.get(50, 100)` of the owner, in 3D, by `moveToPawn`. An
     // owner gone or more than 3000 away ends it with
@@ -1128,15 +1166,12 @@ pub(crate) fn use_servitor_skill(
 /// `SummonAI.AVOID_RADIUS`: how far from its owner a sidestepping summon lands.
 const AVOID_RADIUS: i32 = 70;
 
-/// `SummonAI.avoidAttack` and the avoid task's `run`: a summon that is not
-/// defending, struck (or missed) by someone other than its owner while within
-/// `2 × AVOID_RADIUS` of them, steps to a point `AVOID_RADIUS` from the owner
-/// on its own side, turned by up to 90° either way
-/// (`toRadians(Rnd.get(-90, 90)) + atan2(owner − me)`).
-///
-/// The avoid task only runs in the `ACTIVE`/`FOLLOW` intentions — following
-/// and doing nothing else here; Hold (`IDLE`), an attack, an ordered cast or
-/// a fetch stop it. Java moves on the next 100 ms run; here it moves at once.
+/// `SummonAI.avoidAttack`: a blow from someone other than the owner, on a
+/// summon that is not casting and stands within `2 × AVOID_RADIUS` of its
+/// owner, sets `_startAvoid`; the avoid task's next 100 ms run
+/// ([`summon_avoid_run`]) does the sidestep. Only blows reach it: Java's
+/// `onActionEvaded` would too, but nothing at this revision notifies
+/// `Action.EVADED`.
 pub(crate) fn avoid_attack(world: &mut World, summon_oid: i32, attacker_oid: i32) {
     // "Don't move while casting."
     if world
@@ -1166,7 +1201,33 @@ pub(crate) fn avoid_attack(world: &mut World, summon_oid: i32, attacker_oid: i32
     if dx * dx + dy * dy + dz * dz > f64::from(2 * AVOID_RADIUS).powi(2) {
         return;
     }
-    // Only `ACTIVE`/`FOLLOW` run the avoid task.
+    world.objects.add_components(
+        &summon_oid,
+        crate::model::components::summons::SummonAvoidPending,
+    );
+    world.scheduler.schedule(
+        world.tick + 1,
+        crate::scheduler::ScheduledTask::SummonAvoid { summon_oid },
+    );
+}
+
+/// The avoid task's `run`: a pending `_startAvoid` is consumed, and a summon
+/// that is not moving, dead or unable to move steps to a point
+/// `AVOID_RADIUS` from the owner on its own side, turned by up to 90° either
+/// way (`toRadians(Rnd.get(-90, 90)) + atan2(owner − me)`), if geodata lets
+/// it walk there.
+///
+/// The task only runs in the `ACTIVE`/`FOLLOW` intentions — following and
+/// doing nothing else here; Hold (`IDLE`), an attack, an ordered cast or a
+/// fetch stop it, and the flag waits for it to start again (the 1 s follow
+/// tick schedules a run while the flag is up).
+pub(crate) fn summon_avoid_run(world: &mut World, summon_oid: i32) {
+    if !world
+        .objects
+        .has_component::<crate::model::components::summons::SummonAvoidPending>(&summon_oid)
+    {
+        return;
+    }
     let following = world
         .objects
         .get_component::<ServitorOf>(&summon_oid)
@@ -1180,6 +1241,9 @@ pub(crate) fn avoid_attack(world: &mut World, summon_oid: i32, attacker_oid: i32
     {
         return;
     }
+    world
+        .objects
+        .remove_component::<crate::model::components::summons::SummonAvoidPending>(&summon_oid);
     // `!isMoving() && !isDead() && !isMovementDisabled() && getMoveSpeed() > 0`.
     if world
         .objects
@@ -1193,6 +1257,16 @@ pub(crate) fn avoid_attack(world: &mut World, summon_oid: i32, attacker_oid: i32
     {
         return;
     }
+    let Some(owner_oid) = super::owner_of(world, summon_oid) else {
+        return;
+    };
+    let (Some(owner), Some(me)) = (
+        world.objects.get_component::<Position>(&owner_oid).copied(),
+        maybe_position(world, summon_oid),
+    ) else {
+        return;
+    };
+    let (dx, dy) = (f64::from(owner.x - me.x), f64::from(owner.y - me.y));
     let turn = f64::from(world.roll(181) - 90).to_radians();
     let angle = turn + dy.atan2(dx);
     let tx = owner.x + (f64::from(AVOID_RADIUS) * angle.cos()) as i32;

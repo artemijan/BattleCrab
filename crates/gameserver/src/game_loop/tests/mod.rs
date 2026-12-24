@@ -366,6 +366,7 @@ mod round22_quests_b9_exalted_atelia_tests;
 mod round23_backlog_admin_tests;
 mod round23_backlog_bosses_tests;
 mod round23_backlog_net_b_tests;
+mod round23_backlog_npc_ai_tests;
 mod round23_backlog_other_a_tests;
 mod round23_backlog_quests_tests;
 mod round7_area_scripts_tests;

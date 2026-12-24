@@ -556,13 +556,7 @@ pub(crate) fn spawn_round(world: &mut World, i: usize, game: u32, round: u8) {
     }
     if round <= 2 {
         let (x, y) = (c[4] + world.roll(801) - 400, c[5] + world.roll(801) - 400);
-        if let Some(girl) = crate::game_loop::npc::spawn_minion_npc_at(world, GIRL, x, y, Z, 1) {
-            crate::game_loop::npc::introduce_npc(world, girl);
-            world.scheduler.schedule(
-                world.tick + ms_to_ticks(9000u64),
-                ScheduledTask::BlockCheckerGirlLeaves { npc_oid: girl },
-            );
-        }
+        spawn_girl(world, x, y, world.tick + ms_to_ticks(GIRL_STAY_MS));
     }
     let a = arena_mut(world, i);
     a.red_points += count / 2;
@@ -574,6 +568,71 @@ pub(crate) fn spawn_round(world: &mut World, i: usize, game: u32, round: u8) {
         i,
         &server_packets::ex_cube_game_change_points(left, blue, red),
     );
+}
+
+/// `CarryingGirlUnspawn`'s delay: the girl's 9 s.
+const GIRL_STAY_MS: u64 = 9000;
+
+/// The girl's `Spawn.setRespawnDelay(1)`.
+const GIRL_RESPAWN_MS: u64 = 1000;
+
+/// A Block-Carrying Girl: her `Spawn`'s spot and when `CarryingGirlUnspawn`
+/// stops it.
+#[derive(Debug, Clone, Copy, bevy_ecs::component::Component)]
+pub struct CarryingGirl {
+    x: i32,
+    y: i32,
+    leaves_tick: u64,
+}
+
+/// The girl's `Spawn.init()` (and each respawn): she stands at her spot until
+/// `leaves_tick`.
+pub(crate) fn spawn_girl(world: &mut World, x: i32, y: i32, leaves_tick: u64) {
+    if world.tick >= leaves_tick {
+        return;
+    }
+    let Some(girl) = crate::game_loop::npc::spawn_minion_npc_at(world, GIRL, x, y, Z, 1) else {
+        return;
+    };
+    world
+        .objects
+        .add_components(&girl, CarryingGirl { x, y, leaves_tick });
+    crate::game_loop::npc::introduce_npc(world, girl);
+    world.scheduler.schedule(
+        leaves_tick,
+        ScheduledTask::BlockCheckerGirlLeaves { npc_oid: girl },
+    );
+}
+
+/// `Spawn.decreaseCount` for a killed girl: she comes back 1 s later at the
+/// same spot, unless `CarryingGirlUnspawn` (`stopRespawn`) runs first.
+pub(crate) fn on_girl_death(world: &mut World, npc_oid: i32) {
+    let Some(girl) = world
+        .objects
+        .get_component::<CarryingGirl>(&npc_oid)
+        .copied()
+    else {
+        return;
+    };
+    let at = world.tick + ms_to_ticks(GIRL_RESPAWN_MS);
+    if at < girl.leaves_tick {
+        world.scheduler.schedule(
+            at,
+            ScheduledTask::BlockCheckerGirlRespawn {
+                x: girl.x,
+                y: girl.y,
+                leaves_tick: girl.leaves_tick,
+            },
+        );
+    }
+}
+
+/// `CarryingGirlUnspawn`: `getLastSpawn().deleteMe()` — the living girl goes;
+/// a killed one's corpse is left to its decay.
+pub(crate) fn girl_leaves(world: &mut World, npc_oid: i32) {
+    if !helpers::is_dead(world, npc_oid) {
+        crate::game_loop::npc::despawn_npc_by_oid(world, npc_oid);
+    }
 }
 
 /// `FlipBlock.instant`: a player flips an enemy-coloured block.

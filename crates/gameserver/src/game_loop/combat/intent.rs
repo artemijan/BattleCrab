@@ -606,6 +606,9 @@ pub(crate) fn player_combat_tick(world: &mut World) {
             Some(components::combat::Intent(PlayerIntent::PickUp { .. })) => {
                 player_pickup_think(world, object_id)
             }
+            Some(components::combat::Intent(PlayerIntent::Follow { .. })) => {
+                player_follow_think(world, object_id)
+            }
             None => {}
         }
     }
@@ -1305,6 +1308,95 @@ pub(crate) fn start_interact_intent(world: &mut World, object_id: i32, target_ob
         components::combat::Intent(PlayerIntent::Interact { target_object_id }),
     );
     player_interact_think(world, object_id);
+}
+
+/// `CreatureFollowNormalTask`'s period: one server-wide 1000 ms schedule.
+pub(crate) const NORMAL_FOLLOW_PERIOD_MS: u64 = 1000;
+
+/// Whether this tick is one of [`NORMAL_FOLLOW_PERIOD_MS`]'s grid points.
+pub(crate) fn normal_follow_task_due(tick: u64) -> bool {
+    tick.is_multiple_of(ms_to_ticks(NORMAL_FOLLOW_PERIOD_MS))
+}
+
+/// `setIntention(Intention.FOLLOW, target)` for a player —
+/// `CreatureAI.onIntentionFollow`: refused with `ActionFailed` while seated,
+/// with all skills disabled or casting, unable to move, dead, or aimed at
+/// itself; otherwise the intention is set and `startFollow(target)` runs its
+/// first pass at once (`addNormalFollow` calls `follow`). The
+/// `clientStopAutoAttack` only keeps a player's attack stance running, which
+/// the port's stance timer does already.
+pub(crate) fn start_follow_intent(world: &mut World, object_id: i32, target_object_id: i32) {
+    let refused = crate::game_loop::character::sit_stand::is_resting(world, object_id)
+        || crate::game_loop::abnormal::all_skills_disabled(world, object_id)
+        || world
+            .objects
+            .has_component::<components::combat::Casting>(&object_id)
+        || crate::game_loop::abnormal::is_movement_disabled(world, object_id)
+        || world
+            .objects
+            .get_component::<components::stats::Speeds>(&object_id)
+            .is_none_or(|s| s.move_speed() <= 0.0)
+        || target_is_dead(world, object_id)
+        || object_id == target_object_id;
+    if refused {
+        if let Some(client_id) = helpers::client_for_player(world, object_id) {
+            helpers::send_action_failed(world, client_id);
+        }
+        return;
+    }
+    stop_follow(world, object_id);
+    world.objects.add_components(
+        &object_id,
+        components::combat::Intent(PlayerIntent::Follow { target_object_id }),
+    );
+    player_follow_pass(world, object_id, target_object_id);
+}
+
+/// The FOLLOW intention between passes: `PlayerAI` does not think about
+/// FOLLOW, so only the follow task's grid points move the player.
+fn player_follow_think(world: &mut World, object_id: i32) {
+    let Some(components::combat::Intent(PlayerIntent::Follow { target_object_id })) = world
+        .objects
+        .get_component::<components::combat::Intent>(&object_id)
+        .copied()
+    else {
+        return;
+    };
+    if normal_follow_task_due(world.tick) {
+        player_follow_pass(world, object_id, target_object_id);
+    }
+}
+
+/// `CreatureFollowTaskManager.follow(player, -1)`: a fresh `Rnd.get(50, 100)`
+/// range measured centre to centre in 3D; outside it, `moveToPawn` back to
+/// that range; the target gone or more than 3000 away sets IDLE.
+fn player_follow_pass(world: &mut World, object_id: i32, target_object_id: i32) {
+    let (Some(actor), Some(target)) = (
+        combatant(world, object_id),
+        combatant(world, target_object_id),
+    ) else {
+        world
+            .objects
+            .remove_component::<components::combat::Intent>(&object_id);
+        return;
+    };
+    let range = commons::util::rnd::get_range(50, 100);
+    let (dx, dy, dz) = (
+        (target.x - actor.x) as f64,
+        (target.y - actor.y) as f64,
+        (target.z - actor.z) as f64,
+    );
+    let distance_3d = (dx * dx + dy * dy + dz * dz).sqrt();
+    if distance_3d <= f64::from(range) {
+        return;
+    }
+    if distance_3d > FOLLOW_ABANDON_DISTANCE {
+        world
+            .objects
+            .remove_component::<components::combat::Intent>(&object_id);
+        return;
+    }
+    chase_pawn(world, object_id, target_object_id, &target, range);
 }
 
 /// `PlayerAI.thinkInteract`: chase to `maybeMoveToPawn(target, 36)` range,

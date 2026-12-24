@@ -205,6 +205,48 @@ pub(crate) fn npc_ai_tick(world: &mut World) {
     }
 }
 
+/// `Npc.onRandomAnimation(animationId)`: a `SocialAction` broadcast, at most
+/// one per `MINIMUM_SOCIAL_INTERVAL`.
+pub(crate) fn on_random_animation(world: &mut World, npc_oid: i32, action_id: i32) {
+    let now = world.tick;
+    let throttled = world
+        .objects
+        .get_component::<NpcAi>(&npc_oid)
+        .is_none_or(|ai| now.saturating_sub(ai.last_social_tick) <= SOCIAL_THROTTLE_TICKS);
+    if throttled {
+        return;
+    }
+    if let Some(ai) = world.objects.get_component_mut::<NpcAi>(&npc_oid) {
+        ai.last_social_tick = now;
+    }
+    if let Some(region) = region_cell_of(world, npc_oid) {
+        broadcast_near_region_in(
+            world,
+            region,
+            instance_of(world, npc_oid),
+            &server_packets::social_action(npc_oid, action_id),
+        );
+    }
+}
+
+/// `NpcClick`'s talk branch: `if (npc.hasRandomAnimation())
+/// npc.onRandomAnimation(Rnd.get(8))`. `hasRandomAnimation` reads
+/// `MaxNpcAnimation` for every NPC, monster or not.
+pub(crate) fn animate_on_talk(world: &mut World, npc_oid: i32) {
+    let Some(flag) = world
+        .objects
+        .get_component::<crate::model::npc::Npc>(&npc_oid)
+        .map(|npc| npc.random_animation(world))
+    else {
+        return;
+    };
+    if world.cfg.npc.max_npc_animation > 0
+        && spawn_scripts::random_animation_enabled(world, npc_oid, flag)
+    {
+        on_random_animation(world, npc_oid, rnd::get(8));
+    }
+}
+
 /// `RandomAnimationTaskManager.run`: while an NPC stands idle in an active
 /// region, occasionally broadcast a `SocialAction` (idle animation 2 or 3),
 /// then reschedule the next attempt a random 5–60 s out.
@@ -273,24 +315,7 @@ fn random_animation_think(world: &mut World, npc_oid: i32) {
         && !world.objects.has_component::<Movement>(&npc_oid)
         && !crate::game_loop::abnormal::is_blocked_from_actions(world, npc_oid);
     if idle {
-        let throttled = world
-            .objects
-            .get_component::<NpcAi>(&npc_oid)
-            .is_some_and(|ai| now.saturating_sub(ai.last_social_tick) <= SOCIAL_THROTTLE_TICKS);
-        if !throttled {
-            let action_id = rnd::get_range(2, 3); // Rnd.get(2, 3)
-            if let Some(ai) = world.objects.get_component_mut::<NpcAi>(&npc_oid) {
-                ai.last_social_tick = now;
-            }
-            if let Some(region) = region_cell_of(world, npc_oid) {
-                broadcast_near_region_in(
-                    world,
-                    region,
-                    instance_of(world, npc_oid),
-                    &server_packets::social_action(npc_oid, action_id),
-                );
-            }
-        }
+        on_random_animation(world, npc_oid, rnd::get_range(2, 3)); // Rnd.get(2, 3)
     }
     let delay = animation_delay_ticks(world, min_s, max_s);
     if let Some(ai) = world.objects.get_component_mut::<NpcAi>(&npc_oid) {

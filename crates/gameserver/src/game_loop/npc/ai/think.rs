@@ -442,8 +442,13 @@ pub(super) fn think_active(world: &mut World, npc_oid: i32) {
         {
             return;
         }
-        // Drifted out of range with nothing to chase: walk back home.
-        move_npc_to(world, npc_oid, spawn.0, spawn.1, spawn.2);
+        // Drifted out of range with nothing to chase: `npc.setWalking();
+        // npc.returnHome()` — `Attackable.returnHome` clears the aggro list
+        // and sets `MOVE_TO` the spawn, which nothing re-thinks until the
+        // walk ends.
+        super::set_walking(world, npc_oid);
+        super::clear_aggro(world, npc_oid);
+        super::set_move_to_intention(world, npc_oid, spawn.0, spawn.1, spawn.2);
     } else if random_walk && world.roll(RANDOM_WALK_RATE) == 0 {
         // The random-walk roll first offers the mob its buffs; one that finds
         // a target ends the think.
@@ -537,15 +542,17 @@ fn think_attack_distrusted(world: &mut World, npc_oid: i32, forced: i32) {
         .objects
         .get_component::<components::stats::Vitals>(&forced)
         .is_some_and(|v| !v.dead);
+    // `DistrustAI.thinkAttack`'s `setIntention(ACTIVE)`: the gait stays as
+    // it was (only `Distrust.onExit` sets walking).
     if !alive {
-        set_active(world, npc_oid);
+        super::set_active_intention(world, npc_oid);
         return;
     }
     let (Some(attacker), Some(victim)) = (
         game_loop::combat::combatant(world, npc_oid),
         game_loop::combat::combatant(world, forced),
     ) else {
-        set_active(world, npc_oid);
+        super::set_active_intention(world, npc_oid);
         return;
     };
     let range = attacker.atk_range as f64 + victim.collision_radius;
@@ -623,8 +630,11 @@ pub(super) fn think_attack(world: &mut World, npc_oid: i32) {
         .objects
         .get_component::<AggroList>(&npc_oid)
         .and_then(AggroList::most_hated);
+    // `if (target == null) { setIntention(ACTIVE); return; }` — the gait
+    // is left to `thinkActive` (its walk home sets walking; a random walk
+    // keeps whatever gait the fight left).
     let Some(target_oid) = target else {
-        set_active(world, npc_oid);
+        super::set_active_intention(world, npc_oid);
         return;
     };
 

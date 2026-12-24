@@ -358,6 +358,14 @@ impl NpcTemplate {
         self.clans.iter().any(|c| c == "ALL") || clans.iter().any(|c| self.clans.contains(c))
     }
 
+    /// The NPCs the port drives with the `AttackableAI` think: monsters, town
+    /// guards, and the `FriendlyMob` quest pixies (an `Attackable` that never
+    /// aggroes a player — `Player.isAutoAttackable` refuses it — but hits back
+    /// when struck).
+    pub fn runs_attackable_ai(&self) -> bool {
+        self.is_monster() || self.is_guard() || self.type_name == "FriendlyMob"
+    }
+
     /// Membership in Java's `Attackable` subtree (`Creature.isAttackable()`
     /// override) — what `NpcInfo`'s ATTACKABLE byte and the HP status-bar on
     /// target derive from.
