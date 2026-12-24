@@ -660,7 +660,25 @@ pub(crate) fn update_region(world: &mut World, object_id: i32) {
             deltas.push((other_id, cid, now));
         }
     }
-    // Dangling-target drop first: Java `switchRegion` runs `setTarget(null)`
+    // `EVT_FORGET_OBJECT` at the mover's own AI for what dropped out of its
+    // block, ahead of its `setTarget(null)` as in Java: a cast aimed there is
+    // aborted (gated on nothing being selected) and an AI target (attack,
+    // interact, follow, pick-up) out of sight sets the player IDLE.
+    let cast_aim = world
+        .objects
+        .get_component::<crate::model::components::combat::Casting>(&object_id)
+        .map(|c| c.0.target_object_id);
+    let ai_aim = crate::game_loop::combat::ai_target(world, object_id);
+    for aim in [cast_aim, ai_aim.filter(|&a| Some(a) != cast_aim)]
+        .into_iter()
+        .flatten()
+    {
+        if aim != object_id && region_cell_of(world, aim).is_some_and(|r| !regions_adjacent(new, r))
+        {
+            crate::game_loop::combat::player_forget_object(world, object_id, aim);
+        }
+    }
+    // Dangling-target drop: Java `switchRegion` runs `setTarget(null)`
     // *before* the target's `DeleteObject`, and `Player.setTarget(null)`
     // broadcasts `TargetUnselected` including the owner's own client — without
     // that packet our client keeps the object id selected and the ground ring
@@ -670,14 +688,6 @@ pub(crate) fn update_region(world: &mut World, object_id: i32) {
         if target_region.is_some_and(|r| !regions_adjacent(new, r)) {
             crate::game_loop::combat::target::drop_target_notify(world, object_id);
         }
-    }
-    // `EVT_FORGET_OBJECT` at the mover's own AI for what dropped out of its
-    // block: an AI target (attack, interact, follow, pick-up) out of sight
-    // sets the player IDLE.
-    if let Some(aim) = crate::game_loop::combat::ai_target(world, object_id)
-        && region_cell_of(world, aim).is_some_and(|r| !regions_adjacent(new, r))
-    {
-        crate::game_loop::combat::player_forget_object(world, object_id, aim);
     }
 
     // Java also fires `EVT_FORGET_OBJECT` at the AI of everything that just
@@ -885,8 +895,8 @@ pub(crate) fn update_region(world: &mut World, object_id: i32) {
 /// dropping dangling targets. The Java side also deletes every visible object
 /// from the *leaver's* screen; their client is leaving the game scene anyway
 /// (and the session may already be gone on the restart path), so that
-/// direction is skipped. Call *before* removing the player from
-/// `world.objects`.
+/// direction is skipped but for the leaver's own cast abort. Call *before*
+/// removing the player from `world.objects`.
 pub(crate) fn on_leave_world(world: &mut World, object_id: i32) {
     let Some(region) = player_region(world, object_id) else {
         return;
@@ -913,6 +923,19 @@ pub(crate) fn on_leave_world(world: &mut World, object_id: i32) {
         crate::game_loop::combat::player_forget_object(world, other_id, object_id);
         drop_target_if_pointing_at(world, other_id, object_id);
         send_to_client(world, cid, server_packets::delete_object(object_id));
+    }
+
+    // The leaver's own AI forgets what it saw (`object.isCreature()` leg):
+    // only a cast aimed at another visible object is left to act on — on a
+    // teleport that runs after `setTarget(null)`, so it is always aborted.
+    if let Some(aim) = world
+        .objects
+        .get_component::<crate::model::components::combat::Casting>(&object_id)
+        .map(|c| c.0.target_object_id)
+        && aim != object_id
+        && region_cell_of(world, aim).is_some_and(|r| regions_adjacent(region, r))
+    {
+        crate::game_loop::combat::player_forget_object(world, object_id, aim);
     }
 
     // `EVT_FORGET_OBJECT` at the surrounding NPCs' AI — logging out mid-fight

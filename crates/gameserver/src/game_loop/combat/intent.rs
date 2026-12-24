@@ -650,7 +650,7 @@ fn player_attack_think(world: &mut World, object_id: i32) {
     // Target gone or dead → Java `checkTargetLostOrDead` → `setIntention(ACTIVE)`,
     // IDLE for a player: the chase (follow and walk) stops too. A breached
     // siege gate counts as dead.
-    if target_is_dead(world, target_object_id) {
+    if maybe_position(world, target_object_id).is_none() {
         set_player_idle_intention(world, object_id);
         return;
     }
@@ -827,7 +827,7 @@ pub(crate) fn set_player_idle_intention(world: &mut World, object_id: i32) {
 /// `checkTargetLost`'s geodata leg for a player's walk-to-cast: moving, it
 /// asks `canMoveToTarget` from where it stands to the target; standing,
 /// `canSeeTarget`.
-fn cast_target_reachable(world: &World, object_id: i32, target_object_id: i32) -> bool {
+pub(crate) fn cast_target_reachable(world: &World, object_id: i32, target_object_id: i32) -> bool {
     let (Some(from), Some(to)) = (
         maybe_position(world, object_id),
         maybe_position(world, target_object_id),
@@ -865,22 +865,31 @@ pub(crate) fn ai_target(world: &World, object_id: i32) -> Option<i32> {
 /// AI's target is the object, `setTarget(null)`, a running follow stops
 /// (`clientStopMoving` + `stopFollow`), and, the intention not being MOVE_TO
 /// (a player holding a target never is), `setIntention(ACTIVE)` — IDLE. The
-/// handler's `abortCast` of a cast aimed at the object is not part of this.
+/// handler opens with its `abortCast` of a cast aimed at the object. Call it
+/// before the caller's own `setTarget(null)`, as Java's notify comes first.
 pub(crate) fn player_forget_object(world: &mut World, player_oid: i32, object_id: i32) {
+    crate::game_loop::skills::cast::abort_cast_aimed_at(world, player_oid, object_id);
     if ai_target(world, player_oid) == Some(object_id) {
         set_player_idle_intention(world, player_oid);
     }
 }
 
-/// [`player_forget_object`] for every player whose AI holds `object_id`, for
-/// an object leaving the world (despawn, decay, a ground item taken, a
-/// teleport's `decayMe`).
+/// [`player_forget_object`] for every player whose AI holds `object_id` or
+/// whose running cast aims at it, for an object leaving the world (despawn,
+/// decay, a ground item taken, a teleport's `decayMe`).
 pub(crate) fn players_forget_object(world: &mut World, object_id: i32) {
     let mut holders: Vec<i32> = Vec::new();
     world
         .objects
         .for_each_mut::<(&crate::model::Player, &components::combat::Intent)>(|(p, _)| {
             holders.push(p.object_id);
+        });
+    world
+        .objects
+        .for_each_mut::<(&crate::model::Player, &components::combat::Casting)>(|(p, c)| {
+            if c.0.target_object_id == object_id && !holders.contains(&p.object_id) {
+                holders.push(p.object_id);
+            }
         });
     for holder in holders {
         if holder != object_id {
@@ -1575,7 +1584,7 @@ pub(crate) fn pawn_destination(
 
 /// `PlayerAI.thinkCast` for the walk-to-cast leg: chase into the skill's cast
 /// range (`maybeMoveToPawn(target, getMagicalAttackRange(skill))`), then hand
-/// back to `use_magic_on` for a fully re-validated cast (LOS from the arrival
+/// back to `cast_on_arrival` for a fully re-validated cast (LOS from the arrival
 /// spot, MP, reuse) at the target snapshotted in the intent — Java casts at
 /// the intention's cast target even if the player re-targeted mid-walk.
 pub(crate) fn player_cast_think(world: &mut World, object_id: i32) {
@@ -1598,12 +1607,13 @@ pub(crate) fn player_cast_think(world: &mut World, object_id: i32) {
     {
         return;
     }
-    // `checkTargetLost`: a dead or vanished target drops the intention —
-    // `setIntention(ACTIVE)`, IDLE for a player, so the walk stops too. A
-    // siege door carries no `Vitals` (its HP lives on the `Door` component), so
-    // use the door-aware `target_is_dead` — otherwise `vitals_of` reads `None`
-    // for a door and the walk-to-cast is abandoned before it starts.
-    if target_is_dead(world, target_object_id) {
+    // `checkTargetLost`: only a lost target drops the intention —
+    // `setIntention(ACTIVE)`, IDLE for a player, so the walk stops too. A dead
+    // one is walked to, and the arrival's `doCast` refuses it (a target
+    // handler that wants the living) or casts (a resurrection). Java keeps
+    // the object and walks to where it was; one that has left the world here
+    // has no position left to walk to, so it is dropped at once.
+    if maybe_position(world, target_object_id).is_none() {
         set_player_idle_intention(world, object_id);
         return;
     }
@@ -1646,14 +1656,14 @@ pub(crate) fn player_cast_think(world: &mut World, object_id: i32) {
     let Some(client_id) = helpers::client_for_player(world, object_id) else {
         return;
     };
-    crate::game_loop::skills::cast::use_magic_on(
+    crate::game_loop::skills::cast::cast_on_arrival(
         world,
         client_id,
         object_id,
         skill_id,
         ctrl,
         shift,
-        Some(target_object_id),
+        target_object_id,
     );
 }
 

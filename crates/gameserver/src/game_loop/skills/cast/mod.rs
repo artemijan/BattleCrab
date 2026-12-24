@@ -14,8 +14,8 @@ pub(crate) mod target;
 pub(crate) mod trigger;
 
 pub(crate) use abort::{
-    abort_all_skill_casters, abort_cast, abort_cast_when_untargeted, break_cast, known_skill_level,
-    set_cast_item_potion, set_cast_trigger_item,
+    abort_all_skill_casters, abort_cast, abort_cast_aimed_at, abort_cast_when_untargeted,
+    break_cast, known_skill_level, set_cast_item_potion, set_cast_trigger_item,
 };
 pub(crate) use channeling::buff_level;
 pub(crate) use channeling::{handle_channeling_tick, stop_channelizing};
@@ -30,8 +30,9 @@ pub(crate) use lifecycle::{
     handle_skill_launch,
 };
 pub(crate) use request::{
-    handle_request_magic_skill_use, handle_request_magic_skill_use_ground, karma_forbids_teleport,
-    op_exist_npc_around, refused_on_air_ship, skill_world_position, use_magic, use_magic_on,
+    cast_on_arrival, handle_request_magic_skill_use, handle_request_magic_skill_use_ground,
+    karma_forbids_teleport, op_exist_npc_around, refused_on_air_ship, skill_world_position,
+    use_magic, use_magic_on,
 };
 pub(crate) use reuse::{
     add_time_stamp, check_skill_reuse, disable_known_skills, disable_skill, enable_known_skills,

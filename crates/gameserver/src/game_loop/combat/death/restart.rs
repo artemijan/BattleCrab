@@ -733,12 +733,12 @@ pub(crate) fn teleport_player_headed(
     } else {
         world.geo.get_height(x, y, z)
     } + 5;
-    world
-        .objects
-        .remove_component::<crate::model::components::combat::QueuedAction>(&player_oid);
-    world
-        .objects
-        .remove_component::<crate::model::components::combat::PendingEquip>(&player_oid);
+    // Nothing held back is dropped up front: `abortCast()` clears
+    // `_queuedSkill` only when it aborted a cast (whose `stopCasting` has
+    // already replayed it), `setIntention(ACTIVE)` forgets only a held-back
+    // move (`set_player_idle_intention`), and a held-back equip
+    // (`NextAction(FINISH_CASTING, CAST)`, or the swing-end task) survives
+    // both. A skill queued mid-swing or behind a cast that goes on is kept.
     // The rest of `teleToLocation`'s prologue, in Java's order: cancel the
     // client's pending action, `abortCast()`, then `setTarget(null)` — all
     // before `decayMe`. The abort is what tells the client to stop drawing

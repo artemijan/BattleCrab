@@ -974,10 +974,11 @@ fn walk_to_cast_boundary_rounding_still_casts() {
     );
 }
 
-/// The walk-to-cast target dying mid-walk drops the intention on the next
-/// think (`checkTargetLost`).
+/// The walk-to-cast target dying mid-walk does not drop the intention:
+/// `checkTargetLost` only drops a lost target, so the walk goes on (the
+/// arrival's `doCast` refuses it — round 37's tail tests).
 #[test]
-fn walk_to_cast_target_death_drops_intent() {
+fn walk_to_cast_target_death_keeps_the_walk() {
     let (mut world, _db_rx, _link_rx) = combat_test_world();
     let mut a_rx = ingame_caster(&mut world, 1, 3001, 0, 0);
     let npc_oid = NPC_OID + 11;
@@ -993,8 +994,8 @@ fn walk_to_cast_target_death_drops_intent() {
         .dead = true;
     advance_world(&mut world, 1);
     assert!(
-        !world.objects.has_component::<Intent>(&3001),
-        "dead target ends the walk-to-cast"
+        world.objects.has_component::<Intent>(&3001),
+        "a dead target does not end the walk-to-cast"
     );
     assert!(!world.objects.has_component::<Casting>(&3001));
 }

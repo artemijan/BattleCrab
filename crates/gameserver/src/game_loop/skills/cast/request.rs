@@ -234,10 +234,9 @@ pub(crate) fn use_magic(
     use_magic_on(world, client_id, object_id, magic_id, ctrl, shift, None);
 }
 
-/// `use_magic` with an optional pre-resolved target: the walk-to-cast think
-/// (`player_cast_think`) re-enters here with the intent's snapshotted target
-/// so a mid-walk re-target can't redirect the cast; everything else about the
-/// click is re-validated from scratch.
+/// `use_magic` with an optional pre-resolved target: the queued next action
+/// and the automation re-enter here with a target of their own; everything
+/// else about the click is re-validated from scratch.
 pub(crate) fn use_magic_on(
     world: &mut World,
     client_id: u32,
@@ -246,6 +245,55 @@ pub(crate) fn use_magic_on(
     ctrl: bool,
     shift: bool,
     forced_target: Option<i32>,
+) {
+    use_magic_inner(
+        world,
+        client_id,
+        object_id,
+        magic_id,
+        ctrl,
+        shift,
+        forced_target,
+        false,
+    );
+}
+
+/// The walk-to-cast think's arrival (`player_cast_think`): the cast at the
+/// intent's snapshotted target, so a mid-walk re-target can't redirect it.
+/// Java's `thinkCast` has run `checkTargetLost` already and goes straight to
+/// `doCast`, whose target handler (`getTarget(…, sendMessage == false)`)
+/// refuses silently and ends IDLE — a target that died on the way.
+pub(crate) fn cast_on_arrival(
+    world: &mut World,
+    client_id: u32,
+    object_id: i32,
+    magic_id: i32,
+    ctrl: bool,
+    shift: bool,
+    target_oid: i32,
+) {
+    use_magic_inner(
+        world,
+        client_id,
+        object_id,
+        magic_id,
+        ctrl,
+        shift,
+        Some(target_oid),
+        true,
+    );
+}
+
+#[allow(clippy::too_many_arguments)]
+fn use_magic_inner(
+    world: &mut World,
+    client_id: u32,
+    object_id: i32,
+    magic_id: i32,
+    ctrl: bool,
+    shift: bool,
+    forced_target: Option<i32>,
+    on_arrival: bool,
 ) {
     use server_packets::sm_ids;
 
@@ -572,6 +620,13 @@ pub(crate) fn use_magic_on(
         shift,
     ) {
         Ok(oid) => oid,
+        // `doCast` → `castSkill`'s `skill.getTarget(…, false)` returning null:
+        // no message, `ActionFailed.get(castingType)` and IDLE.
+        Err(_) if on_arrival => {
+            helpers::send_action_failed(world, client_id);
+            crate::game_loop::combat::set_player_idle_intention(world, object_id);
+            return;
+        }
         Err(crate::game_loop::skills::cast::target::SILENT_REFUSAL) => {
             helpers::send_action_failed(world, client_id);
             return;
@@ -581,6 +636,30 @@ pub(crate) fn use_magic_on(
             return;
         }
     };
+
+    // Shift-click is Java's `dontMove`, and the target handlers `useMagic`
+    // runs test it with a *different* metric from the walk gate below: `if
+    // (dontMove && (creature.calculateDistance2D(target) >
+    // skill.getCastRange()))` — raw centre-to-centre 2D, **no collision
+    // radii**. So the refusal is strictly tighter than the range that would
+    // have been walked into, and a shift-cast that survives it never wants to
+    // move.
+    if shift
+        && skill.cast_range > 0
+        && target_oid != object_id
+        && let Some((tx, ty, _, _)) = target_state(world, target_oid)
+    {
+        let (dx, dy) = ((tx - caster_pos.x) as f64, (ty - caster_pos.y) as f64);
+        if dx * dx + dy * dy > (skill.cast_range as f64).powi(2) {
+            helpers::send_sm_and_action_failed(
+                world,
+                client_id,
+                sm_ids::THE_DISTANCE_IS_TOO_FAR_AND_SO_THE_CASTING_HAS_BEEN_STOPPED,
+                &[],
+            );
+            return;
+        }
+    }
 
     // `Player.useMagic`: `skill.checkCondition(this, target)` — every
     // `<conditions>`/`<targetConditions>` entry, evaluated here because the
@@ -635,18 +714,55 @@ pub(crate) fn use_magic_on(
     }
 
     // `setIntention(CAST)` (`changeIntention`): a held non-attack-weapon
-    // refusal is over — the ATTACK intention resumes after the cast.
+    // refusal is over — the ATTACK intention resumes after the cast — and a
+    // couple social parked on the cast's end is dropped.
     world
         .objects
         .remove_component::<components::combat::AttackDormant>(&object_id);
+    crate::game_loop::social::couple_action::on_intention(world, object_id, true);
 
-    // From here to the range gate Java runs inside `doCast` →
+    // Cast-range gate (`thinkCast`'s `maybeMoveToPawn`: out of range the AI
+    // walks first). This one *does* carry the collision radii —
+    // `Util.checkIfInRange` adds both.
+    let out_of_range = skill.cast_range > 0
+        && target_oid != object_id
+        && !in_cast_range(
+            world,
+            object_id,
+            &caster_pos,
+            target_oid,
+            skill.cast_range,
+            false,
+        );
+
+    // The first `thinkCast`'s `checkTargetLost` geodata leg, for a cast that
+    // needs no walk (the walk's thinks run it in `player_cast_think`, the
+    // arrival included): a skill with a negative effect and an affect range
+    // whose target the caster cannot see (standing) or walk to (moving) goes
+    // IDLE, with no packet. A GROUND cast takes `maybeMoveToPosition`
+    // instead and never asks.
+    if !out_of_range
+        && !on_arrival
+        && skill.target_type != TargetType::Ground
+        && skill.is_bad()
+        && skill.affect_range > 0
+        && !crate::game_loop::combat::cast_target_reachable(world, object_id, target_oid)
+    {
+        crate::game_loop::combat::set_player_idle_intention(world, object_id);
+        return;
+    }
+
+    // From here to the walk Java runs inside `doCast` →
     // `SkillCaster.castSkill` (`checkUseConditions` and the Olympiad
-    // countdown), after `useMagic` has set the CAST intention. A refusal
-    // there is `doCast`'s failed cast: `ActionFailed.get(castingType)` and
-    // `setIntention(ACTIVE)` — IDLE for a player, so an attack it interrupts,
-    // a follow and a walk all end.
+    // countdown), after `useMagic` has set the CAST intention and the think
+    // has walked into range — so out of range none of it runs yet: the
+    // arrival (`cast_on_arrival`) does. A refusal there is `doCast`'s failed
+    // cast: `ActionFailed.get(castingType)` and `setIntention(ACTIVE)` — IDLE
+    // for a player, so an attack it interrupts, a follow and a walk all end.
     let refused_in_cast_skill = 'cast_skill: {
+        if out_of_range {
+            break 'cast_skill false;
+        }
         // `checkUseConditions`' opening line: `skill.isFlyType() &&
         // caster.isMovementDisabled()` — a rooted caster cannot rush. Bare
         // ActionFailed, no message.
@@ -747,49 +863,11 @@ pub(crate) fn use_magic_on(
         return;
     }
 
-    // Shift-click is Java's `dontMove`, and the target handlers test it with a
-    // *different* metric from the walk gate below: `if (dontMove &&
-    // (creature.calculateDistance2D(target) > skill.getCastRange()))` — raw
-    // centre-to-centre 2D, **no collision radii**. So the refusal is strictly
-    // tighter than the range that would have been walked into, and a shift-cast
-    // that survives it never wants to move.
-    if shift
-        && skill.cast_range > 0
-        && target_oid != object_id
-        && let Some((tx, ty, _, _)) = target_state(world, target_oid)
-    {
-        let (dx, dy) = ((tx - caster_pos.x) as f64, (ty - caster_pos.y) as f64);
-        if dx * dx + dy * dy > (skill.cast_range as f64).powi(2) {
-            helpers::send_sm_and_action_failed(
-                world,
-                client_id,
-                sm_ids::THE_DISTANCE_IS_TOO_FAR_AND_SO_THE_CASTING_HAS_BEEN_STOPPED,
-                &[],
-            );
-            return;
-        }
-    }
-
-    // Cast-range gate (`SkillCaster.castSkill` returning null → the AI walks
-    // into range via `thinkCast`/`maybeMoveToPawn`). This one *does* carry the
-    // collision radii — `Util.checkIfInRange` adds both.
-    let out_of_range = skill.cast_range > 0
-        && target_oid != object_id
-        && !in_cast_range(
-            world,
-            object_id,
-            &caster_pos,
-            target_oid,
-            skill.cast_range,
-            false,
-        );
-
     // Past every reject: this click is now the player's order — a walk-to-cast
     // still in flight is superseded (Java: each accepted `useMagic` sets a
     // fresh CAST intention; one `useMagic` rejects leaves the old intention
     // running, while a `castSkill` refusal above went IDLE).
     crate::game_loop::combat::stop_follow(world, object_id);
-    crate::game_loop::social::couple_action::on_intention(world, object_id, true);
     if matches!(
         world
             .objects

@@ -101,6 +101,23 @@ pub(crate) fn abort_cast_when_untargeted(world: &mut World, object_id: i32) {
     emit_cast_abort(world, object_id);
 }
 
+/// `CreatureAI.onActionForgetObject`'s `abortCast(sc -> sc.getTarget() ==
+/// object)`: a cast aimed at an object leaving the caster's sight. The filter
+/// takes the place of `abortCast()`'s normal-type one, but `getSkillCaster`
+/// still applies `canAbortCast`, the caster-has-nothing-selected gate of
+/// [`abort_cast_when_untargeted`]. `World.removeVisibleObject` and
+/// `switchRegion` notify the AI before their `setTarget(null)`, so a caster
+/// with the object itself selected keeps casting.
+pub(crate) fn abort_cast_aimed_at(world: &mut World, caster_oid: i32, object_id: i32) {
+    if world
+        .objects
+        .get_component::<Casting>(&caster_oid)
+        .is_some_and(|c| c.0.target_object_id == object_id)
+    {
+        abort_cast_when_untargeted(world, caster_oid);
+    }
+}
+
 /// Port of `Creature.breakCast`: a cast broken by *incoming damage* (as opposed
 /// to a self-initiated `abortCast`). It performs the same abort — `MagicSkillCanceled`
 /// + `ActionFailed`, only for a not-yet-launched cast — and then, if the victim

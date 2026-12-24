@@ -22,7 +22,6 @@ need an audit first. V items come first in each group.
 
 ## NPC/AI
 
-- [ ] **M** Cast-intention tail: `onActionForgetObject`'s abort of a running cast aimed at the forgotten object not compared; `castSkill`'s checks run before the walk (Java after it); the cast think drops a dead target at once (Java walks first, then fails); a teleport drops any queued action (Java only when a cast was aborted); the geodata check does not run on an in-range cast — round36-backlog-tail §Left
 ## Network/packets
 
 - [ ] **M** `CharacterCreate` has no `FakePlayerData.getProperName` refusal (bites only with fake players loaded) — round24-backlog-net-a §Left
