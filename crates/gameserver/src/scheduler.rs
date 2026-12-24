@@ -829,6 +829,9 @@ pub enum ScheduledTask {
     /// `game_loop::siege::arm_fame_task`).
     SiegeFame {
         player_oid: i32,
+        /// The chain's generation in `World::siege_fame_armed`; a firing
+        /// from a stopped chain (an earlier session) does nothing.
+        seq: u64,
     },
     /// An NPC's swing period ended (`CreatureAttackTaskManager` re-firing at the
     /// weapon's attack rate): re-run the AI think so it swings again without

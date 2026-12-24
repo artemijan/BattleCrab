@@ -7,6 +7,7 @@ use crate::game_loop::combat::target;
 use crate::game_loop::helpers::is_dead;
 use crate::game_loop::npc::is_raid_npc;
 use crate::game_loop::npc::npc_template;
+use crate::game_loop::space::position::can_see_object;
 use crate::game_loop::space::position::maybe_position;
 use crate::game_loop::space::position::region_cell_of;
 use crate::model::components::space::Position;
@@ -189,8 +190,12 @@ pub(crate) fn notices_target(world: &World, npc_oid: i32, target_oid: i32) -> bo
 /// with geodata line of sight, drawn from the `player_regions` index (≤9
 /// cells) instead of a full player-table sweep. Like Java's knownlist it
 /// includes unattended shops — they are `Player` objects in the region index.
+/// The sight test is the object form of `canSeeTarget` ([`can_see_object`]),
+/// so a player in another instance is not seen (Java's
+/// `forEachVisibleObjectInRange` skips other instances too).
 pub(super) fn players_in_range_los(
     world: &World,
+    npc_oid: i32,
     region: (i32, i32),
     nx: i32,
     ny: i32,
@@ -198,6 +203,12 @@ pub(super) fn players_in_range_los(
     range: f64,
 ) -> Vec<i32> {
     let range_sq = range * range;
+    let from = Position {
+        x: nx,
+        y: ny,
+        z: nz,
+        heading: 0,
+    };
     let mut out = Vec::new();
     for pid in world.players_visible_from(region) {
         let (Some(pos), Some(v)) = (
@@ -211,9 +222,7 @@ pub(super) fn players_in_range_los(
                 + ((pos.y - ny) as f64).powi(2)
                 + ((pos.z - nz) as f64).powi(2)
                 <= range_sq
-            && world
-                .geo_of(pid)
-                .can_see_target(nx, ny, nz, pos.x, pos.y, pos.z)
+            && can_see_object(world, npc_oid, &from, pid, pos)
         {
             out.push(pid);
         }
@@ -223,7 +232,8 @@ pub(super) fn players_in_range_los(
 
 /// The owned summons (servitors and pets) the aggro scan can take: alive,
 /// within `range` (3D) of (x,y,z) with line of sight, noticed by `npc_oid`
-/// ([`notices_target`] on the summon), and `isAutoAttackable` for a monster —
+/// ([`notices_target`] on the summon, seen by the object form of
+/// `canSeeTarget`, so not across instances), and `isAutoAttackable` for a monster —
 /// `Summon.isAutoAttackable` is its owner's answer, which refuses only for an
 /// invisible owner — and not `isInvul()`, which for a summon is its owner's
 /// spawn protection.
@@ -235,6 +245,12 @@ pub(super) fn summons_in_range_los(
     range: i32,
 ) -> Vec<i32> {
     let range_sq = f64::from(range) * f64::from(range);
+    let from = Position {
+        x: nx,
+        y: ny,
+        z: nz,
+        heading: 0,
+    };
     world
         .npcs_visible_from(region)
         .into_iter()
@@ -250,9 +266,7 @@ pub(super) fn summons_in_range_los(
                     + f64::from(pos.y - ny).powi(2)
                     + f64::from(pos.z - nz).powi(2)
                     <= range_sq
-                && world
-                    .geo_of(summon)
-                    .can_see_target(nx, ny, nz, pos.x, pos.y, pos.z)
+                && can_see_object(world, npc_oid, &from, summon, pos)
                 && notices_target(world, npc_oid, summon)
                 && !world
                     .objects
@@ -289,7 +303,7 @@ pub(super) fn guard_aggro_scan(world: &mut World, npc_oid: i32, region: (i32, i3
         };
         (pos.x, pos.y, pos.z)
     };
-    let mut pks = players_in_range_los(world, region, nx, ny, nz, GUARD_AGGRO_RANGE);
+    let mut pks = players_in_range_los(world, npc_oid, region, nx, ny, nz, GUARD_AGGRO_RANGE);
     // `getReputation() < 0` is the whole test: a clean player walks past a
     // guard untouched no matter how close.
     pks.retain(|&pid| {
@@ -300,7 +314,7 @@ pub(super) fn guard_aggro_scan(world: &mut World, npc_oid: i32, region: (i32, i3
     });
     // Guards run the same `isAggressiveTowards` (Java `Guard extends
     // Attackable`), so stealth and fake death hide a PK from them too.
-    let mut players = players_in_range_los(world, region, nx, ny, nz, GUARD_AGGRO_RANGE);
+    let mut players = players_in_range_los(world, npc_oid, region, nx, ny, nz, GUARD_AGGRO_RANGE);
     players.retain(|&pid| notices_target(world, npc_oid, pid));
     let guards = guards_in_range(
         world,

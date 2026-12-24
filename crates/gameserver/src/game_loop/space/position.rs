@@ -699,6 +699,31 @@ pub(crate) fn intention_move_to(
         return;
     }
 
+    // "Verify destination when using mouse movement and no path is found":
+    // a playable's direct walk under 3000 units (not from a vehicle, not an
+    // intentional fall) takes `getValidLocation`'s x, y **and z** — the
+    // geodata floor, where the clamp above kept the client's z. Java runs it
+    // whatever `PATHFINDING` says.
+    let in_vehicle = world
+        .objects
+        .has_component::<crate::model::boat::InVehicle>(&object_id);
+    if !floating
+        && !cursor_key
+        && !in_vehicle
+        && distance < 3000.0
+        && !(cur.z - target_z > 300 && distance < 300.0)
+    {
+        let (vx, vy, vz) = world
+            .geo_of(object_id)
+            .get_valid_location(cur.x, cur.y, cur.z, target_x, target_y, target_z);
+        target_x = vx;
+        target_y = vy;
+        target_z = vz;
+        dx = (target_x - cur.x) as f64;
+        dy = (target_y - cur.y) as f64;
+        distance = (dx * dx + dy * dy).sqrt();
+    }
+
     // Java: `(distance < 1) && (Config.PATHFINDING > 0 || isPlayable())` —
     // a fully clamped-away (or degenerate) move is canceled. Exception:
     // `verticalMovementOnly` (flying, dx=dy=0, dz≠0) sets `distance = |dz|`
