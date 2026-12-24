@@ -650,7 +650,7 @@ fn player_attack_think(world: &mut World, object_id: i32) {
     // Target gone or dead → Java `checkTargetLostOrDead` → `setIntention(ACTIVE)`,
     // IDLE for a player: the chase (follow and walk) stops too. A breached
     // siege gate counts as dead.
-    if maybe_position(world, target_object_id).is_none() {
+    if target_is_dead(world, target_object_id) {
         set_player_idle_intention(world, object_id);
         return;
     }

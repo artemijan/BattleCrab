@@ -646,3 +646,13 @@ Audit: `parity-audit-2026-12-24-round36-backlog-tail.md`.
 | Attack | a non-attack weapon keeps the ATTACK intention, dormant until the next event; an NPC refused for line of sight goes back to its scan |
 | Merge | the rooted rush test expects `doCast`'s second ActionFailed; the non-attack weapon test walks into reach before the refusal |
 
+## Round 37 (2026-12-25)
+
+Audit: `parity-audit-2026-12-24-round37-backlog-tail.md`.
+
+| What | Result |
+|---|---|
+| Casts | `onActionForgetObject` aborts a cast aimed at the forgotten object (literal `canAbortCast`), at despawn, region switch (Java's order) and leave-world; `castSkill`'s checks run on arrival, after the walk; a target dying mid-walk is walked to (a far resurrection now works), the arrival refuses with a bare ActionFailed; an in-range cast runs the geodata check |
+| Teleport | queued actions and a held-back equip survive unless a cast is aborted (`NextAction` replay) |
+| Merge | the attack think keeps `checkTargetLostOrDead` (a dead attack target still goes IDLE); only the cast think became `checkTargetLost` |
+

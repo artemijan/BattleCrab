@@ -22,6 +22,7 @@ need an audit first. V items come first in each group.
 
 ## NPC/AI
 
+- [ ] **M** Cast arrival re-runs `useMagic`'s own checks with their messages (only the target handler is silent); the NextAction CAST re-entry has the same shape — needs `use_magic_on` split into `useMagic`/`doCast` halves; a cast target that left the world mid-walk is dropped at once (Java walks to the old spot first; both end IDLE) — round37-backlog-tail §Left
 ## Network/packets
 
 - [ ] **M** `CharacterCreate` has no `FakePlayerData.getProperName` refusal (bites only with fake players loaded) — round24-backlog-net-a §Left
