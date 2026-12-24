@@ -95,9 +95,14 @@ pub(crate) fn is_auto_attackable(world: &World, attacker_oid: i32, target_oid: i
     if friendly(target_oid) {
         return !helpers::is_playable(world, attacker_oid) && !friendly(attacker_oid);
     }
-    // `CommissionManager.isAutoAttackable`: open to a monster, otherwise the
-    // plain NPC's answer below.
-    if npc_template(world, target_oid).is_some_and(|t| t.type_name == "CommissionManager")
+    // `CommissionManager.isAutoAttackable`, `Merchant.isAutoAttackable` (and
+    // so its subclasses Fisherman, PetManager, Teleporter, FortLogistics,
+    // FortManager) and `Warehouse.isAutoAttackable`: open to a monster,
+    // otherwise the plain NPC's answer below. Round 17: only the commission
+    // manager had it, so a monster's area skill passed over the others.
+    if (crate::game_loop::commerce::shop::is_merchant(world, target_oid)
+        || npc_template(world, target_oid)
+            .is_some_and(|t| matches!(t.type_name.as_str(), "CommissionManager" | "Warehouse")))
         && npc_template(world, attacker_oid).is_some_and(|t| t.is_monster())
     {
         return true;

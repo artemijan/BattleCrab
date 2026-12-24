@@ -284,7 +284,7 @@ folded into one row that names every file. Paths are relative to `model/`.
 | `actor/instance/Boat.java` | 99 | ported, not audited | game_loop/space/boats.rs |  |
 | `actor/instance/BroadcastingTower.java` | 66 | ported, not audited | game_loop/space/observation.rs |  |
 | `actor/instance/Chest.java` | 103 | audited, round 13 | game_loop/npc/mod.rs | parity-audit-2026-12-23-round13-npc-world §2 |
-| `actor/instance/CommissionManager.java` | 60 | partial | game_loop/commerce/commission.rs | parity-audit-2026-12-23-round4-auction §1; isAutoAttackable not reached |
+| `actor/instance/CommissionManager.java` | 60 | audited, round 17 | game_loop/commerce/commission.rs | parity-audit-2026-12-24-round17-economy-leftovers §5 (isAutoAttackable already in); round4-auction §1 |
 | `actor/instance/ControlTower.java` | 100 | audited | game_loop/siege/battlefield.rs | parity-audit-2026-12-23-round3 §4.2 and Compared (tower count, doDie) |
 | `actor/instance/ControllableAirShip.java` | 349 | ported, not audited | game_loop/space/clan_airships.rs |  |
 | `actor/instance/Decoy.java` | 288 | audited | game_loop/npc/decoy.rs, game_loop/skills/effects/summoning.rs | parity-audit-2026-12-23-round13-skill-objects §3 (was spawned as a plain NPC; now the decoy with its skill/hate tasks, life, CharInfo, isAutoAttackable) |
@@ -310,13 +310,13 @@ folded into one row that names every file. Paths are relative to `model/`.
 | `actor/instance/Guard.java` | 235 | audited, round 13 | game_loop/npc/ai/perception.rs, game_loop/npc/mod.rs | parity-audit-2026-12-23-round13-npc-world §1 |
 | `actor/instance/KrateisCubeManager.java` | 149 | ported, not audited | game_loop/events/krateis_cube.rs |  |
 | `actor/instance/KrateisMatchManager.java` | 113 | ported, not audited | game_loop/npc/mod.rs |  |
-| `actor/instance/Merchant.java` | 99 | partial | game_loop/commerce/shop.rs | parity-audit-2026-12-22 §B NPC shops (buy/sell/refund); showBuyWindow tax path not named |
+| `actor/instance/Merchant.java` | 99 | audited, round 17 | game_loop/commerce/shop.rs | parity-audit-2026-12-24-round17-economy-leftovers §5 (isAutoAttackable F, showBuyWindow compared) |
 | `actor/instance/Monster.java` | 227 | audited, round 13 | game_loop/npc/mod.rs | parity-audit-2026-12-23-round13-npc-world §2 |
 | `actor/instance/Pet.java` | 1497 | audited | game_loop/servitor/pet.rs, game_loop/combat/death/resurrect.rs | parity-audit-2026-12-22-round2 pets §3; parity-audit-2026-12-24-round14-summons-pets §3 (doRevive's Revive packet, destroyControlItem, item handling, getSkillLevel). Left: doRevive's setRunning, dropAllItems (no caller) |
 | `actor/instance/PetManager.java` | 484 | audited | game_loop/servitor/evolve.rs | parity-audit-2026-12-24-round14-summons-pets §4. Left: EvolveFinalizer's MagicSkillLaunched, 36478's restore-unsummonpet window (npc not spawned) |
 | `actor/instance/RaceManager.java` | 381 | ported, not audited | game_loop/activities/monster_race.rs |  |
 | `actor/instance/RaidBoss.java` | 85 | audited, round 13 | game_loop/combat/death/progression.rs | parity-audit-2026-12-23-round13-npc-world §2. Earlier: parity-audit-2026-12-22 status (getVitalityPoints, raid exp) |
-| `actor/instance/SchemeBuffer.java` | 884 | ported, not audited | data/scheme_buffer.rs | custom NPC 50008 (dist/custom) |
+| `actor/instance/SchemeBuffer.java` | 884 | audited, round 17 | data/scheme_buffer.rs | parity-audit-2026-12-24-round17-economy-leftovers §10. Left: NPC 50008 not spawned on the dist, its pages not ported |
 | `actor/instance/Servitor.java` | 619 | audited | game_loop/servitor/restore.rs, game_loop/servitor/lifetime.rs | parity-audit-2026-12-22-round2 pets §4; parity-audit-2026-12-24-round14-summons-pets §5 |
 | `actor/instance/Shuttle.java` | 152 | ported, not audited | game_loop/space/shuttles.rs |  |
 | `actor/instance/SiegeFlag.java` | 196 | audited, round 16 | game_loop/siege/battlefield.rs | parity-audit-2026-12-23-round3 §5.2; parity-audit-2026-12-24-round16-castles-forts §8. Left: onAction's 100 height limit |
@@ -329,23 +329,23 @@ folded into one row that names every file. Paths are relative to `model/`.
 | `actor/instance/UCManager.java` | 286 | ported, not audited | game_loop/events/underground_coliseum.rs |  |
 | `actor/instance/UCTower.java` | 91 | ported, not audited | game_loop/events/underground_coliseum.rs |  |
 | `actor/instance/VillageMaster.java` | 340 | audited, round 16 | game_loop/client/bypass.rs, game_loop/clans/ | parity-audit-2026-12-24-round16-clans §6 (change_clan_leader, instant activation, create/dissolve ally, dissolve/recover clan; Salvation has no sub-pledge or rename bypasses). Earlier: parity-audit-2026-12-22 §C Clan (create, join, level-up) and §D class pages. Left: alliance names accept non-decimal numerics |
-| `actor/instance/Warehouse.java` | 68 | partial | game_loop/commerce/warehouse.rs | parity-audit-2026-12-22 §B Warehouse |
+| `actor/instance/Warehouse.java` | 68 | audited, round 17 | game_loop/commerce/warehouse.rs | parity-audit-2026-12-24-round17-economy-leftovers §5 (isAutoAttackable F) |
 
 ### `actor/request`
 
 | Java path | lines | status | port location | audit ref / note |
 |---|---:|---|---|---|
-| `actor/request/AbilityLearnRequest.java` | 40 | ported, not audited | game_loop/skills/ability.rs |  |
-| `actor/request/AbstractRequest.java` | 91 | ported, not audited | model/components/commerce.rs |  |
-| `actor/request/AdenaDistributionRequest.java` | 79 | ported, not audited | model/components/social.rs |  |
+| `actor/request/AbilityLearnRequest.java` | 40 | audited, round 17 | game_loop/skills/ability.rs | parity-audit-2026-12-24-round17-economy-leftovers §9.2 |
+| `actor/request/AbstractRequest.java` | 91 | audited, round 17 | model/components/commerce.rs | parity-audit-2026-12-24-round17-economy-leftovers §9.2 |
+| `actor/request/AdenaDistributionRequest.java` | 79 | audited, round 17 | model/components/social.rs | parity-audit-2026-12-24-round17-economy-leftovers §9.2 |
 | `actor/request/CompoundRequest.java` | 72 | audited | game_loop/items/compound.rs | holder; flow compared in parity-audit-2026-12-22-round2 Extra: item compound |
 | `actor/request/EnchantItemAttributeRequest.java` | 73 | audited | game_loop/items/attributes.rs | holder; flow compared in parity-audit-2026-12-22-round2 §3 Attributes |
 | `actor/request/EnchantItemRequest.java` | 84 | audited | model/components/commerce.rs | holder; its flow compared in parity-audit-2026-12-22 §A Enchanting |
 | `actor/request/PartyRequest.java` | 64 | audited | game_loop/party/ | parity-audit-2026-12-22 §C Party (invite timers) |
 | `actor/request/PrimeShopRequest.java` | 36 | n/a |  | prime shop: config-disabled (SCOPE.md) |
-| `actor/request/RewardRequest.java` | 40 | ported, not audited | game_loop/clans/mission.rs |  |
-| `actor/request/SayuneRequest.java` | 152 | ported, not audited | game_loop/space/sayune.rs |  |
-| `actor/request/ShapeShiftingItemRequest.java` | 78 | ported, not audited | model/components/commerce.rs |  |
+| `actor/request/RewardRequest.java` | 40 | audited, round 17 | game_loop/clans/mission.rs, model/components/social.rs | parity-audit-2026-12-24-round17-economy-leftovers §9.1 (300 ms lock F) |
+| `actor/request/SayuneRequest.java` | 152 | audited, round 17 | game_loop/space/sayune.rs | parity-audit-2026-12-24-round17-economy-leftovers §9.2 |
+| `actor/request/ShapeShiftingItemRequest.java` | 78 | audited, round 17 | model/components/commerce.rs | parity-audit-2026-12-24-round17-economy-leftovers §9.2 |
 
 ### `actor/stat`
 
@@ -478,7 +478,7 @@ folded into one row that names every file. Paths are relative to `model/`.
 
 | Java path | lines | status | port location | audit ref / note |
 |---|---:|---|---|---|
-| `buylist/Product.java` | 186 | ported, not audited | data/buy_list_data.rs | buy/sell flow matched in parity-audit-2026-12-22 §B; restock logic not named |
+| `buylist/Product.java` | 186 | audited, round 17 | data/buy_list_data.rs | parity-audit-2026-12-24-round17-economy-leftovers §6. Left: 60 s restock sweep cadence (BuyListTaskManager) |
 | `buylist/ProductList.java` | 78 | n/a | data/buy_list_data.rs | data holder |
 
 ### `captcha`
@@ -825,7 +825,7 @@ folded into one row that names every file. Paths are relative to `model/`.
 | `item/appearance/AppearanceHandType.java` | 27 | n/a | data/appearance_data.rs | data holder / enum |
 | `item/appearance/AppearanceHolder.java` | 82 | n/a | data/appearance_data.rs | data holder / enum |
 | `item/appearance/AppearanceMagicType.java` | 27 | n/a | data/appearance_data.rs | data holder / enum |
-| `item/appearance/AppearanceStone.java` | 566 | ported, not audited | game_loop/items/appearance.rs, data/appearance_data.rs |  |
+| `item/appearance/AppearanceStone.java` | 566 | audited, round 17 | game_loop/items/appearance.rs, data/appearance_data.rs | parity-audit-2026-12-24-round17-economy-leftovers §8. Left: isCrafting() busy gate (unreachable) |
 | `item/appearance/AppearanceTargetType.java` | 29 | n/a | data/appearance_data.rs | data holder / enum |
 | `item/appearance/AppearanceType.java` | 29 | n/a | data/appearance_data.rs | data holder / enum |
 
@@ -853,13 +853,13 @@ folded into one row that names every file. Paths are relative to `model/`.
 
 | Java path | lines | status | port location | audit ref / note |
 |---|---:|---|---|---|
-| `item/enchant/AbstractEnchantItem.java` | 216 | partial | data/enchant_data.rs | parity-audit-2026-12-22 §A Enchanting (blessed support, gates); isValid not compared in full |
-| `item/enchant/EnchantItemGroup.java` | 99 | ported, not audited | data/enchant_data.rs |  |
-| `item/enchant/EnchantRateItem.java` | 99 | ported, not audited | data/enchant_data.rs |  |
+| `item/enchant/AbstractEnchantItem.java` | 216 | audited, round 17 | data/enchant_data.rs | parity-audit-2026-12-24-round17-economy-leftovers §2.1, §2.3 (enchant limit F) |
+| `item/enchant/EnchantItemGroup.java` | 99 | audited, round 17 | data/enchant_data.rs | parity-audit-2026-12-24-round17-economy-leftovers §2.3 |
+| `item/enchant/EnchantRateItem.java` | 99 | audited, round 17 | data/enchant_data.rs | parity-audit-2026-12-24-round17-economy-leftovers §2.3 |
 | `item/enchant/EnchantResultType.java` | 27 | n/a |  | plain enum |
-| `item/enchant/EnchantScroll.java` | 228 | partial | data/enchant_data.rs | parity-audit-2026-12-22 §A Enchanting |
-| `item/enchant/EnchantScrollGroup.java` | 84 | ported, not audited | data/enchant_data.rs |  |
-| `item/enchant/EnchantSupportItem.java` | 64 | partial | data/item_data/kinds.rs | parity-audit-2026-12-22 §A Enchanting (blessed scroll + support) |
+| `item/enchant/EnchantScroll.java` | 228 | audited, round 17 | data/enchant_data.rs | parity-audit-2026-12-24-round17-economy-leftovers §2.2–2.3 (altScrollGroupId F). Left: attribute-crystal safe scrolls (no dist item) |
+| `item/enchant/EnchantScrollGroup.java` | 84 | audited, round 17 | data/enchant_data.rs | parity-audit-2026-12-24-round17-economy-leftovers §2.3 |
+| `item/enchant/EnchantSupportItem.java` | 64 | audited, round 17 | data/item_data/kinds.rs | parity-audit-2026-12-24-round17-economy-leftovers §2.3. Left: down supports (no dist item) |
 
 ### `item/enchant/attribute`
 
@@ -887,14 +887,14 @@ folded into one row that names every file. Paths are relative to `model/`.
 |---|---:|---|---|---|
 | `item/holders/AgathionSkillHolder.java` | 72 | n/a | data/agathion_data.rs | data holder / enum |
 | `item/holders/ArmorsetSkillHolder.java` | 86 | n/a | game_loop/items/armor_sets.rs | data holder / enum |
-| `item/holders/DropProtection.java` | 109 | ported, not audited | game_loop/combat/death/rewards.rs | raid 15 s protection fixed in parity-audit-2026-12-22; the class itself not compared |
+| `item/holders/DropProtection.java` | 109 | audited, round 17 | game_loop/items/ground_items.rs | parity-audit-2026-12-24-round17-economy-leftovers §3 (F: party-only 15 s lock on every NPC drop) |
 | `item/holders/ExtractableProduct.java` | 83 | n/a | data/item_data/template.rs | data holder / enum |
 | `item/holders/ExtractableProductItem.java` | 54 | n/a | model/skill/effects.rs | data holder / enum |
 | `item/holders/InitialEquipment.java` | 42 | n/a |  | data holder / enum |
 | `item/holders/ItemChanceHolder.java` | 117 | n/a |  | data holder |
 | `item/holders/ItemEnchantHolder.java` | 78 | n/a |  | data holder / enum |
 | `item/holders/ItemHolder.java` | 79 | n/a | config/champion.rs | data holder / enum |
-| `item/holders/ItemInfo.java` | 479 | ported, not audited | network/enter_world.rs, network/trade.rs |  |
+| `item/holders/ItemInfo.java` | 479 | audited, round 17 | network/enter_world.rs, network/trade.rs | parity-audit-2026-12-24-round17-economy-leftovers §4 (Product row F). Left: available byte / trade-row variant in other packets |
 | `item/holders/ItemPointHolder.java` | 53 | n/a |  | data holder / enum |
 | `item/holders/ItemSkillHolder.java` | 57 | n/a | data/item_data/template.rs | data holder / enum |
 | `item/holders/PetItemHolder.java` | 37 | n/a | game_loop/items/etc_item.rs | data holder / enum |
@@ -974,10 +974,10 @@ folded into one row that names every file. Paths are relative to `model/`.
 | `options/OptionDataGroup.java` | 56 | audited | data/variation_data.rs | parity-audit-2026-12-22-round2 §2 Augmentation Compared (fee lookup, category roll) |
 | `options/OptionSkillHolder.java` | 60 | n/a | data/option_data.rs | data holder / enum |
 | `options/OptionSkillType.java` | 27 | n/a | game_loop/skills/effects/triggers.rs | data holder / enum |
-| `options/Options.java` | 287 | ported, not audited | game_loop/stats/options.rs | apply/remove only skimmed (parity-audit-2026-12-22-round2 augmentation Not reached) |
+| `options/Options.java` | 287 | audited, round 17 | game_loop/stats/options.rs | parity-audit-2026-12-24-round17-economy-leftovers §1 (traits, same-id, SkillCoolTime F) |
 | `options/Variation.java` | 60 | audited | data/variation_data.rs | parity-audit-2026-12-22-round2 §2 Augmentation Compared (fee lookup, category roll) |
 | `options/VariationFee.java` | 49 | audited | data/variation_data.rs | parity-audit-2026-12-22-round2 §2 Augmentation Compared (fee lookup, category roll) |
-| `options/VariationInstance.java` | 81 | ported, not audited | game_loop/stats/options.rs |  |
+| `options/VariationInstance.java` | 81 | audited, round 17 | game_loop/stats/options.rs | parity-audit-2026-12-24-round17-economy-leftovers §1.6 |
 | `options/VariationWeaponType.java` | 26 | n/a | data/variation_data.rs | data holder / enum |
 
 ### `petition`
@@ -1215,7 +1215,7 @@ folded into one row that names every file. Paths are relative to `model/`.
 
 | Java path | lines | status | port location | audit ref / note |
 |---|---:|---|---|---|
-| `teleporter/TeleportHolder.java` | 381 | partial | data/teleporter_data.rs, game_loop/npc/teleporter.rs | parity-audit-2026-12-22 §C Gatekeepers (fees, half price, noble). Not covered: clan-hall doTeleport (parity-audit-2026-12-22-round2) |
+| `teleporter/TeleportHolder.java` | 381 | audited, round 17 | data/teleporter_data.rs, game_loop/npc/teleporter.rs | parity-audit-2026-12-24-round17-economy-leftovers §7 (nearest-castle busy check F). Left: half-price window in UTC; clan-hall doTeleport in parity-audit-2026-12-22-round2 |
 | `teleporter/TeleportLocation.java` | 104 | n/a | data/teleporter_data.rs | data holder |
 
 ### `undergroundColiseum`

@@ -356,8 +356,8 @@ fn validity(world: &World, player: i32, scroll_oid: i32, item_oid: i32) -> bool 
     )
 }
 
-/// The two `Player.ini` gates the data layer cannot reach, resolved for one
-/// item: `EnchantBlackList` membership and `DisableOverEnchanting`.
+/// The `Player.ini` gate the data layer cannot reach, resolved for one item:
+/// `EnchantBlackList` membership.
 fn target_gates(world: &World, item_id: i32) -> crate::data::enchant_data::TargetGates {
     crate::data::enchant_data::TargetGates {
         blacklisted: world
@@ -366,8 +366,21 @@ fn target_gates(world: &World, item_id: i32) -> crate::data::enchant_data::Targe
             .enchant_black_list
             .binary_search(&item_id)
             .is_ok(),
-        disable_over_enchanting: world.cfg.character.disable_over_enchanting,
     }
+}
+
+/// `RequestEnchantItem`'s over-enchant clause, on top of `isValid`:
+/// `DISABLE_OVER_ENCHANTING && (level == scroll.maxEnchant || level ==
+/// template.enchantLimit (non-zero))`.
+fn enchant_over_limit(
+    world: &World,
+    scroll: &crate::data::enchant_data::EnchantScroll,
+    target: &crate::data::item_data::template::ItemTemplate,
+    current: i32,
+) -> bool {
+    world.cfg.character.disable_over_enchanting
+        && (current == scroll.max_enchant
+            || (target.enchant_limit != 0 && current == target.enchant_limit))
 }
 
 /// `RequestEnchantItem` (0x5F): consume the scroll, roll, and apply the result.
@@ -461,7 +474,8 @@ pub(crate) fn handle_enchant(world: &mut World, client_id: u32, body: &[u8]) {
         &target_tpl,
         current,
         target_gates(world, target_tpl.item_id),
-    ) {
+    ) || enchant_over_limit(world, &scroll, &target_tpl, current)
+    {
         inappropriate(world);
         return;
     }
@@ -604,7 +618,7 @@ pub(crate) fn handle_enchant(world: &mut World, client_id: u32, body: &[u8]) {
     let chance_no_bonus = world.data.enchant.base_chance(
         &target_tpl,
         target_tpl.is_magic_weapon,
-        scroll.scroll_group_id,
+        scroll.scroll_group_for(target_tpl.item_id),
         current,
         scroll.safe_enchant,
         0.0,

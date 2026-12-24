@@ -16,11 +16,8 @@ need an audit first. V items come first in each group.
 
 ## Items
 
-- [ ] **V** Augment/option `AttackTrait` and `DefenceTrait` effects (340 + 672 options) do nothing: the option runtime (`game_loop/stats/options.rs`) folds only stat modifiers; needs a trait fold on equip/unequip — round13-stat-registries §3.3, round13-skill-trees-item-data §8
 - [ ] **V** Cursed weapon drop: Java's checkDrop excludes Defender/Guard/GrandBoss/FeedableBeast/FortCommander and drops through dropItem (scatter, instance, 15 s protection); the port refuses cursed killers and every raid, drops on the exact spot with no protection, and checks the cursed branch before the pickup gates — round13-skill-trees-item-data §7.1.5
 - [ ] **M** Freight to an offline recipient is refused after the fact (items and fee come back a moment later); Java refuses up front — 2026-12-22 §Status (Freight)
-- [ ] **M** Not compared: augment options when equipped — instant option effects, reuse-timestamp restore (SkillCoolTime), subclass-change removeBonus vs Options.apply/remove — 2026-12-22-round2 §Crafting/augment, Not reached
-- [ ] **M** Not compared: how enchanting interacts with augments and attributes — 2026-12-22-round2 §Crafting/augment, Not reached
 - [ ] **M** Fishing: CharInfo writes zeros for the bob after fishing; Java writes the last bob location (zeros after a failed cast) with flag 0 — round4-fishing §4.11
 - [ ] **M** addAdena callers' messages "You have failed to earn $s1 adena." and "You have exceeded your out-of-pocket adena limit." not sent (the cap itself is fixed) — round10-player-a §4.1
 - [ ] **M** Not audited: recipe book registerCommonRecipeList/registerDwarvenRecipeList/unregisterRecipeList and their DB writes — round10-player-a §Not reached
@@ -44,12 +41,10 @@ need an audit first. V items come first in each group.
 - [ ] **M** Not compared: giveSkillsToOwner/removeSkillsFromOwner for ENCHT_ATTR_RUNE items — round12-items-b §Not reached
 - [ ] **M** Not compared: visual-set skills (applyVisualSetSkills) — round12-items-b §Not reached
 - [ ] **M** Not compared: Item.dropMe geodata Z/position clamp — round12-items-b §Not reached
-- [ ] **M** Not compared: Item.updateDatabase lazy-update and LEASE rules — round12-items-b §Not reached
 - [ ] **M** CursedWeapon.activate has no mounted check — round13-skill-trees-item-data §7.1.6
 - [ ] **M** CursedWeaponsManager.controlPlayers at boot (reset reputation on stray holders) not ported — round13-skill-trees-item-data §7.1.6
 - [ ] **M** Cursed weapon region message uses the monster's coordinates — round13-skill-trees-item-data §7.1.6
 - [ ] **M** ItemsOnGroundManager: the port stores drop_time -1 for an NPC drop whose decay is not armed (Java keeps a real stamp) — round13-skill-trees-item-data §7.2.3
-- [ ] **M** Loot protection: Java has ownerId (CC-aware) plus DropProtection (15 s, killer's party only) on every NPC drop; the port has one CC-aware owner check, so a CC member outside the killer's party loots at once — round13-skill-trees-item-data §7.3.1
 - [ ] **M** The `pets` DB row is deleted on only three item-destroy paths; should be every collar destroy — round13-skill-trees-item-data §7.3.2
 - [ ] **J** Drop roll kept as Java writes it: grouped drops roll per line against the cumulative chance, and the occurrence test applies the per-id rate twice (`NpcTemplate.calculateDrops`, pinned by `drop_parity_tests`); fix per the Salvation-quirks rule — 2026-12-22 §Status (Drops), §E
 - [ ] **J** Duplicate item id 48133 in two ItemData files: Java keeps whichever its hash set puts last, the port the one that sorts first; pick one rule on purpose — round8-templates §ItemData 12
@@ -120,7 +115,6 @@ need an audit first. V items come first in each group.
 - [ ] **M** Passive-stance sidestep (SummonAI.avoidAttack): the port moves at once, not on Java's next 100 ms tick, and an evaded blow does not trigger it — 2026-12-22-round2 §Status (Pets 2.9)
 - [ ] **M** Not compared: the Trandon, Monk of Chaos, Healer Trainer and Alchemist Manager scripts beyond the list openers — 2026-12-22-round2 §Skill learning, Not covered
 - [ ] **M** Not compared line by line: unsummon on a subclass change (Player.setActiveClass) — 2026-12-22-round2 §Pets, Not reached
-- [ ] **M** Not checked: CommissionManager.isAutoAttackable (monsters may attack the commission manager) — round4-auction §Not reached
 - [ ] **M** Being attacked should make an NPC think at once (Java onIntentionAttack after the first blow); the port waits for the next 1 s think — round7-monster-ai §4.4
 - [ ] **M** NPC isInCombat (attack stance) not modelled; the ATTACK intention stands in (RandomAnimation, minion onAssist) — round7-monster-ai §5.2
 - [ ] **M** CreatureSeeTaskManager: Java sweeps only NPCs in active regions; `handle_creature_see_sweep` sweeps every registered creature (~34 test fixtures depend on this) — round7-monster-ai §6.1
@@ -152,7 +146,6 @@ need an audit first. V items come first in each group.
 - [ ] **M** Decoy.sendPacket forwards packets to the owner; the port has no such forwarding (nothing sends to a decoy today) — round13-skill-objects §3.4
 - [ ] **M** Doppelganger copies the owner's pvp flag and team once at spawn; Java reads them live — round13-skill-objects §3.5
 - [ ] **M** Doppelganger's 3-arg reduceCurrentHp damage message to the owner not ported — round13-skill-objects §3.6
-- [ ] **J** Teleporter's nearest-castle siege check is not in the port; decide whether to port it — 2026-12-22 §E (Not in the port)
 - [ ] **M** NPC normal follow re-aims on a 1 s chain timed from each follow's start, not Java's one server-wide 1000 ms `CreatureFollowTaskManager` schedule — chase re-aim check 2026-12-24
 - [ ] **M** The player chase never pathfinds (`chase_pawn` sets `geo_path: None`), so Java's 2 s geodata re-aim timeout never applies — chase re-aim check 2026-12-24
 - [ ] **M** Summon `setImmobilized` does not remember the follow state — round14-summons-pets §2.4
@@ -501,7 +494,6 @@ need an audit first. V items come first in each group.
 - [ ] **M** ArrivedTask.broadcastInfo on walker arrival — round13-npc-world §7.4 (client refresh, no state change)
 - [ ] **M** Walker route with `repeat` and no repeat style (Java stops at the last node, the port ends the route) — round13-npc-world §7.5 (no dist route has it)
 - [ ] **M** Cubic MagicSkillUse broadcast from the owner, not the cubic — round13-skill-objects §1.13 (client-only, same animation)
-- [ ] **M** Per-item altScrollGroupId in EnchantItemGroupsData — round13-skill-trees-item-data §3.2 (no dist data uses it)
 - [ ] **M** Load-time item-type check skipping bad enchant scrolls/supports — round13-skill-trees-item-data §3.3 (all dist entries pass)
 - [ ] **M** `magicWeapon` compared case-sensitively — round13-skill-trees-item-data §3.4 (dist writes lowercase)
 - [ ] **M** EnchantItemOptionsData log counter counts a line Java skips — round13-skill-trees-item-data §3.4 (log only)

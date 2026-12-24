@@ -9,6 +9,10 @@
 //! the grade-penalty and clan-skill pumps use), keyed by a synthetic negative
 //! skill id so they can be removed again and never collide with a real skill.
 //!
+//! Round 17: the option's `AttackTrait`/`DefenceTrait` effects (340 + 672
+//! options) are merged onto the wearer's trait tables alongside that buff and
+//! unmerged with it.
+//!
 //! Also applied: the option's **passive skills**, granted like the actives
 //! (Java `addSkill(skill, false)` for both): they go into [`OptionSkills`],
 //! so the conditioned passive pump applies every effect kind they carry under
@@ -28,8 +32,11 @@
 //! [`OptionTriggers`].
 
 use crate::game_loop::admin::refresh_skill_list;
+use crate::game_loop::skills::effects::{
+    merge_attack_traits, merge_defence_traits, remove_attack_traits, remove_defence_traits,
+};
 use crate::game_loop::stats::context::with_stat_ctx;
-use crate::model::components::skills::{OptionSkills, OptionTriggers};
+use crate::model::components::skills::{Buffs, OptionSkills, OptionTriggers};
 use crate::model::inventory::Inventory;
 use crate::model::skill::BuffSlot;
 use crate::model::skill::active_buff::ActiveBuff;
@@ -56,7 +63,8 @@ pub(crate) fn apply_item_options(world: &mut World, player_oid: i32, item_object
 /// Java reaches this through `restoreCharData` → the equip listeners; there is
 /// no equivalent replay here, so it is done explicitly. Idempotent by
 /// construction: each option lands as one buff keyed by
-/// [`option_buff_id`], and the skill grants are map inserts.
+/// [`option_buff_id`] (a re-apply replaces it, traits included), and the skill
+/// grants are map inserts.
 pub(crate) fn apply_equipped_item_options(world: &mut World, player_oid: i32) {
     let equipped: Vec<i32> = world
         .objects
@@ -96,8 +104,11 @@ pub(crate) fn remove_item_options(world: &mut World, player_oid: i32, item_objec
 /// read option ids from, so it removed nothing. Zeroes are ignored, so an
 /// unaugmented item's `[0, 0]` is a no-op.
 pub(crate) fn remove_option_ids(world: &mut World, player_oid: i32, option_ids: &[i32]) {
+    // `Options.remove(player)` per id — drop its contribution and rebuild.
     for &option_id in option_ids.iter().filter(|&&id| id != 0) {
-        remove_option(world, player_oid, option_id);
+        remove_option_skills(world, player_oid, option_id);
+        drop_option_buff(world, player_oid, option_id);
+        crate::game_loop::skills::effects::recompute_max_vitals(world, player_oid);
     }
 }
 
@@ -122,21 +133,34 @@ fn option_ids_of(world: &World, player_oid: i32, item_object_id: i32) -> Vec<i32
         .unwrap_or_default()
 }
 
-/// `Options.apply(player)`, narrowed to the stat half: the option's own effects
-/// plus every effect of its passive skills.
+/// `Options.apply(player)`: the skill halves, then the option's own effects —
+/// stat modifiers as one passive buff, and (round 17) its `AttackTrait` /
+/// `DefenceTrait` effects merged onto the wearer's trait tables, as Java's
+/// `BuffInfo.initializeEffects` runs their `onStart`.
+///
+/// Java's `EffectList.addOption` keeps **one** info per option id: a second
+/// apply of the same id replaces the first. The port used to push a second
+/// passive buff (stats doubled while both items were worn). **J, fixed:** the
+/// replaced Java info is only `setInUse(false)` — its `onExit` never runs, so a
+/// trait option applied twice left one copy of its traits on the player for
+/// good. Here the old copy is unmerged before the new one lands.
 fn apply_option(world: &mut World, player_oid: i32, option_id: i32) {
     // The skill halves run first and unconditionally: an option can grant an
     // active skill or a trigger while contributing no stats at all (1793
     // `<active_skill>` rows on this dist, and plenty of options carry nothing
-    // else), so they must not sit behind the `effects.is_empty()` bail below.
+    // else), so they must not sit behind the `has_effects` bail below.
     apply_option_skills(world, player_oid, option_id);
 
-    let Some(effects) = world.data.options.get(option_id).map(|e| e.effects.clone()) else {
+    let Some(entry) = world.data.options.get(option_id) else {
         return;
     };
-    if effects.is_empty() {
+    if !entry.has_effects() {
         return;
     }
+    let effects = entry.effects.clone();
+    let attack_traits = entry.attack_traits.clone();
+    let defence_traits = entry.defence_traits.clone();
+    drop_option_buff(world, player_oid, option_id);
     let buff = ActiveBuff {
         displayed: true,
         skill_id: option_buff_id(option_id),
@@ -157,17 +181,33 @@ fn apply_option(world: &mut World, player_oid: i32, option_id: i32) {
         effects,
     };
     with_stat_ctx(world, player_oid, |ctx| ctx.apply(buff));
+    // `AttackTrait.onStart` / `DefenceTrait.onStart`.
+    merge_attack_traits(world, player_oid, &attack_traits);
+    merge_defence_traits(world, player_oid, &defence_traits);
     // MaxHp/MaxMp/MaxCp options don't reach `recalculate_stats`, which is why
     // the buff paths all follow up with this.
     crate::game_loop::skills::effects::recompute_max_vitals(world, player_oid);
 }
 
-/// `Options.remove(player)` — drop this option's contribution and rebuild.
-fn remove_option(world: &mut World, player_oid: i32, option_id: i32) {
-    remove_option_skills(world, player_oid, option_id);
+/// `EffectList.removeOption` for one option id: unmerge its traits
+/// (`onExit`) and take its stat buff off. A no-op when the option is not on,
+/// so the traits are never unmerged without having been merged.
+fn drop_option_buff(world: &mut World, player_oid: i32, option_id: i32) {
     let skill_id = option_buff_id(option_id);
+    let on = world
+        .objects
+        .get_component::<Buffs>(&player_oid)
+        .is_some_and(|b| b.0.iter().any(|x| x.skill_id == skill_id));
+    if !on {
+        return;
+    }
+    if let Some(entry) = world.data.options.get(option_id) {
+        let attack_traits = entry.attack_traits.clone();
+        let defence_traits = entry.defence_traits.clone();
+        remove_attack_traits(world, player_oid, &attack_traits);
+        remove_defence_traits(world, player_oid, &defence_traits);
+    }
     with_stat_ctx(world, player_oid, |ctx| ctx.remove(skill_id));
-    crate::game_loop::skills::effects::recompute_max_vitals(world, player_oid);
 }
 
 /// `Options.apply`'s skill half — the active and passive skills and the
@@ -179,10 +219,12 @@ fn remove_option(world: &mut World, player_oid: i32, option_id: i32) {
 /// is persisted: they go into [`OptionSkills`] instead.
 ///
 /// The reuse-timestamp restore Java does alongside (`getSkillRemainingReuseTime`
-/// → `addTimeStamp`/`disableSkill` + `SkillCoolTime`) is a no-op here: this
-/// port keeps reuse entries keyed by skill id in `Reuses` whether or not the
-/// skill is currently known, so a cooldown already survives unequip/re-equip
-/// without being re-armed.
+/// → `addTimeStamp`/`disableSkill`) is a no-op here: this port keeps reuse
+/// entries keyed by skill id in `Reuses` whether or not the skill is currently
+/// known, so a cooldown already survives unequip/re-equip without being
+/// re-armed. The `SkillCoolTime` Java sends whenever one of the granted skills
+/// is active is sent (round 17), so the client redraws a cooldown still
+/// running on a re-equipped weapon's skill.
 fn apply_option_skills(world: &mut World, player_oid: i32, option_id: i32) {
     let Some(entry) = world.data.options.get(option_id) else {
         return;
@@ -198,6 +240,14 @@ fn apply_option_skills(world: &mut World, player_oid: i32, option_id: i32) {
             skills.grant(skill_id, level, 0);
         }
     }
+    // `addSkill`'s `updateTimeStamp`: set by any active skill granted.
+    let update_timestamp = actives.iter().chain(&passives).any(|&(id, level)| {
+        world
+            .data
+            .skill_data
+            .get(id, level)
+            .is_some_and(crate::game_loop::items::item_skills::is_active)
+    });
     if let Some(reg) = world
         .objects
         .get_component_mut::<OptionTriggers>(&player_oid)
@@ -211,6 +261,10 @@ fn apply_option_skills(world: &mut World, player_oid: i32, option_id: i32) {
     if !passives.is_empty() {
         // `recalculateStats(true)`: the passives pump.
         crate::game_loop::stats::passive_skills::refresh_conditioned_passives(world, player_oid);
+    }
+    // Java sends it from inside `addSkill`, ahead of the closing skill list.
+    if update_timestamp {
+        crate::game_loop::items::item_skills::send_cool_time(world, player_oid);
     }
     refresh_skill_list(world, player_oid);
 }
