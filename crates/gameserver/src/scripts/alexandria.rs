@@ -84,6 +84,10 @@ impl QuestScript for Alexandria {
             "littleDevil" => &LITTLE_DEVILS,
             _ => return None,
         };
+        // J, fixed: Java's walk tests `(chance >= chance2) && (chance2 <
+        // chance3)`, which the first entry always passes (chance2 is 0), so
+        // every trade gave the 600-in-1000 agathion. The draw picks by the
+        // listed chances, as the table means.
         let draw = ctx.roll(1000);
         let mut total = 0;
         let (index, &(item, _)) = agathions.iter().enumerate().find(|(_, (_, chance))| {

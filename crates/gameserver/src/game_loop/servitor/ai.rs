@@ -1271,3 +1271,43 @@ pub(crate) fn all_servitors_defend(world: &mut World, summon_oid: i32, attacker_
         _ => defend_attack(world, summon_oid, attacker_oid),
     }
 }
+
+/// Whether the summon follows its owner (`Summon.getFollowStatus()`): off
+/// while it is on Hold.
+pub(crate) fn summon_follows(world: &World, summon_oid: i32) -> bool {
+    world
+        .objects
+        .get_component::<ServitorOf>(&summon_oid)
+        .is_some_and(|l| l.following)
+}
+
+/// A script's `summon.getAI().setIntention(Intention.CAST, skill, target)`
+/// (the baby pets' heals and buffs): in reach the summon casts at once
+/// (`doCast`, no `<conditions>`); out of reach it keeps the order and walks up
+/// first ([`summon_cast_think`]). The caller has run
+/// `SkillCaster.checkUseConditions`. Returns whether the cast started or the
+/// order was taken.
+pub(crate) fn summon_cast_intention(
+    world: &mut World,
+    summon_oid: i32,
+    target_oid: i32,
+    skill: &crate::model::skill::Skill,
+) -> bool {
+    if in_cast_range(world, summon_oid, target_oid, skill) {
+        world
+            .objects
+            .remove_component::<SummonCastOrder>(&summon_oid);
+        crate::game_loop::npc::ai::stop_npc(world, summon_oid);
+        return crate::game_loop::npc::cast::cast_checked(world, summon_oid, target_oid, skill);
+    }
+    world.objects.add_components(
+        &summon_oid,
+        SummonCastOrder {
+            skill_id: skill.id,
+            skill_level: skill.level,
+            target_object_id: target_oid,
+        },
+    );
+    walk_to(world, summon_oid, target_oid);
+    true
+}

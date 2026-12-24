@@ -26,6 +26,7 @@ pub(crate) fn spawn_at_boot(world: &mut World) {
     crate::scripts::four_sepulchers::start(world);
     crate::scripts::gainak_siege::start(world);
     crate::scripts::area_scenes::await_lindvior(world);
+    crate::scripts::forge_of_the_gods::spawn_rooney(world);
     let night = crate::game_loop::upkeep::game_time::is_night_at(commons::util::now_millis());
     // `ai/others/Spawns/DayNightSpawns.onSpawnActivate` — place the half of
     // every day/night template that matches the phase we booted into.
@@ -280,7 +281,9 @@ pub(crate) fn npc_in_combat(world: &World, oid: i32) -> bool {
 }
 
 /// Java `onDayNightChange`: day + alive → despawn (30 s retry while he is
-/// fighting); otherwise if he is absent or dead, spawn him.
+/// fighting); night and absent or dead → spawn him. Daybreak never spawns him
+/// (he used to come back at daybreak after a night kill, and at a daytime
+/// boot).
 pub(crate) fn eilhalder_on_day_night_change(world: &mut World, night: bool) {
     let alive = find_by_npc_id(world, EILHALDER).and_then(|oid| {
         world
@@ -300,7 +303,7 @@ pub(crate) fn eilhalder_on_day_night_change(world: &mut World, night: bool) {
             }
         }
         Some((_, true)) => {}
-        _ => {
+        _ if night => {
             crate::game_loop::npc::spawn_npc_at(
                 world,
                 EILHALDER,
@@ -310,6 +313,7 @@ pub(crate) fn eilhalder_on_day_night_change(world: &mut World, night: bool) {
                 0,
             );
         }
+        _ => {}
     }
 }
 

@@ -451,7 +451,7 @@ pub(crate) fn check_use_conditions_for_test(world: &World, npc_oid: i32, skill: 
 /// running cast, MP and the reuse timer. (No shield/weapon conditions — those
 /// are item-gated player checks — and no `isSkillDisabled` silence handling
 /// beyond the abnormal flags below.)
-fn check_use_conditions(world: &World, npc_oid: i32, skill: &Skill) -> bool {
+pub(crate) fn check_use_conditions(world: &World, npc_oid: i32, skill: &Skill) -> bool {
     let Some(vitals) = world.objects.get_component::<Vitals>(&npc_oid) else {
         return false;
     };
