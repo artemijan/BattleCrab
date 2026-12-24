@@ -147,14 +147,16 @@ impl QuestScript for Q10853ToWeakenTheGiants {
         }
         ctx.set_var(&key, (killed + 1).to_string());
         // Java sends the list once a kill, from `onKill`. The kill dispatch's
-        // tail sends it while the step lasts, so only the step's last kill,
-        // after which the list is empty, sends its own.
+        // tail sends it while the step lasts, so only the step's last kill
+        // sends its own: after the `cond` write's (now empty) list, so the
+        // full count is the one the tracker keeps, as in Java.
         if mobs
             .iter()
             .all(|mob| ctx.get_int(&mob.to_string()) >= needed)
         {
-            ctx.send_npc_log_list();
+            let log = self.npc_log_list(ctx);
             ctx.set_cond(next, true);
+            ctx.send_npc_log(&log);
         } else {
             ctx.play_sound(quest_sounds::ITEMGET);
         }

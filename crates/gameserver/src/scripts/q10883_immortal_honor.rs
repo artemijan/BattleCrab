@@ -109,13 +109,16 @@ impl QuestScript for Q10883ImmortalHonor {
                 .iter()
                 .all(|boss| ctx.get_int(&boss.to_string()) > 0);
             // Each member's list once: the kill dispatch's tail already sends
-            // the killer's while the step lasts.
-            if player != killer || done {
+            // the killer's while the step lasts. The last kill's full list
+            // goes after the `cond` write's empty one, so the tracker keeps it.
+            if done {
+                let log = self.npc_log_list(ctx);
+                ctx.set_cond(2, true);
+                ctx.send_npc_log(&log);
+            } else if player != killer {
                 ctx.send_npc_log_list();
             }
-            if done {
-                ctx.set_cond(2, true);
-            } else {
+            if !done {
                 ctx.play_sound(quest_sounds::MIDDLE);
             }
         }

@@ -80,7 +80,8 @@ fn q10853_the_list_goes_out_once_a_kill() {
     kill_one(&mut world, 26139);
     assert_eq!(log_lists(&mut rx), 1);
     kill_one(&mut world, 26140);
-    assert_eq!(log_lists(&mut rx), 1, "the step's last kill");
+    // The `cond` write's empty list, then the full one, as Java.
+    assert_eq!(log_lists(&mut rx), 2, "the step's last kill");
     assert_eq!(quest_cond(&world, PLAYER, Q10853), Some(2));
 }
 
@@ -94,7 +95,8 @@ fn q10883_the_killer_gets_one_list_a_kill() {
     kill_one(&mut world, 26236);
     assert_eq!(log_lists(&mut rx), 1);
     kill_one(&mut world, 26235);
-    assert_eq!(log_lists(&mut rx), 1, "the step's last kill");
+    // The `cond` write's empty list, then the full one, as Java.
+    assert_eq!(log_lists(&mut rx), 2, "the step's last kill");
     assert_eq!(quest_cond(&world, PLAYER, Q10883), Some(2));
 }
 

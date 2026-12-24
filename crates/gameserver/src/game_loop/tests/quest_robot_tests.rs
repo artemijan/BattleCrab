@@ -195,6 +195,13 @@ impl Robot {
         // failed CI once. Seeded, every walk is the same run.
         *world.rng.borrow_mut() = rand::SeedableRng::seed_from_u64(7);
         world.cfg.character.maximum_player_level = 111;
+        // The quests give their own items. The datapack's death drops, picked
+        // up by the test world's auto-loot, filled the bag on long hunts (3,000
+        // of Blacksmith's Soul's leaders and monsters) until every quest
+        // window answered "inventory over 80 %".
+        world.cfg.rates.death_drop_chance_multiplier = 0.0;
+        world.cfg.rates.raid_drop_chance_multiplier = 0.0;
+        world.cfg.rates.drop_chance_by_id.clear();
         // Some of its victims call others upon the robot.
         let flags = crate::model::components::player::AdminFlags {
             invul: true,

@@ -159,12 +159,19 @@ fn q905_pay_wants_level_85() {
 fn q10504_briefing_wants_the_stone() {
     let (mut world, mut rx) = dist_world(85);
     let theodric = npc_here(&mut world, 30755);
+    // The first talk, stone in the bag, gives the quest its state.
+    give_item(&mut world, PLAYER, 990_504, 3865, 1);
     talk(&mut world, theodric, Q10504);
+    world
+        .objects
+        .get_component_mut::<Inventory>(&PLAYER)
+        .unwrap()
+        .remove_item(3865, 1);
     drain(&mut rx);
     event(&mut world, theodric, Q10504, "30755-05.htm");
     assert!(served_any_html(&mut rx).is_none(), "no stone, no briefing");
 
-    give_item(&mut world, PLAYER, 990_504, 3865, 1);
+    give_item(&mut world, PLAYER, 990_505, 3865, 1);
     event(&mut world, theodric, Q10504, "30755-05.htm");
     assert!(any_html(&mut rx).contains("Clear Crystal"));
 }

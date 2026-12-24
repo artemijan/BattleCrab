@@ -163,6 +163,8 @@ fn q139_shadow_fox_part1() {
     bypass(&mut world, "30896-04.htm");
     bypass(&mut world, "30896-19.html");
     assert!(!quest_completed(&world, MEMBER, Q139), "F170");
+    // Round 22: -13 takes only its own step, after -11's talk.
+    bypass(&mut world, "30896-11.html");
     bypass(&mut world, "30896-13.html");
     assert_eq!(quest_cond(&world, MEMBER, Q139), Some(2));
 
