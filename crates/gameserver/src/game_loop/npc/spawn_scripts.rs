@@ -63,6 +63,7 @@ pub(crate) fn on_day_night_change(world: &mut World, night: bool) {
 /// spawned again (F20), and nobody is watching, so nothing is introduced.
 fn apply_phase(world: &mut World, night: bool, boot: bool) -> usize {
     let mut placed = 0;
+    let mut gone: Vec<(usize, usize)> = Vec::new();
     for spawn_idx in 0..world.data.spawn_data.spawns.len() {
         if world.data.spawn_data.spawns[spawn_idx].ai.as_deref() != Some(DAY_NIGHT_AI) {
             continue;
@@ -95,10 +96,13 @@ fn apply_phase(world: &mut World, night: bool, boot: bool) -> usize {
                     }
                 }
             } else {
-                despawn_group(world, spawn_idx, group_idx);
+                despawn_group_npcs(world, spawn_idx, group_idx);
+                gone.push((spawn_idx, group_idx));
             }
         }
     }
+    // `despawnAll`'s pending respawns, all groups in one pass over the queue.
+    cancel_respawns(world, &gone);
     placed
 }
 
@@ -135,9 +139,29 @@ fn group_standing(world: &mut World, spawn_idx: usize, group_idx: usize) -> bool
 }
 
 /// `SpawnGroup.despawnAll` — every NPC still standing from this group's lines
-/// goes, including corpses waiting to decay. Their pending respawns are left
-/// to [`respawn_is_in_phase`], which refuses to place an out-of-phase group.
+/// goes, including corpses waiting to decay, and the respawns still pending
+/// for its lines are called off (`stopRespawn`): one due in a later phase of
+/// the group's own would otherwise stack on that phase's fresh `spawnAll`.
 pub(crate) fn despawn_group(world: &mut World, spawn_idx: usize, group_idx: usize) {
+    despawn_group_npcs(world, spawn_idx, group_idx);
+    cancel_respawns(world, &[(spawn_idx, group_idx)]);
+}
+
+/// The pending `NpcRespawn`s of these groups' lines, dropped. One pass over
+/// the whole scheduler queue (O(n)), so callers batch their groups.
+fn cancel_respawns(world: &mut World, groups: &[(usize, usize)]) {
+    if groups.is_empty() {
+        return;
+    }
+    let groups: std::collections::HashSet<(usize, usize)> = groups.iter().copied().collect();
+    world.scheduler.cancel_where(|t| {
+        matches!(t, crate::scheduler::ScheduledTask::NpcRespawn { spawn_idx, group_idx, .. }
+            if groups.contains(&(*spawn_idx, *group_idx)))
+    });
+}
+
+/// The standing half of [`despawn_group`].
+fn despawn_group_npcs(world: &mut World, spawn_idx: usize, group_idx: usize) {
     let mut victims: Vec<(i32, (i32, i32))> = Vec::new();
     world
         .objects

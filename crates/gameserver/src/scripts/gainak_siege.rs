@@ -10,8 +10,8 @@
 //! it is active is here, beside the war that activates it — the PvP and siege
 //! flags through [`apply_war`], the combat-zone messages, the mount rules and
 //! the flag on the way out from the zone hooks. Java's `NO_SUMMON_FRIEND`
-//! flag ("FIXME: Custom ?") is left out: that zone kind is asked of the
-//! geometry, not of a flag.
+//! flag ("FIXME: Custom ?") is asked through `zones::in_no_summon_friend`,
+//! which reads [`on_battlefield_at_war`].
 //!
 //! Java's `PeaceZone.setEnabled(false)` takes everyone out of the town zone,
 //! and a disabled zone takes nobody back (`ZoneType.isAffected`), so the town

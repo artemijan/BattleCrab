@@ -269,6 +269,15 @@ impl QuestScript for Rooney {
             None => {
                 let to = ROONEY_LOCATIONS[ctx.roll(ROONEY_LOCATIONS.len() as i32) as usize];
                 ctx.npc_teleport(npc, to);
+                // The teleport's `decayMe`/`spawnMe` forgets everyone he had
+                // seen, near the new spot or not.
+                if let Some(seen) = ctx
+                    .world
+                    .objects
+                    .get_component_mut::<crate::model::components::space::SeenCreatures>(&npc)
+                {
+                    seen.0.clear();
+                }
                 ctx.set_npc_script_value(0);
             }
         }

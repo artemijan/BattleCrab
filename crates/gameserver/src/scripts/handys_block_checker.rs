@@ -39,6 +39,12 @@ impl QuestScript for HandysBlockChecker {
     }
 
     fn on_first_talk(&self, ctx: &mut QuestCtx) -> Option<String> {
+        // `EnableBlockCheckerEvent=false`: Java never loads the script, so the
+        // managers show their own chat window (`Npc.showChatWindow`).
+        if !ctx.world.cfg.general.enable_block_checker_event {
+            ctx.show_npc_chat_window();
+            return None;
+        }
         let npc_id = ctx.npc_id;
         block_checker::on_manager_first_talk(ctx.world, ctx.player, npc_id);
         None

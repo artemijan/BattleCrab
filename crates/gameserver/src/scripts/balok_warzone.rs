@@ -75,6 +75,8 @@ const LOCK_UP: &str = "imprission_minions";
 
 /// The warden he has called, kept with the instance.
 const CALLED: &str = "called";
+/// `world.removeNpcs()` after the kill, named by the instance.
+const REMOVE_NPCS: &str = "removeNpcs ";
 
 /// Instance statuses: he is there; his wardens are too.
 const FIGHTING: i32 = 1;
@@ -232,6 +234,13 @@ impl QuestScript for BalokWarzone {
     }
 
     fn on_timer_event(&self, ctx: &mut QuestCtx, event: &str) {
+        if let Some(world) = event.strip_prefix(REMOVE_NPCS) {
+            let world: i32 = world.parse().unwrap_or(0);
+            if ctx.instance_template(world) == TEMPLATE {
+                ctx.remove_instance_npcs(world);
+            }
+            return;
+        }
         let npc = ctx.npc;
         let world = ctx.npc_instance();
         if ctx.instance_template(world) != TEMPLATE || ctx.is_oid_dead(npc) {
@@ -361,6 +370,10 @@ impl QuestScript for BalokWarzone {
                     ctx.npc_do_die(guard, 0);
                 }
             }
+            // `world.removeNpcs()`: corpses, eye and gate vanish at once — on
+            // the next tick, so that the drops and the quest credit, which
+            // follow this hook, still find Balok.
+            ctx.add_timer(&format!("{REMOVE_NPCS}{world}"), 0, 0, 0);
             ctx.instance_set_reenter_time(world);
             let minutes = ctx.world.cfg.general.instance_finish_time_min;
             ctx.finish_instance(world, minutes);

@@ -354,18 +354,41 @@ pub(crate) fn spawn_group(world: &mut World, instance_id: i32, group_name: &str)
     let Some(template) = world.data.instance_templates.get(template_id).cloned() else {
         return Vec::new();
     };
-    let mut spawned = Vec::new();
     for (group_idx, group) in template.groups.iter().enumerate() {
         if !group.name.eq_ignore_ascii_case(group_name) {
             continue;
         }
         for (npc_idx, line) in group.npcs.iter().enumerate() {
             for _ in 0..line.count {
-                spawned.extend(spawn_template_npc(world, instance_id, group_idx, npc_idx));
+                spawn_template_npc(world, instance_id, group_idx, npc_idx);
             }
         }
     }
-    spawned
+    // `getSpawnedNpcs()`: every NPC the group's lines hold, an earlier call's
+    // (corpses included) as well as this one's.
+    group_npcs(world, instance_id, group_name)
+}
+
+/// The NPCs of the instance that groups named `group_name` spawned, in the
+/// order they came.
+fn group_npcs(world: &World, instance_id: i32, group_name: &str) -> Vec<i32> {
+    let Some(inst) = world.instances.get(instance_id) else {
+        return Vec::new();
+    };
+    let Some(template) = world.data.instance_templates.get(inst.template_id) else {
+        return Vec::new();
+    };
+    inst.npcs
+        .iter()
+        .copied()
+        .filter(|oid| {
+            world
+                .objects
+                .get_component::<InstanceSpawn>(oid)
+                .and_then(|s| template.groups.get(s.group_idx))
+                .is_some_and(|g| g.name.eq_ignore_ascii_case(group_name))
+        })
+        .collect()
 }
 
 /// Spawn a single NPC into a live instance (Java `addSpawn(..., instanceId)`),
@@ -644,25 +667,7 @@ pub(crate) fn destroy(world: &mut World, instance_id: i32) {
 /// `Instance.despawnGroup(name)`: delete the NPCs every group of that name
 /// spawned (`SpawnTemplate.despawn`).
 pub(crate) fn despawn_group(world: &mut World, instance_id: i32, group_name: &str) {
-    let Some(inst) = world.instances.get(instance_id) else {
-        return;
-    };
-    let Some(template) = world.data.instance_templates.get(inst.template_id) else {
-        return;
-    };
-    let npcs: Vec<i32> = inst
-        .npcs
-        .iter()
-        .copied()
-        .filter(|oid| {
-            world
-                .objects
-                .get_component::<InstanceSpawn>(oid)
-                .and_then(|s| template.groups.get(s.group_idx))
-                .is_some_and(|g| g.name.eq_ignore_ascii_case(group_name))
-        })
-        .collect();
-    for npc_oid in npcs {
+    for npc_oid in group_npcs(world, instance_id, group_name) {
         crate::game_loop::npc::despawn_npc_by_oid(world, npc_oid);
     }
 }
@@ -963,6 +968,30 @@ fn enter_group(
     };
     group.extend(others.into_iter().filter(|&m| m != player));
     Some(group)
+}
+
+/// The template half of `InstanceScript.enterInstance`'s gate for a player
+/// not yet bound to an instance: `player.isGM() || template.validateConditions
+/// (group, npc)`, refusals sent. For a script whose own `validateConditions`
+/// must come after the template's (Java's order) and before
+/// [`enter_instance`], which asks the template again — a pass sends nothing,
+/// so the second ask is silent.
+pub(crate) fn template_conditions_pass(
+    world: &mut World,
+    player: i32,
+    npc: i32,
+    template_id: i32,
+) -> bool {
+    if crate::game_loop::helpers::is_gm(world, player) {
+        return true;
+    }
+    let Some(template) = world.data.instance_templates.get(template_id).cloned() else {
+        return true; // `enter_instance` logs and refuses
+    };
+    let Some(group) = enter_group(world, &template, player) else {
+        return true; // likewise
+    };
+    validate_conditions(world, &template, &group, npc)
 }
 
 /// `InstanceTemplate.validateConditions` for the condition types the ported

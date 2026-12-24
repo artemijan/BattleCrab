@@ -49,6 +49,8 @@ const DRAGON_KNIGHT_2: i32 = 22845;
 const ELITE_DRAGON_KNIGHT: i32 = 22846;
 const DRAGON_GUARD: i32 = 22852;
 const DRAGON_MAGE: i32 = 22853;
+/// A Lair guard's or mage's spawn heading (`getSpawn().getHeading()`).
+const SPAWN_HEADING: &str = "spawnHeading";
 const WHOS_THERE: i32 = 1_811_137;
 const SHALL_NOT_LEAVE_ALIVE: i32 = 1_911_116;
 const IF_YOU_WISH_TO_SEE_HELL: i32 = 1_911_118;
@@ -272,6 +274,9 @@ impl QuestScript for AreaMonsters {
         let npc = ctx.npc;
         match ctx.npc_id {
             DRAGON_GUARD | DRAGON_MAGE => {
+                // `getSpawn().getHeading()`, kept for the home check.
+                let heading = ctx.npc_heading(npc);
+                ctx.set_npc_var_int(SPAWN_HEADING, heading);
                 ctx.add_repeating_timer("CHECK_HOME", 10_000, npc, 0);
             }
             TUREK_ORC_FOOTMAN => {
@@ -479,10 +484,27 @@ impl QuestScript for AreaMonsters {
                     return;
                 };
                 let away = f64::from(home.0 - x).hypot(f64::from(home.1 - y));
-                if !has_attack_stance(ctx.world, npc) && away > 10.0 {
+                let spawn_heading = ctx.npc_var_int(SPAWN_HEADING);
+                if has_attack_stance(ctx.world, npc) {
+                    return;
+                }
+                if away > 10.0 {
                     ctx.npc_clear_aggro(npc);
                     ctx.npc_set_walking(npc);
                     ctx.npc_move_to(npc, home);
+                } else if heading != spawn_heading {
+                    // `setHeading(spawn heading)` + `ValidateLocation`.
+                    ctx.npc_set_heading(npc, spawn_heading);
+                    let pkt = crate::network::server_packets::validate_location(
+                        npc,
+                        x,
+                        y,
+                        z,
+                        spawn_heading,
+                    );
+                    crate::game_loop::net::broadcast::broadcast_including_self(
+                        ctx.world, npc, &pkt,
+                    );
                 }
             }
             "TO_THE_VORTEX" => match nearest_vortex(ctx) {

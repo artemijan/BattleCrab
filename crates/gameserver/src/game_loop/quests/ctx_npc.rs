@@ -270,6 +270,14 @@ impl<'w> QuestCtx<'w> {
         !self.simulated && cast::cast_skill(self.world, caster_oid, target_oid, skill_id, level)
     }
 
+    /// `npc.isSkillDisabled(skill)`: a lock or a live reuse on that skill (an
+    /// unknown skill counts as disabled — Java's holder would be null).
+    pub fn npc_skill_disabled(&self, npc: i32, skill_id: i32, level: i32) -> bool {
+        crate::game_loop::skills::skill_by_id(self.world, skill_id, level).is_none_or(|skill| {
+            crate::game_loop::skills::cast::is_skill_disabled(self.world, npc, &skill)
+        })
+    }
+
     /// `<caster>.broadcastPacket(new MagicSkillUse(caster, target, skillId,
     /// level, hitTime, reuse))` — one visual cast from `caster_oid` aimed at
     /// `target_oid`, shown to everyone nearby.

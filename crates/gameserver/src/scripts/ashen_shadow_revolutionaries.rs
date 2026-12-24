@@ -7,7 +7,6 @@
 //! asked of the template again.
 
 use super::nightmare_kamaloka::may_enter;
-use super::pailaka_song_of_ice_and_fire::send_back;
 use crate::game_loop::npc::spawn_scripts::{SpawnActivity, random_animation_enabled};
 use crate::game_loop::quests::{QuestCtx, QuestScript};
 use crate::game_loop::space::instances;
@@ -268,7 +267,19 @@ impl QuestScript for AshenShadowRevolutionaries {
         }
     }
 
+    /// `onExitZone`: a player leaving Gludin's zone inside the instance goes
+    /// back to the entrance at once, dead or alive — not the Pailakas'
+    /// `send_back` (a second later, the living only). On the next tick, out
+    /// of the zone pass; not one already teleporting (out of the instance).
     fn on_exit_zone(&self, ctx: &mut QuestCtx, creature: i32, _zone_id: i32) {
-        send_back(ctx, creature, TEMPLATE_ID);
+        let teleporting = ctx
+            .world
+            .objects
+            .get_component::<crate::model::Player>(&creature)
+            .is_none_or(|p| p.teleporting);
+        let world = crate::game_loop::helpers::instance_of(ctx.world, creature);
+        if !teleporting && ctx.instance_template(world) == TEMPLATE_ID {
+            ctx.add_timer("TELEPORT", 0, 0, creature);
+        }
     }
 }

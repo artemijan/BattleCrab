@@ -91,6 +91,10 @@ impl QuestScript for FortressDungeon {
             .is_some();
         let var = open_again_var(template);
         let now = ctx.world.now_millis();
+        // Java asks the template's conditions before the script's.
+        if !inside && !ctx.instance_template_conditions_pass(template) {
+            return None;
+        }
         if !inside && !crate::game_loop::helpers::is_gm(ctx.world, ctx.player) {
             if let Some(page) = refused(ctx) {
                 return Some(page.to_string());

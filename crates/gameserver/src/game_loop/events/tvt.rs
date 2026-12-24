@@ -205,6 +205,22 @@ pub(crate) fn event_stop(world: &mut World) -> bool {
     }
     world.events.tvt.reset();
     world.events.active = None;
+    // `eventStop`'s "Cancel timers": every TvT timer still armed, so that none
+    // reaches an event started after this one.
+    world.scheduler.cancel_where(|t| {
+        matches!(
+            t,
+            ScheduledTask::TvtTeleportToArena
+                | ScheduledTask::TvtStartFight
+                | ScheduledTask::TvtEndFight
+                | ScheduledTask::TvtResurrect { .. }
+                | ScheduledTask::TvtInactivity { .. }
+                | ScheduledTask::TvtCountdown { .. }
+                | ScheduledTask::TvtRegistrationWarn { .. }
+                | ScheduledTask::TvtScoreBoard
+                | ScheduledTask::TvtTeleportOut
+        )
+    });
     helpers::announce_to_all_online(world, "TvT Event: Event was canceled.");
     true
 }

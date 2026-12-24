@@ -68,6 +68,8 @@ const FREE: &str = "free";
 /// variable `"marked {i}"`.
 const MARKED: &str = "marked";
 const MAX_MARKED: i32 = 10;
+/// The gatekeeper's deletion while Venom is dead.
+const KEEPER_GONE: &str = "keeper_gone";
 
 fn siege_goes_on(world: &World) -> bool {
     world.sieges.get(&RUNE).is_some_and(|s| s.in_progress)
@@ -188,7 +190,7 @@ impl QuestScript for Venom {
     }
 
     fn spawn_npcs(&self) -> &[i32] {
-        &[VENOM]
+        &[VENOM, GATEKEEPER]
     }
 
     fn attack_npcs(&self) -> &[i32] {
@@ -241,6 +243,16 @@ impl QuestScript for Venom {
     }
 
     fn on_spawn(&self, ctx: &mut QuestCtx) {
+        // `onSpawn`'s tail: with Venom dead the gatekeeper is deleted. His
+        // spawn line (60 s) brings him back, to be deleted again, until a
+        // siege's end has Venom alive. On the next tick: the spawn is still
+        // registering him while the hook runs.
+        if ctx.npc_id == GATEKEEPER {
+            if global_vars::get_i64(ctx.world, STATUS, ALIVE) == DEAD {
+                ctx.add_timer(KEEPER_GONE, 0, ctx.npc, 0);
+            }
+            return;
+        }
         ctx.npc_stay_put(ctx.npc);
         lock_teleports(ctx.world, ctx.npc, true);
         ctx.npc_say_typed(ctx.npc, NPC_SHOUT, WHO_DARES_TO_COVET);
@@ -252,6 +264,7 @@ impl QuestScript for Venom {
             return;
         }
         match event {
+            KEEPER_GONE => ctx.delete_npc_of(npc),
             "tower_check" => {
                 let towers = ctx.world.sieges.get(&RUNE);
                 if towers.is_none_or(|s| s.control_tower_count > 1) {

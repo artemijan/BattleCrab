@@ -186,12 +186,11 @@ fn seconds(ctx: &QuestCtx, min: i32, max: i32) -> u64 {
     (min + ctx.roll(max - min + 1)) as u64 * 1000
 }
 
-/// `manageMovie`: `playMovie(<players around the controller>, movie)` — one
-/// movie shared by the raid, so half of them pressing Esc ends it for all.
-/// The raid is everyone in the instance (Java: within 8000 of the controller,
-/// which spans the whole hall).
+/// `manageMovie`: `playMovie(getVisibleObjectsInRange(controller, Player,
+/// 8000), movie)` — one movie shared by the raid, so half of them pressing Esc
+/// ends it for all.
 fn manage_movie(ctx: &mut QuestCtx, world: i32, movie: i32) {
-    let players = ctx.instance_players(world);
+    let players = ctx.visible_players(controller(ctx, world), 8000);
     ctx.play_movie_group(&players, movie);
 }
 

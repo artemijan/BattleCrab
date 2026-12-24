@@ -220,7 +220,8 @@ impl QuestScript for IstinaCavern {
         }
         match event {
             "leaveInstance" => instances::exit(ctx.world, ctx.player),
-            "battleTeleport" if ctx.instance_status(world) == FIGHT => {
+            // Java teleports in any status.
+            "battleTeleport" => {
                 let (x, y, z) = BATTLE;
                 teleport_player(ctx.world, ctx.player, x, y, z);
             }

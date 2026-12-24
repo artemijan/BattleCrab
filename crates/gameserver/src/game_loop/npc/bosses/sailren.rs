@@ -247,6 +247,10 @@ pub(crate) fn begin_fight(world: &mut World) {
 }
 
 /// Java `onKill` for a tagged wave mob — advance the ladder.
+///
+/// J, fixed: Java returns when the killer stands outside `SAILREN_ZONE`, so a
+/// wave mob (or Sailren) shot from beyond the zone's edge stalls the ladder
+/// for good. The mobs only exist inside the fight, so every kill counts here.
 pub(crate) fn on_wave_kill(world: &mut World, killer_oid: i32, npc_id: i32) {
     match npc_id {
         // The last of the three Velociraptors summons the Pterosaur.

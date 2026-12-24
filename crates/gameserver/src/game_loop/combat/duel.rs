@@ -38,10 +38,20 @@ const PARTY_DUEL_DURATION_TICKS: u64 = 3000;
 /// `DuelManager.ARENAS` — the four Olympiad arena instance templates (all
 /// four share the grassy arena's geometry on this dist).
 const DUEL_ARENAS: [i32; 4] = [147, 148, 149, 150];
-/// The grassy-arena team spawn points (the same coordinates the olympiad
-/// matches use; the zone's spawn list halves map to these two ends).
-const DUEL_SPAWN_A: (i32, i32, i32) = (-89597, -252841, -3320);
-const DUEL_SPAWN_B: (i32, i32, i32) = (-86544, -252846, -3320);
+/// Each arena's `OlympiadStadiumZone.getSpawns()` (`olympiad_stadium.xml`,
+/// the zone whose `instanceId` is the template): the first half is team A's
+/// end, the second team B's.
+#[rustfmt::skip]
+const DUEL_SPAWNS: [(i32, [(i32, i32, i32); 6]); 4] = [
+    (147, [(-89597, -252841, -3320), (-89578, -252826, -3320), (-89558, -252858, -3320),
+           (-86544, -252846, -3320), (-86565, -252863, -3320), (-86580, -252824, -3320)]),
+    (148, [(-76949, -252459, -7720), (-76930, -252476, -7720), (-76887, -252497, -7720),
+           (-73995, -252460, -7720), (-74019, -252479, -7720), (-74011, -252440, -7720)]),
+    (149, [(-89480, -239358, -8450), (-89451, -239343, -8450), (-89411, -239372, -8450),
+           (-86729, -239349, -8450), (-86758, -239366, -8450), (-86781, -239337, -8450)]),
+    (150, [(-76817, -239184, -8192), (-76793, -239205, -8192), (-76795, -239168, -8192),
+           (-74086, -239183, -8192), (-74104, -239200, -8192), (-74116, -239156, -8192)]),
+];
 /// `Duel._countdown` starts at 5. `ScheduleStartDuelTask` first runs 3 s
 /// after the duel is made and counts it down: at 4 it saves the conditions
 /// (and teleports a party duel) and waits 20 s, for both kinds; from 3 it
@@ -835,7 +845,17 @@ fn teleport_party_duel(world: &mut World, duel_id: u32) {
     if let Some(d) = world.duels.get_mut(&duel_id) {
         d.instance_id = instance_id;
     }
-    for (team, spawn) in [(team_a, DUEL_SPAWN_A), (team_b, DUEL_SPAWN_B)] {
+    // `spawns.get(Rnd.get(size / 2))` for team A and `spawns.get(Rnd.get(size
+    // / 2, size))` for team B. J, fixed: Java's `Rnd.get(origin, bound)` takes
+    // the bound in, so one time in four team B's index is `size` and the
+    // teleport throws; here it is one of the second half.
+    let Some(&(_, spawns)) = DUEL_SPAWNS.iter().find(|(t, _)| *t == template) else {
+        return;
+    };
+    let half = spawns.len() / 2;
+    let spawn_a = spawns[world.roll(half as i32) as usize];
+    let spawn_b = spawns[half + world.roll((spawns.len() - half) as i32) as usize];
+    for (team, spawn) in [(team_a, spawn_a), (team_b, spawn_b)] {
         for oid in team {
             world.objects.add_components(
                 &oid,
@@ -1081,6 +1101,15 @@ pub(crate) fn handle_tick(world: &mut World, duel_id: u32) {
                 world.tick + ms_to_ticks(DUEL_END_DELAY_MS),
                 ScheduledTask::DuelEnd { duel_id },
             );
+            // `_duelInstance.destroy()` as the duel is decided: the arena
+            // ejects the teams now, and the teleport home follows in 5 s.
+            let arena = world
+                .duels
+                .get_mut(&duel_id)
+                .map_or(0, |d| std::mem::take(&mut d.instance_id));
+            if arena != 0 {
+                instances::destroy(world, arena);
+            }
         }
     }
 }
@@ -1100,10 +1129,9 @@ pub(crate) fn handle_end(world: &mut World, duel_id: u32) {
 ///
 /// A cancelled party duel still returns everyone from the arena and closes
 /// it: Java's `restorePlayerConditions(true)` returns before the teleport and
-/// leaves the instance standing, stranding the teams there (J, fixed). Java
-/// destroys the arena when a party duel is decided, 5 s before the teleport
-/// back; the port closes it after the teleport, sparing the members an
-/// ejection a moment before they are sent home.
+/// leaves the instance standing, stranding the teams there (J, fixed). A
+/// decided party duel's arena is already gone (`handle_tick` destroys it 5 s
+/// before the teleport back, as Java does).
 pub(crate) fn end_duel(world: &mut World, duel_id: u32, result: DuelResult) {
     if matches!(result, DuelResult::Canceled | DuelResult::Timeout) {
         stop_fighting(world, duel_id);

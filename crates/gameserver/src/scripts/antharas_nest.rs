@@ -82,6 +82,9 @@ const FRIENDS: [Friend; 10] = [
     Friend { npc: 34381, class: 191, step: 13, call: 1_717_999, voice: "narita", lines: 1_717_969, page: "SayhasSeerNarita/balthus_seer001.htm", spells: &[32157], every: 4000, first: 7000, caster: true, hidden: false },
 ];
 
+/// Whose first move is a blow, their checks a period after it.
+const OPEN_WITH_A_BLOW: [i32; 4] = [34382, 34378, 34380, 34381];
+
 const GRAVITY_HIT: i32 = 32155;
 /// Tariah's, on herself.
 const STEEL_MIND: i32 = 32156;
@@ -427,7 +430,14 @@ fn friends_arrive(ctx: &mut QuestCtx, world: i32) {
         };
         ctx.npc_set_invul(npc, true);
         ctx.npc_stay_put(npc);
-        ctx.add_timer("FIGHT", friend.first, npc, 0);
+        // Kayleen, Elias, Ultrian and Narita open with a blow at `first` and
+        // start their check (`CheckTask`) only a period later.
+        let opening = if OPEN_WITH_A_BLOW.contains(&friend.npc) {
+            "OPENING"
+        } else {
+            "FIGHT"
+        };
+        ctx.add_timer(opening, friend.first, npc, 0);
         if friend.class == class {
             ctx.add_timer("TALK", 15000, npc, 0);
         }
@@ -737,6 +747,15 @@ fn helper(ctx: &mut QuestCtx, event: &str, npc: i32, world: i32) {
                 tend(ctx, npc, player);
             }
         }
+        ("OPENING", Some(friend)) => {
+            ctx.add_timer("FIGHT", friend.every, npc, 0);
+            if friend.hidden && ctx.is_targetable(npc) {
+                ctx.npc_set_targetable(npc, false);
+            }
+            if let Some(dragon) = dragon(ctx, world) {
+                fight(ctx, npc, dragon, &[]);
+            }
+        }
         ("FIGHT", Some(friend)) => {
             ctx.add_timer("FIGHT", friend.every, npc, 0);
             if friend.hidden && ctx.is_targetable(npc) {
@@ -940,15 +959,19 @@ impl QuestScript for AntharasNest {
     fn on_damage_received(
         &self,
         ctx: &mut QuestCtx,
-        _attacker: i32,
+        attacker: i32,
         _damage: f64,
         _skill: bool,
     ) -> Option<crate::game_loop::quests::DamageReturn> {
         let world = ctx.npc_instance();
-        if ctx.instance_template(world) == TEMPLATE_ID
-            && ctx.instance_status(world) == 1
-            && ctx.instance_param(world, STIG_SPEAKS) == 1
-        {
+        if ctx.instance_template(world) != TEMPLATE_ID || ctx.instance_status(world) != 1 {
+            return None;
+        }
+        // `onCreatureAttacked` in status 1: `setTarget(attacker)` and
+        // `addAttackDesire` — Stig fights back.
+        let stig = ctx.npc;
+        ctx.npc_attack_desire(stig, attacker);
+        if ctx.instance_param(world, STIG_SPEAKS) == 1 {
             ctx.set_instance_param(world, STIG_SPEAKS, 0);
             ctx.npc_say(WON_T_LET_A_GEM_DRAGON);
             let n = 1 + ctx.roll(2);
