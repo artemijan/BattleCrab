@@ -4,6 +4,9 @@
 //! (`Walkers/`), the drill, the soldiers at their dummies and the guards of
 //! the Ruins of Ye Sagira. Then Milia, the Apprentice with the Kukuri, the
 //! giants' minions below the museum and Hadel, whose pages have buttons.
+//! A few shouters from elsewhere share the table: El and Plenos of the
+//! Keucereus base, the guards of the Ruins of Agony and Despair, the Windmill
+//! Hill commando and the Mystic Tavern employees (`TavernEmployee`).
 //!
 //! F254: Heymond's lines were said by Banette. Rinne took the parasol out,
 //! and put it away, every 83 minutes. The guards of the Ruins of Ye Sagira
@@ -12,9 +15,12 @@
 use std::sync::LazyLock;
 
 use crate::game_loop::combat::{combatant, has_attack_stance};
-use crate::game_loop::helpers::{is_dead, send_to_player};
+use crate::game_loop::helpers::is_dead;
+use crate::game_loop::net::broadcast::broadcast_from;
 use crate::game_loop::npc::npc_template;
+use crate::game_loop::npc::say::npc_say_within;
 use crate::game_loop::quests::{QuestCtx, QuestScript};
+use crate::model::npc::Talkable;
 use crate::network::server_packets::npc_say_typed;
 
 const NPC_GENERAL: i32 = 22;
@@ -28,6 +34,9 @@ struct Folk {
     every: (i32, i32),
     /// Only those within 1000 hear it.
     near: bool,
+    /// Every player who knows of it hears it (`broadcastPacket`), not only
+    /// those within 1250.
+    known: bool,
     /// The gesture that goes with a line.
     gesture: i32,
     /// Further gestures, each with its period in milliseconds.
@@ -45,6 +54,7 @@ const CALLS: Folk = Folk {
     silent: 0,
     every: (10, 5),
     near: false,
+    known: false,
     gesture: 0,
     gestures: &[],
     strolls: false,
@@ -57,7 +67,9 @@ const CLOCKWORK: Folk = Folk {
     ..CALLS
 };
 
+/// `TavernEmployee`: `broadcastPacket(new NpcSay(…))`, to every known player.
 const TAVERN: Folk = Folk {
+    known: true,
     lines: &[
         1_803_227, 1_803_228, 1_803_229, 1_803_230, 1_803_231, 1_803_232, 1_803_233, 1_803_234,
         1_803_235, 1_803_236, 1_803_256, 1_803_257, 1_803_258, 1_803_259,
@@ -65,7 +77,7 @@ const TAVERN: Folk = Folk {
     ..CALLS
 };
 
-const FOLK: [Folk; 47] = [
+const FOLK: [Folk; 48] = [
     // Banette
     Folk {
         npc: 33114,
@@ -302,7 +314,12 @@ const FOLK: [Folk; 47] = [
         still: true,
         ..CLOCKWORK
     },
-    // Elsewhere: Plenos of the Keucereus base
+    // Elsewhere: El and Plenos of the Keucereus base
+    Folk {
+        npc: 32556,
+        lines: &[1_802_461],
+        ..CLOCKWORK
+    },
     Folk {
         npc: 32563,
         lines: &[1_802_462],
@@ -335,7 +352,7 @@ const FOLK: [Folk; 47] = [
         npc: 34203,
         lines: &[1_803_222],
         every: (180, 0),
-        ..CALLS
+        ..TAVERN
     },
     Folk {
         npc: 34204,
@@ -344,9 +361,9 @@ const FOLK: [Folk; 47] = [
     },
     Folk {
         npc: 34205,
-        lines: &[1_803_224, 1_803_225, 1_803_226],
+        lines: &[1_803_226, 1_803_224, 1_803_225],
         every: (180, 0),
-        ..CALLS
+        ..TAVERN
     },
     Folk {
         npc: 34206,
@@ -397,13 +414,14 @@ const PARASOL: i32 = 15304;
 const RINNES_PARASOL: i32 = 15302;
 const PARASOL_OUT: &str = "parasol";
 const RUNS: &str = "runs";
+const TAVERN_EMPLOYEES: std::ops::RangeInclusive<i32> = 34202..=34207;
 
 /// Who walks with whom: leader, companion, at which angle behind, what the
-/// companion holds.
-const COUPLES: [(i32, i32, f64, i32); 3] = [
-    (RINNE, ALLADA, 115.0, PARASOL),
-    (MEI, ROTINA, 115.0, PARASOL),
-    (SOROS, REMONS, 240.0, 0),
+/// companion holds, how far above the leader it is put down.
+const COUPLES: [(i32, i32, f64, i32, i32); 3] = [
+    (RINNE, ALLADA, 115.0, PARASOL, 0),
+    (MEI, ROTINA, 115.0, PARASOL, 20),
+    (SOROS, REMONS, 240.0, 0, 20),
 ];
 const MIN_DISTANCE: f64 = 70.0;
 const MAX_DISTANCE: f64 = 200.0;
@@ -420,11 +438,9 @@ static IDS: LazyLock<Vec<i32>> = LazyLock::new(|| {
     ids
 });
 
+/// `npc.broadcastSay(NPC_GENERAL, line, 1000)`.
 fn say_nearby(ctx: &QuestCtx, line: i32) {
-    for player in ctx.visible_players(ctx.npc, 1000) {
-        let pkt = npc_say_typed(ctx.npc, ctx.npc_id, NPC_GENERAL, line);
-        send_to_player(ctx.world, player, pkt);
-    }
+    npc_say_within(ctx.world, ctx.npc, line, 1000.0);
 }
 
 /// `LocationUtil.getRandomLocation(npc.getSpawn(), min, max)`.
@@ -529,14 +545,19 @@ impl QuestScript for TalkingIslandFolk {
             if folk.still {
                 ctx.npc_no_random_animation(npc);
             }
+            if TAVERN_EMPLOYEES.contains(&id) {
+                // `npc.setTalkable(false)`.
+                ctx.world.objects.add_components(&npc, Talkable(false));
+            }
         }
         if COUPLES.iter().any(|c| c.0 == id) {
             ctx.add_timer("COMPANION", 100, npc, 0);
         }
-        if let Some(&(.., held)) = COUPLES.iter().find(|c| c.1 == id) {
+        if let Some(&(leader, _, angle, held, _)) = COUPLES.iter().find(|c| c.1 == id) {
             if held != 0 {
                 ctx.npc_set_rhand(npc, held);
             }
+            keep_up(ctx, leader, angle);
             ctx.add_repeating_timer("KEEP_UP", 1000, npc, 0);
         }
         match id {
@@ -601,6 +622,9 @@ impl QuestScript for TalkingIslandFolk {
                 if let Some(&line) = folk.lines.get(roll as usize) {
                     if folk.near {
                         say_nearby(ctx, line);
+                    } else if folk.known {
+                        let pkt = npc_say_typed(npc, id, NPC_GENERAL, line);
+                        broadcast_from(ctx.world, npc, &pkt);
                     } else {
                         ctx.npc_say(line);
                     }
@@ -629,15 +653,15 @@ impl QuestScript for TalkingIslandFolk {
                 ctx.add_timer("PARASOL", wait as u64 * 1000, npc, 0);
             }
             "COMPANION" => {
-                let Some(&(_, companion, ..)) = COUPLES.iter().find(|c| c.0 == id) else {
+                let Some(&(_, companion, _, _, above)) = COUPLES.iter().find(|c| c.0 == id) else {
                     return;
                 };
                 if let Some((x, y, z, _)) = ctx.npc_location(npc) {
-                    ctx.add_spawn(companion, (x + 10, y + 10, z, 0), false, 0, 0);
+                    ctx.add_spawn(companion, (x + 10, y + 10, z + above, 0), false, 0, 0);
                 }
             }
             "KEEP_UP" => {
-                if let Some(&(leader, _, angle, _)) = COUPLES.iter().find(|c| c.1 == id) {
+                if let Some(&(leader, _, angle, ..)) = COUPLES.iter().find(|c| c.1 == id) {
                     keep_up(ctx, leader, angle);
                 }
             }
@@ -669,19 +693,19 @@ impl QuestScript for TalkingIslandFolk {
                 ctx.add_timer("TRAIN", 10_000, npc, 0);
             }
             "GUARD" => {
+                // One monster in sight by lot; a dead or busy one spares the
+                // rest this round.
                 if !has_attack_stance(ctx.world, npc) {
-                    let prey: Vec<i32> = ctx
+                    let monsters: Vec<i32> = ctx
                         .visible_npcs(npc, Some(1000))
                         .into_iter()
-                        .filter(|&oid| {
-                            npc_template(ctx.world, oid).is_some_and(|t| t.is_monster())
-                                && !is_dead(ctx.world, oid)
-                                && !has_attack_stance(ctx.world, oid)
-                        })
+                        .filter(|&oid| npc_template(ctx.world, oid).is_some_and(|t| t.is_monster()))
                         .collect();
-                    if !prey.is_empty() {
-                        let one = prey[ctx.roll(prey.len() as i32) as usize];
-                        ctx.npc_attack_desire(npc, one);
+                    if !monsters.is_empty() {
+                        let one = monsters[ctx.roll(monsters.len() as i32) as usize];
+                        if !is_dead(ctx.world, one) && !has_attack_stance(ctx.world, one) {
+                            ctx.npc_attack_desire(npc, one);
+                        }
                     }
                 }
                 ctx.add_timer("GUARD", 10_000, npc, 0);

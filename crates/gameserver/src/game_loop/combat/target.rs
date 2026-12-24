@@ -1451,7 +1451,11 @@ pub(crate) fn show_chat_window(world: &mut World, client_id: u32, npc_object_id:
         return;
     };
     let Some(t) = npc.template(world) else { return };
-    if !t.talkable
+    let talkable = world
+        .objects
+        .get_component::<npc::Talkable>(&npc_object_id)
+        .map_or(t.talkable, |own| own.0);
+    if !talkable
         || crate::game_loop::fort::console::show_window(world, client_id, npc_object_id, value)
     {
         return;
