@@ -41,10 +41,10 @@ Helper classes (not counted above):
 | Java quest | Lines | Start level | Status | Port location | Audit ref / note |
 |---|---:|---|---|---|---|
 | Q00013_ParcelDelivery | 136 | 74+ | audited | `q00013_parcel_delivery.rs` | round5-quests-a |
-| Q00015_SweetWhispers | 155 | 60+ | ported, not audited | `q00015_sweet_whispers.rs` | ported from Java in S12 batches |
-| Q00016_TheComingDarkness | 285 | 62+ | partial | `q00016_the_coming_darkness.rs` | F192 (named fixes only) |
-| Q00017_LightAndDarkness | 254 | 61+ | partial | `q00017_light_and_darkness.rs` | F192 (named fixes only) |
-| Q00019_GoToThePastureland | 124 | 82+ | partial | `q00019_go_to_the_pastureland.rs` | F205 (named fixes only) |
+| Q00015_SweetWhispers | 155 | 60+ | audited | `q00015_sweet_whispers.rs` | round22-quests-b10 |
+| Q00016_TheComingDarkness | 285 | 62+ | audited | `q00016_the_coming_darkness.rs` | round22-quests-b10 |
+| Q00017_LightAndDarkness | 254 | 61+ | audited | `q00017_light_and_darkness.rs` | round22-quests-b10 |
+| Q00019_GoToThePastureland | 124 | 82+ | audited | `q00019_go_to_the_pastureland.rs` | round22-quests-b10 |
 | Q00020_BringUpWithLove | 144 | 82+* | audited | `q00020_bring_up_with_love.rs` | round5-quests-a |
 | Q00031_SecretBuriedInTheSwamp | 221 | 66+ | audited | `q00031_secret_buried_in_the_swamp.rs` | round5-quests-a |
 | Q00032_AnObviousLie | 300 | 45+* | audited | `q00032_an_obvious_lie.rs` | PLAN S12 re-check 1-3 (2026-12-08); round5-quests-a |
@@ -67,7 +67,7 @@ Helper classes (not counted above):
 | Q00125_TheNameOfEvil1 | 605 | 76+* | audited | `q00125_the_name_of_evil_1.rs` | PLAN S12 re-check 1-3 (2026-12-08); also F63-F65 |
 | Q00126_TheNameOfEvil2 | 784 | 77+* | audited | `q00126_the_name_of_evil_2.rs` | PLAN S12 re-check 1-3 (2026-12-08); also F63-F65 |
 | Q00128_PailakaSongOfIceAndFire | 388 | 49-55 | audited | `q00128_pailaka_song_of_ice_and_fire.rs` | round5-quests-a; also F245 |
-| Q00129_PailakaDevilsLegacy | 290 | 61+* | partial | `q00129_pailaka_devils_legacy.rs` | F245 (named fixes only); F237 blanket (step/pay buttons, party kill credit, unset steps; robot-finished) |
+| Q00129_PailakaDevilsLegacy | 290 | 61+* | audited | `q00129_pailaka_devils_legacy.rs` | round22-quests-b10 |
 | Q00134_TempleMissionary | 293 | 41+* | partial | `q00134_temple_missionary.rs` | F169, F170 (named fixes only) |
 | Q00135_TempleExecutor | 389 | 41+* | partial | `q00135_temple_executor.rs` | F169, F170 (named fixes only) |
 | Q00136_MoreThanMeetsTheEye | 371 | 50+* | partial | `q00136_more_than_meets_the_eye.rs` | F183 (named fixes only) |
@@ -78,8 +78,8 @@ Helper classes (not counted above):
 | Q00141_ShadowFoxPart3 | 221 | 42* | partial | `q00141_shadow_fox_part3.rs` | F169, F170 (named fixes only) |
 | Q00142_FallenAngelRequestOfDawn | 348 | 43* | audited | `q00142_fallen_angel_request_of_dawn.rs` | round5-quests-a |
 | Q00143_FallenAngelRequestOfDusk | 339 | 43* | audited | `q00143_fallen_angel_request_of_dusk.rs` | round5-quests-a |
-| Q00144_PailakaInjuredDragon | 304 | 73-77 | partial | `q00144_pailaka_injured_dragon.rs` | F245 (named fixes only); F237 blanket (step/pay buttons, party kill credit, unset steps; robot-finished) |
-| Q00146_TheZeroHour | 136 | 81+* | ported, not audited | `q00146_the_zero_hour.rs` | ported from Java in S12 batches |
+| Q00144_PailakaInjuredDragon | 304 | 73-77 | audited | `q00144_pailaka_injured_dragon.rs` | round22-quests-b10 |
+| Q00146_TheZeroHour | 136 | 81+* | audited | `q00146_the_zero_hour.rs` | round22-quests-b10 |
 | Q00149_PrimalMotherIstina | 161 | 90+ | partial | `q00149_primal_mother_istina.rs` | F229 (named fixes only) |
 | Q00150_ExtremeChallengePrimalMotherResurrected | 151 | 97+ | partial | `q00150_extreme_challenge_primal_mother_resurrected.rs` | F229 (named fixes only) |
 | Q00177_SplitDestiny | 355 | 80+* | audited | `q00177_split_destiny.rs` | round6-quests-a* |
@@ -109,7 +109,7 @@ Helper classes (not counted above):
 | Q00254_LegendaryTales | 276 | 80+* | audited | `q00254_legendary_tales.rs` | round 9; also F202 |
 | Q00270_TheOneWhoEndsSilence | 460 | 82+* | audited | `q00270_the_one_who_ends_silence.rs` | round5-quests-a |
 | Q00278_HomeSecurity | 194 | 82+* | audited | `q00278_home_security.rs` | round 9; also F206 |
-| Q00310_OnlyWhatRemains | 170 | 81+* | ported, not audited | `q00310_only_what_remains.rs` | ported from Java in S12 batches |
+| Q00310_OnlyWhatRemains | 170 | 81+* | audited | `q00310_only_what_remains.rs` | round22-quests-b10 |
 | Q00337_AudienceWithTheLandDragon | 648 | 85+ | audited | `q00337_audience_with_the_land_dragon.rs` | round5-quests-a |
 | Q00344_1000YearsTheEndOfLamentation | 395 | 48-55 | audited | `q00344_1000_years_the_end_of_lamentation.rs` | PLAN S12 re-check 1-3 (2026-12-08); round5-quests-a |
 | Q00371_ShrieksOfGhosts | 230 | 59+* | partial | `q00371_shrieks_of_ghosts.rs` | F182 (named fixes only) |
@@ -145,7 +145,7 @@ Helper classes (not counted above):
 | Q00488_WondersOfCaring | 166 | 75-79 | audited | `q00488_wonders_of_caring.rs` | round 7b |
 | Q00489_InThisQuietPlace | 163 | 75-79 | audited | `q00489_in_this_quiet_place.rs` | round 7b |
 | Q00491_InNominePatris | 165 | 76-81 | audited | `q00491_in_nomine_patris.rs` | round 7b |
-| Q00492_TombRaiders | 154 | 80+ | partial | `q00492_tomb_raiders.rs` | F202 (named fixes only) |
+| Q00492_TombRaiders | 154 | 80+ | audited | `q00492_tomb_raiders.rs` | round22-quests-b10 |
 | Q00493_KickingOutUnwelcomeGuests | 189 | 95+ | ported, not audited | `seal_of_shilen_missions.rs` | ported from Java in S12 batches |
 | Q00494_IncarnationOfGreedZellakaGroup | 145 | 85-89 | partial | `kartia_incarnations.rs` | F214 (named fixes only) |
 | Q00495_IncarnationOfJealousyPellineGroup | 145 | 90-94 | audited | `kartia_incarnations.rs` | round6-quests-a*; also F214 |
@@ -155,9 +155,9 @@ Helper classes (not counted above):
 | Q00499_IncarnationOfGluttonyKaliosSolo | 139 | 95-99 | partial | `kartia_incarnations.rs` | F214 (named fixes only) |
 | Q00500_BrothersBoundInChains | 264 | 85+ | audited | `q00500_brothers_bound_in_chains.rs` | round5-quests-a |
 | Q00504_CompetitionForTheBanditStronghold | 40 | max lvl+ | n/a | — | Java `not_done/` stub: loaded by QuestMasterHandler but only a start NPC and `addCondMinLevel(PLAYER_MAXIMUM_LEVEL)`, no steps; not ported |
-| Q00511_AwlUnderFoot | 142 | 85+ | partial | `q00511_awl_under_foot.rs` | F260 (named fixes only); F237 blanket (step/pay buttons, party kill credit, unset steps; robot-finished) |
-| Q00512_BladeUnderFoot | 133 | 90+ | partial | `q00512_blade_under_foot.rs` | F237 blanket (step/pay buttons, party kill credit, unset steps; robot-finished) |
-| Q00551_OlympiadStarter | 273 | 75+* | partial | `q00551_olympiad_starter.rs` | F259 (named fixes only) |
+| Q00511_AwlUnderFoot | 142 | 85+ | audited | `q00511_awl_under_foot.rs` | round22-quests-b10 |
+| Q00512_BladeUnderFoot | 133 | 90+ | audited | `q00512_blade_under_foot.rs` | round22-quests-b10 |
+| Q00551_OlympiadStarter | 273 | 75+* | audited | `q00551_olympiad_starter.rs` | round22-quests-b10 |
 | Q00553_OlympiadUndefeated | 198 | 75+* | audited | `q00553_olympiad_undefeated.rs` | round5-quests-a; also F259 |
 | Q00561_BasicMissionHarnakUndergroundRuins | 227 | 85-87 | partial | `q00561_basic_mission_harnak_underground_ruins.rs` | F212 (named fixes only) |
 | Q00562_BasicMissionAltarOfEvil | 282 | 85-88 | partial | `altar_and_fairy_missions.rs` | F212 (named fixes only) |
@@ -185,21 +185,21 @@ Helper classes (not counted above):
 | Q00587_MoreAggressiveOperation | 231 | 93-103 | ported, not audited | `isle_of_souls_dailies.rs` | ported from Java in S12 batches |
 | Q00588_HeadOnCrash | 171 | 93-103 | partial | `isle_of_souls_dailies.rs` | F215 (named fixes only) |
 | Q00617_GatherTheFlames | 235 | 74+* | audited | `q00617_gather_the_flames.rs` | PLAN S12 re-check 1-3 (2026-12-08); also F67 |
-| Q00618_IntoTheFlame | 204 | 60+* | partial | `q00618_into_the_flame.rs` | F188 (named fixes only) |
+| Q00618_IntoTheFlame | 204 | 60+* | audited | `q00618_into_the_flame.rs` | round22-quests-b10 |
 | Q00620_FourGoblets | 1241 | 74-80 | audited | `q00620_four_goblets.rs` | PLAN S12 re-check 1-3 (2026-12-08); also F72-F74, F176 |
 | Q00621_EggDelivery | 289 | 68+* | audited | `q00621_egg_delivery.rs` | round5-quests-a |
 | Q00622_SpecialtyLiquorDelivery | 289 | 68+* | audited | `q00622_specialty_liquor_delivery.rs` | PLAN S12 re-check 1-3 (2026-12-08); also F68 |
 | Q00623_TheFinestFood | 190 | 71+* | audited | `q00623_the_finest_food.rs` | PLAN S12 re-check 1-3 (2026-12-08); round5-quests-a |
-| Q00627_HeartInSearchOfPower | 231 | 60+ | partial | `q00627_heart_in_search_of_power.rs` | F189 (named fixes only) |
+| Q00627_HeartInSearchOfPower | 231 | 60+ | audited | `q00627_heart_in_search_of_power.rs` | round22-quests-b10 |
 | Q00631_DeliciousTopChoiceMeat | 222 | 82+* | audited | `q00631_delicious_top_choice_meat.rs` | round5-quests-a |
 | Q00641_AttackSailren | 143 | 77+* | audited | `q00641_attack_sailren.rs` | PLAN S12 re-check 1-3 (2026-12-08) |
 | Q00642_APowerfulPrimevalCreature | 162 | 75+* | audited | `q00642_a_powerful_primeval_creature.rs` | PLAN S12 re-check 1-3 (2026-12-08); round5-quests-a |
 | Q00643_RiseAndFallOfTheElrokiTribe | 260 | 75+* | audited | `q00643_rise_and_fall_of_the_elroki_tribe.rs` | PLAN S12 re-check 1-3 (2026-12-08); also F66 |
-| Q00645_GhostsOfBatur | 154 | 80+* | partial | `q00645_ghosts_of_batur.rs` | F202 (named fixes only) |
+| Q00645_GhostsOfBatur | 154 | 80+* | audited | `q00645_ghosts_of_batur.rs` | round22-quests-b10 |
 | Q00648_AnIceMerchantsDream | 381 | 53+* | partial | `q00648_an_ice_merchants_dream.rs` | F185 (named fixes only) |
 | Q00655_AGrandPlanForTamingWildBeasts | 40 | max lvl+ | n/a | — | Java `not_done/` stub: loaded by QuestMasterHandler but only a start NPC and `addCondMinLevel(PLAYER_MAXIMUM_LEVEL)`, no steps; not ported |
 | Q00662_AGameOfCards | 808 | 61+* | audited | `q00662_a_game_of_cards.rs` | PLAN S12 re-check 1-3 (2026-12-08); also F71 |
-| Q00663_SeductiveWhispers | 540 | 50+ | partial | `q00663_seductive_whispers.rs` | F187 (named fixes only) |
+| Q00663_SeductiveWhispers | 540 | 50+ | audited | `q00663_seductive_whispers.rs` | round22-quests-b10 |
 | Q00665_BasicTrainingForHunterGuildMember | 280 | 85+ | partial | `q00665_basic_training_for_hunter_guild_member.rs` | F211 (named fixes only) |
 | Q00666_HunterGuildMembersKnowledge | 188 | 85+ | partial | `hunter_guild_hunts.rs` | F211 (named fixes only) |
 | Q00667_HowToCoverShilensEyes | 238 | 85+ | partial | `q00667_how_to_cover_shilens_eyes.rs` | F211, F233 (named fixes only) |
@@ -212,8 +212,8 @@ Helper classes (not counted above):
 | Q00674_ChangesInTheShadowOfTheMotherTree | 403 | 103+ | audited | `q00674_changes_in_the_shadow_of_the_mother_tree.rs` | round6-quests-c* |
 | Q00675_WhatTheThreadOfThePastShows | 381 | 103+ | audited | `q00675_what_the_thread_of_the_past_shows.rs` | round6-quests-c* |
 | Q00688_DefeatTheElrokianRaiders | 162 | 75+* | audited | `q00688_defeat_the_elrokian_raiders.rs` | PLAN S12 re-check 1-3 (2026-12-08); round5-quests-a |
-| Q00726_LightWithinTheDarkness | 136 | 85+ | partial | `q00726_light_within_the_darkness.rs` | F260 (named fixes only); F237 blanket (step/pay buttons, party kill credit, unset steps; robot-finished) |
-| Q00727_HopeWithinTheDarkness | 124 | 90+ | partial | `q00727_hope_within_the_darkness.rs` | F237 blanket (step/pay buttons, party kill credit, unset steps; robot-finished) |
+| Q00726_LightWithinTheDarkness | 136 | 85+ | audited | `q00726_light_within_the_darkness.rs` | round22-quests-b10 |
+| Q00727_HopeWithinTheDarkness | 124 | 90+ | audited | `q00727_hope_within_the_darkness.rs` | round22-quests-b10 |
 | Q00737_ASwordHiddenInASmile | 361 | 102+ | audited | `q00737_a_sword_hidden_in_a_smile.rs` | round6-quests-c* |
 | Q00738_DimensionalExplorationOfTheUnworldlyVisitors | 171 | 95-106 | audited | `q00738_dimensional_exploration_of_the_unworldly_visitors.rs` | round6-quests-a* |
 | Q00743_AtTheAltarOfOblivion | 238 | 102+ | audited | `q00743_at_the_altar_of_oblivion.rs` | round6-quests-c* |
@@ -252,7 +252,7 @@ Helper classes (not counted above):
 | Q00782_UtilizeTheDarknessSeedOfHellfire | 212 | 97+ | ported, not audited | `q00782_utilize_the_darkness_seed_of_hellfire.rs` | ported from Java in S12 batches |
 | Q00783_VestigeOfTheMagicPower | 274 | 99+ | audited | `q00783_vestige_of_the_magic_power.rs` | round6-quests-a* |
 | Q00787_TheRoleOfAWatcher | 257 | 81-84 | audited | `q00787_the_role_of_a_watcher.rs` | round5-quests-a |
-| Q00789_WaitingForPaagrio | 303 | 97-99 | partial | `q00789_waiting_for_paagrio.rs` | F237 blanket (step/pay buttons, party kill credit, unset steps; robot-finished) |
+| Q00789_WaitingForPaagrio | 303 | 97-99 | audited | `q00789_waiting_for_paagrio.rs` | round22-quests-b10 |
 | Q00790_ObtainingFerinsTrust | 370 | 102+ | audited | `q00790_obtaining_ferins_trust.rs` | round6-quests-c* |
 | Q00792_TheSuperionGiants | 367 | 102+ | audited | `q00792_the_superion_giants.rs` | round6-quests-c* |
 | Q00816_PlansToRepairTheStronghold | 427 | 101+ | audited | `q00816_plans_to_repair_the_stronghold.rs` | round6-quests-c* |
@@ -265,8 +265,8 @@ Helper classes (not counted above):
 | Q00829_MaphrsSalvation | 187 | 100+ | audited | `q00829_maphrs_salvation.rs` | round6-quests-c* |
 | Q00830_TheWayOfTheGiantsPawn | 217 | 100+ | audited | `q00830_the_way_of_the_giants_pawn.rs` | round6-quests-c* |
 | Q00831_SayhasScheme | 171 | 100+ | audited | `q00831_sayhas_scheme.rs` | round6-quests-c* |
-| Q00833_DevilsTreasureTauti | 234 | none (prev. quest) | partial | `q00833_devils_treasure_tauti.rs` | F237 blanket (step/pay buttons, party kill credit, unset steps; robot-finished) |
-| Q00835_PitiableMelisa | 161 | none (prev. quest) | partial | `q00835_pitiable_melisa.rs` | F252 (named fixes only); F237 blanket (step/pay buttons, party kill credit, unset steps; robot-finished) |
+| Q00833_DevilsTreasureTauti | 234 | none (prev. quest) | audited | `q00833_devils_treasure_tauti.rs` | round22-quests-b10 |
+| Q00835_PitiableMelisa | 161 | none (prev. quest) | audited | `q00835_pitiable_melisa.rs` | round22-quests-b10 |
 | Q00836_RequestFromTheBlackbirdClan | 40 | max lvl+ | n/a | — | Java `not_done/` stub: loaded by QuestMasterHandler but only a start NPC and `addCondMinLevel(PLAYER_MAXIMUM_LEVEL)`, no steps; not ported |
 | Q00837_RequestFromTheGiantTrackers | 40 | max lvl+ | n/a | — | Java `not_done/` stub: loaded by QuestMasterHandler but only a start NPC and `addCondMinLevel(PLAYER_MAXIMUM_LEVEL)`, no steps; not ported |
 | Q00838_RequestFromTheMotherTreeGuardians | 40 | max lvl+ | n/a | — | Java `not_done/` stub: loaded by QuestMasterHandler but only a start NPC and `addCondMinLevel(PLAYER_MAXIMUM_LEVEL)`, no steps; not ported |
@@ -279,9 +279,9 @@ Helper classes (not counted above):
 | Q00845_SabotageTheEmbryoSupplies | 370 | 101+ | audited | `q00845_sabotage_the_embryo_supplies.rs` | round6-quests-c* |
 | Q00846_BuildingUpStrength | 719 | 101+ | audited | `q00846_building_up_strength.rs` | round6-quests-c* |
 | Q00901_HowLavasaurusesAreMade | 226 | 76+* | audited | `q00901_how_lavasauruses_are_made.rs` | round 7b |
-| Q00902_ReclaimOurEra | 244 | 80+ | partial | `q00902_reclaim_our_era.rs` | F202 (named fixes only) |
+| Q00902_ReclaimOurEra | 244 | 80+ | audited | `q00902_reclaim_our_era.rs` | round22-quests-b10 |
 | Q00903_TheCallOfAntharas | 197 | 85+* | audited | `q00903_the_call_of_antharas.rs` | round6-quests-a* |
-| Q00905_RefinedDragonBlood | 217 | 85+* | partial | `q00905_refined_dragon_blood.rs` | F237 blanket (step/pay buttons, party kill credit, unset steps; robot-finished) |
+| Q00905_RefinedDragonBlood | 217 | 85+* | audited | `q00905_refined_dragon_blood.rs` | round22-quests-b10 |
 | Q00906_TheCallOfValakas | 178 | 85+* | audited | `q00906_the_call_of_valakas.rs` | round6-quests-a* |
 | Q00923_ShinedustExtraction | 366 | 100+ | audited | `q00923_shinedust_extraction.rs` | round6-quests-c* |
 | Q00924_GiantOfTheRestorationRoom | 380 | 100+ | audited | `q00924_giant_of_the_restoration_room.rs` | round6-quests-c* |
@@ -308,8 +308,8 @@ Helper classes (not counted above):
 | Q10287_StoryOfThoseLeft | 247 | 82+* | audited | `q10287_story_of_those_left.rs` | round 9; also F208 |
 | Q10288_SecretMission | 185 | 82+* | audited | `q10288_secret_mission.rs` | round 9 |
 | Q10289_FadeToBlack | 337 | 82+* | audited | `q10289_fade_to_black.rs` | round 9; also F207 |
-| Q10290_LandDragonConqueror | 165 | 85+* | partial | `q10290_land_dragon_conqueror.rs` | F237 blanket (step/pay buttons, party kill credit, unset steps; robot-finished) |
-| Q10291_FireDragonDestroyer | 162 | 85+* | partial | `q10291_fire_dragon_destroyer.rs` | F237 blanket (step/pay buttons, party kill credit, unset steps; robot-finished) |
+| Q10290_LandDragonConqueror | 165 | 85+* | audited | `q10290_land_dragon_conqueror.rs` | round22-quests-b10 |
+| Q10291_FireDragonDestroyer | 162 | 85+* | audited | `q10291_fire_dragon_destroyer.rs` | round22-quests-b10 |
 | Q10292_SevenSignsGirlOfDoubt | 340 | 81+ | audited | `q10292_seven_signs_girl_of_doubt.rs` | round 9; also F209 |
 | Q10293_SevenSignsForbiddenBookOfTheElmoreAdenKingdom | 405 | 81+ | audited | `q10293_seven_signs_forbidden_book.rs` | round 9; also F210 |
 | Q10294_SevenSignsToTheMonasteryOfSilence | 453 | 81+ | audited | `q10294_seven_signs_to_the_monastery.rs` | round 9; also F210 |
@@ -437,8 +437,8 @@ Helper classes (not counted above):
 | Q10501_ZakenEmbroideredSoulCloak | 141 | 78+* | audited | `q10501_zaken_embroidered_soul_cloak.rs` | round 7b |
 | Q10502_FreyaEmbroideredSoulCloak | 151 | 82+* | audited | `q10502_freya_embroidered_soul_cloak.rs` | round 7b |
 | Q10503_FrintezzaEmbroideredSoulCloak | 142 | 80+* | audited | `q10503_frintezza_embroidered_soul_cloak.rs` | round 7b |
-| Q10504_JewelOfAntharas | 170 | 85+* | partial | `q10504_jewel_of_antharas.rs` | F237 blanket (step/pay buttons, party kill credit, unset steps; robot-finished) |
-| Q10505_JewelOfValakas | 170 | 85+* | partial | `q10505_jewel_of_valakas.rs` | F237 blanket (step/pay buttons, party kill credit, unset steps; robot-finished) |
+| Q10504_JewelOfAntharas | 170 | 85+* | audited | `q10504_jewel_of_antharas.rs` | round22-quests-b10 |
+| Q10505_JewelOfValakas | 170 | 85+* | audited | `q10505_jewel_of_valakas.rs` | round22-quests-b10 |
 | Q10506_DianasRequest | 40 | max lvl+ | n/a | — | Java `not_done/` stub: loaded by QuestMasterHandler but only a start NPC and `addCondMinLevel(PLAYER_MAXIMUM_LEVEL)`, no steps; not ported |
 | Q10521_QueenNavarisLetterVarkaSilenosBarracks | 144 | 76+* | audited | `q10521_queen_navaris_letter_varka_silenos_barracks.rs` | round 7b |
 | Q10522_TheDarkSecretOfVarkaSilenos | 235 | 76-80 | audited | `q10522_the_dark_secret_of_varka_silenos.rs` | round 7b |

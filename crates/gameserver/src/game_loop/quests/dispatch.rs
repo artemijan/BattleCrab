@@ -142,7 +142,7 @@ pub(crate) fn order_quest_list(quests: &mut Vec<Arc<dyn QuestScript>>, enabled: 
 /// Kekropus' Letter: A Clue Completed"); the raw quest id named strings the
 /// client does not have, so every button showed an icon with no label. (Java's
 /// `_questNameNpcStringId` override is never set on this chronicle.)
-fn quest_name_npc_string_id(quest_id: i32) -> i32 {
+pub(super) fn quest_name_npc_string_id(quest_id: i32) -> i32 {
     if quest_id > 10000 {
         quest_id - 5000
     } else {
@@ -152,7 +152,7 @@ fn quest_name_npc_string_id(quest_id: i32) -> i32 {
 
 /// `QuestLink.showQuestChooseWindow`: one `<button>` per quest, colored and
 /// labeled by state (`<fstring>{nameId}01/02/03</fstring>`, client-side
-/// strings, `nameId` from [`quest_name_npc_string_id`]). A single *available*
+/// strings, `nameId` from [`QuestScript::npc_string_id`]). A single *available*
 /// quest short-circuits straight to it.
 fn show_quest_choose_window(
     world: &mut World,
@@ -176,7 +176,7 @@ fn show_quest_choose_window(
                 "<font color=\"{color}\"><button icon=\"quest\" align=\"left\" \
                  action=\"bypass npc_{npc_oid}_Script {}\"><fstring>{}{suffix}</fstring></button></font>",
                 q.name(),
-                quest_name_npc_string_id(q.id()),
+                q.npc_string_id(),
             ));
         };
         let now = commons::util::now_millis();

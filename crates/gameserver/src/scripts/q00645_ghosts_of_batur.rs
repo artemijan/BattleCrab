@@ -73,8 +73,14 @@ impl QuestScript for Q00645GhostsOfBatur {
         let Some(&(_, chance)) = MONSTERS.iter().find(|(id, _)| *id == npc_id) else {
             return;
         };
-        // `getRandomPartyMember(killer, 1)`, then the range check.
-        if !ctx.retarget_random_party_member_on_cond(1) || ctx.roll(1000) >= chance {
+        // `getRandomPartyMember(killer, 1)`, then the range check from the
+        // monster (round 22: the port skipped it, so a solo player's summon
+        // kill far away still counted), then the roll.
+        if !ctx.retarget_random_party_member_on_cond(1) {
+            return;
+        }
+        let range = ctx.world.cfg.character.alt_party_range;
+        if !ctx.in_range_of_npc(ctx.player, range, false) || ctx.roll(1000) >= chance {
             return;
         }
         ctx.give_items(CURSED_BURIAL_ITEMS, 1);

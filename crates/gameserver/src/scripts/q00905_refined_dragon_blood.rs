@@ -55,7 +55,9 @@ impl QuestScript for Q00905RefinedDragonBlood {
     }
 
     fn on_event(&self, ctx: &mut QuestCtx, event: &str) -> Option<String> {
-        if !ctx.has_qs() {
+        // Round 22: every button wants level 85, the pay ones too, as in
+        // Java.
+        if !ctx.has_qs() || ctx.player_level() < MIN_LEVEL {
             return None;
         }
         match event {
@@ -68,10 +70,12 @@ impl QuestScript for Q00905RefinedDragonBlood {
             }
             "32864-11.html" if ctx.is_cond(2) => {
                 ctx.give_items(REFINED_RED_DRAGON_BLOOD, 1);
+                ctx.play_sound(quest_sounds::ITEMGET);
                 ctx.exit_quest_type(QuestType::Daily, true);
             }
             "32864-12.html" if ctx.is_cond(2) => {
                 ctx.give_items(REFINED_BLUE_DRAGON_BLOOD, 1);
+                ctx.play_sound(quest_sounds::ITEMGET);
                 ctx.exit_quest_type(QuestType::Daily, true);
             }
             _ => return None,

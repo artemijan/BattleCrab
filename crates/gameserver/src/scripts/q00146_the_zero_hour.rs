@@ -26,6 +26,11 @@ impl QuestScript for Q00146TheZeroHour {
     fn html_dir(&self) -> &'static str {
         "quests/Q00146_TheZeroHour"
     }
+    /// Round 22: Java's `getNpcStringId()` override, so the chooser's
+    /// button reads "The Zero Hour" (64001–64003), not the missing 146xx.
+    fn npc_string_id(&self) -> i32 {
+        640
+    }
     fn start_npcs(&self) -> &[i32] {
         &[KAHMAN]
     }

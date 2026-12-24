@@ -41,11 +41,16 @@ const BUFFS: [(i32, i32); 12] = [
     (1045, 6),
 ];
 const MAX_BUFFS: i32 = 5;
-fn bless(ctx: &mut QuestCtx, event: &str) -> &'static str {
+/// Round 22: once the officer is spent (script value 1) a buff button does
+/// nothing and shows no page, as in Java.
+fn bless(ctx: &mut QuestCtx, event: &str) -> Option<&'static str> {
+    if ctx.npc_script_value() != 0 {
+        return None;
+    }
     let given = ctx.npc_var_int("buff_count");
-    if ctx.npc_script_value() != 0 || given >= MAX_BUFFS {
+    if given >= MAX_BUFFS {
         ctx.set_npc_script_value(1);
-        return "32509-07.html";
+        return Some("32509-07.html");
     }
     let wanted = event
         .split_whitespace()
@@ -58,9 +63,9 @@ fn bless(ctx: &mut QuestCtx, event: &str) -> &'static str {
     ctx.set_npc_var_int("buff_count", given + 1);
     if given + 1 >= MAX_BUFFS {
         ctx.set_npc_script_value(1);
-        "32509-09.html"
+        Some("32509-09.html")
     } else {
-        "32509-10.html"
+        Some("32509-10.html")
     }
 }
 pub struct Q00144PailakaInjuredDragon;
@@ -154,6 +159,8 @@ impl QuestScript for Q00144PailakaInjuredDragon {
                         ctx.take_items(SPEAR_OF_SILENOS_REINFORCED, -1);
                         ctx.take_items(WEAPON_UPGRADE_STAGE_2, -1);
                         ctx.give_items(SPEAR_OF_SILENOS_COMPLETED, 1);
+                        // J, fixed: Java answers `32509-08.html` (the buff
+                        // list); `32509-03.html` is the finished-spear page.
                         "32509-03.html"
                     } else {
                         "32509-04.html"
@@ -186,7 +193,7 @@ impl QuestScript for Q00144PailakaInjuredDragon {
                 ctx.exit_quest(false, true);
             }
             other if other.starts_with("buff") && ctx.npc_id == KETRA_ORC_INTELLIGENCE_OFFICIER => {
-                return Some(bless(ctx, other).to_string());
+                return bless(ctx, other).map(str::to_string);
             }
             _ => return None,
         }
@@ -195,18 +202,29 @@ impl QuestScript for Q00144PailakaInjuredDragon {
 
     fn on_talk(&self, ctx: &mut QuestCtx) -> Option<String> {
         ctx.ensure_qs();
-        if ctx.is_completed() && ctx.npc_id == KETRA_ORC_SHAMAN {
-            return Some("32499-02.html".to_string());
-        }
-        let page = match (ctx.npc_id, ctx.cond()) {
-            (KETRA_ORC_SHAMAN, _) if ctx.is_created() => "32499-01.html",
-            (KETRA_ORC_SHAMAN, 1) if ctx.is_started() => "32499-09.html",
-            (KETRA_ORC_SHAMAN, _) if ctx.is_started() => "32499-10.html",
-            (KETRA_ORC_SUPPORTER, 2) if ctx.is_started() => "32502-01.html",
-            (KETRA_ORC_SUPPORTER, _) if ctx.is_started() => "32502-06.html",
-            _ => return Some(ctx.no_quest_html()),
+        // Round 22: every talk NPC answers a finished quest with the
+        // shaman's page, as in Java.
+        let shaman = ctx.npc_id == KETRA_ORC_SHAMAN;
+        let page = if ctx.is_completed() {
+            Some("32499-02.html")
+        } else if ctx.is_created() {
+            shaman.then_some("32499-01.html")
+        } else if shaman {
+            Some(if ctx.is_cond(1) {
+                "32499-09.html"
+            } else {
+                "32499-10.html"
+            })
+        } else if ctx.npc_id == KETRA_ORC_SUPPORTER {
+            Some(if ctx.is_cond(2) {
+                "32502-01.html"
+            } else {
+                "32502-06.html"
+            })
+        } else {
+            None
         };
-        Some(page.to_string())
+        Some(page.map_or_else(|| ctx.no_quest_html(), str::to_string))
     }
 
     fn on_kill(&self, ctx: &mut QuestCtx) {

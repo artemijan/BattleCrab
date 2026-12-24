@@ -30,6 +30,11 @@ pub trait QuestScript: Send + Sync {
     /// Directory under `data/scripts/` holding this script's htmls
     /// (Java `Quest.getPath()`).
     fn html_dir(&self) -> &'static str;
+    /// `Quest.getNpcStringId()`: the NpcString block naming the quest on
+    /// the chooser's buttons. Only The Zero Hour (146) overrides it.
+    fn npc_string_id(&self) -> i32 {
+        dispatch::quest_name_npc_string_id(self.id())
+    }
     /// NPCs this quest can be started at (`addStartNpc`).
     fn start_npcs(&self) -> &[i32];
     /// NPCs whose quest window lists this quest (`addTalkId`).
