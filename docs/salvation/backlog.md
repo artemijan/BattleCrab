@@ -64,7 +64,6 @@ need an audit first. V items come first in each group.
 
 - [ ] **M** `//geomap_reload` (GeoEngine.reloadRegion) not ported; needs the region table behind a lock or atomic swap — round12-geodata §Left, round23-backlog-admin §8
 - [ ] **M** Shutdown: `PrecautionaryRestartManager` and the DB backup not ported (both off in the dist: `PrecautionaryRestartEnabled = False`, `BackupDatabase = False`) — round15-lifecycle-vehicles §Left, round23-backlog-admin §9, round25-backlog-admin §4
-- [ ] **M** `charinfo.htm`'s AI intention: Java's pre-first-move `IDLE` not tracked (the port reads `ACTIVE`) — round18-admin-characters §Left, round23-backlog-admin §14, round24-backlog-admin §5
 - [ ] **M** `//quest_info` lists listener types in a fixed order (no ordered listener registry) — round21-admin-bosses-events-quests §Left, round25-backlog-admin §9, round26-backlog-admin-other §4
 
 ## Data/datapack
