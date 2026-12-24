@@ -168,8 +168,14 @@ pub(crate) fn open_deposit_window(world: &mut World, client_id: u32) {
         })
         .collect();
     let adena = inventory::adena(world, player_oid);
-    let packets =
-        [1, 2].map(|send_type| sp::warehouse_deposit_list(send_type, wh_type(tgt), adena, &items));
+    let unavailable = crate::game_loop::items::conditions::unavailable_items(
+        world,
+        player_oid,
+        items.iter().map(|(it, _)| *it),
+    );
+    let packets = [1, 2].map(|send_type| {
+        sp::warehouse_deposit_list(send_type, wh_type(tgt), adena, &items, &unavailable)
+    });
     for packet in packets {
         send_to_client(world, client_id, packet);
     }

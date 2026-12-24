@@ -131,6 +131,38 @@ pub(crate) fn skill_list_rows(
         .objects
         .get_component::<OptionSkills>(&object_id)
         .unwrap_or(&no_options);
+    // `refreshExpertisePenalty`'s `addSkill(WEAPON/ARMOR_GRADE_PENALTY)`: the
+    // port holds the grade penalties as pump buffs outside the book, so they
+    // join the list here, as the transient option grants do. The clone runs
+    // only while a penalty is on.
+    let ep = world
+        .objects
+        .get_component::<crate::model::components::stats::ExpertisePenalty>(&object_id)
+        .copied()
+        .unwrap_or_default();
+    let with_penalty;
+    let options = if ep.weapon > 0 || ep.armor > 0 {
+        let mut o = options.clone();
+        for (id, level) in [
+            (
+                crate::game_loop::skills::expertise::WEAPON_GRADE_PENALTY,
+                ep.weapon,
+            ),
+            (
+                crate::game_loop::skills::expertise::ARMOR_GRADE_PENALTY,
+                ep.armor,
+            ),
+        ] {
+            if level > 0 {
+                o.0.insert(id, level);
+                o.1.remove(&id);
+            }
+        }
+        with_penalty = o;
+        &with_penalty
+    } else {
+        options
+    };
     let no_enchants = SkillEnchants::default();
     let enchants = world
         .objects

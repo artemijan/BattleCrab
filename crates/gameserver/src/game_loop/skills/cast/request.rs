@@ -505,6 +505,10 @@ pub(crate) fn use_magic_on(
         shift,
     ) {
         Ok(oid) => oid,
+        Err(crate::game_loop::skills::cast::target::SILENT_REFUSAL) => {
+            helpers::send_action_failed(world, client_id);
+            return;
+        }
         Err(sm_id) => {
             helpers::send_sm_and_action_failed(world, client_id, sm_id, &[]);
             return;

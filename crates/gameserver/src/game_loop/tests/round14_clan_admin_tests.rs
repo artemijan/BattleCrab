@@ -105,6 +105,8 @@ fn the_clan_windows_carry_the_clan_rank() {
     );
     assert_eq!(clans::clan_rank(&world, 5003), 0, "below level 3");
 
+    // The windows read the cache `updateClanRanks` fills (round 23).
+    clans::update_clan_ranks(&mut world);
     let pkt = server_packets::pledge_show_info_update(
         world.server_id(),
         &world.clans[&5000],

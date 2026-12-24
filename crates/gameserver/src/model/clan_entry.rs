@@ -38,6 +38,9 @@ pub struct PledgeApplicantInfo {
     pub player_id: i32,
     pub name: String,
     pub level: i32,
+    /// Java's `_classId` cache: 0 at load and apply, the last-seen class once
+    /// the player has logged out after applying.
+    pub class_id: i32,
     pub karma: i32,
     pub clan_id: i32,
     pub message: String,

@@ -10,7 +10,6 @@ use super::char_name_by_id;
 use super::delete_message;
 use super::persist_flags;
 use super::refuse_attachments_outside_peace_zone;
-use super::send_unread_count;
 use crate::game_loop::helpers::send_to_player;
 use crate::network::server_packets;
 use crate::world::World;
@@ -61,8 +60,8 @@ pub(crate) fn handle_received_post(world: &mut World, client_id: u32, body: &[u8
         if let Some(m) = world.mail.get_mut(message_id) {
             m.unread = false;
         }
+        // No `ExUnReadMailCount`: Java sends it only at login and arrival.
         persist_flags(world, message_id);
-        send_unread_count(world, player);
     }
 }
 
@@ -198,7 +197,5 @@ fn handle_delete_post(world: &mut World, client_id: u32, body: &[u8], received: 
         player,
         server_packets::ex_change_post_state(received, &deleted, crate::model::mail::STATE_DELETED),
     );
-    if received {
-        send_unread_count(world, player);
-    }
+    // No `ExUnReadMailCount`: Java sends it only at login and arrival.
 }

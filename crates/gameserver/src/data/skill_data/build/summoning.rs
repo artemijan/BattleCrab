@@ -40,14 +40,15 @@ pub(super) fn build(cx: &Cx<'_>) -> Option<Vec<skill::effects::SkillEffect>> {
             despawn_ms: cx.int_param("despawnDelay", 20000),
         }],
         // `randomOffset` is read with `getBoolean`, and the dist's three
-        // carriers give it `40`, which parses as `false`; `isSummonSpawn`
-        // only plays the summon animation on the first `NpcInfo` (visual,
-        // not modelled); `aggressive` is the unported Decoy branch's.
+        // carriers give it `40`, which parses as `false`; `aggressive` is
+        // the unported Decoy branch's.
         "SummonNpc" => vec![skill::effects::SkillEffect::SummonNpc {
             npc_id: param("npcId").unwrap_or(0.0) as i32,
             npc_count: param("npcCount").unwrap_or(1.0) as i32,
             despawn_delay: param("despawnDelay").unwrap_or(0.0) as i32,
             single_instance: value_at(params, "singleInstance", level)
+                .is_some_and(|v| v.eq_ignore_ascii_case("true")),
+            summon_spawn: value_at(params, "isSummonSpawn", level)
                 .is_some_and(|v| v.eq_ignore_ascii_case("true")),
         }],
         // Java throws on an empty `Summon` param set; here a

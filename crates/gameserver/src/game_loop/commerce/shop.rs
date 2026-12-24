@@ -231,6 +231,11 @@ pub(crate) fn show_buy_window_taxed(
             &world.data,
             false,
             crate::game_loop::servitor::active_pet_collar(world, player),
+            &crate::game_loop::items::conditions::unavailable_items(
+                world,
+                player,
+                inventory.items().iter().chain(refund_items.iter()),
+            ),
         ),
     );
     // Java `Merchant.showBuyWindow` calls `setInventoryBlockingStatus(true)`
@@ -587,6 +592,11 @@ pub(crate) fn handle_request_buy_item(world: &mut World, client_id: u32, body: &
                 &world.data,
                 true,
                 crate::game_loop::servitor::active_pet_collar(world, player),
+                &crate::game_loop::items::conditions::unavailable_items(
+                    world,
+                    player,
+                    inventory.items().iter().chain(refund_items.iter()),
+                ),
             ),
         );
         helpers::send_to_client(
@@ -779,6 +789,11 @@ fn send_sell_list_refresh(
             &world.data,
             true,
             collar,
+            &crate::game_loop::items::conditions::unavailable_items(
+                world,
+                player,
+                inv.items().iter().chain(refund_items.iter()),
+            ),
         ));
     }
 }

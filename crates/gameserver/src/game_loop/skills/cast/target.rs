@@ -12,11 +12,18 @@ use crate::model::skill::Skill;
 use crate::model::skill::target::TargetType;
 use crate::network::server_packets;
 use crate::world::World;
+
+/// `resolve_cast_target`'s "no message" refusal: Java's handler returned null
+/// without `sendPacket`, so only `ActionFailed` goes out.
+pub(crate) const SILENT_REFUSAL: i16 = 0;
+
 /// Port of `Skill.getTarget` + the `targethandlers/{Self,Target,Enemy,
 /// EnemyOnly}.java` scripts as a static match over players *and* NPCs (G9).
 /// `Err(sm_id)` is the system message the caller sends alongside
 /// `ActionFailed` (Java: the handlers' `sendMessage` path) — SM 109 for an
 /// invalid target, SM 181 when geodata blocks line of sight.
+/// `Err(SILENT_REFUSAL)` is a handler returning null without a message: the
+/// caller sends the bare `ActionFailed` (`Player.useMagic`'s null-target arm).
 pub(crate) fn resolve_cast_target(
     world: &World,
     caster: &Player,
@@ -50,10 +57,7 @@ pub(crate) fn resolve_cast_target(
             };
             // `dontMove`: shift-click refuses beyond `castRange + collision
             // radius` (2D) instead of walking — Java returns null with no
-            // message; the port sends the same SM 748 the shift-refusal of a
-            // creature target uses (visible refusal beats a silent one, and
-            // the general out-of-range branch below never fires for a
-            // self-sentinel target).
+            // message, so the refusal is a bare ActionFailed.
             if shift {
                 let reach = skill.cast_range as f64
                     + world
@@ -63,9 +67,7 @@ pub(crate) fn resolve_cast_target(
                         .unwrap_or(0.0);
                 let (dx, dy) = ((gp.x - caster_pos.x) as f64, (gp.y - caster_pos.y) as f64);
                 if dx * dx + dy * dy > reach * reach {
-                    return Err(
-                        sm_ids::THE_DISTANCE_IS_TOO_FAR_AND_SO_THE_CASTING_HAS_BEEN_STOPPED,
-                    );
+                    return Err(SILENT_REFUSAL);
                 }
             }
             if !world.geo_of(caster.object_id).can_see_target(
@@ -234,16 +236,18 @@ pub(crate) fn resolve_cast_target(
         // (Servitor Heal/Recharge/shields/Haste/Wind Walk/Magic Boost and the
         // four class servitor buffs): 18 learnable skills that resolved to
         // `INVALID_TARGET` before this arm existed.
-        // No liveness or line-of-sight gate follows.
+        // No liveness or line-of-sight gate follows; no servitor is a null
+        // target with no message (bare ActionFailed).
         TargetType::Summon => {
             return crate::game_loop::servitor::first_servitor(world, caster.object_id)
-                .ok_or(sm_ids::INVALID_TARGET);
+                .ok_or(SILENT_REFUSAL);
         }
         // `targethandlers/Others.java` — the selection, with one rule: it may
         // not be the caster, and Java refuses with its own message rather than
-        // the generic invalid-target one. No liveness or LOS gate follows.
+        // the generic invalid-target one. No liveness or LOS gate follows;
+        // nothing selected returns null with no message.
         TargetType::Others => {
-            let t = caster_target.ok_or(sm_ids::THAT_IS_AN_INCORRECT_TARGET)?;
+            let t = caster_target.ok_or(SILENT_REFUSAL)?;
             if t == caster.object_id {
                 return Err(sm_ids::YOU_CANNOT_USE_THIS_ON_YOURSELF);
             }

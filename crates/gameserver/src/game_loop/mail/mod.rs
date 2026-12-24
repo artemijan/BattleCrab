@@ -67,7 +67,8 @@ fn now_seconds() -> i32 {
     (commons::util::now_millis() / 1000) as i32
 }
 
-/// Refresh the unread badge (Java sends this on login and after every change).
+/// Refresh the unread badge. Java sends it only at login (`EnterWorld`) and on
+/// arrival (`MailManager.sendMessage`); reading, deleting and expiry do not.
 pub(crate) fn send_unread_count(world: &World, object_id: i32) {
     let count = world.mail.unread_count(object_id);
     send_to_player(

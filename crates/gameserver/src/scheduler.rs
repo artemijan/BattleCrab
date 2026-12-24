@@ -663,6 +663,14 @@ pub enum ScheduledTask {
     TrapUnsummon {
         npc_oid: i32,
     },
+    /// `ClanTable.updateClanRanks`, every 20 minutes from boot: every clan's
+    /// cached rank recomputed.
+    UpdateClanRanks,
+    /// `PetManager.EvolveFinalizer`, 900 ms after an evolve or restore: the
+    /// owner's `MagicSkillLaunched(player, 2046, 1)`.
+    PetEvolveFinalizer {
+        player_oid: i32,
+    },
     /// `Npc.scheduleDespawn` for an `EffectPoint` totem — the seal's 15 s
     /// lifetime running out.
     EffectPointDespawn {

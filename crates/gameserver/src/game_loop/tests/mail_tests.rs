@@ -681,7 +681,7 @@ fn attachments_off_still_delivers_the_message_without_them() {
 }
 
 #[test]
-fn opening_an_inbox_message_marks_it_read_and_refreshes_the_badge() {
+fn opening_an_inbox_message_marks_it_read_without_a_badge() {
     let (mut world, _a, mut b_rx, _db) = mail_world();
     put_mail(&mut world, 77, 3001, 3002, "read me");
     drain(&mut b_rx);
@@ -705,13 +705,8 @@ fn opening_an_inbox_message_marks_it_read_and_refreshes_the_badge() {
 
     assert!(!world.mail.get(77).unwrap().unread);
     assert!(ex_body_of(&pkts, opcodes::EX_CHANGE_POST_STATE).is_some());
-    let badge = ex_body_of(&pkts, opcodes::EX_UN_READ_MAIL_COUNT).unwrap();
-    assert_eq!(
-        commons::network::PacketReader::new(&badge[3..])
-            .read_i32()
-            .unwrap(),
-        0
-    );
+    // Java sends `ExUnReadMailCount` only at login and on arrival (round 23).
+    assert!(ex_body_of(&pkts, opcodes::EX_UN_READ_MAIL_COUNT).is_none());
 }
 
 #[test]

@@ -393,6 +393,10 @@ pub struct World {
     /// Never reused even after the crest is deleted, so a stale client-side
     /// cache never shows the wrong image for a new crest at the same id.
     pub next_crest_id: i32,
+    /// Java `Clan._rank`, keyed by clan id: the cached `ClanTable.getClanRank`
+    /// that `updateClanRanks` refreshes every 20 minutes (and `changeLevel`
+    /// for its own clan). A clan with no entry reads 0, as a new one does.
+    pub clan_ranks: HashMap<i32, i32>,
     /// Java `ClanEntryManager._waitingList` — clanless players advertising
     /// themselves, keyed by player id.
     pub recruit_waiting: HashMap<i32, crate::model::clan_entry::PledgeWaitingInfo>,
@@ -803,6 +807,7 @@ impl World {
             clan_wars: Vec::new(),
             crests: HashMap::new(),
             next_crest_id: 1,
+            clan_ranks: HashMap::new(),
             recruit_waiting: HashMap::new(),
             recruit_clans: HashMap::new(),
             recruit_applicants: HashMap::new(),

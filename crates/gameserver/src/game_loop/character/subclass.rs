@@ -946,6 +946,7 @@ pub(crate) fn set_class_id(world: &mut World, player_oid: i32, class_id: i32) ->
     // cannot learn. (An admin marker used to claim Java removed those — it
     // does not; `rewardSkills` only ever adds.)
     crate::game_loop::death::set_level(world, player_oid, level);
+    crate::game_loop::party::notify_party_all_to_self(world, player_oid);
     super::player_info::broadcast_user_info(world, player_oid);
 
     // `ClanMaster`'s `ON_PLAYER_PROFESSION_CHANGE` listener, the last of that

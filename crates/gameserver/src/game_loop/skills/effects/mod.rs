@@ -737,7 +737,13 @@ pub(crate) fn apply_instant_effects(
             SkillEffect::TrapRemove { power } => {
                 crate::game_loop::skills::trap::remove(world, caster_oid, target_oid, *power);
             }
-            SkillEffect::SummonNpc { npc_id, npc_count, despawn_delay, single_instance } => {
+            SkillEffect::SummonNpc {
+                npc_id,
+                npc_count,
+                despawn_delay,
+                single_instance,
+                summon_spawn,
+            } => {
                 summon_npc(
                     world,
                     target_oid,
@@ -746,6 +752,7 @@ pub(crate) fn apply_instant_effects(
                     *npc_count,
                     *despawn_delay,
                     *single_instance,
+                    *summon_spawn,
                 );
             }
             SkillEffect::MagicalDamage { power, debuff_modifier, races, race_modifier } => {

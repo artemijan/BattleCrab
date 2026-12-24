@@ -184,6 +184,16 @@ pub(crate) fn apply_due_tasks(world: &mut World) {
             ScheduledTask::EffectPointDespawn { npc_oid } => {
                 effect_point::handle_effect_point_despawn(world, npc_oid);
             }
+            ScheduledTask::UpdateClanRanks => {
+                crate::game_loop::clans::update_clan_ranks(world);
+                world.scheduler.schedule(
+                    world.tick + crate::game_loop::clans::CLAN_RANK_PERIOD_TICKS,
+                    ScheduledTask::UpdateClanRanks,
+                );
+            }
+            ScheduledTask::PetEvolveFinalizer { player_oid } => {
+                crate::game_loop::servitor::evolve::evolve_finalizer(world, player_oid);
+            }
             ScheduledTask::RefreshVisuals { object_id } => {
                 abnormal::refresh_visuals(world, object_id);
             }

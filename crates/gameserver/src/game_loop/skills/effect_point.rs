@@ -80,6 +80,7 @@ pub(crate) fn spawn_effect_point(
 /// *and* title set to the template's name, then
 /// `scheduleDespawn(despawnDelay)`. `singleInstance` is handled by the caller
 /// ([`crate::game_loop::skills::effects::summoning::summon_npc`]).
+#[allow(clippy::too_many_arguments)]
 pub(crate) fn spawn_plain_summon(
     world: &mut World,
     owner_oid: i32,
@@ -88,6 +89,7 @@ pub(crate) fn spawn_plain_summon(
     y: i32,
     z: i32,
     despawn_ms: i32,
+    summon_spawn: bool,
 ) {
     let heading = world
         .objects
@@ -98,6 +100,14 @@ pub(crate) fn spawn_plain_summon(
     else {
         return;
     };
+    // `Spawn.initializeNpc`: `npc.setShowSummonAnimation(isSummonSpawn)`.
+    if summon_spawn
+        && let Some(npc) = world
+            .objects
+            .get_component_mut::<crate::model::npc::Npc>(&npc_oid)
+    {
+        npc.show_summon_animation = true;
+    }
     // `player.addSummonedNpc(npc)` — the same registry the quest engine's
     // NPC-side summons use; a corpse still counts until decay, as in Java.
     {

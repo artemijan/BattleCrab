@@ -25,6 +25,7 @@ pub fn warehouse_deposit_list(
     wh_type: i16,
     adena: i64,
     items: &[(&ItemInstance, &ItemTemplate)],
+    unavailable: &[i32],
 ) -> Vec<u8> {
     let mut w = PacketWriter::new();
     w.write_u8(opcodes::WAREHOUSE_DEPOSIT_LIST);
@@ -32,8 +33,10 @@ pub fn warehouse_deposit_list(
     if send_type == 2 {
         w.write_i32(i32::from(wh_type));
         w.write_i32(items.len() as i32);
+        // `writeItem(Item)`: `Item.isAvailable()` on the depositor.
         for (item, template) in items {
-            write_item_entry(&mut w, item, template, false);
+            let available = !unavailable.contains(&item.object_id);
+            crate::network::enter_world::write_item_row(&mut w, item, template, false, available);
             w.write_i32(item.object_id);
         }
     } else {

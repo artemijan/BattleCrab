@@ -171,6 +171,8 @@ fn the_pledge_pane_writes_the_clan_rank() {
         .get_component_mut::<Player>(&TARGET)
         .unwrap()
         .clan_id = 77;
+    // The rank is `updateClanRanks`' cache (round 23).
+    crate::game_loop::clans::update_clan_ranks(&mut world);
     drain(&mut rx);
     gm_command(&mut world, &format!("P{TARGET}"), 2);
     let pkt = find(

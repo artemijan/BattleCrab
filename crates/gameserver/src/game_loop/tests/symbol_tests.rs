@@ -90,6 +90,7 @@ fn symbol_skill() -> Skill {
             npc_count: 1,
             despawn_delay: 0,
             single_instance: false,
+            summon_spawn: false,
         }],
         ..Default::default()
     }
@@ -484,6 +485,7 @@ fn plain_summon_spawns_folk_with_despawn() {
             npc_count: 1,
             despawn_delay: 1_000,
             single_instance: false,
+            summon_spawn: false,
         }],
         ..Default::default()
     };
