@@ -61,6 +61,79 @@ pub(crate) fn reserve_for(world: &mut World, ground_oid: i32, owner_oid: i32, ti
     }
 }
 
+/// Java `DropProtection.PROTECTED_MILLIS_TIME`: 15 s (150 ticks).
+pub(crate) const DROP_PROTECTION_TICKS: u64 = 150;
+
+/// `DropProtection.protect(creature)`: for [`DROP_PROTECTION_TICKS`] only
+/// `creature` and its party may pick the stack up. A no-op for 0 (Java only
+/// protects for a non-null creature).
+pub(crate) fn protect(world: &mut World, ground_oid: i32, creature_oid: i32) {
+    if creature_oid == 0 {
+        return;
+    }
+    let until = world.tick + DROP_PROTECTION_TICKS;
+    if let Some(g) = world.objects.get_component_mut::<GroundItem>(&ground_oid) {
+        g.protect_owner = creature_oid;
+        g.protect_until_tick = until;
+    }
+}
+
+/// `DropProtection.tryPickUp(actor)`: unprotected, the owner, or a member of
+/// the owner's party. Expiry (`run`) is lazy.
+pub(crate) fn drop_protection_allows(world: &World, g: &GroundItem, actor_oid: i32) -> bool {
+    if g.protect_owner == 0 || world.tick >= g.protect_until_tick || g.protect_owner == actor_oid {
+        return true;
+    }
+    let party_of = |oid: i32| {
+        world
+            .objects
+            .get_component::<crate::model::components::social::PartyRef>(&oid)
+            .map(|r| r.0)
+    };
+    party_of(g.protect_owner).is_some_and(|p| party_of(actor_oid) == Some(p))
+}
+
+/// `Npc.dropItem(creature, …)`'s two locks on a fresh drop, in Java's order:
+///
+/// 1. `ItemManager.createItem(LOOT, itemId, count, creature, npc)` sets
+///    `ownerId` unless the item is on `AutoLootItemIds`: a raid's drop goes to
+///    the privileged command channel's leader for `RaidLootRightsInterval`
+///    (only with `AutoLootRaids` off, and nobody without a claim); any other
+///    drop to `creature` for 15 s, but only with `AutoLoot` off.
+/// 2. `getDropProtection().protect(creature)` — always.
+///
+/// Round 17: the port used to give every drop one CC-aware owner, so a
+/// command-channel member outside the killer's party looted at once.
+pub(crate) fn lock_npc_drop(world: &mut World, ground_oid: i32, npc_oid: i32, creature_oid: i32) {
+    if creature_oid == 0 {
+        return;
+    }
+    let Some(item_id) = world
+        .objects
+        .get_component::<GroundItem>(&ground_oid)
+        .map(|g| g.item_id)
+    else {
+        return;
+    };
+    let cfg = &world.cfg.character;
+    if !cfg.auto_loot_item_ids.contains(&item_id) {
+        if crate::game_loop::npc::bosses::raid_curse::gives_raid_curse(world, npc_oid) {
+            if !cfg.auto_loot_raids
+                && let Some(leader) =
+                    crate::game_loop::party::command_channel::loot_rights_cc(world, npc_oid)
+                        .and_then(|cc| world.command_channels.get(&cc))
+                        .map(|cc| cc.leader)
+            {
+                let ticks = cfg.raid_loot_rights_interval * 10;
+                reserve_for(world, ground_oid, leader, ticks);
+            }
+        } else if !cfg.auto_loot {
+            reserve_for(world, ground_oid, creature_oid, LOOT_PROTECTION_TICKS);
+        }
+    }
+    protect(world, ground_oid, creature_oid);
+}
+
 /// Who dropped a ground item — Java gates auto-destroy differently for the two
 /// (`Player.dropItem` vs `Npc.dropItem`).
 #[derive(Clone, Copy, PartialEq, Eq)]
@@ -189,6 +262,8 @@ pub(crate) fn spawn_ground_item(
                 enchant,
                 owner_id: 0,
                 owner_until_tick: 0,
+                protect_owner: 0,
+                protect_until_tick: 0,
                 // Java stamps `System.currentTimeMillis()` and flips it to -1
                 // for a protected item; the auto-destroy decision below is the
                 // same one, so reuse it rather than recomputing the gates.
@@ -242,7 +317,7 @@ pub(crate) fn spawn_ground_item(
 const RANDOM_ITEM_DROP_LIMIT: i32 = 70;
 
 /// `Npc.dropItem(creature, itemId, itemCount)`: a monster's drop put on the
-/// ground, reserved for `owner_oid` for `protect_ticks` (see [`reserve_for`]).
+/// ground, locked for `creature_oid` by [`lock_npc_drop`].
 ///
 /// Each object lands at its own random spot within
 /// [`RANDOM_ITEM_DROP_LIMIT`] of the NPC on x and y, 20 above it, and
@@ -255,8 +330,7 @@ pub(crate) fn drop_item_from_npc(
     npc_oid: i32,
     item_id: i32,
     count: i64,
-    owner_oid: i32,
-    protect_ticks: u64,
+    creature_oid: i32,
 ) {
     let Some(pos) = maybe_position(world, npc_oid) else {
         return;
@@ -291,7 +365,7 @@ pub(crate) fn drop_item_from_npc(
             npc_oid,
             DropSource::Npc,
         );
-        reserve_for(world, ground_oid, owner_oid, protect_ticks);
+        lock_npc_drop(world, ground_oid, npc_oid, creature_oid);
     }
 }
 
@@ -426,32 +500,17 @@ pub(crate) fn pickup_ground_item(
         );
         return;
     }
-    // Loot protection (`Player.doPickupItem`): while owned, only the owner,
-    // their party, or their command channel (raid drops) may take it.
-    if g.owner_id != 0
-        && world.tick < g.owner_until_tick
-        && g.owner_id != player_oid
-        && !command_channel::is_in_looter_party(world, player_oid, g.owner_id)
-    {
-        use crate::network::server_packets::{SmParam, sm_ids};
-        let sm = if g.item_id == crate::data::item_data::ADENA_ID {
-            server_packets::system_message_with(
-                sm_ids::YOU_HAVE_FAILED_TO_PICK_UP_S1_ADENA,
-                &[SmParam::Long(g.count)],
-            )
-        } else if g.count > 1 {
-            server_packets::system_message_with(
-                sm_ids::YOU_HAVE_FAILED_TO_PICK_UP_S2_S1_S,
-                &[SmParam::ItemName(g.item_id), SmParam::Long(g.count)],
-            )
-        } else {
-            server_packets::system_message_with(
-                sm_ids::YOU_HAVE_FAILED_TO_PICK_UP_S1,
-                &[SmParam::ItemName(g.item_id)],
-            )
-        };
+    // `getDropProtection().tryPickUp(this)`, ahead of the capacity check.
+    if !drop_protection_allows(world, &g, player_oid) {
         send_action_failed(world, client_id);
-        send_to_client(world, client_id, sm);
+        send_to_client(
+            world,
+            client_id,
+            server_packets::system_message_with(
+                server_packets::sm_ids::YOU_HAVE_FAILED_TO_PICK_UP_S1,
+                &[server_packets::SmParam::ItemName(g.item_id)],
+            ),
+        );
         return;
     }
     let template = world.data.item_data.get(g.item_id);
@@ -492,6 +551,34 @@ pub(crate) fn pickup_ground_item(
                 &[server_packets::SmParam::ItemName(g.item_id)],
             ),
         );
+        return;
+    }
+    // `getOwnerId()` (`Player.doPickupItem`, after the invul check): while
+    // owned, only the owner, their party, or their command channel may take it.
+    if g.owner_id != 0
+        && world.tick < g.owner_until_tick
+        && g.owner_id != player_oid
+        && !command_channel::is_in_looter_party(world, player_oid, g.owner_id)
+    {
+        use crate::network::server_packets::{SmParam, sm_ids};
+        let sm = if g.item_id == crate::data::item_data::ADENA_ID {
+            server_packets::system_message_with(
+                sm_ids::YOU_HAVE_FAILED_TO_PICK_UP_S1_ADENA,
+                &[SmParam::Long(g.count)],
+            )
+        } else if g.count > 1 {
+            server_packets::system_message_with(
+                sm_ids::YOU_HAVE_FAILED_TO_PICK_UP_S2_S1_S,
+                &[SmParam::ItemName(g.item_id), SmParam::Long(g.count)],
+            )
+        } else {
+            server_packets::system_message_with(
+                sm_ids::YOU_HAVE_FAILED_TO_PICK_UP_S1,
+                &[SmParam::ItemName(g.item_id)],
+            )
+        };
+        send_action_failed(world, client_id);
+        send_to_client(world, client_id, sm);
         return;
     }
     let combat_flag = g.item_id == crate::model::fort::COMBAT_FLAG;
@@ -1169,6 +1256,8 @@ pub(crate) fn restore_from_db(world: &mut World, rows: &[crate::db::GroundItemRo
                     // frees a reserved drop for anyone. Ported as written.
                     owner_id: 0,
                     owner_until_tick: 0,
+                    protect_owner: 0,
+                    protect_until_tick: 0,
                     drop_time_ms,
                     carried: None,
                 },

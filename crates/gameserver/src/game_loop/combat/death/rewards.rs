@@ -9,7 +9,6 @@ use crate::game_loop::character::inventory;
 use crate::game_loop::clans::clan_of_or_zero;
 use crate::game_loop::helpers::client_for_player;
 use crate::game_loop::helpers::{send_sm_to_client, send_to_client};
-use crate::game_loop::items::ground_items::LOOT_PROTECTION_TICKS;
 use crate::game_loop::items::ground_items::drop_item_from_npc;
 use crate::game_loop::space::position::maybe_position;
 use crate::game_loop::space::position::region_cell_of;
@@ -235,25 +234,6 @@ pub(crate) fn calculate_rewards(world: &mut World, npc_oid: i32, killer_oid: i32
         // the ground even though `AutoLoot` is on), everything else `AutoLoot`
         // (Java `Attackable.doItemDrop`).
         let is_raid = crate::game_loop::raid_curse::gives_raid_curse(world, npc_oid);
-        // Loot protection (`ItemData.createItem("loot")`): a raid drop is
-        // owned by the privileged command channel's *leader* for
-        // `RaidLootRightsInterval`; an ordinary ground drop by the killer for
-        // 15 s. A raid without an active claim falls back to the same 15 s:
-        // `Npc.dropItem` calls `getDropProtection().protect(creature)` on
-        // every drop, raid or not.
-        let (owner_id, protect_ticks) = if is_raid {
-            match crate::game_loop::party::command_channel::loot_rights_cc(world, npc_oid)
-                .and_then(|cc| world.command_channels.get(&cc))
-            {
-                Some(cc) => (
-                    cc.leader,
-                    world.cfg.character.raid_loot_rights_interval * 10,
-                ),
-                None => (looter, LOOT_PROTECTION_TICKS),
-            }
-        } else {
-            (looter, LOOT_PROTECTION_TICKS)
-        };
         // `_isRaid && !_isRaidMinion` — the boss itself, not its adds.
         let announces = t.is_raid();
         for (index, (item_id, count)) in drops.into_iter().enumerate() {
@@ -269,7 +249,7 @@ pub(crate) fn calculate_rewards(world: &mut World, npc_oid: i32, killer_oid: i32
             };
             if !(t.flying || auto) {
                 // `dropItem(player, drop)`: scattered around the corpse.
-                drop_item_from_npc(world, npc_oid, item_id, count, owner_id, protect_ticks);
+                drop_item_from_npc(world, npc_oid, item_id, count, looter);
             } else {
                 match party_id {
                     // `Player.doAutoLoot`: a herb is never shared out.

@@ -2,7 +2,7 @@
 //! run machinery lives in [`crate::game_loop::activities::four_sepulchers`].
 
 use crate::game_loop::activities::four_sepulchers as fs;
-use crate::game_loop::items::ground_items::{LOOT_PROTECTION_TICKS, reserve_for};
+use crate::game_loop::items::ground_items::lock_npc_drop;
 use crate::game_loop::npc::ai;
 use crate::game_loop::npc::npc_id_of;
 use crate::game_loop::npc::say::npc_say;
@@ -340,7 +340,7 @@ fn drop_adena_reward(ctx: &mut QuestCtx) {
         npc,
         crate::game_loop::items::ground_items::DropSource::Npc,
     );
-    reserve_for(ctx.world, ground_oid, player, LOOT_PROTECTION_TICKS);
+    lock_npc_drop(ctx.world, ground_oid, npc, player);
 }
 
 /// `VICTIM_FLEE` — the room-3 victim scrambles around its room crying for

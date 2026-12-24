@@ -328,6 +328,7 @@ mod round16_clans_tests;
 mod round16_skill_progression_windows_tests;
 mod round16_vehicle_minigame_packets_tests;
 mod round17_beauty_contacts_gm_packets_tests;
+mod round17_economy_leftovers_tests;
 mod round17_map_info_premium_packets_tests;
 mod round17_vehicles_doors_misc_tests;
 mod round7_area_scripts_tests;

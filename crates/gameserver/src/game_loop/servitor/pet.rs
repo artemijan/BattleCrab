@@ -564,6 +564,17 @@ fn pet_pickup_item(world: &mut World, pet_oid: i32, item_oid: i32) {
     if g.item_id == crate::model::fort::COMBAT_FLAG {
         return;
     }
+    // `getDropProtection().tryPickUp(this)` → `tryPickUp(getOwner())`.
+    if !crate::game_loop::items::ground_items::drop_protection_allows(world, &g, owner_oid) {
+        crate::game_loop::helpers::send_action_failed(world, client_id);
+        crate::game_loop::helpers::send_sm_to_client(
+            world,
+            client_id,
+            sm_ids::YOU_HAVE_FAILED_TO_PICK_UP_S1,
+            &[SmParam::ItemName(g.item_id)],
+        );
+        return;
+    }
     // The owner's party, when its loot rule hands a lifted item to the party
     // (anything but finders-keepers).
     let sharing_party = world

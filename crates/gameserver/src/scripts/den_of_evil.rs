@@ -4,7 +4,7 @@
 //! content.
 
 use crate::data::item_data::ADENA_ID;
-use crate::game_loop::items::ground_items::{LOOT_PROTECTION_TICKS, reserve_for};
+use crate::game_loop::items::ground_items::lock_npc_drop;
 use crate::game_loop::quests::{QuestCtx, QuestScript};
 use crate::game_loop::space::position::pos_of;
 
@@ -230,6 +230,6 @@ fn drop_adena(ctx: &mut QuestCtx, per_stack: i64) {
             npc,
             crate::game_loop::items::ground_items::DropSource::Npc,
         );
-        reserve_for(ctx.world, ground_oid, player, LOOT_PROTECTION_TICKS);
+        lock_npc_drop(ctx.world, ground_oid, npc, player);
     }
 }

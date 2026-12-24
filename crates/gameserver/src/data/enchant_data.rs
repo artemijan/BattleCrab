@@ -131,8 +131,22 @@ pub struct EnchantScroll {
     /// do carry them are the only ones that behave differently.
     pub random_min: i32,
     pub random_max: i32,
-    /// `<item id=…>` whitelist; empty = the scroll works on any matching item.
-    pub item_ids: HashSet<i32>,
+    /// `<item id=… altScrollGroupId=…>` whitelist (Java `_items`): item id →
+    /// the scroll group read for it, `scroll_group_id` when the row names
+    /// none. Empty = the scroll works on any matching item.
+    pub item_ids: HashMap<i32, i32>,
+}
+
+impl EnchantScroll {
+    /// `_items.getOrDefault(itemId, _scrollGroupId)` — the group
+    /// `getChance` reads. Round 17: the per-item `altScrollGroupId` was not
+    /// parsed (no dist row uses it).
+    pub fn scroll_group_for(&self, item_id: i32) -> i32 {
+        self.item_ids
+            .get(&item_id)
+            .copied()
+            .unwrap_or(self.scroll_group_id)
+    }
 }
 
 /// A support item from `EnchantItemData.xml` `<support>` (Java
@@ -316,11 +330,11 @@ impl EnchantData {
         gates: TargetGates,
     ) -> bool {
         if !scroll.item_ids.is_empty() {
-            if !scroll.item_ids.contains(&target.item_id) {
+            if !scroll.item_ids.contains_key(&target.item_id) {
                 return false;
             }
         } else if self.scrolls.values().any(|s| {
-            s.id != scroll.id && !s.item_ids.is_empty() && s.item_ids.contains(&target.item_id)
+            s.id != scroll.id && !s.item_ids.is_empty() && s.item_ids.contains_key(&target.item_id)
         }) {
             // An item claimed by a branded scroll's whitelist can't be
             // enchanted by a generic scroll.
@@ -368,9 +382,7 @@ impl EnchantData {
         }
         // `AbstractEnchantItem.isValid(item)` for the support itself. It
         // re-runs the target checks, so it takes the same gates — the
-        // blacklist half is Java's here too, and the `DisableOverEnchanting`
-        // half is idempotent, since the caller has already run
-        // `is_target_valid` on this same item with these same gates.
+        // blacklist half is Java's here too.
         accepts_target(
             target,
             target_enchant,
@@ -507,7 +519,12 @@ impl EnchantData {
                     if let (Some(c), Some(id)) =
                         (cur.as_mut(), attr(&e, "id").and_then(|s| s.parse().ok()))
                     {
-                        c.item_ids.insert(id);
+                        // `addItem(id, alt)`: `alt > -1 ? alt : _scrollGroupId`.
+                        let alt: i32 = attr(&e, "altScrollGroupId")
+                            .and_then(|s| s.parse().ok())
+                            .unwrap_or(-1);
+                        let group = if alt > -1 { alt } else { c.scroll_group_id };
+                        c.item_ids.insert(id, group);
                     }
                 }
                 Event::End(e) if e.name().as_ref() == "enchant" => {
@@ -533,28 +550,16 @@ impl EnchantData {
 /// supplies `is_weapon` and the bounds: the target must be enchantable, below
 /// its enchant limit, of the matching weapon/armor `type2`, inside
 /// `[min_enchant, max_enchant)`, and of the enchant item's own grade.
-/// The two `Player.ini` gates the enchant target check needs but the data
-/// layer cannot reach: the blacklist half of `ItemTemplate.isEnchantable()` and
-/// `DisableOverEnchanting`. Passed in rather than read here so `EnchantData`
-/// stays a pure view of the datapack.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+/// The `Player.ini` gate the enchant target check needs but the data layer
+/// cannot reach: the blacklist half of `ItemTemplate.isEnchantable()`. Passed
+/// in rather than read here so `EnchantData` stays a pure view of the
+/// datapack. (`DisableOverEnchanting` is not a target gate: Java applies it
+/// in `RequestEnchantItem` only, on top of `isValid`.)
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
 pub struct TargetGates {
     /// `binarySearch(ENCHANT_BLACKLIST, id) < 0` — already resolved for this
     /// item by the caller.
     pub blacklisted: bool,
-    /// `Config.DISABLE_OVER_ENCHANTING`.
-    pub disable_over_enchanting: bool,
-}
-
-impl Default for TargetGates {
-    /// Not blacklisted, and over-enchanting disabled — this dist's shipped
-    /// answer for an item that is not on the list.
-    fn default() -> Self {
-        Self {
-            blacklisted: false,
-            disable_over_enchanting: true,
-        }
-    }
 }
 
 fn accepts_target(
@@ -572,12 +577,10 @@ fn accepts_target(
     if gates.blacklisted || !target.is_enchantable() {
         return false;
     }
-    // `RequestEnchantItem`'s over-enchant clause, which Java gates on
-    // `DISABLE_OVER_ENCHANTING`. The port used to apply it unconditionally.
-    if gates.disable_over_enchanting
-        && target.enchant_limit != 0
-        && target_enchant == target.enchant_limit
-    {
+    // `AbstractEnchantItem.isValid`'s enchant-limit clause, unconditional.
+    // Round 17: the port had gated it on `DisableOverEnchanting`, which Java
+    // reads only in `RequestEnchantItem`'s extra clause (`enchant_over_limit`).
+    if target.enchant_limit != 0 && target_enchant == target.enchant_limit {
         return false;
     }
     // isValidItemType(type2): a weapon item ↔ weapon; an armor item ↔
@@ -652,7 +655,7 @@ fn build_scroll(e: &quick_xml::events::BytesStart) -> Option<EnchantScroll> {
         random_max: attr(e, "randomEnchantMax")
             .and_then(|s| s.parse().ok())
             .unwrap_or(min),
-        item_ids: HashSet::new(),
+        item_ids: HashMap::new(),
     })
 }
 
@@ -826,7 +829,7 @@ mod tests {
         assert!(s.item_ids.is_empty());
         // A scroll with an item whitelist keeps its allowed targets.
         let circlet = d.scroll(48211).expect("scroll 48211");
-        assert!(circlet.item_ids.contains(&48202));
+        assert!(circlet.item_ids.contains_key(&48202));
         assert_eq!(circlet.max_enchant, 5);
     }
 }

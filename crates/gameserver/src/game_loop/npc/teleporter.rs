@@ -488,8 +488,16 @@ pub(crate) fn do_teleport(
 
     // NORMAL-list conditions (`doTeleport`'s isNormalTeleport block).
     if is_normal {
-        // The gatekeeper's own castle under siege: the busy page.
-        let npc_castle = npc_castle_id(world, npc_object_id);
+        // `npc.getCastle().getSiege().isInProgress()`: the busy page. Round
+        // 17: `Npc.getCastle()` is `findNearestCastle` — the castle whose
+        // siege zone holds the gatekeeper, else the nearest one at any
+        // distance — so a town gatekeeper (Roxxy, under Gludio) is busy while
+        // its castle is besieged. The port used the strict containment form
+        // of the landing page, which no town gatekeeper passes.
+        let npc_castle = world
+            .objects
+            .get_component::<crate::model::components::space::Position>(&npc_object_id)
+            .and_then(|p| world.data.zone_data.nearest_castle_at(p.x, p.y, p.z));
         if !world.cfg.character.teleport_while_siege_in_progress
             && npc_castle.is_some_and(|id| any_siege_in_progress(world, &[id]))
         {

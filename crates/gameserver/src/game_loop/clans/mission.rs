@@ -32,8 +32,9 @@
 //!   rejoining before claiming lost the reward. A later join now leaves the
 //!   entry as it is.
 //!
-//! Java's 300 ms `RewardRequest` lock is not needed: the game loop is single-threaded and a claim is recorded
-//! before the next packet runs.
+//! Java's 300 ms `RewardRequest` lock is kept (round 17): it is not only a
+//! thread guard — a second claim inside the window is dropped, which the
+//! client can see when two rows are claimed in quick succession.
 
 use crate::data::daily_mission_data::{DailyMission, MissionHandler};
 use crate::db::DbCommand;
@@ -359,6 +360,20 @@ pub(crate) fn handle_reward(world: &mut World, client_id: u32, body: &[u8]) {
     if !in_clan {
         return;
     }
+    // `hasRequest(RewardRequest.class)` → return; else `addRequest`, dropped
+    // 300 ms later whatever the claim found.
+    use crate::model::components::social::RewardRequest;
+    if world
+        .objects
+        .get_component::<RewardRequest>(&oid)
+        .is_some_and(|r| world.tick < r.until_tick)
+    {
+        return;
+    }
+    let until_tick = world.tick + crate::scheduler::ms_to_ticks(300);
+    world
+        .objects
+        .add_components(&oid, RewardRequest { until_tick });
     let missions: Vec<DailyMission> = world.data.daily_missions.by_id(id).cloned().collect();
     if missions.is_empty() {
         return;

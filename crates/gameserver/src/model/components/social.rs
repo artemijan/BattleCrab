@@ -152,6 +152,14 @@ pub struct AdenaDistribution {
     pub adena_count: i64,
 }
 
+/// Java `RewardRequest`: `RequestExPledgeMissionReward` holds it for 300 ms
+/// (`ThreadPool.schedule(removeRequest, 300)`), and a claim arriving while it
+/// is held is dropped. Expiry is lazy: held while `world.tick < until_tick`.
+#[derive(Component, Debug, Clone, Copy)]
+pub struct RewardRequest {
+    pub until_tick: u64,
+}
+
 /// One `character_premium_items` row (Java `PremiumItem`).
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct PremiumItem {

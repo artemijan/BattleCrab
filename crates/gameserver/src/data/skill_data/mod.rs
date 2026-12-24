@@ -55,7 +55,7 @@ pub const SKILLS_DIR: &str = "data/stats/skills";
 /// Java `Fear.getTicks()` — hard-coded, not a datapack param.
 pub(crate) const FEAR_TICKS: i32 = 5;
 
-/// One augment-option `<effect>` → the stat modifiers it pumps.
+/// One augment-option `<effect>` → the effects it builds.
 ///
 /// Java's `OptionData` builds an option's effects through the same
 /// `EffectHandler` factories skills use, so this runs the skill effect builder
@@ -64,12 +64,13 @@ pub(crate) const FEAR_TICKS: i32 = 5;
 /// four speeds, `DefenceAttribute` adds its element resist, `StatUp` its base
 /// stat. `params` are the effect's child elements, `<mode>` included.
 ///
-/// `AttackTrait`/`DefenceTrait` build trait effects, not stat modifiers; the
-/// option runtime folds stat modifiers only, so those two are dropped here.
-pub fn option_stat_modifiers(
+/// `AttackTrait`/`DefenceTrait` build trait effects; every other built kind is
+/// a stat modifier. The loader keeps both (round 17: the trait options used to
+/// be dropped here).
+pub fn option_effects(
     name: &str,
     params: &HashMap<String, String>,
-) -> Vec<crate::model::skill::effects::StatModifierEffect> {
+) -> Vec<crate::model::skill::effects::SkillEffect> {
     let effect = ParsedEffect {
         scope: EffectScope::General,
         name: name.to_string(),
@@ -91,12 +92,6 @@ pub fn option_stat_modifiers(
         to_sub_level: None,
     };
     build::effect::of(&effect, 1, 0, &RefCell::new(SkillGaps::default()))
-        .into_iter()
-        .filter_map(|e| match e {
-            crate::model::skill::effects::SkillEffect::StatModifier(m) => Some(m),
-            _ => None,
-        })
-        .collect()
 }
 
 pub(crate) const EFFECT_REGISTRY: &[(&str, Stat)] = &[

@@ -117,6 +117,8 @@ fn gm_shift_click_on_a_ground_item_shows_its_ids_and_owner() {
                 enchant: 0,
                 owner_id: OTHER,
                 owner_until_tick: world.tick + 100,
+                protect_owner: 0,
+                protect_until_tick: 0,
                 drop_time_ms: -1,
                 carried: None,
             },

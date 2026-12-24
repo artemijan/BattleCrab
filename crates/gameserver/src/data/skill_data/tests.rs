@@ -2175,14 +2175,11 @@ fn dist_effects_in(dir: &str) -> Vec<(String, HashMap<String, String>)> {
 /// skipped with the reason.
 ///
 /// * Skills: no dist name may land in the parser's gap record.
-/// * Options: every name must build at least one stat modifier through
-///   [`super::option_stat_modifiers`], bar `AttackTrait`/`DefenceTrait`, which
-///   build trait effects the option runtime does not fold (the trait options
-///   are a recorded gap in the round-13 audit).
+/// * Options: every name must build at least one stat modifier or trait
+///   effect through [`super::option_effects`] (round 17: the trait options are
+///   folded too).
 #[test]
 fn every_dist_effect_name_is_built() {
-    const OPTION_SKIPPED: &[&str] = &["AttackTrait", "DefenceTrait"];
-
     let skill_names: BTreeSet<String> = dist_effects_in(super::SKILLS_DIR)
         .into_iter()
         .map(|(name, _)| name)
@@ -2206,9 +2203,14 @@ fn every_dist_effect_name_is_built() {
     assert!(options.len() > 30_000, "{} option effects", options.len());
     let mut dropped: BTreeSet<&str> = BTreeSet::new();
     for (name, params) in &options {
-        if !OPTION_SKIPPED.contains(&name.as_str())
-            && super::option_stat_modifiers(name, params).is_empty()
-        {
+        if !super::option_effects(name, params).iter().any(|e| {
+            matches!(
+                e,
+                crate::model::skill::effects::SkillEffect::StatModifier(_)
+                    | crate::model::skill::effects::SkillEffect::AttackTrait { .. }
+                    | crate::model::skill::effects::SkillEffect::DefenceTrait { .. }
+            )
+        }) {
             dropped.insert(name);
         }
     }

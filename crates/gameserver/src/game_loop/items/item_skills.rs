@@ -80,7 +80,7 @@ fn is_passive(skill: &Skill) -> bool {
 }
 
 /// `SkillOperateType.isActive()`: the A and CA types.
-fn is_active(skill: &Skill) -> bool {
+pub(crate) fn is_active(skill: &Skill) -> bool {
     matches!(
         skill.operate_type,
         OperateType::Active | OperateType::Channeling
@@ -574,7 +574,7 @@ fn remove_skills(world: &mut World, player_oid: i32, skill_ids: &[i32]) {
 }
 
 /// `player.sendPacket(new SkillCoolTime(player))`.
-fn send_cool_time(world: &World, player_oid: i32) {
+pub(crate) fn send_cool_time(world: &World, player_oid: i32) {
     let Some(client_id) = crate::game_loop::helpers::client_for_player(world, player_oid) else {
         return;
     };

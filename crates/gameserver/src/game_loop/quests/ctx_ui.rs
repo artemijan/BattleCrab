@@ -323,20 +323,15 @@ impl<'w> QuestCtx<'w> {
     /// `Npc.dropItem(player, itemId, count)`: the item on the ground beside
     /// the involved NPC, as a monster's drop lands — scattered within 70 on x
     /// and y, 20 above, pulled back to a walkable cell, one object per piece
-    /// of a non-stackable (`MultipleItemDrop`) — and protected for the acting
-    /// player for the ordinary 15 s.
+    /// of a non-stackable (`MultipleItemDrop`) — and locked for the acting
+    /// player (`ground_items::lock_npc_drop`).
     pub fn drop_item_from_npc(&mut self, item_id: i32, count: i64) {
         if self.simulated || self.world.data.item_data.get(item_id).is_none() {
             return;
         }
         let (npc, player) = (self.npc, self.player);
         crate::game_loop::items::ground_items::drop_item_from_npc(
-            self.world,
-            npc,
-            item_id,
-            count,
-            player,
-            crate::game_loop::items::ground_items::LOOT_PROTECTION_TICKS,
+            self.world, npc, item_id, count, player,
         );
     }
 

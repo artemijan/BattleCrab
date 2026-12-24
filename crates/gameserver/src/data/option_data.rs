@@ -3,7 +3,7 @@
 //!
 //! Each `<option>` is one bonus: a list of `<effects>` (the same
 //! `<effect name>` vocabulary skills use, so each one is built by the skill
-//! effect builder, [`crate::data::skill_data::option_stat_modifiers`]), plus
+//! effect builder, [`crate::data::skill_data::option_effects`]), plus
 //! optional skills —
 //! `passive_skill` (always on), `active_skill` (added to the skill list), and
 //! the three activation kinds (`attack_skill` / `magic_skill` /
@@ -20,7 +20,8 @@ use quick_xml::Reader;
 use quick_xml::events::Event;
 use tracing::info;
 
-use crate::model::skill::effects::StatModifierEffect;
+use crate::model::skill::effects::{SkillEffect, StatModifierEffect};
+use crate::model::skill::traits::TraitType;
 
 pub const OPTIONS_DIR: &str = "data/stats/augmentation/options";
 
@@ -47,17 +48,24 @@ pub struct OptionTrigger {
 pub struct OptionEntry {
     pub id: i32,
     /// Stat contributions, already mapped to the port's stat vocabulary.
-    /// `AttackTrait`/`DefenceTrait` options build no stat modifier and are
-    /// dropped here (see [`crate::data::skill_data::option_stat_modifiers`]).
     pub effects: Vec<StatModifierEffect>,
+    /// `AttackTrait` effects (340 options): `(trait, value / 100)`, merged
+    /// onto the wearer's attack-trait table while the option is on.
+    pub attack_traits: Vec<(TraitType, f64)>,
+    /// `DefenceTrait` effects (672 options): `(trait, value / 100)`, merged
+    /// like the `DefenceTrait` buff (a value ≥ 1 is an invulnerability).
+    pub defence_traits: Vec<(TraitType, f64)>,
     pub passive_skills: Vec<(i32, i32)>,
     pub active_skills: Vec<(i32, i32)>,
     pub triggers: Vec<OptionTrigger>,
 }
 
 impl OptionEntry {
+    /// Java `Options.hasEffects` — any `<effect>` that built something.
     pub fn has_effects(&self) -> bool {
         !self.effects.is_empty()
+            || !self.attack_traits.is_empty()
+            || !self.defence_traits.is_empty()
     }
 }
 
@@ -187,11 +195,19 @@ fn parse_file(path: &std::path::Path, out: &mut HashMap<i32, OptionEntry>) {
             Ok(Event::End(e)) => match e.name().as_ref() {
                 "effect" => {
                     if let (Some(o), Some(name)) = (current.as_mut(), effect_name.take()) {
-                        o.effects
-                            .extend(crate::data::skill_data::option_stat_modifiers(
-                                &name,
-                                &effect_params,
-                            ));
+                        for effect in crate::data::skill_data::option_effects(&name, &effect_params)
+                        {
+                            match effect {
+                                SkillEffect::StatModifier(m) => o.effects.push(m),
+                                SkillEffect::AttackTrait { traits } => {
+                                    o.attack_traits.extend(traits)
+                                }
+                                SkillEffect::DefenceTrait { traits } => {
+                                    o.defence_traits.extend(traits)
+                                }
+                                _ => {}
+                            }
+                        }
                     }
                 }
                 "option" => {
@@ -291,8 +307,8 @@ mod tests {
             only(31942),
             vec![(Stat::FireRes, StatModifierType::Diff, 3.0)]
         );
-        // `AttackTrait` builds a trait effect, which the option runtime does
-        // not fold.
+        // Round 17: `AttackTrait` lands in the option's trait list.
         assert!(only(30800).is_empty());
+        assert!(!data.get(30800).unwrap().attack_traits.is_empty());
     }
 }
