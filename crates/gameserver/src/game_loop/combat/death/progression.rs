@@ -666,7 +666,10 @@ fn apply_level(world: &mut World, player_oid: i32, new_level: i32, via_add_level
             ],
         ),
     );
-    // Java `PlayerStat.addLevel` → `PartySmallWindowUpdate(this, true)`.
+    // `PartySmallWindowUpdate(this, true)` to the other members. J, fixed:
+    // Java's `PlayerStat.addLevel` only runs `broadcastStatusUpdate`, whose
+    // party window carries CP/HP/MP and never `LEVEL`, so the others kept
+    // the old level until their window was rebuilt.
     crate::game_loop::party::notify_party_all(world, player_oid);
     if via_add_level {
         // `refreshOverloaded(true)` + `refreshExpertisePenalty()`.

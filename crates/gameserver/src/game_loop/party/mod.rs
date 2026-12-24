@@ -82,10 +82,22 @@ fn summon_views(world: &World, owner_oid: i32) -> Vec<server_packets::PartySummo
                 .objects
                 .get_component::<crate::model::npc::Npc>(&oid)?;
             let v = world.objects.get_component::<Vitals>(&oid)?;
-            let name = npc
-                .template(world)
-                .map(|t| t.name.clone())
-                .unwrap_or_default();
+            let template = npc.template(world);
+            // `getName()`: a pet's own name (empty until named), a servitor's
+            // template name (the summon effects `setName(template.getName())`).
+            let name = crate::game_loop::servitor::pet::summon_display_name(
+                world,
+                oid,
+                template.map_or("", |t| t.name.as_str()),
+            );
+            // `getLevel()`: a pet's own level (`PetStat`), a servitor's
+            // template level.
+            let level = world
+                .objects
+                .get_component::<crate::model::components::summons::PetOf>(&oid)
+                .map(|p| p.level)
+                .or_else(|| template.map(|t| t.level))
+                .unwrap_or(1);
             Some(server_packets::PartySummonView {
                 object_id: oid,
                 npc_id: npc.npc_id,
@@ -95,7 +107,7 @@ fn summon_views(world: &World, owner_oid: i32) -> Vec<server_packets::PartySummo
                 max_hp: v.max_hp,
                 mp: v.cur_mp as i32,
                 max_mp: v.max_mp,
-                level: npc.template(world).map(|t| t.level).unwrap_or(1),
+                level,
             })
         })
         .collect()
@@ -187,7 +199,8 @@ pub(crate) fn notify_party_vitals(world: &World, object_id: i32) {
     crate::game_loop::combat::duel::broadcast_status_to_opposite_team(world, object_id);
 }
 
-/// The all-flags variant (level-ups — Java `PartySmallWindowUpdate(this, true)`).
+/// The all-flags variant, `PartySmallWindowUpdate(this, true)`: level changes
+/// (J, fixed: Java never refreshes the level there) and class changes.
 pub(crate) fn notify_party_all(world: &World, object_id: i32) {
     notify_party_window(world, object_id, server_packets::party_window_flags::ALL);
 }

@@ -821,26 +821,27 @@ pub(crate) fn in_siege_zone(world: &World, player_oid: i32) -> bool {
     })
 }
 
-/// Java `Player.isProcessingRequest()` on both sides of an invite: refuse when
-/// either already has a request window open, and tell the inviter who is busy.
+/// Java `RequestPartner.setRequest`'s busy checks, in its order: a target
+/// with a request open answers "C1 is on another task"; an inviter who still
+/// has one of his own open gets "Waiting for another reply".
 ///
 /// `true` means the caller should stop.
 pub(crate) fn refuse_if_busy(world: &World, player: i32, target_oid: i32) -> bool {
-    let busy = world
-        .objects
-        .has_component::<crate::model::components::social::PendingRequest>(&player)
-        || world
-            .objects
-            .has_component::<crate::model::components::social::PendingRequest>(&target_oid);
-    if busy {
+    use crate::model::components::social::PendingRequest;
+    if world.objects.has_component::<PendingRequest>(&target_oid) {
         helpers::send_sm_to_player(
             world,
             player,
             sm_ids::C1_IS_ON_ANOTHER_TASK_PLEASE_TRY_AGAIN_LATER,
             &[SmParam::Text(player_name_or_empty(world, target_oid))],
         );
+        return true;
     }
-    busy
+    if world.objects.has_component::<PendingRequest>(&player) {
+        helpers::send_sm_bare_to_player(world, player, sm_ids::WAITING_FOR_ANOTHER_REPLY);
+        return true;
+    }
+    false
 }
 
 /// Java's `if (clan == null) { sendPacket(NOT_A_CLAN_MEMBER); return; }` — the
