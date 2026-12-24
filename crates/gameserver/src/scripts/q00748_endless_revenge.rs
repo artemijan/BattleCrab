@@ -8,6 +8,7 @@
 //! work but show no page (Java returns nothing for them), so the dialog
 //! just closed. The port shows the pages the buttons name. F176: the start
 //! button checks nothing; the port checks the level band and the subclass.
+//! Round 22: Shuvann's and Mathias's buttons answer at their own NPC.
 
 use super::q10405_kartias_seed::FIELDS_OF_MASSACRE_MONSTERS;
 use crate::game_loop::quests::{QuestCtx, QuestScript, QuestType};
@@ -65,10 +66,16 @@ impl QuestScript for Q00748EndlessRevenge {
                 }
                 ctx.start_quest();
             }
-            "schwann_q0748_03.htm" if ctx.is_started() && ctx.is_cond(1) => {
+            // J, fixed: Java acts on whichever NPC was last talked to; this button
+            // answers at its own NPC only.
+            "schwann_q0748_03.htm"
+                if ctx.npc_id == SHUVANN && ctx.is_started() && ctx.is_cond(1) =>
+            {
                 ctx.set_cond(2, false);
             }
-            "captain_mathias_q0748_03.htm" if ctx.is_started() && ctx.is_cond(3) => {
+            "captain_mathias_q0748_03.htm"
+                if ctx.npc_id == MATHIAS && ctx.is_started() && ctx.is_cond(3) =>
+            {
                 if ctx.player_level() < MIN_LEVEL {
                     return Some(ctx.no_quest_level_reward_html());
                 }

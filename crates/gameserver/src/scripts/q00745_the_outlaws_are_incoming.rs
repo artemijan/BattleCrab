@@ -6,7 +6,8 @@
 //! F177: Kelios's go-ahead button works at any step, so at the last step it
 //! sends the quest back to the hunt. The port takes it at the first step
 //! only. F176: Fluter's start button checks nothing; the port checks what
-//! his offer checks.
+//! his offer checks. Round 22: Kelios's and Mouen's buttons answer at their
+//! own NPC.
 
 use crate::game_loop::quests::{QuestCtx, QuestScript};
 
@@ -96,12 +97,14 @@ impl QuestScript for Q00745TheOutlawsAreIncoming {
                 ctx.start_quest();
             }
             "kelios_q0745_03.htm" => {
-                if ctx.is_subclass_active() && ctx.is_cond(1) {
+                // J, fixed: Java acts on whichever NPC was last talked to;
+                // Kelios's and Mouen's buttons answer at their own NPC only.
+                if ctx.npc_id == KELIOS && ctx.is_subclass_active() && ctx.is_cond(1) {
                     ctx.set_cond(2, true);
                 }
             }
             "mouen_q0745_03.htm" => {
-                if ctx.is_subclass_active() && ctx.is_cond(3) {
+                if ctx.npc_id == MOUEN && ctx.is_subclass_active() && ctx.is_cond(3) {
                     if ctx.player_level() < MIN_LEVEL {
                         return Some(ctx.no_quest_level_reward_html());
                     }

@@ -5,6 +5,7 @@
 //!
 //! F172: Java's start button and Enron's go-ahead button return no page,
 //! so the dialog just closes; the port shows the pages the buttons name.
+//! Round 22: Enron's and Flutter's buttons answer at their own NPC.
 
 use crate::game_loop::quests::{QuestCtx, QuestScript, QuestType};
 
@@ -78,11 +79,15 @@ impl QuestScript for Q00744TheAlligatorHunterReturns {
                 ctx.start_quest();
                 Some(event.to_string())
             }
-            "enron_q0744_03.htm" if ctx.is_cond(1) => {
+            // J, fixed: Java acts on whichever NPC was last talked to; this button
+            // answers at its own NPC only.
+            "enron_q0744_03.htm" if ctx.npc_id == ENRON && ctx.is_cond(1) => {
                 ctx.set_cond(2, false);
                 Some(event.to_string())
             }
-            "head_blacksmith_flutter_q0744_03.htm" if ctx.is_cond(3) => {
+            // J, fixed: Java acts on whichever NPC was last talked to; this button
+            // answers at its own NPC only.
+            "head_blacksmith_flutter_q0744_03.htm" if ctx.npc_id == FLUTTER && ctx.is_cond(3) => {
                 if ctx.player_level() < MIN_LEVEL {
                     return Some(ctx.no_quest_level_reward_html());
                 }

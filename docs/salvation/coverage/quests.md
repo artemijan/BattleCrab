@@ -61,21 +61,21 @@ Helper classes (not counted above):
 | Q00109_InSearchOfTheNest | 179 | 81+ | audited | `q00109_in_search_of_the_nest.rs` | PLAN S12 re-check 1-3 (2026-12-08); also F61-F62 |
 | Q00110_ToThePrimevalIsle | 147 | 75+ | audited | `q00110_to_the_primeval_isle.rs` | PLAN S12 re-check 1-3 (2026-12-08); also F61-F62, F176 |
 | Q00111_ElrokianHuntersProof | 490 | 75+ | audited | `q00111_elrokian_hunters_proof.rs` | PLAN S12 re-check 1-3 (2026-12-08); round5-quests-a |
-| Q00115_TheOtherSideOfTruth | 809 | 53+ | partial | `q00115_the_other_side_of_truth.rs` | F184 (named fixes only) |
+| Q00115_TheOtherSideOfTruth | 809 | 53+ | audited | `q00115_the_other_side_of_truth.rs` | round22-quests-b5 |
 | Q00119_LastImperialPrince | 161 | 74+* | audited | `q00119_last_imperial_prince.rs` | round 7b |
 | Q00124_MeetingTheElroki | 292 | 75+* | audited | `q00124_meeting_the_elroki.rs` | PLAN S12 re-check 1-3 (2026-12-08); round5-quests-a |
 | Q00125_TheNameOfEvil1 | 605 | 76+* | audited | `q00125_the_name_of_evil_1.rs` | PLAN S12 re-check 1-3 (2026-12-08); also F63-F65 |
 | Q00126_TheNameOfEvil2 | 784 | 77+* | audited | `q00126_the_name_of_evil_2.rs` | PLAN S12 re-check 1-3 (2026-12-08); also F63-F65 |
 | Q00128_PailakaSongOfIceAndFire | 388 | 49-55 | audited | `q00128_pailaka_song_of_ice_and_fire.rs` | round5-quests-a; also F245 |
 | Q00129_PailakaDevilsLegacy | 290 | 61+* | partial | `q00129_pailaka_devils_legacy.rs` | F245 (named fixes only); F237 blanket (step/pay buttons, party kill credit, unset steps; robot-finished) |
-| Q00134_TempleMissionary | 293 | 41+* | partial | `q00134_temple_missionary.rs` | F169, F170 (named fixes only) |
-| Q00135_TempleExecutor | 389 | 41+* | partial | `q00135_temple_executor.rs` | F169, F170 (named fixes only) |
-| Q00136_MoreThanMeetsTheEye | 371 | 50+* | partial | `q00136_more_than_meets_the_eye.rs` | F183 (named fixes only) |
+| Q00134_TempleMissionary | 293 | 41+* | audited | `q00134_temple_missionary.rs` | round22-quests-b5 |
+| Q00135_TempleExecutor | 389 | 41+* | audited | `q00135_temple_executor.rs` | round22-quests-b5 |
+| Q00136_MoreThanMeetsTheEye | 371 | 50+* | audited | `q00136_more_than_meets_the_eye.rs` | round22-quests-b5 |
 | Q00137_TempleChampionPart1 | 230 | 35+ | audited | `q00137_temple_champion_part1.rs` | round5-quests-a |
-| Q00138_TempleChampionPart2 | 328 | 36+ | partial | `q00138_temple_champion_part2.rs` | F170 (named fixes only) |
-| Q00139_ShadowFoxPart1 | 204 | 37+* | partial | `q00139_shadow_fox_part1.rs` | F169, F170 (named fixes only) |
-| Q00140_ShadowFoxPart2 | 265 | 42* | partial | `q00140_shadow_fox_part2.rs` | F170 (named fixes only) |
-| Q00141_ShadowFoxPart3 | 221 | 42* | partial | `q00141_shadow_fox_part3.rs` | F169, F170 (named fixes only) |
+| Q00138_TempleChampionPart2 | 328 | 36+ | audited | `q00138_temple_champion_part2.rs` | round22-quests-b5 |
+| Q00139_ShadowFoxPart1 | 204 | 37+* | audited | `q00139_shadow_fox_part1.rs` | round22-quests-b5 |
+| Q00140_ShadowFoxPart2 | 265 | 42* | audited | `q00140_shadow_fox_part2.rs` | round22-quests-b5 |
+| Q00141_ShadowFoxPart3 | 221 | 42* | audited | `q00141_shadow_fox_part3.rs` | round22-quests-b5 |
 | Q00142_FallenAngelRequestOfDawn | 348 | 43* | audited | `q00142_fallen_angel_request_of_dawn.rs` | round5-quests-a |
 | Q00143_FallenAngelRequestOfDusk | 339 | 43* | audited | `q00143_fallen_angel_request_of_dusk.rs` | round5-quests-a |
 | Q00144_PailakaInjuredDragon | 304 | 73-77 | partial | `q00144_pailaka_injured_dragon.rs` | F245 (named fixes only); F237 blanket (step/pay buttons, party kill credit, unset steps; robot-finished) |
@@ -85,15 +85,15 @@ Helper classes (not counted above):
 | Q00177_SplitDestiny | 355 | 80+* | audited | `q00177_split_destiny.rs` | round6-quests-a* |
 | Q00180_InfernalFlamesBurningInCrystalPrison | 130 | 97+ | partial | `q00180_infernal_flames_burning_in_crystal_prison.rs` | F236 (named fixes only); F237 blanket (step/pay buttons, party kill credit, unset steps; robot-finished) |
 | Q00181_DevilsStrikeBackAdventOfBalok | 163 | 97+ | partial | `q00181_devils_strike_back_advent_of_balok.rs` | F237 blanket (step/pay buttons, party kill credit, unset steps; robot-finished) |
-| Q00183_RelicExploration | 199 | 46+* | partial | `q00183_relic_exploration.rs` | F175, F176 (named fixes only) |
-| Q00184_ArtOfPersuasion | 280 | 40+* | partial | `q00184_art_of_persuasion.rs` | F175, F176 (named fixes only) |
-| Q00185_NikolasCooperation | 280 | 40+* | partial | `q00185_nikolas_cooperation.rs` | F175, F176 (named fixes only) |
-| Q00186_ContractExecution | 225 | 41+* | partial | `q00186_contract_execution.rs` | F176 (named fixes only) |
-| Q00187_NikolasHeart | 181 | 47+* | partial | `q00187_nikolas_heart.rs` | F176 (named fixes only) |
-| Q00188_SealRemoval | 190 | 47+* | partial | `q00188_seal_removal.rs` | F176 (named fixes only) |
-| Q00189_ContractCompletion | 216 | 48+* | partial | `q00189_contract_completion.rs` | F176 (named fixes only) |
-| Q00190_LostDream | 201 | 42+* | partial | `q00190_lost_dream.rs` | F176 (named fixes only) |
-| Q00191_VainConclusion | 224 | 48+* | partial | `q00191_vain_conclusion.rs` | F176 (named fixes only) |
+| Q00183_RelicExploration | 199 | 46+* | audited | `q00183_relic_exploration.rs` | round22-quests-b5 |
+| Q00184_ArtOfPersuasion | 280 | 40+* | audited | `q00184_art_of_persuasion.rs` | round22-quests-b5 |
+| Q00185_NikolasCooperation | 280 | 40+* | audited | `q00185_nikolas_cooperation.rs` | round22-quests-b5 |
+| Q00186_ContractExecution | 225 | 41+* | audited | `q00186_contract_execution.rs` | round22-quests-b5 |
+| Q00187_NikolasHeart | 181 | 47+* | audited | `q00187_nikolas_heart.rs` | round22-quests-b5 |
+| Q00188_SealRemoval | 190 | 47+* | audited | `q00188_seal_removal.rs` | round22-quests-b5 (Left: offer after 184 as Java) |
+| Q00189_ContractCompletion | 216 | 48+* | audited | `q00189_contract_completion.rs` | round22-quests-b5 |
+| Q00190_LostDream | 201 | 42+* | audited | `q00190_lost_dream.rs` | round22-quests-b5 |
+| Q00191_VainConclusion | 224 | 48+* | audited | `q00191_vain_conclusion.rs` | round22-quests-b5 |
 | Q00192_SevenSignsSeriesOfDoubt | 316 | 79+ | audited | `q00192_seven_signs_series_of_doubt.rs` | round 9; also F203 |
 | Q00193_SevenSignsDyingMessage | 351 | 79+ | audited | `q00193_seven_signs_dying_message.rs` | round 9; also F203 |
 | Q00194_SevenSignsMammonsContract | 580 | 79+ | audited | `q00194_seven_signs_mammons_contract.rs` | round 9; also F203 |
@@ -112,8 +112,8 @@ Helper classes (not counted above):
 | Q00310_OnlyWhatRemains | 170 | 81+* | ported, not audited | `q00310_only_what_remains.rs` | ported from Java in S12 batches |
 | Q00337_AudienceWithTheLandDragon | 648 | 85+ | audited | `q00337_audience_with_the_land_dragon.rs` | round5-quests-a |
 | Q00344_1000YearsTheEndOfLamentation | 395 | 48-55 | audited | `q00344_1000_years_the_end_of_lamentation.rs` | PLAN S12 re-check 1-3 (2026-12-08); round5-quests-a |
-| Q00371_ShrieksOfGhosts | 230 | 59+* | partial | `q00371_shrieks_of_ghosts.rs` | F182 (named fixes only) |
-| Q00386_StolenDignity | 849 | 58+* | partial | `q00386_stolen_dignity.rs` | F186 (named fixes only) |
+| Q00371_ShrieksOfGhosts | 230 | 59+* | audited | `q00371_shrieks_of_ghosts.rs` | round22-quests-b5 |
+| Q00386_StolenDignity | 849 | 58+* | audited | `q00386_stolen_dignity.rs` | round22-quests-b5 |
 | Q00420_LittleWing | 895 | 35+* | audited | `q00420_little_wing.rs` | PLAN S12 re-check 1-3 (2026-12-08); also F69 |
 | Q00421_LittleWingsBigAdventure | 510 | 45+* | audited | `q00421_little_wings_big_adventure.rs` | PLAN S12 re-check 1-3 (2026-12-08); also F70 |
 | Q00450_GraveRobberRescue | 186 | 80+* | audited | `q00450_grave_robber_rescue.rs` | round5-quests-a |
@@ -139,8 +139,8 @@ Helper classes (not counted above):
 | Q00473_InTheCoralGarden | 131 | 97+ | audited | `q00473_in_the_coral_garden.rs` | round6-quests-a* |
 | Q00474_WaitingForTheSummer | 190 | 60-64 | audited | `q00474_waiting_for_the_summer.rs` | round5-quests-a |
 | Q00476_PlainMission | 238 | 65-69 | audited | `q00476_plain_mission.rs` | round 7b |
-| Q00482_RecertificationOfValue | 342 | 48+ | partial | `q00482_recertification_of_value.rs` | F180 (named fixes only) |
-| Q00483_IntendedTactic | 187 | 48+ | partial | `q00483_intended_tactic.rs` | F181 (named fixes only) |
+| Q00482_RecertificationOfValue | 342 | 48+ | audited | `q00482_recertification_of_value.rs` | round22-quests-b5 (Left: NPCs unspawned) |
+| Q00483_IntendedTactic | 187 | 48+ | audited | `q00483_intended_tactic.rs` | round22-quests-b5 (Left: NPC unspawned) |
 | Q00485_HotSpringWater | 164 | 70-74 | audited | `q00485_hot_spring_water.rs` | round 7b |
 | Q00488_WondersOfCaring | 166 | 75-79 | audited | `q00488_wonders_of_caring.rs` | round 7b |
 | Q00489_InThisQuietPlace | 163 | 75-79 | audited | `q00489_in_this_quiet_place.rs` | round 7b |
@@ -196,7 +196,7 @@ Helper classes (not counted above):
 | Q00642_APowerfulPrimevalCreature | 162 | 75+* | audited | `q00642_a_powerful_primeval_creature.rs` | PLAN S12 re-check 1-3 (2026-12-08); round5-quests-a |
 | Q00643_RiseAndFallOfTheElrokiTribe | 260 | 75+* | audited | `q00643_rise_and_fall_of_the_elroki_tribe.rs` | PLAN S12 re-check 1-3 (2026-12-08); also F66 |
 | Q00645_GhostsOfBatur | 154 | 80+* | partial | `q00645_ghosts_of_batur.rs` | F202 (named fixes only) |
-| Q00648_AnIceMerchantsDream | 381 | 53+* | partial | `q00648_an_ice_merchants_dream.rs` | F185 (named fixes only) |
+| Q00648_AnIceMerchantsDream | 381 | 53+* | audited | `q00648_an_ice_merchants_dream.rs` | round22-quests-b5 |
 | Q00655_AGrandPlanForTamingWildBeasts | 40 | max lvl+ | n/a | — | Java `not_done/` stub: loaded by QuestMasterHandler but only a start NPC and `addCondMinLevel(PLAYER_MAXIMUM_LEVEL)`, no steps; not ported |
 | Q00662_AGameOfCards | 808 | 61+* | audited | `q00662_a_game_of_cards.rs` | PLAN S12 re-check 1-3 (2026-12-08); also F71 |
 | Q00663_SeductiveWhispers | 540 | 50+ | partial | `q00663_seductive_whispers.rs` | F187 (named fixes only) |
@@ -217,11 +217,11 @@ Helper classes (not counted above):
 | Q00737_ASwordHiddenInASmile | 361 | 102+ | audited | `q00737_a_sword_hidden_in_a_smile.rs` | round6-quests-c* |
 | Q00738_DimensionalExplorationOfTheUnworldlyVisitors | 171 | 95-106 | audited | `q00738_dimensional_exploration_of_the_unworldly_visitors.rs` | round6-quests-a* |
 | Q00743_AtTheAltarOfOblivion | 238 | 102+ | audited | `q00743_at_the_altar_of_oblivion.rs` | round6-quests-c* |
-| Q00744_TheAlligatorHunterReturns | 226 | 40-45 | partial | `q00744_the_alligator_hunter_returns.rs` | F172 (named fixes only) |
-| Q00745_TheOutlawsAreIncoming | 276 | 46-55 | partial | `q00745_the_outlaws_are_incoming.rs` | F176, F177 (named fixes only) |
+| Q00744_TheAlligatorHunterReturns | 226 | 40-45 | audited | `q00744_the_alligator_hunter_returns.rs` | round22-quests-b5 |
+| Q00745_TheOutlawsAreIncoming | 276 | 46-55 | audited | `q00745_the_outlaws_are_incoming.rs` | round22-quests-b5 (Left: failed-step pages show, as Java) |
 | Q00746_TheReasonOneCannotWait | 40 | max lvl+ | n/a | — | Java `not_done/` stub: loaded by QuestMasterHandler but only a start NPC and `addCondMinLevel(PLAYER_MAXIMUM_LEVEL)`, no steps; not ported |
-| Q00747_DefendingTheForsakenPlains | 261 | 56-60 | partial | `q00747_defending_the_forsaken_plains.rs` | F176 (named fixes only) |
-| Q00748_EndlessRevenge | 231 | 61-64 | partial | `q00748_endless_revenge.rs` | F193 (named fixes only) |
+| Q00747_DefendingTheForsakenPlains | 261 | 56-60 | audited | `q00747_defending_the_forsaken_plains.rs` | round22-quests-b5 |
+| Q00748_EndlessRevenge | 231 | 61-64 | audited | `q00748_endless_revenge.rs` | round22-quests-b5 |
 | Q00749_TiesWithTheGuardians | 348 | 88+ | partial | `q00749_ties_with_the_guardians.rs` | F217 (named fixes only) |
 | Q00750_SevenFlowers | 40 | max lvl+ | n/a | — | Java `not_done/` stub: loaded by QuestMasterHandler but only a start NPC and `addCondMinLevel(PLAYER_MAXIMUM_LEVEL)`, no steps; not ported |
 | Q00751_LiberatingTheSpirits | 193 | 95+ | partial | `q00751_liberating_the_spirits.rs` | F222 (named fixes only) |
@@ -235,8 +235,8 @@ Helper classes (not counted above):
 | Q00759_TheDwarvenNightmareContinues | 180 | 98+ | partial | `q00759_the_dwarven_nightmare_continues.rs` | F231 (named fixes only) |
 | Q00760_BlockTheExit | 149 | 99+ | audited | `q00760_block_the_exit.rs` | round6-quests-a*; round6-quests-c* |
 | Q00761_AssistingTheGoldenRamArmy | 204 | 65-70 | audited | `q00761_assisting_the_golden_ram_army.rs` | round5-quests-a |
-| Q00762_AnOminousRequest | 233 | 65-70 | partial | `q00762_an_ominous_request.rs` | F196 (named fixes only) |
-| Q00763_ADauntingTask | 222 | 70-75 | partial | `q00763_a_daunting_task.rs` | F196 (named fixes only) |
+| Q00762_AnOminousRequest | 233 | 65-70 | audited | `q00762_an_ominous_request.rs` | round22-quests-b5 |
+| Q00763_ADauntingTask | 222 | 70-75 | audited | `q00763_a_daunting_task.rs` | round22-quests-b5 |
 | Q00764_WeakeningTheVarkaSilenosForces | 264 | 76-80 | audited | `q00764_weakening_the_varka_silenos_forces.rs` | round 7b |
 | Q00765_WeakeningTheKetraOrcForces | 264 | 76-80 | audited | `q00765_weakening_the_ketra_orc_forces.rs` | round 7b |
 | Q00772_PurifyingSouls | 193 | 99+ | audited | `q00772_purifying_souls.rs` | round6-quests-a*; round6-quests-c* |
@@ -349,7 +349,7 @@ Helper classes (not counted above):
 | Q10345_DayOfDestinyDwarfsFate | 138 | 76+ | audited | `third_class_transfer_quest.rs` | parity-audit-2026-12-22 §D/§F + parity-checked |
 | Q10346_DayOfDestinyKamaelsFate | 138 | 76+ | audited | `third_class_transfer_quest.rs` | parity-audit-2026-12-22 §D/§F + parity-checked |
 | Q10351_OwnerOfHall | 150 | 95+ | partial | `q10351_owner_of_hall.rs` | F228 (named fixes only) |
-| Q10353_CertificationOfValue | 254 | 48+ | partial | `q10353_certification_of_value.rs` | F181 (named fixes only) |
+| Q10353_CertificationOfValue | 254 | 48+ | audited | `q10353_certification_of_value.rs` | round22-quests-b5 (Left: NPCs unspawned, Rieye script missing (as Java)) |
 | Q10354_ResurrectedOwnerOfHall | 149 | 95+ | partial | `q10354_resurrected_owner_of_hall.rs` | F228 (named fixes only) |
 | Q10355_BlacksmithsSoul1 | 329 | 99+ | partial | `q10355_blacksmiths_soul_1.rs` | F237 blanket (step/pay buttons, party kill credit, unset steps; robot-finished) |
 | Q10356_BlacksmithsSoul2 | 380 | 99+ | partial | `q10356_blacksmiths_soul_2.rs` | F237 blanket (step/pay buttons, party kill credit, unset steps; robot-finished) |

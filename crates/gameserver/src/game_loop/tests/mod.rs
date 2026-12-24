@@ -355,6 +355,7 @@ mod round21_admin_bosses_events_quests_tests;
 mod round21_admin_residences_clans_tests;
 mod round21_shiftclick_user_actions_tests;
 mod round21_voiced_commands_tests;
+mod round22_quests_b5_classic_chains_tests;
 mod round7_area_scripts_tests;
 mod rune_tests;
 mod sailren_tests;

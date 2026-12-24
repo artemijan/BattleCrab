@@ -6,6 +6,8 @@
 //! F182: Reva's start button checks nothing, Patrin offers the quest too,
 //! and the ghosts drop for a player who only opened the offer. The port
 //! starts at Reva from level 59 and drops for a started quest only.
+//! Round 22: Reva's low-level page is the `.html` the file is, and each
+//! button answers at its own NPC.
 
 use crate::game_loop::quests::{QuestCtx, QuestScript};
 
@@ -56,7 +58,9 @@ impl QuestScript for Q00371ShrieksOfGhosts {
     }
 
     fn on_event(&self, ctx: &mut QuestCtx, event: &str) -> Option<String> {
-        if !ctx.has_qs() {
+        // J, fixed: Java acts on whichever NPC was last talked to; Reva's
+        // purchase and Patrin's appraisal answer at their own NPC.
+        if !ctx.has_qs() || !event.starts_with(&ctx.npc_id.to_string()) {
             return None;
         }
         let page = match event {
@@ -143,7 +147,9 @@ impl QuestScript for Q00371ShrieksOfGhosts {
                 if ctx.player_level() >= MIN_LEVEL {
                     "30867-01.htm"
                 } else {
-                    "30867-03.htm"
+                    // J, fixed: Java names `30867-03.htm`; the file is `.html`,
+                    // so a player under 59 got a blank window.
+                    "30867-03.html"
                 }
             })
         } else if ctx.is_started() {

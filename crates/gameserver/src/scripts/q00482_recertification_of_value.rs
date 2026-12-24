@@ -14,7 +14,9 @@
 //! "once a day" and offer pages are swapped, and her buffs land on herself.
 //! The port: Rieyi offers the quest, the ten kills of any kind count after
 //! Kyuori's go-ahead, Kyuori pays at the last step only, and the buffs go to
-//! the player and their summons.
+//! the player and their summons. Round 22: Kyuori's `04` page opens, her
+//! buttons answer at her only, and the offer after the reset checks the
+//! start conditions.
 
 use super::q10353_certification_of_value::{
     DUMMY_MONSTER, KYUORI, TOKEN_OF_INSOLENCE_TOWER, TOWER_OF_INSOLENCE_MONSTERS,
@@ -96,12 +98,19 @@ impl QuestScript for Q00482RecertificationOfValue {
                 ctx.set_memo_state(1);
                 Some(event.to_string())
             }
-            "oman_cuori_q0482_02.htm" if ctx.is_started() && ctx.is_cond(1) => {
+            // J, fixed: Kyuori's `02` page links to `04`, which Java's switch
+            // does not list, so the button closed the window.
+            "oman_cuori_q0482_04.htm" if ctx.npc_id == KYUORI => Some(event.to_string()),
+            "oman_cuori_q0482_02.htm"
+                if ctx.npc_id == KYUORI && ctx.is_started() && ctx.is_cond(1) =>
+            {
                 ctx.set_cond(2, true);
                 ctx.set_memo_state(2);
                 Some(event.to_string())
             }
-            "oman_cuori_q0482_07.htm" if ctx.is_started() && ctx.is_cond(3) => {
+            "oman_cuori_q0482_07.htm"
+                if ctx.npc_id == KYUORI && ctx.is_started() && ctx.is_cond(3) =>
+            {
                 reward(ctx);
                 Some(event.to_string())
             }
@@ -158,6 +167,13 @@ impl QuestScript for Q00482RecertificationOfValue {
                 return Some(page.to_string());
             }
             ctx.set_state(crate::model::quest::state::CREATED);
+            // The offer after the reset reads the start conditions, as the
+            // dispatcher does for every other new quest (round 7's 764).
+            if ctx.npc_id == RIEYI
+                && let Some(html) = self.start_condition_html(ctx)
+            {
+                return Some(html);
+            }
         }
         let page = match (ctx.npc_id, ctx.cond()) {
             (RIEYI, 0) => Some("liason_starter2_q0482_01.htm"),

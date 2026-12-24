@@ -5,6 +5,7 @@
 //!
 //! F176: Dorothy's start button checks only that the quest is new; the port
 //! checks what her offer checks (188 done, the level).
+//! Round 22: every page answers at its own NPC.
 
 use crate::game_loop::quests::{QuestCtx, QuestScript};
 
@@ -51,7 +52,9 @@ impl QuestScript for Q00191VainConclusion {
     }
 
     fn on_event(&self, ctx: &mut QuestCtx, event: &str) -> Option<String> {
-        if !ctx.has_qs() {
+        // J, fixed: Java acts on whichever NPC was last talked to; each page
+        // is its NPC's here.
+        if !ctx.has_qs() || !event.starts_with(&ctx.npc_id.to_string()) {
             return None;
         }
         let memo = ctx.memo_state();

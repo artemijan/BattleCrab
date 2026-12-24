@@ -11,7 +11,8 @@
 //! F181: Kyuori's go-ahead and reward buttons check no step: the reward
 //! paid right after the start, and the go-ahead sent a finished hunt back.
 //! The port takes each at its own step. F176: Rieyi's start button checks
-//! nothing; the port checks her offer.
+//! nothing; the port checks her offer. Round 22: Kyuori's buttons answer
+//! at her only.
 
 use crate::game_loop::quests::{QuestCtx, QuestScript};
 use crate::network::server_packets::quest_sounds;
@@ -71,8 +72,12 @@ impl QuestScript for Q10353CertificationOfValue {
                 }
                 ctx.start_quest();
             }
-            "33358-03.html" if ctx.is_started() && ctx.is_cond(1) => ctx.set_cond(2, true),
-            "33358-06.html" if ctx.is_started() && ctx.is_cond(3) => {
+            // J, fixed: Java acts on whichever NPC was last talked to; Kyuori's
+            // buttons answer at her only.
+            "33358-03.html" if ctx.npc_id == KYUORI && ctx.is_started() && ctx.is_cond(1) => {
+                ctx.set_cond(2, true)
+            }
+            "33358-06.html" if ctx.npc_id == KYUORI && ctx.is_started() && ctx.is_cond(3) => {
                 ctx.add_exp_and_sp(3000000, 720);
                 ctx.give_items(TOKEN_OF_INSOLENCE_TOWER, 1);
                 ctx.exit_quest(false, true);

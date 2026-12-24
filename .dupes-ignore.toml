@@ -3049,3 +3049,7 @@ reason = "Java's two skill-browser rows (adminAddClassSkillList levels vs the cl
 [[ignore]]
 fingerprint = "97ffbe81df5ba2f3"
 reason = "PlaySound writers for different Java constructor uses; each is its own packet shape"
+
+[[ignore]]
+fingerprint = "01a0f6b909eda953"
+reason = "748 and 763 on_event: two quests' own step tables (different NPCs, pages, rewards), alike in shape only"

@@ -53,7 +53,9 @@ impl QuestScript for Q00139ShadowFoxPart1 {
     }
 
     fn on_event(&self, ctx: &mut QuestCtx, event: &str) -> Option<String> {
-        if !ctx.has_qs() {
+        // J, fixed: Java acts on whichever NPC was last talked to; each page
+        // is its NPC's here.
+        if !ctx.has_qs() || !event.starts_with(&ctx.npc_id.to_string()) {
             return None;
         }
         let talked = ctx.get_var("talk").is_some();
@@ -71,8 +73,11 @@ impl QuestScript for Q00139ShadowFoxPart1 {
                 }
                 ctx.start_quest();
             }
-            "30896-11.html" => ctx.set_var("talk", "1"),
-            "30896-13.html" => {
+            // J, fixed: Java takes both at any step; at the second, 11's flag
+            // stopped the drops and opened the reward button without the
+            // fragments being handed in.
+            "30896-11.html" if ctx.is_cond(1) => ctx.set_var("talk", "1"),
+            "30896-13.html" if ctx.is_cond(1) && talked => {
                 ctx.set_cond(2, true);
                 ctx.unset("talk");
             }

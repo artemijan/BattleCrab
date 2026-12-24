@@ -16,7 +16,7 @@
 //! and Misa, Kier and the sculptures offer Rafforty's start page. The port
 //! checks the sculpture's own bit, takes the pairs its page offers, and only
 //! Rafforty offers the quest. F176: the start button checks nothing; the
-//! port checks the level.
+//! port checks the level. Round 22: every page answers at its own NPC.
 
 use crate::game_loop::quests::{QuestCtx, QuestScript};
 use crate::network::server_packets::quest_sounds;
@@ -108,6 +108,19 @@ impl QuestScript for Q00115TheOtherSideOfTruth {
 
     fn on_event(&self, ctx: &mut QuestCtx, event: &str) -> Option<String> {
         if !ctx.has_qs() {
+            return None;
+        }
+        // J, fixed: Java acts on whichever NPC was last talked to; Rafforty's,
+        // Misa's and Kier's pages answer at their own NPC (the sculptures'
+        // pages already go by the sculpture's bit).
+        let owner = if event.starts_with("32021-") {
+            ctx.npc_id
+        } else if event.starts_with("finish") {
+            RAFFORTY
+        } else {
+            event.split('-').next()?.parse().ok()?
+        };
+        if owner != ctx.npc_id {
             return None;
         }
         let cond = if ctx.is_started() { ctx.cond() } else { 0 };

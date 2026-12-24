@@ -7,7 +7,8 @@
 //! F185: Rafforty's start button checks nothing (his page asks for level
 //! 53), and his "ask" and "later" buttons read a player who never took 115
 //! as one who finished it, unlike his talk. The port checks the level and
-//! reads 115 the same way everywhere. F176 as before.
+//! reads 115 the same way everywhere. F176 as before. Round 22: each
+//! button answers at its own NPC.
 
 use crate::game_loop::quests::{QuestCtx, QuestScript};
 use crate::network::server_packets::quest_sounds;
@@ -84,7 +85,15 @@ impl QuestScript for Q00648AnIceMerchantsDream {
     }
 
     fn on_event(&self, ctx: &mut QuestCtx, event: &str) -> Option<String> {
-        if !ctx.has_qs() {
+        // J, fixed: Java acts on whichever NPC was last talked to, so the
+        // shelf's game paid at Rafforty and his crystal purchase at the shelf.
+        // Each button answers at its own NPC.
+        let owner = if event.starts_with("32023-") || event.starts_with("REPLY") {
+            ICE_SHELF
+        } else {
+            RAFFORTY
+        };
+        if !ctx.has_qs() || ctx.npc_id != owner {
             return None;
         }
         let done115 = q115_done(ctx);

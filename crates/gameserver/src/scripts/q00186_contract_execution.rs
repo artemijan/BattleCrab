@@ -6,6 +6,7 @@
 //! F176: Lorain's start button checks the level and the certificate but not
 //! that 184 is done (185 gives the same certificate); the port checks what
 //! her offer checks.
+//! Round 22: every page answers at its own NPC.
 
 use crate::game_loop::quests::{QuestCtx, QuestScript};
 use crate::network::server_packets::quest_sounds;
@@ -72,7 +73,9 @@ impl QuestScript for Q00186ContractExecution {
     }
 
     fn on_event(&self, ctx: &mut QuestCtx, event: &str) -> Option<String> {
-        if !ctx.has_qs() {
+        // J, fixed: Java acts on whichever NPC was last talked to; each page
+        // is its NPC's here.
+        if !ctx.has_qs() || !event.starts_with(&ctx.npc_id.to_string()) {
             return None;
         }
         let memo = ctx.memo_state();

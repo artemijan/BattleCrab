@@ -19,7 +19,9 @@
 //! page, and the alarm's siren plays (Java looks for the player before it is
 //! set), and 184's Lorain names a page for the broken pieces that does not
 //! exist (`30673-10.htm`; the file is `.html`). F176: the start button checks only that the quest is new; the port
-//! checks what the offer checks.
+//! checks what the offer checks. Round 22: every page answers at its own
+//! NPC (the device's button spawned the alarm on whichever NPC the player
+//! last talked to), and Nikola's low-level page is the `.htm` the file is.
 
 use crate::game_loop::quests::QuestCtx;
 use crate::network::server_packets::quest_sounds;
@@ -56,7 +58,9 @@ impl Contract {
     }
 
     pub(super) fn on_event(&self, ctx: &mut QuestCtx, event: &str) -> Option<String> {
-        if !ctx.has_qs() {
+        // J, fixed: Java acts on whichever NPC was last talked to; each page
+        // is its NPC's here.
+        if !ctx.has_qs() || !event.starts_with(&ctx.npc_id.to_string()) {
             return None;
         }
         let memo = ctx.memo_state();
@@ -142,7 +146,8 @@ impl Contract {
                 Some(if ctx.player_level() >= MIN_LEVEL {
                     "30621-01.htm"
                 } else {
-                    "30621-02.html"
+                    // J, fixed: Java names `30621-02.html`; the file is `.htm`.
+                    "30621-02.htm"
                 })
             } else {
                 None
