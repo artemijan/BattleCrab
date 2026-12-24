@@ -51,10 +51,14 @@ impl QuestScript for Q10658MakkumInTheDimension {
         match event {
             "34265-02.htm" | "34265-03.htm" => {}
             "34265-04.htm" => {
-                if !ctx.is_created() || self.start_condition_html(ctx).is_some() {
-                    return None;
+                // Java's `startQuest` does nothing past CREATED and the page
+                // still shows; a failed offer is refused (J, fixed: Java starts).
+                if ctx.is_created() {
+                    if self.start_condition_html(ctx).is_some() {
+                        return None;
+                    }
+                    ctx.start_quest();
                 }
-                ctx.start_quest();
             }
             other if ctx.is_cond(2) => {
                 let prize: i32 = other.strip_prefix("giveReward_")?.parse().ok()?;

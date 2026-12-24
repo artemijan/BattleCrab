@@ -36,7 +36,9 @@ impl QuestScript for Q10388ConspiracyBehindDoor {
     }
 
     fn start_condition_html(&self, ctx: &mut QuestCtx) -> Option<String> {
-        (ctx.player_level() < MIN_LEVEL).then(|| "nolvl.html".to_string())
+        // `addCondMinLevel(MIN_LEVEL, getNoQuestMsg(null))`: the no-quest page
+        // answers first, so the talk's own `nolvl.html` never shows.
+        (ctx.player_level() < MIN_LEVEL).then(|| ctx.no_quest_html())
     }
 
     fn on_event(&self, ctx: &mut QuestCtx, event: &str) -> Option<String> {

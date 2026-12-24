@@ -70,10 +70,14 @@ impl QuestScript for Q10598WithAllYourMight {
             "34411-02.htm" | "34411-03.htm" | "34412-02.html" | "34412-03.html"
             | "34411-07.html" => {}
             "34411-04.htm" => {
-                if !ctx.is_created() || self.start_condition_html(ctx).is_some() {
-                    return None;
+                // Java's `startQuest` does nothing past CREATED and the page
+                // still shows; a failed offer is refused (J, fixed: Java starts).
+                if ctx.is_created() {
+                    if self.start_condition_html(ctx).is_some() {
+                        return None;
+                    }
+                    ctx.start_quest();
                 }
-                ctx.start_quest();
             }
             "34412-04.html" if ctx.is_cond(1) => {
                 ctx.set_cond(2, true);
@@ -119,10 +123,11 @@ impl QuestScript for Q10598WithAllYourMight {
                 continue;
             }
             ctx.give_items(LITHRAS_CONSIDERATION, 1);
+            // Java plays the item sound for every one, and the step's on top
+            // at the last.
+            ctx.play_sound(quest_sounds::ITEMGET);
             if ctx.quest_items_count(LITHRAS_CONSIDERATION) >= NEEDED {
                 ctx.set_cond(3, true);
-            } else {
-                ctx.play_sound(quest_sounds::ITEMGET);
             }
         }
     }

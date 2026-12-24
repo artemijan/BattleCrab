@@ -70,10 +70,14 @@ impl QuestScript for Q10569DeclarationOfWar {
             "34222-02.htm" | "34222-03.htm" | "34222-05.htm" | "34243-02.htm" | "34243-08.html" => {
             }
             "34222-04.htm" => {
-                if !ctx.is_created() || self.start_condition_html(ctx).is_some() {
-                    return None;
+                // Java's `startQuest` does nothing past CREATED and the page
+                // still shows; a failed offer is refused (J, fixed: Java starts).
+                if ctx.is_created() {
+                    if self.start_condition_html(ctx).is_some() {
+                        return None;
+                    }
+                    ctx.start_quest();
                 }
-                ctx.start_quest();
             }
             "teleport" if ctx.is_started() => {
                 ctx.teleport_to(79827, 152588, 2309);
@@ -101,6 +105,9 @@ impl QuestScript for Q10569DeclarationOfWar {
 
     fn on_talk(&self, ctx: &mut QuestCtx) -> Option<String> {
         ctx.ensure_qs();
+        // J, fixed: Java's COMPLETED branch is a daily's template that never
+        // has a restart time, so it falls through to CREATED and offers the
+        // quest again; the quest is once, as the rest of the story reads.
         if ctx.is_completed() {
             return Some(ctx.already_completed_html());
         }
@@ -139,10 +146,11 @@ impl QuestScript for Q10569DeclarationOfWar {
         };
         let killed = ctx.get_int(KILLED) + 1;
         ctx.set_var(KILLED, killed.to_string());
+        // Java plays the item sound for every one, and the step's on top
+        // at the last.
+        ctx.play_sound(quest_sounds::ITEMGET);
         if killed >= needed {
             ctx.set_cond(next, true);
-        } else {
-            ctx.play_sound(quest_sounds::ITEMGET);
         }
         // J, fixed: only the killer's list goes out in Java (the kill
         // dispatch's tail), which did not move when another member took the

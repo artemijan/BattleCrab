@@ -121,10 +121,11 @@ impl QuestScript for Q10812FacingSadness {
                 continue;
             }
             ctx.give_items(PROOF_OF_DISPOSAL, 1);
+            // Java plays the item sound for every one, and the step's on top
+            // at the last.
+            ctx.play_sound(quest_sounds::ITEMGET);
             if ctx.quest_items_count(PROOF_OF_DISPOSAL) >= i64::from(PROOF_OF_DISPOSAL_NEEDED) {
                 ctx.set_cond(2, true);
-            } else {
-                ctx.play_sound(quest_sounds::ITEMGET);
             }
         }
     }

@@ -318,7 +318,7 @@ impl QuestScript for Q00386StolenDignity {
             candidates.extend([killer, killer]);
         }
         for member in ctx.party_members() {
-            if started(ctx, member) && ctx.in_range_of_npc(member, range, true) {
+            if started(ctx, member) && ctx.check_if_in_range(member, range, true) {
                 candidates.push(member);
             }
         }

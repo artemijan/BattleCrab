@@ -49,10 +49,14 @@ impl QuestScript for Q10418TheImmortalPirateKing {
         match event {
             "30121-02.htm" | "30121-03.htm" => {}
             "30121-04.htm" => {
-                if !ctx.is_created() || self.start_condition_html(ctx).is_some() {
-                    return None;
+                // Java's `startQuest` does nothing past CREATED and the page
+                // still shows; a failed offer is refused (J, fixed: Java starts).
+                if ctx.is_created() {
+                    if self.start_condition_html(ctx).is_some() {
+                        return None;
+                    }
+                    ctx.start_quest();
                 }
-                ctx.start_quest();
             }
             "30121-07.html" => {
                 if !ctx.is_started() || !ctx.is_cond(2) || ctx.npc_id != JERONIN {

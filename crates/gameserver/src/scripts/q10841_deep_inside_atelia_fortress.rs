@@ -56,10 +56,14 @@ impl QuestScript for Q10841DeepInsideAteliaFortress {
         match event {
             "34057-02.htm" | "34057-03.htm" | "34057-04.htm" => {}
             "34057-05.htm" => {
-                if !ctx.is_created() || self.start_condition_html(ctx).is_some() {
-                    return None;
+                // Java's `startQuest` does nothing past CREATED and the page
+                // still shows; a failed offer is refused (J, fixed: Java starts).
+                if ctx.is_created() {
+                    if self.start_condition_html(ctx).is_some() {
+                        return None;
+                    }
+                    ctx.start_quest();
                 }
-                ctx.start_quest();
             }
             "34051-02.html" if ctx.is_cond(2) => {
                 ctx.give_items(SPIRIT_STONE_HAIR_ACCESSORY, 1);
@@ -95,7 +99,9 @@ impl QuestScript for Q10841DeepInsideAteliaFortress {
                 continue;
             }
             ctx.retarget(player);
-            if ctx.is_cond(1) {
+            // Java: another piece (and the step sound) at every Kelbim kill
+            // while the quest is on, not only at cond 1.
+            if ctx.is_started() {
                 ctx.give_items(KELBIM_ARMOR_PIECE, 1);
                 ctx.set_cond(2, true);
             }

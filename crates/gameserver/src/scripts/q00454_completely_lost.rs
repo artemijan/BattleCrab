@@ -5,9 +5,10 @@
 //! or three pieces, once a day. Falling a thousand behind for three checks
 //! ends the escort.
 //!
-//! Java's soldier also rushes at players until he is struck once. His
-//! template is neither a fighter nor attackable, so neither half can happen
-//! and both are left out.
+//! Java's soldier "rushes" at the players he sees until he is struck: on a
+//! Folk that is only the switch to running (his `CreatureAI` never acts on
+//! the ATTACK intention), which the port does. The struck half
+//! (`ON_CREATURE_ATTACKED`) needs a Folk to be hit, which nothing allows.
 //!
 //! F176 on the start button. F209, against Java:
 //! - a soldier promised to someone who then logged out or gave the quest up
@@ -245,6 +246,20 @@ impl QuestScript for Q00454CompletelyLost {
     }
     fn move_finished_npcs(&self) -> &[i32] {
         &[INJURED_SOLDIER]
+    }
+    fn creature_see_npcs(&self) -> &[i32] {
+        &[INJURED_SOLDIER]
+    }
+
+    /// `onCreatureSee`: `addAttackPlayerDesire(npc, player, 10)` while the
+    /// soldier is unclaimed. On a Folk that is `setRunning()` and an ATTACK
+    /// intention his plain `CreatureAI` never acts on (`onActionThink` does
+    /// nothing), so only the run shows.
+    fn on_creature_see(&self, ctx: &mut QuestCtx, _creature: i32) {
+        if ctx.player != 0 && ctx.npc_script_value() == 0 {
+            let npc = ctx.npc;
+            ctx.npc_set_running(npc);
+        }
     }
 
     fn start_condition_html(&self, ctx: &mut QuestCtx) -> Option<String> {

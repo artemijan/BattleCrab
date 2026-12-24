@@ -55,10 +55,14 @@ impl QuestScript for Q00563BasicMissionBloodySwampland {
         match event {
             "34413-02.htm" | "34413-03.htm" => {}
             "34413-04.htm" => {
-                if !ctx.is_created() || self.start_condition_html(ctx).is_some() {
-                    return None;
+                // Java's `startQuest` does nothing past CREATED and the page
+                // still shows; a failed offer is refused (J, fixed: Java starts).
+                if ctx.is_created() {
+                    if self.start_condition_html(ctx).is_some() {
+                        return None;
+                    }
+                    ctx.start_quest();
                 }
-                ctx.start_quest();
             }
             "34413-06.html" if !is_done(ctx) => {
                 // Java's answer to a click before Vollodos's quests are done.

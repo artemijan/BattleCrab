@@ -51,10 +51,14 @@ impl QuestScript for Q10297GrandOpeningComeToOurPub {
             | "34183-03.html" | "34184-02.html" | "34184-03.html" | "34185-02.html"
             | "34185-03.html" | "34186-02.html" | "34186-03.html" => {}
             "34180-03.htm" => {
-                if !ctx.is_created() || self.start_condition_html(ctx).is_some() {
-                    return None;
+                // Java's `startQuest` does nothing past CREATED and the page
+                // still shows; a failed offer is refused (J, fixed: Java starts).
+                if ctx.is_created() {
+                    if self.start_condition_html(ctx).is_some() {
+                        return None;
+                    }
+                    ctx.start_quest();
                 }
-                ctx.start_quest();
             }
             "34182-04.html" if ctx.is_cond(1) => {
                 ctx.set_cond(2, true);

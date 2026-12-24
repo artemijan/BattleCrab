@@ -76,10 +76,14 @@ impl QuestScript for Q10293SevenSignsForbiddenBook {
             "32784-03.htm" | "32784-05.html" | "32861-13.html" | "32863-02.html"
             | "32863-03.html" => {}
             "32784-04.html" => {
-                if !ctx.is_created() || self.start_condition_html(ctx).is_some() {
-                    return None;
+                // Java's `startQuest` does nothing past CREATED and the page
+                // still shows; a failed offer is refused (J, fixed: Java starts).
+                if ctx.is_created() {
+                    if self.start_condition_html(ctx).is_some() {
+                        return None;
+                    }
+                    ctx.start_quest();
                 }
-                ctx.start_quest();
             }
             "32784-07.html" | "32784-08.html" if cond == 8 => {}
             "REWARD" if cond == 8 && ctx.npc_id == ELCADIA => {

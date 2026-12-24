@@ -58,10 +58,14 @@ impl QuestScript for Q00758TheFallenKingsMen {
         match event {
             "33407-02.htm" | "33407-07.html" => {}
             "33407-03.htm" => {
-                if !ctx.is_created() || self.start_condition_html(ctx).is_some() {
-                    return None;
+                // Java's `startQuest` does nothing past CREATED and the page
+                // still shows; a failed offer is refused (J, fixed: Java starts).
+                if ctx.is_created() {
+                    if self.start_condition_html(ctx).is_some() {
+                        return None;
+                    }
+                    ctx.start_quest();
                 }
-                ctx.start_quest();
             }
             "33407-06.html" if ctx.quest_items_count(TRAVIS_MARK) >= 100 => {
                 let share = 1 + (ctx.quest_items_count(REPATRIAT_SOUL) / 100).min(3);

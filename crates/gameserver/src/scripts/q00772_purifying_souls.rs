@@ -62,10 +62,14 @@ impl QuestScript for Q00772PurifyingSouls {
         match event {
             "33838-2.htm" | "33838-3.htm" | "33838-7.html" | "33838-8.html" => {}
             "33838-4.htm" => {
-                if !ctx.is_created() || self.start_condition_html(ctx).is_some() {
-                    return None;
+                // Java's `startQuest` does nothing past CREATED and the page
+                // still shows; a failed offer is refused (J, fixed: Java starts).
+                if ctx.is_created() {
+                    if self.start_condition_html(ctx).is_some() {
+                        return None;
+                    }
+                    ctx.start_quest();
                 }
-                ctx.start_quest();
             }
             "33838-9.html" if ctx.is_cond(2) && ctx.quest_items_count(SOUL_OF_DARKNESS) >= 50 => {
                 match ctx.quest_items_count(FAINT_SOUL_OF_LIGHT) {

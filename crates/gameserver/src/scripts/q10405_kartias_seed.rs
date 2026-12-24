@@ -70,10 +70,14 @@ impl QuestScript for Q10405KartiasSeed {
         match event {
             "33867-02.htm" | "33867-03.htm" => {}
             "33867-04.htm" => {
-                if !ctx.is_created() || self.start_condition_html(ctx).is_some() {
-                    return None;
+                // Java's `startQuest` does nothing past CREATED and the page
+                // still shows; a failed offer is refused (J, fixed: Java starts).
+                if ctx.is_created() {
+                    if self.start_condition_html(ctx).is_some() {
+                        return None;
+                    }
+                    ctx.start_quest();
                 }
-                ctx.start_quest();
             }
             "33867-07.html" if ctx.is_started() && ctx.is_cond(2) => {
                 ctx.exit_quest(false, true);

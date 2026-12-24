@@ -79,10 +79,12 @@ impl QuestScript for Q10874AgainstTheNewEnemy {
             }
             "31595-03.htm" if ctx.is_cond(2) => {
                 ctx.add_faction_points(Faction::GiantTrackers, FP);
+                ctx.play_sound(quest_sounds::ITEMGET);
                 ctx.set_cond(3, true);
             }
             "31595-04.htm" if ctx.is_cond(2) => {
                 ctx.add_faction_points(Faction::BlackbirdClan, FP);
+                ctx.play_sound(quest_sounds::ITEMGET);
                 ctx.set_cond(3, true);
             }
             "31595-05.htm" | "31595-05.html" if ctx.is_cond(3) => {
@@ -122,7 +124,7 @@ impl QuestScript for Q10874AgainstTheNewEnemy {
         // proof moves on at the first kill after levelling up again.
         let range = ctx.world.cfg.character.alt_party_range;
         for player in ctx.players_for_each(true, false) {
-            if !ctx.in_range_of_npc(player, range, false) {
+            if !ctx.check_if_in_range(player, range, false) {
                 continue;
             }
             ctx.retarget(player);
@@ -132,11 +134,12 @@ impl QuestScript for Q10874AgainstTheNewEnemy {
             let given = !proofs_full(ctx) && ctx.roll(100) < 90;
             if given {
                 ctx.give_items(PROOF_OF_QUALIFICATION, 1);
+                // Java plays the item sound for every proof, and the step's
+                // on top at the last.
+                ctx.play_sound(quest_sounds::ITEMGET);
             }
             if proofs_full(ctx) && ctx.player_level() >= MIN_LEVEL {
                 ctx.set_cond(2, true);
-            } else if given {
-                ctx.play_sound(quest_sounds::ITEMGET);
             }
         }
     }

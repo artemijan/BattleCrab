@@ -62,10 +62,14 @@ impl QuestScript for Q10399TheAlphabetOfTheGiants {
         match event {
             "33846-02.htm" => {}
             "33846-03.htm" => {
-                if !ctx.is_created() || self.start_condition_html(ctx).is_some() {
-                    return None;
+                // Java's `startQuest` does nothing past CREATED and the page
+                // still shows; a failed offer is refused (J, fixed: Java starts).
+                if ctx.is_created() {
+                    if self.start_condition_html(ctx).is_some() {
+                        return None;
+                    }
+                    ctx.start_quest();
                 }
-                ctx.start_quest();
             }
             "33846-06.html" if ctx.is_cond(2) => {
                 ctx.exit_quest(false, true);

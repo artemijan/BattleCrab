@@ -146,7 +146,7 @@ impl QuestScript for Q00453NotStrongEnoughAlone {
     fn on_kill(&self, ctx: &mut QuestCtx) {
         let range = ctx.world.cfg.character.alt_party_range;
         for player in ctx.players_for_each(true, false) {
-            if !ctx.in_range_of_npc(player, range, false) {
+            if !ctx.check_if_in_range(player, range, false) {
                 continue;
             }
             ctx.retarget(player);

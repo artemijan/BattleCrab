@@ -106,7 +106,7 @@ impl QuestScript for KekropusBossQuest {
         if !ctx.retarget_random_party_member(1, 3) {
             return;
         }
-        if ctx.in_range_of_npc(ctx.player, RANGE, false) {
+        if ctx.check_if_in_range(ctx.player, RANGE, false) {
             ctx.set_cond(2, true);
         }
     }

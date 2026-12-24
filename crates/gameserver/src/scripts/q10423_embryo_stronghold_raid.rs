@@ -55,10 +55,14 @@ impl QuestScript for Q10423EmbryoStrongholdRaid {
         match event {
             "34319-02.htm" | "34319-03.htm" | "34319-07.html" => {}
             "34319-04.htm" => {
-                if !ctx.is_created() || self.start_condition_html(ctx).is_some() {
-                    return None;
+                // Java's `startQuest` does nothing past CREATED and the page
+                // still shows; a failed offer is refused (J, fixed: Java starts).
+                if ctx.is_created() {
+                    if self.start_condition_html(ctx).is_some() {
+                        return None;
+                    }
+                    ctx.start_quest();
                 }
-                ctx.start_quest();
             }
             "34319-08.html" if ctx.is_cond(2) => {
                 ctx.give_items(SUPERIOR_GIANTS_CODEX, 1);
@@ -93,10 +97,11 @@ impl QuestScript for Q10423EmbryoStrongholdRaid {
         }
         let killed = ctx.get_int(KILLED) + 1;
         ctx.set_var(KILLED, killed.to_string());
+        // Java plays the item sound for every one, and the step's on top
+        // at the last.
+        ctx.play_sound(quest_sounds::ITEMGET);
         if killed >= 30 {
             ctx.set_cond(2, true);
-        } else {
-            ctx.play_sound(quest_sounds::ITEMGET);
         }
     }
 

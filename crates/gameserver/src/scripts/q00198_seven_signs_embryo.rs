@@ -122,10 +122,14 @@ impl QuestScript for Q00198SevenSignsEmbryo {
         let sculpture = ctx.is_cond(2) && ctx.quest_items_count(SCULPTURE_OF_DOUBT) > 0;
         match event {
             "32593-02.html" => {
-                if !ctx.is_created() || self.start_condition_html(ctx).is_some() {
-                    return None;
+                // Java's `startQuest` does nothing past CREATED and the page
+                // still shows; a failed offer is refused (J, fixed: Java starts).
+                if ctx.is_created() {
+                    if self.start_condition_html(ctx).is_some() {
+                        return None;
+                    }
+                    ctx.start_quest();
                 }
-                ctx.start_quest();
             }
             "32597-02.html" | "32597-03.html" | "32597-04.html" if ctx.is_cond(1) => {}
             "fight" => {

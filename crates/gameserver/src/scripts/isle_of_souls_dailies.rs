@@ -114,10 +114,14 @@ impl QuestScript for Q00587MoreAggressiveOperation {
         match event {
             "33780-02.htm" | "33780-03.htm" | "33780-07.html" => {}
             "33780-04.htm" => {
-                if !ctx.is_created() || self.start_condition_html(ctx).is_some() {
-                    return None;
+                // Java's `startQuest` does nothing past CREATED and the page
+                // still shows; a failed offer is refused (J, fixed: Java starts).
+                if ctx.is_created() {
+                    if self.start_condition_html(ctx).is_some() {
+                        return None;
+                    }
+                    ctx.start_quest();
                 }
-                ctx.start_quest();
             }
             "33780-08.html" if ctx.is_cond(2) => {
                 ctx.give_adena(587_070, true);
@@ -218,10 +222,14 @@ impl QuestScript for Q00588HeadOnCrash {
         }
         match event {
             "33796-02.htm" => {
-                if !ctx.is_created() || self.start_condition_html(ctx).is_some() {
-                    return None;
+                // Java's `startQuest` does nothing past CREATED and the page
+                // still shows; a failed offer is refused (J, fixed: Java starts).
+                if ctx.is_created() {
+                    if self.start_condition_html(ctx).is_some() {
+                        return None;
+                    }
+                    ctx.start_quest();
                 }
-                ctx.start_quest();
             }
             "33796-05.html" if ctx.is_cond(2) => {
                 ctx.give_adena(587_070, true);
@@ -307,10 +315,14 @@ impl QuestScript for Q00752UncoverTheSecret {
         match event {
             "33780-02.htm" | "33780-03.htm" => {}
             "33780-04.htm" => {
-                if !ctx.is_created() || self.start_condition_html(ctx).is_some() {
-                    return None;
+                // Java's `startQuest` does nothing past CREATED and the page
+                // still shows; a failed offer is refused (J, fixed: Java starts).
+                if ctx.is_created() {
+                    if self.start_condition_html(ctx).is_some() {
+                        return None;
+                    }
+                    ctx.start_quest();
                 }
-                ctx.start_quest();
             }
             "33780-05.html" if ctx.is_cond(2) => {
                 ctx.give_items(SCROLL_OF_ESCAPE_ISLE_OF_SOULS_HARBOR, 1);

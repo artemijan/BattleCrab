@@ -362,7 +362,8 @@ impl<'w> QuestCtx<'w> {
     /// quest's NPC log list (`Quest.sendNpcLogList`). Only from CREATED, like
     /// Java.
     pub fn start_quest(&mut self) {
-        if !self.is_created() {
+        // Java returns at once on a simulated talk (the ScriptLink probe).
+        if self.simulated || !self.is_created() {
             return;
         }
         // The `cond` write sends the log list once already (with `getCond()`
@@ -370,7 +371,7 @@ impl<'w> QuestCtx<'w> {
         self.set_var(COND_VAR, "1");
         self.set_state(state::STARTED);
         self.play_sound(quest_sounds::ACCEPT);
-        if !self.simulated && self.script.id() > 0 {
+        if self.script.id() > 0 {
             self.send_npc_log_list();
         }
     }

@@ -105,7 +105,7 @@ impl QuestScript for Q10291FireDragonDestroyer {
             if ctx.players_for_each(true, true).len() < 2
                 || !ctx.is_cond(1)
                 || !(ctx.quest_items_count(POOR_NECKLACE) > 0)
-                || !ctx.in_range_of_npc(player, 8000, false)
+                || !ctx.check_if_in_range(player, 8000, false)
             {
                 continue;
             }

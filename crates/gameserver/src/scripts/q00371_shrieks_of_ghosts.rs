@@ -126,7 +126,7 @@ impl QuestScript for Q00371ShrieksOfGhosts {
             return;
         }
         let range = ctx.world.cfg.character.alt_party_range;
-        if !ctx.in_range_of_npc(ctx.player, range, true) {
+        if !ctx.check_if_in_range(ctx.player, range, true) {
             return;
         }
         let Some(&(_, urn, porcelain)) = MOBS.iter().find(|m| m.0 == ctx.npc_id) else {

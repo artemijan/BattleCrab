@@ -62,10 +62,14 @@ impl QuestScript for Q10568KamaelsTechnologicalAdvancement {
         match event {
             "34243-02.htm" | "34243-03.htm" | "34243-04.htm" | "34243-08.html" => {}
             "34243-05.htm" => {
-                if !ctx.is_created() || self.start_condition_html(ctx).is_some() {
-                    return None;
+                // Java's `startQuest` does nothing past CREATED and the page
+                // still shows; a failed offer is refused (J, fixed: Java starts).
+                if ctx.is_created() {
+                    if self.start_condition_html(ctx).is_some() {
+                        return None;
+                    }
+                    ctx.start_quest();
                 }
-                ctx.start_quest();
             }
             "34243-09.html" if ctx.is_cond(2) => {
                 ctx.give_items(HUNTERS_STONE, 1);
@@ -98,10 +102,11 @@ impl QuestScript for Q10568KamaelsTechnologicalAdvancement {
         }
         let killed = ctx.get_int(KILLED) + 1;
         ctx.set_var(KILLED, killed.to_string());
+        // Java plays the item sound for every one, and the step's on top
+        // at the last.
+        ctx.play_sound(quest_sounds::ITEMGET);
         if killed >= NEEDED {
             ctx.set_cond(2, true);
-        } else {
-            ctx.play_sound(quest_sounds::ITEMGET);
         }
         // J, fixed: Java sends the killer's list, which did not move when
         // another member took the kill; the one who took it gets theirs (the

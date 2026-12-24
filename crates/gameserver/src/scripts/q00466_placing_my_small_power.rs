@@ -80,10 +80,14 @@ impl QuestScript for Q00466PlacingMySmallPower {
             "30154-02.htm" => {}
             "32895-02.html" if ctx.is_cond(1) => {}
             "30154-03.htm" => {
-                if !ctx.is_created() || self.start_condition_html(ctx).is_some() {
-                    return None;
+                // Java's `startQuest` does nothing past CREATED and the page
+                // still shows; a failed offer is refused (J, fixed: Java starts).
+                if ctx.is_created() {
+                    if self.start_condition_html(ctx).is_some() {
+                        return None;
+                    }
+                    ctx.start_quest();
                 }
-                ctx.start_quest();
             }
             "32895-03.html" if ctx.is_cond(1) => ctx.set_cond(2, true),
             "30154-05.html" if ctx.is_cond(5) => {

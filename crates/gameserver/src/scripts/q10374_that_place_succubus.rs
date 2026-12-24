@@ -71,10 +71,14 @@ impl QuestScript for Q10374ThatPlaceSuccubus {
         match event {
             "31292-02.htm" | "31292-04.html" | "31588-03.html" => {}
             "31292-03.htm" => {
-                if !ctx.is_created() || self.start_condition_html(ctx).is_some() {
-                    return None;
+                // Java's `startQuest` does nothing past CREATED and the page
+                // still shows; a failed offer is refused (J, fixed: Java starts).
+                if ctx.is_created() {
+                    if self.start_condition_html(ctx).is_some() {
+                        return None;
+                    }
+                    ctx.start_quest();
                 }
-                ctx.start_quest();
             }
             "31588-02.html" if ctx.is_cond(1) => {
                 ctx.set_cond(2, true);

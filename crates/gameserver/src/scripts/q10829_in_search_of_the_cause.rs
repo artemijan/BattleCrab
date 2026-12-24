@@ -51,10 +51,14 @@ impl QuestScript for Q10829InSearchOfTheCause {
         match event {
             "30657-02.htm" | "30657-03.htm" | "34054-02.html" => {}
             "30657-04.htm" => {
-                if !ctx.is_created() || self.start_condition_html(ctx).is_some() {
-                    return None;
+                // Java's `startQuest` does nothing past CREATED and the page
+                // still shows; a failed offer is refused (J, fixed: Java starts).
+                if ctx.is_created() {
+                    if self.start_condition_html(ctx).is_some() {
+                        return None;
+                    }
+                    ctx.start_quest();
                 }
-                ctx.start_quest();
             }
             "34054-03.html" if ctx.is_cond(2) => {
                 ctx.set_cond(4, true);

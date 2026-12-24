@@ -87,10 +87,14 @@ impl QuestScript for Q10292SevenSignsGirlOfDoubt {
         match event {
             "32593-04.htm" | "32593-06.htm" | "32597-02.html" | "32597-06.html" => {}
             "32593-05.htm" => {
-                if !ctx.is_created() || self.start_condition_html(ctx).is_some() {
-                    return None;
+                // Java's `startQuest` does nothing past CREATED and the page
+                // still shows; a failed offer is refused (J, fixed: Java starts).
+                if ctx.is_created() {
+                    if self.start_condition_html(ctx).is_some() {
+                        return None;
+                    }
+                    ctx.start_quest();
                 }
-                ctx.start_quest();
             }
             "32597-07.html" if cond == 1 && ctx.npc_id == FRANZ => ctx.set_cond(2, true),
             "32784-02.html" if cond == 2 => {}

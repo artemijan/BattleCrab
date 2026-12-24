@@ -61,10 +61,14 @@ impl QuestScript for Q10857SecretTeleport {
         match event {
             "34222-02.htm" | "34222-03.htm" | "34222-05.htm" | "34243-02.htm" => {}
             "34222-04.htm" => {
-                if !ctx.is_created() || self.start_condition_html(ctx).is_some() {
-                    return None;
+                // Java's `startQuest` does nothing past CREATED and the page
+                // still shows; a failed offer is refused (J, fixed: Java starts).
+                if ctx.is_created() {
+                    if self.start_condition_html(ctx).is_some() {
+                        return None;
+                    }
+                    ctx.start_quest();
                 }
-                ctx.start_quest();
             }
             "34243-03.htm" if ctx.is_cond(1) => {
                 ctx.set_cond(2, true);

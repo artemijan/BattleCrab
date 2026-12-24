@@ -54,10 +54,14 @@ impl QuestScript for Q10354ResurrectedOwnerOfHall {
         match event {
             "32892-02.htm" | "32892-03.htm" => {}
             "32892-04.htm" => {
-                if !ctx.is_created() || self.start_condition_html(ctx).is_some() {
-                    return None;
+                // Java's `startQuest` does nothing past CREATED and the page
+                // still shows; a failed offer is refused (J, fixed: Java starts).
+                if ctx.is_created() {
+                    if self.start_condition_html(ctx).is_some() {
+                        return None;
+                    }
+                    ctx.start_quest();
                 }
-                ctx.start_quest();
             }
             "32892-07.html" if ctx.is_cond(2) => {
                 // 10704 gives the quest again for the bottle alone.

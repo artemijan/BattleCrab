@@ -65,10 +65,14 @@ impl QuestScript for Q10838TheReasonForNotBeingAbleToGetOut {
         match event {
             "34064-02.htm" | "34064-04.htm" => {}
             "34064-05.htm" => {
-                if !ctx.is_created() || self.start_condition_html(ctx).is_some() {
-                    return None;
+                // Java's `startQuest` does nothing past CREATED and the page
+                // still shows; a failed offer is refused (J, fixed: Java starts).
+                if ctx.is_created() {
+                    if self.start_condition_html(ctx).is_some() {
+                        return None;
+                    }
+                    ctx.start_quest();
                 }
-                ctx.start_quest();
             }
             "34064-08.html" if ctx.is_cond(2) => {
                 ctx.give_items(BLACKBIRD_REPORT_HURAK, 1);

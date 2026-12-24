@@ -48,10 +48,14 @@ impl QuestScript for Q10454FinalEmbryoApostle {
         match event {
             "34319-02.htm" | "34319-03.htm" | "34319-07.html" => {}
             "34319-04.htm" => {
-                if !ctx.is_created() || self.start_condition_html(ctx).is_some() {
-                    return None;
+                // Java's `startQuest` does nothing past CREATED and the page
+                // still shows; a failed offer is refused (J, fixed: Java starts).
+                if ctx.is_created() {
+                    if self.start_condition_html(ctx).is_some() {
+                        return None;
+                    }
+                    ctx.start_quest();
                 }
-                ctx.start_quest();
             }
             "34319-08.html" if ctx.is_cond(2) => {
                 ctx.give_items(SCROLL_ENCHANT_R_GRADE_WEAPON, 1);

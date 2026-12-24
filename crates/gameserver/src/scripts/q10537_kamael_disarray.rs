@@ -79,10 +79,14 @@ impl QuestScript for Q10537KamaelDisarray {
             "34237-02.htm" | "34237-03.htm" | "34218-02.html" | "34218-03.html"
             | "34237-08.html" => {}
             "34237-04.htm" => {
-                if !ctx.is_created() || self.start_condition_html(ctx).is_some() {
-                    return None;
+                // Java's `startQuest` does nothing past CREATED and the page
+                // still shows; a failed offer is refused (J, fixed: Java starts).
+                if ctx.is_created() {
+                    if self.start_condition_html(ctx).is_some() {
+                        return None;
+                    }
+                    ctx.start_quest();
                 }
-                ctx.start_quest();
             }
             "34218-04.html" if ctx.is_cond(1) => {
                 ctx.give_items(MINIONS_SHINE_STONE, 1);
@@ -162,10 +166,11 @@ impl QuestScript for Q10537KamaelDisarray {
         }
         let killed = ctx.get_int(KILLED) + 1;
         ctx.set_var(KILLED, killed.to_string());
+        // Java plays the item sound for every one, and the step's on top
+        // at the last.
+        ctx.play_sound(quest_sounds::ITEMGET);
         if killed >= NEEDED {
             ctx.set_cond(3, true);
-        } else {
-            ctx.play_sound(quest_sounds::ITEMGET);
         }
     }
 

@@ -45,7 +45,10 @@ impl QuestScript for Q10389TheVoiceOfAuthority {
         if !ctx.other_quest_completed("Q10388_ConspiracyBehindDoor") {
             Some("no_quest.html".to_string())
         } else if ctx.player_level() < MIN_LEVEL {
-            Some("no_level.html".to_string())
+            // `addCondMinLevel(MIN_LEVEL, getNoQuestMsg(null))`: the no-quest
+            // page answers first, so the talk's own `no_level.html` never
+            // shows.
+            Some(ctx.no_quest_html())
         } else {
             None
         }

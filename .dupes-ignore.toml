@@ -3093,3 +3093,143 @@ reason = "script helpers with the same shape over different ids or pages"
 [[ignore]]
 fingerprint = "01a0f6b909eda953"
 reason = "748 and 763 on_event: two quests' own step tables (different NPCs, pages, rewards), alike in shape only"
+
+[[ignore]]
+fingerprint = "e741baa5c305eea0"
+reason = "one script per Java quest: the same accept or kill shape, each its own quest"
+
+[[ignore]]
+fingerprint = "042f7527f2605dab"
+reason = "one script per Java quest: the same accept or kill shape, each its own quest"
+
+[[ignore]]
+fingerprint = "2ef11873edcfd0e0"
+reason = "one script per Java quest: the same accept or kill shape, each its own quest"
+
+[[ignore]]
+fingerprint = "183b9bfd3f9b83a5"
+reason = "one script per Java quest: the same accept or kill shape, each its own quest"
+
+[[ignore]]
+fingerprint = "89eb2d03d65a0c69"
+reason = "one script per Java quest: the same accept or kill shape, each its own quest"
+
+[[ignore]]
+fingerprint = "0cd99f789961f5df"
+reason = "one script per Java quest: the same accept or kill shape, each its own quest"
+
+[[ignore]]
+fingerprint = "2e03431aa701e7b2"
+reason = "one script per Java quest: the same accept or kill shape, each its own quest"
+
+[[ignore]]
+fingerprint = "30435b3ff0a2a37a"
+reason = "one script per Java quest: the same accept or kill shape, each its own quest"
+
+[[ignore]]
+fingerprint = "33a5bbc3fa76d6aa"
+reason = "one script per Java quest: the same accept or kill shape, each its own quest"
+
+[[ignore]]
+fingerprint = "4ba992ce4767f34d"
+reason = "one script per Java quest: the same accept or kill shape, each its own quest"
+
+[[ignore]]
+fingerprint = "9a8390f139c0acea"
+reason = "one script per Java quest: the same accept or kill shape, each its own quest"
+
+[[ignore]]
+fingerprint = "9cfc7e46eacdc48f"
+reason = "one script per Java quest: the same accept or kill shape, each its own quest"
+
+[[ignore]]
+fingerprint = "a68492b4c1a238e6"
+reason = "one script per Java quest: the same accept or kill shape, each its own quest"
+
+[[ignore]]
+fingerprint = "d0668861663c43be"
+reason = "one script per Java quest: the same accept or kill shape, each its own quest"
+
+[[ignore]]
+fingerprint = "d1cbd1c55cf985ef"
+reason = "one script per Java quest: the same accept or kill shape, each its own quest"
+
+[[ignore]]
+fingerprint = "defc5bc2559a3c8b"
+reason = "one script per Java quest: the same accept or kill shape, each its own quest"
+
+[[ignore]]
+fingerprint = "f385072b3f1d6be4"
+reason = "one script per Java quest: the same accept or kill shape, each its own quest"
+
+[[ignore]]
+fingerprint = "f7b9e06f4935625c"
+reason = "one script per Java quest: the same accept or kill shape, each its own quest"
+
+[[ignore]]
+fingerprint = "fd6eb8995d2a7154"
+reason = "one script per Java quest: the same accept or kill shape, each its own quest"
+
+[[ignore]]
+fingerprint = "2c74246c59dffc6c"
+reason = "one script per Java quest: the same accept or kill shape, each its own quest"
+
+[[ignore]]
+fingerprint = "a8e45f8d9b0778ef"
+reason = "one script per Java quest: the same accept or kill shape, each its own quest"
+
+[[ignore]]
+fingerprint = "402ca39f17eceee8"
+reason = "one script per Java quest: the same accept or kill shape, each its own quest"
+
+[[ignore]]
+fingerprint = "bea8731643301f20"
+reason = "one script per Java quest: the same accept or kill shape, each its own quest"
+
+[[ignore]]
+fingerprint = "121c9589ffc0404c"
+reason = "one script per Java quest: the same accept or kill shape, each its own quest"
+
+[[ignore]]
+fingerprint = "b28d5faf6370ec2a"
+reason = "one script per Java quest: the same accept or kill shape, each its own quest"
+
+[[ignore]]
+fingerprint = "f244e94ceffd417e"
+reason = "one script per Java quest: the same accept or kill shape, each its own quest"
+
+[[ignore]]
+fingerprint = "6e20f6711251efe2"
+reason = "one script per Java quest: the same accept or kill shape, each its own quest"
+
+[[ignore]]
+fingerprint = "37fb3574e451cdd6"
+reason = "one script per Java quest: the same accept or kill shape, each its own quest"
+
+[[ignore]]
+fingerprint = "b3637f46626b578e"
+reason = "one script per Java quest: the same accept or kill shape, each its own quest"
+
+[[ignore]]
+fingerprint = "d67b823b02b33135"
+reason = "one script per Java quest: the same accept or kill shape, each its own quest"
+
+[[ignore]]
+fingerprint = "ced6b617a77d6f20"
+reason = "one script per Java quest: the same accept or kill shape, each its own quest"
+
+[[ignore]]
+fingerprint = "f899742332cb7460"
+reason = "one script per Java quest: the same accept or kill shape, each its own quest"
+
+[[ignore]]
+fingerprint = "32fab10a5b44c183"
+reason = "one script per Java quest: the same accept or kill shape, each its own quest"
+
+[[ignore]]
+fingerprint = "dd7f7d636abf4dfe"
+reason = "one script per Java quest: the same accept or kill shape, each its own quest"
+
+[[ignore]]
+fingerprint = "d32db56604b73a12"
+reason = "one script per Java quest: the same accept or kill shape, each its own quest"

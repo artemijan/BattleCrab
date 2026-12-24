@@ -183,7 +183,9 @@ impl QuestScript for Q00456DontKnowDontCare {
         let fought: Vec<i32> = ctx
             .npc_attackers()
             .into_iter()
-            .filter(|&player| channel.contains(&player) && ctx.in_range_of_npc(player, range, true))
+            .filter(|&player| {
+                channel.contains(&player) && ctx.check_if_in_range(player, range, true)
+            })
             .collect();
         let Some(spot) = ctx.npc_location(ctx.npc) else {
             return;

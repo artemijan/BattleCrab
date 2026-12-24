@@ -18,8 +18,8 @@ pub struct GardenDaily {
     monsters: &'static [i32],
     /// Of each monster.
     needed: i32,
-    /// Below the level; 468 names a page that is not there.
-    too_low: Option<&'static str>,
+    /// Below the level.
+    too_low: &'static str,
     done_today: &'static str,
     /// Asked again at cond 1.
     reminder: &'static str,
@@ -33,7 +33,9 @@ pub const Q00468: GardenDaily = GardenDaily {
     // Moon Garden Manager, Garden Protector, Garden Commander, Moon Gardener
     monsters: &[22958, 22959, 22962, 22960],
     needed: 10,
-    too_low: None,
+    // Not in the datapack: as in Java, the missing page shows nothing (the
+    // quest still lists red at the NPC).
+    too_low: "32892-00a.html",
     done_today: "32892-00.html",
     reminder: "04.html",
 };
@@ -45,7 +47,7 @@ pub const Q00469: GardenDaily = GardenDaily {
     npc: [33031],       // Horpina
     monsters: &[22964], // Apherus Lookout, Bewildered
     needed: 30,
-    too_low: Some("no_level.html"),
+    too_low: "no_level.html",
     done_today: "33031-04.html",
     reminder: "07.html",
 };
@@ -71,10 +73,7 @@ impl QuestScript for GardenDaily {
     }
 
     fn start_condition_html(&self, ctx: &mut QuestCtx) -> Option<String> {
-        (ctx.player_level() < MIN_LEVEL).then(|| match self.too_low {
-            Some(page) => page.to_string(),
-            None => ctx.no_quest_html(),
-        })
+        (ctx.player_level() < MIN_LEVEL).then(|| self.too_low.to_string())
     }
 
     fn on_event(&self, ctx: &mut QuestCtx, event: &str) -> Option<String> {
