@@ -157,6 +157,13 @@ pub(crate) fn on_request_petition(world: &mut World, client_id: u32, body: &[u8]
 
     let name = player_name_or_empty(world, sender);
     let id = world.petitions.submit(sender, name.clone(), content, ptype);
+    // `submitPetition` tells the GMs before the petitioner hears back.
+    broadcast_to_gms(
+        world,
+        sender,
+        "Petition System",
+        &format!("{name} has submitted a new petition."),
+    );
     send_sm(
         world,
         sender,
@@ -177,12 +184,6 @@ pub(crate) fn on_request_petition(world: &mut World, client_id: u32, body: &[u8]
         sender,
         sm_ids::THERE_ARE_S1_PETITIONS_CURRENTLY_ON_THE_WAITING_LIST,
         &[SmParam::Int(world.petitions.pending_count() as i32)],
-    );
-    broadcast_to_gms(
-        world,
-        sender,
-        "Petition System",
-        &format!("{name} has submitted a new petition."),
     );
 }
 

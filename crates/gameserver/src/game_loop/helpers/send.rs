@@ -109,6 +109,16 @@ pub(crate) fn announce_to_all_online(world: &World, text: &str) {
 /// object carries no skill book (not a live player). The single funnel every
 /// `SkillList` resend goes through, so clan skills never fall off the list.
 pub(crate) fn skill_list_packet(world: &World, object_id: i32) -> Option<Vec<u8>> {
+    skill_list_rows(world, object_id)
+        .map(|rows| crate::network::enter_world::skill_list_from_rows(&rows))
+}
+
+/// Java `Player.getSkillList()` for an in-world player: the rows `SkillList`
+/// and `GMViewSkillInfo` write. `None` without a skill book.
+pub(crate) fn skill_list_rows(
+    world: &World,
+    object_id: i32,
+) -> Option<Vec<crate::network::enter_world::SkillListRow>> {
     use crate::model::components::skills::{ClanSkills, OptionSkills, SkillBook, SkillEnchants};
     let book = world.objects.get_component::<SkillBook>(&object_id)?;
     let empty = ClanSkills::default();
@@ -150,7 +160,7 @@ pub(crate) fn skill_list_packet(world: &World, object_id: i32) -> Option<Vec<u8>
                 .map(|(&id, &level)| (id, level))
                 .collect()
         };
-        return Some(crate::network::enter_world::skill_list(
+        return Some(crate::network::enter_world::skill_list_rows(
             &SkillBook(shown(&book.0)),
             enchants,
             &ClanSkills(shown(&clan.0)),
@@ -159,7 +169,7 @@ pub(crate) fn skill_list_packet(world: &World, object_id: i32) -> Option<Vec<u8>
             &world.data,
         ));
     }
-    Some(crate::network::enter_world::skill_list(
+    Some(crate::network::enter_world::skill_list_rows(
         book,
         enchants,
         clan,

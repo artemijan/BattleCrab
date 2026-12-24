@@ -343,7 +343,10 @@ pub const EX_ALCHEMY_SKILL_LIST: i16 = 0x176;
 pub const EX_ACQUIRE_AP_SKILL_LIST: i16 = 0x15F;
 pub const EX_TRAINING_ZONE_ADMISSION: i16 = 0x162;
 pub const EX_TRAINING_ZONE_LEAVING: i16 = 0x163;
-pub const EX_AGIT_AUCTION_CMD: i16 = 0xD2;
+/// `EX_CONFIRM_ADDING_POST_FRIEND` — `ExConfirmAddingContact`. Java writes
+/// `EX_AGIT_AUCTION_CMD` (0xD2), the High Five number kept when the opcodes
+/// moved up by one (J, fixed; round 17).
+pub const EX_CONFIRM_ADDING_POST_FRIEND: i16 = 0xD3;
 pub const EX_RECEIVE_SHOW_POST_FRIEND: i16 = 0xD4;
 pub const EX_FRIEND_DETAIL_INFO: i16 = 0xEC;
 pub const EX_SHOW_AGIT_INFO: i16 = 0x16;

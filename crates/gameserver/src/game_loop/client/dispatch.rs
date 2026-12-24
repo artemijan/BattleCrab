@@ -264,11 +264,10 @@ fn dispatch_packet(world: &mut World, client_id: u32, data: Vec<u8>) {
             }
         }
         // SendBypassBuildCmd (IN_GAME): the `//command` GM bar → admin command
-        // with the `admin_` prefix Java prepends.
+        // with the `admin_` prefix Java prepends. An empty command still goes
+        // through: a GM is told the command '' does not exist.
         cop::SEND_BYPASS_BUILD_CMD => {
-            if let Some(cmd) = cp::social::read_build_command(body)
-                && !cmd.is_empty()
-            {
+            if let Some(cmd) = cp::social::read_build_command(body) {
                 crate::game_loop::admin::use_admin_command(
                     world,
                     client_id,

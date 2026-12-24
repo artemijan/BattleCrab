@@ -24,7 +24,7 @@ pub(crate) use send::{
     announce_to_all_online, disconnect_player, kick_client, send_action_failed,
     send_etc_status_update, send_message, send_sm_and_action_failed, send_sm_bare_to_client,
     send_sm_bare_to_player, send_sm_to_client, send_sm_to_player, send_text, send_to_client,
-    send_to_player, skill_list_packet,
+    send_to_player, skill_list_packet, skill_list_rows,
 };
 pub(crate) use vitals::{
     absorb_into_hp, current_hp_percent, get_value, hp_fraction, hp_pair, in_zone, is_alike_dead,

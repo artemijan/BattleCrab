@@ -205,12 +205,11 @@ need an audit first. V items come first in each group.
 - [ ] **M** Per-player html action registry (`addHtmlAction`/`validateHtmlAction`/`clearHtmlActions`) not ported: a client can send any bypass, not only one from its last page — round12-bypass-board-commands §Left, round11-player-c §Not reached
 - [ ] **M** ScriptLink: Java answers a bare non-event `Script` bypass with ActionFailed; the port sends nothing — round12-bypass-board-commands §Left
 - [ ] **M** refreshExpertisePenalty ends with sendSkillList(); the port's grade-penalty skills (6209/6213) are pump buffs outside the book, so the skill window does not list them — round12-items-a §6, round10-player-a §3.4
-- [ ] **M** The "available" byte is still 1 in other ItemInfo(Item) rows: GMViewItemList, warehouse deposit list, ExBuySellList sell tab, ExRpItemLink, attribute/ensoul windows — round12-items-b §1.3
+- [ ] **M** The "available" byte is still 1 in other ItemInfo(Item) rows: warehouse deposit list, ExBuySellList sell tab, ExRpItemLink, attribute/ensoul windows — round12-items-b §1.3
 - [ ] **M** Item.getVisualId() race filter not applied to item rows (0 when the appearance stone's races exclude the owner) — round12-items-b §4.5
 - [ ] **M** SummonNpc `isSummonSpawn` spawn-animation flag not sent — round12-summon-gather-aggro §4.7
 - [ ] **M** ExUnReadMailCount: Java sends it only at login and on arrival; the port also sends it after read/delete/return/expire (`mail send_unread_count`) — round13-net-b5 §3.2, round12-item-conditions-timers §3.6
 - [ ] **M** ExEnchantSkillInfo route order: Java's HashSet order (2001, 4001, 1001, 3001); the port sends ascending — round13-skill-trees-item-data §2.1
-- [ ] **M** `GMViewPledgeInfo` writes rank 0; `clans::clan_rank` can supply it — round14-clan-admin §Left
 - [ ] **M** `RequestJoinAlly` with an offline shop as target answers "wrong target"; Java sends an invite no one can answer — round14-clan-admin §5.6
 - [ ] **M** Clan rank is computed live, not from Java's 20-minute cache — round14-clan-admin §1.1
 - [ ] **M** The GM bypass-exception page — round14-npc-dialogs-messages §2.7
@@ -334,7 +333,6 @@ need an audit first. V items come first in each group.
 - [ ] **M** Siege kill/death counters are kept per siege, not on the clan as Java does — 2026-12-22 §Status (Siege counters)
 - [ ] **M** Class switch: `character_skills_save` rows for a non-active class from before the per-class store can bring back an old buff on the first switch (needs a one-off cleanup) — 2026-12-22 §Status (Class switch)
 - [ ] **M** Not compared: voiced handler internals (`.offline`, `.premium`, auto-play, banking texts) — 2026-12-22-round2 §Chat, Not covered
-- [ ] **M** Not compared: contacts (`contacts.rs`) — 2026-12-22-round2 §Chat, Not covered, round9-town-npcs §Not reached
 - [ ] **M** Not compared: provisional clan halls and the 33360 manager branch (ClanHallManager-01b/11b, zone-based Npc.getClanHall()) — 2026-12-22-round2 §Clan halls, Not covered
 - [ ] **M** Not compared: ClanHallZone flag users, restart-to-clan-hall location, EXP restore arithmetic — 2026-12-22-round2 §Clan halls, Not covered
 - [ ] **M** Not compared: the ~80 other isInOlympiadMode()/inObserverMode() call sites (skill conditions, dispels, CallPc, trade/party/friend refusals, AutoPotion) — 2026-12-23-round3 §Olympiad, Not reached

@@ -237,12 +237,15 @@ pub fn item_list(
 /// `GMViewItemList` (0x9A) — a GM's view of a player's or pet's inventory.
 /// Protocol 140 sends it as `send_type` 1 (owner name and inventory limit) and
 /// 2 (the item count again); both carry the items, with no quest-item filter.
+/// `unavailable` are the object ids written unavailable (`Item.isAvailable()`
+/// on the owner; a pet's bag passes none, Java's `PET` location).
 pub fn gm_view_item_list(
     send_type: u8,
     name: &str,
     inventory: &crate::model::inventory::Inventory,
     data: &GameData,
     inventory_limit: i32,
+    unavailable: &[i32],
 ) -> Vec<u8> {
     let entries: Vec<_> = templated_items(inventory, data).collect();
     let mut w = PacketWriter::new();
@@ -257,7 +260,8 @@ pub fn gm_view_item_list(
     w.write_i32(entries.len() as i32);
     for (item, template) in &entries {
         let equipped = inventory.paperdoll_slot_of(item.object_id).is_some();
-        write_item_entry(&mut w, item, template, equipped);
+        let available = !unavailable.contains(&item.object_id);
+        write_item_row(&mut w, item, template, equipped, available);
     }
     w.into_bytes()
 }
@@ -363,6 +367,41 @@ pub fn skill_list(
     clan_reputation_negative: bool,
     data: &GameData,
 ) -> Vec<u8> {
+    skill_list_from_rows(&skill_list_rows(
+        skills,
+        enchants,
+        clan_skills,
+        option_skills,
+        clan_reputation_negative,
+        data,
+    ))
+}
+
+/// One row of `Player.getSkillList()` as the skill packets write it
+/// (`SkillList`, `GMViewSkillInfo`).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct SkillListRow {
+    pub id: i32,
+    pub level: i32,
+    /// The enchant sub-level, or an item grant's `subLevel`.
+    pub sub_level: i32,
+    pub passive: bool,
+    pub reuse_delay_group: i32,
+    /// A clan skill while the clan's reputation is below 0.
+    pub disabled: bool,
+    /// `skill.isEnchantable()`: the skill has an enchant route.
+    pub enchantable: bool,
+}
+
+/// `Player.getSkillList()`: the rows of [`skill_list`], in its order.
+pub fn skill_list_rows(
+    skills: &crate::model::components::skills::SkillBook,
+    enchants: &crate::model::components::skills::SkillEnchants,
+    clan_skills: &crate::model::components::skills::ClanSkills,
+    option_skills: &crate::model::components::skills::OptionSkills,
+    clan_reputation_negative: bool,
+    data: &GameData,
+) -> Vec<SkillListRow> {
     // Java `sendSkillList` writes the player's own skills *and* everything it
     // added transiently with `addSkill(…, false)` — clan skills and the augment
     // options' active skills — in one list. Merge so an id present in more than
@@ -395,34 +434,49 @@ pub fn skill_list(
             .is_some_and(|s| s.operate_type == crate::model::skill::target::OperateType::Toggle);
         (toggle, id)
     });
+    entries
+        .into_iter()
+        .map(|(skill_id, level)| {
+            // The enchant sub-level (1001–3020) — how the client shows the
+            // +N — or, for an item grant the book does not hold, the item
+            // line's `subLevel` (a talisman's variant).
+            let sub = enchants.0.get(&skill_id).copied().unwrap_or_else(|| {
+                if skills.0.contains_key(&skill_id) || clan_skills.0.contains_key(&skill_id) {
+                    0
+                } else {
+                    option_skills.sub_level(skill_id)
+                }
+            });
+            let skill = data.skill_data.get_enchanted(skill_id, level, sub);
+            SkillListRow {
+                id: skill_id,
+                level,
+                sub_level: sub,
+                passive: skill.is_some_and(|s| {
+                    s.operate_type == crate::model::skill::target::OperateType::Passive
+                }),
+                reuse_delay_group: skill.map_or(-1, |s| s.reuse_delay_group),
+                disabled: clan_reputation_negative
+                    && data.pledge_skill_trees.is_clan_skill(skill_id, level),
+                enchantable: !data.skill_data.enchant_routes(skill_id, level).is_empty(),
+            }
+        })
+        .collect()
+}
+
+/// `SkillList` (0x5F) from [`skill_list_rows`].
+pub fn skill_list_from_rows(rows: &[SkillListRow]) -> Vec<u8> {
     let mut w = PacketWriter::new();
     w.write_u8(0x5F);
-    w.write_i32(entries.len() as i32);
-    for &(skill_id, level) in &entries {
-        // The enchant sub-level (1001–3020) — how the client shows the +N —
-        // or, for an item grant the book does not hold, the item line's
-        // `subLevel` (a talisman's variant).
-        let sub = enchants.0.get(&skill_id).copied().unwrap_or_else(|| {
-            if skills.0.contains_key(&skill_id) || clan_skills.0.contains_key(&skill_id) {
-                0
-            } else {
-                option_skills.sub_level(skill_id)
-            }
-        });
-        let skill = data.skill_data.get_enchanted(skill_id, level, sub);
-        let passive = skill
-            .is_some_and(|s| s.operate_type == crate::model::skill::target::OperateType::Passive);
-        w.write_i32(passive as i32);
-        w.write_i16(level as i16);
-        w.write_i16(sub as i16);
-        w.write_i32(skill_id);
-        w.write_i32(skill.map_or(-1, |s| s.reuse_delay_group));
-        // `isDisabled`: a clan skill while the clan's reputation is below 0.
-        let disabled =
-            clan_reputation_negative && data.pledge_skill_trees.is_clan_skill(skill_id, level);
-        w.write_u8(disabled as u8);
-        // `CanEnchant`: `skill.isEnchantable()`, the skill has a route.
-        w.write_u8(!data.skill_data.enchant_routes(skill_id, level).is_empty() as u8);
+    w.write_i32(rows.len() as i32);
+    for row in rows {
+        w.write_i32(row.passive as i32);
+        w.write_i16(row.level as i16);
+        w.write_i16(row.sub_level as i16);
+        w.write_i32(row.id);
+        w.write_i32(row.reuse_delay_group);
+        w.write_u8(row.disabled as u8);
+        w.write_u8(row.enchantable as u8);
     }
     // `_lastLearnedSkillId`: 0 unless `sendSkillList(id)` set it (the learn
     // path patches this int).

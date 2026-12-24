@@ -146,8 +146,10 @@ pub(crate) fn use_admin_command(world: &mut World, client_id: u32, full: &str, u
     // xml genuinely lacks e.g. `admin_settargetable`, which AdminEffects
     // registers), so a top-level GM's unlisted command falls through to the
     // dispatch instead of "does not exist".
-    if !world.data.admin.has_command(&command)
-        && !world.data.admin.has_access(&command, access_level)
+    // `admin_` alone (an empty `//` command) has no handler at any level.
+    if display.is_empty()
+        || (!world.data.admin.has_command(&command)
+            && !world.data.admin.has_access(&command, access_level))
     {
         send_message(
             world,
@@ -1280,6 +1282,9 @@ pub(crate) fn handle_request_gm_command(world: &mut World, client_id: u32, body:
     if target.is_none() && (clan_id.is_none() || command != 6) {
         return;
     }
+    // Every pane names the player as `player.getName()`, not as the GM typed
+    // it (the lookup ignores case).
+    let target_name = target.map_or(target_name, |t| helpers::player_name_or_empty(world, t));
 
     match command {
         // Player status — the character sheet, plus the dye panel beside it.
@@ -1326,6 +1331,10 @@ pub(crate) fn handle_request_gm_command(world: &mut World, client_id: u32, body:
             else {
                 return;
             };
+            // `ItemInfo(Item)`'s available byte: the item's conditions on
+            // its owner.
+            let unavailable =
+                crate::game_loop::items::conditions::unavailable_items(world, t, inv.items());
             for send_type in [1, 2] {
                 let pkt = crate::network::enter_world::gm_view_item_list(
                     send_type,
@@ -1333,6 +1342,7 @@ pub(crate) fn handle_request_gm_command(world: &mut World, client_id: u32, body:
                     inv,
                     &world.data,
                     limit,
+                    &unavailable,
                 );
                 send_to_client(world, client_id, pkt);
             }
@@ -1355,8 +1365,10 @@ fn send_character_info(world: &mut World, client_id: u32, target: i32) {
         world.data.experience.exp_for_level(level + 1),
     );
     let span = next_level - this_level;
+    // `(float) (exp - this) / (next - this)`: a float division, widened to
+    // the double the packet writes.
     let exp_percent = if span > 0 {
-        (view.p.exp - this_level) as f64 / span as f64
+        f64::from((view.p.exp - this_level) as f32 / span as f32)
     } else {
         0.0
     };
@@ -1404,33 +1416,10 @@ fn send_henna_info(world: &mut World, client_id: u32, target: i32) {
 }
 
 fn send_skill_info(world: &mut World, client_id: u32, target: i32, name: &str) {
-    use crate::model::components::skills::{ClanSkills, SkillBook};
-    let Some(book) = world.objects.get_component::<SkillBook>(&target) else {
+    let Some(rows) = helpers::skill_list_rows(world, target) else {
         return;
     };
-    let clan_ids: std::collections::HashSet<i32> = world
-        .objects
-        .get_component::<ClanSkills>(&target)
-        .map(|c| c.0.keys().copied().collect())
-        .unwrap_or_default();
-    let rows: Vec<(i32, i32, bool, bool)> = book
-        .0
-        .iter()
-        .map(|(&id, &level)| {
-            let passive = world.data.skill_data.get(id, level).is_some_and(|s| {
-                s.operate_type == crate::model::skill::target::OperateType::Passive
-            });
-            (id, level, passive, clan_ids.contains(&id))
-        })
-        .collect();
-    // `clan != null && clan.getReputationScore() < 0` — a clan in reputation
-    // debt has its granted skills greyed out in the GM's view.
-    let clan_disabled = world
-        .objects
-        .get_component::<Player>(&target)
-        .and_then(|p| world.clans.get(&p.clan_id))
-        .is_some_and(|c| c.reputation_score < 0);
-    let pkt = server_packets::gm_view_skill_info(name, &rows, clan_disabled);
+    let pkt = server_packets::gm_view_skill_info(name, &rows);
     send_to_client(world, client_id, pkt);
 }
 
@@ -1442,17 +1431,17 @@ fn send_quest_info(world: &mut World, client_id: u32, target: i32, name: &str) {
     else {
         return;
     };
-    // Java lists `getAllQuests(false)` — the started ones — resolving each
-    // name to its script id.
+    // `getAllActiveQuests`: the started quests whose id is above 1.
     let registry = world.quests.clone();
     let mut rows: Vec<(i32, i32)> = quests
         .0
         .iter()
+        .filter(|(_, state)| state.is_started())
         .filter_map(|(qname, state)| {
             registry
                 .by_name(qname)
                 .map(|s| (s.id(), state.cond()))
-                .filter(|&(id, _)| id > 0)
+                .filter(|&(id, _)| id > 1)
         })
         .collect();
     rows.sort_unstable();
@@ -1467,7 +1456,10 @@ fn send_warehouse(
     clan_id: Option<i32>,
     name: &str,
 ) {
-    let (adena, items) = match target {
+    // A player's warehouse is named after the player and its rows test the
+    // owner's conditions; a clan's is named after the clan leader
+    // (`clan.getLeaderName()`).
+    let (name, adena, items, unavailable) = match target {
         Some(t) => {
             let Some(wh) = world
                 .objects
@@ -1475,22 +1467,35 @@ fn send_warehouse(
             else {
                 return;
             };
-            (wh.0.adena(), wh.0.items().to_vec())
+            let unavailable =
+                crate::game_loop::items::conditions::unavailable_items(world, t, wh.0.items());
+            (
+                name.to_string(),
+                wh.0.adena(),
+                wh.0.items().to_vec(),
+                unavailable,
+            )
         }
         None => {
             let Some(clan) = clan_id.and_then(|id| world.clans.get(&id)) else {
                 return;
             };
-            (clan.warehouse.0.adena(), clan.warehouse.0.items().to_vec())
+            (
+                clan.leader_name().to_string(),
+                clan.warehouse.0.adena(),
+                clan.warehouse.0.items().to_vec(),
+                Vec::new(),
+            )
         }
     };
     for send_type in [1, 2] {
         let pkt = server_packets::gm_view_warehouse_withdraw_list(
             send_type,
-            name,
+            &name,
             adena,
             &items,
             &world.data,
+            &unavailable,
         );
         send_to_client(world, client_id, pkt);
     }

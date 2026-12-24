@@ -448,8 +448,8 @@ pub fn pledge_skill_list_add(skill_id: i32, level: i32) -> Vec<u8> {
 
 /// Port of `serverpackets/GMViewPledgeInfo` — the GM `//pledge info` clan dump.
 /// `viewer_name` is Java's `_player.getName()` (the inspected clan member the GM
-/// targeted). Castle/hideout/fort/rank/ally/war stay zero (their systems are
-/// later milestones); reputation and level are live.
+/// targeted). The castle, hideout, fort, rank and war flag come from
+/// `standing`.
 pub fn gm_view_pledge_info(
     clan: &crate::model::clan::Clan,
     standing: PledgeStanding,
@@ -469,7 +469,7 @@ pub fn gm_view_pledge_info(
     w.write_i32(standing.castle_id);
     w.write_i32(standing.hideout_id);
     w.write_i32(standing.fort_id);
-    w.write_i32(0); // rank (reputation-derived; RankManager unported)
+    w.write_i32(standing.rank); // `getRank()`
     w.write_i32(clan.reputation_score);
     w.write_i32(0);
     w.write_i32(0);
