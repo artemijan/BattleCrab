@@ -1,14 +1,12 @@
 //! Shortcut-panel and macro handlers (G9.6, plan:
 //! `PLAN_MACROS_SHORTCUTS.md`) — ports of `RequestShortCutReg`/`Del`,
 //! `RequestMakeMacro`/`DeleteMacro`, and the `ShortCuts.updateShortCuts`
-//! skill-upgrade hook. Macro execution is client-side; the only server-side
-//! control point is registration, which is where the no-recurring-macros
-//! deviation lives (see `handle_request_make_macro`).
+//! skill-upgrade hook. Macro execution is client-side.
 
 use crate::game_loop::admin::refresh_skill_list;
 use crate::game_loop::helpers::send_to_client as send;
 use crate::model::components::player::{Macros, Shortcuts};
-use crate::model::shortcut::{MacroType, MacroUpdateType, Shortcut, ShortcutType};
+use crate::model::shortcut::{MacroUpdateType, Shortcut, ShortcutType};
 use crate::network::client_packets as cp;
 use crate::network::server_packets::{self, sm_ids, system_message_with};
 use crate::world::World;
@@ -183,14 +181,8 @@ pub(crate) fn remove_item_from_shortcut(
 
 /// Port of `clientpackets/RequestMakeMacro.runImpl` +
 /// `MacroList.registerMacro`: Java's checks in Java's order, each answering
-/// with its message, then the store and the ADD/MODIFY echo.
-///
-/// One deliberate deviation, after Java's checks: macros carrying a
-/// `SHORTCUT`-type command are rejected (SM 810 "Invalid macro"). That
-/// command type ("press panel slot X") is what enables the classic
-/// recurring/looping AFK macro — a macro whose last command presses a slot
-/// holding a macro, possibly its own — and since execution is client-side,
-/// refusing to register it is the only enforcement point. Java accepts them.
+/// with its message, then the store and the ADD/MODIFY echo. Macros with
+/// `SHORTCUT`-type commands are accepted, as in Java.
 pub(crate) fn handle_request_make_macro(world: &mut World, client_id: u32, body: &[u8]) {
     let Some(pkt) = cp::shortcuts::RequestMakeMacro::read(body) else {
         return;
@@ -230,19 +222,6 @@ pub(crate) fn handle_request_make_macro(world: &mut World, client_id: u32, body:
             sm_ids::MACRO_DESCRIPTIONS_MAY_CONTAIN_UP_TO_32_CHARACTERS,
         );
     }
-    // The no-recurring-macros deviation (see the fn doc).
-    if pkt
-        .macro_
-        .commands
-        .iter()
-        .any(|c| c.kind == MacroType::Shortcut)
-    {
-        return reject(
-            world,
-            sm_ids::INVALID_MACRO_REFER_TO_THE_HELP_FILE_FOR_INSTRUCTIONS,
-        );
-    }
-
     let Some(macros) = world.objects.get_component_mut::<Macros>(&object_id) else {
         return;
     };

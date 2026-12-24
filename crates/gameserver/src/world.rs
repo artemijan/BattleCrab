@@ -73,10 +73,10 @@ pub const WORLD_X_MAX: i32 = (crate::geo::TILE_X_MAX - TILE_ZERO_COORD_X + 1) * 
 pub const WORLD_Y_MAX: i32 = (crate::geo::TILE_Y_MAX - TILE_ZERO_COORD_Y + 1) * TILE_SIZE;
 /// Java `World.OFFSET_X/Y` and `REGIONS_X/Y`: Java's region array spans
 /// `0..=REGIONS_X` by `0..=REGIONS_Y` after shifting a cell by the offset.
-const REGION_OFFSET_X: i32 = (WORLD_X_MIN >> REGION_SHIFT).abs();
-const REGION_OFFSET_Y: i32 = (WORLD_Y_MIN >> REGION_SHIFT).abs();
-const REGIONS_X: i32 = (WORLD_X_MAX >> REGION_SHIFT) + REGION_OFFSET_X;
-const REGIONS_Y: i32 = (WORLD_Y_MAX >> REGION_SHIFT) + REGION_OFFSET_Y;
+pub const REGION_OFFSET_X: i32 = (WORLD_X_MIN >> REGION_SHIFT).abs();
+pub const REGION_OFFSET_Y: i32 = (WORLD_Y_MIN >> REGION_SHIFT).abs();
+pub const REGIONS_X: i32 = (WORLD_X_MAX >> REGION_SHIFT) + REGION_OFFSET_X;
+pub const REGIONS_Y: i32 = (WORLD_Y_MAX >> REGION_SHIFT) + REGION_OFFSET_Y;
 
 /// Whether an x/y position has a region in Java's `_worldRegions` array:
 /// `World.getRegion(WorldObject)` indexes `[(x >> 11) + OFFSET_X][(y >> 11) +

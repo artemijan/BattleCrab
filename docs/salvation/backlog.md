@@ -25,7 +25,6 @@ need an audit first. V items come first in each group.
 
 ## Network/packets
 
-- [ ] **M** Follow Java (user decision 2026-12-24): drop the port-only SHORTCUT-macro refusal (SM 810) — round16-skill-progression-windows §3.3
 - [ ] **M** `CharacterCreate` has no `FakePlayerData.getProperName` refusal (bites only with fake players loaded) — round24-backlog-net-a §Left
 - [ ] **M** UserInfo partial masks: `broadcastModifiedStats`' per-stat masks are sent for a buff landing and leaving; the other `recalculateStats(true)` paths (passive refreshes, night stats, options, clan and ability skills, equip) still send the full UserInfo — round27-backlog-world-net §4
 - [ ] **M** Item row T1 of an unworn item is 0, not Item._locData (slot saved by RequestSaveInventoryOrder); check whether the client grid reads it — round11-inventory-packets §3.2, round23-backlog-net-a §32
@@ -37,8 +36,6 @@ need an audit first. V items come first in each group.
 
 ## Quests
 
-- [ ] **M** Follow Java (user decision 2026-12-24): Q493/569 kill credit without the extra 3D AltPartyRange gate — round23-backlog-quests §10
-- [ ] **J** Fix (user decision 2026-12-24): Q454 a soldier struck mid-escort still arrives; Q623 a 940–999 roll pays instead of taking the ingredients for nothing (J, fixed) — round25-backlog-quests §Left, round5-quests-a §623.1
 - [ ] **M** Movie ids 24-30 not checked against the client's movie table — round9-quests §Not reached, round23-backlog-quests §19
 - [ ] **M** Q465: nothing in Java frees a Fairy Citizen (32923), so no Mark of Friendship is given and the quest cannot finish; a stranger's freed citizen gets the no-quest page where Java shows nothing — round22-quests-b7 §Left, round23-backlog-quests §24
 - [ ] **M** Q10876, 10882, 10883: no source for the stew, the storybooks or the two bosses (Java's own TODOs), so they cannot finish — round22-quests-b9 §Left, round23-backlog-quests §31
@@ -46,7 +43,6 @@ need an audit first. V items come first in each group.
 
 ## Admin
 
-- [ ] **M** `admin/debug_draw.rs` and `admin/spawn_file.rs` keep their own copies of the world grid constants now in `world.rs` — round27-backlog-world-net §Left
 - [ ] **M** `//quest_info` lists listener types in a fixed order (no ordered listener registry) — round21-admin-bosses-events-quests §Left, round25-backlog-admin §9, round26-backlog-admin-other §4
 
 ## Data/datapack

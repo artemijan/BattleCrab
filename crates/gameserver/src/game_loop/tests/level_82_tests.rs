@@ -219,13 +219,13 @@ fn q239_wont_you_join_us() {
 }
 
 const Q454: &str = "Q00454_CompletelyLost";
-const SOLDIER: i32 = 32738;
-const ERMIAN: i32 = 32736;
+pub(super) const SOLDIER: i32 = 32738;
+pub(super) const ERMIAN: i32 = 32736;
 
-type Outbox = tokio::sync::mpsc::UnboundedReceiver<bytes::Bytes>;
+pub(super) type Outbox = tokio::sync::mpsc::UnboundedReceiver<bytes::Bytes>;
 
 /// `player`'s memo state, -1 when the quest is not under way.
-fn memo(world: &World, player: i32) -> i32 {
+pub(super) fn memo(world: &World, player: i32) -> i32 {
     world
         .objects
         .get_component::<model::components::social::Quests>(&player)
@@ -235,14 +235,14 @@ fn memo(world: &World, player: i32) -> i32 {
 }
 
 /// `player` presses `button` on `npc`'s page, or opens the quest with "".
-fn press(world: &mut World, player: i32, npc: i32, button: &str) {
+pub(super) fn press(world: &mut World, player: i32, npc: i32, button: &str) {
     let client = game_loop::helpers::client_for_player(world, player).unwrap();
     let script = format!("npc_{npc}_Script {Q454} {button}");
     handle_request_bypass_to_server(world, client, &bypass_body(script.trim_end()));
 }
 
 /// `size` players of 84 beside an Injured Soldier.
-fn by_the_soldier(size: i32) -> (World, i32, Vec<Outbox>) {
+pub(super) fn by_the_soldier(size: i32) -> (World, i32, Vec<Outbox>) {
     let (mut world, rx) = ti_world(84);
     let mut rxs = vec![rx];
     let soldier = beside(&mut world, SOLDIER);
@@ -254,7 +254,7 @@ fn by_the_soldier(size: i32) -> (World, i32, Vec<Outbox>) {
     (world, soldier, rxs)
 }
 
-fn take_up(world: &mut World, player: i32, soldier: i32) {
+pub(super) fn take_up(world: &mut World, player: i32, soldier: i32) {
     press(world, player, soldier, "");
     press(world, player, soldier, "32738-04.htm");
 }

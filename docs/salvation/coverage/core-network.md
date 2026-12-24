@@ -221,7 +221,7 @@ Grouped by package. A subpackage whose files all share one status and reference 
 | `clientpackets/RequestListPartyMatchingWaitingRoom` | 74 | audited | game_loop/party/rooms.rs, network/client_packets/party.rs | parity-audit-2026-12-24-round15-party-window-rooms §2 compared, matching (audited, round 15) |
 | `clientpackets/RequestMagicSkillList` | 55 | audited | game_loop/skills/mod.rs | parity-audit-2026-12-24-round16-skill-progression-windows §1 |
 | `clientpackets/RequestMagicSkillUse` | 102 | audited | game_loop/combat/spawn_protection.rs, game_loop/skills/cast/mod.rs (+3) | parity-audit-2026-12-23-round10-combat-packets §4.1, §4.6 (audited, round 10) |
-| `clientpackets/RequestMakeMacro` | 119 | audited | game_loop/client/shortcuts.rs, network/client_packets/shortcuts.rs (+1) | parity-audit-2026-12-24-round16-skill-progression-windows §3; Left: SHORTCUT-command refusal (deliberate deviation) |
+| `clientpackets/RequestMakeMacro` | 119 | audited | game_loop/client/shortcuts.rs, network/client_packets/shortcuts.rs (+1) | parity-audit-2026-12-24-round16-skill-progression-windows §3; SHORTCUT-command refusal dropped (round28-backlog-misc §1) |
 | `clientpackets/RequestManorList` | 43 | audited | game_loop/client/dispatch.rs | parity-audit-2026-12-23-round4-manor §3 Client packets; parity-checked Fourth audit |
 | `clientpackets/RequestModifyBookMarkSlot` | 52 | audited | game_loop/character/bookmarks.rs | parity-audit-2026-12-23-round13-net-b5 §5; PLAN F44 (teleportBookmarkGo) only |
 | `clientpackets/RequestMoveToLocationInVehicle` | 125 | audited | game_loop/space/boats.rs | parity-audit-2026-12-24-round16-vehicle-minigame-packets §2.2, §2.5 (F), §2.6 (J). Left: NpcTalkBlockingTime (§2.8) |

@@ -264,7 +264,7 @@ folded into one row that names every file. Paths are relative to `model/`.
 | `actor/holders/player/Duel.java` | 1100 | audited, round 17 | game_loop/combat/duel.rs, game_loop/party/membership.rs | parity-audit-2026-12-24-round17-player-holders §1 (countdown, start, condition check, kneel and end, surrender, party leave; J fixed: last-man-standing, stranded arena). Left: arena closed after the teleport home, fixed arena spawns |
 | `actor/holders/player/Macro.java` | 115 | audited, round 17 | model/shortcut.rs | parity-audit-2026-12-24-round17-player-holders §4 |
 | `actor/holders/player/MacroCmd.java` | 86 | audited, round 17 | model/shortcut.rs | parity-audit-2026-12-24-round17-player-holders §4 |
-| `actor/holders/player/MacroList.java` | 232 | audited, round 17 | model/shortcut.rs | parity-audit-2026-12-24-round17-player-holders §4.1 (255-character cut). Left: SHORTCUT-command refusal awaits the user |
+| `actor/holders/player/MacroList.java` | 232 | audited, round 17 | model/shortcut.rs | parity-audit-2026-12-24-round17-player-holders §4.1 (255-character cut); SHORTCUT-command macros accepted as Java (round28-backlog-misc §1) |
 | `actor/holders/player/Mentee.java` | 132 | audited, round 17 | game_loop/social/mentoring.rs | parity-audit-2026-12-24-round17-player-holders §3.3 |
 | `actor/holders/player/MovieHolder.java` | 71 | audited, round 17 | game_loop/admin/effects.rs | parity-audit-2026-12-24-round17-player-holders §6.2 |
 | `actor/holders/player/Radar.java` | 133 | audited, round 17 | game_loop/quests/ctx_player.rs, scheduler.rs | parity-audit-2026-12-24-round17-player-holders §6.1 (marker set never read in this tree) |

@@ -118,11 +118,14 @@ impl QuestScript for Q00623TheFinestFood {
                     } else if random < 340 {
                         ctx.give_adena(25000, true);
                         ctx.reward_items(DRAGON_NECKLACE, 1);
-                    } else if random < 940 {
+                    } else {
+                        // J, fixed: Java's last band is `random < 940`, so a
+                        // 940–999 roll (6%) took the 300 ingredients and paid
+                        // nothing. The three item bands keep their odds; the
+                        // last band, the plain adena + XP prize, takes the rest.
                         ctx.give_adena(73000, true);
                         ctx.add_exp_and_sp(230000, 18200);
                     }
-                    // The 940..1000 slice (6%) grants nothing but still exits.
                     ctx.exit_quest(true, true);
                     Some(event.to_string())
                 } else {
