@@ -7,13 +7,13 @@ use crate::model::components::summons::{Doppelganger, SummonedNpcs};
 use crate::model::skill::effects::SkillEffect;
 use crate::network::server_packets::{opcodes, sm_ids};
 
-const OWNER: i32 = 3001;
+pub(super) const OWNER: i32 = 3001;
 const STRANGER: i32 = 3002;
-const MOB: i32 = NPC_OID + 50;
+pub(super) const MOB: i32 = NPC_OID + 50;
 const CLONE_ATTACK: i32 = 10532;
 const INCARNATION: i32 = 13302;
 
-fn world() -> (
+pub(super) fn world() -> (
     World,
     UnboundedReceiver<bytes::Bytes>,
     UnboundedReceiver<bytes::Bytes>,
@@ -27,7 +27,7 @@ fn world() -> (
     (world, owner, stranger)
 }
 
-fn clone_attack(world: &mut World) -> Vec<i32> {
+pub(super) fn clone_attack(world: &mut World) -> Vec<i32> {
     let skill = dist::skills().get(CLONE_ATTACK, 1).unwrap().clone();
     let summon: Vec<_> = skill
         .effects

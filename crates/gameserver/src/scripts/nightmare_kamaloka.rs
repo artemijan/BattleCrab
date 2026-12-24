@@ -63,7 +63,8 @@ pub(super) fn may_enter(ctx: &mut QuestCtx, template_id: i32) -> bool {
         }
         let now = ctx.world.now_millis();
         if instances::instance_time(ctx.world, member, template_id).is_some_and(|t| now < t) {
-            for &to in &members {
+            // `broadcastToPartyMembers(member, msg)`: the others are told.
+            for &to in members.iter().filter(|&&to| to != member) {
                 let name = SmParam::Text(name.clone());
                 send_sm_to_player(ctx.world, to, sm_ids::C1_MAY_NOT_RE_ENTER_YET, &[name]);
             }

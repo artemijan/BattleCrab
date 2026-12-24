@@ -751,6 +751,8 @@ pub(crate) fn handle_attack_hit(
     // along (`skill_magic = None` — there is no skill).
     let damage = super::do_attack_multipliers(world, attacker, target, damage as f64, false);
     apply_attack_damage(world, attacker, target, damage, false, crit, None, 0);
+    // `ON_CREATURE_ATTACK`: the attacker's Incarnations take up its target.
+    crate::game_loop::npc::doppelganger::on_summoner_offense(world, attacker, target);
 
     // The augment-option procs ride the same event (Java runs both loops in
     // `onHitTarget`): `ATTACK` on a normal hit, `CRITICAL` on a crit.

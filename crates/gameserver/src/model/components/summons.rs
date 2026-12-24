@@ -207,6 +207,9 @@ pub struct Doppelganger {
     /// Java `_attackTarget`; `None` once the attack task has stopped.
     pub target: Option<i32>,
     pub expires_tick: u64,
+    /// The AI's `ATTACK` target, which an Incarnation takes up from its
+    /// summoner's blows (`ai/others/Incarnation`); `None` while following.
+    pub hunting: Option<i32>,
 }
 
 /// A Confusion Decoy (Java `Decoy`, from `SummonNpc` on a `Decoy` template):

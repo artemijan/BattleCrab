@@ -17,7 +17,7 @@ const MATE: i32 = 7_902;
 type Rx = UnboundedReceiver<bytes::Bytes>;
 
 /// Two of `level` whom nothing can hurt, one party, the first its leader.
-fn pair(level: i32) -> (World, Rx, Rx) {
+pub(super) fn pair(level: i32) -> (World, Rx, Rx) {
     let (mut world, rx) = ti_world(level);
     world.cfg.general.instance_finish_time_min = 5;
     let mate = ingame_player(&mut world, 2, MATE, SPOT.0, SPOT.1, SPOT.2);

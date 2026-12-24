@@ -64,7 +64,7 @@ fn flags(world: &World, oid: i32) -> (bool, bool) {
 }
 
 /// The labyrinth's living NPCs with `npc_id`.
-fn in_world(world: &World, id: i32, npc_id: i32) -> Vec<i32> {
+pub(super) fn in_world(world: &World, id: i32, npc_id: i32) -> Vec<i32> {
     let Some(instance) = world.instances.get(id) else {
         return Vec::new();
     };
@@ -88,7 +88,7 @@ fn clear(world: &mut World, id: i32) {
     }
 }
 
-fn monsters(world: &World, id: i32) -> usize {
+pub(super) fn monsters(world: &World, id: i32) -> usize {
     (19220..=19237).map(|n| in_world(world, id, n).len()).sum()
 }
 
@@ -103,7 +103,7 @@ fn place(world: &mut World, oid: i32, (x, y, z): (i32, i32, i32)) {
     }
 }
 
-fn set_hp(world: &mut World, oid: i32, fraction: f64) {
+pub(super) fn set_hp(world: &mut World, oid: i32, fraction: f64) {
     let v = world.objects.get_component_mut::<Vitals>(&oid).unwrap();
     v.cur_hp = f64::from(v.max_hp) * fraction;
 }
@@ -373,7 +373,7 @@ fn the_boss_calls_for_help() {
 }
 
 /// A party of two, at the level 85 party labyrinth.
-fn enter_party() -> (World, UnboundedReceiver<bytes::Bytes>, i32) {
+pub(super) fn enter_party() -> (World, UnboundedReceiver<bytes::Bytes>, i32) {
     let (mut world, rx) = ti_world(87);
     world.cfg.general.instance_finish_time_min = 5;
     let researcher = npc_here(&mut world, RESEARCHER);
