@@ -522,3 +522,21 @@ and the rest re-recorded, with the new findings added.
 | Other B | the ServerBypass flood protector; the scheduler cancels without a heap rebuild for despawn groups and day/night; freight to an offline recipient waits for its preview; `is_alpha_numeric` shared |
 | Quests | about 185 scripts: one-time starts from CREATED (J, fixed: Java restarts on a repeated button), item listeners (`ON_ITEM_CREATE`, `ON_PLAYER_ITEM_ADD`) end of tick; zone scripts that hear NPCs |
 | Merge | one arrival broadcast (Network A's) and Java's two-step walk z kept from the two overlapping ports; `onActionAttacked`'s first-contact hate (+1 for an attacker not yet on the list) added, and the lone-monster `onAssist` that stood in for it removed (Java calls it only when `hasMinions()`); quest timers cancelled when their NPC leaves the world (`stopQuestTimers`) instead of refused at fire time, so a timer started after the NPC is gone still fires as in Java; the unarmed UserInfo attack range is the fists' 40 (`getActiveWeaponItem` never null); tests re-pinned to the think inside the blow |
+
+## Round 25 (2026-12-24)
+
+Audits: `parity-audit-2026-12-24-round25-backlog-*` (seven slices). The
+third backlog round: the open items that need no user decision, split across
+seven agents; the fixed lines pruned, the rest re-recorded with the new
+findings.
+
+| What | Result |
+|---|---|
+| Admin | `//cast` goes through `doCast`, `//castnow` resolves its target as Java; `//setundying`/`//setinvis`/`//ave_abnormal` reach NPCs and summons; `//delete` of a db-saved boss drops its respawn record; `//add_level` on a servitor; `//quest_info` timer rows; `//zone_check` castle and flag points; `//cw_add` to a rider who cannot dismount drops the weapon at their feet (J, fixed); a restart countdown exits with status 2 |
+| Bosses/instances | grand bosses keep `respawn_time`, Kelbim quakes only from his timer; airship helm click and captain info order; the mercenary ticket's repeat `ValidateLocation`; `spawnAnimation` parsed; Nerva doors, 571–573 kill log, Istina's tie, Balok's imprison, the Tauti hunt, the Mithril Mine buff and Maguen's guard as Java; NPC script zones behind Java's 100/300 revalidation distance |
+| Network | the per-player html action registry (bypasses and links only from a page that offered them, range-checked to its NPC); NPC MP spends broadcast status and a door hit sends only the door's packets; refused item click held as an item target; the race visual-id filter on another player's trade, store, mail and commission rows; headed teleports |
+| NPC/AI | a struck monster re-targets its most-hated at once (AI target kept); isInCombat reads the attack stance; a Defender struck by a Defender still reacts; NPC teleports ground z and add 5; the chase resend throttle survives a speed change; Java's no-path fallbacks (grid search, straight move, dangerousFall, water clip); NPC regen phased from the first HP loss; quest timers keyed (quest, name, npc, player), player-less and repeating |
+| Other | Java's per-tick movement fraction (arrival a collision radius early, truncated positions); residence payments armed only after the clans load (a payment due at boot no longer counts as unpaid); character, pet and ticket names through `isAlphaNumeric` and `CnameTemplate` |
+| Quests | Saving Santa's four lost-round lines (J, fixed); stale accept re-presses answer as Java across the shared and if-chain quests, gifts kept one-time (J, fixed); a split trade stack is a new item; Q454's struck soldier |
+| Skills | NPC transforms (ChangeBody, Transformation, the `isNpc` branches, `NpcInfo`'s transformation block); a bare-handed player attacks as Java's fists (`NONE`); auto play follows the party leader; auto use casts servitor and pet skills; the swamp slows summons |
+| Merge | the game thread receives `Server.ini` (it ran on `ServerConfig::default()`: pet names were refused on every server, `MaximumOnlineUsers` read 0); `Attackable.addDamage`'s walker stop; NPC invisibility keeps a GM's target; one item-target component; `//quest_info` on the new timer store; the summon swamp check behind the zone distance filter |

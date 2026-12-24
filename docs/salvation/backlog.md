@@ -19,11 +19,17 @@ need an audit first. V items come first in each group.
 
 ## Skills/effects
 
+- [ ] **M** `npc_attack_type` prefers the NPC's `rhand` weapon type; Java's `Npc.getActiveWeaponItem()` is always null, so an NPC attacks with its template's (or form's) base type — round25-backlog-skills §Left
+- [ ] **M** Transformed NPCs: flying movement (no geodata floor) not modelled, only `NpcInfo` changes; `stopTransformation`'s THINK for a non-player waits for the next think; the player transform path carries no "J, fixed" note for the level-row shadowing — round25-backlog-skills §Left
 - [ ] **M** The same skill from two casters: the buff list is keyed by skill id — round8-templates §Not reached, round23-backlog-skills §15
 - [ ] **M** SkillList lacks Java's 300 ms debounce (sendSkillList coalesces the calls within 300 ms and sends AcquireSkillList with it) — round23-backlog-skills §41
 
 ## NPC/AI
 
+- [ ] **M** `moveToLocation` skips the geodata block for a `FriendlyNpc` and moves off geodata when the mover's region has no active neighbours; the port always clamps and pathfinds — round25-backlog-npc-ai §Left
+- [ ] **M** The player attack chase's direct move is clamped by `getValidLocation` in Java; `chase_pawn` sets the pawn destination unclamped — round25-backlog-npc-ai §Left
+- [ ] **M** `ARRIVED_REVALIDATE` is armed only by the player chase leg; Java arms it for every move longer than 3 s (player clicks, NPC moves) — round25-backlog-other §Left
+- [ ] **M** `Creature.doCast` refuses a moving attackable; not checked whether NPC script casts do the same — round25-backlog-bosses §Left
 - [ ] **M** MinionRespawnTask revives the same minion object; the port spawns a fresh one through the top-up — round13-npc-world §3.3, round23-backlog-npc-ai §28, round25-backlog-npc-ai §8
 - [ ] **M** The player's non-attack chases (cast, follow, pick-up, talk) never pathfind (`chase_pawn` sets `geo_path: None`), so Java's search and its 2 s geodata re-aim timeout never apply; the attack chase is Java's `directMove` and matches — chase re-aim check 2026-12-24, round23-backlog-npc-ai §36, round25-backlog-npc-ai §9
 - [ ] **M** World regions are 2D (Salvation's use 2000-unit z layers) — round14-zones-world §8.2, round23-backlog-npc-ai §40, round24-backlog-npc-ai §19, round25-backlog-npc-ai §10
@@ -31,6 +37,8 @@ need an audit first. V items come first in each group.
 
 ## Network/packets
 
+- [ ] **M** A ground item held as the target (`ItemTargetRef`) is not released when the item leaves the world (Java's `removeVisibleObject` sweep sends `TargetUnselected`) — round25-backlog-net §Left
+- [ ] **M** `TradeStart` rows write the available byte as 1; Java writes `isAvailable()`. The hero diary's `NpcHtmlMessage` carries the NPC's object id where Java's is 0 — round25-backlog-net §Left
 - [ ] **M** `CharacterCreate` has no `FakePlayerData.getProperName` refusal (bites only with fake players loaded) — round24-backlog-net-a §Left
 - [ ] **M** UserInfo always sends the full mask; Java sends only the requested blocks on partial updates — round9-info-packets §UserInfo 6, round23-backlog-net-a §9
 - [ ] **M** AttackRequest on an unselected target selects and attacks in one step; Java's target.onAction only selects. Needs a decision — round10-combat-packets §2.8, round23-backlog-net-a §19
@@ -44,9 +52,11 @@ need an audit first. V items come first in each group.
 
 ## Bosses/instances
 
+- [ ] **M** Maguen `DIST_CHECK_TIMER`: Java's strict `< 100`, the port's `<= 100`; Balok's imprison timer skips a player dead by then, where Java teleports them anyway — round25-backlog-bosses §Left
 
 ## Quests
 
+- [ ] **J** Q454: a soldier struck mid-escort never arrives (script value 1 fails `onMoveFinished`'s value-2 check), so the escort times out, as in Java; keep or fix is a user decision — round25-backlog-quests §Left
 - [ ] **M** `seal_of_shilen_missions.rs` (493, 569) gates the kill credit on a 3D AltPartyRange that Java's `actionForEachPlayer` does not have, with no recorded reason (keep or drop: user decision) — round23-backlog-quests §10, round24-backlog-quests §2
 - [ ] **M** Movie ids 24-30 not checked against the client's movie table — round9-quests §Not reached, round23-backlog-quests §19
 - [ ] **M** Q465: nothing in Java frees a Fairy Citizen (32923), so no Mark of Friendship is given and the quest cannot finish; a stranger's freed citizen gets the no-quest page where Java shows nothing — round22-quests-b7 §Left, round23-backlog-quests §24
@@ -58,6 +68,7 @@ need an audit first. V items come first in each group.
 
 ## Admin
 
+- [ ] **M** `//setundying`, `//setinvis` and `//ave_abnormal` on a door: Java's doors are Creatures; the port's `is_creature` covers players and NPCs only — round25-backlog-admin §Left
 - [ ] **M** `//geomap_reload` (GeoEngine.reloadRegion) not ported; needs the region table behind a lock or atomic swap — round12-geodata §Left, round23-backlog-admin §8
 - [ ] **M** Shutdown: `PrecautionaryRestartManager` and the DB backup not ported (both off in the dist: `PrecautionaryRestartEnabled = False`, `BackupDatabase = False`) — round15-lifecycle-vehicles §Left, round23-backlog-admin §9, round25-backlog-admin §4
 - [ ] **M** `charinfo.htm`'s AI intention: Java's pre-first-move `IDLE` not tracked (the port reads `ACTIVE`) — round18-admin-characters §Left, round23-backlog-admin §14, round24-backlog-admin §5
