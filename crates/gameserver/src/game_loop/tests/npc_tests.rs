@@ -1300,10 +1300,18 @@ fn a_territory_spawn_avoids_its_banned_territory() {
     t.groups[0].banned_territories = vec![square(0, 500)];
     world.data.spawn_data.spawns.push(t);
     let idx = world.data.spawn_data.spawns.len() - 1;
+    *world.rng.borrow_mut() = rand::SeedableRng::seed_from_u64(7);
     for _ in 0..20 {
         let oid = game_loop::npc::spawn_one(&mut world, idx, 0, 0).expect("spawned");
         let pos = world.objects.get_component::<Position>(&oid).unwrap();
-        assert!(pos.x > 500, "spawned inside the banned half at x={}", pos.x);
+        // `Rectangle.contains`: the banned square's far edge (x = 500) is
+        // outside it, so 500 itself is a legal point (the old `> 500` failed
+        // about one run in fifty, on CI once).
+        assert!(
+            pos.x >= 500,
+            "spawned inside the banned half at x={}",
+            pos.x
+        );
     }
 }
 
