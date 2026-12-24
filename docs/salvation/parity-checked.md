@@ -656,3 +656,14 @@ Audit: `parity-audit-2026-12-24-round37-backlog-tail.md`.
 | Teleport | queued actions and a held-back equip survive unless a cast is aborted (`NextAction` replay) |
 | Merge | the attack think keeps `checkTargetLostOrDead` (a dead attack target still goes IDLE); only the cast think became `checkTargetLost` |
 
+## Round 38 (2026-12-25)
+
+Audit: `parity-audit-2026-12-24-round38-backlog-tail.md`.
+
+| What | Result |
+|---|---|
+| Cast split | `use_magic_on` is `Player.useMagic` only; `set_cast_intention` is `setIntention(CAST)`; `do_cast`/`cast_skill` is `doCast` → `castSkill` (`checkUseConditions` in Java's order, silent re-resolution, range); the arrival and the NextAction CAST re-entry run only `doCast` (stance variants recast); mute, `isSkillDisabled` and already-casting moved to their Java place; six refusals lose an extra ActionFailed; the intent carries the cast's level and sub-level; J, fixed: `thinkCast` casts at the cast target even with an empty selection |
+| Ctrl on monsters | `castSkill`'s "no heal/buff on a monster without ctrl" (INVALID_TARGET) now applies to players; round 11's test had read only the target handler |
+| Gone target | a walk in progress runs to its end, then `doCast` fails with ActionFailed and IDLE |
+| Merge | the NextAction tests load the real skill table (15484 is not in the test set) |
+

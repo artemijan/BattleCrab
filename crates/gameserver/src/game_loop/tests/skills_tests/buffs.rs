@@ -324,20 +324,29 @@ fn buff_on_other_player_lands_on_target() {
     assert_eq!(pcs(&world, 3002).p_atk, base_p_atk, "restored after expiry");
 }
 
-/// `Target.java` asks for no Ctrl: a beneficial (`Target`-type) skill casts on
-/// a monster without force (parity round 11; the port used to refuse it with
-/// INVALID_TARGET unless Ctrl was held).
+/// `Target.java` asks for no Ctrl, but `SkillCaster.castSkill` does: "You
+/// should not heal/buff monsters without pressing the ctrl button" —
+/// INVALID_TARGET for a positive-effect skill on a monster unless forced
+/// (round 38; round 11 had read only the target handler).
 #[test]
-fn buff_on_monster_needs_no_ctrl() {
+fn buff_on_monster_needs_ctrl() {
     let (mut world, _db_rx, _link_rx) = combat_test_world();
     let mut a_rx = ingame_caster(&mut world, 1, 3001, 0, 0);
     let npc_oid = NPC_OID + 20;
     spawn_targeted_monster(&mut world, &mut a_rx, npc_oid, 50);
+    drain(&mut a_rx);
 
     handle_request_magic_skill_use(&mut world, 1, &magic_skill_use_body(1068, false));
+    assert!(!world.objects.has_component::<Casting>(&3001));
+    assert_eq!(
+        ids_after_opcode(&drain(&mut a_rx), server_packets::opcodes::SYSTEM_MESSAGE),
+        vec![server_packets::sm_ids::INVALID_TARGET]
+    );
+
+    handle_request_magic_skill_use(&mut world, 1, &magic_skill_use_body(1068, true));
     assert!(
         world.objects.has_component::<Casting>(&3001),
-        "the cast starts on the mob without force"
+        "forced, the cast starts on the mob"
     );
 }
 

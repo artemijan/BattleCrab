@@ -22,6 +22,7 @@ need an audit first. V items come first in each group.
 
 ## NPC/AI
 
+- [ ] **M** Cast tail: toggles bypass `setIntention` → `doCast` (skip MP/HP/mute/weapon/reagent checks, never queued mid-swing); a gone target whose last leg ends short of range casts there (Java re-aims at the old spot); the NextAction CAST sub-level comes from the current enchant, not the cast's; `checkUseConditions`' `isOnEvent` check not ported — round38-backlog-tail §Left
 ## Network/packets
 
 - [ ] **M** `CharacterCreate` has no `FakePlayerData.getProperName` refusal (bites only with fake players loaded) — round24-backlog-net-a §Left

@@ -59,6 +59,8 @@ fn a_next_action_cast_recasts_without_use_magic() {
     let (mut world, _db, _l) = combat_test_world();
     let mut a_rx = ingame_caster(&mut world, 1, 3001, 0, 0);
     let npc_oid = NPC_OID + 3_802;
+    // 15484 (Lightning, `nextAction CAST`) is in the real skill table only.
+    world.data.skill_data = crate::data::dist::skills_owned();
     spawn_targeted_monster(&mut world, &mut a_rx, npc_oid, 300);
     assert!(crate::game_loop::skills::cast::known_skill_level(&world, 3001, 15484).is_none());
 
@@ -81,6 +83,8 @@ fn a_next_action_cast_out_of_range_walks_then_casts() {
     let (mut world, _db, _l) = combat_test_world();
     let mut a_rx = ingame_caster(&mut world, 1, 3001, 0, 0);
     let npc_oid = NPC_OID + 3_803;
+    // 15484 (Lightning, `nextAction CAST`) is in the real skill table only.
+    world.data.skill_data = crate::data::dist::skills_owned();
     spawn_targeted_monster(&mut world, &mut a_rx, npc_oid, 1_200);
 
     crate::game_loop::skills::cast::resume_action_after_cast_for_test(
