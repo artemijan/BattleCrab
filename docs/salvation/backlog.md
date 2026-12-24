@@ -28,7 +28,6 @@ need an audit first. V items come first in each group.
 ## Network/packets
 
 - [ ] **M** `CharacterCreate` has no `FakePlayerData.getProperName` refusal (bites only with fake players loaded) — round24-backlog-net-a §Left
-- [ ] **M** UserInfo partial masks: `broadcastModifiedStats`' per-stat masks are sent for a buff landing and leaving; the other `recalculateStats(true)` paths (passive refreshes, night stats, options, clan and ability skills, equip) still send the full UserInfo — round27-backlog-world-net §4
 - [ ] **M** Item row T1 of an unworn item is 0, not Item._locData (slot saved by RequestSaveInventoryOrder); check whether the client grid reads it — round11-inventory-packets §3.2, round23-backlog-net-a §32
 - [ ] **V** Client check: the summon-type byte now follows Java (servitor 1, pet 2); confirm the pet/servitor windows and party summon rows — round14-summons-pets §1.1, round23-backlog-net-b §17
 - [ ] **V** Client check: type-1 `ExShowScreenMessage` (TvT banners, Sibi coin line) and the SystemMessage byte parameter (type 20, CoC countdown) — round14-npc-dialogs-messages §6, round23-backlog-net-b §18

@@ -106,9 +106,13 @@ pub(crate) fn remove_item_options(world: &mut World, player_oid: i32, item_objec
 pub(crate) fn remove_option_ids(world: &mut World, player_oid: i32, option_ids: &[i32]) {
     // `Options.remove(player)` per id — drop its contribution and rebuild.
     for &option_id in option_ids.iter().filter(|&&id| id != 0) {
+        // `recalculateStats(true)`'s copy of the old maps, from before the
+        // option's buff and pump buffs go.
+        let before = crate::game_loop::character::player_info::stat_snapshot(world, player_oid);
         remove_option_skills(world, player_oid, option_id);
         drop_option_buff(world, player_oid, option_id);
         crate::game_loop::skills::effects::recompute_max_vitals(world, player_oid);
+        close_recalculation(world, player_oid, option_id, before);
     }
 }
 
@@ -145,6 +149,41 @@ fn option_ids_of(world: &World, player_oid: i32, item_object_id: i32) -> Vec<i32
 /// trait option applied twice left one copy of its traits on the player for
 /// good. Here the old copy is unmerged before the new one lands.
 fn apply_option(world: &mut World, player_oid: i32, option_id: i32) {
+    // `recalculateStats(true)`'s copy of the old maps.
+    let before = crate::game_loop::character::player_info::stat_snapshot(world, player_oid);
+    apply_option_effects(world, player_oid, option_id);
+    close_recalculation(world, player_oid, option_id, before);
+}
+
+/// `player.getStat().recalculateStats(true)`, the last step of
+/// `Options.apply` / `Options.remove`: the passive pump when the option
+/// grants passive skills (the port's pump is only the passives'; the option's
+/// own buff is already in or out), then `broadcastModifiedStats` with the
+/// blocks of the stats that moved since `before`.
+fn close_recalculation(
+    world: &mut World,
+    player_oid: i32,
+    option_id: i32,
+    before: Option<crate::game_loop::character::player_info::StatSnapshot>,
+) {
+    let pumps = world
+        .data
+        .options
+        .get(option_id)
+        .is_some_and(|e| !e.passive_skills.is_empty());
+    if pumps {
+        crate::game_loop::stats::passive_skills::refresh_conditioned_passives_since(
+            world, player_oid, before,
+        );
+    } else {
+        crate::game_loop::character::player_info::broadcast_modified_stats(
+            world, player_oid, before,
+        );
+    }
+}
+
+/// [`apply_option`] up to its closing recalculation.
+fn apply_option_effects(world: &mut World, player_oid: i32, option_id: i32) {
     // The skill halves run first and unconditionally: an option can grant an
     // active skill or a trigger while contributing no stats at all (1793
     // `<active_skill>` rows on this dist, and plenty of options carry nothing
@@ -261,10 +300,7 @@ fn apply_option_skills(world: &mut World, player_oid: i32, option_id: i32) {
             reg.0.insert(trigger.skill_id, *trigger);
         }
     }
-    if !passives.is_empty() {
-        // `recalculateStats(true)`: the passives pump.
-        crate::game_loop::stats::passive_skills::refresh_conditioned_passives(world, player_oid);
-    }
+    // The passives pump in the caller's closing `recalculateStats(true)`.
     // Java sends it from inside `addSkill`, ahead of the closing skill list.
     if update_timestamp {
         crate::game_loop::items::item_skills::send_cool_time(world, player_oid);
@@ -297,13 +333,13 @@ fn remove_option_skills(world: &mut World, player_oid: i32, option_id: i32) {
     }
     if !passives.is_empty() {
         // `removeSkill(skill, false, true)`: the pump buff goes with it (the
-        // passive pump only manages buffs whose skill is still known).
+        // passive pump only manages buffs whose skill is still known). The
+        // re-pump is the caller's closing `recalculateStats(true)`.
         with_stat_ctx(world, player_oid, |ctx| {
             for (skill_id, _) in &passives {
                 ctx.remove(*skill_id);
             }
         });
-        crate::game_loop::stats::passive_skills::refresh_conditioned_passives(world, player_oid);
     }
     if let Some(reg) = world
         .objects

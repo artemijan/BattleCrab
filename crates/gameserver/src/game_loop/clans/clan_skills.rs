@@ -149,11 +149,13 @@ fn apply_clan_skill_to_member(
 /// `addSkill`'s `recalculateStats`, after clan grants changed: the passive
 /// pump re-reads every passive, the clan ones included, against its
 /// `<passiveConditions>` (Residence Guard / Dominion 32123/32124 are for the
-/// clan leader alone). Broadcasts `UserInfo` when the applied set moved.
+/// clan leader alone). Ends in `broadcastModifiedStats`: the blocks of the
+/// stats the grants moved, nothing when none moved (`Clan.addNewSkill` and
+/// `addSkillEffects` send no `broadcastUserInfo` of their own).
 fn refresh_clan_passives(world: &mut World, oid: i32) {
-    if crate::game_loop::stats::passive_skills::recompute_conditioned_passives(world, oid) {
-        crate::game_loop::character::player_info::broadcast_user_info(world, oid);
-    }
+    let before = crate::game_loop::character::player_info::stat_snapshot(world, oid);
+    crate::game_loop::stats::passive_skills::recompute_conditioned_passives(world, oid);
+    crate::game_loop::character::player_info::broadcast_modified_stats(world, oid, before);
 }
 
 /// The clan's full skill set as an `(id, level)` list (for `PledgeSkillList`).

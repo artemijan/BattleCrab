@@ -12,7 +12,8 @@
 //! [`crate::model::equip_conditions::conditioned_passive_buffs`], so the first `UserInfo` already
 //! carries them). This runs afterward, on every equip/unequip, to re-evaluate
 //! the conditions as a robe is worn or removed — mirroring [`expertise`].
-//! No-op when the applicable set is unchanged; resends `UserInfo` when it flips.
+//! No-op when the applicable set is unchanged; sends the changed stats'
+//! `UserInfo` blocks when it flips.
 
 use crate::model::components::skills::{ClanSkills, OptionSkills, SkillBook};
 use crate::model::inventory::Inventory;
@@ -21,14 +22,39 @@ use crate::model::skill::effects::StatModifierEffect;
 use crate::world::World;
 
 /// Re-derive the armor-conditioned passive buffs from the player's known
-/// passives versus currently-worn gear and (re)apply them. Resends `UserInfo`
-/// only when the applied set actually changed (a robe swap moving
-/// casting/attack speed). Call after any equip/unequip. Sends a fresh
-/// `UserInfo` only when the applied set actually changed — a no-op otherwise.
+/// passives versus currently-worn gear and (re)apply them: Java's
+/// `recalculateStats(true)`, ending in `broadcastModifiedStats` — a masked
+/// `UserInfo` carrying only the blocks of the stats that moved (a robe swap
+/// moving casting/attack speed sends the multiplier and stats blocks) and the
+/// `CharInfo` to onlookers; nothing when no stat moved. Call after any
+/// equip/unequip.
+///
+/// When the pump changed nothing no stat can have moved, so the diff (and the
+/// servitor refresh it ends in) is skipped: this runs on every equip and, for
+/// a Final Frenzy carrier, on every HP change.
 pub(crate) fn refresh_conditioned_passives(world: &mut World, object_id: i32) {
+    let before = crate::game_loop::character::player_info::stat_snapshot(world, object_id);
     if recompute_conditioned_passives(world, object_id) {
-        crate::game_loop::character::player_info::send_user_info(world, object_id);
+        crate::game_loop::character::player_info::broadcast_modified_stats(
+            world, object_id, before,
+        );
     }
+    // Java's stat update ends with `refreshExpertisePenalty`, which is how a
+    // `CrystalGradeModify` passive coming or going moves the penalty. A no-op
+    // when nothing changed.
+    crate::game_loop::skills::expertise::refresh_expertise_penalty(world, object_id);
+}
+
+/// [`refresh_conditioned_passives`] for a caller that already moved the stats
+/// itself (an option or dye taking its pump buff away) before the re-pump:
+/// `before` is its snapshot from ahead of that, so the diff covers both.
+pub(crate) fn refresh_conditioned_passives_since(
+    world: &mut World,
+    object_id: i32,
+    before: Option<crate::game_loop::character::player_info::StatSnapshot>,
+) {
+    recompute_conditioned_passives(world, object_id);
+    crate::game_loop::character::player_info::broadcast_modified_stats(world, object_id, before);
     // Java's stat update ends with `refreshExpertisePenalty`, which is how a
     // `CrystalGradeModify` passive coming or going moves the penalty. A no-op
     // when nothing changed.
