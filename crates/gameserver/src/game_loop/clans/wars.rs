@@ -105,8 +105,11 @@ fn broadcast_war_status(world: &mut World, clan_a: i32, clan_b: i32) {
     }
 }
 
-/// The war tab rows for one clan's `PledgeReceiveWarList`.
-fn war_list_rows(world: &World, clan_id: i32) -> Vec<(String, i32, i32, i32, i32)> {
+/// The war tab rows for one clan's `PledgeReceiveWarList`. Java counts every
+/// war but skips the rows whose opposing clan is gone, so its count could
+/// exceed its rows; the port counts the rows it writes (J, fixed).
+fn war_list_rows(world: &World, clan_id: i32) -> Vec<(String, i32, i32, i32, i32, i32)> {
+    let now = now_millis();
     world
         .clan_wars
         .iter()
@@ -116,8 +119,9 @@ fn war_list_rows(world: &World, clan_id: i32) -> Vec<(String, i32, i32, i32, i32
             Some((
                 other.name.clone(),
                 w.state_for(clan_id) as i32,
-                w.remaining_time(),
+                w.remaining_time(now),
                 w.kill_difference(clan_id),
+                w.war_progress(clan_id),
                 w.kill_to_start(),
             ))
         })

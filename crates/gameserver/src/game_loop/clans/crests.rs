@@ -7,7 +7,6 @@ use crate::game_loop::helpers::send_to_client;
 use crate::model::Player;
 use crate::model::clan;
 use crate::network::server_packets;
-use crate::network::server_packets::SmParam;
 use crate::network::server_packets::sm_ids;
 use crate::world::World;
 use commons::network::PacketReader;
@@ -36,7 +35,7 @@ fn create_crest(world: &mut World, data: &[u8], kind: i32) -> i32 {
 /// `CrestTable.removeCrest`: drop the bitmap, but never delete (or let a
 /// caller reuse) the most recently allocated id — Java's guard against a
 /// stale client cache showing the wrong image for a brand-new crest.
-fn remove_crest(world: &mut World, crest_id: i32) {
+pub(super) fn remove_crest(world: &mut World, crest_id: i32) {
     world.crests.remove(&crest_id);
     if crest_id == world.next_crest_id - 1 {
         return;
@@ -67,11 +66,14 @@ fn refresh_clan_crest_on_members(world: &mut World, clan_id: i32) {
     }
 }
 
+/// The crest bitmap after its length. A negative length is `None`: Java's
+/// `readBytes(new byte[length])` throws in `readImpl`, so the packet is
+/// dropped (the port used to read it as an empty crest, i.e. a delete).
 fn read_crest_data(r: &mut PacketReader, length: i32) -> Option<Vec<u8>> {
-    if length > 0 {
-        r.read_bytes(length as usize).map(|d| d.to_vec())
-    } else {
-        Some(Vec::new())
+    match length {
+        ..0 => None,
+        0 => Some(Vec::new()),
+        _ => r.read_bytes(length as usize).map(|d| d.to_vec()),
     }
 }
 
@@ -111,8 +113,16 @@ pub(crate) fn handle_request_set_pledge_crest(world: &mut World, client_id: u32,
     };
     let mut r = PacketReader::new(body);
     let Some(length) = r.read_i32() else { return };
+    // Java's `readImpl` skips the bytes of an oversized crest, then `runImpl`
+    // refuses it before looking at the clan.
     if length > 256 {
-        return; // Java's own readImpl bails before the length even reaches runImpl
+        send_sm_with(
+            world,
+            player,
+            sm_ids::THE_SIZE_OF_THE_IMAGE_FILE_IS_INAPPROPRIATE_PLEASE_ADJUST_TO_16X12_PIXELS,
+            &[],
+        );
+        return;
     }
     let Some(data) = read_crest_data(&mut r, length) else {
         return;
@@ -152,7 +162,12 @@ pub(crate) fn handle_request_set_pledge_crest(world: &mut World, client_id: u32,
         );
         return;
     }
+    let old = clan.crest_id;
     let crest_id = create_crest(world, &data, clan::CREST_TYPE_PLEDGE);
+    // `changeClanCrest` drops the crest it replaces.
+    if old != 0 {
+        remove_crest(world, old);
+    }
     if let Some(c) = world.clans.get_mut(&clan_id) {
         c.crest_id = crest_id;
     }
@@ -170,14 +185,25 @@ pub(crate) fn handle_request_set_pledge_crest(world: &mut World, client_id: u32,
 
 /// `RequestPledgeCrest` (0x67): answer with the small crest's bitmap.
 pub(crate) fn handle_request_pledge_crest(world: &World, client_id: u32, body: &[u8]) {
+    answer_crest_query(world, client_id, body, server_packets::pledge_crest);
+}
+
+/// The crest queries' shared body: read the crest id, answer with its bitmap
+/// (or none) through `build` — to an in-game player only, as Java's
+/// `getPlayer()` guard.
+fn answer_crest_query(
+    world: &World,
+    client_id: u32,
+    body: &[u8],
+    build: fn(i32, i32, Option<&[u8]>) -> Vec<u8>,
+) {
+    if world.player_oid(client_id).is_none() {
+        return;
+    }
     let mut r = PacketReader::new(body);
     let Some(crest_id) = r.read_i32() else { return };
     let data = world.crests.get(&crest_id).map(|c| c.data.as_slice());
-    send_to_client(
-        world,
-        client_id,
-        server_packets::pledge_crest(world.server_id(), crest_id, data),
-    );
+    send_to_client(world, client_id, build(world.server_id(), crest_id, data));
 }
 
 /// `RequestExSetPledgeCrestLarge` (ex 0x11): the large (≤2176-byte) crest,
@@ -217,6 +243,7 @@ pub(crate) fn handle_request_ex_set_pledge_crest_large(
     let Some(clan) = world.clans.get(&clan_id) else {
         return;
     };
+    let old = clan.crest_large_id;
     if data.is_empty() {
         if clan.crest_large_id != 0 {
             let old = clan.crest_large_id;
@@ -249,6 +276,10 @@ pub(crate) fn handle_request_ex_set_pledge_crest_large(
         return;
     }
     let crest_id = create_crest(world, &data, clan::CREST_TYPE_PLEDGE_LARGE);
+    // `changeLargeCrest` drops the crest it replaces.
+    if old != 0 {
+        remove_crest(world, old);
+    }
     if let Some(c) = world.clans.get_mut(&clan_id) {
         c.crest_large_id = crest_id;
     }
@@ -271,6 +302,9 @@ pub(crate) fn handle_request_ex_set_pledge_crest_large(
 /// bitmap, chunked into ≤14336-byte `ExPledgeEmblem` packets (always a single
 /// chunk on this dist's 2176-byte cap, but the loop stays general).
 pub(crate) fn handle_request_ex_pledge_crest_large(world: &World, client_id: u32, ex_body: &[u8]) {
+    if world.player_oid(client_id).is_none() {
+        return;
+    }
     let mut r = PacketReader::new(ex_body);
     let Some(crest_id) = r.read_i32() else { return };
     let Some(clan_id) = r.read_i32() else { return };
@@ -306,11 +340,16 @@ pub(crate) fn handle_request_set_ally_crest(world: &mut World, client_id: u32, b
     };
     let mut r = PacketReader::new(body);
     let Some(length) = r.read_i32() else { return };
-    if length > 192 {
-        return;
-    }
-    let Some(data) = read_crest_data(&mut r, length) else {
-        return;
+    // Java's `readImpl` skips the bytes of an oversized crest and `runImpl`
+    // answers it below; a negative length throws in `readImpl` (dropped), so
+    // Java's "File transfer error." line for it is never reached.
+    let data = if length > 192 {
+        Vec::new()
+    } else {
+        let Some(data) = read_crest_data(&mut r, length) else {
+            return;
+        };
+        data
     };
 
     let Some(p) = world.objects.get_component::<Player>(&player) else {
@@ -319,15 +358,6 @@ pub(crate) fn handle_request_set_ally_crest(world: &mut World, client_id: u32, b
     let ally_id = p.ally_id;
     let clan_id = p.clan_id;
     let is_leader = p.clan_leader;
-    if length < 0 {
-        send_sm_with(
-            world,
-            player,
-            sm_ids::S1_2,
-            &[SmParam::Text("File transfer error.".to_string())],
-        );
-        return;
-    }
     if length > 192 {
         send_sm_with(
             world,
@@ -358,7 +388,16 @@ pub(crate) fn handle_request_set_ally_crest(world: &mut World, client_id: u32, b
         }
         return;
     }
+    let old = world
+        .clans
+        .get(&clan_id)
+        .map(|c| c.ally_crest_id)
+        .unwrap_or(0);
     let crest_id = create_crest(world, &data, clan::CREST_TYPE_ALLY);
+    // `changeAllyCrest(id, false)` drops the crest it replaces.
+    if old != 0 {
+        remove_crest(world, old);
+    }
     set_alliance_crest(world, ally_id, crest_id);
     send_sm_with(
         world,
@@ -393,14 +432,7 @@ fn set_alliance_crest(world: &mut World, ally_id: i32, crest_id: i32) {
 
 /// `RequestAllyCrest` (0x92): answer with the alliance crest's bitmap.
 pub(crate) fn handle_request_ally_crest(world: &World, client_id: u32, body: &[u8]) {
-    let mut r = PacketReader::new(body);
-    let Some(crest_id) = r.read_i32() else { return };
-    let data = world.crests.get(&crest_id).map(|c| c.data.as_slice());
-    send_to_client(
-        world,
-        client_id,
-        server_packets::ally_crest(world.server_id(), crest_id, data),
-    );
+    answer_crest_query(world, client_id, body, server_packets::ally_crest);
 }
 
 // --- G18 slice 8: recruitment registry (ClanEntryManager) ------------------

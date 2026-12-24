@@ -333,7 +333,7 @@ pub(crate) fn create_clan(world: &mut World, leader_oid: i32, name: &str) -> Opt
             world.server_id(),
             &clan,
             pledge_standing(world, clan_id),
-            &world.objects,
+            &world.clients,
         ),
     );
     if let Some(m) = clan.member(leader_oid) {
@@ -611,7 +611,7 @@ pub(crate) fn on_enter_world(world: &mut World, client_id: u32, object_id: i32) 
         world.server_id(),
         clan,
         pledge_standing(world, clan_id),
-        &world.objects,
+        &world.clients,
     ) {
         send_to_client(world, client_id, pkt);
     }
@@ -953,12 +953,36 @@ pub(crate) fn broadcast_pledge_info(world: &World, clan_id: i32) {
     broadcast_to_clan(world, clan_id, &packet);
 }
 
-/// The residence and war fields every pledge window carries.
+/// The residence, rank and war fields every pledge window carries.
 pub(crate) fn pledge_standing(world: &World, clan_id: i32) -> server_packets::PledgeStanding {
     server_packets::PledgeStanding {
         castle_id: world.clans.get(&clan_id).map_or(0, |c| c.castle_id),
         hideout_id: hideout_of(world, clan_id),
         fort_id: crate::game_loop::fort::fort_of(world, clan_id),
+        rank: clan_rank(world, clan_id),
         at_war: wars::clan_is_at_war(world, clan_id),
     }
+}
+
+/// Java `ClanTable.getClanRank`: 0 below clan level 3; otherwise 1 plus every
+/// other clan of a higher level, or of the same level with at least this
+/// clan's reputation. Java caches the answer (`updateClanRanks` every 20
+/// minutes and on a level change); the port reads it live when a pledge
+/// window is built, which is the value the cache converges to.
+pub(crate) fn clan_rank(world: &World, clan_id: i32) -> i32 {
+    let Some(clan) = world.clans.get(&clan_id) else {
+        return 0;
+    };
+    if clan.level < 3 {
+        return 0;
+    }
+    1 + world
+        .clans
+        .values()
+        .filter(|c| {
+            c.id != clan.id
+                && (clan.level < c.level
+                    || (clan.level == c.level && clan.reputation_score <= c.reputation_score))
+        })
+        .count() as i32
 }

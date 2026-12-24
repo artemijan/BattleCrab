@@ -165,7 +165,7 @@ pub(crate) fn broadcast_clan_status(world: &World, clan_id: i32) {
         world.server_id(),
         clan,
         super::pledge_standing(world, clan_id),
-        &world.objects,
+        &world.clients,
     );
     for oid in online_members(world, clan_id) {
         send_to_member(world, oid, delete_all.clone());
@@ -179,6 +179,10 @@ pub(crate) fn broadcast_clan_status(world: &World, clan_id: i32) {
 /// answered with `ManagePledgePower`; `action == 2` from the leader stores the
 /// edited mask (`Clan.setRankPrivs`) — rank 9 (academy) clamped to the
 /// bestowable subset — and refreshes online members holding that rank.
+///
+/// Java stores any rank number the client names, and one outside the nine
+/// `initializePrivs` ranks becomes a tenth row of the grade list; the port
+/// stores ranks 1–9 only (J, fixed).
 pub(crate) fn handle_request_pledge_power(world: &mut World, client_id: u32, body: &[u8]) {
     let Some(player) = world.player_oid(client_id) else {
         return;
@@ -195,7 +199,7 @@ pub(crate) fn handle_request_pledge_power(world: &mut World, client_id: u32, bod
     let Some((clan_id, _, is_leader)) = clan_membership(world, player) else {
         return;
     };
-    if action == 2 && is_leader {
+    if action == 2 && is_leader && (1..=9).contains(&rank) {
         let privs = if rank == 9 {
             privs & RANK9_PRIVS_MASK
         } else {
@@ -325,7 +329,7 @@ pub(crate) fn handle_request_pledge_member_list(world: &mut World, client_id: u3
         world.server_id(),
         clan,
         super::pledge_standing(world, clan_id),
-        &world.objects,
+        &world.clients,
     ) {
         send_to_client(world, client_id, pkt);
     }
@@ -361,10 +365,12 @@ pub(crate) fn handle_request_pledge_member_info(world: &World, client_id: u32, e
 }
 
 /// `RequestPledgeSetMemberPowerGrade` (ex 0x15): a CL_MANAGE_RANKS holder
-/// re-ranks a member (never the leader). The new rank's privileges apply to
-/// the online member immediately through the rank table refresh at
-/// `broadcastClanStatus`-time in Java only on relog — we mirror Java: the
-/// grade changes now, the mask follows at login/rank-edit.
+/// re-ranks a member (never the leader).
+///
+/// Java's `Player.setPowerGrade` changes only the number: an online member
+/// keeps the old rank's privileges until they relog (login reads
+/// `getRankPrivs(powerGrade)`). The port gives them the new rank's mask now,
+/// with a UserInfo, as `Clan.setRankPrivs` does for a rank edit (J, fixed).
 pub(crate) fn handle_request_pledge_set_member_power_grade(
     world: &mut World,
     client_id: u32,
@@ -409,8 +415,19 @@ pub(crate) fn handle_request_pledge_set_member_power_grade(
     {
         m.power_grade = grade;
     }
-    if let Some(p) = world.objects.get_component_mut::<Player>(&member.char_id) {
+    let rank_privs = world
+        .clans
+        .get(&clan_id)
+        .map_or(0, |c| c.rank_privs_of(grade));
+    let was_online = if let Some(p) = world.objects.get_component_mut::<Player>(&member.char_id) {
         p.power_grade = grade;
+        p.clan_privs = rank_privs;
+        true
+    } else {
+        false
+    };
+    if was_online {
+        crate::game_loop::character::player_info::broadcast_user_info(world, member.char_id);
     }
     let _ = world.db.send(DbCommand::UpdateCharPowerGrade {
         char_id: member.char_id,

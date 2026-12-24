@@ -436,7 +436,7 @@ pub(crate) fn add_clan_member(world: &mut World, clan_id: i32, player_oid: i32, 
         world.server_id(),
         world.clans.get(&clan_id).expect("inserted above"),
         super::pledge_standing(world, clan_id),
-        &world.objects,
+        &world.clients,
     ) {
         send_to_member(world, player_oid, pkt);
     }

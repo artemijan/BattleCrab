@@ -240,6 +240,19 @@ pub(crate) fn handle_dissolve_ally(world: &mut World, client_id: u32, player_oid
         crate::network::enter_world::system_message(sm_ids::THE_ALLIANCE_HAS_BEEN_DISSOLVED);
     broadcast_to_ally(world, ally_id, &dissolved);
 
+    // `changeAllyCrest(0, false)`: the crest goes from the table and from
+    // every clan of the alliance. Java runs it after `setAllyId(0)`, so its
+    // `WHERE ally_id = ?` and `getClanAllies` see ally 0 and the former
+    // members keep the dead crest id in memory; the port clears it on all of
+    // them (J, fixed).
+    let old_crest = clan.ally_crest_id;
+    if old_crest != 0 {
+        super::crests::remove_crest(world, old_crest);
+    }
+    let _ = world.db.send(DbCommand::UpdateAllyCrestForAlliance {
+        ally_id,
+        ally_crest_id: 0,
+    });
     for cid in ally_clan_ids(world, ally_id) {
         if cid == clan_id {
             continue;
@@ -247,6 +260,7 @@ pub(crate) fn handle_dissolve_ally(world: &mut World, client_id: u32, player_oid
         if let Some(c) = world.clans.get_mut(&cid) {
             c.ally_id = 0;
             c.ally_name.clear();
+            c.ally_crest_id = 0;
             c.ally_penalty_expiry_time = 0;
             c.ally_penalty_type = 0;
         }
@@ -270,14 +284,12 @@ pub(crate) fn handle_dissolve_ally(world: &mut World, client_id: u32, player_oid
 /// *expelling* and the *expelled* clan with one timestamp; re-reading the clock
 /// would drift them apart.
 ///
-/// Java's `changeAllyCrest` second argument differs across the callers
-/// (`false` on dissolve, `true` on leave/expel) — it selects whether the crest
-/// is only dropped from the DB or also re-broadcast, and this port does the
-/// same thing either way.
+/// The crest half is `changeAllyCrest(0, true)` (leave/expel: this clan's
+/// row only, the shared crest stays in the table); the dissolve path drops
+/// the crest itself before calling this.
 ///
-/// Not used by the loop in `dissolve_alliance` that frees the *other* member
-/// clans: those carry no penalty and keep their cached ally crest, which is a
-/// difference preserved from the ported code rather than chosen.
+/// Not used by the loop in `handle_dissolve_ally` that frees the *other*
+/// member clans: those carry no penalty.
 fn leave_alliance(world: &mut World, clan_id: i32, at: i64, penalty_type: i32) {
     let penalty_ms = ally_penalty_ms(world, penalty_type);
     if let Some(c) = world.clans.get_mut(&clan_id) {
@@ -288,6 +300,10 @@ fn leave_alliance(world: &mut World, clan_id: i32, at: i64, penalty_type: i32) {
         c.ally_penalty_type = penalty_type;
     }
     store_clan_ally(world, clan_id);
+    let _ = world.db.send(DbCommand::UpdateClanAllyCrestSelf {
+        clan_id,
+        ally_crest_id: 0,
+    });
     refresh_ally_on_members(world, clan_id);
 }
 
@@ -487,14 +503,23 @@ pub(crate) fn handle_request_join_ally(world: &mut World, client_id: u32, body: 
         target_oid,
         sm_ids::S1_LEADER_S2_HAS_REQUESTED_AN_ALLIANCE,
         &[
-            SmParam::Text(ally_name),
+            SmParam::Text(ally_name.clone()),
             SmParam::Text(helpers::player_name_or_empty(world, player)),
         ],
     );
+    let ally_name = world
+        .clans
+        .get(&clan_id)
+        .map(|c| c.ally_name.clone())
+        .unwrap_or_default();
     helpers::send_to_player(
         world,
         target_oid,
-        server_packets::ask_join_ally(player, &helpers::player_name_or_empty(world, player)),
+        server_packets::ask_join_ally(
+            player,
+            &helpers::player_name_or_empty(world, player),
+            &ally_name,
+        ),
     );
 }
 
@@ -566,12 +591,18 @@ pub(crate) fn handle_request_answer_join_ally(world: &mut World, client_id: u32,
         c.ally_crest_id = leader_crest; // `changeAllyCrest(leaderCrest, true)`
     }
     store_clan_ally(world, target_clan_id);
+    let _ = world.db.send(DbCommand::UpdateClanAllyCrestSelf {
+        clan_id: target_clan_id,
+        ally_crest_id: leader_crest,
+    });
     refresh_ally_on_members(world, target_clan_id);
-    // Java sends the (wrong) friend-added message to the requestor — kept.
+    // Java sends "That person has been successfully added to your Friend
+    // List" here ("TODO: Need correct message id"); the alliance's own line
+    // is SM 510 (J, fixed).
     send_sm_with(
         world,
         requestor,
-        sm_ids::THAT_PERSON_HAS_BEEN_SUCCESSFULLY_ADDED_TO_YOUR_FRIEND_LIST,
+        sm_ids::YOU_HAVE_INVITED_SOMEONE_TO_YOUR_ALLIANCE,
         &[],
     );
     send_sm_with(world, player, sm_ids::YOU_HAVE_ACCEPTED_THE_ALLIANCE, &[]);
@@ -722,7 +753,12 @@ pub(crate) fn handle_request_ally_info(world: &World, client_id: u32) {
     };
     let ally_id = world.clans.get(&p.clan_id).map(|c| c.ally_id).unwrap_or(0);
     if ally_id == 0 {
-        send_sm_with(world, player, sm_ids::YOU_ARE_NOT_IN_AN_ALLIANCE, &[]);
+        send_sm_with(
+            world,
+            player,
+            sm_ids::YOU_ARE_NOT_CURRENTLY_ALLIED_WITH_ANY_CLANS,
+            &[],
+        );
         return;
     }
     let clans = ally_clan_ids(world, ally_id);
@@ -793,8 +829,19 @@ pub(crate) fn handle_request_ally_info(world: &World, client_id: u32) {
         sm_ids::AFFILIATED_CLANS_TOTAL_S1_CLAN_S,
         &[SmParam::Int(rows.len() as i32)],
     );
-    for (name, level, leader, c_total, c_online) in &rows {
-        send_sm(world, client_id, sm_ids::CLAN_INFORMATION);
+    // Java sends "Clan Information" once, then a `EMPTY_4` rule between
+    // clans (its loop sends the message built at the end of the previous
+    // pass), and closes with `EMPTY_5`.
+    for (i, (name, level, leader, c_total, c_online)) in rows.iter().enumerate() {
+        send_sm(
+            world,
+            client_id,
+            if i == 0 {
+                sm_ids::CLAN_INFORMATION
+            } else {
+                sm_ids::EMPTY_4
+            },
+        );
         helpers::send_sm_to_client(
             world,
             client_id,
@@ -819,8 +866,8 @@ pub(crate) fn handle_request_ally_info(world: &World, client_id: u32) {
             sm_ids::CONNECTION_S1_TOTAL_S2,
             &[SmParam::Int(*c_online), SmParam::Int(*c_total)],
         );
-        send_sm(world, client_id, sm_ids::EMPTY_4);
     }
+    send_sm(world, client_id, sm_ids::EMPTY_5);
 }
 
 // --- G18 slice 6: sub-pledges & academy ------------------------------------

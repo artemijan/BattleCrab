@@ -594,9 +594,23 @@ impl ClanWar {
         }
     }
 
-    /// Java `getRemainingTime` — the (whole-seconds) stamp the war list shows.
-    pub fn remaining_time(&self) -> i32 {
-        ((self.start_time + WAR_TIMEOUT_MS) / 1000) as i32
+    /// Java `getRemainingTime` — the seconds left of the 7-day answer window,
+    /// as the war list shows them (negative once it has run out).
+    pub fn remaining_time(&self, now_ms: i64) -> i32 {
+        ((self.start_time + WAR_TIMEOUT_MS - now_ms) / 1000) as i32
+    }
+
+    /// Java `calculateWarProgress(clan).ordinal()` — this side's score banded
+    /// into `VERY_LOW` (≤ −50), `LOW` (≤ −20), `NORMAL` (≤ 19), `HIGH` (≤ 49)
+    /// and `VERY_HIGH`, 0–4.
+    pub fn war_progress(&self, clan_id: i32) -> i32 {
+        match self.kill_difference(clan_id) {
+            ..=-50 => 0,
+            -49..=-20 => 1,
+            -19..=19 => 2,
+            20..=49 => 3,
+            _ => 4,
+        }
     }
 }
 
