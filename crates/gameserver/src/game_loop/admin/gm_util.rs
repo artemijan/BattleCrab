@@ -820,8 +820,16 @@ pub(super) fn admin_reload(world: &mut World, client_id: u32, object_id: i32, ar
             "Skills."
         }
         "item" => {
-            world.data.item_data =
+            let mut items =
                 data::ItemData::load_from_with(&root, world.cfg.general.custom_items_load);
+            // `ItemData.reload` leaves `EnchantItemOptionsData` (its own
+            // singleton, keyed by item id) as it was: carry each table over.
+            for old in world.data.item_data.all() {
+                if !old.enchant_options.is_empty() {
+                    items.set_enchant_options(old.item_id, old.enchant_options.clone());
+                }
+            }
+            world.data.item_data = items;
             world
                 .data
                 .item_data

@@ -333,7 +333,9 @@ pub(super) fn admin_instancezone_clear(
     // Java's order: the player token, then `parseInt` of the id (a missing
     // token's `NoSuchElementException` has no message, a bad one is
     // `NumberFormatException`'s `For input string: "x"`), then the offline
-    // player's null dereference.
+    // player's null dereference. J, fixed: that last one prints the NPE's
+    // message, whose wording hangs on the JVM's helpful-NPE setting; the
+    // port says what it means, in `//instancezone`'s words.
     let (Some(name), Some(id_token)) = (args.first(), args.get(1)) else {
         fail(world, "null".to_string());
         return;
@@ -343,7 +345,7 @@ pub(super) fn admin_instancezone_clear(
         return;
     };
     let Some(target) = super::find_online_player(world, name) else {
-        fail(world, "null".to_string());
+        fail(world, format!("The player {name} is not online"));
         return;
     };
     // `InstanceManager.getInstanceName` (`InstanceNames.xml`), Java's

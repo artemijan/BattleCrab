@@ -301,6 +301,24 @@ pub(crate) fn set_active_class(world: &mut World, player_oid: i32, class_index: 
     //    (the class's auto-granted tree on top). The port mirrors that: bank
     //    the outgoing book, restore the incoming one if the slot has been
     //    played before, and let `set_level` below add the auto-granted tree.
+    // `//setskill`'s grants were never stored (`addSkill(skill)`), so Java's
+    // `removeSkill` sweep drops them and `restoreSkills` does not bring them
+    // back on any class: put the outgoing book back to what it held before
+    // the grants (the level a save would write) and forget the session.
+    if let Some(session) = world
+        .objects
+        .remove_component::<crate::model::components::skills::AdminSessionSkills>(&player_oid)
+        && let Some(book) = world.objects.get_component_mut::<SkillBook>(&player_oid)
+    {
+        for (id, &(set, before)) in &session.0 {
+            if book.0.get(id) == Some(&set) {
+                match before {
+                    Some(level) => book.0.insert(*id, level),
+                    None => book.0.remove(id),
+                };
+            }
+        }
+    }
     let outgoing_enchants = world
         .objects
         .get_component::<crate::model::components::skills::SkillEnchants>(&player_oid)

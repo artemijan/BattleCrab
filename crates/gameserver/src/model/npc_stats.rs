@@ -100,6 +100,9 @@ pub(crate) struct NpcStatMods {
     /// because its stats run over a template rewritten with the pet row
     /// (Java's base is the row, the floor the NPC template; round 23).
     pub def_floor_base: Option<(f64, f64)>,
+    /// `//gmspeed`'s multiplier ([`crate::model::components::stats::GmSpeedFixed`]):
+    /// the speed stats fixed at template base × it.
+    pub gm_speed: Option<f64>,
 }
 
 impl Default for NpcStatMods {
@@ -113,6 +116,7 @@ impl Default for NpcStatMods {
             raid_m_def: 1.0,
             playable: false,
             def_floor_base: None,
+            gm_speed: None,
         }
     }
 }
@@ -177,7 +181,11 @@ pub(crate) fn npc_finalized_stats(
     // a champion hits harder but is no tougher.
     base.p_def *= mods_in.raid_p_def;
     base.m_def *= mods_in.raid_m_def;
-    let mods = npc_modifiers(data, t, buffs);
+    let mut mods = npc_modifiers(data, t, buffs);
+    if let Some(mult) = mods_in.gm_speed {
+        mods.fixed.insert(Stat::RunSpeed, t.base_run_spd * mult);
+        mods.fixed.insert(Stat::WalkSpeed, t.base_walk_spd * mult);
+    }
     // `creature.isPlayable() ? Max… : Double.MAX_VALUE`.
     let cap = |max: f64| if mods_in.playable { max } else { f64::MAX };
     let (floor_p_def, floor_m_def) = mods_in

@@ -207,8 +207,11 @@ pub(super) fn admin_cw_info_menu(world: &mut World, client_id: u32) {
 
 /// `//cw_reload` — re-read `CursedWeapons.xml` config (Java `cwm.load()`),
 /// refreshing the config fields on the live weapons and preserving runtime
-/// state. (Java also re-restores state from the DB; that async reload is
-/// deferred — the boot restore already loaded it.)
+/// state. Java builds fresh weapons and re-reads the `cursed_weapons` rows,
+/// which `save_data` writes on activation and each kill, as Java does, so
+/// the state comes out the same — except a weapon lying on the ground, which
+/// has no row: Java's fresh object forgets it (the item stays, unowned and
+/// with its old remove task still running). J, fixed: the port keeps it.
 pub(super) fn admin_cw_reload(world: &mut World) {
     let fresh = crate::data::CursedWeaponData::load_from(&world.data.root);
     for cfg in fresh.weapons {

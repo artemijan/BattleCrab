@@ -112,6 +112,13 @@ pub struct PlayerVitals {
 /// template never changes, so this is the same value the old code re-read
 /// per use). f64 keeps NPC fractional speeds exact; player values are the
 /// same rounded numbers as before, just stored as f64.
+/// `//gmspeed N` on a non-player creature: Java's `addFixedValue` on the
+/// four speed stats at template base × N. An NPC's stat modifiers are rebuilt
+/// from template and buffs on every recompute, so the multiplier is kept here
+/// and the recompute turns it back into fixed values.
+#[derive(Component, Debug, Clone, Copy)]
+pub struct GmSpeedFixed(pub f64);
+
 #[derive(Component, Debug, Clone, Copy)]
 pub struct Speeds {
     /// `SwampZone.getMoveBonus()` for the zone the creature is standing in,

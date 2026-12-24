@@ -71,6 +71,9 @@ pub(crate) fn recompute_npc_stats(
 ) {
     let mods = crate::model::npc_stats::NpcStatMods {
         playable: objects.has_component::<crate::model::components::summons::ServitorOf>(&npc_oid),
+        gm_speed: objects
+            .get_component::<crate::model::components::stats::GmSpeedFixed>(&npc_oid)
+            .map(|g| g.0),
         ..mods
     };
     if let Some((buffs, mut combat, mut speeds, mut vitals)) = objects.get_many_mut::<(
@@ -1389,6 +1392,10 @@ pub(crate) fn on_decay(world: &mut World, npc_oid: i32) {
     // does not define: a `dbSave` boss's respawn was set at its death
     // (`boss_respawn::on_boss_death`), and one deleted alive does not return.
     let db_saved = boss_respawn::is_db_saved(world, npc.spawn_ref);
+    let runtime_spawn = world
+        .objects
+        .get_component::<crate::model::npc::RuntimeSpawn>(&npc_oid)
+        .copied();
     crate::game_loop::space::instances::schedule_respawn(world, npc_oid);
     crate::game_loop::fort::schedule_respawn(world, npc_oid);
     siege::schedule_guard_respawn(world, npc_oid);
@@ -1399,6 +1406,14 @@ pub(crate) fn on_decay(world: &mut World, npc_oid: i32) {
     if npc.respawn_secs > 0 && !db_saved {
         let window = respawn_window_secs(npc.respawn_secs, npc.respawn_random_secs);
         schedule_line_respawn(world, npc.spawn_ref, window);
+    }
+    // A GM runtime spawn: `setRespawnDelay(delay)`, no random spread.
+    if let Some(spawn) = runtime_spawn.filter(|s| s.respawn_secs > 0) {
+        let (delay, _) = respawn_window_secs(spawn.respawn_secs, 0);
+        world.scheduler.schedule(
+            world.tick + crate::scheduler::ms_to_ticks(delay as u64 * 1000),
+            ScheduledTask::RuntimeSpawnRespawn { spawn },
+        );
     }
 }
 

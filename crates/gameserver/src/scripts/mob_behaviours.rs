@@ -211,7 +211,8 @@ impl QuestScript for PolymorphingOnAttack {
         if morph.bark_group >= 0 {
             let barks = MORPH_BARKS[morph.bark_group as usize];
             let pick = ctx.roll(barks.len() as i32) as usize;
-            ctx.npc_say(barks[pick]);
+            // `npc.broadcastPacket(new CreatureSay(npc, NPC_GENERAL, …))`.
+            ctx.npc_creature_say(barks[pick], &[]);
         }
         let Some(pos) = ctx
             .world

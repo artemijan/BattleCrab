@@ -81,7 +81,10 @@ fn check(ctx: &mut QuestCtx) {
     }
     ctx.start_quest_timer("STOP", 1000);
     ctx.start_quest_timer("BYE", 3000);
-    ctx.npc_say(AH_FRESH_AIR);
+    // `npc.broadcastPacket(new CreatureSay(npc, NPC_GENERAL, AH_FRESH_AIR))`;
+    // the `broadcastNpcSay(npc, player, …, false)` after it is
+    // `npc.sendPacket`, which reaches nobody.
+    ctx.npc_creature_say(AH_FRESH_AIR, &[]);
     ctx.give_items(PACKAGED_BOOK, 1);
     ctx.exit_quest_type(QuestType::Daily, true);
 }

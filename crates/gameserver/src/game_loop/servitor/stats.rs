@@ -154,6 +154,10 @@ pub(crate) fn recalculate_pet_stats(world: &mut World, pet_oid: i32) {
             crate::model::npc_stats::NpcStatMods {
                 playable: true,
                 def_floor_base: Some((template.base_p_def, template.base_m_def)),
+                gm_speed: world
+                    .objects
+                    .get_component::<crate::model::components::stats::GmSpeedFixed>(&pet_oid)
+                    .map(|g| g.0),
                 ..Default::default()
             },
         );

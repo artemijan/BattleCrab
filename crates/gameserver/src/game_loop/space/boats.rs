@@ -686,6 +686,8 @@ fn broadcast_to_route_docks(world: &World, boat_oid: i32, packet: &[u8]) {
     for oid in world.in_game_player_oids() {
         if near_any(world, oid, &docks, radius) {
             send_to_player(world, oid, packet.to_vec());
+            // A `CreatureSay` runs `broadcastSnoop` on each receiver.
+            crate::game_loop::social::chat::mirror_say(world, oid, packet);
         }
     }
 }
@@ -697,6 +699,7 @@ fn broadcast_around(world: &World, point1: (i32, i32), point2: (i32, i32), packe
     for oid in world.in_game_player_oids() {
         if near_any(world, oid, &[point1, point2], radius) {
             send_to_player(world, oid, packet.to_vec());
+            crate::game_loop::social::chat::mirror_say(world, oid, packet);
         }
     }
 }

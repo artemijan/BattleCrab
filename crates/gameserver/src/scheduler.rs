@@ -876,6 +876,11 @@ pub enum ScheduledTask {
         /// group was despawned since.
         epoch: u32,
     },
+    /// A GM runtime spawn's respawn came due (`Spawn.decreaseCount` for a
+    /// `Spawn` with no spawn line).
+    RuntimeSpawnRespawn {
+        spawn: crate::model::npc::RuntimeSpawn,
+    },
     /// A leader-requested clan dissolution came due (`ClanTable.
     /// scheduleRemoveClan`): destroy the clan if `dissolving_expiry_time` is
     /// still set (a `recover_clan` zeroes it → no-op). Re-armed at boot from

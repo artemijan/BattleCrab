@@ -183,6 +183,24 @@ pub struct Npc {
     pub spiritshot_amount: i32,
 }
 
+/// The `Spawn` of an NPC a GM placed at runtime (`//spawn`, `//spawnat`,
+/// `//circlespawn`, `//recall_npc`): where it stands and how long it waits to
+/// come back. `respawn_secs` is 0 for a spawn Java `stopRespawn`s (a
+/// temporary or instanced spawn, or a delay of 0 or less); otherwise the NPC
+/// is placed again that long after its corpse decays.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, bevy_ecs::component::Component)]
+pub struct RuntimeSpawn {
+    pub npc_id: i32,
+    pub x: i32,
+    pub y: i32,
+    pub z: i32,
+    pub heading: i32,
+    pub respawn_secs: i32,
+    /// Written to the `Others` spawn file (`addNewSpawn`), so a deletion
+    /// takes its line out again.
+    pub permanent: bool,
+}
+
 /// `AttackableAI`'s think state (G9), NPC-only.
 #[derive(Debug, Clone, Copy, bevy_ecs::component::Component)]
 pub struct NpcAi {

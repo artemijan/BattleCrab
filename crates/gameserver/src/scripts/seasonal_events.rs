@@ -789,11 +789,13 @@ impl QuestScript for FreyaCelebration {
         }
         if ctx.roll(100) < 5 {
             let name = ctx.player_name();
-            ctx.npc_say_params(DEAR_S1_THINK_OF_THIS_AS_MY_APPRECIATION, &[&name]);
+            // Both lines are `npc.broadcastPacket(new CreatureSay(npc,
+            // NPC_GENERAL, …))`.
+            ctx.npc_creature_say(DEAR_S1_THINK_OF_THIS_AS_MY_APPRECIATION, &[&name]);
             ctx.give_items(FREYA_GIFT, 1);
         } else if ctx.roll(10) < 2 {
             let line = LINES.start + ctx.roll(LINES.len() as i32);
-            ctx.npc_say(line);
+            ctx.npc_creature_say(line, &[]);
         }
     }
 }
