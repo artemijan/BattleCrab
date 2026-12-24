@@ -1151,6 +1151,12 @@ pub enum ScheduledTask {
         seconds: i32,
         seq: u64,
     },
+    /// TvT's `"RegistrationWarn:<n>"`: the minutes the registration has
+    /// left, announced. `seq` is the event's countdown generation.
+    TvtRegistrationWarn {
+        minutes: i32,
+        seq: u64,
+    },
     /// TvT's end-of-match scoreboard (`startQuestTimer("ScoreBoard", 3500)`,
     /// G28): broadcast `ExPVPMatchCCRecord::FINISH`.
     TvtScoreBoard,

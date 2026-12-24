@@ -485,7 +485,7 @@ const ADEN: (i32, i32, i32) = (83_400, 148_600, -3400);
 /// Sigel Phoenix Knight.
 const SIXTH_CLASS: i32 = 148;
 
-fn ceremony(n: i32) -> (World, db::CmdRx, Vec<i32>, Vec<Rx>) {
+pub(super) fn ceremony(n: i32) -> (World, db::CmdRx, Vec<i32>, Vec<Rx>) {
     let (mut world, db_rx) = setup();
     world.cfg.ceremony_of_chaos.competition_days = (0..7).collect();
     world.cfg.ceremony_of_chaos.start_hour = 0;
@@ -510,7 +510,7 @@ fn make_clan(world: &mut World, id: i32, members: &[i32], level: i32) {
     }
 }
 
-fn join(world: &mut World, n: usize) {
+pub(super) fn join(world: &mut World, n: usize) {
     for client in 1..=n as u32 {
         ceremony_of_chaos::handle_join(world, client);
     }
@@ -630,7 +630,8 @@ fn a_ceremony_from_the_invitation_to_the_way_home() {
     assert!(!is_dead(&world, who[1]));
     assert_eq!(shown(&world, who[1]), format!("P{}", who[1]));
     assert!((pos_of(&world, who[1]).unwrap().0 - 43_201).abs() < 50);
-    assert_eq!(item_count(&world, who[1], 35991), 0);
+    // Round 20: what was not drunk stays in the bag, as in Java.
+    assert_eq!(item_count(&world, who[1], 35991), 1);
     drain(&mut rx[0]);
     player_do_die(&mut world, who[2], who[0]);
     advance_ticks(&mut world, 11);
@@ -673,9 +674,11 @@ fn a_ceremony_ends_when_its_time_is_up() {
     ceremony_of_chaos::on_step(&mut world, CeremonyStep::Close);
     advance_ticks(&mut world, 601 + 602);
     drain(&mut rx[0]);
-    advance_ticks(&mut world, 2990);
+    // Round 20: the fight runs to the end of the arena's ten minutes, a
+    // second short, not five minutes.
+    advance_ticks(&mut world, 5370);
     assert_eq!(world.events.ceremony.matches.len(), 1);
-    advance_ticks(&mut world, 20);
+    advance_ticks(&mut world, 40);
     assert!(has_sm(
         &drain(&mut rx[0]),
         sm_ids::THERE_IS_NO_VICTOR_THE_MATCH_ENDS_IN_A_TIE

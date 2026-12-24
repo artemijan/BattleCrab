@@ -47,7 +47,6 @@ need an audit first. V items come first in each group.
 - [ ] **M** PetSkillData keeps a row whose skill is missing from SkillData (Java skips it at load) — round14-pets-clans-daily §2.1
 - [ ] **M** Pet names: `char::is_alphanumeric` accepts non-decimal numerics Java's `isLetterOrDigit` refuses (the name template refuses them next) — round14-pets-clans-daily §3.2
 - [ ] **M** PlayableStat: a missing pet level row in the level scan — round14-summons-pets §7.3
-- [ ] **M** Event drops go to the top damage dealer, not Java's last attacker — round15-residences-minigames-seasonal §9.2
 - [ ] **M** A shot item leaving the bag does not disarm its auto-use (the removal funnel runs after the item is gone) — round16-skill-progression-windows §2.3
 - [ ] **M** Alchemy cube: malformed item counts are dropped where Java answers `FAIL_ITEM_WRONG`; the Air Stone count is not saturated to `int` — round16-cc-duels-side-systems §5.2–5.3
 - [ ] **M** `ExMultiSellResult` carries the amount given, not the stack size Java writes — round17-map-info-premium-packets §Left

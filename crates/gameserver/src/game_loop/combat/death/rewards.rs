@@ -228,11 +228,11 @@ pub(crate) fn calculate_rewards(world: &mut World, npc_oid: i32, killer_oid: i32
         // The event drops ride the same loop below, but only the template's
         // own drops are announced for a raid.
         let death_drop_count = drops.len();
-        drops.extend(event_drops(world, &t, looter));
-        let party_id = world
-            .objects
-            .get_component::<crate::model::components::social::PartyRef>(&looter)
-            .map(|r| r.0);
+        // `doEventDrop(lastAttacker, this)` (or the top party's leader): the
+        // event drops go to whoever landed the killing blow, not to the top
+        // damage dealer (round 20).
+        let event_looter = top_party_leader.unwrap_or(killer_oid);
+        drops.extend(event_drops(world, &t, event_looter));
         // A raid's drops follow `AutoLootRaids` (off on this dist — they hit
         // the ground even though `AutoLoot` is on), everything else `AutoLoot`
         // (Java `Attackable.doItemDrop`).
@@ -240,6 +240,15 @@ pub(crate) fn calculate_rewards(world: &mut World, npc_oid: i32, killer_oid: i32
         // `_isRaid && !_isRaidMinion` — the boss itself, not its adds.
         let announces = t.is_raid();
         for (index, (item_id, count)) in drops.into_iter().enumerate() {
+            let looter = if index >= death_drop_count {
+                event_looter
+            } else {
+                looter
+            };
+            let party_id = world
+                .objects
+                .get_component::<crate::model::components::social::PartyRef>(&looter)
+                .map(|r| r.0);
             // `isFlying()` sits beside the item-id list at the head of
             // Java's test: a flying mob's drops never touch the ground.
             // `EventDropManager.doEventDrop` asks the plain `AutoLoot` (or the
@@ -949,7 +958,7 @@ fn event_drops(world: &mut World, t: &NpcTemplate, killer: i32) -> Vec<(i32, i64
     {
         return Vec::new();
     }
-    let now = commons::util::now_millis();
+    let now = world.now_millis();
     let mut out = Vec::new();
     for drop in crate::game_loop::events::long_time_event::live_drops(world, now) {
         if (drop.monster_ids.is_empty() || drop.monster_ids.contains(&t.id))

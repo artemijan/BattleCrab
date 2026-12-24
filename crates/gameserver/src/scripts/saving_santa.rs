@@ -208,7 +208,7 @@ impl SavingSanta {
             return;
         }
         ctx.add_timer("SantaSpawn", 120_000, 0, 0);
-        let now = commons::util::now_millis();
+        let now = ctx.world.now_millis();
         let online: Vec<i32> = ctx.world.in_game_player_oids().collect();
         for oid in online {
             let Some(p) = player(ctx.world, oid) else {

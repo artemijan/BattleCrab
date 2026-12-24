@@ -11,11 +11,15 @@ const ME: i32 = 8421;
 const DAY: i64 = 86_400_000;
 const ADENA: i32 = 57;
 
-fn setup() -> (World, db::CmdRx, UnboundedReceiver<bytes::Bytes>) {
+pub(super) fn setup() -> (World, db::CmdRx, UnboundedReceiver<bytes::Bytes>) {
     setup_at(83_400, 148_600, -3400)
 }
 
-fn setup_at(x: i32, y: i32, z: i32) -> (World, db::CmdRx, UnboundedReceiver<bytes::Bytes>) {
+pub(super) fn setup_at(
+    x: i32,
+    y: i32,
+    z: i32,
+) -> (World, db::CmdRx, UnboundedReceiver<bytes::Bytes>) {
     let (mut world, db_rx, _) = quest_test_world();
     world.data = dist::game_data_owned();
     world.id_pool = 0x4700_0000..0x4700_1000;
@@ -58,7 +62,7 @@ fn begin(world: &mut World, script: &'static str) -> usize {
 }
 
 /// An NPC beside the player, who last spoke to it.
-fn beside(world: &mut World, npc_id: i32) -> i32 {
+pub(super) fn beside(world: &mut World, npc_id: i32) -> i32 {
     let (x, y, z) = game_loop::space::position::pos_of(world, ME).unwrap();
     let oid = game_loop::npc::spawn_npc_at(world, npc_id, x + 40, y, z, 0).unwrap();
     world.objects.add_components(&ME, LastFolkNpc(oid));
@@ -66,7 +70,7 @@ fn beside(world: &mut World, npc_id: i32) -> i32 {
 }
 
 /// The page a button opens, or nothing.
-fn press(
+pub(super) fn press(
     world: &mut World,
     rx: &mut UnboundedReceiver<bytes::Bytes>,
     script: &str,
@@ -93,7 +97,7 @@ fn utf16(bytes: &[u8]) -> String {
     String::from_utf16_lossy(&units)
 }
 
-fn give(world: &mut World, item: i32, count: i64) {
+pub(super) fn give(world: &mut World, item: i32, count: i64) {
     add_inventory_item(world, ME, item, count).unwrap();
 }
 

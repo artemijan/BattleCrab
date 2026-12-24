@@ -345,7 +345,7 @@ Paths relative to `dist/game/data/scripts/`; port paths relative to `crates/game
 | `custom/events/Elpies/Elpies.java` | 308 | n/a | — | custom admin-started event; left out with CtF/Deathmatch/Rabbits/Race (PLAN R14b) |  |
 | `custom/events/Rabbits/Rabbits.java` | 348 | n/a | — | custom event, off (PLAN "Stay out", R14b) |  |
 | `custom/events/Race/Race.java` | 509 | n/a | — | custom event, off (PLAN "Stay out", R14b) |  |
-| `custom/events/TeamVsTeam/TvT.java` | 1250 | ported, not audited | game_loop/events/tvt.rs, scripts/tvt.rs | enabled event in the port; never audited | F40 |
+| `custom/events/TeamVsTeam/TvT.java` | 1250 | audited | game_loop/events/tvt.rs, scripts/tvt.rs | round20-events-ceremony-of-chaos (`parity-audit-2026-12-24-round20-events-ceremony-of-chaos.md`) §5. Left: a stopped event's pending phase timers can reach a restarted one | F40 |
 | `custom/events/Wedding/Wedding.java` | 210 | n/a | — | Wedding ini off (PLAN "Stay out") |  |
 | `custom/listeners/ListenerTest.java` | 178 | n/a | — | `@Disabled` example listener |  |
 | `custom/package-info.java` | 27 | n/a | — | package doc, no code |  |
@@ -354,9 +354,9 @@ Paths relative to `dist/game/data/scripts/`; port paths relative to `crates/game
 
 | Java path | Lines | Status | Port location | Audit ref / note | F |
 |---|---:|---|---|---|---|
-| Seasonal events on the shared frame, 18 files in `events/`: BirthOfDraco/BirthOfDraco.java (129), DandysDragonWeapons/DandysDragonWeapons.java (196), EveTheFortuneTeller/EveTheFortuneTeller.java (125), EventShrines.java (82), FreyaCelebration/FreyaCelebration.java (154), GiftOfVitality/GiftOfVitality.java (177), Halloween/Halloween.java (52), HappyHours/HappyHours.java (136), HeavyMedal/HeavyMedal.java (144), HungryHorse/HungryHorse.java (192), HuntForSanta/HuntForSanta.java (203), LetterCollector/LetterCollector.java (252), LoveYourGatekeeper/LoveYourGatekeeper.java (113), LoversJubilee/LoversJubilee.java (275), MasterOfEnchanting/MasterOfEnchanting.java (318), RedLibra/RedLibra.java (83), RudolphsBlessing/RudolphsBlessing.java (170), ThePowerOfLove/ThePowerOfLove.java (139) | 2940 | ported, not audited | scripts/seasonal_events.rs |  | F262 |
-| `events/CharacterBirthday/CharacterBirthday.java` | 231 | ported, not audited | game_loop/upkeep/birthday.rs |  |  |
-| `events/SavingSanta/SavingSanta.java` | 809 | ported, not audited | scripts/saving_santa.rs |  |  |
+| Seasonal events on the shared frame, 18 files in `events/`: BirthOfDraco/BirthOfDraco.java (129), DandysDragonWeapons/DandysDragonWeapons.java (196), EveTheFortuneTeller/EveTheFortuneTeller.java (125), EventShrines.java (82), FreyaCelebration/FreyaCelebration.java (154), GiftOfVitality/GiftOfVitality.java (177), Halloween/Halloween.java (52), HappyHours/HappyHours.java (136), HeavyMedal/HeavyMedal.java (144), HungryHorse/HungryHorse.java (192), HuntForSanta/HuntForSanta.java (203), LetterCollector/LetterCollector.java (252), LoveYourGatekeeper/LoveYourGatekeeper.java (113), LoversJubilee/LoversJubilee.java (275), MasterOfEnchanting/MasterOfEnchanting.java (318), RedLibra/RedLibra.java (83), RudolphsBlessing/RudolphsBlessing.java (170), ThePowerOfLove/ThePowerOfLove.java (139) | 2940 | audited | scripts/seasonal_events.rs | round20-events-ceremony-of-chaos (`parity-audit-2026-12-24-round20-events-ceremony-of-chaos.md`) §1–2. Left: Eve's Lucky Game (stays out), NpcSay reach 1250 not all who know the NPC, event dates in UTC | F262 |
+| `events/CharacterBirthday/CharacterBirthday.java` | 231 | audited | game_loop/upkeep/birthday.rs | round20-events-ceremony-of-chaos (`parity-audit-2026-12-24-round20-events-ceremony-of-chaos.md`) §3 |  |
+| `events/SavingSanta/SavingSanta.java` | 809 | audited | scripts/saving_santa.rs | round20-events-ceremony-of-chaos (`parity-audit-2026-12-24-round20-events-ceremony-of-chaos.md`) §3 |  |
 
 ### `features` (1 files, 179 lines)
 
@@ -377,7 +377,7 @@ Paths relative to `dist/game/data/scripts/`; port paths relative to `crates/game
 | `instances/BalthusKnights/HatchlingNest.java` | 115 | audited | scripts/hatchling_nests.rs | R6-QB (branch a54521f, unmerged), with 10552 | F253 |
 | Halls of the eight powers, 8 files in `instances/BalthusKnights/`: PowerOfAbelius/PowerOfAbelius.java (104), PowerOfCranigg/PowerOfCranigg.java (99), PowerOfKashnaga/PowerOfKashnaga.java (99), PowerOfLakcis/PowerOfLakcis.java (95), PowerOfNaviarope/PowerOfNaviarope.java (95), PowerOfRaister/PowerOfRaister.java (109), PowerOfSapyros/PowerOfSapyros.java (111), PowerOfSoltkreig/PowerOfSoltkreig.java (109) | 821 | audited, round 20 (parity-audit-2026-12-24-round20-balthus-knights.md) | scripts/balthus_powers.rs | round20-balthus-knights | F253 |
 | `instances/CastleDungeon/CastleDungeon.java` | 258 | audited, round 18 | scripts/castle_dungeon.rs | parity-audit-2026-12-24-round18-castle-fort-scripts §7: matching. Left: script conditions asked before the template's | F251 |
-| `instances/CeremonyOfChaos/CeremonyOfChaos.java` | 1060 | ported, not audited | game_loop/events/ceremony_of_chaos.rs |  | F265 |
+| `instances/CeremonyOfChaos/CeremonyOfChaos.java` | 1060 | audited | game_loop/events/ceremony_of_chaos.rs | round20-events-ceremony-of-chaos (`parity-audit-2026-12-24-round20-events-ceremony-of-chaos.md`) §4. Left: servitors not hidden in the waiting room, no "0 sec" line | F265 |
 | `instances/ChamberOfProphecies/ChamberOfProphecies.java` | 574 | audited | scripts/chamber_of_prophecies.rs | parity-audit-2026-12-24-round19-pailaka-seven-signs §1 |  |
 | `instances/ChambersOfDelusion/ChamberOfDelusion.java` | 461 | audited | scripts/chamber_of_delusion.rs | parity-audit-2026-12-24-round19-caverns-chambers §7; Left: chests' call reaches the instance, not 2000 | F247 |
 | `instances/CommandPost/CommandPost.java` | 483 | audited | scripts/command_post.rs | parity-audit-2026-12-24-round19-caverns-chambers §9 | F249 |
