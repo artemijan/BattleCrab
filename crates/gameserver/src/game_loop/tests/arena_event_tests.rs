@@ -724,13 +724,13 @@ fn a_ceremony_fought_counts_for_the_butler() {
         .by_name("Q10748_MysteriousSuggestion1")
         .unwrap();
     let mut ctx =
-        crate::game_loop::quests::QuestCtx::new_for_test(&mut world, 1, who[0], script.clone());
+        crate::game_loop::quests::QuestCtx::outside_event(&mut world, 1, who[0], script.clone());
     ctx.ensure_qs();
     ctx.start_quest();
     for expected in [1, 2, 2] {
         crate::game_loop::quests::dispatch::notify_ceremony_match_result(&mut world, who[0]);
         assert_eq!(item_count(&world, who[0], 35544), expected);
     }
-    let ctx = crate::game_loop::quests::QuestCtx::new_for_test(&mut world, 1, who[0], script);
+    let ctx = crate::game_loop::quests::QuestCtx::outside_event(&mut world, 1, who[0], script);
     assert_eq!(ctx.cond(), 2);
 }

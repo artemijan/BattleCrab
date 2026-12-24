@@ -1764,7 +1764,7 @@ fn ask_auctioneer(world: &mut World, event: &str) -> Option<String> {
     use crate::game_loop::quests::QuestScript as _;
     let script = std::sync::Arc::new(crate::scripts::clan_hall_auctioneer::ClanHallAuctioneer);
     let mut ctx =
-        crate::game_loop::quests::QuestCtx::new_for_test(world, 1, AUCTION_PLAYER, script.clone());
+        crate::game_loop::quests::QuestCtx::outside_event(world, 1, AUCTION_PLAYER, script.clone());
     script.on_event(&mut ctx, event)
 }
 

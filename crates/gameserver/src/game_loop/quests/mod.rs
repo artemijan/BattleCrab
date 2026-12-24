@@ -431,6 +431,32 @@ pub enum QuestType {
     Daily,
 }
 
+/// A script's NPC-registered hooks (`ListenerRegisterType.NPC`), each with the
+/// Java `EventType` its listener carries.
+pub(crate) fn npc_listeners(s: &dyn QuestScript) -> [(&'static str, &[i32]); 19] {
+    [
+        ("ON_NPC_QUEST_START", s.start_npcs()),
+        ("ON_NPC_TALK", s.talk_npcs()),
+        ("ON_NPC_FIRST_TALK", s.first_talk_npcs()),
+        ("ON_ATTACKABLE_KILL", s.kill_npcs()),
+        ("ON_ATTACKABLE_ATTACK", s.attack_npcs()),
+        ("ON_NPC_SPAWN", s.spawn_npcs()),
+        ("ON_NPC_SKILL_SEE", s.skill_see_npcs()),
+        ("ON_NPC_SKILL_FINISHED", s.spell_finished_npcs()),
+        ("ON_ATTACKABLE_AGGRO_RANGE_ENTER", s.aggro_enter_npcs()),
+        ("ON_NPC_HATE", s.npc_hate_npcs()),
+        ("ON_PLAYER_SUMMON_SPAWN", s.summon_spawn_npcs()),
+        ("ON_CREATURE_SEE", s.creature_see_npcs()),
+        ("ON_TRAP_ACTION", s.trap_npcs()),
+        ("ON_NPC_MOVE_FINISHED", s.move_finished_npcs()),
+        ("ON_NPC_MOVE_NODE_ARRIVED", s.node_arrived_npcs()),
+        ("ON_NPC_MOVE_ROUTE_FINISHED", s.route_finished_npcs()),
+        ("ON_NPC_MENU_SELECT", s.menu_select_npcs()),
+        ("ON_CREATURE_DEATH", s.creature_death_npcs()),
+        ("ON_CREATURE_DAMAGE_RECEIVED", s.damage_received_npcs()),
+    ]
+}
+
 mod ctx;
 mod ctx_ai;
 mod ctx_instance;

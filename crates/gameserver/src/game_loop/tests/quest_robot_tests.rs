@@ -171,7 +171,7 @@ fn at(world: &mut World, npc: i32, script: Arc<dyn QuestScript>) -> QuestCtx<'_>
         .objects
         .get_component::<model::npc::Npc>(&npc)
         .map_or(0, |n| n.npc_id);
-    let mut ctx = QuestCtx::new_for_test(world, 1, PLAYER, script);
+    let mut ctx = QuestCtx::outside_event(world, 1, PLAYER, script);
     ctx.npc = npc;
     ctx.npc_id = npc_id;
     ctx

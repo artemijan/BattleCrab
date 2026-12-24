@@ -182,7 +182,7 @@ fn q665_second_mission() {
     assert_eq!(quest_cond(&world, PLAYER, Q665), Some(3));
     let log = |world: &mut World| {
         let script = world.quests.by_name(Q665).expect("registered").clone();
-        let mut ctx = quests::QuestCtx::new_for_test(world, 1, PLAYER, script.clone());
+        let mut ctx = quests::QuestCtx::outside_event(world, 1, PLAYER, script.clone());
         script.npc_log_list(&mut ctx)
     };
     assert_eq!(log(&mut world), [(66505, true, 0)]);

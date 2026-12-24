@@ -608,7 +608,7 @@ fn q570_kartias_labyrinth_party() {
 pub(super) fn done_today(world: &mut World, quest: &str) {
     let script = world.quests.by_name(quest).unwrap().clone();
     complete(world, quest);
-    game_loop::quests::QuestCtx::new_for_test(world, 1, PLAYER, script).set_restart_time();
+    game_loop::quests::QuestCtx::outside_event(world, 1, PLAYER, script).set_restart_time();
 }
 
 /// What the script asks of a template is in all six of them: the places, the
@@ -971,7 +971,7 @@ fn party_room_3() {
 /// The labyrinth's script at `npc`.
 fn with_npc(world: &mut World, npc: i32) -> game_loop::quests::QuestCtx<'_> {
     let script = world.quests.by_name(LABYRINTH).unwrap().clone();
-    let mut ctx = game_loop::quests::QuestCtx::new_for_test(world, 1, PLAYER, script);
+    let mut ctx = game_loop::quests::QuestCtx::outside_event(world, 1, PLAYER, script);
     ctx.npc = npc;
     ctx
 }

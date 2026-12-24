@@ -300,7 +300,6 @@ need an audit first. V items come first in each group.
 ## Admin
 
 - [ ] **M** Snoop: NPC lines and announcements are not mirrored to snoopers (Java's CreatureSay.runImpl mirrors every line a receiver gets) — 2026-12-22-round2 §Status (Chat 1.12)
-- [ ] **M** Not compared: AdminOlympiad (`//olympiad_game`) — 2026-12-23-round3 §Olympiad, Not reached
 - [ ] **M** Fixed values set by CreatureStat skip validateValue in Java; the port's callers clamp after finalize (only admin commands set them) — round8-stats-formulas §Left as they are
 - [ ] **M** EffectList.add: the GM canGiveDamage debuff refusal not ported — round9-skill-runtime §3.4
 - [ ] **M** NpcShiftClick GM window: stat-cell number formatting not compared cell by cell — round10-item-click-handlers §7

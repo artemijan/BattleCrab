@@ -437,7 +437,7 @@ fn q10292_franz_does_not_turn_the_quest_back() {
     let franz = inner_talk(&mut world, 32597, Q10292);
     event(&mut world, franz, Q10292, "32597-07.html");
     let script = world.quests.by_name(Q10292).unwrap().clone();
-    game_loop::quests::QuestCtx::new_for_test(&mut world, 1, PLAYER, script).set_cond(5, false);
+    game_loop::quests::QuestCtx::outside_event(&mut world, 1, PLAYER, script).set_cond(5, false);
     event(&mut world, franz, Q10292, "32597-07.html");
     assert_eq!(quest_cond(&world, PLAYER, Q10292), Some(5), "F209");
 }

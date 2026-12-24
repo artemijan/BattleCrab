@@ -24,7 +24,7 @@ fn kill_one(world: &mut World, npc_id: i32) {
 fn log(world: &mut World, quest: &str) -> Vec<(i32, bool, i32)> {
     let script = world.quests.by_name(quest).expect("registered").clone();
     let mut ctx =
-        crate::game_loop::quests::QuestCtx::new_for_test(world, 1, PLAYER, script.clone());
+        crate::game_loop::quests::QuestCtx::outside_event(world, 1, PLAYER, script.clone());
     script.npc_log_list(&mut ctx)
 }
 

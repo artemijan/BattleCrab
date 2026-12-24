@@ -4,14 +4,15 @@
 use super::*;
 
 /// `//grandboss` opens the boss menu; `//grandboss <id>` shows one boss's live
-/// status/respawn from `world.grand_bosses`; the per-boss action buttons hit the
-/// unported boss AI (Java NPEs on the null AI, reproduced here). Port of
+/// status/respawn from `world.grand_bosses`; the per-boss action buttons go to
+/// the boss scripts, which answer the GM, and redraw the page. Port of
 /// `AdminGrandBoss`.
 #[test]
 fn admin_grandboss_status_panel_and_actions() {
     use model::grand_boss::GrandBoss;
     let (mut world, ..) = admin_world();
     world.data.root = crate::data::DIST_GAME.to_string();
+    world.data.zone_data = crate::data::zone_data::ZoneData::load_from(crate::data::DIST_GAME);
     // Queen Ant alive (status 0); Antharas dead (status 3) with a known respawn.
     world.grand_bosses.insert(
         29001,
@@ -107,8 +108,7 @@ fn admin_grandboss_status_panel_and_actions() {
     );
     assert!(an.contains("2023-11-14 22:13:20"), "formatted respawn time");
     // Antharas has a nest zone (`NoRestartZone` 70050), so the panel shows a
-    // **count** — 0 here, with nobody in the lair. The "Zone not found!"
-    // fallback is for the four panel bosses Java pairs with no zone at all.
+    // **count** — 0 here, with nobody in the lair.
     assert!(
         an.contains("<font color=FF9900>0</font>") || an.contains(">0<"),
         "the nest's occupancy is counted, not stubbed"
@@ -119,7 +119,7 @@ fn admin_grandboss_status_panel_and_actions() {
     );
 
     // Action buttons: no arg → Usage; unsupported id → Wrong ID; supported id →
-    // the dist's null-AI NPE, with no status page.
+    // the script's answer, then the status page.
     on_packet(
         &mut world,
         1,
@@ -166,12 +166,12 @@ fn admin_grandboss_status_panel_and_actions() {
     assert!(
         m.iter()
             .filter_map(|p| sysmsg_text(p))
-            .any(|t| t.contains("NullPointerException")),
-        "unported AI reproduces the dist NPE"
+            .any(|t| t == "Antharas: You can't skip waiting time right now!"),
+        "a dead Antharas has no waiting time to skip"
     );
     assert!(
-        !has_opcode(&m, server_packets::opcodes::NPC_HTML_MESSAGE),
-        "NPE path shows no status page"
+        has_opcode(&m, server_packets::opcodes::NPC_HTML_MESSAGE),
+        "the status page is redrawn"
     );
 }
 

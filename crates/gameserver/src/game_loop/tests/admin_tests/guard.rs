@@ -575,11 +575,18 @@ fn setcharquest_and_menu_roundtrip() {
     drain(&mut gm_rx);
     drain(&mut p_rx);
 
+    // The by-number page's "Create Quest": started at cond 1.
+    on_packet(
+        &mut world,
+        1,
+        build_admin(&format!("setcharquest {name} 903 state CREATE")),
+    );
+    drain(&mut p_rx);
     on_packet(
         &mut world,
         1,
         build_admin(&format!(
-            "setcharquest {name} Q00101_SwordOfSolidarity cond 3"
+            "setcharquest {name} Q00903_TheCallOfAntharas cond 3"
         )),
     );
     // Java closes setQuestVar with QuestList + ExShowQuestMark on the edited
@@ -591,19 +598,12 @@ fn setcharquest_and_menu_roundtrip() {
             .any(|p| p[0] == server_packets::opcodes::QUEST_LIST),
         "QuestList pushed to the edited player"
     );
-    on_packet(
-        &mut world,
-        1,
-        build_admin(&format!(
-            "setcharquest {name} Q00101_SwordOfSolidarity state STARTED"
-        )),
-    );
     {
         let q = world
             .objects
             .get_component::<model::components::social::Quests>(&7822)
             .unwrap();
-        let st = q.0.get("Q00101_SwordOfSolidarity").expect("state created");
+        let st = q.0.get("Q00903_TheCallOfAntharas").expect("state created");
         assert_eq!(st.vars.get("cond").map(String::as_str), Some("3"));
         assert_eq!(st.state, model::quest::state::STARTED);
     }
@@ -633,7 +633,7 @@ fn setcharquest_and_menu_roundtrip() {
         .next()
         .expect("quest list served");
     assert!(
-        html.contains("Full Quest List") && html.contains("Q00101_SwordOfSolidarity"),
+        html.contains("Full Quest List") && html.contains("Q00903_TheCallOfAntharas"),
         "the quest is listed, got: {html}"
     );
 
@@ -641,7 +641,7 @@ fn setcharquest_and_menu_roundtrip() {
     on_packet(
         &mut world,
         1,
-        build_admin(&format!("charquestmenu {name} Q00101_SwordOfSolidarity")),
+        build_admin(&format!("charquestmenu {name} Q00903_TheCallOfAntharas")),
     );
     let html = drain(&mut gm_rx)
         .iter()
@@ -660,7 +660,7 @@ fn setcharquest_and_menu_roundtrip() {
         &mut world,
         1,
         build_admin(&format!(
-            "setcharquest {name} Q00101_SwordOfSolidarity state DELETE"
+            "setcharquest {name} Q00903_TheCallOfAntharas state DELETE"
         )),
     );
     assert!(
@@ -669,7 +669,7 @@ fn setcharquest_and_menu_roundtrip() {
             .get_component::<model::components::social::Quests>(&7822)
             .unwrap()
             .0
-            .contains_key("Q00101_SwordOfSolidarity"),
+            .contains_key("Q00903_TheCallOfAntharas"),
         "state removed"
     );
 }

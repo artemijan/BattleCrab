@@ -871,9 +871,8 @@ fn dispatch(world: &mut World, client_id: u32, object_id: i32, command: &str, fu
         "admin_pledge" => admin_pledge(world, client_id, object_id, &args),
         "admin_clan_show_pending" => admin_clan_show_pending(world, client_id),
         "admin_clan_force_pending" => admin_clan_force_pending(world, client_id, &args),
-        // AdminGrandBoss — the Game panel's "Grand Boss Info" button. Status
-        // display is live; the skip/respawn/minions/abort actions await the
-        // grand-boss AI (G21).
+        // AdminGrandBoss — the Game panel's "Grand Boss Info" button, and the
+        // per-boss pages' skip/respawn/minions/abort buttons.
         "admin_grandboss" => admin_grandboss(world, client_id, &args),
         "admin_gracia_seeds" | "admin_kill_tiat" | "admin_set_sodstate" => {
             admin_gracia_seeds(world, client_id, command, &args);
@@ -1099,7 +1098,7 @@ fn dispatch(world: &mut World, client_id: u32, object_id: i32, command: &str, fu
         // on the current **target**.
         "admin_charquestmenu" => admin_charquestmenu(world, client_id, object_id, &args),
         "admin_show_quests" => admin_show_quests(world, client_id, object_id),
-        "admin_setcharquest" => admin_setcharquest(world, client_id, &args),
+        "admin_setcharquest" => admin_setcharquest(world, client_id, object_id, &args),
         // Tail polish: tradeoff / cond overrides / quest info / clan halls /
         // reload / gm-buff switch.
         "admin_tradeoff" => admin_tradeoff(world, client_id, object_id, full),

@@ -480,7 +480,7 @@ fn counts_and_ranges() {
     }
     let log = |world: &mut World, quest: &str| {
         let script = world.quests.by_name(quest).unwrap().clone();
-        let mut ctx = game_loop::quests::QuestCtx::new_for_test(world, 1, PLAYER, script.clone());
+        let mut ctx = game_loop::quests::QuestCtx::outside_event(world, 1, PLAYER, script.clone());
         script.npc_log_list(&mut ctx)
     };
     kill(&mut world, 23304);

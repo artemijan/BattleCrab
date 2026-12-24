@@ -241,11 +241,9 @@ impl QuestRegistry {
             .scripts
             .iter()
             .filter(|s| {
-                s.start_npcs().contains(&npc_id)
-                    || s.talk_npcs().contains(&npc_id)
-                    || s.first_talk_npcs().contains(&npc_id)
-                    || s.kill_npcs().contains(&npc_id)
-                    || s.attack_npcs().contains(&npc_id)
+                super::npc_listeners(s.as_ref())
+                    .iter()
+                    .any(|(_, ids)| ids.contains(&npc_id))
             })
             .map(|s| s.name())
             .collect();

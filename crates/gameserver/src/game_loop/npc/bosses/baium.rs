@@ -229,7 +229,7 @@ fn arm_combat_watch(world: &mut World, baium_oid: i32) {
     );
     world.scheduler.schedule(
         world.tick + CHECK_ATTACK_TICKS,
-        ScheduledTask::BaiumCheckAttack,
+        ScheduledTask::BaiumCheckAttack { baium_oid },
     );
 }
 
@@ -853,33 +853,82 @@ pub(crate) fn on_baium_killed(world: &mut World) {
 /// - otherwise → just re-arm.
 ///
 /// If Baium is already gone (killed, or a prior reset) the beat simply stops.
-pub(crate) fn handle_check_attack(world: &mut World) {
-    let Some(baium) = crate::game_loop::grand_boss::find_alive(world, BAIUM) else {
-        return; // Baium gone — nothing to watch
-    };
-    let idle = super::combat::idle_ticks(world, baium);
+pub(crate) fn handle_check_attack(world: &mut World, baium_oid: i32) {
+    // `cancelQuestTimers(CHECK_ATTACK)` when the fight ends: a beat of a Baium
+    // who is no longer the live one (killed, reset, or aborted by an
+    // administrator) stops, so a fight woken soon after keeps a single beat.
+    if crate::game_loop::grand_boss::find_alive(world, BAIUM) != Some(baium_oid) {
+        return;
+    }
+    let idle = super::combat::idle_ticks(world, baium_oid);
 
     if idle >= RESET_IDLE_TICKS {
-        clear_zone(world);
-        crate::game_loop::npc::spawn_npc_at(
-            world,
-            BAIUM_STONE,
-            BAIUM_LOC.0,
-            BAIUM_LOC.1,
-            BAIUM_LOC.2,
-            BAIUM_LOC.3,
-        );
-        crate::game_loop::grand_boss::set_status(world, BAIUM, ALIVE);
+        back_to_sleep(world);
         return; // don't re-arm — the fight is over
     }
 
-    if idle >= HEAL_IDLE_TICKS && wounded_below(world, baium, 0.75) {
-        super::boss_threat::cast_boss_skill(world, baium, baium, HEAL_OF_BAIUM, true);
+    if idle >= HEAL_IDLE_TICKS && wounded_below(world, baium_oid, 0.75) {
+        super::boss_threat::cast_boss_skill(world, baium_oid, baium_oid, HEAL_OF_BAIUM, true);
     }
     world.scheduler.schedule(
         world.tick + CHECK_ATTACK_TICKS,
-        ScheduledTask::BaiumCheckAttack,
+        ScheduledTask::BaiumCheckAttack { baium_oid },
     );
+}
+
+/// `CLEAR_ZONE` then `CLEAR_STATUS`: the lair emptied, the sleeping stone
+/// back, and Baium ALIVE again.
+fn back_to_sleep(world: &mut World) {
+    clear_zone(world);
+    crate::game_loop::grand_boss::set_status(world, BAIUM, ALIVE);
+    crate::game_loop::npc::spawn_npc_at(
+        world,
+        BAIUM_STONE,
+        BAIUM_LOC.0,
+        BAIUM_LOC.1,
+        BAIUM_LOC.2,
+        BAIUM_LOC.3,
+    );
+}
+
+// ---------------------------------------------------------------------------
+// The administrator's page (`AdminGrandBoss` → `notifyEvent`)
+// ---------------------------------------------------------------------------
+
+/// `RESPAWN_BAIUM`: a dead Baium's stone stands again now. Java answers only
+/// a refusal.
+pub(crate) fn admin_respawn(world: &mut World) -> Option<&'static str> {
+    let dead = crate::game_loop::grand_boss::status(world, BAIUM) == Some(DEAD);
+    if dead {
+        // `cancelQuestTimers(CLEAR_ZONE)`: the armed one finds him alive and
+        // leaves the lair alone (`handle_clear_zone_timer`).
+        crate::game_loop::grand_boss::handle_grand_boss_respawn(world, BAIUM);
+    }
+    (!dead).then_some("Baium: You cannot respawn Baium while Baium is alive!")
+}
+
+/// `ABORT_FIGHT`: the lair emptied and the stone back.
+pub(crate) fn admin_abort(world: &mut World) -> &'static str {
+    let fighting = crate::game_loop::grand_boss::status(world, BAIUM) == Some(IN_FIGHT);
+    if !fighting {
+        "Baium: You cannot abort attack right now!"
+    } else {
+        back_to_sleep(world);
+        "Baium: Aborting fight!"
+    }
+}
+
+/// `DESPAWN_MINIONS`: the archangels go.
+pub(crate) fn admin_despawn_minions(world: &mut World) -> &'static str {
+    if crate::game_loop::grand_boss::status(world, BAIUM) != Some(IN_FIGHT) {
+        return "Baium: You cannot despawn archangels right now!";
+    }
+    for angel in archangels(world) {
+        if inside_baium_zone(world, angel) {
+            despawn(world, angel);
+        }
+    }
+    "Baium: All archangels has been deleted!"
 }
 
 /// Is `oid` below `fraction` of its max HP?
@@ -888,6 +937,15 @@ fn wounded_below(world: &World, oid: i32, fraction: f64) -> bool {
         .objects
         .get_component::<Vitals>(&oid)
         .is_some_and(|v| v.cur_hp < v.max_hp as f64 * fraction)
+}
+
+/// The `CLEAR_ZONE` timer armed by the kill. Java's `RESPAWN_BAIUM` cancels
+/// it; here it leaves the lair of a Baium who is no longer dead alone.
+pub(crate) fn handle_clear_zone_timer(world: &mut World) {
+    if matches!(crate::game_loop::grand_boss::status(world, BAIUM), Some(s) if s != DEAD) {
+        return;
+    }
+    clear_zone(world);
 }
 
 /// Java `CLEAR_ZONE`: empty the lair — despawn every NPC inside it (Baium and

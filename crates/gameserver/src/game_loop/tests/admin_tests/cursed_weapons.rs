@@ -166,14 +166,11 @@ fn admin_cursed_weapons_info_add_remove() {
     );
 }
 
-/// The `cwinfo.htm` panel draws its buttons from the weapon's live state —
-/// "Give to Target" while it is nowhere, "Remove"/"Go" once it is live. Java
-/// returns from `//cw_add` without touching the window, so the page kept
-/// offering "Give to Target" and could not remove the sword it had just handed
-/// out; the GM had to back out and re-enter `//cw_info_menu`. Both commands now
-/// redraw the panel from the state they just changed.
+/// Java returns from `//cw_add` and `//cw_remove` without touching the
+/// `cwinfo.htm` window. Round 21: the port redrew it after both, a deviation
+/// the round removed.
 #[test]
-fn cursed_weapon_panel_redraws_after_give_and_remove() {
+fn cursed_weapon_panel_is_not_redrawn_after_give_and_remove() {
     const ROOT: &str = crate::data::DIST_GAME;
     let (mut world, _db_tx, _db_rx, _link) = admin_world();
     world.data.root = ROOT.to_string();
@@ -182,23 +179,6 @@ fn cursed_weapon_panel_redraws_after_give_and_remove() {
     world.id_pool = 0x3000_0000..0x3000_0100;
     let mut rx = ingame_player_access(&mut world, 1, 7003, 100);
     drain(&mut rx);
-
-    // The panel as the GM first sees it: nothing in the world, so the only
-    // button on offer is "Give to Target".
-    on_packet(
-        &mut world,
-        1,
-        [
-            vec![cop::SEND_BYPASS_BUILD_CMD],
-            build_cmd_body("cw_info_menu"),
-        ]
-        .concat(),
-    );
-    let first = last_admin_html(&drain(&mut rx)).expect("the panel opens");
-    assert!(
-        first.contains("admin_cw_add 8190") && !first.contains("admin_cw_remove 8190"),
-        "a weapon that is nowhere offers only Give to Target"
-    );
 
     // "Give to Target" → confirm → the weapon is live on the GM.
     on_packet(
@@ -220,18 +200,20 @@ fn cursed_weapon_panel_redraws_after_give_and_remove() {
         ]
         .concat(),
     );
-    let after_add = last_admin_html(&drain(&mut rx))
-        .expect("the give redraws the panel instead of leaving it stale");
     assert!(
-        after_add.contains("admin_cw_remove 8190"),
-        "the redrawn page can remove what it just gave out"
+        last_admin_html(&drain(&mut rx)).is_none(),
+        "the give leaves the window alone"
     );
+    let idx = world
+        .cursed_weapons
+        .iter()
+        .position(|c| c.item_id == 8190)
+        .unwrap();
     assert!(
-        after_add.contains("Weilder:"),
-        "and shows the wielder row rather than the not-in-world one"
+        world.cursed_weapons[idx].is_activated,
+        "the weapon was given"
     );
 
-    // "Remove" → the row goes back to offering the weapon.
     on_packet(
         &mut world,
         1,
@@ -241,11 +223,13 @@ fn cursed_weapon_panel_redraws_after_give_and_remove() {
         ]
         .concat(),
     );
-    let after_remove = last_admin_html(&drain(&mut rx)).expect("the remove redraws the panel too");
     assert!(
-        after_remove.contains("admin_cw_add 8190")
-            && !after_remove.contains("admin_cw_remove 8190"),
-        "back to Give to Target once the weapon is gone"
+        last_admin_html(&drain(&mut rx)).is_none(),
+        "so does the removal"
+    );
+    assert!(
+        !world.cursed_weapons[idx].is_activated,
+        "the weapon is gone"
     );
 }
 

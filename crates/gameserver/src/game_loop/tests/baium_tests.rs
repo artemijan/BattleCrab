@@ -844,7 +844,7 @@ fn a_thirty_minute_idle_reverts_baium_to_stone() {
     );
     world.tick = 18_001; // > 30 min since last_attack 0
 
-    baium::handle_check_attack(&mut world);
+    baium::handle_check_attack(&mut world, BAIUM_OID);
 
     assert_eq!(
         world.grand_bosses.get(&BAIUM).unwrap().status,
@@ -880,7 +880,7 @@ fn a_recently_hit_baium_keeps_fighting() {
     );
     let before = world.scheduler.len();
 
-    baium::handle_check_attack(&mut world);
+    baium::handle_check_attack(&mut world, BAIUM_OID);
 
     assert_eq!(
         world.grand_bosses.get(&BAIUM).unwrap().status,
@@ -931,7 +931,7 @@ fn a_wounded_idle_baium_heals_itself() {
         },
     );
 
-    baium::handle_check_attack(&mut world);
+    baium::handle_check_attack(&mut world, BAIUM_OID);
 
     assert!(
         world.objects.has_component::<Casting>(&BAIUM_OID),

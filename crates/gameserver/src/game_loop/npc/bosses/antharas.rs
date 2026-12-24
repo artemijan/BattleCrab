@@ -37,14 +37,9 @@ pub(crate) const ANTHARAS_HOME: (i32, i32, i32) = (185_708, 114_298, -8_221);
 const INVALID_ATTACK_EXIT: (i32, i32, i32) = (80_464, 152_294, -3_534);
 
 /// The four-state ladder (Java `GrandBossManager` statuses for Antharas).
-/// `DORMANT` and `DEAD` have no reader yet, but the ladder is kept whole —
-/// the numeric values mirror Java's and dropping members would invite a
-/// re-numbering bug when the remaining states land.
-#[allow(dead_code)]
 pub const DORMANT: i32 = 0;
 pub const WAITING: i32 = 1;
 pub const IN_FIGHT: i32 = 2;
-#[allow(dead_code)]
 pub const DEAD: i32 = 3;
 
 /// Where an admitted player lands: `(179700+rnd(700), 113800+rnd(2100), -7709)`.
@@ -853,38 +848,7 @@ pub(crate) fn handle_check_attack(world: &mut World, antharas_oid: i32) {
     let idle = super::combat::idle_ticks(world, antharas_oid);
 
     if idle >= RESET_IDLE_TICKS {
-        // Park Antharas at his resting spot (`teleToLocation`) and forget
-        // everyone; `resetFightState` zeroes the minion count, the multiplier
-        // and the top-three threat, and the wave beat stops with them.
-        crate::game_loop::npc::relocate_npc(
-            world,
-            antharas_oid,
-            ANTHARAS_HOME.0,
-            ANTHARAS_HOME.1,
-            ANTHARAS_HOME.2,
-            0,
-        );
-        crate::game_loop::ai::clear_aggro(world, antharas_oid);
-        world
-            .objects
-            .remove_component::<AntharasMinions>(&antharas_oid);
-        world
-            .objects
-            .remove_component::<super::boss_threat::BossThreat>(&antharas_oid);
-        // `_sandStormState = 0`, and the fear timers are cancelled: a walk in
-        // progress hands his AI back.
-        world.objects.remove_component::<Sandstorm>(&antharas_oid);
-        world
-            .objects
-            .remove_component::<CoreAiDisabled>(&antharas_oid);
-        // Delete the adds, oust the players.
-        for oid in lair_minions(world) {
-            crate::game_loop::npc::despawn_npc_by_oid(world, oid);
-        }
-        for player_oid in players_in_lair_oids(world, LAIR_ZONE_ID) {
-            teleport_out(world, player_oid);
-        }
-        crate::game_loop::grand_boss::set_status(world, ANTHARAS, DORMANT); // Java's ALIVE (0) — resting, re-enterable
+        reset_fight(world, antharas_oid, false);
         return; // don't re-arm — the fight is abandoned
     }
     // `_primaryAttackerHate -= getRandom(10)` (and the other two), then
@@ -895,6 +859,110 @@ pub(crate) fn handle_check_attack(world: &mut World, antharas_oid: i32) {
         world.tick + MINUTE_TICKS,
         ScheduledTask::AntharasCheckAttack { antharas_oid },
     );
+}
+
+/// The fight abandoned, by the idle reset or an administrator's
+/// `ABORT_FIGHT`: park Antharas at his resting spot (`teleToLocation`) and
+/// forget everyone; `resetFightState` zeroes the minion count, the multiplier
+/// and the top-three threat, and the wave beat stops with them. Every other
+/// NPC in the nest is deleted, the players are sent out (`ABORT_FIGHT` spares
+/// the GMs), and he rests again (Java's ALIVE, 0).
+fn reset_fight(world: &mut World, antharas_oid: i32, spare_gms: bool) {
+    crate::game_loop::npc::relocate_npc(
+        world,
+        antharas_oid,
+        ANTHARAS_HOME.0,
+        ANTHARAS_HOME.1,
+        ANTHARAS_HOME.2,
+        0,
+    );
+    crate::game_loop::ai::clear_aggro(world, antharas_oid);
+    world
+        .objects
+        .remove_component::<AntharasMinions>(&antharas_oid);
+    world
+        .objects
+        .remove_component::<super::boss_threat::BossThreat>(&antharas_oid);
+    // `_sandStormState = 0`, and the fear timers are cancelled: a walk in
+    // progress hands his AI back.
+    world.objects.remove_component::<Sandstorm>(&antharas_oid);
+    world
+        .objects
+        .remove_component::<CoreAiDisabled>(&antharas_oid);
+    // Every other NPC in the nest goes: the adds, the bombers, the
+    // sandstorm's callers.
+    for oid in super::common::npcs_in_zone(world, LAIR_ZONE_ID) {
+        if oid != antharas_oid {
+            crate::game_loop::npc::despawn_npc_by_oid(world, oid);
+        }
+    }
+    for player_oid in players_in_lair_oids(world, LAIR_ZONE_ID) {
+        let gm = world
+            .objects
+            .get_component::<crate::model::Player>(&player_oid)
+            .is_some_and(|p| p.is_gm(&world.data));
+        if spare_gms && gm {
+            continue;
+        }
+        teleport_out(world, player_oid);
+    }
+    crate::game_loop::grand_boss::set_status(world, ANTHARAS, DORMANT);
+}
+
+// ---------------------------------------------------------------------------
+// The administrator's page (`AdminGrandBoss` → `notifyEvent`)
+// ---------------------------------------------------------------------------
+
+/// `SKIP_WAITING`: the entry window ends now.
+pub(crate) fn admin_skip_waiting(world: &mut World) -> &'static str {
+    match crate::game_loop::grand_boss::status(world, ANTHARAS) {
+        Some(WAITING) => {
+            // `cancelQuestTimer(SPAWN_ANTHARAS)`: the armed one finds him
+            // IN_FIGHT and does nothing.
+            handle_spawn_timer(world);
+            "Antharas: Skipping waiting time ..."
+        }
+        _ => "Antharas: You can't skip waiting time right now!",
+    }
+}
+
+/// `RESPAWN_ANTHARAS`: a dead Antharas comes back now (`CLEAR_STATUS`).
+pub(crate) fn admin_respawn(world: &mut World) -> &'static str {
+    if crate::game_loop::grand_boss::status(world, ANTHARAS) != Some(DEAD) {
+        return "Antharas: You can't respawn antharas while antharas is alive!";
+    }
+    crate::game_loop::grand_boss::handle_grand_boss_respawn(world, ANTHARAS);
+    "Antharas: Antharas has been respawned."
+}
+
+/// `DESPAWN_MINIONS`: the adds in the nest go, and the count starts over.
+pub(crate) fn admin_despawn_minions(world: &mut World) -> &'static str {
+    if crate::game_loop::grand_boss::status(world, ANTHARAS) != Some(IN_FIGHT) {
+        return "Antharas: You can't despawn minions right now!";
+    }
+    if let Some(antharas) = find_antharas(world)
+        && let Some(s) = world
+            .objects
+            .get_component_mut::<AntharasMinions>(&antharas)
+    {
+        s.count = 0;
+    }
+    for oid in lair_minions(world) {
+        crate::game_loop::npc::despawn_npc_by_oid(world, oid);
+    }
+    "Antharas: All minions have been deleted!"
+}
+
+/// `ABORT_FIGHT`: as the idle reset, but the GMs in the nest stay.
+pub(crate) fn admin_abort(world: &mut World) -> &'static str {
+    if crate::game_loop::grand_boss::status(world, ANTHARAS) != Some(IN_FIGHT) {
+        return "Antharas: You can't abort fight right now!";
+    }
+    match find_antharas(world) {
+        Some(antharas) => reset_fight(world, antharas, true),
+        None => crate::game_loop::grand_boss::set_status(world, ANTHARAS, DORMANT),
+    }
+    "Antharas: Fight has been aborted!"
 }
 
 // ---------------------------------------------------------------------------
@@ -1343,7 +1411,14 @@ pub(crate) fn on_spawned_from_record(
 
 /// `CLEAR_ZONE`: teleport every lingering player out, then despawn every NPC
 /// still in the lair (the cube and any straggler minions).
+///
+/// J, fixed: Java's `RESPAWN_ANTHARAS` leaves the timer armed, so an
+/// Antharas an administrator brought back within the quarter hour was
+/// deleted by it with the cube. Only a dead Antharas' nest is cleared.
 pub(crate) fn handle_clear_zone(world: &mut World) {
+    if matches!(crate::game_loop::grand_boss::status(world, ANTHARAS), Some(s) if s != DEAD) {
+        return;
+    }
     for player_oid in players_in_lair_oids(world, LAIR_ZONE_ID) {
         teleport_out(world, player_oid);
     }

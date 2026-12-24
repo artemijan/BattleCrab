@@ -313,7 +313,7 @@ fn q581_window_and_pages() {
         kill(&mut world, 23174);
     }
     let script = world.quests.by_name(Q581).unwrap().clone();
-    let mut ctx = game_loop::quests::QuestCtx::new_for_test(&mut world, 1, PLAYER, script.clone());
+    let mut ctx = game_loop::quests::QuestCtx::outside_event(&mut world, 1, PLAYER, script.clone());
     assert_eq!(
         script.npc_log_list(&mut ctx),
         [(58102, true, 3), (58104, true, 3)]

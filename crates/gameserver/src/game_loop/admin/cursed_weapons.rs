@@ -11,8 +11,8 @@
 //! have since landed or turned out not to exist: drop-on-PK-death is
 //! `cursed_weapon::on_wielder_death`, the per-kill time decay is the
 //! `end_time -= durationLost` tail of `increase_kills`, and the
-//! "already wields another" branch belongs to the pickup path (see
-//! `admin_cw_add` for why the GM path has none). Java has **no** HP drain on a
+//! "already wields another" branch is `cursed_weapon::absorb_second_weapon`,
+//! shared by the pickup and `//cw_add`. Java has **no** HP drain on a
 //! cursed weapon at all — its only HP touch is the full heal on pickup.
 
 use crate::db::DbCommand;
@@ -57,9 +57,6 @@ pub(crate) fn save_data(world: &World, idx: usize) {
     });
 }
 
-/// Resolve the `<itemid|name>` argument to a cursed-weapon index in
-/// `world.cursed_weapons` (Java: digit → item id, else case-insensitive name
-/// substring). `None` when unmatched.
 /// The index of the cursed weapon with `item_id`, if this dist has it.
 pub(crate) fn idx_by_item(world: &World, item_id: i32) -> Option<usize> {
     world
@@ -68,17 +65,40 @@ pub(crate) fn idx_by_item(world: &World, item_id: i32) -> Option<usize> {
         .position(|cw| cw.item_id == item_id)
 }
 
-fn resolve(world: &World, arg: &str) -> Option<usize> {
-    if arg.chars().all(|c| c.is_ascii_digit()) {
-        let id: i32 = arg.parse().ok()?;
-        world.cursed_weapons.iter().position(|cw| cw.item_id == id)
-    } else {
-        let needle = arg.replace('_', " ").to_ascii_lowercase();
-        world
-            .cursed_weapons
-            .iter()
-            .position(|cw| cw.name.to_ascii_lowercase().contains(&needle))
+/// Resolve the `<itemid|name>` argument of `//cw_remove|goto|add` to a
+/// cursed-weapon index (Java: digits → item id, else the first weapon whose
+/// name contains it, `_` read as a space, case ignored). Java's two lines:
+/// a missing (or unparsable) argument is the usage line *and* "Unknown cursed
+/// weapon ID.", one that names no weapon only the latter.
+fn resolve(world: &World, client_id: u32, args: &[&str]) -> Option<usize> {
+    let found = match args.first() {
+        Some(arg) if arg.chars().all(|c| c.is_ascii_digit()) => match arg.parse::<i32>() {
+            Ok(id) => Some(idx_by_item(world, id)),
+            Err(_) => None,
+        },
+        Some(arg) => {
+            let needle = arg.replace('_', " ").to_lowercase();
+            Some(
+                world
+                    .cursed_weapons
+                    .iter()
+                    .position(|cw| cw.name.to_lowercase().contains(&needle)),
+            )
+        }
+        None => None,
+    };
+    if found.is_none() {
+        send_message(
+            world,
+            client_id,
+            "Usage: //cw_remove|//cw_goto|//cw_add <itemid|name>",
+        );
     }
+    let idx = found.flatten();
+    if idx.is_none() {
+        send_message(world, client_id, "Unknown cursed weapon ID.");
+    }
+    idx
 }
 
 /// `//cw_info` — the plain-text status dump (Java `AdminCursedWeapons`,
@@ -216,12 +236,7 @@ pub(super) fn admin_cw_reload(world: &mut World) {
 /// second is the one a GM actually needs — a carried weapon announces its
 /// holder, an un-grabbed drop is silent.
 pub(super) fn admin_cw_goto(world: &mut World, client_id: u32, gm_object_id: i32, args: &[&str]) {
-    let Some(idx) = args.first().and_then(|a| resolve(world, a)) else {
-        send_message(
-            world,
-            client_id,
-            "Usage: //cw_remove|//cw_goto|//cw_add <itemid|name>",
-        );
+    let Some(idx) = resolve(world, client_id, args) else {
         return;
     };
     // Read the row's fields out before teleporting: the anchors are `world`
@@ -243,55 +258,57 @@ pub(super) fn admin_cw_goto(world: &mut World, client_id: u32, gm_object_id: i32
 /// `//cw_remove <id|name>` — Java `cw.endOfLife()`, narrowed to the online
 /// wielder / not-in-world cases the admin path reaches.
 pub(super) fn admin_cw_remove(world: &mut World, client_id: u32, args: &[&str]) {
-    let Some(idx) = args.first().and_then(|a| resolve(world, a)) else {
-        send_message(
-            world,
-            client_id,
-            "Usage: //cw_remove|//cw_goto|//cw_add <itemid|name>",
-        );
+    let Some(idx) = resolve(world, client_id, args) else {
         return;
     };
     end_of_life(world, idx);
-    redraw_panel(world, client_id);
 }
 
 /// `//cw_add <id|name>` — give the weapon to the GM's target (or the GM) and
-/// activate it (Java: `addItem` → `CursedWeaponsManager.activate` +
+/// activate it (Java: `addItem` → `CursedWeaponsManager.activate`, then
 /// `setEndTime` + `reActivate`).
+///
+/// Round 21: a target already cursed was refused here, on the belief that
+/// Java's `addItem` skips the manager; it does not, so the held weapon takes
+/// the stage bonus and the new one is erased, as on a pickup. The panel was
+/// redrawn after a give or a removal, which Java does not do.
 pub(crate) fn admin_cw_add(world: &mut World, client_id: u32, gm_object_id: i32, args: &[&str]) {
-    let Some(idx) = args.first().and_then(|a| resolve(world, a)) else {
-        send_message(
-            world,
-            client_id,
-            "Usage: //cw_remove|//cw_goto|//cw_add <itemid|name>",
-        );
+    let Some(idx) = resolve(world, client_id, args) else {
         return;
     };
     if world.cursed_weapons[idx].is_active() {
         send_message(world, client_id, "This cursed weapon is already active.");
-        // The panel that offered a "Give to Target" button for a weapon that is
-        // already active is showing stale rows — this is exactly the case a
-        // redraw exists for.
-        redraw_panel(world, client_id);
         return;
     }
     // Target the selected player, else the GM (Java falls back to activeChar).
     let target = target::current_player(world, gm_object_id).unwrap_or(gm_object_id);
-    // Java's `//cw_add` does **not** route through
-    // `CursedWeaponsManager.activate`, so it has no "cannot own 2 cursed
-    // swords" branch either: it calls `target.addItem(...)` and then
-    // `cw.reActivate()`. The stage-bonus-and-destroy behaviour lives on the
-    // *pickup* path, where `cursed_weapon::try_pickup` implements it.
-    //
-    // Refusing here is deliberately narrower than Java, which would hand a
-    // second cursed weapon to an already-cursed target and leave two of them
-    // claiming the same wielder.
+    let item_id = world.cursed_weapons[idx].item_id;
+    // `addItem(QUEST, id, 1, target, true)`: "You have earned $s1." first.
+    crate::game_loop::helpers::send_sm_to_player(
+        world,
+        target,
+        sm_ids::YOU_HAVE_EARNED_S1,
+        &[SmParam::ItemName(item_id)],
+    );
     if world
         .objects
         .get_component::<Player>(&target)
         .is_some_and(|p| p.cursed_weapon_equipped_id != 0)
     {
-        send_message(world, client_id, "Target already wields a cursed weapon.");
+        // J, fixed: Java's `reActivate` then flags the erased weapon activated
+        // again, with nobody holding it; nothing follows the erasure here.
+        crate::game_loop::items::cursed_weapon::absorb_second_weapon(world, idx, target);
+        return;
+    }
+    // `CursedWeapon.activate`: a mounted target is set down first; a refused
+    // dismount (a wyvern in mid-air) fails the grant.
+    if !crate::game_loop::items::cursed_weapon::set_down(world, target) {
+        crate::game_loop::helpers::send_sm_to_player(
+            world,
+            target,
+            sm_ids::YOU_HAVE_FAILED_TO_PICK_UP_S1,
+            &[SmParam::ItemName(item_id)],
+        );
         return;
     }
     activate(world, idx, target);
@@ -301,26 +318,6 @@ pub(crate) fn admin_cw_add(world: &mut World, client_id: u32, gm_object_id: i32,
     world.cursed_weapons[idx].end_time = now_millis() + duration * 60_000;
     save_data(world, idx);
     super::super::items::cursed_weapon::arm_expiry(world, idx);
-    redraw_panel(world, client_id);
-}
-
-/// Re-send `cwinfo.htm` after a command that changed a weapon's state.
-///
-/// **Deliberate deviation from Java**, which returns from `useAdminCommand`
-/// without touching the window: the panel's buttons are drawn from the state
-/// (`Give to Target` when the weapon is nowhere, `Remove`/`Go` once it is
-/// live), so after a give it still offers `Give to Target` and cannot remove
-/// what it just handed out — the GM has to leave the page and re-open
-/// `//cw_info_menu` to act on the weapon they are looking at. Rebuilding the
-/// page costs one packet and the html is generated from the live list, so the
-/// redraw cannot drift from the state it describes.
-///
-/// Sent for both the panel bypass and the typed `//cw_add`/`//cw_remove` — the
-/// dispatcher cannot tell them apart, and a GM who typed the command still
-/// wants to see the outcome. `//cw_goto` is left alone: it teleports and
-/// changes no weapon state.
-fn redraw_panel(world: &mut World, client_id: u32) {
-    admin_cw_info_menu(world, client_id);
 }
 
 /// Port of `CursedWeapon.activate` (via `addItem`) + the admin `setEndTime`/

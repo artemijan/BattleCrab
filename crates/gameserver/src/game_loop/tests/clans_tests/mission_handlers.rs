@@ -110,7 +110,7 @@ impl QuestScript for Daily {
 
 /// Finish the test quest as `kind`.
 fn finish_quest(world: &mut World, kind: QuestType) {
-    let mut ctx = QuestCtx::new_for_test(world, 1, A, std::sync::Arc::new(Daily));
+    let mut ctx = QuestCtx::outside_event(world, 1, A, std::sync::Arc::new(Daily));
     ctx.start_quest();
     ctx.exit_quest_type(kind, true);
 }
