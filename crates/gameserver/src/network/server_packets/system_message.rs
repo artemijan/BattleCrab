@@ -13,6 +13,8 @@ pub mod sm_ids {
     /// log out.` (`Shutdown.sendServerQuit`).
     pub const THE_SERVER_WILL_BE_COMING_DOWN_IN_S1_SEC_PLEASE_FIND_A_SAFE_PLACE_TO_LOG_OUT: i16 = 1;
     pub const YOU_CANNOT_MOVE_DUE_TO_THE_WEIGHT_OF_YOUR_INVENTORY: i16 = 555;
+    /// `The castle gate has been destroyed.` (`Door.doDie` during a siege).
+    pub const THE_CASTLE_GATE_HAS_BEEN_DESTROYED: i16 = 288;
     // `BuffInfo`'s start and finish lines (`SystemMessageId.java` 327, 381,
     // 1056, 2298).
     /// `$s1 has worn off.`

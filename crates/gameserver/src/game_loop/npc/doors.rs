@@ -26,10 +26,40 @@ pub(crate) fn send_door_info(world: &World, session: &ClientSession, door_oid: i
     };
     let open = door_open_state(world, door_oid, door.door_id);
     let siege = door_siege(world, door_oid, t.show_hp);
+    let max_hp = door_max_hp(world, door);
     session.send(server_packets::static_object_info_door(
-        door, t, open, false, siege,
+        door, t, max_hp, open, false, siege,
     ));
-    session.send(server_packets::door_status_update(door, t, open, siege));
+    session.send(server_packets::door_status_update(
+        door, max_hp, open, siege,
+    ));
+}
+
+/// Java `Door.getMaxHp()` (`DoorStat.getMaxHp`): the template's `baseHpMax`
+/// times the door's upgrade ratio, which `Castle.setDoorUpgrade` sets on the
+/// castle's own (world) door. An instance copy is a door object of its own
+/// and keeps ratio 1.
+pub(crate) fn door_max_hp(world: &World, door: &Door) -> i32 {
+    let base = world
+        .data
+        .door_data
+        .get(door.door_id)
+        .map_or(1, |t| t.hp_max);
+    if world
+        .objects
+        .has_component::<crate::model::components::space::InstanceDoorOpen>(&door.object_id)
+    {
+        return base;
+    }
+    base * crate::game_loop::siege::treasury::door_upgrade_ratio(world, door.door_id)
+}
+
+/// [`door_max_hp`] by object id; 1 for an object that is not a door.
+pub(crate) fn door_max_hp_of(world: &World, door_oid: i32) -> i32 {
+    world
+        .objects
+        .get_component::<Door>(&door_oid)
+        .map_or(1, |d| door_max_hp(world, d))
 }
 
 /// Java `Door.getCastle()`/`getFort()` (the residence whose siege zone holds
@@ -80,13 +110,16 @@ pub(crate) fn broadcast_status(world: &World, door_oid: i32) {
     let open = door_open_state(world, door_oid, door.door_id);
     let instance = crate::game_loop::helpers::instance_of(world, door_oid);
     let siege = door_siege(world, door_oid, t.show_hp);
+    let max_hp = door_max_hp(world, door);
     let plain = bytes::Bytes::from(server_packets::static_object_info_door(
-        door, t, open, false, siege,
+        door, t, max_hp, open, false, siege,
     ));
     let targetable = bytes::Bytes::from(server_packets::static_object_info_door(
-        door, t, open, true, siege,
+        door, t, max_hp, open, true, siege,
     ));
-    let status = bytes::Bytes::from(server_packets::door_status_update(door, t, open, siege));
+    let status = bytes::Bytes::from(server_packets::door_status_update(
+        door, max_hp, open, siege,
+    ));
     for viewer in world.players_visible_from(region.0) {
         if crate::game_loop::helpers::instance_of(world, viewer) != instance {
             continue;

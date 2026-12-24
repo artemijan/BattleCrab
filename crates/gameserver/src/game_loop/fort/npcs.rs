@@ -369,6 +369,8 @@ pub(crate) fn reset_doors(world: &mut World, fort_id: i32) {
             .objects
             .get_component_mut::<Door>(&oid)
             .is_some_and(|d| std::mem::replace(&mut d.current_hp, full) != full);
+        // `doRevive`: a gate broken in the siege blocks again.
+        world.geo.doors.set_dead(door_id, false);
         if world.geo.doors.is_open(door_id) {
             doors::close_door(world, oid);
         } else if hurt {

@@ -763,12 +763,18 @@ pub(crate) fn handle_illegal_player_action(
         }
         IllegalActionPunishment::None | IllegalActionPunishment::Broadcast => {}
     }
+    let (char_name, account) = world
+        .objects
+        .get_component::<Player>(&object_id)
+        .map(|p| (p.name.clone(), p.account.clone()))
+        .unwrap_or_default();
     world.scheduler.schedule(
         world.tick + 5 * TICKS_PER_SECOND,
         ScheduledTask::IllegalActionPunish {
             object_id,
             message: message.to_string(),
             punishment,
+            offender: Box::new((char_name, account, is_gm)),
         },
     );
 }
@@ -777,17 +783,18 @@ pub(crate) fn handle_illegal_player_action(
 /// audit record — always, GM or not — then apply the punishment to a non-GM.
 /// The offender may have logged out during the delay; the ban/jail punishment
 /// rows are keyed by character id and land regardless, the kick just no-ops.
+/// Name, account and GM standing are the ones caught with the action (Java's
+/// task holds the `Player`): the port re-read them, so a GM who logged out in
+/// the five seconds was banned or jailed and the record lost the names.
 pub(crate) fn on_illegal_action_punish(
     world: &mut World,
     object_id: i32,
     message: &str,
     punishment: IllegalActionPunishment,
+    offender: &(String, String, bool),
 ) {
-    let (char_name, account, is_gm) = world
-        .objects
-        .get_component::<Player>(&object_id)
-        .map(|p| (p.name.clone(), p.account.clone(), p.is_gm(&world.data)))
-        .unwrap_or_default();
+    let (char_name, account, is_gm) = offender;
+    let is_gm = *is_gm;
     commons::audit::record(
         commons::audit::Category::Illegal,
         serde_json::json!({

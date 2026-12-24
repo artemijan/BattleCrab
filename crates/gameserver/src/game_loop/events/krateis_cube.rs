@@ -303,6 +303,9 @@ fn start_match(world: &mut World, i: usize) {
     a.watcher_flip = false;
     turn_doors(world, i);
     turn_watchers(world, i);
+    // J, fixed: Java's `teleportAllPlayers` sends the board as UPDATE and
+    // `checkRewardPlayers` as INITIALIZE; the port opens with INITIALIZE and
+    // closes with FINISH, as the packet's states mean (and TvT does).
     let board = record(world, i, server_packets::PVP_MATCH_INITIALIZE);
     for player in players(world, i) {
         // Fallen in the waiting room's last second, or logged in dead.
@@ -311,7 +314,9 @@ fn start_match(world: &mut World, i: usize) {
         helpers::send_to_player(world, player, server_packets::ex_pvp_match_cc_my_record(0));
         helpers::send_to_player(world, player, board.clone());
     }
-    step_in(world, i, MATCH_MS - 10_000, KrateisStep::EndsIn(10));
+    // `schedule(this::timeLeftInfo, time - 11000)`: "10" at 1189 s, "1" at
+    // 1198 s, the end at 1200 s. The port counted down a second late.
+    step_in(world, i, MATCH_MS - 11_000, KrateisStep::EndsIn(10));
     step_in(world, i, MATCH_MS, KrateisStep::End);
 }
 
@@ -429,8 +434,13 @@ fn respawn(world: &mut World, i: usize, player: i32, left: i32) {
             &[SmParam::Int(left)],
         );
         let left = left - 1;
-        step_in(world, i, 1000, KrateisStep::Respawn { player, left });
-        return;
+        // `RespawnTask.run`: the run that says "1" also raises the fallen
+        // (`_time > 0` reschedules, `else` respawns); the port waited one
+        // more second.
+        if left > 0 {
+            step_in(world, i, 1000, KrateisStep::Respawn { player, left });
+            return;
+        }
     }
     arena::strip(world, player);
     arena::raise(world, player);
@@ -484,7 +494,11 @@ fn end_match(world: &mut World, i: usize) {
     for &(player, _) in &ranking {
         arena::set_registered(world, player, false);
         arena::strip(world, player);
-        arena::raise(world, player);
+        // `endEvent` heals nobody; only the dead are raised (F263), so the
+        // living leave as they are.
+        if helpers::is_dead(world, player) {
+            arena::raise(world, player);
+        }
         let (x, y, z) = OUTSIDE;
         death::teleport_player_scattered(world, player, x, y, z);
         helpers::send_to_player(world, player, server_packets::ex_pvp_match_cc_retire());
@@ -604,7 +618,14 @@ pub(crate) fn entrance_bypass(
 /// `Register N`: the page to show, unless a message already said no.
 fn register(world: &mut World, player: i32, id: i32) -> Option<i32> {
     let refuse = |message: i16| helpers::send_sm_bare_to_player(world, player, message);
-    if !crate::game_loop::stats::weight::is_inventory_under_80(world, player) {
+    // `(getInventoryLimit() * 0.8) <= getInventory().getSize()`: every item,
+    // quest items too, and refused at 80 % exactly (not `isInventoryUnder80`).
+    let size = world
+        .objects
+        .get_component::<crate::model::inventory::Inventory>(&player)
+        .map_or(0, |inv| inv.items().len());
+    let limit = crate::game_loop::stats::weight::inventory_limit(world, player);
+    if f64::from(limit) * 0.8 <= size as f64 {
         refuse(sm_ids::YOU_CAN_PROCEED_ONLY_WHEN_THE_INVENTORY_WEIGHT_IS_BELOW_80_PERCENT_AND_THE_QUANTITY_IS_BELOW_90_PERCENT);
         return Some(8);
     }

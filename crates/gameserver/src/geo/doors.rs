@@ -24,6 +24,10 @@ pub struct DoorShape {
     /// without it never blocks.
     check_collision: bool,
     open: AtomicBool,
+    /// `Door.isDead()`: a gate broken during a siege stays closed (the client
+    /// draws its rubble) but no longer blocks (`checkIfDoorsBetween` skips a
+    /// dead door).
+    dead: AtomicBool,
 }
 
 #[derive(Default)]
@@ -66,6 +70,7 @@ impl DoorGrid {
             z_max,
             check_collision: true,
             open: AtomicBool::new(open),
+            dead: AtomicBool::new(false),
         });
         self.by_id.insert(door_id, idx);
         let region = (
@@ -91,9 +96,22 @@ impl DoorGrid {
 
     /// Flip a door's open state (game thread, through the shared engine).
     pub fn set_open(&self, door_id: i32, open: bool) {
-        if let Some(&idx) = self.by_id.get(&door_id) {
-            self.doors[idx as usize].open.store(open, Ordering::Relaxed);
+        if let Some(door) = self.shape(door_id) {
+            door.open.store(open, Ordering::Relaxed);
         }
+    }
+
+    /// A world door is broken down or raised again (`doDie` / `doRevive`).
+    pub fn set_dead(&self, door_id: i32, dead: bool) {
+        if let Some(DoorShape { dead: flag, .. }) = self.shape(door_id) {
+            flag.store(dead, Ordering::Relaxed);
+        }
+    }
+
+    fn shape(&self, door_id: i32) -> Option<&DoorShape> {
+        self.by_id
+            .get(&door_id)
+            .map(|&idx| &self.doors[idx as usize])
     }
 
     /// An instance's own copy of a door opens or closes, or comes to be.
@@ -150,9 +168,11 @@ impl DoorGrid {
             return false;
         };
 
-        nearby
-            .iter()
-            .any(|&idx| !self.doors[idx as usize].open.load(Ordering::Relaxed) && crosses(idx))
+        // `doorInst.isDead() || doorInst.isOpen()` → skipped.
+        nearby.iter().any(|&idx| {
+            let door = &self.doors[idx as usize];
+            !door.open.load(Ordering::Relaxed) && !door.dead.load(Ordering::Relaxed) && crosses(idx)
+        })
     }
 }
 

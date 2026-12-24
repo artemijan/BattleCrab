@@ -351,15 +351,22 @@ pub(crate) fn spawn_boats(world: &mut World) {
         tracing::info!("BoatManager: disabled by AllowBoat.");
         return;
     }
-    for def in [gludin_rune(), innadril_tour(), rune_primeval()] {
+    // `getNewBoat(id, x, y, z, heading)` in the three scripts: each ferry
+    // faces its harbor's way from boot (the port spawned all three at 0, so a
+    // docked ferry faced east until it first sailed).
+    for (def, heading) in [
+        (gludin_rune(), 16723),
+        (innadril_tour(), 32768),
+        (rune_primeval(), 40785),
+    ] {
         let route = world.boat_routes.register(def);
-        spawn_boat(world, route);
+        spawn_boat(world, route, heading);
     }
 }
 
-/// Spawn one ferry docked at its last waypoint and set it sailing; returns the
-/// boat's object id.
-pub(crate) fn spawn_boat(world: &mut World, route: boat::RouteId) -> i32 {
+/// Spawn one ferry docked at its last waypoint, facing `heading`, and set it
+/// sailing; returns the boat's object id.
+pub(crate) fn spawn_boat(world: &mut World, route: boat::RouteId, heading: i32) -> i32 {
     let oid = world.next_npc_object_id;
     world.next_npc_object_id += 1;
     // Start at the last waypoint. If it's a harbor, anchor there (leg points at
@@ -375,7 +382,7 @@ pub(crate) fn spawn_boat(world: &mut World, route: boat::RouteId) -> i32 {
             boat::Boat {
                 route,
                 leg,
-                heading: 0,
+                heading,
                 moving: false,
                 from: (start.x, start.y, start.z),
                 start_tick: world.tick,
@@ -385,13 +392,13 @@ pub(crate) fn spawn_boat(world: &mut World, route: boat::RouteId) -> i32 {
                 x: start.x,
                 y: start.y,
                 z: start.z,
-                heading: 0,
+                heading,
             },
             RegionCell(region_of(start.x, start.y)),
         ),
     );
     world.boats.push(oid);
-    let info = sp::vehicle_info(oid, start.x, start.y, start.z, 0);
+    let info = sp::vehicle_info(oid, start.x, start.y, start.z, heading);
     broadcast::broadcast_near_region(world, region_of(start.x, start.y), &info);
     // Anchored at a harbor → dwell (boardable); otherwise set sail at once.
     if start.dock {

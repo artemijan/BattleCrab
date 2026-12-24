@@ -266,6 +266,7 @@ fn instance_world() -> (World, UnboundedReceiver<bytes::Bytes>, i32) {
         open_time: 0,
         close_time: -1,
         random_time: 0,
+        is_wall: false,
     });
     if world.data.npc_data.get(GUARD).is_none() {
         world

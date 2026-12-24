@@ -61,6 +61,7 @@ fn seed_frintezza_rooms(world: &mut World, room_size: usize) {
             open_time: 0,
             close_time: -1,
             random_time: 0,
+            is_wall: false,
         });
     }
     let room = |name: &str| SpawnGroup {

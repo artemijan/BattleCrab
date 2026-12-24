@@ -48,7 +48,7 @@ fn dock(x: i32, y: i32) -> VehiclePathPoint {
 /// Register `def` and spawn a ferry on it.
 fn spawn_on(world: &mut World, def: RouteDef) -> i32 {
     let route = world.boat_routes.register(def);
-    boats::spawn_boat(world, route)
+    boats::spawn_boat(world, route, 0)
 }
 
 /// A free (no-fare) harbor.

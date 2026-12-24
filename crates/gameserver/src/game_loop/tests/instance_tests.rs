@@ -214,6 +214,7 @@ fn seed_door_template(world: &mut World) {
         open_time: 0,
         close_time: -1,
         random_time: 0,
+        is_wall: false,
     });
 }
 

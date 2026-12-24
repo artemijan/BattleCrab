@@ -357,13 +357,21 @@ pub(crate) fn race_bypass(
     npc_oid: i32,
     command: &str,
 ) {
+    // The verbs are `RaceManager.onBypassFeedback`'s: at any other NPC they
+    // do nothing (the port let a forged bypass buy a ticket anywhere).
+    let is_race_manager = crate::game_loop::npc::npc_id_of(world, npc_oid)
+        .and_then(|id| world.data.npc_data.get(id))
+        .is_some_and(|t| t.type_name == "RaceManager");
+    if !is_race_manager {
+        return;
+    }
     match command.split(' ').next().unwrap_or("") {
         "BuyTicket" => buy_ticket(world, client_id, player, npc_oid, command),
         "ShowOdds" => show_odds(world, client_id, player, npc_oid),
         "ShowInfo" => show_info(world, client_id, npc_oid),
         "ShowTickets" => show_tickets(world, client_id, player, npc_oid),
         "ShowTicket" => show_ticket(world, client_id, player, npc_oid, command),
-        "CalculateWin" => calculate_win(world, player, command),
+        "CalculateWin" => calculate_win(world, client_id, player, npc_oid, command),
         "ViewHistory" => view_history(world, client_id, npc_oid),
         _ => {}
     }
@@ -383,6 +391,13 @@ fn buy_ticket(world: &mut World, client_id: u32, player: i32, npc_oid: i32, comm
         return;
     }
     let mut val = arg(command);
+    // J, fixed: Java stores any `val < 10` as the lane (9, 0 or a negative
+    // one mints a ticket on a lane that does not exist) and indexes the price
+    // table with `val - 11` up to 19 (an overrun). The port takes lanes 1–8
+    // and prices 11–18; anything else starts over.
+    if val < 0 || val == 9 || val == 19 {
+        val = 0;
+    }
     let mut t = ticket(world, player);
     if val == 0 {
         t = [0, 0];
@@ -438,21 +453,14 @@ fn buy_ticket(world: &mut World, client_id: u32, player: i32, npc_oid: i32, comm
             return;
         }
         let (lane, price) = (t[0], TICKET_PRICES[(t[1] - 1) as usize]);
-        let adena = world
-            .objects
-            .get_component::<Inventory>(&player)
-            .map_or(0, |i| i.adena());
-        if adena < price {
-            send_sm(world, client_id, sm_ids::YOU_DO_NOT_HAVE_ENOUGH_ADENA);
+        // `reduceAdena(FEE, price, this, true)`: refused when short, else
+        // taken with "$s1 adena disappeared." (the port took it silently).
+        if !inventory::reduce_adena(world, client_id, player, price) {
             return;
         }
         set_ticket(world, player, [0, 0]);
         let race_number = world.monster_race.race_number;
-        let mut changes: Vec<ItemChange> = world
-            .objects
-            .get_component_mut::<Inventory>(&player)
-            .map(|inv| inv.remove_item(ADENA_ID, price))
-            .unwrap_or_default();
+        let mut changes: Vec<ItemChange> = Vec::new();
         // Mint the ticket (enchant = race number, custom_type1 = lane,
         // custom_type2 = price / 100).
         if let Some(oids) = inventory::add_inventory_item(world, player, RACE_TICKET_ITEM, 1) {
@@ -554,7 +562,12 @@ fn show_ticket(world: &mut World, client_id: u32, player: i32, npc_oid: i32, com
         return;
     }
     let oid = arg(command);
-    let Some((race_id, lane, bet)) = ticket_fields(world, player, oid) else {
+    let Some((race_id, lane, bet)) = ticket_fields(world, player, oid)
+        .filter(|&(race_id, ..)| race_id != world.monster_race.race_number)
+    else {
+        // J, fixed: the race still running has a history row with no
+        // result yet, so Java shows (and cashes, for 1 %) a live ticket;
+        // `ShowTickets` already hides them.
         chat0(world, client_id, npc_oid);
         return;
     };
@@ -583,13 +596,22 @@ fn show_ticket(world: &mut World, client_id: u32, player: i32, npc_oid: i32, com
 }
 
 /// Java `CalculateWin <oid>`: destroy the ticket and pay its winnings —
-/// `bet * (lane == winner ? oddRate : 0.01)`.
-fn calculate_win(world: &mut World, player: i32, command: &str) {
-    if !world.cfg.general.allow_race {
-        return;
+/// `bet * (lane == winner ? oddRate : 0.01)` — then `Chat 0` on every path.
+fn calculate_win(world: &mut World, client_id: u32, player: i32, npc_oid: i32, command: &str) {
+    if world.cfg.general.allow_race {
+        cash_ticket(world, client_id, player, arg(command));
     }
-    let oid = arg(command);
-    let Some((race_id, lane, bet)) = ticket_fields(world, player, oid) else {
+    chat0(world, client_id, npc_oid);
+}
+
+/// The body of [`calculate_win`]: `destroyItem(FEE, ticket, this, true)`
+/// ("$s1 disappeared.") and `addAdena(REWARD, payout, this, true)` ("You have
+/// earned $s1 adena.", even for 0, capped at `MaxAdena`). The port sent
+/// neither message and showed no page after.
+fn cash_ticket(world: &mut World, client_id: u32, player: i32, oid: i32) {
+    let Some((race_id, lane, bet)) = ticket_fields(world, player, oid)
+        .filter(|&(race_id, ..)| race_id != world.monster_race.race_number)
+    else {
         return;
     };
     let Some(info) = world
@@ -601,20 +623,33 @@ fn calculate_win(world: &mut World, player: i32, command: &str) {
     else {
         return;
     };
-    // Destroy the ticket, then pay out.
     let removed = inventory::remove_inventory_item_change(world, player, oid, 1);
     if removed.is_none() {
         return;
     }
+    inventory::send_disappeared(world, client_id, RACE_TICKET_ITEM, 1);
     let payout = (bet as f64
         * if lane == info.first {
             info.odd_rate
         } else {
             0.01
         }) as i64;
+    let have = world
+        .objects
+        .get_component::<Inventory>(&player)
+        .map_or(0, |i| i.adena());
+    let payout = payout.min(world.cfg.character.max_adena - have).max(0);
     if payout > 0 {
         inventory::add_inventory_item(world, player, ADENA_ID, payout);
     }
+    send_to_client(
+        world,
+        client_id,
+        server_packets::system_message_with(
+            sm_ids::YOU_HAVE_EARNED_S1_ADENA,
+            &[SmParam::Long(payout)],
+        ),
+    );
     let mut changes: Vec<ItemChange> = removed.into_iter().collect();
     if let Some(inv) = world.objects.get_component::<Inventory>(&player)
         && let Some(it) = inv.first_of_item(ADENA_ID)
