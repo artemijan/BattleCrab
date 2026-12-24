@@ -18,7 +18,6 @@ use crate::game_loop::space::position::maybe_position;
 use crate::game_loop::{helpers, skills};
 
 use crate::game_loop::time::TICKS_PER_SECOND;
-use commons::util::rnd;
 use tracing::warn;
 
 use crate::game_loop::activities::fishing::is_fishing;
@@ -262,9 +261,9 @@ pub(crate) fn teleport_to_arena(world: &mut World) {
     // Shuffle, then split into teams. Java alternates from a random starting
     // side (`getRandomBoolean`), so the odd player lands on that random side.
     let mut roster = world.events.tvt.player_list.clone();
-    rnd::shuffle(&mut roster);
+    world.draw_shuffle(&mut roster);
     world.events.tvt.player_list = roster.clone();
-    let mut to_blue = rnd::chance(50.0);
+    let mut to_blue = world.draw_chance(50.0);
     for player in roster {
         super::arena::set_registered(world, player, false);
         set_on_event(world, player, true);

@@ -28,8 +28,6 @@
 
 use crate::game_loop::time::TICKS_PER_SECOND;
 
-use commons::util::rnd;
-
 use crate::model::components::combat::Casting;
 use crate::model::components::space::Movement;
 use crate::model::components::stats::{Speeds, Vitals};
@@ -257,7 +255,7 @@ pub(crate) fn animate_on_talk(world: &mut World, npc_oid: i32) {
     if world.cfg.npc.max_npc_animation > 0
         && spawn_scripts::random_animation_enabled(world, npc_oid, flag)
     {
-        on_random_animation(world, npc_oid, rnd::get(8));
+        on_random_animation(world, npc_oid, world.draw(8));
     }
 }
 
@@ -325,7 +323,7 @@ fn random_animation_think(world: &mut World, npc_oid: i32) {
         && !world.objects.has_component::<Movement>(&npc_oid)
         && !crate::game_loop::abnormal::is_blocked_from_actions(world, npc_oid);
     if idle {
-        on_random_animation(world, npc_oid, rnd::get_range(2, 3)); // Rnd.get(2, 3)
+        on_random_animation(world, npc_oid, world.draw_range(2, 3)); // Rnd.get(2, 3)
     }
     let delay = animation_delay_ticks(world, min_s, max_s);
     if let Some(ai) = world.objects.get_component_mut::<NpcAi>(&npc_oid) {
@@ -334,8 +332,8 @@ fn random_animation_think(world: &mut World, npc_oid: i32) {
 }
 
 /// `Rnd.get(min, max) * 1000` ms as ticks (inclusive of `max`).
-fn animation_delay_ticks(_world: &mut World, min_s: i32, max_s: i32) -> u64 {
-    let secs = rnd::get_range(min_s.max(0), max_s.max(min_s).max(0));
+fn animation_delay_ticks(world: &mut World, min_s: i32, max_s: i32) -> u64 {
+    let secs = world.draw_range(min_s.max(0), max_s.max(min_s).max(0));
     secs as u64 * TICKS_PER_SECOND
 }
 

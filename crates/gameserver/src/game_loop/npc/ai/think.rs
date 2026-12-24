@@ -79,7 +79,15 @@ pub(super) fn think(world: &mut World, npc_oid: i32) {
     // their castle's siege runs, which use the same scan/attack/chase to defend
     // against attackers. Both facts are memoized on the `Npc` core — no
     // template lookup on the every-NPC-every-second path.
-    if !npc.attackable_ai(world)
+    // A summon (`Servitor`/`Pet` templates, outside the Attackable subtree)
+    // runs its own `SummonAI` below, so it passes this gate too: without it a
+    // real summon never followed, fetched, walked up to an ordered skill or
+    // dropped a dead target (only the tests' Monster-typed summons did).
+    let summon = world
+        .objects
+        .has_component::<components::summons::ServitorOf>(&npc_oid);
+    if !summon
+        && !npc.attackable_ai(world)
         && !(npc.is_defender(world)
             && game_loop::siege::active_siege_guard_residence(world, npc_oid).is_some())
     {
@@ -89,10 +97,7 @@ pub(super) fn think(world: &mut World, npc_oid: i32) {
     // instead of scanning for prey, and only fights what its owner points it
     // at. Once ordered, the ordinary attack think below drives it — "attack the
     // most-hated" is the right behaviour once the order has seeded the list.
-    if world
-        .objects
-        .has_component::<components::summons::ServitorOf>(&npc_oid)
-    {
+    if summon {
         if core_ai_off {
             return;
         }

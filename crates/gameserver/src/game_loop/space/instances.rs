@@ -121,7 +121,7 @@ pub(crate) fn schedule_respawn(world: &mut World, npc_oid: i32) {
     };
     let delay = if random_secs > 0 {
         let earliest = (respawn_secs - random_secs).max(0);
-        commons::util::rnd::get_range(earliest, respawn_secs + random_secs)
+        world.draw_range(earliest, respawn_secs + random_secs)
     } else {
         respawn_secs
     };

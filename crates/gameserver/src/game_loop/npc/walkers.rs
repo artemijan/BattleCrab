@@ -19,7 +19,6 @@ use crate::game_loop::helpers::is_dead;
 use crate::model::components::space::Movement;
 use crate::model::npc::{NpcAi, NpcIntention};
 use crate::world::World;
-use commons::util::rnd;
 
 /// The sweep runs every tick: Java's `ArrivedTask` fires 100 ms plus the
 /// node's delay after the arrival, which a one-second sweep rounded up by
@@ -134,7 +133,7 @@ fn begin(world: &mut World, npc_oid: i32, route_idx: usize) {
     let mut forward = true;
     if crate::game_loop::space::position::maybe_position(world, npc_oid)
         .is_some_and(|p| p.x == first.x && p.y == first.y)
-        && let Some(next) = advance(route, 0, &mut forward)
+        && let Some(next) = advance(world, route, 0, &mut forward)
     {
         node = next;
     }
@@ -320,7 +319,7 @@ pub(crate) fn walker_tick(world: &mut World) {
             // A route that has run out ends there, whatever its last node's
             // delay.
             let mut forward = state.forward;
-            let over = advance(route, state.node, &mut forward).is_none();
+            let over = advance(world, route, state.node, &mut forward).is_none();
             state.travelling = false;
             state.resume_at = world.tick + delay_ticks;
             if over {
@@ -358,7 +357,7 @@ pub(crate) fn walker_tick(world: &mut World) {
             .data
             .routes
             .get(state.route_idx)
-            .and_then(|route| advance(route, state.node, &mut state.forward));
+            .and_then(|route| advance(world, route, state.node, &mut state.forward));
         let Some(next) = next else {
             // A non-repeating route ends at its last node.
             world.objects.remove_component::<WalkState>(&oid);
@@ -381,6 +380,7 @@ pub(crate) fn walker_tick(world: &mut World) {
 /// index was already incremented past the end — landing on the second-to-last
 /// node, which is the first step of the return leg.
 fn advance(
+    world: &World,
     route: &crate::data::route_data::WalkRoute,
     current: usize,
     forward: &mut bool,
@@ -396,7 +396,7 @@ fn advance(
         }
         let mut next = current;
         while next == current {
-            next = rnd::get(count as i32) as usize;
+            next = world.draw(count as i32) as usize;
         }
         return Some(next);
     }

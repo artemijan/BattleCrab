@@ -14,7 +14,8 @@ use crate::scheduler::ScheduledTask;
 
 #[test]
 fn roll_speeds_picks_the_fastest_lane_as_the_winner() {
-    let (speeds, first, second) = roll_speeds();
+    let (world, ..) = test_world();
+    let (speeds, first, second) = roll_speeds(&world);
 
     // Totals per lane (monster index i → lane i + 1, as Java reads it).
     let totals: Vec<(i32, i32)> = (0..8)

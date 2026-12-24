@@ -1084,6 +1084,11 @@ impl World {
             teleport_watchdog_due: FxHashMap::default(),
             auto_potion_players: rustc_hash::FxHashSet::default(),
             auto_play_idle: FxHashMap::default(),
+            // A test world draws from a fixed seed, so a roll a test does not
+            // force is still the same on every run (no run-to-run flakes).
+            #[cfg(test)]
+            rng: std::cell::RefCell::new(rand::SeedableRng::seed_from_u64(0x5EED)),
+            #[cfg(not(test))]
             rng: std::cell::RefCell::new(rand::make_rng()),
             quest_attack_skill: None,
             skill_item_potion: false,
@@ -1456,6 +1461,35 @@ impl World {
             return v;
         }
         self.rng.borrow_mut().random_range(0..bound.max(1))
+    }
+
+    /// `Rnd.get(n)` from the seeded world rng, past the forced-roll queue: the
+    /// AI's incidental draws (animation timers, heading, follow offsets, which
+    /// skill of a bucket) stay reproducible under a seed without eating the
+    /// rolls a test forces for the outcome it asserts.
+    pub fn draw(&self, n: i32) -> i32 {
+        if n <= 0 {
+            return 0;
+        }
+        self.rng.borrow_mut().random_range(0..n)
+    }
+
+    /// `Rnd.get(min, max)`, inclusive, as [`Self::draw`].
+    pub fn draw_range(&self, min: i32, max: i32) -> i32 {
+        if min >= max {
+            return min;
+        }
+        self.rng.borrow_mut().random_range(min..=max)
+    }
+
+    /// `Rnd.chance(percent)`, as [`Self::draw`].
+    pub fn draw_chance(&self, chance: f64) -> bool {
+        self.rng.borrow_mut().random_range(0.0..100.0) < chance
+    }
+
+    /// `Collections.shuffle`, as [`Self::draw`].
+    pub fn draw_shuffle<T>(&self, slice: &mut [T]) {
+        rand::seq::SliceRandom::shuffle(slice, &mut *self.rng.borrow_mut());
     }
 
     /// Java `Rnd.nextDouble()` in `[0, 1)`, quantized through `roll()` so

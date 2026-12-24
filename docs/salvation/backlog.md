@@ -19,43 +19,39 @@ need an audit first. V items come first in each group.
 
 ## Skills/effects
 
-- [ ] **M** SkillList lacks Java's 300 ms debounce (sendSkillList coalesces the calls within 300 ms and sends AcquireSkillList with it) — round23-backlog-skills §41
+- [ ] **M** A pet's weapon is still read through the `Inventory` for its weapon stats (`calcWeaponBaseValue`), blow crit, dragon weapon, on-crit procs and weapon conditions (Java's `Pet.getActiveWeaponInstance`) — round27-backlog-npc-combat §Left
 
 ## NPC/AI
 
-- [ ] **M** AttackableAI leash: Java sets the MOVE_TO intention to the spawn point (the mob walks back); the port teleports it home (a documented deviation) — round23-backlog-npc-ai §10, §Left
+- [ ] **M** Follow Java (user decision 2026-12-24): the AttackableAI leash walks the mob home (MOVE_TO the spawn) instead of teleporting it — round23-backlog-npc-ai §10
+- [ ] **M** A routed plain chase (ground item, door) tests "in range" every tick; Java only at its think moments — round27-backlog-npc-combat §Left
+- [ ] **M** An off-geodata NPC move under 1 unit returns; Java walks the tiny leg and arrives next tick — round27-backlog-npc-combat §Left
 
 ## Network/packets
 
+- [ ] **M** Follow Java (user decision 2026-12-24): AttackRequest on an unselected target only selects it (`target.onAction`); the second request attacks — round10-combat-packets §2.8
+- [ ] **M** Follow Java (user decision 2026-12-24): drop the port-only SHORTCUT-macro refusal (SM 810) — round16-skill-progression-windows §3.3
 - [ ] **M** `CharacterCreate` has no `FakePlayerData.getProperName` refusal (bites only with fake players loaded) — round24-backlog-net-a §Left
 - [ ] **M** UserInfo partial masks: `broadcastModifiedStats`' per-stat masks are sent for a buff landing and leaving; the other `recalculateStats(true)` paths (passive refreshes, night stats, options, clan and ability skills, equip) still send the full UserInfo — round27-backlog-world-net §4
-- [ ] **M** AttackRequest on an unselected target selects and attacks in one step; Java's target.onAction only selects. Needs a decision — round10-combat-packets §2.8, round23-backlog-net-a §19
 - [ ] **M** Item row T1 of an unworn item is 0, not Item._locData (slot saved by RequestSaveInventoryOrder); check whether the client grid reads it — round11-inventory-packets §3.2, round23-backlog-net-a §32
-- [ ] **M** sendItemList/sendInventoryUpdate/updateAdenaAndWeight/sendStorageMaxCount have no 100/250/800 ms debounce like Java (one update per change, decision F131) — round11-inventory-packets §3.6, round11-player-c/-d §Not reached, round23-backlog-net-a §33
 - [ ] **V** Client check: the summon-type byte now follows Java (servitor 1, pet 2); confirm the pet/servitor windows and party summon rows — round14-summons-pets §1.1, round23-backlog-net-b §17
 - [ ] **V** Client check: type-1 `ExShowScreenMessage` (TvT banners, Sibi coin line) and the SystemMessage byte parameter (type 20, CoC countdown) — round14-npc-dialogs-messages §6, round23-backlog-net-b §18
-- [ ] **M** `ExStorageMaxCount`'s 300 ms debounce (the F131 one-update-per-change decision) — round16-skill-progression-windows §2.4, round23-backlog-net-b §27
-- [ ] **V** Macros holding a SHORTCUT command are refused (SM 810): a port-only anti-AFK rule Java does not have — needs the user's decision — round16-skill-progression-windows §3.3, round23-backlog-net-b §29
 
 ## Bosses/instances
 
 
 ## Quests
 
-- [ ] **J** Q454: a soldier struck mid-escort never arrives (script value 1 fails `onMoveFinished`'s value-2 check), so the escort times out, as in Java; keep or fix is a user decision — round25-backlog-quests §Left
-- [ ] **M** `seal_of_shilen_missions.rs` (493, 569) gates the kill credit on a 3D AltPartyRange that Java's `actionForEachPlayer` does not have, with no recorded reason (keep or drop: user decision) — round23-backlog-quests §10, round24-backlog-quests §2
+- [ ] **M** Follow Java (user decision 2026-12-24): Q493/569 kill credit without the extra 3D AltPartyRange gate — round23-backlog-quests §10
+- [ ] **J** Fix (user decision 2026-12-24): Q454 a soldier struck mid-escort still arrives; Q623 a 940–999 roll pays instead of taking the ingredients for nothing (J, fixed) — round25-backlog-quests §Left, round5-quests-a §623.1
 - [ ] **M** Movie ids 24-30 not checked against the client's movie table — round9-quests §Not reached, round23-backlog-quests §19
 - [ ] **M** Q465: nothing in Java frees a Fairy Citizen (32923), so no Mark of Friendship is given and the quest cannot finish; a stranger's freed citizen gets the no-quest page where Java shows nothing — round22-quests-b7 §Left, round23-backlog-quests §24
 - [ ] **M** Q10876, 10882, 10883: no source for the stew, the storybooks or the two bosses (Java's own TODOs), so they cannot finish — round22-quests-b9 §Left, round23-backlog-quests §31
-- [ ] **M** Q188 is offered to anyone who finished 184 without a certificate, even after spending it on 186 (as Java; 185's path checks 186/187 untaken): bug or intended choice needs a user decision — round22-quests-b5 §Left, round23-backlog-quests §33
 - [ ] **M** Q10353, 482, 483: Rieyi, Kyuori and Ende spawn nowhere in Salvation's data; 10353's buttons name a `Rieye` script Java lacks too — round22-quests-b5 §Left, round23-backlog-quests §34
-- [ ] **J** Q623 The Finest Food: a roll of 940–999 takes 300 ingredients and pays nothing (Java quirk copied) — round5-quests-a §623.1, round23-backlog-quests §36
-- [ ] **J** Q10530: Java's Den of Evil hint shown at Dragon Valley is kept as written — round7-quests-b §Not reached, round23-backlog-quests §37
 
 ## Admin
 
-- [ ] **M** `//geomap_reload` (GeoEngine.reloadRegion) not ported; needs the region table behind a lock or atomic swap — round12-geodata §Left, round23-backlog-admin §8
-- [ ] **M** Shutdown: `PrecautionaryRestartManager` and the DB backup not ported (both off in the dist: `PrecautionaryRestartEnabled = False`, `BackupDatabase = False`) — round15-lifecycle-vehicles §Left, round23-backlog-admin §9, round25-backlog-admin §4
+- [ ] **M** `admin/debug_draw.rs` and `admin/spawn_file.rs` keep their own copies of the world grid constants now in `world.rs` — round27-backlog-world-net §Left
 - [ ] **M** `//quest_info` lists listener types in a fixed order (no ordered listener registry) — round21-admin-bosses-events-quests §Left, round25-backlog-admin §9, round26-backlog-admin-other §4
 
 ## Data/datapack
@@ -64,14 +60,7 @@ need an audit first. V items come first in each group.
 ## Other
 
 - [ ] **T** Test suite speed on CI (user request 2026-12-24): analysis and plan in `docs/test-suite-optimization.md` — CI pipeline (drop the redundant build step, no debuginfo, sharded nextest archive; then re-enable PostgreSQL), datapack loading in tests (Arc + copy-on-write `world.data`, per-catalogue snapshots), the >10 s tail
-- [ ] **M** Item auction / commission DB-failure branches (deleteItemFromDB false, insert exceptions) not ported; the port's writes are fire-and-forget — round4-auction §Not reached, round23-backlog-other-a §11
-- [ ] **M** In-game clock anchored to UTC midnight; Java's GameTimeTaskManager._referenceTime is local midnight, so on a non-UTC server day/night and the CharSelected clock shift — round10-player-ai §6.1, round23-backlog-other-b §1
-- [ ] **M** Teleport half-price window reads UTC; Java reads server local time — round13-skill-trees-item-data §5.6, round23-backlog-other-b §15
 - [ ] **M** Login link: `sendTempBan`/`sendMail` (SecondaryAuth, off on the dist) and `sendChangePassword` (`AllowChangePassword`, off) callers not ported — round15-lifecycle-vehicles §Left, round23-backlog-other-b §23
-- [ ] **M** Cron (`SchedulingPattern`) and LongTimeEvent dates run in UTC — round15-lifecycle-vehicles §Left; round15-quest-runtime-instances §5.4, round23-backlog-other-b §24
-- [ ] **M** Teleporter half-price window read in UTC — round17-economy-leftovers §Left, round23-backlog-other-b §31
-- [ ] **M** `Clan.setLevel` creates a clan forum DB row (`ForumsBBSManager`, ClanRoot) when the community board is on; the port does not (nothing reads the row) — round23-backlog-other-b §3, §Left
-- [ ] **J** Timezone, user decision: the port runs on UTC throughout, so the in-game clock's midnight, the teleport half-price windows, cron and LongTimeEvent dates differ from Java's server-local time on a non-UTC host; fixing it needs port-wide timezone support — round23-backlog-other-b §1, §15, §24, §31
 
 ## Won't fix (reason recorded)
 
@@ -223,3 +212,17 @@ need an audit first. V items come first in each group.
 
 
 - **M** Q756: the Lesser Zahak drop of Zahak's Petra is the port's own (F216); kept by user decision 2026-12-24, without it the quest cannot start — round22-quests-b8 §Left
+- [x] **M** SkillList lacks Java's 300 ms debounce (sendSkillList coalesces the calls within 300 ms and sends AcquireSkillList with it) — round23-backlog-skills §41 — **user decision 2026-12-24: one update per change kept (F131), no debounce**
+- [x] **M** sendItemList/sendInventoryUpdate/updateAdenaAndWeight/sendStorageMaxCount have no 100/250/800 ms debounce like Java (one update per change, decision F131) — round11-inventory-packets §3.6, round11-player-c/-d §Not reached, round23-backlog-net-a §33 — **user decision 2026-12-24: one update per change kept (F131), no debounce**
+- [x] **M** `ExStorageMaxCount`'s 300 ms debounce (the F131 one-update-per-change decision) — round16-skill-progression-windows §2.4, round23-backlog-net-b §27 — **user decision 2026-12-24: one update per change kept (F131), no debounce**
+- [x] **M** Q188 is offered to anyone who finished 184 without a certificate, even after spending it on 186 (as Java; 185's path checks 186/187 untaken): bug or intended choice needs a user decision — round22-quests-b5 §Left, round23-backlog-quests §33 — **user decision 2026-12-24: kept as Java**
+- [x] **J** Q10530: Java's Den of Evil hint shown at Dragon Valley is kept as written — round7-quests-b §Not reached, round23-backlog-quests §37 — **user decision 2026-12-24: kept as written**
+- [x] **M** `//geomap_reload` (GeoEngine.reloadRegion) not ported; needs the region table behind a lock or atomic swap — round12-geodata §Left, round23-backlog-admin §8 — **user decision 2026-12-24: not ported (the lock would slow every geodata query)**
+- [x] **M** Shutdown: `PrecautionaryRestartManager` and the DB backup not ported (both off in the dist: `PrecautionaryRestartEnabled = False`, `BackupDatabase = False`) — round15-lifecycle-vehicles §Left, round23-backlog-admin §9, round25-backlog-admin §4 — **user decision 2026-12-24: not ported (both off in the dist)**
+- [x] **M** Item auction / commission DB-failure branches (deleteItemFromDB false, insert exceptions) not ported; the port's writes are fire-and-forget — round4-auction §Not reached, round23-backlog-other-a §11 — **user decision 2026-12-24: not ported**
+- [x] **M** In-game clock anchored to UTC midnight; Java's GameTimeTaskManager._referenceTime is local midnight, so on a non-UTC server day/night and the CharSelected clock shift — round10-player-ai §6.1, round23-backlog-other-b §1 — **user decision 2026-12-24: the port stays on UTC (prod runs UTC)**
+- [x] **M** Teleport half-price window reads UTC; Java reads server local time — round13-skill-trees-item-data §5.6, round23-backlog-other-b §15 — **user decision 2026-12-24: the port stays on UTC**
+- [x] **M** Cron (`SchedulingPattern`) and LongTimeEvent dates run in UTC — round15-lifecycle-vehicles §Left; round15-quest-runtime-instances §5.4, round23-backlog-other-b §24 — **user decision 2026-12-24: the port stays on UTC**
+- [x] **M** Teleporter half-price window read in UTC — round17-economy-leftovers §Left, round23-backlog-other-b §31 — **user decision 2026-12-24: the port stays on UTC**
+- [x] **M** `Clan.setLevel` creates a clan forum DB row (`ForumsBBSManager`, ClanRoot) when the community board is on; the port does not (nothing reads the row) — round23-backlog-other-b §3, §Left — **user decision 2026-12-24: not ported (nothing reads the row)**
+- [x] **J** Timezone, user decision: the port runs on UTC throughout, so the in-game clock's midnight, the teleport half-price windows, cron and LongTimeEvent dates differ from Java's server-local time on a non-UTC host; fixing it needs port-wide timezone support — round23-backlog-other-b §1, §15, §24, §31 — **user decision 2026-12-24: the port stays on UTC**

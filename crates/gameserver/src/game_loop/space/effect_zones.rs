@@ -17,7 +17,6 @@
 
 use crate::game_loop::skills::skill_by_id;
 use crate::game_loop::space::position::maybe_position;
-use commons::util::rnd;
 
 use crate::data::zone_data::ZoneKind;
 use crate::game_loop::helpers::spend_mp;
@@ -100,7 +99,7 @@ pub(crate) fn effect_zone_tick(world: &mut World) {
         for oid in players {
             // Java rolls the chance once per creature, then applies every
             // skill — not once per skill.
-            if rnd::get(100) >= params.chance {
+            if world.draw(100) >= params.chance {
                 continue;
             }
             for &(skill_id, skill_level) in &params.skills {

@@ -8,7 +8,6 @@ use crate::data::item_data::ADENA_ID;
 use crate::game_loop::character::inventory;
 use crate::game_loop::helpers::send_to_client;
 use crate::game_loop::time::MILLIS_PER_MINUTE;
-use commons::util::rnd;
 use tracing::info;
 
 use crate::db::DbCommand;
@@ -338,7 +337,7 @@ fn create_auction(world: &mut World, instance_id: i32, after: i64) -> i32 {
         return world.item_auctions.alloc_auction_id();
     };
     let sched = cfg.schedule;
-    let item = &cfg.items[rnd::get(cfg.items.len() as i32) as usize];
+    let item = &cfg.items[world.draw(cfg.items.len() as i32) as usize];
     let (auction_item_id, length_min) = (item.auction_item_id, item.auction_length_min);
 
     let starting_time = crate::model::item_auction::next_date(

@@ -57,19 +57,22 @@ fn monster(level: i32) -> crate::data::npc_data::NpcTemplate {
 
 #[test]
 fn an_eligible_monster_wins_the_certain_roll() {
-    assert!(roll_champion(&champion_on(), &monster(40)));
+    assert!(roll_champion(&test_world().0, &champion_on(), &monster(40)));
 }
 
 #[test]
 fn the_master_gate_and_the_frequency_each_stop_the_roll() {
     let mut cfg = champion_on();
     cfg.enable = false;
-    assert!(!roll_champion(&cfg, &monster(40)), "ChampionEnable = False");
+    assert!(
+        !roll_champion(&test_world().0, &cfg, &monster(40)),
+        "ChampionEnable = False"
+    );
 
     let mut cfg = champion_on();
     cfg.frequency = 0;
     assert!(
-        !roll_champion(&cfg, &monster(40)),
+        !roll_champion(&test_world().0, &cfg, &monster(40)),
         "ChampionFrequency = 0 disables the roll even with the feature on"
     );
 }
@@ -83,29 +86,38 @@ fn the_guard_chain_excludes_every_kind_java_excludes() {
 
     let mut folk = monster(40);
     folk.type_name = "Folk".into();
-    assert!(!roll_champion(&cfg, &folk), "not in the Monster subtree");
+    assert!(
+        !roll_champion(&test_world().0, &cfg, &folk),
+        "not in the Monster subtree"
+    );
 
     let mut quest_mob = monster(40);
     quest_mob.title = "Quest Monster".into();
     assert!(
-        !roll_champion(&cfg, &quest_mob),
+        !roll_champion(&test_world().0, &cfg, &quest_mob),
         "isQuestMonster() — the title contains \"Quest\""
     );
 
     let mut undying = monster(40);
     undying.undying = true;
-    assert!(!roll_champion(&cfg, &undying), "<status undying=\"true\">");
+    assert!(
+        !roll_champion(&test_world().0, &cfg, &undying),
+        "<status undying=\"true\">"
+    );
 
     let mut raid = monster(40);
     raid.type_name = "RaidBoss".into();
     assert!(
-        !roll_champion(&cfg, &raid),
+        !roll_champion(&test_world().0, &cfg, &raid),
         "raid bosses are never champions"
     );
 
     let mut grand = monster(40);
     grand.type_name = "GrandBoss".into();
-    assert!(!roll_champion(&cfg, &grand), "…nor grand bosses");
+    assert!(
+        !roll_champion(&test_world().0, &cfg, &grand),
+        "…nor grand bosses"
+    );
 }
 
 /// The level window is inclusive on both ends, and it reads the *monster's*
@@ -116,10 +128,22 @@ fn the_level_window_is_inclusive_on_both_ends() {
     cfg.min_level = 30;
     cfg.max_level = 85;
 
-    assert!(!roll_champion(&cfg, &monster(29)), "below the window");
-    assert!(roll_champion(&cfg, &monster(30)), "min is inclusive");
-    assert!(roll_champion(&cfg, &monster(85)), "max is inclusive");
-    assert!(!roll_champion(&cfg, &monster(86)), "above the window");
+    assert!(
+        !roll_champion(&test_world().0, &cfg, &monster(29)),
+        "below the window"
+    );
+    assert!(
+        roll_champion(&test_world().0, &cfg, &monster(30)),
+        "min is inclusive"
+    );
+    assert!(
+        roll_champion(&test_world().0, &cfg, &monster(85)),
+        "max is inclusive"
+    );
+    assert!(
+        !roll_champion(&test_world().0, &cfg, &monster(86)),
+        "above the window"
+    );
 }
 
 // ---------------------------------------------------------------------------

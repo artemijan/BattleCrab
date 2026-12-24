@@ -11,7 +11,6 @@ use crate::model::components::space::{NpcFollow, Position};
 use crate::model::npc::NpcAi;
 use crate::scheduler::ScheduledTask;
 use crate::world::World;
-use commons::util::rnd;
 
 /// The next point of `CreatureFollowNormalTask`'s one server-wide 1000 ms
 /// schedule after `tick`: every follower is re-aimed on the same grid, not a
@@ -122,7 +121,7 @@ pub(crate) fn follow_step(world: &mut World, npc_oid: i32, target_oid: i32) -> b
     ) else {
         return false;
     };
-    let range = rnd::get_range(50, 100);
+    let range = world.draw_range(50, 100);
     let (dx, dy, dz) = (
         f64::from(target.x - me.x),
         f64::from(target.y - me.y),
@@ -136,8 +135,8 @@ pub(crate) fn follow_step(world: &mut World, npc_oid: i32, target_oid: i32) -> b
         return false;
     }
     if crate::game_loop::npc::doppelganger::is_doppelganger(world, npc_oid) {
-        let x = target.x + rnd::get_range(-range, range);
-        let y = target.y + rnd::get_range(-range, range);
+        let x = target.x + world.draw_range(-range, range);
+        let y = target.y + world.draw_range(-range, range);
         super::movement::move_npc_to(world, npc_oid, x, y, target.z);
     } else {
         chase(world, npc_oid, target_oid, f64::from(range));

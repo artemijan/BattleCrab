@@ -309,8 +309,10 @@ fn a_big_chamber_ends_with_aenkinel() {
 #[test]
 fn the_chests_of_delusion() {
     let (mut lucky, mut blown) = (false, false);
-    for _ in 0..60 {
+    for seed in 0..60 {
         let (mut world, _rx, _mate) = pair(85);
+        // A test world starts from one fixed seed: give each run its own.
+        *world.rng.borrow_mut() = rand::SeedableRng::seed_from_u64(seed);
         let guardian = npc_here(&mut world, 32658);
         talk(&mut world, guardian, "ChamberOfDelusionEast");
         let id = arrive(&mut world);

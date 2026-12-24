@@ -20,8 +20,6 @@
 use crate::game_loop::space::position::maybe_position;
 use crate::game_loop::{helpers, npc, skills};
 
-use commons::util::rnd;
-
 use crate::data::npc_ai_skills::AiSkillScope;
 use crate::data::npc_data::AiType;
 use crate::game_loop::net::broadcast;
@@ -73,7 +71,7 @@ pub(crate) fn try_cast(world: &mut World, npc_oid: i32, target_oid: i32) -> bool
         .objects
         .has_component::<crate::model::components::space::Movement>(&npc_oid);
     let mage = ai_type == AiType::Mage;
-    if !mage && (moving || !has_skill_chance(min_chance, max_chance)) {
+    if !mage && (moving || !has_skill_chance(world, min_chance, max_chance)) {
         return false;
     }
 
@@ -88,7 +86,9 @@ pub(crate) fn try_cast(world: &mut World, npc_oid: i32, target_oid: i32) -> bool
     {
         let hp_pct = hp_percent(world, heal_target);
         let heal_chance = (100.0 - hp_pct) * 1.5;
-        if rnd::chance(heal_chance) && cast_at(world, npc_oid, heal_target, &skill, Rung::Support) {
+        if world.draw_chance(heal_chance)
+            && cast_at(world, npc_oid, heal_target, &skill, Rung::Support)
+        {
             return true;
         }
     }
@@ -257,7 +257,7 @@ pub(crate) fn try_suicide(world: &mut World, npc_oid: i32, target_oid: i32) -> b
     };
     if !ai_skills.get(AiSkillScope::Suicide).is_empty()
         && (hp_percent(world, npc_oid) as i32) < 30
-        && has_skill_chance(min_chance, max_chance)
+        && has_skill_chance(world, min_chance, max_chance)
         && let Some(skill) = pick(world, &ai_skills, AiSkillScope::Suicide, npc_oid)
         && cast_at(world, npc_oid, target_oid, &skill, Rung::Offensive)
     {
@@ -389,9 +389,9 @@ pub(crate) fn cast_ordered_by_owner(
 }
 
 /// `Npc.hasSkillChance()` — `Rnd.get(100) < Rnd.get(min, max)`.
-fn has_skill_chance(min: i32, max: i32) -> bool {
-    let ceiling = rnd::get_range(min, max);
-    rnd::chance(ceiling as f64)
+fn has_skill_chance(world: &World, min: i32, max: i32) -> bool {
+    let ceiling = world.draw_range(min, max);
+    world.draw_chance(ceiling as f64)
 }
 
 /// Pick a random skill from a bucket (Java `Rnd.get(list.size())`) and resolve
@@ -407,7 +407,7 @@ fn pick(
     if bucket.is_empty() {
         return None;
     }
-    let (id, level) = bucket[rnd::get(bucket.len() as i32) as usize];
+    let (id, level) = bucket[world.draw(bucket.len() as i32) as usize];
     let skill = world.data.skill_data.get(id, level)?;
     check_use_conditions(world, npc_oid, skill).then(|| skill.clone())
 }
@@ -852,10 +852,10 @@ fn skill_target_reconsider(
     pick_random(world, &valid)
 }
 
-fn pick_random(_world: &World, candidates: &[i32]) -> Option<i32> {
+fn pick_random(world: &World, candidates: &[i32]) -> Option<i32> {
     match candidates.len() {
         0 => None,
-        n => Some(candidates[rnd::get(n as i32) as usize]),
+        n => Some(candidates[world.draw(n as i32) as usize]),
     }
 }
 

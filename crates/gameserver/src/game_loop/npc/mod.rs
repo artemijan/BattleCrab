@@ -20,7 +20,6 @@ use crate::model::npc::{AggroList, Npc, NpcAi};
 use crate::network::server_packets;
 use crate::scheduler::ScheduledTask;
 use crate::world::{World, region_of};
-use commons::util::rnd;
 
 pub(crate) mod ai;
 pub(crate) mod area;
@@ -522,10 +521,14 @@ pub(crate) fn spawn_minion_npc_at(
 /// right after the spawn instead, which is observationally the same because
 /// nothing has looked at the NPC in between.
 ///
-/// Rolls on the global `rnd` stream (like the enchant glow beside it), not
-/// `World::roll`, so it cannot shift the forced-roll sequences combat tests
-/// depend on.
-pub(crate) fn roll_champion(cfg: &crate::config::ChampionConfig, t: &NpcTemplate) -> bool {
+/// Draws from the seeded world rng past the forced-roll queue
+/// ([`World::draw`]), so it cannot shift the forced-roll sequences combat
+/// tests depend on.
+pub(crate) fn roll_champion(
+    world: &World,
+    cfg: &crate::config::ChampionConfig,
+    t: &NpcTemplate,
+) -> bool {
     if !cfg.enable
         || !t.is_monster()
         || t.is_quest_monster()
@@ -540,7 +543,7 @@ pub(crate) fn roll_champion(cfg: &crate::config::ChampionConfig, t: &NpcTemplate
     // `Config.CHAMPION_ENABLE_IN_INSTANCES || getInstanceId() == 0`. Every
     // spawn path that exists today is world-instance 0, so the left arm never
     // decides anything yet — kept so instanced spawns inherit the right gate.
-    rnd::get(100) < cfg.frequency
+    world.draw(100) < cfg.frequency
 }
 
 /// Assemble one NPC entity (components, region index, `onSpawn` hook). Shared
@@ -584,14 +587,14 @@ fn spawn_npc_entity(
     // pulled back inside, after the geodata snap.
     let (x, y) = crate::world::pull_inside_world(x, y);
     let heading = if heading < 0 {
-        rnd::get(RANDOM_HEADING_BOUND)
+        world.draw(RANDOM_HEADING_BOUND)
     } else {
         heading
     };
 
     // `Attackable.onRespawn`'s champion lottery. Rolled here, before the stats
     // are finalized, because it multiplies them.
-    let champion = roll_champion(&world.cfg.champion, t);
+    let champion = roll_champion(world, &world.cfg.champion, t);
     let object_id = build_npc_entity(
         world,
         npc_id,
@@ -700,7 +703,7 @@ fn build_npc_entity(
         display_effect: 0,
         // Java `Npc` ctor: the visual weapon glow, rolled once per instance.
         enchant_effect: if world.cfg.npc.enable_random_enchant_effect {
-            rnd::get_range(4, 21)
+            world.draw_range(4, 21)
         } else {
             t.weapon_enchant
         },
@@ -823,7 +826,10 @@ pub(crate) fn random_territory_point(
     if territories.is_empty() {
         return None;
     }
-    let territory = &territories[rnd::get(territories.len() as i32) as usize];
+    let territory = {
+        use rand::RngExt;
+        &territories[rng.random_range(0..territories.len())]
+    };
     let (cx, cy, cz) = territory.center_point();
     let inside_banned = |x: i32, y: i32, z: i32| {
         banned
@@ -994,8 +1000,8 @@ pub(crate) fn randomize_spawn_point(
     }
     let range = cfg.max_range;
     let (rx, ry) = (
-        x + rnd::get_range(-range, range),
-        y + rnd::get_range(-range, range),
+        x + world.draw_range(-range, range),
+        y + world.draw_range(-range, range),
     );
     // `canMoveToTarget && canSeeTarget` — keep the mob out of geometry.
     if world.geo.can_move_to_target(x, y, z, rx, ry, z)

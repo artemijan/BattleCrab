@@ -1086,6 +1086,35 @@ fn a_summon_returns_to_its_owner_when_its_target_dies() {
     assert!(is_following(&world, s), "back to its owner");
 }
 
+/// The same through the AI pass, with a real `Servitor` template (not the
+/// Monster-typed one `add_test_npc` leaves on `PANTHER`): a summon is outside
+/// the Attackable subtree, and the monster-AI gate used to turn it away before
+/// its `SummonAI` branch, so on a live server it never went back to its owner.
+#[test]
+fn a_servitor_typed_summon_thinks_through_the_ai_pass() {
+    let (mut world, _db, _l) = servitor_world();
+    let _rx = ingame_caster(&mut world, CID, OWNER, 0, 0);
+    let s = summon_servitor(&mut world, OWNER, PANTHER + 1, 283, 0, 0, 0).unwrap();
+    assert_eq!(
+        world
+            .objects
+            .get_component::<crate::model::npc::Npc>(&s)
+            .and_then(|n| n.template(&world))
+            .map(|t| t.type_name.clone())
+            .as_deref(),
+        Some("Servitor")
+    );
+    add_test_npc(&mut world, FOE, 99_100, "Monster", 20, 200, 0, 0);
+    assert!(summon_attack(&mut world, s, FOE));
+    assert!(!is_following(&world, s));
+
+    kill(&mut world, FOE);
+    advance_world(&mut world, 20);
+
+    assert_eq!(intention_of(&world, s), NpcIntention::Active);
+    assert!(is_following(&world, s), "back to its owner");
+}
+
 /// Hold is kept apart from the current order: a summon told to hold before
 /// the fight stays at the corpse, and Stop does not make it follow either.
 #[test]

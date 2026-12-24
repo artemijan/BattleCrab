@@ -10,8 +10,6 @@ use crate::game_loop::helpers::send_to_client;
 use crate::game_loop::time::TICKS_PER_SECOND;
 use rustc_hash::FxHashMap;
 
-use commons::util::rnd;
-
 use crate::data::zone_data::ZoneKind;
 use crate::db::DbCommand;
 use crate::game_loop::character::inventory;
@@ -45,7 +43,7 @@ const RACE_START_SOUND: &str = "ItemSound2.race_start";
 /// Java's every reader takes it (`getFirstPlace() + 1`, `getMonsters()[lane -
 /// 1]`, `getOdds().get(i)`). A tie goes to the later lane. Each step is
 /// `Rnd.get(60) + 65` (65..=124), except the final step which is a flat 100.
-pub(crate) fn roll_speeds() -> ([[i32; 20]; LANES], (i32, i32), (i32, i32)) {
+pub(crate) fn roll_speeds(world: &World) -> ([[i32; 20]; LANES], (i32, i32), (i32, i32)) {
     let mut speeds = [[0i32; 20]; LANES];
     let mut first = (0i32, 0i32);
     let mut second = (0i32, 0i32);
@@ -55,7 +53,7 @@ pub(crate) fn roll_speeds() -> ([[i32; 20]; LANES], (i32, i32), (i32, i32)) {
             *step = if j == 19 {
                 100
             } else {
-                rnd::get_range(65, 124)
+                world.draw_range(65, 124)
             };
             total += *step;
         }
@@ -242,7 +240,7 @@ fn new_race(world: &mut World) {
     });
 
     let mut templates: Vec<i32> = (FIRST_RACER_TEMPLATE..=LAST_RACER_TEMPLATE).collect();
-    rnd::shuffle(&mut templates);
+    world.draw_shuffle(&mut templates);
     for (lane, &template) in templates.iter().take(LANES).enumerate() {
         let oid = world.next_npc_object_id;
         world.next_npc_object_id += 1;
@@ -250,7 +248,7 @@ fn new_race(world: &mut World) {
         world.monster_race.monster_templates[lane] = template;
     }
 
-    let (speeds, first, second) = roll_speeds();
+    let (speeds, first, second) = roll_speeds(world);
     world.monster_race.speeds = speeds;
     world.monster_race.first = first;
     world.monster_race.second = second;

@@ -1633,7 +1633,7 @@ fn player_follow_pass(world: &mut World, object_id: i32, target_object_id: i32) 
             .remove_component::<components::combat::Intent>(&object_id);
         return;
     };
-    let range = commons::util::rnd::get_range(50, 100);
+    let range = world.draw_range(50, 100);
     let (dx, dy, dz) = (
         (target.x - actor.x) as f64,
         (target.y - actor.y) as f64,

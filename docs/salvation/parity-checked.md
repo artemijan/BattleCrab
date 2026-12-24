@@ -555,3 +555,17 @@ fixed lines pruned, the rest re-recorded with the new findings.
 | Admin/other | UserInfo partial masks for titles, reputation, vitality, rooms, wars, clan creation, beauty shop and hennas; `//setundying`/`//setinvis`/`//ave_abnormal` and FightCalculator on doors; boot order compared (the Rune gatekeeper now leaves when Venom is dead at boot); sub-pledge clan skills restored, applied per sub-unit and listed as squad skills |
 | Merge | the Cruma lift's world region follows it between height layers (`setXYZ`) |
 
+## Round 27 (2026-12-24)
+
+Audits: `parity-audit-2026-12-24-round27-backlog-*` (three slices). The fifth
+backlog round, the last before the user's decisions; plus run-to-run
+determinism for the suite.
+
+| What | Result |
+|---|---|
+| NPC/combat | `Npc.getActiveWeaponItem()` is null: an NPC archer has no reload wait, the ranged damage mods, arrow cover, the cancel-by-hit bow branch and the soulshot grade follow (a pet's own weapon counts); a summon thinks at once after untransforming; a plain routed chase re-aims only at its think; the heal/buff rungs set the AI target; an NPC with nothing to walk goes IDLE, a re-path onto the route's own cell is refused |
+| World/network | off-grid objects disposed as Java (J, fixed: no recursion when the last position is off the grid too), spawns and teleports pulled 5000 inside; henna changes reach onlookers; a GM gets a hidden door's StaticObjectInfo; buffs landing and leaving send only the changed stats' UserInfo blocks (J, fixed: Java's diff marks nearly every stat) |
+| Admin | `charinfo`'s player intention reads IDLE where Java's PlayerAI turns every ACTIVE into IDLE |
+| Merge | **summons now run their SummonAI on a live server** (the monster-AI gate turned every Servitor/Pet template away, so they never went back to the owner, fetched or walked up to an ordered skill); `onRecalculateStats`' servitor recompute runs even when no owner stat moved (Servitor Share) |
+| Determinism | game state hashed with Fx (deterministic) instead of RandomState; the NPC AI's incidental draws come from the seeded world rng past the forced-roll queue; test worlds start from a fixed seed. Fixes the Octavis and melee-kill flakes at their cause |
+

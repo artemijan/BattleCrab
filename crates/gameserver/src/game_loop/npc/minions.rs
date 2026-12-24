@@ -28,7 +28,6 @@ use crate::model::components::stats::Vitals;
 use crate::model::npc;
 use crate::scheduler::{ScheduledTask, ms_to_ticks};
 use crate::world::World;
-use commons::util::rnd;
 
 /// `MinionList.initializeNpc`: minions land in a ring around the leader,
 /// `offset` out, no closer than the leader's collision radius + 30.
@@ -173,8 +172,8 @@ pub(crate) fn minion_spot(world: &World, master_oid: i32) -> Option<(i32, i32, i
         .map(|t| t.collision_radius as i32 + 30)
         .unwrap_or(30);
 
-    let mut new_x = rnd::get_range(min_radius * 2, (SPAWN_OFFSET * 2).max(min_radius * 2 + 1));
-    let mut new_y = rnd::get_range(new_x, (SPAWN_OFFSET * 2).max(new_x + 1));
+    let mut new_x = world.draw_range(min_radius * 2, (SPAWN_OFFSET * 2).max(min_radius * 2 + 1));
+    let mut new_y = world.draw_range(new_x, (SPAWN_OFFSET * 2).max(new_x + 1));
     new_y = (((new_y * new_y) - (new_x * new_x)) as f64).sqrt() as i32;
 
     new_x = if new_x > (SPAWN_OFFSET + min_radius) {

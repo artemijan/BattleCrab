@@ -97,8 +97,10 @@ fn killing_a_grand_boss_arms_a_respawn_window() {
 #[test]
 fn the_respawn_window_varies() {
     let mut seen = rustc_hash::FxHashSet::default();
-    for _ in 0..25 {
+    for seed in 0..25 {
         let (mut world, _db, _l) = boss_world();
+        // A test world starts from one fixed seed: give each kill its own.
+        *world.rng.borrow_mut() = rand::SeedableRng::seed_from_u64(seed);
         crate::game_loop::grand_boss::on_grand_boss_killed(&mut world, QUEEN);
         let b = world.grand_bosses.get(&QUEEN).unwrap();
         seen.insert((b.respawn_time - commons::util::now_millis()) / 3_600_000);
