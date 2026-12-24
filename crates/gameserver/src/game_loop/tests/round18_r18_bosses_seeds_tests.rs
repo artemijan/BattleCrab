@@ -57,8 +57,10 @@ fn teredor_sixty_percent_is_still_the_first_band() {
     for member in &RAID[..7] {
         crate::game_loop::space::position::set_position(&mut world, *member, beside);
     }
+    // `strike` lands one more point, so start a hair above 60 % for the
+    // truncated percent to read 60 when the script sees it.
     world.force_rolls([99; 4]);
-    strike(&mut world, teredor, 0.6);
+    strike(&mut world, teredor, 0.605);
     world.clear_forced_rolls();
     assert!(!is_targetable(&world, teredor), "first walk at 60 %");
     pass(&mut world, 31);
@@ -94,7 +96,8 @@ fn teredor_far_poison_on_the_blow_that_sends_him_off() {
     let far = (at.0 + 1000, at.1, at.2);
     set_position(&mut world, PLAYER, far);
     clear(&mut world, id, 18998);
-    world.force_rolls([0]);
+    // The hit's real-target break roll comes first, then the far poison.
+    world.force_rolls([99, 0]);
     strike(&mut world, teredor, 0.75);
     world.clear_forced_rolls();
     assert!(!is_targetable(&world, teredor), "he walks off");
