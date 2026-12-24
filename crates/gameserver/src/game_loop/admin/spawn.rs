@@ -723,7 +723,7 @@ pub(super) fn admin_top_spawn_count(world: &mut World, client_id: u32, args: &[&
             return;
         }
     }
-    let mut counts: std::collections::HashMap<i32, i32> = std::collections::HashMap::new();
+    let mut counts: rustc_hash::FxHashMap<i32, i32> = rustc_hash::FxHashMap::default();
     for oid in all_npc_ids(world) {
         if let Some(npc) = world.objects.get_component::<Npc>(&oid) {
             *counts.entry(npc.npc_id).or_default() += 1;

@@ -1069,7 +1069,7 @@ pub(crate) const CLAN_RANK_PERIOD_TICKS: u64 = 20 * 60 * 10;
 
 /// `ClanTable.updateClanRanks`: every clan's `setRank(getClanRank(clan))`.
 pub(crate) fn update_clan_ranks(world: &mut World) {
-    let ranks: std::collections::HashMap<i32, i32> = world
+    let ranks: rustc_hash::FxHashMap<i32, i32> = world
         .clans
         .keys()
         .map(|&id| (id, clan_rank(world, id)))

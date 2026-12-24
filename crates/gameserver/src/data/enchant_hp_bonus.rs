@@ -11,7 +11,7 @@
 use crate::data::item_data::kinds::CrystalType;
 use crate::data::xml;
 use quick_xml::events::Event;
-use std::collections::HashMap;
+use rustc_hash::FxHashMap;
 use tracing::info;
 
 pub const ENCHANT_HP_BONUS_FILE: &str = "data/stats/enchantHPBonus.xml";
@@ -23,7 +23,7 @@ const FULL_ARMOR_MODIFIER: f64 = 1.5;
 
 #[derive(Clone, Default, serde::Serialize, serde::Deserialize)]
 pub struct EnchantHpBonusData {
-    by_grade: HashMap<CrystalType, Vec<i32>>,
+    by_grade: FxHashMap<CrystalType, Vec<i32>>,
 }
 
 impl EnchantHpBonusData {
@@ -37,7 +37,7 @@ impl EnchantHpBonusData {
             let cwd = std::env::current_dir().unwrap();
             panic!("EnchantHpBonusData: cannot read {full_path}: {e}, CWD: {cwd:?}")
         });
-        let mut by_grade: HashMap<CrystalType, Vec<i32>> = HashMap::new();
+        let mut by_grade: FxHashMap<CrystalType, Vec<i32>> = FxHashMap::default();
         let mut current: Option<CrystalType> = None;
         let mut text = String::new();
         for event in xml::events(&content) {

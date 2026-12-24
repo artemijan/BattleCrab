@@ -7,7 +7,7 @@
 //! match execution and hero calculation are later slices (see
 //! `PLAN_G25_OLYMPIAD.md`).
 
-use std::collections::{HashMap, HashSet};
+use rustc_hash::{FxHashMap, FxHashSet};
 
 /// Which match queue a noble registers for (Java `CompetitionType`).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -202,17 +202,17 @@ pub struct OlympiadState {
     pub validation_end: i64,
     pub next_weekly_change: i64,
     /// Every noble who has ever registered, by character object id.
-    pub nobles: HashMap<i32, NobleStats>,
+    pub nobles: FxHashMap<i32, NobleStats>,
     /// Object ids waiting in the class-irrelevant queue.
-    pub non_class_registers: HashSet<i32>,
+    pub non_class_registers: FxHashSet<i32>,
     /// Object ids waiting in each class-group queue, keyed by class group.
-    pub class_registers: HashMap<i32, HashSet<i32>>,
+    pub class_registers: FxHashMap<i32, FxHashSet<i32>>,
     /// The matches currently running, one per busy stadium (Java the
     /// `OlympiadGameManager._tasks` with an attached game).
     pub matches: Vec<OlympiadMatch>,
     /// Each stadium's instance, made the first time it is needed and kept:
     /// spectators stay in it between two bouts (Java `OlympiadStadium._instance`).
-    pub stadiums: HashMap<usize, i32>,
+    pub stadiums: FxHashMap<usize, i32>,
     /// Stadiums whose bout the Olympiad Managers have still to announce
     /// (`OlympiadGameTask._needAnnounce`).
     pub to_announce: std::collections::VecDeque<usize>,
@@ -220,7 +220,7 @@ pub struct OlympiadState {
     pub delayed_sweeps: u32,
     /// Everyone in Olympiad mode (Java `Player.isInOlympiadMode`): from the
     /// port into the arena to the port back.
-    pub in_mode: HashSet<i32>,
+    pub in_mode: FxHashSet<i32>,
     /// The **previous** cycle's noble snapshot (`olympiad_nobles_eom`), which is
     /// what the Olympiad Manager's class leaderboard shows —
     /// `OlympiadShowMonthlyWinners = True` on this dist, so the board is the last
@@ -234,18 +234,18 @@ pub struct OlympiadState {
     /// `Hero.isHero` — the predicate `EnterWorld` reads to call `setHero` —
     /// requires the claim, so a crowned-but-unclaimed character logs in as an
     /// ordinary noble until they visit the monument.
-    pub claimed_heroes: HashSet<i32>,
+    pub claimed_heroes: FxHashSet<i32>,
     /// How many times each character has ever been a hero (Java `heroes.count`),
     /// kept so a re-crown increments the tally.
-    pub hero_counts: HashMap<i32, i32>,
+    pub hero_counts: FxHashMap<i32, i32>,
     /// A crowned hero's display data (name + clan id) for the `ExHeroList`
     /// window — resolved even for offline heroes (Java `Hero._heroes` `StatSet`s).
-    pub hero_info: HashMap<i32, HeroInfo>,
+    pub hero_info: FxHashMap<i32, HeroInfo>,
     /// Each hero's diary entries by char id (Java `Hero.HERO_DIARY`), oldest
     /// first — the notable-deeds log shown in the hero-diary window.
-    pub hero_diary: HashMap<i32, Vec<DiaryEntry>>,
+    pub hero_diary: FxHashMap<i32, Vec<DiaryEntry>>,
     /// Each hero's bouts by char id (Java `Hero.HERO_FIGHTS`), oldest first.
-    pub hero_fights: HashMap<i32, Vec<FightRecord>>,
+    pub hero_fights: FxHashMap<i32, Vec<FightRecord>>,
 }
 
 /// The `ExHeroList` display fields for one hero (Java's per-hero `StatSet`).

@@ -952,7 +952,7 @@ fn send_manage_buy_window(world: &mut World, client_id: u32) {
         };
         // Java `getUniqueItems(false, true, true)`: one line per item id, no
         // adena, and only items `isAvailable(owner, false, false)`.
-        let mut seen = std::collections::HashSet::new();
+        let mut seen = rustc_hash::FxHashSet::default();
         let inventory: Vec<StoreLine> = inv
             .unequipped_with_templates(&world.data.item_data)
             .filter(|(it, t)| {

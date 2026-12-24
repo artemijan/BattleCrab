@@ -38,7 +38,7 @@ fn create_crest(world: &mut World, data: &[u8], kind: i32) -> i32 {
 /// (`changeClanCrest(0)` / `changeLargeCrest(0)` / `changeAllyCrest(0, true)`;
 /// no member is online at boot, so only the rows are written).
 pub(crate) fn load_crests(world: &mut World, crests: Vec<clan::Crest>) {
-    let in_use: std::collections::HashSet<i32> = world
+    let in_use: rustc_hash::FxHashSet<i32> = world
         .clans
         .values()
         .flat_map(|c| [c.crest_id, c.crest_large_id, c.ally_crest_id])

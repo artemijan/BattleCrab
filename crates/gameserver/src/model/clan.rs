@@ -84,7 +84,7 @@ pub struct Clan {
     /// re-applied to each member on login via the pledge social-class gate.
     /// Java's `addNewSkill(skill)` writes `sub_pledge_id = -2`, the main set;
     /// `getMaxPledgeSkills` routes squad skills here too.
-    pub skills: std::collections::HashMap<i32, i32>,
+    pub skills: rustc_hash::FxHashMap<i32, i32>,
     /// The `clan_skills` rows of another `sub_pledge_id`: 0 is Java's
     /// `_subPledgeSkills` (applied to main-pledge members), any other id the
     /// skills of that sub-unit (`SubPledge.getSkills`, applied to its
@@ -108,7 +108,7 @@ pub struct Clan {
     /// bitmask. Ranks without a row hold no privileges (Java initializes all 9
     /// to an empty mask). Member privileges are derived from this at login and
     /// refreshed when the leader edits a rank.
-    pub rank_privs: std::collections::HashMap<i32, i32>,
+    pub rank_privs: rustc_hash::FxHashMap<i32, i32>,
     /// Java `_newLeaderId` (`clan_data.new_leader_id`): a pending delegated
     /// leader transfer (`AltClanLeaderInstantActivation = False` flow). Applied
     /// at the Wednesday daily reset (Java `DailyTaskManager.clanLeaderApply`).
@@ -116,7 +116,7 @@ pub struct Clan {
     /// Java `_subPledges` (`clan_subpledges` table): the academy + up to 2
     /// royal-guard + up to 4 knight-order sub-units this clan has founded,
     /// keyed by pledge-type id.
-    pub sub_pledges: std::collections::HashMap<i32, SubPledge>,
+    pub sub_pledges: rustc_hash::FxHashMap<i32, SubPledge>,
     /// Java `_allyId` (`clan_data.ally_id`): the alliance this clan belongs to
     /// — the *leader clan's own id* doubles as the alliance id (0 = none).
     pub ally_id: i32,

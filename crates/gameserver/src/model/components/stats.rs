@@ -2,7 +2,7 @@
 //! stats, and the modifier set they are finalized from.
 
 use bevy_ecs::component::Component;
-use std::collections::HashMap;
+use rustc_hash::FxHashMap;
 
 /// HP/MP + liveness (Java `CreatureStatus` + `Creature._isDead`). On both
 /// players and NPCs; CP is player-only and lives in [`PlayerVitals`]. `dead`
@@ -396,13 +396,13 @@ impl BaseStats {
 /// `recalculate_stats` folds them into `CombatStats`/`Speeds`.
 #[derive(Component, Debug, Clone, Default)]
 pub struct StatModifiers {
-    pub add: HashMap<crate::model::stats::Stat, f64>,
-    pub mul: HashMap<crate::model::stats::Stat, f64>,
+    pub add: FxHashMap<crate::model::stats::Stat, f64>,
+    pub mul: FxHashMap<crate::model::stats::Stat, f64>,
     /// Admin fixed-value overrides (`//setparam` → Java
     /// `CreatureStat.addFixedValue`): when present, the stat's finalizer
     /// returns this value verbatim, ignoring base/buffs. Persists across buff
     /// recomputes (not cleared with `add`/`mul`); cleared by `//unsetparam`.
-    pub fixed: HashMap<crate::model::stats::Stat, f64>,
+    pub fixed: FxHashMap<crate::model::stats::Stat, f64>,
     /// Java `CreatureStat._skillEvasionStat` — a flat % chance to dodge an
     /// incoming skill, keyed by the skill's `magicType` (0 = physical skills,
     /// which is the only bucket this dist's learnable sources use). A separate
@@ -412,7 +412,7 @@ pub struct StatModifiers {
     /// Each bucket is Java's `LinkedList`: every live source appends its own
     /// amount and the dodge chance is the **last** one added (`peekLast`), not
     /// a sum.
-    pub skill_evasion: HashMap<i32, Vec<f64>>,
+    pub skill_evasion: FxHashMap<i32, Vec<f64>>,
     /// Java `CreatureStat._moveTypeStats` (`mergeMoveTypeValue`): flat
     /// contributions that only count in a particular locomotion state, from
     /// `StatByMoveType`. **Additive**, identity `0.0`.
@@ -420,14 +420,14 @@ pub struct StatModifiers {
     /// Deliberately *not* folded into `add`: Java reads this at finalize time
     /// against the creature's live move type, so the value swings as the player
     /// stands/walks/runs with no stat recompute anywhere.
-    pub by_move_type: HashMap<(crate::model::stats::Stat, crate::model::stats::MoveType), f64>,
+    pub by_move_type: FxHashMap<(crate::model::stats::Stat, crate::model::stats::MoveType), f64>,
     /// Java `CreatureStat._positionTypeStats` (`mergePositionTypeValue`):
     /// contributions that only count when the attacker stands in a particular
     /// position relative to the target, from `CriticalDamagePosition`.
     /// **Multiplicative**, identity `1.0` — a different merge and a different
     /// identity from `by_move_type`, which is why Java keeps two maps and so
     /// does this.
-    pub by_position: HashMap<(crate::model::stats::Stat, crate::model::movement::Position), f64>,
+    pub by_position: FxHashMap<(crate::model::stats::Stat, crate::model::movement::Position), f64>,
     /// The worn gear's attributes, the base of the element stats (Java
     /// `AttributeFinalizer`). Set by `rebuild_modifiers`, before the effects
     /// merge, since `AttackAttributeAdd` reads the element values.
@@ -509,9 +509,9 @@ impl BasicPropertyResists {
 #[derive(Component, Debug, Clone, Default)]
 pub struct DefenceTraits {
     /// trait → summed resistance (0.30 = 30 % harder to land).
-    pub resist: HashMap<crate::model::skill::traits::TraitType, f64>,
+    pub resist: FxHashMap<crate::model::skill::traits::TraitType, f64>,
     /// Traits the bearer cannot be affected by at all (Java's XML value ≥ 100).
-    pub invulnerable: std::collections::HashSet<crate::model::skill::traits::TraitType>,
+    pub invulnerable: rustc_hash::FxHashSet<crate::model::skill::traits::TraitType>,
 }
 
 /// Java `CreatureStat._attackTraitValues` / `_attackTraits` — the attacker-side
@@ -525,7 +525,7 @@ pub struct DefenceTraits {
 #[derive(Component, Debug, Clone, Default)]
 pub struct AttackTraits {
     /// trait → `1.0 + Σ(amount / 100)`.
-    pub values: HashMap<crate::model::skill::traits::TraitType, f64>,
+    pub values: FxHashMap<crate::model::skill::traits::TraitType, f64>,
 }
 
 /// Java `CreatureStat._mpConsumeStat` / `_reuseStat` — the per-`magicType`
@@ -539,9 +539,9 @@ pub struct AttackTraits {
 #[derive(Component, Debug, Clone, Default)]
 pub struct SkillRateStats {
     /// magicType → MP-consume factor (0.70 = costs 30 % less).
-    pub mp_consume: HashMap<i32, f64>,
+    pub mp_consume: FxHashMap<i32, f64>,
     /// magicType → reuse factor (0.80 = 20 % shorter cooldown).
-    pub reuse: HashMap<i32, f64>,
+    pub reuse: FxHashMap<i32, f64>,
     /// The same two tables for **passive** skills, kept apart from the buff
     /// ones on purpose.
     ///
@@ -555,8 +555,8 @@ pub struct SkillRateStats {
     ///
     /// Read multiplicatively with its buff twin, so a song's discount and
     /// Inner Rhythm's compound exactly as Java's stacked effects do.
-    pub passive_mp_consume: HashMap<i32, f64>,
-    pub passive_reuse: HashMap<i32, f64>,
+    pub passive_mp_consume: FxHashMap<i32, f64>,
+    pub passive_reuse: FxHashMap<i32, f64>,
 }
 
 /// The currently-applied grade-penalty levels (Java `Player._expertiseWeaponPenalty`

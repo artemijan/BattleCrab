@@ -4,7 +4,7 @@
 //! only: `initialEquipmentEvent.xml` and `Config.INITIAL_EQUIPMENT_EVENT` are
 //! gone.
 
-use std::collections::HashMap;
+use rustc_hash::FxHashMap;
 
 use crate::data::xml;
 use crate::data::xml::{attr_i32, attr_str};
@@ -22,7 +22,7 @@ pub struct InitialEquipmentItem {
 
 #[derive(Clone, serde::Serialize, serde::Deserialize)]
 pub struct InitialEquipmentData {
-    by_class: HashMap<i32, Vec<InitialEquipmentItem>>,
+    by_class: FxHashMap<i32, Vec<InitialEquipmentItem>>,
 }
 
 impl InitialEquipmentData {
@@ -31,7 +31,7 @@ impl InitialEquipmentData {
     }
 
     pub fn load_from(file_path: &str) -> Self {
-        let mut by_class: HashMap<i32, Vec<InitialEquipmentItem>> = HashMap::new();
+        let mut by_class: FxHashMap<i32, Vec<InitialEquipmentItem>> = FxHashMap::default();
         let full_path = format!("{file_path}{INITIAL_EQUIPMENT_FILE}");
         if let Ok(content) = std::fs::read_to_string(&full_path) {
             let mut cur_class: Option<i32> = None;
@@ -81,7 +81,7 @@ impl InitialEquipmentData {
     #[doc(hidden)]
     pub fn empty() -> Self {
         Self {
-            by_class: HashMap::new(),
+            by_class: FxHashMap::default(),
         }
     }
 }

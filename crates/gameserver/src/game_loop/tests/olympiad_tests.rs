@@ -461,7 +461,7 @@ fn game_manager_pairs_waiting_nobles_into_stadiums() {
     assert_eq!(world.olympiad.matches.len(), 10);
     assert_eq!(world.olympiad.non_class_registers.len(), 1);
     assert!(world.olympiad.in_mode.is_empty(), "nobody is ported yet");
-    let arenas: std::collections::HashSet<usize> =
+    let arenas: rustc_hash::FxHashSet<usize> =
         world.olympiad.matches.iter().map(|m| m.arena).collect();
     assert_eq!(arenas, (0..10).collect(), "the first ten stadiums");
     for m in &world.olympiad.matches {
@@ -847,7 +847,7 @@ fn equipment_reward_opens_the_multisell() {
             ingredient_multiplier: 1.0,
             product_multiplier: 1.0,
             entries: Vec::new(),
-            npcs_allowed: Some(std::collections::HashSet::from([-1])),
+            npcs_allowed: Some(rustc_hash::FxHashSet::from_iter([-1])),
         });
     add_test_npc(&mut world, 700, 31688, "Folk", 70, 0, 0, 0);
     let mut rx = ingame_player(&mut world, 1, 100, 0, 0, 0);

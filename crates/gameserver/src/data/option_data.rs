@@ -14,7 +14,7 @@
 //! it; what the runtime *applies* is documented in
 //! [`crate::game_loop::stats::options`].
 
-use std::collections::HashMap;
+use rustc_hash::FxHashMap;
 
 use quick_xml::Reader;
 use quick_xml::events::Event;
@@ -71,7 +71,7 @@ impl OptionEntry {
 
 #[derive(Default, Clone, serde::Serialize, serde::Deserialize)]
 pub struct OptionData {
-    by_id: HashMap<i32, OptionEntry>,
+    by_id: FxHashMap<i32, OptionEntry>,
 }
 
 impl OptionData {
@@ -80,7 +80,7 @@ impl OptionData {
     }
 
     pub fn load_from(file_path: &str) -> Self {
-        let mut by_id = HashMap::new();
+        let mut by_id = FxHashMap::default();
         let dir = format!("{file_path}{OPTIONS_DIR}");
         for file in &super::xml::xml_files_in(&dir) {
             parse_file(file, &mut by_id);
@@ -124,7 +124,7 @@ impl OptionData {
     }
 }
 
-fn parse_file(path: &std::path::Path, out: &mut HashMap<i32, OptionEntry>) {
+fn parse_file(path: &std::path::Path, out: &mut FxHashMap<i32, OptionEntry>) {
     let Ok(text) = std::fs::read_to_string(path) else {
         return;
     };
@@ -136,7 +136,7 @@ fn parse_file(path: &std::path::Path, out: &mut HashMap<i32, OptionEntry>) {
     // `<effect name="X"><amount>N</amount><mode>DIFF</mode></effect>` — the
     // parameters are child *nodes*, so they are accumulated as text lands.
     let mut effect_name: Option<String> = None;
-    let mut effect_params: HashMap<String, String> = HashMap::new();
+    let mut effect_params: FxHashMap<String, String> = FxHashMap::default();
     let mut text_target: Option<String> = None;
 
     loop {

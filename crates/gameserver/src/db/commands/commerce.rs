@@ -109,7 +109,7 @@ pub(super) async fn add_freight_items(
         }
     };
     // The stack each stackable item id merges into: `(object_id, count)`.
-    let mut stacks: std::collections::HashMap<i32, (i32, i64)> = std::collections::HashMap::new();
+    let mut stacks: rustc_hash::FxHashMap<i32, (i32, i64)> = rustc_hash::FxHashMap::default();
     for row in &held {
         if let Some(item_id) = row.item_id {
             stacks.entry(item_id).or_insert((row.object_id, row.count));

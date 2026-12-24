@@ -4,7 +4,7 @@
 //! map half of Java's class lives on `SkillData` (`enchant_routes`), filled
 //! during skill parse. PLAN_G19_SKILL_ENCHANT.md.
 
-use std::collections::HashMap;
+use rustc_hash::FxHashMap;
 
 use crate::data::xml;
 use crate::data::xml::attr_str;
@@ -22,24 +22,24 @@ pub struct EnchantSkillCost {
     /// back to (0 = lose the whole route's progress).
     pub enchant_fail_level: i32,
     /// `<sps><sp amount type/>` — the SP price.
-    pub sp: HashMap<String, i64>,
+    pub sp: FxHashMap<String, i64>,
     /// `<chances><chance value type/>` — success %. Types absent here
     /// (`CHANGE`, `IMMORTAL`) never fail in Java.
-    pub chance: HashMap<String, i32>,
+    pub chance: FxHashMap<String, i32>,
     /// `<items><item id count type/>` — the required items (Giant's Codex
     /// variants + adena).
-    pub items: HashMap<String, Vec<(i32, i64)>>,
+    pub items: FxHashMap<String, Vec<(i32, i64)>>,
 }
 
 #[derive(Debug, Clone, Default, serde::Serialize, serde::Deserialize)]
 pub struct EnchantSkillGroups {
     /// Keyed by enchant level (1-based).
-    levels: HashMap<i32, EnchantSkillCost>,
+    levels: FxHashMap<i32, EnchantSkillCost>,
 }
 
 impl EnchantSkillGroups {
     pub fn load_from(file_path: &str) -> Self {
-        let mut levels = HashMap::new();
+        let mut levels = FxHashMap::default();
         if let Ok(content) = std::fs::read_to_string(format!("{file_path}{FILE}")) {
             parse_str(&content, &mut levels);
         }
@@ -74,7 +74,7 @@ impl EnchantSkillGroups {
     }
 }
 
-fn parse_str(content: &str, out: &mut HashMap<i32, EnchantSkillCost>) {
+fn parse_str(content: &str, out: &mut FxHashMap<i32, EnchantSkillCost>) {
     let mut cur: Option<EnchantSkillCost> = None;
     for event in xml::events_trimmed(content) {
         match event {

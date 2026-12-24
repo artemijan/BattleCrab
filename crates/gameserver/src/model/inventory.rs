@@ -667,7 +667,7 @@ impl Inventory {
     /// per-packet DB write). Items not named in `order` (e.g. equipped ones)
     /// keep their relative position after the arranged ones (stable sort).
     pub fn apply_inventory_order(&mut self, order: &[(i32, i32)]) {
-        let want: std::collections::HashMap<i32, i32> = order.iter().copied().collect();
+        let want: rustc_hash::FxHashMap<i32, i32> = order.iter().copied().collect();
         self.items
             .sort_by_key(|i| want.get(&i.object_id).copied().unwrap_or(i32::MAX));
     }

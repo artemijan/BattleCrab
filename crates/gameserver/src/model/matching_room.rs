@@ -12,7 +12,7 @@
 //! Every room created is also remembered in [`MatchingRoomManager::history`]
 //! (Java `PartyMatchingHistoryTable`).
 
-use std::collections::HashMap;
+use rustc_hash::FxHashMap;
 
 /// Java `MatchingRoomType` — which packet family / browse list a room
 /// belongs to.
@@ -136,7 +136,7 @@ impl MatchingRoom {
 /// looking-for-party.
 #[derive(Debug, Default)]
 pub struct MatchingRoomManager {
-    pub rooms: HashMap<i32, MatchingRoom>,
+    pub rooms: FxHashMap<i32, MatchingRoom>,
     /// Java `_id` — monotonic, never reused, first room is 1.
     next_id: i32,
     /// Java `_waitingList`. Player object ids, insertion-ordered so the list

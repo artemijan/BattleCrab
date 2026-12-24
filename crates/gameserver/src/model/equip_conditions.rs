@@ -133,8 +133,8 @@ pub(crate) fn conditioned_passive_buffs(
     data: &GameData,
     skills: &SkillBook,
     grants: &[(
-        &std::collections::HashMap<i32, i32>,
-        Option<&std::collections::HashMap<i32, i32>>,
+        &rustc_hash::FxHashMap<i32, i32>,
+        Option<&rustc_hash::FxHashMap<i32, i32>>,
     )],
     inventory: &Inventory,
     hp_percent_now: i32,

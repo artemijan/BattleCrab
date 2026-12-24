@@ -136,7 +136,7 @@ fn q10782_to_q10784_the_ertheia_plains() {
     event(&mut world, novian, Q10783, "33866-05.htm");
     event(&mut world, novian, Q10783, "33866-08.html");
     assert_eq!(quest_cond(&world, PLAYER, Q10783), Some(1), "F179: not yet");
-    let mut killed = std::collections::HashSet::new();
+    let mut killed = rustc_hash::FxHashSet::default();
     for _ in 0..1000 {
         if quest_cond(&world, PLAYER, Q10783) == Some(2) {
             break;

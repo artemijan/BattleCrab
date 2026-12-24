@@ -143,11 +143,11 @@ pub struct CharData {
     pub skills: Vec<(i32, i32, i32)>,
     /// Every class index's learned skills, so a subclass switch can restore the
     /// target slot's book instead of re-deriving it.
-    pub skills_by_index: std::collections::HashMap<i32, Vec<(i32, i32, i32)>>,
+    pub skills_by_index: rustc_hash::FxHashMap<i32, Vec<(i32, i32, i32)>>,
     /// Worn hennas per class index (G17) — dyes are per-subclass in Java too.
-    pub hennas_by_index: std::collections::HashMap<i32, Vec<(i32, i32)>>,
+    pub hennas_by_index: rustc_hash::FxHashMap<i32, Vec<(i32, i32)>>,
     /// Shortcut bars per class index (G17).
-    pub shortcuts_by_index: std::collections::HashMap<i32, Vec<crate::model::shortcut::Shortcut>>,
+    pub shortcuts_by_index: rustc_hash::FxHashMap<i32, Vec<crate::model::shortcut::Shortcut>>,
     /// `character_hennas` rows: (slot 1-3, dye/symbol id).
     pub hennas: Vec<(i32, i32)>,
     /// `character_recipebook` rows: recipe-list ids (dwarven/common split
@@ -189,7 +189,7 @@ pub struct CharData {
     pub premium_items: Vec<(i32, i32, i64, String)>,
     /// `character_quests` rows grouped by quest name (Java
     /// `Quest.playerEnter`); only quests with a `<state>` row count.
-    pub quests: std::collections::HashMap<String, crate::model::quest::QuestState>,
+    pub quests: rustc_hash::FxHashMap<String, crate::model::quest::QuestState>,
     /// `character_skills_save` reuse rows (Java `restoreEffects`, skill-reuse
     /// half). Non-expired only; converted to live `Reuses` at enter-world.
     pub skill_reuses: Vec<crate::db::SkillReuseRow>,
@@ -203,11 +203,9 @@ pub struct CharData {
     /// The `character_skills_save` rows of every class index **but** the
     /// active one, as `(buff rows, reuse rows)`: what Java's `restoreEffects`
     /// reads when `setActiveClass` switches to that index.
-    pub effects_by_index: std::collections::HashMap<
-        i32,
-        (Vec<crate::db::SkillBuffRow>, Vec<crate::db::SkillReuseRow>),
-    >,
+    pub effects_by_index:
+        rustc_hash::FxHashMap<i32, (Vec<crate::db::SkillBuffRow>, Vec<crate::db::SkillReuseRow>)>,
     /// The dwarven `character_recipebook` rows of every class index but the
     /// active one (Java `restoreRecipeBook(false)` on a class switch).
-    pub dwarven_recipes_by_index: std::collections::HashMap<i32, Vec<i32>>,
+    pub dwarven_recipes_by_index: rustc_hash::FxHashMap<i32, Vec<i32>>,
 }

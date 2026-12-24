@@ -374,7 +374,7 @@ fn a_shadow_weapon_cannot_be_crystallized() {
     // guard can refuse this.
     world.objects.add_components(
         &PLAYER_OID,
-        SkillBook(std::collections::HashMap::from([(248, 5)])),
+        SkillBook(rustc_hash::FxHashMap::from_iter([(248, 5)])),
     );
     drain(&mut rx);
 

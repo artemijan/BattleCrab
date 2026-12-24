@@ -154,7 +154,7 @@ fn draw_pair(world: &mut World, class_group: Option<i32>) -> Option<(i32, i32)> 
 fn waiting_list(
     world: &mut World,
     class_group: Option<i32>,
-) -> Option<&mut std::collections::HashSet<i32>> {
+) -> Option<&mut rustc_hash::FxHashSet<i32>> {
     match class_group {
         None => Some(&mut world.olympiad.non_class_registers),
         Some(group) => world.olympiad.class_registers.get_mut(&group),

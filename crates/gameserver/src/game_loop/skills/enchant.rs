@@ -161,7 +161,7 @@ fn info_packet(world: &World, skill_id: i32, level: i32, sub: i32) -> Vec<u8> {
     )
 }
 
-/// `getRouteForSkill` is a `HashSet<Integer>`, and the packet writes it in
+/// `getRouteForSkill` is a `FxHashSet<Integer>`, and the packet writes it in
 /// its iteration order: by bucket (`value & (capacity - 1)` for these small
 /// non-negative ints, capacity 16 doubled past a 0.75 load), insertion order
 /// within a bucket. The routes arrive in load (ascending) order, so a stable

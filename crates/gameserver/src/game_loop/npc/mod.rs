@@ -676,7 +676,7 @@ fn build_npc_entity(
         spawn_ref,
         chase_range,
         script_value: 0,
-        vars: std::collections::HashMap::new(),
+        vars: rustc_hash::FxHashMap::default(),
         title_override: None,
         name_string: 0,
         title_string: 0,

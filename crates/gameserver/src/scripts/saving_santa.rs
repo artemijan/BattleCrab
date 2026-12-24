@@ -98,7 +98,7 @@ pub struct SavingSantaState {
     choice: i32,
     thomas: i32,
     /// Account → when Santa last came.
-    visited: std::collections::HashMap<String, i64>,
+    visited: rustc_hash::FxHashMap<String, i64>,
 }
 
 impl Default for SavingSantaState {

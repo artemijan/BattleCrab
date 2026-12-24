@@ -45,8 +45,7 @@ pub(crate) async fn load_mail(
         })
         .collect();
 
-    let mut by_message: std::collections::HashMap<i32, Vec<ItemRow>> =
-        std::collections::HashMap::new();
+    let mut by_message: rustc_hash::FxHashMap<i32, Vec<ItemRow>> = rustc_hash::FxHashMap::default();
     let rows = entity::items::Entity::find()
         .filter(entity::items::Column::Loc.eq("MAIL"))
         .all(db)
@@ -122,9 +121,9 @@ pub(crate) const BLOCK_RELATION: i32 = 1;
 /// self-block would make a player deaf to their own broadcast.
 pub(crate) async fn load_all_block_lists(
     db: &DatabaseConnection,
-) -> Vec<(i32, std::collections::HashSet<i32>)> {
-    let mut out: std::collections::HashMap<i32, std::collections::HashSet<i32>> =
-        std::collections::HashMap::new();
+) -> Vec<(i32, rustc_hash::FxHashSet<i32>)> {
+    let mut out: rustc_hash::FxHashMap<i32, rustc_hash::FxHashSet<i32>> =
+        rustc_hash::FxHashMap::default();
     for row in entity::character_friends::Entity::find()
         .filter(entity::character_friends::Column::Relation.eq(BLOCK_RELATION))
         .all(db)

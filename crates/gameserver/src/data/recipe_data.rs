@@ -7,7 +7,7 @@
 //! *group* (one item is picked by chance), the `<npcFee>` an NPC crafter
 //! takes, and the `<statUse><stat name val/>` costs (`StatusUpdateType`).
 
-use std::collections::HashMap;
+use rustc_hash::FxHashMap;
 
 use crate::data::xml;
 use crate::data::xml::{attr_f64, attr_i32, attr_i64, attr_str};
@@ -84,9 +84,9 @@ impl RecipeHolder {
 #[derive(Debug, Clone, Default, serde::Serialize, serde::Deserialize)]
 pub struct RecipeData {
     /// Keyed by recipe-list id (`_id`).
-    recipes: HashMap<i32, RecipeHolder>,
+    recipes: FxHashMap<i32, RecipeHolder>,
     /// `recipe_item_id` → list id, for the learning path (`getRecipeByItemId`).
-    by_item: HashMap<i32, i32>,
+    by_item: FxHashMap<i32, i32>,
 }
 
 impl RecipeData {
@@ -143,7 +143,7 @@ impl RecipeData {
         let mut cur: Option<RecipeHolder> = None;
         let mut list: Option<List> = None;
         // Each list id in the order the file first puts it (a replaced key
-        // keeps its place in Java's `HashMap` bucket).
+        // keeps its place in Java's `FxHashMap` bucket).
         let mut first_seen: Vec<i32> = Vec::new();
         for event in xml::events(content) {
             match event {
@@ -227,13 +227,13 @@ impl RecipeData {
     }
 
     /// `getRecipeByItemId`'s `_recipes.values().stream()…findAny()`: the
-    /// first recipe teaching the item in Java's `HashMap<Integer, …>` order,
+    /// first recipe teaching the item in Java's `FxHashMap<Integer, …>` order,
     /// that is by bucket (`id & (capacity - 1)`; an `Integer` hashes to
     /// itself and ids stay under 2¹⁶), then by first insertion. On the dist
     /// only item 5008 is taught twice (recipes 138 and 436, a datapack typo
     /// kept as written), and Java meets 138.
     fn index_by_item(&mut self, first_seen: &[i32]) {
-        // `HashMap`'s table: a power of two from 16 up, resized while the
+        // `FxHashMap`'s table: a power of two from 16 up, resized while the
         // size passes 3/4 of it.
         let mut capacity: i64 = 16;
         while self.recipes.len() as i64 > capacity * 3 / 4 {

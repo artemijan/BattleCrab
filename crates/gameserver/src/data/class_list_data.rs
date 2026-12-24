@@ -2,7 +2,7 @@
 //! display name of each class (`ClassInfo.getClassName`).
 
 use crate::data::xml;
-use std::collections::HashMap;
+use rustc_hash::FxHashMap;
 
 use quick_xml::events::Event;
 use tracing::info;
@@ -11,12 +11,12 @@ pub const CLASS_LIST_FILE: &str = "data/stats/players/classList.xml";
 
 #[derive(Default, Clone, serde::Serialize, serde::Deserialize)]
 pub struct ClassListData {
-    names: HashMap<i32, String>,
+    names: FxHashMap<i32, String>,
 }
 
 impl ClassListData {
     pub fn load_from(file_path: &str) -> Self {
-        let mut names = HashMap::new();
+        let mut names = FxHashMap::default();
         if let Ok(content) = std::fs::read_to_string(format!("{file_path}{CLASS_LIST_FILE}")) {
             for event in xml::events(&content) {
                 if let Event::Empty(e) | Event::Start(e) = event

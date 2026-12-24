@@ -25,7 +25,7 @@
 //! Interlude port also treated every `getLevel <= 1`, `skillLevel == 1` entry
 //! as auto-granted, which on this dist would hand Orc Mystics Chill Flame.
 
-use std::collections::{HashMap, HashSet};
+use rustc_hash::{FxHashMap, FxHashSet};
 
 use crate::data::xml;
 use crate::data::xml::{attr_i32, attr_i64, attr_str};
@@ -107,7 +107,7 @@ impl AcquireSkillType {
 }
 
 /// `oldSkill == null ? level == 1 : oldSkill.level == level - 1`.
-fn next_level_of(known: &HashMap<i32, i32>, s: &SkillLearn) -> bool {
+fn next_level_of(known: &FxHashMap<i32, i32>, s: &SkillLearn) -> bool {
     match known.get(&s.skill_id) {
         Some(&old) => old == s.skill_level - 1,
         None => s.skill_level == 1,
@@ -129,7 +129,7 @@ pub struct Learner<'a> {
     pub class_id: i32,
     pub level: i32,
     /// `player.getSkills()`: id → level.
-    pub known: &'a HashMap<i32, i32>,
+    pub known: &'a FxHashMap<i32, i32>,
     /// `isInCategory(SIXTH_CLASS_GROUP) && (race != ERTHEIA ||
     /// isDualClassActive())`.
     pub awakened: bool,
@@ -213,10 +213,10 @@ pub struct SkillTreeData {
     /// Every `<skill>` entry per class id, in document order (Java
     /// `_classSkillTrees`). Holds only the class's *own* tier entries — the
     /// parent chain and common tree are merged on lookup by [`complete_entries`].
-    trees: HashMap<i32, Vec<SkillLearn>>,
+    trees: FxHashMap<i32, Vec<SkillLearn>>,
     /// `classId → parentClassId` from each `<skillTree parentClassId=…>` (Java
     /// `_parentClassMap`), walked by [`complete_entries`].
-    parents: HashMap<i32, i32>,
+    parents: FxHashMap<i32, i32>,
     /// The class-agnostic tree unioned into every class (Java `_commonSkillTree`,
     /// from `Commons.xml`): Lucky, the Expertise grades, weapon masteries, …
     common: Vec<SkillLearn>,
@@ -247,11 +247,11 @@ pub struct SkillTreeData {
     fishing: Vec<SkillLearn>,
     transform: Vec<SkillLearn>,
     /// `transferSkillTree` per `classId` (Java `_transferSkillTrees`).
-    transfer: HashMap<i32, Vec<SkillLearn>>,
+    transfer: FxHashMap<i32, Vec<SkillLearn>>,
     /// `raceSkillTree` per race ordinal (Java `_raceSkillTree`).
-    race_trees: HashMap<i32, Vec<SkillLearn>>,
+    race_trees: FxHashMap<i32, Vec<SkillLearn>>,
     /// `revelationSkillTree` per `subType` (`BASECLASS`/`DUALCLASS`).
-    revelation: HashMap<String, Vec<SkillLearn>>,
+    revelation: FxHashMap<String, Vec<SkillLearn>>,
     /// The flat trees: `collectSkillTree`, `subClassSkillTree`,
     /// `abilitySkillTree`, `alchemySkillTree`, `dualClassSkillTree`.
     collect: Vec<SkillLearn>,
@@ -261,10 +261,10 @@ pub struct SkillTreeData {
     dual_class: Vec<SkillLearn>,
     /// `awakeningSaveSkillTree`: class → skill ids kept through awakening
     /// (Java `_awakeningSaveSkillTree`).
-    awakening_save: HashMap<i32, HashSet<i32>>,
+    awakening_save: FxHashMap<i32, FxHashSet<i32>>,
     /// Java `_removeSkillCache`: class → `<removeSkill>` ids not marked
     /// `onlyReplaceByLearn`.
-    remove_skill_cache: HashMap<i32, HashSet<i32>>,
+    remove_skill_cache: FxHashMap<i32, FxHashSet<i32>>,
 }
 
 impl SkillTreeData {
@@ -399,7 +399,7 @@ impl SkillTreeData {
     /// borrowed entries so the per-class queries can filter without cloning.
     pub fn complete_entries(&self, class_id: i32) -> Vec<&SkillLearn> {
         let mut out: Vec<&SkillLearn> = Vec::new();
-        let mut seen: HashSet<(i32, i32)> = HashSet::new();
+        let mut seen: FxHashSet<(i32, i32)> = FxHashSet::default();
         let mut current = Some(class_id);
         // Guard against a malformed `parentClassId` cycle in the data.
         for _ in 0..MAX_CLASS_DEPTH {
@@ -710,7 +710,7 @@ impl SkillTreeData {
     fn available_with<'a>(
         &'a self,
         learner: &Learner,
-        existing: &HashMap<i32, i32>,
+        existing: &FxHashMap<i32, i32>,
         flags: AvailableFlags,
         replaced: &dyn Fn(i32) -> bool,
         max_skill_level: &dyn Fn(i32) -> i32,
@@ -754,7 +754,7 @@ impl SkillTreeData {
         &self,
         class_id: i32,
         level: i32,
-        known: &HashMap<i32, i32>,
+        known: &FxHashMap<i32, i32>,
     ) -> bool {
         self.complete_entries(class_id).into_iter().any(|s| {
             s.skill_id != DIVINE_INSPIRATION_SKILL_ID
@@ -806,7 +806,7 @@ impl SkillTreeData {
     fn drop_removed_by_known(
         &self,
         class_id: i32,
-        known: &HashMap<i32, i32>,
+        known: &FxHashMap<i32, i32>,
         out: &mut Vec<&SkillLearn>,
     ) {
         let entries = self.complete_entries(class_id);
@@ -905,11 +905,11 @@ impl SkillTreeData {
         &self,
         class_id: i32,
         level: i32,
-        known: &HashMap<i32, i32>,
+        known: &FxHashMap<i32, i32>,
         include_required_items: bool,
         include_divine_inspiration: bool,
     ) -> Vec<Skill> {
-        let mut best: HashMap<i32, i32> = HashMap::new();
+        let mut best: FxHashMap<i32, i32> = FxHashMap::default();
         for s in self
             .complete_entries(class_id)
             .into_iter()
@@ -963,16 +963,16 @@ impl SkillTreeData {
             include_required_items,
             skip_divine_inspiration,
         };
-        let mut result: HashMap<i32, i32> = learner
+        let mut result: FxHashMap<i32, i32> = learner
             .known
             .iter()
             .filter(|&(&id, &level)| allowed(id, level))
             .map(|(&id, &level)| (id, level))
             .collect();
         let mut player_known = learner.known.clone();
-        let mut removed: HashSet<i32> = HashSet::new();
+        let mut removed: FxHashSet<i32> = FxHashSet::default();
         let mut removed_known: Vec<i32> = Vec::new();
-        let mut previous: Option<HashSet<(i32, i32)>> = None;
+        let mut previous: Option<FxHashSet<(i32, i32)>> = None;
         loop {
             let round = Learner {
                 class_id: learner.class_id,
@@ -985,7 +985,7 @@ impl SkillTreeData {
             if learnable.is_empty() {
                 break;
             }
-            let set: HashSet<(i32, i32)> = learnable
+            let set: FxHashSet<(i32, i32)> = learnable
                 .iter()
                 .map(|s| (s.skill_id, s.skill_level))
                 .collect();
@@ -1049,7 +1049,7 @@ impl SkillTreeData {
     /// `getAvailableFishingSkills`.
     pub fn available_fishing(
         &self,
-        known: &HashMap<i32, i32>,
+        known: &FxHashMap<i32, i32>,
         level: i32,
         race: i32,
     ) -> Vec<&SkillLearn> {
@@ -1062,7 +1062,11 @@ impl SkillTreeData {
 
     /// `getAvailableRevelationSkills(player, BASECLASS | DUALCLASS)`: every
     /// entry of a skill the player does not know.
-    pub fn available_revelation(&self, known: &HashMap<i32, i32>, dual: bool) -> Vec<&SkillLearn> {
+    pub fn available_revelation(
+        &self,
+        known: &FxHashMap<i32, i32>,
+        dual: bool,
+    ) -> Vec<&SkillLearn> {
         self.revelation
             .get(if dual { "DUALCLASS" } else { "BASECLASS" })
             .map(|t| {
@@ -1092,7 +1096,7 @@ impl SkillTreeData {
 
     /// The ability-tree entries `known` holds at exactly their level: the
     /// count and list `ExAcquireAPSkillList` and `restoreSkills` take.
-    pub fn known_ability_skills(&self, known: &HashMap<i32, i32>) -> Vec<(i32, i32)> {
+    pub fn known_ability_skills(&self, known: &FxHashMap<i32, i32>) -> Vec<(i32, i32)> {
         self.ability
             .iter()
             .filter(|s| known.get(&s.skill_id) == Some(&s.skill_level))
@@ -1101,7 +1105,7 @@ impl SkillTreeData {
     }
 
     /// `getAvailableAlchemySkills`.
-    pub fn available_alchemy(&self, known: &HashMap<i32, i32>, level: i32) -> Vec<&SkillLearn> {
+    pub fn available_alchemy(&self, known: &FxHashMap<i32, i32>, level: i32) -> Vec<&SkillLearn> {
         self.alchemy
             .iter()
             .filter(|s| s.learned_by_npc && level >= s.get_level && next_level_of(known, s))
@@ -1109,7 +1113,7 @@ impl SkillTreeData {
     }
 
     /// `getAvailableCollectSkills`.
-    pub fn available_collect(&self, known: &HashMap<i32, i32>) -> Vec<&SkillLearn> {
+    pub fn available_collect(&self, known: &FxHashMap<i32, i32>) -> Vec<&SkillLearn> {
         self.collect
             .iter()
             .filter(|s| next_level_of(known, s))
@@ -1118,7 +1122,11 @@ impl SkillTreeData {
 
     /// `getAvailableTransferSkills`: the class's transfer entries for skills
     /// the player does not know.
-    pub fn available_transfer(&self, known: &HashMap<i32, i32>, class_id: i32) -> Vec<&SkillLearn> {
+    pub fn available_transfer(
+        &self,
+        known: &FxHashMap<i32, i32>,
+        class_id: i32,
+    ) -> Vec<&SkillLearn> {
         self.transfer
             .get(&class_id)
             .map(|t| {
@@ -1142,7 +1150,7 @@ impl SkillTreeData {
     /// `getAvailableTransformSkills`.
     pub fn available_transform(
         &self,
-        known: &HashMap<i32, i32>,
+        known: &FxHashMap<i32, i32>,
         level: i32,
         race: i32,
     ) -> Vec<&SkillLearn> {
@@ -1196,7 +1204,7 @@ impl SkillTreeData {
     }
 
     /// `getAvailableSubClassSkills`.
-    pub fn available_sub_class(&self, known: &HashMap<i32, i32>) -> Vec<&SkillLearn> {
+    pub fn available_sub_class(&self, known: &FxHashMap<i32, i32>) -> Vec<&SkillLearn> {
         self.sub_class
             .iter()
             .filter(|s| next_level_of(known, s))
@@ -1204,7 +1212,7 @@ impl SkillTreeData {
     }
 
     /// `getAvailableDualClassSkills`, sorted by skill id.
-    pub fn available_dual_class(&self, known: &HashMap<i32, i32>) -> Vec<&SkillLearn> {
+    pub fn available_dual_class(&self, known: &FxHashMap<i32, i32>) -> Vec<&SkillLearn> {
         let mut out: Vec<&SkillLearn> = self
             .dual_class
             .iter()
@@ -1241,7 +1249,7 @@ impl SkillTreeData {
         &self,
         class_id: i32,
         level: i32,
-        known: &HashMap<i32, i32>,
+        known: &FxHashMap<i32, i32>,
     ) -> Vec<(i32, Option<i32>)> {
         let entries = self.complete_entries(class_id);
         if entries.is_empty() {
@@ -1284,8 +1292,8 @@ impl SkillTreeData {
     #[doc(hidden)]
     pub fn empty() -> Self {
         Self {
-            trees: HashMap::new(),
-            parents: HashMap::new(),
+            trees: FxHashMap::default(),
+            parents: FxHashMap::default(),
             common: Vec::new(),
             hero_skills: Vec::new(),
             gm_skills: Vec::new(),
@@ -1294,16 +1302,16 @@ impl SkillTreeData {
             check_only_entries: Vec::new(),
             fishing: Vec::new(),
             transform: Vec::new(),
-            transfer: HashMap::new(),
-            race_trees: HashMap::new(),
-            revelation: HashMap::new(),
+            transfer: FxHashMap::default(),
+            race_trees: FxHashMap::default(),
+            revelation: FxHashMap::default(),
             collect: Vec::new(),
             sub_class: Vec::new(),
             ability: Vec::new(),
             alchemy: Vec::new(),
             dual_class: Vec::new(),
-            awakening_save: HashMap::new(),
-            remove_skill_cache: HashMap::new(),
+            awakening_save: FxHashMap::default(),
+            remove_skill_cache: FxHashMap::default(),
         }
     }
 
@@ -1641,7 +1649,7 @@ mod tests {
 
     /// `available_skills` for class 0 with every skill capped at level 99,
     /// as sorted `(id, level)` pairs.
-    fn avail(data: &SkillTreeData, level: i32, known: &HashMap<i32, i32>) -> Vec<(i32, i32)> {
+    fn avail(data: &SkillTreeData, level: i32, known: &FxHashMap<i32, i32>) -> Vec<(i32, i32)> {
         let learner = Learner {
             class_id: 0,
             level,
@@ -1665,16 +1673,16 @@ mod tests {
         data.insert_for_test(0, learn(3, 1, 5, 50));
 
         // Below the level gate: nothing learnable.
-        assert!(avail(&data, 4, &HashMap::new()).is_empty());
+        assert!(avail(&data, 4, &FxHashMap::default()).is_empty());
 
         // At the gate: both level-1 entries, not the level-2 (still gated by
         // its own getLevel *and* by not knowing level 1 yet).
-        assert_eq!(avail(&data, 5, &HashMap::new()), [(3, 1), (91, 1)]);
+        assert_eq!(avail(&data, 5, &FxHashMap::default()), [(3, 1), (91, 1)]);
 
         // Already knowing skill 91 at level 1: level 5 no longer offers 91
         // level 1 again (would need level 10 for the next level); skill 3
         // (still unknown) stays available regardless.
-        let known = HashMap::from([(91, 1)]);
+        let known = FxHashMap::from_iter([(91, 1)]);
         assert_eq!(avail(&data, 5, &known), [(3, 1)]);
         assert_eq!(
             avail(&data, 10, &known),
@@ -1705,11 +1713,11 @@ mod tests {
         );
         data.insert_for_test(0, learn(4, 1, 1, 0));
         data.insert_for_test(0, learn(5, 1, 1, 0));
-        data.remove_skill_cache.insert(0, HashSet::from([4]));
+        data.remove_skill_cache.insert(0, FxHashSet::from_iter([4]));
         let learner = Learner {
             class_id: 0,
             level: 10,
-            known: &HashMap::new(),
+            known: &FxHashMap::default(),
             awakened: false,
         };
         let ids: Vec<i32> = data
@@ -1729,8 +1737,8 @@ mod tests {
         data.insert_for_test(1, learn(200, 1, 1, 0));
         data.insert_for_test(1, learn(300, 1, 1, 0));
         data.set_parent_for_test(10, 1);
-        data.awakening_save.insert(10, HashSet::from([300]));
-        let known = HashMap::new();
+        data.awakening_save.insert(10, FxHashSet::from_iter([300]));
+        let known = FxHashMap::default();
         let ids = |awakened| {
             let learner = Learner {
                 class_id: 10,
@@ -1760,7 +1768,7 @@ mod tests {
         data.insert_for_test(0, learn(91, 2, 20, 0));
         data.insert_for_test(0, learn(92, 1, 40, 0));
         data.insert_for_test(0, learn(93, 1, 90, 0));
-        let next = |level, known: &HashMap<i32, i32>| {
+        let next = |level, known: &FxHashMap<i32, i32>| {
             let learner = Learner {
                 class_id: 0,
                 level,
@@ -1776,9 +1784,12 @@ mod tests {
             v
         };
         // 91/2 needs 91/1 first; 93 is past the level cap.
-        assert_eq!(next(10, &HashMap::new()), [(92, 1)]);
-        assert_eq!(next(10, &HashMap::from([(91, 1)])), [(91, 2), (92, 1)]);
-        assert!(next(95, &HashMap::new()).is_empty());
+        assert_eq!(next(10, &FxHashMap::default()), [(92, 1)]);
+        assert_eq!(
+            next(10, &FxHashMap::from_iter([(91, 1)])),
+            [(91, 2), (92, 1)]
+        );
+        assert!(next(95, &FxHashMap::default()).is_empty());
     }
 
     /// The unlearn tail: a known skill whose entry (or level-1 entry) lists a
@@ -1796,9 +1807,12 @@ mod tests {
         data.insert_for_test(0, learn(50, 2, 1, 0));
         data.insert_for_test(0, learn(7, 1, 1, 0));
         data.insert_for_test(0, learn(8, 1, 1, 0));
-        assert_eq!(avail(&data, 10, &HashMap::new()), [(7, 1), (8, 1), (50, 1)]);
+        assert_eq!(
+            avail(&data, 10, &FxHashMap::default()),
+            [(7, 1), (8, 1), (50, 1)]
+        );
         // Knowing 50 at level 2: its own entry has no list, so level 1's counts.
-        assert_eq!(avail(&data, 10, &HashMap::from([(50, 2)])), [(8, 1)]);
+        assert_eq!(avail(&data, 10, &FxHashMap::from_iter([(50, 2)])), [(8, 1)]);
     }
 
     #[test]
@@ -1815,20 +1829,21 @@ mod tests {
         data.insert_for_test(0, auto);
 
         // Level below any gate: nothing but the level-1 autoGet skill.
-        let mut got: Vec<(i32, i32)> = data.all_available_skills(0, 1, &HashMap::new(), true, true);
+        let mut got: Vec<(i32, i32)> =
+            data.all_available_skills(0, 1, &FxHashMap::default(), true, true);
         got.sort();
         assert_eq!(got, vec![(1000, 1)]);
 
         // At level 10, skill 91 jumps straight to its level-2 max (not 1), plus
         // skill 3 and the autoGet — all in one pass (Java's holder loop).
         let mut got: Vec<(i32, i32)> =
-            data.all_available_skills(0, 10, &HashMap::new(), true, true);
+            data.all_available_skills(0, 10, &FxHashMap::default(), true, true);
         got.sort();
         assert_eq!(got, vec![(3, 1), (91, 2), (1000, 1)]);
 
         // Already knowing 91 at level 2 and the autoGet: only the still-missing
         // skill 3, and — at level 20 — 91's level-3 upgrade.
-        let mut known = HashMap::new();
+        let mut known = FxHashMap::default();
         known.insert(91, 2);
         known.insert(1000, 1);
         let mut got: Vec<(i32, i32)> = data.all_available_skills(0, 20, &known, true, true);
@@ -1845,7 +1860,7 @@ mod tests {
         // Expertise (239): level 1 @ getLevel 20 — checked with no 9-lvl grace.
         data.insert_for_test(0, learn(EXPERTISE_SKILL_ID, 1, 20, 0));
 
-        let known = |pairs: &[(i32, i32)]| pairs.iter().copied().collect::<HashMap<i32, i32>>();
+        let known = |pairs: &[(i32, i32)]| pairs.iter().copied().collect::<FxHashMap<i32, i32>>();
 
         // Within the grace (skill-2 getLevel 40, level 31 ≥ 40-9): keep.
         assert!(
@@ -1899,7 +1914,7 @@ mod tests {
         data.common.push(learn(999, 1, 1, 0));
 
         let mut ids: Vec<i32> = data
-            .all_available_skills(3, 40, &HashMap::new(), true, true)
+            .all_available_skills(3, 40, &FxHashMap::default(), true, true)
             .into_iter()
             .map(|(id, _)| id)
             .collect();
@@ -1913,7 +1928,7 @@ mod tests {
         // The parent (class 1) reaches only its own + grandparent + common, not
         // the child's skill 30.
         let mut pids: Vec<i32> = data
-            .all_available_skills(1, 40, &HashMap::new(), true, true)
+            .all_available_skills(1, 40, &FxHashMap::default(), true, true)
             .into_iter()
             .map(|(id, _)| id)
             .collect();
@@ -1939,7 +1954,7 @@ mod tests {
 
         let ids = |items: bool, di: bool| {
             let mut v: Vec<i32> = data
-                .all_available_skills(0, 40, &HashMap::new(), items, di)
+                .all_available_skills(0, 40, &FxHashMap::default(), items, di)
                 .into_iter()
                 .map(|(id, _)| id)
                 .collect();
@@ -1963,8 +1978,8 @@ mod tests {
     #[test]
     fn dist_warlord_inherits_ancestor_and_common_skills() {
         let data = dist::skill_trees();
-        let warlord: HashMap<i32, i32> = data
-            .all_available_skills(3, 80, &HashMap::new(), true, true)
+        let warlord: FxHashMap<i32, i32> = data
+            .all_available_skills(3, 80, &FxHashMap::default(), true, true)
             .into_iter()
             .collect();
         assert!(warlord.contains_key(&36), "Warlord's own Whirlwind (36)");
@@ -1974,8 +1989,8 @@ mod tests {
         );
         // Inheritance: the Human Fighter (0) ancestor tree is a subset reachable
         // through the parent chain, so Warlord strictly out-reaches it.
-        let base: HashMap<i32, i32> = data
-            .all_available_skills(0, 80, &HashMap::new(), true, true)
+        let base: FxHashMap<i32, i32> = data
+            .all_available_skills(0, 80, &FxHashMap::default(), true, true)
             .into_iter()
             .collect();
         assert!(
@@ -2096,7 +2111,7 @@ mod tests {
         data.race_trees.insert(human, vec![learn(40, 1, 85, 0)]);
 
         let ids = |class_id: i32, awakened: bool, known: &[(i32, i32)]| {
-            let known: HashMap<i32, i32> = known.iter().copied().collect();
+            let known: FxHashMap<i32, i32> = known.iter().copied().collect();
             let learner = Learner {
                 class_id,
                 level: 85,

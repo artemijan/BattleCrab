@@ -297,7 +297,7 @@ pub(crate) fn restore_effects(world: &mut World, summon_oid: i32) {
 /// effect list's actives are walked — never a passive.
 fn buffs_to_store(world: &World, summon_oid: i32) -> Vec<crate::db::SkillBuffRow> {
     let now = world.tick;
-    let mut seen = std::collections::HashSet::new();
+    let mut seen = rustc_hash::FxHashSet::default();
     world
         .objects
         .get_component::<crate::model::components::skills::Buffs>(&summon_oid)

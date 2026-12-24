@@ -234,11 +234,11 @@ pub struct PlayerSaveData {
     pub skills: Vec<(i32, i32, i32)>,
     /// The *inactive* class indices' books (G17 subclasses), so a slot keeps
     /// what it learned while it was active.
-    pub skills_by_index: std::collections::HashMap<i32, Vec<(i32, i32, i32)>>,
+    pub skills_by_index: rustc_hash::FxHashMap<i32, Vec<(i32, i32, i32)>>,
     /// Inactive indices' worn hennas.
-    pub hennas_by_index: std::collections::HashMap<i32, Vec<(i32, i32)>>,
+    pub hennas_by_index: rustc_hash::FxHashMap<i32, Vec<(i32, i32)>>,
     /// Inactive indices' shortcut bars.
-    pub shortcuts_by_index: std::collections::HashMap<i32, Vec<crate::model::shortcut::Shortcut>>,
+    pub shortcuts_by_index: rustc_hash::FxHashMap<i32, Vec<crate::model::shortcut::Shortcut>>,
     /// Which class index [`Self::skills`] belongs to.
     pub class_index: i32,
     /// Every subclass slot, the active one carrying the live progress (Java
@@ -257,7 +257,7 @@ pub struct PlayerSaveData {
     /// `character_tpbookmark` set for the character.
     pub bookmarks: Vec<crate::model::TeleportBookmark>,
     /// Quest states + vars (`Quests` component), keyed by quest name.
-    pub quests: std::collections::HashMap<String, crate::model::quest::QuestState>,
+    pub quests: rustc_hash::FxHashMap<String, crate::model::quest::QuestState>,
     /// Live skill reuse cooldowns (`Reuses` component) as `character_skills_save`
     /// rows — empty when `StoreSkillCooltime` is off. See [`SkillReuseRow`].
     pub skill_reuses: Vec<SkillReuseRow>,

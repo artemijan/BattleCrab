@@ -9,7 +9,7 @@
 //! made cubics the next slice ahead of agathions (166 `SummonAgathion` skills,
 //! **zero** of them on any skill tree).
 
-use std::collections::HashMap;
+use rustc_hash::FxHashMap;
 
 use quick_xml::Reader;
 use quick_xml::events::Event;
@@ -108,7 +108,7 @@ pub struct CubicTemplate {
 
 #[derive(Debug, Default, Clone, serde::Serialize, serde::Deserialize)]
 pub struct CubicData {
-    by_key: HashMap<(i32, i32), CubicTemplate>,
+    by_key: FxHashMap<(i32, i32), CubicTemplate>,
 }
 
 impl CubicData {

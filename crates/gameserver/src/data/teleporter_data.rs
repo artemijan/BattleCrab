@@ -4,7 +4,7 @@
 //! flow (`showTeleports`/`teleport` bypasses, fees) lives in
 //! `game_loop/teleporter.rs`.
 
-use std::collections::HashMap;
+use rustc_hash::FxHashMap;
 
 use quick_xml::events::Event;
 use tracing::{info, warn};
@@ -103,17 +103,17 @@ type QuestZones = Vec<Option<i32>>;
 /// npc template id → list name → holder.
 #[derive(Clone, serde::Serialize, serde::Deserialize)]
 pub struct TeleporterData {
-    teleporters: HashMap<i32, HashMap<String, TeleportHolder>>,
+    teleporters: FxHashMap<i32, FxHashMap<String, TeleportHolder>>,
     /// npc template id → list name → each location's `questZoneId` (Java
     /// `TeleportLocation._questZoneId`), kept beside the holders and read
     /// through [`TeleporterData::quest_zone_id`].
-    quest_zones: HashMap<i32, HashMap<String, QuestZones>>,
+    quest_zones: FxHashMap<i32, FxHashMap<String, QuestZones>>,
 }
 
 impl TeleporterData {
     pub fn load_from(file_path: &str) -> Self {
-        let mut teleporters = HashMap::new();
-        let mut quest_zones = HashMap::new();
+        let mut teleporters = FxHashMap::default();
+        let mut quest_zones = FxHashMap::default();
         for path in &xml::xml_files_under(format!("{file_path}{TELEPORTERS_DIR}")) {
             parse_file(path, &mut teleporters, &mut quest_zones);
         }
@@ -130,8 +130,8 @@ impl TeleporterData {
     #[doc(hidden)]
     pub fn empty() -> Self {
         Self {
-            teleporters: HashMap::new(),
-            quest_zones: HashMap::new(),
+            teleporters: FxHashMap::default(),
+            quest_zones: FxHashMap::default(),
         }
     }
 
@@ -168,8 +168,8 @@ impl TeleporterData {
 
 fn parse_file(
     path: &std::path::Path,
-    out: &mut HashMap<i32, HashMap<String, TeleportHolder>>,
-    zones_out: &mut HashMap<i32, HashMap<String, QuestZones>>,
+    out: &mut FxHashMap<i32, FxHashMap<String, TeleportHolder>>,
+    zones_out: &mut FxHashMap<i32, FxHashMap<String, QuestZones>>,
 ) {
     let Ok(content) = std::fs::read_to_string(path) else {
         return;
@@ -178,13 +178,13 @@ fn parse_file(
     // Per `<npc>` element: the named lists being built plus the alias ids from
     // a nested `<npcs><npc id=…/></npcs>` block (which shares the same lists).
     let mut npc_id: Option<i32> = None;
-    let mut lists: HashMap<String, TeleportHolder> = HashMap::new();
+    let mut lists: FxHashMap<String, TeleportHolder> = FxHashMap::default();
     let mut alias_ids: Vec<i32> = Vec::new();
     let mut in_npcs = false;
     let mut current: Option<TeleportHolder> = None;
     // The `questZoneId`s of the lists being built, in step with `lists` and
     // `current`.
-    let mut zone_lists: HashMap<String, QuestZones> = HashMap::new();
+    let mut zone_lists: FxHashMap<String, QuestZones> = FxHashMap::default();
     let mut current_zones: QuestZones = Vec::new();
 
     for event in xml::events(&content) {

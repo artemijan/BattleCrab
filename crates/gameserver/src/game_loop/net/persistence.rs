@@ -519,7 +519,7 @@ fn buffs_to_save(
         return Vec::new();
     };
     let now_tick = world.tick;
-    let mut seen = std::collections::HashSet::new();
+    let mut seen = rustc_hash::FxHashSet::default();
     buffs
         .0
         .iter()

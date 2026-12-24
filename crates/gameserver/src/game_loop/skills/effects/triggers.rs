@@ -1478,7 +1478,7 @@ fn holds_effect(world: &World, oid: i32, pred: fn(&SkillEffect) -> bool) -> bool
             .get(id, level)
             .is_some_and(|s| s.effects.iter().any(pred))
     };
-    let in_map = |m: Option<&std::collections::HashMap<i32, i32>>| {
+    let in_map = |m: Option<&rustc_hash::FxHashMap<i32, i32>>| {
         m.is_some_and(|m| m.iter().any(|(&id, &level)| carries(id, level)))
     };
     world

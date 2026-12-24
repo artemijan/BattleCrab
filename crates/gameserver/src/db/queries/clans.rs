@@ -55,10 +55,8 @@ pub(crate) async fn load_clans(db: &DatabaseConnection) -> Vec<crate::model::cla
             .collect();
         // Java `ClanMember`'s offline contribution reads (see
         // `MemberContribution`).
-        let mut contributions: std::collections::HashMap<
-            i32,
-            crate::model::clan::MemberContribution,
-        > = std::collections::HashMap::new();
+        let mut contributions: rustc_hash::FxHashMap<i32, crate::model::clan::MemberContribution> =
+            rustc_hash::FxHashMap::default();
         {
             use crate::game_loop::clans::contribution as c;
             for v in entity::character_variables::Entity::find()
@@ -99,7 +97,7 @@ pub(crate) async fn load_clans(db: &DatabaseConnection) -> Vec<crate::model::cla
                 .map(|r| (r.var, r.val)),
         );
         // Sub-pledges (Java `Clan.restoreSubPledges`).
-        let sub_pledges: std::collections::HashMap<i32, crate::model::clan::SubPledge> =
+        let sub_pledges: rustc_hash::FxHashMap<i32, crate::model::clan::SubPledge> =
             entity::clan_subpledges::Entity::find()
                 .filter(entity::clan_subpledges::Column::ClanId.eq(clan_id))
                 .all(db)
@@ -117,7 +115,7 @@ pub(crate) async fn load_clans(db: &DatabaseConnection) -> Vec<crate::model::cla
                     )
                 })
                 .collect();
-        let mut skills = std::collections::HashMap::new();
+        let mut skills = rustc_hash::FxHashMap::default();
         let mut sub_pledge_skills: std::collections::BTreeMap<
             i32,
             std::collections::BTreeMap<i32, i32>,

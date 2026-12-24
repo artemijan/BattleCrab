@@ -13,7 +13,7 @@
 //! the `else if` arms even when it carries several effect types (an attack
 //! skill that also stuns buckets as ATTACK, never IMMOBILIZE).
 
-use std::collections::HashMap;
+use rustc_hash::FxHashMap;
 
 use crate::model::skill::effects::SkillEffect;
 use crate::model::skill::target::OperateType;
@@ -48,7 +48,7 @@ pub enum AiSkillScope {
 /// the port carries NPC skills.
 #[derive(Debug, Clone, Default, serde::Serialize, serde::Deserialize)]
 pub struct NpcAiSkills {
-    buckets: HashMap<AiSkillScope, Vec<(i32, i32)>>,
+    buckets: FxHashMap<AiSkillScope, Vec<(i32, i32)>>,
 }
 
 impl NpcAiSkills {
@@ -69,12 +69,12 @@ impl NpcAiSkills {
 /// overwhelming majority — the 4408/4410/4412 stat holders) get no entry.
 #[derive(Debug, Clone, Default, serde::Serialize, serde::Deserialize)]
 pub struct NpcAiSkillIndex {
-    by_npc: HashMap<i32, NpcAiSkills>,
+    by_npc: FxHashMap<i32, NpcAiSkills>,
 }
 
 impl NpcAiSkillIndex {
     pub fn build(npc_data: &NpcData, skill_data: &SkillData) -> Self {
-        let mut by_npc = HashMap::new();
+        let mut by_npc = FxHashMap::default();
         for template in npc_data.all() {
             let mut ai = NpcAiSkills::default();
             for &(skill_id, level) in &template.skill_list {

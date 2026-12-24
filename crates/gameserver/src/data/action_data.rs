@@ -15,7 +15,7 @@
 
 use crate::data::xml;
 use quick_xml::events::Event;
-use std::collections::HashMap;
+use rustc_hash::FxHashMap;
 use tracing::info;
 
 pub const ACTION_DATA_FILE: &str = "data/ActionData.xml";
@@ -37,11 +37,11 @@ pub struct ActionRow {
 #[derive(Clone, Default, serde::Serialize, serde::Deserialize)]
 pub struct ActionData {
     action_ids: Vec<i32>,
-    rows: HashMap<i32, ActionRow>,
+    rows: FxHashMap<i32, ActionRow>,
     /// Java `_actionSkillData`: a `PetSkillUse`/`ServitorSkillUse` row's skill
     /// id → its action id (a later row for the same skill wins, as `put` does).
     #[serde(default)]
-    skill_actions: HashMap<i32, i32>,
+    skill_actions: FxHashMap<i32, i32>,
 }
 
 impl ActionData {
@@ -50,8 +50,8 @@ impl ActionData {
     }
     pub fn load_from(file_path: &str) -> Self {
         let mut action_ids = Vec::new();
-        let mut rows: HashMap<i32, ActionRow> = HashMap::new();
-        let mut skill_actions: HashMap<i32, i32> = HashMap::new();
+        let mut rows: FxHashMap<i32, ActionRow> = FxHashMap::default();
+        let mut skill_actions: FxHashMap<i32, i32> = FxHashMap::default();
         let full_path = format!("{file_path}{ACTION_DATA_FILE}");
         let content = std::fs::read_to_string(&full_path).unwrap_or_else(|e| {
             let cwd = std::env::current_dir().unwrap();

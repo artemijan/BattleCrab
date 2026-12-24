@@ -8,7 +8,7 @@ use crate::data::item_data::ADENA_ID;
 use crate::game_loop::helpers::send_action_failed;
 use crate::game_loop::helpers::send_to_client;
 use crate::game_loop::time::TICKS_PER_SECOND;
-use std::collections::HashMap;
+use rustc_hash::FxHashMap;
 
 use commons::util::rnd;
 
@@ -77,7 +77,7 @@ pub(crate) fn roll_speeds() -> ([[i32; 20]; LANES], (i32, i32), (i32, i32)) {
 /// so a lane never bet on (and not in `mdt_bets`) shifts every later lane's
 /// odds down one place, and the winner's lookup reads another lane's rate or
 /// throws. All eight lanes are listed here.
-pub(crate) fn calculate_odds(bets: &HashMap<i32, i64>) -> Vec<f64> {
+pub(crate) fn calculate_odds(bets: &FxHashMap<i32, i64>) -> Vec<f64> {
     let total: i64 = (1..=LANES as i32)
         .map(|l| bets.get(&l).copied().unwrap_or(0))
         .sum();
@@ -94,7 +94,7 @@ pub(crate) fn calculate_odds(bets: &HashMap<i32, i64>) -> Vec<f64> {
 }
 
 /// Add `amount` to a lane's pooled bet (Java `setBetOnLane`, the in-memory half).
-pub(crate) fn add_bet(bets: &mut HashMap<i32, i64>, lane: i32, amount: i64) {
+pub(crate) fn add_bet(bets: &mut FxHashMap<i32, i64>, lane: i32, amount: i64) {
     *bets.entry(lane).or_insert(0) += amount;
 }
 

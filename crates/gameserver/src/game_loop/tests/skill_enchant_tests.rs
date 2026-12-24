@@ -656,7 +656,7 @@ fn enchant_carries_the_running_cooldown() {
 
     let until = world.tick + 1_000;
     let arm_reuse = |world: &mut World| {
-        let mut map = std::collections::HashMap::new();
+        let mut map = rustc_hash::FxHashMap::default();
         map.insert(
             SKILL,
             model::SkillReuse {

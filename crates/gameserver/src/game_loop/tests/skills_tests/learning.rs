@@ -36,7 +36,7 @@ fn delevel_filter_on_select_keeps_passive_stats() {
     chr.skills = vec![(163, 1, 0), (118, 1, 0), (249, 2, 0)];
 
     // The select-time filter (what `filter_skills_on_select` runs).
-    let mut skills: std::collections::HashMap<i32, i32> =
+    let mut skills: rustc_hash::FxHashMap<i32, i32> =
         chr.skills.iter().map(|&(id, lvl, _)| (id, lvl)).collect();
     let changes = death::maybe_skill_remove_on_delevel(
         &world,

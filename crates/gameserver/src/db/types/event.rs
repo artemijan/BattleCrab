@@ -143,7 +143,7 @@ pub enum DbEvent {
         /// because it is wanted at the same moment and for the same reason as
         /// the name table: mail must be filtered against an addressee who need
         /// not be online.
-        block_lists: Vec<(i32, std::collections::HashSet<i32>)>,
+        block_lists: Vec<(i32, rustc_hash::FxHashSet<i32>)>,
     },
     /// The active punishments (Java `PunishmentManager.load`, G31), pushed
     /// unprompted at boot. Already-expired rows are filtered out here; `next_id`

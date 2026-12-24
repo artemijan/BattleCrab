@@ -3,7 +3,7 @@
 //! the file; every other crystallizable weapon and armor gets its grade's
 //! template with the chances scaled by its crystal count.
 
-use std::collections::HashMap;
+use rustc_hash::FxHashMap;
 
 use quick_xml::events::Event;
 
@@ -24,7 +24,7 @@ pub struct ChanceItem {
 #[derive(Clone, Debug, Default, serde::Serialize, serde::Deserialize)]
 pub struct ItemCrystallizationData {
     /// Java `_items`: the per-item reward lists, read and generated.
-    items: HashMap<i32, Vec<ChanceItem>>,
+    items: FxHashMap<i32, Vec<ChanceItem>>,
 }
 
 impl ItemCrystallizationData {
@@ -37,8 +37,8 @@ impl ItemCrystallizationData {
 
     fn parse(content: &str, item_data: &ItemData) -> Self {
         // `(grade, weapon?)` → the template rewards.
-        let mut templates: HashMap<(CrystalType, bool), Vec<ChanceItem>> = HashMap::new();
-        let mut items: HashMap<i32, Vec<ChanceItem>> = HashMap::new();
+        let mut templates: FxHashMap<(CrystalType, bool), Vec<ChanceItem>> = FxHashMap::default();
+        let mut items: FxHashMap<i32, Vec<ChanceItem>> = FxHashMap::default();
         enum Cur {
             None,
             Template(CrystalType, bool),

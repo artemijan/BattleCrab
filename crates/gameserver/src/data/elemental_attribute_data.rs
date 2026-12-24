@@ -7,7 +7,7 @@ use crate::data::item_data::kinds::CrystalType;
 use crate::data::xml;
 use crate::model::stats::Element;
 use quick_xml::events::Event;
-use std::collections::HashMap;
+use rustc_hash::FxHashMap;
 use tracing::info;
 
 pub const ELEMENTAL_ATTRIBUTE_DATA_FILE: &str = "data/ElementalAttributeData.xml";
@@ -114,7 +114,7 @@ pub struct ElementalItem {
 
 #[derive(Debug, Clone, Default, serde::Serialize, serde::Deserialize)]
 pub struct ElementalAttributeData {
-    items: HashMap<i32, ElementalItem>,
+    items: FxHashMap<i32, ElementalItem>,
 }
 
 impl ElementalAttributeData {
@@ -124,7 +124,7 @@ impl ElementalAttributeData {
         let Ok(content) = std::fs::read_to_string(&path) else {
             return Self::default();
         };
-        let mut items = HashMap::new();
+        let mut items = FxHashMap::default();
         for event in xml::events(&content) {
             let (Event::Start(e) | Event::Empty(e)) = event else {
                 continue;

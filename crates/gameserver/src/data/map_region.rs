@@ -18,7 +18,7 @@
 //! Not here: castle/fort/clan-hall teleport targets, which the restart handler
 //! resolves itself.
 
-use std::collections::HashMap;
+use rustc_hash::FxHashMap;
 
 use quick_xml::events::Event;
 use tracing::info;
@@ -63,7 +63,7 @@ pub struct RespawnZone {
     pub name: String,
     pub territory: Territory,
     /// `<race name= point=/>`: race → target region name.
-    pub race_points: HashMap<Race, String>,
+    pub race_points: FxHashMap<Race, String>,
 }
 
 #[derive(Clone, serde::Serialize, serde::Deserialize)]
@@ -71,14 +71,14 @@ pub struct MapRegionData {
     regions: Vec<MapRegion>,
     respawn_zones: Vec<RespawnZone>,
     /// `chaoticSpawnLocs` per region name: the `isChaotic` respawn points.
-    chaotic_points: HashMap<String, Vec<(i32, i32, i32)>>,
+    chaotic_points: FxHashMap<String, Vec<(i32, i32, i32)>>,
     /// `bannedRaces` per region name: a race that may not respawn there, and
     /// the region it is sent to instead.
-    banned_races: HashMap<String, HashMap<Race, String>>,
+    banned_races: FxHashMap<String, FxHashMap<Race, String>>,
     /// `town` per region name (`MapRegion.getTown`, the `//zone_check` "Closest
     /// Town" line).
     #[serde(default)]
-    towns: HashMap<String, String>,
+    towns: FxHashMap<String, String>,
 }
 
 /// Java `MapRegionData.DEFAULT_TOWN`: the closest town off the map.
@@ -99,9 +99,9 @@ impl MapRegionData {
 
     pub fn load_from(file_path: &str) -> Self {
         let mut regions = Vec::new();
-        let mut chaotic_points = HashMap::new();
-        let mut banned_races = HashMap::new();
-        let mut towns = HashMap::new();
+        let mut chaotic_points = FxHashMap::default();
+        let mut banned_races = FxHashMap::default();
+        let mut towns = FxHashMap::default();
         let dir = format!("{file_path}{MAPREGION_DIR}");
         {
             for path in xml::xml_files_in(&dir) {
@@ -131,13 +131,7 @@ impl MapRegionData {
 
     #[doc(hidden)]
     pub fn empty() -> Self {
-        Self {
-            regions: Vec::new(),
-            respawn_zones: Vec::new(),
-            chaotic_points: HashMap::new(),
-            banned_races: HashMap::new(),
-            towns: HashMap::new(),
-        }
+        Self::from_regions(Vec::new())
     }
 
     /// Synthetic regions for unit tests.
@@ -146,9 +140,9 @@ impl MapRegionData {
         Self {
             regions,
             respawn_zones: Vec::new(),
-            chaotic_points: HashMap::new(),
-            banned_races: HashMap::new(),
-            towns: HashMap::new(),
+            chaotic_points: FxHashMap::default(),
+            banned_races: FxHashMap::default(),
+            towns: FxHashMap::default(),
         }
     }
 
@@ -158,9 +152,9 @@ impl MapRegionData {
         Self {
             regions,
             respawn_zones,
-            chaotic_points: HashMap::new(),
-            banned_races: HashMap::new(),
-            towns: HashMap::new(),
+            chaotic_points: FxHashMap::default(),
+            banned_races: FxHashMap::default(),
+            towns: FxHashMap::default(),
         }
     }
 
@@ -341,9 +335,9 @@ impl MapRegionData {
 fn parse_file(
     path: &std::path::Path,
     out: &mut Vec<MapRegion>,
-    chaotic_points: &mut HashMap<String, Vec<(i32, i32, i32)>>,
-    banned_races: &mut HashMap<String, HashMap<Race, String>>,
-    towns: &mut HashMap<String, String>,
+    chaotic_points: &mut FxHashMap<String, Vec<(i32, i32, i32)>>,
+    banned_races: &mut FxHashMap<String, FxHashMap<Race, String>>,
+    towns: &mut FxHashMap<String, String>,
 ) {
     let Ok(content) = std::fs::read_to_string(path) else {
         return;
@@ -444,7 +438,7 @@ fn parse_respawn_zones(path: &str) -> Vec<RespawnZone> {
         rad: Option<i32>,
         xs: Vec<i32>,
         ys: Vec<i32>,
-        race_points: HashMap<Race, String>,
+        race_points: FxHashMap<Race, String>,
     }
     let mut cur: Option<Pending> = None;
 
@@ -488,7 +482,7 @@ fn parse_respawn_zones(path: &str) -> Vec<RespawnZone> {
                     rad: attr("rad").and_then(|v| v.parse().ok()),
                     xs: Vec::new(),
                     ys: Vec::new(),
-                    race_points: HashMap::new(),
+                    race_points: FxHashMap::default(),
                 });
             }
             "node" => {

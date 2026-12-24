@@ -321,7 +321,7 @@ fn an_enchanted_skill_needs_its_enchant_at_the_next_level() {
     teach(&mut world, SHIELD_CHARGE, 1);
     world.objects.add_components(
         &PLAYER,
-        SkillEnchants(std::collections::HashMap::from([(SHIELD_CHARGE, 1001)])),
+        SkillEnchants(rustc_hash::FxHashMap::from_iter([(SHIELD_CHARGE, 1001)])),
     );
     learn(&mut world, SHIELD_CHARGE, 2, 0);
     assert_eq!(

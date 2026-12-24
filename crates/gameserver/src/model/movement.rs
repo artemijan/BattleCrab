@@ -270,7 +270,7 @@ pub fn tick(world: &mut crate::world::World) -> TickOutcome {
             mover_ids.push(id);
         }
     });
-    let contexts: std::collections::HashMap<i32, StepContext> = mover_ids
+    let contexts: rustc_hash::FxHashMap<i32, StepContext> = mover_ids
         .into_iter()
         .map(|id| (id, step_context(world, id)))
         .collect();

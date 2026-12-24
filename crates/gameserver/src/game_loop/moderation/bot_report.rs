@@ -20,7 +20,7 @@
 
 use crate::game_loop::helpers::player_name_or_empty;
 use crate::game_loop::skills::skill_by_id;
-use std::collections::HashMap;
+use rustc_hash::FxHashMap;
 
 use crate::config::bot_report::BotReportConfig;
 use crate::game_loop::clans;
@@ -98,7 +98,7 @@ pub const DAILY_POINTS: i8 = 7;
 #[derive(Debug, Clone, Default)]
 pub struct ReportedCharData {
     /// reporter object id → report time (millis).
-    pub reporters: HashMap<i32, i64>,
+    pub reporters: FxHashMap<i32, i64>,
 }
 
 impl ReportedCharData {
@@ -111,14 +111,14 @@ impl ReportedCharData {
 #[derive(Debug, Default)]
 pub struct BotReportTable {
     /// bot object id → its reports.
-    pub reports: HashMap<i32, ReportedCharData>,
+    pub reports: FxHashMap<i32, ReportedCharData>,
     /// reporter object id → daily budget.
-    pub reporters: HashMap<i32, ReporterCharData>,
+    pub reporters: FxHashMap<i32, ReporterCharData>,
     /// Java `_ipRegistry`: last report time per reporter address, so a second
     /// character on the same connection cannot double up. Java packs the four
     /// octets into an int; keying by the address string is equivalent and also
     /// works for IPv6, which Java's `hashIp` would throw on.
-    pub ip_registry: HashMap<String, i64>,
+    pub ip_registry: FxHashMap<String, i64>,
 }
 
 /// Why a report was refused, so the caller can send the right message. Java

@@ -8,7 +8,7 @@
 //! because a missing key silently falling back to a code default is the
 //! failure mode that bit the deploy once already.
 
-use std::collections::HashMap;
+use rustc_hash::FxHashMap;
 
 use commons::config::PropertiesParser;
 
@@ -33,7 +33,7 @@ pub struct DualboxConfig {
     /// allowance per address on top of every cap above. Java hashes the resolved
     /// `InetAddress`; the port keys by the literal string, which is equivalent
     /// for the numeric forms this file uses and avoids a DNS lookup at boot.
-    pub whitelist: HashMap<String, i32>,
+    pub whitelist: FxHashMap<String, i32>,
 }
 
 impl DualboxConfig {
@@ -62,8 +62,8 @@ impl DualboxConfig {
 
 /// `address,extra;address,extra…` — Java splits on `;` then `,`, warns on a
 /// malformed entry and skips it rather than failing the whole load.
-fn parse_whitelist(raw: &str) -> HashMap<String, i32> {
-    let mut out = HashMap::new();
+fn parse_whitelist(raw: &str) -> FxHashMap<String, i32> {
+    let mut out = FxHashMap::default();
     for entry in raw.split(';') {
         let entry = entry.trim();
         if entry.is_empty() {

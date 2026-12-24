@@ -36,7 +36,7 @@ fn the_carriers_parse() {
     )));
 }
 
-fn book(world: &World) -> std::collections::HashMap<i32, i32> {
+fn book(world: &World) -> rustc_hash::FxHashMap<i32, i32> {
     world
         .objects
         .get_component::<SkillBook>(&PLAYER)

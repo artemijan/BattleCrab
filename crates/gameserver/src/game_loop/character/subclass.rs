@@ -127,11 +127,11 @@ pub(crate) fn add_subclass_at(
 /// class's own tree removes (`isRemoveSkill`).
 fn new_slot_skills(world: &World, class_id: i32, level: i32) -> Vec<(i32, i32, i32)> {
     let trees = &world.data.skill_trees;
-    let none = std::collections::HashMap::new();
+    let none = rustc_hash::FxHashMap::default();
     // `isRemoveSkill(subTemplate, id)`: the `<removeSkill>` ids of the class's
     // rows that are not `onlyReplaceByLearn`. Read off the rows themselves;
     // only an awakened class's own tree carries any.
-    let mut removed: std::collections::HashSet<i32> = std::collections::HashSet::new();
+    let mut removed: rustc_hash::FxHashSet<i32> = rustc_hash::FxHashSet::default();
     for (id, max_level) in trees.all_available_skills(class_id, i32::MAX, &none, true, true) {
         for skill_level in 1..=max_level {
             if let Some(learn) = trees.skill_learn(class_id, id, skill_level) {

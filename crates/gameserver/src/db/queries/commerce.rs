@@ -132,11 +132,11 @@ pub(crate) async fn load_commission_items(
         .all(db)
         .await
         .unwrap_or_default();
-    let owners: std::collections::HashMap<i32, i32> = items
+    let owners: rustc_hash::FxHashMap<i32, i32> = items
         .iter()
         .map(|r| (r.object_id, r.owner_id.unwrap_or(0)))
         .collect();
-    let mut by_object: std::collections::HashMap<i32, super::super::ItemRow> =
+    let mut by_object: rustc_hash::FxHashMap<i32, super::super::ItemRow> =
         super::character_load::with_extras(db, items)
             .await
             .into_iter()

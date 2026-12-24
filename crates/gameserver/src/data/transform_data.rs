@@ -41,7 +41,7 @@
 //! `NON_COMBAT`/`RIDING_MODE` transform Java keeps the transform's base
 //! instead of the weapon's — see [`TransformBase`].
 
-use std::collections::{HashMap, HashSet};
+use rustc_hash::{FxHashMap, FxHashSet};
 
 use crate::data::xml::attr_str as attr;
 use quick_xml::Reader;
@@ -166,12 +166,12 @@ pub struct TransformTemplate {
     /// keyed by `PaperdollSlot as usize`: what an occupied slot takes off the
     /// base pDef/mDef while transformed, in place of the class template's.
     #[serde(default)]
-    pub base_def_by_slot: HashMap<usize, i32>,
+    pub base_def_by_slot: FxHashMap<usize, i32>,
     /// `<levels>`: each `<level val levelMod>` row's `levelMod` (Java
     /// `TransformLevelData`). The rows' hp/mp/cp and regen values are not
     /// kept: no finalizer reads them in Java.
     #[serde(default)]
-    pub level_mods: HashMap<i32, f64>,
+    pub level_mods: FxHashMap<i32, f64>,
 }
 
 /// A transform (`Transform`): id, display id, flying flag, and the two gender
@@ -263,14 +263,14 @@ impl Transform {
 
 #[derive(Debug, Default, Clone, serde::Serialize, serde::Deserialize)]
 pub struct TransformData {
-    by_id: HashMap<i32, Transform>,
+    by_id: FxHashMap<i32, Transform>,
     /// Every skill id any transform template grants (either gender), less the
     /// ids a skill tree can teach once [`Self::forget_learnable`] has run.
     /// Transform skills are session-only in Java (`Player._transformSkills`,
     /// which `storeSkills` never writes), so the persistence boundary filters
     /// these with [`Self::is_transform_skill`]; a learnable id a transform
     /// overrides is handled by `TransformGrantedSkills` instead.
-    skill_ids: HashSet<i32>,
+    skill_ids: FxHashSet<i32>,
 }
 
 impl TransformData {
@@ -279,7 +279,7 @@ impl TransformData {
     }
 
     pub fn load_from(file_path: &str) -> Self {
-        let mut by_id = HashMap::new();
+        let mut by_id = FxHashMap::default();
         {
             for path in crate::data::xml::xml_files_in(format!("{file_path}{TRANSFORM_DIR}")) {
                 if let Ok(content) = std::fs::read_to_string(&path)
@@ -299,8 +299,8 @@ impl TransformData {
 
     pub fn empty() -> Self {
         Self {
-            by_id: HashMap::new(),
-            skill_ids: HashSet::new(),
+            by_id: FxHashMap::default(),
+            skill_ids: FxHashSet::default(),
         }
     }
 

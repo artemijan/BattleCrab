@@ -1,7 +1,7 @@
 //! `data/residences/clanHalls/**` — the 48 clan-hall definitions, one XML per
 //! hall grouped into per-region subdirectories. Java `data/xml/ClanHallData`.
 
-use std::collections::HashMap;
+use rustc_hash::FxHashMap;
 
 use quick_xml::events::Event;
 
@@ -14,8 +14,8 @@ const CLAN_HALLS_DIR: &str = "data/residences/clanHalls";
 
 /// Load every clan hall, keyed by id. Ownership fields default to unowned; the
 /// `clanhall` table is overlaid at boot.
-pub fn load_clan_halls(file_path: &str) -> HashMap<i32, ClanHall> {
-    let mut out = HashMap::new();
+pub fn load_clan_halls(file_path: &str) -> FxHashMap<i32, ClanHall> {
+    let mut out = FxHashMap::default();
     let root = format!("{file_path}{CLAN_HALLS_DIR}");
     for path in xml_files(&root) {
         if let Ok(content) = std::fs::read_to_string(&path) {
@@ -53,7 +53,7 @@ fn point(e: &quick_xml::events::BytesStart) -> (i32, i32, i32) {
     )
 }
 
-fn parse_file(content: &str, out: &mut HashMap<i32, ClanHall>) {
+fn parse_file(content: &str, out: &mut FxHashMap<i32, ClanHall>) {
     let mut current: Option<ClanHall> = None;
     for event in xml::events_trimmed(content) {
         match event {

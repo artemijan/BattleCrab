@@ -79,7 +79,7 @@ fn strip_hero_items(world: &mut World, hero: i32) {
 }
 /// `Olympiad.loadNoblesRank`: rank the classified nobles (≥ 10 matches) by points
 /// into percentile tiers — 1 (top 1 %), 2 (10 %), 3 (25 %), 4 (50 %), 5 (rest).
-fn compute_noble_ranks(world: &World) -> std::collections::HashMap<i32, u8> {
+fn compute_noble_ranks(world: &World) -> rustc_hash::FxHashMap<i32, u8> {
     let mut classified: Vec<(i32, (i32, i32, i32))> = world
         .olympiad
         .nobles
@@ -89,7 +89,7 @@ fn compute_noble_ranks(world: &World) -> std::collections::HashMap<i32, u8> {
         .collect();
     // Java's `ORDER BY olympiad_points DESC, competitions_done DESC,
     // competitions_won DESC`. A full tie falls to the character id, so the
-    // order does not hang on `HashMap` iteration.
+    // order does not hang on `FxHashMap` iteration.
     classified.sort_by_key(|&(id, key)| (std::cmp::Reverse(key), id));
 
     let total = classified.len() as f64;
@@ -104,7 +104,7 @@ fn compute_noble_ranks(world: &World) -> std::collections::HashMap<i32, u8> {
         r4 += 1;
     }
 
-    let mut ranks = std::collections::HashMap::new();
+    let mut ranks = rustc_hash::FxHashMap::default();
     for (i, (id, _)) in classified.iter().enumerate() {
         let place = i + 1; // 1-based, like Java's `place++`
         let rank = if place <= r1 {
@@ -127,7 +127,7 @@ fn compute_noble_ranks(world: &World) -> std::collections::HashMap<i32, u8> {
 /// a hero bonus plus a rank bonus. Zero for the unranked or point-less.
 fn olympiad_trade_point(
     world: &World,
-    ranks: &std::collections::HashMap<i32, u8>,
+    ranks: &rustc_hash::FxHashMap<i32, u8>,
     object_id: i32,
 ) -> i32 {
     let Some(&rank) = ranks.get(&object_id) else {

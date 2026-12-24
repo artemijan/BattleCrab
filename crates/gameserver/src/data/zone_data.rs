@@ -9,7 +9,7 @@
 //! Spatial index: Java buckets zones into a `ZoneRegion[][]` grid of
 //! `SHIFT_BY = 15` cells (32768 units — one map tile), each region holding
 //! every zone whose bounding box overlaps it; a point query walks its cell's
-//! (few) zones. Same structure here as a HashMap keyed by cell coordinate.
+//! (few) zones. Same structure here as a FxHashMap keyed by cell coordinate.
 //!
 //! `NoRestartZone`'s `restartTime`/`restartAllowedTime` `<stat>`s are not
 //! stored: their only Java consumer is `onPlayerLoginInside`'s
@@ -362,11 +362,11 @@ pub struct EffectZoneParams {
 pub struct ZoneData {
     pub zones: Vec<Zone>,
     /// Zone-grid cell → indexes into `zones` whose bounds overlap the cell.
-    grid: std::collections::HashMap<(i32, i32), Vec<u32>>,
+    grid: rustc_hash::FxHashMap<(i32, i32), Vec<u32>>,
     /// castle id → its `ResidenceTeleportZone`'s `<spawn>` points (Java
     /// `ZoneRespawn._spawnLocs`), kept beside the zones because only this one
     /// kind carries them.
-    residence_teleport_spawns: std::collections::HashMap<i32, Vec<(i32, i32, i32)>>,
+    residence_teleport_spawns: rustc_hash::FxHashMap<i32, Vec<(i32, i32, i32)>>,
 }
 
 impl ZoneData {
@@ -376,7 +376,7 @@ impl ZoneData {
 
     pub fn load_from(file_path: &str) -> Self {
         let mut zones = Vec::new();
-        let mut residence_teleport_spawns = std::collections::HashMap::new();
+        let mut residence_teleport_spawns = rustc_hash::FxHashMap::default();
         for (file, kind) in [
             ("peace.xml", ZoneKind::Peace),
             ("water.xml", ZoneKind::Water),
@@ -881,7 +881,7 @@ fn parse_file(
     path: &str,
     kind: ZoneKind,
     out: &mut Vec<Zone>,
-    spawns_out: &mut std::collections::HashMap<i32, Vec<(i32, i32, i32)>>,
+    spawns_out: &mut rustc_hash::FxHashMap<i32, Vec<(i32, i32, i32)>>,
 ) {
     let Ok(content) = std::fs::read_to_string(path) else {
         return;

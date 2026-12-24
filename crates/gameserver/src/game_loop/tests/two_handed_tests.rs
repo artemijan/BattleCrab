@@ -97,7 +97,7 @@ fn rage_and_frenzy_cover_both_weapon_families() {
                 _ => None,
             })
             .collect();
-        let distinct: std::collections::HashSet<u32> = masks.iter().copied().collect();
+        let distinct: rustc_hash::FxHashSet<u32> = masks.iter().copied().collect();
         assert!(
             distinct.len() >= 2,
             "skill {id} carries both a blunt and a sword variant: {distinct:?}"

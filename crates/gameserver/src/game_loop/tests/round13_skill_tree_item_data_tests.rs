@@ -203,7 +203,7 @@ fn auto_learn_applies_remove_skills_and_stops_at_a_book() {
     trees.insert_for_test(0, book);
     trees.insert_for_test(0, learn(300, 3));
 
-    let known: std::collections::HashMap<i32, i32> = [(100, 1)].into_iter().collect();
+    let known: rustc_hash::FxHashMap<i32, i32> = [(100, 1)].into_iter().collect();
     let learner = Learner {
         class_id: 0,
         level: 80,

@@ -9,7 +9,7 @@
 //! remaining levels extrapolated, exactly as Java's "Generate missing stats
 //! automatically" loop does.
 
-use std::collections::HashMap;
+use rustc_hash::FxHashMap;
 
 use quick_xml::Reader;
 use quick_xml::events::Event;
@@ -102,7 +102,7 @@ pub struct PlayerTemplate {
     /// `getBaseDefBySlot`), keyed by `PaperdollSlot as usize`. The pDef/mDef
     /// finalizers subtract the occupied slots' entries from the summed base so
     /// worn gear *replaces* the naked slot defense rather than stacking on it.
-    pub base_def_by_slot: HashMap<usize, i32>,
+    pub base_def_by_slot: FxHashMap<usize, i32>,
     // Movement (before the run-speed multiplier).
     pub base_run_spd: i32,
     pub base_walk_spd: i32,
@@ -219,7 +219,7 @@ fn table_get(table: &[f64], level: i32) -> f64 {
 
 #[derive(Clone, serde::Serialize, serde::Deserialize)]
 pub struct PlayerTemplateData {
-    templates: HashMap<i32, PlayerTemplate>,
+    templates: FxHashMap<i32, PlayerTemplate>,
 }
 
 impl PlayerTemplateData {
@@ -241,7 +241,7 @@ impl PlayerTemplateData {
 
     /// `max_level` is `ExperienceData.getMaxLevel()` (Java `MAX_LEVEL`).
     pub fn load_from_with(file_path: &str, max_level: u8) -> Self {
-        let mut templates = HashMap::new();
+        let mut templates = FxHashMap::default();
         // Deliberately **not** `xml::xml_files_in`: that helper answers an
         // unreadable directory with an empty list, and an empty player-template
         // set is not a degraded server, it is one where no character can be
@@ -279,7 +279,7 @@ impl PlayerTemplateData {
     #[doc(hidden)]
     pub fn empty() -> Self {
         Self {
-            templates: HashMap::new(),
+            templates: FxHashMap::default(),
         }
     }
 

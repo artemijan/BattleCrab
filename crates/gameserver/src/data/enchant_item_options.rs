@@ -6,7 +6,8 @@
 //! (`enchant_options`), so the item block writers, which see only the
 //! template, can mark the item without the rest of the data.
 
-use std::collections::{BTreeMap, HashMap};
+use rustc_hash::FxHashMap;
+use std::collections::BTreeMap;
 
 use quick_xml::events::Event;
 use tracing::{info, warn};
@@ -49,8 +50,8 @@ fn parse(
     content: &str,
     items: &ItemData,
     options: &OptionData,
-) -> (HashMap<i32, BTreeMap<i32, [i32; 3]>>, usize) {
-    let mut tables: HashMap<i32, BTreeMap<i32, [i32; 3]>> = HashMap::new();
+) -> (FxHashMap<i32, BTreeMap<i32, [i32; 3]>>, usize) {
+    let mut tables: FxHashMap<i32, BTreeMap<i32, [i32; 3]>> = FxHashMap::default();
     let mut counter = 0;
     // The item being read; `None` while skipping one.
     let mut item: Option<i32> = None;

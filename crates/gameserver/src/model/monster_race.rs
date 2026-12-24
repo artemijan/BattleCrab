@@ -4,7 +4,7 @@
 //! Derby-zone broadcast, the monster spawns, and betting/payout via the
 //! `RaceManager` NPC are later slices.
 
-use std::collections::HashMap;
+use rustc_hash::FxHashMap;
 
 /// The eight lanes (Java hard-codes 8 monsters).
 pub const LANES: usize = 8;
@@ -42,7 +42,7 @@ pub struct MonsterRaceState {
     pub state: RaceState,
     /// Adena bet on each lane this race (Java `_betsPerLane`, lane 1..=8 →
     /// amount; reset to 0 after each race).
-    pub bets: HashMap<i32, i64>,
+    pub bets: FxHashMap<i32, i64>,
     /// Odds per lane in lane order (Java `_odds`), recomputed when sales close.
     pub odds: Vec<f64>,
     /// Past race records (Java `_history`).

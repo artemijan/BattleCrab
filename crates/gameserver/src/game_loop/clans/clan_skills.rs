@@ -658,7 +658,7 @@ pub(crate) fn give_clan_skills(world: &mut World, clan_id: i32, include_squad: b
         }
     }
 
-    let current: std::collections::HashMap<i32, i32> = world
+    let current: rustc_hash::FxHashMap<i32, i32> = world
         .clans
         .get(&clan_id)
         .map(|c| c.skills.clone())

@@ -260,8 +260,8 @@ fn recompute_shared_servitors(world: &mut World, object_id: i32) {
 /// `_statsMul`) copied before a stat change, for
 /// [`broadcast_modified_stats`] to diff against.
 pub(crate) struct StatSnapshot {
-    add: std::collections::HashMap<crate::model::stats::Stat, f64>,
-    mul: std::collections::HashMap<crate::model::stats::Stat, f64>,
+    add: rustc_hash::FxHashMap<crate::model::stats::Stat, f64>,
+    mul: rustc_hash::FxHashMap<crate::model::stats::Stat, f64>,
 }
 
 /// `recalculateStats(true)`'s "Copy old data before wiping it out": the

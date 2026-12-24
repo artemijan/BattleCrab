@@ -2,7 +2,7 @@
 //! from owner to summon and the summon's own state.
 
 use bevy_ecs::component::Component;
-use std::collections::HashMap;
+use rustc_hash::FxHashMap;
 
 /// Java `Npc.setSummoner` + `EffectPoint.getActingPlayer()` — the player who
 /// summoned this NPC (a symbol totem). Distinct from [`ServitorOf`]: a totem
@@ -196,7 +196,7 @@ pub struct SummonRef {
 /// A row here is the pet's state *as last stored*; a live pet's state lives on
 /// [`PetOf`] and is flushed back into this map on unsummon and at save time.
 #[derive(Component, Debug, Clone, Default)]
-pub struct PlayerPets(pub HashMap<i32, crate::db::PetRow>);
+pub struct PlayerPets(pub FxHashMap<i32, crate::db::PetRow>);
 
 /// The servitor this character had out at logout (`character_summons`).
 ///

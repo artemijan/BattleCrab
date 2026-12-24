@@ -635,7 +635,7 @@ pub(crate) fn update_region(world: &mut World, object_id: i32) {
     // delta — everyone else was invisible before and stays invisible. Walking
     // both blocks costs at most 18 column lookups; the client scan this replaced cost
     // one adjacency test per player online.
-    let mut seen: std::collections::HashSet<i32> = std::collections::HashSet::new();
+    let mut seen: rustc_hash::FxHashSet<i32> = rustc_hash::FxHashSet::default();
     for other_id in world
         .in_game_players_visible_from(old)
         .chain(world.in_game_players_visible_from(new))
@@ -1007,7 +1007,7 @@ pub(crate) fn update_npc_region(world: &mut World, npc_object_id: i32) {
     // can contain a player whose view of this NPC changed. This runs for every
     // moving NPC that crosses a cell boundary, so it was the client scan that
     // hurt most during mass combat.
-    let mut seen: std::collections::HashSet<i32> = std::collections::HashSet::new();
+    let mut seen: rustc_hash::FxHashSet<i32> = rustc_hash::FxHashSet::default();
     // The loop body only reads, so the chained index iterators feed it
     // directly — no collected id Vec.
     for player_id in world

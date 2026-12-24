@@ -1020,7 +1020,7 @@ pub(crate) fn handle_request_preview_item(world: &mut World, client_id: u32, bod
 
     // Keyed by Java's paperdoll index rather than `PaperdollSlot`: a slotless
     // item lands one past the paperdoll (see below).
-    let mut outfit: std::collections::HashMap<usize, i32> = std::collections::HashMap::new();
+    let mut outfit: rustc_hash::FxHashMap<usize, i32> = rustc_hash::FxHashMap::default();
     let race = world
         .objects
         .get_component::<crate::model::Player>(&player)

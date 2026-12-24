@@ -63,9 +63,9 @@ pub struct Npc {
     /// Java `Npc.getVariables()` — the per-instance string-keyed scratch map
     /// quest scripts use alongside `script_value` (under keys such as
     /// `lastAttacker`). Empty by default and a
-    /// `HashMap` does not allocate until the first insert, so idle NPCs pay
+    /// `FxHashMap` does not allocate until the first insert, so idle NPCs pay
     /// only the struct size. A fresh instance on respawn resets it, like Java.
-    pub vars: std::collections::HashMap<String, i32>,
+    pub vars: rustc_hash::FxHashMap<String, i32>,
     /// Java `Npc.setTitle` — a per-*instance* title that wins over the
     /// template's (and over the `ShowNpcLevel`/`ShowNpcAggression` decoration).
     /// The seal/totem an `EffectPoint` skill plants shows its **caster's name**
@@ -471,7 +471,7 @@ impl Npc {
             spawn_ref: (0, 0, 0),
             chase_range: 0,
             script_value: 0,
-            vars: std::collections::HashMap::new(),
+            vars: rustc_hash::FxHashMap::default(),
             title_override: None,
             name_string: 0,
             title_string: 0,

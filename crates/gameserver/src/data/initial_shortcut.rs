@@ -4,7 +4,7 @@
 //! Applied at character creation (`game_loop/client/lobby.rs`); persistence only —
 //! there's no in-world session to echo packets to at that point.
 
-use std::collections::HashMap;
+use rustc_hash::FxHashMap;
 
 use quick_xml::Reader;
 use quick_xml::events::Event;
@@ -31,8 +31,8 @@ pub struct InitialShortcut {
 #[derive(Clone, serde::Serialize, serde::Deserialize)]
 pub struct InitialShortcutData {
     global: Vec<InitialShortcut>,
-    by_class: HashMap<i32, Vec<InitialShortcut>>,
-    macro_presets: HashMap<i32, Macro>,
+    by_class: FxHashMap<i32, Vec<InitialShortcut>>,
+    macro_presets: FxHashMap<i32, Macro>,
 }
 
 impl InitialShortcutData {
@@ -197,8 +197,8 @@ impl InitialShortcutData {
     pub fn empty() -> Self {
         Self {
             global: Vec::new(),
-            by_class: HashMap::new(),
-            macro_presets: HashMap::new(),
+            by_class: FxHashMap::default(),
+            macro_presets: FxHashMap::default(),
         }
     }
 }

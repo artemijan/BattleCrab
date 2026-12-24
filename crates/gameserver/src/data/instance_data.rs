@@ -3,7 +3,7 @@
 //! private world: its doors, spawn groups, the enter/exit locations, and the
 //! activity / empty-destroy timers.
 
-use std::collections::HashMap;
+use rustc_hash::FxHashMap;
 
 use crate::data::spawn_data::{PendingTerritory, SpawnMinion, Territory, parse_duration_secs};
 use crate::data::xml;
@@ -31,7 +31,7 @@ pub struct TemplateSpawn {
     /// No coordinates: each one stands at random in the group's territories.
     pub in_territory: bool,
     /// The line's own `<parameters>`.
-    pub parameters: HashMap<String, String>,
+    pub parameters: FxHashMap<String, String>,
     /// The line's own `<minions>`.
     pub minions: Vec<SpawnMinion>,
     /// `spawnAnimation`: each one appears as summoned
@@ -80,7 +80,7 @@ pub struct EnterCondition {
     pub only_leader: bool,
     pub show_message_and_html: bool,
     /// The `<param name value/>` children.
-    pub params: HashMap<String, String>,
+    pub params: FxHashMap<String, String>,
 }
 
 impl EnterCondition {
@@ -169,7 +169,7 @@ pub struct InstanceTemplate {
     /// zone (`Creature.isInsideZone`).
     pub is_pvp: bool,
     /// `<parameters>`, read by the instance's script.
-    pub params: HashMap<String, TemplateParam>,
+    pub params: FxHashMap<String, TemplateParam>,
 }
 
 impl InstanceTemplate {
@@ -228,9 +228,9 @@ impl InstanceTemplate {
 /// Every instance template, by id (Java `InstanceManager._instanceTemplates`).
 #[derive(Debug, Default, Clone, serde::Serialize, serde::Deserialize)]
 pub struct InstanceData {
-    by_id: HashMap<i32, InstanceTemplate>,
+    by_id: FxHashMap<i32, InstanceTemplate>,
     /// `data/InstanceNames.xml` (Java `InstanceManager._instanceNames`).
-    names: HashMap<i32, String>,
+    names: FxHashMap<i32, String>,
     /// The same file as a list, in file order with repeats kept (Java
     /// `_instanceTemplateNames`, read by `//instancezones`).
     #[serde(default)]
@@ -254,7 +254,7 @@ impl InstanceData {
         }
         // Java reads `InstanceNames.xml` first: a template without a `name`
         // takes its entry there, and a repeated id keeps the first template.
-        let mut names = HashMap::new();
+        let mut names = FxHashMap::default();
         let mut name_list = Vec::new();
         if let Ok(content) = std::fs::read_to_string(format!("{root}{INSTANCE_NAMES_FILE}")) {
             for event in xml::events(&content) {
@@ -267,7 +267,7 @@ impl InstanceData {
                 }
             }
         }
-        let mut by_id = HashMap::new();
+        let mut by_id = FxHashMap::default();
         for mut t in templates {
             if by_id.contains_key(&t.id) {
                 warn!(
@@ -344,7 +344,10 @@ fn correct_tauti(template: &mut InstanceTemplate) {
     let params = [("id", mark), ("count", "1"), ("take", "true")];
     template.conditions.push(EnterCondition {
         kind: "Item".into(),
-        params: params.map(|(k, v)| (k.into(), v.into())).into(),
+        params: params
+            .map(|(k, v)| (k.into(), v.into()))
+            .into_iter()
+            .collect(),
         ..Default::default()
     });
 }
@@ -366,7 +369,7 @@ fn parse(content: &str) -> Option<InstanceTemplate> {
     let mut reenter_type = ReenterType::None;
     let mut remove_buffs = false;
     let mut is_pvp = false;
-    let mut params = HashMap::new();
+    let mut params = FxHashMap::default();
     let mut in_params = false;
     let mut in_enter = false;
     let mut in_exit = false;
@@ -472,7 +475,7 @@ struct Parsed<'a> {
     reenter_type: &'a mut ReenterType,
     remove_buffs: &'a mut bool,
     is_pvp: &'a mut bool,
-    params: &'a mut HashMap<String, TemplateParam>,
+    params: &'a mut FxHashMap<String, TemplateParam>,
     in_params: &'a mut bool,
     in_enter: &'a mut bool,
     in_exit: &'a mut bool,
@@ -608,7 +611,7 @@ fn handle_open(e: &BytesStart, p: &mut Parsed) {
                 kind: attr_str(e, "type").unwrap_or_default(),
                 only_leader: attr_str(e, "onlyLeader").as_deref() == Some("true"),
                 show_message_and_html: attr_str(e, "showMessageAndHtml").as_deref() == Some("true"),
-                params: HashMap::new(),
+                params: FxHashMap::default(),
             });
         }
         "param" if *p.in_condition => {
@@ -646,7 +649,7 @@ fn handle_open(e: &BytesStart, p: &mut Parsed) {
                         .and_then(|v| parse_duration_secs(&v))
                         .unwrap_or(0),
                     in_territory: attr_i32(e, "x").is_none(),
-                    parameters: HashMap::new(),
+                    parameters: FxHashMap::default(),
                     minions: Vec::new(),
                     spawn_animation: attr_str(e, "spawnAnimation").as_deref() == Some("true"),
                 });

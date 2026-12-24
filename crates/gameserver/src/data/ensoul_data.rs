@@ -11,7 +11,7 @@
 //!   `third`) or replacing (`reNormal`, `reSecondary`, `reThird`) a slot, plus
 //!   any `remove` items. Index 2 (`third`/`reThird`) is the special slot.
 
-use std::collections::HashMap;
+use rustc_hash::FxHashMap;
 
 use quick_xml::events::Event;
 use tracing::info;
@@ -51,9 +51,9 @@ pub struct EnsoulFee {
 
 #[derive(Clone, Default, serde::Serialize, serde::Deserialize)]
 pub struct EnsoulData {
-    fees: HashMap<CrystalType, EnsoulFee>,
-    options: HashMap<i32, EnsoulOption>,
-    stones: HashMap<i32, EnsoulStone>,
+    fees: FxHashMap<CrystalType, EnsoulFee>,
+    options: FxHashMap<i32, EnsoulOption>,
+    stones: FxHashMap<i32, EnsoulStone>,
 }
 
 impl EnsoulData {
@@ -230,7 +230,7 @@ impl EnsoulData {
     /// Java `getStone(type, optionId)` — the first stone of `slot_type` that
     /// lists `option_id`, 0 when none does.
     ///
-    /// Java walks a `HashMap`, so when several stones list the same option the
+    /// Java walks a `FxHashMap`, so when several stones list the same option the
     /// one returned is whichever the hash order meets first. The port takes the
     /// lowest stone id, which is at least the same answer on every run.
     pub fn stone_for_option(&self, slot_type: i32, option_id: i32) -> i32 {

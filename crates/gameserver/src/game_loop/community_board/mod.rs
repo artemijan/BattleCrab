@@ -95,7 +95,7 @@ pub(crate) fn handle_parse_command(world: &mut World, client_id: u32, command: &
             );
         }
         // J, fixed: `MemoBoard` lists `_bbstopics` too, but Java picks the
-        // first handler in its command `HashMap` with a matching prefix, and
+        // first handler in its command `FxHashMap` with a matching prefix, and
         // `HomeBoard`'s `_bbstop` comes first there, so the command fell
         // past `HomeBoard`'s gates and matched none of its branches. It is
         // the memo board's.

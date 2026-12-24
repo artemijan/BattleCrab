@@ -407,7 +407,7 @@ fn the_evening_with_leyla_mira() {
     stand(&mut world, PLAYER, (-56_600, -56_400, -2008));
     timers::add(&mut world, "TalentShow", "Start", 0, 0, 0, false);
     let mut heard = Vec::new();
-    let mut seen = std::collections::HashSet::new();
+    let mut seen = rustc_hash::FxHashSet::default();
     for _ in 0..620 {
         pass(&mut world, 1);
         let out = drain(&mut rx);

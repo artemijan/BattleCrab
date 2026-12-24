@@ -21,7 +21,7 @@ use crate::game_loop::combat::target;
 /// whole server, so a second GM's `//get_skills` overwrote the first one's
 /// skills (J, fixed: one per GM).
 #[derive(bevy_ecs::component::Component, Debug, Clone, Default)]
-pub struct AdminSavedSkills(pub std::collections::HashMap<i32, i32>);
+pub struct AdminSavedSkills(pub rustc_hash::FxHashMap<i32, i32>);
 
 /// `AdminSkill`'s `//add_skill <id> [level]` — grant a skill to the targeted
 /// player and refresh their skill list. No player target is `INVALID_TARGET`;
@@ -216,7 +216,7 @@ fn give_available_skills(
         .get_component::<SkillBook>(&target)
         .map(|b| b.0.clone())
         .unwrap_or_default();
-    let replaced: std::collections::HashSet<i32> = world
+    let replaced: rustc_hash::FxHashSet<i32> = world
         .objects
         .get_component::<crate::model::components::skills::ReplacedSkills>(&target)
         .map(|r| r.replaced.keys().copied().collect())
@@ -849,7 +849,7 @@ fn paged(rows: &[String], page: i32, bypass: &str) -> (String, String) {
 }
 
 /// `adminAddClassSkills`: one row per skill id of the class's complete tree
-/// (Java collects them in a `HashSet`, so its order is unspecified; sorted by
+/// (Java collects them in a `FxHashSet`, so its order is unspecified; sorted by
 /// id here so the pages read the same twice running).
 fn skill_class_page(world: &World, client_id: u32, class_id: i32, page: i32) {
     let enum_name = crate::model::class_names::class_name(class_id).unwrap_or_default();

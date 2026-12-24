@@ -3,7 +3,7 @@
 //! copy of some region: objects in it interact only with each other, not with
 //! the overworld (instance 0) or other instances.
 
-use std::collections::{HashMap, HashSet};
+use rustc_hash::{FxHashMap, FxHashSet};
 
 /// A live instance's bookkeeping (Java `Instance`).
 #[derive(Debug, Clone, Default)]
@@ -16,17 +16,17 @@ pub struct Instance {
     /// own door instances), torn down with it.
     pub doors: Vec<i32>,
     /// Members currently inside, and where each is returned to on an ORIGIN exit.
-    pub members: HashMap<i32, (i32, i32, i32)>,
+    pub members: FxHashMap<i32, (i32, i32, i32)>,
     /// The game tick at which the instance emptied, for the empty-destroy timer.
     pub empty_since: Option<u64>,
     /// Script progress marker (Java `Instance.getStatus`/`setStatus`).
     pub status: i32,
     /// Script scratch integers (Java `Instance.setParameter` for ints — kill
     /// counters, flags, and object-ref parameters stored as object ids).
-    pub vars: HashMap<String, i64>,
+    pub vars: FxHashMap<String, i64>,
     /// Java `Instance._allowed`: everyone let in, whether inside right now or
     /// not. `InstanceManager.getPlayerInstance(player, false)` reads it.
-    pub allowed: HashSet<i32>,
+    pub allowed: FxHashSet<i32>,
     /// Java `_endTime` as a game tick; `None` for an instance that never ends.
     pub end_tick: Option<u64>,
     /// Bumped by every `setDuration`, so a superseded clean-up or destroy task
@@ -57,12 +57,12 @@ struct EjectDead {
 #[derive(Debug, Default)]
 pub struct InstanceManager {
     next_id: i32,
-    live: HashMap<i32, Instance>,
+    live: FxHashMap<i32, Instance>,
     /// Java `_playerTimes`: per player object id, each template's re-entry
     /// penalty end in unix milliseconds.
-    reenter: HashMap<i32, HashMap<i32, i64>>,
+    reenter: FxHashMap<i32, FxHashMap<i32, i64>>,
     /// Java `Instance._ejectDeadTasks`, per player object id.
-    eject_dead: HashMap<i32, EjectDead>,
+    eject_dead: FxHashMap<i32, EjectDead>,
 }
 
 impl InstanceManager {

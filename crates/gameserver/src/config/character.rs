@@ -15,7 +15,7 @@
 //! * `MaxNewbieBuffLevel` — the newbie-buffer ceiling; Java's field is
 //!   unused.
 
-use std::collections::HashMap;
+use rustc_hash::FxHashMap;
 
 use crate::config::common::parse_tuples_separated_by_semicolon;
 use crate::model::MAX_VITALITY_POINTS;
@@ -24,8 +24,8 @@ use commons::config::PropertiesParser;
 /// `HardinRemovedSkills`: `classId,skillId,…;classId,…`. Java's
 /// `Integer.parseInt` fails the whole load on a bad number; a bad row is
 /// skipped here.
-fn parse_hardin_removed_skills(raw: &str) -> HashMap<i32, Vec<i32>> {
-    let mut out = HashMap::new();
+fn parse_hardin_removed_skills(raw: &str) -> FxHashMap<i32, Vec<i32>> {
+    let mut out = FxHashMap::default();
     for row in raw.split(';') {
         let mut parts = row.split(',').map(str::trim);
         let Some(Ok(class_id)) = parts.next().filter(|s| !s.is_empty()).map(str::parse) else {
@@ -221,7 +221,7 @@ pub struct CharacterConfig {
     pub hardin_enable_ertheias: bool,
     /// `HardinRemovedSkills`: class → the skills the re-awakening into it
     /// takes away.
-    pub hardin_removed_skills: HashMap<i32, Vec<i32>>,
+    pub hardin_removed_skills: FxHashMap<i32, Vec<i32>>,
     /// `AutoLearnSkills`: when true, `Player.rewardSkills` grants every class
     /// skill reachable at the player's level (not just autoGet skills), on
     /// enter-world and every level-up (Java `giveAvailableSkills`).
@@ -559,7 +559,7 @@ pub struct CharacterConfig {
     /// neither half can fire. The list is parsed so a value put there is
     /// visible; honouring it would go in `Skill`'s reuse lookup.
     pub enable_modify_skill_reuse: bool,
-    pub skill_reuse_list: HashMap<i32, i32>,
+    pub skill_reuse_list: FxHashMap<i32, i32>,
     /// `SubclassStoreSkillCooltime` — Java's `setActiveClass` calls
     /// `store(SUBCLASS_STORE_SKILL_COOLTIME)` to flush cooldowns *before*
     /// `resetTimeStamps()` wipes them. The port saves memory-first on its own
@@ -596,7 +596,7 @@ pub struct CharacterConfig {
     /// `AutoLootItemIds` — item ids always auto-looted, whatever the other
     /// flags say. Ships as `0`, which is not an item id, so the set is
     /// effectively empty.
-    pub auto_loot_item_ids: std::collections::HashSet<i32>,
+    pub auto_loot_item_ids: rustc_hash::FxHashSet<i32>,
     /// `AutoLootSlotLimit` — **True**, which reduces
     /// `PlayerInventory.validateCapacity` to "quest items against the quest
     /// limit, everything else against the normal one" — what the port already
@@ -707,7 +707,7 @@ pub struct CharacterConfig {
     /// Toggles (`operateType=T`) are exempt; enchanted levels (100–139) add the
     /// override to the base time instead of replacing it.
     pub enable_modify_skill_duration: bool,
-    pub skill_duration_list: HashMap<i32, i32>,
+    pub skill_duration_list: FxHashMap<i32, i32>,
 }
 
 impl Default for CharacterConfig {
@@ -786,7 +786,7 @@ impl Default for CharacterConfig {
             hardin_retail_limitations: true,
             hardin_enable_dual_class_checks: true,
             hardin_enable_ertheias: false,
-            hardin_removed_skills: HashMap::new(),
+            hardin_removed_skills: FxHashMap::default(),
             auto_learn_skills: false,
             auto_learn_skills_without_items: true,
             auto_learn_divine_inspiration: false,
@@ -874,7 +874,7 @@ impl Default for CharacterConfig {
             store_ui_settings: true,
             show_intro_video: true,
             enable_modify_skill_reuse: false,
-            skill_reuse_list: HashMap::new(),
+            skill_reuse_list: FxHashMap::default(),
             subclass_store_skill_cooltime: false,
             summon_store_skill_cooltime: true,
             store_recipe_shop_list: false,
@@ -882,7 +882,7 @@ impl Default for CharacterConfig {
             starting_sp: 0,
             forbidden_names: Vec::new(),
             auto_loot_herbs: false,
-            auto_loot_item_ids: std::collections::HashSet::new(),
+            auto_loot_item_ids: rustc_hash::FxHashSet::default(),
             auto_loot_slot_limit: true,
             // Java's default 99, incremented as Java does.
             maximum_player_level: 100,
@@ -904,7 +904,7 @@ impl Default for CharacterConfig {
             calculate_magic_success_by_skill_magic_level: true,
             magic_failures: true,
             enable_modify_skill_duration: false,
-            skill_duration_list: HashMap::new(),
+            skill_duration_list: FxHashMap::default(),
         }
     }
 }
@@ -1382,7 +1382,7 @@ impl CharacterConfig {
             {
                 parse_tuples_separated_by_semicolon(&p.get_string("SkillDurationList", ""))
             } else {
-                HashMap::new()
+                FxHashMap::default()
             },
         }
     }
@@ -1427,7 +1427,7 @@ mod tests {
     fn skill_duration_list_parses_id_second_pairs() {
         // The multi-line dist form (backslash continuations are already joined
         // by the properties parser) with trailing `;` and stray whitespace.
-        let m: HashMap<i32, i32> =
+        let m: FxHashMap<i32, i32> =
             parse_tuples_separated_by_semicolon("1078,7200;1085,7200; 264,3600 ;bad;309,");
         assert_eq!(m.get(&1078), Some(&7200));
         assert_eq!(m.get(&1085), Some(&7200));

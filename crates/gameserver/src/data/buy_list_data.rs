@@ -24,7 +24,7 @@
 //! is **not** here: `world.data` is shared and immutable, so the counts live on
 //! the `World` (`buy_list_stock`) and the rules in `game_loop/commerce/shop.rs`.
 
-use std::collections::HashMap;
+use rustc_hash::FxHashMap;
 
 use quick_xml::events::Event;
 use tracing::{info, warn};
@@ -118,7 +118,7 @@ impl BuyList {
 
 #[derive(Default, Clone, serde::Serialize, serde::Deserialize)]
 pub struct BuyListData {
-    by_id: HashMap<i32, BuyList>,
+    by_id: FxHashMap<i32, BuyList>,
 }
 
 impl BuyListData {
@@ -132,7 +132,7 @@ impl BuyListData {
         custom: bool,
         correct_prices: bool,
     ) -> Self {
-        let mut by_id = HashMap::new();
+        let mut by_id = FxHashMap::default();
         // Java parses "data/buylists" then "data/buylists/custom"; on an id
         // collision the later (custom) file wins.
         let dir = format!("{file_path}{BUYLISTS_DIR}");
@@ -173,7 +173,12 @@ impl BuyListData {
     }
 }
 
-fn load_dir(dir: &str, items: &ItemData, correct_prices: bool, by_id: &mut HashMap<i32, BuyList>) {
+fn load_dir(
+    dir: &str,
+    items: &ItemData,
+    correct_prices: bool,
+    by_id: &mut FxHashMap<i32, BuyList>,
+) {
     for path in crate::data::xml::xml_files_in(dir) {
         let Some(list_id) = path
             .file_stem()
@@ -388,7 +393,7 @@ mod tests {
         // Limited stock: 3144 lines across 199 files, every one with a
         // restock delay, and the minutes→ms conversion applied.
         let mut limited = 0;
-        let mut limited_files = std::collections::HashSet::new();
+        let mut limited_files = rustc_hash::FxHashSet::default();
         for list in data.by_id.values() {
             for p in &list.products {
                 if p.has_limited_stock() {

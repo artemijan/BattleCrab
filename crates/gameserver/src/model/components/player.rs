@@ -2,7 +2,7 @@
 //! bag, client settings, UI layout, and the GM/admin flags.
 
 use bevy_ecs::component::Component;
-use std::collections::HashMap;
+use rustc_hash::FxHashMap;
 
 /// The per-character key/value store (Java `PlayerVariables`, table
 /// `character_variables`). Java's `AbstractVariables` is a `StatSet` with typed
@@ -15,12 +15,12 @@ use std::collections::HashMap;
 /// UI key mapping, ability points, auto-use settings, …) belongs to subsystems
 /// that are not ported; they will land as their milestones do. Player-only.
 #[derive(Component, Debug, Clone, Default)]
-pub struct PlayerVariables(pub HashMap<String, String>);
+pub struct PlayerVariables(pub FxHashMap<String, String>);
 
 /// Java `AccountVariables`: the account's `account_gsdata` rows, held by its
 /// character in the world and written through on every change.
 #[derive(Component, Debug, Clone, Default)]
-pub struct AccountVariables(pub HashMap<String, String>);
+pub struct AccountVariables(pub FxHashMap<String, String>);
 
 /// `Player._handysBlockCheckerEventArena` while a Block Checker match holds
 /// the player (Java's `-1` is the component's absence).
@@ -176,7 +176,7 @@ impl Default for MissionEntry {
 /// handler and reads each from the DB on first use; the port loads the
 /// character's rows with it.
 #[derive(Component, Debug, Clone, Default)]
-pub struct DailyMissionEntries(pub HashMap<i32, MissionEntry>);
+pub struct DailyMissionEntries(pub FxHashMap<i32, MissionEntry>);
 
 /// `PlayerVariables.VITALITY_ITEMS_USED_VARIABLE_NAME` — how many
 /// vitality-restoring items the character has consumed this week, capped by

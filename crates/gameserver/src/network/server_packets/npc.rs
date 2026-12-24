@@ -1104,7 +1104,7 @@ pub fn nickname_changed(object_id: i32, title: &str) -> Vec<u8> {
 /// right hand is written **twice** — at the r-hand position and again where a
 /// second weapon slot would go. Neither is a transcription slip; the client
 /// reads a fixed 19 and this is the order it reads them in.
-pub fn shop_preview_info(slots: &std::collections::HashMap<PaperdollSlot, i32>) -> Vec<u8> {
+pub fn shop_preview_info(slots: &rustc_hash::FxHashMap<PaperdollSlot, i32>) -> Vec<u8> {
     use PaperdollSlot as P;
     let mut w = PacketWriter::new();
     w.write_u8(opcodes::SHOP_PREVIEW_INFO);

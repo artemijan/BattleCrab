@@ -6,7 +6,7 @@
 //! (the rest are later-chronicle ISS buffs a character here cannot know).
 
 use crate::data::xml;
-use std::collections::HashSet;
+use rustc_hash::FxHashSet;
 
 use quick_xml::events::Event;
 use tracing::info;
@@ -15,7 +15,7 @@ pub const SELL_BUFF_DATA_FILE: &str = "data/SellBuffData.xml";
 
 #[derive(Debug, Clone, Default, serde::Serialize, serde::Deserialize)]
 pub struct SellBuffData {
-    allowed: HashSet<i32>,
+    allowed: FxHashSet<i32>,
 }
 
 impl SellBuffData {
@@ -24,7 +24,7 @@ impl SellBuffData {
         let Ok(content) = std::fs::read_to_string(&path) else {
             return Self::default();
         };
-        let mut allowed = HashSet::new();
+        let mut allowed = FxHashSet::default();
         for event in xml::events(&content) {
             match event {
                 Event::Start(e) | Event::Empty(e) if e.name().as_ref() == "skill" => {

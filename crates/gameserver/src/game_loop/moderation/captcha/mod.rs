@@ -16,7 +16,7 @@
 
 mod image;
 
-use std::collections::HashMap;
+use rustc_hash::FxHashMap;
 
 use crate::enums::ChatType;
 use crate::game_loop::helpers;
@@ -55,11 +55,11 @@ pub struct Pending {
 /// `CaptchaManager`'s static maps, by player object id.
 #[derive(Debug, Default)]
 pub struct CaptchaState {
-    pub kills: HashMap<i32, i32>,
-    last_kill_ms: HashMap<i32, i64>,
-    pub pending: HashMap<i32, Pending>,
-    jail_count: HashMap<i32, i32>,
-    last_jail_ms: HashMap<i32, i64>,
+    pub kills: FxHashMap<i32, i32>,
+    last_kill_ms: FxHashMap<i32, i64>,
+    pub pending: FxHashMap<i32, Pending>,
+    jail_count: FxHashMap<i32, i32>,
+    last_jail_ms: FxHashMap<i32, i64>,
     next_seq: u64,
 }
 

@@ -228,7 +228,7 @@ fn the_skill_list_leaves_out_blocked_and_unlisted_skills() {
     world.data.skill_data.insert_for_test(blocked);
     world.data.skill_data.insert_for_test(unlisted);
     world.data.skill_data.insert_for_test(pa_up(9411, 1, 0.0));
-    let book = model::components::skills::SkillBook(std::collections::HashMap::from([
+    let book = model::components::skills::SkillBook(rustc_hash::FxHashMap::from_iter([
         (9409, 1),
         (9410, 1),
         (9411, 1),

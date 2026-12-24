@@ -20,8 +20,8 @@ use crate::data::xml::attr_str;
 use crate::model::skill::effects::RestorationGroup;
 use crate::model::skill::effects::RestorationItem;
 use quick_xml::events::Event;
+use rustc_hash::FxHashMap;
 use std::collections::BTreeSet;
-use std::collections::HashMap;
 use tracing::info;
 use tracing::warn;
 
@@ -32,7 +32,7 @@ pub(crate) fn parse_str(content: &str, out: &mut ParsedSkills) {
     let mut display_id: Option<i32> = None;
     // `<skill fromLevel toLevel>`, Java's defaults 1 and 0.
     let mut level_range = (1, 0);
-    let mut values: LeveledValues = HashMap::new();
+    let mut values: LeveledValues = FxHashMap::default();
     let mut cur_field = String::new();
     let mut pending_level: i32 = 0;
 
@@ -52,18 +52,18 @@ pub(crate) fn parse_str(content: &str, out: &mut ParsedSkills) {
     let mut cond_block: Option<String> = None;
     // Conditions collected for the current skill, all three scopes.
     let mut conditions: Vec<ParsedCondition> = Vec::new();
-    let mut cur_cond_params: LeveledValues = HashMap::new();
-    let mut cur_cond_sub_params: HashMap<String, Vec<RangedRow>> = HashMap::new();
-    let mut cur_cond_lists: HashMap<String, Vec<String>> = HashMap::new();
+    let mut cur_cond_params: LeveledValues = FxHashMap::default();
+    let mut cur_cond_sub_params: FxHashMap<String, Vec<RangedRow>> = FxHashMap::default();
+    let mut cur_cond_lists: FxHashMap<String, Vec<String>> = FxHashMap::default();
     let mut cur_cond_name: Option<String> = None;
     let mut cur_cond_field = String::new();
     // Ranged `<value>` rows (fromLevel/fromSubLevel bounds) — collected raw
     // per skill field / effect param, resolved at finalize.
     let mut pending_range: Option<RangedRow> = None;
-    let mut field_rows: HashMap<String, Vec<RangedRow>> = HashMap::new();
-    let mut cur_effect_sub_params: HashMap<String, Vec<RangedRow>> = HashMap::new();
+    let mut field_rows: FxHashMap<String, Vec<RangedRow>> = FxHashMap::default();
+    let mut cur_effect_sub_params: FxHashMap<String, Vec<RangedRow>> = FxHashMap::default();
     let mut cur_effect_name: Option<String> = None;
-    let mut cur_effect_params: LeveledValues = HashMap::new();
+    let mut cur_effect_params: LeveledValues = FxHashMap::default();
     let mut cur_effect_mode = String::from("DIFF");
     let mut cur_effect_field = String::new();
     // OR of `ArmorType::mask_bit`s from the current effect's `<armorType>`
@@ -106,9 +106,9 @@ pub(crate) fn parse_str(content: &str, out: &mut ParsedSkills) {
                         conditions.push(ParsedCondition {
                             scope,
                             name,
-                            params: HashMap::new(),
-                            sub_params: HashMap::new(),
-                            lists: HashMap::new(),
+                            params: FxHashMap::default(),
+                            sub_params: FxHashMap::default(),
+                            lists: FxHashMap::default(),
                         });
                     }
                 }
@@ -176,8 +176,8 @@ pub(crate) fn parse_str(content: &str, out: &mut ParsedSkills) {
                         effects.push(ParsedEffect {
                             scope: cur_scope,
                             name: effect_name,
-                            params: HashMap::new(),
-                            sub_params: HashMap::new(),
+                            params: FxHashMap::default(),
+                            sub_params: FxHashMap::default(),
                             mode: String::from("DIFF"),
                             groups: Vec::new(),
                             armor_condition: 0,
@@ -259,12 +259,12 @@ pub(crate) fn parse_str(content: &str, out: &mut ParsedSkills) {
                     }
                     cur_effect_name = attr_str(&e, "name");
                     cur_effect_levels = effect_level_attrs(&e);
-                    cur_effect_params = HashMap::new();
+                    cur_effect_params = FxHashMap::default();
                     cur_effect_mode = String::from("DIFF");
                     cur_effect_armor = 0;
                     cur_effect_weapon = 0;
                     cur_restoration_groups = Vec::new();
-                    cur_effect_sub_params = HashMap::new();
+                    cur_effect_sub_params = FxHashMap::default();
                 } else if path.len() == 3 && in_effects {
                     cur_effect_field = name.clone();
                 } else if path.len() == 4 && in_effects && name == "value" {

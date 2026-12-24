@@ -7,7 +7,7 @@
 //! the game thread. Outbound packet bodies queued by the game thread are
 //! encrypted and framed here.
 
-use std::collections::HashMap;
+use rustc_hash::FxHashMap;
 use std::net::{IpAddr, SocketAddr};
 use std::sync::Arc;
 use std::sync::atomic::{AtomicU32, Ordering};
@@ -104,7 +104,7 @@ pub async fn accept_loop(
 ) {
     static NEXT_ID: AtomicU32 = AtomicU32::new(1);
     let (closed_tx, mut closed_rx) = tokio::sync::mpsc::unbounded_channel::<IpAddr>();
-    let mut per_ip: HashMap<IpAddr, ForeignConnection> = HashMap::new();
+    let mut per_ip: FxHashMap<IpAddr, ForeignConnection> = FxHashMap::default();
 
     loop {
         tokio::select! {
@@ -175,7 +175,7 @@ async fn is_banned(db: &models::sea_orm::DatabaseConnection, ip: IpAddr) -> bool
 /// count the new connection first, then refuse when *any* of the three rules
 /// trips. Returns `true` when the connection must be dropped.
 fn refuse_connection(
-    per_ip: &mut HashMap<IpAddr, ForeignConnection>,
+    per_ip: &mut FxHashMap<IpAddr, ForeignConnection>,
     ip: IpAddr,
     cfg: &SecurityConfig,
     now: Instant,
@@ -554,7 +554,7 @@ mod tests {
     /// the rules say — there is nothing to compare it against.
     #[test]
     fn the_first_connection_from_an_address_is_allowed() {
-        let mut per_ip = HashMap::new();
+        let mut per_ip = FxHashMap::default();
         let t = Instant::now();
         assert!(!refuse_connection(&mut per_ip, ip(1), &cfg(), t));
         assert_eq!(per_ip[&ip(1)].connection_number, 1);
@@ -564,7 +564,7 @@ mod tests {
     /// refused outright, and the refusal does not leak a connection slot.
     #[test]
     fn a_second_connection_within_the_fast_window_is_refused() {
-        let mut per_ip = HashMap::new();
+        let mut per_ip = FxHashMap::default();
         let t = Instant::now();
         assert!(!refuse_connection(&mut per_ip, ip(1), &cfg(), t));
         assert!(refuse_connection(
@@ -592,7 +592,7 @@ mod tests {
     /// connections stop at the cap.
     #[test]
     fn the_per_ip_ceiling_holds_however_slowly_they_arrive() {
-        let mut per_ip = HashMap::new();
+        let mut per_ip = FxHashMap::default();
         let cfg = cfg();
         let mut t = Instant::now();
         for i in 0..cfg.max_connections_per_ip {
@@ -612,7 +612,7 @@ mod tests {
     /// connections, an address must also slow down to one per 700 ms.
     #[test]
     fn past_the_fast_limit_the_pace_requirement_tightens() {
-        let mut per_ip = HashMap::new();
+        let mut per_ip = FxHashMap::default();
         let cfg = cfg();
         let mut t = Instant::now();
         // Build up to exactly the fast limit, paced past the *fast* window
@@ -634,7 +634,7 @@ mod tests {
     /// Addresses are independent — one flooder must not lock anyone else out.
     #[test]
     fn addresses_do_not_share_a_budget() {
-        let mut per_ip = HashMap::new();
+        let mut per_ip = FxHashMap::default();
         let t = Instant::now();
         assert!(!refuse_connection(&mut per_ip, ip(1), &cfg(), t));
         assert!(refuse_connection(&mut per_ip, ip(1), &cfg(), t));

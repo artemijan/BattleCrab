@@ -5,7 +5,7 @@
 //! after a wait the line reels in on the bait's win chance — a hit rolls the
 //! bait's catch table for a fish (or a treasure box).
 
-use std::collections::HashMap;
+use rustc_hash::FxHashMap;
 
 use crate::data::xml;
 use crate::data::xml::attr_str;
@@ -67,8 +67,8 @@ pub struct FishingRod {
 
 #[derive(Debug, Clone, serde::Serialize, serde::Deserialize)]
 pub struct FishingData {
-    baits: HashMap<i32, FishingBait>,
-    rods: HashMap<i32, FishingRod>,
+    baits: FxHashMap<i32, FishingBait>,
+    rods: FxHashMap<i32, FishingRod>,
     pub bait_distance_min: i32,
     pub bait_distance_max: i32,
     pub xp_rate_min: f64,
@@ -80,8 +80,8 @@ pub struct FishingData {
 impl Default for FishingData {
     fn default() -> Self {
         Self {
-            baits: HashMap::new(),
-            rods: HashMap::new(),
+            baits: FxHashMap::default(),
+            rods: FxHashMap::default(),
             bait_distance_min: 90,
             bait_distance_max: 250,
             xp_rate_min: 0.033,

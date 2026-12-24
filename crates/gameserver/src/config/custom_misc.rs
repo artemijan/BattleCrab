@@ -143,7 +143,7 @@ impl BankingConfig {
 
 /// A comma-separated id list; blank entries are skipped, as Java's
 /// `if (!id.isEmpty()) add(Integer.parseInt(id.trim()))` does.
-fn ids(p: &PropertiesParser, key: &str) -> std::collections::HashSet<i32> {
+fn ids(p: &PropertiesParser, key: &str) -> rustc_hash::FxHashSet<i32> {
     p.get_string(key, "")
         .split(',')
         .filter_map(|v| v.trim().parse().ok())
@@ -164,8 +164,8 @@ pub struct BossAnnouncementsConfig {
     /// `RaidbossExcludedFromSpawnAnnouncements` /
     /// `RaidbossExcludedFromDefeatAnnouncements` — npc ids never announced.
     /// Both empty here.
-    pub excluded_from_spawn: std::collections::HashSet<i32>,
-    pub excluded_from_defeat: std::collections::HashSet<i32>,
+    pub excluded_from_spawn: rustc_hash::FxHashSet<i32>,
+    pub excluded_from_defeat: rustc_hash::FxHashSet<i32>,
 }
 
 impl BossAnnouncementsConfig {

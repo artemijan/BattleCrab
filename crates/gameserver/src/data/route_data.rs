@@ -11,7 +11,7 @@
 
 use crate::data::xml;
 use quick_xml::events::Event;
-use std::collections::HashMap;
+use rustc_hash::FxHashMap;
 use tracing::info;
 
 /// Java `WalkingManager.REPEAT_*`.
@@ -57,7 +57,7 @@ pub struct RouteData {
     /// [`Self::routes`] (`NpcRoutesHolder._correspondences`, keyed there by
     /// the `"x-y-z"` string). A later target on the same point wins, as the
     /// Java map put does.
-    by_npc: HashMap<i32, HashMap<(i32, i32, i32), usize>>,
+    by_npc: FxHashMap<i32, FxHashMap<(i32, i32, i32), usize>>,
 }
 
 impl RouteData {
@@ -71,7 +71,7 @@ impl RouteData {
             return Self::default();
         };
         let mut routes: Vec<WalkRoute> = Vec::new();
-        let mut by_npc: HashMap<i32, HashMap<(i32, i32, i32), usize>> = HashMap::new();
+        let mut by_npc: FxHashMap<i32, FxHashMap<(i32, i32, i32), usize>> = FxHashMap::default();
         let mut cur: Option<WalkRoute> = None;
 
         for event in xml::events(&content) {

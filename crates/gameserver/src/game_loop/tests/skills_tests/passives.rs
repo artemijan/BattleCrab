@@ -193,7 +193,7 @@ fn human_mystic_lvl7_weapon_mastery_does_not_slow_staff_casting() {
     // character would have after "reaching level 7 and getting skills".
     chr.skills = data
         .skill_trees
-        .all_available_skills(class_id, 7, &std::collections::HashMap::new(), true, true)
+        .all_available_skills(class_id, 7, &rustc_hash::FxHashMap::default(), true, true)
         .into_iter()
         .map(|(id, lvl)| (id, lvl, 0))
         .collect();
@@ -214,7 +214,7 @@ fn human_mystic_lvl7_weapon_mastery_does_not_slow_staff_casting() {
     // `maybe_skill_remove_on_delevel`), replicated on `chr.skills`.
     let skills_before = chr.skills.len();
     {
-        let mut skills_map: std::collections::HashMap<i32, i32> =
+        let mut skills_map: rustc_hash::FxHashMap<i32, i32> =
             chr.skills.iter().map(|&(id, lvl, _)| (id, lvl)).collect();
         death::maybe_skill_remove_on_delevel(
             &world,

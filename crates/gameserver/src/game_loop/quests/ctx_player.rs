@@ -504,7 +504,7 @@ impl<'w> QuestCtx<'w> {
             .get_component::<crate::model::components::skills::SkillBook>(&self.player)
             .map(|b| b.0.iter().map(|(&id, &lvl)| (id, lvl)).collect())
             .unwrap_or_default();
-        let item_skills: std::collections::HashSet<i32> = self
+        let item_skills: rustc_hash::FxHashSet<i32> = self
             .world
             .objects
             .get_component::<crate::model::inventory::Inventory>(&self.player)

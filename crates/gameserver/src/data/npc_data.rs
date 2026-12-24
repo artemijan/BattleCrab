@@ -5,7 +5,7 @@
 //! (G9) — same "parse what the milestone consumes" pattern as `ItemData` (G5).
 
 use crate::data::xml;
-use std::collections::HashMap;
+use rustc_hash::FxHashMap;
 use std::sync::OnceLock;
 
 use quick_xml::events::Event;
@@ -268,11 +268,11 @@ pub struct NpcTemplate {
     /// `<parameters><param name value/>` — Java `NpcTemplate.getParameters()`'s
     /// scalar rows (`despawn_time`, `skill_delay`, `cast_time`, …). Read via
     /// [`Self::ai_param_f64`].
-    pub ai_params: HashMap<String, String>,
+    pub ai_params: FxHashMap<String, String>,
     /// `<parameters><skill name id level/>` — the parameter `SkillHolder`s
     /// (`union_skill` on the EffectPoint totems, boss AI skills, …). These are
     /// NOT template skills (`getSkills()`); see `skill_list`'s note.
-    pub ai_skill_params: HashMap<String, (i32, i32)>,
+    pub ai_skill_params: FxHashMap<String, (i32, i32)>,
     /// `<attribute><defence fire water wind earth holy dark/>` — the template
     /// base for the six `Stat.*_RES` values (`AttributeFinalizer`'s
     /// `getBaseValue`), indexed by [`Element::index`](crate::model::stats::Element::index).
@@ -466,7 +466,7 @@ pub struct CbDrop {
 
 #[derive(serde::Serialize, serde::Deserialize)]
 pub struct NpcData {
-    by_id: HashMap<i32, NpcTemplate>,
+    by_id: FxHashMap<i32, NpcTemplate>,
     /// Lazily-built inverted index `item_id → [CbDrop]` for the community-board
     /// drop search (Java builds it eagerly in `DropSearchBoard`'s constructor;
     /// this port defers the ~35k-template scan until the first search click).
@@ -475,7 +475,7 @@ pub struct NpcData {
     /// it is derived from `by_id`, so a decoded copy must rebuild it rather
     /// than trust bytes that were written before an `insert_for_test`.
     #[serde(skip)]
-    drop_index: OnceLock<HashMap<i32, Vec<CbDrop>>>,
+    drop_index: OnceLock<FxHashMap<i32, Vec<CbDrop>>>,
 }
 
 /// Hand-written rather than derived: `drop_index` is a cache *derived from*
@@ -535,7 +535,7 @@ impl NpcData {
         custom: bool,
         skills: Option<&crate::data::SkillData>,
     ) -> Self {
-        let mut by_id = HashMap::new();
+        let mut by_id = FxHashMap::default();
         let dir = format!("{file_path}{NPCS_DIR}");
         {
             for path in xml::xml_files_in(&dir) {
@@ -570,7 +570,7 @@ impl NpcData {
     /// Java `NpcData.getAllMonstersOfLevel(level)` — templates of exactly
     /// `level` whose type is `Monster` (Java `isType`, case-insensitive). Sorted
     /// by id so the admin spawn-by-level menu's `Next` pagination is stable
-    /// across calls (Java relies on unspecified HashMap order).
+    /// across calls (Java relies on unspecified FxHashMap order).
     pub fn monsters_of_level(&self, level: i32) -> Vec<&NpcTemplate> {
         let mut v: Vec<&NpcTemplate> = self
             .by_id
@@ -613,7 +613,7 @@ impl NpcData {
     #[doc(hidden)]
     pub fn empty() -> Self {
         Self {
-            by_id: HashMap::new(),
+            by_id: FxHashMap::default(),
             drop_index: OnceLock::new(),
         }
     }
@@ -635,11 +635,11 @@ impl NpcData {
     /// The community-board drop index (Java `DropSearchBoard.buildDropIndex`):
     /// `item_id → [CbDrop]`, built on first use and cached. Adena (item 57) is
     /// excluded (Java `BLOCK_ID`); each item's list is sorted by NPC level.
-    pub fn drop_index(&self) -> &HashMap<i32, Vec<CbDrop>> {
+    pub fn drop_index(&self) -> &FxHashMap<i32, Vec<CbDrop>> {
         self.drop_index.get_or_init(|| {
             const ADENA_ID: i32 = crate::data::item_data::ADENA_ID;
-            let mut index: HashMap<i32, Vec<CbDrop>> = HashMap::new();
-            let add = |index: &mut HashMap<i32, Vec<CbDrop>>,
+            let mut index: FxHashMap<i32, Vec<CbDrop>> = FxHashMap::default();
+            let add = |index: &mut FxHashMap<i32, Vec<CbDrop>>,
                        t: &NpcTemplate,
                        d: &DropHolder,
                        chance: f64,
@@ -662,7 +662,7 @@ impl NpcData {
             // every grouped death drop (group chance folded in), then every
             // ungrouped death drop, then every spoil — so equal-level rows
             // keep that order through the stable level sort. The templates go
-            // by id (Java walks `NpcData`'s map; a `HashMap` here would make
+            // by id (Java walks `NpcData`'s map; a `FxHashMap` here would make
             // the tie order change between boots).
             let mut templates: Vec<&NpcTemplate> = self.by_id.values().collect();
             templates.sort_by_key(|t| t.id);
@@ -773,8 +773,8 @@ pub fn default_template(id: i32) -> NpcTemplate {
         aggro_range: 0,
         clan_help_range: 0,
         skill_list: Vec::new(),
-        ai_params: HashMap::new(),
-        ai_skill_params: HashMap::new(),
+        ai_params: FxHashMap::default(),
+        ai_skill_params: FxHashMap::default(),
         base_element_res: [0; 6],
         base_attack_element: None,
         mp_reward: None,
@@ -787,7 +787,7 @@ pub fn default_template(id: i32) -> NpcTemplate {
 
 fn parse_file(
     path: &std::path::Path,
-    out: &mut HashMap<i32, NpcTemplate>,
+    out: &mut FxHashMap<i32, NpcTemplate>,
     skills: Option<&crate::data::SkillData>,
 ) {
     let Ok(content) = std::fs::read_to_string(path) else {
@@ -1226,7 +1226,7 @@ fn parse_file(
     }
 }
 
-fn finish_template(mut t: NpcTemplate, out: &mut HashMap<i32, NpcTemplate>) {
+fn finish_template(mut t: NpcTemplate, out: &mut FxHashMap<i32, NpcTemplate>) {
     // `NpcData`: "Drops are sorted by chance (high to low)" — a stable sort,
     // so equal chances keep the file's order. The occurrence cap keeps the
     // first lines that drop, so the order decides what a kill can give.

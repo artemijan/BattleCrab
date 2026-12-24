@@ -4,7 +4,7 @@
 //! class-transfer gates are the first consumer).
 
 use crate::data::xml;
-use std::collections::{HashMap, HashSet};
+use rustc_hash::{FxHashMap, FxHashSet};
 
 use quick_xml::events::Event;
 use tracing::info;
@@ -13,7 +13,7 @@ pub const CATEGORY_FILE: &str = "data/CategoryData.xml";
 
 #[derive(Default, Clone, serde::Serialize, serde::Deserialize)]
 pub struct CategoryData {
-    by_name: HashMap<String, HashSet<i32>>,
+    by_name: FxHashMap<String, FxHashSet<i32>>,
 }
 
 impl CategoryData {
@@ -22,7 +22,7 @@ impl CategoryData {
     }
 
     pub fn load_from(file_path: &str) -> Self {
-        let mut by_name: HashMap<String, HashSet<i32>> = HashMap::new();
+        let mut by_name: FxHashMap<String, FxHashSet<i32>> = FxHashMap::default();
         if let Ok(content) = std::fs::read_to_string(format!("{file_path}{CATEGORY_FILE}")) {
             let mut current: Option<String> = None;
             let mut in_id = false;

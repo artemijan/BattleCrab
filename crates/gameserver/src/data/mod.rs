@@ -338,23 +338,22 @@ pub struct GameData {
     pub class_list: class_list_data::ClassListData,
     pub cursed_weapons: CursedWeaponData,
     /// Control/flame tower spawns per castle, from `Siege.ini`.
-    pub siege_towers: std::collections::HashMap<i32, Vec<crate::model::siege::SiegeSpawn>>,
+    pub siege_towers: rustc_hash::FxHashMap<i32, Vec<crate::model::siege::SiegeSpawn>>,
     /// Per castle, each flame tower's trap zone ids (`Siege.ini`), by tower index.
-    pub flame_tower_zones: std::collections::HashMap<i32, Vec<Vec<i32>>>,
+    pub flame_tower_zones: rustc_hash::FxHashMap<i32, Vec<Vec<i32>>>,
     /// `Siege.ini`'s scalar settings: the caps, the clan level, the length.
     pub siege_settings: siege_data::SiegeSettings,
     /// The weekly per-castle siege calendar (`config/SiegeSchedule.xml`).
-    pub siege_schedule: std::collections::HashMap<i32, siege_data::SiegeScheduleEntry>,
+    pub siege_schedule: rustc_hash::FxHashMap<i32, siege_data::SiegeScheduleEntry>,
     /// Residence respawn points per castle and fortress, from `castle_hall.xml`
     /// and `fortress_hall.xml` — where defenders respawn.
-    pub residence_restart_points:
-        std::collections::HashMap<i32, castle_zone_data::CastleRespawnPoints>,
+    pub residence_restart_points: rustc_hash::FxHashMap<i32, castle_zone_data::CastleRespawnPoints>,
     /// `config/FortSiege.ini`: the fortress siege settings, commanders and
     /// combat flags.
     pub fort_siege: fort_data::FortSiegeData,
     /// The 48 clan-hall definitions (`data/residences/clanHalls/**`), keyed by id.
     /// Static defs only; ownership is overlaid onto `World::clan_halls` at boot.
-    pub clan_halls: std::collections::HashMap<i32, crate::model::clan_hall::ClanHall>,
+    pub clan_halls: rustc_hash::FxHashMap<i32, crate::model::clan_hall::ClanHall>,
     /// Mercenary posting tickets per castle (`data/residences/castles/*.xml`
     /// `<siegeGuards>`) — read by `ItemAction`'s pickup refusal.
     pub castle_siege_guards: castle_siege_guards::CastleSiegeGuards,
@@ -661,13 +660,13 @@ impl GameData {
             categories: CategoryData::empty(),
             class_list: Default::default(),
             cursed_weapons: CursedWeaponData::empty(),
-            siege_towers: std::collections::HashMap::new(),
-            flame_tower_zones: std::collections::HashMap::new(),
+            siege_towers: rustc_hash::FxHashMap::default(),
+            flame_tower_zones: rustc_hash::FxHashMap::default(),
             siege_settings: siege_data::SiegeSettings::default(),
-            siege_schedule: std::collections::HashMap::new(),
-            residence_restart_points: std::collections::HashMap::new(),
+            siege_schedule: rustc_hash::FxHashMap::default(),
+            residence_restart_points: rustc_hash::FxHashMap::default(),
             fort_siege: fort_data::FortSiegeData::default(),
-            clan_halls: std::collections::HashMap::new(),
+            clan_halls: rustc_hash::FxHashMap::default(),
             castle_siege_guards: castle_siege_guards::CastleSiegeGuards::empty(),
             residence_functions: residence_function_data::ResidenceFunctionData::default(),
             teleporters: TeleporterData::empty(),

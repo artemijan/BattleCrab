@@ -3,21 +3,21 @@
 
 use crate::data::xml;
 use quick_xml::events::Event;
-use std::collections::HashMap;
+use rustc_hash::FxHashMap;
 use tracing::info;
 
 pub const MENTOR_COINS_FILE: &str = "config/MentorCoins.xml";
 
 /// Mentee level → coins.
 #[derive(Debug, Default, Clone, serde::Serialize, serde::Deserialize)]
-pub struct MentorCoins(pub HashMap<i32, i32>);
+pub struct MentorCoins(pub FxHashMap<i32, i32>);
 
 impl MentorCoins {
     pub fn load_from(root: &str) -> Self {
         let Ok(content) = std::fs::read_to_string(format!("{root}{MENTOR_COINS_FILE}")) else {
             return Self::default();
         };
-        let mut out = HashMap::new();
+        let mut out = FxHashMap::default();
         for event in xml::events(&content) {
             let (Event::Start(e) | Event::Empty(e)) = event else {
                 continue;

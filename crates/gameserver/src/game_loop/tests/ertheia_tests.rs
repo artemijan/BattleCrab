@@ -80,7 +80,7 @@ fn ertheia_world(level: i32, class_id: i32) -> (World, UnboundedReceiver<bytes::
 
 /// Put `quest` on `cond` (STARTED), or COMPLETED for `None`.
 fn set_quest(world: &mut World, quest: &str, cond: Option<i32>) {
-    let mut vars = std::collections::HashMap::new();
+    let mut vars = rustc_hash::FxHashMap::default();
     let state = match cond {
         Some(c) => {
             vars.insert("cond".to_string(), c.to_string());

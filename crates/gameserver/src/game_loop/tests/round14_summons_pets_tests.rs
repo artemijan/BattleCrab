@@ -163,7 +163,7 @@ fn a_wyvern_out_of_feed_lands_its_rider_in_town() {
         .unwrap()
         .level = 55;
     register_npc(&mut world, 12621, "Npc", 55);
-    let mut levels = std::collections::HashMap::new();
+    let mut levels = rustc_hash::FxHashMap::default();
     levels.insert(
         55,
         crate::data::pet_data::PetLevel {

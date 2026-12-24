@@ -10,7 +10,7 @@
 
 use crate::data::xml;
 use crate::model::castle::CastleSide;
-use std::collections::HashMap;
+use rustc_hash::FxHashMap;
 
 use quick_xml::events::Event;
 
@@ -45,13 +45,13 @@ pub struct CastleSpawnHolder {
 /// Mercenary ticket item id → the guard it posts, and the side spawns.
 #[derive(Default, Clone, serde::Serialize, serde::Deserialize)]
 pub struct CastleSiegeGuards {
-    tickets: HashMap<i32, SiegeGuardHolder>,
+    tickets: FxHashMap<i32, SiegeGuardHolder>,
     spawns: Vec<CastleSpawnHolder>,
 }
 
 impl CastleSiegeGuards {
     pub fn load_from(file_path: &str) -> Self {
-        let mut tickets = HashMap::new();
+        let mut tickets = FxHashMap::default();
         let mut spawns = Vec::new();
         let root = format!("{file_path}{CASTLES_DIR}");
         let Ok(entries) = std::fs::read_dir(&root) else {
@@ -126,7 +126,7 @@ impl CastleSiegeGuards {
 
 fn parse_file(
     content: &str,
-    out: &mut HashMap<i32, SiegeGuardHolder>,
+    out: &mut FxHashMap<i32, SiegeGuardHolder>,
     spawns: &mut Vec<CastleSpawnHolder>,
 ) {
     let mut castle_id = 0;

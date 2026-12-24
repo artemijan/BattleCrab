@@ -20,7 +20,7 @@
 //! effect set (stat bonuses / granted skills) — and the refine Ex-packet client
 //! flow are separate layers built on top of the option ids this produces.
 
-use std::collections::HashMap;
+use rustc_hash::FxHashMap;
 
 use crate::data::xml;
 use crate::data::xml::attr_str as attr;
@@ -69,7 +69,8 @@ impl OptionCategory {
 /// Java's `options.put(opt, chance)` into a map: the same option twice in a
 /// category is one entry, with the later chance (kept at its first place).
 fn merge_repeated_options(category: &mut OptionCategory) {
-    let mut at: HashMap<i32, usize> = HashMap::with_capacity(category.options.len());
+    let mut at: FxHashMap<i32, usize> =
+        FxHashMap::with_capacity_and_hasher(category.options.len(), Default::default());
     let mut merged: Vec<(i32, f64)> = Vec::with_capacity(category.options.len());
     for &(id, chance) in &category.options {
         match at.get(&id) {
@@ -142,9 +143,9 @@ pub struct VariationFee {
 
 #[derive(Debug, Default, Clone, serde::Serialize, serde::Deserialize)]
 pub struct VariationData {
-    variations: HashMap<i32, Variation>,
+    variations: FxHashMap<i32, Variation>,
     /// weapon item id → (mineral id → fee).
-    fees: HashMap<i32, HashMap<i32, VariationFee>>,
+    fees: FxHashMap<i32, FxHashMap<i32, VariationFee>>,
 }
 
 impl VariationData {
@@ -263,7 +264,7 @@ impl VariationData {
         let mut cur_category = OptionCategory::default();
 
         // itemGroups / fees state
-        let mut item_groups: HashMap<i32, Vec<i32>> = HashMap::new();
+        let mut item_groups: FxHashMap<i32, Vec<i32>> = FxHashMap::default();
         let mut cur_group_id: Option<i32> = None;
         let mut cur_items: Vec<i32> = Vec::new();
         let mut cur_fee: Option<(i32, VariationFee)> = None; // (itemGroup id, fee)

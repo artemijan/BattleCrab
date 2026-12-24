@@ -693,7 +693,7 @@ fn addable_skills(world: &World, player_oid: i32) -> Vec<(i32, i32)> {
         .filter(|(id, _)| !listed.iter().any(|(listed_id, _)| listed_id == *id))
         .map(|(id, level)| (*id, *level))
         .collect();
-    // A `HashMap` iteration order would shuffle the page between views.
+    // A `FxHashMap` iteration order would shuffle the page between views.
     out.sort_unstable();
     out
 }

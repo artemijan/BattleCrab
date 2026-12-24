@@ -1,7 +1,7 @@
 //! `Rates.ini` — port of the `RATES_CONFIG_FILE` block of `Config.java`,
 //! scoped to the keys the G9 combat/reward slice consumes.
 
-use std::collections::HashMap;
+use rustc_hash::FxHashMap;
 
 use commons::config::PropertiesParser;
 
@@ -105,8 +105,8 @@ pub struct RatesConfig {
     pub spoil_drop_amount_multiplier: f64,
     /// `DropChanceMultiplierByItemId` / `DropAmountMultiplierByItemId` —
     /// per-item overrides (the dist boosts adena ×50 chance / ×30 amount).
-    pub drop_chance_by_id: HashMap<i32, f64>,
-    pub drop_amount_by_id: HashMap<i32, f64>,
+    pub drop_chance_by_id: FxHashMap<i32, f64>,
+    pub drop_amount_by_id: FxHashMap<i32, f64>,
     /// `RaidDropChanceMultiplier` / `RaidDropAmountMultiplier` — the drop
     /// multipliers for raid/grand bosses (`Npc.isRaid()`). Currently consumed
     /// only by the `NpcViewMod` drop-list preview; the death-drop roll itself
@@ -223,8 +223,8 @@ impl Default for RatesConfig {
             death_drop_amount_multiplier: 1.0,
             spoil_drop_chance_multiplier: 1.0,
             spoil_drop_amount_multiplier: 1.0,
-            drop_chance_by_id: HashMap::new(),
-            drop_amount_by_id: HashMap::new(),
+            drop_chance_by_id: FxHashMap::default(),
+            drop_amount_by_id: FxHashMap::default(),
             raid_drop_chance_multiplier: 1.0,
             raid_drop_amount_multiplier: 1.0,
             drop_max_occurrences_normal: 2,
@@ -403,8 +403,8 @@ impl RatesConfig {
 
 /// Java `Config`'s `id,mult;id,mult;…` list shape (used by both per-item drop
 /// multiplier keys). Malformed entries are skipped like Java's try/catch.
-pub(crate) fn parse_id_multiplier_list(raw: &str) -> HashMap<i32, f64> {
-    let mut out = HashMap::new();
+pub(crate) fn parse_id_multiplier_list(raw: &str) -> FxHashMap<i32, f64> {
+    let mut out = FxHashMap::default();
     for entry in raw.split(';') {
         let mut it = entry.split(',');
         if let (Some(id), Some(mult)) = (it.next(), it.next())

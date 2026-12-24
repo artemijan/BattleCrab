@@ -6,7 +6,7 @@
 //! agathion slot; the sub skills from any of the five (see
 //! [`crate::game_loop::items::agathion`]).
 
-use std::collections::HashMap;
+use rustc_hash::FxHashMap;
 
 use quick_xml::events::Event;
 use tracing::info;
@@ -20,8 +20,8 @@ const FILE: &str = "data/AgathionData.xml";
 /// Java `AgathionSkillHolder` — enchant level → the `(skill_id, level)` list.
 #[derive(Debug, Clone, Default, serde::Serialize, serde::Deserialize)]
 pub struct AgathionSkills {
-    main: HashMap<i32, Vec<(i32, i32)>>,
-    sub: HashMap<i32, Vec<(i32, i32)>>,
+    main: FxHashMap<i32, Vec<(i32, i32)>>,
+    sub: FxHashMap<i32, Vec<(i32, i32)>>,
 }
 
 impl AgathionSkills {
@@ -38,7 +38,7 @@ impl AgathionSkills {
 
 #[derive(Clone, Default, serde::Serialize, serde::Deserialize)]
 pub struct AgathionData {
-    skills: HashMap<i32, AgathionSkills>,
+    skills: FxHashMap<i32, AgathionSkills>,
 }
 
 impl AgathionData {

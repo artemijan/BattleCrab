@@ -209,7 +209,7 @@ fn give_clan_skills_purges_residence_and_reapplies() {
     let clan_id = 0x3000_0056;
     // The clan already "owns" 370 and a residence 590 (as a pre-fix grant left it),
     // and the residence skill is applied to the online leader.
-    let mut skills = std::collections::HashMap::new();
+    let mut skills = rustc_hash::FxHashMap::default();
     skills.insert(370, 1);
     skills.insert(590, 1);
     world.clans.insert(
@@ -250,7 +250,7 @@ fn give_clan_skills_purges_residence_and_reapplies() {
         .clan_id = clan_id;
     world.objects.add_components(
         &3001,
-        ClanSkills(std::collections::HashMap::from([(590, 1)])),
+        ClanSkills(rustc_hash::FxHashMap::from_iter([(590, 1)])),
     );
 
     let count = clans::give_clan_skills(&mut world, clan_id, false);
@@ -708,7 +708,7 @@ fn clan_skills_reapply_on_member_login() {
     drain_db(&mut db_rx);
     let clan_id = 0x3000_0066;
     // The clan already knows skill 370 (as if loaded from clan_skills).
-    let mut skills = std::collections::HashMap::new();
+    let mut skills = rustc_hash::FxHashMap::default();
     skills.insert(370, 1);
     world.clans.insert(
         clan_id,

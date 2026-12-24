@@ -814,7 +814,7 @@ fn a_siege_zone_refuses_and_strips_mounts() {
 fn register_strider_with_feed(world: &mut World, max_meal: i32, normal: i32, battle: i32) {
     register_npc(world, 12526, "Npc", 55);
 
-    let mut levels = std::collections::HashMap::new();
+    let mut levels = rustc_hash::FxHashMap::default();
     levels.insert(
         55,
         crate::data::pet_data::PetLevel {

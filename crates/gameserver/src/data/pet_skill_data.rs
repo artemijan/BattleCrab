@@ -3,7 +3,7 @@
 
 use crate::data::xml::{self, attr_str};
 use quick_xml::events::Event;
-use std::collections::HashMap;
+use rustc_hash::FxHashMap;
 use tracing::info;
 
 pub const PET_SKILL_FILE: &str = "data/PetSkillData.xml";
@@ -11,14 +11,14 @@ pub const PET_SKILL_FILE: &str = "data/PetSkillData.xml";
 #[derive(Debug, Clone, Default, serde::Serialize, serde::Deserialize)]
 pub struct PetSkillData {
     /// NPC id → its `(skill, level)` rows; level 0 grows with the servitor.
-    skills: HashMap<i32, Vec<(i32, i32)>>,
+    skills: FxHashMap<i32, Vec<(i32, i32)>>,
 }
 
 impl PetSkillData {
     /// A row whose skill SkillData does not have (at its level, level 1 for
     /// a growing row) is skipped with Java's log line.
     pub fn load_from(root: &str, skill_data: &crate::data::SkillData) -> Self {
-        let mut skills: HashMap<i32, Vec<(i32, i32)>> = HashMap::new();
+        let mut skills: FxHashMap<i32, Vec<(i32, i32)>> = FxHashMap::default();
         if let Ok(content) = std::fs::read_to_string(format!("{root}{PET_SKILL_FILE}")) {
             for event in xml::events(&content) {
                 let (Event::Start(e) | Event::Empty(e)) = event else {
