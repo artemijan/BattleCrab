@@ -846,6 +846,63 @@ pub(crate) fn random_territory_point(
     point()
 }
 
+/// `util/PolygonTerritory.getRandomPoint` for a territory whose points all
+/// weigh 0 (Tiat's spawn zones, its only user): up to 100 points uniform in
+/// the bounding box, the first inside the polygon by `isInside`'s own
+/// crossing test, at a height rolled between the nearest point's `zmin`
+/// (every point carries the zone's) and the territory's `zmax`. `None` when
+/// all 100 miss — Java logs "Can't make point" and nothing spawns.
+pub(crate) fn polygon_territory_point(
+    rng: &mut rand::rngs::StdRng,
+    xs: &[i32],
+    ys: &[i32],
+    min_z: i32,
+    max_z: i32,
+) -> Option<(i32, i32, i32)> {
+    use rand::RngExt;
+    let (min_x, max_x) = (*xs.iter().min()?, *xs.iter().max()?);
+    let (min_y, max_y) = (*ys.iter().min()?, *ys.iter().max()?);
+    for _ in 0..100 {
+        let x = rng.random_range(min_x..=max_x);
+        let y = rng.random_range(min_y..=max_y);
+        if polygon_territory_contains(xs, ys, x, y) {
+            let z = rng.random_range(min_z.min(max_z)..=max_z.max(min_z));
+            return Some((x, y, z));
+        }
+    }
+    None
+}
+
+/// `PolygonTerritory.isInside`: an odd number of `isIntersect` edges.
+fn polygon_territory_contains(xs: &[i32], ys: &[i32], x: i32, y: i32) -> bool {
+    let n = xs.len().min(ys.len());
+    let mut crossings = 0;
+    for i in 0..n {
+        let j = if i > 0 { i - 1 } else { n - 1 };
+        let (p1x, p1y, p2x, p2y) = (xs[j], ys[j], xs[i], ys[i]);
+        let dy1 = f64::from(p1y - y);
+        let dy2 = f64::from(p2y - y);
+        // `Math.signum` is 0 for 0, where Rust's `f64::signum` gives 1.
+        let signum = |v: f64| if v == 0.0 { 0.0 } else { v.signum() };
+        if (signum(dy1) - signum(dy2)).abs() <= 1e-6 {
+            continue;
+        }
+        let dx1 = f64::from(p1x - x);
+        let dx2 = f64::from(p2x - x);
+        let hit = if dx1 >= 0.0 && dx2 >= 0.0 {
+            true
+        } else if dx1 < 0.0 && dx2 < 0.0 {
+            false
+        } else {
+            dy1 * f64::from(p1x - p2x) / f64::from(p1y - p2y) <= dx1
+        };
+        if hit {
+            crossings += 1;
+        }
+    }
+    crossings % 2 == 1
+}
+
 /// `ZoneForm.getRandomPoint`: uniform in the bounding box, rejection-sampled
 /// into the shape (Java caps the NPoly retry at 1000 and returns the last
 /// candidate regardless; same here).

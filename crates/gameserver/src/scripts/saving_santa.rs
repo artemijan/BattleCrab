@@ -233,7 +233,8 @@ impl SavingSanta {
             };
             let x = px + if ctx.roll(2) == 0 { -50 } else { 50 };
             let y = py + if ctx.roll(2) == 0 { -50 } else { 50 };
-            let heading = crate::game_loop::space::boats::heading_toward(x, y, px, py);
+            let heading =
+                crate::model::movement::calculate_heading(f64::from(px - x), f64::from(py - y));
             let Some(santa) = ctx.add_spawn(HOLIDAY_SANTA, (x, y, pz, heading), false, 30_000, 0)
             else {
                 continue;

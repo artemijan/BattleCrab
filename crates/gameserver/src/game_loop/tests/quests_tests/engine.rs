@@ -519,6 +519,7 @@ fn ferry_ride_board_travel_disembark() {
         rotation_speed: 800,
         dock,
         schedule: None,
+        starts_path: false,
     };
     let ride_route = RouteDef {
         waypoints: vec![

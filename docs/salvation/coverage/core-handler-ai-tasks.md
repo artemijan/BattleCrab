@@ -48,9 +48,9 @@ By package (units / lines):
 
 | Java path | lines | status | port location | audit ref / note |
 |---|---:|---|---|---|
-| `gameserver/GameServer.java` | 543 | ported, not audited | `main.rs`, `game_loop/boot.rs` | boot order and subsystem start-up; never compared |
-| `gameserver/LoginServerThread.java` | 827 | partial | `session.rs`, `config/hexid.rs` | GS-LS wire checked in protocol.md §4 (same as Interlude); kick / temp-ban / tracert / char-count behaviour not audited |
-| `gameserver/Shutdown.java` | 592 | ported, not audited | `game_loop/mod.rs` (`Shutdown`), `game_loop/upkeep/restart.rs`, `scheduler.rs` (`ServerShutdownTick`), `game_loop/admin/world_cmds.rs` | countdown, announcements, save order not compared |
+| `gameserver/GameServer.java` | 543 | audited, round 15 | `main.rs`, `game_loop/boot.rs` | parity-audit-2026-12-24-round15-lifecycle-vehicles §10. Left: boot order not compared manager by manager |
+| `gameserver/LoginServerThread.java` | 827 | audited, round 15 | `loginlink/{mod,packets}.rs`, `game_loop/net/session.rs`, `config/hexid.rs` | parity-audit-2026-12-24-round15-lifecycle-vehicles §2. Left: temp-ban/mail/change-password callers, setClientTracert |
+| `gameserver/Shutdown.java` | 592 | audited, round 15 | `game_loop/mod.rs` (`Shutdown`), `game_loop/upkeep/restart.rs`, `scheduler.rs` (`ServerShutdownTick`), `game_loop/admin/world_cmds.rs`, `game_loop/boot.rs` | parity-audit-2026-12-24-round15-lifecycle-vehicles §1. Left: exit codes, precautionary restart, DB backup |
 
 ### gameserver/ai
 
@@ -58,9 +58,9 @@ By package (units / lines):
 |---|---:|---|---|---|
 | `gameserver/ai/AbstractAI.java` | 774 | audited, round 7 | `game_loop/combat/intent.rs`, `game_loop/npc/ai/intentions.rs` | parity-audit-2026-12-23-round7-monster-ai.md |
 | `gameserver/ai/Action.java` | 84 | audited, round 7 | `game_loop/npc/ai/intentions.rs` | parity-audit-2026-12-23-round7-monster-ai.md |
-| `gameserver/ai/AirShipAI.java` | 172 | ported, not audited | `game_loop/space/airships.rs` |  |
+| `gameserver/ai/AirShipAI.java` | 172 | audited, round 15 | `game_loop/space/airships.rs` | parity-audit-2026-12-24-round15-lifecycle-vehicles §4 |
 | `gameserver/ai/AttackableAI.java` | 1599 | audited, round 7 | `game_loop/npc/ai/{think,hate,faction,perception,tactics,movement}.rs` | parity-audit-2026-12-23-round7-monster-ai.md |
-| `gameserver/ai/BoatAI.java` | 180 | ported, not audited | `game_loop/space/boats.rs` | port snaps ferries waypoint to waypoint; R15 checked routes/fares, not BoatAI |
+| `gameserver/ai/BoatAI.java` | 180 | audited, round 15 | `game_loop/space/boats.rs` | parity-audit-2026-12-24-round15-lifecycle-vehicles §3. Left: boot heading (BoatManager), scripts' PlaySound |
 | `gameserver/ai/CreatureAI.java` | 1369 | audited, round 7 | `game_loop/combat/intent.rs`, `game_loop/character/sit_stand.rs`, `game_loop/npc/ai/` | parity-audit-2026-12-23-round7-monster-ai.md (the NPC side); parity-checked.md "Movement and actions" (arrival sit, ready-to-act deferral); player thinkCast/thinkPickUp/thinkInteract not reached |
 | `gameserver/ai/DistrustAI.java` | 67 | audited, round 7 | `game_loop/npc/ai/think.rs` | parity-audit-2026-12-23-round7-monster-ai.md |
 | `gameserver/ai/DoorAI.java` | 169 | ported, round 7 | `game_loop/siege/doors.rs::call_defenders` (from `combat/intent.rs::apply_door_damage`) | `onActionAttacked`: visible `Defender`s within their clan-help range get 15 aggression on the attacker; the empty intention handlers need nothing; test `a_struck_door_calls_defenders_in_clan_help_range` |
@@ -70,7 +70,7 @@ By package (units / lines):
 | `gameserver/ai/NextAction.java` | 82 | audited | `game_loop/character/sit_stand.rs`, `game_loop/combat/intent.rs` | parity-checked.md "Movement and actions": deferred skill/move/equip after a cast or attack (fixed 2026-12-22) |
 | `gameserver/ai/PlayableAI.java` | 116 | audited, round 10 | `game_loop/combat/intent.rs`, `game_loop/combat/pvp.rs`, `game_loop/skills/cast/request.rs` | parity-audit-2026-12-23-round10-player-ai.md §1.1, §2.1 (cursed-weapon pair on attack and cast) |
 | `gameserver/ai/PlayerAI.java` | 441 | audited, round 10 | `game_loop/combat/intent.rs`, `game_loop/combat/target.rs`, `game_loop/combat/damage.rs` | parity-audit-2026-12-23-round10-player-ai.md §1-§3 (attack intention gates, thinkPickUp/thinkInteract disabled gate, queued-skill soulshot, servitors defend the owner); J kept: static-object arrival, second INTERACT click |
-| `gameserver/ai/ShuttleAI.java` | 142 | ported, not audited | `game_loop/space/shuttles.rs` |  |
+| `gameserver/ai/ShuttleAI.java` | 142 | audited, round 15 | `game_loop/space/shuttles.rs` | parity-audit-2026-12-24-round15-lifecycle-vehicles §5 |
 | `gameserver/ai/SummonAI.java` | 449 | audited, round 10 | `game_loop/servitor/ai.rs`, `game_loop/combat/damage.rs` | parity-audit-2026-12-23-round10-player-ai.md §3 (allServitorsDefend/defendAttack, follow range and 3000 give-up, _lastAttack matching); parity-audit-2026-12-22-round2.md pets §2 |
 
 ### gameserver/cache
@@ -281,7 +281,7 @@ By package (units / lines):
 |---|---:|---|---|---|
 | `gameserver/util/ArrayUtil.java` | 112 | n/a | — | generic array helpers; Rust std |
 | `gameserver/util/Broadcast.java` | 252 | partial | `game_loop/net/broadcast.rs` | parity-audit-2026-12-23-round10-player-ai.md §6.3 (visible-object set); radius and targeting variants not traced |
-| `gameserver/util/DDSConverter.java` | 414 | ported, not audited | `game_loop/moderation/captcha/image.rs` | captcha image; captcha off on this dist |
+| `gameserver/util/DDSConverter.java` | 414 | audited, round 15 | `game_loop/moderation/captcha/image.rs` | parity-audit-2026-12-24-round15-lifecycle-vehicles §9; captcha off on this dist |
 | `gameserver/util/DocumentBase.java` | 1464 | audited, round 12 | `data/item_cond.rs`, `game_loop/items/conditions.rs` | parity-audit-2026-12-23-round12-item-conditions-timers.md §1 (every dist `<conditions>` element and attribute parsed; test guards it) |
 | `gameserver/util/DocumentItem.java` | 300 | audited, round 12 | `data/item_data/parse.rs`, `data/item_cond.rs` | parity-audit-2026-12-23-round12-item-conditions-timers.md §2 (talisman `subLevel` left) |
 | `gameserver/util/FloodProtectorAction.java` | 282 | audited, round 14 | `game_loop/client/flood.rs` | parity-audit-2026-12-24-round14-automation-handlers-flood.md §5; Left: log prefix text |
@@ -295,7 +295,7 @@ By package (units / lines):
 | `gameserver/util/Locator.java` | 308 | n/a | — | classpath locator for the script engine |
 | `gameserver/util/MapUtil.java` | 66 | n/a | — | generic map helpers; Rust std |
 | `gameserver/util/MathUtil.java` | 418 | audited, round 10 | `geo/distance.rs`, `model/formulas/` | parity-audit-2026-12-23-round10-player-ai.md §6.4; clamp calls transcribed in `tools/tests/formula_parity.rs` |
-| `gameserver/util/PolygonTerritory.java` | 197 | ported, not audited | `game_loop/npc/mod.rs` (`random_territory_point`), `scripts/seed_of_destruction.rs` | only user: Tiat `Stage1` spawn zones |
+| `gameserver/util/PolygonTerritory.java` | 197 | audited, round 15 | `game_loop/npc/mod.rs` (`polygon_territory_point`), `scripts/seed_of_destruction.rs` | parity-audit-2026-12-24-round15-lifecycle-vehicles §8; only user: Tiat `Stage1` spawn zones |
 | `gameserver/util/PrimeCapacityAllocator.java` | 313 | n/a | — | IdManager BitSet sizing; config-keys.md: the port's id counter has none |
 
 ### commons
@@ -334,8 +334,8 @@ By package (units / lines):
 | `commons/threads/ThreadPool.java` | 302 | n/a | `scheduler.rs` | Java thread pools (THREADING_MODEL.md) |
 | `commons/threads/ThreadPriority.java` | 101 | n/a | `scheduler.rs` | Java thread pools (THREADING_MODEL.md) |
 | `commons/threads/ThreadProvider.java` | 93 | n/a | `scheduler.rs` | Java thread pools (THREADING_MODEL.md) |
-| `commons/time/SchedulingPattern.java` | 744 | ported, not audited | `crates/commons/src/cron.rs` | cron patterns for events and respawns |
-| `commons/time/TimeUtil.java` | 267 | ported, not audited | `crates/commons/src/config.rs`, `data/spawn_data.rs` | duration parsing ("1h30m") and formatting |
+| `commons/time/SchedulingPattern.java` | 744 | audited, round 15 | `crates/commons/src/cron.rs` | parity-audit-2026-12-24-round15-lifecycle-vehicles §6. Left: UTC instead of the server zone |
+| `commons/time/TimeUtil.java` | 267 | audited, round 15 | `crates/commons/src/util.rs`, `crates/commons/src/config.rs`, `data/spawn_data.rs` | parity-audit-2026-12-24-round15-lifecycle-vehicles §7. Left: date formatters, getNextTime not compared |
 | `commons/ui/DarkTheme.java` | 61 | n/a | — | Swing GUI |
 | `commons/ui/LineLimitListener.java` | 170 | n/a | — | Swing GUI |
 | `commons/ui/SplashScreen.java` | 84 | n/a | — | Swing GUI |
@@ -487,7 +487,7 @@ Auto-use/auto-potion, the registries in front of every action/bypass/admin/user 
 
 `taskmanagers/AutoUseTaskManager.java` (607), `taskmanagers/AutoPlayTaskManager.java` (423), `taskmanagers/AutoPotionTaskManager.java` (160), `handler/ActionClickHandler.java` (80), `handler/ActionShiftHandler.java` (79), `handler/ActionUserHandler.java` (66, partial), `handler/AdminCommandHandler.java` (163), `handler/BypassHandler.java` (79, partial), `handler/UserCommandHandler.java` (74), `handler/VoicedCommandHandler.java` (74, partial), `handler/PunishmentHandler.java` (69), `handler/TargetHandler.java` (69), `handler/AffectScopeHandler.java` (69), `handler/AffectObjectHandler.java` (69), `handler/EffectHandler.java` (70), `handler/SkillConditionHandler.java` (70), `util/FloodProtectorAction.java` (282), `util/FloodProtectorSettings.java` (95), `util/FloodProtectors.java` (145), `util/HtmlUtil.java` (483), `cache/HtmCache.java` (207, partial), `util/GMAudit.java` (127).
 
-### B5. Server lifecycle, login link, vehicles, schedules (10 units, 4078 Java lines; after: 72% / 76%)
+### B5. Server lifecycle, login link, vehicles, schedules (10 units, 4078 Java lines; after: 72% / 76%) — audited, round 15
 
 Boot, shutdown/restart countdown, the game server side of the login link, ferries/airships/shuttles, cron and duration parsing.
 

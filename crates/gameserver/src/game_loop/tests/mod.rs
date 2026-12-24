@@ -316,6 +316,7 @@ mod round14_pets_clans_daily_tests;
 mod round14_summons_pets_tests;
 mod round14_zones_world_tests;
 mod round15_clan_recruit_pledge_v2_tests;
+mod round15_lifecycle_vehicles_tests;
 mod round15_party_window_rooms_tests;
 mod round15_quest_api_tests;
 mod round15_quest_runtime_instances_tests;

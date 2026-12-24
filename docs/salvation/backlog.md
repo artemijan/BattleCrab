@@ -194,7 +194,6 @@ need an audit first. V items come first in each group.
 - [ ] **M** Item row T1 of an unworn item is 0, not Item._locData (slot saved by RequestSaveInventoryOrder); check whether the client grid reads it — round11-inventory-packets §3.2
 - [ ] **M** sendItemList/sendInventoryUpdate/updateAdenaAndWeight/sendStorageMaxCount have no 100/250/800 ms debounce like Java (one update per change, decision F131) — round11-inventory-packets §3.6, round11-player-c/-d §Not reached
 - [ ] **M** Not audited: the trade-row writeItem(ItemInfo, count) variant (writes 1 for customType2) and the TradeItem/WarehouseItem/Product ItemInfo constructors — round11-inventory-packets §Not reached
-- [ ] **M** onTeleported: AirShip.sendInfo for a passenger not sent — round11-player-c §5.5
 - [ ] **M** Silent target refusals: `Others` with nothing selected, `Summon` with no servitor, `Ground` out of range under Shift give a bare ActionFailed in Java; the port sends a message (needs a silent Err arm in `resolve_cast_target`) — round11-targets-scopes §1.8
 - [ ] **M** Per-player html action registry (`addHtmlAction`/`validateHtmlAction`/`clearHtmlActions`) not ported: a client can send any bypass, not only one from its last page — round12-bypass-board-commands §Left, round11-player-c §Not reached
 - [ ] **M** ScriptLink: Java answers a bare non-event `Script` bypass with ActionFailed; the port sends nothing — round12-bypass-board-commands §Left
@@ -343,7 +342,6 @@ need an audit first. V items come first in each group.
 - [ ] **M** Not audited: PlayerStat.onRecalculateStats' 50 ms debounce — round10-player-a §Not reached
 - [ ] **M** Not audited: Player fields block (lines 1-860) beyond the fields the audited methods read — round10-player-a §Not reached
 - [ ] **M** In-game clock anchored to UTC midnight; Java's GameTimeTaskManager._referenceTime is local midnight, so on a non-UTC server day/night and the CharSelected clock shift — round10-player-ai §6.1
-- [ ] **M** `space/boats.rs` heading_toward differs from Java's calculateHeadingFrom (+360°, ×182.044444444) by one unit for some angles — round10-player-ai §Not reached
 - [ ] **M** Olympiad fighter's pre-arena _lastLoc not saved by storeCharBase during a match (the port keeps Fighter::return_pos) — round10-player-b §4.4
 - [ ] **M** Community board forums (getMail, getMemo) not modelled — round10-player-b §Not reached
 - [ ] **M** Observer mode does not set setBlockActions(true) (the observer gates on Action/useMagic cover it) — round11-player-c §4.1

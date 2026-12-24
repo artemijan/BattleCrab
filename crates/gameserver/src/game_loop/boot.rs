@@ -66,6 +66,18 @@ pub(super) fn boot(world: &mut World) {
 /// here drains ahead of the `DbCommand::Shutdown` `main` sends after this
 /// thread joins.
 pub(super) fn shutdown_flush(world: &mut World) {
+    // `Shutdown.disconnectAllCharacters`: every player in the world is sent
+    // `ServerClose` (`Disconnection.storeAndDeleteWith(ServerClose)`), so the
+    // client goes back to its login screen instead of reporting a lost
+    // connection. The store half is `save_all_players` below.
+    let clients: Vec<u32> = world.in_game_clients().map(|(cid, _)| cid).collect();
+    for cid in clients {
+        crate::game_loop::helpers::send_to_client(
+            world,
+            cid,
+            crate::network::server_packets::server_close(),
+        );
+    }
     // Persist every still-online player so level/exp/position survive the
     // restart (Java `Shutdown` save-all). These `StorePlayer` commands queue
     // ahead of the `DbCommand::Shutdown` `main` sends only after this thread

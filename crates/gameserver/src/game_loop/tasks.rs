@@ -89,8 +89,8 @@ pub(crate) fn apply_due_tasks(world: &mut World) {
             } => {
                 crate::game_loop::npc::mp_reward::tick(world, object_id, ticks_left, per_tick_bits);
             }
-            ScheduledTask::ServerShutdownTick => {
-                admin::server_shutdown_tick(world);
+            ScheduledTask::ServerShutdownTick { deadline } => {
+                admin::server_shutdown_tick(world, deadline);
             }
             ScheduledTask::ServerRestartSchedule => {
                 restart::handle_server_restart_schedule(world);
@@ -469,6 +469,12 @@ pub(crate) fn apply_due_tasks(world: &mut World) {
             }
             ScheduledTask::BoatArrive { boat_object_id } => {
                 boats::handle_arrive(world, boat_object_id);
+            }
+            ScheduledTask::BoatStep {
+                boat_object_id,
+                leg,
+            } => {
+                boats::handle_step(world, boat_object_id, leg);
             }
             ScheduledTask::BoatDepart { boat_object_id } => {
                 boats::depart(world, boat_object_id);

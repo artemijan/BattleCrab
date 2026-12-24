@@ -209,6 +209,8 @@ pub struct Config {
     /// Game-server identity on the login server (`hexid.txt` / generated).
     pub hex_id: Vec<u8>,
     pub server_id: i32,
+    /// The `hexid.txt` the id was read from (or will be written to).
+    pub hexid_path: String,
 
     /// Whether the login server should reserve the GS host on login
     /// (`RESERVE_HOST_ON_LOGIN`) — still a stock default, the key is not in
@@ -338,6 +340,7 @@ impl Config {
             attribute_system,
             training_camp,
             ip_config,
+            hexid_path: hex.path.clone(),
             hex_id: hex.hex_id,
             server_id: hex.server_id,
             reserve_host_on_login: false,

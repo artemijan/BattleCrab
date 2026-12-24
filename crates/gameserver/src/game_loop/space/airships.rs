@@ -555,7 +555,10 @@ pub(crate) fn fly_to(world: &mut World, ship: i32, to: (i32, i32, i32)) {
     if crate::geo::distance::distance_2d_xy(from.0, from.1, to.0, to.1) > 1.0
         && let Some(p) = world.objects.get_component_mut::<Position>(&ship)
     {
-        p.heading = crate::game_loop::space::boats::heading_toward(from.0, from.1, to.0, to.1);
+        p.heading = crate::model::movement::calculate_heading(
+            f64::from(to.0 - from.0),
+            f64::from(to.1 - from.1),
+        );
     }
     let tick = world.tick;
     let Some(seq) = world.objects.get_component_mut::<AirShip>(&ship).map(|a| {

@@ -75,8 +75,11 @@ pub enum ScheduledTask {
         reset: bool,
     },
     /// The `//server_shutdown|restart` countdown beat (announce marks + the
-    /// final `Shutdown::request`).
-    ServerShutdownTick,
+    /// final `Shutdown::request`). `deadline` is the countdown's own, so a
+    /// beat of a countdown that was replaced does nothing.
+    ServerShutdownTick {
+        deadline: u64,
+    },
     /// One run of an `MpRewardTask`: add `per_tick_bits` (an `f64`'s bits) of
     /// MP and go again while ticks are left.
     MpReward {
@@ -403,6 +406,12 @@ pub enum ScheduledTask {
     /// broadcast its position, and set sail for the next one.
     BoatArrive {
         boat_object_id: i32,
+    },
+    /// Boats: the ferry under way, and everyone aboard, a second further
+    /// along the leg toward waypoint `leg` (`Vehicle.updatePosition`).
+    BoatStep {
+        boat_object_id: i32,
+        leg: u16,
     },
     /// Boats: the dock anchor dwell elapsed — the ferry weighs anchor and sails
     /// on (players could board/disembark while it was anchored).

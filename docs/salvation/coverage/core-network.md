@@ -1018,7 +1018,7 @@ Grouped by package. A subpackage whose files all share one status and reference 
 | `serverpackets/VehicleCheckLocation` | 46 | n/a |  | Java never sends it (no reference outside its own class) |
 | `serverpackets/VehicleDeparture` | 57 | ported, not audited | network/server_packets/vehicle.rs |  |
 | `serverpackets/VehicleInfo` | 54 | ported, not audited | network/server_packets/vehicle.rs |  |
-| `serverpackets/VehicleStarted` | 49 | n/a |  | only BoatAI.moveTo / clientStopMoving and Boat.stopMove send it; boat routes set the move directly (Vehicle.moveToNextRoutePoint) and end in the empty clientStoppedMoving, so no path reaches them |
+| `serverpackets/VehicleStarted` | 49 | ported, not audited | network/server_packets/vehicle.rs, game_loop/space/boats.rs | BoatAI.moveTo sends `VehicleStarted(1)` at each `executePath` (the first point of every ferry path): parity-audit-2026-12-24-round15-lifecycle-vehicles §3.2. The stop half (clientStopMoving, Boat.stopMove) is unreachable |
 | `serverpackets/WareHouseDepositList` | 99 | audited | network/server_packets/warehouse.rs | parity-audit-2026-12-22 §B Warehouse; parity-checked Economy (F128 deposit fee) |
 | `serverpackets/WareHouseWithdrawalList` | 109 | audited | network/server_packets/warehouse.rs | parity-audit-2026-12-22 §B Warehouse; parity-checked Economy (F128 deposit fee) |
 

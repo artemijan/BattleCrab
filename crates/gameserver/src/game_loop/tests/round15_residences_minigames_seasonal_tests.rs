@@ -35,6 +35,7 @@ fn harbor(x: i32, y: i32) -> VehiclePathPoint {
         rotation_speed: 800,
         dock: true,
         schedule: Some(0),
+        starts_path: false,
     }
 }
 

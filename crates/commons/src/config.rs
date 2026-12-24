@@ -153,28 +153,18 @@ impl PropertiesParser {
     /// **seconds**: a `<integer><unit>` pattern such as `20secs`, falling back
     /// to `default_secs` when the key is absent or the pattern is malformed.
     ///
-    /// Units are Java's, case-insensitively: `sec(s)`, `min(s)`, `hour(s)`,
-    /// `day(s)`. Java also spells `week(s)`, `month(s)` and `year(s)` cases,
-    /// but they are dead: `Duration.of` rejects those estimated `ChronoUnit`s,
-    /// the throw is swallowed by `getDuration`'s `catch`, and the *default* is
-    /// what the caller gets — so accepting them here would be more permissive
-    /// than the reference, not less.
+    /// Units are [`crate::util::parse_duration_ms`]'s: `sec(s)` up to
+    /// `year(s)`. (An older Java built `week(s)`/`month(s)`/`year(s)` with
+    /// `Duration.of`, which rejects them; the reference revision uses
+    /// `Duration.ofDays`, so they are live.)
     pub fn get_duration_secs(&self, key: &str, default_secs: i64) -> i64 {
         let Some(raw) = self.value(key) else {
             self.warn_missing(key, default_secs);
             return default_secs;
         };
-        let split = raw.find(|c: char| !c.is_ascii_digit()).unwrap_or(raw.len());
-        let unit_secs = match raw[split..].trim().to_ascii_lowercase().as_str() {
-            "sec" | "secs" => 1,
-            "min" | "mins" => 60,
-            "hour" | "hours" => 3_600,
-            "day" | "days" => 86_400,
-            _ => 0,
-        };
-        match (raw[..split].parse::<i64>(), unit_secs) {
-            (Ok(n), u) if u != 0 => n * u,
-            _ => {
+        match crate::util::parse_duration_ms(raw.trim()) {
+            Some(ms) => ms / 1000,
+            None => {
                 warn!(
                     "[{}] Invalid value specified for key: {key} specified value: {raw} \
                      should be time pattern using default value: {default_secs}s",

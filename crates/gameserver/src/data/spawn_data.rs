@@ -336,19 +336,9 @@ fn relative_spawn_path(dir: &std::path::Path, path: &std::path::Path) -> String 
         .join("/")
 }
 
-/// `TimeUtil.parseDuration` narrowed to the units the spawn files use
-/// (`sec`/`min`/`hour`, singular or plural; `day` kept for completeness).
+/// `StatSet.getDuration` → `TimeUtil.parseDuration`, in seconds.
 pub fn parse_duration_secs(s: &str) -> Option<i32> {
-    let split = s.find(|c: char| !c.is_ascii_digit())?;
-    let value: i32 = s[..split].parse().ok()?;
-    let mult = match s[split..].to_ascii_lowercase().as_str() {
-        "sec" | "secs" => 1,
-        "min" | "mins" => 60,
-        "hour" | "hours" => 3600,
-        "day" | "days" => 86400,
-        _ => return None,
-    };
-    Some(value * mult)
+    i32::try_from(commons::util::parse_duration_ms(s)? / 1000).ok()
 }
 
 fn parse_file(path: &std::path::Path, rel_path: &str, out: &mut Vec<SpawnTemplate>) {

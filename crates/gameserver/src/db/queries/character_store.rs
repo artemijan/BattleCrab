@@ -797,17 +797,16 @@ pub(crate) async fn count_characters(db: &DatabaseConnection, account: &str) -> 
         .all(db)
         .await
         .unwrap_or_default();
-    let now = now_millis();
+    // `getCharsOnServer`: every row counts, and every non-zero `deletetime`
+    // is listed, expired or not. Purging expired characters is the character
+    // list's job (`CharSelectionInfo.restoreChar`), not a side effect of the
+    // login server asking how many there are.
     let mut count: u8 = 0;
     let mut del_times = Vec::new();
     for row in &rows {
-        if row.deletetime > 0 && now > row.deletetime {
-            delete_char(db, row.char_id).await; // restoreChar: purge expired
-            continue;
-        }
-        count += 1;
+        count = count.saturating_add(1);
         if row.deletetime != 0 {
-            del_times.push(row.deletetime); // still counting down toward deletion
+            del_times.push(row.deletetime);
         }
     }
     (count, del_times)
