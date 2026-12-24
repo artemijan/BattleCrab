@@ -150,14 +150,15 @@ fn the_respawn_spread_is_drawn_in_milliseconds() {
 fn the_respawn_timer_brings_the_boss_back() {
     let (mut world, _db, _l) = boss_world();
     world.grand_bosses.get_mut(&QUEEN).unwrap().status = DEAD;
+    world.grand_bosses.get_mut(&QUEEN).unwrap().respawn_time = 12_345;
 
     crate::game_loop::grand_boss::handle_grand_boss_respawn(&mut world, QUEEN);
 
     assert_eq!(world.grand_bosses.get(&QUEEN).unwrap().status, ALIVE);
     assert_eq!(
         world.grand_bosses.get(&QUEEN).unwrap().respawn_time,
-        0,
-        "the window is cleared"
+        12_345,
+        "Java's setStatus(ALIVE) keeps the old window in the row"
     );
     assert!(
         boss_alive_in_world(&mut world),

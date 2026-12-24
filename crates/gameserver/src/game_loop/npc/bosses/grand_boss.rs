@@ -214,6 +214,14 @@ pub(crate) fn on_grand_boss_killed(world: &mut World, boss_id: i32) {
 
 /// The `*_unlock` timer firing — the boss comes back.
 pub(crate) fn handle_grand_boss_respawn(world: &mut World, boss_id: i32) {
+    respawn(world, boss_id, false);
+}
+
+/// A dead boss comes back: by his `*_unlock` timer, or at boot (`at_boot`)
+/// when his window ran out while the server was down — Java's constructor
+/// branch, which in some scripts does less than the timer (Kelbim's
+/// earthquake comes only with the timer).
+fn respawn(world: &mut World, boss_id: i32, at_boot: bool) {
     // Already alive (an admin spawned it, or a duplicate timer): do nothing
     // rather than stacking a second boss.
     if status(world, boss_id) == Some(ALIVE) {
@@ -223,12 +231,13 @@ pub(crate) fn handle_grand_boss_respawn(world: &mut World, boss_id: i32) {
     // timer behind to bring a second boss — or, once this one has died
     // again, to bring him back before his new window.
     cancel_respawn_timer(world, boss_id);
+    // Java's unlock is `setStatus(ALIVE)` alone, which writes the row with
+    // the old `respawn_time` still in it; nothing reads it while he lives.
     if let Some(b) = world.grand_bosses.get_mut(&boss_id) {
         b.status = ALIVE;
-        b.respawn_time = 0;
     }
     persist(world, boss_id);
-    spawn_from_record(world, boss_id, true);
+    spawn_from_record(world, boss_id, true, !at_boot);
 }
 
 /// Drop a boss's armed `*_UNLOCK` timer. O(queue), and only on a respawn.
@@ -270,10 +279,10 @@ pub(crate) fn resolve_at_boot(world: &mut World) {
                         ScheduledTask::GrandBossRespawn { boss_id },
                     );
                 } else {
-                    handle_grand_boss_respawn(world, boss_id);
+                    respawn(world, boss_id, true);
                 }
             }
-            Some(_) => spawn_from_record(world, boss_id, false),
+            Some(_) => spawn_from_record(world, boss_id, false, false),
             None => {}
         }
     }
@@ -369,8 +378,9 @@ pub(crate) fn handle_store_tick(world: &mut World) {
 }
 
 /// Place the boss at its stored location with its stored vitals. `fresh` is
-/// a respawn after death (the `*_unlock` timer), else a boot restore.
-fn spawn_from_record(world: &mut World, boss_id: i32, fresh: bool) {
+/// a respawn after death, else a boot restore of a living boss; `by_timer`
+/// is a respawn by the `*_unlock` timer rather than at boot.
+fn spawn_from_record(world: &mut World, boss_id: i32, fresh: bool, by_timer: bool) {
     let Some(b) = world.grand_bosses.get(&boss_id).cloned() else {
         return;
     };
@@ -404,7 +414,10 @@ fn spawn_from_record(world: &mut World, boss_id: i32, fresh: bool) {
         }
         return;
     }
-    // Nor does Lindvior.
+    // Nor does Lindvior. Java spawns a live Lindvior (and below, Helios) at
+    // (-126920, -234182, -15563) only so that `GrandBossManager.addBoss` has
+    // an NPC to hold; the port's table needs none, so no stray, killable
+    // raid boss stands there (J, fixed).
     if boss_id == crate::scripts::lindvior::LINDVIOR {
         world.lindvior = None;
         if b.status != ALIVE {
@@ -420,9 +433,10 @@ fn spawn_from_record(world: &mut World, boss_id: i32, fresh: bool) {
         }
         return;
     }
-    // Nor does Kelbim; the doors to him open.
+    // Nor does Kelbim; the doors to him open, and by his timer the earth
+    // quakes.
     if boss_id == crate::scripts::kelbim::KELBIM {
-        crate::scripts::kelbim::reset(world);
+        crate::scripts::kelbim::reset(world, by_timer);
         return;
     }
     // Nor do Anakim and Lilith.

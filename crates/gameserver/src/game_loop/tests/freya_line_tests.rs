@@ -115,7 +115,7 @@ fn q10283_request_of_ice_merchant() {
 }
 
 /// Starts 10284 and tells Jinia's three stories in hideout 1.
-fn to_the_mine(world: &mut World) {
+pub(super) fn to_the_mine(world: &mut World) {
     complete(world, Q10283);
     let rafforty = beside(world, RAFFORTY);
     talk(world, rafforty, Q10284);
@@ -145,7 +145,7 @@ fn to_the_mine(world: &mut World) {
 }
 
 /// Krun's way into the mine, and the antidote for Kegor.
-fn feed_kegor(world: &mut World) -> i32 {
+pub(super) fn feed_kegor(world: &mut World) -> i32 {
     let krun = beside(world, 32653);
     talk(world, krun, "MithrilMine");
     assert_eq!(quest_cond(world, PLAYER, Q10284), Some(4));

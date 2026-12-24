@@ -418,6 +418,23 @@ pub(crate) fn ship_of(world: &World, player: i32) -> Option<i32> {
         .filter(|&s| is_air_ship(world, s))
 }
 
+/// The airship `player` rides, when `oid` is its helm (`Action`'s
+/// `getAirShip().getHelmObjectId() == _objectId`).
+pub(crate) fn helm_ship(world: &World, player: i32, oid: i32) -> Option<i32> {
+    let ship = ship_of(world, player)?;
+    world
+        .objects
+        .get_component::<AirShip>(&ship)
+        .is_some_and(|a| a.helm_id != 0 && a.helm_id == oid)
+        .then_some(ship)
+}
+
+/// `ControllableAirShip._captain`: who steers the ship, if anyone.
+pub(crate) fn captain_of(world: &World, ship: i32) -> Option<i32> {
+    let captain = world.objects.get_component::<AirShip>(&ship)?.captain;
+    (captain != 0).then_some(captain)
+}
+
 /// `ExAirShipInfo`: a clan airship adds its captain, helm and fuel.
 pub(crate) fn info(world: &World, ship: i32) -> Vec<u8> {
     let (x, y, z, heading) = world

@@ -235,13 +235,20 @@ impl QuestScript for BossMission {
             if !ctx.is_cond(1) || !ctx.in_range_of_npc(player, range, true) {
                 continue;
             }
+            if self.log == 0 {
+                // 574/576: the one kill finishes the step.
+                ctx.set_cond(2, true);
+                continue;
+            }
             let kills = ctx.get_int(KILL_COUNT) + 1;
+            ctx.set_var(KILL_COUNT, kills.to_string());
             if kills >= self.needed {
                 ctx.set_cond(2, true);
                 continue;
             }
-            ctx.set_var(KILL_COUNT, kills.to_string());
             ctx.play_sound(quest_sounds::ITEMGET);
+            // 571–573 `sendNpcLogList(killer)` below the count.
+            ctx.send_npc_log_list();
         }
     }
 

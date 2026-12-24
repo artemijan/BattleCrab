@@ -65,19 +65,6 @@ need an audit first. V items come first in each group.
 
 ## Bosses/instances
 
-- [ ] **M** Grand bosses: Lindvior/Helios placeholder spawn, `respawn_time` kept on respawn, Kelbim's boot quake and door open — round24-backlog-bosses §3
-- [ ] **M** Airship: the duplicate stop packet, the helm's `onActionRequest`, captain info order (no client effect) — round24-backlog-bosses §8
-- [ ] **M** Mercenary ticket: `ValidateLocation(item)` on a re-click of the same ticket — round24-backlog-bosses §10
-- [ ] **M** The `spawnAnimation` npc attribute is not parsed (Baylor, Chamber of Prophecies) — round24-backlog-bosses §4
-- [ ] **M** `nerva_prison.rs` door search ignores the instance (Java's `getVisibleObjectsInRange` finds only the same instance's doors) — round24-backlog-quests §Left
-- [ ] **M** `special_boss_missions.rs` 571–573 send no NPC log list after each kill below the count (Java `sendNpcLogList(killer)`) — round24-backlog-quests §Left
-- [ ] **M** `istina_cavern.rs` `bind_istina`: on equal damage Java keeps the first player found (the port's `max_by` the last); Java sums damage per player across aggro entries into `REWARD_DAMAGE` — round24-backlog-quests §Left
-- [ ] **M** `balok_warzone.rs` imprison: Java rolls for every player within 300, dead included, and can imprison several; the port skips the dead and stops at the first — round24-backlog-quests §Left
-- [ ] **M** `story_of_tauti.rs` hunt: Java also runs Deton to a random spot near each player and re-arms the timer per player while Balok is out of combat — round24-backlog-quests §Left
-- [ ] **M** `mithril_mine.rs` BUFF: Java re-arms the 30 s timer whatever the script value; the port only while FIGHTING — round24-backlog-quests §Left
-- [ ] **M** `seed_of_annihilation.rs` Maguen: `DIST_CHECK_TIMER` skips Java's `IS_NEAR_PLAYER == 0` guard — round24-backlog-quests §Left
-- [ ] **M** `ice_queens_castle_battle.rs` `cast_within_range` adds a 2D cast-range check before casting; Java casts and lets the NPC walk into range — round24-backlog-quests §Left
-- [ ] **M** Performance: NPC zone revalidation does a zone-grid lookup per moved NPC per tick with Apherus/SoA registered (no 100-unit throttle as players have); `cancel_where` (O(queue)) still runs on grand boss respawn, boot resolve and TvT stop — round24-backlog-bosses §Left
 
 ## Quests
 

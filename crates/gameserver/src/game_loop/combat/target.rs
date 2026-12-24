@@ -295,8 +295,13 @@ pub(crate) fn handle_action(world: &mut World, client_id: u32, body: &[u8]) {
         return;
     }
 
+    // `player.isInAirShip() && getAirShip().getHelmObjectId() == _objectId`:
+    // the helm, which is no object of its own, stands for the ship.
+    let helm_ship = crate::game_loop::space::airships::helm_ship(world, object_id, pkt.object_id);
+    let clicked = helm_ship.unwrap_or(pkt.object_id);
+
     // `if (obj == null)`: nothing in the world by that id.
-    if maybe_position(world, pkt.object_id).is_none() {
+    if maybe_position(world, clicked).is_none() {
         helpers::send_action_failed(world, client_id);
         return;
     }
@@ -309,9 +314,9 @@ pub(crate) fn handle_action(world: &mut World, client_id: u32, body: &[u8]) {
     // is handled in the NPC branch below, where a GM is refused too.
     if (world
         .objects
-        .get_component::<components::player::AdminFlags>(&pkt.object_id)
+        .get_component::<components::player::AdminFlags>(&clicked)
         .is_some_and(|f| f.untargetable)
-        || crate::game_loop::abnormal::is_untargetable(world, pkt.object_id)
+        || crate::game_loop::abnormal::is_untargetable(world, clicked)
         || crate::game_loop::abnormal::is_targeting_disabled(world, object_id))
         && !helpers::is_gm(world, object_id)
     {
@@ -322,14 +327,10 @@ pub(crate) fn handle_action(world: &mut World, client_id: u32, body: &[u8]) {
     // "Players can't interact with objects in the other instances", and
     // "Only GMs can directly interact with invisible characters"
     // (`isVisibleFor`: a hidden player is seen by GMs and its party).
-    if helpers::instance_of(world, pkt.object_id) != helpers::instance_of(world, object_id)
-        || (world.objects.has_component::<model::Player>(&pkt.object_id)
-            && crate::game_loop::space::visibility::char_info_sight(
-                world,
-                pkt.object_id,
-                object_id,
-            )
-            .is_none())
+    if helpers::instance_of(world, clicked) != helpers::instance_of(world, object_id)
+        || (world.objects.has_component::<model::Player>(&clicked)
+            && crate::game_loop::space::visibility::char_info_sight(world, clicked, object_id)
+                .is_none())
     {
         helpers::send_action_failed(world, client_id);
         return;
@@ -345,6 +346,13 @@ pub(crate) fn handle_action(world: &mut World, client_id: u32, body: &[u8]) {
     // `player.onActionRequest()`, after every gate above: a refused click
     // leaves the spawn protection up.
     crate::game_loop::combat::spawn_protection::on_action_request(world, client_id, object_id);
+
+    // The ship has no click handler (`WorldObject.onAction`): a bare
+    // ActionFailed once `onActionRequest` has run.
+    if helm_ship.is_some() {
+        helpers::send_action_failed(world, client_id);
+        return;
+    }
 
     // `switch (_actionId)`: 0 is a click, 1 a shift-click; anything else is
     // logged as a cheat and answered with a bare ActionFailed.
@@ -464,22 +472,45 @@ pub(crate) fn handle_action(world: &mut World, client_id: u32, body: &[u8]) {
                 &[],
             );
             // `player.setTarget(item)`: the port's target is creature-only,
-            // so the item stands in as no target. Java's `Player.setTarget`
-            // first drops a target more than 3000 away in Z (then the old
-            // selection goes with `TargetUnselected`); an item it keeps sends
-            // nothing at all — no `MyTargetSelected` for a non-creature — so
-            // the old creature target is released silently.
-            let item_z = world
+            // so the item stands in as no target, remembered as
+            // `TargetedItem`. Java's `Player.setTarget` first drops a target
+            // more than 3000 away in Z (then the old selection goes with
+            // `TargetUnselected`); the same item again is "no target change"
+            // and answers `ValidateLocation(item)`; a new item sends nothing
+            // at all — no `MyTargetSelected` for a non-creature — so the old
+            // creature target is released silently.
+            let item_pos = world
                 .objects
                 .get_component::<components::space::Position>(&pkt.object_id)
-                .map(|p| p.z);
+                .copied();
             let player_z = maybe_position(world, object_id).map(|p| p.z);
-            if let (Some(iz), Some(pz)) = (item_z, player_z)
-                && (iz - pz).abs() <= 3000
-            {
-                set_ref(world, object_id, None);
-            } else {
-                drop_target_notify(world, object_id);
+            let already = world
+                .objects
+                .get_component::<components::combat::TargetedItem>(&object_id)
+                .is_some_and(|t| t.0 == pkt.object_id);
+            match (item_pos, player_z) {
+                (Some(ip), Some(pz)) if (ip.z - pz).abs() <= 3000 => {
+                    if already {
+                        helpers::send_to_client(
+                            world,
+                            client_id,
+                            server_packets::validate_location(
+                                pkt.object_id,
+                                ip.x,
+                                ip.y,
+                                ip.z,
+                                ip.heading,
+                            ),
+                        );
+                    } else {
+                        set_ref(world, object_id, None);
+                        world.objects.add_components(
+                            &object_id,
+                            components::combat::TargetedItem(pkt.object_id),
+                        );
+                    }
+                }
+                _ => drop_target_notify(world, object_id),
             }
             // `player.getAI().setIntention(IDLE)`: the intention is dropped
             // and a walk stops (`clientStopMoving`).
@@ -1709,6 +1740,14 @@ pub(in crate::game_loop) fn set_ref(world: &mut World, object_id: i32, new_targe
         .get_component_mut::<components::combat::TargetRef>(&object_id)
     {
         t.0 = new_target;
+    }
+    if world
+        .objects
+        .has_component::<components::combat::TargetedItem>(&object_id)
+    {
+        world
+            .objects
+            .remove_component::<components::combat::TargetedItem>(&object_id);
     }
 }
 

@@ -380,13 +380,30 @@ fn charge_ballista(ctx: &mut QuestCtx, world: i32, extreme: bool) {
 fn bind_istina(ctx: &mut QuestCtx, world: i32) {
     let istina = ctx.npc;
     let range = ctx.world.cfg.character.alt_party_range;
-    let killer = haters(ctx)
+    // Java `setPlayerRewardInfo`: the aggro list holds one entry per player,
+    // so its per-player sum is the entry's own damage; a strict `>` keeps the
+    // first of equal dealers. The map has no order of its own, so the walk
+    // goes by object id to be the same every time. Java's `REWARD_DAMAGE`
+    // (their summed damage) is only the size of the final blow, which always
+    // exceeds her last 0.01%; the port kills her outright (F229), so it is
+    // not kept.
+    let mut dealers: Vec<(i32, f64)> = haters(ctx)
         .into_iter()
         .filter(|&(o, _, damage)| {
             damage > 1.0 && is_player(ctx, o) && ctx.check_if_in_range(o, range, true)
         })
-        .max_by(|a, b| a.2.total_cmp(&b.2));
-    ctx.set_instance_param(world, KILLER, killer.map_or(0, |k| i64::from(k.0)));
+        .map(|(o, _, damage)| (o, damage))
+        .collect();
+    dealers.sort_unstable_by_key(|&(o, _)| o);
+    let mut killer = 0;
+    let mut most = 0.0;
+    for (o, damage) in dealers {
+        if damage > most {
+            killer = o;
+            most = damage;
+        }
+    }
+    ctx.set_instance_param(world, KILLER, i64::from(killer));
     for timer in FIGHT_TIMERS {
         ctx.cancel_timer(timer, istina, 0);
     }

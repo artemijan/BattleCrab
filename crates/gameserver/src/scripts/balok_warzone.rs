@@ -145,16 +145,18 @@ fn walk(ctx: &mut QuestCtx, world: i32) {
     ctx.add_timer(WALK, 2000, warden, 0);
 }
 
-/// Three in a hundred for each of those beside him: the cells.
+/// Three in a hundred for each of those beside him: the cells. Java
+/// (`forEachVisibleObjectInRange(npc, Player.class, 300, …)`) rolls for every
+/// player within 300, the dead too, and casts at each one rolled; the cast
+/// decides who is taken (F238: only on a cast that starts).
 fn imprison(ctx: &mut QuestCtx, world: i32) {
     let balok = ctx.npc;
     for player in ctx.instance_players(world) {
-        if ctx.is_oid_dead(player) || !ctx.in_range_of_npc(player, 300, true) || ctx.roll(100) > 2 {
+        if !ctx.in_range_of_npc(player, 300, true) || ctx.roll(100) > 2 {
             continue;
         }
         if ctx.npc_do_cast(balok, player, IMPRISON) {
             ctx.add_timer(LOCK_UP, 4000, balok, player);
-            return;
         }
     }
 }

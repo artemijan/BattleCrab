@@ -19,18 +19,20 @@ use crate::world::World;
 
 use crate::game_loop::helpers::{send_sm_bare_to_player, send_to_player};
 
-/// `Creature.revalidateZone(force)` for an NPC (not a summon): past
-/// `MaxDriftRange` of movement out of combat (100 in it) or when forced, the
-/// zones are checked again. Of the zone types only `WaterZone` acts on an NPC:
+/// `Creature.revalidateZone(force)` for an NPC or a summon: past
+/// `MaxDriftRange` of movement for an NPC out of combat (100 in it, and 100
+/// always for a summon, which `isNpc()` is not) or when forced, the zones
+/// are checked again. Of the zone types only `WaterZone` acts on an NPC:
 /// entering or leaving water resends its `NpcInfo` (`ServerObjectInfo` for a
-/// speedless one) to every viewer. The first check after a spawn only records
-/// the state, which the spawn's own `NpcInfo` already carried. TeleportZone
-/// targets players only on this dist (`targetClass="Player"` on all 36).
+/// speedless one) to every viewer; a summon has no such resend. The first
+/// check after a spawn only records the state, which the spawn's own
+/// `NpcInfo` already carried. TeleportZone targets players only on this dist
+/// (`targetClass="Player"` on all 36). The script zones that hear NPCs are
+/// revalidated behind the same distance filter, as Java's one
+/// `ZoneRegion.revalidateZones` call is.
 pub(crate) fn revalidate_npc_zone(world: &mut World, npc_oid: i32, force: bool) {
     use crate::model::components::space::NpcZoneCheck;
-    if crate::game_loop::servitor::owner_of(world, npc_oid).is_some() {
-        return;
-    }
+    let summon = crate::game_loop::servitor::owner_of(world, npc_oid).is_some();
     let Some(pos) = maybe_position(world, npc_oid) else {
         return;
     };
@@ -48,7 +50,7 @@ pub(crate) fn revalidate_npc_zone(world: &mut World, npc_oid: i32, force: bool) 
             f64::from(pos.y - ly),
             f64::from(pos.z - lz),
         );
-        let limit = if crate::game_loop::combat::has_attack_stance(world, npc_oid) {
+        let limit = if summon || crate::game_loop::combat::has_attack_stance(world, npc_oid) {
             100.0
         } else {
             f64::from(world.cfg.npc.max_drift_range)
@@ -57,7 +59,7 @@ pub(crate) fn revalidate_npc_zone(world: &mut World, npc_oid: i32, force: bool) 
             return;
         }
     }
-    let in_water = crate::game_loop::space::visibility::in_water_zone(world, npc_oid);
+    let in_water = !summon && crate::game_loop::space::visibility::in_water_zone(world, npc_oid);
     let check = NpcZoneCheck {
         last_validate: here,
         in_water,
@@ -66,9 +68,10 @@ pub(crate) fn revalidate_npc_zone(world: &mut World, npc_oid: i32, force: bool) 
         Some(c) => *c = check,
         None => world.objects.add_components(&npc_oid, check),
     }
-    if prev.is_some_and(|p| p.in_water != in_water) {
+    if !summon && prev.is_some_and(|p| p.in_water != in_water) {
         crate::game_loop::npc::introduce_npc(world, npc_oid);
     }
+    revalidate_npc_script_zones(world, npc_oid);
 }
 
 /// Java `Creature.revalidateZone(force)` for a player. Recomputes the

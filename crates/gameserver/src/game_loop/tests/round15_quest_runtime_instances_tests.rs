@@ -237,6 +237,7 @@ fn template(id: i32) -> InstanceTemplate {
                 in_territory: false,
                 parameters: Default::default(),
                 minions: Vec::new(),
+                spawn_animation: false,
             }],
         }],
     }

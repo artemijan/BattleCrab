@@ -113,11 +113,18 @@ impl QuestScript for MithrilMine {
                     ctx.npc_add_damage_hate(npc, kegor, 0.0, 999_999.0);
                 }
             }
-            "BUFF" if ctx.npc_script_value() == FIGHTING => {
-                if ctx.in_range_of_npc(player, 1000, true) && !ctx.is_oid_dead(player) {
+            "BUFF" => {
+                if ctx.npc_script_value() == FIGHTING
+                    && ctx.in_range_of_npc(player, 1000, true)
+                    && !ctx.is_oid_dead(player)
+                {
                     ctx.npc_cast(kegor, player, BLESS_OF_SWORD.0, BLESS_OF_SWORD.1);
                 }
-                ctx.add_timer("BUFF", 30_000, kegor, player);
+                // Java re-arms whatever the script value, until Kegor leaves
+                // the world (`onDecay` stops his timers).
+                if ctx.npc_location(kegor).is_some() {
+                    ctx.add_timer("BUFF", 30_000, kegor, player);
+                }
             }
             "FINISH" if !ctx.is_oid_dead(kegor) => {
                 ctx.set_npc_script_value(SAVED);

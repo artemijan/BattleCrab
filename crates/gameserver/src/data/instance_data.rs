@@ -34,6 +34,10 @@ pub struct TemplateSpawn {
     pub parameters: HashMap<String, String>,
     /// The line's own `<minions>`.
     pub minions: Vec<SpawnMinion>,
+    /// `spawnAnimation`: each one appears as summoned
+    /// (`Spawn.doSpawn(true)` → `setShowSummonAnimation`).
+    #[serde(default)]
+    pub spawn_animation: bool,
 }
 
 /// A named spawn group (`<group>`); `spawn_by_default` groups populate on
@@ -642,6 +646,7 @@ fn handle_open(e: &BytesStart, p: &mut Parsed) {
                     in_territory: attr_i32(e, "x").is_none(),
                     parameters: HashMap::new(),
                     minions: Vec::new(),
+                    spawn_animation: attr_str(e, "spawnAnimation").as_deref() == Some("true"),
                 });
             }
         }

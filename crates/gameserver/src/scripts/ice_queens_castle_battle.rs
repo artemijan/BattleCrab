@@ -379,7 +379,10 @@ fn storm(ctx: &mut QuestCtx, world: i32) {
 }
 
 /// `npc` casts on `target`, which must be within the skill's range, both
-/// bodies included: `npc_cast` leaves that test to the caller.
+/// bodies included: `npc_cast` leaves that test to the caller. This is
+/// Java's own refusal in `SkillCaster.castSkill` (`getCastRange() > 0 &&
+/// !checkIfInRange(castRange, caster, target, false)` returns null): a
+/// `doCast` out of range does nothing, it does not walk the NPC closer.
 fn cast_within_range(ctx: &mut QuestCtx, npc: i32, target: i32, skill: i32) {
     use crate::game_loop::combat::combatant;
     let range = ctx
@@ -392,7 +395,7 @@ fn cast_within_range(ctx: &mut QuestCtx, npc: i32, target: i32, skill: i32) {
         return;
     };
     let reach = f64::from(range) + a.collision_radius + b.collision_radius;
-    if f64::from(a.x - b.x).hypot(f64::from(a.y - b.y)) <= reach {
+    if range <= 0 || f64::from(a.x - b.x).hypot(f64::from(a.y - b.y)) <= reach {
         ctx.npc_cast(npc, target, skill, 1);
     }
 }

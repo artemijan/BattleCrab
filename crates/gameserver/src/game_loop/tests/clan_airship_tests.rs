@@ -9,24 +9,24 @@ use crate::game_loop::space::clan_airships::{self, DOCKS, LICENSE, STARSTONE};
 use crate::model::boat::InVehicle;
 use crate::network::server_packets::sm_ids;
 
-const LEADER: i32 = 3001;
+pub(super) const LEADER: i32 = 3001;
 const CLAN: i32 = 700;
 /// Keucereus North: dock 2.
 const NORTH: usize = 2;
 const STONE_OID: i32 = 90_001;
 const LICENSE_OID: i32 = 90_002;
-const SHIP_INFO: i16 = 0x61;
+pub(super) const SHIP_INFO: i16 = 0x61;
 const STOP_MOVE: i16 = 0x67;
 const TELEPORT_LIST: i16 = 0x9B;
 
-struct Fixture {
-    world: World,
-    rx: UnboundedReceiver<bytes::Bytes>,
+pub(super) struct Fixture {
+    pub(super) world: World,
+    pub(super) rx: UnboundedReceiver<bytes::Bytes>,
     db: db::CmdRx,
     controller: i32,
 }
 
-fn fixture() -> Fixture {
+pub(super) fn fixture() -> Fixture {
     let (mut world, db, _) = combat_test_world();
     world.data.zone_data = crate::data::zone_data::ZoneData::load_from(crate::data::DIST_GAME);
     for id in [DOCKS[NORTH].npc_id, 32557, 32627] {
@@ -67,7 +67,7 @@ fn event(f: &mut Fixture, event: &str) -> Option<String> {
     clan_airships::on_controller_event(&mut f.world, NORTH, LEADER, npc, event)
 }
 
-fn ship_state(world: &World, ship: i32) -> AirShip {
+pub(super) fn ship_state(world: &World, ship: i32) -> AirShip {
     world
         .objects
         .get_component::<AirShip>(&ship)
@@ -101,7 +101,7 @@ fn licensed(f: &mut Fixture) {
 }
 
 /// Summon, and wait until the ship has docked.
-fn summoned_and_docked(f: &mut Fixture) -> i32 {
+pub(super) fn summoned_and_docked(f: &mut Fixture) -> i32 {
     licensed(f);
     give_item(&mut f.world, LEADER, STONE_OID, STARSTONE, 5);
     event(f, "summon");
@@ -129,7 +129,7 @@ fn steer(f: &mut Fixture, command: i32, p1: i32, p2: i32) {
 }
 
 /// Aboard, at the helm, holding it.
-fn captain(f: &mut Fixture, ship: i32) {
+pub(super) fn captain(f: &mut Fixture, ship: i32) {
     event(f, "board");
     walk_on_deck(f, ship, (0x16e, 0, 0x6b));
     clan_airships::airship_action(&mut f.world, LEADER, 1);
