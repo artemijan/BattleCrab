@@ -735,10 +735,20 @@ pub(crate) fn handle_enter_world(world: &mut World, client_id: u32) {
     // the restored `Clan` object) — fix it before the first UserInfo.
     if let Some(clan) = world.clans.get(&bundle.player.clan_id) {
         bundle.player.clan_leader = clan.leader_id == bundle.player.object_id;
-        bundle.player.pledge_class = clan.pledge_class_of(bundle.player.object_id);
+        bundle.player.pledge_class = crate::model::clan::pledge_class_floor(
+            clan.pledge_class_of(bundle.player.object_id),
+            bundle.player.is_noble,
+            bundle.player.is_hero,
+        );
     } else {
+        // Java `Player.restore`: a clanless noble holds pledge class 5, a
+        // clanless hero 8.
         bundle.player.clan_leader = false;
-        bundle.player.pledge_class = 0;
+        bundle.player.pledge_class = crate::model::clan::pledge_class_floor(
+            0,
+            bundle.player.is_noble,
+            bundle.player.is_hero,
+        );
     }
 
     // `Player.rewardSkills` on char-load: grant any reachable skills the book

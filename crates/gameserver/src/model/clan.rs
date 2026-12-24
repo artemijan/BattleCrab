@@ -250,47 +250,64 @@ impl Clan {
     /// `ClanMember.calculatePledgeClass`, a direct port of its per-level nested
     /// switch on `player.getPledgeType()` (own sub-unit membership) and
     /// `clan.getLeaderSubPledge` (which sub-unit, if any, they captain). Clan
-    /// levels run to 11 on this dist; a clan below level 4 yields 0 for
-    /// everyone, so the on-head rank crown (which the client draws from this
-    /// value, sent in UserInfo/CharInfo) only appears once the clan is
-    /// developed enough — matching retail.
+    /// levels run to 15 on this dist; levels 12-15 share level 11's row, and a
+    /// clan below level 4 takes Java's `default` arm, 1 for everyone. The
+    /// noble and hero floors are the player's, not the clan's: see
+    /// [`pledge_class_floor`] and `clans::pledge_class_in`.
     pub fn pledge_class_of(&self, char_id: i32) -> u8 {
         let is_leader = char_id == self.leader_id;
         let pledge_type = self.member(char_id).map(|m| m.pledge_type).unwrap_or(0);
         let level = self.level;
-        if level < 4 {
-            return 0;
+        match level {
+            4 => return if is_leader { 3 } else { 0 },
+            5 => return if is_leader { 4 } else { 2 },
+            6..=15 => {}
+            // Java's `default` arm: levels 0-3 (and anything off the table).
+            _ => return 1,
         }
-        if level == 4 {
-            return if is_leader { 3 } else { 0 };
-        }
-        if level == 5 {
-            return if is_leader { 4 } else { 2 };
-        }
-        // level 6..=11: verified against ClanMember.calculatePledgeClass's
-        // per-level switch — `default_member`/`royal_member` are uniform
-        // across this range; only the plain leader value (6→5, not 6) and the
-        // sub-unit-captain bonus (+1 at level 6 where knights don't exist yet,
-        // +2 from level 7 on) are level-6-irregular.
-        let leader_val: i32 = if level == 6 { 5 } else { level };
-        let default_member: i32 = level - 3; // 6→3, 7→4, …, 11→8
-        let royal_member: i32 = level - 4; // 6→2, …, 11→7
-        let knight_member: i32 = level - 5; // only reachable level 7..=11: 7→2 … 11→6
+        // Levels 12-15 share level 11's row.
+        let row = level.min(11);
+        // Level 6 has no knight units: a knight-type member falls through
+        // Java's switch with 0, and a knight captain takes the plain
+        // member's value.
+        let knights = row >= 7;
+        let leader_val: i32 = if row == 6 { 5 } else { row };
+        let default_member: i32 = row - 3; // 6→3, 7→4, …, 11→8
+        let royal_member: i32 = row - 4; // 6→2, …, 11→7
+        let knight_member: i32 = if knights { row - 5 } else { 0 }; // 7→2 … 11→6
         let class: i32 = match pledge_type {
             SUBUNIT_ACADEMY => 1,
             SUBUNIT_ROYAL1 | SUBUNIT_ROYAL2 => royal_member,
             SUBUNIT_KNIGHT1 | SUBUNIT_KNIGHT2 | SUBUNIT_KNIGHT3 | SUBUNIT_KNIGHT4 => knight_member,
-            _ if is_leader => leader_val,
-            _ => match self.leader_sub_pledge_of(char_id) {
-                SUBUNIT_ROYAL1 | SUBUNIT_ROYAL2 => default_member + if level == 6 { 1 } else { 2 },
-                SUBUNIT_KNIGHT1 | SUBUNIT_KNIGHT2 | SUBUNIT_KNIGHT3 | SUBUNIT_KNIGHT4 => {
+            0 if is_leader => leader_val,
+            0 => match self.leader_sub_pledge_of(char_id) {
+                SUBUNIT_ROYAL1 | SUBUNIT_ROYAL2 => default_member + if knights { 2 } else { 1 },
+                SUBUNIT_KNIGHT1 | SUBUNIT_KNIGHT2 | SUBUNIT_KNIGHT3 | SUBUNIT_KNIGHT4
+                    if knights =>
+                {
                     default_member + 1
                 }
                 _ => default_member,
             },
+            // A pledge type off Java's switch keeps its initial 0.
+            _ => 0,
         };
         class as u8
     }
+}
+
+/// The tail of Java `ClanMember.calculatePledgeClass`: a noble holds at
+/// least pledge class 5 and a hero at least 8, whatever the clan gives.
+/// Java's `Player.restore` applies the same two floors to a clanless player.
+pub fn pledge_class_floor(class: u8, noble: bool, hero: bool) -> u8 {
+    let mut class = class;
+    if noble && class < 5 {
+        class = 5;
+    }
+    if hero && class < 8 {
+        class = 8;
+    }
+    class
 }
 
 /// Java `setReputationScore` clamp bound (±100M).
@@ -299,8 +316,8 @@ pub const MAX_REPUTATION: i32 = 100_000_000;
 impl Clan {
     /// Java `Clan.addReputationScore` → `setReputationScore`: add `value`
     /// (signed) and clamp to ±[`MAX_REPUTATION`]; returns the new score. The
-    /// zero-crossing clan-skill (de)activation and the `PledgeShowInfoUpdate`
-    /// broadcast are the caller's job (clan skills are a later milestone).
+    /// zero-crossing messages and the `PledgeShowInfoUpdate` broadcast are
+    /// `clans::add_clan_reputation`'s.
     pub fn add_reputation_score(&mut self, value: i32) -> i32 {
         self.reputation_score = self
             .reputation_score

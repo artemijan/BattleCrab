@@ -351,9 +351,9 @@ pub(crate) fn add_clan_member(world: &mut World, clan_id: i32, player_oid: i32, 
         return;
     };
     clan.members.push(member.clone());
-    let pledge_class = clan.pledge_class_of(player_oid);
     // Java `player.setClanPrivileges(clan.getRankPrivs(player.getPowerGrade()))`.
     let privs = clan.rank_privs_of(grade);
+    let pledge_class = super::pledge_class_in(world, clan_id, player_oid);
     sync_clan_insignia(world, clan_id, player_oid);
     if let Some(p) = world.objects.get_component_mut::<Player>(&player_oid) {
         p.clan_id = clan_id;
@@ -524,26 +524,6 @@ pub(crate) fn remove_clan_member(
         0
     };
 
-    // Java `removeClanMember`: a departing sub-unit captain leaves the slot
-    // vacant ("position becomes vacant and leader should appoint new via NPC").
-    let vacated_sub_pledge = clan.leader_sub_pledge_of(member_oid);
-    if vacated_sub_pledge != 0 {
-        if let Some(sp) = clan.sub_pledges.get_mut(&vacated_sub_pledge) {
-            sp.leader_id = 0;
-        }
-        let (name, leader_id) = clan
-            .sub_pledges
-            .get(&vacated_sub_pledge)
-            .map(|sp| (sp.name.clone(), sp.leader_id))
-            .unwrap_or_default();
-        let _ = world.db.send(DbCommand::UpdateSubPledge {
-            clan_id,
-            pledge_type: vacated_sub_pledge,
-            name,
-            leader_id,
-        });
-    }
-
     // `removeClanMember`'s contribution lines and `removeMemberInDatabase`'s
     // two unfiltered deletes.
     super::contribution::on_member_removed(world, member_oid);
@@ -560,7 +540,8 @@ pub(crate) fn remove_clan_member(
             p.clan_id = 0;
             p.clan_privs = 0;
             p.clan_leader = false;
-            p.pledge_class = 0;
+            // A noble or hero keeps their own floor.
+            p.pledge_class = crate::model::clan::pledge_class_floor(0, p.is_noble, p.is_hero);
             p.ally_id = 0;
             p.clan_join_expiry_time = clan_join_expiry;
             if was_leader {

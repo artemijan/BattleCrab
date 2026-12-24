@@ -371,7 +371,6 @@ need an audit first. V items come first in each group.
 - [ ] **M** PlayerAutoSave: Java saves the first due entry in hash order, the port the lowest object id — round12-item-conditions-timers §3.7
 - [ ] **M** Teleport half-price window reads UTC; Java reads server local time — round13-skill-trees-item-data §5.6
 - [ ] **M** OffsetOnTeleportEnabled=False: `CharacterConfig::teleport_offset` returns 0 and cancels explicit randomOffset callers; Java still scatters by MaxOffsetOnTeleport when randomOffset > 0 — round13-utility-effects §5.2
-- [ ] **J** Clan war: Java's mutual-war flags are swapped; not in the port, needs a decision — 2026-12-22 §E (Not in the port)
 - [ ] **J** calculateKarmaGain overwrites the summon karma value in Java; not in the port, needs a decision (round 8 may have settled it) — 2026-12-22 §E (Not in the port)
 - [ ] **J** `_bbstopics` goes to HomeBoard and does nothing (Java's HashMap prefix order sends it there before MemoBoard); the port copies this, it should reach MemoBoard — round12-bypass-board-commands §3.3
 - [ ] **M** Flood: log prefix text; the hoisted gates charge before each handler's own early returns — round14-automation-handlers-flood §Left

@@ -352,6 +352,10 @@ pub(crate) fn finalize_auction(world: &mut World, hall_id: i32) {
 const DAY_MS: i64 = 86_400_000;
 /// One rental period (Java `Duration.ofDays(7)`).
 const LEASE_PERIOD_MS: i64 = 7 * DAY_MS;
+/// Slack for a lease check that the tick clock fires a hair before its due
+/// date (see `handle_lease_check`).
+const STALE_CHECK_TOLERANCE_MS: i64 = 1_000;
+
 /// A week overdue (Java `getCostFailDay() > 8`) and the hall is revoked.
 const FAIL_LIMIT_DAYS: i64 = 8;
 
@@ -482,6 +486,16 @@ pub(crate) fn handle_lease_check(world: &mut World, hall_id: i32) {
     else {
         return; // no owner — nothing to charge
     };
+    // Java cancels `_checkPaymentTask` when the hall changes hands and keeps
+    // one task per owner; the port's queued checks cannot be withdrawn. Every
+    // live check falls on or after `paidUntil` (the due date, a daily retry
+    // past it, or `now` for an owner already in arrears), so one that fires
+    // before it belongs to an earlier owner or an earlier arming: without
+    // this a hall revoked and resold within the week, or re-armed by a GM,
+    // charged its new owner early and then again on the due date.
+    if now + STALE_CHECK_TOLERANCE_MS < paid_until {
+        return;
+    }
 
     let can_pay = world
         .clans

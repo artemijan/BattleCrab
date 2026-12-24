@@ -314,7 +314,13 @@ pub(crate) fn create_clan(world: &mut World, leader_oid: i32, name: &str) -> Opt
         p.clan_privs = ALL_CLAN_PRIVILEGES;
         p.clan_leader = true;
         p.power_grade = 1;
-        p.pledge_class = clan.pledge_class_of(leader_oid); // 0 at level 0
+        // `calculatePledgeClass`: Java's `default` arm gives a level-0 clan's
+        // leader 1; a noble or hero keeps their floor.
+        p.pledge_class = crate::model::clan::pledge_class_floor(
+            clan.pledge_class_of(leader_oid),
+            p.is_noble,
+            p.is_hero,
+        );
     }
 
     send_to_client(
@@ -396,10 +402,32 @@ pub(crate) fn set_clan_level(world: &mut World, clan_id: i32, level: i32) {
 
 /// `Clan.addReputationScore` (admin `//pledge rep`): add signed points, clamp,
 /// persist, and refresh every online member's pledge window. Returns the new
-/// score. Clan-skill (de)activation on the zero crossing is deferred (clan
-/// skills unported).
+/// score.
+///
+/// `setReputationScore`'s zero crossing: dropping below 0 tells the online
+/// members their clan skills are de-activated, climbing back to 0 or more that
+/// they are active again (SM 1789 / 1862). Java's `skillsStatus` then locks
+/// the clan skills with `disableSkill`, which only refuses a *cast*; every
+/// clan skill on this datapack (the masteries 19538–19542, the residence
+/// skills) is passive, so nothing else changes. The `SkillList` shows them
+/// greyed out from its live `reputation < 0` test.
 pub(crate) fn add_clan_reputation(world: &mut World, clan_id: i32, points: i32) -> Option<i32> {
+    let old_score = world.clans.get(&clan_id)?.reputation_score;
     let new_score = world.clans.get_mut(&clan_id)?.add_reputation_score(points);
+    let crossing = if old_score >= 0 && new_score < 0 {
+        Some(sm_ids::SINCE_THE_CLAN_REPUTATION_HAS_DROPPED_BELOW_0_YOUR_CLAN_SKILL_S_WILL_BE_DE_ACTIVATED)
+    } else if old_score < 0 && new_score >= 0 {
+        Some(sm_ids::CLAN_SKILLS_WILL_NOW_BE_ACTIVATED_SINCE_THE_CLAN_REPUTATION_IS_1_OR_HIGHER)
+    } else {
+        None
+    };
+    if let Some(id) = crossing {
+        broadcast_to_clan(
+            world,
+            clan_id,
+            &crate::network::enter_world::system_message(id),
+        );
+    }
     let _ = world.db.send(DbCommand::UpdateClanReputation {
         clan_id,
         reputation: new_score,
@@ -456,7 +484,8 @@ pub(crate) fn destroy_clan(world: &mut World, clan_id: i32) {
                 p.clan_id = 0;
                 p.clan_privs = 0;
                 p.clan_leader = false;
-                p.pledge_class = 0;
+                // A noble or hero keeps their own floor.
+                p.pledge_class = crate::model::clan::pledge_class_floor(0, p.is_noble, p.is_hero);
                 p.ally_id = 0;
                 if *oid == leader_id {
                     p.clan_create_expiry_time = leader_expiry;
@@ -578,7 +607,12 @@ pub(crate) fn on_enter_world(world: &mut World, client_id: u32, object_id: i32) 
     let (is_leader, pledge_class) = world
         .clans
         .get(&clan_id)
-        .map(|c| (c.leader_id == object_id, c.pledge_class_of(object_id)))
+        .map(|c| {
+            (
+                c.leader_id == object_id,
+                pledge_class_in(world, clan_id, object_id),
+            )
+        })
         .unwrap_or((false, 0));
     // Java `Player.restore`: the leader gets all privileges + grade 1; anyone
     // else gets their rank's mask (grade defaulting to 5) — the stored
@@ -966,6 +1000,22 @@ pub(crate) fn pledge_standing(world: &World, clan_id: i32) -> server_packets::Pl
         rank: clan_rank(world, clan_id),
         at_war: wars::clan_is_at_war(world, clan_id),
     }
+}
+
+/// Java `ClanMember.calculatePledgeClass(player)`: the clan's per-level
+/// table (`Clan::pledge_class_of`) for a member of `clan_id` (0 for none),
+/// then the noble and hero floors.
+pub(crate) fn pledge_class_in(world: &World, clan_id: i32, object_id: i32) -> u8 {
+    let base = world
+        .clans
+        .get(&clan_id)
+        .filter(|c| c.member(object_id).is_some())
+        .map_or(0, |c| c.pledge_class_of(object_id));
+    let (noble, hero) = world
+        .objects
+        .get_component::<Player>(&object_id)
+        .map_or((false, false), |p| (p.is_noble, p.is_hero));
+    crate::model::clan::pledge_class_floor(base, noble, hero)
 }
 
 /// Java `ClanTable.getClanRank`: 0 below clan level 3; otherwise 1 plus every
