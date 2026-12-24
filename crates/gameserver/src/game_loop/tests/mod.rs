@@ -199,6 +199,7 @@ mod item_moving_tests;
 mod items_tests;
 mod kartia_tests;
 mod kelbim_tests;
+mod ketra_escape_scroll_tests;
 mod kimerian_apherus_tests;
 mod krasis_tests;
 mod last_areas_tests;

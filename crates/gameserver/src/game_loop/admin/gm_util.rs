@@ -794,6 +794,10 @@ pub(super) fn admin_reload(world: &mut World, client_id: u32, object_id: i32, ar
         "item" => {
             world.data.item_data =
                 data::ItemData::load_from_with(&root, world.cfg.general.custom_items_load);
+            world
+                .data
+                .item_data
+                .give_handlerless_escape_scrolls_item_skills(&world.data.skill_data);
             "Items."
         }
         "cw" => {

@@ -369,6 +369,37 @@ impl ItemData {
         }
     }
 
+    /// J, fixed: five of the Scroll of Escape pack's scrolls (37035 Ketra Orc
+    /// Outpost, 37036 Den of Evil, 37037 Sel Mahum Training Grounds, 37039
+    /// Field of Silence, 37040 Field of Whispers) list their `Teleport` skill
+    /// but no `handler` and no `default_action`. Java's `UseItem` finds no
+    /// handler for them and does nothing at all, not even a message. An etc
+    /// item with no handler whose every skill teleports is given what all the
+    /// other destination scrolls carry: `ItemSkills` and `SKILL_REDUCE`, so
+    /// the handler spends one scroll and the cast does not take a second as a
+    /// reagent (`defaultAction == NONE`). Needs the skills, so it runs once
+    /// both catalogues are loaded.
+    pub(crate) fn give_handlerless_escape_scrolls_item_skills(
+        &mut self,
+        skills: &crate::data::SkillData,
+    ) {
+        use kinds::{ActionType, ItemHandler, ItemKind};
+        for t in self.by_id.values_mut() {
+            let escape_scroll = t.kind == ItemKind::Etc
+                && t.handler == ItemHandler::None
+                && !t.item_skills.is_empty()
+                && t.item_skills.iter().all(|&(id, level)| {
+                    skills
+                        .get(id, level)
+                        .is_some_and(|s| s.has_teleport_effect())
+                });
+            if escape_scroll {
+                t.handler = ItemHandler::ItemSkills;
+                t.default_action = ActionType::SkillReduce;
+            }
+        }
+    }
+
     pub fn insert_for_test(&mut self, t: ItemTemplate) {
         self.by_id.insert(t.item_id, t);
     }
