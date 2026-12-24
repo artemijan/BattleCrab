@@ -769,10 +769,29 @@ pub(crate) fn stop_follow(world: &mut World, object_id: i32) {
         .remove_component::<components::space::FollowRevalidate>(&object_id);
 }
 
+/// `Creature.moveToLocation` / `moveToNextRoutePoint`: `if ((ticksToMove *
+/// MILLIS_IN_TICK) > 3000) schedule(new NotifyAITask(this,
+/// ARRIVED_REVALIDATE), 2000)` — for every leg, a player's or an NPC's.
+/// `ticks` is the leg's `ticksToMove`.
+pub(crate) fn arm_arrived_revalidate(world: &mut World, object_id: i32, ticks: u64) {
+    if ticks > REVALIDATE_MIN_LEG_TICKS {
+        world.scheduler.schedule(
+            world.tick + REVALIDATE_DELAY_TICKS,
+            ScheduledTask::ArrivedRevalidate { object_id },
+        );
+    }
+}
+
 /// `notifyActionArrivedRevalidate`: `if (isMoving()) notifyActionThink()`.
-/// Marks the follow so this tick's think reads the gate although the walk is
-/// still running.
+/// A player's think only reads a running follow's engage gate here (it
+/// thinks every tick otherwise), so this marks the follow for this tick's
+/// think. An NPC thinks now (`CreatureAI.onActionArrivedRevalidate` →
+/// `onActionThink`).
 pub(crate) fn arrived_revalidate(world: &mut World, object_id: i32) {
+    if crate::game_loop::combat::is_npc_oid(object_id) {
+        crate::game_loop::npc::ai::on_npc_arrived_revalidate(world, object_id);
+        return;
+    }
     if world
         .objects
         .has_component::<components::space::Following>(&object_id)
@@ -1015,6 +1034,9 @@ fn maybe_move_to_pawn_oid(
 /// The NPC chase (`AttackableAI.thinkAttack`) reaches `moveToLocation` through
 /// its own call and deliberately *does* pass a radii-inclusive range, so the
 /// radii question lives at the call sites, not here.
+///
+/// The leg goes through the player half of `moveToLocation`'s geodata block
+/// ([`chase_geodata`]): the attack chase is clamped, the others search.
 fn chase_pawn(
     world: &mut World,
     object_id: i32,
@@ -1052,6 +1074,28 @@ fn chase_pawn(
         }
     }
 
+    // "Set AI movement data", ahead of the move: `_clientMovingToPawnOffset
+    // = offset; _target = pawn; _moveToPawnTimeout = gameTicks + 1000 /
+    // MILLIS_IN_TICK` — Java's game tick is 100 ms, the same as ours.
+    let state = components::space::MoveToPawnState {
+        target_object_id,
+        offset,
+        timeout_tick: world.tick + MOVE_TO_PAWN_TIMEOUT_TICKS,
+    };
+    // One path search at a time toward the same pawn: the think runs every
+    // tick, and Java's search is synchronous (it never has one in flight).
+    if world
+        .objects
+        .has_component::<components::space::PathWait>(&object_id)
+        && world
+            .objects
+            .get_component::<components::space::MoveToPawnState>(&object_id)
+            .is_some_and(|s| s.target_object_id == target_object_id && s.offset == offset)
+    {
+        return;
+    }
+    world.objects.add_components(&object_id, state);
+
     let Some(attacker) = combatant(world, object_id) else {
         return;
     };
@@ -1060,48 +1104,250 @@ fn chase_pawn(
     else {
         return;
     };
-
-    let (speed, start) = {
-        let Some(speeds) = world
-            .objects
-            .get_component::<components::stats::Speeds>(&object_id)
-        else {
-            return;
-        };
-        let pos = maybe_position(world, object_id).unwrap_or(components::space::Position {
-            x: 0,
-            y: 0,
-            z: 0,
-            heading: 0,
-        });
-        (speeds.move_speed(), (pos.x, pos.y, pos.z))
-    };
-    if speed <= 0.0 {
+    let Some(start) = maybe_position(world, object_id).map(|p| (p.x, p.y, p.z)) else {
         return;
-    }
-    let distance =
-        (((dest_x - start.0) as f64).powi(2) + ((dest_y - start.1) as f64).powi(2)).sqrt();
-    // `ticksToMove = (int) (TICKS_PER_SECOND * distance / speed)`.
-    let total_ticks = (10.0 * distance / speed) as u64;
-    let start_tick = world.tick;
-    if total_ticks > REVALIDATE_MIN_LEG_TICKS {
-        world.scheduler.schedule(
-            start_tick + REVALIDATE_DELAY_TICKS,
-            ScheduledTask::ArrivedRevalidate { object_id },
-        );
-    }
-    if let Some(pos) = world
-        .objects
-        .get_component_mut::<components::space::Position>(&object_id)
-    {
-        pos.heading = heading;
-    }
+    };
     // A chase is never a keyboard walk (F269).
     if let Some(p) = world
         .objects
         .get_component_mut::<crate::model::Player>(&object_id)
     {
         p.cursor_key_movement = false;
+    }
+    let Some(dest) = chase_geodata(world, object_id, start, (dest_x, dest_y, dest_z)) else {
+        return;
+    };
+    begin_chase_move(
+        world,
+        object_id,
+        start,
+        dest,
+        heading,
+        target_object_id,
+        target,
+        offset,
+    );
+}
+
+/// The player half of `Creature.moveToLocation`'s geodata block for a
+/// `moveToPawn` leg. `Some(destination)` to walk now, `None` when the leg
+/// went to the path worker or was refused.
+///
+/// The attack chase is Java's `directMove` (`isPlayer() && intention ==
+/// ATTACK`): its destination is clamped by `getValidLocation` and it never
+/// searches. Every other chase (cast, follow, pick-up, talk) is clamped
+/// unless it is over 3000 away or a fall, and searches when the clamp cut
+/// more than 30 units off; the reply lands in [`take_chase_path_reply`].
+/// Then "Verify destination" takes `getValidLocation`'s x, y and z, and a
+/// leg the clamps left under 1 unit sets the intention to IDLE.
+fn chase_geodata(
+    world: &mut World,
+    object_id: i32,
+    start: (i32, i32, i32),
+    dest: (i32, i32, i32),
+) -> Option<(i32, i32, i32)> {
+    let flying = world
+        .objects
+        .get_component::<crate::model::Player>(&object_id)
+        .is_some_and(crate::model::Player::is_flying);
+    let in_vehicle = world
+        .objects
+        .has_component::<crate::model::boat::InVehicle>(&object_id);
+    if flying || position::is_in_water(world, object_id) || in_vehicle {
+        return Some(dest);
+    }
+    let (mut x, mut y, mut z) = dest;
+    let dist = |x: i32, y: i32| f64::from(x - start.0).hypot(f64::from(y - start.1));
+    let original_distance = dist(x, y);
+    let mut distance = original_distance;
+    if world.path_finding > 0 {
+        // "isOnGeodataPath": a re-aim onto the cell the current route already
+        // heads for is refused; any other one leaves the route.
+        let gtx = world.geo.get_geo_x(dest.0);
+        let gty = world.geo.get_geo_y(dest.1);
+        let mut same_cell = false;
+        if let Some(components::space::Movement(m)) = world
+            .objects
+            .get_component_mut::<components::space::Movement>(&object_id)
+            && let Some(gp) = &m.geo_path
+            && gp.has_next()
+        {
+            same_cell = gp.gtx == gtx && gp.gty == gty;
+            if !same_cell {
+                m.geo_path = None;
+            }
+        }
+        if same_cell {
+            if let Some(cid) = helpers::client_for_player(world, object_id) {
+                helpers::send_action_failed(world, cid);
+            }
+            return None;
+        }
+        let direct = matches!(
+            world
+                .objects
+                .get_component::<components::combat::Intent>(&object_id),
+            Some(components::combat::Intent(PlayerIntent::Attack { .. }))
+        );
+        let falling = start.2 - z > 300 && distance < 300.0;
+        if direct || (distance <= 3000.0 && !falling) {
+            // `if (!isPlayer()) z = destination.getZ()`: the player keeps z.
+            let (vx, vy, _) = world
+                .geo_of(object_id)
+                .get_valid_location(start.0, start.1, start.2, x, y, z);
+            x = vx;
+            y = vy;
+            distance = dist(x, y);
+        }
+        if !direct
+            && original_distance - distance > 30.0
+            && !crate::game_loop::abnormal::is_control_blocked(world, object_id)
+        {
+            let seq = world.next_path_seq();
+            world
+                .objects
+                .add_components(&object_id, components::space::PathWait { seq });
+            let _ = world.path.send(crate::geo::worker::PathRequest {
+                seq,
+                client_id: helpers::client_for_player(world, object_id).unwrap_or(0),
+                object_id,
+                from: start,
+                to: dest,
+                playable: true,
+                attackable: false,
+                instance: helpers::instance_of(world, object_id),
+            });
+            return None;
+        }
+    }
+    // "Verify destination when using mouse movement and no path is found."
+    if distance < 3000.0 && !(start.2 - z > 300 && distance < 300.0) {
+        (x, y, z) = world
+            .geo_of(object_id)
+            .get_valid_location(start.0, start.1, start.2, x, y, z);
+        distance = dist(x, y);
+    }
+    if distance < 1.0 {
+        chase_goes_idle(world, object_id);
+        return None;
+    }
+    Some((x, y, z))
+}
+
+/// `moveToLocation`'s "no distance to go through" for a player:
+/// `setIntention(IDLE)` (the walk and the auto-attack stop) and
+/// `ActionFailed`.
+fn chase_goes_idle(world: &mut World, object_id: i32) {
+    world
+        .objects
+        .remove_component::<components::combat::Intent>(&object_id);
+    stop_follow(world, object_id);
+    position::stop_movement(world, object_id);
+    if let Some(cid) = helpers::client_for_player(world, object_id) {
+        helpers::send_action_failed(world, cid);
+    }
+}
+
+/// The path worker's reply to a player chase's search (`PathEvent`, through
+/// `handle_path_result`). `false` when the request was not a chase's (the
+/// last move order was a `moveTo`, which zeroed the offset), and the caller
+/// handles it as a click's.
+///
+/// With a route the caller starts it (`MoveToLocation`), and `moveToPawn`
+/// zeroes the offset (`_clientMovingToPawnOffset = 0`), which is what holds
+/// a changed-offset re-aim back 2 s on a route. With none the chase goes
+/// straight, through "Verify destination", and announces `MoveToPawn`.
+pub(crate) fn take_chase_path_reply(
+    world: &mut World,
+    object_id: i32,
+    to: (i32, i32, i32),
+    routed: bool,
+) -> bool {
+    let Some(state) = world
+        .objects
+        .get_component::<components::space::MoveToPawnState>(&object_id)
+        .copied()
+        .filter(|s| s.offset != 0)
+    else {
+        return false;
+    };
+    if routed {
+        if let Some(s) = world
+            .objects
+            .get_component_mut::<components::space::MoveToPawnState>(&object_id)
+        {
+            s.offset = 0;
+        }
+        return false;
+    }
+    let Some(start) = maybe_position(world, object_id).map(|p| (p.x, p.y, p.z)) else {
+        return true;
+    };
+    // A ground item is a plain `WorldObject`: only its position is read.
+    let Some(target) = combatant(world, state.target_object_id)
+        .or_else(|| maybe_position(world, state.target_object_id).map(|p| stationary_pawn(&p)))
+    else {
+        return true;
+    };
+    let (mut x, mut y, mut z) = to;
+    let distance = f64::from(x - start.0).hypot(f64::from(y - start.1));
+    if distance < 3000.0 && !(start.2 - z > 300 && distance < 300.0) {
+        (x, y, z) = world
+            .geo_of(object_id)
+            .get_valid_location(start.0, start.1, start.2, x, y, z);
+    }
+    if f64::from(x - start.0).hypot(f64::from(y - start.1)) < 1.0 {
+        chase_goes_idle(world, object_id);
+        return true;
+    }
+    let heading = movement::calculate_heading(f64::from(to.0 - start.0), f64::from(to.1 - start.1));
+    begin_chase_move(
+        world,
+        object_id,
+        start,
+        (x, y, z),
+        heading,
+        state.target_object_id,
+        &target,
+        state.offset,
+    );
+    true
+}
+
+/// The tail of a player's `moveToPawn` leg on no route: store the move, arm
+/// the 2 s revalidate of a leg over 3 s, and broadcast `MoveToPawn` with
+/// the raw offset.
+#[allow(clippy::too_many_arguments)]
+fn begin_chase_move(
+    world: &mut World,
+    object_id: i32,
+    start: (i32, i32, i32),
+    (dest_x, dest_y, dest_z): (i32, i32, i32),
+    heading: i32,
+    target_object_id: i32,
+    target: &Combatant,
+    offset: i32,
+) {
+    let Some(speed) = world
+        .objects
+        .get_component::<components::stats::Speeds>(&object_id)
+        .map(components::stats::Speeds::move_speed)
+    else {
+        return;
+    };
+    if speed <= 0.0 {
+        return;
+    }
+    let distance = f64::from(dest_x - start.0).hypot(f64::from(dest_y - start.1));
+    // `ticksToMove = (int) (TICKS_PER_SECOND * distance / speed)`.
+    let total_ticks = (10.0 * distance / speed) as u64;
+    let start_tick = world.tick;
+    arm_arrived_revalidate(world, object_id, total_ticks);
+    if let Some(pos) = world
+        .objects
+        .get_component_mut::<components::space::Position>(&object_id)
+    {
+        pos.heading = heading;
     }
     world.objects.add_components(
         &object_id,
@@ -1119,17 +1365,6 @@ fn chase_pawn(
             progress: None,
             last_broadcast_tick: None,
         }),
-    );
-    // `_moveToPawnTimeout = gameTicks + 1000 / MILLIS_IN_TICK` — Java's game
-    // tick is 100 ms, the same as ours, so the 1 s window is 10 ticks either
-    // way.
-    world.objects.add_components(
-        &object_id,
-        components::space::MoveToPawnState {
-            target_object_id,
-            offset,
-            timeout_tick: world.tick + MOVE_TO_PAWN_TIMEOUT_TICKS,
-        },
     );
     let pkt = server_packets::move_to_pawn(
         object_id,

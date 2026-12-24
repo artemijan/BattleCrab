@@ -1026,11 +1026,13 @@ pub(crate) fn movement_tick(world: &mut World) {
         if !due {
             continue;
         }
-        let chasing = world
+        // `isAttackable() && (target != null)`: the AI's target, whatever the
+        // intention and whatever the move.
+        let has_target = world
             .objects
             .get_component::<crate::model::npc::NpcAi>(&id)
-            .is_some_and(|ai| ai.pawn_target != 0);
-        if chasing
+            .is_some_and(|ai| ai.target != 0);
+        if has_target
             && crate::game_loop::npc::npc_template(world, id)
                 .is_some_and(|t| t.is_attackable_class())
         {
@@ -1088,7 +1090,11 @@ pub(crate) fn movement_tick(world: &mut World) {
         let pkt = server_packets::move_to_location(
             id, m.dest_x, m.dest_y, m.dest_z, m.start_x, m.start_y, m.start_z,
         );
+        let ticks = m.total_ticks;
         broadcast::broadcast_including_self(world, id, &pkt);
+        // `moveToNextRoutePoint`: a segment longer than 3 s arms its own
+        // `ARRIVED_REVALIDATE`.
+        crate::game_loop::combat::arm_arrived_revalidate(world, id, ticks);
     }
 }
 
@@ -1098,8 +1104,10 @@ pub(crate) fn movement_tick(world: &mut World) {
 /// its move is still on a geodata route, anything else `MoveToLocation`.
 /// Java's "neighbouring region active" gate on a targetless NPC is the
 /// broadcast's own reach here. On arrival the move is already gone, and the
-/// destination is where the mover stands.
-fn broadcast_move_to_location(world: &World, id: i32) {
+/// destination is where the mover stands. The target is the AI's
+/// (`NpcAi.target`), which a plain `moveTo` keeps: an NPC that walks in the
+/// ATTACK intention announces `MoveToPawn` at offset 0.
+pub(crate) fn broadcast_move_to_location(world: &World, id: i32) {
     let Some(pos) = crate::game_loop::space::position::maybe_position(world, id) else {
         return;
     };
@@ -1126,14 +1134,14 @@ fn broadcast_move_to_location(world: &World, id: i32) {
             .objects
             .get_component::<crate::model::npc::NpcAi>(&id)
             .filter(|ai| {
-                ai.pawn_target != 0
+                ai.target != 0
                     && (ai.intention == crate::model::npc::NpcIntention::Attack
                         || world
                             .objects
                             .get_component::<crate::model::components::space::NpcFollow>(&id)
                             .is_some_and(|f| f.follow_intention))
             })
-            .map(|ai| (ai.pawn_target, ai.pawn_offset))
+            .map(|ai| (ai.target, ai.pawn_offset))
     };
     let pkt = match pawn {
         Some((target, offset)) if target != id && !on_route => {

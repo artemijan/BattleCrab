@@ -60,10 +60,10 @@ pub(crate) use damage_message::send_damage_message;
 
 use crate::game_loop::net::broadcast;
 pub(crate) use intent::{
-    NORMAL_FOLLOW_PERIOD_MS, apply_door_damage, arrived_revalidate, attack_intent,
-    handle_attack_request, pawn_destination, player_cast_think, player_combat_tick,
+    NORMAL_FOLLOW_PERIOD_MS, apply_door_damage, arm_arrived_revalidate, arrived_revalidate,
+    attack_intent, handle_attack_request, pawn_destination, player_cast_think, player_combat_tick,
     resume_attack_intent, run_queued_action, start_attack_intent, start_follow_intent,
-    start_interact_intent, start_pickup_intent, stop_follow,
+    start_interact_intent, start_pickup_intent, stop_follow, take_chase_path_reply,
 };
 
 /// `AttackStanceTaskManager.COMBAT_TIME` (15 s) in ticks.

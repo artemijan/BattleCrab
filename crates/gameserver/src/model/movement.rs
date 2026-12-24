@@ -2,8 +2,9 @@
 //! covers its speed's share of the distance left to its destination (minus
 //! a collision radius, as Java does), plus multi-segment route following when the move carries a geodata
 //! path (`geoPath`/`onGeodataPathIndex`/`moveToNextRoutePoint`). Java's
-//! `disregardingGeodata` flag has no equivalent — the conditions it tracks
-//! (inactive region, flying, water, vehicles) don't exist yet.
+//! `disregardingGeodata` flag is not stored: the movers that set it (an
+//! inactive region, flying, water, a vehicle, no path found) skip the
+//! geodata block where the move is made.
 
 /// The geodata route attached to a pathfound move — Java `MoveData.geoPath` +
 /// `onGeodataPathIndex`/`geoPathAccurateTx`/`geoPathAccurateTy`/`geoPathGtx`/
@@ -112,8 +113,8 @@ struct StepContext {
 }
 
 /// `updatePosition`'s collision term: the target's radius when the mover's AI
-/// is attacking a creature, its own otherwise. NPCs and summons hold no
-/// `_target`; the creature their chase runs at (`pawn_target`) stands in for it.
+/// is attacking a creature, its own otherwise. An NPC's or summon's target is
+/// its AI's (`NpcAi.target`), which a plain `moveTo` keeps.
 fn step_context(world: &crate::world::World, id: i32) -> StepContext {
     use crate::model::components::space::Collision;
     let radius = |oid: i32| -> f64 {
@@ -142,10 +143,8 @@ fn step_context(world: &crate::world::World, id: i32) -> StepContext {
         world
             .objects
             .get_component::<crate::model::npc::NpcAi>(&id)
-            .filter(|ai| {
-                ai.intention == crate::model::npc::NpcIntention::Attack && ai.pawn_target != 0
-            })
-            .map(|ai| ai.pawn_target)
+            .filter(|ai| ai.intention == crate::model::npc::NpcIntention::Attack && ai.target != 0)
+            .map(|ai| ai.target)
     };
     let collision = match attack_target {
         Some(t) if t != id && world.objects.contains_id(&t) => radius(t),

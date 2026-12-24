@@ -26,12 +26,7 @@ need an audit first. V items come first in each group.
 
 ## NPC/AI
 
-- [ ] **M** `moveToLocation` skips the geodata block for a `FriendlyNpc` and moves off geodata when the mover's region has no active neighbours; the port always clamps and pathfinds — round25-backlog-npc-ai §Left
-- [ ] **M** The player attack chase's direct move is clamped by `getValidLocation` in Java; `chase_pawn` sets the pawn destination unclamped — round25-backlog-npc-ai §Left
-- [ ] **M** `ARRIVED_REVALIDATE` is armed only by the player chase leg; Java arms it for every move longer than 3 s (player clicks, NPC moves) — round25-backlog-other §Left
-- [ ] **M** `Creature.doCast` refuses a moving attackable; not checked whether NPC script casts do the same — round25-backlog-bosses §Left
 - [ ] **M** MinionRespawnTask revives the same minion object; the port spawns a fresh one through the top-up — round13-npc-world §3.3, round23-backlog-npc-ai §28, round25-backlog-npc-ai §8
-- [ ] **M** The player's non-attack chases (cast, follow, pick-up, talk) never pathfind (`chase_pawn` sets `geo_path: None`), so Java's search and its 2 s geodata re-aim timeout never apply; the attack chase is Java's `directMove` and matches — chase re-aim check 2026-12-24, round23-backlog-npc-ai §36, round25-backlog-npc-ai §9
 - [ ] **M** World regions are 2D (Salvation's use 2000-unit z layers) — round14-zones-world §8.2, round23-backlog-npc-ai §40, round24-backlog-npc-ai §19, round25-backlog-npc-ai §10
 - [ ] **M** AttackableAI leash: Java sets the MOVE_TO intention to the spawn point (the mob walks back); the port teleports it home (a documented deviation) — round23-backlog-npc-ai §10, §Left
 
@@ -80,7 +75,6 @@ need an audit first. V items come first in each group.
 ## Other
 
 - [ ] **M** Item auction / commission DB-failure branches (deleteItemFromDB false, insert exceptions) not ported; the port's writes are fire-and-forget — round4-auction §Not reached, round23-backlog-other-a §11
-- [ ] **M** Movement: NPCs and summons hold no `_target`, so `pawn_target` stands in for it in the arrival sync and the collision term; a plain `moveTo` during ATTACK clears it, and the port then announces `MoveToLocation` where Java sends `MoveToPawn` (offset 0) and takes the NPC's own radius instead of the target's — round8-creature §8.9, round25-backlog-other §3
 - [ ] **M** In-game clock anchored to UTC midnight; Java's GameTimeTaskManager._referenceTime is local midnight, so on a non-UTC server day/night and the CharSelected clock shift — round10-player-ai §6.1, round23-backlog-other-b §1
 - [ ] **M** Teleport half-price window reads UTC; Java reads server local time — round13-skill-trees-item-data §5.6, round23-backlog-other-b §15
 - [ ] **M** Login link: `sendTempBan`/`sendMail` (SecondaryAuth, off on the dist) and `sendChangePassword` (`AllowChangePassword`, off) callers not ported — round15-lifecycle-vehicles §Left, round23-backlog-other-b §23
