@@ -1226,14 +1226,16 @@ pub(crate) fn instance_times_left(world: &mut World, player: i32) -> Vec<(i32, i
         .collect()
 }
 
-/// The template of the instance `player` stands in, `-1` in the overworld:
+/// The template of the instance that lets `player` in, `-1` when none does:
 /// Java's `getPlayerInstance(player, false).getTemplateId()` with its
-/// `>= 0` guard.
+/// `>= 0` guard. `false` asks `isAllowed`, not `containsPlayer`, so a player
+/// who stepped out of a live instance they are bound to still sees it (and a
+/// GM visiting one they are not allowed in does not).
 pub(crate) fn current_template_id(world: &World, player: i32) -> i32 {
-    let instance_id = crate::game_loop::helpers::instance_of(world, player);
     world
         .instances
-        .get(instance_id)
+        .allowed_instance_of(player)
+        .and_then(|id| world.instances.get(id))
         .map(|i| i.template_id)
         .filter(|&id| id >= 0)
         .unwrap_or(-1)

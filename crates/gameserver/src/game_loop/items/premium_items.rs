@@ -140,7 +140,10 @@ pub(crate) fn handle_request_withdraw_premium_item(world: &mut World, client_id:
     show_list(world, client_id, player);
 }
 
-/// `player.addItem(TRANSFER, itemId, count, target, true)`.
+/// `player.addItem(TRANSFER, itemId, count, target, true)`: the "You have
+/// obtained" message, then the item, dropped at the player's feet when the
+/// bag is now over its slot limit. Left: the herb arm (an `exImmediateEffect`
+/// etc item is cast, not kept); no Dimensional Merchant item is a herb.
 fn give(world: &mut World, client_id: u32, player: i32, item_id: i32, count: i64) {
     let Some(template) = world.data.item_data.get(item_id) else {
         return;
@@ -155,9 +158,7 @@ fn give(world: &mut World, client_id: u32, player: i32, item_id: i32, count: i64
             server_packets::obtained_item_sm(item_id, count),
         );
     }
-    if let Some(changes) = crate::game_loop::character::inventory::add_inventory_item_changes(
+    crate::game_loop::character::inventory::add_item_dropping_overflow(
         world, player, item_id, count,
-    ) {
-        crate::game_loop::character::inventory::send_inventory_update(world, player, changes);
-    }
+    );
 }

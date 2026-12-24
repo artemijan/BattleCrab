@@ -25,7 +25,6 @@ need an audit first. V items come first in each group.
 - [ ] **M** addAdena callers' messages "You have failed to earn $s1 adena." and "You have exceeded your out-of-pocket adena limit." not sent (the cap itself is fixed) — round10-player-a §4.1
 - [ ] **M** Not audited: recipe book registerCommonRecipeList/registerDwarvenRecipeList/unregisterRecipeList and their DB writes — round10-player-a §Not reached
 - [ ] **M** Not audited: addItem(Item)'s cursed-weapon and combat-flag branches, addAncientAdena/reduceAncientAdena — round10-player-a §Not reached
-- [ ] **M** Not audited: storeItemReuseDelay and the premium item list (loadPremiumItemList, updatePremiumItem, deletePremiumItem) — round10-player-b §Not reached
 - [ ] **M** Not audited: restoreRecipeBook's dwarven/common split per class index, restoreCharData's pet inventory restore — round10-player-b §Not reached
 - [ ] **M** `add_item_dropping_overflow` does not drop-protect the item for the player (Java dropItem(..., true, true)) — round10-player-b §Not reached
 - [ ] **M** RequestDropItem: the toss DropItem packet for a player's drop writes 0 for augmented/soul-crystal count, because `spawn_ground_item` broadcasts before the caller attaches `carried` (42 call sites) — round11-inventory-packets §2.2
