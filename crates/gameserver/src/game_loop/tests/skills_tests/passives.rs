@@ -15,11 +15,12 @@ fn human_mystic_lvl1_full_loadout_matches_java_client() {
     const DIST: &str = crate::data::DIST_GAME;
     let mut data = GameData::for_test();
     data.player_templates = dist::player_templates_owned();
-    data.stat_bonus = crate::data::stat_bonus::StatBonus::load_from(DIST);
+    data.stat_bonus = crate::data::stat_bonus::StatBonus::load_from(DIST).into();
     data.item_data = dist::items_owned();
     data.skill_data = dist::skills_owned();
     data.skill_trees = dist::skill_trees_owned();
-    data.initial_equipment = crate::data::initial_equipment::InitialEquipmentData::load_from(DIST);
+    data.initial_equipment =
+        crate::data::initial_equipment::InitialEquipmentData::load_from(DIST).into();
 
     let class_id = 10; // Human Mystic
 
@@ -104,7 +105,7 @@ fn spellcraft_passive_raises_mystic_cast_speed_in_a_robe() {
     let (db_tx, _db_rx) = tokio::sync::mpsc::unbounded_channel();
     let mut data = GameData::for_test();
     data.player_templates = dist::player_templates_owned();
-    data.stat_bonus = crate::data::stat_bonus::StatBonus::load_from(DIST);
+    data.stat_bonus = crate::data::stat_bonus::StatBonus::load_from(DIST).into();
     data.item_data = dist::items_owned();
     data.skill_data = dist::skills_owned();
     let mut world = World::new(link_tx, 7, 3, 0, data, db_tx);
@@ -161,11 +162,12 @@ fn human_mystic_lvl7_weapon_mastery_does_not_slow_staff_casting() {
     const DIST: &str = crate::data::DIST_GAME;
     let mut data = GameData::for_test();
     data.player_templates = dist::player_templates_owned();
-    data.stat_bonus = crate::data::stat_bonus::StatBonus::load_from(DIST);
+    data.stat_bonus = crate::data::stat_bonus::StatBonus::load_from(DIST).into();
     data.item_data = dist::items_owned();
     data.skill_data = dist::skills_owned();
     data.skill_trees = dist::skill_trees_owned();
-    data.initial_equipment = crate::data::initial_equipment::InitialEquipmentData::load_from(DIST);
+    data.initial_equipment =
+        crate::data::initial_equipment::InitialEquipmentData::load_from(DIST).into();
 
     let class_id = 10; // Human Mystic
 
@@ -277,7 +279,7 @@ fn shield_mastery_passive_raises_shield_block_stats() {
     let (db_tx, _db_rx) = tokio::sync::mpsc::unbounded_channel();
     let mut data = GameData::for_test();
     data.player_templates = dist::player_templates_owned();
-    data.stat_bonus = crate::data::stat_bonus::StatBonus::load_from(DIST);
+    data.stat_bonus = crate::data::stat_bonus::StatBonus::load_from(DIST).into();
     data.item_data = dist::items_owned();
     data.skill_data = dist::skills_owned();
     let mut world = World::new(link_tx, 7, 3, 0, data, db_tx);
@@ -326,7 +328,7 @@ fn archery_passive_raises_bow_attack_range() {
     let (db_tx, _db_rx) = tokio::sync::mpsc::unbounded_channel();
     let mut data = GameData::for_test();
     data.player_templates = dist::player_templates_owned();
-    data.stat_bonus = crate::data::stat_bonus::StatBonus::load_from(DIST);
+    data.stat_bonus = crate::data::stat_bonus::StatBonus::load_from(DIST).into();
     data.item_data = dist::items_owned();
     data.skill_data = dist::skills_owned();
     let world = World::new(link_tx, 7, 3, 0, data, db_tx);
@@ -376,7 +378,7 @@ fn assassination_passive_raises_blow_rate_stat() {
     let (db_tx, _db_rx) = tokio::sync::mpsc::unbounded_channel();
     let mut data = GameData::for_test();
     data.player_templates = dist::player_templates_owned();
-    data.stat_bonus = crate::data::stat_bonus::StatBonus::load_from(DIST);
+    data.stat_bonus = crate::data::stat_bonus::StatBonus::load_from(DIST).into();
     data.item_data = dist::items_owned();
     data.skill_data = dist::skills_owned();
     let world = World::new(link_tx, 7, 3, 0, data, db_tx);
@@ -417,7 +419,7 @@ fn enlarge_slot_expand_inventory_raises_reported_cap() {
     let (db_tx, _db_rx) = tokio::sync::mpsc::unbounded_channel();
     let mut data = GameData::for_test();
     data.player_templates = dist::player_templates_owned();
-    data.stat_bonus = crate::data::stat_bonus::StatBonus::load_from(DIST);
+    data.stat_bonus = crate::data::stat_bonus::StatBonus::load_from(DIST).into();
     data.item_data = dist::items_owned();
     data.skill_data = dist::skills_owned();
     let world = World::new(link_tx, 7, 3, 0, data, db_tx);
@@ -471,7 +473,7 @@ fn ex_storage_max_count_reports_the_configured_capacities() {
     let (db_tx, _db_rx) = tokio::sync::mpsc::unbounded_channel();
     let mut data = GameData::for_test();
     data.player_templates = dist::player_templates_owned();
-    data.stat_bonus = crate::data::stat_bonus::StatBonus::load_from(DIST);
+    data.stat_bonus = crate::data::stat_bonus::StatBonus::load_from(DIST).into();
     data.item_data = dist::items_owned();
     data.skill_data = dist::skills_owned();
     let world = World::new(link_tx, 7, 3, 0, data, db_tx);

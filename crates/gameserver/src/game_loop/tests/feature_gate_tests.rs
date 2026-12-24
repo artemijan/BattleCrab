@@ -24,7 +24,7 @@ fn gated_world() -> (World, db::CmdRx) {
     // bucket, making "two players far apart" indistinguishable from "two
     // players in one town".
     world.data.map_region =
-        crate::data::map_region::MapRegionData::load_from(crate::data::DIST_GAME);
+        crate::data::map_region::MapRegionData::load_from(crate::data::DIST_GAME).into();
     (world, db_rx)
 }
 
@@ -43,7 +43,7 @@ fn allow_discard_item_off_refuses_the_drop_unless_gm() {
         let mut rx = ingame_player(&mut world, 1, 100, 1000, 1000, 0);
         give_item(&mut world, 100, 90_101, ADENA, 10);
         if is_gm {
-            world.data.admin = crate::data::AdminData::load_from(crate::data::DIST_GAME);
+            world.data.admin = crate::data::AdminData::load_from(crate::data::DIST_GAME).into();
             world
                 .objects
                 .get_component_mut::<Player>(&100)
@@ -186,7 +186,7 @@ fn the_chat_scopes_route_by_region_globally_or_not_at_all() {
         let mut speaker_rx = ingame_player(&mut world, 1, 100, 83_400, 148_500, -3_400);
         let mut listener_rx = ingame_player(&mut world, 2, 101, far.0, far.1, 0);
         if is_gm {
-            world.data.admin = crate::data::AdminData::load_from(crate::data::DIST_GAME);
+            world.data.admin = crate::data::AdminData::load_from(crate::data::DIST_GAME).into();
             world
                 .objects
                 .get_component_mut::<Player>(&100)
@@ -298,7 +298,7 @@ fn minimum_chat_level_gates_three_channels_with_their_own_messages() {
 fn the_chat_level_gate_exempts_a_gm() {
     let (mut world, _rx) = gated_world();
     world.cfg.general.minimum_chat_level = 30;
-    world.data.admin = crate::data::AdminData::load_from(crate::data::DIST_GAME);
+    world.data.admin = crate::data::AdminData::load_from(crate::data::DIST_GAME).into();
     let mut rx = ingame_player(&mut world, 1, 100, 83_400, 148_500, -3_400);
     {
         let p = world.objects.get_component_mut::<Player>(&100).unwrap();

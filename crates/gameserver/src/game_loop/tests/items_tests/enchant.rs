@@ -53,7 +53,7 @@ fn enchant_scroll_success_and_failure() {
     const DIST: &str = crate::data::DIST_GAME;
     let (mut world, ..) = admin_world();
     world.data.item_data = dist::items_owned();
-    world.data.enchant = crate::data::EnchantData::load_from(DIST);
+    world.data.enchant = crate::data::EnchantData::load_from(DIST).into();
     world.id_pool = 0x4000_0000..0x4000_0200;
 
     // Scroll: Enchant Weapon (D-grade) 955; Bastard Sword 69 (D weapon, enchantable).
@@ -135,7 +135,7 @@ fn enchant_support_item_bonus_and_consume() {
     use crate::model::inventory::Inventory;
     let (mut world, ..) = admin_world();
     world.data.item_data = dist::items_owned();
-    world.data.enchant = crate::data::EnchantData::load_from(crate::data::DIST_GAME);
+    world.data.enchant = crate::data::EnchantData::load_from(crate::data::DIST_GAME).into();
     world.id_pool = 0x4000_0000..0x4000_0100;
     let mut rx = ingame_player_access(&mut world, 1, 9850, 0);
     drain(&mut rx);
@@ -216,7 +216,7 @@ fn a_scroll_with_a_random_range_rolls_its_enchant_step() {
 
     let (mut world, ..) = admin_world();
     world.data.item_data = dist::items_owned();
-    world.data.enchant = crate::data::EnchantData::load_from(DIST);
+    world.data.enchant = crate::data::EnchantData::load_from(DIST).into();
     world.id_pool = 0x4100_0000..0x4100_0200;
 
     // The range really is in the dist, and really is a range — a scroll whose
@@ -282,7 +282,7 @@ fn pressing_enchant_within_two_seconds_is_punished_and_costs_nothing() {
 
     let (mut world, ..) = admin_world();
     world.data.item_data = dist::items_owned();
-    world.data.enchant = crate::data::EnchantData::load_from(DIST);
+    world.data.enchant = crate::data::EnchantData::load_from(DIST).into();
     world.id_pool = 0x4200_0000..0x4200_0200;
     // Start well clear of tick 0 so "stamped at tick 0" and "never stamped"
     // cannot be confused — the bug this test caught in the first place.

@@ -20,7 +20,7 @@ fn skill_mastery_collapses_the_cooldown_and_reads_the_right_base_stat() {
     // for every stat, which makes "which BaseStat was selected" unobservable —
     // exactly the property under test. One dist load, reused for all four
     // measurements below.
-    world.data.stat_bonus = crate::data::StatBonus::load_from(crate::data::DIST_GAME);
+    world.data.stat_bonus = crate::data::StatBonus::load_from(crate::data::DIST_GAME).into();
     let _out = ingame_caster(&mut world, CID, CASTER, 0, 0);
 
     // A lopsided stat spread, so "which BaseStat" is observable: huge INT,
@@ -188,7 +188,7 @@ fn only_a_mage_class_gets_the_spiritshot_heal_bonus() {
     // The **real** `CategoryData.xml`: the claim under test is that its
     // `MAGE_GROUP` is Java's per-`ClassId` `isMage` flag, so a stub category
     // would assert nothing.
-    world.data.categories = crate::data::CategoryData::load_from(crate::data::DIST_GAME);
+    world.data.categories = crate::data::CategoryData::load_from(crate::data::DIST_GAME).into();
     let _out = ingame_caster(&mut world, CID, CASTER, 0, 0);
     assert!(
         world.data.categories.contains("MAGE_GROUP", CLERIC)

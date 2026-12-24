@@ -384,7 +384,7 @@ fn learned_crit_damage_passive_folds_into_stat_modifiers() {
     let (db_tx, _db_rx) = tokio::sync::mpsc::unbounded_channel();
     let mut data = GameData::for_test();
     data.player_templates = dist::player_templates_owned();
-    data.stat_bonus = crate::data::stat_bonus::StatBonus::load_from(DIST);
+    data.stat_bonus = crate::data::stat_bonus::StatBonus::load_from(DIST).into();
     data.item_data = dist::items_owned();
     data.skill_data = dist::skills_owned();
     let world = World::new(link_tx, 7, 3, 0, data, db_tx);

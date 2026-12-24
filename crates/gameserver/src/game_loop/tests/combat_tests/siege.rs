@@ -42,7 +42,7 @@ fn siege_start_evicts_non_owners_to_town() {
     use model::clan::{Clan, ClanMember};
     const ROOT: &str = crate::data::DIST_GAME;
     let (mut world, ..) = test_world();
-    world.data.map_region = crate::data::MapRegionData::load_from(ROOT);
+    world.data.map_region = crate::data::MapRegionData::load_from(ROOT).into();
     insert_siege_zone(&mut world, 3, 0, 1000, 0, 1000);
     world.castles = vec![castle_row(3, "Giran")];
     world.sieges.insert(3, siege_with_attacker(3));
@@ -439,7 +439,7 @@ fn ending_a_siege_clears_only_its_own_clans_counters() {
     use model::siege::SiegeClanType::{Attacker, DefenderPending, Owner};
     let mut world = siege_sides_world(Owner, Attacker);
     // `endSiege` sends the field's non-owners to town.
-    world.data.map_region = crate::data::MapRegionData::load_from(crate::data::DIST_GAME);
+    world.data.map_region = crate::data::MapRegionData::load_from(crate::data::DIST_GAME).into();
     world
         .sieges
         .get_mut(&3)
@@ -704,7 +704,7 @@ fn the_siege_bells_are_silent() {
 fn the_bell_leaves_the_jailed_and_observers_alone() {
     const ROOT: &str = crate::data::DIST_GAME;
     let (mut world, ..) = owned_castle_before_the_bell();
-    world.data.map_region = crate::data::MapRegionData::load_from(ROOT);
+    world.data.map_region = crate::data::MapRegionData::load_from(ROOT).into();
     let _j = ingame_player(&mut world, 3, 4003, 600, 600, 0);
     let _o = ingame_player(&mut world, 4, 4004, 610, 610, 0);
     world

@@ -433,7 +433,7 @@ fn op_blink_reads_javas_course_and_padding() {
 fn a_flying_form_transforms_only_in_gracia() {
     use crate::game_loop::skills::conditions::{RefusalLine, check_cast};
     let mut world = world();
-    world.data.transforms = crate::data::TransformData::load_from(crate::data::DIST_GAME);
+    world.data.transforms = crate::data::TransformData::load_from(crate::data::DIST_GAME).into();
     let skill = Skill {
         id: 9401,
         level: 1,

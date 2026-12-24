@@ -173,7 +173,7 @@ fn teleport_to_target_revalidates_the_casters_zones() {
 fn reset_instance_entry_lifts_the_listed_penalties() {
     let (mut world, mut db, _l) = combat_test_world();
     world.data.instance_templates =
-        crate::data::instance_data::InstanceData::load_from(crate::data::DIST_GAME);
+        crate::data::instance_data::InstanceData::load_from(crate::data::DIST_GAME).into();
     let _rx = ingame_caster(&mut world, CID, PLAYER, 0, 0);
     world.instances.set_reenter_penalty(PLAYER, 57, i64::MAX);
     world.instances.set_reenter_penalty(PLAYER, 99, i64::MAX);
@@ -208,7 +208,7 @@ fn the_class_change_sends_the_ability_list() {
         t.class_id = id;
         all.push(t);
     }
-    world.data.player_templates = crate::data::PlayerTemplateData::from_vec(all);
+    world.data.player_templates = crate::data::PlayerTemplateData::from_vec(all).into();
     let mut rx = ingame_caster(&mut world, CID, PLAYER, 0, 0);
     world
         .data

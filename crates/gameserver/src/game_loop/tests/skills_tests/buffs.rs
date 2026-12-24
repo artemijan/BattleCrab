@@ -43,7 +43,7 @@ fn learn_and_cast_buff_skill_applies_and_expires() {
     };
 
     let mut data = GameData::for_test();
-    data.player_templates = crate::data::PlayerTemplateData::from_vec(vec![template]);
+    data.player_templates = crate::data::PlayerTemplateData::from_vec(vec![template]).into();
     data.skill_trees
         .insert_for_test(0, skill_learn(91, 1, "Defense Aura", 5, 100));
     data.skill_data.insert_for_test(Skill {
@@ -946,7 +946,8 @@ fn class_switch_world() -> (World, db::CmdRx, UnboundedReceiver<LoginLinkCommand
     let base = world.data.player_templates.get(0).unwrap().clone();
     let mut other = base.clone();
     other.class_id = 3;
-    world.data.player_templates = crate::data::PlayerTemplateData::from_vec(vec![base, other]);
+    world.data.player_templates =
+        crate::data::PlayerTemplateData::from_vec(vec![base, other]).into();
     (world, db, l)
 }
 

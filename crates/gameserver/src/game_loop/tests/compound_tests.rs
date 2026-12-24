@@ -28,7 +28,8 @@ fn compound_world_with(jewel: i32) -> (World, UnboundedReceiver<bytes::Bytes>) {
     let (mut world, ..) = test_world();
     world.data.item_data = crate::data::dist::items_owned();
     world.data.combination_items =
-        crate::data::combination_items::CombinationItemsData::load_from(crate::data::DIST_GAME);
+        crate::data::combination_items::CombinationItemsData::load_from(crate::data::DIST_GAME)
+            .into();
     world.id_pool = 0x4500_0000..0x4500_0100;
     let mut rx = ingame_player(&mut world, CID, PLAYER, 0, 0, 0);
     give_item(&mut world, PLAYER, TOPAZ_A, jewel, 1);

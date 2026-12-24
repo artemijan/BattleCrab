@@ -276,7 +276,8 @@ const ZARICHE: i32 = 8190;
 
 fn cursed_world(world: &mut World) {
     world.data.root = crate::data::DIST_GAME.to_string();
-    world.data.cursed_weapons = crate::data::CursedWeaponData::load_from(crate::data::DIST_GAME);
+    world.data.cursed_weapons =
+        crate::data::CursedWeaponData::load_from(crate::data::DIST_GAME).into();
     world.cursed_weapons = crate::game_loop::items::cursed_weapon::from_config(&world.data);
 }
 

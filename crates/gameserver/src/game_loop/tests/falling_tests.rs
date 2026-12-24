@@ -166,7 +166,8 @@ fn the_safe_height_is_the_base_class_template_value() {
             base_safe_fall: 180,
             ..Default::default()
         },
-    ]);
+    ])
+    .into();
     zones::revalidate_zone(&mut world, 4001, true);
     drain(&mut rx);
 

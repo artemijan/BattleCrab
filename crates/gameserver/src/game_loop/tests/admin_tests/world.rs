@@ -987,7 +987,7 @@ fn admin_instancedestroy_warns_the_players_inside() {
 fn zone_visual_outlines_the_zone_and_clears_it_again() {
     use crate::data::zone_data::{Zone, ZoneKind};
     let (mut world, ..) = admin_world();
-    world.data.admin = crate::data::AdminData::load_from(crate::data::DIST_GAME);
+    world.data.admin = crate::data::AdminData::load_from(crate::data::DIST_GAME).into();
     world.next_npc_object_id = 0x6000_0000;
     let mut gm_rx = ingame_player_access(&mut world, 1, 5401, 100);
     // A 200x200 cuboid around the origin: its border is 4 × (200/10) = 80
@@ -1051,8 +1051,9 @@ fn zone_visual_outlines_the_zone_and_clears_it_again() {
 #[test]
 fn zone_visual_takes_a_zone_id() {
     let (mut world, ..) = admin_world();
-    world.data.admin = crate::data::AdminData::load_from(crate::data::DIST_GAME);
-    world.data.zone_data = crate::data::zone_data::ZoneData::load_from(crate::data::DIST_GAME);
+    world.data.admin = crate::data::AdminData::load_from(crate::data::DIST_GAME).into();
+    world.data.zone_data =
+        crate::data::zone_data::ZoneData::load_from(crate::data::DIST_GAME).into();
     world.next_npc_object_id = 0x6100_0000;
     let mut gm_rx = ingame_player_access(&mut world, 1, 5402, 100);
     let zone_id = world

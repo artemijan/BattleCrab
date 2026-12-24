@@ -574,7 +574,8 @@ fn a_pet_does_not_lift_a_cursed_weapon() {
     let collar = give_collar(&mut world);
     park_collar(&mut world, collar);
     let pet = summon_pet(&mut world, OWNER).unwrap();
-    world.data.cursed_weapons = crate::data::CursedWeaponData::load_from(crate::data::DIST_GAME);
+    world.data.cursed_weapons =
+        crate::data::CursedWeaponData::load_from(crate::data::DIST_GAME).into();
     world.cursed_weapons = crate::game_loop::items::cursed_weapon::from_config(&world.data);
     let zariche = world.cursed_weapons[0].item_id;
     drain(&mut rx);

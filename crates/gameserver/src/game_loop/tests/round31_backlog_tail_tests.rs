@@ -262,7 +262,7 @@ fn a_weight_band_at_login_rides_the_enter_world_burst() {
     t.is_stackable = true;
     world.data.item_data.insert_for_test(t);
     world.data.skill_data = dist::skills_owned();
-    world.data.stat_bonus = crate::data::StatBonus::load_from(crate::data::DIST_GAME);
+    world.data.stat_bonus = crate::data::StatBonus::load_from(crate::data::DIST_GAME).into();
     // Past any level-1 limit: band 4.
     let pkts = log_in(
         &mut world,

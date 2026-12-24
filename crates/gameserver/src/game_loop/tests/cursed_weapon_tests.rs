@@ -22,7 +22,7 @@ const PICKER_OID: i32 = 6002;
 fn load_cursed_weapons(world: &mut World) {
     const ROOT: &str = crate::data::DIST_GAME;
     world.data.root = ROOT.to_string();
-    world.data.cursed_weapons = crate::data::CursedWeaponData::load_from(ROOT);
+    world.data.cursed_weapons = crate::data::CursedWeaponData::load_from(ROOT).into();
     world.cursed_weapons = cursed_weapon::from_config(&world.data);
 }
 
@@ -496,7 +496,7 @@ fn the_cursed_weapon_window_lists_and_locates() {
 fn a_gm_granted_cursed_weapon_arms_its_expiry() {
     let (mut world, _db, mut db_rx, _l) = test_world();
     load_cursed_weapons(&mut world);
-    world.data.admin = crate::data::AdminData::load_from(crate::data::DIST_GAME);
+    world.data.admin = crate::data::AdminData::load_from(crate::data::DIST_GAME).into();
     world.id_pool = 0x3000_0000..0x3000_0100;
     let mut gm_rx = ingame_player_access(&mut world, 1, KILLER_OID, 100);
     drain(&mut gm_rx);
@@ -556,7 +556,7 @@ const SQUIRES_SWORD: i32 = 7816;
 /// gates).
 fn load_curse_data(world: &mut World) {
     world.data.skill_data = dist::skills_owned();
-    world.data.transforms = crate::data::TransformData::load_from(DIST);
+    world.data.transforms = crate::data::TransformData::load_from(DIST).into();
     world.data.item_data = dist::items_owned();
     // After the skills, so the weapons resolve their real `skill_max_level`
     // on the first pass.
@@ -1243,7 +1243,7 @@ fn give_cp_template(world: &mut World) {
         .unwrap_or_default();
     t.class_id = 0;
     t.cp_table = vec![200.0; 90];
-    world.data.player_templates = crate::data::PlayerTemplateData::from_vec(vec![t]);
+    world.data.player_templates = crate::data::PlayerTemplateData::from_vec(vec![t]).into();
 }
 
 /// The cursed weapon's own skill (Akamanah 3629 / Zariche 3603) is a *passive*
@@ -1462,7 +1462,7 @@ fn cw_goto_reaches_a_weapon_lying_on_the_ground() {
 
     let (mut world, _db, _db_rx, _l) = test_world();
     load_cursed_weapons(&mut world);
-    world.data.admin = crate::data::AdminData::load_from(crate::data::DIST_GAME);
+    world.data.admin = crate::data::AdminData::load_from(crate::data::DIST_GAME).into();
     world.id_pool = 0x3100_0000..0x3100_0400;
     let mut gm_rx = ingame_player_access(&mut world, 1, KILLER_OID, 100);
     drain(&mut gm_rx);

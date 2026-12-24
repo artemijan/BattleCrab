@@ -229,7 +229,7 @@ pub(super) fn admin_cw_reload(world: &mut World) {
             cw.stage_kills = cfg.stage_kills;
         }
     }
-    world.data.cursed_weapons = crate::data::CursedWeaponData::load_from(&world.data.root);
+    world.data.cursed_weapons = crate::data::CursedWeaponData::load_from(&world.data.root).into();
 }
 
 /// `//cw_goto <id|name>` — teleport the GM to the weapon (Java `cw.goTo`).

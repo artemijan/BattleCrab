@@ -38,7 +38,7 @@ fn armor_set_world() -> (World, db::CmdRx, UnboundedReceiver<LoginLinkCommand>) 
     let (mut world, db, l) = combat_test_world();
     let root = crate::data::DIST_GAME;
     world.data.item_data = dist::items_owned();
-    world.data.armor_sets = crate::data::armor_set_data::ArmorSetData::load_from(root);
+    world.data.armor_sets = crate::data::armor_set_data::ArmorSetData::load_from(root).into();
     world.data.skill_data = dist::skills_owned();
     assert!(
         !world.data.armor_sets.is_empty(),

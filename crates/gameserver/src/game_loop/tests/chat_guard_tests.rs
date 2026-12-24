@@ -247,7 +247,7 @@ fn jail_closes_party_and_clan_chat_except_for_a_gm() {
         );
     }
 
-    world.data.admin = crate::data::AdminData::load_from(crate::data::DIST_GAME);
+    world.data.admin = crate::data::AdminData::load_from(crate::data::DIST_GAME).into();
     world
         .objects
         .get_component_mut::<Player>(&2001)
@@ -304,7 +304,8 @@ fn shout_and_trade_reach_every_region_of_the_same_loc_id() {
         region("first", 910, (20, 18)),
         region("second", 910, (21, 18)),
         region("third", 911, (22, 18)),
-    ]);
+    ])
+    .into();
     let _speaker = ingame_player(&mut world, 1, 2001, 0, 0, 0);
     let mut same_loc = ingame_player(&mut world, 2, 2002, 40_000, 0, 0);
     let mut other_loc = ingame_player(&mut world, 3, 2003, 80_000, 0, 0);

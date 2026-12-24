@@ -488,7 +488,8 @@ fn dead_monster_decays_and_respawns() {
                 }],
             }],
         }],
-    };
+    }
+    .into();
     let mut a_rx = ingame_caster(&mut world, 1, 3001, 0, 0);
     let npc_oid = game_loop::npc::spawn_one(&mut world, 0, 0, 0).expect("spawned");
     world

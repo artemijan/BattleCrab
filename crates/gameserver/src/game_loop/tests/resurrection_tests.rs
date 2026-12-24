@@ -168,7 +168,7 @@ fn a_living_player_gets_no_proposal() {
 fn accepting_revives_with_the_skills_percentages_and_restores_xp() {
     let (mut world, _db, _l) = cast_test_world();
     // `restoreExp` is `addExp`, which relevels off the table.
-    world.data.experience = crate::data::ExperienceData::load_from(DIST);
+    world.data.experience = crate::data::ExperienceData::load_from(DIST).into();
     let _r = ingame_caster(&mut world, CID, REVIVER, 0, 0);
     let _c = ingame_caster(&mut world, TCID, CORPSE, 40, 0);
     kill(&mut world, CORPSE, 10_000);
@@ -202,7 +202,7 @@ fn accepting_revives_with_the_skills_percentages_and_restores_xp() {
 #[test]
 fn restored_exp_relevels_and_works_off_karma() {
     let (mut world, _db, _l) = cast_test_world();
-    world.data.experience = crate::data::ExperienceData::load_from(DIST);
+    world.data.experience = crate::data::ExperienceData::load_from(DIST).into();
     let _c = ingame_caster(&mut world, TCID, CORPSE, 40, 0);
     let lvl40 = world.data.experience.exp_for_level(40);
     let lost = world.data.experience.exp_for_level(41) - lvl40;
@@ -354,7 +354,7 @@ const SIEGE_CASTLE: i32 = 1;
 fn battlefield() -> (World, UnboundedReceiver<bytes::Bytes>) {
     use crate::model::siege::{Siege, SiegeClanType};
     let (mut world, _db, _l) = cast_test_world();
-    world.data.zone_data = crate::data::zone_data::ZoneData::load_from(DIST);
+    world.data.zone_data = crate::data::zone_data::ZoneData::load_from(DIST).into();
     let (x, y, z) = SIEGE_POS;
     let r = ingame_caster(&mut world, CID, REVIVER, x, y);
     let _c = ingame_caster(&mut world, TCID, CORPSE, x, y);

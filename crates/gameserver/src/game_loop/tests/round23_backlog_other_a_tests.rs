@@ -218,8 +218,8 @@ mod clan_hall {
         let (mut world, _db, _l) = combat_test_world();
         world.data.root = DIST.to_string();
         world.clan_halls = load_clan_halls(DIST);
-        world.data.residence_functions = ResidenceFunctionData::load_from(DIST);
-        world.data.zone_data = ZoneData::load_from(DIST);
+        world.data.residence_functions = ResidenceFunctionData::load_from(DIST).into();
+        world.data.zone_data = ZoneData::load_from(DIST).into();
         world.clans.insert(CLAN, clan(CLAN, PLAYER));
         let rx = ingame_player(&mut world, 1, PLAYER, HALL_X, HALL_Y, HALL_Z);
         world

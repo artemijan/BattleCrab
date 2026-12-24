@@ -20,7 +20,7 @@ const DISPEL_TRANSFORM: i32 = 619;
 
 fn world() -> World {
     let (mut world, ..) = cast_test_world();
-    world.data.transforms = crate::data::TransformData::load_from(crate::data::DIST_GAME);
+    world.data.transforms = crate::data::TransformData::load_from(crate::data::DIST_GAME).into();
     world.data.skill_data.insert_for_test(Skill {
         id: CURSE,
         level: 1,

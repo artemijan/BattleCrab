@@ -35,7 +35,7 @@ fn world() -> (World, UnboundedReceiver<bytes::Bytes>) {
     let (mut world, ..) = test_world();
     world.data.item_data = dist::items_owned();
     world.data.appearance =
-        AppearanceData::load_from(crate::data::DIST_GAME, &world.data.item_data);
+        AppearanceData::load_from(crate::data::DIST_GAME, &world.data.item_data).into();
     world.id_pool = 0x4b00_0000..0x4b00_0100;
     let rx = ingame_player(&mut world, CID, PLAYER, 0, 0, 0);
     give_item(
@@ -413,7 +413,7 @@ const RESURRECTION_DEVICE: i32 = 22918;
 
 fn with_sets(world: &mut World) {
     world.data.armor_sets =
-        crate::data::armor_set_data::ArmorSetData::load_from(crate::data::DIST_GAME);
+        crate::data::armor_set_data::ArmorSetData::load_from(crate::data::DIST_GAME).into();
 }
 
 fn skill_level(world: &World, id: i32) -> Option<i32> {

@@ -658,7 +658,7 @@ fn a_try_on_pays_through_reduce_adena() {
 #[test]
 fn a_gm_try_on_needs_a_merchant_targeted() {
     let (mut world, mut rx) = preview_world();
-    world.data.admin = crate::data::AdminData::load_from(crate::data::DIST_GAME);
+    world.data.admin = crate::data::AdminData::load_from(crate::data::DIST_GAME).into();
     world
         .objects
         .get_component_mut::<Player>(&3001)

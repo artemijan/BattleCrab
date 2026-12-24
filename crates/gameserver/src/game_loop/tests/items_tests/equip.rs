@@ -928,7 +928,7 @@ fn enchanted_armour_adds_its_max_hp_bonus() {
     let (mut world, ..) = test_world();
     world.data.item_data = dist::items_owned();
     world.data.enchant_hp_bonus =
-        crate::data::EnchantHpBonusData::load_from(crate::data::DIST_GAME);
+        crate::data::EnchantHpBonusData::load_from(crate::data::DIST_GAME).into();
     world.id_pool = 0x4700_0000..0x4700_0200;
     let _rx = ingame_player(&mut world, 1, 8901, 0, 0, 0);
 
@@ -986,7 +986,7 @@ fn enchanted_jewellery_pays_no_hp_bonus() {
     let (mut world, ..) = test_world();
     world.data.item_data = dist::items_owned();
     world.data.enchant_hp_bonus =
-        crate::data::EnchantHpBonusData::load_from(crate::data::DIST_GAME);
+        crate::data::EnchantHpBonusData::load_from(crate::data::DIST_GAME).into();
     world.id_pool = 0x4800_0000..0x4800_0200;
     let _rx = ingame_player(&mut world, 1, 8902, 0, 0, 0);
 
@@ -1091,7 +1091,8 @@ fn agathion_charms_grant_main_skills_from_the_first_slot_only() {
         crate::data::DIST_GAME,
         &world.data.item_data,
         &world.data.skill_data,
-    );
+    )
+    .into();
     world.id_pool = 0x4800_0000..0x4800_0200;
     let _rx = ingame_player(&mut world, 1, 8904, 0, 0, 0);
     world

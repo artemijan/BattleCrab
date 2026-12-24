@@ -170,8 +170,8 @@ fn delete_of_a_territory_npc_takes_its_spawn_out_of_the_file() {
 fn add_level_on_a_servitor_moves_its_stat() {
     use super::servitor_tests::{OWNER, PANTHER, servitor_world};
     let (mut world, _db, _l) = servitor_world();
-    world.data.admin = crate::data::AdminData::load_from(crate::data::DIST_GAME);
-    world.data.experience = crate::data::ExperienceData::load_from(crate::data::DIST_GAME);
+    world.data.admin = crate::data::AdminData::load_from(crate::data::DIST_GAME).into();
+    world.data.experience = crate::data::ExperienceData::load_from(crate::data::DIST_GAME).into();
     let _rx = ingame_caster(&mut world, 1, OWNER, 0, 0);
     world
         .objects
@@ -338,7 +338,7 @@ fn zone_check_names_the_castle_point() {
     let (mut world, _db, mut gm, _pl) = gm_and_player();
     world.cfg.character.random_respawn_in_town = false;
     world.data.residence_restart_points =
-        crate::data::castle_zone_data::load_residence_restart_points(crate::data::DIST_GAME);
+        crate::data::castle_zone_data::load_residence_restart_points(crate::data::DIST_GAME).into();
     let mut clan = test_clan(700, GM);
     clan.castle_id = 1;
     world.clans.insert(700, clan);

@@ -86,7 +86,7 @@ fn a_class_switch_drops_the_setskill_grants() {
     let mut sub = base.clone();
     sub.class_id = 3;
     all.push(sub);
-    world.data.player_templates = crate::data::PlayerTemplateData::from_vec(all);
+    world.data.player_templates = crate::data::PlayerTemplateData::from_vec(all).into();
     let _rx = ingame_caster(&mut world, 1, PL, 0, 0);
     add_subclass(&mut world, PL, 3).unwrap();
     // As `//setskill 7777 2` and `//setskill 7778 5` over a known level 1.
@@ -261,7 +261,7 @@ fn a_permanent_admin_spawn_is_written_and_deleted() {
 #[test]
 fn spawn_misc_fills_the_misc_room() {
     let (mut world, _db, _gm, _pl) = gm_and_player();
-    world.data.npc_data = crate::data::NpcData::empty();
+    world.data.npc_data = crate::data::NpcData::empty().into();
     register_npc_vitals(&mut world, 3, "Folk", 1, 100.0, 50.0);
     register_npc_vitals(&mut world, 5, "Monster", 1, 100.0, 50.0);
     register_npc_vitals(&mut world, 7, "GrandBoss", 1, 100.0, 50.0);
@@ -295,7 +295,7 @@ fn spawn_misc_fills_the_misc_room() {
 fn gm_with_pet() -> (World, i32, UnboundedReceiver<bytes::Bytes>) {
     use super::servitor_tests::{OWNER, servitor_world, summoned_pet};
     let (mut world, _db, _l) = servitor_world();
-    world.data.admin = crate::data::AdminData::load_from(crate::data::DIST_GAME);
+    world.data.admin = crate::data::AdminData::load_from(crate::data::DIST_GAME).into();
     let rx = ingame_caster(&mut world, 1, OWNER, 0, 0);
     world
         .objects

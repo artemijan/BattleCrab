@@ -28,7 +28,7 @@ fn weight_world() -> (World, db::CmdRx, UnboundedReceiver<LoginLinkCommand>) {
     // The synthetic world uses `StatBonus::empty()`, where every bonus is 1.0 —
     // so the CON-derived limit could not vary and the test below would be
     // asserting against a constant.
-    world.data.stat_bonus = crate::data::StatBonus::load_from(DIST);
+    world.data.stat_bonus = crate::data::StatBonus::load_from(DIST).into();
     (world, db, l)
 }
 

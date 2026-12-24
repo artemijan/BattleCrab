@@ -250,7 +250,7 @@ fn the_skill_page_lists_servitor_skills() {
 
 fn transform_world() -> World {
     let (mut world, ..) = test_world();
-    world.data.transforms = crate::data::TransformData::load_from(crate::data::DIST_GAME);
+    world.data.transforms = crate::data::TransformData::load_from(crate::data::DIST_GAME).into();
     let _rx = ingame_player(&mut world, 1, PLAYER, 0, 0, 0);
     // The template's collision matches the fixture's spawned `Collision`.
     register_npc_vitals(&mut world, 90_004, "Monster", 40, 100.0, 50.0);

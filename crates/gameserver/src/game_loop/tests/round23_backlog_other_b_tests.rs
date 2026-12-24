@@ -111,7 +111,7 @@ fn restored_subclass_rows_are_clamped() {
     world.cfg.character.base_subclass_level = 40;
     world.cfg.character.max_subclass_level = 80;
     world.data.experience =
-        crate::data::ExperienceData::from_table((0..=112).map(|l| l * 1000).collect(), 111);
+        crate::data::ExperienceData::from_table((0..=112).map(|l| l * 1000).collect(), 111).into();
     let slot = |level: i32, exp: i64, dual: bool| SubClass {
         class_id: 1,
         class_index: 1,

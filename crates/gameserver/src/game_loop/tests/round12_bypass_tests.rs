@@ -73,7 +73,8 @@ fn loc_inside_a_respawn_zone_names_the_restart_region() {
             region("zone_town", 1000, vec![]),
         ],
         vec![zone],
-    );
+    )
+    .into();
     let mut rx = ingame_player(&mut world, 1, 3001, 0, 0, 0);
     let mut out_rx = ingame_player(&mut world, 2, 3002, 5000, 5000, 0);
     drain(&mut rx);

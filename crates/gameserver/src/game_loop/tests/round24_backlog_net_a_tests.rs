@@ -54,7 +54,7 @@ fn a_paralysis_drops_the_attack_stance() {
 fn a_transformed_summon_shows_its_form_and_nothing_else_changes() {
     use crate::model::components::summons::{ServitorOf, SummonTransform};
     let (mut world, ..) = test_world();
-    world.data.transforms = crate::data::TransformData::load_from(crate::data::DIST_GAME);
+    world.data.transforms = crate::data::TransformData::load_from(crate::data::DIST_GAME).into();
     let _rx = ingame_player(&mut world, 1, ME, 1000, 1000, 0);
     add_test_npc(&mut world, PET, 12077, "Servitor", 5, 1050, 1000, 0);
     world.objects.add_components(

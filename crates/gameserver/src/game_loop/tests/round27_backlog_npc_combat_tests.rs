@@ -84,7 +84,7 @@ fn an_npc_archer_never_waits_out_a_reload() {
 fn an_untransformed_summon_thinks_at_once() {
     use crate::model::components::summons::{ServitorOf, SummonTransform};
     let (mut world, ..) = test_world();
-    world.data.transforms = crate::data::TransformData::load_from(crate::data::DIST_GAME);
+    world.data.transforms = crate::data::TransformData::load_from(crate::data::DIST_GAME).into();
     let _rx = player_at(&mut world, 1000, 1000);
     // A test template of the AI subtree the think entry serves.
     add_test_npc(&mut world, PET, SUMMON_NPC, "Monster", 5, 1050, 1000, 0);

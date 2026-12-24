@@ -616,7 +616,7 @@ fn a_multisell_consuming_a_worn_ingredient_takes_its_option_back() {
 #[test]
 fn admin_augment_sets_one_option_and_applies_it() {
     let (mut world, ..) = augment_world();
-    world.data.admin = crate::data::AdminData::load_from(crate::data::DIST_GAME);
+    world.data.admin = crate::data::AdminData::load_from(crate::data::DIST_GAME).into();
     let mut rx = ingame_player_access(&mut world, CID, PLAYER, 100);
     world.id_pool = 0x4200_0000..0x4200_0100;
     for id in [4002, 4003] {

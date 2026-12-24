@@ -429,7 +429,7 @@ pub(crate) fn handle_db_event(world: &mut World, event: DbEvent) {
         }
         DbEvent::ClanHallsLoaded { rows } => {
             // Start from the static defs, then overlay persisted ownership.
-            let mut halls = world.data.clan_halls.clone();
+            let mut halls = (*world.data.clan_halls).clone();
             for row in &rows {
                 if let Some(hall) = halls.get_mut(&row.id) {
                     hall.owner_id = row.owner_id;

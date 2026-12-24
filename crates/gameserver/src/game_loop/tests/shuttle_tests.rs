@@ -25,7 +25,7 @@ const MOVE: i16 = 0xCE;
 
 fn fixture() -> (World, UnboundedReceiver<bytes::Bytes>, i32) {
     let (mut world, ..) = combat_test_world();
-    world.data.shuttles = crate::data::shuttle_data::ShuttleData::load_from(DIST_GAME);
+    world.data.shuttles = crate::data::shuttle_data::ShuttleData::load_from(DIST_GAME).into();
     let doors = crate::data::DoorData::load_from(DIST_GAME);
     for id in [ENTRANCE_DOOR, DEPTHS_DOOR] {
         let t = doors.get(id).unwrap().clone();
@@ -264,7 +264,7 @@ fn a_gms_fence_shows_bars_the_way_and_goes() {
 fn the_fence_list_reaches_its_last_page() {
     let (mut world, ..) = admin_world();
     world.data.root = DIST_GAME.to_string();
-    world.data.fences = crate::data::fence_data::FenceData::load_from(DIST_GAME);
+    world.data.fences = crate::data::fence_data::FenceData::load_from(DIST_GAME).into();
     crate::game_loop::space::fences::spawn_all(&mut world);
     let mut gm = ingame_player_access(&mut world, 1, RIDER, 100);
     for _ in 0..10 {

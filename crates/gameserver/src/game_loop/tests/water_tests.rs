@@ -370,7 +370,8 @@ fn the_breath_base_is_the_base_class_template_value() {
             base_breath: 80,
             ..Default::default()
         },
-    ]);
+    ])
+    .into();
     assert_eq!(water::breath_ms(&world, oid), 48_000);
 }
 

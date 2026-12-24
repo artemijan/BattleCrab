@@ -12,7 +12,8 @@ fn admin_grandboss_status_panel_and_actions() {
     use model::grand_boss::GrandBoss;
     let (mut world, ..) = admin_world();
     world.data.root = crate::data::DIST_GAME.to_string();
-    world.data.zone_data = crate::data::zone_data::ZoneData::load_from(crate::data::DIST_GAME);
+    world.data.zone_data =
+        crate::data::zone_data::ZoneData::load_from(crate::data::DIST_GAME).into();
     // Queen Ant alive (status 0); Antharas dead (status 3) with a known respawn.
     world.grand_bosses.insert(
         29001,

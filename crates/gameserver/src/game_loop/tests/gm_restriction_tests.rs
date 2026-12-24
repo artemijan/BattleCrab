@@ -45,7 +45,7 @@ fn say_line(pkt: &[u8]) -> Option<(String, String)> {
 
 fn gm_world() -> World {
     let (mut world, ..) = test_world();
-    world.data.admin = crate::data::AdminData::load_from(crate::data::DIST_GAME);
+    world.data.admin = crate::data::AdminData::load_from(crate::data::DIST_GAME).into();
     world
 }
 

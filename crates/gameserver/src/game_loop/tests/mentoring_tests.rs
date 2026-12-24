@@ -38,9 +38,9 @@ fn set_class_and_level(world: &mut World, oid: i32, class_id: i32, level: i32) {
 fn fixture() -> Fixture {
     let (mut world, _db_tx, db_rx, _link_rx) = test_world();
     world.data.skill_data = crate::data::dist::skills_owned();
-    world.data.categories = crate::data::CategoryData::load_from(crate::data::DIST_GAME);
+    world.data.categories = crate::data::CategoryData::load_from(crate::data::DIST_GAME).into();
     world.data.mentor_coins =
-        crate::data::mentor_coins::MentorCoins::load_from(crate::data::DIST_GAME);
+        crate::data::mentor_coins::MentorCoins::load_from(crate::data::DIST_GAME).into();
     world.id_pool = 0x4400_0000..0x4400_0100;
     let mentor_rx = ingame_player(&mut world, MENTOR_CID, MENTOR, 0, 0, 0);
     let mentee_rx = ingame_player(&mut world, MENTEE_CID, MENTEE, 100, 0, 0);

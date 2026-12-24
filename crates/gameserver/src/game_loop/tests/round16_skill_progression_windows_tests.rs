@@ -252,7 +252,7 @@ fn mentees_are_listed_by_id() {
 
 fn sayune_jumper(map_id: i32) -> World {
     let (mut world, ..) = test_world();
-    world.data.sayune = SayuneData::load_from(crate::data::DIST_GAME);
+    world.data.sayune = SayuneData::load_from(crate::data::DIST_GAME).into();
     let _rx = ingame_player(&mut world, 1, PLAYER, 0, 0, 0);
     let map = world.data.sayune.map(map_id).unwrap().clone();
     world.objects.add_components(

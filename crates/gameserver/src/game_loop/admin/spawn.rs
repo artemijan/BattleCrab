@@ -1344,7 +1344,7 @@ pub(super) fn admin_spawn_phase(world: &mut World, client_id: u32, night: bool) 
 /// `SpawnData.init()` re-reads `data/spawns/**` from disk.
 pub(super) fn admin_spawn_reload(world: &mut World) {
     let root = world.data.root.clone();
-    world.data.spawn_data = crate::data::SpawnData::load_from(&root);
+    world.data.spawn_data = crate::data::SpawnData::load_from(&root).into();
     admin_respawnall(world);
 }
 

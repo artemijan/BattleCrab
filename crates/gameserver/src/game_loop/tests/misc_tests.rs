@@ -65,7 +65,7 @@ fn stored_cp_is_restored_on_login() {
     let mut t = human_fighter_template();
     t.cp_table = vec![0.0; 90];
     t.cp_table[1] = 100.0;
-    world.data.player_templates = crate::data::PlayerTemplateData::from_vec(vec![t]);
+    world.data.player_templates = crate::data::PlayerTemplateData::from_vec(vec![t]).into();
 
     let mut chr = dummy_char(3101, "Restored");
     chr.cur_cp = 42.0;

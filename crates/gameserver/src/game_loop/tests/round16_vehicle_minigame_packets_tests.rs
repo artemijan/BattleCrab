@@ -252,7 +252,7 @@ fn a_rooted_lift_rider_cannot_walk_about_the_lift() {
     const LIFT_RIDER: i32 = 3001;
     const CRUMA: (i32, i32, i32) = (17728, 114176, -3502);
     let (mut world, ..) = combat_test_world();
-    world.data.shuttles = crate::data::shuttle_data::ShuttleData::load_from(DIST_GAME);
+    world.data.shuttles = crate::data::shuttle_data::ShuttleData::load_from(DIST_GAME).into();
     let doors = crate::data::DoorData::load_from(DIST_GAME);
     for id in [20210004, 20210005] {
         let t = doors.get(id).unwrap().clone();

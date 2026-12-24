@@ -77,7 +77,8 @@ fn overhit_world() -> (World, db::CmdRx, UnboundedReceiver<LoginLinkCommand>) {
             0, 0, 1000, 5000, 20_000, 100_000, 500_000, 2_000_000, 10_000_000,
         ],
         8,
-    );
+    )
+    .into();
     world
         .data
         .skill_data

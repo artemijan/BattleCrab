@@ -331,7 +331,7 @@ fn cursed_world() -> (World, db::CmdRx) {
     let (mut world, _db, db_rx, _l) = test_world();
     const ROOT: &str = crate::data::DIST_GAME;
     world.data.root = ROOT.to_string();
-    world.data.cursed_weapons = crate::data::CursedWeaponData::load_from(ROOT);
+    world.data.cursed_weapons = crate::data::CursedWeaponData::load_from(ROOT).into();
     world.cursed_weapons = cursed_weapon::from_config(&world.data);
     (world, db_rx)
 }
@@ -372,7 +372,7 @@ fn a_dropped_cursed_weapon_is_not_saved_as_held() {
 fn the_next_wielder_inherits_the_kill_tally() {
     let (mut world, _db_rx) = cursed_world();
     world.data.skill_data = dist::skills_owned();
-    world.data.transforms = crate::data::TransformData::load_from(crate::data::DIST_GAME);
+    world.data.transforms = crate::data::TransformData::load_from(crate::data::DIST_GAME).into();
     world.data.item_data = dist::items_owned();
     world.cursed_weapons = cursed_weapon::from_config(&world.data);
     world.id_pool = 0x3100_0000..0x3100_0100;

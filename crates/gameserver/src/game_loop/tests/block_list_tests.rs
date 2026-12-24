@@ -133,7 +133,7 @@ fn the_block_refusals_each_have_their_own_answer() {
     // A GM cannot be blocked. `GameData::for_test` ships `AdminData::empty()`,
     // where *no* access level is a GM — so the real table has to be loaded or
     // this case silently exercises the ordinary-player path instead.
-    world.data.admin = crate::data::AdminData::load_from(crate::data::DIST_GAME);
+    world.data.admin = crate::data::AdminData::load_from(crate::data::DIST_GAME).into();
     world
         .objects
         .get_component_mut::<Player>(&2002)
@@ -399,7 +399,7 @@ fn unblock_runs_the_same_refusals_as_block() {
     block_list::handle_request_block(&mut world, 1, &block_body(UNBLOCK, Some("P2001")));
     assert!(drain(&mut rx_a).is_empty(), "naming yourself is silent");
 
-    world.data.admin = crate::data::AdminData::load_from(crate::data::DIST_GAME);
+    world.data.admin = crate::data::AdminData::load_from(crate::data::DIST_GAME).into();
     world
         .objects
         .get_component_mut::<Player>(&2002)

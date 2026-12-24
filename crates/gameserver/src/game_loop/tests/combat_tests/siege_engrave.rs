@@ -358,7 +358,8 @@ fn a_castle_side_has_its_npcs_and_its_banner() {
 
     let (mut world, _db, _l) = quest_test_world();
     world.data.castle_siege_guards =
-        crate::data::castle_siege_guards::CastleSiegeGuards::load_from(crate::data::DIST_GAME);
+        crate::data::castle_siege_guards::CastleSiegeGuards::load_from(crate::data::DIST_GAME)
+            .into();
     for id in [CHAMBERLAIN_OF_LIGHT, PROCLAIMER, CHAMBERLAIN_OF_DARKNESS] {
         register_npc(&mut world, id, "Folk", 70);
     }

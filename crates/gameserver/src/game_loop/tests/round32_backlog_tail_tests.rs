@@ -166,7 +166,7 @@ fn a_weight_band_at_login_is_listed_as_4270() {
     t.is_stackable = true;
     world.data.item_data.insert_for_test(t);
     world.data.skill_data = dist::skills_owned();
-    world.data.stat_bonus = crate::data::StatBonus::load_from(crate::data::DIST_GAME);
+    world.data.stat_bonus = crate::data::StatBonus::load_from(crate::data::DIST_GAME).into();
 
     let pkts = log_in(
         &mut world,

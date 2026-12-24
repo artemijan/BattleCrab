@@ -159,7 +159,8 @@ fn the_offset_destination_is_truncated() {
 #[test]
 fn a_hall_lease_check_waits_for_the_clans() {
     let (mut world, _db, _l) = combat_test_world();
-    world.data.clan_halls = crate::data::clan_hall_data::load_clan_halls(crate::data::DIST_GAME);
+    world.data.clan_halls =
+        crate::data::clan_hall_data::load_clan_halls(crate::data::DIST_GAME).into();
     let lease_checks = |world: &World| {
         world
             .scheduler

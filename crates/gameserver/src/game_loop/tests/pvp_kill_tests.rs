@@ -466,7 +466,7 @@ fn a_pvp_zone_exempts_an_ordinary_player_but_not_a_gm() {
             // `is_gm` resolves the access level through `AccessLevels.xml`,
             // which the fixture world ships empty — without the real table a
             // level-100 character is not a GM and the branch never runs.
-            world.data.admin = crate::data::AdminData::load_from(crate::data::DIST_GAME);
+            world.data.admin = crate::data::AdminData::load_from(crate::data::DIST_GAME).into();
             world
                 .objects
                 .get_component_mut::<Player>(&KILLER)

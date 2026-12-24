@@ -34,7 +34,8 @@ const PLAYER_OID: i32 = 3101;
 fn shop_world(npc_id: i32) -> (World, db::CmdRx, UnboundedReceiver<bytes::Bytes>) {
     let (mut world, db_rx, _link_rx) = quest_test_world();
     world.data.item_data = dist::items_owned();
-    world.data.multisells = MultisellData::load_from(DIST, &world.data.item_data, true, true);
+    world.data.multisells =
+        MultisellData::load_from(DIST, &world.data.item_data, true, true).into();
     add_test_npc(&mut world, NPC_OID, npc_id, "Merchant", 70, 100, 0, 0);
     let mut rx = ingame_player(&mut world, 1, PLAYER_OID, 0, 0, 0);
     drain(&mut rx);
@@ -271,7 +272,7 @@ fn player_help_refuses_a_traversal_path() {
 fn territory_status_answers_for_an_unowned_castle() {
     let (mut world, _db_rx, mut rx) = shop_world(FISHERMAN_ID);
     world.data.root = DIST.to_string();
-    world.data.zone_data = crate::data::zone_data::ZoneData::load_from(DIST);
+    world.data.zone_data = crate::data::zone_data::ZoneData::load_from(DIST).into();
     drain(&mut rx);
 
     handle_request_bypass_to_server(
@@ -300,7 +301,7 @@ fn territory_status_answers_for_an_unowned_castle() {
 fn territory_status_names_the_lord_of_an_owned_castle() {
     let (mut world, _db_rx, mut rx) = shop_world(FISHERMAN_ID);
     world.data.root = DIST.to_string();
-    world.data.zone_data = crate::data::zone_data::ZoneData::load_from(DIST);
+    world.data.zone_data = crate::data::zone_data::ZoneData::load_from(DIST).into();
     // The NPC sits at (0,0,0); `findNearestCastle` picks whichever that is.
     let castle_id = world.data.zone_data.nearest_castle_at(0, 0, 0).unwrap();
     world.castles = vec![castle_row(castle_id, "Giran")];

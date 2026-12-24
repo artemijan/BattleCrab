@@ -53,7 +53,7 @@ fn admin_ride_and_unride() {
 #[test]
 fn admin_mounted_blocks_horse_and_transform() {
     let (mut world, ..) = admin_world();
-    world.data.transforms = crate::data::TransformData::load_from(crate::data::DIST_GAME);
+    world.data.transforms = crate::data::TransformData::load_from(crate::data::DIST_GAME).into();
     let mut gm_rx = ingame_player_access(&mut world, 1, 8925, 100);
     drain(&mut gm_rx);
 
@@ -90,7 +90,7 @@ fn admin_mounted_blocks_horse_and_transform() {
 #[test]
 fn admin_transform_refused_in_water() {
     let (mut world, ..) = admin_world();
-    world.data.transforms = crate::data::TransformData::load_from(crate::data::DIST_GAME);
+    world.data.transforms = crate::data::TransformData::load_from(crate::data::DIST_GAME).into();
     let mut rx = ingame_player_access(&mut world, 1, 8925, 100);
     drain(&mut rx);
 
@@ -141,7 +141,7 @@ fn admin_transform_refused_in_water() {
 #[test]
 fn admin_ride_bike_transforms_and_reverts() {
     let (mut world, ..) = admin_world();
-    world.data.transforms = crate::data::TransformData::load_from(crate::data::DIST_GAME);
+    world.data.transforms = crate::data::TransformData::load_from(crate::data::DIST_GAME).into();
     world.data.skill_data = dist::skills_owned();
     // Jet bike (20001) exists in the dist with run=170 + a Dismount skill.
     let bike = world
@@ -238,7 +238,7 @@ fn admin_ride_bike_transforms_and_reverts() {
 #[test]
 fn dismount_skill_reverts_gm_ride_transform() {
     let (mut world, ..) = admin_world();
-    world.data.transforms = crate::data::TransformData::load_from(crate::data::DIST_GAME);
+    world.data.transforms = crate::data::TransformData::load_from(crate::data::DIST_GAME).into();
     world.data.skill_data = dist::skills_owned();
 
     let mut gm_rx = ingame_player_access(&mut world, 1, 8935, 100);
@@ -302,7 +302,7 @@ fn dismount_skill_reverts_gm_ride_transform() {
 #[test]
 fn transform_skills_never_persist() {
     let (mut world, ..) = admin_world();
-    world.data.transforms = crate::data::TransformData::load_from(crate::data::DIST_GAME);
+    world.data.transforms = crate::data::TransformData::load_from(crate::data::DIST_GAME).into();
     world.data.skill_data = dist::skills_owned();
     let bike_skills: Vec<i32> = world
         .data
@@ -364,7 +364,7 @@ fn transform_skills_never_persist() {
 fn a_learned_skill_shared_with_a_transform_survives_it() {
     use crate::model::components::skills::TransformGrantedSkills;
     let (mut world, ..) = admin_world();
-    world.data.transforms = crate::data::TransformData::load_from(crate::data::DIST_GAME);
+    world.data.transforms = crate::data::TransformData::load_from(crate::data::DIST_GAME).into();
     // What `GameData::load_from` does with the real trees, which teach 28.
     world
         .data
@@ -451,7 +451,7 @@ fn login_drops_only_transform_only_rows() {
     transforms.forget_learnable(&std::collections::BTreeSet::from([28]));
     assert!(!transforms.is_transform_skill(28));
     assert!(transforms.is_transform_skill(5437));
-    world.data.transforms = transforms;
+    world.data.transforms = transforms.into();
     let mut chr = dummy_char(8948, "Knight");
     chr.skills = vec![(28, 30, 0), (5437, 2, 0)];
     Player::from_char(&world.data, &chr).spawn_into(&mut world);
@@ -486,12 +486,12 @@ fn basic_action_lists(pkts: &[Vec<u8>]) -> Vec<Vec<i32>> {
 #[test]
 fn admin_transform_swaps_and_restores_the_action_bar() {
     let (mut world, ..) = admin_world();
-    world.data.transforms = crate::data::TransformData::load_from(crate::data::DIST_GAME);
+    world.data.transforms = crate::data::TransformData::load_from(crate::data::DIST_GAME).into();
     world.data.skill_data = dist::skills_owned();
     // The fixture world ships an *empty* ActionData, which would make the
     // restore leg below compare an empty bar against an empty bar and pass
     // while proving nothing. Load the real one.
-    world.data.action_data = crate::data::ActionData::load_from(crate::data::DIST_GAME);
+    world.data.action_data = crate::data::ActionData::load_from(crate::data::DIST_GAME).into();
 
     // Transform 105 is one of the two forms a *player* can actually enter on
     // this dist (the Rabbits event casts it), which is why it is the one worth
@@ -544,7 +544,7 @@ fn admin_transform_swaps_and_restores_the_action_bar() {
 #[test]
 fn transform_base_replaces_the_weapon_only_for_non_combat_forms() {
     let (mut world, ..) = admin_world();
-    world.data.transforms = crate::data::TransformData::load_from(crate::data::DIST_GAME);
+    world.data.transforms = crate::data::TransformData::load_from(crate::data::DIST_GAME).into();
     world.data.skill_data = dist::skills_owned();
     // The fixture's single synthetic class template does not cover the test
     // player's class, so `recalculate_stats` would fall back to
@@ -650,7 +650,7 @@ fn transform_base_replaces_the_weapon_only_for_non_combat_forms() {
 #[test]
 fn admin_untransform_stops_the_transform_buff() {
     let (mut world, ..) = admin_world();
-    world.data.transforms = crate::data::TransformData::load_from(crate::data::DIST_GAME);
+    world.data.transforms = crate::data::TransformData::load_from(crate::data::DIST_GAME).into();
     world
         .data
         .skill_data

@@ -221,7 +221,7 @@ fn nearest_castle_resolves_the_mammon_towns() {
 fn mammon_spawn_announces_the_town() {
     let (mut world, _db, _l) = combat_test_world();
     register_mammon_templates(&mut world);
-    world.data.zone_data = ZoneData::load_from(DIST);
+    world.data.zone_data = ZoneData::load_from(DIST).into();
     world.castles = vec![castle_row(3, "Giran"), castle_row(5, "Aden")];
     world.cfg.npc.announce_mammon_spawn = true;
     let mut rx = ingame_player(&mut world, 1, 8804, 0, 0, 0);
@@ -308,7 +308,7 @@ fn castle_world(
     npc_pos: (i32, i32, i32),
 ) -> (World, db::CmdRx, UnboundedReceiver<LoginLinkCommand>) {
     let (mut world, db, l) = quest_test_world();
-    world.data.zone_data = ZoneData::load_from(DIST);
+    world.data.zone_data = ZoneData::load_from(DIST).into();
     world.castles = vec![castle_row(GLUDIO, "Gludio")];
     world.sieges.insert(GLUDIO, Siege::new(GLUDIO));
     add_test_npc(

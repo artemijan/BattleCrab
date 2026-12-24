@@ -210,7 +210,7 @@ fn admin_kick_disconnects_target() {
 #[test]
 fn admin_add_exp_sp_grants_to_target() {
     let (mut world, ..) = admin_world();
-    world.data.experience = crate::data::ExperienceData::load_from(crate::data::DIST_GAME);
+    world.data.experience = crate::data::ExperienceData::load_from(crate::data::DIST_GAME).into();
     let mut gm_rx = ingame_player_access(&mut world, 1, 7301, 100);
     world.objects.add_components(&7301, TargetRef(Some(7301)));
     drain(&mut gm_rx);
@@ -275,7 +275,7 @@ fn admin_character_info_by_name_sets_target() {
 #[test]
 fn admin_add_exp_sp_without_target_is_invalid() {
     let (mut world, ..) = admin_world();
-    world.data.experience = crate::data::ExperienceData::load_from(crate::data::DIST_GAME);
+    world.data.experience = crate::data::ExperienceData::load_from(crate::data::DIST_GAME).into();
     let mut gm_rx = ingame_player_access(&mut world, 1, 7301, 100);
     let exp_before = world.objects.get_component::<Player>(&7301).unwrap().exp;
     drain(&mut gm_rx);
@@ -299,7 +299,7 @@ fn admin_add_exp_sp_without_target_is_invalid() {
 #[test]
 fn admin_set_and_add_level() {
     let (mut world, ..) = admin_world();
-    world.data.experience = crate::data::ExperienceData::load_from(crate::data::DIST_GAME);
+    world.data.experience = crate::data::ExperienceData::load_from(crate::data::DIST_GAME).into();
     let mut gm_rx = ingame_player_access(&mut world, 1, 7305, 100);
     drain(&mut gm_rx);
     // Both commands act on a targeted player; the GM targets itself.
@@ -328,7 +328,7 @@ fn admin_set_and_add_level() {
 #[test]
 fn admin_set_level_refuses_past_the_cap_and_clamps_at_it() {
     let (mut world, ..) = admin_world();
-    world.data.experience = crate::data::ExperienceData::load_from(crate::data::DIST_GAME);
+    world.data.experience = crate::data::ExperienceData::load_from(crate::data::DIST_GAME).into();
     let mut gm_rx = ingame_player_access(&mut world, 1, 7306, 100);
     // `//set_level` needs a player target; the GM targets itself.
     world.objects.add_components(&7306, TargetRef(Some(7306)));
@@ -822,7 +822,7 @@ fn admin_setparam_fixes_and_clears_a_stat() {
 fn setclass_drops_a_dye_the_new_class_cannot_wear() {
     use model::components::skills::HennaSlots;
     let (mut world, ..) = admin_world();
-    world.data.hennas = crate::data::HennaData::load_from(crate::data::DIST_GAME);
+    world.data.hennas = crate::data::HennaData::load_from(crate::data::DIST_GAME).into();
     world.data.player_templates = dist::player_templates_owned();
     let _rx = ingame_player_access(&mut world, 1, 7140, 100);
 

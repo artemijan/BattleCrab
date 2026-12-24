@@ -123,7 +123,8 @@ fn support_world() -> (World, db::CmdRx, UnboundedReceiver<LoginLinkCommand>) {
     world.data.npc_ai_skills = crate::data::npc_ai_skills::NpcAiSkillIndex::build(
         &world.data.npc_data,
         &world.data.skill_data,
-    );
+    )
+    .into();
     world.next_npc_object_id = STRANGER + 1;
     (world, db, l)
 }

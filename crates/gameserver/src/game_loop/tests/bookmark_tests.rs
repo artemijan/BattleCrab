@@ -241,7 +241,8 @@ fn combat_and_death_refuse() {
 #[test]
 fn no_bookmark_zones_refuse() {
     let (mut world, mut rx) = world();
-    world.data.zone_data = crate::data::zone_data::ZoneData::load_from(crate::data::DIST_GAME);
+    world.data.zone_data =
+        crate::data::zone_data::ZoneData::load_from(crate::data::DIST_GAME).into();
     assert!(!world.data.zone_data.no_bookmark_at(1000, 2000, 0));
     bookmarks::add_slots(&mut world, ME, 3);
     give(&mut world, FLAG, 1);
