@@ -52,6 +52,9 @@ tests pay it.
 
 ### A. CI pipeline (no test changes): about 25.9 → 12 min wall
 
+**Done 2026-12-24** (approved by the user): no build step, `CARGO_PROFILE_DEV_DEBUG=0`,
+`nextest archive` + four `--partition hash:i/4` shard jobs. The PostgreSQL run stays off.
+
 1. **Drop the `cargo build --workspace` step**, or replace it with
    `cargo build --bins` only if a binary must be checked. nextest compiles
    everything the tests need. Saves about 3 min.
