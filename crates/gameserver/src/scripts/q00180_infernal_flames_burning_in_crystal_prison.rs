@@ -78,17 +78,23 @@ impl QuestScript for Q00180InfernalFlamesBurningInCrystalPrison {
     }
 
     fn on_kill(&self, ctx: &mut QuestCtx) {
-        let range = ctx.world.cfg.character.alt_party_range;
-        for player in ctx.players_for_each(true, false) {
-            if !ctx.in_range_of_npc(player, range, false) {
-                continue;
-            }
-            ctx.retarget(player);
-            if ctx.is_cond(1) {
-                ctx.give_items(BELETH_MARK, 1);
-                ctx.play_sound(quest_sounds::ITEMGET);
-                ctx.set_cond(2, true);
-            }
+        proof_for_the_party(ctx, BELETH_MARK);
+    }
+}
+
+/// Fioren's two raid quests (180, 181): every party member near the kill and
+/// at cond 1 gets the proof, with the item sound, and moves to cond 2.
+pub(crate) fn proof_for_the_party(ctx: &mut QuestCtx, proof: i32) {
+    let range = ctx.world.cfg.character.alt_party_range;
+    for player in ctx.players_for_each(true, false) {
+        if !ctx.in_range_of_npc(player, range, false) {
+            continue;
+        }
+        ctx.retarget(player);
+        if ctx.is_cond(1) {
+            ctx.give_items(proof, 1);
+            ctx.play_sound(quest_sounds::ITEMGET);
+            ctx.set_cond(2, true);
         }
     }
 }

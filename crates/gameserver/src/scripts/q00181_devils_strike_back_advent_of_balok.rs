@@ -4,6 +4,7 @@
 //! F176 on the start button. F237: the reward button paid at any step.
 
 use crate::game_loop::quests::{QuestCtx, QuestScript};
+use crate::network::server_packets::quest_sounds;
 
 const FIOREN: i32 = 33044;
 const BALOK: i32 = 29218;
@@ -63,6 +64,7 @@ impl QuestScript for Q00181DevilsStrikeBackAdventOfBalok {
             "reward" if ctx.is_cond(2) => {
                 ctx.add_exp_and_sp(886_750_000, 414_855_000);
                 ctx.give_adena(37_128_000, true);
+                ctx.play_sound(quest_sounds::ITEMGET);
                 ctx.exit_quest(false, true);
                 let (prize, page) = match ctx.roll(3) {
                     0 => (EWR, "33044-09.html"),
@@ -92,16 +94,8 @@ impl QuestScript for Q00181DevilsStrikeBackAdventOfBalok {
     }
 
     fn on_kill(&self, ctx: &mut QuestCtx) {
-        let range = ctx.world.cfg.character.alt_party_range;
-        for player in ctx.players_for_each(true, false) {
-            if !ctx.in_range_of_npc(player, range, false) {
-                continue;
-            }
-            ctx.retarget(player);
-            if ctx.is_cond(1) {
-                ctx.give_items(CONTRACT, 1);
-                ctx.set_cond(2, true);
-            }
-        }
+        crate::scripts::q00180_infernal_flames_burning_in_crystal_prison::proof_for_the_party(
+            ctx, CONTRACT,
+        );
     }
 }

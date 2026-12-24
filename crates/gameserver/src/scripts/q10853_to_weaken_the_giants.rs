@@ -146,11 +146,14 @@ impl QuestScript for Q10853ToWeakenTheGiants {
             return;
         }
         ctx.set_var(&key, (killed + 1).to_string());
-        ctx.send_npc_log_list();
+        // Java sends the list once a kill, from `onKill`. The kill dispatch's
+        // tail sends it while the step lasts, so only the step's last kill,
+        // after which the list is empty, sends its own.
         if mobs
             .iter()
             .all(|mob| ctx.get_int(&mob.to_string()) >= needed)
         {
+            ctx.send_npc_log_list();
             ctx.set_cond(next, true);
         } else {
             ctx.play_sound(quest_sounds::ITEMGET);
