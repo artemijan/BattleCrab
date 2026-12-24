@@ -167,10 +167,10 @@ fn admin_cursed_weapons_info_add_remove() {
 }
 
 /// Java returns from `//cw_add` and `//cw_remove` without touching the
-/// `cwinfo.htm` window. Round 21: the port redrew it after both, a deviation
-/// the round removed.
+/// `cwinfo.htm` window, which then offers stale buttons; the port redraws it
+/// after both (J, fixed).
 #[test]
-fn cursed_weapon_panel_is_not_redrawn_after_give_and_remove() {
+fn cursed_weapon_panel_redraws_after_give_and_remove() {
     const ROOT: &str = crate::data::DIST_GAME;
     let (mut world, _db_tx, _db_rx, _link) = admin_world();
     world.data.root = ROOT.to_string();
@@ -200,10 +200,8 @@ fn cursed_weapon_panel_is_not_redrawn_after_give_and_remove() {
         ]
         .concat(),
     );
-    assert!(
-        last_admin_html(&drain(&mut rx)).is_none(),
-        "the give leaves the window alone"
-    );
+    let html = last_admin_html(&drain(&mut rx)).expect("the panel is redrawn");
+    assert!(html.contains("Remove"), "the live weapon offers Remove");
     let idx = world
         .cursed_weapons
         .iter()
@@ -224,8 +222,8 @@ fn cursed_weapon_panel_is_not_redrawn_after_give_and_remove() {
         .concat(),
     );
     assert!(
-        last_admin_html(&drain(&mut rx)).is_none(),
-        "so does the removal"
+        last_admin_html(&drain(&mut rx)).is_some(),
+        "and after the removal"
     );
     assert!(
         !world.cursed_weapons[idx].is_activated,

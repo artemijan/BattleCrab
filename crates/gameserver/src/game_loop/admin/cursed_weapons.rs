@@ -262,6 +262,19 @@ pub(super) fn admin_cw_remove(world: &mut World, client_id: u32, args: &[&str]) 
         return;
     };
     end_of_life(world, idx);
+    redraw_panel(world, client_id);
+}
+
+/// Re-send `cwinfo.htm` after a command that changed a weapon's state (J,
+/// fixed). Java returns from `useAdminCommand` without touching the window,
+/// but its buttons are drawn from the state (`Give to Target` while the
+/// weapon is nowhere, `Remove`/`Go` once live): after a give it still offers
+/// `Give to Target` and cannot remove what it just handed out, so the GM has
+/// to re-open `//cw_info_menu`. Sent for the typed commands too: the
+/// dispatcher cannot tell them from the panel's buttons. `//cw_goto` changes
+/// no state and is left alone.
+fn redraw_panel(world: &mut World, client_id: u32) {
+    admin_cw_info_menu(world, client_id);
 }
 
 /// `//cw_add <id|name>` — give the weapon to the GM's target (or the GM) and
@@ -270,8 +283,8 @@ pub(super) fn admin_cw_remove(world: &mut World, client_id: u32, args: &[&str]) 
 ///
 /// Round 21: a target already cursed was refused here, on the belief that
 /// Java's `addItem` skips the manager; it does not, so the held weapon takes
-/// the stage bonus and the new one is erased, as on a pickup. The panel was
-/// redrawn after a give or a removal, which Java does not do.
+/// the stage bonus and the new one is erased, as on a pickup. The panel is
+/// redrawn after a give (see [`redraw_panel`]).
 pub(crate) fn admin_cw_add(world: &mut World, client_id: u32, gm_object_id: i32, args: &[&str]) {
     let Some(idx) = resolve(world, client_id, args) else {
         return;
@@ -298,6 +311,7 @@ pub(crate) fn admin_cw_add(world: &mut World, client_id: u32, gm_object_id: i32,
         // J, fixed: Java's `reActivate` then flags the erased weapon activated
         // again, with nobody holding it; nothing follows the erasure here.
         crate::game_loop::items::cursed_weapon::absorb_second_weapon(world, idx, target);
+        redraw_panel(world, client_id);
         return;
     }
     // `CursedWeapon.activate`: a mounted target is set down first; a refused
@@ -318,6 +332,7 @@ pub(crate) fn admin_cw_add(world: &mut World, client_id: u32, gm_object_id: i32,
     world.cursed_weapons[idx].end_time = now_millis() + duration * 60_000;
     save_data(world, idx);
     super::super::items::cursed_weapon::arm_expiry(world, idx);
+    redraw_panel(world, client_id);
 }
 
 /// Port of `CursedWeapon.activate` (via `addItem`) + the admin `setEndTime`/

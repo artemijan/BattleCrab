@@ -34,7 +34,7 @@ Compared and matching, with round 3's F163 (a missing number prints the syntax l
 2. **M: `addItem(QUEST, …, true)`** tells the target "You have earned $s1." (`YOU_HAVE_EARNED_S1`, 54, checked) before the grant. **F**.
 3. **M: a mounted target** is set down first (`CursedWeapon.activate`); the port equipped the weapon on a rider. **F**. Left: when the dismount is refused (a wyvern in the air) Java drops the item at the target's feet (and then mis-flags it activated); the port sends `YOU_HAVE_FAILED_TO_PICK_UP_S1` and grants nothing.
 4. **M: the lookup lines.** No argument (or a number that overflows) is the usage line *and* "Unknown cursed weapon ID."; a name or id that matches nothing only the latter. The port printed the usage line for both. **F** `resolve`. Test `cursed_weapon_lookups_answer_like_java`.
-5. **V: the panel redraw** after `//cw_add`, `//cw_remove` and the "already active" refusal (a deviation recorded in August) is removed: Java leaves the window alone. **F**. Test `cursed_weapon_panel_is_not_redrawn_after_give_and_remove` (replaces the redraw test).
+5. **V: the panel redraw** after `//cw_add` and `//cw_remove` (recorded in August) stays: Java leaves the window alone with stale buttons, so after a give it cannot remove what it handed out (J, fixed). The agent's removal was reverted at merge. Test `cursed_weapon_panel_redraws_after_give_and_remove`.
 6. Compared and matching: `//cw_info` and `//cw_info_menu` texts and rows, `//cw_goto` (holder, then the ground item, else "… isn't in the World."), `//cw_remove` (`endOfLife`), the GM fallback when no player is targeted.
 7. Left: `//cw_reload` refreshes the config fields only; Java's `load()` also re-restores the state from the database (module note).
 
@@ -67,7 +67,7 @@ Compared and matching, with F165 (both sides multiply by the random damage multi
 
 - `//grandboss_*` on Antharas/Baium run the scripts and redraw the page (no NPE line); the grand-boss pages need the zone table to count players.
 - `BaiumCheckAttack` carries `baium_oid`; `baium::handle_check_attack(world, oid)`.
-- `//cw_add` / `//cw_remove` no longer redraw `cwinfo.htm`; `//cw_add` to a cursed target erases the new weapon.
+- `//cw_add` / `//cw_remove` still redraw `cwinfo.htm` (J, fixed); `//cw_add` to a cursed target erases the new weapon.
 - `//setcharquest` on a quest the player lacks is an exception line; the old "state STARTED" form does nothing.
 - Bare `//quest_info` does nothing; `//charquestmenu` without a player target is `INVALID_TARGET`.
 
