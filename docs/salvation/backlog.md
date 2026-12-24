@@ -54,6 +54,9 @@ need an audit first. V items come first in each group.
 - [ ] **M** The `pets` DB row is deleted on only three item-destroy paths; should be every collar destroy — round13-skill-trees-item-data §7.3.2
 - [ ] **J** Drop roll kept as Java writes it: grouped drops roll per line against the cumulative chance, and the occurrence test applies the per-id rate twice (`NpcTemplate.calculateDrops`, pinned by `drop_parity_tests`); fix per the Salvation-quirks rule — 2026-12-22 §Status (Drops), §E
 - [ ] **J** Duplicate item id 48133 in two ItemData files: Java keeps whichever its hash set puts last, the port the one that sorts first; pick one rule on purpose — round8-templates §ItemData 12
+- [ ] **M** PetSkillData keeps a row whose skill is missing from SkillData (Java skips it at load) — round14-pets-clans-daily §2.1
+- [ ] **M** Pet names: `char::is_alphanumeric` accepts non-decimal numerics Java's `isLetterOrDigit` refuses (the name template refuses them next) — round14-pets-clans-daily §3.2
+- [ ] **M** PlayableStat: a missing pet level row in the level scan — round14-summons-pets §7.3
 
 ## Skills/effects
 
@@ -70,7 +73,7 @@ need an audit first. V items come first in each group.
 - [ ] **M** Not compared: DisableSkill with no `disable` list — round8-effects-control §Not reached
 - [ ] **M** Not re-audited: Heal's magic-crit roll order relative to the other rolls (single roll per cast) — round8-effects-heal-buff §Not reached
 - [ ] **M** Cancel duration uses the skill's abnormal_time instead of the BuffInfo's remaining time — round8-stats-formulas §Left as they are
-- [ ] **M** Skill `attachSkillList` parsed but unused: its only Java consumer is AutoUseTaskManager, which the port's auto-use lacks — round8-templates §SkillData 14
+- [ ] **V** Skill `attachSkillList` not used: auto use's attach checks, and `Player.useMagic`'s `getAttachedSkill` — under a stance, Elemental Spike 11011 / Crash 11017 and the other `attachToggleGroupId` skills (17) should cast as the element's variant (Feoh wizards) — round8-templates §Skill; round14-automation-handlers-flood §Left
 - [ ] **M** NPC buff stacking: apply_buff_to_npc has no abnormal-type stacking — round8-templates §Not reached
 - [ ] **M** The same skill from two casters: the buff list is keyed by skill id — round8-templates §Not reached
 - [ ] **M** Transform: an auto-get skill raised by a level-up while transformed goes back to its pre-transform level on untransform — round8-templates §Not reached
@@ -104,6 +107,10 @@ need an audit first. V items come first in each group.
 - [ ] **J** Inner Rhythm (428) TargetMyParty passive condition: Java checks it against the current selection; the port always passes it (kept deliberately) — round11-passive-conditions §2.3
 - [ ] **J** Dead* scopes: Java also accepts (and resurrects) a living summon whose owner is a dead group member; the port takes players only — round11-targets-scopes §2.12
 - [ ] **J** RecoverVitalityInPeaceZone onExit amount×100 bonus never fires in Java (removeActive drops the BuffInfo first); the port does not pay it either; decide whether to fix — round13-utility-effects §5.6
+- [ ] **M** Auto play: FOLLOW on the party leader (no player follow intention); servitor assist at the player's target — round14-automation-handlers-flood §Left
+- [ ] **M** Auto use: servitor/pet skills and the auto-action loop — round14-automation-handlers-flood §Left
+- [ ] **M** `.playskills`/`.playitems`/`.playpotion` pages: Java's filters and 7-row paging with icons — round14-automation-handlers-flood §Left
+- [ ] **M** EffectZone skill conditions, `unitTick`, `maxDynamicSkillCount`; SwampZone `eventId` triggers and summon slowdown — round14-zones-world §2.4–2.7
 
 ## NPC/AI
 
@@ -146,6 +153,12 @@ need an audit first. V items come first in each group.
 - [ ] **M** Doppelganger copies the owner's pvp flag and team once at spawn; Java reads them live — round13-skill-objects §3.5
 - [ ] **M** Doppelganger's 3-arg reduceCurrentHp damage message to the owner not ported — round13-skill-objects §3.6
 - [ ] **J** Teleporter's nearest-castle siege check is not in the port; decide whether to port it — 2026-12-22 §E (Not in the port)
+- [ ] **M** NPC normal follow re-aims on a 1 s chain timed from each follow's start, not Java's one server-wide 1000 ms `CreatureFollowTaskManager` schedule — chase re-aim check 2026-12-24
+- [ ] **M** The player chase never pathfinds (`chase_pawn` sets `geo_path: None`), so Java's 2 s geodata re-aim timeout never applies — chase re-aim check 2026-12-24
+- [ ] **M** Summon `setImmobilized` does not remember the follow state — round14-summons-pets §2.4
+- [ ] **M** Pet `doRevive`'s `setRunning` (port pets always run); `Pet.getSkillLevel` — round14-summons-pets §3.2, §3.4
+- [ ] **M** TeleportZone does not teleport NPCs; WaterZone does not refresh NpcInfo for NPCs — round14-zones-world §4.2, §4.3
+- [ ] **M** World regions are 2D (Salvation's use z layers); no explicit IDLE→ACTIVE wake in `World.addVisibleObject` — round14-zones-world §8.2, §8.3
 
 ## Network/packets
 
@@ -194,6 +207,18 @@ need an audit first. V items come first in each group.
 - [ ] **M** SummonNpc `isSummonSpawn` spawn-animation flag not sent — round12-summon-gather-aggro §4.7
 - [ ] **M** ExUnReadMailCount: Java sends it only at login and on arrival; the port also sends it after read/delete/return/expire (`mail send_unread_count`) — round13-net-b5 §3.2, round12-item-conditions-timers §3.6
 - [ ] **M** ExEnchantSkillInfo route order: Java's HashSet order (2001, 4001, 1001, 3001); the port sends ascending — round13-skill-trees-item-data §2.1
+- [ ] **M** `GMViewPledgeInfo` writes rank 0; `clans::clan_rank` can supply it — round14-clan-admin §Left
+- [ ] **M** `RequestJoinAlly` with an offline shop as target answers "wrong target"; Java sends an invite no one can answer — round14-clan-admin §5.6
+- [ ] **M** Clan rank is computed live, not from Java's 20-minute cache — round14-clan-admin §1.1
+- [ ] **M** The GM bypass-exception page — round14-npc-dialogs-messages §2.7
+- [ ] **M** `QuestList` lists started quests in map order — round14-npc-dialogs-messages §4.3
+- [ ] **M** The 77 Java `broadcastPacket(new NpcSay…)` sites are not told apart from `broadcastSay` in scripts using `ctx.npc_say` (all get the 1250 radius) — round14-npc-dialogs-messages §5.3
+- [ ] **M** `SmParam::SkillName` has no sub-level and no display-id text branch (24 sites) — round14-npc-dialogs-messages §6.3
+- [ ] **M** Radar keeps no marker set, so `removeAllMarkers` is not reproduced — round14-npc-dialogs-messages §6.7
+- [ ] **M** `ExDuelUpdateUserInfo` also goes out on an MP-only change (Java: CP or HP) — round14-pets-clans-daily §11.2
+- [ ] **M** PetManager: `EvolveFinalizer`'s `MagicSkillLaunched` 900 ms after an evolve/restore — round14-summons-pets §4.6
+- [ ] **V** Client check: the summon-type byte now follows Java (servitor 1, pet 2); confirm the pet/servitor windows and party summon rows — round14-summons-pets §1.1
+- [ ] **V** Client check: type-1 `ExShowScreenMessage` (TvT banners, Sibi coin line) and the SystemMessage byte parameter (type 20, CoC countdown) — round14-npc-dialogs-messages §6
 
 ## Bosses/instances
 
@@ -217,6 +242,8 @@ need an audit first. V items come first in each group.
 - [ ] **J** Anais CHECK with only summons attacking: Java NPEs; the port returns before spawning the ward but still spends the furnace count — round5-bosses-b §1.2
 - [ ] **J** Lindvior: the ten-minute `clean`/_collapseTask after `lindvior5` not ported; `lindvior4` small-whirlwind deletion replaced by F239's health-mark stages — round5-bosses-b §3.2, §Not reached
 - [ ] **J** Instance doors: Java's DoorData.parseDoor forces baseHpMax = 1 on every instance `<doorlist>` door; the port keeps the template HP — round11-world-data §6.1
+- [ ] **M** Freya's movie group is the instance's players, not Java's 8000 range — round14-npc-dialogs-messages §7.5
+- [ ] **M** Not compared: the baby-pet and Sin Eater scripts; `Doppelganger.onTeleported`, `Cubic.onTeleported` — round14-summons-pets §Left
 
 ## Quests
 
@@ -282,6 +309,8 @@ need an audit first. V items come first in each group.
 - [ ] **M** Stored Z not run through GeoEngine.getHeight on load (`from_char` has no geodata) — round10-player-b §4.5
 - [ ] **M** EnchantSkillHolder required-item order: Java HashSet order; the port keeps file order — round13-skill-trees-item-data §2.2
 - [ ] **M** Recipes.xml: item 5008 taught by recipes 138 and 436 (138 asks for the scroll itself); Java's findAny meets 138, the port keeps 436 — round13-skill-trees-item-data §5.5
+- [ ] **M** ClanHallData keeps a `<door>` id DoorData does not know (Java drops it) — round14-pets-clans-daily §8.2
+- [ ] **M** MentorManager lists mentees in bond order; Java in id order — round14-pets-clans-daily §9.1
 
 ## Other
 
@@ -340,6 +369,10 @@ need an audit first. V items come first in each group.
 - [ ] **J** Clan war: Java's mutual-war flags are swapped; not in the port, needs a decision — 2026-12-22 §E (Not in the port)
 - [ ] **J** calculateKarmaGain overwrites the summon karma value in Java; not in the port, needs a decision (round 8 may have settled it) — 2026-12-22 §E (Not in the port)
 - [ ] **J** `_bbstopics` goes to HomeBoard and does nothing (Java's HashMap prefix order sends it there before MemoBoard); the port copies this, it should reach MemoBoard — round12-bypass-board-commands §3.3
+- [ ] **M** Flood: log prefix text; the hoisted gates charge before each handler's own early returns — round14-automation-handlers-flood §Left
+- [ ] **M** HtmCache: a dangling `<!--` is dropped rather than kept; `CheckHtmlEncoding`'s `data/lang` skip — round14-automation-handlers-flood §Left
+- [ ] **M** The jail's 2 s return delay; PeaceZoneMode 1 skips NO_STORE — round14-zones-world §3.6, §3.8
+- [ ] **M** `java.awt.Polygon.contains` edge rules for polygon zones — round14-zones-world §7.2
 
 ## Won't fix (reason recorded)
 
@@ -468,3 +501,12 @@ need an audit first. V items come first in each group.
 - [ ] **J** CanTransform skill condition refuses a TvT registrant; Java's condition has no event leg — round10-skill-conditions §1.5 (kept stricter on purpose)
 - [ ] **J** GetMomentum._ticks static in Java; the port keeps each effect's own — round11-stat-effects §4.2 (one carrier, same result)
 - [ ] **J** ConditionPlayerIsInCombat is inverted in Java; not built — round12-items-b §2.6 (no dist carrier declares inCombat)
+- [ ] **M** An empty bypass is dropped rather than disconnecting the client — deliberate (G11) — round14-npc-dialogs-messages §2.6
+- [ ] **M** AdminCommandHandler: case-insensitive lookup and the confirm text's "to" — deliberate — round14-automation-handlers-flood §Left
+- [ ] **M** `PledgeReceiveWarList` shows WIN/LOSS for a surrendered war's last 5 s — kept, it is what the codes mean — round14-clan-admin §6.4
+- [ ] **M** No builders for the SystemMessageId and 13-argument `ExShowScreenMessage` forms — no caller — round14-npc-dialogs-messages §6.4
+- [ ] **M** Pet ride `slowFly`/`fastFly` and ClanHallData `<teleportList>` not parsed — nothing reads them in Java — round14-pets-clans-daily §1.4, §8.3
+- [ ] **M** `Pet.dropAllItems` — no caller in Java — round14-summons-pets §3.5
+- [ ] **M** npc 36478's `restore-unsummonpet.htm` — npc not spawned on this dist — round14-summons-pets §4.7
+- [ ] **M** TamedBeast non-Freya branches — nothing on Salvation spawns them — round14-summons-pets §6.4
+

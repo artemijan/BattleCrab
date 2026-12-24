@@ -306,6 +306,25 @@ Audits: `parity-audit-2026-12-23-round13-net-b5`, `-npc-world`,
 | Utility effects (handlers batch 10) | fixed: Scrolls of Escape and residence escapes scatter by `MaxOffsetOnTeleport`, fliers escape to town, `TeleportToNpc` hop radius, `ResetInstanceEntry` resets, `TeleportToTarget` zone revalidation (J, fixed), fame scrolls refresh the window (J, fixed) |
 | Merge: 19 failures | the `Monster.doCast` gate had stopped script casts (Maguen plasma, Baium, Valakas, Antharas, Rifter…), moved to the AI path; fixture and count updates for the faithful cursed level, buy-list dedup and auto-learn max-level filter |
 
+## Round 14 (2026-12-24)
+
+Audits: `parity-audit-2026-12-24-round14-summons-pets`, `-zones-world`,
+`-automation-handlers-flood`, `-pets-clans-daily`, `-npc-dialogs-messages`,
+`-clan-admin`; plus a check of the chase re-aim cadence.
+
+| What | Result |
+|---|---|
+| Summons and pets (core-model batch 13) | fixed: summon-type byte now Java's (servitor 1, pet 2; client check pending), revived pets stand up for onlookers, tamed beasts not attackable, wyvern out of feed in the air lands in town, owner re-sees its summon, PetManager-only evolve/exchange, summon speed boost |
+| Zones and the world grid (core-model batch 14) | fixed: DamageZone stat names (Cruma, Tully hit for 200), castle traps/swamps only during a siege, arena and mother-tree messages, NoRestart at login, delayed wyvern dismount on siege fields, castle banish points, regions going dark reset their monsters, `isAffected` rules, territory HQ zones loaded; SiegeZone logout (J, fixed) |
+| Automation, handler dispatch, flood protection (core-ai B4) | fixed: seed purchases were always refused (double flood charge), crystallize not flood-gated, flood refusals answer as Java, bypass first word case-insensitive, auto play/use/potion rules (700 ms play loop, Java defaults, target and buff checks; two J fixes) |
+| Pets, clans, social, daily reset (managers batch 4) | fixed: pets' top-level exp read 0 (52 species), duel panel updates during the fight, a reset missed while down runs at boot, Olympiad saved every 30 min, pet defaults, crest/recruit boot clean-up |
+| NPC dialogs, html, messages, scenes (network batch 6) | fixed: NpcSay NPC_GENERAL reaches 1250 not the region block, speaker display id, html wrapping, RequestLinkHtml checks, `come_here`/`pccafe_buy` bypasses, type-1 screen messages, SM byte param, 7 missing movies, shared movie skip votes (J, fixed), quest abort |
+| Clan administration, crests, alliances (network batch 7) | fixed: clan rank in the pledge window, war progress and timer, alliance invite name and info layout, crest replace/size/save rules; re-rank privileges live, alliance dissolve clears every crest (J, fixed) |
+| Chase re-aim cadence | the claim "Rust re-aims every 2 s" was wrong (both 1 s; the 2 s/3 s is the arrival range re-check); fixed the real gap: walk restarts and re-aims run on Java's 500 ms follow-task grid |
+| Merge: 8 failures | fixtures caught up with ported behaviour: html wrapping, the 1250 say radius, teleports landing before zones revalidate, the 200 oust scatter, a 0-HP auto-use fixture |
+
+Left items went to `backlog.md` (40 lines tagged `round14-`).
+
 ## Not yet checked
 
 The remaining quests (each round 5 and 6 file lists which it covered),
