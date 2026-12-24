@@ -405,6 +405,26 @@ pub(crate) fn handle_login_link_event(world: &mut World, event: LoginLinkEvent) 
             info!("GameLoop: registered as Server {server_id}: {server_name}.");
             world.login.server_id = Some(server_id);
             world.login.server_name = Some(server_name);
+            // "Send list of currently online players": a login server that
+            // restarted (or a link that dropped) has forgotten who is in game
+            // here, and without this would let a second login onto an account
+            // that is playing go through unkicked. Unattended shops are not
+            // sent (`!player.isInOfflineMode()`); they hold no session.
+            let mut accounts: Vec<String> = world
+                .clients
+                .iter()
+                .filter_map(|(_, cs)| match cs {
+                    ClientSession::InGame(s) => Some(s.account().to_string()),
+                    _ => None,
+                })
+                .collect();
+            if !accounts.is_empty() {
+                accounts.sort_unstable();
+                let _ = world
+                    .login
+                    .link
+                    .send(LoginLinkCommand::PlayerInGame { accounts });
+            }
         }
         LoginLinkEvent::PlayerAuthResponse { account, authed } => {
             handle_player_auth_response(world, account, authed);
@@ -418,6 +438,29 @@ pub(crate) fn handle_login_link_event(world: &mut World, event: LoginLinkEvent) 
             warn!("GameLoop: login-server registration failed (reason {reason}).");
         }
     }
+}
+
+/// `EnterWorld.readImpl`'s five 4-byte addresses, then
+/// `LoginServerThread.sendClientTracert`: the first is the client's own, the
+/// other four the hops before it. Only for a client entering the world (Java
+/// returns before it for a client with no player); a body too short to hold
+/// them sends nothing.
+pub(crate) fn send_client_tracert(world: &World, client_id: u32, body: &[u8]) {
+    let Some(ClientSession::Entering(s)) = world.clients.get(&client_id) else {
+        return;
+    };
+    let Some(bytes) = body.get(..20) else {
+        return;
+    };
+    let address = |i: usize| {
+        let b = &bytes[i * 4..i * 4 + 4];
+        format!("{}.{}.{}.{}", b[0], b[1], b[2], b[3])
+    };
+    let _ = world.login.link.send(LoginLinkCommand::PlayerTracert {
+        account: s.account().to_string(),
+        pc_ip: address(0),
+        hops: [address(1), address(2), address(3), address(4)],
+    });
 }
 
 /// Port of the `PlayerAuthResponse` (0x03) branch of `LoginServerThread.run`.
@@ -584,7 +627,10 @@ pub(crate) fn handle_kick(world: &mut World, account: String) {
         drop_session(world, client_id, false);
         return;
     }
-    world.login.waiting.remove(&account);
+    // Not in game: Java only answers `sendLogout`. A client of that account
+    // still waiting on its `PlayerAuthResponse` keeps waiting for it (Java
+    // leaves `_waitingClients` alone here), rather than being forgotten and
+    // left hanging at the loading screen.
     let _ = world
         .login
         .link

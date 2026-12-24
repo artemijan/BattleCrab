@@ -11,7 +11,7 @@ pub struct HexId {
     pub server_id: i32,
     /// Where this was read from, so `save` writes back to the same file rather
     /// than to whatever the working directory happens to be.
-    path: String,
+    pub path: String,
 }
 
 impl HexId {
@@ -46,13 +46,21 @@ impl HexId {
     /// Java `Config.saveHexid`: persist the id assigned by the login server so
     /// the next boot registers as the same server.
     pub fn save(&self, server_id: i32) {
-        let content = format!(
-            "#The HexId to Auth into LoginServer\nHexID={}\nServerID={}\n",
-            hexid_to_string(&self.hex_id),
-            server_id
-        );
-        if let Err(e) = std::fs::write(&self.path, content) {
-            tracing::warn!("Failed to save {}: {e}", self.path);
-        }
+        save_hexid(&self.path, &self.hex_id, server_id);
+    }
+}
+
+/// `ServerConfig.saveHexid(serverId, hexId)`: write `hexid.txt` at `path`.
+/// The login link calls it on every `AuthResponse`, so a server that was
+/// given a fresh id (no `hexid.txt` yet, `AcceptNewGameServer` on the login
+/// server) registers with the same one on its next boot.
+pub fn save_hexid(path: &str, hex_id: &[u8], server_id: i32) {
+    let content = format!(
+        "#The HexId to Auth into LoginServer\nHexID={}\nServerID={}\n",
+        hexid_to_string(hex_id),
+        server_id
+    );
+    if let Err(e) = std::fs::write(path, content) {
+        tracing::warn!("Failed to save {path}: {e}");
     }
 }

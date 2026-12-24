@@ -19,6 +19,15 @@ pub fn vehicle_info(object_id: i32, x: i32, y: i32, z: i32, heading: i32) -> Vec
     w.into_bytes()
 }
 
+/// `VehicleStarted` — the ferry sets off (`state` 1) or stops (0).
+pub fn vehicle_started(object_id: i32, state: i32) -> Vec<u8> {
+    let mut w = PacketWriter::new();
+    w.write_u8(opcodes::VEHICLE_START);
+    w.write_i32(object_id);
+    w.write_i32(state);
+    w.into_bytes()
+}
+
 /// `VehicleDeparture` — move to `(x, y, z)` at `move_speed`/`rotation_speed`;
 /// the client animates the boat there.
 pub fn vehicle_departure(

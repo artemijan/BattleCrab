@@ -65,6 +65,10 @@ pub struct VehiclePathPoint {
     /// announcements, if any. Docks without a schedule dwell silently for a
     /// default period.
     pub schedule: Option<u16>,
+    /// The first point of one of the script's paths (`executePath`): the
+    /// ferry was stopped and is set going again here, which `BoatAI.moveTo`
+    /// announces with `VehicleStarted(1)` ahead of the `VehicleDeparture`.
+    pub starts_path: bool,
 }
 
 /// A ferry route: the whole cycle of waypoints (legs flattened; the boat loops
@@ -116,6 +120,12 @@ pub struct Boat {
     /// Whether the boat is under way (Java `Vehicle.isMoving`). Boarding is
     /// only allowed while `false` (anchored at a dock).
     pub moving: bool,
+    /// Where the current leg began and when, and how many ticks it takes:
+    /// the line `Vehicle.updatePosition` moves the ferry (and everyone aboard)
+    /// along between waypoints.
+    pub from: (i32, i32, i32),
+    pub start_tick: u64,
+    pub travel_ticks: u64,
 }
 
 /// A player riding a boat (Java `Player._vehicle` + `_inVehiclePosition`): the
@@ -136,5 +146,19 @@ impl Boat {
     /// Advance to the next waypoint (wrapping the cycle).
     pub fn advance(&mut self, route: &RouteDef) {
         self.leg = (self.leg + 1) % route.waypoints.len();
+    }
+    /// Where the ferry is at `tick` on its current leg toward `to`.
+    pub fn along(&self, to: (i32, i32, i32), tick: u64) -> (i32, i32, i32) {
+        let t = if self.travel_ticks == 0 {
+            1.0
+        } else {
+            (tick.saturating_sub(self.start_tick) as f64 / self.travel_ticks as f64).min(1.0)
+        };
+        let lerp = |a: i32, b: i32| a + (f64::from(b - a) * t).round() as i32;
+        (
+            lerp(self.from.0, to.0),
+            lerp(self.from.1, to.1),
+            lerp(self.from.2, to.2),
+        )
     }
 }

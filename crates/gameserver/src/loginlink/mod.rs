@@ -34,6 +34,7 @@ pub mod status {
     pub const SERVER_AGE: i32 = 0x05;
 
     pub const STATUS_AUTO: i32 = 0x00;
+    pub const STATUS_DOWN: i32 = 0x04;
     pub const STATUS_GM_ONLY: i32 = 0x05;
     pub const ON: i32 = 0x01;
     pub const OFF: i32 = 0x00;
@@ -48,6 +49,9 @@ pub struct LoginLinkConfig {
     pub port: u16,
     pub game_port: u16,
     pub hex_id: Vec<u8>,
+    /// Where `AuthResponse` saves the id the login server accepted
+    /// (`ServerConfig.saveHexid`); `None` writes nothing.
+    pub hexid_path: Option<String>,
     pub request_id: i32,
     pub accept_alternate: bool,
     pub reserve_host: bool,
@@ -82,6 +86,13 @@ pub enum LoginLinkCommand {
     SetAccountAccessLevel {
         account: String,
         level: i32,
+    },
+    /// `LoginServerThread.sendClientTracert` (`EnterWorld`): the client's
+    /// address and four hops.
+    PlayerTracert {
+        account: String,
+        pc_ip: String,
+        hops: [String; 4],
     },
     /// `AdminLogin`'s runtime `ServerStatus` updates (`//server_gm_only`,
     /// `//server_max_player`, `//server_list_age`, `//server_list_type`).
@@ -206,6 +217,9 @@ async fn session(
                     }
                     0x02 => { // AuthResponse
                         let Some(ar) = packets::AuthResponse::read(body) else { return Ok(()) };
+                        if let Some(path) = &cfg.hexid_path {
+                            crate::config::hexid::save_hexid(path, &cfg.hex_id, ar.server_id);
+                        }
                         info!("LoginServerThread: Registered on login as Server {}: {}", ar.server_id, ar.server_name);
                         let _ = event_tx.send(LoginLinkEvent::Registered {
                             server_id: ar.server_id, server_name: ar.server_name,
@@ -250,6 +264,9 @@ async fn session(
                         packets::change_access_level(&account, level)
                     }
                     LoginLinkCommand::ServerStatus { attrs } => packets::server_status(&attrs),
+                    LoginLinkCommand::PlayerTracert { account, pc_ip, hops } => {
+                        packets::player_tracert(&account, &pc_ip, &hops)
+                    }
                 };
                 send(&mut write, &crypt, body).await?;
             }

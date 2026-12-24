@@ -32,6 +32,7 @@ fn wp(x: i32, y: i32) -> VehiclePathPoint {
         rotation_speed: 800,
         dock: false,
         schedule: None,
+        starts_path: false,
     }
 }
 

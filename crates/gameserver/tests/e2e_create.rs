@@ -319,6 +319,8 @@ async fn start_game(
         port: gs_login_addr.port(),
         game_port: 0,
         hex_id: hex.hex_id,
+        // The test's cwd is the repo's dist/game: never rewrite its hexid.txt.
+        hexid_path: None,
         request_id: hex.server_id,
         accept_alternate: false,
         reserve_host: false,

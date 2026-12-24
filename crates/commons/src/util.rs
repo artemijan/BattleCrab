@@ -184,6 +184,29 @@ pub fn civil_from_millis(millis: i64) -> (i64, i64, i64, i64, i64, i64) {
     (year, month, day, tod / 3600, (tod % 3600) / 60, tod % 60)
 }
 
+/// Java `TimeUtil.parseDuration`, in milliseconds: an integer then a unit,
+/// case-insensitively `sec(s)`, `min(s)`, `hour(s)`, `day(s)`, `week(s)`,
+/// `month(s)` (30 days) or `year(s)` (365 days) — `"20secs"`, `"9min"`,
+/// `"2weeks"`. `None` where Java throws: no digits, no unit, an unknown unit,
+/// a number past `int`.
+pub fn parse_duration_ms(text: &str) -> Option<i64> {
+    let split = text
+        .find(|c: char| !c.is_ascii_digit())
+        .filter(|&i| i > 0)?;
+    let value = i64::from(text[..split].parse::<i32>().ok()?);
+    let secs = match text[split..].to_ascii_lowercase().as_str() {
+        "sec" | "secs" => 1,
+        "min" | "mins" => 60,
+        "hour" | "hours" => 3_600,
+        "day" | "days" => 86_400,
+        "week" | "weeks" => 7 * 86_400,
+        "month" | "months" => 30 * 86_400,
+        "year" | "years" => 365 * 86_400,
+        _ => return None,
+    };
+    Some(value * secs * 1000)
+}
+
 /// Java `TimeUtil.formatDuration`: a span as "1 day, 2 hours, 3 minutes,
 /// 4 seconds, 5 milliseconds", each part only when non-zero and plural past
 /// one; "0 milliseconds" below one millisecond.

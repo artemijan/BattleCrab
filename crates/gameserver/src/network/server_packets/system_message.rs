@@ -9,6 +9,9 @@ use super::opcodes;
 /// ~6800 — added as handlers need them; the zero-parameter welcome message
 /// keeps using `enter_world::system_message`).
 pub mod sm_ids {
+    /// `The server will be coming down in $s1 sec. Please find a safe place to
+    /// log out.` (`Shutdown.sendServerQuit`).
+    pub const THE_SERVER_WILL_BE_COMING_DOWN_IN_S1_SEC_PLEASE_FIND_A_SAFE_PLACE_TO_LOG_OUT: i16 = 1;
     pub const YOU_CANNOT_MOVE_DUE_TO_THE_WEIGHT_OF_YOUR_INVENTORY: i16 = 555;
     // `BuffInfo`'s start and finish lines (`SystemMessageId.java` 327, 381,
     // 1056, 2298).

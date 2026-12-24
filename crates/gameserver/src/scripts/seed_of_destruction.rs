@@ -135,13 +135,20 @@ fn call(ctx: &mut QuestCtx, world: i32, flag: i32) {
                 let Some(zone) = data.zones.get(&zone) else {
                     continue;
                 };
+                // `PolygonTerritory` (every Stage1 zone is a polygon of
+                // points), then `GeoEngine.getHeight` at the rolled height.
+                let crate::data::spawn_data::ZoneForm::NPoly { xs, ys } = &zone.form else {
+                    continue;
+                };
                 for _ in 0..count {
-                    let at = crate::game_loop::npc::random_territory_point(
+                    let at = crate::game_loop::npc::polygon_territory_point(
                         &mut ctx.world.rng.borrow_mut(),
-                        &ctx.world.geo,
-                        std::slice::from_ref(zone),
-                        &[],
-                    );
+                        xs,
+                        ys,
+                        zone.min_z,
+                        zone.max_z,
+                    )
+                    .map(|(x, y, z)| (x, y, ctx.world.geo.get_height(x, y, z)));
                     if let Some((x, y, z)) = at {
                         let heading = ctx.roll(65535);
                         place(

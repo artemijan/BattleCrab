@@ -1,8 +1,11 @@
-//! Boat ferry engine (G24.5) — Java `model/actor/instance/Boat` +
-//! `data/scripts/vehicles/*`. A ferry spawns and sails its route, snapping to
-//! each waypoint and broadcasting `VehicleDeparture` (a move order the client
-//! interpolates) / `VehicleInfo` (its authoritative position). At a dock it
-//! anchors for a dwell — a staged schedule (`DockSchedule`) of `CreatureSay`
+//! Boat ferry engine (G24.5) — Java `model/actor/instance/Boat`, `BoatAI` +
+//! `data/scripts/vehicles/*`. A ferry spawns and sails its route waypoint by
+//! waypoint, broadcasting `VehicleDeparture` (a move order the client
+//! interpolates; `VehicleStarted(1)` before it where one of the script's
+//! paths begins) and `VehicleInfo` (its authoritative position). Between
+//! waypoints it and everyone aboard move along the line once a second
+//! (`Vehicle.updatePosition`), so riders' regions and zones follow the ship.
+//! At a dock it anchors for a dwell — a staged schedule (`DockSchedule`) of `CreatureSay`
 //! announcements ending in departure — during which players can board/disembark
 //! and ride along. Salvation's three ferries (`BoatGludinRune`,
 //! `BoatInnadrilTour`, `BoatRunePrimeval`) run with their real announced
@@ -45,12 +48,22 @@ fn vp(x: i32, y: i32, z: i32, move_speed: i32, rotation_speed: i32) -> boat::Veh
         rotation_speed,
         dock: false,
         schedule: None,
+        starts_path: false,
+    }
+}
+
+/// The first point of one of the script's paths (`executePath(PATH)`), where
+/// the stopped ferry sets off again.
+fn first(point: boat::VehiclePathPoint) -> boat::VehiclePathPoint {
+    boat::VehiclePathPoint {
+        starts_path: true,
+        ..point
     }
 }
 
 /// A harbor waypoint with a staged departure-announcement schedule, by index
-/// into the route's `schedules`. (Every harbor on the three ferries has one; a dock without a schedule would fall back to a silent `DWELL_MS`
-/// dwell.)
+/// into the route's `schedules`. (Every harbor on the three ferries has one;
+/// a dock without a schedule would fall back to a silent `DWELL_MS` dwell.)
 fn dka(
     x: i32,
     y: i32,
@@ -60,13 +73,9 @@ fn dka(
     schedule: u16,
 ) -> boat::VehiclePathPoint {
     boat::VehiclePathPoint {
-        x,
-        y,
-        z,
-        move_speed,
-        rotation_speed,
         dock: true,
         schedule: Some(schedule),
+        ..vp(x, y, z, move_speed, rotation_speed)
     }
 }
 
@@ -190,7 +199,7 @@ fn gludin_rune() -> boat::RouteDef {
     ); // leaves for Gludin
     boat::RouteDef {
         waypoints: vec![
-            vp(-95686, 155514, -3610, 150, 800),
+            first(vp(-95686, 155514, -3610, 150, 800)), // GLUDIN_TO_RUNE
             vp(-98112, 159040, -3610, 150, 800),
             vp(-104192, 160608, -3610, 200, 1800),
             vp(-109952, 159616, -3610, 250, 1800),
@@ -217,8 +226,8 @@ fn gludin_rune() -> boat::RouteDef {
             vp(44320, -25152, -3610, 270, 1000),
             vp(40576, -31616, -3610, 250, 800),
             vp(36819, -35315, -3610, 220, 800),
-            dka(34381, -37680, -3610, 200, 800, 1), // Rune dock (→ Gludin)
-            vp(32750, -39300, -3610, 150, 800),
+            first(dka(34381, -37680, -3610, 200, 800, 1)), // RUNE_DOCK (→ Gludin)
+            first(vp(32750, -39300, -3610, 150, 800)),     // RUNE_TO_GLUDIN
             vp(27440, -39328, -3610, 180, 1000),
             vp(21456, -34272, -3610, 200, 1000),
             vp(6608, -29520, -3610, 250, 800),
@@ -240,7 +249,7 @@ fn gludin_rune() -> boat::RouteDef {
             vp(-96686, 140595, -3610, 290, 800),
             vp(-95686, 147717, -3610, 250, 800),
             vp(-95686, 148218, -3610, 200, 800),
-            dka(-95686, 150514, -3610, 150, 800, 0), // Gludin dock (→ Rune)
+            first(dka(-95686, 150514, -3610, 150, 800, 0)), // GLUDIN_DOCK (→ Rune)
         ],
         schedules: vec![gludin, rune],
     }
@@ -260,7 +269,7 @@ fn innadril_tour() -> boat::RouteDef {
     );
     boat::RouteDef {
         waypoints: vec![
-            vp(105129, 226240, -3610, 150, 800),
+            first(vp(105129, 226240, -3610, 150, 800)), // TOUR
             vp(90604, 238797, -3610, 150, 800),
             vp(74853, 237943, -3610, 150, 800),
             vp(68207, 235399, -3610, 150, 800),
@@ -306,7 +315,7 @@ fn rune_primeval() -> boat::RouteDef {
     let rune = three_minute_dwell(fare(8925, 34513, -38009, -3640), &[1620, 1991], &[1992]); // leaves for Primeval
     boat::RouteDef {
         waypoints: vec![
-            vp(32750, -39300, -3610, 180, 800),
+            first(vp(32750, -39300, -3610, 180, 800)), // RUNE_TO_PRIMEVAL
             vp(27440, -39328, -3610, 250, 1000),
             vp(19616, -39360, -3610, 270, 1000),
             vp(3840, -38528, -3610, 270, 1000),
@@ -318,7 +327,7 @@ fn rune_primeval() -> boat::RouteDef {
             vp(5888, -27279, -3610, 150, 1800),
             vp(7000, -27279, -3610, 150, 1800),
             dka(10342, -27279, -3610, 150, 1800, 0), // Primeval dock (→ Rune)
-            vp(15528, -27279, -3610, 180, 800),
+            first(vp(15528, -27279, -3610, 180, 800)), // PRIMEVAL_TO_RUNE
             vp(22304, -29664, -3610, 290, 800),
             vp(33824, -26880, -3610, 290, 800),
             vp(38848, -21792, -3610, 240, 1200),
@@ -326,7 +335,7 @@ fn rune_primeval() -> boat::RouteDef {
             vp(44320, -25152, -3610, 180, 1800),
             vp(40576, -31616, -3610, 250, 800),
             vp(36819, -35315, -3610, 220, 800),
-            dka(34381, -37680, -3610, 220, 800, 1), // Rune dock (→ Primeval)
+            first(dka(34381, -37680, -3610, 220, 800, 1)), // RUNE_DOCK (→ Primeval)
         ],
         schedules: vec![primeval, rune],
     }
@@ -368,6 +377,9 @@ pub(crate) fn spawn_boat(world: &mut World, route: boat::RouteId) -> i32 {
                 leg,
                 heading: 0,
                 moving: false,
+                from: (start.x, start.y, start.z),
+                start_tick: world.tick,
+                travel_ticks: 0,
             },
             Position {
                 x: start.x,
@@ -405,10 +417,9 @@ pub(crate) fn visible_from(world: &World, region: (i32, i32)) -> Vec<i32> {
         .collect()
 }
 
-/// `Boat.sendInfo`: the ferry's `VehicleInfo`. Java's ferry position moves
-/// continuously, so that is enough there; the port's snaps waypoint to
-/// waypoint, so a ferry under way also gets its `VehicleDeparture` toward
-/// the next one, or a player who meets it mid-leg would see it parked.
+/// `Boat.sendInfo` + `BoatAI.describeStateToPlayer`: the ferry's
+/// `VehicleInfo`, and while it is under way its `VehicleDeparture` toward the
+/// waypoint it is sailing to.
 pub(crate) fn description(world: &World, boat_oid: i32) -> Vec<Vec<u8>> {
     let (Some(pos), Some(b)) = (
         maybe_position(world, boat_oid),
@@ -667,15 +678,42 @@ fn move_to_next(world: &mut World, boat_oid: i32) {
     else {
         return;
     };
-    let heading = heading_toward(cur.x, cur.y, target.x, target.y);
+    // `if (distance > 1) setHeading(calculateHeadingFrom(...))`.
+    let heading = if distance_2d_xy(target.x, target.y, cur.x, cur.y) > 1.0 {
+        crate::model::movement::calculate_heading(
+            f64::from(target.x - cur.x),
+            f64::from(target.y - cur.y),
+        )
+    } else {
+        cur.heading
+    };
+    // Travel time: distance / speed (units per second → ms).
+    let dist = distance_2d_xy(target.x, target.y, cur.x, cur.y);
+    let travel_ms = (dist / target.move_speed.max(1) as f64 * 1000.0).max(100.0) as u64;
+    let travel_ticks = ms_to_ticks(travel_ms);
+    let tick = world.tick;
+    let mut leg = 0;
     if let Some(b) = world.objects.get_component_mut::<boat::Boat>(&boat_oid) {
         b.heading = heading;
         b.moving = true;
+        b.from = (cur.x, cur.y, cur.z);
+        b.start_tick = tick;
+        b.travel_ticks = travel_ticks;
+        leg = b.leg;
     }
     if let Some(p) = world.objects.get_component_mut::<Position>(&boat_oid) {
         p.heading = heading;
     }
 
+    // `BoatAI.moveTo`: `if (!isMoving()) VehicleStarted(1)` — the first
+    // point of each of the script's paths, where the ferry had stopped.
+    if target.starts_path {
+        broadcast::broadcast_near_region(
+            world,
+            region_of(cur.x, cur.y),
+            &sp::vehicle_started(boat_oid, 1),
+        );
+    }
     let departure = sp::vehicle_departure(
         boat_oid,
         target.move_speed,
@@ -686,31 +724,63 @@ fn move_to_next(world: &mut World, boat_oid: i32) {
     );
     broadcast::broadcast_near_region(world, region_of(cur.x, cur.y), &departure);
 
-    // Travel time: distance / speed (units per second → ms).
-    let dist = distance_2d_xy(target.x, target.y, cur.x, cur.y);
-    let travel_ms = (dist / target.move_speed.max(1) as f64 * 1000.0).max(100.0) as u64;
-    let fire_at = world.tick + ms_to_ticks(travel_ms);
     world.scheduler.schedule(
-        fire_at,
+        tick + travel_ticks,
         ScheduledTask::BoatArrive {
             boat_object_id: boat_oid,
         },
     );
+    schedule_step(world, boat_oid, leg);
 }
 
-/// The `BoatArrive` task: snap to the waypoint, broadcast the position, then set
-/// sail for the next one.
-pub(crate) fn handle_arrive(world: &mut World, boat_oid: i32) {
-    let Some(target) = target_of(world, boat_oid) else {
+/// How often a ferry under way, and everyone aboard, is moved along its leg,
+/// in ticks (the lifts' step).
+const STEP: u64 = 10;
+
+/// The next `BoatStep` of the leg toward waypoint `leg`, if the ferry is not
+/// there by then (the arrival puts it there).
+fn schedule_step(world: &mut World, boat_oid: i32, leg: usize) {
+    let Some(b) = world.objects.get_component::<boat::Boat>(&boat_oid) else {
         return;
     };
-    let heading = world
+    let next = world.tick + STEP;
+    if next < b.start_tick + b.travel_ticks {
+        world.scheduler.schedule(
+            next,
+            ScheduledTask::BoatStep {
+                boat_object_id: boat_oid,
+                leg: leg as u16,
+            },
+        );
+    }
+}
+
+/// The `BoatStep` task — `Vehicle.updatePosition` between waypoints: the
+/// ferry is a little further along its leg, and so is everyone aboard. A
+/// step of a leg already finished does nothing.
+pub(crate) fn handle_step(world: &mut World, boat_oid: i32, leg: u16) {
+    let Some(b) = world
         .objects
         .get_component::<boat::Boat>(&boat_oid)
-        .map(|b| b.heading)
-        .unwrap_or(0);
-    set_position(world, boat_oid, (target.x, target.y, target.z));
-    let new = region_of(target.x, target.y);
+        .copied()
+    else {
+        return;
+    };
+    if !b.moving || b.leg != usize::from(leg) {
+        return;
+    }
+    let target = b.target(world.boat_routes.get(b.route));
+    let at = b.along((target.x, target.y, target.z), world.tick);
+    place_boat(world, boat_oid, at);
+    move_passengers(world, boat_oid, at.0, at.1, at.2);
+    schedule_step(world, boat_oid, b.leg);
+}
+
+/// Put the ferry at `at`; players it comes into view of are told about it,
+/// those it leaves forget it.
+fn place_boat(world: &mut World, boat_oid: i32, at: (i32, i32, i32)) {
+    set_position(world, boat_oid, at);
+    let new = region_of(at.0, at.1);
     let old = world
         .objects
         .get_component_mut::<RegionCell>(&boat_oid)
@@ -726,6 +796,20 @@ pub(crate) fn handle_arrive(world: &mut World, boat_oid: i32) {
             &packets,
         );
     }
+}
+
+/// The `BoatArrive` task: snap to the waypoint, broadcast the position, then set
+/// sail for the next one.
+pub(crate) fn handle_arrive(world: &mut World, boat_oid: i32) {
+    let Some(target) = target_of(world, boat_oid) else {
+        return;
+    };
+    let heading = world
+        .objects
+        .get_component::<boat::Boat>(&boat_oid)
+        .map(|b| b.heading)
+        .unwrap_or(0);
+    place_boat(world, boat_oid, (target.x, target.y, target.z));
     let info = sp::vehicle_info(boat_oid, target.x, target.y, target.z, heading);
     broadcast::broadcast_near_region(world, region_of(target.x, target.y), &info);
 
@@ -745,7 +829,9 @@ pub(crate) fn handle_arrive(world: &mut World, boat_oid: i32) {
     }
 }
 
-/// Snap every player riding this boat to `(bx,by,bz)` plus their seat offset.
+/// Snap every player riding this boat to `(bx,by,bz)` plus their seat offset
+/// (`Vehicle.updatePosition`: `player.setXYZ` + `revalidateZone(false)`), so
+/// their region and zones go with the ship.
 fn move_passengers(world: &mut World, boat_oid: i32, bx: i32, by: i32, bz: i32) {
     let mut riders: Vec<(i32, (i32, i32, i32))> = Vec::new();
     world
@@ -757,6 +843,8 @@ fn move_passengers(world: &mut World, boat_oid: i32, bx: i32, by: i32, bz: i32) 
         });
     for (player_oid, (sx, sy, sz)) in riders {
         set_position(world, player_oid, (bx + sx, by + sy, bz + sz));
+        crate::game_loop::space::visibility::update_region(world, player_oid);
+        crate::game_loop::space::zones::revalidate_zone(world, player_oid, false);
     }
 }
 
@@ -794,6 +882,7 @@ pub(crate) fn board(world: &mut World, player: i32, boat_oid: i32, seat: (i32, i
         },
     );
     set_position(world, player, (bx + seat.0, by + seat.1, bz + seat.2));
+    crate::game_loop::space::visibility::update_region(world, player);
     let pkt = sp::get_on_vehicle(player, boat_oid, seat.0, seat.1, seat.2);
     broadcast::broadcast_including_self(world, player, &pkt);
 }
@@ -817,6 +906,7 @@ pub(crate) fn disembark(world: &mut World, player: i32, boat_oid: i32, exit: (i3
     }
     world.objects.remove_component::<boat::InVehicle>(&player);
     set_position(world, player, (exit.0, exit.1, exit.2));
+    crate::game_loop::space::visibility::update_region(world, player);
     let pkt = sp::get_off_vehicle(player, boat_oid, exit.0, exit.1, exit.2);
     broadcast::broadcast_including_self(world, player, &pkt);
 }
@@ -881,13 +971,6 @@ fn boat_state(world: &World, boat_oid: i32) -> Option<(i32, i32, i32, bool)> {
     let moving = world.objects.get_component::<boat::Boat>(&boat_oid)?.moving;
     let p = world.objects.get_component::<Position>(&boat_oid)?;
     Some((p.x, p.y, p.z, moving))
-}
-
-/// L2 heading (`0..65536`) from `(x1,y1)` toward `(x2,y2)`.
-pub(crate) fn heading_toward(x1: i32, y1: i32, x2: i32, y2: i32) -> i32 {
-    let angle = ((y2 - y1) as f64).atan2((x2 - x1) as f64); // -π..π
-    let units = angle / std::f64::consts::TAU * 65536.0;
-    (units as i32).rem_euclid(65536)
 }
 
 // The packet readers, moved out of dispatch.rs to live with the flows they feed.

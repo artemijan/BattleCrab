@@ -304,6 +304,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
         port: config.server.game_server_login_port,
         game_port: config.server.port_game,
         hex_id: config.hex_id.clone(),
+        hexid_path: Some(config.hexid_path.clone()),
         request_id: config.server_id,
         accept_alternate: config.server.accept_alternate_id,
         reserve_host: config.reserve_host_on_login,

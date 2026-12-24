@@ -49,6 +49,19 @@ pub fn auth_request(
     w.into_bytes()
 }
 
+/// `PlayerTracert` (0x07): the client's address and the four hops before it,
+/// as `EnterWorld` read them, for the login server's account row.
+pub fn player_tracert(account: &str, pc_ip: &str, hops: &[String; 4]) -> Vec<u8> {
+    let mut w = PacketWriter::new();
+    w.write_u8(0x07);
+    w.write_string(account);
+    w.write_string(pc_ip);
+    for hop in hops {
+        w.write_string(hop);
+    }
+    w.into_bytes()
+}
+
 /// `PlayerInGame` (0x02).
 pub fn player_in_game(accounts: &[String]) -> Vec<u8> {
     let mut w = PacketWriter::new();

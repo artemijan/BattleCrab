@@ -194,11 +194,14 @@ fn rgb565(c: Rgb) -> u16 {
     u16::from(c[0] >> 3) << 11 | u16::from(c[1] >> 2) << 5 | u16::from(c[2] >> 3)
 }
 
-fn rgb888(c: u16) -> [i32; 3] {
+/// `getColor565`: the 5-, 6- and 5-bit parts as they are, not widened back
+/// to eight bits — distances and the two mixed palette entries are measured
+/// in these units, as Java measures them.
+fn parts565(c: u16) -> [i32; 3] {
     [
-        i32::from(c >> 11 & 0x1f) << 3,
-        i32::from(c >> 5 & 0x3f) << 2,
-        i32::from(c & 0x1f) << 3,
+        i32::from(c >> 11 & 0x1f),
+        i32::from(c >> 5 & 0x3f),
+        i32::from(c & 0x1f),
     ]
 }
 
@@ -211,7 +214,7 @@ fn distance(a: [i32; 3], b: [i32; 3]) -> i32 {
 /// pixel naming the nearest of the four.
 fn block(pixels: &[Rgb; 16]) -> [u8; 8] {
     let packed = pixels.map(rgb565);
-    let colours = packed.map(rgb888);
+    let colours = packed.map(parts565);
     let (mut first, mut second, mut widest) = (0, 0, -1);
     for a in 0..15 {
         for b in a + 1..16 {
@@ -225,7 +228,8 @@ fn block(pixels: &[Rgb; 16]) -> [u8; 8] {
         std::mem::swap(&mut first, &mut second);
     }
     let (c0, c1) = (colours[first], colours[second]);
-    let mix = |a: [i32; 3], b: [i32; 3]| [0, 1, 2].map(|n| (2 * a[n] + b[n]) / 3);
+    // `computeBitMask`: `(2 * c0 + c1 + 1) / 3` and `(c0 + 2 * c1 + 1) / 3`.
+    let mix = |a: [i32; 3], b: [i32; 3]| [0, 1, 2].map(|n| (2 * a[n] + b[n] + 1) / 3);
     let palette = [c0, c1, mix(c0, c1), mix(c1, c0)];
     let mut mask = 0u32;
     if packed[first] != packed[second] {

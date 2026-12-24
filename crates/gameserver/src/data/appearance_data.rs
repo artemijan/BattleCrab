@@ -368,25 +368,10 @@ fn weapon_type(s: Option<String>) -> WeaponType {
     s.map_or(WeaponType::None, |v| WeaponType::from_name(&v))
 }
 
-/// `TimeUtil.parseDuration` in ms: digits then `sec(s)`, `min(s)`,
-/// `hour(s)`, `day(s)`, `week(s)`, `month(s)` (30 days) or `year(s)` (365).
-/// Java throws on anything else; this reads it as 0.
+/// `TimeUtil.parseDuration` in ms. Java throws on a malformed value; this
+/// reads it as 0.
 fn duration_ms(s: &str) -> i64 {
-    let split = s.find(|c: char| !c.is_ascii_digit()).unwrap_or(s.len());
-    let (Ok(n), unit) = (s[..split].parse::<i64>(), s[split..].to_ascii_lowercase()) else {
-        return 0;
-    };
-    let secs = match unit.as_str() {
-        "sec" | "secs" => 1,
-        "min" | "mins" => 60,
-        "hour" | "hours" => 3_600,
-        "day" | "days" => 86_400,
-        "week" | "weeks" => 7 * 86_400,
-        "month" | "months" => 30 * 86_400,
-        "year" | "years" => 365 * 86_400,
-        _ => return 0,
-    };
-    n * secs * 1000
+    commons::util::parse_duration_ms(s).unwrap_or(0)
 }
 
 /// `new AppearanceStone(StatSet)`, the attribute half.

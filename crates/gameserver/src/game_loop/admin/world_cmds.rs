@@ -459,12 +459,33 @@ const SHUTDOWN_MARKS: &[u64] = &[
     540, 480, 420, 360, 300, 240, 180, 120, 60, 30, 10, 5, 4, 3, 2, 1,
 ];
 
-fn announce_all(world: &World, text: &str) {
+/// `Shutdown.sendServerQuit`: "The server will be coming down in $s1 sec.
+/// Please find a safe place to log out." to everyone online.
+fn send_server_quit(world: &World, seconds: u64) {
     let packet = server_packets::system_message_with(
-        server_packets::sm_ids::S1_2,
-        &[server_packets::SmParam::Text(text.to_string())],
+        server_packets::sm_ids::THE_SERVER_WILL_BE_COMING_DOWN_IN_S1_SEC_PLEASE_FIND_A_SAFE_PLACE_TO_LOG_OUT,
+        &[server_packets::SmParam::Int(seconds as i32)],
     );
     world.broadcast_to_all_online(&packet);
+}
+
+/// `LoginServerThread.setServerStatus`: push the listing status to the login
+/// server and remember it (`getServerStatus` reads it back).
+fn set_server_status(world: &mut World, value: i32) {
+    use crate::loginlink::{LoginLinkCommand, status};
+    world.login.server_status = value;
+    let _ = world.login.link.send(LoginLinkCommand::ServerStatus {
+        attrs: vec![(status::SERVER_LIST_STATUS, value)],
+    });
+}
+
+/// `Shutdown.countdown`'s "Prevent players from logging in": with a minute or
+/// less to go the server is listed as down.
+fn close_logins_near_the_end(world: &mut World, remaining_secs: u64) {
+    use crate::loginlink::status;
+    if remaining_secs <= 60 && world.login.server_status != status::STATUS_DOWN {
+        set_server_status(world, status::STATUS_DOWN);
+    }
 }
 
 /// `//server_shutdown [sec]` / `//server_restart [sec]` — start the countdown
@@ -488,26 +509,65 @@ pub(super) fn admin_server_shutdown(
 /// `Shutdown.startShutdown(null, seconds, restart)` — the countdown itself,
 /// shared by `//server_shutdown`, the scheduled restart and the watchdog, so
 /// all three announce alike and all three are cancelled by `//server_abort`.
+///
+/// Java announces the start once: `startShutdown` itself for a count that is
+/// not one of the marks, the countdown's first beat for one that is. Either
+/// way one message, now, which is what this sends.
+///
+/// A countdown started over a running one replaces it (Java aborts the old
+/// counter thread). The old chain's beats carry the old deadline and die on
+/// it; one started in the same tick for the same length keeps the chain it
+/// already has rather than running two.
 pub(crate) fn begin_shutdown(world: &mut World, seconds: i32, restart: bool) {
     let secs = seconds.max(0) as u64;
     let deadline = world.tick + secs * 10;
+    let same_chain = world.pending_shutdown.is_some_and(|(d, _)| d == deadline);
     world.pending_shutdown = Some((deadline, restart));
-    announce_all(
-        world,
-        &format!(
-            "The server will be coming down in {secs} seconds! Please find a safe place to log out."
-        ),
-    );
-    schedule_shutdown_tick(world);
+    // `startShutdown(0)` still says "0 sec" (0 is not a mark), but the
+    // countdown loop, which is what lists the server as down, never runs.
+    send_server_quit(world, secs);
+    if secs > 0 {
+        close_logins_near_the_end(world, secs);
+    }
+    if !same_chain {
+        schedule_shutdown_tick(world);
+    }
 }
 
-/// `//server_abort` — cancel a running countdown (Java `Shutdown.abort`).
+/// `//server_abort` — cancel a running countdown (Java `Shutdown.abort`):
+/// "Server aborts shutting down|restarting and continues normal operation!"
+/// as an announcement, and the listing back from "down".
+///
+/// **J, fixed:** Java's countdown restores `STATUS_GM_ONLY` or `STATUS_AUTO`
+/// by `ServerGMOnly`, and then `run()`'s `ABORT` case sets `STATUS_AUTO`
+/// unconditionally, so aborting a countdown on a GM-only server opened it to
+/// everyone (even an abort before the last minute, when nothing had changed).
+/// Only the restore is kept.
 pub(super) fn admin_server_abort(world: &mut World, client_id: u32) {
-    if world.pending_shutdown.take().is_some() {
-        announce_all(world, "Server aborts and continues normal operation.");
-    } else {
+    use crate::loginlink::status;
+    let Some((_, restart)) = world.pending_shutdown.take() else {
         send_message(world, client_id, "No shutdown is in progress.");
+        return;
+    };
+    if world.login.server_status == status::STATUS_DOWN {
+        let back = if world.cfg.general.server_gm_only {
+            status::STATUS_GM_ONLY
+        } else {
+            status::STATUS_AUTO
+        };
+        set_server_status(world, back);
     }
+    crate::game_loop::helpers::announce_to_all_online(
+        world,
+        &format!(
+            "Server aborts {} and continues normal operation!",
+            if restart {
+                "restarting"
+            } else {
+                "shutting down"
+            }
+        ),
+    );
 }
 
 /// Schedule the next countdown beat: the next Java announce mark, or the
@@ -523,18 +583,22 @@ fn schedule_shutdown_tick(world: &mut World) {
         .find(|&m| m < remaining)
         .unwrap_or(0);
     let fire_at = deadline.saturating_sub(next_mark * 10).max(world.tick + 1);
-    world
-        .scheduler
-        .schedule(fire_at, crate::scheduler::ScheduledTask::ServerShutdownTick);
+    world.scheduler.schedule(
+        fire_at,
+        crate::scheduler::ScheduledTask::ServerShutdownTick { deadline },
+    );
 }
 
-/// The countdown beat — announce the mark, or stop the server at 0.
-pub(crate) fn server_shutdown_tick(world: &mut World) {
+/// The countdown beat — announce the mark, or stop the server at 0. Java says
+/// nothing at 0: the last line players see is the 1-second warning.
+pub(crate) fn server_shutdown_tick(world: &mut World, beat_deadline: u64) {
     let Some((deadline, restart)) = world.pending_shutdown else {
         return; // aborted — stale beat
     };
+    if deadline != beat_deadline {
+        return; // a replaced countdown's beat
+    }
     if world.tick >= deadline {
-        announce_all(world, "The server is shutting down now.");
         if let Some(signal) = &world.shutdown_signal {
             signal.request();
         }
@@ -545,12 +609,8 @@ pub(crate) fn server_shutdown_tick(world: &mut World) {
         return;
     }
     let remaining = deadline.saturating_sub(world.tick) / 10;
-    announce_all(
-        world,
-        &format!(
-            "The server will be coming down in {remaining} second(s)! Please find a safe place to log out."
-        ),
-    );
+    send_server_quit(world, remaining);
+    close_logins_near_the_end(world, remaining);
     schedule_shutdown_tick(world);
 }
 
@@ -597,7 +657,12 @@ pub(super) fn admin_server_status(world: &mut World, client_id: u32, cmd: &str, 
     // back from. Remember it here for the same reason.
     for &(attr, value) in &attrs {
         match attr {
-            status::SERVER_LIST_STATUS => world.login.server_status = value,
+            status::SERVER_LIST_STATUS => {
+                world.login.server_status = value;
+                // `GeneralConfig.SERVER_GMONLY = true|false`: what a
+                // cancelled shutdown later lists the server as.
+                world.cfg.general.server_gm_only = value == status::STATUS_GM_ONLY;
+            }
             status::MAX_PLAYERS => world.login.max_players = value,
             _ => {}
         }
