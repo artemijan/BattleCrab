@@ -303,6 +303,13 @@ fn a_full_event_runs_start_to_finish() {
 fn fighting_arena(n: i32) -> (World, Vec<i32>) {
     let (mut world, oids) = started_with_players(n);
     tvt::teleport_to_arena(&mut world);
+    // The clients land (`Appearing` → `onTeleported`): zones are revalidated
+    // only once the teleport completes.
+    for &oid in &oids {
+        if let Some(client) = crate::game_loop::helpers::client_for_player(&world, oid) {
+            crate::game_loop::death::handle_appearing(&mut world, client);
+        }
+    }
     tvt::start_fight(&mut world);
     (world, oids)
 }

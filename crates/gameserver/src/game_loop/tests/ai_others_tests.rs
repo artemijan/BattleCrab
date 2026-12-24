@@ -599,7 +599,9 @@ fn tersis_heralds_celebrate_a_dragon() {
     assert!(says(&drain(&mut rx), 901900151));
     assert_eq!(world.npcs_with_id(4326).len(), 9);
 
-    // The Rune herald is next to the player.
+    // Stand next to the Rune herald (44153, -48520): `broadcastSay(NPC_GENERAL)`
+    // reaches 1250.
+    game_loop::death::teleport_player(&mut world, PLAYER, 44100, -48520, -792);
     advance_ticks(&mut world, 3001);
     let out = drain(&mut rx);
     assert!(

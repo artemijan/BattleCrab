@@ -441,7 +441,12 @@ fn trasken_and_the_dark_elves() {
     for _ in 0..17 {
         pass(&mut world, 1);
         heard.extend(drain(&mut rx));
-        chased |= !alive(&world, id, 19195).is_empty();
+        if !chased && !alive(&world, id, 19195).is_empty() {
+            chased = true;
+            // Follow Wirphy to where it and Silvera stop: their lines are
+            // `broadcastSay(NPC_GENERAL)`, heard within 1250 (3D).
+            stand(&mut world, PLAYER, (116_700, -180_000, -1160));
+        }
     }
     assert!(chased, "Wirphy runs");
     for _ in 0..30 {

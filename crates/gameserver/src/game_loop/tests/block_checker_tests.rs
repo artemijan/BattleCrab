@@ -92,6 +92,13 @@ fn started(world: &mut World) {
         ready(world, *oid);
     }
     assert!(arena(world).started);
+    // The clients land (`Appearing` → `onTeleported`): zones are revalidated
+    // only once the teleport completes.
+    for oid in P {
+        if let Some(client) = crate::game_loop::helpers::client_for_player(world, oid) {
+            crate::game_loop::death::handle_appearing(world, client);
+        }
+    }
 }
 
 #[test]

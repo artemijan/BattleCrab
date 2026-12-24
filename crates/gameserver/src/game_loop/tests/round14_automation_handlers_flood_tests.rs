@@ -260,6 +260,15 @@ fn attack_skills_take_turns() {
 #[test]
 fn a_running_buff_is_recast_only_near_its_end() {
     let (mut world, _rx) = play_world();
+    // `checkUseConditions` refuses a cast with HP at or under the skill's HP
+    // cost; the fixture player starts at 0.
+    if let Some(v) = world
+        .objects
+        .get_component_mut::<crate::model::components::stats::Vitals>(&PLAYER)
+    {
+        v.cur_hp = 1000.0;
+        v.cur_mp = 1000.0;
+    }
     learn(&mut world, BUFF, 100, "SPEED_UP");
     set_play(&mut world, |s| s.active = true);
     world.objects.add_components(

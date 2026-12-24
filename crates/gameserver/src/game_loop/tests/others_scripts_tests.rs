@@ -660,9 +660,10 @@ fn mass_teleport_ousts_only_the_restart_territory() {
         .objects
         .get_component::<Position>(&8816)
         .expect("player position");
-    assert_eq!(
-        (pos_in.x, pos_in.y),
-        (spawn.0, spawn.1),
+    // `ResidenceTeleportZone.oustAllPlayers`: `teleToLocation(getSpawnLoc(),
+    // 200)`, scattered within 200 of the point.
+    assert!(
+        (pos_in.x - spawn.0).abs() <= 200 && (pos_in.y - spawn.1).abs() <= 200,
         "the player inside the territory was pulled to the oust point"
     );
     let pos_out = *world

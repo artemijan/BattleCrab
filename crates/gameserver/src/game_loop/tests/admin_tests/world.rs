@@ -398,7 +398,12 @@ fn oversized_html_is_clipped_to_java_limit() {
 
     let small = "b".repeat(100);
     let pkt = server_packets::npc_html_message_item(0, 1, &small);
-    assert_eq!(decode_npc_html(&pkt).unwrap(), small);
+    // Under the limit, a body without `<html` is wrapped (`setHtml`'s else
+    // branch).
+    assert_eq!(
+        decode_npc_html(&pkt).unwrap(),
+        format!("<html><body>{small}</body></html>")
+    );
 }
 
 // ---------------------------------------------------------------------------
