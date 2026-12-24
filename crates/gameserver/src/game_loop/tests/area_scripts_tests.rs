@@ -460,7 +460,9 @@ fn frightened_orc_bribe_pays_out_and_he_vanishes() {
     world
         .objects
         .for_each_mut::<&model::components::commerce::GroundItem>(|g| {
-            if g.item_id == 57 && g.owner_id == 5001 {
+            // `npc.dropItem(player, …)`: each stack is locked to the briber
+            // (`DropProtection`; the loot owner is only set with AutoLoot off).
+            if g.item_id == 57 && g.protect_owner == 5001 {
                 stacks += 1;
                 total += g.count;
             }

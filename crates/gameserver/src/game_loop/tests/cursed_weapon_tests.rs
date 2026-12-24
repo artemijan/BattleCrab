@@ -1407,8 +1407,8 @@ fn the_drop_announce_carries_the_zone_coordinates() {
     load_cursed_weapons(&mut world);
     let mut killer_rx = ingame_player_access(&mut world, 1, KILLER_OID, 0);
     drain(&mut killer_rx);
-    // The drop point is the *monster's* position — that is what Java hands to
-    // `addZoneName`, so the coordinates below are deliberately distinctive.
+    // Java's `dropIt` hands the *looter's* position to `addZoneName` (the
+    // monster's only when there is no player); the monster stands elsewhere.
     add_test_npc(
         &mut world,
         MONSTER_OID,
@@ -1444,8 +1444,8 @@ fn the_drop_announce_carries_the_zone_coordinates() {
         |off: usize| i32::from_le_bytes([pkt[off], pkt[off + 1], pkt[off + 2], pkt[off + 3]]);
     assert_eq!(
         (coord(5), coord(9), coord(13)),
-        (1234, 5678, -90),
-        "the drop point, which is what the client resolves the region from"
+        (1, 2, 3),
+        "the looter's position, which is what the client resolves the region from"
     );
 }
 
