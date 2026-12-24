@@ -22,8 +22,9 @@ use crate::model::inventory::ItemInstance;
 /// twin of `UserInfo`, flat rather than block-masked.
 ///
 /// `exp_percent` is Java's "High Five exp %": how far into the current level
-/// the character is, as a fraction. It is written as a **double** even though
-/// Java casts the numerator to float first.
+/// the character is, as a fraction. Java divides in float (the numerator is
+/// cast to float) and writes the result as a double, so the caller computes
+/// it in `f32`.
 pub fn gm_view_character_info(
     v: &PlayerView,
     exp_percent: f64,
@@ -197,34 +198,32 @@ pub fn gm_henna_info(
     w.into_bytes()
 }
 
-/// Port of `serverpackets/GMViewSkillInfo` (0x97).
-///
-/// `disabled` is Java's `clan != null && clan.getReputationScore() < 0`,
-/// computed once for the whole list and applied only to clan skills — a clan
-/// in reputation debt has its granted skills greyed out.
+/// Port of `serverpackets/GMViewSkillInfo` (0x97): `Player.getSkillList()`,
+/// the rows `SkillList` writes (the clan and item skills included, the
+/// hidden ones left out), with 0 where `SkillList` has the reuse group.
 pub fn gm_view_skill_info(
     name: &str,
-    skills: &[(i32, i32, bool, bool)],
-    clan_disabled: bool,
+    skills: &[crate::network::enter_world::SkillListRow],
 ) -> Vec<u8> {
     let mut w = PacketWriter::new();
     w.write_u8(opcodes::GM_VIEW_SKILL_INFO);
     w.write_string(name);
     w.write_i32(skills.len() as i32);
-    for &(id, level, passive, is_clan_skill) in skills {
-        w.write_i32(i32::from(passive));
-        w.write_i16(level as i16);
-        w.write_i16(0); // sub level
-        w.write_i32(id);
+    for row in skills {
+        w.write_i32(i32::from(row.passive));
+        w.write_i16(row.level as i16);
+        w.write_i16(row.sub_level as i16);
+        w.write_i32(row.id);
         w.write_i32(0);
-        w.write_u8(u8::from(clan_disabled && is_clan_skill));
-        w.write_u8(0); // isEnchantable
+        // `isDisabled && skill.isClanSkill()`.
+        w.write_u8(u8::from(row.disabled));
+        w.write_u8(u8::from(row.enchantable));
     }
     w.into_bytes()
 }
 
 /// Port of `serverpackets/GmViewQuestInfo` (0x99) — every started quest and
-/// its condition. The trailing short is Java's own unexplained `0`.
+/// its condition (`getAllActiveQuests`: started, quest id above 1). The trailing short is Java's own unexplained `0`.
 pub fn gm_view_quest_info(name: &str, quests: &[(i32, i32)]) -> Vec<u8> {
     let mut w = PacketWriter::new();
     w.write_u8(opcodes::GM_VIEW_QUEST_INFO);
@@ -240,13 +239,17 @@ pub fn gm_view_quest_info(name: &str, quests: &[(i32, i32)]) -> Vec<u8> {
 
 /// Port of `serverpackets/GMViewWarehouseWithdrawList` (0x9B) — the target's
 /// warehouse, sent as `send_type` 1 (owner name, adena, count) and then 2 (the
-/// items, each with its object id repeated after the item block).
+/// items, each with its object id repeated after the item block). `name` is
+/// the player's, or for a clan its leader's; `unavailable` are the object ids
+/// whose conditions fail on the owning player (none for a clan warehouse,
+/// whose items have no player owner).
 pub fn gm_view_warehouse_withdraw_list(
     send_type: u8,
     name: &str,
     adena: i64,
     items: &[ItemInstance],
     data: &GameData,
+    unavailable: &[i32],
 ) -> Vec<u8> {
     let mut w = PacketWriter::new();
     w.write_u8(opcodes::GM_VIEW_WAREHOUSE_WITHDRAW_LIST);
@@ -259,7 +262,8 @@ pub fn gm_view_warehouse_withdraw_list(
         w.write_i32(listed.len() as i32);
         w.write_i32(listed.len() as i32);
         for (item, template) in listed {
-            super::super::enter_world::write_item_entry(&mut w, item, template, false);
+            let available = !unavailable.contains(&item.object_id);
+            super::super::enter_world::write_item_row(&mut w, item, template, false, available);
             w.write_i32(item.object_id);
         }
     } else {

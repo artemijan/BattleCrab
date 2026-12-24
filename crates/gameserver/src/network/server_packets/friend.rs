@@ -189,8 +189,13 @@ pub fn ex_show_contact_list(names: &[String]) -> Vec<u8> {
 }
 
 /// `serverpackets/ExConfirmAddingContact` — whether a contact was added.
+///
+/// J, fixed: Java sends it as `EX_AGIT_AUCTION_CMD` (FE:0xD2), High Five's
+/// number for this packet; on this protocol 0xD2 is the clan-hall auction
+/// command and the contact confirmation is `EX_CONFIRM_ADDING_POST_FRIEND`
+/// (FE:0xD3), as `ExShowContactList` moved from 0xD3 to 0xD4.
 pub fn ex_confirm_adding_contact(name: &str, added: bool) -> Vec<u8> {
-    let mut w = ex(opcodes::EX_AGIT_AUCTION_CMD);
+    let mut w = ex(opcodes::EX_CONFIRM_ADDING_POST_FRIEND);
     w.write_string(name);
     w.write_i32(added as i32);
     w.into_bytes()
