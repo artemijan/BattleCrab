@@ -52,10 +52,10 @@ Paths relative to `dist/game/data/scripts/`; port paths relative to `crates/game
 | Java path | Lines | Status | Port location | Audit ref / note | F |
 |---|---:|---|---|---|---|
 | `ai/areas/Aden/CemeteryMonsters.java` | 142 | ported, not audited | scripts/wild_areas.rs |  | F256 |
-| `ai/areas/Aden/Herphah/Herphah.java` | 90 | ported, round 7 | scripts/area_npcs.rs | first page + 34362-01..10 (Java's greeting voice is commented out); test `herphah_tarti_and_penny_show_their_pages` |  |
-| `ai/areas/Aden/Penny/Penny.java` | 84 | ported, round 7 | scripts/area_npcs.rs | one of three greeting voices + 34413.html; medal buttons empty as in Java; test `herphah_tarti_and_penny_show_their_pages` |  |
+| `ai/areas/Aden/Herphah/Herphah.java` | 90 | audited, round 18 (parity-audit-2026-12-24-round18-missing-scripts.md) | scripts/area_npcs.rs | first page + 34362-01..10 (Java's greeting voice is commented out); test `herphah_tarti_and_penny_show_their_pages` |  |
+| `ai/areas/Aden/Penny/Penny.java` | 84 | audited, round 18 (parity-audit-2026-12-24-round18-missing-scripts.md) | scripts/area_npcs.rs | one of three greeting voices + 34413.html; medal buttons empty as in Java; test `herphah_tarti_and_penny_show_their_pages` |  |
 | `ai/areas/Aden/Ruine/Ruine.java` | 103 | ported, not audited | scripts/ruine.rs |  |  |
-| `ai/areas/Aden/Tarti/Tarti.java` | 63 | ported, round 7 | scripts/area_npcs.rs | one of three greeting voices + 34360.html; shares the name "Tarti" with `BalthusTarti` (neither has events); test `herphah_tarti_and_penny_show_their_pages` |  |
+| `ai/areas/Aden/Tarti/Tarti.java` | 63 | audited, round 18 (parity-audit-2026-12-24-round18-missing-scripts.md) | scripts/area_npcs.rs | one of three greeting voices + 34360.html; shares the name "Tarti" with `BalthusTarti` (neither has events); test `herphah_tarti_and_penny_show_their_pages` |  |
 | `ai/areas/AncientCityArcan/AncientArcanCity.java` | 168 | ported, not audited | scripts/arcan_city.rs |  |  |
 | `ai/areas/AncientCityArcan/Lykus/Lykus.java` | 99 | ported, not audited | scripts/area_npcs.rs |  | F255 |
 | `ai/areas/AncientCityArcan/Mumu/Mumu.java` | 71 | ported, not audited | scripts/area_npcs.rs |  | F255 |
@@ -96,7 +96,7 @@ Paths relative to `dist/game/data/scripts/`; port paths relative to `crates/game
 | `ai/areas/ForgeOfTheGods/ForgeOfTheGods.java` | 208 | ported, not audited | scripts/forge_of_the_gods.rs |  |  |
 | `ai/areas/ForgeOfTheGods/Rooney.java` | 144 | ported, not audited | scripts/forge_of_the_gods.rs |  | F67 |
 | `ai/areas/FrozenLabyrinth/FrozenLabyrinth.java` | 66 | ported, not audited | scripts/frozen_labyrinth.rs |  |  |
-| `ai/areas/GainakUnderground/GainakSiege.java` | 182 | ported, round 7 | scripts/gainak_siege.rs (+ zone_data.rs loads siege zone 60019) | 120-180 min peace / 30 min war, assassins, town trigger + screen messages, PvP/siege flags in 60019, town peace off for the whole war (Java's lasts only to the next revalidate: fixed); `AnnounceGainakSiege = False`; test `gainak_goes_to_war_every_two_to_three_hours` |  |
+| `ai/areas/GainakUnderground/GainakSiege.java` | 182 | audited, round 18 (parity-audit-2026-12-24-round18-missing-scripts.md) | scripts/gainak_siege.rs (+ zone_data.rs loads siege zone 60019) | 120-180 min peace / 30 min war, assassins, town trigger + screen messages, PvP/siege flags in 60019, town peace off for the whole war, also for summons/NPCs; logout on the battlefield at war goes to town; `AnnounceGainakSiege = False`; test `gainak_goes_to_war_every_two_to_three_hours`, round 18 tests. Left: NO_SUMMON_FRIEND flag (Java FIXME) |  |
 | `ai/areas/GainakUnderground/Lailly/Lailly.java` | 110 | ported, not audited | scripts/area_npcs.rs |  | F255 |
 | `ai/areas/GainakUnderground/TavernEmployee/TavernEmployee.java` | 215 | ported, not audited | scripts/talking_island_folk.rs |  | F254 |
 | `ai/areas/GardenOfGenesis/Apherus/Apherus.java` | 201 | ported, not audited | scripts/apherus.rs |  | F218 |
@@ -163,7 +163,7 @@ Paths relative to `dist/game/data/scripts/`; port paths relative to `crates/game
 | `ai/areas/SeedOfAnnihilation/Nemo/Nemo.java` | 133 | ported, not audited | scripts/seed_of_annihilation.rs |  | F257 |
 | `ai/areas/SeedOfAnnihilation/SeedOfAnnihilation.java` | 387 | ported, not audited | scripts/seed_of_annihilation.rs |  | F257 |
 | `ai/areas/SeedOfAnnihilation/Seyo/Seyo.java` | 187 | ported, not audited | scripts/area_npcs.rs |  | F255 |
-| `ai/areas/SeedOfHellfire/Zofan.java` | 81 | ported, round 7 | scripts/zofan.rs | spawn-param minions outside instances; test `a_zofan_brings_the_family_its_spawn_line_names` |  |
+| `ai/areas/SeedOfHellfire/Zofan.java` | 81 | audited, round 18 (parity-audit-2026-12-24-round18-missing-scripts.md) | scripts/zofan.rs | spawn-param minions outside instances; test `a_zofan_brings_the_family_its_spawn_line_names` |  |
 | `ai/areas/SelMahumTrainingGrounds/SelMahumDrill.java` | 318 | ported, not audited | scripts/sel_mahum.rs |  | F256 F271 |
 | `ai/areas/SelMahumTrainingGrounds/SelMahumSquad.java` | 413 | ported, not audited | scripts/sel_mahum.rs |  | F256 F271 |
 | `ai/areas/SilentValley/SilentValley.java` | 215 | ported, not audited | scripts/wild_areas.rs |  | F256 |
@@ -186,7 +186,7 @@ Paths relative to `dist/game/data/scripts/`; port paths relative to `crates/game
 | `ai/areas/TownOfGoddard/Cerenas/Cerenas.java` | 75 | ported, not audited | scripts/cerenas.rs | parity-checked: "ported 2026-12-22" (page-button census), not compared |  |
 | `ai/areas/VarkaSilenosBarracks/VarkaSilenosSupport/VarkaSilenosSupport.java` | 245 | ported, not audited | scripts/orc_outposts.rs |  | F256 |
 | `ai/areas/WallOfArgos/ElmoredenServantsGhost/ElmoredenServantsGhost.java` | 87 | ported, not audited | scripts/area_npcs.rs |  | F255 |
-| `ai/areas/Wastelands/Wastelands.java` | 353 | ported, round 7 | scripts/wastelands.rs | guard salutes, Joel/Schuazen vs Kanilov/Poslof, Sakum commando waves; Java's swapped shouts and last-match attack loop fixed; tests `the_wastelands_commander_has_his_guards_salute`, `joel_goes_for_a_regenerated_kanilov`, `commandos_keep_coming_at_sakum` |  |
+| `ai/areas/Wastelands/Wastelands.java` | 353 | audited, round 18 (parity-audit-2026-12-24-round18-missing-scripts.md) | scripts/wastelands.rs | guard salutes, Joel/Schuazen vs Kanilov/Poslof, Sakum commando waves; Java's swapped shouts and last-match attack loop fixed; tests `the_wastelands_commander_has_his_guards_salute`, `joel_goes_for_a_regenerated_kanilov`, `commandos_keep_coming_at_sakum`; commander shout radius 1000. Left: corpses not counted as near |  |
 | `ai/areas/WharfGludioAirships/FortuneTelling/FortuneTelling.java` | 63 | ported, not audited | scripts/area_npcs.rs |  | F255 |
 | `ai/areas/WharfGludioAirships/ZealotOfShilen/ZealotOfShilen.java` | 110 | ported, not audited | scripts/area_scenes.rs |  | F256 |
 | `ai/areas/WindmillHill/Commando.java` | 61 | ported, not audited | scripts/talking_island_folk.rs |  | F254 |

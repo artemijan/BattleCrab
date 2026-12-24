@@ -14,9 +14,16 @@
 //! geometry, not of a flag.
 //!
 //! Java's `PeaceZone.setEnabled(false)` takes everyone out of the town zone,
-//! but the zone takes them back at their next zone check, the zone having no
-//! condition that would refuse them. Here the town stays without peace for the
-//! whole war, as the script means it to.
+//! and a disabled zone takes nobody back (`ZoneType.isAffected`), so the town
+//! has no peace for the whole war. Here [`apply_war`] takes the town's peace
+//! bit off for players' cached flags, and `zones::in_zone` for summons and
+//! NPCs.
+//!
+//! Java's own `onEnterZone` on the town never fires during the war, the
+//! disabled zone adding nobody, so whoever walks into the town after the war
+//! has begun would never see its light (J, fixed: they do). A player who logs
+//! out on the battlefield at war is stored in town (`SiegeZone.
+//! onPlayerLogoutInside`, in `zones::on_player_logout_inside`).
 //!
 //! `AnnounceGainakSiege` (PVP.ini) is off, so its announcements are not
 //! ported.
@@ -94,13 +101,15 @@ pub(crate) fn apply_war(world: &World, pos: (i32, i32, i32), mask: u8) -> u8 {
     mask
 }
 
+/// Whether `oid` stands on the battlefield while Gainak is at war.
+pub(crate) fn on_battlefield_at_war(world: &World, oid: i32) -> bool {
+    world.gainak_at_war && pos_of(world, oid).is_some_and(|pos| inside(world, SIEGE_ZONE, pos))
+}
+
 /// `onPlayerDeath`: a player killed by a player on the battlefield at war
 /// scores the killer a PvP kill.
 pub(crate) fn on_player_death(world: &mut World, killer: i32, victim: i32) {
-    if !world.gainak_at_war
-        || !world.objects.has_component::<Player>(&victim)
-        || !pos_of(world, victim).is_some_and(|pos| inside(world, SIEGE_ZONE, pos))
-    {
+    if !world.objects.has_component::<Player>(&victim) || !on_battlefield_at_war(world, victim) {
         return;
     }
     let Some(p) = world.objects.get_component_mut::<Player>(&killer) else {

@@ -32,6 +32,8 @@ const KANILOV_APPEARED_AGAIN: i32 = 1_033_804;
 const POSLOF_APPEARED_AGAIN: i32 = 1_033_814;
 const HOW_DARE_YOU_ATTACK: i32 = 1_811_780;
 const SALUTE: i32 = 4;
+/// The commander's shout carries 1000, not `NPC_GENERAL`'s 1250.
+const SHOUT_RADIUS: f64 = 1000.0;
 
 const GUARD_POSLOF_LOC: (i32, i32, i32, i32) = (-29_474, 187_083, -3912, 0);
 const COMMANDO_SAKUM_LOC: [(i32, i32, i32, i32); 4] = [
@@ -189,7 +191,7 @@ impl QuestScript for Wastelands {
             SOCIAL_SHOW => {
                 ctx.npc_social_action(npc, SALUTE);
                 let shout = GUARD_SHOUT[ctx.roll(2) as usize];
-                ctx.npc_say_of(npc, shout);
+                crate::game_loop::npc::say::npc_say_within(ctx.world, npc, shout, SHOUT_RADIUS);
                 for guard in near(ctx, npc, GUARD, 500) {
                     let delay = 2500 + ctx.roll(1001) as u64;
                     ctx.add_timer(SOCIAL_ACTION, delay, guard, 0);

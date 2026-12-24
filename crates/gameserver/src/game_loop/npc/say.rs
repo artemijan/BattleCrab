@@ -76,6 +76,21 @@ pub(crate) fn broadcast_say(world: &World, npc_oid: i32, chat_type: i32, packet:
         broadcast::broadcast_from(world, npc_oid, packet);
         return;
     }
+    send_within(world, npc_oid, packet, NPC_GENERAL_SAY_RADIUS);
+}
+
+/// `npc.broadcastSay(chatType, npcStringId, radius)`: the line to the known
+/// players within `radius`, whatever the chat type.
+pub(crate) fn npc_say_within(world: &World, npc_oid: i32, npc_string_id: i32, radius: f64) {
+    if let Some(npc_id) = display_id(world, npc_oid) {
+        let pkt = crate::network::server_packets::npc_say(npc_oid, npc_id, npc_string_id);
+        send_within(world, npc_oid, &pkt, radius);
+    }
+}
+
+/// `Broadcast.toKnownPlayersInRadius`: the known players within `radius`
+/// (3D, same instance — `World.forEachVisibleObjectInRange`).
+fn send_within(world: &World, npc_oid: i32, packet: &[u8], radius: f64) {
     let Some(region) = region_cell_of(world, npc_oid) else {
         return;
     };
@@ -83,7 +98,7 @@ pub(crate) fn broadcast_say(world: &World, npc_oid: i32, chat_type: i32, packet:
     let shared = bytes::Bytes::copy_from_slice(packet);
     for player in world.players_visible_from(region) {
         if instance_of(world, player) != instance
-            || !crate::geo::distance::within_3d(world, npc_oid, player, NPC_GENERAL_SAY_RADIUS)
+            || !crate::geo::distance::within_3d(world, npc_oid, player, radius)
         {
             continue;
         }

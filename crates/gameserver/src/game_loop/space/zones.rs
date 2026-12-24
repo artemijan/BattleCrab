@@ -750,12 +750,20 @@ pub(crate) fn in_zone(world: &World, object_id: i32, zone_kind: ZoneKind) -> boo
     if matches!(zone_kind, ZoneKind::Peace | ZoneKind::Pvp) && in_pvp_instance(world, object_id) {
         return zone_kind == ZoneKind::Pvp;
     }
-    maybe_position(world, object_id).is_some_and(|p| {
-        world
+    maybe_position(world, object_id).is_some_and(|p| match zone_kind {
+        // Gainak's war takes the town's peace and makes its battlefield a
+        // siege ground, for a summon or an NPC (which carry no cached flags)
+        // as much as for a player: the same mask the zone check computes.
+        ZoneKind::Peace | ZoneKind::Pvp | ZoneKind::Siege => {
+            let mask = world.data.zone_data.mask_at(p.x, p.y, p.z);
+            crate::scripts::gainak_siege::apply_war(world, (p.x, p.y, p.z), mask) & zone_kind.bit()
+                != 0
+        }
+        _ => world
             .data
             .zone_data
             .zones_at(p.x, p.y, p.z)
-            .any(|z| z.kind == zone_kind)
+            .any(|z| z.kind == zone_kind),
     })
 }
 
@@ -931,17 +939,23 @@ fn town_pick(world: &World) -> usize {
 /// stays, and only while the siege runs). Java's teleport also comes after
 /// `storeMe`, so it never reached the database (J, fixed: the position is
 /// moved before the save).
+///
+/// Gainak's battlefield (a `SiegeZone` of no castle, `siegableId` -1) sends
+/// everyone home the same way, read here as only while its war runs.
 pub(crate) fn on_player_logout_inside(world: &mut World, object_id: i32) {
-    let Some(residence) = pvp::active_siege_residence(world, object_id) else {
-        return;
+    let foreign = match pvp::active_siege_residence(world, object_id) {
+        Some(residence) => {
+            let clan_id = crate::game_loop::clans::clan_of_or_zero(world, object_id);
+            let owner = if crate::data::zone_data::is_fort(residence) {
+                world.forts.get(&residence).map_or(0, |f| f.owner_id)
+            } else {
+                crate::game_loop::siege::owner_clan_id_opt(world, residence).unwrap_or(0)
+            };
+            clan_id == 0 || clan_id != owner
+        }
+        None => crate::scripts::gainak_siege::on_battlefield_at_war(world, object_id),
     };
-    let clan_id = crate::game_loop::clans::clan_of_or_zero(world, object_id);
-    let owner = if crate::data::zone_data::is_fort(residence) {
-        world.forts.get(&residence).map_or(0, |f| f.owner_id)
-    } else {
-        crate::game_loop::siege::owner_clan_id_opt(world, residence).unwrap_or(0)
-    };
-    if clan_id != 0 && clan_id == owner {
+    if !foreign {
         return;
     }
     let pick = town_pick(world);
