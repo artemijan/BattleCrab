@@ -399,20 +399,14 @@ impl QuestScript for LabyrinthOfBelis {
             }
             INFILTRATION_OFFICER => Self::officer_lost(ctx),
             NEMERTESS => {
-                // `qs.isCond(1)` on a missing state throws, which ends the
-                // listener before anything below runs.
-                let has_state = ctx.with_other_quest(q10331_start_of_fate::QUEST_NAME, |qs| {
-                    if !qs.has_qs() {
-                        return false;
-                    }
-                    if qs.is_cond(1) {
+                // J, fixed: Java's `qs.isCond(1)` throws for a killer without
+                // the quest, which left her corpse, played no movie and never
+                // walked the officer on to the last page.
+                ctx.with_other_quest(q10331_start_of_fate::QUEST_NAME, |qs| {
+                    if qs.has_qs() && qs.is_cond(1) {
                         qs.set_cond(2, true);
                     }
-                    true
                 });
-                if has_state != Some(true) {
-                    return;
-                }
                 ctx.delete_npc();
                 ctx.play_movie(player, MOVIE_BOSS_ENDING);
                 ctx.add_timer("ROOM_4_DONE", 30000, npc, 0);
