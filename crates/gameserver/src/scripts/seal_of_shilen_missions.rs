@@ -94,6 +94,8 @@ impl QuestScript for Q00493KickingOutUnwelcomeGuests {
 
     /// Java's `executeForEachPlayer(…, true, false)`: every party member on
     /// step 1 takes the kill, wherever they stand (no range check).
+    /// `actionForEachPlayer` sends no log list itself; `addKillId`'s tail
+    /// (`notify_kill`) sends the killer's alone.
     fn on_kill(&self, ctx: &mut QuestCtx) {
         for player in ctx.players_for_each(true, false) {
             ctx.retarget(player);
@@ -110,8 +112,6 @@ impl QuestScript for Q00493KickingOutUnwelcomeGuests {
                 .all(|guest| ctx.get_int(&guest.to_string()) >= GUESTS_NEEDED)
             {
                 ctx.set_cond(2, true);
-            } else {
-                ctx.send_npc_log_list();
             }
         }
     }

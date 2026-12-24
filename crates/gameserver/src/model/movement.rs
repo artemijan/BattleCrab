@@ -381,7 +381,7 @@ fn layer_jump_guard(world: &mut crate::world::World, jumps: Vec<(i32, (i32, i32,
 /// rewrite `m` in place for the next segment of its geodata path. Returns
 /// false — final arrival — when there is no next route point or the mover
 /// can no longer move (speed ≤ 0).
-fn advance_route(
+pub(crate) fn advance_route(
     m: &mut MoveData,
     pos: &mut crate::model::components::space::Position,
     speed: f64,

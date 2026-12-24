@@ -112,7 +112,7 @@ fn leash_send_home(world: &mut World, npc_oid: i32, spawn: (i32, i32, i32)) {
 /// route (a routed move announces ordinary `MoveToLocation` segments).
 /// Skipping this block was how an aggroed mob glided vertically through
 /// tower floors to a target on another level.
-pub(super) fn chase(world: &mut World, npc_oid: i32, target_oid: i32, reach: f64) {
+pub(crate) fn chase(world: &mut World, npc_oid: i32, target_oid: i32, reach: f64) {
     let Some(mover) = combat::combatant(world, npc_oid) else {
         return;
     };
@@ -121,21 +121,60 @@ pub(super) fn chase(world: &mut World, npc_oid: i32, target_oid: i32, reach: f64
     };
     // `moveToPawn`: `if (offset < 10) offset = 10`.
     let offset = (reach as i32).max(10);
+    let pawn = PawnRef {
+        target_oid,
+        offset,
+        target_pos: (target.x, target.y, target.z),
+    };
     let Some((dest_x, dest_y, dest_z, _heading)) =
         combat::pawn_destination(&mover, &target, f64::from(offset))
     else {
+        chase_arrived_in_place(world, npc_oid, pawn);
         return;
     };
-    npc_geo_move(
-        world,
-        npc_oid,
-        (dest_x, dest_y, dest_z),
-        Some(PawnRef {
-            target_oid,
-            offset,
-            target_pos: (target.x, target.y, target.z),
-        }),
-    );
+    npc_geo_move(world, npc_oid, (dest_x, dest_y, dest_z), Some(pawn));
+}
+
+/// A chase whose target is already inside the offset: `moveToPawn` stores
+/// the offset and the target, `moveToLocation` passes its speed/movement
+/// gate and, with `distance - offset <= 0`, `notifyAction(ARRIVED)` (the
+/// in-place arrival); then `moveToPawn`'s tail announces the "move" anyway —
+/// `broadcastMoveToLocation()` (offset zeroed) for an NPC still on a geodata
+/// route, `MoveToPawn` otherwise.
+fn chase_arrived_in_place(world: &mut World, npc_oid: i32, pawn: PawnRef) {
+    if abnormal::is_movement_disabled(world, npc_oid) {
+        return;
+    }
+    if let Some(ai) = world.objects.get_component_mut::<NpcAi>(&npc_oid) {
+        ai.target = pawn.target_oid;
+        ai.pawn_offset = pawn.offset;
+    }
+    let speed = world
+        .objects
+        .get_component::<Speeds>(&npc_oid)
+        .map_or(0.0, Speeds::move_speed);
+    if speed <= 0.0 {
+        return;
+    }
+    super::on_npc_arrived_in_place(world, npc_oid);
+    let on_route = world
+        .objects
+        .get_component::<Movement>(&npc_oid)
+        .is_some_and(|Movement(m)| m.geo_path.as_ref().is_some_and(|p| p.has_next()));
+    if on_route {
+        crate::game_loop::space::visibility::broadcast_move_to_location(world, npc_oid);
+        if let Some(ai) = world.objects.get_component_mut::<NpcAi>(&npc_oid) {
+            ai.pawn_offset = 0;
+        }
+        return;
+    }
+    let (Some(pos), Some(region)) = (
+        maybe_position(world, npc_oid),
+        region_cell_of(world, npc_oid),
+    ) else {
+        return;
+    };
+    broadcast_move_to_pawn(world, npc_oid, region, (pos.x, pos.y, pos.z), &pawn);
 }
 
 /// The pawn a chase move is aimed at — carried down to the broadcast so a
@@ -480,6 +519,18 @@ fn begin_npc_move(
         crate::game_loop::space::visibility::broadcast_move_to_location(world, npc_oid);
         return;
     };
+    broadcast_move_to_pawn(world, npc_oid, region, start, &p);
+}
+
+/// `AbstractAI.moveToPawn`'s direct-move announcement: `MoveToPawn` from
+/// `start` toward the pawn at its offset.
+fn broadcast_move_to_pawn(
+    world: &World,
+    npc_oid: i32,
+    region: crate::world::RegionKey,
+    start: (i32, i32, i32),
+    p: &PawnRef,
+) {
     let pkt = server_packets::move_to_pawn(
         npc_oid,
         p.target_oid,

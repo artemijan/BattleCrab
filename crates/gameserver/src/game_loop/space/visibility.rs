@@ -1167,18 +1167,23 @@ pub(crate) fn movement_tick(world: &mut World) {
         // A route point is an arrival too (`onActionArrived` →
         // `revalidateZone(true)` before `moveToNextRoutePoint`).
         crate::game_loop::space::zones::revalidate_zone(world, id, true);
-        let Some(Movement(m)) = world.objects.get_component::<Movement>(&id) else {
-            continue;
-        };
-        let pkt = server_packets::move_to_location(
-            id, m.dest_x, m.dest_y, m.dest_z, m.start_x, m.start_y, m.start_z,
-        );
-        let ticks = m.total_ticks;
-        broadcast::broadcast_including_self(world, id, &pkt);
-        // `moveToNextRoutePoint`: a segment longer than 3 s arms its own
-        // `ARRIVED_REVALIDATE`.
-        crate::game_loop::combat::arm_arrived_revalidate(world, id, ticks);
+        announce_route_point(world, id);
     }
+}
+
+/// `moveToNextRoutePoint`'s tail for a mover whose move was just rewritten
+/// to its next route point: `broadcastMoveToLocation(true)` for the new
+/// segment, and a segment longer than 3 s arms its own `ARRIVED_REVALIDATE`.
+pub(crate) fn announce_route_point(world: &mut World, id: i32) {
+    let Some(Movement(m)) = world.objects.get_component::<Movement>(&id) else {
+        return;
+    };
+    let pkt = server_packets::move_to_location(
+        id, m.dest_x, m.dest_y, m.dest_z, m.start_x, m.start_y, m.start_z,
+    );
+    let ticks = m.total_ticks;
+    broadcast::broadcast_including_self(world, id, &pkt);
+    crate::game_loop::combat::arm_arrived_revalidate(world, id, ticks);
 }
 
 /// `Creature.broadcastMoveToLocation` for a mover the movement tick reached:

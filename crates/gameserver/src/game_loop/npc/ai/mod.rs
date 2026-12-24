@@ -395,13 +395,31 @@ pub(crate) fn on_npc_arrived(world: &mut World, npc_oid: i32) {
     think(world, npc_oid);
 }
 
-/// `Creature.moveToLocation`'s `distance < 1` gate for a plain move:
-/// `notifyAction(ARRIVED)` with no leg — `CreatureAI.onActionArrived`'s
-/// `revalidateZone(true)`, `ON_NPC_MOVE_FINISHED`, MOVE_TO → ACTIVE and the
-/// think. A move issued from inside the NPC's own think does not think again
-/// (`AttackableAI.onActionThink`'s `_thinking`).
+/// `notifyAction(ARRIVED)` from `Creature.moveToLocation`'s `distance < 1`
+/// / `distance - offset <= 0` gate, with no new leg: `CreatureAI.
+/// onActionArrived` — not while casting (`notifyAction`'s gate),
+/// `revalidateZone(true)`, `moveToNextRoutePoint` (a move still on a geodata
+/// route goes on to its next route point and nothing else runs; any other
+/// move still under way is cancelled, without a `StopMove`),
+/// `clientStoppedMoving`, MOVE_TO → ACTIVE, `WalkingManager.onArrived`,
+/// `ON_NPC_MOVE_FINISHED` and the think. A move issued from inside the NPC's
+/// own think does not think again (`AttackableAI.onActionThink`'s
+/// `_thinking`).
+///
+/// `WalkingManager.onArrived` is the walker sweep (`walkers::walker_tick`),
+/// which takes a travelling walker with no move left for arrived on the next
+/// tick. J, fixed: Java's `onArrived` also runs for a walker already waiting
+/// at its node (an in-place arrival while it waits) and steps its route a
+/// second node on; the sweep only ends a leg it is on.
 pub(crate) fn on_npc_arrived_in_place(world: &mut World, npc_oid: i32) {
+    if world.objects.has_component::<Casting>(&npc_oid) {
+        return;
+    }
     crate::game_loop::space::zones::revalidate_npc_zone(world, npc_oid, true);
+    if move_to_next_route_point(world, npc_oid) {
+        return;
+    }
+    client_stopped_moving(world, npc_oid);
     let thinking = match world.objects.get_component_mut::<NpcAi>(&npc_oid) {
         Some(ai) => {
             if ai.intention == NpcIntention::MoveTo {
@@ -411,13 +429,73 @@ pub(crate) fn on_npc_arrived_in_place(world: &mut World, npc_oid: i32) {
         }
         None => return,
     };
-    if !thinking {
-        on_npc_arrived(world, npc_oid);
-    }
     // Java notifies async: the scripts hear it after this call returns.
     world.scheduler.schedule(
         world.tick,
         crate::scheduler::ScheduledTask::NpcMoveFinished { object_id: npc_oid },
+    );
+    if !thinking {
+        on_npc_arrived(world, npc_oid);
+    }
+}
+
+/// `Creature.moveToNextRoutePoint` at an in-place arrival: a move on a
+/// geodata route with a point left (and a mover able to move) is rewritten
+/// for the next segment from where the NPC stands and announced; true then.
+/// Any other move under way is dropped (`_move = null`).
+fn move_to_next_route_point(world: &mut World, npc_oid: i32) -> bool {
+    let on_route = world
+        .objects
+        .get_component::<Movement>(&npc_oid)
+        .map(|Movement(m)| m.geo_path.as_ref().is_some_and(|p| p.has_next()));
+    let Some(on_route) = on_route else {
+        return false;
+    };
+    let speed = world
+        .objects
+        .get_component::<Speeds>(&npc_oid)
+        .map_or(0.0, Speeds::move_speed);
+    let now = world.tick;
+    let advanced = on_route
+        && !crate::game_loop::abnormal::is_movement_disabled(world, npc_oid)
+        && world
+            .objects
+            .get_many_mut::<(
+                &mut Movement,
+                &mut crate::model::components::space::Position,
+            )>(&npc_oid)
+            .is_some_and(|(mut m, mut pos)| {
+                crate::model::movement::advance_route(&mut m.0, &mut pos, speed, now)
+            });
+    if !advanced {
+        world.objects.remove_component::<Movement>(&npc_oid);
+        return false;
+    }
+    crate::game_loop::space::visibility::announce_route_point(world, npc_oid);
+    true
+}
+
+/// `AbstractAI.clientStoppedMoving`: a `moveToPawn` offset still set is
+/// zeroed and the stop broadcast (`StopMove`).
+fn client_stopped_moving(world: &mut World, npc_oid: i32) {
+    let Some(ai) = world.objects.get_component_mut::<NpcAi>(&npc_oid) else {
+        return;
+    };
+    if ai.pawn_offset <= 0 {
+        return;
+    }
+    ai.pawn_offset = 0;
+    let (Some(pos), Some(region)) = (
+        crate::game_loop::space::position::maybe_position(world, npc_oid),
+        region_cell_of(world, npc_oid),
+    ) else {
+        return;
+    };
+    crate::game_loop::net::broadcast::broadcast_near_region_in(
+        world,
+        region,
+        instance_of(world, npc_oid),
+        &server_packets::stop_move(npc_oid, pos.x, pos.y, pos.z, pos.heading),
     );
 }
 
