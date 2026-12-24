@@ -12,19 +12,21 @@ const Q10594: &str = "Q10594_FergasonsScheme";
 const Q10766: &str = "Q10766_ANewCraft";
 const Q10767: &str = "Q10767_AWholeNewLevelOfAlchemy";
 
-/// Step 7 of Blacksmith's Soul - 1 counts Java's `NYMPH_MONSTERS` — the Nymph
-/// Rose and the Flower Bud among them — and the leaders, not the Buoyant Seed
-/// Java leaves out.
+/// Step 7 of Blacksmith's Soul - 1 counts every monster of the Enchanted
+/// Valley, the ones Java's list leaves out included (J, fixed), and the
+/// leaders; a monster from elsewhere does not count.
 #[test]
-fn blacksmiths_soul_counts_javas_enchanted_valley_monsters() {
+fn blacksmiths_soul_counts_the_whole_enchanted_valley() {
     let (mut world, _rx) = ti_world(99);
     give_quest(&mut world, PLAYER, Q10355, "7");
     kill(&mut world, 23567); // Nymph Rose
     kill(&mut world, 19600); // Flower Bud
     kill(&mut world, 26102); // Dark Rider
-    assert_eq!(quest_var_int(&world, PLAYER, Q10355, "KillCount"), 3);
-    kill(&mut world, 23579); // Buoyant Seed
-    assert_eq!(quest_var_int(&world, PLAYER, Q10355, "KillCount"), 3);
+    kill(&mut world, 23579); // Buoyant Seed, not on Java's list
+    kill(&mut world, 23566); // the level-100 Nymph Rose, not on Java's list
+    assert_eq!(quest_var_int(&world, PLAYER, Q10355, "KillCount"), 5);
+    kill(&mut world, 23584); // not a valley monster
+    assert_eq!(quest_var_int(&world, PLAYER, Q10355, "KillCount"), 5);
 }
 
 /// Klemis tells who is done that it is over, as Kbaldir does.

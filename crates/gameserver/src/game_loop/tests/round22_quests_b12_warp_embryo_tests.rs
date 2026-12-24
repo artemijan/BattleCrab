@@ -76,7 +76,7 @@ fn q10447_the_quest_key_drops_at_ten_percent() {
     assert_eq!(quest_cond(&world, PLAYER, Q10447), Some(2));
 }
 
-/// Q10447: the stray key is three in ten thousand (J, fixed: Java's
+/// Q10447: the stray key is three in a hundred (J, fixed: Java's
 /// `getRandom(100) < 0.03` is one in a hundred), and one who already holds
 /// a key moves on at the next kill, as `giveItemRandomly`'s limit has it.
 #[test]

@@ -6,7 +6,7 @@
 //! nobody on the quest ended in an error, so nobody else ever found a key.
 //! Round 22: a killer out of range brings nothing; the quest key drops through
 //! `giveItemRandomly` (drop rate, champion, a key already held); the stray key
-//! is 0.03 %, not Java's 1 % (J, fixed).
+//! is 3 %, not Java's 1 % (J, fixed: `getRandom(100) < 0.03` meant three in a hundred).
 
 use crate::game_loop::quests::{QuestCtx, QuestScript};
 
@@ -115,8 +115,8 @@ impl QuestScript for Q10447TimingIsEverything {
         }
         ctx.retarget(killer);
         // J, fixed: Java's `getRandom(100) < 0.03` is true one time in a
-        // hundred; the 0.03 is a percentage, three in ten thousand.
-        if ctx.roll(10_000) < 3 {
+        // hundred; it meant 3 % (user decision 2026-12-24).
+        if ctx.roll(100) < 3 {
             ctx.send_screen_message_npc_string(
                 YOU_HAVE_OBTAINED_NERVA_S_TEMPORARY_PRISON_KEY,
                 6,

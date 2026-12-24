@@ -474,3 +474,9 @@ buttons included.
 | B11 Balthus, Best Choice, Blacksmith's Soul (27) | 10355's Enchanted Valley list as Java's; new `on_item_create` hook fired by alchemy for 10766/10767; 10594's log at login; 10282's done page |
 | Merge | `.dupes-ignore.toml` header lost in a both-sides merge (TOML broke the dupes check); the quest robot hunts without death drops (auto-loot filled the bag on 10355's 3,000 kills); 10853/10883 send the full list after the `cond` write's empty one, as Java's order; 139/10504 tests follow the step gates |
 
+
+User decisions (2026-12-24, after round 22): Q756 keeps the port's Lesser
+Zahak drop of Zahak's Petra; Q10447's stray key is 3 % (Java's
+`getRandom(100) < 0.03` meant three in a hundred); Q10355's step 7 counts
+every monster the Enchanted Valley spawns (J, fixed: Java's `NYMPH_MONSTERS`
+leaves half of them out).

@@ -4,10 +4,9 @@
 //! 3,000 of the Enchanted Valley's monsters for Mammon, with the party, once,
 //! from 99. F176 on the start button. F237: the Burnstein of the Command Post,
 //! the one Mammon sends the player to, did not count, only his likeness in the
-//! field; both do now. Round 22: the Enchanted Valley's monsters are Java's
-//! list (`NYMPH_MONSTERS`) again — Nymph Rose 23567 and the Flower Bud 19600
-//! did not count, four others did that Java leaves out — and at step 7 every
-//! kill of the quest counts, the two leaders' included, as in Java.
+//! field; both do now. Round 22: step 7 counts every monster the Enchanted
+//! Valley spawns (J, fixed: Java's list leaves half of them out), and the two
+//! leaders' kills too, as in Java.
 
 use crate::game_loop::quests::{QuestCtx, QuestScript};
 use crate::network::server_packets::quest_sounds;
@@ -26,19 +25,30 @@ const DEFEAT_COMMANDER_BURNSTEIN_2: i32 = 535509;
 const DEFEAT_MONSTERS_IN_THE_ENCHANTED_VALLEY_2: i32 = 535510;
 
 const BURNSTEIN_IN_POST: i32 = 26136;
-/// The leaders, then Java's `NYMPH_MONSTERS`: the Enchanted Valley's monsters
-/// of step 7.
-const KILL_NPCS: [i32; 11] = [
+/// The leaders, then every monster of the Enchanted Valley (step 7).
+/// J, fixed: Java's `NYMPH_MONSTERS` names one level of some Nymph pairs and
+/// the other of the rest (the 103 Lily and Cosmos, the 100 Rose and Tulip)
+/// and leaves out the seeds, so half the valley's spawns never counted. The
+/// port counts every monster `spawns/Hunters/EnchantedValley.xml` places,
+/// plus Java's big Nymph Lily 23583.
+const KILL_NPCS: [i32; 18] = [
     DARK_RIDER,
     BURNSTEIN,
     BURNSTEIN_IN_POST,
+    19600, // Flower Bud
+    23566, // Nymph Rose
+    23567, // Nymph Rose
+    23582, // Nymph Rose
+    23568, // Nymph Lily
     23569, // Nymph Lily
     23583, // Nymph Lily big
-    23573, // Nymph Cosmos
-    23567, // Nymph Rose
-    23578, // Nymph Guardian
     23570, // Nymph Tulip
-    19600, // Flower Bud
+    23571, // Nymph Tulip
+    23572, // Nymph Cosmos
+    23573, // Nymph Cosmos
+    23578, // Nymph Guardian
+    23579, // Buoyant Seed
+    23580, // Fluttering Seed
     23581, // Apherus
 ];
 const LEADERS: i32 = 5;
