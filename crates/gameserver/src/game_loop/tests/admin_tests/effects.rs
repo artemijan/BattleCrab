@@ -608,6 +608,8 @@ fn admin_setteam_sets_the_aura_color() {
     let (mut world, ..) = admin_world();
     world.data.root = crate::data::DIST_GAME.to_string();
     let mut rx = ingame_player_access(&mut world, 1, 6491, 100);
+    // Java's `//setteam` needs a creature target (no self fallback).
+    world.objects.add_components(&6491, TargetRef(Some(6491)));
     drain(&mut rx);
 
     on_packet(

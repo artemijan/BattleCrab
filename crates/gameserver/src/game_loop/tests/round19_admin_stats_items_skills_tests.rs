@@ -160,12 +160,14 @@ fn set_level_needs_a_target_and_reports_exp() {
 fn create_item_takes_an_enchant() {
     let (mut world, mut gm, _pl) = gm_and_player();
     world.data.item_data = dist::items_owned();
-    gm_cmd(&mut world, "create_item 1 1 5");
+    world.id_pool = 0x4000_0000..0x4000_0100;
+    // Vesper Dual Sword: `enchant_enabled` is set (Java's default is false).
+    gm_cmd(&mut world, "create_item 52 1 5");
     let inv = world.objects.get_component::<Inventory>(&7901).unwrap();
     let sword = inv
         .items()
         .iter()
-        .find(|i| i.item_id == 1)
+        .find(|i| i.item_id == 52)
         .expect("created");
     assert_eq!(sword.enchant_level, 5);
 
@@ -182,7 +184,8 @@ fn create_item_takes_an_enchant() {
 fn give_item_to_all_reports_java_lines() {
     let (mut world, mut gm, mut pl) = gm_and_player();
     world.data.item_data = dist::items_owned();
-    gm_cmd(&mut world, "give_item_to_all 57 10");
+    // `confirmDlg="true"` in AdminCommands.xml.
+    gm_cmd_confirmed(&mut world, "give_item_to_all 57 10");
     assert!(
         texts(&drain(&mut pl)).contains(&"Admin spawned 10 Adena in your inventory.".to_string())
     );

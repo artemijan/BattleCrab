@@ -687,7 +687,7 @@ fn a_hidden_gm_is_described_only_to_a_gm() {
     let mut gm_rx = ingame_player_access(&mut world, 1, 7911, 100);
     let mut watcher_rx = ingame_player_access(&mut world, 2, 7912, 100);
     let mut player_rx = ingame_player_access(&mut world, 3, 7913, 0);
-    on_packet(&mut world, 1, build_admin("hide"));
+    on_packet(&mut world, 1, build_admin("hide on"));
     drain(&mut gm_rx);
     drain(&mut watcher_rx);
     drain(&mut player_rx);
@@ -730,7 +730,7 @@ fn a_hidden_gm_reaches_gms_with_the_invisible_variant_and_the_party_plainly() {
         .get_component_mut::<Player>(&7921)
         .unwrap()
         .title = String::new();
-    on_packet(&mut world, 1, build_admin("hide"));
+    on_packet(&mut world, 1, build_admin("hide on"));
     drain(&mut gm_rx);
     drain(&mut watcher_rx);
     drain(&mut mate_rx);
@@ -796,7 +796,7 @@ fn a_hidden_gms_own_user_info_titles_them_invisible() {
         pkt.windows(marker.len()).any(|w| w == marker.as_slice())
     };
     assert!(!title(&world), "visible: the own title");
-    on_packet(&mut world, 1, build_admin("hide"));
+    on_packet(&mut world, 1, build_admin("hide on"));
     assert!(title(&world), "hidden: [Invisible]");
 }
 

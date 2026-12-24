@@ -622,6 +622,10 @@ fn inner_rhythm_discounts_a_real_cast_driven_through_the_admin_command() {
         let (mut world, ..) = test_world();
         world.data = dist::game_data_owned();
         let _rx = ingame_player_access(&mut world, 1, OID, 100);
+        // Java's `//add_skill` needs a player target (no self fallback).
+        world
+            .objects
+            .add_components(&OID, crate::model::components::combat::TargetRef(Some(OID)));
         // A real MP pool rather than a hand-set one: `//add_skill` recomputes
         // max vitals, and a level-1 character's ~40 MP would be clamped back
         // under the song's 60 anyway.

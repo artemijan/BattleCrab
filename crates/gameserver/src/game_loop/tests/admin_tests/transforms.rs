@@ -572,6 +572,8 @@ fn transform_base_replaces_the_weapon_only_for_non_combat_forms() {
     );
 
     let mut gm_rx = ingame_player_access(&mut world, 1, 8932, 100);
+    // Java's `//transform` needs a player target (no self fallback).
+    world.objects.add_components(&8932, TargetRef(Some(8932)));
     drain(&mut gm_rx);
     let naked_p_atk = world
         .objects
