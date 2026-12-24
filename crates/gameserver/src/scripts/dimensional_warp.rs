@@ -78,10 +78,12 @@ impl QuestScript for DimensionalWarp {
         match event {
             "33974-02.htm" | "33974-03.htm" => {}
             "33974-04.htm" => {
-                if !ctx.is_created() || self.start_condition_html(ctx).is_some() {
-                    return None;
+                if ctx.is_created() {
+                    if self.start_condition_html(ctx).is_some() {
+                        return None;
+                    }
+                    ctx.start_quest();
                 }
-                ctx.start_quest();
             }
             "33974-07.html" if ctx.is_cond(2) => {
                 if ctx.player_level() < MIN_LEVEL {

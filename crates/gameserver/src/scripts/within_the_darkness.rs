@@ -62,10 +62,12 @@ impl QuestScript for WithinTheDarkness {
         match event {
             "Warden-03.html" | "Warden-04.html" => {}
             "Warden-02.htm" => {
-                if !ctx.is_created() || self.start_condition_html(ctx).is_some() {
-                    return None;
+                if ctx.is_created() {
+                    if self.start_condition_html(ctx).is_some() {
+                        return None;
+                    }
+                    ctx.start_quest();
                 }
-                ctx.start_quest();
             }
             _ => return None,
         }

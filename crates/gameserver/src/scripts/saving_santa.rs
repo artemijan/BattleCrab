@@ -13,6 +13,11 @@
 //! - Whoever won after the turkey had already left was paid again, with
 //!   another sled.
 //! - Nobody heard why the 50,000 Adena hat did not come.
+//!
+//! Java's `onAggroRangeEnter` line (`NPC_STRINGS[8]`, "I guess you came to
+//! rescue Santa") never runs: the script registers no aggro-range id, and the
+//! turkey is a Folk with no aggro range (the script's own FIXME). Datapack as
+//! written, so the port has no such line either.
 
 use super::seasonal_events::{self, pay};
 
@@ -399,7 +404,10 @@ impl QuestScript for SavingSanta {
                     ctx.apply_skill_effects(WINS, wins, pl, pl);
                     match wins {
                         1 | 2 => {
-                            let line = AH_OKAY + ctx.roll(3);
+                            // J, fixed: Java's `NPC_STRINGS[10 + rnd(4)]` is
+                            // one off (its array lacks 1800730); the four
+                            // lines its comment names are 1800727..=1800730.
+                            let line = AH_OKAY + ctx.roll(4);
                             ctx.npc_say_known_of(ctx.npc, line);
                         }
                         3 => {

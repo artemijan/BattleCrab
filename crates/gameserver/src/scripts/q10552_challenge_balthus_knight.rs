@@ -57,10 +57,9 @@ impl QuestScript for Q10552ChallengeBalthusKnight {
         }
         match event {
             "quest_accept" => {
-                if !ctx.is_created() {
-                    return None;
+                if ctx.is_created() {
+                    ctx.start_quest();
                 }
-                ctx.start_quest();
                 ctx.tutorial_show_id(13);
                 ctx.forward_script_event(NEST, "enterInstance");
                 Some("tarti_balthus_q10552_03.htm".to_string())

@@ -58,10 +58,12 @@ impl QuestScript for DragonValleyHunt {
         match event {
             "33973-02.htm" | "33973-03.htm" | "33973-05.htm" => {}
             "33973-04.htm" => {
-                if !ctx.is_created() || self.start_condition_html(ctx).is_some() {
-                    return None;
+                if ctx.is_created() {
+                    if self.start_condition_html(ctx).is_some() {
+                        return None;
+                    }
+                    ctx.start_quest();
                 }
-                ctx.start_quest();
             }
             "33973-06.htm" if ctx.is_started() && ctx.is_cond(2) => {
                 if ctx.player_level() < MIN_LEVEL {

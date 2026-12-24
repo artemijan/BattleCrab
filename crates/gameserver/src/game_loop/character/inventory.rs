@@ -321,22 +321,31 @@ pub(crate) fn give_transferred_item(
     src: &crate::model::inventory::ItemInstance,
     count: i64,
 ) {
+    let stackable = world
+        .data
+        .item_data
+        .get(src.item_id)
+        .is_some_and(|t| t.is_stackable);
     if let Some(new_oid) = world.alloc_object_id()
         && let Some(inv) = world.objects.get_component_mut::<Inventory>(&receiver)
     {
+        // `transferItem`'s `targetitem`: the receiver's own stack, if any.
+        let merged = stackable && inv.first_of_item(src.item_id).is_some();
         inv.insert_moved(&world.data.item_data, new_oid, src, count);
         // The giver's half is noted by the removal; this is the other side
         // of the same audit trail.
         record_item_change(world, receiver, src.item_id, count, "transfer");
-        // Java's `transferItem` ends in the receiver's `addItem`, which fires
-        // `ON_PLAYER_ITEM_ADD` for its `actor` — the giver, whose own quest
-        // the listener then checks (J, fixed: the receiver's). A split stack
-        // is also a new instance there (`ON_ITEM_CREATE`); here it is an add
-        // only.
-        if world.quests.has_item_listener(src.item_id) {
+        // Java's `transferItem`: a stack the receiver already holds only
+        // grows (`changeCount`, no event). Otherwise it ends in the
+        // receiver's `addItem`, which fires `ON_PLAYER_ITEM_ADD` for its
+        // `actor`, the giver, whose own quest the listener then checks
+        // (J, fixed: the receiver's). A stackable item arrives there as a
+        // new instance (`addItem(itemId)` → `ItemManager.createItem`, so
+        // `ON_ITEM_CREATE` too); a non-stackable one moves whole.
+        if !merged && world.quests.has_item_listener(src.item_id) {
             world
                 .pending_item_events
-                .push((receiver, src.item_id, false));
+                .push((receiver, src.item_id, stackable));
         }
     }
 }

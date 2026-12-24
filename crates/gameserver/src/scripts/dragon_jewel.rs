@@ -87,11 +87,11 @@ impl QuestScript for DragonJewel {
         match event.strip_prefix(&self.page(""))? {
             "05.htm" | "06.htm" => {}
             "07.html" => {
-                if !ctx.is_created() {
-                    return None;
+                // J, fixed: Java's re-press gives another crystal.
+                if ctx.is_created() {
+                    ctx.start_quest();
+                    ctx.give_items(empty_crystal, 1);
                 }
-                ctx.start_quest();
-                ctx.give_items(empty_crystal, 1);
             }
             _ => return None,
         }

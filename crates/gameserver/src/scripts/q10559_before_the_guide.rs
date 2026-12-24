@@ -50,10 +50,12 @@ impl QuestScript for Q10559BeforeTheGuide {
         }
         match event {
             "quest_accept" => {
-                if !ctx.is_created() || self.start_condition_html(ctx).is_some() {
-                    return None;
+                if ctx.is_created() {
+                    if self.start_condition_html(ctx).is_some() {
+                        return None;
+                    }
+                    ctx.start_quest();
                 }
-                ctx.start_quest();
                 Some("monk_chaos_q10559_04.htm".to_string())
             }
             _ => None,

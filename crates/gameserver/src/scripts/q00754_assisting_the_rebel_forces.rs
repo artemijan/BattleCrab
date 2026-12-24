@@ -52,10 +52,12 @@ impl QuestScript for Q00754AssistingTheRebelForces {
         match event {
             "sofa_sizraku_q0754_03.html" => Some(event.to_string()),
             "quest_accpted.htm" => {
-                if !ctx.is_created() || self.start_condition_html(ctx).is_some() {
-                    return None;
+                if ctx.is_created() {
+                    if self.start_condition_html(ctx).is_some() {
+                        return None;
+                    }
+                    ctx.start_quest();
                 }
-                ctx.start_quest();
                 Some("sofa_sizraku_q0754_04.html".to_string())
             }
             _ => None,

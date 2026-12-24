@@ -58,8 +58,8 @@ impl QuestScript for Q00146TheZeroHour {
         if !ctx.has_qs() {
             return Some(ctx.no_quest_html());
         }
-        if event.eq_ignore_ascii_case("31554-03.htm") {
-            if !ctx.is_created() || self.start_condition_html(ctx).is_some() {
+        if event.eq_ignore_ascii_case("31554-03.htm") && ctx.is_created() {
+            if self.start_condition_html(ctx).is_some() {
                 return None;
             }
             ctx.start_quest();

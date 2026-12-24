@@ -81,13 +81,8 @@ need an audit first. V items come first in each group.
 
 ## Quests
 
-- [ ] **M** Saving Santa: the `onAggroRangeEnter` line (`NPC_STRINGS[8]`) is missing; the random line is `AH_OKAY` + roll(3) where Java's is `NPC_STRINGS[10 + rnd(4)]` — round24-backlog-net-b §Left
-- [ ] **M** Stale accept buttons also left in the `hasItem`-gated Lionel quests and 142/143 — round24-backlog-quests §Left
-- [ ] **M** A split trade stack is a new instance in Java (`ON_ITEM_CREATE`); the port passes it as an add only — round24-backlog-quests §Left
-- [ ] **M** A re-clicked stale accept button answers nothing where Java returns the page: left for the arms in the shared multi-quest files (adventurer_daily_hunt, chain_key_quest, crystal_caverns_daily, dimensional_warp, dragon_valley_hunt, ertheia_assassination, fairy_settlement_dailies 585/586, garden_of_genesis_dailies, kekropus_boss_quest, mysterious_suggestion, swampland_dailies, under_foot, within_the_darkness, best_choice_missions, dragon_jewel, endrigos_hunts, faction_hunt_daily, hierarch_altar_round, nikola_contract, pet_ticket_quest, third_class_transfer_quest) and the if-chain Java of 19, 146, 240, 270, 386, 421, 451, 452, 754, 10274, 10290, 10291, 10552–10557, 10559, 10735, 10845, 10854, 10881, plus 10812/10874/10876/10877/10880/10883 (Java's `hasItem` gate) and 142/143 — round7-quests-a §10398, round23-backlog-quests §7, round24-backlog-quests §1
 - [ ] **M** `seal_of_shilen_missions.rs` (493, 569) gates the kill credit on a 3D AltPartyRange that Java's `actionForEachPlayer` does not have, with no recorded reason (keep or drop: user decision) — round23-backlog-quests §10, round24-backlog-quests §2
 - [ ] **M** Movie ids 24-30 not checked against the client's movie table — round9-quests §Not reached, round23-backlog-quests §19
-- [ ] **M** Q454: the soldier's `onAttacked` half (script value 1, AI reset, `SAY_TIMER1`) needs the Folk soldier to be struck, which nothing allows; the `onCreatureSee` run was ported in round 23 — round9-quests §Not reached, round23-backlog-quests §21
 - [ ] **M** Q465: nothing in Java frees a Fairy Citizen (32923), so no Mark of Friendship is given and the quest cannot finish; a stranger's freed citizen gets the no-quest page where Java shows nothing — round22-quests-b7 §Left, round23-backlog-quests §24
 - [ ] **M** Q10876, 10882, 10883: no source for the stew, the storybooks or the two bosses (Java's own TODOs), so they cannot finish — round22-quests-b9 §Left, round23-backlog-quests §31
 - [ ] **M** Q188 is offered to anyone who finished 184 without a certificate, even after spending it on 186 (as Java; 185's path checks 186/187 untaken): bug or intended choice needs a user decision — round22-quests-b5 §Left, round23-backlog-quests §33

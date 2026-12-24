@@ -103,10 +103,12 @@ impl QuestScript for FactionHuntDaily {
         match (event, event.strip_prefix(self.page_prefix)) {
             (_, Some("02.htm" | "03.htm" | "04.htm" | "04a.htm" | "06.html" | "06a.html")) => {}
             ("select_mission", _) => {
-                if !ctx.is_created() || self.start_condition_html(ctx).is_some() {
-                    return None;
+                if ctx.is_created() {
+                    if self.start_condition_html(ctx).is_some() {
+                        return None;
+                    }
+                    ctx.start_quest();
                 }
-                ctx.start_quest();
                 return Some(self.missions(ctx));
             }
             ("return", _) => {

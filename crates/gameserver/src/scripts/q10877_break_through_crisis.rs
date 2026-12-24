@@ -59,10 +59,16 @@ impl QuestScript for Q10877BreakThroughCrisis {
         match event {
             "34267-02.htm" | "34267-03.htm" => {}
             "34267-04.html" => {
-                if !ctx.is_created() || self.start_condition_html(ctx).is_some() {
+                // Java's case: the page, and a start, while the hunter's list is held
+                // (J, fixed: a re-press starts nothing again).
+                if ctx.is_created() {
+                    if self.start_condition_html(ctx).is_some() {
+                        return None;
+                    }
+                    ctx.start_quest();
+                } else if ctx.quest_items_count(LIONEL_HUNTERS_LIST_PART_4.0) == 0 {
                     return None;
                 }
-                ctx.start_quest();
             }
             "34267-07.html" if ctx.is_cond(1) && ready(ctx) => {
                 ctx.set_cond(2, false);

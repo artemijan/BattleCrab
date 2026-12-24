@@ -65,11 +65,15 @@ impl QuestScript for Q10554GiftForYou {
         }
         match event {
             "quest_accept" => {
-                if !ctx.is_created() || self.start_condition_html(ctx).is_some() {
-                    return None;
+                // J, fixed: Java's re-press gives another supply list; the
+                // screen message replays, as in Java.
+                if ctx.is_created() {
+                    if self.start_condition_html(ctx).is_some() {
+                        return None;
+                    }
+                    ctx.start_quest();
+                    ctx.give_items(BK_SUPPLY_ITEM_LIST, 1);
                 }
-                ctx.start_quest();
-                ctx.give_items(BK_SUPPLY_ITEM_LIST, 1);
                 ctx.send_screen_message_npc_string(
                     GO_FIND_AND_TALK_TO_BALTHUS_KNIGHT_CAMCUD,
                     2,

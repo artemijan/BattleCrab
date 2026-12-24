@@ -47,11 +47,14 @@ impl QuestScript for Q00019GoToThePastureland {
             return Some(ctx.no_quest_html());
         }
         if event.eq_ignore_ascii_case("31302-02.htm") {
-            if !ctx.is_created() || self.start_condition_html(ctx).is_some() {
-                return None;
+            // J, fixed: Java's re-press gives another veal.
+            if ctx.is_created() {
+                if self.start_condition_html(ctx).is_some() {
+                    return None;
+                }
+                ctx.start_quest();
+                ctx.give_items(VEAL, 1);
             }
-            ctx.start_quest();
-            ctx.give_items(VEAL, 1);
         } else if event.eq_ignore_ascii_case("31537-02.htm") {
             if !ctx.is_started() {
                 return None;

@@ -164,10 +164,12 @@ impl QuestScript for SwamplandDaily {
         match event.strip_prefix(&format!("{}-", self.npc[0]))? {
             "01.htm" | "02.htm" | "07.html" => {}
             "03.htm" => {
-                if !ctx.is_created() || self.start_condition_html(ctx).is_some() {
-                    return None;
+                if ctx.is_created() {
+                    if self.start_condition_html(ctx).is_some() {
+                        return None;
+                    }
+                    ctx.start_quest();
                 }
-                ctx.start_quest();
             }
             "05.html"
                 if ctx.is_cond(2) && ctx.quest_items_count(self.trophy[0]) >= NEEDED.into() =>

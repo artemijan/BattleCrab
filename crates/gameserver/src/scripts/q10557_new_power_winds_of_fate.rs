@@ -68,10 +68,12 @@ impl QuestScript for Q10557NewPowerWindsOfFate {
         }
         match event {
             "quest_accept" => {
-                if !ctx.is_created() || self.start_condition_html(ctx).is_some() {
-                    return None;
+                if ctx.is_created() {
+                    if self.start_condition_html(ctx).is_some() {
+                        return None;
+                    }
+                    ctx.start_quest();
                 }
-                ctx.start_quest();
                 page(ctx, "04")
             }
             _ => None,

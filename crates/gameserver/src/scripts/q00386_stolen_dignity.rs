@@ -253,12 +253,15 @@ impl QuestScript for Q00386StolenDignity {
             return None;
         }
         if event == "QUEST_ACCEPTED" {
-            if !ctx.is_created() || ctx.player_level() < MIN_LEVEL {
+            if ctx.is_created() && ctx.player_level() < MIN_LEVEL {
                 return None;
             }
             ctx.play_sound(quest_sounds::ACCEPT);
-            ctx.set_memo_state(336);
-            ctx.start_quest();
+            // J, fixed: Java's re-press sets the memo back to 336.
+            if ctx.is_created() {
+                ctx.set_memo_state(336);
+                ctx.start_quest();
+            }
             ctx.tutorial_show_question_mark(336, 1);
             ctx.play_sound(quest_sounds::MIDDLE);
             return Some("30843-05.htm".to_string());

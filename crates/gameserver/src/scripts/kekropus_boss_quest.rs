@@ -70,10 +70,14 @@ impl QuestScript for KekropusBossQuest {
         match event.strip_prefix(self.page_prefix) {
             Some("03.htm" | "04.htm") => {}
             Some("05.htm") => {
-                if !ctx.is_created() || self.start_condition_html(ctx).is_some() {
-                    return None;
+                // J, fixed: Java's case sets no page (null), here and on a
+                // re-press; the page is shown, as for 10799.
+                if ctx.is_created() {
+                    if self.start_condition_html(ctx).is_some() {
+                        return None;
+                    }
+                    ctx.start_quest();
                 }
-                ctx.start_quest();
             }
             Some("08.htm") if ctx.is_cond(2) => {
                 if ctx.player_level() < MIN_LEVEL {

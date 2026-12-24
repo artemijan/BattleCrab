@@ -53,10 +53,12 @@ impl QuestScript for Q00452FindingTheLostSoldiers {
             match event {
                 "32773-2.htm" => {}
                 "32773-3.htm" => {
-                    if !ctx.is_created() || self.start_condition_html(ctx).is_some() {
-                        return None;
+                    if ctx.is_created() {
+                        if self.start_condition_html(ctx).is_some() {
+                            return None;
+                        }
+                        ctx.start_quest();
                     }
-                    ctx.start_quest();
                 }
                 _ => return None,
             }

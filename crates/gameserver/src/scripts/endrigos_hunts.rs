@@ -137,10 +137,12 @@ impl QuestScript for EndrigosHunt {
             return refused(ctx);
         };
         if page == self.start {
-            if !ctx.is_created() || self.start_condition_html(ctx).is_some() {
-                return None;
+            if ctx.is_created() {
+                if self.start_condition_html(ctx).is_some() {
+                    return None;
+                }
+                ctx.start_quest();
             }
-            ctx.start_quest();
             let npc = ctx.npc;
             ctx.npc_say_known_of(npc, self.lines.0);
         } else if page == self.reward {

@@ -94,10 +94,12 @@ impl QuestScript for Q00142FallenAngelRequestOfDawn {
             "30289-03.html" | "30289-04.html" | "30612-03.html" | "30612-04.html"
             | "30612-06.html" | "30612-07.html" => {}
             "30894-02.html" => {
-                if !ctx.is_created() || self.start_condition_html(ctx).is_some() {
-                    return None;
+                if ctx.is_created() {
+                    if self.start_condition_html(ctx).is_some() {
+                        return None;
+                    }
+                    ctx.start_quest();
                 }
-                ctx.start_quest();
             }
             "30894-03.html" if ctx.is_cond(1) => {
                 ctx.give_items(CRYPTOGRAM_OF_THE_ANGEL_SEARCH, 1);

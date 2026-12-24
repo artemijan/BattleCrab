@@ -342,12 +342,15 @@ impl QuestScript for DayOfDestiny {
             return Some(event.to_string());
         }
         if event == format!("{master}-05.htm") {
-            if !ctx.is_created() || self.start_condition_html(ctx).is_some() {
-                return None;
+            // J, fixed: Java's re-press records the class again.
+            if ctx.is_created() {
+                if self.start_condition_html(ctx).is_some() {
+                    return None;
+                }
+                ctx.start_quest();
+                let class_id = ctx.player_class_id();
+                ctx.set_var("STARTED_CLASS", class_id.to_string());
             }
-            ctx.start_quest();
-            let class_id = ctx.player_class_id();
-            ctx.set_var("STARTED_CLASS", class_id.to_string());
             return Some(event.to_string());
         }
         self.base_event(ctx, event)

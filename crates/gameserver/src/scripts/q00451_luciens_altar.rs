@@ -50,11 +50,14 @@ impl QuestScript for Q00451LuciensAltar {
         match event {
             "30537-04.htm" => {}
             "30537-05.htm" => {
-                if !ctx.is_created() || self.start_condition_html(ctx).is_some() {
-                    return None;
+                // J, fixed: Java's re-press gives five more beads.
+                if ctx.is_created() {
+                    if self.start_condition_html(ctx).is_some() {
+                        return None;
+                    }
+                    ctx.start_quest();
+                    ctx.give_items(REPLENISHED_BEAD, 5);
                 }
-                ctx.start_quest();
-                ctx.give_items(REPLENISHED_BEAD, 5);
             }
             _ => return None,
         }

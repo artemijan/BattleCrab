@@ -163,10 +163,12 @@ impl QuestScript for Q10555ChargeAtAntharas {
         }
         match event {
             "quest_accept" => {
-                if !ctx.is_created() || self.start_condition_html(ctx).is_some() {
-                    return None;
+                if ctx.is_created() {
+                    if self.start_condition_html(ctx).is_some() {
+                        return None;
+                    }
+                    ctx.start_quest();
                 }
-                ctx.start_quest();
                 ctx.send_screen_message_npc_string(
                     USE_THE_ITEM_SKILL_ANTHARAS_BREATH_ON_ANTHARAS,
                     2,

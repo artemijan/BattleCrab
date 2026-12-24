@@ -142,10 +142,12 @@ impl QuestScript for PetTicketQuest {
             event.strip_prefix(helper_prefix.as_str()),
         ) {
             (Some("01.htm"), _) => {
-                if !ctx.is_created() || ctx.player_level() < self.min_level {
-                    return None;
+                if ctx.is_created() {
+                    if ctx.player_level() < self.min_level {
+                        return None;
+                    }
+                    ctx.start_quest();
                 }
-                ctx.start_quest();
                 Some(event.to_string())
             }
             (Some("03.html"), _) => {

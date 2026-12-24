@@ -55,8 +55,8 @@ impl QuestScript for Q00240ImTheOnlyOneYouCanTrust {
         if ctx.npc_id != KINTAIJIN {
             return None;
         }
-        if event.eq_ignore_ascii_case("32640-3.htm") {
-            if !ctx.is_created() || self.start_condition_html(ctx).is_some() {
+        if event.eq_ignore_ascii_case("32640-3.htm") && ctx.is_created() {
+            if self.start_condition_html(ctx).is_some() {
                 return None;
             }
             ctx.start_quest();

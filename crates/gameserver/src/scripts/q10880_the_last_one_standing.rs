@@ -81,10 +81,16 @@ impl QuestScript for Q10880TheLastOneStanding {
         match event {
             "34055-02.htm" | "34055-03.htm" => {}
             "34055-04.htm" => {
-                if !ctx.is_created() || self.start_condition_html(ctx).is_some() {
+                // Java's case: the page, and a start, while the hunter's list is held
+                // (J, fixed: a re-press starts nothing again).
+                if ctx.is_created() {
+                    if self.start_condition_html(ctx).is_some() {
+                        return None;
+                    }
+                    ctx.start_quest();
+                } else if ctx.quest_items_count(LIONEL_HUNTERS_LIST_PART_5.0) == 0 {
                     return None;
                 }
-                ctx.start_quest();
             }
             "34054-07.html" | "34054-07a.html" | "34054-07b.html" if ctx.is_cond(2) => {
                 if ctx.player_level() < MIN_LEVEL {

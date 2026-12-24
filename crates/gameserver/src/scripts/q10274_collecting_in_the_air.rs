@@ -62,8 +62,9 @@ impl QuestScript for Q10274CollectingInTheAir {
         if !ctx.has_qs() {
             return Some(ctx.no_quest_html());
         }
-        if event == "32557-03.html" {
-            if !ctx.is_created() || !Self::may_start(ctx) {
+        // J, fixed: Java's re-press gives eight more scrolls.
+        if event == "32557-03.html" && ctx.is_created() {
+            if !Self::may_start(ctx) {
                 return None;
             }
             ctx.start_quest();

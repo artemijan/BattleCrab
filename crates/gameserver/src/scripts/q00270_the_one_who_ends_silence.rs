@@ -130,10 +130,11 @@ impl QuestScript for Q00270TheOneWhoEndsSilence {
         let rags = ctx.quest_items_count(TATTERED_MONK_CLOTHES);
         let page = match event {
             "32757-02.htm" | "32757-04.html" => {
-                if !ctx.is_created() || self.start_condition_html(ctx).is_some() {
+                // Java checks the level and 10288 only, whatever the state.
+                if self.start_condition_html(ctx).is_some() {
                     return None;
                 }
-                if event == "32757-04.html" {
+                if event == "32757-04.html" && ctx.is_created() {
                     ctx.start_quest();
                 }
                 event

@@ -3381,3 +3381,39 @@ reason = "thin forwarders over different targets (start_attack_intent, trigger_c
 [[ignore]]
 fingerprint = "3e29ca6becef2a16"
 reason = "QuestCtx one-line forwarders to different engine calls; regrouped round 24"
+
+[[ignore]]
+fingerprint = "1419a95d5f60373e"
+reason = "one script per Java quest: the same accept shape (start only from CREATED, page on a re-press), each its own quest's pages and items"
+
+[[ignore]]
+fingerprint = "1814866c5da8d236"
+reason = "one script per Java quest: the same accept shape (start only from CREATED, page on a re-press), each its own quest's pages and items"
+
+[[ignore]]
+fingerprint = "67b96ca784f31fa7"
+reason = "one script per Java quest: the same accept shape (start only from CREATED, page on a re-press), each its own quest's pages and items"
+
+[[ignore]]
+fingerprint = "c9d77b92735d36bd"
+reason = "one script per Java quest: the same accept shape (start only from CREATED, page on a re-press), each its own quest's pages and items"
+
+[[ignore]]
+fingerprint = "ccbfcac14bef09be"
+reason = "one script per Java quest: the same accept shape (start only from CREATED, page on a re-press), each its own quest's pages and items"
+
+[[ignore]]
+fingerprint = "e68737ac0c8c7e61"
+reason = "one script per Java quest: the same accept shape (start only from CREATED, page on a re-press), each its own quest's pages and items"
+
+[[ignore]]
+fingerprint = "e9e313a172720cf3"
+reason = "one script per Java quest: the same accept shape (start only from CREATED, page on a re-press), each its own quest's pages and items"
+
+[[ignore]]
+fingerprint = "efe86da92bc32d1f"
+reason = "one script per Java quest: the same accept shape (start only from CREATED, page on a re-press), each its own quest's pages and items"
+
+[[ignore]]
+fingerprint = "ff1e574d8fb8fdca"
+reason = "one script per Java quest: the same accept shape (start only from CREATED, page on a re-press), each its own quest's pages and items"

@@ -66,10 +66,12 @@ impl QuestScript for Q00143FallenAngelRequestOfDusk {
             | "30612-08.html" | "32369-04.html" | "32369-05.html" | "32369-07.html"
             | "32369-08.html" | "32369-09.html" | "32369-10.html" => {}
             "30894-02.html" => {
-                if !ctx.is_created() || self.start_condition_html(ctx).is_some() {
-                    return None;
+                if ctx.is_created() {
+                    if self.start_condition_html(ctx).is_some() {
+                        return None;
+                    }
+                    ctx.start_quest();
                 }
-                ctx.start_quest();
             }
             "30894-03.html" if ctx.is_cond(1) => {
                 ctx.set_cond(2, true);

@@ -69,10 +69,12 @@ impl QuestScript for ChainKeyQuest {
         match event {
             "33966-02.htm" => {}
             "33966-03.htm" => {
-                if !ctx.is_created() || self.start_condition_html(ctx).is_some() {
-                    return None;
+                if ctx.is_created() {
+                    if self.start_condition_html(ctx).is_some() {
+                        return None;
+                    }
+                    ctx.start_quest();
                 }
-                ctx.start_quest();
             }
             "33966-06.html" => {
                 if ctx.is_cond(2) {

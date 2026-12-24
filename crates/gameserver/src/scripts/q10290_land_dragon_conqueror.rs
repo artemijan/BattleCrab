@@ -63,11 +63,14 @@ impl QuestScript for Q10290LandDragonConqueror {
         match event {
             "30755-03.html" | "30755-04.htm" => {}
             "30755-05.htm" => {
-                if !ctx.is_created() || self.start_condition_html(ctx).is_some() {
-                    return None;
+                // J, fixed: Java's re-press gives another necklace.
+                if ctx.is_created() {
+                    if self.start_condition_html(ctx).is_some() {
+                        return None;
+                    }
+                    ctx.start_quest();
+                    ctx.give_items(SHABBY_NECKLACE, 1);
                 }
-                ctx.start_quest();
-                ctx.give_items(SHABBY_NECKLACE, 1);
             }
             _ => return None,
         }

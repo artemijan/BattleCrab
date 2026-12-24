@@ -7,7 +7,7 @@ use crate::game_loop::quests::process_script_event;
 use crate::model::components::player::LastFolkNpc;
 use crate::network::server_packets::{opcodes, sm_ids};
 
-const ME: i32 = 8421;
+pub(super) const ME: i32 = 8421;
 const DAY: i64 = 86_400_000;
 const ADENA: i32 = 57;
 
@@ -56,7 +56,7 @@ fn config(
     lte::parse_config(script, &xml, now, &|_| true, &|_| true)
 }
 
-fn begin(world: &mut World, script: &'static str) -> usize {
+pub(super) fn begin(world: &mut World, script: &'static str) -> usize {
     let ev = config(script, -1, 5, None);
     lte::init_one(world, ev, commons::util::now_millis())
 }

@@ -61,11 +61,14 @@ impl QuestScript for Q10291FireDragonDestroyer {
         match event {
             "31540-03.html" | "31540-04.htm" => {}
             "31540-05.htm" => {
-                if !ctx.is_created() || self.start_condition_html(ctx).is_some() {
-                    return None;
+                // J, fixed: Java's re-press gives another necklace.
+                if ctx.is_created() {
+                    if self.start_condition_html(ctx).is_some() {
+                        return None;
+                    }
+                    ctx.start_quest();
+                    ctx.give_items(POOR_NECKLACE, 1);
                 }
-                ctx.start_quest();
-                ctx.give_items(POOR_NECKLACE, 1);
             }
             _ => return None,
         }

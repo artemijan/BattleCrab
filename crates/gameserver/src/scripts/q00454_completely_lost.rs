@@ -7,8 +7,11 @@
 //!
 //! Java's soldier "rushes" at the players he sees until he is struck: on a
 //! Folk that is only the switch to running (his `CreatureAI` never acts on
-//! the ATTACK intention), which the port does. The struck half
-//! (`ON_CREATURE_ATTACKED`) needs a Folk to be hit, which nothing allows.
+//! the ATTACK intention), which the port does. A blow (`ON_CREATURE_ATTACKED`,
+//! a forced attack under `AltAttackableNpcs`) calms him and he gasps.
+//!
+//! His script value is Java's: 0 rushing, 1 struck, 2 on the way, 3 at
+//! Ermian's side.
 //!
 //! F176 on the start button. F209, against Java:
 //! - a soldier promised to someone who then logged out or gave the quest up
@@ -48,6 +51,7 @@ const SAVED: i32 = 4;
 /// `ChatType.NPC_GENERAL`.
 const NPC_GENERAL: i32 = 22;
 const SOB_TO_SEE_ERMIAN_AGAIN: i32 = 1801177;
+const GASP: i32 = 1620046;
 /// What he whispers each time he is left behind, the last time for good.
 const LEFT_BEHIND_LINES: [i32; 3] = [1801174, 1801175, 1801176];
 /// What he whispers as time runs out: a minute in, then every 150 seconds.
@@ -140,6 +144,7 @@ fn depart(ctx: &mut QuestCtx, leader: i32) {
     }
     ctx.set_npc_var_int(ON_THE_WAY, 1);
     ctx.npc_follow_intention(soldier, leader);
+    ctx.set_npc_script_value(2);
     ctx.add_timer("CHECK_TIMER", 1000, soldier, 0);
     ctx.add_timer("TIME_LIMIT1", 60_000, soldier, 0);
 }
@@ -172,13 +177,14 @@ fn whisper(ctx: &mut QuestCtx, leader: i32, line: i32) {
     ctx.npc_say_typed_to_player(NPC_GENERAL, line);
 }
 
-/// `SCE_A_SEED_ESCORT_QUEST_SUCCESS` once Ermian is near.
+/// `SCE_A_SEED_ESCORT_QUEST_SUCCESS` once Ermian is near (`isScriptValue(2)`:
+/// a soldier struck on the way, as in Java, no longer arrives).
 fn arrive(ctx: &mut QuestCtx) -> bool {
     let soldier = ctx.npc;
-    if ctx.npc_script_value() == 1 || ctx.npcs_near(ERMIAN, 300).is_empty() {
+    if ctx.npc_script_value() != 2 || ctx.npcs_near(ERMIAN, 300).is_empty() {
         return false;
     }
-    ctx.set_npc_script_value(1);
+    ctx.set_npc_script_value(3);
     finish(ctx, SAVED);
     ctx.npc_move_to(soldier, BY_ERMIAN);
     ctx.add_timer("SAY_TIMER2", 2000, soldier, 0);
@@ -249,6 +255,32 @@ impl QuestScript for Q00454CompletelyLost {
     }
     fn creature_see_npcs(&self) -> &[i32] {
         &[INJURED_SOLDIER]
+    }
+    fn damage_received_npcs(&self) -> &[i32] {
+        &[INJURED_SOLDIER]
+    }
+
+    /// `onAttacked` (`ON_CREATURE_ATTACKED`, fired by an auto-attack hit only,
+    /// `onHitTarget`): script value 1, `setIntention(IDLE)` then `ACTIVE`
+    /// (he stops where he is), and the gasp two seconds later. Its
+    /// `TerminateReturn` goes to `notifyEvent`, which drops it: the blow
+    /// lands (and a Folk keeps his HP).
+    fn on_damage_received(
+        &self,
+        ctx: &mut QuestCtx,
+        attacker: i32,
+        _damage: f64,
+        skill: bool,
+    ) -> Option<crate::game_loop::quests::DamageReturn> {
+        if skill || attacker == 0 {
+            return None;
+        }
+        let soldier = ctx.npc;
+        ctx.set_npc_script_value(1);
+        ctx.npc_stop_follow(soldier);
+        ctx.npc_stop_move(soldier);
+        ctx.add_timer("SAY_TIMER1", 2000, soldier, 0);
+        None
     }
 
     /// `onCreatureSee`: `addAttackPlayerDesire(npc, player, 10)` while the
@@ -325,6 +357,7 @@ impl QuestScript for Q00454CompletelyLost {
         let soldier = ctx.npc;
         match event {
             "CHECK_TIMER" => check(ctx),
+            "SAY_TIMER1" => ctx.npc_say_known_of(soldier, GASP),
             "SAY_TIMER2" => {
                 ctx.npc_say_known_of(soldier, SOB_TO_SEE_ERMIAN_AGAIN);
                 ctx.add_timer("EXPIRED_TIMER", 2000, soldier, 0);

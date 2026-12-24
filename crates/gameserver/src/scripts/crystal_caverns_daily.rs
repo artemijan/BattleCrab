@@ -60,10 +60,12 @@ impl QuestScript for CrystalCavernsDaily {
         match event {
             "33044-03.htm" => {}
             "33044-04.html" => {
-                if !ctx.is_created() || self.start_condition_html(ctx).is_some() {
-                    return None;
+                if ctx.is_created() {
+                    if self.start_condition_html(ctx).is_some() {
+                        return None;
+                    }
+                    ctx.start_quest();
                 }
-                ctx.start_quest();
             }
             "33044-07.html" if ctx.is_cond(2) => {
                 ctx.give_items(CERTIFICATE, 8);

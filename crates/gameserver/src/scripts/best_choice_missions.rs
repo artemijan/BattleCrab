@@ -309,10 +309,12 @@ impl QuestScript for Mission {
         }
         let page = event.strip_prefix(&self.page(""))?;
         if page == self.start {
-            if !ctx.is_created() || self.start_condition_html(ctx).is_some() {
-                return None;
+            if ctx.is_created() {
+                if self.start_condition_html(ctx).is_some() {
+                    return None;
+                }
+                ctx.start_quest();
             }
-            ctx.start_quest();
         } else if page == self.reward {
             if !ctx.is_cond(self.done()) {
                 return None;

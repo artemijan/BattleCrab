@@ -77,10 +77,12 @@ impl QuestScript for MysteriousSuggestion {
         match event.strip_prefix(&self.page(""))? {
             "02.htm" => {}
             "03.htm" => {
-                if !ctx.is_created() || self.start_condition_html(ctx).is_some() {
-                    return None;
+                if ctx.is_created() {
+                    if self.start_condition_html(ctx).is_some() {
+                        return None;
+                    }
+                    ctx.start_quest();
                 }
-                ctx.start_quest();
             }
             _ => return None,
         }

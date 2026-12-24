@@ -61,10 +61,12 @@ impl QuestScript for Q10553WhatMattersMoreThanAbility {
         }
         match event {
             "quest_accept" => {
-                if !ctx.is_created() || self.start_condition_html(ctx).is_some() {
-                    return None;
+                if ctx.is_created() {
+                    if self.start_condition_html(ctx).is_some() {
+                        return None;
+                    }
+                    ctx.start_quest();
                 }
-                ctx.start_quest();
                 ctx.send_screen_message_npc_string(TALK_TO_HATCHLING_MANAGER_MCCOY, 2, 10000);
                 Some("stig_q10553_04.htm".to_string())
             }

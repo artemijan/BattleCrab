@@ -98,10 +98,12 @@ impl QuestScript for ErtheiaAssassination {
         match event.strip_prefix(&self.page(""))? {
             "02.htm" | "03.htm" => {}
             "04.htm" => {
-                if !ctx.is_created() || self.start_condition_html(ctx).is_some() {
-                    return None;
+                if ctx.is_created() {
+                    if self.start_condition_html(ctx).is_some() {
+                        return None;
+                    }
+                    ctx.start_quest();
                 }
-                ctx.start_quest();
             }
             "07.html" if ctx.is_started() && ctx.is_cond(2) => {
                 if ctx.player_level() < MIN_LEVEL {
