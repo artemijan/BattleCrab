@@ -840,7 +840,10 @@ pub(crate) fn apply_due_tasks(world: &mut World) {
                 object_id,
                 message,
                 punishment,
-            } => punishment::on_illegal_action_punish(world, object_id, &message, punishment),
+                offender,
+            } => punishment::on_illegal_action_punish(
+                world, object_id, &message, punishment, &offender,
+            ),
             // `DropSearchBoard`'s delayed half of `_bbs_npc_trace`
             // (`community_board/drop_search.rs`): `Radar.addMarker` — the
             // pair (showRadar=2, type=2) then (0, 1) — and Java's closing

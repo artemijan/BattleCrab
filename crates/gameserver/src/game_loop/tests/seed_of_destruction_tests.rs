@@ -246,9 +246,9 @@ fn a_destroyed_device_sends_no_one() {
 fn the_fortress_door_is_broken_down() {
     let (mut world, _rx, id) = at_the_throne();
     let gate = door(&world, id, FORTRESS_DOOR);
-    assert!(game_loop::siege::attackable_door(&world, gate));
+    assert!(game_loop::siege::attackable_door(&world, PLAYER, gate));
     let closed = door(&world, id, 12240001);
-    assert!(!game_loop::siege::attackable_door(&world, closed));
+    assert!(!game_loop::siege::attackable_door(&world, PLAYER, closed));
     pass(&mut world, 11);
     assert!(living(&world, 18696).is_empty());
     game_loop::siege::damage_door(&mut world, gate, 10);
@@ -272,7 +272,7 @@ fn the_fortress_door_is_broken_down() {
     assert!(shut(&world, id));
     game_loop::siege::damage_door(&mut world, gate, i32::MAX);
     assert!(open(&world, id, FORTRESS_DOOR));
-    assert!(!game_loop::siege::attackable_door(&world, gate));
+    assert!(!game_loop::siege::attackable_door(&world, PLAYER, gate));
     assert!(!shut(&world, id));
     world.geo.doors.set_open(FORTRESS_DOOR, false);
     assert!(shut(&world, 0) && !shut(&world, id));

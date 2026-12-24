@@ -134,6 +134,7 @@ fn send_door_info(world: &World, client_id: u32, door_oid: i32) {
         server_packets::static_object_info_door(
             door,
             t,
+            crate::game_loop::npc::doors::door_max_hp(world, door),
             open,
             true,
             crate::game_loop::npc::doors::door_siege(world, door_oid, t.show_hp),
@@ -165,7 +166,7 @@ fn send_door_info(world: &World, client_id: u32, door_oid: i32) {
             gauge(
                 250,
                 i64::from(door.current_hp),
-                i64::from(t.hp_max),
+                i64::from(crate::game_loop::npc::doors::door_max_hp(world, door)),
                 GaugeKind::Hp,
             ),
         ),

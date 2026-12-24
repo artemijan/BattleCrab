@@ -14,7 +14,7 @@ use crate::model::event::{
 };
 use crate::network::server_packets::{opcodes, sm_ids};
 
-type Rx = UnboundedReceiver<bytes::Bytes>;
+pub(super) type Rx = UnboundedReceiver<bytes::Bytes>;
 
 fn setup() -> (World, db::CmdRx) {
     let (mut world, db_rx, _) = quest_test_world();
@@ -72,7 +72,7 @@ fn flags(world: &World, player: i32) -> (bool, bool) {
 
 const CUBE: (i32, i32, i32) = (-70_596, -71_064, -1416);
 
-fn cube(n: i32) -> (World, i32, Vec<i32>, Vec<Rx>) {
+pub(super) fn cube(n: i32) -> (World, i32, Vec<i32>, Vec<Rx>) {
     let (mut world, _) = setup();
     let geo = std::sync::Arc::get_mut(&mut world.geo).unwrap();
     for t in &world.data.door_data.doors {
@@ -91,7 +91,7 @@ fn cube(n: i32) -> (World, i32, Vec<i32>, Vec<Rx>) {
     (world, manager, who, rx)
 }
 
-fn clock(world: &mut World, what: KrateisClock) {
+pub(super) fn clock(world: &mut World, what: KrateisClock) {
     let seq = world.events.krateis.clock;
     krateis_cube::on_clock(world, seq, what);
 }
@@ -236,7 +236,7 @@ fn an_escape_leaves_the_cube_and_registering_again_is_free() {
 const CURATOR: (i32, i32, i32) = (-84_527, -45_519, -10_728);
 
 /// Two parties of two, registered at the first arena, in the countdown.
-fn coliseum() -> (World, db::CmdRx, Vec<i32>, Vec<Rx>, i32) {
+pub(super) fn coliseum() -> (World, db::CmdRx, Vec<i32>, Vec<Rx>, i32) {
     let (mut world, db_rx) = setup();
     world.cfg.underground_coliseum.party_size = 2;
     let curator = spawn_npc_at(&mut world, 32513, CURATOR.0, CURATOR.1, CURATOR.2, 0).unwrap();
@@ -251,7 +251,7 @@ fn coliseum() -> (World, db::CmdRx, Vec<i32>, Vec<Rx>, i32) {
     (world, db_rx, who, rx, curator)
 }
 
-fn fight(world: &mut World, who: &[i32], curator: i32) {
+pub(super) fn fight(world: &mut World, who: &[i32], curator: i32) {
     press(world, 1, who[0], curator, "register 1");
     press(world, 3, who[2], curator, "register 1");
     advance_ticks(world, 2);

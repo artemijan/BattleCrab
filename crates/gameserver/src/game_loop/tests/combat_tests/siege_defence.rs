@@ -5,7 +5,8 @@
 use super::*;
 
 /// Castle doors during a siege: start closes the gates (full HP), a breach
-/// (damage to 0) swings a door open, and endSiege revives + closes them. Port
+/// (damage to 0) leaves the gate shut but dead and passable (`Door.doDie`),
+/// and endSiege revives it. Port
 /// of Castle.spawnDoor + the door-breach engine.
 #[test]
 fn siege_doors_close_on_start_and_breach_on_damage() {
@@ -32,7 +33,8 @@ fn siege_doors_close_on_start_and_breach_on_damage() {
         "gate at full HP"
     );
 
-    // Breach: damage to 0 → the gate is destroyed and swings open.
+    // Breach: damage to 0 → the gate is destroyed; it stays shut, and a dead
+    // door blocks nobody.
     assert!(
         crate::game_loop::siege::damage_door(&mut world, door, 1000),
         "breached this hit"
@@ -47,8 +49,15 @@ fn siege_doors_close_on_start_and_breach_on_damage() {
         "gate destroyed"
     );
     assert!(
-        world.geo.doors.is_open(24190001),
-        "breached gate swings open"
+        !world.geo.doors.is_open(24190001),
+        "a broken gate is not opened"
+    );
+    assert!(
+        !world
+            .geo
+            .doors
+            .check_doors_between(0, (90, 0, -50), (110, 0, -50), false),
+        "a broken gate lets everyone through"
     );
     // A second hit on the dead gate does nothing.
     assert!(
@@ -64,7 +73,7 @@ fn siege_doors_close_on_start_and_breach_on_damage() {
 }
 
 /// DoorAction end to end: click a siege door to target it, then attack it —
-/// the swing damages the gate and eventually breaches it (opens). Makes
+/// the swing damages the gate and eventually breaks it. Makes
 /// siege::damage_door reachable in-game.
 #[test]
 fn siege_door_can_be_targeted_and_breached_by_attack() {
@@ -115,8 +124,16 @@ fn siege_door_can_be_targeted_and_breached_by_attack() {
 
     // The attack loop auto-repeats each swing period (no re-clicking) until the
     // gate breaches.
+    let broken = |world: &World| {
+        world
+            .objects
+            .get_component::<Door>(&door)
+            .unwrap()
+            .current_hp
+            == 0
+    };
     for _ in 0..40 {
-        if world.geo.doors.is_open(24190001) {
+        if broken(&world) {
             break;
         }
         advance_world(&mut world, 20);
@@ -130,7 +147,10 @@ fn siege_door_can_be_targeted_and_breached_by_attack() {
         0,
         "gate destroyed"
     );
-    assert!(world.geo.doors.is_open(24190001), "breached gate is open");
+    assert!(
+        !world.geo.doors.is_open(24190001),
+        "a gate broken in a siege stays shut"
+    );
 }
 
 /// Door chase: attacking a gate from out of melee reach walks the player to it
@@ -181,7 +201,13 @@ fn siege_door_out_of_reach_chases_and_breaches() {
 
     // Walk in and swing until the gate breaches.
     for _ in 0..80 {
-        if world.geo.doors.is_open(24190001) {
+        if world
+            .objects
+            .get_component::<Door>(&door)
+            .unwrap()
+            .current_hp
+            == 0
+        {
             break;
         }
         advance_world(&mut world, 20);

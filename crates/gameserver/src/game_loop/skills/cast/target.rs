@@ -342,21 +342,9 @@ pub(crate) fn selection_fits(
                 .door_data
                 .get(door.door_id)
                 .is_some_and(|t| t.show_hp);
-            let Some(castle_id) =
-                crate::game_loop::combat::pvp::active_siege_residence(world, selected)
-            else {
-                return false;
-            };
-            let owner = crate::game_loop::combat::pvp::acting_player(world, caster_oid);
-            let Some(player) = world.objects.get_component::<Player>(&owner) else {
-                return false;
-            };
-            let owner = match world.forts.get(&castle_id) {
-                Some(fort) => Some(fort.owner_id),
-                None => crate::game_loop::siege::owner_clan_id_opt(world, castle_id),
-            };
-            let owns_it = player.clan_id != 0 && owner == Some(player.clan_id);
-            door.current_hp > 0 && shows_hp && !owns_it
+            door.current_hp > 0
+                && crate::game_loop::siege::attackable_door(world, caster_oid, selected)
+                && crate::game_loop::npc::doors::door_siege(world, selected, shows_hp).enemy
         }
         TargetType::AdvanceBase => {
             world

@@ -1202,6 +1202,10 @@ pub enum ScheduledTask {
         object_id: i32,
         message: String,
         punishment: crate::model::punishment::IllegalActionPunishment,
+        /// Who the offender was when the action was caught (Java's task holds
+        /// the `Player` object): name, account, and whether a GM — so an
+        /// offender who logs out in the five seconds is still known.
+        offender: Box<(String, String, bool)>,
     },
     /// `DropSearchBoard`'s `_bbs_npc_trace`: the 500 ms between the map
     /// opening and the marker landing on it (`Radar.addMarker`, then

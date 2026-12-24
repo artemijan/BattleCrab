@@ -70,6 +70,9 @@ pub struct DoorTemplate {
     pub open_time: i32,
     pub close_time: i32,
     pub random_time: i32,
+    /// `isWall` (20 castle walls on this dist): outside an instance only a
+    /// siege weapon servitor can damage it (`Door.reduceCurrentHp`).
+    pub is_wall: bool,
 }
 
 impl DoorTemplate {
@@ -208,6 +211,7 @@ fn build_door(attrs: &HashMap<String, String>, xs: &[i32], ys: &[i32]) -> Option
         open_time: get_i32("openTime").unwrap_or(0),
         close_time: get_i32("closeTime").unwrap_or(-1),
         random_time: get_i32("randomTime").unwrap_or(-1),
+        is_wall: get_bool("isWall", false),
     })
 }
 

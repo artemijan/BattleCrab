@@ -342,7 +342,7 @@ pub(crate) fn resume_attack_intent(world: &mut World, object_id: i32, target_obj
 /// (so an abort mid-swing drops it).
 fn do_door_swing(world: &mut World, attacker_oid: i32, door_oid: i32) {
     // Re-check the siege gate (the loop can outlive the siege ending).
-    if !crate::game_loop::siege::attackable_door(world, door_oid) {
+    if !crate::game_loop::siege::attackable_door(world, attacker_oid, door_oid) {
         world
             .objects
             .remove_component::<components::combat::Intent>(&attacker_oid);
@@ -485,6 +485,14 @@ pub(crate) fn apply_door_damage(
     // `Creature.doAttack` / `SkillCaster`: `notifyAction(ATTACKED)` on the
     // door's `DoorAI` before the damage lands.
     crate::game_loop::siege::doors::call_defenders(world, door_oid, attacker_oid);
+    // `Door.reduceCurrentHp`: a wall outside an instance takes damage only
+    // from a siege weapon servitor (golem, cannon); every other hit is lost
+    // before `Creature.reduceCurrentHp` (no events, no HP change). The wall
+    // flag was not read, so players broke the castle walls by hand.
+    if wall_refuses(world, attacker_oid, door_oid) {
+        super::send_damage_message(world, attacker_oid, door_oid, damage, hit);
+        return;
+    }
     // A door carries no buffs, so nothing overrides the amount.
     let _ = super::fire_damage_events(world, attacker_oid, door_oid, f64::from(damage), hit);
     crate::game_loop::siege::damage_door(world, door_oid, damage);
@@ -494,9 +502,8 @@ pub(crate) fn apply_door_damage(
             .get_component::<crate::model::door::Door>(&door_oid);
         (
             d.map(|d| d.current_hp).unwrap_or(0),
-            d.and_then(|d| world.data.door_data.get(d.door_id))
-                .map(|t| t.hp_max)
-                .unwrap_or(1),
+            // `Door.getMaxHp()`, the castle upgrade included.
+            crate::game_loop::npc::doors::door_max_hp_of(world, door_oid),
         )
     };
     if let Some(region) = position::region_cell_of(world, door_oid) {
@@ -516,6 +523,27 @@ pub(crate) fn apply_door_damage(
         );
     }
     super::send_damage_message(world, attacker_oid, door_oid, damage, hit);
+}
+
+/// Whether `Door.reduceCurrentHp`'s wall gate drops this hit: the door is a
+/// wall (`isWall`), not in an instance, and the attacker is not a servitor of
+/// the `SIEGE_WEAPON` race.
+fn wall_refuses(world: &World, attacker_oid: i32, door_oid: i32) -> bool {
+    let is_wall = world
+        .objects
+        .get_component::<crate::model::door::Door>(&door_oid)
+        .and_then(|d| world.data.door_data.get(d.door_id))
+        .is_some_and(|t| t.is_wall);
+    if !is_wall || helpers::instance_of(world, door_oid) != 0 {
+        return false;
+    }
+    let siege_weapon = world
+        .objects
+        .has_component::<crate::model::components::summons::ServitorOf>(&attacker_oid)
+        && crate::game_loop::npc::npc_template(world, attacker_oid)
+            .and_then(|t| t.race)
+            .is_some_and(|r| r == crate::enums::Race::SiegeWeapon as i32);
+    !siege_weapon
 }
 
 /// Per-tick player combat system: drive every attack/cast intent one step.

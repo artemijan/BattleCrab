@@ -325,12 +325,14 @@ fn is_ready(world: &World, i: usize, team: usize) -> bool {
     let range = f64::from(world.cfg.character.alt_party_range);
     let members = party_members(world, entry.party);
     members.len() >= world.cfg.underground_coliseum.party_size
+        // `prepareStart` asks only the party size and that every member is
+        // within `AltPartyRange` of the manager; class, level and other
+        // events were the registration's. The port also asked those here and
+        // cancelled with the misleading "too far" line.
         && members.iter().all(|&player| {
-            fits(world, i, player)
-                && !is_barred(world, player)
-                && pos_of(world, player).is_some_and(|(x, y, z)| {
-                    crate::geo::distance::dist3d_xyz(x, y, z, at.0, at.1, at.2) <= range
-                })
+            pos_of(world, player).is_some_and(|(x, y, z)| {
+                crate::geo::distance::dist3d_xyz(x, y, z, at.0, at.1, at.2) <= range
+            })
         })
 }
 
@@ -351,10 +353,6 @@ fn has_cursed_weapon(world: &World, player: i32) -> bool {
         .objects
         .get_component::<Player>(&player)
         .is_some_and(|p| p.cursed_weapon_equipped_id != 0)
-}
-
-fn is_barred(world: &World, player: i32) -> bool {
-    arena::is_engaged_elsewhere(world, player) || has_cursed_weapon(world, player)
 }
 
 /// The end of `prepareStart`, `splitMembersAndTeleport` and `startFight`.
@@ -417,6 +415,16 @@ fn begin(world: &mut World, i: usize) {
         }
         if let Some(&(npc_id, (x, y, z))) = template(world, i).towers.get(team) {
             let tower = npc::spawn_npc_at(world, npc_id, x, y, z, 0);
+            // `UCTower.getTeam()`: the tower wears its team's circle, which
+            // `NpcInfo` carries; the port spawned it with none.
+            if let Some(oid) = tower
+                && let Some(n) = world
+                    .objects
+                    .get_component_mut::<crate::model::npc::Npc>(&oid)
+            {
+                n.team = colour;
+                npc::introduce_npc(world, oid);
+            }
             arena_mut(world, i).teams[team].tower = tower;
         }
     }
@@ -461,18 +469,23 @@ pub(crate) fn on_player_death(world: &mut World, player: i32, killer: i32) {
         return;
     };
     let i = victim.arena;
-    if let Some(f) = world.objects.get_component_mut::<ColiseumFighter>(&player) {
-        f.deaths += 1;
-    }
+    // `UCTeam.onKill` counts only a kill by a player of another party: the
+    // death count and the room's opening (`UCPoint.checkPlayer`) come with
+    // it. The port counted a death and opened the room for any death (a
+    // fall, a monster, a team-mate). The tower and wipe checks below stay
+    // for every death (F264).
     if fighter(world, killer).is_some_and(|k| k.arena == i && k.team != victim.team) {
+        if let Some(f) = world.objects.get_component_mut::<ColiseumFighter>(&player) {
+            f.deaths += 1;
+        }
         if let Some(f) = world.objects.get_component_mut::<ColiseumFighter>(&killer) {
             f.kills += 1;
         }
         arena_mut(world, i).teams[1 - victim.team].kills += 1;
         broadcast_kills(world, i);
-    }
-    if let Some(room) = victim.room {
-        open_room(world, i, room);
+        if let Some(room) = victim.room {
+            open_room(world, i, room);
+        }
     }
     if arena(world, i).teams[victim.team].tower.is_some() {
         let delay = world.cfg.underground_coliseum.resurrection_secs * 1000;
@@ -536,7 +549,8 @@ fn resurrect(world: &mut World, i: usize, player: i32) {
     };
     arena::raise(world, player);
     let (dx, dy) = (2 + world.roll(49), 10 + world.roll(91));
-    death::teleport_player(world, player, x + dx, y + dy, z);
+    // `teleToLocation(..., true)`: the random offset on top.
+    death::teleport_player_scattered(world, player, x + dx, y + dy, z);
     for summon in crate::game_loop::servitor::summons_of(world, player) {
         crate::game_loop::combat::attack::abort_attack(world, summon);
         crate::game_loop::skills::cast::abort_cast(world, summon);
@@ -618,8 +632,9 @@ fn finish(world: &mut World, i: usize) -> usize {
         if helpers::is_dead(world, player) {
             arena::raise(world, player);
         }
+        // `removeTeams`: `teleToLocation(x, y, z, heading, true)`, scattered.
         if let Some((x, y, z)) = release(world, player) {
-            death::teleport_player(world, player, x, y, z);
+            death::teleport_player_scattered(world, player, x, y, z);
         }
     }
     set_doors(world, i, None, false);

@@ -56,19 +56,17 @@ pub(super) fn spawn_castle_doors(world: &mut World, castle_id: i32, weak: bool) 
             // `door.getMaxHp()`: the template's, times the castle's door
             // upgrade (`DoorStat.getUpgradeHpRatio`). The port revived an
             // upgraded gate at the plain maximum.
-            let max_hp = world
-                .data
-                .door_data
-                .get(door_id)
-                .map(|t| t.hp_max)
-                .unwrap_or(1)
-                * super::treasury::door_upgrade_ratio(world, door_id);
+            let max_hp = crate::game_loop::npc::doors::door_max_hp_of(world, oid);
             if let Some(d) = world.objects.get_component_mut::<Door>(&oid) {
                 d.current_hp = if weak { (max_hp / 2).max(1) } else { max_hp };
             }
+            // `doRevive`: the broken gate blocks again, and its HP shows.
+            world.geo.doors.set_dead(door_id, false);
         }
         if world.geo.doors.is_open(door_id) {
             crate::game_loop::npc::doors::close_door(world, oid);
+        } else if dead {
+            crate::game_loop::npc::doors::broadcast_status(world, oid);
         }
     }
 }
@@ -78,28 +76,49 @@ pub(crate) fn is_damaged(world: &World, door_oid: i32) -> bool {
     world
         .objects
         .get_component::<Door>(&door_oid)
-        .is_some_and(|d| {
-            let template = world.data.door_data.get(d.door_id);
-            let ratio = super::treasury::door_upgrade_ratio(world, d.door_id);
-            template.is_some_and(|t| d.current_hp < t.hp_max * ratio)
-        })
+        .is_some_and(|d| d.current_hp < crate::game_loop::npc::doors::door_max_hp(world, d))
 }
 
-/// Whether `door_oid` is a castle door standing in a siege zone whose siege is
-/// in progress — i.e. currently attackable/breachable (Java `Door.isAttackable`
-/// during a siege) — or one a script has opened to attack.
-pub(crate) fn attackable_door(world: &World, door_oid: i32) -> bool {
+/// Java `Door.isAutoAttackable(attacker)`: never by an NPC; a door a script
+/// made attackable (`setIsAttackableDoor`) by anyone while it stands; else
+/// only a door that shows its HP, in a castle or fortress whose siege zone is
+/// active, and not by the clan that owns the residence. The port used to let
+/// any door of the siege zone be broken (the 1,261 `showHp="false"` doors
+/// among them) and the owners hit their own gates.
+pub(crate) fn attackable_door(world: &World, attacker_oid: i32, door_oid: i32) -> bool {
+    if !crate::game_loop::helpers::is_playable(world, attacker_oid) {
+        return false;
+    }
+    let Some(door) = world.objects.get_component::<Door>(&door_oid) else {
+        return false;
+    };
     if world
         .objects
         .has_component::<crate::model::door::AttackableDoor>(&door_oid)
     {
-        return world
-            .objects
-            .get_component::<Door>(&door_oid)
-            .is_some_and(|d| d.current_hp > 0);
+        return door.current_hp > 0;
     }
-    world.objects.has_component::<Door>(&door_oid)
-        && crate::game_loop::combat::pvp::active_siege_residence(world, door_oid).is_some()
+    if !world
+        .data
+        .door_data
+        .get(door.door_id)
+        .is_some_and(|t| t.show_hp)
+    {
+        return false;
+    }
+    let Some(residence) = crate::game_loop::combat::pvp::active_siege_residence(world, door_oid)
+    else {
+        return false;
+    };
+    // `attacker.asPlayer()`: Java reads a servitor's clan as null and throws;
+    // the port asks the owner (J, fixed).
+    let player = crate::game_loop::combat::pvp::acting_player(world, attacker_oid);
+    let clan_id = clan_of_or_zero(world, player);
+    let owner = match world.forts.get(&residence) {
+        Some(fort) => Some(fort.owner_id),
+        None => super::owner_clan_id_opt(world, residence),
+    };
+    !(clan_id != 0 && owner == Some(clan_id))
 }
 
 /// `DoorAI.onActionAttacked`: a struck door calls every siege guard
@@ -164,9 +183,33 @@ pub(crate) fn damage_door(world: &mut World, door_oid: i32, damage: i32) -> bool
         if let Some(door_id) = door_id.map(|d| d.door_id) {
             crate::game_loop::space::instances::open_close_door(world, instance, door_id, true);
         }
+    } else if breached
+        && crate::game_loop::combat::pvp::active_siege_residence(world, door_oid).is_some()
+    {
+        // `Door.doDie` during a castle or fortress siege: the gate is not
+        // opened. It stays closed and dead — the client draws it broken
+        // (crack grade 6) and `checkIfDoorsBetween` lets everyone through a
+        // dead door — and the area hears "The castle gate has been
+        // destroyed." The port used to swing the gate open with no message.
+        if let Some(door_id) = world
+            .objects
+            .get_component::<Door>(&door_oid)
+            .map(|d| d.door_id)
+        {
+            world.geo.doors.set_dead(door_id, true);
+        }
+        crate::game_loop::npc::doors::broadcast_status(world, door_oid);
+        if let Some(region) = crate::game_loop::space::position::region_cell_of(world, door_oid) {
+            let pkt = crate::network::server_packets::system_message_with(
+                sm_ids::THE_CASTLE_GATE_HAS_BEEN_DESTROYED,
+                &[],
+            );
+            crate::game_loop::net::broadcast::broadcast_near_region_in(world, region, 0, &pkt);
+        }
     } else if breached {
-        // `open_door` broadcasts the new state itself, HP included.
-        crate::game_loop::npc::doors::open_door(world, door_oid); // breach — the gate swings open
+        // Any other door that dies opens (`openMe`); `open_door` broadcasts
+        // the new state itself, HP included.
+        crate::game_loop::npc::doors::open_door(world, door_oid);
     } else {
         // Java `Door.reduceCurrentHp` → `broadcastStatusUpdate`: the gate's HP
         // and its 0..6 crack grade go out on **every** hit, which is what makes

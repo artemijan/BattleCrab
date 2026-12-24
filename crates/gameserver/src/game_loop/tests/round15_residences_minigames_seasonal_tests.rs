@@ -72,7 +72,7 @@ fn ferry_announcements_reach_the_broadcast_radius() {
             }],
         }],
     });
-    boats::spawn_boat(&mut world, route);
+    boats::spawn_boat(&mut world, route, 0);
     assert!(says(&drain(&mut near), 7001), "12,000 from the harbor");
     assert!(
         !says(&drain(&mut far), 7001),

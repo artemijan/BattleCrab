@@ -43,8 +43,7 @@ pub(crate) fn is_auto_attackable(world: &World, attacker_oid: i32, target_oid: i
     {
         // `Door.isAutoAttackable`: "Doors can`t be attacked by NPCs" — the
         // leg that keeps a monster's `NOT_FRIEND` area skill off a siege gate.
-        return helpers::is_playable(world, attacker_oid)
-            && crate::game_loop::siege::attackable_door(world, target_oid);
+        return crate::game_loop::siege::attackable_door(world, attacker_oid, target_oid);
     }
     // `UCTower`: for the other team only.
     if let Some(enemy) = crate::game_loop::events::underground_coliseum::tower_attackable(
@@ -931,17 +930,20 @@ fn target_info(
         let pos = world
             .objects
             .get_component::<components::space::Position>(&target_id)?;
-        let max_hp = world
-            .data
-            .door_data
-            .get(door.door_id)
-            .map(|t| t.hp_max)
-            .unwrap_or(1);
+        // `Door.getMaxHp()`, the castle upgrade included.
+        let max_hp = crate::game_loop::npc::doors::door_max_hp(world, door);
         return Some(TargetInfo {
             z: pos.z,
             max_hp,
             cur_hp: door.current_hp,
-            color: 0,
+            // `MyTargetSelected`: the level gap when `Door.isAutoAttackable`
+            // (a siege gate); a door's level is its template's `level`, which
+            // no door of `DoorData.xml` sets (0).
+            color: if is_auto_attackable(world, viewer_oid, target_id) {
+                viewer_level as i16
+            } else {
+                0
+            },
             heading: pos.heading,
             x: pos.x,
             y: pos.y,
@@ -1487,6 +1489,23 @@ pub(crate) fn show_chat_window(world: &mut World, client_id: u32, npc_object_id:
         && let Some(page) = teleporter::quest_recommendation_page(world, t.id, viewer_oid)
     {
         teleporter::send_teleporter_html(world, client_id, npc_object_id, &format!("{page}.htm"));
+        return;
+    }
+    if t.type_name == "BroadcastingTower" {
+        let page =
+            crate::game_loop::space::observation::tower_page(world, npc_object_id, t.id, value);
+        let html = crate::data::htm_cache::read_htm_for_client(
+            world,
+            client_id,
+            format!("{}data/html/{page}", world.data.root),
+        )
+        .unwrap_or_else(|| "<html><body>My Text is missing:<br></body></html>".to_string())
+        .replace("%objectId%", &npc_object_id.to_string());
+        helpers::send_to_client(
+            world,
+            client_id,
+            server_packets::npc_html_message(npc_object_id, &html),
+        );
         return;
     }
     let html = load_chat_window_html(world, client_id, &t.type_name, t.id, value)

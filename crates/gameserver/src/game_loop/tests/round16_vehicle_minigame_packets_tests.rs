@@ -54,7 +54,7 @@ fn anchored_ferry(world: &mut World) -> i32 {
             ],
         }],
     });
-    boats::spawn_boat(world, route)
+    boats::spawn_boat(world, route, 0)
 }
 
 fn opcodes_of(packets: &[Vec<u8>]) -> Vec<u8> {

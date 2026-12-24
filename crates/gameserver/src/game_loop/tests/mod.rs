@@ -327,6 +327,7 @@ mod round16_cc_duels_side_systems_tests;
 mod round16_clans_tests;
 mod round16_skill_progression_windows_tests;
 mod round16_vehicle_minigame_packets_tests;
+mod round17_vehicles_doors_misc_tests;
 mod round7_area_scripts_tests;
 mod rune_tests;
 mod sailren_tests;
@@ -3242,12 +3243,15 @@ fn test_door(
         p_def: 100,
         m_def: 100,
         targetable: false,
-        show_hp: false,
+        // `DoorTemplate`'s default: a door that shows its HP, which
+        // `Door.isAutoAttackable` wants of a siege gate.
+        show_hp: true,
         open_by_default: false,
         open_method: method,
         open_time: 3,
         close_time: 2,
         random_time: 0,
+        is_wall: false,
     }
 }
 

@@ -226,3 +226,30 @@ pub(crate) fn handle_observer_return(world: &mut World, client_id: u32, player_o
 pub(crate) fn is_observing(world: &World, player_oid: i32) -> bool {
     world.objects.has_component::<Observing>(&player_oid)
 }
+
+/// `BroadcastingTower.showChatWindow`: the tower's own pages under
+/// `data/html/observation/`, the `-Oracle` set for a tower standing within 50
+/// (2D) of one of the four Oracle spots. The port showed the generic
+/// `default/` page (missing, so `npcdefault.htm`), and the `observe` links
+/// were out of reach.
+pub(crate) fn tower_page(world: &World, npc_oid: i32, npc_id: i32, value: i32) -> String {
+    const ORACLE: [(i32, i32); 4] = [
+        (-79884, 86529),
+        (-78858, 111358),
+        (-76973, 87136),
+        (-75850, 111968),
+    ];
+    let oracle =
+        crate::game_loop::space::position::maybe_position(world, npc_oid).is_some_and(|p| {
+            ORACLE.iter().any(|&(x, y)| {
+                let (dx, dy) = (i64::from(p.x - x), i64::from(p.y - y));
+                dx * dx + dy * dy <= 50 * 50
+            })
+        });
+    match (oracle, value) {
+        (true, 0) => format!("observation/{npc_id}-Oracle.htm"),
+        (true, v) => format!("observation/{npc_id}-Oracle-{v}.htm"),
+        (false, 0) => format!("observation/{npc_id}.htm"),
+        (false, v) => format!("observation/{npc_id}-{v}.htm"),
+    }
+}

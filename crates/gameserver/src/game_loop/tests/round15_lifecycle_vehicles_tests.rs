@@ -233,7 +233,7 @@ fn a_ferry_announces_vehicle_started_where_a_path_begins() {
         schedules: vec![],
     });
     // Spawned mid-route (the last point is no dock): it sails for point 0.
-    let boat = boats::spawn_boat(&mut world, route);
+    let boat = boats::spawn_boat(&mut world, route, 0);
     assert_eq!(vehicle_started_states(&drain(&mut rx), boat), vec![1]);
     // Point 0 → 1 continues the same path.
     advance_ticks(&mut world, 25);
@@ -249,7 +249,7 @@ fn a_ferry_and_its_rider_move_along_the_leg() {
         waypoints: vec![point(9000, 1000, true), point(1000, 1000, false)],
         schedules: vec![],
     });
-    let boat = boats::spawn_boat(&mut world, route);
+    let boat = boats::spawn_boat(&mut world, route, 0);
     let _rx = ingame_player(&mut world, 1, 9506, 1000, 1000, -3600);
     world.objects.add_components(
         &9506,
@@ -286,7 +286,7 @@ fn a_ferry_faces_by_javas_heading_formula() {
         waypoints: vec![point(100_000, 999, false), point(1000, 1000, false)],
         schedules: vec![],
     });
-    let boat = boats::spawn_boat(&mut world, route);
+    let boat = boats::spawn_boat(&mut world, route, 0);
     let heading = world
         .objects
         .get_component::<Position>(&boat)

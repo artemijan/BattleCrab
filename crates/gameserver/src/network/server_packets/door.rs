@@ -16,9 +16,10 @@ pub struct DoorSiege {
 }
 
 /// Port of `serverpackets/DoorStatusUpdate`.
+/// `max_hp` is `Door.getMaxHp()`, the upgrade ratio included.
 pub fn door_status_update(
     door: &crate::model::door::Door,
-    t: &crate::data::door_data::DoorTemplate,
+    max_hp: i32,
     open: bool,
     siege: DoorSiege,
 ) -> Vec<u8> {
@@ -26,11 +27,11 @@ pub fn door_status_update(
     w.write_u8(opcodes::DOOR_STATUS_UPDATE);
     w.write_i32(door.object_id);
     w.write_i32(!open as i32); // "isClosed"
-    w.write_i32(damage_grade(door.current_hp, t.hp_max, siege.residence)); // getDamage()
+    w.write_i32(damage_grade(door.current_hp, max_hp, siege.residence)); // getDamage()
     w.write_i32(siege.enemy as i32); // isEnemy
     w.write_i32(door.door_id);
     w.write_i32(door.current_hp);
-    w.write_i32(t.hp_max);
+    w.write_i32(max_hp);
     w.into_bytes()
 }
 
@@ -42,6 +43,7 @@ pub fn door_status_update(
 pub fn static_object_info_door(
     door: &crate::model::door::Door,
     t: &crate::data::door_data::DoorTemplate,
+    max_hp: i32,
     open: bool,
     targetable: bool,
     siege: DoorSiege,
@@ -56,9 +58,9 @@ pub fn static_object_info_door(
     w.write_i32(!open as i32); // isClosed
     w.write_i32(siege.enemy as i32); // isEnemy
     w.write_i32(door.current_hp);
-    w.write_i32(t.hp_max); // max HP
+    w.write_i32(max_hp); // max HP
     w.write_i32(t.show_hp as i32);
-    w.write_i32(damage_grade(door.current_hp, t.hp_max, siege.residence));
+    w.write_i32(damage_grade(door.current_hp, max_hp, siege.residence));
     w.into_bytes()
 }
 

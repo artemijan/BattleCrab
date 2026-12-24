@@ -143,7 +143,6 @@ need an audit first. V items come first in each group.
 - [ ] **M** Passive.onStart (Veil 106, Requiem 1049) sets only the PASSIVE flag; Java also drops the monster's target, sets it walking and sets intention ACTIVE — round11-stat-effects §4.1
 - [ ] **M** WalkingManager: onArrived's 10-unit "really arrived" check and the 10 s startMoving retry for a busy NPC not ported — round11-world-data §Not reached
 - [ ] **M** NPC passive skills are not gated by their conditions: `npc_stats::npc_passive_mods` folds template passives with no PASSIVE-scope check; Java checks them on the NPC's recalculation — round11-passive-conditions §4.2, round12-clan-passives-night §4.2
-- [ ] **M** Door.isAutoAttackable remainder: the owning clan may not attack its own gate, and a door without `showHp` is never attackable; neither is in `attackable_door` — round12-geodata §5.5
 - [ ] **M** MinionList.onAssist leader test is `!_master.isInCombat()` (attack stance, 15 s tail); the port checks for an attack intention — round13-npc-world §3.2
 - [ ] **M** MinionRespawnTask revives the same minion object; the port spawns a fresh one through the top-up — round13-npc-world §3.3
 - [ ] **M** NpcStat.getPhysicalAttackAngle (template `width`) not ported; only NPC multi-target auto-attack (ATTACK_COUNT_MAX > 1) reads it; the sweep itself is not ported either — round13-npc-world §5.2, round8-templates §Not reached
@@ -185,7 +184,6 @@ need an audit first. V items come first in each group.
 - [ ] **M** Not compared: GamePacketHandler ConnectionState sets of the other ~400 opcodes (each port handler checks its own) — round9-session §Not reached
 - [ ] **M** CharacterCreate race/class/appearance checks run in a different order from Java (only matters for a forged packet) — round9-session §2.3
 - [ ] **M** RequestTargetActionMenu scan walks creatures only; Java walks every visible WorldObject, so a siege door with the right id is missed — round10-combat-packets §1.11
-- [ ] **M** MyTargetSelected colour for doors is always 0; Java gives the level gap when Door.isAutoAttackable (siege); door level not modelled in `target_info` — round10-combat-packets §1.13
 - [ ] **M** AttackRequest on an unselected target selects and attacks in one step; Java's target.onAction only selects. Needs a decision — round10-combat-packets §2.8
 - [ ] **M** MoveToLocation: the port corrects the target Z by collision height, which Java 368d1d560b0 does not (added later, 7680f6aba); geodata adaptation to decide on — round10-combat-packets §3.7
 - [ ] **M** ValidatePosition clears the blink flag at once (Java after 100 ms) and also re-runs zone revalidation — round10-combat-packets §3.8
@@ -229,7 +227,6 @@ need an audit first. V items come first in each group.
 - [ ] **M** Party, clan and alliance invites share one request slot (`PendingRequest`): a pending party invite makes a clan invite answer "on another task" — round15-party-window-rooms §4.3
 - [ ] **M** Radar keeps no per-player marker list (`clearRadar` per marker, `loadMarkers` after teleport, `removeRadar`) — round15-quest-api §6.1
 - [ ] **M** Monster Race `mdt_history` stores lanes 1–8 where Java stores indexes, so the running race's history row reads "0 Lane" — round15-residences-minigames-seasonal §8.6
-- [ ] **M** Door max HP, HP percentage, target window and regeneration ignore the castle door upgrade ratio (only spawn HP uses it) — round16-castles-forts §2.4
 - [ ] **M** `FameTask`'s `UserInfo` goes to onlookers too (Java: the player alone) — round16-castles-forts §8.3
 - [ ] **M** Duel lifecycle (model batch 19): 1v1 countdown also says "4 sec" (Java silent above 3); Java's 1v1 timing 3 s / 20 s at count 4 / 3 s; result message after `ExDuelEnd` (Java before); surrender applied at once (Java at the next 1 s check); party duel opponents' panels after Ready/Start — round16-cc-duels-side-systems §Left
 - [ ] **M** MPCC room: the leader ousting himself (Java: leave with handover) is ignored — round16-cc-duels-side-systems §3.3
@@ -260,7 +257,7 @@ need an audit first. V items come first in each group.
 - [ ] **M** Freya's movie group is the instance's players, not Java's 8000 range — round14-npc-dialogs-messages §7.5
 - [ ] **M** Not compared: the baby-pet and Sin Eater scripts; `Doppelganger.onTeleported`, `Cubic.onTeleported` — round14-summons-pets §Left
 - [ ] **M** `Instance.spawnGroup` returns only this call's NPCs (Java: every NPC the group's lines hold); ON_INSTANCE_CREATED/DESTROY/STATUS_CHANGE live per script — round15-quest-runtime-instances §6.3–6.4
-- [ ] **M** Ferries spawn with heading 0 (Java: 16723 / 32768 / 40785 per ferry); boat scripts' departure/arrival `PlaySound` — round15-lifecycle-vehicles §Left
+- [ ] **M** Boat scripts' departure/arrival `PlaySound` — round15-lifecycle-vehicles §Left
 - [ ] **J** Rune harbor dock lock never holds in Java (index 3 of 3); the busy-dock wait is not ported — round15-residences-minigames-seasonal §3.2
 - [ ] **M** `Castle.removeOwner` through clan dissolution not compared — round16-castles-forts §1.3
 

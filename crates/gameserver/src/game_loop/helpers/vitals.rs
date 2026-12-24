@@ -71,11 +71,8 @@ pub(crate) fn current_hp_percent(world: &World, object_id: i32) -> i32 {
         .objects
         .get_component::<crate::model::door::Door>(&object_id)
     {
-        let max = world
-            .data
-            .door_data
-            .get(door.door_id)
-            .map_or(0, |t| t.hp_max);
+        // `Door.getMaxHp()`, the castle upgrade included.
+        let max = crate::game_loop::npc::doors::door_max_hp(world, door);
         return model::max_vitals::hp_percent_of(f64::from(door.current_hp), max);
     }
     world

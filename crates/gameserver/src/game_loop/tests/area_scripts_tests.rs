@@ -83,6 +83,7 @@ fn pagan_gatekeeper_opens_the_door_and_it_closes_itself() {
             open_time: 0,
             close_time: -1,
             random_time: 0,
+            is_wall: false,
         },
     );
     assert!(!world.geo.doors.is_open(OUTER_DOOR));

@@ -158,7 +158,7 @@ folded into one row that names every file. Paths are relative to `model/`.
 | `actor/Player.java` | 15366 | partial | model/mod.rs, game_loop/character/, game_loop/combat/death/, game_loop/items/equip.rs, game_loop/combat/pvp.rs | lines 1-8000 audited, round 10; lines 8000-end audited, round 11. Lines 1-4000 (parity-audit-2026-12-23-round10-player-a): getRelation, PvP flag, setReputation, recommendations, fame/raid points/clan contribution, refreshOverloaded, refreshExpertisePenalty, useEquippableItem, isSiegeFriend, processScriptEvent, quest-state storage, adena and the addItem/destroyItem family. Lines 4000-8000 (parity-audit-2026-12-23-round10-player-b): pickup, setTarget, CharInfo/reputation relation cache, trade callbacks, mount, restore/store; left: party-window hysteresis, Olympiad fighter lastLoc, restore Z through geodata, disarm combat-flag/abortAttack. Earlier slices: sitDown/standUp, death and karma/PK/PvP, reviveRequest, setPlayerClass, setActiveClass/subclass add, rewardSkills/removeSkill, setHero, private-store paths, enchant gates (parity-audit-2026-12-22 §A–F, parity-audit-2026-12-22-round2 §1, parity-audit-2026-12-23-round3 heroes, parity-audit-2026-12-23-round4-fishing §7). Lines 12000-end and deleteMe (parity-audit-2026-12-23-round11-player-d): deleteMe (snoop unlink, ExPledgeCount), getSkillList (alchemy, transform filter), sendInfo store title and transform CharInfo, startFameTask gates, fall damage vs teleport protection, souls/charges, Shilen's Breath, bookmarks, faction, monster book; left: mount feeding, silence-mode exclusion, Olympiad damage tally. Lines 8000-12000 (parity-audit-2026-12-23-round11-player-c): isAutoAttackable, useMagic's gates and reuse line, canDuel, observer mode, setMount's strider skill, onTeleported's movie, setHiding/onPlayerEnter GM lines, sendSkillList's flags; left: restoreEffects, the HTML action cache, getAttachedSkill/double cast. Not compared: in 1-4000, findFistsWeaponItem, regiveTemporarySkills, giveAvailableSkills, the recipe book, transferItem, getRace's PLAYER_RACE variable |
 | `actor/Summon.java` | 1203 | audited | game_loop/servitor/mod.rs, game_loop/combat/damage_message.rs, game_loop/space/visibility.rs | parity-audit-2026-12-22-round2 pets §1–2, §5; parity-audit-2026-12-24-round14-summons-pets §1–2 (summon type byte, sendInfo to the owner, onTeleported's status, isInvul, isAutoAttackable, damage messages, doDie). Left: setImmobilized's follow memory, SummonInfo's water/fly/transform blocks |
 | `actor/Tower.java` | 78 | audited, round 16 | game_loop/siege/battlefield.rs | parity-audit-2026-12-24-round16-castles-forts §3.1–3.2 (isAutoAttackable, onAction) |
-| `actor/Vehicle.java` | 516 | ported, not audited | game_loop/space/boats.rs, game_loop/space/airships.rs |  |
+| `actor/Vehicle.java` | 516 | audited, round 17 | game_loop/space/boats.rs, game_loop/space/airships.rs | parity-audit-2026-12-24-round17-vehicles-doors-misc §2 |
 
 ### `actor/appearance`
 
@@ -278,24 +278,24 @@ folded into one row that names every file. Paths are relative to `model/`.
 
 | Java path | lines | status | port location | audit ref / note |
 |---|---:|---|---|---|
-| `actor/instance/AirShip.java` | 189 | ported, not audited | game_loop/space/airships.rs |  |
+| `actor/instance/AirShip.java` | 189 | audited, round 17 | game_loop/space/airships.rs | parity-audit-2026-12-24-round17-vehicles-doors-misc §2 |
 | `actor/instance/Artefact.java` | 94 | audited, round 16 | game_loop/combat/target.rs | parity-audit-2026-12-24-round16-castles-forts §3.3 |
-| `actor/instance/Block.java` | 168 | ported, not audited | game_loop/events/block_checker.rs |  |
-| `actor/instance/Boat.java` | 99 | ported, not audited | game_loop/space/boats.rs |  |
-| `actor/instance/BroadcastingTower.java` | 66 | ported, not audited | game_loop/space/observation.rs |  |
+| `actor/instance/Block.java` | 168 | audited, round 17 | game_loop/events/block_checker.rs | parity-audit-2026-12-24-round17-vehicles-doors-misc §6 |
+| `actor/instance/Boat.java` | 99 | audited, round 17 | game_loop/space/boats.rs | parity-audit-2026-12-24-round17-vehicles-doors-misc §2 |
+| `actor/instance/BroadcastingTower.java` | 66 | audited, round 17 | game_loop/space/observation.rs | parity-audit-2026-12-24-round17-vehicles-doors-misc §6 |
 | `actor/instance/Chest.java` | 103 | audited, round 13 | game_loop/npc/mod.rs | parity-audit-2026-12-23-round13-npc-world §2 |
 | `actor/instance/CommissionManager.java` | 60 | partial | game_loop/commerce/commission.rs | parity-audit-2026-12-23-round4-auction §1; isAutoAttackable not reached |
 | `actor/instance/ControlTower.java` | 100 | audited | game_loop/siege/battlefield.rs | parity-audit-2026-12-23-round3 §4.2 and Compared (tower count, doDie) |
-| `actor/instance/ControllableAirShip.java` | 349 | ported, not audited | game_loop/space/clan_airships.rs |  |
+| `actor/instance/ControllableAirShip.java` | 349 | audited, round 17 | game_loop/space/clan_airships.rs | parity-audit-2026-12-24-round17-vehicles-doors-misc §2. Left: helm click unreachable (no controllable airship spawns) |
 | `actor/instance/Decoy.java` | 288 | audited | game_loop/npc/decoy.rs, game_loop/skills/effects/summoning.rs | parity-audit-2026-12-23-round13-skill-objects §3 (was spawned as a plain NPC; now the decoy with its skill/hate tasks, life, CharInfo, isAutoAttackable) |
 | `actor/instance/Defender.java` | 243 | audited, round 16 | game_loop/siege/ (guards) | parity-audit-2026-12-24-round16-castles-forts §4 (addDamage, isAutoAttackable, hasRandomAnimation). Left: returnHome, useMagic, addDamageHate skip, onAction height (siege guard AI) |
-| `actor/instance/Door.java` | 727 | ported, not audited | game_loop/npc/doors.rs |  |
+| `actor/instance/Door.java` | 727 | audited, round 17 | game_loop/npc/doors.rs | parity-audit-2026-12-24-round17-vehicles-doors-misc §1. Left: `Die` packet on a broken gate, group/child cascades (none on the dist) |
 | `actor/instance/Doorman.java` | 172 | audited, round 16 | game_loop/fort/console.rs | parity-audit-2026-12-24-round16-castles-forts §7. Left: isAutoAttackable for a monster (never asked) |
 | `actor/instance/Doppelganger.java` | 260 | audited | game_loop/npc/doppelganger.rs | parity-audit-2026-12-23-round13-skill-objects §3. Left: pvp flag and team copied at spawn, the 3-arg reduceCurrentHp message |
 | `actor/instance/EffectPoint.java` | 158 | audited | game_loop/skills/effect_point.rs | parity-audit-2026-12-23-round13-skill-objects §2 (onAction/onActionShift ActionFailed) |
 | `actor/instance/EventMonster.java` | 62 | audited, round 13 | game_loop/npc/mod.rs | parity-audit-2026-12-23-round13-npc-world §6 |
 | `actor/instance/FeedableBeast.java` | 39 | n/a |  | empty marker class |
-| `actor/instance/Fence.java` | 176 | ported, not audited | game_loop/space/fences.rs |  |
+| `actor/instance/Fence.java` | 176 | audited, round 17 | game_loop/space/fences.rs | parity-audit-2026-12-24-round17-vehicles-doors-misc §6 |
 | `actor/instance/Fisherman.java` | 94 | audited | game_loop/skills/acquire.rs | parity-audit-2026-12-22-round2 skill learning Compared (showFishSkillList); parity-audit-2026-12-23-round4-fishing |
 | `actor/instance/FlameTower.java` | 83 | audited | game_loop/siege/battlefield.rs | parity-audit-2026-12-23-round3 §4.5 |
 | `actor/instance/FlyTerrainObject.java` | 56 | audited, round 13 | game_loop/npc/mod.rs | parity-audit-2026-12-23-round13-npc-world §6 |
@@ -308,26 +308,26 @@ folded into one row that names every file. Paths are relative to `model/`.
 | `actor/instance/FriendlyNpc.java` | 176 | audited, round 13 | game_loop/npc/mod.rs | parity-audit-2026-12-23-round13-npc-world §6 |
 | `actor/instance/GrandBoss.java` | 75 | audited, round 13 | game_loop/combat/death/progression.rs | parity-audit-2026-12-23-round13-npc-world §2 |
 | `actor/instance/Guard.java` | 235 | audited, round 13 | game_loop/npc/ai/perception.rs, game_loop/npc/mod.rs | parity-audit-2026-12-23-round13-npc-world §1 |
-| `actor/instance/KrateisCubeManager.java` | 149 | ported, not audited | game_loop/events/krateis_cube.rs |  |
-| `actor/instance/KrateisMatchManager.java` | 113 | ported, not audited | game_loop/npc/mod.rs |  |
+| `actor/instance/KrateisCubeManager.java` | 149 | audited, round 17 | game_loop/events/krateis_cube.rs | parity-audit-2026-12-24-round17-vehicles-doors-misc §3 |
+| `actor/instance/KrateisMatchManager.java` | 113 | audited, round 17 | game_loop/npc/mod.rs | parity-audit-2026-12-24-round17-vehicles-doors-misc §3 |
 | `actor/instance/Merchant.java` | 99 | partial | game_loop/commerce/shop.rs | parity-audit-2026-12-22 §B NPC shops (buy/sell/refund); showBuyWindow tax path not named |
 | `actor/instance/Monster.java` | 227 | audited, round 13 | game_loop/npc/mod.rs | parity-audit-2026-12-23-round13-npc-world §2 |
 | `actor/instance/Pet.java` | 1497 | audited | game_loop/servitor/pet.rs, game_loop/combat/death/resurrect.rs | parity-audit-2026-12-22-round2 pets §3; parity-audit-2026-12-24-round14-summons-pets §3 (doRevive's Revive packet, destroyControlItem, item handling, getSkillLevel). Left: doRevive's setRunning, dropAllItems (no caller) |
 | `actor/instance/PetManager.java` | 484 | audited | game_loop/servitor/evolve.rs | parity-audit-2026-12-24-round14-summons-pets §4. Left: EvolveFinalizer's MagicSkillLaunched, 36478's restore-unsummonpet window (npc not spawned) |
-| `actor/instance/RaceManager.java` | 381 | ported, not audited | game_loop/activities/monster_race.rs |  |
+| `actor/instance/RaceManager.java` | 381 | audited, round 17 | game_loop/activities/monster_race.rs | parity-audit-2026-12-24-round17-vehicles-doors-misc §5. Left: mdt_history lane vs index (round 15 §8.6) |
 | `actor/instance/RaidBoss.java` | 85 | audited, round 13 | game_loop/combat/death/progression.rs | parity-audit-2026-12-23-round13-npc-world §2. Earlier: parity-audit-2026-12-22 status (getVitalityPoints, raid exp) |
 | `actor/instance/SchemeBuffer.java` | 884 | ported, not audited | data/scheme_buffer.rs | custom NPC 50008 (dist/custom) |
 | `actor/instance/Servitor.java` | 619 | audited | game_loop/servitor/restore.rs, game_loop/servitor/lifetime.rs | parity-audit-2026-12-22-round2 pets §4; parity-audit-2026-12-24-round14-summons-pets §5 |
-| `actor/instance/Shuttle.java` | 152 | ported, not audited | game_loop/space/shuttles.rs |  |
+| `actor/instance/Shuttle.java` | 152 | audited, round 17 | game_loop/space/shuttles.rs | parity-audit-2026-12-24-round17-vehicles-doors-misc §2 |
 | `actor/instance/SiegeFlag.java` | 196 | audited, round 16 | game_loop/siege/battlefield.rs | parity-audit-2026-12-23-round3 §5.2; parity-audit-2026-12-24-round16-castles-forts §8. Left: onAction's 100 height limit |
-| `actor/instance/StaticObject.java` | 208 | ported, not audited | model/static_object.rs |  |
+| `actor/instance/StaticObject.java` | 208 | audited, round 17 | model/static_object.rs | parity-audit-2026-12-24-round17-vehicles-doors-misc §6 |
 | `actor/instance/TamedBeast.java` | 604 | audited | game_loop/servitor/tamed_beast.rs, game_loop/combat/target.rs | parity-audit-2026-12-24-round14-summons-pets §6 (only the Freya form exists on Salvation). Left: the non-Freya buff/heal/duration branches (nothing spawns them) |
 | `actor/instance/Teleporter.java` | 251 | audited | game_loop/npc/teleporter.rs | parity-audit-2026-12-22 §C Gatekeepers + parity-checked (routing, fees, noble gate, quest recommendations) |
 | `actor/instance/TerrainObject.java` | 55 | audited, round 13 | game_loop/npc/mod.rs | parity-audit-2026-12-23-round13-npc-world §6 |
 | `actor/instance/Trap.java` | 389 | audited | game_loop/skills/trap.rs | parity-audit-2026-12-23-round13-skill-objects §2. Left: Olympiad visibility by side |
-| `actor/instance/UCHelper.java` | 94 | ported, not audited | game_loop/events/underground_coliseum.rs |  |
-| `actor/instance/UCManager.java` | 286 | ported, not audited | game_loop/events/underground_coliseum.rs |  |
-| `actor/instance/UCTower.java` | 91 | ported, not audited | game_loop/events/underground_coliseum.rs |  |
+| `actor/instance/UCHelper.java` | 94 | audited, round 17 | game_loop/events/underground_coliseum.rs | parity-audit-2026-12-24-round17-vehicles-doors-misc §4 |
+| `actor/instance/UCManager.java` | 286 | audited, round 17 | game_loop/events/underground_coliseum.rs | parity-audit-2026-12-24-round17-vehicles-doors-misc §4 |
+| `actor/instance/UCTower.java` | 91 | audited, round 17 | game_loop/events/underground_coliseum.rs | parity-audit-2026-12-24-round17-vehicles-doors-misc §4 |
 | `actor/instance/VillageMaster.java` | 340 | audited, round 16 | game_loop/client/bypass.rs, game_loop/clans/ | parity-audit-2026-12-24-round16-clans §6 (change_clan_leader, instant activation, create/dissolve ally, dissolve/recover clan; Salvation has no sub-pledge or rename bypasses). Earlier: parity-audit-2026-12-22 §C Clan (create, join, level-up) and §D class pages. Left: alliance names accept non-decimal numerics |
 | `actor/instance/Warehouse.java` | 68 | partial | game_loop/commerce/warehouse.rs | parity-audit-2026-12-22 §B Warehouse |
 
@@ -351,9 +351,9 @@ folded into one row that names every file. Paths are relative to `model/`.
 
 | Java path | lines | status | port location | audit ref / note |
 |---|---:|---|---|---|
-| `actor/stat/ControllableAirShipStat.java` | 48 | ported, not audited | game_loop/space/airships.rs |  |
+| `actor/stat/ControllableAirShipStat.java` | 48 | audited, round 17 | game_loop/space/airships.rs | parity-audit-2026-12-24-round17-vehicles-doors-misc §2 |
 | `actor/stat/CreatureStat.java` | 1271 | audited, round 8 | model/components/stats.rs | parity-audit-2026-12-23-round8-stats-formulas |
-| `actor/stat/DoorStat.java` | 55 | ported, not audited | game_loop/siege/treasury.rs |  |
+| `actor/stat/DoorStat.java` | 55 | audited, round 17 | game_loop/npc/doors.rs (`door_max_hp`), game_loop/siege/treasury.rs | parity-audit-2026-12-24-round17-vehicles-doors-misc §1 |
 | `actor/stat/NpcStat.java` | 49 | audited, round 13 | game_loop/npc/mod.rs | parity-audit-2026-12-23-round13-npc-world §5 |
 | `actor/stat/PetStat.java` | 182 | audited | game_loop/servitor/exp.rs | parity-audit-2026-12-22-round2 pets §3 and Compared (addExpAndSp, hunger halving) |
 | `actor/stat/PlayableStat.java` | 275 | audited | game_loop/servitor/exp.rs, game_loop/combat/death/progression.rs | parity-audit-2026-12-22-round2 pets §3.6–3.7; parity-audit-2026-12-24-round14-summons-pets §7 (the pet side; the player side is PlayerStat's) |
@@ -411,24 +411,24 @@ folded into one row that names every file. Paths are relative to `model/`.
 
 | Java path | lines | status | port location | audit ref / note |
 |---|---:|---|---|---|
-| `actor/tasks/player/DismountTask.java` | 42 | ported, round 7 | game_loop/admin/mounts.rs (`handle_no_landing_dismount`) | `NoLandingDismount` task, cancelled by leaving the zone; tests `a_wyvern_rider_in_a_no_landing_zone_is_warned_then_dismounted`, `leaving_a_no_landing_zone_cancels_the_dismount` |
+| `actor/tasks/player/DismountTask.java` | 42 | audited, round 17 | game_loop/admin/mounts.rs (`handle_no_landing_dismount`) | parity-audit-2026-12-24-round17-vehicles-doors-misc §7 |
 | `actor/tasks/player/FameTask.java` | 59 | audited, round 16 | game_loop/siege/mod.rs | parity-audit-2026-12-24-round16-castles-forts §8. Left: UserInfo also to onlookers |
-| `actor/tasks/player/FlyMoveStartTask.java` | 57 | ported, not audited | game_loop/space/sayune.rs |  |
+| `actor/tasks/player/FlyMoveStartTask.java` | 57 | audited, round 17 | game_loop/space/sayune.rs | parity-audit-2026-12-24-round17-vehicles-doors-misc §7 |
 | `actor/tasks/player/HennaDurationTask.java` | 47 | audited | game_loop/character/henna.rs | parity-audit-2026-12-22-round2 status (timed dye comes off online) |
-| `actor/tasks/player/IllegalPlayerActionTask.java` | 119 | ported, not audited | game_loop/moderation/punishment.rs |  |
+| `actor/tasks/player/IllegalPlayerActionTask.java` | 119 | audited, round 17 | game_loop/moderation/punishment.rs | parity-audit-2026-12-24-round17-vehicles-doors-misc §7 |
 | `actor/tasks/player/InventoryEnableTask.java` | 42 | audited, round 12 (parity-audit-2026-12-23-round12-items-a) | scheduler.rs, game_loop/character/inventory.rs | matches |
 | `actor/tasks/player/PetFeedTask.java` | 121 | audited | game_loop/admin/mounts.rs, scheduler.rs | parity-audit-2026-12-24-round14-summons-pets §8 |
 | `actor/tasks/player/RecoBonusTaskEnd.java` | 43 | n/a |  | no caller in Java (dead code) |
-| `actor/tasks/player/RecoGiveTask.java` | 58 | ported, not audited | game_loop/character/reco.rs |  |
+| `actor/tasks/player/RecoGiveTask.java` | 58 | audited, round 17 | game_loop/character/reco.rs | parity-audit-2026-12-24-round17-vehicles-doors-misc §7 |
 | `actor/tasks/player/RentPetTask.java` | 42 | n/a |  | startRentPet has no caller in Java (dead code) |
 | `actor/tasks/player/ResetChargesTask.java` | 42 | audited | game_loop/skills/effects/mod.rs | parity-audit-2026-12-23-round13-skill-objects §5 |
 | `actor/tasks/player/ResetSoulsTask.java` | 42 | audited | game_loop/skills/effects/souls.rs | parity-audit-2026-12-23-round13-skill-objects §5 |
 | `actor/tasks/player/SitDownTask.java` | 43 | audited | game_loop/character/sit_stand.rs | parity-checked (sit/stand 2.5 s guard) |
 | `actor/tasks/player/StandUpTask.java` | 48 | audited | game_loop/character/sit_stand.rs | parity-checked (sit/stand 2.5 s guard) |
-| `actor/tasks/player/TeleportTask.java` | 44 | ported, not audited | game_loop/moderation/punishment.rs |  |
-| `actor/tasks/player/TeleportWatchdogTask.java` | 44 | ported, not audited | game_loop/combat/death/restart.rs |  |
-| `actor/tasks/player/WarnUserTakeBreakTask.java` | 54 | ported, round 7 | game_loop/character/take_break.rs | started at enter world (lobby.rs); tests `the_take_break_notice_comes_every_hour_online`, `a_previous_sessions_take_break_task_is_stale` |
-| `actor/tasks/player/WaterTask.java` | 55 | ported, not audited | game_loop/space/water.rs |  |
+| `actor/tasks/player/TeleportTask.java` | 44 | audited, round 17 | game_loop/moderation/punishment.rs | parity-audit-2026-12-24-round17-vehicles-doors-misc §7. Left: JailZone keep-in teleports at once (zone unit) |
+| `actor/tasks/player/TeleportWatchdogTask.java` | 44 | audited, round 17 | game_loop/combat/death/restart.rs | parity-audit-2026-12-24-round17-vehicles-doors-misc §7 |
+| `actor/tasks/player/WarnUserTakeBreakTask.java` | 54 | audited, round 17 | game_loop/character/take_break.rs | parity-audit-2026-12-24-round17-vehicles-doors-misc §7 |
+| `actor/tasks/player/WaterTask.java` | 55 | audited, round 17 | game_loop/space/water.rs | parity-audit-2026-12-24-round17-vehicles-doors-misc §7 |
 
 ### `actor/templates`
 
@@ -940,8 +940,8 @@ folded into one row that names every file. Paths are relative to `model/`.
 
 | Java path | lines | status | port location | audit ref / note |
 |---|---:|---|---|---|
-| `krateisCube/KrateiArena.java` | 882 | ported, not audited | game_loop/events/krateis_cube.rs |  |
-| `krateisCube/KrateiCubePlayer.java` | 74 | ported, not audited | model/event.rs |  |
+| `krateisCube/KrateiArena.java` | 882 | audited, round 17 | game_loop/events/krateis_cube.rs | parity-audit-2026-12-24-round17-vehicles-doors-misc §3 |
+| `krateisCube/KrateiCubePlayer.java` | 74 | audited, round 17 | model/event.rs | parity-audit-2026-12-24-round17-vehicles-doors-misc §3 |
 | `krateisCube/KrateiMsgType.java` | 31 | n/a |  | plain enum |
 | `krateisCube/KrateisReward.java` | 53 | n/a | game_loop/events/arena.rs | data holder |
 
@@ -1049,8 +1049,8 @@ folded into one row that names every file. Paths are relative to `model/`.
 | Java path | lines | status | port location | audit ref / note |
 |---|---:|---|---|---|
 | `shuttle/ShuttleDataHolder.java` | 82 | n/a | data/shuttle_data.rs | data holder |
-| `shuttle/ShuttleEngine.java` | 124 | ported, not audited | game_loop/space/shuttles.rs |  |
-| `shuttle/ShuttleStop.java` | 85 | ported, not audited | data/shuttle_data.rs |  |
+| `shuttle/ShuttleEngine.java` | 124 | audited, round 17 | game_loop/space/shuttles.rs | parity-audit-2026-12-24-round17-vehicles-doors-misc §2 |
+| `shuttle/ShuttleStop.java` | 85 | audited, round 17 | data/shuttle_data.rs | parity-audit-2026-12-24-round17-vehicles-doors-misc §2 |
 
 ### `siege`
 
@@ -1222,13 +1222,13 @@ folded into one row that names every file. Paths are relative to `model/`.
 
 | Java path | lines | status | port location | audit ref / note |
 |---|---:|---|---|---|
-| `undergroundColiseum/UCArena.java` | 518 | ported, not audited | model/event.rs |  |
+| `undergroundColiseum/UCArena.java` | 518 | audited, round 17 | model/event.rs | parity-audit-2026-12-24-round17-vehicles-doors-misc §4 |
 | `undergroundColiseum/UCBestTeam.java` | 60 | n/a |  | data holder |
-| `undergroundColiseum/UCPoint.java` | 109 | ported, not audited | game_loop/events/underground_coliseum.rs |  |
+| `undergroundColiseum/UCPoint.java` | 109 | audited, round 17 | game_loop/events/underground_coliseum.rs | parity-audit-2026-12-24-round17-vehicles-doors-misc §4 |
 | `undergroundColiseum/UCReward.java` | 50 | n/a | game_loop/events/arena.rs | data holder |
-| `undergroundColiseum/UCRunningTask.java` | 110 | ported, not audited | game_loop/events/underground_coliseum.rs |  |
-| `undergroundColiseum/UCTeam.java` | 459 | ported, not audited | game_loop/events/underground_coliseum.rs |  |
-| `undergroundColiseum/UCWaiting.java` | 78 | ported, not audited | model/event.rs |  |
+| `undergroundColiseum/UCRunningTask.java` | 110 | audited, round 17 | game_loop/events/underground_coliseum.rs | parity-audit-2026-12-24-round17-vehicles-doors-misc §4 |
+| `undergroundColiseum/UCTeam.java` | 459 | audited, round 17 | game_loop/events/underground_coliseum.rs | parity-audit-2026-12-24-round17-vehicles-doors-misc §4 |
+| `undergroundColiseum/UCWaiting.java` | 78 | audited, round 17 | model/event.rs | parity-audit-2026-12-24-round17-vehicles-doors-misc §4 |
 
 ### `variables`
 
@@ -1276,7 +1276,7 @@ folded into one row that names every file. Paths are relative to `model/`.
 | `zone/type/JailZone.java` | 101 | audited | game_loop/moderation/punishment.rs, game_loop/space/zones.rs | parity-audit-2026-12-24-round14-zones-world §3.4–3.6. Left: 2 s return delay |
 | `zone/type/LandingZone.java` | 51 | audited | data/zone_data.rs, game_loop/space/zones.rs | parity-audit-2026-12-24-round14-zones-world §4.4 |
 | `zone/type/MotherTreeZone.java` | 109 | audited | data/zone_data.rs, game_loop/space/zones.rs | parity-audit-2026-12-24-round14-zones-world §3.2–3.3 |
-| `zone/type/NoLandingZone.java` | 89 | audited | game_loop/space/zones.rs, game_loop/admin/mounts.rs (`on_no_landing_change`) | parity-audit-2026-12-24-round14-zones-world §5.9 |
+| `zone/type/NoLandingZone.java` | 89 | audited | game_loop/space/zones.rs, game_loop/admin/mounts.rs (`on_no_landing_change`) | parity-audit-2026-12-24-round14-zones-world §5.9; parity-audit-2026-12-24-round17-vehicles-doors-misc §7 (re-checked) |
 | `zone/type/NoPvPZone.java` | 119 | n/a |  | no zone of this type on the dist |
 | `zone/type/NoRestartZone.java` | 113 | audited | data/zone_data.rs, game_loop/space/zones.rs | parity-audit-2026-12-24-round14-zones-world §4.1 |
 | `zone/type/NoStoreZone.java` | 51 | audited | data/zone_data.rs, game_loop/space/zones.rs | parity-audit-2026-12-24-round14-zones-world §3.9 |
