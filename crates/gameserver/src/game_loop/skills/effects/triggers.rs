@@ -1125,6 +1125,7 @@ pub(super) fn call_skill(
                 called.id,
                 called.level,
                 called.hit_time,
+                crate::game_loop::skills::cast::skill_world_position(world, effector),
             );
             crate::game_loop::net::broadcast::broadcast_including_self(world, effector, &pkt);
         }

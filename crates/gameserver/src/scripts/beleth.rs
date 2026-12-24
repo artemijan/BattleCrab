@@ -312,7 +312,10 @@ fn show_skill(world: &World, skill: i32) {
     };
     if let Some((x, y, z)) = pos_of(world, beleth) {
         let own = (beleth, x, y, z);
-        broadcast(world, &sp::magic_skill_use_raw(own, own, skill, 1, 2000));
+        broadcast(
+            world,
+            &sp::magic_skill_use_raw(own, own, skill, 1, 2000, None),
+        );
     }
 }
 

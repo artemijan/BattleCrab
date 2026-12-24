@@ -335,7 +335,7 @@ fn apply_food_skill(world: &mut World, pet_oid: i32, skill_id: i32, skill_level:
     // skillLevel, 0, 0), pet)`.
     if let Some(pos) = crate::game_loop::space::position::maybe_position(world, pet_oid) {
         let at = (pet_oid, pos.x, pos.y, pos.z);
-        let pkt = server_packets::magic_skill_use_raw(at, at, skill_id, skill_level, 0);
+        let pkt = server_packets::magic_skill_use_raw(at, at, skill_id, skill_level, 0, None);
         crate::game_loop::net::broadcast::broadcast_from(world, pet_oid, &pkt);
     }
     for effect in skill.effects.clone() {

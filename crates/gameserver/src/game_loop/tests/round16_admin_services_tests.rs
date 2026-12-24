@@ -16,10 +16,18 @@ use crate::network::server_packets::{SmParam, sm_ids};
 /// cast names the action-bar button, anyone else writes `0, 0`.
 #[test]
 fn magic_skill_use_writes_the_summon_action_id() {
-    let with =
-        server_packets::magic_skill_use_with_action((1, 0, 0, 0), (2, 0, 0, 0), 4001, 1, 500, 1011);
+    let with = server_packets::magic_skill_use_with_action(
+        (1, 0, 0, 0),
+        (2, 0, 0, 0),
+        4001,
+        1,
+        500,
+        1011,
+        None,
+    );
     assert_eq!(&with[with.len() - 8..], &[1, 0, 0, 0, 0xF3, 0x03, 0, 0]);
-    let without = server_packets::magic_skill_use_raw((1, 0, 0, 0), (2, 0, 0, 0), 4001, 1, 500);
+    let without =
+        server_packets::magic_skill_use_raw((1, 0, 0, 0), (2, 0, 0, 0), 4001, 1, 500, None);
     assert_eq!(&without[without.len() - 8..], &[0; 8]);
     assert_eq!(with.len(), without.len());
 }

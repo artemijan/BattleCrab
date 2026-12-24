@@ -366,9 +366,17 @@ fn refresh_known_relation(world: &mut World, object_id: i32, viewer: i32) {
 /// `CharInfo` lands.
 pub(crate) fn broadcast_reputation(world: &mut World, object_id: i32) {
     broadcast_user_info(world, object_id);
-    for viewer in onlookers(world, object_id) {
-        refresh_known_relation(world, object_id, viewer);
-    }
+    refresh_relations_to_onlookers(world, object_id);
+}
+
+/// The visible-player loop `broadcastReputation` and `updatePvPFlag` share:
+/// every onlooker `isVisibleFor` lets see `object_id` (a hidden GM's summons
+/// reach nobody else either) gets the `RelationCache`-checked
+/// `RelationChanged`.
+pub(crate) fn refresh_relations_to_onlookers(world: &mut World, object_id: i32) {
+    onlookers(world, object_id)
+        .into_iter()
+        .for_each(|viewer| refresh_known_relation(world, object_id, viewer));
 }
 
 /// Java `Player.getClanCrestLargeId()`: the large crest shows only while the

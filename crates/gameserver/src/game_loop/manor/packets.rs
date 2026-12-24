@@ -410,11 +410,23 @@ pub(crate) fn handle_request_procure_crop_list(world: &mut World, client_id: u32
         _ => return,
     };
     // Gate: not under maintenance, and the last folk NPC is a Manor Manager in
-    // range (its `manor_id` param is the manager's castle).
+    // range whose `manor_id` param names the castle Java's `npc.getCastle()`
+    // (`findNearestCastle`) resolves it to; a mismatched manager is refused.
     let Some(castle_id) = (if world.manor.is_under_maintenance() {
         None
     } else {
-        manor_manager_castle(world, player_oid)
+        manor_manager_castle(world, player_oid).filter(|&manor_id| {
+            world
+                .objects
+                .get_component::<LastFolkNpc>(&player_oid)
+                .and_then(|&LastFolkNpc(npc)| {
+                    world
+                        .objects
+                        .get_component::<crate::model::components::space::Position>(&npc)
+                })
+                .and_then(|pos| world.data.zone_data.nearest_castle_at(pos.x, pos.y, pos.z))
+                == Some(manor_id)
+        })
     }) else {
         send_action_failed(world, client_id);
         return;

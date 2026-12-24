@@ -48,9 +48,26 @@ pub(crate) fn handle_request_magic_skill_use(world: &mut World, client_id: u32, 
         .is_some_and(|t| !t.kind.weapon_overrides_base())
         && !crate::game_loop::admin::transforms::transform_skill_ids(world, object_id)
             .is_some_and(|ids| ids.contains(&pkt.magic_id));
-    if transform_refuses {
-        helpers::send_action_failed(world, client_id);
-        return;
+    // The packet's earlier refusals — unknown skill, `isBlockActionUseSkill`,
+    // airship — are answered inside `use_magic` (the queued replay shares
+    // them); they only decide here whether the transform gate and
+    // `onActionRequest` are reached, as in Java's order.
+    let packet_refuses = known_skill_level(world, object_id, pkt.magic_id)
+        .or(
+            (pkt.magic_id == HAIR_ACCESSORY_SET || (1566..=1569).contains(&pkt.magic_id))
+                .then_some(1),
+        )
+        .and_then(|level| world.data.skill_data.get(pkt.magic_id, level))
+        .is_none_or(|s| s.block_action_use_skill)
+        || crate::game_loop::space::airships::in_air_ship(world, object_id);
+    if !packet_refuses {
+        if transform_refuses {
+            helpers::send_action_failed(world, client_id);
+            return;
+        }
+        // `player.onActionRequest()`, after the packet's refusals and before
+        // `useMagic`: a cast refused there still ends spawn protection.
+        crate::game_loop::combat::spawn_protection::on_action_request(world, client_id, object_id);
     }
     use_magic(
         world,
@@ -84,6 +101,15 @@ pub(crate) fn op_exist_npc_around(
         listed
             && crate::geo::distance::within_3d_xyz(world, oid, origin.x, origin.y, origin.z, range)
     })
+}
+
+/// Java `Player.getCurrentSkillWorldPosition()`: the last aimed ground point,
+/// `None` for anyone who never aimed one (and for every non-player).
+pub(crate) fn skill_world_position(world: &World, object_id: i32) -> Option<(i32, i32, i32)> {
+    let ground = world
+        .objects
+        .get_component::<crate::model::components::space::GroundSkillTarget>(&object_id)?;
+    Some((ground.x, ground.y, ground.z))
 }
 
 /// Port of `RequestExMagicSkillUseGround` (ex 0x41): store the aimed world

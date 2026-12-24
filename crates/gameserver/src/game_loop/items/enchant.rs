@@ -848,7 +848,14 @@ fn announce_success(
     crate::game_loop::net::broadcast::broadcast_including_self(
         world,
         player,
-        &sp::magic_skill_use_raw(at, at, FIREWORK.0, FIREWORK.1, hit_time),
+        &sp::magic_skill_use_raw(
+            at,
+            at,
+            FIREWORK.0,
+            FIREWORK.1,
+            hit_time,
+            crate::game_loop::skills::cast::skill_world_position(world, player),
+        ),
     );
 }
 

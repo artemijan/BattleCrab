@@ -331,7 +331,8 @@ pub fn party_spelled(
     w.write_i32(object_id);
     w.write_i32(buffs.len() as i32);
     for buff in buffs {
-        crate::network::enter_world::write_spelled_buff(&mut w, buff, now_tick);
+        // Sub level 0 and the plain `getTime()`, aura or not.
+        crate::network::enter_world::write_spelled_buff(&mut w, buff, now_tick, 0, false);
     }
     w.into_bytes()
 }

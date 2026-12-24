@@ -415,10 +415,11 @@ fn unsummoning_a_pet_refuses_in_combat_and_otherwise_stores_it() {
     park_collar(&mut world, collar);
     let pet = summon_pet(&mut world, OWNER).expect("summoned");
 
-    // In combat stance → refused, pet still out.
+    // In combat stance → refused, pet still out. `Summon.isInCombat()` is
+    // its owner's.
     world
         .objects
-        .get_component_mut::<model::components::combat::AttackState>(&pet)
+        .get_component_mut::<model::components::combat::AttackState>(&OWNER)
         .unwrap()
         .stance_until_tick = world.tick + 100;
     handle_pet_action(&mut world, CID, OWNER, "UnsummonPet", 0, false, false);
@@ -427,7 +428,7 @@ fn unsummoning_a_pet_refuses_in_combat_and_otherwise_stores_it() {
     // Out of combat → gone, and the fed value reached the owner's saved row.
     world
         .objects
-        .get_component_mut::<model::components::combat::AttackState>(&pet)
+        .get_component_mut::<model::components::combat::AttackState>(&OWNER)
         .unwrap()
         .stance_until_tick = 0;
     // Above the wolf's 55 % hunger limit — below it the *hungry* refusal fires

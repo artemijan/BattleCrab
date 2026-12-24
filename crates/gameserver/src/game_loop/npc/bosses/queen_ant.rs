@@ -180,6 +180,7 @@ pub(crate) fn on_aggro_range_enter(world: &mut World, npc_oid: i32, npc_id: i32,
                 skill_id,
                 1,
                 RAID_CURSE_CAST_MS,
+                None,
             );
             crate::game_loop::net::broadcast::broadcast_from(world, npc_oid, &pkt);
         }

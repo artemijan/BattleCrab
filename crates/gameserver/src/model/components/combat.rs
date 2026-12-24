@@ -9,8 +9,7 @@ use bevy_ecs::component::Component;
 pub struct BlockColor(pub i32);
 
 /// Swing/stance timing (Java `_attackEndTime` + `AttackStanceTaskManager`
-/// membership). `stance_until_tick` is player-only in practice (the client
-/// sword-drawn state); it stays 0 on NPCs.
+/// membership). A summon's stance is its owner's, so it stays 0 on summons.
 #[derive(Component, Debug, Clone, Copy, Default)]
 pub struct AttackState {
     /// Busy-swinging until this tick; the next swing may start once past.
@@ -31,6 +30,12 @@ pub struct AttackState {
     /// disagree only if the counter could be bumped *back*, and it only ever
     /// increments.
     pub swing_seq: u64,
+    /// `AbstractAI._clientAutoAttacking` for an NPC — Java's `isInCombat()`.
+    /// Set with the `AutoAttackStart` broadcast, cleared with the
+    /// `AutoAttackStop` of `clientStopAutoAttack` or of the stance's expiry
+    /// (which leaves the stance task itself running). Players go by
+    /// `stance_until_tick` alone.
+    pub auto_attacking: bool,
 }
 
 /// PvP flag state (Java `Player._pvpFlag` + `_pvpFlagLasts`), runtime-only —

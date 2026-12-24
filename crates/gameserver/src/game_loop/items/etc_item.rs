@@ -508,7 +508,14 @@ fn feed_mount(world: &mut World, _client_id: u32, object_id: i32, item_object_id
             broadcast::broadcast_including_self(
                 world,
                 object_id,
-                &server_packets::magic_skill_use_raw(at, at, skill_id, skill_level, 0),
+                &server_packets::magic_skill_use_raw(
+                    at,
+                    at,
+                    skill_id,
+                    skill_level,
+                    0,
+                    crate::game_loop::skills::cast::skill_world_position(world, object_id),
+                ),
             );
         }
         skills::effects::apply_skill_effects(world, object_id, object_id, &skill);

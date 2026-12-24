@@ -633,9 +633,24 @@ pub(crate) fn distance_2d(a: &Combatant, b: &Combatant) -> f64 {
 // Combat stance (`AttackStanceTaskManager`)
 // ---------------------------------------------------------------------------
 
-/// Put a player into (or refresh) combat stance — `addAttackStanceTask`.
-/// Broadcasts `AutoAttackStart` only on the not-in-stance → in-stance edge.
+/// `AbstractAI.clientStartAutoAttack`: put a creature into (or refresh)
+/// combat stance — `addAttackStanceTask`. A player broadcasts
+/// `AutoAttackStart` only on the not-in-stance → in-stance edge; a summon's
+/// stance is its owner's; an NPC goes through [`npc_client_start_auto_attack`].
 pub(crate) fn refresh_attack_stance(world: &mut World, player_object_id: i32) {
+    if !world
+        .objects
+        .has_component::<crate::model::Player>(&player_object_id)
+    {
+        if let Some(owner) = crate::game_loop::servitor::owner_of(world, player_object_id) {
+            if owner != player_object_id {
+                refresh_attack_stance(world, owner);
+            }
+        } else {
+            npc_client_start_auto_attack(world, player_object_id);
+        }
+        return;
+    }
     let now = world.tick;
     let Some(st) = world
         .objects
@@ -659,8 +674,49 @@ pub(crate) fn refresh_attack_stance(world: &mut World, player_object_id: i32) {
     }
 }
 
+/// `clientStartAutoAttack` for an NPC (not a summon): Java skips one that is
+/// not an `Attackable` or whose core AI is disabled; otherwise the first call
+/// broadcasts `AutoAttackStart` and sets `_clientAutoAttacking`, and every
+/// call re-arms the 15 s stance task.
+pub(crate) fn npc_client_start_auto_attack(world: &mut World, npc_oid: i32) {
+    let attackable = crate::game_loop::npc::npc_template(world, npc_oid)
+        .is_some_and(|t| t.is_attackable_class());
+    if !attackable
+        || world
+            .objects
+            .has_component::<crate::model::components::combat::CoreAiDisabled>(&npc_oid)
+    {
+        return;
+    }
+    let now = world.tick;
+    let Some(st) = world.objects.get_component_mut::<AttackState>(&npc_oid) else {
+        return;
+    };
+    let start = !st.auto_attacking;
+    st.auto_attacking = true;
+    st.stance_until_tick = now + COMBAT_STANCE_TICKS;
+    if start {
+        broadcast::broadcast_from(world, npc_oid, &server_packets::auto_attack_start(npc_oid));
+    }
+}
+
+/// `AbstractAI.clientStopAutoAttack` for an NPC, from the IDLE / ACTIVE /
+/// MOVE_TO / FOLLOW intentions: `AutoAttackStop` and the flag down when it
+/// was up. The stance task keeps running and sends its own stop at expiry.
+pub(crate) fn npc_client_stop_auto_attack(world: &mut World, npc_oid: i32) {
+    let Some(st) = world.objects.get_component_mut::<AttackState>(&npc_oid) else {
+        return;
+    };
+    if !st.auto_attacking {
+        return;
+    }
+    st.auto_attacking = false;
+    broadcast::broadcast_from(world, npc_oid, &server_packets::auto_attack_stop(npc_oid));
+}
+
 /// The 1 s stance sweep: players whose 15 s ran out leave combat stance
-/// (`AutoAttackStop` broadcast).
+/// (`AutoAttackStop` broadcast); so do NPCs, flag down, whether or not an
+/// intention change already stopped them (Java broadcasts either way).
 pub(crate) fn stance_tick(world: &mut World) {
     let now = world.tick;
     let mut expired: Vec<i32> = Vec::new();
@@ -671,6 +727,20 @@ pub(crate) fn stance_tick(world: &mut World) {
                 expired.push(p.object_id);
             }
         });
+    // NPCs stand down in the same pass that finds them.
+    let mut expired_npcs: Vec<i32> = Vec::new();
+    world
+        .objects
+        .for_each_mut::<(&crate::model::npc::Npc, &mut AttackState)>(|(n, mut st)| {
+            if st.stance_until_tick != 0 && st.stance_until_tick <= now {
+                st.stance_until_tick = 0;
+                st.auto_attacking = false;
+                expired_npcs.push(n.object_id);
+            }
+        });
+    for npc_oid in expired_npcs {
+        broadcast::broadcast_from(world, npc_oid, &server_packets::auto_attack_stop(npc_oid));
+    }
     for object_id in expired {
         if let Some(st) = world.objects.get_component_mut::<AttackState>(&object_id) {
             st.stance_until_tick = 0;
@@ -712,11 +782,30 @@ pub(crate) fn wields_two_handed(world: &World, attacker_oid: i32) -> bool {
 /// Port of `AttackStanceTaskManager.hasAttackStanceTask` — the actor is in
 /// combat stance (sword drawn), i.e. within 15 s of its last swing/hit. This is
 /// the state `Player.canLogout` uses to refuse a restart/logout while fighting.
+///
+/// For an NPC this is Java's `isInCombat()`, the `_clientAutoAttacking`
+/// flag: its `clientStopAutoAttack` drops it while the stance task runs on.
+/// A summon answers with its owner (`Summon.isInCombat`).
 pub(crate) fn has_attack_stance(world: &World, object_id: i32) -> bool {
+    // `Summon.isInCombat()`: `_owner.isInCombat()`.
+    if let Some(owner) = crate::game_loop::servitor::owner_of(world, object_id)
+        && owner != object_id
+    {
+        return has_attack_stance(world, owner);
+    }
+    let is_player = world
+        .objects
+        .has_component::<crate::model::Player>(&object_id);
     world
         .objects
         .get_component::<AttackState>(&object_id)
-        .is_some_and(|st| st.stance_until_tick > world.tick)
+        .is_some_and(|st| {
+            if is_player {
+                st.stance_until_tick > world.tick
+            } else {
+                st.auto_attacking
+            }
+        })
 }
 
 // ---------------------------------------------------------------------------

@@ -398,6 +398,7 @@ fn an_attack_timeout_teleport_home_forgets_the_attacker() {
         &MOB,
         crate::model::components::combat::AttackState {
             stance_until_tick: tick + 100,
+            auto_attacking: true,
             ..Default::default()
         },
     );

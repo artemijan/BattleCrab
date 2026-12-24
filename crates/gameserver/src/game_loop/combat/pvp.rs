@@ -773,37 +773,9 @@ pub(crate) fn update_pvp_flag(world: &mut World, object_id: i32, value: u8) {
             server_packets::relation_changed_multi(&own_summons),
         );
     }
-    send_relation_to_viewers(world, object_id);
-}
-
-/// The visible-player loop `updatePvPFlag` and `broadcastReputation` share:
-/// a `RelationChanged` for `object_id` (and its summons) to every player who
-/// can see it.
-///
-/// Java recomputes `getRelation(player)` and `isAutoAttackable(player)`
-/// **inside** its visible-player loop, so this cannot be one packet shared by
-/// everyone: the party and clan-mate bits differ per onlooker. It used to be,
-/// which told every bystander that the flagged player was in a party. The
-/// per-viewer `RelationCache` de-dup is skipped (flag and reputation changes
-/// are rare).
-fn send_relation_to_viewers(world: &World, object_id: i32) {
-    let Some(region) = region_cell_of(world, object_id) else {
-        return;
-    };
-    let viewers: Vec<i32> = world
-        .players_visible_from(region)
-        .filter(|&v| v != object_id)
-        .collect();
-    for viewer in viewers {
-        let Some(client_id) = client_for_player(world, viewer) else {
-            continue;
-        };
-        send_to_client(
-            world,
-            client_id,
-            sendinfo_relation_changed(world, object_id, viewer),
-        );
-    }
+    // The visible-player loop: `isVisibleFor`, then the `RelationCache`
+    // check, which also records what each onlooker now knows.
+    crate::game_loop::character::player_info::refresh_relations_to_onlookers(world, object_id);
 }
 
 /// Java `PvpFlagTaskManager.run` (1 s cadence): expire flags whose time ran

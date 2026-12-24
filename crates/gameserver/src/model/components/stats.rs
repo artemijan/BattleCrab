@@ -31,6 +31,73 @@ impl Vitals {
     }
 }
 
+/// `Creature._statusUpdates` for the MP pair of an NPC's
+/// `broadcastStatusUpdate` (`computeStatusUpdate`): the last `MAX_MP` /
+/// `CUR_MP` it broadcast, so an unchanged value is left out. Absent until the
+/// first broadcast, which therefore carries both.
+#[derive(Component, Debug, Clone, Copy, Default)]
+pub struct MpStatusSent {
+    pub max_mp: i32,
+    pub cur_mp: i32,
+}
+
+/// One bar of Java's `needHpUpdate`/`needCpUpdate`/`needMpUpdate` hysteresis
+/// (`_hpUpdateIncCheck`, `_hpUpdateDecCheck`, `_hpUpdateInterval`): a party
+/// window hears of the bar only once it leaves its last pixel bracket.
+#[derive(Debug, Clone, Copy)]
+pub struct BarCheck {
+    pub inc: f64,
+    pub dec: f64,
+    pub interval: f64,
+}
+
+impl BarCheck {
+    /// `init*StatusUpdateValues`: one pixel of a 352-pixel bar at `max`.
+    pub fn new(max: f64) -> Self {
+        let interval = max / BAR_PX;
+        Self {
+            inc: max,
+            dec: max - interval,
+            interval,
+        }
+    }
+
+    /// `need*Update()`: true (moving the bracket) when `cur` left it, and
+    /// always at 1 or below or for a bar under 352 points.
+    pub fn need(&mut self, cur: f64, max: f64) -> bool {
+        if cur <= 1.0 || max < BAR_PX {
+            return true;
+        }
+        if cur > self.dec && cur < self.inc {
+            return false;
+        }
+        if cur == max {
+            self.inc = cur + 1.0;
+            self.dec = cur - self.interval;
+        } else {
+            // `doubleMulti < intMulti` never holds for the positive values
+            // here, so the bracket starts at the truncated multiple.
+            let multi = (cur / self.interval).trunc();
+            self.dec = self.interval * multi;
+            self.inc = self.dec + self.interval;
+        }
+        true
+    }
+}
+
+/// `Creature.MAX_HP_BAR_PX`.
+const BAR_PX: f64 = 352.0;
+
+/// A player's three [`BarCheck`]s. Java seeds them in the `Player`
+/// constructor, while the character is still level 1 of its class template
+/// with no gear; added on the first status broadcast.
+#[derive(Component, Debug, Clone, Copy)]
+pub struct BarUpdateChecks {
+    pub cp: BarCheck,
+    pub hp: BarCheck,
+    pub mp: BarCheck,
+}
+
 /// CP (`PcStatus`) — the player-only vitals extension, so NPC damage code
 /// never sees a CP field it must ignore.
 #[derive(Component, Debug, Clone, Copy)]

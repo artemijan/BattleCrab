@@ -88,6 +88,7 @@ fn others_see_a_summoned_pet_as_ex_pet_info() {
             auto_attackable: false,
             relation: 0,
             in_combat: false,
+            in_water: false,
             pvp_flag: 0,
             reputation: 0,
             team: 0,

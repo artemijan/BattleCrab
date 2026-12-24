@@ -42,6 +42,8 @@ pub(crate) fn set_active_intention(world: &mut World, npc_oid: i32) {
     if let Some(ai) = world.objects.get_component_mut::<NpcAi>(&npc_oid) {
         ai.intention = NpcIntention::Active;
     }
+    // `onIntentionActive` → `clientStopAutoAttack`.
+    crate::game_loop::combat::npc_client_stop_auto_attack(world, npc_oid);
 }
 
 /// The NPC half of `setIntention(AI_INTENTION_MOVE_TO, destination)`: park the
@@ -61,6 +63,8 @@ pub(crate) fn set_move_to_intention(world: &mut World, npc_oid: i32, x: i32, y: 
     if let Some(ai) = world.objects.get_component_mut::<NpcAi>(&npc_oid) {
         ai.intention = NpcIntention::MoveTo;
     }
+    // `onIntentionMoveTo` → `clientStopAutoAttack`.
+    crate::game_loop::combat::npc_client_stop_auto_attack(world, npc_oid);
     move_npc_to(world, npc_oid, x, y, z);
 }
 

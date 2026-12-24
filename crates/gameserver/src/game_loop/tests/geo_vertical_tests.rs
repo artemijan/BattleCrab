@@ -280,11 +280,14 @@ fn a_timed_out_fighting_monster_teleports_home() {
         .get_component_mut::<NpcAi>(&NPC_OID)
         .unwrap()
         .attack_timeout_tick = tick; // expired
-    world
-        .objects
-        .get_component_mut::<AttackState>(&NPC_OID)
-        .unwrap()
-        .stance_until_tick = tick + 150; // swung moments ago → `isInCombat()`
+    {
+        let st = world
+            .objects
+            .get_component_mut::<AttackState>(&NPC_OID)
+            .unwrap();
+        st.stance_until_tick = tick + 150; // swung moments ago → `isInCombat()`
+        st.auto_attacking = true;
+    }
     drain(&mut rx);
 
     advance_world(&mut world, 10);

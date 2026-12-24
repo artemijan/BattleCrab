@@ -803,6 +803,7 @@ fn a_mob_mid_swing_still_casts() {
             attack_end_tick: world.tick + 100,
             stance_until_tick: world.tick + 200,
             swing_seq: 0,
+            auto_attacking: true,
         },
     );
 
@@ -832,6 +833,7 @@ fn a_mob_mid_swing_does_not_start_a_second_swing() {
             attack_end_tick: end,
             stance_until_tick: world.tick + 200,
             swing_seq: 0,
+            auto_attacking: true,
         },
     );
 

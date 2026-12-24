@@ -1147,13 +1147,15 @@ pub(crate) fn handle_enter_world(world: &mut World, client_id: u32) {
     // Java `EnterWorld` → `player.revalidateZone(true)` — initial zone set +
     // compass code at the spawn point.
     crate::game_loop::space::zones::revalidate_zone(world, object_id, true);
-    // "Your friend just logged in" + FriendStatus(ONLINE) to online friends.
-    crate::game_loop::social::friends::on_enter_world(world, object_id);
     // Pledge window to the member + online ping to the rest of the clan.
     crate::game_loop::clans::on_enter_world(world, client_id, object_id);
     // `EnterWorld.notifySponsorOrApprentice` — tell the other half of an
     // academy mentorship that their partner is on.
     crate::game_loop::clans::academy::notify_partner_on_login(world, object_id);
+    // "Your friend just logged in" to online friends — after the clan and
+    // sponsor notices, as in Java; `FriendStatus(ONLINE)` follows in the
+    // `onPlayerEnter` block below.
+    crate::game_loop::social::friends::on_enter_world(world, object_id);
     // Re-apply Olympiad hero status to a crowned character.
     crate::game_loop::olympiad::on_enter_world(world, object_id);
     // `EnterWorld`: `player.updatePvpTitleAndColor(false)` — a returning player
@@ -1166,6 +1168,8 @@ pub(crate) fn handle_enter_world(world: &mut World, client_id: u32) {
     crate::game_loop::mail::on_enter_world(world, object_id);
     // `Player.onPlayerEnter` → `startWarnUserTakeBreak`.
     crate::game_loop::character::take_break::start(world, object_id);
+    // `onPlayerEnter` → `notifyFriends(FriendStatus.MODE_ONLINE)`.
+    crate::game_loop::social::friends::notify_online(world, object_id);
     // `Player.onPlayerEnter`: the zones' `onPlayerLoginInside` (a long absence
     // from a boss lair ends in town), then the `ON_PLAYER_LOGIN` listeners —
     // the tutorial window's entry point (it queues its own 26 s timer).

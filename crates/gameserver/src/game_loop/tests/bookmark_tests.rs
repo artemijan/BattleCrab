@@ -211,6 +211,7 @@ fn combat_and_death_refuse() {
             attack_end_tick: 0,
             stance_until_tick: world.tick + 150,
             swing_seq: 0,
+            auto_attacking: true,
         },
     );
     drain(&mut rx);

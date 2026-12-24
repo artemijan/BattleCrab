@@ -132,6 +132,12 @@ pub(crate) fn use_equippable_item_now(
         );
     }
     finish_equip_change(world, client_id, object_id, &changed);
+    // `ThreadPool.schedule(() -> sendPacket(new ExUserInfoEquipSlot(this)),
+    // 100)`, after `broadcastUserInfo`, whatever the click changed.
+    world.scheduler.schedule(
+        world.tick + crate::scheduler::ms_to_ticks(100),
+        crate::scheduler::ScheduledTask::EquipSlotResend { object_id },
+    );
     // `if (getInventoryLimit() != oldInvLimit) sendStorageMaxCount()`: an
     // item whose passive raises the bag size.
     if crate::game_loop::stats::weight::inventory_limit(world, object_id) != old_inventory_limit
@@ -234,8 +240,8 @@ pub(crate) fn open_slots(world: &World, object_id: i32) -> crate::model::invento
 ///     snapshot, so a single send after all slot mutations already carries the
 ///     final state; Java's per-slot sends only differ in transient intermediate
 ///     snapshots the client immediately overwrites.
-///   * We omit Java's *extra* `ThreadPool.schedule(new ExUserInfoEquipSlot, 100)`
-///     in `useEquippableItem` — a redundant second copy of that same snapshot.
+///   * Java's *extra* `ThreadPool.schedule(new ExUserInfoEquipSlot, 100)` is
+///     `useEquippableItem`'s own, armed there (`EquipSlotResend`), not here.
 pub(crate) fn finish_equip_change(
     world: &mut World,
     client_id: u32,
@@ -809,6 +815,31 @@ pub(crate) fn refresh_equip_state(world: &mut World, client_id: u32, object_id: 
         ),
     );
     crate::game_loop::character::player_info::send_user_info(world, object_id);
+}
+
+/// The delayed `ExUserInfoEquipSlot` of `useEquippableItem` (all 33 slots),
+/// to a player still in the game.
+pub(crate) fn send_equip_slot_snapshot(world: &World, object_id: i32) {
+    let (Some(client_id), Some(inventory)) = (
+        crate::game_loop::helpers::client_for_player(world, object_id),
+        world.objects.get_component::<Inventory>(&object_id),
+    ) else {
+        return;
+    };
+    send_to_client(
+        world,
+        client_id,
+        crate::network::enter_world::ex_user_info_equip_slot(
+            object_id,
+            inventory,
+            &world.data.appearance,
+            world
+                .objects
+                .get_component::<crate::model::Player>(&object_id)
+                .map_or(0, |p| p.race),
+            None,
+        ),
+    );
 }
 
 /// The weapon `Disarm` took off (Java's static `_disarmedPlayers` map); a

@@ -246,14 +246,17 @@ pub fn ex_pvp_match_user_die(blue: i32, red: i32) -> Vec<u8> {
 /// the GM's *target* creature plays the animation and the *GM* is the packet's
 /// target. `reuse_group = -1`, `reuse_delay = 0`, `actionId = -1` are the
 /// 6-arg constructor's defaults (no reuse-icon greying, no action id).
+/// `ground` is the caster's `getCurrentSkillWorldPosition()`, which the
+/// constructor reads for every player caster (`None` for anyone else).
 pub fn magic_skill_use_raw(
     caster: (i32, i32, i32, i32), // animation source: (object_id, x, y, z)
     target: (i32, i32, i32, i32), // packet target: (object_id, x, y, z)
     skill_id: i32,
     skill_level: i32,
     hit_time: i32,
+    ground: Option<(i32, i32, i32)>,
 ) -> Vec<u8> {
-    magic_skill_use_with_action(caster, target, skill_id, skill_level, hit_time, -1)
+    magic_skill_use_with_action(caster, target, skill_id, skill_level, hit_time, -1, ground)
 }
 
 /// [`magic_skill_use_raw`] with Java's trailing `actionId`: a summon's cast
@@ -266,6 +269,7 @@ pub fn magic_skill_use_with_action(
     skill_level: i32,
     hit_time: i32,
     action_id: i32,
+    ground: Option<(i32, i32, i32)>,
 ) -> Vec<u8> {
     let mut w = PacketWriter::new();
     w.write_u8(opcodes::MAGIC_SKILL_USE);
@@ -281,7 +285,15 @@ pub fn magic_skill_use_with_action(
     w.write_i32(caster.2);
     w.write_i32(caster.3);
     w.write_i16(0); // isGroundTargetSkill
-    w.write_i16(0); // no ground location
+    match ground {
+        None => w.write_i16(0),
+        Some((x, y, z)) => {
+            w.write_i16(1);
+            w.write_i32(x);
+            w.write_i32(y);
+            w.write_i32(z);
+        }
+    }
     w.write_i32(target.1);
     w.write_i32(target.2);
     w.write_i32(target.3);

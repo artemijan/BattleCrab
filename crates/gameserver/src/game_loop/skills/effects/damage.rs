@@ -859,7 +859,7 @@ pub(crate) fn tick_chain_live(world: &World, target_oid: i32, skill_id: i32, cha
     tick_chain(world, target_oid, skill_id) == chain
 }
 
-pub(crate) fn broadcast_vitals(world: &World, target_oid: i32) {
+pub(crate) fn broadcast_vitals(world: &mut World, target_oid: i32) {
     if let Some(v) = world
         .objects
         .get_component::<components::stats::Vitals>(&target_oid)

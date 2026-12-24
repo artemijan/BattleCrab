@@ -363,6 +363,7 @@ mod round22_quests_b6_penny_dailies_tests;
 mod round22_quests_b7_hunters_guild_tests;
 mod round22_quests_b8_seeds_tauti_tests;
 mod round22_quests_b9_exalted_atelia_tests;
+mod round23_backlog_net_a_tests;
 mod round7_area_scripts_tests;
 mod rune_tests;
 mod sailren_tests;
@@ -1813,6 +1814,8 @@ fn test_buff() -> model::skill::active_buff::ActiveBuff {
         blocked_abnormals: Vec::new(),
         effector_oid: 0,
         in_use: true,
+        sub_level: 0,
+        aura: false,
         effects: Vec::new(),
     }
 }

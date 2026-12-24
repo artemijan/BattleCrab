@@ -305,7 +305,14 @@ impl<'w> QuestCtx<'w> {
         let (Some(caster), Some(target)) = (at(caster_oid), at(target_oid)) else {
             return;
         };
-        let pkt = server_packets::magic_skill_use_raw(caster, target, skill_id, level, hit_time);
+        let pkt = server_packets::magic_skill_use_raw(
+            caster,
+            target,
+            skill_id,
+            level,
+            hit_time,
+            crate::game_loop::skills::cast::skill_world_position(self.world, caster_oid),
+        );
         broadcast::broadcast_from(self.world, caster_oid, &pkt);
     }
 
@@ -326,6 +333,7 @@ impl<'w> QuestCtx<'w> {
                     skill_id,
                     level,
                     6000,
+                    crate::game_loop::skills::cast::skill_world_position(self.world, oid),
                 );
                 broadcast::broadcast_from(self.world, oid, &pkt);
             }

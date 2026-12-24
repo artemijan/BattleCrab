@@ -1114,6 +1114,7 @@ pub(super) fn admin_skill_test(world: &mut World, client_id: u32, object_id: i32
         skill_id,
         1,
         skill.hit_time,
+        crate::game_loop::skills::cast::skill_world_position(world, caster_oid),
     );
     broadcast::broadcast_including_self(world, caster_oid, &pkt);
 }

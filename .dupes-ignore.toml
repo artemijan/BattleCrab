@@ -3093,3 +3093,11 @@ reason = "script helpers with the same shape over different ids or pages"
 [[ignore]]
 fingerprint = "01a0f6b909eda953"
 reason = "748 and 763 on_event: two quests' own step tables (different NPCs, pages, rewards), alike in shape only"
+
+[[ignore]]
+fingerprint = "7842582e42a2b575"
+reason = "packets with the same field layout; each has its own opcode"
+
+[[ignore]]
+fingerprint = "2a0e7ae9a59ffcaf"
+reason = "two friend notices sent at different points of EnterWorld, each its own packet"

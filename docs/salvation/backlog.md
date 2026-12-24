@@ -155,40 +155,18 @@ need an audit first. V items come first in each group.
 
 ## Network/packets
 
-- [ ] **M** Not compared: canManufacture/canPerformTransaction flood protectors on the recipe packets — 2026-12-22-round2 §Crafting/augment, Not reached
-- [ ] **M** Not compared: order of friend online/offline notices at EnterWorld and logout — 2026-12-22-round2 §Chat, Not covered
-- [ ] **M** Manor RequestProcureCropList: Java takes the castle from npc.getCastle() and refuses a mismatched manor_id; the port trusts the packet — round4-manor §Not reached
-- [ ] **M** No NPC attack stance broadcast (AutoAttackStart/Stop from clientStartAutoAttack/clientStopAutoAttack for NPCs) — round7-monster-ai §Not reached
-- [ ] **M** Teleport packet details: DeleteObject/TeleportToLocation order, StopMove broadcast before the teleport, zone revalidation before Appearing, heading for heading 0 — round8-creature §2.8
-- [ ] **M** Not compared: broadcastMoveToLocation (MoveToPawn vs MoveToLocation, the once-a-second resend) — round8-creature §Not reached
-- [ ] **M** Npc.showChatWindow: send ActionFailed on the `Chat N` bypass and on script-opened windows (today only the Action click path sends it) — round9-hp-npc §6.1
-- [ ] **M** NPC broadcastStatusUpdate when only MP regenerates (no StatusUpdate is sent for MP-only regen) — round9-hp-npc §4 Not reached
+- [ ] **M** NPC attack stance: `onActionBlocked`'s AutoAttackStop for a stunned NPC and the FOLLOW intention's `clientStopAutoAttack` are not wired (start/stop on hit, ACTIVE/MOVE_TO and expiry are) — round7-monster-ai §Not reached, round23-backlog-net-a §4
+- [ ] **M** broadcastMoveToLocation: Java resends MoveToPawn/MoveToLocation once a second while an attackable chases an ATTACK/FOLLOW target, broadcasts again on arrival, and gates targetless NPC moves on an active region; the port sends at move start and route advance only — round8-creature §Not reached, round23-backlog-net-a §6
 - [ ] **M** UserInfo always sends the full mask; Java sends only the requested blocks on partial updates — round9-info-packets §UserInfo 6
-- [ ] **M** AbnormalStatusUpdate/PartySpelled write sub-level 0 (ActiveBuff keeps none), so enchanted buffs show their base icon (`write_spelled_buff`) — round9-info-packets §AbnormalStatusUpdate 2
-- [ ] **M** AbnormalStatusUpdate: aura skills (A5/A6) should send time -1 (isAura()); the buff writer does not tell auras apart — round9-info-packets §Not reached
-- [ ] **M** NpcInfo: NPC water state (SWIM_OR_FLY=1) and NPC invisibility (STEALTH entry) not modelled — round9-info-packets §Not reached, round8-templates §Not reached
-- [ ] **M** SummonInfo: the summon water/fly and transformation blocks not modelled — round9-info-packets §Not reached
-- [ ] **M** CharSelectionInfo: item display ids in the lobby not modelled — round9-session §Not reached
-- [ ] **M** Not compared: GameClient outbound queue, encryption hand-off, per-client IP/HWID bookkeeping fields — round9-session §Not reached
-- [ ] **M** Not compared: GamePacketHandler ConnectionState sets of the other ~400 opcodes (each port handler checks its own) — round9-session §Not reached
+- [ ] **M** SummonInfo: the summon transformation block not modelled (summons take no transformation in the port) — round9-info-packets §Not reached, round23-backlog-net-a §13
+- [ ] **M** GameClient.sendPacket drops SkillList, AcquireSkillList, ExUserInfoAbnormalVisualEffect, AbnormalStatusUpdate and ExAbnormalStatusUpdateFromTarget while `isChangingClass()`; the port has no class-change lock window — round9-session §Not reached, round23-backlog-net-a §15
 - [ ] **M** CharacterCreate race/class/appearance checks run in a different order from Java (only matters for a forged packet) — round9-session §2.3
-- [ ] **M** RequestTargetActionMenu scan walks creatures only; Java walks every visible WorldObject, so a siege door with the right id is missed — round10-combat-packets §1.11
 - [ ] **M** AttackRequest on an unselected target selects and attacks in one step; Java's target.onAction only selects. Needs a decision — round10-combat-packets §2.8
 - [ ] **M** MoveToLocation: the port corrects the target Z by collision height, which Java 368d1d560b0 does not (added later, 7680f6aba); geodata adaptation to decide on — round10-combat-packets §3.7
 - [ ] **M** ValidatePosition clears the blink flag at once (Java after 100 ms) and also re-runs zone revalidation — round10-combat-packets §3.8
-- [ ] **M** `magic_skill_use_raw` (~20 script/NPC sites) writes no ground point in MagicSkillUse — round10-combat-packets §4.4
-- [ ] **M** MagicSkillUse actionId pair is always 0; Java fills it for summon skills started by RequestActionUse (client cooldown display) — round10-combat-packets §4.5
-- [ ] **M** onActionRequest for RequestMagicSkillUse is hoisted to dispatch; Java calls it inside useMagic after its checks, so in the port a refused cast still ends spawn protection — round10-combat-packets §4.6
-- [ ] **M** Not audited: Player.sendDamageMessage's EVADED ExMagicAttackInfo — round10-combat-packets §Not reached
-- [ ] **M** ItemClick refusal also sets the target and IDLE in Java; the port's target model is creature-only, so only the message goes out — round10-item-click-handlers §Not reached
-- [ ] **M** useEquippableItem: Java's second, delayed ExUserInfoEquipSlot omitted (noted in `finish_equip_change`) — round10-player-a §1.5
-- [ ] **M** Relation loop lacks the isVisibleFor(player) filter for a hidden GM: the hidden GM's summons' relation entries still reach onlookers — round10-player-a §2.5
-- [ ] **M** Not traced: Broadcast.toKnownPlayers' RelationChanged side effect for CharInfo, toPlayersTargettingMyself, toKnownPlayersInRadius/toSelfAndKnownPlayersInRadius callers — round10-player-ai §Not reached
-- [ ] **M** Party/Olympiad/duel HP updates go out on every change; Java's needCp/Hp/MpUpdate send PartySmallWindowUpdate only on a bar-pixel move with the changed parts, and Olympiad audience/duel get CP/HP only — round10-player-b §3.3
-- [ ] **M** `pvp::update_pvp_flag` sends RelationChanged without updating `known_relations`, so a later CharInfo may resend the relation once — round10-player-b §Not reached
+- [ ] **M** ItemClick refusal: Java's `setTarget(item)` is not modelled (the IDLE intention is); the port's target model is creature-only — round10-item-click-handlers §Not reached, round23-backlog-net-a §26
 - [ ] **M** Item row T1 of an unworn item is 0, not Item._locData (slot saved by RequestSaveInventoryOrder); check whether the client grid reads it — round11-inventory-packets §3.2
 - [ ] **M** sendItemList/sendInventoryUpdate/updateAdenaAndWeight/sendStorageMaxCount have no 100/250/800 ms debounce like Java (one update per change, decision F131) — round11-inventory-packets §3.6, round11-player-c/-d §Not reached
-- [ ] **M** Not audited: the trade-row writeItem(ItemInfo, count) variant (writes 1 for customType2) and the TradeItem/WarehouseItem/Product ItemInfo constructors — round11-inventory-packets §Not reached
 - [ ] **M** Silent target refusals: `Others` with nothing selected, `Summon` with no servitor, `Ground` out of range under Shift give a bare ActionFailed in Java; the port sends a message (needs a silent Err arm in `resolve_cast_target`) — round11-targets-scopes §1.8
 - [ ] **M** Per-player html action registry (`addHtmlAction`/`validateHtmlAction`/`clearHtmlActions`) not ported: a client can send any bypass, not only one from its last page — round12-bypass-board-commands §Left, round11-player-c §Not reached
 - [ ] **M** ScriptLink: Java answers a bare non-event `Script` bypass with ActionFailed; the port sends nothing — round12-bypass-board-commands §Left

@@ -7,7 +7,6 @@ use crate::game_loop::space::position::maybe_position;
 
 use crate::model::Player;
 use crate::model::components::combat::Intent;
-use crate::model::components::space::Movement;
 use crate::model::components::space::Position;
 use crate::model::components::stats::Vitals;
 use crate::network::client_packets as cp;
@@ -660,7 +659,6 @@ pub(crate) fn teleport_player(world: &mut World, player_oid: i32, x: i32, y: i32
     } else {
         world.geo.get_height(x, y, z)
     } + 5;
-    world.objects.remove_component::<Movement>(&player_oid);
     world.objects.remove_component::<Intent>(&player_oid);
     world
         .objects
@@ -674,7 +672,11 @@ pub(crate) fn teleport_player(world: &mut World, player_oid: i32, x: i32, y: i32
     // the cast animation; a skill that teleports on landing (`/unstuck`'s
     // Escape, Recall) would otherwise leave the FX playing at the destination
     // for the client's own skill duration.
+    // Java sends one `ActionFailed` per casting bar (NORMAL, NORMAL_SECOND),
+    // then `if (isMoving()) stopMove(null)` — the onlookers see the walk stop.
     helpers::send_to_player(world, player_oid, server_packets::action_failed());
+    helpers::send_to_player(world, player_oid, server_packets::action_failed_bar(1));
+    position::stop_movement(world, player_oid);
     crate::game_loop::skills::cast::abort_cast_when_untargeted(world, player_oid);
     // F47: a summoner's Clone Attack clones do not follow a teleport.
     crate::game_loop::npc::doppelganger::remove_all_of(world, player_oid);
@@ -686,20 +688,24 @@ pub(crate) fn teleport_player(world: &mut World, player_oid: i32, x: i32, y: i32
     else {
         return;
     };
-    broadcast::broadcast_including_self(
-        world,
-        player_oid,
-        &server_packets::teleport_to_location(player_oid, x, y, z, heading),
-    );
-    // `decayMe`: DeleteObject to everyone who could see the old position
-    // (also drops their dangling targets).
-    crate::game_loop::space::visibility::on_leave_world(world, player_oid);
-    crate::game_loop::quests::dispatch::forget_seen_creature(world, player_oid);
     if let Some(p) = world.objects.get_component_mut::<Player>(&player_oid) {
         p.teleporting = true;
     }
     // Java `Player.setTeleporting(true)` arms the watchdog here.
     arm_teleport_watchdog(world, player_oid);
+    // `decayMe`: DeleteObject to everyone who could see the old position
+    // (also drops their dangling targets) — before the teleport packet, as
+    // in Java.
+    crate::game_loop::space::visibility::on_leave_world(world, player_oid);
+    crate::game_loop::quests::dispatch::forget_seen_creature(world, player_oid);
+    // `new TeleportToLocation(this, x, y, z, heading)` carries the call's
+    // heading, which is 0 for every `teleToLocation(x, y, z)` this stands
+    // for; `setHeading` is skipped for 0, so the creature keeps its own.
+    broadcast::broadcast_including_self(
+        world,
+        player_oid,
+        &server_packets::teleport_to_location(player_oid, x, y, z, 0),
+    );
     position::set_position(world, player_oid, (x, y, z));
     // Through `World`, not the component directly, so `player_regions` moves
     // with the cell (an untracked teleport would leave the player receiving
@@ -722,6 +728,9 @@ pub(crate) fn teleport_player(world: &mut World, player_oid: i32, x: i32, y: i32
     if helpers::client_for_player(world, player_oid).is_none() {
         on_teleported(world, None, player_oid);
     }
+    // `teleToLocation`'s last line, `revalidateZone(true)`: the destination's
+    // zones apply at once, not only when the client's `Appearing` comes back.
+    crate::game_loop::space::zones::revalidate_zone(world, player_oid, true);
 }
 
 /// Port of `clientpackets/Appearing`: the client finished loading after a

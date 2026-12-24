@@ -1182,7 +1182,14 @@ fn firework(world: &World, player: i32) {
         return;
     };
     let src = (player, pos.x, pos.y, pos.z);
-    let pkt = sp::magic_skill_use_raw(src, src, FIREWORK_SKILL, 1, 500);
+    let pkt = sp::magic_skill_use_raw(
+        src,
+        src,
+        FIREWORK_SKILL,
+        1,
+        500,
+        crate::game_loop::skills::cast::skill_world_position(world, player),
+    );
     broadcast::broadcast_including_self(world, player, &pkt);
 }
 
