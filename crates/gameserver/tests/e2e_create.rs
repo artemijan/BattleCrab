@@ -195,7 +195,27 @@ impl LoginClient {
 }
 
 /// Run the login flow; returns the 4 session-key ints (loginOk1/2, playOk1/2).
+///
+/// `PlayFail` (`is_login_possible` false) means the game server has not yet
+/// registered and reported itself up — on a loaded CI runner that can take
+/// longer than the fixed wait after `start_game` (seen as "PlayOk: 6 != 7").
+/// The flow is retried until it is, for up to 10 s.
 async fn do_login(addr: std::net::SocketAddr, user: &str, password: &str) -> (i32, i32, i32, i32) {
+    for _ in 0..100 {
+        if let Some(keys) = try_login(addr, user, password).await {
+            return keys;
+        }
+        tokio::time::sleep(Duration::from_millis(100)).await;
+    }
+    panic!("PlayOk: the game server never became available");
+}
+
+/// One pass of [`do_login`]: `None` on `PlayFail`.
+async fn try_login(
+    addr: std::net::SocketAddr,
+    user: &str,
+    password: &str,
+) -> Option<(i32, i32, i32, i32)> {
     let stream = TcpStream::connect(addr).await.unwrap();
     let (mut read, write) = stream.into_split();
     let mut init = read_frame(&mut read, 8192).await.unwrap().unwrap();
@@ -243,10 +263,13 @@ async fn do_login(addr: std::net::SocketAddr, user: &str, password: &str) -> (i3
     w.write_u8(1);
     c.send(&w.into_bytes()).await;
     let play = c.recv().await;
+    if play[0] == 0x06 {
+        return None;
+    }
     assert_eq!(play[0], 0x07, "PlayOk");
     let play_ok1 = i32::from_le_bytes(play[1..5].try_into().unwrap());
     let play_ok2 = i32::from_le_bytes(play[5..9].try_into().unwrap());
-    (login_ok1, login_ok2, play_ok1, play_ok2)
+    Some((login_ok1, login_ok2, play_ok1, play_ok2))
 }
 
 // ---------- game server ----------

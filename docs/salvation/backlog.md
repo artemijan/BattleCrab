@@ -255,6 +255,8 @@ need an audit first. V items come first in each group.
 - [ ] **M** DayNightSpawns: a respawn pending at a phase's end that falls due in the next matching phase stacks on that phase's fresh spawns (Java's `despawnAll` cancels it); `npc_stay_put`/`npc_set_random_walking` assume random animation on when no `SpawnActivity` yet — round20-monsters-servitors-vehicles §Left
 - [ ] **M** Not compared line by line: the airship helm, `MoveToLocationAirShip`, `AirshipAction`, fuel packets — round20-monsters-servitors-vehicles §Left
 - [ ] **M** Apherus: a summon can walk into the shut prison (zone hook hears players only); Eilhalder's `isInCombat` read as a non-empty hate list; Rooney's teleport forgets only those outside his new 3×3 regions — round20-small-area-scripts §Left
+- [ ] **M** `target::set_target` returns early on an unchanged target (Java's `setTarget` still sends `ValidateLocation`; fixed only for door/static shift-click); a second click on a targeted decoy goes to `interact_with_npc` (Java: plain `setTarget`); a refused mercenary ticket doesn't set the target and idle the AI — round21-shiftclick-user-actions §Left
+- [ ] **M** AutoPlay `.playskills`: transient (clan) skills not listed and the order is by id; a learned skill sharing id/level with a worn item's skill stays listed (Java strikes it) — round21-voiced-commands §Left
 - [ ] **M** Seed of Annihilation: the ways teleport only players (Java: any creature); Q454's soldier is matched by whom he follows, not his target — round19-late-areas §3.4
 - [ ] **M** Handy's Block Checker: with the event disabled the managers answer nothing instead of their default window — round19-late-areas §6.1
 - [ ] **M** Chambers of Delusion: the chests' call reaches the whole instance, not 2000; Ashen Shadow's town-exit teleport is a second late and skips the dead (shared `send_back`) — round19-caverns-chambers §7.3, §8.3
@@ -318,6 +320,9 @@ need an audit first. V items come first in each group.
 - [ ] **M** `//gmspeed` scales the final speed, not the base value; `//delete_item` lookup — round19-admin-stats-items-skills §Left
 - [ ] **M** Runtime admin spawns don't respawn (`respawn`/`permanent` ignored); `//spawn_misc` not ported; `//zone_check` leaves out spawn territories and shows the town point for castle/hall/flag lines — round20-admin-world §Left
 - [ ] **M** `//instancezone_clear` for an offline name prints `null`; `$boid`/`$tboid` are 0 (a player's boat not tracked) — round20-admin-world §Left
+- [ ] **M** Antharas: after an admin abort the stale 5-minute wave beat can double the waves of a fight restarted inside that window (scheduler has no cancel) — round21-admin-bosses-events-quests §Left
+- [ ] **M** `//cw_add` to a rider whose dismount is refused grants nothing (Java drops the weapon at the target's feet); `//cw_reload` does not restore weapon state from the DB; FightCalculator answers `INVALID_TARGET` on a door; `//quest_info` lists listener types in a fixed order with no Timers rows — round21-admin-bosses-events-quests §Left
+- [ ] **M** AdminClanHall `teleport` ignores the XML location heading (hall points carry none) — round21-admin-residences-clans §Left
 
 ## Data/datapack
 

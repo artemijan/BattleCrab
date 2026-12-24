@@ -232,11 +232,11 @@ pub(crate) fn remove_registration(world: &mut World, castle_id: i32, clan_id: i3
         .sieges
         .get_mut(&castle_id)
         .is_some_and(|s| s.remove_clan(clan_id));
-    if removed {
-        let _ = world
-            .db
-            .send(DbCommand::RemoveSiegeClan { castle_id, clan_id });
-        super::load_siege_clan(world, castle_id);
-    }
+    // Java runs the DELETE and `loadSiegeClan` whether or not the clan was
+    // on the roster.
+    let _ = world
+        .db
+        .send(DbCommand::RemoveSiegeClan { castle_id, clan_id });
+    super::load_siege_clan(world, castle_id);
     removed
 }

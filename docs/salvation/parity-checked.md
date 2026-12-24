@@ -440,3 +440,20 @@ Audits: `parity-audit-2026-12-24-round20-dragon-valley-small-areas`,
 | Admin: world (admin A3) | Java's spawn, delete, recall, teleport, door, geo, zone, instance and PForge commands and lines; `//circlespawn`, `//delete_group`, `//multisell`; offline `//recall` moves the character in the DB; four Java bugs fixed; port-only `//zones` removed |
 | Merge | one test fixture (the off-spot Mithril crystal answers no first page) |
 | CI on main | two schedule-dependent tests fixed at the cause: the quest robot's world is seeded (Q10844's 50 % box), Krateis' Cube reads `World::now_millis` (a run at 05:26:50 UTC shut the window) |
+
+## Round 21 (2026-12-24)
+
+Audits: `parity-audit-2026-12-24-round21-admin-residences-clans`,
+`-admin-bosses-events-quests`, `-voiced-commands`,
+`-shiftclick-user-actions`. Last handler round: every scripts and handler
+unit is now audited or n/a.
+
+| What | Result |
+|---|---|
+| Admin: residences and clans (admin A4) | castle `setOwner`/`takeCastle` through the shared `Castle.setOwner`/`removeOwner` code, Java's clan hall pages and actions, Salvation's `//pledge`, `//clan_info`, `//clan_changeleader`; six Java bugs fixed (`//removeattacker` removed the GM's clan, …) |
+| Admin: bosses, events, quests (admin A4) | Antharas/Baium grand-boss buttons run the scripts, boss zone player counts, `//cw_add` on a cursed target absorbs the weapon, Java's `//quest_info` page, `//show_quests` on every NPC hook, `//setcharquest` as Java's setQuestVar; the cursed-weapon panel redraw kept (J, fixed: Java's window goes stale) |
+| Voiced commands (admin A4) | ChatAdmin with Java's checks and lines and its right read under the `admin_` key (J, fixed: Java's lookup lets only the top level pass); AutoPlay's pages, filters, paging and login/logout persistence; banking inventory update; premium floats; the voice bypass runs the handler with Java's split |
+| Shift-click, user actions, voice bypass | matched; fixed: door/static shift-click resend `ValidateLocation`, decoys answer no shift window, `//fakechat` answers (was marked n/a; a bare one gives the usage, J, fixed) |
+| Merge | voiced test fixtures (goldbar id pool, a page left undrained), the castle test reads the target's refusal, `removeSiegeClan` persists unconditionally as Java |
+| CI on main | e2e login retries on `PlayFail` until the game server is registered (a loaded runner took longer than the fixed 600 ms) |
+

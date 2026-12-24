@@ -382,7 +382,7 @@ fn admin_castlemanage_siege_registration_and_state() {
         },
     );
     let mut rx = ingame_player_access(&mut world, 1, 8101, 100);
-    let _t = ingame_player_access(&mut world, 2, 8102, 0);
+    let mut t = ingame_player_access(&mut world, 2, 8102, 0);
     world
         .objects
         .get_component_mut::<Player>(&8102)
@@ -419,7 +419,9 @@ fn admin_castlemanage_siege_registration_and_state() {
         "persisted attacker"
     );
 
-    // addAttacker again → already requested.
+    // addAttacker again → already requested, told to the target (Java
+    // `registerAttacker` messages the player it registers).
+    drain(&mut t);
     on_packet(
         &mut world,
         1,
@@ -430,7 +432,7 @@ fn admin_castlemanage_siege_registration_and_state() {
         .concat(),
     );
     assert!(
-        ids_after_opcode(&drain(&mut rx), server_packets::opcodes::SYSTEM_MESSAGE)
+        ids_after_opcode(&drain(&mut t), server_packets::opcodes::SYSTEM_MESSAGE)
             .contains(&server_packets::sm_ids::YOU_HAVE_ALREADY_REQUESTED_A_CASTLE_SIEGE),
         "duplicate registration refused"
     );
