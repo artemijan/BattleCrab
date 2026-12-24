@@ -555,9 +555,10 @@ pub(crate) fn apply_continuous_effects(
     // (`A5`/`A6`/`AU`) the target already holds is not added again — no
     // stacking, no exit and start — its clock just starts over (a timed one;
     // `resetAbnormalTime` leaves a permanent one be).
+    // `getBuffInfoBySkillId`: the first `BuffInfo` of the skill, whoever cast it.
     if skill.is_aura()
-        && let Some(existing_time) = buffs_snapshot(world, target_oid, |b| {
-            (b.skill_id == skill.id).then_some(b.abnormal_time)
+        && let Some((existing_time, existing_effector)) = buffs_snapshot(world, target_oid, |b| {
+            (b.skill_id == skill.id).then_some((b.abnormal_time, b.effector_oid))
         })
         .first()
         .copied()
@@ -566,7 +567,10 @@ pub(crate) fn apply_continuous_effects(
             if let Some(b) = world
                 .objects
                 .get_component_mut::<Buffs>(&target_oid)
-                .and_then(|b| b.0.iter_mut().find(|x| x.skill_id == skill.id))
+                .and_then(|b| {
+                    b.0.iter_mut()
+                        .find(|x| x.skill_id == skill.id && x.effector_oid == existing_effector)
+                })
             {
                 b.abnormal_time = abnormal_time;
                 b.expires_at_tick = expires_at_tick;
@@ -576,6 +580,7 @@ pub(crate) fn apply_continuous_effects(
                 ScheduledTask::BuffExpire {
                     player_object_id: target_oid,
                     skill_id: skill.id,
+                    effector_oid: existing_effector,
                 },
             );
         }
@@ -608,27 +613,11 @@ pub(crate) fn apply_continuous_effects(
     {
         return false;
     }
-    // `BuffInfo._effector`: who cast it, for the effects that ask later
-    // (`ResurrectionSpecial` proposes in the caster's name).
-    if let Some(c) = world
-        .objects
-        .get_component_mut::<crate::model::skill::active_buff::BuffCasters>(&target_oid)
-    {
-        c.0.insert(skill.id, caster_oid);
-    } else {
-        world.objects.add_components(
-            &target_oid,
-            crate::model::skill::active_buff::BuffCasters(std::collections::HashMap::from([(
-                skill.id, caster_oid,
-            )])),
-        );
-    }
-
     // Arm the poison/bleed damage-over-time ticks (Java `BuffInfo.
     // scheduleEffects` → `scheduleAtFixedRate`). The recurring `DamOverTimeTick`
     // self-terminates once this buff's `BuffExpire` removes it or the target
     // dies; done here so it covers both NPC and player targets.
-    let chain = super::damage::new_tick_chain(world, target_oid, skill.id);
+    let chain = super::damage::new_tick_chain(world, target_oid, skill.id, caster_oid);
     schedule_dam_over_time(world, caster_oid, target_oid, skill, chain);
     super::schedule_get_momentum(world, target_oid, skill, chain);
 
@@ -723,6 +712,7 @@ pub(crate) fn apply_continuous_effects(
                 ScheduledTask::BuffExpire {
                     player_object_id: target_oid,
                     skill_id: skill.id,
+                    effector_oid: caster_oid,
                 },
             );
         }
@@ -756,7 +746,7 @@ pub(crate) fn apply_continuous_effects(
             world,
             target_oid,
             &before,
-            Some((skill.id, abnormal_time_override.is_none())),
+            Some((skill.id, caster_oid, abnormal_time_override.is_none())),
         );
         // `updateEffectList` → `recalculateStats`: a passive gated on what the
         // bearer now carries is re-read.
@@ -798,6 +788,7 @@ pub(crate) fn apply_continuous_effects(
                 ScheduledTask::BuffExpire {
                     player_object_id: target_oid,
                     skill_id: skill.id,
+                    effector_oid: caster_oid,
                 },
             );
         }

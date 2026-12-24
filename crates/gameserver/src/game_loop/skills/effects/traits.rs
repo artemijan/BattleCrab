@@ -761,11 +761,7 @@ fn skill_rate(world: &World, caster_oid: i32, skill: &Skill, kind: RateKind) -> 
         .unwrap_or(1.0)
 }
 
-/// The level a live buff was cast at, so its effect list can be looked back up
-/// on expiry (a resistance's value is per level).
-pub(crate) fn buff_level(world: &World, object_id: i32, skill_id: i32) -> i32 {
-    maybe_buff_level(world, object_id, skill_id).unwrap_or(1)
-}
+/// The level a live buff was cast at (its first `BuffInfo`'s).
 pub(crate) fn maybe_buff_level(world: &World, object_id: i32, skill_id: i32) -> Option<i32> {
     world
         .objects

@@ -360,6 +360,13 @@ impl Player {
         // Each field falls back to the *class* template value, never to the
         // weapon's: Java's `getStats(stat, baseTemplateValue)` hands back the
         // template default for any key the transform doesn't set.
+        //
+        // J, fixed: Java's `Transform.getStats` then overwrites the form's
+        // value with `data.getStats(stat, defaultValue)` whenever the
+        // player's level has a `<level>` row (levels 1–99 on most forms), and
+        // those rows carry only hp/mp/cp and regen — so the class base comes
+        // back for every stat here. The port keeps the form's value, as the
+        // NPC path does (`npc_transformed_template`).
         let tf_or = |tf: Option<f64>, weapon: Option<f64>, class_base: f64| {
             if tf_base.is_some() { tf } else { weapon }.unwrap_or(class_base)
         };
@@ -655,6 +662,10 @@ impl Player {
         } else {
             1.0
         };
+        // The form's `<moving>` speeds (`calcWeaponPlusBaseValue` →
+        // `Transform.getStats`). J, fixed: the same level-row shadowing as
+        // the `<base>` values above would put the class speeds back; the
+        // form's speeds are kept.
         let moving = (self.transform_id != 0)
             .then(|| data.transforms.get(self.transform_id))
             .flatten()

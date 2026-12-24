@@ -58,7 +58,7 @@ use skills::abnormal;
 use skills::cast::handle_cast_end;
 use skills::cast::handle_skill_finish;
 use skills::cast::handle_skill_launch;
-use skills::effects::handle_buff_finish;
+use skills::effects::handle_buff_finish_of;
 /// Dispatch every `Scheduler`-due task for this tick. Split from
 /// `World::drain_due_tasks` because task handlers need to send packets to
 /// `world.clients` — the same reason packet dispatch lives here too.
@@ -218,21 +218,28 @@ pub(crate) fn apply_due_tasks(world: &mut World) {
             ScheduledTask::BuffExpire {
                 player_object_id,
                 skill_id,
+                effector_oid,
             } => {
                 // A re-cast/refresh pushes a fresh instance with a later expiry
                 // and its own `BuffExpire`; only fire when the *current* buff has
                 // actually elapsed, so a stale task can't drop the refreshed buff.
+                // The task is this caster's `BuffInfo`'s: another caster's copy
+                // of the same skill runs out on its own.
                 let now = world.tick;
                 let elapsed = world
                     .objects
                     .get_component::<crate::model::components::skills::Buffs>(&player_object_id)
-                    .and_then(|b| b.0.iter().find(|b| b.skill_id == skill_id))
+                    .and_then(|b| {
+                        b.0.iter()
+                            .find(|b| b.skill_id == skill_id && b.effector_oid == effector_oid)
+                    })
                     .is_some_and(|b| b.expires_at_tick <= now);
                 if elapsed {
-                    handle_buff_finish(
+                    handle_buff_finish_of(
                         world,
                         player_object_id,
                         skill_id,
+                        Some(effector_oid),
                         skills::effects::FinishType::Normal,
                     );
                 }

@@ -1579,7 +1579,7 @@ pub(crate) fn relocate_npc(world: &mut World, npc_oid: i32, x: i32, y: i32, z: i
     // `teleToLocation`: the z is grounded on the geodata unless the creature
     // flies (`getHeight`), then lifted "a bit" (`z += 5`), and a heading of 0
     // keeps the current one.
-    let flying = npc_template(world, npc_oid).is_some_and(|t| t.flying);
+    let flying = npc_is_flying(world, npc_oid);
     let z = if flying {
         z
     } else {
@@ -1724,6 +1724,18 @@ pub(crate) fn npc_template(world: &World, object_id: i32) -> Option<&NpcTemplate
         .objects
         .get_component::<Npc>(&object_id)
         .and_then(|n| n.template(world))
+}
+
+/// Java `Creature.isFlying()` for an NPC: the template's flag (`setFlying`
+/// in the constructor), or a flying transform's (`Transform.onTransform`'s
+/// `setFlying(true)`). J, fixed: Java's `onUntransform` then sets it false
+/// outright, grounding an NPC whose own template flies; here the template's
+/// flag stays.
+pub(crate) fn npc_is_flying(world: &World, object_id: i32) -> bool {
+    world
+        .objects
+        .get_component::<Npc>(&object_id)
+        .is_some_and(|n| n.transform_flying || n.template(world).is_some_and(|t| t.flying))
 }
 
 /// Java `Creature.isRaid()` — true only for a `RaidBoss`/`GrandBoss` NPC. A

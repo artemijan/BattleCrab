@@ -382,8 +382,9 @@ fn transform_npc(world: &mut World, npc_oid: i32, npc_id: i32, transform_id: i32
 
 /// `Transform.onUntransform` for an NPC: abort the swing and the cast, stop
 /// flying, and `broadcastInfo`; the collision and stats go back to the
-/// template's. `stopTransformation`'s `notifyAction(THINK)` for a non-player
-/// is left to the AI's next think. False when the NPC was not transformed.
+/// template's. Then `stopTransformation`'s `notifyAction(THINK)` for a
+/// non-player: the NPC thinks at once. False when the NPC was not
+/// transformed.
 fn untransform_npc(world: &mut World, npc_oid: i32) -> bool {
     let Some(npc_id) = world
         .objects
@@ -412,6 +413,8 @@ fn untransform_npc(world: &mut World, npc_oid: i32) -> bool {
     }
     crate::game_loop::skills::effects::recompute_npc_buffed_stats(world, npc_oid);
     crate::game_loop::npc::introduce_npc(world, npc_oid);
+    // `if (!isPlayer()) getAI().notifyAction(Action.THINK)`.
+    crate::game_loop::npc::ai::on_npc_attacked_think(world, npc_oid);
     true
 }
 

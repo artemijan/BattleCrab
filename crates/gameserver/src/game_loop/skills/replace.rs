@@ -165,14 +165,15 @@ fn carry_abnormal_time(world: &mut World, object_id: i32, skill_id: i32, time: i
         .map(|b| {
             b.abnormal_time = time;
             b.expires_at_tick = now + time as u64 * 10;
-            b.expires_at_tick
+            (b.expires_at_tick, b.effector_oid)
         });
-    if let Some(expires_at_tick) = expires {
+    if let Some((expires_at_tick, effector_oid)) = expires {
         world.scheduler.schedule(
             expires_at_tick,
             crate::scheduler::ScheduledTask::BuffExpire {
                 player_object_id: object_id,
                 skill_id,
+                effector_oid,
             },
         );
     }

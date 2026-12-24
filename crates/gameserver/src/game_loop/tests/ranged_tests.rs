@@ -552,7 +552,7 @@ fn unequip_bow(world: &mut World) {
     }
 }
 
-/// An NPC holding a bow (`rhand`) runs the reload like anyone else
+/// An NPC archer (`<attack type="BOW">`) runs the reload like anyone else
 /// (`_disableRangedAttackEndTime`, `900000 / pAtkSpd`): past its swing but
 /// inside the reload it does not swing again. Only ammunition and MP are
 /// player-only.
@@ -564,6 +564,8 @@ fn an_npc_archer_waits_out_its_reload() {
     add_test_npc(&mut world, NPC_OID, 20001, "Monster", 5, 100, 0, 0);
     let mut t = world.data.npc_data.get(20001).unwrap().clone();
     t.rhand = BOW_ID;
+    // `getAttackType` reads the template's base type, never the held bow.
+    t.base_attack_type = "BOW".into();
     world.data.npc_data.insert_for_test(t);
 
     combat::do_auto_attack(&mut world, NPC_OID, ARCHER);

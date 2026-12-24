@@ -750,10 +750,13 @@ pub enum ScheduledTask {
         skill_id: i32,
         skill_level: i32,
     },
-    /// `BuffFinishTask`: an active buff's `abnormalTime` has elapsed.
+    /// `BuffFinishTask`: an active buff's `abnormalTime` has elapsed. Keyed by
+    /// skill and effector, as the `BuffInfo` is: two casters' copies of one
+    /// skill (subordinate abnormals) each run out on their own.
     BuffExpire {
         player_object_id: i32,
         skill_id: i32,
+        effector_oid: i32,
     },
     /// Java `Player.updateAbnormalVisualEffects`'s `_abnormalVisualEffectTask`:
     /// resend the character's visual-effect list **50 ms later**, never inline.

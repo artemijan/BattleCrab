@@ -45,11 +45,13 @@ pub fn stacking_verdict(
     let incoming = data.skill_data.get(skill_id, skill_level);
     // "Fix for stacking trigger skills": a triggered skill already on at this
     // level or higher is left as it is — not replaced, its timer not reset.
+    // Java reads `getBuffInfoBySkillId`: the first entry of the skill.
     if incoming.is_some_and(|s| s.is_triggered_skill)
         && buffs
             .0
             .iter()
-            .any(|e| e.skill_id == skill_id && e.skill_level >= skill_level)
+            .find(|e| e.skill_id == skill_id)
+            .is_some_and(|e| e.skill_level >= skill_level)
     {
         return None;
     }
@@ -74,12 +76,12 @@ pub fn stacking_verdict(
         }
         let existing = data.skill_data.get(e.skill_id, e.skill_level);
         // Subordinate abnormals (poisons, bleeds) stack side by side
-        // unless the same caster landed both. The buff list is keyed by
-        // skill id, so a re-cast of the very same skill still replaces.
+        // unless the same caster landed both — the very same skill
+        // included: two casters' copies of one poison each keep their own
+        // `BuffInfo`, timer and ticks.
         if subordination != "NONE"
             && existing.is_some_and(|s| s.subordination_abnormal_type == subordination)
             && (effector_oid == 0 || e.effector_oid == 0 || effector_oid != e.effector_oid)
-            && e.skill_id != skill_id
         {
             continue;
         }
@@ -199,6 +201,10 @@ impl Player {
     /// removes the `BuffInfo` and calls `resetStats()`, which rebuilds the
     /// maps from the remaining active buffs — do the same here rather than
     /// trying to subtract in place, which would drift under rounding).
+    ///
+    /// `effector` `None` takes off every entry of `skill_id` (the passive
+    /// pumps, one per id); `Some(oid)` takes off the one `BuffInfo` that
+    /// caster landed, leaving another caster's copy of the same skill.
     pub fn remove_buff(
         &self,
         data: &GameData,
@@ -209,8 +215,20 @@ impl Player {
         speeds: &mut Speeds,
         combat: &mut CombatStats,
         skill_id: i32,
+        effector: Option<i32>,
     ) {
-        buffs.0.retain(|b| b.skill_id != skill_id);
+        match effector {
+            None => buffs.0.retain(|b| b.skill_id != skill_id),
+            Some(oid) => {
+                if let Some(at) = buffs
+                    .0
+                    .iter()
+                    .position(|b| b.skill_id == skill_id && b.effector_oid == oid)
+                {
+                    buffs.0.remove(at);
+                }
+            }
+        }
         unhide_buffs(buffs);
         self.rebuild_modifiers(data, base, mods, inventory, buffs, speeds, combat);
     }

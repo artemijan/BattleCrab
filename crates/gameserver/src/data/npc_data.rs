@@ -294,6 +294,19 @@ pub struct NpcTemplate {
 }
 
 impl NpcTemplate {
+    /// `Creature.getAttackType` for an NPC or a summon: the template's
+    /// `<attack type>` (Java's `baseAtkType`, `FIST` when the row names
+    /// none). The weapon it holds (`rhand`) is display only:
+    /// `Npc.getActiveWeaponItem()` and `Summon.getActiveWeaponItem()` are
+    /// always null, so `getAttackType` never reads a weapon for either.
+    pub fn attack_type(&self) -> crate::data::item_data::kinds::WeaponType {
+        use crate::data::item_data::kinds::WeaponType;
+        match WeaponType::from_name(&self.base_attack_type) {
+            WeaponType::None => WeaponType::Fist,
+            base => base,
+        }
+    }
+
     /// A `<parameters><param>` scalar as f64 with a default — Java
     /// `template.getParameters().getFloat(name, default)`.
     pub fn ai_param_f64(&self, name: &str, default: f64) -> f64 {

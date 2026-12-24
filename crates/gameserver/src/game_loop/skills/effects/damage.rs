@@ -859,9 +859,14 @@ pub(crate) fn schedule_dam_over_time(
     );
 }
 
-/// A new tick chain for `skill_id` on `target_oid`: the older one, if any,
-/// ends at its next tick.
-pub(crate) fn new_tick_chain(world: &mut World, target_oid: i32, skill_id: i32) -> u64 {
+/// A new tick chain for the `BuffInfo` `effector_oid` lands of `skill_id` on
+/// `target_oid`: the older one of that key, if any, ends at its next tick.
+pub(crate) fn new_tick_chain(
+    world: &mut World,
+    target_oid: i32,
+    skill_id: i32,
+    effector_oid: i32,
+) -> u64 {
     use crate::model::components::skills::TickChains;
     if !world.objects.has_component::<TickChains>(&target_oid) {
         world
@@ -872,25 +877,99 @@ pub(crate) fn new_tick_chain(world: &mut World, target_oid: i32, skill_id: i32) 
         .objects
         .get_component_mut::<TickChains>(&target_oid)
         .map_or(0, |c| {
-            let seq = c.0.entry(skill_id).or_insert(0);
-            *seq += 1;
-            *seq
+            c.next += 1;
+            c.live.insert((skill_id, effector_oid), c.next);
+            c.next
         })
 }
 
-/// The buff's current tick chain; 0 before it has landed through the
-/// effect pipeline.
+/// The latest tick chain armed for `skill_id` on `target_oid`, whoever cast
+/// it; 0 before it has landed through the effect pipeline.
+#[cfg(test)]
 pub(crate) fn tick_chain(world: &World, target_oid: i32, skill_id: i32) -> u64 {
     world
         .objects
         .get_component::<crate::model::components::skills::TickChains>(&target_oid)
-        .and_then(|c| c.0.get(&skill_id).copied())
+        .and_then(|c| {
+            c.live
+                .iter()
+                .filter(|((id, _), _)| *id == skill_id)
+                .map(|(_, v)| *v)
+                .max()
+        })
         .unwrap_or(0)
 }
 
-/// Whether a tick armed under `chain` is still the buff's current one.
+/// The effector of the `BuffInfo` whose current tick chain is `chain` — `None`
+/// once that buff is gone or has landed again since (a stale chain).
+pub(crate) fn tick_chain_owner(
+    world: &World,
+    target_oid: i32,
+    skill_id: i32,
+    chain: u64,
+) -> Option<i32> {
+    let effector = world
+        .objects
+        .get_component::<crate::model::components::skills::TickChains>(&target_oid)?
+        .live
+        .iter()
+        .find(|((id, _), v)| *id == skill_id && **v == chain)
+        .map(|((_, effector), _)| *effector)?;
+    world
+        .objects
+        .get_component::<components::skills::Buffs>(&target_oid)?
+        .0
+        .iter()
+        .any(|b| b.skill_id == skill_id && b.effector_oid == effector)
+        .then_some(effector)
+}
+
+/// Whether a tick armed under `chain` is still its buff's current one.
 pub(crate) fn tick_chain_live(world: &World, target_oid: i32, skill_id: i32, chain: u64) -> bool {
-    tick_chain(world, target_oid, skill_id) == chain
+    tick_chain_owner(world, target_oid, skill_id, chain).is_some()
+}
+
+/// Java's stolen `BuffInfo` names the victim as its effector: move the
+/// `effector`'s copy of `skill_id` on `object_id` — its entry, tick chain and
+/// finish task — to `to`.
+pub(crate) fn restamp_effector(
+    world: &mut World,
+    object_id: i32,
+    skill_id: i32,
+    from: i32,
+    to: i32,
+) {
+    let Some(expires_at_tick) = world
+        .objects
+        .get_component_mut::<components::skills::Buffs>(&object_id)
+        .and_then(|b| {
+            b.0.iter_mut()
+                .find(|x| x.skill_id == skill_id && x.effector_oid == from)
+        })
+        .map(|entry| {
+            entry.effector_oid = to;
+            entry.expires_at_tick
+        })
+    else {
+        return;
+    };
+    if let Some(c) = world
+        .objects
+        .get_component_mut::<crate::model::components::skills::TickChains>(&object_id)
+        && let Some(chain) = c.live.remove(&(skill_id, from))
+    {
+        c.live.insert((skill_id, to), chain);
+    }
+    if expires_at_tick != u64::MAX {
+        world.scheduler.schedule(
+            expires_at_tick,
+            ScheduledTask::BuffExpire {
+                player_object_id: object_id,
+                skill_id,
+                effector_oid: to,
+            },
+        );
+    }
 }
 
 pub(crate) fn broadcast_vitals(world: &mut World, target_oid: i32) {

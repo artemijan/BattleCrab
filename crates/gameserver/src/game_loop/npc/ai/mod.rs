@@ -337,7 +337,8 @@ pub(crate) fn on_npc_attack_ready(world: &mut World, npc_oid: i32) {
 /// `CreatureAI.onIntentionAttack`'s `notifyAction(THINK)`: a struck mob that
 /// was not already fighting (or whose most-hated changed) thinks at once,
 /// inside the blow, instead of on the next 1 s tick. `onActionThink` keeps
-/// its region gate.
+/// its region gate. Any other out-of-band `notifyAction(THINK)` on an NPC
+/// (`stopTransformation`'s) comes here too.
 pub(crate) fn on_npc_attacked_think(world: &mut World, npc_oid: i32) {
     if !region_active(world, npc_oid) {
         return;
