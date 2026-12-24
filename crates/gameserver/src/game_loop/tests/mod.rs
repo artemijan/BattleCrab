@@ -327,6 +327,7 @@ mod round16_cc_duels_side_systems_tests;
 mod round16_clans_tests;
 mod round16_skill_progression_windows_tests;
 mod round16_vehicle_minigame_packets_tests;
+mod round17_player_holders_tests;
 mod round7_area_scripts_tests;
 mod rune_tests;
 mod sailren_tests;

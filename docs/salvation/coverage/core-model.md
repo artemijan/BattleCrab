@@ -164,14 +164,14 @@ folded into one row that names every file. Paths are relative to `model/`.
 
 | Java path | lines | status | port location | audit ref / note |
 |---|---:|---|---|---|
-| `actor/appearance/PlayerAppearance.java` | 262 | ported, not audited | model/mod.rs |  |
+| `actor/appearance/PlayerAppearance.java` | 262 | audited, round 17 | model/mod.rs | parity-audit-2026-12-24-round17-player-holders §8.1 |
 
 ### `actor/enums/creature`
 
 | Java path | lines | status | port location | audit ref / note |
 |---|---:|---|---|---|
 | `actor/enums/creature/AttackType.java` | 40 | n/a | network/server_packets/combat.rs | plain enum |
-| `actor/enums/creature/AttributeType.java` | 103 | ported, not audited | model/stats.rs |  |
+| `actor/enums/creature/AttributeType.java` | 103 | audited, round 17 | model/stats.rs | parity-audit-2026-12-24-round17-player-holders §8.3 |
 | `actor/enums/creature/DoorOpenType.java` | 30 | n/a | data/door_data.rs | plain enum |
 | `actor/enums/creature/FenceState.java` | 45 | n/a | data/fence_data.rs | plain enum |
 | `actor/enums/creature/InstanceType.java` | 165 | n/a |  | Java class-hierarchy tag; the port uses components |
@@ -205,7 +205,7 @@ folded into one row that names every file. Paths are relative to `model/`.
 | `actor/enums/player/MacroUpdateType.java` | 44 | n/a | network/server_packets/shortcut.rs | plain enum |
 | `actor/enums/player/MountType.java` | 49 | n/a | model/mod.rs | plain enum |
 | `actor/enums/player/PlayerAction.java` | 46 | n/a | config/flood_protector.rs | plain enum |
-| `actor/enums/player/PlayerClass.java` | 421 | ported, not audited | model/class_names.rs | class tree and parents |
+| `actor/enums/player/PlayerClass.java` | 421 | audited, round 17 | model/class_names.rs | parity-audit-2026-12-24-round17-player-holders §8.2 (all 155 entries) |
 | `actor/enums/player/PlayerState.java` | 34 | n/a |  | plain enum |
 | `actor/enums/player/PrivateStoreType.java` | 57 | n/a | game_loop/commerce/private_store.rs | plain enum |
 | `actor/enums/player/Sex.java` | 28 | n/a | data/item_cond.rs | plain enum |
@@ -222,7 +222,7 @@ folded into one row that names every file. Paths are relative to `model/`.
 |---|---:|---|---|---|
 | `actor/holders/creature/DoorRequestHolder.java` | 37 | n/a |  | one-field holder for the door-open dialog |
 | `actor/holders/creature/EffectList.java` | 1357 | partial | game_loop/skills/abnormal.rs, game_loop/skills/effects/continuous.rs, model/player_buffs.rs | audited, round 9 (parity-audit-2026-12-23-round9-skill-runtime §3). Not reached: the GM `canGiveDamage` debuff gate, the `is7Signs` eviction exemption |
-| `actor/holders/creature/Hit.java` | 113 | ported, not audited | network/server_packets/combat.rs |  |
+| `actor/holders/creature/Hit.java` | 113 | audited, round 17 | network/server_packets/combat.rs | parity-audit-2026-12-24-round17-player-holders §7.3 |
 | `actor/holders/creature/IgnoreSkillHolder.java` | 54 | n/a |  | counter holder for Creature's ignored skill effects |
 | `actor/holders/creature/TimeStamp.java` | 192 | partial | model/mod.rs | audited, round 9 (parity-audit-2026-12-23-round9-skill-runtime): skill half read only. Not reached: the item-reuse half, `getRemaining` rounding |
 | `actor/holders/creature/VehiclePathPoint.java` | 58 | n/a | model/boat.rs | data holder |
@@ -250,27 +250,27 @@ folded into one row that names every file. Paths are relative to `model/`.
 
 | Java path | lines | status | port location | audit ref / note |
 |---|---:|---|---|---|
-| `actor/holders/player/ArenaParticipantsHolder.java` | 179 | ported, not audited | model/event.rs |  |
+| `actor/holders/player/ArenaParticipantsHolder.java` | 179 | audited, round 17 | model/event.rs | parity-audit-2026-12-24-round17-player-holders §7.2 |
 | `actor/holders/player/AttendanceInfoHolder.java` | 46 | n/a |  | VIP attendance: config-disabled (SCOPE.md) |
 | `actor/holders/player/AutoPlaySettingsHolder.java` | 101 | n/a | game_loop/automation/ | settings holder |
 | `actor/holders/player/AutoUseSettingsHolder.java` | 114 | n/a | game_loop/automation/ | settings holder |
 | `actor/holders/player/BlockList.java` | 273 | audited | game_loop/social/chat/block_list.rs | parity-audit-2026-12-22-round2 §2 Friends and block list |
 | `actor/holders/player/ClassInfoHolder.java` | 74 | n/a | data/class_list_data.rs | data holder |
-| `actor/holders/player/ContactList.java` | 185 | ported, not audited | game_loop/social/contacts.rs |  |
-| `actor/holders/player/Couple.java` | 164 | ported, not audited | game_loop/social/couple_action.rs |  |
-| `actor/holders/player/CursedWeapon.java` | 689 | ported, not audited | game_loop/items/cursed_weapon.rs |  |
-| `actor/holders/player/DailyMissionDataHolder.java` | 170 | ported, not audited | game_loop/clans/mission.rs |  |
-| `actor/holders/player/DailyMissionPlayerEntry.java` | 102 | ported, not audited | model/mod.rs |  |
-| `actor/holders/player/Duel.java` | 1100 | ported, not audited | game_loop/combat/duel.rs | only the store-mode refusal checked (parity-audit-2026-12-22) |
-| `actor/holders/player/Macro.java` | 115 | ported, not audited | model/shortcut.rs |  |
-| `actor/holders/player/MacroCmd.java` | 86 | ported, not audited | model/shortcut.rs |  |
-| `actor/holders/player/MacroList.java` | 232 | ported, not audited | model/shortcut.rs |  |
-| `actor/holders/player/Mentee.java` | 132 | ported, not audited | game_loop/social/mentoring.rs |  |
-| `actor/holders/player/MovieHolder.java` | 71 | ported, not audited | game_loop/admin/effects.rs |  |
-| `actor/holders/player/Radar.java` | 133 | ported, not audited | game_loop/quests/ctx_player.rs, scheduler.rs |  |
-| `actor/holders/player/Shortcut.java` | 135 | ported, not audited | model/shortcut.rs |  |
-| `actor/holders/player/Shortcuts.java` | 238 | ported, not audited | game_loop/client/shortcuts.rs |  |
-| `actor/holders/player/SubClassHolder.java` | 144 | ported, not audited | model/mod.rs |  |
+| `actor/holders/player/ContactList.java` | 185 | audited, round 17 | game_loop/social/contacts.rs | parity-audit-2026-12-24-round17-player-holders §3.1 |
+| `actor/holders/player/Couple.java` | 164 | audited, round 17 | game_loop/social/couple_action.rs | parity-audit-2026-12-24-round17-player-holders §3.2. Left: wedding mod (AllowWedding = False) not ported; couple_action.rs is the unrelated social action |
+| `actor/holders/player/CursedWeapon.java` | 689 | audited, round 17 | game_loop/items/cursed_weapon.rs, game_loop/admin/cursed_weapons.rs | parity-audit-2026-12-24-round17-player-holders §2 (drop via doItemDrop with scatter and protection, pickup gates, mounted picker, death-drop scatter). Left: increaseKills broadcasts UserInfo |
+| `actor/holders/player/DailyMissionDataHolder.java` | 170 | audited, round 17 | game_loop/clans/mission.rs | parity-audit-2026-12-24-round17-player-holders §7.1 |
+| `actor/holders/player/DailyMissionPlayerEntry.java` | 102 | audited, round 17 | model/mod.rs | parity-audit-2026-12-24-round17-player-holders §7.1 |
+| `actor/holders/player/Duel.java` | 1100 | audited, round 17 | game_loop/combat/duel.rs, game_loop/party/membership.rs | parity-audit-2026-12-24-round17-player-holders §1 (countdown, start, condition check, kneel and end, surrender, party leave; J fixed: last-man-standing, stranded arena). Left: arena closed after the teleport home, fixed arena spawns |
+| `actor/holders/player/Macro.java` | 115 | audited, round 17 | model/shortcut.rs | parity-audit-2026-12-24-round17-player-holders §4 |
+| `actor/holders/player/MacroCmd.java` | 86 | audited, round 17 | model/shortcut.rs | parity-audit-2026-12-24-round17-player-holders §4 |
+| `actor/holders/player/MacroList.java` | 232 | audited, round 17 | model/shortcut.rs | parity-audit-2026-12-24-round17-player-holders §4.1 (255-character cut). Left: SHORTCUT-command refusal awaits the user |
+| `actor/holders/player/Mentee.java` | 132 | audited, round 17 | game_loop/social/mentoring.rs | parity-audit-2026-12-24-round17-player-holders §3.3 |
+| `actor/holders/player/MovieHolder.java` | 71 | audited, round 17 | game_loop/admin/effects.rs | parity-audit-2026-12-24-round17-player-holders §6.2 |
+| `actor/holders/player/Radar.java` | 133 | audited, round 17 | game_loop/quests/ctx_player.rs, scheduler.rs | parity-audit-2026-12-24-round17-player-holders §6.1 (marker set never read in this tree) |
+| `actor/holders/player/Shortcut.java` | 135 | audited, round 17 | model/shortcut.rs | parity-audit-2026-12-24-round17-player-holders §4 |
+| `actor/holders/player/Shortcuts.java` | 238 | audited, round 17 | game_loop/client/shortcuts.rs | parity-audit-2026-12-24-round17-player-holders §4.2 (one ShortcutInit per removed slot). Left: updateShortcuts keeps characterType |
+| `actor/holders/player/SubClassHolder.java` | 144 | audited, round 17 | model/mod.rs | parity-audit-2026-12-24-round17-player-holders §5. Left: no restore clamp of a stored level/exp |
 | `actor/holders/player/SummonRequestHolder.java` | 49 | n/a |  | data holder |
 | `actor/holders/player/TeleportBookmark.java` | 74 | n/a | model/mod.rs | data holder |
 
@@ -485,7 +485,7 @@ folded into one row that names every file. Paths are relative to `model/`.
 
 | Java path | lines | status | port location | audit ref / note |
 |---|---:|---|---|---|
-| `captcha/Captcha.java` | 208 | ported, not audited | game_loop/moderation/captcha/ | Captcha.ini off on this dist |
+| `captcha/Captcha.java` | 208 | audited, round 17 | game_loop/moderation/captcha/ | parity-audit-2026-12-24-round17-player-holders §9.3; Captcha.ini off on this dist |
 | `captcha/ImageData.java` | 34 | n/a |  | data holder |
 
 ### `clan`
@@ -984,7 +984,7 @@ folded into one row that names every file. Paths are relative to `model/`.
 
 | Java path | lines | status | port location | audit ref / note |
 |---|---:|---|---|---|
-| `petition/Petition.java` | 176 | ported, not audited | model/petition.rs, game_loop/moderation/petition.rs | only the petition chat gate (parity-audit-2026-12-22-round2 chat 11) |
+| `petition/Petition.java` | 176 | audited, round 17 | model/petition.rs, game_loop/moderation/petition.rs | parity-audit-2026-12-24-round17-player-holders §9.1 (id from the object pool); earlier: the petition chat gate (parity-audit-2026-12-22-round2 chat 11) |
 | `petition/PetitionState.java` | 34 | n/a | game_loop/moderation/petition.rs | data holder / enum |
 | `petition/PetitionType.java` | 34 | n/a | model/petition.rs | data holder / enum |
 
@@ -1000,7 +1000,7 @@ folded into one row that names every file. Paths are relative to `model/`.
 | Java path | lines | status | port location | audit ref / note |
 |---|---:|---|---|---|
 | `punishment/PunishmentAffect.java` | 41 | n/a | model/punishment.rs | data holder / enum |
-| `punishment/PunishmentTask.java` | 265 | ported, not audited | game_loop/moderation/punishment.rs |  |
+| `punishment/PunishmentTask.java` | 265 | audited, round 17 | game_loop/moderation/punishment.rs | parity-audit-2026-12-24-round17-player-holders §9.2 (NO_CHAT visual; J fixed for non-character bans). Left: ended rows deleted, an already-expired start applied |
 | `punishment/PunishmentType.java` | 41 | n/a | model/punishment.rs | data holder / enum |
 
 ### `residences`

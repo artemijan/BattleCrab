@@ -15,7 +15,6 @@
 //! `activate` gives the new wielder.
 
 use crate::data::GameData;
-use crate::game_loop::combat::pvp;
 use crate::game_loop::helpers::send_to_client;
 use crate::game_loop::space::position::maybe_position;
 use crate::game_loop::time::MILLIS_PER_MINUTE;
@@ -56,72 +55,78 @@ pub(crate) fn from_config(data: &GameData) -> Vec<crate::model::cursed_weapon::C
 /// 100%"), so a value of 50 is 0.05%.
 const DROP_RATE_SCALE: i32 = 100_000;
 
-/// `CursedWeaponsManager.checkDrop(attackable, player)` — a monster slain by a
-/// player may drop a not-yet-in-world cursed weapon. No-op unless the killer is
-/// a real, un-cursed player and the victim is an ordinary monster (Java
-/// excludes `Defender`/`Guard`/`GrandBoss`/`FeedableBeast`/`FortCommander`).
-pub(crate) fn on_monster_killed(world: &mut World, monster_oid: i32, killer_oid: i32) {
-    if world.cursed_weapons.is_empty() {
+/// `CursedWeaponsManager.checkDrop(attackable, player)`, from
+/// `Attackable.doItemDrop`: a slain attackable may drop a not-yet-in-world
+/// cursed weapon for `looter`, the player the death drops are rolled for (the
+/// main damage dealer or the top party's leader). Java excludes only
+/// `Defender`, `Guard`, `GrandBoss`, `FeedableBeast` and `FortCommander`:
+/// raid bosses roll, and so does a looter who already wields a cursed weapon
+/// (picking the second one up then feeds the first, `activate`'s
+/// two-swords branch).
+pub(crate) fn on_monster_killed(world: &mut World, monster_oid: i32, looter: i32) {
+    if world.cursed_weapons.is_empty() || !world.objects.has_component::<Player>(&looter) {
+        return;
+    }
+    let excluded = npc_template(world, monster_oid).is_none_or(|t| {
+        !t.is_attackable_class()
+            || matches!(
+                t.type_name.as_str(),
+                "Defender" | "Guard" | "GrandBoss" | "FeedableBeast" | "FortCommander"
+            )
+    });
+    if excluded {
         return;
     }
     // Every not-in-world weapon rolls; the first to hit drops (Java breaks).
-    let candidates: Vec<usize> = (0..world.cursed_weapons.len())
-        .filter(|&i| !world.cursed_weapons[i].is_active())
-        .collect();
-    if candidates.is_empty() {
-        return;
-    }
-
-    let killer = pvp::acting_player(world, killer_oid);
-    let eligible_killer = world
-        .objects
-        .get_component::<Player>(&killer)
-        .is_some_and(|p| p.cursed_weapon_equipped_id == 0);
-    if !eligible_killer {
-        return;
-    }
-    // Ordinary monster only — `is_monster()` covers the Monster subtree
-    // (including raids/feedable beasts), so subtract the excluded kinds.
-    let ordinary = npc_template(world, monster_oid)
-        .is_some_and(|t| t.is_monster() && !t.is_raid() && t.type_name != "FeedableBeast");
-    if !ordinary {
-        return;
-    }
-    let Some(pos) = maybe_position(world, monster_oid) else {
-        return;
-    };
-
-    for idx in candidates {
+    for idx in 0..world.cursed_weapons.len() {
+        if world.cursed_weapons[idx].is_active() {
+            continue;
+        }
         let drop_rate = world.cursed_weapons[idx].drop_rate;
         if world.roll(DROP_RATE_SCALE) < drop_rate {
-            drop_weapon(world, idx, killer, pos.x, pos.y, pos.z);
+            drop_weapon(world, idx, monster_oid, looter);
             break;
         }
     }
 }
 
-/// `CursedWeapon.dropIt(attackable, player)` + the `checkDrop` tail: spawn the
-/// weapon on the kill site (exempt from auto-destroy), red-sky + earthquake to
-/// everyone, arm the full-`duration` life task, and announce the drop.
-fn drop_weapon(world: &mut World, idx: usize, killer: i32, x: i32, y: i32, z: i32) {
+/// `CursedWeapon.dropIt(attackable, player)` + the `checkDrop` tail: the
+/// weapon falls like any monster drop (`attackable.dropItem(player, id, 1)`:
+/// scattered around the corpse, in its instance, reserved for the looter for
+/// 15 s) but exempt from auto-destroy (`setDropTime(0)`); red sky and an
+/// earthquake at the looter to everyone; the full-`duration` life task; and
+/// the drop announced in the looter's region.
+fn drop_weapon(world: &mut World, idx: usize, monster_oid: i32, looter: i32) {
     let (item_id, duration) = {
         let cw = &world.cursed_weapons[idx];
         (cw.item_id, cw.duration)
     };
-    let oid = spawn_ground_item(world, item_id, 1, 0, x, y, z, 0, DropSource::CursedWeapon);
-
-    // RedSky + Earthquake at the drop site (Java `dropIt`, fromMonster branch).
-    world.broadcast_to_all_online(&server_packets::ex_red_sky(10));
-    let quake = {
-        let p = maybe_position(world, killer).unwrap_or(Position {
-            x,
-            y,
-            z,
-            heading: 0,
-        });
-        server_packets::earthquake(p.x, p.y, p.z, 14, 3)
+    let Some(npc_pos) = maybe_position(world, monster_oid) else {
+        return;
     };
-    world.broadcast_to_all_online(&quake);
+    let (x, y, z) =
+        crate::game_loop::items::ground_items::npc_drop_spot(world, monster_oid, &npc_pos);
+    let oid = spawn_ground_item(
+        world,
+        item_id,
+        1,
+        0,
+        x,
+        y,
+        z,
+        monster_oid,
+        DropSource::CursedWeapon,
+    );
+    crate::game_loop::items::ground_items::reserve_for(
+        world,
+        oid,
+        looter,
+        crate::game_loop::items::ground_items::LOOT_PROTECTION_TICKS,
+    );
+
+    let at = maybe_position(world, looter).unwrap_or(npc_pos);
+    world.broadcast_to_all_online(&server_packets::ex_red_sky(10));
+    world.broadcast_to_all_online(&server_packets::earthquake(at.x, at.y, at.z, 14, 3));
 
     // Java's `checkDrop` arms the life task for the FULL duration (not
     // durationLost) — the ground weapon lives just as long as a wielded one.
@@ -135,12 +140,18 @@ fn drop_weapon(world: &mut World, idx: usize, killer: i32, x: i32, y: i32, z: i3
         cw.nb_kills = 0;
         cw.end_time = deadline;
     }
-    // "$s2 was dropped in the $s1 region." Java `addZoneName(x, y, z)`: the
-    // client resolves the region from the coordinates, so the drop point is
-    // all the server sends.
+    // "$s2 was dropped in the $s1 region." Java `addZoneName(player.getX(),
+    // …)`: the looter's coordinates, which the client resolves to a region.
     let announce = server_packets::system_message_with(
         sm_ids::S2_WAS_DROPPED_IN_THE_S1_REGION,
-        &[SmParam::ZoneName { x, y, z }, SmParam::ItemName(item_id)],
+        &[
+            SmParam::ZoneName {
+                x: at.x,
+                y: at.y,
+                z: at.z,
+            },
+            SmParam::ItemName(item_id),
+        ],
     );
     world.broadcast_to_all_online(&announce);
     arm_expiry(world, idx);
@@ -207,6 +218,43 @@ pub(crate) fn try_pickup(
         crate::game_loop::admin::cursed_weapons::end_of_life(world, idx);
         let _ = client_id;
         return;
+    }
+
+    // `CursedWeapon.activate`: a mounted picker is set down first; when the
+    // dismount is refused (a wyvern in mid-air) the pickup fails and the
+    // weapon falls back to the ground where they are.
+    let mounted = |world: &World| {
+        world
+            .objects
+            .get_component::<Player>(&player_oid)
+            .is_some_and(Player::is_mounted)
+    };
+    if mounted(world) {
+        crate::game_loop::admin::mounts::dismount(world, player_oid);
+        if mounted(world) {
+            crate::game_loop::helpers::send_sm_to_player(
+                world,
+                player_oid,
+                sm_ids::YOU_HAVE_FAILED_TO_PICK_UP_S1,
+                &[SmParam::ItemName(item_id)],
+            );
+            let at = maybe_position(world, player_oid).unwrap_or(pos);
+            let oid = spawn_ground_item(
+                world,
+                item_id,
+                1,
+                0,
+                at.x,
+                at.y,
+                at.z,
+                player_oid,
+                DropSource::CursedWeapon,
+            );
+            let cw = &mut world.cursed_weapons[idx];
+            cw.is_dropped = true;
+            cw.dropped_item_oid = oid;
+            return;
+        }
     }
 
     // Curse the picker (equip + transform + skill + full heal + announce).
@@ -293,7 +341,7 @@ pub(crate) fn on_player_kill(world: &mut World, killer_oid: i32, victim_oid: i32
 /// configured 50 is really 51-in-100 — and on a hit the weapon leaves the world
 /// outright; otherwise it drops at the corpse for the next taker, keeping its
 /// remaining life and kill count (only `endOfLife` resets those).
-pub(crate) fn on_wielder_death(world: &mut World, victim_oid: i32, killer_oid: i32) {
+pub(crate) fn on_wielder_death(world: &mut World, victim_oid: i32, _killer_oid: i32) {
     let equipped = world
         .objects
         .get_component::<Player>(&victim_oid)
@@ -308,13 +356,13 @@ pub(crate) fn on_wielder_death(world: &mut World, victim_oid: i32, killer_oid: i
         end_of_life(world, idx);
         return;
     }
-    drop_from_wielder(world, idx, victim_oid, killer_oid);
+    drop_from_wielder(world, idx, victim_oid);
 }
 
 /// `CursedWeapon.dropIt(null, null, killer, false)` plus the restore tail of
 /// `dropIt(Creature)`: unequip and drop the weapon where the wielder fell, put
 /// their saved reputation/pk-kills back, lift the curse, and announce.
-fn drop_from_wielder(world: &mut World, idx: usize, victim_oid: i32, killer_oid: i32) {
+fn drop_from_wielder(world: &mut World, idx: usize, victim_oid: i32) {
     let (item_id, skill_id, saved_rep, saved_pk) = {
         let cw = &world.cursed_weapons[idx];
         (
@@ -324,15 +372,6 @@ fn drop_from_wielder(world: &mut World, idx: usize, victim_oid: i32, killer_oid:
             cw.player_pk_kills,
         )
     };
-    let pos = maybe_position(world, victim_oid)
-        .or_else(|| maybe_position(world, killer_oid))
-        .unwrap_or(Position {
-            x: 0,
-            y: 0,
-            z: 0,
-            heading: 0,
-        });
-
     // Take the weapon off the corpse. The cursed weapon is worn, so this goes
     // through the destroy protocol rather than a bare `remove_item`.
     crate::game_loop::items::destroy_item_by_id(world, victim_oid, item_id, 1);
@@ -358,18 +397,19 @@ fn drop_from_wielder(world: &mut World, idx: usize, victim_oid: i32, killer_oid:
     }
     crate::game_loop::character::player_info::broadcast_user_info(world, victim_oid);
 
-    // On the ground it goes, at the corpse, exempt from auto-destroy.
-    let oid = spawn_ground_item(
+    // `_player.dropItem(DEATH, item, killer, true)`: on the ground it goes,
+    // within 25 of the corpse (Java's death-drop scatter, round 17; the port
+    // put it on the exact spot), exempt from auto-destroy.
+    let Some(oid) = crate::game_loop::items::ground_items::drop_item_from_player(
         world,
+        victim_oid,
         item_id,
         1,
         0,
-        pos.x,
-        pos.y,
-        pos.z,
-        0,
         DropSource::CursedWeapon,
-    );
+    ) else {
+        return;
+    };
     {
         let cw = &mut world.cursed_weapons[idx];
         cw.is_activated = false;

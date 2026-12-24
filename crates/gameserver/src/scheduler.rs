@@ -844,6 +844,10 @@ pub enum ScheduledTask {
     DuelTick {
         duel_id: u32,
     },
+    /// `ScheduleEndDuelTask`: end a decided duel, 5 s after the kneel.
+    DuelEnd {
+        duel_id: u32,
+    },
     /// The 15 s loot-rule-change window elapsed without unanimous approval
     /// (`Party.PARTY_DISTRIBUTION_TYPE_REQUEST_TIMEOUT`).
     PartyLootChangeTimeout {
@@ -1168,6 +1172,11 @@ pub enum ScheduledTask {
     /// row already removed by `//unjail`) no-ops.
     PunishmentExpire {
         punishment_id: i32,
+    },
+    /// `EnterWorld`'s "Chat banned icon" task, 5.5 s after the login: a
+    /// player still chat banned gets the `NO_CHAT` abnormal visual.
+    ChatBanVisual {
+        object_id: i32,
     },
     /// `JailHandler`'s `ThreadPool.schedule(new TeleportTask(player,
     /// JailZone.getLocationIn()/Out()), 2000)`: the jail's scattering

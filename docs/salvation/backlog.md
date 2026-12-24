@@ -17,7 +17,6 @@ need an audit first. V items come first in each group.
 ## Items
 
 - [ ] **V** Augment/option `AttackTrait` and `DefenceTrait` effects (340 + 672 options) do nothing: the option runtime (`game_loop/stats/options.rs`) folds only stat modifiers; needs a trait fold on equip/unequip — round13-stat-registries §3.3, round13-skill-trees-item-data §8
-- [ ] **V** Cursed weapon drop: Java's checkDrop excludes Defender/Guard/GrandBoss/FeedableBeast/FortCommander and drops through dropItem (scatter, instance, 15 s protection); the port refuses cursed killers and every raid, drops on the exact spot with no protection, and checks the cursed branch before the pickup gates — round13-skill-trees-item-data §7.1.5
 - [ ] **M** Freight to an offline recipient is refused after the fact (items and fee come back a moment later); Java refuses up front — 2026-12-22 §Status (Freight)
 - [ ] **M** Not compared: augment options when equipped — instant option effects, reuse-timestamp restore (SkillCoolTime), subclass-change removeBonus vs Options.apply/remove — 2026-12-22-round2 §Crafting/augment, Not reached
 - [ ] **M** Not compared: how enchanting interacts with augments and attributes — 2026-12-22-round2 §Crafting/augment, Not reached
@@ -45,9 +44,7 @@ need an audit first. V items come first in each group.
 - [ ] **M** Not compared: visual-set skills (applyVisualSetSkills) — round12-items-b §Not reached
 - [ ] **M** Not compared: Item.dropMe geodata Z/position clamp — round12-items-b §Not reached
 - [ ] **M** Not compared: Item.updateDatabase lazy-update and LEASE rules — round12-items-b §Not reached
-- [ ] **M** CursedWeapon.activate has no mounted check — round13-skill-trees-item-data §7.1.6
 - [ ] **M** CursedWeaponsManager.controlPlayers at boot (reset reputation on stray holders) not ported — round13-skill-trees-item-data §7.1.6
-- [ ] **M** Cursed weapon region message uses the monster's coordinates — round13-skill-trees-item-data §7.1.6
 - [ ] **M** ItemsOnGroundManager: the port stores drop_time -1 for an NPC drop whose decay is not armed (Java keeps a real stamp) — round13-skill-trees-item-data §7.2.3
 - [ ] **M** Loot protection: Java has ownerId (CC-aware) plus DropProtection (15 s, killer's party only) on every NPC drop; the port has one CC-aware owner check, so a CC member outside the killer's party loots at once — round13-skill-trees-item-data §7.3.1
 - [ ] **M** The `pets` DB row is deleted on only three item-destroy paths; should be every collar destroy — round13-skill-trees-item-data §7.3.2
@@ -136,7 +133,6 @@ need an audit first. V items come first in each group.
 - [ ] **M** Not audited: Npc.getCastle/getClanHall lookups and their range rules — round9-hp-npc §Not reached
 - [ ] **M** Not audited: Attackable.returnHome — round9-hp-npc §Not reached
 - [ ] **M** Not audited: Playable.checkIfPvP and the rest of Playable after doDie — round9-hp-npc §Not reached
-- [ ] **M** Duel 1v1 does not check Java's zone list or isDuelistInPvp (only separation and the interrupt) — round9-hp-npc §Not reached
 - [ ] **M** DecoyClick not compared; reachable now that round 13 spawns a real Decoy (Confusion Decoy 10775) — round10-item-click-handlers §Not reached
 - [ ] **M** setReputation guard wake (IDLE guards go ACTIVE when a player turns PK) not ported; port guards always scan — round10-player-a §2.4
 - [ ] **M** PlayerAI.onActionAttacked from SkillCaster (bad non-damage skill on a player): the servitor owner-defence hook sits only on the damage path — round10-player-ai §Not reached
@@ -218,7 +214,6 @@ need an audit first. V items come first in each group.
 - [ ] **M** `QuestList` lists started quests in map order — round14-npc-dialogs-messages §4.3
 - [ ] **M** The 77 Java `broadcastPacket(new NpcSay…)` sites are not told apart from `broadcastSay` in scripts using `ctx.npc_say` (all get the 1250 radius) — round14-npc-dialogs-messages §5.3
 - [ ] **M** `SmParam::SkillName` has no sub-level and no display-id text branch (24 sites) — round14-npc-dialogs-messages §6.3
-- [ ] **M** Radar keeps no marker set, so `removeAllMarkers` is not reproduced — round14-npc-dialogs-messages §6.7
 - [ ] **M** PetManager: `EvolveFinalizer`'s `MagicSkillLaunched` 900 ms after an evolve/restore — round14-summons-pets §4.6
 - [ ] **V** Client check: the summon-type byte now follows Java (servitor 1, pet 2); confirm the pet/servitor windows and party summon rows — round14-summons-pets §1.1
 - [ ] **V** Client check: type-1 `ExShowScreenMessage` (TvT banners, Sibi coin line) and the SystemMessage byte parameter (type 20, CoC countdown) — round14-npc-dialogs-messages §6
@@ -227,13 +222,11 @@ need an audit first. V items come first in each group.
 - [ ] **M** A party room's own leader outside the level band he set is still seated (Java refuses) — round15-party-window-rooms §2.8
 - [ ] **M** Party room titles are cut to 21 characters — round15-party-window-rooms §2.9
 - [ ] **M** Party, clan and alliance invites share one request slot (`PendingRequest`): a pending party invite makes a clan invite answer "on another task" — round15-party-window-rooms §4.3
-- [ ] **M** Radar keeps no per-player marker list (`clearRadar` per marker, `loadMarkers` after teleport, `removeRadar`) — round15-quest-api §6.1
 - [ ] **M** Monster Race `mdt_history` stores lanes 1–8 where Java stores indexes, so the running race's history row reads "0 Lane" — round15-residences-minigames-seasonal §8.6
 - [ ] **M** Door max HP, HP percentage, target window and regeneration ignore the castle door upgrade ratio (only spawn HP uses it) — round16-castles-forts §2.4
 - [ ] **M** `FameTask`'s `UserInfo` goes to onlookers too (Java: the player alone) — round16-castles-forts §8.3
-- [ ] **M** Duel lifecycle (model batch 19): 1v1 countdown also says "4 sec" (Java silent above 3); Java's 1v1 timing 3 s / 20 s at count 4 / 3 s; result message after `ExDuelEnd` (Java before); surrender applied at once (Java at the next 1 s check); party duel opponents' panels after Ready/Start — round16-cc-duels-side-systems §Left
 - [ ] **M** MPCC room: the leader ousting himself (Java: leave with handover) is ignored — round16-cc-duels-side-systems §3.3
-- [ ] **M** `ExStorageMaxCount`'s subclass-lock gate and 300 ms debounce; `remove_skill_shortcuts` sends one `ShortcutInit` for several slots (Java one each) — round16-skill-progression-windows §2.4, §4.4
+- [ ] **M** `ExStorageMaxCount`'s subclass-lock gate and 300 ms debounce — round16-skill-progression-windows §2.4
 - [ ] **M** `ON_PLAYER_ABILITY_POINTS_CHANGED` fires once per learn and not on reset (only listener Q10811 unaffected) — round16-skill-progression-windows §6.1
 - [ ] **V** Macros holding a SHORTCUT command are refused (SM 810): a port-only anti-AFK rule Java does not have — needs the user's decision — round16-skill-progression-windows §3.3
 
@@ -313,7 +306,6 @@ need an audit first. V items come first in each group.
 - [ ] **M** HWID bans re-check only on the next HWID packet; no immediate kick when applied (BanHandler HWID arm) — round12-bypass-board-commands §2.5
 - [ ] **M** `//geomap_reload` (GeoEngine.reloadRegion) not ported; needs the region table behind a lock or atomic swap — round12-geodata §Left
 - [ ] **M** Shutdown: restart/shutdown exit codes, `PrecautionaryRestartManager`, DB backup; per-manager save list not checked one by one — round15-lifecycle-vehicles §Left
-- [ ] **M** Petition ids come from a private counter, not IdManager — round16-admin-services §Left
 
 ## Data/datapack
 
@@ -335,7 +327,6 @@ need an audit first. V items come first in each group.
 - [ ] **M** Siege kill/death counters are kept per siege, not on the clan as Java does — 2026-12-22 §Status (Siege counters)
 - [ ] **M** Class switch: `character_skills_save` rows for a non-active class from before the per-class store can bring back an old buff on the first switch (needs a one-off cleanup) — 2026-12-22 §Status (Class switch)
 - [ ] **M** Not compared: voiced handler internals (`.offline`, `.premium`, auto-play, banking texts) — 2026-12-22-round2 §Chat, Not covered
-- [ ] **M** Not compared: contacts (`contacts.rs`) — 2026-12-22-round2 §Chat, Not covered, round9-town-npcs §Not reached
 - [ ] **M** Not compared: provisional clan halls and the 33360 manager branch (ClanHallManager-01b/11b, zone-based Npc.getClanHall()) — 2026-12-22-round2 §Clan halls, Not covered
 - [ ] **M** Not compared: ClanHallZone flag users, restart-to-clan-hall location, EXP restore arithmetic — 2026-12-22-round2 §Clan halls, Not covered
 - [ ] **M** Not compared: the ~80 other isInOlympiadMode()/inObserverMode() call sites (skill conditions, dispels, CallPc, trade/party/friend refusals, AutoPotion) — 2026-12-23-round3 §Olympiad, Not reached

@@ -119,11 +119,10 @@ fn missed_roll_drops_nothing() {
     );
 }
 
-/// A monster killed by a player who ALREADY wields a cursed weapon can't drop
-/// another (Java's `checkDrop` skips active weapons, and a cursed wielder is
-/// excluded via the item flag).
+/// Java's `checkDrop` does not ask whether the looter already wields a
+/// cursed weapon (round 17): the roll is made and the weapon drops.
 #[test]
-fn cursed_killer_gets_no_drop() {
+fn cursed_killer_still_rolls_the_drop() {
     let (mut world, _db, _db_rx, _l) = test_world();
     load_cursed_weapons(&mut world);
     let _rx = ingame_player_access(&mut world, 1, KILLER_OID, 0);
@@ -134,30 +133,33 @@ fn cursed_killer_gets_no_drop() {
         .cursed_weapon_equipped_id = 8689;
     add_test_npc(&mut world, MONSTER_OID, 900001, "Monster", 20, 500, 600, 0);
 
-    world.force_roll(0); // would hit if the killer were eligible
+    world.force_roll(0);
     cursed_weapon::on_monster_killed(&mut world, MONSTER_OID, KILLER_OID);
 
-    assert_eq!(
-        ground_item_count(&world),
-        0,
-        "a cursed wielder triggers no new drop"
-    );
-    // The forced roll was never consumed (we bailed before rolling).
-    assert_eq!(world.forced_rolls_front(), Some(0), "roll not reached");
+    assert_eq!(ground_item_count(&world), 1, "the weapon dropped");
 }
 
-/// A raid boss kill never drops a cursed weapon (Java excludes `GrandBoss`).
+/// A grand boss kill never drops a cursed weapon (Java excludes `GrandBoss`).
 #[test]
-fn raid_kill_drops_nothing() {
+fn grand_boss_kill_drops_nothing() {
     let (mut world, _db, _db_rx, _l) = test_world();
     load_cursed_weapons(&mut world);
     let _rx = ingame_player_access(&mut world, 1, KILLER_OID, 0);
-    add_test_npc(&mut world, MONSTER_OID, 900002, "RaidBoss", 60, 500, 600, 0);
+    add_test_npc(
+        &mut world,
+        MONSTER_OID,
+        900002,
+        "GrandBoss",
+        60,
+        500,
+        600,
+        0,
+    );
 
     world.force_roll(0);
     cursed_weapon::on_monster_killed(&mut world, MONSTER_OID, KILLER_OID);
 
-    assert_eq!(ground_item_count(&world), 0, "raid boss is excluded");
+    assert_eq!(ground_item_count(&world), 0, "grand boss is excluded");
 }
 
 /// Picking up a dropped cursed weapon curses the picker — driven through the
@@ -190,6 +192,11 @@ fn pickup_curses_the_finder() {
 
     world.force_roll(0);
     cursed_weapon::on_monster_killed(&mut world, MONSTER_OID, KILLER_OID);
+    // The drop is the killer's for 15 s (`Npc.dropItem`'s protection).
+    advance_ticks(
+        &mut world,
+        crate::game_loop::items::ground_items::LOOT_PROTECTION_TICKS,
+    );
     drain(&mut killer_rx);
     drain(&mut picker_rx);
     while db_rx.try_recv().is_ok() {}
@@ -257,6 +264,11 @@ fn already_cursed_picker_consumes_the_weapon() {
 
     world.force_roll(0);
     cursed_weapon::on_monster_killed(&mut world, MONSTER_OID, KILLER_OID);
+    // The drop is the killer's for 15 s (`Npc.dropItem`'s protection).
+    advance_ticks(
+        &mut world,
+        crate::game_loop::items::ground_items::LOOT_PROTECTION_TICKS,
+    );
     let idx = cw_idx(&world, ZARICHE);
     let ground_oid = world.cursed_weapons[idx].dropped_item_oid;
 
@@ -291,6 +303,11 @@ fn expiry_removes_ungrabbed_drop() {
 
     world.force_roll(0);
     cursed_weapon::on_monster_killed(&mut world, MONSTER_OID, KILLER_OID);
+    // The drop is the killer's for 15 s (`Npc.dropItem`'s protection).
+    advance_ticks(
+        &mut world,
+        crate::game_loop::items::ground_items::LOOT_PROTECTION_TICKS,
+    );
     drain(&mut rx);
     while db_rx.try_recv().is_ok() {}
 
@@ -328,6 +345,11 @@ fn premature_expiry_is_ignored() {
 
     world.force_roll(0);
     cursed_weapon::on_monster_killed(&mut world, MONSTER_OID, KILLER_OID);
+    // The drop is the killer's for 15 s (`Npc.dropItem`'s protection).
+    advance_ticks(
+        &mut world,
+        crate::game_loop::items::ground_items::LOOT_PROTECTION_TICKS,
+    );
     let idx = cw_idx(&world, ZARICHE);
     world.cursed_weapons[idx].end_time = now_millis_test() + 10 * 60_000; // 10 min out
 
@@ -359,6 +381,11 @@ fn scheduled_expiry_fires_through_loop() {
 
     world.force_roll(0);
     cursed_weapon::on_monster_killed(&mut world, MONSTER_OID, KILLER_OID);
+    // The drop is the killer's for 15 s (`Npc.dropItem`'s protection).
+    advance_ticks(
+        &mut world,
+        crate::game_loop::items::ground_items::LOOT_PROTECTION_TICKS,
+    );
     let idx = cw_idx(&world, ZARICHE);
     // Make the deadline due now and re-arm a zero-delay task so a single tick
     // fires it through `ScheduledTask::CursedWeaponExpiry`.
@@ -1110,6 +1137,11 @@ fn pickup_inherits_the_drops_deadline() {
     add_test_npc(&mut world, MONSTER_OID, 900001, "Monster", 20, 500, 600, 0);
     world.force_roll(0);
     cursed_weapon::on_monster_killed(&mut world, MONSTER_OID, KILLER_OID);
+    // The drop is the killer's for 15 s (`Npc.dropItem`'s protection).
+    advance_ticks(
+        &mut world,
+        crate::game_loop::items::ground_items::LOOT_PROTECTION_TICKS,
+    );
     drain(&mut killer_rx);
 
     let idx = cw_idx(&world, ZARICHE);
@@ -1390,6 +1422,11 @@ fn the_drop_announce_carries_the_zone_coordinates() {
     world.force_roll(0);
 
     cursed_weapon::on_monster_killed(&mut world, MONSTER_OID, KILLER_OID);
+    // The drop is the killer's for 15 s (`Npc.dropItem`'s protection).
+    advance_ticks(
+        &mut world,
+        crate::game_loop::items::ground_items::LOOT_PROTECTION_TICKS,
+    );
 
     let pkt = drain(&mut killer_rx)
         .into_iter()

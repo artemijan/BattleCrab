@@ -156,7 +156,10 @@ pub(crate) fn on_request_petition(world: &mut World, client_id: u32, body: &[u8]
     }
 
     let name = player_name_or_empty(world, sender);
-    let id = world.petitions.submit(sender, name.clone(), content, ptype);
+    let pooled = world.alloc_object_id();
+    let id = world
+        .petitions
+        .submit(pooled, sender, name.clone(), content, ptype);
     send_sm(
         world,
         sender,
@@ -595,9 +598,10 @@ pub(crate) fn force_petition(world: &mut World, gm: i32, target: i32, text: &str
         return false;
     };
     let name = player_name_or_empty(world, target);
+    let pooled = world.alloc_object_id();
     let id = world
         .petitions
-        .submit(target, name, text.to_string(), ptype);
+        .submit(pooled, target, name, text.to_string(), ptype);
     accept_petition(world, gm, id);
     true
 }

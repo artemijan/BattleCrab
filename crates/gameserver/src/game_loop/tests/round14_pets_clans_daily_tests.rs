@@ -243,7 +243,7 @@ fn a_duellists_bars_reach_the_opponent() {
         "nothing during the countdown"
     );
 
-    advance_ticks(&mut world, 60);
+    advance_ticks(&mut world, 260);
     assert!(
         world.duels.values().all(|d| d.countdown <= 0),
         "duel is live"

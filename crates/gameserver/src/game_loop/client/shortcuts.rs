@@ -330,9 +330,10 @@ pub(crate) fn update_skill_shortcuts(
 
 /// Port of the `Player.removeSkill` shortcut cascade: drop every panel slot
 /// holding `skill_id` as a SKILL shortcut (transform skills 3080–3259 are left
-/// in place, per Java), persist each deletion, and re-send the panel once
-/// (Java's `deleteShortCut` → `ShortCutInit`). Used when a delevel removes a
-/// skill outright.
+/// in place, per Java), each through [`delete_shortcut`] — Java's
+/// `deleteShortcut` per slot, so one `ShortcutInit` (and the auto-shot
+/// re-light) per slot removed (round 17; the port sent one for all). Used
+/// when a delevel removes a skill outright.
 pub(crate) fn remove_skill_shortcuts(world: &mut World, object_id: i32, skill_id: i32) {
     if (3080..=3259).contains(&skill_id) {
         return;
@@ -349,12 +350,17 @@ pub(crate) fn remove_skill_shortcuts(world: &mut World, object_id: i32, skill_id
     if victims.is_empty() {
         return;
     }
-    if let Some(shortcuts) = world.objects.get_component_mut::<Shortcuts>(&object_id) {
-        for &(slot, page) in &victims {
-            shortcuts.remove(slot, page);
+    let Some(client_id) = crate::game_loop::helpers::client_for_player(world, object_id) else {
+        if let Some(shortcuts) = world.objects.get_component_mut::<Shortcuts>(&object_id) {
+            for &(slot, page) in &victims {
+                shortcuts.remove(slot, page);
+            }
         }
+        return;
+    };
+    for (slot, page) in victims {
+        delete_shortcut(world, client_id, object_id, slot, page);
     }
-    send_shortcut_init(world, object_id);
 }
 
 /// `ShortCutInit` — the whole panel to the player.

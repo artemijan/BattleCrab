@@ -338,6 +338,8 @@ pub(crate) fn remove_party_member(
         party.members.retain(|&m| m != leaver);
     }
     world.objects.remove_component::<PartyRef>(&leaver);
+    // `if (player.isInDuel()) DuelManager.onRemoveFromParty(player)`.
+    crate::game_loop::combat::duel::on_remove_from_party(world, leaver);
 
     let leaver_name = player_name_or_empty(world, leaver);
     match leave_type {
@@ -414,6 +416,8 @@ pub(crate) fn disband_party(world: &mut World, party_id: u32) {
         // dissolve SM is.
         super::apply_tactical_signs(world, party_id, m, true);
         world.objects.remove_component::<PartyRef>(&m);
+        // Java's per-member `removePartyMember` → `onRemoveFromParty`.
+        crate::game_loop::combat::duel::on_remove_from_party(world, m);
         send_to_player(world, m, sm.clone());
         send_to_player(world, m, server_packets::party_small_window_delete_all());
     }

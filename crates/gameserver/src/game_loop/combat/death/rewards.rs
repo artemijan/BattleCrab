@@ -190,6 +190,9 @@ pub(crate) fn calculate_rewards(world: &mut World, npc_oid: i32, killer_oid: i32
                 .then_some(killer_oid)
         });
     if let Some(looter) = looter {
+        // `doItemDrop`'s `CursedWeaponsManager.checkDrop(this, player)`,
+        // before the spoil and the death drops.
+        crate::game_loop::items::cursed_weapon::on_monster_killed(world, npc_oid, looter);
         // `doItemDrop`: a mob that died spoiled rolls its `<spoil>` list into
         // the sweep loot (`DropType.SPOIL`), stashed on the corpse until a
         // `Sweeper` cast claims it. The level-gap gate uses the same main
@@ -1439,7 +1442,12 @@ pub(crate) fn on_die_drop_item(world: &mut World, victim_oid: i32, killer_oid: i
         // `dropItem(ItemProcessType.DEATH, itemDrop, killer, true)`: scattered
         // around the corpse, and the victim is told what went.
         if let Some(ground_oid) = crate::game_loop::items::ground_items::drop_item_from_player(
-            world, victim_oid, item_id, count, enchant,
+            world,
+            victim_oid,
+            item_id,
+            count,
+            enchant,
+            crate::game_loop::items::ground_items::DropSource::Player,
         ) {
             crate::game_loop::items::ground_items::set_carried(world, ground_oid, src);
         }
