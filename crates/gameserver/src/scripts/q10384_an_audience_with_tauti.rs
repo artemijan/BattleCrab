@@ -53,7 +53,7 @@ impl QuestScript for Q10384AnAudienceWithTauti {
 
     fn on_event(&self, ctx: &mut QuestCtx, event: &str) -> Option<String> {
         if !ctx.has_qs() {
-            return None;
+            return Some(ctx.no_quest_html());
         }
         match event {
             "maestro_ferguson_q10384_02.htm"
@@ -79,7 +79,8 @@ impl QuestScript for Q10384AnAudienceWithTauti {
                 ctx.give_items(BOTTLE_OF_TAUTIS_SOUL, 1);
                 ctx.exit_quest(false, true);
             }
-            _ => return None,
+            // Java's page is the no-quest one unless an event names another.
+            _ => return Some(ctx.no_quest_html()),
         }
         Some(event.to_string())
     }
@@ -90,8 +91,11 @@ impl QuestScript for Q10384AnAudienceWithTauti {
             (FERGASON, _) if ctx.is_created() => "maestro_ferguson_q10384_01.htm",
             (FERGASON, _) if ctx.is_completed() => "maestro_ferguson_q10384_07.html",
             _ if !ctx.is_started() => return Some(ctx.no_quest_html()),
-            (FERGASON, 3) => "maestro_ferguson_q10384_09.html",
-            (FERGASON, _) => "maestro_ferguson_q10384_08.html",
+            (FERGASON, 1 | 2) => "maestro_ferguson_q10384_08.html",
+            (FERGASON, 3) if ctx.quest_items_count(TAUTIS_FRAGMENT) > 0 => {
+                "maestro_ferguson_q10384_09.html"
+            }
+            (FERGASON, _) => return Some(ctx.no_quest_html()),
             _ => "sofa_aku_q10384_01.html",
         };
         Some(page.to_string())

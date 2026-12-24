@@ -91,17 +91,16 @@ impl QuestScript for Q10375SuccubusDisciples {
 
     fn on_talk(&self, ctx: &mut QuestCtx) -> Option<String> {
         ctx.ensure_qs();
+        // Java turns away all but the third class before it looks at the
+        // quest's state, so a finished quest too.
+        if !ctx.is_in_category("FOURTH_CLASS_GROUP") {
+            return Some("noClass.html".to_string());
+        }
         if ctx.is_completed() {
             return Some(ctx.already_completed_html());
         }
         let page = match (ctx.npc_id, ctx.cond()) {
-            (_, _) if ctx.is_created() && !ctx.is_in_category("FOURTH_CLASS_GROUP") => {
-                "noClass.html"
-            }
             (_, _) if ctx.is_created() => "32140-01.htm",
-            (_, _) if ctx.is_started() && !ctx.is_in_category("FOURTH_CLASS_GROUP") => {
-                "noClass.html"
-            }
             (_, 1) if ctx.is_started() => "32140-07.html",
             (_, 2) if ctx.is_started() => "32140-03.html",
             (_, 3) if ctx.is_started() => "32140-04.html",

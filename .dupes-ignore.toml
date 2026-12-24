@@ -3049,3 +3049,27 @@ reason = "Java's two skill-browser rows (adminAddClassSkillList levels vs the cl
 [[ignore]]
 fingerprint = "97ffbe81df5ba2f3"
 reason = "PlaySound writers for different Java constructor uses; each is its own packet shape"
+
+[[ignore]]
+fingerprint = "64d8a9c2b84163e0"
+reason = "each quest's own event table: its own pages, steps and rewards"
+
+[[ignore]]
+fingerprint = "903e27a31599f2cb"
+reason = "each quest's own event table: its own pages, steps and rewards"
+
+[[ignore]]
+fingerprint = "b2c2345bc396799c"
+reason = "each quest's own event table: its own pages, steps and rewards"
+
+[[ignore]]
+fingerprint = "1e22fa1828b83d41"
+reason = "each quest's own event table: its own pages, steps and rewards"
+
+[[ignore]]
+fingerprint = "a1b7aa253ac44a78"
+reason = "each quest's own event table: its own pages, steps and rewards"
+
+[[ignore]]
+fingerprint = "6c04a0f5c4a24389"
+reason = "each quest's own talk table: its own NPCs, steps and pages"

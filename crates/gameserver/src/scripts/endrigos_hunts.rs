@@ -127,10 +127,15 @@ impl QuestScript for EndrigosHunt {
     }
 
     fn on_event(&self, ctx: &mut QuestCtx, event: &str) -> Option<String> {
+        // 10380's answer is the no-quest page unless an event names another;
+        // 10379's is none.
+        let refused = |ctx: &QuestCtx| (self.id == Q10380.id).then(|| ctx.no_quest_html());
         if !ctx.has_qs() {
-            return None;
+            return refused(ctx);
         }
-        let page = event.strip_prefix(&self.page(""))?;
+        let Some(page) = event.strip_prefix(&self.page("")) else {
+            return refused(ctx);
+        };
         if page == self.start {
             if !ctx.is_created() || self.start_condition_html(ctx).is_some() {
                 return None;
@@ -139,7 +144,7 @@ impl QuestScript for EndrigosHunt {
             ctx.npc_say(self.lines.0);
         } else if page == self.reward {
             if !ctx.is_cond(self.done) {
-                return None;
+                return refused(ctx);
             }
             ctx.npc_say(self.lines.2);
             if self.prey == SCALDISECT {
@@ -152,7 +157,7 @@ impl QuestScript for EndrigosHunt {
             }
             ctx.exit_quest(false, true);
         } else if !self.pages.contains(&page) {
-            return None;
+            return refused(ctx);
         }
         Some(event.to_string())
     }

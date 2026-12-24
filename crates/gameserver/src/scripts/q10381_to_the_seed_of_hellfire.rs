@@ -79,7 +79,7 @@ impl QuestScript for Q10381ToTheSeedOfHellfire {
             (KEUCEREUS, _) if ctx.is_created() => "32548-01.htm",
             (KEUCEREUS, _) if ctx.is_completed() => "32548-05.html",
             _ if !ctx.is_started() => return Some(ctx.no_quest_html()),
-            (KEUCEREUS, _) => "32548-04.html",
+            (KEUCEREUS, 1) => "32548-04.html",
             (KBALDIR, 1) => "32733-01.html",
             (KBALDIR, 2) => "32733-04.html",
             (SIZRAK, 2) => "33669-01.html",

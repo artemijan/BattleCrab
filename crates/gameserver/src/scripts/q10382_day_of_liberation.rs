@@ -48,7 +48,7 @@ impl QuestScript for Q10382DayOfLiberation {
 
     fn on_event(&self, ctx: &mut QuestCtx, event: &str) -> Option<String> {
         if !ctx.has_qs() {
-            return None;
+            return Some(ctx.no_quest_html());
         }
         match event {
             "sofa_sizraku_q10382_02.htm" | "sofa_sizraku_q10382_09.html" => {}

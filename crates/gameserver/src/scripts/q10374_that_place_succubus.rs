@@ -89,14 +89,16 @@ impl QuestScript for Q10374ThatPlaceSuccubus {
 
     fn on_talk(&self, ctx: &mut QuestCtx) -> Option<String> {
         ctx.ensure_qs();
+        // Java turns away all but the third class at Zenya before it looks at
+        // the quest's state.
+        if ctx.npc_id == ZENYA && !ctx.is_in_category("FOURTH_CLASS_GROUP") {
+            return Some("noClass.html".to_string());
+        }
         if ctx.is_completed() {
             return Some(ctx.already_completed_html());
         }
         let page = match (ctx.npc_id, ctx.cond()) {
             (ANDREI, _) if ctx.is_created() => "31292-01.htm",
-            (ZENYA, _) if ctx.is_started() && !ctx.is_in_category("FOURTH_CLASS_GROUP") => {
-                "noClass.html"
-            }
             (ANDREI, 1) if ctx.is_started() => "31292-04.html",
             (ANDREI, 2) if ctx.is_started() => "31292-04.html",
             (AGNES, 1) if ctx.is_started() => "31588-01.html",
