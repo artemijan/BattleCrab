@@ -227,8 +227,6 @@ need an audit first. V items come first in each group.
 
 - [ ] **M** Not checked: whether the start-of-siege teleport PvP-flags evicted players through zone revalidation (Java evicts before it activates the zone) — 2026-12-23-round3 §Sieges, Not reached
 - [ ] **M** Not compared: castle chamberlain door/trap prices and function rental, mass gatekeeper, Venom, the siege RelationChanged bits — 2026-12-23-round3 §Sieges, Not reached
-- [ ] **M** Valakas target choice: Java targets any visible living playable, summons included, and keeps it while it stays in his region; the port takes living players in lair zone 13010 only — round5-bosses-a §6.7
-- [ ] **M** Frintezza song debuff: Java calls doCast once per player, so only the first player's cast lands; the port debuffs everyone (copying needs an NPC cast queue) — round5-bosses-a §8.8
 - [ ] **M** Baium PLAYER_PORT/SPAWN_ARCHANGEL fallback picks the nearest lair player; Java takes the first its scan yields — round5-bosses-a §2.4
 - [ ] **M** Zaken CavernOfThePirateCaptain `call`: the port also checks the player is still in the instance before the crew attacks — round5-bosses-a §9
 - [ ] **M** Octavis ATTACK_TIMER range test is 3D in the port, 2D in Java — round5-bosses-b §4.2
@@ -238,9 +236,7 @@ need an audit first. V items come first in each group.
 - [ ] **M** Not audited: instance scripts SSQDisciplesNecropolisPast (196's Seals of Binding, Lilims, doors) and SSQSanctumOftheLordsOfDawn — round9-quests §Not reached
 - [ ] **M** Not compared: Seven Signs/Freya instance templates' spawn lists and door states beyond what the scripts name — round9-quests §Not reached
 - [ ] **M** Not audited: Ice Queen's Castle fights (IceQueensCastle, IceQueensCastleBattle, FreyasSteward, Sirra), only the 10285/10286 hand-offs — round9-quests §Not reached
-- [ ] **J** Valakas entry counter never resets (Java bug copied) — round5-bosses-a §6.8
 - [ ] **J** Sailren: a kill outside the zone is ignored (Java behaviour copied) — round5-bosses-a §7.9
-- [ ] **J** Frintezza suicide soldier 18333: Java throws an NPE here; the port's path not reviewed — round5-bosses-a §8.9
 - [ ] **J** Anais CHECK with only summons attacking: Java NPEs; the port returns before spawning the ward but still spends the furnace count — round5-bosses-b §1.2
 - [ ] **J** Lindvior: the ten-minute `clean`/_collapseTask after `lindvior5` not ported; `lindvior4` small-whirlwind deletion replaced by F239's health-mark stages — round5-bosses-b §3.2, §Not reached
 - [ ] **M** Freya's movie group is the instance's players, not Java's 8000 range — round14-npc-dialogs-messages §7.5

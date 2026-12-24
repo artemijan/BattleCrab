@@ -118,6 +118,11 @@ fn call_warden(ctx: &mut QuestCtx, world: i32) {
 }
 
 /// Every two seconds: a step nearer, or he feeds on the warden before him.
+///
+/// He feeds once, as in Java: the walk ends with the drain. Round 18: the port
+/// had kept the walk going after it, so a warden let live was drained again
+/// every time the skill's ten-second reuse ran out. A drain that does not
+/// start (he is busy casting) is tried again two seconds later.
 fn walk(ctx: &mut QuestCtx, world: i32) {
     let warden = ctx.npc;
     let Some(balok) = balok(ctx, world) else {
@@ -131,7 +136,9 @@ fn walk(ctx: &mut QuestCtx, world: i32) {
     } else {
         ctx.stop_skill_effects(warden, INVINCIBILITY.0);
         ctx.npc_enable_core_ai(warden);
-        ctx.npc_do_cast(balok, balok, DARKNESS_DRAIN);
+        if ctx.npc_do_cast(balok, balok, DARKNESS_DRAIN) {
+            return;
+        }
     }
     ctx.add_timer(WALK, 2000, warden, 0);
 }

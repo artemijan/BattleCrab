@@ -42,8 +42,11 @@ const TEREDOR_POISON: i32 = 14112;
 const TEREDOR_SUMMONS_SUBORDINATE: i32 = 1811220;
 const TOP_CENTER: i32 = 2;
 
-/// Teredor walks off when his HP falls to each of these.
-const STAGES: [f64; 4] = [0.8, 0.6, 0.4, 0.2];
+/// Teredor walks off when his HP, in whole percent as Java's
+/// `getCurrentHpPercent` truncates it, falls to each of these. Java's bands
+/// are `80..60`, `60..40`, `40..20` and `< 20`, tried in that order, so 60, 40
+/// and 20 still belong to the band above.
+const STAGES: [i32; 4] = [80, 59, 39, 19];
 /// And the chance, from each on, that a blow is answered with poison.
 const POISON_CHANCE: [i32; 4] = [1, 3, 5, 5];
 /// How many clouds he leaves on each walk.
@@ -360,8 +363,14 @@ impl QuestScript for TeredorWarzone {
         if ctx.instance_template(world) != TEMPLATE || ctx.npc_core_ai_disabled(npc) {
             return;
         }
-        let ratio = ctx.npc_hp_ratio();
-        let stage = STAGES.iter().filter(|&&s| ratio <= s).count();
+        let percent = (ctx.npc_hp_ratio() * 100.0) as i32;
+        let stage = STAGES.iter().filter(|&&s| percent <= s).count();
+        // Java rolls for the far poison on every blow, before the stages and
+        // apart from them (round 18: the port rolled it only in place of the
+        // stage's own roll, and not on the blow that sent him off).
+        if !within_3d(ctx.world, npc, ctx.player, 450.0) && ctx.roll(100) < 5 {
+            poison(ctx, 1);
+        }
         if stage as i32 > ctx.npc_var_int(STATUS) {
             ctx.set_npc_var_int(STATUS, stage as i32);
             match stage {
@@ -372,10 +381,7 @@ impl QuestScript for TeredorWarzone {
             walk_off(ctx);
             return;
         }
-        let far = !within_3d(ctx.world, npc, ctx.player, 450.0);
-        if far && ctx.roll(100) < 5 {
-            poison(ctx, 1);
-        } else if stage > 0 && ctx.roll(100) < POISON_CHANCE[stage - 1] {
+        if stage > 0 && ctx.roll(100) < POISON_CHANCE[stage - 1] {
             poison(ctx, if stage == 4 { 2 } else { 1 });
         }
     }

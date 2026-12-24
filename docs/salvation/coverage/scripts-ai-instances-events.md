@@ -112,7 +112,7 @@ Paths relative to `dist/game/data/scripts/`; port paths relative to `crates/game
 | `ai/areas/GardenOfSpirits/Isabella.java` | 142 | ported, not audited | scripts/area_scenes.rs |  | F256 |
 | `ai/areas/GardenOfSpirits/Rotoeh/Rotoeh.java` | 79 | ported, not audited | scripts/area_npcs.rs |  | F255 |
 | `ai/areas/GiantsCave/GiantsCave.java` | 137 | ported, not audited | scripts/area_npcs.rs |  | F255 |
-| `ai/areas/Giran/Kekropus/Kekropus.java` | 191 | ported, not audited | scripts/helios.rs |  | F240 |
+| `ai/areas/Giran/Kekropus/Kekropus.java` | 191 | audited | scripts/helios.rs | R18 `parity-audit-2026-12-24-round18-r18-bosses-seeds.md` §1 | F240 |
 | `ai/areas/GuillotineFortress/GuillotineFortress.java` | 113 | ported, not audited | scripts/guillotine_fortress.rs |  | F222 |
 | `ai/areas/GuillotineFortress/Spirit.java` | 139 | ported, not audited | scripts/guillotine_fortress.rs |  | F197 |
 | `ai/areas/Heine/WrapGate.java` | 77 | ported, not audited | scripts/area_npcs.rs |  | F255 |
@@ -198,10 +198,10 @@ Paths relative to `dist/game/data/scripts/`; port paths relative to `crates/game
 | Java path | Lines | Status | Port location | Audit ref / note | F |
 |---|---:|---|---|---|---|
 | `ai/bosses/Anais/Anais.java` | 192 | audited | scripts/anais.rs | R5-B §1 | F243 |
-| `ai/bosses/Anakim/Anakim.java` | 713 | ported, not audited | scripts/anakim_and_lilith.rs | R5-B calls it "audited before"; only the port-time F233 is on record | F211 F233 F246 |
+| `ai/bosses/Anakim/Anakim.java` | 713 | audited | scripts/anakim_and_lilith.rs | R18 `parity-audit-2026-12-24-round18-r18-bosses-seeds.md` §2 | F211 F233 F246 |
 | `ai/bosses/Antharas/Antharas.java` | 1308 | audited | game_loop/npc/bosses/antharas.rs, scripts/antharas_heart.rs | R5-A §1 + R6 (branch a0202ff) |  |
 | `ai/bosses/Baium/Baium.java` | 1015 | audited | game_loop/npc/bosses/baium.rs, scripts/baium.rs | R5-A §2 + R6 (branch a0202ff) |  |
-| `ai/bosses/Balok/BalokWarzone.java` | 340 | ported, not audited | scripts/balok_warzone.rs | R5-B calls it "audited before"; only F238 on record | F238 |
+| `ai/bosses/Balok/BalokWarzone.java` | 340 | audited | scripts/balok_warzone.rs | R18 `parity-audit-2026-12-24-round18-r18-bosses-seeds.md` §3; Left: `removeNpcs` on the kill | F238 |
 | `ai/bosses/Baylor/BaylorWarzone.java` | 386 | audited | scripts/baylor_warzone.rs | R5-A §10 + R6 (branch adb8076) | F236 |
 | `ai/bosses/Beleth/Beleth.java` | 812 | audited | scripts/beleth.rs | R5-A §11 + R6 (branch adb8076) | F232 F270 |
 | `ai/bosses/Beleth/Wormhole/Wormhole.java` | 126 | audited | scripts/beleth.rs | R5-A "Compared and found matching" | F232 |
@@ -211,15 +211,15 @@ Paths relative to `dist/game/data/scripts/`; port paths relative to `crates/game
 | `ai/bosses/Freya/IceQueensCastleBattle/IceQueensCastleBattle.java` | 1250 | audited | scripts/ice_queens_castle_battle.rs | R5-B §7 | F208 |
 | `ai/bosses/Freya/Jinia/Jinia.java` | 105 | audited | scripts/freya_jinia.rs | R5-B §7 | F207 F208 |
 | `ai/bosses/Freya/Sirra/Sirra.java` | 65 | audited | scripts/freya_sirra.rs | R5-B §7 | F207 |
-| `ai/bosses/Frintezza/LastImperialTomb.java` | 1061 | audited | scripts/last_imperial_tomb.rs, game_loop/npc/bosses/frintezza.rs | R5-A §8 + R6 (branch adb8076); song debuff roll left |  |
+| `ai/bosses/Frintezza/LastImperialTomb.java` | 1061 | audited | scripts/last_imperial_tomb.rs, game_loop/npc/bosses/frintezza.rs | R5-A §8 + R6 (branch adb8076); song roll and suicidal soldier: R18 `parity-audit-2026-12-24-round18-r18-bosses-seeds.md` §8 |  |
 | `ai/bosses/Frintezza/ScarletVanHalisha.java` | 275 | audited | game_loop/npc/bosses/frintezza.rs | R5-A §8.7 (Scarlet AI, R6 branch adb8076) |  |
-| Helios forms, 3 files in `ai/bosses/Helios/`: Helios1.java (187), Helios2.java (187), Helios3.java (192) | 566 | ported, not audited | scripts/helios.rs |  | F240 |
-| `ai/bosses/Helios/RoyalArchmageMinion.java` | 182 | ported, not audited | scripts/helios.rs |  | F240 |
+| Helios forms, 3 files in `ai/bosses/Helios/`: Helios1.java (187), Helios2.java (187), Helios3.java (192) | 566 | audited | scripts/helios.rs | R18 `parity-audit-2026-12-24-round18-r18-bosses-seeds.md` §1 (with Helios.java) | F240 |
+| `ai/bosses/Helios/RoyalArchmageMinion.java` | 182 | audited | scripts/helios.rs | R18 `parity-audit-2026-12-24-round18-r18-bosses-seeds.md` §1 | F240 |
 | `ai/bosses/Istina/IstinaCavern.java` | 711 | audited | scripts/istina_cavern.rs | R5-B §5 | F229 |
 | `ai/bosses/Istina/Rumiese/Rumiese.java` | 81 | audited | scripts/istina_cavern.rs | R5-B §5 | F229 |
 | `ai/bosses/Kelbim/Kelbim.java` | 470 | audited | scripts/kelbim.rs | R5-B matching | F242 |
 | `ai/bosses/Kimerian/KimerianCommon.java` | 453 | audited | scripts/kimerian.rs | R5-B matching | F216 F218 |
-| `ai/bosses/Lilith/Lilith.java` | 735 | ported, not audited | scripts/anakim_and_lilith.rs | as Anakim (F233) | F211 F233 F246 |
+| `ai/bosses/Lilith/Lilith.java` | 735 | audited | scripts/anakim_and_lilith.rs | R18 `parity-audit-2026-12-24-round18-r18-bosses-seeds.md` §2 | F211 F233 F246 |
 | `ai/bosses/LimitBarrier.java` | 182 | n/a | (removed; limit_barrier.rs keeps SeeThroughSilentMove) | `@Disabled` in Java; port removed it (R5-B §2) | F258 |
 | `ai/bosses/Lindvior/KatoSicanus/KatoSicanus.java` | 149 | audited | scripts/lindvior.rs | R5-B §3 | F239 |
 | `ai/bosses/Lindvior/Lindvior.java` | 1035 | audited | scripts/lindvior.rs | R5-B §3 | F239 F257 |
@@ -236,11 +236,11 @@ Paths relative to `dist/game/data/scripts/`; port paths relative to `crates/game
 | `ai/bosses/Spezion/Cannon/Cannon.java` | 190 | audited | scripts/spezion_cannons.rs | R5-B §6 |  |
 | `ai/bosses/Spezion/PresentSpezion.java` | 46 | audited | scripts/spezion_cannons.rs | R5-B §6 |  |
 | `ai/bosses/Tauti/TautiWarzone.java` | 273 | audited | scripts/tauti_warzone.rs | R5-B matching |  |
-| `ai/bosses/Teredor/TeredorWarzone.java` | 674 | ported, not audited | scripts/teredor_warzone.rs | R5-B calls it "audited before"; only F230 on record | F230 |
-| `ai/bosses/Tiat/Stage1.java` | 691 | ported, not audited | scripts/seed_of_destruction.rs | R5-B calls it "audited before"; only F235 on record | F235 |
+| `ai/bosses/Teredor/TeredorWarzone.java` | 674 | audited | scripts/teredor_warzone.rs | R18 `parity-audit-2026-12-24-round18-r18-bosses-seeds.md` §4 | F230 |
+| `ai/bosses/Tiat/Stage1.java` | 691 | audited | scripts/seed_of_destruction.rs | R18 `parity-audit-2026-12-24-round18-r18-bosses-seeds.md` §5 | F235 |
 | `ai/bosses/Trasken/Daichir/Daichir.java` | 141 | audited | scripts/trasken.rs | R5-B matching | F231 |
 | `ai/bosses/Trasken/Trasken.java` | 940 | audited | scripts/trasken.rs | R5-B matching | F231 F252 |
-| `ai/bosses/Valakas/Valakas.java` | 895 | audited | game_loop/npc/bosses/valakas.rs | R5-A §6 + R6 (branch adb8076); target choice still open |  |
+| `ai/bosses/Valakas/Valakas.java` | 895 | audited | game_loop/npc/bosses/valakas.rs | R5-A §6 + R6 (branch adb8076); target choice: R18 `parity-audit-2026-12-24-round18-r18-bosses-seeds.md` §7 |  |
 | `ai/bosses/Zaken/CavernOfThePirateCaptain.java` | 360 | audited | scripts/cavern_of_the_pirate_captain.rs | R5-A §9 | F234 |
 | `ai/bosses/package-info.java` | 24 | n/a | — | package doc, no code |  |
 
@@ -277,7 +277,7 @@ Paths relative to `dist/game/data/scripts/`; port paths relative to `crates/game
 | `ai/others/DelusionTeleport/DelusionTeleport.java` | 94 | audited, round 9 | scripts/delusion_teleport.rs | R9 matching |  |
 | `ai/others/DimensionalMerchant/DimensionalMerchant.java` | 182 | audited, round 9 | scripts/dimensional_merchant.rs | R9 matching |  |
 | `ai/others/DivineBeast.java` | 65 | ported, not audited | scripts/servitor_npcs.rs |  |  |
-| `ai/others/EnergySeeds.java` | 750 | ported, not audited | scripts/energy_seeds.rs |  | F235 |
+| `ai/others/EnergySeeds.java` | 750 | audited | scripts/energy_seeds.rs | R18 `parity-audit-2026-12-24-round18-r18-bosses-seeds.md` §6 | F235 |
 | Small monster behaviours, 6 files in `ai/others/`: FairyTrees.java (84), FleeMonsters.java (83), NonLethalableNpcs.java (47), PolymorphingOnAttack.java (116), Scarecrow.java (48), TimakOrcTroopLeader.java (86) | 464 | ported, not audited | scripts/mob_behaviours.rs |  |  |
 | `ai/others/FameManager/FameManager.java` | 127 | ported, not audited | scripts/fame_manager.rs |  |  |
 | `ai/others/FortressArcherCaptain/FortressArcherCaptain.java` | 72 | ported, not audited | scripts/fortress_services.rs |  | F260 |
@@ -302,7 +302,7 @@ Paths relative to `dist/game/data/scripts/`; port paths relative to `crates/game
 | `ai/others/PrisonGuards.java` | 153 | ported, not audited | scripts/combat_npcs.rs |  |  |
 | `ai/others/Proclaimer/Proclaimer.java` | 110 | ported, not audited | scripts/proclaimer.rs |  |  |
 | `ai/others/ProvisionalHalls/ProvisionalHalls.java` | 231 | ported, not audited | scripts/provisional_halls.rs |  |  |
-| `ai/others/SeeThroughSilentMove.java` | 63 | ported, not audited | scripts/limit_barrier.rs | kept in limit_barrier.rs; named in R5-B §2, not compared |  |
+| `ai/others/SeeThroughSilentMove.java` | 63 | audited | scripts/limit_barrier.rs | kept in limit_barrier.rs; R18 `parity-audit-2026-12-24-round18-r18-bosses-seeds.md` §1 |  |
 | `ai/others/Servitors/ClanFlag.java` | 107 | ported, not audited | scripts/servitor_npcs.rs |  |  |
 | `ai/others/Servitors/GateOfUnlimitedSummoning.java` | 112 | ported, not audited | scripts/servitor_npcs.rs |  |  |
 | `ai/others/Servitors/SinEater.java` | 172 | ported, not audited | scripts/sin_eater.rs |  |  |

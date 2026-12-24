@@ -83,6 +83,11 @@ pub(crate) fn set_sod_state(world: &mut World, state: i32) {
     global_vars::set(world, SINCE_VAR, commons::util::now_millis());
     if state == FORTRESS {
         global_vars::set(world, TIAT_KILLS_VAR, 0);
+        // J, fixed: Java's closing task is a bare `ThreadPool.schedule` that
+        // nothing cancels, so a seed shut early (by an administrator) still
+        // had it pending, and when it ran it zeroed the Tiat kills counted
+        // since.
+        world.script_timers.cancel(SCRIPT, SOD_ENDS);
     } else {
         await_end(world);
     }
@@ -153,7 +158,11 @@ pub(crate) fn start(world: &mut World) {
             appear(world, place);
         }
     }
-    if sod_state(world) == OPEN {
+    // `handleSodStages` at start: a half day already over closes the seed
+    // there and then; it never opens for the second the timer would take.
+    if sod_ends(world).is_some_and(|ends| ends <= commons::util::now_millis()) {
+        set_sod_state(world, FORTRESS);
+    } else if sod_state(world) == OPEN {
         open_or_close(world);
         await_end(world);
     }
@@ -247,7 +256,7 @@ impl QuestScript for EnergySeeds {
     fn on_timer_event(&self, ctx: &mut QuestCtx, event: &str) {
         if let Some(place) = event.strip_prefix(RESPAWN).and_then(|p| p.parse().ok()) {
             appear(ctx.world, place);
-        } else if event == SOD_ENDS {
+        } else if event == SOD_ENDS && sod_state(ctx.world) == OPEN {
             set_sod_state(ctx.world, FORTRESS);
         } else if event == LEAVE {
             let npc = ctx.npc;

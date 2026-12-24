@@ -18,7 +18,7 @@ const FIRST_ROOM_DOOR: i32 = 17130051;
 
 /// A minimal template 136 (the real one has ~50 mobs per room) with `room_size`
 /// mobs per room — 1 makes the crawl advance on a single kill per room.
-fn seed_frintezza(world: &mut World) {
+pub(super) fn seed_frintezza(world: &mut World) {
     seed_frintezza_rooms(world, 1);
 }
 

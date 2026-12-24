@@ -156,6 +156,9 @@ pub(crate) fn handle_regen(world: &mut World, valakas_oid: i32) {
         // Through set_status so the revert is persisted — a raw field write
         // here used to resurrect the old status after a restart.
         crate::game_loop::grand_boss::set_status(world, VALAKAS, DORMANT);
+        // The lair is emptied: whoever comes next starts a new count (J,
+        // fixed; see `on_spawned_from_record`).
+        world.valakas_entry_count = 0;
         helpers::restore_hp_mp(world, valakas_oid);
         handle_remove_players(world);
         return; // don't re-arm; the reset ends the fight
@@ -241,8 +244,9 @@ fn call_skill_ai(world: &mut World, valakas_oid: i32) {
         return;
     }
 
-    // Re-pick a victim if the current one is gone, out of the lair, or on the
-    // 10% whim (`getRandom(10) == 0`).
+    // Re-pick a victim if the current one is gone, has left his surrounding
+    // regions (`!npc.isInSurroundingRegion(_currentTarget)`), or on the 10%
+    // whim (`getRandom(10) == 0`).
     let current = world
         .objects
         .get_component::<super::combat::BossCombat>(&valakas_oid)
@@ -250,12 +254,12 @@ fn call_skill_ai(world: &mut World, valakas_oid: i32) {
         .unwrap_or(0);
     let keep = current != 0
         && !helpers::is_dead(world, current)
-        && in_lair_zone(world, current)
+        && in_surrounding_region(world, valakas_oid, current)
         && world.roll(10) != 0;
     let victim = if keep {
         current
     } else {
-        random_target_in_lair(world)
+        random_target(world, valakas_oid)
     };
     if let Some(c) = world
         .objects
@@ -328,16 +332,46 @@ fn choose_skill(world: &mut World, valakas_oid: i32) -> i32 {
     }
 }
 
-/// A random living player inside the lair (Java `getRandomTarget`), or `0`.
-fn random_target_in_lair(world: &mut World) -> i32 {
-    let alive: Vec<i32> = players_in_lair_oids(world, BOSS_ZONE_ID)
-        .into_iter()
-        .filter(|&oid| !helpers::is_dead(world, oid))
+/// Java `getRandomTarget`: a random living playable he can see
+/// (`forEachVisibleObject(npc, Playable.class)`), players and servitors alike
+/// but no pet and nobody invisible, or `0`. Not only those in the lair: a
+/// summon is as good a victim as its owner.
+fn random_target(world: &mut World, valakas_oid: i32) -> i32 {
+    use crate::model::components::player::AdminFlags;
+    use crate::model::components::summons::ServitorOf;
+    let Some(region) = crate::game_loop::space::position::region_cell_of(world, valakas_oid) else {
+        return 0;
+    };
+    let instance = helpers::instance_of(world, valakas_oid);
+    let mut alive: Vec<i32> = world
+        .players_visible_from(region)
+        .filter(|&oid| {
+            !world
+                .objects
+                .get_component::<AdminFlags>(&oid)
+                .is_some_and(|f| f.hidden)
+        })
         .collect();
+    alive.extend(
+        world
+            .npcs_visible_from(region)
+            .into_iter()
+            .filter(|oid| world.objects.has_component::<ServitorOf>(oid)),
+    );
+    alive.retain(|&oid| {
+        !helpers::is_dead(world, oid) && helpers::instance_of(world, oid) == instance
+    });
     if alive.is_empty() {
         return 0;
     }
     alive[world.roll(alive.len() as i32) as usize]
+}
+
+/// `npc.isInSurroundingRegion(target)`: the target stands in his region cell
+/// or one next to it.
+fn in_surrounding_region(world: &World, valakas_oid: i32, oid: i32) -> bool {
+    let cell = |oid| crate::game_loop::space::position::region_cell_of(world, oid);
+    matches!((cell(valakas_oid), cell(oid)), (Some(a), Some(b)) if crate::world::regions_adjacent(a, b))
 }
 
 /// How many players sit within `range` (2D) of Valakas.
@@ -354,11 +388,6 @@ fn players_within(world: &World, valakas_oid: i32, range: f64) -> usize {
                 .is_some_and(|p| p.distance_2d(&origin) <= range)
         })
         .count()
-}
-
-/// Is `oid` within `range` (2D) of Valakas?
-fn in_lair_zone(world: &World, oid: i32) -> bool {
-    super::common::in_boss_zone(world, BOSS_ZONE_ID, oid)
 }
 
 // ---------------------------------------------------------------------------
@@ -792,6 +821,12 @@ pub(crate) fn on_spawned_from_record(
     }
     // `grand_boss::spawn_from_record` already placed him at the hiding spot.
     crate::game_loop::npc::set_invul(world, valakas_oid, true);
+    // Back after his death: the Heart counts this cycle's entrants afresh.
+    // Java's static `playerCount` only ever grows, so after 200 entries in
+    // the server's lifetime nobody gets in again (J, fixed).
+    if fresh {
+        world.valakas_entry_count = 0;
+    }
     if !fresh && status == WAITING {
         let wait_secs = world.cfg.grand_boss.valakas_wait_minutes.max(1) as u64 * 60;
         world.scheduler.schedule(

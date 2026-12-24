@@ -5,14 +5,14 @@ use super::*;
 use crate::game_loop::npc::bosses::combat::BossCombat;
 use crate::game_loop::valakas::{AttackVerdict, DEAD, FIGHTING, VALAKAS, WAITING};
 
-const VALAKAS_OID: i32 = NPC_OID + 100;
+pub(super) const VALAKAS_OID: i32 = NPC_OID + 100;
 const PLAYER: i32 = 9990;
 const CID: u32 = 1;
 const DIST: &str = crate::data::DIST_GAME;
 /// A point inside zone 12010 ("Valakas Boss"), taken from the boss's own lair.
 const IN_LAIR: (i32, i32, i32) = (212_852, -114_842, -1_632);
 
-fn valakas_world() -> (World, db::CmdRx, UnboundedReceiver<LoginLinkCommand>) {
+pub(super) fn valakas_world() -> (World, db::CmdRx, UnboundedReceiver<LoginLinkCommand>) {
     let (mut world, db, l) = combat_test_world();
     // The real zone data — the whole mechanic is "is the attacker inside it".
     world.data.zone_data = crate::data::zone_data::ZoneData::load_from(DIST);
@@ -465,10 +465,11 @@ fn the_first_entry_arms_beginning_and_the_second_does_not() {
     let _ = before_beats;
 }
 
-/// The count NEVER resets across a kill+respawn cycle — Java's static
-/// `playerCount` only increments (the Core-minions "port what it does" call).
+/// The count starts afresh when he is back after his death. Java's static
+/// `playerCount` only increments, which locks the lair for good after 200
+/// entries (J, fixed in round 18).
 #[test]
-fn the_entry_count_never_resets() {
+fn the_entry_count_resets_when_he_returns() {
     let (mut world, _db, _l) = entry_world();
     world.valakas_entry_count = 7;
 
@@ -476,10 +477,7 @@ fn the_entry_count_never_resets() {
     world.grand_bosses.get_mut(&VALAKAS).unwrap().respawn_time = 1;
     crate::game_loop::grand_boss::resolve_at_boot(&mut world);
 
-    assert_eq!(
-        world.valakas_entry_count, 7,
-        "a respawn does not reset the lifetime count"
-    );
+    assert_eq!(world.valakas_entry_count, 0, "a respawn starts a new count");
 }
 
 /// The router e2e (the slice-20 lesson): the Heart of Volcano's dist-html
@@ -904,7 +902,7 @@ fn a_recently_hit_valakas_keeps_fighting() {
 // skill_task — the combat skill AI
 // ---------------------------------------------------------------------------
 
-fn insert_valakas_skill(world: &mut World, id: i32, cast_range: i32) {
+pub(super) fn insert_valakas_skill(world: &mut World, id: i32, cast_range: i32) {
     world.data.skill_data.insert_for_test(Skill {
         id,
         level: 1,
@@ -913,7 +911,7 @@ fn insert_valakas_skill(world: &mut World, id: i32, cast_range: i32) {
     });
 }
 
-fn full_hp(world: &mut World, oid: i32) {
+pub(super) fn full_hp(world: &mut World, oid: i32) {
     let v = world.objects.get_component_mut::<Vitals>(&oid).unwrap();
     v.cur_hp = v.max_hp as f64;
     v.max_mp = 100_000;

@@ -17,7 +17,7 @@ const KEY: i32 = 10015;
 const Q181: &str = "Q00181_DevilsStrikeBackAdventOfBalok";
 
 /// The party of seven inside, each with a key of an earlier visit.
-fn inside() -> (World, UnboundedReceiver<bytes::Bytes>, i32) {
+pub(super) fn inside() -> (World, UnboundedReceiver<bytes::Bytes>, i32) {
     let (mut world, rx, _) = raid();
     world.command_channels.clear();
     for (i, member) in RAID[..7].iter().enumerate() {
@@ -32,7 +32,7 @@ fn inside() -> (World, UnboundedReceiver<bytes::Bytes>, i32) {
 }
 
 /// The minute of waiting and the two films; the party stays out of his reach.
-fn balok(world: &mut World, id: i32) -> i32 {
+pub(super) fn balok(world: &mut World, id: i32) -> i32 {
     set_position(world, RAID[1], (153_567, 143_200, -12_736));
     handle_creature_see_sweep(world);
     pass(world, 152);
@@ -45,12 +45,12 @@ fn balok(world: &mut World, id: i32) -> i32 {
     balok
 }
 
-fn invincible(world: &World, npc: i32) -> bool {
+pub(super) fn invincible(world: &World, npc: i32) -> bool {
     has_buff(world, npc, INVINCIBILITY)
 }
 
 /// Seconds until one of the wardens can be hurt, and that one.
-fn next_warden(world: &mut World, id: i32) -> i32 {
+pub(super) fn next_warden(world: &mut World, id: i32) -> i32 {
     for _ in 0..60 {
         let come = alive(world, id, WARDEN)
             .into_iter()

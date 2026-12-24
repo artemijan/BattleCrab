@@ -341,12 +341,15 @@ fn advance(ctx: &mut QuestCtx) {
     }
 }
 
-/// `manageSkills`: the next blow, at whoever threatens him most.
+/// `manageSkills`: the next blow, at whoever threatens him most. Not while he
+/// is out of the fight (`!npc.isInCombat()`): the timer a last spell left must
+/// not start a cast at nobody's provocation.
 fn manage_skills(ctx: &mut QuestCtx) {
     let npc = ctx.npc;
     if ctx.is_oid_dead(npc)
         || ctx.world.objects.has_component::<Casting>(&npc)
         || ctx.npc_core_ai_disabled(npc)
+        || !crate::game_loop::npc::bosses::common::in_combat(ctx.world, npc)
     {
         return;
     }

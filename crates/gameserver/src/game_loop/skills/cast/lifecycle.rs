@@ -423,6 +423,13 @@ pub(crate) fn handle_skill_finish(world: &mut World, player_object_id: i32, cast
     // The tail of `Skill.activateSkill`: the shot is spent once per cast,
     // after every target and the self effects.
     crate::game_loop::skills::effects::uncharge_cast_shot(world, player_object_id, &skill);
+    // `if (_isSuicideAttack) caster.doDie(caster)`, the very last line of
+    // `activateSkill`: a bomber dies by its own blast. Only NPCs carry such
+    // skills (the Death Bombs of the Imperial Tomb's suicidal soldiers and
+    // their kind).
+    if skill.is_suicide_attack && crate::game_loop::combat::is_npc_oid(player_object_id) {
+        npc::npc_do_die(world, player_object_id, player_object_id);
+    }
 
     // Start attack stance (`finishSkill`, right after `callSkill`): a bad skill
     // with an action draws the weapon and starts the 15 s combat timer, so

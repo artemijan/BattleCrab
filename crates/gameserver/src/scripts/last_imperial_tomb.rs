@@ -20,6 +20,8 @@ const PORTRAITS: [i32; 2] = [29048, 29049];
 const DEMONS: [i32; 2] = [29050, 29051];
 /// `addSpawnId(HALL_ALARM, DUMMY, DUMMY2)`.
 const HALL_ALARM: i32 = 18328;
+/// `HALL_KEEPER_SUICIDAL_SOLDIER`.
+const SUICIDAL_SOLDIER: i32 = 18333;
 const SPAWN_NPCS: &[i32] = &[HALL_ALARM, 29052, 29053];
 
 /// Every NPC whose death this script reacts to: the crawl monsters (advance the
@@ -65,9 +67,10 @@ impl QuestScript for LastImperialTomb {
     fn skill_see_npcs(&self) -> &[i32] {
         &PORTRAITS
     }
-    /// `ScarletVanHalisha.addSpellFinishedId`: her next move follows each cast.
+    /// `ScarletVanHalisha.addSpellFinishedId`: her next move follows each cast;
+    /// and `addSpellFinishedId(HALL_KEEPER_SUICIDAL_SOLDIER)`.
     fn spell_finished_npcs(&self) -> &[i32] {
-        ATTACK_NPCS
+        &[SCARLET1, SCARLET2, SUICIDAL_SOLDIER]
     }
     fn instance_templates(&self) -> &[i32] {
         &[TEMPLATE_ID]
@@ -132,8 +135,30 @@ impl QuestScript for LastImperialTomb {
         }
     }
 
-    fn on_spell_finished(&self, ctx: &mut QuestCtx, _skill_id: i32) {
+    fn on_spell_finished(&self, ctx: &mut QuestCtx, skill_id: i32) {
         let npc = ctx.npc;
+        if ctx.npc_id == SUICIDAL_SOLDIER {
+            // A soldier that blew itself up counts as felled: no player's kill
+            // reports its death. Java calls `onKill(npc, null, false)` here,
+            // whose first line reads the killer's instance and throws (J,
+            // fixed): the soldier's own instance is the one.
+            let suicide = ctx
+                .world
+                .data
+                .skill_data
+                .get(skill_id, 1)
+                .is_some_and(|s| s.is_suicide_attack);
+            let instance = crate::game_loop::helpers::instance_of(ctx.world, npc);
+            let in_tomb = ctx
+                .world
+                .instances
+                .get(instance)
+                .is_some_and(|i| i.template_id == TEMPLATE_ID);
+            if suicide && in_tomb {
+                frintezza::on_monster_killed(ctx.world, npc, npc, SUICIDAL_SOLDIER);
+            }
+            return;
+        }
         frintezza::on_scarlet_spell_finished(ctx.world, npc);
     }
 

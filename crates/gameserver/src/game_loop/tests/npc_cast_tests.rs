@@ -12,9 +12,9 @@ use crate::model::skill::Skill;
 use crate::model::skill::effects::SkillEffect;
 use crate::model::skill::target::{AffectObject, AffectScope, OperateType, TargetType};
 
-const PLAYER: i32 = 2001;
-const CID: u32 = 1;
-const MAGE_NPC: i32 = 41001;
+pub(super) const PLAYER: i32 = 2001;
+pub(super) const CID: u32 = 1;
+pub(super) const MAGE_NPC: i32 = 41001;
 const NUKE: i32 = 8400;
 const SELF_BUFF: i32 = 8401;
 const MOB_HEAL: i32 = 8402;
@@ -73,7 +73,9 @@ fn npc_skill(id: i32, name: &str, effects: Vec<SkillEffect>) -> Skill {
 /// MAGE is used for the behaviour tests because it casts on every think
 /// without the `hasSkillChance()` roll — otherwise the assertions would be
 /// probabilistic.
-fn mob_world(skills: &[Skill]) -> (World, db::CmdRx, UnboundedReceiver<LoginLinkCommand>) {
+pub(super) fn mob_world(
+    skills: &[Skill],
+) -> (World, db::CmdRx, UnboundedReceiver<LoginLinkCommand>) {
     let (mut world, db, l) = combat_test_world();
     let mut t = crate::data::npc_data::default_template(MAGE_NPC);
     t.type_name = "Monster".into();
@@ -102,7 +104,7 @@ fn rebuild_ai_index(world: &mut World) {
 
 /// Put the mob in range and make it hate the player, so `think_attack` runs
 /// with a live target.
-fn engage(world: &mut World) -> i32 {
+pub(super) fn engage(world: &mut World) -> i32 {
     add_test_npc(world, NPC_OID, MAGE_NPC, "Monster", 5, 100, 0, 0);
     add_hate(world, NPC_OID, PLAYER, 100.0, 0.0);
     if let Some(ai) = world.objects.get_component_mut::<NpcAi>(&NPC_OID) {
@@ -983,7 +985,7 @@ fn suicide_skill_detonates_only_below_thirty_percent() {
 // ---------------------------------------------------------------------------
 // Round 7 (monster AI).
 
-fn nuke() -> Skill {
+pub(super) fn nuke() -> Skill {
     npc_skill(
         NUKE,
         "Nuke",

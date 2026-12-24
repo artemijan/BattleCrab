@@ -14,18 +14,18 @@ const REMNANT: i32 = 19490;
 const Q667: &str = "Q00667_HowToCoverShilensEyes";
 const HOUR: i64 = 3_600_000;
 
-struct Case {
+pub(super) struct Case {
     name: &'static str,
-    boss: i32,
+    pub(super) boss: i32,
     index: usize,
     level: i32,
     cubics: [i32; 3],
     guards: usize,
-    escort: &'static [(i32, usize)],
+    pub(super) escort: &'static [(i32, usize)],
     chamber: (i32, i32),
 }
 
-const CASES: [Case; 2] = [
+pub(super) const CASES: [Case; 2] = [
     Case {
         name: "Anakim",
         boss: ANAKIM,
@@ -48,7 +48,7 @@ const CASES: [Case; 2] = [
     },
 ];
 
-fn at_the_gate(case: &Case) -> (World, UnboundedReceiver<bytes::Bytes>, i32) {
+pub(super) fn at_the_gate(case: &Case) -> (World, UnboundedReceiver<bytes::Bytes>, i32) {
     let (mut world, rx, _) = raid();
     world.grand_bosses.insert(
         case.boss,
@@ -93,7 +93,7 @@ fn brought(world: &World, case: &Case) -> usize {
 }
 
 /// In, past the remnants, and before the boss on the chamber's own floor.
-fn to_the_boss(world: &mut World, case: &Case, gate: i32) -> i32 {
+pub(super) fn to_the_boss(world: &mut World, case: &Case, gate: i32) -> i32 {
     talk(world, gate, case.name);
     appear(world);
     assert_eq!(status(world, case), 1);
