@@ -613,6 +613,11 @@ pub(crate) fn handle_db_event(world: &mut World, event: DbEvent) {
                 recruit_applicants.iter().len()
             );
             world.clans = clans.into_iter().map(|c| (c.id, c)).collect();
+            // `scheduleAtFixedRate(this::updateClanRanks, 1000, 1200000)`.
+            world.scheduler.schedule(
+                world.tick + crate::scheduler::ms_to_ticks(1000),
+                crate::scheduler::ScheduledTask::UpdateClanRanks,
+            );
             crate::game_loop::clans::mastery::restore_tasks(world);
             world.clan_wars = wars;
             crate::game_loop::clans::crests::load_crests(world, crests);

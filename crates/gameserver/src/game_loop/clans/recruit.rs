@@ -76,6 +76,32 @@ fn live_identity(
     }
 }
 
+/// The logout write-back of Java's getter caches: `PledgeWaitingInfo` and
+/// `PledgeApplicantInfo` refresh their stored name, level and class from the
+/// online player, so once he logs out the rows keep the last-seen values
+/// instead of the copy from registration. Memory only, as in Java.
+pub(crate) fn on_logout(world: &mut World, player_id: i32) {
+    let Some((name, level, class_id)) = world
+        .objects
+        .get_component::<Player>(&player_id)
+        .map(|p| (p.name.clone(), p.level, p.class_id))
+    else {
+        return;
+    };
+    if let Some(w) = world.recruit_waiting.get_mut(&player_id) {
+        w.name.clone_from(&name);
+        w.level = level;
+        w.class_id = class_id;
+    }
+    for applicants in world.recruit_applicants.values_mut() {
+        if let Some(a) = applicants.get_mut(&player_id) {
+            a.name.clone_from(&name);
+            a.level = level;
+            a.class_id = class_id;
+        }
+    }
+}
+
 /// `ClanEntryManager.addPlayerApplicationToClan`.
 fn add_player_application(world: &mut World, clan_id: i32, info: PledgeApplicantInfo) -> bool {
     if is_player_recruit_locked(world, info.player_id) {
@@ -484,6 +510,7 @@ pub(crate) fn handle_request_pledge_waiting_apply(
         player_id: player,
         name: p.name.clone(),
         level: p.level,
+        class_id: 0,
         karma,
         clan_id,
         message,
@@ -572,7 +599,7 @@ fn send_waiting_list(world: &World, client_id: u32, clan_id: i32) {
             m.values()
                 .map(|a| {
                     let (name, level, class_id) =
-                        live_identity(world, a.player_id, &a.name, a.level, 0);
+                        live_identity(world, a.player_id, &a.name, a.level, a.class_id);
                     (a.player_id, name, class_id, level)
                 })
                 .collect()

@@ -189,39 +189,16 @@ need an audit first. V items come first in each group.
 - [ ] **M** Item row T1 of an unworn item is 0, not Item._locData (slot saved by RequestSaveInventoryOrder); check whether the client grid reads it — round11-inventory-packets §3.2
 - [ ] **M** sendItemList/sendInventoryUpdate/updateAdenaAndWeight/sendStorageMaxCount have no 100/250/800 ms debounce like Java (one update per change, decision F131) — round11-inventory-packets §3.6, round11-player-c/-d §Not reached
 - [ ] **M** Not audited: the trade-row writeItem(ItemInfo, count) variant (writes 1 for customType2) and the TradeItem/WarehouseItem/Product ItemInfo constructors — round11-inventory-packets §Not reached
-- [ ] **M** Silent target refusals: `Others` with nothing selected, `Summon` with no servitor, `Ground` out of range under Shift give a bare ActionFailed in Java; the port sends a message (needs a silent Err arm in `resolve_cast_target`) — round11-targets-scopes §1.8
 - [ ] **M** Per-player html action registry (`addHtmlAction`/`validateHtmlAction`/`clearHtmlActions`) not ported: a client can send any bypass, not only one from its last page — round12-bypass-board-commands §Left, round11-player-c §Not reached
-- [ ] **M** ScriptLink: Java answers a bare non-event `Script` bypass with ActionFailed; the port sends nothing — round12-bypass-board-commands §Left
-- [ ] **M** refreshExpertisePenalty ends with sendSkillList(); the port's grade-penalty skills (6209/6213) are pump buffs outside the book, so the skill window does not list them — round12-items-a §6, round10-player-a §3.4
-- [ ] **M** The "available" byte is still 1 in other ItemInfo(Item) rows: warehouse deposit list, ExBuySellList sell tab, ExRpItemLink, attribute/ensoul windows — round12-items-b §1.3
 - [ ] **M** Item.getVisualId() race filter not applied to item rows (0 when the appearance stone's races exclude the owner) — round12-items-b §4.5
-- [ ] **M** SummonNpc `isSummonSpawn` spawn-animation flag not sent — round12-summon-gather-aggro §4.7
-- [ ] **M** ExUnReadMailCount: Java sends it only at login and on arrival; the port also sends it after read/delete/return/expire (`mail send_unread_count`) — round13-net-b5 §3.2, round12-item-conditions-timers §3.6
-- [ ] **M** ExEnchantSkillInfo route order: Java's HashSet order (2001, 4001, 1001, 3001); the port sends ascending — round13-skill-trees-item-data §2.1
-- [ ] **M** `RequestJoinAlly` with an offline shop as target answers "wrong target"; Java sends an invite no one can answer — round14-clan-admin §5.6
-- [ ] **M** Clan rank is computed live, not from Java's 20-minute cache — round14-clan-admin §1.1
 - [ ] **M** The GM bypass-exception page — round14-npc-dialogs-messages §2.7
-- [ ] **M** `QuestList` lists started quests in map order — round14-npc-dialogs-messages §4.3
 - [ ] **M** The 77 Java `broadcastPacket(new NpcSay…)` sites are not told apart from `broadcastSay` in scripts using `ctx.npc_say` (all get the 1250 radius) — round14-npc-dialogs-messages §5.3
 - [ ] **M** `SmParam::SkillName` has no sub-level and no display-id text branch (24 sites) — round14-npc-dialogs-messages §6.3
-- [ ] **M** PetManager: `EvolveFinalizer`'s `MagicSkillLaunched` 900 ms after an evolve/restore — round14-summons-pets §4.6
 - [ ] **V** Client check: the summon-type byte now follows Java (servitor 1, pet 2); confirm the pet/servitor windows and party summon rows — round14-summons-pets §1.1
 - [ ] **V** Client check: type-1 `ExShowScreenMessage` (TvT banners, Sibi coin line) and the SystemMessage byte parameter (type 20, CoC countdown) — round14-npc-dialogs-messages §6
-- [ ] **M** Clan applicants: once logged out, their waiting/applicant rows show the copy from registration (Java: last-seen name, level, class) — round15-clan-recruit-pledge-v2 §Left
-- [ ] **M** `setPlayerClass`'s all-flags party update does not reach the player who changed class — round15-party-window-rooms §1.6
-- [ ] **M** A party room's own leader outside the level band he set is still seated (Java refuses) — round15-party-window-rooms §2.8
-- [ ] **M** Party room titles are cut to 21 characters — round15-party-window-rooms §2.9
 - [ ] **M** Party, clan and alliance invites share one request slot (`PendingRequest`): a pending party invite makes a clan invite answer "on another task" — round15-party-window-rooms §4.3
-- [ ] **M** Monster Race `mdt_history` stores lanes 1–8 where Java stores indexes, so the running race's history row reads "0 Lane" — round15-residences-minigames-seasonal §8.6
-- [ ] **M** `FameTask`'s `UserInfo` goes to onlookers too (Java: the player alone) — round16-castles-forts §8.3
-- [ ] **M** MPCC room: the leader ousting himself (Java: leave with handover) is ignored — round16-cc-duels-side-systems §3.3
-- [ ] **M** `ExStorageMaxCount`'s subclass-lock gate and 300 ms debounce — round16-skill-progression-windows §2.4
-- [ ] **M** `ON_PLAYER_ABILITY_POINTS_CHANGED` fires once per learn and not on reset (only listener Q10811 unaffected) — round16-skill-progression-windows §6.1
+- [ ] **M** `ExStorageMaxCount`'s 300 ms debounce (the F131 one-update-per-change decision) — round16-skill-progression-windows §2.4
 - [ ] **V** Macros holding a SHORTCUT command are refused (SM 810): a port-only anti-AFK rule Java does not have — needs the user's decision — round16-skill-progression-windows §3.3
-- [ ] **M** GM packet forge truncates an over-wide int operand where Java refuses it — round17-beauty-contacts-gm-packets §8.2
-- [ ] **M** `Shortcuts.updateShortcuts` keeps the slot's characterType (Java writes 1) — round17-player-holders §4.4
-- [ ] **M** No `Die` broadcast for a broken siege gate — round17-vehicles-doors-misc §1.6
-- [ ] **M** Monster Race manager: the `val == 20` restart condition (`&&` vs `||`) — round17-vehicles-doors-misc §5.5
 
 ## Bosses/instances
 

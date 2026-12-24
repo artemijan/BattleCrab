@@ -142,6 +142,7 @@ pub fn ex_buy_sell_list_sell(
     data: &GameData,
     done: bool,
     active_pet_collar: Option<i32>,
+    unavailable: &[i32],
 ) -> Vec<u8> {
     let mut w = PacketWriter::new();
     w.write_u8(EX);
@@ -157,8 +158,11 @@ pub fn ex_buy_sell_list_sell(
         .filter(|(_, t)| t.is_sellable && !t.is_quest_item)
         .collect();
     w.write_i16(sellable.len() as i16);
+    // `writeItem(Item)`: the available byte is `Item.isAvailable()` on the
+    // owner, which the caller computes as `unavailable`.
     for (item, t) in sellable {
-        super::enter_world::write_item_entry(&mut w, item, t, false);
+        let available = !unavailable.contains(&item.object_id);
+        super::enter_world::write_item_row(&mut w, item, t, false, available);
         w.write_i64(t.sell_price());
     }
     // The written index is the container position — `RequestRefundItem`
@@ -171,7 +175,8 @@ pub fn ex_buy_sell_list_sell(
         .collect();
     w.write_i16(refundable.len() as i16);
     for (idx, item, t) in refundable {
-        super::enter_world::write_item_entry(&mut w, item, t, false);
+        let available = !unavailable.contains(&item.object_id);
+        super::enter_world::write_item_row(&mut w, item, t, false, available);
         w.write_i32(idx as i32);
         w.write_i64(t.sell_price() * item.count);
     }

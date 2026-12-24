@@ -411,7 +411,8 @@ pub(crate) fn handle_siege_fame(world: &mut World, player_oid: i32) {
             sm_ids::YOU_HAVE_ACQUIRED_S1_FAME,
             &[SmParam::Int(amount)],
         );
-        crate::game_loop::character::player_info::broadcast_user_info(world, player_oid);
+        // `updateUserInfo()`: the player's own UserInfo, no CharInfo around.
+        crate::game_loop::character::player_info::send_user_info(world, player_oid);
     }
     // Still in the zone, so it keeps ticking either way.
     let delay = frequency.max(1) as u64 * 10;

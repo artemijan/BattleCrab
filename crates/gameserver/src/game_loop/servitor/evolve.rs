@@ -467,7 +467,34 @@ fn summon_evolved(
         }
     }
     send_sm_bare_to_player(world, player_oid, sm_ids::SUMMONING_YOUR_PET);
+    // `ThreadPool.schedule(new EvolveFinalizer(player, petSummon), 900)`.
+    world.scheduler.schedule(
+        world.tick + crate::scheduler::ms_to_ticks(EVOLVE_FINALIZER_MS),
+        crate::scheduler::ScheduledTask::PetEvolveFinalizer { player_oid },
+    );
     true
+}
+
+/// `EvolveFinalizer`'s delay.
+const EVOLVE_FINALIZER_MS: i32 = 900;
+
+/// `EvolveFinalizer.run`: the second half of the summoning animation,
+/// `MagicSkillLaunched(player, 2046, 1)` to the owner alone (its target list
+/// is the player). Java's `setFollowStatus(true)` is the port pet's default,
+/// and its `setShowSummonAnimation(false)` the servitor's own flag already.
+pub(crate) fn evolve_finalizer(world: &mut World, player_oid: i32) {
+    if let Some(cid) = crate::game_loop::helpers::client_for_player(world, player_oid) {
+        send_to_client(
+            world,
+            cid,
+            server_packets::magic_skill_launched(
+                player_oid,
+                SUMMON_ANIMATION_SKILL,
+                1,
+                &[player_oid],
+            ),
+        );
+    }
 }
 
 /// The level whose exp bracket `exp` falls in, for the species the collar

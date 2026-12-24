@@ -373,6 +373,9 @@ pub(crate) fn set_clan_level(world: &mut World, clan_id: i32, level: i32) {
     clan.level = level;
     let leader_id = clan.leader_id;
     let _ = world.db.send(DbCommand::UpdateClanLevel { clan_id, level });
+    // `setRank(ClanTable.getInstance().getClanRank(this))` — this clan only.
+    let rank = clan_rank(world, clan_id);
+    world.clan_ranks.insert(clan_id, rank);
     if leader_id != 0
         && let Some(cid) = client_for_player(world, leader_id)
     {
@@ -997,7 +1000,7 @@ pub(crate) fn pledge_standing(world: &World, clan_id: i32) -> server_packets::Pl
         castle_id: world.clans.get(&clan_id).map_or(0, |c| c.castle_id),
         hideout_id: hideout_of(world, clan_id),
         fort_id: crate::game_loop::fort::fort_of(world, clan_id),
-        rank: clan_rank(world, clan_id),
+        rank: world.clan_ranks.get(&clan_id).copied().unwrap_or(0),
         at_war: wars::clan_is_at_war(world, clan_id),
     }
 }
@@ -1018,11 +1021,23 @@ pub(crate) fn pledge_class_in(world: &World, clan_id: i32, object_id: i32) -> u8
     crate::model::clan::pledge_class_floor(base, noble, hero)
 }
 
+/// `ClanTable.updateClanRanks`' period (20 minutes).
+pub(crate) const CLAN_RANK_PERIOD_TICKS: u64 = 20 * 60 * 10;
+
+/// `ClanTable.updateClanRanks`: every clan's `setRank(getClanRank(clan))`.
+pub(crate) fn update_clan_ranks(world: &mut World) {
+    let ranks: std::collections::HashMap<i32, i32> = world
+        .clans
+        .keys()
+        .map(|&id| (id, clan_rank(world, id)))
+        .collect();
+    world.clan_ranks = ranks;
+}
+
 /// Java `ClanTable.getClanRank`: 0 below clan level 3; otherwise 1 plus every
 /// other clan of a higher level, or of the same level with at least this
-/// clan's reputation. Java caches the answer (`updateClanRanks` every 20
-/// minutes and on a level change); the port reads it live when a pledge
-/// window is built, which is the value the cache converges to.
+/// clan's reputation. The pledge windows read the cached answer
+/// (`World::clan_ranks`, [`update_clan_ranks`]), as Java's `Clan.getRank()`.
 pub(crate) fn clan_rank(world: &World, clan_id: i32) -> i32 {
     let Some(clan) = world.clans.get(&clan_id) else {
         return 0;

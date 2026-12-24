@@ -48,10 +48,14 @@ pub(crate) fn ability_points_used(world: &World, oid: i32) -> i32 {
     helpers::player_var_int(world, oid, used_var(world, oid), 0)
 }
 
-/// `setAbilityPointsUsed(points)`.
+/// `setAbilityPointsUsed(points)`: every call notifies
+/// `ON_PLAYER_ABILITY_POINTS_CHANGED` — each learned skill, the reset's zero
+/// and the delevel's. Java's notify is async, so the listener reads the new
+/// value; here it runs after the write.
 pub(crate) fn set_ability_points_used(world: &mut World, oid: i32, points: i32) {
     let var = used_var(world, oid);
     set_player_var_int(world, oid, var, points);
+    crate::game_loop::quests::notify_ability_points_changed(world, oid);
 }
 
 fn skill_level(world: &World, oid: i32, id: i32) -> i32 {
@@ -338,7 +342,6 @@ pub(crate) fn handle_request_acquire_ability_list(world: &mut World, client_id: 
         let used = ability_points_used(world, oid);
         set_ability_points_used(world, oid, used + cost);
     }
-    crate::game_loop::quests::notify_ability_points_changed(world, oid);
 
     send_ap_skill_list(world, oid);
     world.scheduler.schedule(

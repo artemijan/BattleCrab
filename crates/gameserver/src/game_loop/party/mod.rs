@@ -215,6 +215,21 @@ pub(crate) fn notify_party_vitality_points(world: &World, object_id: i32) {
     );
 }
 
+/// `setPlayerClass`'s `_party.broadcastPacket(new PartySmallWindowUpdate(this,
+/// true))` reaches the changer too; the other members get theirs from
+/// [`notify_party_all`] on the `set_level` the class change runs.
+pub(crate) fn notify_party_all_to_self(world: &World, object_id: i32) {
+    if !world.objects.has_component::<PartyRef>(&object_id) {
+        return;
+    }
+    let Some(view) = member_view(world, object_id) else {
+        return;
+    };
+    let pkt =
+        server_packets::party_small_window_update(&view, server_packets::party_window_flags::ALL);
+    crate::game_loop::helpers::send_to_player(world, object_id, pkt);
+}
+
 fn notify_party_window(world: &World, object_id: i32, flags: u16) {
     let Some(PartyRef(party_id)) = world.objects.get_component::<PartyRef>(&object_id).copied()
     else {

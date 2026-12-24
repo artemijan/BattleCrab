@@ -282,7 +282,24 @@ pub(crate) fn handle_request_party_match_list(world: &mut World, client_id: u32,
         // the player has no room it dereferences null, so the port just drops
         // the packet.
         None if pkt.room_id <= 0 => {
-            let title = sanitize_title(&pkt.title);
+            // The constructor's `addMember(leader)` applies the level band to
+            // the leader too: outside it he is told he does not meet the
+            // requirements. J, fixed: Java still registers the room (listed,
+            // leader-less, never closed); the port creates none.
+            let level = world
+                .objects
+                .get_component::<Player>(&player)
+                .map_or(0, |p| p.level);
+            if level < pkt.min_level || level > pkt.max_level {
+                send_sm(
+                    world,
+                    player,
+                    sm_ids::YOU_DO_NOT_MEET_THE_REQUIREMENTS_TO_ENTER_THAT_PARTY_ROOM,
+                    &[],
+                );
+                return;
+            }
+            let title = pkt.title.clone();
             let room_id = world.matching_rooms.create_room(
                 RoomKind::Party,
                 title,
@@ -325,16 +342,11 @@ pub(crate) fn handle_request_party_match_list(world: &mut World, client_id: u32,
                 room.min_level = pkt.min_level;
                 room.max_level = pkt.max_level;
                 room.max_members = pkt.max_members.max(1);
-                room.title = sanitize_title(&pkt.title);
+                room.title = pkt.title.clone();
             }
             broadcast_room_info(world, room_id);
         }
     }
-}
-
-/// The client's room-title box is 21 chars (`party_matching_history.title`).
-fn sanitize_title(raw: &str) -> String {
-    raw.chars().take(21).collect()
 }
 
 // ---------------------------------------------------------------------------
@@ -823,9 +835,14 @@ pub(crate) fn record_history(world: &mut World, room_id: i32) {
     world
         .matching_rooms
         .add_history(title.clone(), leader.clone());
+    // Java keeps the whole title in the room and the history list; only the
+    // `party_matching_history.title` column is `VARCHAR(21)`.
     let _ = world
         .db
-        .send(crate::db::DbCommand::InsertPartyMatchingHistory { title, leader });
+        .send(crate::db::DbCommand::InsertPartyMatchingHistory {
+            title: title.chars().take(21).collect(),
+            leader,
+        });
 }
 
 /// `RequestPartyMatchingHistory`: the last rooms created, server-wide.

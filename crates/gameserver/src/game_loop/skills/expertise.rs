@@ -17,9 +17,9 @@ use crate::model::skill::effects::StatModifierEffect;
 use crate::world::World;
 
 /// Java `CommonSkill.WEAPON_GRADE_PENALTY`.
-const WEAPON_GRADE_PENALTY: i32 = 6209;
+pub(crate) const WEAPON_GRADE_PENALTY: i32 = 6209;
 /// Java `CommonSkill.ARMOR_GRADE_PENALTY`.
-const ARMOR_GRADE_PENALTY: i32 = 6213;
+pub(crate) const ARMOR_GRADE_PENALTY: i32 = 6213;
 /// Java `CommonSkill.EXPERTISE` — the skill whose level *is* the highest grade
 /// the character may wear without penalty (`Player.getExpertiseLevel`).
 const EXPERTISE_SKILL: i32 = 239;
@@ -148,9 +148,14 @@ pub(crate) fn refresh_expertise_penalty(world: &mut World, object_id: i32) {
         ep.armor = armor_penalty;
     }
 
-    // Java sends `EtcStatusUpdate` on change; the stat change (Java's
+    // Java sends `sendSkillList()` ("Update expertise penalty icon in skill
+    // list") then `EtcStatusUpdate` on change; the stat change (Java's
     // addSkill/removeSkill → broadcastUserInfo) also needs a fresh `UserInfo`.
     if let Some(client_id) = crate::game_loop::helpers::client_for_player(world, object_id) {
+        if let Some(packet) = crate::game_loop::helpers::skill_list_packet(world, object_id) {
+            crate::game_loop::helpers::send_to_client(world, client_id, packet);
+            crate::game_loop::character::subclass::send_acquire_skill_list(world, object_id);
+        }
         crate::game_loop::helpers::send_etc_status_update(world, client_id, object_id);
         crate::game_loop::character::player_info::send_user_info(world, object_id);
     }

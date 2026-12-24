@@ -63,6 +63,8 @@ pub(crate) fn store_and_remove_player(world: &mut World, player_object_id: i32) 
         let clan_id = clan_of_or_zero(world, player_object_id);
         crate::game_loop::clans::on_leave_world(world, player_object_id, clan_id);
     }
+    // The recruitment rows keep the last-seen name, level and class.
+    crate::game_loop::clans::recruit::on_logout(world, player_object_id);
     // deleteMe → `OnPlayerMenteeStatus` / `OnPlayerMentorStatus` (offline).
     crate::game_loop::social::mentoring::on_logout(world, player_object_id);
     // deleteMe → World.removeVisibleObject: DeleteObject to everyone watching.

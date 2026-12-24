@@ -142,13 +142,14 @@ pub(crate) fn handle_request_enchant_skill_info(world: &mut World, client_id: u3
 /// `getRouteForSkill(skillId, level)`, the cap from `MAX_ENCHANT_LEVEL` (the
 /// number of cost rows).
 fn info_packet(world: &World, skill_id: i32, level: i32, sub: i32) -> Vec<u8> {
-    let route_starts: Vec<i32> = world
+    let mut route_starts: Vec<i32> = world
         .data
         .skill_data
         .enchant_routes(skill_id, level)
         .iter()
         .map(|&(first, _)| first)
         .collect();
+    java_hash_set_order(&mut route_starts);
     let max_enchant = world.data.enchant_skill_groups.len() as i32;
     crate::network::enter_world::ex_enchant_skill_info(
         skill_id,
@@ -158,6 +159,20 @@ fn info_packet(world: &World, skill_id: i32, level: i32, sub: i32) -> Vec<u8> {
         &route_starts,
         max_enchant,
     )
+}
+
+/// `getRouteForSkill` is a `HashSet<Integer>`, and the packet writes it in
+/// its iteration order: by bucket (`value & (capacity - 1)` for these small
+/// non-negative ints, capacity 16 doubled past a 0.75 load), insertion order
+/// within a bucket. The routes arrive in load (ascending) order, so a stable
+/// sort by bucket gives Java's 2001, 4001, 1001, 3001.
+pub(crate) fn java_hash_set_order(values: &mut [i32]) {
+    let mut capacity = 16usize;
+    while values.len() * 4 > capacity * 3 {
+        capacity *= 2;
+    }
+    let mask = capacity as i32 - 1;
+    values.sort_by_key(|&v| (v ^ ((v as u32 >> 16) as i32)) & mask);
 }
 
 /// `new ExEnchantSkillInfoDetail(type, skillId, level, sub, player)` — the

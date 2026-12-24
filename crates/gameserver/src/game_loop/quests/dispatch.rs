@@ -340,6 +340,9 @@ fn show_quest_window(
         }
     };
     show_result(world, client_id, npc_oid, &script, res);
+    // `ScriptLink.showQuestWindow`'s tail: ActionFailed after `notifyTalk`,
+    // "to avoid that the client wait another packet".
+    helpers::send_action_failed(world, client_id);
 }
 
 /// `Player.processScriptEvent`: the event goes to the last folk NPC when it

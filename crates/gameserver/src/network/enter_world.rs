@@ -697,7 +697,16 @@ pub fn quest_list(
 ) -> Vec<u8> {
     let mut active: Vec<(i32, i32)> = Vec::new();
     let mut one_time_mask = [0u8; 128];
-    for (name, qs) in &quests.0 {
+    // `getAllQuestStates()` walks a `ConcurrentSkipListMap` keyed by
+    // `String.CASE_INSENSITIVE_ORDER`: the started quests go out in that
+    // name order (the quest names are ASCII).
+    let mut states: Vec<_> = quests.0.iter().collect();
+    states.sort_by(|(a, _), (b, _)| {
+        a.bytes()
+            .map(|c| c.to_ascii_lowercase())
+            .cmp(b.bytes().map(|c| c.to_ascii_lowercase()))
+    });
+    for (name, qs) in states {
         let Some(quest_id) = registry.quest_id(name) else {
             continue;
         };
@@ -951,10 +960,15 @@ pub fn item_lists(
 /// `ExRpItemLink` (0x6D) — the answer to `RequestExRqItemLink`: the item row
 /// behind a shift-clicked chat link, so the client can pop its description
 /// window. Java's `ExRpItemLink` is an `AbstractItemPacket` whose entire body
-/// is one `writeItem`.
-pub fn ex_rp_item_link(item: &ItemInstance, template: &ItemTemplate, equipped: bool) -> Vec<u8> {
+/// is one `writeItem`; `available` is `Item.isAvailable()` on the owner.
+pub fn ex_rp_item_link(
+    item: &ItemInstance,
+    template: &ItemTemplate,
+    equipped: bool,
+    available: bool,
+) -> Vec<u8> {
     let mut w = ex(0x6D);
-    write_item_entry(&mut w, item, template, equipped);
+    write_item_row(&mut w, item, template, equipped, available);
     w.into_bytes()
 }
 

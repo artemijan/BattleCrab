@@ -344,13 +344,13 @@ fn summon_npc_refuses_zero_and_keeps_a_single_instance() {
             .unwrap_or_default()
     };
 
-    summon_npc(&mut world, CASTER, &cast, TOTEM, 0, 0, false);
+    summon_npc(&mut world, CASTER, &cast, TOTEM, 0, 0, false, false);
     assert!(summoned(&world).is_empty(), "a zero count spawns nothing");
 
-    summon_npc(&mut world, CASTER, &cast, TOTEM, 1, 0, true);
+    summon_npc(&mut world, CASTER, &cast, TOTEM, 1, 0, true, false);
     let first = summoned(&world);
     assert_eq!(first.len(), 1);
-    summon_npc(&mut world, CASTER, &cast, TOTEM, 1, 0, true);
+    summon_npc(&mut world, CASTER, &cast, TOTEM, 1, 0, true, false);
     let second = summoned(&world);
     assert_eq!(second.len(), 1, "the earlier copy is gone");
     assert_ne!(first, second);

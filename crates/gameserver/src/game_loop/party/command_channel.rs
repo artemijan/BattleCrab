@@ -1008,11 +1008,13 @@ pub(crate) fn handle_request_ex_oust_from_mpcc_room(
         return;
     };
     // Java kicks any online player by object id without a membership check —
-    // the port requires the target to actually be in the room.
+    // the port requires the target to actually be in the room. The leader
+    // naming himself is `deleteMember(leader, true)`: he leaves (with the
+    // "expelled" line) and the room passes to the next member.
     if world
         .matching_rooms
         .get(room_id)
-        .is_some_and(|r| r.contains(pkt.object_id) && pkt.object_id != player)
+        .is_some_and(|r| r.contains(pkt.object_id))
     {
         cc_room_remove_member(world, room_id, pkt.object_id, true);
     }

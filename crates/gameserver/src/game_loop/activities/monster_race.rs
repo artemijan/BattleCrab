@@ -402,8 +402,10 @@ fn buy_ticket(world: &mut World, client_id: u32, player: i32, npc_oid: i32, comm
     if val == 0 {
         t = [0, 0];
     }
-    // Java: a stray "next step" click with the prior step unset restarts.
-    if (val == 10 && t[0] == 0) || (val == 20 && (t[0] == 0 || t[1] == 0)) {
+    // Java: a stray "next step" click with the prior step unset restarts;
+    // a confirm with only one pick missing falls to the confirm branch's
+    // silent return instead (`&&`, both picks empty, restarts).
+    if (val == 10 && t[0] == 0) || (val == 20 && t[0] == 0 && t[1] == 0) {
         val = 0;
     }
 
@@ -666,10 +668,18 @@ fn view_history(world: &mut World, client_id: u32, npc_oid: i32) {
         return;
     }
     let mut rows = String::new();
+    // Java stores the winners as indexes (0–7) and shows `index + 1`; the
+    // port's rows hold lanes (1–8), so a finished race reads the same. The
+    // race still running has Java's `0, 0` (shown "1 Lane"), the port's
+    // `0, 0` lanes: `max(1)` shows it as Java does without re-meaning the
+    // stored `mdt_history` rows.
     for info in world.monster_race.history.iter().rev().take(7) {
         rows.push_str(&format!(
             "<tr><td><font color=\"LEVEL\">{}</font> th</td><td><font color=\"LEVEL\">{}</font> Lane </td><td><font color=\"LEVEL\">{}</font> Lane</td><td align=right><font color=00ffff>{:.2}</font> Times</td></tr>",
-            info.race_id, info.first, info.second, info.odd_rate
+            info.race_id,
+            info.first.max(1),
+            info.second.max(1),
+            info.odd_rate
         ));
     }
     let html = page_for_client(world, client_id, npc_oid, 9).replace("%infos%", &rows);

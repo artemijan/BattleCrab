@@ -729,12 +729,14 @@ pub enum SkillEffect {
     /// branch. The `Decoy` branch is not ported — Decoy's only carrier (525)
     /// is in no skill tree. `despawn_delay` is the effect's fallback when the
     /// template declares no `despawn_time`; `single_instance` deletes the
-    /// player's earlier plain spawns of the same id first.
+    /// player's earlier plain spawns of the same id first. `summon_spawn`
+    /// (`isSummonSpawn`) shows a plain spawn with the summon animation.
     SummonNpc {
         npc_id: i32,
         npc_count: i32,
         despawn_delay: i32,
         single_instance: bool,
+        summon_spawn: bool,
     },
     /// `handlers/skill/effects/PhysicalDamage.java` — instant physical skill
     /// damage (`77·((pAtk·pAtkMod)·levelMod + power) / (pDef·pDefMod)`). The

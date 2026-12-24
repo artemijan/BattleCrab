@@ -2,7 +2,6 @@
 //! the sender's warehouse.
 
 use super::delete_message;
-use super::send_unread_count;
 use crate::game_loop::helpers::send_sm_to_player as send_sm;
 use crate::model::inventory::Inventory;
 use crate::network::server_packets::sm_ids;
@@ -71,8 +70,8 @@ pub(crate) fn handle_expiry(world: &mut World, message_id: i32) {
             );
         }
     }
+    // No `ExUnReadMailCount` here: Java sends it only at login and arrival.
     delete_message(world, message_id);
-    send_unread_count(world, receiver_id);
 }
 
 /// Move a message's leftover attachments into a warehouse — Java

@@ -466,7 +466,12 @@ pub(crate) fn handle_request_join_ally(world: &mut World, client_id: u32, body: 
     let Some(target_oid) = PacketReader::new(body).read_i32() else {
         return;
     };
-    if helpers::client_for_player(world, target_oid).is_none() {
+    // `World.getPlayer(_objectId)`: any in-world player, an offline shop
+    // included — it gets an invite no one can answer, as in Java.
+    if !world
+        .objects
+        .has_component::<crate::model::Player>(&target_oid)
+    {
         send_sm_with(
             world,
             player,

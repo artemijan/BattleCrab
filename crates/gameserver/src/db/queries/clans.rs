@@ -277,6 +277,7 @@ pub(crate) async fn load_recruit_applicants(
                 player_id: a.char_id,
                 name: c.map(|c| c.char_name.clone()).unwrap_or_default(),
                 level: c.and_then(|c| c.level).unwrap_or(0),
+                class_id: 0,
                 karma: a.karma,
                 clan_id: a.clan_id,
                 message: a.message,

@@ -305,6 +305,10 @@ pub(crate) fn update_skill_shortcuts(
         if sc.kind == ShortcutType::Skill && sc.id == skill_id {
             sc.level = skill_level;
             sc.sub_level = skill_sub_level;
+            // `new Shortcut(…, skillLevel, skillSubLevel, 1)`: the rewritten
+            // slot is a player one, with the default shared reuse group.
+            sc.character_type = 1;
+            sc.shared_reuse_group = -1;
             updated.push(*sc);
         }
     }

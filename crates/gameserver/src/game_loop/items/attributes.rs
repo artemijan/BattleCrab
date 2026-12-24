@@ -589,11 +589,16 @@ pub(crate) fn open_change_crystal(
                 .map(|t| (*it, t, *equipped))
         })
         .collect();
+    let unavailable = crate::game_loop::items::conditions::unavailable_items(
+        world,
+        player,
+        rows.iter().map(|(it, ..)| it),
+    );
     for kind in [1, 0] {
         send_to_client(
             world,
             client_id,
-            sp::ex_change_attribute_item_list(kind, crystal.item.item_id, &rows),
+            sp::ex_change_attribute_item_list(kind, crystal.item.item_id, &rows, &unavailable),
         );
     }
 }

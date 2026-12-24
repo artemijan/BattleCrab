@@ -25,6 +25,10 @@ use crate::world::World;
 /// Stone) first `deleteMe`s every NPC of the same id in the player's
 /// summoned-NPC list — the plain spawns, which are the only ones Java adds to
 /// that list.
+///
+/// `isSummonSpawn` is `spawn.doSpawn(isSummonSpawn)` on the plain branch: the
+/// NPC is shown with the summon animation (`NpcInfo` spawn byte 2).
+#[allow(clippy::too_many_arguments)]
 pub(crate) fn summon_npc(
     world: &mut World,
     target_oid: i32,
@@ -33,6 +37,7 @@ pub(crate) fn summon_npc(
     npc_count: i32,
     despawn_delay: i32,
     single_instance: bool,
+    summon_spawn: bool,
 ) {
     // `if ((_npcId <= 0) || (_npcCount <= 0))` — warned and refused.
     if npc_id <= 0 || npc_count <= 0 {
@@ -108,6 +113,7 @@ pub(crate) fn summon_npc(
                 y,
                 z,
                 despawn_delay,
+                summon_spawn,
             );
         }
     }
