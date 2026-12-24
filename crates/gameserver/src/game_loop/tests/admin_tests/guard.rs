@@ -79,8 +79,8 @@ fn admin_unknown_vs_unimplemented() {
     );
 
     // In AdminCommands.xml (admin_fakechat, level 100): a bare `//fakechat`
-    // throws in Java's `substring(15)`, and the handler reports the exception
-    // in one line rather than crashing. (The command has to be one
+    // answers its usage in one line (Java throws in `substring(15)`; J,
+    // fixed). (The command has to be one
     // **without** `confirmDlg`, or the reply is a ConfirmDlg rather than a
     // system message.)
     on_packet(
@@ -88,7 +88,7 @@ fn admin_unknown_vs_unimplemented() {
         1,
         [vec![cop::SEND_BYPASS_BUILD_CMD], build_cmd_body("fakechat")].concat(),
     );
-    assert_eq!(count_system_messages(&drain(&mut rx)), 1, "exception line");
+    assert_eq!(count_system_messages(&drain(&mut rx)), 1, "usage line");
 }
 
 /// A GM's name/title color comes from the access-level table; a normal player

@@ -41,19 +41,9 @@ pub(super) fn admin_gmlist(world: &mut World, client_id: u32, on: bool) {
 /// well-formed line ends at "Fake player not found." (round 21 §4.1). The
 /// fake-player chat itself is not ported, as the subsystem is off.
 pub(super) fn admin_fakechat(world: &mut World, client_id: u32, full: &str) {
-    // `command.substring(15)`: a bare `//fakechat` (14 characters) throws, and
-    // `AdminCommandHandler` reports the exception.
-    let Some(tail) = full.get(15..) else {
-        send_message(
-            world,
-            client_id,
-            &format!(
-                "Exception during execution of  '{full}': java.lang.StringIndexOutOfBoundsException: begin 15, end {len}, length {len}",
-                len = full.len()
-            ),
-        );
-        return;
-    };
+    // `command.substring(15)`: Java throws on a bare `//fakechat` (14
+    // characters) and reports the exception (J, fixed: the usage line).
+    let tail = full.get(15..).unwrap_or("");
     // Java `split(" ")`: empty words kept, trailing ones dropped.
     let mut words: Vec<&str> = tail.split(' ').collect();
     while words.len() > 1 && words.last() == Some(&"") {

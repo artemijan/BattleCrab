@@ -146,7 +146,8 @@ fn a_gm_shift_click_on_a_decoy_does_nothing() {
 }
 
 /// §4.1: `AdminFakePlayers` answers even with the fake players off — a bare
-/// `//fakechat` throws in `substring(15)`, a short line gets the usage, an
+/// `//fakechat` gets the usage (Java throws in `substring(15)`; J, fixed), as
+/// does a short line; an
 /// unknown player "Player not found.", and anything else "Fake player not
 /// found." (`FakePlayerData` is empty on this dist).
 #[test]
@@ -160,10 +161,9 @@ fn fakechat_answers_with_the_fake_players_off() {
     };
 
     let bare = run(&mut world, "fakechat");
-    assert_eq!(bare.len(), 1);
-    assert!(
-        bare[0].starts_with("Exception during execution of  'admin_fakechat'"),
-        "{bare:?}"
+    assert_eq!(
+        bare,
+        vec!["Usage: //fakechat playername fpcname message".to_string()]
     );
     assert_eq!(
         run(&mut world, "fakechat P8402 Evi"),
