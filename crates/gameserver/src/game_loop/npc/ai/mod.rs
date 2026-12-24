@@ -407,7 +407,7 @@ pub(crate) fn on_npc_action_arrived(world: &mut World, npc_oid: i32) -> bool {
     if move_to_next_route_point(world, npc_oid) {
         return false;
     }
-    client_stopped_moving(world, npc_oid);
+    crate::game_loop::space::position::client_stopped_moving(world, npc_oid);
     let thinking = match world.objects.get_component_mut::<NpcAi>(&npc_oid) {
         Some(ai) => {
             if ai.intention == NpcIntention::MoveTo {
@@ -470,30 +470,6 @@ fn move_to_next_route_point(world: &mut World, npc_oid: i32) -> bool {
     }
     crate::game_loop::space::visibility::announce_route_point(world, npc_oid);
     true
-}
-
-/// `AbstractAI.clientStoppedMoving`: a `moveToPawn` offset still set is
-/// zeroed and the stop broadcast (`StopMove`).
-fn client_stopped_moving(world: &mut World, npc_oid: i32) {
-    let Some(ai) = world.objects.get_component_mut::<NpcAi>(&npc_oid) else {
-        return;
-    };
-    if ai.pawn_offset <= 0 {
-        return;
-    }
-    ai.pawn_offset = 0;
-    let (Some(pos), Some(region)) = (
-        crate::game_loop::space::position::maybe_position(world, npc_oid),
-        region_cell_of(world, npc_oid),
-    ) else {
-        return;
-    };
-    crate::game_loop::net::broadcast::broadcast_near_region_in(
-        world,
-        region,
-        instance_of(world, npc_oid),
-        &server_packets::stop_move(npc_oid, pos.x, pos.y, pos.z, pos.heading),
-    );
 }
 
 /// `WorldRegion.areNeighborsActive()`: a region is active exactly while some

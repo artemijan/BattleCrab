@@ -73,6 +73,17 @@ pub(crate) fn max_load(world: &World, object_id: i32) -> i32 {
     } else {
         return 0;
     };
+    max_load_for(
+        world,
+        con,
+        world
+            .objects
+            .get_component::<components::stats::StatModifiers>(&object_id),
+    )
+}
+
+/// The body of `getMaxLoad()` for a CON and the creature's modifier maps.
+fn max_load_for(world: &World, con: i32, mods: Option<&components::stats::StatModifiers>) -> i32 {
     let bonus = world.data.stat_bonus.con_bonus(con);
     // Java: `getValue(Stat.WEIGHT_LIMIT, floor(CON bonus × 69000 × config))` —
     // the CON formula is the *base* the stat's add/mul apply to, and Java
@@ -80,21 +91,34 @@ pub(crate) fn max_load(world: &World, object_id: i32) -> i32 {
     // Holding 418, Super Haste 7029 all pump it as `PER`).
     let base_load =
         (bonus * BASE_LOAD_PER_CON_BONUS * world.cfg.character.alt_weight_limit).floor();
-    stat_value(
-        world,
-        object_id,
-        crate::model::stats::Stat::WeightLimit,
-        base_load,
-    ) as i32
+    modified(mods, crate::model::stats::Stat::WeightLimit, base_load) as i32
+}
+
+/// [`max_load`] for a character still being loaded (the `EnterWorld` burst
+/// goes out before the entity exists): its CON and the modifier maps of its
+/// load-time passives.
+pub(crate) fn max_load_at_load(world: &World, bundle: &crate::model::PlayerData) -> i32 {
+    max_load_for(world, bundle.base_stats.con, Some(&bundle.stat_modifiers))
 }
 
 /// Java `CreatureStat.getValue(stat, base)` for the two stats this module
 /// reads: `(base + add) × mul`, identity when the creature carries neither.
 fn stat_value(world: &World, object_id: i32, stat: crate::model::stats::Stat, base: f64) -> f64 {
-    let Some(mods) = world
-        .objects
-        .get_component::<components::stats::StatModifiers>(&object_id)
-    else {
+    modified(
+        world
+            .objects
+            .get_component::<components::stats::StatModifiers>(&object_id),
+        stat,
+        base,
+    )
+}
+
+fn modified(
+    mods: Option<&components::stats::StatModifiers>,
+    stat: crate::model::stats::Stat,
+    base: f64,
+) -> f64 {
+    let Some(mods) = mods else {
         return base;
     };
     (base + mods.add.get(&stat).copied().unwrap_or(0.0))
@@ -145,6 +169,58 @@ pub(crate) fn penalty_level(load: i64, max_load: i32, diet: bool) -> i32 {
     }
 }
 
+/// `refreshOverloaded`'s band and overloaded mark for a carried `load`, a
+/// limit `max` (above 0) and the weight bonus.
+fn weight_band(load: i64, max: i32, bonus: i64, diet: bool) -> components::stats::WeightPenalty {
+    // `refreshOverloaded` weighs `getCurrentLoad() - getBonusWeightPenalty()`,
+    // so the bonus comes off the load *before* the band lookup.
+    let level = penalty_level((load - bonus).max(0), max, diet);
+    // Java sets `overloaded` only on the penalised branch, and clears it
+    // otherwise — so a diet-mode GM is never overloaded however much they
+    // carry, which is the point of the flag. It weighs `getCurrentLoad() >
+    // maxLoad`, the whole load: the weight bonus moves the band, not this.
+    let overloaded = level > 0 && !diet && load > max as i64;
+    components::stats::WeightPenalty { level, overloaded }
+}
+
+/// `Player.restore`'s `refreshOverloaded(false)`, at character load: the
+/// player has no client yet and is not online, so it sends nothing (not even
+/// `broadcastModifiedStats`, which returns while `!isOnline()`). The band and
+/// its 4270 passive go into the load-time stat maps, so the `EnterWorld`
+/// burst (`UserInfo`, `EtcStatusUpdate`) already carries them. `_dietMode` is
+/// off at load: a GM's startup diet comes with `EnterWorld`'s own
+/// `refreshOverloaded(true)`.
+pub(crate) fn apply_at_load(world: &World, bundle: &mut crate::model::PlayerData) {
+    let max = max_load_at_load(world, bundle);
+    if max <= 0 {
+        return;
+    }
+    let load = total_load(&bundle.inventory, &world.data);
+    let bonus = modified(
+        Some(&bundle.stat_modifiers),
+        crate::model::stats::Stat::WeightPenalty,
+        1.0,
+    ) as i64;
+    let band = weight_band(load, max, bonus, false);
+    // `_curWeightPenalty` starts at 0: an unpenalised band changes nothing.
+    if band.level == 0 {
+        return;
+    }
+    if let Some((level, effects)) = penalty_effects(world, band.level) {
+        bundle.player.apply_buff(
+            &world.data,
+            &mut bundle.base_stats,
+            &mut bundle.stat_modifiers,
+            &bundle.inventory,
+            &mut bundle.buffs,
+            &mut bundle.speeds,
+            &mut bundle.combat,
+            passive_weight_buff(level, effects),
+        );
+    }
+    bundle.weight_penalty = band;
+}
+
 /// Port of `Player.refreshOverloaded(true)`. Recomputes the carried load, swaps
 /// the 4270 passive to the new level (or removes it), records the overloaded
 /// flag, and resends the status packets when the level changed.
@@ -186,15 +262,8 @@ pub(crate) fn refresh_weight_penalty(world: &mut World, object_id: i32) {
         .objects
         .get_component::<crate::model::components::player::AdminFlags>(&object_id)
         .is_some_and(|f| f.diet);
-    // `refreshOverloaded` weighs `getCurrentLoad() - getBonusWeightPenalty()`,
-    // so the bonus comes off the load *before* the band lookup.
-    let effective_load = (load - bonus_weight_penalty(world, object_id)).max(0);
-    let level = penalty_level(effective_load, max, diet);
-    // Java sets `overloaded` only on the penalised branch, and clears it
-    // otherwise — so a diet-mode GM is never overloaded however much they
-    // carry, which is the point of the flag. It weighs `getCurrentLoad() >
-    // maxLoad`, the whole load: the weight bonus moves the band, not this.
-    let overloaded = level > 0 && !diet && load > max as i64;
+    let band = weight_band(load, max, bonus_weight_penalty(world, object_id), diet);
+    let level = band.level;
 
     let current = world
         .objects
@@ -222,10 +291,7 @@ pub(crate) fn refresh_weight_penalty(world: &mut World, object_id: i32) {
         return;
     }
 
-    world.objects.add_components(
-        &object_id,
-        components::stats::WeightPenalty { level, overloaded },
-    );
+    world.objects.add_components(&object_id, band);
 
     // `addSkill` / `removeSkill` → `recalculateStats(true)` →
     // `broadcastModifiedStats`: the masked `UserInfo` for the 4270 swap. Its

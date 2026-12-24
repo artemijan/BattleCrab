@@ -823,6 +823,12 @@ pub(crate) fn handle_enter_world(world: &mut World, client_id: u32) {
         learned
     };
 
+    // `Player.restore` ends with `refreshOverloaded(false)` and
+    // `refreshExpertisePenalty()`, before the player has a client: nothing is
+    // sent, and the burst below carries the penalties.
+    crate::game_loop::stats::weight::apply_at_load(world, &mut bundle);
+    crate::game_loop::skills::expertise::apply_at_load(world, &mut bundle);
+
     // Delevel skill corrections already ran at character select
     // (`filter_skills_on_select`), so `bundle` carries the filtered skills and
     // already-correct passive stats — nothing to redo here.
@@ -905,12 +911,28 @@ pub(crate) fn handle_enter_world(world: &mut World, client_id: u32) {
     // is registered and re-sends the merged list) → empty clan set here. Option
     // skills are empty for the same reason: `apply_item_options` and
     // `ensoul::apply_equipped` run off the equip pass, which likewise re-sends
-    // the list once it has granted them.
+    // the list once it has granted them. The grade penalties set at load are
+    // listed, as `skill_list_rows` lists them for an in-world player.
+    let mut penalty_skills = crate::model::components::skills::OptionSkills::default();
+    for (id, level) in [
+        (
+            expertise::WEAPON_GRADE_PENALTY,
+            bundle.expertise_penalty.weapon,
+        ),
+        (
+            expertise::ARMOR_GRADE_PENALTY,
+            bundle.expertise_penalty.armor,
+        ),
+    ] {
+        if level > 0 {
+            penalty_skills.grant(id, level, 0);
+        }
+    }
     session.send(ew::skill_list(
         &bundle.skills,
         &bundle.skill_enchants,
         &crate::model::components::skills::ClanSkills::default(),
-        &crate::model::components::skills::OptionSkills::default(),
+        &penalty_skills,
         world
             .clans
             .get(&player.clan_id)
@@ -924,17 +946,24 @@ pub(crate) fn handle_enter_world(world: &mut World, client_id: u32) {
         data,
         world.cfg.character.maximum_player_level,
     ));
-    // Initial burst carries 0 charges/souls/0/0; a fresh login never has Force
-    // or souls built up. `refresh_expertise_penalty` (after the player is registered below)
-    // recomputes and resends if any gear is over-grade.
-    session.send(ew::etc_status_update(0, 0, 0, 0, 0, 0));
+    // Initial burst carries 0 charges/souls; a fresh login never has Force or
+    // souls built up. The weight and grade penalties are the ones set at load.
+    session.send(ew::etc_status_update(
+        0,
+        0,
+        bundle.weight_penalty.level,
+        bundle.expertise_penalty.weapon,
+        bundle.expertise_penalty.armor,
+        0,
+    ));
     // A clan member gets the clan packets from `clans::on_enter_world`; the
     // clanless get the recruitment-board alarm instead.
     if player.clan_id == 0 {
         session.send(server_packets::ex_pledge_waiting_list_alarm());
     }
     session.send(ew::ex_subjob_info(player, ew::SUBJOB_NO_CHANGES));
-    let max_load = crate::game_loop::stats::weight::max_load(world, player.object_id);
+    // `getMaxLoad()`: the player is not in the world store yet.
+    let max_load = crate::game_loop::stats::weight::max_load_at_load(world, &bundle);
     session.send(ew::ex_user_info_inven_weight(
         player.object_id,
         &bundle.inventory,
@@ -1073,12 +1102,6 @@ pub(crate) fn handle_enter_world(world: &mut World, client_id: u32) {
     // — the grace period against aggressive monsters, ended by the first
     // deliberate action (`game_loop::spawn_protection`).
     crate::game_loop::combat::spawn_protection::arm(world, object_id);
-    // Java `EnterWorld` calls `refreshExpertisePenalty` (via `restoreCharData`
-    // → equip listeners): a character wearing over-grade gear logs in already
-    // penalized. Runs now that the player is registered; resends
-    // EtcStatusUpdate + UserInfo only when there's an actual penalty.
-    expertise::refresh_expertise_penalty(world, object_id);
-    crate::game_loop::stats::weight::refresh_weight_penalty(world, object_id);
     // Java gets its augment bonuses back the same way it gets the expertise
     // penalty: `restoreCharData` re-runs the equip listeners, and
     // `VariationInstance.applyBonus` fires for every item already in a paperdoll

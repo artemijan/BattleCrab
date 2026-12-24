@@ -975,6 +975,12 @@ pub struct PlayerData {
     /// `SkillCheckRemove`; this list is populated either way, because the audit
     /// half of the feature is the half that works with removal off.
     pub illegal_skills: Vec<(i32, i32)>,
+    /// The grade penalties `refreshExpertisePenalty` set at load
+    /// (`skills::expertise::apply_at_load`).
+    pub expertise_penalty: components::stats::ExpertisePenalty,
+    /// The weight band `refreshOverloaded(false)` set at load
+    /// (`stats::weight::apply_at_load`).
+    pub weight_penalty: components::stats::WeightPenalty,
 }
 
 /// Borrowed view of a player's full component set — the read-side

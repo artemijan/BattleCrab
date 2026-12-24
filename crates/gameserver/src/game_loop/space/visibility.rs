@@ -1140,6 +1140,15 @@ pub(crate) fn movement_tick(world: &mut World) {
         // `CreatureAI.onActionArrived` opens with `revalidateZone(true)`: a
         // short walk across a zone border is not left to the 100-unit filter.
         crate::game_loop::space::zones::revalidate_zone(world, *id, true);
+        // `clientStoppedMoving`: the end of a direct `moveToPawn` leg (an
+        // attack, cast, interact or pick-up chase) ends in `StopMove`. Not
+        // while casting (`notifyAction`'s ARRIVED gate).
+        if !world
+            .objects
+            .has_component::<crate::model::components::combat::Casting>(id)
+        {
+            crate::game_loop::space::position::client_stopped_moving(world, *id);
+        }
         crate::game_loop::social::couple_action::on_arrived(world, *id);
         crate::game_loop::character::sit_stand::on_arrived(world, *id);
         // The keyboard walk ends with its walk (F269).

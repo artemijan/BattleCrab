@@ -1,0 +1,39 @@
+# Parity audit 2026-12-24, round 31 backlog: stop-move/login tail
+
+Java reference: L2J_Mobius `368d1d560b0`, `L2J_Mobius_05.0_Salvation` (read with `git show`).
+
+Java files: `ai/AbstractAI.java` (`notifyAction`'s ARRIVED case, `moveToPawn`, `moveTo`, `clientStopMoving`, `clientStoppedMoving`), `ai/CreatureAI.java` (`onActionArrived`), `ai/PlayerAI.java`, `model/actor/Creature.java` (`stopMove`), `model/actor/Player.java` (`restore`, `refreshOverloaded`, `refreshExpertisePenalty`, `sendPacket`), `network/GameClient.java` (`load`), `network/clientpackets/CharacterSelect.java`, `network/clientpackets/EnterWorld.java`, `dist/game/data/scripts/handlers/skill/effects/CrystalGradeModify.java`.
+
+Port files (under `crates/gameserver/src/`): `game_loop/space/position.rs`, `game_loop/space/visibility.rs`, `game_loop/npc/ai/mod.rs`, `game_loop/skills/expertise.rs`, `game_loop/stats/weight.rs`, `game_loop/client/lobby.rs`, `game_loop/commerce/offline_trade.rs`, `model/mod.rs`, `model/player_load.rs`; read: `game_loop/combat/intent.rs`, `game_loop/npc/ai/movement.rs`, `game_loop/helpers/send.rs`, `model/equip_conditions.rs`.
+
+Tests: `game_loop/tests/round31_backlog_tail_tests.rs`. Built with `cargo check` / clippy; the tests were not run (the main agent runs the suite after the merge).
+
+Legend: **F** fixed, **C** compared and matches, **Left:** not done, with the reason. V/M/J are the backlog's severities.
+
+## Entries
+
+1. **M** Players get no StopMove at the end of a chase leg (Java's `clientStoppedMoving`); `position::stop_movement` does not zero an NPC's chase offset as `clientStopMoving` does (no stray packet today) — round30-backlog-tail §Left.
+   - **Player `clientStoppedMoving` — F.** `PlayerAI` / `PlayableAI` keep `CreatureAI.onActionArrived`, so a player's leg ending with `_clientMovingToPawnOffset > 0` (a direct `moveToPawn` leg: attack, cast, interact, pick-up or follow chase) broadcasts `StopMove`, the player included (`Player.broadcastPacket`). The port does keep a player-side offset: `MoveToPawnState.offset` (set by `combat::intent::chase_pawn`, zeroed by a routed chase and by `intention_move_to`). Round 30's NPC-only `client_stopped_moving` moved from `npc/ai/mod.rs` to `space/position.rs` and now reads the offset of either kind (`NpcAi.pawn_offset` or `MoveToPawnState.offset`, through the new `take_pawn_offset`); a player's `StopMove` goes out with `broadcast_including_self`, an NPC's as before. `visibility::movement_tick`'s player arrival calls it after `revalidateZone(true)`, except while casting (`notifyAction`'s ARRIVED gate). The rest of the player arrival (couple/sit hooks, keyboard flag) is unchanged.
+   - **Player in-place arrival — C.** `moveToLocation`'s `distance - offset <= 0` arrival would send `StopMove` then `MoveToPawn`. For a player `maybeMoveToPawn` calls `moveToPawn` only outside `offset + collisions` (2D), so the in-place gate (offset, less the height difference) cannot hold. Nothing to port.
+   - **`clientStopMoving`'s reset — F.** `position::stop_movement` (the port's `clientStopMoving(null)`: `stopMove` if moving) now zeroes the offset first, whether or not the creature is moving, as Java does. One exception: a mover whose path search is still out (`PathWait`) keeps it. Java's search is synchronous, so it has no such state; the port's reply would otherwise start the chase as a plain walk (`MoveToLocation` where `MoveToPawn` is due). `stop_movement` still leaves the request out (see Left).
+   Tests `a_player_chase_leg_ends_in_stop_move`, `a_player_walk_ends_without_stop_move`, `a_casting_player_s_arrival_sends_no_stop_move`, `stopping_a_chase_zeroes_its_offset`, `a_stop_during_a_path_search_keeps_the_offset`.
+
+2. **M** The expertise and weight penalty refreshes run at EnterWorld and send their packets; Java runs them silently at character load — round30-backlog-tail §Left.
+   **F.** `CharacterSelect` → `GameClient.load` → `Player.load` → `restore`, which ends with `recalculateStats(false)`, `refreshOverloaded(false)` and `refreshExpertisePenalty()`. `cha.setClient(client)` comes after the load, and `Player.sendPacket` does nothing while `_client` is null. So the skill list and `EtcStatusUpdate` of `refreshExpertisePenalty` go nowhere, `broadcastModifiedStats` returns (not online), and `refreshOverloaded(false)` sends nothing anyway. `EnterWorld` itself never refreshes either penalty (only a GM with startup diet runs `refreshOverloaded(true)`). The penalties reach the client through the regular `EnterWorld` packets: `UserInfo` (the penalised stats), `sendSkillList()` (6209/6213 among the skills), `EtcStatusUpdate` (weight and grade bytes).
+   The port built that burst from the load bundle before the player existed, with no penalty in it (the `EtcStatusUpdate` hard-coded zeros), then ran both refreshes after the spawn and sent their packets: masked `UserInfo`, skill list, acquire list, `EtcStatusUpdate`; for weight, masked `UserInfo`, `EtcStatusUpdate`, full `UserInfo`.
+   Now `expertise::apply_at_load` and `weight::apply_at_load` run on the bundle in `handle_enter_world`, before the burst, after the login's skill grants. They compute the penalty as the live refreshes do (shared helpers `equipped_grades`, `grade_bonus`, `weight_band`, `max_load_for`), fold the 6209/6213/4270 passives into the bundle's stat maps with `Player::apply_buff`, and keep the result on two new `PlayerData` fields that `spawn_into` spawns as the `ExpertisePenalty` and `WeightPenalty` components. The burst carries them: the `UserInfo` stats, the grade penalty skills in its `SkillList` (as `skill_list_rows` lists them in game), and the `EtcStatusUpdate` bytes. The post-spawn refresh calls are gone. The offline-trader restore uses the same load-time pass. Diet is off at load, as in Java (the GM startup diet keeps its own `refresh_weight_penalty`). The grade bonus is read from the bundle's load-time passives.
+   Also fixed on the way: the burst's `ExUserInfoInvenWeight` sent a weight limit of 0, because `max_load` read components the player did not have yet. It now uses `weight::max_load_at_load` (the bundle's CON and modifier maps).
+   Tests `a_grade_penalty_at_login_rides_the_enter_world_burst`, `a_weight_band_at_login_rides_the_enter_world_burst`.
+
+## Behaviour changes other tests may see
+
+- A player's direct chase leg (offset set) ending on the movement tick broadcasts `StopMove` (self included) after the arrival `MoveToLocation`, and zeroes `MoveToPawnState.offset`.
+- `position::stop_movement` zeroes `NpcAi.pawn_offset` / `MoveToPawnState.offset`, unless a path search is out.
+- A login with a penalty sends no masked `UserInfo`, no second skill list, acquire list or `EtcStatusUpdate`, and no extra full `UserInfo` for the penalties. The burst's `UserInfo`, `SkillList` and `EtcStatusUpdate` carry them. The `ExUserInfoInvenWeight` limit is the real one, not 0.
+- Every spawned player now has a `WeightPenalty` component (default when unpenalised).
+
+## Left
+
+- New: `position::stop_movement` keeps a path search that is still out (`PathWait`), so a chase stopped while its search runs still starts when the reply lands. Java's search is synchronous, so its `clientStopMoving` would have stopped a move already under way. Dropping the request in `stop_movement` touches every interrupting intent; not changed.
+- New: item- and option-granted skills (Expertise runes' `CrystalGradeModify`, Weight Limit items, agathions) are granted after the burst, while Java's restore re-runs the equip listeners before its penalty refreshes. When such a grant moves a penalty, `passive_skills` refreshes it after the spawn, with packets. Fixing that means granting item skills on the bundle.
+- New: Java's `sendSkillList` would also list 4270 (Weight Penalty, an `addSkill`); the port lists neither the login nor the in-game 4270, only the grade penalties (`skill_list_rows`). Not compared further.

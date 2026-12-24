@@ -1384,11 +1384,21 @@ pub(crate) fn set_position_heading(
 }
 
 /// Halt a creature mid-path and tell everyone where it stopped — Java
-/// `Creature.stopMove` followed by the `StopMove` broadcast.
+/// `AbstractAI.clientStopMoving(null)`: `Creature.stopMove` (with its
+/// `StopMove` broadcast) if it is moving, then `_clientMovingToPawnOffset =
+/// 0` either way. A path search still out (`PathWait`, which stands for a
+/// `moveToPawn` Java would have finished synchronously) keeps its offset, so
+/// its reply still announces the chase.
 ///
-/// A no-op for anything that isn't currently moving. Every intent that
-/// interrupts a walk (attack, cast, sit, target change) opens with this.
+/// Every intent that interrupts a walk (attack, cast, sit, target change)
+/// opens with this.
 pub(crate) fn stop_movement(world: &mut World, object_id: i32) {
+    if !world
+        .objects
+        .has_component::<components::space::PathWait>(&object_id)
+    {
+        take_pawn_offset(world, object_id);
+    }
     if !world
         .objects
         .has_component::<components::space::Movement>(&object_id)
@@ -1420,6 +1430,41 @@ pub(crate) fn stop_move_at(world: &mut World, object_id: i32, loc: Option<(i32, 
             object_id,
             &server_packets::stop_move(object_id, pos.x, pos.y, pos.z, pos.heading),
         );
+    }
+}
+
+/// `AbstractAI._clientMovingToPawnOffset = 0`, returning the offset it had:
+/// an NPC's (or summon's) is `NpcAi.pawn_offset`, a player's
+/// `MoveToPawnState.offset`.
+fn take_pawn_offset(world: &mut World, object_id: i32) -> i32 {
+    if let Some(ai) = world
+        .objects
+        .get_component_mut::<crate::model::npc::NpcAi>(&object_id)
+    {
+        return std::mem::take(&mut ai.pawn_offset);
+    }
+    world
+        .objects
+        .get_component_mut::<components::space::MoveToPawnState>(&object_id)
+        .map_or(0, |s| std::mem::take(&mut s.offset))
+}
+
+/// `AbstractAI.clientStoppedMoving`, from `CreatureAI.onActionArrived` for
+/// NPCs and players alike: a `moveToPawn` offset still set (the end of a
+/// direct chase leg) is zeroed and `StopMove` broadcast — a player's
+/// `broadcastPacket` includes itself.
+pub(crate) fn client_stopped_moving(world: &mut World, object_id: i32) {
+    if take_pawn_offset(world, object_id) <= 0 {
+        return;
+    }
+    let Some(pos) = maybe_position(world, object_id) else {
+        return;
+    };
+    let pkt = server_packets::stop_move(object_id, pos.x, pos.y, pos.z, pos.heading);
+    if world.objects.has_component::<Player>(&object_id) {
+        broadcast::broadcast_including_self(world, object_id, &pkt);
+    } else {
+        broadcast::broadcast_from(world, object_id, &pkt);
     }
 }
 

@@ -572,14 +572,16 @@ fn restore_one(
     if world.cfg.offline_trade.set_name_color {
         bundle.player.name_color = world.cfg.offline_trade.name_color;
     }
+    // `Player.restore`'s silent `refreshOverloaded(false)` /
+    // `refreshExpertisePenalty()`.
+    crate::game_loop::stats::weight::apply_at_load(world, &mut bundle);
+    expertise::apply_at_load(world, &mut bundle);
     let pending_buffs = std::mem::take(&mut bundle.pending_buffs);
     bundle.spawn_into(world);
 
     // The same post-spawn wiring enter-world does, minus everything that talks
     // to a client: the stat pumps must run or the shop stands with raw base
     // stats, and `restoreEffects` is in Java's restore path too.
-    expertise::refresh_expertise_penalty(world, object_id);
-    crate::game_loop::stats::weight::refresh_weight_penalty(world, object_id);
     crate::game_loop::stats::passive_skills::refresh_conditioned_passives(world, object_id);
     crate::game_loop::skills::effects::restore_persisted_buffs(world, object_id, &pending_buffs);
     crate::game_loop::space::zones::revalidate_zone(world, object_id, true);

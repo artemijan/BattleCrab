@@ -195,7 +195,7 @@ impl PlayerData {
                     self.stat_modifiers,
                     (self.reuses, self.item_reuses),
                     components::space::ZoneFlags::default(),
-                    components::stats::ExpertisePenalty::default(),
+                    (self.expertise_penalty, self.weight_penalty),
                     components::combat::PvpState::default(),
                 ),
                 (
@@ -770,6 +770,10 @@ impl Player {
             // Likewise filled by the select path, via `restore_buffs`.
             pending_buffs: Vec::new(),
             illegal_skills,
+            // Set by the load-time penalty refreshes (`apply_at_load`), which
+            // need the config.
+            expertise_penalty: Default::default(),
+            weight_penalty: Default::default(),
         }
     }
 

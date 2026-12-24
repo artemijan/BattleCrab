@@ -47,15 +47,19 @@ pub(crate) fn expertise_level(world: &World, object_id: i32) -> i32 {
 /// `onExit` zeroes, so with two runes held the last one started wins and
 /// dropping either leaves no bonus. The port takes the highest started one.
 fn expertise_penalty_bonus(world: &World, object_id: i32) -> i32 {
-    use crate::model::skill::effects::SkillEffect;
     if !world
         .objects
         .has_component::<crate::model::Player>(&object_id)
     {
         return 0;
     }
-    crate::game_loop::skills::effects::started_skills(world, object_id)
-        .iter()
+    grade_bonus(crate::game_loop::skills::effects::started_skills(world, object_id).iter())
+}
+
+/// The highest `CrystalGradeModify` amount among `skills`, 0 without one.
+fn grade_bonus<'a>(skills: impl Iterator<Item = &'a crate::model::skill::Skill>) -> i32 {
+    use crate::model::skill::effects::SkillEffect;
+    skills
         .flat_map(|s| s.effects.iter())
         .filter_map(|e| match e {
             SkillEffect::CrystalGradeModify { amount } => Some(*amount),
@@ -65,6 +69,68 @@ fn expertise_penalty_bonus(world: &World, object_id: i32) -> i32 {
         .unwrap_or(0)
 }
 
+/// Each equipped item's `(isArmor(), grade level)` for the penalty loop:
+/// arrows and bolts are skipped.
+fn equipped_grades<'a>(
+    data: &'a crate::data::GameData,
+    inventory: &'a Inventory,
+) -> impl Iterator<Item = (bool, i32)> + 'a {
+    inventory.equipped_items().into_iter().filter_map(|item| {
+        let t = data.item_data.get(item.item_id)?;
+        if matches!(t.etc_item_type, EtcItemType::Arrow | EtcItemType::Bolt) {
+            return None;
+        }
+        Some((t.kind == ItemKind::Armor, t.crystal_type.level()))
+    })
+}
+
+/// `Player.restore`'s `refreshExpertisePenalty()`, at character load: the
+/// player has no client yet and is not online, so neither the skill list,
+/// the `EtcStatusUpdate` nor `broadcastModifiedStats` goes anywhere. The
+/// penalty skills go into the load-time stat maps and the penalty is kept on
+/// the bundle, so the `EnterWorld` burst (`UserInfo`, `SkillList`,
+/// `EtcStatusUpdate`) already carries them. The bonus is read off the
+/// load-time passives: item-granted carriers come after the burst, and
+/// `passive_skills` refreshes the penalty when they move it.
+pub(crate) fn apply_at_load(world: &World, bundle: &mut crate::model::PlayerData) {
+    if !world.cfg.character.expertise_penalty {
+        return;
+    }
+    let bonus = grade_bonus(
+        bundle
+            .buffs
+            .0
+            .iter()
+            .filter_map(|b| world.data.skill_data.get(b.skill_id, b.skill_level)),
+    );
+    let expertise = (bundle
+        .skills
+        .0
+        .get(&EXPERTISE_SKILL)
+        .copied()
+        .unwrap_or(0)
+        .max(0)
+        + bonus)
+        .clamp(0, CrystalType::R99.level());
+    let (weapon, armor) =
+        compute_penalties(expertise, equipped_grades(&world.data, &bundle.inventory));
+    for (skill_id, level) in [(WEAPON_GRADE_PENALTY, weapon), (ARMOR_GRADE_PENALTY, armor)] {
+        if let Some((level, effects)) = penalty_effects(world, skill_id, level) {
+            bundle.player.apply_buff(
+                &world.data,
+                &mut bundle.base_stats,
+                &mut bundle.stat_modifiers,
+                &bundle.inventory,
+                &mut bundle.buffs,
+                &mut bundle.speeds,
+                &mut bundle.combat,
+                ActiveBuff::passive_pump(skill_id, level, effects),
+            );
+        }
+    }
+    bundle.expertise_penalty = ExpertisePenalty { weapon, armor };
+}
+
 /// Port of `Player.refreshExpertisePenalty`. Recomputes the weapon/armor grade
 /// penalties from currently-equipped gear versus the character's expertise
 /// level, (re)applies the penalty debuff skills and, when the penalty
@@ -72,7 +138,8 @@ fn expertise_penalty_bonus(world: &World, object_id: i32) -> i32 {
 /// `recalculateStats(true)` sends (`broadcastModifiedStats`: the masked
 /// `UserInfo` and `CharInfo`), then the skill list and `EtcStatusUpdate`.
 /// No-op when `Config.ExpertisePenalty` is off (Java returns early) or when
-/// nothing changed. Call after any equip/unequip and at enter-world.
+/// nothing changed. Call after any equip/unequip; the login's runs at load
+/// ([`apply_at_load`]).
 pub(crate) fn refresh_expertise_penalty(world: &mut World, object_id: i32) {
     if !world.cfg.character.expertise_penalty {
         return;
@@ -88,16 +155,9 @@ pub(crate) fn refresh_expertise_penalty(world: &mut World, object_id: i32) {
         let Some(inventory) = world.objects.get_component::<Inventory>(&object_id) else {
             return;
         };
-        // Arrows and bolts are skipped; `isArmor()` feeds the armor penalty
-        // and everything else the weapon one.
-        let equipped = inventory.equipped_items().into_iter().filter_map(|item| {
-            let t = world.data.item_data.get(item.item_id)?;
-            if matches!(t.etc_item_type, EtcItemType::Arrow | EtcItemType::Bolt) {
-                return None;
-            }
-            Some((t.kind == ItemKind::Armor, t.crystal_type.level()))
-        });
-        compute_penalties(expertise, equipped)
+        // `isArmor()` feeds the armor penalty and everything else the weapon
+        // one.
+        compute_penalties(expertise, equipped_grades(&world.data, inventory))
     };
 
     let current = world

@@ -22,11 +22,8 @@ need an audit first. V items come first in each group.
 
 ## NPC/AI
 
-- [ ] **M** Players get no StopMove at the end of a chase leg (Java's `clientStoppedMoving`); `position::stop_movement` does not zero an NPC's chase offset as `clientStopMoving` does (no stray packet today) — round30-backlog-tail §Left
-
 ## Network/packets
 
-- [ ] **M** The expertise and weight penalty refreshes run at EnterWorld and send their packets; Java runs them silently at character load — round30-backlog-tail §Left
 - [ ] **M** `CharacterCreate` has no `FakePlayerData.getProperName` refusal (bites only with fake players loaded) — round24-backlog-net-a §Left
 - [ ] **M** Item row T1 of an unworn item is 0, not Item._locData (slot saved by RequestSaveInventoryOrder); check whether the client grid reads it — round11-inventory-packets §3.2, round23-backlog-net-a §32
 - [ ] **V** Client check: the summon-type byte now follows Java (servitor 1, pet 2); confirm the pet/servitor windows and party summon rows — round14-summons-pets §1.1, round23-backlog-net-b §17
