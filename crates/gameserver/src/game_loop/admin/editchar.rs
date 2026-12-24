@@ -771,8 +771,10 @@ const SETTABLE_STATS: [(crate::model::stats::Stat, &str, &str); 14] = {
 
 /// `player.getAI().getIntention().name()` read off the port's player state:
 /// the queued intent (attack / cast / interact / pick-up), else following,
-/// moving, sitting (`REST`), else `ACTIVE` — where Java's `onEvtArrived` and
-/// `teleToLocation` leave an idle player (`IDLE` only before the first move).
+/// moving, sitting (`REST`), else `IDLE`. A player's AI is never `ACTIVE`:
+/// it starts `IDLE` (`AbstractAI._intention`), and `PlayerAI.onIntentionActive`
+/// is `setIntention(IDLE)`, so every `setIntention(ACTIVE)` that ends a move
+/// (`onActionArrived`), a teleport or a lost target lands on `IDLE` too.
 fn player_intention_name(world: &World, oid: i32) -> &'static str {
     use crate::model::PlayerIntent;
     if let Some(intent) = world
@@ -806,7 +808,7 @@ fn player_intention_name(world: &World, oid: i32) -> &'static str {
     {
         return "REST";
     }
-    "ACTIVE"
+    "IDLE"
 }
 
 /// `target.getAI().getIntention().name()` for a summon, read off the port's
