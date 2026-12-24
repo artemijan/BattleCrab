@@ -106,7 +106,7 @@ impl QuestScript for Q00902ReclaimOurEra {
             if ctx.has_qs()
                 && ctx.is_started()
                 && ctx.is_cond(route)
-                && ctx.in_range_of_npc(member, range, false)
+                && ctx.check_if_in_range(member, range, false)
             {
                 ctx.give_items(drop, 1);
                 ctx.set_cond(5, true);

@@ -65,10 +65,14 @@ impl QuestScript for Q00903TheCallOfAntharas {
         match event {
             "30755-05.htm" => {}
             "30755-06.html" => {
-                if !ctx.is_created() || self.start_condition_html(ctx).is_some() {
-                    return None;
+                // Java's `startQuest` does nothing past CREATED and the page
+                // still shows; a failed offer is refused (J, fixed: Java starts).
+                if ctx.is_created() {
+                    if self.start_condition_html(ctx).is_some() {
+                        return None;
+                    }
+                    ctx.start_quest();
                 }
-                ctx.start_quest();
             }
             _ => return None,
         }
@@ -103,7 +107,7 @@ impl QuestScript for Q00903TheCallOfAntharas {
     fn on_kill(&self, ctx: &mut QuestCtx) {
         let range = ctx.world.cfg.character.alt_party_range;
         for player in ctx.players_for_each(true, false) {
-            if !ctx.in_range_of_npc(player, range, false) {
+            if !ctx.check_if_in_range(player, range, false) {
                 continue;
             }
             ctx.retarget(player);
@@ -116,12 +120,13 @@ impl QuestScript for Q00903TheCallOfAntharas {
                 TARASK_DRAGONS_LEATHER_FRAGMENT
             };
             ctx.give_items(leather, 1);
+            // Java plays the item sound for every one, and the step's on top
+            // at the last.
+            ctx.play_sound(quest_sounds::ITEMGET);
             if (ctx.quest_items_count(BEHEMOTH_DRAGON_LEATHER) > 0)
                 && (ctx.quest_items_count(TARASK_DRAGONS_LEATHER_FRAGMENT) > 0)
             {
                 ctx.set_cond(2, true);
-            } else {
-                ctx.play_sound(quest_sounds::ITEMGET);
             }
         }
     }

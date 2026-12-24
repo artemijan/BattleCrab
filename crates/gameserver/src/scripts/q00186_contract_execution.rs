@@ -117,7 +117,7 @@ impl QuestScript for Q00186ContractExecution {
             .iter()
             .find(|(id, _)| *id == ctx.npc_id)
             .map_or(0, |m| m.1);
-        if ctx.in_range_of_npc(ctx.player, range, false)
+        if ctx.check_if_in_range(ctx.player, range, false)
             && ctx.roll(100) < chance
             && ctx.quest_items_count(LETO_LIZARDMAN_ACCESSORY) == 0
         {

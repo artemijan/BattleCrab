@@ -56,10 +56,14 @@ impl QuestScript for Q10821HelpingOthers {
         match event {
             "30868-04.htm" | "30868-05.htm" => {}
             "30868-06.html" => {
-                if !ctx.is_created() || self.start_condition_html(ctx).is_some() {
-                    return None;
+                // Java's `startQuest` does nothing past CREATED and the page
+                // still shows; a failed offer is refused (J, fixed: Java starts).
+                if ctx.is_created() {
+                    if self.start_condition_html(ctx).is_some() {
+                        return None;
+                    }
+                    ctx.start_quest();
                 }
-                ctx.start_quest();
             }
             "30868-09.html" if ctx.is_cond(1) && ctx.quest_items_count(MENTEE_MARK) >= MARKS => {
                 if ctx.player_level() < MIN_LEVEL {

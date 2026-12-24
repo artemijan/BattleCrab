@@ -133,10 +133,14 @@ impl QuestScript for Q00144PailakaInjuredDragon {
             "32499-05.html" | "32499-06.html" | "32499-07.html" | "32499-11.html"
             | "32502-02.html" | "32502-03.html" | "32502-04.html" | "32502-07.html" => {}
             "32499-08.html" => {
-                if !ctx.is_created() || self.start_condition_html(ctx).is_some() {
-                    return None;
+                // Java's `startQuest` does nothing past CREATED and the page
+                // still shows; a failed offer is refused (J, fixed: Java starts).
+                if ctx.is_created() {
+                    if self.start_condition_html(ctx).is_some() {
+                        return None;
+                    }
+                    ctx.start_quest();
                 }
-                ctx.start_quest();
             }
             "32502-05.html" if ctx.is_cond(2) => {
                 ctx.set_cond(3, true);

@@ -129,10 +129,11 @@ impl QuestScript for Q10880TheLastOneStanding {
                 continue;
             }
             ctx.give_items(PROOF_OF_STRENGTH, 1);
+            // Java plays the item sound for every one, and the step's on top
+            // at the last.
+            ctx.play_sound(quest_sounds::ITEMGET);
             if ctx.quest_items_count(PROOF_OF_STRENGTH) >= i64::from(PROOF_OF_STRENGTH_NEEDED) {
                 ctx.set_cond(2, true);
-            } else {
-                ctx.play_sound(quest_sounds::ITEMGET);
             }
         }
     }

@@ -146,16 +146,37 @@ impl<'w> QuestCtx<'w> {
     /// Tree Guardian ambush arms one per guardian.
     ///
     /// [`start_quest_timer`]: Self::start_quest_timer
-    /// Java `Util.checkIfInRange(range, npc, player, includeZAxis)` for the
-    /// quest ctx's own pair — the guard most `onKill` bodies open with, so a
-    /// party member farming on the other side of the map does not collect.
-    ///
-    /// Java measures **centre to centre plus both collision radii**; the port
-    /// has the radii on the templates but a quest kill is always npc↔player,
-    /// where the difference is a few units against a 1500-unit range. Plain
-    /// centre distance is used, and `include_z` matches Java's flag rather
-    /// than always being on: several callers pass false.
+    /// Java `LocationUtil.checkIfInRange(range, npc, player, includeZ)`:
+    /// both in the same instance, and the distance measured centre to centre
+    /// within `range` plus both collision radii. Scripts whose Java calls
+    /// `checkIfInRange` use this; [`Self::in_range_of_npc`] is the plain
+    /// `isInsideRadius2D/3D` distance.
+    pub fn check_if_in_range(&self, other_oid: i32, range: i32, include_z: bool) -> bool {
+        use crate::game_loop::helpers::instance_of;
+        use crate::model::components::space::Collision;
+        if instance_of(self.world, self.npc) != instance_of(self.world, other_oid) {
+            return false;
+        }
+        let radius = |oid: i32| {
+            self.world
+                .objects
+                .get_component::<Collision>(&oid)
+                .map_or(0.0, |c| c.radius)
+        };
+        let reach = f64::from(range) + radius(self.npc) + radius(other_oid);
+        self.within(other_oid, reach, include_z)
+    }
+
+    /// Java `isInsideRadius2D/3D(npc, range)` for the quest ctx's own pair
+    /// (centre to centre, no radii, any instance) — the guard most `onKill`
+    /// bodies open with, so a party member farming on the other side of the
+    /// map does not collect. `include_z` picks 3D. Scripts whose Java calls
+    /// `checkIfInRange` use [`Self::check_if_in_range`].
     pub fn in_range_of_npc(&self, other_oid: i32, range: i32, include_z: bool) -> bool {
+        self.within(other_oid, f64::from(range), include_z)
+    }
+
+    fn within(&self, other_oid: i32, range: f64, include_z: bool) -> bool {
         let pos = |oid: i32| {
             self.world
                 .objects
@@ -169,7 +190,7 @@ impl<'w> QuestCtx<'w> {
         };
         let (dx, dy) = (a.0 - b.0, a.1 - b.1);
         let d2 = dx * dx + dy * dy + if include_z { (a.2 - b.2).powi(2) } else { 0.0 };
-        d2 <= (range as f64).powi(2)
+        d2 <= range * range
     }
 
     /// `World.getVisibleObjectsInRange(npc, Npc.class, range)` filtered to one
@@ -603,16 +624,18 @@ impl<'w> QuestCtx<'w> {
         let killer = self.player;
         let members: Vec<i32> =
             crate::game_loop::party::party_members(self.world, killer).unwrap_or_default();
+        // `checkDistanceToTarget`: `checkIfInRange(AltPartyRange, player,
+        // npc, true)`, the same instance and both collision radii added.
         let in_range = |world: &World, oid: i32, npc: i32| {
-            if npc == 0 {
-                return true;
-            }
-            crate::geo::distance::within_3d(
-                world,
-                oid,
-                npc,
-                f64::from(world.cfg.character.alt_party_range),
-            )
+            use crate::game_loop::helpers::instance_of;
+            npc == 0
+                || (instance_of(world, oid) == instance_of(world, npc)
+                    && crate::geo::distance::within_3d_collision(
+                        world,
+                        oid,
+                        npc,
+                        f64::from(world.cfg.character.alt_party_range),
+                    ))
         };
         if members.is_empty() {
             // Java's solo arm range-checks too.
@@ -633,7 +656,6 @@ impl<'w> QuestCtx<'w> {
             return false;
         }
         let pick = candidates[self.world.roll(candidates.len() as i32) as usize];
-        // `checkDistanceToTarget`: within `AltPartyRange` (3D) of the NPC.
         if !in_range(self.world, pick, self.npc) {
             return false;
         }

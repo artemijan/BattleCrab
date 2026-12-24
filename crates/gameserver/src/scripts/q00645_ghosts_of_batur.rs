@@ -80,7 +80,7 @@ impl QuestScript for Q00645GhostsOfBatur {
             return;
         }
         let range = ctx.world.cfg.character.alt_party_range;
-        if !ctx.in_range_of_npc(ctx.player, range, false) || ctx.roll(1000) >= chance {
+        if !ctx.check_if_in_range(ctx.player, range, false) || ctx.roll(1000) >= chance {
             return;
         }
         ctx.give_items(CURSED_BURIAL_ITEMS, 1);

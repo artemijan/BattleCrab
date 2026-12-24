@@ -268,41 +268,15 @@ need an audit first. V items come first in each group.
 
 ## Quests
 
-- [ ] **M** Q10338 Seize Your Destiny start condition still differs from Java (the dual-class part was fixed) — 2026-12-22 §Status (Q10338)
-- [ ] **M** Not compared beyond their `verdict.rs` call sites: the ON_OLYMPIAD_MATCH_RESULT/daily-mission listeners — 2026-12-23-round3 §Olympiad, Not reached
-- [ ] **M** Start-condition order: Java's conditions are an unordered ConcurrentHashMap key set; the port checks a fixed order (10391, 10392, 10394, 10395, 10460 and others) — round5-quests-b §Not reached, round6-quests-b §Not reached
-- [ ] **M** Not checked: world spawns of Kanilov, Poslof and Sakum (Q10360/10335) — round6-quests-b §Not reached
-- [ ] **M** Quest html page texts not compared, except where a page decides a flow — round6-quests-b §Not reached
-- [ ] **M** Q10841: Java gives another piece at every Kelbim kill while the quest is on; the port only at cond 1 — round6-quests-d §10841
-- [ ] **M** A re-clicked stale accept button (startQuest on a quest already under way) answers nothing because of the F176 guard; Java returns the page (10390, 10398, 10399, 10402/10403, 10405/10406, 10409–10413, 10416, 10417, 10420–10427, ~70 scripts) — round7-quests-a §10398
-- [ ] **M** Not re-read: quest engine helpers (give_item_randomly, start_quest, exit_quest, give_story_quest_reward, NpcLogList refresh after a kill) — round7-quests-a §Not reached
-- [ ] **M** Not re-read: LetterQuest's popup, teleport refusals and abandon handling — round7-quests-b §Not reached
-- [ ] **M** `QuestCtx::in_range_of_npc` measures centre to centre and ignores instances; Java's checkIfInRange adds both collision radii and refuses other instances (only Q455 fixed, in round 9) — round7-quests-b §Not reached
-- [ ] **M** Q61: start-condition check order (level, race, class) not verified against Java's map order — round7-quests-b §Not reached
-- [ ] **M** Q61: the PunishmentManager branch, and whether set_class_id sends everything setPlayerClass + broadcastUserInfo sends, not compared — round7-quests-b §Not reached
-- [ ] **M** Not compared: daily quest reset time (isNowAvailable) for 491/901 — round7-quests-b §Not reached
-- [ ] **M** Not compared: engine answer to an empty-html level refusal (addCondLevel(..., "")) for 476/485/488/489 — round7-quests-b §Not reached
-- [ ] **M** Q10800 onEvent with no quest state: Java answers with the no-quest page, the port answers nothing — round8-quests §10799/10800
-- [ ] **M** Not compared: Q10776 AI of Narsides and his minions after spawning — round8-quests §Not reached
-- [ ] **M** Q10791: Kain's run move type (Java setRunning) when he lands next to the player untested — round8-quests §Not reached
-- [ ] **M** Q10791 NPC log: the port shows both counts at quest start and after a relog; Java shows them only from onKill — round8-quests §Not reached
+- [ ] **M** A re-clicked stale accept button answers nothing where Java returns the page: left only for the start buttons whose Java case does more than `startQuest` (an item, a sound, a teleport) or whose port arm has another shape; the ~150 plain ones were fixed in round 23 — round7-quests-a §10398, round23-backlog-quests §7
+- [ ] **M** `in_range_of_npc` (plain distance) in the non-quest AI/instance scripts (anais, balok_warzone, ice_queens_castle_battle, nerva_prison, seed_of_annihilation, beleth, trasken and others) not compared against Java's `checkIfInRange` (radii, instance); the quest scripts were sorted in round 23 — round7-quests-b §Not reached, round23-backlog-quests §10
 - [ ] **M** Movie ids 24-30 not checked against the client's movie table — round9-quests §Not reached
-- [ ] **M** `QuestCtx::retarget_random_party_member` measures against the dead NPC and range-checks a lone killer; Java measures against the killer's target and does not range-check a lone killer (238, 239, 240) — round9-quests §Not reached
-- [ ] **M** Q454: the soldier's onCreatureSee/onAttacked rush at players left out (template neither fighter nor attackable); re-examine — round9-quests §Not reached
-- [ ] **M** ScriptLink: `canStartQuest` for a quest with conditions but no html not handled — round12-bypass-board-commands §Left
-- [ ] **M** Script events ON_PLAYER_ITEM_UNEQUIP/EQUIP/ADD/DESTROY/DROP and the clan-warehouse events not dispatched; each waits on its listening script — round12-items-a §1.5
+- [ ] **M** Q454: the soldier's `onAttacked` half (script value 1, AI reset, `SAY_TIMER1`) needs the Folk soldier to be struck, which nothing allows; the `onCreatureSee` run was ported in round 23 — round9-quests §Not reached, round23-backlog-quests §21
 - [ ] **M** Q465: nothing in Java frees a Fairy Citizen (32923), so no Mark of Friendship is given and the quest cannot finish; a stranger's freed citizen gets the no-quest page where Java shows nothing — round22-quests-b7 §Left
-- [ ] **M** Q468: Java's level-refusal page is not in the datapack; the port shows the no-quest page — round22-quests-b7 §Left
-- [ ] **M** Q756: the Lesser Zahak drop of Zahak's Petra is the port's own (F216); nothing in Salvation drops it, and without it the quest cannot start — keep or drop needs a decision — round22-quests-b8 §Left
-- [ ] **M** Q10387: the port range-checks Spicula's party credit; Java credits members anywhere — round22-quests-b8 §Left
-- [ ] **M** Q10388/10389: a low-level player sees the quest's own low-level page; Java shows the no-quest page first — round22-quests-b8 §Left
-- [ ] **M** Q149/782: a reward button pressed when not eligible shows Java's reward page with no pay; the port answers nothing — round22-quests-b8 §Left
-- [ ] **M** Proof hunts (10812, 10813, 10819, 10882, 10598…): Java plays the item sound and the step sound together on the last proof; the port plays only the step sound — round22-quests-b9 §Left
 - [ ] **M** Q10876, 10882, 10883: no source for the stew, the storybooks or the two bosses (Java's own TODOs), so they cannot finish — round22-quests-b9 §Left
 - [ ] **M** Q10766/10767: only alchemy fires the new item-create event; an item got by trade or a GM moves the quest on at the next talk — round22-quests-b11 §Left
-- [ ] **M** Q188 is offered to anyone who finished 184 without a certificate, even after spending it on 186 (as Java); Q745's buttons show their page when the step check fails (as Java) — round22-quests-b5 §Left
+- [ ] **M** Q188 is offered to anyone who finished 184 without a certificate, even after spending it on 186 (as Java; 185's path checks 186/187 untaken): bug or intended choice needs a user decision — round22-quests-b5 §Left
 - [ ] **M** Q10353, 482, 483: Rieyi, Kyuori and Ende spawn nowhere in Salvation's data; 10353's buttons name a `Rieye` script Java lacks too — round22-quests-b5 §Left
-- [ ] **J** Q10569: Java's completed branch is a broken daily template (the quest reopens); the port keeps it one-time — round22-quests-b9 §Left
 - [ ] **J** Q623 The Finest Food: a roll of 940–999 takes 300 ingredients and pays nothing (Java quirk copied) — round5-quests-a §623.1
 - [ ] **J** Q10530: Java's Den of Evil hint shown at Dragon Valley is kept as written — round7-quests-b §Not reached
 
@@ -558,3 +532,4 @@ need an audit first. V items come first in each group.
 
 
 
+- **M** Q756: the Lesser Zahak drop of Zahak's Petra is the port's own (F216); kept by user decision 2026-12-24, without it the quest cannot start — round22-quests-b8 §Left

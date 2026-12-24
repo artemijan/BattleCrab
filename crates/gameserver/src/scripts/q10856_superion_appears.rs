@@ -46,10 +46,14 @@ impl QuestScript for Q10856SuperionAppears {
         match event {
             "34222-02.htm" | "34222-05.htm" | "34222-06.htm" | "34214-02.htm" => {}
             "34222-03.htm" => {
-                if !ctx.is_created() || self.start_condition_html(ctx).is_some() {
-                    return None;
+                // Java's `startQuest` does nothing past CREATED and the page
+                // still shows; a failed offer is refused (J, fixed: Java starts).
+                if ctx.is_created() {
+                    if self.start_condition_html(ctx).is_some() {
+                        return None;
+                    }
+                    ctx.start_quest();
                 }
-                ctx.start_quest();
             }
             "34222_06.htm" => {
                 return Some("34222-06.htm".to_string());

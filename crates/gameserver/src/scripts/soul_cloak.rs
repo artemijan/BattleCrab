@@ -95,7 +95,7 @@ impl QuestScript for SoulCloak {
             if !ctx.has_qs()
                 || !ctx.is_started()
                 || !ctx.is_cond(1)
-                || !ctx.in_range_of_npc(player, range, false)
+                || !ctx.check_if_in_range(player, range, false)
             {
                 continue;
             }

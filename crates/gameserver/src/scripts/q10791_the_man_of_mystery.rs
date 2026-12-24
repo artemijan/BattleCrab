@@ -46,6 +46,8 @@ impl Q10791TheManOfMystery {
         };
         let kain_at = (px + ctx.roll(201) - 100, py + ctx.roll(201) - 100, pz, 0);
         if let Some(kain) = ctx.add_spawn(KAIN_VAN_HALTER, kain_at, true, 300_000, 0) {
+            // `kain.setRunning()`.
+            ctx.npc_set_running(kain);
             ctx.npc_set_invul(kain, true);
             ctx.npc_attack_desire(kain, captain);
         }
@@ -98,10 +100,14 @@ impl QuestScript for Q10791TheManOfMystery {
         match event {
             "33847-02.htm" | "33847-03.htm" => {}
             "33847-04.htm" => {
-                if !ctx.is_created() || self.start_condition_html(ctx).is_some() {
-                    return None;
+                // Java's `startQuest` does nothing past CREATED and the page
+                // still shows; a failed offer is refused (J, fixed: Java starts).
+                if ctx.is_created() {
+                    if self.start_condition_html(ctx).is_some() {
+                        return None;
+                    }
+                    ctx.start_quest();
                 }
-                ctx.start_quest();
             }
             "thank" if ctx.npc_id == KAIN_VAN_HALTER => {
                 ctx.delete_npc();
@@ -157,6 +163,28 @@ impl QuestScript for Q10791TheManOfMystery {
         if !ctx.has_qs() || !ctx.is_started() {
             return;
         }
+        Self::count_kill(ctx);
+        // Java sends the two counts from `onKill` alone (it has no
+        // `getNpcLogList`), so they show only after a kill, not at the start
+        // or after a relog.
+        let log = [
+            (
+                SUSPICIOUS_COCOON,
+                false,
+                ctx.get_int(&SUSPICIOUS_COCOON.to_string()),
+            ),
+            (
+                NEEDLE_STAKATO_CAPTAIN,
+                false,
+                ctx.get_int(&NEEDLE_STAKATO_CAPTAIN.to_string()),
+            ),
+        ];
+        ctx.send_npc_log(&log);
+    }
+}
+
+impl Q10791TheManOfMystery {
+    fn count_kill(ctx: &mut QuestCtx) {
         let cocoons = SUSPICIOUS_COCOON.to_string();
         let captains = NEEDLE_STAKATO_CAPTAIN.to_string();
         if ctx.npc_id == NEEDLE_STAKATO_CAPTAIN {
@@ -181,23 +209,5 @@ impl QuestScript for Q10791TheManOfMystery {
             Self::call_captain(ctx);
             ctx.set_cond(2, false);
         }
-    }
-
-    fn npc_log_list(&self, ctx: &mut QuestCtx) -> Vec<(i32, bool, i32)> {
-        if !ctx.has_qs() || !ctx.is_started() {
-            return Vec::new();
-        }
-        vec![
-            (
-                SUSPICIOUS_COCOON,
-                false,
-                ctx.get_int(&SUSPICIOUS_COCOON.to_string()),
-            ),
-            (
-                NEEDLE_STAKATO_CAPTAIN,
-                false,
-                ctx.get_int(&NEEDLE_STAKATO_CAPTAIN.to_string()),
-            ),
-        ]
     }
 }

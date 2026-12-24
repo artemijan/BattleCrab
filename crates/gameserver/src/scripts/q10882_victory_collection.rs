@@ -118,10 +118,11 @@ impl QuestScript for Q10882VictoryCollection {
             }
             let pages = ctx.get_int(PAGE_COUNT) + 1;
             ctx.set_var(PAGE_COUNT, pages.to_string());
+            // Java plays the item sound for every one, and the step's on top
+            // at the last.
+            ctx.play_sound(quest_sounds::ITEMGET);
             if pages >= PAGES {
                 ctx.set_cond(2, true);
-            } else {
-                ctx.play_sound(quest_sounds::ITEMGET);
             }
         }
     }

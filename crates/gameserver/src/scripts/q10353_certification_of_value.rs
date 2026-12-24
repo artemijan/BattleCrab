@@ -67,10 +67,14 @@ impl QuestScript for Q10353CertificationOfValue {
             "33155-02.htm" | "33155-03.htm" | "33155-04.htm" | "33155-07.html"
             | "33155-08.html" | "33155-09.html" | "33358-02.html" => {}
             "33155-05.html" => {
-                if !ctx.is_created() || self.start_condition_html(ctx).is_some() {
-                    return None;
+                // Java's `startQuest` does nothing past CREATED and the page
+                // still shows; a failed offer is refused (J, fixed: Java starts).
+                if ctx.is_created() {
+                    if self.start_condition_html(ctx).is_some() {
+                        return None;
+                    }
+                    ctx.start_quest();
                 }
-                ctx.start_quest();
             }
             // J, fixed: Java acts on whichever NPC was last talked to; Kyuori's
             // buttons answer at her only.

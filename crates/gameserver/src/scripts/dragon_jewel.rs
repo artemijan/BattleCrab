@@ -129,7 +129,7 @@ impl QuestScript for DragonJewel {
         let [empty_crystal, filled_crystal] = self.crystals;
         let range = ctx.world.cfg.character.alt_party_range;
         for player in ctx.players_for_each(true, true) {
-            if !ctx.in_range_of_npc(player, range, false) {
+            if !ctx.check_if_in_range(player, range, false) {
                 continue;
             }
             ctx.retarget(player);

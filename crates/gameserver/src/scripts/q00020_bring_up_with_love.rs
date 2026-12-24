@@ -62,10 +62,14 @@ impl QuestScript for Q00020BringUpWithLove {
             | "31537-07.htm" | "31537-08.htm" | "31537-09.htm" | "31537-10.htm"
             | "31537-12.htm" => {}
             "31537-11.html" => {
-                if !ctx.is_created() || self.start_condition_html(ctx).is_some() {
-                    return None;
+                // Java's `startQuest` does nothing past CREATED and the page
+                // still shows; a failed offer is refused (J, fixed: Java starts).
+                if ctx.is_created() {
+                    if self.start_condition_html(ctx).is_some() {
+                        return None;
+                    }
+                    ctx.start_quest();
                 }
-                ctx.start_quest();
             }
             "31537-16.html" => {
                 if !ctx.is_cond(2) || ctx.quest_items_count(INNOCENCE_JEWEL) == 0 {

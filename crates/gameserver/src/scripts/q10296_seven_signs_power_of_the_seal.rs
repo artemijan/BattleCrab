@@ -70,10 +70,14 @@ impl QuestScript for Q10296SevenSignsPowerOfTheSeal {
         match event {
             "32792-02.htm" | "32784-02.html" | "30832-02.html" | "32597-02.html" => {}
             "32792-03.htm" => {
-                if !ctx.is_created() || self.start_condition_html(ctx).is_some() {
-                    return None;
+                // Java's `startQuest` does nothing past CREATED and the page
+                // still shows; a failed offer is refused (J, fixed: Java starts).
+                if ctx.is_created() {
+                    if self.start_condition_html(ctx).is_some() {
+                        return None;
+                    }
+                    ctx.start_quest();
                 }
-                ctx.start_quest();
             }
             "start_video_1" => {
                 if matches!(cond, 1 | 2) && ctx.npc_id == ERIS && monastery_of(ctx).is_some() {

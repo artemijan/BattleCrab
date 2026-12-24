@@ -184,10 +184,11 @@ impl QuestScript for FactionHuntDaily {
         }
         let killed = ctx.get_int(KILLED) + 1;
         ctx.set_var(KILLED, killed.to_string());
+        // Java plays the item sound for every one, and the step's on top
+        // at the last.
+        ctx.play_sound(quest_sounds::ITEMGET);
         if killed >= (cond - 1) * 200 {
             ctx.set_cond(cond + 2, true);
-        } else {
-            ctx.play_sound(quest_sounds::ITEMGET);
         }
         ctx.send_npc_log_list();
     }

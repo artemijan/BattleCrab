@@ -52,10 +52,14 @@ impl QuestScript for Q00493KickingOutUnwelcomeGuests {
         match event {
             "33515-02.htm" | "33515-03.htm" | "33515-04.htm" => {}
             "33515-05.htm" => {
-                if !ctx.is_created() || self.start_condition_html(ctx).is_some() {
-                    return None;
+                // Java's `startQuest` does nothing past CREATED and the page
+                // still shows; a failed offer is refused (J, fixed: Java starts).
+                if ctx.is_created() {
+                    if self.start_condition_html(ctx).is_some() {
+                        return None;
+                    }
+                    ctx.start_quest();
                 }
-                ctx.start_quest();
             }
             "33515-08.html" if ctx.is_cond(2) => {
                 ctx.add_exp_and_sp(2_926_255_980, 2_926_200);
@@ -162,10 +166,14 @@ impl QuestScript for Q00569BasicMissionSealOfShilen {
         match event {
             "34413-02.htm" | "34413-03.htm" | "33515-02.html" => {}
             "34413-04.htm" => {
-                if !ctx.is_created() || self.start_condition_html(ctx).is_some() {
-                    return None;
+                // Java's `startQuest` does nothing past CREATED and the page
+                // still shows; a failed offer is refused (J, fixed: Java starts).
+                if ctx.is_created() {
+                    if self.start_condition_html(ctx).is_some() {
+                        return None;
+                    }
+                    ctx.start_quest();
                 }
-                ctx.start_quest();
             }
             "33515-03.html" if ctx.is_cond(1) => ctx.set_cond(2, true),
             "34413-07.html" if ctx.is_cond(3) => {

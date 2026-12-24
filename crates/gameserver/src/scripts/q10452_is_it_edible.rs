@@ -57,10 +57,14 @@ impl QuestScript for Q10452IsItEdible {
         match event {
             "32743-02.htm" | "32743-09.html" | "32743-10.html" | "32743-11.html" => {}
             "32743-03.htm" => {
-                if !ctx.is_created() || self.start_condition_html(ctx).is_some() {
-                    return None;
+                // Java's `startQuest` does nothing past CREATED and the page
+                // still shows; a failed offer is refused (J, fixed: Java starts).
+                if ctx.is_created() {
+                    if self.start_condition_html(ctx).is_some() {
+                        return None;
+                    }
+                    ctx.start_quest();
                 }
-                ctx.start_quest();
             }
             "32743-07.html" if ctx.is_started() && ctx.is_cond(3) => {
                 ctx.give_adena(299940, true);

@@ -49,10 +49,14 @@ impl QuestScript for Q00760BlockTheExit {
         match event {
             "30870-02.htm" | "30870-03.htm" => {}
             "30870-04.html" => {
-                if !ctx.is_created() || self.start_condition_html(ctx).is_some() {
-                    return None;
+                // Java's `startQuest` does nothing past CREATED and the page
+                // still shows; a failed offer is refused (J, fixed: Java starts).
+                if ctx.is_created() {
+                    if self.start_condition_html(ctx).is_some() {
+                        return None;
+                    }
+                    ctx.start_quest();
                 }
-                ctx.start_quest();
             }
             "30870-06.html" if ctx.is_cond(2) => {
                 if ctx.player_level() < MIN_LEVEL {

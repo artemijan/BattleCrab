@@ -48,10 +48,14 @@ impl QuestScript for Q00459TheVillainOfTheUndergroundMineTeredor {
         match event {
             "30535-02.htm" | "30535-03.htm" | "30535-04.htm" => {}
             "30535-05.htm" => {
-                if !ctx.is_created() || self.start_condition_html(ctx).is_some() {
-                    return None;
+                // Java's `startQuest` does nothing past CREATED and the page
+                // still shows; a failed offer is refused (J, fixed: Java starts).
+                if ctx.is_created() {
+                    if self.start_condition_html(ctx).is_some() {
+                        return None;
+                    }
+                    ctx.start_quest();
                 }
-                ctx.start_quest();
             }
             _ => return None,
         }
@@ -87,7 +91,7 @@ impl QuestScript for Q00459TheVillainOfTheUndergroundMineTeredor {
         for member in ctx.players_for_each(true, true) {
             ctx.retarget(member);
             // `checkIfInRange(ALT_PARTY_RANGE, npc, player, false)`: no height.
-            if ctx.is_cond(1) && ctx.in_range_of_npc(member, range, false) {
+            if ctx.is_cond(1) && ctx.check_if_in_range(member, range, false) {
                 ctx.set_cond(2, true);
             }
         }

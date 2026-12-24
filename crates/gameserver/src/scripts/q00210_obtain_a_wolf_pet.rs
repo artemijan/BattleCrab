@@ -70,10 +70,14 @@ impl QuestScript for Q00210ObtainAWolfPet {
             // `30827-04.htm` is listed in Java but no file by that name ships.
             "30827-02.htm" | "30827-04.htm" | "30256-02.html" => {}
             "30827-03.htm" => {
-                if !ctx.is_created() || self.start_condition_html(ctx).is_some() {
-                    return None;
+                // Java's `startQuest` does nothing past CREATED and the page
+                // still shows; a failed offer is refused (J, fixed: Java starts).
+                if ctx.is_created() {
+                    if self.start_condition_html(ctx).is_some() {
+                        return None;
+                    }
+                    ctx.start_quest();
                 }
-                ctx.start_quest();
             }
             "30256-03.html" if ctx.is_cond(1) => ctx.set_cond(2, false),
             "30335-02.html" if ctx.is_cond(2) => ctx.set_cond(3, false),

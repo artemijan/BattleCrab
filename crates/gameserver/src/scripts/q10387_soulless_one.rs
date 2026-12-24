@@ -101,6 +101,9 @@ impl QuestScript for Q10387SoullessOne {
     }
 
     fn on_kill(&self, ctx: &mut QuestCtx) {
+        // J, fixed: Java's `actionForEachPlayer` credits every party member
+        // wherever they are; like the other boss-kill steps, only those
+        // within the party range of Spicula get it.
         let range = ctx.world.cfg.character.alt_party_range;
         for player in ctx.players_for_each(true, false) {
             ctx.retarget(player);

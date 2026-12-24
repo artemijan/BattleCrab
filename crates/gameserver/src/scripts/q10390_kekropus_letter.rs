@@ -103,12 +103,18 @@ impl QuestScript for Q10390KekropusLetter {
                 Some(event.to_string())
             }
             "30289-04.htm" | "30288-04.htm" | "30297-04.htm" | "30505-04.htm" | "30504-04.htm"
-            | "32196-04.htm" | "30158-04.htm" | "30155-04.htm"
-                if ctx.is_created()
-                    && self.start_condition_html(ctx).is_none()
-                    && ctx.cond_level(MIN_LEVEL, MAX_LEVEL, "").is_none() =>
-            {
-                ctx.start_quest();
+            | "32196-04.htm" | "30158-04.htm" | "30155-04.htm" => {
+                // Java's `startQuest` does nothing past CREATED, and the voice
+                // and the page still come; a failed offer is refused (J, fixed:
+                // Java starts).
+                if ctx.is_created() {
+                    if self.start_condition_html(ctx).is_some()
+                        || ctx.cond_level(MIN_LEVEL, MAX_LEVEL, "").is_some()
+                    {
+                        return None;
+                    }
+                    ctx.start_quest();
+                }
                 ctx.play_voice("Npcdialog1.kekrops_quest_1");
                 Some(event.to_string())
             }

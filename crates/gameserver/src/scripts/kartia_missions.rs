@@ -106,10 +106,14 @@ impl QuestScript for KartiaMission {
         match event {
             "34413-02.htm" | "34413-03.htm" | "34413-05.html" => {}
             "34413-04.html" => {
-                if !ctx.is_created() || self.start_condition_html(ctx).is_some() {
-                    return None;
+                // Java's `startQuest` does nothing past CREATED and the page
+                // still shows; a failed offer is refused (J, fixed: Java starts).
+                if ctx.is_created() {
+                    if self.start_condition_html(ctx).is_some() {
+                        return None;
+                    }
+                    ctx.start_quest();
                 }
-                ctx.start_quest();
             }
             // The client's help page on instance zones.
             "34413-06.html" => ctx.tutorial_show_id(29),

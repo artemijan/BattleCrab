@@ -69,10 +69,14 @@ impl QuestScript for Q10403TheGuardianGiant {
         match event {
             "33866-02.htm" | "33866-03.htm" => {}
             "33866-04.htm" => {
-                if !ctx.is_created() || self.start_condition_html(ctx).is_some() {
-                    return None;
+                // Java's `startQuest` does nothing past CREATED and the page
+                // still shows; a failed offer is refused (J, fixed: Java starts).
+                if ctx.is_created() {
+                    if self.start_condition_html(ctx).is_some() {
+                        return None;
+                    }
+                    ctx.start_quest();
                 }
-                ctx.start_quest();
             }
             "33866-07.html" if ctx.is_cond(3) => {
                 ctx.exit_quest(false, true);

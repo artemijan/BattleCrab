@@ -44,10 +44,14 @@ impl QuestScript for Q10315ToThePrisonOfDarkness {
         match event {
             "32893-02.htm" | "32893-03.htm" | "32946-02.html" => {}
             "32893-04.htm" => {
-                if !ctx.is_created() || self.start_condition_html(ctx).is_some() {
-                    return None;
+                // Java's `startQuest` does nothing past CREATED and the page
+                // still shows; a failed offer is refused (J, fixed: Java starts).
+                if ctx.is_created() {
+                    if self.start_condition_html(ctx).is_some() {
+                        return None;
+                    }
+                    ctx.start_quest();
                 }
-                ctx.start_quest();
             }
             "32946-03.html" if ctx.is_cond(1) => {
                 ctx.give_adena(279_513, false);

@@ -65,10 +65,14 @@ impl QuestScript for Q10851ElvenBotany {
         match event {
             "guardian_follower_q10851_04.htm" | "guardian_follower_q10851_05.htm" => {}
             "guardian_follower_q10851_06.htm" => {
-                if !ctx.is_created() || self.start_condition_html(ctx).is_some() {
-                    return None;
+                // Java's `startQuest` does nothing past CREATED and the page
+                // still shows; a failed offer is refused (J, fixed: Java starts).
+                if ctx.is_created() {
+                    if self.start_condition_html(ctx).is_some() {
+                        return None;
+                    }
+                    ctx.start_quest();
                 }
-                ctx.start_quest();
             }
             "guardian_leader_q10851_02.html" if ctx.is_cond(1) => {
                 ctx.set_cond(2, true);

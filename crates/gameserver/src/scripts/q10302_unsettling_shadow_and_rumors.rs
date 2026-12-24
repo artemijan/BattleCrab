@@ -54,10 +54,14 @@ impl QuestScript for Q10302UnsettlingShadowAndRumors {
         match event {
             "32898-02.htm" | "32898-06.html" | "32898-07.html" | "32894-05.html" => {}
             "32898-03.htm" => {
-                if !ctx.is_created() || self.start_condition_html(ctx).is_some() {
-                    return None;
+                // Java's `startQuest` does nothing past CREATED and the page
+                // still shows; a failed offer is refused (J, fixed: Java starts).
+                if ctx.is_created() {
+                    if self.start_condition_html(ctx).is_some() {
+                        return None;
+                    }
+                    ctx.start_quest();
                 }
-                ctx.start_quest();
             }
             "32894-02.html" if ctx.is_cond(1) => ctx.set_cond(2, true),
             "32901-02.html" if ctx.is_cond(2) => ctx.set_cond(3, true),

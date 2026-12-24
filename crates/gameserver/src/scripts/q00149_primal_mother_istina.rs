@@ -50,15 +50,24 @@ impl QuestScript for Q00149PrimalMotherIstina {
         match event {
             "33293-02.htm" | "33293-03.htm" => {}
             "33293-04.htm" => {
-                if !ctx.is_created() || self.start_condition_html(ctx).is_some() {
-                    return None;
+                // Java's `startQuest` does nothing past CREATED and the page
+                // still shows; a failed offer is refused (J, fixed: Java starts).
+                if ctx.is_created() {
+                    if self.start_condition_html(ctx).is_some() {
+                        return None;
+                    }
+                    ctx.start_quest();
                 }
-                ctx.start_quest();
             }
             _ => {
                 let stone = event.strip_prefix("reward_")?.parse().ok()?;
-                if !STONES.contains(&stone) || !ctx.is_cond(2) || !ctx.take_items(SHILENS_MARK, 1) {
+                if !STONES.contains(&stone) {
                     return None;
+                }
+                // Java answers a listed reward button with the reward page
+                // whether it paid or not.
+                if !ctx.is_cond(2) || !ctx.take_items(SHILENS_MARK, 1) {
+                    return Some("33293-07.html".to_string());
                 }
                 ctx.add_exp_and_sp(833_065_000, 199_935);
                 ctx.give_items(ISTINAS_BRACELET, 1);

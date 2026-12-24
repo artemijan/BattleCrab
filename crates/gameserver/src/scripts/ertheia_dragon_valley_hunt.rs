@@ -71,13 +71,22 @@ impl QuestScript for ErtheiaDragonValleyHunt {
     }
 
     fn on_event(&self, ctx: &mut QuestCtx, event: &str) -> Option<String> {
+        // 10800's Java answers an event without a quest state with the
+        // no-quest page; 10799's with nothing.
+        let is_10800 = self.id == 10800;
         if !ctx.has_qs() {
-            return None;
+            return is_10800.then(|| ctx.no_quest_html());
         }
         match event {
             "33973-02.htm" | "33973-03.htm" | "33973-07.html" => {}
             "33973-04.htm" => {
-                if !ctx.is_created() || self.start_condition_html(ctx).is_some() {
+                // 10800's Java `startQuest` does nothing past CREATED and the
+                // page still shows; a failed offer is refused (J, fixed: Java
+                // starts).
+                if !ctx.is_created() {
+                    return is_10800.then(|| event.to_string());
+                }
+                if self.start_condition_html(ctx).is_some() {
                     return None;
                 }
                 ctx.start_quest();

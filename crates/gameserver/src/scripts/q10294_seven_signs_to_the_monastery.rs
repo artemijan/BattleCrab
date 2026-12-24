@@ -146,10 +146,14 @@ impl QuestScript for Q10294SevenSignsToTheMonastery {
         match event {
             "32784-03.htm" | "32784-04.htm" => {}
             "32784-05.html" => {
-                if !ctx.is_created() || self.start_condition_html(ctx).is_some() {
-                    return None;
+                // Java's `startQuest` does nothing past CREATED and the page
+                // still shows; a failed offer is refused (J, fixed: Java starts).
+                if ctx.is_created() {
+                    if self.start_condition_html(ctx).is_some() {
+                        return None;
+                    }
+                    ctx.start_quest();
                 }
-                ctx.start_quest();
             }
             "32792-02.html" if cond == 1 => {}
             "32792-03.html" if cond == 1 && ctx.npc_id == ERIS => ctx.set_cond(2, true),

@@ -54,10 +54,14 @@ impl QuestScript for Q00779UtilizeTheDarknessSeedOfDestruction {
         match event {
             "32526-02.htm" | "32526-08.html" => {}
             "32526-03.htm" => {
-                if !ctx.is_created() || self.start_condition_html(ctx).is_some() {
-                    return None;
+                // Java's `startQuest` does nothing past CREATED and the page
+                // still shows; a failed offer is refused (J, fixed: Java starts).
+                if ctx.is_created() {
+                    if self.start_condition_html(ctx).is_some() {
+                        return None;
+                    }
+                    ctx.start_quest();
                 }
-                ctx.start_quest();
             }
             "32526-06.html" if ctx.is_cond(2) && ctx.player_level() >= *LEVELS.start() => {
                 let charms = ctx.quest_items_count(TIATS_TOTEM) / TOTEMS_A_CHARM;
@@ -92,7 +96,7 @@ impl QuestScript for Q00779UtilizeTheDarknessSeedOfDestruction {
     fn on_kill(&self, ctx: &mut QuestCtx) {
         let range = ctx.world.cfg.character.alt_party_range;
         for player in ctx.players_for_each(true, false) {
-            if !ctx.in_range_of_npc(player, range, false) {
+            if !ctx.check_if_in_range(player, range, false) {
                 continue;
             }
             ctx.retarget(player);

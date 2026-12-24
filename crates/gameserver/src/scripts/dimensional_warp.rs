@@ -125,10 +125,11 @@ impl QuestScript for DimensionalWarp {
             }
             let killed = ctx.get_int(self.killed_var) + 1;
             ctx.set_var(self.killed_var, killed.to_string());
+            // Java plays the item sound for every one, and the step's on top
+            // at the last.
+            ctx.play_sound(quest_sounds::ITEMGET);
             if killed >= NEEDED {
                 ctx.set_cond(2, true);
-            } else {
-                ctx.play_sound(quest_sounds::ITEMGET);
             }
             ctx.send_npc_log_list();
         }

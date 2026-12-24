@@ -49,10 +49,14 @@ impl QuestScript for Q10307TheCorruptedLeaderHisTruth {
         match event {
             "32895-02.html" | "32895-03.html" => {}
             "32896-04.htm" => {
-                if !ctx.is_created() || self.start_condition_html(ctx).is_some() {
-                    return None;
+                // Java's `startQuest` does nothing past CREATED and the page
+                // still shows; a failed offer is refused (J, fixed: Java starts).
+                if ctx.is_created() {
+                    if self.start_condition_html(ctx).is_some() {
+                        return None;
+                    }
+                    ctx.start_quest();
                 }
-                ctx.start_quest();
             }
             // Java has no such event, and the button did nothing.
             "enter_instance" if ctx.is_cond(1) => {

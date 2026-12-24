@@ -52,10 +52,14 @@ impl QuestScript for Q10534HatchlingResearch {
         match event {
             "34221-02.htm" | "34221-03.htm" => {}
             "34221-04.htm" => {
-                if !ctx.is_created() || self.start_condition_html(ctx).is_some() {
-                    return None;
+                // Java's `startQuest` does nothing past CREATED and the page
+                // still shows; a failed offer is refused (J, fixed: Java starts).
+                if ctx.is_created() {
+                    if self.start_condition_html(ctx).is_some() {
+                        return None;
+                    }
+                    ctx.start_quest();
                 }
-                ctx.start_quest();
             }
             "34221-07.html" if ctx.is_started() && ctx.is_cond(2) => {
                 if ctx.player_level() < MIN_LEVEL {

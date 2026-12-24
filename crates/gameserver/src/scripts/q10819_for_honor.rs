@@ -62,10 +62,14 @@ impl QuestScript for Q10819ForHonor {
         match event {
             "31688-04.htm" | "31688-05.htm" => {}
             "31688-06.html" => {
-                if !ctx.is_created() || self.start_condition_html(ctx).is_some() {
-                    return None;
+                // Java's `startQuest` does nothing past CREATED and the page
+                // still shows; a failed offer is refused (J, fixed: Java starts).
+                if ctx.is_created() {
+                    if self.start_condition_html(ctx).is_some() {
+                        return None;
+                    }
+                    ctx.start_quest();
                 }
-                ctx.start_quest();
             }
             "31688-09.html" if ctx.is_cond(2) => {
                 if ctx.player_level() < MIN_LEVEL {
@@ -109,16 +113,23 @@ impl QuestScript for Q10819ForHonor {
         true
     }
 
+    /// J, fixed: Java registers this listener on the global players'
+    /// container, but `OlympiadGameNormal` raises `ON_OLYMPIAD_MATCH_RESULT`
+    /// on the Olympiad's own container and the global one only, so in Java
+    /// no fight ever gives a proof. The port gives one to the winner and
+    /// the loser, as the listener means (none for a tie, whose null winner
+    /// the listener would trip over first).
     fn on_olympiad_match_result(&self, ctx: &mut QuestCtx, won: Option<bool>) {
         // A tie earns no proof (`rewardQuests`).
         if won.is_none() || !ctx.has_qs() || !ctx.is_cond(1) {
             return;
         }
         ctx.give_items(PROOF_OF_BATTLE, 1);
+        // Java plays the item sound for every one, and the step's on top
+        // at the last.
+        ctx.play_sound(quest_sounds::ITEMGET);
         if ctx.quest_items_count(PROOF_OF_BATTLE) >= NEEDED {
             ctx.set_cond(2, true);
-        } else {
-            ctx.play_sound(quest_sounds::ITEMGET);
         }
     }
 
