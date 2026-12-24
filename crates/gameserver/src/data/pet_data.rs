@@ -265,6 +265,13 @@ impl PetData {
     }
 }
 
+/// `StatSet.getFloat`: the per-level combat bases are Java `float`s, widened
+/// to `double` where the finalizers read them, so the value carries the
+/// float's rounding (`0.9` reads back as `0.899999976…`).
+fn java_float(val: &str) -> f64 {
+    val.parse::<f32>().map_or(0.0, f64::from)
+}
+
 fn parse_str(
     content: &str,
     by_npc: &mut HashMap<i32, PetTemplate>,
@@ -280,7 +287,13 @@ fn parse_str(
                 let name = e.name().as_ref().to_owned();
                 match name.as_str() {
                     "pet" => {
-                        let mut t = PetTemplate::default();
+                        // Java `PetData`'s field defaults: `_load = 20000`,
+                        // `_hungryLimit = 1` (31 species set no `hungry_limit`).
+                        let mut t = PetTemplate {
+                            load: 20_000,
+                            hungry_limit: 1,
+                            ..PetTemplate::default()
+                        };
                         for a in e.attributes().flatten() {
                             let v = a.value.parse::<i32>().unwrap_or(0);
                             match a.key.as_ref() {
@@ -377,25 +390,28 @@ fn parse_str(
                                 // — the **owner's** percentage share; the pet
                                 // takes the remainder. 73 on most species.
                                 "get_exp_type" => row.owner_exp_taken = val.parse().unwrap_or(100),
-                                "org_pattack" => row.p_atk = val.parse().unwrap_or(0.0),
-                                "org_mattack" => row.m_atk = val.parse().unwrap_or(0.0),
-                                "org_pdefend" => row.p_def = val.parse().unwrap_or(0.0),
-                                "org_mdefend" => row.m_def = val.parse().unwrap_or(0.0),
-                                "org_hp" => row.max_hp = val.parse().unwrap_or(0.0),
-                                "org_mp" => row.max_mp = val.parse().unwrap_or(0.0),
-                                "org_hp_regen" => row.regen_hp = val.parse().unwrap_or(0.0),
+                                "org_pattack" => row.p_atk = java_float(&val),
+                                "org_mattack" => row.m_atk = java_float(&val),
+                                "org_pdefend" => row.p_def = java_float(&val),
+                                "org_mdefend" => row.m_def = java_float(&val),
+                                "org_hp" => row.max_hp = java_float(&val),
+                                "org_mp" => row.max_mp = java_float(&val),
+                                "org_hp_regen" => row.regen_hp = java_float(&val),
                                 "soulshot_count" => row.soulshot_count = val.parse().unwrap_or(0),
                                 "spiritshot_count" => {
                                     row.spiritshot_count = val.parse().unwrap_or(0)
                                 }
-                                "org_mp_regen" => row.regen_mp = val.parse().unwrap_or(0.0),
+                                "org_mp_regen" => row.regen_mp = java_float(&val),
                                 "consume_meal_in_normal" => {
                                     row.consume_meal_in_normal = val.parse().unwrap_or(0)
                                 }
                                 "consume_meal_in_battle" => {
                                     row.consume_meal_in_battle = val.parse().unwrap_or(0)
                                 }
-                                "exp" => row.exp = val.parse().unwrap_or(0),
+                                // `(long) set.getDouble("exp")`: every species'
+                                // top rows carry a fraction (`35216482660.8`),
+                                // which an integer parse read as 0.
+                                "exp" => row.exp = val.parse::<f64>().map_or(0, |v| v as i64),
                                 "speed_on_ride" => {
                                     row.ride_walk_spd = ride[0];
                                     row.ride_run_spd = ride[1];
@@ -476,11 +492,7 @@ mod tests {
         assert!((l1.max_hp - 19.873).abs() < 1e-6, "org_hp: {}", l1.max_hp);
         assert_eq!(l1.max_mp, 20.0, "org_mp");
         assert_eq!(l1.regen_hp, 2.0, "org_hp_regen");
-        assert!(
-            (l1.regen_mp - 0.9).abs() < 1e-9,
-            "org_mp_regen: {}",
-            l1.regen_mp
-        );
+        assert_eq!(l1.regen_mp, f64::from(0.9f32), "org_mp_regen, a Java float");
         assert_eq!(l1.soulshot_count, 1, "soulshot_count");
         assert_eq!(l1.spiritshot_count, 1, "spiritshot_count");
         assert_eq!(

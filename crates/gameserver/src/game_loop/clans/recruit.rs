@@ -167,6 +167,22 @@ fn remove_from_clan_list(world: &mut World, clan_id: i32) -> bool {
     true
 }
 
+/// `ClanEntryManager.load`'s `pledge_recruit` half: an entry whose clan no
+/// longer exists goes through `removeFromClanList`, so its row is deleted too
+/// (the lock it also arms is moot for a clan that is gone).
+pub(crate) fn load_recruit_clans(world: &mut World, rows: Vec<PledgeRecruitInfo>) {
+    world.recruit_clans.clear();
+    for r in rows {
+        if world.clans.contains_key(&r.clan_id) {
+            world.recruit_clans.insert(r.clan_id, r);
+        } else {
+            let _ = world
+                .db
+                .send(DbCommand::DeletePledgeRecruit { clan_id: r.clan_id });
+        }
+    }
+}
+
 /// `RequestPledgeRecruitBoardAccess` (ex 0xD5): the leader (or a
 /// CL_MANAGE_RANKS holder) registers/updates/removes the clan's recruiting
 /// listing. `apply_type`: 0 remove, 1 add, 2 update.

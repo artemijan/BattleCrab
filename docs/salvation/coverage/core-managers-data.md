@@ -51,15 +51,15 @@ By package (cells: units (lines)):
 | CaptchaManager.java | 522 | ported, not audited | `game_loop/moderation/captcha/` | off on this dist (`Custom/Captcha.ini`); PLAN line ~3050 |
 | CastleManager.java | 287 | partial | `model/castle.rs`, `game_loop/combat/pvp.rs` | round3 sieges §1–3 use it (owner change); circlet/crown validation, `getCastle(x,y,z)` lookups not compared |
 | CastleManorManager.java | 928 | audited | `game_loop/manor/`, `data/manor_data.rs` | parity-audit-2026-12-23-round4-manor.md §1–4 |
-| ClanEntryManager.java | 480 | ported, not audited | `game_loop/clans/recruit.rs`, `db/queries/clans.rs` | pledge recruitment board |
+| ClanEntryManager.java | 480 | audited | `game_loop/clans/recruit.rs`, `db/queries/clans.rs` | round14 (parity-audit-2026-12-24-round14-pets-clans-daily.md §6: boot delete of orphan recruit rows fixed) |
 | ClanHallAuctionManager.java | 146 | audited | `game_loop/clans/hall_auction.rs` | parity-audit-2026-12-22-round2.md (chat/friends/clan halls) §3 Auction |
 | CoupleManager.java | 153 | n/a | — | Wedding: `Custom/Wedding.ini` off; PLAN D7 / "Stay out" |
 | CursedWeaponsManager.java | 389 | audited | `game_loop/items/cursed_weapon.rs`, `data/cursed_weapon_data.rs`, `game_loop/admin/cursed_weapons.rs` | round13 (parity-audit-2026-12-23-round13-skill-trees-item-data.md §7): saveData, activate kill tally, glow level, second-weapon endOfLife fixed; drop gating/protection left |
 | CustomMailManager.java | 143 | ported, not audited | `game_loop/mail/custom.rs`, `config/custom_misc.rs` | enabled on this dist |
-| DailyResetManager.java | 610 | partial | `game_loop/upkeep/daily_tasks.rs` | F9, F10, F90 (weekly / vitality resets); PLAN line ~1048 lists the gaps (boot catch-up, daily skill/item resets) |
+| DailyResetManager.java | 610 | audited | `game_loop/upkeep/daily_tasks.rs` | round14 (parity-audit-2026-12-24-round14-pets-clans-daily.md §12: boot catch-up and the 30-minute Olympiad save fixed; Left: UTC clock (backlog)) |
 | DatabaseIdManager.java | 294 | ported, not audited | `db/commands/mod.rs` | orphan-row cleanup at boot |
 | DatabaseSpawnManager.java | 656 | audited | `game_loop/npc/bosses/boss_respawn.rs` | round11 world-data §2 (respawn from death, decay skip, window floor); admin add/delete spawn not reached |
-| DuelManager.java | 246 | partial | `game_loop/combat/duel.rs` | round1 store-mode refusal (parity-checked "Second pass"); PLAN line ~2634 PvP-flag cancel. Duel lifecycle not compared |
+| DuelManager.java | 246 | audited | `game_loop/combat/duel.rs` | round14 (parity-audit-2026-12-24-round14-pets-clans-daily.md §11: ExDuelUpdateUserInfo on status updates fixed; Left: MP-only updates also sent) |
 | FakePlayerChatManager.java | 205 | n/a | — | fake players off (`FakePlayers.ini`); SCOPE.md |
 | FortManager.java | 176 | partial | `model/fort.rs`, `world.rs` | round3 fortress sieges use it; fort loading / lookups not compared |
 | FortSiegeManager.java | 363 | audited | `data/fort_data.rs`, `game_loop/fort/` | parity-audit-2026-12-23-round3.md (sieges) — fortress registration, combat flags; F260 |
@@ -74,8 +74,8 @@ By package (cells: units (lines)):
 | ItemManager.java | 253 | audited | `game_loop/character/inventory.rs`, `game_loop/items/ground_items.rs` | round13 (parity-audit-2026-12-23-round13-skill-trees-item-data.md §7): drop protection merged with owner, quest-script drops, pet rows left |
 | ItemsOnGroundManager.java | 261 | audited | `game_loop/items/ground_items.rs` | round13 (parity-audit-2026-12-23-round13-skill-trees-item-data.md §7): fresh ids on restore, recycle step fixed |
 | MailManager.java | 303 | audited | `game_loop/mail/` | parity-audit-2026-12-22.md B "Mail"; parity-checked "Economy" |
-| MatchingRoomManager.java | 183 | ported, not audited | `game_loop/party/rooms.rs`, `model/matching_room.rs` | round2 chat compared only the room chat audience |
-| MentorManager.java | 284 | partial | `model/mentoring.rs` | F103–F108; no audit doc |
+| MatchingRoomManager.java | 183 | audited | `game_loop/party/rooms.rs`, `model/matching_room.rs` | round14 (parity-audit-2026-12-24-round14-pets-clans-daily.md §10: matching (F-fixes kept)) |
+| MentorManager.java | 284 | audited | `model/mentoring.rs` | round14 (parity-audit-2026-12-24-round14-pets-clans-daily.md §9: matching; Left: mentee list order) |
 | PcCafePointsManager.java | 157 | ported, not audited | `game_loop/character/pc_cafe.rs` | PC Café off by config (SCOPE.md) though ported |
 | PetitionManager.java | 460 | ported, not audited | `game_loop/moderation/petition.rs` |  |
 | PrecautionaryRestartManager.java | 200 | n/a | — | `PrecautionaryRestartEnabled = False`; keys carried only (config/server.rs) |
@@ -130,8 +130,8 @@ By package (cells: units (lines)):
 | AccessRight.java | 119 | ported, not audited | `data/admin_data.rs` |  |
 | ActionDataHolder.java | 73 | ported, not audited | `data/action_data.rs` |  |
 | ArmorSet.java | 189 | audited, round 8 | `data/armor_set_data.rs`, `game_loop/items/armor_sets.rs` | parity-audit-2026-12-23-round8-templates.md |
-| ClanMasteryHolder.java | 93 | partial | `data/clan_mastery_data.rs` | F1–F5 |
-| ClanShopProductHolder.java | 70 | partial | `data/clan_shop_data.rs` | F6 |
+| ClanMasteryHolder.java | 93 | audited | `data/clan_mastery_data.rs` | round14 (parity-audit-2026-12-24-round14-pets-clans-daily.md §7: matching) |
+| ClanShopProductHolder.java | 70 | audited | `data/clan_shop_data.rs` | round14 (parity-audit-2026-12-24-round14-pets-clans-daily.md §7: matching) |
 | CrystallizationDataHolder.java | 47 | audited | `data/item_crystallization.rs` | round2 crystallize (`ItemCrystallizationData` template scaling) |
 | ElementalItemHolder.java | 63 | audited | `data/elemental_attribute_data.rs` | round2 §3 Attributes |
 | EnchantSkillHolder.java | 87 | audited | `game_loop/skills/enchant.rs` | round2 (skill learning/enchant) §2 |
@@ -143,8 +143,8 @@ By package (cells: units (lines)):
 | MultisellEntryHolder.java | 71 | audited | `data/multisell_data.rs` | round1 B "NPC shops" (multisell) |
 | MultisellListHolder.java | 105 | audited | `data/multisell_data.rs` | round1 B "NPC shops" (multisell, list with no `<npcs>`) |
 | NpcRoutesHolder.java | 72 | audited | `data/route_data.rs` | round11 world-data (matching) |
-| PetData.java | 274 | partial | `data/pet_data.rs` | round2 pets §3.1 (food sets); other fields not compared |
-| PetLevelData.java | 231 | partial | `data/pet_data.rs` | round2 pets "Compared": PetStat exp, deathPenalty; per-level stats not compared |
+| PetData.java | 274 | audited | `data/pet_data.rs` | round14 (parity-audit-2026-12-24-round14-pets-clans-daily.md §1: hungry_limit/load defaults fixed) |
+| PetLevelData.java | 231 | audited | `data/pet_data.rs` | round14 (parity-audit-2026-12-24-round14-pets-clans-daily.md §1: fractional exp rows, float bases fixed; slowFly/fastFly unread (no reader)) |
 | PreparedMultisellListHolder.java | 118 | audited | `data/multisell_data.rs`, `game_loop/commerce/multisell.rs` | round1 B multisell (enchant carry-over, product enchant) |
 | PunishmentHolder.java | 107 | ported, not audited | `model/punishment.rs` |  |
 | RangeAbilityPointsHolder.java | 58 | n/a | — | unused in Java |
@@ -162,14 +162,14 @@ By package (cells: units (lines)):
 | Java file | Lines | Status | Port | Audit ref / note |
 |---|---|---|---|---|
 | AnnouncementsTable.java | 171 | partial | `game_loop/upkeep/announcements.rs` | F272; PLAN "last open notes" |
-| CharInfoTable.java | 500 | partial | `db/character.rs`, `world.rs` | round2 friends §2.1, §2.5; F110 |
+| CharInfoTable.java | 500 | audited | `db/character.rs`, `world.rs` | round14 (parity-audit-2026-12-24-round14-pets-clans-daily.md §4: matching) |
 | CharSummonTable.java | 278 | audited | `game_loop/servitor/restore.rs` | round2 pets §1 (restore, save) |
 | ClanTable.java | 553 | audited | `game_loop/clans/` | round1 C "Clan" (create, war); round2 clan halls 3.11 (destroyClan) |
-| CrestTable.java | 218 | ported, not audited | `game_loop/clans/crests.rs` |  |
+| CrestTable.java | 218 | audited | `game_loop/clans/crests.rs` | round14 (parity-audit-2026-12-24-round14-pets-clans-daily.md §5: boot clean-up (unused rows, unknown type, missing crest ids) fixed) |
 | OfflinePlayTable.java | 417 | n/a | — | offline play off (`OfflinePlay.ini`); SCOPE.md |
 | OfflineTraderTable.java | 630 | ported, not audited | `game_loop/commerce/offline_trade.rs` |  |
-| PartyMatchingHistoryTable.java | 114 | partial | `model/matching_room.rs` | F125 |
-| PetNameTable.java | 97 | partial | `game_loop/servitor/pet_name.rs` | round2 pets "Compared" RequestChangePetName; F127 |
+| PartyMatchingHistoryTable.java | 114 | audited | `model/matching_room.rs` | round14 (parity-audit-2026-12-24-round14-pets-clans-daily.md §10: matching (F125 kept)) |
+| PetNameTable.java | 97 | audited | `game_loop/servitor/pet_name.rs` | round14 (parity-audit-2026-12-24-round14-pets-clans-daily.md §3: case-insensitive name check fixed; Left: Unicode digit classes) |
 | SummonEffectTable.java | 94 | audited | `model/components/summons.rs` | round2 pets §1.4 (buffs across unsummon) |
 
 ### `data/xml/`
@@ -187,14 +187,14 @@ By package (cells: units (lines)):
 | BuyListData.java | 184 | audited | `data/buy_list_data.rs` | round13 (parity-audit-2026-12-23-round13-skill-trees-item-data.md §5): repeated item lines merged |
 | CastleData.java | 153 | partial | `data/castle_siege_guards.rs` | round3 sieges consume it; loader not compared |
 | CategoryData.java | 127 | audited, round 8 | `data/category_data.rs` | parity-audit-2026-12-23-round8-templates.md |
-| ClanHallData.java | 245 | partial | `data/clan_hall_data.rs` | round2 clan halls; "Not covered": ClanHallData loading |
-| ClanLevelData.java | 124 | ported, not audited | `data/clan_level_data.rs` | PLAN "Clan levels" (port slice) |
-| ClanMasteryData.java | 140 | partial | `data/clan_mastery_data.rs` | F1–F5 |
-| ClanShopData.java | 112 | partial | `data/clan_shop_data.rs` | F6 |
+| ClanHallData.java | 245 | audited | `data/clan_hall_data.rs` | round14 (parity-audit-2026-12-24-round14-pets-clans-daily.md §8: name/type defaults fixed; Left: unknown door ids kept) |
+| ClanLevelData.java | 124 | audited | `data/clan_level_data.rs` | round14 (parity-audit-2026-12-24-round14-pets-clans-daily.md §7: matching) |
+| ClanMasteryData.java | 140 | audited | `data/clan_mastery_data.rs` | round14 (parity-audit-2026-12-24-round14-pets-clans-daily.md §7: matching) |
+| ClanShopData.java | 112 | audited | `data/clan_shop_data.rs` | round14 (parity-audit-2026-12-24-round14-pets-clans-daily.md §7: matching) |
 | ClassListData.java | 110 | audited, round 8 | `data/class_list_data.rs` | parity-audit-2026-12-23-round8-templates.md |
 | CombinationItemsData.java | 136 | audited | `data/combination_items.rs` | round13 (parity-audit-2026-12-23-round13-skill-trees-item-data.md §5) |
 | CubicData.java | 153 | audited, round 8 | `data/cubic_data.rs` | parity-audit-2026-12-23-round8-templates.md |
-| DailyMissionData.java | 151 | partial | `data/daily_mission_data.rs` | F14, F15, F117–F119 (handlers) |
+| DailyMissionData.java | 151 | audited | `data/daily_mission_data.rs` | round14 (parity-audit-2026-12-24-round14-pets-clans-daily.md §13: matching) |
 | DoorData.java | 296 | audited | `data/door_data.rs` | round11 world-data §3 (collision radius, isCheckCollision) |
 | DynamicExpRateData.java | 128 | n/a | — | every row of `config/DynamicExpRates.xml` is 1/1, so Java's `_enabled` is false |
 | ElementalAttributeData.java | 241 | audited | `data/elemental_attribute_data.rs` | round2 §3 Attributes ("ElementalAttributeData (20/5/6 …)") |
@@ -223,12 +223,12 @@ By package (cells: units (lines)):
 | NpcData.java | 979 | audited, round 8 | `data/npc_data.rs` | parity-audit-2026-12-23-round8-templates.md |
 | NpcNameLocalisationData.java | 139 | n/a | — | `MultiLangEnable = False` |
 | OptionData.java | 193 | audited | `data/option_data.rs`, `game_loop/stats/options.rs` | round13 (parity-audit-2026-12-23-round13-skill-trees-item-data.md §4): passive skills granted; unmapped option effects left |
-| PetDataTable.java | 250 | partial | `data/pet_data.rs` | round2 pets §3.1 (food split) |
-| PetSkillData.java | 237 | ported, not audited | `data/pet_skill_data.rs` | PLAN line ~2987 (servitor order levels) |
+| PetDataTable.java | 250 | audited | `data/pet_data.rs` | round14 (parity-audit-2026-12-24-round14-pets-clans-daily.md §1: matching) |
+| PetSkillData.java | 237 | audited | `data/pet_skill_data.rs` | round14 (parity-audit-2026-12-24-round14-pets-clans-daily.md §2: matching; Left: load-time skill-existence filter) |
 | PlayerTemplateData.java | 241 | audited, round 8 | `data/player_template.rs` | parity-audit-2026-12-23-round8-templates.md |
 | PrimeShopData.java | 164 | n/a | — | Prime Shop off by config |
 | RecipeData.java | 178 | audited | `data/recipe_data.rs` | round13 (parity-audit-2026-12-23-round13-skill-trees-item-data.md §5) |
-| ResidenceFunctionsData.java | 125 | partial | `data/residence_function_data.rs` | round2 clan hall manager (functions) |
+| ResidenceFunctionsData.java | 125 | audited | `data/residence_function_data.rs` | round14 (parity-audit-2026-12-24-round14-pets-clans-daily.md §8: matching) |
 | SayuneData.java | 119 | ported, not audited | `data/sayune_data.rs` |  |
 | SecondaryAuthData.java | 167 | n/a | — | secondary password off by config |
 | SendMessageLocalisationData.java | 159 | n/a | — | `MultiLangEnable = False` |
@@ -250,7 +250,7 @@ Every `ported, not audited` and `partial` unit of this part is in exactly one ba
 | 1 | Templates every fight reads | 18 | 5,357 | 49.0% / 49.4% |
 | 2 | World: spawns, zones, doors, walkers, instances | 12 | 4,734 | 55.9% / 58.1% |
 | 3 | Skill trees, enchanting, item systems (audited, round 13) | 18 | 5,433 | 64.6% / 66.9% |
-| 4 | Pets, clans, social, daily reset | 21 | 4,784 | 73.6% / 74.4% |
+| 4 | Pets, clans, social, daily reset (audited, round 14) | 21 | 4,784 | 73.6% / 74.4% |
 | 5 | Residences, vehicles, minigames, seasonal systems | 24 | 5,884 | 84.0% / 84.2% |
 | 6 | Admin, moderation, services, infrastructure | 22 | 5,841 | 98.6% / 98.3% |
 | 7 | Off on this dist (only if the config is turned on) | 2 | 679 | 100.0% / 100.0% |

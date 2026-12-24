@@ -42,9 +42,11 @@ pub enum ClanHallType {
 impl ClanHallType {
     pub fn from_name(name: &str) -> Self {
         match name {
+            "AUCTIONABLE" => Self::Auctionable,
             "SIEGEABLE" => Self::Siegeable,
-            "OTHER" => Self::Other,
-            _ => Self::Auctionable,
+            // `parseEnum(…, ClanHallType.OTHER)`: a missing or unknown type is
+            // OTHER, never up for auction.
+            _ => Self::Other,
         }
     }
 }

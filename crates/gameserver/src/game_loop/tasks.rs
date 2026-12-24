@@ -726,6 +726,9 @@ pub(crate) fn apply_due_tasks(world: &mut World) {
             ScheduledTask::DailyReset => {
                 daily_tasks::handle_daily_reset(world);
             }
+            ScheduledTask::DailyResetSave => {
+                daily_tasks::handle_save(world);
+            }
             ScheduledTask::BotReportPointsReset => {
                 bot_report::handle_points_reset(world);
             }

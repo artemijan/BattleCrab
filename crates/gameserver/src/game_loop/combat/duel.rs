@@ -1057,6 +1057,30 @@ fn on_player_defeat(world: &mut World, duel_id: u32, target: i32) {
 // Helpers
 // ---------------------------------------------------------------------------
 
+/// `DuelManager.broadcastToOppositTeam(player, new ExDuelUpdateUserInfo(player))`,
+/// from `Player.broadcastStatusUpdate`: once the duel is live, a duellist's
+/// bars go to the other side — the opponent of a 1v1, every member of the
+/// other team in a party duel. Without it the duel panel showed the bars of
+/// the moment the fight began.
+pub(crate) fn broadcast_status_to_opposite_team(world: &World, oid: i32) {
+    let Some(duel) = live_duel_id(world, oid).and_then(|id| world.duels.get(&id)) else {
+        return;
+    };
+    let others: Vec<i32> = match (duel.party, duel.side_of(oid)) {
+        (false, 1) => vec![duel.player_b],
+        (false, 2) => vec![duel.player_a],
+        (true, 1) => duel.team_b.clone(),
+        (true, 2) => duel.team_a.clone(),
+        _ => return,
+    };
+    let Some(pkt) = duel_user_info(world, oid) else {
+        return;
+    };
+    for other in others {
+        helpers::send_to_player(world, other, pkt.clone());
+    }
+}
+
 fn duel_user_info(world: &World, oid: i32) -> Option<Vec<u8>> {
     let p = world.objects.get_component::<Player>(&oid)?;
     let v = world.objects.get_component::<Vitals>(&oid)?;

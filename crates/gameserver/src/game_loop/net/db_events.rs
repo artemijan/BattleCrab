@@ -601,15 +601,8 @@ pub(crate) fn handle_db_event(world: &mut World, event: DbEvent) {
             world.clans = clans.into_iter().map(|c| (c.id, c)).collect();
             crate::game_loop::clans::mastery::restore_tasks(world);
             world.clan_wars = wars;
-            world.next_crest_id = crests.iter().map(|c| c.id + 1).max().unwrap_or(1);
-            world.crests = crests.into_iter().map(|c| (c.id, c)).collect();
-            // `ClanEntryManager.load`: drop recruiting entries for clans
-            // that no longer exist.
-            world.recruit_clans = recruit_clans
-                .into_iter()
-                .filter(|r| world.clans.contains_key(&r.clan_id))
-                .map(|r| (r.clan_id, r))
-                .collect();
+            crate::game_loop::clans::crests::load_crests(world, crests);
+            crate::game_loop::clans::recruit::load_recruit_clans(world, recruit_clans);
             world.recruit_waiting = recruit_waiting
                 .into_iter()
                 .map(|w| (w.player_id, w))
@@ -643,6 +636,7 @@ pub(crate) fn handle_db_event(world: &mut World, event: DbEvent) {
         DbEvent::FortsLoaded { forts, clans } => {
             info!("GameLoop: loaded {} fortresses.", forts.len());
             crate::game_loop::fort::load(world, forts, clans);
+            crate::game_loop::upkeep::daily_tasks::catch_up_at_boot(world);
             // The fortresses are the last boot-load data (static datapack already
             // loaded synchronously at startup); release the login-link task
             // to connect now that the world is fully populated.
