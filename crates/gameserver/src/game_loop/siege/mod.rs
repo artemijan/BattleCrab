@@ -11,7 +11,7 @@
 //! What is still deferred is narrow and marked at its own site.
 
 mod battlefield;
-mod capture;
+pub(crate) mod capture;
 pub(crate) mod doors;
 mod mercenaries;
 // Unlike the tick drivers in `game_loop/mod.rs`, this re-export is load-bearing:
@@ -23,7 +23,7 @@ pub(crate) use mercenaries::clear_castle as clear_castle_mercenaries;
 pub(crate) use mercenaries::handle_confirm as handle_mercenary_confirm;
 pub(crate) use mercenaries::use_ticket as use_mercenary_ticket;
 mod packets;
-mod registration;
+pub(crate) mod registration;
 mod schedule;
 pub(crate) mod side;
 pub(crate) mod treasury;
@@ -44,7 +44,7 @@ pub(crate) use battlefield::{
     killed_control_tower, killed_siege_flag, place_siege_flag, respawn_guard,
     schedule_guard_respawn, siege_flag_was_hit,
 };
-pub(crate) use capture::{capture, set_show_npc_crest};
+pub(crate) use capture::capture;
 use capture::{
     increase_blood_alliance, record_castle_taken_for_nobles, reset_castle_ticket_count,
     teleport_all_to_town,
@@ -54,7 +54,7 @@ use doors::{despawn_siege_npcs, spawn_castle_doors, teleport_non_owners};
 pub(crate) use packets::{
     handle_request_confirm_siege_waiting_list, handle_request_join_siege,
     handle_request_set_castle_siege_time, handle_request_siege_attacker_list,
-    handle_request_siege_defender_list, list_register_clan, send_siege_info,
+    handle_request_siege_defender_list, list_register_clan,
 };
 #[cfg(test)]
 pub(crate) use registration::check_can_register;

@@ -217,10 +217,10 @@ By directory:
 | `chat/commands/admin/AdminAugment.java` | 125 | audited, round 19 | game_loop/admin/items.rs | Round 19 (`parity-audit-2026-12-24-round19-admin-stats-items-skills.md`) §7: matching |
 | `chat/commands/admin/AdminBuffs.java` | 601 | audited, round 19 | game_loop/admin/skills.rs | Round 19 (`parity-audit-2026-12-24-round19-admin-stats-items-skills.md`) §2: buff target/level, stopbuff/stopallbuffs/viewblockedeffects by object id, switch_gm_buffs fixed |
 | `chat/commands/admin/AdminCamera.java` | 94 | audited, round 19 | game_loop/admin/effects.rs | Round 19 (`parity-audit-2026-12-24-round19-admin-stats-items-skills.md`) §10: matching (R14b F160 kept) |
-| `chat/commands/admin/AdminCastle.java` | 264 | ported, not audited | game_loop/admin/castle.rs |  |
+| `chat/commands/admin/AdminCastle.java` | 264 | audited, round 21 | game_loop/admin/castle.rs, siege/capture.rs | Round 21 (`parity-audit-2026-12-24-round21-admin-residences-clans.md`) §1: setOwner/takeCastle through Castle.setOwner/removeOwner, siege roster refusals to the target, removeAttacker J fixed |
 | `chat/commands/admin/AdminChangeAccessLevel.java` | 144 | audited, round 18 | game_loop/admin/moderation.rs | Round 18 (`parity-audit-2026-12-24-round18-admin-characters.md`) §5: Java replies and offline/banned paths fixed |
-| `chat/commands/admin/AdminClan.java` | 223 | ported, not audited | game_loop/admin/pledge.rs |  |
-| `chat/commands/admin/AdminClanHall.java` | 321 | ported, not audited | game_loop/admin/gm_util.rs | R2 clan halls "Not covered" |
+| `chat/commands/admin/AdminClan.java` | 223 | audited, round 21 | game_loop/admin/pledge.rs | Round 21 (`parity-audit-2026-12-24-round21-admin-residences-clans.md`) §5: getPlayer lookup, claninfo fields, changeleader lines and academy check |
+| `chat/commands/admin/AdminClanHall.java` | 321 | audited, round 21 | game_loop/admin/clan_hall.rs | Round 21 (`parity-audit-2026-12-24-round21-admin-residences-clans.md`) §3: rewritten on Java's list/detail pages and actions |
 | `chat/commands/admin/AdminCreateItem.java` | 439 | audited, round 19 | game_loop/admin/items.rs | Round 19 (`parity-audit-2026-12-24-round19-admin-stats-items-skills.md`) §7: enchant token, give_item_to_all, create_coin fixed (J) |
 | `chat/commands/admin/AdminCursedWeapons.java` | 238 | ported, not audited | game_loop/admin/cursed_weapons.rs |  |
 | `chat/commands/admin/AdminDebug.java` | 420 | audited, round 20 | game_loop/admin/debug_draw.rs | Round 20 (`parity-audit-2026-12-24-round20-admin-world.md`) §5: value is on/off, movement refusal while moving |
@@ -237,7 +237,7 @@ By directory:
 | `chat/commands/admin/AdminFakePlayers.java` | 88 | audited, round 21 | game_loop/admin/gm_util.rs | Round 21 (`parity-audit-2026-12-24-round21-shiftclick-user-actions.md`) §4.1: registered whatever `EnableFakePlayers` says; Java's usage / not-found / exception replies ported (was n/a). Left: the fake-player chat itself (system off) |
 | `chat/commands/admin/AdminFence.java` | 228 | audited, round 20 | game_loop/admin/fences.rs | Round 20 (`parity-audit-2026-12-24-round20-admin-world.md`) §7: bad-id line (F267 kept) |
 | `chat/commands/admin/AdminFightCalculator.java` | 368 | ported, not audited | game_loop/admin/fight_calculator.rs | PLAN R14b (F165) |
-| `chat/commands/admin/AdminFortSiege.java` | 193 | ported, not audited | game_loop/admin/fort_siege.rs |  |
+| `chat/commands/admin/AdminFortSiege.java` | 193 | audited, round 21 | game_loop/admin/fort_siege.rs | Round 21 (`parity-audit-2026-12-24-round21-admin-residences-clans.md`) §2: incorrect-target id, list rows |
 | `chat/commands/admin/AdminGeodata.java` | 705 | audited, round 20 | game_loop/admin/geo_editor.rs | Round 20 (`parity-audit-2026-12-24-round20-admin-world.md`) §6: geo_can_move/see lines, silent long forms. Left: `//geomap_reload` |
 | `chat/commands/admin/AdminGm.java` | 56 | audited, round 18 | game_loop/admin/moderation.rs | Round 18 (`parity-audit-2026-12-24-round18-admin-characters.md`) §5: reply fixed |
 | `chat/commands/admin/AdminGmChat.java` | 132 | audited, round 18 | game_loop/admin/moderation.rs | Round 18 (`parity-audit-2026-12-24-round18-admin-characters.md`) §5–6: substring, snoop replies fixed |
@@ -267,7 +267,7 @@ By directory:
 | `chat/commands/admin/AdminPathNode.java` | 77 | audited, round 20 | game_loop/admin/world_cmds.rs | Round 20 (`parity-audit-2026-12-24-round20-admin-world.md`) §6: matching |
 | `chat/commands/admin/AdminPcCafePoints.java` | 216 | audited, round 19 | game_loop/admin/points.rs | Round 19 (`parity-audit-2026-12-24-round19-admin-stats-items-skills.md`) §10: negative increase (J) fixed |
 | `chat/commands/admin/AdminPetition.java` | 133 | audited, round 18 | game_loop/moderation/petition.rs | Round 18 (`parity-audit-2026-12-24-round18-admin-characters.md`) §10: accept order, force_peti (J) fixed |
-| `chat/commands/admin/AdminPledge.java` | 266 | ported, not audited | game_loop/admin/pledge.rs |  |
+| `chat/commands/admin/AdminPledge.java` | 266 | audited, round 21 | game_loop/admin/pledge.rs | Round 21 (`parity-audit-2026-12-24-round21-admin-residences-clans.md`) §4: rewritten on Salvation's handler (GM fallback, leader check, panel exits) |
 | `chat/commands/admin/AdminPremium.java` | 185 | audited, round 19 | game_loop/admin/premium.rs | Round 19 (`parity-audit-2026-12-24-round19-admin-stats-items-skills.md`) §10: no-account line fixed; premium_info target fallback kept |
 | `chat/commands/admin/AdminPrimePoints.java` | 195 | audited, round 19 | game_loop/admin/points.rs | Round 19 (`parity-audit-2026-12-24-round19-admin-stats-items-skills.md`) §10: negative increase and set echo (J), rewardOnline skip fixed |
 | `chat/commands/admin/AdminPunishment.java` | 470 | audited, round 18 | game_loop/admin/moderation.rs | Round 18 (`parity-audit-2026-12-24-round18-admin-characters.md`) §3: console and shortcuts rewritten on Java. Left: IP DNS/own-host check |

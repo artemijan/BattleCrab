@@ -106,6 +106,16 @@ pub(crate) fn capture(world: &mut World, castle_id: i32, new_clan_id: i32) {
     if !world.sieges.get(&castle_id).is_some_and(|s| s.in_progress) {
         return;
     }
+    set_castle_owner(world, castle_id, new_clan_id);
+}
+
+/// Java `Castle.setOwner(clan)` for a clan: the old owner's half (circlets,
+/// wyvern, castle flag, residential skills), `updateOwnerInDB` (the castle
+/// flag, the pledge window and the victory fanfare), the crest reset, the
+/// captor's fortress given up, `Siege.midVictory` while a siege runs, and the
+/// residential skills. [`capture`] (the artifact) and `//castlemanage
+/// setOwner` both come here.
+pub(crate) fn set_castle_owner(world: &mut World, castle_id: i32, new_clan_id: i32) {
     let old_owner = owner_clan_id_opt(world, castle_id).filter(|&old| old != new_clan_id);
     // `Castle.setOwner`, the old owner's half.
     if let Some(old) = old_owner {
@@ -150,10 +160,48 @@ pub(crate) fn capture(world: &mut World, castle_id: i32, new_clan_id: i32) {
         crate::game_loop::fort::remove_owner(world, fort_id);
     }
 
-    mid_victory(world, castle_id, new_clan_id);
+    if world.sieges.get(&castle_id).is_some_and(|s| s.in_progress) {
+        mid_victory(world, castle_id, new_clan_id);
+    }
 
     // …and grant the captor's members the castle's residential skills.
     crate::game_loop::clans::grant_residential_skills_to_clan(world, new_clan_id, castle_id);
+}
+
+/// Java `Castle.removeOwner(clan)` (`//castlemanage takeCastle`): the clan
+/// loses its circlets and residential skills, its castle flag and pledge
+/// window; the castle goes NEUTRAL, `updateOwnerInDB(null)` resets the manor,
+/// and every rented castle function is removed. Unlike `setOwner` there is no
+/// crest reset. Java's `midVictory` call here finds no owner: with defenders
+/// or several attackers it does nothing, and its lone-attacker branch looks
+/// up the attacker entry of clan 0 and dereferences the null (J, fixed: not
+/// called).
+pub(crate) fn remove_castle_owner(world: &mut World, castle_id: i32, clan_id: i32) {
+    super::treasury::remove_circlets_from_clan(world, clan_id, castle_id);
+    crate::game_loop::clans::strip_residential_skills_from_clan(world, clan_id, castle_id);
+    if let Some(c) = world.clans.get_mut(&clan_id) {
+        c.castle_id = 0;
+    }
+    crate::game_loop::clans::broadcast_pledge_info(world, clan_id);
+    crate::game_loop::siege::side::set_side(
+        world,
+        castle_id,
+        crate::model::castle::CastleSide::Neutral,
+    );
+    let _ = world.db.send(DbCommand::UpdateClanCastle {
+        clan_id,
+        castle_id: 0,
+    });
+    crate::game_loop::manor::reset_manor_data(world, castle_id);
+    let functions: Vec<i32> = world
+        .castle_functions
+        .keys()
+        .filter(|(cid, _)| *cid == castle_id)
+        .map(|&(_, func_type)| func_type)
+        .collect();
+    for func_type in functions {
+        super::treasury::remove_castle_function(world, castle_id, func_type);
+    }
 }
 
 /// `Siege.midVictory()` — the castle changed hands with the siege running.

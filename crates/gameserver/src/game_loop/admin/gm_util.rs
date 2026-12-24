@@ -9,7 +9,7 @@ use crate::game_loop::combat::target;
 use crate::game_loop::helpers::{send_message, send_sm_bare_to_client};
 use crate::game_loop::net::broadcast;
 use crate::game_loop::space::position::maybe_position;
-use crate::game_loop::{clans, helpers, npc, skills};
+use crate::game_loop::{helpers, npc, skills};
 use crate::model::Player;
 use crate::model::components::player::AdminFlags;
 use crate::model::npc::Npc;
@@ -644,70 +644,6 @@ pub(super) fn admin_quest_info(world: &mut World, client_id: u32, args: &[&str])
         "<html><title>Quest scripts</title><body><table width=270>{rows}</table></body></html>"
     );
     super::menu::send_admin_html_content(world, client_id, &html);
-}
-
-/// `//clanhall [id [give|take]]` — list halls with owners; `give` hands the
-/// hall to the targeted player's clan, `take` frees it (the panel half of
-/// Java `AdminClanHall`; doors/teleport have their own commands).
-pub(super) fn admin_clanhall(world: &mut World, client_id: u32, object_id: i32, args: &[&str]) {
-    let Some(hall_id) = helpers::nth_arg::<i32>(args, 0) else {
-        let mut halls: Vec<_> = world.clan_halls.values().collect();
-        halls.sort_by_key(|h| h.id);
-        let rows: String = halls
-            .iter()
-            .map(|h| {
-                let owner = if h.owner_id == 0 {
-                    "free".to_string()
-                } else {
-                    world
-                        .clans
-                        .get(&h.owner_id)
-                        .map(|c| c.name.clone())
-                        .unwrap_or_else(|| h.owner_id.to_string())
-                };
-                format!(
-                    "<tr><td>{}</td><td>{}</td><td>{owner}</td></tr>",
-                    h.id, h.name
-                )
-            })
-            .collect();
-        let html = format!(
-            "<html><title>Clan Halls</title><body><table width=270>\
-             <tr><td>Id</td><td>Name</td><td>Owner</td></tr>{rows}</table>\
-             <br>//clanhall &lt;id&gt; give|take</body></html>"
-        );
-        super::menu::send_admin_html_content(world, client_id, &html);
-        return;
-    };
-    if !world.clan_halls.contains_key(&hall_id) {
-        send_message(world, client_id, "No such clan hall.");
-        return;
-    }
-    match args.get(1).copied() {
-        Some("give") => {
-            let clan_id =
-                target::current(world, object_id).and_then(|oid| clans::clan_of(world, oid));
-            let Some(clan_id) = clan_id else {
-                send_message(world, client_id, "Target a member of the receiving clan.");
-                return;
-            };
-            clans::hall_auction::set_hall_owner(world, hall_id, clan_id);
-            send_message(
-                world,
-                client_id,
-                &format!("Clan hall {hall_id} given to clan {clan_id}."),
-            );
-        }
-        Some("take") => {
-            clans::hall_auction::revoke_hall(world, hall_id);
-            send_message(
-                world,
-                client_id,
-                &format!("Clan hall {hall_id} is now free."),
-            );
-        }
-        _ => send_message(world, client_id, "Usage: //clanhall <id> give|take"),
-    }
 }
 
 const RELOAD_USAGE: &str = "Usage: //reload <config|access|npc|quest [quest_id|quest_name]|walker|htm[l] [file|directory]|multisell|buylist|teleport|skill|item|door|effect|handler|enchant|options|fishing|clanshop>";

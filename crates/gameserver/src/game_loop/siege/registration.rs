@@ -157,7 +157,7 @@ pub(crate) fn check_can_register(
 
 /// `(attacker count, defender+pending count)` for the side-limit checks. The
 /// defender side counts the owner, which Java's `getDefenderClans()` holds.
-fn side_counts(world: &World, castle_id: i32) -> (usize, usize) {
+pub(crate) fn side_counts(world: &World, castle_id: i32) -> (usize, usize) {
     let Some(siege) = world.sieges.get(&castle_id) else {
         return (0, 0);
     };

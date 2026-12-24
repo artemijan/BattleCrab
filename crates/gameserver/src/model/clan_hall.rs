@@ -19,6 +19,17 @@ pub enum ClanHallGrade {
 }
 
 impl ClanHallGrade {
+    /// Java `getGradeValue()`: 0 for none, then 10 a step up to S's 50
+    /// (the variants are declared in that order).
+    pub fn value(self) -> i32 {
+        self as i32 * 10
+    }
+
+    /// The enum constant without its `GRADE_` prefix (`S`, …, `NONE`).
+    pub fn letter(self) -> &'static str {
+        ["NONE", "D", "C", "B", "A", "S"][self as usize]
+    }
+
     pub fn from_name(name: &str) -> Self {
         match name {
             "GRADE_D" => Self::D,

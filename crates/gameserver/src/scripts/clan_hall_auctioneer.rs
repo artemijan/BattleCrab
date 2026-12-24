@@ -17,7 +17,7 @@ use crate::game_loop::clans::hall_auction::{self, BidOutcome, bid_count, highest
 use crate::game_loop::clans::{clan_name_or_empty, clan_of};
 use crate::game_loop::quests::{QuestCtx, QuestScript};
 use crate::model::clan::CH_AUCTION;
-use crate::model::clan_hall::{ClanHallGrade, ClanHallType};
+use crate::model::clan_hall::ClanHallType;
 use crate::network::server_packets::sm_ids;
 use crate::world::World;
 
@@ -214,7 +214,7 @@ impl ClanHallAuctioneer {
                 .replace("%owner%", &owner)
                 .replace("%clanLeader%", &leader)
                 .replace("%rent%", &hall.lease.to_string())
-                .replace("%grade%", &grade_value(hall.grade).to_string())
+                .replace("%grade%", &hall.grade.value().to_string())
                 .replace("%minBid%", &highest_bid(world, hall_id).to_string())
                 .replace("%myBid%", &clan_bid(world, hall_id, clan_id).to_string())
                 .replace("%bidNumber%", &bid_count(world, hall_id).to_string())
@@ -334,7 +334,7 @@ pub(crate) fn render_hall_info(world: &World, hall_id: i32, viewer_oid: i32) -> 
             .replace("%owner%", &owner)
             .replace("%clanLeader%", &leader)
             .replace("%rent%", &hall.lease.to_string())
-            .replace("%grade%", &grade_value(hall.grade).to_string())
+            .replace("%grade%", &hall.grade.value().to_string())
             .replace("%minBid%", &highest_bid(world, hall_id).to_string())
             .replace("%bidNumber%", &bid_count(world, hall_id).to_string())
             .replace("%auctionEnd%", &fmt_end(auction_end_millis(world)))
@@ -480,17 +480,6 @@ fn fmt_day(millis: i64) -> String {
 fn fmt_end(millis: i64) -> String {
     let (year, month, day, hour, minute, _) = commons::util::civil_from_millis(millis);
     format!("{day:02}/{month:02}/{year:04} {hour:02} hour {minute:02} minutes")
-}
-
-fn grade_value(grade: ClanHallGrade) -> i32 {
-    match grade {
-        ClanHallGrade::None => 0,
-        ClanHallGrade::D => 10,
-        ClanHallGrade::C => 20,
-        ClanHallGrade::B => 30,
-        ClanHallGrade::A => 40,
-        ClanHallGrade::S => 50,
-    }
 }
 
 /// The system message Java sends for each `processBidBypass` outcome; `None`

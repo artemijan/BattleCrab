@@ -26,6 +26,7 @@ use crate::world::World;
 mod announcements;
 mod castle;
 mod character;
+mod clan_hall;
 pub(crate) mod cursed_weapons;
 pub(crate) mod debug_draw;
 mod editchar;
@@ -864,7 +865,7 @@ fn dispatch(world: &mut World, client_id: u32, object_id: i32, command: &str, fu
         "admin_gmshop" => show_admin_html(world, client_id, "gmshops.htm"),
         "admin_multisell" => admin_multisell(world, client_id, object_id, &args, false),
         "admin_exc_multisell" => admin_multisell(world, client_id, object_id, &args, true),
-        "admin_clan_info" => admin_clan_info(world, client_id, object_id),
+        "admin_clan_info" => admin_clan_info(world, client_id, object_id, &args),
         // AdminPledge — the Game panel's "Clan Related" buttons (create / info /
         // setlevel / dismiss / rep), plus AdminClan's pending-leader listing.
         "admin_pledge" => admin_pledge(world, client_id, object_id, &args),
@@ -1103,7 +1104,7 @@ fn dispatch(world: &mut World, client_id: u32, object_id: i32, command: &str, fu
         // reload / gm-buff switch.
         "admin_tradeoff" => admin_tradeoff(world, client_id, object_id, full),
         "admin_quest_info" => admin_quest_info(world, client_id, &args),
-        "admin_clanhall" => admin_clanhall(world, client_id, object_id, &args),
+        "admin_clanhall" => clan_hall::admin_clanhall(world, client_id, object_id, full),
         "admin_reload" => admin_reload(world, client_id, object_id, &args),
         "admin_switch_gm_buffs" => admin_switch_gm_buffs(world, client_id, object_id),
 
