@@ -457,3 +457,20 @@ unit is now audited or n/a.
 | Merge | voiced test fixtures (goldbar id pool, a page left undrained), the castle test reads the target's refusal, `removeSiegeClan` persists unconditionally as Java |
 | CI on main | e2e login retries on `PlayFail` until the game server is registered (a loaded runner took longer than the fixed 600 ms) |
 
+## Round 22 (2026-12-24)
+
+Audits: `parity-audit-2026-12-24-round22-quests-b5-classic-chains` to
+`-b12`. Quests batches 5–12, 233 quests compared whole against Java, html
+buttons included.
+
+| What | Result |
+|---|---|
+| B5 classic chains 40–64 (29) | 371's level page named a missing file (V, fixed); 139's reward button paid at any step (J, fixed); each page answers only at its own NPC across all 29; 386's party draw as Java's list; 482/762 offers after reset; 483's tenth blood sound |
+| B6 / B12 (31 / 26) | merged earlier this round (see their audits) |
+| B7 Hunters' Guild, Garden of Genesis, Orbis (30) | 665's one draw over both missions, 10312 party range (J, fixed), 462/466 sounds |
+| B8 Seeds, Tauti, soul bottles (31) | Zenya's class check first, Keucereus/Fergason step pages, no-quest page for events without state in eleven quests |
+| B9 Exalted road, Atelia (31) | 10812's proof count, 10853/10883 single kill list, 10568/10569 taker's list (J, fixed), 181 sounds |
+| B10 mixed leftovers 60–99 (27) | 663's win streak could never pass one win (V, fixed), its ninth card was never dealt (J, fixed); 146's chooser label, 645/902 ranges, 905/10504/10505 button gates |
+| B11 Balthus, Best Choice, Blacksmith's Soul (27) | 10355's Enchanted Valley list as Java's; new `on_item_create` hook fired by alchemy for 10766/10767; 10594's log at login; 10282's done page |
+| Merge | `.dupes-ignore.toml` header lost in a both-sides merge (TOML broke the dupes check); the quest robot hunts without death drops (auto-loot filled the bag on 10355's 3,000 kills); 10853/10883 send the full list after the `cond` write's empty one, as Java's order; 139/10504 tests follow the step gates |
+

@@ -275,7 +275,6 @@ need an audit first. V items come first in each group.
 - [ ] **M** Quest html page texts not compared, except where a page decides a flow — round6-quests-b §Not reached
 - [ ] **M** Q10841: Java gives another piece at every Kelbim kill while the quest is on; the port only at cond 1 — round6-quests-d §10841
 - [ ] **M** A re-clicked stale accept button (startQuest on a quest already under way) answers nothing because of the F176 guard; Java returns the page (10390, 10398, 10399, 10402/10403, 10405/10406, 10409–10413, 10416, 10417, 10420–10427, ~70 scripts) — round7-quests-a §10398
-- [ ] **M** Not audited: Q747 Defending the Forsaken Plains and Q748 Endless Revenge (only their shared monster ids) — round7-quests-a §Not reached
 - [ ] **M** Not re-read: quest engine helpers (give_item_randomly, start_quest, exit_quest, give_story_quest_reward, NpcLogList refresh after a kill) — round7-quests-a §Not reached
 - [ ] **M** Not re-read: LetterQuest's popup, teleport refusals and abandon handling — round7-quests-b §Not reached
 - [ ] **M** `QuestCtx::in_range_of_npc` measures centre to centre and ignores instances; Java's checkIfInRange adds both collision radii and refuses other instances (only Q455 fixed, in round 9) — round7-quests-b §Not reached
@@ -292,6 +291,18 @@ need an audit first. V items come first in each group.
 - [ ] **M** Q454: the soldier's onCreatureSee/onAttacked rush at players left out (template neither fighter nor attackable); re-examine — round9-quests §Not reached
 - [ ] **M** ScriptLink: `canStartQuest` for a quest with conditions but no html not handled — round12-bypass-board-commands §Left
 - [ ] **M** Script events ON_PLAYER_ITEM_UNEQUIP/EQUIP/ADD/DESTROY/DROP and the clan-warehouse events not dispatched; each waits on its listening script — round12-items-a §1.5
+- [ ] **M** Q465: nothing in Java frees a Fairy Citizen (32923), so no Mark of Friendship is given and the quest cannot finish; a stranger's freed citizen gets the no-quest page where Java shows nothing — round22-quests-b7 §Left
+- [ ] **M** Q468: Java's level-refusal page is not in the datapack; the port shows the no-quest page — round22-quests-b7 §Left
+- [ ] **M** Q756: the Lesser Zahak drop of Zahak's Petra is the port's own (F216); nothing in Salvation drops it, and without it the quest cannot start — keep or drop needs a decision — round22-quests-b8 §Left
+- [ ] **M** Q10387: the port range-checks Spicula's party credit; Java credits members anywhere — round22-quests-b8 §Left
+- [ ] **M** Q10388/10389: a low-level player sees the quest's own low-level page; Java shows the no-quest page first — round22-quests-b8 §Left
+- [ ] **M** Q149/782: a reward button pressed when not eligible shows Java's reward page with no pay; the port answers nothing — round22-quests-b8 §Left
+- [ ] **M** Proof hunts (10812, 10813, 10819, 10882, 10598…): Java plays the item sound and the step sound together on the last proof; the port plays only the step sound — round22-quests-b9 §Left
+- [ ] **M** Q10876, 10882, 10883: no source for the stew, the storybooks or the two bosses (Java's own TODOs), so they cannot finish — round22-quests-b9 §Left
+- [ ] **M** Q10766/10767: only alchemy fires the new item-create event; an item got by trade or a GM moves the quest on at the next talk — round22-quests-b11 §Left
+- [ ] **M** Q188 is offered to anyone who finished 184 without a certificate, even after spending it on 186 (as Java); Q745's buttons show their page when the step check fails (as Java) — round22-quests-b5 §Left
+- [ ] **M** Q10353, 482, 483: Rieyi, Kyuori and Ende spawn nowhere in Salvation's data; 10353's buttons name a `Rieye` script Java lacks too — round22-quests-b5 §Left
+- [ ] **J** Q10569: Java's completed branch is a broken daily template (the quest reopens); the port keeps it one-time — round22-quests-b9 §Left
 - [ ] **J** Q623 The Finest Food: a roll of 940–999 takes 300 ingredients and pays nothing (Java quirk copied) — round5-quests-a §623.1
 - [ ] **J** Q10530: Java's Den of Evil hint shown at Dragon Valley is kept as written — round7-quests-b §Not reached
 
