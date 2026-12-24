@@ -229,6 +229,7 @@ fn a_fleeing_target_is_caught_inside_the_slack() {
             total_ticks: 200,
             speed: 0.0,
             geo_path: None,
+            progress: None,
         }),
     );
     handle_action(&mut world, 1, &action_body(npc_oid, 0));
@@ -284,6 +285,7 @@ fn a_moving_pawn_is_chased_100_units_deeper() {
                     total_ticks: 200,
                     speed: 0.0,
                     geo_path: None,
+                    progress: None,
                 }),
             );
         }

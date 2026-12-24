@@ -105,6 +105,7 @@ fn a_speed_change_mid_leg_rebases_the_leg_in_progress() {
             total_ticks: 100,
             speed: speed / 2.0,
             geo_path: None,
+            progress: None,
         }),
     );
     world.tick = start + 10;

@@ -1,6 +1,6 @@
-//! Port of `Creature.MoveData`/`Creature.moveToLocation`: straight-line
-//! interpolation from a start point to a destination over a precomputed tick
-//! count, plus multi-segment route following when the move carries a geodata
+//! Port of `Creature.MoveData`/`Creature.updatePosition`: each tick a mover
+//! covers its speed's share of the distance left to its destination (minus
+//! a collision radius, as Java does), plus multi-segment route following when the move carries a geodata
 //! path (`geoPath`/`onGeodataPathIndex`/`moveToNextRoutePoint`). Java's
 //! `disregardingGeodata` flag has no equivalent — the conditions it tracks
 //! (inactive region, flying, water, vehicles) don't exist yet.
@@ -34,7 +34,7 @@ impl GeoPath {
 
 /// Java `Creature.MoveData`. `Some` on the `Movement` component ⇔ the
 /// creature is currently moving (mirrors Java's nullable `_move`).
-#[derive(Debug, Clone, PartialEq)]
+#[derive(Debug, Clone, PartialEq, Default)]
 pub struct MoveData {
     pub start_x: i32,
     pub start_y: i32,
@@ -42,20 +42,24 @@ pub struct MoveData {
     pub dest_x: i32,
     pub dest_y: i32,
     pub dest_z: i32,
-    /// `world.tick` when the move began.
+    /// `world.tick` when the move began (`moveStartTime`).
     pub start_tick: u64,
-    /// Ticks (100ms each, matching `Formulas.TICKS_PER_SECOND` = `world`'s own
-    /// 10-ticks/sec loop) needed to cover the full distance at the speed in
-    /// effect when the move started. Fixed for one segment — a route advance
-    /// recomputes it at the speed in effect then, and a speed change mid-leg
-    /// rebases it ([`rebase_on_speed_change`]).
+    /// Java's `ticksToMove`: ticks (100 ms each, `TICKS_PER_SECOND` = 10)
+    /// the leg would take at the speed it started with. Only the
+    /// "longer than 3 s" check reads it; arrival is [`tick`]'s own
+    /// per-tick fraction of what is left.
     pub total_ticks: u64,
-    /// The move speed `total_ticks` was computed at. Java's `updatePosition`
-    /// reads the live speed every tick; [`tick`] rebases the leg when the
-    /// mover's speed no longer matches this. 0 = not recorded, never rebased.
+    /// The speed of the last update. [`tick`] reads the mover's live speed
+    /// (`getMoveSpeed()`, as Java does every tick); this is the fallback for
+    /// a mover without `Speeds`.
     pub speed: f64,
     /// The remaining pathfound route, `None` for plain straight moves.
     pub geo_path: Option<GeoPath>,
+    /// `moveTimestamp`, `xAccurate`, `yAccurate`: the tick of the last update
+    /// and the unrounded position it left. `None` until the first update,
+    /// which starts from `start_tick` and the mover's position, as Java's
+    /// `moveTimestamp == 0` branch does.
+    pub progress: Option<(u64, f64, f64)>,
 }
 
 /// Port of `Util.calculateHeadingFrom(double dx, double dy)`.
@@ -92,44 +96,114 @@ pub fn get_position(from_x: i32, from_y: i32, to_x: i32, to_y: i32, to_heading: 
     }
 }
 
-/// Advance one `MoveData` by the current tick, returning the interpolated
-/// position and whether the move just completed.
-fn advance(m: &MoveData, now: u64) -> (i32, i32, i32, bool) {
-    let frac = ((now.saturating_sub(m.start_tick)) as f64 / m.total_ticks as f64).min(1.0);
-    if frac >= 1.0 {
-        (m.dest_x, m.dest_y, m.dest_z, true)
+/// What a mover's step needs from outside its own components: the collision
+/// radius `updatePosition` takes off the distance left, and whether it is
+/// floating (flying, or in water outside a castle).
+#[derive(Clone, Copy)]
+struct StepContext {
+    collision: f64,
+    floating: bool,
+}
+
+/// `updatePosition`'s collision term: the target's radius when the mover's AI
+/// is attacking a creature, its own otherwise. NPCs and summons hold no
+/// `_target`; the creature their chase runs at (`pawn_target`) stands in for it.
+fn step_context(world: &crate::world::World, id: i32) -> StepContext {
+    use crate::model::components::space::Collision;
+    let radius = |oid: i32| -> f64 {
+        if let Some(door) = world
+            .objects
+            .get_component::<crate::model::door::Door>(&oid)
+        {
+            return crate::game_loop::combat::door_collision_radius(world, door.door_id);
+        }
+        world
+            .objects
+            .get_component::<Collision>(&oid)
+            .map_or(0.0, |c| c.radius)
+    };
+    use crate::model::components::combat::{Intent, TargetRef};
+    let attack_target = if world.objects.has_component::<crate::model::Player>(&id) {
+        let attacking = matches!(
+            world.objects.get_component::<Intent>(&id),
+            Some(Intent(crate::model::PlayerIntent::Attack { .. }))
+        );
+        match world.objects.get_component::<TargetRef>(&id) {
+            Some(TargetRef(target)) if attacking => *target,
+            _ => None,
+        }
     } else {
-        (
-            m.start_x + ((m.dest_x - m.start_x) as f64 * frac).round() as i32,
-            m.start_y + ((m.dest_y - m.start_y) as f64 * frac).round() as i32,
-            m.start_z + ((m.dest_z - m.start_z) as f64 * frac).round() as i32,
-            false,
-        )
+        world
+            .objects
+            .get_component::<crate::model::npc::NpcAi>(&id)
+            .filter(|ai| {
+                ai.intention == crate::model::npc::NpcIntention::Attack && ai.pawn_target != 0
+            })
+            .map(|ai| ai.pawn_target)
+    };
+    let collision = match attack_target {
+        Some(t) if t != id && world.objects.contains_id(&t) => radius(t),
+        _ => radius(id),
+    };
+    let flying = world
+        .objects
+        .get_component::<crate::model::Player>(&id)
+        .is_some_and(crate::model::Player::is_flying)
+        || crate::game_loop::npc::npc_template(world, id).is_some_and(|t| t.flying);
+    StepContext {
+        collision,
+        floating: flying || crate::game_loop::space::position::is_in_water(world, id),
     }
 }
 
-/// `Creature.updatePosition` reads `getMoveSpeed()` on every tick, so a slow
-/// or a haste landing mid-walk changes the pace of the leg in progress. The
-/// port times a leg once, so on a speed change it restarts the leg from where
-/// the mover stands now, with the ticks left scaled by `old / new` (the leg's
-/// own 2D or 3D measure carries over). Returns whether `m` changed.
-fn rebase_on_speed_change(m: &mut MoveData, now: u64, speed: f64) -> bool {
-    if m.speed <= 0.0 || speed <= 0.0 || (m.speed - speed).abs() < 1e-9 {
-        return false;
+/// One `updatePosition` step: from the last update to `now`, move the
+/// fraction `distPassed / (distance left − collision)` of what is left
+/// (Java's arrival timing: faster than the speed near the end, and an
+/// arrival a collision radius early). Returns the new position and whether
+/// the mover arrived (`distFraction > 1`, placed on the destination), or
+/// `None` when this tick was already computed (`moveTimestamp == gameTicks`).
+fn step(
+    m: &mut MoveData,
+    cur: (i32, i32, i32),
+    speed: f64,
+    now: u64,
+    ctx: StepContext,
+) -> Option<((i32, i32, i32), bool)> {
+    let (last, mut x_acc, mut y_acc) =
+        m.progress
+            .unwrap_or((m.start_tick, f64::from(cur.0), f64::from(cur.1)));
+    if last == now {
+        m.progress = Some((last, x_acc, y_acc));
+        return None;
     }
-    let elapsed = now.saturating_sub(m.start_tick);
-    if elapsed >= m.total_ticks {
-        return false;
+    let dx = f64::from(m.dest_x) - x_acc;
+    let dy = f64::from(m.dest_y) - y_acc;
+    // "Z coordinate will follow client values": from the current z.
+    let dz = f64::from(m.dest_z - cur.2);
+    let mut delta = dx * dx + dy * dy;
+    // "Close enough, allows error between client and server geodata".
+    if !ctx.floating && delta < 10000.0 && dz * dz > 2500.0 {
+        delta = delta.sqrt();
+    } else {
+        delta = (delta + dz * dz).sqrt();
     }
-    let (x, y, z, _) = advance(m, now);
-    let left = (m.total_ticks - elapsed) as f64 * m.speed / speed;
-    m.start_x = x;
-    m.start_y = y;
-    m.start_z = z;
-    m.start_tick = now;
-    m.total_ticks = (left.round() as u64).max(1);
+    delta = (delta - ctx.collision).max(0.00001);
+    let mut dist_fraction = f64::MAX;
+    if delta > 1.0 {
+        let dist_passed = speed * now.saturating_sub(last) as f64 / 10.0;
+        dist_fraction = dist_passed / delta;
+    }
     m.speed = speed;
-    true
+    if dist_fraction > 1.0 {
+        m.progress = Some((now, f64::from(m.dest_x), f64::from(m.dest_y)));
+        return Some(((m.dest_x, m.dest_y, m.dest_z), true));
+    }
+    let new_z = cur.2 + (dz * dist_fraction + 0.5) as i32;
+    x_acc += dx * dist_fraction;
+    y_acc += dy * dist_fraction;
+    m.progress = Some((now, x_acc, y_acc));
+    // `(int) move.xAccurate`: truncated toward zero.
+    Some(((x_acc as i32, y_acc as i32, new_z), false))
 }
 
 /// What `tick` observed, so the caller can fire the follow-up packets/events.
@@ -179,6 +253,22 @@ pub fn tick(world: &mut crate::world::World) -> TickOutcome {
     // NPCs whose step this tick changed z by more than 300, with where they
     // stood before it (the Attackable layer-jump guard below).
     let mut layer_jumps: Vec<(i32, (i32, i32, i32))> = Vec::new();
+    // The per-mover context reads other objects (the attack target's radius,
+    // zones), which the sweep below cannot; gather it first.
+    let mut mover_ids: Vec<i32> = Vec::new();
+    world.objects.for_each_mut::<(
+        &Movement,
+        Option<&crate::model::Player>,
+        Option<&crate::model::npc::Npc>,
+    )>(|(_, player, npc)| {
+        if let Some(id) = player.map(|p| p.object_id).or(npc.map(|n| n.object_id)) {
+            mover_ids.push(id);
+        }
+    });
+    let contexts: std::collections::HashMap<i32, StepContext> = mover_ids
+        .into_iter()
+        .map(|id| (id, step_context(world, id)))
+        .collect();
     world.objects.for_each_mut::<(
         &mut Movement,
         &mut Position,
@@ -186,12 +276,17 @@ pub fn tick(world: &mut crate::world::World) -> TickOutcome {
         Option<&crate::model::Player>,
         Option<&crate::model::npc::Npc>,
     )>(|(mut m, mut pos, speeds, player, npc)| {
-        if let Some(sp) = speeds {
-            rebase_on_speed_change(&mut m.0, now, sp.move_speed());
-        }
-        let (x, y, z, done) = advance(&m.0, now);
+        let object_id = player.map(|p| p.object_id).or(npc.map(|n| n.object_id));
+        let Some(ctx) = object_id.and_then(|id| contexts.get(&id).copied()) else {
+            return;
+        };
+        let speed = speeds.map_or(m.0.speed, Speeds::move_speed);
+        let Some(((x, y, z), done)) = step(&mut m.0, (pos.x, pos.y, pos.z), speed, now, ctx) else {
+            return;
+        };
         if let Some(npc) = npc
             && !done
+            && !ctx.floating
             && (z - pos.z).abs() > 300
         {
             layer_jumps.push((npc.object_id, (pos.x, pos.y, pos.z)));
@@ -199,21 +294,17 @@ pub fn tick(world: &mut crate::world::World) -> TickOutcome {
         pos.x = x;
         pos.y = y;
         pos.z = z;
-        let object_id = player.map(|p| p.object_id).or(npc.map(|n| n.object_id));
         if let Some(npc) = npc {
             out.moved_npcs.push(npc.object_id);
         }
         if let Some(player) = player {
             out.moved_players.push(player.object_id);
         }
-        if done {
-            let speed = speeds.map(Speeds::move_speed).unwrap_or(0.0);
-            if let Some(id) = object_id {
-                if advance_route(&mut m.0, &mut pos, speed, now) {
-                    out.route_advanced.push(id);
-                } else {
-                    arrived.push(id);
-                }
+        if done && let Some(id) = object_id {
+            if advance_route(&mut m.0, &mut pos, speed, now) {
+                out.route_advanced.push(id);
+            } else {
+                arrived.push(id);
             }
         }
     });
@@ -316,10 +407,12 @@ fn advance_route(
     m.dest_y = dest_y;
     m.dest_z = dest_z;
     m.start_tick = now;
+    // A fresh `MoveData`: its first update starts from here.
+    m.progress = None;
     let dx = (dest_x - pos.x) as f64;
     let dy = (dest_y - pos.y) as f64;
     let distance = (dx * dx + dy * dy).sqrt();
-    m.total_ticks = ((10.0 * distance / speed).round() as u64).max(1);
+    m.total_ticks = (10.0 * distance / speed) as u64;
     m.speed = speed;
     if distance != 0.0 {
         pos.heading = calculate_heading(dx, dy);

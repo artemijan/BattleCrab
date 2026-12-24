@@ -134,6 +134,20 @@ pub fn is_alpha_numeric(text: &str) -> bool {
     text.chars().all(|c| u32::from(c) <= 0xFFFF) && LETTER_OR_DIGIT.is_match(text)
 }
 
+/// `isAlphaNumeric(name)` and then the whole name against a configured
+/// `*NameTemplate` regex, the shape of Java's `CharacterCreate` and
+/// `PetNameTable` name checks. A broken pattern allows every name (Java's
+/// `PatternSyntaxException` fallbacks).
+pub fn is_alpha_numeric_matching(text: &str, template: &str) -> bool {
+    if !is_alpha_numeric(text) {
+        return false;
+    }
+    match regex::Regex::new(&format!("^(?:{template})$")) {
+        Ok(re) => re.is_match(text),
+        Err(_) => true,
+    }
+}
+
 pub fn now_millis() -> i64 {
     std::time::SystemTime::now()
         .duration_since(std::time::UNIX_EPOCH)

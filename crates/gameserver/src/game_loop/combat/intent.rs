@@ -1104,7 +1104,8 @@ fn chase_pawn(
     }
     let distance =
         (((dest_x - start.0) as f64).powi(2) + ((dest_y - start.1) as f64).powi(2)).sqrt();
-    let total_ticks = ((10.0 * distance / speed).round() as u64).max(1);
+    // `ticksToMove = (int) (TICKS_PER_SECOND * distance / speed)`.
+    let total_ticks = (10.0 * distance / speed) as u64;
     let start_tick = world.tick;
     if total_ticks > REVALIDATE_MIN_LEG_TICKS {
         world.scheduler.schedule(
@@ -1138,6 +1139,7 @@ fn chase_pawn(
             total_ticks,
             speed,
             geo_path: None,
+            progress: None,
         }),
     );
     // `_moveToPawnTimeout = gameTicks + 1000 / MILLIS_IN_TICK` — Java's game
@@ -1192,10 +1194,13 @@ pub(crate) fn pawn_destination(
     // Land 5 units inside the offset (Java: "due to rounding error, we have to
     // move a bit closer to be in range") — aiming at the exact boundary can
     // round to a point just outside it, wedging the chase in an arrive/re-path
-    // loop that never satisfies the range gate.
-    let frac = (distance - (offset - 5.0)) / distance;
-    let dest_x = mover.x + (dx * frac).round() as i32;
-    let dest_y = mover.y + (dy * frac).round() as i32;
+    // loop that never satisfies the range gate. Java's own arithmetic:
+    // `distance -= (offset - 5); x = curX + (int) (distance * cos)`, the
+    // offset destination truncated toward zero.
+    let (sin, cos) = (dy / distance, dx / distance);
+    let travel = distance - (offset - 5.0);
+    let dest_x = mover.x + (travel * cos) as i32;
+    let dest_y = mover.y + (travel * sin) as i32;
     let heading = movement::calculate_heading(dx, dy);
     Some((dest_x, dest_y, target.z, heading))
 }

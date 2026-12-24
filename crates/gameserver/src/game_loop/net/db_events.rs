@@ -333,7 +333,9 @@ pub(crate) fn handle_db_event(world: &mut World, event: DbEvent) {
         DbEvent::CastlesLoaded { castles, functions } => {
             info!("GameLoop: loaded {} castles.", castles.len());
             world.castles = castles;
-            crate::game_loop::siege::treasury::resume_castle_functions(world, functions);
+            // The renewals are armed at `ClansLoaded` (they pay from the
+            // owning clan's warehouse).
+            crate::game_loop::siege::treasury::store_castle_functions(world, functions);
             // Java's `Castle` constructor: `spawnSideNpcs()`.
             for castle_id in world.castles.iter().map(|c| c.id).collect::<Vec<_>>() {
                 crate::game_loop::siege::side::spawn_side_npcs(world, castle_id);
@@ -434,22 +436,15 @@ pub(crate) fn handle_db_event(world: &mut World, event: DbEvent) {
                     hall.paid_until = row.paid_until;
                 }
             }
-            let owned: Vec<i32> = halls
-                .values()
-                .filter(|h| h.owner_id != 0)
-                .map(|h| h.id)
-                .collect();
+            let owned = halls.values().filter(|h| h.owner_id != 0).count();
             info!(
                 "GameLoop: loaded {} clan halls ({} owned).",
                 halls.len(),
-                owned.len()
+                owned
             );
             world.clan_halls = halls;
-            // Java `ClanHall.setOwner` on load arms each owned hall's lease
-            // check; restore those timers here.
-            for hall_id in owned {
-                crate::game_loop::clans::hall_auction::arm_lease_check(world, hall_id);
-            }
+            // The lease checks (Java `ClanHall.setOwner` on load) are armed at
+            // `ClansLoaded`: they pay from the owner's clan warehouse.
         }
         DbEvent::ClanHallBiddersLoaded { rows } => {
             use crate::model::clan_hall::ClanHallBid;
@@ -482,17 +477,8 @@ pub(crate) fn handle_db_event(world: &mut World, event: DbEvent) {
                     );
             }
             info!("GameLoop: loaded {} clan-hall functions.", rows.len());
-            // Re-arm each function's expiry (Java `ResidenceFunction.init`).
-            let funcs: Vec<(i32, i32)> = world
-                .clan_hall_functions
-                .iter()
-                .flat_map(|(&hall, fs)| fs.keys().map(move |&f| (hall, f)))
-                .collect();
-            for (hall_id, func_id) in funcs {
-                crate::game_loop::clans::hall_function::arm_function_expiry(
-                    world, hall_id, func_id,
-                );
-            }
+            // Each function's expiry (Java `ResidenceFunction.init`) is armed
+            // at `ClansLoaded`: a renewal pays from the owner's clan warehouse.
         }
         DbEvent::CustomMailLoaded { rows } => {
             crate::game_loop::mail::custom::apply_loaded(world, rows);
@@ -685,11 +671,41 @@ pub(crate) fn handle_db_event(world: &mut World, event: DbEvent) {
             for castle_id in castle_ids {
                 crate::game_loop::siege::load_siege_clan(world, castle_id);
             }
+            arm_residence_payments_at_boot(world);
         }
         DbEvent::FortsLoaded { forts, clans } => {
             info!("GameLoop: loaded {} fortresses.", forts.len());
             crate::game_loop::fort::load(world, forts, clans);
             crate::game_loop::upkeep::daily_tasks::catch_up_at_boot(world);
         }
+    }
+}
+
+/// The residence payment timers the boot holds back until the clans are in:
+/// castle function renewals, clan hall lease checks and clan hall function
+/// expiries all pay from the owning clan's warehouse. Java loads `ClanTable`
+/// before `ClanHallData` and `CastleManager`, so a payment already due at
+/// boot finds the clan; armed earlier, one could fire on the port's game
+/// loop before the clans' stream event and count as unpaid.
+fn arm_residence_payments_at_boot(world: &mut World) {
+    crate::game_loop::siege::treasury::arm_castle_function_renewals(world);
+    let mut owned: Vec<i32> = world
+        .clan_halls
+        .values()
+        .filter(|h| h.owner_id != 0)
+        .map(|h| h.id)
+        .collect();
+    owned.sort_unstable();
+    for hall_id in owned {
+        crate::game_loop::clans::hall_auction::arm_lease_check(world, hall_id);
+    }
+    let mut funcs: Vec<(i32, i32)> = world
+        .clan_hall_functions
+        .iter()
+        .flat_map(|(&hall, fs)| fs.keys().map(move |&f| (hall, f)))
+        .collect();
+    funcs.sort_unstable();
+    for (hall_id, func_id) in funcs {
+        crate::game_loop::clans::hall_function::arm_function_expiry(world, hall_id, func_id);
     }
 }

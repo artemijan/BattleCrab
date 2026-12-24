@@ -61,23 +61,11 @@ pub(crate) fn handle_request_change_pet_name(world: &mut World, client_id: u32, 
     });
 }
 
-/// Java `PetNameTable.isValidPetName`: letters and digits only, matching
-/// `PetNameTemplate` in full (a broken pattern allows every name).
-///
-/// `Character.isLetterOrDigit` is the Unicode categories `L*` and `Nd`; Rust's
-/// `char::is_alphanumeric` also takes `Nl`/`No` (Roman numerals, superscript
-/// digits) and other alphabetic marks, so the categories are asked directly.
+/// Java `PetNameTable.isValidPetName`: `StringUtil.isAlphaNumeric` (not
+/// empty, letters and decimal digits of the BMP only), then `PetNameTemplate`
+/// in full (a broken pattern allows every name).
 fn is_valid_pet_name(world: &World, name: &str) -> bool {
-    static LETTER_OR_DIGIT: std::sync::LazyLock<regex::Regex> = std::sync::LazyLock::new(|| {
-        regex::Regex::new(r"^[\p{L}\p{Nd}]*$").expect("a fixed pattern")
-    });
-    if !LETTER_OR_DIGIT.is_match(name) {
-        return false;
-    }
-    match regex::Regex::new(&format!("^(?:{})$", world.cfg.server.pet_name_template)) {
-        Ok(re) => re.is_match(name),
-        Err(_) => true,
-    }
+    commons::util::is_alpha_numeric_matching(name, &world.cfg.server.pet_name_template)
 }
 
 /// The rest of `RequestChangePetName`, once the DB answered.

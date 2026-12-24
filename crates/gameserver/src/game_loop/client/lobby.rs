@@ -41,8 +41,7 @@ pub(crate) fn handle_request_character_name_creatable(
     };
     // INVALID_NAME=4 (Java `isAlphaNumeric` + template) is decided here; the
     // name-exists / length checks need the DB.
-    let valid = !name.is_empty() && name.chars().all(|c| c.is_alphanumeric());
-    if !valid {
+    if !is_valid_char_name(world, &name) {
         send_to_client(
             world,
             client_id,
@@ -53,6 +52,14 @@ pub(crate) fn handle_request_character_name_creatable(
     let _ = world
         .db
         .send(db::DbCommand::CheckNameCreatable { client_id, name });
+}
+
+/// Java's `StringUtil.isAlphaNumeric(name) && isValidName(name)`, shared by
+/// `CharacterCreate` and `RequestCharacterNameCreatable`: letters and decimal
+/// digits only, and the whole name matches `CnameTemplate` (a broken pattern
+/// falls back to `.*`, as `ServerConfig` does).
+fn is_valid_char_name(world: &World, name: &str) -> bool {
+    commons::util::is_alpha_numeric_matching(name, &world.cfg.server.char_name_template)
 }
 
 /// Port of `NewCharacter.runImpl`: offer the creatable templates that exist.
@@ -94,7 +101,7 @@ pub(crate) fn handle_character_create(world: &mut World, client_id: u32, body: &
     };
     use crate::network::server_packets::char_create_fail as fail;
     // Fail reasons: 16-chars=3, incorrect-name=4, creation-failed=0.
-    // Java `Util.isAlphaNumeric` uses `Character.isLetterOrDigit` (Unicode).
+    // Java's `_name.length()` counts UTF-16 units.
     // `ForbiddenNames`: Java rejects a name *containing* any listed substring,
     // case-insensitively — the shipped list is announcement lookalikes, so the
     // rule is about what the name reads as in chat, not what it equals.
@@ -105,14 +112,12 @@ pub(crate) fn handle_character_create(world: &mut World, client_id: u32, body: &
         .forbidden_names
         .iter()
         .any(|bad| lowered.contains(bad.as_str()));
-    let name_ok = (1..=16).contains(&pkt.name.chars().count())
-        && !pkt.name.is_empty()
-        && pkt.name.chars().all(|c| c.is_alphanumeric())
-        && !forbidden;
+    let name_ok = !forbidden && is_valid_char_name(world, &pkt.name);
     let send = |world: &World, body: Vec<u8>| {
         send_to_client(world, client_id, body);
     };
-    if pkt.name.chars().count() < 1 || pkt.name.chars().count() > 16 {
+    let utf16_len = pkt.name.encode_utf16().count();
+    if !(1..=16).contains(&utf16_len) {
         return send(world, fail(3));
     }
     if !name_ok {

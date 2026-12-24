@@ -299,12 +299,27 @@ fn put_castle_function(world: &mut World, castle_id: i32, func_type: i32, func: 
     });
 }
 
-/// `Castle.loadFunctions` with each function's `initializeTask`: the period
-/// runs on, and one already over is paid for (or lost) at once.
-pub(crate) fn resume_castle_functions(world: &mut World, functions: Vec<(i32, i32, CastleFunc)>) {
-    let now = commons::util::now_millis();
+/// `Castle.loadFunctions`: the persisted functions, stored. Their tasks are
+/// armed by [`arm_castle_function_renewals`] once the clans are known.
+pub(crate) fn store_castle_functions(world: &mut World, functions: Vec<(i32, i32, CastleFunc)>) {
     for (castle_id, func_type, func) in functions {
         world.castle_functions.insert((castle_id, func_type), func);
+    }
+}
+
+/// Each stored function's `initializeTask`: the period runs on, and one
+/// already over is paid for (or lost) at once. The payment reads the owning
+/// clan's warehouse, and Java loads `ClanTable` before `CastleManager`, so the
+/// boot arms these after the clans have landed.
+pub(crate) fn arm_castle_function_renewals(world: &mut World) {
+    let now = commons::util::now_millis();
+    let mut funcs: Vec<((i32, i32), CastleFunc)> = world
+        .castle_functions
+        .iter()
+        .map(|(k, f)| (*k, *f))
+        .collect();
+    funcs.sort_by_key(|(k, _)| *k);
+    for ((castle_id, func_type), func) in funcs {
         world.scheduler.schedule(
             world.tick + crate::scheduler::ms_to_ticks((func.end_time - now).max(0)) + 1,
             ScheduledTask::CastleFunctionRenew {
