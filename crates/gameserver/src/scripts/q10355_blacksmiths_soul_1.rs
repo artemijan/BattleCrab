@@ -4,7 +4,10 @@
 //! 3,000 of the Enchanted Valley's monsters for Mammon, with the party, once,
 //! from 99. F176 on the start button. F237: the Burnstein of the Command Post,
 //! the one Mammon sends the player to, did not count, only his likeness in the
-//! field; both do now.
+//! field; both do now. Round 22: the Enchanted Valley's monsters are Java's
+//! list (`NYMPH_MONSTERS`) again — Nymph Rose 23567 and the Flower Bud 19600
+//! did not count, four others did that Java leaves out — and at step 7 every
+//! kill of the quest counts, the two leaders' included, as in Java.
 
 use crate::game_loop::quests::{QuestCtx, QuestScript};
 use crate::network::server_packets::quest_sounds;
@@ -23,6 +26,21 @@ const DEFEAT_COMMANDER_BURNSTEIN_2: i32 = 535509;
 const DEFEAT_MONSTERS_IN_THE_ENCHANTED_VALLEY_2: i32 = 535510;
 
 const BURNSTEIN_IN_POST: i32 = 26136;
+/// The leaders, then Java's `NYMPH_MONSTERS`: the Enchanted Valley's monsters
+/// of step 7.
+const KILL_NPCS: [i32; 11] = [
+    DARK_RIDER,
+    BURNSTEIN,
+    BURNSTEIN_IN_POST,
+    23569, // Nymph Lily
+    23583, // Nymph Lily big
+    23573, // Nymph Cosmos
+    23567, // Nymph Rose
+    23578, // Nymph Guardian
+    23570, // Nymph Tulip
+    19600, // Flower Bud
+    23581, // Apherus
+];
 const LEADERS: i32 = 5;
 const MONSTERS: i32 = 3000;
 pub struct Q10355BlacksmithsSoul1;
@@ -49,20 +67,7 @@ impl QuestScript for Q10355BlacksmithsSoul1 {
     }
 
     fn kill_npcs(&self) -> &[i32] {
-        &[
-            DARK_RIDER,
-            BURNSTEIN,
-            BURNSTEIN_IN_POST,
-            23569,
-            23570,
-            23571,
-            23572,
-            23573,
-            23578,
-            23579,
-            23580,
-            23581,
-        ]
+        &KILL_NPCS
     }
 
     fn quest_items(&self) -> &[i32] {
@@ -162,7 +167,7 @@ impl QuestScript for Q10355BlacksmithsSoul1 {
                 {
                     ctx.set_cond(6, true);
                 }
-            } else if ctx.is_cond(7) && leader.is_none() {
+            } else if ctx.is_cond(7) {
                 let killed = ctx.get_int(KILL_COUNT_VAR) + 1;
                 ctx.set_var(KILL_COUNT_VAR, killed.to_string());
                 if killed >= MONSTERS {

@@ -3081,3 +3081,7 @@ reason = "each quest's own talk table: its own NPCs, steps and pages"
 [[ignore]]
 fingerprint = "e3f87778269431e9"
 reason = "quest scripts with a similar shape: each on_event is its own quest's pages, steps and rewards"
+
+[[ignore]]
+fingerprint = "d23f4ab0e78f0bdd"
+reason = "script helpers with the same shape over different ids or pages"

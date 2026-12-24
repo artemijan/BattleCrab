@@ -300,7 +300,7 @@ Helper classes (not counted above):
 | Q00989_AdventureGuildsSpecialRequestLv5 | 40 | max lvl+ | n/a | — | Java `not_done/` stub: loaded by QuestMasterHandler but only a start NPC and `addCondMinLevel(PLAYER_MAXIMUM_LEVEL)`, no steps; not ported |
 | Q10273_GoodDayToFly | 187 | 75+* | audited | `q10273_good_day_to_fly.rs` | round 7b |
 | Q10274_CollectingInTheAir | 178 | 75+* | audited | `q10274_collecting_in_the_air.rs` | round 7b |
-| Q10282_ToTheSeedOfAnnihilation | 134 | 85+ | partial | `q10282_to_the_seed_of_annihilation.rs` | F237 blanket (step/pay buttons, party kill credit, unset steps; robot-finished) |
+| Q10282_ToTheSeedOfAnnihilation | 134 | 85+ | audited | `q10282_to_the_seed_of_annihilation.rs` | round22-quests-b11 |
 | Q10283_RequestOfIceMerchant | 183 | 82+* | audited | `q10283_request_of_ice_merchant.rs` | round 9; also F207 |
 | Q10284_AcquisitionOfDivineSword | 336 | 82+* | audited | `q10284_acquisition_of_divine_sword.rs` | round 9; also F207 |
 | Q10285_MeetingSirra | 379 | 82+* | audited | `q10285_meeting_sirra.rs` | round 9; also F207, F208 |
@@ -351,8 +351,8 @@ Helper classes (not counted above):
 | Q10351_OwnerOfHall | 150 | 95+ | audited | `q10351_owner_of_hall.rs` | round22-quests-b8 |
 | Q10353_CertificationOfValue | 254 | 48+ | partial | `q10353_certification_of_value.rs` | F181 (named fixes only) |
 | Q10354_ResurrectedOwnerOfHall | 149 | 95+ | audited | `q10354_resurrected_owner_of_hall.rs` | round22-quests-b8 |
-| Q10355_BlacksmithsSoul1 | 329 | 99+ | partial | `q10355_blacksmiths_soul_1.rs` | F237 blanket (step/pay buttons, party kill credit, unset steps; robot-finished) |
-| Q10356_BlacksmithsSoul2 | 380 | 99+ | partial | `q10356_blacksmiths_soul_2.rs` | F237 blanket (step/pay buttons, party kill credit, unset steps; robot-finished) |
+| Q10355_BlacksmithsSoul1 | 329 | 99+ | audited | `q10355_blacksmiths_soul_1.rs` | round22-quests-b11 |
+| Q10356_BlacksmithsSoul2 | 380 | 99+ | audited | `q10356_blacksmiths_soul_2.rs` | round22-quests-b11 |
 | Q10358_DividedSakumPoslof | 223 | 33-40 | audited | `q10358_divided_sakum_poslof.rs` | round6-quests-b*; also F168 |
 | Q10359_TracesOfEvil | 602 | 34-40 | audited | `q10359_traces_of_evil.rs` | round5-quests-b |
 | Q10360_CertificationOfFate | 557 | 38+ | audited | `q10360_certification_of_fate.rs` | parity-audit-2026-12-22 §D/§F + parity-checked; round6-quests-b* |
@@ -377,7 +377,7 @@ Helper classes (not counted above):
 | Q10382_DayOfLiberation | 132 | 97+ | audited | `q10382_day_of_liberation.rs` | round22-quests-b8 |
 | Q10383_FergasonsOffer | 177 | 97+ | audited | `q10383_fergasons_offer.rs` | round22-quests-b8 |
 | Q10384_AnAudienceWithTauti | 164 | 97+ | audited | `q10384_an_audience_with_tauti.rs` | round22-quests-b8 |
-| Q10385_RedThreadOfFate | 842 | 85+ | partial | `q10385_red_thread_of_fate.rs` | F246 (named fixes only) |
+| Q10385_RedThreadOfFate | 842 | 85+ | audited | `q10385_red_thread_of_fate.rs` | round22-quests-b11 |
 | Q10386_MysteriousJourney | 218 | 93+ | audited | `q10386_mysterious_journey.rs` | round22-quests-b8 |
 | Q10387_SoullessOne | 222 | 93+ | audited | `q10387_soulless_one.rs` | round22-quests-b8; Left: party range on Spicula's credit is the port's |
 | Q10388_ConspiracyBehindDoor | 151 | 97+ | audited | `q10388_conspiracy_behind_door.rs` | round22-quests-b8; Left: explicit low-level page |
@@ -453,7 +453,7 @@ Helper classes (not counted above):
 | Q10531_OddHappeningsAtDragonValley | 194 | 81-84 | audited | `q10531_odd_happenings_at_dragon_valley.rs` | round 7b |
 | Q10532_UncoveringTheConspiracy | 190 | 81-84 | audited | `q10532_uncovering_the_conspiracy.rs` | round 7b |
 | Q10534_HatchlingResearch | 153 | 81-84 | audited | `q10534_hatchling_research.rs` | round 7b |
-| Q10535_BlacksmithsSoul3 | 249 | 99+ | partial | `q10535_blacksmiths_soul_3.rs` | F237 blanket (step/pay buttons, party kill credit, unset steps; robot-finished) |
+| Q10535_BlacksmithsSoul3 | 249 | 99+ | audited | `q10535_blacksmiths_soul_3.rs` | round22-quests-b11 |
 | Q10537_KamaelDisarray | 374 | 100+ | audited | `q10537_kamael_disarray.rs` | round22-quests-b9 |
 | Q10538_GiantsEvolution | 194 | 100+ | audited | `q10538_giants_evolution.rs` | round22-quests-b9 |
 | Q10539_EnergySupplyCutoffPlan | 191 | 100+ | audited | `q10539_energy_supply_cutoff_plan.rs` | round22-quests-b9 |
@@ -465,40 +465,40 @@ Helper classes (not counted above):
 | Q10552_ChallengeBalthusKnight | 235 | none (prev. quest) | audited | `q10552_challenge_balthus_knight.rs` | round6-quests-b* |
 | Q10553_WhatMattersMoreThanAbility | 285 | none (prev. quest) | audited | `q10553_what_matters_more_than_ability.rs` | round6-quests-b* |
 | Q10554_GiftForYou | 314 | none (prev. quest) | audited | `q10554_gift_for_you.rs` | round6-quests-b* |
-| Q10555_ChargeAtAntharas | 389 | none (prev. quest) | partial | `q10555_charge_at_antharas.rs` | F237 blanket (step/pay buttons, party kill credit, unset steps; robot-finished) |
+| Q10555_ChargeAtAntharas | 389 | none (prev. quest) | audited | `q10555_charge_at_antharas.rs` | round22-quests-b11 |
 | Q10556_ForgottenPowerStartOfFate | 715 | none (prev. quest) | audited | `q10556_forgotten_power_start_of_fate.rs` | round6-quests-b* |
 | Q10557_NewPowerWindsOfFate | 277 | none (prev. quest) | audited | `q10557_new_power_winds_of_fate.rs` | round6-quests-b* |
 | Q10558_HiddenInChaos | 40 | max lvl+ | n/a | — | Java `not_done/` stub: loaded by QuestMasterHandler but only a start NPC and `addCondMinLevel(PLAYER_MAXIMUM_LEVEL)`, no steps; not ported |
 | Q10559_BeforeTheGuide | 153 | none (prev. quest) | audited | `q10559_before_the_guide.rs` | round6-quests-b* |
-| Q10560_WayOfWanderingKnight | 309 | 85-97 | partial | `q10560_way_of_wandering_knight.rs` | F223 (named fixes only) |
-| Q10561_AcrossTheDeathLine | 199 | 85-97 | partial | `q10561_across_the_death_line.rs` | F223 (named fixes only) |
-| Q10562_TakeUpArms | 175 | 85-97 | partial | `q10562_take_up_arms.rs` | F223 (named fixes only) |
-| Q10563_ControlOfPower | 234 | 85-99 | partial | `herphahs_last_lessons.rs` | F223 (named fixes only) |
-| Q10564_ProveProgress | 232 | 85-99 | partial | `herphahs_last_lessons.rs` | F223 (named fixes only) |
-| Q10565_NothingIsImpossible | 232 | 85-99 | partial | `herphahs_last_lessons.rs` | F223 (named fixes only) |
-| Q10566_BestChoice | 136 | 95+ | partial | `q10566_best_choice.rs` | F224 (named fixes only) |
-| Q10567_SpecialMissionNornilsGarden | 231 | 93-96 | partial | `isle_of_souls_missions.rs` | F225 (named fixes only) |
+| Q10560_WayOfWanderingKnight | 309 | 85-97 | audited | `q10560_way_of_wandering_knight.rs` | round22-quests-b11 |
+| Q10561_AcrossTheDeathLine | 199 | 85-97 | audited | `q10561_across_the_death_line.rs` | round22-quests-b11 |
+| Q10562_TakeUpArms | 175 | 85-97 | audited | `q10562_take_up_arms.rs` | round22-quests-b11 |
+| Q10563_ControlOfPower | 234 | 85-99 | audited | `herphahs_last_lessons.rs` | round22-quests-b11 |
+| Q10564_ProveProgress | 232 | 85-99 | audited | `herphahs_last_lessons.rs` | round22-quests-b11 |
+| Q10565_NothingIsImpossible | 232 | 85-99 | audited | `herphahs_last_lessons.rs` | round22-quests-b11 |
+| Q10566_BestChoice | 136 | 95+ | audited | `q10566_best_choice.rs` | round22-quests-b11 |
+| Q10567_SpecialMissionNornilsGarden | 231 | 93-96 | audited | `isle_of_souls_missions.rs` | round22-quests-b11 |
 | Q10568_KamaelsTechnologicalAdvancement | 184 | 102+ | audited | `q10568_kamaels_technological_advancement.rs` | round22-quests-b9 |
 | Q10569_DeclarationOfWar | 306 | 102+ | audited | `q10569_declaration_of_war.rs` | round22-quests-b9; Left: J, Java reopens the finished quest at the next talk, kept once |
 | Q10570_HurrahForKamaelsIndependence | 40 | max lvl+ | n/a | — | Java `not_done/` stub: loaded by QuestMasterHandler but only a start NPC and `addCondMinLevel(PLAYER_MAXIMUM_LEVEL)`, no steps; not ported |
-| Q10571_StrategicReconciliation | 154 | 95-106 | partial | `q10571_strategic_reconciliation.rs` | F225 (named fixes only) |
+| Q10571_StrategicReconciliation | 154 | 95-106 | audited | `q10571_strategic_reconciliation.rs` | round22-quests-b11 |
 | Q10572_ToExpelTheEmbryosForces | 40 | max lvl+ | n/a | — | Java `not_done/` stub: loaded by QuestMasterHandler but only a start NPC and `addCondMinLevel(PLAYER_MAXIMUM_LEVEL)`, no steps; not ported |
 | Q10574_SpecialMissionFortuna | 40 | max lvl+ | n/a | — | Java `not_done/` stub: loaded by QuestMasterHandler but only a start NPC and `addCondMinLevel(PLAYER_MAXIMUM_LEVEL)`, no steps; not ported |
-| Q10575_LetsGoFishing | 203 | 95+ | partial | `best_choice_missions.rs` | F224 (named fixes only) |
-| Q10576_GlitteringWeapons | 232 | 95+ | partial | `best_choice_missions.rs` | F224 (named fixes only) |
-| Q10577_TemperARustingBlade | 182 | 95+ | partial | `best_choice_missions.rs` | F224 (named fixes only) |
-| Q10578_TheSoulOfASword | 194 | 95+ | partial | `best_choice_missions.rs` | F224 (named fixes only) |
-| Q10579_ContainingTheAttributePower | 258 | 95+ | partial | `best_choice_missions.rs` | F224 (named fixes only) |
+| Q10575_LetsGoFishing | 203 | 95+ | audited | `best_choice_missions.rs` | round22-quests-b11 |
+| Q10576_GlitteringWeapons | 232 | 95+ | audited | `best_choice_missions.rs` | round22-quests-b11 |
+| Q10577_TemperARustingBlade | 182 | 95+ | audited | `best_choice_missions.rs` | round22-quests-b11 |
+| Q10578_TheSoulOfASword | 194 | 95+ | audited | `best_choice_missions.rs` | round22-quests-b11 |
+| Q10579_ContainingTheAttributePower | 258 | 95+ | audited | `best_choice_missions.rs` | round22-quests-b11 |
 | Q10580_SpecialMissionDefeatSpezion | 40 | max lvl+ | n/a | — | Java `not_done/` stub: loaded by QuestMasterHandler but only a start NPC and `addCondMinLevel(PLAYER_MAXIMUM_LEVEL)`, no steps; not ported |
-| Q10594_FergasonsScheme | 329 | 97+ | partial | `q10594_fergasons_scheme.rs` | F225 (named fixes only) |
+| Q10594_FergasonsScheme | 329 | 97+ | audited | `q10594_fergasons_scheme.rs` | round22-quests-b11 |
 | Q10595_TheDimensionalWarpPart8 | 40 | max lvl+ | n/a | — | Java `not_done/` stub: loaded by QuestMasterHandler but only a start NPC and `addCondMinLevel(PLAYER_MAXIMUM_LEVEL)`, no steps; not ported |
 | Q10596_TheDimensionalWarpPart9 | 40 | max lvl+ | n/a | — | Java `not_done/` stub: loaded by QuestMasterHandler but only a start NPC and `addCondMinLevel(PLAYER_MAXIMUM_LEVEL)`, no steps; not ported |
 | Q10597_EscapeToTheShadowOfTheMotherTree | 280 | 103+ | audited | `q10597_escape_to_the_shadow_of_the_mother_tree.rs` | round22-quests-b9 |
 | Q10598_WithAllYourMight | 224 | 103+ | audited | `q10598_with_all_your_might.rs` | round22-quests-b9 |
 | Q10599_ThreadOfFateHangingOnTheMotherTree | 235 | 103+ | audited | `q10599_thread_of_fate_hanging_on_the_mother_tree.rs` | round22-quests-b9 |
 | Q10658_MakkumInTheDimension | 139 | 100+ | audited | `q10658_makkum_in_the_dimension.rs` | round22-quests-b12 |
-| Q10701_TheRoadToDestruction | 122 | 93+ | partial | `q10701_the_road_to_destruction.rs` | F237 blanket (step/pay buttons, party kill credit, unset steps; robot-finished) |
-| Q10702_TheRoadToInfinity | 122 | 95+ | partial | `q10702_the_road_to_infinity.rs` | F237 blanket (step/pay buttons, party kill credit, unset steps; robot-finished) |
+| Q10701_TheRoadToDestruction | 122 | 93+ | audited | `q10701_the_road_to_destruction.rs` | round22-quests-b11 |
+| Q10702_TheRoadToInfinity | 122 | 95+ | audited | `q10702_the_road_to_infinity.rs` | round22-quests-b11 |
 | Q10703_BottleOfIstinasSoul | 137 | 97+ | audited | `q10703_bottle_of_istinas_soul.rs` | round22-quests-b8 |
 | Q10704_BottleOfOctavisSoul | 138 | 95+ | audited | `q10704_bottle_of_octavis_soul.rs` | round22-quests-b8 |
 | Q10705_BottleOfTautisSoul | 134 | 97+ | audited | `q10705_bottle_of_tautis_soul.rs` | round22-quests-b8 |
@@ -521,8 +521,8 @@ Helper classes (not counted above):
 | Q10744_StrongerThanSteel | 168 | 15-20 | audited | `q10744_stronger_than_steel.rs` | round5-quests-b |
 | Q10745_TheSecretIngredients | 194 | 17-25 | audited | `q10745_the_secret_ingredients.rs` | round6-quests-b*; also F87-F88 |
 | Q10746_SeeTheWorld | 168 | 19-25 | audited | `q10746_see_the_world.rs` | round5-quests-b |
-| Q10748_MysteriousSuggestion1 | 197 | 85+ | partial | `q10748_mysterious_suggestion_1.rs` | F237 blanket (step/pay buttons, party kill credit, unset steps; robot-finished) |
-| Q10749_MysteriousSuggestion2 | 198 | 85+ | partial | `q10749_mysterious_suggestion_2.rs` | F237 blanket (step/pay buttons, party kill credit, unset steps; robot-finished) |
+| Q10748_MysteriousSuggestion1 | 197 | 85+ | audited | `q10748_mysterious_suggestion_1.rs` | round22-quests-b11 |
+| Q10749_MysteriousSuggestion2 | 198 | 85+ | audited | `q10749_mysterious_suggestion_2.rs` | round22-quests-b11 |
 | Q10751_WindsOfFateEncounters | 582 | 38+ | audited | `q10751_winds_of_fate_encounters.rs` | parity-audit-2026-12-22 §D/§F + parity-checked; round6-quests-b* |
 | Q10752_WindsOfFateAPromise | 607 | 76+* | audited | `q10752_winds_of_fate_a_promise.rs` | parity-audit-2026-12-22 §D/§F + parity-checked |
 | Q10753_WindsOfFateChoices | 887 | 85+* | audited | `q10753_winds_of_fate_choices.rs` | parity-audit-2026-12-22 §D/§F + parity-checked; also F176 |
@@ -535,8 +535,8 @@ Helper classes (not counted above):
 | Q10762_MarionetteSpirit | 137 | 34+ | audited | `q10762_marionette_spirit.rs` | round5-quests-b |
 | Q10763_TerrifyingChertuba | 136 | 34+ | audited | `q10763_terrifying_chertuba.rs` | round5-quests-b |
 | Q10764_FreeSpirit | 171 | 38+ | audited | `q10764_free_spirit.rs` | round5-quests-b |
-| Q10766_ANewCraft | 239 | 85+ | partial | `q10766_a_new_craft.rs` | F237 blanket (step/pay buttons, party kill credit, unset steps; robot-finished) |
-| Q10767_AWholeNewLevelOfAlchemy | 164 | 97+ | partial | `q10767_a_whole_new_level_of_alchemy.rs` | F237 blanket (step/pay buttons, party kill credit, unset steps; robot-finished) |
+| Q10766_ANewCraft | 239 | 85+ | audited | `q10766_a_new_craft.rs` | round22-quests-b11 (Left: item-create fired by alchemy only) |
+| Q10767_AWholeNewLevelOfAlchemy | 164 | 97+ | audited | `q10767_a_whole_new_level_of_alchemy.rs` | round22-quests-b11 (Left: item-create fired by alchemy only) |
 | Q10769_LettersFromTheQueenCrumaTowerPart1 | 139 | 40+* | audited | `q10769_letters_from_the_queen_cruma_tower_part1.rs` | round5-quests-b |
 | Q10770_InSearchOfTheGrail | 173 | 40+ | audited | `q10770_in_search_of_the_grail.rs` | round5-quests-b |
 | Q10771_VolatilePower | 226 | 44+ | audited | `q10771_volatile_power.rs` | round 8 |

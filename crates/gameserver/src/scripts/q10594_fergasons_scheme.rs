@@ -1,7 +1,9 @@
 //! Fergason's Scheme (10594) — port of
 //! `dist/game/data/scripts/quests/Q10594_FergasonsScheme/`: Sizrak, Aku and
 //! 200 kills in the Seed of Hellfire. F176 on the start button. F225: the two
-//! Kundas who stand among the others did not count.
+//! Kundas who stand among the others did not count. Round 22: the kill count
+//! is sent at login (Java's `ON_PLAYER_LOGIN` listener), so the tracker shows
+//! it again after a relog.
 
 use crate::game_loop::quests::{QuestCtx, QuestScript};
 use crate::network::server_packets::quest_sounds;
@@ -58,6 +60,9 @@ impl QuestScript for Q10594FergasonsScheme {
     }
     fn kill_npcs(&self) -> &[i32] {
         &MONSTERS
+    }
+    fn handles_global_events(&self) -> bool {
+        true
     }
 
     fn start_condition_html(&self, ctx: &mut QuestCtx) -> Option<String> {
@@ -137,6 +142,10 @@ impl QuestScript for Q10594FergasonsScheme {
         if killed >= KILL_COUNT {
             ctx.set_cond(5, true);
         }
+    }
+
+    fn on_login(&self, ctx: &mut QuestCtx) {
+        ctx.send_npc_log_list();
     }
 
     fn npc_log_list(&self, ctx: &mut QuestCtx) -> Vec<(i32, bool, i32)> {

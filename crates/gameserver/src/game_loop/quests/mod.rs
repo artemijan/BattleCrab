@@ -343,6 +343,11 @@ pub trait QuestScript: Send + Sync {
     fn on_item_improved(&self, ctx: &mut QuestCtx, item_id: i32) {
         let _ = (ctx, item_id);
     }
+    /// `ON_ITEM_CREATE` on an item template: the player has made `item_id`
+    /// (fired by alchemy, the one way the scripts that listen make theirs).
+    fn on_item_create(&self, ctx: &mut QuestCtx, item_id: i32) {
+        let _ = (ctx, item_id);
+    }
     /// `ON_ATTACKABLE_KILL` on `GLOBAL_MONSTERS`: the player has killed a
     /// monster, whichever it is.
     fn on_monster_kill(&self, ctx: &mut QuestCtx) {
@@ -474,10 +479,11 @@ pub(crate) use dispatch::{
     handle_creature_see_sweep, handle_quest_timer, handle_request_quest_abort,
     handle_request_quest_list, handle_tutorial_bypass, notify_ability_points_changed,
     notify_agathion, notify_aggro_range_enter, notify_attack, notify_castle_siege_finish,
-    notify_first_talk, notify_fishing, notify_item_improved, notify_item_pickup, notify_kill,
-    notify_login, notify_monster_kill, notify_olympiad_match_result, notify_skill_see,
-    notify_social_action, notify_spawn, notify_spell_finished, notify_tutorial_mark,
-    notify_world_chat, process_script_event, quest_link, send_npc_log_list,
+    notify_first_talk, notify_fishing, notify_item_create, notify_item_improved,
+    notify_item_pickup, notify_kill, notify_login, notify_monster_kill,
+    notify_olympiad_match_result, notify_skill_see, notify_social_action, notify_spawn,
+    notify_spell_finished, notify_tutorial_mark, notify_world_chat, process_script_event,
+    quest_link, send_npc_log_list,
 };
 pub(crate) use registry::QuestRegistry;
 use render::{load_quest_html, no_quest_html, send_no_quest_html, show_result};

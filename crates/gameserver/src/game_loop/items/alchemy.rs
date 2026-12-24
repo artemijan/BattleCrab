@@ -151,6 +151,7 @@ fn convert(
         {
             let changes = added_changes(world, oid, &added);
             send_inventory_update(world, oid, changes);
+            crate::game_loop::quests::notify_item_create(world, client_id, oid, item);
         }
     }
     Ok((made as i32, spoiled as i32))
@@ -298,6 +299,7 @@ fn mix(
     if elcyum > 0 && world.roll(100) < 50 {
         flash(world, oid);
         inventory::give_item_with_earned_message(world, client_id, oid, TEMPEST_STONE, 1);
+        crate::game_loop::quests::notify_item_create(world, client_id, oid, TEMPEST_STONE);
         shares.push((CubeShare::Extra, TEMPEST_STONE, 1));
     }
     // One in a hundred for every thousand crystals.
@@ -306,6 +308,7 @@ fn mix(
         stones *= elcyum.min(2);
     }
     inventory::give_item_with_earned_message(world, client_id, oid, AIR_STONE, stones);
+    crate::game_loop::quests::notify_item_create(world, client_id, oid, AIR_STONE);
     let share = if bonus {
         CubeShare::Bonus
     } else {
