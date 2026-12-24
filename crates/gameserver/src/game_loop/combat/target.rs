@@ -1512,16 +1512,20 @@ pub(crate) fn interact_with_npc(
         );
         crate::game_loop::npc::ai::animate_on_talk(world, npc_object_id);
     }
-    // A player still moving inside the interaction distance goes ACTIVE, and
-    // talking to a moving NPC stops the player: either way the walk ends.
-    if world
-        .objects
-        .has_component::<components::space::Movement>(&object_id)
-        || world
-            .objects
-            .has_component::<components::space::Movement>(&npc_object_id)
-    {
+    // `isMoving()` on both sides, so a path search still out counts. A
+    // player still moving inside the interaction distance goes ACTIVE
+    // (`clientStopMoving(null)`).
+    if crate::game_loop::space::position::is_moving(world, object_id) {
         crate::game_loop::space::position::stop_movement(world, object_id);
+    }
+    // Talking to a moving NPC is `player.stopMove(null)`: unconditional, so a
+    // standing player's `StopMove` goes out too, and `_move = null` drops a
+    // search still out.
+    if crate::game_loop::space::position::is_moving(world, npc_object_id) {
+        world
+            .objects
+            .remove_component::<components::space::PathWait>(&object_id);
+        crate::game_loop::space::position::stop_move_at(world, object_id, None);
     }
     if world.quests.has_start_npc(npc_id) {
         world

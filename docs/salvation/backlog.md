@@ -22,10 +22,8 @@ need an audit first. V items come first in each group.
 
 ## NPC/AI
 
-- [ ] **M** `combat::target`'s talk-to-NPC stop checks only `Movement`, not a path search still out (`PathWait`) — round32-backlog-tail §Left
 ## Network/packets
 
-- [ ] **M** The offline-trader restore (`offline_trade`) never runs `restore_char_data`, so offline traders get no item, option or agathion skills (pre-existing) — round32-backlog-tail §Left
 - [ ] **M** `CharacterCreate` has no `FakePlayerData.getProperName` refusal (bites only with fake players loaded) — round24-backlog-net-a §Left
 - [ ] **M** Item row T1 of an unworn item is 0, not Item._locData (slot saved by RequestSaveInventoryOrder); check whether the client grid reads it — round11-inventory-packets §3.2, round23-backlog-net-a §32
 - [ ] **V** Client check: the summon-type byte now follows Java (servitor 1, pet 2); confirm the pet/servitor windows and party summon rows — round14-summons-pets §1.1, round23-backlog-net-b §17

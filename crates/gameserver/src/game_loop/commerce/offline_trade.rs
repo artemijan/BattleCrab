@@ -580,9 +580,10 @@ fn restore_one(
     bundle.spawn_into(world);
 
     // The same post-spawn wiring enter-world does, minus everything that talks
-    // to a client: the stat pumps must run or the shop stands with raw base
-    // stats, and `restoreEffects` is in Java's restore path too.
-    crate::game_loop::stats::passive_skills::refresh_conditioned_passives(world, object_id);
+    // to a client: `Player.load` runs the whole `Player.restore` (item,
+    // option, agathion, dye and dual-class skills, then the stat pumps, or
+    // the shop stands with raw base stats), and `restoreEffects` follows.
+    crate::game_loop::client::lobby::restore_char_data(world, object_id);
     crate::game_loop::skills::effects::restore_persisted_buffs(world, object_id, &pending_buffs);
     crate::game_loop::space::zones::revalidate_zone(world, object_id, true);
 

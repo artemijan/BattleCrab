@@ -1294,7 +1294,7 @@ pub(crate) fn handle_enter_world(world: &mut World, client_id: u32) {
 /// (`expertise::apply_at_load`, `weight::apply_at_load`); the refreshes
 /// here move them only when a grant above did (an Expertise rune's
 /// `CrystalGradeModify`, a weight-limit item).
-fn restore_char_data(world: &mut World, object_id: i32) {
+pub(crate) fn restore_char_data(world: &mut World, object_id: i32) {
     crate::game_loop::stats::options::apply_equipped_item_options(world, object_id);
     crate::game_loop::items::enchant_options::apply_equipped(world, object_id);
     crate::game_loop::items::ensoul::apply_equipped(world, object_id);

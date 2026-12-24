@@ -1177,14 +1177,7 @@ pub(crate) fn handle_cannot_move_anymore(world: &mut World, client_id: u32, body
         return;
     };
 
-    // `isMoving()` is `_move != null`; a path request still out stands for
-    // a move Java would already have started.
-    let moving = world
-        .objects
-        .has_component::<components::space::Movement>(&object_id)
-        || world
-            .objects
-            .has_component::<components::space::PathWait>(&object_id);
+    let moving = is_moving(world, object_id);
 
     // `if (getIntention() == MOVE_TO || getIntention() == CAST) setIntention(ACTIVE)`
     // — an attack or interact intention survives, and its own think re-issues
@@ -1395,18 +1388,26 @@ pub(crate) fn set_position_heading(
 /// opens with this.
 pub(crate) fn stop_movement(world: &mut World, object_id: i32) {
     take_pawn_offset(world, object_id);
-    let searching = world
+    let moving = is_moving(world, object_id);
+    world
         .objects
-        .remove_component::<components::space::PathWait>(&object_id)
-        .is_some();
-    if !searching
-        && !world
-            .objects
-            .has_component::<components::space::Movement>(&object_id)
-    {
+        .remove_component::<components::space::PathWait>(&object_id);
+    if !moving {
         return;
     }
     stop_move_at(world, object_id, None);
+}
+
+/// Java `Creature.isMoving()` (`_move != null`). A path search still out
+/// (`PathWait`) stands for a move Java would already have started, since its
+/// search runs synchronously inside `moveToLocation`.
+pub(crate) fn is_moving(world: &World, object_id: i32) -> bool {
+    world
+        .objects
+        .has_component::<components::space::Movement>(&object_id)
+        || world
+            .objects
+            .has_component::<components::space::PathWait>(&object_id)
 }
 
 /// Java `Creature.stopMove(loc)`: the walk ends, the keyboard flag with it,

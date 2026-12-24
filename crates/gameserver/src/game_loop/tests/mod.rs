@@ -408,6 +408,7 @@ mod round29_backlog_userinfo_tests;
 mod round30_backlog_tail_tests;
 mod round31_backlog_tail_tests;
 mod round32_backlog_tail_tests;
+mod round33_backlog_tail_tests;
 mod round7_area_scripts_tests;
 mod rune_tests;
 mod sailren_tests;

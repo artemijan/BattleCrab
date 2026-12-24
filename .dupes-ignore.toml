@@ -3441,3 +3441,7 @@ reason = "Different structs' empty() constructors; alike only because both defau
 [[ignore]]
 fingerprint = "3e60f62d5ca82d3a"
 reason = "different filters: offline-trader name lookup vs cursed-weapon stale skill check; pre-existing on main"
+
+[[ignore]]
+fingerprint = "0398c0e875ae4eec"
+reason = "structural match only: is_moving tests Movement/PathWait, in_observer_mode tests Observing/OlympiadObserver"
