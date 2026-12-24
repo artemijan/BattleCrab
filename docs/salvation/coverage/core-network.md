@@ -128,7 +128,7 @@ Grouped by package. A subpackage whose files all share one status and reference 
 | `clientpackets/RequestChangeNicknameColor` | 81 | ported, not audited | game_loop/character/nickname.rs |  |
 | `clientpackets/RequestChangePartyLeader` | 70 | audited | game_loop/party/membership.rs, game_loop/party/mod.rs (+1) | parity-audit-2026-12-22 §C Party; parity-checked Party, clan, town |
 | `clientpackets/RequestChangePetName` | 97 | audited | game_loop/servitor/pet_name.rs | parity-audit-2026-12-22-round2 pets §2–3 (F127, F131, F134) |
-| `clientpackets/RequestChangeToAwakenedClass` | 59 | ported, not audited | scripts/awakening_master.rs |  |
+| `clientpackets/RequestChangeToAwakenedClass` | 59 | audited | scripts/awakening_master.rs | parity-audit-2026-12-24-round16-skill-progression-windows §5 |
 | `clientpackets/RequestCharacterNameCreatable` | 77 | audited | game_loop/client/lobby.rs, network/client_packets/session.rs (+3) | parity-audit-2026-12-23-round9-session compared, matching (audited, round 9) |
 | `clientpackets/RequestClanAskJoinByName` | 76 | audited | game_loop/clans/membership.rs | parity-audit-2026-12-24-round14-clan-admin §6 |
 | `clientpackets/RequestConfirmCancelItem` | 84 | audited | game_loop/items/augment.rs | parity-audit-2026-12-22-round2 crafting §2 Augmentation ("all six variation server packets"; F133) |
@@ -140,7 +140,7 @@ Grouped by package. A subpackage whose files all share one status and reference 
 | `clientpackets/RequestCursedWeaponList` | 44 | audited | game_loop/items/cursed_weapon.rs | parity-audit-2026-12-24-round16-vehicle-minigame-packets §6.1. Left: list order (§6.2) |
 | `clientpackets/RequestCursedWeaponLocation` | 70 | audited | game_loop/items/cursed_weapon.rs | parity-audit-2026-12-24-round16-vehicle-minigame-packets §6.1. Left: list order (§6.2) |
 | `clientpackets/RequestDeleteBookMarkSlot` | 46 | audited | game_loop/character/bookmarks.rs | parity-audit-2026-12-23-round13-net-b5 §5; PLAN F44 (teleportBookmarkGo) only |
-| `clientpackets/RequestDeleteMacro` | 46 | ported, not audited | game_loop/client/shortcuts.rs, network/client_packets/shortcuts.rs |  |
+| `clientpackets/RequestDeleteMacro` | 46 | audited | game_loop/client/shortcuts.rs, network/client_packets/shortcuts.rs | parity-audit-2026-12-24-round16-skill-progression-windows §3 |
 | `clientpackets/RequestDeleteReceivedPost` | 93 | audited | network/client_packets/social.rs | parity-audit-2026-12-22 §B Mail; parity-checked "Mail send, read, cancel, lists" |
 | `clientpackets/RequestDeleteSentPost` | 93 | audited | network/client_packets/social.rs | parity-audit-2026-12-22 §B Mail; parity-checked "Mail send, read, cancel, lists" |
 | `clientpackets/RequestDestroyItem` | 244 | audited | game_loop/items/handlers.rs, network/client_packets/items.rs (+4) | parity-audit-2026-12-22-round2 crafting (augmented-item refusals) only; parity-audit-2026-12-23-round11-inventory-packets §1 (audited, round 11) |
@@ -219,9 +219,9 @@ Grouped by package. A subpackage whose files all share one status and reference 
 | `clientpackets/RequestJoinSiege` | 92 | audited | game_loop/siege/packets.rs, network/server_packets/system_message.rs | parity-audit-2026-12-23-round3 castle sieges §1–2; parity-checked Third audit |
 | `clientpackets/RequestLinkHtml` | 77 | audited | game_loop/client/bypass.rs | parity-audit-2026-12-24-round14-npc-dialogs-messages §3; Left: html action cache |
 | `clientpackets/RequestListPartyMatchingWaitingRoom` | 74 | audited | game_loop/party/rooms.rs, network/client_packets/party.rs | parity-audit-2026-12-24-round15-party-window-rooms §2 compared, matching (audited, round 15) |
-| `clientpackets/RequestMagicSkillList` | 55 | ported, not audited | game_loop/skills/mod.rs |  |
+| `clientpackets/RequestMagicSkillList` | 55 | audited | game_loop/skills/mod.rs | parity-audit-2026-12-24-round16-skill-progression-windows §1 |
 | `clientpackets/RequestMagicSkillUse` | 102 | audited | game_loop/combat/spawn_protection.rs, game_loop/skills/cast/mod.rs (+3) | parity-audit-2026-12-23-round10-combat-packets §4.1, §4.6 (audited, round 10) |
-| `clientpackets/RequestMakeMacro` | 119 | ported, not audited | game_loop/client/shortcuts.rs, network/client_packets/shortcuts.rs (+1) |  |
+| `clientpackets/RequestMakeMacro` | 119 | audited | game_loop/client/shortcuts.rs, network/client_packets/shortcuts.rs (+1) | parity-audit-2026-12-24-round16-skill-progression-windows §3; Left: SHORTCUT-command refusal (deliberate deviation) |
 | `clientpackets/RequestManorList` | 43 | audited | game_loop/client/dispatch.rs | parity-audit-2026-12-23-round4-manor §3 Client packets; parity-checked Fourth audit |
 | `clientpackets/RequestModifyBookMarkSlot` | 52 | audited | game_loop/character/bookmarks.rs | parity-audit-2026-12-23-round13-net-b5 §5; PLAN F44 (teleportBookmarkGo) only |
 | `clientpackets/RequestMoveToLocationInVehicle` | 125 | audited | game_loop/space/boats.rs | parity-audit-2026-12-24-round16-vehicle-minigame-packets §2.2, §2.5 (F), §2.6 (J). Left: NpcTalkBlockingTime (§2.8) |
@@ -319,8 +319,8 @@ Grouped by package. A subpackage whose files all share one status and reference 
 | `clientpackets/RequestSetCrop` | 112 | audited | game_loop/manor/mod.rs, game_loop/manor/packets.rs (+1) | parity-audit-2026-12-23-round4-manor §3 Client packets; parity-checked Fourth audit |
 | `clientpackets/RequestSetPledgeCrest` | 114 | audited | game_loop/clans/crests.rs | parity-audit-2026-12-24-round14-clan-admin §4 |
 | `clientpackets/RequestSetSeed` | 111 | audited | game_loop/manor/mod.rs, game_loop/manor/packets.rs (+1) | parity-audit-2026-12-23-round4-manor §3 Client packets; parity-checked Fourth audit |
-| `clientpackets/RequestShortcutDel` | 58 | ported, not audited | game_loop/client/dispatch.rs |  |
-| `clientpackets/RequestShortcutReg` | 74 | partial | game_loop/client/dispatch.rs | protocol.md §3 read changes; handler logic not audited |
+| `clientpackets/RequestShortcutDel` | 58 | audited | game_loop/client/dispatch.rs | parity-audit-2026-12-24-round16-skill-progression-windows §2 |
+| `clientpackets/RequestShortcutReg` | 74 | audited | game_loop/client/dispatch.rs | parity-audit-2026-12-24-round16-skill-progression-windows §2 |
 | `clientpackets/RequestShowBeautyList` | 46 | ported, not audited | game_loop/character/beauty_shop.rs |  |
 | `clientpackets/RequestShowBoard` | 46 | audited | game_loop/community_board/mod.rs, config/community_board.rs | parity-audit-2026-12-22 §C Community board; parity-checked Party, clan, town |
 | `clientpackets/RequestShowMiniMap` | 48 | ported, not audited | game_loop/client/dispatch.rs |  |
@@ -328,8 +328,8 @@ Grouped by package. A subpackage whose files all share one status and reference 
 | `clientpackets/RequestSiegeAttackerList` | 58 | audited | game_loop/siege/packets.rs | parity-audit-2026-12-23-round3 castle sieges §1–2; parity-checked Third audit |
 | `clientpackets/RequestSiegeDefenderList` | 58 | audited | game_loop/siege/packets.rs | parity-audit-2026-12-23-round3 castle sieges §1–2; parity-checked Third audit |
 | `clientpackets/RequestSiegeInfo` | 34 | ported, not audited | game_loop/client/dispatch.rs |  |
-| `clientpackets/RequestSkillCoolTime` | 44 | ported, not audited | network/server_packets/skill.rs |  |
-| `clientpackets/RequestSkillList` | 46 | ported, not audited | game_loop/client/dispatch.rs |  |
+| `clientpackets/RequestSkillCoolTime` | 44 | audited | network/server_packets/skill.rs | parity-audit-2026-12-24-round16-skill-progression-windows §1 |
+| `clientpackets/RequestSkillList` | 46 | audited | game_loop/client/dispatch.rs | parity-audit-2026-12-24-round16-skill-progression-windows §1 |
 | `clientpackets/RequestStartPledgeWar` | 181 | audited | game_loop/clans/wars.rs | parity-audit-2026-12-22 §C Clan; parity-checked Party, clan, town |
 | `clientpackets/RequestStopMove` | 44 | audited | game_loop/space/position.rs | parity-audit-2026-12-23-round10-combat-packets compared, matching (audited, round 10) |
 | `clientpackets/RequestStopPledgeWar` | 123 | audited | game_loop/clans/wars.rs | parity-audit-2026-12-22 §C Clan; parity-checked Party, clan, town |
@@ -368,7 +368,7 @@ Grouped by package. A subpackage whose files all share one status and reference 
 
 | Java path | Lines | Status | Port location | Audit ref / note |
 |---|---:|---|---|---|
-| `clientpackets/ability/` all 6: RequestAbilityList, RequestAbilityWndClose, RequestAbilityWndOpen, RequestAcquireAbilityList, RequestChangeAbilityPoint, RequestResetAbilityPoint | 589 | ported, not audited | game_loop/skills/ability.rs, scheduler.rs, game_loop/client/dispatch.rs |  |
+| `clientpackets/ability/` all 6: RequestAbilityList, RequestAbilityWndClose, RequestAbilityWndOpen, RequestAcquireAbilityList, RequestChangeAbilityPoint, RequestResetAbilityPoint | 589 | audited | game_loop/skills/ability.rs, scheduler.rs, game_loop/client/dispatch.rs | parity-audit-2026-12-24-round16-skill-progression-windows §6; Left: points-changed event once per learn |
 
 ### `clientpackets/adenadistribution/` (3 files, 310 lines)
 
@@ -404,7 +404,7 @@ Grouped by package. A subpackage whose files all share one status and reference 
 
 | Java path | Lines | Status | Port location | Audit ref / note |
 |---|---:|---|---|---|
-| `clientpackets/awakening/RequestCallToChangeClass` | 55 | ported, not audited | game_loop/quests/dispatch.rs |  |
+| `clientpackets/awakening/RequestCallToChangeClass` | 55 | audited | game_loop/quests/dispatch.rs | parity-audit-2026-12-24-round16-skill-progression-windows §5 |
 
 ### `clientpackets/ceremonyofchaos/` (4 files, 212 lines)
 
@@ -466,11 +466,11 @@ Grouped by package. A subpackage whose files all share one status and reference 
 
 | Java path | Lines | Status | Port location | Audit ref / note |
 |---|---:|---|---|---|
-| `clientpackets/mentoring/ConfirmMenteeAdd` | 172 | ported, not audited | game_loop/social/mentoring.rs, db/types/command.rs |  |
-| `clientpackets/mentoring/RequestMenteeAdd` | 60 | ported, not audited | game_loop/social/mentoring.rs |  |
-| `clientpackets/mentoring/RequestMenteeWaitingList` | 51 | ported, not audited | game_loop/social/mentoring.rs |  |
-| `clientpackets/mentoring/RequestMentorCancel` | 108 | partial | game_loop/social/mentoring.rs | PLAN F106 |
-| `clientpackets/mentoring/RequestMentorList` | 44 | ported, not audited | game_loop/social/mentoring.rs |  |
+| `clientpackets/mentoring/ConfirmMenteeAdd` | 172 | audited | game_loop/social/mentoring.rs, db/types/command.rs | parity-audit-2026-12-24-round16-skill-progression-windows §8 |
+| `clientpackets/mentoring/RequestMenteeAdd` | 60 | audited | game_loop/social/mentoring.rs | parity-audit-2026-12-24-round16-skill-progression-windows §8 |
+| `clientpackets/mentoring/RequestMenteeWaitingList` | 51 | audited | game_loop/social/mentoring.rs | parity-audit-2026-12-24-round16-skill-progression-windows §8 |
+| `clientpackets/mentoring/RequestMentorCancel` | 108 | audited | game_loop/social/mentoring.rs | parity-audit-2026-12-24-round16-skill-progression-windows §8 |
+| `clientpackets/mentoring/RequestMentorList` | 44 | audited | game_loop/social/mentoring.rs | parity-audit-2026-12-24-round16-skill-progression-windows §8 |
 
 ### `clientpackets/monsterbook/` (3 files, 141 lines)
 
@@ -514,13 +514,13 @@ Grouped by package. A subpackage whose files all share one status and reference 
 
 | Java path | Lines | Status | Port location | Audit ref / note |
 |---|---:|---|---|---|
-| `clientpackets/sayune/` all 2: RequestFlyMove, RequestFlyMoveStart | 144 | ported, not audited | game_loop/space/sayune.rs, network/server_packets/system_message.rs |  |
+| `clientpackets/sayune/` all 2: RequestFlyMove, RequestFlyMoveStart | 144 | audited | game_loop/space/sayune.rs, network/server_packets/system_message.rs | parity-audit-2026-12-24-round16-skill-progression-windows §7 |
 
 ### `clientpackets/settings/` (2 files, 117 lines)
 
 | Java path | Lines | Status | Port location | Audit ref / note |
 |---|---:|---|---|---|
-| `clientpackets/settings/` all 2: RequestKeyMapping, RequestSaveKeyMapping | 117 | ported, not audited | game_loop/client/settings.rs, config/character.rs |  |
+| `clientpackets/settings/` all 2: RequestKeyMapping, RequestSaveKeyMapping | 117 | audited | game_loop/client/settings.rs, config/character.rs | parity-audit-2026-12-24-round16-skill-progression-windows §9 |
 
 ### `clientpackets/shuttle/` (4 files, 262 lines)
 
@@ -532,7 +532,7 @@ Grouped by package. A subpackage whose files all share one status and reference 
 
 | Java path | Lines | Status | Port location | Audit ref / note |
 |---|---:|---|---|---|
-| `clientpackets/training/NotifyTrainingRoomEnd` | 63 | partial | game_loop/character/training_camp.rs | PLAN F121 |
+| `clientpackets/training/NotifyTrainingRoomEnd` | 63 | audited | game_loop/character/training_camp.rs | parity-audit-2026-12-24-round16-skill-progression-windows §9 |
 
 ### `enums/` (20 files, 1,068 lines)
 
@@ -604,7 +604,7 @@ Grouped by package. A subpackage whose files all share one status and reference 
 | `serverpackets/AbstractInventoryUpdate` | 136 | audited |  | protocol.md §2 wire layout (Interlude→Salvation diff applied in S4); handler logic not audited; NB: no port code found; parity-audit-2026-12-23-round11-inventory-packets §3.5 (audited, round 11; port is network/enter_world.rs item_changes_packet) |
 | `serverpackets/AbstractItemPacket` | 309 | partial | network/enter_world.rs, network/trade.rs | protocol.md §2 wire layout (Interlude→Salvation diff applied in S4); handler logic not audited; parity-audit-2026-12-23-round11-inventory-packets §3: not reached: T1 location (§3.2), the trade-row writeItem(ItemInfo, count) (partial, round 11); isAvailable written on ItemList/ExQuestItemList/InventoryUpdate (parity-audit-2026-12-23-round12-items-b §1; other ItemInfo(Item) rows still 1, §1.3) |
 | `serverpackets/AbstractMaskPacket` | 82 | audited, round 9 | network/enter_world.rs, network/masks.rs | parity-audit-2026-12-23-round9-info-packets.md (masks.rs matches) |
-| `serverpackets/AcquireSkillDone` | 37 | ported, not audited | network/server_packets/skill.rs |  |
+| `serverpackets/AcquireSkillDone` | 37 | audited | network/server_packets/skill.rs | parity-audit-2026-12-24-round16-skill-progression-windows §1 |
 | `serverpackets/AcquireSkillInfo` | 135 | audited | network/server_packets/skill.rs, network/enter_world.rs | parity-audit-2026-12-22-round2 §1 Skill learning (+F93); parity-checked Second audit |
 | `serverpackets/AcquireSkillList` | 107 | audited | network/enter_world.rs | parity-audit-2026-12-22-round2 §1 Skill learning (+F93); parity-checked Second audit |
 | `serverpackets/ActionFailed` | 76 | audited | network/mod.rs, network/server_packets/movement.rs (+1) | parity-audit-2026-12-23-round10-combat-packets §3.9 (audited, round 10) |
@@ -664,7 +664,7 @@ Grouped by package. A subpackage whose files all share one status and reference 
 | `serverpackets/ExAttributeEnchantResult` | 64 | audited | network/server_packets/attribute.rs | parity-audit-2026-12-22-round2 crafting §3 Attributes (F98, F99, F102) |
 | `serverpackets/ExAutoSoulShot` | 56 | audited | network/server_packets/manor.rs, network/enter_world.rs | parity-audit-2026-12-22 §A Shots; parity-checked Shots and enchanting |
 | `serverpackets/ExBaseAttributeCancelResult` | 45 | audited | network/server_packets/attribute.rs | parity-audit-2026-12-23-round13-net-b5 §6; parity-audit-2026-12-22-round2 §3 (removal flow); F97 |
-| `serverpackets/ExBasicActionList` | 52 | partial | network/enter_world.rs | parity-audit-2026-12-22-round2 §1 (giveSkill packet order) only; layout not compared |
+| `serverpackets/ExBasicActionList` | 52 | audited | network/enter_world.rs | parity-audit-2026-12-24-round16-skill-progression-windows §4; Left: id order |
 | `serverpackets/ExBeautyItemList` | 105 | ported, not audited | network/server_packets/beauty.rs |  |
 | `serverpackets/ExBirthdayPopup` | 39 | n/a |  | Java's only send (EnterWorld) is commented out ("Removed in H5?") |
 | `serverpackets/ExBrBroadcastEventState` | 79 | ported, not audited | network/server_packets/effect.rs |  |
@@ -676,7 +676,7 @@ Grouped by package. A subpackage whose files all share one status and reference 
 | `serverpackets/ExChangeClientEffectInfo` | 60 | ported, not audited | network/server_packets/effect.rs |  |
 | `serverpackets/ExChangeNpcState` | 44 | audited, round 9 | network/enter_world.rs | parity-audit-2026-12-23-round9-info-packets.md (matches) |
 | `serverpackets/ExChangePostState` | 61 | audited | network/server_packets/mail.rs | parity-audit-2026-12-22 §B Mail; parity-checked "Mail send, read, cancel, lists" |
-| `serverpackets/ExChangeToAwakenedClass` | 41 | ported, not audited | network/server_packets/quest.rs |  |
+| `serverpackets/ExChangeToAwakenedClass` | 41 | audited | network/server_packets/quest.rs | parity-audit-2026-12-24-round16-skill-progression-windows §5 |
 | `serverpackets/ExChooseInventoryAttributeItem` | 83 | audited | network/server_packets/attribute.rs | parity-audit-2026-12-23-round13-net-b5 §6 |
 | `serverpackets/ExCloseMPCC` | 40 | audited | network/server_packets/command_channel.rs | parity-audit-2026-12-24-round16-cc-duels-side-systems §1 |
 | `serverpackets/ExClosePartyRoom` | 39 | audited | network/server_packets/party_room.rs | parity-audit-2026-12-24-round15-party-window-rooms §2 compared, matching (audited, round 15) |
@@ -735,7 +735,7 @@ Grouped by package. A subpackage whose files all share one status and reference 
 | `serverpackets/ExNevitAdventEffect` | 41 | n/a |  | Java never sends it (no reference outside its own class) |
 | `serverpackets/ExNevitAdventPointInfoPacket` | 41 | n/a |  | Java never sends it (no reference outside its own class) |
 | `serverpackets/ExNevitAdventTimeChange` | 48 | n/a |  | Java never sends it (no reference outside its own class) |
-| `serverpackets/ExNewSkillToLearnByLevelUp` | 39 | ported, not audited | network/server_packets/char_info.rs |  |
+| `serverpackets/ExNewSkillToLearnByLevelUp` | 39 | audited | network/server_packets/char_info.rs | parity-audit-2026-12-24-round16-skill-progression-windows §1 |
 | `serverpackets/ExNoticePostArrived` | 49 | audited | network/server_packets/mail.rs | parity-audit-2026-12-22 §B Mail; parity-checked "Mail send, read, cancel, lists" |
 | `serverpackets/ExNoticePostSent` | 49 | audited | network/server_packets/mail.rs | parity-audit-2026-12-22 §B Mail; parity-checked "Mail send, read, cancel, lists" |
 | `serverpackets/ExNotifyPremiumItem` | 35 | audited | network/server_packets/npc.rs, game_loop/items/premium_items.rs | R7 port (EnterWorld, when premium items wait); game_loop/tests/misc_packets_tests.rs `entering_with_premium_items_sends_the_notice` |
@@ -835,7 +835,7 @@ Grouped by package. A subpackage whose files all share one status and reference 
 | `serverpackets/ExStopMoveAirShip` | 54 | audited | network/server_packets/vehicle.rs | parity-audit-2026-12-24-round16-vehicle-minigame-packets §1.1 |
 | `serverpackets/ExStopMoveInAirShip` | 55 | n/a |  | Java never sends it (no reference outside its own class) |
 | `serverpackets/ExStopScenePlayer` | 42 | audited | network/enter_world.rs | parity-audit-2026-12-24-round14-npc-dialogs-messages §7 |
-| `serverpackets/ExStorageMaxCount` | 87 | partial | network/enter_world.rs | parity-audit-2026-12-22-round2 §1 (giveSkill packet order) only; layout not compared |
+| `serverpackets/ExStorageMaxCount` | 87 | audited | network/enter_world.rs | parity-audit-2026-12-24-round16-skill-progression-windows §4; Left: subclass-lock gate, 300 ms debounce |
 | `serverpackets/ExSubPledgeSkillAdd` | 47 | n/a |  | only from Clan.addNewSkill with a squad sub-type; Salvation's datapack has no sub-pledge skill tree, so no squad skill is ever learned |
 | `serverpackets/ExSubjobInfo` | 113 | audited | network/enter_world.rs | parity-audit-2026-12-23-round13-net-b5 §6; parity-audit-2026-12-22 §D (class-change packets) only |
 | `serverpackets/ExTacticalSign` | 45 | ported, not audited | network/server_packets/party.rs |  |
@@ -857,7 +857,7 @@ Grouped by package. A subpackage whose files all share one status and reference 
 | `serverpackets/FakePlayerInfo` | 215 | partial | network/mod.rs, network/server_packets/char_info.rs | parity-audit-2026-12-23-round9-info-packets.md "Not reached": EnableFakePlayers=False and the templates are dropped at load, no writer |
 | `serverpackets/FlyToLocation` | 108 | audited | network/server_packets/movement.rs | parity-audit-2026-12-23-round10-combat-packets compared, matching (audited, round 10) |
 | `serverpackets/FriendAddRequest` | 46 | n/a | network/server_packets/friend.rs | duplicate of friend/FriendAddRequest; Java uses only the friend/ one |
-| `serverpackets/GMHennaInfo` | 87 | ported, not audited | network/server_packets/gm_view.rs, network/server_packets/henna.rs |  |
+| `serverpackets/GMHennaInfo` | 87 | audited | network/server_packets/gm_view.rs, network/server_packets/henna.rs | parity-audit-2026-12-24-round16-skill-progression-windows §4 |
 | `serverpackets/GMHide` | 44 | n/a |  | Java never sends it (no reference outside its own class) |
 | `serverpackets/GMViewCharacterInfo` | 178 | partial | network/server_packets/gm_view.rs, network/server_packets/mod.rs | protocol.md §2 wire layout (Interlude→Salvation diff applied in S4); handler logic not audited |
 | `serverpackets/GMViewItemList` | 86 | partial | network/enter_world.rs, network/server_packets/gm_view.rs | protocol.md §2 wire layout (Interlude→Salvation diff applied in S4); handler logic not audited |
@@ -959,7 +959,7 @@ Grouped by package. A subpackage whose files all share one status and reference 
 | `serverpackets/Revive` | 43 | audited | network/server_packets/combat.rs | parity-audit-2026-12-22 §A Resurrection and restart; parity-checked Kills, death, resurrection |
 | `serverpackets/Ride` | 58 | ported, not audited | network/server_packets/movement.rs |  |
 | `serverpackets/SellListProcure` | 72 | n/a |  | Java never sends it (R4 manor "Compared") |
-| `serverpackets/SendMacroList` | 73 | ported, not audited | network/server_packets/shortcut.rs |  |
+| `serverpackets/SendMacroList` | 73 | audited | network/server_packets/shortcut.rs | parity-audit-2026-12-24-round16-skill-progression-windows §3 |
 | `serverpackets/SendTradeRequest` | 42 | audited | network/server_packets/player_trade.rs | parity-audit-2026-12-22 §B Trade; parity-checked Economy |
 | `serverpackets/ServerClose` | 39 | audited | game_loop/client/lobby.rs, game_loop/commerce/offline_trade.rs | parity-audit-2026-12-23-round9-session §3.2 (audited, round 9) |
 | `serverpackets/ServerObjectInfo` | 76 | audited, round 9 | network/server_packets/npc.rs, game_loop/npc/object_info.rs, game_loop/space/visibility.rs | parity-audit-2026-12-23-round9-info-packets.md (re-checked, matches); earlier: R7 port: replaces NpcInfo for an NPC at run speed 0 (Npc.sendInfo, broadcast, visual-effect update); game_loop/tests/effect_icon_packets_tests.rs `server_object_info_replaces_npc_info_at_run_speed_zero`. Only reachable through an admin speed override, which the port cannot set on NPCs; the setRunning / broadcastModifiedStats / WaterZone sends are not wired (the port sends no NpcInfo there either) |
@@ -969,8 +969,8 @@ Grouped by package. A subpackage whose files all share one status and reference 
 | `serverpackets/ShopPreviewInfo` | 70 | audited | network/server_packets/npc.rs | parity-audit-2026-12-23-round11-inventory-packets §5 (audited, round 11) |
 | `serverpackets/ShopPreviewList` | 95 | audited | network/trade.rs, game_loop/commerce/shop.rs, game_loop/client/bypass.rs | R7 port (bypass Wear); game_loop/tests/misc_packets_tests.rs `the_wear_bypass_sends_the_try_on_list`; parity-audit-2026-12-23-round11-inventory-packets §5 (re-compared, round 11) |
 | `serverpackets/ShortBuffStatusUpdate` | 56 | audited, round 9 | network/server_packets/skill.rs, game_loop/skills/effects/icons.rs | parity-audit-2026-12-23-round9-info-packets.md (re-checked, matches); earlier: R7 port (HP_RECOVER buff icon and its reset); game_loop/tests/effect_icon_packets_tests.rs `short_buff_status_update_shows_and_clears_a_healing_potion` |
-| `serverpackets/ShortcutInit` | 112 | partial | network/server_packets/shortcut.rs | parity-audit-2026-12-22-round2 §1 (giveSkill packet order) only; layout not compared |
-| `serverpackets/ShortcutRegister` | 113 | ported, not audited | network/server_packets/shortcut.rs |  |
+| `serverpackets/ShortcutInit` | 112 | audited | network/server_packets/shortcut.rs | parity-audit-2026-12-24-round16-skill-progression-windows §2 |
+| `serverpackets/ShortcutRegister` | 113 | audited | network/server_packets/shortcut.rs | parity-audit-2026-12-24-round16-skill-progression-windows §2 |
 | `serverpackets/ShowBoard` | 74 | audited | network/server_packets/community_board.rs | parity-audit-2026-12-22 §C Community board; parity-checked Party, clan, town |
 | `serverpackets/ShowCalculator` | 42 | ported, not audited | network/server_packets/manor.rs |  |
 | `serverpackets/ShowMiniMap` | 43 | ported, not audited | network/server_packets/manor.rs |  |
@@ -980,8 +980,8 @@ Grouped by package. A subpackage whose files all share one status and reference 
 | `serverpackets/SiegeAttackerList` | 106 | audited | network/server_packets/siege.rs | parity-audit-2026-12-23-round3 castle sieges §1–2; parity-checked Third audit |
 | `serverpackets/SiegeDefenderList` | 145 | audited | network/server_packets/siege.rs | parity-audit-2026-12-23-round3 castle sieges §1–2; parity-checked Third audit |
 | `serverpackets/SiegeInfo` | 113 | audited | network/server_packets/siege.rs | parity-audit-2026-12-23-round3 castle sieges §1–2; parity-checked Third audit |
-| `serverpackets/SkillCoolTime` | 68 | partial | network/server_packets/skill.rs | protocol.md §2 value change + parity-audit-2026-12-22 §F / parity-audit-2026-12-23-round3 call sites |
-| `serverpackets/SkillList` | 95 | partial | network/enter_world.rs | parity-audit-2026-12-22-round2 §1.3 (lastLearnedSkillId) + protocol.md §2 wire; full layout not compared |
+| `serverpackets/SkillCoolTime` | 68 | audited | network/server_packets/skill.rs | parity-audit-2026-12-24-round16-skill-progression-windows §1 |
+| `serverpackets/SkillList` | 95 | audited | network/enter_world.rs | parity-audit-2026-12-24-round16-skill-progression-windows §1; Left: display id, 300 ms debounce |
 | `serverpackets/Snoop` | 56 | ported, not audited | network/server_packets/chat.rs |  |
 | `serverpackets/SocialAction` | 55 | audited | network/mod.rs, network/server_packets/combat.rs (+1) | parity-audit-2026-12-23-round10-combat-packets compared, matching (audited, round 10) |
 | `serverpackets/SpawnItem` | 58 | audited | network/server_packets/ground_item.rs | protocol.md §2 wire layout (Interlude→Salvation diff applied in S4); handler logic not audited; parity-audit-2026-12-23-round11-inventory-packets §2.1 (audited, round 11) |
@@ -1026,7 +1026,7 @@ Grouped by package. A subpackage whose files all share one status and reference 
 
 | Java path | Lines | Status | Port location | Audit ref / note |
 |---|---:|---|---|---|
-| `serverpackets/ability/` all 3: ExAcquireAPSkillList, ExCloseAPListWnd, ExShowAPListWnd | 161 | ported, not audited | network/server_packets/skill.rs |  |
+| `serverpackets/ability/` all 3: ExAcquireAPSkillList, ExCloseAPListWnd, ExShowAPListWnd | 161 | audited | network/server_packets/skill.rs | parity-audit-2026-12-24-round16-skill-progression-windows §6 |
 
 ### `serverpackets/adenadistribution/` (3 files, 138 lines)
 
@@ -1065,7 +1065,7 @@ Grouped by package. A subpackage whose files all share one status and reference 
 
 | Java path | Lines | Status | Port location | Audit ref / note |
 |---|---:|---|---|---|
-| `serverpackets/awakening/ExCallToChangeClass` | 46 | ported, not audited | network/server_packets/quest.rs |  |
+| `serverpackets/awakening/ExCallToChangeClass` | 46 | audited | network/server_packets/quest.rs | parity-audit-2026-12-24-round16-skill-progression-windows §5 |
 
 ### `serverpackets/ceremonyofchaos/` (7 files, 338 lines)
 
@@ -1144,9 +1144,9 @@ Grouped by package. A subpackage whose files all share one status and reference 
 
 | Java path | Lines | Status | Port location | Audit ref / note |
 |---|---:|---|---|---|
-| `serverpackets/mentoring/ExMentorAdd` | 45 | ported, not audited | network/server_packets/mentoring.rs |  |
-| `serverpackets/mentoring/ExMentorList` | 80 | ported, not audited | network/server_packets/mentoring.rs |  |
-| `serverpackets/mentoring/ListMenteeWaiting` | 76 | partial | network/server_packets/mentoring.rs | PLAN F107 |
+| `serverpackets/mentoring/ExMentorAdd` | 45 | audited | network/server_packets/mentoring.rs | parity-audit-2026-12-24-round16-skill-progression-windows §8 |
+| `serverpackets/mentoring/ExMentorList` | 80 | audited | network/server_packets/mentoring.rs | parity-audit-2026-12-24-round16-skill-progression-windows §8 |
+| `serverpackets/mentoring/ListMenteeWaiting` | 76 | audited | network/server_packets/mentoring.rs | parity-audit-2026-12-24-round16-skill-progression-windows §8 |
 
 ### `serverpackets/monsterbook/` (5 files, 226 lines)
 
@@ -1191,13 +1191,13 @@ Grouped by package. A subpackage whose files all share one status and reference 
 
 | Java path | Lines | Status | Port location | Audit ref / note |
 |---|---:|---|---|---|
-| `serverpackets/sayune/` all 3: ExFlyMove, ExFlyMoveBroadcast, ExNotifyFlyMoveStart | 167 | ported, not audited | network/server_packets/movement.rs |  |
+| `serverpackets/sayune/` all 3: ExFlyMove, ExFlyMoveBroadcast, ExNotifyFlyMoveStart | 167 | audited | network/server_packets/movement.rs | parity-audit-2026-12-24-round16-skill-progression-windows §7 |
 
 ### `serverpackets/settings/` (1 files, 65 lines)
 
 | Java path | Lines | Status | Port location | Audit ref / note |
 |---|---:|---|---|---|
-| `serverpackets/settings/ExUISetting` | 65 | ported, not audited | network/server_packets/manor.rs |  |
+| `serverpackets/settings/ExUISetting` | 65 | audited | network/server_packets/manor.rs | parity-audit-2026-12-24-round16-skill-progression-windows §9 |
 
 ### `serverpackets/shuttle/` (7 files, 405 lines)
 
@@ -1215,7 +1215,7 @@ Grouped by package. A subpackage whose files all share one status and reference 
 
 | Java path | Lines | Status | Port location | Audit ref / note |
 |---|---:|---|---|---|
-| `serverpackets/training/` all 2: ExTrainingZone_Admission, ExTrainingZone_Leaving | 89 | ported, not audited | network/server_packets/training.rs |  |
+| `serverpackets/training/` all 2: ExTrainingZone_Admission, ExTrainingZone_Leaving | 89 | audited | network/server_packets/training.rs | parity-audit-2026-12-24-round16-skill-progression-windows §9 |
 
 ## Suggested next audits
 

@@ -455,12 +455,10 @@ fn enlarge_slot_expand_inventory_raises_reported_cap() {
     );
 }
 
-/// `ExStorageMaxCount`'s field order. The protocol-110 client reads the
-/// quest-tab capacity from the **9th** int and the belt/`EnlargeSlot` bonus
-/// from the 10th; stock L2J Mobius writes those two the other way round, so
-/// the client picked up the always-zero belt field and the inventory's Quest
-/// Items tab reported "N/0" while the real limit landed in a field it ignores.
-/// The Java reference tree carries the same swap.
+/// `ExStorageMaxCount`'s field order: Salvation's Java writes the
+/// belt/`EnlargeSlot` bonus as the 9th int and the quest-tab capacity as the
+/// 10th. (The protocol-110 client of an earlier chronicle read them the other
+/// way round; the swap kept for it is gone.)
 ///
 /// Also pins the three capacity numbers that `Player.ini` owns —
 /// `MaximumSlotsForNoDwarf`, `MaximumSlotsForGMPlayer`, and
@@ -500,12 +498,13 @@ fn ex_storage_max_count_reports_the_configured_capacities() {
     ));
     assert_eq!(f.len(), 12, "12 ints, as Java writes");
     assert_eq!(f[0], cfg.inventory_limit(0), "inventory slots");
+    // Salvation's order (round 16): `_inventoryExtraSlots`, then
+    // `_inventoryQuestItems`.
+    assert_eq!(f[8], 0, "no belt, no Expand Inventory: no extra slots");
     assert_eq!(
-        f[8], cfg.inventory_max_quest_items,
-        "quest-items capacity is the 9th int, not the 10th — a 0 here is the \
-         Quest Items tab showing N/0"
+        f[9], cfg.inventory_max_quest_items,
+        "quest-items capacity is the 10th int"
     );
-    assert_eq!(f[9], 0, "no belt, no Expand Inventory: no extra slots");
 
     // A GM gets `MaximumSlotsForGMPlayer` instead of the race base, exactly as
     // `Player.getInventoryLimit()` orders its branches.
@@ -535,9 +534,9 @@ fn ex_storage_max_count_reports_the_configured_capacities() {
         cfg.inventory_limit(0) + 18,
         "total includes the bonus"
     );
-    assert_eq!(e[9], 18, "and the bonus is reported separately");
+    assert_eq!(e[8], 18, "and the bonus is reported separately");
     assert_eq!(
-        e[8], cfg.inventory_max_quest_items,
+        e[9], cfg.inventory_max_quest_items,
         "quest tab is untouched"
     );
 }

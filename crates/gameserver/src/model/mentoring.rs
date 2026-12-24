@@ -16,7 +16,9 @@ pub struct MemberInfo {
 /// A mentor has up to three mentees, a mentee one mentor.
 #[derive(Debug, Default)]
 pub struct Mentoring {
-    /// Mentor → mentees, in the order the bonds were made.
+    /// Mentor → mentees, by object id: Java keeps them in a map keyed by the
+    /// mentee's id, so `ExMentorList` lists them in that order, not in the
+    /// order the bonds were made.
     mentees: HashMap<i32, Vec<i32>>,
     /// Both sides' details.
     info: HashMap<i32, MemberInfo>,
@@ -29,8 +31,8 @@ impl Mentoring {
     /// `MentorManager.addMentor`.
     pub fn add(&mut self, mentor: i32, mentee: i32) {
         let list = self.mentees.entry(mentor).or_default();
-        if !list.contains(&mentee) {
-            list.push(mentee);
+        if let Err(at) = list.binary_search(&mentee) {
+            list.insert(at, mentee);
         }
     }
 

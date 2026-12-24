@@ -954,7 +954,11 @@ pub(crate) fn handle_enter_world(world: &mut World, client_id: u32) {
             },
         ));
     }
-    session.send(server_packets::skill_cool_time(&bundle.reuses, world.tick));
+    session.send(server_packets::skill_cool_time(
+        &bundle.reuses,
+        world.tick,
+        &world.data.skill_data,
+    ));
     // `EnterWorld`: the recommendation panel state.
     session.send(server_packets::ex_vote_system_info(
         player.rec_left,

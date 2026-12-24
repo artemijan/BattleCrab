@@ -17,6 +17,8 @@ pub(crate) fn store_and_remove_player(world: &mut World, player_object_id: i32) 
     // at its oust point.
     crate::game_loop::space::airships::on_logout(world, player_object_id);
     crate::game_loop::space::shuttles::on_logout(world, player_object_id);
+    // `SayuneRequest.onLogout`: a jumper mid-flight is set down on the path.
+    crate::game_loop::space::sayune::on_logout(world, player_object_id);
     // `OlympiadManager.removeDisconnectedCompetitor` and the end of observer
     // mode, also before the position is saved.
     crate::game_loop::olympiad::matches::on_leave_world(world, player_object_id);

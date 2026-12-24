@@ -86,10 +86,12 @@ pub(crate) fn handle_request_short_cut_del(world: &mut World, client_id: u32, bo
     delete_shortcut(world, client_id, object_id, pkt.slot, pkt.page);
 }
 
-/// Port of `ShortCuts.deleteShortCut`: remove + persist, then re-send the
+/// Port of `Shortcuts.deleteShortcut`: remove + persist, then re-send the
 /// whole panel (the client needs no per-slot confirmation — Java sends a
-/// fresh `ShortCutInit`; there's no delete packet). The auto-soulshot
-/// deactivation branch is skipped — no auto-soulshot system.
+/// fresh `ShortcutInit`; there's no delete packet). An ITEM slot holding a
+/// shot item disarms that shot's auto-use first (`ExAutoSoulShot(id, false,
+/// 0)`), and after the panel every shot still armed is lit again
+/// (`ExAutoSoulShot(id, true, 0)`), as Java does.
 pub(in crate::game_loop) fn delete_shortcut(
     world: &mut World,
     client_id: u32,
@@ -101,8 +103,28 @@ pub(in crate::game_loop) fn delete_shortcut(
         .objects
         .get_component_mut::<Shortcuts>(&object_id)
         .and_then(|shortcuts| shortcuts.remove(slot, page));
-    if removed.is_none() {
+    let Some(old) = removed else {
         return;
+    };
+    if old.kind == ShortcutType::Item {
+        let shot = world
+            .objects
+            .get_component::<crate::model::inventory::Inventory>(&object_id)
+            .and_then(|inv| inv.by_object_id(old.id).map(|i| i.item_id))
+            .filter(|&item_id| {
+                world.data.item_data.get(item_id).is_some_and(|t| {
+                    t.etc_item_type == crate::data::item_data::kinds::EtcItemType::Soulshot
+                })
+            });
+        if let Some(item_id) = shot
+            && crate::game_loop::items::remove_auto_shot(world, object_id, item_id)
+        {
+            send(
+                world,
+                client_id,
+                server_packets::ex_auto_soul_shot(item_id, false, 0),
+            );
+        }
     }
     if let Some(shortcuts) = world.objects.get_component::<Shortcuts>(&object_id) {
         send(
@@ -114,11 +136,49 @@ pub(in crate::game_loop) fn delete_shortcut(
             ),
         );
     }
+    for shot_id in crate::game_loop::items::auto_shots(world, object_id) {
+        send(
+            world,
+            client_id,
+            server_packets::ex_auto_soul_shot(shot_id, true, 0),
+        );
+    }
+}
+
+/// Java `PlayerInventory.removeItem` → `Player.removeItemFromShortcut`: an
+/// item leaving the bag takes the first ITEM slot holding it off the panel.
+/// Run from the removal funnel (`item_lock::drop_requests_of_removed`), by
+/// which time the item is gone, so the shot-disarm branch of
+/// [`delete_shortcut`] finds no item here; running out of a shot disarms it
+/// on its own path.
+pub(crate) fn remove_item_from_shortcut(world: &mut World, object_id: i32, item_object_id: i32) {
+    let Some((slot, page)) = world
+        .objects
+        .get_component::<Shortcuts>(&object_id)
+        .and_then(|s| {
+            s.0.values()
+                .find(|sc| sc.kind == ShortcutType::Item && sc.id == item_object_id)
+                .map(|sc| (sc.slot, sc.page))
+        })
+    else {
+        return;
+    };
+    let Some(client_id) = crate::game_loop::helpers::client_for_player(world, object_id) else {
+        // No session: just drop the slot (the save reconciles the rows).
+        if let Some(s) = world.objects.get_component_mut::<Shortcuts>(&object_id) {
+            s.remove(slot, page);
+        }
+        return;
+    };
+    delete_shortcut(world, client_id, object_id, slot, page);
 }
 
 /// Port of `clientpackets/RequestMakeMacro.runImpl` +
-/// `MacroList.registerMacro`, with one deliberate deviation: macros carrying
-/// a `SHORTCUT`-type command are rejected (SM 810 "Invalid macro"). That
+/// `MacroList.registerMacro`: Java's checks in Java's order, each answering
+/// with its message, then the store and the ADD/MODIFY echo.
+///
+/// One deliberate deviation, after Java's checks: macros carrying a
+/// `SHORTCUT`-type command are rejected (SM 810 "Invalid macro"). That
 /// command type ("press panel slot X") is what enables the classic
 /// recurring/looping AFK macro — a macro whose last command presses a slot
 /// holding a macro, possibly its own — and since execution is client-side,
@@ -133,23 +193,30 @@ pub(crate) fn handle_request_make_macro(world: &mut World, client_id: u32, body:
 
     let reject =
         |world: &World, sm_id: i16| send(world, client_id, system_message_with(sm_id, &[]));
+    if pkt.macro_.name.is_empty() {
+        return reject(world, sm_ids::ENTER_THE_NAME_OF_THE_MACRO);
+    }
     if pkt.commands_length > 255 {
         return reject(
             world,
             sm_ids::INVALID_MACRO_REFER_TO_THE_HELP_FILE_FOR_INSTRUCTIONS,
         );
     }
-    let macro_count = world
-        .objects
-        .get_component::<Macros>(&object_id)
-        .map_or(0, |m| m.entries.len());
-    if macro_count > 48 {
+    let macros = world.objects.get_component::<Macros>(&object_id);
+    if macros.map_or(0, |m| m.entries.len()) > 48 {
         return reject(world, sm_ids::YOU_MAY_CREATE_UP_TO_48_MACROS);
     }
-    if pkt.macro_.name.is_empty() {
+    // "That name is already assigned to another macro": Java answers with the
+    // enter-the-name message (`equalsIgnoreCase`, another id).
+    let name_taken = macros.is_some_and(|m| {
+        m.entries.iter().any(|other| {
+            other.id != pkt.macro_.id && other.name.to_lowercase() == pkt.macro_.name.to_lowercase()
+        })
+    });
+    if name_taken {
         return reject(world, sm_ids::ENTER_THE_NAME_OF_THE_MACRO);
     }
-    if pkt.macro_.descr.chars().count() > 32 {
+    if pkt.macro_.descr.encode_utf16().count() > 32 {
         return reject(
             world,
             sm_ids::MACRO_DESCRIPTIONS_MAY_CONTAIN_UP_TO_32_CHARACTERS,

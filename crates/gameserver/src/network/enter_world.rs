@@ -353,8 +353,8 @@ fn item_changes_packet(
 
 /// `SkillList` (0x5F), one entry per known skill (Java `Player.sendSkillList`
 /// via `SkillList.addSkill`): passive flag, level, sub-level, id, reuse-delay
-/// group (`Skill.reuseDelayGroup`, -1 when ungrouped), disabled (clan
-/// reputation gate — always false, no clans yet), enchanted (always false).
+/// group (`Skill.reuseDelayGroup`, -1 when ungrouped), disabled (a clan
+/// skill while the clan's reputation is negative), enchantable; toggles last.
 pub fn skill_list(
     skills: &crate::model::components::skills::SkillBook,
     enchants: &crate::model::components::skills::SkillEnchants,
@@ -384,10 +384,21 @@ pub fn skill_list(
                 .get(id, lvl)
                 .is_none_or(|s| !s.block_action_use_skill && s.display_in_list)
     });
+    // `_skills.sort(comparing(isToggle))`: toggles go last. Java's sort is
+    // stable over `getAllSkills()`'s hash order; the id breaks ties here so the
+    // list does not change order from one send to the next.
+    let mut entries: Vec<(i32, i32)> = merged.into_iter().collect();
+    entries.sort_by_key(|&(id, lvl)| {
+        let toggle = data
+            .skill_data
+            .get(id, lvl)
+            .is_some_and(|s| s.operate_type == crate::model::skill::target::OperateType::Toggle);
+        (toggle, id)
+    });
     let mut w = PacketWriter::new();
     w.write_u8(0x5F);
-    w.write_i32(merged.len() as i32);
-    for (&skill_id, &level) in &merged {
+    w.write_i32(entries.len() as i32);
+    for &(skill_id, level) in &entries {
         // The enchant sub-level (1001–3020) — how the client shows the +N —
         // or, for an item grant the book does not hold, the item line's
         // `subLevel` (a talisman's variant).
@@ -413,7 +424,9 @@ pub fn skill_list(
         // `CanEnchant`: `skill.isEnchantable()`, the skill has a route.
         w.write_u8(!data.skill_data.enchant_routes(skill_id, level).is_empty() as u8);
     }
-    w.write_i32(-1); // last learned skill id (none new this burst)
+    // `_lastLearnedSkillId`: 0 unless `sendSkillList(id)` set it (the learn
+    // path patches this int).
+    w.write_i32(0);
     w.into_bytes()
 }
 
@@ -977,24 +990,17 @@ pub fn ex_user_info_inven_weight(
 
 /// `ExStorageMaxCount` (0x2F) — the capacity figures the client's inventory
 /// window reports as "X out of Y available"; without this packet the client
-/// never learns a max and shows 0. `_inventory`/`_inventoryQuestItems` are
-/// the two limits this port actually enforces (`Inventory::non_quest_size`/
-/// `quest_size`). The inventory/warehouse/trade/recipe fields fold in the
-/// real `EnlargeSlot` passive bonuses (Expand Inventory/Warehouse/Trade/
-/// Common/Dwarven Craft) via `mods`; freight/clan-warehouse slots come from
-/// systems not implemented yet, so those two fields still carry Java's
-/// static config defaults. The numbers reported here are enforced at their
-/// use sites: the warehouse deposit's over-limit reject
-/// (`warehouse::handle_deposit`) and both private-store slot caps
-/// (`private_store::handle_set_list`/`handle_set_list_buy`).
+/// never learns a max and shows 0. Every limit is Java's getter: the config
+/// base plus the stat bonus alone (`getValue(stat, 0)`), so the `EnlargeSlot`
+/// passives (Expand Inventory/Warehouse/Trade/Common/Dwarven Craft) show.
+/// The numbers reported here are enforced at their use sites: the warehouse
+/// deposit's over-limit reject (`warehouse::handle_deposit`) and both
+/// private-store slot caps (`private_store::handle_set_list`/
+/// `handle_set_list_buy`).
 ///
-/// **Field order deviates from stock L2J Mobius**: upstream writes
-/// `_inventoryExtraSlots` *before* `_inventoryQuestItems`, which puts the belt
-/// bonus (0 for every character in this chronicle — no belt items exist) where
-/// the protocol-110 client reads the quest-tab capacity, so the Quest Items tab
-/// reported "N/0" and the real quest limit landed in the ignored belt field.
-/// The two are swapped here and in the Java reference tree
-/// (`ExStorageMaxCount.java`), which is the ground truth this port follows.
+/// The field order is Salvation's: `_inventoryExtraSlots` before
+/// `_inventoryQuestItems`. An earlier chronicle's client read them the other
+/// way round, and this writer had kept that swap.
 pub fn ex_storage_max_count(
     race: i32,
     is_gm: bool,
@@ -1003,17 +1009,21 @@ pub fn ex_storage_max_count(
 ) -> Vec<u8> {
     use crate::model::stats::Stat;
     let is_dwarf = race == crate::enums::Race::Dwarf as i32;
-    let f = |stat: Stat, base: i32| {
-        crate::model::stat_finalize::finalize(mods, stat, base as f64) as i32
-    };
+    // `(int) getStat().getValue(stat, 0)`: the bonus alone, which every Java
+    // limit getter adds to its config base.
+    let bonus = |stat: Stat| crate::model::stat_finalize::finalize(mods, stat, 0.0) as i32;
     let mut w = ex(0x2F);
-    w.write_i32(f(
-        Stat::InventoryNormal,
-        cfg.inventory_limit_for(race, is_gm),
-    ));
-    w.write_i32(f(Stat::StoragePrivate, if is_dwarf { 120 } else { 100 })); // warehouse (Java defaults)
-    w.write_i32(200); // freight (unimplemented; Java default)
-    w.write_i32(150); // clan warehouse (unimplemented; Java default)
+    // `getInventoryLimit()`.
+    w.write_i32(cfg.inventory_limit_for(race, is_gm) + bonus(Stat::InventoryNormal));
+    // `getWareHouseLimit()`.
+    let warehouse = if is_dwarf {
+        cfg.warehouse_slots_dwarf
+    } else {
+        cfg.warehouse_slots_no_dwarf
+    };
+    w.write_i32(warehouse + bonus(Stat::StoragePrivate));
+    w.write_i32(cfg.freight_slots); // `ALT_FREIGHT_SLOTS`
+    w.write_i32(cfg.warehouse_slots_clan); // `WAREHOUSE_SLOTS_CLAN`
     // `getPrivateSellStoreLimit()` / `getPrivateBuyStoreLimit()`: the config
     // slots plus the stat's own value.
     let (sell, buy) = if is_dwarf {
@@ -1027,16 +1037,15 @@ pub fn ex_storage_max_count(
             cfg.max_pvtstore_buy_slots_other,
         )
     };
-    w.write_i32(sell + f(Stat::TradeSell, 0));
-    w.write_i32(buy + f(Stat::TradeBuy, 0));
-    w.write_i32(f(Stat::RecipeDwarven, cfg.dwarf_recipe_limit)); // dwarf recipe book
-    w.write_i32(f(Stat::RecipeCommon, cfg.common_recipe_limit)); // common recipe book
+    w.write_i32(sell + bonus(Stat::TradeSell));
+    w.write_i32(buy + bonus(Stat::TradeBuy));
+    w.write_i32(cfg.dwarf_recipe_limit + bonus(Stat::RecipeDwarven)); // dwarf recipe book
+    w.write_i32(cfg.common_recipe_limit + bonus(Stat::RecipeCommon)); // common recipe book
+    // `_inventoryExtraSlots` then `_inventoryQuestItems`, in that order (they
+    // were swapped here, so the client read the quest tab's capacity as the
+    // extra-slot count and the other way round).
+    w.write_i32(bonus(Stat::InventoryNormal));
     w.write_i32(cfg.inventory_max_quest_items); // quest-items tab capacity
-    // Java `getStat().getValue(Stat.INVENTORY_NORMAL, 0)` — the *bonus alone*
-    // (the field above already includes it in the total). Belts don't exist in
-    // this chronicle, so the only contributor is the `EnlargeSlot` passive
-    // Expand Inventory (1372); it stays 0 until that skill is learned.
-    w.write_i32(f(Stat::InventoryNormal, 0));
     w.write_i32(40);
     w.write_i32(40);
     w.into_bytes()

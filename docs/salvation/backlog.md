@@ -316,7 +316,6 @@ need an audit first. V items come first in each group.
 - [ ] **M** EnchantSkillHolder required-item order: Java HashSet order; the port keeps file order — round13-skill-trees-item-data §2.2
 - [ ] **M** Recipes.xml: item 5008 taught by recipes 138 and 436 (138 asks for the scroll itself); Java's findAny meets 138, the port keeps 436 — round13-skill-trees-item-data §5.5
 - [ ] **M** ClanHallData keeps a `<door>` id DoorData does not know (Java drops it) — round14-pets-clans-daily §8.2
-- [ ] **M** MentorManager lists mentees in bond order; Java in id order — round14-pets-clans-daily §9.1
 
 ## Other
 
@@ -351,7 +350,6 @@ need an audit first. V items come first in each group.
 - [ ] **M** Not compared line by line: Formulas.calcLethal — round8-stats-formulas §Not reached
 - [ ] **M** SellBuffsManager community-board menus: row html/layout not compared — round9-town-npcs §Not reached
 - [ ] **M** Not reached: UserInfo.isSubclassLocked and the MULTILANG_ENABLE localisation pass — round9-info-packets §Not reached
-- [ ] **M** Not audited: Player shortcut and macro wrappers — round10-player-a §Not reached
 - [ ] **M** Not audited: getRace's PLAYER_RACE variable (Balthus Knight creation race) and getBaseTemplate's original class — round10-player-a §Not reached
 - [ ] **M** Not audited: PlayerStat.onRecalculateStats' 50 ms debounce — round10-player-a §Not reached
 - [ ] **M** Not audited: Player fields block (lines 1-860) beyond the fields the audited methods read — round10-player-a §Not reached
@@ -361,7 +359,7 @@ need an audit first. V items come first in each group.
 - [ ] **M** Observer mode does not set setBlockActions(true) (the observer gates on Action/useMagic cover it) — round11-player-c §4.1
 - [ ] **M** Not audited: isBlocking/isBlocked and the refusal toggles, setTeam's summon status broadcast, startWarnUserTakeBreak — round11-player-c §Not reached
 - [ ] **M** Not audited: mount feeding (startFeed, setCurrentFeed, isHungry, storePetFood), the mount branch of getCollisionRadius/Height, enteredNoLanding/exitedNoLanding — round11-player-d §Not reached
-- [ ] **M** Not audited: stopAllTasks one by one, ability and prime points, getPlayerSide — round11-player-d §Not reached
+- [ ] **M** Not audited: stopAllTasks one by one, prime points, getPlayerSide — round11-player-d §Not reached
 - [ ] **M** Dismount user command: the rented-pet arm (`Player.isRentedPet`) has no counterpart; the port has no wyvern/strider rental — round12-bypass-board-commands §Left
 - [ ] **M** DropSearchBoard (community board) not compared; Java does not register it in MasterHandler, so check first whether it is reachable — round12-bypass-board-commands §Left
 - [ ] **M** PathFindBuffers: the port sorts buffer sizes (Java takes the first fitting size in file order) and skips a malformed entry (Java aborts boot) — round12-geodata §4.4

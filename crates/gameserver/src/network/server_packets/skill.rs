@@ -115,16 +115,28 @@ pub fn setup_gauge_range(object_id: i32, color: i32, current_ms: i32, max_ms: i3
 /// the skill has one, else the skill id (Java writes
 /// `sharedReuseGroup > 0 ? group : skillId`). Sent on enter-world and on
 /// `RequestSkillCoolTime`.
+///
+/// Java leaves out a skill whose operate type `isNotBroadcastable()` (the
+/// toggles and auras: T, TG, AU, A5, A6). The map keeps only the key, so the
+/// skill is found by `(key, level)`; a key that is a shared group resolves to
+/// no such skill and stays in.
 pub fn skill_cool_time(
     reuses: &crate::model::components::skills::Reuses,
     now_tick: u64,
+    skills: &crate::data::skill_data::SkillData,
 ) -> Vec<u8> {
-    let entries: Vec<(i32, i32, i32, i32)> = reuses
+    let mut entries: Vec<(i32, i32, i32, i32)> = reuses
         .0
         .iter()
         .filter_map(|(&reuse_key, r)| {
             let remaining_ticks = r.until_tick.checked_sub(now_tick)?;
             if remaining_ticks == 0 {
+                return None;
+            }
+            if skills
+                .get(reuse_key, r.skill_level)
+                .is_some_and(|s| s.not_broadcastable && s.reuse_key() == reuse_key)
+            {
                 return None;
             }
             Some((
@@ -137,6 +149,8 @@ pub fn skill_cool_time(
             ))
         })
         .collect();
+    // A stable order for the same map (Java's is its own map's).
+    entries.sort_unstable_by_key(|e| e.0);
     let mut w = PacketWriter::new();
     w.write_u8(opcodes::SKILL_COOL_TIME);
     w.write_i32(entries.len() as i32);
