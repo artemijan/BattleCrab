@@ -493,21 +493,20 @@ fn party_pet_window(world: &World, owner_oid: i32, summon_oid: i32, add: bool) -
 }
 
 /// The summon-type discriminator every summon packet carries
-/// (`PetSummonInfo`, `PetStatusUpdate`, `PetDelete`, `ExPartyPetWindow*`).
-///
-/// **Not Java's values.** `Servitor.getSummonType()` returns 1 and
-/// `Pet.getSummonType()` returns 2; the port has always written 1 for a pet
-/// and 2 for a servitor. Kept as it was until it is checked on the client —
-/// this function is the one place to flip (the party-window rows in
-/// `party::summon_views` carry the same pair).
+/// (`PetSummonInfo`, `PetStatusUpdate`, `PetStatusShow`, `PetDelete`,
+/// `ExPartyPetWindow*`): Java's `Servitor.getSummonType()` = 1,
+/// `Pet.getSummonType()` = 2. The party-window rows in
+/// `party::summon_views` carry the same pair. (`PartySpelled` is the one
+/// packet with the other order — pet 1, servitor 2 — written in
+/// `skills::effects::icons`.)
 pub(crate) fn summon_type(world: &World, summon_oid: i32) -> u8 {
     if world
         .objects
         .has_component::<crate::model::components::summons::PetOf>(&summon_oid)
     {
-        1
-    } else {
         2
+    } else {
+        1
     }
 }
 
@@ -587,6 +586,10 @@ pub(crate) fn on_owner_teleported(world: &mut World, owner_oid: i32) {
     {
         teleport_summon(world, owner_oid, summon, (pos.x, pos.y, pos.z));
         ai::follow_after_teleport(world, summon);
+        // `updateAndBroadcastStatus(0)`: the owner's `PetSummonInfo` with
+        // the teleported value, `PetStatusUpdate` and the party rows (the
+        // onlookers have it through the re-introduction).
+        send_pet_info(world, owner_oid, summon, PetInfoKind::Teleported);
     }
 }
 
@@ -663,6 +666,28 @@ fn teleport_summon(world: &mut World, owner_oid: i32, summon_oid: i32, (x, y, z)
 pub(crate) enum PetInfoKind {
     Summoned,
     Default,
+    Teleported,
+}
+
+/// `Summon.sendInfo(player)` for the owner — the summon coming (back) into
+/// the owner's view: `PetSummonInfo(this, isDead() ? 0 : 1)` and, for a pet,
+/// its `PetItemList`. Nothing else: the status window and the party rows are
+/// `updateAndBroadcastStatus`'s ([`send_pet_info`]).
+pub(crate) fn send_info_to_owner(world: &World, owner_oid: i32, summon_oid: i32) {
+    let kind = if crate::game_loop::helpers::is_dead(world, summon_oid) {
+        PetInfoKind::Teleported
+    } else {
+        PetInfoKind::Default
+    };
+    if let Some(pkt) = build_pet_info(world, owner_oid, summon_oid, kind) {
+        send_to_player(world, owner_oid, pkt);
+    }
+    if world
+        .objects
+        .has_component::<crate::model::components::summons::PetOf>(&summon_oid)
+    {
+        send_pet_item_list(world, owner_oid);
+    }
 }
 
 /// `Summon.sendInfo` for the owner: `PetSummonInfo` (`PET_INFO`, 0xB2).
@@ -862,6 +887,7 @@ fn build_pet_info(
     w.write_u8(match kind {
         PetInfoKind::Summoned => 2,
         PetInfoKind::Default => 1,
+        PetInfoKind::Teleported => 0,
     });
     w.write_i32(-1); // NPCString id
     // A pet sends its own name (empty until named); a servitor its

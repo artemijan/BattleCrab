@@ -312,6 +312,7 @@ mod round13_utility_effect_tests;
 mod round14_automation_handlers_flood_tests;
 mod round14_clan_admin_tests;
 mod round14_pets_clans_daily_tests;
+mod round14_summons_pets_tests;
 mod round7_area_scripts_tests;
 mod rune_tests;
 mod sailren_tests;

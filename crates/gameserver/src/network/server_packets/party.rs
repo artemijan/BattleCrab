@@ -32,7 +32,7 @@ pub struct PartySummonView {
     pub object_id: i32,
     /// Java writes `getId() + 1000000` — the client's summon-template space.
     pub npc_id: i32,
-    /// 1 = pet, 2 = servitor (the same discriminator `PetInfo` carries).
+    /// `getSummonType()`: 1 = servitor, 2 = pet (as `PetSummonInfo`).
     pub summon_type: u8,
     pub name: String,
     pub hp: i32,

@@ -411,6 +411,9 @@ fn revive_pet(
             v.cur_mp = (max_mp * mp_percent as f64 / 100.0).min(max_mp);
         }
     }
+    // `Creature.doRevive`: `broadcastPacket(new Revive(this))` — without it
+    // the onlookers' clients keep the pet lying on the ground.
+    broadcast::broadcast_from(world, pet_oid, &server_packets::revive(pet_oid));
     // The food clock stopped when the pet died; start it again.
     crate::game_loop::servitor::start_feed(world, pet_oid);
     crate::game_loop::servitor::send_pet_info(

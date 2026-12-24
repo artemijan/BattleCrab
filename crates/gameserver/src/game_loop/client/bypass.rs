@@ -820,14 +820,7 @@ fn npc_bypass(
             npc_object_id,
             command,
         ),
-        "evolve" => crate::game_loop::servitor::evolve::handle_evolve(
-            world,
-            client_id,
-            object_id,
-            npc_object_id,
-            command,
-        ),
-        "restore" => crate::game_loop::servitor::evolve::handle_restore(
+        "evolve" | "restore" => crate::game_loop::servitor::evolve::handle_evolve_or_restore(
             world,
             client_id,
             object_id,

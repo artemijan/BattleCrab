@@ -156,7 +156,7 @@ folded into one row that names every file. Paths are relative to `model/`.
 | `actor/Npc.java` | 2052 | partial | model/npc.rs, game_loop/npc/mod.rs, game_loop/combat/target.rs | audited, round 9 (parity-audit-2026-12-23-round9-hp-npc §6: showChatWindow, doDie and the MP reward, canInteract); rechargeShots (second pass). Not reached: getCastle/getClanHall, sendInfo. Left: showChatWindow's ActionFailed outside the click path, the NPC_GENERAL say radius |
 | `actor/Playable.java` | 338 | partial | game_loop/combat/pvp.rs | audited, round 9 (parity-audit-2026-12-23-round9-hp-npc §6: doDie; isPlayable in the damage path §1.1). Not reached: checkIfPvP and the rest past doDie |
 | `actor/Player.java` | 15366 | partial | model/mod.rs, game_loop/character/, game_loop/combat/death/, game_loop/items/equip.rs, game_loop/combat/pvp.rs | lines 1-8000 audited, round 10; lines 8000-end audited, round 11. Lines 1-4000 (parity-audit-2026-12-23-round10-player-a): getRelation, PvP flag, setReputation, recommendations, fame/raid points/clan contribution, refreshOverloaded, refreshExpertisePenalty, useEquippableItem, isSiegeFriend, processScriptEvent, quest-state storage, adena and the addItem/destroyItem family. Lines 4000-8000 (parity-audit-2026-12-23-round10-player-b): pickup, setTarget, CharInfo/reputation relation cache, trade callbacks, mount, restore/store; left: party-window hysteresis, Olympiad fighter lastLoc, restore Z through geodata, disarm combat-flag/abortAttack. Earlier slices: sitDown/standUp, death and karma/PK/PvP, reviveRequest, setPlayerClass, setActiveClass/subclass add, rewardSkills/removeSkill, setHero, private-store paths, enchant gates (parity-audit-2026-12-22 §A–F, parity-audit-2026-12-22-round2 §1, parity-audit-2026-12-23-round3 heroes, parity-audit-2026-12-23-round4-fishing §7). Lines 12000-end and deleteMe (parity-audit-2026-12-23-round11-player-d): deleteMe (snoop unlink, ExPledgeCount), getSkillList (alchemy, transform filter), sendInfo store title and transform CharInfo, startFameTask gates, fall damage vs teleport protection, souls/charges, Shilen's Breath, bookmarks, faction, monster book; left: mount feeding, silence-mode exclusion, Olympiad damage tally. Lines 8000-12000 (parity-audit-2026-12-23-round11-player-c): isAutoAttackable, useMagic's gates and reuse line, canDuel, observer mode, setMount's strider skill, onTeleported's movie, setHiding/onPlayerEnter GM lines, sendSkillList's flags; left: restoreEffects, the HTML action cache, getAttachedSkill/double cast. Not compared: in 1-4000, findFistsWeaponItem, regiveTemporarySkills, giveAvailableSkills, the recipe book, transferItem, getRace's PLAYER_RACE variable |
-| `actor/Summon.java` | 1203 | partial | game_loop/servitor/mod.rs | parity-audit-2026-12-22-round2 pets §1–2, §5 (summon/unsummon, spawn packets, control). Not reached: SummonInfo, sendDamageMessage/reduceCurrentHp, isAutoAttackable, invul under spawn protection |
+| `actor/Summon.java` | 1203 | audited | game_loop/servitor/mod.rs, game_loop/combat/damage_message.rs, game_loop/space/visibility.rs | parity-audit-2026-12-22-round2 pets §1–2, §5; parity-audit-2026-12-24-round14-summons-pets §1–2 (summon type byte, sendInfo to the owner, onTeleported's status, isInvul, isAutoAttackable, damage messages, doDie). Left: setImmobilized's follow memory, SummonInfo's water/fly/transform blocks |
 | `actor/Tower.java` | 78 | ported, not audited | game_loop/siege/battlefield.rs |  |
 | `actor/Vehicle.java` | 516 | ported, not audited | game_loop/space/boats.rs, game_loop/space/airships.rs |  |
 
@@ -312,16 +312,16 @@ folded into one row that names every file. Paths are relative to `model/`.
 | `actor/instance/KrateisMatchManager.java` | 113 | ported, not audited | game_loop/npc/mod.rs |  |
 | `actor/instance/Merchant.java` | 99 | partial | game_loop/commerce/shop.rs | parity-audit-2026-12-22 §B NPC shops (buy/sell/refund); showBuyWindow tax path not named |
 | `actor/instance/Monster.java` | 227 | audited, round 13 | game_loop/npc/mod.rs | parity-audit-2026-12-23-round13-npc-world §2 |
-| `actor/instance/Pet.java` | 1497 | partial | game_loop/servitor/pet.rs | parity-audit-2026-12-22-round2 pets §3 (deathPenalty, restoreExp, feeding, corpse/collar). Not reached: doRevive, evolve, item handling inside Pet |
-| `actor/instance/PetManager.java` | 484 | ported, not audited | game_loop/servitor/evolve.rs |  |
+| `actor/instance/Pet.java` | 1497 | audited | game_loop/servitor/pet.rs, game_loop/combat/death/resurrect.rs | parity-audit-2026-12-22-round2 pets §3; parity-audit-2026-12-24-round14-summons-pets §3 (doRevive's Revive packet, destroyControlItem, item handling, getSkillLevel). Left: doRevive's setRunning, dropAllItems (no caller) |
+| `actor/instance/PetManager.java` | 484 | audited | game_loop/servitor/evolve.rs | parity-audit-2026-12-24-round14-summons-pets §4. Left: EvolveFinalizer's MagicSkillLaunched, 36478's restore-unsummonpet window (npc not spawned) |
 | `actor/instance/RaceManager.java` | 381 | ported, not audited | game_loop/activities/monster_race.rs |  |
 | `actor/instance/RaidBoss.java` | 85 | audited, round 13 | game_loop/combat/death/progression.rs | parity-audit-2026-12-23-round13-npc-world §2. Earlier: parity-audit-2026-12-22 status (getVitalityPoints, raid exp) |
 | `actor/instance/SchemeBuffer.java` | 884 | ported, not audited | data/scheme_buffer.rs | custom NPC 50008 (dist/custom) |
-| `actor/instance/Servitor.java` | 619 | partial | game_loop/servitor/restore.rs | parity-audit-2026-12-22-round2 pets §4 (run, restore, storeEffect) |
+| `actor/instance/Servitor.java` | 619 | audited | game_loop/servitor/restore.rs, game_loop/servitor/lifetime.rs | parity-audit-2026-12-22-round2 pets §4; parity-audit-2026-12-24-round14-summons-pets §5 |
 | `actor/instance/Shuttle.java` | 152 | ported, not audited | game_loop/space/shuttles.rs |  |
 | `actor/instance/SiegeFlag.java` | 196 | partial | game_loop/siege/battlefield.rs | parity-audit-2026-12-23-round3 §5.2 (title, reduceCurrentHp warning) |
 | `actor/instance/StaticObject.java` | 208 | ported, not audited | model/static_object.rs |  |
-| `actor/instance/TamedBeast.java` | 604 | ported, not audited | game_loop/servitor/tamed_beast.rs | parity-audit-2026-12-22-round2 Not reached |
+| `actor/instance/TamedBeast.java` | 604 | audited | game_loop/servitor/tamed_beast.rs, game_loop/combat/target.rs | parity-audit-2026-12-24-round14-summons-pets §6 (only the Freya form exists on Salvation). Left: the non-Freya buff/heal/duration branches (nothing spawns them) |
 | `actor/instance/Teleporter.java` | 251 | audited | game_loop/npc/teleporter.rs | parity-audit-2026-12-22 §C Gatekeepers + parity-checked (routing, fees, noble gate, quest recommendations) |
 | `actor/instance/TerrainObject.java` | 55 | audited, round 13 | game_loop/npc/mod.rs | parity-audit-2026-12-23-round13-npc-world §6 |
 | `actor/instance/Trap.java` | 389 | audited | game_loop/skills/trap.rs | parity-audit-2026-12-23-round13-skill-objects §2. Left: Olympiad visibility by side |
@@ -356,10 +356,10 @@ folded into one row that names every file. Paths are relative to `model/`.
 | `actor/stat/DoorStat.java` | 55 | ported, not audited | game_loop/siege/treasury.rs |  |
 | `actor/stat/NpcStat.java` | 49 | audited, round 13 | game_loop/npc/mod.rs | parity-audit-2026-12-23-round13-npc-world §5 |
 | `actor/stat/PetStat.java` | 182 | audited | game_loop/servitor/exp.rs | parity-audit-2026-12-22-round2 pets §3 and Compared (addExpAndSp, hunger halving) |
-| `actor/stat/PlayableStat.java` | 275 | partial | game_loop/combat/death/progression.rs | parity-audit-2026-12-22-round2 pets §3.6–3.7 (addLevel/addExp for pets) |
+| `actor/stat/PlayableStat.java` | 275 | audited | game_loop/servitor/exp.rs, game_loop/combat/death/progression.rs | parity-audit-2026-12-22-round2 pets §3.6–3.7; parity-audit-2026-12-24-round14-summons-pets §7 (the pet side; the player side is PlayerStat's) |
 | `actor/stat/PlayerStat.java` | 762 | audited | game_loop/combat/death/progression.rs, game_loop/character/vitality.rs, model/inventory.rs | audited, round 10 (parity-audit-2026-12-23-round10-player-a §5: addExp and its karma, addExpAndSp, removeExpAndSp, addSp, vitality get/set/update and the exp/sp bonus multipliers, talisman/brooch/agathion slots, canEquipCloak); addLevel (parity-checked). Not reached: the 50 ms onRecalculateStats debounce, setStartingExp (bot report off) |
 | `actor/stat/StaticObjectStat.java` | 43 | n/a |  | fixed-level override; the port keeps no stat object for static objects |
-| `actor/stat/SummonStat.java` | 66 | ported, not audited | game_loop/servitor/stats.rs |  |
+| `actor/stat/SummonStat.java` | 66 | audited | model/npc_stats.rs | parity-audit-2026-12-24-round14-summons-pets §7 |
 | `actor/stat/VehicleStat.java` | 55 | n/a | model/boat.rs | speed holder; the port keeps the speeds on the vehicle |
 
 ### `actor/status`
@@ -417,7 +417,7 @@ folded into one row that names every file. Paths are relative to `model/`.
 | `actor/tasks/player/HennaDurationTask.java` | 47 | audited | game_loop/character/henna.rs | parity-audit-2026-12-22-round2 status (timed dye comes off online) |
 | `actor/tasks/player/IllegalPlayerActionTask.java` | 119 | ported, not audited | game_loop/moderation/punishment.rs |  |
 | `actor/tasks/player/InventoryEnableTask.java` | 42 | audited, round 12 (parity-audit-2026-12-23-round12-items-a) | scheduler.rs, game_loop/character/inventory.rs | matches |
-| `actor/tasks/player/PetFeedTask.java` | 121 | ported, not audited | game_loop/admin/mounts.rs, scheduler.rs |  |
+| `actor/tasks/player/PetFeedTask.java` | 121 | audited | game_loop/admin/mounts.rs, scheduler.rs | parity-audit-2026-12-24-round14-summons-pets §8 |
 | `actor/tasks/player/RecoBonusTaskEnd.java` | 43 | n/a |  | no caller in Java (dead code) |
 | `actor/tasks/player/RecoGiveTask.java` | 58 | ported, not audited | game_loop/character/reco.rs |  |
 | `actor/tasks/player/RentPetTask.java` | 42 | n/a |  | startRentPet has no caller in Java (dead code) |

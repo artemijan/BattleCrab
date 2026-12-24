@@ -610,7 +610,17 @@ pub(crate) fn handle_mount_feed_tick(world: &mut World, target: i32) {
     } else {
         // "You are out of feed. Mount status canceled."
         set_current_feed(world, target, 0);
+        // `isFlying() && getMountType() == WYVERN`: a wyvern that runs dry in
+        // the air drops its rider off in the nearest town.
+        let flying_wyvern = world
+            .objects
+            .get_component::<Player>(&target)
+            .is_some_and(|p| p.is_flying() && p.mount_type == 2);
         dismount(world, target);
+        if flying_wyvern {
+            let pick = world.roll(i32::MAX) as usize;
+            crate::game_loop::death::teleport_to_town(world, target, pick);
+        }
         send_sm_bare_to_client(
             world,
             super::helpers::client_for_player(world, target).unwrap_or(0),

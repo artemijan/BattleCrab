@@ -38,11 +38,11 @@ use crate::model::components::summons::{SummonCastOrder, SummonHold};
 use crate::model::inventory::PetInventory;
 use crate::model::skill::effects::SkillEffect;
 
-const OWNER: i32 = 9901;
+pub(super) const OWNER: i32 = 9901;
 
-const CID: u32 = 1;
+pub(super) const CID: u32 = 1;
 
-const PANTHER: i32 = 14799;
+pub(super) const PANTHER: i32 = 14799;
 
 /// Register a Summon skill for [`PANTHER`] under `skill_id` and teach it to
 /// [`OWNER`] — the two steps every relog fixture needs before it can summon.
@@ -85,7 +85,7 @@ const FOE: i32 = NPC_OID + 10;
 
 const DIST: &str = crate::data::DIST_GAME;
 
-fn servitor_world() -> (World, db::CmdRx, UnboundedReceiver<LoginLinkCommand>) {
+pub(super) fn servitor_world() -> (World, db::CmdRx, UnboundedReceiver<LoginLinkCommand>) {
     let (mut world, db, l) = combat_test_world();
     for id in [PANTHER, PANTHER + 1] {
         let mut t = crate::data::npc_data::default_template(id);
@@ -110,7 +110,7 @@ const WOLF_COLLAR: i32 = 2375;
 
 /// Register the Wolf's pet template + NPC template, and give the owner a
 /// collar. Returns the collar's **object id**, which is the pet's identity.
-fn give_collar(world: &mut World) -> i32 {
+pub(super) fn give_collar(world: &mut World) -> i32 {
     let mut t = crate::data::npc_data::default_template(WOLF_NPC);
     t.type_name = "Pet".into();
     t.name = "Wolf".into();
@@ -174,7 +174,7 @@ fn stored_servitor_buffs(world: &World, skill: i32) -> Option<Vec<(i32, i32)>> {
         })
 }
 
-fn park_collar(world: &mut World, collar_oid: i32) {
+pub(super) fn park_collar(world: &mut World, collar_oid: i32) {
     world
         .objects
         .get_component_mut::<Player>(&OWNER)

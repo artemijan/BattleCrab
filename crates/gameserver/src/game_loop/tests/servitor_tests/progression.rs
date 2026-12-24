@@ -639,7 +639,7 @@ fn set_pet_level(world: &mut World, pet: i32, level: i32, exp: i64) {
 fn a_qualifying_pet_evolves_and_keeps_its_experience() {
     let (mut world, mut db_rx, _l) = servitor_world();
     let mut rx = ingame_caster(&mut world, CID, OWNER, 0, 0);
-    add_test_npc(&mut world, NPC_OID + 30, 30827, "Lundy", 5, 60, 0, 0);
+    add_test_npc(&mut world, NPC_OID + 30, 30827, "PetManager", 5, 60, 0, 0);
     add_great_wolf(&mut world);
     let collar = give_collar(&mut world);
     park_collar(&mut world, collar);
@@ -724,7 +724,7 @@ fn a_qualifying_pet_evolves_and_keeps_its_experience() {
 fn evolving_floors_the_experience_at_the_new_species_curve() {
     let (mut world, ..) = servitor_world();
     let _rx = ingame_caster(&mut world, CID, OWNER, 0, 0);
-    add_test_npc(&mut world, NPC_OID + 30, 30827, "Lundy", 5, 60, 0, 0);
+    add_test_npc(&mut world, NPC_OID + 30, 30827, "PetManager", 5, 60, 0, 0);
     add_great_wolf(&mut world);
     // A table that starts at level 10, *below* the button's min level of 55.
     // Without Java's explicit floor the carried 4,000 exp would derive level 10
@@ -748,7 +748,7 @@ fn evolving_floors_the_experience_at_the_new_species_curve() {
     // Far below the Great Wolf's 1,000,000 for level 55, but above level 10's.
     set_pet_level(&mut world, pet, EVOLVE_MIN_LEVEL, 4_000);
 
-    evolve::handle_evolve(&mut world, CID, OWNER, NPC_OID + 30, "evolve 1");
+    evolve::handle_evolve_or_restore(&mut world, CID, OWNER, NPC_OID + 30, "evolve 1");
 
     let new_pet = pet_of(&world, OWNER).expect("evolved");
     let link = world.objects.get_component::<PetOf>(&new_pet).unwrap();
@@ -762,6 +762,7 @@ fn evolving_floors_the_experience_at_the_new_species_curve() {
 fn the_evolve_gates_refuse_and_change_nothing() {
     let (mut world, ..) = servitor_world();
     let mut rx = ingame_caster(&mut world, CID, OWNER, 0, 0);
+    add_test_npc(&mut world, NPC_OID + 30, 30827, "PetManager", 5, 60, 0, 0);
     add_great_wolf(&mut world);
 
     let held = |w: &World| {
@@ -772,7 +773,7 @@ fn the_evolve_gates_refuse_and_change_nothing() {
     };
 
     // No pet out at all.
-    evolve::handle_evolve(&mut world, CID, OWNER, 0, "evolve 1");
+    evolve::handle_evolve_or_restore(&mut world, CID, OWNER, NPC_OID + 30, "evolve 1");
     assert_eq!(held(&world), 0, "nothing handed out");
 
     let collar = give_collar(&mut world);
@@ -781,7 +782,7 @@ fn the_evolve_gates_refuse_and_change_nothing() {
 
     // Level 54 — one short.
     set_pet_level(&mut world, pet, EVOLVE_MIN_LEVEL - 1, 900_000);
-    evolve::handle_evolve(&mut world, CID, OWNER, 0, "evolve 1");
+    evolve::handle_evolve_or_restore(&mut world, CID, OWNER, NPC_OID + 30, "evolve 1");
     assert_eq!(held(&world), 0, "one level short is still short");
     assert!(pet_of(&world, OWNER).is_some(), "and the pet is still out");
 
@@ -833,7 +834,7 @@ fn the_evolve_gates_refuse_and_change_nothing() {
             skills: Vec::new(),
         });
     set_pet_level(&mut world, pet, EVOLVE_MIN_LEVEL, 1_150_000);
-    evolve::handle_evolve(&mut world, CID, OWNER, 0, "evolve 3");
+    evolve::handle_evolve_or_restore(&mut world, CID, OWNER, NPC_OID + 30, "evolve 3");
     assert_eq!(held(&world), 0, "a wolf is not a buffalo");
     assert_eq!(
         world
@@ -850,7 +851,7 @@ fn the_evolve_gates_refuse_and_change_nothing() {
         v.dead = true;
     }
     drain(&mut rx);
-    evolve::handle_evolve(&mut world, CID, OWNER, 0, "evolve 1");
+    evolve::handle_evolve_or_restore(&mut world, CID, OWNER, NPC_OID + 30, "evolve 1");
     assert_eq!(held(&world), 0, "a dead pet cannot evolve");
     // The exploit attempt punishes: the immediate warning line (S1_2) is
     // the only system message, and the kick lands 5 s later.
