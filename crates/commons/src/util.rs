@@ -121,6 +121,19 @@ pub fn generate_hex(size: usize) -> Vec<u8> {
     array
 }
 
+/// Java `StringUtil.isAlphaNumeric`: not empty, and every UTF-16 unit a
+/// `Character.isLetterOrDigit` — the Unicode categories `L*` and `Nd`. Rust's
+/// `char::is_alphanumeric` also takes `Nl`/`No` (Roman numerals, superscript
+/// digits), so the categories are asked directly. A character outside the
+/// Basic Multilingual Plane is two surrogate units in Java, and a surrogate is
+/// neither, so it is refused too.
+pub fn is_alpha_numeric(text: &str) -> bool {
+    static LETTER_OR_DIGIT: std::sync::LazyLock<regex::Regex> = std::sync::LazyLock::new(|| {
+        regex::Regex::new(r"^[\p{L}\p{Nd}]+$").expect("a fixed pattern")
+    });
+    text.chars().all(|c| u32::from(c) <= 0xFFFF) && LETTER_OR_DIGIT.is_match(text)
+}
+
 pub fn now_millis() -> i64 {
     std::time::SystemTime::now()
         .duration_since(std::time::UNIX_EPOCH)

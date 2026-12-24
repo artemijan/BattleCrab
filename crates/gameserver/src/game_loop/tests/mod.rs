@@ -374,6 +374,7 @@ mod round23_backlog_other_a_tests;
 mod round23_backlog_other_b_tests;
 mod round23_backlog_quests_tests;
 mod round23_backlog_skills_tests;
+mod round24_backlog_other_b_tests;
 mod round7_area_scripts_tests;
 mod rune_tests;
 mod sailren_tests;

@@ -205,13 +205,6 @@ pub(crate) async fn send_boot_events(
         rows: load_instance_times(db).await,
     });
 
-    // `OfflineTraderTable.restoreOfflineTraders` — the stored shops. The rows
-    // are always read (the config lives on the game thread), which also means a
-    // server that turned the feature off still gets to clear them.
-    let _ = event_tx.send(DbEvent::OfflineTradersLoaded {
-        traders: load_offline_traders(db).await,
-    });
-
     // `GrandBossManager.init` — likewise unprompted, before `ClansLoaded`.
     let _ = event_tx.send(DbEvent::GrandBossesLoaded {
         bosses: load_grandboss_data(db).await,
@@ -296,6 +289,15 @@ pub(crate) async fn send_boot_events(
     // `FortManager.loadInstances` — after the clans, which own the fortresses.
     let (forts, clans) = load_forts(db).await;
     let _ = event_tx.send(DbEvent::FortsLoaded { forts, clans });
+
+    // `OfflineTraderTable.restoreOfflineTraders` — the stored shops, last, as
+    // in `GameServer`: after the heroes (a hero trader keeps the hero gear on),
+    // the clans and the residences. The rows are always read (the config lives
+    // on the game thread), which also means a server that turned the feature
+    // off still gets to clear them.
+    let _ = event_tx.send(DbEvent::OfflineTradersLoaded {
+        traders: load_offline_traders(db).await,
+    });
 }
 
 /// One `DatabaseIdManager.cleanDatabase` statement: the common

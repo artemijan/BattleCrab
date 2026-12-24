@@ -247,6 +247,13 @@ pub(crate) fn handle_db_event(world: &mut World, event: DbEvent) {
         DbEvent::OfflineTradersLoaded { traders } => {
             // `GameServer.main`'s `OfflineTraderTable.restoreOfflineTraders()`.
             crate::game_loop::commerce::offline_trade::restore_offline_traders(world, traders);
+            // The offline traders are the last boot-load data (static datapack
+            // already loaded synchronously at startup); release the login-link
+            // task to connect now that the world is fully populated
+            // (`LoginServerThread.start()` closes `GameServer`'s boot).
+            if let Some(ready) = world.login.ready.take() {
+                let _ = ready.send(());
+            }
         }
         DbEvent::GrandBossesLoaded { bosses } => {
             // Java skips rows whose NPC template is missing (`NpcData
@@ -683,12 +690,6 @@ pub(crate) fn handle_db_event(world: &mut World, event: DbEvent) {
             info!("GameLoop: loaded {} fortresses.", forts.len());
             crate::game_loop::fort::load(world, forts, clans);
             crate::game_loop::upkeep::daily_tasks::catch_up_at_boot(world);
-            // The fortresses are the last boot-load data (static datapack already
-            // loaded synchronously at startup); release the login-link task
-            // to connect now that the world is fully populated.
-            if let Some(ready) = world.login.ready.take() {
-                let _ = ready.send(());
-            }
         }
     }
 }

@@ -149,6 +149,14 @@ pub(crate) fn handle_post_attachment(world: &mut World, client_id: u32, body: &[
     let Some(message_id) = commons::network::PacketReader::new(body).read_i32() else {
         return;
     };
+    // `canPerformTransaction()`, after the mail-off return.
+    if !crate::game_loop::client::flood::gate(
+        world,
+        client_id,
+        crate::config::flood_protector::FloodAction::Transaction,
+    ) {
+        return;
+    }
     if !crate::game_loop::helpers::allows_transaction(world, player) {
         crate::game_loop::helpers::send_message(
             world,
@@ -288,6 +296,14 @@ pub(crate) fn handle_cancel_post_attachment(world: &mut World, client_id: u32, b
     let Some(message_id) = commons::network::PacketReader::new(body).read_i32() else {
         return;
     };
+    // `canPerformTransaction()`, after the mail-off return.
+    if !crate::game_loop::client::flood::gate(
+        world,
+        client_id,
+        crate::config::flood_protector::FloodAction::Transaction,
+    ) {
+        return;
+    }
     let Some(m) = world.mail.get(message_id) else {
         return;
     };
@@ -381,6 +397,14 @@ pub(crate) fn handle_reject_post_attachment(world: &mut World, client_id: u32, b
     let Some(message_id) = commons::network::PacketReader::new(body).read_i32() else {
         return;
     };
+    // `canPerformTransaction()`, after the mail-off return.
+    if !crate::game_loop::client::flood::gate(
+        world,
+        client_id,
+        crate::config::flood_protector::FloodAction::Transaction,
+    ) {
+        return;
+    }
     if refuse_attachments_outside_peace_zone(world, player) {
         return;
     }

@@ -831,8 +831,19 @@ pub(crate) fn handle_package_send(world: &mut World, client_id: u32, body: &[u8]
     {
         return;
     }
-    // `getFloodProtectors().canPerformTransaction()` is the dispatcher's:
-    // the opcode is in `flood::action_of`'s Transaction set.
+    // `canPerformTransaction()`, after the stranger-id return.
+    if !crate::game_loop::client::flood::gate(
+        world,
+        client_id,
+        crate::config::flood_protector::FloodAction::Transaction,
+    ) {
+        crate::game_loop::helpers::send_message(
+            world,
+            client_id,
+            "You are sending freight packages too fast.",
+        );
+        return;
+    }
     // Java: the freight manager must be the last folk NPC and in talk range.
     let manager_in_range = world
         .objects

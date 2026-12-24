@@ -46,6 +46,15 @@ pub(crate) fn handle_request_bypass_to_server(world: &mut World, client_id: u32,
         );
         return;
     }
+    // `canUseServerBypass()`, after the empty-bypass refusal: a dropped
+    // packet charges nothing.
+    if !crate::game_loop::client::flood::gate(
+        world,
+        client_id,
+        crate::config::flood_protector::FloodAction::ServerBypass,
+    ) {
+        return;
+    }
 
     // `ON_PLAYER_BYPASS` (no shipped listener terminates the routing).
     crate::game_loop::quests::dispatch::notify_player_bypass(world, client_id, object_id, &command);

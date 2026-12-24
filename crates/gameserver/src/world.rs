@@ -79,9 +79,10 @@ pub struct LoginState {
     /// seeded from `MaximumOnlineUsers`). Same reason.
     pub max_players: i32,
     /// Fired once all boot data is loaded (static datapack synchronously at
-    /// startup, then clans from the DB) to release the login-link task into its
-    /// connect loop — Java runs `LoginServerThread.start()` dead-last, after
-    /// `ClanTable`. Taken and signalled when `DbEvent::ClansLoaded` is
+    /// startup, then the DB's boot stream) to release the login-link task into
+    /// its connect loop — Java runs `LoginServerThread.start()` dead-last,
+    /// after `OfflineTraderTable.restoreOfflineTraders`. Taken and signalled
+    /// when `DbEvent::OfflineTradersLoaded`, the stream's last event, is
     /// processed; `None` in tests (nothing gates them).
     pub ready: Option<tokio::sync::oneshot::Sender<()>>,
 }
@@ -294,6 +295,12 @@ pub struct World {
     /// npc id → its `dbSave` spawn definition, for the death/respawn writes
     /// (Java's `DBSpawnManager._spawns`).
     pub boss_spawn_refs: HashMap<i32, (usize, usize, usize)>,
+    /// Spawn group `(spawn_idx, group_idx)` → its respawn generation. A
+    /// pending `NpcRespawn` carries the generation it was armed in, and
+    /// `despawn_group` (`SpawnGroup.despawnAll` → `stopRespawn`) bumps it, so
+    /// the respawns it calls off no-op when they fire instead of being
+    /// searched out of the whole timer queue.
+    pub respawn_epochs: HashMap<(usize, usize), u32>,
     /// Region cell → door object ids in it — same shape as `npc_regions`
     /// (doors are static; built once by `model::door::spawn_doors`).
     pub door_regions: HashMap<(i32, i32), Vec<i32>>,
@@ -786,6 +793,7 @@ impl World {
             pending_boss_spawns: Vec::new(),
             boss_spawn_refs: HashMap::new(),
             door_regions: HashMap::new(),
+            respawn_epochs: HashMap::new(),
             static_regions: HashMap::new(),
             next_npc_object_id: crate::game_loop::npc::FIRST_NPC_OBJECT_ID,
             id_pool: 0..0,

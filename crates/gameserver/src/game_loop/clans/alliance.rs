@@ -153,11 +153,11 @@ pub(crate) fn handle_create_ally(world: &mut World, client_id: u32, player_oid: 
         );
         return;
     }
-    // `StringUtil.isAlphaNumeric`: letters and digits of any script
-    // (`Character.isLetterOrDigit`), not only ASCII; the lengths below are
-    // Java's `String.length()`, in UTF-16 units.
+    // `StringUtil.isAlphaNumeric`: letters (`L*`) and decimal digits (`Nd`) of
+    // any script, not only ASCII; the lengths below are Java's
+    // `String.length()`, in UTF-16 units.
     let name_length = name.encode_utf16().count();
-    if name.is_empty() || !name.chars().all(char::is_alphanumeric) {
+    if !commons::util::is_alpha_numeric(name) {
         send_sm(
             world,
             client_id,

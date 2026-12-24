@@ -601,6 +601,14 @@ pub(crate) fn handle_pet_use_item(world: &mut World, client_id: u32, body: &[u8]
     let Some(pet_oid) = pet_of(world, owner) else {
         return;
     };
+    // `canUseItem()`, after the no-pet return.
+    if !crate::game_loop::client::flood::gate(
+        world,
+        client_id,
+        crate::config::flood_protector::FloodAction::UseItem,
+    ) {
+        return;
+    }
     let Some(item_id) = world
         .objects
         .get_component::<crate::model::inventory::PetInventory>(&owner)

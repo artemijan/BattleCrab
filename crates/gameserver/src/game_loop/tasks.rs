@@ -702,8 +702,17 @@ pub(crate) fn apply_due_tasks(world: &mut World) {
                 spawn_idx,
                 group_idx,
                 npc_idx,
+                epoch,
             } => {
-                npc::handle_npc_respawn(world, spawn_idx, group_idx, npc_idx);
+                // Called off by a `despawn_group` since it was armed.
+                let current = world
+                    .respawn_epochs
+                    .get(&(spawn_idx, group_idx))
+                    .copied()
+                    .unwrap_or(0);
+                if epoch == current {
+                    npc::handle_npc_respawn(world, spawn_idx, group_idx, npc_idx);
+                }
             }
             ScheduledTask::RequestTimeout { object_id, seq } => {
                 party::handle_request_timeout(world, object_id, seq);

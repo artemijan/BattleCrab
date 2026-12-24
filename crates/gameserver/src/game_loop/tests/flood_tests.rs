@@ -189,7 +189,7 @@ fn the_ban_punishment_records_an_account_ban() {
 #[test]
 fn the_ex_packet_path_is_gated_by_sub_opcode() {
     assert_eq!(
-        flood::action_for_ex_opcode(exop::REQUEST_POST_ATTACHMENT),
+        flood::action_for_ex_opcode(exop::REQUEST_BID_ITEM_AUCTION),
         Some(FloodAction::Transaction)
     );
     assert_eq!(

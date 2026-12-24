@@ -13,12 +13,13 @@
 //! but a missed call site is a missing table row rather than a silently
 //! unguarded packet.
 //!
-//! **The one behavioural consequence** of hoisting the check: Java runs each
-//! handler's own early-return validation *first* (`player == null`, an HTML
-//! action that no longer validates, …) and only then consults the protector, so
-//! a packet rejected by that validation never charges the interval. Here it
-//! does. The direction is strictly stricter, and only for packets that were
-//! going to be dropped anyway; no accepted action becomes rejected.
+//! Hoisting is exact only where nothing but `player == null` (the dispatcher's
+//! in-game check) runs ahead of Java's call. A handler that returns earlier on
+//! its own (`RequestBypassToServer`'s empty bypass, `RequestPackageSend`'s
+//! stranger id, `RequestPetUseItem` without a pet, the post-attachment packets
+//! with mail off, `RequestSendPost`, `RequestDropItem`, …) is left out of the
+//! tables and calls [`gate`] itself at Java's spot, so a packet it drops never
+//! charges the interval.
 //!
 //! # What is deliberately not modelled
 //!
@@ -189,10 +190,11 @@ pub fn action_for_opcode(opcode: u8) -> Option<FloodAction> {
         // twice in one tick, so every purchase was refused). Not
         // `RequestCrystallizeItem`: its `canPerformTransaction` call is
         // commented out in Java.
-        cop::REQUEST_HENNA_EQUIP
-        | cop::REQUEST_HENNA_REMOVE
-        | cop::REQUEST_PACKAGE_SEND
-        | cop::REQUEST_RECIPE_BOOK_DESTROY => FloodAction::Transaction,
+        // Not `RequestPackageSend`: it returns for a stranger's character id
+        // before the check, so the handler charges the slot after that.
+        cop::REQUEST_HENNA_EQUIP | cop::REQUEST_HENNA_REMOVE | cop::REQUEST_RECIPE_BOOK_DESTROY => {
+            FloodAction::Transaction
+        }
 
         // --- PlayerAction ---------------------------------------------------
         // `ATTACK` (0x01) and `ATTACK_REQUEST` (0x32) share one handler here;
@@ -206,7 +208,9 @@ pub fn action_for_opcode(opcode: u8) -> Option<FloodAction> {
         cop::CHARACTER_RESTORE | cop::CHARACTER_SELECT => FloodAction::CharacterSelect,
 
         // --- UseItem (disabled on this dist: interval 0) --------------------
-        cop::USE_ITEM | cop::REQUEST_PET_USE_ITEM => FloodAction::UseItem,
+        // Not `RequestPetUseItem`: it returns for an owner without a pet
+        // before the check, so the handler charges the slot after that.
+        cop::USE_ITEM => FloodAction::UseItem,
 
         // --- Manufacture ----------------------------------------------------
         cop::REQUEST_RECIPE_ITEM_MAKE_SELF | cop::REQUEST_RECIPE_SHOP_MAKE_ITEM => {
@@ -216,7 +220,8 @@ pub fn action_for_opcode(opcode: u8) -> Option<FloodAction> {
         // --- one-site slots -------------------------------------------------
         // Not `RequestDropItem`: Java returns for a dead player before
         // `canDropItem`, so the handler charges the slot after that check.
-        cop::REQUEST_BYPASS_TO_SERVER => FloodAction::ServerBypass,
+        // Not `RequestBypassToServer`: an empty bypass is refused before the
+        // check, so the handler charges `ServerBypass` itself.
         cop::MULTI_SELL_CHOOSE => FloodAction::MultiSell,
 
         _ => return None,
@@ -226,11 +231,12 @@ pub fn action_for_opcode(opcode: u8) -> Option<FloodAction> {
 /// The protector slot guarding a `0xD0` extended sub-opcode.
 pub fn action_for_ex_opcode(sub: u16) -> Option<FloodAction> {
     Some(match sub {
-        exop::REQUEST_BID_ITEM_AUCTION
-        | exop::EX_PLEDGE_CONTRIBUTION_REWARD
-        | exop::REQUEST_CANCEL_POST_ATTACHMENT
-        | exop::REQUEST_POST_ATTACHMENT
-        | exop::REQUEST_REJECT_POST_ATTACHMENT => FloodAction::Transaction,
+        // Not the three post-attachment packets: they return while
+        // `AllowMail`/`AllowAttachments` is off before the check, so their
+        // handlers charge the slot after that.
+        exop::REQUEST_BID_ITEM_AUCTION | exop::EX_PLEDGE_CONTRIBUTION_REWARD => {
+            FloodAction::Transaction
+        }
 
         // `RequestTargetActionMenu` answers a flooded request with an
         // ActionFailed (`on_ex_packet` sends it).
@@ -247,11 +253,6 @@ pub fn action_for_ex_opcode(sub: u16) -> Option<FloodAction> {
 /// Java call site: most return silently; these word it or release the client.
 pub(crate) fn refuse_opcode(world: &mut World, client_id: u32, opcode: u8) {
     match opcode {
-        cop::REQUEST_PACKAGE_SEND => crate::game_loop::helpers::send_message(
-            world,
-            client_id,
-            "You are sending freight packages too fast.",
-        ),
         cop::REQUEST_HENNA_REMOVE => {
             crate::game_loop::helpers::send_action_failed(world, client_id)
         }
@@ -420,7 +421,7 @@ fn apply_punishment(
 /// call sites for these live in the **datapack scripts**, not under `java/`
 /// (the same grep blind spot `game_loop::social::chat`'s module header describes).
 #[cfg(test)]
-const UNMAPPED_ACTIONS: [FloodAction; 7] = [
+const UNMAPPED_ACTIONS: [FloodAction; 8] = [
     // `handlers/itemhandlers/RollingDice.java` / `SummonItems.java` call these
     // two; the port's item handlers do not consult them yet.
     FloodAction::RollDice,
@@ -438,6 +439,8 @@ const UNMAPPED_ACTIONS: [FloodAction; 7] = [
     FloodAction::SendMail,
     // `RequestDropItem` charges it after its dead-player return.
     FloodAction::DropItem,
+    // `RequestBypassToServer` charges it after its empty-bypass refusal.
+    FloodAction::ServerBypass,
 ];
 
 #[cfg(test)]
@@ -634,10 +637,12 @@ mod tests {
             action_for_opcode(cop::MULTI_SELL_CHOOSE),
             Some(FloodAction::MultiSell)
         );
-        assert_eq!(
-            action_for_opcode(cop::REQUEST_BYPASS_TO_SERVER),
-            Some(FloodAction::ServerBypass)
-        );
+        // The handlers with an early return ahead of Java's check charge
+        // their slot themselves.
+        assert_eq!(action_for_opcode(cop::REQUEST_BYPASS_TO_SERVER), None);
+        assert_eq!(action_for_opcode(cop::REQUEST_PACKAGE_SEND), None);
+        assert_eq!(action_for_opcode(cop::REQUEST_PET_USE_ITEM), None);
+        assert_eq!(action_for_ex_opcode(exop::REQUEST_POST_ATTACHMENT), None);
         // `RequestSendPost` charges `SendMail` itself, after its own checks.
         assert_eq!(action_for_ex_opcode(exop::REQUEST_SEND_POST), None);
         assert_eq!(

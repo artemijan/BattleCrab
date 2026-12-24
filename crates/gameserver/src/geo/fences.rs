@@ -43,10 +43,27 @@ impl FenceGrid {
     }
 
     /// Does the way from `from` to `to` cross a closed fence of `instance`?
+    /// Like Java, only the fences known to the start point's region count: a
+    /// fence registers into its own region (its centre's) and the 8 around it
+    /// (`WorldRegion.addVisibleObject`), so a way that starts further off
+    /// passes through.
     pub fn check_between(&self, instance: i32, from: (i32, i32, i32), to: (i32, i32, i32)) -> bool {
+        let region = |x: i32, y: i32| {
+            (
+                x >> crate::world::REGION_SHIFT,
+                y >> crate::world::REGION_SHIFT,
+            )
+        };
+        let start = region(from.0, from.1);
         self.closed.read().is_ok_and(|all| {
-            all.iter()
-                .any(|f| f.instance == instance && f.crossed_by(from, to))
+            all.iter().any(|f| {
+                // `min`/`max` are the centre less/plus the same half extent.
+                let home = region((f.min.0 + f.max.0) / 2, (f.min.1 + f.max.1) / 2);
+                f.instance == instance
+                    && (home.0 - start.0).abs() <= 1
+                    && (home.1 - start.1).abs() <= 1
+                    && f.crossed_by(from, to)
+            })
         })
     }
 }

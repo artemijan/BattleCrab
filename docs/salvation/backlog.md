@@ -167,16 +167,12 @@ need an audit first. V items come first in each group.
 - [ ] **M** In-game clock anchored to UTC midnight; Java's GameTimeTaskManager._referenceTime is local midnight, so on a non-UTC server day/night and the CharSelected clock shift — round10-player-ai §6.1, round23-backlog-other-b §1
 - [ ] **M** stopAllTasks: the SiegeFame chain keeps the old session's phase on a quick relog — round11-player-d §Not reached, round23-backlog-other-b §7
 - [ ] **M** Object form of `canSeeTarget` (false across instances) not used by the NPC AI's aggro scans (`players_in_range_los`, `summons_in_range_los`) — round12-geodata §Left, round23-backlog-other-b §11
-- [ ] **M** DoorData.checkIfDoorsBetween: an instance's door copies carry no dead flag; FenceData.checkIfFenceBetween reads the start region's fences only, the port every fence — round12-geodata §Left, round23-backlog-other-b §12
 - [ ] **M** Teleport half-price window reads UTC; Java reads server local time — round13-skill-trees-item-data §5.6, round23-backlog-other-b §15
-- [ ] **M** OffsetOnTeleport: Java's explicit no-offset teleports snap z through `getValidLocation`; the port keeps the asked-for z — round13-utility-effects §5.2, round23-backlog-other-b §16
-- [ ] **M** Flood: the hoisted gates charge before each handler's own early returns — round14-automation-handlers-flood §Left, round23-backlog-other-b §19
 - [ ] **M** Login link: `sendTempBan`/`sendMail` (SecondaryAuth, off on the dist) and `sendChangePassword` (`AllowChangePassword`, off) callers not ported — round15-lifecycle-vehicles §Left, round23-backlog-other-b §23
 - [ ] **M** Cron (`SchedulingPattern`) and LongTimeEvent dates run in UTC — round15-lifecycle-vehicles §Left; round15-quest-runtime-instances §5.4, round23-backlog-other-b §24
-- [ ] **M** GameServer boot order not compared per manager — round15-lifecycle-vehicles §Left, round23-backlog-other-b §25
-- [ ] **M** Sub-pledge clan skill rows folded into / dropped from the main set at restore; alliance names accept non-decimal numerics — round16-clans §1.3, §6.5, round23-backlog-other-b §27
+- [ ] **M** GameServer boot order not compared per manager beyond the offline-trader restore (now last, as in Java) — round15-lifecycle-vehicles §Left, round23-backlog-other-b §25, round24-backlog-other-b §7
+- [ ] **M** Sub-pledge clan skill rows folded into / dropped from the main set at restore (no per-sub-unit skill model; nothing on the dist writes them) — round16-clans §1.3, round23-backlog-other-b §27, round24-backlog-other-b §8
 - [ ] **M** Teleporter half-price window read in UTC — round17-economy-leftovers §Left, round23-backlog-other-b §31
-- [ ] **M** Performance: `Scheduler::cancel_where` rebuilds the whole timer heap (O(queue)) on a TvT stop, on each DayNight phase change that despawns groups, and on each `despawn_group` call (Arcan, megaliths, Harnak, admin) — round23-backlog-bosses §26, §Left
 - [ ] **M** `Clan.setLevel` creates a clan forum DB row (`ForumsBBSManager`, ClanRoot) when the community board is on; the port does not (nothing reads the row) — round23-backlog-other-b §3, §Left
 - [ ] **J** Timezone, user decision: the port runs on UTC throughout, so the in-game clock's midnight, the teleport half-price windows, cron and LongTimeEvent dates differ from Java's server-local time on a non-UTC host; fixing it needs port-wide timezone support — round23-backlog-other-b §1, §15, §24, §31
 

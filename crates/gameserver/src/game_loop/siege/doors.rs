@@ -203,6 +203,9 @@ pub(crate) fn damage_door(world: &mut World, door_oid: i32, damage: i32) -> bool
     if breached && instance != 0 {
         let door_id = world.objects.get_component::<Door>(&door_oid);
         if let Some(door_id) = door_id.map(|d| d.door_id) {
+            // `isDead()`: the copy stops blocking for good, even if a script
+            // or the auto-close shuts it again.
+            world.geo.doors.set_dead_in(instance, door_id, true);
             crate::game_loop::space::instances::open_close_door(world, instance, door_id, true);
         }
     } else if breached
@@ -230,7 +233,15 @@ pub(crate) fn damage_door(world: &mut World, door_oid: i32, damage: i32) -> bool
         }
     } else if breached {
         // Any other door that dies opens (`openMe`); `open_door` broadcasts
-        // the new state itself, HP included.
+        // the new state itself, HP included. It is dead too, so it no longer
+        // blocks once the auto-close shuts it.
+        if let Some(door_id) = world
+            .objects
+            .get_component::<Door>(&door_oid)
+            .map(|d| d.door_id)
+        {
+            world.geo.doors.set_dead(door_id, true);
+        }
         crate::game_loop::npc::doors::open_door(world, door_oid);
     } else {
         // Java `Door.reduceCurrentHp` → `broadcastStatusUpdate`: the gate's HP

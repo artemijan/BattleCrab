@@ -40,9 +40,16 @@ pub struct DoorGrid {
     /// region's `_doors`), so a lookup at a segment's start cell finds every
     /// door near it.
     by_region: HashMap<(i32, i32), Vec<u32>>,
-    /// Per live instance, its own doors (by index) and whether each is open:
+    /// Per live instance, its own doors (by index) and each copy's state:
     /// inside, these block and the world's do not (`instance.getDoors()`).
-    instances: RwLock<HashMap<i32, HashMap<u32, bool>>>,
+    instances: RwLock<HashMap<i32, HashMap<u32, CopyState>>>,
+}
+
+/// An instance's copy of a door: its own `_open` and `isDead()`.
+#[derive(Default, Clone, Copy)]
+struct CopyState {
+    open: bool,
+    dead: bool,
 }
 
 impl DoorGrid {
@@ -117,7 +124,21 @@ impl DoorGrid {
     /// An instance's own copy of a door opens or closes, or comes to be.
     pub fn set_open_in(&self, instance: i32, door_id: i32, open: bool) {
         if let (Some(&idx), Ok(mut all)) = (self.by_id.get(&door_id), self.instances.write()) {
-            all.entry(instance).or_default().insert(idx, open);
+            all.entry(instance)
+                .or_default()
+                .entry(idx)
+                .or_default()
+                .open = open;
+        }
+    }
+
+    /// An instance's own copy of a door is broken down (`doDie`): like a
+    /// world door, a dead copy no longer blocks, even if it closes again.
+    pub fn set_dead_in(&self, instance: i32, door_id: i32, dead: bool) {
+        if let (Some(&idx), Ok(mut all)) = (self.by_id.get(&door_id), self.instances.write())
+            && let Some(copy) = all.get_mut(&instance).and_then(|doors| doors.get_mut(&idx))
+        {
+            copy.dead = dead;
         }
     }
 
@@ -157,10 +178,14 @@ impl DoorGrid {
                 && door.node_x[0] != 0
                 && door.crossed_by((x, y, z), (tx, ty, tz), double_face_check)
         };
+        // `instance.getDoors()`, with the same `isDead() || isOpen()` skip.
         if instance != 0 {
             return self.instances.read().is_ok_and(|all| {
-                all.get(&instance)
-                    .is_some_and(|doors| doors.iter().any(|(&idx, &open)| !open && crosses(idx)))
+                all.get(&instance).is_some_and(|doors| {
+                    doors
+                        .iter()
+                        .any(|(&idx, copy)| !copy.open && !copy.dead && crosses(idx))
+                })
             });
         }
         let region = (

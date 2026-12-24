@@ -1435,12 +1435,18 @@ pub(crate) fn schedule_line_respawn(
     } else {
         min
     };
+    let epoch = world
+        .respawn_epochs
+        .get(&(spawn_idx, group_idx))
+        .copied()
+        .unwrap_or(0);
     world.scheduler.schedule(
         world.tick + delay_secs as u64 * 10,
         ScheduledTask::NpcRespawn {
             spawn_idx,
             group_idx,
             npc_idx,
+            epoch,
         },
     );
     delay_secs

@@ -863,6 +863,9 @@ pub enum ScheduledTask {
         spawn_idx: usize,
         group_idx: usize,
         npc_idx: usize,
+        /// The group's `World::respawn_epochs` when armed; stale once the
+        /// group was despawned since.
+        epoch: u32,
     },
     /// A leader-requested clan dissolution came due (`ClanTable.
     /// scheduleRemoveClan`): destroy the clan if `dissolving_expiry_time` is

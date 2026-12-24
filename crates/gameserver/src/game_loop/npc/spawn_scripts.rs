@@ -101,7 +101,7 @@ fn apply_phase(world: &mut World, night: bool, boot: bool) -> usize {
             }
         }
     }
-    // `despawnAll`'s pending respawns, all groups in one pass over the queue.
+    // `despawnAll`'s pending respawns.
     cancel_respawns(world, &gone);
     placed
 }
@@ -147,17 +147,14 @@ pub(crate) fn despawn_group(world: &mut World, spawn_idx: usize, group_idx: usiz
     cancel_respawns(world, &[(spawn_idx, group_idx)]);
 }
 
-/// The pending `NpcRespawn`s of these groups' lines, dropped. One pass over
-/// the whole scheduler queue (O(n)), so callers batch their groups.
+/// The pending `NpcRespawn`s of these groups' lines, called off: each
+/// group's respawn generation moves on, so they no-op when they fire. O(1)
+/// per group; the timer queue is left alone.
 fn cancel_respawns(world: &mut World, groups: &[(usize, usize)]) {
-    if groups.is_empty() {
-        return;
+    for &group in groups {
+        let epoch = world.respawn_epochs.entry(group).or_insert(0);
+        *epoch = epoch.wrapping_add(1);
     }
-    let groups: std::collections::HashSet<(usize, usize)> = groups.iter().copied().collect();
-    world.scheduler.cancel_where(|t| {
-        matches!(t, crate::scheduler::ScheduledTask::NpcRespawn { spawn_idx, group_idx, .. }
-            if groups.contains(&(*spawn_idx, *group_idx)))
-    });
 }
 
 /// The standing half of [`despawn_group`].
