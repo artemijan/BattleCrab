@@ -589,3 +589,13 @@ Audits: `parity-audit-2026-12-24-round29-backlog-*` (two slices).
 | AI/quests | a chase whose target is already in reach arrives at once and still announces the move; a sub-unit NPC arrival runs all of `onActionArrived` (skipped while casting, a route goes on to its next point, a leg under way is dropped, a pawn chase sends StopMove; J, fixed: a walker waiting at its node does not skip one); Q493's log list goes to the killer once, as `Quest.addKillId` sends it |
 | UserInfo | passive refreshes (equip, dyes, skill learn, subclass, cursed weapon, HP- and world-gated passives, enter-world), the night flip, options and clan passives send the masked UserInfo of the stats they moved, plus CharInfo to onlookers; an option's own stat buff now sends one at all; ability learn, leader handover, equip, level change and transforms keep Java's full UserInfo |
 
+## Round 30 (2026-12-24)
+
+Audit: `parity-audit-2026-12-24-round30-backlog-tail.md`.
+
+| What | Result |
+|---|---|
+| Arrival | the movement-tick NPC arrival shares `onActionArrived` with the in-place one: skipped while casting, the next route point, `clientStoppedMoving`'s StopMove after a pawn chase, MOVE_TO → ACTIVE and the think (J, fixed: a mover casting at a route point is walked on, not left stuck) |
+| UserInfo | the expertise refresh sends the masked UserInfo + CharInfo before the skill list; the weight refresh sends the masked UserInfo, EtcStatusUpdate and the full UserInfo as `refreshOverloaded(true)`; the quest attribute and admin skill-removal paths compared, match |
+| Merge | the movement-tick arrival picks NPCs by their `Npc` component, not by object-id range |
+

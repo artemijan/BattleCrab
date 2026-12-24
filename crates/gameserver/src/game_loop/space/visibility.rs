@@ -1129,7 +1129,7 @@ pub(crate) fn movement_tick(world: &mut World) {
         // and then `ON_NPC_MOVE_FINISHED` for every NPC whatever its AI
         // (players run their own and never reach it). Java notifies async,
         // so it lands after the think.
-        if crate::game_loop::combat::is_npc_oid(*id) {
+        if world.objects.has_component::<crate::model::npc::Npc>(id) {
             if crate::game_loop::npc::ai::on_npc_action_arrived(world, *id)
                 && let Some(npc_id) = crate::game_loop::npc::npc_id_of(world, *id)
             {
