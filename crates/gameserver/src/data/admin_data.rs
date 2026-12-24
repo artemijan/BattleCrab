@@ -77,7 +77,7 @@ impl AccessLevel {
 #[derive(Debug, Clone, serde::Serialize, serde::Deserialize)]
 pub struct AdminCommandAccessRight {
     pub command: String,
-    /// Required access level (Java default 7 when the attribute is absent).
+    /// Required access level (`getInt("accessLevel", 100)` when absent).
     pub access_level: i32,
     pub require_confirm: bool,
     /// `description` — what `//commands` lists beside the command.

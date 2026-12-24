@@ -779,7 +779,10 @@ pub(crate) fn handle_say2(world: &mut World, client_id: u32, body: &[u8]) {
         }
         // Server-sent only (ferry announcements / event announcements); a
         // client never legitimately originates these, so drop them.
-        ChatType::Boat | ChatType::Announcement | ChatType::CriticalAnnounce => {}
+        ChatType::Boat
+        | ChatType::Announcement
+        | ChatType::CriticalAnnounce
+        | ChatType::Battlefield => {}
     }
 }
 

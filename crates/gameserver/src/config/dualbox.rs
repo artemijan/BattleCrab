@@ -19,9 +19,10 @@ pub struct DualboxConfig {
     /// `DualboxCheckMaxPlayersPerIP` — characters per IP allowed in game at
     /// once (0 here: unlimited). Read at character select.
     pub max_players_per_ip: i32,
-    /// `DualboxCheckMaxOlympiadParticipantsPerIP` (1 here). No consumer yet.
+    /// `DualboxCheckMaxOlympiadParticipantsPerIP` (0 here: unlimited). No
+    /// consumer yet.
     pub max_olympiad_participants_per_ip: i32,
-    /// `DualboxCheckMaxL2EventParticipantsPerIP` (**1** here) — participants per
+    /// `DualboxCheckMaxL2EventParticipantsPerIP` (0 here: unlimited) — participants per
     /// IP in an event, read by the TvT registration gate. `0` means unlimited,
     /// and Java skips the check entirely at 0 rather than treating it as a cap.
     pub max_event_participants_per_ip: i32,

@@ -19,7 +19,9 @@
 
 use crate::game_loop::character::inventory;
 use crate::game_loop::combat::duel;
-use crate::game_loop::helpers::{is_dead, nth_arg, player_name_or_empty, send_message};
+use crate::game_loop::helpers::{
+    format_amount, is_dead, nth_arg, player_name_or_empty, send_message,
+};
 use crate::game_loop::net::broadcast;
 use crate::game_loop::skills::skill_by_id;
 use crate::model::Player;
@@ -103,10 +105,15 @@ fn start(world: &mut World, client_id: u32, player_oid: i32, args: &[&str]) {
         );
         return;
     }
-    // Java builds `"BUFF SELL: " + params` and rejects the whole thing over 40
-    // characters — the message says 29 because the prefix is 11 long.
-    let title = format!("BUFF SELL: {}", args.join(" "));
-    if title.chars().count() > 40 {
+    // Java builds `"BUFF SELL: "` plus every word followed by a space, and
+    // rejects the whole thing over 40 characters — the message says 29 because
+    // the prefix is 11 long (the trailing space counts too).
+    let mut title = String::from("BUFF SELL: ");
+    for word in args {
+        title.push_str(word);
+        title.push(' ');
+    }
+    if title.encode_utf16().count() > 40 {
         send_message(
             world,
             client_id,
@@ -154,7 +161,10 @@ fn stop(world: &mut World, client_id: u32, player_oid: i32) {
 }
 
 /// `SellBuffsManager.canStartSellBuffs` — the state gate, message and all.
-/// Two of Java's legs have no port equivalent and are noted at the site.
+///
+/// J, fixed: Java has this gate but **nothing calls it**, so a dead, chaotic,
+/// fishing, mounted or transformed character could open a buff shop anywhere,
+/// a jail included. It runs here before the shop opens, as its messages mean.
 fn can_start(world: &World, client_id: u32, player_oid: i32) -> bool {
     let refuse = |text: &str| {
         send_message(world, client_id, text);
@@ -217,36 +227,142 @@ fn can_start(world: &World, client_id: u32, player_oid: i32) -> bool {
 /// `sendBuffChoiceMenu` — the paged list of *addable* skills: known, on the
 /// `SellBuffData.xml` whitelist, and not already listed.
 fn send_buff_choice_menu(world: &World, client_id: u32, player_oid: i32, index: usize) {
-    let candidates = addable_skills(world, player_oid);
-    let mut rows = String::new();
-    for (skill_id, level) in candidates.iter().skip(index).take(PAGE_SIZE) {
-        let name = skill_name(world, *skill_id, *level);
-        rows.push_str(&format!(
-            "<tr><td><a action=\"bypass sellbuffaddskill {skill_id} $price\">{name}</a></td>\
-             <td><edit var=\"price\" width=100></td></tr>"
-        ));
-    }
-    rows.push_str(&pager("sellbuffadd", index, candidates.len()));
-    let html = read_page(world, player_oid, "BuffChoice.html").replace("%list%", &rows);
+    let html = read_page(world, player_oid, "BuffChoice.html")
+        .replace("%list%", &build_skill_menu(world, player_oid, index));
     crate::game_loop::community_board::send_cb_html(world, client_id, &html);
 }
 
-/// `sendBuffEditMenu` — the listed buffs, each with a re-price and a remove
-/// link. Java reuses `BuffChoice.html` for this page too.
+/// `sendBuffEditMenu` — the listed buffs, each with a re-price box and a
+/// remove button. Java reuses `BuffChoice.html` for this page too.
 fn send_buff_edit_menu(world: &World, client_id: u32, player_oid: i32) {
-    let list = sell_list(world, player_oid);
-    let mut rows = String::new();
-    for (skill_id, price) in &list {
-        let level = known_level(world, player_oid, *skill_id).unwrap_or(1);
-        let name = skill_name(world, *skill_id, level);
-        rows.push_str(&format!(
-            "<tr><td>{name}</td><td>{price}</td>\
-             <td><a action=\"bypass sellbuffchangeprice {skill_id} $price\">Change</a></td>\
-             <td><a action=\"bypass sellbuffremove {skill_id}\">Remove</a></td></tr>"
+    let html = read_page(world, player_oid, "BuffChoice.html")
+        .replace("%list%", &build_edit_menu(world, player_oid));
+    crate::game_loop::community_board::send_cb_html(world, client_id, &html);
+}
+
+/// A header cell of the menus' tables: a dead button as a column title.
+fn header_cell(value: &str, width: i32) -> String {
+    format!(
+        "<td> <button action=\"\" value=\"{value}\" width={width} height=23 back=\"L2UI_CT1.OlympiadWnd_DF_Watch_Down\" fore=\"L2UI_CT1.OlympiadWnd_DF_Watch\"> </td>"
+    )
+}
+
+/// The table every menu opens with, and its header row.
+fn table_head(columns: &[(&str, i32)]) -> String {
+    let mut sb = String::from(
+        "<table border=0 cellpadding=0 cellspacing=0 background=\"L2UI_CH3.refinewnd_back_Pattern\"><tr><td><br><br><br></td></tr><tr><td fixwidth=\"10\"></td>",
+    );
+    for (value, width) in columns {
+        sb.push_str(&header_cell(value, *width));
+    }
+    sb.push_str("<td fixwidth=\"20\"></td></tr>");
+    sb
+}
+
+/// A skill row's icon, name (with `+N` past level 100) and level cells.
+fn skill_cells(world: &World, skill: &crate::model::skill::Skill) -> String {
+    let (name_tail, level) = if skill.level > 100 {
+        (
+            format!("<font color=\"LEVEL\"> + {}</font></td>", skill.level % 100),
+            world.data.skill_data.max_level(skill.id),
+        )
+    } else {
+        ("</td>".to_string(), skill.level)
+    };
+    format!(
+        "<td align=center><img src=\"{}\" width=\"32\" height=\"32\"></td><td align=left>{}{name_tail}<td align=center>{level}</td>",
+        skill.icon, skill.name
+    )
+}
+
+/// The previous/next buttons Java puts under a paged menu.
+fn pager(bypass: &str, previous: Option<usize>, next: Option<usize>) -> String {
+    let mut sb = String::from("<table width=\"250\" border=\"0\"><tr>");
+    if let Some(i) = previous {
+        sb.push_str(&format!(
+            "<td align=left><button value=\"Previous Page\" action=\"bypass -h {bypass} {i}\" width=\"100\" height=\"30\" back=\"L2UI_ct1.button_df\" fore=\"L2UI_ct1.button_df\"></td>"
         ));
     }
-    let html = read_page(world, player_oid, "BuffChoice.html").replace("%list%", &rows);
-    crate::game_loop::community_board::send_cb_html(world, client_id, &html);
+    if let Some(i) = next {
+        sb.push_str(&format!(
+            "<td align=right><button value=\"Next Page\" action=\"bypass -h {bypass} {i}\" width=\"100\" height=\"30\" back=\"L2UI_ct1.button_df\" fore=\"L2UI_ct1.button_df\"></td>"
+        ));
+    }
+    sb.push_str("</tr></table>");
+    sb
+}
+
+/// Java's paging: a previous page from index 10 on, a next one while more
+/// than `index + 10` entries remain.
+fn page_links(index: usize, count: usize) -> (Option<usize>, Option<usize>) {
+    let next = (count > PAGE_SIZE && count > index + PAGE_SIZE).then_some(index + PAGE_SIZE);
+    let previous = (index >= PAGE_SIZE).then(|| index - PAGE_SIZE);
+    (previous, next)
+}
+
+/// `SellBuffsManager.buildSkillMenu`.
+fn build_skill_menu(world: &World, player_oid: i32, index: usize) -> String {
+    let candidates = addable_skills(world, player_oid);
+    let (previous, next) = page_links(index, candidates.len());
+    let mut sb = table_head(&[
+        ("Icon", 100),
+        ("Name", 175),
+        ("Level", 150),
+        ("Price", 150),
+        ("Action", 125),
+    ]);
+    let page: Vec<_> = candidates
+        .iter()
+        .skip(index)
+        .take(PAGE_SIZE)
+        .filter_map(|&(id, level)| skill_by_id(world, id, level))
+        .collect();
+    if page.is_empty() {
+        sb.push_str("</table><br><br><br>At this moment you cannot add any buffs!");
+    } else {
+        for skill in &page {
+            let id = skill.id;
+            sb.push_str(&format!(
+                "<tr><td fixwidth=\"20\"></td>{}<td align=center><edit var=\"price_{id}\" width=120 type=\"number\"></td><td align=center fixwidth=\"50\"><button value=\"Add Buff\" action=\"bypass -h sellbuffaddskill {id} $price_{id}\" width=\"85\" height=\"26\" back=\"L2UI_ct1.button_df\" fore=\"L2UI_ct1.button_df\"></td></tr><tr><td><br><br></td></tr>",
+                skill_cells(world, skill)
+            ));
+        }
+        sb.push_str("</table>");
+    }
+    sb.push_str(&pager("sellbuffadd", previous, next));
+    sb
+}
+
+/// `SellBuffsManager.buildEditMenu`.
+fn build_edit_menu(world: &World, player_oid: i32) -> String {
+    let list = sell_list(world, player_oid);
+    let mut sb = table_head(&[
+        ("Icon", 75),
+        ("Name", 150),
+        ("Level", 75),
+        ("Old Price", 100),
+        ("New Price", 125),
+        ("Action", 125),
+        ("Remove", 85),
+    ]);
+    if list.is_empty() {
+        sb.push_str("</table><br><br><br>You don't have added any buffs yet!");
+        return sb;
+    }
+    for &(skill_id, price) in &list {
+        let Some(skill) = known_level(world, player_oid, skill_id)
+            .and_then(|level| skill_by_id(world, skill_id, level))
+        else {
+            continue;
+        };
+        sb.push_str(&format!(
+            "<tr><td fixwidth=\"20\"></td>{}<td align=center> {} </td><td align=center><edit var=\"price_{skill_id}\" width=120 type=\"number\"></td><td align=center><button value=\"Edit\" action=\"bypass -h sellbuffchangeprice {skill_id} $price_{skill_id}\" width=\"85\" height=\"26\" back=\"L2UI_ct1.button_df\" fore=\"L2UI_ct1.button_df\"></td><td align=center><button value=\" X \" action=\"bypass -h sellbuffremove {skill_id}\" width=\"26\" height=\"26\" back=\"L2UI_ct1.button_df\" fore=\"L2UI_ct1.button_df\"></td></tr><tr><td><br><br></td></tr>",
+            skill_cells(world, &skill),
+            format_amount(price),
+        ));
+    }
+    sb.push_str("</table>");
+    sb
 }
 
 /// `sellbuffaddskill <skillId> <price>` — the price bounds and the list cap are
@@ -386,7 +502,9 @@ pub(crate) fn buy_menu(world: &mut World, client_id: u32, player_oid: i32, args:
     send_buff_menu(world, client_id, player_oid, seller, index);
 }
 
-/// `SellBuffsManager.sendBuffMenu`.
+/// `SellBuffsManager.sendBuffMenu`. The range check is the bypass's
+/// (`isInsideRadius3D(seller, INTERACTION_DISTANCE)`), kept here because every
+/// caller makes it.
 pub(crate) fn send_buff_menu(
     world: &World,
     client_id: u32,
@@ -399,26 +517,71 @@ pub(crate) fn send_buff_menu(
     {
         return;
     }
-    let list = sell_list(world, seller_oid);
-    if list.is_empty() {
+    if sell_list(world, seller_oid).is_empty() {
         return;
     }
-    let mut rows = String::new();
-    for (skill_id, price) in list.iter().skip(index).take(PAGE_SIZE) {
-        let level = known_level(world, seller_oid, *skill_id).unwrap_or(1);
-        let name = skill_name(world, *skill_id, level);
-        rows.push_str(&format!(
-            "<tr><td><a action=\"bypass sellbuffbuyskill {seller_oid} {skill_id} {index}\">\
-             {name}</a></td><td>{price}</td></tr>"
+    let html = read_page(world, buyer_oid, "BuffBuyMenu.html")
+        .replace("%list%", &build_buff_menu(world, seller_oid, index));
+    crate::game_loop::community_board::send_cb_html(world, client_id, &html);
+}
+
+/// `SellBuffsManager.buildBuffMenu`: the seller's MP gauge over ten rows,
+/// padded with empty ones, then the page buttons.
+fn build_buff_menu(world: &World, seller_oid: i32, index: usize) -> String {
+    let list = sell_list(world, seller_oid);
+    let (previous, next) = page_links(index, list.len());
+    let page: Vec<(i32, i64)> = list.iter().skip(index).take(PAGE_SIZE).copied().collect();
+    let mut empty_fields = PAGE_SIZE - page.len();
+    let (cur_mp, max_mp) = world
+        .objects
+        .get_component::<crate::model::components::stats::Vitals>(&seller_oid)
+        .map_or((0, 0), |v| (v.cur_mp as i64, v.max_mp as i64));
+    let payment = world
+        .data
+        .item_data
+        .get(world.cfg.sell_buffs.payment_id)
+        .map(|t| t.name.clone())
+        .unwrap_or_default();
+    let mut sb = String::from("<br>");
+    sb.push_str(&crate::game_loop::npc::view::gauge(
+        250,
+        cur_mp,
+        max_mp,
+        crate::game_loop::npc::view::GaugeKind::Mp,
+    ));
+    sb.push_str("<br>");
+    sb.push_str(&table_head(&[
+        ("Icon", 75),
+        ("Name", 175),
+        ("Level", 85),
+        ("MP Cost", 100),
+        ("Price", 200),
+        ("Action", 100),
+    ]));
+    for (skill_id, price) in page {
+        let Some(skill) = known_level(world, seller_oid, skill_id)
+            .and_then(|level| skill_by_id(world, skill_id, level))
+        else {
+            empty_fields += 1;
+            continue;
+        };
+        sb.push_str(&format!(
+            "<tr><td fixwidth=\"20\"></td>{}<td align=center> <font color=\"1E90FF\">{}</font></td><td align=center> {} <font color=\"LEVEL\"> {payment}</font> </td><td align=center fixwidth=\"50\"><button value=\"Buy Buff\" action=\"bypass -h sellbuffbuyskill {seller_oid} {skill_id} {index}\" width=\"85\" height=\"26\" back=\"L2UI_ct1.button_df\" fore=\"L2UI_ct1.button_df\"></td></tr><tr><td><br><br></td></tr>",
+            skill_cells(world, &skill),
+            skill.mp_consume * world.cfg.sell_buffs.mp_multiplier,
+            format_amount(price),
         ));
     }
-    rows.push_str(&pager(
+    for _ in 0..empty_fields {
+        sb.push_str("<tr><td fixwidth=\"20\" height=\"32\"></td><td align=center></td><td align=left></td><td align=center></td><td align=center></font></td><td align=center></td><td align=center fixwidth=\"50\"></td></tr><tr><td><br><br></td></tr>");
+    }
+    sb.push_str("</table>");
+    sb.push_str(&pager(
         &format!("sellbuffbuymenu {seller_oid}"),
-        index,
-        list.len(),
+        previous,
+        next,
     ));
-    let html = read_page(world, buyer_oid, "BuffBuyMenu.html").replace("%list%", &rows);
-    crate::game_loop::community_board::send_cb_html(world, client_id, &html);
+    sb
 }
 
 /// `sellbuffbuyskill <sellerObjId> <skillId> [index]` — the transaction:
@@ -437,18 +600,10 @@ fn buy_skill(world: &mut World, client_id: u32, buyer_oid: i32, args: &[&str]) {
     {
         return;
     }
-    let Some(price) = sell_list(world, seller_oid)
-        .iter()
-        .find(|(id, _)| *id == skill_id)
-        .map(|(_, price)| *price)
-    else {
-        // Java still re-shows the menu when the holder is missing.
-        send_buff_menu(world, client_id, buyer_oid, seller_oid, index);
-        return;
-    };
     let Some(skill) = skill_by_id(world, skill_id, level) else {
         return;
     };
+    // Java checks the seller's MP before it looks for the listing.
     let mp_cost = (skill.mp_consume * world.cfg.sell_buffs.mp_multiplier) as f64;
     let seller_mp = world
         .objects
@@ -464,6 +619,15 @@ fn buy_skill(world: &mut World, client_id: u32, buyer_oid: i32, args: &[&str]) {
         send_buff_menu(world, client_id, buyer_oid, seller_oid, index);
         return;
     }
+    let Some(price) = sell_list(world, seller_oid)
+        .iter()
+        .find(|(id, _)| *id == skill_id)
+        .map(|(_, price)| *price)
+    else {
+        // Java still re-shows the menu when the holder is missing.
+        send_buff_menu(world, client_id, buyer_oid, seller_oid, index);
+        return;
+    };
     let payment_id = world.cfg.sell_buffs.payment_id;
     let paid = world
         .objects
@@ -548,25 +712,6 @@ fn skill_name(world: &World, skill_id: i32, level: i32) -> String {
         .get(skill_id, level)
         .map(|s| s.name.clone())
         .unwrap_or_else(|| format!("Skill {skill_id}"))
-}
-
-/// `Util.checkIfInRange(Npc.INTERACTION_DISTANCE, …, true)` — 3D.
-/// The previous/next links Java appends under each page.
-fn pager(bypass: &str, index: usize, total: usize) -> String {
-    let mut out = String::new();
-    if index >= PAGE_SIZE {
-        out.push_str(&format!(
-            "<tr><td><a action=\"bypass {bypass} {}\">Previous</a></td></tr>",
-            index - PAGE_SIZE
-        ));
-    }
-    if total > index + PAGE_SIZE {
-        out.push_str(&format!(
-            "<tr><td><a action=\"bypass {bypass} {}\">Next</a></td></tr>",
-            index + PAGE_SIZE
-        ));
-    }
-    out
 }
 
 fn read_page(world: &World, viewer_oid: i32, file: &str) -> String {

@@ -738,6 +738,9 @@ pub(crate) fn apply_due_tasks(world: &mut World) {
             ScheduledTask::BotReportPointsReset => {
                 bot_report::handle_points_reset(world);
             }
+            ScheduledTask::PremiumExpire { object_id, end } => {
+                crate::game_loop::admin::premium::handle_expire(world, object_id, end);
+            }
             ScheduledTask::SiegeEnd {
                 castle_id,
                 end_tick,

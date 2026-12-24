@@ -350,7 +350,6 @@ need an audit first. V items come first in each group.
 - [ ] **M** Counter and reflect skip their Rnd roll when the chance is ≤ 0, where Java still uses it up (RNG shape) — round8-stats-formulas §Left as they are
 - [ ] **M** Not compared: transform base accuracy and evasion, calcAtkSpdMultiplier under a transform — round8-stats-formulas §Not reached
 - [ ] **M** Not compared line by line: Formulas.calcLethal — round8-stats-formulas §Not reached
-- [ ] **M** SellBuffsManager community-board menus: row html/layout not compared — round9-town-npcs §Not reached
 - [ ] **M** Not reached: UserInfo.isSubclassLocked and the MULTILANG_ENABLE localisation pass — round9-info-packets §Not reached
 - [ ] **M** Not audited: Player shortcut and macro wrappers — round10-player-a §Not reached
 - [ ] **M** Not audited: getRace's PLAYER_RACE variable (Balthus Knight creation race) and getBaseTemplate's original class — round10-player-a §Not reached
@@ -433,7 +432,6 @@ need an audit first. V items come first in each group.
 - [ ] **M** Player.canLogout isSubclassLocked — round9-session §4.2 (a class change runs inside one packet)
 - [ ] **M** EnterWorld branches: PC café points, attendance, wedding, restart schedule, server news, screen welcome, delayed HWID checks, fake players, CnameTemplate, StartingLevel/SP — round9-session §Not reached (configs off or inert)
 - [ ] **M** EffectList is7Signs exemption from limit eviction — round9-skill-runtime §3.4 (no Seven Signs skill)
-- [ ] **M** sellbuffbuyskill holder lookup before the seller MP check — round9-town-npcs §SellBuff (unreachable)
 - [ ] **M** TeleportToUndergroundColiseum `.htm` echo — round9-town-npcs §Compared (nothing sends it)
 - [ ] **M** Teleport sends one ActionFailed; Java sends NORMAL and NORMAL_SECOND — round10-combat-packets §3.9 (no DoubleCast skill on the dist)
 - [ ] **M** Npc talk blocking (notMoveUntil, NpcTalkBlockingTime, PLAYER_MOVEMENT_BLOCK_TIME) — round10-combat-packets §Not reached, round10-item-click-handlers §Not reached (inert at dist value 0)
@@ -441,7 +439,6 @@ need an audit first. V items come first in each group.
 - [ ] **M** MercTicket refusals send an extra ActionFailed — round10-item-click-handlers §3.3 (client-only, no state change)
 - [ ] **M** NpcClick fake-player follow — round10-item-click-handlers §Not reached (no fake players)
 - [ ] **M** useEquippableItem's abortAttack() — round10-player-a §1.5 (unreachable: a mid-swing equip is queued)
-- [ ] **M** PlayerStat.setStartingExp — round10-player-a §Not reached (EnableBotReportButton off)
 - [ ] **M** DecayTaskManager player branch OfflinePlayLogoutOnDeath / DisconnectAfterDeath — round10-player-ai §Not reached (offline play off; DisconnectAfterDeath False)
 - [ ] **M** disarmWeapons combat-flag refusal and abortAttack() — round10-player-b §5.1 (unreachable)
 - [ ] **M** startOfflinePlay — round10-player-b §Not reached (offline play off)

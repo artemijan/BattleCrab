@@ -1034,6 +1034,14 @@ pub enum ScheduledTask {
     /// back to 7, at `BotReportPointsResetHour`. Separate from `DailyReset`:
     /// Java schedules it on its own clock (00:00 here, not 06:30).
     BotReportPointsReset,
+    /// `PremiumManager.PremiumExpireTask` — an online character's premium
+    /// runs out: `setPremiumStatus(false)` sends `ExBrPremiumState`. `end` is
+    /// the expiry it was armed for; one the account has since moved on from
+    /// (extended or removed) does nothing.
+    PremiumExpire {
+        object_id: i32,
+        end: i64,
+    },
     /// `Siege.ScheduleEndSiegeTask`: one hop of a castle siege's end
     /// countdown — warn both sides, or end the siege once `end_tick` (the
     /// siege's `_siegeEndDate` when the hop was armed) has passed.

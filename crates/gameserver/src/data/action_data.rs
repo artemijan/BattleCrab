@@ -34,10 +34,14 @@ pub struct ActionRow {
     pub option: i32,
 }
 
-#[derive(Clone, serde::Serialize, serde::Deserialize)]
+#[derive(Clone, Default, serde::Serialize, serde::Deserialize)]
 pub struct ActionData {
     action_ids: Vec<i32>,
     rows: HashMap<i32, ActionRow>,
+    /// Java `_actionSkillData`: a `PetSkillUse`/`ServitorSkillUse` row's skill
+    /// id → its action id (a later row for the same skill wins, as `put` does).
+    #[serde(default)]
+    skill_actions: HashMap<i32, i32>,
 }
 
 impl ActionData {
@@ -47,6 +51,7 @@ impl ActionData {
     pub fn load_from(file_path: &str) -> Self {
         let mut action_ids = Vec::new();
         let mut rows: HashMap<i32, ActionRow> = HashMap::new();
+        let mut skill_actions: HashMap<i32, i32> = HashMap::new();
         let full_path = format!("{file_path}{ACTION_DATA_FILE}");
         let content = std::fs::read_to_string(&full_path).unwrap_or_else(|e| {
             let cwd = std::env::current_dir().unwrap();
@@ -60,15 +65,14 @@ impl ActionData {
                         continue;
                     };
                     action_ids.push(id);
-                    rows.insert(
-                        id,
-                        ActionRow {
-                            handler: attr("handler").unwrap_or_default(),
-                            option: attr("option")
-                                .and_then(|v| v.parse::<i32>().ok())
-                                .unwrap_or(0),
-                        },
-                    );
+                    let handler = attr("handler").unwrap_or_default();
+                    let option = attr("option")
+                        .and_then(|v| v.parse::<i32>().ok())
+                        .unwrap_or(0);
+                    if handler == "PetSkillUse" || handler == "ServitorSkillUse" {
+                        skill_actions.insert(option, id);
+                    }
+                    rows.insert(id, ActionRow { handler, option });
                 }
                 _ => {}
             }
@@ -81,7 +85,11 @@ impl ActionData {
                 .filter(|r| r.handler == "ServitorSkillUse")
                 .count()
         );
-        Self { action_ids, rows }
+        Self {
+            action_ids,
+            rows,
+            skill_actions,
+        }
     }
 
     pub fn action_ids(&self) -> &[i32] {
@@ -97,10 +105,14 @@ impl ActionData {
 
     #[doc(hidden)]
     pub fn empty() -> Self {
-        Self {
-            action_ids: Vec::new(),
-            rows: HashMap::new(),
-        }
+        Self::default()
+    }
+
+    /// Java `getSkillActionId`: the summon action-bar button that casts
+    /// `skill_id`, or `-1`. `SkillCaster.startCasting` puts it in a summon's
+    /// `MagicSkillUse` so the client greys that button for the reuse.
+    pub fn skill_action_id(&self, skill_id: i32) -> i32 {
+        self.skill_actions.get(&skill_id).copied().unwrap_or(-1)
     }
 
     /// The skill an action id tells the servitor to cast, if it is one of the
@@ -125,6 +137,9 @@ impl ActionData {
     #[cfg(test)]
     pub fn insert_row_for_test(&mut self, action_id: i32, handler: &str, option: i32) {
         self.action_ids.push(action_id);
+        if handler == "PetSkillUse" || handler == "ServitorSkillUse" {
+            self.skill_actions.insert(option, action_id);
+        }
         self.rows.insert(
             action_id,
             ActionRow {

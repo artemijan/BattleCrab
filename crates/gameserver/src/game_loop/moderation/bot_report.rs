@@ -25,7 +25,6 @@ use std::collections::HashMap;
 use crate::config::bot_report::BotReportConfig;
 use crate::game_loop::clans;
 use crate::model::Player;
-use crate::model::components::space::Position;
 use crate::network::server_packets::{SmParam, sm_ids};
 use crate::scheduler::ms_to_ticks;
 use crate::world::World;
@@ -48,6 +47,31 @@ pub const CHAT_BLOCK_ID: i32 = -5;
 /// the id; it stays as the name for it.
 #[allow(dead_code)]
 pub const BOT_REPORT_ACTION_ID: i32 = 65;
+
+/// Java `PlayerStat._startingXp`: the character's exp when this session
+/// entered the world. `reportBot` refuses a target whose exp still equals it.
+#[derive(bevy_ecs::component::Component, Debug, Clone, Copy)]
+pub struct StartingExp(pub i64);
+
+/// `setStartingExp(getExp())` at `EnterWorld`, under `EnableBotReportButton`
+/// (Java's setter ignores the call with the feature off).
+///
+/// Round 16 (J): Java has the setter and the check but **no caller** of the
+/// setter, so `_startingXp` stays 0 and the check means "the target has no
+/// exp at all" rather than what its message says ("has not acquired any XP
+/// after connecting"). The snapshot is taken here, as the message means.
+pub(crate) fn on_enter_world(world: &mut World, player_oid: i32) {
+    if !world.cfg.bot_report.enabled {
+        return;
+    }
+    if let Some(exp) = world
+        .objects
+        .get_component::<Player>(&player_oid)
+        .map(|p| p.exp)
+    {
+        world.objects.add_components(&player_oid, StartingExp(exp));
+    }
+}
 
 /// Java `ReporterCharData`: a reporter's daily budget.
 #[derive(Debug, Clone, Copy)]
@@ -194,22 +218,23 @@ fn check_report(world: &World, reporter_oid: i32, target_oid: i32) -> Result<(),
         return Err(Refusal::Silent);
     }
 
-    // Peace / PvP zones are off limits.
-    if let Some(pos) = world.objects.get_component::<Position>(&target_oid) {
-        use crate::data::zone_data::ZoneKind;
-        let protected = world
-            .data
-            .zone_data
-            .zones_at(pos.x, pos.y, pos.z)
-            .any(|z| matches!(z.kind, ZoneKind::Peace | ZoneKind::Pvp));
-        if protected {
-            return Err(Refusal::Sm(
-                sm_ids::YOU_CANNOT_REPORT_A_CHARACTER_IN_THIS_AREA,
-            ));
-        }
+    // `isInsideZone(PEACE) || isInsideZone(PVP)`: an active siege zone counts
+    // as PvP (`SiegeZone.onEnter` sets `ZoneId.PVP` while the siege runs), and
+    // a PvP instance as PvP rather than peace, as Java's zone ids have them.
+    use crate::data::zone_data::ZoneKind;
+    use crate::game_loop::space::zones::in_zone;
+    let protected = in_zone(world, target_oid, ZoneKind::Peace)
+        || in_zone(world, target_oid, ZoneKind::Pvp)
+        || crate::game_loop::combat::pvp::active_siege_residence(world, target_oid).is_some();
+    if protected {
+        return Err(Refusal::Sm(
+            sm_ids::YOU_CANNOT_REPORT_A_CHARACTER_IN_THIS_AREA,
+        ));
     }
 
-    if world.olympiad.is_in_mode(target_oid) || world.olympiad.is_registered(target_oid) {
+    // `isInOlympiadMode()` only: a character merely registered for the
+    // Olympiad can still be reported.
+    if world.olympiad.is_in_mode(target_oid) {
         return Err(Refusal::Sm(sm_ids::THIS_CHARACTER_CANNOT_MAKE_A_REPORT_YOU_CANNOT_MAKE_A_REPORT_WHILE_LOCATED_INSIDE_A_PEACE_ZONE_OR_A_BATTLEGROUND_WHILE_YOU_ARE_AN_OPPOSING_CLAN_MEMBER_DURING_A_CLAN_WAR_OR_WHILE_PARTICIPATING_IN_THE_OLYMPIAD));
     }
 
@@ -221,18 +246,17 @@ fn check_report(world: &World, reporter_oid: i32, target_oid: i32) -> Result<(),
     }
 
     // Java: `bot.getExp() == bot.getStat().getStartingExp()` — "has not
-    // acquired any XP after connecting".
-    //
-    // **`setStartingExp` has no caller anywhere in Java or the datapack**, so
-    // `_startingXp` is always 0 and the test really means "the target has zero
-    // exp" — i.e. an untouched level-1 character. Ported as the behaviour it
-    // has, not the behaviour its name claims; porting the *intent* would need a
-    // per-session exp snapshot Java never takes, and would refuse reports Java
-    // allows.
+    // acquired any XP after connecting". The snapshot is [`StartingExp`]
+    // (J, fixed: Java never sets it, see [`on_enter_world`]); a character
+    // without one compares against 0, Java's field default.
+    let starting = world
+        .objects
+        .get_component::<StartingExp>(&target_oid)
+        .map_or(0, |s| s.0);
     let gained_nothing = world
         .objects
         .get_component::<Player>(&target_oid)
-        .is_some_and(|p| p.exp == 0);
+        .is_some_and(|p| p.exp == starting);
     if gained_nothing {
         return Err(Refusal::Sm(
             sm_ids::YOU_CANNOT_REPORT_A_CHARACTER_WHO_HAS_NOT_ACQUIRED_ANY_XP_AFTER_CONNECTING,
@@ -277,11 +301,11 @@ fn check_report(world: &World, reporter_oid: i32, target_oid: i32) -> Result<(),
         }
         let reuse = now - rep.last_report;
         if reuse < delay {
-            // Java prints `reuse / 60000` — the time *elapsed*, not the time
-            // remaining. Kept: the message is wrong upstream, and a player
-            // comparing two servers would notice a "fix" as a difference.
+            // Round 16 (J): Java prints `reuse / 60000`, the minutes *since*
+            // the last report, in "You can make another report in $s1 min.";
+            // the message means the minutes left.
             return Err(Refusal::Cooldown {
-                minutes: (reuse / 60_000) as i32,
+                minutes: ((delay - reuse) / 60_000) as i32,
                 points: rep.points as i32,
             });
         }
@@ -381,7 +405,8 @@ fn handle_report(world: &mut World, bot_oid: i32) {
             continue;
         };
         crate::game_loop::skills::effects::apply_skill_effects(world, bot_oid, bot_oid, &skill);
-        if sys_message_id > 0
+        // `_systemMessageId > -1`.
+        if sys_message_id >= 0
             && let Ok(id) = i16::try_from(sys_message_id)
         {
             crate::game_loop::helpers::send_sm_to_player(world, bot_oid, id, &[]);

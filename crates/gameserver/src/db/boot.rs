@@ -296,133 +296,195 @@ pub(crate) async fn send_boot_events(
     let _ = event_tx.send(DbEvent::FortsLoaded { forts, clans });
 }
 
-/// Java `IdManager`'s `Config.DATABASE_CLEAN_UP` block: delete every child row
-/// whose owner is gone. Runs once at boot, before the used-id walk.
+/// One `DatabaseIdManager.cleanDatabase` statement: the common
+/// `DELETE FROM t WHERE t.c NOT IN (SELECT pc FROM pt)` shape as
+/// `(table, column, parent table, parent column)`, or a statement spelled out.
+enum Cleanup {
+    Orphan(&'static str, &'static str, &'static str, &'static str),
+    Sql(&'static str),
+}
+
+/// Java `DatabaseIdManager.cleanDatabase` (`Config.DATABASE_CLEAN_UP`):
+/// delete every child row whose owner is gone, then reset the references
+/// that point nowhere. Runs once at boot, before the used-id walk.
 ///
-/// Java spells out 50 statements; they are four shapes over 43 tables, so they
-/// are a table here instead. Each entry is
-/// `(table, column, parent_table, parent_column)` and becomes
-/// `DELETE FROM t WHERE t.c NOT IN (SELECT pc FROM pt)`. **Every one of Java's
-/// 43 target tables exists in this schema**, so nothing is skipped; the four
-/// statements that do not fit the shape are spelled out below it.
+/// The statements run **in Java's order**, which matters: `items` is cleaned
+/// before the item side tables and `pets`, and `forums` before `posts` and
+/// `topic`, so a row orphaned by an earlier delete goes in the same pass.
+/// Every one of Java's target tables exists in this schema. The wedding pair
+/// (`AllowWedding`) is left out: the wedding mod is not ported.
 ///
 /// Deleting nothing is the expected outcome on a healthy database. It is worth
 /// running anyway because the rows it removes are invisible: an orphaned
 /// `items` row still consumes its object id, which is exactly what the walk
 /// after this reads.
 pub(crate) async fn clean_up_database(db: &DatabaseConnection) {
-    use models::sea_orm::{ConnectionTrait, Statement};
+    use Cleanup::{Orphan, Sql};
 
-    /// `(table, column, parent table, parent column)`.
-    const ORPHANS: &[(&str, &str, &str, &str)] = &[
-        (
+    const CLEANUP: &[Cleanup] = &[
+        Orphan(
             "account_gsdata",
             "account_name",
             "characters",
             "account_name",
         ),
-        ("character_contacts", "charId", "characters", "charId"),
-        ("character_contacts", "contactId", "characters", "charId"),
-        ("character_friends", "charId", "characters", "charId"),
-        ("character_friends", "friendId", "characters", "charId"),
-        ("character_hennas", "charId", "characters", "charId"),
-        ("character_macroses", "charId", "characters", "charId"),
-        ("character_quests", "charId", "characters", "charId"),
-        ("character_recipebook", "charId", "characters", "charId"),
-        ("character_recipeshoplist", "charId", "characters", "charId"),
-        ("character_shortcuts", "charId", "characters", "charId"),
-        ("character_skills", "charId", "characters", "charId"),
-        ("character_skills_save", "charId", "characters", "charId"),
-        ("character_subclasses", "charId", "characters", "charId"),
-        ("character_instance_time", "charId", "characters", "charId"),
-        ("item_auction_bid", "playerObjId", "characters", "charId"),
-        ("item_variations", "itemId", "items", "object_id"),
-        ("item_special_abilities", "objectId", "items", "object_id"),
-        ("item_elementals", "itemId", "items", "object_id"),
-        ("item_variables", "id", "items", "object_id"),
-        ("cursed_weapons", "charId", "characters", "charId"),
-        ("heroes", "charId", "characters", "charId"),
-        ("olympiad_nobles", "charId", "characters", "charId"),
-        ("olympiad_nobles_eom", "charId", "characters", "charId"),
-        ("pets", "item_obj_id", "items", "object_id"),
-        ("merchant_lease", "player_id", "characters", "charId"),
-        ("character_reco_bonus", "charId", "characters", "charId"),
-        ("clan_data", "leader_id", "characters", "charId"),
-        ("clan_data", "clan_id", "characters", "clanid"),
-        ("olympiad_fights", "charOneId", "characters", "charId"),
-        ("olympiad_fights", "charTwoId", "characters", "charId"),
-        ("heroes_diary", "charId", "characters", "charId"),
-        ("character_offline_trade", "charId", "characters", "charId"),
-        (
+        Orphan("character_contacts", "charId", "characters", "charId"),
+        Orphan("character_contacts", "contactId", "characters", "charId"),
+        Orphan("character_friends", "charId", "characters", "charId"),
+        Orphan("character_friends", "friendId", "characters", "charId"),
+        Orphan("character_hennas", "charId", "characters", "charId"),
+        Orphan("character_macroses", "charId", "characters", "charId"),
+        Orphan("character_quests", "charId", "characters", "charId"),
+        Orphan("character_recipebook", "charId", "characters", "charId"),
+        Orphan("character_recipeshoplist", "charId", "characters", "charId"),
+        Orphan("character_shortcuts", "charId", "characters", "charId"),
+        Orphan("character_skills", "charId", "characters", "charId"),
+        Orphan("character_skills_save", "charId", "characters", "charId"),
+        Orphan("character_subclasses", "charId", "characters", "charId"),
+        Orphan("character_instance_time", "charId", "characters", "charId"),
+        // An item belongs to a character *or* a clan warehouse; `-1` is the
+        // mail/auction holding owner and is exempt.
+        Sql(
+            "DELETE FROM items WHERE items.owner_id NOT IN (SELECT \"charId\" FROM characters) \
+             AND items.owner_id NOT IN (SELECT clan_id FROM clan_data) AND items.owner_id != -1",
+        ),
+        // …and the `-1` ones are orphaned only when their mail is gone.
+        Sql(
+            "DELETE FROM items WHERE items.owner_id = -1 AND upper(loc) = 'MAIL' \
+             AND loc_data NOT IN (SELECT \"messageId\" FROM messages WHERE \"senderId\" = -1)",
+        ),
+        Orphan("item_auction_bid", "playerObjId", "characters", "charId"),
+        Orphan("item_variations", "itemId", "items", "object_id"),
+        Orphan("item_elementals", "itemId", "items", "object_id"),
+        Orphan("item_special_abilities", "objectId", "items", "object_id"),
+        Orphan("item_variables", "id", "items", "object_id"),
+        Orphan("cursed_weapons", "charId", "characters", "charId"),
+        Orphan("heroes", "charId", "characters", "charId"),
+        Orphan("olympiad_nobles", "charId", "characters", "charId"),
+        Orphan("olympiad_nobles_eom", "charId", "characters", "charId"),
+        Orphan("pets", "item_obj_id", "items", "object_id"),
+        Orphan("merchant_lease", "player_id", "characters", "charId"),
+        Orphan("character_reco_bonus", "charId", "characters", "charId"),
+        Orphan("clan_data", "leader_id", "characters", "charId"),
+        Orphan("clan_data", "clan_id", "characters", "clanid"),
+        Orphan("olympiad_fights", "charOneId", "characters", "charId"),
+        Orphan("olympiad_fights", "charTwoId", "characters", "charId"),
+        Orphan("heroes_diary", "charId", "characters", "charId"),
+        Orphan("character_offline_trade", "charId", "characters", "charId"),
+        Orphan(
             "character_offline_trade_items",
             "charId",
             "characters",
             "charId",
         ),
-        ("character_tpbookmark", "charId", "characters", "charId"),
-        ("character_variables", "charId", "characters", "charId"),
-        ("bot_reported_char_data", "botId", "characters", "charId"),
-        ("clan_privs", "clan_id", "clan_data", "clan_id"),
-        ("clan_skills", "clan_id", "clan_data", "clan_id"),
-        ("clan_subpledges", "clan_id", "clan_data", "clan_id"),
-        ("clan_wars", "clan1", "clan_data", "clan_id"),
-        ("clan_wars", "clan2", "clan_data", "clan_id"),
-        ("siege_clans", "clan_id", "clan_data", "clan_id"),
-        ("clan_notices", "clan_id", "clan_data", "clan_id"),
-        ("auction_bid", "bidderId", "clan_data", "clan_id"),
-        ("posts", "post_forum_id", "forums", "forum_id"),
-        ("topic", "topic_forum_id", "forums", "forum_id"),
+        Orphan("character_offline_play", "charId", "characters", "charId"),
+        Orphan(
+            "character_offline_play_group",
+            "charId",
+            "characters",
+            "charId",
+        ),
+        Orphan(
+            "character_offline_play_group",
+            "leaderId",
+            "characters",
+            "charId",
+        ),
+        Orphan("character_tpbookmark", "charId", "characters", "charId"),
+        Orphan("character_variables", "charId", "characters", "charId"),
+        Orphan("bot_reported_char_data", "botId", "characters", "charId"),
+        Orphan("clan_privs", "clan_id", "clan_data", "clan_id"),
+        Orphan("clan_skills", "clan_id", "clan_data", "clan_id"),
+        Orphan("clan_subpledges", "clan_id", "clan_data", "clan_id"),
+        Orphan("clan_wars", "clan1", "clan_data", "clan_id"),
+        Orphan("clan_wars", "clan2", "clan_data", "clan_id"),
+        Orphan("siege_clans", "clan_id", "clan_data", "clan_id"),
+        Orphan("clan_notices", "clan_id", "clan_data", "clan_id"),
+        Orphan("auction_bid", "bidderId", "clan_data", "clan_id"),
+        // A forum's owner is a clan or a character depending on `forum_parent`.
+        Sql(
+            "DELETE FROM forums WHERE forums.forum_owner_id NOT IN (SELECT clan_id FROM clan_data) \
+             AND forums.forum_parent=2",
+        ),
+        Sql(
+            "DELETE FROM forums WHERE forums.forum_owner_id NOT IN (SELECT \"charId\" FROM characters) \
+             AND forums.forum_parent=3",
+        ),
+        Orphan("posts", "post_forum_id", "forums", "forum_id"),
+        Orphan("topic", "topic_forum_id", "forums", "forum_id"),
     ];
 
-    /// The four Java statements that are not a plain single-parent orphan test.
-    const IRREGULAR: &[&str] = &[
-        // An item belongs to a character *or* a clan warehouse; `-1` is the
-        // mail/auction holding owner and is exempt.
-        "DELETE FROM items WHERE items.owner_id NOT IN (SELECT \"charId\" FROM characters) \
-         AND items.owner_id NOT IN (SELECT clan_id FROM clan_data) AND items.owner_id != -1",
-        // …and the `-1` ones are orphaned only when their mail is gone.
-        "DELETE FROM items WHERE items.owner_id = -1 AND upper(loc) = 'MAIL' \
-         AND loc_data NOT IN (SELECT \"messageId\" FROM messages WHERE \"senderId\" = -1)",
-        // A forum's owner is a clan or a character depending on `forum_parent`.
-        "DELETE FROM forums WHERE forums.forum_owner_id NOT IN (SELECT clan_id FROM clan_data) \
-         AND forums.forum_parent=2",
-        "DELETE FROM forums WHERE forums.forum_owner_id NOT IN (SELECT \"charId\" FROM characters) \
-         AND forums.forum_parent=3",
+    /// Java's `UPDATE_QUERIES`: the references left pointing nowhere once the
+    /// rows above are gone go back to "none".
+    const UPDATES: &[&str] = &[
+        "UPDATE clan_data SET auction_bid_at = 0 WHERE auction_bid_at NOT IN \
+         (SELECT \"auctionId\" FROM auction_bid)",
+        "UPDATE clan_data SET new_leader_id = 0 WHERE new_leader_id <> 0 AND new_leader_id NOT IN \
+         (SELECT \"charId\" FROM characters)",
+        "UPDATE clan_subpledges SET leader_id = 0 WHERE clan_subpledges.leader_id NOT IN \
+         (SELECT \"charId\" FROM characters) AND leader_id > 0",
+        "UPDATE castle SET side = 'NEUTRAL' WHERE castle.id NOT IN \
+         (SELECT \"hasCastle\" FROM clan_data)",
+        "UPDATE characters SET clanid = 0, clan_privs = 0, wantspeace = 0, subpledge = 0, \
+         lvl_joined_academy = 0, apprentice = 0, sponsor = 0, clan_join_expiry_time = 0, \
+         clan_create_expiry_time = 0 WHERE characters.clanid > 0 AND characters.clanid NOT IN \
+         (SELECT clan_id FROM clan_data)",
+        "UPDATE fort SET owner = 0 WHERE owner NOT IN (SELECT clan_id FROM clan_data)",
     ];
 
     let started = std::time::Instant::now();
     let mut cleaned = 0u64;
-    let exec = async |sql: String| -> u64 {
-        match db
-            .execute_raw(Statement::from_string(
-                db.get_database_backend(),
-                sql.clone(),
-            ))
-            .await
-        {
-            Ok(r) => r.rows_affected(),
-            Err(e) => {
-                // A missing table is not fatal: Java logs and carries on too,
-                // and an operator on a trimmed schema should still boot.
-                warn!("DB cleanup: {sql} failed: {e}");
-                0
-            }
-        }
-    };
-    for (table, column, parent, parent_column) in ORPHANS {
-        // Quoted: the columns are mixed-case (`charId`), which PostgreSQL
-        // folds to lowercase unless quoted. SQLite reads the quotes alike.
-        cleaned += exec(format!(
-            "DELETE FROM \"{table}\" WHERE \"{table}\".\"{column}\" NOT IN \
-             (SELECT \"{parent_column}\" FROM \"{parent}\")"
-        ))
-        .await;
-    }
-    for sql in IRREGULAR {
-        cleaned += exec((*sql).to_string()).await;
+    for entry in CLEANUP {
+        let sql = match *entry {
+            // Quoted: the columns are mixed-case (`charId`), which PostgreSQL
+            // folds to lowercase unless quoted. SQLite reads the quotes alike.
+            Orphan(table, column, parent, parent_column) => format!(
+                "DELETE FROM \"{table}\" WHERE \"{table}\".\"{column}\" NOT IN \
+                 (SELECT \"{parent_column}\" FROM \"{parent}\")"
+            ),
+            Sql(sql) => sql.to_string(),
+        };
+        cleaned += execute_logged(db, sql).await;
     }
     info!(
         "DB cleanup: removed {cleaned} orphaned row(s) in {} ms.",
         started.elapsed().as_millis()
     );
+    for sql in UPDATES {
+        execute_logged(db, (*sql).to_string()).await;
+    }
+}
+
+/// One raw statement, its affected-row count, or 0 with a warning: a missing
+/// table is not fatal — Java logs and carries on too, and an operator on a
+/// trimmed schema should still boot.
+async fn execute_logged(db: &DatabaseConnection, sql: String) -> u64 {
+    use models::sea_orm::{ConnectionTrait, Statement};
+    match db
+        .execute_raw(Statement::from_string(
+            db.get_database_backend(),
+            sql.clone(),
+        ))
+        .await
+    {
+        Ok(r) => r.rows_affected(),
+        Err(e) => {
+            warn!("DB cleanup: {sql} failed: {e}");
+            0
+        }
+    }
+}
+
+/// Java `DatabaseIdManager.cleanTimestamps`, run at every boot whatever
+/// `DatabaseCleanUp` says: instance re-entry stamps and saved skill reuses
+/// that have already run out.
+pub(crate) async fn clean_timestamps(db: &DatabaseConnection, now: i64) {
+    let mut cleaned = 0u64;
+    for sql in [
+        format!("DELETE FROM character_instance_time WHERE time <= {now}"),
+        format!("DELETE FROM character_skills_save WHERE restore_type = 1 AND systime <= {now}"),
+    ] {
+        cleaned += execute_logged(db, sql).await;
+    }
+    info!("DB cleanup: removed {cleaned} expired timestamp(s).");
 }

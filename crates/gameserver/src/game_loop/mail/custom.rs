@@ -1,5 +1,6 @@
 //! Custom mail — port of `instancemanager/CustomMailManager`, gated on
-//! `Custom/CustomMailManager.ini` (`CustomMailManagerEnabled = True` here).
+//! `Custom/CustomMailManager.ini` (`CustomMailManagerEnabled = False` on this
+//! dist).
 //!
 //! The `custom_mail` table is an **inbound** interface: an operator, a web shop
 //! or a support tool writes a row, and the game server polls, converts it into
@@ -36,8 +37,11 @@ pub(crate) fn poll(world: &mut World) {
 pub(crate) fn apply_loaded(world: &mut World, rows: Vec<CustomMailRow>) {
     for row in rows {
         // `World.getPlayer(playerId)` + `isOnline()`: an offline recipient's row
-        // is left in the table for a later pass.
-        if client_for_player(world, row.receiver).is_none() {
+        // is left in the table for a later pass. An unattended shop is still in
+        // the world and `isOnline()` (`setOnlineStatus(true)`), so it receives.
+        if client_for_player(world, row.receiver).is_none()
+            && !crate::game_loop::commerce::offline_trade::is_offline_trader(world, row.receiver)
+        {
             continue;
         }
         deliver(world, &row);
@@ -73,20 +77,39 @@ fn deliver(world: &mut World, row: &CustomMailRow) {
     );
     msg.has_attachments = !items.is_empty();
     world.mail.insert(msg);
-    for (item_id, count, enchant) in &items {
-        let Some(object_id) = world.alloc_object_id() else {
-            break;
+    'items: for &(item_id, count, enchant) in &items {
+        // `Mail.addItem` → `ItemContainer.addItem`: no template, no item; a
+        // stackable is one instance of the whole count, anything else one
+        // instance apiece (unless `MultipleItemDrop` is off, then one).
+        let Some((stackable, mana)) = world
+            .data
+            .item_data
+            .get(item_id)
+            .map(|t| (t.is_stackable, t.duration))
+        else {
+            continue;
         };
-        let catalog = &world.data.item_data;
-        // A new `Item`: `_mana = template.getDuration()` (-1 unless a shadow
-        // item).
-        let mana = catalog.get(*item_id).map_or(-1, |t| t.duration);
-        world
-            .mail
-            .attachments
-            .entry(message_id)
-            .or_default()
-            .insert_instance(catalog, object_id, *item_id, *count, *enchant, mana);
+        let instances = if stackable || !world.cfg.general.multiple_item_drop {
+            1
+        } else {
+            count.max(0)
+        };
+        let per_instance = if stackable { count } else { 1 };
+        for _ in 0..instances {
+            let Some(object_id) = world.alloc_object_id() else {
+                break 'items;
+            };
+            // A new `Item`: `_mana = template.getDuration()` (-1 unless a
+            // shadow item). Round 16 (J): Java enchants only the last instance
+            // it created (`addItem` returns that one); every one is enchanted.
+            let catalog = &world.data.item_data;
+            world
+                .mail
+                .attachments
+                .entry(message_id)
+                .or_default()
+                .insert_instance(catalog, object_id, item_id, per_instance, enchant, mana);
+        }
     }
     crate::game_loop::mail::persist_message(world, message_id);
     if !items.is_empty() {

@@ -49,18 +49,29 @@ pub(crate) fn on_enter_world(world: &World, object_id: i32) {
     }
 }
 
-/// Java `AdminData.isGmOnline` — at least one GM is connected.
+/// Java `AdminData.isGmOnline(false)` — at least one GM *visible in the GM
+/// list* is connected. A GM registered hidden (`GMStartupAutoList = False`
+/// registers every GM hidden) does not count, so with no listed GM a petition
+/// is refused with "no GMs currently visible", as `/gmlist` answers.
 fn any_gm_online(world: &World) -> bool {
     world.clients.values().any(|cs| match cs {
-        ClientSession::InGame(s) => is_gm(world, s.player_object_id()),
+        ClientSession::InGame(s) => {
+            let oid = s.player_object_id();
+            is_gm(world, oid)
+                && world
+                    .objects
+                    .get_component::<Player>(&oid)
+                    .is_some_and(|p| !p.gm_hidden)
+        }
         _ => false,
     })
 }
 
-/// Java `AdminData.broadcastToGMs(new CreatureSay(...))` — a `HeroVoice` line to
-/// every online GM, authored by `author`.
-fn broadcast_to_gms(world: &World, author: &str, text: &str) {
-    let say = sp::creature_say(0, ChatType::HeroVoice, author, text, None);
+/// Java `AdminData.broadcastToGMs(new CreatureSay(player, HERO_VOICE, …))` — a
+/// `HeroVoice` line to every online GM, hidden or not, named `author` and
+/// carrying `speaker`'s object id.
+fn broadcast_to_gms(world: &World, speaker: i32, author: &str, text: &str) {
+    let say = sp::creature_say(speaker, ChatType::HeroVoice, author, text, None);
     for cs in world.clients.values() {
         if let ClientSession::InGame(s) = cs
             && is_gm(world, s.player_object_id())
@@ -134,8 +145,14 @@ pub(crate) fn on_request_petition(world: &mut World, client_id: u32, body: &[u8]
         );
         return;
     }
-    if content.chars().count() > MAX_CONTENT_LEN {
-        return; // Java answers a "800 chars" SM; the client caps input already.
+    if content.encode_utf16().count() > MAX_CONTENT_LEN {
+        send_sm(
+            world,
+            sender,
+            sm_ids::THE_PETITION_CAN_CONTAIN_UP_TO_800_CHARACTERS,
+            &[],
+        );
+        return;
     }
 
     let name = player_name_or_empty(world, sender);
@@ -163,6 +180,7 @@ pub(crate) fn on_request_petition(world: &mut World, client_id: u32, body: &[u8]
     );
     broadcast_to_gms(
         world,
+        sender,
         "Petition System",
         &format!("{name} has submitted a new petition."),
     );
@@ -197,6 +215,7 @@ pub(crate) fn on_request_petition_cancel(world: &mut World, client_id: u32) {
             let name = player_name_or_empty(world, sender);
             broadcast_to_gms(
                 world,
+                sender,
                 "Petition System",
                 &format!("{name} has canceled a pending petition."),
             );
@@ -279,10 +298,14 @@ pub(crate) fn send_active_petition_message(world: &mut World, speaker: i32, text
         name: &name,
         text,
     };
-    line.send_to(world, petitioner);
-    if let Some(r) = responder {
-        line.send_to(world, r);
+    // `sendResponderPacket` first: a responder who is gone ends the
+    // consultation (`RESPONDER_MISSING`) instead of receiving the line.
+    match responder {
+        Some(r) if is_online(world, r) => line.send_to(world, r),
+        Some(_) => end_consultation(world, id, PetitionState::ResponderMissing),
+        None => {}
     }
+    line.send_to(world, petitioner);
     true
 }
 
@@ -387,7 +410,14 @@ pub(crate) fn reset_petitions(world: &mut World, gm: i32) {
     send_pending_list(world, gm);
 }
 
-/// Java `PetitionManager.viewPetition`: show the petition's content to the GM.
+/// `yyyy-MM-dd HH:mm` — the petition pages' `SimpleDateFormat`.
+fn format_submit_time(millis: i64) -> String {
+    let (year, month, day, hour, minute, _) = commons::util::civil_from_millis(millis);
+    format!("{year:04}-{month:02}-{day:02} {hour:02}:{minute:02}")
+}
+
+/// Java `PetitionManager.viewPetition`: `data/html/admin/petition.htm` filled
+/// with the petition.
 pub(crate) fn view_petition(world: &World, gm: i32, id: i32) {
     if !is_gm(world, gm) {
         return;
@@ -395,55 +425,89 @@ pub(crate) fn view_petition(world: &World, gm: i32, id: i32) {
     let Some(p) = world.petitions.pending.get(&id) else {
         return;
     };
-    let html = format!(
-        "<html><body><center>Petition #{id}</center><br>\
-         Petitioner: <font color=\"LEVEL\">{name}</font><br>\
-         Type: {ptype}<br><br>{content}<br><br>\
-         <center>\
-         <button value=\"Accept\" action=\"bypass -h admin_accept_petition {id}\" width=80 height=21 back=\"L2UI_ct1.button_df\" fore=\"L2UI_ct1.button_df\">\
-         <button value=\"Reject\" action=\"bypass -h admin_reject_petition {id}\" width=80 height=21 back=\"L2UI_ct1.button_df\" fore=\"L2UI_ct1.button_df\">\
-         <button value=\"Back\" action=\"bypass -h admin_view_petitions\" width=80 height=21 back=\"L2UI_ct1.button_df\" fore=\"L2UI_ct1.button_df\">\
-         </center></body></html>",
-        name = p.petitioner_name,
-        ptype = p.ptype.as_label(),
-        content = p.content,
-    );
+    let Some(page) = crate::data::htm_cache::read_htm_for(
+        world,
+        gm,
+        format!("{}data/html/admin/petition.htm", world.data.root),
+    ) else {
+        return;
+    };
+    let html = page
+        .replace("%petition%", &id.to_string())
+        .replace("%time%", &format_submit_time(p.submit_time))
+        .replace("%type%", p.ptype.as_label())
+        .replace("%petitioner%", &p.petitioner_name)
+        .replace("%online%", online_color(world, p.petitioner))
+        .replace("%text%", &p.content);
     send_to_player(world, gm, sp::npc_html_message(0, &html));
 }
 
+/// The name colour the petition pages give a participant: green online, grey
+/// not.
+fn online_color(world: &World, object_id: i32) -> &'static str {
+    if is_online(world, object_id) {
+        "00FF00"
+    } else {
+        "999999"
+    }
+}
+
+const BUTTON: &str = "back=\"L2UI_ct1.button_df\" fore=\"L2UI_ct1.button_df\"";
+
 /// Java `PetitionManager.sendPendingPetitionList`: the GM's pending-petition
-/// menu. Trimmed of Java's table styling; the actions are the same.
+/// menu, at most eleven rows and then "There is more pending petition...".
+///
+/// Round 16 (J): Java writes the type a second time between the cells
+/// (`"</td>" + getTypeAsString() + "<td …>"`), stray text outside any cell;
+/// the type is shown once, in its cell.
 pub(crate) fn send_pending_list(world: &World, gm: i32) {
-    let mut body = String::from(
-        "<html><body><center>Petition Menu</center><br>\
-         <button value=\"Reset\" action=\"bypass -h admin_reset_petitions\" width=80 height=21 back=\"L2UI_ct1.button_df\" fore=\"L2UI_ct1.button_df\">\
-         <button value=\"Refresh\" action=\"bypass -h admin_view_petitions\" width=80 height=21 back=\"L2UI_ct1.button_df\" fore=\"L2UI_ct1.button_df\"><br>",
+    let mut body = format!(
+        "<html><body><center><table width=270><tr><td width=45><button value=\"Main\" action=\"bypass admin_admin\" width=45 height=21 {BUTTON}></td><td width=180><center>Petition Menu</center></td><td width=45><button value=\"Back\" action=\"bypass admin_admin7\" width=45 height=21 {BUTTON}></td></tr></table><br><table width=\"270\"><tr><td><table width=\"270\"><tr><td><button value=\"Reset\" action=\"bypass -h admin_reset_petitions\" width=\"80\" height=\"21\" {BUTTON}></td><td align=right><button value=\"Refresh\" action=\"bypass -h admin_view_petitions\" width=\"80\" height=\"21\" {BUTTON}></td></tr></table><br></td></tr>"
     );
     if world.petitions.pending.is_empty() {
-        body.push_str("There are no currently pending petitions.");
+        body.push_str("<tr><td>There are no currently pending petitions.</td></tr>");
     } else {
-        body.push_str("<font color=\"LEVEL\">Current Petitions:</font><br>");
-        let mut ids: Vec<i32> = world.petitions.pending.keys().copied().collect();
-        ids.sort_unstable();
-        for id in ids {
-            let p = &world.petitions.pending[&id];
-            if p.state == PetitionState::InProcess {
-                body.push_str(&format!(
-                    "#{id} {} — in process ({})<br>",
-                    p.petitioner_name,
-                    p.responder_name.as_deref().unwrap_or("?"),
-                ));
-            } else {
-                body.push_str(&format!(
-                    "#{id} {} [{}] <a action=\"bypass -h admin_view_petition {id}\">View</a> \
-                     <a action=\"bypass -h admin_reject_petition {id}\">Reject</a><br>",
-                    p.petitioner_name,
-                    p.ptype.as_label(),
-                ));
-            }
+        body.push_str("<tr><td><font color=\"LEVEL\">Current Petitions:</font><br></td></tr>");
+    }
+    // Java walks a `HashMap<Integer, …>`, which for these small ids is id
+    // order.
+    let mut ids: Vec<i32> = world.petitions.pending.keys().copied().collect();
+    ids.sort_unstable();
+    let mut color = true;
+    for (count, id) in ids.into_iter().enumerate() {
+        let p = &world.petitions.pending[&id];
+        body.push_str(&format!(
+            "<tr><td width=\"270\"><table width=\"270\" cellpadding=\"2\" bgcolor={}><tr><td width=\"130\">{}</td><td width=\"140\" align=right><font color=\"{}\">{}</font></td></tr><tr><td width=\"130\">",
+            if color { "131210" } else { "444444" },
+            format_submit_time(p.submit_time),
+            online_color(world, p.petitioner),
+            p.petitioner_name,
+        ));
+        if p.state != PetitionState::InProcess {
+            body.push_str(&format!(
+                "<table width=\"130\" cellpadding=\"2\"><tr><td><button value=\"View\" action=\"bypass -h admin_view_petition {id}\" width=\"50\" height=\"21\" {BUTTON}></td><td><button value=\"Reject\" action=\"bypass -h admin_reject_petition {id}\" width=\"50\" height=\"21\" {BUTTON}></td></tr></table>"
+            ));
+        } else {
+            let responder = p.responder.unwrap_or(0);
+            body.push_str(&format!(
+                "<font color=\"{}\">{}</font>",
+                online_color(world, responder),
+                p.responder_name.as_deref().unwrap_or(""),
+            ));
+        }
+        body.push_str(&format!(
+            "</td><td width=\"140\" align=right>{}</td></tr></table></td></tr>",
+            p.ptype.as_label()
+        ));
+        color = !color;
+        if count + 1 > 10 {
+            body.push_str(
+                "<tr><td><font color=\"LEVEL\">There is more pending petition...</font><br></td></tr>",
+            );
+            break;
         }
     }
-    body.push_str("</body></html>");
+    body.push_str("</table></center></body></html>");
     send_to_player(world, gm, sp::npc_html_message(0, &body));
 }
 

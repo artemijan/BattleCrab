@@ -672,6 +672,14 @@ pub(crate) fn start_cast(world: &mut World, npc_oid: i32, target_oid: i32, skill
 
     set_skill_reuse(world, npc_oid, skill);
 
+    // `caster.isSummon() ? ActionData.getSkillActionId(skill) : -1` — a
+    // summon's cast names the action-bar button that casts it, so the owner's
+    // client greys that button for the reuse.
+    let action_id = if servitor::owner_of(world, npc_oid).is_some() {
+        world.data.action_data.skill_action_id(skill.id)
+    } else {
+        -1
+    };
     if !skill.not_broadcastable
         && let Some(region) = position::region_cell_of(world, npc_oid)
     {
@@ -679,12 +687,13 @@ pub(crate) fn start_cast(world: &mut World, npc_oid: i32, target_oid: i32, skill
             world,
             region,
             helpers::instance_of(world, npc_oid),
-            &server_packets::magic_skill_use_raw(
+            &server_packets::magic_skill_use_with_action(
                 (npc_oid, cx, cy, cz),
                 (target_oid, tx, ty, tz),
                 skill.id,
                 skill.level,
                 hit_ms,
+                action_id,
             ),
         );
     }

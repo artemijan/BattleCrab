@@ -45,6 +45,10 @@ pub(crate) const STORE_SELL: u8 = 1;
 pub(crate) const STORE_BUY: u8 = 3;
 pub(crate) const STORE_MANUFACTURE: u8 = 5;
 pub(crate) const STORE_PACKAGE_SELL: u8 = 8;
+/// `PrivateStoreType.SELL_BUFFS` — never worn by a player (a buff shop wears
+/// `PACKAGE_SELL`), only written to `character_offline_trade.type` to mark a
+/// stored buff shop, whose item lines are `(skill id, 0, price)`.
+pub(crate) const STORE_SELL_BUFFS: i32 = 9;
 
 /// One session-less shop owner still standing in the world (Java: a `Player`
 /// whose `GameClient.isDetached()`).
@@ -83,8 +87,9 @@ pub(crate) fn can_enter_offline_mode(world: &World, object_id: i32) -> bool {
     // Java: `isInOlympiadMode() || isRegisteredOnEvent() || isJailed() ||
     // getVehicle() != null`. Boats are the port's only vehicle and a boat
     // passenger has no store open, so that arm folds into the store check.
-    let in_olympiad = world.olympiad.is_registered(object_id)
-        || world.olympiad.is_in_competition(object_id)
+    // `isInOlympiadMode()` — in a match, not merely registered: a registered
+    // shop goes offline and `enteredOfflineMode` unregisters it.
+    let in_olympiad = world.olympiad.is_in_competition(object_id)
         || crate::game_loop::olympiad::is_observing(world, object_id);
     let on_event = world.events.tvt.player_list.contains(&object_id);
     let jailed = world
@@ -159,18 +164,7 @@ pub(crate) fn enter_offline_mode(world: &mut World, client_id: u32) -> bool {
     // It rides on `AdminVisuals` because that is the port's home for a visual
     // with no buff behind it, which is exactly what this is: the shop shows
     // the marker without gaining an effect.
-    if !world.cfg.offline_trade.abnormal_effects.is_empty() {
-        let n = world.cfg.offline_trade.abnormal_effects.len();
-        let idx = world.roll(n as i32) as usize;
-        let pick = world.cfg.offline_trade.abnormal_effects[idx];
-        let mut visuals = world
-            .objects
-            .get_component::<crate::model::components::player::AdminVisuals>(&object_id)
-            .cloned()
-            .unwrap_or_default();
-        visuals.0.push(pick);
-        world.objects.add_components(&object_id, visuals);
-    }
+    add_offline_abnormal_effect(world, object_id);
     // Everyone nearby re-renders the shop with its new name colour.
     crate::game_loop::space::visibility::refresh_char_info(world, object_id);
 
@@ -192,6 +186,28 @@ pub(crate) fn enter_offline_mode(world: &mut World, client_id: u32) -> bool {
     let name = player_name_or_empty(world, object_id);
     info!("GameLoop: '{name}' entered offline shop mode.");
     true
+}
+
+/// `startAbnormalVisualEffect(OFFLINE_ABNORMAL_EFFECTS.get(Rnd.get(size)))` —
+/// **one** of the configured effects, chosen at random, not all of them. It
+/// rides on `AdminVisuals` because that is the port's home for a visual with
+/// no buff behind it, which is exactly what this is: the shop shows the marker
+/// without gaining an effect. Both entering offline mode and the boot restore
+/// add it.
+fn add_offline_abnormal_effect(world: &mut World, object_id: i32) {
+    if world.cfg.offline_trade.abnormal_effects.is_empty() {
+        return;
+    }
+    let n = world.cfg.offline_trade.abnormal_effects.len();
+    let idx = world.roll(n as i32) as usize;
+    let pick = world.cfg.offline_trade.abnormal_effects[idx];
+    let mut visuals = world
+        .objects
+        .get_component::<crate::model::components::player::AdminVisuals>(&object_id)
+        .cloned()
+        .unwrap_or_default();
+    visuals.0.push(pick);
+    world.objects.add_components(&object_id, visuals);
 }
 
 /// Tell the login server the account left, and forget the client — the tail of
@@ -256,7 +272,28 @@ pub(crate) fn store_trader(world: &World, object_id: i32) {
         return;
     };
     let store_type = store_type(world, object_id);
+    let selling_buffs = crate::game_loop::commerce::sell_buffs::is_selling(world, object_id);
     let (title, items) = match store_type {
+        // `isSellingBuffs()`: the buff list goes in as `(skill id, 0, price)`
+        // under type `SELL_BUFFS`, the title from the sell list.
+        STORE_PACKAGE_SELL if selling_buffs => {
+            let title = world
+                .objects
+                .get_component::<PrivateStore>(&object_id)
+                .map(|s| s.title.clone())
+                .unwrap_or_default();
+            let items = world
+                .objects
+                .get_component::<Player>(&object_id)
+                .map(|p| {
+                    p.sell_buff_list
+                        .iter()
+                        .map(|&(skill_id, price)| (skill_id, 0, price))
+                        .collect()
+                })
+                .unwrap_or_default();
+            (title, items)
+        }
         STORE_SELL | STORE_PACKAGE_SELL => {
             let Some(store) = world.objects.get_component::<PrivateStore>(&object_id) else {
                 return;
@@ -305,7 +342,11 @@ pub(crate) fn store_trader(world: &World, object_id: i32) {
     let _ = world.db.send(db::DbCommand::StoreOfflineTrader {
         char_id: object_id,
         time: start_time_millis,
-        store_type: store_type as i32,
+        store_type: if selling_buffs {
+            STORE_SELL_BUFFS
+        } else {
+            store_type as i32
+        },
         title,
         items,
     });
@@ -476,11 +517,17 @@ pub(crate) fn restore_offline_traders(world: &mut World, traders: Vec<db::Offlin
             });
             continue;
         }
-        let store_type = row.store_type as u8;
+        // `SELL_BUFFS` comes back as a `PACKAGE_SELL` shop selling buffs.
+        let sell_buffs = row.store_type == STORE_SELL_BUFFS;
+        let store_type = if sell_buffs {
+            STORE_PACKAGE_SELL
+        } else {
+            row.store_type as u8
+        };
         if store_type == STORE_NONE {
             continue; // Java: `type == NONE` → skip.
         }
-        if restore_one(world, row, store_type) {
+        if restore_one(world, row, store_type, sell_buffs) {
             restored += 1;
         }
     }
@@ -491,7 +538,12 @@ pub(crate) fn restore_offline_traders(world: &mut World, traders: Vec<db::Offlin
 
 /// Spawn one stored shop back into the world. `false` when the character can't
 /// be rebuilt (Java logs and disconnects the half-loaded player).
-fn restore_one(world: &mut World, row: db::OfflineTraderRow, store_type: u8) -> bool {
+fn restore_one(
+    world: &mut World,
+    row: db::OfflineTraderRow,
+    store_type: u8,
+    sell_buffs: bool,
+) -> bool {
     use crate::game_loop::skills::expertise;
     use crate::model::components::commerce::StoreItem;
     use crate::model::inventory::Inventory;
@@ -530,6 +582,27 @@ fn restore_one(world: &mut World, row: db::OfflineTraderRow, store_type: u8) -> 
 
     // Re-open the store from the stored lines.
     match store_type {
+        // `setSellingBuffs(true)` + one `SellBuffHolder(item, price)` a line;
+        // the sell list keeps only its title and the packaged flag.
+        STORE_PACKAGE_SELL if sell_buffs => {
+            if let Some(p) = world.objects.get_component_mut::<Player>(&object_id) {
+                p.selling_buffs = true;
+                p.sell_buff_list = row
+                    .items
+                    .iter()
+                    .map(|&(skill_id, _, price)| (skill_id, price))
+                    .collect();
+            }
+            world.objects.add_components(
+                &object_id,
+                PrivateStore {
+                    items: Vec::new(),
+                    title: row.title,
+                    packaged: true,
+                    locked: false,
+                },
+            );
+        }
         STORE_SELL | STORE_PACKAGE_SELL => {
             // A sell line names an *object* id: the instance must still be in
             // the seller's inventory (Java's `addItem` returns null otherwise
@@ -606,6 +679,10 @@ fn restore_one(world: &mut World, row: db::OfflineTraderRow, store_type: u8) -> 
             start_time_millis: row.time,
         },
     );
+    // `player.sitDown()`: a restored shop sits behind its wares, as it did
+    // before the restart.
+    crate::game_loop::character::sit_stand::sit_down(world, object_id);
+    add_offline_abnormal_effect(world, object_id);
     // Java's `PlayerAutoSaveTaskManager` sweeps `World.getPlayers()`, offline
     // shops included, so the restored player joins the autosave rotation.
     let due = world.tick + world.cfg.character.character_data_store_interval_ticks;

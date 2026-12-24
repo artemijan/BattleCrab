@@ -45,7 +45,7 @@ By package (cells: units (lines)):
 | Java file | Lines | Status | Port | Audit ref / note |
 |---|---|---|---|---|
 | AirShipManager.java | 347 | audited | `game_loop/space/clan_airships.rs` | round15 (parity-audit-2026-12-24-round15-residences-minigames-seasonal.md §3: matching; F55 stands) |
-| AntiFeedManager.java | 327 | ported, not audited | `game_loop/client/lobby.rs`, `game_loop/events/tvt.rs`, `config/dualbox.rs` | dualbox caps only; `AntiFeedEnable = False` on this dist |
+| AntiFeedManager.java | 327 | audited | `game_loop/client/lobby.rs`, `game_loop/events/tvt.rs`, `config/dualbox.rs` | round16 (parity-audit-2026-12-24-round16-admin-services.md §11; Left: `AntiFeedManager.check` and the per-IP registries unported, `AntiFeedEnable = False` and every dualbox cap 0 on this dist) |
 | BalthusKnightManager.java | 121 | audited | `scripts/balthus_npcs.rs` | round15 (parity-audit-2026-12-24-round15-residences-minigames-seasonal.md §5: matching; Left: removeDragonWeapons has no Java caller) |
 | BoatManager.java | 198 | audited | `game_loop/space/boats.rs` | round15 (parity-audit-2026-12-24-round15-residences-minigames-seasonal.md §3: broadcast radius fixed; Left: J Rune dock lock / busy wait not ported) |
 | CaptchaManager.java | 522 | ported, not audited | `game_loop/moderation/captcha/` | off on this dist (`Custom/Captcha.ini`); PLAN line ~3050 |
@@ -55,19 +55,19 @@ By package (cells: units (lines)):
 | ClanHallAuctionManager.java | 146 | audited | `game_loop/clans/hall_auction.rs` | parity-audit-2026-12-22-round2.md (chat/friends/clan halls) §3 Auction |
 | CoupleManager.java | 153 | n/a | — | Wedding: `Custom/Wedding.ini` off; PLAN D7 / "Stay out" |
 | CursedWeaponsManager.java | 389 | audited | `game_loop/items/cursed_weapon.rs`, `data/cursed_weapon_data.rs`, `game_loop/admin/cursed_weapons.rs` | round13 (parity-audit-2026-12-23-round13-skill-trees-item-data.md §7): saveData, activate kill tally, glow level, second-weapon endOfLife fixed; drop gating/protection left |
-| CustomMailManager.java | 143 | ported, not audited | `game_loop/mail/custom.rs`, `config/custom_misc.rs` | enabled on this dist |
+| CustomMailManager.java | 143 | audited | `game_loop/mail/custom.rs`, `config/custom_misc.rs` | round16 (parity-audit-2026-12-24-round16-admin-services.md §8: offline shops receive, one instance per non-stackable count; disabled on this dist) |
 | DailyResetManager.java | 610 | audited | `game_loop/upkeep/daily_tasks.rs` | round14 (parity-audit-2026-12-24-round14-pets-clans-daily.md §12: boot catch-up and the 30-minute Olympiad save fixed; Left: UTC clock (backlog)) |
-| DatabaseIdManager.java | 294 | ported, not audited | `db/commands/mod.rs` | orphan-row cleanup at boot |
+| DatabaseIdManager.java | 294 | audited | `db/commands/mod.rs` | round16 (parity-audit-2026-12-24-round16-admin-services.md §9: cleanup order, offline-play tables, the reference resets, `cleanTimestamps`; Left: wedding rows, id reuse) |
 | DatabaseSpawnManager.java | 656 | audited | `game_loop/npc/bosses/boss_respawn.rs` | round11 world-data §2 (respawn from death, decay skip, window floor); admin add/delete spawn not reached |
 | DuelManager.java | 246 | audited | `game_loop/combat/duel.rs` | round14 (parity-audit-2026-12-24-round14-pets-clans-daily.md §11: ExDuelUpdateUserInfo on status updates fixed; Left: MP-only updates also sent) |
 | FakePlayerChatManager.java | 205 | n/a | — | fake players off (`FakePlayers.ini`); SCOPE.md |
 | FortManager.java | 176 | audited | `model/fort.rs`, `world.rs` | round15 (parity-audit-2026-12-24-round15-residences-minigames-seasonal.md §1: matching) |
 | FortSiegeManager.java | 363 | audited | `data/fort_data.rs`, `game_loop/fort/` | parity-audit-2026-12-23-round3.md (sieges) — fortress registration, combat flags; F260 |
-| GlobalVariablesManager.java | 136 | ported, not audited | `game_loop/upkeep/global_vars.rs` | key/value store |
+| GlobalVariablesManager.java | 136 | audited | `game_loop/upkeep/global_vars.rs` | round16 (parity-audit-2026-12-24-round16-admin-services.md §10: matching) |
 | GraciaSeedsManager.java | 248 | audited | `scripts/energy_seeds.rs` | round15 (parity-audit-2026-12-24-round15-residences-minigames-seasonal.md §5: matching; F235 stands) |
 | GrandBossManager.java | 280 | audited | `game_loop/npc/bosses/grand_boss.rs` | parity-audit-2026-12-23-round5-bosses-a.md §0 |
 | HandysBlockCheckerManager.java | 385 | audited | `game_loop/events/block_checker.rs` | round15 (parity-audit-2026-12-24-round15-residences-minigames-seasonal.md §6: matching; F49–F53 stand) |
-| IdManager.java | 205 | ported, not audited | `db/mod.rs`, `db/boot.rs` | `IdManager.ini` bounds (PLAN S5) |
+| IdManager.java | 205 | audited | `db/mod.rs`, `db/boot.rs` | round16 (parity-audit-2026-12-24-round16-admin-services.md §9: next-id seed covers clans, ground items, mail; Left: freed-id reuse, monotonic counter kept) |
 | InstanceManager.java | 792 | audited | `game_loop/space/instances.rs`, `data/instance_data.rs` | round1 C "Instances" (runtime); round11 world-data §6 (XML template parser, instance door HP quirk kept as J) |
 | ItemAuctionManager.java | 169 | audited | `model/item_auction.rs`, `game_loop/items/item_auction.rs` | parity-audit-2026-12-23-round4-auction.md §2–5 |
 | ItemCommissionManager.java | 566 | audited | `game_loop/commerce/commission.rs` | parity-audit-2026-12-23-round4-auction.md §1; F113, F115 |
@@ -77,17 +77,17 @@ By package (cells: units (lines)):
 | MatchingRoomManager.java | 183 | audited | `game_loop/party/rooms.rs`, `model/matching_room.rs` | round14 (parity-audit-2026-12-24-round14-pets-clans-daily.md §10: matching (F-fixes kept)) |
 | MentorManager.java | 284 | audited | `model/mentoring.rs` | round14 (parity-audit-2026-12-24-round14-pets-clans-daily.md §9: matching; Left: mentee list order) |
 | PcCafePointsManager.java | 157 | ported, not audited | `game_loop/character/pc_cafe.rs` | PC Café off by config (SCOPE.md) though ported |
-| PetitionManager.java | 460 | ported, not audited | `game_loop/moderation/petition.rs` |  |
+| PetitionManager.java | 460 | audited | `game_loop/moderation/petition.rs` | round16 (parity-audit-2026-12-24-round16-admin-services.md §2: visible GM, 800-char answer, GM pages, missing responder) |
 | PrecautionaryRestartManager.java | 200 | n/a | — | `PrecautionaryRestartEnabled = False`; keys carried only (config/server.rs) |
-| PremiumManager.java | 238 | ported, not audited | `game_loop/admin/premium.rs`, `db/queries/account.rs` |  |
-| PunishmentManager.java | 203 | ported, not audited | `game_loop/moderation/punishment.rs` | round2 chat compared the jail/ban chat gate only |
+| PremiumManager.java | 238 | audited | `game_loop/admin/premium.rs`, `db/queries/account.rs` | round16 (parity-audit-2026-12-24-round16-admin-services.md §7: login drops an expired row, expiry task; disabled on this dist) |
+| PunishmentManager.java | 203 | audited | `game_loop/moderation/punishment.rs` | round16 (parity-audit-2026-12-24-round16-admin-services.md §3: ban access levels, one per type, expired rows skipped) |
 | ScriptManager.java | 287 | n/a | — | runtime script loading is architecturally n/a (SCOPE.md); scripts compiled in, registry in game_loop/quests |
-| SellBuffsManager.java | 519 | ported, not audited | `game_loop/commerce/sell_buffs.rs` | `SellBuffs.ini` enabled |
-| ServerRestartManager.java | 156 | ported, not audited | `game_loop/upkeep/restart.rs` |  |
+| SellBuffsManager.java | 519 | audited | `game_loop/commerce/sell_buffs.rs` | round16 (parity-audit-2026-12-24-round16-admin-services.md §5: the three menus, buy order, title) |
+| ServerRestartManager.java | 156 | audited | `game_loop/upkeep/restart.rs` | round16 (parity-audit-2026-12-24-round16-admin-services.md §10: login notice; disabled on this dist) |
 | SiegeGuardManager.java | 424 | audited | `data/castle_siege_guards.rs` | parity-audit-2026-12-23-round3.md §4 |
 | SiegeManager.java | 335 | audited | `data/siege_data.rs`, `model/siege.rs` | round15 (parity-audit-2026-12-24-round15-residences-minigames-seasonal.md §2: siege skills compared; Left: AttackerRespawn not read (0 on dist)) |
 | WalkingManager.java | 519 | audited | `game_loop/npc/walkers.rs`, `data/route_data.rs` | round11 world-data §5 (start, 3000 teleport, conveyor, route-finished per lap, arrival chat) |
-| ZoneBuildManager.java | 215 | partial | `game_loop/admin/zone_build.rs` | F162 (point delete redraw); admin-only |
+| ZoneBuildManager.java | 215 | audited | `game_loop/admin/zone_build.rs` | round16 (parity-audit-2026-12-24-round16-admin-services.md §10: matching; F162 stands) |
 | ZoneManager.java | 867 | partial | `data/zone_data.rs`, `game_loop/space/zones.rs` | round11 world-data §4 (file loading, `enabled="false"`, krateis/ctf/ssq loaded); `territory_war_hq.xml` HQ zones left; zone types are other census parts |
 
 ### `managers/events/`
@@ -110,8 +110,8 @@ By package (cells: units (lines)):
 
 | Java file | Lines | Status | Port | Audit ref / note |
 |---|---|---|---|---|
-| BotReportTable.java | 634 | ported, not audited | `game_loop/moderation/bot_report.rs` |  |
-| SchemeBufferTable.java | 485 | ported, not audited | `data/scheme_buffer.rs` |  |
+| BotReportTable.java | 634 | audited | `game_loop/moderation/bot_report.rs` | round16 (parity-audit-2026-12-24-round16-admin-services.md §1: zone and Olympiad gates, starting exp, cooldown minutes) |
+| SchemeBufferTable.java | 485 | audited | `data/scheme_buffer.rs` | round16 (parity-audit-2026-12-24-round16-admin-services.md §4: highest priced level; Left: the custom `SchemeBuffer` NPC, not spawned on this dist) |
 | SpawnTable.java | 150 | audited | `data/spawn_data.rs`, `world.rs` | round11 world-data (matching; removeSpawn notify quirk inert) |
 
 ### `data/enums/`
@@ -126,9 +126,9 @@ By package (cells: units (lines)):
 
 | Java file | Lines | Status | Port | Audit ref / note |
 |---|---|---|---|---|
-| AccessLevel.java | 217 | ported, not audited | `data/admin_data.rs` |  |
-| AccessRight.java | 119 | ported, not audited | `data/admin_data.rs` |  |
-| ActionDataHolder.java | 73 | ported, not audited | `data/action_data.rs` |  |
+| AccessLevel.java | 217 | audited | `data/admin_data.rs` | round16 (parity-audit-2026-12-24-round16-admin-services.md §0: matching) |
+| AccessRight.java | 119 | audited | `data/admin_data.rs` | round16 (parity-audit-2026-12-24-round16-admin-services.md §0: matching) |
+| ActionDataHolder.java | 73 | audited | `data/action_data.rs` | round16 (parity-audit-2026-12-24-round16-admin-services.md §0: matching) |
 | ArmorSet.java | 189 | audited, round 8 | `data/armor_set_data.rs`, `game_loop/items/armor_sets.rs` | parity-audit-2026-12-23-round8-templates.md |
 | ClanMasteryHolder.java | 93 | audited | `data/clan_mastery_data.rs` | round14 (parity-audit-2026-12-24-round14-pets-clans-daily.md §7: matching) |
 | ClanShopProductHolder.java | 70 | audited | `data/clan_shop_data.rs` | round14 (parity-audit-2026-12-24-round14-pets-clans-daily.md §7: matching) |
@@ -146,12 +146,12 @@ By package (cells: units (lines)):
 | PetData.java | 274 | audited | `data/pet_data.rs` | round14 (parity-audit-2026-12-24-round14-pets-clans-daily.md §1: hungry_limit/load defaults fixed) |
 | PetLevelData.java | 231 | audited | `data/pet_data.rs` | round14 (parity-audit-2026-12-24-round14-pets-clans-daily.md §1: fractional exp rows, float bases fixed; slowFly/fastFly unread (no reader)) |
 | PreparedMultisellListHolder.java | 118 | audited | `data/multisell_data.rs`, `game_loop/commerce/multisell.rs` | round1 B multisell (enchant carry-over, product enchant) |
-| PunishmentHolder.java | 107 | ported, not audited | `model/punishment.rs` |  |
+| PunishmentHolder.java | 107 | audited | `model/punishment.rs` | round16 (parity-audit-2026-12-24-round16-admin-services.md §3) |
 | RangeAbilityPointsHolder.java | 58 | n/a | — | unused in Java |
 | RangeChanceHolder.java | 58 | audited | `data/enchant_data.rs` | round13 (parity-audit-2026-12-23-round13-skill-trees-item-data.md §3) |
 | RecipeHolder.java | 344 | audited | `data/recipe_data.rs`, `game_loop/commerce/crafting.rs` | round2 (crafting/augment) §1 Crafting |
 | SayuneEntry.java | 101 | audited | `data/sayune_data.rs` | round15 (parity-audit-2026-12-24-round15-residences-minigames-seasonal.md §4: matching) |
-| SellBuffHolder.java | 48 | ported, not audited | `game_loop/commerce/sell_buffs.rs` |  |
+| SellBuffHolder.java | 48 | audited | `game_loop/commerce/sell_buffs.rs` | round16 (parity-audit-2026-12-24-round16-admin-services.md §5: matching) |
 | SpawnHolder.java | 76 | audited | `scripts/anakim_and_lilith.rs`, `scripts/helios.rs` | round11 world-data (matching) |
 | StringStringHolder.java | 46 | audited | `data/instance_data.rs` | round11 world-data (matching) |
 | TrainingHolder.java | 105 | audited | `game_loop/character/training_camp.rs` | round15 (parity-audit-2026-12-24-round15-residences-minigames-seasonal.md §10: matching; F121 stands) |
@@ -161,13 +161,13 @@ By package (cells: units (lines)):
 
 | Java file | Lines | Status | Port | Audit ref / note |
 |---|---|---|---|---|
-| AnnouncementsTable.java | 171 | partial | `game_loop/upkeep/announcements.rs` | F272; PLAN "last open notes" |
+| AnnouncementsTable.java | 171 | audited | `game_loop/upkeep/announcements.rs` | round16 (parity-audit-2026-12-24-round16-admin-services.md §10: matching; F272 stands) |
 | CharInfoTable.java | 500 | audited | `db/character.rs`, `world.rs` | round14 (parity-audit-2026-12-24-round14-pets-clans-daily.md §4: matching) |
 | CharSummonTable.java | 278 | audited | `game_loop/servitor/restore.rs` | round2 pets §1 (restore, save) |
 | ClanTable.java | 553 | audited | `game_loop/clans/` | round1 C "Clan" (create, war); round2 clan halls 3.11 (destroyClan) |
 | CrestTable.java | 218 | audited | `game_loop/clans/crests.rs` | round14 (parity-audit-2026-12-24-round14-pets-clans-daily.md §5: boot clean-up (unused rows, unknown type, missing crest ids) fixed) |
 | OfflinePlayTable.java | 417 | n/a | — | offline play off (`OfflinePlay.ini`); SCOPE.md |
-| OfflineTraderTable.java | 630 | ported, not audited | `game_loop/commerce/offline_trade.rs` |  |
+| OfflineTraderTable.java | 630 | audited | `game_loop/commerce/offline_trade.rs` | round16 (parity-audit-2026-12-24-round16-admin-services.md §6: buff shops stored and restored, restored shops sit and wear the marker) |
 | PartyMatchingHistoryTable.java | 114 | audited | `model/matching_room.rs` | round14 (parity-audit-2026-12-24-round14-pets-clans-daily.md §10: matching (F125 kept)) |
 | PetNameTable.java | 97 | audited | `game_loop/servitor/pet_name.rs` | round14 (parity-audit-2026-12-24-round14-pets-clans-daily.md §3: case-insensitive name check fixed; Left: Unicode digit classes) |
 | SummonEffectTable.java | 94 | audited | `model/components/summons.rs` | round2 pets §1.4 (buffs across unsummon) |
@@ -176,8 +176,8 @@ By package (cells: units (lines)):
 
 | Java file | Lines | Status | Port | Audit ref / note |
 |---|---|---|---|---|
-| ActionData.java | 123 | ported, not audited | `data/action_data.rs` |  |
-| AdminData.java | 338 | ported, not audited | `data/admin_data.rs` | F159 is the `//commands` handler, not the loader |
+| ActionData.java | 123 | audited | `data/action_data.rs` | round16 (parity-audit-2026-12-24-round16-admin-services.md §0: summon `MagicSkillUse` action id) |
+| AdminData.java | 338 | audited | `data/admin_data.rs` | round16 (parity-audit-2026-12-24-round16-admin-services.md §0: matching; F159 is the `//commands` handler) |
 | AgathionData.java | 151 | audited | `data/agathion_data.rs` | round13 (parity-audit-2026-12-23-round13-skill-trees-item-data.md §5) |
 | AlchemyData.java | 135 | audited | `data/alchemy_data.rs` | round15 (parity-audit-2026-12-24-round15-residences-minigames-seasonal.md §10: matching; Left: category not kept, unread) |
 | AppearanceItemData.java | 174 | audited | `data/appearance_data.rs` | round13 (parity-audit-2026-12-23-round13-skill-trees-item-data.md §5): magic look preferred (J, fixed) |
@@ -252,7 +252,7 @@ Every `ported, not audited` and `partial` unit of this part is in exactly one ba
 | 3 | Skill trees, enchanting, item systems (audited, round 13) | 18 | 5,433 | 64.6% / 66.9% |
 | 4 | Pets, clans, social, daily reset (audited, round 14) | 21 | 4,784 | 73.6% / 74.4% |
 | 5 | Residences, vehicles, minigames, seasonal systems (audited, round 15) | 24 | 5,884 | 84.0% / 84.2% |
-| 6 | Admin, moderation, services, infrastructure | 22 | 5,841 | 98.6% / 98.3% |
+| 6 | Admin, moderation, services, infrastructure (audited, round 16) | 22 | 5,841 | 98.6% / 98.3% |
 | 7 | Off on this dist (only if the config is turned on) | 2 | 679 | 100.0% / 100.0% |
 
 ### 1. Templates every fight reads (18 units, 5,357 lines)

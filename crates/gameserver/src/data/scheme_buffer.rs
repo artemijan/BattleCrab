@@ -56,8 +56,16 @@ fn parse(content: &str) -> HashMap<i32, i32> {
     loop {
         match reader.read_event_into(&mut buf) {
             Ok(Event::Start(e)) | Ok(Event::Empty(e)) if e.name().as_ref() == "buff" => {
-                if let (Some(id), Some(level)) = (attr(&e, "id"), attr(&e, "level")) {
-                    out.insert(id, level);
+                // Java skips a row missing any of `id`, `level`, `price`, and
+                // keeps the highest level a skill is listed at across the
+                // categories (`holder.getLevel() > existing.getLevel()`).
+                if let (Some(id), Some(level), Some(_price)) =
+                    (attr(&e, "id"), attr(&e, "level"), attr(&e, "price"))
+                {
+                    let kept = out.entry(id).or_insert(level);
+                    if level > *kept {
+                        *kept = level;
+                    }
                 }
             }
             Ok(Event::Eof) => break,
