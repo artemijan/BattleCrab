@@ -315,6 +315,7 @@ mod round14_npc_dialogs_messages_tests;
 mod round14_pets_clans_daily_tests;
 mod round14_summons_pets_tests;
 mod round14_zones_world_tests;
+mod round15_party_window_rooms_tests;
 mod round7_area_scripts_tests;
 mod rune_tests;
 mod sailren_tests;

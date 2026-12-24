@@ -20,9 +20,7 @@ pub struct PartyMemberView {
     pub level: i32,
     pub class_id: i32,
     pub race: i32,
-    /// The member's pet and servitors, in Java's order (pet first). Empty
-    /// until G29 — the count used to be hard-coded to 0, so a party member's
-    /// summon never appeared in anyone else's party window.
+    /// The member's pet and servitors, in Java's order (pet first).
     pub summons: Vec<PartySummonView>,
 }
 

@@ -292,18 +292,22 @@ pub(crate) fn handle_request_party_match_list(world: &mut World, client_id: u32,
                 pkt.max_members.max(1),
                 player,
             );
-            record_history(world, room_id);
+            // The constructor's `addMember(leader)` first: off the waiting
+            // list, then `notifyNewMember` (the room window: info, then the
+            // member list), then the CLAN-block UserInfo.
             world.matching_rooms.remove_from_waiting_list(player);
             set_in_room_flag(world, player, true);
-            broadcast_user_info(world, player);
-
-            // Java's `onRoomCreation`: the room list, then the "created" SM.
-            send_room_list(world, player, RoomLevelFilter::All, -1, 1);
             if let Some(info) = room_info_packet(world, room_id) {
                 send(world, player, info);
             }
             broadcast_member_list(world, room_id);
+            broadcast_user_info(world, player);
+
+            // Then `onRoomCreation`: the room list and the "created" SM, and
+            // the constructor's history tail.
+            send_room_list(world, player, RoomLevelFilter::All, -1, 1);
             send_sm(world, player, sm_ids::YOU_HAVE_CREATED_A_PARTY_ROOM, &[]);
+            record_history(world, room_id);
         }
         None => {}
         // Edit — leader only, and only their own (party) room id; MPCC rooms
@@ -624,7 +628,8 @@ pub(crate) fn handle_oust_from_party_room(world: &mut World, client_id: u32, bod
 
     // "You cannot dismiss a party member by force" — a room leader may not
     // kick someone who is in his own *party*; that has to go through the party
-    // UI. (Java reads `player.getParty()` twice here, so the rule never fires.)
+    // UI. J, fixed: Java reads `player.getParty()` for both sides, so a room
+    // leader who is in any party is refused every kick, partymate or not.
     let party_of = |w: &World, oid: i32| {
         w.objects
             .get_component::<components::social::PartyRef>(&oid)
@@ -701,12 +706,6 @@ pub(crate) fn handle_ask_join_party_room(world: &mut World, client_id: u32, body
     let Some(name) = commons::network::PacketReader::new(body).read_string() else {
         return;
     };
-    // Java dereferences `getMatchingRoom()` inside the packet ctor without
-    // checking it — an inviter with no room NPEs there.
-    let Some(room_id) = world.matching_rooms.room_id_of(player) else {
-        return;
-    };
-
     let Some((_, target)) = crate::game_loop::party::find_player_by_name(world, &name) else {
         send_sm(world, player, sm_ids::THAT_PLAYER_IS_NOT_ONLINE, &[]);
         return;
@@ -724,6 +723,13 @@ pub(crate) fn handle_ask_join_party_room(world: &mut World, client_id: u32, body
         );
         return;
     }
+    // Java dereferences `getMatchingRoom()` inside the packet ctor without
+    // checking it, after the target checks and `onTransactionRequest`: an
+    // inviter with no room NPEs there. The port drops the invite at that
+    // point, before arming the request.
+    let Some(room_id) = world.matching_rooms.room_id_of(player) else {
+        return;
+    };
     crate::game_loop::character::requests::on_transaction_request(world, player, target);
     let inviter = player_name_or_empty(world, player);
     let title = world
