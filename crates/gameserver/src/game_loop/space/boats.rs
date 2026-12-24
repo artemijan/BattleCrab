@@ -19,10 +19,12 @@
 //! While under way it shouts the retail "the ferry will arrive in ~N minutes"
 //! announcements (`DockSchedule.voyage`, scheduled at departure).
 //!
-//! SKIP(census): the busy-dock delay messages (`dockBusy`/`BUSY_*`) are
-//! omitted — this dist runs one boat per route, so a harbor is never occupied
-//! by another vehicle and Java's `dockBusy` branch is unreachable. Revive only
-//! if a second boat ever shares a dock.
+//! Rune Harbor is shared: the Gludin ferry and the Primeval ferry both anchor
+//! at the same dock. A ferry that reaches the last point before a harbor
+//! another ferry is anchored at waits off it, shouting its "has been delayed"
+//! line, and polls every 5 s (Java's `dockBusy` branch, `DockSchedule.busy`).
+//! The anchoring and leaving ferry plays `itemsound.ship_arrival_departure`
+//! (`DockSchedule.sound`).
 
 use crate::enums::ChatType;
 use crate::game_loop::character::inventory::send_inventory_update;
@@ -106,6 +108,7 @@ fn shouts(list: &[(u64, &[u32])]) -> Vec<(u64, Vec<u32>)> {
 /// ferries (Java `case` cadence 5 min → 4 min → 40 s → 20 s): the "arrived"
 /// lines, then the 5-minute / 1-minute / "leaving soon" warnings, then the
 /// "leaving now" shout after which the ferry departs.
+#[allow(clippy::too_many_arguments)]
 fn ten_minute_dwell(
     fare: boat::Fare,
     voyage: &[(u64, &[u32])],
@@ -114,11 +117,15 @@ fn ten_minute_dwell(
     leave_1min: &[u32],
     leaving_soon: &[u32],
     leaving_now: &[u32],
+    busy: Option<u32>,
+    sound: boat::ShipSound,
 ) -> boat::DockSchedule {
     boat::DockSchedule {
         char_id: BOAT_CHAR_ID,
         fare,
         voyage: shouts(voyage),
+        busy,
+        sound: Some(sound),
         stages: vec![
             stage(arrival, 300_000),
             stage(leave_5min, 240_000),
@@ -131,11 +138,18 @@ fn ten_minute_dwell(
 
 /// The 3-minute dwell of the Rune ↔ Primeval ferry (Java `BoatRunePrimeval`):
 /// the "arrived" lines, then after 3 minutes the "now departing" shout + depart.
-fn three_minute_dwell(fare: boat::Fare, arrival: &[u32], leaving: &[u32]) -> boat::DockSchedule {
+fn three_minute_dwell(
+    fare: boat::Fare,
+    arrival: &[u32],
+    leaving: &[u32],
+    busy: Option<u32>,
+) -> boat::DockSchedule {
     boat::DockSchedule {
         char_id: BOAT_CHAR_ID,
         fare,
         voyage: Vec::new(), // Rune↔Primeval makes no in-transit announcements
+        busy,
+        sound: Some(boat::ShipSound::Docks),
         stages: vec![stage(arrival, 180_000), stage(leaving, 0)],
     }
 }
@@ -187,6 +201,8 @@ fn gludin_rune() -> boat::RouteDef {
         &[1627],
         &[1628],
         &[1629],
+        Some(1618), // BUSY_GLUDIN: the ferry from Rune is delayed
+        boat::ShipSound::Boat,
     ); // leaves for Rune
     let rune = ten_minute_dwell(
         fare(7904, 34513, -38009, -3640),
@@ -196,6 +212,8 @@ fn gludin_rune() -> boat::RouteDef {
         &[1622],
         &[1623],
         &[1624],
+        Some(1619), // BUSY_RUNE: the ferry from Gludin is delayed
+        boat::ShipSound::Boat,
     ); // leaves for Gludin
     boat::RouteDef {
         waypoints: vec![
@@ -266,6 +284,8 @@ fn innadril_tour() -> boat::RouteDef {
         &[1000],
         &[1001],
         &[1002],
+        None,
+        boat::ShipSound::Docks,
     );
     boat::RouteDef {
         waypoints: vec![
@@ -311,8 +331,20 @@ fn innadril_tour() -> boat::RouteDef {
 /// (1989 "will leave for Rune Harbor" at Primeval, 1991 "for Primeval Isle"
 /// at Rune).
 fn rune_primeval() -> boat::RouteDef {
-    let primeval = three_minute_dwell(fare(8924, 10447, -24982, -3664), &[1988, 1989], &[1990]); // leaves for Rune
-    let rune = three_minute_dwell(fare(8925, 34513, -38009, -3640), &[1620, 1991], &[1992]); // leaves for Primeval
+    // leaves for Rune; Java checks no harbor but Rune
+    let primeval = three_minute_dwell(
+        fare(8924, 10447, -24982, -3664),
+        &[1988, 1989],
+        &[1990],
+        None,
+    );
+    // leaves for Primeval; 1993: the ferry from Primeval Isle is delayed
+    let rune = three_minute_dwell(
+        fare(8925, 34513, -38009, -3640),
+        &[1620, 1991],
+        &[1992],
+        Some(1993),
+    );
     boat::RouteDef {
         waypoints: vec![
             first(vp(32750, -39300, -3610, 180, 800)), // RUNE_TO_PRIMEVAL
@@ -360,13 +392,44 @@ pub(crate) fn spawn_boats(world: &mut World) {
         (rune_primeval(), 40785),
     ] {
         let route = world.boat_routes.register(def);
-        spawn_boat(world, route, heading);
+        let oid = place_new_boat(world, route, heading);
+        // `boat.runEngine(180000)`: the script's first `case` runs 3 minutes
+        // after boot, and in all three it is the harbor's second stage (the
+        // 5-minute warning, or Rune↔Primeval's "now departing"). The boot
+        // anchorage makes no "arrived" shout.
+        world.scheduler.schedule(
+            world.tick + ms_to_ticks(BOOT_ENGINE_DELAY_MS),
+            ScheduledTask::BoatDwellStage {
+                boat_object_id: oid,
+                stage: 1,
+            },
+        );
     }
 }
 
+/// `runEngine(180000)` in the three ferry scripts' `main`.
+const BOOT_ENGINE_DELAY_MS: u64 = 180_000;
+
 /// Spawn one ferry docked at its last waypoint, facing `heading`, and set it
 /// sailing; returns the boat's object id.
+/// (The boot path, [`spawn_boats`], runs Java's 3-minute engine delay
+/// instead; this is the tests' entry for synthetic routes.)
+#[cfg(test)]
 pub(crate) fn spawn_boat(world: &mut World, route: boat::RouteId, heading: i32) -> i32 {
+    let oid = place_new_boat(world, route, heading);
+    let start = world.boat_routes.get(route).waypoints.last().copied();
+    // Anchored at a harbor → dwell (boardable); otherwise set sail at once.
+    if start.is_some_and(|p| p.dock) {
+        begin_dwell(world, oid);
+    } else {
+        move_to_next(world, oid);
+    }
+    oid
+}
+
+/// Put a new ferry at its route's last waypoint, facing `heading`, and show it
+/// to whoever is near; nothing is scheduled.
+fn place_new_boat(world: &mut World, route: boat::RouteId, heading: i32) -> i32 {
     let oid = world.next_npc_object_id;
     world.next_npc_object_id += 1;
     // Start at the last waypoint. If it's a harbor, anchor there (leg points at
@@ -387,6 +450,7 @@ pub(crate) fn spawn_boat(world: &mut World, route: boat::RouteId, heading: i32) 
                 from: (start.x, start.y, start.z),
                 start_tick: world.tick,
                 travel_ticks: 0,
+                busy_polls: 0,
             },
             Position {
                 x: start.x,
@@ -400,12 +464,6 @@ pub(crate) fn spawn_boat(world: &mut World, route: boat::RouteId, heading: i32) 
     world.boats.push(oid);
     let info = sp::vehicle_info(oid, start.x, start.y, start.z, heading);
     broadcast::broadcast_near_region(world, region_of(start.x, start.y), &info);
-    // Anchored at a harbor → dwell (boardable); otherwise set sail at once.
-    if start.dock {
-        begin_dwell(world, oid);
-    } else {
-        move_to_next(world, oid);
-    }
     oid
 }
 
@@ -560,6 +618,9 @@ pub(crate) fn depart(world: &mut World, boat_oid: i32) {
             })
         });
     if let Some((_, fare, _)) = &dock_info {
+        // The leaving shout went out with the last stage; then the sound,
+        // then the fare (`broadcastPackets(…, LEAVING, SOUND)`; `payForRide`).
+        ship_sound(world, boat_oid);
         pay_for_ride(world, boat_oid, *fare);
     }
     advance_boat(world, boat_oid);
@@ -847,9 +908,105 @@ pub(crate) fn handle_arrive(world: &mut World, boat_oid: i32) {
             b.moving = false;
         }
         begin_dwell(world, boat_oid);
+        // After the "arrived" lines: `broadcastPackets(…, ARRIVED, ARRIVED_2,
+        // SOUND)`.
+        ship_sound(world, boat_oid);
     } else {
+        if wait_off_busy_harbor(world, boat_oid) {
+            return;
+        }
         advance_boat(world, boat_oid);
         move_to_next(world, boat_oid);
+    }
+}
+
+/// Java's `dockBusy` branch: the next waypoint is a harbor the script checks
+/// and another ferry is anchored there, so this one holds where it is, shouts
+/// the delay line on the first poll (and every 36th after), and looks again in
+/// 5 s. Returns whether it is waiting.
+fn wait_off_busy_harbor(world: &mut World, boat_oid: i32) -> bool {
+    let Some(b) = world
+        .objects
+        .get_component::<boat::Boat>(&boat_oid)
+        .copied()
+    else {
+        return false;
+    };
+    let route = world.boat_routes.get(b.route);
+    let next = route.waypoints[(b.leg + 1) % route.waypoints.len()];
+    let busy_line = if next.dock {
+        route.schedule_of(&next).and_then(|s| s.busy)
+    } else {
+        None
+    };
+    let occupied = busy_line.is_some()
+        && world.boats.iter().any(|&other| {
+            other != boat_oid
+                && world
+                    .objects
+                    .get_component::<boat::Boat>(&other)
+                    .is_some_and(|o| !o.moving)
+                && maybe_position(world, other).is_some_and(|p| (p.x, p.y) == (next.x, next.y))
+        });
+    let Some(line) = busy_line.filter(|_| occupied) else {
+        if let Some(b) = world.objects.get_component_mut::<boat::Boat>(&boat_oid) {
+            b.busy_polls = 0;
+        }
+        return false;
+    };
+    if b.busy_polls == 0 {
+        let say = sp::creature_say_system(ChatType::Boat, BOAT_CHAR_ID, line as i32);
+        broadcast_to_route_docks(world, boat_oid, &say);
+    }
+    if let Some(b) = world.objects.get_component_mut::<boat::Boat>(&boat_oid) {
+        // `_shoutCount++; if (_shoutCount > 35) _shoutCount = 0;`
+        b.busy_polls = if b.busy_polls >= 35 {
+            0
+        } else {
+            b.busy_polls + 1
+        };
+    }
+    world.scheduler.schedule(
+        world.tick + ms_to_ticks(BUSY_POLL_MS),
+        ScheduledTask::BoatArrive {
+            boat_object_id: boat_oid,
+        },
+    );
+    true
+}
+
+/// `ThreadPool.schedule(this, 5000)` while the harbor is busy.
+const BUSY_POLL_MS: u64 = 5_000;
+
+/// `itemsound.ship_arrival_departure` at the harbor the ferry is anchored at:
+/// to everyone who sees the ferry, or to everyone near the route's harbors,
+/// as the dock's schedule says (`PlaySound(0, …, 1, boatId, dockX, dockY,
+/// dockZ)`).
+fn ship_sound(world: &World, boat_oid: i32) {
+    let Some(dock) = target_of(world, boat_oid) else {
+        return;
+    };
+    let Some(b) = world.objects.get_component::<boat::Boat>(&boat_oid) else {
+        return;
+    };
+    let Some(sound) = world
+        .boat_routes
+        .get(b.route)
+        .schedule_of(&dock)
+        .and_then(|s| s.sound)
+    else {
+        return;
+    };
+    let pkt = sp::play_ship_sound(boat_oid, dock.x, dock.y, dock.z);
+    match sound {
+        // `Boat.broadcastPacket`: the ferry's watchers, the players of the
+        // regions around it (the same set its `VehicleInfo` goes to).
+        boat::ShipSound::Boat => {
+            if let Some(cell) = world.objects.get_component::<RegionCell>(&boat_oid) {
+                broadcast::broadcast_near_region(world, cell.0, &pkt);
+            }
+        }
+        boat::ShipSound::Docks => broadcast_to_route_docks(world, boat_oid, &pkt),
     }
 }
 

@@ -8,6 +8,8 @@
 //! - `PrisonGuards` — the Prison Guards of the race event: anyone without the
 //!   Event Timer is petrified or silenced; the head guard hands racers a
 //!   stamp now and then.
+//! - `Gordon` — the walking raid boss goes for anyone wielding a cursed
+//!   weapon, and never walks back to his spawn point.
 
 use crate::game_loop::quests::{QuestCtx, QuestScript};
 use crate::model::npc::AggroList;
@@ -417,5 +419,56 @@ impl QuestScript for PrisonGuards {
             ctx.cancel_timer("CHECK_HOME", npc, 0);
             ctx.add_repeating_timer("CHECK_HOME", 30_000, npc, 0);
         }
+    }
+}
+
+// ---------------------------------------------------------------------------
+// Gordon
+// ---------------------------------------------------------------------------
+
+const GORDON: i32 = 29095;
+
+pub struct Gordon;
+
+impl QuestScript for Gordon {
+    fn id(&self) -> i32 {
+        -1
+    }
+    fn name(&self) -> &'static str {
+        "Gordon"
+    }
+    fn html_dir(&self) -> &'static str {
+        "ai/others"
+    }
+    fn start_npcs(&self) -> &[i32] {
+        &[]
+    }
+    fn talk_npcs(&self) -> &[i32] {
+        &[]
+    }
+    fn spawn_npcs(&self) -> &[i32] {
+        &[GORDON]
+    }
+    fn creature_see_npcs(&self) -> &[i32] {
+        &[GORDON]
+    }
+    fn on_talk(&self, _ctx: &mut QuestCtx) -> Option<String> {
+        None
+    }
+
+    /// `onCreatureSee`: a player with a cursed weapon equipped draws
+    /// `addAttackPlayerDesire` (999 hate, run, attack).
+    fn on_creature_see(&self, ctx: &mut QuestCtx, _creature: i32) {
+        let (npc, player) = (ctx.npc, ctx.player);
+        if player != 0 && crate::game_loop::items::cursed_weapon::is_cursed(ctx.world, player) {
+            crate::game_loop::npc::minions::add_hate(ctx.world, npc, player, 999.0);
+        }
+    }
+
+    /// `onSpawn`: `setCanReturnToSpawnPoint(false)` — his route is his way
+    /// home.
+    fn on_spawn(&self, ctx: &mut QuestCtx) {
+        let npc = ctx.npc;
+        ctx.npc_stay_put(npc);
     }
 }

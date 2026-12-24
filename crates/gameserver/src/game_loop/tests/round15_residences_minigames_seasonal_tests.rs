@@ -66,6 +66,8 @@ fn ferry_announcements_reach_the_broadcast_radius() {
                 oust_z: 0,
             },
             voyage: vec![],
+            busy: None,
+            sound: None,
             stages: vec![DwellStage {
                 messages: vec![7001],
                 then_ms: 60_000,

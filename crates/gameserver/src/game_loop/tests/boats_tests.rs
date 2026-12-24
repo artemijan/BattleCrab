@@ -177,6 +177,8 @@ fn test_dock_sched() -> DockSchedule {
         char_id: 801,
         fare: free_fare(), // free passage — no fare interaction in this test
         voyage: vec![],
+        busy: None,
+        sound: None,
         stages: vec![
             DwellStage {
                 messages: vec![7001, 7002], // arrival shout
@@ -252,6 +254,8 @@ fn fare_dock_sched() -> DockSchedule {
             oust_z: -3600,
         },
         voyage: vec![],
+        busy: None,
+        sound: None,
         stages: vec![
             DwellStage {
                 messages: vec![7001],
@@ -371,6 +375,8 @@ fn voyage_dock_sched() -> DockSchedule {
         char_id: 801,
         fare: free_fare(),
         voyage: vec![(200, vec![8001])],
+        busy: None,
+        sound: None,
         stages: vec![
             DwellStage {
                 messages: vec![7001],

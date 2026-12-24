@@ -73,7 +73,7 @@ pub mod clan_hall_manager;
 pub mod clan_master;
 mod clan_trader;
 mod class_transfer_talk;
-mod combat_npcs;
+pub(crate) mod combat_npcs;
 mod command_post;
 mod commander_assassination;
 mod core_cube;
@@ -1438,6 +1438,7 @@ pub fn build_registry() -> QuestRegistry {
         Arc::new(combat_npcs::SummonPc),
         Arc::new(combat_npcs::CrimsonHatuOtis),
         Arc::new(combat_npcs::PrisonGuards),
+        Arc::new(combat_npcs::Gordon),
         Arc::new(manor_manager::ManorManager),
         Arc::new(name_change_ticket::NameChangeTicket),
         Arc::new(warrior_fishing_block::WarriorFishingBlock),
@@ -1642,11 +1643,11 @@ pub fn build_registry() -> QuestRegistry {
         Arc::new(fortress_services::Ballista),
         // ai/others — slice 3: the small combat behaviours.
         Arc::new(mob_behaviours::PolymorphingOnAttack),
-        Arc::new(mob_behaviours::PolymorphingAngel),
         Arc::new(mob_behaviours::TimakOrcTroopLeader),
         Arc::new(mob_behaviours::FleeMonsters),
         Arc::new(mob_behaviours::FairyTrees),
         Arc::new(mob_behaviours::NonLethalableNpcs),
+        Arc::new(mob_behaviours::Scarecrow),
         // ai/others — slice 5: the talk/utility tail.
         Arc::new(misc_npcs::ArenaManager),
         Arc::new(misc_npcs::ToIVortex),

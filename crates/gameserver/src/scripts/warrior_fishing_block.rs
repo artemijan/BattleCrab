@@ -85,9 +85,9 @@ impl QuestScript for WarriorFishingBlock {
                 let name = crate::game_loop::helpers::player_name_or_empty(ctx.world, target);
                 let line = random_line(ctx, &ON_SPAWN);
                 crate::game_loop::npc::say::npc_say_param(ctx.world, npc, line, Some(&name));
-                // `addDamageHate(target, 0, 2000)` and `ATTACKED`: the monster
-                // AI takes its victim from the hate list.
-                ctx.npc_add_damage_hate(npc, target, 0.0, 2000.0);
+                // `addDamageHate(target, 0, 2000)`, then `notifyAction(ATTACKED)`:
+                // run and attack at once rather than at the next aggro scan.
+                crate::game_loop::npc::minions::add_hate(ctx.world, npc, target, 2000.0);
                 ctx.add_timer("DESPAWN", DESPAWN_MS, npc, target);
             }
             "DESPAWN" => ctx.delete_npc_of(npc),

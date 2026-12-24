@@ -42,11 +42,16 @@ use bevy_ecs::component::Component;
 /// `getNewAirShip`: `setMoveSpeed(280)`, `setRotationSpeed(2000)`.
 const MOVE_SPEED: i32 = 280;
 const ROTATION_SPEED: i32 = 2000;
+/// `new VehiclePathPoint(x, y, z)`: `_moveSpeed = 350`, `_rotationSpeed =
+/// 4000`.
+const PATH_MOVE_SPEED: i32 = 350;
+const PATH_ROTATION_SPEED: i32 = 4000;
 /// `ChatType.NPC_SHOUT`.
 const NPC_SHOUT: i32 = 23;
 
 /// `VehiclePathPoint`: a point to fly to, or with `speed` 0 a point to jump
-/// to, facing `heading`.
+/// to, facing `heading`. On a point flown to, `heading` is the point's
+/// `rotationSpeed` (Java keeps both in the one field).
 #[derive(Debug, Clone, Copy)]
 pub(crate) struct PathPoint {
     pub x: i32,
@@ -56,13 +61,15 @@ pub(crate) struct PathPoint {
     pub heading: i32,
 }
 
+/// `new VehiclePathPoint(x, y, z)`: 350 and 4000, which the scheduled ship
+/// takes up on its first point (it was spawned at 280 / 2000).
 const fn p(x: i32, y: i32, z: i32) -> PathPoint {
     PathPoint {
         x,
         y,
         z,
-        speed: MOVE_SPEED,
-        heading: 0,
+        speed: PATH_MOVE_SPEED,
+        heading: PATH_ROTATION_SPEED,
     }
 }
 
@@ -89,6 +96,8 @@ pub(crate) struct AirShip {
     pub run_state: usize,
     /// `getStat().getMoveSpeed()` before the empty-tank penalty.
     pub speed: i32,
+    /// `getStat().getRotationSpeed()`, what `ExAirShipInfo` reports.
+    pub rotation: i32,
     /// The flight in progress: from where, since when, for how long, to
     /// where. `move_seq` names it, so a retargeted ship ignores the old
     /// arrival.
@@ -361,6 +370,7 @@ pub(crate) fn new_ship(world: &mut World, (x, y, z): (i32, i32, i32), heading: i
         (
             AirShip {
                 speed: MOVE_SPEED,
+                rotation: ROTATION_SPEED,
                 ..Default::default()
             },
             Position { x, y, z, heading },
@@ -421,7 +431,7 @@ pub(crate) fn info(world: &World, ship: i32) -> Vec<u8> {
         heading,
         a.map_or(0, |a| a.captain),
         a.map_or(f64::from(MOVE_SPEED), AirShip::move_speed) as i32,
-        ROTATION_SPEED,
+        a.map_or(ROTATION_SPEED, |a| a.rotation),
         a.map_or(0, |a| a.helm_id),
         a.map_or((0, 0), |a| (a.fuel, a.max_fuel)),
     )
@@ -495,17 +505,31 @@ fn run_engine(world: &mut World, ship: i32, ms: u64) {
 }
 
 /// `Vehicle.executePath`: fly to the first point (whatever its speed), taking
-/// its speed if it has one.
+/// its speed and rotation speed where they are set.
 pub(crate) fn execute_path(world: &mut World, ship: i32, path: &'static [PathPoint]) {
     if let Some(a) = world.objects.get_component_mut::<AirShip>(&ship) {
         a.path = Some(path);
         a.run_state = 0;
-        if let Some(first) = path.first().filter(|p| p.speed > 0) {
-            a.speed = first.speed;
+        if let Some(first) = path.first() {
+            take_point_speeds(a, first);
         }
     }
     if let Some(&first) = path.first() {
         fly_to(world, ship, (first.x, first.y, first.z));
+    }
+}
+
+/// `if (point.getMoveSpeed() > 0) setMoveSpeed(…)`, `if
+/// (point.getRotationSpeed() > 0) setRotationSpeed(…)`. A jump point's
+/// `rotationSpeed` is its heading and is not taken up (Java's
+/// `moveToNextRoutePoint` turns it into the heading before it gets here; on a
+/// path's first point Java would take it, but no path starts with a jump).
+fn take_point_speeds(a: &mut AirShip, point: &PathPoint) {
+    if point.speed > 0 {
+        a.speed = point.speed;
+        if point.heading > 0 {
+            a.rotation = point.heading;
+        }
     }
 }
 
@@ -668,7 +692,7 @@ fn next_route_point(world: &mut World, ship: i32) {
                 a.path = None;
             }
             if let Some(p) = point.filter(|p| p.speed > 0) {
-                a.speed = p.speed;
+                take_point_speeds(a, &p);
             }
             point
         });

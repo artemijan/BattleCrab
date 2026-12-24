@@ -278,7 +278,7 @@ Paths relative to `dist/game/data/scripts/`; port paths relative to `crates/game
 | `ai/others/DimensionalMerchant/DimensionalMerchant.java` | 182 | audited, round 9 | scripts/dimensional_merchant.rs | R9 matching |  |
 | `ai/others/DivineBeast.java` | 65 | audited, round 20 (parity-audit-2026-12-24-round20-monsters-servitors-vehicles.md) | scripts/servitor_npcs.rs | R20 §3: matching |  |
 | `ai/others/EnergySeeds.java` | 750 | audited | scripts/energy_seeds.rs | R18 `parity-audit-2026-12-24-round18-r18-bosses-seeds.md` §6 | F235 |
-| Small monster behaviours, 6 files in `ai/others/`: FairyTrees.java (84), FleeMonsters.java (83), NonLethalableNpcs.java (47), PolymorphingOnAttack.java (116), Scarecrow.java (48), TimakOrcTroopLeader.java (86) | 464 | ported, not audited | scripts/mob_behaviours.rs |  |  |
+| Small monster behaviours, 6 files in `ai/others/`: FairyTrees.java (84), FleeMonsters.java (83), NonLethalableNpcs.java (47), PolymorphingOnAttack.java (116), Scarecrow.java (48), TimakOrcTroopLeader.java (86) | 464 | audited, round 20 (parity-audit-2026-12-24-round20-monsters-servitors-vehicles.md) | scripts/mob_behaviours.rs | R20 §1: FleeMonsters list, core AI off and run F; Scarecrow ported F; polymorph z+20 and 500 hate F; FairyTrees range and desire F; Interlude PolymorphingAngel removed. Left: Timak isTeleporting |  |
 | `ai/others/FameManager/FameManager.java` | 127 | audited, round 18 | scripts/fame_manager.rs | parity-audit-2026-12-24-round18-castle-fort-scripts §5: matching |  |
 | `ai/others/FortressArcherCaptain/FortressArcherCaptain.java` | 72 | audited, round 18 | scripts/fortress_services.rs | parity-audit-2026-12-24-round18-castle-fort-scripts §3: matching | F260 |
 | `ai/others/FortressSiegeManager/FortressSiegeManager.java` | 217 | audited | scripts/fortress_services.rs | R3 sieges, matching | F260 |
@@ -435,8 +435,8 @@ Paths relative to `dist/game/data/scripts/`; port paths relative to `crates/game
 |---|---:|---|---|---|---|
 | `vehicles/AirShipController.java` | 412 | audited, round 20 (parity-audit-2026-12-24-round20-monsters-servitors-vehicles.md) | scripts/air_ship_controller.rs, game_loop/space/clan_airships.rs | R20 §9: matching. Left: isFlyingMounted (dead in Java) | F56 |
 | `vehicles/AirShipGludioGracia/AirShipGludioGracia.java` | 329 | audited, round 20 (parity-audit-2026-12-24-round20-monsters-servitors-vehicles.md) | scripts/air_ship_gludio_gracia.rs, game_loop/space/airships.rs | R20 §8: path speed 350/4000 F | F54 |
-| Ferries, 3 files in `vehicles/`: BoatGludinRune.java (363), BoatInnadrilTour.java (203), BoatRunePrimeval.java (187) | 753 | ported, not audited | game_loop/space/boats.rs |  | F166 |
-| Airship controllers, 4 files in `vehicles/`: KeucereusNorthController/KeucereusNorthController.java (100), KeucereusSouthController/KeucereusSouthController.java (100), SoDController/SoDController.java (90), SoIController/SoIController.java (94) | 384 | ported, not audited | game_loop/space/clan_airships.rs |  |  |
+| Ferries, 3 files in `vehicles/`: BoatGludinRune.java (363), BoatInnadrilTour.java (203), BoatRunePrimeval.java (187) | 753 | audited, round 20 (parity-audit-2026-12-24-round20-monsters-servitors-vehicles.md) | game_loop/space/boats.rs | R20 §7: shared Rune dock busy wait F; arrival/departure sound F; boot schedule F | F166 |
+| Airship controllers, 4 files in `vehicles/`: KeucereusNorthController/KeucereusNorthController.java (100), KeucereusSouthController/KeucereusSouthController.java (100), SoDController/SoDController.java (90), SoIController/SoIController.java (94) | 384 | audited, round 20 (parity-audit-2026-12-24-round20-monsters-servitors-vehicles.md) | game_loop/space/clan_airships.rs | R20 §9: matching |  |
 
 ### `village_master` (5 files, 427 lines)
 
