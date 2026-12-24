@@ -51,7 +51,7 @@ Paths relative to `dist/game/data/scripts/`; port paths relative to `crates/game
 
 | Java path | Lines | Status | Port location | Audit ref / note | F |
 |---|---:|---|---|---|---|
-| `ai/areas/Aden/CemeteryMonsters.java` | 142 | ported, not audited | scripts/wild_areas.rs |  | F256 |
+| `ai/areas/Aden/CemeteryMonsters.java` | 142 | audited | scripts/wild_areas.rs | R19-outposts (`parity-audit-2026-12-24-round19-outposts-wild-areas.md`) §4 | F256 |
 | `ai/areas/Aden/Herphah/Herphah.java` | 90 | audited, round 18 (parity-audit-2026-12-24-round18-missing-scripts.md) | scripts/area_npcs.rs | first page + 34362-01..10 (Java's greeting voice is commented out); test `herphah_tarti_and_penny_show_their_pages` |  |
 | `ai/areas/Aden/Penny/Penny.java` | 84 | audited, round 18 (parity-audit-2026-12-24-round18-missing-scripts.md) | scripts/area_npcs.rs | one of three greeting voices + 34413.html; medal buttons empty as in Java; test `herphah_tarti_and_penny_show_their_pages` |  |
 | `ai/areas/Aden/Ruine/Ruine.java` | 103 | ported, not audited | scripts/ruine.rs |  |  |
@@ -108,8 +108,8 @@ Paths relative to `dist/game/data/scripts/`; port paths relative to `crates/game
 | `ai/areas/GardenOfSpirits/Dinford/Dinford.java` | 113 | ported, not audited | scripts/dinford.rs | parity-checked: "ported 2026-12-22" (page-button census), not compared |  |
 | `ai/areas/GardenOfSpirits/Eubina/Eubina.java` | 79 | ported, not audited | scripts/area_npcs.rs |  | F255 |
 | `ai/areas/GardenOfSpirits/FuryKiku.java` | 105 | ported, not audited | scripts/area_monsters.rs |  | F255 |
-| `ai/areas/GardenOfSpirits/GardenOfSpirits.java` | 114 | ported, not audited | scripts/area_scenes.rs |  | F256 |
-| `ai/areas/GardenOfSpirits/Isabella.java` | 142 | ported, not audited | scripts/area_scenes.rs |  | F256 |
+| `ai/areas/GardenOfSpirits/GardenOfSpirits.java` | 114 | audited | scripts/area_scenes.rs | R19-outposts (`parity-audit-2026-12-24-round19-outposts-wild-areas.md`) §5 | F256 |
+| `ai/areas/GardenOfSpirits/Isabella.java` | 142 | audited | scripts/area_scenes.rs | R19-outposts (`parity-audit-2026-12-24-round19-outposts-wild-areas.md`) §5; ported this round | F256 |
 | `ai/areas/GardenOfSpirits/Rotoeh/Rotoeh.java` | 79 | ported, not audited | scripts/area_npcs.rs |  | F255 |
 | `ai/areas/GiantsCave/GiantsCave.java` | 137 | ported, not audited | scripts/area_npcs.rs |  | F255 |
 | `ai/areas/Giran/Kekropus/Kekropus.java` | 191 | audited | scripts/helios.rs | R18 `parity-audit-2026-12-24-round18-r18-bosses-seeds.md` §1 | F240 |
@@ -129,34 +129,34 @@ Paths relative to `dist/game/data/scripts/`; port paths relative to `crates/game
 | `ai/areas/IsleOfPrayer/EvasGiftBox.java` | 65 | ported, not audited | scripts/area_monsters.rs |  | F255 |
 | `ai/areas/IsleOfPrayer/IsleOfPrayer.java` | 79 | ported, not audited | scripts/area_monsters.rs |  | F255 |
 | `ai/areas/IsleOfPrayer/Rignos/Rignos.java` | 115 | ported, not audited | scripts/area_npcs.rs |  | F255 |
-| `ai/areas/IsleOfSouls/HillsOfGold.java` | 115 | ported, not audited | scripts/wild_areas.rs |  | F256 |
+| `ai/areas/IsleOfSouls/HillsOfGold.java` | 115 | audited | scripts/wild_areas.rs | R19-outposts (`parity-audit-2026-12-24-round19-outposts-wild-areas.md`) §4; Left: spawn headings | F256 |
 | `ai/areas/IvoryTower/AvantGarde/AvantGarde.java` | 152 | audited | scripts/avant_garde.rs | R18-class-skill (`parity-audit-2026-12-24-round18-class-skill-npcs.md`) |  |
-| `ai/areas/KetraOrcOutpust/KetraOrcSupport/KetraOrcSupport.java` | 245 | ported, not audited | scripts/orc_outposts.rs |  | F256 |
+| `ai/areas/KetraOrcOutpust/KetraOrcSupport/KetraOrcSupport.java` | 245 | audited | scripts/orc_outposts.rs | R19-outposts (`parity-audit-2026-12-24-round19-outposts-wild-areas.md`) §1 | F256 |
 | `ai/areas/KeucereusAllianceBase/El.java` | 60 | ported, not audited | scripts/talking_island_folk.rs |  | F254 |
-| `ai/areas/KeucereusAllianceBase/GeneralDilios.java` | 113 | ported, not audited | scripts/area_scenes.rs |  | F256 |
+| `ai/areas/KeucereusAllianceBase/GeneralDilios.java` | 113 | audited | scripts/area_scenes.rs | R19-outposts (`parity-audit-2026-12-24-round19-outposts-wild-areas.md`) §6 | F256 |
 | `ai/areas/KeucereusAllianceBase/Lekon/Lekon.java` | 102 | ported, not audited | scripts/lekon.rs |  |  |
-| `ai/areas/KeucereusAllianceBase/LindviorScene.java` | 164 | ported, not audited | scripts/area_scenes.rs |  | F256 |
+| `ai/areas/KeucereusAllianceBase/LindviorScene.java` | 164 | audited | scripts/area_scenes.rs | R19-outposts (`parity-audit-2026-12-24-round19-outposts-wild-areas.md`) §6 | F256 |
 | `ai/areas/KeucereusAllianceBase/Nottingale/Nottingale.java` | 132 | ported, not audited | scripts/nottingale.rs |  |  |
 | `ai/areas/KeucereusAllianceBase/Plenos.java` | 60 | ported, not audited | scripts/talking_island_folk.rs |  | F254 |
 | `ai/areas/KeucereusAllianceBase/SeedTeleportDevice/SeedTeleportDevice.java` | 94 | ported, not audited | scripts/area_npcs.rs |  | F255 |
 | `ai/areas/MithrilMines/GraveRobbers.java` | 58 | ported, not audited | scripts/area_monsters.rs |  | F255 |
 | `ai/areas/MithrilMines/MithrilMinesTeleporter/MithrilMinesTeleporter.java` | 89 | ported, not audited | scripts/area_npcs.rs |  | F255 |
 | `ai/areas/MonasteryOfSilence/MonasteryOfSilence.java` | 296 | n/a | — | dead content on this dist: none of its NPCs spawn (port note, scripts/mod.rs "slice 7"; not re-verified) |  |
-| `ai/areas/OrbisTemple/OrbisTempleStatues.java` | 138 | ported, not audited | scripts/wild_areas.rs |  | F256 |
+| `ai/areas/OrbisTemple/OrbisTempleStatues.java` | 138 | audited | scripts/wild_areas.rs | R19-outposts (`parity-audit-2026-12-24-round19-outposts-wild-areas.md`) §4 | F256 |
 | `ai/areas/OrcBarracks/OrcBarracks.java` | 88 | ported, not audited | scripts/area_monsters.rs |  | F255 |
 | `ai/areas/PaganTemple/PaganKeys.java` | 112 | ported, not audited | scripts/pagan_keys.rs |  |  |
 | `ai/areas/PaganTemple/PaganTeleporters/PaganTeleporters.java` | 145 | ported, not audited | scripts/pagan_teleporters.rs |  |  |
 | `ai/areas/Parnassus/EntrancePortalToCrystalCaverns/EntrancePortalToCrystalCaverns.java` | 214 | ported, not audited | scripts/crystal_caverns.rs |  | F248 |
 | `ai/areas/Parnassus/Fioren/Fioren.java` | 61 | ported, not audited | scripts/fioren.rs | parity-checked: "ported 2026-12-22" (page-button census), not compared |  |
 | `ai/areas/PlainsOfDion/PlainsOfDion.java` | 94 | ported, not audited | scripts/plains_of_dion.rs |  |  |
-| `ai/areas/PlainsOfLizardman/PlainsOfLizardman.java` | 248 | ported, not audited | scripts/wild_areas.rs |  | F256 |
-| `ai/areas/PrimevalIsle/ElrokiTeleporters/ElrokiTeleporters.java` | 76 | ported, not audited | scripts/elroki_teleporters.rs |  |  |
-| `ai/areas/PrimevalIsle/PrimevalIsle.java` | 503 | ported, not audited | scripts/primeval_isle.rs |  |  |
-| `ai/areas/RaidersCrossroads/Kaysen/Kaysen.java` | 195 | ported, not audited | scripts/nerva_prison.rs |  | F256 |
-| `ai/areas/RaidersCrossroads/NervasTemporaryPrison/NervasTemporaryPrison.java` | 133 | ported, not audited | scripts/nerva_prison.rs |  | F256 |
+| `ai/areas/PlainsOfLizardman/PlainsOfLizardman.java` | 248 | audited | scripts/wild_areas.rs | R19-outposts (`parity-audit-2026-12-24-round19-outposts-wild-areas.md`) §4 | F256 |
+| `ai/areas/PrimevalIsle/ElrokiTeleporters/ElrokiTeleporters.java` | 76 | audited | scripts/elroki_teleporters.rs | R19-outposts (`parity-audit-2026-12-24-round19-outposts-wild-areas.md`) §7 |  |
+| `ai/areas/PrimevalIsle/PrimevalIsle.java` | 503 | audited | scripts/primeval_isle.rs | R19-outposts (`parity-audit-2026-12-24-round19-outposts-wild-areas.md`) §7; Left: reuse-gated rolls, geo-checked flight point |  |
+| `ai/areas/RaidersCrossroads/Kaysen/Kaysen.java` | 195 | audited | scripts/nerva_prison.rs | R19-outposts (`parity-audit-2026-12-24-round19-outposts-wild-areas.md`) §3 | F256 |
+| `ai/areas/RaidersCrossroads/NervasTemporaryPrison/NervasTemporaryPrison.java` | 133 | audited | scripts/nerva_prison.rs | R19-outposts (`parity-audit-2026-12-24-round19-outposts-wild-areas.md`) §3 | F256 |
 | `ai/areas/RuinsOfAgony/RoAGuard.java` | 61 | ported, not audited | scripts/talking_island_folk.rs |  | F254 |
 | `ai/areas/RuinsOfDespair/RoDGuard.java` | 61 | ported, not audited | scripts/talking_island_folk.rs |  | F254 |
-| `ai/areas/Rune/AltarOfSacrifice/AltarOfSacrifice.java` | 126 | ported, not audited | scripts/area_scenes.rs |  | F256 |
+| `ai/areas/Rune/AltarOfSacrifice/AltarOfSacrifice.java` | 126 | audited | scripts/area_scenes.rs | R19-outposts (`parity-audit-2026-12-24-round19-outposts-wild-areas.md`) §6 | F256 |
 | `ai/areas/Rune/RuneCastle/Venom/Venom.java` | 439 | ported, not audited | scripts/venom.rs | R3 lists Venom under "Not reached" | F257 |
 | `ai/areas/SeedOfAnnihilation/Klemis/Klemis.java` | 74 | ported, not audited | scripts/area_npcs.rs |  | F255 |
 | `ai/areas/SeedOfAnnihilation/Maguen.java` | 399 | ported, not audited | scripts/seed_of_annihilation.rs |  | F246 F257 |
@@ -164,10 +164,10 @@ Paths relative to `dist/game/data/scripts/`; port paths relative to `crates/game
 | `ai/areas/SeedOfAnnihilation/SeedOfAnnihilation.java` | 387 | ported, not audited | scripts/seed_of_annihilation.rs |  | F257 |
 | `ai/areas/SeedOfAnnihilation/Seyo/Seyo.java` | 187 | ported, not audited | scripts/area_npcs.rs |  | F255 |
 | `ai/areas/SeedOfHellfire/Zofan.java` | 81 | audited, round 18 (parity-audit-2026-12-24-round18-missing-scripts.md) | scripts/zofan.rs | spawn-param minions outside instances; test `a_zofan_brings_the_family_its_spawn_line_names` |  |
-| `ai/areas/SelMahumTrainingGrounds/SelMahumDrill.java` | 318 | ported, not audited | scripts/sel_mahum.rs |  | F256 F271 |
-| `ai/areas/SelMahumTrainingGrounds/SelMahumSquad.java` | 413 | ported, not audited | scripts/sel_mahum.rs |  | F256 F271 |
-| `ai/areas/SilentValley/SilentValley.java` | 215 | ported, not audited | scripts/wild_areas.rs |  | F256 |
-| `ai/areas/StakatoNest/StakatoNest.java` | 275 | ported, not audited | scripts/wild_areas.rs |  | F256 |
+| `ai/areas/SelMahumTrainingGrounds/SelMahumDrill.java` | 318 | audited | scripts/sel_mahum.rs | R19-outposts (`parity-audit-2026-12-24-round19-outposts-wild-areas.md`) §2 | F256 F271 |
+| `ai/areas/SelMahumTrainingGrounds/SelMahumSquad.java` | 413 | audited | scripts/sel_mahum.rs | R19-outposts (`parity-audit-2026-12-24-round19-outposts-wild-areas.md`) §2; Left: campfire-end scope, soup-failure TODO | F256 F271 |
+| `ai/areas/SilentValley/SilentValley.java` | 215 | audited | scripts/wild_areas.rs | R19-outposts (`parity-audit-2026-12-24-round19-outposts-wild-areas.md`) §4 | F256 |
+| `ai/areas/StakatoNest/StakatoNest.java` | 275 | audited | scripts/wild_areas.rs | R19-outposts (`parity-audit-2026-12-24-round19-outposts-wild-areas.md`) §4; Left: chief heading | F256 |
 | `ai/areas/StakatoNest/StakatoNestTeleporter/StakatoNestTeleporter.java` | 87 | ported, not audited | scripts/area_npcs.rs |  | F255 |
 | Talking Island folk, 44 files in `ai/areas/TalkingIsland/`: Apprentice/Apprentice.java (84), Banette.java (79), Bink.java (60), BoyAndGirl.java (98), Devno.java (93), DrillSergeant.java (88), Eleve.java (84), Gagabu.java (67), Galad.java (61), GiantSoldiers/GiantSoldiers.java (156), GuardSoldier.java (66), Hadel/Hadel.java (88), Handermonkey.java (72), Hera.java (61), Heymond.java (79), Holly.java (66), Karonf.java (84), Luderic.java (72), Lumi.java (68), Mahram.java (60), Mai.java (60), MarinSmith.java (60), Marsha.java (84), Milia.java (70), Morgan.java (84), Oris.java (73), Rubentis.java (84), Ruks.java (61), Sebion.java (60), Shannon.java (60), Sodian.java (67), Stiller.java (67), Theodore.java (60), TomaJunior.java (66), TrainingGolem.java (46), TrainningSoldier.java (76), Walkers/Allada.java (79), Walkers/Mei.java (66), Walkers/Remons.java (75), Walkers/Rinne.java (87), Walkers/Rotina.java (79), Walkers/Soros.java (71), Walkers/WalkerAI.java (64), YeSagiraGuards.java (77) | 3262 | ported, not audited | scripts/talking_island_folk.rs |  | F77 F86 F212 F254 |
 | `ai/areas/TalkingIsland/AwakeningMaster/AwakeningMaster.java` | 364 | audited | scripts/awakening_master.rs | R1 §D; parity-checked |  |
@@ -184,11 +184,11 @@ Paths relative to `dist/game/data/scripts/`; port paths relative to `crates/game
 | `ai/areas/TownOfGiran/Alexandria/Alexandria.java` | 152 | ported, not audited | scripts/alexandria.rs | parity-checked: "ported 2026-12-22" (page-button census), not compared |  |
 | `ai/areas/TownOfGludio/Acateo/Acateo.java` | 69 | ported, not audited | scripts/area_npcs.rs |  | F255 |
 | `ai/areas/TownOfGoddard/Cerenas/Cerenas.java` | 75 | ported, not audited | scripts/cerenas.rs | parity-checked: "ported 2026-12-22" (page-button census), not compared |  |
-| `ai/areas/VarkaSilenosBarracks/VarkaSilenosSupport/VarkaSilenosSupport.java` | 245 | ported, not audited | scripts/orc_outposts.rs |  | F256 |
+| `ai/areas/VarkaSilenosBarracks/VarkaSilenosSupport/VarkaSilenosSupport.java` | 245 | audited | scripts/orc_outposts.rs | R19-outposts (`parity-audit-2026-12-24-round19-outposts-wild-areas.md`) §1 | F256 |
 | `ai/areas/WallOfArgos/ElmoredenServantsGhost/ElmoredenServantsGhost.java` | 87 | ported, not audited | scripts/area_npcs.rs |  | F255 |
 | `ai/areas/Wastelands/Wastelands.java` | 353 | audited, round 18 (parity-audit-2026-12-24-round18-missing-scripts.md) | scripts/wastelands.rs | guard salutes, Joel/Schuazen vs Kanilov/Poslof, Sakum commando waves; Java's swapped shouts and last-match attack loop fixed; tests `the_wastelands_commander_has_his_guards_salute`, `joel_goes_for_a_regenerated_kanilov`, `commandos_keep_coming_at_sakum`; commander shout radius 1000. Left: corpses not counted as near |  |
 | `ai/areas/WharfGludioAirships/FortuneTelling/FortuneTelling.java` | 63 | ported, not audited | scripts/area_npcs.rs |  | F255 |
-| `ai/areas/WharfGludioAirships/ZealotOfShilen/ZealotOfShilen.java` | 110 | ported, not audited | scripts/area_scenes.rs |  | F256 |
+| `ai/areas/WharfGludioAirships/ZealotOfShilen/ZealotOfShilen.java` | 110 | audited | scripts/area_scenes.rs | R19-outposts (`parity-audit-2026-12-24-round19-outposts-wild-areas.md`) §6 | F256 |
 | `ai/areas/WindmillHill/Commando.java` | 61 | ported, not audited | scripts/talking_island_folk.rs |  | F254 |
 | `ai/areas/WindyHill/WindVortex.java` | 61 | ported, not audited | scripts/area_monsters.rs |  | F255 |
 | `ai/areas/package-info.java` | 24 | n/a | — | package doc, no code |  |

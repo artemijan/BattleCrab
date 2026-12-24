@@ -27,7 +27,7 @@ fn elroki_teleporter_refuses_combat_then_ferries() {
     handle_request_bypass_to_server(
         &mut world,
         1,
-        &bypass_body(&format!("npc_{NPC_OID}_Script ElrokiTeleporters")),
+        &bypass_body(&format!("npc_{NPC_OID}_Script ElrokiTeleporters TELEPORT")),
     );
     let pos = world.objects.get_component::<Position>(&5001).unwrap();
     assert_eq!((pos.x, pos.y), (60, 0), "still standing at the chasm");
@@ -41,13 +41,13 @@ fn elroki_teleporter_refuses_combat_then_ferries() {
     handle_request_bypass_to_server(
         &mut world,
         1,
-        &bypass_body(&format!("npc_{NPC_OID}_Script ElrokiTeleporters")),
+        &bypass_body(&format!("npc_{NPC_OID}_Script ElrokiTeleporters TELEPORT")),
     );
     let pos = world.objects.get_component::<Position>(&5001).unwrap();
     // z is geo-grounded + 5 by `teleport_player` (Java `teleToLocation`).
     assert_eq!(
         (pos.x, pos.y, pos.z),
-        (4990, -1879, -3173),
+        (5361, -2638, -3171),
         "Orahochin's island drop-off"
     );
 }

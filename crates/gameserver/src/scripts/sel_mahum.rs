@@ -399,7 +399,7 @@ impl QuestScript for SelMahum {
             "FIRE" => {
                 let next = 30_000 + ctx.roll(5000) as u64;
                 ctx.add_timer("FIRE", next, npc, 0);
-                let night = is_night_at(commons::util::now_millis());
+                let night = is_night_at(ctx.world.now_millis());
                 if ctx.roll(if night { 2 } else { 4 }) == 0 {
                     ctx.npc_set_display_effect(npc, FIRE_BURNS);
                     for leader in squad(ctx) {
