@@ -63,7 +63,6 @@ need an audit first. V items come first in each group.
 - [ ] **M** Not compared: Player.checkPlayerSkills/deacreaseSkillLevel vs `delevel_skill_changes` (round 11 thought round 2 did it; round 2 lists it as not covered) — 2026-12-22-round2 §Skill learning, Not covered
 - [ ] **M** Not compared: GM skill grants, clan-skill social-class gating, regiveTemporarySkills, giveAvailableAutoGetSkills — 2026-12-22-round2 §Skill learning, Not covered, round10-player-a §Not reached
 - [ ] **M** Not checked: Ertheia race-skill grant path — 2026-12-22-round2 §Skill learning, Not covered
-- [ ] **M** Not compared: siege skills (SiegeManager.addSiegeSkills) — 2026-12-23-round3 §Sieges, Not reached
 - [ ] **M** RealDamage to 0 HP in the Olympiad: the port's player_do_die ends the match; Java leaves the player standing at 0 HP — round7-effects-damage §Not reached
 - [ ] **M** Lethal's message to a summon caster: Java's effector.sendPacket on a summon forwards to the owner; the port only messages player casters — round7-effects-damage §Not reached
 - [ ] **M** Not compared: StealAbnormal's effector on the stolen copy, and getBuffCount's hidden-buff subtraction — round7-effects-damage §Not reached
@@ -99,7 +98,6 @@ need an audit first. V items come first in each group.
 - [ ] **M** SkillOperateType.isActive leaves out DA3 (and CA2); the port's `Active` includes DA3 — round13-skill-objects §5.2
 - [ ] **M** giveAvailableSkills: Java stops a running non-necessary toggle it is about to replace; the port does not — round13-skill-trees-item-data §1.3
 - [ ] **M** MaxHp/MaxMp/MaxCp `heal` runs at once after the recompute; Java delays it 100 ms — round13-stat-registries §2.5
-- [ ] **M** Ceremony of Chaos: `events::may_teleport_away` refuses Escape/Teleport for a CoC challenger; Java refuses only Underground Coliseum and takes the player out of Krateis' Cube; decide in the arena audit — round13-utility-effects §5.1
 - [ ] **M** ClassChange effect runs at once; Java defers it 500 ms (and has an isSubclassLocked term) — round13-utility-effects §5.3
 - [ ] **M** No display id on skills: CallSkill's MagicSkillUse and SkillList send the skill id/level, not getDisplayId/getDisplayLevel; SkillList also lacks Java's 300 ms debounce — round13-utility-effects §5.4, round11-player-c §6.3
 - [ ] **M** AddSkillBySkill skips the recalculateStats + broadcastUserInfo Java runs 100 ms after a raise — round13-utility-effects §5.5

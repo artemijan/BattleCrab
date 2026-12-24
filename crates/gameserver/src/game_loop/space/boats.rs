@@ -32,7 +32,7 @@ use crate::network::server_packets as sp;
 use crate::scheduler::ScheduledTask;
 use crate::world::{World, region_of};
 
-use crate::game_loop::helpers::send_sm_bare_to_player;
+use crate::game_loop::helpers::{send_sm_bare_to_player, send_to_player};
 use crate::game_loop::net::broadcast;
 use crate::scheduler::ms_to_ticks;
 
@@ -486,16 +486,11 @@ pub(crate) fn run_dwell_stage(world: &mut World, boat_oid: i32, stage_idx: usize
         return;
     };
 
-    let here = region_of(dock.x, dock.y);
-    let there = next_dock(world, boat_oid).map(|(x, y)| region_of(x, y));
+    let here = (dock.x, dock.y);
+    let there = next_dock(world, boat_oid).unwrap_or(here);
     for &mid in &stage.messages {
         let say = sp::creature_say_system(ChatType::Boat, sched.char_id, mid as i32);
-        broadcast::broadcast_near_region(world, here, &say);
-        if let Some(there) = there
-            && there != here
-        {
-            broadcast::broadcast_near_region(world, there, &say);
-        }
+        broadcast_around(world, here, there, &say);
     }
     let then_ms = stage.then_ms;
     let is_last = stage_idx + 1 >= sched.stages.len();
@@ -590,23 +585,45 @@ pub(crate) fn handle_voyage_shout(world: &mut World, boat_oid: i32, schedule: u1
     }
 }
 
-/// Broadcast to the region around every harbor on the ferry's route (Java sends
-/// arrival announcements to both the source and destination docks).
+/// Broadcast around every harbor on the ferry's route (Java sends the arrival
+/// announcements to both the source and destination docks).
 fn broadcast_to_route_docks(world: &World, boat_oid: i32, packet: &[u8]) {
     let Some(boat) = world.objects.get_component::<boat::Boat>(&boat_oid) else {
         return;
     };
-    let mut regions: Vec<(i32, i32)> = Vec::new();
-    let waypoints = &world.boat_routes.get(boat.route).waypoints;
-    for wp in waypoints.iter().filter(|w| w.dock) {
-        let r = region_of(wp.x, wp.y);
-        if !regions.contains(&r) {
-            regions.push(r);
+    let docks: Vec<(i32, i32)> = world
+        .boat_routes
+        .get(boat.route)
+        .waypoints
+        .iter()
+        .filter(|w| w.dock)
+        .map(|w| (w.x, w.y))
+        .collect();
+    let radius = f64::from(world.cfg.general.boat_broadcast_radius);
+    for oid in world.in_game_player_oids() {
+        if near_any(world, oid, &docks, radius) {
+            send_to_player(world, oid, packet.to_vec());
         }
     }
-    for r in regions {
-        broadcast::broadcast_near_region(world, r, packet);
+}
+
+/// `BoatManager.broadcastPacketsToPlayers(point1, point2, packets)`: every
+/// player within `BoatBroadcastRadius` (2D) of either point, in any instance.
+fn broadcast_around(world: &World, point1: (i32, i32), point2: (i32, i32), packet: &[u8]) {
+    let radius = f64::from(world.cfg.general.boat_broadcast_radius);
+    for oid in world.in_game_player_oids() {
+        if near_any(world, oid, &[point1, point2], radius) {
+            send_to_player(world, oid, packet.to_vec());
+        }
     }
+}
+
+fn near_any(world: &World, oid: i32, points: &[(i32, i32)], radius: f64) -> bool {
+    maybe_position(world, oid).is_some_and(|p| {
+        points
+            .iter()
+            .any(|&(x, y)| f64::from(p.x - x).hypot(f64::from(p.y - y)) < radius)
+    })
 }
 
 /// `Vehicle.payForRide`: charge each rider the boat ticket as the ferry leaves.

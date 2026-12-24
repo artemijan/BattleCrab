@@ -847,6 +847,9 @@ pub(crate) async fn run(
             DbCommand::DeleteItemsByItemId { item_id } => {
                 commerce::delete_items_by_item_id(&db, item_id).await
             }
+            DbCommand::DeleteOwnerItemsByItemId { owner_id, item_id } => {
+                commerce::delete_owner_items_by_item_id(&db, owner_id, item_id).await
+            }
             DbCommand::LoadBirthdays { days } => social::load_birthdays(&db, &event_tx, days).await,
             DbCommand::DeleteCustomMail { date, receiver } => {
                 social::delete_custom_mail(&db, date, receiver).await

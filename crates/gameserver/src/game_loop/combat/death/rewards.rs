@@ -259,7 +259,15 @@ pub(crate) fn calculate_rewards(world: &mut World, npc_oid: i32, killer_oid: i32
         for (index, (item_id, count)) in drops.into_iter().enumerate() {
             // `isFlying()` sits beside the item-id list at the head of
             // Java's test: a flying mob's drops never touch the ground.
-            if !(t.flying || auto_loots(world, item_id, is_raid)) {
+            // `EventDropManager.doEventDrop` asks the plain `AutoLoot` (or the
+            // id list), raid or herb alike, not `doItemDrop`'s three-way test.
+            let auto = if index >= death_drop_count {
+                let cfg = &world.cfg.character;
+                cfg.auto_loot_item_ids.contains(&item_id) || cfg.auto_loot
+            } else {
+                auto_loots(world, item_id, is_raid)
+            };
+            if !(t.flying || auto) {
                 // `dropItem(player, drop)`: scattered around the corpse.
                 drop_item_from_npc(world, npc_oid, item_id, count, owner_id, protect_ticks);
             } else {

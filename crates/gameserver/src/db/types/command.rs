@@ -823,6 +823,12 @@ pub enum DbCommand {
     DeleteItemsByItemId {
         item_id: i32,
     },
+    /// `CastleManager.removeCirclet`'s offline branch: one character's rows
+    /// of one item.
+    DeleteOwnerItemsByItemId {
+        owner_id: i32,
+        item_id: i32,
+    },
     /// Upsert one `account_gsdata` row (Java `AccountVariables.storeMe`,
     /// write-through). Used by `//primepoints` for the account-scoped
     /// "PRIME_POINTS" variable.
