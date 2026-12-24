@@ -129,7 +129,10 @@ pub(super) fn chase(world: &mut World, npc_oid: i32, target_oid: i32, reach: f64
     let Some(target) = combat::combatant(world, target_oid) else {
         return;
     };
-    let Some((dest_x, dest_y, dest_z, _heading)) = combat::pawn_destination(&mover, &target, reach)
+    // `moveToPawn`: `if (offset < 10) offset = 10`.
+    let offset = (reach as i32).max(10);
+    let Some((dest_x, dest_y, dest_z, _heading)) =
+        combat::pawn_destination(&mover, &target, f64::from(offset))
     else {
         return;
     };
@@ -139,7 +142,7 @@ pub(super) fn chase(world: &mut World, npc_oid: i32, target_oid: i32, reach: f64
         (dest_x, dest_y, dest_z),
         Some(PawnRef {
             target_oid,
-            offset: reach as i32,
+            offset,
             target_pos: (target.x, target.y, target.z),
         }),
     );
@@ -169,9 +172,11 @@ fn npc_geo_move(world: &mut World, npc_oid: i32, dest: (i32, i32, i32), pawn: Op
         return;
     }
     // `moveToPawn`: `_clientMovingToPawnOffset = offset; _target = pawn`;
-    // `moveTo`: `_clientMovingToPawnOffset = 0`.
+    // `moveTo`: `_clientMovingToPawnOffset = 0`, the target kept.
     if let Some(ai) = world.objects.get_component_mut::<NpcAi>(&npc_oid) {
-        ai.pawn_target = pawn.as_ref().map_or(0, |p| p.target_oid);
+        if let Some(p) = &pawn {
+            ai.target = p.target_oid;
+        }
         ai.pawn_offset = pawn.as_ref().map_or(0, |p| p.offset);
     }
     let (speed, start, region) = {
@@ -232,9 +237,16 @@ fn npc_geo_move(world: &mut World, npc_oid: i32, dest: (i32, i32, i32), pawn: Op
     // aggro and engagement) clearly intends.
     // A flying NPC (`isFlying()`: the template's flag, or a flying
     // transform's) or a swimming one skips the whole geodata block and moves
-    // on a 3D line.
+    // on a 3D line. So does one whose region has no active neighbours
+    // (`disregardingGeodata = region == null || !region.areNeighborsActive()`),
+    // and a `FriendlyNpc` skips the clamp and the search (`PATHFINDING > 0 &&
+    // !(this instanceof FriendlyNpc)`).
+    let template = crate::game_loop::npc::npc_template(world, npc_oid);
     let flying = crate::game_loop::npc::npc_is_flying(world, npc_oid);
-    let geodata = world.path_finding > 0 && !flying && !in_water;
+    let friendly = template.is_some_and(|t| t.type_name == "FriendlyNpc");
+    let neighbors_active =
+        world.cfg.general.grids_always_on || super::region_active(world, npc_oid);
+    let geodata = world.path_finding > 0 && !flying && !in_water && neighbors_active && !friendly;
     if geodata && original_distance <= 3000.0 && !(start.2 - z > 300 && original_distance < 300.0) {
         let (vx, vy, vz) = world
             .geo_of(npc_oid)
@@ -257,7 +269,6 @@ fn npc_geo_move(world: &mut World, npc_oid: i32, dest: (i32, i32, i32), pawn: Op
     // `isPlayer() ? 30 : 15`; a monster also searches for a "dangerous fall"
     // (`|dz| > 100` within 500 — measured on the request, since the port
     // always clamps), and a control-blocked mover never searches.
-    let template = crate::game_loop::npc::npc_template(world, npc_oid);
     let monster = template.is_some_and(|t| t.is_monster());
     let attackable = template.is_some_and(|t| t.is_attackable_class());
     let dangerous_fall = monster && (original_z - start.2).abs() > 100 && original_distance < 500.0;
@@ -318,11 +329,12 @@ fn npc_in_water(world: &World, npc_oid: i32, (x, y, z): (i32, i32, i32)) -> bool
         && !world.data.zone_data.in_castle_zone(x, y, z)
 }
 
-/// The tail of `Creature.moveToLocation` for an NPC: store the `MoveData`
-/// and announce it — `MoveToPawn` for a chase that is a plain direct move
-/// (`AbstractAI.moveToPawn`), `MoveToLocation` for anything else (a routed
-/// move announces on the path worker's reply in `start_move`). A floating
-/// mover is timed over the 3D distance.
+/// The tail of `Creature.moveToLocation` for an NPC: store the `MoveData`,
+/// arm the 2 s `ARRIVED_REVALIDATE` of a leg over 3 s, and announce it —
+/// `MoveToPawn` for a chase that is a plain direct move
+/// (`AbstractAI.moveToPawn`), `broadcastMoveToLocation()` for a `moveTo` (a
+/// routed move announces on the path worker's reply in `start_move`). A
+/// floating mover is timed over the 3D distance.
 #[allow(clippy::too_many_arguments)]
 fn begin_npc_move(
     world: &mut World,
@@ -344,6 +356,9 @@ fn begin_npc_move(
         distance
     };
     let total_ticks = ((10.0 * travel / speed).round() as u64).max(1);
+    // `ticksToMove = (int) (TICKS_PER_SECOND * distance / speed)`, which only
+    // the `ARRIVED_REVALIDATE` check reads.
+    let revalidate_ticks = (10.0 * travel / speed) as u64;
     let heading = crate::model::movement::calculate_heading(dx, dy);
     let start_tick = world.tick;
     if let Some(pos) = world.objects.get_component_mut::<Position>(&npc_oid) {
@@ -368,20 +383,25 @@ fn begin_npc_move(
             last_broadcast_tick: pawn.is_none().then_some(start_tick),
         }),
     );
-    let pkt = match &pawn {
-        Some(p) => server_packets::move_to_pawn(
-            npc_oid,
-            p.target_oid,
-            p.offset,
-            start.0,
-            start.1,
-            start.2,
-            p.target_pos.0,
-            p.target_pos.1,
-            p.target_pos.2,
-        ),
-        None => server_packets::move_to_location(npc_oid, x, y, z, start.0, start.1, start.2),
+    crate::game_loop::combat::arm_arrived_revalidate(world, npc_oid, revalidate_ticks);
+    // `moveTo` announces through `broadcastMoveToLocation()`: an NPC in the
+    // ATTACK or FOLLOW intention with a target sends `MoveToPawn` at the
+    // offset `moveTo` just zeroed, anything else `MoveToLocation`.
+    let Some(p) = pawn else {
+        crate::game_loop::space::visibility::broadcast_move_to_location(world, npc_oid);
+        return;
     };
+    let pkt = server_packets::move_to_pawn(
+        npc_oid,
+        p.target_oid,
+        p.offset,
+        start.0,
+        start.1,
+        start.2,
+        p.target_pos.0,
+        p.target_pos.1,
+        p.target_pos.2,
+    );
     broadcast::broadcast_near_region_in(world, region, instance_of(world, npc_oid), &pkt);
 }
 
@@ -410,11 +430,12 @@ pub(crate) fn npc_no_path_move(world: &mut World, npc_oid: i32, to: (i32, i32, i
     if f64::from(to.0 - start.0).hypot(f64::from(to.1 - start.1)) < 1.0 {
         return;
     }
+    // `moveToPawn` left its offset (never below 10); `moveTo` zeroed it.
     let pawn = world
         .objects
         .get_component::<NpcAi>(&npc_oid)
-        .filter(|ai| ai.pawn_target != 0)
-        .map(|ai| (ai.pawn_target, ai.pawn_offset))
+        .filter(|ai| ai.pawn_offset != 0 && ai.target != 0)
+        .map(|ai| (ai.target, ai.pawn_offset))
         .and_then(|(target_oid, offset)| {
             maybe_position(world, target_oid).map(|t| PawnRef {
                 target_oid,

@@ -578,6 +578,13 @@ pub(crate) fn intention_move_to(
 ) {
     crate::game_loop::social::couple_action::on_intention(world, object_id, false);
     crate::game_loop::character::sit_stand::on_move_intention(world, object_id);
+    // `AbstractAI.moveTo`: `_clientMovingToPawnOffset = 0` (the pawn kept).
+    if let Some(s) = world
+        .objects
+        .get_component_mut::<components::space::MoveToPawnState>(&object_id)
+    {
+        s.offset = 0;
+    }
     let (mut target_x, mut target_y, mut target_z) = target;
     // The 9900-unit click limit is `MoveToLocation`'s, checked in the packet
     // handler: a queued move, a GM `//move_to` and an effect-driven walk go
@@ -799,6 +806,11 @@ pub(crate) fn handle_path_result(world: &mut World, ev: PathEvent) {
                 crate::game_loop::npc::ai::movement::npc_no_path_move(world, object_id, to);
                 return;
             }
+            // A chase's search (`moveToPawn`) goes straight and announces
+            // `MoveToPawn`.
+            if crate::game_loop::combat::take_chase_path_reply(world, object_id, to, false) {
+                return;
+            }
             let (dx, dy) = ((to.0 - cur.x) as f64, (to.1 - cur.y) as f64);
             let distance = (dx * dx + dy * dy).sqrt();
             if distance >= 3000.0 || (cur.z - to.2 > 300 && distance < 300.0) {
@@ -825,6 +837,9 @@ pub(crate) fn handle_path_result(world: &mut World, ev: PathEvent) {
             .get_component_mut::<crate::model::npc::NpcAi>(&object_id)
     {
         ai.pawn_offset = 0;
+    }
+    if is_player {
+        crate::game_loop::combat::take_chase_path_reply(world, object_id, to, true);
     }
     let first = points[0];
     let geo_path = GeoPath {
@@ -909,6 +924,7 @@ pub(crate) fn start_move(
             last_broadcast_tick: Some(start_tick),
         }),
     );
+    crate::game_loop::combat::arm_arrived_revalidate(world, object_id, total_ticks);
 
     let move_pkt = server_packets::move_to_location(
         object_id, target_x, target_y, target_z, start_x, start_y, start_z,

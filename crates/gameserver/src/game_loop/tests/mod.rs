@@ -395,6 +395,7 @@ mod round25_backlog_other_tests;
 mod round25_backlog_quests_tests;
 mod round25_backlog_skills_tests;
 mod round26_backlog_admin_other_tests;
+mod round26_backlog_movement_tests;
 mod round26_backlog_skills_tests;
 mod round26_backlog_world_tests;
 mod round7_area_scripts_tests;

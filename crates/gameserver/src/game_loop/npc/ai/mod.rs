@@ -354,6 +354,16 @@ pub(crate) fn on_npc_attacked_think(world: &mut World, npc_oid: i32) {
     think(world, npc_oid);
 }
 
+/// `ARRIVED_REVALIDATE` (armed 2 s into a leg over 3 s): `if
+/// (_actor.isMoving())` → `onActionArrivedRevalidate` → `onActionThink`,
+/// which keeps its region gate.
+pub(crate) fn on_npc_arrived_revalidate(world: &mut World, npc_oid: i32) {
+    if !world.objects.has_component::<Movement>(&npc_oid) || !region_active(world, npc_oid) {
+        return;
+    }
+    think(world, npc_oid);
+}
+
 /// `CtrlEvent.EVT_ARRIVED` → `CreatureAI.onEvtArrived` — an NPC reached its
 /// destination this movement tick (100 ms), so it thinks *immediately* instead
 /// of waiting out the rest of the 1 s AI period.

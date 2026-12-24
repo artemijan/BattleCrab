@@ -131,7 +131,7 @@ fn the_chase_resend_runs_from_the_last_announcement() {
         .move_speed();
     if let Some(ai) = world.objects.get_component_mut::<NpcAi>(&MOB) {
         ai.intention = NpcIntention::Attack;
-        ai.pawn_target = PLAYER;
+        ai.target = PLAYER;
         ai.pawn_offset = 40;
     }
     world.tick = 100;

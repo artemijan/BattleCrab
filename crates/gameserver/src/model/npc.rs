@@ -234,15 +234,15 @@ pub struct NpcAi {
     /// target shuffle. Only raids, grand bosses and minions ever tick it — see
     /// `thinkAttack`'s "BOSS/Raid Minion Target Reconsider" block.
     pub chaos_time: i32,
-    /// `AbstractAI._target` as `FriendlyNpcAI` reads it: the creature its
-    /// attack intention was set on (0 = none). The monster AI picks its victim
-    /// from the aggro list every think instead.
+    /// `AbstractAI._target` (0 = none), which for an `Attackable` is also the
+    /// actor's own `_target` (`AttackableAI.setTarget`). Set by the attack
+    /// intention, `thinkAttack` (the most-hated), `startFollow` and
+    /// `moveToPawn` (`_target = pawn`); a plain `moveTo` keeps it. The move
+    /// broadcast, the chase resend and `updatePosition`'s collision term read
+    /// it.
     pub target: i32,
-    /// The creature the NPC's current move chases (`moveToPawn`'s `_target =
-    /// pawn`), 0 after a plain `moveTo`. With `pawn_offset`
-    /// (`_clientMovingToPawnOffset`, 0 on a geodata route) it is what
-    /// `broadcastMoveToLocation` re-announces as `MoveToPawn`.
-    pub pawn_target: i32,
+    /// `_clientMovingToPawnOffset`: the offset of the last `moveToPawn` (never
+    /// below 10), 0 after a plain `moveTo` or on a geodata route.
     pub pawn_offset: i32,
 }
 
@@ -258,7 +258,6 @@ impl Default for NpcAi {
             cast_seq: 0,
             chaos_time: 0,
             target: 0,
-            pawn_target: 0,
             pawn_offset: 0,
         }
     }
