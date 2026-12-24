@@ -71,6 +71,10 @@ pub struct KrateisState {
     pub registering: bool,
     /// Generation of the half-hourly clock.
     pub clock: u32,
+    /// Tests pin the wall time the registration window is measured from
+    /// (`recalcEventTime` reads the clock); unset, the real clock is used.
+    #[cfg(test)]
+    pub now_ms: Option<i64>,
 }
 
 /// What the half-hourly clock of Krateis' Cube does next.
