@@ -23,6 +23,7 @@ fn mk_clan(id: i32, name: &str, ally_id: i32, ally_name: &str) -> Clan {
         castle_id: 0,
         members: Vec::new(),
         skills: Default::default(),
+        sub_pledge_skills: Default::default(),
         warehouse: Default::default(),
         char_penalty_expiry_time: 0,
         dissolving_expiry_time: 0,

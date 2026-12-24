@@ -49,6 +49,7 @@ fn own(world: &mut World, castle_id: i32, clan_id: i32) {
             castle_id,
             members: Vec::new(),
             skills: Default::default(),
+            sub_pledge_skills: Default::default(),
             warehouse: Default::default(),
             char_penalty_expiry_time: 0,
             dissolving_expiry_time: 0,

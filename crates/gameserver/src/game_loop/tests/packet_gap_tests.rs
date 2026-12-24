@@ -67,6 +67,7 @@ pub(super) fn with_clan(world: &mut World, clan_id: i32, members: &[i32]) {
             castle_id: 0,
             members: members.iter().map(|&o| clan_member_p(o)).collect(),
             skills: Default::default(),
+            sub_pledge_skills: Default::default(),
             warehouse: Default::default(),
             char_penalty_expiry_time: 0,
             dissolving_expiry_time: 0,

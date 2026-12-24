@@ -540,6 +540,7 @@ fn admin_give_clan_skills_command_grants_targeted_clan() {
                 ..clan_member_p(6500)
             }],
             skills: Default::default(),
+            sub_pledge_skills: Default::default(),
             warehouse: Default::default(),
             char_penalty_expiry_time: 0,
             dissolving_expiry_time: 0,

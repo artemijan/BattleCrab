@@ -806,6 +806,10 @@ fn set_title_and_broadcast(world: &mut World, oid: i32, title: String) {
         p.title = title.clone();
     }
     helpers::send_sm_bare_to_player(world, oid, sm_ids::YOUR_TITLE_HAS_BEEN_CHANGED);
-    crate::game_loop::character::player_info::broadcast_user_info(world, oid);
+    crate::game_loop::character::player_info::broadcast_user_info_of(
+        world,
+        oid,
+        &[crate::enums::UserInfoType::Clan],
+    );
     broadcast::broadcast_including_self(world, oid, &server_packets::nickname_changed(oid, &title));
 }

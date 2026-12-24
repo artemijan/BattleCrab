@@ -61,6 +61,7 @@ fn siege_start_evicts_non_owners_to_town() {
                 ..clan_member_p(9002)
             }],
             skills: Default::default(),
+            sub_pledge_skills: Default::default(),
             warehouse: Default::default(),
             char_penalty_expiry_time: 0,
             dissolving_expiry_time: 0,
@@ -193,6 +194,7 @@ fn siege_defender_respawns_at_castle_on_to_castle() {
                 ..clan_member_p(3001)
             }],
             skills: Default::default(),
+            sub_pledge_skills: Default::default(),
             warehouse: Default::default(),
             char_penalty_expiry_time: 0,
             dissolving_expiry_time: 0,
@@ -293,6 +295,7 @@ fn siege_sides_world_rx(
             castle_id: 0,
             members: vec![clan_leader(leader)],
             skills: Default::default(),
+            sub_pledge_skills: Default::default(),
             warehouse: Default::default(),
             char_penalty_expiry_time: 0,
             dissolving_expiry_time: 0,

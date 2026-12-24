@@ -910,6 +910,7 @@ fn a_multisell_can_charge_clan_reputation_and_refuses_in_javas_order() {
                         ..clan_member(PLAYER, "P")
                     }],
                     skills: Default::default(),
+                    sub_pledge_skills: Default::default(),
                     warehouse: Default::default(),
                     char_penalty_expiry_time: 0,
                     dissolving_expiry_time: 0,
@@ -1032,6 +1033,7 @@ fn cb_test_clan(id: i32, name: &str, leader: i32, level: i32, castle_id: i32) ->
         castle_id,
         members: vec![clan_member_p(leader)],
         skills: Default::default(),
+        sub_pledge_skills: Default::default(),
         warehouse: Default::default(),
         char_penalty_expiry_time: 0,
         dissolving_expiry_time: 0,

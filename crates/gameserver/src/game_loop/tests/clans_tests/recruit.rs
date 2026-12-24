@@ -30,6 +30,7 @@ fn clan_entry_queries() {
             castle_id: 0,
             members: vec![cm(3001), cm(3002)],
             skills: Default::default(),
+            sub_pledge_skills: Default::default(),
             warehouse: Default::default(),
             char_penalty_expiry_time: 0,
             dissolving_expiry_time: 0,

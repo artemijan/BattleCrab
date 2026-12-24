@@ -121,8 +121,7 @@ pub(super) fn admin_invis_menu(world: &mut World, client_id: u32, object_id: i32
 /// `Summon.setInvisible`, any other NPC through `WorldObject.setInvisible`
 /// (shown to GMs only while hidden).
 pub(super) fn admin_setinvis(world: &mut World, client_id: u32, object_id: i32) {
-    let Some(target) =
-        target::current(world, object_id).filter(|&t| crate::game_loop::npc::is_creature(world, t))
+    let Some(target) = target::current(world, object_id).filter(|&t| is_creature_or_door(world, t))
     else {
         send_sm_bare_to_client(world, client_id, server_packets::sm_ids::INVALID_TARGET);
         return;
@@ -363,6 +362,15 @@ fn register_gm(world: &mut World, object_id: i32, access_level: i32) {
     }
 }
 
+/// Java `isCreature()` for these commands: a player, an NPC or a door (Java's
+/// `Door` is a `Creature`; the port's `npc::is_creature` leaves doors out).
+fn is_creature_or_door(world: &World, oid: i32) -> bool {
+    crate::game_loop::npc::is_creature(world, oid)
+        || world
+            .objects
+            .has_component::<crate::model::door::Door>(&oid)
+}
+
 /// `//setinvul` / `//setundying` — toggle the flag on the target: `//setinvul`
 /// takes a player ("You must target a player."), `//setundying` any creature,
 /// an NPC or a summon too ("You must target a creature."; an NPC's flag is
@@ -376,8 +384,9 @@ pub(super) fn toggle_flag_on_target(
 ) {
     let target = match flag {
         GmFlag::Invul => target::current_player(world, object_id),
-        GmFlag::Undying => target::current(world, object_id)
-            .filter(|&t| crate::game_loop::npc::is_creature(world, t)),
+        GmFlag::Undying => {
+            target::current(world, object_id).filter(|&t| is_creature_or_door(world, t))
+        }
     };
     let Some(target) = target else {
         helpers::send_message(
@@ -473,6 +482,14 @@ fn show_ave_menu(world: &World, client_id: u32, page: i32) {
 /// packet — which is why `//para` used to change nothing a player could see
 /// (GitHub #10).
 pub(crate) fn push_admin_visuals(world: &mut World, target: i32) {
+    // A door keeps `Creature.updateAbnormalVisualEffects`' empty body: the
+    // effect is on it, nothing is drawn.
+    if world
+        .objects
+        .has_component::<crate::model::door::Door>(&target)
+    {
+        return;
+    }
     // An NPC's `updateAbnormalVisualEffects`: `NpcInfoAbnormalVisualEffect`
     // to its viewers; a summon's redraws its `SummonInfo`.
     if !world.objects.has_component::<Player>(&target) {
@@ -558,7 +575,7 @@ pub(super) fn admin_ave_abnormal(world: &mut World, client_id: u32, object_id: i
         super::creatures_in_range(world, object_id, radius, true, true)
     } else {
         let target = target::current(world, object_id).unwrap_or(object_id);
-        if !crate::game_loop::npc::is_creature(world, target) {
+        if !is_creature_or_door(world, target) {
             send_sm_bare_to_client(world, client_id, server_packets::sm_ids::NOTHING_HAPPENED);
             return;
         }

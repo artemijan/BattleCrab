@@ -40,7 +40,7 @@ need an audit first. V items come first in each group.
 - [ ] **M** A ground item held as the target (`ItemTargetRef`) is not released when the item leaves the world (Java's `removeVisibleObject` sweep sends `TargetUnselected`) — round25-backlog-net §Left
 - [ ] **M** `TradeStart` rows write the available byte as 1; Java writes `isAvailable()`. The hero diary's `NpcHtmlMessage` carries the NPC's object id where Java's is 0 — round25-backlog-net §Left
 - [ ] **M** `CharacterCreate` has no `FakePlayerData.getProperName` refusal (bites only with fake players loaded) — round24-backlog-net-a §Left
-- [ ] **M** UserInfo always sends the full mask; Java sends only the requested blocks on partial updates — round9-info-packets §UserInfo 6, round23-backlog-net-a §9
+- [ ] **M** UserInfo partial masks: `broadcastModifiedStats`' per-stat masks (SLOTS/ENCHANTLEVEL + the changed stats' blocks) not ported — the port's stat recompute has no changed-stat set and sends the full UserInfo — round9-info-packets §UserInfo 6, round26-backlog-admin-other §1
 - [ ] **M** AttackRequest on an unselected target selects and attacks in one step; Java's target.onAction only selects. Needs a decision — round10-combat-packets §2.8, round23-backlog-net-a §19
 - [ ] **M** Item row T1 of an unworn item is 0, not Item._locData (slot saved by RequestSaveInventoryOrder); check whether the client grid reads it — round11-inventory-packets §3.2, round23-backlog-net-a §32
 - [ ] **M** sendItemList/sendInventoryUpdate/updateAdenaAndWeight/sendStorageMaxCount have no 100/250/800 ms debounce like Java (one update per change, decision F131) — round11-inventory-packets §3.6, round11-player-c/-d §Not reached, round23-backlog-net-a §33
@@ -68,11 +68,10 @@ need an audit first. V items come first in each group.
 
 ## Admin
 
-- [ ] **M** `//setundying`, `//setinvis` and `//ave_abnormal` on a door: Java's doors are Creatures; the port's `is_creature` covers players and NPCs only — round25-backlog-admin §Left
 - [ ] **M** `//geomap_reload` (GeoEngine.reloadRegion) not ported; needs the region table behind a lock or atomic swap — round12-geodata §Left, round23-backlog-admin §8
 - [ ] **M** Shutdown: `PrecautionaryRestartManager` and the DB backup not ported (both off in the dist: `PrecautionaryRestartEnabled = False`, `BackupDatabase = False`) — round15-lifecycle-vehicles §Left, round23-backlog-admin §9, round25-backlog-admin §4
 - [ ] **M** `charinfo.htm`'s AI intention: Java's pre-first-move `IDLE` not tracked (the port reads `ACTIVE`) — round18-admin-characters §Left, round23-backlog-admin §14, round24-backlog-admin §5
-- [ ] **M** FightCalculator answers `INVALID_TARGET` on a door (no door combat stats); `//quest_info` lists listener types in a fixed order (no ordered listener registry) — round21-admin-bosses-events-quests §Left, round23-backlog-admin §21, round24-backlog-admin §11, round25-backlog-admin §9
+- [ ] **M** `//quest_info` lists listener types in a fixed order (no ordered listener registry) — round21-admin-bosses-events-quests §Left, round25-backlog-admin §9, round26-backlog-admin-other §4
 
 ## Data/datapack
 
@@ -85,8 +84,6 @@ need an audit first. V items come first in each group.
 - [ ] **M** Teleport half-price window reads UTC; Java reads server local time — round13-skill-trees-item-data §5.6, round23-backlog-other-b §15
 - [ ] **M** Login link: `sendTempBan`/`sendMail` (SecondaryAuth, off on the dist) and `sendChangePassword` (`AllowChangePassword`, off) callers not ported — round15-lifecycle-vehicles §Left, round23-backlog-other-b §23
 - [ ] **M** Cron (`SchedulingPattern`) and LongTimeEvent dates run in UTC — round15-lifecycle-vehicles §Left; round15-quest-runtime-instances §5.4, round23-backlog-other-b §24
-- [ ] **M** GameServer boot order: the DB boot stream's cross-handler reads are compared; the static loaders (merged into `GameData`) and the scripts started at `GlobalVariablesLoaded` (Java's `ScriptManager` runs after clans, castles and the olympiad) are not — round15-lifecycle-vehicles §Left, round25-backlog-other §5
-- [ ] **M** Sub-pledge clan skill rows folded into / dropped from the main set at restore (no per-sub-unit skill model; nothing on the dist writes them) — round16-clans §1.3, round23-backlog-other-b §27, round24-backlog-other-b §8
 - [ ] **M** Teleporter half-price window read in UTC — round17-economy-leftovers §Left, round23-backlog-other-b §31
 - [ ] **M** `Clan.setLevel` creates a clan forum DB row (`ForumsBBSManager`, ClanRoot) when the community board is on; the port does not (nothing reads the row) — round23-backlog-other-b §3, §Left
 - [ ] **J** Timezone, user decision: the port runs on UTC throughout, so the in-game clock's midnight, the teleport half-price windows, cron and LongTimeEvent dates differ from Java's server-local time on a non-UTC host; fixing it needs port-wide timezone support — round23-backlog-other-b §1, §15, §24, §31

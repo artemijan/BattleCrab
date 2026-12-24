@@ -88,6 +88,7 @@ fn merc_world_db(max_npc_amount: i32) -> (World, UnboundedReceiver<bytes::Bytes>
             castle_id: CASTLE,
             members: Vec::new(),
             skills: Default::default(),
+            sub_pledge_skills: Default::default(),
             warehouse: Default::default(),
             char_penalty_expiry_time: 0,
             dissolving_expiry_time: 0,

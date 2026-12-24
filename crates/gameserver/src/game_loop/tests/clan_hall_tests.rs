@@ -108,6 +108,7 @@ pub(super) fn mk_clan(id: i32, level: i32) -> Clan {
         castle_id: 0,
         members: Vec::new(),
         skills: Default::default(),
+        sub_pledge_skills: Default::default(),
         warehouse: Default::default(),
         char_penalty_expiry_time: 0,
         dissolving_expiry_time: 0,

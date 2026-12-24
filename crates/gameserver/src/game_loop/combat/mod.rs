@@ -168,7 +168,12 @@ pub(crate) fn combatant(world: &World, object_id: i32) -> Option<Combatant> {
     // its Position + template pDef so the shared chase/reach geometry
     // (`distance_2d`/`maybe_move_to_pawn`/`pawn_destination`) works uniformly.
     // `dead` = breached (0 HP); the combat-stat fields are unused for a door
-    // target (`do_door_swing` reads the template directly).
+    // target (`do_door_swing` reads the template directly). As an attacker
+    // (only `//fight_calculator_show` makes one) the door is Java's
+    // `CreatureTemplate` defaults under its level 0 and zero base stats:
+    // pAtk 0, `basePAtkSpd` 300, `baseCritRate` 4 × 10, accuracy and evasion
+    // `sqrt(0)·5 + 0`, `baseAtkRange` 40, no random damage, no shield; pDef is
+    // the template's own (`PDefenseFinalizer` skips the level mod at level 0).
     if let Some(door) = world
         .objects
         .get_component::<crate::model::door::Door>(&object_id)
@@ -189,12 +194,12 @@ pub(crate) fn combatant(world: &World, object_id: i32) -> Option<Combatant> {
             dead: door.current_hp <= 0,
             p_atk: 0.0,
             p_def,
-            crit_stat: 0.0,
+            crit_stat: 40.0,
             accuracy: 0,
             evasion: 0,
-            p_atk_spd: 0,
+            p_atk_spd: 300,
             random_dmg: 0,
-            atk_range: 0,
+            atk_range: 40,
             shield_def: 0.0,
             shield_rate: 0.0,
             con_bonus: 1.0,

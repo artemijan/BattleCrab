@@ -188,6 +188,7 @@ fn pending_transfer_clan(world: &mut World, leader: i32, nominee: i32) -> i32 {
             castle_id: 0,
             members: vec![clan_member_p(leader), clan_member_p(nominee)],
             skills: Default::default(),
+            sub_pledge_skills: Default::default(),
             warehouse: Default::default(),
             char_penalty_expiry_time: 0,
             dissolving_expiry_time: 0,

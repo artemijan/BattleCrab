@@ -189,6 +189,11 @@ pub(crate) fn call_defenders(world: &mut World, door_oid: i32, attacker_oid: i32
 /// whether it broke on this hit. Driven by the melee path against a targeted
 /// door (`combat::attack_door`).
 pub(crate) fn damage_door(world: &mut World, door_oid: i32, damage: i32) -> bool {
+    // `CreatureStatus.reduceHp`: `max(hp - value, isUndying() ? 1 : 0)` — a
+    // door `//setundying` flagged stops at 1.
+    let floor = i32::from(crate::game_loop::combat::damage_message::is_undying(
+        world, door_oid,
+    ));
     let breached = {
         let Some(d) = world.objects.get_component_mut::<Door>(&door_oid) else {
             return false;
@@ -196,7 +201,7 @@ pub(crate) fn damage_door(world: &mut World, door_oid: i32, damage: i32) -> bool
         if d.current_hp <= 0 {
             return false; // already breached
         }
-        d.current_hp = (d.current_hp - damage).max(0);
+        d.current_hp = (d.current_hp - damage).max(floor);
         d.current_hp == 0
     };
     let instance = crate::game_loop::helpers::instance_of(world, door_oid);

@@ -416,6 +416,7 @@ fn siege_attacker_hq_flag_is_respawn_point_and_destructible() {
                 ..clan_member_p(3001)
             }],
             skills: Default::default(),
+            sub_pledge_skills: Default::default(),
             warehouse: Default::default(),
             char_penalty_expiry_time: 0,
             dissolving_expiry_time: 0,
@@ -523,6 +524,7 @@ fn attacker_clan(world: &mut World, player_oid: i32) {
                 ..clan_member(player_oid, "P")
             }],
             skills: Default::default(),
+            sub_pledge_skills: Default::default(),
             warehouse: Default::default(),
             char_penalty_expiry_time: 0,
             dissolving_expiry_time: 0,

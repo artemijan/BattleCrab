@@ -313,6 +313,7 @@ fn territory_status_names_the_lord_of_an_owned_castle() {
         castle_id,
         members: Vec::new(),
         skills: Default::default(),
+        sub_pledge_skills: Default::default(),
         warehouse: Default::default(),
         char_penalty_expiry_time: 0,
         dissolving_expiry_time: 0,

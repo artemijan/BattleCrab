@@ -163,9 +163,11 @@ fn handle_show(world: &mut World, client_id: u32, object_id: i32, args: &[&str])
     };
     let (oid1, oid2, names) = match ids {
         None => {
-            let Some(t) = target::current(world, object_id)
-                .filter(|&t| crate::game_loop::npc::is_creature(world, t))
-            else {
+            // `target.asCreature()`: a door is a `Creature` too.
+            let Some(t) = target::current(world, object_id).filter(|&t| {
+                crate::game_loop::npc::is_creature(world, t)
+                    || world.objects.has_component::<crate::model::door::Door>(&t)
+            }) else {
                 send_sm_bare_to_client(world, client_id, sm_ids::INVALID_TARGET);
                 return;
             };
@@ -223,7 +225,16 @@ fn report(
         (crate::game_loop::stats::regen::hp_regen_rate(world, oid) * 100_000.0 / 3000.0) as i32
     };
     let (hp1, hp2) = (regen(oid1), regen(oid2));
+    // A door's `getMaxHp()` is its template HP times the castle's upgrade
+    // ratio; its HP regen is 0 (`baseHpReg` unset), which `hp_regen_rate`
+    // already answers for an object that is neither player nor NPC.
     let max_hp = |oid: i32| {
+        if world
+            .objects
+            .has_component::<crate::model::door::Door>(&oid)
+        {
+            return f64::from(crate::game_loop::npc::doors::door_max_hp_of(world, oid));
+        }
         world
             .objects
             .get_component::<crate::model::components::stats::Vitals>(&oid)

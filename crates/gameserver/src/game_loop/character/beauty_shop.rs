@@ -278,9 +278,14 @@ pub(crate) fn handle_reset(world: &mut World, client_id: u32, body: &[u8]) {
     send_to_player(world, oid, pkt);
 }
 
-/// `NotifyExitBeautyShop`: everyone sees the new look.
+/// `NotifyExitBeautyShop`: `broadcastUserInfo(APPAREANCE)`, everyone sees
+/// the new look.
 pub(crate) fn handle_exit(world: &mut World, client_id: u32) {
     if let Some(oid) = world.player_oid(client_id) {
-        crate::game_loop::character::player_info::broadcast_user_info(world, oid);
+        crate::game_loop::character::player_info::broadcast_user_info_of(
+            world,
+            oid,
+            &[crate::enums::UserInfoType::Appearance],
+        );
     }
 }

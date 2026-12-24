@@ -3,6 +3,7 @@
 //! everyone who can see them, and the CharInfo state block. Extracted from
 //! `party.rs`, whose 30+ external callers only ever wanted these.
 
+use crate::enums::UserInfoType;
 use crate::game_loop::combat::pvp;
 use crate::game_loop::helpers::{is_dead, send_to_player};
 use crate::game_loop::net::broadcast;
@@ -219,9 +220,24 @@ pub(crate) fn toggle_hair_accessory(world: &mut World, effector: i32, effected: 
 }
 
 pub(crate) fn broadcast_user_info(world: &mut World, object_id: i32) {
-    let Some(pkt) = user_info_packet(world, object_id) else {
+    broadcast_user_info_of(world, object_id, &UserInfoType::VALUES);
+}
+
+/// `Player.broadcastUserInfo(UserInfoType...)`: the masked `UserInfo`
+/// carrying only `types` to self, and the coalesced `CharInfo` to onlookers.
+/// The full form is a superset of it; the partial one spares the bytes.
+pub(crate) fn broadcast_user_info_of(world: &mut World, object_id: i32, types: &[UserInfoType]) {
+    let Some(v) = crate::model::PlayerView::of_world(world, object_id) else {
         return;
     };
+    let relation = calculate_relation(world, v.p);
+    let pkt = crate::network::user_info::user_info_of(
+        &v,
+        &world.data,
+        &world.cfg.character,
+        relation,
+        types,
+    );
     send_to_player(world, object_id, pkt);
     if crate::game_loop::skills::effects::has_any_abnormal(
         world,
@@ -233,16 +249,24 @@ pub(crate) fn broadcast_user_info(world: &mut World, object_id: i32) {
     schedule_char_info(world, object_id);
 }
 
-/// `Player.broadcastUserInfo(UserInfoType.APPAREANCE)`: the masked
-/// `UserInfo` carrying the appearance block alone to self, and the coalesced
-/// `CharInfo` to onlookers.
-pub(crate) fn broadcast_user_info_appearance(world: &mut World, object_id: i32) {
+/// `sendPacket(new UserInfo(player, false))` + `addComponentType(types)`:
+/// the masked `UserInfo` to self alone.
+pub(crate) fn send_user_info_of(world: &World, object_id: i32, types: &[UserInfoType]) {
     let Some(v) = crate::model::PlayerView::of_world(world, object_id) else {
         return;
     };
-    let pkt = crate::network::user_info::user_info_appearance(&v);
-    send_to_player(world, object_id, pkt);
-    schedule_char_info(world, object_id);
+    let relation = calculate_relation(world, v.p);
+    send_to_player(
+        world,
+        object_id,
+        crate::network::user_info::user_info_of(
+            &v,
+            &world.data,
+            &world.cfg.character,
+            relation,
+            types,
+        ),
+    );
 }
 
 /// `Player.broadcastCharInfo`.
@@ -382,7 +406,7 @@ fn refresh_known_relation(world: &mut World, object_id: i32, viewer: i32) {
 /// attackable for everyone the moment it goes negative, not when the next
 /// `CharInfo` lands.
 pub(crate) fn broadcast_reputation(world: &mut World, object_id: i32) {
-    broadcast_user_info(world, object_id);
+    broadcast_user_info_of(world, object_id, &[UserInfoType::Social]);
     refresh_relations_to_onlookers(world, object_id);
 }
 

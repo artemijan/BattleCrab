@@ -25,6 +25,12 @@ pub(crate) fn maybe_object_name(world: &World, oid: i32) -> Option<String> {
     {
         return Some(t.name.clone());
     }
+    // `Door.getName()`: the template's name.
+    if let Some(door) = world.objects.get_component::<model::door::Door>(&oid)
+        && let Some(t) = world.data.door_data.get(door.door_id)
+    {
+        return Some(t.name.clone());
+    }
     None
 }
 

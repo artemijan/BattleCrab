@@ -648,7 +648,11 @@ fn end_modification(world: &mut World, player: i32, oid: i32) {
     let Some(it) = crate::game_loop::character::inventory::item_copy(world, player, oid) else {
         return;
     };
-    crate::game_loop::character::player_info::broadcast_user_info_appearance(world, player);
+    crate::game_loop::character::player_info::broadcast_user_info_of(
+        world,
+        player,
+        &[crate::enums::UserInfoType::Appearance],
+    );
     inventory::send_inventory_update(world, player, vec![ItemChange::Modified(it)]);
     send_restored(world, player, it.item_id, it.enchant_level);
 }
@@ -723,7 +727,11 @@ pub(crate) fn sweep(world: &mut World) {
         {
             wh.0.set_item_appearance(oid, ItemAppearance::default());
         }
-        crate::game_loop::character::player_info::broadcast_user_info_appearance(world, player);
+        crate::game_loop::character::player_info::broadcast_user_info_of(
+            world,
+            player,
+            &[crate::enums::UserInfoType::Appearance],
+        );
         send_restored(world, player, item_id, enchant);
     }
 }
