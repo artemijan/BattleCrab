@@ -4,6 +4,9 @@
 //! party, once, from 99 after "An Impending Threat"; now and then the orcs
 //! leave such a key to anyone. F176 on the start button. F237: a kill with
 //! nobody on the quest ended in an error, so nobody else ever found a key.
+//! Round 22: a killer out of range brings nothing; the quest key drops through
+//! `giveItemRandomly` (drop rate, champion, a key already held); the stray key
+//! is 0.03 %, not Java's 1 % (J, fixed).
 
 use crate::game_loop::quests::{QuestCtx, QuestScript};
 
@@ -90,8 +93,18 @@ impl QuestScript for Q10447TimingIsEverything {
 
     fn on_kill(&self, ctx: &mut QuestCtx) {
         let killer = ctx.player;
-        if ctx.retarget_random_party_member(1, 3) && ctx.roll(1000) < 100 {
-            ctx.give_items(NARVAS_PRISON_KEY, 1);
+        // `checkIfInRange(ALT_PARTY_RANGE, npc, killer, true)`: a killer
+        // farther off brings neither key.
+        let range = ctx.world.cfg.character.alt_party_range;
+        if !ctx.in_range_of_npc(killer, range, true) {
+            return;
+        }
+        // `giveItemRandomly(member, npc, KEY, 1, 1, 0.1, false)`: the quest
+        // drop rate and a champion's bonus apply, and one who already holds
+        // a key (from the chance below) moves on at once.
+        if ctx.retarget_random_party_member(1, 3)
+            && ctx.give_item_randomly(NARVAS_PRISON_KEY, 1, 1, 0.1, false)
+        {
             ctx.send_screen_message_npc_string(
                 YOU_TOOK_DOWN_THE_NERVA_ORCS_AND_GOT_THEIR_TEMPORARY_PRISON_KEY,
                 6,
@@ -101,7 +114,9 @@ impl QuestScript for Q10447TimingIsEverything {
             return;
         }
         ctx.retarget(killer);
-        if ctx.roll(100) < 1 {
+        // J, fixed: Java's `getRandom(100) < 0.03` is true one time in a
+        // hundred; the 0.03 is a percentage, three in ten thousand.
+        if ctx.roll(10_000) < 3 {
             ctx.send_screen_message_npc_string(
                 YOU_HAVE_OBTAINED_NERVA_S_TEMPORARY_PRISON_KEY,
                 6,

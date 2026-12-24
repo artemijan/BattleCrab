@@ -125,8 +125,8 @@ Helper classes (not counted above):
 | Q00456_DontKnowDontCare | 358 | 80+* | audited | `q00456_dont_know_dont_care.rs` | round5-quests-a |
 | Q00457_LostAndFound | 251 | 82+* | audited | `q00457_lost_and_found.rs` | round 9; also F206 |
 | Q00458_PerfectForm | 345 | 82+* | audited | `q00458_perfect_form.rs` | round6-quests-a* |
-| Q00459_TheVillainOfTheUndergroundMineTeredor | 150 | 85+ | partial | `q00459_the_villain_of_the_underground_mine_teredor.rs` | F230 (named fixes only) |
-| Q00460_PreciousResearchMaterial | 142 | 85+ | partial | `q00460_precious_research_material.rs` | F230 (named fixes only) |
+| Q00459_TheVillainOfTheUndergroundMineTeredor | 150 | 85+ | audited | `q00459_the_villain_of_the_underground_mine_teredor.rs` | round22-quests-b12 |
+| Q00460_PreciousResearchMaterial | 142 | 85+ | audited | `q00460_precious_research_material.rs` | round22-quests-b12 |
 | Q00462_StuffedAncientHeroes | 213 | 95+ | ported, not audited | `q00462_stuffed_ancient_heroes.rs` | ported from Java in S12 batches |
 | Q00464_Oath | 316 | 82+* | audited | `q00464_oath.rs` | round 9; also F206 |
 | Q00465_WeAreFriends | 167 | 88+ | partial | `q00465_we_are_friends.rs` | F217 (named fixes only) |
@@ -315,7 +315,7 @@ Helper classes (not counted above):
 | Q10294_SevenSignsToTheMonasteryOfSilence | 453 | 81+ | audited | `q10294_seven_signs_to_the_monastery.rs` | round 9; also F210 |
 | Q10295_SevenSignsSolinasTomb | 598 | 81+ | audited | `q10295_seven_signs_solinas_tomb.rs` | round 9; also F210 |
 | Q10296_SevenSignsOneWhoSeeksThePowerOfTheSeal | 277 | 81+ | audited | `q10296_seven_signs_power_of_the_seal.rs` | round 9; also F210 |
-| Q10297_GrandOpeningComeToOurPub | 257 | 99+ | partial | `q10297_grand_opening_come_to_our_pub.rs` | F237 blanket (step/pay buttons, party kill credit, unset steps; robot-finished) |
+| Q10297_GrandOpeningComeToOurPub | 257 | 99+ | audited | `q10297_grand_opening_come_to_our_pub.rs` | round22-quests-b12 |
 | Q10298_WastelandQueen | 40 | max lvl+ | n/a | — | Java `not_done/` stub: loaded by QuestMasterHandler but only a start NPC and `addCondMinLevel(PLAYER_MAXIMUM_LEVEL)`, no steps; not ported |
 | Q10301_ShadowOfTerrorBlackishRedFog | 295 | 88+ | partial | `q10301_shadow_of_terror_blackish_red_fog.rs` | F216 (named fixes only) |
 | Q10302_UnsettlingShadowAndRumors | 257 | 88+ | partial | `q10302_unsettling_shadow_and_rumors.rs` | F216 (named fixes only) |
@@ -413,25 +413,25 @@ Helper classes (not counted above):
 | Q10420_TheVarkaSilenosSupporters | 210 | 76+ | audited | `q10420_the_varka_silenos_supporters.rs` | audited, round 7a |
 | Q10421_AssassinationOfTheVarkaSilenosCommander | 141 | 76+ | audited | `q10421_assassination_of_the_varka_silenos_commander.rs` | audited, round 7a |
 | Q10422_AssassinationOfTheVarkaSilenosChief | 154 | 76-80 | audited | `q10422_assassination_of_the_varka_silenos_chief.rs` | audited, round 7a |
-| Q10423_EmbryoStrongholdRaid | 209 | 100+ | partial | `q10423_embryo_stronghold_raid.rs` | F237 blanket (step/pay buttons, party kill credit, unset steps; robot-finished) |
+| Q10423_EmbryoStrongholdRaid | 209 | 100+ | audited | `q10423_embryo_stronghold_raid.rs` | round22-quests-b12 |
 | Q10424_KekropusLetterBelosWhereabouts | 159 | 76+* | audited | `q10424_kekropus_letter_belos_whereabouts.rs` | audited, round 7a |
 | Q10425_TheKetraOrcSupporters | 217 | 76-80 | audited | `q10425_the_ketra_orc_supporters.rs` | audited, round 7a |
 | Q10426_AssassinationOfTheKetraOrcCommander | 147 | 76-80 | audited | `q10426_assassination_of_the_ketra_orc_commander.rs` | audited, round 7a |
 | Q10427_AssassinationOfTheKetraOrcChief | 154 | 76-80 | audited | `q10427_assassination_of_the_ketra_orc_chief.rs` | audited, round 7a |
-| Q10442_TheAnnihilatedPlains1 | 125 | 99+ | partial | `q10442_the_annihilated_plains_1.rs` | F237 blanket (step/pay buttons, party kill credit, unset steps; robot-finished) |
-| Q10443_TheAnnihilatedPlains2 | 166 | 99+ | partial | `q10443_the_annihilated_plains_2.rs` | F237 blanket (step/pay buttons, party kill credit, unset steps; robot-finished) |
-| Q10444_TheOriginOfMonsters | 177 | 99+ | partial | `q10444_the_origin_of_monsters.rs` | F237 blanket (step/pay buttons, party kill credit, unset steps; robot-finished) |
-| Q10445_AnImpendingThreat | 181 | 97+ | partial | `q10445_an_impending_threat.rs` | F237 blanket (step/pay buttons, party kill credit, unset steps; robot-finished) |
-| Q10446_HitAndRun | 176 | 99+ | partial | `q10446_hit_and_run.rs` | F237 blanket (step/pay buttons, party kill credit, unset steps; robot-finished) |
-| Q10447_TimingIsEverything | 174 | 99+ | partial | `q10447_timing_is_everything.rs` | F237 blanket (step/pay buttons, party kill credit, unset steps; robot-finished) |
-| Q10450_ADarkAmbition | 135 | 99+ | partial | `q10450_a_dark_ambition.rs` | F237 blanket (step/pay buttons, party kill credit, unset steps; robot-finished) |
+| Q10442_TheAnnihilatedPlains1 | 125 | 99+ | audited | `q10442_the_annihilated_plains_1.rs` | round22-quests-b12 |
+| Q10443_TheAnnihilatedPlains2 | 166 | 99+ | audited | `q10443_the_annihilated_plains_2.rs` | round22-quests-b12 |
+| Q10444_TheOriginOfMonsters | 177 | 99+ | audited | `q10444_the_origin_of_monsters.rs` | round22-quests-b12 |
+| Q10445_AnImpendingThreat | 181 | 97+ | audited | `q10445_an_impending_threat.rs` | round22-quests-b12 |
+| Q10446_HitAndRun | 176 | 99+ | audited | `q10446_hit_and_run.rs` | round22-quests-b12 |
+| Q10447_TimingIsEverything | 174 | 99+ | audited | `q10447_timing_is_everything.rs` | round22-quests-b12 |
+| Q10450_ADarkAmbition | 135 | 99+ | audited | `q10450_a_dark_ambition.rs` | round22-quests-b12 |
 | Q10452_IsItEdible | 179 | 81+ | audited | `q10452_is_it_edible.rs` | round 7b |
-| Q10453_StoppingTheWindDragon | 121 | 95+ | partial | `q10453_stopping_the_wind_dragon.rs` | F237 blanket (step/pay buttons, party kill credit, unset steps; robot-finished) |
-| Q10454_FinalEmbryoApostle | 149 | 102+ | partial | `q10454_final_embryo_apostle.rs` | F237 blanket (step/pay buttons, party kill credit, unset steps; robot-finished) |
-| Q10455_ElikiasLetter | 151 | 99+ | partial | `q10455_elikias_letter.rs` | F232 (named fixes only) |
-| Q10456_OperationRescue | 155 | 99+ | partial | `q10456_operation_rescue.rs` | F237 blanket (step/pay buttons, party kill credit, unset steps; robot-finished) |
-| Q10457_KefensisIllusion | 248 | 99+ | partial | `q10457_kefensis_illusion.rs` | F237 blanket (step/pay buttons, party kill credit, unset steps; robot-finished) |
-| Q10459_ASickAmbition | 163 | 99+ | partial | `q10459_a_sick_ambition.rs` | F232 (named fixes only) |
+| Q10453_StoppingTheWindDragon | 121 | 95+ | audited | `q10453_stopping_the_wind_dragon.rs` | round22-quests-b12 |
+| Q10454_FinalEmbryoApostle | 149 | 102+ | audited | `q10454_final_embryo_apostle.rs` | round22-quests-b12 |
+| Q10455_ElikiasLetter | 151 | 99+ | audited | `q10455_elikias_letter.rs` | round22-quests-b12 |
+| Q10456_OperationRescue | 155 | 99+ | audited | `q10456_operation_rescue.rs` | round22-quests-b12; Left: reward button before cond 2 answers nothing (M) |
+| Q10457_KefensisIllusion | 248 | 99+ | audited | `q10457_kefensis_illusion.rs` | round22-quests-b12 |
+| Q10459_ASickAmbition | 163 | 99+ | audited | `q10459_a_sick_ambition.rs` | round22-quests-b12 |
 | Q10460_ReturnOfTheAlligatorHunter | 172 | 40-46 | audited | `q10460_return_of_the_alligator_hunter.rs` | round5-quests-b |
 | Q10472_WindsOfFateEncroachingShadows | 571 | 85+* | audited | `q10472_winds_of_fate_encroaching_shadows.rs` | parity-audit-2026-12-22 §D/§F + parity-checked; also F246 |
 | Q10501_ZakenEmbroideredSoulCloak | 141 | 78+* | audited | `q10501_zaken_embroidered_soul_cloak.rs` | round 7b |
@@ -448,7 +448,7 @@ Helper classes (not counted above):
 | Q10526_TheDarkSecretOfTheKetraOrcs | 245 | 76-80 | audited | `q10526_the_dark_secret_of_the_ketra_orcs.rs` | round 7b |
 | Q10527_TheAssassinationOfTheKetraOrcCommander | 153 | 76-80 | audited | `q10527_the_assassination_of_the_ketra_orc_commander.rs` | round 7b |
 | Q10528_TheAssassinationOfTheKetraOrcChief | 159 | 76-80 | audited | `q10528_the_assassination_of_the_ketra_orc_chief.rs` | round 7b |
-| Q10529_IvoryTowersResearchSeaOfSporesJournal | 250 | 106+ | partial | `q10529_ivory_towers_research_sea_of_spores_journal.rs` | F237 blanket (step/pay buttons, party kill credit, unset steps; robot-finished) |
+| Q10529_IvoryTowersResearchSeaOfSporesJournal | 250 | 106+ | audited | `q10529_ivory_towers_research_sea_of_spores_journal.rs` | round22-quests-b12 |
 | Q10530_KekropusLetterTheDragonsTransition | 158 | 81+* | audited | `q10530_kekropus_letter_the_dragons_transition.rs` | round 7b |
 | Q10531_OddHappeningsAtDragonValley | 194 | 81-84 | audited | `q10531_odd_happenings_at_dragon_valley.rs` | round 7b |
 | Q10532_UncoveringTheConspiracy | 190 | 81-84 | audited | `q10532_uncovering_the_conspiracy.rs` | round 7b |
@@ -496,7 +496,7 @@ Helper classes (not counted above):
 | Q10597_EscapeToTheShadowOfTheMotherTree | 280 | 103+ | partial | `q10597_escape_to_the_shadow_of_the_mother_tree.rs` | F237 blanket (step/pay buttons, party kill credit, unset steps; robot-finished) |
 | Q10598_WithAllYourMight | 224 | 103+ | partial | `q10598_with_all_your_might.rs` | F237 (named) (named fixes only); F237 blanket |
 | Q10599_ThreadOfFateHangingOnTheMotherTree | 235 | 103+ | partial | `q10599_thread_of_fate_hanging_on_the_mother_tree.rs` | F237 (named) (named fixes only); F237 blanket |
-| Q10658_MakkumInTheDimension | 139 | 100+ | partial | `q10658_makkum_in_the_dimension.rs` | F237 blanket (step/pay buttons, party kill credit, unset steps; robot-finished) |
+| Q10658_MakkumInTheDimension | 139 | 100+ | audited | `q10658_makkum_in_the_dimension.rs` | round22-quests-b12 |
 | Q10701_TheRoadToDestruction | 122 | 93+ | partial | `q10701_the_road_to_destruction.rs` | F237 blanket (step/pay buttons, party kill credit, unset steps; robot-finished) |
 | Q10702_TheRoadToInfinity | 122 | 95+ | partial | `q10702_the_road_to_infinity.rs` | F237 blanket (step/pay buttons, party kill credit, unset steps; robot-finished) |
 | Q10703_BottleOfIstinasSoul | 137 | 97+ | partial | `q10703_bottle_of_istinas_soul.rs` | F229 (named fixes only) |
@@ -566,13 +566,13 @@ Helper classes (not counted above):
 | Q10798_LettersFromTheQueenDragonValley | 134 | 81+* | audited | `q10798_letters_from_the_queen_dragon_valley.rs` | round 8 |
 | Q10799_StrangeThingsAfootInTheValley | 181 | 81-84 | audited | `q10799_strange_things_afoot_in_the_valley.rs` | round 8 |
 | Q10800_ReconnaissanceAtDragonValley | 183 | 76-85 | audited | `q10800_reconnaissance_at_dragon_valley.rs` | round 8 |
-| Q10801_TheDimensionalWarpPart1 | 187 | 99+ | partial | `q10801_the_dimensional_warp_part_1.rs` | F250 (named fixes only); F237 blanket (step/pay buttons, party kill credit, unset steps; robot-finished) |
-| Q10802_TheDimensionalWarpPart2 | 187 | 99+ | partial | `q10802_the_dimensional_warp_part_2.rs` | F250 (named fixes only); F237 blanket (step/pay buttons, party kill credit, unset steps; robot-finished) |
-| Q10803_TheDimensionalWarpPart3 | 189 | 99+ | partial | `q10803_the_dimensional_warp_part_3.rs` | F250 (named fixes only); F237 blanket (step/pay buttons, party kill credit, unset steps; robot-finished) |
-| Q10804_TheDimensionalWarpPart4 | 189 | 99+ | partial | `q10804_the_dimensional_warp_part_4.rs` | F250 (named fixes only); F237 blanket (step/pay buttons, party kill credit, unset steps; robot-finished) |
-| Q10805_TheDimensionalWarpPart5 | 189 | 99+ | partial | `q10805_the_dimensional_warp_part_5.rs` | F250 (named fixes only); F237 blanket (step/pay buttons, party kill credit, unset steps; robot-finished) |
-| Q10806_TheDimensionalWarpPart6 | 187 | 99+ | partial | `q10806_the_dimensional_warp_part_6.rs` | F237 blanket (step/pay buttons, party kill credit, unset steps; robot-finished) |
-| Q10807_TheDimensionalWarpPart7 | 187 | 99+ | partial | `q10807_the_dimensional_warp_part_7.rs` | F237 blanket (step/pay buttons, party kill credit, unset steps; robot-finished) |
+| Q10801_TheDimensionalWarpPart1 | 187 | 99+ | audited | `q10801_the_dimensional_warp_part_1.rs` | round22-quests-b12; Left: empty start page shown as no-quest (M) |
+| Q10802_TheDimensionalWarpPart2 | 187 | 99+ | audited | `q10802_the_dimensional_warp_part_2.rs` | round22-quests-b12; Left: empty start page shown as no-quest (M) |
+| Q10803_TheDimensionalWarpPart3 | 189 | 99+ | audited | `q10803_the_dimensional_warp_part_3.rs` | round22-quests-b12; Left: empty start page shown as no-quest (M) |
+| Q10804_TheDimensionalWarpPart4 | 189 | 99+ | audited | `q10804_the_dimensional_warp_part_4.rs` | round22-quests-b12; Left: empty start page shown as no-quest (M) |
+| Q10805_TheDimensionalWarpPart5 | 189 | 99+ | audited | `q10805_the_dimensional_warp_part_5.rs` | round22-quests-b12; Left: empty start page shown as no-quest (M) |
+| Q10806_TheDimensionalWarpPart6 | 187 | 99+ | audited | `q10806_the_dimensional_warp_part_6.rs` | round22-quests-b12; Left: empty start page shown as no-quest (M) |
+| Q10807_TheDimensionalWarpPart7 | 187 | 99+ | audited | `q10807_the_dimensional_warp_part_7.rs` | round22-quests-b12; Left: empty start page shown as no-quest (M) |
 | Q10811_ExaltedOneWhoFacesTheLimit | 156 | 99+* | partial | `q10811_exalted_one_who_faces_the_limit.rs` | F237 blanket (step/pay buttons, party kill credit, unset steps; robot-finished) |
 | Q10812_FacingSadness | 245 | 99+ | partial | `q10812_facing_sadness.rs` | F237 blanket (step/pay buttons, party kill credit, unset steps; robot-finished) |
 | Q10813_ForGlory | 181 | 99+ | partial | `q10813_for_glory.rs` | F259 (named fixes only); F237 blanket (step/pay buttons, party kill credit, unset steps; robot-finished) |

@@ -2,7 +2,10 @@
 //! `dist/game/data/scripts/quests/Q00459_TheVillainOfTheUndergroundMineTeredor/`:
 //! Teredor for Filaur, once a day. F176 on the start button. F230: asking
 //! again gave it a second time on the same day, and the next day's first
-//! question said "no quest".
+//! question said "no quest". Round 22: Java's range test leaves the height
+//! out (`checkIfInRange(…, false)`); on cond 1 Filaur answers with the reminder
+//! page 30535-06 where Java repeats the accept page 30535-05 (J, fixed: 06 is
+//! otherwise unused and is the reminder).
 
 use crate::game_loop::quests::{QuestCtx, QuestScript, QuestType};
 use crate::model::quest::state;
@@ -73,6 +76,7 @@ impl QuestScript for Q00459TheVillainOfTheUndergroundMineTeredor {
             ctx.exit_quest_type(QuestType::Daily, true);
             "30535-07.html"
         } else {
+            // J, fixed: Java answers 30535-05.htm (the accept page) again.
             "30535-06.html"
         };
         Some(page.to_string())
@@ -82,7 +86,8 @@ impl QuestScript for Q00459TheVillainOfTheUndergroundMineTeredor {
         let range = ctx.world.cfg.character.alt_party_range;
         for member in ctx.players_for_each(true, true) {
             ctx.retarget(member);
-            if ctx.is_cond(1) && ctx.in_range_of_npc(member, range, true) {
+            // `checkIfInRange(ALT_PARTY_RANGE, npc, player, false)`: no height.
+            if ctx.is_cond(1) && ctx.in_range_of_npc(member, range, false) {
                 ctx.set_cond(2, true);
             }
         }
