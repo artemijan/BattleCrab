@@ -1091,3 +1091,30 @@ pub(crate) fn carry_progress(world: &mut World, player_oid: i32, level: i32, exp
     }
     super::player_info::broadcast_user_info(world, player_oid);
 }
+
+/// `restoreSubClassData`'s `SubClassHolder.setLevel` / `setExp` clamps on
+/// each stored row: a level below `BaseSubclassLevel` is raised to it, and a
+/// non-dual slot is held to `SubClassHolder.MAX_LEVEL` (`MaxSubclassLevel`,
+/// or the table's top level minus one) and to the exp one short of the level
+/// above it. The port only writes in-range rows, so this shows after a config
+/// change between sessions.
+pub(crate) fn clamp_restored(world: &World, subclasses: &mut [SubClass]) {
+    let cfg = &world.cfg.character;
+    let table_max = world.data.experience.max_level as i32;
+    let max_level = if cfg.max_subclass_level < table_max {
+        cfg.max_subclass_level
+    } else {
+        table_max - 1
+    };
+    let max_exp = world.data.experience.exp_for_level(max_level + 1) - 1;
+    for s in subclasses {
+        if !s.dual && s.level > max_level {
+            s.level = max_level;
+        } else if s.level < cfg.base_subclass_level {
+            s.level = cfg.base_subclass_level;
+        }
+        if !s.dual && s.exp > max_exp {
+            s.exp = max_exp;
+        }
+    }
+}

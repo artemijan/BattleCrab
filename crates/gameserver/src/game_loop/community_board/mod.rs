@@ -94,7 +94,12 @@ pub(crate) fn handle_parse_command(world: &mut World, client_id: u32, command: &
                 command,
             );
         }
-        "_bbsmemo" => {
+        // J, fixed: `MemoBoard` lists `_bbstopics` too, but Java picks the
+        // first handler in its command `HashMap` with a matching prefix, and
+        // `HomeBoard`'s `_bbstop` comes first there, so the command fell
+        // past `HomeBoard`'s gates and matched none of its branches. It is
+        // the memo board's.
+        "_bbsmemo" | "_bbstopics" => {
             return show_shell(
                 world,
                 client_id,
@@ -171,11 +176,6 @@ pub(crate) fn handle_parse_command(world: &mut World, client_id: u32, command: &
         "_bbsexcmultisell" => do_multisell(world, client_id, object_id, command, true),
         "_bbssell" => do_sell(world, client_id, object_id, command),
         "_bbsdelevel" => do_delevel(world, client_id, object_id),
-        // `MemoBoard` lists `_bbstopics`, but Java picks the first handler in
-        // its command map with a matching prefix, and `HomeBoard`'s
-        // `_bbstop` comes first there: the command lands on `HomeBoard`,
-        // past its gates, and matches none of its branches.
-        "_bbstopics" => {}
         // The client names the command and chooses how often: a probe.
         _ => crate::game_loop::client::dispatch::report_probe(
             world,
@@ -245,7 +245,7 @@ pub(crate) fn handle_write_command(
 
 mod actions;
 mod clan;
-mod drop_search;
+pub(crate) mod drop_search;
 mod favorites;
 mod home;
 mod merchant;

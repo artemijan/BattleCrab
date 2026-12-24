@@ -164,6 +164,76 @@ pub(crate) fn build_zone_form(
     }
 }
 
+/// `java.awt.Polygon.contains(double, double)`, step for step, so a point
+/// exactly on an edge or a vertex lands on the same side as in Java: the
+/// bounding box keeps its left and top edges and drops its right and bottom
+/// ones (`Rectangle2D.contains`), and the crossing count treats each edge as
+/// half-open in y and the points on it as outside on its right.
+fn polygon_contains(xs: &[i32], ys: &[i32], px: i32, py: i32) -> bool {
+    let n = xs.len().min(ys.len());
+    if n <= 2 {
+        return false;
+    }
+    let (x, y) = (f64::from(px), f64::from(py));
+    let (min_x, max_x) = (xs.iter().min(), xs.iter().max());
+    let (min_y, max_y) = (ys.iter().min(), ys.iter().max());
+    let (Some(&min_x), Some(&max_x), Some(&min_y), Some(&max_y)) = (min_x, max_x, min_y, max_y)
+    else {
+        return false;
+    };
+    if !(x >= f64::from(min_x)
+        && y >= f64::from(min_y)
+        && x < f64::from(max_x)
+        && y < f64::from(max_y))
+    {
+        return false;
+    }
+    let mut hits = 0u32;
+    let (mut lastx, mut lasty) = (xs[n - 1], ys[n - 1]);
+    for i in 0..n {
+        let (curx, cury) = (xs[i], ys[i]);
+        let hit = (|| {
+            if cury == lasty {
+                return false;
+            }
+            let leftx = if curx < lastx {
+                if x >= f64::from(lastx) {
+                    return false;
+                }
+                curx
+            } else {
+                if x >= f64::from(curx) {
+                    return false;
+                }
+                lastx
+            };
+            let (test1, test2) = if cury < lasty {
+                if y < f64::from(cury) || y >= f64::from(lasty) {
+                    return false;
+                }
+                if x < f64::from(leftx) {
+                    return true;
+                }
+                (x - f64::from(curx), y - f64::from(cury))
+            } else {
+                if y < f64::from(lasty) || y >= f64::from(cury) {
+                    return false;
+                }
+                if x < f64::from(leftx) {
+                    return true;
+                }
+                (x - f64::from(lastx), y - f64::from(lasty))
+            };
+            test1 < test2 / f64::from(lasty - cury) * f64::from(lastx - curx)
+        })();
+        if hit {
+            hits += 1;
+        }
+        (lastx, lasty) = (curx, cury);
+    }
+    hits & 1 != 0
+}
+
 impl Territory {
     /// Bounding box (`Polygon.getBounds()` / the cuboid / the circle box).
     pub fn bounds(&self) -> (i32, i32, i32, i32) {
@@ -183,23 +253,7 @@ impl Territory {
     /// caller checks — random points use `(min_z+max_z)/2` anyway).
     pub fn contains_2d(&self, px: i32, py: i32) -> bool {
         match &self.form {
-            ZoneForm::NPoly { xs, ys } => {
-                // `java.awt.Polygon.contains` — even-odd ray cast.
-                let (n, mut inside) = (xs.len(), false);
-                let mut j = n - 1;
-                for i in 0..n {
-                    let (xi, yi) = (xs[i] as i64, ys[i] as i64);
-                    let (xj, yj) = (xs[j] as i64, ys[j] as i64);
-                    if ((yi > py as i64) != (yj > py as i64))
-                        && ((px as i64 - xi) * (yj - yi) < (xj - xi) * (py as i64 - yi))
-                            == (yj > yi)
-                    {
-                        inside = !inside;
-                    }
-                    j = i;
-                }
-                inside
-            }
+            ZoneForm::NPoly { xs, ys } => polygon_contains(xs, ys, px, py),
             // `java.awt.Rectangle.contains`: the far edges are outside.
             ZoneForm::Cuboid { x1, x2, y1, y2 } => px >= *x1 && px < *x2 && py >= *y1 && py < *y2,
             ZoneForm::Cylinder { x, y, rad } => {

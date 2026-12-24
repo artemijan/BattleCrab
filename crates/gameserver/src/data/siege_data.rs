@@ -31,6 +31,9 @@ pub struct SiegeSettings {
     pub blood_alliance_reward: i32,
     /// `SiegeCycle`: weeks between a castle's sieges.
     pub siege_cycle: i32,
+    /// `AttackerRespawn`, in ms: how long an attacker who fell on a running
+    /// siege waits before `RequestRestartPoint` moves them.
+    pub attacker_respawn: i32,
 }
 
 impl Default for SiegeSettings {
@@ -43,6 +46,7 @@ impl Default for SiegeSettings {
             siege_length: 120,
             blood_alliance_reward: 1,
             siege_cycle: 2,
+            attacker_respawn: 0,
         }
     }
 }
@@ -62,6 +66,7 @@ impl SiegeSettings {
             siege_length: p.get_int("SiegeLength", d.siege_length),
             blood_alliance_reward: p.get_int("BloodAllianceReward", d.blood_alliance_reward),
             siege_cycle: p.get_int("SiegeCycle", d.siege_cycle),
+            attacker_respawn: p.get_int("AttackerRespawn", d.attacker_respawn),
         }
     }
 }

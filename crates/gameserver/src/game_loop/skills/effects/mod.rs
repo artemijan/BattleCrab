@@ -346,16 +346,14 @@ pub(crate) fn arm_charge_decay(world: &mut World, player_oid: i32, restart: bool
     /// `ThreadPool.schedule(new ResetChargesTask(this), 600000)`.
     const CHARGE_DECAY_TICKS: u64 = 6_000;
 
-    let Some(seq) = world
+    let seq = world.next_decay_task_seq();
+    let Some(p) = world
         .objects
         .get_component_mut::<crate::model::Player>(&player_oid)
-        .map(|p| {
-            p.charges_seq = p.charges_seq.wrapping_add(1);
-            p.charges_seq
-        })
     else {
         return;
     };
+    p.charges_seq = seq;
     // The bump alone is `stopChargeTask`: it invalidates the pending task and
     // arms nothing, so nothing fires.
     if !restart {

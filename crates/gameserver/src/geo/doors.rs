@@ -149,10 +149,13 @@ impl DoorGrid {
         if self.doors.is_empty() {
             return false;
         }
-        // `doorInst.isOpen() || !doorInst.checkCollision()` → skipped.
+        // `doorInst.isOpen() || !doorInst.checkCollision() || doorInst.getX(0)
+        // == 0` → skipped.
         let crosses = |idx: u32| {
             let door = &self.doors[idx as usize];
-            door.check_collision && door.crossed_by((x, y, z), (tx, ty, tz), double_face_check)
+            door.check_collision
+                && door.node_x[0] != 0
+                && door.crossed_by((x, y, z), (tx, ty, tz), double_face_check)
         };
         if instance != 0 {
             return self.instances.read().is_ok_and(|all| {
@@ -189,22 +192,27 @@ impl DoorShape {
             let j = (i + 1) % 4;
             // Segment-segment intersection via the two line-equation
             // multipliers (integer denominator like Java — 0 = parallel).
-            let denominator = ((ty - y) as i64 * (self.node_x[i] - self.node_x[j]) as i64)
-                - ((tx - x) as i64 * (self.node_y[i] - self.node_y[j]) as i64);
+            // Java's products are `int` (wrapping) and its multipliers
+            // `float`, so the edge cases round the same way here.
+            let denominator = (ty - y)
+                .wrapping_mul(self.node_x[i] - self.node_x[j])
+                .wrapping_sub((tx - x).wrapping_mul(self.node_y[i] - self.node_y[j]));
             if denominator == 0 {
                 continue;
             }
-            let multiplier1 = (((self.node_x[j] - self.node_x[i]) as i64
-                * (y - self.node_y[i]) as i64)
-                - ((self.node_y[j] - self.node_y[i]) as i64 * (x - self.node_x[i]) as i64))
-                as f64
-                / denominator as f64;
-            let multiplier2 = (((tx - x) as i64 * (y - self.node_y[i]) as i64)
-                - ((ty - y) as i64 * (x - self.node_x[i]) as i64))
-                as f64
-                / denominator as f64;
+            let multiplier1 = ((self.node_x[j] - self.node_x[i])
+                .wrapping_mul(y - self.node_y[i])
+                .wrapping_sub((self.node_y[j] - self.node_y[i]).wrapping_mul(x - self.node_x[i])))
+                as f32
+                / denominator as f32;
+            let multiplier2 = ((tx - x)
+                .wrapping_mul(y - self.node_y[i])
+                .wrapping_sub((ty - y).wrapping_mul(x - self.node_x[i])))
+                as f32
+                / denominator as f32;
             if (0.0..=1.0).contains(&multiplier1) && (0.0..=1.0).contains(&multiplier2) {
-                let intersect_z = (z as f64 + (multiplier1 * (tz - z) as f64)).round() as i32;
+                // `Math.round(float)`: half up, `floor(v + 0.5)`.
+                let intersect_z = (z as f32 + multiplier1 * (tz - z) as f32 + 0.5).floor() as i32;
                 if intersect_z > self.z_min && intersect_z < self.z_max {
                     if !double_face_check || intersect_face {
                         return true;

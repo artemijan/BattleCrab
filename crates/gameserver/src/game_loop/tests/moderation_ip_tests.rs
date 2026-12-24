@@ -95,12 +95,12 @@ fn find_dualbox_reports_ips_at_or_above_the_threshold() {
 
     // Two clients share 127.0.0.1 → a dualbox at threshold 2.
     assert_eq!(
-        dualbox_ips(&world, 2),
+        dualbox_ips(&world, 2, false),
         vec![("127.0.0.1".to_string(), 2)],
         "shared IP reported"
     );
     // Threshold 3 is above the pair → nothing.
-    assert!(dualbox_ips(&world, 3).is_empty());
+    assert!(dualbox_ips(&world, 3, false).is_empty());
 }
 
 // --- AdminRepairChar (G33 tail) ---------------------------------------------

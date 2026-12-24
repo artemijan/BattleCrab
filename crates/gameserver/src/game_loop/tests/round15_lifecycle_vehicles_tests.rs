@@ -348,7 +348,7 @@ fn entering_the_world_sends_the_clients_tracert() {
     drain_rx(&mut link_rx);
     let mut body: Vec<u8> = (1..=20).collect();
     body.extend_from_slice(&[0; 84]);
-    crate::game_loop::net::send_client_tracert(&world, 1, &body);
+    crate::game_loop::net::send_client_tracert(&mut world, 1, &body);
     let sent = drain_rx(&mut link_rx);
     assert!(sent.iter().any(|c| matches!(
         c,

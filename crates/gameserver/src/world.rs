@@ -154,6 +154,11 @@ pub struct World {
     /// [`World::hwids`], for the same reason: it belongs to the connection,
     /// not the character.
     pub protocol_versions: HashMap<u32, i32>,
+    /// Per-connection route trace (Java `GameClient._trace`,
+    /// `setClientTracert`): the five addresses `EnterWorld` reports, the
+    /// client's own first. Read by `//tracert` and `//strict_find_dualbox`;
+    /// cleared with [`World::hwids`].
+    pub client_tracerts: HashMap<u32, [[u8; 4]; 5]>,
     /// Players whose inventory refreshes are suppressed (Java
     /// `Player._inventoryDisable`), by object id.
     ///
@@ -664,6 +669,11 @@ pub struct World {
     pub reco_give_seq: u64,
     /// Same, for the per-player `PcCafeReward` task.
     pub pc_cafe_seq: u64,
+    /// Generation counter for the Force and soul decay timers
+    /// (`Player::charges_seq` / `souls_seq`): world-wide, so a timer armed in
+    /// an earlier session of the same object id can never match one armed in
+    /// the next (Java's `stopAllTasks` cancels both at logout).
+    pub decay_task_seq: u64,
     /// Command channel to the DB thread.
     pub db: db::CmdTx,
     /// Staggered periodic-autosave schedule (Java `PlayerAutoSaveTaskManager`):
@@ -742,6 +752,7 @@ impl World {
             clients: ClientTable::new(),
             hwids: HashMap::new(),
             protocol_versions: HashMap::new(),
+            client_tracerts: HashMap::new(),
             inventory_blocked: std::collections::HashSet::new(),
             siege_fame_armed: std::collections::HashSet::new(),
             offline_traders: HashMap::new(),
@@ -870,6 +881,7 @@ impl World {
             ground_item_regions: HashMap::new(),
             request_seq: 0,
             reco_give_seq: 0,
+            decay_task_seq: 0,
             pc_cafe_seq: 0,
             db,
             player_autosave_due: HashMap::new(),
@@ -912,6 +924,12 @@ impl World {
     pub fn next_request_seq(&mut self) -> u64 {
         self.request_seq += 1;
         self.request_seq
+    }
+
+    /// Next Force/soul decay timer generation (see `decay_task_seq`).
+    pub fn next_decay_task_seq(&mut self) -> u64 {
+        self.decay_task_seq += 1;
+        self.decay_task_seq
     }
 
     /// Next `RecoGive` task generation (see `reco_give_seq`).

@@ -56,6 +56,9 @@ pub(crate) fn store_and_remove_player(world: &mut World, player_object_id: i32) 
     // later slice, so for now it simply goes away with them — which is at
     // least better than leaking an ownerless NPC into the world.
     crate::game_loop::servitor::on_owner_leave_world(world, player_object_id);
+    // `deleteMe` → `stopAllTimers` → `storePetFood`: a rider who logs out
+    // mounted keeps the pet's drained food.
+    crate::game_loop::admin::mounts::store_pet_food(world, player_object_id);
     // Cubics do not outlive their owner; nothing persists them.
     crate::game_loop::skills::cubic::on_owner_leave_world(world, player_object_id);
     // deleteMe → clan.broadcastToOnlineMembers(PledgeShowMemberListUpdate offline).
@@ -143,13 +146,15 @@ pub(crate) fn build_save_data(world: &World, object_id: i32) -> Option<db::Playe
     // camp is saved where it entered from, and an observer (the Broadcasting
     // Tower's seats, an Olympiad spectator: `enterObserverMode` /
     // `enterOlympiadObserverMode` call `setLastLocation()`) where it sat down
-    // to watch, not at the camera's spot.
+    // to watch, not at the camera's spot; an Olympiad fighter where it was
+    // before the arena.
     use crate::model::components::player::{Observing, OlympiadObserver};
     let observing = world.objects.get_component::<Observing>(&object_id);
     let watching_olympiad = world.objects.get_component::<OlympiadObserver>(&object_id);
     let last_loc = crate::game_loop::character::training_camp::saved_position(world, object_id)
         .or(observing.map(|o| o.return_pos))
-        .or(watching_olympiad.map(|o| o.return_pos));
+        .or(watching_olympiad.map(|o| o.return_pos))
+        .or_else(|| crate::game_loop::olympiad::matches::saved_position(world, object_id));
     if let Some((x, y, z)) = last_loc {
         (base.x, base.y, base.z) = (x, y, z);
     }

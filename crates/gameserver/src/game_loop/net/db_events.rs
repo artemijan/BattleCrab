@@ -613,6 +613,7 @@ pub(crate) fn handle_db_event(world: &mut World, event: DbEvent) {
                 recruit_applicants.iter().len()
             );
             world.clans = clans.into_iter().map(|c| (c.id, c)).collect();
+            crate::game_loop::clans::clear_expired_penalties(world, commons::util::now_millis());
             // `scheduleAtFixedRate(this::updateClanRanks, 1000, 1200000)`.
             world.scheduler.schedule(
                 world.tick + crate::scheduler::ms_to_ticks(1000),

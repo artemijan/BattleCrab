@@ -620,18 +620,28 @@ impl NpcData {
                     is_raid: t.is_raid(),
                 });
             };
-            // Same insertion order as Java: grouped death drops (group chance
-            // folded in), then ungrouped death drops, then spoil.
-            for t in self.by_id.values() {
+            // Same insertion order as Java: three passes over the templates —
+            // every grouped death drop (group chance folded in), then every
+            // ungrouped death drop, then every spoil — so equal-level rows
+            // keep that order through the stable level sort. The templates go
+            // by id (Java walks `NpcData`'s map; a `HashMap` here would make
+            // the tie order change between boots).
+            let mut templates: Vec<&NpcTemplate> = self.by_id.values().collect();
+            templates.sort_by_key(|t| t.id);
+            for t in &templates {
                 for group in &t.drop_groups {
                     let group_chance = group.chance / 100.0;
                     for d in &group.items {
                         add(&mut index, t, d, d.chance * group_chance, false);
                     }
                 }
+            }
+            for t in &templates {
                 for d in &t.drop_list_death {
                     add(&mut index, t, d, d.chance, false);
                 }
+            }
+            for t in &templates {
                 for d in &t.drop_list_spoil {
                     add(&mut index, t, d, d.chance, true);
                 }

@@ -188,9 +188,15 @@ fn think_attack(world: &mut World, npc_oid: i32) {
             range += 50;
         }
     }
-    let can_see = world
-        .geo_of(npc_oid)
-        .can_see_target(me.x, me.y, me.z, target.x, target.y, target.z);
+    let can_see = match (
+        crate::game_loop::space::position::maybe_position(world, npc_oid),
+        crate::game_loop::space::position::maybe_position(world, target_oid),
+    ) {
+        (Some(from), Some(to)) => crate::game_loop::space::position::can_see_object(
+            world, npc_oid, &from, target_oid, &to,
+        ),
+        _ => false,
+    };
     if dist2 > range || !can_see {
         if target_moving {
             range -= 100;

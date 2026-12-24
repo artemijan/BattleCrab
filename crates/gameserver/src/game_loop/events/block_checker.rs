@@ -833,6 +833,7 @@ fn set_players_back(world: &mut World, i: usize) {
         if let Some(p) = world.objects.get_component_mut::<Player>(&player) {
             p.team = 0;
         }
+        crate::game_loop::servitor::broadcast_team_to_summons(world, player);
         world
             .objects
             .remove_component::<BlockCheckerPlayer>(&player);
@@ -907,6 +908,7 @@ pub(crate) fn on_logout(world: &mut World, player: i32) {
         if let Some(p) = world.objects.get_component_mut::<Player>(&player) {
             p.team = 0;
         }
+        crate::game_loop::servitor::broadcast_team_to_summons(world, player);
         take_event_items(world, player);
         world
             .objects

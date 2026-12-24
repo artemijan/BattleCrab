@@ -45,6 +45,12 @@ pub(crate) fn is_blocked_from_actions(world: &World, object_id: i32) -> bool {
         || world
             .objects
             .has_component::<crate::model::components::combat::SitBlock>(&object_id)
+        // …and what `setObserving(true)` sets for a Broadcasting Tower
+        // spectator until `leaveObserverMode` (the Olympiad spectator's
+        // `enterOlympiadObserverMode` does not).
+        || world
+            .objects
+            .has_component::<crate::model::components::player::Observing>(&object_id)
         || flags_of(world, object_id) & effect_flag::BLOCK_ACTIONS != 0
 }
 

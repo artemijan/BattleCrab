@@ -169,13 +169,12 @@ pub(crate) fn handle_channeling_tick(world: &mut World, player_object_id: i32, c
         {
             continue;
         }
-        if !world.geo_of(player_object_id).can_see_target(
-            caster_pos.x,
-            caster_pos.y,
-            caster_pos.z,
-            pos.x,
-            pos.y,
-            pos.z,
+        if !crate::game_loop::space::position::can_see_object(
+            world,
+            player_object_id,
+            &caster_pos,
+            target,
+            &pos,
         ) {
             continue;
         }

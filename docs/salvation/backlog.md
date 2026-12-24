@@ -247,35 +247,16 @@ need an audit first. V items come first in each group.
 - [ ] **M** Not compared (Creature): the summon run/walk leg, computeStatusUpdate, setXYZ — round8-creature §Not reached
 - [ ] **M** Not audited: Player fields block (lines 1-860) beyond the fields the audited methods read — round10-player-a §Not reached
 - [ ] **M** In-game clock anchored to UTC midnight; Java's GameTimeTaskManager._referenceTime is local midnight, so on a non-UTC server day/night and the CharSelected clock shift — round10-player-ai §6.1
-- [ ] **M** Olympiad fighter's pre-arena _lastLoc not saved by storeCharBase during a match (the port keeps Fighter::return_pos) — round10-player-b §4.4
-- [ ] **M** Community board forums (getMail, getMemo) not modelled — round10-player-b §Not reached
-- [ ] **M** Observer mode does not set setBlockActions(true) (the observer gates on Action/useMagic cover it) — round11-player-c §4.1
-- [ ] **M** Not audited: isBlocking/isBlocked and the refusal toggles, setTeam's summon status broadcast, startWarnUserTakeBreak — round11-player-c §Not reached
-- [ ] **M** Not audited: mount feeding (startFeed, setCurrentFeed, isHungry, storePetFood), the mount branch of getCollisionRadius/Height, enteredNoLanding/exitedNoLanding — round11-player-d §Not reached
-- [ ] **M** Not audited: stopAllTasks one by one, prime points, getPlayerSide — round11-player-d §Not reached
-- [ ] **M** Dismount user command: the rented-pet arm (`Player.isRentedPet`) has no counterpart; the port has no wyvern/strider rental — round12-bypass-board-commands §Left
-- [ ] **M** DropSearchBoard (community board) not compared; Java does not register it in MasterHandler, so check first whether it is reachable — round12-bypass-board-commands §Left
-- [ ] **M** PathFindBuffers: the port sorts buffer sizes (Java takes the first fitting size in file order) and skips a malformed entry (Java aborts boot) — round12-geodata §4.4
-- [ ] **M** Object form of `canSeeTarget` (true for a door/artefact, false across instances) not used at ~25 other callers (cast range conditions, channeling, NPC AIs, scripts) — round12-geodata §Left
-- [ ] **M** DoorData.checkIfDoorsBetween and FenceData.checkIfFenceBetween (`geo/doors.rs`, `geo/fences.rs`) not compared — round12-geodata §Left
-- [ ] **M** MessageDeletion uses a 10 s sweep where Java uses an exact timer — round12-item-conditions-timers §3.6
-- [ ] **M** PlayerAutoSave: Java saves the first due entry in hash order, the port the lowest object id — round12-item-conditions-timers §3.7
+- [ ] **M** stopAllTasks: the SiegeFame chain keeps the old session's phase on a quick relog — round11-player-d §Not reached
+- [ ] **M** Object form of `canSeeTarget` (false across instances) not used by the NPC AI's aggro scans (`players_in_range_los`, `summons_in_range_los`) — round12-geodata §Left
+- [ ] **M** DoorData.checkIfDoorsBetween: an instance's door copies carry no dead flag; FenceData.checkIfFenceBetween reads the start region's fences only, the port every fence — round12-geodata §Left
 - [ ] **M** Teleport half-price window reads UTC; Java reads server local time — round13-skill-trees-item-data §5.6
-- [ ] **M** OffsetOnTeleportEnabled=False: `CharacterConfig::teleport_offset` returns 0 and cancels explicit randomOffset callers; Java still scatters by MaxOffsetOnTeleport when randomOffset > 0 — round13-utility-effects §5.2
-- [ ] **J** calculateKarmaGain overwrites the summon karma value in Java; not in the port, needs a decision (round 8 may have settled it) — 2026-12-22 §E (Not in the port)
-- [ ] **J** `_bbstopics` goes to HomeBoard and does nothing (Java's HashMap prefix order sends it there before MemoBoard); the port copies this, it should reach MemoBoard — round12-bypass-board-commands §3.3
-- [ ] **M** Flood: log prefix text; the hoisted gates charge before each handler's own early returns — round14-automation-handlers-flood §Left
-- [ ] **M** HtmCache: a dangling `<!--` is dropped rather than kept; `CheckHtmlEncoding`'s `data/lang` skip — round14-automation-handlers-flood §Left
-- [ ] **M** The jail's 2 s return delay; PeaceZoneMode 1 skips NO_STORE — round14-zones-world §3.6, §3.8
-- [ ] **M** `java.awt.Polygon.contains` edge rules for polygon zones — round14-zones-world §7.2
-- [ ] **M** Login link: `setClientTracert` (dualbox strict mode) not kept; `sendTempBan`/`sendMail`/`sendChangePassword` callers not ported — round15-lifecycle-vehicles §Left
-- [ ] **M** Cron (`SchedulingPattern`) and LongTimeEvent dates run in UTC; a broken LongTimeEvent config still loads its dates — round15-lifecycle-vehicles §Left; round15-quest-runtime-instances §5.3–5.4
-- [ ] **M** `residence_function_data`'s days-only duration reader; TimeUtil date formatters and `getNextTime` not compared; GameServer boot order not compared per manager — round15-lifecycle-vehicles §Left
-- [ ] **M** `findNearestCastle`'s truncated `long` distance (sub-unit); `AttackerRespawn` not read (0 on this dist) — round15-residences-minigames-seasonal §1.3, §2.2
-- [ ] **M** Sub-pledge clan skill rows folded into / dropped from the main set at restore; expired ally/character penalties not zeroed at restore; alliance names accept non-decimal numerics — round16-clans §1.3, §4.2, §6.5
-- [ ] **M** `NpcTalkBlockingTime` not ported for movement packets (0 on the dist) — round16-vehicle-minigame-packets §2.8
-- [ ] **M** SubClassHolder: stored subclass level/exp not clamped on restore — round17-player-holders §5
-- [ ] **M** `JailZone.onExit`: Java's delayed, scattered keep-in teleport and lack of a GM exemption — round17-vehicles-doors-misc §7.3
+- [ ] **M** OffsetOnTeleport: Java's explicit no-offset teleports snap z through `getValidLocation`; the port keeps the asked-for z — round13-utility-effects §5.2
+- [ ] **M** Flood: the hoisted gates charge before each handler's own early returns — round14-automation-handlers-flood §Left
+- [ ] **M** Login link: `sendTempBan`/`sendMail` (SecondaryAuth, off on the dist) and `sendChangePassword` (`AllowChangePassword`, off) callers not ported — round15-lifecycle-vehicles §Left
+- [ ] **M** Cron (`SchedulingPattern`) and LongTimeEvent dates run in UTC — round15-lifecycle-vehicles §Left; round15-quest-runtime-instances §5.4
+- [ ] **M** GameServer boot order not compared per manager — round15-lifecycle-vehicles §Left
+- [ ] **M** Sub-pledge clan skill rows folded into / dropped from the main set at restore; alliance names accept non-decimal numerics — round16-clans §1.3, §6.5
 - [ ] **M** Teleporter half-price window read in UTC — round17-economy-leftovers §Left
 
 ## Won't fix (reason recorded)

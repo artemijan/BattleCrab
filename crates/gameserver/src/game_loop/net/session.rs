@@ -357,6 +357,7 @@ fn drop_session(world: &mut World, client_id: u32, may_linger: bool) {
     world.clients.remove(&client_id);
     world.hwids.remove(&client_id); // Java `GameClient` hardware info dies with the connection (G31).
     world.protocol_versions.remove(&client_id); // same lifetime — it is the connection's, not the character's.
+    world.client_tracerts.remove(&client_id);
     let account = world
         .login
         .accounts_in_gameserver
@@ -441,17 +442,21 @@ pub(crate) fn handle_login_link_event(world: &mut World, event: LoginLinkEvent) 
 }
 
 /// `EnterWorld.readImpl`'s five 4-byte addresses, then
-/// `LoginServerThread.sendClientTracert`: the first is the client's own, the
-/// other four the hops before it. Only for a client entering the world (Java
-/// returns before it for a client with no player); a body too short to hold
-/// them sends nothing.
-pub(crate) fn send_client_tracert(world: &World, client_id: u32, body: &[u8]) {
+/// `LoginServerThread.sendClientTracert` and `client.setClientTracert`: the
+/// first is the client's own, the other four the hops before it. Only for a
+/// client entering the world (Java returns before it for a client with no
+/// player); a body too short to hold them sends and keeps nothing.
+pub(crate) fn send_client_tracert(world: &mut World, client_id: u32, body: &[u8]) {
     let Some(ClientSession::Entering(s)) = world.clients.get(&client_id) else {
         return;
     };
     let Some(bytes) = body.get(..20) else {
         return;
     };
+    let mut trace = [[0u8; 4]; 5];
+    for (i, hop) in trace.iter_mut().enumerate() {
+        hop.copy_from_slice(&bytes[i * 4..i * 4 + 4]);
+    }
     let address = |i: usize| {
         let b = &bytes[i * 4..i * 4 + 4];
         format!("{}.{}.{}.{}", b[0], b[1], b[2], b[3])
@@ -461,6 +466,7 @@ pub(crate) fn send_client_tracert(world: &World, client_id: u32, body: &[u8]) {
         pc_ip: address(0),
         hops: [address(1), address(2), address(3), address(4)],
     });
+    world.client_tracerts.insert(client_id, trace);
 }
 
 /// Port of the `PlayerAuthResponse` (0x03) branch of `LoginServerThread.run`.

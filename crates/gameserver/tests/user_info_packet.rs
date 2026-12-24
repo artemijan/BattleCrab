@@ -130,6 +130,8 @@ async fn user_info_test() {
         mount_npc_id: 0,
         mount_level: 0,
         mount_feed: 0,
+        mount_feed_due: 0,
+        mount_uses_food: false,
         mount_collar_object_id: 0,
         char_info_pending: false,
         known_relations: Default::default(),

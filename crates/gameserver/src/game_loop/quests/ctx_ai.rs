@@ -702,13 +702,13 @@ impl QuestCtx<'_> {
         ai::set_active_intention(self.world, npc);
     }
 
-    /// `GeoEngine.canSeeTarget(a, b)` between two objects' positions.
+    /// `GeoEngine.canSeeTarget(a, b)` between two objects.
     pub fn can_see(&self, a: i32, b: i32) -> bool {
-        let pos = |oid| crate::game_loop::space::position::pos_of(self.world, oid);
-        let (Some((x, y, z)), Some((tx, ty, tz))) = (pos(a), pos(b)) else {
+        let pos = |oid| crate::game_loop::space::position::maybe_position(self.world, oid);
+        let (Some(from), Some(to)) = (pos(a), pos(b)) else {
             return false;
         };
-        self.world.geo_of(a).can_see_target(x, y, z, tx, ty, tz)
+        crate::game_loop::space::position::can_see_object(self.world, a, &from, b, &to)
     }
 
     /// `SkillCaster.triggerCast(npc, player, skill)`.

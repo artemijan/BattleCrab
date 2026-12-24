@@ -58,13 +58,41 @@ impl Default for PathConfig {
 }
 
 /// Parse the `PathFindBuffers` value ("100x6;128x6;…") into the map sizes,
-/// sorted ascending. Malformed entries are skipped.
+/// in file order: Java's `alloc` takes the first size that fits, so a
+/// misordered list picks a larger buffer than needed there too.
+///
+/// A malformed entry (not exactly `size x count` after Java's `split`, or a
+/// number `Integer.parseInt` refuses) makes Java's `PathFinding` constructor
+/// throw `Error("CellPathFinding: load aborted")`, and every path search
+/// after it fails; the port logs it and keeps no buffer, so every search
+/// finds no path.
 pub fn parse_buffer_sizes(spec: &str) -> Vec<i32> {
-    let mut sizes: Vec<i32> = spec
-        .split(';')
-        .filter_map(|buf| buf.split('x').next()?.trim().parse().ok())
-        .collect();
-    sizes.sort_unstable();
+    /// Java `String.split` with no limit: trailing empty pieces are dropped.
+    fn java_split(s: &str, sep: char) -> Vec<&str> {
+        let mut parts: Vec<&str> = s.split(sep).collect();
+        while parts.len() > 1 && parts.last() == Some(&"") {
+            parts.pop();
+        }
+        if parts == [""] && !s.is_empty() {
+            parts.clear();
+        }
+        parts
+    }
+    let mut sizes = Vec::new();
+    for buffer in java_split(spec, ';') {
+        let args = java_split(buffer, 'x');
+        let parsed = match args.as_slice() {
+            [size, count] => size.parse::<i32>().ok().zip(count.parse::<i32>().ok()),
+            _ => None,
+        };
+        let Some((size, _count)) = parsed else {
+            tracing::warn!(
+                "CellPathFinding: Problem during buffer init: Invalid buffer definition: {buffer}"
+            );
+            return Vec::new();
+        };
+        sizes.push(size);
+    }
     sizes
 }
 

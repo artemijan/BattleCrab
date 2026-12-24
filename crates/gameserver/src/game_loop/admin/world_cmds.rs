@@ -466,9 +466,8 @@ pub(super) fn admin_geo_can_see(world: &mut World, client_id: u32, object_id: i3
     ) else {
         return;
     };
-    let visible = world
-        .geo_of(object_id)
-        .can_see_target(a.x, a.y, a.z, b.x, b.y, b.z);
+    let visible =
+        crate::game_loop::space::position::can_see_object(world, object_id, &a, target, &b);
     match (can_move, visible) {
         (true, true) => send_message(world, client_id, "Can move beeline."),
         (true, false) => send_message(world, client_id, "Can not move beeline!"),

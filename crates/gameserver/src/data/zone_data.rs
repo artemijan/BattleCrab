@@ -611,15 +611,25 @@ impl ZoneData {
     }
 
     fn nearest_siege_zone(&self, x: i32, y: i32, wanted: fn(i32) -> bool) -> Option<i32> {
-        self.zones
+        // Java walks its residences by id (`ConcurrentSkipListMap`) and keeps
+        // the best distance as a `long`: `if (maxDistance > distance)
+        // maxDistance = (long) distance`. So a later residence less than a
+        // unit nearer than the truncated best is not taken.
+        let mut zones: Vec<&Zone> = self
+            .zones
             .iter()
             .filter(|zn| zn.kind == ZoneKind::Siege && wanted(zn.castle_id))
-            .min_by(|a, b| {
-                a.territory
-                    .distance_to_zone_2d(x, y)
-                    .total_cmp(&b.territory.distance_to_zone_2d(x, y))
-            })
-            .map(|zn| zn.castle_id)
+            .collect();
+        zones.sort_by_key(|zn| zn.castle_id);
+        let (mut best, mut max_distance) = (None, i64::MAX);
+        for zn in zones {
+            let distance = zn.territory.distance_to_zone_2d(x, y);
+            if (max_distance as f64) > distance {
+                max_distance = distance as i64;
+                best = Some(zn.castle_id);
+            }
+        }
+        best
     }
 
     /// Java `CastleManager.findNearestCastle(obj)` — the castle whose
@@ -713,15 +723,6 @@ impl ZoneData {
         self.zones_at(x, y, z)
             .find(|zn| zn.kind == ZoneKind::Tax)
             .map(|zn| zn.castle_id)
-    }
-
-    /// Java `isInsideZone(ZoneId.NO_STORE)` from the zones that always set it:
-    /// a `NoStoreZone`, or a `PeaceZone` with `allowStore = false` (the six
-    /// Seven Signs peace zones).
-    pub fn in_no_store_zone(&self, x: i32, y: i32, z: i32) -> bool {
-        self.zones_at(x, y, z).any(|zn| {
-            zn.kind == ZoneKind::NoStore || (zn.kind == ZoneKind::Peace && zn.rules.no_store)
-        })
     }
 
     /// Java `isInsideZone(ZoneId.NO_SUMMON_FRIEND)` from the zones that always

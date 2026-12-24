@@ -74,13 +74,12 @@ pub(crate) fn faction_call_on_attacked(
         true,
     ) {
         let sees = maybe_position(world, other).is_some_and(|p| {
-            world.geo_of(other).can_see_target(
-                p.x,
-                p.y,
-                p.z,
-                target_pos.x,
-                target_pos.y,
-                target_pos.z,
+            crate::game_loop::space::position::can_see_object(
+                world,
+                other,
+                &p,
+                attacker_oid,
+                &target_pos,
             )
         });
         if attacker_playable {

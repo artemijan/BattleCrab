@@ -112,11 +112,9 @@ impl ResidenceFunctionData {
     }
 }
 
-/// `StatSet.getDuration` for the forms this file uses: `<n>days`.
+/// `StatSet.getDuration` → `TimeUtil.parseDuration`, every unit it reads
+/// (`sec`, `min`, `hour`, `day`, `week`, `month`, `year`, singular or
+/// plural); 0 where Java throws.
 fn parse_duration(s: &str) -> i64 {
-    if let Some(days) = s.strip_suffix("days").and_then(|n| n.parse::<i64>().ok()) {
-        days * 86_400_000
-    } else {
-        0
-    }
+    commons::util::parse_duration_ms(s).unwrap_or(0)
 }

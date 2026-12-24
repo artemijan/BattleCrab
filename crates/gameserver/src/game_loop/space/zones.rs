@@ -229,9 +229,11 @@ pub(crate) fn revalidate_zone(world: &mut World, object_id: i32, force: bool) {
     // no reader in this Mobius version beyond the login-inside teleport,
     // `on_player_login_inside`).
 
-    // JailZone.onExit (G31): a jailed player who has wandered out of the prison
-    // is teleported straight back. Geometry-queried (jail claims no mask bit).
-    crate::game_loop::moderation::punishment::enforce_jail_keep_in(world, object_id);
+    // JailZone.onExit (G31): a jailed player who has stepped out of the
+    // prison is sent back. Geometry-queried (jail claims no mask bit);
+    // `combat_zone_messages` above refreshed `in_jail`, so the snapshot holds
+    // the side of the wall they were on before.
+    crate::game_loop::moderation::punishment::enforce_jail_keep_in(world, object_id, flags.in_jail);
 
     revalidate_script_zones(world, object_id, (pos.x, pos.y, pos.z));
     revalidate_teleport_zones(world, object_id, (pos.x, pos.y, pos.z));

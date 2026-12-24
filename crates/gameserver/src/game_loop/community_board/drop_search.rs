@@ -169,14 +169,21 @@ pub(super) fn do_search_drop(world: &World, client_id: u32, params: &[&str]) {
     });
 }
 
-/// Java prints `min * rate` / `max * rate` as a raw double; at stock (integer)
-/// rates that is a whole number — show it without the trailing `.0`, else keep
-/// two decimals.
-pub(super) fn fmt_amount(v: f64) -> String {
-    if v.fract() == 0.0 {
-        format!("{}", v as i64)
+/// Java appends `min * rate` / `max * rate` as a raw double
+/// (`Double.toString`): `1.0`, `2.5`, and `1.0E7` from ten million up (or
+/// below 0.001).
+pub(crate) fn fmt_amount(v: f64) -> String {
+    let a = v.abs();
+    if a == 0.0 || (1e-3..1e7).contains(&a) {
+        let s = format!("{v}");
+        return if s.contains('.') { s } else { s + ".0" };
+    }
+    let s = format!("{v:e}");
+    let (mantissa, exp) = s.split_once('e').unwrap_or((&s, "0"));
+    if mantissa.contains('.') {
+        format!("{mantissa}E{exp}")
     } else {
-        format!("{v:.2}")
+        format!("{mantissa}.0E{exp}")
     }
 }
 

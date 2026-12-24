@@ -1161,6 +1161,7 @@ fn set_team(world: &mut World, player: i32, team: u8) {
     if let Some(p) = world.objects.get_component_mut::<Player>(&player) {
         p.team = team;
     }
+    crate::game_loop::servitor::broadcast_team_to_summons(world, player);
 }
 
 /// Toggle a participant's invulnerability (Java `setInvul`) — the end-of-match

@@ -1365,9 +1365,7 @@ fn far_enough_and_visible(world: &World, caster: i32, target: i32, distance: i32
         return false;
     };
     crate::geo::distance::dist3d_xyz(from.x, from.y, from.z, to.x, to.y, to.z) >= distance as f64
-        && world
-            .geo_of(caster)
-            .can_see_target(from.x, from.y, from.z, to.x, to.y, to.z)
+        && crate::game_loop::space::position::can_see_object(world, caster, &from, target, &to)
 }
 
 /// `OpBlink`: the landing spot — `range` units from the caster at

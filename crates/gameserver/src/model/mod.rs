@@ -658,6 +658,14 @@ pub struct Player {
     /// back onto its `pets` row (`storePetFood`). 0 for wyverns and admin
     /// mounts, which have no collar.
     pub mount_collar_object_id: i32,
+    /// Java `Player._mountFeedTask`: the tick the running feed chain fires
+    /// next, which its `MountFeedTick` carries; 0 when no chain runs
+    /// (`stopFeed`). A tick that no longer matches is a stale chain.
+    pub mount_feed_due: u64,
+    /// The mount was taken with its feed clock (`useFood`), so a revive
+    /// starts it again. Java's `doRevive` starts one for any mount, an admin
+    /// `//ride` or a `Ride` effect included (J, fixed).
+    pub mount_uses_food: bool,
     /// A `BroadcastCharInfo` task is already scheduled (Java
     /// `_broadcastCharInfoTask != null`) — further `broadcastUserInfo` calls
     /// inside the 50 ms window coalesce into it.

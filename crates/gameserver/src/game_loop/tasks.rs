@@ -258,6 +258,18 @@ pub(crate) fn apply_due_tasks(world: &mut World) {
             ScheduledTask::NoLandingDismount { player_oid, due } => {
                 admin::mounts::handle_no_landing_dismount(world, player_oid, due);
             }
+            ScheduledTask::AttackerRespawn {
+                client_id,
+                player_oid,
+                point_type,
+            } => {
+                super::combat::death::restart::handle_attacker_respawn(
+                    world, client_id, player_oid, point_type,
+                );
+            }
+            ScheduledTask::JailReturn { player_oid } => {
+                super::moderation::punishment::handle_jail_return(world, player_oid);
+            }
             ScheduledTask::WarnUserTakeBreak { player_oid, since } => {
                 super::character::take_break::handle(world, player_oid, since);
             }
@@ -583,8 +595,8 @@ pub(crate) fn apply_due_tasks(world: &mut World) {
             } => {
                 cubic::handle_cubic_action(world, owner_oid, cubic_id);
             }
-            ScheduledTask::MountFeedTick { player_oid } => {
-                admin::mounts::handle_mount_feed_tick(world, player_oid);
+            ScheduledTask::MountFeedTick { player_oid, due } => {
+                admin::mounts::handle_mount_feed_tick(world, player_oid, due);
             }
             ScheduledTask::PetFeedTick { pet_oid } => {
                 servitor::handle_feed_tick(world, pet_oid);

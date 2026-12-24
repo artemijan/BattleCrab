@@ -103,13 +103,14 @@ impl FloodProtectors {
     /// (the caller does that — it needs the world) and minus
     /// applying the punishment (returned instead).
     ///
-    /// `client` only labels log lines.
+    /// `who` only labels log lines: `buildLogPrefix`'s part after the
+    /// protector type ([`log_who`]).
     pub fn can_perform(
         &mut self,
         action: FloodAction,
         cfg: &FloodProtectorConfig,
         now_tick: i64,
-        client: u32,
+        who: impl std::fmt::Display,
     ) -> FloodOutcome {
         // `interval <= 0` disables the slot: `next_tick` would never advance
         // past `now_tick`, so every request passes. The dist ships `UseItem` at
@@ -124,7 +125,8 @@ impl FloodProtectors {
             if cfg.log_flooding && !slot.logged {
                 let early = (cfg.interval as i64 - (slot.next_tick - now_tick)) * MILLIS_IN_TICK;
                 tracing::warn!(
-                    "{}: client {client} called command ~{early} ms after previous command",
+                    "{}: {who} called command {} ~{early} ms after previous command.",
+                    action.type_name(),
                     action.type_name()
                 );
                 slot.logged = true;
@@ -146,7 +148,7 @@ impl FloodProtectors {
 
         if slot.count > 0 && cfg.log_flooding {
             tracing::warn!(
-                "{}: client {client} issued {} extra requests within ~{} ms",
+                "{}: {who} issued {} extra requests within ~{} ms.",
                 action.type_name(),
                 slot.count,
                 cfg.interval as i64 * MILLIS_IN_TICK
@@ -164,9 +166,9 @@ impl FloodProtectors {
         action: FloodAction,
         cfg: &FloodProtectorsConfig,
         now_tick: i64,
-        client: u32,
+        who: impl std::fmt::Display,
     ) -> FloodOutcome {
-        self.can_perform(action, cfg.get(action), now_tick, client)
+        self.can_perform(action, cfg.get(action), now_tick, who)
     }
 }
 
@@ -295,13 +297,14 @@ pub(crate) fn gate(world: &mut World, client_id: u32, action: FloodAction) -> bo
     }
 
     let now_tick = world.tick as i64;
+    let who = log_who(world, client_id);
     let outcome = match world.clients.get_mut(&client_id) {
         // `world.clients` and `world.cfg` are distinct fields, so the mutable
         // session borrow and the shared config borrow do not overlap.
         Some(session) => {
             session
                 .flood_mut()
-                .check(action, &world.cfg.flood_protector, now_tick, client_id)
+                .check(action, &world.cfg.flood_protector, now_tick, &who)
         }
         // No session (already disconnected): nothing to rate-limit.
         None => return true,
@@ -317,6 +320,30 @@ pub(crate) fn gate(world: &mut World, client_id: u32, action: FloodAction) -> bo
     }
 }
 
+/// `FloodProtectorAction.buildLogPrefix` past the protector type, by
+/// connection state: in the world (or entering it) `Name(objectId) `, at the
+/// character screens the account and a space, before that the IP.
+fn log_who(world: &World, client_id: u32) -> String {
+    use crate::session::ClientSession;
+    match world.clients.get(&client_id) {
+        Some(ClientSession::InGame(s)) => {
+            let oid = s.player_object_id();
+            world
+                .objects
+                .get_component::<Player>(&oid)
+                .map_or_else(String::new, |p| format!("{}({oid}) ", p.name))
+        }
+        Some(ClientSession::Entering(s)) => {
+            let p = &s.player().player;
+            format!("{}({}) ", p.name, p.object_id)
+        }
+        Some(ClientSession::Authenticated(s)) => format!("{} ", s.account()),
+        Some(ClientSession::InLobby(s)) => format!("{} ", s.account()),
+        Some(ClientSession::Connecting(s)) => s.addr.ip().to_string(),
+        None => String::new(),
+    }
+}
+
 /// Java `FloodProtectorAction.kickPlayer/banAccount/jailChar`.
 fn apply_punishment(
     world: &mut World,
@@ -325,6 +352,7 @@ fn apply_punishment(
     punishment: FloodPunishment,
 ) {
     let type_name = action.type_name();
+    let who = log_who(world, client_id);
     let time_millis = world.cfg.flood_protector.get(action).punishment_time_millis;
     // Java's `PUNISHMENT_TIME` is already an absolute duration in millis; the
     // punishment manager wants an absolute expiry, with 0 meaning forever.
@@ -337,13 +365,13 @@ fn apply_punishment(
         if time_millis <= 0 {
             "forever".to_string()
         } else {
-            format!("for {} mins{suffix}", time_millis / 60_000)
+            format!("for {} mins.{suffix}", time_millis / 60_000)
         }
     };
 
     match punishment {
         FloodPunishment::Kick => {
-            tracing::warn!("{type_name}: client {client_id} kicked for flooding");
+            tracing::warn!("{type_name}: {who} kicked for flooding");
             kick_client(world, client_id);
         }
         FloodPunishment::Ban => {
@@ -355,10 +383,7 @@ fn apply_punishment(
                 return;
             };
             let account = account.to_string();
-            tracing::warn!(
-                "{type_name}: account {account} banned for flooding {}",
-                forever_or("")
-            );
+            tracing::warn!("{type_name}: {who} banned for flooding {}", forever_or(""));
             crate::game_loop::moderation::punishment::start_punishment(
                 world,
                 account,
@@ -374,10 +399,7 @@ fn apply_punishment(
             let Some(char_id) = world.player_oid(client_id).filter(|id| *id > 0) else {
                 return;
             };
-            tracing::warn!(
-                "{type_name}: character {char_id} jailed for flooding {}",
-                forever_or("")
-            );
+            tracing::warn!("{type_name}: {who} jailed for flooding {}", forever_or(""));
             crate::game_loop::moderation::punishment::start_punishment(
                 world,
                 char_id.to_string(),

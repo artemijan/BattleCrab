@@ -210,15 +210,11 @@ fn mount_at_level(
     // `startFeed(pet.getId())` runs *before* Java unsummons the pet, so a live
     // pet's own food carries onto the mount's gauge; with no pet out (the
     // admin rides, the wyvern manager) the bar starts full.
+    if let Some(p) = world.objects.get_component_mut::<Player>(&target) {
+        p.mount_uses_food = use_food;
+    }
     if use_food {
-        let inherited = crate::game_loop::servitor::pet_of(world, target)
-            .and_then(|pet| {
-                world
-                    .objects
-                    .get_component::<crate::model::components::summons::PetOf>(&pet)
-            })
-            .map(|p| p.fed);
-        start_feed(world, target, inherited);
+        start_feed(world, target, live_pet_feed(world, target));
     }
     crate::game_loop::helpers::recalculate_player_stats_and_vitals(world, target);
     broadcast_ride(world, target, true);
@@ -367,27 +363,15 @@ pub(crate) fn dismount(world: &mut World, target: i32) {
             crate::scheduler::ScheduledTask::DismountWaterUserInfo { object_id: target },
         );
     }
-    // `storePetFood(_mountNpcId)` — the drained gauge goes back onto the
-    // ridden pet's collar row before the mount fields clear (memory-first:
-    // the `PlayerPets` row is what the save and the next summon read).
-    let (collar, feed) = world
-        .objects
-        .get_component::<Player>(&target)
-        .map_or((0, 0), |p| (p.mount_collar_object_id, p.mount_feed));
-    if collar != 0
-        && let Some(pets) = world
-            .objects
-            .get_component_mut::<crate::model::components::summons::PlayerPets>(&target)
-        && let Some(row) = pets.0.get_mut(&collar)
-    {
-        row.fed = feed;
-    }
+    store_pet_food(world, target);
     if let Some(p) = world.objects.get_component_mut::<Player>(&target) {
         p.mount_type = 0;
         p.mount_npc_id = 0;
         p.mount_level = 0;
         p.mount_feed = 0;
         p.mount_collar_object_id = 0;
+        p.mount_feed_due = 0;
+        p.mount_uses_food = false;
     }
     // J: Java's `dismount` removes Wyvern Breath, which `setMount` never
     // grants; what it means is the mount's skill, the noble's Strider Siege
@@ -415,6 +399,25 @@ pub(crate) fn dismount(world: &mut World, target: i32) {
     // visuals, so a GM who dismounts stays invisible with no STEALTH glow and
     // any other abnormal visual silently missing from their own view.
     crate::game_loop::abnormal::schedule_visual_refresh(world, target);
+}
+
+/// `Player.storePetFood(_mountNpcId)` — the drained gauge goes back onto the
+/// ridden pet's collar row (memory-first: the `PlayerPets` row is what the
+/// save and the next summon read). `dismount` runs it before the mount fields
+/// clear, and `stopAllTimers` at logout for a rider still mounted.
+pub(crate) fn store_pet_food(world: &mut World, target: i32) {
+    let (collar, feed) = world
+        .objects
+        .get_component::<Player>(&target)
+        .map_or((0, 0), |p| (p.mount_collar_object_id, p.mount_feed));
+    if collar != 0
+        && let Some(pets) = world
+            .objects
+            .get_component_mut::<crate::model::components::summons::PlayerPets>(&target)
+        && let Some(row) = pets.0.get_mut(&collar)
+    {
+        row.fed = feed;
+    }
 }
 
 /// `NoLandingZone.dismountDelay`: no zone of `no_landing.xml` sets the
@@ -566,10 +569,68 @@ pub(crate) fn start_feed(world: &mut World, target: i32, inherited: Option<i32>)
     };
     let feed = inherited.unwrap_or(max).clamp(0, max);
     set_current_feed(world, target, feed);
+    // `if (!isDead())`: a dead rider gets the bar but no clock.
+    if !crate::game_loop::helpers::is_dead(world, target) {
+        arm_feed_tick(world, target);
+    }
+}
+
+/// The food a live pet brings to the gauge (`hasPet()` →
+/// `_pet.getCurrentFed()`); `None` with no pet out.
+fn live_pet_feed(world: &World, target: i32) -> Option<i32> {
+    crate::game_loop::servitor::pet_of(world, target)
+        .and_then(|pet| {
+            world
+                .objects
+                .get_component::<crate::model::components::summons::PetOf>(&pet)
+        })
+        .map(|p| p.fed)
+}
+
+/// The next `PetFeedTask` firing, 10 s out. Arming replaces any chain still
+/// running: Java's `startFeed` overwrites `_mountFeedTask` without cancelling
+/// it, so a second start would drain the bar twice as fast (J, fixed).
+fn arm_feed_tick(world: &mut World, target: i32) {
+    let due = world.tick + FEED_TICK_SECS * TICKS_PER_SECOND;
+    let Some(p) = world.objects.get_component_mut::<Player>(&target) else {
+        return;
+    };
+    p.mount_feed_due = due;
     world.scheduler.schedule(
-        world.tick + FEED_TICK_SECS * TICKS_PER_SECOND,
-        crate::scheduler::ScheduledTask::MountFeedTick { player_oid: target },
+        due,
+        crate::scheduler::ScheduledTask::MountFeedTick {
+            player_oid: target,
+            due,
+        },
     );
+}
+
+/// `Player.doDie`'s `if (isMounted()) stopFeed()`: the clock stops; the bar
+/// and the mount stay.
+pub(crate) fn stop_feed(world: &mut World, target: i32) {
+    if let Some(p) = world.objects.get_component_mut::<Player>(&target) {
+        p.mount_feed_due = 0;
+    }
+}
+
+/// `Player.doRevive`'s `if (isMounted()) startFeed(_mountNpcId)`: the clock
+/// starts again (with a pet, the pet's food is taken).
+pub(crate) fn on_revive(world: &mut World, target: i32) {
+    if !world
+        .objects
+        .get_component::<Player>(&target)
+        .is_some_and(|p| p.is_mounted() && p.mount_uses_food)
+    {
+        return;
+    }
+    // J, fixed: with no pet out Java's `startFeed` refills the bar to the
+    // top (it is the mount-up path), so dying would feed the mount. The
+    // revive keeps the food the rider had.
+    let kept = world
+        .objects
+        .get_component::<Player>(&target)
+        .map(|p| p.mount_feed);
+    start_feed(world, target, live_pet_feed(world, target).or(kept));
 }
 
 /// Java `Player.setCurrentFeed(num)` — clamp to the maximum and re-send the
@@ -612,29 +673,15 @@ fn send_feed_gauge(world: &World, target: i32, feed: i32, max: i32) {
 /// Java `PetFeedTask.run`: burn one tick's feed, or force-dismount when the bar
 /// cannot cover it. Self-cancelling — a rider who has dismounted (or whose
 /// mount has no pet data) simply stops re-arming, which is Java's `stopFeed`.
-pub(crate) fn handle_mount_feed_tick(world: &mut World, target: i32) {
+pub(crate) fn handle_mount_feed_tick(world: &mut World, target: i32, due: u64) {
     if !world
         .objects
         .get_component::<Player>(&target)
-        .is_some_and(Player::is_mounted)
+        .is_some_and(|p| p.is_mounted() && p.mount_feed_due == due)
     {
         return;
     }
     if max_feed(world, target).is_none() {
-        return;
-    }
-    // `Player.doDie` → `stopFeed()`, `doRevive` → `startFeed(_mountNpcId)`:
-    // a dead rider's mount eats nothing (round 23: it kept eating). The
-    // chain keeps ticking through the death instead of being cancelled and
-    // re-armed, so the 10 s phase is the old one after a revive. J, fixed:
-    // Java's `startFeed` on the revive also refills the bar to the maximum
-    // (it is the mount-up path), so dying would feed the mount; the port
-    // keeps the food it had.
-    if crate::game_loop::helpers::is_dead(world, target) {
-        world.scheduler.schedule(
-            world.tick + FEED_TICK_SECS * TICKS_PER_SECOND,
-            crate::scheduler::ScheduledTask::MountFeedTick { player_oid: target },
-        );
         return;
     }
     let consume = feed_consume(world, target);
@@ -665,10 +712,7 @@ pub(crate) fn handle_mount_feed_tick(world: &mut World, target: i32) {
         );
         return;
     }
-    world.scheduler.schedule(
-        world.tick + FEED_TICK_SECS * TICKS_PER_SECOND,
-        crate::scheduler::ScheduledTask::MountFeedTick { player_oid: target },
-    );
+    arm_feed_tick(world, target);
 }
 
 /// Java `Player.getFeedConsume()` — the battle rate while swinging, else the

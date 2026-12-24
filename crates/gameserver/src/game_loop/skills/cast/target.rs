@@ -623,14 +623,7 @@ pub(crate) fn finalize_target(
     {
         return Err(sm_ids::THE_TARGET_IS_LOCATED_WHERE_YOU_CANNOT_CHARGE);
     }
-    let target_is_door = world
-        .objects
-        .has_component::<crate::model::door::Door>(&resolved);
-    if !target_is_door
-        && !world
-            .geo_of(caster_oid)
-            .can_see_target(from.x, from.y, from.z, to.x, to.y, to.z)
-    {
+    if !crate::game_loop::space::position::can_see_object(world, caster_oid, &from, resolved, &to) {
         return Err(sm_ids::CANNOT_SEE_TARGET);
     }
     if matches!(target_type, TargetType::Enemy | TargetType::EnemyOnly)

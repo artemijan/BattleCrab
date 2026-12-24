@@ -16,6 +16,7 @@ pub(super) fn set_team(world: &mut World, player: i32, team: u8) {
         p.team = team;
     }
     crate::game_loop::character::player_info::broadcast_user_info(world, player);
+    servitor::broadcast_team_to_summons(world, player);
 }
 
 pub(super) fn set_registered(world: &mut World, player: i32, value: bool) {

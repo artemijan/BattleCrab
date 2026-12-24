@@ -572,6 +572,7 @@ pub(crate) fn handle_character_select(world: &mut World, client_id: u32, body: &
     // and the enter-world `UserInfo` is right the first time — no post-spawn
     // recompute. Panel shortcuts for changed skills are synced to match.
     filter_skills_on_select(world, &mut chr);
+    crate::game_loop::character::subclass::clamp_restored(world, &mut chr.subclasses);
     let mut bundle = crate::model::Player::from_char(&world.data, &chr);
     // Java `restoreEffects` (skill-reuse half): re-arm persisted cooldowns off
     // the current game tick before the bundle enters the world.

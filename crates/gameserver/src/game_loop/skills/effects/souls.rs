@@ -46,16 +46,11 @@ fn arm_soul_decay(world: &mut World, player_oid: i32, restart: bool) {
     /// `ThreadPool.schedule(new ResetSoulsTask(this), 600000)`.
     const SOUL_DECAY_TICKS: u64 = 6_000;
 
-    let Some(seq) = world
-        .objects
-        .get_component_mut::<Player>(&player_oid)
-        .map(|p| {
-            p.souls_seq = p.souls_seq.wrapping_add(1);
-            p.souls_seq
-        })
-    else {
+    let seq = world.next_decay_task_seq();
+    let Some(p) = world.objects.get_component_mut::<Player>(&player_oid) else {
         return;
     };
+    p.souls_seq = seq;
     if restart {
         world.scheduler.schedule(
             world.tick + SOUL_DECAY_TICKS,

@@ -708,35 +708,46 @@ fn in_jail_zone(world: &World, object_id: i32) -> bool {
         .is_some_and(|pos| world.data.zone_data.in_jail_zone(pos.x, pos.y, pos.z))
 }
 
-/// JailZone keep-in (Java `JailZone.onExit`): a jailed player who has left the
-/// prison is teleported straight back. Called from `revalidate_zone` after a
-/// position change. GMs are exempt (they can leave to administer).
-pub(crate) fn enforce_jail_keep_in(world: &mut World, object_id: i32) {
+/// JailZone keep-in (Java `JailZone.onExit`): a jailed player who has just
+/// left the prison (`was_inside` is the zone state before this
+/// revalidation) is told so at once and teleported back 2 s later
+/// (`TeleportTask`, scattered). Java exempts nobody, a GM included. Called
+/// from `revalidate_zone` after a position change.
+pub(crate) fn enforce_jail_keep_in(world: &mut World, object_id: i32, was_inside: bool) {
+    /// `ThreadPool.schedule(new TeleportTask(player, JAIL_IN_LOC), 2000)`.
+    const RETURN_DELAY_MS: u64 = 2000;
     let jailed = world
         .objects
         .get_component::<Player>(&object_id)
         .is_some_and(|p| p.jailed);
-    if !jailed {
+    if !jailed || !was_inside || in_jail_zone(world, object_id) {
         return;
     }
-    let is_gm = world
-        .objects
-        .get_component::<Player>(&object_id)
-        .is_some_and(|p| p.is_gm(&world.data));
-    if is_gm || in_jail_zone(world, object_id) {
-        return;
-    }
-    crate::game_loop::death::teleport_player(
-        world,
-        object_id,
-        JAIL_IN_LOC.0,
-        JAIL_IN_LOC.1,
-        JAIL_IN_LOC.2,
+    world.scheduler.schedule(
+        world.tick + crate::scheduler::ms_to_ticks(RETURN_DELAY_MS),
+        crate::scheduler::ScheduledTask::JailReturn {
+            player_oid: object_id,
+        },
     );
     crate::game_loop::helpers::send_text(
         world,
         object_id,
         "You cannot cheat your way out of here. You must wait until your jail time is over.",
+    );
+}
+
+/// `TeleportTask.run`: `if (_player.isOnline()) teleToLocation(JAIL_IN_LOC,
+/// true)` — scattered, and whether or not the jail term has ended since.
+pub(crate) fn handle_jail_return(world: &mut World, player_oid: i32) {
+    if !world.objects.has_component::<Player>(&player_oid) {
+        return;
+    }
+    crate::game_loop::death::teleport_player_scattered(
+        world,
+        player_oid,
+        JAIL_IN_LOC.0,
+        JAIL_IN_LOC.1,
+        JAIL_IN_LOC.2,
     );
 }
 

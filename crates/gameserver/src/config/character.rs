@@ -405,7 +405,8 @@ pub struct CharacterConfig {
     pub player_teleport_protection: i32,
     /// `OffsetOnTeleportEnabled` / `MaxOffsetOnTeleport` — scatter a teleport
     /// arrival inside a radius instead of stacking everyone on the exact point
-    /// (`Creature.teleToLocation`'s `randomOffset`).
+    /// (`Creature.teleToLocation`'s `randomOffset`). The switch changes
+    /// nothing a player can see (see [`Self::teleport_offset`]).
     pub offset_on_teleport_enabled: bool,
     pub max_offset_on_teleport: i32,
     /// `DisconnectAfterDeath` — **False**. Java would kick the player when the
