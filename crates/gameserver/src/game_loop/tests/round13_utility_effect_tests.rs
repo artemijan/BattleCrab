@@ -49,9 +49,9 @@ fn a_teleport_scroll_lands_scattered_around_its_point() {
     )));
     // `Rnd.get(-50, 50)` on x, then on y: +50, +50 (70 from the point, past
     // the collision floor, so nothing re-rolls).
-    // The per-cast magic-crit roll comes first (a non-magic skill never
-    // crits), then the scatter's two.
-    world.force_rolls([0, 100, 100]);
+    // Only the scatter's two: the magic crit is rolled by the damage and
+    // heal handlers alone.
+    world.force_rolls([100, 100]);
     effects::apply_skill_effects(&mut world, PLAYER, PLAYER, &scroll);
     let (x, y) = xy(&world, PLAYER);
     assert!((x + 114558).abs() <= 50 && (y - 253605).abs() <= 50);
@@ -75,8 +75,8 @@ fn a_clan_hall_escape_lands_scattered_around_the_restart_point() {
         .clan_halls
         .insert(21, hall(21, 77, (-100, -200, -300)));
     scatter_on(&mut world);
-    // The per-cast magic-crit roll, then x and y.
-    world.force_rolls([0, 0, 100]);
+    // x, then y (no magic-crit roll for an escape).
+    world.force_rolls([0, 100]);
     effects::apply_skill_effects(
         &mut world,
         PLAYER,
@@ -218,6 +218,8 @@ fn the_class_change_sends_the_ability_list() {
     drain(&mut rx);
     let change = dist::skills().get(1566 + index, 1).unwrap().clone();
     effects::apply_skill_effects(&mut world, PLAYER, PLAYER, &change);
+    // The switch runs 500 ms after the skill (`ClassChange.instant`).
+    advance_world(&mut world, 6);
     let out = drain(&mut rx);
     let ap = out.iter().position(|p| {
         p[0] == opcodes::EX && p[1..3] == opcodes::EX_ACQUIRE_AP_SKILL_LIST.to_le_bytes()

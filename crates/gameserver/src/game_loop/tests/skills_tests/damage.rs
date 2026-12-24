@@ -356,7 +356,7 @@ fn dagger_blows_deal_damage_and_backstab_requires_flank() {
         .expect("Mortal Blow")
         .clone();
     let hp0 = nvit(&world, npc_oid).cur_hp;
-    world.force_rolls([999_999, 0, 999_999]); // top magic roll; success lands; crit-double fails
+    world.force_rolls([0, 999_999]); // success lands; crit-double fails (a blow rolls no magic crit)
     effects::apply_skill_effects(&mut world, 3001, npc_oid, &mortal);
     assert!(
         nvit(&world, npc_oid).cur_hp < hp0,
@@ -370,7 +370,7 @@ fn dagger_blows_deal_damage_and_backstab_requires_flank() {
 
     // Backstab from behind — lands.
     let backstab = world.data.skill_data.get(30, 1).expect("Backstab").clone();
-    world.force_rolls([999_999, 0, 999_999]);
+    world.force_rolls([0, 999_999]);
     effects::apply_skill_effects(&mut world, 3001, npc_oid, &backstab);
     assert!(
         nvit(&world, npc_oid).cur_hp < hp0,
@@ -389,7 +389,7 @@ fn dagger_blows_deal_damage_and_backstab_requires_flank() {
         .get_component_mut::<Position>(&npc_oid)
         .unwrap()
         .heading = 0x8000;
-    world.force_rolls([999_999, 0, 999_999]);
+    world.force_rolls([0, 999_999]);
     effects::apply_skill_effects(&mut world, 3001, npc_oid, &backstab);
     assert_eq!(
         nvit(&world, npc_oid).cur_hp,

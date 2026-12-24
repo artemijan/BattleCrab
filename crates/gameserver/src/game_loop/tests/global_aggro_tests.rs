@@ -125,7 +125,9 @@ fn a_calm_mob_still_drifts_back_towards_its_spawn() {
 
     ai::npc_ai_tick(&mut world);
 
-    assert_eq!(intention(&world), NpcIntention::Active, "still calm");
+    // The walk home is `setIntention(MOVE_TO, spawn)`; what matters is that
+    // the mob did not engage.
+    assert_ne!(intention(&world), NpcIntention::Attack, "still calm");
     assert!(
         world.objects.has_component::<Movement>(&MOB),
         "the idle branches still ran: it is walking home, not parked on its hate list"

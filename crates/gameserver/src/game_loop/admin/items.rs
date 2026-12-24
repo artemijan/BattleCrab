@@ -363,8 +363,9 @@ pub(super) fn admin_use_item(world: &mut World, client_id: u32, args: &[&str]) {
 ///
 /// Java's `World.findObject(idval)`: a loaded item — a player's (offline
 /// shops included, Java's `getPlayer` finds them) or one on the ground. A
-/// ground item has no owner ("Item doesn't have owner."); an id Java cannot
-/// find is its `NullPointerException`, nothing said.
+/// ground item has no owner ("Item doesn't have owner."). J, fixed: an id
+/// Java cannot find is its `NullPointerException`, nothing said; the port
+/// answers it as an ownerless item.
 pub(super) fn admin_delete_item(world: &mut World, client_id: u32, args: &[&str]) {
     let Some(item_oid) = nth_arg::<i32>(args, 0) else {
         send_message(world, client_id, "Usage: //delete_item <objectId> [count]");
@@ -381,12 +382,7 @@ pub(super) fn admin_delete_item(world: &mut World, client_id: u32, args: &[&str]
         Some((oid, stack.count))
     });
     let Some((owner, stack_count)) = owned else {
-        if world
-            .objects
-            .has_component::<crate::model::components::commerce::GroundItem>(&item_oid)
-        {
-            send_message(world, client_id, "Item doesn't have owner.");
-        }
+        send_message(world, client_id, "Item doesn't have owner.");
         return;
     };
     // Java: `numval == 0` destroys the whole stack.

@@ -47,7 +47,7 @@ fn is_tvt_task(t: &ScheduledTask) -> bool {
 /// next event (Java cancels them with the event).
 #[test]
 fn a_stopped_tvt_leaves_no_phase_timer_behind() {
-    let (mut world, _oids) = fighting_arena(2);
+    let (mut world, _oids) = fighting_arena(4);
     assert!(
         world
             .scheduler

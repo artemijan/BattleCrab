@@ -915,7 +915,7 @@ fn bypass_routes_npc_commands_and_tracks_last_folk_npc() {
 
     // A handled verb answers before that terminator: `Chat 0` sends the NPC's
     // dialog page (here the "text is missing" stub — this world has no html
-    // root) ahead of the `ActionFailed`.
+    // root), then `showChatWindow`'s own `ActionFailed`, then the bypass's.
     handle_request_bypass_to_server(
         &mut world,
         1,
@@ -925,10 +925,12 @@ fn bypass_routes_npc_commands_and_tracks_last_folk_npc() {
         rx.try_recv().unwrap()[0],
         server_packets::opcodes::NPC_HTML_MESSAGE
     );
-    assert_eq!(
-        rx.try_recv().unwrap()[0],
-        server_packets::opcodes::ACTION_FAIL
-    );
+    for _ in 0..2 {
+        assert_eq!(
+            rx.try_recv().unwrap()[0],
+            server_packets::opcodes::ACTION_FAIL
+        );
+    }
     assert!(rx.try_recv().is_err());
 
     // Malformed `npc_` forms never act but still terminate: missing command

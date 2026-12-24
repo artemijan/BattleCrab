@@ -178,17 +178,13 @@ fn a_confused_mob_turns_on_a_bystander() {
     // The victim is currently fixated on the caster.
     set_hate(&mut world, VICTIM_OID, CASTER, 500.0);
 
-    // Three rolls are consumed, in this order:
-    //   1. `apply_skill_effects`' unconditional per-cast magic-crit `roll(1000)`
-    //   2. `Confuse`'s chance gate, `roll(100)`
-    //   3. the candidate index, `roll(len)`
+    // Two rolls are consumed, in this order:
+    //   1. `Confuse`'s chance gate, `roll(100)`
+    //   2. the candidate index, `roll(len)`
     //
-    // The first one is easy to miss — it is charged before any effect runs. An
-    // earlier version of this test forced only two values, so the *index* fell
-    // through to the real RNG and the assertion below passed or failed on a
-    // coin flip. It happened to pass for two slices before a later change
-    // shifted the draw and exposed it.
-    world.force_rolls([0, 0, 1]);
+    // (The magic crit is rolled by the damage and heal handlers only, so no
+    // per-cast throwaway comes first any more.)
+    world.force_rolls([0, 1]);
     cast(
         &mut world,
         9801,
@@ -359,9 +355,9 @@ fn a_confused_player_attacks_the_bystander() {
     let _v = ingame_caster(&mut world, 2, victim, 100, 0);
     add_test_npc(&mut world, BYSTANDER_OID, MOB_ID, "Monster", 5, 150, 0, 0);
 
-    // Magic-crit throwaway, the chance gate, then index 1 of
-    // `[CASTER, BYSTANDER_OID]` (the victim never sees itself).
-    world.force_rolls([0, 0, 1]);
+    // The chance gate, then index 1 of `[CASTER, BYSTANDER_OID]` (the victim
+    // never sees itself).
+    world.force_rolls([0, 1]);
     cast(
         &mut world,
         9813,

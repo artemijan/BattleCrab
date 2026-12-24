@@ -307,25 +307,23 @@ fn eilhalder_walks_at_night_and_vanishes_by_day() {
     // Night again, but this time he is fighting at daybreak.
     area::eilhalder_on_day_night_change(&mut world, true);
     let oid = find_npc_object_id(&mut world, EILHALDER).unwrap();
-    let mut aggro = AggroList::default();
-    aggro.0.insert(
-        5001,
-        model::npc::AggroInfo {
-            hate: 100.0,
-            damage: 0.0,
+    // `isInCombat()`: his AI is auto-attacking.
+    world.objects.add_components(
+        &oid,
+        crate::model::components::combat::AttackState {
+            auto_attacking: true,
+            ..Default::default()
         },
     );
-    world.objects.add_components(&oid, aggro);
     area::eilhalder_on_day_night_change(&mut world, false);
     assert_eq!(npc_count(&mut world, EILHALDER), 1, "fighting: he stays");
 
     // Fight over → the retry removes him.
     world
         .objects
-        .get_component_mut::<AggroList>(&oid)
+        .get_component_mut::<crate::model::components::combat::AttackState>(&oid)
         .unwrap()
-        .0
-        .clear();
+        .auto_attacking = false;
     area::handle_eilhalder_despawn_retry(&mut world);
     assert_eq!(
         npc_count(&mut world, EILHALDER),

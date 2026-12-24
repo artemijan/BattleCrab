@@ -23,7 +23,7 @@ fn single_target_debuff_lands_and_reports_chance() {
         .expect("Decrease Speed")
         .clone();
     assert!(skill.is_bad() && skill.affect_scope == AffectScope::Single);
-    world.force_rolls([0, 0]); // magic-crit roll, then land roll (0 < 90 → lands)
+    world.force_rolls([0]); // land roll (0 < 90 → lands); a debuff rolls no magic crit
     effects::apply_skill_effects(&mut world, 3001, npc_oid, &skill);
 
     // Debuff applied to the mob: run speed recomputed to base 120 × 0.80 = 96.
@@ -65,7 +65,7 @@ fn single_target_debuff_resisted_leaves_target_and_reports() {
         .get(1160, 1)
         .expect("Decrease Speed")
         .clone();
-    world.force_rolls([0, 90]); // magic-crit roll, then land roll (90 >= 90 → resisted)
+    world.force_rolls([90]); // land roll (90 >= 90 → resisted); a debuff rolls no magic crit
     effects::apply_skill_effects(&mut world, 3001, npc_oid, &skill);
 
     // No debuff: run speed stays at the mob's base 120.
@@ -115,7 +115,7 @@ fn a_shock_debuff_is_scaled_by_the_targets_shock_defence() {
     skill.trait_type = TraitType::Shock;
 
     // Unprotected: (35 - 5 + 3)·30 + 80 + 30 clamps to the 90 cap.
-    world.force_rolls([0, 95]); // magic-crit roll, then a losing land roll
+    world.force_rolls([95]); // a losing land roll
     effects::apply_skill_effects(&mut world, 3001, npc_oid, &skill);
     let msgs = drain(&mut a_rx);
     assert!(
@@ -128,7 +128,7 @@ fn a_shock_debuff_is_scaled_by_the_targets_shock_defence() {
 
     // Invulnerable to SHOCK: the same cast is offered at the 10 floor.
     merge_defence_traits(&mut world, npc_oid, &[(TraitType::Shock, 1.0)]);
-    world.force_rolls([0, 95]);
+    world.force_rolls([95]);
     effects::apply_skill_effects(&mut world, 3001, npc_oid, &skill);
     let msgs = drain(&mut a_rx);
     assert!(
@@ -188,7 +188,7 @@ fn a_magic_crit_dot_bursts_only_when_the_debuff_lands() {
     make_critter(&mut world);
     normalise(&mut world, npc_oid);
     let before = hp(&world, npc_oid);
-    world.force_rolls([0, 90]); // crit, then 90 >= the 90 rate -> resisted
+    world.force_rolls([90]); // 90 >= the 90 rate -> resisted; no crit is rolled
     effects::apply_skill_effects(&mut world, 3001, npc_oid, &skill);
     assert_eq!(
         hp(&world, npc_oid),
@@ -204,8 +204,8 @@ fn a_magic_crit_dot_bursts_only_when_the_debuff_lands() {
     make_critter(&mut world);
     normalise(&mut world, npc_oid);
     let before = hp(&world, npc_oid);
-    // The cast's crit, 0 < 90 -> lands, then `onStart`'s own crit roll.
-    world.force_rolls([0, 0, 0]);
+    // 0 < 90 -> lands, then `onStart`'s own crit roll.
+    world.force_rolls([0, 0]);
     effects::apply_skill_effects(&mut world, 3001, npc_oid, &skill);
     assert_eq!(
         before - hp(&world, npc_oid),
@@ -221,7 +221,7 @@ fn a_magic_crit_dot_bursts_only_when_the_debuff_lands() {
     make_critter(&mut world);
     normalise(&mut world, npc_oid);
     let before = hp(&world, npc_oid);
-    world.force_rolls([0, 0, 999]);
+    world.force_rolls([0, 999]);
     effects::apply_skill_effects(&mut world, 3001, npc_oid, &skill);
     assert_eq!(hp(&world, npc_oid), before, "the burst rolls its own crit");
 }
@@ -393,10 +393,10 @@ fn a_trait_resistance_lowers_the_lethal_chance() {
         if resist {
             effects::merge_defence_traits(&mut world, npc_oid, &[(TraitType::Shock, 0.5)]);
         }
-        // magic-crit throwaway, the instant-kill-resist roll (resist 0, so
-        // it never evades), then the full-lethal roll: 60 is under the
-        // unresisted 100 but over the halved 50.
-        world.force_rolls([0, 0, 60]);
+        // The instant-kill-resist roll (resist 0, so it never evades), then
+        // the full-lethal roll: 60 is under the unresisted 100 but over the
+        // halved 50. A skill with no damage effect rolls no magic crit.
+        world.force_rolls([0, 60]);
         effects::apply_skill_effects(&mut world, 3001, npc_oid, &skill);
         world
             .objects
@@ -447,7 +447,7 @@ fn a_fractional_lethal_chance_keeps_its_fraction() {
     let skill = lethal_skill(&world, 5.5);
     // Magic-crit throwaway, the instant-kill-resist roll (resist 0), then the
     // full-lethal roll.
-    world.force_rolls([0, 0, 5]);
+    world.force_rolls([0, 5]);
     effects::apply_skill_effects(&mut world, 3001, npc_oid, &skill);
     assert_eq!(
         world
@@ -469,7 +469,7 @@ fn a_lethal_leaves_a_non_monster_npcs_hp_alone() {
     add_test_npc(&mut world, guard, 40070, "Guard", 5, 40, 0, 0);
     let full = fill_hp(&mut world, guard);
     let skill = lethal_skill(&world, 100.0);
-    world.force_rolls([0, 0, 0]);
+    world.force_rolls([0, 0]);
     effects::apply_skill_effects(&mut world, 3001, guard, &skill);
     assert_eq!(
         world
@@ -504,7 +504,7 @@ fn a_caster_without_give_damage_cannot_lethal() {
         .access_level = 80;
     let full = fill_hp(&mut world, npc_oid);
     let skill = lethal_skill(&world, 100.0);
-    world.force_rolls([0, 0, 0]);
+    world.force_rolls([0, 0]);
     effects::apply_skill_effects(&mut world, 3001, npc_oid, &skill);
     assert_eq!(
         world

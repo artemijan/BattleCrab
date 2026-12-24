@@ -262,9 +262,9 @@ fn the_traps_of_the_warp() {
     // have a 10 s reuse: the second player is hit only when the roll picks
     // the other skill. Left to chance, the same one is skipped five rounds
     // running about three times in a hundred. The round is pinned: the stun
-    // for the first (0) and the poison for the second (9), each followed by
-    // its cast's own two rolls.
-    world.force_rolls([0, 0, 0, 9, 0, 0]);
+    // for the first (0), then its land roll, and the poison for the second
+    // (9), then its cast's two rolls.
+    world.force_rolls([0, 0, 9, 0, 0]);
     let mut hit = [false; 2];
     for _ in 0..12 {
         pass(&mut world, 1);

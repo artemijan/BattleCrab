@@ -704,13 +704,10 @@ fn item_skill_give_item_random_grants_one_weighted_group() {
     let (mut world, _db_tx, _db_rx, _link_rx) = test_world();
     world.id_pool = 0x4000_0000..0x4000_0100;
     let mut rx = ingame_player(&mut world, 1, 3001, 0, 0, 0);
-    // `apply_skill_effects` rolls a magic-crit check unconditionally before
-    // walking the effect list (unused here since this isn't a
-    // `MagicalAttack`) — force it out of the queue first, then force the
-    // roulette roll: `roll_f64` reads a forced value `v` as `v / 1_000_000`,
-    // so 600_000 -> 0.6 -> `100 * 0.6 = 60`, landing in the second slice
-    // (30..80) below.
-    world.force_roll(0);
+    // The roulette roll: `roll_f64` reads a forced value `v` as
+    // `v / 1_000_000`, so 600_000 -> 0.6 -> `100 * 0.6 = 60`, landing in the
+    // second slice (30..80) below. (No magic-crit roll: only the damage and
+    // heal handlers take one.)
     world.force_roll(600_000);
 
     world.data.skill_data.insert_for_test(Skill {
@@ -900,10 +897,9 @@ fn item_skill_give_item_random_rolls_enchant_on_created_item() {
     world.id_pool = 0x4000_0000..0x4000_0100;
     let mut rx = ingame_player(&mut world, 1, 3001, 0, 0, 0);
     drain(&mut rx);
-    // Forced rolls, in consumption order: crit check (0), roulette `roll_f64`
-    // (500_000 -> 0.5 -> 50, inside the single 0..100 slice), then the enchant
+    // Forced rolls, in consumption order: the roulette `roll_f64` (500_000 ->
+    // 0.5 -> 50, inside the single 0..100 slice), then the enchant
     // `roll(max-min+1)` = `roll(3)`; forcing 1 -> enchant = min(3) + 1 = 4.
-    world.force_roll(0);
     world.force_roll(500_000);
     world.force_roll(1);
 
@@ -1105,9 +1101,8 @@ fn give_item_random_scales_counts_by_rate_extractable() {
         }],
         ..Default::default()
     };
-    // The magic-crit roll `apply_skill_effects` takes first, then the
-    // roulette: 500_000 → 0.5 → 50, inside the one 0..100 slice.
-    world.force_rolls([0, 500_000]);
+    // The roulette: 500_000 → 0.5 → 50, inside the one 0..100 slice.
+    world.force_rolls([500_000]);
     effects::apply_skill_effects(&mut world, 3001, 3001, &skill);
 
     let inv = world.objects.get_component::<Inventory>(&3001).unwrap();

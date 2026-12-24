@@ -169,9 +169,10 @@ fn dual_weapon_strikes_twice_with_independent_rolls() {
     add_test_npc(&mut world, NPC_OID, 20001, "Monster", 5, 40, 0, 0);
     drain(&mut out);
 
-    // Per hit: miss(1000), shield(100)×2, crit(100), random-damage. Hit 1
-    // crits (roll 0), hit 2 doesn't (roll 99); everything else identical.
-    world.force_rolls([0, 99, 99, 0, 0, 0, 99, 99, 99, 0]);
+    // Per hit: miss(1000), crit(100), random-damage (the mob holds no
+    // shield, so no shield roll). Hit 1 crits (roll 0), hit 2 doesn't (roll
+    // 99); everything else identical.
+    world.force_rolls([0, 0, 0, 0, 99, 0]);
     combat::do_auto_attack(&mut world, ATTACKER, NPC_OID);
     world.clear_forced_rolls();
     let hits = attack_hits(&drain(&mut out));
@@ -274,9 +275,9 @@ fn each_swept_target_rolls_its_own_hit() {
         .heading = 0;
     drain(&mut out);
 
-    // Main: lands (0), no shield (99, 99), no crit (99), random 0.
+    // Main: lands (0), no crit (99), random 0 (no shield, no shield roll).
     // Neighbour: its miss roll (999) misses.
-    world.force_rolls([0, 99, 99, 99, 0, 999]);
+    world.force_rolls([0, 99, 0, 999]);
     combat::do_auto_attack(&mut world, ATTACKER, NPC_OID);
     world.clear_forced_rolls();
     let hits = attack_hits(&drain(&mut out));

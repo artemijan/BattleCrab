@@ -201,7 +201,9 @@ fn a_dc_mod_abnormal_keeps_the_precast_unbreakable() {
         "DC_MOD: the cast survives the hit"
     );
     assert!(pvit(&world, 3002).cur_hp < 100.0, "the nuke did land");
-    assert_eq!(world.forced_rolls_front(), Some(0), "no break roll taken");
+    // Java's `calcAtkBreak` rolls before `breakCast` refuses an unbreakable
+    // cast, so the break roll is spent and the cast survives it.
+    assert_eq!(world.forced_rolls_len(), 0, "the break roll is spent");
     assert!(
         !drain(&mut b_rx)
             .iter()

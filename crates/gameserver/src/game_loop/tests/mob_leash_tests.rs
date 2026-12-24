@@ -383,10 +383,26 @@ fn the_escort_returns_home_with_its_leader() {
 #[test]
 fn an_attack_timeout_teleport_home_forgets_the_attacker() {
     let (mut world, _db_rx, _link_rx) = combat_test_world();
+    // The mob hunts an NPC, and the one player walks off: the region stays
+    // awake for its turn-off delay with no player in view
+    // (`getVisibleObjects(npc, Player.class).isEmpty()`), so the timeout sends
+    // it home (inside the leash, 1000 < 1500). A player still in view would
+    // keep it put: the ACTIVE switch drops `isInCombat()` before it is read.
     let _rx = ingame_caster(&mut world, 1, PLAYER, 1200, 0);
-    // Inside the leash (1000 < 1500), still in combat stance from its own
-    // swings (`npc.isInCombat()`), so the timeout sends it home.
+    world.cfg.general.grid_neighbor_turn_on_secs = 0;
+    world.cfg.general.grid_neighbor_turn_off_secs = 90;
+    const PREY: i32 = MOB + 50;
+    add_test_npc(&mut world, PREY, MOB_ID, "Monster", 20, 1100, 0, 0);
     place_dragged_mob(&mut world, "Monster", (1000, 0), (0, 0, 0), 0);
+    if let Some(aggro) = world
+        .objects
+        .get_component_mut::<crate::model::npc::AggroList>(&MOB)
+    {
+        aggro.0.clear();
+    }
+    add_hate(&mut world, MOB, PREY, 100.0, 100.0);
+    ai::refresh_active_regions(&mut world);
+    crate::game_loop::combat::death::restart::teleport_player(&mut world, PLAYER, 60_000, 0, 0);
     world.tick += 100;
     let tick = world.tick;
     world

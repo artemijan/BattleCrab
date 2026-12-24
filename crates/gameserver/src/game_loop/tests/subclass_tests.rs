@@ -716,6 +716,8 @@ fn modify_subclass_wipes_the_slot_and_replaces_it() {
 fn class_change(world: &mut World, index: i32) {
     let skill = dist::skills().get(1566 + index, 1).unwrap().clone();
     crate::game_loop::skills::effects::apply_skill_effects(world, PLAYER, PLAYER, &skill);
+    // `ClassChange.instant` schedules the switch 500 ms out.
+    advance_world(world, 6);
 }
 
 fn crisis_world() -> (World, UnboundedReceiver<bytes::Bytes>, i32) {

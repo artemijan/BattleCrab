@@ -256,12 +256,12 @@ fn hate_zeroes_for_a_target_that_left_the_neighbourhood() {
     );
 }
 
-/// `thinkAttack`'s timeout: a monster still in combat when the 2-minute
-/// attack timeout runs out teleports straight back to its spawn (Java
-/// `npc.teleToLocation(npc.getSpawn(), false)`) — and its aggro list is NOT
-/// cleared (Java keeps it; `checkHate` is what forgets departed targets).
+/// `thinkAttack`'s timeout opens with `setIntention(ACTIVE)`, whose
+/// `clientStopAutoAttack` drops the auto-attack flag that `isInCombat()`
+/// reads: a monster that was still swinging, with a player in view, does
+/// not teleport to its spawn — it stays where the chase left it.
 #[test]
-fn a_timed_out_fighting_monster_teleports_home() {
+fn a_timed_out_swinging_monster_in_view_does_not_teleport() {
     let (mut world, _db, _l) = combat_test_world();
     aggressive_template(&mut world, 300);
     let mut rx = ingame_player(&mut world, CID, PLAYER, 200, 0, 0);
@@ -292,18 +292,12 @@ fn a_timed_out_fighting_monster_teleports_home() {
 
     advance_world(&mut world, 10);
     let pos = world.objects.get_component::<Position>(&NPC_OID).unwrap();
-    assert_eq!(
+    assert_ne!(
         (pos.x, pos.y),
         (800, 800),
-        "teleported to spawn, not walked"
+        "no teleport: the ACTIVE switch dropped `isInCombat()` first"
     );
-    // `teleToLocation` → `decayMe()`: `clearAggroList()` and IDLE.
     assert_ne!(intention(&world, NPC_OID), NpcIntention::Attack);
-    assert_eq!(
-        hate_on(&world, NPC_OID, PLAYER),
-        0.0,
-        "the teleport's decayMe clears the aggro list"
-    );
 }
 
 /// The other half of the timeout condition: a monster that never got to

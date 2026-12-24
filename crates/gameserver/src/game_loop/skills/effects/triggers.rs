@@ -250,12 +250,21 @@ pub(crate) fn started_skills(world: &World, oid: i32) -> Vec<Skill> {
         held.extend(t.skill_list.iter().copied());
     }
     held.sort_unstable();
+    // J, fixed: Java's `addPassive` starts every effect of a passive
+    // unchecked, so a passive whose `<passiveConditions>` fail (a dagger-only
+    // mastery without a dagger) still listens through its trigger effects;
+    // only the stat pump re-checks. The port keeps a passive whose
+    // conditions fail out of the started set, as the conditions mean.
+    let target = crate::game_loop::skills::conditions::passive_target(world, oid);
     out.extend(held.into_iter().filter_map(|(id, level)| {
         world
             .data
             .skill_data
             .get(id, level)
             .filter(|s| s.operate_type == OperateType::Passive)
+            .filter(|s| {
+                crate::game_loop::skills::conditions::passive_stat_gate(world, oid, target, s)
+            })
             .cloned()
     }));
     out

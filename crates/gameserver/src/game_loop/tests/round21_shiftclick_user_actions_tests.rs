@@ -95,17 +95,19 @@ fn a_second_gm_shift_click_on_a_static_object_revalidates_its_location() {
     assert!(has_opcode(&second, server_packets::opcodes::STATIC_OBJECT));
 }
 
-/// §1.1's other half: `PlayerShiftClick` tests "already targeted?" first, so
-/// a second shift-click on a player sends no `ValidateLocation`.
+/// §1.1's other half: `PlayerShiftClick` tests "already targeted?" first, but
+/// the `//character_info <name>` it runs then calls `setTarget(player)`
+/// itself (`showCharacterInfo`), and an unchanged target answers with
+/// `ValidateLocation`: a second shift-click on a player revalidates too.
 #[test]
-fn a_second_gm_shift_click_on_a_player_does_not_revalidate() {
+fn a_second_gm_shift_click_on_a_player_revalidates_through_character_info() {
     let (mut world, mut rx) = gm_world();
     let _pl = ingame_player(&mut world, 2, PL, 50, 2, 3);
     shift_click(&mut world, &mut rx, PL);
 
     let second = shift_click(&mut world, &mut rx, PL);
 
-    assert!(!validate_location_of(&second, PL));
+    assert!(validate_location_of(&second, PL));
     assert!(
         second.iter().any(|p| decode_npc_html(p).is_some()),
         "character info again"

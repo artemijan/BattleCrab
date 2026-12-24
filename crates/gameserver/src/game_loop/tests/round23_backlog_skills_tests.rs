@@ -156,11 +156,12 @@ fn a_granted_toggle_level_stops_the_running_one() {
     assert!(crate::game_loop::abnormal::has_buff(&world, PLAYER, 9874));
 }
 
-/// A passive whose `<passiveConditions>` fail is still a started carrier:
-/// `EffectList.addPassive` checks nothing. Good/Bad of Life (22175) wants HP
-/// under 30 %; the player is at full HP.
+/// A passive whose `<passiveConditions>` fail is not a started carrier. J,
+/// fixed: Java's `EffectList.addPassive` checks nothing, so its triggers
+/// would listen anyway. Good/Bad of Life (22175) wants HP under 30 %; the
+/// player is at full HP.
 #[test]
-fn a_passive_with_failing_conditions_is_still_started() {
+fn a_passive_with_failing_conditions_is_not_started() {
     let (mut world, ..) = combat_test_world();
     let _rx = ingame_caster(&mut world, CID, PLAYER, 0, 0);
     let passive = dist::skills().get(22175, 1).unwrap().clone();
@@ -175,7 +176,7 @@ fn a_passive_with_failing_conditions_is_still_started() {
 
     let started = effects::started_skills(&world, PLAYER);
 
-    assert!(started.iter().any(|s| s.id == 22175));
+    assert!(!started.iter().any(|s| s.id == 22175));
 }
 
 fn summon_bear(world: &mut World) -> i32 {

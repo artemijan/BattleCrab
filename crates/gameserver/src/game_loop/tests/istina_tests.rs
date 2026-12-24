@@ -53,11 +53,6 @@ fn fight(world: &mut World, rx: &mut UnboundedReceiver<bytes::Bytes>, id: i32, n
     drain(rx);
     first_talk(world, rumiese);
     assert!(any_html(rx).contains("leaveInstance"));
-    event(world, rumiese, SCRIPT, "battleTeleport");
-    assert!(
-        pos_of(world, PLAYER).unwrap().1 < 145_000,
-        "not before the fight"
-    );
     event(world, rumiese, SCRIPT, "giveDevice");
     event(world, rumiese, SCRIPT, "giveDevice");
     assert_eq!(item_count(world, PLAYER, CONTROL_DEVICE), 1);

@@ -164,6 +164,14 @@ fn reuse_line_for_every_skill_but_the_shields_under_fud() {
 #[test]
 fn an_observer_cannot_cast() {
     let (mut world, mut rx) = two_players();
+    // A known skill: an unknown one is refused (ActionFailed alone) before
+    // `useMagic`'s observer check.
+    world
+        .objects
+        .get_component_mut::<crate::model::components::skills::SkillBook>(&A)
+        .unwrap()
+        .0
+        .insert(1177, 1);
     world.objects.add_components(
         &A,
         crate::model::components::player::Observing {
@@ -173,8 +181,12 @@ fn an_observer_cannot_cast() {
     drain(&mut rx);
     handle_request_magic_skill_use(&mut world, 1, &magic_skill_use_body(1177, false));
     let out = drain(&mut rx);
-    assert_eq!(sm_id(&out[0]), sm_ids::OBSERVERS_CANNOT_PARTICIPATE);
-    assert_eq!(out[1][0], server_packets::opcodes::ACTION_FAIL);
+    // A Broadcasting Tower spectator is action-blocked (`setObserving` →
+    // `setBlockActions`), and `useMagic` asks `hasBlockActions()` before
+    // `_observerMode`: ActionFailed alone. The message is the Olympiad
+    // spectator's, who is not blocked.
+    assert_eq!(out.len(), 1);
+    assert_eq!(out[0][0], server_packets::opcodes::ACTION_FAIL);
     assert!(!world.objects.has_component::<Casting>(&A));
 }
 

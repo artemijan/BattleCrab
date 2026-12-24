@@ -244,7 +244,7 @@ mod hate_effects {
             .get_component_mut::<NpcAi>(&npc_oid)
             .unwrap()
             .intention = NpcIntention::Attack;
-        world.force_rolls([999_999, 0]);
+        world.force_rolls([0]);
 
         let skill = hate_skill(
             &world,
@@ -288,7 +288,7 @@ mod hate_effects {
         // The first roll is `apply_skill_effects`' unconditional magic-crit
         // roll (999_999 → no crit, irrelevant here); the second is the
         // effect's own chance roll (0, well under the 80/100 chance).
-        world.force_rolls([999_999, 0]);
+        world.force_rolls([0]);
 
         let skill = hate_skill(
             &world,
@@ -378,9 +378,9 @@ mod hate_effects {
                 .push(npc_oid);
             world.objects.spawn(npc_oid, (npc, extra));
             add_hate(world, npc_oid, 3001, 50.0, 50.0);
-            // Roll 1: the per-cast magic-crit roll. Roll 2: this effect's own.
+            // The effect's own roll (a hate effect rolls no magic crit).
             world.clear_forced_rolls();
-            world.force_rolls([999_999, 50]);
+            world.force_rolls([50]);
             effects::apply_skill_effects(world, 3001, npc_oid, &skill);
             world
                 .objects
@@ -423,7 +423,7 @@ mod hate_effects {
             .get_component_mut::<NpcAi>(&npc_oid)
             .unwrap()
             .intention = NpcIntention::Attack;
-        world.force_rolls([999_999, 0]);
+        world.force_rolls([0]);
 
         let skill = hate_skill(
             &world,

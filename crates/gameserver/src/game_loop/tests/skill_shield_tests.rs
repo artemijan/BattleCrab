@@ -142,6 +142,7 @@ fn hit_for(world: &mut World, victim: i32, skill: &Skill, rolls: &[i32]) -> f64 
         .get_component_mut::<Vitals>(&victim)
         .unwrap()
         .cur_hp = full;
+    world.clear_forced_rolls();
     world.force_rolls(rolls.iter().copied());
     effects::apply_skill_effects(world, CASTER, victim, skill);
     full - world
@@ -252,6 +253,15 @@ fn a_bow_switches_the_skill_to_the_ranged_formula() {
 /// real HP pool. (`shield_world`'s victim must be a player; this one must not
 /// be, because player-on-player skill damage is gated by the PvP rules.)
 fn spawn_mob(world: &mut World, a_rx: &mut UnboundedReceiver<bytes::Bytes>) -> i32 {
+    // `calcShldUse` rolls only for a target holding a shield (an NPC's is its
+    // template's left hand), so the test mob carries one.
+    world
+        .data
+        .item_data
+        .insert_for_test(gear(SHIELD_ID, ItemKind::Armor, SLOT_L_HAND));
+    let mut t = world.data.npc_data.get(40001).unwrap().clone();
+    t.lhand = SHIELD_ID;
+    world.data.npc_data.insert_for_test(t);
     let npc_oid = 0x4000_0111;
     let (npc, extra) = model::npc::Npc::for_test(npc_oid, 40001, 40, 0, 0, 1_000_000, 30);
     world
@@ -265,6 +275,12 @@ fn spawn_mob(world: &mut World, a_rx: &mut UnboundedReceiver<bytes::Bytes>) -> i
         &world.data.stat_bonus,
     );
     world.objects.add_components(&npc_oid, cs);
+    // 50 units out, facing the caster: a shared spot is a back attack, which
+    // the shield's front arc leaves out.
+    if let Some(p) = world.objects.get_component_mut::<Position>(&npc_oid) {
+        p.x = 50;
+        p.heading = 32768;
+    }
     drain(a_rx);
     npc_oid
 }
@@ -441,12 +457,13 @@ fn the_physical_attack_path_consults_the_shield_switch() {
         s
     };
 
-    // [magic, shield rate, shield perfect, crit]: the crit roll is the 99, which
-    // loses against the clamped-90 chance → no crit.
-    let consulted = hit_for(&mut world, victim, &skill, &[0, 0, 0, 99]);
+    // [shield rate, crit, …]: the mob's rate is 0, so the block roll loses
+    // and no perfect roll follows; the crit roll is the 99, which loses
+    // against the clamped-90 chance → no crit.
+    let consulted = hit_for(&mut world, victim, &skill, &[0, 99, 99]);
     // Same queue, but the shield rolls are never taken — so the crit roll is
     // the *first* 0, which wins → the hit doubles.
-    let ignored = hit_for(&mut world, victim, &ignoring, &[0, 0, 0, 99]);
+    let ignored = hit_for(&mut world, victim, &ignoring, &[0, 99, 99]);
 
     assert!(
         (ignored - consulted * 2.0).abs() < 1e-6,
@@ -517,7 +534,7 @@ fn the_blow_and_energy_paths_consult_the_shield_switch_too() {
         s
     };
 
-    // --- Blow: [magic, land, shield rate, shield perfect, crit] ---
+    // --- Blow: [land, shield rate, crit] (rate 0: no block, no perfect roll) ---
     let blow = base(
         9707,
         SkillEffect::Blow {
@@ -531,10 +548,10 @@ fn the_blow_and_energy_paths_consult_the_shield_switch_too() {
     );
     // The trailing 99 loses the crit roll only if the two shield rolls were
     // taken; otherwise the crit roll is an earlier 0 and the blow doubles.
-    let with_shield_call = hit_for(&mut world, victim, &blow, &[0, 0, 0, 0, 99]);
+    let with_shield_call = hit_for(&mut world, victim, &blow, &[0, 0, 99]);
     assert!(with_shield_call > 0.0, "the blow landed");
 
-    // --- EnergyAttack: [magic, shield rate, shield perfect, crit] ---
+    // --- EnergyAttack: [shield rate, crit] ---
     let energy = base(
         9708,
         SkillEffect::EnergyDamage {
@@ -557,8 +574,8 @@ fn the_blow_and_energy_paths_consult_the_shield_switch_too() {
         }
         s
     };
-    let consulted = hit_for(&mut world, victim, &energy, &[0, 0, 0, 99]);
-    let ignored = hit_for(&mut world, victim, &energy_ignoring, &[0, 0, 0, 99]);
+    let consulted = hit_for(&mut world, victim, &energy, &[0, 99, 99]);
+    let ignored = hit_for(&mut world, victim, &energy_ignoring, &[0, 99, 99]);
     assert!(
         (ignored - consulted * 2.0).abs() < 1e-6,
         "EnergyAttack's ignoring cast crit because it skipped the shield rolls: \
@@ -592,14 +609,15 @@ fn magical_attack_range_consults_the_shield() {
             pv.cur_cp = 0.0;
         }
     };
-    // Rolls: mcrit throwaway, shield rate, shield perfect, magic success
-    // (0 = the first `calc_magic_success` roll passes → no failure path).
+    // Rolls: shield rate, shield perfect (only after a block), the handler's
+    // magic crit, magic success (0 = the first `calc_magic_success` roll
+    // passes → no failure path).
     zero_cp(&mut world);
-    let unblocked = hit_for(&mut world, victim, &nuke, &[999, 99, 0, 0]);
+    let unblocked = hit_for(&mut world, victim, &nuke, &[99, 999, 0]);
     zero_cp(&mut world);
-    let blocked = hit_for(&mut world, victim, &nuke, &[999, 0, 0, 0]);
+    let blocked = hit_for(&mut world, victim, &nuke, &[0, 0, 999, 0]);
     zero_cp(&mut world);
-    let perfect = hit_for(&mut world, victim, &nuke, &[999, 0, 99, 0]);
+    let perfect = hit_for(&mut world, victim, &nuke, &[0, 99, 999, 0]);
 
     assert!(unblocked > 0.0, "the nuke lands unblocked ({unblocked})");
     assert!(
@@ -634,12 +652,15 @@ fn a_shield_only_blocks_inside_its_front_arc() {
             (p.x, p.y, p.heading) = (x, y, heading);
         }
         // Rate roll 0 always blocks; perfect roll 0 keeps it ordinary.
+        world.clear_forced_rolls();
         world.force_rolls([0, 0]);
         let blocked = defence_after_shield(world, CASTER, victim, 100.0, false) == Some(228.0);
+        // Java's `calcShldUse` returns before `Rnd.get` outside the arc, and
+        // spends both rolls on a block inside it.
         assert_eq!(
             world.forced_rolls_len(),
-            0,
-            "both rolls are spent either way"
+            if blocked { 0 } else { 2 },
+            "rolls are spent only inside the arc"
         );
         blocked
     };
@@ -722,6 +743,7 @@ fn an_npc_archer_counts_as_ranged_for_a_skill() {
     // The shield: rate 20 loses a roll of 25, rate 26 wins it.
     equip_shield(&mut world, victim);
     let blocks = |world: &mut World, attacker: i32| {
+        world.clear_forced_rolls();
         world.force_rolls([25, 0]);
         defence_after_shield(world, attacker, victim, 100.0, false) == Some(228.0)
     };
@@ -744,8 +766,9 @@ fn an_npc_archer_counts_as_ranged_for_a_skill() {
         if let Some(pv) = world.objects.get_component_mut::<PlayerVitals>(&victim) {
             pv.cur_cp = 0.0;
         }
-        // [magic crit, physical crit]: neither crits.
-        world.force_rolls([999, 99]);
+        // The physical crit roll: no crit (a physical skill rolls no magic crit).
+        world.clear_forced_rolls();
+        world.force_rolls([99]);
         effects::apply_skill_effects(world, attacker, victim, &skill);
         max - world
             .objects
@@ -791,8 +814,8 @@ fn a_perfect_block_still_doubles_a_fatal_blow() {
         pv.cur_cp = 0.0;
     }
     let blow = blow_skill(&world, 9712, Some(100.0), false);
-    // [magic, land, shield rate, shield perfect, crit].
-    let lost = hit_for(&mut world, victim, &blow, &[999, 0, 0, 99, 0]);
+    // [land, shield rate, shield perfect, crit].
+    let lost = hit_for(&mut world, victim, &blow, &[0, 0, 99, 0]);
     assert!((lost - 2.0).abs() < 1e-9, "1 doubled: {lost}");
 }
 
@@ -822,9 +845,10 @@ fn a_backstab_skips_the_victims_cp() {
             .get_component_mut::<PlayerVitals>(&victim)
             .unwrap()
             .cur_cp = 50.0;
-        // [magic, land, shield rate, shield perfect]; no crit roll without
-        // a `criticalChance`.
-        world.force_rolls([999, 0, 99, 99]);
+        // [land, shield rate]: no block, so no perfect roll; no crit roll
+        // without a `criticalChance`.
+        world.clear_forced_rolls();
+        world.force_rolls([0, 99]);
         effects::apply_skill_effects(world, CASTER, victim, skill);
         let cp = world
             .objects

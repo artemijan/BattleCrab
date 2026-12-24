@@ -129,12 +129,16 @@ fn gmspeed_fixes_the_template_speed() {
     );
 }
 
-/// An id `World.findObject` cannot find is Java's NPE: nothing said.
+/// An id `World.findObject` cannot find is Java's NPE, nothing said. J,
+/// fixed: it is answered as an ownerless item.
 #[test]
-fn delete_item_of_an_unknown_id_is_silent() {
+fn delete_item_of_an_unknown_id_has_no_owner() {
     let (mut world, _db, mut gm, _pl) = gm_and_player();
     gm_cmd(&mut world, "delete_item 987654");
-    assert!(texts(&drain(&mut gm)).is_empty());
+    assert_eq!(
+        texts(&drain(&mut gm)),
+        vec!["Item doesn't have owner.".to_string()]
+    );
 }
 
 /// `CreatureSay.runImpl` mirrors an announcement to whoever snoops a

@@ -195,7 +195,8 @@ fn a_bar_update_waits_for_the_bar_to_leave_its_bracket() {
 /// `new ItemInfo(TradeItem)`: no mana (-1), no time (-9999).
 #[test]
 fn a_trade_row_carries_no_mana_or_time() {
-    let (world, ..) = test_world();
+    let (mut world, ..) = test_world();
+    world.data.item_data = dist::items_owned();
     let template = world
         .data
         .item_data

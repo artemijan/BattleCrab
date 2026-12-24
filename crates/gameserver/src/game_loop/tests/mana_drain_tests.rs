@@ -399,11 +399,12 @@ fn a_resisted_mana_drain_rolls_once_and_wakes_its_target() {
         ..Default::default()
     };
     drain(&mut a_rx);
-    // Magic crit (no), the `calcMagicAffected` gaussian (u1 = 1e-6, u2 = 0:
-    // +5.3 sd, affected), the shield pair (no shield), then the failure roll:
-    // 99 is over the 97 % success rate. The trailing 0 is the second roll
-    // `calcMagicDam`'s failure would take and `calcManaDam`'s does not.
-    world.force_rolls([999, 1, 0, 99, 99, 99, 0]);
+    // The `calcMagicAffected` gaussian (u1 = 1e-6, u2 = 0: +5.3 sd,
+    // affected), then the failure roll: 99 is over the 97 % success rate. No
+    // shield, so no shield roll; `critical` is off, so no magic crit. The
+    // trailing 0 is the second roll `calcMagicDam`'s failure would take and
+    // `calcManaDam`'s does not.
+    world.force_rolls([1, 0, 99, 0]);
     effects::apply_skill_effects(&mut world, 3001, mob, &drain_skill);
 
     assert_eq!(world.forced_rolls_len(), 1, "one failure roll, not two");

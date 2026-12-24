@@ -164,7 +164,7 @@ fn a_trait_resistance_lowers_the_target_cancel_chance() {
         }
         // Threshold is `0 + 100 - level` (~99 here); halve it and a 60 roll
         // stops landing.
-        world.force_rolls([0, 60]);
+        world.force_rolls([60]);
         effects::apply_skill_effects(&mut world, CASTER, VICTIM, &skill);
         world.objects.get_component::<TargetRef>(&VICTIM).unwrap().0
     };
@@ -207,7 +207,7 @@ fn an_element_resistance_lowers_the_target_cancel_chance() {
         }
         // `calcAttributeBonus` floors at 0.75, so the resisted threshold is
         // ~74 against ~99 unresisted — a roll of 80 separates them.
-        world.force_rolls([0, 80]);
+        world.force_rolls([80]);
         effects::apply_skill_effects(&mut world, CASTER, VICTIM, &skill);
         world.objects.get_component::<TargetRef>(&VICTIM).unwrap().0
     };

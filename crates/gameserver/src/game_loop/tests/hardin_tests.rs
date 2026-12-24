@@ -93,7 +93,13 @@ fn hardin_lists_the_same_awakening_group_only() {
 fn hardin_reawakens_and_records_the_original_class() {
     let (mut world, mut rx, hardin) = hardin_world(SIGEL_PHOENIX_KNIGHT);
     give_item(&mut world, PLAYER, 990_102, CHAOS_ESSENCE, 1);
-    // A skill `HardinRemovedSkills` takes from a Sigel Hell Knight.
+    // A skill `HardinRemovedSkills` takes from a Sigel Hell Knight. (The GM
+    // skips `checkPlayerSkills`, so only this list can take it.)
+    world
+        .cfg
+        .character
+        .hardin_removed_skills
+        .insert(SIGEL_HELL_KNIGHT, vec![10105]);
     world
         .objects
         .get_component_mut::<SkillBook>(&PLAYER)

@@ -33,8 +33,11 @@ pub(crate) fn on_action_shift(world: &mut World, client_id: u32, gm: i32, clicke
         .objects
         .has_component::<crate::model::Player>(&clicked)
     {
-        // `PlayerShiftClick`: target, then `//character_info <name>`.
-        target::set_target(world, client_id, gm, Some(clicked));
+        // `PlayerShiftClick`: target (only a new one: `getTarget() !=
+        // target`), then `//character_info <name>`.
+        if target::current(world, gm) != Some(clicked) {
+            target::set_target(world, client_id, gm, Some(clicked));
+        }
         let name = crate::game_loop::helpers::player_name_or_empty(world, clicked);
         super::use_admin_command(
             world,
@@ -43,8 +46,10 @@ pub(crate) fn on_action_shift(world: &mut World, client_id: u32, gm: i32, clicke
             true,
         );
     } else if crate::game_loop::servitor::owner_of(world, clicked).is_some() {
-        // `SummonShiftClick`: target, then `//summon_info`.
-        target::set_target(world, client_id, gm, Some(clicked));
+        // `SummonShiftClick`: target (only a new one), then `//summon_info`.
+        if target::current(world, gm) != Some(clicked) {
+            target::set_target(world, client_id, gm, Some(clicked));
+        }
         super::use_admin_command(world, client_id, "admin_summon_info", true);
     } else if world.objects.has_component::<StaticObj>(&clicked) {
         retarget(world, client_id, gm, clicked);

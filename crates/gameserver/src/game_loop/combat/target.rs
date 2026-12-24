@@ -530,8 +530,10 @@ pub(crate) fn handle_action(world: &mut World, client_id: u32, body: &[u8]) {
         } else if already_targeted && pkt.object_id != object_id && !shift {
             // `PlayerClick`'s second click on a player it may not attack: an
             // `ActionFailed` "avoids player getting stuck", then
-            // `setIntention(FOLLOW, target)`.
+            // `setIntention(FOLLOW, target)`. That ActionFailed stands for
+            // the tail one.
             helpers::send_action_failed(world, client_id);
+            chat_terminated = true;
             crate::game_loop::combat::start_follow_intent(world, object_id, pkt.object_id);
         } else {
             set_target(world, client_id, object_id, Some(pkt.object_id));

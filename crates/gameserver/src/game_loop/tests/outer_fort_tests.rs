@@ -260,5 +260,7 @@ fn the_dungeon_under_the_castle() {
     stand(&mut world, mate, SPOT);
     drain(&mut rx);
     talk(&mut world, warden, DUNGEON);
-    assert!(any_html(&mut rx).contains("once every 24 hours"));
+    // The template's reenter condition answers before the script's own check
+    // (`hasReenter.html`).
+    assert!(any_html(&mut rx).contains("you may not attend another one for at least 24 hours"));
 }

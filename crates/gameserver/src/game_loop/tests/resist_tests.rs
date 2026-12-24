@@ -327,9 +327,9 @@ fn a_probability_dispel_rolls_for_unlisted_buffs_too() {
     // roll count is these three buffs'.
     assert_eq!(live_buffs(&world, VICTIM).len(), 3);
 
-    // Magic crit, then one losing roll per buff — 9423 (unlisted) included —
-    // and a sentinel that must be left over.
-    world.force_rolls([999, 99, 99, 99, 0]);
+    // One losing roll per buff — 9423 (unlisted) included — and a sentinel
+    // that must be left over (a dispel rolls no magic crit).
+    world.force_rolls([99, 99, 99, 0]);
     land_skill_on_target(&mut world, 9420, VICTIM);
     assert_eq!(world.forced_rolls_len(), 1, "three buffs, three rolls");
     assert_eq!(live_buffs(&world, VICTIM).len(), 3, "every roll lost");
