@@ -120,6 +120,7 @@ impl QuestScript for CoralGarden {
                 ctx.npc_cancel_route(npc);
                 let aside = (x + ctx.roll(201) - 100, y + ctx.roll(301) - 150, z);
                 ctx.npc_move_to(npc, aside);
+                ctx.npc_set_running(npc);
                 ctx.cancel_timer("LOOP_TIMER", npc, 0);
                 ctx.add_timer("FAIL_TIMER", 5000, npc, 0);
             }
@@ -130,6 +131,7 @@ impl QuestScript for CoralGarden {
                     .get_component::<crate::model::npc::Npc>(&npc)
                     .map(|n| n.spawn_loc);
                 ctx.npc_stop_move(npc);
+                ctx.npc_set_walking(npc);
                 if let Some(home) = home {
                     ctx.npc_teleport(npc, home);
                 }

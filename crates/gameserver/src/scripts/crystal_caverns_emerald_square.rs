@@ -207,11 +207,11 @@ impl QuestScript for EmeraldSquare {
                 {
                     return;
                 }
-                let Some((x, y, z, h)) = ctx.npc_location(npc) else {
+                let Some(at) = ctx.npc_location(npc) else {
                     return;
                 };
-                let at = (x + ctx.roll(101) - 50, y + ctx.roll(101) - 50, z, h);
-                if let Some(jet) = ctx.spawn_in_instance(world, WATER_CANNON_SKILL, at)
+                // `addSpawn(…, randomOffset = true, …)`: 50 to 100 off on each axis.
+                if let Some(jet) = ctx.add_spawn(WATER_CANNON_SKILL, at, true, 0, world)
                     && !ctx.npc_do_cast(jet, jet, WATER_CANNON_ATTACK)
                 {
                     ctx.delete_npc_of(jet);

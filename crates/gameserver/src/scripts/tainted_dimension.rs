@@ -9,7 +9,7 @@
 //! F250: the dead who rise were to cry out 15 to 18 seconds after they come,
 //! and the scene ends after six.
 
-use crate::game_loop::npc::spawn_scripts::SpawnActivity;
+use crate::game_loop::npc::spawn_scripts::{SpawnActivity, random_walk_enabled};
 use crate::game_loop::quests::{QuestCtx, QuestScript};
 
 pub const TEMPLATE_ID: i32 = 192;
@@ -135,14 +135,22 @@ impl QuestScript for TaintedDimension {
         }
     }
 
-    /// The dead do not stir.
+    /// The dead do not stir: `setRandomAnimation(false)`, the walk left as
+    /// the template has it.
     fn on_spawn(&self, ctx: &mut QuestCtx) {
+        let npc = ctx.npc;
+        let walks = ctx
+            .world
+            .objects
+            .get_component::<crate::model::npc::Npc>(&npc)
+            .and_then(|n| n.template(ctx.world))
+            .is_some_and(|t| t.random_walk);
         let still = SpawnActivity {
-            random_walk: true,
+            random_walk: random_walk_enabled(ctx.world, npc, walks),
             random_animation: false,
             return_home: true,
         };
-        ctx.world.objects.add_components(&ctx.npc, still);
+        ctx.world.objects.add_components(&npc, still);
     }
 
     fn on_instance_enter(&self, ctx: &mut QuestCtx, world: i32, _first_enter: bool) {

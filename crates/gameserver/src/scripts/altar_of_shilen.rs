@@ -376,13 +376,13 @@ impl QuestScript for AltarOfShilen {
                     .visible_players(npc, 400)
                     .into_iter()
                     .find(|&p| !ctx.is_oid_dead(p));
-                let (Some(player), Some((x, y, z, h))) = (target, ctx.npc_location(npc)) else {
+                let (Some(player), Some(at)) = (target, ctx.npc_location(npc)) else {
                     return;
                 };
                 ctx.cancel_timer("CHECK_PLAYER", npc, 0);
                 for id in ETINA {
-                    let at = (x + ctx.roll(101) - 50, y + ctx.roll(101) - 50, z, h);
-                    if let Some(etina) = ctx.spawn_in_instance(world, id, at) {
+                    // `addSpawn`'s random offset: 50 to 100 off on each axis.
+                    if let Some(etina) = ctx.add_spawn(id, at, true, 0, world) {
                         ctx.npc_attack_player_desire(etina, player);
                     }
                 }
