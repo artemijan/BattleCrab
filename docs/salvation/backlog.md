@@ -19,17 +19,12 @@ need an audit first. V items come first in each group.
 
 ## Skills/effects
 
-- [ ] **M** A pet's weapon is still read through the `Inventory` for its weapon stats (`calcWeaponBaseValue`), blow crit, dragon weapon, on-crit procs and weapon conditions (Java's `Pet.getActiveWeaponInstance`) — round27-backlog-npc-combat §Left
 
 ## NPC/AI
 
-- [ ] **M** Follow Java (user decision 2026-12-24): the AttackableAI leash walks the mob home (MOVE_TO the spawn) instead of teleporting it — round23-backlog-npc-ai §10
-- [ ] **M** A routed plain chase (ground item, door) tests "in range" every tick; Java only at its think moments — round27-backlog-npc-combat §Left
-- [ ] **M** An off-geodata NPC move under 1 unit returns; Java walks the tiny leg and arrives next tick — round27-backlog-npc-combat §Left
 
 ## Network/packets
 
-- [ ] **M** Follow Java (user decision 2026-12-24): AttackRequest on an unselected target only selects it (`target.onAction`); the second request attacks — round10-combat-packets §2.8
 - [ ] **M** Follow Java (user decision 2026-12-24): drop the port-only SHORTCUT-macro refusal (SM 810) — round16-skill-progression-windows §3.3
 - [ ] **M** `CharacterCreate` has no `FakePlayerData.getProperName` refusal (bites only with fake players loaded) — round24-backlog-net-a §Left
 - [ ] **M** UserInfo partial masks: `broadcastModifiedStats`' per-stat masks are sent for a buff landing and leaving; the other `recalculateStats(true)` paths (passive refreshes, night stats, options, clan and ability skills, equip) still send the full UserInfo — round27-backlog-world-net §4

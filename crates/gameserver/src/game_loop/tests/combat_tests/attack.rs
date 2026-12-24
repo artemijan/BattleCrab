@@ -137,14 +137,14 @@ fn a_swing_that_lands_by_day_misses_at_night() {
 }
 
 /// Regression: the Ctrl-click force-attack. Java's `ClientPackets` binds *both*
-/// `ATTACK` (0x01) and `ATTACK_REQUEST` (0x32) to `AttackRequest`; the Interlude
-/// client sends 0x01 on a Ctrl-click. It must route through `on_packet` to the
-/// attack handler, and — since a Ctrl-click is a *force attack* — one click both
-/// selects the target (`MyTargetSelected`) and engages it (`Attack` intent +
-/// broadcast), without waiting for a second click. Before the 0x01 arm existed
-/// the packet fell through to the unhandled branch and nothing happened.
+/// `ATTACK` (0x01) and `ATTACK_REQUEST` (0x32) to `AttackRequest`; the client
+/// sends 0x01 on a Ctrl-click. It must route through `on_packet` to the attack
+/// handler. `AttackRequest`: `if (player.getTarget() != target)
+/// target.onAction(player)` — the first request on an unselected target only
+/// selects it (`MyTargetSelected`); the second, on the selected target, is
+/// `onForcedAttack` (`Attack` intent + broadcast).
 #[test]
-fn ctrl_click_opcode_0x01_switches_target_and_attacks() {
+fn ctrl_click_opcode_0x01_selects_then_attacks() {
     let (mut world, _db_rx, _link_rx) = combat_test_world();
     let mut a_rx = ingame_caster(&mut world, 1, 3001, 0, 0);
     let npc_oid = NPC_OID + 30;
@@ -157,11 +157,9 @@ fn ctrl_click_opcode_0x01_switches_target_and_attacks() {
     );
     world.objects.add_components(&npc_oid, cs);
 
-    // A single Ctrl-click with no current target: routes to the handler,
-    // switches the target AND engages the attack in one click (force attack).
-    world.force_rolls([0, 99, 10]);
+    // The first Ctrl-click with no current target: selects only.
     let ctrl_click = [vec![cop::ATTACK], attack_request_body(npc_oid)].concat();
-    on_packet(&mut world, 1, ctrl_click);
+    on_packet(&mut world, 1, ctrl_click.clone());
     assert_eq!(
         world.objects.get_component::<TargetRef>(&3001).unwrap().0,
         Some(npc_oid),
@@ -175,17 +173,25 @@ fn ctrl_click_opcode_0x01_switches_target_and_attacks() {
         "target switch sends MyTargetSelected"
     );
     assert!(
+        !world.objects.has_component::<Intent>(&3001),
+        "the first request does not attack"
+    );
+
+    // The second Ctrl-click on the selected target attacks.
+    world.force_rolls([0, 99, 10]);
+    on_packet(&mut world, 1, ctrl_click);
+    assert!(
         matches!(
             world.objects.get_component::<Intent>(&3001),
             Some(Intent(model::PlayerIntent::Attack { .. }))
         ),
-        "one Ctrl-click engages the attack intent"
+        "the second Ctrl-click engages the attack intent"
     );
     assert!(
-        packets
+        drain(&mut a_rx)
             .iter()
             .any(|p| p[0] == server_packets::opcodes::ATTACK),
-        "Attack broadcast on the same click"
+        "Attack broadcast"
     );
 }
 
@@ -209,7 +215,9 @@ fn shift_attack_request_chases_because_java_discards_the_flag() {
     );
     world.objects.add_components(&npc_oid, cs);
 
-    // Shift-attack the far mob: selects it AND engages, same as a plain click.
+    // Shift-attack the far mob, selected first (a request on an unselected
+    // target only selects it): engages, same as a plain click.
+    set_target(&mut world, 1, 3001, Some(npc_oid));
     on_packet(
         &mut world,
         1,
@@ -218,14 +226,14 @@ fn shift_attack_request_chases_because_java_discards_the_flag() {
     assert_eq!(
         world.objects.get_component::<TargetRef>(&3001).unwrap().0,
         Some(npc_oid),
-        "shift-attack selects the target"
+        "the target stays selected"
     );
     assert!(
         matches!(
             world.objects.get_component::<Intent>(&3001),
             Some(Intent(model::PlayerIntent::Attack { .. }))
         ),
-        "and engages it — the shift byte changes nothing"
+        "shift-attack engages it — the shift byte changes nothing"
     );
     let packets = drain(&mut a_rx);
     assert!(
@@ -370,8 +378,10 @@ fn forced_attack_on_folk_follows_alt_attackable_npcs() {
     let _gm = ingame_player_access(&mut world, 2, 3002, 100);
     assert!(world.data.admin.access_level(100).allow_peace_attack);
 
+    // The forced attack is a request on the selected target.
     let attacks = |world: &mut World, cid: u32, oid: i32| {
         world.objects.remove_component::<Intent>(&oid);
+        set_target(world, cid, oid, Some(NPC_OID));
         handle_attack_request(world, cid, &attack_request_body(NPC_OID));
         world.objects.has_component::<Intent>(&oid)
     };
@@ -397,6 +407,7 @@ fn forced_attack_never_reaches_an_artefact() {
     let _gm = ingame_player_access(&mut world, 2, 3002, 100);
     world.cfg.npc.alt_attackable_npcs = true;
 
+    set_target(&mut world, 2, 3002, Some(NPC_OID));
     handle_attack_request(&mut world, 2, &attack_request_body(NPC_OID));
     assert!(!world.objects.has_component::<Intent>(&3002));
 }

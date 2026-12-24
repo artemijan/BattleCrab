@@ -1,7 +1,8 @@
 //! `AggroDistanceCheck` — the chase leash in `AttackableAI.thinkAttack`.
 //!
 //! A monster dragged past its leash radius forgets every attacker, heals to
-//! full and snaps back onto its spawn point with its escort. The dist enables
+//! full and walks back to its spawn point (`setIntention(MOVE_TO, spawn)`)
+//! with its escort. The dist enables
 //! it (`NPC.ini`: `AggroDistanceCheckEnabled = True`, 2000 / 4000 units,
 //! `RestoreLife = True`) — the `Default` config the fixtures use matches Java's
 //! own code defaults (on, 1500 / 3000), so the numbers below are the 1500 one.
@@ -58,6 +59,21 @@ fn pos_of(world: &World, oid: i32) -> (i32, i32, i32) {
     position::pos_of(world, oid).expect("spawned mob has a position")
 }
 
+/// The leash fired on `oid`: it holds a MOVE_TO intention and is moving to
+/// `home` (the test world has no geodata, so the leg ends on the point).
+fn walking_home(world: &World, oid: i32, home: (i32, i32)) -> bool {
+    world
+        .objects
+        .get_component::<NpcAi>(&oid)
+        .unwrap()
+        .intention
+        == NpcIntention::MoveTo
+        && world
+            .objects
+            .get_component::<Movement>(&oid)
+            .is_some_and(|m| (m.0.dest_x, m.0.dest_y) == home)
+}
+
 fn hate_count(world: &World, oid: i32) -> usize {
     world
         .objects
@@ -70,10 +86,11 @@ fn hate_count(world: &World, oid: i32) -> usize {
 // The leash itself.
 // ---------------------------------------------------------------------------
 
-/// The operator-facing behaviour: drag a mob far enough and it teleports back
-/// onto its spawn point at full HP/MP, with an empty hate list.
+/// Drag a mob far enough and it walks back to its spawn point
+/// (`setIntention(MOVE_TO, spawn)`) at full HP/MP, with an empty hate list.
+/// It is not moved there: it is still where the leash caught it.
 #[test]
-fn a_mob_dragged_past_the_leash_teleports_home_at_full_hp() {
+fn a_mob_dragged_past_the_leash_walks_home_at_full_hp() {
     let (mut world, _db_rx, _link_rx) = combat_test_world();
     let mut rx = ingame_caster(&mut world, 1, PLAYER, 2000, 0);
     // 2000 from home, leash is 1500.
@@ -82,28 +99,12 @@ fn a_mob_dragged_past_the_leash_teleports_home_at_full_hp() {
 
     ai::npc_ai_tick(&mut world);
 
-    assert_eq!(
-        pos_of(&world, MOB),
-        (0, 0, 5),
-        "teleported onto its spawn (teleToLocation's z + 5)"
-    );
+    assert_eq!(pos_of(&world, MOB), (2000, 0, 0), "no teleport");
+    assert!(walking_home(&world, MOB, (0, 0)), "MOVE_TO the spawn");
     let v = world.objects.get_component::<Vitals>(&MOB).unwrap();
     assert_eq!(v.cur_hp, v.max_hp as f64, "healed to full HP");
     assert_eq!(v.cur_mp, v.max_mp as f64, "healed to full MP");
     assert_eq!(hate_count(&world, MOB), 0, "forgot every attacker");
-    assert_eq!(
-        world
-            .objects
-            .get_component::<NpcAi>(&MOB)
-            .unwrap()
-            .intention,
-        NpcIntention::Active,
-        "back to the scan loop"
-    );
-    assert!(
-        !world.objects.has_component::<Movement>(&MOB),
-        "the in-flight chase is dropped, or the movement sweep drags it back out"
-    );
 }
 
 /// The zero case: inside the leash radius the mob keeps its target, its wounds
@@ -199,10 +200,9 @@ fn a_raid_leashes_only_when_the_raid_flag_is_set() {
     // Turn the flag on: 5000 is past the 3000 raid range.
     world.cfg.npc.aggro_distance_check_raids = true;
     ai::npc_ai_tick(&mut world);
-    assert_eq!(
-        pos_of(&world, MOB),
-        (0, 0, 5),
-        "raid leashed once enabled (teleToLocation's z + 5)"
+    assert!(
+        walking_home(&world, MOB, (0, 0)),
+        "raid leashed once enabled"
     );
 }
 
@@ -242,11 +242,7 @@ fn restore_life_off_sends_the_mob_home_hurt() {
 
     ai::npc_ai_tick(&mut world);
 
-    assert_eq!(
-        pos_of(&world, MOB),
-        (0, 0, 5),
-        "still goes home (teleToLocation's z + 5)"
-    );
+    assert!(walking_home(&world, MOB, (0, 0)), "still goes home");
     assert_eq!(
         world.objects.get_component::<Vitals>(&MOB).unwrap().cur_hp,
         10.0,
@@ -269,70 +265,38 @@ fn the_leash_can_be_switched_off() {
     assert_eq!(hate_count(&world, MOB), 1, "keeps its hate");
 }
 
-/// The client side of the snap-back: Java's `teleToLocation` opens with
-/// `decayMe()`, and `World.removeVisibleObject` there clears the selection of
-/// every creature holding the teleporting object before sending the
-/// `DeleteObject`. Without the `TargetUnselected` half our client keeps the mob
-/// id locked and strands the ground selection ring at the drag spot (same
-/// failure as the corpse ring at decay); without the unconditional
-/// `DeleteObject` a same-region hop is announced by `NpcInfo` alone. A player
-/// who never selected the mob must get neither packet's target half.
+/// The walk home is a plain move: no `decayMe`, so a player holding the mob
+/// keeps it selected, and viewers get a `MoveToLocation` toward the spawn,
+/// not a `DeleteObject`.
 #[test]
-fn a_leashed_mob_clears_the_selection_ring_it_leaves_behind() {
+fn a_leashed_mob_stays_selected_while_it_walks_home() {
     let (mut world, _db_rx, _link_rx) = combat_test_world();
     let mut rx = ingame_caster(&mut world, 1, PLAYER, 2000, 0);
-    // An onlooker standing next to the puller, with nothing selected.
-    let mut idle_rx = ingame_caster(&mut world, 2, PLAYER + 1, 2020, 0);
     place_dragged_mob(&mut world, "Monster", (2000, 0), (0, 0, 0), 0);
 
     handle_action(&mut world, 1, &action_body(MOB, 0));
-    assert_eq!(
-        world.objects.get_component::<TargetRef>(&PLAYER).unwrap().0,
-        Some(MOB),
-        "puller has the mob selected"
-    );
     drain(&mut rx);
-    drain(&mut idle_rx);
 
     ai::npc_ai_tick(&mut world);
 
-    assert_eq!(
-        pos_of(&world, MOB),
-        (0, 0, 5),
-        "leashed home (teleToLocation's z + 5)"
-    );
+    assert!(walking_home(&world, MOB, (0, 0)));
     assert_eq!(
         world.objects.get_component::<TargetRef>(&PLAYER).unwrap().0,
-        None,
-        "server-side target released too"
+        Some(MOB),
+        "the puller keeps the mob selected"
     );
     let packets = drain(&mut rx);
-    let unselect = packets
-        .iter()
-        .position(|p| is_for(p, server_packets::opcodes::TARGET_UNSELECTED, PLAYER));
-    let delete = packets
-        .iter()
-        .position(|p| is_for(p, server_packets::opcodes::DELETE_OBJECT, MOB));
-    let unselect = unselect.expect("TargetUnselected releases the ring");
-    let delete = delete.expect("DeleteObject un-spawns the mob at its old spot");
     assert!(
-        unselect < delete,
-        "TargetUnselected first — Java's setTarget(null) runs before the DeleteObject"
+        !packets
+            .iter()
+            .any(|p| is_for(p, server_packets::opcodes::DELETE_OBJECT, MOB)),
+        "no DeleteObject"
     );
     assert!(
         packets
             .iter()
-            .skip(delete)
-            .any(|p| p[0] == server_packets::opcodes::NPC_INFO),
-        "and the mob is re-introduced on its spawn point"
-    );
-    assert!(
-        !drain(&mut idle_rx).iter().any(|p| is_for(
-            p,
-            server_packets::opcodes::TARGET_UNSELECTED,
-            PLAYER + 1
-        )),
-        "the onlooker never selected it, so nothing to unselect"
+            .any(|p| is_for(p, server_packets::opcodes::MOVE_TO_LOCATION, MOB)),
+        "the walk home is announced"
     );
 }
 
@@ -340,7 +304,7 @@ fn a_leashed_mob_clears_the_selection_ring_it_leaves_behind() {
 // "Minions should return as well."
 // ---------------------------------------------------------------------------
 
-/// The escort goes home with its leader — to the *leader's* spawn point, which
+/// The escort walks home with its leader — to the *leader's* spawn point, which
 /// is what Java passes down — healed and with an empty hate list of its own.
 #[test]
 fn the_escort_returns_home_with_its_leader() {
@@ -379,16 +343,11 @@ fn the_escort_returns_home_with_its_leader() {
 
     ai::npc_ai_tick(&mut world);
 
-    assert_eq!(
-        pos_of(&world, MOB),
-        (0, 0, 5),
-        "leader went home (teleToLocation's z + 5)"
-    );
+    assert!(walking_home(&world, MOB, (0, 0)), "leader walks home");
     for oid in escort {
-        assert_eq!(
-            pos_of(&world, oid),
-            (0, 0, 5),
-            "minion returned to the leader's spawn point (z + 5)"
+        assert!(
+            walking_home(&world, oid, (0, 0)),
+            "minion walks to the leader's spawn point"
         );
         let v = world.objects.get_component::<Vitals>(&oid).unwrap();
         assert_eq!(v.cur_hp, v.max_hp as f64, "minion healed to full");

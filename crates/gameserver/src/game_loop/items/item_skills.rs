@@ -423,10 +423,8 @@ pub(crate) fn apply_conditional_skills(
 ) {
     use crate::game_loop::skills::conditions;
     let procs: Vec<ItemSkill> = {
-        let Some(inv) = world.objects.get_component::<Inventory>(&caster_oid) else {
-            return;
-        };
-        let weapon = inv.paperdoll_item_id(PaperdollSlot::RHand);
+        // `getActiveWeaponItem()`: a pet's is its own weapon.
+        let weapon = crate::game_loop::combat::attack::active_weapon_id(world, caster_oid);
         let Some(template) = world.data.item_data.get(weapon) else {
             return;
         };

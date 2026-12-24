@@ -323,12 +323,8 @@ pub(crate) fn pvp_pve_bonus(
         //
         // `dragonDefense`: the target's `DRAGON_WEAPON_DEFENCE` when the
         // attacker's active weapon `isDragonWeapon()`, else 1.
-        let rhand = world
-            .objects
-            .get_component::<crate::model::inventory::Inventory>(&attacker_oid)
-            .map_or(0, |inv| {
-                inv.paperdoll_item_id(crate::model::inventory::PaperdollSlot::RHand)
-            });
+        // A pet's is its own weapon (`Pet.getActiveWeaponItem`).
+        let rhand = crate::game_loop::combat::attack::active_weapon_id(world, attacker_oid);
         let dragon_defense = if world
             .data
             .item_data

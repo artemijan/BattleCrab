@@ -98,6 +98,21 @@ pub(crate) fn handle_attack_request(world: &mut World, client_id: u32, body: &[u
     // `player.onActionRequest()`, after the gates above.
     crate::game_loop::combat::spawn_protection::on_action_request(world, client_id, object_id);
 
+    // `if (player.getTarget() != target) target.onAction(player)`: a request
+    // on an unselected object only does what a plain click does (select it);
+    // the next request, on the now-selected target, is the forced attack.
+    // A ground item the player holds through `ItemTargetRef` counts as its
+    // target too.
+    if target::current(world, object_id) != Some(pkt.object_id)
+        && !world
+            .objects
+            .get_component::<crate::model::components::combat::ItemTargetRef>(&object_id)
+            .is_some_and(|t| t.0 == pkt.object_id)
+    {
+        target::on_action(world, client_id, object_id, pkt.object_id, false);
+        return;
+    }
+
     if helpers::is_dead(world, object_id) {
         helpers::send_action_failed(world, client_id);
         return;
@@ -106,24 +121,13 @@ pub(crate) fn handle_attack_request(world: &mut World, client_id: u32, body: &[u
     // stunned/asleep/paralyzed attacker is refused outright. Java's same
     // predicate also ORs `isPhysicalAttackMuted()` — the auto-attack lock,
     // distinct from `PHYSICAL_MUTED`'s skill lock (G34 S3). Java reaches these
-    // inside the AI; the port refuses here, before the select below.
+    // inside the AI; the port refuses here.
     if crate::game_loop::abnormal::is_blocked_from_actions(world, object_id)
         || crate::game_loop::abnormal::is_physical_attack_muted(world, object_id)
     {
         helpers::send_action_failed(world, client_id);
         return;
     }
-    // A Ctrl-click (force attack) both selects *and* engages the target. When
-    // switching target the client may send only this packet — no preceding
-    // `Action` — so selecting without engaging drops the "attack this next"
-    // order (Java gets the select via a separate `Action` first, then
-    // `onForcedAttack`; we can't rely on that ordering). Mid-swing the attack
-    // intention is set and the next swing waits for the current one; while
-    // casting `CreatureAI.onIntentionAttack` refuses it (see `attack_intent`).
-    if target::current(world, object_id) != Some(pkt.object_id) {
-        target::set_target(world, client_id, object_id, Some(pkt.object_id));
-    }
-
     // `Creature.onForcedAttack`: nothing is force-attacked from a Block
     // Checker match.
     if crate::game_loop::events::block_checker::arena_of(world, object_id).is_some() {
@@ -921,6 +925,13 @@ fn maybe_move_to_pawn(
         return false;
     }
 
+    // A plain chase walking its own route is not looked at between its think
+    // moments, the in-range gate included: a picker crossing into reach
+    // mid-route walks on to the next one (round 28).
+    if !followable && waits_on_route(world, object_id, target_object_id) {
+        return true;
+    }
+
     if distance <= reach {
         stop_follow(world, object_id);
         return false;
@@ -1003,9 +1014,6 @@ fn maybe_move_to_pawn(
         follow_step(world, object_id, target_object_id, target, offset);
     } else {
         stop_follow(world, object_id);
-        if waits_on_route(world, object_id, target_object_id) {
-            return true;
-        }
         chase_pawn(world, object_id, target_object_id, target, offset);
     }
     true

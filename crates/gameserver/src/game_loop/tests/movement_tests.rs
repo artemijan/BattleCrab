@@ -1487,7 +1487,10 @@ fn a_seated_player_cannot_cast_attack_or_move_once_the_animation_lapses() {
         "no cast from the chair"
     );
 
-    // Attack: `onIntentionAttack`'s REST branch answers ActionFailed.
+    // Attack: `onIntentionAttack`'s REST branch answers ActionFailed. The
+    // target is selected first: a request on an unselected target only
+    // selects it (`target.onAction`).
+    set_target(&mut world, 1, 3001, Some(npc_oid));
     drain(&mut rx);
     handle_attack_request(&mut world, 1, &attack_request_body(npc_oid));
     assert!(
@@ -2209,6 +2212,9 @@ fn an_attack_click_during_a_cast_is_refused_not_kept() {
     handle_action(&mut world, 1, &action_body(3002, 0));
     handle_request_magic_skill_use(&mut world, 1, &magic_skill_use_body(1177, true));
     assert!(world.objects.has_component::<Casting>(&3001));
+    // The monster is selected mid-cast: a request on an unselected target
+    // would only select it (`target.onAction`).
+    set_target(&mut world, 1, 3001, Some(npc_oid));
     drain(&mut rx);
 
     handle_attack_request(&mut world, 1, &attack_request_body(npc_oid));
@@ -2244,6 +2250,8 @@ fn a_low_level_player_cannot_attack_a_cursed_weapon_wielder() {
         .get_component_mut::<model::Player>(&3002)
         .unwrap()
         .cursed_weapon_equipped_id = 8190;
+    // Selected first: the request on a selected target is the forced attack.
+    set_target(&mut world, 1, 3001, Some(3002));
     drain(&mut rx);
 
     handle_attack_request(&mut world, 1, &attack_request_body(3002));

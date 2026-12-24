@@ -244,6 +244,9 @@ pub struct NpcAi {
     /// `_clientMovingToPawnOffset`: the offset of the last `moveToPawn` (never
     /// below 10), 0 after a plain `moveTo` or on a geodata route.
     pub pawn_offset: i32,
+    /// `AttackableAI._thinking`: set while the think runs, so an `ARRIVED`
+    /// raised inside it (a sub-unit move) does not think again.
+    pub thinking: bool,
 }
 
 impl Default for NpcAi {
@@ -259,6 +262,7 @@ impl Default for NpcAi {
             chaos_time: 0,
             target: 0,
             pawn_offset: 0,
+            thinking: false,
         }
     }
 }

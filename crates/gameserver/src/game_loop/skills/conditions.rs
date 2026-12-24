@@ -853,17 +853,24 @@ fn charges(world: &World, object_id: i32) -> i32 {
 /// `(equipped weapon's type mask, is it two-handed)` — Java's
 /// `caster.getActiveWeaponItem()` plus the `SLOT_LR_HAND` body-part test the
 /// `Op1hWeapon`/`Op2hWeapon` pair makes.
+/// A pet's is its own weapon (`Pet.getActiveWeaponItem`), round 28.
 fn weapon_mask(world: &World, object_id: i32) -> Option<(u32, bool)> {
-    let inv = world.objects.get_component::<Inventory>(&object_id)?;
-    weapon_mask_of(inv, &world.data.item_data)
+    weapon_mask_of_id(
+        crate::game_loop::combat::attack::active_weapon_id(world, object_id),
+        &world.data.item_data,
+    )
 }
 
-/// The inventory-only half, shared with [`passive_equipment_gate`].
+/// The inventory-only half, for [`passive_equipment_gate`].
 fn weapon_mask_of(
     inv: &Inventory,
     items: &crate::data::item_data::ItemData,
 ) -> Option<(u32, bool)> {
-    let rhand = inv.paperdoll_item_id(PaperdollSlot::RHand);
+    weapon_mask_of_id(inv.paperdoll_item_id(PaperdollSlot::RHand), items)
+}
+
+/// The weapon `rhand`'s type mask and two-handedness; `None` for no weapon.
+fn weapon_mask_of_id(rhand: i32, items: &crate::data::item_data::ItemData) -> Option<(u32, bool)> {
     if rhand == 0 {
         return None;
     }

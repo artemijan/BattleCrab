@@ -575,12 +575,8 @@ pub(super) fn blow(
     // of the login class: critRate 6, the Orc Shaman Fist 8); NPC casters use
     // their template's `baseCritRate`.
     let weapon_crit = {
-        let rhand = world
-            .objects
-            .get_component::<crate::model::inventory::Inventory>(&caster_oid)
-            .map_or(0, |inv| {
-                inv.paperdoll_item_id(crate::model::inventory::PaperdollSlot::RHand)
-            });
+        // A pet's is its own weapon (`Pet.getActiveWeaponItem`).
+        let rhand = crate::game_loop::combat::attack::active_weapon_id(world, caster_oid);
         let rhand = match world
             .objects
             .get_component::<crate::model::Player>(&caster_oid)

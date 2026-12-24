@@ -78,6 +78,12 @@ pub enum ScheduledTask {
     ArrivedRevalidate {
         object_id: i32,
     },
+    /// `ON_NPC_MOVE_FINISHED` of an `ARRIVED` raised without a leg (a move
+    /// under one unit), delivered after the call that raised it, as Java's
+    /// async `EventDispatcher` does.
+    NpcMoveFinished {
+        object_id: i32,
+    },
     /// The 300 ms follow-up of `RequestAcquireAbilityList` (`reset: false`)
     /// or `RequestResetAbilityPoint`, which also ends the
     /// `AbilityLearnRequest`.

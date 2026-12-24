@@ -431,6 +431,8 @@ mod observers {
         let mut rx = ingame_player(&mut world, 1, ME, 1000, 1000, 0);
         add_test_npc(&mut world, NPC, 20001, "Monster", 10, 1020, 1000, 0);
         watch_olympiad(&mut world, ME);
+        // Selected first: a request on an unselected target only selects it.
+        crate::game_loop::combat::target::set_target(&mut world, 1, ME, Some(NPC));
         drain(&mut rx);
 
         handle_attack_request(&mut world, 1, &attack_request_body(NPC));

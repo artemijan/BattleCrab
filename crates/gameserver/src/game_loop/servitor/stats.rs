@@ -37,6 +37,42 @@ fn pet_template_at_level(
     t
 }
 
+/// `IStatFunction.calcWeaponBaseValue`'s pet branch: `baseVal + (weapon !=
+/// null ? weapon.getTemplate().getStats(stat, baseVal) : 0)`, where `baseVal`
+/// is the pet level's P./M.Atk or the template base — the pet's weapon is
+/// added to its bases for P./M.Atk, both attack speeds, critical rate,
+/// attack range and random damage (`PAttack`, `MAttack`, `PAttackSpeed`,
+/// `MAttackSpeed`, `PCriticalRate`, `PRange`, `RandomDamage` finalizers).
+///
+/// J, fixed: `getStats(stat, baseVal)` answers `baseVal` for a stat the
+/// weapon does not carry, so Java adds the base a second time (every pet
+/// weapon on this dist lacks `mAtkSpd`, which doubles the pet's casting speed
+/// while it wears one). The port adds nothing for a missing stat.
+fn add_pet_weapon_bases(world: &World, pet_oid: i32, t: &mut crate::data::npc_data::NpcTemplate) {
+    use crate::model::stats::Stat;
+    let weapon = crate::game_loop::combat::attack::active_weapon_id(world, pet_oid);
+    let Some(stats) = (weapon != 0)
+        .then(|| world.data.item_data.item_stats(weapon))
+        .flatten()
+    else {
+        return;
+    };
+    let stat = |s: Stat| {
+        stats
+            .bonuses
+            .iter()
+            .find(|(b, _)| *b == s)
+            .map_or(0.0, |(_, v)| *v)
+    };
+    t.base_p_atk += stat(Stat::PhysicalAttack);
+    t.base_m_atk += stat(Stat::MagicalAttack);
+    t.base_p_atk_spd += stat(Stat::PhysicalAttackSpeed);
+    t.base_m_atk_spd += stat(Stat::MagicAttackSpeed) as i32;
+    t.base_crit_rate += stat(Stat::CriticalRate);
+    t.base_atk_range += stats.atk_range.unwrap_or(0);
+    t.base_rnd_dam += stats.random_damage.unwrap_or(0);
+}
+
 /// The summon pass of `CreatureStat.recalculateStats`: while the owner holds
 /// an `ABILITY_CHANGE` buff (Servitor Share), every effect of it pumps onto
 /// the summon — its stat modifiers as they stand, and each `ServitorShare`
@@ -134,7 +170,8 @@ pub(crate) fn recalculate_pet_stats(world: &mut World, pet_oid: i32) {
     let Some(template) = world.data.npc_data.get(npc_id).cloned() else {
         return;
     };
-    let petted = pet_template_at_level(&template, &row, level);
+    let mut petted = pet_template_at_level(&template, &row, level);
+    add_pet_weapon_bases(world, pet_oid, &mut petted);
 
     let mut buffs = world
         .objects
@@ -171,8 +208,8 @@ pub(crate) fn recalculate_pet_stats(world: &mut World, pet_oid: i32) {
     // pipeline has no inventory step, so the sum is done here against the
     // **pet's own** paperdoll (`PetInventory`, held on the owner).
     //
-    // Only the defensive stats are folded: the 96 pet-armour items on this dist
-    // are armour, and a pet has no weapon slot to speak of.
+    // Only the defensive stats are folded here; the weapon's attack stats are
+    // its bases (`add_pet_weapon_bases`).
     let owner = super::owner_of(world, pet_oid);
     if let Some(owner) = owner
         && let Some(pi) = world

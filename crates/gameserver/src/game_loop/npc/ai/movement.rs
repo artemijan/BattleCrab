@@ -1,9 +1,9 @@
-//! NPC movement: the leash snap-back and the chase/geo-move walk paths
+//! NPC movement: the leash walk home and the chase/geo-move walk paths
 //! shared by every think.
 
 use super::clear_aggro;
-use super::set_active;
 use super::stop_npc;
+use crate::game_loop::abnormal;
 use crate::game_loop::combat;
 use crate::game_loop::helpers::instance_of;
 use crate::game_loop::net::broadcast;
@@ -11,7 +11,6 @@ use crate::game_loop::npc::minions;
 use crate::game_loop::npc::walkers::WalkState;
 use crate::game_loop::space::position::maybe_position;
 use crate::game_loop::space::position::region_cell_of;
-use crate::game_loop::{abnormal, npc};
 use crate::model::components::space::Movement;
 use crate::model::components::space::Position;
 use crate::model::components::stats::Speeds;
@@ -23,16 +22,15 @@ use crate::world::World;
 /// `AttackableAI.thinkAttack`'s AggroDistanceCheck leash body: if `npc_oid` is
 /// a leashable monster now beyond its configured range from spawn, forget every
 /// target, heal to full when `AggroDistanceCheckRestoreLife` is set, and send it
-/// — plus its whole escort — back to the spawn point. Returns whether the leash
-/// fired (the caller then aborts the swing this think).
+/// — plus its whole escort — back to the spawn point with
+/// `setIntention(MOVE_TO, spawn)`. Returns whether the leash fired (the caller
+/// then ends the think).
 ///
-/// **Deliberate deviation from Java:** Java issues `AI_INTENTION_MOVE_TO` and
-/// lets the mob *walk* home (only the AI-less branch teleports), which leaves it
-/// jogging across the map for tens of seconds, re-aggroable and re-pullable the
-/// whole way — the exact drag-train the leash exists to stop. The operator asked
-/// for the snap-back behaviour, so this port teleports instead
-/// (`Npc.teleToLocation(spawn, true)`, the same relocate the attack-timeout path
-/// already uses). Everything else in the block is Java's.
+/// The walk home is Java's: the mob keeps its gait (the leash does not
+/// `setWalking`), the `MOVE_TO` intention keeps the 1 s think from scanning or
+/// chasing on the way, a hit on the way re-aggroes it (`onActionAttacked`
+/// sets ATTACK), and the arrival sets ACTIVE and thinks (`onEvtArrived`).
+/// HP/MP are restored once, when the leash fires.
 pub(super) fn npc_leash_return_home(world: &mut World, npc_oid: i32) -> bool {
     let Some(spawn) = leash_home_point(world, npc_oid) else {
         return false;
@@ -89,10 +87,10 @@ fn leash_home_point(world: &World, npc_oid: i32) -> Option<(i32, i32, i32)> {
     (dist_sq > range * range).then_some(spawn)
 }
 
-/// One leashed mob's trip home: full HP/MP (when configured), an emptied aggro
-/// list — the port's stand-in for Java's `clearAggroList()` *and*
-/// `getAttackByList().clear()`, which share one structure here — back to the
-/// `ACTIVE` scan loop at walking speed, and a teleport onto the spawn point.
+/// One leashed mob's trip home: full HP/MP (when configured),
+/// `abortAttack`, an emptied aggro list — the port's stand-in for Java's
+/// `clearAggroList()` *and* `getAttackByList().clear()`, which share one
+/// structure here — and `setIntention(MOVE_TO, spawn)`.
 fn leash_send_home(world: &mut World, npc_oid: i32, spawn: (i32, i32, i32)) {
     if world.cfg.npc.aggro_distance_check_restore_life
         && let Some(v) = world.objects.get_component_mut::<Vitals>(&npc_oid)
@@ -100,17 +98,9 @@ fn leash_send_home(world: &mut World, npc_oid: i32, spawn: (i32, i32, i32)) {
         v.cur_hp = v.max_hp as f64;
         v.cur_mp = v.max_mp as f64;
     }
+    combat::abort_attack(world, npc_oid);
     clear_aggro(world, npc_oid);
-    set_active(world, npc_oid);
-    // Drop the in-flight chase before relocating, or the movement sweep keeps
-    // interpolating from the old position and drags the mob straight back out.
-    stop_npc(world, npc_oid);
-    let heading = world
-        .objects
-        .get_component::<Position>(&npc_oid)
-        .map(|p| p.heading)
-        .unwrap_or(0);
-    npc::relocate_npc(world, npc_oid, spawn.0, spawn.1, spawn.2, heading);
+    super::set_move_to_intention(world, npc_oid, spawn.0, spawn.1, spawn.2);
 }
 
 /// `moveToPawn` for a chasing NPC: walk to the edge of attack reach,
@@ -197,6 +187,23 @@ fn npc_geo_move(world: &mut World, npc_oid: i32, dest: (i32, i32, i32), pawn: Op
     };
     if speed <= 0.0 {
         return;
+    }
+
+    // `if ((offset > 0) || (distance < 1))` … `if ((distance < 1) || …)
+    // { getAI().notifyAction(ARRIVED); return; }`: a plain move of under one
+    // unit (2D) arrives at once, on or off the geodata, without a leg. A
+    // flying mover's vertical-only move (`verticalMovementOnly`) measures its
+    // dz instead. A chase's offset half lives in `pawn_destination`.
+    if pawn.is_none() {
+        let (dx, dy) = (f64::from(dest.0 - start.0), f64::from(dest.1 - start.1));
+        let vertical_only = dx == 0.0
+            && dy == 0.0
+            && dest.2 != start.2
+            && crate::game_loop::npc::npc_is_flying(world, npc_oid);
+        if !vertical_only && dx.hypot(dy) < 1.0 {
+            super::on_npc_arrived_in_place(world, npc_oid);
+            return;
+        }
     }
 
     let (mut x, mut y, mut z) = dest;
@@ -317,8 +324,8 @@ fn npc_geo_move(world: &mut World, npc_oid: i32, dest: (i32, i32, i32), pawn: Op
         // "If no distance to go through, the movement is canceled": inside
         // the geodata block (`PATHFINDING > 0 || isPlayable()`) the walker
         // goes IDLE — a summon only when its AI target is not its owner
-        // ("Do not break following owner"). Off the geodata Java walks the
-        // sub-unit leg and arrives on the next tick; the port stays put.
+        // ("Do not break following owner"). A request that was under one
+        // unit before the clamp arrived above; off the geodata nothing clamps.
         if geo_block
             && (world.path_finding > 0 || crate::game_loop::helpers::is_playable(world, npc_oid))
         {

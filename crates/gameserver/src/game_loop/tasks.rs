@@ -82,6 +82,13 @@ pub(crate) fn apply_due_tasks(world: &mut World) {
             ScheduledTask::ArrivedRevalidate { object_id } => {
                 crate::game_loop::combat::arrived_revalidate(world, object_id);
             }
+            ScheduledTask::NpcMoveFinished { object_id } => {
+                if let Some(npc_id) = crate::game_loop::npc::npc_id_of(world, object_id) {
+                    crate::game_loop::quests::dispatch::notify_move_finished(
+                        world, object_id, npc_id,
+                    );
+                }
+            }
             ScheduledTask::MpReward {
                 object_id,
                 ticks_left,

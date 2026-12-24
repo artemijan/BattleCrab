@@ -488,7 +488,7 @@ fn roll_hit(
 /// servitor hold none — `Npc`/`Summon.getActiveWeaponItem()` return null
 /// whatever the template's `rhand` shows (round 27; the port answered the
 /// template's `rhand`, so an NPC archer waited out a reload).
-pub(super) fn active_weapon_id(world: &World, oid: i32) -> i32 {
+pub(crate) fn active_weapon_id(world: &World, oid: i32) -> i32 {
     if let Some(inv) = world
         .objects
         .get_component::<crate::model::inventory::Inventory>(&oid)

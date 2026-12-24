@@ -377,17 +377,33 @@ pub(crate) fn handle_action(world: &mut World, client_id: u32, body: &[u8]) {
         return;
     }
 
-    let clicked_npc = world.objects.has_component::<npc::Npc>(&pkt.object_id);
-    let clicked_player = world.objects.has_component::<model::Player>(&pkt.object_id);
+    on_action(world, client_id, object_id, pkt.object_id, shift);
+}
+
+/// `WorldObject.onAction(player, interact)`: what a click does to the clicked
+/// object once the `Action` packet's own gates have passed — select an
+/// unselected object, interact with (talk to, attack, open) a selected one.
+/// `AttackRequest` on an unselected target reaches it too (`target.onAction`,
+/// an interact click). `shift` is `interact == false`. Ends with the handlers'
+/// `ActionFailed` unless a chat window stood for it.
+pub(crate) fn on_action(
+    world: &mut World,
+    client_id: u32,
+    object_id: i32,
+    target: i32,
+    shift: bool,
+) {
+    let clicked_npc = world.objects.has_component::<npc::Npc>(&target);
+    let clicked_player = world.objects.has_component::<model::Player>(&target);
     // `Npc.canTarget` and `PlayerClick`: a confused or feared player
     // (`isControlBlocked`) clicks no NPC and no player. `PetClick`,
     // `SummonClick`, `TrapClick` and `DecoyClick` do not ask.
     if crate::game_loop::abnormal::is_control_blocked(world, object_id)
         && (clicked_player
             || (clicked_npc
-                && crate::game_loop::servitor::owner_of(world, pkt.object_id).is_none()
-                && crate::game_loop::npc::decoy::owner_of(world, pkt.object_id).is_none()
-                && !crate::game_loop::skills::trap::is_trap(world, pkt.object_id)))
+                && crate::game_loop::servitor::owner_of(world, target).is_none()
+                && crate::game_loop::npc::decoy::owner_of(world, target).is_none()
+                && !crate::game_loop::skills::trap::is_trap(world, target)))
     {
         helpers::send_action_failed(world, client_id);
         return;
@@ -402,7 +418,7 @@ pub(crate) fn handle_action(world: &mut World, client_id: u32, body: &[u8]) {
         .objects
         .get_component::<components::combat::LockedTarget>(&object_id)
         .map(|l| l.0)
-        && locked != pkt.object_id
+        && locked != target
         && (clicked_npc || clicked_player)
     {
         helpers::send_sm_and_action_failed(
@@ -416,7 +432,7 @@ pub(crate) fn handle_action(world: &mut World, client_id: u32, body: &[u8]) {
     let mut chat_terminated = false;
     if world
         .objects
-        .has_component::<components::commerce::GroundItem>(&pkt.object_id)
+        .has_component::<components::commerce::GroundItem>(&target)
     {
         // `handlers.actionhandlers.ItemAction`: `if (!player.isFlying())
         // player.getAI().setIntention(AI_INTENTION_PICK_UP, target)`. The click
@@ -433,11 +449,11 @@ pub(crate) fn handle_action(world: &mut World, client_id: u32, body: &[u8]) {
         let ticket_refused = (|| {
             let pos = world
                 .objects
-                .get_component::<components::space::Position>(&pkt.object_id)?;
+                .get_component::<components::space::Position>(&target)?;
             let castle_id = world.data.zone_data.siege_castle_at(pos.x, pos.y, pos.z)?;
             let item_id = world
                 .objects
-                .get_component::<components::commerce::GroundItem>(&pkt.object_id)
+                .get_component::<components::commerce::GroundItem>(&target)
                 .map(|g| g.item_id)?;
             if !world
                 .data
@@ -479,7 +495,7 @@ pub(crate) fn handle_action(world: &mut World, client_id: u32, body: &[u8]) {
             // target is released silently; it is held in `ItemTargetRef`.
             let item_pos = world
                 .objects
-                .get_component::<components::space::Position>(&pkt.object_id)
+                .get_component::<components::space::Position>(&target)
                 .map(|p| (p.x, p.y, p.z, p.heading));
             let player_z = maybe_position(world, object_id).map(|p| p.z);
             match (item_pos, player_z) {
@@ -487,19 +503,18 @@ pub(crate) fn handle_action(world: &mut World, client_id: u32, body: &[u8]) {
                     let same = world
                         .objects
                         .get_component::<components::combat::ItemTargetRef>(&object_id)
-                        .is_some_and(|t| t.0 == pkt.object_id);
+                        .is_some_and(|t| t.0 == target);
                     if same {
                         helpers::send_to_client(
                             world,
                             client_id,
-                            server_packets::validate_location(pkt.object_id, ix, iy, iz, heading),
+                            server_packets::validate_location(target, ix, iy, iz, heading),
                         );
                     } else {
                         set_ref(world, object_id, None);
-                        world.objects.add_components(
-                            &object_id,
-                            components::combat::ItemTargetRef(pkt.object_id),
-                        );
+                        world
+                            .objects
+                            .add_components(&object_id, components::combat::ItemTargetRef(target));
                     }
                 }
                 _ => drop_target_notify(world, object_id),
@@ -516,69 +531,58 @@ pub(crate) fn handle_action(world: &mut World, client_id: u32, body: &[u8]) {
             .get_component::<model::Player>(&object_id)
             .is_some_and(model::Player::is_flying)
         {
-            crate::game_loop::combat::start_pickup_intent(world, object_id, pkt.object_id);
+            crate::game_loop::combat::start_pickup_intent(world, object_id, target);
         }
-    } else if world.objects.has_component::<model::Player>(&pkt.object_id) {
+    } else if world.objects.has_component::<model::Player>(&target) {
         // A player running a private store, clicked while already targeted, opens
         // their store window for the customer (Java `Player.onAction`).
-        let already_targeted = is_targeting(world, object_id, pkt.object_id);
+        let already_targeted = is_targeting(world, object_id, target);
         // Java `Player.onActionRequest` tests the sell-buff shop *before* the
         // ordinary store, because a buff seller wears the `PACKAGE_SELL` type
         // and would otherwise open an empty package-sale window.
         if already_targeted
-            && pkt.object_id != object_id
+            && target != object_id
             && crate::game_loop::commerce::sell_buffs::on_action(
-                world,
-                client_id,
-                object_id,
-                pkt.object_id,
+                world, client_id, object_id, target,
             )
         {
             // handled — the buff menu went out
         } else if already_targeted
-            && pkt.object_id != object_id
+            && target != object_id
             && !shift
-            && (crate::game_loop::commerce::private_store::is_store_owner(world, pkt.object_id)
-                || crate::game_loop::commerce::private_store::is_buy_store_owner(
-                    world,
-                    pkt.object_id,
-                )
-                || crate::game_loop::commerce::crafting::is_manufacture_owner(world, pkt.object_id))
+            && (crate::game_loop::commerce::private_store::is_store_owner(world, target)
+                || crate::game_loop::commerce::private_store::is_buy_store_owner(world, target)
+                || crate::game_loop::commerce::crafting::is_manufacture_owner(world, target))
         {
             // `PlayerClick`: `if (targetPlayer.isInStoreMode())
             // player.getAI().setIntention(Intention.INTERACT, target)` — the
             // customer walks up first, and `PlayerAI.thinkInteract` opens the
             // store through `Player.doInteract` on arrival
             // (`interact_with_npc`'s player branch).
-            crate::game_loop::combat::start_interact_intent(world, object_id, pkt.object_id);
+            crate::game_loop::combat::start_interact_intent(world, object_id, target);
         } else if already_targeted
-            && pkt.object_id != object_id
+            && target != object_id
             && !shift
-            && is_auto_attackable(world, object_id, pkt.object_id)
+            && is_auto_attackable(world, object_id, target)
         {
             // `PlayerClick`'s second click on a player it may attack: the
             // attack, unless the cursed-weapon level rule forbids it, which
             // leaves only the `ActionFailed` sent below.
-            if !cursed_weapon_blocks_attack(world, object_id, pkt.object_id) {
-                crate::game_loop::combat::start_attack_intent(
-                    world,
-                    client_id,
-                    object_id,
-                    pkt.object_id,
-                );
+            if !cursed_weapon_blocks_attack(world, object_id, target) {
+                crate::game_loop::combat::start_attack_intent(world, client_id, object_id, target);
             }
-        } else if already_targeted && pkt.object_id != object_id && !shift {
+        } else if already_targeted && target != object_id && !shift {
             // `PlayerClick`'s second click on a player it may not attack: an
             // `ActionFailed` "avoids player getting stuck", then
             // `setIntention(FOLLOW, target)`. That ActionFailed stands for
             // the tail one.
             helpers::send_action_failed(world, client_id);
             chat_terminated = true;
-            crate::game_loop::combat::start_follow_intent(world, object_id, pkt.object_id);
+            crate::game_loop::combat::start_follow_intent(world, object_id, target);
         } else {
-            set_target(world, client_id, object_id, Some(pkt.object_id));
+            set_target(world, client_id, object_id, Some(target));
         }
-    } else if let Some(npc) = world.objects.get_component::<npc::Npc>(&pkt.object_id) {
+    } else if let Some(npc) = world.objects.get_component::<npc::Npc>(&target) {
         // Java `Npc.canTarget` → `WorldObject.isTargetable` (template flag).
         let targetable = npc.template(world).is_none_or(|t| t.targetable);
         let effect_point = npc
@@ -588,12 +592,12 @@ pub(crate) fn handle_action(world: &mut World, client_id: u32, body: &[u8]) {
             // `EffectPoint.onAction`/`onActionShift`: a symbol totem answers
             // every click, shift and GM included, with `ActionFailed` alone.
             helpers::send_action_failed(world, client_id);
-        } else if crate::game_loop::skills::trap::is_trap(world, pkt.object_id)
-            || crate::game_loop::npc::decoy::owner_of(world, pkt.object_id).is_some()
+        } else if crate::game_loop::skills::trap::is_trap(world, target)
+            || crate::game_loop::npc::decoy::owner_of(world, target).is_some()
         {
             // `TrapClick` / `DecoyClick`: select it, nothing more, whatever
             // the click (a decoy is a `Creature`, not an `Npc`).
-            set_target(world, client_id, object_id, Some(pkt.object_id));
+            set_target(world, client_id, object_id, Some(target));
         } else if npc
             .template(world)
             .is_some_and(|t| matches!(t.type_name.as_str(), "TerrainObject" | "FlyTerrainObject"))
@@ -608,7 +612,7 @@ pub(crate) fn handle_action(world: &mut World, client_id: u32, body: &[u8]) {
             // player's last folk NPC (bare-bypass origin resolution).
             world
                 .objects
-                .add_components(&object_id, components::player::LastFolkNpc(pkt.object_id));
+                .add_components(&object_id, components::player::LastFolkNpc(target));
             // `Action` case 1 → `Npc.onActionShift` → `NpcActionShift`: a GM
             // always gets the admin `npcinfo.htm` window (whatever
             // `AltGameViewNpc` says), everyone else only the player-facing
@@ -618,29 +622,26 @@ pub(crate) fn handle_action(world: &mut World, client_id: u32, body: &[u8]) {
                 .get_component::<model::Player>(&object_id)
                 .is_some_and(|p| p.is_gm(&world.data));
             if shift && is_gm {
-                set_target(world, client_id, object_id, Some(pkt.object_id));
+                set_target(world, client_id, object_id, Some(target));
                 crate::game_loop::admin::npc_info::send_npc_info(
-                    world,
-                    client_id,
-                    object_id,
-                    pkt.object_id,
+                    world, client_id, object_id, target,
                 );
             } else if shift
                 && world.cfg.npc.alt_game_view_npc
                 // A summon is no `Npc` in Java, and neither is a decoy
                 // (`Decoy extends Creature`), so `Action` sends a player's
                 // shift-click on either to `onAction(player, false)`.
-                && crate::game_loop::servitor::owner_of(world, pkt.object_id).is_none()
-                && crate::game_loop::npc::decoy::owner_of(world, pkt.object_id).is_none()
+                && crate::game_loop::servitor::owner_of(world, target).is_none()
+                && crate::game_loop::npc::decoy::owner_of(world, target).is_none()
             {
                 // `NpcActionShift`: set the target, then open the info window
                 // ("Only show view if NPC is alive").
-                set_target(world, client_id, object_id, Some(pkt.object_id));
-                if !helpers::is_dead(world, pkt.object_id) {
-                    view::send_npc_view(world, client_id, pkt.object_id);
+                set_target(world, client_id, object_id, Some(target));
+                if !helpers::is_dead(world, target) {
+                    view::send_npc_view(world, client_id, target);
                 }
             } else {
-                let already_targeted = is_targeting(world, object_id, pkt.object_id);
+                let already_targeted = is_targeting(world, object_id, target);
                 // `NpcAction.action(player, target, interact)`: an unselected
                 // NPC is selected, and only an **interact** click goes on to
                 // attack or talk (`else if (interact)`). A shift-click that
@@ -651,79 +652,73 @@ pub(crate) fn handle_action(world: &mut World, client_id: u32, body: &[u8]) {
                 // `SummonClick` opens the owner's status window on any click
                 // of the targeted servitor, shift or not (`PetClick` wants
                 // an interact click, like every other NPC).
-                let own_servitor = crate::game_loop::servitor::owner_of(world, pkt.object_id)
+                let own_servitor = crate::game_loop::servitor::owner_of(world, target)
                     == Some(object_id)
                     && !world
                         .objects
-                        .has_component::<components::summons::PetOf>(&pkt.object_id);
+                        .has_component::<components::summons::PetOf>(&target);
                 // `DecoyClick`: a plain `setTarget` on every click.
-                let decoy = crate::game_loop::npc::decoy::owner_of(world, pkt.object_id).is_some();
+                let decoy = crate::game_loop::npc::decoy::owner_of(world, target).is_some();
                 if !already_targeted || decoy {
-                    set_target(world, client_id, object_id, Some(pkt.object_id));
+                    set_target(world, client_id, object_id, Some(target));
                 } else if !shift || own_servitor {
                     // `showChatWindow` ends with its own ActionFailed, which
                     // stands for this handler's tail one.
-                    chat_terminated = interact_with_npc(world, client_id, object_id, pkt.object_id);
+                    chat_terminated = interact_with_npc(world, client_id, object_id, target);
                 }
             }
         }
     } else if world
         .objects
-        .has_component::<model::static_object::StaticObj>(&pkt.object_id)
+        .has_component::<model::static_object::StaticObj>(&target)
     {
-        if !is_targeting(world, object_id, pkt.object_id) {
-            set_target(world, client_id, object_id, Some(pkt.object_id));
+        if !is_targeting(world, object_id, target) {
+            set_target(world, client_id, object_id, Some(target));
         } else if !shift {
             let near = matches!(
                 (
                     maybe_position(world, object_id),
-                    maybe_position(world, pkt.object_id),
+                    maybe_position(world, target),
                 ),
                 (Some(a), Some(b)) if f64::from(a.x - b.x).hypot(f64::from(a.y - b.y))
                     <= INTERACTION_DISTANCE
             );
             if near {
-                read_static_object(world, client_id, pkt.object_id);
+                read_static_object(world, client_id, target);
             } else {
-                crate::game_loop::combat::start_interact_intent(world, object_id, pkt.object_id);
+                crate::game_loop::combat::start_interact_intent(world, object_id, target);
             }
         }
-    } else if world
-        .objects
-        .has_component::<model::door::Door>(&pkt.object_id)
-    {
+    } else if world.objects.has_component::<model::door::Door>(&target) {
         // `DoorAction.action`: the first click selects the door; a second click
         // (already targeted, non-shift `interact`) engages it when it's auto-
         // attackable — a castle gate during a siege — gated on the 400-unit
         // z-difference Java checks before `AI_INTENTION_ATTACK`; any other
         // door goes to the clan-hall / fortress owner's open-close confirm.
-        let already_targeted = is_targeting(world, object_id, pkt.object_id);
+        let already_targeted = is_targeting(world, object_id, target);
         let z_ok = matches!(
             (
                 world.objects.get_component::<components::space::Position>(&object_id),
-                world.objects.get_component::<components::space::Position>(&pkt.object_id),
+                world.objects.get_component::<components::space::Position>(&target),
             ),
             (Some(a), Some(d)) if (a.z - d.z).abs() < 400
         );
         if !already_targeted {
-            set_target(world, client_id, object_id, Some(pkt.object_id));
+            set_target(world, client_id, object_id, Some(target));
         } else if !shift {
-            if is_auto_attackable(world, object_id, pkt.object_id) {
+            if is_auto_attackable(world, object_id, target) {
                 // Java `PlayerAction`: a cursed-weapon wielder and anyone under
                 // level 21 are mutually untouchable — the newbie can't attack
                 // the demon, and the demon can't farm newbies. Java answers
                 // with a bare ActionFailed (sent unconditionally at the end of
                 // this handler), so the click is simply swallowed.
-                if z_ok && !cursed_weapon_blocks_attack(world, object_id, pkt.object_id) {
+                if z_ok && !cursed_weapon_blocks_attack(world, object_id, target) {
                     crate::game_loop::combat::start_attack_intent(
-                        world,
-                        client_id,
-                        object_id,
-                        pkt.object_id,
+                        world, client_id, object_id, target,
                     );
                 }
             } else {
-                door_click_interact(world, client_id, object_id, pkt.object_id);
+                door_click_interact(world, client_id, object_id, target);
             }
         }
     }

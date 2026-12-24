@@ -296,9 +296,9 @@ fn an_npc_on_a_route_ignores_a_re_path_to_the_same_cell() {
     assert!(m.geo_path.is_none());
 }
 
-/// "If no distance to go through, the movement is canceled": inside the
-/// geodata block the NPC goes IDLE — for an attackable with players around,
-/// `changeIntention` makes that ACTIVE, so the attack intention is dropped.
+/// "If no distance to go through, the movement is canceled": a move of under
+/// one unit is `notifyAction(ARRIVED)` with no leg (round 28), and the
+/// arrival think finds nobody to hate and sets ACTIVE.
 #[test]
 fn an_npc_move_with_nothing_to_walk_goes_idle() {
     let (mut world, ..) = test_world();

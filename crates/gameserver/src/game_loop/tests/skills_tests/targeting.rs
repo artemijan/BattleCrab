@@ -168,8 +168,9 @@ fn force_attack_mid_cast_switches_target_but_does_not_swing_after_cast() {
     );
     drain(&mut a_rx);
 
-    // A single Ctrl-click on the second monster mid-cast: the target
-    // switches, the attack is refused.
+    // A single Ctrl-click on the second monster mid-cast: `AttackRequest` on
+    // an unselected target is `target.onAction` — it only switches the
+    // target; no attack is started.
     on_packet(
         &mut world,
         1,
@@ -189,7 +190,7 @@ fn force_attack_mid_cast_switches_target_but_does_not_swing_after_cast() {
     );
     assert!(
         has_opcode(&drain(&mut a_rx), server_packets::opcodes::ACTION_FAIL),
-        "the refused attack answers ActionFailed"
+        "the select answers ActionFailed"
     );
     assert!(
         world.objects.has_component::<Casting>(&3001),

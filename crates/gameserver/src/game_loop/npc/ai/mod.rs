@@ -395,6 +395,32 @@ pub(crate) fn on_npc_arrived(world: &mut World, npc_oid: i32) {
     think(world, npc_oid);
 }
 
+/// `Creature.moveToLocation`'s `distance < 1` gate for a plain move:
+/// `notifyAction(ARRIVED)` with no leg — `CreatureAI.onActionArrived`'s
+/// `revalidateZone(true)`, `ON_NPC_MOVE_FINISHED`, MOVE_TO → ACTIVE and the
+/// think. A move issued from inside the NPC's own think does not think again
+/// (`AttackableAI.onActionThink`'s `_thinking`).
+pub(crate) fn on_npc_arrived_in_place(world: &mut World, npc_oid: i32) {
+    crate::game_loop::space::zones::revalidate_npc_zone(world, npc_oid, true);
+    let thinking = match world.objects.get_component_mut::<NpcAi>(&npc_oid) {
+        Some(ai) => {
+            if ai.intention == NpcIntention::MoveTo {
+                ai.intention = NpcIntention::Active;
+            }
+            ai.thinking
+        }
+        None => return,
+    };
+    if !thinking {
+        on_npc_arrived(world, npc_oid);
+    }
+    // Java notifies async: the scripts hear it after this call returns.
+    world.scheduler.schedule(
+        world.tick,
+        crate::scheduler::ScheduledTask::NpcMoveFinished { object_id: npc_oid },
+    );
+}
+
 /// `WorldRegion.areNeighborsActive()`: a region is active exactly while some
 /// player's surrounding block covers it, which is the same test `npc_ai_tick` builds
 /// its active set from.

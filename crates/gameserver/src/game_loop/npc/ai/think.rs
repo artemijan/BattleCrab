@@ -46,7 +46,24 @@ const CHASE_UNSEEN_RANGE: f64 = 6000.0;
 /// attacked it.
 const FORGET_ATTACKERS_RATE: i32 = 500;
 
+/// `onActionThink`'s `_thinking` flag around the think body.
 pub(super) fn think(world: &mut World, npc_oid: i32) {
+    let was_thinking = set_thinking(world, npc_oid, true);
+    think_body(world, npc_oid);
+    if !was_thinking {
+        set_thinking(world, npc_oid, false);
+    }
+}
+
+/// Sets `NpcAi::thinking`, returning the old value.
+fn set_thinking(world: &mut World, npc_oid: i32, value: bool) -> bool {
+    world
+        .objects
+        .get_component_mut::<NpcAi>(&npc_oid)
+        .is_some_and(|ai| std::mem::replace(&mut ai.thinking, value))
+}
+
+fn think_body(world: &mut World, npc_oid: i32) {
     let Some(npc) = world.objects.get_component::<npc::Npc>(&npc_oid) else {
         return;
     };
@@ -618,7 +635,7 @@ pub(super) fn think_attack(world: &mut World, npc_oid: i32) {
 
     // Chase leash (`AttackableAI.thinkAttack` `AGGRO_DISTANCE_CHECK`): a monster
     // dragged farther than the configured range from its spawn drops all aggro,
-    // heals to full and teleports home with its escort. On (2000/4000 units) on
+    // heals to full and walks home (MOVE_TO the spawn) with its escort. On (2000/4000 units) on
     // this dist. Guards/defenders, route walkers and grand bosses are exempt.
     if world.cfg.npc.aggro_distance_check_enabled && npc_leash_return_home(world, npc_oid) {
         return;
