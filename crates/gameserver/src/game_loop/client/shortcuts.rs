@@ -83,7 +83,7 @@ pub(crate) fn handle_request_short_cut_del(world: &mut World, client_id: u32, bo
     let Some(object_id) = crate::game_loop::helpers::player_of(world, client_id) else {
         return;
     };
-    delete_shortcut(world, client_id, object_id, pkt.slot, pkt.page);
+    delete_shortcut(world, client_id, object_id, pkt.slot, pkt.page, None);
 }
 
 /// Port of `Shortcuts.deleteShortcut`: remove + persist, then re-send the
@@ -91,13 +91,16 @@ pub(crate) fn handle_request_short_cut_del(world: &mut World, client_id: u32, bo
 /// fresh `ShortcutInit`; there's no delete packet). An ITEM slot holding a
 /// shot item disarms that shot's auto-use first (`ExAutoSoulShot(id, false,
 /// 0)`), and after the panel every shot still armed is lit again
-/// (`ExAutoSoulShot(id, true, 0)`), as Java does.
+/// (`ExAutoSoulShot(id, true, 0)`), as Java does. `gone_item_id` names the
+/// slot's item when it has already left the bag (Java deletes the slot
+/// before the item goes, so it still finds it).
 pub(in crate::game_loop) fn delete_shortcut(
     world: &mut World,
     client_id: u32,
     object_id: i32,
     slot: i32,
     page: i32,
+    gone_item_id: Option<i32>,
 ) {
     let removed = world
         .objects
@@ -111,6 +114,7 @@ pub(in crate::game_loop) fn delete_shortcut(
             .objects
             .get_component::<crate::model::inventory::Inventory>(&object_id)
             .and_then(|inv| inv.by_object_id(old.id).map(|i| i.item_id))
+            .or(gone_item_id)
             .filter(|&item_id| {
                 world.data.item_data.get(item_id).is_some_and(|t| {
                     t.etc_item_type == crate::data::item_data::kinds::EtcItemType::Soulshot
@@ -148,10 +152,14 @@ pub(in crate::game_loop) fn delete_shortcut(
 /// Java `PlayerInventory.removeItem` → `Player.removeItemFromShortcut`: an
 /// item leaving the bag takes the first ITEM slot holding it off the panel.
 /// Run from the removal funnel (`item_lock::drop_requests_of_removed`), by
-/// which time the item is gone, so the shot-disarm branch of
-/// [`delete_shortcut`] finds no item here; running out of a shot disarms it
-/// on its own path.
-pub(crate) fn remove_item_from_shortcut(world: &mut World, object_id: i32, item_object_id: i32) {
+/// which time the item is gone, so its `item_id` comes along for the
+/// shot-disarm branch of [`delete_shortcut`].
+pub(crate) fn remove_item_from_shortcut(
+    world: &mut World,
+    object_id: i32,
+    item_object_id: i32,
+    item_id: i32,
+) {
     let Some((slot, page)) = world
         .objects
         .get_component::<Shortcuts>(&object_id)
@@ -170,7 +178,7 @@ pub(crate) fn remove_item_from_shortcut(world: &mut World, object_id: i32, item_
         }
         return;
     };
-    delete_shortcut(world, client_id, object_id, slot, page);
+    delete_shortcut(world, client_id, object_id, slot, page, Some(item_id));
 }
 
 /// Port of `clientpackets/RequestMakeMacro.runImpl` +
@@ -274,7 +282,7 @@ pub(crate) fn handle_request_delete_macro(world: &mut World, client_id: u32, bod
         .map(|s| s.slots_of_macro(pkt.id))
         .unwrap_or_default();
     for (slot, page) in slots {
-        delete_shortcut(world, client_id, object_id, slot, page);
+        delete_shortcut(world, client_id, object_id, slot, page, None);
     }
 
     if let Some(removed) = removed {
@@ -363,7 +371,7 @@ pub(crate) fn remove_skill_shortcuts(world: &mut World, object_id: i32, skill_id
         return;
     };
     for (slot, page) in victims {
-        delete_shortcut(world, client_id, object_id, slot, page);
+        delete_shortcut(world, client_id, object_id, slot, page, None);
     }
 }
 

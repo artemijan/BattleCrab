@@ -63,8 +63,15 @@ pub(crate) fn handle_request_change_pet_name(world: &mut World, client_id: u32, 
 
 /// Java `PetNameTable.isValidPetName`: letters and digits only, matching
 /// `PetNameTemplate` in full (a broken pattern allows every name).
+///
+/// `Character.isLetterOrDigit` is the Unicode categories `L*` and `Nd`; Rust's
+/// `char::is_alphanumeric` also takes `Nl`/`No` (Roman numerals, superscript
+/// digits) and other alphabetic marks, so the categories are asked directly.
 fn is_valid_pet_name(world: &World, name: &str) -> bool {
-    if !name.chars().all(char::is_alphanumeric) {
+    static LETTER_OR_DIGIT: std::sync::LazyLock<regex::Regex> = std::sync::LazyLock::new(|| {
+        regex::Regex::new(r"^[\p{L}\p{Nd}]*$").expect("a fixed pattern")
+    });
+    if !LETTER_OR_DIGIT.is_match(name) {
         return false;
     }
     match regex::Regex::new(&format!("^(?:{})$", world.cfg.server.pet_name_template)) {

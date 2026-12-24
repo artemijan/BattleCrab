@@ -16,7 +16,7 @@ use crate::game_loop::helpers::send_to_client;
 use crate::game_loop::helpers::{player_of, send_sm_bare_to_client};
 use crate::model::Player;
 use crate::model::components::commerce::ActiveWarehouse;
-use crate::model::inventory::{Freight, Inventory, ItemInstance, Warehouse};
+use crate::model::inventory::{Freight, FreightPreview, Inventory, ItemInstance, Warehouse};
 use crate::network::client_packets as cp;
 use crate::network::server_packets as sp;
 use crate::session::ClientSession;
@@ -759,6 +759,23 @@ pub(crate) fn handle_package_sendable_list(world: &mut World, client_id: u32, bo
     let Some(player_oid) = player_of(world, client_id) else {
         return;
     };
+    // The send's `new PlayerFreight(objectId)` reads the recipient's stored
+    // freight; an offline one's rows are read ahead here, so the send can
+    // refuse a full freight before anything moves.
+    world
+        .objects
+        .remove_component::<FreightPreview>(&player_oid);
+    if recipient != player_oid
+        && crate::game_loop::helpers::client_for_player(world, recipient).is_none()
+        && account_chars(world, client_id)
+            .iter()
+            .any(|(id, _)| *id == recipient)
+    {
+        let _ = world.db.send(crate::db::DbCommand::LoadFreightPreview {
+            client_id,
+            char_id: recipient,
+        });
+    }
     let Some(inv) = world.objects.get_component::<Inventory>(&player_oid) else {
         return;
     };
@@ -794,10 +811,13 @@ pub(crate) fn handle_package_sendable_list(world: &mut World, client_id: u32, bo
 /// to be online, their live `Freight` component is updated instead — writing
 /// both would double the delivery, since a component flushes on its own.
 ///
-/// An offline recipient's rows are only on disk, so the DB thread does what
-/// needs them: the merge into the stacks already there and the slot cap. A
-/// send over the cap is refused there, after the items and the fee have left
-/// the sender, and [`on_freight_refused`] puts both back.
+/// An offline recipient's rows are only on disk. Opening the send window for
+/// them reads the rows ahead ([`FreightPreview`]), so a full freight is
+/// refused here before anything moves, as Java's `new PlayerFreight(id)`
+/// does. The DB thread still merges into the stacks already there and checks
+/// the cap again; a send that beats the preview (or finds a full freight the
+/// preview missed) is refused there, and [`on_freight_refused`] puts the
+/// items and the fee back.
 pub(crate) fn handle_package_send(world: &mut World, client_id: u32, body: &[u8]) {
     let Some((recipient, lines)) = read_package_send(body) else {
         return;
@@ -889,11 +909,18 @@ pub(crate) fn handle_package_send(world: &mut World, client_id: u32, body: &[u8]
     // ALT_FREIGHT_SLOTS` — what the freight already holds counts. Only an
     // online recipient's freight is in memory; for an offline one this is the
     // new slots alone, and `AddFreightItems` checks again with the rows.
-    let slots = destination_slots(world, recipient, &moving);
+    let preview = world
+        .objects
+        .get_component::<FreightPreview>(&player_oid)
+        .filter(|p| p.recipient == recipient)
+        .map(|p| p.item_ids.clone());
+    let slots = destination_slots(world, recipient, preview.as_deref(), &moving);
     let held = world
         .objects
         .get_component::<Freight>(&recipient)
-        .map_or(0, |f| f.0.items().len() as i32);
+        .map(|f| f.0.items().len() as i32)
+        .or(preview.as_ref().map(|ids| ids.len() as i32))
+        .unwrap_or(0);
     if held + slots > world.cfg.character.freight_slots {
         send_sm_bare_to_client(
             world,
@@ -970,6 +997,18 @@ pub(crate) fn handle_package_send(world: &mut World, client_id: u32, body: &[u8]
                     .is_some_and(|t| t.is_stackable)
             })
             .collect();
+        // The preview now holds what this send stored, for a next send.
+        if let Some(p) = world
+            .objects
+            .get_component_mut::<FreightPreview>(&player_oid)
+            .filter(|p| p.recipient == recipient)
+        {
+            for row in &items {
+                if !stackable.contains(&row.item_id) || !p.item_ids.contains(&row.item_id) {
+                    p.item_ids.push(row.item_id);
+                }
+            }
+        }
         let _ = world.db.send(crate::db::DbCommand::AddFreightItems {
             owner_id: recipient,
             items,
@@ -980,6 +1019,26 @@ pub(crate) fn handle_package_send(world: &mut World, client_id: u32, body: &[u8]
         });
     }
     inventory::send_inventory_item_list(world, player_oid);
+}
+
+/// `DbEvent::FreightPreviewLoaded`: keep the offline recipient's stored
+/// freight on the sender, if they are still in game.
+pub(crate) fn on_freight_preview(
+    world: &mut World,
+    client_id: u32,
+    recipient: i32,
+    item_ids: Vec<i32>,
+) {
+    let Some(player_oid) = player_of(world, client_id) else {
+        return;
+    };
+    world.objects.add_components(
+        &player_oid,
+        FreightPreview {
+            recipient,
+            item_ids,
+        },
+    );
 }
 
 /// `DbEvent::FreightRefused`: an offline recipient's freight had no room for
@@ -1055,8 +1114,19 @@ fn account_chars(world: &World, client_id: u32) -> Vec<(i32, String)> {
 /// Java's slot math against the destination container: a non-stackable line
 /// costs one slot per unit, a stackable one costs a slot only when the freight
 /// doesn't already hold that item, and adena costs none.
-fn destination_slots(world: &World, recipient: i32, moving: &[(i32, i32, i64, i32)]) -> i32 {
+fn destination_slots(
+    world: &World,
+    recipient: i32,
+    preview: Option<&[i32]>,
+    moving: &[(i32, i32, i64, i32)],
+) -> i32 {
     let existing = world.objects.get_component::<Freight>(&recipient);
+    // `warehouse.getItemByItemId(id) == null`, against the live freight or
+    // the offline one's stored rows.
+    let holds = |item_id: i32| match existing {
+        Some(f) => f.0.count_of(item_id) > 0,
+        None => preview.is_some_and(|ids| ids.contains(&item_id)),
+    };
     let mut slots = 0;
     for &(_, item_id, count, _) in moving {
         if item_id == ADENA_ID {
@@ -1069,7 +1139,7 @@ fn destination_slots(world: &World, recipient: i32, moving: &[(i32, i32, i64, i3
             .is_some_and(|t| t.is_stackable);
         if !stackable {
             slots += count as i32;
-        } else if existing.is_none_or(|f| f.0.count_of(item_id) == 0) {
+        } else if !holds(item_id) {
             slots += 1;
         }
     }

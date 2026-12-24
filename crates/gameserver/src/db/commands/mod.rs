@@ -307,6 +307,17 @@ pub(crate) async fn run(
                 )
                 .await
             }
+            DbCommand::ControlCursedWeaponHolder {
+                item_id,
+                reputation,
+                pk_kills,
+                skill_ids,
+            } => {
+                residences::control_cursed_weapon_holder(
+                    &db, item_id, reputation, pk_kills, skill_ids,
+                )
+                .await
+            }
             DbCommand::UpdateOnlineStatus { char_id, online } => {
                 characters::update_online_status(&db, char_id, online).await
             }
@@ -784,6 +795,9 @@ pub(crate) async fn run(
                 {
                     tracing::warn!("DB thread: store pet {} failed: {e}", row.collar_object_id);
                 }
+            }
+            DbCommand::LoadFreightPreview { client_id, char_id } => {
+                commerce::load_freight_preview(&db, &event_tx, client_id, char_id).await
             }
             DbCommand::CheckPetName {
                 client_id,

@@ -169,7 +169,9 @@ pub(crate) fn handle_book_destroy(world: &mut World, client_id: u32, recipe_id: 
         })
         .unwrap_or_default();
     for (slot, page) in slots {
-        crate::game_loop::client::shortcuts::delete_shortcut(world, client_id, oid, slot, page);
+        crate::game_loop::client::shortcuts::delete_shortcut(
+            world, client_id, oid, slot, page, None,
+        );
     }
     send_recipe_book(world, oid, is_dwarven);
 }
@@ -292,18 +294,10 @@ pub(crate) fn learn_recipe(world: &mut World, client_id: u32, object_id: i32, it
         .objects
         .get_component_mut::<components::commerce::RecipeBook>(&object_id)
     {
-        if recipe.is_dwarven() {
-            book.dwarven.push(recipe.id);
-        } else {
-            book.common.push(recipe.id);
-        }
+        book.register(recipe.id, recipe.is_dwarven());
     } else {
         let mut book = components::commerce::RecipeBook::default();
-        if recipe.is_dwarven() {
-            book.dwarven.push(recipe.id);
-        } else {
-            book.common.push(recipe.id);
-        }
+        book.register(recipe.id, recipe.is_dwarven());
         world.objects.add_components(&object_id, book);
     }
 

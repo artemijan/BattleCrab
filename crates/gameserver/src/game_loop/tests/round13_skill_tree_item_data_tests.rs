@@ -83,12 +83,12 @@ fn teleport_lists_of_one_npc_merge_across_files() {
 }
 
 /// Recipes: the last duplicate id wins; the recipe scroll taught by two ids
-/// resolves to the craftable one.
+/// resolves as Java's `findAny` meets it (round 23: 138, not 436).
 #[test]
 fn recipe_lookups_match_the_dist() {
     let recipes = &dist::game_data().recipes;
     assert_eq!(recipes.get(1001).unwrap().name, "mk_R1_dagger");
-    assert_eq!(recipes.by_recipe_item_id(5008).unwrap().id, 436);
+    assert_eq!(recipes.by_recipe_item_id(5008).unwrap().id, 138);
 }
 
 /// A FIXED stone with a plain and a magical one-handed blunt look gives the

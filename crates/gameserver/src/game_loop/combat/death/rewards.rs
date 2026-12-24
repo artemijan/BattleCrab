@@ -615,10 +615,16 @@ impl DropCtx {
 fn death_rate_chance(world: &World, ctx: &DropCtx, item_id: i32) -> f64 {
     let mut rate = match ctx.by_id_chance.get(&item_id) {
         Some(&by_id) => {
-            if ctx.champion && item_id == ADENA_ID {
+            let rate = if ctx.champion && item_id == ADENA_ID {
                 by_id * ctx.champion_cfg.adenas_rewards_chance
             } else {
                 by_id
+            };
+            // `if ((itemId == ADENA_ID) && (rateChance > 100)) rateChance = 100;`
+            if item_id == ADENA_ID {
+                rate.min(100.0)
+            } else {
+                rate
             }
         }
         None if is_herb(world, item_id) => ctx.herb_chance_mult,
@@ -729,22 +735,24 @@ impl OccurrenceBudget {
         self.counter = 1;
     }
 
-    /// The post-drop bookkeeping: a line whose **computed** chance is under
-    /// 100 % spends a unit of the budget and becomes evictable. Java tests the
-    /// computed chance times the per-item override *again* on the by-id arm —
-    /// double-counting a multiplier it already applied — and this reproduces
-    /// that rather than the intent.
+    /// The post-drop bookkeeping: a line whose chance is under 100 % spends a
+    /// unit of the budget and becomes evictable. On the by-id arm Java tests
+    /// `chance * RATE_DROP_CHANCE_BY_ID`. For an ungrouped line `chance` is
+    /// the raw line chance, so that applies the per-item rate once. For a
+    /// grouped line Java passes `groupItemChance`, which already carries the
+    /// rate, and so applies it twice. J, fixed: the grouped path passes
+    /// `rated = true` and is tested as computed.
     fn record(
         &mut self,
         ctx: &DropCtx,
         item_id: i32,
-        chance: f64,
+        (chance, rated): (f64, bool),
         item: (i32, i64),
         evictable: bool,
     ) {
         let under_100 = match ctx.by_id_chance.get(&item_id) {
-            Some(&by_id) => chance * by_id < 100.0,
-            None => chance < 100.0,
+            Some(&by_id) if !rated => chance * by_id < 100.0,
+            _ => chance < 100.0,
         };
         if under_100 {
             self.counter -= 1;
@@ -770,15 +778,22 @@ impl OccurrenceBudget {
 /// independent lines: at x1 rates the group's own chances **accumulate**
 /// (`totalChance += dropItem.getChance()`) so each successive line is tested
 /// against the running total, and the group `break`s after its first payout.
-/// The port used to roll every line of every group independently at
-/// `line.chance × group.chance / 100`, which both pays out too often and
-/// weights the lines wrongly. All 17 templates with groups on this dist are
-/// the Spiked Stakato Nest mobs (22105–22121), 46 groups between them.
+/// All 17 templates with groups on this dist are the Spiked Stakato Nest mobs
+/// (22105–22121), 46 groups between them.
+///
+/// J, fixed: Java draws a fresh number for every line against the running
+/// total, so a later line's real odds are far above its own share (the third
+/// of three 10 % lines pays at 30 % of what the first two left). The
+/// cumulative test only means a roulette with **one** draw per group: here
+/// the x1 chance roll is drawn once, at the group's first line that reaches
+/// it, and reused down the group. Custom rates (`rateChance != 1`) reset the
+/// total per line and keep one draw per line, as Java's comment intends.
 fn calculate_group_drops(world: &mut World, t: &NpcTemplate, ctx: &DropCtx) -> Vec<(i32, i64)> {
     let mut budget = OccurrenceBudget::new(ctx.occurrences);
     if ctx.occurrences > 0 {
         for group in &t.drop_groups {
             let mut total_chance = 0.0;
+            let mut group_roll: Option<f64> = None;
             for drop in &group.items {
                 let rate_chance = death_rate_chance(world, ctx, drop.item_id);
                 // "only use total chance on x1, custom rates break this logic
@@ -793,7 +808,12 @@ fn calculate_group_drops(world: &mut World, t: &NpcTemplate, ctx: &DropCtx) -> V
                 if world.roll_f64() * 100.0 > ctx.gap_chance(drop.item_id) {
                     continue;
                 }
-                if world.roll_f64() * 100.0 >= group_item_chance {
+                let roll = if rate_chance == 1.0 {
+                    *group_roll.get_or_insert_with(|| world.roll_f64() * 100.0)
+                } else {
+                    world.roll_f64() * 100.0
+                };
+                if roll >= group_item_chance {
                     continue;
                 }
                 let rate_amount = death_rate_amount(world, ctx, drop.item_id);
@@ -801,7 +821,7 @@ fn calculate_group_drops(world: &mut World, t: &NpcTemplate, ctx: &DropCtx) -> V
                 budget.record(
                     ctx,
                     drop.item_id,
-                    group_item_chance,
+                    (group_item_chance, true),
                     item,
                     rate_chance == 1.0,
                 );
@@ -859,7 +879,7 @@ fn calculate_ungrouped_drops(
                     continue;
                 }
                 let item = (drop.item_id, rolled_count(world, drop, 1.0));
-                budget.record(ctx, drop.item_id, drop.chance, item, true);
+                budget.record(ctx, drop.item_id, (drop.chance, false), item, true);
                 continue;
             }
             let rate_chance = if spoil {
@@ -876,7 +896,7 @@ fn calculate_ungrouped_drops(
                 death_rate_amount(world, ctx, drop.item_id)
             };
             let item = (drop.item_id, rolled_count(world, drop, rate_amount));
-            budget.record(ctx, drop.item_id, drop.chance, item, true);
+            budget.record(ctx, drop.item_id, (drop.chance, false), item, true);
         }
     }
     let mut out = budget.finish();
@@ -1430,16 +1450,15 @@ pub(crate) fn on_die_drop_item(world: &mut World, victim_oid: i32, killer_oid: i
         }
         // `dropItem(ItemProcessType.DEATH, itemDrop, killer, true)`: scattered
         // around the corpse, and the victim is told what went.
-        if let Some(ground_oid) = crate::game_loop::items::ground_items::drop_item_from_player(
+        let _ = crate::game_loop::items::ground_items::drop_item_from_player(
             world,
             victim_oid,
             item_id,
             count,
             enchant,
             crate::game_loop::items::ground_items::DropSource::Player,
-        ) {
-            crate::game_loop::items::ground_items::set_carried(world, ground_oid, src);
-        }
+            src,
+        );
         crate::game_loop::helpers::send_sm_to_player(
             world,
             victim_oid,

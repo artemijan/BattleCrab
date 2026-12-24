@@ -79,7 +79,7 @@ fn decrease_count(world: &mut World, list_id: i32, product: &Product, value: i64
     if stock.next_restock_time == 0 {
         stock.next_restock_time = world.now_millis() + product.restock_delay_ms;
         world.scheduler.schedule(
-            world.tick + restock_ticks(product.restock_delay_ms),
+            restock_sweep_tick(world.tick + restock_ticks(product.restock_delay_ms)),
             ScheduledTask::BuyListRestock {
                 list_id,
                 item_id: product.item_id,
@@ -123,7 +123,7 @@ pub(crate) fn restart_restock_task(world: &mut World, list_id: i32, item_id: i32
     let remaining = deadline - world.now_millis();
     if remaining > 0 {
         world.scheduler.schedule(
-            world.tick + restock_ticks(remaining),
+            restock_sweep_tick(world.tick + restock_ticks(remaining)),
             ScheduledTask::BuyListRestock { list_id, item_id },
         );
     } else {
@@ -131,10 +131,14 @@ pub(crate) fn restart_restock_task(world: &mut World, list_id: i32, item_id: i32
     }
 }
 
-/// Java's restock task polls every 60 s, so a product restocks up to a minute
-/// *late* there; the port's scheduler fires on the deadline itself. The
-/// shortest delay this dist declares is an hour, so the difference is under
-/// 2 % either way.
+/// `BuyListTaskManager`'s product sweep runs at 1 s and then every 60 s from
+/// boot (`scheduleAtFixedRate(…, 1000, 60000)`) and restocks a product whose
+/// deadline is strictly past, so a restock due at `due` happens at the next
+/// beat, up to a minute late.
+fn restock_sweep_tick(due: u64) -> u64 {
+    crate::scheduler::next_sweep_tick(due, 10, 600)
+}
+
 fn restock_ticks(delay_ms: i64) -> u64 {
     (delay_ms.max(0) as u64 * crate::game_loop::time::TICKS_PER_SECOND).div_ceil(1000)
 }

@@ -16,14 +16,13 @@
 //!   shortcuts), which is where it shows.
 //! - The applied stone's `InventoryUpdate` lists a NORMAL extract item that
 //!   was destroyed as removed; Java lists it as modified.
-//! - A modification that runs out while its item sits in the warehouse ends at
-//!   the next load, not on the minute.
 //! - `onVisualLifeTimeEnd` sends the whole `UserInfo`, not only its
 //!   appearance block.
 //! - A FIXED look applied to or taken off a worn item re-derives the armor-set
 //!   skills the way an equip does. Java's `applyVisualSetSkills` instead adds
 //!   every level of the set's skills once the set minimum is met (it skips the
-//!   per-skill piece counts), until the next equip settles them.
+//!   per-skill piece counts), until the next equip settles them (J, fixed:
+//!   the per-skill piece counts are honoured at once).
 
 use commons::network::PacketReader;
 
@@ -652,22 +651,27 @@ fn end_modification(world: &mut World, player: i32, oid: i32) {
     };
     crate::game_loop::character::player_info::broadcast_user_info(world, player);
     inventory::send_inventory_update(world, player, vec![ItemChange::Modified(it)]);
+    send_restored(world, player, it.item_id, it.enchant_level);
+}
+
+/// `onVisualLifeTimeEnd`'s message: the enchanted or the plain line.
+fn send_restored(world: &World, player: i32, item_id: i32, enchant: i32) {
     let Some(client_id) = client_for_player(world, player) else {
         return;
     };
-    if it.enchant_level > 0 {
+    if enchant > 0 {
         send_sm_to_client(
             world,
             client_id,
             sm_ids::S1_S2_HAS_BEEN_RESTORED_TO_ITS_PREVIOUS_APPEARANCE_AS_ITS_TEMPORARY_MODIFICATION_HAS_EXPIRED,
-            &[SmParam::Int(it.enchant_level), SmParam::ItemName(it.item_id)],
+            &[SmParam::Int(enchant), SmParam::ItemName(item_id)],
         );
     } else {
         send_sm_to_client(
             world,
             client_id,
             sm_ids::S1_HAS_BEEN_RESTORED_TO_ITS_PREVIOUS_APPEARANCE_AS_ITS_TEMPORARY_MODIFICATION_HAS_EXPIRED,
-            &[SmParam::ItemName(it.item_id)],
+            &[SmParam::ItemName(item_id)],
         );
     }
 }
@@ -692,6 +696,36 @@ pub(crate) fn sweep(world: &mut World) {
         .collect();
     for (player, oid) in due {
         end_modification(world, player, oid);
+    }
+    // Java's manager holds the warehoused items too, and `asPlayer()` finds
+    // their online owner: the look ends on time there as well, with the
+    // `UserInfo` and the message. Its `InventoryUpdate` names an item that is
+    // not in the bag (J, fixed: not sent).
+    let stored: Vec<(i32, i32, i32, i32)> = world
+        .in_game_player_oids()
+        .filter_map(|player| {
+            let wh = world
+                .objects
+                .get_component::<crate::model::inventory::Warehouse>(&player)?;
+            Some(
+                wh.0.items()
+                    .iter()
+                    .filter(|it| it.appearance.life_time > 0 && now > it.appearance.life_time)
+                    .map(|it| (player, it.object_id, it.item_id, it.enchant_level))
+                    .collect::<Vec<_>>(),
+            )
+        })
+        .flatten()
+        .collect();
+    for (player, oid, item_id, enchant) in stored {
+        if let Some(wh) = world
+            .objects
+            .get_component_mut::<crate::model::inventory::Warehouse>(&player)
+        {
+            wh.0.set_item_appearance(oid, ItemAppearance::default());
+        }
+        crate::game_loop::character::player_info::broadcast_user_info(world, player);
+        send_restored(world, player, item_id, enchant);
     }
 }
 

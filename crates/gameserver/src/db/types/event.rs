@@ -56,6 +56,12 @@ pub enum DbEvent {
     },
     /// `DbCommand::AddFreightItems` refused: the offline recipient's freight
     /// is full.
+    /// `DbCommand::LoadFreightPreview`'s answer.
+    FreightPreviewLoaded {
+        client_id: u32,
+        char_id: i32,
+        item_ids: Vec<i32>,
+    },
     FreightRefused {
         sender_id: i32,
         items: Vec<ItemRow>,

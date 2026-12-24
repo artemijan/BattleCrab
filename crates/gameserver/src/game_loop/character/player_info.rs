@@ -398,6 +398,9 @@ pub(crate) fn char_info_state(world: &World, object_id: i32) -> server_packets::
     let clan = p
         .filter(|p| p.clan_id != 0)
         .and_then(|p| world.clans.get(&p.clan_id));
+    let fishing = world
+        .objects
+        .get_component::<crate::model::components::player::FishingSession>(&object_id);
     server_packets::CharInfoState {
         in_combat: crate::game_loop::combat::has_attack_stance(world, object_id),
         // Java gates the byte on `!isInOlympiadMode()` so a downed Olympiad
@@ -414,11 +417,8 @@ pub(crate) fn char_info_state(world: &World, object_id: i32) -> server_packets::
             .map_or(0, |w| w.level() as u8),
         clan_crest_large_id: p.map_or(0, |p| clan_crest_large_id(world, p.clan_id)),
         clan_reputation: clan.map_or(0, |c| c.reputation_score),
-        fishing_bait: world
-            .objects
-            .get_component::<crate::model::components::player::FishingSession>(&object_id)
-            .filter(|f| f.is_fishing)
-            .map(|f| (f.bait_x, f.bait_y, f.bait_z)),
+        is_fishing: fishing.is_some_and(|f| f.is_fishing),
+        fishing_bait: fishing.map_or((0, 0, 0), |f| (f.bait_x, f.bait_y, f.bait_z)),
         armor_min_enchant: crate::game_loop::items::armor_sets::max_set_enchant(world, object_id)
             .clamp(0, u8::MAX as i32) as u8,
         visual_ids: world

@@ -55,6 +55,11 @@ fn stock_of(world: &World, list_id: i32, item_id: i32) -> i64 {
     shop::stock_left(world, list_id, product)
 }
 
+/// `BuyListTaskManager`'s product sweep (1 s, then every 60 s) after `due`.
+fn restock_beat(due: u64) -> u64 {
+    crate::scheduler::next_sweep_tick(due, 10, 600)
+}
+
 fn restock_tasks(world: &World) -> Vec<ScheduledTask> {
     world
         .scheduler
@@ -178,7 +183,10 @@ fn stock_comes_back_after_the_restock_delay() {
     shop::handle_request_buy_item(&mut world, 1, &buy_body(HALL_LIST, &[(HALL_SOE, 2)]));
     assert_eq!(stock_of(&world, HALL_LIST, HALL_SOE), 3);
 
-    advance_ticks(&mut world, RESTOCK_TICKS - 1);
+    // The first 60 s sweep beat after the deadline.
+    let at = restock_beat(world.tick + RESTOCK_TICKS);
+    let wait = at - world.tick - 1;
+    advance_ticks(&mut world, wait);
     assert_eq!(stock_of(&world, HALL_LIST, HALL_SOE), 3, "not yet");
 
     advance_ticks(&mut world, 1);
@@ -202,6 +210,7 @@ fn the_restock_clock_starts_at_the_first_sale_not_the_last() {
     let (mut world, _db, _rx) = dist_shop_world(HALL_MANAGER);
     world.tick += 20; // past the Transaction flood protector
     shop::handle_request_buy_item(&mut world, 1, &buy_body(HALL_LIST, &[(HALL_SOE, 1)]));
+    let at = restock_beat(world.tick + RESTOCK_TICKS);
 
     // Half the delay later, buy again.
     advance_ticks(&mut world, RESTOCK_TICKS / 2);
@@ -215,7 +224,8 @@ fn the_restock_clock_starts_at_the_first_sale_not_the_last() {
     );
 
     // The remaining half of the *original* delay is enough.
-    advance_ticks(&mut world, RESTOCK_TICKS / 2);
+    let wait = at - world.tick;
+    advance_ticks(&mut world, wait);
     assert_eq!(
         stock_of(&world, HALL_LIST, HALL_SOE),
         HALL_SOE_STOCK,
@@ -238,7 +248,9 @@ fn boot_restores_saved_stock_and_resumes_its_timer() {
     );
     assert_eq!(stock_of(&world, HALL_LIST, HALL_SOE), 2, "restored");
 
-    advance_ticks(&mut world, RESTOCK_TICKS / 2 - 1);
+    let at = restock_beat(world.tick + RESTOCK_TICKS / 2);
+    let wait = at - world.tick - 1;
+    advance_ticks(&mut world, wait);
     assert_eq!(stock_of(&world, HALL_LIST, HALL_SOE), 2, "not yet");
     advance_ticks(&mut world, 1);
     assert_eq!(stock_of(&world, HALL_LIST, HALL_SOE), HALL_SOE_STOCK);

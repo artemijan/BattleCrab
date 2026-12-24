@@ -53,6 +53,17 @@ pub(crate) fn ms_to_ticks<T: Millis>(ms: T) -> u64 {
     ms.to_millis().div_ceil(100)
 }
 
+/// The first beat of a fixed-rate Java sweep (`scheduleAtFixedRate(task,
+/// first, period)`, both in ticks from boot) that comes strictly after
+/// `due`: a manager that acts on `currentTime > deadline` at each beat acts
+/// then, not on the deadline itself.
+pub(crate) fn next_sweep_tick(due: u64, first: u64, period: u64) -> u64 {
+    if due < first {
+        return first;
+    }
+    first + ((due - first) / period + 1) * period
+}
+
 /// A scheduled unit of work. Grows one variant per Java `schedule(...)` site as
 /// milestones land; for now it only carries the id-capturing shape and a test
 /// hook, so the loop and heap can be exercised before any real tasks exist.

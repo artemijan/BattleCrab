@@ -214,7 +214,8 @@ pub fn action_for_opcode(opcode: u8) -> Option<FloodAction> {
         }
 
         // --- one-site slots -------------------------------------------------
-        cop::REQUEST_DROP_ITEM => FloodAction::DropItem,
+        // Not `RequestDropItem`: Java returns for a dead player before
+        // `canDropItem`, so the handler charges the slot after that check.
         cop::REQUEST_BYPASS_TO_SERVER => FloodAction::ServerBypass,
         cop::MULTI_SELL_CHOOSE => FloodAction::MultiSell,
 
@@ -419,7 +420,7 @@ fn apply_punishment(
 /// call sites for these live in the **datapack scripts**, not under `java/`
 /// (the same grep blind spot `game_loop::social::chat`'s module header describes).
 #[cfg(test)]
-const UNMAPPED_ACTIONS: [FloodAction; 6] = [
+const UNMAPPED_ACTIONS: [FloodAction; 7] = [
     // `handlers/itemhandlers/RollingDice.java` / `SummonItems.java` call these
     // two; the port's item handlers do not consult them yet.
     FloodAction::RollDice,
@@ -435,6 +436,8 @@ const UNMAPPED_ACTIONS: [FloodAction; 6] = [
     // `RequestSendPost` asks `canSendMail` only after all its other checks,
     // and answers a refusal with a message, so the handler calls `gate`.
     FloodAction::SendMail,
+    // `RequestDropItem` charges it after its dead-player return.
+    FloodAction::DropItem,
 ];
 
 #[cfg(test)]
@@ -625,6 +628,8 @@ mod tests {
         assert_eq!(action_for_opcode(cop::REQUEST_DESTROY_ITEM), None);
         // So does `RequestPreviewItem`.
         assert_eq!(action_for_opcode(cop::REQUEST_PREVIEW_ITEM), None);
+        // And `RequestDropItem`, after its dead-player return.
+        assert_eq!(action_for_opcode(cop::REQUEST_DROP_ITEM), None);
         assert_eq!(
             action_for_opcode(cop::MULTI_SELL_CHOOSE),
             Some(FloodAction::MultiSell)

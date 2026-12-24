@@ -142,6 +142,9 @@ impl RecipeData {
         }
         let mut cur: Option<RecipeHolder> = None;
         let mut list: Option<List> = None;
+        // Each list id in the order the file first puts it (a replaced key
+        // keeps its place in Java's `HashMap` bucket).
+        let mut first_seen: Vec<i32> = Vec::new();
         for event in xml::events(content) {
             match event {
                 Event::Start(e) | Event::Empty(e) => match e.name().as_ref() {
@@ -209,13 +212,43 @@ impl RecipeData {
                     "materials" | "product" | "npcFee" => list = None,
                     "recipe" => {
                         if let Some(r) = cur.take() {
-                            self.by_item.insert(r.recipe_item_id, r.id);
+                            if !self.recipes.contains_key(&r.id) {
+                                first_seen.push(r.id);
+                            }
                             self.recipes.insert(r.id, r);
                         }
                     }
                     _ => {}
                 },
                 _ => {}
+            }
+        }
+        self.index_by_item(&first_seen);
+    }
+
+    /// `getRecipeByItemId`'s `_recipes.values().stream()…findAny()`: the
+    /// first recipe teaching the item in Java's `HashMap<Integer, …>` order,
+    /// that is by bucket (`id & (capacity - 1)`; an `Integer` hashes to
+    /// itself and ids stay under 2¹⁶), then by first insertion. On the dist
+    /// only item 5008 is taught twice (recipes 138 and 436, a datapack typo
+    /// kept as written), and Java meets 138.
+    fn index_by_item(&mut self, first_seen: &[i32]) {
+        // `HashMap`'s table: a power of two from 16 up, resized while the
+        // size passes 3/4 of it.
+        let mut capacity: i64 = 16;
+        while self.recipes.len() as i64 > capacity * 3 / 4 {
+            capacity *= 2;
+        }
+        let mut order: Vec<(i64, usize, i32)> = first_seen
+            .iter()
+            .enumerate()
+            .map(|(at, &id)| (i64::from(id) & (capacity - 1), at, id))
+            .collect();
+        order.sort_unstable();
+        self.by_item.clear();
+        for (_, _, id) in order {
+            if let Some(r) = self.recipes.get(&id) {
+                self.by_item.entry(r.recipe_item_id).or_insert(id);
             }
         }
     }

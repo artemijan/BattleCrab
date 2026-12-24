@@ -210,9 +210,9 @@ pub struct ManufactureStore {
 /// book (Java `Player._dwarvenRecipeBook` / `_commonRecipeBook`, keyed by
 /// `RecipeList.getId()`). Loaded from `character_recipebook`, persisted in the
 /// store transaction (the `type` column = dwarven/common, derived from
-/// `RecipeData`). Player-only. Order is kept stable (Java uses a sorted map;
-/// here insertion order — the wire packet carries a running 1-based slot index
-/// the client keys buttons by, so consistency across resends is what matters).
+/// `RecipeData`). Player-only. Each book is kept sorted by id with no
+/// repeats, as Java's `ConcurrentSkipListMap` keeps it: `RecipeBookItemList`
+/// lists the recipes in that order.
 #[derive(Component, Debug, Clone, Default)]
 pub struct RecipeBook {
     pub dwarven: Vec<i32>,
@@ -220,6 +220,19 @@ pub struct RecipeBook {
 }
 
 impl RecipeBook {
+    /// Java `registerDwarvenRecipeList` / `registerCommonRecipeList`: a
+    /// `put` into the sorted map.
+    pub fn register(&mut self, list_id: i32, dwarven: bool) {
+        let book = if dwarven {
+            &mut self.dwarven
+        } else {
+            &mut self.common
+        };
+        if let Err(at) = book.binary_search(&list_id) {
+            book.insert(at, list_id);
+        }
+    }
+
     /// Whether either book holds this recipe-list id (Java `hasRecipeList`).
     pub fn contains(&self, list_id: i32) -> bool {
         self.dwarven.contains(&list_id) || self.common.contains(&list_id)

@@ -639,6 +639,37 @@ pub(crate) fn run_paperdoll_events(world: &mut World, player_oid: i32) {
     }
 }
 
+/// `Inventory.reloadEquippedItems`'s `ItemSkillsListener` half: for every
+/// worn item, `notifyUnequiped` then `notifyEquiped`, with the item still on
+/// the paperdoll (so its own skills are retained by the "same id still
+/// equipped" rule, and an expertise that now allows an item adds them).
+/// Returns the worn object ids, in paperdoll order, for the caller's other
+/// listeners.
+pub(crate) fn reload_equipped(world: &mut World, player_oid: i32) -> Vec<i32> {
+    let Some(doll) = world
+        .objects
+        .get_component::<Inventory>(&player_oid)
+        .map(doll_of)
+    else {
+        return Vec::new();
+    };
+    let expertise = crate::game_loop::skills::expertise::expertise_level(world, player_oid);
+    let entered = entered_world(world, player_oid);
+    let mut seen = Vec::new();
+    for (slot, item) in doll.iter().enumerate() {
+        let Some(item) = item else {
+            continue;
+        };
+        if seen.contains(&item.object_id) {
+            continue;
+        }
+        seen.push(item.object_id);
+        notify_unequiped(world, player_oid, slot, item, &doll);
+        notify_equiped(world, player_oid, slot, item, &doll, expertise, entered);
+    }
+    seen
+}
+
 /// The enter-world halves:
 /// - Java's inventory restore equips each worn item before the character's
 ///   skills load, so the listener runs with expertise still `NONE`: only

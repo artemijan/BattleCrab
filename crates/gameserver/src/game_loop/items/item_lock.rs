@@ -81,9 +81,11 @@ pub(crate) fn drop_requests_of_removed(world: &mut World, player: i32) {
     else {
         return;
     };
-    for object_id in removed {
+    for (object_id, item_id) in removed {
         // `removeItemFromShortcut` first, as Java's `removeItem` orders them.
-        crate::game_loop::client::shortcuts::remove_item_from_shortcut(world, player, object_id);
+        crate::game_loop::client::shortcuts::remove_item_from_shortcut(
+            world, player, object_id, item_id,
+        );
         remove_requests_using(world, player, object_id);
     }
 }

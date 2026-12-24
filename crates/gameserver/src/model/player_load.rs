@@ -598,10 +598,8 @@ impl Player {
         // matching recipe are dropped (Java's `recipe == null` continue).
         let mut recipe_book = components::commerce::RecipeBook::default();
         for &list_id in &c.recipe_book {
-            match data.recipes.get(list_id) {
-                Some(r) if r.is_dwarven() => recipe_book.dwarven.push(list_id),
-                Some(_) => recipe_book.common.push(list_id),
-                None => {}
+            if let Some(r) = data.recipes.get(list_id) {
+                recipe_book.register(list_id, r.is_dwarven());
             }
         }
         // The HP-conditioned passives (Final Frenzy 290, Final Fortress 291)

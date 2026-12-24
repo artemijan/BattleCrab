@@ -640,18 +640,35 @@ fn cash_ticket(world: &mut World, client_id: u32, player: i32, oid: i32) {
         .objects
         .get_component::<Inventory>(&player)
         .map_or(0, |i| i.adena());
+    let asked = payout;
     let payout = payout.min(world.cfg.character.max_adena - have).max(0);
     if payout > 0 {
         inventory::add_inventory_item(world, player, ADENA_ID, payout);
     }
-    send_to_client(
-        world,
-        client_id,
+    // `addAdena(…, sendMessage = true)`: "failed to earn" for a full purse,
+    // and the out-of-pocket line once it is full.
+    let sm = if payout == 0 && asked > 0 {
+        server_packets::system_message_with(
+            sm_ids::YOU_HAVE_FAILED_TO_EARN_S1_ADENA,
+            &[SmParam::Long(asked)],
+        )
+    } else {
         server_packets::system_message_with(
             sm_ids::YOU_HAVE_EARNED_S1_ADENA,
             &[SmParam::Long(payout)],
-        ),
-    );
+        )
+    };
+    send_to_client(world, client_id, sm);
+    if have + payout == world.cfg.character.max_adena {
+        send_to_client(
+            world,
+            client_id,
+            server_packets::system_message_with(
+                sm_ids::YOU_HAVE_EXCEEDED_YOUR_OUT_OF_POCKET_ADENA_LIMIT,
+                &[],
+            ),
+        );
+    }
     let mut changes: Vec<ItemChange> = removed.into_iter().collect();
     if let Some(inv) = world.objects.get_component::<Inventory>(&player)
         && let Some(it) = inv.first_of_item(ADENA_ID)

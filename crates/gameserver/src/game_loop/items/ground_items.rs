@@ -204,6 +204,32 @@ fn auto_destroy_delay(world: &World, item_id: i32, source: DropSource) -> Option
     ))
 }
 
+/// `Item.isProtected()` for a fresh drop, as `ItemsOnGroundManager.save`
+/// reads it (-1 for the drop time). Only `Player.dropItem` protects: with
+/// `DestroyPlayerDroppedItem` an equipable item unless
+/// `DestroyEquipableItem`, without it every item. An NPC's drop
+/// (`setProtected(false)`) and any other drop keep their real stamp. A cursed
+/// weapon is never saved to the ground table, and stays -1.
+fn is_protected_drop(world: &World, item_id: i32, source: DropSource) -> bool {
+    let g = &world.cfg.general;
+    match source {
+        DropSource::CursedWeapon => true,
+        DropSource::Npc => false,
+        DropSource::Player => {
+            if g.destroy_dropped_player_item {
+                world
+                    .data
+                    .item_data
+                    .get(item_id)
+                    .is_some_and(|t| t.is_equipable())
+                    && !g.destroy_equipable_player_item
+            } else {
+                true
+            }
+        }
+    }
+}
+
 /// Build a ground item's wire view (display id = item id — no disguised items;
 /// stackable from the template).
 pub(crate) fn ground_item_view(world: &World, oid: i32) -> Option<GroundItemView> {
@@ -244,6 +270,41 @@ pub(crate) fn spawn_ground_item(
     dropper_oid: i32,
     source: DropSource,
 ) -> i32 {
+    spawn_ground_item_carrying(
+        world,
+        item_id,
+        count,
+        enchant,
+        (x, y, z),
+        dropper_oid,
+        source,
+        None,
+    )
+}
+
+/// As [`spawn_ground_item`], for a player's own item that keeps what it
+/// carries (augmentation, soul crystals, …). It is on the ground item before
+/// the toss is broadcast, so `DropItem` writes it as Java does.
+#[allow(clippy::too_many_arguments)]
+pub(crate) fn spawn_ground_item_carrying(
+    world: &mut World,
+    item_id: i32,
+    count: i64,
+    enchant: i32,
+    (x, y, z): (i32, i32, i32),
+    dropper_oid: i32,
+    source: DropSource,
+    carried: Option<crate::model::inventory::ItemInstance>,
+) -> i32 {
+    // `Item.dropMe(dropper, x, y, z)`: with a dropper the spot goes through
+    // `GeoEngine.getValidLocation` from the dropper's position, so an item
+    // never lands past a wall or a closed door; with none it lies as asked.
+    let (x, y, z) = match maybe_position(world, dropper_oid).filter(|_| dropper_oid != 0) {
+        Some(from) => world
+            .geo_of(dropper_oid)
+            .get_valid_location(from.x, from.y, from.z, x, y, z),
+        None => (x, y, z),
+    };
     let object_id = world.next_npc_object_id;
     world.next_npc_object_id += 1;
     let region = region_of(x, y);
@@ -264,15 +325,14 @@ pub(crate) fn spawn_ground_item(
                 owner_until_tick: 0,
                 protect_owner: 0,
                 protect_until_tick: 0,
-                // Java stamps `System.currentTimeMillis()` and flips it to -1
-                // for a protected item; the auto-destroy decision below is the
-                // same one, so reuse it rather than recomputing the gates.
-                drop_time_ms: if auto_destroy_delay(world, item_id, source).is_some() {
-                    commons::util::now_millis()
-                } else {
+                // `dropMe` stamps `System.currentTimeMillis()`; the stored
+                // stamp is -1 only for an item `isProtected()`.
+                drop_time_ms: if is_protected_drop(world, item_id, source) {
                     -1
+                } else {
+                    commons::util::now_millis()
                 },
-                carried: None,
+                carried,
             },
             Position {
                 x,
@@ -303,13 +363,20 @@ pub(crate) fn spawn_ground_item(
     // drop decays after `AutoDestroyDroppedItemAfter`.
     if let Some(delay_secs) = auto_destroy_delay(world, item_id, source) {
         world.scheduler.schedule(
-            world.tick + delay_secs * 10,
+            autodestroy_sweep_tick(world.tick + delay_secs * 10),
             ScheduledTask::GroundItemDecay {
                 item_object_id: object_id,
             },
         );
     }
     object_id
+}
+
+/// `ItemsAutoDestroyTaskManager` sweeps every 5 s from boot
+/// (`scheduleAtFixedRate(this, 5000, 5000)`) and decays an item once its
+/// delay is strictly past, so a decay due at `due` happens at the next beat.
+fn autodestroy_sweep_tick(due: u64) -> u64 {
+    crate::scheduler::next_sweep_tick(due, 50, 50)
 }
 
 /// `Npc.RANDOM_ITEM_DROP_LIMIT` — how far from the corpse, per axis, a drop
@@ -348,7 +415,7 @@ pub(crate) fn drop_item_from_npc(
         (1, 1)
     };
     for _ in 0..objects {
-        let (x, y, z) = npc_drop_spot(world, npc_oid, &pos);
+        let (x, y, z) = npc_drop_spot(world, &pos);
         let ground_oid = spawn_ground_item(
             world,
             item_id,
@@ -365,14 +432,13 @@ pub(crate) fn drop_item_from_npc(
 }
 
 /// `Npc.dropItem`'s landing spot: a random point within
-/// [`RANDOM_ITEM_DROP_LIMIT`] of the NPC at `pos` on x and y, 20 above it,
-/// pulled back to the last walkable cell on the way (`Item.dropMe`).
-pub(crate) fn npc_drop_spot(world: &mut World, npc_oid: i32, pos: &Position) -> (i32, i32, i32) {
+/// [`RANDOM_ITEM_DROP_LIMIT`] of the NPC at `pos` on x and y, 20 above it.
+/// [`spawn_ground_item`] then pulls it back to the last walkable cell on the
+/// way from the NPC (`Item.dropMe`).
+pub(crate) fn npc_drop_spot(world: &mut World, pos: &Position) -> (i32, i32, i32) {
     let x = pos.x + world.roll(RANDOM_ITEM_DROP_LIMIT * 2 + 1) - RANDOM_ITEM_DROP_LIMIT;
     let y = pos.y + world.roll(RANDOM_ITEM_DROP_LIMIT * 2 + 1) - RANDOM_ITEM_DROP_LIMIT;
-    world
-        .geo_of(npc_oid)
-        .get_valid_location(pos.x, pos.y, pos.z, x, y, pos.z + 20)
+    (x, y, pos.z + 20)
 }
 
 /// The landing half of `Player.dropItem(process, item, reference, …)` — the
@@ -389,16 +455,21 @@ pub(crate) fn drop_item_from_player(
     count: i64,
     enchant: i32,
     source: DropSource,
+    carried: Option<crate::model::inventory::ItemInstance>,
 ) -> Option<i32> {
     let pos = maybe_position(world, player_oid)?;
     let x = pos.x + world.roll(50) - 25;
     let y = pos.y + world.roll(50) - 25;
-    let (x, y, z) =
-        world
-            .geo_of(player_oid)
-            .get_valid_location(pos.x, pos.y, pos.z, x, y, pos.z + 20);
-    Some(spawn_ground_item(
-        world, item_id, count, enchant, x, y, z, player_oid, source,
+    let z = pos.z + 20;
+    Some(spawn_ground_item_carrying(
+        world,
+        item_id,
+        count,
+        enchant,
+        (x, y, z),
+        player_oid,
+        source,
+        carried,
     ))
 }
 
@@ -846,6 +917,14 @@ pub(crate) fn handle_request_drop_item(world: &mut World, client_id: u32, body: 
     if is_dead(world, player_oid) {
         return;
     }
+    // `canDropItem()`, charged only for a living player.
+    if !crate::game_loop::client::flood::gate(
+        world,
+        client_id,
+        crate::config::flood_protector::FloodAction::DropItem,
+    ) {
+        return;
+    }
     let item = world
         .objects
         .get_component::<Inventory>(&player_oid)
@@ -1144,8 +1223,17 @@ pub(crate) fn handle_request_drop_item(world: &mut World, client_id: u32, body: 
     }
     let count = pkt.count;
 
-    // Unequip first if worn (Java unequips before the drop, with its own update).
-    items::unequip_if_worn(world, client_id, player_oid, pkt.object_id);
+    // `if (item.isEquipped())`: `unEquipItemInSlot`, `broadcastUserInfo` and
+    // a full `sendItemList()` before the drop (no `InventoryUpdate`).
+    let worn = world
+        .objects
+        .get_component::<crate::model::inventory::Inventory>(&player_oid)
+        .is_some_and(|inv| inv.paperdoll_slot_of(pkt.object_id).is_some());
+    if worn {
+        items::unequip_recording(world, client_id, player_oid, pkt.object_id);
+        crate::game_loop::character::player_info::broadcast_user_info(world, player_oid);
+        inventory::send_inventory_item_list(world, player_oid);
+    }
 
     let src = world
         .objects
@@ -1157,25 +1245,19 @@ pub(crate) fn handle_request_drop_item(world: &mut World, client_id: u32, body: 
         return;
     };
     inventory::send_inventory_update(world, player_oid, vec![change]);
-    // `Item.dropMe` → `GeoEngine.getValidLocation(dropper, x, y, z)`: walk the
-    // cell line from the dropper to the requested point and stop at the last
-    // walkable cell, so the item lands short of a wall/closed door rather than
-    // on the far side of it.
-    let (dx, dy, dz) = world
-        .geo_of(player_oid)
-        .get_valid_location(ppos.x, ppos.y, ppos.z, pkt.x, pkt.y, pkt.z);
-    let ground_oid = spawn_ground_item(
+    // `Item.dropMe` → `GeoEngine.getValidLocation(dropper, x, y, z)`, inside
+    // `spawn_ground_item_carrying`: the item lands short of a wall/closed door
+    // rather than on the far side of it.
+    spawn_ground_item_carrying(
         world,
         item_id,
         count,
         enchant,
-        dx,
-        dy,
-        dz,
+        (pkt.x, pkt.y, pkt.z),
         player_oid,
         DropSource::Player,
+        src,
     );
-    set_carried(world, ground_oid, src);
     // Java logs a GM's drop to `GMAudit` (a log file the port does not keep),
     // and warns every GM of an adena drop of a million or more.
     if item_id == crate::data::item_data::ADENA_ID && count >= 1_000_000 {
@@ -1186,17 +1268,6 @@ pub(crate) fn handle_request_drop_item(world: &mut World, client_id: u32, body: 
         );
         tracing::warn!("{msg}");
         punishment::broadcast_message_to_gms(world, &msg);
-    }
-}
-
-/// A player's own item went to the ground: it keeps what it carries.
-pub(crate) fn set_carried(
-    world: &mut World,
-    ground_oid: i32,
-    src: Option<crate::model::inventory::ItemInstance>,
-) {
-    if let Some(g) = world.objects.get_component_mut::<GroundItem>(&ground_oid) {
-        g.carried = src;
     }
 }
 
@@ -1280,7 +1351,7 @@ pub(crate) fn restore_from_db(world: &mut World, rows: &[crate::db::GroundItemRo
             let elapsed_ms = (now - drop_time_ms).max(0);
             let remaining_ms = (delay_secs as i64 * 1000 - elapsed_ms).max(0);
             world.scheduler.schedule(
-                world.tick + crate::scheduler::ms_to_ticks(remaining_ms),
+                autodestroy_sweep_tick(world.tick + crate::scheduler::ms_to_ticks(remaining_ms)),
                 ScheduledTask::GroundItemDecay {
                     item_object_id: object_id,
                 },

@@ -814,7 +814,7 @@ fn ground_item_decays_after_lifetime() {
     );
 
     // Jump past the 600 s lifetime and fire the scheduled decay.
-    world.tick += 600 * 10 + 1;
+    world.tick += 600 * 10 + 50; // the next 5 s sweep beat
     apply_due_tasks(&mut world);
     assert!(
         !world
@@ -846,7 +846,7 @@ fn player_ground_item_persists_when_destroy_player_dropped_off() {
     drain(&mut rx);
     let item_oid = drop_adena(&mut world, 1, 9300, 100);
 
-    world.tick += 600 * 10 + 1;
+    world.tick += 600 * 10 + 50; // the next 5 s sweep beat
     apply_due_tasks(&mut world);
     assert!(
         world
@@ -873,7 +873,7 @@ fn npc_ground_item_decays_regardless_of_player_flag() {
         "npc drop on ground"
     );
 
-    world.tick += 600 * 10 + 1;
+    world.tick += 600 * 10 + 50; // the next 5 s sweep beat
     apply_due_tasks(&mut world);
     assert!(
         !world
@@ -905,7 +905,7 @@ fn herbs_decay_on_their_own_shorter_clock() {
     let coin = spawn_ground_item(&mut world, 57, 100, 0, 100, 200, 0, 0, DropSource::Npc);
 
     // Past 60 s: the herb is gone, the coin is not.
-    world.tick += 60 * 10 + 1;
+    world.tick += 60 * 10 + 50; // the next 5 s sweep beat
     apply_due_tasks(&mut world);
     assert!(
         !world.objects.has_component::<GroundItem>(&herb),
@@ -917,7 +917,7 @@ fn herbs_decay_on_their_own_shorter_clock() {
     );
 
     // Past 600 s the coin goes too.
-    world.tick += 600 * 10 + 1;
+    world.tick += 600 * 10 + 50; // the next 5 s sweep beat
     apply_due_tasks(&mut world);
     assert!(!world.objects.has_component::<GroundItem>(&coin));
 }
@@ -939,7 +939,7 @@ fn herbs_decay_even_with_the_ordinary_destroyer_off() {
 
     let herb = spawn_ground_item(&mut world, 8600, 1, 0, 100, 200, 0, 0, DropSource::Npc);
     let coin = spawn_ground_item(&mut world, 57, 100, 0, 100, 200, 0, 0, DropSource::Npc);
-    world.tick += 60 * 10 + 1;
+    world.tick += 60 * 10 + 50; // the next 5 s sweep beat
     apply_due_tasks(&mut world);
     assert!(
         !world.objects.has_component::<GroundItem>(&herb),
@@ -969,7 +969,7 @@ fn a_player_dropped_herb_follows_the_player_gate() {
     let _rx = ingame_player_access(&mut world, 1, 9300, 0);
 
     let kept = spawn_ground_item(&mut world, 8600, 1, 0, 100, 200, 0, 0, DropSource::Player);
-    world.tick += 60 * 10 + 1;
+    world.tick += 60 * 10 + 50; // the next 5 s sweep beat
     apply_due_tasks(&mut world);
     assert!(
         world.objects.has_component::<GroundItem>(&kept),
@@ -978,7 +978,7 @@ fn a_player_dropped_herb_follows_the_player_gate() {
 
     world.cfg.general.autodestroy_item_after = 600;
     let swept = spawn_ground_item(&mut world, 8600, 1, 0, 100, 200, 0, 0, DropSource::Player);
-    world.tick += 60 * 10 + 1;
+    world.tick += 60 * 10 + 50; // the next 5 s sweep beat
     apply_due_tasks(&mut world);
     assert!(
         !world.objects.has_component::<GroundItem>(&swept),
@@ -1005,7 +1005,7 @@ fn an_item_auto_destroy_time_overrides_the_config_delay() {
     let _rx = ingame_player_access(&mut world, 1, 9300, 0);
 
     let coin = spawn_ground_item(&mut world, 57, 100, 0, 100, 200, 0, 0, DropSource::Npc);
-    world.tick += 10 * 10 + 1;
+    world.tick += 10 * 10 + 50; // the next 5 s sweep beat
     apply_due_tasks(&mut world);
     assert!(
         !world.objects.has_component::<GroundItem>(&coin),
@@ -1014,7 +1014,7 @@ fn an_item_auto_destroy_time_overrides_the_config_delay() {
 
     world.cfg.general.autodestroy_item_after = 0;
     let kept = spawn_ground_item(&mut world, 57, 100, 0, 100, 200, 0, 0, DropSource::Npc);
-    world.tick += 10 * 10 + 1;
+    world.tick += 10 * 10 + 50; // the next 5 s sweep beat
     apply_due_tasks(&mut world);
     assert!(
         world.objects.has_component::<GroundItem>(&kept),
@@ -1114,9 +1114,7 @@ fn an_item_with_a_visual_id_cannot_be_discarded() {
 /// new item writes 0 and 0.
 #[test]
 fn a_dropped_instance_shows_its_augment_and_soul_crystals() {
-    use crate::game_loop::items::ground_items::{
-        DropSource, ground_item_view, set_carried, spawn_ground_item,
-    };
+    use crate::game_loop::items::ground_items::{DropSource, ground_item_view, spawn_ground_item};
     let (mut world, ..) = admin_world();
     world.id_pool = 0x4000_0000..0x4000_0100;
     let ground = spawn_ground_item(&mut world, 2551, 1, 0, 100, 200, -3000, 0, DropSource::Npc);
@@ -1128,7 +1126,11 @@ fn a_dropped_instance_shows_its_augment_and_soul_crystals() {
     carried.augment_option1 = 111;
     carried.ensoul_options = [0, 77];
     carried.ensoul_special_option = 88;
-    set_carried(&mut world, ground, Some(carried));
+    world
+        .objects
+        .get_component_mut::<crate::model::components::commerce::GroundItem>(&ground)
+        .unwrap()
+        .carried = Some(carried);
     let view = ground_item_view(&world, ground).unwrap();
     assert!(view.augmented);
     assert_eq!(view.special_abilities, 1, "the regular slots only");

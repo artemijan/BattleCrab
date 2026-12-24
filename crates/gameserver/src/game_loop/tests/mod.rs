@@ -365,6 +365,7 @@ mod round22_quests_b8_seeds_tauti_tests;
 mod round22_quests_b9_exalted_atelia_tests;
 mod round23_backlog_admin_tests;
 mod round23_backlog_bosses_tests;
+mod round23_backlog_items_data_tests;
 mod round23_backlog_net_a_tests;
 mod round23_backlog_net_b_tests;
 mod round23_backlog_npc_ai_tests;

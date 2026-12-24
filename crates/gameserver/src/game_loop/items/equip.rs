@@ -186,11 +186,32 @@ pub(crate) fn use_equippable_item_now(
     }
 }
 
+/// `Inventory.restore`: a worn hero item of a character who is neither a GM
+/// nor a hero (`Hero.isHero`, known before the restore) is loaded into the
+/// bag instead (`setItemLocation(INVENTORY)`).
+pub(crate) fn unwear_hero_items_at_restore(world: &World, chr: &mut crate::db::CharData) {
+    if world.data.admin.is_gm(chr.access_level) || world.olympiad.is_hero(chr.object_id) {
+        return;
+    }
+    for row in &mut chr.items {
+        if row.loc == "PAPERDOLL"
+            && world
+                .data
+                .item_data
+                .get(row.item_id)
+                .is_some_and(|t| t.is_hero_item())
+        {
+            row.loc = "INVENTORY".to_string();
+        }
+    }
+}
+
 /// The player half of `Inventory.equipItem`, ahead of its slot rules: nothing
-/// goes on while a private store is open, and a hero item only on a hero or a
-/// GM. (Its arrow-grade rule is `ranged::equip_ammunition`'s grade match: the
-/// port loads ammunition there and on a bow's equip, never by `UseItem`.)
+/// goes on while a private store is open, arrows (bolts) only of the bow's
+/// (crossbow's) own grade when one is in the right hand, and a hero item only
+/// on a hero or a GM.
 pub(crate) fn may_equip(world: &World, object_id: i32, item_id: i32) -> bool {
+    use crate::data::item_data::kinds::{EtcItemType, WeaponType};
     let Some(p) = world
         .objects
         .get_component::<crate::model::Player>(&object_id)
@@ -199,6 +220,30 @@ pub(crate) fn may_equip(world: &World, object_id: i32, item_id: i32) -> bool {
     };
     if p.store_type != 0 {
         return false;
+    }
+    // "Equip only identical grade arrows."
+    if let Some(t) = world.data.item_data.get(item_id)
+        && let Some((weapon_type, weapon)) = world
+            .objects
+            .get_component::<Inventory>(&object_id)
+            .map(|inv| inv.paperdoll_item_id(crate::model::inventory::PaperdollSlot::RHand))
+            .and_then(|id| {
+                Some((
+                    world.data.item_data.weapon_type(id),
+                    world.data.item_data.get(id)?,
+                ))
+            })
+    {
+        let ammunition = match weapon_type {
+            WeaponType::Bow => t.etc_item_type == EtcItemType::Arrow,
+            WeaponType::Crossbow | WeaponType::TwoHandCrossbow => {
+                t.etc_item_type == EtcItemType::Bolt
+            }
+            _ => false,
+        };
+        if ammunition && weapon.crystal_type.plus() != t.crystal_type.plus() {
+            return false;
+        }
     }
     let hero_item = world
         .data
@@ -519,6 +564,42 @@ fn apply_paperdoll_change(world: &mut World, client_id: u32, object_id: i32, cha
     refresh_equip_state(world, client_id, object_id);
 }
 
+/// `Inventory.reloadEquippedItems`, the tail of `regiveTemporarySkills` on
+/// a subclass switch: every listener is told each worn item came off and went
+/// back on. The item skills follow the new expertise (and re-fire their
+/// `ON_UNEQUIP`/`ON_EQUIP` skills), the augment bonus is dropped and put back
+/// only where the grade now allows it, a weapon's shots are uncharged, the
+/// armor sets are re-derived, and `ExUserInfoEquipSlot` goes out.
+pub(crate) fn reload_equipped_items(world: &mut World, client_id: u32, object_id: i32) {
+    let worn = super::item_skills::reload_equipped(world, object_id);
+    let mut weapon = false;
+    for &item_oid in &worn {
+        crate::game_loop::stats::options::remove_item_options(world, object_id, item_oid);
+        super::enchant_options::clear(world, object_id, item_oid);
+        super::ensoul::clear_item(world, object_id, item_oid);
+        if grade_permits_item_skills(world, object_id, item_oid) {
+            crate::game_loop::stats::options::apply_item_options(world, object_id, item_oid);
+            super::enchant_options::apply(world, object_id, item_oid);
+            super::ensoul::apply_item(world, object_id, item_oid);
+        }
+        weapon |= world
+            .objects
+            .get_component::<Inventory>(&object_id)
+            .and_then(|inv| inv.by_object_id(item_oid))
+            .and_then(|it| world.data.item_data.get(it.item_id))
+            .is_some_and(|t| t.kind == crate::data::item_data::kinds::ItemKind::Weapon);
+    }
+    if weapon
+        && let Some(p) = world
+            .objects
+            .get_component_mut::<crate::model::Player>(&object_id)
+    {
+        p.charged_shots = 0;
+    }
+    refresh_equip_state(world, client_id, object_id);
+    refresh_after_paperdoll_change(world, object_id);
+}
+
 /// `!item.getCrystalType().isGreater(player.getExpertiseLevel())`.
 fn grade_permits_item_skills(world: &World, object_id: i32, item_oid: i32) -> bool {
     let grade = world
@@ -559,6 +640,7 @@ pub(crate) fn destroy_item_by_id(
         .get_component_mut::<Inventory>(&owner_oid)
         .map(|inv| inv.remove_item(item_id, count))
         .unwrap_or_default();
+    drop_pet_rows_of_destroyed(world, owner_oid, &changes);
     let unequipped = unequipped_by_removal(&before, &changes);
     if !unequipped.is_empty() {
         // An offline owner has no client; the packet halves no-op on id 0 while
@@ -568,6 +650,33 @@ pub(crate) fn destroy_item_by_id(
         finish_equipped_item_destroyed(world, client_id, owner_oid, &unequipped);
     }
     changes
+}
+
+/// `ItemManager.destroyItem`'s "If it's a pet control item, delete the pet as
+/// well": every collar a destroy takes whole drops its `pets` row (and the
+/// owner's in-memory pet record) with it.
+fn drop_pet_rows_of_destroyed(
+    world: &mut World,
+    owner_oid: i32,
+    changes: &[crate::model::inventory::ItemChange],
+) {
+    for change in changes {
+        let crate::model::inventory::ItemChange::Removed(item) = change else {
+            continue;
+        };
+        if !world.data.pet_data.is_pet_collar(item.item_id) {
+            continue;
+        }
+        if let Some(p) = world
+            .objects
+            .get_component_mut::<crate::model::components::summons::PlayerPets>(&owner_oid)
+        {
+            p.0.remove(&item.object_id);
+        }
+        let _ = world.db.send(crate::db::DbCommand::DeletePetRow {
+            collar_object_id: item.object_id,
+        });
+    }
 }
 
 /// Java `Player.destroyItem(…, item, count, …, sendMessage = true)`: its own
@@ -617,6 +726,7 @@ pub(crate) fn destroy_item_by_object_id(
         .objects
         .get_component_mut::<Inventory>(&owner_oid)
         .and_then(|inv| inv.remove_by_object_id(object_id, count))?;
+    drop_pet_rows_of_destroyed(world, owner_oid, std::slice::from_ref(&change));
     let unequipped = unequipped_by_removal(&before, std::slice::from_ref(&change));
     if !unequipped.is_empty() {
         let client_id = crate::game_loop::helpers::client_for_player(world, owner_oid).unwrap_or(0);

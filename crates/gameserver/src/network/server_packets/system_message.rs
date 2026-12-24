@@ -318,6 +318,7 @@ pub mod sm_ids {
     pub const YOU_HAVE_EARNED_S1_ADENA: i16 = 52;
     pub const YOU_HAVE_EARNED_S2_S1_S: i16 = 53;
     pub const YOU_HAVE_EARNED_S1: i16 = 54;
+    pub const YOU_HAVE_FAILED_TO_EARN_S1_ADENA: i16 = 58;
     // Soul crystals (Q350 "Enhance Your Weapon") — the absorb flavour trio.
     // `BROKE` is unreachable on this dist: Q350's only `exchangeCrystal` call
     // passes `broke = false`. It is carried anyway as the pair to `SUCCEEDED`,

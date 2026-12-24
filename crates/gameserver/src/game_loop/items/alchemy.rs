@@ -158,20 +158,30 @@ fn convert(
 }
 
 /// `RequestAlchemyTryMixCube` (ex 0x101).
+///
+/// `readImpl`: a line count outside 1–4 leaves the list empty, which runs on
+/// to `FAIL_ITEM_WRONG` (no air stones); an item count outside 1–10000 sets
+/// the list to `null`, so `runImpl` dies on it after the busy and skill
+/// checks with no answer (`items` is `None` here).
 pub(crate) fn handle_mix_cube(world: &mut World, client_id: u32, body: &[u8]) {
     let mut r = PacketReader::new(body);
-    let Some(lines) = r.read_i32().filter(|n| (1..=CUBE_SLOTS).contains(n)) else {
+    let Some(lines) = r.read_i32() else {
         return;
     };
-    let mut items: Vec<(i32, i64)> = Vec::new();
-    for _ in 0..lines {
-        let (Some(id), Some(count)) = (r.read_i32(), r.read_i64()) else {
-            return;
-        };
-        if !(1..=CUBE_MOST).contains(&count) {
-            return;
+    let mut items: Option<Vec<(i32, i64)>> = Some(Vec::new());
+    if (1..=CUBE_SLOTS).contains(&lines) {
+        for _ in 0..lines {
+            let (Some(id), Some(count)) = (r.read_i32(), r.read_i64()) else {
+                return;
+            };
+            if !(1..=CUBE_MOST).contains(&count) {
+                items = None;
+                break;
+            }
+            if let Some(list) = items.as_mut() {
+                list.push((id, count));
+            }
         }
-        items.push((id, count));
     }
     let Some(oid) = world
         .player_oid(client_id)
@@ -183,7 +193,7 @@ pub(crate) fn handle_mix_cube(world: &mut World, client_id: u32, body: &[u8]) {
         send_sm_bare_to_client(world, client_id, message);
         return;
     }
-    let (outcome, shares) = match mix(world, client_id, oid, &items) {
+    let (outcome, shares) = match mix(world, client_id, oid, items.as_deref()) {
         Ok(shares) => (CubeOutcome::SuccessNormal, shares),
         // An object id the bag does not hold: Java returns with no answer.
         Err(None) => return,
@@ -237,7 +247,8 @@ fn appraise(
                 Some(sm_ids::YOU_CANNOT_COMBINE_ITEMS_THAT_HAVE_BEEN_ENCHANTED_OR_AUGMENTED),
             )));
         }
-        price += worth * count;
+        // Java's `long` sum wraps; a negative total is refused below.
+        price = worth.wrapping_mul(count).wrapping_add(price);
         if item.item_id == ELCYUM_CRYSTAL {
             elcyum = count;
         } else if i == 3 {
@@ -276,14 +287,21 @@ fn mix(
     world: &mut World,
     client_id: u32,
     oid: i32,
-    items: &[(i32, i64)],
+    items: Option<&[(i32, i64)]>,
 ) -> Result<Vec<(CubeShare, i32, i64)>, Option<CubeRefusal>> {
     if known_skill_level(world, oid, ALCHEMY_CUBE).is_none() && !is_gm(world, oid) {
         return Err(Some((CubeOutcome::FailSkillWrong, None)));
     }
+    // Java's `null` list: the first loop throws.
+    let items = items.ok_or(None)?;
     let (price, elcyum) = appraise(world, oid, items)?;
-    let share = if items.len() < 3 { 0.3 } else { 0.5 };
-    let mut stones = ((price / 5000) as f64 * share) as i64;
+    if price < 0 {
+        return Err(Some((CubeOutcome::FailItemWrong, None)));
+    }
+    // `(int) Math.floor((itemsPrice / 5000) * (size < 3 ? 0.3f : 0.5f))`: a
+    // float product, and the `(int)` cast saturates.
+    let share: f32 = if items.len() < 3 { 0.3 } else { 0.5 };
+    let mut stones: i32 = (((price / 5000) as f32) * share).floor() as i32;
     if stones <= 0 {
         return Err(Some((CubeOutcome::FailItemWrong, None)));
     }
@@ -305,8 +323,11 @@ fn mix(
     // One in a hundred for every thousand crystals.
     let bonus = world.roll_f64() * 100.0 < (elcyum / 1000) as f64;
     if bonus {
-        stones *= elcyum.min(2);
+        // `airStonesCount *= Math.min(elcyumCrystals, 2)`: an `int` compound
+        // assignment, so the long product narrows (wraps).
+        stones = (i64::from(stones) * elcyum.min(2)) as i32;
     }
+    let stones = i64::from(stones);
     inventory::give_item_with_earned_message(world, client_id, oid, AIR_STONE, stones);
     crate::game_loop::quests::notify_item_create(world, client_id, oid, AIR_STONE);
     let share = if bonus {
