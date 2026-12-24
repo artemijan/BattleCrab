@@ -235,7 +235,11 @@ fn a_monster_jumping_layers_mid_walk_goes_home() {
     world.tick += 2;
     crate::game_loop::space::visibility::movement_tick(&mut world);
     let pos = *world.objects.get_component::<Position>(&NPC_OID).unwrap();
-    assert_eq!((pos.x, pos.y, pos.z), (1000, 1000, 0), "back on the spawn");
+    assert_eq!(
+        (pos.x, pos.y, pos.z),
+        (1000, 1000, 5),
+        "back on the spawn (teleToLocation's z + 5)"
+    );
     assert!(!world.objects.has_component::<Movement>(&NPC_OID));
     assert_eq!(
         hate_on(&world, NPC_OID, 77),

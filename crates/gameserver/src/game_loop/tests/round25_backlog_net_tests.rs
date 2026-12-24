@@ -213,6 +213,11 @@ fn an_npc_spending_mp_broadcasts_its_status() {
     let mut rx = ingame_player(&mut world, CID, ME, SPOT.0, SPOT.1, SPOT.2);
     let npc = game_loop::npc::spawn_npc_at(&mut world, 30001, SPOT.0 + 50, SPOT.1, SPOT.2, 0)
         .expect("spawned");
+    // The test template carries no MP; give it some to spend.
+    if let Some(v) = world.objects.get_component_mut::<Vitals>(&npc) {
+        v.max_mp = 100;
+        v.cur_mp = 100.0;
+    }
     drain(&mut rx);
     game_loop::helpers::spend_mp(&mut world, npc, 0.0);
     assert!(!has_opcode(

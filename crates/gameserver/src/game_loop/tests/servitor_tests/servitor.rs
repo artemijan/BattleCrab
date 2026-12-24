@@ -1180,7 +1180,9 @@ fn a_servitor_teleports_with_its_owner() {
 
     let owner = *world.objects.get_component::<Position>(&OWNER).unwrap();
     let pos = *world.objects.get_component::<Position>(&s).unwrap();
-    assert_eq!((pos.x, pos.y, pos.z), (owner.x, owner.y, owner.z));
+    // `teleToLocation(owner)`: the owner's z, snapped to the geodata (none
+    // loaded here) and raised 5 — on real ground the two stand level.
+    assert_eq!((pos.x, pos.y, pos.z), (owner.x, owner.y, owner.z + 5));
     assert_eq!((pos.x, pos.y), (5_000, 5_000));
     assert!(is_following(&world, s));
     assert!(!world.objects.has_component::<SummonHold>(&s));

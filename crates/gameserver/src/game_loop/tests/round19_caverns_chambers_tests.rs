@@ -160,7 +160,8 @@ fn a_lost_golem_runs_off_and_walks_home() {
     pass(&mut world, 1);
     assert!(running(&world, golem), "it runs off");
     pass(&mut world, 6);
-    assert_eq!(pos_of(&world, golem), Some(home));
+    // Teleported home: teleToLocation's z + 5.
+    assert_eq!(pos_of(&world, golem), Some((home.0, home.1, home.2 + 5)));
     assert!(!running(&world, golem), "and walks again");
 }
 

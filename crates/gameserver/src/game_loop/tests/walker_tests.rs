@@ -138,7 +138,11 @@ fn a_conveyor_route_teleports_back_to_the_spawn_point() {
     walk_one_leg(&mut world); // → node 1
     walk_one_leg(&mut world); // → node 2, the last
     let pos = crate::game_loop::space::position::maybe_position(&world, WALKER).unwrap();
-    assert_eq!((pos.x, pos.y, pos.z), (0, 0, 0), "back at the spawn point");
+    assert_eq!(
+        (pos.x, pos.y, pos.z),
+        (0, 0, 5),
+        "back at the spawn point (teleToLocation's z + 5)"
+    );
     assert_eq!(visited(&mut world, 2), vec![0, 1]);
 }
 

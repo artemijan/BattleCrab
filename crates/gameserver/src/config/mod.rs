@@ -359,7 +359,7 @@ impl Config {
     /// The runtime bundle the game thread keeps on `World`.
     pub fn combat(&self) -> CombatConfig {
         CombatConfig {
-            server: ServerConfig::default(),
+            server: self.server.clone(),
             character: self.character.clone(),
             npc: self.npc.clone(),
             rates: self.rates.clone(),

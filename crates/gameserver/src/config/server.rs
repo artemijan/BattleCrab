@@ -49,6 +49,31 @@ pub const DATABASE_CONFIG_FILE: &str = "config/Database.ini";
 /// The thread-pool keys — Java's `ThreadConfig` (`commons/config`).
 pub const THREADS_CONFIG_FILE: &str = "config/Threads.ini";
 
+/// A `*NameTemplate` regex (`Server.ini`). Its default is Java's `.*`, the
+/// same as a missing key, so a config built from `Default` accepts names
+/// rather than refusing every one against an empty pattern.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct NameTemplate(pub String);
+
+impl Default for NameTemplate {
+    fn default() -> Self {
+        Self(".*".to_string())
+    }
+}
+
+impl std::ops::Deref for NameTemplate {
+    type Target = str;
+    fn deref(&self) -> &str {
+        &self.0
+    }
+}
+
+impl From<&str> for NameTemplate {
+    fn from(s: &str) -> Self {
+        Self(s.to_string())
+    }
+}
+
 #[derive(Debug, Clone, Default)]
 pub struct ServerConfig {
     // Network binding.
@@ -79,9 +104,9 @@ pub struct ServerConfig {
     pub script_root: String,
 
     // Player / world limits.
-    pub pet_name_template: String,
-    pub clan_name_template: String,
-    pub char_name_template: String,
+    pub pet_name_template: NameTemplate,
+    pub clan_name_template: NameTemplate,
+    pub char_name_template: NameTemplate,
     pub max_characters_number_per_account: i32,
     pub maximum_online_users: i32,
 
@@ -180,9 +205,9 @@ impl ServerConfig {
             datapack_root: super::datapack_path(root, &p.get_string("DatapackRoot", ".")),
             script_root: super::datapack_path(root, &p.get_string("ScriptRoot", "./data/scripts")),
 
-            pet_name_template: p.get_string("PetNameTemplate", ".*"),
-            clan_name_template: p.get_string("ClanNameTemplate", ".*"),
-            char_name_template: p.get_string("CnameTemplate", ".*"),
+            pet_name_template: NameTemplate(p.get_string("PetNameTemplate", ".*")),
+            clan_name_template: NameTemplate(p.get_string("ClanNameTemplate", ".*")),
+            char_name_template: NameTemplate(p.get_string("CnameTemplate", ".*")),
             max_characters_number_per_account: p.get_int("CharMaxNumber", 7),
             maximum_online_users: p.get_int("MaximumOnlineUsers", 100),
 

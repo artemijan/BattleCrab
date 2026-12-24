@@ -656,8 +656,9 @@ fn a_hit_makes_antharas_cast() {
         level: 1,
         ..Default::default()
     });
-    // In combat: the hit's own `addDamageHate` already ran.
+    // In combat: the hit's own `addDamageHate` and stance already ran.
     add_hate(&mut world, ANTHARAS_OID, ATTACKER, 1.0, 0.0);
+    crate::game_loop::combat::npc_client_start_auto_attack(&mut world, ANTHARAS_OID);
     while rx.try_recv().is_ok() {}
 
     // No jitter, then the tail's opening roll.
@@ -780,8 +781,8 @@ fn the_heart_admits_waits_and_spawns_antharas() {
         .unwrap();
     assert_eq!(
         (boss_pos.x, boss_pos.y, boss_pos.z),
-        (181323, 114850, -7623),
-        "on the platform"
+        (181323, 114850, -7618),
+        "on the platform (teleToLocation's z + 5)"
     );
     // The region index followed the cross-region teleport.
     let new_region = crate::world::region_of(181323, 114850);
@@ -1317,8 +1318,8 @@ fn a_fifteen_minute_idle_resets_antharas() {
         .unwrap();
     assert_eq!(
         (p.x, p.y, p.z),
-        (185_708, 114_298, -8_221),
-        "parked at his resting spot"
+        (185_708, 114_298, -8_216),
+        "parked at his resting spot (teleToLocation's z + 5)"
     );
 }
 
@@ -1803,7 +1804,11 @@ fn a_walk_that_does_not_arrive_is_retried_then_forced() {
         .objects
         .get_component::<Position>(&ANTHARAS_OID)
         .unwrap();
-    assert_eq!((p.x, p.y, p.z), FEAR_POINT, "put on the point");
+    assert_eq!(
+        (p.x, p.y, p.z),
+        (FEAR_POINT.0, FEAR_POINT.1, FEAR_POINT.2 + 5),
+        "put on the point (teleToLocation's z + 5)"
+    );
     assert_eq!(storm(&world).state, SANDSTORM_WALKING);
 
     crate::game_loop::antharas::handle_fear_move_timeover(&mut world, ANTHARAS_OID);
@@ -1947,6 +1952,7 @@ fn manage_skills_waits_for_his_ai_and_for_combat() {
 
     // In combat but his AI off: nothing.
     add_hate(&mut world, ANTHARAS_OID, ATTACKER, 1.0, 0.0);
+    crate::game_loop::combat::npc_client_start_auto_attack(&mut world, ANTHARAS_OID);
     world.objects.add_components(&ANTHARAS_OID, CoreAiDisabled);
     crate::game_loop::antharas::manage_and_cast(&mut world, ANTHARAS_OID);
     assert_eq!(casting_skill(&world, ANTHARAS_OID), None, "AI off");

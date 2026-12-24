@@ -78,55 +78,73 @@ fn the_block_arc_and_roll_shape_follow_calc_shld_use() {
     assert_eq!(rolls_left(&world), 1);
 }
 
-/// `updatePosition` reads the live move speed each tick: a leg timed at half
-/// the mover's current speed is rebased when the tick sees the change, from
-/// where the mover stands, with the ticks left halved.
+/// `updatePosition` reads the live move speed each tick: the speed a leg was
+/// started with does not matter, so a leg stored at half the mover's speed
+/// moves and arrives in step with the same leg stored at the full speed.
 #[test]
-fn a_speed_change_mid_leg_rebases_the_leg_in_progress() {
+fn a_speed_change_mid_leg_moves_at_the_live_speed() {
     let mut world = two_players();
     place(&mut world, A, 0, 0, 0);
+    place(&mut world, B, 0, 0, 0);
     let speed = world
         .objects
         .get_component::<Speeds>(&A)
         .map(Speeds::move_speed)
         .unwrap();
     assert!(speed > 0.0);
-    let start = world.tick;
-    world.objects.add_components(
-        &A,
-        Movement(MoveData {
-            start_x: 0,
-            start_y: 0,
-            start_z: 0,
-            dest_x: 1000,
-            dest_y: 0,
-            dest_z: 0,
-            start_tick: start,
-            total_ticks: 100,
-            speed: speed / 2.0,
-            geo_path: None,
-            progress: None,
-            last_broadcast_tick: None,
-        }),
+    assert_eq!(
+        world
+            .objects
+            .get_component::<Speeds>(&B)
+            .map(Speeds::move_speed),
+        Some(speed)
     );
+    let start = world.tick;
+    for (oid, stored) in [(A, speed / 2.0), (B, speed)] {
+        world.objects.add_components(
+            &oid,
+            Movement(MoveData {
+                start_x: 0,
+                start_y: 0,
+                start_z: 0,
+                dest_x: 1000,
+                dest_y: 0,
+                dest_z: 0,
+                start_tick: start,
+                total_ticks: (10.0 * 1000.0 / stored) as u64,
+                speed: stored,
+                geo_path: None,
+                progress: None,
+                last_broadcast_tick: None,
+            }),
+        );
+    }
+    let x = |world: &World, oid: i32| world.objects.get_component::<Position>(&oid).unwrap().x;
     world.tick = start + 10;
     crate::model::movement::tick(&mut world);
-    let pos = *world.objects.get_component::<Position>(&A).unwrap();
-    assert_eq!(pos.x, 100, "a tenth of the way, as timed so far");
-    let m = world
-        .objects
-        .get_component::<Movement>(&A)
-        .unwrap()
-        .0
-        .clone();
-    assert_eq!(m.start_tick, start + 10);
-    assert_eq!(m.total_ticks, 45, "90 ticks left at half the speed");
-    assert_eq!(m.speed, speed);
-
-    world.tick = start + 10 + 45;
-    let out = crate::model::movement::tick(&mut world);
-    assert!(out.arrived.contains(&A));
-    assert_eq!(world.objects.get_component::<Position>(&A).unwrap().x, 1000);
+    assert!(x(&world, A) > 0, "on its way");
+    assert_eq!(
+        x(&world, A),
+        x(&world, B),
+        "the live speed, not the stored one"
+    );
+    let mut arrived = None;
+    for _ in 0..1000 {
+        world.tick += 1;
+        let out = crate::model::movement::tick(&mut world);
+        assert_eq!(
+            out.arrived.contains(&A),
+            out.arrived.contains(&B),
+            "they arrive together"
+        );
+        if out.arrived.contains(&A) {
+            arrived = Some(world.tick);
+            break;
+        }
+        assert_eq!(x(&world, A), x(&world, B));
+    }
+    assert!(arrived.is_some(), "the leg ends");
+    assert_eq!(x(&world, A), 1000);
 }
 
 /// Java's `teleToLocation(…, int randomOffset, …)` runs its scatter block

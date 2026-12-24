@@ -82,7 +82,11 @@ fn a_mob_dragged_past_the_leash_teleports_home_at_full_hp() {
 
     ai::npc_ai_tick(&mut world);
 
-    assert_eq!(pos_of(&world, MOB), (0, 0, 0), "teleported onto its spawn");
+    assert_eq!(
+        pos_of(&world, MOB),
+        (0, 0, 5),
+        "teleported onto its spawn (teleToLocation's z + 5)"
+    );
     let v = world.objects.get_component::<Vitals>(&MOB).unwrap();
     assert_eq!(v.cur_hp, v.max_hp as f64, "healed to full HP");
     assert_eq!(v.cur_mp, v.max_mp as f64, "healed to full MP");
@@ -195,7 +199,11 @@ fn a_raid_leashes_only_when_the_raid_flag_is_set() {
     // Turn the flag on: 5000 is past the 3000 raid range.
     world.cfg.npc.aggro_distance_check_raids = true;
     ai::npc_ai_tick(&mut world);
-    assert_eq!(pos_of(&world, MOB), (0, 0, 0), "raid leashed once enabled");
+    assert_eq!(
+        pos_of(&world, MOB),
+        (0, 0, 5),
+        "raid leashed once enabled (teleToLocation's z + 5)"
+    );
 }
 
 /// A route walker's home is wherever its route has it, so `!npc.isWalker()`
@@ -234,7 +242,11 @@ fn restore_life_off_sends_the_mob_home_hurt() {
 
     ai::npc_ai_tick(&mut world);
 
-    assert_eq!(pos_of(&world, MOB), (0, 0, 0), "still goes home");
+    assert_eq!(
+        pos_of(&world, MOB),
+        (0, 0, 5),
+        "still goes home (teleToLocation's z + 5)"
+    );
     assert_eq!(
         world.objects.get_component::<Vitals>(&MOB).unwrap().cur_hp,
         10.0,
@@ -284,7 +296,11 @@ fn a_leashed_mob_clears_the_selection_ring_it_leaves_behind() {
 
     ai::npc_ai_tick(&mut world);
 
-    assert_eq!(pos_of(&world, MOB), (0, 0, 0), "leashed home");
+    assert_eq!(
+        pos_of(&world, MOB),
+        (0, 0, 5),
+        "leashed home (teleToLocation's z + 5)"
+    );
     assert_eq!(
         world.objects.get_component::<TargetRef>(&PLAYER).unwrap().0,
         None,
@@ -363,12 +379,16 @@ fn the_escort_returns_home_with_its_leader() {
 
     ai::npc_ai_tick(&mut world);
 
-    assert_eq!(pos_of(&world, MOB), (0, 0, 0), "leader went home");
+    assert_eq!(
+        pos_of(&world, MOB),
+        (0, 0, 5),
+        "leader went home (teleToLocation's z + 5)"
+    );
     for oid in escort {
         assert_eq!(
             pos_of(&world, oid),
-            (0, 0, 0),
-            "minion returned to the leader's spawn point"
+            (0, 0, 5),
+            "minion returned to the leader's spawn point (z + 5)"
         );
         let v = world.objects.get_component::<Vitals>(&oid).unwrap();
         assert_eq!(v.cur_hp, v.max_hp as f64, "minion healed to full");
@@ -421,7 +441,11 @@ fn an_attack_timeout_teleport_home_forgets_the_attacker() {
 
     ai::npc_ai_tick(&mut world);
 
-    assert_eq!(pos_of(&world, MOB), (0, 0, 0), "teleported onto its spawn");
+    assert_eq!(
+        pos_of(&world, MOB),
+        (0, 0, 5),
+        "teleported onto its spawn (teleToLocation's z + 5)"
+    );
     assert_eq!(hate_count(&world, MOB), 0, "forgot the attacker");
     assert_eq!(
         world

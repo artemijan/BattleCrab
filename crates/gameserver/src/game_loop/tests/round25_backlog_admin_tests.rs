@@ -307,11 +307,19 @@ fn cast_goes_through_do_cast_and_castnow_lands_at_once() {
     let (mut world, _db, _gm, _pl) = gm_and_player();
     let heal = heal_skill(&mut world);
     let hp = |world: &World| world.objects.get_component::<Vitals>(&PL).unwrap().cur_hp;
+    {
+        // The fixture's player has no HP pool; a heal is capped at max HP.
+        let v = world.objects.get_component_mut::<Vitals>(&PL).unwrap();
+        v.max_hp = 1000;
+        v.cur_hp = 10.0;
+    }
+    // `checkUseConditions`: `getCurrentHp() <= hpConsume` refuses even a
+    // skill that costs no HP, so the caster needs some.
     world
         .objects
-        .get_component_mut::<Vitals>(&PL)
+        .get_component_mut::<Vitals>(&GM)
         .unwrap()
-        .cur_hp = 10.0;
+        .cur_hp = 100.0;
     aim(&mut world, PL);
 
     gm_cmd(&mut world, &format!("cast {heal} 1"));

@@ -241,8 +241,9 @@ pub struct InGame {
     pub pending_admin_confirm: Option<String>,
     /// Java `Player._htmlActionCaches`: the actions of the html pages sent to
     /// this player (`network::html_actions`). In a `RefCell` because pages are
-    /// recorded as they are sent, through the `&World` send path.
-    pub html_actions: std::cell::RefCell<crate::network::html_actions::HtmlActionCache>,
+    /// recorded as they are sent, through the `&World` send path; boxed so
+    /// the `InGame` variant stays small (`client_session_stays_small`).
+    pub html_actions: std::cell::RefCell<Box<crate::network::html_actions::HtmlActionCache>>,
 }
 
 impl Session<Entering> {
@@ -400,7 +401,7 @@ impl ClientSession {
     /// `None` before the player is in the world.
     pub fn html_actions(
         &self,
-    ) -> Option<&std::cell::RefCell<crate::network::html_actions::HtmlActionCache>> {
+    ) -> Option<&std::cell::RefCell<Box<crate::network::html_actions::HtmlActionCache>>> {
         match self {
             ClientSession::InGame(s) => Some(&s.state.html_actions),
             _ => None,

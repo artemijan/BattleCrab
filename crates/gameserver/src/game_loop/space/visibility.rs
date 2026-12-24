@@ -446,7 +446,13 @@ pub(crate) fn set_npc_invisible(world: &mut World, npc: i32, invisible: bool) {
     use crate::model::components::space::HiddenNpc;
     if invisible {
         world.objects.add_components(&npc, HiddenNpc);
-        crate::game_loop::combat::target::release_target_holders(world, npc);
+        // Only the players who can no longer see it lose it as a target (they
+        // get the `DeleteObject`); a GM still sees it and keeps it.
+        for holder in crate::game_loop::combat::target::players_targeting(world, npc) {
+            if !crate::game_loop::helpers::is_gm(world, holder) {
+                crate::game_loop::combat::target::drop_target_notify(world, holder);
+            }
+        }
         let Some(region) = region_cell_of(world, npc) else {
             return;
         };

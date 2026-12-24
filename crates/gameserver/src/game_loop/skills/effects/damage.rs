@@ -637,16 +637,7 @@ pub(crate) fn broadcast_target_buffs(world: &mut World, target_oid: i32) {
         ),
         None => return,
     };
-    let mut observers: Vec<i32> = Vec::new();
-    world.objects.for_each_mut::<(
-        &crate::model::Player,
-        &crate::model::components::combat::TargetRef,
-    )>(|(p, t)| {
-        if t.0 == Some(target_oid) {
-            observers.push(p.object_id);
-        }
-    });
-    for oid in observers {
+    for oid in crate::game_loop::combat::target::players_targeting(world, target_oid) {
         helpers::send_to_player(world, oid, pkt.clone());
     }
 }

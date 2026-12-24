@@ -420,7 +420,8 @@ fn a_healed_orfen_leaves_the_nest_for_a_roaming_point() {
     crate::game_loop::orfen::handle_check(&mut world, ORFEN_OID);
 
     let p = *world.objects.get_component::<Position>(&ORFEN_OID).unwrap();
-    assert_eq!((p.x, p.y, p.z), (53504, 21248, -5486));
+    // teleToLocation's z + 5.
+    assert_eq!((p.x, p.y, p.z), (53504, 21248, -5481));
     let s = *world
         .objects
         .get_component::<crate::game_loop::orfen::OrfenState>(&ORFEN_OID)

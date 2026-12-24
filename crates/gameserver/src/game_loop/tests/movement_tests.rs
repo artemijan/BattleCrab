@@ -193,8 +193,15 @@ fn move_to_location_interpolates_and_arrives() {
     assert_eq!((pos.x, pos.y, pos.z), (500, 0, 0));
     assert!(world.objects.has_component::<Movement>(&4001));
 
-    // Arrival: snapped exactly, move_data cleared, no StopMove needed.
+    // The rest of the way: a fraction of exactly 1 is still a step
+    // (`updatePosition` arrives only past 1), so it stands on the spot...
     world.tick += total_ticks / 2;
+    model::movement::tick(&mut world);
+    let pos = world.objects.get_component::<Position>(&4001).unwrap();
+    assert_eq!((pos.x, pos.y, pos.z), (1000, 0, 0));
+    assert!(world.objects.has_component::<Movement>(&4001));
+    // ...and arrives on the next update: move data cleared, no StopMove.
+    world.tick += 1;
     model::movement::tick(&mut world);
     let pos = world.objects.get_component::<Position>(&4001).unwrap();
     assert_eq!((pos.x, pos.y, pos.z), (1000, 0, 0));

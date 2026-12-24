@@ -94,12 +94,14 @@ fn a_walk_closes_by_a_fraction_of_what_is_left_and_arrives_early() {
         .get_component::<Speeds>(&ME)
         .map(Speeds::move_speed)
         .expect("speeds");
-    let radius = world
+    // The test template has no collision radius; give it one, so the
+    // early arrival shows.
+    let radius = 9.0;
+    world
         .objects
-        .get_component::<Collision>(&ME)
-        .map(|c| c.radius)
-        .expect("collision");
-    assert!(radius > 0.0);
+        .get_component_mut::<Collision>(&ME)
+        .expect("collision")
+        .radius = radius;
     crate::game_loop::space::position::handle_move_to_location(
         &mut world,
         1,

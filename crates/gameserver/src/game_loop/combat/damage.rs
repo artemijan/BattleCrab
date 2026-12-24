@@ -718,6 +718,11 @@ pub(crate) fn npc_receive_damage(
     // the next think goes back to ACTIVE.
     let refuse_fresh =
         crate::game_loop::siege::defender_refuses_hate(world, npc_oid, attacker_oid, 0.0, 1.0);
+    // `addDamage`: "If monster is on walk - stop it", before the AI hears of
+    // the blow.
+    if !folk && !attacker_ignored && attacker_oid != npc_oid {
+        crate::game_loop::npc::walkers::stop_by_attack(world, npc_oid);
+    }
     let refuse_blow = crate::game_loop::siege::defender_refuses_hate(
         world,
         npc_oid,

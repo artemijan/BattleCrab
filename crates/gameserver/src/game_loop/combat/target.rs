@@ -1208,6 +1208,19 @@ pub(crate) fn drop_target_notify(world: &mut World, holder_object_id: i32) {
     broadcast::broadcast_to_others(world, holder_object_id, &pkt);
 }
 
+/// Every player holding `object_id` as their target.
+pub(crate) fn players_targeting(world: &mut World, object_id: i32) -> Vec<i32> {
+    let mut holders: Vec<i32> = Vec::new();
+    world
+        .objects
+        .for_each_mut::<(&model::Player, &components::combat::TargetRef)>(|(p, t)| {
+            if t.0 == Some(object_id) {
+                holders.push(p.object_id);
+            }
+        });
+    holders
+}
+
 /// Java `World.removeVisibleObject`'s selection sweep: release every player
 /// holding `object_id` as their target, each through [`drop_target_notify`] so
 /// the holder and its neighbours both see the `TargetUnselected`. The object

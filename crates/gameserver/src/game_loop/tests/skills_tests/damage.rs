@@ -84,10 +84,17 @@ fn cast_nuke_damages_siege_door() {
         "the nuke damaged the gate"
     );
     let pkts = drain(&mut rx);
+    // `Door.broadcastStatusUpdate`: the door's own status packet, no plain
+    // `StatusUpdate`.
     assert!(
         pkts.iter()
-            .any(|p| is_for(p, server_packets::opcodes::STATUS_UPDATE, door)),
+            .any(|p| is_for(p, server_packets::opcodes::DOOR_STATUS_UPDATE, door)),
         "the gate's HP bar is refreshed for onlookers",
+    );
+    assert!(
+        !pkts
+            .iter()
+            .any(|p| is_for(p, server_packets::opcodes::STATUS_UPDATE, door))
     );
 }
 

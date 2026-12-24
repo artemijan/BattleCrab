@@ -147,6 +147,7 @@ fn casting_near_a_fighting_raid_boss_curses_by_skill_kind() {
             .entry(PLAYER + 1)
             .or_default()
             .damage = 100.0;
+        crate::game_loop::combat::npc_client_start_auto_attack(&mut world, BOSS);
 
         crate::game_loop::raid_curse::on_skill_cast_near_raid(&mut world, PLAYER, is_bad);
         assert!(

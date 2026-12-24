@@ -201,7 +201,11 @@ fn the_cinematic_moves_valakas_into_the_lair() {
         .objects
         .get_component::<Position>(&VALAKAS_OID)
         .unwrap();
-    assert_eq!((p.x, p.y, p.z), IN_LAIR, "moved to the lair");
+    assert_eq!(
+        (p.x, p.y, p.z),
+        (IN_LAIR.0, IN_LAIR.1, IN_LAIR.2 + 5),
+        "moved to the lair (teleToLocation's z + 5)"
+    );
 }
 
 /// **The cinematic plays for the lair, not the neighbourhood.** A player
@@ -734,8 +738,8 @@ fn a_cast_off_the_lair_floor_snaps_him_back() {
     crate::game_loop::valakas::on_spell_finished(&mut world, VALAKAS_OID);
     assert_eq!(
         at(&world),
-        (212_852, -114_842, -1_632),
-        "snapped back to the lair"
+        (212_852, -114_842, -1_627),
+        "snapped back to the lair (teleToLocation's z + 5)"
     );
 }
 

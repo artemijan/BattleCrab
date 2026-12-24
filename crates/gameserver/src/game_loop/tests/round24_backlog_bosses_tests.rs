@@ -82,9 +82,10 @@ fn a_summon_cannot_enter_the_shut_apherus_prison() {
 
     let monster = npc_here(&mut world, 20_001);
     game_loop::npc::relocate_npc(&mut world, monster, inside.0, inside.1, inside.2, 0);
+    // teleToLocation's z + 5.
     assert_eq!(
         game_loop::space::position::pos_of(&world, monster),
-        Some(inside)
+        Some((inside.0, inside.1, inside.2 + 5))
     );
 }
 
@@ -97,7 +98,7 @@ fn a_monster_on_a_seed_of_annihilation_way_goes_to_its_end() {
     game_loop::npc::relocate_npc(&mut world, monster, -182_488, 186_655, -10_550, 0);
     assert_eq!(
         game_loop::space::position::pos_of(&world, monster),
-        Some((-213_175, 182_648, -10_992))
+        Some((-213_175, 182_648, -10_987))
     );
 }
 

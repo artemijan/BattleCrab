@@ -445,8 +445,9 @@ fn a_hit_makes_baium_cast() {
         level: 1,
         ..Default::default()
     });
-    // In combat: the hit's own `addDamageHate` already ran.
+    // In combat: the hit's own `addDamageHate` and stance already ran.
     add_hate(&mut world, BAIUM_OID, PLAYER, 1.0, 0.0);
+    crate::game_loop::combat::npc_client_start_auto_attack(&mut world, BAIUM_OID);
     while rx.try_recv().is_ok() {}
 
     // Jitter 0, no decay, then every ladder roll missing -> the basic attack.
@@ -1236,8 +1237,8 @@ fn after_a_spell_baium_chooses_again_and_is_put_back() {
     let p = *world.objects.get_component::<Position>(&BAIUM_OID).unwrap();
     assert_eq!(
         (p.x, p.y, p.z),
-        (116_033, 17_447, 10_107),
-        "back on his spot"
+        (116_033, 17_447, 10_112),
+        "back on his spot (teleToLocation's z + 5)"
     );
 }
 
@@ -1268,6 +1269,7 @@ fn baium_chooses_no_skill_with_his_ai_off_or_out_of_combat() {
     assert_eq!(casting(&world, BAIUM_OID), None, "out of combat");
 
     add_hate(&mut world, BAIUM_OID, PLAYER, 1.0, 0.0);
+    crate::game_loop::combat::npc_client_start_auto_attack(&mut world, BAIUM_OID);
     world.objects.add_components(&BAIUM_OID, CoreAiDisabled);
     baium::manage_and_cast(&mut world, BAIUM_OID);
     assert_eq!(casting(&world, BAIUM_OID), None, "AI off");

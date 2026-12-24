@@ -166,7 +166,12 @@ fn the_coral_garden() {
         assert_ne!(now, home, "on its way");
         stand(&mut world, PLAYER, (now.0 + 1500, now.1, now.2));
         pass(&mut world, 8);
-        assert_eq!(pos_of(&world, first), Some(home), "F248");
+        // Teleported home: teleToLocation's z + 5.
+        assert_eq!(
+            pos_of(&world, first),
+            Some((home.0, home.1, home.2 + 5)),
+            "F248"
+        );
         assert!(!world.objects.has_component::<Movement>(&first));
     }
 

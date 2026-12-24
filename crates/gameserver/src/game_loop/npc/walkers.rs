@@ -189,6 +189,25 @@ fn fights(world: &World, npc_oid: i32) -> bool {
         && !world.objects.has_component::<CoreAiDisabled>(&npc_oid)
 }
 
+/// `Attackable.addDamage`'s walker stop: `if (isWalker() &&
+/// !isCoreAIDisabled() && isOnWalk(this)) stopMoving(this, false, true)` —
+/// struck on its route, the NPC is marked stopped by the fight at once, so the
+/// route resumes once the fight is over rather than being taken for a walk
+/// cut short.
+pub(crate) fn stop_by_attack(world: &mut World, npc_oid: i32) {
+    use crate::model::components::combat::CoreAiDisabled;
+    if world.objects.has_component::<CoreAiDisabled>(&npc_oid) {
+        return;
+    }
+    let Some(mut state) = world.objects.get_component::<WalkState>(&npc_oid).copied() else {
+        return;
+    };
+    if !state.fought {
+        state.fought = true;
+        world.objects.add_components(&npc_oid, state);
+    }
+}
+
 /// `WalkingManager.cancelMoving(npc)`.
 pub(crate) fn cancel_route(world: &mut World, npc_oid: i32) {
     world.objects.remove_component::<WalkState>(&npc_oid);
