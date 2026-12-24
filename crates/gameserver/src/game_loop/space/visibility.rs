@@ -265,7 +265,7 @@ fn send_summon_info(
         crate::game_loop::servitor::send_info_to_owner(world, viewer_oid, servitor_oid);
         return true;
     }
-    if summon_hidden_from(world, servitor_oid, viewer_oid) {
+    if hidden_from(world, servitor_oid, viewer_oid) {
         return true;
     }
     // `Summon.sendInfo`: `new SummonInfo(this, player, 0)`.
@@ -441,7 +441,8 @@ pub(crate) fn set_summon_invisible(world: &mut World, servitor_oid: i32, invisib
 /// `npc.setInvisible(value)` for an NPC that is no summon: hidden, it is
 /// drawn for GMs only — `DeleteObject` to every other player in its instance
 /// who sees it, its holders' targets released; shown again, it is introduced
-/// to everyone around (`broadcastInfo`).
+/// to everyone around (`broadcastInfo`). A door (a `Creature` in Java) takes
+/// the same path; shown again, it is re-sent as a door.
 pub(crate) fn set_npc_invisible(world: &mut World, npc: i32, invisible: bool) {
     use crate::model::components::space::HiddenNpc;
     if invisible {
@@ -471,15 +472,37 @@ pub(crate) fn set_npc_invisible(world: &mut World, npc: i32, invisible: bool) {
         }
     } else {
         world.objects.remove_component::<HiddenNpc>(&npc);
-        crate::game_loop::npc::introduce_npc(world, npc);
+        if world
+            .objects
+            .has_component::<crate::model::door::Door>(&npc)
+        {
+            // A door's `broadcastInfo` is its `sendInfo` to every player in
+            // sight (`StaticObjectInfo` + `DoorStatusUpdate`).
+            let Some(region) = region_cell_of(world, npc) else {
+                return;
+            };
+            let instance = crate::game_loop::helpers::instance_of(world, npc);
+            for player in world.players_visible_from(region) {
+                if crate::game_loop::helpers::instance_of(world, player) == instance
+                    && let Some(client) =
+                        crate::game_loop::helpers::client_for_player(world, player)
+                    && let Some(cs) = world.clients.get(&client)
+                {
+                    doors::send_door_info(world, cs, npc);
+                }
+            }
+        } else {
+            crate::game_loop::npc::introduce_npc(world, npc);
+        }
     }
 }
 
-/// A hidden servitor is drawn for GMs only.
-pub(crate) fn summon_hidden_from(world: &World, servitor_oid: i32, viewer: i32) -> bool {
+/// `!isVisibleFor(viewer)` for a hidden (`setInvisible`) servitor or door:
+/// drawn for GMs only.
+pub(crate) fn hidden_from(world: &World, object_id: i32, viewer: i32) -> bool {
     world
         .objects
-        .has_component::<crate::model::components::space::HiddenNpc>(&servitor_oid)
+        .has_component::<crate::model::components::space::HiddenNpc>(&object_id)
         && !crate::game_loop::helpers::is_gm(world, viewer)
 }
 

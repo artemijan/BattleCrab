@@ -18,6 +18,7 @@ fn owner_clan(id: i32, leader: i32, castle: i32) -> Clan {
         castle_id: castle,
         members: vec![clan_leader(leader)],
         skills: Default::default(),
+        sub_pledge_skills: Default::default(),
         warehouse: Default::default(),
         char_penalty_expiry_time: 0,
         dissolving_expiry_time: 0,

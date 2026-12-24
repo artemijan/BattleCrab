@@ -107,6 +107,15 @@ fn lock_teleports(world: &mut World, venom: i32, locked: bool) {
 pub(crate) fn start(world: &mut World) {
     if global_vars::get_i64(world, STATUS, ALIVE) == ALIVE {
         imprison(world);
+    } else {
+        // Java places the spawns (`SpawnData.init`) after the global
+        // variables load, so the gatekeeper's `onSpawn` sees Venom dead and
+        // deletes him. The port's boot spawn runs before the variables
+        // arrive, when `on_spawn` read the default (alive): his removal is
+        // taken here instead.
+        for keeper in world.npcs_with_id(GATEKEEPER).to_vec() {
+            timers::add(world, NAME, KEEPER_GONE, 0, keeper, 0, false);
+        }
     }
 }
 

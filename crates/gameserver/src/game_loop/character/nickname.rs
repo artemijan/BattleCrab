@@ -73,7 +73,11 @@ pub(crate) fn handle_request_reset_nickname(world: &mut World, client_id: u32) {
         p.title_color = RESET_COLOR;
         p.title = String::new();
     }
-    broadcast_user_info(world, player);
+    crate::game_loop::character::player_info::broadcast_user_info_of(
+        world,
+        player,
+        &[crate::enums::UserInfoType::Clan],
+    );
     broadcast::broadcast_including_self(
         world,
         player,

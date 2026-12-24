@@ -734,7 +734,11 @@ pub(crate) fn create_cc_room(world: &mut World, leader: i32, party_id: u32) {
         server_packets::ex_mpcc_room_member(cc_room_member_type(world, room_id, leader), &views),
     );
     super::rooms::set_in_room_flag(world, leader, true);
-    crate::game_loop::character::player_info::broadcast_user_info(world, leader);
+    crate::game_loop::character::player_info::broadcast_user_info_of(
+        world,
+        leader,
+        &[crate::enums::UserInfoType::Clan],
+    );
     send_sm(
         world,
         leader,
@@ -771,7 +775,11 @@ pub(crate) fn cc_room_add_member(world: &mut World, room_id: i32, player: i32) -
     room.members.push(player);
     world.matching_rooms.remove_from_waiting_list(player);
     super::rooms::set_in_room_flag(world, player, true);
-    crate::game_loop::character::player_info::broadcast_user_info(world, player);
+    crate::game_loop::character::player_info::broadcast_user_info_of(
+        world,
+        player,
+        &[crate::enums::UserInfoType::Clan],
+    );
 
     let name = player_name_or_empty(world, player);
     let (class_id, level) = world
@@ -822,7 +830,11 @@ pub(crate) fn cc_room_remove_member(world: &mut World, room_id: i32, player: i32
         return;
     };
     super::rooms::set_in_room_flag(world, player, false);
-    crate::game_loop::character::player_info::broadcast_user_info(world, player);
+    crate::game_loop::character::player_info::broadcast_user_info_of(
+        world,
+        player,
+        &[crate::enums::UserInfoType::Clan],
+    );
     world.matching_rooms.add_to_waiting_list(player);
 
     if !room_deleted {
@@ -876,7 +888,11 @@ fn cc_room_disband(world: &mut World, room_id: i32) {
         );
         send_to_player(world, oid, server_packets::ex_dissmiss_mpcc_room());
         super::rooms::set_in_room_flag(world, oid, false);
-        crate::game_loop::character::player_info::broadcast_user_info(world, oid);
+        crate::game_loop::character::player_info::broadcast_user_info_of(
+            world,
+            oid,
+            &[crate::enums::UserInfoType::Clan],
+        );
         world.matching_rooms.add_to_waiting_list(oid);
     }
 }

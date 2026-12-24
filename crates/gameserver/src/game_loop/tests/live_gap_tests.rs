@@ -57,6 +57,7 @@ fn clan_owning(id: i32, castle_id: i32) -> Clan {
         blood_oath_count: 0,
         members: Vec::new(),
         skills: Default::default(),
+        sub_pledge_skills: Default::default(),
         warehouse: Default::default(),
         char_penalty_expiry_time: 0,
         dissolving_expiry_time: 0,

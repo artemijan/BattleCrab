@@ -1323,6 +1323,7 @@ fn hero_clan(world: &mut World, member: i32, level: i32) -> i32 {
                 ..clan_member_p(member)
             }],
             skills: Default::default(),
+            sub_pledge_skills: Default::default(),
             warehouse: Default::default(),
             char_penalty_expiry_time: 0,
             dissolving_expiry_time: 0,

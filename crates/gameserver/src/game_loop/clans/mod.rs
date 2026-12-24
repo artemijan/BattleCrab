@@ -277,6 +277,7 @@ pub(crate) fn create_clan(world: &mut World, leader_oid: i32, name: &str) -> Opt
         castle_id: 0,
         members: vec![leader],
         skills: Default::default(),
+        sub_pledge_skills: Default::default(),
         warehouse: Default::default(),
         char_penalty_expiry_time: 0,
         dissolving_expiry_time: 0,
@@ -351,9 +352,15 @@ pub(crate) fn create_clan(world: &mut World, leader_oid: i32, name: &str) -> Opt
     }
     helpers::send_sm_bare_to_client(world, leader_client, sm_ids::YOUR_CLAN_HAS_BEEN_CREATED);
     world.clans.insert(clan_id, clan);
-    // `broadcastUserInfo(RELATION, CLAN)` — the full re-send stands in
-    // (same G10 substitution for RelationChanged).
-    super::character::player_info::broadcast_user_info(world, leader_oid);
+    // `broadcastUserInfo(RELATION, CLAN)`.
+    super::character::player_info::broadcast_user_info_of(
+        world,
+        leader_oid,
+        &[
+            crate::enums::UserInfoType::Relation,
+            crate::enums::UserInfoType::Clan,
+        ],
+    );
     // `ON_PLAYER_CLAN_CREATE`: the join-clan daily mission.
     mission::on_clan_join(world, leader_oid);
     Some(clan_id)

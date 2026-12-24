@@ -50,6 +50,7 @@ pub(super) fn install_clan(world: &mut World, clan_id: i32, member_oids: &[i32])
                 })
                 .collect(),
             skills: Default::default(),
+            sub_pledge_skills: Default::default(),
             warehouse: Default::default(),
             char_penalty_expiry_time: 0,
             dissolving_expiry_time: 0,

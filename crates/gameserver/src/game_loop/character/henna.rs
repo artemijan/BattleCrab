@@ -742,7 +742,16 @@ pub(crate) fn apply_henna_change(world: &mut World, client_id: u32, oid: i32) {
     // `HennaInfo` first, then `broadcastUserInfo`, as `addHenna`/`removeHenna`
     // send them.
     send_henna_info(world, client_id, oid);
-    super::player_info::send_user_info(world, oid);
+    super::player_info::send_user_info_of(
+        world,
+        oid,
+        &[
+            crate::enums::UserInfoType::BaseStats,
+            crate::enums::UserInfoType::MaxHpCpMp,
+            crate::enums::UserInfoType::Stats,
+            crate::enums::UserInfoType::Speed,
+        ],
+    );
 }
 
 fn equip_henna_lines(world: &World, oid: i32) -> Vec<sp::HennaLine> {

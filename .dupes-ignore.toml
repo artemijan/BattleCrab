@@ -3429,3 +3429,7 @@ reason = "one component-map reader per component type (friend memos, replaced sk
 [[ignore]]
 fingerprint = "090ee94ac3f1b5a1"
 reason = "each asks a skill for its own effect set (relax vs heal)"
+
+[[ignore]]
+fingerprint = "b805f3533527a59c"
+reason = "Java's PartyMatchingRoom and CommandChannelMatchingRoom disbandRoom overrides: different messages and close packets"

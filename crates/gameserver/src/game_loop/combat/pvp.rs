@@ -1007,7 +1007,7 @@ pub(crate) fn on_kill_update_pvp_reputation(world: &mut World, killer_oid: i32, 
 
     // `broadcastUserInfo(UserInfoType.SOCIAL)` — the name/title colour and the
     // karma flag other clients draw come from here.
-    player_info::broadcast_user_info(world, killer_oid);
+    player_info::broadcast_user_info_of(world, killer_oid, &[crate::enums::UserInfoType::Social]);
 
     // `onPlayerKill`'s last line: a fresh PK can push the killer past a
     // `pkCount` or `chaotic` gate on something they are wearing.
@@ -1042,7 +1042,8 @@ pub(crate) fn update_pvp_title_and_color(world: &mut World, player_oid: i32, bro
         p.title_color = color;
     }
     if broadcast {
-        player_info::broadcast_user_info(world, player_oid);
+        // `broadcastTitleInfo`: the CLAN block.
+        player_info::broadcast_user_info_of(world, player_oid, &[crate::enums::UserInfoType::Clan]);
     }
 }
 

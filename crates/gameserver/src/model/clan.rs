@@ -82,10 +82,16 @@ pub struct Clan {
     /// The clan's learned skills (Java `Clan._skills`, `skillId → level`).
     /// Populated by `//give_clan_skills` and the boot-time `clan_skills` load;
     /// re-applied to each member on login via the pledge social-class gate.
-    /// Sub-pledge skills (Java `_subPledgeSkills`) fold in here too — the port
-    /// has no sub-units, and `getMaxPledgeSkills` routes squad skills into the
-    /// main clan skill set anyway.
+    /// Java's `addNewSkill(skill)` writes `sub_pledge_id = -2`, the main set;
+    /// `getMaxPledgeSkills` routes squad skills here too.
     pub skills: std::collections::HashMap<i32, i32>,
+    /// The `clan_skills` rows of another `sub_pledge_id`: 0 is Java's
+    /// `_subPledgeSkills` (applied to main-pledge members), any other id the
+    /// skills of that sub-unit (`SubPledge.getSkills`, applied to its
+    /// members). `sub type → skill id → level`. Nothing on this dist writes
+    /// them (it has no `subPledgeSkillTree`); they come only from rows
+    /// already in the database.
+    pub sub_pledge_skills: std::collections::BTreeMap<i32, std::collections::BTreeMap<i32, i32>>,
     /// The shared clan warehouse (Java `Clan._warehouse`, a `ClanWarehouse`
     /// container). Persisted with `owner_id = clan id`, `loc = "CLANWH"`.
     pub warehouse: crate::model::inventory::Warehouse,
@@ -661,6 +667,7 @@ mod pledge_class_tests {
                 })
                 .collect(),
             skills: Default::default(),
+            sub_pledge_skills: Default::default(),
             warehouse: Default::default(),
             char_penalty_expiry_time: 0,
             dissolving_expiry_time: 0,

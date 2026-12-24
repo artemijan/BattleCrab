@@ -21,6 +21,12 @@ pub(crate) fn send_door_info(world: &World, session: &ClientSession, door_oid: i
     let Some(door) = world.objects.get_component::<Door>(&door_oid) else {
         return;
     };
+    // `if (isVisibleFor(player))`: a door `//setinvis` hid reaches GMs only.
+    if let ClientSession::InGame(s) = session
+        && crate::game_loop::space::visibility::hidden_from(world, door_oid, s.player_object_id())
+    {
+        return;
+    }
     let Some(t) = world.data.door_data.get(door.door_id) else {
         return;
     };
@@ -121,7 +127,9 @@ pub(crate) fn broadcast_status(world: &World, door_oid: i32) {
         door, max_hp, open, siege,
     ));
     for viewer in world.players_visible_from(region.0) {
-        if crate::game_loop::helpers::instance_of(world, viewer) != instance {
+        if crate::game_loop::helpers::instance_of(world, viewer) != instance
+            || crate::game_loop::space::visibility::hidden_from(world, door_oid, viewer)
+        {
             continue;
         }
         let Some(cs) = world.clients.session_of_player(viewer) else {

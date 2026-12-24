@@ -32,17 +32,16 @@ pub(crate) async fn load_clans(db: &DatabaseConnection) -> Vec<crate::model::cla
             .unwrap_or_default();
         // Clan warehouse contents (`owner_id = clan_id`, `loc = "CLANWH"`).
         let wh_rows = load_items(db, clan_id).await;
-        // Clan skills (Java `Clan.restoreSkills`) — the main-pledge set
-        // (`sub_pledge_id = -2`); sub-unit skills aren't modelled, so other
-        // sub_pledge ids are ignored.
-        let skills = entity::clan_skills::Entity::find()
+        // Clan skills (Java `Clan.restoreSkills`): `sub_pledge_id = -2` is the
+        // main set; the other ids are sorted into `sub_pledge_skills` once the
+        // sub-pledges are known (below).
+        let skill_rows: Vec<(i32, i32, i32)> = entity::clan_skills::Entity::find()
             .filter(entity::clan_skills::Column::ClanId.eq(clan_id))
-            .filter(entity::clan_skills::Column::SubPledgeId.is_in([-2, 0]))
             .all(db)
             .await
             .unwrap_or_default()
             .into_iter()
-            .map(|s| (s.skill_id, s.skill_level))
+            .map(|s| (s.sub_pledge_id, s.skill_id, s.skill_level))
             .collect();
         // Rank → privilege-mask rows (Java `restoreRankPrivs`; rank -1 skipped).
         let rank_privs = entity::clan_privs::Entity::find()
@@ -118,6 +117,23 @@ pub(crate) async fn load_clans(db: &DatabaseConnection) -> Vec<crate::model::cla
                     )
                 })
                 .collect();
+        let mut skills = std::collections::HashMap::new();
+        let mut sub_pledge_skills: std::collections::BTreeMap<
+            i32,
+            std::collections::BTreeMap<i32, i32>,
+        > = std::collections::BTreeMap::new();
+        for (sub_type, skill_id, level) in skill_rows {
+            if sub_type == -2 {
+                skills.insert(skill_id, level);
+            } else if sub_type == 0 || sub_pledges.contains_key(&sub_type) {
+                sub_pledge_skills
+                    .entry(sub_type)
+                    .or_default()
+                    .insert(skill_id, level);
+            } else {
+                tracing::info!("Missing subpledge {sub_type} for clan {clan_id}, skill skipped.");
+            }
+        }
         out.push(crate::model::clan::Clan {
             id: clan_id,
             name: row.clan_name.clone().unwrap_or_default(),
@@ -143,6 +159,7 @@ pub(crate) async fn load_clans(db: &DatabaseConnection) -> Vec<crate::model::cla
             // Filled by `clans::mastery::restore_tasks` once the clans are in.
             mastery_skill_tasks: Vec::new(),
             skills,
+            sub_pledge_skills,
             warehouse: crate::model::inventory::Warehouse::from_rows(&wh_rows),
             members: member_rows
                 .into_iter()

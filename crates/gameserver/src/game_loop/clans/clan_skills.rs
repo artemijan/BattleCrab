@@ -184,6 +184,14 @@ pub(crate) fn apply_clan_skills_to_member(world: &mut World, clan_id: i32, membe
             applied = true;
         }
     }
+    // A main-pledge member (`getPledgeType() == 0`) gets `_subPledgeSkills`,
+    // a sub-unit member that unit's skills. Java gates the first through
+    // `getSubPledgeSkill`'s social class, which is null for every skill on
+    // this dist (no `subPledgeSkillTree`), so both apply as they are.
+    for (id, level) in member_sub_pledge_skills(world, clan_id, member_oid) {
+        changed |= apply_clan_skill_to_member(world, member_oid, id, level);
+        applied = true;
+    }
     // Java `Player.enterWorld`: a member of a castle-owning clan gets that
     // castle's residential skills on login.
     let castle_id = world.clans.get(&clan_id).map(|c| c.castle_id).unwrap_or(0);
@@ -207,9 +215,46 @@ pub(crate) fn apply_clan_skills_to_member(world: &mut World, clan_id: i32, membe
     }
     // The clan window's skill tab (Java sends `PledgeSkillList` on enter-world).
     if let Some(cid) = helpers::client_for_player(world, member_oid) {
-        let pkt = server_packets::pledge_skill_list(&clan_skill_pairs(world, clan_id));
+        let pkt = pledge_skill_list_of(world, clan_id);
         helpers::send_to_client(world, cid, pkt);
     }
+}
+
+/// The sub-pledge skills `Clan.addSkillEffects` gives this member: the clan's
+/// `_subPledgeSkills` (sub type 0) to a main-pledge member, its sub-unit's
+/// own skills to a sub-unit member (none when the unit is gone).
+fn member_sub_pledge_skills(world: &World, clan_id: i32, member_oid: i32) -> Vec<(i32, i32)> {
+    let Some(clan) = world.clans.get(&clan_id) else {
+        return Vec::new();
+    };
+    let pledge_type = world
+        .objects
+        .get_component::<crate::model::Player>(&member_oid)
+        .map_or(0, |p| p.pledge_type);
+    if pledge_type != 0 && !clan.sub_pledges.contains_key(&pledge_type) {
+        return Vec::new();
+    }
+    clan.sub_pledge_skills
+        .get(&pledge_type)
+        .map(|skills| skills.iter().map(|(&id, &lvl)| (id, lvl)).collect())
+        .unwrap_or_default()
+}
+
+/// `new PledgeSkillList(clan)`: the main set, then `getAllSubSkills()` —
+/// `_subPledgeSkills` as sub type 0, then each sub-unit's skills under its
+/// id.
+pub(crate) fn pledge_skill_list_of(world: &World, clan_id: i32) -> Vec<u8> {
+    let sub_skills: Vec<(i32, i32, i32)> = world
+        .clans
+        .get(&clan_id)
+        .map(|c| {
+            c.sub_pledge_skills
+                .iter()
+                .flat_map(|(&sub, skills)| skills.iter().map(move |(&id, &lvl)| (sub, id, lvl)))
+                .collect()
+        })
+        .unwrap_or_default();
+    server_packets::pledge_skill_list(&clan_skill_pairs(world, clan_id), &sub_skills)
 }
 
 /// Java `SkillData.getSiegeSkills`: Imprint of Light, Imprint of Darkness and
@@ -635,7 +680,7 @@ pub(crate) fn give_clan_skills(world: &mut World, clan_id: i32, include_squad: b
         apply_clan_skills_to_member(world, clan_id, oid);
     }
     // Java broadcasts the full `PledgeSkillList` to online members afterward.
-    let pkt = server_packets::pledge_skill_list(&clan_skill_pairs(world, clan_id));
+    let pkt = pledge_skill_list_of(world, clan_id);
     for oid in online_members(world, clan_id) {
         helpers::send_to_player(world, oid, pkt.clone());
     }

@@ -46,7 +46,7 @@ pub(crate) fn broadcast_summon_info(world: &mut World, servitor_oid: i32, summon
             continue;
         };
         if crate::world::regions_adjacent(region, vr.0)
-            && !crate::game_loop::space::visibility::summon_hidden_from(world, servitor_oid, viewer)
+            && !crate::game_loop::space::visibility::hidden_from(world, servitor_oid, viewer)
             && let Some(pkt) = summon_info_packet(world, servitor_oid, viewer, value, summoned)
         {
             cs.send(pkt);

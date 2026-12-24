@@ -394,6 +394,7 @@ mod round25_backlog_npc_ai_tests;
 mod round25_backlog_other_tests;
 mod round25_backlog_quests_tests;
 mod round25_backlog_skills_tests;
+mod round26_backlog_admin_other_tests;
 mod round26_backlog_skills_tests;
 mod round26_backlog_world_tests;
 mod round7_area_scripts_tests;
@@ -634,6 +635,7 @@ fn test_clan(id: i32, leader_id: i32) -> Clan {
         castle_id: 0,
         members: Vec::new(),
         skills: Default::default(),
+        sub_pledge_skills: Default::default(),
         warehouse: Default::default(),
         char_penalty_expiry_time: 0,
         dissolving_expiry_time: 0,
@@ -946,6 +948,7 @@ fn own_castle(world: &mut World, castle_id: i32) {
             castle_id,
             members: Vec::new(),
             skills: Default::default(),
+            sub_pledge_skills: Default::default(),
             warehouse: Default::default(),
             char_penalty_expiry_time: 0,
             dissolving_expiry_time: 0,

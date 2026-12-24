@@ -200,6 +200,7 @@ fn admin_castlemanage_ownership_and_side() {
                 ..clan_member_p(8002)
             }],
             skills: Default::default(),
+            sub_pledge_skills: Default::default(),
             warehouse: Default::default(),
             char_penalty_expiry_time: 0,
             dissolving_expiry_time: 0,
@@ -362,6 +363,7 @@ fn admin_castlemanage_siege_registration_and_state() {
                 ..clan_member_p(8102)
             }],
             skills: Default::default(),
+            sub_pledge_skills: Default::default(),
             warehouse: Default::default(),
             char_penalty_expiry_time: 0,
             dissolving_expiry_time: 0,
@@ -558,6 +560,7 @@ fn clan_changeleader_swaps_leader() {
             // `getClanMember(objectId)`: the new leader must be on the roster.
             members: vec![clan_member_p(7602), clan_member_p(7603)],
             skills: Default::default(),
+            sub_pledge_skills: Default::default(),
             warehouse: Default::default(),
             char_penalty_expiry_time: 0,
             dissolving_expiry_time: 0,
@@ -641,6 +644,7 @@ fn seed_clan(world: &mut World, clan_id: i32, leader_id: i32, members: &[i32]) {
             castle_id: 0,
             members: Vec::new(),
             skills: Default::default(),
+            sub_pledge_skills: Default::default(),
             warehouse: Default::default(),
             char_penalty_expiry_time: 0,
             dissolving_expiry_time: 0,
