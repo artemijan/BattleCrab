@@ -471,8 +471,8 @@ impl GameData {
         // what the AI would use them for, so it needs both loaders done first
         // (Java does the same bucketing inline at the end of `NpcData.parse`).
         let skill_data = SkillData::load_from_with(file_path, custom_skills_load);
-        item_data.give_handlerless_escape_scrolls_item_skills(&skill_data);
-        let npc_data = NpcData::load_from_with(file_path, custom_npc_data);
+        item_data.fix_item_skill_actions(&skill_data);
+        let npc_data = NpcData::load_with_skills(file_path, custom_npc_data, &skill_data);
         let cubic_data = CubicData::load_from(file_path);
         let agathions = AgathionData::load_from(file_path, &item_data, &skill_data);
         let elemental_items =

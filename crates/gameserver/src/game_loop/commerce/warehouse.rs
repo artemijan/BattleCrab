@@ -16,7 +16,9 @@ use crate::game_loop::helpers::send_to_client;
 use crate::game_loop::helpers::{player_of, send_sm_bare_to_client};
 use crate::model::Player;
 use crate::model::components::commerce::ActiveWarehouse;
-use crate::model::inventory::{Freight, FreightPreview, Inventory, ItemInstance, Warehouse};
+use crate::model::inventory::{
+    Freight, FreightPreview, Inventory, ItemInstance, PendingFreightSend, Warehouse,
+};
 use crate::network::client_packets as cp;
 use crate::network::server_packets as sp;
 use crate::session::ClientSession;
@@ -814,10 +816,11 @@ pub(crate) fn handle_package_sendable_list(world: &mut World, client_id: u32, bo
 /// An offline recipient's rows are only on disk. Opening the send window for
 /// them reads the rows ahead ([`FreightPreview`]), so a full freight is
 /// refused here before anything moves, as Java's `new PlayerFreight(id)`
-/// does. The DB thread still merges into the stacks already there and checks
-/// the cap again; a send that beats the preview (or finds a full freight the
-/// preview missed) is refused there, and [`on_freight_refused`] puts the
-/// items and the fee back.
+/// does. A send that beats the preview is held ([`PendingFreightSend`]) and
+/// runs again when the preview lands. The DB thread still merges into the
+/// stacks already there and checks the cap again; a full freight the preview
+/// missed (another sender in between) is refused there, and
+/// [`on_freight_refused`] puts the items and the fee back.
 pub(crate) fn handle_package_send(world: &mut World, client_id: u32, body: &[u8]) {
     let Some((recipient, lines)) = read_package_send(body) else {
         return;
@@ -904,16 +907,37 @@ pub(crate) fn handle_package_send(world: &mut World, client_id: u32, body: &[u8]
         return;
     }
 
-    // Slot check against the destination freight, then the fee.
-    // `PlayerFreight.validateCapacity`: `getSize() + slots <=
-    // ALT_FREIGHT_SLOTS` — what the freight already holds counts. Only an
-    // online recipient's freight is in memory; for an offline one this is the
-    // new slots alone, and `AddFreightItems` checks again with the rows.
     let preview = world
         .objects
         .get_component::<FreightPreview>(&player_oid)
         .filter(|p| p.recipient == recipient)
         .map(|p| p.item_ids.clone());
+    // An offline recipient whose stored rows have not been read yet: read
+    // them, and hold the send until they are here, so the capacity check runs
+    // before anything moves.
+    if preview.is_none()
+        && recipient != player_oid
+        && crate::game_loop::helpers::client_for_player(world, recipient).is_none()
+    {
+        world.objects.add_components(
+            &player_oid,
+            PendingFreightSend {
+                recipient,
+                body: body.to_vec(),
+            },
+        );
+        let _ = world.db.send(crate::db::DbCommand::LoadFreightPreview {
+            client_id,
+            char_id: recipient,
+        });
+        return;
+    }
+
+    // Slot check against the destination freight, then the fee.
+    // `PlayerFreight.validateCapacity`: `getSize() + slots <=
+    // ALT_FREIGHT_SLOTS` — what the freight already holds counts. Only an
+    // online recipient's freight is in memory; for an offline one this is the
+    // preview of their rows, and `AddFreightItems` checks again with the rows.
     let slots = destination_slots(world, recipient, preview.as_deref(), &moving);
     let held = world
         .objects
@@ -1039,6 +1063,18 @@ pub(crate) fn on_freight_preview(
             item_ids,
         },
     );
+    // A send that arrived before the preview runs now.
+    let held = world
+        .objects
+        .get_component::<PendingFreightSend>(&player_oid)
+        .is_some_and(|p| p.recipient == recipient);
+    if held
+        && let Some(pending) = world
+            .objects
+            .remove_component::<PendingFreightSend>(&player_oid)
+    {
+        handle_package_send(world, client_id, &pending.body);
+    }
 }
 
 /// `DbEvent::FreightRefused`: an offline recipient's freight had no room for

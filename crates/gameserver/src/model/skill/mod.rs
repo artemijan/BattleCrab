@@ -108,6 +108,10 @@ pub struct Skill {
     /// swings the debuff landing rate; multiplies the level term in
     /// `calc_effect_land_rate`.
     pub lvl_bonus_rate: i32,
+    /// Java `magicCriticalRate` (default 0): `calcCrit`'s base rate, read by
+    /// its physical-skill branch when a non-magic skill carries a magic
+    /// damage effect.
+    pub magic_critical_rate: f64,
     /// Java `effectPoint` — negative marks an offensive ("bad") skill.
     pub effect_point: i32,
     /// Java `blockedInOlympiad`: refused in a match, and stripped on the way
@@ -510,6 +514,7 @@ impl Default for Skill {
             // explicitly (a skill with -1 always lands and is never reflected).
             activate_rate: -1,
             lvl_bonus_rate: 0,
+            magic_critical_rate: 0.0,
             effect_point: 0,
             blocked_in_olympiad: false,
             cast_range: 0,

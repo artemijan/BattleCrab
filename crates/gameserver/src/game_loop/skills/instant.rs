@@ -45,12 +45,18 @@ pub(super) struct CastCtx {
 impl CastCtx {
     /// `Formulas.calcCrit(skill.getMagicCriticalRate(), effector, effected,
     /// skill)` — rolled inside each damage/heal handler at the point Java
-    /// rolls it, so a skill with no such effect takes no roll. Only a magic
-    /// skill can crit; the roll is still spent for any other.
+    /// rolls it, so a skill with no such effect takes no roll. A magic skill
+    /// (`isMagic()`) takes the magic branch; any other takes the physical
+    /// skill-crit branch with `magicCriticalRate` as the base rate.
     pub(super) fn roll_mcrit(&self, world: &mut World, skill: &Skill) -> bool {
-        self.can_crit
-            && effects::roll_magic_crit(world, self.caster_oid, self.target_oid, skill)
-            && skill.magic_type == 1
+        if !self.can_crit {
+            return false;
+        }
+        if skill.magic_type == 1 {
+            effects::roll_magic_crit(world, self.caster_oid, self.target_oid, skill)
+        } else {
+            effects::roll_physical_skill_crit(world, self.caster_oid, skill.magic_critical_rate)
+        }
     }
 }
 
@@ -566,9 +572,11 @@ pub(super) fn blow(
             helpers::stat_mul(world, caster_oid, crate::model::stats::Stat::BlowRate);
         (p_atk, random_dmg, blow_rate_mod)
     };
-    // Java `calcBlowSuccess` reads `weaponCritical` — the equipped weapon's
-    // raw `critRate` stat (no DEX bonus, no ×10 finalize), falling back to the
-    // template's `baseCritRate` bare-handed; NPC casters use their template's.
+    // Java `calcBlowSuccess` reads `weaponCritical` — the active weapon's raw
+    // `critRate` stat (no DEX bonus, no ×10 finalize). A bare-handed player's
+    // `getActiveWeaponItem()` is their fist template (`findFistsWeaponItem`:
+    // critRate 6, the Orc Shaman Fist 8); NPC casters use their template's
+    // `baseCritRate`.
     let weapon_crit = {
         let rhand = world
             .objects
@@ -576,6 +584,13 @@ pub(super) fn blow(
             .map_or(0, |inv| {
                 inv.paperdoll_item_id(crate::model::inventory::PaperdollSlot::RHand)
             });
+        let rhand = match world
+            .objects
+            .get_component::<crate::model::Player>(&caster_oid)
+        {
+            Some(p) if rhand == 0 => crate::data::ItemData::fists_item_id(p.class_id),
+            _ => rhand,
+        };
         let from_weapon = (rhand != 0)
             .then(|| world.data.item_data.item_stats(rhand))
             .flatten()

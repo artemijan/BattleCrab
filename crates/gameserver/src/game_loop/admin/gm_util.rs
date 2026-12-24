@@ -776,8 +776,11 @@ pub(super) fn admin_reload(world: &mut World, client_id: u32, object_id: i32, ar
             "Access."
         }
         "npc" => {
-            world.data.npc_data =
-                data::NpcData::load_from_with(&root, world.cfg.general.custom_npc_data);
+            world.data.npc_data = data::NpcData::load_with_skills(
+                &root,
+                world.cfg.general.custom_npc_data,
+                &world.data.skill_data,
+            );
             "Npcs."
         }
         "walker" => {
@@ -822,7 +825,7 @@ pub(super) fn admin_reload(world: &mut World, client_id: u32, object_id: i32, ar
             world
                 .data
                 .item_data
-                .give_handlerless_escape_scrolls_item_skills(&world.data.skill_data);
+                .fix_item_skill_actions(&world.data.skill_data);
             "Items."
         }
         "cw" => {

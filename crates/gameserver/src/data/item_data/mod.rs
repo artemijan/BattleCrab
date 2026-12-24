@@ -373,30 +373,66 @@ impl ItemData {
     /// Outpost, 37036 Den of Evil, 37037 Sel Mahum Training Grounds, 37039
     /// Field of Silence, 37040 Field of Whispers) list their `Teleport` skill
     /// but no `handler` and no `default_action`. Java's `UseItem` finds no
-    /// handler for them and does nothing at all, not even a message. An etc
-    /// item with no handler whose every skill teleports is given what all the
-    /// other destination scrolls carry: `ItemSkills` and `SKILL_REDUCE`, so
-    /// the handler spends one scroll and the cast does not take a second as a
-    /// reagent (`defaultAction == NONE`). Needs the skills, so it runs once
-    /// both catalogues are loaded.
-    pub(crate) fn give_handlerless_escape_scrolls_item_skills(
-        &mut self,
-        skills: &crate::data::SkillData,
-    ) {
+    /// handler for them and does nothing at all, not even a message.
+    ///
+    /// J, fixed: 53 `ItemSkills` items with no `default_action` whose skill
+    /// consumes the item itself — the rest of the escape pack and the town
+    /// scrolls (37025–37032, 37034, 37112–37127, 39574–39587), and elixirs and
+    /// buff items such as 37041, 37097–37102 and 36400. Java spends two per
+    /// use when the skill is cast (not `triggerCast`): `SkillCaster.
+    /// startCasting` takes one as a reagent (`defaultAction == NONE`) and
+    /// `checkConsume` has the handler destroy another; with one left the
+    /// handler's destroy fails with `INCORRECT_ITEM_COUNT_2`. Java's own
+    /// comment there says non-reagent items are removed by the item handler.
+    ///
+    /// Such items, and the handler-less teleport scrolls above, are given
+    /// `ItemSkills` and `SKILL_REDUCE` like every other destination scroll:
+    /// `checkConsume` answers the same for both actions (the skill consumes),
+    /// so the handler spends one and the cast no longer takes a second. Needs
+    /// the skills, so it runs once both catalogues are loaded.
+    pub(crate) fn fix_item_skill_actions(&mut self, skills: &crate::data::SkillData) {
         use kinds::{ActionType, ItemHandler, ItemKind};
         for t in self.by_id.values_mut() {
-            let escape_scroll = t.kind == ItemKind::Etc
-                && t.handler == ItemHandler::None
-                && !t.item_skills.is_empty()
-                && t.item_skills.iter().all(|&(id, level)| {
+            if t.kind != ItemKind::Etc
+                || t.default_action != ActionType::None
+                || t.item_skills.is_empty()
+            {
+                continue;
+            }
+            let fix = match t.handler {
+                ItemHandler::None => t.item_skills.iter().all(|&(id, level)| {
                     skills
                         .get(id, level)
                         .is_some_and(|s| s.has_teleport_effect())
-                });
-            if escape_scroll {
+                }),
+                ItemHandler::ItemSkills => t.item_skills.iter().any(|&(id, level)| {
+                    skills
+                        .get(id, level)
+                        .is_some_and(|s| s.item_consume_id == t.item_id)
+                }),
+                _ => false,
+            };
+            if fix {
                 t.handler = ItemHandler::ItemSkills;
                 t.default_action = ActionType::SkillReduce;
             }
+        }
+    }
+
+    /// `Player.findFistsWeaponItem(classId)`: the race/archetype fist template
+    /// a bare-handed player's `getActiveWeaponItem()` returns.
+    pub fn fists_item_id(class_id: i32) -> i32 {
+        match class_id {
+            0x00..=0x09 => 246, // Human Fighter Fist
+            0x0a..=0x11 => 251, // Human Mystic Fist
+            0x12..=0x18 => 244, // Elven Fighter Fist
+            0x19..=0x1e => 249, // Elven Mystic Fist
+            0x1f..=0x25 => 245, // Dark Fighter Fist
+            0x26..=0x2b => 250, // Dark Mystic Fist
+            0x2c..=0x30 => 248, // Orc Fighter Fist
+            0x31..=0x34 => 252, // Orc Shaman Fist
+            0x35..=0x39 => 247, // Dwarven Fighter Fist
+            _ => 246,           // "Default fist item to avoid NPEs."
         }
     }
 

@@ -532,6 +532,7 @@ pub(crate) fn apply_continuous_effects(
         abnormal_visuals: skill.abnormal_visuals.clone(),
         effector_oid: caster_oid,
         in_use: true,
+        hide_start_message: abnormal_time_override.is_some(),
         sub_level: skill.sub_level,
         aura: skill.is_aura(),
         effects: buff_effects,

@@ -16,8 +16,6 @@
 //!   shortcuts), which is where it shows.
 //! - The applied stone's `InventoryUpdate` lists a NORMAL extract item that
 //!   was destroyed as removed; Java lists it as modified.
-//! - `onVisualLifeTimeEnd` sends the whole `UserInfo`, not only its
-//!   appearance block.
 //! - A FIXED look applied to or taken off a worn item re-derives the armor-set
 //!   skills the way an equip does. Java's `applyVisualSetSkills` instead adds
 //!   every level of the set's skills once the set minimum is met (it skips the
@@ -649,7 +647,7 @@ fn end_modification(world: &mut World, player: i32, oid: i32) {
     let Some(it) = crate::game_loop::character::inventory::item_copy(world, player, oid) else {
         return;
     };
-    crate::game_loop::character::player_info::broadcast_user_info(world, player);
+    crate::game_loop::character::player_info::broadcast_user_info_appearance(world, player);
     inventory::send_inventory_update(world, player, vec![ItemChange::Modified(it)]);
     send_restored(world, player, it.item_id, it.enchant_level);
 }
@@ -724,7 +722,7 @@ pub(crate) fn sweep(world: &mut World) {
         {
             wh.0.set_item_appearance(oid, ItemAppearance::default());
         }
-        crate::game_loop::character::player_info::broadcast_user_info(world, player);
+        crate::game_loop::character::player_info::broadcast_user_info_appearance(world, player);
         send_restored(world, player, item_id, enchant);
     }
 }

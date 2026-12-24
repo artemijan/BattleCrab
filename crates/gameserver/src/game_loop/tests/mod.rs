@@ -374,6 +374,7 @@ mod round23_backlog_other_a_tests;
 mod round23_backlog_other_b_tests;
 mod round23_backlog_quests_tests;
 mod round23_backlog_skills_tests;
+mod round24_backlog_items_skills_tests;
 mod round7_area_scripts_tests;
 mod rune_tests;
 mod sailren_tests;
@@ -1125,7 +1126,7 @@ fn human_fighter_template() -> crate::data::player_template::PlayerTemplate {
         mp_table,
         creation_points: vec![(-71338, 258271, -3104)],
         // Every one of the 89 dist class templates declares 4; the blow
-        // formula reads it bare-handed (`weaponCritical` fallback).
+        // formula reads it bare-handed when the fist template is not loaded.
         base_crit_rate: 4,
         ..Default::default()
     }
@@ -1377,7 +1378,8 @@ fn cast_test_world() -> (World, db::CmdRx, UnboundedReceiver<LoginLinkCommand>) 
         hp_table,
         mp_table,
         cp_table,
-        // The dist-universal 4 — the blow formula's bare-hand `weaponCritical`.
+        // The dist-universal 4 — the blow formula's bare-hand `weaponCritical`
+        // when the fist template is not loaded.
         base_crit_rate: 4,
         // Java's `baseSafeFall` / `baseBreath` defaults, which the loader
         // applies to an absent attribute.
@@ -1437,6 +1439,7 @@ fn cast_test_world() -> (World, db::CmdRx, UnboundedReceiver<LoginLinkCommand>) 
         abnormal_type: "NONE".into(),
         activate_rate: -1,
         lvl_bonus_rate: 0,
+        magic_critical_rate: 0.0,
         over_hit: false,
         soul_max_consume_count: 0,
         is_triggered_skill: false,
@@ -1566,6 +1569,7 @@ fn cast_test_world() -> (World, db::CmdRx, UnboundedReceiver<LoginLinkCommand>) 
         magic_level: 35,
         activate_rate: 80,
         lvl_bonus_rate: 30,
+        magic_critical_rate: 0.0,
         effect_point: -331,
         blocked_in_olympiad: false,
         hit_time: 1000,
@@ -1826,6 +1830,7 @@ fn test_buff() -> model::skill::active_buff::ActiveBuff {
         blocked_abnormals: Vec::new(),
         effector_oid: 0,
         in_use: true,
+        hide_start_message: false,
         sub_level: 0,
         aura: false,
         effects: Vec::new(),
@@ -2774,6 +2779,7 @@ fn passive_clan_test_skill(id: i32) -> Skill {
         abnormal_type: "NONE".into(),
         activate_rate: -1,
         lvl_bonus_rate: 0,
+        magic_critical_rate: 0.0,
         over_hit: false,
         soul_max_consume_count: 0,
         is_triggered_skill: false,
@@ -2886,6 +2892,7 @@ fn clan_advent_test_skill() -> Skill {
         abnormal_type: "CLAN_ADVENT".into(),
         activate_rate: -1,
         lvl_bonus_rate: 0,
+        magic_critical_rate: 0.0,
         over_hit: false,
         soul_max_consume_count: 0,
         is_triggered_skill: false,

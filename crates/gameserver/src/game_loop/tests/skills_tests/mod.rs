@@ -93,6 +93,7 @@ fn synthetic_buff(
         magic_level: 0,
         activate_rate: -1,
         lvl_bonus_rate: 0,
+        magic_critical_rate: 0.0,
         effect_point: 100, // >= 0 → not a debuff
         blocked_in_olympiad: false,
         cast_range: 0,
