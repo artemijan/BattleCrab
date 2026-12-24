@@ -190,6 +190,10 @@ struct Robot {
 impl Robot {
     fn new(id: i32) -> Self {
         let (mut world, rx) = ti_world(99);
+        // Quest rolls (Q10844's 50 % supply box, drop chances) decide how
+        // long a walk takes; unseeded, a bad streak left the robot idle and
+        // failed CI once. Seeded, every walk is the same run.
+        *world.rng.borrow_mut() = rand::SeedableRng::seed_from_u64(7);
         world.cfg.character.maximum_player_level = 111;
         // Some of its victims call others upon the robot.
         let flags = crate::model::components::player::AdminFlags {
