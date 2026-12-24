@@ -53,13 +53,11 @@ pub(super) fn think(world: &mut World, npc_oid: i32) {
     if helpers::is_dead(world, npc_oid) {
         return;
     }
-    // `disableCoreAI(true)`: no thinking, no aggro, no fighting back.
-    if world
-        .objects
-        .has_component::<crate::model::components::combat::CoreAiDisabled>(&npc_oid)
-    {
-        return;
-    }
+    // `disableCoreAI(true)`: `AttackableAI.onActionThink` still runs. Its
+    // `thinkActive` scans, forgets, walks home, follows the leader and wanders
+    // and only skips the attack order; its `thinkAttack` still runs the leash.
+    // The friendly and summon AIs are not walked here: they stay off.
+    let core_ai_off = core_ai_disabled(world, npc_oid);
     // A stunned/asleep/paralyzed mob does nothing at all — Java's `isDisabled()`
     // short-circuits `AttackableAI.onEvtThink`. A *rooted* one still thinks
     // (it can attack an adjacent target); the movement primitives refuse the
@@ -69,6 +67,9 @@ pub(super) fn think(world: &mut World, npc_oid: i32) {
     }
     // `FriendlyNpc` runs `FriendlyNpcAI`, not this one.
     if npc.friendly_ai(world) {
+        if core_ai_off {
+            return;
+        }
         super::friendly::think(world, npc_oid);
         return;
     }
@@ -92,6 +93,9 @@ pub(super) fn think(world: &mut World, npc_oid: i32) {
         .objects
         .has_component::<components::summons::ServitorOf>(&npc_oid)
     {
+        if core_ai_off {
+            return;
+        }
         // A fetch errand outranks trailing the owner, so it thinks first and
         // suppresses the follow while it is running.
         if game_loop::servitor::pet_pickup_think(world, npc_oid) {
@@ -124,6 +128,13 @@ pub(super) fn think(world: &mut World, npc_oid: i32) {
         // next think tick would re-issue a chase and cancel the flight.
         NpcIntention::MoveTo => {}
     }
+}
+
+/// `isCoreAIDisabled()`.
+fn core_ai_disabled(world: &World, npc_oid: i32) -> bool {
+    world
+        .objects
+        .has_component::<components::combat::CoreAiDisabled>(&npc_oid)
 }
 
 /// Make the mob attack `target`: seed dominant hate and enter the attack loop
@@ -318,34 +329,18 @@ pub(super) fn think_active(world: &mut World, npc_oid: i32) {
             .objects
             .get_component::<AggroList>(&npc_oid)
             .and_then(AggroList::most_hated);
-        if let Some(target) = hated {
+        // `if ((hated != null) && !npc.isCoreAIDisabled())`: with the core
+        // AI off, a hated target is no reason to stop; the idle branches run.
+        if let Some(target) = hated.filter(|_| !core_ai_disabled(world, npc_oid)) {
             // `getHating(hated)`: strikes a hidden, invulnerable or
             // spawn-protected player off the list on the way.
             let aggro = get_hating(world, npc_oid, target);
             if aggro + global_aggro as f64 > 0.0 {
-                let became_running = {
-                    let ai = world
-                        .objects
-                        .get_component_mut::<NpcAi>(&npc_oid)
-                        .expect("checked");
+                if let Some(ai) = world.objects.get_component_mut::<NpcAi>(&npc_oid) {
                     ai.intention = NpcIntention::Attack;
                     ai.attack_timeout_tick = world.tick + ATTACK_TIMEOUT_TICKS;
-                    let speeds = world
-                        .objects
-                        .get_component_mut::<components::stats::Speeds>(&npc_oid)
-                        .expect("checked");
-                    let flip = !speeds.running;
-                    speeds.running = true;
-                    flip
-                };
-                if became_running {
-                    broadcast::broadcast_near_region_in(
-                        world,
-                        region,
-                        helpers::instance_of(world, npc_oid),
-                        &server_packets::change_move_type(npc_oid, true),
-                    );
                 }
+                super::set_running(world, npc_oid);
             }
             return;
         }
@@ -621,6 +616,10 @@ pub(super) fn think_attack(world: &mut World, npc_oid: i32) {
     // heals to full and teleports home with its escort. On (2000/4000 units) on
     // this dist. Guards/defenders, route walkers and grand bosses are exempt.
     if world.cfg.npc.aggro_distance_check_enabled && npc_leash_return_home(world, npc_oid) {
+        return;
+    }
+    // `if (npc.isCoreAIDisabled()) return;` — after the leash.
+    if core_ai_disabled(world, npc_oid) {
         return;
     }
 

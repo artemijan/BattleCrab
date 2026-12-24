@@ -132,6 +132,9 @@ const fn labyrinth(index: usize, first: i32, miniboss: i32, level: i32) -> Labyr
     }
 }
 
+/// Every labyrinth's first-room minion (`LABYRINTHS[..].minion`).
+const FIRST_ROOM_MINIONS: [i32; 8] = [22486, 22489, 22492, 22495, 22498, 22501, 22504, 25707];
+
 const LABYRINTHS: [Labyrinth; 8] = [
     labyrinth(2, 22485, 25616, 1),
     labyrinth(5, 22488, 25617, 2),
@@ -485,6 +488,28 @@ impl QuestScript for Kamaloka {
         &KILL_NPCS
     }
 
+    fn creature_death_npcs(&self) -> &[i32] {
+        &FIRST_ROOM_MINIONS
+    }
+
+    /// A first-room minion's `Spawn` brings it back whatever killed it — a
+    /// player, another NPC or an ownerless DoT — while the shaman lives.
+    fn on_creature_death(&self, ctx: &mut QuestCtx, _killer: i32) {
+        let instance = ctx.npc_instance();
+        if instance == 0
+            || labyrinth_of(ctx.instance_param(instance, INDEX) as usize).is_none()
+            || ctx.instance_param(instance, FIRST_ROOM) == 0
+            || ctx.instance_param(instance, SHAMAN) == i64::from(ctx.npc)
+        {
+            return;
+        }
+        let slot = ctx.npc_var_int(SLOT);
+        if slot != 0 {
+            let event = format!("{RESPAWN} {instance} {slot}");
+            ctx.add_timer(&event, FIRST_ROOM_RESPAWN_MS, 0, 0);
+        }
+    }
+
     fn on_event(&self, ctx: &mut QuestCtx, event: &str) -> Option<String> {
         if ctx.npc != 0
             && let Ok(index) = event.parse::<usize>()
@@ -522,19 +547,14 @@ impl QuestScript for Kamaloka {
         let lab = labyrinth_of(index);
 
         if let Some(lab) = lab {
-            if ctx.instance_param(instance, FIRST_ROOM) != 0 {
-                if ctx.instance_param(instance, SHAMAN) == npc {
-                    // No more minions come back.
-                    ctx.set_instance_param(instance, SHAMAN, 0);
-                    ctx.set_instance_param(instance, FIRST_ROOM, 0);
-                    weaken_boss(ctx, instance, lab.first_skill);
-                    return;
-                }
-                let slot = ctx.npc_var_int(SLOT);
-                if slot != 0 {
-                    let event = format!("{RESPAWN} {instance} {slot}");
-                    ctx.add_timer(&event, FIRST_ROOM_RESPAWN_MS, 0, 0);
-                }
+            if ctx.instance_param(instance, FIRST_ROOM) != 0
+                && ctx.instance_param(instance, SHAMAN) == npc
+            {
+                // No more minions come back.
+                ctx.set_instance_param(instance, SHAMAN, 0);
+                ctx.set_instance_param(instance, FIRST_ROOM, 0);
+                weaken_boss(ctx, instance, lab.first_skill);
+                return;
             }
             if ctx.npc_var_int(IN_SECOND_ROOM) != 0 {
                 let left = ctx.instance_param(instance, SECOND_ROOM) - 1;

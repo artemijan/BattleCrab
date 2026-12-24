@@ -26,8 +26,14 @@ pub(crate) fn send_to_client(world: &World, client_id: u32, packet: Vec<u8>) {
 /// index. Both this and [`send_to_client`] are O(1) now; prefer the latter
 /// when the client id is already in hand, and reach for this when all you have
 /// is the object id (scheduled tasks, effects resolved against a target).
+///
+/// `Decoy.sendPacket`: whatever is sent to a decoy goes to its owner.
 pub(crate) fn send_to_player(world: &World, player_object_id: i32, packet: Vec<u8>) {
     if let Some(cid) = client_for_player(world, player_object_id) {
+        send_to_client(world, cid, packet);
+    } else if let Some(owner) = crate::game_loop::npc::decoy::owner_of(world, player_object_id)
+        && let Some(cid) = client_for_player(world, owner)
+    {
         send_to_client(world, cid, packet);
     }
 }

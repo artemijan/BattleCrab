@@ -34,8 +34,8 @@
 //!   which the helpers often take ([`super::kartia_incarnations`]).
 //!
 //! Left out: the Watchman who flees at half HP (`BOSS_CAN_ESCAPE` is never
-//! true in Java), and the walk about that a monster takes up at the end of
-//! its route, which would lead it back where it spawned.
+//! true in Java). A monster at its route's end takes up the walk about, as in
+//! Java; with no one in sight its idle think walks it back to its spawn.
 
 use crate::game_loop::quests::{QuestCtx, QuestScript};
 use crate::scripts::kartia_helpers;
@@ -677,12 +677,15 @@ impl QuestScript for KartiasLabyrinth {
         }
     }
 
+    /// At its route's end a monster takes up the walk about
+    /// (`setRandomWalking(true)`) and steps aside.
     fn on_route_finished(&self, ctx: &mut QuestCtx) {
         let npc = ctx.npc;
         if ctx.npc_instance() != 0
             && let Some((x, y, z, _)) = ctx.npc_location(npc)
         {
             let to = around(ctx, (x, y, z), 100);
+            ctx.npc_set_random_walking(npc, true);
             ctx.npc_move_to(npc, to);
         }
     }

@@ -66,6 +66,18 @@ impl QuestCtx<'_> {
         ai::set_move_to_intention(self.world, npc, x, y, z);
     }
 
+    /// `Attackable.returnHome()`: the aggro list cleared, then MOVE_TO the
+    /// spawn point (the gait is left as it is).
+    pub fn npc_return_home(&mut self, npc: i32) {
+        if self.simulated {
+            return;
+        }
+        ai::clear_aggro(self.world, npc);
+        if let Some(home) = self.npc_spawn_point(npc) {
+            self.npc_move_to(npc, home);
+        }
+    }
+
     /// `npc.setInvisible(value)`.
     pub fn npc_set_invisible(&mut self, npc: i32, value: bool) {
         use crate::model::components::space::HiddenNpc;

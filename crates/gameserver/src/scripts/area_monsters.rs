@@ -489,9 +489,8 @@ impl QuestScript for AreaMonsters {
                     return;
                 }
                 if away > 10.0 {
-                    ctx.npc_clear_aggro(npc);
-                    ctx.npc_set_walking(npc);
-                    ctx.npc_move_to(npc, home);
+                    // `npc.asAttackable().returnHome()`: no change of gait.
+                    ctx.npc_return_home(npc);
                 } else if heading != spawn_heading {
                     // `setHeading(spawn heading)` + `ValidateLocation`.
                     ctx.npc_set_heading(npc, spawn_heading);

@@ -301,6 +301,12 @@ pub struct NpcView<'a> {
     /// no zone flags, so [`NpcView::of`] leaves it false and the `NpcInfo`
     /// builders fill it from the zone index (`visibility::in_water_zone`).
     pub in_water: bool,
+    /// `getTeam()`: the stored team, or for a doppelganger its summoner's,
+    /// read live (`Doppelganger.getTeam`; NONE without a summoner).
+    pub team: u8,
+    /// `isAffected(EffectFlag.PASSIVE)` (Veil, Requiem): `Monster.isAggressive()`
+    /// is false under it, so the `[A]` title mark drops.
+    pub pacified: bool,
     /// The finalized stats (`getStat()`) — the live attack and cast speeds
     /// `NpcInfo` reports, buffs and champion scaling included. `None` only
     /// for a bare test object, which falls back to the template.
@@ -309,8 +315,18 @@ pub struct NpcView<'a> {
 
 impl<'a> NpcView<'a> {
     pub fn of(objects: &'a crate::store::EntityStore, object_id: i32) -> Option<Self> {
+        let npc = objects.get_component::<Npc>(&object_id)?;
+        let team = match objects
+            .get_component::<crate::model::components::summons::Doppelganger>(&object_id)
+        {
+            Some(d) => objects
+                .get_component::<crate::model::Player>(&d.owner)
+                .map_or(0, |p| p.team),
+            None => npc.team,
+        };
         Some(Self {
-            npc: objects.get_component::<Npc>(&object_id)?,
+            npc,
+            team,
             pos: objects.get_component::<crate::model::components::space::Position>(&object_id)?,
             vitals: objects.get_component::<crate::model::components::stats::Vitals>(&object_id)?,
             speeds: objects.get_component::<crate::model::components::stats::Speeds>(&object_id)?,
@@ -323,6 +339,12 @@ impl<'a> NpcView<'a> {
             invisible: objects
                 .has_component::<crate::model::components::space::HiddenNpc>(&object_id),
             in_water: false,
+            pacified: objects
+                .get_component::<crate::model::components::skills::Buffs>(&object_id)
+                .is_some_and(|b| {
+                    b.0.iter()
+                        .any(|x| x.effect_flags & crate::model::skill::effect_flag::PASSIVE != 0)
+                }),
             combat: objects
                 .get_component::<crate::model::components::stats::CombatStats>(&object_id),
         })

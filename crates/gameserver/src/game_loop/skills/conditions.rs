@@ -1011,6 +1011,15 @@ fn is_chest(world: &World, target: i32) -> bool {
 fn knows_skill(world: &World, target: i32, skill_id: i32) -> bool {
     // `Creature.getSkillLevel(id) > 0` — an NPC's skills are its template's.
     if let Some(t) = crate::game_loop::npc::npc_template(world, target) {
+        // `Pet.getSkillLevel`: a known skill counts at the pet's level —
+        // `level > 70 ? 7 + (level - 70) / 5 : level / 10` — so 0 below 10.
+        if let Some(pet) = world
+            .objects
+            .get_component::<components::summons::PetOf>(&target)
+            && pet.level < 10
+        {
+            return false;
+        }
         return t.skill_list.iter().any(|&(id, _)| id == skill_id);
     }
     // A player's `_skills` is one map: the learned book, plus the

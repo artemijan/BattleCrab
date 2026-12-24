@@ -382,6 +382,7 @@ mod round24_backlog_bosses_instance_templates_tests;
 mod round24_backlog_bosses_tests;
 mod round24_backlog_items_skills_tests;
 mod round24_backlog_net_a_tests;
+mod round24_backlog_npc_ai_tests;
 mod round24_backlog_other_a_tests;
 mod round24_backlog_other_b_tests;
 mod round24_backlog_quests_tests;

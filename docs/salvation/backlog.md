@@ -30,32 +30,14 @@ need an audit first. V items come first in each group.
 
 ## NPC/AI
 
-- [ ] **M** Being attacked should make an NPC think at once (Java onIntentionAttack after the first blow); the port waits for the next 1 s think — round7-monster-ai §4.4, round23-backlog-npc-ai §6
-- [ ] **M** NPC isInCombat (attack stance) not modelled; the ATTACK intention stands in (RandomAnimation, minion onAssist) — round7-monster-ai §5.2, round23-backlog-npc-ai §7, §27
-- [ ] **M** CreatureSeeTaskManager: Java sweeps only NPCs in active regions; `handle_creature_see_sweep` sweeps every registered creature (~34 test fixtures depend on this) — round7-monster-ai §6.1, round23-backlog-npc-ai §8
-- [ ] **M** CoreAiDisabled: the port's early return skips the thinkActive scan bookkeeping and the leash that Java still runs — round7-monster-ai §6.3, round23-backlog-npc-ai §9
-- [ ] **M** The `[A]` aggressive title decoration ignores the PASSIVE effect (npc_info cannot read effects) — round8-creature §7.10, round23-backlog-npc-ai §11
-- [ ] **M** NPC setRunning: no run-speed guard and no NpcInfo resend — round8-creature §7.12, round23-backlog-npc-ai §12
 - [ ] **M** NPC no-path fallbacks missing: the Attackable 500-unit grid search, the straight move, dangerousFall, the control-blocked gate, the NPC water clip — round8-creature §8.8, round23-backlog-npc-ai §13
 - [ ] **M** Regen task phase: Java starts it on the first HP loss; the port runs one global 3 s tick (up to 3 s offset on the first tick) — round9-hp-npc §4, round23-backlog-npc-ai §16
-- [ ] **M** Npc.getClanHall: the clan-hall-zone branch for 33360 (the port registers no ClanHallManager for it) — round9-hp-npc §Not reached, round23-backlog-npc-ai §18
-- [ ] **M** setReputation guard wake (IDLE guards go ACTIVE when a player turns PK) not ported; port guards always scan — round10-player-a §2.4, round23-backlog-npc-ai §22
-- [ ] **M** MinionList.onAssist leader test is `!_master.isInCombat()` (attack stance, 15 s tail); the port checks for an attack intention — round13-npc-world §3.2, round23-backlog-npc-ai §27
 - [ ] **M** MinionRespawnTask revives the same minion object; the port spawns a fresh one through the top-up — round13-npc-world §3.3, round23-backlog-npc-ai §28
-- [ ] **M** NpcStat.getPhysicalAttackAngle (template `width`) not ported; only NPC multi-target auto-attack (ATTACK_COUNT_MAX > 1) reads it; the sweep itself is not ported either — round13-npc-world §5.2, round8-templates §Not reached, round23-backlog-npc-ai §29
-- [ ] **M** Decoy.sendPacket forwards packets to the owner; the port has no such forwarding (nothing sends to a decoy today) — round13-skill-objects §3.4, round23-backlog-npc-ai §32
-- [ ] **M** Doppelganger copies the owner's team once at spawn; Java reads it live — round13-skill-objects §3.5, round23-backlog-npc-ai §33
 - [ ] **M** The player chase never pathfinds (`chase_pawn` sets `geo_path: None`), so Java's 2 s geodata re-aim timeout never applies — chase re-aim check 2026-12-24, round23-backlog-npc-ai §36
-- [ ] **M** `Pet.getSkillLevel` (no pet-path reader; only OpCheckSkill on a pet under level 10 could tell) — round14-summons-pets §3.4, round23-backlog-npc-ai §38
-- [ ] **M** TeleportZone does not teleport NPCs; WaterZone does not refresh NpcInfo for NPCs — round14-zones-world §4.2, §4.3, round23-backlog-npc-ai §39
-- [ ] **M** World regions are 2D (Salvation's use z layers); no explicit IDLE→ACTIVE wake in `World.addVisibleObject` — round14-zones-world §8.2, §8.3, round23-backlog-npc-ai §40
-- [ ] **M** QuestTimer is not cancelled on NPC decay (call sites bind the context NPC by default where Java may pass null); no player-less or repeating QuestTimer — round15-quest-runtime-instances §2.2–2.3, round23-backlog-npc-ai §41
+- [ ] **M** World regions are 2D (Salvation's use 2000-unit z layers) — round14-zones-world §8.2, round23-backlog-npc-ai §40, round24-backlog-npc-ai §19
+- [ ] **M** No player-less or repeating QuestTimer (`startQuestTimer` hangs off a player) — round15-quest-runtime-instances §2.2–2.3, round24-backlog-npc-ai §20
 - [ ] **M** Quest timers are keyed (quest, name) per player, not (npc, player) — round15-quest-api §4.2, round23-backlog-npc-ai §42
-- [ ] **M** Siege Defender: `addDamageHate`'s zero-hate skip for a registered defender; `useMagic` heal target (J: Java picks another field's defenders) — round18-castle-fort-scripts §4.4–4.5, round23-backlog-npc-ai §45
-- [ ] **M** Kamaloka first-room minion killed by no player is not respawned; Kartia Watchman's walk after a route's end — round18-kamaloka-kartia §2.3, §4.4, round23-backlog-npc-ai §46
 - [ ] **M** AttackableAI leash: Java sets the MOVE_TO intention to the spawn point (the mob walks back); the port teleports it home (a documented deviation) — round23-backlog-npc-ai §10, §Left
-- [ ] **M** `Defender.addDamageHate` also ignores every hit from another `Defender` (`!(attacker instanceof Defender)`); the port adds that hate (goes with the Siege Defender line) — round23-backlog-npc-ai §45
-- [ ] **M** LairOfAntharas and SelMahumSquad send their mobs home with `npc_move_to` instead of `returnHome`: no aggro clear, no switch to walking, a plain move rather than a MOVE_TO intention — round23-backlog-npc-ai §19
 
 ## Network/packets
 

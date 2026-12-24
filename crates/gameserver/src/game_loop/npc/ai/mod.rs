@@ -300,19 +300,15 @@ fn random_animation_think(world: &mut World, npc_oid: i32) {
         return;
     }
 
-    // Due: play an animation if idle — alive, not in combat (Java's
-    // `isInCombat()` is the attack stance, which the port keeps for players
-    // only; the attack intention stands in for it), not moving and not
+    // Due: play an animation if idle — alive, not in combat (`isInCombat()`,
+    // the auto-attack flag of the attack stance), not moving and not
     // `hasBlockActions()` (stunned, asleep, paralysed) — honouring the 6 s
     // social throttle; then reschedule regardless.
     let idle = world
         .objects
         .get_component::<Vitals>(&npc_oid)
         .is_some_and(|v| !v.dead)
-        && world
-            .objects
-            .get_component::<NpcAi>(&npc_oid)
-            .is_some_and(|ai| ai.intention != NpcIntention::Attack)
+        && !crate::game_loop::combat::has_attack_stance(world, npc_oid)
         && !world.objects.has_component::<Movement>(&npc_oid)
         && !crate::game_loop::abnormal::is_blocked_from_actions(world, npc_oid);
     if idle {
@@ -334,6 +330,18 @@ fn animation_delay_ticks(_world: &mut World, min_s: i32, max_s: i32) -> u64 {
 /// think immediately (Java `EVT_READY_TO_ACT`) so a fast attacker keeps swinging
 /// at its weapon rate instead of stalling until the next 1 s AI tick.
 pub(crate) fn on_npc_attack_ready(world: &mut World, npc_oid: i32) {
+    think(world, npc_oid);
+}
+
+/// `AttackableAI.onActionAttacked` → `setIntention(ATTACK, attacker)` →
+/// `CreatureAI.onIntentionAttack`'s `notifyAction(THINK)`: a struck mob that
+/// was not already fighting (or whose most-hated changed) thinks at once,
+/// inside the blow, instead of on the next 1 s tick. `onActionThink` keeps
+/// its region gate.
+pub(crate) fn on_npc_attacked_think(world: &mut World, npc_oid: i32) {
+    if !region_active(world, npc_oid) {
+        return;
+    }
     think(world, npc_oid);
 }
 
@@ -368,7 +376,7 @@ pub(crate) fn on_npc_arrived(world: &mut World, npc_oid: i32) {
 /// `WorldRegion.areNeighborsActive()`: a region is active exactly while some
 /// player's 3×3 block covers it, which is the same test `npc_ai_tick` builds
 /// its active set from.
-fn region_active(world: &World, npc_oid: i32) -> bool {
+pub(crate) fn region_active(world: &World, npc_oid: i32) -> bool {
     let Some(region) = region_cell_of(world, npc_oid) else {
         return false;
     };
@@ -418,25 +426,35 @@ use think::think;
 /// is a fraction of its run speed: the pack answers the call for help and then
 /// trails in one at a time, far behind whoever pulled it.
 pub(crate) fn set_running(world: &mut World, npc_oid: i32) {
-    let flipped = match world.objects.get_component_mut::<Speeds>(&npc_oid) {
-        Some(speeds) if !speeds.running => {
-            speeds.running = true;
-            true
+    set_gait(world, npc_oid, true);
+}
+
+/// `Creature.setRunning(boolean)` for an NPC: on a change, `ChangeMoveType`
+/// when its run speed is not 0, then each viewer gets its `NpcInfo` again
+/// (`ServerObjectInfo` for a speedless one). A summon's
+/// `broadcastStatusUpdate` is not repeated here.
+fn set_gait(world: &mut World, npc_oid: i32, running: bool) {
+    let run_spd = match world.objects.get_component_mut::<Speeds>(&npc_oid) {
+        Some(speeds) if speeds.running != running => {
+            speeds.running = running;
+            speeds.run_spd
         }
-        _ => false,
+        _ => return,
     };
-    if !flipped {
-        return;
-    }
     let Some(region) = region_cell_of(world, npc_oid) else {
         return;
     };
-    broadcast_near_region_in(
-        world,
-        region,
-        instance_of(world, npc_oid),
-        &server_packets::change_move_type(npc_oid, true),
-    );
+    if run_spd != 0.0 {
+        broadcast_near_region_in(
+            world,
+            region,
+            instance_of(world, npc_oid),
+            &server_packets::change_move_type(npc_oid, running),
+        );
+    }
+    if crate::game_loop::servitor::owner_of(world, npc_oid).is_none() {
+        crate::game_loop::npc::introduce_npc(world, npc_oid);
+    }
 }
 
 /// Back to the scan loop: walking move type + Active intention (Java
@@ -456,23 +474,5 @@ pub(crate) fn set_active(world: &mut World, npc_oid: i32) {
 
 /// `Creature.setWalking()`.
 pub(crate) fn set_walking(world: &mut World, npc_oid: i32) {
-    let was_running = {
-        let Some(speeds) = world.objects.get_component_mut::<Speeds>(&npc_oid) else {
-            return;
-        };
-        let was = speeds.running;
-        speeds.running = false;
-        was
-    };
-    let Some(region) = region_cell_of(world, npc_oid) else {
-        return;
-    };
-    if was_running {
-        broadcast_near_region_in(
-            world,
-            region,
-            instance_of(world, npc_oid),
-            &server_packets::change_move_type(npc_oid, false),
-        );
-    }
+    set_gait(world, npc_oid, false);
 }

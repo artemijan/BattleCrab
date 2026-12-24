@@ -270,6 +270,49 @@ pub(crate) fn attackable_siege_guard(world: &World, guard_oid: i32, attacker_oid
     world.objects.has_component::<Player>(&player) && !is_siege_defender(world, castle_id, player)
 }
 
+/// `Defender.addDamageHate`'s refusals: a siege guard or fortress commander
+/// takes no hate (nor damage tally) from another `Defender`, and none from a
+/// zero-damage, at-most-1-hate touch by a defender of the field it guards
+/// while the siege runs (`getSiegeState() == 2 &&
+/// isRegisteredOnThisSiegeField`).
+pub(crate) fn defender_refuses_hate(
+    world: &World,
+    guard_oid: i32,
+    attacker_oid: i32,
+    damage: f64,
+    aggro: f64,
+) -> bool {
+    let Some(guard) = world
+        .objects
+        .get_component::<crate::model::npc::Npc>(&guard_oid)
+    else {
+        return false;
+    };
+    if !guard.is_defender(world) {
+        return false;
+    }
+    if world
+        .objects
+        .get_component::<crate::model::npc::Npc>(&attacker_oid)
+        .is_some_and(|n| n.is_defender(world))
+    {
+        return true;
+    }
+    if damage != 0.0 || aggro > 1.0 || !crate::game_loop::helpers::is_playable(world, attacker_oid)
+    {
+        return false;
+    }
+    let Some(castle_id) = active_siege_guard_residence(world, guard_oid) else {
+        return false;
+    };
+    let player = crate::game_loop::combat::pvp::acting_player(world, attacker_oid);
+    world
+        .objects
+        .get_component::<Player>(&player)
+        .is_some_and(|p| p.siege_state == 2)
+        && is_siege_defender(world, castle_id, player)
+}
+
 // ---------------------------------------------------------------------------
 // Towers (`Siege.spawnControlTower` / `spawnFlameTower` / `removeTowers`)
 // ---------------------------------------------------------------------------

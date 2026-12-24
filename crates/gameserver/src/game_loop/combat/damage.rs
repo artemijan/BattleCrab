@@ -645,6 +645,11 @@ pub(crate) fn npc_receive_damage(
         1.0
     };
     let mut became_running = false;
+    let mut think_now = false;
+    let mut attacked_reflex = false;
+    let core_ai_disabled = world
+        .objects
+        .has_component::<crate::model::components::combat::CoreAiDisabled>(&npc_oid);
     let mut died = false;
     // `SummonAI.onActionAttacked` — an **owned summon** is not an `Attackable`
     // in Java: no hate, no fight-back reflex of its own. It reacts only
@@ -668,6 +673,15 @@ pub(crate) fn npc_receive_damage(
                 .objects
                 .get_component::<Npc>(&attacker_oid)
                 .is_some_and(|n| n.friendly_ai(world)));
+    // `Defender.addDamageHate`: nothing from another `Defender`.
+    let attacker_ignored = attacker_ignored
+        || crate::game_loop::siege::defender_refuses_hate(
+            world,
+            npc_oid,
+            attacker_oid,
+            damage.trunc(),
+            1.0,
+        );
     let trap_hit = crate::game_loop::skills::trap::is_triggered_trap(world, attacker_oid);
     // `addDamage` → `notifyAction(ATTACKED)` → `AttackableAI.onActionAttacked`'s
     // faction call, ahead of this blow's hate and of `NpcStatus` putting the
@@ -687,10 +701,9 @@ pub(crate) fn npc_receive_damage(
     // `addDamageHate`: `if (attacker == this) return;`. A monster whose own
     // poison ticked on it turned on itself.
     if !folk && !attacker_ignored && attacker_oid != npc_oid {
-        let (mut aggro, mut ai, mut speeds) =
-            world
-                .objects
-                .get_many_mut::<(&mut AggroList, &mut NpcAi, &mut Speeds)>(&npc_oid)?;
+        let (mut aggro, mut ai, speeds) = world
+            .objects
+            .get_many_mut::<(&mut AggroList, &mut NpcAi, &Speeds)>(&npc_oid)?;
         // `addDamage(attacker, (int) value, skill)`: hate is
         // `(long) damage * 100 / (getLevel() + 7)`, integer division;
         // `onEvtAttacked`: reset the calm-after-spawn counter, arm the attack
@@ -726,12 +739,27 @@ pub(crate) fn npc_receive_damage(
                 ai.global_aggro = 0;
             }
             ai.attack_timeout_tick = now + ATTACK_TIMEOUT_TICKS;
-            if !speeds.running {
-                speeds.running = true;
-                became_running = true;
+            became_running = !speeds.running;
+            // `if (!me.isCoreAIDisabled())`: the ATTACK intention. Set when it
+            // was not ATTACK, `CreatureAI.onIntentionAttack` thinks at once
+            // (`notifyAction(THINK)`) rather than on the next 1 s tick. (The
+            // monster AI keeps no target of its own — it reads the most-hated
+            // every think — so Java's re-think on a most-hated change is not
+            // repeated here.)
+            if !core_ai_disabled {
+                think_now = ai.intention != NpcIntention::Attack;
+                ai.intention = NpcIntention::Attack;
             }
-            ai.intention = NpcIntention::Attack;
+            attacked_reflex = true;
         }
+    }
+    // `setRunning()` broadcasts its ChangeMoveType and NpcInfo at once, ahead
+    // of the think's chase.
+    if became_running {
+        npc::ai::set_running(world, npc_oid);
+    }
+    if think_now {
+        npc::ai::on_npc_attacked_think(world, npc_oid);
     }
 
     // `Guard.addDamage`: after `super.addDamage`, the struck guard follows the
@@ -797,6 +825,12 @@ pub(crate) fn npc_receive_damage(
     let is_monster = npc::npc_template(world, npc_oid).is_some_and(|t| t.is_monster());
     if is_monster {
         npc::minions::on_assist(world, npc_oid, attacker_oid);
+    }
+    // `onActionAttacked` ends in `CreatureAI.onActionAttacked` →
+    // `clientStartAutoAttack`: the struck attackable enters combat stance
+    // (`isInCombat`) on the first blow, not only on its own first swing.
+    if attacked_reflex {
+        crate::game_loop::combat::npc_client_start_auto_attack(world, npc_oid);
     }
     // `Attackable.reduceCurrentHp`'s raid curse, after `addDamage` ("In retail
     // you deal damage to raid before curse"): the hit that earns the curse
@@ -968,14 +1002,6 @@ pub(crate) fn npc_receive_damage(
         return Some(hp_damage);
     };
 
-    if became_running {
-        broadcast::broadcast_near_region_in(
-            world,
-            region,
-            helpers::instance_of(world, npc_oid),
-            &server_packets::change_move_type(npc_oid, true),
-        );
-    }
     if died {
         npc::npc_do_die(world, npc_oid, attacker_oid);
         return Some(hp_damage);
@@ -1096,9 +1122,6 @@ pub(crate) fn npc_wake_on_attacked(world: &mut World, npc_oid: i32, attacker_oid
     if helpers::is_dead(world, npc_oid) || npc_oid == attacker_oid {
         return;
     }
-    // `Attackable.addDamageHate` → `MinionList.onAssist`: hitting one member of
-    // a pack pulls in the leader and the rest of the escort.
-    npc::minions::on_assist(world, npc_oid, attacker_oid);
     let now = world.tick;
     // `addDamageHate`'s trap clause covers this `+1` too.
     let hate = if crate::game_loop::skills::trap::is_triggered_trap(world, attacker_oid) {
@@ -1106,33 +1129,44 @@ pub(crate) fn npc_wake_on_attacked(world: &mut World, npc_oid: i32, attacker_oid
     } else {
         1.0
     };
+    // `Defender.addDamageHate` refuses this `(0, 1)` from another defender
+    // and from a defender of the field.
+    let refused =
+        crate::game_loop::siege::defender_refuses_hate(world, npc_oid, attacker_oid, 0.0, hate);
+    let core_ai_disabled = world
+        .objects
+        .has_component::<crate::model::components::combat::CoreAiDisabled>(&npc_oid);
     let holder = npc::ai::hate::hate_holder(world, attacker_oid);
-    let became_running = {
-        let Some((mut aggro, mut ai, mut speeds)) =
-            world
-                .objects
-                .get_many_mut::<(&mut AggroList, &mut NpcAi, &mut Speeds)>(&npc_oid)
+    let think_now = {
+        let Some((mut aggro, mut ai)) = world
+            .objects
+            .get_many_mut::<(&mut AggroList, &mut NpcAi)>(&npc_oid)
         else {
             return;
         };
-        aggro.0.entry(holder).or_default().hate += hate;
+        if !refused {
+            aggro.0.entry(holder).or_default().hate += hate;
+        }
         if ai.global_aggro < 0 {
             ai.global_aggro = 0;
         }
         ai.attack_timeout_tick = now + ATTACK_TIMEOUT_TICKS;
-        ai.intention = NpcIntention::Attack;
-        let was_running = speeds.running;
-        speeds.running = true;
-        !was_running
+        // `if (!me.isCoreAIDisabled())`: the ATTACK intention, and with a
+        // change of intention the think at once.
+        let first = !core_ai_disabled && ai.intention != NpcIntention::Attack;
+        if !core_ai_disabled {
+            ai.intention = NpcIntention::Attack;
+        }
+        first
     };
-    if became_running && let Some(region) = position::region_cell_of(world, npc_oid) {
-        broadcast::broadcast_near_region_in(
-            world,
-            region,
-            helpers::instance_of(world, npc_oid),
-            &server_packets::change_move_type(npc_oid, true),
-        );
+    npc::ai::set_running(world, npc_oid);
+    if think_now {
+        npc::ai::on_npc_attacked_think(world, npc_oid);
     }
+    // `MinionList.onAssist`: hitting one member of a pack pulls in the leader
+    // and the rest of the escort; then `clientStartAutoAttack`.
+    npc::minions::on_assist(world, npc_oid, attacker_oid);
+    crate::game_loop::combat::npc_client_start_auto_attack(world, npc_oid);
 }
 
 /// `PlayerStatus.reduceHp` for a physical hit: CP absorbs first only against
