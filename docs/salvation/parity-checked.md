@@ -805,3 +805,16 @@ Audit: `parity-audit-2026-12-24-round50-backlog-ai.md` (every `instance/*.java` 
 | FriendlyNpc | J, kept: Java's `isAttackable()` test would close every monster; the port follows Java's comment |
 | Merge | clean |
 
+## Round 51 (2026-12-25)
+
+Audit: `parity-audit-2026-12-24-round51-backlog-ai.md` (every `instance/*.java` `reduceCurrentHp` override compared).
+
+| What | Result |
+|---|---|
+| `UCTower.reduceCurrentHp` (visible) | whole body: team gate, raw HP cut with a status update only on an int change, else `doDie`; no events, hate, HP block, message |
+| `Door.isAutoAttackable` (script door) | true at once; the door hit timer drops a hit on a dead door (siege gates too) |
+| Artefact | both overloads empty: no damage |
+| Door (visible) | a wall's refused hit sends no damage message; HP-block and GM `canGiveDamage` gate the HP cut |
+| SiegeFlag | J, kept: Java's warning sits on the 3-argument overload no fight calls; the port warns on every hit, now after the damage message, and on script hits |
+| Merge | clean |
+

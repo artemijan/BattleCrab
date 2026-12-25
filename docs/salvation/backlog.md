@@ -24,6 +24,7 @@ need an audit first. V items come first in each group.
 
 ## Network/packets
 
+- [ ] **M** Script reduceCurrentHp messages: `ctx_ai::npc_reduce_current_hp` (a script's `npc.reduceCurrentHp(amount, attacker, null)`) sends neither the attacker's damage message nor the Summon/Doppelganger received-damage message that Java's 3-argument call sends — round51-backlog-ai §Left
 - [ ] **V** Client check: the summon-type byte now follows Java (servitor 1, pet 2); confirm the pet/servitor windows and party summon rows — round14-summons-pets §1.1, round23-backlog-net-b §17
 - [ ] **V** Client check: type-1 `ExShowScreenMessage` (TvT banners, Sibi coin line) and the SystemMessage byte parameter (type 20, CoC countdown) — round14-npc-dialogs-messages §6, round23-backlog-net-b §18
 
