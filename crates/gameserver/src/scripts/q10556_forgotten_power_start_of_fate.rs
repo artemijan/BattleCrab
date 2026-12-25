@@ -7,6 +7,7 @@
 //! calls the first gift a griffin agathion, but its number is the chaos
 //! pomander's. The eight places are those of `balthus_powers.rs`.
 
+use super::quest_kinds::balthus_awakening;
 use crate::game_loop::quests::{QuestCtx, QuestScript};
 
 const STIG: i32 = 34361;
@@ -194,21 +195,7 @@ impl QuestScript for Q10556ForgottenPowerStartOfFate {
     }
 
     fn on_event(&self, ctx: &mut QuestCtx, event: &str) -> Option<String> {
-        if !ctx.has_qs() {
-            return None;
-        }
-        match event {
-            "quest_accept" => {
-                if ctx.is_created() {
-                    if self.start_condition_html(ctx).is_some() {
-                        return None;
-                    }
-                    ctx.start_quest();
-                }
-                page(ctx, "04")
-            }
-            _ => None,
-        }
+        balthus_awakening::on_event(self, ctx, event, page)
     }
 
     fn on_talk(&self, ctx: &mut QuestCtx) -> Option<String> {

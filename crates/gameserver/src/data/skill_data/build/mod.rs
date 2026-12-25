@@ -321,15 +321,7 @@ pub(crate) fn build_skill(
             // `;`-separated abnormal type names, kept as strings because that
             // is how `abnormal_type` itself is stored — the comparison is a
             // name match, not an enum one.
-            abnormal_resists: value_at(values, "abnormalResists", level)
-                .map(|v| {
-                    v.split(';')
-                        .map(str::trim)
-                        .filter(|t| !t.is_empty())
-                        .map(str::to_owned)
-                        .collect()
-                })
-                .unwrap_or_default(),
+            abnormal_resists: semicolon_list(values, "abnormalResists", level),
             hit_cancel_time: get_f("hitCancelTime", 0.0),
             cool_time: get_i("coolTime", 0),
             reuse_delay: get_i("reuseDelay", 0),
@@ -487,4 +479,33 @@ pub(super) fn target_type_from_name(raw: &str) -> Option<skill::target::TargetTy
         "NONE" => skill::target::TargetType::None_,
         _ => return None,
     })
+}
+
+/// A `;`-separated `<param>` as its trimmed, non-empty entries (Java's
+/// `params.getString(key).split(";")`); empty when the param is absent.
+pub(super) fn semicolon_list(values: &LeveledValues, key: &str, level: i32) -> Vec<String> {
+    value_at(values, key, level)
+        .map(|v| {
+            v.split(';')
+                .map(str::trim)
+                .filter(|t| !t.is_empty())
+                .map(str::to_owned)
+                .collect()
+        })
+        .unwrap_or_default()
+}
+
+/// The `instanceId` param: a `;` list that Java keeps in a set, so here it
+/// comes back sorted with duplicates dropped.
+pub(super) fn instance_id_set(params: &LeveledValues, level: i32) -> Vec<i32> {
+    let mut instance_ids: Vec<i32> = value_at(params, "instanceId", level)
+        .map(|v| {
+            v.split(';')
+                .filter_map(|id| id.trim().parse().ok())
+                .collect()
+        })
+        .unwrap_or_default();
+    instance_ids.sort_unstable();
+    instance_ids.dedup();
+    instance_ids
 }

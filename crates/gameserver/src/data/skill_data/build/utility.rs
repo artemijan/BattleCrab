@@ -3,6 +3,7 @@
 
 use super::super::value_at;
 use super::effect::Cx;
+use super::instance_id_set;
 use crate::model::skill;
 
 pub(super) fn build(cx: &Cx<'_>) -> Option<Vec<skill::effects::SkillEffect>> {
@@ -113,15 +114,7 @@ pub(super) fn build(cx: &Cx<'_>) -> Option<Vec<skill::effects::SkillEffect>> {
         }],
         // `instanceId` is a `;` list; Java keeps it in a set.
         "ResetInstanceEntry" => {
-            let mut instance_ids: Vec<i32> = value_at(params, "instanceId", level)
-                .map(|v| {
-                    v.split(';')
-                        .filter_map(|id| id.trim().parse().ok())
-                        .collect()
-                })
-                .unwrap_or_default();
-            instance_ids.sort_unstable();
-            instance_ids.dedup();
+            let instance_ids = instance_id_set(params, level);
             vec![skill::effects::SkillEffect::ResetInstanceEntry { instance_ids }]
         }
         // Java throws if amount is 0/missing; we drop the effect

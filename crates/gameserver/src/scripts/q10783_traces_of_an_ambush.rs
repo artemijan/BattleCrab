@@ -8,6 +8,7 @@
 //! nothing; the port checks his offer.
 
 use super::q10402_nowhere_to_turn::FORSAKEN_PLAINS_MONSTERS;
+use super::quest_kinds::talk;
 use crate::game_loop::quests::{QuestCtx, QuestScript};
 use crate::network::server_packets::quest_sounds;
 
@@ -100,19 +101,7 @@ impl QuestScript for Q10783TracesOfAnAmbush {
     }
 
     fn on_talk(&self, ctx: &mut QuestCtx) -> Option<String> {
-        ctx.ensure_qs();
-        Some(if ctx.is_created() {
-            "33866-02.htm".to_string()
-        } else if ctx.is_started() {
-            if ctx.is_cond(1) {
-                "33866-06.html"
-            } else {
-                "33866-07.html"
-            }
-            .to_string()
-        } else {
-            ctx.already_completed_html()
-        })
+        talk::by_cond(ctx, "33866-02.htm", "33866-06.html", "33866-07.html")
     }
 
     fn on_kill(&self, ctx: &mut QuestCtx) {

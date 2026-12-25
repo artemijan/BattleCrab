@@ -3,6 +3,7 @@
 //! fish landed for the fishing guild, again and again, from 85. F176 on the
 //! start button.
 
+use super::quest_kinds::talk;
 use crate::game_loop::character::faction::Faction;
 use crate::game_loop::quests::{QuestCtx, QuestScript};
 use crate::network::server_packets::quest_sounds;
@@ -26,6 +27,11 @@ const BATIDAE: i32 = 31989;
 const EINDARKNER: i32 = 31697;
 const GALBA: i32 = 32007;
 const SANTIAGO: i32 = 34138;
+/// The fishing guild's members, who give out both guild dailies (937, 938).
+pub(super) const FISHERMEN: [i32; 19] = [
+    OFULLE, LINNAEUS, PERELIN, BLEAKER, CYANO, PAMFUS, LANOSCO, HUFS, MONAKAN, BERIX, LITULON,
+    WILLIE, HILGENDORF, PLATIS, KLAUS, BATIDAE, EINDARKNER, GALBA, SANTIAGO,
+];
 const BASIC_SUPPLY_BOX: i32 = 47571;
 const INTERMEDIATE_SUPPLY_BOX: i32 = 47572;
 const MIN_LEVEL: i32 = 85;
@@ -49,17 +55,11 @@ impl QuestScript for Q00937ToReviveTheFishingGuild {
     }
 
     fn start_npcs(&self) -> &[i32] {
-        &[
-            OFULLE, LINNAEUS, PERELIN, BLEAKER, CYANO, PAMFUS, LANOSCO, HUFS, MONAKAN, BERIX,
-            LITULON, WILLIE, HILGENDORF, PLATIS, KLAUS, BATIDAE, EINDARKNER, GALBA, SANTIAGO,
-        ]
+        &FISHERMEN
     }
 
     fn talk_npcs(&self) -> &[i32] {
-        &[
-            OFULLE, LINNAEUS, PERELIN, BLEAKER, CYANO, PAMFUS, LANOSCO, HUFS, MONAKAN, BERIX,
-            LITULON, WILLIE, HILGENDORF, PLATIS, KLAUS, BATIDAE, EINDARKNER, GALBA, SANTIAGO,
-        ]
+        &FISHERMEN
     }
 
     fn start_condition_html(&self, ctx: &mut QuestCtx) -> Option<String> {
@@ -98,17 +98,7 @@ impl QuestScript for Q00937ToReviveTheFishingGuild {
     }
 
     fn on_talk(&self, ctx: &mut QuestCtx) -> Option<String> {
-        ctx.ensure_qs();
-        if ctx.is_completed() {
-            return Some(ctx.already_completed_html());
-        }
-        let page = match (ctx.npc_id, ctx.cond()) {
-            (_, _) if ctx.is_created() => "Guild-01.htm",
-            (_, 1) if ctx.is_started() => "Guild-05.html",
-            (_, _) if ctx.is_started() => "Guild-06.html",
-            _ => return Some(ctx.no_quest_html()),
-        };
-        Some(page.to_string())
+        talk::by_cond_else_no_quest(ctx, "Guild-01.htm", "Guild-05.html", "Guild-06.html")
     }
 
     fn npc_log_list(&self, ctx: &mut QuestCtx) -> Vec<(i32, bool, i32)> {

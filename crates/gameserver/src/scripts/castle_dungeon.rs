@@ -5,28 +5,27 @@
 //!
 //! F251: the castle's day was forgotten with every restart.
 
+use super::quest_kinds::residence_dungeon::{GANG_COMES_MS, ResidenceDungeon};
 use crate::game_loop::quests::{QuestCtx, QuestScript};
 use crate::game_loop::upkeep::global_vars;
-use crate::network::server_packets::quest_sounds;
 
 const TEMPLATES: [i32; 9] = [13, 14, 15, 16, 17, 18, 19, 20, 21];
 /// Gludio's first, in castle order.
 const WARDENS: [i32; 9] = [
     36403, 36404, 36405, 36406, 36407, 36408, 36409, 36410, 36411,
 ];
-/// The gang leaders, one of each row after another.
-const GANGS: [&[i32]; 3] = [
-    &[25546, 25549, 25552],
-    &[25553, 25554, 25557, 25560],
-    &[25563, 25566, 25569],
-];
-const GANG_AT: (i32, i32, i32, i32) = (12230, -49139, -3013, 0);
-const GANG_COMES_MS: u64 = 120_000;
 
-const QUEST: &str = "Q00512_BladeUnderFoot";
-const MARK: i32 = 9798;
-/// Shared among those on the quest.
-const MARKS: i64 = 2520;
+const DUNGEON: ResidenceDungeon = ResidenceDungeon {
+    templates: &TEMPLATES,
+    gangs: [
+        &[25546, 25549, 25552],
+        &[25553, 25554, 25557, 25560],
+        &[25563, 25566, 25569],
+    ],
+    gang_at: (12230, -49139, -3013, 0),
+    quest: "Q00512_BladeUnderFoot",
+    mark: 9798,
+};
 const DAY_MS: i64 = 24 * 3_600_000;
 
 pub struct CastleDungeon;
@@ -91,35 +90,10 @@ impl QuestScript for CastleDungeon {
 
     /// `spawnTask`, named by its instance, whose status is the gangs beaten.
     fn on_timer_event(&self, ctx: &mut QuestCtx, event: &str) {
-        let world: i32 = event.parse().unwrap_or(0);
-        if !TEMPLATES.contains(&ctx.instance_template(world)) {
-            return;
-        }
-        let gang = GANGS[ctx.instance_status(world).clamp(0, 2) as usize];
-        let leader = gang[ctx.roll(gang.len() as i32) as usize];
-        ctx.spawn_in_instance(world, leader, GANG_AT);
+        DUNGEON.on_timer_event(ctx, event)
     }
 
     fn on_kill(&self, ctx: &mut QuestCtx) {
-        let world = ctx.npc_instance();
-        if !TEMPLATES.contains(&ctx.instance_template(world)) {
-            return;
-        }
-        if !GANGS[2].contains(&ctx.npc_id) {
-            ctx.set_instance_status(world, ctx.instance_status(world) + 1);
-            ctx.add_timer(&world.to_string(), GANG_COMES_MS, 0, 0);
-            return;
-        }
-        let mut hunters = ctx.instance_players(world);
-        hunters.retain(|&p| ctx.with_player_quest(p, QUEST, |q| q.is_cond(1)) == Some(true));
-        let each = MARKS / hunters.len().max(1) as i64;
-        for hunter in hunters {
-            ctx.with_player_quest(hunter, QUEST, |quest| {
-                quest.give_items(MARK, each);
-                quest.play_sound(quest_sounds::ITEMGET);
-            });
-        }
-        let minutes = ctx.world.cfg.general.instance_finish_time_min;
-        ctx.finish_instance(world, minutes);
+        DUNGEON.on_kill(ctx)
     }
 }

@@ -4,11 +4,10 @@
 //! 99 while Lionel's second test is on. F176 on the start button. The Ceremony
 //! of Chaos counts too.
 
+use super::quest_kinds::exalted::{self, PROOF_OF_BATTLE};
 use crate::game_loop::quests::{QuestCtx, QuestScript};
-use crate::network::server_packets::quest_sounds;
 
 const OLYMPIAD_MANAGER: i32 = 31688;
-const PROOF_OF_BATTLE: i32 = 45872;
 const ISHUMA_CERTIFICATE: i32 = 45630;
 const SIR_KRISTOF_RODEMAI_CERTIFICATE: i32 = 45631;
 const DAICHIR_SERTIFICATE: i32 = 45628;
@@ -120,17 +119,7 @@ impl QuestScript for Q10819ForHonor {
     /// the loser, as the listener means (none for a tie, whose null winner
     /// the listener would trip over first).
     fn on_olympiad_match_result(&self, ctx: &mut QuestCtx, won: Option<bool>) {
-        // A tie earns no proof (`rewardQuests`).
-        if won.is_none() || !ctx.has_qs() || !ctx.is_cond(1) {
-            return;
-        }
-        ctx.give_items(PROOF_OF_BATTLE, 1);
-        // Java plays the item sound for every one, and the step's on top
-        // at the last.
-        ctx.play_sound(quest_sounds::ITEMGET);
-        if ctx.quest_items_count(PROOF_OF_BATTLE) >= NEEDED {
-            ctx.set_cond(2, true);
-        }
+        exalted::olympiad_proof(ctx, won, NEEDED)
     }
 
     fn handles_ceremony_results(&self) -> bool {

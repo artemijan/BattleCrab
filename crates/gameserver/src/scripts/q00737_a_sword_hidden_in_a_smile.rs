@@ -4,9 +4,9 @@
 //! trust. F176 on the start button. F237: the larger missions could be taken
 //! by a forged button, or changed for another once under way.
 
+use super::quest_kinds::faction_daily;
 use crate::game_loop::character::faction::Faction;
 use crate::game_loop::quests::{QuestCtx, QuestScript, QuestType};
-use crate::model::quest::state;
 
 const HISTY: i32 = 34243;
 const MONSTERS: [i32; 2] = [23816, 23817];
@@ -135,26 +135,7 @@ impl QuestScript for Q00737ASwordHiddenInASmile {
     }
 
     fn on_talk(&self, ctx: &mut QuestCtx) -> Option<String> {
-        ctx.ensure_qs();
-        if ctx.is_completed() {
-            if !ctx.is_now_available() {
-                return Some(ctx.already_completed_daily_html());
-            }
-            ctx.set_state(state::CREATED);
-            if let Some(refusal) = self.start_condition_html(ctx) {
-                return Some(refusal);
-            }
-        }
-        let page = match (ctx.npc_id, ctx.cond()) {
-            (_, _) if ctx.is_created() => "34243-01.htm",
-            (_, 1) if ctx.is_started() => missions(ctx),
-            (_, 2) if ctx.is_started() => "34243-08.html",
-            (_, 3) if ctx.is_started() => "34243-08a.html",
-            (_, 4) if ctx.is_started() => "34243-08b.html",
-            (_, _) if ctx.is_started() => "34243-09.html",
-            _ => return Some(ctx.no_quest_html()),
-        };
-        Some(page.to_string())
+        faction_daily::talk(self, ctx, HISTY, missions)
     }
 
     fn on_kill(&self, ctx: &mut QuestCtx) {

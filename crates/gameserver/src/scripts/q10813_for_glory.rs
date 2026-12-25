@@ -5,11 +5,10 @@
 //! paid answered with the page for too low a level. The Ceremony of Chaos
 //! counts too.
 
+use super::quest_kinds::exalted::{self, PROOF_OF_BATTLE};
 use crate::game_loop::quests::{QuestCtx, QuestScript};
-use crate::network::server_packets::quest_sounds;
 
 const MYSTERIOUS_BUTLER: i32 = 33685;
-const PROOF_OF_BATTLE: i32 = 45872;
 const MYSTERIOUS_BUTLER_CERTIFICATE: i32 = 45624;
 const BATTLE_QUIKCK_HEALING_POTION: i32 = 45945;
 const MIN_LEVEL: i32 = 99;
@@ -109,17 +108,7 @@ impl QuestScript for Q10813ForGlory {
     /// the loser, as the listener means (none for a tie, whose null winner
     /// the listener would trip over first).
     fn on_olympiad_match_result(&self, ctx: &mut QuestCtx, won: Option<bool>) {
-        // A tie earns no proof (`rewardQuests`).
-        if won.is_none() || !ctx.has_qs() || !ctx.is_cond(1) {
-            return;
-        }
-        ctx.give_items(PROOF_OF_BATTLE, 1);
-        // Java plays the item sound for every one, and the step's on top
-        // at the last.
-        ctx.play_sound(quest_sounds::ITEMGET);
-        if ctx.quest_items_count(PROOF_OF_BATTLE) >= NEEDED {
-            ctx.set_cond(2, true);
-        }
+        exalted::olympiad_proof(ctx, won, NEEDED)
     }
 
     fn handles_ceremony_results(&self) -> bool {

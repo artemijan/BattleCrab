@@ -1303,10 +1303,6 @@ fingerprint = "21f2da9fc8ea576f"
 reason = "quest hooks with the same shape; siblings differ in pages or conditions, one file per quest kept"
 
 [[ignore]]
-fingerprint = "318fba7d7d90584b"
-reason = "quest hooks with the same shape; siblings differ in pages or conditions, one file per quest kept"
-
-[[ignore]]
 fingerprint = "3877ae9cf35569cb"
 reason = "quest hooks with the same shape; siblings differ in pages or conditions, one file per quest kept"
 
@@ -1335,10 +1331,6 @@ fingerprint = "847ec9c4dd434c40"
 reason = "quest hooks with the same shape; siblings differ in pages or conditions, one file per quest kept"
 
 [[ignore]]
-fingerprint = "a928dddcd44aa82f"
-reason = "quest hooks with the same shape; siblings differ in pages or conditions, one file per quest kept"
-
-[[ignore]]
 fingerprint = "ae4ec7c83962297d"
 reason = "quest hooks with the same shape; siblings differ in pages or conditions, one file per quest kept"
 
@@ -1348,10 +1340,6 @@ reason = "quest hooks with the same shape; siblings differ in pages or condition
 
 [[ignore]]
 fingerprint = "c9c8b0ea91fd747c"
-reason = "quest hooks with the same shape; siblings differ in pages or conditions, one file per quest kept"
-
-[[ignore]]
-fingerprint = "ca5c5fc354e0cf90"
 reason = "quest hooks with the same shape; siblings differ in pages or conditions, one file per quest kept"
 
 [[ignore]]
@@ -1392,10 +1380,6 @@ reason = "quest hooks with the same shape; siblings differ in pages or condition
 
 [[ignore]]
 fingerprint = "1530ccc81719277e"
-reason = "quest hooks with the same shape; siblings differ in pages or conditions, one file per quest kept"
-
-[[ignore]]
-fingerprint = "19bcdf64d5819117"
 reason = "quest hooks with the same shape; siblings differ in pages or conditions, one file per quest kept"
 
 [[ignore]]
@@ -1499,15 +1483,7 @@ fingerprint = "0a38a8655cc93838"
 reason = "quest hooks with the same shape; siblings differ in pages or conditions, one file per quest kept"
 
 [[ignore]]
-fingerprint = "0f1e54086d9b818e"
-reason = "quest hooks with the same shape; siblings differ in pages or conditions, one file per quest kept"
-
-[[ignore]]
 fingerprint = "10df3d5ab74cfffe"
-reason = "quest hooks with the same shape; siblings differ in pages or conditions, one file per quest kept"
-
-[[ignore]]
-fingerprint = "1160cf544b838bd9"
 reason = "quest hooks with the same shape; siblings differ in pages or conditions, one file per quest kept"
 
 [[ignore]]
@@ -1623,15 +1599,7 @@ fingerprint = "466898c71bddba6f"
 reason = "quest hooks with the same shape; siblings differ in pages or conditions, one file per quest kept"
 
 [[ignore]]
-fingerprint = "47eeeaac11522fab"
-reason = "quest hooks with the same shape; siblings differ in pages or conditions, one file per quest kept"
-
-[[ignore]]
 fingerprint = "482fdf27a63435a2"
-reason = "quest hooks with the same shape; siblings differ in pages or conditions, one file per quest kept"
-
-[[ignore]]
-fingerprint = "484a362b5361db0e"
 reason = "quest hooks with the same shape; siblings differ in pages or conditions, one file per quest kept"
 
 [[ignore]]
@@ -1643,19 +1611,11 @@ fingerprint = "4c0f3d1de22d072c"
 reason = "quest hooks with the same shape; siblings differ in pages or conditions, one file per quest kept"
 
 [[ignore]]
-fingerprint = "57fcfc596465cac8"
-reason = "quest hooks with the same shape; siblings differ in pages or conditions, one file per quest kept"
-
-[[ignore]]
 fingerprint = "58132438fb8f1035"
 reason = "quest hooks with the same shape; siblings differ in pages or conditions, one file per quest kept"
 
 [[ignore]]
 fingerprint = "5a3e3bd37fc727d6"
-reason = "quest hooks with the same shape; siblings differ in pages or conditions, one file per quest kept"
-
-[[ignore]]
-fingerprint = "5af3ae46ba8a795b"
 reason = "quest hooks with the same shape; siblings differ in pages or conditions, one file per quest kept"
 
 [[ignore]]
@@ -1707,10 +1667,6 @@ fingerprint = "74ace39a00c6f4b6"
 reason = "quest hooks with the same shape; siblings differ in pages or conditions, one file per quest kept"
 
 [[ignore]]
-fingerprint = "75e47b8f12fa86c6"
-reason = "quest hooks with the same shape; siblings differ in pages or conditions, one file per quest kept"
-
-[[ignore]]
 fingerprint = "7649ce970358e41c"
 reason = "quest hooks with the same shape; siblings differ in pages or conditions, one file per quest kept"
 
@@ -1751,19 +1707,11 @@ fingerprint = "977a1e2d2b44708b"
 reason = "quest hooks with the same shape; siblings differ in pages or conditions, one file per quest kept"
 
 [[ignore]]
-fingerprint = "9b755019ef714336"
-reason = "quest hooks with the same shape; siblings differ in pages or conditions, one file per quest kept"
-
-[[ignore]]
 fingerprint = "9bc4616f3a092377"
 reason = "quest hooks with the same shape; siblings differ in pages or conditions, one file per quest kept"
 
 [[ignore]]
 fingerprint = "9e9da38921144a07"
-reason = "quest hooks with the same shape; siblings differ in pages or conditions, one file per quest kept"
-
-[[ignore]]
-fingerprint = "9ebf754d0a9b8e22"
 reason = "quest hooks with the same shape; siblings differ in pages or conditions, one file per quest kept"
 
 [[ignore]]
@@ -1879,15 +1827,7 @@ fingerprint = "d7c7907fb275f368"
 reason = "quest hooks with the same shape; siblings differ in pages or conditions, one file per quest kept"
 
 [[ignore]]
-fingerprint = "dc91e0e059fc81cd"
-reason = "quest hooks with the same shape; siblings differ in pages or conditions, one file per quest kept"
-
-[[ignore]]
 fingerprint = "dd20d28e3eaf87a7"
-reason = "quest hooks with the same shape; siblings differ in pages or conditions, one file per quest kept"
-
-[[ignore]]
-fingerprint = "def61400c936e5ad"
 reason = "quest hooks with the same shape; siblings differ in pages or conditions, one file per quest kept"
 
 [[ignore]]
@@ -1939,10 +1879,6 @@ fingerprint = "855b31179d9c2440"
 reason = "same text over different types, or a small closure repeated in place"
 
 [[ignore]]
-fingerprint = "a2f35ae04f6bf6a0"
-reason = "same text over different types, or a small closure repeated in place"
-
-[[ignore]]
 fingerprint = "00064802fb0dc922"
 reason = "same text over different types, or a small closure repeated in place"
 
@@ -1956,10 +1892,6 @@ reason = "same text over different types, or a small closure repeated in place"
 
 [[ignore]]
 fingerprint = "c4ec58ba60bc7e88"
-reason = "same text over different types, or a small closure repeated in place"
-
-[[ignore]]
-fingerprint = "d4bdace8f379f8e4"
 reason = "same text over different types, or a small closure repeated in place"
 
 [[ignore]]
@@ -2935,10 +2867,6 @@ fingerprint = "9e00bcade4f28204"
 reason = "the five Gludin dailies' on_talk: same shape, each its own NPCs and pages"
 
 [[ignore]]
-fingerprint = "bcb559a907172645"
-reason = "two hunt quests' kill steps with the same shape; their own monsters and counts"
-
-[[ignore]]
 fingerprint = "e133b72c4fda385f"
 reason = "quest on_event handlers with the same shape; each its own events, pages and items"
 
@@ -3144,10 +3072,6 @@ reason = "one script per Java quest: the same accept or kill shape, each its own
 
 [[ignore]]
 fingerprint = "a68492b4c1a238e6"
-reason = "one script per Java quest: the same accept or kill shape, each its own quest"
-
-[[ignore]]
-fingerprint = "d0668861663c43be"
 reason = "one script per Java quest: the same accept or kill shape, each its own quest"
 
 [[ignore]]
@@ -3395,10 +3319,6 @@ fingerprint = "67b96ca784f31fa7"
 reason = "one script per Java quest: the same accept shape (start only from CREATED, page on a re-press), each its own quest's pages and items"
 
 [[ignore]]
-fingerprint = "c9d77b92735d36bd"
-reason = "one script per Java quest: the same accept shape (start only from CREATED, page on a re-press), each its own quest's pages and items"
-
-[[ignore]]
 fingerprint = "ccbfcac14bef09be"
 reason = "one script per Java quest: the same accept shape (start only from CREATED, page on a re-press), each its own quest's pages and items"
 
@@ -3473,3 +3393,11 @@ reason = "different gates (duel zone lines vs couple-action battle check), shape
 [[ignore]]
 fingerprint = "2eb1e0319965c8a3"
 reason = "different actions (summon stop order vs stun interrupt), shape only"
+
+[[ignore]]
+fingerprint = "29592eac290b8bb2"
+reason = "one kill-count log line per quest kind; each logs its own npc, flag and counter"
+
+[[ignore]]
+fingerprint = "67588542a6343516"
+reason = "two Embryo backup quest kinds with their own counter keys (killed_ vs KillCount_)"

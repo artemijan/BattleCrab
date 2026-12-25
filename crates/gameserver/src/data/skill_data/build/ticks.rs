@@ -2,6 +2,7 @@
 
 use super::super::value_at;
 use super::effect::Cx;
+use super::semicolon_list;
 use crate::model::skill;
 
 pub(super) fn build(cx: &Cx<'_>) -> Option<Vec<skill::effects::SkillEffect>> {
@@ -72,17 +73,7 @@ pub(super) fn build(cx: &Cx<'_>) -> Option<Vec<skill::effects::SkillEffect>> {
         }
         // `partyBuffSkillId` and `ticks` are mandatory.
         "Synergy" => {
-            let slots = |key: &str| -> Vec<String> {
-                value_at(params, key, level)
-                    .map(|v| {
-                        v.split(';')
-                            .map(str::trim)
-                            .filter(|t| !t.is_empty())
-                            .map(str::to_owned)
-                            .collect()
-                    })
-                    .unwrap_or_default()
-            };
+            let slots = |key: &str| -> Vec<String> { semicolon_list(params, key, level) };
             match (
                 value_at(params, "partyBuffSkillId", level).and_then(|v| v.parse::<i32>().ok()),
                 value_at(params, "ticks", level).and_then(|v| v.parse::<i32>().ok()),

@@ -1277,13 +1277,7 @@ fn not_friend(world: &World, caster_oid: i32, candidate: i32, players_only: bool
     if arena(caster_oid) && arena(candidate) {
         return true;
     }
-    let duel_of = |oid: i32| {
-        world
-            .objects
-            .get_component::<crate::model::components::social::DuelRef>(&oid)
-            .map(|d| d.0)
-    };
-    if matches!((duel_of(caster), duel_of(target)), (Some(a), Some(b)) if a == b) {
+    if crate::game_loop::combat::duel::are_dueling(world, caster, target) {
         return true;
     }
     // `isInOlympiadMode() && sameGameId` — one running match holds exactly two
@@ -1415,13 +1409,7 @@ fn is_friend(world: &World, caster_oid: i32, candidate: i32) -> bool {
     {
         return false;
     }
-    let duel_of = |oid: i32| {
-        world
-            .objects
-            .get_component::<crate::model::components::social::DuelRef>(&oid)
-            .map(|d| d.0)
-    };
-    if matches!((duel_of(caster), duel_of(target)), (Some(a), Some(b)) if a == b) {
+    if crate::game_loop::combat::duel::are_dueling(world, caster, target) {
         return false;
     }
     if crate::game_loop::olympiad::matches::same_match(world, caster, target) {

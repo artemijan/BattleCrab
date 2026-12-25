@@ -3,6 +3,7 @@
 //! for Krenaht, for every one of the party near it, once, from 100. F176 on
 //! the start button.
 
+use super::quest_kinds::kills;
 use crate::game_loop::quests::{QuestCtx, QuestScript};
 
 const KRENAHT: i32 = 34237;
@@ -82,15 +83,6 @@ impl QuestScript for Q10540ThwartingMimirsPlan {
     }
 
     fn on_kill(&self, ctx: &mut QuestCtx) {
-        let range = ctx.world.cfg.character.alt_party_range;
-        for player in ctx.players_for_each(true, false) {
-            if !ctx.check_if_in_range(player, range, false) {
-                continue;
-            }
-            ctx.retarget(player);
-            if ctx.is_cond(1) {
-                ctx.set_cond(2, true);
-            }
-        }
+        kills::advance_party_within_reach(ctx);
     }
 }

@@ -6,13 +6,14 @@
 //! the step with no owl (and had Belkadhi cast the owl's teleport); the
 //! port takes it only at the owl.
 
-use super::q10772_reports_from_cruma_tower_part1::{TO_QUEEN_NAVARI_OF_FAERON, no_owl_near};
+use super::q10772_reports_from_cruma_tower_part1::{
+    MAGIC_OWL, TO_QUEEN_NAVARI_OF_FAERON, despawn_owl, no_owl_near,
+};
 use crate::game_loop::quests::{QuestCtx, QuestScript};
 
 pub const QUEST_NAME: &str = "Q10777_ReportsFromCrumaTowerPart2";
 
 const BELKADHI: i32 = 30485;
-const MAGIC_OWL: i32 = 33991;
 const OWL_LOC: (i32, i32, i32, i32) = (17666, 108589, -9072, 0);
 const TELEPORT: i32 = 2588;
 
@@ -117,11 +118,6 @@ impl QuestScript for Q10777ReportsFromCrumaTowerPart2 {
     }
 
     fn on_timer_event(&self, ctx: &mut QuestCtx, event: &str) {
-        if event == "DESPAWN_OWL"
-            && ctx.npc != 0
-            && crate::game_loop::npc::npc_id_of(ctx.world, ctx.npc) == Some(MAGIC_OWL)
-        {
-            ctx.delete_npc_of(ctx.npc);
-        }
+        despawn_owl(ctx, event)
     }
 }

@@ -4,15 +4,14 @@
 //! seal in the bag. F176 on the start button. F237: the last button paid at
 //! any step.
 
+use super::q10839_blackbirds_name_value::{KILL_COUNT_VAR, count_embryo_kill};
 use crate::game_loop::quests::{QuestCtx, QuestScript};
-use crate::network::server_packets::quest_sounds;
 
 const SHERRY: i32 = 34066;
 const MONSTERS: [i32; 6] = [23512, 23509, 23507, 23508, 23510, 23511];
 const BLACKBIRD_REPORT_SHERRY: i32 = 46137;
 const BLACKBIRD_SEAL: i32 = 46132;
 const MIN_LEVEL: i32 = 101;
-const KILL_COUNT_VAR: &str = "KillCount";
 const DEFEAT_THE_EMBRYO_3: i32 = 584011;
 
 const NEEDED: i32 = 250;
@@ -95,19 +94,7 @@ impl QuestScript for Q10840TimeToRecover {
     }
 
     fn on_kill(&self, ctx: &mut QuestCtx) {
-        if !ctx.has_qs() {
-            return;
-        }
-        if !ctx.is_cond(1) {
-            return;
-        }
-        let killed = ctx.get_int(KILL_COUNT_VAR) + 1;
-        ctx.set_var(KILL_COUNT_VAR, killed.to_string());
-        if killed >= NEEDED {
-            ctx.set_cond(2, true);
-            return;
-        }
-        ctx.play_sound(quest_sounds::ITEMGET);
+        count_embryo_kill(ctx, NEEDED);
     }
 
     fn npc_log_list(&self, ctx: &mut QuestCtx) -> Vec<(i32, bool, i32)> {

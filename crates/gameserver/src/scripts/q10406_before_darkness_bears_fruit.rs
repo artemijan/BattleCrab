@@ -3,6 +3,7 @@
 //! Kartia's Seed, Shuvann wants ten of Kartia's flowers cut down. F176: the
 //! start button checks nothing; the port checks race, level and 10405.
 
+use super::quest_kinds::talk;
 use crate::game_loop::quests::{QuestCtx, QuestScript};
 use crate::network::server_packets::quest_sounds;
 
@@ -77,19 +78,7 @@ impl QuestScript for Q10406BeforeDarknessBearsFruit {
     }
 
     fn on_talk(&self, ctx: &mut QuestCtx) -> Option<String> {
-        ctx.ensure_qs();
-        Some(if ctx.is_created() {
-            "33867-01.htm".to_string()
-        } else if ctx.is_started() {
-            if ctx.is_cond(1) {
-                "33867-05.html"
-            } else {
-                "33867-06.html"
-            }
-            .to_string()
-        } else {
-            ctx.already_completed_html()
-        })
+        talk::by_cond(ctx, "33867-01.htm", "33867-05.html", "33867-06.html")
     }
 
     fn on_kill(&self, ctx: &mut QuestCtx) {

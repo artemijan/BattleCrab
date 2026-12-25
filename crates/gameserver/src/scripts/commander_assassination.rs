@@ -8,11 +8,10 @@
 //!
 //! The pages are named `<npc id>-<page>`.
 
+use super::embryo_supporters::{talk, wrong_level};
 use super::q10421_assassination_of_the_varka_silenos_commander::reward_stone;
 use super::q10751_winds_of_fate_encounters::ERTHEIA;
 use crate::game_loop::quests::{QuestCtx, QuestScript};
-
-const MIN_LEVEL: i32 = 76;
 
 /// What differs between the two quests.
 pub(super) struct CommanderAssassination {
@@ -36,12 +35,8 @@ impl CommanderAssassination {
         format!("{}-{page}", self.npc)
     }
 
-    /// Whether the player's level is outside the quest's.
     fn wrong_level(&self, ctx: &QuestCtx) -> bool {
-        match self.max_level {
-            Some(max) => ctx.cond_level(MIN_LEVEL, max, "").is_some(),
-            None => ctx.player_level() < MIN_LEVEL,
-        }
+        wrong_level(ctx, self.max_level)
     }
 }
 
@@ -109,18 +104,7 @@ impl QuestScript for CommanderAssassination {
     }
 
     fn on_talk(&self, ctx: &mut QuestCtx) -> Option<String> {
-        ctx.ensure_qs();
-        Some(if ctx.is_created() {
-            self.page("01.htm")
-        } else if ctx.is_started() {
-            if ctx.is_cond(1) {
-                self.page("05.html")
-            } else {
-                self.page("06.html")
-            }
-        } else {
-            ctx.already_completed_html()
-        })
+        talk(ctx, self.npc)
     }
 
     fn on_kill(&self, ctx: &mut QuestCtx) {

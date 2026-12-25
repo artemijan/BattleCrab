@@ -6,8 +6,9 @@
 //! button paid out at the last step and showed its page at any other; the port
 //! pays only on the reward button.
 
+use super::quest_kinds::kills;
+use super::quest_kinds::talk;
 use crate::game_loop::quests::{QuestCtx, QuestScript};
-use crate::network::server_packets::quest_sounds;
 
 pub const QUEST_NAME: &str = "Q10790_AMercenaryHelper";
 
@@ -100,32 +101,11 @@ impl QuestScript for Q10790AMercenaryHelper {
     }
 
     fn on_talk(&self, ctx: &mut QuestCtx) -> Option<String> {
-        ctx.ensure_qs();
-        Some(if ctx.is_created() {
-            "33847-01.htm".to_string()
-        } else if ctx.is_started() {
-            if ctx.is_cond(1) {
-                "33847-05.html"
-            } else {
-                "33847-06.html"
-            }
-            .to_string()
-        } else {
-            ctx.already_completed_html()
-        })
+        talk::by_cond(ctx, "33847-01.htm", "33847-05.html", "33847-06.html")
     }
 
     fn on_kill(&self, ctx: &mut QuestCtx) {
-        if !ctx.has_qs() || !ctx.is_started() || !ctx.is_cond(1) {
-            return;
-        }
-        let count = ctx.get_int(KILL_COUNT) + 1;
-        ctx.set_var(KILL_COUNT, count.to_string());
-        if count >= 300 {
-            ctx.set_cond(2, true);
-        } else {
-            ctx.play_sound(quest_sounds::ITEMGET);
-        }
+        kills::count_kill_at(ctx, 1, KILL_COUNT, 300);
     }
 
     fn npc_log_list(&self, ctx: &mut QuestCtx) -> Vec<(i32, bool, i32)> {

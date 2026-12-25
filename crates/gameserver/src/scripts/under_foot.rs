@@ -7,7 +7,9 @@
 
 use crate::game_loop::quests::{QuestCtx, QuestScript};
 
-const KNIGHT_EPALUETTE: i32 = 9912;
+/// The Knight's Epaulettes the wardens pay, here and in
+/// [`super::within_the_darkness`].
+pub(super) const KNIGHT_EPALUETTE: i32 = 9912;
 
 /// What differs between the fortress quest and the castle quest.
 pub(super) struct UnderFoot {
@@ -27,6 +29,23 @@ pub(super) struct UnderFoot {
 pub(super) fn holds_castle(ctx: &QuestCtx) -> bool {
     crate::game_loop::manor::castle_owner_clan_id(ctx.world, ctx.npc_id - 36402)
         .is_some_and(|clan| ctx.is_owning_clan(clan))
+}
+
+/// A warden's start refusal, here and in [`super::within_the_darkness`]:
+/// `Warden-00a.htm` under `min_level`, `Warden-00b.htm` when the player's
+/// clan does not hold the warden's residence.
+pub(super) fn warden_refusal(
+    ctx: &QuestCtx,
+    min_level: i32,
+    holds: fn(&QuestCtx) -> bool,
+) -> Option<String> {
+    if ctx.player_level() < min_level {
+        Some("Warden-00a.htm".to_string())
+    } else if !holds(ctx) {
+        Some("Warden-00b.htm".to_string())
+    } else {
+        None
+    }
 }
 
 impl QuestScript for UnderFoot {
@@ -51,13 +70,7 @@ impl QuestScript for UnderFoot {
     }
 
     fn start_condition_html(&self, ctx: &mut QuestCtx) -> Option<String> {
-        if ctx.player_level() < self.min_level {
-            Some("Warden-00a.htm".to_string())
-        } else if !(self.holds)(ctx) {
-            Some("Warden-00b.htm".to_string())
-        } else {
-            None
-        }
+        warden_refusal(ctx, self.min_level, self.holds)
     }
 
     fn on_event(&self, ctx: &mut QuestCtx, event: &str) -> Option<String> {

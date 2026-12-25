@@ -4,28 +4,15 @@
 //! the garden may call, for Belas, once, from 102 after "Unbelievable Sight".
 //! F176 on the start button. F237: the last button paid at any step.
 
+use super::q00743_at_the_altar_of_oblivion::{
+    HARPE, HARPE1, KERBEROS_FORT, KERBEROS_FORT_N, KERBEROS_LAGER, KERBEROS_LAGER_N, KERBEROS_NERO,
+    KERBEROS_NERO_N, MONSTERS,
+};
+use super::quest_kinds::talk;
 use crate::game_loop::quests::{QuestCtx, QuestScript};
 use crate::network::server_packets::quest_sounds;
 
 const BELAS: i32 = 34056;
-const HARPE: i32 = 23561;
-const HARPE1: i32 = 23562;
-const KERBEROS_LAGER_N: i32 = 23550;
-const KERBEROS_LAGER: i32 = 23541;
-const KERBEROS_FORT_N: i32 = 23551;
-const KERBEROS_FORT: i32 = 23542;
-const KERBEROS_NERO_N: i32 = 23552;
-const KERBEROS_NERO: i32 = 23543;
-const FURY_SYLPH_BARRENA_N: i32 = 23553;
-const FURY_SYLPH_BARRENA: i32 = 23544;
-const FURY_SYLPH_TEMPTRESS_N: i32 = 23555;
-const FURY_SYLPH_TEMPTRESS: i32 = 23546;
-const FURY_SYLPH_PURKA_N: i32 = 23556;
-const FURY_SYLPH_PURKA: i32 = 23547;
-const FURY_KERBEROS_LEGER_N: i32 = 23557;
-const FURY_KERBEROS_LEGER: i32 = 23545;
-const FURY_KERBEROS_NERO_N: i32 = 23558;
-const FURY_KERBEROS_NERO: i32 = 23549;
 const SAD_ENERGY: i32 = 45837;
 const ANGRY_ENERGY: i32 = 45838;
 const SOE: i32 = 46158;
@@ -63,26 +50,7 @@ impl QuestScript for Q10832EnergyOfSadnessAndAnger {
     }
 
     fn kill_npcs(&self) -> &[i32] {
-        &[
-            HARPE,
-            HARPE1,
-            KERBEROS_LAGER,
-            KERBEROS_LAGER_N,
-            KERBEROS_FORT,
-            KERBEROS_FORT_N,
-            KERBEROS_NERO,
-            KERBEROS_NERO_N,
-            FURY_SYLPH_BARRENA,
-            FURY_SYLPH_BARRENA_N,
-            FURY_SYLPH_TEMPTRESS,
-            FURY_SYLPH_TEMPTRESS_N,
-            FURY_SYLPH_PURKA,
-            FURY_SYLPH_PURKA_N,
-            FURY_KERBEROS_LEGER,
-            FURY_KERBEROS_LEGER_N,
-            FURY_KERBEROS_NERO,
-            FURY_KERBEROS_NERO_N,
-        ]
+        &MONSTERS
     }
 
     fn quest_items(&self) -> &[i32] {
@@ -137,17 +105,7 @@ impl QuestScript for Q10832EnergyOfSadnessAndAnger {
     }
 
     fn on_talk(&self, ctx: &mut QuestCtx) -> Option<String> {
-        ctx.ensure_qs();
-        if ctx.is_completed() {
-            return Some(ctx.already_completed_html());
-        }
-        let page = match (ctx.npc_id, ctx.cond()) {
-            (_, _) if ctx.is_created() => "34056-01.htm",
-            (_, 1) if ctx.is_started() => "34056-05.html",
-            (_, _) if ctx.is_started() => "34056-06.html",
-            _ => return Some(ctx.no_quest_html()),
-        };
-        Some(page.to_string())
+        talk::by_cond_else_no_quest(ctx, "34056-01.htm", "34056-05.html", "34056-06.html")
     }
 
     fn on_kill(&self, ctx: &mut QuestCtx) {

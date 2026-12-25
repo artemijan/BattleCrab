@@ -3,6 +3,7 @@
 //! Windy Hill wants thirty Unworldly Winds off the wind monsters.
 
 use super::q10751_winds_of_fate_encounters::ERTHEIA;
+use super::quest_kinds::talk;
 use crate::game_loop::quests::{QuestCtx, QuestScript};
 
 pub const QUEST_NAME: &str = "Q10756_AnInterdimensionalDraft";
@@ -97,19 +98,6 @@ impl QuestScript for Q10756AnInterdimensionalDraft {
     }
 
     fn on_talk(&self, ctx: &mut QuestCtx) -> Option<String> {
-        ctx.ensure_qs();
-        let html = if ctx.is_created() {
-            "33963-01.htm".to_string()
-        } else if ctx.is_started() {
-            if ctx.is_cond(1) {
-                "33963-06.html"
-            } else {
-                "33963-07.html"
-            }
-            .to_string()
-        } else {
-            ctx.already_completed_html()
-        };
-        Some(html)
+        talk::by_cond(ctx, "33963-01.htm", "33963-06.html", "33963-07.html")
     }
 }

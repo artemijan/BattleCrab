@@ -707,6 +707,7 @@ mod q10882_victory_collection;
 mod q10883_immortal_honor;
 mod queen_navaris_letter;
 pub(crate) mod queen_shyeed;
+mod quest_kinds;
 pub mod raina;
 pub(crate) mod ramona;
 pub mod remembrance_tower;

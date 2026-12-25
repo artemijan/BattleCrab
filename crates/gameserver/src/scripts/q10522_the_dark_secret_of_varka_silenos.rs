@@ -7,8 +7,8 @@
 //! is full. F176: the start button checks nothing; the port checks race,
 //! class group and level.
 
+use super::quest_kinds::embryo_avengers::DarkSecret;
 use crate::game_loop::quests::{QuestCtx, QuestScript};
-use crate::network::server_packets::quest_sounds;
 
 pub const QUEST_NAME: &str = "Q10522_TheDarkSecretOfVarkaSilenos";
 
@@ -46,12 +46,12 @@ const KILL_NPCS: [i32; 11] = [
 const MIN_LEVEL: i32 = 76;
 const MAX_LEVEL: i32 = 80;
 const ERTHEIA: i32 = 6;
-const NEEDED: i32 = 100;
-const YOU_DARE_INTERFERE_WITH_EMBRYO: i32 = 1802372;
-
-fn killed(embryo: i32) -> String {
-    format!("killed_{embryo}")
-}
+const SECRET: DarkSecret = DarkSecret {
+    backup_shooter: BACKUP_SHOOTER,
+    backup_wizard: BACKUP_WIZARD,
+    soldiers: &SOLDIERS,
+    casters: &CASTERS,
+};
 
 pub struct Q10522TheDarkSecretOfVarkaSilenos;
 
@@ -127,47 +127,10 @@ impl QuestScript for Q10522TheDarkSecretOfVarkaSilenos {
     }
 
     fn on_kill(&self, ctx: &mut QuestCtx) {
-        if !ctx.has_qs() || !ctx.is_started() || !ctx.is_cond(1) {
-            return;
-        }
-        let npc_id = ctx.npc_id;
-        if npc_id == BACKUP_SHOOTER || npc_id == BACKUP_WIZARD {
-            let key = killed(npc_id);
-            let count = ctx.get_int(&key);
-            if count < NEEDED {
-                ctx.set_var(&key, (count + 1).to_string());
-                ctx.play_sound(quest_sounds::ITEMGET);
-            }
-        } else {
-            let embryo = if SOLDIERS.contains(&npc_id) {
-                BACKUP_SHOOTER
-            } else if CASTERS.contains(&npc_id) {
-                BACKUP_WIZARD
-            } else {
-                return;
-            };
-            if let Some(at) = ctx.npc_location(ctx.npc) {
-                let player = ctx.player;
-                if let Some(spawned) = ctx.add_spawn(embryo, at, false, 60_000, 0) {
-                    ctx.npc_say_of(spawned, YOU_DARE_INTERFERE_WITH_EMBRYO);
-                    ctx.npc_attack_player_desire(spawned, player);
-                }
-            }
-        }
-        if ctx.get_int(&killed(BACKUP_SHOOTER)) >= NEEDED
-            && ctx.get_int(&killed(BACKUP_WIZARD)) >= NEEDED
-        {
-            ctx.set_cond(2, true);
-        }
+        SECRET.on_kill(ctx)
     }
 
     fn npc_log_list(&self, ctx: &mut QuestCtx) -> Vec<(i32, bool, i32)> {
-        if !ctx.has_qs() || !ctx.is_started() || !ctx.is_cond(1) {
-            return Vec::new();
-        }
-        [BACKUP_SHOOTER, BACKUP_WIZARD]
-            .iter()
-            .map(|&e| (e, false, ctx.get_int(&killed(e))))
-            .collect()
+        SECRET.npc_log_list(ctx)
     }
 }

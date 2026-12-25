@@ -3,6 +3,7 @@
 //! for Sizrak. F176 on the start button. F226: it paid at any step, and one
 //! player of the whole channel was told of Tauti's death.
 
+use super::quest_kinds::kills;
 use crate::game_loop::quests::{QuestCtx, QuestScript};
 use crate::scripts::q10381_to_the_seed_of_hellfire;
 
@@ -88,12 +89,6 @@ impl QuestScript for Q10382DayOfLiberation {
     }
 
     fn on_kill(&self, ctx: &mut QuestCtx) {
-        let range = ctx.world.cfg.character.alt_party_range;
-        for member in ctx.players_for_each(true, true) {
-            ctx.retarget(member);
-            if ctx.is_cond(1) && ctx.in_range_of_npc(member, range, true) {
-                ctx.set_cond(2, true);
-            }
-        }
+        kills::advance_group_in_range(ctx, true);
     }
 }

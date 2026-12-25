@@ -1032,15 +1032,7 @@ fn ship_sound(world: &World, boat_oid: i32) {
 /// clients are told (`CharInfo`, `GetOnVehicle`); it is not added to the
 /// world position.
 fn move_passengers(world: &mut World, boat_oid: i32, bx: i32, by: i32, bz: i32) {
-    let mut riders: Vec<i32> = Vec::new();
-    world
-        .objects
-        .for_each_mut::<(&crate::model::Player, &boat::InVehicle)>(|(p, v)| {
-            if v.boat_object_id == boat_oid {
-                riders.push(p.object_id);
-            }
-        });
-    for player_oid in riders {
+    for player_oid in collect_riders(world, boat_oid) {
         set_position(world, player_oid, (bx, by, bz));
         crate::game_loop::space::visibility::update_region(world, player_oid);
         crate::game_loop::space::zones::revalidate_zone(world, player_oid, false);

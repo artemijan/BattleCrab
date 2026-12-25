@@ -3,29 +3,12 @@
 //! nimble fish for the fishing guild, again and again, from 85. F176 on the
 //! start button.
 
+use super::q00937_to_revive_the_fishing_guild::FISHERMEN;
+use super::quest_kinds::talk;
 use crate::game_loop::character::faction::Faction;
 use crate::game_loop::quests::{QuestCtx, QuestScript};
 use crate::network::server_packets::quest_sounds;
 
-const OFULLE: i32 = 31572;
-const LINNAEUS: i32 = 31577;
-const PERELIN: i32 = 31563;
-const BLEAKER: i32 = 31567;
-const CYANO: i32 = 31569;
-const PAMFUS: i32 = 31568;
-const LANOSCO: i32 = 31570;
-const HUFS: i32 = 31571;
-const MONAKAN: i32 = 31573;
-const BERIX: i32 = 31576;
-const LITULON: i32 = 31575;
-const WILLIE: i32 = 31574;
-const HILGENDORF: i32 = 31578;
-const PLATIS: i32 = 31696;
-const KLAUS: i32 = 31579;
-const BATIDAE: i32 = 31989;
-const EINDARKNER: i32 = 31697;
-const GALBA: i32 = 32007;
-const SANTIAGO: i32 = 34138;
 const SANTIAGOS_REEL_FRAGMENT: i32 = 47562;
 const MIN_LEVEL: i32 = 85;
 const NIMBLE_FISH: i32 = 47551;
@@ -47,17 +30,11 @@ impl QuestScript for Q00938TheFishermansOtherHobby {
     }
 
     fn start_npcs(&self) -> &[i32] {
-        &[
-            OFULLE, LINNAEUS, PERELIN, BLEAKER, CYANO, PAMFUS, LANOSCO, HUFS, MONAKAN, BERIX,
-            LITULON, WILLIE, HILGENDORF, PLATIS, KLAUS, BATIDAE, EINDARKNER, GALBA, SANTIAGO,
-        ]
+        &FISHERMEN
     }
 
     fn talk_npcs(&self) -> &[i32] {
-        &[
-            OFULLE, LINNAEUS, PERELIN, BLEAKER, CYANO, PAMFUS, LANOSCO, HUFS, MONAKAN, BERIX,
-            LITULON, WILLIE, HILGENDORF, PLATIS, KLAUS, BATIDAE, EINDARKNER, GALBA, SANTIAGO,
-        ]
+        &FISHERMEN
     }
 
     fn start_condition_html(&self, ctx: &mut QuestCtx) -> Option<String> {
@@ -94,17 +71,7 @@ impl QuestScript for Q00938TheFishermansOtherHobby {
     }
 
     fn on_talk(&self, ctx: &mut QuestCtx) -> Option<String> {
-        ctx.ensure_qs();
-        if ctx.is_completed() {
-            return Some(ctx.already_completed_html());
-        }
-        let page = match (ctx.npc_id, ctx.cond()) {
-            (_, _) if ctx.is_created() => "Guild-01.htm",
-            (_, 1) if ctx.is_started() => "Guild-05.html",
-            (_, _) if ctx.is_started() => "Guild-06.html",
-            _ => return Some(ctx.no_quest_html()),
-        };
-        Some(page.to_string())
+        talk::by_cond_else_no_quest(ctx, "Guild-01.htm", "Guild-05.html", "Guild-06.html")
     }
 
     fn on_fishing(&self, ctx: &mut QuestCtx, win: bool) {

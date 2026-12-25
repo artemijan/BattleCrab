@@ -3,6 +3,7 @@
 //! Burnstein felled in his command post, for Devianne, once, from 101 for
 //! those the Royal Guards trust. F176 on the start button.
 
+use super::quest_kinds::kills;
 use crate::game_loop::character::faction::Faction;
 use crate::game_loop::quests::{QuestCtx, QuestScript};
 
@@ -87,11 +88,6 @@ impl QuestScript for Q10846BloodyBattleMeetingTheCommander {
     }
 
     fn on_kill(&self, ctx: &mut QuestCtx) {
-        for player in ctx.players_for_each(true, false) {
-            ctx.retarget(player);
-            if ctx.is_cond(1) {
-                ctx.set_cond(2, true);
-            }
-        }
+        kills::advance_party(ctx);
     }
 }
