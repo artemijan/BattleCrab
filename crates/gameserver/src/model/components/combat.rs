@@ -101,6 +101,17 @@ pub struct Intent(pub crate::model::PlayerIntent);
 #[derive(Component, Debug, Clone, Copy, PartialEq, Eq)]
 pub struct AiTarget(pub i32);
 
+/// A player's `AbstractAI._intention == MOVE_TO`: set by
+/// `setIntention(MOVE_TO)` (`position::intention_move_to`: a move click, a
+/// replayed held-back move, a GM `//move_to`, fear, a pull; and auto-play's
+/// walks), dropped by every other intention change — IDLE (the arrival
+/// included), ATTACK, INTERACT, FOLLOW, PICK_UP, CAST, REST, fake death,
+/// death. A move no intention ordered (a knock-back, a charge) is not
+/// MOVE_TO. Read only through `position::is_move_to_intention`, which also
+/// asks that no intention component or cast stands.
+#[derive(Component, Debug, Clone, Copy, PartialEq, Eq)]
+pub struct MoveToIntent;
+
 /// Where a CAST intention's target stood when it left the world while the
 /// walk to it was not following it (the caster rooted, or held in a
 /// non-combat form). Java keeps the object itself in `_castTarget`, with its

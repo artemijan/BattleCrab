@@ -44,6 +44,10 @@ fn a_blocked_plain_walk_stops_at_the_server_position() {
     let (mut world, _db, _l) = combat_test_world();
     let mut rx = ingame_player(&mut world, 1, ME, 0, 0, 0);
     walking(&mut world, ME);
+    // The walk a move click ordered (`setIntention(MOVE_TO)`).
+    world
+        .objects
+        .add_components(&ME, crate::model::components::combat::MoveToIntent);
     drain(&mut rx);
 
     crate::game_loop::space::position::handle_cannot_move_anymore(

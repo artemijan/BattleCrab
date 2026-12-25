@@ -659,6 +659,10 @@ fn nudge(world: &mut World, player_oid: i32, target: i32, ranged: bool) {
 /// `AI_INTENTION_MOVE_TO`), pathfinding left to the mover as for a click.
 fn move_to(world: &mut World, player_oid: i32, from: Position, dest: (i32, i32, i32)) {
     if let Some(cid) = client_for_player(world, player_oid) {
+        // `changeIntention(MOVE_TO, …)`.
+        world
+            .objects
+            .add_components(&player_oid, crate::model::components::combat::MoveToIntent);
         crate::game_loop::space::position::start_move(world, cid, player_oid, from, dest, None);
     }
 }

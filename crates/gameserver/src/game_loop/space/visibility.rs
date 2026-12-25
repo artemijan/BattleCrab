@@ -902,6 +902,8 @@ pub(crate) fn on_leave_world(world: &mut World, object_id: i32) {
     let Some(region) = player_region(world, object_id) else {
         return;
     };
+    // A CAST aimed at the leaver keeps it at its last spot, in view or not.
+    crate::game_loop::combat::keep_leaving_cast_target_spot(world, object_id);
     let mut observers: Vec<(u32, i32)> = Vec::new();
     for (&cid, cs) in &world.clients {
         if let ClientSession::InGame(s) = cs {
@@ -1192,17 +1194,10 @@ pub(crate) fn movement_tick(world: &mut World) {
         {
             crate::game_loop::space::position::client_stopped_moving(world, *id);
             // `if (getIntention() == MOVE_TO) setIntention(ACTIVE)`: IDLE for a
-            // player, which also forgets a move held back for later. The walk
-            // just ended, so MOVE_TO is a player with no intention and no
-            // follow (see `is_move_to_intention`).
-            if world.objects.has_component::<crate::model::Player>(id)
-                && !world
-                    .objects
-                    .has_component::<crate::model::components::combat::Intent>(id)
-                && !world
-                    .objects
-                    .has_component::<crate::model::components::space::Following>(id)
-            {
+            // player, which also forgets a move held back for later. A walk
+            // no intention ordered (a knock-back, a charge) arrives under
+            // IDLE and runs no `setIntention`.
+            if crate::game_loop::space::position::is_move_to_intention(world, *id) {
                 crate::game_loop::combat::set_player_idle_intention(world, *id);
             }
         }

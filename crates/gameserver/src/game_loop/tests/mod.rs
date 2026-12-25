@@ -415,6 +415,7 @@ mod round37_backlog_tail_tests;
 mod round38_backlog_tail_tests;
 mod round39_backlog_tail_tests;
 mod round40_backlog_tail_tests;
+mod round41_backlog_ai_tests;
 mod round7_area_scripts_tests;
 mod rune_tests;
 mod sailren_tests;

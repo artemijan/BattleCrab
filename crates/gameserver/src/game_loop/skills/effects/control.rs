@@ -719,6 +719,9 @@ pub(crate) fn fake_death(world: &mut World, target_oid: i32) {
     world
         .objects
         .remove_component::<crate::model::components::combat::Intent>(&target_oid);
+    world
+        .objects
+        .remove_component::<crate::model::components::combat::MoveToIntent>(&target_oid);
     // `onActionFakeDeath`: `setTarget(null)`, `setCastTarget(null)`.
     world
         .objects

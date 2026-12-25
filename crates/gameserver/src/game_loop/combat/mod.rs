@@ -62,10 +62,10 @@ use crate::game_loop::net::broadcast;
 pub(crate) use intent::{
     NORMAL_FOLLOW_PERIOD_MS, ai_target, apply_door_damage, arm_arrived_revalidate,
     arrived_revalidate, attack_intent, cast_target_reachable, handle_attack_request,
-    pawn_destination, player_cast_think, player_combat_tick, player_forget_object,
-    players_forget_object, resume_attack_intent, run_queued_action, set_player_idle_intention,
-    start_attack_intent, start_follow_intent, start_interact_intent, start_pickup_intent,
-    stop_follow, take_chase_path_reply,
+    keep_leaving_cast_target_spot, pawn_destination, player_cast_think, player_combat_tick,
+    player_forget_object, players_forget_object, resume_attack_intent, run_queued_action,
+    set_player_idle_intention, start_attack_intent, start_follow_intent, start_interact_intent,
+    start_pickup_intent, stop_follow, take_chase_path_reply,
 };
 
 /// `AttackStanceTaskManager.COMBAT_TIME` (15 s) in ticks.

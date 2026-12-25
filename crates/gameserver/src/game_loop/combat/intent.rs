@@ -316,6 +316,9 @@ pub(crate) fn attack_intent(
     world
         .objects
         .remove_component::<components::combat::AttackDormant>(&object_id);
+    world
+        .objects
+        .remove_component::<components::combat::MoveToIntent>(&object_id);
     world.objects.add_components(
         &object_id,
         components::combat::Intent(PlayerIntent::Attack { target_object_id }),
@@ -352,6 +355,9 @@ pub(crate) fn resume_attack_intent(world: &mut World, object_id: i32, target_obj
     world
         .objects
         .remove_component::<components::combat::AttackDormant>(&object_id);
+    world
+        .objects
+        .remove_component::<components::combat::MoveToIntent>(&object_id);
     world.objects.add_components(
         &object_id,
         components::combat::Intent(PlayerIntent::Attack { target_object_id }),
@@ -822,6 +828,9 @@ pub(crate) fn set_player_idle_intention(world: &mut World, object_id: i32) {
         .remove_component::<components::combat::Intent>(&object_id);
     world
         .objects
+        .remove_component::<components::combat::MoveToIntent>(&object_id);
+    world
+        .objects
         .remove_component::<components::combat::AttackDormant>(&object_id);
     world
         .objects
@@ -894,8 +903,9 @@ pub(crate) fn set_ai_target(world: &mut World, object_id: i32, target_object_id:
 /// `setIntention(ACTIVE)` — IDLE. The AI target may be one an ended intention
 /// left behind (an attack's, under a CAST that waits rooted or a cast in
 /// flight), so this can end a CAST, drop the action a good-skill cast saved
-/// and clear a held-back move. A plain walk (no intention, moving) is
-/// MOVE_TO. The handler opens with its `abortCast` of a cast aimed at the
+/// and clear a held-back move. MOVE_TO is the ordered walk
+/// ([`position::is_move_to_intention`]); a move no intention ordered goes
+/// IDLE like any other. The handler opens with its `abortCast` of a cast aimed at the
 /// object. Call it before the caller's own `setTarget(null)`, as Java's
 /// notify comes first.
 ///
@@ -933,17 +943,46 @@ pub(crate) fn player_forget_object(world: &mut World, player_oid: i32, object_id
     world
         .objects
         .remove_component::<components::combat::AiTarget>(&player_oid);
-    let move_to = !world
-        .objects
-        .has_component::<components::combat::Intent>(&player_oid)
-        && !world
-            .objects
-            .has_component::<components::combat::Casting>(&player_oid)
-        && position::is_moving(world, player_oid);
-    if move_to {
+    if position::is_move_to_intention(world, player_oid) {
         stop_follow(world, player_oid);
     } else {
         set_player_idle_intention(world, player_oid);
+    }
+}
+
+/// A player leaving the world (`decayMe`) while CAST intentions aim at it:
+/// Java's `removeVisibleObject` notifies only the creatures in the
+/// surrounding regions, so a caster out of view keeps the object in its
+/// `_castTarget`, standing where it logged out, and once free walks there
+/// (the follow, with its 3000 give-up) and has `doCast` refuse it. Every
+/// such holder gets that last spot as its
+/// [`components::combat::CastTargetLastSeen`]; the ones in view then run
+/// their forget, which re-writes it or ends the CAST.
+pub(crate) fn keep_leaving_cast_target_spot(world: &mut World, object_id: i32) {
+    let Some(target) = combatant(world, object_id) else {
+        return;
+    };
+    let mut holders: Vec<i32> = Vec::new();
+    world
+        .objects
+        .for_each_mut::<(&crate::model::Player, &components::combat::Intent)>(|(p, i)| {
+            if matches!(i.0, PlayerIntent::Cast { target_object_id, .. } if target_object_id == object_id)
+                && p.object_id != object_id
+            {
+                holders.push(p.object_id);
+            }
+        });
+    for holder in holders {
+        world.objects.add_components(
+            &holder,
+            components::combat::CastTargetLastSeen {
+                target_object_id: object_id,
+                x: target.x,
+                y: target.y,
+                z: target.z,
+                collision_radius: target.collision_radius,
+            },
+        );
     }
 }
 
@@ -1090,16 +1129,24 @@ fn maybe_move_to_pawn(
     let reach = offset_value as f64 + actor.collision_radius + target.collision_radius;
     let distance = distance_2d(&actor, target);
 
-    // `target.isCreature() && !target.isDoor()` — only a live creature is
+    // `target.isCreature() && !target.isDoor()` — only a creature is
     // followed. A siege gate or a ground item is walked to with a plain
     // `moveToPawn`, so it never enters the follow registry and therefore never
-    // earns the hysteresis below (`isFollowing()` is false for it).
-    let followable = world
-        .objects
-        .has_component::<components::stats::Vitals>(&target_object_id)
-        && !world
+    // earns the hysteresis below (`isFollowing()` is false for it). A cast
+    // target that has left the world is still the creature Java's
+    // `_castTarget` holds, standing at its last spot
+    // ([`components::combat::CastTargetLastSeen`]): it is followed too, with
+    // the 3000 give-up and the +100 band.
+    let followable = if maybe_position(world, target_object_id).is_some() {
+        world
             .objects
-            .has_component::<crate::model::door::Door>(&target_object_id);
+            .has_component::<components::stats::Vitals>(&target_object_id)
+            && !world
+                .objects
+                .has_component::<crate::model::door::Door>(&target_object_id)
+    } else {
+        cast_target_last_seen(world, object_id, target_object_id).is_some()
+    };
 
     let following = world
         .objects
@@ -1266,13 +1313,36 @@ fn follow_step(
         return; // already inside the follow range: the task does nothing
     }
     if distance_3d > FOLLOW_ABANDON_DISTANCE {
-        world
-            .objects
-            .remove_component::<components::combat::Intent>(&object_id);
-        stop_follow(world, object_id);
+        // `ai.setIntention(IDLE)`: the walk stops too (`clientStopMoving`),
+        // with no `ActionFailed`.
+        set_player_idle_intention(world, object_id);
         return;
     }
     chase_pawn(world, object_id, target_object_id, target, follow_range);
+}
+
+/// The gone cast target `target_object_id` as `maybeMoveToPawn` and the
+/// follow task read it: standing at its last spot, with its collision radius
+/// ([`components::combat::CastTargetLastSeen`]).
+fn cast_target_last_seen(
+    world: &World,
+    object_id: i32,
+    target_object_id: i32,
+) -> Option<Combatant> {
+    let seen = world
+        .objects
+        .get_component::<components::combat::CastTargetLastSeen>(&object_id)
+        .copied()
+        .filter(|s| s.target_object_id == target_object_id)?;
+    Some(Combatant {
+        collision_radius: seen.collision_radius,
+        ..stationary_pawn(&components::space::Position {
+            x: seen.x,
+            y: seen.y,
+            z: seen.z,
+            heading: 0,
+        })
+    })
 }
 
 /// [`maybe_move_to_pawn`] with the pawn resolved from the store — the shape
@@ -1542,9 +1612,11 @@ pub(crate) fn take_chase_path_reply(
     let Some(start) = maybe_position(world, object_id).map(|p| (p.x, p.y, p.z)) else {
         return true;
     };
-    // A ground item is a plain `WorldObject`: only its position is read.
+    // A ground item is a plain `WorldObject`: only its position is read. A
+    // cast target gone from the world is walked to at its last spot.
     let Some(target) = combatant(world, state.target_object_id)
         .or_else(|| maybe_position(world, state.target_object_id).map(|p| stationary_pawn(&p)))
+        .or_else(|| cast_target_last_seen(world, object_id, state.target_object_id))
     else {
         return true;
     };
@@ -1755,21 +1827,7 @@ pub(crate) fn player_cast_think(world: &mut World, object_id: i32) {
     // CAST was set), a running walk is walked out and `doCast` refuses.
     let walking = if maybe_position(world, target_object_id).is_some() {
         maybe_move_to_pawn_oid(world, object_id, target_object_id, skill.cast_range)
-    } else if let Some(seen) = world
-        .objects
-        .get_component::<components::combat::CastTargetLastSeen>(&object_id)
-        .copied()
-        .filter(|s| s.target_object_id == target_object_id)
-    {
-        let pawn = Combatant {
-            collision_radius: seen.collision_radius,
-            ..stationary_pawn(&components::space::Position {
-                x: seen.x,
-                y: seen.y,
-                z: seen.z,
-                heading: 0,
-            })
-        };
+    } else if let Some(pawn) = cast_target_last_seen(world, object_id, target_object_id) {
         maybe_move_to_pawn(world, object_id, target_object_id, &pawn, skill.cast_range)
     } else {
         position::is_moving(world, object_id)
@@ -1828,6 +1886,9 @@ pub(crate) fn start_interact_intent(world: &mut World, object_id: i32, target_ob
         return;
     }
     stop_follow(world, object_id);
+    world
+        .objects
+        .remove_component::<components::combat::MoveToIntent>(&object_id);
     world.objects.add_components(
         &object_id,
         components::combat::Intent(PlayerIntent::Interact { target_object_id }),
@@ -1871,6 +1932,9 @@ pub(crate) fn start_follow_intent(world: &mut World, object_id: i32, target_obje
         return;
     }
     stop_follow(world, object_id);
+    world
+        .objects
+        .remove_component::<components::combat::MoveToIntent>(&object_id);
     world.objects.add_components(
         &object_id,
         components::combat::Intent(PlayerIntent::Follow { target_object_id }),
@@ -2031,6 +2095,9 @@ pub(crate) fn start_pickup_intent(world: &mut World, object_id: i32, item_object
     // `clientStopAutoAttack()` sends nothing for a player — it only tops up the
     // attack-stance task — so there is no packet to port.)
     stop_follow(world, object_id);
+    world
+        .objects
+        .remove_component::<components::combat::MoveToIntent>(&object_id);
     world.objects.add_components(
         &object_id,
         components::combat::Intent(PlayerIntent::PickUp { item_object_id }),

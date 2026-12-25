@@ -13,7 +13,6 @@ use crate::game_loop::net::broadcast;
 use crate::game_loop::space::position::maybe_position;
 use crate::model::components;
 
-use crate::game_loop::skills::effects::apply_skill_effects;
 use crate::game_loop::space::position;
 use crate::model::Player;
 
@@ -695,9 +694,12 @@ fn change_intention_to_cast(
     world
         .objects
         .remove_component::<components::combat::CastTargetLastSeen>(&object_id);
-    // `changeIntention(CAST)`: a held non-attack-weapon refusal is over — the
-    // ATTACK intention resumes after the cast — and a couple social parked on
-    // the cast's end is dropped.
+    // `changeIntention(CAST)`: a MOVE_TO is over, a held non-attack-weapon
+    // refusal is over — the ATTACK intention resumes after the cast — and a
+    // couple social parked on the cast's end is dropped.
+    world
+        .objects
+        .remove_component::<components::combat::MoveToIntent>(&object_id);
     world
         .objects
         .remove_component::<components::combat::AttackDormant>(&object_id);
@@ -793,7 +795,16 @@ pub(crate) fn do_cast(
         return;
     };
     if skill.operate_type == OperateType::Toggle {
-        trigger_toggle(world, object_id, skill, target_oid);
+        // `SkillCaster.run`'s instant-cast short circuit: a toggle is never
+        // "launched" — no `startCasting` (so no initial MP is taken, no cast
+        // bar, no `Casting` component), no `stopCasting` — but goes straight
+        // to `triggerCast(caster, target, skill, item, false)`: through the
+        // target's trigger queue, `checkCondition` and `isSkillDisabled`
+        // again, the raw reuse (no reuse stats, no Skill Mastery, no time
+        // stamp), the target handler again on the caster's selection, then
+        // `MagicSkillUse` with no cast time and `activateSkill`. No
+        // `ActionFailed` follows a toggle that went on.
+        super::trigger::trigger_cast_at_own_target(world, object_id, target_oid, skill.clone());
         // A toggle never finishes casting, so `stopCasting`'s
         // `FINISH_CASTING` never comes and the CAST intention is left
         // standing: the interrupted action `PlayerAI.changeIntention` saved
@@ -838,54 +849,6 @@ pub(crate) fn do_cast(
         .get_component_mut::<components::combat::Casting>(&object_id)
     {
         cast.0.shift = shift;
-    }
-}
-
-/// `SkillCaster.run`'s instant-cast short circuit for a toggle: it is never
-/// "launched" — no `startCasting` (so no initial MP is taken, no cast bar, no
-/// `Casting` component), no `stopCasting` — but goes straight to
-/// `triggerCast`, so the effect is live the moment `doCast` lets it through.
-/// No `ActionFailed` follows a toggle that went on.
-fn trigger_toggle(
-    world: &mut World,
-    object_id: i32,
-    skill: &crate::model::skill::Skill,
-    target_oid: i32,
-) {
-    // `MagicSkillUse` with a 0 cast time — the client plays the toggle's
-    // animation without drawing a cast bar. `triggerCast` sends it with no
-    // reuse (`new MagicSkillUse(…, 0, 0)`: group -1, delay 0). The `TG`/`AU`
-    // variants are `isNotBroadcastable()` and send nothing.
-    if !skill.not_broadcastable
-        && let (Some(caster), Some(pos), Some((tx, ty, tz, _))) = (
-            world.objects.get_component::<Player>(&object_id),
-            maybe_position(world, object_id),
-            target_state(world, target_oid),
-        )
-    {
-        let pkt = server_packets::magic_skill_use(
-            caster,
-            &pos,
-            (target_oid, tx, ty, tz),
-            world
-                .objects
-                .get_component::<crate::model::components::space::GroundSkillTarget>(&object_id)
-                .map(|g| (g.x, g.y, g.z)),
-            skill.id,
-            skill.level,
-            0,
-            -1,
-            0,
-        );
-        broadcast::broadcast_including_self(world, object_id, &pkt);
-    }
-    apply_skill_effects(world, object_id, target_oid, skill);
-    // `if (skill.getReuseDelay() > 0) disableSkill(skill,
-    // skill.getReuseDelay())`: the raw delay — no reuse stats, no Skill
-    // Mastery, no timestamp (so no remaining-time line, nothing saved over
-    // a relog, no `SkillCoolTime`).
-    if skill.reuse_delay > 0 {
-        super::disable_skill(world, object_id, skill, skill.reuse_delay);
     }
 }
 

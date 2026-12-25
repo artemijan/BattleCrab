@@ -576,6 +576,11 @@ pub(crate) fn intention_move_to(
     cur: components::space::Position,
     target: (i32, i32, i32),
 ) {
+    // `changeIntention(MOVE_TO, loc)`, ahead of the walk: a refused or
+    // pathless walk still leaves the intention MOVE_TO.
+    world
+        .objects
+        .add_components(&object_id, components::combat::MoveToIntent);
     crate::game_loop::social::couple_action::on_intention(world, object_id, false);
     crate::game_loop::character::sit_stand::on_move_intention(world, object_id);
     // `AbstractAI.moveTo`: `_clientMovingToPawnOffset = 0` (the pawn kept).
@@ -1217,20 +1222,21 @@ pub(crate) fn handle_cannot_move_anymore(world: &mut World, client_id: u32, body
     );
 }
 
-/// A player's `Intention.MOVE_TO` as the port holds it: a walk under way
-/// (or a path search still out) with no intention component and no follow —
-/// the plain click or keyboard walk (`MoveBackwardToLocation` →
-/// `setIntention(MOVE_TO)`). An attack, cast, interact or pick-up chase
-/// carries its `Intent`, a follow its `Following`.
+/// A player's `Intention.MOVE_TO`: the [`components::combat::MoveToIntent`]
+/// that `setIntention(MOVE_TO)` set, while no later intention stands (an
+/// attack, cast, interact, pick-up or follow carries its `Intent`, a cast in
+/// flight its `Casting`). It outlives the walk until the arrival or another
+/// intention ends it, as Java's does; a move no intention ordered is not it.
 pub(crate) fn is_move_to_intention(world: &World, object_id: i32) -> bool {
-    world.objects.has_component::<Player>(&object_id)
-        && is_moving(world, object_id)
+    world
+        .objects
+        .has_component::<components::combat::MoveToIntent>(&object_id)
         && !world
             .objects
             .has_component::<components::combat::Intent>(&object_id)
         && !world
             .objects
-            .has_component::<components::space::Following>(&object_id)
+            .has_component::<components::combat::Casting>(&object_id)
 }
 
 /// `StartRotating` (0x5B) — the client turning on the spot with the keyboard,

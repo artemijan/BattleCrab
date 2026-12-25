@@ -251,6 +251,10 @@ pub(crate) fn sit_down(world: &mut World, object_id: i32) {
     world
         .objects
         .remove_component::<crate::model::components::combat::AiTarget>(&object_id);
+    // `changeIntention(REST)` ends a MOVE_TO.
+    world
+        .objects
+        .remove_component::<crate::model::components::combat::MoveToIntent>(&object_id);
     world
         .objects
         .remove_component::<crate::model::components::space::Movement>(&object_id);

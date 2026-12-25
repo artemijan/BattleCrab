@@ -64,6 +64,9 @@ pub(crate) fn player_do_die(world: &mut World, player_oid: i32, killer_oid: i32)
         vitals.cur_hp = 0.0;
         world.objects.remove_component::<Movement>(&player_oid);
         world.objects.remove_component::<Intent>(&player_oid);
+        world
+            .objects
+            .remove_component::<crate::model::components::combat::MoveToIntent>(&player_oid);
         // `clientNotifyDead`: `_target = null; _castTarget = null`.
         world
             .objects
