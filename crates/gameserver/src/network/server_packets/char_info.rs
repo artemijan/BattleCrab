@@ -125,7 +125,7 @@ pub struct CharInfoState {
 /// placed by their seat on the vehicle. The GM-sees-invisible variant is
 /// [`CharInfoState::gm_see_invis`]; who gets which is the callers'
 /// (`visibility::char_info_sight`). `visuals` is the creature's
-/// live abnormal-visual client-id list (`game_loop::abnormal::visual_effects`),
+/// live abnormal-visual client-id list (`game_loop::skills::abnormal::visual_effects`),
 /// passed in rather than read off the view because `PlayerView` carries no
 /// `Buffs`; `state` carries the manager-sourced fields ([`CharInfoState`]).
 pub fn char_info(

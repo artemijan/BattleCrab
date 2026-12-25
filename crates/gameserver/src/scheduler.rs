@@ -895,7 +895,7 @@ pub enum ScheduledTask {
         npc_object_id: i32,
     },
     /// A `dbSave` raid boss whose persisted respawn time came due — see
-    /// [`crate::game_loop::boss_respawn`]. Carries the spawn definition index
+    /// [`crate::game_loop::npc::bosses::boss_respawn`]. Carries the spawn definition index
     /// rather than an object id: the boss isn't in the world yet.
     BossRespawn {
         spawn_ref: (usize, usize, usize),

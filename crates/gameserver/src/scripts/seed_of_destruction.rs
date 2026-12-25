@@ -373,7 +373,7 @@ impl QuestScript for SeedOfDestruction {
                 }
             }
             TIAT_FULL_HP => {
-                use crate::game_loop::abnormal;
+                use crate::game_loop::skills::abnormal;
                 if !abnormal::is_blocked_from_actions(ctx.world, npc)
                     && !abnormal::is_hp_blocked(ctx.world, npc)
                 {

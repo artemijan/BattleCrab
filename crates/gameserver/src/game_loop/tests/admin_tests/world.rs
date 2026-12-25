@@ -337,7 +337,7 @@ fn admin_event_trigger_and_playmovie_send_their_packets() {
         "ExStartScenePlayer with the movie id"
     );
     // `Player.isMovementDisabled()` ORs `_movieHolder != null`.
-    assert!(crate::game_loop::abnormal::is_movement_disabled(
+    assert!(crate::game_loop::skills::abnormal::is_movement_disabled(
         &world, 6495
     ));
 }

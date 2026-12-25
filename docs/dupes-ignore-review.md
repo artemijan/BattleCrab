@@ -93,14 +93,15 @@ bytes, no RNG call added, removed or reordered.
 
 ## Left on purpose
 
-- **`combat/spawn_protection.rs:127` `in_peace` repeats `mail::in_peace_zone`.**
-  The one copy belongs in `space/zones.rs`, but moving it means editing
-  `scripts/saving_santa.rs`, which m2-world is rewriting. Entry `20d8cd5720f184e2`
-  says this. Do it after the merge. `combat/pvp.rs` `in_peace` is *not* a copy:
-  it also counts no-PvP zones.
-- **`scripts/helios.rs:452` and `scripts/ramona.rs:394` `on_damage_received`**
-  are the same boss-threat forwarder (only a local's name differs). m2-world is
-  moving those files. Entry `f08b67b6f7465553`.
+- **`combat/spawn_protection.rs:127` `in_peace` repeated `mail::in_peace_zone`.**
+  Done in M3: the one copy is `space::zones::in_peace_zone`, both old copies
+  are gone and entry `20d8cd5720f184e2` with them. `combat/pvp.rs` `in_peace`
+  is *not* a copy: it also counts no-PvP zones.
+- **`scripts/helios.rs` and `scripts/ramona.rs` `on_damage_received`**
+  are the same boss-threat forwarder (only a local's name differs). Reviewed in
+  M3 and kept: each is its script's port of Java's own `refreshAiParams`
+  override, a trait method; a shared helper would still leave two forwarding
+  methods. Entry `f08b67b6f7465553`.
 - **11 inline lookups** ("too small to name"): closures such as the
   `Collision` radius read (`servitor/ai.rs`, `combat/damage.rs`,
   `skills/cast/fly.rs`, `automation/play.rs`), "is this NPC alive"

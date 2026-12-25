@@ -173,8 +173,8 @@ fn unstuck(world: &mut World, client_id: u32, object_id: i32) {
     // inObserverMode || isCombatFlagEquipped` → refuse silently (Java
     // returns false).
     if world.objects.has_component::<Casting>(&object_id)
-        || crate::game_loop::abnormal::is_movement_disabled(world, object_id)
-        || crate::game_loop::abnormal::is_muted(world, object_id)
+        || crate::game_loop::skills::abnormal::is_movement_disabled(world, object_id)
+        || crate::game_loop::skills::abnormal::is_muted(world, object_id)
         || helpers::is_alike_dead(world, object_id)
         || crate::game_loop::space::observation::is_observing(world, object_id)
         || crate::game_loop::olympiad::is_observing(world, object_id)
@@ -807,7 +807,7 @@ pub(crate) fn mount(world: &mut World, client_id: u32, object_id: i32) {
         return; // Java: no pet → the whole branch is skipped
     };
     // `&& !isBetrayed()` — the *player's* flag closes the mount branch.
-    if crate::game_loop::abnormal::flags_of(world, object_id)
+    if crate::game_loop::skills::abnormal::flags_of(world, object_id)
         & crate::model::skill::effect_flag::BETRAYED
         != 0
     {
@@ -836,7 +836,7 @@ pub(crate) fn mount(world: &mut World, client_id: u32, object_id: i32) {
     // `pet.isInCombat() || pet.isRooted()`. `Summon.isInCombat()` is its
     // *owner's* attack stance, so the next rung's message is never reached.
     if in_combat(world, object_id)
-        || crate::game_loop::abnormal::flags_of(world, pet)
+        || crate::game_loop::skills::abnormal::flags_of(world, pet)
             & crate::model::skill::effect_flag::ROOTED
             != 0
     {

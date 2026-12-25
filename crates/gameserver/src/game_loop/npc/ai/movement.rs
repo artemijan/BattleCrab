@@ -3,12 +3,12 @@
 
 use super::clear_aggro;
 use super::stop_npc;
-use crate::game_loop::abnormal;
 use crate::game_loop::combat;
 use crate::game_loop::helpers::instance_of;
 use crate::game_loop::net::broadcast;
 use crate::game_loop::npc::minions;
 use crate::game_loop::npc::walkers::WalkState;
+use crate::game_loop::skills::abnormal;
 use crate::game_loop::space::position::maybe_position;
 use crate::game_loop::space::position::region_cell_of;
 use crate::model::components::space::Movement;

@@ -931,6 +931,12 @@ pub(crate) fn has_zone_flag(world: &World, object_id: i32, kind: ZoneKind) -> bo
         .is_some_and(|f| f.contains(kind))
 }
 
+/// `Player.isInsideZone(PEACE)`: the peace-zone gate several actions share
+/// (mail attachments, spawn protection, scripts).
+pub(crate) fn in_peace_zone(world: &World, object_id: i32) -> bool {
+    has_zone_flag(world, object_id, ZoneKind::Peace)
+}
+
 /// Whether an object stands in any zone of `zone_kind` right now.
 ///
 /// The kind-based counterpart to [`crate::game_loop::helpers::in_zone`], which

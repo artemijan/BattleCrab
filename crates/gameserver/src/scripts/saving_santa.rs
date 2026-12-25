@@ -23,10 +23,10 @@ use super::seasonal_events::{self, pay};
 
 use crate::game_loop::character::inventory;
 use crate::game_loop::helpers::{self, player};
-use crate::game_loop::mail::in_peace_zone;
 use crate::game_loop::net::broadcast::broadcast_from;
 use crate::game_loop::quests::{QuestCtx, QuestScript, timers};
 use crate::game_loop::skills::effects::maybe_buff_level;
+use crate::game_loop::space::zones::in_peace_zone;
 use crate::model::inventory::ItemInstance;
 use crate::network::server_packets::{self, sm_ids};
 use crate::world::World;

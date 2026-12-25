@@ -342,7 +342,7 @@ fn switch_gm_buffs_with_equal_options() {
 /// nothing selected nothing happens (Java's empty catch).
 #[test]
 fn bighead_and_para_need_a_target_and_are_silent() {
-    use crate::game_loop::abnormal::visual_effects;
+    use crate::game_loop::skills::abnormal::visual_effects;
     let (mut world, mut gm, _pl) = gm_and_player();
     gm_cmd(&mut world, "para");
     assert!(texts(&drain(&mut gm)).is_empty());

@@ -238,7 +238,9 @@ fn the_match_starts() {
         );
         assert!(world.objects.has_component::<BlockCheckerPlayer>(&oid));
         assert!(crate::game_loop::combat::pvp::in_pvp_zone(&world, oid));
-        assert!(crate::game_loop::abnormal::has_buff(&world, oid, 6034));
+        assert!(crate::game_loop::skills::abnormal::has_buff(
+            &world, oid, 6034
+        ));
     }
     // Red reads as an enemy, blue as an ally.
     assert_eq!(block_checker::relation_bits(&world, P[0]) & 0x1000, 0x1000);

@@ -260,7 +260,7 @@ fn the_garden_of_genesis_bites() {
     assert!(
         [14075, 14076]
             .iter()
-            .any(|&s| game_loop::abnormal::has_buff(&world, PLAYER, s))
+            .any(|&s| game_loop::skills::abnormal::has_buff(&world, PLAYER, s))
     );
     assert!(all(&mut world, &[18985, 18986]).is_empty(), "it is spent");
     npc_here(&mut world, 18987);

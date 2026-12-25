@@ -692,7 +692,7 @@ fn fishing_blocks_moving_casting_dueling_and_sitting_until_it_stops() {
 
     fishing::request_auto_fish(&mut world, ANGLER, true);
     assert!(fishing::is_fishing(&world, ANGLER));
-    assert!(crate::game_loop::abnormal::is_movement_disabled(
+    assert!(crate::game_loop::skills::abnormal::is_movement_disabled(
         &world, ANGLER
     ));
     assert_eq!(
@@ -713,7 +713,7 @@ fn fishing_blocks_moving_casting_dueling_and_sitting_until_it_stops() {
     assert!(!sit_stand::is_sitting(&world, ANGLER));
 
     fishing::request_auto_fish(&mut world, ANGLER, false);
-    assert!(!crate::game_loop::abnormal::is_movement_disabled(
+    assert!(!crate::game_loop::skills::abnormal::is_movement_disabled(
         &world, ANGLER
     ));
     sit_stand::sit_down(&mut world, ANGLER);

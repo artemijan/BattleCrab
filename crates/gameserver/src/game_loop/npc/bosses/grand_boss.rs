@@ -49,9 +49,9 @@ pub const LILITH: i32 = 25283;
 /// themselves (Baium roars `BS01_D` from his death tail, Antharas `BS01_D` and
 /// Valakas `B03_D` from theirs) and spawn silently, DORMANT.
 fn plays_stock_roars(boss_id: i32) -> bool {
-    boss_id == crate::game_loop::queen_ant::QUEEN
-        || boss_id == crate::game_loop::core_boss::CORE
-        || boss_id == crate::game_loop::orfen::ORFEN
+    boss_id == crate::game_loop::npc::bosses::queen_ant::QUEEN
+        || boss_id == crate::game_loop::npc::bosses::core_boss::CORE
+        || boss_id == crate::game_loop::npc::bosses::orfen::ORFEN
 }
 
 /// `npc.broadcastPacket(new PlaySound(1, sound, 1, oid, x, y, z))` — the roar,
@@ -72,9 +72,9 @@ fn roar(world: &World, boss_oid: i32, sound: &str) {
 /// dead boss's lair. Latent until the entry flows landed, because nothing
 /// ever set WAITING before.
 pub(crate) fn dead_status(boss_id: i32) -> i32 {
-    if boss_id == crate::game_loop::antharas::ANTHARAS
-        || boss_id == crate::game_loop::valakas::VALAKAS
-        || boss_id == crate::game_loop::baium::BAIUM
+    if boss_id == crate::game_loop::npc::bosses::antharas::ANTHARAS
+        || boss_id == crate::game_loop::npc::bosses::valakas::VALAKAS
+        || boss_id == crate::game_loop::npc::bosses::baium::BAIUM
         || boss_id == TRASKEN
         || boss_id == BELETH
         || boss_id == LINDVIOR
@@ -221,11 +221,11 @@ pub(crate) fn on_grand_boss_killed(world: &mut World, boss_id: i32) {
 
     // Per-boss death tails. Queen Ant removes her immortal larva; Baium drops
     // the exit cube and roars.
-    if boss_id == crate::game_loop::queen_ant::QUEEN {
-        crate::game_loop::queen_ant::on_queen_killed(world);
+    if boss_id == crate::game_loop::npc::bosses::queen_ant::QUEEN {
+        crate::game_loop::npc::bosses::queen_ant::on_queen_killed(world);
     }
-    if boss_id == crate::game_loop::baium::BAIUM {
-        crate::game_loop::baium::on_baium_killed(world);
+    if boss_id == crate::game_loop::npc::bosses::baium::BAIUM {
+        crate::game_loop::npc::bosses::baium::on_baium_killed(world);
     }
 
     world.scheduler.schedule(
@@ -319,34 +319,36 @@ fn script_spawn_point(
     fresh: bool,
 ) -> Option<(i32, i32, i32)> {
     let id = boss.boss_id;
-    if id == crate::game_loop::queen_ant::QUEEN {
+    if id == crate::game_loop::npc::bosses::queen_ant::QUEEN {
         // `QUEEN_NEST` on unlock; at boot, the nest when she was saved
         // outside zone 12012.
         let outside = !fresh
             && world
                 .data
                 .zone_data
-                .by_id(crate::game_loop::queen_ant::NEST_ZONE)
+                .by_id(crate::game_loop::npc::bosses::queen_ant::NEST_ZONE)
                 .is_some_and(|z| !z.contains(boss.loc_x, boss.loc_y, boss.loc_z));
-        return (fresh || outside).then_some(crate::game_loop::queen_ant::QUEEN_HOME);
+        return (fresh || outside).then_some(crate::game_loop::npc::bosses::queen_ant::QUEEN_HOME);
     }
-    if fresh && id == crate::game_loop::core_boss::CORE {
-        return Some(crate::game_loop::core_boss::CORE_DEFAULT_SPAWN);
+    if fresh && id == crate::game_loop::npc::bosses::core_boss::CORE {
+        return Some(crate::game_loop::npc::bosses::core_boss::CORE_DEFAULT_SPAWN);
     }
-    if fresh && id == crate::game_loop::orfen::ORFEN {
-        return Some(crate::game_loop::orfen::roll_spawn_point(world));
+    if fresh && id == crate::game_loop::npc::bosses::orfen::ORFEN {
+        return Some(crate::game_loop::npc::bosses::orfen::roll_spawn_point(
+            world,
+        ));
     }
-    if id == crate::game_loop::antharas::ANTHARAS
-        && (fresh || boss.status != crate::game_loop::antharas::IN_FIGHT)
+    if id == crate::game_loop::npc::bosses::antharas::ANTHARAS
+        && (fresh || boss.status != crate::game_loop::npc::bosses::antharas::IN_FIGHT)
     {
         // `ANTHARAS_IDLE_LOCATION` for every state but IN_FIGHT.
-        return Some(crate::game_loop::antharas::ANTHARAS_HOME);
+        return Some(crate::game_loop::npc::bosses::antharas::ANTHARAS_HOME);
     }
-    if id == crate::game_loop::valakas::VALAKAS
-        && (fresh || boss.status != crate::game_loop::valakas::FIGHTING)
+    if id == crate::game_loop::npc::bosses::valakas::VALAKAS
+        && (fresh || boss.status != crate::game_loop::npc::bosses::valakas::FIGHTING)
     {
         // `teleToLocation(LOC_VALAKAS_HIDE)` straight after the spawn.
-        return Some(crate::game_loop::valakas::VALAKAS_HIDE);
+        return Some(crate::game_loop::npc::bosses::valakas::VALAKAS_HIDE);
     }
     None
 }
@@ -423,8 +425,8 @@ fn spawn_from_record(world: &mut World, boss_id: i32, fresh: bool, by_timer: boo
     // Baium at rest is a **stone statue** (29025), not the live boss — the live
     // boss only exists mid-fight (or on crash-recovery of one). His script owns
     // the whole spawn, so hand off before the generic live-NPC spawn below.
-    if boss_id == crate::game_loop::baium::BAIUM {
-        crate::game_loop::baium::spawn_from_record(world, &b);
+    if boss_id == crate::game_loop::npc::bosses::baium::BAIUM {
+        crate::game_loop::npc::bosses::baium::spawn_from_record(world, &b);
         return;
     }
     // Trasken comes only in the course of a fight, and a fight does not outlast
@@ -482,23 +484,25 @@ fn spawn_from_record(world: &mut World, boss_id: i32, fresh: bool, by_timer: boo
     }
     // Per-boss script hooks. Queen Ant brings out her larva and starts the
     // nurse rotation.
-    if boss_id == crate::game_loop::queen_ant::QUEEN {
-        crate::game_loop::queen_ant::on_queen_spawned(world, oid);
+    if boss_id == crate::game_loop::npc::bosses::queen_ant::QUEEN {
+        crate::game_loop::npc::bosses::queen_ant::on_queen_spawned(world, oid);
     }
-    if boss_id == crate::game_loop::core_boss::CORE {
-        crate::game_loop::core_boss::on_core_spawned(world, oid);
+    if boss_id == crate::game_loop::npc::bosses::core_boss::CORE {
+        crate::game_loop::npc::bosses::core_boss::on_core_spawned(world, oid);
     }
-    if boss_id == crate::game_loop::orfen::ORFEN {
-        crate::game_loop::orfen::on_orfen_spawned(world, oid);
+    if boss_id == crate::game_loop::npc::bosses::orfen::ORFEN {
+        crate::game_loop::npc::bosses::orfen::on_orfen_spawned(world, oid);
     }
     // Antharas and Valakas rest DORMANT; their cinematics fire from their
     // entry flows. Brought back WAITING or mid-fight, the constructors re-arm
     // the clock or the fight.
-    if boss_id == crate::game_loop::antharas::ANTHARAS {
-        crate::game_loop::antharas::on_spawned_from_record(world, oid, b.status, fresh);
+    if boss_id == crate::game_loop::npc::bosses::antharas::ANTHARAS {
+        crate::game_loop::npc::bosses::antharas::on_spawned_from_record(
+            world, oid, b.status, fresh,
+        );
     }
-    if boss_id == crate::game_loop::valakas::VALAKAS {
-        crate::game_loop::valakas::on_spawned_from_record(world, oid, b.status, fresh);
+    if boss_id == crate::game_loop::npc::bosses::valakas::VALAKAS {
+        crate::game_loop::npc::bosses::valakas::on_spawned_from_record(world, oid, b.status, fresh);
     }
 
     // A stored HP of 0 means "was never wounded" (a fresh respawn), so only a

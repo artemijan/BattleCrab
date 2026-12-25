@@ -121,7 +121,7 @@ fn trigger_skill_casts_for_a_player_only() {
         }],
         ..Default::default()
     };
-    let has = |w: &World, oid| crate::game_loop::abnormal::has_buff(w, oid, 9781);
+    let has = |w: &World, oid| crate::game_loop::skills::abnormal::has_buff(w, oid, 9781);
     effects::apply_skill_effects(&mut world, NPC_OID, NPC_OID, &carrier);
     assert!(!has(&world, NPC_OID));
     effects::apply_skill_effects(&mut world, PLAYER, PLAYER, &carrier);

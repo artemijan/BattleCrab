@@ -92,7 +92,9 @@ fn clones_look_like_the_summoner() {
             info.windows(4).any(|w| w == OWNER.to_le_bytes()),
             "the CLONE block names the summoner"
         );
-        assert!(crate::game_loop::abnormal::has_buff(&world, c, 1068));
+        assert!(crate::game_loop::skills::abnormal::has_buff(
+            &world, c, 1068
+        ));
         assert!(
             world
                 .objects

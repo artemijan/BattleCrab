@@ -54,7 +54,7 @@ fn send_invisible_visual(world: &World, client_id: u32, object_id: i32, invisibl
         .map_or(0, |p| p.transform_id);
     // Carry the buff-driven visuals through too, so toggling invisibility on a
     // stunned/poisoned GM doesn't wipe those from their own view.
-    let visuals = crate::game_loop::abnormal::visual_effects(world, object_id);
+    let visuals = crate::game_loop::skills::abnormal::visual_effects(world, object_id);
     send_to_client(
         world,
         client_id,
@@ -504,7 +504,7 @@ pub(crate) fn push_admin_visuals(world: &mut World, target: i32) {
     let Some(cid) = helpers::client_for_player(world, target) else {
         return;
     };
-    let visuals = crate::game_loop::abnormal::visual_effects(world, target);
+    let visuals = crate::game_loop::skills::abnormal::visual_effects(world, target);
     let transform = world
         .objects
         .get_component::<Player>(&target)

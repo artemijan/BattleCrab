@@ -1112,7 +1112,7 @@ pub(crate) fn on_raid_attacked_loot_rights(world: &mut World, npc_oid: i32, atta
     if world
         .objects
         .has_component::<crate::game_loop::npc::minions::MinionOf>(&npc_oid)
-        || !crate::game_loop::raid_curse::gives_raid_curse(world, npc_oid)
+        || !crate::game_loop::npc::bosses::raid_curse::gives_raid_curse(world, npc_oid)
     {
         return;
     }

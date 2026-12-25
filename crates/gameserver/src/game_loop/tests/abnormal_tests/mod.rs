@@ -18,9 +18,9 @@ mod visuals;
 mod vitals;
 
 use super::*;
-use crate::game_loop::abnormal;
-use crate::game_loop::abnormal::has_buff;
 use crate::game_loop::helpers::stat_add;
+use crate::game_loop::skills::abnormal;
+use crate::game_loop::skills::abnormal::has_buff;
 use crate::game_loop::skills::skill_by_id;
 use crate::game_loop::space::position::pos_of;
 use crate::model::components::combat::Casting;

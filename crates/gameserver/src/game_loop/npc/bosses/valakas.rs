@@ -15,7 +15,7 @@
 //! 2 s `skill_task` combat-skill AI (his breath/AoE/utility skills) are ported.
 
 use crate::game_loop::character::inventory;
-use crate::game_loop::common::players_in_lair_oids;
+use crate::game_loop::npc::bosses::common::players_in_lair_oids;
 use crate::game_loop::space::position::maybe_position;
 use crate::game_loop::{helpers, skills};
 
@@ -115,7 +115,7 @@ pub(crate) fn on_valakas_attacked(
         return AttackVerdict::KilledForAttackingFromOutside;
     }
 
-    if crate::game_loop::grand_boss::status(world, VALAKAS) != Some(FIGHTING) {
+    if crate::game_loop::npc::bosses::grand_boss::status(world, VALAKAS) != Some(FIGHTING) {
         let (x, y, z) = ATTACKER_REMOVE;
         crate::game_loop::death::teleport_player(world, attacker_oid, x, y, z);
         return AttackVerdict::RemovedNotFighting;
@@ -138,7 +138,7 @@ pub(crate) fn on_valakas_attacked(
 /// goes home, reverts to `DORMANT`, heals fully and empties the lair — and,
 /// otherwise, the escalating self-heal buff (stronger the lower his health).
 pub(crate) fn handle_regen(world: &mut World, valakas_oid: i32) {
-    if crate::game_loop::grand_boss::status(world, VALAKAS) != Some(FIGHTING) {
+    if crate::game_loop::npc::bosses::grand_boss::status(world, VALAKAS) != Some(FIGHTING) {
         return; // the fight ended — stop ticking (Java cancels the timer)
     }
 
@@ -155,7 +155,7 @@ pub(crate) fn handle_regen(world: &mut World, valakas_oid: i32) {
         crate::game_loop::ai::clear_aggro(world, valakas_oid);
         // Through set_status so the revert is persisted — a raw field write
         // here used to resurrect the old status after a restart.
-        crate::game_loop::grand_boss::set_status(world, VALAKAS, DORMANT);
+        crate::game_loop::npc::bosses::grand_boss::set_status(world, VALAKAS, DORMANT);
         // The lair is emptied: whoever comes next starts a new count (J,
         // fixed; see `on_spawned_from_record`).
         world.valakas_entry_count = 0;
@@ -216,7 +216,7 @@ fn cast_debuff(world: &mut World, caster_oid: i32, target_oid: i32) {
 /// Java `skill_task` (2 s, while FIGHTING): drive one beat of the skill AI, then
 /// re-arm. The fight ending (reset or death) drops the beat.
 pub(crate) fn handle_skill_task(world: &mut World, valakas_oid: i32) {
-    if crate::game_loop::grand_boss::status(world, VALAKAS) != Some(FIGHTING) {
+    if crate::game_loop::npc::bosses::grand_boss::status(world, VALAKAS) != Some(FIGHTING) {
         return; // fight over — stop (Java cancels the timer on reset/death)
     }
     call_skill_ai(world, valakas_oid);
@@ -310,7 +310,7 @@ fn choose_skill(world: &mut World, valakas_oid: i32) -> i32 {
     // Lava Skin has priority: below 75% HP, a 1-in-150 roll, not already active.
     if hp_percent < 75
         && world.roll(150) == 0
-        && !crate::game_loop::abnormal::has_buff(world, valakas_oid, LAVA_SKIN)
+        && !crate::game_loop::skills::abnormal::has_buff(world, valakas_oid, LAVA_SKIN)
     {
         return LAVA_SKIN;
     }
@@ -513,7 +513,7 @@ pub(crate) fn handle_cinematic_step(world: &mut World, valakas_oid: i32, step: u
             // the regen/inactivity task (Java `spawn_10` → `regen_task`).
             // Through set_status so the lock survives a restart (raw field
             // writes here used to skip the persist).
-            crate::game_loop::grand_boss::set_status(world, VALAKAS, FIGHTING);
+            crate::game_loop::npc::bosses::grand_boss::set_status(world, VALAKAS, FIGHTING);
             crate::game_loop::npc::set_invul(world, valakas_oid, false);
             // `ValakasRecognizeHero`: the first hero in the lair is named.
             if world.cfg.grand_boss.valakas_recognize_hero {
@@ -722,7 +722,7 @@ const LAIR_EXIT: (i32, i32, i32) = (150_037, -57_720, -2_976);
 
 /// The live Valakas NPC, if one stands in the world.
 pub(crate) fn find_valakas(world: &World) -> Option<i32> {
-    crate::game_loop::grand_boss::find_spawned(world, VALAKAS)
+    crate::game_loop::npc::bosses::grand_boss::find_spawned(world, VALAKAS)
 }
 
 /// Watcher Klein's `on_talk` — the crowding message by lifetime entry count
@@ -753,7 +753,7 @@ pub(crate) fn enter_hall_of_flames(world: &mut World, player_oid: i32) -> Option
 /// Heart of Volcano's `on_talk` — the lair door. Returns the refusal html, or
 /// `None` when admitted (the teleport is the reply).
 pub(crate) fn heart_enter(world: &mut World, player_oid: i32) -> Option<&'static str> {
-    match crate::game_loop::grand_boss::status(world, VALAKAS) {
+    match crate::game_loop::npc::bosses::grand_boss::status(world, VALAKAS) {
         // DORMANT / WAITING — entry open.
         Some(DORMANT) | Some(WAITING) => {}
         Some(FIGHTING) => return Some("31385-02.htm"),
@@ -773,8 +773,8 @@ pub(crate) fn heart_enter(world: &mut World, player_oid: i32) -> Option<&'static
 
     // The FIRST entry (DORMANT) starts the 30-minute window; a later entrant
     // during WAITING must not re-arm it (Java only arms on `status == 0`).
-    if crate::game_loop::grand_boss::status(world, VALAKAS) == Some(DORMANT) {
-        crate::game_loop::grand_boss::set_status(world, VALAKAS, WAITING);
+    if crate::game_loop::npc::bosses::grand_boss::status(world, VALAKAS) == Some(DORMANT) {
+        crate::game_loop::npc::bosses::grand_boss::set_status(world, VALAKAS, WAITING);
         let wait_secs = world.cfg.grand_boss.valakas_wait_minutes.max(1) as u64 * 60;
         world.scheduler.schedule(
             world.tick + wait_secs * TICKS_PER_SECOND,
@@ -834,7 +834,7 @@ pub(crate) fn on_spawned_from_record(
 pub(crate) fn handle_beginning_timer(world: &mut World) {
     // A GM could have killed him during the window; only a still-WAITING boss
     // begins the fight.
-    if crate::game_loop::grand_boss::status(world, VALAKAS) != Some(WAITING) {
+    if crate::game_loop::npc::bosses::grand_boss::status(world, VALAKAS) != Some(WAITING) {
         return;
     }
     let Some(oid) = find_valakas(world) else {

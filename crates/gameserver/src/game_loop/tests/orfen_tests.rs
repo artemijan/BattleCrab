@@ -2,7 +2,7 @@
 
 use super::*;
 
-use crate::game_loop::orfen::{ORFEN, RIBA_IREN};
+use crate::game_loop::npc::bosses::orfen::{ORFEN, RIBA_IREN};
 
 const ORFEN_OID: i32 = NPC_OID + 90;
 const PLAYER: i32 = 9970;
@@ -70,7 +70,7 @@ fn a_mid_range_attacker_is_dragged_onto_orfen() {
     place_player_at(&mut world, 600); // inside the 300..1000 band
     world.force_roll(0); // getRandom(10) == 0
 
-    crate::game_loop::orfen::on_orfen_attacked(&mut world, ORFEN_OID, PLAYER);
+    crate::game_loop::npc::bosses::orfen::on_orfen_attacked(&mut world, ORFEN_OID, PLAYER);
 
     assert_eq!(player_pos(&world), (0, 0), "dragged to Orfen's position");
 }
@@ -85,7 +85,7 @@ fn a_melee_attacker_is_not_dragged() {
     place_player_at(&mut world, 150);
     world.force_roll(0);
 
-    crate::game_loop::orfen::on_orfen_attacked(&mut world, ORFEN_OID, PLAYER);
+    crate::game_loop::npc::bosses::orfen::on_orfen_attacked(&mut world, ORFEN_OID, PLAYER);
     assert_eq!(player_pos(&world), (150, 0), "melee range, left alone");
 }
 
@@ -98,7 +98,7 @@ fn a_distant_attacker_is_not_dragged() {
     place_player_at(&mut world, 5000);
     world.force_roll(0);
 
-    crate::game_loop::orfen::on_orfen_attacked(&mut world, ORFEN_OID, PLAYER);
+    crate::game_loop::npc::bosses::orfen::on_orfen_attacked(&mut world, ORFEN_OID, PLAYER);
     assert_eq!(player_pos(&world), (5000, 0), "out of reach");
 }
 
@@ -111,7 +111,7 @@ fn the_drag_is_a_one_in_ten_chance() {
     place_player_at(&mut world, 600);
     world.force_roll(3); // any non-zero
 
-    crate::game_loop::orfen::on_orfen_attacked(&mut world, ORFEN_OID, PLAYER);
+    crate::game_loop::npc::bosses::orfen::on_orfen_attacked(&mut world, ORFEN_OID, PLAYER);
     assert_eq!(player_pos(&world), (600, 0), "the roll failed, no drag");
 }
 
@@ -130,7 +130,7 @@ fn orfen_relocates_once_at_half_health() {
         v.cur_hp = v.max_hp as f64 * 0.4;
     }
 
-    crate::game_loop::orfen::on_orfen_attacked(&mut world, ORFEN_OID, PLAYER);
+    crate::game_loop::npc::bosses::orfen::on_orfen_attacked(&mut world, ORFEN_OID, PLAYER);
     let after_first = *world.objects.get_component::<Position>(&ORFEN_OID).unwrap();
     assert_eq!(
         (after_first.x, after_first.y),
@@ -144,7 +144,7 @@ fn orfen_relocates_once_at_half_health() {
         .get_component_mut::<Position>(&ORFEN_OID)
         .unwrap()
         .x = 999;
-    crate::game_loop::orfen::on_orfen_attacked(&mut world, ORFEN_OID, PLAYER);
+    crate::game_loop::npc::bosses::orfen::on_orfen_attacked(&mut world, ORFEN_OID, PLAYER);
     assert_eq!(
         world
             .objects
@@ -164,7 +164,7 @@ fn orfen_does_not_relocate_above_half_health() {
     add_test_npc(&mut world, ORFEN_OID, ORFEN, "RaidBoss", 50, 0, 0, 0);
     place_player_at(&mut world, 5000); // out of drag range, isolating the test
 
-    crate::game_loop::orfen::on_orfen_attacked(&mut world, ORFEN_OID, PLAYER);
+    crate::game_loop::npc::bosses::orfen::on_orfen_attacked(&mut world, ORFEN_OID, PLAYER);
     assert_eq!(
         world
             .objects
@@ -201,7 +201,7 @@ fn riba_iren_heals_on_its_own_wounds() {
         v.cur_hp
     };
 
-    crate::game_loop::orfen::on_riba_iren_attacked(&mut world, minion);
+    crate::game_loop::npc::bosses::orfen::on_riba_iren_attacked(&mut world, minion);
     for _ in 0..60 {
         advance_ticks(&mut world, 1);
     }
@@ -238,7 +238,7 @@ fn a_healthy_riba_iren_does_not_heal_orfen() {
         v.cur_hp
     };
 
-    crate::game_loop::orfen::on_riba_iren_attacked(&mut world, minion);
+    crate::game_loop::npc::bosses::orfen::on_riba_iren_attacked(&mut world, minion);
     for _ in 0..60 {
         advance_ticks(&mut world, 1);
     }
@@ -271,18 +271,18 @@ fn the_leash_resets_a_dragged_orfen() {
     // Spawned at the origin → home is (0,0,0).
     let (mut world, _db, _l) = orfen_world();
     add_test_npc(&mut world, ORFEN_OID, ORFEN, "RaidBoss", 50, 0, 0, 0);
-    crate::game_loop::orfen::on_orfen_spawned(&mut world, ORFEN_OID);
+    crate::game_loop::npc::bosses::orfen::on_orfen_spawned(&mut world, ORFEN_OID);
     add_hate(&mut world, ORFEN_OID, PLAYER, 100.0, 0.0);
 
     // Still near home: the leash leaves her be.
-    crate::game_loop::orfen::handle_distance_check(&mut world, ORFEN_OID);
+    crate::game_loop::npc::bosses::orfen::handle_distance_check(&mut world, ORFEN_OID);
     assert!(has_hate(&world, ORFEN_OID), "at home she keeps fighting");
 
     // Dragged far past the 10000 leash → she drops her hate.
     if let Some(p) = world.objects.get_component_mut::<Position>(&ORFEN_OID) {
         p.x = 50_000;
     }
-    crate::game_loop::orfen::handle_distance_check(&mut world, ORFEN_OID);
+    crate::game_loop::npc::bosses::orfen::handle_distance_check(&mut world, ORFEN_OID);
     assert!(!has_hate(&world, ORFEN_OID), "dragged too far, she resets");
 }
 
@@ -340,17 +340,18 @@ fn insert_orfen_alive(world: &mut World) {
             respawn_time: 0,
             current_hp: 0.0,
             current_mp: 0.0,
-            status: crate::game_loop::grand_boss::ALIVE,
+            status: crate::game_loop::npc::bosses::grand_boss::ALIVE,
         },
     );
 }
 
 fn guards_of(world: &mut World) -> Vec<i32> {
-    npcs_of(world, crate::game_loop::orfen::RAIKEL_LEOS)
+    npcs_of(world, crate::game_loop::npc::bosses::orfen::RAIKEL_LEOS)
 }
 
 fn register_raikel(world: &mut World) {
-    let mut t = crate::data::npc_data::default_template(crate::game_loop::orfen::RAIKEL_LEOS);
+    let mut t =
+        crate::data::npc_data::default_template(crate::game_loop::npc::bosses::orfen::RAIKEL_LEOS);
     t.type_name = "Monster".into();
     t.level = 50;
     t.base_hp_max = 1_000.0;
@@ -366,7 +367,7 @@ fn orfen_keeps_four_raikel_leos_until_she_dies() {
     register_raikel(&mut world);
     insert_orfen_alive(&mut world);
     add_test_npc(&mut world, ORFEN_OID, ORFEN, "RaidBoss", 50, 0, 0, 0);
-    crate::game_loop::orfen::on_orfen_spawned(&mut world, ORFEN_OID);
+    crate::game_loop::npc::bosses::orfen::on_orfen_spawned(&mut world, ORFEN_OID);
 
     let guards = guards_of(&mut world);
     assert_eq!(guards.len(), 4, "her four guards");
@@ -390,7 +391,7 @@ fn orfen_keeps_four_raikel_leos_until_she_dies() {
     );
 
     let fallen = guards[0];
-    crate::game_loop::orfen::on_guard_killed(&mut world, fallen);
+    crate::game_loop::npc::bosses::orfen::on_guard_killed(&mut world, fallen);
     crate::game_loop::npc::despawn_npc_by_oid(&mut world, fallen);
     assert_eq!(guards_of(&mut world).len(), 3);
     advance_ticks(&mut world, 3_590);
@@ -398,7 +399,7 @@ fn orfen_keeps_four_raikel_leos_until_she_dies() {
     advance_ticks(&mut world, 20);
     assert_eq!(guards_of(&mut world).len(), 4, "the fallen guard is back");
 
-    crate::game_loop::orfen::on_orfen_killed(&mut world);
+    crate::game_loop::npc::bosses::orfen::on_orfen_killed(&mut world);
     advance_ticks(&mut world, 210);
     assert!(guards_of(&mut world).is_empty(), "gone 20 s after her");
 }
@@ -409,22 +410,22 @@ fn orfen_keeps_four_raikel_leos_until_she_dies() {
 fn a_healed_orfen_leaves_the_nest_for_a_roaming_point() {
     let (mut world, _db, _l) = orfen_world();
     add_test_npc(&mut world, ORFEN_OID, ORFEN, "RaidBoss", 50, 0, 0, 0);
-    crate::game_loop::orfen::on_orfen_spawned(&mut world, ORFEN_OID);
+    crate::game_loop::npc::bosses::orfen::on_orfen_spawned(&mut world, ORFEN_OID);
     world
         .objects
-        .get_component_mut::<crate::game_loop::orfen::OrfenState>(&ORFEN_OID)
+        .get_component_mut::<crate::game_loop::npc::bosses::orfen::OrfenState>(&ORFEN_OID)
         .unwrap()
         .teleported = true;
     world.force_roll(1); // the second roaming point
 
-    crate::game_loop::orfen::handle_check(&mut world, ORFEN_OID);
+    crate::game_loop::npc::bosses::orfen::handle_check(&mut world, ORFEN_OID);
 
     let p = *world.objects.get_component::<Position>(&ORFEN_OID).unwrap();
     // teleToLocation's z + 5.
     assert_eq!((p.x, p.y, p.z), (53504, 21248, -5481));
     let s = *world
         .objects
-        .get_component::<crate::game_loop::orfen::OrfenState>(&ORFEN_OID)
+        .get_component::<crate::game_loop::npc::bosses::orfen::OrfenState>(&ORFEN_OID)
         .unwrap();
     assert!(!s.teleported);
     assert_eq!(s.home, (53504, 21248, -5486), "the point is her new spawn");
@@ -441,7 +442,10 @@ fn orfen_respawns_at_a_rolled_roaming_point() {
         (7, (53248, 24576, -5262)),
     ] {
         world.force_roll(roll);
-        assert_eq!(crate::game_loop::orfen::roll_spawn_point(&mut world), want);
+        assert_eq!(
+            crate::game_loop::npc::bosses::orfen::roll_spawn_point(&mut world),
+            want
+        );
     }
 }
 
@@ -461,13 +465,17 @@ fn a_seen_buff_pulls_the_caster_onto_orfen() {
     add_test_npc(&mut world, ORFEN_OID, ORFEN, "RaidBoss", 50, 0, 0, 0);
     place_player_at(&mut world, 1_500);
     world.force_roll(0);
-    crate::game_loop::orfen::on_skill_seen(&mut world, ORFEN_OID, PLAYER, false, HOSTILE, 1);
+    crate::game_loop::npc::bosses::orfen::on_skill_seen(
+        &mut world, ORFEN_OID, PLAYER, false, HOSTILE, 1,
+    );
     assert_eq!(player_pos(&world), (1_500, 0), "out of range: left alone");
 
     place_player_at(&mut world, 200);
     while rx.try_recv().is_ok() {}
     world.force_rolls([0, 2]);
-    crate::game_loop::orfen::on_skill_seen(&mut world, ORFEN_OID, PLAYER, false, HOSTILE, 1);
+    crate::game_loop::npc::bosses::orfen::on_skill_seen(
+        &mut world, ORFEN_OID, PLAYER, false, HOSTILE, 1,
+    );
     assert_eq!(player_pos(&world), (0, 0), "pulled onto her");
     assert!(
         drain(&mut rx)
@@ -506,7 +514,7 @@ fn a_casting_riba_iren_does_not_heal() {
             shift: false,
         }),
     );
-    crate::game_loop::orfen::on_riba_iren_attacked(&mut world, minion);
+    crate::game_loop::npc::bosses::orfen::on_riba_iren_attacked(&mut world, minion);
     let cast = world
         .objects
         .get_component::<model::components::combat::Casting>(&minion)

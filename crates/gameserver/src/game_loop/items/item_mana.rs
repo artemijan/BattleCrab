@@ -7,7 +7,7 @@
 //! `isShadowItem()` is nothing more than `mana >= 0`. Mana is spent one point
 //! per minute **while the item is worn**, and at zero the item unequips itself
 //! and is destroyed. That is what keeps the free weapon a class-transfer coupon
-//! buys (see [`crate::scripts::shadow_weapons`]) from being a permanent one:
+//! buys (see the `shadow_weapons` script) from being a permanent one:
 //! 90 minutes of wear for the D-grade set, 300 for the C-grade.
 //!
 //! ## The beat

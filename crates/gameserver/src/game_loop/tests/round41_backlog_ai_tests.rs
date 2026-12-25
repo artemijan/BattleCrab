@@ -298,7 +298,9 @@ fn a_toggle_runs_trigger_cast_s_activate_skill() {
 
     use_magic(&mut world, 1, CASTER, 9411, false, false);
 
-    assert!(crate::game_loop::abnormal::has_buff(&world, CASTER, 9411));
+    assert!(crate::game_loop::skills::abnormal::has_buff(
+        &world, CASTER, 9411
+    ));
     assert!(
         !world
             .objects

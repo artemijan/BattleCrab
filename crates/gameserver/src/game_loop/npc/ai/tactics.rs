@@ -4,12 +4,12 @@
 use super::move_npc_to;
 use super::target_reconsider_random;
 use crate::data::npc_data::AiType;
-use crate::game_loop::abnormal;
 use crate::game_loop::combat;
 use crate::game_loop::helpers::hp_fraction;
 use crate::game_loop::npc::minions::MinionOf;
 use crate::game_loop::npc::minions::Minions;
 use crate::game_loop::npc::npc_template;
+use crate::game_loop::skills::abnormal;
 use crate::game_loop::space::position::region_cell_of;
 use crate::model::components::space::Position;
 use crate::model::components::stats::Vitals;

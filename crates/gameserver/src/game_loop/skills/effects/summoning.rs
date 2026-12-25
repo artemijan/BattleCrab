@@ -249,7 +249,7 @@ pub(crate) fn check_summon_target_status(
 
     // `isAlikeDead()` — dead, or faking it.
     if helpers::is_dead(world, member)
-        || crate::game_loop::abnormal::flags_of(world, member)
+        || crate::game_loop::skills::abnormal::flags_of(world, member)
             & crate::model::skill::effect_flag::FAKE_DEATH
             != 0
     {
@@ -270,7 +270,7 @@ pub(crate) fn check_summon_target_status(
     }
     // `isRooted() || isInCombat()`. Both read the *combat* line — a rooted
     // player who has not swung at anyone still gets told they are in combat.
-    let rooted = crate::game_loop::abnormal::flags_of(world, member)
+    let rooted = crate::game_loop::skills::abnormal::flags_of(world, member)
         & crate::model::skill::effect_flag::ROOTED
         != 0;
     if rooted || crate::game_loop::combat::has_attack_stance(world, member) {

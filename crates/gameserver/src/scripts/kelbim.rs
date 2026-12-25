@@ -13,9 +13,9 @@
 //! way to him stayed shut while he was there. A death that was not by a
 //! player's hand was followed by nothing.
 
-use crate::game_loop::grand_boss;
 use crate::game_loop::helpers::{instance_of, is_dead};
 use crate::game_loop::npc::bosses::fight_state::KelbimFight;
+use crate::game_loop::npc::bosses::grand_boss;
 use crate::game_loop::npc::bosses::grand_boss::{KELBIM, KELBIM_CASTLE};
 use crate::game_loop::npc::doors::set_door_by_id;
 use crate::game_loop::quests::{QuestCtx, QuestScript};

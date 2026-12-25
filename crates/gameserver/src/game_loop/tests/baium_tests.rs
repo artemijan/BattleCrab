@@ -1,11 +1,11 @@
 //! Baium — archangels and the strider debuff.
 
 use super::*;
-use crate::game_loop::abnormal::has_buff;
-use crate::game_loop::baium;
+use crate::game_loop::npc::bosses::baium;
+use crate::game_loop::skills::abnormal::has_buff;
 use crate::game_loop::space::position::set_position;
 
-use crate::game_loop::baium::{ARCHANGEL, BAIUM};
+use crate::game_loop::npc::bosses::baium::{ARCHANGEL, BAIUM};
 
 const BAIUM_OID: i32 = NPC_OID + 110;
 const PLAYER: i32 = 9995;
@@ -500,7 +500,7 @@ fn archangels_despawn_when_baium_dies() {
 // The sleeping stone + the wakeUp awakening
 // ---------------------------------------------------------------------------
 
-use crate::game_loop::baium::{BAIUM_STONE, BaiumWaker};
+use crate::game_loop::npc::bosses::baium::{BAIUM_STONE, BaiumWaker};
 
 /// Give Baium a grand-boss record at the given status.
 fn insert_baium(world: &mut World, status: i32) {
@@ -746,7 +746,7 @@ fn an_archangel_abandons_a_target_that_left_the_zone() {
 // Entry (Angelic Vortex), exit (teleport cube) and the death cube
 // ---------------------------------------------------------------------------
 
-use crate::game_loop::baium::{EntryOutcome, TELE_CUBE};
+use crate::game_loop::npc::bosses::baium::{EntryOutcome, TELE_CUBE};
 
 /// A fabric-bearer is admitted while Baium sleeps.
 #[test]

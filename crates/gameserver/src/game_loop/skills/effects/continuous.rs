@@ -380,7 +380,7 @@ pub(crate) fn apply_continuous_effects(
     // resist roll is: Java compares `target != attacker`.
     if skill.is_debuff
         && caster_oid != target_oid
-        && (crate::game_loop::abnormal::is_debuff_blocked(world, target_oid)
+        && (crate::game_loop::skills::abnormal::is_debuff_blocked(world, target_oid)
             // `EffectList.add`'s same test: a GM (a player — `isGM()` is
             // player-only) whose access level may not give damage
             // (`canGiveDamage`) lands no debuff either.
@@ -397,7 +397,7 @@ pub(crate) fn apply_continuous_effects(
     // lands no debuff on a player with it.
     if skill.is_debuff
         && caster_oid != target_oid
-        && crate::game_loop::abnormal::duelist_fury_shields(world, caster_oid, target_oid)
+        && crate::game_loop::skills::abnormal::duelist_fury_shields(world, caster_oid, target_oid)
     {
         return false;
     }
@@ -406,7 +406,7 @@ pub(crate) fn apply_continuous_effects(
     // Note it keys on `isBad()` (effectPoint < 0) rather than `isDebuff()`, and
     // has **no self-cast exemption** — Dance of Medusa stops the victim
     // buffing themselves too, which is the point of it (G34 S3).
-    if !skill.is_bad() && crate::game_loop::abnormal::is_buff_blocked(world, target_oid) {
+    if !skill.is_bad() && crate::game_loop::skills::abnormal::is_buff_blocked(world, target_oid) {
         return false;
     }
 
@@ -892,7 +892,7 @@ pub(crate) fn refresh_abnormal_visuals(world: &World, object_id: i32) {
     let Some(client_id) = helpers::client_for_player(world, object_id) else {
         return;
     };
-    let visuals = crate::game_loop::abnormal::visual_effects(world, object_id);
+    let visuals = crate::game_loop::skills::abnormal::visual_effects(world, object_id);
     let invisible = world
         .objects
         .get_component::<crate::model::components::player::AdminFlags>(&object_id)

@@ -609,8 +609,8 @@ fn helm_refusal(world: &World, player: i32, too_far: bool) -> Option<i16> {
     if crate::game_loop::character::sit_stand::is_sitting(world, player) {
         return Some(sm_ids::YOU_CANNOT_CONTROL_THE_HELM_WHILE_IN_A_SITTING_POSITION);
     }
-    if crate::game_loop::abnormal::is_blocked_from_actions(world, player)
-        && crate::game_loop::abnormal::has_abnormal_type(world, player, "PARALYZE")
+    if crate::game_loop::skills::abnormal::is_blocked_from_actions(world, player)
+        && crate::game_loop::skills::abnormal::has_abnormal_type(world, player, "PARALYZE")
     {
         return Some(sm_ids::YOU_CANNOT_CONTROL_THE_HELM_WHILE_YOU_ARE_PETRIFIED);
     }

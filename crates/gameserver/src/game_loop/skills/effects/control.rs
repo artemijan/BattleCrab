@@ -185,7 +185,8 @@ pub(crate) fn retarget_onto(world: &mut World, victim_oid: i32, new_target_oid: 
 /// `handle_buff_expire` → [`stop_fake_death`] for the client-side stand-up.
 pub(crate) fn break_fake_death_on_damage(world: &mut World, object_id: i32) {
     use crate::model::skill::effect_flag;
-    if crate::game_loop::abnormal::flags_of(world, object_id) & effect_flag::FAKE_DEATH == 0 {
+    if crate::game_loop::skills::abnormal::flags_of(world, object_id) & effect_flag::FAKE_DEATH == 0
+    {
         return;
     }
     expire_buffs_where(world, object_id, |_, buff| {
@@ -291,8 +292,8 @@ pub(crate) fn fear_action(world: &mut World, effector: Option<i32>, effected: i3
     // be driven anywhere, though the fear's timer keeps running. A player's
     // `PlayerAI.onIntentionMoveTo` answers those itself (below).
     if client_id.is_none()
-        && (crate::game_loop::abnormal::is_movement_disabled(world, effected)
-            || crate::game_loop::abnormal::is_blocked_from_actions(world, effected))
+        && (crate::game_loop::skills::abnormal::is_movement_disabled(world, effected)
+            || crate::game_loop::skills::abnormal::is_blocked_from_actions(world, effected))
     {
         return;
     }
@@ -791,7 +792,7 @@ pub(crate) fn try_break_stun(world: &mut World, object_id: i32) {
     if !world.cfg.character.alt_game_stun_break {
         return;
     }
-    if crate::game_loop::abnormal::flags_of(world, object_id)
+    if crate::game_loop::skills::abnormal::flags_of(world, object_id)
         & crate::model::skill::effect_flag::BLOCK_ACTIONS
         == 0
     {
@@ -1174,7 +1175,7 @@ pub(crate) fn blink(
     fly_type: crate::enums::FlyType,
     timing: crate::model::skill::effects::FlyTiming,
 ) {
-    if crate::game_loop::abnormal::cannot_escape(world, effected_oid) {
+    if crate::game_loop::skills::abnormal::cannot_escape(world, effected_oid) {
         return;
     }
     let Some(at) = maybe_position(world, effected_oid) else {

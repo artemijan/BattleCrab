@@ -1,7 +1,7 @@
 //! Periodic HP/MP effects, healing modifiers and CP restore (G19).
 
 use super::*;
-use crate::game_loop::abnormal::has_buff;
+use crate::game_loop::skills::abnormal::has_buff;
 use crate::game_loop::skills::skill_by_id;
 
 use crate::game_loop::character::sit_stand;

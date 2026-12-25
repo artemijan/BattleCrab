@@ -127,7 +127,8 @@ fn a_new_swing_clears_the_cancel_marker() {
 
 fn orfen_world() -> (World, db::CmdRx, UnboundedReceiver<LoginLinkCommand>) {
     let (mut world, db, l) = combat_test_world();
-    let mut t = crate::data::npc_data::default_template(crate::game_loop::orfen::ORFEN);
+    let mut t =
+        crate::data::npc_data::default_template(crate::game_loop::npc::bosses::orfen::ORFEN);
     t.type_name = "RaidBoss".into();
     t.level = 50;
     t.base_hp_max = 10_000.0;
@@ -153,7 +154,7 @@ fn orfen_pulls_a_casting_summon_onto_herself() {
     add_test_npc(
         &mut world,
         ORFEN_OID,
-        crate::game_loop::orfen::ORFEN,
+        crate::game_loop::npc::bosses::orfen::ORFEN,
         "RaidBoss",
         50,
         0,
@@ -168,7 +169,9 @@ fn orfen_pulls_a_casting_summon_onto_herself() {
     own_servitor(&mut world, ME, 1_500, 0);
 
     world.force_roll(0);
-    crate::game_loop::orfen::on_skill_seen(&mut world, ORFEN_OID, ME, true, SEEN_SKILL, 1);
+    crate::game_loop::npc::bosses::orfen::on_skill_seen(
+        &mut world, ORFEN_OID, ME, true, SEEN_SKILL, 1,
+    );
     assert_eq!(pos(&world, SUMMON), (1_500, 0), "out of range: left alone");
 
     world
@@ -178,7 +181,9 @@ fn orfen_pulls_a_casting_summon_onto_herself() {
         .x = 600;
     drain(&mut rx);
     world.force_rolls([0, 2]);
-    crate::game_loop::orfen::on_skill_seen(&mut world, ORFEN_OID, ME, true, SEEN_SKILL, 1);
+    crate::game_loop::npc::bosses::orfen::on_skill_seen(
+        &mut world, ORFEN_OID, ME, true, SEEN_SKILL, 1,
+    );
     assert_eq!(pos(&world, SUMMON), (0, 0), "pulled onto her");
     assert_eq!(
         world

@@ -335,7 +335,7 @@ fn on_world_data_loaded(world: &mut World, event: DbEvent) {
         DbEvent::NpcRespawnsLoaded { rows } => {
             // Settle the `dbSave` spawns the static pass deferred (Java's
             // `DBSpawnManager.load` + the `spawnNpc` hand-off).
-            crate::game_loop::boss_respawn::resolve_boot(world, rows);
+            crate::game_loop::npc::bosses::boss_respawn::resolve_boot(world, rows);
         }
         DbEvent::GrandBossesLoaded { bosses } => {
             // Java skips rows whose NPC template is missing (`NpcData
@@ -354,7 +354,7 @@ fn on_world_data_loaded(world: &mut World, event: DbEvent) {
             // immediately respawn any whose window elapsed while the server
             // was down. Must run *here*, once the data has landed — the
             // static world (`spawn_all`, geo) is already up before the loop.
-            crate::game_loop::grand_boss::resolve_at_boot(world);
+            crate::game_loop::npc::bosses::grand_boss::resolve_at_boot(world);
         }
         // `CursedWeaponsManager.load()` returns before reading anything when
         // `AllowCursedWeapons` is off, so the manager holds no weapons and the

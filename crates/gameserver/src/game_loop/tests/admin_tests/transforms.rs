@@ -658,7 +658,9 @@ fn admin_untransform_stops_the_transform_buff() {
     let mut gm_rx = ingame_player_access(&mut world, 1, 8940, 100);
     drain(&mut gm_rx);
     land(&mut world, 8940, 8940, 2370);
-    assert!(crate::game_loop::abnormal::has_buff(&world, 8940, 2370));
+    assert!(crate::game_loop::skills::abnormal::has_buff(
+        &world, 8940, 2370
+    ));
     assert_ne!(
         world
             .objects
@@ -678,5 +680,7 @@ fn admin_untransform_stops_the_transform_buff() {
             .transform_id,
         0
     );
-    assert!(!crate::game_loop::abnormal::has_buff(&world, 8940, 2370));
+    assert!(!crate::game_loop::skills::abnormal::has_buff(
+        &world, 8940, 2370
+    ));
 }

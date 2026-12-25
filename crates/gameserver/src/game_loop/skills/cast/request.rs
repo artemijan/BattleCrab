@@ -877,7 +877,7 @@ fn cast_skill(
     // — a rooted caster cannot rush. Bare ActionFailed, no message.
     if super::reuse::is_skill_disabled(world, object_id, skill)
         || (skill.fly.is_some()
-            && crate::game_loop::abnormal::is_movement_disabled(world, object_id))
+            && crate::game_loop::skills::abnormal::is_movement_disabled(world, object_id))
     {
         helpers::send_action_failed(world, client_id);
         return None;
@@ -915,9 +915,9 @@ fn cast_skill(
     // 2`) bypass both, as in Java's `!skill.isStatic()` guard.
     if skill.magic_type != 2 {
         let muted = if skill.magic_type == 1 {
-            crate::game_loop::abnormal::is_muted(world, object_id)
+            crate::game_loop::skills::abnormal::is_muted(world, object_id)
         } else {
-            crate::game_loop::abnormal::is_physical_muted(world, object_id)
+            crate::game_loop::skills::abnormal::is_physical_muted(world, object_id)
         };
         if muted {
             helpers::send_action_failed(world, client_id);

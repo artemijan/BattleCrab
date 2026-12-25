@@ -2,11 +2,11 @@ use super::add_level;
 use super::die_options;
 use super::level_for_exp;
 use super::on_die_drop_item;
-use crate::game_loop::abnormal::has_buff;
 use crate::game_loop::clans::clan_of_or_zero;
 use crate::game_loop::helpers;
 use crate::game_loop::helpers::send_sm_to_player;
 use crate::game_loop::net::broadcast;
+use crate::game_loop::skills::abnormal::has_buff;
 use crate::model::Player;
 use crate::model::components::combat::Intent;
 use crate::model::components::space::Movement;
@@ -337,7 +337,7 @@ fn charm_of_courage_on_death(world: &mut World, player_oid: i32) {
     }
     let offer = crate::game_loop::combat::pvp::is_in_siege(world, player_oid)
         // `isResurrectionBlocked()`.
-        && crate::game_loop::abnormal::flags_of(world, player_oid)
+        && crate::game_loop::skills::abnormal::flags_of(world, player_oid)
             & crate::model::skill::effect_flag::BLOCK_RESURRECTION
             == 0;
     if offer

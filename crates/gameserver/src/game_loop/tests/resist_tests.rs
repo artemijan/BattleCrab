@@ -1,8 +1,8 @@
 //! Abnormal resistance, blocking and probabilistic dispel (G19).
 
 use super::*;
-use crate::game_loop::abnormal::has_buff;
 use crate::game_loop::helpers::stat_mul;
+use crate::game_loop::skills::abnormal::has_buff;
 use crate::game_loop::skills::effects::handle_buff_expire;
 use crate::model::skill::Skill;
 use crate::model::skill::effects::{SkillEffect, StatModifierEffect};

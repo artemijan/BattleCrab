@@ -253,11 +253,15 @@ fn teleport_protection_is_invulnerability_until_the_first_action() {
     restart::handle_appearing(&mut world, 1);
     assert!(spawn_protection::is_teleport_protected(&world, 3001));
     assert!(damage_message::is_invul(&world, 3001));
-    assert!(crate::game_loop::abnormal::is_hp_blocked(&world, 3001));
+    assert!(crate::game_loop::skills::abnormal::is_hp_blocked(
+        &world, 3001
+    ));
 
     spawn_protection::on_action_request(&mut world, 1, 3001);
     assert!(!spawn_protection::is_teleport_protected(&world, 3001));
-    assert!(!crate::game_loop::abnormal::is_hp_blocked(&world, 3001));
+    assert!(!crate::game_loop::skills::abnormal::is_hp_blocked(
+        &world, 3001
+    ));
 }
 
 /// Shipped at 0: a teleport arms nothing.

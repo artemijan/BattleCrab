@@ -6,7 +6,6 @@
 // ---------------------------------------------------------------------------
 
 use super::char_id_by_name;
-use super::in_peace_zone;
 use super::persist_attachments;
 use super::persist_message;
 use super::schedule_expiry;
@@ -15,6 +14,7 @@ use super::send_unread_count;
 use crate::data::item_data::ADENA_ID;
 use crate::game_loop::character::inventory;
 use crate::game_loop::helpers::{send_sm_to_player, send_to_player};
+use crate::game_loop::space::zones::in_peace_zone;
 use crate::model::Player;
 use crate::model::components::commerce::Trade;
 use crate::model::inventory::Inventory;

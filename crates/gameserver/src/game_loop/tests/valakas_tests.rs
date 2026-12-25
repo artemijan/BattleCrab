@@ -3,7 +3,7 @@
 use super::*;
 
 use crate::game_loop::npc::bosses::combat::BossCombat;
-use crate::game_loop::valakas::{AttackVerdict, DEAD, FIGHTING, VALAKAS, WAITING};
+use crate::game_loop::npc::bosses::valakas::{AttackVerdict, DEAD, FIGHTING, VALAKAS, WAITING};
 
 pub(super) const VALAKAS_OID: i32 = NPC_OID + 100;
 const PLAYER: i32 = 9990;
@@ -74,7 +74,11 @@ fn attacking_from_outside_the_lair_kills_the_attacker() {
     );
     put_player_at(&mut world, 0, 0, 0); // far outside
 
-    let verdict = crate::game_loop::valakas::on_valakas_attacked(&mut world, VALAKAS_OID, PLAYER);
+    let verdict = crate::game_loop::npc::bosses::valakas::on_valakas_attacked(
+        &mut world,
+        VALAKAS_OID,
+        PLAYER,
+    );
     assert_eq!(verdict, AttackVerdict::KilledForAttackingFromOutside);
     assert!(
         world.objects.get_component::<Vitals>(&PLAYER).unwrap().dead,
@@ -102,7 +106,11 @@ fn the_zone_check_precedes_the_status_check() {
     world.grand_bosses.get_mut(&VALAKAS).unwrap().status = DEAD;
     put_player_at(&mut world, 0, 0, 0);
 
-    let verdict = crate::game_loop::valakas::on_valakas_attacked(&mut world, VALAKAS_OID, PLAYER);
+    let verdict = crate::game_loop::npc::bosses::valakas::on_valakas_attacked(
+        &mut world,
+        VALAKAS_OID,
+        PLAYER,
+    );
     assert_eq!(
         verdict,
         AttackVerdict::KilledForAttackingFromOutside,
@@ -128,7 +136,11 @@ fn attacking_before_the_fight_removes_the_attacker() {
     world.grand_bosses.get_mut(&VALAKAS).unwrap().status = WAITING;
     put_player_at(&mut world, IN_LAIR.0, IN_LAIR.1, IN_LAIR.2);
 
-    let verdict = crate::game_loop::valakas::on_valakas_attacked(&mut world, VALAKAS_OID, PLAYER);
+    let verdict = crate::game_loop::npc::bosses::valakas::on_valakas_attacked(
+        &mut world,
+        VALAKAS_OID,
+        PLAYER,
+    );
     assert_eq!(verdict, AttackVerdict::RemovedNotFighting);
     assert!(
         !world.objects.get_component::<Vitals>(&PLAYER).unwrap().dead,
@@ -155,7 +167,11 @@ fn a_legitimate_attacker_is_allowed() {
     );
     put_player_at(&mut world, IN_LAIR.0, IN_LAIR.1, IN_LAIR.2);
 
-    let verdict = crate::game_loop::valakas::on_valakas_attacked(&mut world, VALAKAS_OID, PLAYER);
+    let verdict = crate::game_loop::npc::bosses::valakas::on_valakas_attacked(
+        &mut world,
+        VALAKAS_OID,
+        PLAYER,
+    );
     assert_eq!(verdict, AttackVerdict::Allowed);
     assert!(!world.objects.get_component::<Vitals>(&PLAYER).unwrap().dead);
 }
@@ -172,7 +188,7 @@ fn the_cinematic_arms_every_beat_and_ends_in_fighting() {
     world.grand_bosses.get_mut(&VALAKAS).unwrap().status = WAITING;
 
     let before = world.scheduler.len();
-    crate::game_loop::valakas::begin_cinematic(&mut world, VALAKAS_OID);
+    crate::game_loop::npc::bosses::valakas::begin_cinematic(&mut world, VALAKAS_OID);
     assert_eq!(
         world.scheduler.len() - before,
         10,
@@ -180,9 +196,9 @@ fn the_cinematic_arms_every_beat_and_ends_in_fighting() {
     );
 
     // The last beat is what starts the fight.
-    crate::game_loop::valakas::handle_cinematic_step(&mut world, VALAKAS_OID, 9);
+    crate::game_loop::npc::bosses::valakas::handle_cinematic_step(&mut world, VALAKAS_OID, 9);
     assert_eq!(
-        crate::game_loop::grand_boss::status(&world, VALAKAS),
+        crate::game_loop::npc::bosses::grand_boss::status(&world, VALAKAS),
         Some(FIGHTING),
         "the final beat locks entry and starts the fight"
     );
@@ -196,7 +212,7 @@ fn the_cinematic_moves_valakas_into_the_lair() {
     let (mut world, _db, _l) = valakas_world();
     add_test_npc(&mut world, VALAKAS_OID, VALAKAS, "GrandBoss", 85, 0, 0, 0);
 
-    crate::game_loop::valakas::begin_cinematic(&mut world, VALAKAS_OID);
+    crate::game_loop::npc::bosses::valakas::begin_cinematic(&mut world, VALAKAS_OID);
     let p = world
         .objects
         .get_component::<Position>(&VALAKAS_OID)
@@ -241,7 +257,7 @@ fn only_players_inside_the_lair_see_the_cinematic() {
     while inside_rx.try_recv().is_ok() {}
     while outside_rx.try_recv().is_ok() {}
 
-    crate::game_loop::valakas::handle_cinematic_step(&mut world, VALAKAS_OID, 0);
+    crate::game_loop::npc::bosses::valakas::handle_cinematic_step(&mut world, VALAKAS_OID, 0);
 
     assert_eq!(
         drain_count(&mut inside_rx, 0xD6),
@@ -263,7 +279,7 @@ fn the_beats_keep_their_uneven_spacing() {
     let (mut world, _db, _l) = valakas_world();
     add_test_npc(&mut world, VALAKAS_OID, VALAKAS, "GrandBoss", 85, 0, 0, 0);
     let base = world.tick;
-    crate::game_loop::valakas::begin_cinematic(&mut world, VALAKAS_OID);
+    crate::game_loop::npc::bosses::valakas::begin_cinematic(&mut world, VALAKAS_OID);
 
     let mut ticks: Vec<u64> = world.scheduler.pending_ticks_for_test();
     ticks.sort_unstable();
@@ -286,7 +302,7 @@ fn the_beats_keep_their_uneven_spacing() {
 // Slice 21: the entry flow wired — Klein → Heart of Volcano → beginning.
 // ---------------------------------------------------------------------------
 
-use crate::game_loop::valakas::{DORMANT, MAX_PEOPLE, VACUALITE};
+use crate::game_loop::npc::bosses::valakas::{DORMANT, MAX_PEOPLE, VACUALITE};
 use crate::scheduler::ScheduledTask;
 
 /// A world with a DORMANT, spawned Valakas and the item template registered.
@@ -327,14 +343,14 @@ fn klein_gates_the_antechamber_on_the_vacualite_stone() {
     let _rx = ingame_caster(&mut world, CID, PLAYER, 0, 0);
 
     assert_eq!(
-        crate::game_loop::valakas::enter_hall_of_flames(&mut world, PLAYER),
+        crate::game_loop::npc::bosses::valakas::enter_hall_of_flames(&mut world, PLAYER),
         Some("31540-06.htm"),
         "no stone, no antechamber"
     );
 
     give_stone(&mut world, PLAYER);
     assert_eq!(
-        crate::game_loop::valakas::enter_hall_of_flames(&mut world, PLAYER),
+        crate::game_loop::npc::bosses::valakas::enter_hall_of_flames(&mut world, PLAYER),
         None,
         "admitted"
     );
@@ -363,7 +379,7 @@ fn klein_shows_the_crowding_html_by_count() {
     ] {
         world.valakas_entry_count = count;
         assert_eq!(
-            crate::game_loop::valakas::klein_status_html(&world),
+            crate::game_loop::npc::bosses::valakas::klein_status_html(&world),
             html,
             "at {count}"
         );
@@ -378,14 +394,14 @@ fn the_heart_refuses_without_the_flag_or_when_locked() {
     let _rx = ingame_caster(&mut world, CID, PLAYER, 0, 0);
 
     assert_eq!(
-        crate::game_loop::valakas::heart_enter(&mut world, PLAYER),
+        crate::game_loop::npc::bosses::valakas::heart_enter(&mut world, PLAYER),
         Some("31385-04.htm"),
         "no allowEnter flag"
     );
 
     world.grand_bosses.get_mut(&VALAKAS).unwrap().status = FIGHTING;
     assert_eq!(
-        crate::game_loop::valakas::heart_enter(&mut world, PLAYER),
+        crate::game_loop::npc::bosses::valakas::heart_enter(&mut world, PLAYER),
         Some("31385-02.htm"),
         "fighting"
     );
@@ -393,7 +409,7 @@ fn the_heart_refuses_without_the_flag_or_when_locked() {
     world.grand_bosses.get_mut(&VALAKAS).unwrap().status = DORMANT;
     world.valakas_entry_count = MAX_PEOPLE;
     assert_eq!(
-        crate::game_loop::valakas::heart_enter(&mut world, PLAYER),
+        crate::game_loop::npc::bosses::valakas::heart_enter(&mut world, PLAYER),
         Some("31385-03.htm"),
         "full"
     );
@@ -420,13 +436,13 @@ fn the_first_entry_arms_beginning_and_the_second_does_not() {
 
     let before = world.scheduler.len();
     assert_eq!(
-        crate::game_loop::valakas::heart_enter(&mut world, PLAYER),
+        crate::game_loop::npc::bosses::valakas::heart_enter(&mut world, PLAYER),
         None,
         "first admitted"
     );
     assert_eq!(world.valakas_entry_count, 1);
     assert_eq!(
-        crate::game_loop::grand_boss::status(&world, VALAKAS),
+        crate::game_loop::npc::bosses::grand_boss::status(&world, VALAKAS),
         Some(WAITING),
         "WAITING"
     );
@@ -439,7 +455,7 @@ fn the_first_entry_arms_beginning_and_the_second_does_not() {
     assert!((204_328..=204_928).contains(&pos.x), "in the lair: {pos:?}");
     // The flag was consumed — a re-talk without a fresh Klein visit is refused.
     assert_eq!(
-        crate::game_loop::valakas::heart_enter(&mut world, PLAYER),
+        crate::game_loop::npc::bosses::valakas::heart_enter(&mut world, PLAYER),
         Some("31385-04.htm"),
         "flag consumed"
     );
@@ -447,7 +463,7 @@ fn the_first_entry_arms_beginning_and_the_second_does_not() {
     // Second player enters mid-window: count ticks, no new timer.
     let mid = world.scheduler.len();
     assert_eq!(
-        crate::game_loop::valakas::heart_enter(&mut world, PLAYER + 1),
+        crate::game_loop::npc::bosses::valakas::heart_enter(&mut world, PLAYER + 1),
         None,
         "second admitted"
     );
@@ -462,7 +478,7 @@ fn the_first_entry_arms_beginning_and_the_second_does_not() {
     // running them out flips FIGHTING.
     advance_ticks(&mut world, 300);
     assert_eq!(
-        crate::game_loop::grand_boss::status(&world, VALAKAS),
+        crate::game_loop::npc::bosses::grand_boss::status(&world, VALAKAS),
         Some(FIGHTING),
         "the fight began"
     );
@@ -477,9 +493,9 @@ fn the_entry_count_resets_when_he_returns() {
     let (mut world, _db, _l) = entry_world();
     world.valakas_entry_count = 7;
 
-    crate::game_loop::grand_boss::on_grand_boss_killed(&mut world, VALAKAS);
+    crate::game_loop::npc::bosses::grand_boss::on_grand_boss_killed(&mut world, VALAKAS);
     world.grand_bosses.get_mut(&VALAKAS).unwrap().respawn_time = 1;
-    crate::game_loop::grand_boss::resolve_at_boot(&mut world);
+    crate::game_loop::npc::bosses::grand_boss::resolve_at_boot(&mut world);
 
     assert_eq!(world.valakas_entry_count, 0, "a respawn starts a new count");
 }
@@ -515,7 +531,7 @@ fn the_bypass_reaches_the_entry_through_the_router() {
         "the bypass admitted through the router"
     );
     assert_eq!(
-        crate::game_loop::grand_boss::status(&world, VALAKAS),
+        crate::game_loop::npc::bosses::grand_boss::status(&world, VALAKAS),
         Some(WAITING),
         "WAITING set"
     );
@@ -700,7 +716,11 @@ fn a_summons_hit_from_outside_kills_its_owner() {
     );
     put_player_at(&mut world, 0, 0, 0);
 
-    let verdict = crate::game_loop::valakas::on_valakas_attacked(&mut world, VALAKAS_OID, SUMMON);
+    let verdict = crate::game_loop::npc::bosses::valakas::on_valakas_attacked(
+        &mut world,
+        VALAKAS_OID,
+        SUMMON,
+    );
     assert_eq!(verdict, AttackVerdict::KilledForAttackingFromOutside);
     assert!(world.objects.get_component::<Vitals>(&PLAYER).unwrap().dead);
 }
@@ -720,7 +740,7 @@ fn a_cast_off_the_lair_floor_snaps_him_back() {
         IN_LAIR.1,
         IN_LAIR.2,
     );
-    crate::game_loop::valakas::on_spell_finished(&mut world, VALAKAS_OID);
+    crate::game_loop::npc::bosses::valakas::on_spell_finished(&mut world, VALAKAS_OID);
     let at = |world: &World| {
         let p = world
             .objects
@@ -735,7 +755,7 @@ fn a_cast_off_the_lair_floor_snaps_him_back() {
         .get_component_mut::<Position>(&VALAKAS_OID)
         .unwrap();
     (p.x, p.y, p.z) = (230_000, -100_000, -1_600);
-    crate::game_loop::valakas::on_spell_finished(&mut world, VALAKAS_OID);
+    crate::game_loop::npc::bosses::valakas::on_spell_finished(&mut world, VALAKAS_OID);
     assert_eq!(
         at(&world),
         (212_852, -114_842, -1_627),
@@ -768,7 +788,7 @@ fn valakas_casts_his_recovery_when_its_level_changes() {
     );
     insert_valakas_skill(&mut world, 4691, 0);
 
-    crate::game_loop::valakas::handle_regen(&mut world, VALAKAS_OID);
+    crate::game_loop::npc::bosses::valakas::handle_regen(&mut world, VALAKAS_OID);
     let cast = world
         .objects
         .get_component::<Casting>(&VALAKAS_OID)
@@ -812,7 +832,7 @@ fn valakas_reads_his_health_in_whole_percents() {
     // five-skill low-HP pool (the regular pool has only four).
     world.force_rolls([0, 1, 4]);
 
-    crate::game_loop::valakas::handle_skill_task(&mut world, VALAKAS_OID);
+    crate::game_loop::npc::bosses::valakas::handle_skill_task(&mut world, VALAKAS_OID);
 
     assert_eq!(
         world
@@ -852,7 +872,7 @@ fn a_fifteen_minute_idle_resets_valakas() {
         .cur_hp = 100.0;
     world.tick = 10_000; // > the 9000-tick idle window since last_attack 0
 
-    crate::game_loop::valakas::handle_regen(&mut world, VALAKAS_OID);
+    crate::game_loop::npc::bosses::valakas::handle_regen(&mut world, VALAKAS_OID);
 
     assert_eq!(
         world.grand_bosses.get(&VALAKAS).unwrap().status,
@@ -892,7 +912,7 @@ fn a_recently_hit_valakas_keeps_fighting() {
     );
     let before = world.scheduler.len();
 
-    crate::game_loop::valakas::handle_regen(&mut world, VALAKAS_OID);
+    crate::game_loop::npc::bosses::valakas::handle_regen(&mut world, VALAKAS_OID);
 
     assert_eq!(
         world.grand_bosses.get(&VALAKAS).unwrap().status,
@@ -951,7 +971,7 @@ fn valakas_casts_a_skill_at_a_lair_target() {
     world.force_roll(0); // random target (only one alive)
     world.force_roll(0); // regular-pool pick -> 4681
 
-    crate::game_loop::valakas::handle_skill_task(&mut world, VALAKAS_OID);
+    crate::game_loop::npc::bosses::valakas::handle_skill_task(&mut world, VALAKAS_OID);
 
     assert!(
         world.objects.has_component::<Casting>(&VALAKAS_OID),
@@ -986,7 +1006,7 @@ fn the_skill_task_stops_when_the_fight_is_over() {
     );
     let before = world.scheduler.len();
 
-    crate::game_loop::valakas::handle_skill_task(&mut world, VALAKAS_OID);
+    crate::game_loop::npc::bosses::valakas::handle_skill_task(&mut world, VALAKAS_OID);
 
     assert_eq!(world.scheduler.len(), before, "the beat did not re-arm");
     assert!(!world.objects.has_component::<Casting>(&VALAKAS_OID));
@@ -1028,7 +1048,7 @@ fn valakas_re_picks_a_dead_victim() {
     world.force_roll(0); // random target among the living
     world.force_roll(0); // skill pick
 
-    crate::game_loop::valakas::handle_skill_task(&mut world, VALAKAS_OID);
+    crate::game_loop::npc::bosses::valakas::handle_skill_task(&mut world, VALAKAS_OID);
 
     assert_eq!(
         world
@@ -1068,7 +1088,7 @@ fn beginning_the_cinematic_plays_the_lair_theme_and_the_roar() {
     put_player_at(&mut world, IN_LAIR.0, IN_LAIR.1, IN_LAIR.2);
     while rx.try_recv().is_ok() {}
 
-    crate::game_loop::valakas::begin_cinematic(&mut world, VALAKAS_OID);
+    crate::game_loop::npc::bosses::valakas::begin_cinematic(&mut world, VALAKAS_OID);
 
     let packets = drain(&mut rx);
     let sound = packets
@@ -1111,8 +1131,12 @@ fn the_exit_cubes_are_armed_to_despawn() {
         .filter(|t| matches!(t, ScheduledTask::DespawnNpc { .. }))
         .count();
     // The final death beat is the one that drops the cubes.
-    let last = (crate::game_loop::valakas::death_cinematic_len() - 1) as u8;
-    crate::game_loop::valakas::handle_death_cinematic_step(&mut world, VALAKAS_OID, last);
+    let last = (crate::game_loop::npc::bosses::valakas::death_cinematic_len() - 1) as u8;
+    crate::game_loop::npc::bosses::valakas::handle_death_cinematic_step(
+        &mut world,
+        VALAKAS_OID,
+        last,
+    );
     let after = world
         .scheduler
         .pending_tasks_for_test()
@@ -1137,7 +1161,7 @@ fn a_respawned_valakas_hides_invulnerable_until_his_fight() {
         b.status = DEAD;
         b.respawn_time = 1;
     }
-    crate::game_loop::grand_boss::handle_grand_boss_respawn(&mut world, VALAKAS);
+    crate::game_loop::npc::bosses::grand_boss::handle_grand_boss_respawn(&mut world, VALAKAS);
     let oid = *world.npcs_with_id(VALAKAS).first().expect("he is back");
     let p = *world.objects.get_component::<Position>(&oid).unwrap();
     assert_eq!((p.x, p.y, p.z), (220_963, -104_895, -1_620), "hidden");
@@ -1158,7 +1182,7 @@ fn a_respawned_valakas_hides_invulnerable_until_his_fight() {
         .is_hero = true;
     while rx.try_recv().is_ok() {}
     // The tenth beat is the one that starts the fight.
-    crate::game_loop::valakas::handle_cinematic_step(&mut world, oid, 9);
+    crate::game_loop::npc::bosses::valakas::handle_cinematic_step(&mut world, oid, 9);
     assert!(!invul(&world), "mortal once the fight is on");
     let hero_line = 1_000_520i32.to_le_bytes();
     assert!(
@@ -1175,7 +1199,7 @@ fn a_respawned_valakas_hides_invulnerable_until_his_fight() {
 fn a_restart_mid_fight_rearms_valakas() {
     let (mut world, _db, _l) = valakas_world();
     let before = world.scheduler.len();
-    crate::game_loop::grand_boss::resolve_at_boot(&mut world);
+    crate::game_loop::npc::bosses::grand_boss::resolve_at_boot(&mut world);
     let oid = *world.npcs_with_id(VALAKAS).first().expect("restored");
     let p = *world.objects.get_component::<Position>(&oid).unwrap();
     assert_eq!((p.x, p.y, p.z), IN_LAIR, "where he was stored");

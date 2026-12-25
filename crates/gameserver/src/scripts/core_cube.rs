@@ -2,9 +2,9 @@
 //! (899099) left by its body, whose page is the script's (`onFirstTalk`).
 //! Its two buttons are served by [`core_boss::cube_teleport`].
 //!
-//! [`core_boss::cube_teleport`]: crate::game_loop::core_boss::cube_teleport
+//! [`core_boss::cube_teleport`]: crate::game_loop::npc::bosses::core_boss::cube_teleport
 
-use crate::game_loop::core_boss::TELEPORT_CUBE;
+use crate::game_loop::npc::bosses::core_boss::TELEPORT_CUBE;
 use crate::game_loop::quests::{QuestCtx, QuestScript};
 
 pub struct Core;

@@ -950,7 +950,7 @@ pub(crate) fn absorb_damage(
             {
                 p.diff = new_left;
             }
-        } else if crate::game_loop::abnormal::has_buff(world, victim, skill_id) {
+        } else if crate::game_loop::skills::abnormal::has_buff(world, victim, skill_id) {
             super::handle_buff_expire(world, victim, skill_id);
         }
     }
@@ -1425,7 +1425,7 @@ pub(crate) fn can_equip_cloak(world: &World, oid: i32) -> bool {
 /// `OnCreatureHpChange` — every `TriggerSkillByHpPercent` started on the
 /// creature hears it (`TriggerSkillByHpPercent.onHpChange`).
 pub(crate) fn fire_hp_change_triggers(world: &mut World, oid: i32) {
-    use crate::game_loop::abnormal::has_buff;
+    use crate::game_loop::skills::abnormal::has_buff;
     // The common case, cheaply: nothing on the creature carries one.
     if !holds_effect(world, oid, |e| {
         matches!(e, SkillEffect::TriggerSkillByHpPercent { .. })

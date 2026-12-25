@@ -141,7 +141,7 @@ fn faceoff_refuses_someone_elses_heal() {
     world.force_rolls([0; 8]);
     effects::apply_continuous_effects(&mut world, OTHER, PLAYER, &faceoff, None);
     assert!(
-        crate::game_loop::abnormal::flags_of(&world, PLAYER)
+        crate::game_loop::skills::abnormal::flags_of(&world, PLAYER)
             & crate::model::skill::effect_flag::FACEOFF
             != 0
     );

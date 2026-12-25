@@ -18,13 +18,13 @@
 
 use super::cursed_weapon;
 use crate::data::variation_data::VariationFee;
-use crate::game_loop::abnormal::{has_abnormal_type, is_blocked_from_actions};
 use crate::game_loop::activities::fishing;
 use crate::game_loop::character::inventory;
 use crate::game_loop::character::requests::is_processing_transaction;
 use crate::game_loop::character::sit_stand::is_sitting;
 use crate::game_loop::helpers::{is_dead, player_of, send_sm_bare_to_client, send_to_client};
 use crate::game_loop::items::{item_mana, unequip_recording};
+use crate::game_loop::skills::abnormal::{has_abnormal_type, is_blocked_from_actions};
 use crate::model::Player;
 use crate::model::components::commerce::{EnchantItemAttributeRequest, EnchantRequest, Trade};
 use crate::model::inventory::{Inventory, ItemChange, ItemInstance};

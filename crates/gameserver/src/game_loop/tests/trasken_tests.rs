@@ -5,13 +5,13 @@ use super::penny_missions_tests::page;
 use super::talking_island_tests::{PLAYER, SPOT, npc_here};
 use super::tauti_tests::{RAID, appear, give_quest, raid, strike};
 use super::*;
-use crate::game_loop::abnormal::has_buff;
 use crate::game_loop::combat::target::is_targetable;
-use crate::game_loop::grand_boss;
 use crate::game_loop::helpers::in_zone;
+use crate::game_loop::npc::bosses::grand_boss;
 use crate::game_loop::npc::bosses::grand_boss::{TRASKEN, TRASKEN_LAIR as LAIR};
 use crate::game_loop::npc::npc_do_die;
 use crate::game_loop::quests::handle_creature_see_sweep;
+use crate::game_loop::skills::abnormal::has_buff;
 use crate::game_loop::space::position::{pos_of, set_position};
 use crate::scripts::trasken::{admin_abort, admin_respawn};
 

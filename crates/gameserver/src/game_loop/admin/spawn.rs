@@ -1196,7 +1196,7 @@ fn delete_npc(world: &mut World, client_id: u32, target: i32) {
 /// true)` for the NPC's id; `false` when the manager does not hold it.
 fn delete_db_spawn_of(world: &mut World, oid: i32) -> bool {
     npc::npc_id_of(world, oid)
-        .is_some_and(|id| crate::game_loop::boss_respawn::delete_db_spawn(world, id))
+        .is_some_and(|id| crate::game_loop::npc::bosses::boss_respawn::delete_db_spawn(world, id))
 }
 
 /// `SpawnData.deleteSpawn`'s territory branch for a territory spawn's group:
@@ -1291,8 +1291,8 @@ pub(super) fn admin_respawnall(world: &mut World) {
     // `pending_boss_spawns`, grand bosses to their own table — so without this
     // the command emptied the world of every boss until the next restart, which
     // is what made Orfen and Queen Ant vanish (GitHub #19).
-    crate::game_loop::boss_respawn::resolve_boot(world, Vec::new());
-    crate::game_loop::grand_boss::resolve_at_boot(world);
+    crate::game_loop::npc::bosses::boss_respawn::resolve_boot(world, Vec::new());
+    crate::game_loop::npc::bosses::grand_boss::resolve_at_boot(world);
     for oid in npc_object_ids(world) {
         npc::introduce_npc(world, oid);
     }

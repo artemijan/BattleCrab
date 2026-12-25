@@ -190,7 +190,7 @@ pub(crate) fn apply_transform(world: &mut World, target: i32, transform_id: i32)
     // `updateAbnormalVisualEffects` ("you need to broadcast this to trigger the
     // transformation client-side"): the inline packets above reach the actor
     // that is being replaced, so the visual list has to arrive a tick later.
-    crate::game_loop::abnormal::schedule_visual_refresh(world, target);
+    crate::game_loop::skills::abnormal::schedule_visual_refresh(world, target);
 }
 
 /// `Creature.transform(id, addSkills)` with `addSkills` false: the
@@ -604,7 +604,7 @@ pub(crate) fn remove_transform(world: &mut World, target: i32) {
         // Untransforming swaps the model back, so the visual list needs the
         // same delayed resend — otherwise an invisible GM loses the STEALTH
         // glow reverting, exactly as on dismount.
-        crate::game_loop::abnormal::schedule_visual_refresh(world, target);
+        crate::game_loop::skills::abnormal::schedule_visual_refresh(world, target);
     }
 }
 
@@ -763,7 +763,7 @@ pub(crate) fn refresh_transform_visuals(world: &World, target: i32) {
         .get_component::<crate::model::components::player::AdminFlags>(&target)
         .is_some_and(|f| f.hidden);
     if let Some(cid) = super::helpers::client_for_player(world, target) {
-        let visuals = crate::game_loop::abnormal::visual_effects(world, target);
+        let visuals = crate::game_loop::skills::abnormal::visual_effects(world, target);
         let ave = crate::network::user_info::ex_user_info_abnormal_visual_effect(
             target,
             hidden,

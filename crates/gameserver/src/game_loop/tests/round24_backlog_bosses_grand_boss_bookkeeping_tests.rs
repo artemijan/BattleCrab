@@ -3,7 +3,7 @@
 
 use super::*;
 
-use crate::game_loop::grand_boss::{ALIVE, DEAD};
+use crate::game_loop::npc::bosses::grand_boss::{ALIVE, DEAD};
 use crate::scheduler::ScheduledTask;
 
 const QUEEN: i32 = 29001;
@@ -62,7 +62,7 @@ fn the_kill_stores_the_corpse_place_and_full_vitals() {
         .unwrap();
     world.force_roll(0);
 
-    crate::game_loop::grand_boss::on_grand_boss_killed(&mut world, QUEEN);
+    crate::game_loop::npc::bosses::grand_boss::on_grand_boss_killed(&mut world, QUEEN);
 
     let b = world.grand_bosses.get(&QUEEN).unwrap();
     assert_eq!(b.status, DEAD);
@@ -77,10 +77,10 @@ fn a_respawn_cancels_the_armed_unlock_timer() {
     let (mut world, _db, _l) = boss_world();
     add_test_npc(&mut world, QUEEN_OID, QUEEN, "GrandBoss", 40, 0, 0, 0);
     world.force_roll(0);
-    crate::game_loop::grand_boss::on_grand_boss_killed(&mut world, QUEEN);
+    crate::game_loop::npc::bosses::grand_boss::on_grand_boss_killed(&mut world, QUEEN);
     assert_eq!(respawn_timers(&world), 1);
 
-    crate::game_loop::grand_boss::handle_grand_boss_respawn(&mut world, QUEEN);
+    crate::game_loop::npc::bosses::grand_boss::handle_grand_boss_respawn(&mut world, QUEEN);
 
     assert_eq!(world.grand_bosses.get(&QUEEN).unwrap().status, ALIVE);
     assert_eq!(respawn_timers(&world), 0, "no stale unlock left behind");
@@ -96,7 +96,7 @@ fn resolving_a_dead_boss_twice_keeps_one_timer() {
         b.status = DEAD;
         b.respawn_time = commons::util::now_millis() + 3_600_000;
     }
-    crate::game_loop::grand_boss::resolve_at_boot(&mut world);
-    crate::game_loop::grand_boss::resolve_at_boot(&mut world);
+    crate::game_loop::npc::bosses::grand_boss::resolve_at_boot(&mut world);
+    crate::game_loop::npc::bosses::grand_boss::resolve_at_boot(&mut world);
     assert_eq!(respawn_timers(&world), 1);
 }

@@ -28,12 +28,12 @@ impl QuestCtx<'_> {
     pub fn npc_follow_intention(&mut self, npc: i32, target: i32) {
         if self.simulated
             || npc == target
-            || crate::game_loop::abnormal::all_skills_disabled(self.world, npc)
+            || crate::game_loop::skills::abnormal::all_skills_disabled(self.world, npc)
             || self
                 .world
                 .objects
                 .has_component::<crate::model::components::combat::Casting>(&npc)
-            || crate::game_loop::abnormal::is_movement_disabled(self.world, npc)
+            || crate::game_loop::skills::abnormal::is_movement_disabled(self.world, npc)
             || helpers::is_dead(self.world, npc)
         {
             return;
@@ -54,7 +54,7 @@ impl QuestCtx<'_> {
     /// NPC casts or cannot act, else the swing is aborted and the walk starts.
     pub fn npc_move_to(&mut self, npc: i32, (x, y, z): (i32, i32, i32)) {
         if self.simulated
-            || crate::game_loop::abnormal::is_blocked_from_actions(self.world, npc)
+            || crate::game_loop::skills::abnormal::is_blocked_from_actions(self.world, npc)
             || self
                 .world
                 .objects

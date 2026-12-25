@@ -8,20 +8,12 @@
 //! login handoff land here on the game thread, keeping handler code sequential
 //! and 1:1 with Java `run()`.
 
-// Lives under skills/ but keeps its historical game_loop::abnormal path.
-pub(crate) use skills::abnormal;
 pub(crate) mod activities;
 pub(crate) mod admin;
 pub(crate) mod automation;
 /// Bench-only wrappers over the private tick systems (`benches/tick.rs`).
 #[cfg(feature = "bench-api")]
 pub mod bench_api;
-// Boss submodules keep their historical `game_loop::<boss>` paths; callers
-// (scripts, death, net, scheduler dispatch) address them through this re-export.
-pub(crate) use npc::bosses::{
-    antharas, baium, boss_respawn, common, core_boss, frintezza, grand_boss, orfen, queen_ant,
-    raid_curse, sailren, valakas,
-};
 mod boot;
 pub(crate) mod character;
 pub(crate) mod clans;

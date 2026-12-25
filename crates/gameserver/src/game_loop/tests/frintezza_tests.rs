@@ -4,8 +4,8 @@ use super::*;
 
 use crate::data::door_data::{DoorOpenMethod, DoorTemplate};
 use crate::data::instance_data::{ExitType, InstanceTemplate, SpawnGroup, TemplateSpawn};
-use crate::game_loop::frintezza;
 use crate::game_loop::helpers::instance_of;
+use crate::game_loop::npc::bosses::frintezza;
 use crate::model::components::commerce::GroundItem;
 use crate::model::components::space::InstanceDoorOpen;
 use crate::model::door::Door;

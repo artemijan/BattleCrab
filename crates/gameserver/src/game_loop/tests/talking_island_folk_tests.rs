@@ -176,7 +176,7 @@ fn the_apprentice_lends_a_kukuri() {
     first_talk(&mut world, apprentice);
     assert!(any_html(&mut rx).contains("rideKukuru"));
     event(&mut world, apprentice, "Apprentice", "rideKukuru");
-    assert!(game_loop::abnormal::has_buff(&world, PLAYER, 9204));
+    assert!(game_loop::skills::abnormal::has_buff(&world, PLAYER, 9204));
     drain(&mut rx);
     event(&mut world, apprentice, "Apprentice", "rideKukuru");
     assert!(says(&drain(&mut rx), 1_811_297), "on one already");

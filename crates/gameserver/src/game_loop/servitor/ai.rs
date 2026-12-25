@@ -364,7 +364,7 @@ fn can_attack(
         helpers::send_sm_bare_to_player(world, owner_oid, sm);
         send_action_failed_to(world, owner_oid);
     };
-    if crate::game_loop::abnormal::flags_of(world, summon_oid)
+    if crate::game_loop::skills::abnormal::flags_of(world, summon_oid)
         & crate::model::skill::effect_flag::BETRAYED
         != 0
     {
@@ -485,7 +485,7 @@ fn held_back_before_battle(
 /// `ACTIVE`, `SummonAI.onIntentionActive` trails the owner again only when
 /// the summon is not on Hold. A rooted or stunned summon ignores the order.
 pub(crate) fn summon_stop(world: &mut World, summon_oid: i32) -> bool {
-    if crate::game_loop::abnormal::is_movement_disabled(world, summon_oid) {
+    if crate::game_loop::skills::abnormal::is_movement_disabled(world, summon_oid) {
         return false;
     }
     crate::game_loop::npc::ai::stop_npc(world, summon_oid);
@@ -524,7 +524,7 @@ pub(crate) fn summon_idle(world: &mut World, summon_oid: i32) {
 pub(crate) fn on_owner_death(world: &mut World, owner_oid: i32) {
     use crate::network::server_packets::sm_ids;
     for servitor in servitors_of(world, owner_oid) {
-        if crate::game_loop::abnormal::flags_of(world, servitor)
+        if crate::game_loop::skills::abnormal::flags_of(world, servitor)
             & crate::model::skill::effect_flag::BETRAYED
             != 0
         {
@@ -642,7 +642,7 @@ pub(crate) fn handle_servitor_action(
         return;
     }
     let betrayed = |world: &World, servitor: i32| {
-        crate::game_loop::abnormal::flags_of(world, servitor)
+        crate::game_loop::skills::abnormal::flags_of(world, servitor)
             & crate::model::skill::effect_flag::BETRAYED
             != 0
     };
@@ -702,7 +702,7 @@ pub(crate) fn handle_servitor_action(
             };
             for servitor in servitors {
                 if target_oid == servitor
-                    || crate::game_loop::abnormal::is_movement_disabled(world, servitor)
+                    || crate::game_loop::skills::abnormal::is_movement_disabled(world, servitor)
                 {
                     continue;
                 }
@@ -791,7 +791,7 @@ fn is_engaged(world: &World, summon_oid: i32) -> bool {
         .is_some_and(|st| st.attack_end_tick > world.tick);
     mid_swing
         || crate::game_loop::client::user_commands::in_combat(world, summon_oid)
-        || crate::game_loop::abnormal::is_movement_disabled(world, summon_oid)
+        || crate::game_loop::skills::abnormal::is_movement_disabled(world, summon_oid)
 }
 
 /// `PetHold` / `PetAttack` / `PetStop` / `PetMove` / `UnsummonPet` /
@@ -835,7 +835,7 @@ pub(crate) fn handle_pet_action(
         );
         return;
     }
-    let betrayed = crate::game_loop::abnormal::flags_of(world, pet_oid)
+    let betrayed = crate::game_loop::skills::abnormal::flags_of(world, pet_oid)
         & crate::model::skill::effect_flag::BETRAYED
         != 0;
     if betrayed {
@@ -868,7 +868,7 @@ pub(crate) fn handle_pet_action(
                 return;
             };
             if target_oid == pet_oid
-                || crate::game_loop::abnormal::is_movement_disabled(world, pet_oid)
+                || crate::game_loop::skills::abnormal::is_movement_disabled(world, pet_oid)
             {
                 return;
             }

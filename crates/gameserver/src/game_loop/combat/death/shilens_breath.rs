@@ -49,7 +49,7 @@ pub(crate) fn on_death(world: &mut World, player_oid: i32, killer_oid: i32) {
     else {
         return;
     };
-    let flags = crate::game_loop::abnormal::flags_of(world, player_oid);
+    let flags = crate::game_loop::skills::abnormal::flags_of(world, player_oid);
     let exempt = flags & (effect_flag::RESURRECTION_SPECIAL | effect_flag::PROTECT_DEATH_PENALTY)
         != 0
         || super::is_lucky(world, player_oid)

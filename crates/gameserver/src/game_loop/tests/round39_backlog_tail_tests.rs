@@ -76,7 +76,9 @@ fn a_toggle_clicked_mid_swing_is_queued() {
 
     use_magic(&mut world, 1, CASTER, 9390, false, false);
 
-    assert!(!crate::game_loop::abnormal::has_buff(&world, CASTER, 9390));
+    assert!(!crate::game_loop::skills::abnormal::has_buff(
+        &world, CASTER, 9390
+    ));
     assert!(matches!(
         world.objects.get_component::<QueuedAction>(&CASTER),
         Some(QueuedAction::Skill { skill_id: 9390, .. })
@@ -98,7 +100,9 @@ fn a_toggle_short_of_mp_is_refused_by_cast_skill() {
 
     use_magic(&mut world, 1, CASTER, 9391, false, false);
 
-    assert!(!crate::game_loop::abnormal::has_buff(&world, CASTER, 9391));
+    assert!(!crate::game_loop::skills::abnormal::has_buff(
+        &world, CASTER, 9391
+    ));
     let pkts = drain(&mut rx);
     assert!(has_sm(&pkts, server_packets::sm_ids::NOT_ENOUGH_MP));
     assert_eq!(count(&pkts, opcodes::ACTION_FAIL), 2);
@@ -122,7 +126,9 @@ fn a_toggle_switched_on_keeps_the_attack_and_sends_no_action_failed() {
 
     use_magic(&mut world, 1, CASTER, 9392, false, false);
 
-    assert!(crate::game_loop::abnormal::has_buff(&world, CASTER, 9392));
+    assert!(crate::game_loop::skills::abnormal::has_buff(
+        &world, CASTER, 9392
+    ));
     assert!(!world.objects.has_component::<Casting>(&CASTER));
     let pkts = drain(&mut rx);
     assert_eq!(count(&pkts, opcodes::ACTION_FAIL), 0);

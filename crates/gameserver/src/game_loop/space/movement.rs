@@ -221,7 +221,7 @@ pub fn tick(world: &mut crate::world::World) -> TickOutcome {
     // the sweep, which cannot read the effect flags.
     let (stopped, advanced): (Vec<i32>, Vec<i32>) = std::mem::take(&mut out.route_advanced)
         .into_iter()
-        .partition(|&id| crate::game_loop::abnormal::is_movement_disabled(world, id));
+        .partition(|&id| crate::game_loop::skills::abnormal::is_movement_disabled(world, id));
     out.route_advanced = advanced;
     arrived.extend(stopped.iter().copied());
     out.route_stopped = stopped;

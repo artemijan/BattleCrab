@@ -18,9 +18,9 @@
 //! hour of his day (Java keeps the seconds of the kill).
 
 use crate::game_loop::combat::death::teleport_to_town;
-use crate::game_loop::grand_boss;
 use crate::game_loop::helpers::{instance_of, is_dead};
 use crate::game_loop::npc::bosses::fight_state::NecropolisRaid;
+use crate::game_loop::npc::bosses::grand_boss;
 use crate::game_loop::npc::bosses::grand_boss::{ANAKIM, LILITH};
 use crate::game_loop::quests::{QuestCtx, QuestScript};
 use crate::game_loop::siege::next_siege_millis;

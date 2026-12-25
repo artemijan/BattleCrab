@@ -55,7 +55,7 @@ pub(crate) fn revive_request(
     // `isResurrectionBlocked()` — Java also ORs `isInvul()`, which is the half
     // this port does not model; the flag itself has a live source (No Clan
     // Resurrection 19114, a clan-level-3 pledge skill), so this gate fires.
-    if crate::game_loop::abnormal::flags_of(world, target_oid)
+    if crate::game_loop::skills::abnormal::flags_of(world, target_oid)
         & crate::model::skill::effect_flag::BLOCK_RESURRECTION
         != 0
     {

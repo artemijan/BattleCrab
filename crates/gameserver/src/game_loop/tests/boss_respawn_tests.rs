@@ -116,7 +116,7 @@ fn raid_respawn_multipliers_scale_a_boss_window_before_it_is_rolled() {
         world.cfg.npc.raid_min_respawn_multiplier = mult;
         world.cfg.npc.raid_max_respawn_multiplier = mult;
         game_loop::npc::spawn_all(&mut world);
-        crate::game_loop::boss_respawn::resolve_boot(&mut world, Vec::new());
+        crate::game_loop::npc::bosses::boss_respawn::resolve_boot(&mut world, Vec::new());
         let oid = live_boss(&mut world).expect("boss placed");
         crate::game_loop::npc::npc_do_die(&mut world, oid, 0);
         // `Npc.doDie` → `updateStatus` schedules it; the decay adds nothing.
@@ -169,7 +169,7 @@ fn the_raid_respawn_multipliers_leave_ordinary_spawns_alone() {
 fn a_db_boss_respawn_runs_from_its_death_and_once() {
     let (mut world, _db, _l) = boss_world();
     game_loop::npc::spawn_all(&mut world);
-    crate::game_loop::boss_respawn::resolve_boot(&mut world, Vec::new());
+    crate::game_loop::npc::bosses::boss_respawn::resolve_boot(&mut world, Vec::new());
     let respawns = |world: &World| {
         world
             .scheduler
@@ -187,7 +187,7 @@ fn a_db_boss_respawn_runs_from_its_death_and_once() {
 
     let (mut world, _db, _l) = boss_world();
     game_loop::npc::spawn_all(&mut world);
-    crate::game_loop::boss_respawn::resolve_boot(&mut world, Vec::new());
+    crate::game_loop::npc::bosses::boss_respawn::resolve_boot(&mut world, Vec::new());
     let oid = live_boss(&mut world).expect("boss placed");
     crate::game_loop::npc::on_decay(&mut world, oid);
     assert!(live_boss(&mut world).is_none(), "removed");
@@ -218,7 +218,7 @@ fn boss_with_no_stored_row_spawns_at_full_hp_and_is_persisted() {
     let (mut world, mut db, _l) = boss_world();
     game_loop::npc::spawn_all(&mut world);
 
-    crate::game_loop::boss_respawn::resolve_boot(&mut world, Vec::new());
+    crate::game_loop::npc::bosses::boss_respawn::resolve_boot(&mut world, Vec::new());
 
     let oid = live_boss(&mut world).expect("fresh DB → boss spawns");
     let v = world.objects.get_component::<Vitals>(&oid).unwrap();
@@ -243,7 +243,10 @@ fn stored_hp_is_restored_across_a_restart() {
     let (mut world, _db, _l) = boss_world();
     game_loop::npc::spawn_all(&mut world);
 
-    crate::game_loop::boss_respawn::resolve_boot(&mut world, vec![row(0, 1200.0, 300.0)]);
+    crate::game_loop::npc::bosses::boss_respawn::resolve_boot(
+        &mut world,
+        vec![row(0, 1200.0, 300.0)],
+    );
 
     let oid = live_boss(&mut world).expect("alive row → boss spawns");
     let v = world.objects.get_component::<Vitals>(&oid).unwrap();
@@ -257,7 +260,7 @@ fn a_boss_still_on_its_respawn_timer_does_not_spawn() {
     game_loop::npc::spawn_all(&mut world);
 
     // Due in an hour.
-    crate::game_loop::boss_respawn::resolve_boot(
+    crate::game_loop::npc::bosses::boss_respawn::resolve_boot(
         &mut world,
         vec![row(now_ms() + 3_600_000, 0.0, 0.0)],
     );
@@ -278,7 +281,7 @@ fn an_elapsed_respawn_time_spawns_the_boss_immediately() {
     game_loop::npc::spawn_all(&mut world);
 
     // Due an hour ago — the server was down past the window.
-    crate::game_loop::boss_respawn::resolve_boot(
+    crate::game_loop::npc::bosses::boss_respawn::resolve_boot(
         &mut world,
         vec![row(now_ms() - 3_600_000, 0.0, 0.0)],
     );
@@ -298,7 +301,10 @@ fn a_dead_rows_zero_hp_is_not_restored_onto_a_respawned_boss() {
     let (mut world, _db, _l) = boss_world();
     game_loop::npc::spawn_all(&mut world);
 
-    crate::game_loop::boss_respawn::resolve_boot(&mut world, vec![row(now_ms() - 1000, 0.0, 0.0)]);
+    crate::game_loop::npc::bosses::boss_respawn::resolve_boot(
+        &mut world,
+        vec![row(now_ms() - 1000, 0.0, 0.0)],
+    );
 
     let oid = live_boss(&mut world).expect("spawns");
     let v = world.objects.get_component::<Vitals>(&oid).unwrap();
@@ -311,7 +317,10 @@ fn stored_hp_above_the_template_max_is_clamped() {
     let (mut world, _db, _l) = boss_world();
     game_loop::npc::spawn_all(&mut world);
 
-    crate::game_loop::boss_respawn::resolve_boot(&mut world, vec![row(0, 999_999.0, 999_999.0)]);
+    crate::game_loop::npc::bosses::boss_respawn::resolve_boot(
+        &mut world,
+        vec![row(0, 999_999.0, 999_999.0)],
+    );
 
     let oid = live_boss(&mut world).expect("spawns");
     let v = world.objects.get_component::<Vitals>(&oid).unwrap();
@@ -325,7 +334,7 @@ fn stored_hp_above_the_template_max_is_clamped() {
 fn killing_a_boss_banks_its_absolute_respawn_time() {
     let (mut world, mut db, _l) = boss_world();
     game_loop::npc::spawn_all(&mut world);
-    crate::game_loop::boss_respawn::resolve_boot(&mut world, Vec::new());
+    crate::game_loop::npc::bosses::boss_respawn::resolve_boot(&mut world, Vec::new());
     let oid = live_boss(&mut world).expect("spawned");
     let _ = drain_db(&mut db); // discard the spawn-time insert
 
@@ -378,7 +387,7 @@ fn an_ordinary_monster_death_writes_no_respawn_row() {
 fn shutdown_flushes_living_boss_hp() {
     let (mut world, mut db, _l) = boss_world();
     game_loop::npc::spawn_all(&mut world);
-    crate::game_loop::boss_respawn::resolve_boot(&mut world, Vec::new());
+    crate::game_loop::npc::bosses::boss_respawn::resolve_boot(&mut world, Vec::new());
     let oid = live_boss(&mut world).expect("spawned");
     world
         .objects
@@ -387,7 +396,7 @@ fn shutdown_flushes_living_boss_hp() {
         .cur_hp = 4321.0;
     let _ = drain_db(&mut db);
 
-    crate::game_loop::boss_respawn::save_all_bosses(&mut world);
+    crate::game_loop::npc::bosses::boss_respawn::save_all_bosses(&mut world);
 
     let cmds = drain_db(&mut db);
     assert!(

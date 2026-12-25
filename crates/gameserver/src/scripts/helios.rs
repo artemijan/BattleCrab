@@ -16,10 +16,10 @@
 //! did. A form that did not die by a
 //! player's hand was followed by nothing.
 
-use crate::game_loop::grand_boss;
 use crate::game_loop::helpers::{instance_of, is_dead};
 use crate::game_loop::npc::bosses::boss_threat;
 use crate::game_loop::npc::bosses::fight_state::HeliosFight;
+use crate::game_loop::npc::bosses::grand_boss;
 use crate::game_loop::npc::bosses::grand_boss::{HELIOS, HELIOS_THRONE};
 use crate::game_loop::quests::{QuestCtx, QuestScript};
 use crate::game_loop::space::zones::{broadcast_to_zone, players_in_zone};

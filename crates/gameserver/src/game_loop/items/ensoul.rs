@@ -18,13 +18,13 @@ use commons::network::PacketReader;
 
 use crate::data::GameData;
 use crate::data::item_data::kinds::ItemKind;
-use crate::game_loop::abnormal::has_abnormal_type;
 use crate::game_loop::admin::refresh_skill_list;
 use crate::game_loop::character::inventory::{self, send_disappeared};
 use crate::game_loop::character::sit_stand::is_sitting;
 use crate::game_loop::combat::has_attack_stance;
 use crate::game_loop::helpers::{is_dead, player_of, send_sm_bare_to_client, send_to_client};
 use crate::game_loop::items::{self, item_mana};
+use crate::game_loop::skills::abnormal::has_abnormal_type;
 use crate::game_loop::stats::passive_skills::refresh_conditioned_passives;
 use crate::model::components::commerce::Trade;
 use crate::model::components::player::FishingSession;

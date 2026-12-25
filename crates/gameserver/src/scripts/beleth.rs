@@ -13,10 +13,10 @@
 //! priestess answered with the coffin's page, and gave its ring. Too many at
 //! the Wormhole were told that they were too few.
 
-use crate::game_loop::grand_boss;
 use crate::game_loop::helpers::read_htm_for;
 use crate::game_loop::helpers::{instance_of, is_dead, send_to_player, update_admin_flags};
 use crate::game_loop::npc::bosses::fight_state::BelethChamber;
+use crate::game_loop::npc::bosses::grand_boss;
 use crate::game_loop::npc::bosses::grand_boss::{BELETH, BELETH_CHAMBER};
 use crate::game_loop::npc::doors::set_door_by_id;
 use crate::game_loop::quests::{QuestCtx, QuestScript};
@@ -532,7 +532,7 @@ fn go_on(ctx: &mut QuestCtx) {
     if player != 0 && !is_dead(ctx.world, player) {
         if within_2d(ctx.world, npc, player, 890.0) {
             cast(ctx, npc, player, FIREBALL);
-        } else if !crate::game_loop::abnormal::is_movement_disabled(ctx.world, npc)
+        } else if !crate::game_loop::skills::abnormal::is_movement_disabled(ctx.world, npc)
             && let (Some(from), Some(to)) = (pos_of(ctx.world, npc), pos_of(ctx.world, player))
         {
             let away = crate::geo::distance::distance_2d_xy(from.0, from.1, to.0, to.1) - 890.0;

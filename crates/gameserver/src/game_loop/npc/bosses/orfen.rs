@@ -199,8 +199,8 @@ pub(crate) fn handle_check(world: &mut World, orfen_oid: i32) {
 /// this one fell.
 pub(crate) fn on_guard_killed(world: &mut World, guard_oid: i32) {
     if !world.objects.has_component::<OrfenGuard>(&guard_oid)
-        || crate::game_loop::grand_boss::status(world, ORFEN)
-            != Some(crate::game_loop::grand_boss::ALIVE)
+        || crate::game_loop::npc::bosses::grand_boss::status(world, ORFEN)
+            != Some(crate::game_loop::npc::bosses::grand_boss::ALIVE)
     {
         return;
     }
@@ -216,8 +216,8 @@ pub(crate) fn on_guard_killed(world: &mut World, guard_oid: i32) {
 /// `spawn_minion`. Java's `cancelQuestTimers` on her death stops these; the
 /// status check does the same here.
 pub(crate) fn handle_guard_respawn(world: &mut World, at: (i32, i32, i32)) {
-    if crate::game_loop::grand_boss::status(world, ORFEN)
-        != Some(crate::game_loop::grand_boss::ALIVE)
+    if crate::game_loop::npc::bosses::grand_boss::status(world, ORFEN)
+        != Some(crate::game_loop::npc::bosses::grand_boss::ALIVE)
     {
         return;
     }
@@ -310,7 +310,12 @@ pub(crate) fn handle_distance_check(world: &mut World, orfen_oid: i32) {
         .get_component::<OrfenState>(&orfen_oid)
         .map(|s| s.home)
         .unwrap_or(HOME);
-    if !crate::game_loop::grand_boss::leash_to_home(world, orfen_oid, home, LEASH_RANGE) {
+    if !crate::game_loop::npc::bosses::grand_boss::leash_to_home(
+        world,
+        orfen_oid,
+        home,
+        LEASH_RANGE,
+    ) {
         return; // Java cancels the timer on death
     }
     world.scheduler.schedule(
@@ -410,7 +415,8 @@ pub(crate) fn on_riba_iren_attacked(world: &mut World, minion_oid: i32) {
     if !below_half {
         return;
     }
-    let Some(orfen_oid) = crate::game_loop::grand_boss::find_alive(world, ORFEN) else {
+    let Some(orfen_oid) = crate::game_loop::npc::bosses::grand_boss::find_alive(world, ORFEN)
+    else {
         return;
     };
     cast::cast_skill(world, minion_oid, orfen_oid, ORFEN_HEAL, 1);

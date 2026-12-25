@@ -262,7 +262,7 @@ pub(crate) fn handle_dam_over_time_tick(
                 interval = dot_interval_ticks(*ticks, ratio_ms);
                 if world.objects.has_component::<crate::model::Player>(&target_oid)
                     && !helpers::is_dead(world, target_oid)
-                    && crate::game_loop::mail::in_peace_zone(world, target_oid)
+                    && crate::game_loop::space::zones::in_peace_zone(world, target_oid)
                 {
                     let points = (f64::from(
                         crate::game_loop::character::vitality::vitality_points(world, target_oid),
@@ -590,7 +590,7 @@ pub(crate) fn expire_active_buffs(world: &mut World, object_id: i32) -> usize {
 /// whose skill lasts through death
 /// (`stopAllEffectsExceptThoseThatLastThroughDeath`). Passives always stay.
 pub(crate) fn stop_effects_on_death(world: &mut World, object_id: i32, sparing: u64) {
-    let spared = crate::game_loop::abnormal::flags_of(world, object_id) & sparing != 0;
+    let spared = crate::game_loop::skills::abnormal::flags_of(world, object_id) & sparing != 0;
     expire_buffs_where(world, object_id, |world, buff| {
         !buff.passive
             && if spared {

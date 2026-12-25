@@ -5,7 +5,7 @@
 //! geodata.
 
 use super::*;
-use crate::game_loop::abnormal::has_buff;
+use crate::game_loop::skills::abnormal::has_buff;
 use crate::game_loop::skills::skill_by_id;
 use crate::model::components::skills::Buffs;
 use crate::model::skill::effects::SkillEffect;

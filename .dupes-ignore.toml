@@ -239,10 +239,6 @@ fingerprint = "12f5d6f63d697997"
 reason = "server packets: the same field layout; each has its own opcode and fields"
 
 [[ignore]]
-fingerprint = "20d8cd5720f184e2"
-reason = "real copy, left for now: spawn_protection::in_peace repeats mail::in_peace_zone; one copy belongs in space/zones (see docs/dupes-ignore-review.md)"
-
-[[ignore]]
 fingerprint = "2317c5fd97c891ff"
 reason = "same shape over different components, fields or constants"
 
@@ -1944,7 +1940,7 @@ reason = "enum tables: each maps its own enum to its own names or ids"
 
 [[ignore]]
 fingerprint = "f08b67b6f7465553"
-reason = "real copy, left for now: Helios and Ramona forward boss damage the same way; m2-world is moving these files (see docs/dupes-ignore-review.md)"
+reason = "kept as two: Helios and Ramona each port their own Java refreshAiParams override (a ScriptHandler trait method); a shared helper would still leave two forwarding trait methods and move a script-only clamp into game_loop (reviewed M3)"
 
 [[ignore]]
 fingerprint = "157cf1771da34f51"
@@ -2243,7 +2239,7 @@ fingerprint = "5219b366167d19df"
 reason = "stop-on-damage and stop-on-action, each reading its own skill tag"
 
 [[ignore]]
-fingerprint = "8f63f7bce3def9c5"
+fingerprint = "0081004eec24f99d"
 reason = "the HP and MP effect gates: Java's isHpBlocked and isMpBlocked legs"
 
 [[ignore]]
@@ -2587,10 +2583,6 @@ fingerprint = "28eaa80b633e7f1d"
 reason = "different gates (duel zone lines vs couple-action battle check), shape only"
 
 [[ignore]]
-fingerprint = "2eb1e0319965c8a3"
-reason = "different actions (summon stop order vs stun interrupt), shape only"
-
-[[ignore]]
 fingerprint = "5b1f0d42fb91685f"
 reason = "two boot lists calling different scripts' start functions; same shape, different calls"
 
@@ -2617,4 +2609,3 @@ reason = "inventory reads of different item facts (template id vs paperdoll slot
 [[ignore]]
 fingerprint = "3fdcdfdef398e2be"
 reason = "same shape, different data: two consecutive parts of delete_char, each a run of delete_many statements on different tables (skills/sub-classes/heroes vs lease/reco/instance times/variables/daily rewards/characters), in Java's order"
-

@@ -149,7 +149,7 @@ pub(super) fn aggro_range_candidates(world: &mut World, npc_oid: i32) -> Vec<i32
 /// Java's third gate here, `player.isRecentFakeDeath()` (a grace window after
 /// standing up), is inert on this dist: `PlayerFakeDeathUpProtection = 0`.
 pub(crate) fn notices_target(world: &World, npc_oid: i32, target_oid: i32) -> bool {
-    use crate::game_loop::abnormal;
+    use crate::game_loop::skills::abnormal;
     use crate::model::skill::effect_flag;
     // `//invis`: an invisible GM is never noticed — Java's `AttackableAI`
     // drops invisible targets and `OnCreatureSee` never fires for them

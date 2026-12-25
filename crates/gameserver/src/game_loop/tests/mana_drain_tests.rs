@@ -342,7 +342,7 @@ fn the_two_debuffs_and_the_two_nukes_differ_in_badness() {
 ///   (`stopEffectsOnDamage`), as a hit would.
 #[test]
 fn a_resisted_mana_drain_rolls_once_and_wakes_its_target() {
-    use crate::game_loop::abnormal::has_buff;
+    use crate::game_loop::skills::abnormal::has_buff;
     use crate::model::skill::Skill;
     use crate::model::skill::effects::StatModifierEffect;
     use crate::model::skill::target::OperateType;

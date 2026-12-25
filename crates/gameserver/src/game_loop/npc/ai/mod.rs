@@ -322,7 +322,7 @@ fn random_animation_think(world: &mut World, npc_oid: i32) {
         .is_some_and(|v| !v.dead)
         && !crate::game_loop::combat::has_attack_stance(world, npc_oid)
         && !world.objects.has_component::<Movement>(&npc_oid)
-        && !crate::game_loop::abnormal::is_blocked_from_actions(world, npc_oid);
+        && !crate::game_loop::skills::abnormal::is_blocked_from_actions(world, npc_oid);
     if idle {
         on_random_animation(world, npc_oid, world.draw_range(2, 3)); // Rnd.get(2, 3)
     }
@@ -455,7 +455,7 @@ fn move_to_next_route_point(world: &mut World, npc_oid: i32) -> bool {
         .map_or(0.0, Speeds::move_speed);
     let now = world.tick;
     let advanced = on_route
-        && !crate::game_loop::abnormal::is_movement_disabled(world, npc_oid)
+        && !crate::game_loop::skills::abnormal::is_movement_disabled(world, npc_oid)
         && world
             .objects
             .get_many_mut::<(

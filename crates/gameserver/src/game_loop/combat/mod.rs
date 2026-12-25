@@ -566,7 +566,7 @@ pub(crate) fn roll_block(
 /// in front of it; the difference is taken around the circle here instead
 /// (round 7).
 fn outside_shield_arc(world: &World, attacker_oid: i32, target_oid: i32) -> bool {
-    if crate::game_loop::abnormal::shields_from_all_angles(world, target_oid) {
+    if crate::game_loop::skills::abnormal::shields_from_all_angles(world, target_oid) {
         return false;
     }
     let (Some(a), Some(t)) = (

@@ -166,7 +166,7 @@ pub(crate) fn on_aggro_range_enter(world: &mut World, npc_oid: i32, npc_id: i32,
     let abnormal = crate::game_loop::skills::skill_by_id(world, skill_id, 1)
         .map(|s| s.abnormal_type)
         .unwrap_or_default();
-    if !crate::game_loop::abnormal::has_abnormal_type(world, player_oid, &abnormal)
+    if !crate::game_loop::skills::abnormal::has_abnormal_type(world, player_oid, &abnormal)
         && world.roll(4) == 0
     {
         use crate::game_loop::space::position::maybe_position;
@@ -202,7 +202,7 @@ pub(crate) fn on_aggro_range_enter(world: &mut World, npc_oid: i32, npc_id: i32,
 /// Java `onKill(QUEEN)` tail: the immortal larva is finally removed with its
 /// mistress (the shared respawn timer is armed by `grand_boss`).
 pub(crate) fn on_queen_killed(world: &mut World) {
-    if let Some(larva) = crate::game_loop::grand_boss::find_alive(world, LARVA) {
+    if let Some(larva) = crate::game_loop::npc::bosses::grand_boss::find_alive(world, LARVA) {
         crate::game_loop::npc::despawn_npc_by_oid(world, larva);
     }
 }
@@ -210,7 +210,12 @@ pub(crate) fn on_queen_killed(world: &mut World) {
 /// Java `DISTANCE_CHECK`: dragged more than `LEASH_RANGE` from home, the Queen
 /// drops her hate and walks back — the anti-drag rule.
 pub(crate) fn handle_distance_check(world: &mut World, queen_oid: i32) {
-    if !crate::game_loop::grand_boss::leash_to_home(world, queen_oid, QUEEN_HOME, LEASH_RANGE) {
+    if !crate::game_loop::npc::bosses::grand_boss::leash_to_home(
+        world,
+        queen_oid,
+        QUEEN_HOME,
+        LEASH_RANGE,
+    ) {
         return; // Java cancels the timer on death
     }
     world.scheduler.schedule(
@@ -239,7 +244,7 @@ pub(crate) fn handle_heal_tick(world: &mut World, queen_oid: i32) {
         return;
     }
 
-    let larva = crate::game_loop::grand_boss::find_alive(world, LARVA);
+    let larva = crate::game_loop::npc::bosses::grand_boss::find_alive(world, LARVA);
     let larva_needs = larva.is_some_and(|oid| wounded(world, oid));
     let queen_needs = wounded(world, queen_oid);
 

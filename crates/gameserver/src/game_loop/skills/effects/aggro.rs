@@ -274,7 +274,7 @@ pub(crate) fn get_agro(world: &mut World, caster_oid: i32, target_oid: i32) {
             || !crate::game_loop::npc::npc_template(world, nearby)
                 .is_some_and(|t| t.is_attackable_class() && t.is_clan(&clans))
             || !crate::geo::distance::within_3d(world, target_oid, nearby, help_range)
-            || crate::game_loop::abnormal::is_movement_disabled(world, nearby)
+            || crate::game_loop::skills::abnormal::is_movement_disabled(world, nearby)
         {
             continue;
         }

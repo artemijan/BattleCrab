@@ -126,7 +126,7 @@ fn duelist_fury_shuts_out_players_without_it() {
         true,
     );
     world.data.skill_data.insert_for_test(debuff.clone());
-    let has = |w: &World| crate::game_loop::abnormal::has_buff(w, B, 9799);
+    let has = |w: &World| crate::game_loop::skills::abnormal::has_buff(w, B, 9799);
     effects::apply_continuous_effects(&mut world, A, B, &debuff, None);
     assert!(!has(&world));
 

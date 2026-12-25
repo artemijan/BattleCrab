@@ -244,7 +244,7 @@ pub(crate) fn store_effects_on_death(world: &mut World, summon_oid: i32) {
     {
         return;
     }
-    let blessed = crate::game_loop::abnormal::flags_of(world, summon_oid)
+    let blessed = crate::game_loop::skills::abnormal::flags_of(world, summon_oid)
         & effect_flag::NOBLESS_BLESSING
         != 0;
     if blessed {

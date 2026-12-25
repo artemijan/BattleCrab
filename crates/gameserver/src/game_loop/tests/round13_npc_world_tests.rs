@@ -223,7 +223,7 @@ fn a_chest_never_moves() {
         .npc_data
         .insert_for_test(template(CHEST_ID, "Chest"));
     let oid = crate::game_loop::npc::spawn_npc_at(&mut world, CHEST_ID, 0, 0, 0, 0).unwrap();
-    assert!(crate::game_loop::abnormal::is_movement_disabled(
+    assert!(crate::game_loop::skills::abnormal::is_movement_disabled(
         &world, oid
     ));
 }

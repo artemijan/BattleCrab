@@ -63,8 +63,8 @@ fn run_for_player(world: &mut World, player_oid: i32) {
         .get_component::<Player>(&player_oid)
         .is_some_and(|p| p.sitting || p.is_mounted())
         || is_alike_dead(world, player_oid)
-        || crate::game_loop::abnormal::is_blocked_from_actions(world, player_oid)
-        || crate::game_loop::abnormal::is_control_blocked(world, player_oid);
+        || crate::game_loop::skills::abnormal::is_blocked_from_actions(world, player_oid)
+        || crate::game_loop::skills::abnormal::is_control_blocked(world, player_oid);
     if blocked {
         return;
     }
@@ -114,7 +114,7 @@ fn use_supply_items(world: &mut World, player_oid: i32) {
         }
         // `isAffectedBySkill || hasSkillReuse || !skill.checkCondition`.
         for (skill_id, level) in item_skills(world, item_id) {
-            if crate::game_loop::abnormal::has_buff(world, player_oid, skill_id) {
+            if crate::game_loop::skills::abnormal::has_buff(world, player_oid, skill_id) {
                 continue 'items;
             }
             if let Some(skill) = world.data.skill_data.get(skill_id, level)
@@ -235,7 +235,7 @@ fn cast_buffs(world: &mut World, player_oid: i32) {
         let forced = if on_target {
             None
         } else if target.is_some_and(|t| is_playable(world, t))
-            && crate::game_loop::abnormal::has_buff(world, caster, skill_id)
+            && crate::game_loop::skills::abnormal::has_buff(world, caster, skill_id)
         {
             continue;
         } else {
@@ -271,7 +271,7 @@ fn can_cast_buff(world: &World, player_oid: i32, target: Option<i32>, skill: &Sk
         if servitors.is_empty()
             || servitors
                 .iter()
-                .all(|&s| crate::game_loop::abnormal::has_buff(world, s, skill.id))
+                .all(|&s| crate::game_loop::skills::abnormal::has_buff(world, s, skill.id))
         {
             return false;
         }
@@ -359,10 +359,10 @@ fn can_use_magic(world: &World, caster: i32, target: i32, skill: &Skill) -> bool
     // 1, is the one asked about).
     let attach_busy =
         skill.attach_skills.iter().any(|&(required, attached)| {
-            crate::game_loop::abnormal::has_buff(world, caster, required)
+            crate::game_loop::skills::abnormal::has_buff(world, caster, required)
                 && (world.data.skill_data.get(attached, 1).is_some_and(|s| {
                     crate::game_loop::skills::cast::has_skill_reuse(world, caster, s)
-                }) || crate::game_loop::abnormal::has_buff(world, caster, attached))
+                }) || crate::game_loop::skills::abnormal::has_buff(world, caster, attached))
         });
     if attach_busy {
         return false;

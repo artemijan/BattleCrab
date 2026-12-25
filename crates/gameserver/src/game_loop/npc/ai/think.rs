@@ -78,7 +78,7 @@ fn think_body(world: &mut World, npc_oid: i32) {
     // short-circuits `AttackableAI.onEvtThink`. A *rooted* one still thinks
     // (it can attack an adjacent target); the movement primitives refuse the
     // chase leg on their own.
-    if game_loop::abnormal::is_blocked_from_actions(world, npc_oid) {
+    if game_loop::skills::abnormal::is_blocked_from_actions(world, npc_oid) {
         return;
     }
     // `FriendlyNpc` runs `FriendlyNpcAI`, not this one.
@@ -229,7 +229,7 @@ pub(super) fn think_active(world: &mut World, npc_oid: i32) {
                 // Java `Monster.isAggressive()`'s second term: a monster under
                 // the `PASSIVE` flag (Veil 106, Requiem 1049) stops aggroing
                 // whatever its template says (G34 S3).
-                && !game_loop::abnormal::is_pacified(world, npc_oid),
+                && !game_loop::skills::abnormal::is_pacified(world, npc_oid),
             t.map(|t| t.aggro_range).unwrap_or(0),
         )
     };
@@ -261,7 +261,7 @@ pub(super) fn think_active(world: &mut World, npc_oid: i32) {
             .get_component::<npc::Npc>(&npc_oid)
             .and_then(|n| n.template(world))
             .is_some_and(|t| t.is_monster() && t.is_aggressive)
-        && !game_loop::abnormal::is_pacified(world, npc_oid);
+        && !game_loop::skills::abnormal::is_pacified(world, npc_oid);
     // With a drop list (`FakePlayerCanPickup`) it goes after its loot instead.
     if fake_aggressive
         && global_aggro >= 0
@@ -304,7 +304,9 @@ pub(super) fn think_active(world: &mut World, npc_oid: i32) {
             let npc_id = npc::npc_id_of(world, npc_oid).unwrap_or(0);
             for player_oid in newly_seen {
                 game_loop::quests::notify_aggro_range_enter(world, npc_oid, npc_id, player_oid);
-                game_loop::queen_ant::on_aggro_range_enter(world, npc_oid, npc_id, player_oid);
+                game_loop::npc::bosses::queen_ant::on_aggro_range_enter(
+                    world, npc_oid, npc_id, player_oid,
+                );
             }
         }
         // The scan takes every `Playable` in range, so an owned summon is

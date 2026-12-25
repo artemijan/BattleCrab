@@ -148,7 +148,9 @@ pub(crate) fn handle_say2(world: &mut World, client_id: u32, body: &[u8]) {
     if !pkt.text.starts_with('.')
         && super::super::moderation::punishment::is_chat_banned(world, sender_oid)
     {
-        if super::super::abnormal::flags_of(world, sender_oid) & effect_flag::CHAT_BLOCK != 0 {
+        if crate::game_loop::skills::abnormal::flags_of(world, sender_oid) & effect_flag::CHAT_BLOCK
+            != 0
+        {
             helpers::send_sm_bare_to_client(
                 world,
                 client_id,

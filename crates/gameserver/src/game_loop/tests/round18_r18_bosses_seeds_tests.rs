@@ -299,7 +299,7 @@ fn helios_strikes_no_more_once_out_of_the_fight() {
 fn valakas_picks_a_visible_player_outside_the_lair() {
     use super::valakas_tests::{VALAKAS_OID, full_hp, insert_valakas_skill, valakas_world};
     use crate::game_loop::npc::bosses::combat::BossCombat;
-    use crate::game_loop::valakas::VALAKAS;
+    use crate::game_loop::npc::bosses::valakas::VALAKAS;
     use crate::model::components::combat::Casting;
     let (mut world, _db, _l) = valakas_world();
     // Far from zone 12010.
@@ -327,7 +327,7 @@ fn valakas_picks_a_visible_player_outside_the_lair() {
     insert_valakas_skill(&mut world, 4681, 40);
     world.force_rolls([0, 0]); // the one candidate; the regular pool's first
 
-    crate::game_loop::valakas::handle_skill_task(&mut world, VALAKAS_OID);
+    crate::game_loop::npc::bosses::valakas::handle_skill_task(&mut world, VALAKAS_OID);
 
     let victim = world
         .objects
@@ -343,7 +343,7 @@ fn valakas_picks_a_visible_player_outside_the_lair() {
 fn valakas_takes_a_servitor_and_skips_a_hidden_gm() {
     use super::valakas_tests::{VALAKAS_OID, full_hp, insert_valakas_skill, valakas_world};
     use crate::game_loop::npc::bosses::combat::BossCombat;
-    use crate::game_loop::valakas::VALAKAS;
+    use crate::game_loop::npc::bosses::valakas::VALAKAS;
     use crate::model::components::summons::ServitorOf;
     let (mut world, _db, _l) = valakas_world();
     let spot = (10_000, 10_000, 0);
@@ -401,7 +401,7 @@ fn valakas_takes_a_servitor_and_skips_a_hidden_gm() {
     insert_valakas_skill(&mut world, 4681, 40);
     world.force_rolls([0, 0]);
 
-    crate::game_loop::valakas::handle_skill_task(&mut world, VALAKAS_OID);
+    crate::game_loop::npc::bosses::valakas::handle_skill_task(&mut world, VALAKAS_OID);
 
     let victim = world
         .objects
@@ -449,8 +449,8 @@ fn a_bomber_dies_by_its_own_blast() {
 /// in the crawl (Java's `onKill(npc, null, …)` throws on the null killer).
 #[test]
 fn a_suicidal_soldier_that_blows_up_counts_in_the_crawl() {
-    use crate::game_loop::frintezza;
     use crate::game_loop::helpers::instance_of;
+    use crate::game_loop::npc::bosses::frintezza;
     const SOLDIER: i32 = 18333;
     const DEATH_BOMB: i32 = 4614;
     let (mut world, _tx, _db, _l) = test_world();

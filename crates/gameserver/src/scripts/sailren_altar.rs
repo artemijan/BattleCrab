@@ -4,8 +4,8 @@
 //! sends survivors home. The dist htmls point their buttons at `Quest Sailren
 //! <event>`, so this script's **name is load-bearing**.
 
+use crate::game_loop::npc::bosses::sailren::{self, STATUE};
 use crate::game_loop::quests::{QuestCtx, QuestScript};
-use crate::game_loop::sailren::{self, STATUE};
 
 const CUBIC: i32 = 32107;
 /// Gazkh — the entry ticket, consumed on a successful start.

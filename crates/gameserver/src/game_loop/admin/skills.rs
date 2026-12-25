@@ -589,7 +589,8 @@ fn admin_do_cast(
     use crate::game_loop::skills::cast;
     use crate::model::skill::target::OperateType;
     if cast::is_skill_disabled(world, gm, skill)
-        || (skill.fly.is_some() && crate::game_loop::abnormal::is_movement_disabled(world, gm))
+        || (skill.fly.is_some()
+            && crate::game_loop::skills::abnormal::is_movement_disabled(world, gm))
         || crate::game_loop::skills::effects::skill_use_blocked(world, gm, skill)
         || world
             .objects
@@ -616,9 +617,9 @@ fn admin_do_cast(
     }
     if skill.magic_type != 2 {
         let muted = if skill.magic_type == 1 {
-            crate::game_loop::abnormal::is_muted(world, gm)
+            crate::game_loop::skills::abnormal::is_muted(world, gm)
         } else {
-            crate::game_loop::abnormal::is_physical_muted(world, gm)
+            crate::game_loop::skills::abnormal::is_physical_muted(world, gm)
         };
         if muted {
             return false;

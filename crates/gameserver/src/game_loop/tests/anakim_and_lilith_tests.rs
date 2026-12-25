@@ -3,8 +3,8 @@
 use super::talking_island_tests::{PLAYER, SPOT, npc_here};
 use super::tauti_tests::{RAID, appear, give_quest, raid, strike};
 use super::*;
-use crate::game_loop::grand_boss;
 use crate::game_loop::helpers::{is_dead, update_admin_flags};
+use crate::game_loop::npc::bosses::grand_boss;
 use crate::game_loop::npc::bosses::grand_boss::{ANAKIM, LILITH};
 use crate::game_loop::npc::npc_do_die;
 use crate::game_loop::space::position::{pos_of, set_position};

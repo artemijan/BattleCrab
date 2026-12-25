@@ -319,8 +319,8 @@ fn boarding_refusal(world: &World, player: i32) -> Option<i16> {
     if p.transform_id != 0 {
         return Some(sm_ids::YOU_CANNOT_BOARD_AN_AIRSHIP_WHILE_TRANSFORMED);
     }
-    if crate::game_loop::abnormal::is_blocked_from_actions(world, player)
-        && crate::game_loop::abnormal::has_abnormal_type(world, player, "PARALYZE")
+    if crate::game_loop::skills::abnormal::is_blocked_from_actions(world, player)
+        && crate::game_loop::skills::abnormal::has_abnormal_type(world, player, "PARALYZE")
     {
         return Some(sm_ids::YOU_CANNOT_BOARD_AN_AIRSHIP_WHILE_PETRIFIED);
     }

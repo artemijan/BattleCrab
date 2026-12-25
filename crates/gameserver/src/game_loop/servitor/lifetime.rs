@@ -125,7 +125,7 @@ pub(crate) fn summon_info_packet(
     });
     let owner_name = owner.map(|p| p.name.clone()).unwrap_or_default();
     let name = crate::game_loop::servitor::pet::summon_display_name(world, servitor_oid, &t.name);
-    let visuals = crate::game_loop::abnormal::visual_effects(world, servitor_oid);
+    let visuals = crate::game_loop::skills::abnormal::visual_effects(world, servitor_oid);
     Some(server_packets::summon_info(
         &server_packets::SummonInfoView {
             object_id: servitor_oid,

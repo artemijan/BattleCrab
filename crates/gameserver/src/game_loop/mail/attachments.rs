@@ -7,7 +7,6 @@
 
 use super::char_name_by_id;
 use super::delete_message;
-use super::in_peace_zone;
 use super::persist_attachments;
 use super::persist_flags;
 use super::persist_message;
@@ -20,6 +19,7 @@ use crate::data::item_data::ADENA_ID;
 use crate::game_loop::character::inventory;
 use crate::game_loop::helpers::send_sm_to_player as send_sm;
 use crate::game_loop::helpers::send_to_player;
+use crate::game_loop::space::zones::in_peace_zone;
 use crate::model::Player;
 use crate::model::components::commerce::Trade;
 use crate::model::inventory::Inventory;

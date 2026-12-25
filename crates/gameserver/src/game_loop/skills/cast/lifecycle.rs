@@ -9,8 +9,8 @@ use super::matchup_effects;
 use super::stop_casting;
 use super::target_state;
 use crate::game_loop::character::inventory;
-use crate::game_loop::common::maybe_distance_too_far;
 use crate::game_loop::net::broadcast;
+use crate::game_loop::npc::bosses::common::maybe_distance_too_far;
 use crate::game_loop::space::position::maybe_position;
 use crate::game_loop::{helpers, npc};
 
@@ -177,7 +177,11 @@ pub(crate) fn skill_see_react(
     // The scan's raid curse: an over-levelled player casting near a raid boss
     // that is fighting. Java's scan curses `player`, so a summon's, totem's or
     // trap's cast curses the player behind it, by their level.
-    crate::game_loop::raid_curse::on_skill_cast_near_raid(world, player, skill.is_bad());
+    crate::game_loop::npc::bosses::raid_curse::on_skill_cast_near_raid(
+        world,
+        player,
+        skill.is_bad(),
+    );
 }
 
 /// Port of `SkillCaster.launchSkill` (phase 1): re-check `effectRange`
@@ -445,7 +449,7 @@ pub(crate) fn handle_skill_finish(world: &mut World, player_object_id: i32, cast
     // `callSkill`'s initial-checks loop, ahead of `activateSkill`: first the
     // raid curse of a raid boss the skill is aimed at.
     for &target_oid in &affected {
-        crate::game_loop::raid_curse::on_skill_target(
+        crate::game_loop::npc::bosses::raid_curse::on_skill_target(
             world,
             player_object_id,
             target_oid,
@@ -547,8 +551,8 @@ pub(crate) fn handle_skill_finish(world: &mut World, player_object_id: i32, cast
             cast.target_object_id,
         );
         // `Valakas.addSpellFinishedId` — his script is not a quest script here.
-        if npc_id == crate::game_loop::valakas::VALAKAS {
-            crate::game_loop::valakas::on_spell_finished(world, player_object_id);
+        if npc_id == crate::game_loop::npc::bosses::valakas::VALAKAS {
+            crate::game_loop::npc::bosses::valakas::on_spell_finished(world, player_object_id);
         }
     }
 
@@ -642,7 +646,7 @@ pub(crate) fn apply_self_effects(world: &mut World, caster_oid: i32, skill: &Ski
     if skill.self_effects.is_empty() {
         return;
     }
-    if crate::game_loop::abnormal::has_buff(world, caster_oid, skill.id) {
+    if crate::game_loop::skills::abnormal::has_buff(world, caster_oid, skill.id) {
         crate::game_loop::skills::effects::handle_buff_expire(world, caster_oid, skill.id);
     }
     let self_skill = Skill {

@@ -147,8 +147,8 @@ pub(crate) fn is_core_minion(npc_id: i32) -> bool {
 /// alive**. Java guards on `getStatus(CORE) == ALIVE`, so minions killed after
 /// Core stop coming back rather than repopulating an empty lair.
 pub(crate) fn on_minion_killed(world: &mut World, minion_oid: i32, npc_id: i32) {
-    if crate::game_loop::grand_boss::status(world, CORE)
-        != Some(crate::game_loop::grand_boss::ALIVE)
+    if crate::game_loop::npc::bosses::grand_boss::status(world, CORE)
+        != Some(crate::game_loop::npc::bosses::grand_boss::ALIVE)
     {
         return;
     }
@@ -164,8 +164,8 @@ pub(crate) fn on_minion_killed(world: &mut World, minion_oid: i32, npc_id: i32) 
 /// The 60 s timer firing.
 pub(crate) fn handle_minion_respawn(world: &mut World, npc_id: i32, (x, y, z): (i32, i32, i32)) {
     // Core died while the timer ran: don't repopulate.
-    if crate::game_loop::grand_boss::status(world, CORE)
-        != Some(crate::game_loop::grand_boss::ALIVE)
+    if crate::game_loop::npc::bosses::grand_boss::status(world, CORE)
+        != Some(crate::game_loop::npc::bosses::grand_boss::ALIVE)
     {
         return;
     }

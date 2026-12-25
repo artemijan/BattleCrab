@@ -4,11 +4,11 @@ use super::ai_others_tests::first_talk;
 use super::talking_island_tests::{PLAYER, SPOT, npc_here};
 use super::tauti_tests::{RAID, appear, casts, give_quest, raid, strike};
 use super::*;
-use crate::game_loop::abnormal::has_buff;
-use crate::game_loop::grand_boss;
 use crate::game_loop::helpers::in_zone;
+use crate::game_loop::npc::bosses::grand_boss;
 use crate::game_loop::npc::bosses::grand_boss::{HELIOS, HELIOS_THRONE as THRONE};
 use crate::game_loop::npc::npc_do_die;
+use crate::game_loop::skills::abnormal::has_buff;
 use crate::game_loop::space::position::{pos_of, set_position};
 use crate::model::components::player::AdminFlags;
 

@@ -236,7 +236,7 @@ pub(crate) fn calculate_rewards(world: &mut World, npc_oid: i32, killer_oid: i32
         // A raid's drops follow `AutoLootRaids` (off on this dist — they hit
         // the ground even though `AutoLoot` is on), everything else `AutoLoot`
         // (Java `Attackable.doItemDrop`).
-        let is_raid = crate::game_loop::raid_curse::gives_raid_curse(world, npc_oid);
+        let is_raid = crate::game_loop::npc::bosses::raid_curse::gives_raid_curse(world, npc_oid);
         // `_isRaid && !_isRaidMinion` — the boss itself, not its adds.
         let announces = t.is_raid();
         for (index, (item_id, count)) in drops.into_iter().enumerate() {

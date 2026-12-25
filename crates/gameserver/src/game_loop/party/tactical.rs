@@ -161,8 +161,8 @@ fn set_target_based_on_tactical_sign_id(
         .get_component::<crate::model::components::player::AdminFlags>(&target)
         .is_some_and(|f| f.hidden || f.untargetable);
     if invisible
-        || crate::game_loop::abnormal::is_untargetable(world, target)
-        || crate::game_loop::abnormal::is_targeting_disabled(world, object_id)
+        || crate::game_loop::skills::abnormal::is_untargetable(world, target)
+        || crate::game_loop::skills::abnormal::is_targeting_disabled(world, object_id)
     {
         return;
     }

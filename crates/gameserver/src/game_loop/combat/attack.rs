@@ -53,8 +53,8 @@ pub(crate) fn do_auto_attack(world: &mut World, attacker_oid: i32, target_oid: i
             .objects
             .has_component::<crate::model::components::summons::PetOf>(&attacker_oid);
     if !is_summon
-        && (crate::game_loop::abnormal::is_blocked_from_actions(world, attacker_oid)
-            || crate::game_loop::abnormal::is_physical_attack_muted(world, attacker_oid))
+        && (crate::game_loop::skills::abnormal::is_blocked_from_actions(world, attacker_oid)
+            || crate::game_loop::skills::abnormal::is_physical_attack_muted(world, attacker_oid))
     {
         return;
     }
@@ -512,7 +512,7 @@ fn roll_hit(
     super::send_shield_message(world, target_oid, shield);
     let dmg = if half_damage { dmg / 2.0 } else { dmg };
     let blocked = shield != formulas::physical::SHIELD_NONE
-        || crate::game_loop::abnormal::is_hp_blocked(world, target_oid);
+        || crate::game_loop::skills::abnormal::is_hp_blocked(world, target_oid);
     (false, crit, dmg as i32, blocked)
 }
 
@@ -949,7 +949,7 @@ fn wipe_cp_on_cursed_hit(world: &mut World, attacker: i32, target: i32) {
     else {
         return;
     };
-    if crate::game_loop::abnormal::is_hp_blocked(world, target)
+    if crate::game_loop::skills::abnormal::is_hp_blocked(world, target)
         || !(cursed(world, attacker) || (hero && cursed(world, target)))
     {
         return;

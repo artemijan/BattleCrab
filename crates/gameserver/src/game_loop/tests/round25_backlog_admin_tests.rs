@@ -100,7 +100,7 @@ fn delete_of_a_db_boss_drops_its_record() {
         .spawns
         .push(template("test/boss.xml", "boss", BOSS_ID, true, Vec::new()));
     crate::game_loop::npc::spawn_all(&mut world);
-    crate::game_loop::boss_respawn::resolve_boot(&mut world, Vec::new());
+    crate::game_loop::npc::bosses::boss_respawn::resolve_boot(&mut world, Vec::new());
     let boss = world.npcs_with_id(BOSS_ID)[0];
     assert!(world.boss_spawn_refs.contains_key(&BOSS_ID));
     drain_db(&mut db);

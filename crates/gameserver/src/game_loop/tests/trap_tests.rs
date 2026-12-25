@@ -161,7 +161,9 @@ fn an_area_trap_goes_off_on_a_monster_in_range() {
         "a triggered trap is shown to all"
     );
     advance_ticks(&mut world, 60);
-    assert!(crate::game_loop::abnormal::has_buff(&world, MOB, 5268));
+    assert!(crate::game_loop::skills::abnormal::has_buff(
+        &world, MOB, 5268
+    ));
     assert!(
         !world.objects.has_component::<Trap>(&oid),
         "gone after the cast"

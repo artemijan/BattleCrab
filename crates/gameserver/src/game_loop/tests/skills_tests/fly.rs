@@ -388,7 +388,7 @@ fn knock_down_floors_the_victim_once() {
     apply_skill_effects(&mut world, 3001, 3002, &knock_down(99_011, "KNOCKDOWN"));
     assert!(has_buff(&world, 3002, 99_011));
     assert_eq!(xy(&world, 3002), (150, 0));
-    assert!(crate::game_loop::abnormal::is_blocked_from_actions(
+    assert!(crate::game_loop::skills::abnormal::is_blocked_from_actions(
         &world, 3002
     ));
     assert_eq!(
@@ -456,7 +456,9 @@ fn blink_is_refused_under_an_escape_block() {
         ..Default::default()
     };
     apply_skill_effects(&mut world, 3001, 3001, &anchor);
-    assert!(crate::game_loop::abnormal::cannot_escape(&world, 3001));
+    assert!(crate::game_loop::skills::abnormal::cannot_escape(
+        &world, 3001
+    ));
 
     apply_skill_effects(&mut world, 3001, 3001, &blink_skill(180));
     assert_eq!(xy(&world, 3001), (0, 0));

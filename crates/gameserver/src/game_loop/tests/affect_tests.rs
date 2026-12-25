@@ -2,7 +2,7 @@
 //! skill actually lands on, the friend/foe filter, and toggle on/off.
 
 use super::*;
-use crate::game_loop::abnormal::has_buff;
+use crate::game_loop::skills::abnormal::has_buff;
 
 use crate::game_loop::skills::affect::targets_affected;
 use crate::model::skill::Skill;

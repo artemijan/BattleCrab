@@ -1,6 +1,6 @@
 //! Mentoring: Java's `MentorManager`, the five `clientpackets/mentoring`
 //! handlers, and the listener half of the MentorGuide script
-//! (`ai/others/MentorGuide`), whose NPC half is [`crate::scripts::mentor_guide`].
+//! (`ai/others/MentorGuide`), whose NPC half is the `mentor_guide` script.
 //!
 //! An awakened character (`SIXTH_CLASS_GROUP`) offers to mentor someone below
 //! level 86 on their main class. Once the offer is accepted the mentee gets the

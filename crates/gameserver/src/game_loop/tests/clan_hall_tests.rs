@@ -2,7 +2,7 @@
 //! overlays onto them at boot.
 
 use super::*;
-use crate::game_loop::abnormal::has_buff;
+use crate::game_loop::skills::abnormal::has_buff;
 
 use crate::data::clan_hall_data::load_clan_halls;
 use crate::model::clan_hall::{ClanHallGrade, ClanHallType};

@@ -391,8 +391,8 @@ pub(super) fn magical_attack_mp(
     } = *ctx;
     // `calcSuccess`: `isMpBlocked()` refuses outright, and so does a
     // Duelist's Fury target to a player without it.
-    if crate::game_loop::abnormal::is_mp_blocked(world, target_oid)
-        || crate::game_loop::abnormal::duelist_fury_shields(world, caster_oid, target_oid)
+    if crate::game_loop::skills::abnormal::is_mp_blocked(world, target_oid)
+        || crate::game_loop::skills::abnormal::duelist_fury_shields(world, caster_oid, target_oid)
     {
         return;
     }
@@ -404,7 +404,7 @@ pub(super) fn magical_attack_mp(
     // four of these are.
     let shielded = skill.is_debuff
         && (effects::control::consume_abnormal_shield(world, target_oid)
-            || crate::game_loop::abnormal::is_debuff_blocked(world, target_oid));
+            || crate::game_loop::skills::abnormal::is_debuff_blocked(world, target_oid));
     let defence = if skill.is_bad() { m_def } else { 0.0 };
     if shielded || !formulas::magic::calc_magic_affected(m_atk, defence, world.roll_gaussian()) {
         // Java messages both sides and bails.
@@ -758,10 +758,10 @@ pub(super) fn lethal(
     }
     // `isHpBlocked()` (Celestial Shield, …): a landed `DamageBlock`
     // refuses this too, now that it's modeled.
-    if crate::game_loop::abnormal::is_hp_blocked(world, target_oid) {
+    if crate::game_loop::skills::abnormal::is_hp_blocked(world, target_oid) {
         return;
     }
-    if crate::game_loop::abnormal::duelist_fury_shields(world, caster_oid, target_oid) {
+    if crate::game_loop::skills::abnormal::duelist_fury_shields(world, caster_oid, target_oid) {
         return;
     }
     // None of the four outcome messages below take parameters
@@ -1417,7 +1417,7 @@ pub(super) fn hp_cp_heal(world: &mut World, ctx: &CastCtx, skill: &Skill, power:
         // `|| effector.isAffected(EffectFlag.HPCPHEAL_CRITICAL)`, still under
         // `skill.isMagic()`.
         let forced_crit = skill.magic_type == 1
-            && crate::game_loop::abnormal::flags_of(world, caster_oid)
+            && crate::game_loop::skills::abnormal::flags_of(world, caster_oid)
                 & crate::model::skill::effect_flag::HPCPHEAL_CRITICAL
                 != 0;
         amount = scaled_heal(world, ctx, skill, amount, forced_crit);
@@ -1811,7 +1811,7 @@ pub(crate) fn heal_refused(world: &World, target_oid: i32) -> bool {
         || world
             .objects
             .has_component::<crate::model::door::Door>(&target_oid)
-        || crate::game_loop::abnormal::is_hp_blocked(world, target_oid)
+        || crate::game_loop::skills::abnormal::is_hp_blocked(world, target_oid)
 }
 
 /// `Hp`/`HealPercent`'s negative branch: `effected.reduceCurrentHp(damage,

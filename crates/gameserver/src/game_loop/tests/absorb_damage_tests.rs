@@ -50,7 +50,7 @@ fn max_hp(world: &World) -> f64 {
 }
 
 fn buffed(world: &World, id: i32) -> bool {
-    crate::game_loop::abnormal::has_buff(world, PLAYER, id)
+    crate::game_loop::skills::abnormal::has_buff(world, PLAYER, id)
 }
 
 fn hit(world: &mut World, damage: f64, hit: DamageHit) {

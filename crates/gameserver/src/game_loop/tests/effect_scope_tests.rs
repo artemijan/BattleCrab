@@ -5,7 +5,7 @@
 //! Vengeance 368's immobilise sat in `<selfEffects>` and did nothing.
 
 use super::*;
-use crate::game_loop::abnormal::has_buff;
+use crate::game_loop::skills::abnormal::has_buff;
 
 use crate::model::skill::effect_flag;
 use crate::model::skill::effects::SkillEffect;

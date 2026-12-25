@@ -199,7 +199,7 @@ fn a_resisted_fear_moves_nobody() {
     world.force_rolls([99; 8]);
     effects::apply_skill_effects(&mut world, CASTER, VICTIM, &skill);
     assert!(
-        !crate::game_loop::abnormal::has_buff(&world, VICTIM, 9608),
+        !crate::game_loop::skills::abnormal::has_buff(&world, VICTIM, 9608),
         "the fear was resisted"
     );
     assert!(dest(&world, VICTIM).is_none(), "so nobody is shoved");
@@ -222,10 +222,12 @@ fn an_out_stacked_fear_moves_nobody() {
     let _v = ingame_player(&mut world, VICTIM_CID, VICTIM, 100, 0, 0);
 
     effects::apply_skill_effects(&mut world, CASTER, VICTIM, &strong);
-    assert!(crate::game_loop::abnormal::has_buff(&world, VICTIM, 9609));
+    assert!(crate::game_loop::skills::abnormal::has_buff(
+        &world, VICTIM, 9609
+    ));
     effects::apply_skill_effects(&mut world, CASTER, VICTIM, &weak);
     assert!(
-        !crate::game_loop::abnormal::has_buff(&world, VICTIM, 9610),
+        !crate::game_loop::skills::abnormal::has_buff(&world, VICTIM, 9610),
         "the weaker fear is refused"
     );
     assert!(dest(&world, VICTIM).is_none(), "and shoves nobody");

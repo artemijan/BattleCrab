@@ -34,7 +34,7 @@
 //! remainder from being forgotten.
 
 use crate::data::zone_data::ZoneKind;
-use crate::game_loop::abnormal::flags_of;
+use crate::game_loop::skills::abnormal::flags_of;
 use crate::game_loop::space::position::maybe_position;
 use crate::game_loop::{clans, helpers};
 use crate::model::components;

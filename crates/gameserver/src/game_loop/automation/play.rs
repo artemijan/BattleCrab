@@ -468,7 +468,7 @@ fn assist_with_servitors(world: &mut World, player_oid: i32, target: i32) {
     for summon in crate::game_loop::servitor::servitors_of(world, player_oid) {
         let busy = is_moving(world, summon)
             || is_alike_dead(world, summon)
-            || crate::game_loop::abnormal::is_blocked_from_actions(world, summon)
+            || crate::game_loop::skills::abnormal::is_blocked_from_actions(world, summon)
             || world
                 .objects
                 .get_component::<crate::model::npc::NpcAi>(&summon)
@@ -569,7 +569,7 @@ fn engage(world: &mut World, player_oid: i32, target: i32, s: &AutoPlaySettings)
         .objects
         .has_component::<crate::model::components::combat::Casting>(&player_oid);
     let disabled = is_alike_dead(world, player_oid)
-        || crate::game_loop::abnormal::is_blocked_from_actions(world, player_oid);
+        || crate::game_loop::skills::abnormal::is_blocked_from_actions(world, player_oid);
     if attacking || casting || is_moving(world, player_oid) || disabled {
         return;
     }
@@ -853,8 +853,8 @@ fn follow_leader(world: &mut World, player_oid: i32, leader: i32) {
         ))
     );
     let disabled = is_alike_dead(world, player_oid)
-        || crate::game_loop::abnormal::is_physical_attack_muted(world, player_oid)
-        || crate::game_loop::abnormal::is_blocked_from_actions(world, player_oid);
+        || crate::game_loop::skills::abnormal::is_physical_attack_muted(world, player_oid)
+        || crate::game_loop::skills::abnormal::is_blocked_from_actions(world, player_oid);
     if !following && !disabled {
         crate::game_loop::combat::start_follow_intent(world, player_oid, leader);
     }

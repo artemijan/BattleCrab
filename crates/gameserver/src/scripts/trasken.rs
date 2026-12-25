@@ -17,9 +17,9 @@
 //! That the sleeping wyrm swallows those within [`SWALLOW_RANGE`] is the
 //! port's own: Java names the hall, the limit and the message, not the way in.
 
-use crate::game_loop::grand_boss;
 use crate::game_loop::helpers::{instance_of, is_dead, send_to_player};
 use crate::game_loop::npc::bosses::fight_state::TraskenFight;
+use crate::game_loop::npc::bosses::grand_boss;
 use crate::game_loop::npc::bosses::grand_boss::{TRASKEN, TRASKEN_LAIR};
 use crate::game_loop::quests::{QuestCtx, QuestScript};
 use crate::game_loop::space::zones::players_in_zone;

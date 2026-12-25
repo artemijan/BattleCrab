@@ -59,7 +59,7 @@ pub(crate) fn strider_needs_debuff(world: &World, attacker_oid: i32) -> bool {
         .objects
         .get_component::<crate::model::Player>(&attacker_oid)
         .is_some_and(|p| p.mount_type == MOUNT_STRIDER);
-    on_strider && !crate::game_loop::abnormal::has_buff(world, attacker_oid, ANTI_STRIDER)
+    on_strider && !crate::game_loop::skills::abnormal::has_buff(world, attacker_oid, ANTI_STRIDER)
 }
 
 /// Hinder a strider rider through the ordinary NPC cast path, once. (Valakas

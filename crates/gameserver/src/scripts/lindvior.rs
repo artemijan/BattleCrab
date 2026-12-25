@@ -20,9 +20,9 @@
 //! had less left than it leaves. A second raid was let in while the first was
 //! at the generators.
 
-use crate::game_loop::grand_boss;
 use crate::game_loop::helpers::{instance_of, is_dead, send_to_player};
 use crate::game_loop::npc::bosses::fight_state::LindviorFight;
+use crate::game_loop::npc::bosses::grand_boss;
 use crate::game_loop::npc::bosses::grand_boss::{LINDVIOR, LINDVIOR_LAIR};
 use crate::game_loop::quests::{QuestCtx, QuestScript};
 use crate::game_loop::skills::abnormal::is_blocked_from_actions;

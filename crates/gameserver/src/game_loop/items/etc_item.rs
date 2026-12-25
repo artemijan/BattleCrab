@@ -308,7 +308,7 @@ fn summon_item_allowed(world: &mut World, client_id: u32, object_id: i32) -> boo
     {
         return false;
     }
-    if crate::game_loop::abnormal::all_skills_disabled(world, object_id)
+    if crate::game_loop::skills::abnormal::all_skills_disabled(world, object_id)
         || world
             .objects
             .has_component::<crate::model::components::combat::Casting>(&object_id)

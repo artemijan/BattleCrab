@@ -1,6 +1,6 @@
 //! Last Imperial Tomb (Frintezza), an instanced boss encounter
 //! (Java `ai/bosses/Frintezza/LastImperialTomb`). Native state machine driven by
-//! the thin [`crate::scripts::last_imperial_tomb`] QuestScript (talk/kill hooks),
+//! the thin `last_imperial_tomb` QuestScript (talk/kill hooks),
 //! mirroring Java's `LastImperialTomb extends AbstractInstance`.
 //!
 //! Playable end-to-end: entry + the room-crawl (`onKill` status 0→4, slice 1),
@@ -1792,7 +1792,7 @@ fn scarlet_skill_ai(world: &mut World, instance_id: i32, scarlet: i32) {
     } else {
         pick_daemon_skill(world, instance_id, npc_id)
     };
-    if crate::game_loop::abnormal::is_physical_muted(world, scarlet)
+    if crate::game_loop::skills::abnormal::is_physical_muted(world, scarlet)
         || target == 0
         || helpers::is_dead(world, target)
     {

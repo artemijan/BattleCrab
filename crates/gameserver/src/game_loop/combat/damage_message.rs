@@ -82,7 +82,8 @@ fn player_damage_message(world: &World, attacker: i32, target: i32, damage: i32,
     // `(target.isHpBlocked() && !target.isNpc()) || (target.isPlayer() &&
     // target.isAffected(DUELIST_FURY) && !isAffected(FACEOFF)) ||
     // target.isInvul()`.
-    if (crate::game_loop::abnormal::is_hp_blocked(world, target) && !helpers::is_npc(world, target))
+    if (crate::game_loop::skills::abnormal::is_hp_blocked(world, target)
+        && !helpers::is_npc(world, target))
         || fury_blocks(world, target, attacker)
         || is_invul(world, target)
     {
@@ -138,7 +139,8 @@ fn summon_damage_message(
         helpers::send_sm_bare_to_client(world, client_id, message);
     }
     // The fury term asks the **owner** for `FACEOFF`.
-    if (crate::game_loop::abnormal::is_hp_blocked(world, target) && !helpers::is_npc(world, target))
+    if (crate::game_loop::skills::abnormal::is_hp_blocked(world, target)
+        && !helpers::is_npc(world, target))
         || fury_blocks(world, target, owner)
     {
         helpers::send_sm_bare_to_client(world, client_id, sm_ids::THE_ATTACK_HAS_BEEN_BLOCKED);
@@ -167,7 +169,9 @@ fn cubic_damage_message(world: &World, owner: i32, target: i32, damage: i32) {
     let Some(client_id) = helpers::client_for_player(world, owner) else {
         return;
     };
-    if crate::game_loop::abnormal::is_hp_blocked(world, target) && !helpers::is_npc(world, target) {
+    if crate::game_loop::skills::abnormal::is_hp_blocked(world, target)
+        && !helpers::is_npc(world, target)
+    {
         helpers::send_sm_bare_to_client(world, client_id, sm_ids::THE_ATTACK_HAS_BEEN_BLOCKED);
     } else {
         helpers::send_sm_to_client(
@@ -201,7 +205,9 @@ fn trap_damage_message(world: &World, trap: i32, target: i32, damage: i32) {
     let Some(client_id) = helpers::client_for_player(world, owner) else {
         return;
     };
-    if crate::game_loop::abnormal::is_hp_blocked(world, target) && !helpers::is_npc(world, target) {
+    if crate::game_loop::skills::abnormal::is_hp_blocked(world, target)
+        && !helpers::is_npc(world, target)
+    {
         helpers::send_sm_bare_to_client(world, client_id, sm_ids::THE_ATTACK_HAS_BEEN_BLOCKED);
     } else {
         helpers::send_sm_to_client(
@@ -231,7 +237,8 @@ fn doppelganger_damage_message(world: &World, clone: i32, owner: i32, target: i3
     let Some(client_id) = helpers::client_for_player(world, owner) else {
         return;
     };
-    if (crate::game_loop::abnormal::is_hp_blocked(world, target) && !helpers::is_npc(world, target))
+    if (crate::game_loop::skills::abnormal::is_hp_blocked(world, target)
+        && !helpers::is_npc(world, target))
         || fury_blocks(world, target, owner)
     {
         helpers::send_sm_bare_to_client(world, client_id, sm_ids::THE_ATTACK_HAS_BEEN_BLOCKED);
@@ -273,7 +280,9 @@ pub(crate) fn creature_received_damage(world: &World, target: i32, attacker: i32
     } else {
         return;
     };
-    if helpers::is_dead(world, target) || crate::game_loop::abnormal::is_hp_blocked(world, target) {
+    if helpers::is_dead(world, target)
+        || crate::game_loop::skills::abnormal::is_hp_blocked(world, target)
+    {
         return;
     }
     let Some(client_id) = helpers::client_for_player(world, owner) else {
@@ -300,7 +309,7 @@ pub(crate) fn creature_received_damage(world: &World, target: i32, attacker: i32
 /// !faced.isAffected(FACEOFF)`.
 fn fury_blocks(world: &World, target: i32, faced: i32) -> bool {
     world.objects.has_component::<crate::model::Player>(&target)
-        && crate::game_loop::abnormal::fury_unfaced(world, target, faced)
+        && crate::game_loop::skills::abnormal::fury_unfaced(world, target, faced)
 }
 
 /// Java `Creature.isInvul()`: the invul flag or a teleport in progress; for a
@@ -329,7 +338,7 @@ pub(crate) fn is_undying(world: &World, oid: i32) -> bool {
         .get_component::<AdminFlags>(&oid)
         .is_some_and(|f| f.undying)
         || is_invul(world, oid)
-        || crate::game_loop::abnormal::flags_of(world, oid)
+        || crate::game_loop::skills::abnormal::flags_of(world, oid)
             & crate::model::skill::effect_flag::IGNORE_DEATH
             != 0
 }

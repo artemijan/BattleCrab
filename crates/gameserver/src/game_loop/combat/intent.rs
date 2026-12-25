@@ -72,7 +72,7 @@ pub(crate) fn handle_attack_request(world: &mut World, client_id: u32, body: &[u
     // Java `AttackRequest`: `if ((!target.isTargetable() ||
     // player.isTargetingDisabled()) && !player.isGM())` — the force-attack
     // path has the same targeting gate as `Action`, GM exemption included.
-    if (crate::game_loop::abnormal::is_targeting_disabled(world, object_id)
+    if (crate::game_loop::skills::abnormal::is_targeting_disabled(world, object_id)
         || !target::is_targetable(world, pkt.object_id))
         && !helpers::is_gm(world, object_id)
     {
@@ -122,8 +122,8 @@ pub(crate) fn handle_attack_request(world: &mut World, client_id: u32, body: &[u
     // predicate also ORs `isPhysicalAttackMuted()` — the auto-attack lock,
     // distinct from `PHYSICAL_MUTED`'s skill lock (G34 S3). Java reaches these
     // inside the AI; the port refuses here.
-    if crate::game_loop::abnormal::is_blocked_from_actions(world, object_id)
-        || crate::game_loop::abnormal::is_physical_attack_muted(world, object_id)
+    if crate::game_loop::skills::abnormal::is_blocked_from_actions(world, object_id)
+        || crate::game_loop::skills::abnormal::is_physical_attack_muted(world, object_id)
     {
         helpers::send_action_failed(world, client_id);
         return;
@@ -288,11 +288,11 @@ pub(crate) fn attack_intent(
     // click during a cast is not kept for later: `PlayerAI.changeIntention`
     // saves the running intention only when the new one is CAST.
     if crate::game_loop::character::sit_stand::is_resting(world, object_id)
-        || crate::game_loop::abnormal::all_skills_disabled(world, object_id)
+        || crate::game_loop::skills::abnormal::all_skills_disabled(world, object_id)
         || world
             .objects
             .has_component::<components::combat::Casting>(&object_id)
-        || crate::game_loop::abnormal::is_control_blocked(world, object_id)
+        || crate::game_loop::skills::abnormal::is_control_blocked(world, object_id)
     {
         helpers::send_action_failed(world, client_id);
         return;
@@ -535,7 +535,7 @@ pub(crate) fn apply_door_damage(
     // `DoorStatus` is `CreatureStatus`: a door under a GM's `//invul`
     // (`isHpBlocked`, DoT aside) and a GM whose access level gives no damage
     // cut nothing, but the damage message still goes out (round 51).
-    let blocked = (!hit.dot && crate::game_loop::abnormal::is_hp_blocked(world, door_oid))
+    let blocked = (!hit.dot && crate::game_loop::skills::abnormal::is_hp_blocked(world, door_oid))
         || super::damage::gm_cannot_give_damage(world, attacker_oid);
     // `Door.broadcastStatusUpdate` overrides the creature one: the HP goes out
     // in `damage_door`'s `StaticObjectInfo` + `DoorStatusUpdate`, and no plain
@@ -624,7 +624,7 @@ pub(crate) fn player_combat_tick(world: &mut World) {
                 .get_component::<components::combat::AttackState>(&object_id)
                 .map_or((0, false), |st| (st.attack_end_tick, st.finish_cancelled));
             if swing_end > world.tick
-                || crate::game_loop::abnormal::is_blocked_from_actions(world, object_id)
+                || crate::game_loop::skills::abnormal::is_blocked_from_actions(world, object_id)
             {
                 continue;
             }
@@ -707,7 +707,7 @@ fn player_attack_think(world: &mut World, object_id: i32) {
     // (`!isPlayable() && isAttackDisabled()`). The port thinks every tick, so
     // without this a player kept swinging through a stun (issue #65).
     // `BlockActions.onExit` then sets the intention to ACTIVE.
-    if crate::game_loop::abnormal::is_blocked_from_actions(world, object_id) {
+    if crate::game_loop::skills::abnormal::is_blocked_from_actions(world, object_id) {
         return;
     }
     // A target that left the world out of this player's view: Java's AI
@@ -1356,7 +1356,7 @@ fn maybe_move_to_pawn(
     // overloaded, or simply unable to move. Java is deliberately asymmetric
     // here: an ATTACK intention gives up (`setIntention(AI_INTENTION_IDLE)`),
     // every other intention keeps standing there waiting for the block to lift.
-    if crate::game_loop::abnormal::is_movement_disabled(world, object_id)
+    if crate::game_loop::skills::abnormal::is_movement_disabled(world, object_id)
         || world
             .objects
             .get_component::<components::stats::Speeds>(&object_id)
@@ -1700,7 +1700,7 @@ fn chase_geodata(
         }
         if !direct
             && original_distance - distance > 30.0
-            && !crate::game_loop::abnormal::is_control_blocked(world, object_id)
+            && !crate::game_loop::skills::abnormal::is_control_blocked(world, object_id)
         {
             let seq = world.next_path_seq();
             world
@@ -2042,7 +2042,7 @@ pub(crate) fn start_interact_intent(world: &mut World, object_id: i32, target_ob
     }
     // `if (_actor.isAllSkillsDisabled() || _actor.isCastingNow())` →
     // `clientActionFailed()`: no walk is started, nothing is kept for later.
-    if crate::game_loop::abnormal::all_skills_disabled(world, object_id)
+    if crate::game_loop::skills::abnormal::all_skills_disabled(world, object_id)
         || world
             .objects
             .has_component::<components::combat::Casting>(&object_id)
@@ -2081,11 +2081,11 @@ pub(crate) fn normal_follow_task_due(tick: u64) -> bool {
 /// the port's stance timer does already.
 pub(crate) fn start_follow_intent(world: &mut World, object_id: i32, target_object_id: i32) {
     let refused = crate::game_loop::character::sit_stand::is_resting(world, object_id)
-        || crate::game_loop::abnormal::all_skills_disabled(world, object_id)
+        || crate::game_loop::skills::abnormal::all_skills_disabled(world, object_id)
         || world
             .objects
             .has_component::<components::combat::Casting>(&object_id)
-        || crate::game_loop::abnormal::is_movement_disabled(world, object_id)
+        || crate::game_loop::skills::abnormal::is_movement_disabled(world, object_id)
         || world
             .objects
             .get_component::<components::stats::Speeds>(&object_id)
@@ -2174,7 +2174,7 @@ fn player_interact_think(world: &mut World, object_id: i32) {
     // — a stunned, sleeping or paralysed player keeps the intention and acts
     // on it once free.
     if helpers::is_dead(world, object_id)
-        || crate::game_loop::abnormal::all_skills_disabled(world, object_id)
+        || crate::game_loop::skills::abnormal::all_skills_disabled(world, object_id)
         || world
             .objects
             .has_component::<components::combat::Casting>(&object_id)
@@ -2264,7 +2264,7 @@ pub(crate) fn start_pickup_intent(world: &mut World, object_id: i32, item_object
     }
     // `if (_actor.isAllSkillsDisabled() || _actor.isCastingNow())` — same
     // refusal, same bare ActionFailed.
-    if crate::game_loop::abnormal::all_skills_disabled(world, object_id)
+    if crate::game_loop::skills::abnormal::all_skills_disabled(world, object_id)
         || world
             .objects
             .has_component::<components::combat::Casting>(&object_id)
@@ -2307,7 +2307,7 @@ fn player_pickup_think(world: &mut World, object_id: i32) {
     // `isAllSkillsDisabled() || isCastingNow()` bail (which does *not* drop the
     // intention — the walk resumes once the cast ends).
     if helpers::is_dead(world, object_id)
-        || crate::game_loop::abnormal::all_skills_disabled(world, object_id)
+        || crate::game_loop::skills::abnormal::all_skills_disabled(world, object_id)
         || world
             .objects
             .has_component::<components::combat::Casting>(&object_id)

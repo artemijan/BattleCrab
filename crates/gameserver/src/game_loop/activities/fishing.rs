@@ -107,7 +107,7 @@ fn fishing_allowed(world: &World, player: i32) -> bool {
 /// Java `Fishing.canFish`: alive, not playing dead, no action block, standing.
 fn can_fish(world: &World, player: i32) -> bool {
     !crate::game_loop::helpers::is_alike_dead(world, player)
-        && !crate::game_loop::abnormal::is_blocked_from_actions(world, player)
+        && !crate::game_loop::skills::abnormal::is_blocked_from_actions(world, player)
         && !crate::game_loop::character::sit_stand::is_sitting(world, player)
 }
 

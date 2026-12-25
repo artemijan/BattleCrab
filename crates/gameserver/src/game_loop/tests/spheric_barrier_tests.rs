@@ -63,7 +63,9 @@ fn a_debuff_from_outside_the_barrier_is_resisted() {
     world.data.skill_data.insert_for_test(debuff.clone());
     drain(&mut far);
     effects::apply_skill_effects(&mut world, FAR, BEARER, &debuff);
-    assert!(!crate::game_loop::abnormal::has_buff(&world, BEARER, 9972));
+    assert!(!crate::game_loop::skills::abnormal::has_buff(
+        &world, BEARER, 9972
+    ));
     assert!(
         drain(&mut far)
             .iter()
@@ -71,5 +73,7 @@ fn a_debuff_from_outside_the_barrier_is_resisted() {
     );
     drain(&mut near);
     effects::apply_skill_effects(&mut world, NEAR, BEARER, &debuff);
-    assert!(crate::game_loop::abnormal::has_buff(&world, BEARER, 9972));
+    assert!(crate::game_loop::skills::abnormal::has_buff(
+        &world, BEARER, 9972
+    ));
 }

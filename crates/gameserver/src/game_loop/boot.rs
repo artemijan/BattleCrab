@@ -39,7 +39,7 @@ pub(super) fn boot(world: &mut World) {
     // here where `world.grand_bosses` is still empty. Their five-minute
     // `storeMe` beat starts now.
     world.scheduler.schedule(
-        world.tick + crate::game_loop::grand_boss::STORE_INTERVAL_TICKS,
+        world.tick + crate::game_loop::npc::bosses::grand_boss::STORE_INTERVAL_TICKS,
         ScheduledTask::GrandBossStore,
     );
     boats::spawn_boats(world);
@@ -93,7 +93,7 @@ pub(super) fn shutdown_flush(world: &mut World) {
     // restart mid-fight resumes at the HP the boss was left on.
     boss_respawn::save_all_bosses(world);
     // `GrandBossManager.storeMe` at `cleanUp`: the grand bosses' place and HP.
-    crate::game_loop::grand_boss::store_all(world);
+    crate::game_loop::npc::bosses::grand_boss::store_all(world);
     // `Olympiad.saveOlympiadStatus` — the period row + every noble's points.
     olympiad::save_all(world);
     // `Shutdown` → `CursedWeaponsManager.saveData()`: every live weapon's row.

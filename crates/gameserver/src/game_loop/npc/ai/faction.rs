@@ -249,7 +249,7 @@ fn on_faction_call_script(world: &mut World, recruit_oid: i32, caller_oid: i32, 
     const BLOW: (i32, i32) = (4067, 4);
 
     let recruit_id = npc_id_of(world, recruit_oid);
-    let riba = crate::game_loop::orfen::RIBA_IREN;
+    let riba = crate::game_loop::npc::bosses::orfen::RIBA_IREN;
     let Some(recruit_id) = recruit_id else { return };
     if (world.script_hooks.on_faction_call)(world, recruit_id, recruit_oid, attacker_oid) {
         return;
@@ -278,7 +278,7 @@ fn on_faction_call_script(world: &mut World, recruit_oid: i32, caller_oid: i32, 
         }
         id if id == riba => {
             let caller_id = npc_id_of(world, caller_oid);
-            let chance = if caller_id == Some(crate::game_loop::orfen::ORFEN) {
+            let chance = if caller_id == Some(crate::game_loop::npc::bosses::orfen::ORFEN) {
                 9
             } else {
                 1

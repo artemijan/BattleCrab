@@ -88,13 +88,15 @@ fn a_death_blow_fires_power_of_darkness() {
     crate::game_loop::combat::fire_damage_events(&mut world, B, A, 99.0, hit);
     advance_ticks(&mut world, 30);
     assert!(
-        crate::game_loop::abnormal::has_buff(&world, A, 28009),
+        crate::game_loop::skills::abnormal::has_buff(&world, A, 28009),
         "not a death blow"
     );
 
     crate::game_loop::combat::fire_damage_events(&mut world, B, A, 100.0, hit);
     advance_ticks(&mut world, 30);
-    assert!(!crate::game_loop::abnormal::has_buff(&world, A, 28009));
+    assert!(!crate::game_loop::skills::abnormal::has_buff(
+        &world, A, 28009
+    ));
     assert_eq!(
         world.objects.get_component::<Vitals>(&A).unwrap().cur_hp,
         f64::from(max)

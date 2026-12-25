@@ -1133,7 +1133,7 @@ pub(crate) fn deck_walk_refused(world: &World, player: i32) -> bool {
             == Some(crate::data::item_data::kinds::WeaponType::Bow);
     bow_swing
         || crate::game_loop::character::sit_stand::is_sitting(world, player)
-        || crate::game_loop::abnormal::is_movement_disabled(world, player)
+        || crate::game_loop::skills::abnormal::is_movement_disabled(world, player)
         || crate::game_loop::helpers::is_alike_dead(world, player)
         || world
             .objects

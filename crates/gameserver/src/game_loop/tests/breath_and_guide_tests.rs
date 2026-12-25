@@ -2,9 +2,9 @@
 //! (`ai/others/BlackJudge`): newbie buffs and weakening Shilen's Breath.
 
 use super::*;
-use crate::game_loop::abnormal::has_buff;
 use crate::game_loop::combat::death::shilens_breath;
 use crate::game_loop::quests;
+use crate::game_loop::skills::abnormal::has_buff;
 use crate::model::components::player::LastFolkNpc;
 
 const PLAYER: i32 = 7521;

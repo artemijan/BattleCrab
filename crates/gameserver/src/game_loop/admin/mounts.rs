@@ -222,7 +222,7 @@ fn mount_at_level(
     // The visual list has to follow *after* the client has rebuilt the actor
     // around the mount model, or it is dropped with the old one — Java's
     // `updateAbnormalVisualEffects` schedules it 50 ms out for the same reason.
-    crate::game_loop::abnormal::schedule_visual_refresh(world, target);
+    crate::game_loop::skills::abnormal::schedule_visual_refresh(world, target);
     true
 }
 
@@ -398,7 +398,7 @@ pub(crate) fn dismount(world: &mut World, target: i32) {
     // `dismount()` sends `Ride` + `broadcastUserInfo()` and never refreshes the
     // visuals, so a GM who dismounts stays invisible with no STEALTH glow and
     // any other abnormal visual silently missing from their own view.
-    crate::game_loop::abnormal::schedule_visual_refresh(world, target);
+    crate::game_loop::skills::abnormal::schedule_visual_refresh(world, target);
 }
 
 /// `Player.storePetFood(_mountNpcId)` — the drained gauge goes back onto the

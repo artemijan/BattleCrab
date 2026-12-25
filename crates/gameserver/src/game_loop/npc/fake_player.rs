@@ -865,7 +865,7 @@ pub(crate) fn info_bytes(world: &World, npc_oid: i32) -> Option<bytes::Bytes> {
         .map_or((t.collision_radius, t.collision_height), |c| {
             (c.radius, c.height)
         });
-    let visuals = crate::game_loop::abnormal::visual_effects(world, npc_oid);
+    let visuals = crate::game_loop::skills::abnormal::visual_effects(world, npc_oid);
     Some(bytes::Bytes::from(sp::fake_player_info(
         &v, t, fpc, clan, collision, &visuals,
     )))

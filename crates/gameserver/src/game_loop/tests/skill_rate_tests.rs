@@ -7,7 +7,7 @@
 //! effects were icon-only markers: Arcane Wisdom cost nothing to *have*.
 
 use super::*;
-use crate::game_loop::abnormal::has_buff;
+use crate::game_loop::skills::abnormal::has_buff;
 
 use crate::game_loop::skills::effects::{
     merge_skill_rates, mp_consume_for, remove_skill_rates, reuse_time_for,

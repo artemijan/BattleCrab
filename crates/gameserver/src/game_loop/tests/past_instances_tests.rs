@@ -580,7 +580,7 @@ fn the_nursery() {
 
     // Kills, until energy has come and a Maguen too.
     let energy = |world: &World| {
-        [14228, 14229, 14230].map(|s| game_loop::abnormal::has_buff(world, PLAYER, s))
+        [14228, 14229, 14230].map(|s| game_loop::skills::abnormal::has_buff(world, PLAYER, s))
     };
     let mut maguens = Vec::new();
     let mut lit = 0;

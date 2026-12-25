@@ -17,10 +17,10 @@
 //! `killer` is, not for a summon; they, and the Fury Kikus, appear as ones
 //! summoned (`isSummonSpawn`).
 
-use crate::game_loop::abnormal::has_abnormal_type;
 use crate::game_loop::combat::has_attack_stance;
 use crate::game_loop::npc::{despawn_npc_by_oid, minions};
 use crate::game_loop::quests::{QuestCtx, QuestScript};
+use crate::game_loop::skills::abnormal::has_abnormal_type;
 use crate::game_loop::space::position::pos_of;
 
 const NPC_SHOUT: i32 = 23;

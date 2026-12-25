@@ -36,7 +36,7 @@ fn busy(world: &World, oid: i32) -> Option<i16> {
         Some(sm_ids::YOU_CANNOT_USE_ALCHEMY_WHILE_TRADING_OR_USING_A_PRIVATE_STORE_OR_SHOP)
     } else if crate::game_loop::helpers::is_dead(world, oid) {
         Some(sm_ids::YOU_CANNOT_USE_ALCHEMY_WHILE_DEAD)
-    } else if crate::game_loop::abnormal::is_movement_disabled(world, oid) {
+    } else if crate::game_loop::skills::abnormal::is_movement_disabled(world, oid) {
         Some(sm_ids::YOU_CANNOT_USE_ALCHEMY_WHILE_IMMOBILE)
     } else {
         None

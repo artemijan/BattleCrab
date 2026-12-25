@@ -1,6 +1,6 @@
 //! The Heart of Warding (13001) and the Teleportation Cubic (31859) — the
 //! player-facing half of Antharas (`ai/bosses/Antharas`), wired to
-//! `game_loop::antharas`'s entry ladder. The dist htmls already point their
+//! `game_loop::npc::bosses::antharas`'s entry ladder. The dist htmls already point their
 //! buttons at `Quest Antharas enter` / `Quest Antharas teleportOut`, so this
 //! script's **name is load-bearing**.
 //!
@@ -10,7 +10,7 @@
 //! The script's NPC hooks are Antharas's too: his `onSpellFinished` and the
 //! Dragon Bombers' `onAggroRangeEnter` / `onAttack` / `onMoveFinished`.
 
-use crate::game_loop::antharas::{ANTHARAS, BOMBER};
+use crate::game_loop::npc::bosses::antharas::{ANTHARAS, BOMBER};
 use crate::game_loop::quests::{QuestCtx, QuestScript};
 
 const HEART: i32 = 13001;
@@ -51,21 +51,21 @@ impl QuestScript for AntharasHeart {
     }
 
     fn on_spell_finished(&self, ctx: &mut QuestCtx, skill_id: i32) {
-        crate::game_loop::antharas::on_spell_finished(ctx.world, ctx.npc, skill_id);
+        crate::game_loop::npc::bosses::antharas::on_spell_finished(ctx.world, ctx.npc, skill_id);
     }
 
     /// A player walked into a bomber's aggro range: it goes off on them.
     fn on_aggro_range_enter(&self, ctx: &mut QuestCtx) {
-        crate::game_loop::antharas::bomber_explode(ctx.world, ctx.npc, ctx.player);
+        crate::game_loop::npc::bosses::antharas::bomber_explode(ctx.world, ctx.npc, ctx.player);
     }
 
     fn on_attack(&self, ctx: &mut QuestCtx) {
-        crate::game_loop::antharas::on_bomber_attacked(ctx.world, ctx.npc, ctx.player);
+        crate::game_loop::npc::bosses::antharas::on_bomber_attacked(ctx.world, ctx.npc, ctx.player);
     }
 
     /// A bomber reached its point on the rim: it goes off on nobody.
     fn on_move_finished(&self, ctx: &mut QuestCtx) {
-        crate::game_loop::antharas::bomber_explode(ctx.world, ctx.npc, 0);
+        crate::game_loop::npc::bosses::antharas::bomber_explode(ctx.world, ctx.npc, 0);
     }
 
     fn on_talk(&self, ctx: &mut QuestCtx) -> Option<String> {
@@ -85,13 +85,13 @@ impl QuestScript for AntharasHeart {
             "ENTER" => {
                 let player = ctx.player;
                 let heart = ctx.npc;
-                crate::game_loop::antharas::heart_enter(ctx.world, player, heart)
+                crate::game_loop::npc::bosses::antharas::heart_enter(ctx.world, player, heart)
                     .map(str::to_string)
             }
             // `html/default/31859.htm`: `Script Antharas EXIT`.
             "EXIT" => {
                 let player = ctx.player;
-                crate::game_loop::antharas::teleport_out(ctx.world, player);
+                crate::game_loop::npc::bosses::antharas::teleport_out(ctx.world, player);
                 None
             }
             _ => None,

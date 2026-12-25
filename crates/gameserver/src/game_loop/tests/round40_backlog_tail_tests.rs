@@ -154,7 +154,9 @@ fn a_toggle_s_reuse_is_the_raw_delay_with_no_time_stamp() {
 
     use_magic(&mut world, 1, CASTER, 9401, false, false);
 
-    assert!(crate::game_loop::abnormal::has_buff(&world, CASTER, 9401));
+    assert!(crate::game_loop::skills::abnormal::has_buff(
+        &world, CASTER, 9401
+    ));
     assert!(!crate::game_loop::skills::cast::has_skill_reuse(
         &world, CASTER, &skill
     ));

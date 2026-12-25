@@ -23,6 +23,7 @@
 //! It ships at **0**.
 
 use crate::game_loop::helpers::send_sm_bare_to_client;
+use crate::game_loop::space::zones::in_peace_zone;
 use crate::model::Player;
 use crate::network::server_packets::sm_ids;
 use crate::world::World;
@@ -77,7 +78,7 @@ pub(crate) fn on_action_request(world: &mut World, client_id: u32, player_oid: i
         if let Some(p) = world.objects.get_component_mut::<Player>(&player_oid) {
             p.teleport_protect_end_tick = 0;
         }
-        if !in_peace(world, player_oid) {
+        if !in_peace_zone(world, player_oid) {
             crate::game_loop::helpers::send_message(
                 world,
                 client_id,
@@ -124,14 +125,6 @@ fn restore_summons(world: &mut World, player_oid: i32) {
     }
 }
 
-fn in_peace(world: &World, player_oid: i32) -> bool {
-    crate::game_loop::space::zones::has_zone_flag(
-        world,
-        player_oid,
-        crate::data::zone_data::ZoneKind::Peace,
-    )
-}
-
 fn end_spawn_protection(world: &mut World, client_id: u32, player_oid: i32) {
     if !is_protected(world, player_oid) {
         return;
@@ -141,7 +134,7 @@ fn end_spawn_protection(world: &mut World, client_id: u32, player_oid: i32) {
     }
     // `if (!isInsideZone(ZoneId.PEACE))` — no point telling someone standing
     // in town that the monsters can see them again.
-    if !in_peace(world, player_oid) {
+    if !in_peace_zone(world, player_oid) {
         send_sm_bare_to_client(
             world,
             client_id,

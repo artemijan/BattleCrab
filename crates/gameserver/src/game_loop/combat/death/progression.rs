@@ -786,10 +786,11 @@ pub(crate) fn race_skill_grants(
 /// the grant replaces is stopped (`REMOVED`), unless it is a necessary one.
 pub(crate) fn stop_replaced_toggles(world: &mut World, player_oid: i32, granted: &[(i32, i32)]) {
     for &(id, lvl) in granted {
-        let replaces_running = world.data.skill_data.get(id, lvl).is_some_and(|s| {
-            s.operate_type == crate::model::skill::target::OperateType::Toggle
-                && !s.necessary_toggle
-        }) && crate::game_loop::abnormal::has_buff(world, player_oid, id);
+        let replaces_running =
+            world.data.skill_data.get(id, lvl).is_some_and(|s| {
+                s.operate_type == crate::model::skill::target::OperateType::Toggle
+                    && !s.necessary_toggle
+            }) && crate::game_loop::skills::abnormal::has_buff(world, player_oid, id);
         if replaces_running {
             crate::game_loop::skills::effects::handle_buff_expire(world, player_oid, id);
         }

@@ -1,7 +1,7 @@
 //! The raid curse — G23's named gate clause.
 
 use super::*;
-use crate::game_loop::abnormal::has_buff;
+use crate::game_loop::skills::abnormal::has_buff;
 
 const PLAYER: i32 = 9950;
 const CID: u32 = 1;
@@ -66,7 +66,7 @@ fn attacking_a_raid_boss_nine_levels_below_curses_the_attacker() {
     add_test_npc(&mut world, BOSS, BOSS_NPC, "RaidBoss", 20, 60, 0, 0);
     set_level(&mut world, PLAYER, 29);
 
-    crate::game_loop::raid_curse::on_raid_attacked(&mut world, BOSS, PLAYER);
+    crate::game_loop::npc::bosses::raid_curse::on_raid_attacked(&mut world, BOSS, PLAYER);
     assert!(
         has_buff(&world, PLAYER, RAID_CURSE2),
         "petrified for attacking it"
@@ -82,7 +82,7 @@ fn eight_levels_above_is_not_cursed() {
     add_test_npc(&mut world, BOSS, BOSS_NPC, "RaidBoss", 20, 60, 0, 0);
     set_level(&mut world, PLAYER, 28);
 
-    crate::game_loop::raid_curse::on_raid_attacked(&mut world, BOSS, PLAYER);
+    crate::game_loop::npc::bosses::raid_curse::on_raid_attacked(&mut world, BOSS, PLAYER);
     assert!(
         !has_buff(&world, PLAYER, RAID_CURSE2),
         "28 vs 20 is exactly 8 — no curse"
@@ -99,7 +99,7 @@ fn an_over_levelled_non_player_attacker_is_cursed_too() {
     let hitter = BOSS + 1;
     add_test_npc(&mut world, hitter, 29003, "Monster", 29, 80, 0, 0);
 
-    crate::game_loop::raid_curse::on_raid_attacked(&mut world, BOSS, hitter);
+    crate::game_loop::npc::bosses::raid_curse::on_raid_attacked(&mut world, BOSS, hitter);
     assert!(has_buff(&world, hitter, RAID_CURSE2));
 }
 
@@ -111,7 +111,7 @@ fn an_ordinary_monster_does_not_curse() {
     add_test_npc(&mut world, BOSS, MOB_NPC, "Monster", 20, 60, 0, 0);
     set_level(&mut world, PLAYER, 80);
 
-    crate::game_loop::raid_curse::on_raid_attacked(&mut world, BOSS, PLAYER);
+    crate::game_loop::npc::bosses::raid_curse::on_raid_attacked(&mut world, BOSS, PLAYER);
     assert!(!has_buff(&world, PLAYER, RAID_CURSE2));
 }
 
@@ -124,7 +124,7 @@ fn the_disable_config_is_honoured() {
     set_level(&mut world, PLAYER, 40);
     world.cfg.npc.disable_raid_curse = true;
 
-    crate::game_loop::raid_curse::on_raid_attacked(&mut world, BOSS, PLAYER);
+    crate::game_loop::npc::bosses::raid_curse::on_raid_attacked(&mut world, BOSS, PLAYER);
     assert!(!has_buff(&world, PLAYER, RAID_CURSE2));
 }
 
@@ -149,7 +149,9 @@ fn casting_near_a_fighting_raid_boss_curses_by_skill_kind() {
             .damage = 100.0;
         crate::game_loop::combat::npc_client_start_auto_attack(&mut world, BOSS);
 
-        crate::game_loop::raid_curse::on_skill_cast_near_raid(&mut world, PLAYER, is_bad);
+        crate::game_loop::npc::bosses::raid_curse::on_skill_cast_near_raid(
+            &mut world, PLAYER, is_bad,
+        );
         assert!(
             has_buff(&world, PLAYER, expected),
             "is_bad={is_bad} should apply {expected}"
@@ -166,7 +168,7 @@ fn casting_near_an_idle_raid_boss_is_free() {
     add_test_npc(&mut world, BOSS, BOSS_NPC, "RaidBoss", 20, 60, 0, 0);
     set_level(&mut world, PLAYER, 40);
 
-    crate::game_loop::raid_curse::on_skill_cast_near_raid(&mut world, PLAYER, true);
+    crate::game_loop::npc::bosses::raid_curse::on_skill_cast_near_raid(&mut world, PLAYER, true);
     assert!(
         !has_buff(&world, PLAYER, RAID_CURSE2),
         "an idle boss does not curse"
@@ -346,13 +348,13 @@ fn a_skill_aimed_at_a_raid_boss_curses_by_skill_kind_and_aggro() {
     add_test_npc(&mut world, BOSS, BOSS_NPC, "RaidBoss", 20, 60, 0, 0);
     set_level(&mut world, PLAYER, 40);
 
-    crate::game_loop::raid_curse::on_skill_target(&mut world, PLAYER, BOSS, false);
+    crate::game_loop::npc::bosses::raid_curse::on_skill_target(&mut world, PLAYER, BOSS, false);
     assert!(
         !has_buff(&world, PLAYER, RAID_CURSE),
         "a good skill on an idle boss is free"
     );
 
-    crate::game_loop::raid_curse::on_skill_target(&mut world, PLAYER, BOSS, true);
+    crate::game_loop::npc::bosses::raid_curse::on_skill_target(&mut world, PLAYER, BOSS, true);
     assert!(
         has_buff(&world, PLAYER, RAID_CURSE2),
         "a bad skill on the boss petrifies, idle or not"
@@ -366,7 +368,7 @@ fn a_skill_aimed_at_a_raid_boss_curses_by_skill_kind_and_aggro() {
         .entry(PLAYER)
         .or_default()
         .hate = 100.0;
-    crate::game_loop::raid_curse::on_skill_target(&mut world, PLAYER, BOSS, false);
+    crate::game_loop::npc::bosses::raid_curse::on_skill_target(&mut world, PLAYER, BOSS, false);
     assert!(
         has_buff(&world, PLAYER, RAID_CURSE),
         "a good skill on a boss fighting the caster silences"

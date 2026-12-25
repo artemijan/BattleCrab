@@ -113,7 +113,7 @@ fn mp_effect_refused(world: &World, target_oid: i32) -> bool {
         || world
             .objects
             .has_component::<crate::model::door::Door>(&target_oid)
-        || crate::game_loop::abnormal::is_mp_blocked(world, target_oid)
+        || crate::game_loop::skills::abnormal::is_mp_blocked(world, target_oid)
 }
 
 /// `RebalanceHP.instant` — Balance Life (1335).

@@ -10,9 +10,9 @@
 //! which run for the walls and blow up on whoever they meet.
 
 use crate::game_loop::character::inventory;
-use crate::game_loop::common::players_in_lair_oids;
 use crate::game_loop::helpers::hp_pair;
 use crate::game_loop::helpers::in_zone;
+use crate::game_loop::npc::bosses::common::players_in_lair_oids;
 use crate::game_loop::space::position::maybe_position;
 use crate::game_loop::time::TICKS_PER_SECOND;
 use crate::model::components::combat::CoreAiDisabled;
@@ -436,7 +436,7 @@ pub(crate) fn try_enter_with_occupancy(
     heart_oid: i32,
     inside: usize,
 ) -> EntryVerdict {
-    match crate::game_loop::grand_boss::status(world, ANTHARAS) {
+    match crate::game_loop::npc::bosses::grand_boss::status(world, ANTHARAS) {
         Some(3) => return EntryVerdict::BossDead,
         Some(2) => return EntryVerdict::AlreadyFighting,
         _ => {}
@@ -792,7 +792,8 @@ pub(crate) fn on_antharas_damage(
 
     // Struck from outside the lair, or before the fight is live: dump the
     // attacker at the Giran gate (Java teleports and logs, then carries on).
-    let in_fight = crate::game_loop::grand_boss::status(world, ANTHARAS) == Some(IN_FIGHT);
+    let in_fight =
+        crate::game_loop::npc::bosses::grand_boss::status(world, ANTHARAS) == Some(IN_FIGHT);
     if !in_lair_zone(world, attacker_oid) || !in_fight {
         crate::game_loop::death::teleport_player(
             world,
@@ -845,7 +846,7 @@ pub(crate) fn handle_set_regen(world: &mut World, antharas_oid: i32) {
     if let Some((cur, max)) = hp_pair(world, antharas_oid) {
         let skill_id = REGEN_SKILLS[regen_band(cur, max)];
         // Java `!isAffectedBySkill`, and don't stomp an in-progress cast.
-        if !crate::game_loop::abnormal::has_buff(world, antharas_oid, skill_id)
+        if !crate::game_loop::skills::abnormal::has_buff(world, antharas_oid, skill_id)
             && !world
                 .objects
                 .has_component::<crate::model::components::combat::Casting>(&antharas_oid)
@@ -874,7 +875,7 @@ fn regen_band(cur: f64, max: f64) -> usize {
 /// the stragglers; otherwise decay the top-three hate a little and run
 /// `manageSkills`, then re-arm.
 pub(crate) fn handle_check_attack(world: &mut World, antharas_oid: i32) {
-    if crate::game_loop::grand_boss::status(world, ANTHARAS) != Some(IN_FIGHT) {
+    if crate::game_loop::npc::bosses::grand_boss::status(world, ANTHARAS) != Some(IN_FIGHT) {
         return;
     }
     let idle = super::combat::idle_ticks(world, antharas_oid);
@@ -938,7 +939,7 @@ fn reset_fight(world: &mut World, antharas_oid: i32, spare_gms: bool) {
         }
         teleport_out(world, player_oid);
     }
-    crate::game_loop::grand_boss::set_status(world, ANTHARAS, DORMANT);
+    crate::game_loop::npc::bosses::grand_boss::set_status(world, ANTHARAS, DORMANT);
 }
 
 // ---------------------------------------------------------------------------
@@ -947,7 +948,7 @@ fn reset_fight(world: &mut World, antharas_oid: i32, spare_gms: bool) {
 
 /// `SKIP_WAITING`: the entry window ends now.
 pub(crate) fn admin_skip_waiting(world: &mut World) -> &'static str {
-    match crate::game_loop::grand_boss::status(world, ANTHARAS) {
+    match crate::game_loop::npc::bosses::grand_boss::status(world, ANTHARAS) {
         Some(WAITING) => {
             // `cancelQuestTimer(SPAWN_ANTHARAS)`: the armed one finds him
             // IN_FIGHT and does nothing.
@@ -960,16 +961,16 @@ pub(crate) fn admin_skip_waiting(world: &mut World) -> &'static str {
 
 /// `RESPAWN_ANTHARAS`: a dead Antharas comes back now (`CLEAR_STATUS`).
 pub(crate) fn admin_respawn(world: &mut World) -> &'static str {
-    if crate::game_loop::grand_boss::status(world, ANTHARAS) != Some(DEAD) {
+    if crate::game_loop::npc::bosses::grand_boss::status(world, ANTHARAS) != Some(DEAD) {
         return "Antharas: You can't respawn antharas while antharas is alive!";
     }
-    crate::game_loop::grand_boss::handle_grand_boss_respawn(world, ANTHARAS);
+    crate::game_loop::npc::bosses::grand_boss::handle_grand_boss_respawn(world, ANTHARAS);
     "Antharas: Antharas has been respawned."
 }
 
 /// `DESPAWN_MINIONS`: the adds in the nest go, and the count starts over.
 pub(crate) fn admin_despawn_minions(world: &mut World) -> &'static str {
-    if crate::game_loop::grand_boss::status(world, ANTHARAS) != Some(IN_FIGHT) {
+    if crate::game_loop::npc::bosses::grand_boss::status(world, ANTHARAS) != Some(IN_FIGHT) {
         return "Antharas: You can't despawn minions right now!";
     }
     if let Some(antharas) = find_antharas(world)
@@ -987,12 +988,12 @@ pub(crate) fn admin_despawn_minions(world: &mut World) -> &'static str {
 
 /// `ABORT_FIGHT`: as the idle reset, but the GMs in the nest stay.
 pub(crate) fn admin_abort(world: &mut World) -> &'static str {
-    if crate::game_loop::grand_boss::status(world, ANTHARAS) != Some(IN_FIGHT) {
+    if crate::game_loop::npc::bosses::grand_boss::status(world, ANTHARAS) != Some(IN_FIGHT) {
         return "Antharas: You can't abort fight right now!";
     }
     match find_antharas(world) {
         Some(antharas) => reset_fight(world, antharas, true),
-        None => crate::game_loop::grand_boss::set_status(world, ANTHARAS, DORMANT),
+        None => crate::game_loop::npc::bosses::grand_boss::set_status(world, ANTHARAS, DORMANT),
     }
     "Antharas: Fight has been aborted!"
 }
@@ -1084,7 +1085,7 @@ fn after_ms(world: &mut World, delay_ms: u64, task: ScheduledTask) {
 pub(crate) fn handle_used_fear(world: &mut World, antharas_oid: i32) {
     // The idle reset cancels this timer in Java; his death ends it.
     if crate::game_loop::helpers::is_dead(world, antharas_oid)
-        || crate::game_loop::grand_boss::status(world, ANTHARAS) != Some(IN_FIGHT)
+        || crate::game_loop::npc::bosses::grand_boss::status(world, ANTHARAS) != Some(IN_FIGHT)
     {
         return;
     }
@@ -1241,7 +1242,7 @@ pub(crate) fn on_bomber_attacked(world: &mut World, bomber_oid: i32, attacker_oi
 
 /// The live Antharas NPC, if one stands in the world.
 pub(crate) fn find_antharas(world: &World) -> Option<i32> {
-    crate::game_loop::grand_boss::find_spawned(world, ANTHARAS)
+    crate::game_loop::npc::bosses::grand_boss::find_spawned(world, ANTHARAS)
 }
 
 /// The Heart of Warding's `enter` bypass: run the ladder, teleport the
@@ -1273,8 +1274,8 @@ pub(crate) fn heart_enter(
             // Only the FIRST admission arms the clock — a later party entering
             // during the window must not restart it (Java's
             // `if (getStatus() != WAITING)`).
-            if crate::game_loop::grand_boss::status(world, ANTHARAS) != Some(WAITING) {
-                crate::game_loop::grand_boss::set_status(world, ANTHARAS, WAITING);
+            if crate::game_loop::npc::bosses::grand_boss::status(world, ANTHARAS) != Some(WAITING) {
+                crate::game_loop::npc::bosses::grand_boss::set_status(world, ANTHARAS, WAITING);
                 let wait_secs = world.cfg.grand_boss.antharas_wait_minutes.max(1) as u64 * 60;
                 world.scheduler.schedule(
                     world.tick + wait_secs * TICKS_PER_SECOND,
@@ -1294,7 +1295,7 @@ pub(crate) fn handle_spawn_timer(world: &mut World) {
         return;
     };
     // A GM could have killed him during the window; a dead boss stays down.
-    if crate::game_loop::grand_boss::status(world, ANTHARAS) != Some(WAITING) {
+    if crate::game_loop::npc::bosses::grand_boss::status(world, ANTHARAS) != Some(WAITING) {
         return;
     }
     crate::game_loop::npc::relocate_npc(
@@ -1307,7 +1308,7 @@ pub(crate) fn handle_spawn_timer(world: &mut World) {
     );
     // `disableCoreAI(true)` for the cinematic; `START_MOVE` hands it back.
     world.objects.add_components(&oid, CoreAiDisabled);
-    crate::game_loop::grand_boss::set_status(world, ANTHARAS, IN_FIGHT);
+    crate::game_loop::npc::bosses::grand_boss::set_status(world, ANTHARAS, IN_FIGHT);
     broadcast_to_lair(world, &crate::network::server_packets::play_sound("BS02_A"));
     begin_cinematic(world, oid);
 }
@@ -1448,7 +1449,8 @@ pub(crate) fn on_spawned_from_record(
 /// Antharas an administrator brought back within the quarter hour was
 /// deleted by it with the cube. Only a dead Antharas' nest is cleared.
 pub(crate) fn handle_clear_zone(world: &mut World) {
-    if matches!(crate::game_loop::grand_boss::status(world, ANTHARAS), Some(s) if s != DEAD) {
+    if matches!(crate::game_loop::npc::bosses::grand_boss::status(world, ANTHARAS), Some(s) if s != DEAD)
+    {
         return;
     }
     for player_oid in players_in_lair_oids(world, LAIR_ZONE_ID) {

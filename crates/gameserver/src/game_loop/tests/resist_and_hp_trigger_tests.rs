@@ -125,12 +125,16 @@ fn a_dot_toggle_cancels_for_lack_of_hp() {
     toggle.operate_type = OperateType::Toggle;
     toggle.abnormal_time = 0;
     land(&mut world, PLAYER, PLAYER, &toggle);
-    assert!(crate::game_loop::abnormal::has_buff(&world, PLAYER, 9811));
+    assert!(crate::game_loop::skills::abnormal::has_buff(
+        &world, PLAYER, 9811
+    ));
     set_hp(&mut world, PLAYER, 1000, 10.0);
     drain(&mut rx);
     let chain = effects::damage::tick_chain(&world, PLAYER, 9811);
     effects::handle_dam_over_time_tick(&mut world, PLAYER, PLAYER, 9811, 1, chain);
-    assert!(!crate::game_loop::abnormal::has_buff(&world, PLAYER, 9811));
+    assert!(!crate::game_loop::skills::abnormal::has_buff(
+        &world, PLAYER, 9811
+    ));
     assert_eq!(hp(&world, PLAYER), 10.0);
     assert!(has_sm(
         &drain(&mut rx),
@@ -155,8 +159,12 @@ fn resist_skill_ignores_the_listed_skill() {
     let other = timed(9814, "TEST_OTHER", vec![SkillEffect::Faceoff]);
     land(&mut world, PLAYER, PLAYER, &resisted);
     land(&mut world, PLAYER, PLAYER, &other);
-    assert!(!crate::game_loop::abnormal::has_buff(&world, PLAYER, 9813));
-    assert!(crate::game_loop::abnormal::has_buff(&world, PLAYER, 9814));
+    assert!(!crate::game_loop::skills::abnormal::has_buff(
+        &world, PLAYER, 9813
+    ));
+    assert!(crate::game_loop::skills::abnormal::has_buff(
+        &world, PLAYER, 9814
+    ));
 }
 
 /// Inside the band the bearer casts the skill on itself; outside it the skill
@@ -177,7 +185,7 @@ fn trigger_skill_by_hp_percent_follows_the_band() {
         }],
     );
     land(&mut world, PLAYER, PLAYER, &carrier);
-    let has = |w: &World| crate::game_loop::abnormal::has_buff(w, PLAYER, 9815);
+    let has = |w: &World| crate::game_loop::skills::abnormal::has_buff(w, PLAYER, 9815);
     let change = |world: &mut World, cur: f64| {
         set_hp(world, PLAYER, 1000, cur);
         crate::game_loop::stats::passive_skills::refresh_on_hp_change(world, PLAYER);

@@ -1,7 +1,7 @@
 //! Sailren — the dinosaur wave ladder.
 
 use super::*;
-use crate::game_loop::sailren;
+use crate::game_loop::npc::bosses::sailren;
 
 use crate::model::components::combat::Immobilized;
 use crate::model::components::player::AdminFlags;

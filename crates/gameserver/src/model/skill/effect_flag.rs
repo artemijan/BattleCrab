@@ -5,7 +5,7 @@
 //! **Deviation:** Java caches the mask on `EffectList` and recomputes it on
 //! every add/remove (`computeEffectFlags`). This port instead stamps each
 //! [`super::active_buff::ActiveBuff`] with the flags its skill contributes and ORs the live buff
-//! list on read ([`crate::game_loop::abnormal::flags_of`]). Same answer, but
+//! list on read ([`crate::game_loop::skills::abnormal::flags_of`]). Same answer, but
 //! there is no cached value to go stale across the several places buffs are
 //! added and removed.
 //!
@@ -53,7 +53,7 @@ pub const HP_BLOCK: u64 = 1 << 7;
 /// and **five** of them read `isMpBlocked()`: `MagicalAttackMp`, `Mp`,
 /// `ManaHeal`, `ManaHealByLevel`, `ManaHealPercent`. The flag is live, not
 /// dead code. `MagicalAttackMp`'s gate is ported
-/// (`game_loop::abnormal::is_mp_blocked`), and so is the whole MP-restore
+/// (`game_loop::skills::abnormal::is_mp_blocked`), and so is the whole MP-restore
 /// family (`ManaHeal`/`ManaHealByLevel`/`ManaHealPercent`/`Mp`) — the flag
 /// blocks restoration as well as drain.
 pub const MP_BLOCK: u64 = 1 << 8;
@@ -92,7 +92,7 @@ pub const CONFUSED: u64 = 1 << 12;
 /// `isMovementDisabled()` beside `ROOTED`: the creature is rooted in place
 /// but can still attack and cast, which is the point of these stances.
 ///
-/// This is the `_isImmobilized` term `game_loop::abnormal`'s module docs
+/// This is the `_isImmobilized` term `game_loop::skills::abnormal`'s module docs
 /// listed as having "no ported source".
 pub const IMMOBILIZED: u64 = 1 << 13;
 /// `BLOCK_RESURRECTION` — Java `Creature.isResurrectionBlocked()`, read by

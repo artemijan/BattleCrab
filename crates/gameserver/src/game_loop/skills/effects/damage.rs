@@ -1264,7 +1264,7 @@ pub(crate) fn real_damage(
         return;
     }
     // `isHpBlocked() || isInvul()`.
-    if crate::game_loop::abnormal::is_hp_blocked(world, target_oid)
+    if crate::game_loop::skills::abnormal::is_hp_blocked(world, target_oid)
         || crate::game_loop::combat::damage_message::is_invul(world, target_oid)
     {
         return;

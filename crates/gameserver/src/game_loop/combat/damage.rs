@@ -453,7 +453,9 @@ fn reflect_damage(
     if hit.dot || hit.reflect || damage <= 0.0 {
         return;
     }
-    if helpers::is_dead(world, target) || crate::game_loop::abnormal::is_hp_blocked(world, target) {
+    if helpers::is_dead(world, target)
+        || crate::game_loop::skills::abnormal::is_hp_blocked(world, target)
+    {
         return;
     }
     let target_is_player = !is_npc_oid(target);
@@ -546,7 +548,7 @@ pub(crate) fn apply_physical_damage(
         let damage = damage_taken(world, attacker, target, damage, hit);
         // `CreatureStatus.reduceHp`'s invul gate — after the events, which
         // see a blocked hit too, and ahead of the message, which reports it.
-        if hit.dot || !crate::game_loop::abnormal::is_hp_blocked(world, target) {
+        if hit.dot || !crate::game_loop::skills::abnormal::is_hp_blocked(world, target) {
             // `PlayerStatus.reduceHp`: `if (!isDOT) { calcStunBreak …
             // calcRealTargetBreak }` — a hit can shake a stun or a Real
             // Target mark off. DoT ticks are excluded, so a poison cannot
@@ -555,7 +557,7 @@ pub(crate) fn apply_physical_damage(
             // nothing and lose nothing.
             let reaches_breaks = !helpers::is_dead(world, target)
                 && !crate::game_loop::commerce::offline_trade::is_damage_immune(world, target)
-                && !crate::game_loop::abnormal::fury_unfaced(world, target, attacker);
+                && !crate::game_loop::skills::abnormal::fury_unfaced(world, target, attacker);
             if !hit.dot && reaches_breaks {
                 crate::game_loop::skills::effects::try_break_stun(world, target);
                 crate::game_loop::skills::effects::try_break_real_target(world, target);
@@ -884,7 +886,7 @@ pub(crate) fn npc_receive_damage(
     // `Attackable.reduceCurrentHp`'s raid curse, after `addDamage` ("In retail
     // you deal damage to raid before curse"): the hit that earns the curse
     // still lands.
-    crate::game_loop::raid_curse::on_raid_attacked(world, npc_oid, attacker_oid);
+    crate::game_loop::npc::bosses::raid_curse::on_raid_attacked(world, npc_oid, attacker_oid);
     // Then its own minion call, ahead of `super.reduceCurrentHp`.
     if is_monster {
         npc::minions::on_assist(world, npc_oid, attacker_oid);
@@ -923,7 +925,7 @@ pub(crate) fn npc_receive_damage(
     // `FolkStatus.reduceHp` is empty: a merchant or gatekeeper forced-attacked
     // under `AltAttackableNpcs` keeps its HP and shrugs nothing off.
     let blocked = folk
-        || (!hit.dot && crate::game_loop::abnormal::is_hp_blocked(world, npc_oid))
+        || (!hit.dot && crate::game_loop::skills::abnormal::is_hp_blocked(world, npc_oid))
         || gm_cannot_give_damage(world, attacker_oid);
     // `if (!isDOT && !isHPConsumption) { if (awake) stopEffectsOnDamage(); …
     // calcStunBreak … calcRealTargetBreak }` — a slept mob wakes on the first
@@ -997,14 +999,14 @@ pub(crate) fn npc_receive_damage(
     // react to a hit that has already landed, so they sit alongside the raid
     // curse below. No-op for every other NPC.
     if let Some(npc_id) = npc::npc_id_of(world, npc_oid) {
-        if npc_id == crate::game_loop::core_boss::CORE {
-            crate::game_loop::core_boss::on_core_attacked(world, npc_oid);
+        if npc_id == crate::game_loop::npc::bosses::core_boss::CORE {
+            crate::game_loop::npc::bosses::core_boss::on_core_attacked(world, npc_oid);
         }
-        if npc_id == crate::game_loop::baium::BAIUM {
+        if npc_id == crate::game_loop::npc::bosses::baium::BAIUM {
             npc::bosses::combat::anti_strider(world, npc_oid, attacker_oid);
             // Only a hit with no skill is Java's `skill == null` branch, the
             // ×1000 melee weighting; a skill goes by the HP ladder.
-            crate::game_loop::baium::on_baium_damage(
+            crate::game_loop::npc::bosses::baium::on_baium_damage(
                 world,
                 npc_oid,
                 attacker_oid,
@@ -1012,9 +1014,9 @@ pub(crate) fn npc_receive_damage(
                 auto_attack,
             );
         }
-        if npc_id == crate::game_loop::antharas::ANTHARAS {
+        if npc_id == crate::game_loop::npc::bosses::antharas::ANTHARAS {
             // Same table and same order as Baium's.
-            crate::game_loop::antharas::on_antharas_damage(
+            crate::game_loop::npc::bosses::antharas::on_antharas_damage(
                 world,
                 npc_oid,
                 attacker_oid,
@@ -1022,8 +1024,12 @@ pub(crate) fn npc_receive_damage(
                 auto_attack,
             );
         }
-        if npc_id == crate::game_loop::valakas::VALAKAS {
-            crate::game_loop::valakas::on_valakas_attacked(world, npc_oid, attacker_oid);
+        if npc_id == crate::game_loop::npc::bosses::valakas::VALAKAS {
+            crate::game_loop::npc::bosses::valakas::on_valakas_attacked(
+                world,
+                npc_oid,
+                attacker_oid,
+            );
         }
         // Sailren's `onAttack`: a blow on one of the fight's mobs.
         if world
@@ -1031,12 +1037,12 @@ pub(crate) fn npc_receive_damage(
             .has_component::<crate::model::components::summons::SailrenWaveMob>(&npc_oid)
         {
             let player = crate::game_loop::combat::pvp::acting_player(world, attacker_oid);
-            crate::game_loop::sailren::on_wave_mob_attacked(world, player);
+            crate::game_loop::npc::bosses::sailren::on_wave_mob_attacked(world, player);
         }
-        if npc_id == crate::game_loop::orfen::ORFEN {
-            crate::game_loop::orfen::on_orfen_attacked(world, npc_oid, attacker_oid);
-        } else if npc_id == crate::game_loop::orfen::RIBA_IREN {
-            crate::game_loop::orfen::on_riba_iren_attacked(world, npc_oid);
+        if npc_id == crate::game_loop::npc::bosses::orfen::ORFEN {
+            crate::game_loop::npc::bosses::orfen::on_orfen_attacked(world, npc_oid, attacker_oid);
+        } else if npc_id == crate::game_loop::npc::bosses::orfen::RIBA_IREN {
+            crate::game_loop::npc::bosses::orfen::on_riba_iren_attacked(world, npc_oid);
         }
     }
 
@@ -1549,7 +1555,7 @@ pub(crate) fn player_receive_damage_ex(
     }
     // `if (player.isAffected(DUELIST_FURY) && !attacker.isAffected(FACEOFF))
     // return;` — DoTs and HP consumption included, as Java has it.
-    if crate::game_loop::abnormal::fury_unfaced(world, player_oid, attacker_oid) {
+    if crate::game_loop::skills::abnormal::fury_unfaced(world, player_oid, attacker_oid) {
         return;
     }
     // `PlayerStatus.reduceHp`: `if (!isHPConsumption) { if (awake)
@@ -1828,8 +1834,8 @@ fn attack_break(world: &mut World, target: i32, damage: f64) {
     let breakable = !is_raid
         && (cast_branch || bow_branch)
         && !crate::game_loop::skills::cast::trigger::is_channeling(world, target)
-        && !crate::game_loop::abnormal::has_abnormal_type(world, target, "DC_MOD")
-        && !crate::game_loop::abnormal::is_hp_blocked(world, target);
+        && !crate::game_loop::skills::abnormal::has_abnormal_type(world, target, "DC_MOD")
+        && !crate::game_loop::skills::abnormal::is_hp_blocked(world, target);
     if !breakable {
         return;
     }

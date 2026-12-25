@@ -397,7 +397,7 @@ pub struct World {
     player_regions: RegionIndex,
     /// `dbSave` spawn definitions the static spawn pass deliberately left
     /// unplaced, awaiting their `npc_respawns` rows — see
-    /// [`crate::game_loop::boss_respawn`]. Drained once at boot.
+    /// [`crate::game_loop::npc::bosses::boss_respawn`]. Drained once at boot.
     /// Running tally of minions placed by the current spawn pass, so
     /// `spawn_all`'s reported count matches the world's NPC population.
     /// Per-effect-zone next-fire tick, keyed by index into
@@ -635,7 +635,7 @@ pub struct World {
     /// Klein crowding htmls both read it.
     pub valakas_entry_count: u32,
     /// Sailren's fight state (Java's in-memory `_raidStatus`).
-    pub sailren: crate::game_loop::sailren::SailrenFight,
+    pub sailren: crate::game_loop::npc::bosses::sailren::SailrenFight,
 
     /// The cursed weapons (Java `CursedWeaponsManager._cursedWeapons`), built at
     /// boot from `CursedWeapons.xml` config + the `cursed_weapons` state table

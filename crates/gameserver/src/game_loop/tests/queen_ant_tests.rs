@@ -1,9 +1,9 @@
 //! Queen Ant — the larva and the nurse rotation.
 
 use super::*;
-use crate::game_loop::queen_ant;
+use crate::game_loop::npc::bosses::queen_ant;
 
-use crate::game_loop::queen_ant::{LARVA, NURSE, QUEEN};
+use crate::game_loop::npc::bosses::queen_ant::{LARVA, NURSE, QUEEN};
 
 const QUEEN_OID: i32 = NPC_OID + 70;
 /// Both heal skills are "Recovery"; the larva gets either, the Queen only 4020.
@@ -396,7 +396,7 @@ fn nurse_faction_call_heals_the_hurt_caller() {
 /// fighter, 4215 for a mage), and the NPC stops hating them either way.
 #[test]
 fn an_overlevelled_player_entering_her_range_is_cursed() {
-    use crate::game_loop::abnormal::has_buff;
+    use crate::game_loop::skills::abnormal::has_buff;
     const PLAYER: i32 = 9960;
     let (mut world, _db, _l) = queen_world();
     for id in [4215, 4515] {
@@ -478,7 +478,7 @@ fn an_overlevelled_player_entering_her_range_is_cursed() {
 /// Round 6: a mage walking into her range is silenced (4215), not petrified.
 #[test]
 fn an_overlevelled_mage_entering_her_range_is_silenced() {
-    use crate::game_loop::abnormal::has_buff;
+    use crate::game_loop::skills::abnormal::has_buff;
     const PLAYER: i32 = 9961;
     let (mut world, _db, _l) = queen_world();
     for id in [4215, 4515] {

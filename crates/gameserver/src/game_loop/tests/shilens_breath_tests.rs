@@ -222,10 +222,12 @@ fn mark_retriever_strips_the_mark_and_hits() {
     };
     world.data.skill_data.insert_for_test(mark.clone());
     effects::apply_skill_effects(&mut world, MOB, MOB, &mark);
-    assert!(crate::game_loop::abnormal::has_buff(&world, MOB, 9971));
+    assert!(crate::game_loop::skills::abnormal::has_buff(
+        &world, MOB, 9971
+    ));
     effects::apply_skill_effects(&mut world, VICTIM, MOB, &retriever);
     assert!(
-        !crate::game_loop::abnormal::has_buff(&world, MOB, 9971),
+        !crate::game_loop::skills::abnormal::has_buff(&world, MOB, 9971),
         "stripped"
     );
     assert!(hp(&world) < before, "and hit");

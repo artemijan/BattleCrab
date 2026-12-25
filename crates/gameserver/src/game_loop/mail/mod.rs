@@ -7,6 +7,7 @@
 //! each change is followed by its `DbCommand` (the clan-warehouse discipline).
 
 use crate::game_loop::helpers::{send_sm_to_player as send_sm, send_to_player};
+use crate::game_loop::space::zones::in_peace_zone;
 use crate::model::inventory::{Inventory, ItemInstance};
 use crate::model::mail::MailListRow;
 use crate::network::server_packets::{self, MailListView, sm_ids};
@@ -34,15 +35,6 @@ pub(crate) use store::{
 // ---------------------------------------------------------------------------
 // Small helpers
 // ---------------------------------------------------------------------------
-
-/// `Player.isInsideZone(PEACE)` — several mail actions are peace-zone only.
-pub(crate) fn in_peace_zone(world: &World, object_id: i32) -> bool {
-    crate::game_loop::space::zones::has_zone_flag(
-        world,
-        object_id,
-        crate::data::zone_data::ZoneKind::Peace,
-    )
-}
 
 /// Java's `if (!player.isInsideZone(ZoneId.PEACE)) { sendPacket(CANT_SEND_MAIL
 /// _WITH_ATTACHMENTS_OUTSIDE_PEACE_ZONE); return; }` — the gate in front of

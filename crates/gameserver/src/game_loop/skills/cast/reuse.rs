@@ -37,7 +37,7 @@ pub(crate) fn check_skill_reuse(
     // port tells every skill but the two shields under FUD, as the comment
     // means.
     let tells = !(matches!(skill.id, 10020 | 10021)
-        && crate::game_loop::abnormal::has_buff(world, object_id, 10017));
+        && crate::game_loop::skills::abnormal::has_buff(world, object_id, 10017));
     if !tells {
         crate::game_loop::helpers::send_action_failed(world, client_id);
         return false;
@@ -212,7 +212,7 @@ pub(crate) fn is_disabled_by_state(world: &World, object_id: i32, skill: &Skill)
     if all_locked {
         return true;
     }
-    if !crate::game_loop::abnormal::is_blocked_from_actions(world, object_id) {
+    if !crate::game_loop::skills::abnormal::is_blocked_from_actions(world, object_id) {
         return false;
     }
     !skill.can_cast_while_disabled || refused_by_conditional_block(world, object_id, skill.id)

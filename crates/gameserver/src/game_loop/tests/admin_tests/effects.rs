@@ -534,7 +534,7 @@ fn admin_effect_broadcasts_msu() {
 /// is folded alongside buff-derived visuals by `abnormal::visual_effects`.
 #[test]
 fn admin_ave_abnormal_toggles_a_pinned_visual() {
-    use crate::game_loop::abnormal::visual_effects;
+    use crate::game_loop::skills::abnormal::visual_effects;
 
     let (mut world, ..) = admin_world();
     world.data.root = crate::data::DIST_GAME.to_string();
@@ -667,7 +667,7 @@ fn admin_setteam_sets_the_aura_color() {
 /// hold, and the PARALYZE visual (11) is pinned — and `//unpara` releases.
 #[test]
 fn admin_para_blocks_actions_until_unpara() {
-    use crate::game_loop::abnormal::{
+    use crate::game_loop::skills::abnormal::{
         is_blocked_from_actions, is_movement_disabled, visual_effects,
     };
 

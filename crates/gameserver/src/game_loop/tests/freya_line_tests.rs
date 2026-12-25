@@ -629,10 +629,10 @@ fn the_fight_with_freya() {
     let (gate, _rxs) = raid_at_the_gate(&mut world, 7);
     let wind_walk = world.data.skill_data.get(1204, 2).unwrap().clone();
     game_loop::skills::effects::apply_skill_effects(&mut world, PLAYER, PLAYER, &wind_walk);
-    assert!(game_loop::abnormal::has_buff(&world, PLAYER, 1204));
+    assert!(game_loop::skills::abnormal::has_buff(&world, PLAYER, 1204));
     to_stage_1(&mut world, gate, "enterEasy");
     assert!(
-        !game_loop::abnormal::has_buff(&world, PLAYER, 1204),
+        !game_loop::skills::abnormal::has_buff(&world, PLAYER, 1204),
         "the castle strips buffs"
     );
     for i in 0..7 {

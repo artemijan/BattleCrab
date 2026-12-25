@@ -135,7 +135,7 @@ fn char_info_bytes_for(
         .unwrap_or_default();
     Some(bytes::Bytes::from(server_packets::char_info(
         &v,
-        &crate::game_loop::abnormal::visual_effects(world, player_id),
+        &crate::game_loop::skills::abnormal::visual_effects(world, player_id),
         &cubics,
         &server_packets::CharInfoState {
             gm_see_invis,
@@ -309,7 +309,7 @@ pub(crate) fn npc_info_bytes(world: &World, npc_id: i32) -> Option<bytes::Bytes>
     let mut v = crate::model::npc::NpcView::of(&world.objects, npc_id)?;
     v.in_water = in_water_zone(world, npc_id);
     let t = v.npc.template(world)?;
-    let visuals = crate::game_loop::abnormal::visual_effects(world, npc_id);
+    let visuals = crate::game_loop::skills::abnormal::visual_effects(world, npc_id);
     let clan = npc_clan_block(world, npc_id);
     Some(bytes::Bytes::from(server_packets::npc_info(
         &v,

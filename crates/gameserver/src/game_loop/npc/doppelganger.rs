@@ -212,7 +212,7 @@ fn attack(world: &mut World, clone: i32, target: i32) {
         .objects
         .get_component::<AttackState>(&clone)
         .is_some_and(|a| a.attack_end_tick > world.tick);
-    if swinging || crate::game_loop::abnormal::is_blocked_from_actions(world, clone) {
+    if swinging || crate::game_loop::skills::abnormal::is_blocked_from_actions(world, clone) {
         return;
     }
     // A dead target or one out of the surrounding regions sends the clone

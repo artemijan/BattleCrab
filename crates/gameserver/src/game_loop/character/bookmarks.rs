@@ -150,8 +150,8 @@ fn condition(world: &World, oid: i32, saving: bool) -> bool {
         );
     }
     // `hasBlockActions() && hasAbnormalType(PARALYZE)`.
-    let paralyzed = crate::game_loop::abnormal::has_abnormal_type(world, oid, "PARALYZE");
-    if paralyzed && crate::game_loop::abnormal::is_blocked_from_actions(world, oid) {
+    let paralyzed = crate::game_loop::skills::abnormal::has_abnormal_type(world, oid, "PARALYZE");
+    if paralyzed && crate::game_loop::skills::abnormal::is_blocked_from_actions(world, oid) {
         return refuse(
             sm_ids::YOU_CANNOT_USE_MY_TELEPORTS_WHILE_YOU_ARE_IN_A_PETRIFIED_OR_PARALYZED_STATE,
         );

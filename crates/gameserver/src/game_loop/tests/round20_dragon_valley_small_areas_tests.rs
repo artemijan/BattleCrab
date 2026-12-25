@@ -5,9 +5,9 @@
 use super::ai_others_tests::first_talk;
 use super::talking_island_tests::{PLAYER, SPOT, npc_here, ti_world};
 use super::*;
-use crate::game_loop::abnormal::has_buff;
 use crate::game_loop::helpers::is_dead;
 use crate::game_loop::quests::dispatch::notify_kill;
+use crate::game_loop::skills::abnormal::has_buff;
 use crate::model::npc::{AggroList, Npc};
 
 type Rx = UnboundedReceiver<bytes::Bytes>;

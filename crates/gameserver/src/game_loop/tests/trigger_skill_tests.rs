@@ -6,7 +6,7 @@
 //! were passives whose on-hit half did nothing.
 
 use super::*;
-use crate::game_loop::abnormal::has_buff;
+use crate::game_loop::skills::abnormal::has_buff;
 
 use crate::model::components::skills::SkillBook;
 use crate::model::skill::effects::{DamageTrigger, SkillEffect};

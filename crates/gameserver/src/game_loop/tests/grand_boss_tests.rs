@@ -2,7 +2,7 @@
 
 use super::*;
 
-use crate::game_loop::grand_boss::{ALIVE, DEAD};
+use crate::game_loop::npc::bosses::grand_boss::{ALIVE, DEAD};
 
 /// Queen Ant — the first boss this drives.
 const QUEEN: i32 = 29001;
@@ -80,7 +80,7 @@ fn killing_a_grand_boss_arms_a_respawn_window() {
     let (mut world, _db, _l) = boss_world();
     add_test_npc(&mut world, QUEEN_OID, QUEEN, "GrandBoss", 40, 0, 0, 0);
 
-    crate::game_loop::grand_boss::on_grand_boss_killed(&mut world, QUEEN);
+    crate::game_loop::npc::bosses::grand_boss::on_grand_boss_killed(&mut world, QUEEN);
 
     let b = world.grand_bosses.get(&QUEEN).unwrap();
     assert_eq!(b.status, DEAD);
@@ -101,7 +101,7 @@ fn the_respawn_window_varies() {
         let (mut world, _db, _l) = boss_world();
         // A test world starts from one fixed seed: give each kill its own.
         *world.rng.borrow_mut() = rand::SeedableRng::seed_from_u64(seed);
-        crate::game_loop::grand_boss::on_grand_boss_killed(&mut world, QUEEN);
+        crate::game_loop::npc::bosses::grand_boss::on_grand_boss_killed(&mut world, QUEEN);
         let b = world.grand_bosses.get(&QUEEN).unwrap();
         seen.insert((b.respawn_time - commons::util::now_millis()) / 3_600_000);
     }
@@ -134,7 +134,7 @@ fn the_respawn_spread_is_drawn_in_milliseconds() {
     add_test_npc(&mut world, QUEEN_OID, QUEEN, "GrandBoss", 40, 0, 0, 0);
     world.force_roll(1_234_567);
     let start = world.tick;
-    crate::game_loop::grand_boss::on_grand_boss_killed(&mut world, QUEEN);
+    crate::game_loop::npc::bosses::grand_boss::on_grand_boss_killed(&mut world, QUEEN);
     let fire_at = world
         .scheduler
         .pending_for_test()
@@ -154,7 +154,7 @@ fn the_respawn_timer_brings_the_boss_back() {
     world.grand_bosses.get_mut(&QUEEN).unwrap().status = DEAD;
     world.grand_bosses.get_mut(&QUEEN).unwrap().respawn_time = 12_345;
 
-    crate::game_loop::grand_boss::handle_grand_boss_respawn(&mut world, QUEEN);
+    crate::game_loop::npc::bosses::grand_boss::handle_grand_boss_respawn(&mut world, QUEEN);
 
     assert_eq!(world.grand_bosses.get(&QUEEN).unwrap().status, ALIVE);
     assert_eq!(
@@ -173,10 +173,10 @@ fn the_respawn_timer_brings_the_boss_back() {
 #[test]
 fn respawning_an_already_alive_boss_is_a_no_op() {
     let (mut world, _db, _l) = boss_world();
-    crate::game_loop::grand_boss::handle_grand_boss_respawn(&mut world, QUEEN);
+    crate::game_loop::npc::bosses::grand_boss::handle_grand_boss_respawn(&mut world, QUEEN);
 
     let before = npc_count(&mut world, QUEEN);
-    crate::game_loop::grand_boss::handle_grand_boss_respawn(&mut world, QUEEN);
+    crate::game_loop::npc::bosses::grand_boss::handle_grand_boss_respawn(&mut world, QUEEN);
     assert_eq!(npc_count(&mut world, QUEEN), before, "no second boss");
 }
 
@@ -187,7 +187,7 @@ fn boot_spawns_a_living_boss_with_its_stored_hp() {
     let (mut world, _db, _l) = boss_world();
     world.grand_bosses.get_mut(&QUEEN).unwrap().current_hp = 4_242.0;
 
-    crate::game_loop::grand_boss::resolve_at_boot(&mut world);
+    crate::game_loop::npc::bosses::grand_boss::resolve_at_boot(&mut world);
 
     let mut hp = None;
     world
@@ -230,7 +230,7 @@ fn the_shipped_queen_ant_and_orfen_records_spawn_where_they_should() {
         );
     }
 
-    crate::game_loop::grand_boss::resolve_at_boot(&mut world);
+    crate::game_loop::npc::bosses::grand_boss::resolve_at_boot(&mut world);
 
     for (boss_id, x, y, _z) in records {
         let mut found = None;
@@ -280,7 +280,7 @@ fn respawnall_puts_the_grand_bosses_back() {
     // it the dispatch answers "command does not exist" and the test would pass
     // by never running anything.
     world.data.admin = crate::data::AdminData::load_from(crate::data::DIST_GAME).into();
-    crate::game_loop::grand_boss::resolve_at_boot(&mut world);
+    crate::game_loop::npc::bosses::grand_boss::resolve_at_boot(&mut world);
     assert!(
         boss_alive_in_world(&mut world),
         "the boss starts on the map"
@@ -335,7 +335,7 @@ fn boot_immediately_respawns_a_boss_whose_window_elapsed() {
         b.respawn_time = commons::util::now_millis() - 1000; // expired
     }
 
-    crate::game_loop::grand_boss::resolve_at_boot(&mut world);
+    crate::game_loop::npc::bosses::grand_boss::resolve_at_boot(&mut world);
 
     assert_eq!(world.grand_bosses.get(&QUEEN).unwrap().status, ALIVE);
     assert!(
@@ -354,7 +354,7 @@ fn boot_leaves_a_pending_boss_dead() {
         b.respawn_time = commons::util::now_millis() + 10 * 3_600_000;
     }
 
-    crate::game_loop::grand_boss::resolve_at_boot(&mut world);
+    crate::game_loop::npc::bosses::grand_boss::resolve_at_boot(&mut world);
 
     assert_eq!(world.grand_bosses.get(&QUEEN).unwrap().status, DEAD);
     assert!(
@@ -391,17 +391,17 @@ fn simple_boss_world(
 /// the two `PlaySound`s Core's Java script broadcasts.
 #[test]
 fn a_simple_boss_roars_on_spawn_and_on_death() {
-    const CORE: i32 = crate::game_loop::core_boss::CORE;
+    const CORE: i32 = crate::game_loop::npc::bosses::core_boss::CORE;
     let (mut world, _db, _l) = simple_boss_world(CORE, (17726, 108915, -6480));
     let mut rx = ingame_player(&mut world, 9, 5001, 17726, 108915, -6480);
 
-    crate::game_loop::grand_boss::resolve_at_boot(&mut world);
+    crate::game_loop::npc::bosses::grand_boss::resolve_at_boot(&mut world);
     assert!(
         sound_names(&drain(&mut rx)).contains(&"BS01_A".to_string()),
         "the spawn roar reaches a player in the lair"
     );
 
-    crate::game_loop::grand_boss::on_grand_boss_killed(&mut world, CORE);
+    crate::game_loop::npc::bosses::grand_boss::on_grand_boss_killed(&mut world, CORE);
     assert!(
         sound_names(&drain(&mut rx)).contains(&"BS02_D".to_string()),
         "the death roar reaches a player in the lair"
@@ -431,7 +431,7 @@ fn a_cinematic_boss_spawns_silently() {
     );
     let mut rx = ingame_player(&mut world, 9, 5001, 185708, 114298, -8221);
 
-    crate::game_loop::grand_boss::resolve_at_boot(&mut world);
+    crate::game_loop::npc::bosses::grand_boss::resolve_at_boot(&mut world);
     assert!(
         !sound_names(&drain(&mut rx)).contains(&"BS01_A".to_string()),
         "no stock roar for a dormant cinematic boss"
@@ -515,7 +515,7 @@ fn every_configured_boss_id_is_one_the_boss_table_tracks() {
 #[test]
 fn a_live_boss_is_stored_with_its_place_and_health() {
     let (mut world, _db, _l) = boss_world();
-    crate::game_loop::grand_boss::resolve_at_boot(&mut world);
+    crate::game_loop::npc::bosses::grand_boss::resolve_at_boot(&mut world);
     let oid = *world.npcs_with_id(QUEEN).first().expect("the Queen is up");
     {
         let p = world
@@ -532,7 +532,7 @@ fn a_live_boss_is_stored_with_its_place_and_health() {
         .cur_hp = 1_234.0;
 
     let before = world.scheduler.len();
-    crate::game_loop::grand_boss::handle_store_tick(&mut world);
+    crate::game_loop::npc::bosses::grand_boss::handle_store_tick(&mut world);
 
     let b = world.grand_bosses.get(&QUEEN).unwrap();
     assert_eq!((b.loc_x, b.loc_y), (-21_000, 182_000));

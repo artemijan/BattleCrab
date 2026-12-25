@@ -118,7 +118,9 @@ fn detection_reveals_a_hidden_stranger_only() {
         .clan_id = 8;
     land(&mut world, PLAYER, OTHER, 933);
     assert!(!hidden(&world, OTHER));
-    assert!(!crate::game_loop::abnormal::has_buff(&world, OTHER, 922));
+    assert!(!crate::game_loop::skills::abnormal::has_buff(
+        &world, OTHER, 922
+    ));
 }
 
 /// Hide carries `<removedOnAnyActionExceptMove>`: `Creature.doAutoAttack`'s
@@ -140,7 +142,9 @@ fn a_swing_breaks_hide() {
     world.force_rolls([999]);
     crate::game_loop::combat::do_auto_attack(&mut world, PLAYER, MOB);
     world.clear_forced_rolls();
-    assert!(!crate::game_loop::abnormal::has_buff(&world, PLAYER, 922));
+    assert!(!crate::game_loop::skills::abnormal::has_buff(
+        &world, PLAYER, 922
+    ));
     assert!(!hidden(&world, PLAYER));
 }
 
@@ -159,5 +163,7 @@ fn starting_a_cast_breaks_hide() {
             .has_component::<crate::model::components::combat::Casting>(&PLAYER),
         "the heal started"
     );
-    assert!(!crate::game_loop::abnormal::has_buff(&world, PLAYER, 922));
+    assert!(!crate::game_loop::skills::abnormal::has_buff(
+        &world, PLAYER, 922
+    ));
 }

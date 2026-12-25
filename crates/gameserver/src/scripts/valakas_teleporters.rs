@@ -12,8 +12,8 @@
 //! The interesting half lives in [`valakas`]; this is the
 //! player-facing routing.
 
+use crate::game_loop::npc::bosses::valakas;
 use crate::game_loop::quests::{QuestCtx, QuestScript};
-use crate::game_loop::valakas;
 
 const KLEIN: i32 = 31540;
 const HEART: i32 = 31385;

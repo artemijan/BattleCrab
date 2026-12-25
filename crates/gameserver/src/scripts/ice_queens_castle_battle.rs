@@ -435,7 +435,7 @@ fn freya_fights(ctx: &mut QuestCtx, elemental_chance: i32, reflects: bool) {
         cast_on_self(ctx, npc, SELF_NOVA);
     } else if reflects
         && ctx.roll(10_000) < 1333
-        && !crate::game_loop::abnormal::has_buff(ctx.world, npc, REFLECT_MAGIC)
+        && !crate::game_loop::skills::abnormal::has_buff(ctx.world, npc, REFLECT_MAGIC)
     {
         cast_on_self(ctx, npc, REFLECT_MAGIC);
     }

@@ -159,7 +159,7 @@ pub(crate) fn spawn_from_record(world: &mut World, boss: &GrandBoss) {
     // ALIVE or WAITING → the sleeping statue. Fold WAITING down to ALIVE so the
     // stored state matches what we actually spawned.
     if boss.status == WAITING {
-        crate::game_loop::grand_boss::set_status(world, BAIUM, ALIVE);
+        crate::game_loop::npc::bosses::grand_boss::set_status(world, BAIUM, ALIVE);
     }
     crate::game_loop::npc::spawn_npc_at(
         world,
@@ -185,10 +185,10 @@ pub(crate) fn spawn_from_record(world: &mut World, boss: &GrandBoss) {
 ///
 /// Returns the live boss's object id when the wake took, `None` otherwise.
 pub(crate) fn wake_up(world: &mut World, stone_oid: i32, waker_oid: i32) -> Option<i32> {
-    if crate::game_loop::grand_boss::status(world, BAIUM) != Some(ALIVE) {
+    if crate::game_loop::npc::bosses::grand_boss::status(world, BAIUM) != Some(ALIVE) {
         return None;
     }
-    crate::game_loop::grand_boss::set_status(world, BAIUM, IN_FIGHT);
+    crate::game_loop::npc::bosses::grand_boss::set_status(world, BAIUM, IN_FIGHT);
 
     despawn(world, stone_oid);
 
@@ -324,7 +324,7 @@ pub(crate) fn handle_cinematic_step(world: &mut World, step: u8) {
     let Some(beat) = BEATS.get(step as usize) else {
         return;
     };
-    let Some(baium) = crate::game_loop::grand_boss::find_alive(world, BAIUM) else {
+    let Some(baium) = crate::game_loop::npc::bosses::grand_boss::find_alive(world, BAIUM) else {
         return; // Baium gone (aborted / killed) — drop the chain
     };
     let waker = world
@@ -401,7 +401,7 @@ pub(crate) fn handle_cinematic_step(world: &mut World, step: u8) {
     }
     if beat.spawn_archangels {
         // `SPAWN_ARCHANGEL` only for a fight still on.
-        if crate::game_loop::grand_boss::status(world, BAIUM) != Some(IN_FIGHT) {
+        if crate::game_loop::npc::bosses::grand_boss::status(world, BAIUM) != Some(IN_FIGHT) {
             return;
         }
         // Java `disableCoreAI(false)` — Baium takes his AI back, then the
@@ -478,8 +478,8 @@ fn inside_baium_zone(world: &World, oid: i32) -> bool {
 /// guardian turning on its master. The port regroups on him instead, as the
 /// branch beside it does.
 pub(crate) fn handle_select_target(world: &mut World) {
-    let Some(baium) = crate::game_loop::grand_boss::find_alive(world, BAIUM) else {
-        if crate::game_loop::grand_boss::status(world, BAIUM) != Some(DEAD) {
+    let Some(baium) = crate::game_loop::npc::bosses::grand_boss::find_alive(world, BAIUM) else {
+        if crate::game_loop::npc::bosses::grand_boss::status(world, BAIUM) != Some(DEAD) {
             // Gone without a kill — the archangels leave with him (Java's
             // `deleteMe`).
             for angel in archangels(world) {
@@ -671,7 +671,7 @@ const SPEAR_REACH: f64 = 1000.0;
 /// within 1000, else at the attacker if in the lair), and 5 % of the time,
 /// below half health, it heals itself.
 pub(crate) fn on_archangel_attacked(world: &mut World, angel: i32, attacker: i32) {
-    if let Some(baium) = crate::game_loop::grand_boss::find_alive(world, BAIUM) {
+    if let Some(baium) = crate::game_loop::npc::bosses::grand_boss::find_alive(world, BAIUM) {
         super::combat::touch(world, baium);
     }
     if world.roll(100) < 10 {
@@ -797,7 +797,7 @@ pub enum EntryOutcome {
 /// the fabric check, so a player without a fabric still sees the "it's over" or
 /// "it's busy" scene rather than the generic "you need something" one.
 pub(crate) fn entry_outcome(world: &World, has_fabric: bool) -> EntryOutcome {
-    match crate::game_loop::grand_boss::status(world, BAIUM) {
+    match crate::game_loop::npc::bosses::grand_boss::status(world, BAIUM) {
         Some(DEAD) => EntryOutcome::Dead,
         Some(IN_FIGHT) => EntryOutcome::InFight,
         _ if !has_fabric => EntryOutcome::NoFabric,
@@ -858,7 +858,7 @@ pub(crate) fn handle_check_attack(world: &mut World, baium_oid: i32) {
     // `cancelQuestTimers(CHECK_ATTACK)` when the fight ends: a beat of a Baium
     // who is no longer the live one (killed, reset, or aborted by an
     // administrator) stops, so a fight woken soon after keeps a single beat.
-    if crate::game_loop::grand_boss::find_alive(world, BAIUM) != Some(baium_oid) {
+    if crate::game_loop::npc::bosses::grand_boss::find_alive(world, BAIUM) != Some(baium_oid) {
         return;
     }
     let idle = super::combat::idle_ticks(world, baium_oid);
@@ -881,7 +881,7 @@ pub(crate) fn handle_check_attack(world: &mut World, baium_oid: i32) {
 /// back, and Baium ALIVE again.
 fn back_to_sleep(world: &mut World) {
     clear_zone(world);
-    crate::game_loop::grand_boss::set_status(world, BAIUM, ALIVE);
+    crate::game_loop::npc::bosses::grand_boss::set_status(world, BAIUM, ALIVE);
     crate::game_loop::npc::spawn_npc_at(
         world,
         BAIUM_STONE,
@@ -899,18 +899,19 @@ fn back_to_sleep(world: &mut World) {
 /// `RESPAWN_BAIUM`: a dead Baium's stone stands again now. Java answers only
 /// a refusal.
 pub(crate) fn admin_respawn(world: &mut World) -> Option<&'static str> {
-    let dead = crate::game_loop::grand_boss::status(world, BAIUM) == Some(DEAD);
+    let dead = crate::game_loop::npc::bosses::grand_boss::status(world, BAIUM) == Some(DEAD);
     if dead {
         // `cancelQuestTimers(CLEAR_ZONE)`: the armed one finds him alive and
         // leaves the lair alone (`handle_clear_zone_timer`).
-        crate::game_loop::grand_boss::handle_grand_boss_respawn(world, BAIUM);
+        crate::game_loop::npc::bosses::grand_boss::handle_grand_boss_respawn(world, BAIUM);
     }
     (!dead).then_some("Baium: You cannot respawn Baium while Baium is alive!")
 }
 
 /// `ABORT_FIGHT`: the lair emptied and the stone back.
 pub(crate) fn admin_abort(world: &mut World) -> &'static str {
-    let fighting = crate::game_loop::grand_boss::status(world, BAIUM) == Some(IN_FIGHT);
+    let fighting =
+        crate::game_loop::npc::bosses::grand_boss::status(world, BAIUM) == Some(IN_FIGHT);
     if !fighting {
         "Baium: You cannot abort attack right now!"
     } else {
@@ -921,7 +922,7 @@ pub(crate) fn admin_abort(world: &mut World) -> &'static str {
 
 /// `DESPAWN_MINIONS`: the archangels go.
 pub(crate) fn admin_despawn_minions(world: &mut World) -> &'static str {
-    if crate::game_loop::grand_boss::status(world, BAIUM) != Some(IN_FIGHT) {
+    if crate::game_loop::npc::bosses::grand_boss::status(world, BAIUM) != Some(IN_FIGHT) {
         return "Baium: You cannot despawn archangels right now!";
     }
     for angel in archangels(world) {
@@ -943,7 +944,8 @@ fn wounded_below(world: &World, oid: i32, fraction: f64) -> bool {
 /// The `CLEAR_ZONE` timer armed by the kill. Java's `RESPAWN_BAIUM` cancels
 /// it; here it leaves the lair of a Baium who is no longer dead alone.
 pub(crate) fn handle_clear_zone_timer(world: &mut World) {
-    if matches!(crate::game_loop::grand_boss::status(world, BAIUM), Some(s) if s != DEAD) {
+    if matches!(crate::game_loop::npc::bosses::grand_boss::status(world, BAIUM), Some(s) if s != DEAD)
+    {
         return;
     }
     clear_zone(world);

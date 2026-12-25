@@ -65,7 +65,7 @@ pub(crate) fn handle_request_action_use(world: &mut World, client_id: u32, body:
     // stand up out of it.
     if (is_fake_death(world, object_id) && pkt.action_id != action::SIT_STAND)
         || is_dead(world, object_id)
-        || crate::game_loop::abnormal::is_control_blocked(world, object_id)
+        || crate::game_loop::skills::abnormal::is_control_blocked(world, object_id)
     {
         send_action_failed(world, client_id);
         return;
@@ -326,7 +326,7 @@ fn can_make_social_action(world: &mut World, object_id: i32) -> bool {
     store_none
         && crate::game_loop::character::requests::active_requester(world, object_id).is_none()
         && !is_alike_dead(world, object_id)
-        && !crate::game_loop::abnormal::all_skills_disabled(world, object_id)
+        && !crate::game_loop::skills::abnormal::all_skills_disabled(world, object_id)
         && !world
             .objects
             .has_component::<components::combat::Casting>(&object_id)

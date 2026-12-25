@@ -241,7 +241,7 @@ pub(crate) fn is_player_auto_attackable(world: &World, attacker_oid: i32, target
         .objects
         .get_component::<crate::model::components::player::AdminFlags>(&target_oid)
         .is_some_and(|f| f.hidden)
-        || crate::game_loop::abnormal::is_untargetable(world, target_oid)
+        || crate::game_loop::skills::abnormal::is_untargetable(world, target_oid)
     {
         return false;
     }
@@ -437,7 +437,7 @@ pub(crate) fn protection_blessing_blocks(world: &World, actor: i32, target: i32)
         return false;
     }
     let blessed =
-        |oid: i32| crate::game_loop::abnormal::has_abnormal_type(world, oid, "PK_PROTECT");
+        |oid: i32| crate::game_loop::skills::abnormal::has_abnormal_type(world, oid, "PK_PROTECT");
     (blessed(t) && ap.level - tp.level >= 10 && ap.reputation < 0)
         || (blessed(a) && tp.level - ap.level >= 10 && tp.reputation < 0)
 }

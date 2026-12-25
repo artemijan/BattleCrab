@@ -138,8 +138,8 @@ pub(crate) fn handle_use_item(world: &mut World, client_id: u32, body: &[u8]) {
         send_sm_bare_to_client(world, client_id, sm_ids::YOU_CANNOT_USE_QUEST_ITEMS);
         return;
     }
-    if crate::game_loop::abnormal::is_blocked_from_actions(world, object_id)
-        || crate::game_loop::abnormal::is_control_blocked(world, object_id)
+    if crate::game_loop::skills::abnormal::is_blocked_from_actions(world, object_id)
+        || crate::game_loop::skills::abnormal::is_control_blocked(world, object_id)
         || crate::game_loop::helpers::is_alike_dead(world, object_id)
     {
         return;
@@ -236,7 +236,7 @@ fn equip_allowed(
                 .objects
                 .get_component::<crate::model::Player>(&object_id)
                 .is_some_and(|p| p.is_mounted());
-            let disarmed = crate::game_loop::abnormal::flags_of(world, object_id)
+            let disarmed = crate::game_loop::skills::abnormal::flags_of(world, object_id)
                 & crate::model::skill::effect_flag::DISARMED
                 != 0;
             if mounted || disarmed {
@@ -346,7 +346,7 @@ pub(crate) fn handle_request_un_equip_item(world: &mut World, client_id: u32, bo
         return;
     }
     // "Prevent player from unequipping items in special conditions."
-    if crate::game_loop::abnormal::is_blocked_from_actions(world, object_id)
+    if crate::game_loop::skills::abnormal::is_blocked_from_actions(world, object_id)
         || crate::game_loop::helpers::is_alike_dead(world, object_id)
     {
         return;

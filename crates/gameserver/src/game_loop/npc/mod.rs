@@ -1,18 +1,19 @@
 use crate::data::npc_data::NpcTemplate;
 use crate::data::spawn_data::{NpcSpawnDef, SpawnGroup, SpawnTemplate, Territory};
-use crate::game_loop::antharas::ANTHARAS;
 use crate::game_loop::combat::death::calculate_rewards;
 use crate::game_loop::combat::{pvp, target};
-use crate::game_loop::core_boss::CORE;
 use crate::game_loop::helpers::instance_of;
 use crate::game_loop::net::broadcast;
+use crate::game_loop::npc::bosses::antharas::ANTHARAS;
+use crate::game_loop::npc::bosses::core_boss::CORE;
+use crate::game_loop::npc::bosses::valakas::VALAKAS;
+use crate::game_loop::npc::bosses::{
+    antharas, boss_respawn, core_boss, grand_boss, sailren, valakas,
+};
+use crate::game_loop::skills::abnormal;
 use crate::game_loop::space::position::{maybe_position, region_cell_of, set_position_heading};
 use crate::game_loop::space::visibility;
-use crate::game_loop::valakas::VALAKAS;
-use crate::game_loop::{
-    abnormal, antharas, boss_respawn, core_boss, grand_boss, quests, sailren, servitor, siege,
-    valakas,
-};
+use crate::game_loop::{quests, servitor, siege};
 use crate::model::Player;
 use crate::model::components::space::{Movement, RegionCell};
 use crate::model::components::stats::Vitals;
@@ -1139,10 +1140,10 @@ pub(crate) fn npc_do_die(world: &mut World, npc_oid: i32, killer_oid: i32) {
         } else if core_boss::is_core_minion(npc_id) {
             core_boss::on_minion_killed(world, npc_oid, npc_id);
         }
-        if npc_id == crate::game_loop::orfen::ORFEN {
-            crate::game_loop::orfen::on_orfen_killed(world);
-        } else if npc_id == crate::game_loop::orfen::RAIKEL_LEOS {
-            crate::game_loop::orfen::on_guard_killed(world, npc_oid);
+        if npc_id == crate::game_loop::npc::bosses::orfen::ORFEN {
+            crate::game_loop::npc::bosses::orfen::on_orfen_killed(world);
+        } else if npc_id == crate::game_loop::npc::bosses::orfen::RAIKEL_LEOS {
+            crate::game_loop::npc::bosses::orfen::on_guard_killed(world, npc_oid);
         }
         // Sailren's wave ladder — only *tagged* mobs advance it (the same
         // dinosaurs also roam the open world).
@@ -1640,7 +1641,7 @@ pub(crate) fn relocate_npc(world: &mut World, npc_oid: i32, x: i32, y: i32, z: i
     // minion that can move is teleported to a spot around its leader.
     if monster {
         for minion in minions::live_pack(world, npc_oid) {
-            if crate::game_loop::abnormal::is_movement_disabled(world, minion) {
+            if crate::game_loop::skills::abnormal::is_movement_disabled(world, minion) {
                 continue;
             }
             if let Some((mx, my, mz)) = minions::minion_spot(world, npc_oid) {

@@ -4,8 +4,8 @@
 //! re-cast gate.
 
 use super::*;
-use crate::game_loop::abnormal::has_buff;
-use crate::game_loop::grand_boss::find_spawned;
+use crate::game_loop::npc::bosses::grand_boss::find_spawned;
+use crate::game_loop::skills::abnormal::has_buff;
 use crate::model::components::combat::Casting;
 use crate::model::components::summons::SummonerRef;
 use crate::model::skill::Skill;

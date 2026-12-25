@@ -336,7 +336,7 @@ pub(crate) fn can_interact(world: &World, player_object_id: i32, npc_object_id: 
         return false;
     }
     if crate::game_loop::helpers::is_dead(world, player_object_id)
-        || crate::game_loop::abnormal::flags_of(world, player_object_id)
+        || crate::game_loop::skills::abnormal::flags_of(world, player_object_id)
             & crate::model::skill::effect_flag::FAKE_DEATH
             != 0
     {
@@ -460,8 +460,8 @@ pub(crate) fn handle_action(world: &mut World, client_id: u32, body: &[u8]) {
         .objects
         .get_component::<components::player::AdminFlags>(&clicked)
         .is_some_and(|f| f.untargetable)
-        || crate::game_loop::abnormal::is_untargetable(world, clicked)
-        || crate::game_loop::abnormal::is_targeting_disabled(world, object_id))
+        || crate::game_loop::skills::abnormal::is_untargetable(world, clicked)
+        || crate::game_loop::skills::abnormal::is_targeting_disabled(world, object_id))
         && !helpers::is_gm(world, object_id)
     {
         helpers::send_action_failed(world, client_id);
@@ -542,7 +542,7 @@ pub(crate) fn on_action(
     // `Npc.canTarget` and `PlayerClick`: a confused or feared player
     // (`isControlBlocked`) clicks no NPC and no player. `PetClick`,
     // `SummonClick`, `TrapClick` and `DecoyClick` do not ask.
-    if crate::game_loop::abnormal::is_control_blocked(world, object_id)
+    if crate::game_loop::skills::abnormal::is_control_blocked(world, object_id)
         && (clicked_player
             || (clicked_npc
                 && crate::game_loop::servitor::owner_of(world, target).is_none()
@@ -1980,7 +1980,7 @@ pub(crate) fn handle_request_target_action_menu(world: &mut World, client_id: u3
     let Some(target) = commons::network::PacketReader::new(body).read_i32() else {
         return;
     };
-    if crate::game_loop::abnormal::is_targeting_disabled(world, player) {
+    if crate::game_loop::skills::abnormal::is_targeting_disabled(world, player) {
         helpers::send_action_failed(world, client_id);
         return;
     }
@@ -2016,5 +2016,7 @@ pub(crate) fn is_targetable(world: &World, object_id: i32) -> bool {
             .objects
             .get_component::<npc::Npc>(&object_id)
             .is_some_and(|n| n.template(world).is_some_and(|t| !t.targetable));
-    !flagged && !template_off && !crate::game_loop::abnormal::is_untargetable(world, object_id)
+    !flagged
+        && !template_off
+        && !crate::game_loop::skills::abnormal::is_untargetable(world, object_id)
 }

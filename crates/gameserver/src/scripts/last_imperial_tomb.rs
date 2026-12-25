@@ -3,7 +3,9 @@
 //! plus the crawl kill notifications, all wired to [`frintezza`].
 //! Port of `ai/bosses/Frintezza/LastImperialTomb`'s `onTalk`/`onKill`.
 
-use crate::game_loop::frintezza::{self, CUBE, GUIDE, SCARLET1, SCARLET2, TEMPLATE_ID};
+use crate::game_loop::npc::bosses::frintezza::{
+    self, CUBE, GUIDE, SCARLET1, SCARLET2, TEMPLATE_ID,
+};
 use crate::game_loop::quests::{QuestCtx, QuestScript};
 
 /// The Dewdrop of Destruction, taken from whoever comes in for the first time.

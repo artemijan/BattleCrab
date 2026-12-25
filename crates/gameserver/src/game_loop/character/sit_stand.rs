@@ -78,7 +78,7 @@ pub(crate) fn handle_sit_stand(world: &mut World, object_id: i32) {
     let moving = world
         .objects
         .has_component::<crate::model::components::space::Movement>(&object_id);
-    let fake_death = crate::game_loop::abnormal::flags_of(world, object_id)
+    let fake_death = crate::game_loop::skills::abnormal::flags_of(world, object_id)
         & crate::model::skill::effect_flag::FAKE_DEATH
         != 0;
     if moving && !is_sitting(world, object_id) && !fake_death {
@@ -157,7 +157,7 @@ fn use_sit(world: &mut World, object_id: i32) {
     // a rogue gets up off the floor, and it does *not* also sit them down.
     // The effect itself comes off (its `onExit` sends the stand-up), not only
     // the pose: otherwise the server keeps treating them as alike-dead.
-    if crate::game_loop::abnormal::flags_of(world, object_id)
+    if crate::game_loop::skills::abnormal::flags_of(world, object_id)
         & crate::model::skill::effect_flag::FAKE_DEATH
         != 0
     {
@@ -207,8 +207,8 @@ pub(crate) fn sit_down(world: &mut World, object_id: i32) {
         .is_some_and(|st| st.attack_end_tick > world.tick);
     if is_sitting(world, object_id)
         || mid_swing
-        || crate::game_loop::abnormal::is_blocked_from_actions(world, object_id)
-        || crate::game_loop::abnormal::is_control_blocked(world, object_id)
+        || crate::game_loop::skills::abnormal::is_blocked_from_actions(world, object_id)
+        || crate::game_loop::skills::abnormal::is_control_blocked(world, object_id)
         || crate::game_loop::activities::fishing::is_fishing(world, object_id)
     {
         return;

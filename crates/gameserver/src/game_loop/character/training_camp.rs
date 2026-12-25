@@ -1,7 +1,7 @@
 //! The Royal Training Camp: `Player`'s `TrainingHolder` methods, the shared
 //! state changes of `ai/others/TrainingCamp`, `NotifyTrainingRoomEnd` and
 //! `DailyResetManager.resetTrainingCamp`. The recruiter's dialog is
-//! [`crate::scripts::training_camp`].
+//! the `training_camp` script.
 //!
 //! A training is the account variable `TRAINING_CAMP`
 //! (`objectId;classIndex;level;start;end`, end -1 while training) and the

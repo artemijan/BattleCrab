@@ -198,8 +198,8 @@ pub(crate) fn use_couple_social(world: &mut World, client_id: u32, player: i32, 
         send_sm_to_client(world, client_id, sm, &[SmParam::PlayerName(name)]);
         return;
     }
-    if crate::game_loop::abnormal::all_skills_disabled(world, player)
-        || crate::game_loop::abnormal::all_skills_disabled(world, target)
+    if crate::game_loop::skills::abnormal::all_skills_disabled(world, player)
+        || crate::game_loop::skills::abnormal::all_skills_disabled(world, target)
     {
         send_sm_bare_to_client(world, client_id, sm_ids::THE_COUPLE_ACTION_WAS_CANCELLED);
         return;

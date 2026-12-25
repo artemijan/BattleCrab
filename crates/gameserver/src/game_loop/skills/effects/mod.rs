@@ -420,7 +420,7 @@ fn faced_off(world: &World, caster_oid: i32, target_oid: i32) -> bool {
         && world
             .objects
             .has_component::<crate::model::Player>(&target_oid)
-        && crate::game_loop::abnormal::flags_of(world, target_oid)
+        && crate::game_loop::skills::abnormal::flags_of(world, target_oid)
             & crate::model::skill::effect_flag::FACEOFF
             != 0
 }
@@ -766,7 +766,7 @@ pub(crate) fn apply_instant_effects(
                 }
             }
             SkillEffect::ModifyVital { mode, hp, mp, cp } => {
-                if !crate::game_loop::abnormal::duelist_fury_shields(world, caster_oid, target_oid) {
+                if !crate::game_loop::skills::abnormal::duelist_fury_shields(world, caster_oid, target_oid) {
                     vitals::modify_vital(world, target_oid, *mode, *hp, *mp, *cp);
                 }
             }
@@ -1444,12 +1444,12 @@ pub(crate) fn apply_instant_effects(
             // by both intention paths.
             // Purely state-flag effects: nothing happens at application time
             // beyond the buff landing — the mechanic is the abnormal flag the
-            // buff carries, read by the action gates (`game_loop::abnormal`).
+            // buff carries, read by the action gates (`game_loop::skills::abnormal`).
             SkillEffect::BlockActions { .. }
             | SkillEffect::Root
             | SkillEffect::BlockAbnormalSlot { .. }
             // Pure state-flag CC: nothing happens on application beyond the
-            // buff landing; the gates read the flag (`game_loop::abnormal`).
+            // buff landing; the gates read the flag (`game_loop::skills::abnormal`).
             | SkillEffect::Mute
             | SkillEffect::PhysicalMute
             | SkillEffect::DebuffBlock

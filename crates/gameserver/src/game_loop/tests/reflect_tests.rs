@@ -2,7 +2,7 @@
 //!
 //! Physical Mirror 350 and Magical Mirror 351 carry **only** `ReflectSkill`, so
 //! both were dropped whole. `BlockMove` is the `_isImmobilized` source that
-//! `game_loop::abnormal`'s own module docs listed as missing.
+//! `game_loop::skills::abnormal`'s own module docs listed as missing.
 
 use super::*;
 
@@ -296,11 +296,11 @@ fn a_reflected_debuff_lands_on_the_caster_and_the_damage_on_the_target() {
         "the caster takes no damage"
     );
     assert!(
-        game_loop::abnormal::has_buff(&world, PLAYER, 9_200),
+        game_loop::skills::abnormal::has_buff(&world, PLAYER, 9_200),
         "the debuff turns on the caster"
     );
     assert!(
-        !game_loop::abnormal::has_buff(&world, FOE, 9_200),
+        !game_loop::skills::abnormal::has_buff(&world, FOE, 9_200),
         "and not on the target"
     );
 }

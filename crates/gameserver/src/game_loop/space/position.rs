@@ -182,7 +182,7 @@ pub(crate) fn handle_move_to_location(world: &mut World, client_id: u32, body: &
     // "Can't move if character is confused" (`isControlBlocked`), and "Can't
     // move if character is trying to move a huge distance" (9900²). Neither
     // reaches `onActionRequest()`.
-    if crate::game_loop::abnormal::is_control_blocked(world, object_id) {
+    if crate::game_loop::skills::abnormal::is_control_blocked(world, object_id) {
         helpers::send_action_failed(world, client_id);
         return;
     }
@@ -245,7 +245,10 @@ pub(crate) fn on_intention_move_to(
     let casting = world
         .objects
         .has_component::<components::combat::Casting>(&object_id);
-    if crate::game_loop::abnormal::all_skills_disabled(world, object_id) || mid_swing || casting {
+    if crate::game_loop::skills::abnormal::all_skills_disabled(world, object_id)
+        || mid_swing
+        || casting
+    {
         if casting {
             world
                 .objects
@@ -591,7 +594,7 @@ pub(crate) fn intention_move_to(
     // `AbstractAI.moveTo`: `if (!_actor.isMovementDisabled())` walks, else
     // `clientActionFailed()` — a rooted player keeps the MOVE_TO intention and
     // gets no `StopMove`.
-    if crate::game_loop::abnormal::is_movement_disabled(world, object_id) {
+    if crate::game_loop::skills::abnormal::is_movement_disabled(world, object_id) {
         helpers::send_action_failed(world, client_id);
         return;
     }

@@ -1,7 +1,7 @@
 //! Orfen's `onSkillSee` (`ai/bosses/Orfen`); the rest of her script is
-//! [`orfen`](crate::game_loop::orfen).
+//! [`orfen`](crate::game_loop::npc::bosses::orfen).
 
-use crate::game_loop::orfen::ORFEN;
+use crate::game_loop::npc::bosses::orfen::ORFEN;
 use crate::game_loop::quests::{QuestCtx, QuestScript};
 
 pub struct Orfen;
@@ -31,6 +31,8 @@ impl QuestScript for Orfen {
     fn on_skill_see(&self, ctx: &mut QuestCtx, skill_id: i32, level: i32, _targets: &[i32]) {
         let (npc, caster) = (ctx.npc, ctx.player);
         let summon = ctx.attack_is_summon();
-        crate::game_loop::orfen::on_skill_seen(ctx.world, npc, caster, summon, skill_id, level);
+        crate::game_loop::npc::bosses::orfen::on_skill_seen(
+            ctx.world, npc, caster, summon, skill_id, level,
+        );
     }
 }

@@ -81,7 +81,7 @@ pub(crate) fn update_abnormal_visual_effects(world: &World, npc_oid: i32) {
         broadcast_server_object_info(world, npc_oid);
         return;
     }
-    let visuals = crate::game_loop::abnormal::visual_effects(world, npc_oid);
+    let visuals = crate::game_loop::skills::abnormal::visual_effects(world, npc_oid);
     let packet = server_packets::npc_info_abnormal_visual_effect(npc_oid, 0, &visuals);
     for viewer in viewers(world, npc_oid) {
         helpers::send_to_player(world, viewer, packet.clone());

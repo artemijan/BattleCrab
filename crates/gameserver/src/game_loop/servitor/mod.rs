@@ -1025,7 +1025,7 @@ fn build_pet_info(
     w.write_i32(0); // transformation id
     w.write_u8(summon_points_used(world, owner_oid) as u8);
     w.write_u8(max_summon_points(world, owner_oid) as u8);
-    let aves = crate::game_loop::abnormal::visual_effects(world, servitor_oid);
+    let aves = crate::game_loop::skills::abnormal::visual_effects(world, servitor_oid);
     w.write_i16(aves.len() as i16);
     for id in aves {
         w.write_i16(id);
@@ -1034,7 +1034,7 @@ fn build_pet_info(
     // with" (unconditional), 0x04 running, 0x08 in attack stance, 0x10 dead,
     // 0x20 `isMountable()`.
     let mut status = 0x02u8;
-    if crate::game_loop::abnormal::flags_of(world, servitor_oid)
+    if crate::game_loop::skills::abnormal::flags_of(world, servitor_oid)
         & crate::model::skill::effect_flag::BETRAYED
         != 0
     {

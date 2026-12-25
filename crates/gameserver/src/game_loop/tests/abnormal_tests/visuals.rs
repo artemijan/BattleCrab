@@ -7,7 +7,7 @@ use super::*;
 /// them. Two poisons draw one tint.
 #[test]
 fn visual_effects_fold_over_buffs_and_clear() {
-    use crate::game_loop::abnormal::visual_effects;
+    use crate::game_loop::skills::abnormal::visual_effects;
 
     let (mut world, _db, _l) = cc_world();
     // STUN(7) and DOT_POISON(2); a second poison must not duplicate the tint.
