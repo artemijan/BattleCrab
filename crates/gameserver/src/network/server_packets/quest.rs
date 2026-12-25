@@ -286,19 +286,6 @@ pub fn ex_send_ui_event_of_type(
     w.into_bytes()
 }
 
-/// `new PlaySound(3, soundFile, 0, 0, 0, 0, 0)` — the NPC voice-line shape
-/// the Ertheia quests use (`Npcdialog1.*`).
-pub fn play_voice(sound_file: &str) -> Vec<u8> {
-    let mut w = PacketWriter::new();
-    w.write_u8(opcodes::PLAY_SOUND);
-    w.write_i32(3);
-    w.write_string(sound_file);
-    for _ in 0..6 {
-        w.write_i32(0);
-    }
-    w.into_bytes()
-}
-
 /// Port of `serverpackets/ExQuestNpcLogList`: per entry the id (an NPC id
 /// plus 1,000,000, or an `NpcStringId`), whether it is an `NpcStringId`, and
 /// the count.

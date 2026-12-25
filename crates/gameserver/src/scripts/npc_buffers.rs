@@ -52,21 +52,16 @@ fn level_for(ctx: &QuestCtx, summoner: i32, skill: i32, level: i32, scale: i32) 
     if scale < 1 {
         return level;
     }
-    ctx.world
-        .objects
-        .get_component::<crate::model::components::skills::Buffs>(&summoner)
-        .and_then(|b| {
-            b.0.iter()
-                .find(|e| e.skill_id == skill)
-                .map(|e| e.skill_level)
-        })
-        .map_or(level, |current| {
+    crate::game_loop::skills::effects::maybe_buff_level(ctx.world, summoner, skill).map_or(
+        level,
+        |current| {
             if scale > current {
                 current + 1
             } else {
                 current
             }
-        })
+        },
+    )
 }
 
 impl QuestScript for NpcBuffers {

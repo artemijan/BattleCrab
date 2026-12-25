@@ -66,6 +66,7 @@
 
 use crate::game_loop::character::inventory;
 use crate::game_loop::helpers::{send_sm_to_client, send_to_client};
+use crate::game_loop::items::item_is_equipped;
 use crate::game_loop::{helpers, items};
 use crate::model::inventory::Inventory;
 use crate::network::server_packets::{self as sp, SmParam, sm_ids};
@@ -136,13 +137,6 @@ pub(crate) fn on_mana_tick(world: &mut World, player_oid: i32, item_oid: i32) {
     decrease_mana(world, player_oid, item_oid, true, 1);
 }
 
-fn is_equipped(world: &World, player_oid: i32, item_oid: i32) -> bool {
-    world
-        .objects
-        .get_component::<Inventory>(&player_oid)
-        .is_some_and(|inv| inv.paperdoll_slot_of(item_oid).is_some())
-}
-
 /// `Item.decreaseMana(resetConsumingMana, count)`: spend `count` mana, warn at
 /// 10/5/1, and at 0 unequip + destroy the item. A no-op for anything that
 /// isn't a shadow item, exactly like Java's opening guard — which is why every
@@ -193,7 +187,7 @@ pub(crate) fn decrease_mana(
     if left > 0 {
         // "Reschedule if still equipped".
         if !world.item_mana_consuming.contains_key(&item_oid)
-            && is_equipped(world, player_oid, item_oid)
+            && item_is_equipped(world, player_oid, item_oid)
         {
             schedule_consume_mana_task(world, player_oid, item_oid);
         }

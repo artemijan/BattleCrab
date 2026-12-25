@@ -82,14 +82,6 @@ pub mod rnd {
     }
     impl rsa::rand_core::CryptoRng for InternalRng {}
 
-    /// Returns a random i32 in `[0, bound)`.
-    pub fn get_bound(bound: i32) -> i32 {
-        if bound <= 0 {
-            return 0;
-        }
-        rand::rng().random_range(0..bound)
-    }
-
     /// Returns a random f64 in `[0.0, 1.0)`.
     pub fn get_f64() -> f64 {
         rand::rng().random_range(0.0..1.0)

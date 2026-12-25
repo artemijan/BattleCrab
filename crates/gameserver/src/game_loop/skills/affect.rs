@@ -38,6 +38,7 @@ use crate::game_loop::clans;
 use crate::game_loop::clans::clan_of_or_zero;
 use crate::game_loop::helpers::is_dead;
 use crate::game_loop::npc::npc_template;
+use crate::game_loop::party::command_channel::party_id_of;
 use crate::game_loop::space::position::maybe_position;
 use crate::game_loop::space::position::region_cell_of;
 use crate::model::Player;
@@ -1335,14 +1336,6 @@ fn not_friend(world: &World, caster_oid: i32, candidate: i32, players_only: bool
     flagged || pk
 }
 
-/// The party this player belongs to, if any.
-fn party_of(world: &World, object_id: i32) -> Option<u32> {
-    world
-        .objects
-        .get_component::<crate::model::components::social::PartyRef>(&object_id)
-        .map(|r| r.0)
-}
-
 /// The command channel a **party** belongs to, if any.
 fn command_channel_of(world: &World, party_id: u32) -> Option<u32> {
     world
@@ -1356,7 +1349,7 @@ fn command_channel_of(world: &World, party_id: u32) -> Option<u32> {
 /// channels' `getLeaderObjectId()`; one channel has one leader, so comparing
 /// the channels themselves is the same test).
 fn same_command_channel(world: &World, a: i32, b: i32) -> bool {
-    let channel = |oid: i32| party_of(world, oid).and_then(|p| command_channel_of(world, p));
+    let channel = |oid: i32| party_id_of(world, oid).and_then(|p| command_channel_of(world, p));
     matches!((channel(a), channel(b)), (Some(x), Some(y)) if x == y)
 }
 
@@ -1447,7 +1440,7 @@ fn is_friend(world: &World, caster_oid: i32, candidate: i32) -> bool {
 }
 
 fn same_party(world: &World, a: i32, b: i32) -> bool {
-    matches!((party_of(world, a), party_of(world, b)), (Some(x), Some(y)) if x == y)
+    matches!((party_id_of(world, a), party_id_of(world, b)), (Some(x), Some(y)) if x == y)
 }
 
 fn same_clan(world: &World, a: i32, b: i32) -> bool {

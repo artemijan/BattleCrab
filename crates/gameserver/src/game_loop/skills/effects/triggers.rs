@@ -96,7 +96,7 @@ pub(crate) fn fire_magic_type_triggers(
             continue;
         }
         let held = (skill_level_scale_to > 0)
-            .then(|| crate::game_loop::skills::cast::buff_level(world, resolved, skill_id))
+            .then(|| crate::game_loop::skills::effects::maybe_buff_level(world, resolved, skill_id))
             .flatten();
         let fired = match held {
             None => base,
@@ -184,7 +184,7 @@ fn fire_by_skill(
         return;
     };
     let held = (skill_level_scale_to > 0)
-        .then(|| crate::game_loop::skills::cast::buff_level(world, resolved, skill_id))
+        .then(|| crate::game_loop::skills::effects::maybe_buff_level(world, resolved, skill_id))
         .flatten();
     let fired = match held {
         None => base,
@@ -349,7 +349,7 @@ pub(crate) fn fire_avoid_triggers(world: &mut World, attacker: i32, dodger: i32)
         // No disabled check and no replace: the held copy only steps the
         // level up.
         let held = (skill_level_scale_to > 0)
-            .then(|| crate::game_loop::skills::cast::buff_level(world, resolved, skill_id))
+            .then(|| crate::game_loop::skills::effects::maybe_buff_level(world, resolved, skill_id))
             .flatten();
         let fired = match held {
             None => base,
@@ -418,7 +418,7 @@ fn fire_trigger(
 ) {
     let skill = if trigger.trigger_skills.is_empty() {
         let buff_level =
-            crate::game_loop::skills::cast::buff_level(world, target, trigger.skill_id);
+            crate::game_loop::skills::effects::maybe_buff_level(world, target, trigger.skill_id);
         let skill = match buff_level {
             Some(have) if trigger.skill_level_scale_to > 0 => {
                 if let Some(attacker) = scale_gate
@@ -447,7 +447,7 @@ fn fire_trigger(
         let ladder = &trigger.trigger_skills;
         let mut next = ladder[0];
         for (i, &(id, _)) in ladder.iter().enumerate() {
-            if crate::game_loop::skills::cast::buff_level(world, target, id).is_none() {
+            if crate::game_loop::skills::effects::maybe_buff_level(world, target, id).is_none() {
                 continue;
             }
             let Some(&up) = ladder.get(i + 1) else {
@@ -615,7 +615,7 @@ fn fire_by_skill_damage(
     // A scale past the last level leaves no skill to trigger.
     let fired = if trigger.skill_level_scale_to > 0
         && let Some(have) =
-            crate::game_loop::skills::cast::buff_level(world, resolved, trigger.skill_id)
+            crate::game_loop::skills::effects::maybe_buff_level(world, resolved, trigger.skill_id)
     {
         match skill_by_id(
             world,
@@ -1103,7 +1103,7 @@ pub(super) fn call_skill(
             skill_by_id(world, skill_id, skill_level)
         }
     } else {
-        match crate::game_loop::skills::cast::buff_level(world, effected, skill_id) {
+        match crate::game_loop::skills::effects::maybe_buff_level(world, effected, skill_id) {
             Some(have) => skill_by_id(world, skill_id, skill_level_scale_to.min(have + 1)),
             None => skill_by_id(world, skill_id, skill_level),
         }

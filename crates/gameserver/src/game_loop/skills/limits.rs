@@ -35,6 +35,7 @@
 //! buff's caster; the port's buff keeps no caster, so the bearer is the
 //! effector of both re-applications.
 
+use crate::game_loop::skills::effects::maybe_buff_level;
 use crate::model::components::skills::Buffs;
 use crate::model::skill::Skill;
 use crate::model::skill::effects::SkillEffect;
@@ -60,14 +61,6 @@ const LIMITS: [(i32, [i32; 2]); 3] = [
     (LIMIT_OF_ISS, [BATTLE_RHAPSODY, OVERLORDS_DIGNITY]),
 ];
 
-fn held_level(world: &World, object_id: i32, skill_id: i32) -> Option<i32> {
-    world
-        .objects
-        .get_component::<Buffs>(&object_id)
-        .and_then(|b| b.0.iter().find(|b| b.skill_id == skill_id))
-        .map(|b| b.skill_level)
-}
-
 fn apply_limit(world: &mut World, object_id: i32, limit: i32, level: i32) {
     if let Some(skill) = world.data.skill_data.get(limit, level).cloned() {
         crate::game_loop::skills::effects::apply_skill_effects(world, object_id, object_id, &skill);
@@ -89,11 +82,11 @@ pub(crate) fn on_landed(world: &mut World, object_id: i32, skill: &Skill) {
 
 fn track(world: &mut World, object_id: i32) {
     for (limit, pair) in LIMITS {
-        match held_level(world, object_id, limit) {
+        match maybe_buff_level(world, object_id, limit) {
             None => {}
             Some(3) => {
                 for buff in pair {
-                    if held_level(world, object_id, buff).is_some() {
+                    if maybe_buff_level(world, object_id, buff).is_some() {
                         crate::game_loop::skills::effects::handle_buff_expire(
                             world, object_id, buff,
                         );
@@ -168,7 +161,7 @@ pub(crate) fn on_removed(world: &mut World, object_id: i32, skill_id: i32) {
     if !tracks {
         return;
     }
-    let level = held_level(world, object_id, limit).unwrap_or(0);
+    let level = maybe_buff_level(world, object_id, limit).unwrap_or(0);
     if level < 3 {
         apply_limit(world, object_id, limit, level + 1);
     }

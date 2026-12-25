@@ -736,18 +736,6 @@ impl Inventory {
         }
     }
 
-    /// Stamp an enchant level onto an instance already in the bag. No-op if the
-    /// object id is gone.
-    ///
-    /// Needed because the ordinary add path always creates at `+0`: a ground
-    /// pickup has to re-apply the level the dropped instance carried, which
-    /// Java gets for free by moving the instance instead of minting one.
-    pub fn set_enchant_level(&mut self, object_id: i32, level: i32) {
-        if let Some(it) = self.items.iter_mut().find(|i| i.object_id == object_id) {
-            it.enchant_level = level;
-        }
-    }
-
     /// Stamp a just-created Monster Race ticket's fields (Java `Item
     /// .setCustomType1`/`setEnchantLevel`/`setCustomType2` on a fresh 4443):
     /// the lane, the race number and the price / 100. No-op if the object id is
@@ -1542,9 +1530,13 @@ impl Inventory {
         self.paperdoll_item(slot).map_or(0, |i| i.enchant_level)
     }
 
-    /// Stamp an enchant level onto a specific item instance by object id —
-    /// Java `Item.setEnchantLevel` on a freshly created item (the
-    /// `Restoration`/`RestorationRandom` enchant-roll grants).
+    /// Stamp an enchant level onto an instance already in the bag (Java
+    /// `Item.setEnchantLevel`). No-op if the object id is gone.
+    ///
+    /// Needed because the ordinary add path always creates at `+0`: a freshly
+    /// created item (the `Restoration`/`RestorationRandom` enchant-roll grants)
+    /// or a ground pickup has to re-apply its level, which Java gets for free
+    /// by moving the instance instead of minting one.
     pub fn set_item_enchant(&mut self, object_id: i32, level: i32) {
         if let Some(item) = self.items.iter_mut().find(|i| i.object_id == object_id) {
             item.enchant_level = level;

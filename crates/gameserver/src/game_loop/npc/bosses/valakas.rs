@@ -192,14 +192,7 @@ fn regen_level(cur: f64, max: f64) -> i32 {
 /// The level of the recovery buff he wears, or 0 (Java
 /// `getBuffInfoBySkillId(4691).getSkill().getLevel()`).
 fn regen_level_worn(world: &World, valakas_oid: i32) -> i32 {
-    world
-        .objects
-        .get_component::<crate::model::components::skills::Buffs>(&valakas_oid)
-        .and_then(|b| {
-            b.0.iter()
-                .find(|e| e.skill_id == VALAKAS_REGENERATION)
-                .map(|e| e.skill_level)
-        })
+    crate::game_loop::skills::effects::maybe_buff_level(world, valakas_oid, VALAKAS_REGENERATION)
         .unwrap_or(0)
 }
 

@@ -23,6 +23,7 @@ use crate::game_loop::helpers::{
     format_amount, is_dead, nth_arg, player_name_or_empty, send_message,
 };
 use crate::game_loop::net::broadcast;
+use crate::game_loop::skills::known_level;
 use crate::game_loop::skills::skill_by_id;
 use crate::model::Player;
 use crate::network::server_packets as sp;
@@ -696,13 +697,6 @@ fn addable_skills(world: &World, player_oid: i32) -> Vec<(i32, i32)> {
     // A `FxHashMap` iteration order would shuffle the page between views.
     out.sort_unstable();
     out
-}
-
-fn known_level(world: &World, player_oid: i32, skill_id: i32) -> Option<i32> {
-    world
-        .objects
-        .get_component::<crate::model::components::skills::SkillBook>(&player_oid)
-        .and_then(|b| b.0.get(&skill_id).copied())
 }
 
 fn skill_name(world: &World, skill_id: i32, level: i32) -> String {

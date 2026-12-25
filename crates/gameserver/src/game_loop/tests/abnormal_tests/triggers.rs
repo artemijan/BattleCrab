@@ -616,7 +616,7 @@ fn magic_type_scale_to_steps_up_to_the_cap() {
     let mut seen = Vec::new();
     for _ in 0..4 {
         effects::fire_magic_type_triggers(&mut world, CASTER, CASTER, &cast_of(1, 0));
-        seen.push(crate::game_loop::skills::cast::buff_level(
+        seen.push(crate::game_loop::skills::effects::maybe_buff_level(
             &world, CASTER, 9418,
         ));
     }

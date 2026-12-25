@@ -50,3 +50,16 @@ pub(crate) use shots::{
     auto_shots, broadcast_shot_visual, charge_fish_shot, charge_shot, disable_auto_shots_all,
     handle_request_auto_soul_shot, recharge_shots, remove_auto_shot, use_beast_shot,
 };
+
+/// `Item.isEquipped()`: whether `item_object_id` sits in a paperdoll slot of
+/// `owner`'s inventory.
+pub(crate) fn item_is_equipped(
+    world: &crate::world::World,
+    owner: i32,
+    item_object_id: i32,
+) -> bool {
+    world
+        .objects
+        .get_component::<crate::model::inventory::Inventory>(&owner)
+        .is_some_and(|inv| inv.paperdoll_slot_of(item_object_id).is_some())
+}

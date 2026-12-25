@@ -536,7 +536,8 @@ fn stop_failed_toggles(world: &mut World, player_oid: i32) -> bool {
         .filter_map(|(id, lvl, sub)| world.data.skill_data.get_enchanted(id, lvl, sub))
         .filter(|s| {
             s.operate_type == OperateType::Toggle
-                && crate::game_loop::skills::cast::buff_level(world, player_oid, s.id).is_some()
+                && crate::game_loop::skills::effects::maybe_buff_level(world, player_oid, s.id)
+                    .is_some()
                 && !crate::game_loop::skills::conditions::general_conditions_pass(
                     world, player_oid, s, player_oid,
                 )

@@ -7,6 +7,7 @@
 //! checks are left out; so is the missing `return` after the requester's
 //! hideout-siege message, which therefore never runs.
 
+use crate::game_loop::commerce::private_store::in_store_mode;
 use crate::game_loop::helpers::{self, send_sm_bare_to_client, send_sm_to_client, send_to_client};
 use crate::model::Player;
 use crate::model::components::social::{CoupleAskNext, MultiSocial};
@@ -32,13 +33,6 @@ fn bad_location(world: &World, a: i32, b: i32) -> bool {
     !(MIN_DISTANCE..=MAX_DISTANCE).contains(&distance) || a == b
 }
 
-fn in_store_mode(world: &World, oid: i32) -> bool {
-    world
-        .objects
-        .get_component::<Player>(&oid)
-        .is_some_and(|p| p.store_type != 0)
-}
-
 fn in_battle(world: &World, oid: i32) -> bool {
     crate::game_loop::client::user_commands::in_combat(world, oid)
         || crate::game_loop::combat::duel::is_in_duel(world, oid)
@@ -59,13 +53,6 @@ fn transformed(world: &World, oid: i32) -> bool {
         .objects
         .get_component::<Player>(&oid)
         .is_some_and(|p| p.transform_id != 0)
-}
-
-fn teleporting(world: &World, oid: i32) -> bool {
-    world
-        .objects
-        .get_component::<Player>(&oid)
-        .is_some_and(|p| p.teleporting)
 }
 
 /// `getAI().getIntention() == IDLE`: no order running, not moving and not
@@ -146,7 +133,7 @@ fn partner_refusal(world: &World, partner: i32) -> Option<i16> {
     if riding(world, partner) {
         return Some(sm_ids::C1_IS_RIDING_A_SHIP_STEED_OR_STRIDER_AND_CANNOT_BE_REQUESTED_FOR_A_COUPLE_ACTION);
     }
-    if teleporting(world, partner) {
+    if helpers::is_teleporting(world, partner) {
         return Some(
             sm_ids::C1_IS_CURRENTLY_TELEPORTING_AND_CANNOT_BE_REQUESTED_FOR_A_COUPLE_ACTION,
         );

@@ -180,7 +180,7 @@ fn a_dropped_item_keeps_its_enchant_when_picked_back_up() {
         .objects
         .get_component_mut::<Inventory>(&9200)
         .unwrap()
-        .set_enchant_level(sword_oid, 7);
+        .set_item_enchant(sword_oid, 7);
 
     let ground_oid = world.next_npc_object_id;
     let mut w = PacketWriter::new();
@@ -239,7 +239,7 @@ fn picking_up_an_enchanted_weapon_announces_it_and_says_obtained() {
         .objects
         .get_component_mut::<Inventory>(&9200)
         .unwrap()
-        .set_enchant_level(sword_oid, 3);
+        .set_item_enchant(sword_oid, 3);
     let ground_oid = world.next_npc_object_id;
     let mut w = PacketWriter::new();
     w.write_u8(cop::REQUEST_DROP_ITEM);

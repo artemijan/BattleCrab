@@ -9,7 +9,6 @@
 //! server's connection task does — one `send()` call is one frame — so
 //! `packets_out` is simpler here: one `note_outbound_frame` per send.
 
-use commons::monitor::clients::ConnectionStats;
 use commons::network::HEADER_SIZE;
 use commons::network::traffic::{
     bytes_in, bytes_out, connections_accepted, connections_open, packets_in, packets_out,
@@ -52,15 +51,6 @@ impl LoginStage {
     }
 }
 
-/// One frame read off the socket, counted before decrypt — "what arrived on
-/// the wire", regardless of what `dispatch` later makes of it.
-pub fn note_inbound_frame(conn: &ConnectionStats, payload_len: usize) {
-    let wire = (payload_len + HEADER_SIZE) as u64;
-    packets_in().incr();
-    bytes_in().add(wire);
-    conn.note_in(wire);
-}
-
 /// One frame handed to `write_frame`, counted after encryption (the encrypted
 /// body is what actually goes on the wire).
 pub fn note_outbound_frame(encrypted_len: usize) {
@@ -97,6 +87,8 @@ pub fn register_metrics() {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use commons::monitor::clients::ConnectionStats;
+    use commons::network::traffic::note_inbound_frame;
 
     #[test]
     fn inbound_and_outbound_frames_add_the_header_back() {

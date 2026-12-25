@@ -4,7 +4,7 @@
 use super::*;
 use crate::data::item_data::template::{ItemSkill, ItemSkillType};
 use crate::game_loop::items::item_skills::apply_conditional_skills;
-use crate::game_loop::skills::cast::buff_level;
+use crate::game_loop::skills::effects::maybe_buff_level;
 use crate::network::server_packets::sm_ids;
 
 const PLAYER: i32 = 7531;
@@ -46,7 +46,7 @@ fn a_magic_proc_needs_its_chance_and_a_like_trigger() {
         Some(&good),
         ItemSkillType::OnMagicSkill,
     );
-    assert_eq!(buff_level(&world, PLAYER, FOCUS), None);
+    assert_eq!(maybe_buff_level(&world, PLAYER, FOCUS), None);
 
     // A bad trigger never fires a good proc, whatever the roll.
     world.force_rolls([0]);
@@ -57,7 +57,7 @@ fn a_magic_proc_needs_its_chance_and_a_like_trigger() {
         Some(&bad),
         ItemSkillType::OnMagicSkill,
     );
-    assert_eq!(buff_level(&world, PLAYER, FOCUS), None);
+    assert_eq!(maybe_buff_level(&world, PLAYER, FOCUS), None);
     world.clear_forced_rolls();
 
     drain(&mut rx);
@@ -69,7 +69,7 @@ fn a_magic_proc_needs_its_chance_and_a_like_trigger() {
         Some(&good),
         ItemSkillType::OnMagicSkill,
     );
-    assert_eq!(buff_level(&world, PLAYER, FOCUS), Some(3));
+    assert_eq!(maybe_buff_level(&world, PLAYER, FOCUS), Some(3));
     assert!(has_sm(&drain(&mut rx), sm_ids::S1_HAS_BEEN_ACTIVATED));
 }
 
@@ -103,7 +103,7 @@ fn a_critical_proc_fires_without_a_trigger_or_a_message() {
         Some(&good),
         ItemSkillType::OnMagicSkill,
     );
-    assert_eq!(buff_level(&world, PLAYER, FOCUS), None);
+    assert_eq!(maybe_buff_level(&world, PLAYER, FOCUS), None);
     world.clear_forced_rolls();
 
     drain(&mut rx);
@@ -114,7 +114,7 @@ fn a_critical_proc_fires_without_a_trigger_or_a_message() {
         None,
         ItemSkillType::OnCriticalSkill,
     );
-    assert_eq!(buff_level(&world, PLAYER, FOCUS), Some(3));
+    assert_eq!(maybe_buff_level(&world, PLAYER, FOCUS), Some(3));
     assert!(!has_sm(&drain(&mut rx), sm_ids::S1_HAS_BEEN_ACTIVATED));
 }
 
@@ -142,7 +142,7 @@ fn no_weapon_no_proc() {
         Some(&good),
         ItemSkillType::OnMagicSkill,
     );
-    assert_eq!(buff_level(&world, PLAYER, FOCUS), None);
+    assert_eq!(maybe_buff_level(&world, PLAYER, FOCUS), None);
 }
 
 /// Soul Berserker 10328, a toggle that needs a sword or a blunt.
@@ -163,14 +163,14 @@ fn unequipping_stops_a_toggle_whose_conditions_fail() {
         .0
         .insert(SOUL_BERSERKER, 1);
     crate::game_loop::skills::effects::apply_skill_effects(&mut world, PLAYER, PLAYER, &toggle);
-    assert_eq!(buff_level(&world, PLAYER, SOUL_BERSERKER), Some(1));
+    assert_eq!(maybe_buff_level(&world, PLAYER, SOUL_BERSERKER), Some(1));
 
     // Armor off: the sword still holds the toggle up.
     items::use_equipable_item(&mut world, 1, PLAYER, gaiters);
-    assert_eq!(buff_level(&world, PLAYER, SOUL_BERSERKER), Some(1));
+    assert_eq!(maybe_buff_level(&world, PLAYER, SOUL_BERSERKER), Some(1));
 
     items::use_equipable_item(&mut world, 1, PLAYER, sword);
-    assert_eq!(buff_level(&world, PLAYER, SOUL_BERSERKER), None);
+    assert_eq!(maybe_buff_level(&world, PLAYER, SOUL_BERSERKER), None);
 }
 
 /// Stormbringer — Critical Anger: a passive 3026 among its `NORMAL` skills.
@@ -305,5 +305,9 @@ fn shadow_snare_does_not_root_its_caster() {
         !has_sm(&drain(&mut rx), sm_ids::S1_HAS_BEEN_ACTIVATED),
         "no proc"
     );
-    assert_eq!(buff_level(&world, PLAYER, DRYAD_ROOT), None, "not rooted");
+    assert_eq!(
+        maybe_buff_level(&world, PLAYER, DRYAD_ROOT),
+        None,
+        "not rooted"
+    );
 }

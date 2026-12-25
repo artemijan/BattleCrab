@@ -237,7 +237,7 @@ impl<'w> QuestCtx<'w> {
     /// `player.sendPacket(new PlaySound(3, sound, 0, 0, 0, 0, 0))`: an NPC
     /// voice line (`Npcdialog1.*`).
     pub fn play_voice(&mut self, sound: &str) {
-        self.send(server_packets::play_voice(sound));
+        self.send(server_packets::play_npc_voice(sound));
     }
 
     /// `new SystemMessage(id).addInt(value)`.

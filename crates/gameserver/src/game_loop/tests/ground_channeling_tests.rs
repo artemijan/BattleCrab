@@ -5,6 +5,7 @@
 
 use super::*;
 
+use crate::game_loop::skills::effects::maybe_buff_level;
 use crate::model::components::combat::Casting;
 use crate::model::components::space::GroundSkillTarget;
 use crate::model::components::stats::Vitals;
@@ -536,7 +537,7 @@ fn a_single_channeler_applies_the_channeled_skill_at_level_one() {
     advance_ticks(&mut world, 10);
 
     assert_eq!(
-        buff_level(&world, ALLY, CHANNELED),
+        maybe_buff_level(&world, ALLY, CHANNELED),
         Some(1),
         "one channeler → level 1"
     );
@@ -560,7 +561,7 @@ fn two_channelers_stack_the_channeled_skill_to_level_two() {
     advance_ticks(&mut world, 10);
 
     assert_eq!(
-        buff_level(&world, ALLY, CHANNELED),
+        maybe_buff_level(&world, ALLY, CHANNELED),
         Some(2),
         "two channelers → level 2"
     );
@@ -583,7 +584,7 @@ fn the_channeled_level_is_capped_at_the_skills_max() {
     advance_ticks(&mut world, 10);
 
     assert_eq!(
-        buff_level(&world, ALLY, CHANNELED),
+        maybe_buff_level(&world, ALLY, CHANNELED),
         Some(3),
         "four channelers, but the skill only has three levels"
     );
@@ -605,7 +606,11 @@ fn stopping_a_channel_drops_that_channeler_from_the_stack() {
     start_stance(&mut world, CID, CASTER, ALLY);
     start_stance(&mut world, 3, ALLY2, ALLY);
     advance_ticks(&mut world, 10);
-    assert_eq!(buff_level(&world, ALLY, CHANNELED), Some(2), "baseline");
+    assert_eq!(
+        maybe_buff_level(&world, ALLY, CHANNELED),
+        Some(2),
+        "baseline"
+    );
 
     stop_casting(&mut world, ALLY2);
 

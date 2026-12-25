@@ -1,102 +1,82 @@
 [[ignore]]
 fingerprint = "ea085273f2ce66e5"
-reason = " one loader per config/data type; each builds its own type "
+reason = "loaders: one per config or data file; each reads its own file into its own type"
 
 [[ignore]]
 fingerprint = "765699a5333162eb"
-reason = " packet readers with the same field layout; each is its own packet "
+reason = "client packets: readers with the same field layout; each reads its own packet"
 
 [[ignore]]
 fingerprint = "dc1e174558c90a16"
-reason = " one sender per channel type "
-
-[[ignore]]
-fingerprint = "fe8387b8dfc3632b"
-reason = " empty constructor per data table type "
-
-[[ignore]]
-fingerprint = "00aede413351d1de"
-reason = " each server counts on its own metrics "
+reason = "one sender per channel type"
 
 [[ignore]]
 fingerprint = "01b16a44fe7ed2d7"
-reason = " each walks worn items for its own apply "
+reason = "each walks worn items for its own apply"
 
 [[ignore]]
 fingerprint = "03ac13a24e235282"
-reason = " parsers of unrelated enums "
+reason = "enum tables: each maps its own enum to its own names or ids"
 
 [[ignore]]
 fingerprint = "08fca8786246d594"
-reason = " empty constructor per data table type "
+reason = "same shape over different components, fields or constants"
 
 [[ignore]]
 fingerprint = "15f4a54fa066bb5e"
-reason = " two unrelated listeners; only the accept skeleton matches "
+reason = "two unrelated listeners; only the accept skeleton matches"
 
 [[ignore]]
 fingerprint = "289eb6cdb8e1f666"
-reason = " one loader per config/data type; each builds its own type "
+reason = "loaders: one per config or data file; each reads its own file into its own type"
 
 [[ignore]]
 fingerprint = "2cd36cf2313687ac"
-reason = " one loader per config/data type; each builds its own type "
+reason = "loaders: one per config or data file; each reads its own file into its own type"
 
 [[ignore]]
 fingerprint = "6c51b62961b8c852"
-reason = " different audiences "
+reason = "different audiences"
 
 [[ignore]]
 fingerprint = "939c50578d8b9750"
-reason = " different vehicle sets "
+reason = "different vehicle sets"
 
 [[ignore]]
 fingerprint = "a59ac430da98770e"
-reason = " different window packets "
+reason = "different window packets"
 
 [[ignore]]
 fingerprint = "b45967b29d1e80c2"
-reason = " one loader per config/data type; each builds its own type "
+reason = "loaders: one per config or data file; each reads its own file into its own type"
 
 [[ignore]]
 fingerprint = "bd900c4cf129dc7e"
-reason = " packet readers with the same field layout; each is its own packet "
+reason = "client packets: readers with the same field layout; each reads its own packet"
 
 [[ignore]]
 fingerprint = "c872679f4b80570d"
-reason = " one loader per config/data type; each builds its own type "
+reason = "loaders: one per config or data file; each reads its own file into its own type"
 
 [[ignore]]
 fingerprint = "d7f09f7a7fe0728e"
-reason = " different html folders "
+reason = "different html folders"
 
 [[ignore]]
 fingerprint = "d97a150e81fb09ab"
-reason = " one router per route module "
+reason = "one router per route module"
 
 [[ignore]]
 fingerprint = "487590f82ad88860"
-reason = " packet readers with the same field layout; each is its own packet "
+reason = "same shape over different components, fields or constants"
 
 [[ignore]]
 fingerprint = "dd0389cbe815153d"
-reason = " packet readers with the same field layout; each is its own packet "
-
-[[ignore]]
-fingerprint = "457af947c038584f"
-reason = " Default impls of unrelated config types "
+reason = "client packets: readers with the same field layout; each reads its own packet"
 
 [[ignore]]
 fingerprint = "b8eab31e84bb365b"
-reason = " Default impls of unrelated config types "
-
-[[ignore]]
-fingerprint = "1a2b6dd9b7b4520f"
-reason = " empty constructor per data table type "
-
-[[ignore]]
-fingerprint = "62aebccf061ce68e"
-reason = " Default impls of unrelated config types "
+reason = "same shape over different components, fields or constants"
 
 [[ignore]]
 fingerprint = "3b8e476fd198f6d1"
@@ -104,27 +84,27 @@ reason = "same shape over different components, fields or constants"
 
 [[ignore]]
 fingerprint = "abfcab4b74900884"
-reason = "quest engine: one function per event or ctx call, same shape"
+reason = "quest engine: one QuestCtx wrapper or event dispatcher per call; each forwards to its own target"
 
 [[ignore]]
 fingerprint = "41fd5dbcfe001206"
-reason = "one command or query per table; same shape, different entity"
+reason = "database: one statement per table or column set; same shape, different SQL and binds"
 
 [[ignore]]
 fingerprint = "5cc5265912a94604"
-reason = "packets with the same field layout; each has its own opcode"
+reason = "server packets: the same field layout; each has its own opcode and fields"
 
 [[ignore]]
 fingerprint = "1cc6cfc9eb6c7acb"
-reason = "packets with the same field layout; each has its own opcode"
+reason = "server packets: the same field layout; each has its own opcode and fields"
 
 [[ignore]]
 fingerprint = "ee4face3c423f786"
-reason = "one command or query per table; same shape, different entity"
+reason = "database: one statement per table or column set; same shape, different SQL and binds"
 
 [[ignore]]
 fingerprint = "3ee7e9270811090f"
-reason = "one command or query per table; same shape, different entity"
+reason = "database: one statement per table or column set; same shape, different SQL and binds"
 
 [[ignore]]
 fingerprint = "46be062053c867f4"
@@ -136,7 +116,7 @@ reason = "same shape over different components, fields or constants"
 
 [[ignore]]
 fingerprint = "0a75f6d09e2f181f"
-reason = "packets with the same field layout; each has its own opcode"
+reason = "server packets: the same field layout; each has its own opcode and fields"
 
 [[ignore]]
 fingerprint = "18310383aff5963e"
@@ -144,11 +124,11 @@ reason = "same shape over different components, fields or constants"
 
 [[ignore]]
 fingerprint = "5546b9a18b1b3e51"
-reason = "packets with the same field layout; each has its own opcode"
+reason = "server packets: the same field layout; each has its own opcode and fields"
 
 [[ignore]]
 fingerprint = "d913b0862ad31c73"
-reason = "packets with the same field layout; each has its own opcode"
+reason = "server packets: the same field layout; each has its own opcode and fields"
 
 [[ignore]]
 fingerprint = "e36fb671f1d89392"
@@ -156,7 +136,7 @@ reason = "same shape over different components, fields or constants"
 
 [[ignore]]
 fingerprint = "059be23bf80feef4"
-reason = "packets with the same field layout; each has its own opcode"
+reason = "server packets: the same field layout; each has its own opcode and fields"
 
 [[ignore]]
 fingerprint = "0d6e3a4522586e4b"
@@ -164,15 +144,15 @@ reason = "same shape over different components, fields or constants"
 
 [[ignore]]
 fingerprint = "4c4174d9b8920886"
-reason = "packets with the same field layout; each has its own opcode"
+reason = "server packets: the same field layout; each has its own opcode and fields"
 
 [[ignore]]
 fingerprint = "d9bba70790e00492"
-reason = "one command or query per table; same shape, different entity"
+reason = "database: one statement per table or column set; same shape, different SQL and binds"
 
 [[ignore]]
 fingerprint = "1267059b4a9d170c"
-reason = "script helpers with the same shape over different ids or pages"
+reason = "scripts: helpers of the same shape over each script's own ids, zones, pages or state"
 
 [[ignore]]
 fingerprint = "17ed5b91ab24c314"
@@ -180,35 +160,35 @@ reason = "same shape over different components, fields or constants"
 
 [[ignore]]
 fingerprint = "59aeaa7451f31461"
-reason = "same-shaped closure over different data"
+reason = "closures of the same shape over different components, fields or values"
 
 [[ignore]]
 fingerprint = "79319096bab91ace"
-reason = "script helpers with the same shape over different ids or pages"
+reason = "scripts: helpers of the same shape over each script's own ids, zones, pages or state"
 
 [[ignore]]
 fingerprint = "82357ca88bf46920"
-reason = "one command or query per table; same shape, different entity"
+reason = "database: one statement per table or column set; same shape, different SQL and binds"
 
 [[ignore]]
 fingerprint = "aaaa4af046164c2f"
-reason = "packets with the same field layout; each has its own opcode"
+reason = "server packets: the same field layout; each has its own opcode and fields"
 
 [[ignore]]
 fingerprint = "afdeea99f77f3ad0"
-reason = "packets with the same field layout; each has its own opcode"
+reason = "server packets: the same field layout; each has its own opcode and fields"
 
 [[ignore]]
 fingerprint = "b55613b185da27bf"
-reason = "quest engine: one function per event or ctx call, same shape"
+reason = "quest engine: one QuestCtx wrapper or event dispatcher per call; each forwards to its own target"
 
 [[ignore]]
 fingerprint = "0248928eaf406bde"
-reason = "same-shaped closure over different data"
+reason = "closures of the same shape over different components, fields or values"
 
 [[ignore]]
 fingerprint = "2fcc55283b4a1fa8"
-reason = "same shape over different components, fields or constants"
+reason = "server packets: the same field layout; each has its own opcode and fields"
 
 [[ignore]]
 fingerprint = "314668105aeae58f"
@@ -216,11 +196,11 @@ reason = "same shape over different components, fields or constants"
 
 [[ignore]]
 fingerprint = "4b4e63bff707df42"
-reason = "quest engine: one function per event or ctx call, same shape"
+reason = "quest engine: one QuestCtx wrapper or event dispatcher per call; each forwards to its own target"
 
 [[ignore]]
 fingerprint = "559d36ad2df82dc9"
-reason = "quest engine: one function per event or ctx call, same shape"
+reason = "quest engine: one QuestCtx wrapper or event dispatcher per call; each forwards to its own target"
 
 [[ignore]]
 fingerprint = "56d3fadd8ff941a1"
@@ -228,15 +208,15 @@ reason = "same shape over different components, fields or constants"
 
 [[ignore]]
 fingerprint = "5cfe5da59fa93493"
-reason = "quest engine: one function per event or ctx call, same shape"
+reason = "quest engine: one QuestCtx wrapper or event dispatcher per call; each forwards to its own target"
 
 [[ignore]]
 fingerprint = "76a86335321080e3"
-reason = "same-shaped closure over different data"
+reason = "list parsers for different separators and targets"
 
 [[ignore]]
 fingerprint = "772c46c1b62f3732"
-reason = "same-shaped closure over different data"
+reason = "closures of the same shape over different components, fields or values"
 
 [[ignore]]
 fingerprint = "8c2156e9d1055384"
@@ -244,11 +224,7 @@ reason = "same shape over different components, fields or constants"
 
 [[ignore]]
 fingerprint = "97809ecc627b70af"
-reason = "same shape over different components, fields or constants"
-
-[[ignore]]
-fingerprint = "f92873e4ef3301c6"
-reason = "same shape over different components, fields or constants"
+reason = "enum tables: each maps its own enum to its own names or ids"
 
 [[ignore]]
 fingerprint = "00e6c4c78e34f11d"
@@ -256,15 +232,15 @@ reason = "same shape over different components, fields or constants"
 
 [[ignore]]
 fingerprint = "104f84e6cd847949"
-reason = "same shape over different components, fields or constants"
+reason = "enum tables: each maps its own enum to its own names or ids"
 
 [[ignore]]
 fingerprint = "12f5d6f63d697997"
-reason = "packets with the same field layout; each has its own opcode"
+reason = "server packets: the same field layout; each has its own opcode and fields"
 
 [[ignore]]
 fingerprint = "20d8cd5720f184e2"
-reason = "same shape over different components, fields or constants"
+reason = "real copy, left for now: spawn_protection::in_peace repeats mail::in_peace_zone; one copy belongs in space/zones (see docs/dupes-ignore-review.md)"
 
 [[ignore]]
 fingerprint = "2317c5fd97c891ff"
@@ -272,15 +248,11 @@ reason = "same shape over different components, fields or constants"
 
 [[ignore]]
 fingerprint = "25600314ecefdfde"
-reason = "quest engine: one function per event or ctx call, same shape"
-
-[[ignore]]
-fingerprint = "2b479e83242a640a"
-reason = "same shape over different components, fields or constants"
+reason = "quest engine: one QuestCtx wrapper or event dispatcher per call; each forwards to its own target"
 
 [[ignore]]
 fingerprint = "2bf591e66a72b2aa"
-reason = "same-shaped closure over different data"
+reason = "closures of the same shape over different components, fields or values"
 
 [[ignore]]
 fingerprint = "317021cfa73b8be3"
@@ -288,7 +260,7 @@ reason = "same shape over different components, fields or constants"
 
 [[ignore]]
 fingerprint = "39a9c355697874a0"
-reason = "same shape over different components, fields or constants"
+reason = "enum tables: each maps its own enum to its own names or ids"
 
 [[ignore]]
 fingerprint = "3addf8884fd368ed"
@@ -304,7 +276,7 @@ reason = "same shape over different components, fields or constants"
 
 [[ignore]]
 fingerprint = "49ef2cd15d71b8b2"
-reason = "same-shaped closure over different data"
+reason = "closures of the same shape over different components, fields or values"
 
 [[ignore]]
 fingerprint = "5ca0c89d44432ef5"
@@ -316,11 +288,11 @@ reason = "same shape over different components, fields or constants"
 
 [[ignore]]
 fingerprint = "6496049559a25e11"
-reason = "quest engine: one function per event or ctx call, same shape"
+reason = "quest engine: one QuestCtx wrapper or event dispatcher per call; each forwards to its own target"
 
 [[ignore]]
 fingerprint = "69e10995f3a94f5d"
-reason = "quest engine: one function per event or ctx call, same shape"
+reason = "quest engine: one QuestCtx wrapper or event dispatcher per call; each forwards to its own target"
 
 [[ignore]]
 fingerprint = "6cbb32e537314c61"
@@ -328,27 +300,23 @@ reason = "same shape over different components, fields or constants"
 
 [[ignore]]
 fingerprint = "76b5b43899008fee"
-reason = "packets with the same field layout; each has its own opcode"
+reason = "client packets: readers with the same field layout; each reads its own packet"
 
 [[ignore]]
 fingerprint = "7815616510c143e7"
-reason = "same shape over different components, fields or constants"
+reason = "enum tables: each maps its own enum to its own names or ids"
 
 [[ignore]]
 fingerprint = "80371d27d0f97d55"
-reason = "quest engine: one function per event or ctx call, same shape"
+reason = "quest engine: one QuestCtx wrapper or event dispatcher per call; each forwards to its own target"
 
 [[ignore]]
 fingerprint = "8c33b62bbdfd2a42"
-reason = "quest engine: one function per event or ctx call, same shape"
+reason = "quest engine: one QuestCtx wrapper or event dispatcher per call; each forwards to its own target"
 
 [[ignore]]
 fingerprint = "9e691596c5a248f8"
-reason = "packets with the same field layout; each has its own opcode"
-
-[[ignore]]
-fingerprint = "9ff84c1831668602"
-reason = "same shape over different components, fields or constants"
+reason = "server packets: the same field layout; each has its own opcode and fields"
 
 [[ignore]]
 fingerprint = "a61cc1506493e214"
@@ -360,27 +328,23 @@ reason = "same shape over different components, fields or constants"
 
 [[ignore]]
 fingerprint = "d2a3d5318e3d9a74"
-reason = "packets with the same field layout; each has its own opcode"
+reason = "server packets: the same field layout; each has its own opcode and fields"
 
 [[ignore]]
 fingerprint = "d85f5ba4af1867f2"
-reason = "quest engine: one function per event or ctx call, same shape"
+reason = "quest engine: one QuestCtx wrapper or event dispatcher per call; each forwards to its own target"
 
 [[ignore]]
 fingerprint = "df893123b646bbb7"
-reason = "quest engine: one function per event or ctx call, same shape"
+reason = "quest engine: one QuestCtx wrapper or event dispatcher per call; each forwards to its own target"
 
 [[ignore]]
 fingerprint = "e4592b6dd7ecc26d"
-reason = "quest engine: one function per event or ctx call, same shape"
-
-[[ignore]]
-fingerprint = "00fa4439fa4fa39f"
-reason = "same-shaped closure over different data"
+reason = "quest engine: one QuestCtx wrapper or event dispatcher per call; each forwards to its own target"
 
 [[ignore]]
 fingerprint = "02f14f2942e61866"
-reason = "packets with the same field layout; each has its own opcode"
+reason = "server packets: the same field layout; each has its own opcode and fields"
 
 [[ignore]]
 fingerprint = "067536b2cd369e0b"
@@ -396,11 +360,11 @@ reason = "same shape over different components, fields or constants"
 
 [[ignore]]
 fingerprint = "0a71b0829c4aa533"
-reason = "same-shaped closure over different data"
+reason = "closures of the same shape over different components, fields or values"
 
 [[ignore]]
 fingerprint = "0ab54de766671934"
-reason = "same-shaped closure over different data"
+reason = "the same few-line component lookup written in place inside different functions; too small to name"
 
 [[ignore]]
 fingerprint = "0d44353a4db1acd9"
@@ -408,14 +372,6 @@ reason = "same shape over different components, fields or constants"
 
 [[ignore]]
 fingerprint = "0dd3266320a2993d"
-reason = "same shape over different components, fields or constants"
-
-[[ignore]]
-fingerprint = "0ee5c7b395b2dbd9"
-reason = "same shape over different components, fields or constants"
-
-[[ignore]]
-fingerprint = "1027450685dce8eb"
 reason = "same shape over different components, fields or constants"
 
 [[ignore]]
@@ -427,24 +383,16 @@ fingerprint = "12b8142ce1d603a3"
 reason = "same shape over different components, fields or constants"
 
 [[ignore]]
-fingerprint = "13f78d3901142247"
-reason = "same shape over different components, fields or constants"
-
-[[ignore]]
 fingerprint = "14a62ec73d0ee0b0"
-reason = "packets with the same field layout; each has its own opcode"
+reason = "server packets: the same field layout; each has its own opcode and fields"
 
 [[ignore]]
 fingerprint = "1526e02a3f3eba41"
-reason = "same shape over different components, fields or constants"
+reason = "server packets: the same field layout; each has its own opcode and fields"
 
 [[ignore]]
 fingerprint = "157413fc179d1de2"
-reason = "packets with the same field layout; each has its own opcode"
-
-[[ignore]]
-fingerprint = "165894e0d769f20c"
-reason = "same shape over different components, fields or constants"
+reason = "server packets: the same field layout; each has its own opcode and fields"
 
 [[ignore]]
 fingerprint = "16e7f6233f964c9e"
@@ -452,7 +400,7 @@ reason = "same shape over different components, fields or constants"
 
 [[ignore]]
 fingerprint = "17384d812ba7e120"
-reason = "same shape over different components, fields or constants"
+reason = "encrypt and decrypt: the same guard around opposite cipher calls"
 
 [[ignore]]
 fingerprint = "188d27aa8accdf2b"
@@ -460,11 +408,11 @@ reason = "same shape over different components, fields or constants"
 
 [[ignore]]
 fingerprint = "1ae864ee0d5faa75"
-reason = "packets with the same field layout; each has its own opcode"
+reason = "server packets: the same field layout; each has its own opcode and fields"
 
 [[ignore]]
 fingerprint = "1c4a397a1e1fce13"
-reason = "script helpers with the same shape over different ids or pages"
+reason = "scripts: helpers of the same shape over each script's own ids, zones, pages or state"
 
 [[ignore]]
 fingerprint = "1e919c284a319f62"
@@ -472,11 +420,7 @@ reason = "same shape over different components, fields or constants"
 
 [[ignore]]
 fingerprint = "1f6361f57bbba455"
-reason = "one command or query per table; same shape, different entity"
-
-[[ignore]]
-fingerprint = "20f13616ba5978fd"
-reason = "same-shaped closure over different data"
+reason = "database: one statement per table or column set; same shape, different SQL and binds"
 
 [[ignore]]
 fingerprint = "22673bbc270a41fe"
@@ -487,12 +431,8 @@ fingerprint = "26bae82bc064e6b7"
 reason = "same shape over different components, fields or constants"
 
 [[ignore]]
-fingerprint = "27fe9a785c7ffe90"
-reason = "same-shaped closure over different data"
-
-[[ignore]]
 fingerprint = "2a1576ac03fb4c7d"
-reason = "same-shaped closure over different data"
+reason = "closures of the same shape over different components, fields or values"
 
 [[ignore]]
 fingerprint = "2b6cd0bdd3cdae81"
@@ -508,7 +448,7 @@ reason = "same shape over different components, fields or constants"
 
 [[ignore]]
 fingerprint = "2f158e9db8fac9c9"
-reason = "packets with the same field layout; each has its own opcode"
+reason = "server packets: the same field layout; each has its own opcode and fields"
 
 [[ignore]]
 fingerprint = "31bf4639e7e024cc"
@@ -520,23 +460,19 @@ reason = "same shape over different components, fields or constants"
 
 [[ignore]]
 fingerprint = "3241a9ecaba7c068"
-reason = "packets with the same field layout; each has its own opcode"
+reason = "server packets: the same field layout; each has its own opcode and fields"
 
 [[ignore]]
 fingerprint = "34e3dc71e3d3271d"
-reason = "same shape over different components, fields or constants"
+reason = "enum tables: each maps its own enum to its own names or ids"
 
 [[ignore]]
 fingerprint = "35b5dd241201e130"
-reason = "one command or query per table; same shape, different entity"
-
-[[ignore]]
-fingerprint = "3805e6822338cc96"
-reason = "script helpers with the same shape over different ids or pages"
+reason = "database: one statement per table or column set; same shape, different SQL and binds"
 
 [[ignore]]
 fingerprint = "3afcb83cf33df9a0"
-reason = "packets with the same field layout; each has its own opcode"
+reason = "server packets: the same field layout; each has its own opcode and fields"
 
 [[ignore]]
 fingerprint = "3b18707c4211e65e"
@@ -544,7 +480,7 @@ reason = "same shape over different components, fields or constants"
 
 [[ignore]]
 fingerprint = "3c947428f71cd93d"
-reason = "same-shaped closure over different data"
+reason = "closures of the same shape over different components, fields or values"
 
 [[ignore]]
 fingerprint = "3cc6441b2518b5cb"
@@ -556,11 +492,7 @@ reason = "same shape over different components, fields or constants"
 
 [[ignore]]
 fingerprint = "4102a6b21ce41872"
-reason = "same shape over different components, fields or constants"
-
-[[ignore]]
-fingerprint = "42bcfe6a60e57b3d"
-reason = "same shape over different components, fields or constants"
+reason = "enum tables: each maps its own enum to its own names or ids"
 
 [[ignore]]
 fingerprint = "430cb41601828589"
@@ -568,15 +500,11 @@ reason = "same shape over different components, fields or constants"
 
 [[ignore]]
 fingerprint = "442de945ebcf18f0"
-reason = "same-shaped closure over different data"
+reason = "closures of the same shape over different components, fields or values"
 
 [[ignore]]
 fingerprint = "4483de5ca768e561"
 reason = "same shape over different components, fields or constants"
-
-[[ignore]]
-fingerprint = "479569874683d8b9"
-reason = "quest engine: one function per event or ctx call, same shape"
 
 [[ignore]]
 fingerprint = "4a30f0315ac4793e"
@@ -592,31 +520,27 @@ reason = "same shape over different components, fields or constants"
 
 [[ignore]]
 fingerprint = "4fa4d4d2f5aabf4e"
-reason = "same-shaped closure over different data"
+reason = "the same few-line component lookup written in place inside different functions; too small to name"
 
 [[ignore]]
 fingerprint = "513e1a9d5ddcbe23"
-reason = "same-shaped closure over different data"
+reason = "closures of the same shape over different components, fields or values"
 
 [[ignore]]
 fingerprint = "53ef600bc2c8dd86"
-reason = "same-shaped closure over different data"
+reason = "closures of the same shape over different components, fields or values"
 
 [[ignore]]
 fingerprint = "5418b095108dd019"
-reason = "one command or query per table; same shape, different entity"
+reason = "database: one statement per table or column set; same shape, different SQL and binds"
 
 [[ignore]]
 fingerprint = "546cba612a3db30b"
 reason = "same shape over different components, fields or constants"
 
 [[ignore]]
-fingerprint = "547af90246c31c5e"
-reason = "same shape over different components, fields or constants"
-
-[[ignore]]
 fingerprint = "549586d154f82967"
-reason = "packets with the same field layout; each has its own opcode"
+reason = "server packets: the same field layout; each has its own opcode and fields"
 
 [[ignore]]
 fingerprint = "54a46970c4aca46d"
@@ -624,31 +548,23 @@ reason = "same shape over different components, fields or constants"
 
 [[ignore]]
 fingerprint = "554f219f571367c5"
-reason = "same-shaped closure over different data"
+reason = "the same few-line component lookup written in place inside different functions; too small to name"
 
 [[ignore]]
 fingerprint = "56364a03d39a20c3"
-reason = "packets with the same field layout; each has its own opcode"
+reason = "client packets: readers with the same field layout; each reads its own packet"
 
 [[ignore]]
 fingerprint = "572b7eb38358b0af"
 reason = "same shape over different components, fields or constants"
 
 [[ignore]]
-fingerprint = "57988770cccf4e49"
-reason = "packets with the same field layout; each has its own opcode"
-
-[[ignore]]
 fingerprint = "5de74c7d73317986"
 reason = "same shape over different components, fields or constants"
 
 [[ignore]]
-fingerprint = "5e4f961d5123f7c2"
-reason = "same shape over different components, fields or constants"
-
-[[ignore]]
 fingerprint = "5ed6fe4a98be947f"
-reason = "script helpers with the same shape over different ids or pages"
+reason = "scripts: helpers of the same shape over each script's own ids, zones, pages or state"
 
 [[ignore]]
 fingerprint = "614110440c1878bc"
@@ -660,7 +576,7 @@ reason = "same shape over different components, fields or constants"
 
 [[ignore]]
 fingerprint = "6570fe246dcae3e2"
-reason = "same shape over different components, fields or constants"
+reason = "two admin usage replies with different text"
 
 [[ignore]]
 fingerprint = "660b03f79d4318ff"
@@ -668,7 +584,7 @@ reason = "same shape over different components, fields or constants"
 
 [[ignore]]
 fingerprint = "15276bd1a52de722"
-reason = "quest engine: one function per event or ctx call, same shape"
+reason = "quest engine: one QuestCtx wrapper or event dispatcher per call; each forwards to its own target"
 
 [[ignore]]
 fingerprint = "697e0ec84c7d16c9"
@@ -676,27 +592,19 @@ reason = "same shape over different components, fields or constants"
 
 [[ignore]]
 fingerprint = "69e056bcc027756e"
-reason = "packets with the same field layout; each has its own opcode"
-
-[[ignore]]
-fingerprint = "6a00f78dde9725c1"
-reason = "same shape over different components, fields or constants"
+reason = "server packets: the same field layout; each has its own opcode and fields"
 
 [[ignore]]
 fingerprint = "6adc507529a6cd33"
-reason = "packets with the same field layout; each has its own opcode"
+reason = "server packets: the same field layout; each has its own opcode and fields"
 
 [[ignore]]
 fingerprint = "6d50459c0edbc65c"
-reason = "script helpers with the same shape over different ids or pages"
-
-[[ignore]]
-fingerprint = "6d72bebd99ce6183"
-reason = "same-shaped closure over different data"
+reason = "scripts: helpers of the same shape over each script's own ids, zones, pages or state"
 
 [[ignore]]
 fingerprint = "6ef72cc0872bd815"
-reason = "script helpers with the same shape over different ids or pages"
+reason = "scripts: helpers of the same shape over each script's own ids, zones, pages or state"
 
 [[ignore]]
 fingerprint = "6f0906e3a15dbfbb"
@@ -704,11 +612,11 @@ reason = "same shape over different components, fields or constants"
 
 [[ignore]]
 fingerprint = "6f1c840dd1e60db8"
-reason = "one command or query per table; same shape, different entity"
+reason = "database: one statement per table or column set; same shape, different SQL and binds"
 
 [[ignore]]
 fingerprint = "6f1f0b04cfd26857"
-reason = "one command or query per table; same shape, different entity"
+reason = "database: one statement per table or column set; same shape, different SQL and binds"
 
 [[ignore]]
 fingerprint = "6f3afcf2ce5c0a28"
@@ -716,11 +624,11 @@ reason = "same shape over different components, fields or constants"
 
 [[ignore]]
 fingerprint = "70a75fead51534c9"
-reason = "same-shaped closure over different data"
+reason = "the same few-line component lookup written in place inside different functions; too small to name"
 
 [[ignore]]
 fingerprint = "70d6876b73c98a6f"
-reason = "one command or query per table; same shape, different entity"
+reason = "database: one statement per table or column set; same shape, different SQL and binds"
 
 [[ignore]]
 fingerprint = "7346dbc31de87bf3"
@@ -728,19 +636,19 @@ reason = "same shape over different components, fields or constants"
 
 [[ignore]]
 fingerprint = "74067794df7028fc"
-reason = "script helpers with the same shape over different ids or pages"
+reason = "scripts: helpers of the same shape over each script's own ids, zones, pages or state"
 
 [[ignore]]
 fingerprint = "7614e0745097bb92"
-reason = "script helpers with the same shape over different ids or pages"
+reason = "scripts: helpers of the same shape over each script's own ids, zones, pages or state"
 
 [[ignore]]
 fingerprint = "76243acfe19ad5df"
-reason = "packets with the same field layout; each has its own opcode"
+reason = "server packets: the same field layout; each has its own opcode and fields"
 
 [[ignore]]
 fingerprint = "78151a2faa225fc9"
-reason = "config: same shape over different keys or types"
+reason = "enum tables: each maps its own enum to its own names or ids"
 
 [[ignore]]
 fingerprint = "7875bbcf8dddbdc0"
@@ -752,11 +660,11 @@ reason = "same shape over different components, fields or constants"
 
 [[ignore]]
 fingerprint = "790f3d771258443e"
-reason = "same shape over different components, fields or constants"
+reason = "enum tables: each maps its own enum to its own names or ids"
 
 [[ignore]]
 fingerprint = "7ae54423c5eac628"
-reason = "packets with the same field layout; each has its own opcode"
+reason = "server packets: the same field layout; each has its own opcode and fields"
 
 [[ignore]]
 fingerprint = "7b7fefe7a7954ab5"
@@ -764,7 +672,7 @@ reason = "same shape over different components, fields or constants"
 
 [[ignore]]
 fingerprint = "7c16e33418d5412f"
-reason = "same-shaped closure over different data"
+reason = "the same few-line component lookup written in place inside different functions; too small to name"
 
 [[ignore]]
 fingerprint = "7d3aac8fc92e8171"
@@ -772,15 +680,11 @@ reason = "same shape over different components, fields or constants"
 
 [[ignore]]
 fingerprint = "7f0227b41fadcab6"
-reason = "one command or query per table; same shape, different entity"
+reason = "database: one statement per table or column set; same shape, different SQL and binds"
 
 [[ignore]]
 fingerprint = "7f2ab949ab491197"
-reason = "packets with the same field layout; each has its own opcode"
-
-[[ignore]]
-fingerprint = "82b55baa2e01a537"
-reason = "same shape over different components, fields or constants"
+reason = "server packets: the same field layout; each has its own opcode and fields"
 
 [[ignore]]
 fingerprint = "82c07de159103254"
@@ -812,7 +716,7 @@ reason = "same shape over different components, fields or constants"
 
 [[ignore]]
 fingerprint = "8a8319bbb78af1f9"
-reason = "packets with the same field layout; each has its own opcode"
+reason = "server packets: the same field layout; each has its own opcode and fields"
 
 [[ignore]]
 fingerprint = "8b000eddcd061c67"
@@ -820,7 +724,7 @@ reason = "same shape over different components, fields or constants"
 
 [[ignore]]
 fingerprint = "8bbcd776bc125036"
-reason = "same-shaped closure over different data"
+reason = "the same few-line component lookup written in place inside different functions; too small to name"
 
 [[ignore]]
 fingerprint = "8d3ea06925793638"
@@ -828,27 +732,23 @@ reason = "same shape over different components, fields or constants"
 
 [[ignore]]
 fingerprint = "90a780341c553fe4"
-reason = "same shape over different components, fields or constants"
+reason = "enum tables: each maps its own enum to its own names or ids"
 
 [[ignore]]
 fingerprint = "920d0501ce3e9ba6"
-reason = "packets with the same field layout; each has its own opcode"
+reason = "server packets: the same field layout; each has its own opcode and fields"
 
 [[ignore]]
 fingerprint = "9476eb3d7dc5f6fb"
-reason = "one command or query per table; same shape, different entity"
-
-[[ignore]]
-fingerprint = "95fea739709cb9ed"
-reason = "same shape over different components, fields or constants"
+reason = "database: one statement per table or column set; same shape, different SQL and binds"
 
 [[ignore]]
 fingerprint = "98cbc696e1475ffa"
-reason = "quest engine: one function per event or ctx call, same shape"
+reason = "quest engine: one QuestCtx wrapper or event dispatcher per call; each forwards to its own target"
 
 [[ignore]]
 fingerprint = "9a432b191757f222"
-reason = "same-shaped closure over different data"
+reason = "closures of the same shape over different components, fields or values"
 
 [[ignore]]
 fingerprint = "9d5ec0c509100f20"
@@ -859,20 +759,12 @@ fingerprint = "9f32ae36ad4f3428"
 reason = "same shape over different components, fields or constants"
 
 [[ignore]]
-fingerprint = "9fde87cecdc196ff"
-reason = "same shape over different components, fields or constants"
-
-[[ignore]]
 fingerprint = "a22dcee50feb2c52"
-reason = "same-shaped closure over different data"
+reason = "closures of the same shape over different components, fields or values"
 
 [[ignore]]
 fingerprint = "a64f322a146ea65b"
-reason = "quest engine: one function per event or ctx call, same shape"
-
-[[ignore]]
-fingerprint = "a7a4f852e523da64"
-reason = "same shape over different components, fields or constants"
+reason = "quest engine: one QuestCtx wrapper or event dispatcher per call; each forwards to its own target"
 
 [[ignore]]
 fingerprint = "a9777baa98ea785a"
@@ -880,7 +772,7 @@ reason = "same shape over different components, fields or constants"
 
 [[ignore]]
 fingerprint = "a9a6eb90140bfced"
-reason = "same-shaped closure over different data"
+reason = "closures of the same shape over different components, fields or values"
 
 [[ignore]]
 fingerprint = "aab6924393f6bd10"
@@ -888,15 +780,15 @@ reason = "same shape over different components, fields or constants"
 
 [[ignore]]
 fingerprint = "ab70a78eabe76ebc"
-reason = "quest engine: one function per event or ctx call, same shape"
+reason = "quest engine: one QuestCtx wrapper or event dispatcher per call; each forwards to its own target"
 
 [[ignore]]
 fingerprint = "ad880474b85d5ed1"
-reason = "script helpers with the same shape over different ids or pages"
+reason = "scripts: helpers of the same shape over each script's own ids, zones, pages or state"
 
 [[ignore]]
 fingerprint = "ae571099d0b051d9"
-reason = "quest engine: one function per event or ctx call, same shape"
+reason = "quest engine: one QuestCtx wrapper or event dispatcher per call; each forwards to its own target"
 
 [[ignore]]
 fingerprint = "b1d49bc447cc6746"
@@ -904,7 +796,7 @@ reason = "same shape over different components, fields or constants"
 
 [[ignore]]
 fingerprint = "b4b8fa81bdbdca9c"
-reason = "script helpers with the same shape over different ids or pages"
+reason = "scripts: helpers of the same shape over each script's own ids, zones, pages or state"
 
 [[ignore]]
 fingerprint = "bb34faa3156e4f56"
@@ -916,7 +808,7 @@ reason = "same shape over different components, fields or constants"
 
 [[ignore]]
 fingerprint = "c007c6b6bce3f6c7"
-reason = "packets with the same field layout; each has its own opcode"
+reason = "server packets: the same field layout; each has its own opcode and fields"
 
 [[ignore]]
 fingerprint = "c24d5f2a799d0f6c"
@@ -928,7 +820,7 @@ reason = "same shape over different components, fields or constants"
 
 [[ignore]]
 fingerprint = "c2d0641f8aa6a2d6"
-reason = "same-shaped closure over different data"
+reason = "closures of the same shape over different components, fields or values"
 
 [[ignore]]
 fingerprint = "c37b25f2f1abcc6d"
@@ -952,7 +844,7 @@ reason = "same shape over different components, fields or constants"
 
 [[ignore]]
 fingerprint = "cae3a59544199b79"
-reason = "packets with the same field layout; each has its own opcode"
+reason = "server packets: the same field layout; each has its own opcode and fields"
 
 [[ignore]]
 fingerprint = "cb0c0bd4a9cfee55"
@@ -968,35 +860,31 @@ reason = "same shape over different components, fields or constants"
 
 [[ignore]]
 fingerprint = "cf6ee93ae9f14294"
-reason = "same-shaped closure over different data"
+reason = "closures of the same shape over different components, fields or values"
 
 [[ignore]]
 fingerprint = "d0436f072927ad30"
-reason = "quest engine: one function per event or ctx call, same shape"
-
-[[ignore]]
-fingerprint = "d0b9b1daa46b97db"
-reason = "same shape over different components, fields or constants"
+reason = "quest engine: one QuestCtx wrapper or event dispatcher per call; each forwards to its own target"
 
 [[ignore]]
 fingerprint = "d304a9546602fa88"
-reason = "one command or query per table; same shape, different entity"
+reason = "database: one statement per table or column set; same shape, different SQL and binds"
 
 [[ignore]]
 fingerprint = "d45e7c06c3694b41"
-reason = "same-shaped closure over different data"
+reason = "the same few-line component lookup written in place inside different functions; too small to name"
 
 [[ignore]]
 fingerprint = "d6cc2754c6039dc9"
-reason = "script helpers with the same shape over different ids or pages"
+reason = "scripts: helpers of the same shape over each script's own ids, zones, pages or state"
 
 [[ignore]]
 fingerprint = "d8167f79b3db4dab"
-reason = "same shape over different components, fields or constants"
+reason = "enum tables: each maps its own enum to its own names or ids"
 
 [[ignore]]
 fingerprint = "d866f10f995e67e1"
-reason = "quest engine: one function per event or ctx call, same shape"
+reason = "quest engine: one QuestCtx wrapper or event dispatcher per call; each forwards to its own target"
 
 [[ignore]]
 fingerprint = "755a9dff0f1a614e"
@@ -1004,7 +892,7 @@ reason = "same shape over different components, fields or constants"
 
 [[ignore]]
 fingerprint = "dad2a403a1fee991"
-reason = "packets with the same field layout; each has its own opcode"
+reason = "server packets: the same field layout; each has its own opcode and fields"
 
 [[ignore]]
 fingerprint = "df3a3c6db90dac92"
@@ -1016,15 +904,11 @@ reason = "same shape over different components, fields or constants"
 
 [[ignore]]
 fingerprint = "e06626dba027c866"
-reason = "same shape over different components, fields or constants"
+reason = "database: one statement per table or column set; same shape, different SQL and binds"
 
 [[ignore]]
 fingerprint = "e08eeb8c026e7744"
 reason = "same shape over different components, fields or constants"
-
-[[ignore]]
-fingerprint = "e108c912fe155e4c"
-reason = "quest engine: one function per event or ctx call, same shape"
 
 [[ignore]]
 fingerprint = "e292bb63d9fe7fb5"
@@ -1036,10 +920,6 @@ reason = "same shape over different components, fields or constants"
 
 [[ignore]]
 fingerprint = "e691605b13aa06c9"
-reason = "same shape over different components, fields or constants"
-
-[[ignore]]
-fingerprint = "e6aba30e5ccf4d6f"
 reason = "same shape over different components, fields or constants"
 
 [[ignore]]
@@ -1056,15 +936,11 @@ reason = "same shape over different components, fields or constants"
 
 [[ignore]]
 fingerprint = "ec9653d1ed54431f"
-reason = "same-shaped closure over different data"
+reason = "the same few-line component lookup written in place inside different functions; too small to name"
 
 [[ignore]]
 fingerprint = "eef4b7191f0213bc"
-reason = "script helpers with the same shape over different ids or pages"
-
-[[ignore]]
-fingerprint = "ef23ea24f8d37dd7"
-reason = "packets with the same field layout; each has its own opcode"
+reason = "scripts: helpers of the same shape over each script's own ids, zones, pages or state"
 
 [[ignore]]
 fingerprint = "f158dde3d31b2bbc"
@@ -1076,7 +952,7 @@ reason = "same shape over different components, fields or constants"
 
 [[ignore]]
 fingerprint = "f45a7024f6861f7a"
-reason = "script helpers with the same shape over different ids or pages"
+reason = "scripts: helpers of the same shape over each script's own ids, zones, pages or state"
 
 [[ignore]]
 fingerprint = "f496483f7aa257ec"
@@ -1088,11 +964,11 @@ reason = "same shape over different components, fields or constants"
 
 [[ignore]]
 fingerprint = "fc7b8ce9dd083523"
-reason = "quest engine: one function per event or ctx call, same shape"
+reason = "quest engine: one QuestCtx wrapper or event dispatcher per call; each forwards to its own target"
 
 [[ignore]]
 fingerprint = "fd423b4066e0035b"
-reason = "same shape over different components, fields or constants"
+reason = "enum tables: each maps its own enum to its own names or ids"
 
 [[ignore]]
 fingerprint = "fd5f8bb0f51cb4f7"
@@ -1100,1699 +976,1167 @@ reason = "same shape over different components, fields or constants"
 
 [[ignore]]
 fingerprint = "28390379e513672e"
-reason = "quest hooks with the same shape; siblings differ in pages or conditions, one file per quest kept"
-
-[[ignore]]
-fingerprint = "6dcd0e27dd98b943"
-reason = "quest hooks with the same shape; siblings differ in pages or conditions, one file per quest kept"
+reason = "quest scripts: the same hook shape; each quest has its own NPCs, items, steps and pages"
 
 [[ignore]]
 fingerprint = "9de18888f9894856"
-reason = "quest hooks with the same shape; siblings differ in pages or conditions, one file per quest kept"
+reason = "quest scripts: the same hook shape; each quest has its own NPCs, items, steps and pages"
 
 [[ignore]]
 fingerprint = "f4b2c2678b3e8658"
-reason = "quest hooks with the same shape; siblings differ in pages or conditions, one file per quest kept"
+reason = "quest scripts: the same hook shape; each quest has its own NPCs, items, steps and pages"
 
 [[ignore]]
 fingerprint = "794eb07e50f132b3"
-reason = "quest hooks with the same shape; siblings differ in pages or conditions, one file per quest kept"
+reason = "quest scripts: the same hook shape; each quest has its own NPCs, items, steps and pages"
 
 [[ignore]]
 fingerprint = "c3d0f9c031c13211"
-reason = "quest hooks with the same shape; siblings differ in pages or conditions, one file per quest kept"
+reason = "quest scripts: the same hook shape; each quest has its own NPCs, items, steps and pages"
 
 [[ignore]]
 fingerprint = "ffcc274c00d11c79"
-reason = "quest hooks with the same shape; siblings differ in pages or conditions, one file per quest kept"
+reason = "quest scripts: the same hook shape; each quest has its own NPCs, items, steps and pages"
 
 [[ignore]]
 fingerprint = "1ff17a3f33ce8cc5"
-reason = "quest hooks with the same shape; siblings differ in pages or conditions, one file per quest kept"
+reason = "quest scripts: the same hook shape; each quest has its own NPCs, items, steps and pages"
 
 [[ignore]]
 fingerprint = "64016885dd565fc7"
-reason = "quest hooks with the same shape; siblings differ in pages or conditions, one file per quest kept"
+reason = "quest scripts: the same hook shape; each quest has its own NPCs, items, steps and pages"
 
 [[ignore]]
 fingerprint = "9c531232f87e8346"
-reason = "quest hooks with the same shape; siblings differ in pages or conditions, one file per quest kept"
+reason = "scripts: helpers of the same shape over each script's own ids, zones, pages or state"
 
 [[ignore]]
 fingerprint = "e53899584fedaf71"
-reason = "quest hooks with the same shape; siblings differ in pages or conditions, one file per quest kept"
+reason = "quest scripts: the same hook shape; each quest has its own NPCs, items, steps and pages"
 
 [[ignore]]
 fingerprint = "3a9c4e06c124d9a4"
-reason = "quest hooks with the same shape; siblings differ in pages or conditions, one file per quest kept"
+reason = "quest scripts: the same hook shape; each quest has its own NPCs, items, steps and pages"
 
 [[ignore]]
 fingerprint = "703edbe2f464b301"
-reason = "quest hooks with the same shape; siblings differ in pages or conditions, one file per quest kept"
+reason = "quest scripts: the same hook shape; each quest has its own NPCs, items, steps and pages"
 
 [[ignore]]
 fingerprint = "a35379310c14d3be"
-reason = "quest hooks with the same shape; siblings differ in pages or conditions, one file per quest kept"
-
-[[ignore]]
-fingerprint = "04a3abeaf39b5caf"
-reason = "quest hooks with the same shape; siblings differ in pages or conditions, one file per quest kept"
+reason = "quest scripts: the same hook shape; each quest has its own NPCs, items, steps and pages"
 
 [[ignore]]
 fingerprint = "2bf7bc48ba40633c"
-reason = "quest hooks with the same shape; siblings differ in pages or conditions, one file per quest kept"
-
-[[ignore]]
-fingerprint = "703f6577c4a8b0f0"
-reason = "quest hooks with the same shape; siblings differ in pages or conditions, one file per quest kept"
+reason = "quest scripts: the same hook shape; each quest has its own NPCs, items, steps and pages"
 
 [[ignore]]
 fingerprint = "c18b2ccc64ead5fa"
-reason = "quest hooks with the same shape; siblings differ in pages or conditions, one file per quest kept"
+reason = "quest scripts: the same hook shape; each quest has its own NPCs, items, steps and pages"
 
 [[ignore]]
 fingerprint = "d61c0bb64623f71c"
-reason = "quest hooks with the same shape; siblings differ in pages or conditions, one file per quest kept"
+reason = "quest scripts: the same hook shape; each quest has its own NPCs, items, steps and pages"
 
 [[ignore]]
 fingerprint = "fb688fead31d946c"
-reason = "quest hooks with the same shape; siblings differ in pages or conditions, one file per quest kept"
-
-[[ignore]]
-fingerprint = "0bd052a92ae4105c"
-reason = "quest hooks with the same shape; siblings differ in pages or conditions, one file per quest kept"
+reason = "quest scripts: the same hook shape; each quest has its own NPCs, items, steps and pages"
 
 [[ignore]]
 fingerprint = "35b6ccc6d20015ba"
-reason = "quest hooks with the same shape; siblings differ in pages or conditions, one file per quest kept"
+reason = "quest scripts: the same hook shape; each quest has its own NPCs, items, steps and pages"
 
 [[ignore]]
 fingerprint = "6d793fc01f5b905d"
-reason = "quest hooks with the same shape; siblings differ in pages or conditions, one file per quest kept"
+reason = "quest scripts: the same hook shape; each quest has its own NPCs, items, steps and pages"
 
 [[ignore]]
 fingerprint = "70e87312d96e678e"
-reason = "quest hooks with the same shape; siblings differ in pages or conditions, one file per quest kept"
+reason = "quest scripts: the same hook shape; each quest has its own NPCs, items, steps and pages"
 
 [[ignore]]
 fingerprint = "9374657abcd06b33"
-reason = "quest hooks with the same shape; siblings differ in pages or conditions, one file per quest kept"
+reason = "quest scripts: the same hook shape; each quest has its own NPCs, items, steps and pages"
 
 [[ignore]]
 fingerprint = "dc8c157c9b113e9a"
-reason = "quest hooks with the same shape; siblings differ in pages or conditions, one file per quest kept"
+reason = "quest scripts: the same small hook body in different quests; each ports its own Java script and changes on its own"
 
 [[ignore]]
 fingerprint = "f042682a43bdcaeb"
-reason = "quest hooks with the same shape; siblings differ in pages or conditions, one file per quest kept"
+reason = "quest scripts: the same hook shape; each quest has its own NPCs, items, steps and pages"
 
 [[ignore]]
 fingerprint = "03e704443977c58f"
-reason = "quest hooks with the same shape; siblings differ in pages or conditions, one file per quest kept"
+reason = "quest scripts: the same hook shape; each quest has its own NPCs, items, steps and pages"
 
 [[ignore]]
 fingerprint = "1e603bde0555381a"
-reason = "quest hooks with the same shape; siblings differ in pages or conditions, one file per quest kept"
-
-[[ignore]]
-fingerprint = "238aea141ffe20b8"
-reason = "quest hooks with the same shape; siblings differ in pages or conditions, one file per quest kept"
-
-[[ignore]]
-fingerprint = "6807b6a9452da0bd"
-reason = "quest hooks with the same shape; siblings differ in pages or conditions, one file per quest kept"
-
-[[ignore]]
-fingerprint = "a34d5d389e773d0e"
-reason = "quest hooks with the same shape; siblings differ in pages or conditions, one file per quest kept"
+reason = "quest scripts: the same hook shape; each quest has its own NPCs, items, steps and pages"
 
 [[ignore]]
 fingerprint = "cc48d51adac22a0d"
-reason = "quest hooks with the same shape; siblings differ in pages or conditions, one file per quest kept"
+reason = "quest scripts: the same hook shape; each quest has its own NPCs, items, steps and pages"
 
 [[ignore]]
 fingerprint = "e8053ff9595b4852"
-reason = "quest hooks with the same shape; siblings differ in pages or conditions, one file per quest kept"
+reason = "quest scripts: the same hook shape; each quest has its own NPCs, items, steps and pages"
 
 [[ignore]]
 fingerprint = "eba8983e5edb3ffa"
-reason = "quest hooks with the same shape; siblings differ in pages or conditions, one file per quest kept"
+reason = "quest scripts: the same hook shape; each quest has its own NPCs, items, steps and pages"
 
 [[ignore]]
 fingerprint = "f8f8f665dc9ff4ba"
-reason = "quest hooks with the same shape; siblings differ in pages or conditions, one file per quest kept"
+reason = "quest scripts: the same hook shape; each quest has its own NPCs, items, steps and pages"
 
 [[ignore]]
 fingerprint = "05566f9fd595e915"
-reason = "quest hooks with the same shape; siblings differ in pages or conditions, one file per quest kept"
+reason = "quest scripts: the same hook shape; each quest has its own NPCs, items, steps and pages"
 
 [[ignore]]
 fingerprint = "05dbbdb560b20ec8"
-reason = "quest hooks with the same shape; siblings differ in pages or conditions, one file per quest kept"
-
-[[ignore]]
-fingerprint = "0688d74c3f18055b"
-reason = "quest hooks with the same shape; siblings differ in pages or conditions, one file per quest kept"
+reason = "quest scripts: the same hook shape; each quest has its own NPCs, items, steps and pages"
 
 [[ignore]]
 fingerprint = "139ab061b57360fe"
-reason = "quest hooks with the same shape; siblings differ in pages or conditions, one file per quest kept"
+reason = "quest scripts: the same hook shape; each quest has its own NPCs, items, steps and pages"
 
 [[ignore]]
 fingerprint = "14603b072699b0f4"
-reason = "quest hooks with the same shape; siblings differ in pages or conditions, one file per quest kept"
+reason = "quest scripts: the same hook shape; each quest has its own NPCs, items, steps and pages"
 
 [[ignore]]
 fingerprint = "273fdf5077b1ef64"
-reason = "quest hooks with the same shape; siblings differ in pages or conditions, one file per quest kept"
+reason = "quest scripts: the same hook shape; each quest has its own NPCs, items, steps and pages"
 
 [[ignore]]
 fingerprint = "4266cd1e6c21d06c"
-reason = "quest hooks with the same shape; siblings differ in pages or conditions, one file per quest kept"
+reason = "quest scripts: the same hook shape; each quest has its own NPCs, items, steps and pages"
 
 [[ignore]]
 fingerprint = "5ab6cf89a7e14e5d"
-reason = "quest hooks with the same shape; siblings differ in pages or conditions, one file per quest kept"
+reason = "quest scripts: the same small hook body in different quests; each ports its own Java script and changes on its own"
 
 [[ignore]]
 fingerprint = "71deae5dc72b67d3"
-reason = "quest hooks with the same shape; siblings differ in pages or conditions, one file per quest kept"
+reason = "quest scripts: the same hook shape; each quest has its own NPCs, items, steps and pages"
 
 [[ignore]]
 fingerprint = "86fee0f585d10c43"
-reason = "quest hooks with the same shape; siblings differ in pages or conditions, one file per quest kept"
+reason = "quest scripts: the same hook shape; each quest has its own NPCs, items, steps and pages"
 
 [[ignore]]
 fingerprint = "8797830770299b02"
-reason = "quest hooks with the same shape; siblings differ in pages or conditions, one file per quest kept"
+reason = "quest scripts: the same hook shape; each quest has its own NPCs, items, steps and pages"
 
 [[ignore]]
 fingerprint = "aa25dab0cff8e9c2"
-reason = "quest hooks with the same shape; siblings differ in pages or conditions, one file per quest kept"
-
-[[ignore]]
-fingerprint = "bf8df898a28529ad"
-reason = "quest hooks with the same shape; siblings differ in pages or conditions, one file per quest kept"
+reason = "quest scripts: the same hook shape; each quest has its own NPCs, items, steps and pages"
 
 [[ignore]]
 fingerprint = "05759c64ba75c744"
-reason = "quest hooks with the same shape; siblings differ in pages or conditions, one file per quest kept"
+reason = "quest scripts: the same hook shape; each quest has its own NPCs, items, steps and pages"
 
 [[ignore]]
 fingerprint = "21f2da9fc8ea576f"
-reason = "quest hooks with the same shape; siblings differ in pages or conditions, one file per quest kept"
-
-[[ignore]]
-fingerprint = "3877ae9cf35569cb"
-reason = "quest hooks with the same shape; siblings differ in pages or conditions, one file per quest kept"
+reason = "quest scripts: the same hook shape; each quest has its own NPCs, items, steps and pages"
 
 [[ignore]]
 fingerprint = "46b323afd0f1b836"
-reason = "quest hooks with the same shape; siblings differ in pages or conditions, one file per quest kept"
+reason = "quest scripts: the same hook shape; each quest has its own NPCs, items, steps and pages"
 
 [[ignore]]
 fingerprint = "520573e8796f1e34"
-reason = "quest hooks with the same shape; siblings differ in pages or conditions, one file per quest kept"
+reason = "quest scripts: the same hook shape; each quest has its own NPCs, items, steps and pages"
 
 [[ignore]]
 fingerprint = "57533a872c2fc09b"
-reason = "quest hooks with the same shape; siblings differ in pages or conditions, one file per quest kept"
+reason = "quest scripts: the same hook shape; each quest has its own NPCs, items, steps and pages"
 
 [[ignore]]
 fingerprint = "750e080ffa74fc5b"
-reason = "quest hooks with the same shape; siblings differ in pages or conditions, one file per quest kept"
-
-[[ignore]]
-fingerprint = "792b3dcdee7c504e"
-reason = "quest hooks with the same shape; siblings differ in pages or conditions, one file per quest kept"
+reason = "quest scripts: the same small hook body in different quests; each ports its own Java script and changes on its own"
 
 [[ignore]]
 fingerprint = "847ec9c4dd434c40"
-reason = "quest hooks with the same shape; siblings differ in pages or conditions, one file per quest kept"
+reason = "quest scripts: the same hook shape; each quest has its own NPCs, items, steps and pages"
 
 [[ignore]]
 fingerprint = "ae4ec7c83962297d"
-reason = "quest hooks with the same shape; siblings differ in pages or conditions, one file per quest kept"
+reason = "quest scripts: the same hook shape; each quest has its own NPCs, items, steps and pages"
 
 [[ignore]]
 fingerprint = "b41252ecce01a562"
-reason = "quest hooks with the same shape; siblings differ in pages or conditions, one file per quest kept"
+reason = "quest scripts: the same hook shape; each quest has its own NPCs, items, steps and pages"
 
 [[ignore]]
 fingerprint = "c9c8b0ea91fd747c"
-reason = "quest hooks with the same shape; siblings differ in pages or conditions, one file per quest kept"
+reason = "quest scripts: the same hook shape; each quest has its own NPCs, items, steps and pages"
 
 [[ignore]]
 fingerprint = "d1cd760124395cf2"
-reason = "quest hooks with the same shape; siblings differ in pages or conditions, one file per quest kept"
-
-[[ignore]]
-fingerprint = "e8dc608a24913529"
-reason = "quest hooks with the same shape; siblings differ in pages or conditions, one file per quest kept"
+reason = "quest scripts: the same hook shape; each quest has its own NPCs, items, steps and pages"
 
 [[ignore]]
 fingerprint = "f8e491465a32b72e"
-reason = "quest hooks with the same shape; siblings differ in pages or conditions, one file per quest kept"
-
-[[ignore]]
-fingerprint = "01d727067109b966"
-reason = "quest hooks with the same shape; siblings differ in pages or conditions, one file per quest kept"
+reason = "quest scripts: the same hook shape; each quest has its own NPCs, items, steps and pages"
 
 [[ignore]]
 fingerprint = "0b764de146daa8c6"
-reason = "quest hooks with the same shape; siblings differ in pages or conditions, one file per quest kept"
-
-[[ignore]]
-fingerprint = "115e87368b9927ec"
-reason = "quest hooks with the same shape; siblings differ in pages or conditions, one file per quest kept"
+reason = "quest scripts: the same hook shape; each quest has its own NPCs, items, steps and pages"
 
 [[ignore]]
 fingerprint = "124e26f696ea0967"
-reason = "quest hooks with the same shape; siblings differ in pages or conditions, one file per quest kept"
-
-[[ignore]]
-fingerprint = "1372461a6ecbc746"
-reason = "quest hooks with the same shape; siblings differ in pages or conditions, one file per quest kept"
-
-[[ignore]]
-fingerprint = "140a9b03c5133a75"
-reason = "quest hooks with the same shape; siblings differ in pages or conditions, one file per quest kept"
+reason = "quest scripts: the same hook shape; each quest has its own NPCs, items, steps and pages"
 
 [[ignore]]
 fingerprint = "1530ccc81719277e"
-reason = "quest hooks with the same shape; siblings differ in pages or conditions, one file per quest kept"
+reason = "quest scripts: the same hook shape; each quest has its own NPCs, items, steps and pages"
 
 [[ignore]]
 fingerprint = "2ca66f873f8c02ac"
-reason = "quest hooks with the same shape; siblings differ in pages or conditions, one file per quest kept"
-
-[[ignore]]
-fingerprint = "3a122a68ab2bfb47"
-reason = "quest hooks with the same shape; siblings differ in pages or conditions, one file per quest kept"
+reason = "quest scripts: the same small hook body in different quests; each ports its own Java script and changes on its own"
 
 [[ignore]]
 fingerprint = "45bfe073f5067834"
-reason = "quest hooks with the same shape; siblings differ in pages or conditions, one file per quest kept"
+reason = "quest scripts: the same hook shape; each quest has its own NPCs, items, steps and pages"
 
 [[ignore]]
 fingerprint = "4c256cd514fd2562"
-reason = "quest hooks with the same shape; siblings differ in pages or conditions, one file per quest kept"
+reason = "quest scripts: the same hook shape; each quest has its own NPCs, items, steps and pages"
 
 [[ignore]]
 fingerprint = "56fcec2cb14f9735"
-reason = "quest hooks with the same shape; siblings differ in pages or conditions, one file per quest kept"
+reason = "quest scripts: the same hook shape; each quest has its own NPCs, items, steps and pages"
 
 [[ignore]]
 fingerprint = "5c6131cca651a4b6"
-reason = "quest hooks with the same shape; siblings differ in pages or conditions, one file per quest kept"
+reason = "quest scripts: the same small hook body in different quests; each ports its own Java script and changes on its own"
 
 [[ignore]]
 fingerprint = "5ed5c417d19c7ec2"
-reason = "quest hooks with the same shape; siblings differ in pages or conditions, one file per quest kept"
-
-[[ignore]]
-fingerprint = "65808a6a508ff354"
-reason = "quest hooks with the same shape; siblings differ in pages or conditions, one file per quest kept"
+reason = "quest scripts: the same hook shape; each quest has its own NPCs, items, steps and pages"
 
 [[ignore]]
 fingerprint = "6eac09d9344d3642"
-reason = "quest hooks with the same shape; siblings differ in pages or conditions, one file per quest kept"
+reason = "quest scripts: the same hook shape; each quest has its own NPCs, items, steps and pages"
 
 [[ignore]]
 fingerprint = "766d319c9208f501"
-reason = "quest hooks with the same shape; siblings differ in pages or conditions, one file per quest kept"
+reason = "quest scripts: the same hook shape; each quest has its own NPCs, items, steps and pages"
 
 [[ignore]]
 fingerprint = "8677b813efb4af74"
-reason = "quest hooks with the same shape; siblings differ in pages or conditions, one file per quest kept"
+reason = "quest scripts: the same hook shape; each quest has its own NPCs, items, steps and pages"
 
 [[ignore]]
 fingerprint = "87b3af5a22194217"
-reason = "quest hooks with the same shape; siblings differ in pages or conditions, one file per quest kept"
+reason = "quest scripts: the same hook shape; each quest has its own NPCs, items, steps and pages"
 
 [[ignore]]
 fingerprint = "a02c61bd549857f4"
-reason = "quest hooks with the same shape; siblings differ in pages or conditions, one file per quest kept"
+reason = "quest scripts: the same hook shape; each quest has its own NPCs, items, steps and pages"
 
 [[ignore]]
 fingerprint = "d090e62c429920ac"
-reason = "quest hooks with the same shape; siblings differ in pages or conditions, one file per quest kept"
+reason = "quest scripts: the same hook shape; each quest has its own NPCs, items, steps and pages"
 
 [[ignore]]
 fingerprint = "d5a7890542d4fc94"
-reason = "quest hooks with the same shape; siblings differ in pages or conditions, one file per quest kept"
+reason = "quest scripts: the same hook shape; each quest has its own NPCs, items, steps and pages"
 
 [[ignore]]
 fingerprint = "e760367ffc8ac22f"
-reason = "quest hooks with the same shape; siblings differ in pages or conditions, one file per quest kept"
+reason = "quest scripts: the same hook shape; each quest has its own NPCs, items, steps and pages"
 
 [[ignore]]
 fingerprint = "f1a3ad4166b43863"
-reason = "quest hooks with the same shape; siblings differ in pages or conditions, one file per quest kept"
-
-[[ignore]]
-fingerprint = "f80d41835494f74b"
-reason = "quest hooks with the same shape; siblings differ in pages or conditions, one file per quest kept"
-
-[[ignore]]
-fingerprint = "fd406ad6931c5328"
-reason = "quest hooks with the same shape; siblings differ in pages or conditions, one file per quest kept"
-
-[[ignore]]
-fingerprint = "0169ce8a1bab48c7"
-reason = "quest hooks with the same shape; siblings differ in pages or conditions, one file per quest kept"
+reason = "quest scripts: the same hook shape; each quest has its own NPCs, items, steps and pages"
 
 [[ignore]]
 fingerprint = "0350d3c90e6b2d96"
-reason = "quest hooks with the same shape; siblings differ in pages or conditions, one file per quest kept"
+reason = "quest scripts: the same hook shape; each quest has its own NPCs, items, steps and pages"
 
 [[ignore]]
 fingerprint = "042cb124feab8bd2"
-reason = "quest hooks with the same shape; siblings differ in pages or conditions, one file per quest kept"
-
-[[ignore]]
-fingerprint = "05801c01cf47fe61"
-reason = "quest hooks with the same shape; siblings differ in pages or conditions, one file per quest kept"
-
-[[ignore]]
-fingerprint = "0910e93c2615fc6f"
-reason = "quest hooks with the same shape; siblings differ in pages or conditions, one file per quest kept"
+reason = "quest scripts: the same hook shape; each quest has its own NPCs, items, steps and pages"
 
 [[ignore]]
 fingerprint = "0a38a8655cc93838"
-reason = "quest hooks with the same shape; siblings differ in pages or conditions, one file per quest kept"
+reason = "quest scripts: the same hook shape; each quest has its own NPCs, items, steps and pages"
 
 [[ignore]]
 fingerprint = "10df3d5ab74cfffe"
-reason = "quest hooks with the same shape; siblings differ in pages or conditions, one file per quest kept"
-
-[[ignore]]
-fingerprint = "1298e76cf62e4c61"
-reason = "quest hooks with the same shape; siblings differ in pages or conditions, one file per quest kept"
+reason = "quest scripts: the same hook shape; each quest has its own NPCs, items, steps and pages"
 
 [[ignore]]
 fingerprint = "1392fa5440462ef9"
-reason = "quest hooks with the same shape; siblings differ in pages or conditions, one file per quest kept"
+reason = "quest scripts: the same hook shape; each quest has its own NPCs, items, steps and pages"
 
 [[ignore]]
 fingerprint = "1c44d8cfd84edf74"
-reason = "quest hooks with the same shape; siblings differ in pages or conditions, one file per quest kept"
+reason = "quest scripts: the same hook shape; each quest has its own NPCs, items, steps and pages"
 
 [[ignore]]
 fingerprint = "1c5261160baa92d3"
-reason = "quest hooks with the same shape; siblings differ in pages or conditions, one file per quest kept"
+reason = "quest scripts: the same hook shape; each quest has its own NPCs, items, steps and pages"
 
 [[ignore]]
 fingerprint = "1d4edec89f467b51"
-reason = "quest hooks with the same shape; siblings differ in pages or conditions, one file per quest kept"
-
-[[ignore]]
-fingerprint = "1d954462c93f3c2b"
-reason = "quest hooks with the same shape; siblings differ in pages or conditions, one file per quest kept"
+reason = "quest scripts: the same hook shape; each quest has its own NPCs, items, steps and pages"
 
 [[ignore]]
 fingerprint = "1e1b4d63c64c7831"
-reason = "quest hooks with the same shape; siblings differ in pages or conditions, one file per quest kept"
+reason = "quest scripts: the same hook shape; each quest has its own NPCs, items, steps and pages"
 
 [[ignore]]
 fingerprint = "2800a778c2ec5cc7"
-reason = "quest hooks with the same shape; siblings differ in pages or conditions, one file per quest kept"
-
-[[ignore]]
-fingerprint = "2c8c941322f6ebb1"
-reason = "quest hooks with the same shape; siblings differ in pages or conditions, one file per quest kept"
-
-[[ignore]]
-fingerprint = "2dd63c54decef3dc"
-reason = "quest hooks with the same shape; siblings differ in pages or conditions, one file per quest kept"
+reason = "quest scripts: the same hook shape; each quest has its own NPCs, items, steps and pages"
 
 [[ignore]]
 fingerprint = "2e1f3184515a0068"
-reason = "quest hooks with the same shape; siblings differ in pages or conditions, one file per quest kept"
+reason = "quest scripts: the same hook shape; each quest has its own NPCs, items, steps and pages"
 
 [[ignore]]
 fingerprint = "3071d59abd727768"
-reason = "quest hooks with the same shape; siblings differ in pages or conditions, one file per quest kept"
-
-[[ignore]]
-fingerprint = "30afd4c5d1437513"
-reason = "quest hooks with the same shape; siblings differ in pages or conditions, one file per quest kept"
-
-[[ignore]]
-fingerprint = "32d0c1760e33494e"
-reason = "quest hooks with the same shape; siblings differ in pages or conditions, one file per quest kept"
+reason = "quest scripts: the same hook shape; each quest has its own NPCs, items, steps and pages"
 
 [[ignore]]
 fingerprint = "32f9ca1937970122"
-reason = "quest hooks with the same shape; siblings differ in pages or conditions, one file per quest kept"
-
-[[ignore]]
-fingerprint = "33c42f40a23724ad"
-reason = "quest hooks with the same shape; siblings differ in pages or conditions, one file per quest kept"
-
-[[ignore]]
-fingerprint = "33d7c23324c9f24f"
-reason = "quest hooks with the same shape; siblings differ in pages or conditions, one file per quest kept"
+reason = "quest scripts: the same hook shape; each quest has its own NPCs, items, steps and pages"
 
 [[ignore]]
 fingerprint = "35623f067f39a66e"
-reason = "quest hooks with the same shape; siblings differ in pages or conditions, one file per quest kept"
+reason = "quest scripts: the same hook shape; each quest has its own NPCs, items, steps and pages"
 
 [[ignore]]
 fingerprint = "369f613420aadbb5"
-reason = "quest hooks with the same shape; siblings differ in pages or conditions, one file per quest kept"
+reason = "quest scripts: the same hook shape; each quest has its own NPCs, items, steps and pages"
 
 [[ignore]]
 fingerprint = "37325cd380b8ca09"
-reason = "quest hooks with the same shape; siblings differ in pages or conditions, one file per quest kept"
+reason = "quest scripts: the same hook shape; each quest has its own NPCs, items, steps and pages"
 
 [[ignore]]
 fingerprint = "380567212b29a4d4"
-reason = "quest hooks with the same shape; siblings differ in pages or conditions, one file per quest kept"
+reason = "quest scripts: the same hook shape; each quest has its own NPCs, items, steps and pages"
 
 [[ignore]]
 fingerprint = "38396485f0e1d9fb"
-reason = "quest hooks with the same shape; siblings differ in pages or conditions, one file per quest kept"
+reason = "quest scripts: the same hook shape; each quest has its own NPCs, items, steps and pages"
 
 [[ignore]]
 fingerprint = "3aa872253e734169"
-reason = "quest hooks with the same shape; siblings differ in pages or conditions, one file per quest kept"
-
-[[ignore]]
-fingerprint = "3d030a793204f68f"
-reason = "quest hooks with the same shape; siblings differ in pages or conditions, one file per quest kept"
-
-[[ignore]]
-fingerprint = "3e3fd0103042c589"
-reason = "quest hooks with the same shape; siblings differ in pages or conditions, one file per quest kept"
-
-[[ignore]]
-fingerprint = "42063dfae376fb7a"
-reason = "quest hooks with the same shape; siblings differ in pages or conditions, one file per quest kept"
+reason = "quest scripts: the same hook shape; each quest has its own NPCs, items, steps and pages"
 
 [[ignore]]
 fingerprint = "450d8242688c9fac"
-reason = "quest hooks with the same shape; siblings differ in pages or conditions, one file per quest kept"
-
-[[ignore]]
-fingerprint = "466898c71bddba6f"
-reason = "quest hooks with the same shape; siblings differ in pages or conditions, one file per quest kept"
-
-[[ignore]]
-fingerprint = "482fdf27a63435a2"
-reason = "quest hooks with the same shape; siblings differ in pages or conditions, one file per quest kept"
-
-[[ignore]]
-fingerprint = "4a1f395f76dcdd21"
-reason = "quest hooks with the same shape; siblings differ in pages or conditions, one file per quest kept"
-
-[[ignore]]
-fingerprint = "4c0f3d1de22d072c"
-reason = "quest hooks with the same shape; siblings differ in pages or conditions, one file per quest kept"
+reason = "quest scripts: the same hook shape; each quest has its own NPCs, items, steps and pages"
 
 [[ignore]]
 fingerprint = "58132438fb8f1035"
-reason = "quest hooks with the same shape; siblings differ in pages or conditions, one file per quest kept"
-
-[[ignore]]
-fingerprint = "5a3e3bd37fc727d6"
-reason = "quest hooks with the same shape; siblings differ in pages or conditions, one file per quest kept"
+reason = "quest scripts: the same hook shape; each quest has its own NPCs, items, steps and pages"
 
 [[ignore]]
 fingerprint = "61c16a999e9e8a71"
-reason = "quest hooks with the same shape; siblings differ in pages or conditions, one file per quest kept"
-
-[[ignore]]
-fingerprint = "656c39a766a15c6d"
-reason = "quest hooks with the same shape; siblings differ in pages or conditions, one file per quest kept"
+reason = "quest scripts: the same hook shape; each quest has its own NPCs, items, steps and pages"
 
 [[ignore]]
 fingerprint = "65fb17d3639cf375"
-reason = "quest hooks with the same shape; siblings differ in pages or conditions, one file per quest kept"
-
-[[ignore]]
-fingerprint = "6750c16e238d8c09"
-reason = "quest hooks with the same shape; siblings differ in pages or conditions, one file per quest kept"
+reason = "quest scripts: the same hook shape; each quest has its own NPCs, items, steps and pages"
 
 [[ignore]]
 fingerprint = "690749e005f21200"
-reason = "quest hooks with the same shape; siblings differ in pages or conditions, one file per quest kept"
-
-[[ignore]]
-fingerprint = "6ecc9ecbe3eb2933"
-reason = "quest hooks with the same shape; siblings differ in pages or conditions, one file per quest kept"
+reason = "quest scripts: the same hook shape; each quest has its own NPCs, items, steps and pages"
 
 [[ignore]]
 fingerprint = "6f42d363d8734840"
-reason = "quest hooks with the same shape; siblings differ in pages or conditions, one file per quest kept"
+reason = "quest scripts: the same hook shape; each quest has its own NPCs, items, steps and pages"
 
 [[ignore]]
 fingerprint = "704dac0805a5d058"
-reason = "quest hooks with the same shape; siblings differ in pages or conditions, one file per quest kept"
-
-[[ignore]]
-fingerprint = "7201853c884e6521"
-reason = "quest hooks with the same shape; siblings differ in pages or conditions, one file per quest kept"
-
-[[ignore]]
-fingerprint = "7272070849fb5597"
-reason = "quest hooks with the same shape; siblings differ in pages or conditions, one file per quest kept"
-
-[[ignore]]
-fingerprint = "730034e1206f3d48"
-reason = "quest hooks with the same shape; siblings differ in pages or conditions, one file per quest kept"
+reason = "quest scripts: the same hook shape; each quest has its own NPCs, items, steps and pages"
 
 [[ignore]]
 fingerprint = "74ace39a00c6f4b6"
-reason = "quest hooks with the same shape; siblings differ in pages or conditions, one file per quest kept"
+reason = "quest scripts: the same hook shape; each quest has its own NPCs, items, steps and pages"
 
 [[ignore]]
 fingerprint = "7649ce970358e41c"
-reason = "quest hooks with the same shape; siblings differ in pages or conditions, one file per quest kept"
-
-[[ignore]]
-fingerprint = "76a85f0ad7a7e222"
-reason = "quest hooks with the same shape; siblings differ in pages or conditions, one file per quest kept"
-
-[[ignore]]
-fingerprint = "794fd92480817ad8"
-reason = "quest hooks with the same shape; siblings differ in pages or conditions, one file per quest kept"
+reason = "quest scripts: the same hook shape; each quest has its own NPCs, items, steps and pages"
 
 [[ignore]]
 fingerprint = "7bafade07e1b69a8"
-reason = "quest hooks with the same shape; siblings differ in pages or conditions, one file per quest kept"
-
-[[ignore]]
-fingerprint = "813680bc86c02aa4"
-reason = "quest hooks with the same shape; siblings differ in pages or conditions, one file per quest kept"
+reason = "quest scripts: the same hook shape; each quest has its own NPCs, items, steps and pages"
 
 [[ignore]]
 fingerprint = "835bc57f1dcc094f"
-reason = "quest hooks with the same shape; siblings differ in pages or conditions, one file per quest kept"
-
-[[ignore]]
-fingerprint = "91b1495764425e56"
-reason = "quest hooks with the same shape; siblings differ in pages or conditions, one file per quest kept"
+reason = "quest scripts: the same hook shape; each quest has its own NPCs, items, steps and pages"
 
 [[ignore]]
 fingerprint = "93a6dc2a5a59addd"
-reason = "quest hooks with the same shape; siblings differ in pages or conditions, one file per quest kept"
+reason = "quest scripts: the same hook shape; each quest has its own NPCs, items, steps and pages"
 
 [[ignore]]
 fingerprint = "95b7b91a2e456aca"
-reason = "quest hooks with the same shape; siblings differ in pages or conditions, one file per quest kept"
-
-[[ignore]]
-fingerprint = "977a1e2d2b44708b"
-reason = "quest hooks with the same shape; siblings differ in pages or conditions, one file per quest kept"
+reason = "quest scripts: the same hook shape; each quest has its own NPCs, items, steps and pages"
 
 [[ignore]]
 fingerprint = "9bc4616f3a092377"
-reason = "quest hooks with the same shape; siblings differ in pages or conditions, one file per quest kept"
-
-[[ignore]]
-fingerprint = "9e9da38921144a07"
-reason = "quest hooks with the same shape; siblings differ in pages or conditions, one file per quest kept"
-
-[[ignore]]
-fingerprint = "a24d74cfb02ccbe1"
-reason = "quest hooks with the same shape; siblings differ in pages or conditions, one file per quest kept"
+reason = "each script sets its own movie variable (TI_YESEGIRA_MOVIE, TI_presentation_movie)"
 
 [[ignore]]
 fingerprint = "a81bb4094fc8754d"
-reason = "quest hooks with the same shape; siblings differ in pages or conditions, one file per quest kept"
+reason = "quest scripts: the same hook shape; each quest has its own NPCs, items, steps and pages"
 
 [[ignore]]
 fingerprint = "a864f9605d03f8a9"
-reason = "quest hooks with the same shape; siblings differ in pages or conditions, one file per quest kept"
+reason = "quest scripts: the same hook shape; each quest has its own NPCs, items, steps and pages"
 
 [[ignore]]
 fingerprint = "a8a3b13b863da1b4"
-reason = "quest hooks with the same shape; siblings differ in pages or conditions, one file per quest kept"
+reason = "quest scripts: the same hook shape; each quest has its own NPCs, items, steps and pages"
 
 [[ignore]]
 fingerprint = "adf5f979c614e053"
-reason = "quest hooks with the same shape; siblings differ in pages or conditions, one file per quest kept"
+reason = "quest scripts: the same hook shape; each quest has its own NPCs, items, steps and pages"
 
 [[ignore]]
 fingerprint = "aea93baf509d274a"
-reason = "quest hooks with the same shape; siblings differ in pages or conditions, one file per quest kept"
+reason = "quest scripts: the same hook shape; each quest has its own NPCs, items, steps and pages"
 
 [[ignore]]
 fingerprint = "afa9c641ba5b63c5"
-reason = "quest hooks with the same shape; siblings differ in pages or conditions, one file per quest kept"
+reason = "quest scripts: the same hook shape; each quest has its own NPCs, items, steps and pages"
 
 [[ignore]]
 fingerprint = "affa74654ae1d5d2"
-reason = "quest hooks with the same shape; siblings differ in pages or conditions, one file per quest kept"
+reason = "quest scripts: the same hook shape; each quest has its own NPCs, items, steps and pages"
 
 [[ignore]]
 fingerprint = "b003dfd62172ca88"
-reason = "quest hooks with the same shape; siblings differ in pages or conditions, one file per quest kept"
-
-[[ignore]]
-fingerprint = "b00f93cf66c1cc8c"
-reason = "quest hooks with the same shape; siblings differ in pages or conditions, one file per quest kept"
+reason = "quest scripts: the same hook shape; each quest has its own NPCs, items, steps and pages"
 
 [[ignore]]
 fingerprint = "b6f6b9d99f8b0b4d"
-reason = "quest hooks with the same shape; siblings differ in pages or conditions, one file per quest kept"
-
-[[ignore]]
-fingerprint = "b9cda22aac80405f"
-reason = "quest hooks with the same shape; siblings differ in pages or conditions, one file per quest kept"
+reason = "quest scripts: the same hook shape; each quest has its own NPCs, items, steps and pages"
 
 [[ignore]]
 fingerprint = "be9b5bd377197463"
-reason = "quest hooks with the same shape; siblings differ in pages or conditions, one file per quest kept"
+reason = "quest scripts: the same hook shape; each quest has its own NPCs, items, steps and pages"
 
 [[ignore]]
 fingerprint = "bf23a053a12f50f9"
-reason = "quest hooks with the same shape; siblings differ in pages or conditions, one file per quest kept"
+reason = "quest scripts: the same hook shape; each quest has its own NPCs, items, steps and pages"
 
 [[ignore]]
 fingerprint = "c105ff2620fe0194"
-reason = "quest hooks with the same shape; siblings differ in pages or conditions, one file per quest kept"
+reason = "quest scripts: the same hook shape; each quest has its own NPCs, items, steps and pages"
 
 [[ignore]]
 fingerprint = "c1cd6aa85ab2da96"
-reason = "quest hooks with the same shape; siblings differ in pages or conditions, one file per quest kept"
-
-[[ignore]]
-fingerprint = "c1f40bbf6ec564e1"
-reason = "quest hooks with the same shape; siblings differ in pages or conditions, one file per quest kept"
+reason = "quest scripts: the same small hook body in different quests; each ports its own Java script and changes on its own"
 
 [[ignore]]
 fingerprint = "c28509b98a4ac986"
-reason = "quest hooks with the same shape; siblings differ in pages or conditions, one file per quest kept"
+reason = "quest scripts: the same hook shape; each quest has its own NPCs, items, steps and pages"
 
 [[ignore]]
 fingerprint = "c47eaf859f27d8c5"
-reason = "quest hooks with the same shape; siblings differ in pages or conditions, one file per quest kept"
+reason = "quest scripts: the same small hook body in different quests; each ports its own Java script and changes on its own"
 
 [[ignore]]
 fingerprint = "c4eb2cd47c23a0ce"
-reason = "quest hooks with the same shape; siblings differ in pages or conditions, one file per quest kept"
+reason = "quest scripts: the same hook shape; each quest has its own NPCs, items, steps and pages"
 
 [[ignore]]
 fingerprint = "c587fea858ab4ca4"
-reason = "quest hooks with the same shape; siblings differ in pages or conditions, one file per quest kept"
-
-[[ignore]]
-fingerprint = "c758a65b9712e34a"
-reason = "quest hooks with the same shape; siblings differ in pages or conditions, one file per quest kept"
+reason = "quest scripts: the same hook shape; each quest has its own NPCs, items, steps and pages"
 
 [[ignore]]
 fingerprint = "cb462c58e74e4838"
-reason = "quest hooks with the same shape; siblings differ in pages or conditions, one file per quest kept"
+reason = "quest scripts: the same hook shape; each quest has its own NPCs, items, steps and pages"
 
 [[ignore]]
 fingerprint = "cc58550d28c12666"
-reason = "quest hooks with the same shape; siblings differ in pages or conditions, one file per quest kept"
-
-[[ignore]]
-fingerprint = "d23e044fa92a648b"
-reason = "quest hooks with the same shape; siblings differ in pages or conditions, one file per quest kept"
+reason = "quest scripts: the same hook shape; each quest has its own NPCs, items, steps and pages"
 
 [[ignore]]
 fingerprint = "d33fd092a3d7d6da"
-reason = "quest hooks with the same shape; siblings differ in pages or conditions, one file per quest kept"
-
-[[ignore]]
-fingerprint = "d510a146a11c3d1a"
-reason = "quest hooks with the same shape; siblings differ in pages or conditions, one file per quest kept"
-
-[[ignore]]
-fingerprint = "d7c7907fb275f368"
-reason = "quest hooks with the same shape; siblings differ in pages or conditions, one file per quest kept"
-
-[[ignore]]
-fingerprint = "dd20d28e3eaf87a7"
-reason = "quest hooks with the same shape; siblings differ in pages or conditions, one file per quest kept"
+reason = "quest scripts: the same hook shape; each quest has its own NPCs, items, steps and pages"
 
 [[ignore]]
 fingerprint = "e6a2451e2b0d3873"
-reason = "quest hooks with the same shape; siblings differ in pages or conditions, one file per quest kept"
-
-[[ignore]]
-fingerprint = "e7663dca860fceb9"
-reason = "quest hooks with the same shape; siblings differ in pages or conditions, one file per quest kept"
+reason = "quest scripts: the same hook shape; each quest has its own NPCs, items, steps and pages"
 
 [[ignore]]
 fingerprint = "eaa003c7160a15bf"
-reason = "quest hooks with the same shape; siblings differ in pages or conditions, one file per quest kept"
+reason = "quest scripts: the same hook shape; each quest has its own NPCs, items, steps and pages"
 
 [[ignore]]
 fingerprint = "ec209994aed8384d"
-reason = "quest hooks with the same shape; siblings differ in pages or conditions, one file per quest kept"
+reason = "quest scripts: the same hook shape; each quest has its own NPCs, items, steps and pages"
 
 [[ignore]]
 fingerprint = "f563e7de04a41061"
-reason = "quest hooks with the same shape; siblings differ in pages or conditions, one file per quest kept"
+reason = "quest scripts: the same hook shape; each quest has its own NPCs, items, steps and pages"
 
 [[ignore]]
 fingerprint = "f58b99e3bc74419a"
-reason = "quest hooks with the same shape; siblings differ in pages or conditions, one file per quest kept"
-
-[[ignore]]
-fingerprint = "fb7e190fdcb9f925"
-reason = "quest hooks with the same shape; siblings differ in pages or conditions, one file per quest kept"
-
-[[ignore]]
-fingerprint = "fdcf878ec6c9f946"
-reason = "quest hooks with the same shape; siblings differ in pages or conditions, one file per quest kept"
-
-[[ignore]]
-fingerprint = "fe02f4d134eb6b53"
-reason = "quest hooks with the same shape; siblings differ in pages or conditions, one file per quest kept"
+reason = "quest scripts: the same hook shape; each quest has its own NPCs, items, steps and pages"
 
 [[ignore]]
 fingerprint = "edd1a81c0478664c"
-reason = "same text over different types, or a small closure repeated in place"
+reason = "the same few-line component lookup written in place inside different functions; too small to name"
 
 [[ignore]]
 fingerprint = "a8c87363cc0b3387"
-reason = "same text over different types, or a small closure repeated in place"
+reason = "closures of the same shape over different components, fields or values"
 
 [[ignore]]
 fingerprint = "855b31179d9c2440"
-reason = "same text over different types, or a small closure repeated in place"
-
-[[ignore]]
-fingerprint = "00064802fb0dc922"
-reason = "same text over different types, or a small closure repeated in place"
+reason = "same shape over different components, fields or constants"
 
 [[ignore]]
 fingerprint = "1fb49a2460adb379"
-reason = "same text over different types, or a small closure repeated in place"
+reason = "same shape over different components, fields or constants"
 
 [[ignore]]
 fingerprint = "35d603d9a53c69db"
-reason = "same text over different types, or a small closure repeated in place"
+reason = "the same BaseStat match over the fields of two structs (Henna, HennaStatSums)"
 
 [[ignore]]
 fingerprint = "c4ec58ba60bc7e88"
-reason = "same text over different types, or a small closure repeated in place"
+reason = "the same few-line component lookup written in place inside different functions; too small to name"
 
 [[ignore]]
 fingerprint = "ec0100a51f471511"
-reason = "same text over different types, or a small closure repeated in place"
+reason = "same shape over different components, fields or constants"
 
 [[ignore]]
 fingerprint = "ed237e149fc4b005"
-reason = "same text over different types, or a small closure repeated in place"
+reason = "the same few-line component lookup written in place inside different functions; too small to name"
 
 [[ignore]]
 fingerprint = "6962706e4995f2f0"
-reason = "quest scripts with a similar shape; siblings differ in pages or conditions, one file per quest kept"
+reason = "quest scripts: the same hook shape; each quest has its own NPCs, items, steps and pages"
 
 [[ignore]]
 fingerprint = "ff585982cc6aa27b"
-reason = "quest scripts with a similar shape; siblings differ in pages or conditions, one file per quest kept"
-
-[[ignore]]
-fingerprint = "db2e851e7f98e651"
-reason = "quest scripts with a similar shape; siblings differ in pages or conditions, one file per quest kept"
-
-[[ignore]]
-fingerprint = "e8295a177efcb869"
-reason = "quest scripts with a similar shape; siblings differ in pages or conditions, one file per quest kept"
-
-[[ignore]]
-fingerprint = "139e0444ee9e2e09"
-reason = "quest scripts with a similar shape; siblings differ in pages or conditions, one file per quest kept"
-
-[[ignore]]
-fingerprint = "8fa1bac53a730cb9"
-reason = "quest scripts with a similar shape; siblings differ in pages or conditions, one file per quest kept"
-
-[[ignore]]
-fingerprint = "8323cd634bfdd2a6"
-reason = "quest scripts with a similar shape; siblings differ in pages or conditions, one file per quest kept"
-
-[[ignore]]
-fingerprint = "2991480f940c24ac"
-reason = "similar closure over different data"
-
-[[ignore]]
-fingerprint = "ff9d5d807fc086db"
-reason = "quest engine: one function per event or ctx call, similar shape"
+reason = "quest scripts: the same hook shape; each quest has its own NPCs, items, steps and pages"
 
 [[ignore]]
 fingerprint = "37dee2185aacf16d"
-reason = "quest engine: one function per event or ctx call, similar shape"
+reason = "quest engine: one QuestCtx wrapper or event dispatcher per call; each forwards to its own target"
 
 [[ignore]]
 fingerprint = "0f0731821da0bb13"
-reason = "quest scripts with a similar shape; siblings differ in pages or conditions, one file per quest kept"
+reason = "quest scripts: the same hook shape; each quest has its own NPCs, items, steps and pages"
 
 [[ignore]]
 fingerprint = "2abf1b9623848c9f"
-reason = "one command or query per table; similar shape, different entity"
+reason = "database: one statement per table or column set; same shape, different SQL and binds"
 
 [[ignore]]
 fingerprint = "0f626a7e9aaaf892"
-reason = "quest scripts with a similar shape; siblings differ in pages or conditions, one file per quest kept"
-
-[[ignore]]
-fingerprint = "0fbd1733c9eb16c3"
-reason = "quest scripts with a similar shape; siblings differ in pages or conditions, one file per quest kept"
+reason = "quest scripts: the same hook shape; each quest has its own NPCs, items, steps and pages"
 
 [[ignore]]
 fingerprint = "dedad5dd60c6f7b2"
-reason = "packets with a similar field layout; each has its own opcode"
+reason = "server packets: the same field layout; each has its own opcode and fields"
 
 [[ignore]]
 fingerprint = "2329ce3c6d9070f4"
-reason = "read one by one 2026-12-22: similar shape over different components, fields or constants"
+reason = "same shape over different components, fields or constants"
 
 [[ignore]]
 fingerprint = "80f1d932e62238cb"
-reason = "quest scripts with a similar shape; siblings differ in pages or conditions, one file per quest kept"
+reason = "quest scripts: the same hook shape; each quest has its own NPCs, items, steps and pages"
 
 [[ignore]]
 fingerprint = "af06e6382e89968e"
-reason = "quest scripts with a similar shape; siblings differ in pages or conditions, one file per quest kept"
-
-[[ignore]]
-fingerprint = "f19b1dace7603ef2"
-reason = "similar closure over different data"
-
-[[ignore]]
-fingerprint = "6bf7ebbf512574de"
-reason = "read one by one 2026-12-22: similar shape over different components, fields or constants"
-
-[[ignore]]
-fingerprint = "f6e47cf0ad19969b"
-reason = "quest scripts with a similar shape; siblings differ in pages or conditions, one file per quest kept"
-
-[[ignore]]
-fingerprint = "e9625ad704675014"
-reason = "packets with a similar field layout; each has its own opcode"
+reason = "quest scripts: the same hook shape; each quest has its own NPCs, items, steps and pages"
 
 [[ignore]]
 fingerprint = "9ad1a28d8ef74ca0"
-reason = "read one by one 2026-12-22: similar shape over different components, fields or constants"
-
-[[ignore]]
-fingerprint = "ee0314a537bcdff5"
-reason = "quest scripts with a similar shape; siblings differ in pages or conditions, one file per quest kept"
-
-[[ignore]]
-fingerprint = "2123409d54188b07"
-reason = "similar closure over different data"
+reason = "same shape over different components, fields or constants"
 
 [[ignore]]
 fingerprint = "42ea785cb079c028"
-reason = "quest scripts with a similar shape; siblings differ in pages or conditions, one file per quest kept"
-
-[[ignore]]
-fingerprint = "8cb122a149418798"
-reason = "read one by one 2026-12-22: similar shape over different components, fields or constants"
-
-[[ignore]]
-fingerprint = "ba3723376495d6e2"
-reason = "packets with a similar field layout; each has its own opcode"
+reason = "quest scripts: the same hook shape; each quest has its own NPCs, items, steps and pages"
 
 [[ignore]]
 fingerprint = "c09887fc36ff9700"
-reason = "read one by one 2026-12-22: similar shape over different components, fields or constants"
+reason = "same shape over different components, fields or constants"
 
 [[ignore]]
 fingerprint = "7ef45e792b1ed27f"
-reason = "read one by one 2026-12-22: similar shape over different components, fields or constants"
-
-[[ignore]]
-fingerprint = "7660ba5073d65fac"
-reason = "read one by one 2026-12-22: similar shape over different components, fields or constants"
+reason = "same shape over different components, fields or constants"
 
 [[ignore]]
 fingerprint = "f0dc2815a2d225c2"
-reason = "read one by one 2026-12-22: similar shape over different components, fields or constants"
+reason = "same shape over different components, fields or constants"
 
 [[ignore]]
 fingerprint = "189833c110bb0fe6"
-reason = "packets with a similar field layout; each has its own opcode"
-
-[[ignore]]
-fingerprint = "2f32fd86604bd6b7"
-reason = "read one by one 2026-12-22: similar shape over different components, fields or constants"
+reason = "server packets: the same field layout; each has its own opcode and fields"
 
 [[ignore]]
 fingerprint = "32e9563da312993f"
-reason = "similar closure over different data"
+reason = "closures of the same shape over different components, fields or values"
 
 [[ignore]]
 fingerprint = "ae27d834c12cfc67"
-reason = "quest engine: one function per event or ctx call, similar shape"
+reason = "quest engine: one QuestCtx wrapper or event dispatcher per call; each forwards to its own target"
 
 [[ignore]]
 fingerprint = "65c5848b2380b909"
-reason = "similar closure over different data"
+reason = "database: row-mapping closures, each for its own table and columns"
 
 [[ignore]]
 fingerprint = "2c18dc8349c4526d"
-reason = "quest scripts with a similar shape; siblings differ in pages or conditions, one file per quest kept"
-
-[[ignore]]
-fingerprint = "74af4aa189408e5d"
-reason = "read one by one 2026-12-22: similar shape over different components, fields or constants"
+reason = "quest scripts: the same hook shape; each quest has its own NPCs, items, steps and pages"
 
 [[ignore]]
 fingerprint = "7e1dcc1f1e1a81a2"
-reason = "packets with a similar field layout; each has its own opcode"
+reason = "server packets: the same field layout; each has its own opcode and fields"
 
 [[ignore]]
 fingerprint = "480d5cf6d5563d8e"
-reason = "read one by one 2026-12-22: similar shape over different components, fields or constants"
+reason = "enum tables: each maps its own enum to its own names or ids"
 
 [[ignore]]
 fingerprint = "635e463c3a70d70c"
-reason = "read one by one 2026-12-22: similar shape over different components, fields or constants"
+reason = "same shape over different components, fields or constants"
 
 [[ignore]]
 fingerprint = "4740b260b2a49c03"
-reason = "packets with a similar field layout; each has its own opcode"
+reason = "server packets: the same field layout; each has its own opcode and fields"
 
 [[ignore]]
 fingerprint = "7d16511accec71b9"
-reason = "read one by one 2026-12-22: similar shape over different components, fields or constants"
+reason = "same shape over different components, fields or constants"
 
 [[ignore]]
 fingerprint = "1b4ce308688067a8"
-reason = "one command or query per table; similar shape, different entity"
-
-[[ignore]]
-fingerprint = "7ef215123cd93b4b"
-reason = "read one by one 2026-12-22: similar shape over different components, fields or constants"
+reason = "database: one statement per table or column set; same shape, different SQL and binds"
 
 [[ignore]]
 fingerprint = "ff09306465bd6188"
-reason = "quest scripts with a similar shape; siblings differ in pages or conditions, one file per quest kept"
+reason = "quest scripts: the same hook shape; each quest has its own NPCs, items, steps and pages"
 
 [[ignore]]
 fingerprint = "c204436bc753be1e"
-reason = "quest scripts with a similar shape; siblings differ in pages or conditions, one file per quest kept"
+reason = "quest scripts: the same hook shape; each quest has its own NPCs, items, steps and pages"
 
 [[ignore]]
 fingerprint = "6f26fc04910b6af7"
-reason = "packets with a similar field layout; each has its own opcode"
+reason = "server packets: the same field layout; each has its own opcode and fields"
 
 [[ignore]]
 fingerprint = "cb1c8b18208dbc25"
-reason = "packets with a similar field layout; each has its own opcode"
+reason = "server packets: the same field layout; each has its own opcode and fields"
 
 [[ignore]]
 fingerprint = "1222993aa4083738"
-reason = "similar closure over different data"
+reason = "database: row-mapping closures, each for its own table and columns"
 
 [[ignore]]
 fingerprint = "4c60713b86fc048e"
-reason = "packets with a similar field layout; each has its own opcode"
-
-[[ignore]]
-fingerprint = "eea87381042df1f0"
-reason = "similar closure over different data"
-
-[[ignore]]
-fingerprint = "6e2da97876345972"
-reason = "similar closure over different data"
+reason = "server packets: the same field layout; each has its own opcode and fields"
 
 [[ignore]]
 fingerprint = "5e87d03386adaa65"
-reason = "read one by one 2026-12-22: similar shape over different components, fields or constants"
+reason = "same shape over different components, fields or constants"
 
 [[ignore]]
 fingerprint = "fe764647a7d650b6"
-reason = "one command or query per table; similar shape, different entity"
+reason = "database: one statement per table or column set; same shape, different SQL and binds"
 
 [[ignore]]
 fingerprint = "017bb451d8047d52"
-reason = "packets with a similar field layout; each has its own opcode"
+reason = "server packets: the same field layout; each has its own opcode and fields"
 
 [[ignore]]
 fingerprint = "578eb8d498453339"
-reason = "packets with a similar field layout; each has its own opcode"
+reason = "server packets: the same field layout; each has its own opcode and fields"
 
 [[ignore]]
 fingerprint = "bd5f53248460f4e8"
-reason = "quest scripts with a similar shape; siblings differ in pages or conditions, one file per quest kept"
+reason = "quest scripts: the same hook shape; each quest has its own NPCs, items, steps and pages"
 
 [[ignore]]
 fingerprint = "f99d7bf1350ea553"
-reason = "quest scripts with a similar shape; siblings differ in pages or conditions, one file per quest kept"
+reason = "quest scripts: the same hook shape; each quest has its own NPCs, items, steps and pages"
 
 [[ignore]]
 fingerprint = "f03b819294c0f064"
-reason = "packets with a similar field layout; each has its own opcode"
-
-[[ignore]]
-fingerprint = "0483f23bfaad5a69"
-reason = "quest scripts with a similar shape; siblings differ in pages or conditions, one file per quest kept"
-
-[[ignore]]
-fingerprint = "cf83f51ceba7c823"
-reason = "read one by one 2026-12-22: similar shape over different components, fields or constants"
+reason = "server packets: the same field layout; each has its own opcode and fields"
 
 [[ignore]]
 fingerprint = "0596f3a51591010d"
-reason = "read one by one 2026-12-22: similar shape over different components, fields or constants"
+reason = "same shape over different components, fields or constants"
 
 [[ignore]]
 fingerprint = "5c92020f78306eb3"
-reason = "read one by one 2026-12-22: similar shape over different components, fields or constants"
+reason = "same shape over different components, fields or constants"
 
 [[ignore]]
 fingerprint = "614e6b2c14c3d482"
-reason = "read one by one 2026-12-22: similar shape over different components, fields or constants"
-
-[[ignore]]
-fingerprint = "0adb7020af62608e"
-reason = "thin forwarders over different targets (start_attack_intent, trigger_cast_at_own_target, write_item_entry); regrouped round 12"
+reason = "same shape over different components, fields or constants"
 
 [[ignore]]
 fingerprint = "84b83cbc6c2f57f4"
-reason = "read one by one 2026-12-22: similar shape over different components, fields or constants"
+reason = "same shape over different components, fields or constants"
 
 [[ignore]]
 fingerprint = "a48e85e773b91724"
-reason = "read one by one 2026-12-22: similar shape over different components, fields or constants"
+reason = "same shape over different components, fields or constants"
 
 [[ignore]]
 fingerprint = "b53bbb89baf5db0e"
-reason = "packets with a similar field layout; each has its own opcode"
+reason = "server packets: the same field layout; each has its own opcode and fields"
 
 [[ignore]]
 fingerprint = "b9634d5dfb25adc2"
-reason = "quest engine: one function per event or ctx call, similar shape"
+reason = "quest engine: one QuestCtx wrapper or event dispatcher per call; each forwards to its own target"
 
 [[ignore]]
 fingerprint = "d517906166cb42f9"
-reason = "read one by one 2026-12-22: similar shape over different components, fields or constants"
-
-[[ignore]]
-fingerprint = "e49390b4a632d7c0"
-reason = "read one by one 2026-12-22: similar shape over different components, fields or constants"
+reason = "same shape over different components, fields or constants"
 
 [[ignore]]
 fingerprint = "f179b20e7d46c27e"
-reason = "read one by one 2026-12-22: similar shape over different components, fields or constants"
+reason = "same shape over different components, fields or constants"
 
 [[ignore]]
 fingerprint = "f22d7ed15fcfb3ed"
-reason = "read one by one 2026-12-22: similar shape over different components, fields or constants"
+reason = "same shape over different components, fields or constants"
 
 [[ignore]]
 fingerprint = "2a6998aad4dc0216"
-reason = "packets with a similar field layout; each has its own opcode"
-
-[[ignore]]
-fingerprint = "edd9d101d4dbaec4"
-reason = "read one by one 2026-12-22: similar shape over different components, fields or constants"
-
-[[ignore]]
-fingerprint = "86423f72da53ac8d"
-reason = "read one by one 2026-12-22: similar shape over different components, fields or constants"
-
-[[ignore]]
-fingerprint = "310496f4a2b62896"
-reason = "quest scripts with a similar shape; siblings differ in pages or conditions, one file per quest kept"
-
-[[ignore]]
-fingerprint = "9e748e98d850075a"
-reason = "quest scripts with a similar shape; siblings differ in pages or conditions, one file per quest kept"
-
-[[ignore]]
-fingerprint = "81f0418d82ed4b38"
-reason = "similar closure over different data"
+reason = "server packets: the same field layout; each has its own opcode and fields"
 
 [[ignore]]
 fingerprint = "fef589ff64f3c0d6"
-reason = "read one by one 2026-12-22: similar shape over different components, fields or constants"
+reason = "same shape over different components, fields or constants"
 
 [[ignore]]
 fingerprint = "543694bfe8bbfecc"
-reason = "one command or query per table; similar shape, different entity"
+reason = "database: one statement per table or column set; same shape, different SQL and binds"
 
 [[ignore]]
 fingerprint = "81ccdbdf4ad84b10"
-reason = "read one by one 2026-12-22: similar shape over different components, fields or constants"
-
-[[ignore]]
-fingerprint = "ba97d49ea9c96af8"
-reason = "quest scripts with a similar shape; siblings differ in pages or conditions, one file per quest kept"
+reason = "same shape over different components, fields or constants"
 
 [[ignore]]
 fingerprint = "c861d0316ce47915"
-reason = "quest engine: one function per event or ctx call, similar shape"
+reason = "quest engine: one QuestCtx wrapper or event dispatcher per call; each forwards to its own target"
 
 [[ignore]]
 fingerprint = "3baa7f45f85b399d"
-reason = "read one by one 2026-12-22: similar shape over different components, fields or constants"
+reason = "same shape over different components, fields or constants"
 
 [[ignore]]
 fingerprint = "1c17a9b7f5e08188"
-reason = "one command or query per table; similar shape, different entity"
+reason = "database: one statement per table or column set; same shape, different SQL and binds"
 
 [[ignore]]
 fingerprint = "e9391f64230def65"
-reason = "quest engine: one function per event or ctx call, similar shape"
+reason = "quest engine: one QuestCtx wrapper or event dispatcher per call; each forwards to its own target"
 
 [[ignore]]
 fingerprint = "86b030c70833bf06"
-reason = "read one by one 2026-12-22: similar shape over different components, fields or constants"
+reason = "same shape over different components, fields or constants"
 
 [[ignore]]
 fingerprint = "fa2b15ac704218c3"
-reason = "quest scripts with a similar shape; siblings differ in pages or conditions, one file per quest kept"
-
-[[ignore]]
-fingerprint = "b07443d78e36e9fc"
-reason = "quest scripts with a similar shape; siblings differ in pages or conditions, one file per quest kept"
+reason = "quest scripts: the same hook shape; each quest has its own NPCs, items, steps and pages"
 
 [[ignore]]
 fingerprint = "2bc38fb876f66fa0"
-reason = "packets with a similar field layout; each has its own opcode"
-
-[[ignore]]
-fingerprint = "30833f9fa24ec10d"
-reason = "quest scripts with a similar shape; siblings differ in pages or conditions, one file per quest kept"
-
-[[ignore]]
-fingerprint = "66742c205ba483fe"
-reason = "read one by one 2026-12-22: similar shape over different components, fields or constants"
-
-[[ignore]]
-fingerprint = "92102bcf3527126d"
-reason = "read one by one 2026-12-22: similar shape over different components, fields or constants"
+reason = "server packets: the same field layout; each has its own opcode and fields"
 
 [[ignore]]
 fingerprint = "09267f48d6eeed5b"
-reason = "quest engine: one function per event or ctx call, similar shape"
+reason = "quest engine: one QuestCtx wrapper or event dispatcher per call; each forwards to its own target"
 
 [[ignore]]
 fingerprint = "92a1127affa4ca60"
-reason = "quest scripts with a similar shape; siblings differ in pages or conditions, one file per quest kept"
+reason = "quest scripts: the same hook shape; each quest has its own NPCs, items, steps and pages"
 
 [[ignore]]
 fingerprint = "df3c04c0161a7384"
-reason = "read one by one 2026-12-22: similar shape over different components, fields or constants"
-
-[[ignore]]
-fingerprint = "ce818c24cb0ebcef"
-reason = "quest scripts with a similar shape; siblings differ in pages or conditions, one file per quest kept"
+reason = "same shape over different components, fields or constants"
 
 [[ignore]]
 fingerprint = "972e47d8aca9b495"
-reason = "read one by one 2026-12-22: similar shape over different components, fields or constants"
+reason = "same shape over different components, fields or constants"
 
 [[ignore]]
 fingerprint = "17c4404cdb9800bd"
-reason = "packets with a similar field layout; each has its own opcode"
+reason = "server packets: the same field layout; each has its own opcode and fields"
 
 [[ignore]]
 fingerprint = "8f0e106198cecb41"
-reason = "similar closure over different data"
-
-[[ignore]]
-fingerprint = "86111753c81cc3a0"
-reason = "similar closure over different data"
+reason = "closures of the same shape over different components, fields or values"
 
 [[ignore]]
 fingerprint = "ab27ac697cb03148"
-reason = "read one by one 2026-12-22: similar shape over different components, fields or constants"
+reason = "same shape over different components, fields or constants"
 
 [[ignore]]
 fingerprint = "ef6b0c415ef82748"
-reason = "similar closure over different data"
+reason = "closures of the same shape over different components, fields or values"
 
 [[ignore]]
 fingerprint = "05aa1bf7e70f3ae4"
-reason = "read one by one 2026-12-22: similar shape over different components, fields or constants"
+reason = "same shape over different components, fields or constants"
 
 [[ignore]]
 fingerprint = "3dde263093221d73"
-reason = "similar closure over different data"
+reason = "closures of the same shape over different components, fields or values"
 
 [[ignore]]
 fingerprint = "86699c71ceb4f0ec"
-reason = "one command or query per table; similar shape, different entity"
+reason = "database: one statement per table or column set; same shape, different SQL and binds"
 
 [[ignore]]
 fingerprint = "fd1cb439cc1cc260"
-reason = "quest scripts with a similar shape; siblings differ in pages or conditions, one file per quest kept"
+reason = "quest scripts: the same hook shape; each quest has its own NPCs, items, steps and pages"
 
 [[ignore]]
 fingerprint = "96bdb3aaabdbec92"
-reason = "read one by one 2026-12-22: similar shape over different components, fields or constants"
+reason = "same shape over different components, fields or constants"
 
 [[ignore]]
 fingerprint = "17e88625c97f799c"
-reason = "read one by one 2026-12-22: similar shape over different components, fields or constants"
+reason = "same shape over different components, fields or constants"
 
 [[ignore]]
 fingerprint = "64f66b5190cbcaaa"
-reason = "packets with a similar field layout; each has its own opcode"
-
-[[ignore]]
-fingerprint = "e09da02ee6edafed"
-reason = "quest scripts with a similar shape; siblings differ in pages or conditions, one file per quest kept"
-
-[[ignore]]
-fingerprint = "1504da3d257dfdfa"
-reason = "similar closure over different data"
+reason = "server packets: the same field layout; each has its own opcode and fields"
 
 [[ignore]]
 fingerprint = "3115c770afab24f6"
-reason = "read one by one 2026-12-22: similar shape over different components, fields or constants"
-
-[[ignore]]
-fingerprint = "46becb6dd586418f"
-reason = "quest scripts with a similar shape; siblings differ in pages or conditions, one file per quest kept"
+reason = "same shape over different components, fields or constants"
 
 [[ignore]]
 fingerprint = "8addbed13a02a935"
-reason = "quest scripts with a similar shape; siblings differ in pages or conditions, one file per quest kept"
-
-[[ignore]]
-fingerprint = "d1a3bb6251a69848"
-reason = "read one by one 2026-12-22: similar shape over different components, fields or constants"
+reason = "quest scripts: the same hook shape; each quest has its own NPCs, items, steps and pages"
 
 [[ignore]]
 fingerprint = "1ef4f4c155960e44"
-reason = "quest scripts with a similar shape; siblings differ in pages or conditions, one file per quest kept"
+reason = "scripts: helpers of the same shape over each script's own ids, zones, pages or state"
 
 [[ignore]]
 fingerprint = "7344db08abcca79b"
-reason = "similar closure over different data"
+reason = "closures of the same shape over different components, fields or values"
 
 [[ignore]]
 fingerprint = "1a08f3c37576e047"
-reason = "read one by one 2026-12-22: similar shape over different components, fields or constants"
-
-[[ignore]]
-fingerprint = "b46f4f4cf92b778e"
-reason = "quest scripts with a similar shape; siblings differ in pages or conditions, one file per quest kept"
+reason = "same shape over different components, fields or constants"
 
 [[ignore]]
 fingerprint = "4340b5e96ba8f093"
-reason = "read one by one 2026-12-22: similar shape over different components, fields or constants"
-
-[[ignore]]
-fingerprint = "6fdd4b024daf9b08"
-reason = "quest engine: one function per event or ctx call, similar shape"
+reason = "same shape over different components, fields or constants"
 
 [[ignore]]
 fingerprint = "75f167551cd4b7a4"
-reason = "quest scripts with a similar shape; siblings differ in pages or conditions, one file per quest kept"
+reason = "quest scripts: the same hook shape; each quest has its own NPCs, items, steps and pages"
 
 [[ignore]]
 fingerprint = "972c85965d6ef27b"
-reason = "quest scripts with a similar shape; siblings differ in pages or conditions, one file per quest kept"
+reason = "quest scripts: the same hook shape; each quest has its own NPCs, items, steps and pages"
 
 [[ignore]]
 fingerprint = "ce36dec07ef121fb"
-reason = "quest scripts with a similar shape; siblings differ in pages or conditions, one file per quest kept"
+reason = "quest scripts: the same hook shape; each quest has its own NPCs, items, steps and pages"
 
 [[ignore]]
 fingerprint = "cca85583dd64fc58"
-reason = "quest scripts with a similar shape; siblings differ in pages or conditions, one file per quest kept"
+reason = "quest scripts: the same hook shape; each quest has its own NPCs, items, steps and pages"
 
 [[ignore]]
 fingerprint = "37c28830de6df7c2"
-reason = "read one by one 2026-12-22: similar shape over different components, fields or constants"
+reason = "same shape over different components, fields or constants"
 
 [[ignore]]
 fingerprint = "682daf9334ce9481"
-reason = "quest scripts with a similar shape; siblings differ in pages or conditions, one file per quest kept"
+reason = "each picks its own column of the class item table (cloak, power item)"
 
 [[ignore]]
 fingerprint = "b82f7e85472b200a"
-reason = "read one by one 2026-12-22: similar shape over different components, fields or constants"
+reason = "same shape over different components, fields or constants"
 
 [[ignore]]
 fingerprint = "bd3e5d84a828928f"
-reason = "read one by one 2026-12-22: similar shape over different components, fields or constants"
-
-[[ignore]]
-fingerprint = "72e272bc762deeee"
-reason = "quest scripts with a similar shape; siblings differ in pages or conditions, one file per quest kept"
+reason = "same shape over different components, fields or constants"
 
 [[ignore]]
 fingerprint = "e0c6403010035b9a"
-reason = "read one by one 2026-12-22: similar shape over different components, fields or constants"
+reason = "same shape over different components, fields or constants"
 
 [[ignore]]
 fingerprint = "69dfaf4a6bee53e8"
-reason = "one command or query per table; similar shape, different entity"
+reason = "database: one statement per table or column set; same shape, different SQL and binds"
 
 [[ignore]]
 fingerprint = "6afdcb538695e85a"
-reason = "quest scripts with a similar shape; siblings differ in pages or conditions, one file per quest kept"
+reason = "quest scripts: the same hook shape; each quest has its own NPCs, items, steps and pages"
 
 [[ignore]]
 fingerprint = "deda5a8c77548a65"
-reason = "read one by one 2026-12-22: similar shape over different components, fields or constants"
+reason = "same shape over different components, fields or constants"
 
 [[ignore]]
 fingerprint = "67b3174cc8709732"
-reason = "read one by one 2026-12-22: similar shape over different components, fields or constants"
+reason = "same shape over different components, fields or constants"
 
 [[ignore]]
 fingerprint = "5d3630f492124f5d"
-reason = "one command or query per table; similar shape, different entity"
+reason = "database: one statement per table or column set; same shape, different SQL and binds"
 
 [[ignore]]
 fingerprint = "80276cf0c6244d55"
-reason = "quest scripts with a similar shape; siblings differ in pages or conditions, one file per quest kept"
+reason = "quest scripts: the same hook shape; each quest has its own NPCs, items, steps and pages"
 
 [[ignore]]
 fingerprint = "5b74c4f109745c14"
-reason = "quest scripts with a similar shape; siblings differ in pages or conditions, one file per quest kept"
+reason = "quest scripts: the same hook shape; each quest has its own NPCs, items, steps and pages"
 
 [[ignore]]
 fingerprint = "5024df8c6e8b5a83"
-reason = "read one by one 2026-12-22: similar shape over different components, fields or constants"
+reason = "same shape over different components, fields or constants"
 
 [[ignore]]
 fingerprint = "b34efa31508d5227"
-reason = "packets with a similar field layout; each has its own opcode"
+reason = "server packets: the same field layout; each has its own opcode and fields"
 
 [[ignore]]
 fingerprint = "7c57acfb973f5cba"
-reason = "read one by one 2026-12-22: similar shape over different components, fields or constants"
+reason = "enum tables: each maps its own enum to its own names or ids"
 
 [[ignore]]
 fingerprint = "56dca70c209f85c1"
-reason = "similar closure over different data"
-
-[[ignore]]
-fingerprint = "e982346187b55d8c"
-reason = "quest scripts with a similar shape; siblings differ in pages or conditions, one file per quest kept"
+reason = "database: row-mapping closures, each for its own table and columns"
 
 [[ignore]]
 fingerprint = "1b0d08d7cb37413b"
-reason = "read one by one 2026-12-22: similar shape over different components, fields or constants"
-
-[[ignore]]
-fingerprint = "99c996c218af8a60"
-reason = "quest scripts with a similar shape; siblings differ in pages or conditions, one file per quest kept"
+reason = "same shape over different components, fields or constants"
 
 [[ignore]]
 fingerprint = "dd73c67cec0485cf"
-reason = "read one by one 2026-12-22: similar shape over different components, fields or constants"
-
-[[ignore]]
-fingerprint = "b0a5b7716a3db55c"
-reason = "quest scripts with a similar shape; siblings differ in pages or conditions, one file per quest kept"
+reason = "same shape over different components, fields or constants"
 
 [[ignore]]
 fingerprint = "0daf62397339ca74"
-reason = "quest engine: one function per event or ctx call, similar shape"
-
-[[ignore]]
-fingerprint = "f80acf129563a28c"
-reason = "read one by one 2026-12-22: similar shape over different components, fields or constants"
+reason = "quest engine: one QuestCtx wrapper or event dispatcher per call; each forwards to its own target"
 
 [[ignore]]
 fingerprint = "0a50fef9523a03db"
-reason = "read one by one 2026-12-22: similar shape over different components, fields or constants"
+reason = "same shape over different components, fields or constants"
 
 [[ignore]]
 fingerprint = "1052d7a24e20e593"
-reason = "read one by one 2026-12-22: similar shape over different components, fields or constants"
+reason = "enum tables: each maps its own enum to its own names or ids"
 
 [[ignore]]
 fingerprint = "f08b67b6f7465553"
-reason = "quest scripts with a similar shape; siblings differ in pages or conditions, one file per quest kept"
-
-[[ignore]]
-fingerprint = "00a3e7ca7c8e7526"
-reason = "read one by one 2026-12-22: similar shape over different components, fields or constants"
-
-[[ignore]]
-fingerprint = "cdcfd397393bfac2"
-reason = "quest scripts with a similar shape; siblings differ in pages or conditions, one file per quest kept"
-
-[[ignore]]
-fingerprint = "80c28f7b1f7a25bb"
-reason = "quest scripts with a similar shape; siblings differ in pages or conditions, one file per quest kept"
+reason = "real copy, left for now: Helios and Ramona forward boss damage the same way; m2-world is moving these files (see docs/dupes-ignore-review.md)"
 
 [[ignore]]
 fingerprint = "157cf1771da34f51"
-reason = "quest scripts with a similar shape; siblings differ in pages or conditions, one file per quest kept"
+reason = "scripts: helpers of the same shape over each script's own ids, zones, pages or state"
 
 [[ignore]]
 fingerprint = "61da65bc4ccf2523"
-reason = "similar closure over different data"
+reason = "closures of the same shape over different components, fields or values"
 
 [[ignore]]
 fingerprint = "6ccaf08b7017419f"
-reason = "similar closure over different data"
+reason = "closures of the same shape over different components, fields or values"
 
 [[ignore]]
 fingerprint = "9de9ead28a7f229e"
-reason = "read one by one 2026-12-22: similar shape over different components, fields or constants"
+reason = "same shape over different components, fields or constants"
 
 [[ignore]]
 fingerprint = "ca9091abe37735f7"
-reason = "one command or query per table; similar shape, different entity"
+reason = "database: one statement per table or column set; same shape, different SQL and binds"
 
 [[ignore]]
 fingerprint = "c1ba06ff8b13d5d7"
-reason = "one command or query per table; similar shape, different entity"
-
-[[ignore]]
-fingerprint = "d05b1f4c3d614587"
-reason = "quest scripts with a similar shape; siblings differ in pages or conditions, one file per quest kept"
+reason = "database: one statement per table or column set; same shape, different SQL and binds"
 
 [[ignore]]
 fingerprint = "2baf7454e17cbbae"
-reason = "quest scripts with a similar shape; siblings differ in pages or conditions, one file per quest kept"
+reason = "quest scripts: the same hook shape; each quest has its own NPCs, items, steps and pages"
 
 [[ignore]]
 fingerprint = "32a130a22e151d16"
-reason = "quest scripts with a similar shape; siblings differ in pages or conditions, one file per quest kept"
+reason = "quest scripts: the same hook shape; each quest has its own NPCs, items, steps and pages"
 
 [[ignore]]
 fingerprint = "6b617074710dcbae"
-reason = "quest scripts with a similar shape; siblings differ in pages or conditions, one file per quest kept"
+reason = "quest scripts: the same hook shape; each quest has its own NPCs, items, steps and pages"
 
 [[ignore]]
 fingerprint = "9c375e53ffd85bd3"
-reason = "packets with a similar field layout; each has its own opcode"
+reason = "client packets: readers with the same field layout; each reads its own packet"
 
 [[ignore]]
 fingerprint = "d4bcbd07c4a46920"
-reason = "read one by one 2026-12-22: similar shape over different components, fields or constants"
+reason = "same shape over different components, fields or constants"
 
 [[ignore]]
 fingerprint = "e5f8aa75af5104da"
-reason = "read one by one 2026-12-22: similar shape over different components, fields or constants"
+reason = "same shape over different components, fields or constants"
 
 [[ignore]]
 fingerprint = "e6711c9752cf5a48"
-reason = "read one by one 2026-12-22: similar shape over different components, fields or constants"
-
-[[ignore]]
-fingerprint = "b848b8985da2a70d"
-reason = "quest scripts with a similar shape; siblings differ in pages or conditions, one file per quest kept"
+reason = "same shape over different components, fields or constants"
 
 [[ignore]]
 fingerprint = "b9a12e6883675b05"
-reason = "read one by one 2026-12-22: similar shape over different components, fields or constants"
-
-[[ignore]]
-fingerprint = "70fbb01adb6e7293"
-reason = "read one by one 2026-12-22: similar shape over different components, fields or constants"
+reason = "same shape over different components, fields or constants"
 
 [[ignore]]
 fingerprint = "4045da554ef9bef5"
-reason = "read one by one 2026-12-22: similar shape over different components, fields or constants"
+reason = "same shape over different components, fields or constants"
 
 [[ignore]]
 fingerprint = "49b12861b44f9437"
-reason = "quest scripts with a similar shape; siblings differ in pages or conditions, one file per quest kept"
-
-[[ignore]]
-fingerprint = "f999f5be1f84f6e1"
-reason = "read one by one 2026-12-22: similar shape over different components, fields or constants"
+reason = "quest scripts: the same hook shape; each quest has its own NPCs, items, steps and pages"
 
 [[ignore]]
 fingerprint = "324bbd2e65215b7f"
-reason = "read one by one 2026-12-22: similar shape over different components, fields or constants"
+reason = "same shape over different components, fields or constants"
 
 [[ignore]]
 fingerprint = "47440fa8a0e67dd9"
-reason = "quest scripts with a similar shape; siblings differ in pages or conditions, one file per quest kept"
+reason = "quest scripts: the same hook shape; each quest has its own NPCs, items, steps and pages"
 
 [[ignore]]
 fingerprint = "a2bf2d65dcbc2925"
-reason = "quest engine: one function per event or ctx call, similar shape"
+reason = "quest engine: one QuestCtx wrapper or event dispatcher per call; each forwards to its own target"
 
 [[ignore]]
 fingerprint = "7f6430ad740c581a"
-reason = "read one by one 2026-12-22: similar shape over different components, fields or constants"
+reason = "same shape over different components, fields or constants"
 
 [[ignore]]
 fingerprint = "46d5bb4d3c81b222"
-reason = "read one by one 2026-12-22: similar shape over different components, fields or constants"
+reason = "server packets: the same field layout; each has its own opcode and fields"
 
 [[ignore]]
 fingerprint = "5bec12d69c3c9bee"
-reason = "read one by one 2026-12-22: similar shape over different components, fields or constants"
+reason = "same shape over different components, fields or constants"
 
 [[ignore]]
 fingerprint = "87e72748aa9224a0"
-reason = "quest engine: one function per event or ctx call, similar shape"
+reason = "quest engine: one QuestCtx wrapper or event dispatcher per call; each forwards to its own target"
 
 [[ignore]]
 fingerprint = "6749324a3f460739"
-reason = "packets with a similar field layout; each has its own opcode"
+reason = "server packets: the same field layout; each has its own opcode and fields"
 
 [[ignore]]
 fingerprint = "426f81b467e11a42"
-reason = "read one by one 2026-12-22: similar shape over different components, fields or constants"
-
-[[ignore]]
-fingerprint = "b2a5895298f84d1c"
-reason = "read one by one 2026-12-22: similar shape over different components, fields or constants"
-
-[[ignore]]
-fingerprint = "6cc0f28c23fc6062"
-reason = "read one by one 2026-12-22: similar shape over different components, fields or constants"
+reason = "same shape over different components, fields or constants"
 
 [[ignore]]
 fingerprint = "a085ff519592608e"
-reason = "quest scripts with a similar shape; siblings differ in pages or conditions, one file per quest kept"
+reason = "quest scripts: the same hook shape; each quest has its own NPCs, items, steps and pages"
 
 [[ignore]]
 fingerprint = "df65481ec07542c0"
-reason = "quest scripts with a similar shape; siblings differ in pages or conditions, one file per quest kept"
+reason = "quest scripts: the same hook shape; each quest has its own NPCs, items, steps and pages"
 
 [[ignore]]
 fingerprint = "46ad34a0844e262c"
-reason = "read one by one 2026-12-22: similar shape over different components, fields or constants"
+reason = "same shape over different components, fields or constants"
 
 [[ignore]]
 fingerprint = "ed7006e91ee9258c"
-reason = "quest scripts with a similar shape; siblings differ in pages or conditions, one file per quest kept"
+reason = "quest scripts: the same hook shape; each quest has its own NPCs, items, steps and pages"
 
 [[ignore]]
 fingerprint = "626966ee36cf4c0a"
-reason = "packets with a similar field layout; each has its own opcode"
-
-[[ignore]]
-fingerprint = "d7e19b2e894eada2"
-reason = "read one by one 2026-12-22: similar shape over different components, fields or constants"
+reason = "server packets: the same field layout; each has its own opcode and fields"
 
 [[ignore]]
 fingerprint = "6e2d52cfab94bc7b"
-reason = "read one by one 2026-12-22: similar shape over different components, fields or constants"
-
-[[ignore]]
-fingerprint = "f1d2d8b2834edf52"
-reason = "read one by one 2026-12-22: similar shape over different components, fields or constants"
+reason = "same shape over different components, fields or constants"
 
 [[ignore]]
 fingerprint = "3e40e24ca002e1ed"
-reason = "read one by one 2026-12-22: similar shape over different components, fields or constants"
+reason = "same shape over different components, fields or constants"
 
 [[ignore]]
 fingerprint = "7b1273c6692117db"
-reason = "quest scripts with a similar shape; siblings differ in pages or conditions, one file per quest kept"
-
-[[ignore]]
-fingerprint = "ad6cca4059b150c6"
-reason = "quest scripts with a similar shape; siblings differ in pages or conditions, one file per quest kept"
+reason = "quest scripts: the same hook shape; each quest has its own NPCs, items, steps and pages"
 
 [[ignore]]
 fingerprint = "4009039080370b41"
-reason = "read one by one 2026-12-22: similar shape over different components, fields or constants"
+reason = "same shape over different components, fields or constants"
 
 [[ignore]]
 fingerprint = "25353cf2c176b023"
-reason = "read one by one 2026-12-22: similar shape over different components, fields or constants"
-
-[[ignore]]
-fingerprint = "0449c0615e31e4c2"
-reason = "read one by one 2026-12-22: similar shape over different components, fields or constants"
+reason = "same shape over different components, fields or constants"
 
 [[ignore]]
 fingerprint = "af79d0f0cbc4f77f"
-reason = "packets with a similar field layout; each has its own opcode"
+reason = "server packets: the same field layout; each has its own opcode and fields"
 
 [[ignore]]
 fingerprint = "11fb9fb91ddf60ab"
-reason = "read one by one 2026-12-22: similar shape over different components, fields or constants"
-
-[[ignore]]
-fingerprint = "06b80ddcd1309566"
-reason = "quest scripts with a similar shape; siblings differ in pages or conditions, one file per quest kept"
-
-[[ignore]]
-fingerprint = "082695d76603e688"
-reason = "read one by one 2026-12-22: similar shape over different components, fields or constants"
+reason = "enum tables: each maps its own enum to its own names or ids"
 
 [[ignore]]
 fingerprint = "0ebc1e1969cd4d2b"
-reason = "read one by one 2026-12-22: similar shape over different components, fields or constants"
+reason = "same shape over different components, fields or constants"
 
 [[ignore]]
 fingerprint = "19de5f29a9202f41"
-reason = "read one by one 2026-12-22: similar shape over different components, fields or constants"
+reason = "same shape over different components, fields or constants"
 
 [[ignore]]
 fingerprint = "7c42d77fccb515f5"
-reason = "read one by one 2026-12-22: similar shape over different components, fields or constants"
+reason = "same shape over different components, fields or constants"
 
 [[ignore]]
 fingerprint = "85deacbd7f595274"
-reason = "quest scripts with a similar shape; siblings differ in pages or conditions, one file per quest kept"
+reason = "scripts: helpers of the same shape over each script's own ids, zones, pages or state"
 
 [[ignore]]
 fingerprint = "c95298eca75b4f95"
-reason = "quest scripts with a similar shape; siblings differ in pages or conditions, one file per quest kept"
-
-[[ignore]]
-fingerprint = "fe5cf7ed3a25aeb1"
-reason = "read one by one 2026-12-22: similar shape over different components, fields or constants"
-
-[[ignore]]
-fingerprint = "fb3bfc208b6517e8"
-reason = "read one by one 2026-12-22: similar shape over different components, fields or constants"
-
-[[ignore]]
-fingerprint = "a95f840f1cf5d136"
-reason = "similar closure over different data"
+reason = "scripts: helpers of the same shape over each script's own ids, zones, pages or state"
 
 [[ignore]]
 fingerprint = "e5f2daf8cb5599a5"
-reason = "one command or query per table; similar shape, different entity"
+reason = "database: one statement per table or column set; same shape, different SQL and binds"
 
 [[ignore]]
 fingerprint = "abe1f7ce69c3dfc7"
-reason = "one command or query per table; similar shape, different entity"
+reason = "database: one statement per table or column set; same shape, different SQL and binds"
 
 [[ignore]]
 fingerprint = "0f1084375d22a1b7"
-reason = "similar closure over different data"
+reason = "closures of the same shape over different components, fields or values"
 
 [[ignore]]
 fingerprint = "40ba2db51305e826"
-reason = "quest scripts with a similar shape; siblings differ in pages or conditions, one file per quest kept"
-
-[[ignore]]
-fingerprint = "9810ff3501f207c1"
-reason = "quest scripts with a similar shape; siblings differ in pages or conditions, one file per quest kept"
+reason = "quest scripts: the same hook shape; each quest has its own NPCs, items, steps and pages"
 
 [[ignore]]
 fingerprint = "3e08bb1ec250da61"
-reason = "similar closure over different data"
+reason = "closures of the same shape over different components, fields or values"
 
 [[ignore]]
 fingerprint = "5907d6f0ca652da9"
-reason = "quest scripts with a similar shape; siblings differ in pages or conditions, one file per quest kept"
+reason = "quest scripts: the same hook shape; each quest has its own NPCs, items, steps and pages"
 
 [[ignore]]
 fingerprint = "9eda5f256966bf98"
@@ -2800,35 +2144,27 @@ reason = "two thin wrappers over one writer; each names its own opcode"
 
 [[ignore]]
 fingerprint = "ee465cd53d99cb9f"
-reason = "similar closure over different data"
+reason = "closures of the same shape over different components, fields or values"
 
 [[ignore]]
 fingerprint = "b070cb9d72351c42"
-reason = "similar closure over different data; regrouped round 12 when conditions.rs siege closure left"
-
-[[ignore]]
-fingerprint = "438255f17ab0a559"
-reason = "similar closure over different data"
+reason = "closures of the same shape over different components, fields or values"
 
 [[ignore]]
 fingerprint = "2269b3c8cc31f6a5"
-reason = "similar closure over different data"
+reason = "closures of the same shape over different components, fields or values"
 
 [[ignore]]
 fingerprint = "4b4745d75f9e9bac"
-reason = "packets with a similar field layout; each has its own opcode"
+reason = "server packets: the same field layout; each has its own opcode and fields"
 
 [[ignore]]
 fingerprint = "4a2d9c6d572a128e"
 reason = "the same stale-token guard over different state (siege start chain, door auto-close)"
 
 [[ignore]]
-fingerprint = "f4e11a033362aade"
-reason = "one Default per config type; each lists its own fields"
-
-[[ignore]]
 fingerprint = "313c83edf1b2faa1"
-reason = "similar closure over different data"
+reason = "closures of the same shape over different components, fields or values"
 
 [[ignore]]
 fingerprint = "4ff0dbaf1488a048"
@@ -2836,7 +2172,7 @@ reason = "closures building unrelated tuples (dye list, multisell settings)"
 
 [[ignore]]
 fingerprint = "03ec65a259b5513b"
-reason = "two quests' kill steps with the same shape; their own cond, item, count and message"
+reason = "quest scripts: the same hook shape; each quest has its own NPCs, items, steps and pages"
 
 [[ignore]]
 fingerprint = "86062e6a999999d1"
@@ -2844,39 +2180,23 @@ reason = "one-line component reads over different components (shot charge, zone 
 
 [[ignore]]
 fingerprint = "db7f2092348ef169"
-reason = "QuestCtx wrappers of the same shape over different npc calls"
-
-[[ignore]]
-fingerprint = "765946ac52996313"
-reason = "quest on_event handlers with the same shape; each its own events, pages and items"
-
-[[ignore]]
-fingerprint = "5a111cb786a0dd86"
-reason = "QuestCtx one-call wrappers of the same shape over different calls"
+reason = "quest engine: one QuestCtx wrapper or event dispatcher per call; each forwards to its own target"
 
 [[ignore]]
 fingerprint = "e33487756f717558"
-reason = "quest on_talk handlers with the same shape; each its own npcs and pages"
+reason = "quest scripts: the same hook shape; each quest has its own NPCs, items, steps and pages"
 
 [[ignore]]
 fingerprint = "b6903e5e6805ed74"
-reason = "daily quest on_talk handlers with the same shape; each its own npcs and pages"
+reason = "quest scripts: the same hook shape; each quest has its own NPCs, items, steps and pages"
 
 [[ignore]]
 fingerprint = "9e00bcade4f28204"
-reason = "the five Gludin dailies' on_talk: same shape, each its own NPCs and pages"
-
-[[ignore]]
-fingerprint = "e133b72c4fda385f"
-reason = "quest on_event handlers with the same shape; each its own events, pages and items"
-
-[[ignore]]
-fingerprint = "0f15d19025da8309"
-reason = "quest handlers with the same shape; each its own npcs and pages"
+reason = "quest scripts: the same hook shape; each quest has its own NPCs, items, steps and pages"
 
 [[ignore]]
 fingerprint = "6f0742a6c56efdf5"
-reason = "quest handlers with the same shape; each its own npcs and pages (the group above without 144)"
+reason = "quest scripts: the same hook shape; each quest has its own NPCs, items, steps and pages"
 
 [[ignore]]
 fingerprint = "a4a829aa3681e823"
@@ -2884,23 +2204,11 @@ reason = "one-line schedulers of the same shape over different tasks"
 
 [[ignore]]
 fingerprint = "c8fe3703f005993d"
-reason = "quest on_talk handlers with the same shape; each its own npcs and pages"
+reason = "quest scripts: the same hook shape; each quest has its own NPCs, items, steps and pages"
 
 [[ignore]]
 fingerprint = "a06ac1e8606c4526"
 reason = "boss timer handlers of the same shape over different groups"
-
-[[ignore]]
-fingerprint = "858f25caf140d60f"
-reason = "two daily quests' event tables with the same shape; their own items and rewards"
-
-[[ignore]]
-fingerprint = "eeb328eba80c5b86"
-reason = "closures of the same shape reading different state"
-
-[[ignore]]
-fingerprint = "b1460118fb062b4b"
-reason = "small setters of the same shape over different components"
 
 [[ignore]]
 fingerprint = "e77554ca512e5eb3"
@@ -2924,7 +2232,7 @@ reason = "zone lookups for different kinds (every siege zone vs the first castle
 
 [[ignore]]
 fingerprint = "9aebb64d9fac57ea"
-reason = "small packet writers of the same shape with different opcodes and fields"
+reason = "server packets: the same field layout; each has its own opcode and fields"
 
 [[ignore]]
 fingerprint = "15307cd02223ebd4"
@@ -2939,40 +2247,28 @@ fingerprint = "8f63f7bce3def9c5"
 reason = "the HP and MP effect gates: Java's isHpBlocked and isMpBlocked legs"
 
 [[ignore]]
-fingerprint = "7079fa3773560c54"
-reason = "short component-reading closures over different components"
-
-[[ignore]]
 fingerprint = "47a1f8d16512987f"
 reason = "per-pool setters in two different effects (ticks vs trigger restore)"
-
-[[ignore]]
-fingerprint = "a7a57156627a0fd9"
-reason = "Q238 and Q239 are sister quests (Java has two separate scripts): the same event shape over different NPCs, pages and items"
 
 [[ignore]]
 fingerprint = "a7cbd7c4cd507ddc"
 reason = "Three one-line setters on unrelated state (a cast's potion flag, a lobby's highlighted slot, Antharas's sandstorm): same shape, nothing shared"
 
 [[ignore]]
-fingerprint = "86874c333ed410db"
-reason = "AdminExpSp's add and remove commands: Java's two mirror branches, one calling addExpAndSp and one removeExpAndSp"
-
-[[ignore]]
 fingerprint = "5fcd9ed032667df9"
-reason = "packet writers with the same field layout; each is its own packet"
+reason = "server packets: the same field layout; each has its own opcode and fields"
 
 [[ignore]]
 fingerprint = "286f37791fcd372e"
-reason = "packet writers with the same field layout; each is its own packet"
+reason = "server packets: the same field layout; each has its own opcode and fields"
 
 [[ignore]]
 fingerprint = "333b2761473da6b9"
-reason = " each quest's kill rule: its own cond, item and count "
+reason = "quest scripts: the same hook shape; each quest has its own NPCs, items, steps and pages"
 
 [[ignore]]
 fingerprint = "1a269b448a264fee"
-reason = " each quest's kill rule: its own conds, items and chances "
+reason = "quest scripts: the same hook shape; each quest has its own NPCs, items, steps and pages"
 
 [[ignore]]
 fingerprint = "11db39973a608faa"
@@ -2983,180 +2279,116 @@ fingerprint = "97ffbe81df5ba2f3"
 reason = "PlaySound writers for different Java constructor uses; each is its own packet shape"
 
 [[ignore]]
-fingerprint = "fec84ac8452a87fd"
-reason = "quest scripts with a similar shape; siblings differ in pages or conditions, one file per quest kept"
-
-[[ignore]]
-fingerprint = "64d8a9c2b84163e0"
-reason = "each quest's own event table: its own pages, steps and rewards"
-
-[[ignore]]
-fingerprint = "903e27a31599f2cb"
-reason = "each quest's own event table: its own pages, steps and rewards"
-
-[[ignore]]
-fingerprint = "b2c2345bc396799c"
-reason = "each quest's own event table: its own pages, steps and rewards"
-
-[[ignore]]
-fingerprint = "1e22fa1828b83d41"
-reason = "each quest's own event table: its own pages, steps and rewards"
-
-[[ignore]]
-fingerprint = "a1b7aa253ac44a78"
-reason = "each quest's own event table: its own pages, steps and rewards"
-
-[[ignore]]
 fingerprint = "6c04a0f5c4a24389"
-reason = "each quest's own talk table: its own NPCs, steps and pages"
-
-[[ignore]]
-fingerprint = "e3f87778269431e9"
-reason = "quest scripts with a similar shape: each on_event is its own quest's pages, steps and rewards"
+reason = "quest scripts: the same hook shape; each quest has its own NPCs, items, steps and pages"
 
 [[ignore]]
 fingerprint = "d23f4ab0e78f0bdd"
-reason = "script helpers with the same shape over different ids or pages"
-
-[[ignore]]
-fingerprint = "01a0f6b909eda953"
-reason = "748 and 763 on_event: two quests' own step tables (different NPCs, pages, rewards), alike in shape only"
+reason = "quest scripts: the same hook shape; each quest has its own NPCs, items, steps and pages"
 
 [[ignore]]
 fingerprint = "e741baa5c305eea0"
-reason = "one script per Java quest: the same accept or kill shape, each its own quest"
+reason = "quest scripts: the same hook shape; each quest has its own NPCs, items, steps and pages"
 
 [[ignore]]
 fingerprint = "042f7527f2605dab"
-reason = "one script per Java quest: the same accept or kill shape, each its own quest"
+reason = "quest scripts: the same hook shape; each quest has its own NPCs, items, steps and pages"
 
 [[ignore]]
 fingerprint = "2ef11873edcfd0e0"
-reason = "one script per Java quest: the same accept or kill shape, each its own quest"
+reason = "quest scripts: the same hook shape; each quest has its own NPCs, items, steps and pages"
 
 [[ignore]]
 fingerprint = "183b9bfd3f9b83a5"
-reason = "one script per Java quest: the same accept or kill shape, each its own quest"
+reason = "quest scripts: the same hook shape; each quest has its own NPCs, items, steps and pages"
 
 [[ignore]]
 fingerprint = "89eb2d03d65a0c69"
-reason = "one script per Java quest: the same accept or kill shape, each its own quest"
+reason = "quest scripts: the same hook shape; each quest has its own NPCs, items, steps and pages"
 
 [[ignore]]
 fingerprint = "0cd99f789961f5df"
-reason = "one script per Java quest: the same accept or kill shape, each its own quest"
+reason = "quest scripts: the same hook shape; each quest has its own NPCs, items, steps and pages"
 
 [[ignore]]
 fingerprint = "2e03431aa701e7b2"
-reason = "one script per Java quest: the same accept or kill shape, each its own quest"
+reason = "quest scripts: the same hook shape; each quest has its own NPCs, items, steps and pages"
 
 [[ignore]]
 fingerprint = "30435b3ff0a2a37a"
-reason = "one script per Java quest: the same accept or kill shape, each its own quest"
+reason = "quest scripts: the same hook shape; each quest has its own NPCs, items, steps and pages"
 
 [[ignore]]
 fingerprint = "33a5bbc3fa76d6aa"
-reason = "one script per Java quest: the same accept or kill shape, each its own quest"
+reason = "quest scripts: the same hook shape; each quest has its own NPCs, items, steps and pages"
 
 [[ignore]]
 fingerprint = "4ba992ce4767f34d"
-reason = "one script per Java quest: the same accept or kill shape, each its own quest"
+reason = "quest scripts: the same hook shape; each quest has its own NPCs, items, steps and pages"
 
 [[ignore]]
 fingerprint = "9a8390f139c0acea"
-reason = "one script per Java quest: the same accept or kill shape, each its own quest"
+reason = "quest scripts: the same hook shape; each quest has its own NPCs, items, steps and pages"
 
 [[ignore]]
 fingerprint = "9cfc7e46eacdc48f"
-reason = "one script per Java quest: the same accept or kill shape, each its own quest"
+reason = "quest scripts: the same hook shape; each quest has its own NPCs, items, steps and pages"
 
 [[ignore]]
 fingerprint = "a68492b4c1a238e6"
-reason = "one script per Java quest: the same accept or kill shape, each its own quest"
+reason = "quest scripts: the same hook shape; each quest has its own NPCs, items, steps and pages"
 
 [[ignore]]
 fingerprint = "d1cbd1c55cf985ef"
-reason = "one script per Java quest: the same accept or kill shape, each its own quest"
+reason = "quest scripts: the same hook shape; each quest has its own NPCs, items, steps and pages"
 
 [[ignore]]
 fingerprint = "defc5bc2559a3c8b"
-reason = "one script per Java quest: the same accept or kill shape, each its own quest"
+reason = "quest scripts: the same hook shape; each quest has its own NPCs, items, steps and pages"
 
 [[ignore]]
 fingerprint = "f385072b3f1d6be4"
-reason = "one script per Java quest: the same accept or kill shape, each its own quest"
+reason = "quest scripts: the same hook shape; each quest has its own NPCs, items, steps and pages"
 
 [[ignore]]
 fingerprint = "f7b9e06f4935625c"
-reason = "one script per Java quest: the same accept or kill shape, each its own quest"
+reason = "quest scripts: the same hook shape; each quest has its own NPCs, items, steps and pages"
 
 [[ignore]]
 fingerprint = "fd6eb8995d2a7154"
-reason = "one script per Java quest: the same accept or kill shape, each its own quest"
-
-[[ignore]]
-fingerprint = "2c74246c59dffc6c"
-reason = "one script per Java quest: the same accept or kill shape, each its own quest"
-
-[[ignore]]
-fingerprint = "a8e45f8d9b0778ef"
-reason = "one script per Java quest: the same accept or kill shape, each its own quest"
-
-[[ignore]]
-fingerprint = "402ca39f17eceee8"
-reason = "one script per Java quest: the same accept or kill shape, each its own quest"
-
-[[ignore]]
-fingerprint = "bea8731643301f20"
-reason = "one script per Java quest: the same accept or kill shape, each its own quest"
-
-[[ignore]]
-fingerprint = "121c9589ffc0404c"
-reason = "one script per Java quest: the same accept or kill shape, each its own quest"
+reason = "quest scripts: the same hook shape; each quest has its own NPCs, items, steps and pages"
 
 [[ignore]]
 fingerprint = "b28d5faf6370ec2a"
-reason = "one script per Java quest: the same accept or kill shape, each its own quest"
+reason = "quest scripts: the same hook shape; each quest has its own NPCs, items, steps and pages"
 
 [[ignore]]
 fingerprint = "f244e94ceffd417e"
-reason = "one script per Java quest: the same accept or kill shape, each its own quest"
+reason = "quest scripts: the same hook shape; each quest has its own NPCs, items, steps and pages"
 
 [[ignore]]
 fingerprint = "6e20f6711251efe2"
-reason = "one script per Java quest: the same accept or kill shape, each its own quest"
+reason = "quest scripts: the same hook shape; each quest has its own NPCs, items, steps and pages"
 
 [[ignore]]
 fingerprint = "37fb3574e451cdd6"
-reason = "one script per Java quest: the same accept or kill shape, each its own quest"
+reason = "quest scripts: the same hook shape; each quest has its own NPCs, items, steps and pages"
 
 [[ignore]]
 fingerprint = "b3637f46626b578e"
-reason = "one script per Java quest: the same accept or kill shape, each its own quest"
+reason = "quest scripts: the same hook shape; each quest has its own NPCs, items, steps and pages"
 
 [[ignore]]
 fingerprint = "d67b823b02b33135"
-reason = "one script per Java quest: the same accept or kill shape, each its own quest"
+reason = "quest scripts: the same hook shape; each quest has its own NPCs, items, steps and pages"
 
 [[ignore]]
 fingerprint = "ced6b617a77d6f20"
-reason = "one script per Java quest: the same accept or kill shape, each its own quest"
-
-[[ignore]]
-fingerprint = "f899742332cb7460"
-reason = "one script per Java quest: the same accept or kill shape, each its own quest"
+reason = "quest scripts: the same hook shape; each quest has its own NPCs, items, steps and pages"
 
 [[ignore]]
 fingerprint = "32fab10a5b44c183"
-reason = "one script per Java quest: the same accept or kill shape, each its own quest"
-
-[[ignore]]
-fingerprint = "dd7f7d636abf4dfe"
-reason = "one script per Java quest: the same accept or kill shape, each its own quest"
-
-[[ignore]]
-fingerprint = "d32db56604b73a12"
-reason = "one script per Java quest: the same accept or kill shape, each its own quest"
+reason = "quest scripts: the same hook shape; each quest has its own NPCs, items, steps and pages"
 
 [[ignore]]
 fingerprint = "c570d0468d99365a"
@@ -3172,7 +2404,7 @@ reason = "set_souls and Frintezza's set_script_value: different state, alike in 
 
 [[ignore]]
 fingerprint = "7842582e42a2b575"
-reason = "packets with the same field layout; each has its own opcode"
+reason = "server packets: the same field layout; each has its own opcode and fields"
 
 [[ignore]]
 fingerprint = "2a0e7ae9a59ffcaf"
@@ -3184,115 +2416,95 @@ reason = "two short loops over different sets (onlookers' relations, a summoner'
 
 [[ignore]]
 fingerprint = "806b0b499ced0444"
-reason = "separate quests' on_event bodies, alike in shape after the stale-accept fix (round 24); each ports its own Java"
+reason = "quest scripts: the same hook shape; each quest has its own NPCs, items, steps and pages"
 
 [[ignore]]
 fingerprint = "1ec66ff6d70c147c"
-reason = "separate quests' on_event bodies, alike in shape after the stale-accept fix (round 24); each ports its own Java"
+reason = "quest scripts: the same hook shape; each quest has its own NPCs, items, steps and pages"
 
 [[ignore]]
 fingerprint = "65ac589b03194682"
-reason = "separate quests' on_event bodies, alike in shape after the stale-accept fix (round 24); each ports its own Java"
+reason = "quest scripts: the same hook shape; each quest has its own NPCs, items, steps and pages"
 
 [[ignore]]
 fingerprint = "0d6f69c6edf16293"
-reason = "separate quests' on_event bodies, alike in shape after the stale-accept fix (round 24); each ports its own Java"
+reason = "quest scripts: the same hook shape; each quest has its own NPCs, items, steps and pages"
 
 [[ignore]]
 fingerprint = "1bdf5897c04289b3"
-reason = "separate quests' on_event bodies, alike in shape after the stale-accept fix (round 24); each ports its own Java"
+reason = "quest scripts: the same hook shape; each quest has its own NPCs, items, steps and pages"
 
 [[ignore]]
 fingerprint = "421d13eb6652bad2"
-reason = "separate quests' on_event bodies, alike in shape after the stale-accept fix (round 24); each ports its own Java"
+reason = "quest scripts: the same hook shape; each quest has its own NPCs, items, steps and pages"
 
 [[ignore]]
 fingerprint = "4707f9c183e3a061"
-reason = "separate quests' on_event bodies, alike in shape after the stale-accept fix (round 24); each ports its own Java"
+reason = "quest scripts: the same hook shape; each quest has its own NPCs, items, steps and pages"
 
 [[ignore]]
 fingerprint = "4d599631ec70924b"
-reason = "separate quests' on_event bodies, alike in shape after the stale-accept fix (round 24); each ports its own Java"
+reason = "quest scripts: the same hook shape; each quest has its own NPCs, items, steps and pages"
 
 [[ignore]]
 fingerprint = "6b87395f4173bf03"
-reason = "separate quests' on_event bodies, alike in shape after the stale-accept fix (round 24); each ports its own Java"
+reason = "quest scripts: the same hook shape; each quest has its own NPCs, items, steps and pages"
 
 [[ignore]]
 fingerprint = "7e42290dee8289fa"
-reason = "separate quests' on_event bodies, alike in shape after the stale-accept fix (round 24); each ports its own Java"
+reason = "quest scripts: the same hook shape; each quest has its own NPCs, items, steps and pages"
 
 [[ignore]]
 fingerprint = "ba3985f9919830e3"
-reason = "separate quests' on_event bodies, alike in shape after the stale-accept fix (round 24); each ports its own Java"
+reason = "quest scripts: the same hook shape; each quest has its own NPCs, items, steps and pages"
 
 [[ignore]]
 fingerprint = "ecb6a00feb67ac22"
-reason = "separate quests' on_event bodies, alike in shape after the stale-accept fix (round 24); each ports its own Java"
-
-[[ignore]]
-fingerprint = "6303893f0527a66f"
-reason = "separate quests' on_event bodies, alike in shape after the stale-accept fix (round 24); each ports its own Java"
+reason = "quest scripts: the same hook shape; each quest has its own NPCs, items, steps and pages"
 
 [[ignore]]
 fingerprint = "7c3322b5c1887803"
-reason = "separate quests' on_event bodies, alike in shape after the stale-accept fix (round 24); each ports its own Java"
+reason = "quest scripts: the same hook shape; each quest has its own NPCs, items, steps and pages"
 
 [[ignore]]
 fingerprint = "582bccc5e8ecf226"
-reason = "separate quests' on_event bodies, alike in shape after the stale-accept fix (round 24); each ports its own Java"
-
-[[ignore]]
-fingerprint = "69ea3dfd53682de2"
-reason = "separate quests' on_event bodies, alike in shape after the stale-accept fix (round 24); each ports its own Java"
-
-[[ignore]]
-fingerprint = "845d73788a8811db"
-reason = "separate quests' on_event bodies, alike in shape after the stale-accept fix (round 24); each ports its own Java"
+reason = "quest scripts: the same hook shape; each quest has its own NPCs, items, steps and pages"
 
 [[ignore]]
 fingerprint = "0f146c55ed82e88a"
-reason = "separate quests' on_event bodies, alike in shape after the stale-accept fix (round 24); each ports its own Java"
+reason = "quest scripts: the same hook shape; each quest has its own NPCs, items, steps and pages"
 
 [[ignore]]
 fingerprint = "8f7d3fe681e2b7e7"
-reason = "two quests' ON_PLAYER_ITEM_ADD listeners, each on its own item and step"
+reason = "quest scripts: the same hook shape; each quest has its own NPCs, items, steps and pages"
 
 [[ignore]]
 fingerprint = "47b7df3be2ecbb9d"
-reason = "quest event dispatchers for different events (bypass, item create); alike in shape only"
+reason = "quest engine: one QuestCtx wrapper or event dispatcher per call; each forwards to its own target"
 
 [[ignore]]
 fingerprint = "1f868e890be22078"
-reason = "separate quests' on_event bodies, alike in shape after the stale-accept fix (round 24); each ports its own Java"
+reason = "quest scripts: the same hook shape; each quest has its own NPCs, items, steps and pages"
 
 [[ignore]]
 fingerprint = "3b5cbd6a474bd96f"
-reason = "separate quests' on_event bodies, alike in shape after the stale-accept fix (round 24); each ports its own Java"
+reason = "quest scripts: the same hook shape; each quest has its own NPCs, items, steps and pages"
 
 [[ignore]]
 fingerprint = "7fb257c5be11f18f"
-reason = "separate quests' on_event bodies, alike in shape after the stale-accept fix (round 24); each ports its own Java"
+reason = "quest scripts: the same hook shape; each quest has its own NPCs, items, steps and pages"
 
 [[ignore]]
 fingerprint = "33bbd33115dd0368"
-reason = "separate quests' on_event bodies, alike in shape after the stale-accept fix (round 24); each ports its own Java"
-
-[[ignore]]
-fingerprint = "af2cecd24f6c1648"
-reason = "separate quests' on_event bodies, alike in shape after the stale-accept fix (round 24); each ports its own Java"
+reason = "quest scripts: the same hook shape; each quest has its own NPCs, items, steps and pages"
 
 [[ignore]]
 fingerprint = "4942f03c81b66704"
-reason = "separate quests' on_event bodies, alike in shape after the stale-accept fix (round 24); each ports its own Java"
+reason = "quest scripts: the same hook shape; each quest has its own NPCs, items, steps and pages"
 
 [[ignore]]
 fingerprint = "8bc06d3835baeb19"
-reason = "separate quests' on_event bodies, alike in shape after the stale-accept fix (round 24); each ports its own Java"
-
-[[ignore]]
-fingerprint = "d0b3f4d136408f04"
-reason = "separate quests' on_event bodies, alike in shape after the stale-accept fix (round 24); each ports its own Java"
+reason = "quest scripts: the same hook shape; each quest has its own NPCs, items, steps and pages"
 
 [[ignore]]
 fingerprint = "90c9dc3bf9d71a37"
@@ -3300,47 +2512,43 @@ reason = "npc_say_known_of (broadcastPacket, all known players) and npc_say_of (
 
 [[ignore]]
 fingerprint = "7749ebdfbbb96313"
-reason = "thin forwarders over different targets (start_attack_intent, trigger_cast_at_own_target); regrouped round 24 when write_item_entry changed"
-
-[[ignore]]
-fingerprint = "3e29ca6becef2a16"
-reason = "QuestCtx one-line forwarders to different engine calls; regrouped round 24"
+reason = "thin forwarders over different targets (start_attack_intent, trigger_cast_at_own_target)"
 
 [[ignore]]
 fingerprint = "1419a95d5f60373e"
-reason = "one script per Java quest: the same accept shape (start only from CREATED, page on a re-press), each its own quest's pages and items"
+reason = "quest scripts: the same hook shape; each quest has its own NPCs, items, steps and pages"
 
 [[ignore]]
 fingerprint = "1814866c5da8d236"
-reason = "one script per Java quest: the same accept shape (start only from CREATED, page on a re-press), each its own quest's pages and items"
+reason = "quest scripts: the same hook shape; each quest has its own NPCs, items, steps and pages"
 
 [[ignore]]
 fingerprint = "67b96ca784f31fa7"
-reason = "one script per Java quest: the same accept shape (start only from CREATED, page on a re-press), each its own quest's pages and items"
+reason = "quest scripts: the same hook shape; each quest has its own NPCs, items, steps and pages"
 
 [[ignore]]
 fingerprint = "ccbfcac14bef09be"
-reason = "one script per Java quest: the same accept shape (start only from CREATED, page on a re-press), each its own quest's pages and items"
+reason = "quest scripts: the same hook shape; each quest has its own NPCs, items, steps and pages"
 
 [[ignore]]
 fingerprint = "e68737ac0c8c7e61"
-reason = "one script per Java quest: the same accept shape (start only from CREATED, page on a re-press), each its own quest's pages and items"
+reason = "quest scripts: the same hook shape; each quest has its own NPCs, items, steps and pages"
 
 [[ignore]]
 fingerprint = "e9e313a172720cf3"
-reason = "one script per Java quest: the same accept shape (start only from CREATED, page on a re-press), each its own quest's pages and items"
+reason = "quest scripts: the same hook shape; each quest has its own NPCs, items, steps and pages"
 
 [[ignore]]
 fingerprint = "efe86da92bc32d1f"
-reason = "one script per Java quest: the same accept shape (start only from CREATED, page on a re-press), each its own quest's pages and items"
+reason = "quest scripts: the same hook shape; each quest has its own NPCs, items, steps and pages"
 
 [[ignore]]
 fingerprint = "ff1e574d8fb8fdca"
-reason = "one script per Java quest: the same accept shape (start only from CREATED, page on a re-press), each its own quest's pages and items"
+reason = "quest scripts: the same hook shape; each quest has its own NPCs, items, steps and pages"
 
 [[ignore]]
 fingerprint = "a8d11c1792e8857d"
-reason = "QuestCtx one-line forwarders to different engine calls; regrouped round 25 (npc_set_invisible now forwards)"
+reason = "quest engine: one QuestCtx wrapper or event dispatcher per call; each forwards to its own target"
 
 [[ignore]]
 fingerprint = "aab3adf77bfefc02"
@@ -3355,20 +2563,12 @@ fingerprint = "b805f3533527a59c"
 reason = "Java's PartyMatchingRoom and CommandChannelMatchingRoom disbandRoom overrides: different messages and close packets"
 
 [[ignore]]
-fingerprint = "9743c5961237267f"
-reason = "Different structs' empty() constructors; alike only because both default an FxHashMap"
-
-[[ignore]]
 fingerprint = "3e60f62d5ca82d3a"
-reason = "different filters: offline-trader name lookup vs cursed-weapon stale skill check; pre-existing on main"
+reason = "different filters: offline-trader name lookup vs cursed-weapon stale skill check"
 
 [[ignore]]
 fingerprint = "0398c0e875ae4eec"
 reason = "structural match only: is_moving tests Movement/PathWait, in_observer_mode tests Observing/OlympiadObserver"
-
-[[ignore]]
-fingerprint = "a78a82713f8a4972"
-reason = "Default impls of unrelated config structs: Java's per-key defaults, same shape only"
 
 [[ignore]]
 fingerprint = "02243141e238b5fc"
@@ -3379,12 +2579,8 @@ fingerprint = "4e4370c141845236"
 reason = "Two different login-link packets (SendMail, ReplyCharacters): opcode, string, count, list"
 
 [[ignore]]
-fingerprint = "913dfed9b56d797b"
-reason = "Default impls of unrelated config types"
-
-[[ignore]]
 fingerprint = "9a99de8f092a6be5"
-reason = "same-shaped closure over different data"
+reason = "closures of the same shape over different components, fields or values"
 
 [[ignore]]
 fingerprint = "28eaa80b633e7f1d"
@@ -3407,5 +2603,18 @@ fingerprint = "67588542a6343516"
 reason = "two Embryo backup quest kinds with their own counter keys (killed_ vs KillCount_)"
 
 [[ignore]]
+fingerprint = "18794114913d1f7e"
+reason = "Inventory setters, each writing its own item field (mana, appearance, enchant)"
+
+[[ignore]]
+fingerprint = "e113ded896ebe415"
+reason = "different buff searches (by abnormal type vs by skill id), each returning its own level"
+
+[[ignore]]
+fingerprint = "6338b78d60aff2b3"
+reason = "inventory reads of different item facts (template id vs paperdoll slot)"
+
+[[ignore]]
 fingerprint = "3fdcdfdef398e2be"
 reason = "same shape, different data: two consecutive parts of delete_char, each a run of delete_many statements on different tables (skills/sub-classes/heroes vs lease/reco/instance times/variables/daily rewards/characters), in Java's order"
+

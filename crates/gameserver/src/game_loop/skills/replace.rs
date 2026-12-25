@@ -7,6 +7,7 @@
 //! Only the buff path (`onStart` / `onExit`) is ported: no passive skill on
 //! this dist carries the effect, so its `pump` has nothing to run.
 
+use crate::game_loop::skills::known_level;
 use crate::model::components::skills::{Buffs, ReplacedSkills, SkillBook};
 use crate::model::skill::effects::SkillEffect;
 use crate::world::World;
@@ -19,13 +20,6 @@ pub(crate) fn original_skill(world: &World, object_id: i32, skill_id: i32) -> i3
         .get_component::<ReplacedSkills>(&object_id)
         .and_then(|r| r.original.get(&skill_id).copied())
         .unwrap_or(skill_id)
-}
-
-fn known_level(world: &World, object_id: i32, skill_id: i32) -> Option<i32> {
-    world
-        .objects
-        .get_component::<SkillBook>(&object_id)
-        .and_then(|b| b.0.get(&skill_id).copied())
 }
 
 /// `ReplaceSkillBySkill.onStart`, past `canStart`: a player, not

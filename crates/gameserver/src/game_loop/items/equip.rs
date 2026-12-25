@@ -1358,7 +1358,7 @@ pub(crate) fn convert_weapon(world: &mut World, target: i32) {
             {
                 a.set(el, value);
             }
-            inv.set_enchant_level(new_oid, wpn.enchant_level);
+            inv.set_item_enchant(new_oid, wpn.enchant_level);
             inv.equip_item(catalog, new_oid, open)
         }
         None => return,
