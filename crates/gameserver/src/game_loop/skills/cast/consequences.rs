@@ -3,10 +3,10 @@
 
 use crate::game_loop::helpers::stat_add;
 use crate::game_loop::npc::npc_template;
-use crate::model::Player;
-use crate::model::skill::Skill;
-use crate::model::skill::effects::SkillEffect;
 use crate::world::World;
+use data::model::Player;
+use data::model::skill::Skill;
+use data::model::skill::effects::SkillEffect;
 /// `Formulas.calcBuffDebuffReflection` — the chance that `target` bounces this
 /// skill back at its caster.
 ///
@@ -24,7 +24,7 @@ pub(super) fn calc_buff_debuff_reflection(
     target_oid: i32,
     skill: &Skill,
 ) -> bool {
-    use crate::model::stats::Stat;
+    use data::model::stats::Stat;
     if !skill.is_debuff || skill.activate_rate == -1 {
         return false;
     }
@@ -135,7 +135,7 @@ pub(super) fn apply_cast_consequences(
                     crate::game_loop::servitor::defend_owner(world, target_oid, player_object_id);
                 } else if world
                     .objects
-                    .get_component::<crate::model::components::summons::ServitorOf>(&target_oid)
+                    .get_component::<data::model::components::summons::ServitorOf>(&target_oid)
                     .is_some_and(|l| l.defending)
                 {
                     crate::game_loop::servitor::all_servitors_defend(
@@ -184,7 +184,7 @@ pub(super) fn apply_cast_consequences(
                 && !crate::game_loop::skills::trap::is_triggered_trap(world, player_object_id)
                 && let Some(aggro) = world
                     .objects
-                    .get_component_mut::<crate::model::npc::AggroList>(&target_oid)
+                    .get_component_mut::<data::model::npc::AggroList>(&target_oid)
             {
                 aggro.0.entry(player_object_id).or_default().hate += hate;
             }
@@ -207,7 +207,7 @@ pub(super) fn apply_cast_consequences(
         let target_is_flagged = playable_owner.is_some_and(|owner| {
             world
                 .objects
-                .get_component::<crate::model::components::combat::PvpState>(&owner)
+                .get_component::<data::model::components::combat::PvpState>(&owner)
                 .is_some_and(|s| s.flag > 0)
                 || world
                     .objects
@@ -219,7 +219,7 @@ pub(super) fn apply_cast_consequences(
         // `FakePlayerAutoAttackable`.
         let fake_ok = match world
             .objects
-            .get_component::<crate::model::npc::Npc>(&target_oid)
+            .get_component::<data::model::npc::Npc>(&target_oid)
             .filter(|_| crate::game_loop::npc::fake_player::is_fake(world, target_oid))
         {
             Some(n) => {

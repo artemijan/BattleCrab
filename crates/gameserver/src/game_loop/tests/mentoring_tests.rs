@@ -9,10 +9,10 @@
 use super::*;
 
 use crate::game_loop::social::mentoring;
-use crate::model::components::skills::{Buffs, SkillBook};
-use crate::model::mail::MailType;
-use crate::network::client_packets::ex_opcodes as exop;
-use crate::network::server_packets::{opcodes, sm_ids};
+use data::model::components::skills::{Buffs, SkillBook};
+use data::model::mail::MailType;
+use network::client_packets::ex_opcodes as exop;
+use network::server_packets::{opcodes, sm_ids};
 
 const MENTOR: i32 = 8201;
 const MENTEE: i32 = 8202;
@@ -37,10 +37,9 @@ fn set_class_and_level(world: &mut World, oid: i32, class_id: i32, level: i32) {
 
 fn fixture() -> Fixture {
     let (mut world, _db_tx, db_rx, _link_rx) = test_world();
-    world.data.skill_data = crate::data::dist::skills_owned();
-    world.data.categories = crate::data::CategoryData::load_from(crate::data::DIST_GAME).into();
-    world.data.mentor_coins =
-        crate::data::mentor_coins::MentorCoins::load_from(crate::data::DIST_GAME).into();
+    world.data.skill_data = data::dist::skills_owned();
+    world.data.categories = data::CategoryData::load_from(data::DIST_GAME).into();
+    world.data.mentor_coins = data::mentor_coins::MentorCoins::load_from(data::DIST_GAME).into();
     world.id_pool = 0x4400_0000..0x4400_0100;
     let mentor_rx = ingame_player(&mut world, MENTOR_CID, MENTOR, 0, 0, 0);
     let mentee_rx = ingame_player(&mut world, MENTEE_CID, MENTEE, 100, 0, 0);
@@ -104,7 +103,7 @@ fn has_buff(world: &World, oid: i32, skill: i32) -> bool {
         .is_some_and(|b| b.0.iter().any(|b| b.skill_id == skill))
 }
 
-fn mails_to(world: &World, oid: i32) -> Vec<&crate::model::mail::Message> {
+fn mails_to(world: &World, oid: i32) -> Vec<&data::model::mail::Message> {
     world
         .mail
         .messages

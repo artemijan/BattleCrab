@@ -75,23 +75,23 @@ fn the_queen_spawns_her_nurses_and_royal_guards() {
     const ROYAL_GUARD: i32 = 29005;
     let (mut world, _db, _l) = queen_world();
     // Declare the Queen's Privates and register the guard template.
-    let mut queen = crate::data::npc_data::default_template(QUEEN);
+    let mut queen = data::npc_data::default_template(QUEEN);
     queen.type_name = "GrandBoss".into();
     queen.base_hp_max = 100_000.0;
     queen.minions = vec![
-        crate::data::npc_data::MinionHolder {
+        data::npc_data::MinionHolder {
             npc_id: NURSE,
             count: 6,
             group: "Privates".into(),
         },
-        crate::data::npc_data::MinionHolder {
+        data::npc_data::MinionHolder {
             npc_id: ROYAL_GUARD,
             count: 8,
             group: "Privates".into(),
         },
     ];
     world.data.npc_data.insert_for_test(queen);
-    let mut guard = crate::data::npc_data::default_template(ROYAL_GUARD);
+    let mut guard = data::npc_data::default_template(ROYAL_GUARD);
     guard.type_name = "Monster".into();
     guard.base_hp_max = 5_000.0;
     world.data.npc_data.insert_for_test(guard);
@@ -268,7 +268,7 @@ fn she_clears_her_nest_and_rears_up() {
     queen_ant::handle_action(&mut world, QUEEN_OID);
     let social: Vec<Vec<u8>> = drain(&mut rx)
         .into_iter()
-        .filter(|p| p[0] == crate::network::server_packets::opcodes::SOCIAL_ACTION)
+        .filter(|p| p[0] == network::server_packets::opcodes::SOCIAL_ACTION)
         .collect();
     assert_eq!(social.len(), 1, "she rears up");
     world.force_roll(2);
@@ -276,7 +276,7 @@ fn she_clears_her_nest_and_rears_up() {
     assert!(
         drain(&mut rx)
             .iter()
-            .all(|p| p[0] != crate::network::server_packets::opcodes::SOCIAL_ACTION),
+            .all(|p| p[0] != network::server_packets::opcodes::SOCIAL_ACTION),
         "two times in three she does not"
     );
 }
@@ -303,7 +303,7 @@ fn the_larva_is_removed_when_the_queen_dies() {
 /// her back); keep her near and it leaves her alone.
 #[test]
 fn the_leash_resets_a_dragged_queen() {
-    use crate::model::npc::AggroList;
+    use data::model::npc::AggroList;
 
     let has_hate = |world: &World, oid: i32| {
         !world
@@ -366,7 +366,7 @@ fn the_heal_beat_stops_when_the_queen_dies() {
 /// rotation.
 #[test]
 fn nurse_faction_call_heals_the_hurt_caller() {
-    use crate::model::components::combat::Casting;
+    use data::model::components::combat::Casting;
 
     let (mut world, _db, _l) = queen_world();
     let queen = NPC_OID;

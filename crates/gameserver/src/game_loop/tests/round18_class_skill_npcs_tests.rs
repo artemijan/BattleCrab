@@ -2,8 +2,8 @@
 //! Trandon) and Harnak Underground Ruins' seals.
 
 use super::*;
-use crate::model::components::player::{LastFolkNpc, Shortcuts};
-use crate::model::shortcut::{Shortcut, ShortcutType};
+use data::model::components::player::{LastFolkNpc, Shortcuts};
+use data::model::shortcut::{Shortcut, ShortcutType};
 
 const PLAYER: i32 = 7801;
 const SPOT: (i32, i32, i32) = (-114500, 255000, -1440);
@@ -193,7 +193,7 @@ mod harnak {
         let count = |world: &World, seal: i32| {
             world
                 .objects
-                .get_component::<crate::model::npc::Npc>(&seal)
+                .get_component::<data::model::npc::Npc>(&seal)
                 .and_then(|n| n.vars.get("timerCount").copied())
                 .unwrap_or(0)
         };

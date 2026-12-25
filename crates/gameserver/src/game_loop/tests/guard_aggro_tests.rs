@@ -2,7 +2,7 @@
 
 use super::*;
 
-use crate::model::npc::{NpcAi, NpcIntention};
+use data::model::npc::{NpcAi, NpcIntention};
 
 const PLAYER: i32 = 2001;
 const CID: u32 = 1;
@@ -18,8 +18,8 @@ const MATE_OID: i32 = NPC_OID + 1;
 /// is the whole point of the fixture — it is what the generic aggro scan would
 /// pick up if it weren't gated on `is_monster()`, which is how guards ended up
 /// killing lawful players. Guard aggro must come *only* from the PK rule.
-fn guard_template() -> crate::data::npc_data::NpcTemplate {
-    let mut t = crate::data::npc_data::default_template(GUARD_ID);
+fn guard_template() -> data::npc_data::NpcTemplate {
+    let mut t = data::npc_data::default_template(GUARD_ID);
     t.type_name = "Guard".into();
     t.name = "Town Guard".into();
     t.level = 20;
@@ -30,8 +30,8 @@ fn guard_template() -> crate::data::npc_data::NpcTemplate {
     t
 }
 
-fn clan_template(id: i32, clans: &[&str]) -> crate::data::npc_data::NpcTemplate {
-    let mut t = crate::data::npc_data::default_template(id);
+fn clan_template(id: i32, clans: &[&str]) -> data::npc_data::NpcTemplate {
+    let mut t = data::npc_data::default_template(id);
     t.type_name = "Monster".into();
     t.name = format!("Clan Mob {id}");
     t.level = 10;
@@ -150,7 +150,7 @@ fn a_guard_joins_a_guard_swinging_at_a_player() {
     let swing_until = world.tick + 10;
     world.objects.add_components(
         &MATE_OID,
-        crate::model::components::combat::AttackState {
+        data::model::components::combat::AttackState {
             attack_end_tick: swing_until,
             ..Default::default()
         },
@@ -615,7 +615,7 @@ fn a_gm_kill_calls_nobody() {
     // `!killer.getActingPlayer().isGM()` — a GM clearing a spawn must not leave
     // the whole camp aggroed behind them.
     let (mut world, _db, _l) = guard_world();
-    world.data.admin = crate::data::AdminData::load_from(crate::data::DIST_GAME).into();
+    world.data.admin = data::AdminData::load_from(data::DIST_GAME).into();
     let _out = ingame_caster(&mut world, CID, PLAYER, 0, 0);
     world
         .objects

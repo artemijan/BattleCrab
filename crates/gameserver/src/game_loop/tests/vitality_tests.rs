@@ -4,8 +4,8 @@
 use super::*;
 
 use crate::game_loop::character::vitality;
-use crate::model::{MAX_VITALITY_POINTS, MIN_VITALITY_POINTS};
-use crate::network::server_packets::sm_ids;
+use data::model::{MAX_VITALITY_POINTS, MIN_VITALITY_POINTS};
+use network::server_packets::sm_ids;
 
 const CID: u32 = 1;
 const OID: i32 = 268_500_001;
@@ -20,7 +20,7 @@ fn vitality_world() -> (
     let (mut world, tx, rx, link) = test_world();
     // `for_test` ships an empty experience table, which caps exp at -1; give
     // the world a real ladder so the reward assertions mean something.
-    world.data.experience = crate::data::ExperienceData::from_table(
+    world.data.experience = data::ExperienceData::from_table(
         vec![
             0, 0, 1000, 5000, 20_000, 100_000, 500_000, 2_000_000, 10_000_000,
         ],
@@ -318,7 +318,7 @@ fn a_raid_minion_is_charged_at_the_boss_divisor() {
     world.cfg.npc.vitality_consume_by_boss = 1125;
     drain(&mut out);
 
-    let mut t = crate::data::npc_data::default_template(20003);
+    let mut t = data::npc_data::default_template(20003);
     t.type_name = "Monster".into();
     t.level = 85;
     t.exp = 5000.0;
@@ -351,7 +351,7 @@ fn killing_a_monster_drains_vitality() {
 
     // Register the template first, with a real exp reward — the kill is only
     // worth vitality when `getExpReward() > 0`.
-    let mut t = crate::data::npc_data::default_template(20001);
+    let mut t = data::npc_data::default_template(20001);
     t.type_name = "Monster".into();
     t.level = 10;
     t.base_hp_max = 100.0;

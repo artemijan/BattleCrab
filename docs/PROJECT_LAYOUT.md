@@ -16,8 +16,12 @@ module that departs.
 |---|---|
 | `crates/commons` | Infrastructure both servers need: network core (framing, tokio transport), L2 crypto, the `.ini` config reader, the SQLite handle, system messages, cron, shutdown signals. Java's `commons/`. |
 | `crates/loginserver` | The login server binary. |
-| `crates/gameserver` | The game server binary — the bulk of the port. |
-| `crates/models` | SeaORM entities for every table, plus thin shared repositories. |
+| `crates/gameserver` | The game server binary: the world, the tick loop and every handler and system on it, the scripts, the boot. |
+| `crates/data` | Game server static data and types: datapack loaders, config, the domain model, wire enums. |
+| `crates/geo` | Game server geodata: LOS, movement validation, pathfinding + the path worker thread. |
+| `crates/db` | The game server's DB thread: `DbCommand` in, `DbEvent` out, plus the row structs it returns. |
+| `crates/network` | Game server packets, cipher, connection tasks, and the game↔login link. |
+| `crates/entities` | SeaORM entities for every table, plus thin shared repositories. |
 | `crates/migration` | The schema as SeaORM migrations, and the `l2r-migrate` binary. |
 | `crates/tools` | Census and parity tests over the datapack ([README](../crates/tools/README.md)). |
 | `crates/fake_client` | A scripted game client and its text scenarios ([README](../crates/fake_client/scenarios/README.md)). |
@@ -27,44 +31,53 @@ module that departs.
 
 ---
 
-## 2. Inside `gameserver`
+## 2. Inside the game server
+
+The game server is five crates, lowest first: `data` → `geo`, `db` →
+`network` → `gameserver`. A lower crate never names a higher one
+(docs/maintainability.md).
 
 ```
+crates/data/src/
+├── lib.rs             GameData + one module per data/xml/* loader — the datapack, read-only
+├── config/            one module per .ini file — parse only, no behaviour
+├── model/             the domain types: Player, Npc, Clan, Skill, Item, Siege…
+├── store.rs           the ECS: entity ↔ object-id index. `Entity` never leaves this file
+└── enums.rs           shared enums that are not any one model's
+
+crates/geo/src/        geodata: regions, LOS, pathfinding + the path worker thread
+crates/db/src/         the DB thread: DbCommand in, DbEvent out, plus the row structs it returns
+
+crates/network/src/
+├── lib.rs             connection tasks, outbound queue
+├── client_packets/    inbound opcode → typed struct
+├── server_packets/    one module per outbound packet family
+└── loginlink/         the game↔login TCP link
+
 crates/gameserver/src/
 ├── main.rs            boot order (mirrors Java GameServer), channel wiring, shutdown
 ├── lib.rs             what the binary and the tests can see
 ├── world.rs           World — the single owner of all mutable game state
-├── store.rs           the ECS: entity ↔ object-id index. `Entity` never leaves this file
+├── events.rs          the one event channel the services feed the game thread through
 ├── scheduler.rs       one-shot timers, keyed by tick (Java ThreadPool.schedule)
 ├── session.rs         per-connection session state machine
-├── db/                the DB thread: DbCommand in, DbEvent out, plus the row structs it returns
-├── enums.rs           shared enums that are not any one model's
-│
-├── config/            one module per .ini file — parse only, no behaviour
-├── data/              one module per data/xml/* loader — the datapack, read-only
-├── model/             the domain types: Player, Npc, Clan, Skill, Item, Siege…
-├── network/           packets, cipher, connection tasks
-│   ├── client_packets/       inbound opcode → typed struct
-│   └── server_packets/       one module per outbound packet family
 ├── game_loop/         the tick loop and every handler and system that runs on it
-├── scripts/           compiled-in quest/AI scripts (Java's data/scripts/**.java)
-├── geo/               geodata: regions, LOS, pathfinding + the path worker thread
-└── loginlink/         the game↔login TCP link
+└── scripts/           compiled-in quest/AI scripts (Java's data/scripts/**.java)
 ```
 
 ### Where does my code go?
 
 | I am adding… | It goes in | Notes |
 |---|---|---|
-| A new `.ini` key | `config/<file>.rs` | Parsing only. A parsed key with no reader is this project's most-repeated failure — wire the consumer in the same change. |
-| A loader for a datapack XML | `data/<name>_data.rs` | Named after the Java `data/xml/` class. Read-only after boot. |
-| A domain type (a thing in the world) | `model/<thing>.rs` | Data + pure methods. No packet sends, no DB. |
+| A new `.ini` key | `crates/data/src/config/<file>.rs` | Parsing only. A parsed key with no reader is this project's most-repeated failure — wire the consumer in the same change. |
+| A loader for a datapack XML | `crates/data/src/<name>_data.rs` | Named after the Java `data/xml/` class. Read-only after boot. |
+| A domain type (a thing in the world) | `crates/data/src/model/<thing>.rs` | Data + pure methods. No packet sends, no DB. |
 | Behaviour that runs on the game thread | `game_loop/<subsystem>.rs` | Handlers, tick systems, and the rules. This is where most porting lands. |
-| An outbound packet | `network/server_packets/<family>.rs` | Serialization only. |
-| An inbound packet | `network/client_packets/` + a handler in `game_loop/` | Parse in the first, act in the second. |
+| An outbound packet | `crates/network/src/server_packets/<family>.rs` | Serialization only. |
+| An inbound packet | `crates/network/src/client_packets/` + a handler in `game_loop/` | Parse in the first, act in the second. |
 | A quest or NPC script | `scripts/<name>.rs` + register in `scripts::build_registry` | Mirrors the datapack script's name. |
-| A new table's row type | `crates/models/src/entity/` | See §3 — do not hand-write it. |
-| A query used by more than one binary | `crates/models/src/repo/` | See §3. |
+| A new table's row type | `crates/entities/src/entity/` | See §3 — do not hand-write it. |
+| A query used by more than one binary | `crates/entities/src/repo/` | See §3. |
 | A GM command | `game_loop/admin/<area>.rs` | Gating comes from `AdminCommands.xml`; the body is yours. |
 
 **The split that matters most is `model/` vs `game_loop/`.** A `model` type
@@ -82,9 +95,9 @@ that only works if the model layer does not try to reach sideways.
 Three layers, and the boundaries are strict:
 
 ```
-crates/models/src/entity/   one module per table, GENERATED from the migrated schema
-crates/models/src/repo/     table-level queries with more than one consumer
-crates/gameserver/src/db/    the DB thread + domain aggregates (store_player, …)
+crates/entities/src/entity/ one module per table, GENERATED from the migrated schema
+crates/entities/src/repo/   table-level queries with more than one consumer
+crates/db/src/              the DB thread + domain aggregates (store_player, …)
 ```
 
 - **Entities are generated, not written.** They come from a database built by
@@ -97,15 +110,15 @@ crates/gameserver/src/db/    the DB thread + domain aggregates (store_player, �
   CRUD does *not* belong there: `Entity::find_by_id(..).one(db)` is already that
   layer and wrapping it adds a hop and no information. Every function is generic
   over `C: ConnectionTrait`, so it composes inside a transaction.
-- **Domain aggregates stay out of `models`.** `store_player` and the
+- **Domain aggregates stay out of `entities`.** `store_player` and the
   character-load bundle mix game structs with a Java-parity contract, so they
-  live in the crate that owns those structs. `models` must never learn what a
+  live in the crate that owns those structs. `entities` must never learn what a
   `Player` is.
-- **Nothing outside `db/` performs I/O.** Game code sends a `DbCommand` and
+- **Nothing outside the `db` crate performs I/O.** Game code sends a `DbCommand` and
   handles a `DbEvent` next tick. See [THREADING_MODEL.md](THREADING_MODEL.md) §4.
 
 A schema change is therefore three coordinated edits: a migration in
-`crates/migration`, a regenerated entity, and the reader/writer in `db/`. A
+`crates/migration`, a regenerated entity, and the reader/writer in the `db` crate. A
 column persists only once **both** ends carry it — a migration alone changes
 nothing observable.
 
@@ -163,7 +176,7 @@ method named at the call site. `Player.setTarget(null)` broadcasts
 ### Naming
 
 Rust module names follow the Java class they port, snake_cased
-(`SkillTreeData` → `data/skill_tree.rs`, `AttackableAI` → `game_loop/npc/ai/`).
+(`SkillTreeData` → `data::skill_tree`, `AttackableAI` → `game_loop/npc/ai/`).
 Where a Rust module deliberately merges or splits Java classes, the header says
 which ones.
 

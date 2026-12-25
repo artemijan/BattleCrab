@@ -6,8 +6,8 @@
 //! changed for another once under way.
 
 use super::quest_kinds::faction_daily::{self, CERIEL, NERUPA};
-use crate::enums::Faction;
 use crate::game_loop::quests::{QuestCtx, QuestScript, QuestType};
+use data::enums::Faction;
 
 const MONSTERS: [i32; 5] = [24118, 24120, 24122, 24124, 24126];
 const NERUPA_BUD_PETAL: i32 = 48368;

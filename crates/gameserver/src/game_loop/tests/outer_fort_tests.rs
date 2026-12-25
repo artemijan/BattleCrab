@@ -10,9 +10,9 @@ use crate::game_loop::npc::{npc_do_die, npc_id_of};
 use crate::game_loop::party::command_channel::party_id_of;
 use crate::game_loop::space::position::pos_of;
 use crate::game_loop::space::{instances, sayune};
-use crate::model::command_channel::CommandChannel;
-use crate::model::components::combat::Casting;
-use crate::model::components::player::AdminFlags;
+use data::model::command_channel::CommandChannel;
+use data::model::components::combat::Casting;
+use data::model::components::player::AdminFlags;
 
 const FORT: &str = "MessiahOuter";
 const DUNGEON: &str = "CastleDungeon";
@@ -41,7 +41,7 @@ fn army() -> (World, Rx, i32) {
         world.objects.add_components(id, flags);
         world
             .objects
-            .get_component_mut::<crate::model::Player>(id)
+            .get_component_mut::<data::model::Player>(id)
             .unwrap()
             .class_id = 148;
     }

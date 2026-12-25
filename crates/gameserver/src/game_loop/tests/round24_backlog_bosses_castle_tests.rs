@@ -1,9 +1,9 @@
 //! Round 24 (bosses slice): castle chamberlain function rental.
 
 use super::*;
-use crate::data::item_data::ADENA_ID;
 use crate::game_loop::character::inventory;
-use crate::model::castle::FUNC_RESTORE_HP;
+use data::item_data::ADENA_ID;
+use data::model::castle::FUNC_RESTORE_HP;
 
 const GLUDIO: i32 = 1;
 
@@ -47,7 +47,7 @@ fn set_func_with_a_short_purse_takes_nothing() {
     let out = drain(&mut rx);
     assert!(has_sm(
         &out,
-        crate::network::server_packets::sm_ids::YOU_DO_NOT_HAVE_ENOUGH_ADENA
+        network::server_packets::sm_ids::YOU_DO_NOT_HAVE_ENOUGH_ADENA
     ));
     assert!(
         out.iter().any(|p| decode_npc_html(p).is_some()),

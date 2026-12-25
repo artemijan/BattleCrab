@@ -6,13 +6,13 @@
 use super::*;
 use crate::game_loop::npc::bosses::grand_boss::find_spawned;
 use crate::game_loop::skills::abnormal::has_buff;
-use crate::model::components::combat::Casting;
-use crate::model::components::summons::SummonerRef;
-use crate::model::skill::Skill;
-use crate::model::skill::condition::{OpExistNpcCondition, SkillCondition};
-use crate::model::skill::effects::SkillEffect;
-use crate::model::skill::target::{AffectObject, AffectScope, OperateType, TargetType};
-use crate::model::stats::{Stat, StatModifierType};
+use data::model::components::combat::Casting;
+use data::model::components::summons::SummonerRef;
+use data::model::skill::Skill;
+use data::model::skill::condition::{OpExistNpcCondition, SkillCondition};
+use data::model::skill::effects::SkillEffect;
+use data::model::skill::target::{AffectObject, AffectScope, OperateType, TargetType};
+use data::model::stats::{Stat, StatModifierType};
 
 const CASTER: i32 = 2001;
 const BYSTANDER: i32 = 2002;
@@ -27,7 +27,7 @@ const AURA_SKILL: i32 = 9301;
 /// The totem template: `EffectPoint`, pulsing `AURA_SKILL` every 200 ms,
 /// living 1 s — the dist shape (2 s / 15 s) on a test-sized clock.
 fn register_totem_template(world: &mut World) {
-    let mut t = crate::data::npc_data::default_template(TOTEM_NPC);
+    let mut t = data::npc_data::default_template(TOTEM_NPC);
     t.type_name = "EffectPoint".into();
     t.level = 70;
     t.base_hp_max = 2444.0;
@@ -179,7 +179,7 @@ fn day_of_doom_parses_with_its_totem_and_gate() {
 /// innocent bystanders anywhere outside a peace zone.
 #[test]
 fn a_hostile_aura_spares_a_neutral_bystander_and_catches_a_flagged_one() {
-    use crate::model::Player;
+    use data::model::Player;
 
     let cursed_at = |flag: u8, reputation: i32| -> bool {
         let (mut world, _db, _l) = cast_test_world();
@@ -218,7 +218,7 @@ fn a_hostile_aura_spares_a_neutral_bystander_and_catches_a_flagged_one() {
 fn flag_for_pvp(world: &mut World, oid: i32) {
     world.objects.add_components(
         &oid,
-        crate::model::components::combat::PvpState {
+        data::model::components::combat::PvpState {
             flag: 1,
             ..Default::default()
         },
@@ -299,7 +299,7 @@ fn walking_into_a_live_seal_gets_cursed() {
     flag_for_pvp(&mut world, BYSTANDER);
     // Long-lived totem for this one, so the walk-in happens mid-life.
     world.data.npc_data.insert_for_test({
-        let mut t = crate::data::npc_data::default_template(TOTEM_NPC);
+        let mut t = data::npc_data::default_template(TOTEM_NPC);
         t.type_name = "EffectPoint".into();
         t.base_hp_max = 2444.0;
         t.base_mp_max = 1345.0;
@@ -460,8 +460,8 @@ fn a_seal_is_titled_with_its_casters_name() {
 /// after the effect's `despawnDelay`.
 #[test]
 fn plain_summon_spawns_folk_with_despawn() {
-    use crate::model::components::space::Position;
-    use crate::model::components::summons::SummonedNpcs;
+    use data::model::components::space::Position;
+    use data::model::components::summons::SummonedNpcs;
 
     const TREE_NPC: i32 = 91301;
     const TREE_SKILL: i32 = 9302;
@@ -469,7 +469,7 @@ fn plain_summon_spawns_folk_with_despawn() {
     let (mut world, _db, _l) = cast_test_world();
     let _rx = ingame_caster(&mut world, CID, CASTER, 0, 0);
 
-    let mut t = crate::data::npc_data::default_template(TREE_NPC);
+    let mut t = data::npc_data::default_template(TREE_NPC);
     t.type_name = "Folk".into();
     t.name = "Holiday Tree".into();
     t.level = 1;

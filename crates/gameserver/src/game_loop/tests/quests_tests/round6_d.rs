@@ -83,7 +83,7 @@ fn q10874_proofs_ignore_height_and_the_step_waits_for_level_103() {
 #[test]
 fn q10857_map_pieces_take_no_champion_bonus() {
     let (mut world, _rx) = ti_world(102);
-    world.cfg.champion = crate::config::ChampionConfig {
+    world.cfg.champion = data::config::ChampionConfig {
         enable: true,
         rewards_amount: 5.0,
         ..Default::default()
@@ -93,7 +93,7 @@ fn q10857_map_pieces_take_no_champion_bonus() {
     let mob = npc_here(&mut world, 23774);
     world
         .objects
-        .get_component_mut::<crate::model::npc::Npc>(&mob)
+        .get_component_mut::<data::model::npc::Npc>(&mob)
         .unwrap()
         .champion = true;
     // Every roll of the kill hits, the quest's included.
@@ -126,7 +126,7 @@ fn hunt_lists_start_at_the_first_kill_and_go_out_once() {
             .filter(|p| {
                 is_ex(
                     p.as_slice(),
-                    crate::network::server_packets::opcodes::EX_QUEST_NPC_LOG_LIST,
+                    network::server_packets::opcodes::EX_QUEST_NPC_LOG_LIST,
                 )
             })
             .count();

@@ -6,11 +6,11 @@
 //! both bugs they cover were bugs about what the datapack actually says.
 
 use super::*;
-use crate::data::buy_list_data::BuyListData;
-use crate::db::DbEvent;
 use crate::game_loop::character::inventory;
 use crate::game_loop::commerce::shop;
 use crate::scheduler::ScheduledTask;
+use data::buy_list_data::BuyListData;
+use db::DbEvent;
 
 /// Gludin's Cooper — sells raw materials, every line without a `price`.
 const COOPER: i32 = 30829;
@@ -34,7 +34,7 @@ const RESTOCK_TICKS: u64 = 36_000;
 fn dist_shop_world(npc_id: i32) -> (World, db::CmdRx, UnboundedReceiver<bytes::Bytes>) {
     let (mut world, db_rx, _link_rx) = quest_test_world();
     let items = dist::items_owned();
-    let lists = BuyListData::load_from(crate::data::DIST_GAME, &items, true, true);
+    let lists = BuyListData::load_from(data::DIST_GAME, &items, true, true);
     world.data.item_data = items;
     world.data.buy_lists = lists.into();
     add_test_npc(&mut world, NPC_OID, npc_id, "Merchant", 5, 100, 0, 0);
@@ -152,7 +152,7 @@ fn buy_tab(packets: &[Vec<u8>]) -> Option<Vec<(i32, i64)>> {
     let p = packets.iter().find(|p| {
         p.len() >= HEADER_LEN
             && p[0] == 0xFE
-            && i16::from_le_bytes([p[1], p[2]]) == crate::network::trade::EX_BUY_SELL_LIST
+            && i16::from_le_bytes([p[1], p[2]]) == network::trade::EX_BUY_SELL_LIST
             && i32_at(p, 3) == 0
     })?;
     let n = i16::from_le_bytes([p[HEADER_LEN - 2], p[HEADER_LEN - 1]]) as usize;

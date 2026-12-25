@@ -5,7 +5,7 @@
 
 use std::collections::{HashMap, HashSet};
 
-use models::sea_orm::ConnectionTrait;
+use entities::sea_orm::ConnectionTrait;
 use tokio::sync::mpsc;
 use tracing::{info, warn};
 
@@ -159,7 +159,9 @@ impl GameServerTable {
         info!("Loaded {} server names.", server_names.len());
 
         let mut servers = HashMap::new();
-        let rows = models::repo::gameservers::all(db).await.unwrap_or_default();
+        let rows = entities::repo::gameservers::all(db)
+            .await
+            .unwrap_or_default();
         for row in rows {
             match hexid_from_string(&row.hexid) {
                 Some(hex) => {

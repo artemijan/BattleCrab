@@ -4,15 +4,15 @@
 
 use super::*;
 use crate::game_loop::items::ground_items::DropSource;
-use crate::model::PlayerIntent;
-use crate::model::components::combat::{
+use data::model::PlayerIntent;
+use data::model::components::combat::{
     AiTarget, CastTargetLastSeen, Casting, Immobilized, MoveToIntent, QueuedAction,
 };
-use crate::model::components::space::Position;
-use crate::model::skill::Skill;
-use crate::model::skill::effect_flag;
-use crate::model::skill::effects::SkillEffect;
-use crate::network::server_packets::{opcodes, sm_ids};
+use data::model::components::space::Position;
+use data::model::skill::Skill;
+use data::model::skill::effect_flag;
+use data::model::skill::effects::SkillEffect;
+use network::server_packets::{opcodes, sm_ids};
 
 const ME: i32 = 4301;
 /// Region x cells are 2048 wide: the holder stands in cell 0, the NPC in
@@ -128,7 +128,7 @@ fn an_out_of_view_follower_walks_on_to_the_last_spot() {
     assert!(kept_at(&world, npc_oid, NPC_X));
 
     crate::game_loop::space::position::stop_movement(&mut world, ME);
-    let period = crate::model::ticks::ms_to_ticks(combat::NORMAL_FOLLOW_PERIOD_MS);
+    let period = data::model::ticks::ms_to_ticks(combat::NORMAL_FOLLOW_PERIOD_MS);
     world.tick = (world.tick / period + 1) * period;
     combat::player_combat_tick(&mut world);
     assert!(matches!(
@@ -191,7 +191,7 @@ fn an_out_of_view_picker_is_refused_at_the_item_s_spot() {
     );
 
     let region = crate::game_loop::space::position::region_cell_of(&world, item_oid)
-        .unwrap_or_else(|| crate::model::region::region_of(NPC_X, 0, 0));
+        .unwrap_or_else(|| data::model::region::region_of(NPC_X, 0, 0));
     crate::game_loop::items::ground_items::despawn_ground_item(&mut world, item_oid, region);
     assert!(kept_at(&world, item_oid, NPC_X));
     combat::player_combat_tick(&mut world);

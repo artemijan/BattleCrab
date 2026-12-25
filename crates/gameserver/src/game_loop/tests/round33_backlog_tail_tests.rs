@@ -5,8 +5,8 @@
 use super::*;
 use crate::game_loop::combat::target::interact_with_npc;
 use crate::game_loop::commerce::offline_trade;
-use crate::model::components::space::PathWait;
-use crate::network::server_packets::opcodes;
+use data::model::components::space::PathWait;
+use network::server_packets::opcodes;
 
 const ME: i32 = 33_101;
 const FOLK: i32 = NPC_OID + 3_301;
@@ -77,10 +77,10 @@ fn a_restored_offline_trader_has_its_item_skills() {
     let (mut world, _db_tx, _db_rx, _link_rx) = test_world();
     world.data.item_data = dist::items_owned();
     world.data.skill_data = dist::skills_owned();
-    let mut t = crate::data::item_data::template::ItemTemplate::default();
+    let mut t = data::item_data::template::ItemTemplate::default();
     t.item_id = RUNE;
     t.name = "Rune".into();
-    t.etc_item_type = crate::data::item_data::kinds::EtcItemType::EnchtAttrRune;
+    t.etc_item_type = data::item_data::kinds::EtcItemType::EnchtAttrRune;
     t.item_skills = vec![(17569, 1)];
     world.data.item_data.insert_for_test(t);
     let cfg = &mut world.cfg.offline_trade;

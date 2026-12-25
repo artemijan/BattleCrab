@@ -8,18 +8,18 @@ use super::send_pet_item_list;
 use super::set_pet_link;
 use super::sync_pet_row;
 use crate::game_loop::character::inventory;
-use crate::model;
 use crate::world::World;
+use data::model;
 /// Java `Pet.doDie` — the pet-specific half, called from the NPC death path
 /// once a dying NPC turns out to be a pet.
 ///
 /// Returns the owner so the caller can finish its own bookkeeping.
 pub(crate) fn pet_do_die(world: &mut World, pet_oid: i32) -> Option<i32> {
-    use crate::network::server_packets::sm_ids;
+    use network::server_packets::sm_ids;
     let owner = super::owner_of(world, pet_oid)?;
     world
         .objects
-        .get_component::<crate::model::components::summons::PetOf>(&pet_oid)?;
+        .get_component::<data::model::components::summons::PetOf>(&pet_oid)?;
 
     // `SinEater`'s `ON_CREATURE_DEATH` bark: on every death, a duel or an
     // arena one included (round 20: it sat inside the penalty gate below).
@@ -27,11 +27,8 @@ pub(crate) fn pet_do_die(world: &mut World, pet_oid: i32) -> Option<i32> {
 
     // `if (owner != null && !owner.isInDuel() && (!isInsideZone(PVP) || isInsideZone(SIEGE)))`
     // — no exp is lost to a duel or an arena death.
-    let in_arena = crate::game_loop::space::zones::in_zone(
-        world,
-        pet_oid,
-        crate::data::zone_data::ZoneKind::Pvp,
-    );
+    let in_arena =
+        crate::game_loop::space::zones::in_zone(world, pet_oid, data::zone_data::ZoneKind::Pvp);
     let in_siege = crate::game_loop::combat::pvp::active_siege_residence(world, pet_oid).is_some();
     if !crate::game_loop::combat::duel::is_in_duel(world, owner) && (!in_arena || in_siege) {
         pet_death_penalty(world, owner, pet_oid);
@@ -56,7 +53,7 @@ pub(crate) fn pet_do_die(world: &mut World, pet_oid: i32) -> Option<i32> {
 fn pet_death_penalty(world: &mut World, owner: i32, pet_oid: i32) {
     let Some(pet) = world
         .objects
-        .get_component::<crate::model::components::summons::PetOf>(&pet_oid)
+        .get_component::<data::model::components::summons::PetOf>(&pet_oid)
         .copied()
     else {
         return;
@@ -76,7 +73,7 @@ fn pet_death_penalty(world: &mut World, owner: i32, pet_oid: i32) {
 
     if let Some(p) = world
         .objects
-        .get_component_mut::<crate::model::components::summons::PetOf>(&pet_oid)
+        .get_component_mut::<data::model::components::summons::PetOf>(&pet_oid)
     {
         // Captured *before* the penalty — `restoreExp` gives back a share of
         // the gap between this and the post-penalty total.
@@ -92,7 +89,7 @@ fn pet_death_penalty(world: &mut World, owner: i32, pet_oid: i32) {
 pub(crate) fn pet_restore_exp(world: &mut World, pet_oid: i32, restore_percent: f64) {
     let Some(pet) = world
         .objects
-        .get_component::<crate::model::components::summons::PetOf>(&pet_oid)
+        .get_component::<data::model::components::summons::PetOf>(&pet_oid)
         .copied()
     else {
         return;
@@ -109,7 +106,7 @@ pub(crate) fn pet_restore_exp(world: &mut World, pet_oid: i32, restore_percent: 
     }
     if let Some(p) = world
         .objects
-        .get_component_mut::<crate::model::components::summons::PetOf>(&pet_oid)
+        .get_component_mut::<data::model::components::summons::PetOf>(&pet_oid)
     {
         // One resurrection consumes the record — a second revive restores
         // nothing, as in Java.
@@ -140,7 +137,7 @@ pub(crate) fn pet_decay(world: &mut World, pet_oid: i32) {
     };
     let Some(pet) = world
         .objects
-        .get_component::<crate::model::components::summons::PetOf>(&pet_oid)
+        .get_component::<data::model::components::summons::PetOf>(&pet_oid)
         .copied()
     else {
         return;
@@ -151,12 +148,12 @@ pub(crate) fn pet_decay(world: &mut World, pet_oid: i32) {
     // instances themselves move (`Pet.transferItem`), enchant and all.
     let carried: Vec<model::inventory::ItemInstance> = world
         .objects
-        .get_component::<crate::model::inventory::PetInventory>(&owner)
+        .get_component::<data::model::inventory::PetInventory>(&owner)
         .map(|pi| pi.0.items().to_vec())
         .unwrap_or_default();
     if let Some(pi) = world
         .objects
-        .get_component_mut::<crate::model::inventory::PetInventory>(&owner)
+        .get_component_mut::<data::model::inventory::PetInventory>(&owner)
     {
         pi.0 = Default::default();
     }
@@ -208,8 +205,8 @@ pub(crate) fn pet_decay(world: &mut World, pet_oid: i32) {
             notify_owner(
                 world,
                 owner,
-                crate::network::server_packets::sm_ids::S1_DISAPPEARED,
-                &[crate::network::server_packets::SmParam::ItemName(item_id)],
+                network::server_packets::sm_ids::S1_DISAPPEARED,
+                &[network::server_packets::SmParam::ItemName(item_id)],
             );
         }
         inventory::send_inventory_update(world, owner, vec![change]);
@@ -217,9 +214,9 @@ pub(crate) fn pet_decay(world: &mut World, pet_oid: i32) {
     }
     world
         .objects
-        .get_component_mut::<crate::model::components::summons::PlayerPets>(&owner)
+        .get_component_mut::<data::model::components::summons::PlayerPets>(&owner)
         .map(|p| p.0.remove(&collar));
-    let _ = world.db.send(crate::db::DbCommand::DeletePetRow {
+    let _ = world.db.send(db::DbCommand::DeletePetRow {
         collar_object_id: collar,
     });
 
@@ -233,13 +230,13 @@ pub(crate) fn pet_decay(world: &mut World, pet_oid: i32) {
 /// rest (`storeEffect(true)`); any other death leaves it remembered with
 /// nothing (`storeEffect(false)`). Then the death itself stops its buffs.
 pub(crate) fn store_effects_on_death(world: &mut World, summon_oid: i32) {
-    use crate::model::skill::effect_flag;
+    use data::model::skill::effect_flag;
     if !world
         .objects
-        .has_component::<crate::model::components::summons::ServitorOf>(&summon_oid)
+        .has_component::<data::model::components::summons::ServitorOf>(&summon_oid)
         || world
             .objects
-            .get_component::<crate::model::components::stats::Vitals>(&summon_oid)
+            .get_component::<data::model::components::stats::Vitals>(&summon_oid)
             .is_none_or(|v| v.dead)
     {
         return;
@@ -272,7 +269,7 @@ pub(crate) fn store_effects_on_death(world: &mut World, summon_oid: i32) {
 /// the monsters the summon was tanking turn on its master instead of
 /// forgetting the fight.
 pub(crate) fn hand_hate_to_owner(world: &mut World, summon_oid: i32) {
-    use crate::model::npc::AggroList;
+    use data::model::npc::AggroList;
     let Some(owner) = super::owner_of(world, summon_oid) else {
         return;
     };
@@ -286,7 +283,7 @@ pub(crate) fn hand_hate_to_owner(world: &mut World, summon_oid: i32) {
         }
         if world
             .objects
-            .get_component::<crate::model::components::stats::Vitals>(&npc)
+            .get_component::<data::model::components::stats::Vitals>(&npc)
             .is_none_or(|v| v.dead)
         {
             continue;

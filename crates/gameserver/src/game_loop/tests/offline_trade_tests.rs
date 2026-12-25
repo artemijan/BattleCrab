@@ -6,7 +6,7 @@ use super::*;
 use crate::game_loop::character::inventory;
 use crate::game_loop::commerce::offline_trade;
 use crate::game_loop::social::chat;
-use crate::model::components::commerce::{PrivateStore, StoreItem};
+use data::model::components::commerce::{PrivateStore, StoreItem};
 
 /// Turn the feature on the way `Custom/OfflineTrade.ini` does on this dist.
 fn enable_offline(world: &mut World) {
@@ -27,7 +27,7 @@ fn enable_offline(world: &mut World) {
 }
 
 /// One inventory row: five D-grade crystals as object id 4242.
-fn crystal_row() -> crate::model::char_data::ItemRow {
+fn crystal_row() -> data::model::char_data::ItemRow {
     item_row_at(4242, 1458, 5, "INVENTORY", 0)
 }
 
@@ -189,7 +189,7 @@ fn an_arriving_player_sees_the_unattended_shop() {
 /// `OfflineDisconnectFinished` takes the seller out of the world.
 #[test]
 fn buying_out_an_unattended_shop_sends_it_home() {
-    use crate::model::inventory::Inventory;
+    use data::model::inventory::Inventory;
 
     let (mut world, _db_tx, mut db_rx, _link_rx) = test_world();
     enable_offline(&mut world);
@@ -321,11 +321,7 @@ fn the_offline_command_confirms_before_detaching() {
     chat::handle_say2(
         &mut world,
         1,
-        &say2_body(
-            ".offline",
-            crate::enums::ChatType::General.client_id(),
-            None,
-        ),
+        &say2_body(".offline", data::enums::ChatType::General.client_id(), None),
     );
     assert!(
         ids_after_opcode(&drain(&mut rx), server_packets::opcodes::SYSTEM_MESSAGE)
@@ -339,11 +335,7 @@ fn the_offline_command_confirms_before_detaching() {
     chat::handle_say2(
         &mut world,
         1,
-        &say2_body(
-            ".offline",
-            crate::enums::ChatType::General.client_id(),
-            None,
-        ),
+        &say2_body(".offline", data::enums::ChatType::General.client_id(), None),
     );
     let dlg = drain(&mut rx)
         .into_iter()
@@ -538,7 +530,7 @@ fn entering_the_world_clears_the_stored_shop() {
 /// was left in a state nothing short of a relog could resolve.
 #[test]
 fn teleporting_an_offline_shop_completes_without_a_client() {
-    use crate::model::Player;
+    use data::model::Player;
 
     let (mut world, _db_tx, ..) = test_world();
     enable_offline(&mut world);

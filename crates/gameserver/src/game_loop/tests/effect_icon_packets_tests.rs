@@ -4,11 +4,11 @@
 //! visual effects) and `ServerObjectInfo` (an NPC whose run speed is 0).
 
 use super::*;
-use crate::model::components::skills::Buffs;
-use crate::model::skill::Skill;
-use crate::model::skill::effects::SkillEffect;
-use crate::model::skill::target::OperateType;
 use commons::network::PacketWriter;
+use data::model::components::skills::Buffs;
+use data::model::skill::Skill;
+use data::model::skill::effects::SkillEffect;
+use data::model::skill::target::OperateType;
 
 const A: i32 = 3001;
 const B: i32 = 3002;
@@ -137,7 +137,7 @@ fn party_spelled_is_not_sent_for_a_player_out_of_a_party() {
 #[test]
 fn party_spelled_shows_a_servitors_buffs_to_its_owner() {
     let (mut world, ..) = combat_test_world();
-    let mut t = crate::data::npc_data::default_template(SERVITOR_NPC);
+    let mut t = data::npc_data::default_template(SERVITOR_NPC);
     t.type_name = "Servitor".into();
     t.level = 20;
     t.base_hp_max = 400.0;
@@ -293,7 +293,7 @@ fn target_window_buffs_skip_toggles_and_name_their_caster() {
     land(&mut world, A, B, &timed_buff(9612, "TEST_BUFF", 60));
 
     let buffs = world.objects.get_component::<Buffs>(&B).unwrap();
-    let pkt = crate::network::enter_world::ex_abnormal_status_update_from_target(
+    let pkt = network::enter_world::ex_abnormal_status_update_from_target(
         B,
         buffs,
         &world.data.skill_data,
@@ -328,8 +328,7 @@ fn abnormal_status_update_writes_long_durations_as_an_optional_int() {
     let row = buffs.0.iter().find(|b| b.skill_id == 9613).unwrap();
     let secs = row.remaining_secs(world.tick);
     assert!(secs > i16::MAX as i32);
-    let pkt =
-        crate::network::enter_world::abnormal_status_update(&Buffs(vec![row.clone()]), world.tick);
+    let pkt = network::enter_world::abnormal_status_update(&Buffs(vec![row.clone()]), world.tick);
     // 0x85, count, id(4) level(2) sub(2) type(4), then the time.
     assert_eq!(pkt[15..17], i16::MAX.to_le_bytes(), "the marker");
     assert_eq!(i32::from_le_bytes(pkt[17..21].try_into().unwrap()), secs);

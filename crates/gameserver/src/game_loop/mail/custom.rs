@@ -12,9 +12,9 @@
 //! later poll — so an offline character's gift waits rather than being lost,
 //! and the delete only happens on the delivering pass.
 
-use crate::db::{CustomMailRow, DbCommand};
-use crate::model::mail::{MailType, Message};
 use crate::world::World;
+use data::model::mail::{MailType, Message};
+use db::{CustomMailRow, DbCommand};
 
 use crate::game_loop::helpers::{client_for_player, send_to_player};
 
@@ -25,7 +25,7 @@ pub(crate) fn poll_period_ticks(world: &World) -> u64 {
 }
 
 /// Ask the DB thread for the pending rows. The reply arrives as
-/// [`crate::db::DbEvent::CustomMailLoaded`].
+/// [`db::DbEvent::CustomMailLoaded`].
 pub(crate) fn poll(world: &mut World) {
     if !world.cfg.custom_mail.enabled {
         return;
@@ -119,7 +119,7 @@ fn deliver(world: &mut World, row: &CustomMailRow) {
     send_to_player(
         world,
         row.receiver,
-        crate::network::server_packets::ex_notice_post_arrived(true),
+        network::server_packets::ex_notice_post_arrived(true),
     );
     crate::game_loop::mail::send_unread_count(world, row.receiver);
 }

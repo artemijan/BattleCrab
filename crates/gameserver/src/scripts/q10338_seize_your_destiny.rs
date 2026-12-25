@@ -10,7 +10,7 @@
 //! player to the Reliquary of the Giants.
 
 use crate::game_loop::quests::{QuestCtx, QuestScript};
-use crate::model::quest::state;
+use data::model::quest::state;
 
 pub const QUEST_NAME: &str = "Q10338_SeizeYourDestiny";
 

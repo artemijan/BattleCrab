@@ -19,9 +19,9 @@ use crate::game_loop::helpers::{send_sm_to_player, send_to_player};
 use crate::game_loop::quests::{QuestCtx, QuestScript, timers};
 use crate::game_loop::servitor::servitors_of;
 use crate::game_loop::upkeep::daily_tasks::GIVE_DANDI_SCROLL;
-use crate::model::components::skills::Buffs;
-use crate::network::server_packets::{self, SmParam, sm_ids};
 use crate::world::World;
+use data::model::components::skills::Buffs;
+use network::server_packets::{self, SmParam, sm_ids};
 
 pub(super) const ADENA: i32 = 57;
 const HOUR_MS: i64 = 3_600_000;
@@ -1230,7 +1230,7 @@ impl QuestScript for EventShrines {
         };
         let lit = ctx.world.long_time_events.shrines_enabled();
         let trigger = if lit { light } else { light + 2 };
-        let packet = crate::network::enter_world::event_trigger(trigger, true);
+        let packet = network::enter_world::event_trigger(trigger, true);
         send_to_player(ctx.world, creature, packet);
     }
 }
@@ -1281,7 +1281,7 @@ impl QuestScript for CharacterBirthday {
         if let Some(n) = ctx
             .world
             .objects
-            .get_component_mut::<crate::model::npc::Npc>(&alegria)
+            .get_component_mut::<data::model::npc::Npc>(&alegria)
         {
             n.show_summon_animation = true;
         }

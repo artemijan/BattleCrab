@@ -84,7 +84,7 @@ fn a_swing_that_lands_by_day_misses_at_night() {
         let (npc, extra) = model::npc::Npc::for_test(npc_oid, 40001, 30, 0, 0, 100_000, 30);
         world.npc_regions.insert(extra.1.0, npc_oid);
         world.objects.spawn(npc_oid, (npc, extra));
-        let cs = crate::model::npc_stats::npc_combat_stats(
+        let cs = data::model::npc_stats::npc_combat_stats(
             world.data.npc_data.get(40001).unwrap(),
             &world.data.stat_bonus,
         );
@@ -151,7 +151,7 @@ fn ctrl_click_opcode_0x01_selects_then_attacks() {
     let (npc, extra) = model::npc::Npc::for_test(npc_oid, 40001, 20, 0, 0, 100_000, 30);
     world.npc_regions.insert(extra.1.0, npc_oid);
     world.objects.spawn(npc_oid, (npc, extra));
-    let cs = crate::model::npc_stats::npc_combat_stats(
+    let cs = data::model::npc_stats::npc_combat_stats(
         world.data.npc_data.get(40001).unwrap(),
         &world.data.stat_bonus,
     );
@@ -209,7 +209,7 @@ fn shift_attack_request_chases_because_java_discards_the_flag() {
     let (npc, extra) = model::npc::Npc::for_test(npc_oid, 40001, 200, 0, 0, 5000, 30);
     world.npc_regions.insert(extra.1.0, npc_oid);
     world.objects.spawn(npc_oid, (npc, extra));
-    let cs = crate::model::npc_stats::npc_combat_stats(
+    let cs = data::model::npc_stats::npc_combat_stats(
         world.data.npc_data.get(40001).unwrap(),
         &world.data.stat_bonus,
     );
@@ -279,7 +279,7 @@ fn attack_out_of_reach_chases_and_monster_retaliates() {
     let (npc, extra) = model::npc::Npc::for_test(npc_oid, 40001, 200, 0, 0, 5000, 30);
     world.npc_regions.insert(extra.1.0, npc_oid);
     world.objects.spawn(npc_oid, (npc, extra));
-    let cs = crate::model::npc_stats::npc_combat_stats(
+    let cs = data::model::npc_stats::npc_combat_stats(
         world.data.npc_data.get(40001).unwrap(),
         &world.data.stat_bonus,
     );
@@ -371,7 +371,7 @@ fn attack_out_of_reach_chases_and_monster_retaliates() {
 /// it off — unless the attacker's access level has `allowPeaceAttack`.
 #[test]
 fn forced_attack_on_folk_follows_alt_attackable_npcs() {
-    use crate::model::components::combat::Intent;
+    use data::model::components::combat::Intent;
     let (mut world, ..) = admin_world();
     add_test_npc(&mut world, NPC_OID, 30080, "Teleporter", 70, 30, 0, 0);
     let _user = ingame_player_access(&mut world, 1, 3001, 0);
@@ -401,7 +401,7 @@ fn forced_attack_on_folk_follows_alt_attackable_npcs() {
 /// (Java's `Artefact.onForcedAttack` is a no-op).
 #[test]
 fn forced_attack_never_reaches_an_artefact() {
-    use crate::model::components::combat::Intent;
+    use data::model::components::combat::Intent;
     let (mut world, ..) = admin_world();
     add_test_npc(&mut world, NPC_OID, 35063, "Artefact", 80, 30, 0, 0);
     let _gm = ingame_player_access(&mut world, 2, 3002, 100);
@@ -416,7 +416,7 @@ fn forced_attack_never_reaches_an_artefact() {
 /// combat stance (that comes from `doAttack` on a landed hit).
 #[test]
 fn a_miss_leaves_the_target_out_of_combat_stance() {
-    use crate::model::components::combat::AttackState;
+    use data::model::components::combat::AttackState;
     let (mut world, _db, _l) = combat_test_world();
     let _a = ingame_caster(&mut world, 1, 3001, 0, 0);
     let _b = ingame_caster(&mut world, 2, 3002, 30, 0);

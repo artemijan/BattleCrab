@@ -9,11 +9,11 @@
 use bevy_ecs::component::Component;
 
 use crate::game_loop::helpers;
-use crate::model::Player;
-use crate::model::components::combat::TargetRef;
-use crate::network::server_packets;
 use crate::scheduler::ScheduledTask;
 use crate::world::World;
+use data::model::Player;
+use data::model::components::combat::TargetRef;
+use network::server_packets;
 
 /// `Player._alterSkillActive`: an offer is on the bar.
 #[derive(Component, Debug, Clone, Copy)]
@@ -138,7 +138,7 @@ pub(crate) fn send_request(
     if alter_time > 0 {
         world.objects.add_components(&player, AlterSkillActive);
         world.scheduler.schedule(
-            world.tick + crate::model::ticks::ms_to_ticks(alter_time * 1000),
+            world.tick + data::model::ticks::ms_to_ticks(alter_time * 1000),
             ScheduledTask::AlterSkillReset { player },
         );
     }

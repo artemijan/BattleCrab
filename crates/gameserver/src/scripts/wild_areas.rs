@@ -14,9 +14,9 @@ use crate::game_loop::npc::minions::live_pack;
 use crate::game_loop::npc::npc_template;
 use crate::game_loop::quests::{QuestCtx, QuestScript};
 use crate::game_loop::skills::{cast, skill_by_id};
-use crate::model::components::combat::Immobilized;
-use crate::model::components::stats::Vitals;
-use crate::network::server_packets::ex_show_screen_message_npc_string;
+use data::model::components::combat::Immobilized;
+use data::model::components::stats::Vitals;
+use network::server_packets::ex_show_screen_message_npc_string;
 
 // The Stakato Nest
 const COCOONS: [i32; 6] = [18793, 18794, 18795, 18796, 18797, 18798];
@@ -364,7 +364,7 @@ impl QuestScript for WildAreas {
                 let stays = ctx
                     .world
                     .objects
-                    .get_component::<crate::model::npc::Npc>(&npc)
+                    .get_component::<data::model::npc::Npc>(&npc)
                     .map_or(0, |n| n.respawn_secs.max(0) as u64 * 1000);
                 // `attacker.getHeading() + 32500`, unwrapped as Java sends it.
                 let heading = ctx.npc_location(player).map(|(.., h)| h + 32_500);
@@ -519,7 +519,7 @@ impl QuestScript for WildAreas {
         };
         // `calculateHeadingFrom(npc, caster)`: the chief faces the caster.
         let heading = ctx.npc_location(ctx.player).map_or(0, |(px, py, ..)| {
-            crate::model::movement::calculate_heading(f64::from(px - x), f64::from(py - y))
+            data::model::movement::calculate_heading(f64::from(px - x), f64::from(py - y))
         });
         ctx.npc_do_die(npc, ctx.player);
         if let Some(chief) = ctx.add_spawn(STAKATO_CHIEF, (x, y, z, heading), false, 0, 0) {

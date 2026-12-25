@@ -2,9 +2,9 @@
 
 use super::*;
 
-use crate::db::NpcRespawnRow;
 use crate::game_loop;
-use crate::model::components::stats::Vitals;
+use data::model::components::stats::Vitals;
+use db::NpcRespawnRow;
 
 const BOSS_ID: i32 = 25999;
 
@@ -12,7 +12,7 @@ const BOSS_ID: i32 = 25999;
 /// `RaidbossSpawns.xml` declares one (24 h respawn).
 fn boss_world() -> (World, db::CmdRx, UnboundedReceiver<LoginLinkCommand>) {
     let (mut world, db, l) = combat_test_world();
-    let mut t = crate::data::npc_data::default_template(BOSS_ID);
+    let mut t = data::npc_data::default_template(BOSS_ID);
     t.type_name = "RaidBoss".into();
     t.name = "Test Raid Boss".into();
     t.level = 60;
@@ -25,17 +25,17 @@ fn boss_world() -> (World, db::CmdRx, UnboundedReceiver<LoginLinkCommand>) {
         .data
         .spawn_data
         .spawns
-        .push(crate::data::spawn_data::SpawnTemplate {
+        .push(data::spawn_data::SpawnTemplate {
             file: "test/boss.xml".to_string(),
             ai: None,
             parameters: Default::default(),
-            groups: vec![crate::data::spawn_data::SpawnGroup {
+            groups: vec![data::spawn_data::SpawnGroup {
                 name: None,
                 spawn_by_default: true,
-                npcs: vec![crate::data::spawn_data::NpcSpawnDef {
+                npcs: vec![data::spawn_data::NpcSpawnDef {
                     npc_id: BOSS_ID,
                     count: 1,
-                    loc: Some(crate::data::spawn_data::FixedLoc {
+                    loc: Some(data::spawn_data::FixedLoc {
                         x: 5000,
                         y: 5000,
                         z: 0,

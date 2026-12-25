@@ -6,16 +6,16 @@ use crate::game_loop::combat::pvp;
 use crate::game_loop::helpers;
 use crate::game_loop::net::broadcast;
 use crate::game_loop::space::position::maybe_position;
-use crate::model::{components, npc};
+use data::model::{components, npc};
 
 use crate::game_loop::npc::{npc_template, teleporter, view};
 
-use crate::network::client_packets as cp;
-use crate::network::server_packets;
 use crate::world::World;
+use network::client_packets as cp;
+use network::server_packets;
 
 use crate::game_loop::skills::cast::abort_all_skill_casters;
-use crate::model;
+use data::model;
 
 /// `Npc.INTERACTION_DISTANCE`.
 pub(crate) const INTERACTION_DISTANCE: f64 = 250.0;
@@ -337,7 +337,7 @@ pub(crate) fn can_interact(world: &World, player_object_id: i32, npc_object_id: 
     }
     if crate::game_loop::helpers::is_dead(world, player_object_id)
         || crate::game_loop::skills::abnormal::flags_of(world, player_object_id)
-            & crate::model::skill::effect_flag::FAKE_DEATH
+            & data::model::skill::effect_flag::FAKE_DEATH
             != 0
     {
         return false;
@@ -352,7 +352,7 @@ pub(crate) fn can_interact(world: &World, player_object_id: i32, npc_object_id: 
     }
     if world
         .objects
-        .get_component::<crate::model::Player>(&player_object_id)
+        .get_component::<data::model::Player>(&player_object_id)
         .is_some_and(|p| p.store_type != 0)
     {
         return false;
@@ -980,10 +980,11 @@ pub(crate) fn door_click_interact(
                 .get_component::<components::space::Position>(&door_oid)?;
             let fort_id = world.data.zone_data.siege_fort_at(pos.x, pos.y, pos.z)?;
             let owner = world.forts.get(&fort_id)?.owner_id;
-            let by_skill =
-                world.data.door_data.get(door_id).is_some_and(|t| {
-                    t.open_method == crate::data::door_data::DoorOpenMethod::BySkill
-                });
+            let by_skill = world
+                .data
+                .door_data
+                .get(door_id)
+                .is_some_and(|t| t.open_method == data::door_data::DoorOpenMethod::BySkill);
             Some(
                 owner == clan_id
                     && by_skill
@@ -1102,7 +1103,7 @@ pub(crate) fn handle_request_target_canceld(world: &mut World, client_id: u32, b
         crate::game_loop::net::broadcast::broadcast_including_self(
             world,
             object_id,
-            &crate::network::server_packets::target_unselected(object_id, p.x, p.y, p.z),
+            &network::server_packets::target_unselected(object_id, p.x, p.y, p.z),
         );
     }
 }
@@ -1115,7 +1116,7 @@ fn drop_target(world: &mut World, client_id: u32, object_id: i32) {
             .objects
             .get_component::<components::combat::Intent>(&object_id),
         Some(components::combat::Intent(
-            crate::model::PlayerIntent::Attack { .. }
+            data::model::PlayerIntent::Attack { .. }
         ))
     ) {
         world
@@ -1328,7 +1329,7 @@ pub(crate) fn set_target(
         helpers::send_to_client(
             world,
             client_id,
-            crate::network::enter_world::ex_abnormal_status_update_from_target(
+            network::enter_world::ex_abnormal_status_update_from_target(
                 t,
                 buffs,
                 &world.data.skill_data,
@@ -1418,13 +1419,13 @@ pub(crate) fn release_target_holders(world: &mut World, object_id: i32) -> Vec<i
 pub(crate) fn release_target_holders_around(
     world: &mut World,
     object_id: i32,
-    view_region: crate::model::region::RegionKey,
+    view_region: data::model::region::RegionKey,
 ) -> Vec<i32> {
     let mut holders = players_targeting(world, object_id);
     holders.retain(|&h| {
         h != object_id
             && crate::game_loop::space::position::region_cell_of(world, h)
-                .is_none_or(|r| crate::model::region::regions_adjacent(view_region, r))
+                .is_none_or(|r| data::model::region::regions_adjacent(view_region, r))
     });
     for &holder_oid in &holders {
         drop_target_notify(world, holder_oid);
@@ -1907,7 +1908,7 @@ pub(crate) fn show_chat_window(
 /// Java shows the "text is missing" stub); plain `Folk`/`Npc` use
 /// `data/html/default/` falling back to `npcdefault.htm`. Page `value` picks
 /// `<id>.htm` (0) or `<id>-<value>.htm`. Read through `HtmCache`
-/// ([`crate::data::htm_cache`]), so with the eager cache a missing page costs a
+/// ([`data::htm_cache`]), so with the eager cache a missing page costs a
 /// map lookup, not a disk probe.
 fn load_chat_window_html(
     world: &World,

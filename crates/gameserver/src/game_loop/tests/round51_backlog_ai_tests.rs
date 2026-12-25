@@ -5,12 +5,12 @@
 //! Deterministic: no roll and no wall clock is read.
 
 use super::*;
-use crate::data::door_data::DoorOpenMethod;
 use crate::game_loop::combat::{DamageHit, apply_door_damage, apply_physical_damage};
-use crate::model::components::player::AdminFlags;
-use crate::model::components::stats::Vitals;
-use crate::model::door::Door;
-use crate::network::server_packets::sm_ids;
+use data::door_data::DoorOpenMethod;
+use data::model::components::player::AdminFlags;
+use data::model::components::stats::Vitals;
+use data::model::door::Door;
+use network::server_packets::sm_ids;
 
 const ME: i32 = 5101;
 const NPC_ID: i32 = 50_951;
@@ -36,7 +36,7 @@ fn coliseum_tower(world: &mut World, my_team: u8) {
         .get_component_mut::<model::Player>(&ME)
         .unwrap()
         .team = my_team;
-    let mut arena = crate::model::event::ColiseumState::default();
+    let mut arena = data::model::event::ColiseumState::default();
     arena.teams[1].tower = Some(NPC);
     world.events.underground_coliseum.arenas.push(arena);
 }
@@ -181,7 +181,7 @@ fn a_broken_script_door_stays_attackable_but_takes_no_swing() {
     );
     world
         .objects
-        .add_components(&door, crate::model::door::AttackableDoor);
+        .add_components(&door, data::model::door::AttackableDoor);
     let mut rx = ingame_player(&mut world, 1, ME, 50, 0, -100);
     world
         .objects

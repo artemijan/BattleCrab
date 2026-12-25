@@ -5,7 +5,7 @@
 //! `HatchlingCage`.
 
 use crate::game_loop::quests::{QuestCtx, QuestScript};
-use crate::network::server_packets::quest_sounds;
+use network::server_packets::quest_sounds;
 
 const STIG: i32 = 34361;
 const MCCOY: i32 = 34383;

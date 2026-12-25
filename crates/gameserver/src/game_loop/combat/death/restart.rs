@@ -5,12 +5,12 @@ use crate::game_loop::net::broadcast;
 use crate::game_loop::space::position;
 use crate::game_loop::space::position::maybe_position;
 
-use crate::model::Player;
-use crate::model::components::space::Position;
-use crate::model::components::stats::Vitals;
-use crate::network::client_packets as cp;
-use crate::network::server_packets;
 use crate::world::World;
+use data::model::Player;
+use data::model::components::space::Position;
+use data::model::components::stats::Vitals;
+use network::client_packets as cp;
+use network::server_packets;
 
 /// `RequestRestartPoint.portPlayer` case 27: where a jailed corpse gets up.
 const JAIL_RESTART_LOC: (i32, i32, i32) = (-114356, -249645, -2984);
@@ -47,7 +47,7 @@ pub(crate) fn handle_request_restart_point(world: &mut World, client_id: u32, bo
     let delay = world.data.siege_settings.attacker_respawn;
     if delay > 0 && attacks_castle_here(world, object_id) {
         world.scheduler.schedule(
-            world.tick + crate::model::ticks::ms_to_ticks(delay as u64).max(1),
+            world.tick + data::model::ticks::ms_to_ticks(delay as u64).max(1),
             crate::scheduler::ScheduledTask::AttackerRespawn {
                 client_id,
                 player_oid: object_id,
@@ -287,7 +287,7 @@ fn fixed_restart(world: &mut World, client_id: u32, object_id: i32) {
 /// gets the button. `canRevive()` is false only in a match that raises its
 /// own fallen.
 pub(crate) fn die_options(world: &World, player_oid: i32) -> server_packets::DieOptions {
-    use crate::model::siege::SiegeClanType;
+    use data::model::siege::SiegeClanType;
     let mut opts = server_packets::DieOptions {
         to_village: world
             .objects
@@ -329,7 +329,7 @@ pub(crate) fn die_options(world: &World, player_oid: i32) -> server_packets::Die
                 .is_some_and(|c| c.castle_id == castle_id));
     // `_toCastle = (clan.getCastleId() > 0) || isInCastleDefense` — a defender
     // gets the button even for a castle they do not own.
-    if crate::data::zone_data::is_fort(castle_id) {
+    if data::zone_data::is_fort(castle_id) {
         opts.to_fortress |= is_castle_defence;
     } else {
         opts.to_castle |= is_castle_defence;
@@ -437,7 +437,7 @@ fn restore_castle_exp(world: &mut World, player_oid: i32) {
     let Some(func) = crate::game_loop::siege::treasury::castle_function(
         world,
         castle_id,
-        crate::model::castle::FUNC_RESTORE_EXP,
+        data::model::castle::FUNC_RESTORE_EXP,
     ) else {
         return;
     };
@@ -564,7 +564,7 @@ pub(crate) fn teleport_to_object(world: &mut World, subject: i32, anchor: i32) -
 /// A no-op when the player has no position or the region has no respawn entry,
 /// which is the same "leave them put" the open-coded sites all spelled out.
 ///
-/// [`MapRegion::town_respawn`]: crate::data::map_region::MapRegion::town_respawn
+/// [`MapRegion::town_respawn`]: data::map_region::MapRegion::town_respawn
 pub(crate) fn teleport_to_town(world: &mut World, player_oid: i32, pick: usize) {
     let Some((x, y, z)) = town_location(world, player_oid, pick) else {
         return;
@@ -719,13 +719,13 @@ pub(crate) fn teleport_player_headed(
     // a rider teleported by anything but their own ship's jump is off it.
     if let Some(v) = world
         .objects
-        .get_component::<crate::model::boat::InVehicle>(&player_oid)
+        .get_component::<data::model::boat::InVehicle>(&player_oid)
         .map(|v| v.boat_object_id)
         && !crate::game_loop::space::airships::is_teleporting(world, v)
     {
         world
             .objects
-            .remove_component::<crate::model::boat::InVehicle>(&player_oid);
+            .remove_component::<data::model::boat::InVehicle>(&player_oid);
     }
     // Java grounds the z on the geodata (`GeoEngine.getHeight`) unless the
     // creature is flying, and then lifts it "a bit" (`z += 5`).
@@ -796,7 +796,7 @@ pub(crate) fn teleport_player_headed(
     // Through `World`, not the component directly, so `player_regions` moves
     // with the cell (an untracked teleport would leave the player receiving
     // broadcasts for the region they left).
-    world.set_player_region(player_oid, crate::model::region::region_of(x, y, z));
+    world.set_player_region(player_oid, data::model::region::region_of(x, y, z));
     // "Send teleport finished packet to player" (Java, right after `setXYZ`):
     // the client sits on the black loading screen until this arrives, then
     // loads the destination and answers with `Appearing`.
@@ -875,10 +875,10 @@ fn on_teleported(world: &mut World, client_id: Option<u32>, object_id: i32) {
     // `spawnMe(getX(), getY(), getZ())` pulls a teleport point past a map
     // edge back inside before the object is shown there.
     if let Some((x, y, z)) = crate::game_loop::space::position::pos_of(world, object_id) {
-        let (px, py) = crate::model::region::pull_inside_world(x, y);
+        let (px, py) = data::model::region::pull_inside_world(x, y);
         if (px, py) != (x, y) {
             position::set_position(world, object_id, (px, py, z));
-            world.set_player_region(object_id, crate::model::region::region_of(px, py, z));
+            world.set_player_region(object_id, data::model::region::region_of(px, py, z));
         }
     }
     // `spawnMe`-equivalent visibility exchange at the new position.
@@ -913,13 +913,13 @@ fn on_teleported(world: &mut World, client_id: Option<u32>, object_id: i32) {
         client_id,
         world
             .objects
-            .get_component::<crate::model::components::space::InMovie>(&object_id)
+            .get_component::<data::model::components::space::InMovie>(&object_id)
             .map(|m| m.movie_id),
     ) {
         helpers::send_to_client(
             world,
             cid,
-            crate::network::enter_world::ex_start_scene_player(movie_id),
+            network::enter_world::ex_start_scene_player(movie_id),
         );
     }
     // "Stop auto play."

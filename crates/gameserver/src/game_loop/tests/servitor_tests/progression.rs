@@ -649,7 +649,7 @@ fn a_qualifying_pet_evolves_and_keeps_its_experience() {
     if let Some(pets) = world.objects.get_component_mut::<PlayerPets>(&OWNER) {
         pets.0.insert(
             collar,
-            crate::model::rows::PetRow {
+            data::model::rows::PetRow {
                 collar_object_id: collar,
                 name: Some("Rex".into()),
                 level: EVOLVE_MIN_LEVEL,
@@ -734,7 +734,7 @@ fn evolving_floors_the_experience_at_the_new_species_curve() {
         let mut t = t;
         t.levels.insert(
             10,
-            crate::data::pet_data::PetLevel {
+            data::pet_data::PetLevel {
                 max_meal: 300,
                 exp: 1_000,
                 ..Default::default()
@@ -792,7 +792,7 @@ fn the_evolve_gates_refuse_and_change_nothing() {
     world
         .data
         .pet_data
-        .insert_for_test(crate::data::pet_data::PetTemplate {
+        .insert_for_test(data::pet_data::PetTemplate {
             npc_id: 12780,
             item_id: 6648,
             food: vec![2515],
@@ -800,7 +800,7 @@ fn the_evolve_gates_refuse_and_change_nothing() {
             load: 54_510,
             levels: [(
                 55,
-                crate::data::pet_data::PetLevel {
+                data::pet_data::PetLevel {
                     max_meal: 300,
                     exp: 1_000_000,
                     ..Default::default()
@@ -814,7 +814,7 @@ fn the_evolve_gates_refuse_and_change_nothing() {
     world
         .data
         .pet_data
-        .insert_for_test(crate::data::pet_data::PetTemplate {
+        .insert_for_test(data::pet_data::PetTemplate {
             npc_id: 16034,
             item_id: 10311,
             food: vec![2515],
@@ -822,7 +822,7 @@ fn the_evolve_gates_refuse_and_change_nothing() {
             load: 54_510,
             levels: [(
                 55,
-                crate::data::pet_data::PetLevel {
+                data::pet_data::PetLevel {
                     max_meal: 300,
                     exp: 1_000_000,
                     ..Default::default()

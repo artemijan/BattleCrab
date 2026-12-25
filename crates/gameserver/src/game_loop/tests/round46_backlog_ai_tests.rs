@@ -3,11 +3,11 @@
 //! roll is forced, and no wall clock is read.
 
 use super::*;
-use crate::data::zone_data::ZoneKind;
-use crate::model::PlayerIntent;
-use crate::model::components::combat::{AttackState, QueuedAction};
-use crate::model::components::summons::{ServitorOf, SummonRef};
-use crate::model::npc::NpcAi;
+use data::model::PlayerIntent;
+use data::model::components::combat::{AttackState, QueuedAction};
+use data::model::components::summons::{ServitorOf, SummonRef};
+use data::model::npc::NpcAi;
+use data::zone_data::ZoneKind;
 
 const ME: i32 = 4601;
 const NEAR: i32 = 4602;
@@ -127,8 +127,7 @@ fn a_new_swing_clears_the_cancel_marker() {
 
 fn orfen_world() -> (World, db::CmdRx, UnboundedReceiver<LoginLinkCommand>) {
     let (mut world, db, l) = combat_test_world();
-    let mut t =
-        crate::data::npc_data::default_template(crate::game_loop::npc::bosses::orfen::ORFEN);
+    let mut t = data::npc_data::default_template(crate::game_loop::npc::bosses::orfen::ORFEN);
     t.type_name = "RaidBoss".into();
     t.level = 50;
     t.base_hp_max = 10_000.0;
@@ -205,7 +204,7 @@ fn orfen_pulls_a_casting_summon_onto_herself() {
 
 fn guard_world() -> (World, db::CmdRx, UnboundedReceiver<LoginLinkCommand>) {
     let (mut world, db, l) = combat_test_world();
-    let mut t = crate::data::npc_data::default_template(GUARD_ID);
+    let mut t = data::npc_data::default_template(GUARD_ID);
     t.type_name = "Guard".into();
     t.level = 20;
     t.base_hp_max = 500.0;

@@ -51,10 +51,6 @@ fingerprint = "bd900c4cf129dc7e"
 reason = "client packets: readers with the same field layout; each reads its own packet"
 
 [[ignore]]
-fingerprint = "c872679f4b80570d"
-reason = "loaders: one per config or data file; each reads its own file into its own type"
-
-[[ignore]]
 fingerprint = "d7f09f7a7fe0728e"
 reason = "different html folders"
 
@@ -423,7 +419,7 @@ fingerprint = "26bae82bc064e6b7"
 reason = "same shape over different components, fields or constants"
 
 [[ignore]]
-fingerprint = "2a1576ac03fb4c7d"
+fingerprint = "518e585812e37fe2"
 reason = "closures of the same shape over different components, fields or values"
 
 [[ignore]]
@@ -615,7 +611,7 @@ fingerprint = "6f3afcf2ce5c0a28"
 reason = "same shape over different components, fields or constants"
 
 [[ignore]]
-fingerprint = "70a75fead51534c9"
+fingerprint = "d79b7e1d12804edd"
 reason = "the same few-line component lookup written in place inside different functions; too small to name"
 
 [[ignore]]
@@ -1751,7 +1747,7 @@ fingerprint = "2bc38fb876f66fa0"
 reason = "server packets: the same field layout; each has its own opcode and fields"
 
 [[ignore]]
-fingerprint = "09267f48d6eeed5b"
+fingerprint = "4c9b299efda8f250"
 reason = "quest engine: one QuestCtx wrapper or event dispatcher per call; each forwards to its own target"
 
 [[ignore]]
@@ -2551,7 +2547,7 @@ fingerprint = "090ee94ac3f1b5a1"
 reason = "each asks a skill for its own effect set (relax vs heal)"
 
 [[ignore]]
-fingerprint = "b805f3533527a59c"
+fingerprint = "ded8f6031be3c002"
 reason = "Java's PartyMatchingRoom and CommandChannelMatchingRoom disbandRoom overrides: different messages and close packets"
 
 [[ignore]]
@@ -2575,7 +2571,7 @@ fingerprint = "9a99de8f092a6be5"
 reason = "closures of the same shape over different components, fields or values"
 
 [[ignore]]
-fingerprint = "28eaa80b633e7f1d"
+fingerprint = "da3bbc711260fd8a"
 reason = "different gates (duel zone lines vs couple-action battle check), shape only"
 
 [[ignore]]
@@ -2607,9 +2603,13 @@ fingerprint = "3fdcdfdef398e2be"
 reason = "same shape, different data: two consecutive parts of delete_char, each a run of delete_many statements on different tables (skills/sub-classes/heroes vs lease/reco/instance times/variables/daily rewards/characters), in Java's order"
 
 [[ignore]]
-fingerprint = "0117f1b1789b9e21"
+fingerprint = "9d79eadf87fde75a"
 reason = "one sender facade per service: each builds its own facade type and tags its own GameEvent variant"
 
 [[ignore]]
-fingerprint = "9d79eadf87fde75a"
-reason = "one sender facade per service: each builds its own facade type and tags its own GameEvent variant"
+fingerprint = "13a47742f3e65648"
+reason = "each sends its own system message to the talker"
+
+[[ignore]]
+fingerprint = "bcd73d95132d4b56"
+reason = "read-parse-default-0 shape over different sources: a player variable vs an XML attribute"

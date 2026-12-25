@@ -11,10 +11,10 @@
 
 use super::*;
 
-use crate::model::components::stats::StatModifiers;
-use crate::model::skill::effect_flag;
-use crate::model::skill::effects::SkillEffect;
-use crate::model::stats::Stat;
+use data::model::components::stats::StatModifiers;
+use data::model::skill::effect_flag;
+use data::model::skill::effects::SkillEffect;
+use data::model::stats::Stat;
 
 use crate::game_loop::skills::effects::recharge_level_penalty;
 
@@ -22,7 +22,7 @@ const CASTER: i32 = 6001;
 const TARGET: i32 = 6002;
 const CID: u32 = 1;
 const TCID: u32 = 2;
-const DIST: &str = crate::data::DIST_GAME;
+const DIST: &str = data::DIST_GAME;
 
 /// Register a one-effect skill and cast it from `CASTER` at `target`.
 fn cast(
@@ -32,8 +32,8 @@ fn cast(
     magic_level: i32,
     target: i32,
 ) {
-    use crate::model::skill::Skill;
-    use crate::model::skill::target::TargetType;
+    use data::model::skill::Skill;
+    use data::model::skill::target::TargetType;
     let skill = Skill {
         id: skill_id,
         name: format!("R{skill_id}"),
@@ -431,7 +431,7 @@ fn higher_mana_gain_grants_the_mana_charge_stat() {
     let (db_tx, _db_rx) = tokio::sync::mpsc::unbounded_channel();
     let mut data = GameData::for_test();
     data.player_templates = dist::player_templates_owned();
-    data.stat_bonus = crate::data::stat_bonus::StatBonus::load_from(DIST).into();
+    data.stat_bonus = data::stat_bonus::StatBonus::load_from(DIST).into();
     data.item_data = dist::items_owned();
     data.skill_data = dist::skills_owned();
     let world = crate::game_loop::tests::new_world(link_tx, 7, 3, 0, data, db_tx);

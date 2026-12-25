@@ -16,9 +16,9 @@ use crate::game_loop::npc::harnak_rooms::RoomId;
 use crate::game_loop::npc::spawn_scripts;
 use crate::game_loop::quests::{QuestCtx, QuestScript};
 use crate::game_loop::space::position::pos_of;
-use crate::model::npc::Npc;
-use crate::network::server_packets as sp;
 use crate::world::World;
+use data::model::npc::Npc;
+use network::server_packets as sp;
 
 const NOCTUM: i32 = 23349;
 const DEMONIC_NOCTUM: i32 = 23350;
@@ -148,7 +148,7 @@ fn change_hands(world: &mut World, id: RoomId, demonic: bool) {
     let name = group_name(id);
     let spawns = &world.data.spawn_data.spawns;
     let group = spawns.iter().enumerate().find_map(|(s, spawn)| {
-        let named = |g: &crate::data::spawn_data::SpawnGroup| g.name.as_deref() == Some(&name);
+        let named = |g: &data::spawn_data::SpawnGroup| g.name.as_deref() == Some(&name);
         spawn.groups.iter().position(named).map(|g| (s, g))
     });
     if let Some((spawn, group)) = group {

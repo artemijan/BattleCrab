@@ -10,9 +10,9 @@
 
 use super::*;
 
-use crate::model::formulas;
-use crate::model::npc::AggroList;
-use crate::model::skill::effects::SkillEffect;
+use data::model::formulas;
+use data::model::npc::AggroList;
+use data::model::skill::effects::SkillEffect;
 
 const CASTER: i32 = 7001;
 const CID: u32 = 1;
@@ -22,8 +22,8 @@ const ORC_B: i32 = 47002;
 const VICTIM_OID: i32 = NPC_OID;
 const BYSTANDER_OID: i32 = NPC_OID + 1;
 
-fn mob_template(id: i32, clans: &[&str]) -> crate::data::npc_data::NpcTemplate {
-    let mut t = crate::data::npc_data::default_template(id);
+fn mob_template(id: i32, clans: &[&str]) -> data::npc_data::NpcTemplate {
+    let mut t = data::npc_data::default_template(id);
     t.type_name = "Monster".into();
     t.name = format!("Mob {id}");
     t.level = 5;
@@ -70,8 +70,8 @@ fn cast(
     magic_level: i32,
     target: i32,
 ) {
-    use crate::model::skill::Skill;
-    use crate::model::skill::target::TargetType;
+    use data::model::skill::Skill;
+    use data::model::skill::target::TargetType;
     let skill = Skill {
         id: skill_id,
         name: format!("C{skill_id}"),
@@ -493,7 +493,7 @@ fn confuse_skills_have_no_real_abnormal_time() {
 /// land-rate already honoured; Confuse and Randomize Hate had been ignoring it.
 #[test]
 fn abnormal_resistance_lowers_the_confuse_chance() {
-    use crate::model::formulas;
+    use data::model::formulas;
 
     // magicLevel 30 + chance 40 − targetLevel 20 = 50, so a roll of 49 lands
     // and 50 does not.

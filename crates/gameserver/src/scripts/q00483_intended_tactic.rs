@@ -114,7 +114,7 @@ impl QuestScript for Q00483IntendedTactic {
             // no-quest page, so the first talk after the reset offered
             // nothing. The port offers the quest at once, through the start
             // conditions as the dispatcher reads them for a new quest.
-            ctx.set_state(crate::model::quest::state::CREATED);
+            ctx.set_state(data::model::quest::state::CREATED);
             if let Some(html) = self.start_condition_html(ctx) {
                 return Some(html);
             }

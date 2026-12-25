@@ -4,8 +4,8 @@
 //! hundred souls for more, daily, from 97. F176 on the start button.
 
 use crate::game_loop::quests::{QuestCtx, QuestScript, QuestType};
-use crate::model::quest::state;
-use crate::network::server_packets::quest_sounds;
+use data::model::quest::state;
+use network::server_packets::quest_sounds;
 
 const INTENDANT: i32 = 33407;
 const TRAVIS_MARK: i32 = 36392;

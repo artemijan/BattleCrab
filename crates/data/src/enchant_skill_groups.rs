@@ -1,0 +1,129 @@
+//! Port of `EnchantSkillGroupsData` (`data/EnchantSkillGroups.xml`) — the
+//! per-enchant-level cost/chance table for **skill** enchanting (30 levels on
+//! this dist; +1…+20 routes read levels 1–20, the file carries 30). The route
+//! map half of Java's class lives on `SkillData` (`enchant_routes`), filled
+//! during skill parse. PLAN_G19_SKILL_ENCHANT.md.
+
+use rustc_hash::FxHashMap;
+
+use crate::xml;
+use crate::xml::attr_str;
+use quick_xml::events::Event;
+use tracing::info;
+
+const FILE: &str = "data/EnchantSkillGroups.xml";
+
+/// One `<enchant level=…>` row: everything keyed by the enchant **type**
+/// (`NORMAL` / `BLESSED` / `CHANGE` / `IMMORTAL` — the book families).
+#[derive(Debug, Clone, Default, serde::Serialize, serde::Deserialize)]
+pub struct EnchantSkillCost {
+    pub level: i32,
+    /// `enchantFailLevel` — the sub-level step a failed NORMAL enchant drops
+    /// back to (0 = lose the whole route's progress).
+    pub enchant_fail_level: i32,
+    /// `<sps><sp amount type/>` — the SP price.
+    pub sp: FxHashMap<String, i64>,
+    /// `<chances><chance value type/>` — success %. Types absent here
+    /// (`CHANGE`, `IMMORTAL`) never fail in Java.
+    pub chance: FxHashMap<String, i32>,
+    /// `<items><item id count type/>` — the required items (Giant's Codex
+    /// variants + adena).
+    pub items: FxHashMap<String, Vec<(i32, i64)>>,
+}
+
+#[derive(Debug, Clone, Default, serde::Serialize, serde::Deserialize)]
+pub struct EnchantSkillGroups {
+    /// Keyed by enchant level (1-based).
+    levels: FxHashMap<i32, EnchantSkillCost>,
+}
+
+impl EnchantSkillGroups {
+    pub fn load_from(file_path: &str) -> Self {
+        let mut levels = FxHashMap::default();
+        if let Ok(content) = std::fs::read_to_string(format!("{file_path}{FILE}")) {
+            parse_str(&content, &mut levels);
+        }
+        info!(
+            "EnchantSkillGroups: Loaded {} enchant levels.",
+            levels.len()
+        );
+        Self { levels }
+    }
+
+    pub fn empty() -> Self {
+        Self::default()
+    }
+
+    /// The cost row for enchanting *to* sub-step `n` of a route (Java indexes
+    /// the table by `subLevel % 1000`).
+    pub fn cost_for(&self, enchant_level: i32) -> Option<&EnchantSkillCost> {
+        self.levels.get(&enchant_level)
+    }
+
+    pub fn len(&self) -> usize {
+        self.levels.len()
+    }
+
+    pub fn is_empty(&self) -> bool {
+        self.levels.is_empty()
+    }
+
+    #[doc(hidden)]
+    pub fn insert_for_test(&mut self, cost: EnchantSkillCost) {
+        self.levels.insert(cost.level, cost);
+    }
+}
+
+fn parse_str(content: &str, out: &mut FxHashMap<i32, EnchantSkillCost>) {
+    let mut cur: Option<EnchantSkillCost> = None;
+    for event in xml::events_trimmed(content) {
+        match event {
+            Event::Start(e) | Event::Empty(e) => {
+                let attr = |key: &str| attr_str(&e, key);
+                match e.name().as_ref() {
+                    "enchant" => {
+                        let level = attr("level").and_then(|v| v.parse().ok()).unwrap_or(0);
+                        cur = Some(EnchantSkillCost {
+                            level,
+                            enchant_fail_level: attr("enchantFailLevel")
+                                .and_then(|v| v.parse().ok())
+                                .unwrap_or(0),
+                            ..Default::default()
+                        });
+                    }
+                    "sp" => {
+                        if let (Some(c), Some(ty), Some(amount)) =
+                            (cur.as_mut(), attr("type"), attr("amount"))
+                        {
+                            c.sp.insert(ty, amount.parse().unwrap_or(0));
+                        }
+                    }
+                    "chance" => {
+                        if let (Some(c), Some(ty), Some(value)) =
+                            (cur.as_mut(), attr("type"), attr("value"))
+                        {
+                            c.chance.insert(ty, value.parse().unwrap_or(0));
+                        }
+                    }
+                    "item" => {
+                        if let (Some(c), Some(ty), Some(id)) =
+                            (cur.as_mut(), attr("type"), attr("id"))
+                        {
+                            let count = attr("count").and_then(|v| v.parse().ok()).unwrap_or(0);
+                            if let Ok(id) = id.parse() {
+                                c.items.entry(ty).or_default().push((id, count));
+                            }
+                        }
+                    }
+                    _ => {}
+                }
+            }
+            Event::End(e) if e.name().as_ref() == "enchant" => {
+                if let Some(c) = cur.take() {
+                    out.insert(c.level, c);
+                }
+            }
+            _ => {}
+        }
+    }
+}

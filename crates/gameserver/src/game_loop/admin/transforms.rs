@@ -4,7 +4,7 @@
 //! A transform is durable state on the `Player` (`transform_id` +
 //! `transform_display_id`) that swaps the model (CharInfo display id + the
 //! self-view abnormal-visual packet), overrides run/walk speed and collision
-//! from the [`Transform`](crate::data::transform_data::Transform) template,
+//! from the [`Transform`](data::transform_data::Transform) template,
 //! grants the template's transform skills, swaps the client's action bar for
 //! the template's `<actions>` (`ExBasicActionList`, restored to the default
 //! list on the way out), and applies the `<base>` combat overrides through
@@ -21,10 +21,10 @@
 use super::mounts::ride_target;
 use crate::game_loop::admin::refresh_skill_list;
 use crate::game_loop::helpers::{send_message, send_sm_bare_to_client};
-use crate::model::Player;
-use crate::model::components::skills::{SkillBook, TransformGrantedSkills};
-use crate::model::components::space::Collision;
 use crate::world::World;
+use data::model::Player;
+use data::model::components::skills::{SkillBook, TransformGrantedSkills};
+use data::model::components::space::Collision;
 
 /// `//transform <id>` — transform the targeted **player** (Java: no player
 /// target is `INVALID_TARGET`, no self fallback). Java's gate order: the GM
@@ -33,7 +33,7 @@ use crate::world::World;
 /// //transform <id>"); an id with no template tells the *target* "Unknown
 /// transformation ID: N".
 pub(super) fn admin_transform(world: &mut World, client_id: u32, object_id: i32, args: &[&str]) {
-    use crate::network::server_packets::sm_ids;
+    use network::server_packets::sm_ids;
     let Some(target) = crate::game_loop::combat::target::current_player(world, object_id) else {
         send_sm_bare_to_client(world, client_id, sm_ids::INVALID_TARGET);
         return;
@@ -119,7 +119,7 @@ pub(super) fn admin_untransform(world: &mut World, client_id: u32, object_id: i3
         send_sm_bare_to_client(
             world,
             client_id,
-            crate::network::server_packets::sm_ids::INVALID_TARGET,
+            network::server_packets::sm_ids::INVALID_TARGET,
         );
         return;
     }
@@ -149,7 +149,7 @@ pub(super) fn admin_ride_transform(
         send_sm_bare_to_client(
             world,
             client_id,
-            crate::network::server_packets::sm_ids::YOU_ALREADY_POLYMORPHED_AND_CANNOT_POLYMORPH_AGAIN,
+            network::server_packets::sm_ids::YOU_ALREADY_POLYMORPHED_AND_CANNOT_POLYMORPH_AGAIN,
         );
         return;
     }
@@ -219,7 +219,7 @@ pub(crate) fn apply_transform_state(
     // riding form inside an active siege unless `AllowRideMountsDuringSiege`.
     let x = world
         .objects
-        .get_component::<crate::model::components::space::Position>(&target)
+        .get_component::<data::model::components::space::Position>(&target)
         .map_or(0, |p| p.x);
     if (tf.flying && x > GRACIA_MAX_X)
         || (tf.riding
@@ -239,7 +239,7 @@ pub(crate) fn apply_transform_state(
         crate::game_loop::skills::cast::abort_cast(world, target);
         world.objects.add_components(
             &target,
-            crate::model::components::summons::SummonTransform {
+            data::model::components::summons::SummonTransform {
                 transform_id,
                 display_id,
             },
@@ -249,7 +249,7 @@ pub(crate) fn apply_transform_state(
     // A plain NPC: `getTemplate` answers by the NPC template's sex.
     if let Some(npc_id) = world
         .objects
-        .get_component::<crate::model::npc::Npc>(&target)
+        .get_component::<data::model::npc::Npc>(&target)
         .map(|n| n.npc_id)
     {
         transform_npc(world, target, npc_id, transform_id, display_id);
@@ -277,7 +277,7 @@ pub(crate) fn apply_transform_state(
     // transformation happens": `z + getCollisionHeight(creature, 0)`.
     if let Some(pos) = world
         .objects
-        .get_component_mut::<crate::model::components::space::Position>(&target)
+        .get_component_mut::<data::model::components::space::Position>(&target)
     {
         pos.z = (f64::from(pos.z) + height) as i32;
     }
@@ -298,9 +298,9 @@ pub(crate) fn apply_transform_state(
     if !items.is_empty()
         && let Some(inv) = world
             .objects
-            .get_component_mut::<crate::model::inventory::Inventory>(&target)
+            .get_component_mut::<data::model::inventory::Inventory>(&target)
     {
-        use crate::model::inventory::InventoryBlockType;
+        use data::model::inventory::InventoryBlockType;
         let (allowed, not_allowed): (Vec<_>, Vec<_>) = items.iter().partition(|(_, a)| *a);
         if !allowed.is_empty() {
             inv.set_block(
@@ -323,7 +323,7 @@ pub(crate) fn apply_transform_state(
         crate::game_loop::helpers::send_to_player(
             world,
             target,
-            crate::network::enter_world::ex_basic_action_list_ids(&actions),
+            network::enter_world::ex_basic_action_list_ids(&actions),
         );
     }
     // `player.getEffectList().stopAllToggles()`.
@@ -356,7 +356,7 @@ fn transform_npc(world: &mut World, npc_oid: i32, npc_id: i32, transform_id: i32
     crate::game_loop::skills::cast::abort_cast(world, npc_oid);
     if let Some(n) = world
         .objects
-        .get_component_mut::<crate::model::npc::Npc>(&npc_oid)
+        .get_component_mut::<data::model::npc::Npc>(&npc_oid)
     {
         n.transform_id = transform_id;
         n.transform_display_id = display_id;
@@ -364,7 +364,7 @@ fn transform_npc(world: &mut World, npc_oid: i32, npc_id: i32, transform_id: i32
     }
     if let Some(pos) = world
         .objects
-        .get_component_mut::<crate::model::components::space::Position>(&npc_oid)
+        .get_component_mut::<data::model::components::space::Position>(&npc_oid)
     {
         pos.z = (f64::from(pos.z) + height) as i32;
     }
@@ -388,7 +388,7 @@ fn transform_npc(world: &mut World, npc_oid: i32, npc_id: i32, transform_id: i32
 fn untransform_npc(world: &mut World, npc_oid: i32) -> bool {
     let Some(npc_id) = world
         .objects
-        .get_component::<crate::model::npc::Npc>(&npc_oid)
+        .get_component::<data::model::npc::Npc>(&npc_oid)
         .filter(|n| n.transform_id != 0)
         .map(|n| n.npc_id)
     else {
@@ -398,7 +398,7 @@ fn untransform_npc(world: &mut World, npc_oid: i32) -> bool {
     crate::game_loop::skills::cast::abort_cast(world, npc_oid);
     if let Some(n) = world
         .objects
-        .get_component_mut::<crate::model::npc::Npc>(&npc_oid)
+        .get_component_mut::<data::model::npc::Npc>(&npc_oid)
     {
         n.transform_id = 0;
         n.transform_display_id = 0;
@@ -419,7 +419,7 @@ fn untransform_npc(world: &mut World, npc_oid: i32) -> bool {
 }
 
 /// Java `getTransformationId()` for any creature: a player's, a summon's
-/// ([`crate::model::components::summons::SummonTransform`]) or a plain
+/// ([`data::model::components::summons::SummonTransform`]) or a plain
 /// NPC's; 0 when untransformed.
 pub(crate) fn transform_id_of(world: &World, oid: i32) -> i32 {
     if let Some(p) = world.objects.get_component::<Player>(&oid) {
@@ -427,13 +427,13 @@ pub(crate) fn transform_id_of(world: &World, oid: i32) -> i32 {
     }
     if let Some(s) = world
         .objects
-        .get_component::<crate::model::components::summons::SummonTransform>(&oid)
+        .get_component::<data::model::components::summons::SummonTransform>(&oid)
     {
         return s.transform_id;
     }
     world
         .objects
-        .get_component::<crate::model::npc::Npc>(&oid)
+        .get_component::<data::model::npc::Npc>(&oid)
         .map_or(0, |n| n.transform_id)
 }
 
@@ -452,11 +452,11 @@ pub(crate) fn transform_id_of(world: &World, oid: i32) -> i32 {
 pub(crate) fn npc_transformed_template(
     world: &World,
     npc_oid: i32,
-    t: &crate::data::npc_data::NpcTemplate,
-) -> Option<(crate::data::npc_data::NpcTemplate, Option<f64>)> {
+    t: &data::npc_data::NpcTemplate,
+) -> Option<(data::npc_data::NpcTemplate, Option<f64>)> {
     let transform_id = world
         .objects
-        .get_component::<crate::model::npc::Npc>(&npc_oid)
+        .get_component::<data::model::npc::Npc>(&npc_oid)
         .map(|n| n.transform_id)
         .filter(|&id| id != 0)?;
     let tf = world.data.transforms.get(transform_id)?;
@@ -664,7 +664,7 @@ pub(crate) fn remove_transform_state(world: &mut World, target: i32) -> bool {
     // `SummonAI` think; the region gate holds wherever its owner stands).
     if world
         .objects
-        .remove_component::<crate::model::components::summons::SummonTransform>(&target)
+        .remove_component::<data::model::components::summons::SummonTransform>(&target)
         .is_some()
     {
         crate::game_loop::combat::abort_attack(world, target);
@@ -703,7 +703,7 @@ pub(crate) fn remove_transform_state(world: &mut World, target: i32) -> bool {
     if had_items
         && let Some(inv) = world
             .objects
-            .get_component_mut::<crate::model::inventory::Inventory>(&target)
+            .get_component_mut::<data::model::inventory::Inventory>(&target)
     {
         inv.unblock();
     }
@@ -732,7 +732,7 @@ pub(crate) fn remove_transform_state(world: &mut World, target: i32) -> bool {
     // side's `hasBasicActionList()` guard. A form whose template carried no
     // `<actions>` still restores the default bar on the way out, so a player
     // can never be left holding a previous transform's action list.
-    let default_bar = crate::network::enter_world::ex_basic_action_list(&world.data);
+    let default_bar = network::enter_world::ex_basic_action_list(&world.data);
     crate::game_loop::helpers::send_to_player(world, target, default_bar);
     crate::game_loop::helpers::recalculate_player_stats_and_vitals(world, target);
     // `player.sendPacket(new ExUserInfoEquipSlot(player))`.
@@ -760,11 +760,11 @@ pub(crate) fn refresh_transform_visuals(world: &World, target: i32) {
         .map_or(0, |p| p.transform_id);
     let hidden = world
         .objects
-        .get_component::<crate::model::components::player::AdminFlags>(&target)
+        .get_component::<data::model::components::player::AdminFlags>(&target)
         .is_some_and(|f| f.hidden);
     if let Some(cid) = super::helpers::client_for_player(world, target) {
         let visuals = crate::game_loop::skills::abnormal::visual_effects(world, target);
-        let ave = crate::network::user_info::ex_user_info_abnormal_visual_effect(
+        let ave = network::user_info::ex_user_info_abnormal_visual_effect(
             target,
             hidden,
             transform_id,
@@ -777,12 +777,12 @@ pub(crate) fn refresh_transform_visuals(world: &World, target: i32) {
         if transform_skill_ids(world, target).is_some()
             && let Some(reuses) = world
                 .objects
-                .get_component::<crate::model::components::skills::Reuses>(&target)
+                .get_component::<data::model::components::skills::Reuses>(&target)
         {
             crate::game_loop::helpers::send_to_client(
                 world,
                 cid,
-                crate::network::server_packets::skill_cool_time(
+                network::server_packets::skill_cool_time(
                     reuses,
                     world.tick,
                     &world.data.skill_data,

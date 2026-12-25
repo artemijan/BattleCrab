@@ -4,7 +4,7 @@
 //! after "The Annihilated Plains - 2". F176 on the start button.
 
 use crate::game_loop::quests::{QuestCtx, QuestScript};
-use crate::network::server_packets::quest_sounds;
+use network::server_packets::quest_sounds;
 
 const PARAJAN: i32 = 33842;
 const QUINCY: i32 = 33838;

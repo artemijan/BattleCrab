@@ -920,8 +920,8 @@ fn a_defending_summon_never_turns_on_its_owner() {
 /// so the race arm is the whole of it.
 #[test]
 fn a_siege_weapon_pays_its_upkeep_four_times_as_often() {
-    use crate::enums::Race;
-    use crate::model::components::summons::ServitorOf;
+    use data::enums::Race;
+    use data::model::components::summons::ServitorOf;
 
     const GOLEM: i32 = 14737;
     const GEMSTONE: i32 = 2131;
@@ -936,7 +936,7 @@ fn a_siege_weapon_pays_its_upkeep_four_times_as_often() {
             .npc_data
             .get(npc_id)
             .cloned()
-            .unwrap_or_else(|| crate::data::npc_data::default_template(npc_id));
+            .unwrap_or_else(|| data::npc_data::default_template(npc_id));
         t.race = race;
         world.data.npc_data.insert_for_test(t);
     }
@@ -1046,7 +1046,7 @@ fn a_summon_is_not_ordered_onto_its_owner_or_itself() {
 fn a_passive_summon_ignores_the_attack_button() {
     const SIN_EATER: i32 = 12564;
     let (mut world, _db, _l) = servitor_world();
-    let mut t = crate::data::npc_data::default_template(SIN_EATER);
+    let mut t = data::npc_data::default_template(SIN_EATER);
     t.type_name = "Servitor".into();
     t.level = 20;
     t.base_hp_max = 400.0;
@@ -1098,7 +1098,7 @@ fn a_servitor_typed_summon_thinks_through_the_ai_pass() {
     assert_eq!(
         world
             .objects
-            .get_component::<crate::model::npc::Npc>(&s)
+            .get_component::<data::model::npc::Npc>(&s)
             .and_then(|n| n.template(&world.data))
             .map(|t| t.type_name.clone())
             .as_deref(),
@@ -1349,7 +1349,7 @@ fn summon_window_packets_reach_the_owner_and_the_party() {
 /// shared, friendly buff on the owner lands on the new servitor.
 #[test]
 fn a_new_servitor_takes_its_owners_buffs() {
-    use crate::model::components::skills::Buffs;
+    use data::model::components::skills::Buffs;
     let (mut world, _db, _l) = servitor_world();
     let _rx = ingame_caster(&mut world, CID, OWNER, 0, 0);
     let buff = servitor_wind_walk(1200);
@@ -1635,7 +1635,7 @@ fn a_summons_attack_speed_multiplier_follows_its_buffs() {
         ..test_buff()
     };
     let none = Buffs(vec![]);
-    let mul = crate::model::npc_stats::npc_atk_spd_multiplier(&world.data, &t, &none);
+    let mul = data::model::npc_stats::npc_atk_spd_multiplier(&world.data, &t, &none);
     assert!((mul - 1.0).abs() < 1e-9, "unbuffed at base 333: {mul}");
 
     let haste = buff_of(&stat_buff(
@@ -1649,7 +1649,7 @@ fn a_summons_attack_speed_multiplier_follows_its_buffs() {
         33.3,
     ));
     let mul =
-        crate::model::npc_stats::npc_atk_spd_multiplier(&world.data, &t, &Buffs(vec![haste, flat]));
+        data::model::npc_stats::npc_atk_spd_multiplier(&world.data, &t, &Buffs(vec![haste, flat]));
     assert!((mul - 1.3).abs() < 1e-9, "1.2 × 1 + 33.3 / 333: {mul}");
 }
 

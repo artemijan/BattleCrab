@@ -57,7 +57,7 @@ pub struct Minigame;
 /// The room's furnaces: up to nine, within 1000 of Sumiel (2D), in spawn
 /// order.
 fn burners(ctx: &QuestCtx, manager: i32) -> Vec<i32> {
-    use crate::model::components::space::Position;
+    use data::model::components::space::Position;
     let Some(&Position { x, y, .. }) = ctx.world.objects.get_component::<Position>(&manager) else {
         return Vec::new();
     };
@@ -322,7 +322,7 @@ impl QuestScript for Minigame {
                 ctx.add_timer("off", 2000, burner, 0);
                 set(ctx, manager, "pot", pot + 1);
             } else {
-                use crate::model::components::space::Position;
+                use data::model::components::space::Position;
                 if let Some(&Position {
                     x, y, z, heading, ..
                 }) = ctx.world.objects.get_component::<Position>(&player)

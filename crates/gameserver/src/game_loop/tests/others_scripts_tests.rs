@@ -3,13 +3,13 @@
 use super::*;
 use crate::game_loop::character::inventory;
 
-use crate::data::zone_data::ZoneData;
 use crate::game_loop::npc::area::{
     self, BLACKSMITH_OF_MAMMON, MERCHANT_OF_MAMMON, PRIEST_OF_MAMMON,
 };
-use crate::model::components::commerce::ActiveMultisell;
+use data::model::components::commerce::ActiveMultisell;
+use data::zone_data::ZoneData;
 
-const DIST: &str = crate::data::DIST_GAME;
+const DIST: &str = data::DIST_GAME;
 
 /// The Blacksmith of Mammon's first exchange list — `<npcs><npc>31126</npc>`,
 /// i.e. openable *only* from him.
@@ -288,8 +288,8 @@ fn the_mammons_pages_open() {
 // Slice 2 — the castle staff
 // ---------------------------------------------------------------------------
 
-use crate::model::clan::{CS_MERCENARIES, CS_OPEN_DOOR};
-use crate::model::siege::{Siege, SiegeClanType};
+use data::model::clan::{CS_MERCENARIES, CS_OPEN_DOOR};
+use data::model::siege::{Siege, SiegeClanType};
 
 /// Gludio's castle staff, at their real dist spawn points (inside the castle,
 /// so `nearest_castle_at` resolves castle 1).
@@ -374,7 +374,7 @@ fn castle_blacksmith_answers_only_the_castle_lord() {
 /// freezes while the castle is under siege.
 #[test]
 fn castle_doorman_opens_the_gates_except_during_a_siege() {
-    use crate::data::door_data::DoorOpenMethod;
+    use data::door_data::DoorOpenMethod;
     let (mut world, _db, _l) = castle_world(GLUDIO_DOORMAN_OUTER, DOORMAN_POS);
     // Gludio's outer gate pair, named by the doorman's template parameters.
     let (door1, door2) = (19_210_001, 19_210_002);
@@ -386,7 +386,7 @@ fn castle_doorman_opens_the_gates_except_during_a_siege() {
         crate::game_loop::npc::doors::spawn_door_for_test(&mut world, t);
     }
     {
-        let mut t = crate::data::npc_data::default_template(GLUDIO_DOORMAN_OUTER);
+        let mut t = data::npc_data::default_template(GLUDIO_DOORMAN_OUTER);
         t.type_name = "Folk".into();
         t.ai_params.insert("DoorId1".to_string(), door1.to_string());
         t.ai_params.insert("DoorId2".to_string(), door2.to_string());
@@ -804,12 +804,12 @@ fn timak_leader_calls_privates_one_at_a_time() {
     const PRIVATE_B: i32 = 20769;
     let (mut world, _db, _l) = combat_test_world();
     {
-        let mut t = crate::data::npc_data::default_template(LEADER);
+        let mut t = data::npc_data::default_template(LEADER);
         t.type_name = "Monster".into();
         t.ai_params
             .insert("SummonPrivateRate".to_string(), "100".to_string());
         for npc_id in [PRIVATE_A, PRIVATE_B] {
-            t.minions.push(crate::data::npc_data::MinionHolder {
+            t.minions.push(data::npc_data::MinionHolder {
                 npc_id,
                 count: 1,
                 group: "Privates".to_string(),
@@ -1055,7 +1055,7 @@ fn boot_activation_keeps_one_in_phase_half_of_default_groups() {
     );
     spawn_scripts::activate_at_boot(&mut world);
 
-    let night = crate::model::game_time::is_night_at(commons::util::now_millis());
+    let night = data::model::game_time::is_night_at(commons::util::now_millis());
     let (stays, goes) = if night {
         (NIGHT_MOB, DAY_MOB)
     } else {
@@ -1139,7 +1139,7 @@ fn an_out_of_phase_respawn_is_refused() {
     let template_idx = world.data.spawn_data.spawns.len() - 1;
 
     // Which half is in phase depends on the wall clock, so ask it.
-    let night = crate::model::game_time::is_night_at(commons::util::now_millis());
+    let night = data::model::game_time::is_night_at(commons::util::now_millis());
     let (in_phase_group, out_of_phase_group) = if night { (1, 0) } else { (0, 1) };
     let (in_phase_mob, out_of_phase_mob) = if night {
         (NIGHT_MOB, DAY_MOB)
@@ -1175,7 +1175,7 @@ fn no_random_activity_pins_its_npcs_down() {
     const GUARD: i32 = 22138;
     let (mut world, _db, _l) = combat_test_world();
     {
-        let mut t = crate::data::npc_data::default_template(GUARD);
+        let mut t = data::npc_data::default_template(GUARD);
         t.type_name = "Monster".into();
         t.random_walk = true;
         t.random_animation = true;
@@ -1422,7 +1422,7 @@ fn village_guards_stroll_around_their_post() {
     const GUARD: i32 = 31032;
     let (mut world, _db, _l) = combat_test_world();
     {
-        let mut t = crate::data::npc_data::default_template(GUARD);
+        let mut t = data::npc_data::default_template(GUARD);
         t.type_name = "Guard".into();
         t.can_move = true;
         t.base_run_spd = 120.0;
@@ -1450,7 +1450,7 @@ fn village_guards_stroll_around_their_post() {
 // --- The Mammon economy: inventory-only (`exc_multisell`) exchange windows ---
 
 use crate::game_loop::commerce::multisell::handle_multi_sell_choose;
-use crate::model::inventory::Inventory;
+use data::model::inventory::Inventory;
 
 /// `MultiSellChoose` body, with the enchant level the client echoes back for an
 /// item-paired row.
@@ -1546,7 +1546,7 @@ fn an_equipped_item_is_not_offered() {
         inv.equip_item(
             &data.item_data,
             oids[0],
-            crate::model::inventory::OpenSlots::BEFORE_ENTER_WORLD,
+            data::model::inventory::OpenSlots::BEFORE_ENTER_WORLD,
         );
     }
     drain(&mut rx);
@@ -1716,7 +1716,7 @@ fn maintain_enchantment_carries_the_enchant_over() {
 #[test]
 fn mercenary_ticket_pickup_needs_the_privilege() {
     use crate::game_loop::items::ground_items::{DropSource, spawn_ground_item};
-    use crate::model::components::combat::Intent;
+    use data::model::components::combat::Intent;
 
     let (mut world, _db, _l, _link) = test_world();
     insert_siege_zone(&mut world, GLUDIO, -500, 500, -500, 500);

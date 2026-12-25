@@ -671,13 +671,13 @@ pub enum ScheduledTask {
     /// The half-hourly clock of Krateis' Cube.
     KrateisClock {
         seq: u32,
-        what: crate::model::event::KrateisClock,
+        what: data::model::event::KrateisClock,
     },
     /// A running match of Krateis' Cube.
     KrateisMatch {
         arena: usize,
         game: u32,
-        step: crate::model::event::KrateisStep,
+        step: data::model::event::KrateisStep,
     },
     /// `UCRegistrationTask`: the Underground Coliseum opens or closes.
     ColiseumPeriod {
@@ -687,10 +687,10 @@ pub enum ScheduledTask {
     ColiseumArena {
         arena: usize,
         seq: u32,
-        step: crate::model::event::ColiseumStep,
+        step: data::model::event::ColiseumStep,
     },
     /// The Ceremony of Chaos.
-    Ceremony(crate::model::event::CeremonyStep),
+    Ceremony(data::model::event::CeremonyStep),
     /// `CarryingGirlUnspawn`: the Block-Carrying Girl leaves after 9 s.
     BlockCheckerGirlLeaves {
         npc_oid: i32,
@@ -883,7 +883,7 @@ pub enum ScheduledTask {
     /// A GM runtime spawn's respawn came due (`Spawn.decreaseCount` for a
     /// `Spawn` with no spawn line).
     RuntimeSpawnRespawn {
-        spawn: crate::model::npc::RuntimeSpawn,
+        spawn: data::model::npc::RuntimeSpawn,
         /// The decayed NPC's object id, which the respawn keeps.
         object_id: i32,
     },
@@ -1317,7 +1317,7 @@ pub enum ScheduledTask {
     IllegalActionPunish {
         object_id: i32,
         message: String,
-        punishment: crate::model::punishment::IllegalActionPunishment,
+        punishment: data::model::punishment::IllegalActionPunishment,
         /// Who the offender was when the action was caught (Java's task holds
         /// the `Player` object): name, account, and whether a GM — so an
         /// offender who logs out in the five seconds is still known.

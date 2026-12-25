@@ -27,9 +27,9 @@ use crate::game_loop::net::broadcast::broadcast_from;
 use crate::game_loop::quests::{QuestCtx, QuestScript, timers};
 use crate::game_loop::skills::effects::maybe_buff_level;
 use crate::game_loop::space::zones::in_peace_zone;
-use crate::model::inventory::ItemInstance;
-use crate::network::server_packets::{self, sm_ids};
 use crate::world::World;
+use data::model::inventory::ItemInstance;
+use network::server_packets::{self, sm_ids};
 
 /// `ChatType.NPC_SHOUT`.
 const NPC_SHOUT: i32 = 23;
@@ -202,7 +202,7 @@ impl SavingSanta {
             let x = px + if ctx.roll(2) == 0 { -50 } else { 50 };
             let y = py + if ctx.roll(2) == 0 { -50 } else { 50 };
             let heading =
-                crate::model::movement::calculate_heading(f64::from(px - x), f64::from(py - y));
+                data::model::movement::calculate_heading(f64::from(px - x), f64::from(py - y));
             let Some(santa) = ctx.add_spawn(HOLIDAY_SANTA, (x, y, pz, heading), false, 30_000, 0)
             else {
                 continue;

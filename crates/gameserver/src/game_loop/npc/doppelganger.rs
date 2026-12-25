@@ -36,13 +36,13 @@
 //! team (`NpcView::of`). Not modelled: the olympiad damage tally.
 
 use crate::game_loop::helpers;
-use crate::model::Player;
-use crate::model::components::combat::{AttackState, PvpState};
-use crate::model::components::space::{InstanceId, Position};
-use crate::model::components::summons::{Doppelganger, SummonedNpcs, SummonerRef};
-use crate::model::ticks::ms_to_ticks;
 use crate::scheduler::ScheduledTask;
 use crate::world::World;
+use data::model::Player;
+use data::model::components::combat::{AttackState, PvpState};
+use data::model::components::space::{InstanceId, Position};
+use data::model::components::summons::{Doppelganger, SummonedNpcs, SummonerRef};
+use data::model::ticks::ms_to_ticks;
 
 /// `startAttackTask`'s period.
 const ATTACK_PERIOD_MS: u64 = 1000;
@@ -138,7 +138,7 @@ pub(crate) fn summon(
 fn copy_buffs(world: &mut World, owner: i32, clone: i32) {
     let buffs: Vec<(i32, i32, i32)> = world
         .objects
-        .get_component::<crate::model::components::skills::Buffs>(&owner)
+        .get_component::<data::model::components::skills::Buffs>(&owner)
         .map(|b| {
             b.0.iter()
                 .filter(|x| x.abnormal_time > 0)
@@ -320,14 +320,14 @@ fn hunt(world: &mut World, clone: i32, owner: i32, prey: i32) {
 /// `isInSurroundingRegion`: adjacent region cells, same instance.
 fn surrounding(world: &World, a: i32, b: i32) -> bool {
     let cell = |oid| crate::game_loop::space::position::region_cell_of(world, oid);
-    matches!((cell(a), cell(b)), (Some(x), Some(y)) if crate::model::region::regions_adjacent(x, y))
+    matches!((cell(a), cell(b)), (Some(x), Some(y)) if data::model::region::regions_adjacent(x, y))
         && helpers::instance_of(world, a) == helpers::instance_of(world, b)
 }
 
 /// `Creature.isInsidePeaceZone`: either side standing in one.
 fn in_peace(world: &World, a: i32, b: i32) -> bool {
-    use crate::data::zone_data::ZoneKind;
     use crate::game_loop::space::zones::in_zone;
+    use data::zone_data::ZoneKind;
     in_zone(world, a, ZoneKind::Peace) || in_zone(world, b, ZoneKind::Peace)
 }
 

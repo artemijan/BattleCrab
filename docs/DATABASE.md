@@ -88,7 +88,7 @@ that is what a dashboard master account is. Take the backup first.
    `m20260801_000003_master_accounts.rs`).
 2. Register it in `Migrator::migrations()` in `crates/migration/src/lib.rs`.
 3. Regenerate the entities (below), or write the new one in the same shape, and
-   run `cargo nextest run -p migration -p models`. `models/tests/schema_parity.rs`
+   run `cargo nextest run -p migration -p entities`. `entities/tests/schema_parity.rs`
    fails if an entity and the migrated table disagree.
 
 **SQLite caveat:** before 3.35 there is no `DROP COLUMN`, and there has never
@@ -99,7 +99,7 @@ the new shape.
 
 ## Regenerating entities
 
-Entities live in `crates/models/src/entity`, one module per table. They are
+Entities live in `crates/entities/src/entity`, one module per table. They are
 generated, not hand-written — the type fixes live in
 `tools/normalize_entities.py`, so a correction survives the next regeneration:
 
@@ -111,7 +111,7 @@ cargo run -p migration -- up -u sqlite:///tmp/schema.db
 # 2. generate, then re-type from the declared column types
 cargo install sea-orm-cli --version 2.0.0        # once
 sea-orm-cli generate entity -u "sqlite:///tmp/schema.db?mode=ro" -o /tmp/gen --with-serde none
-python3 tools/normalize_entities.py /tmp/schema.db /tmp/gen crates/models/src/entity
+python3 tools/normalize_entities.py /tmp/schema.db /tmp/gen crates/entities/src/entity
 ```
 
 Why the second step exists: `sea-orm-cli` infers Rust types from SQLite's
@@ -122,7 +122,7 @@ instead, and applies the handful of overrides that the DDL cannot express:
 
 * `characters.curHp/curCp/curMp` and `pets.curHp/curMp` are declared as
   integers but hold doubles (Java writes them that way and SQLite keeps the
-  fraction). They become `models::value::LooseF64`: `i32` would truncate a
+  fraction). They become `entities::value::LooseF64`: `i32` would truncate a
   wounded character's HP, and a plain `f64` fails to decode outright, because
   sqlx 0.9 refuses to read a float out of a value SQLite filed as INTEGER —
   which is what happens whenever the HP lands on a whole number.

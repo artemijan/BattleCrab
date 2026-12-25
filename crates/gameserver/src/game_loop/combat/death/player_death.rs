@@ -7,15 +7,15 @@ use crate::game_loop::helpers;
 use crate::game_loop::helpers::send_sm_to_player;
 use crate::game_loop::net::broadcast;
 use crate::game_loop::skills::abnormal::has_buff;
-use crate::model::Player;
-use crate::model::components::combat::Intent;
-use crate::model::components::space::Movement;
-use crate::model::components::stats::StatModifiers;
-use crate::model::components::stats::Vitals;
-use crate::network::server_packets;
-use crate::network::server_packets::SmParam;
-use crate::network::server_packets::sm_ids;
 use crate::world::World;
+use data::model::Player;
+use data::model::components::combat::Intent;
+use data::model::components::space::Movement;
+use data::model::components::stats::StatModifiers;
+use data::model::components::stats::Vitals;
+use network::server_packets;
+use network::server_packets::SmParam;
+use network::server_packets::sm_ids;
 
 /// `Player.doDie`: mark dead, stop everything, apply the XP penalty,
 /// broadcast `Die` with the to-village flag.
@@ -66,20 +66,20 @@ pub(crate) fn player_do_die(world: &mut World, player_oid: i32, killer_oid: i32)
         world.objects.remove_component::<Intent>(&player_oid);
         world
             .objects
-            .remove_component::<crate::model::components::combat::MoveToIntent>(&player_oid);
+            .remove_component::<data::model::components::combat::MoveToIntent>(&player_oid);
         // `clientNotifyDead`: `_target = null; _castTarget = null`.
         world
             .objects
-            .remove_component::<crate::model::components::combat::AiTarget>(&player_oid);
+            .remove_component::<data::model::components::combat::AiTarget>(&player_oid);
         world
             .objects
-            .remove_component::<crate::model::components::combat::CastTargetLastSeen>(&player_oid);
+            .remove_component::<data::model::components::combat::CastTargetLastSeen>(&player_oid);
         world
             .objects
-            .remove_component::<crate::model::components::combat::QueuedAction>(&player_oid);
+            .remove_component::<data::model::components::combat::QueuedAction>(&player_oid);
         world
             .objects
-            .remove_component::<crate::model::components::combat::PendingEquip>(&player_oid);
+            .remove_component::<data::model::components::combat::PendingEquip>(&player_oid);
         crate::game_loop::combat::target::set_ref(world, player_oid, None);
     }
     // `Player.doDie`: "Clear resurrect xp calculation" — `setExpBeforeDeath(0)`
@@ -297,7 +297,7 @@ fn battleground_death_syndrome(world: &mut World, player_oid: i32) {
     for _ in fields {
         let level = world
             .objects
-            .get_component::<crate::model::components::skills::Buffs>(&player_oid)
+            .get_component::<data::model::components::skills::Buffs>(&player_oid)
             .and_then(|b| b.0.iter().find(|e| e.skill_id == SYNDROME))
             .map_or(1, |e| (1 + e.skill_level).min(5));
         if let Some(skill) = world.data.skill_data.get(SYNDROME, level).cloned() {
@@ -309,7 +309,7 @@ fn battleground_death_syndrome(world: &mut World, player_oid: i32) {
 }
 
 fn stop_effects_on_death(world: &mut World, player_oid: i32) {
-    use crate::model::skill::effect_flag;
+    use data::model::skill::effect_flag;
 
     // Java tests the two flags separately but does the same thing for each:
     // stop that one effect, keep the rest.
@@ -327,7 +327,7 @@ fn stop_effects_on_death(world: &mut World, player_oid: i32) {
 /// which sees the charm still set and sends the charm's own dialog with a
 /// 60 s timer. Power 0 restores no XP; the answer takes the plain revive.
 fn charm_of_courage_on_death(world: &mut World, player_oid: i32) {
-    use crate::model::components::player::CharmOfCourage;
+    use data::model::components::player::CharmOfCourage;
     if world
         .objects
         .remove_component::<CharmOfCourage>(&player_oid)
@@ -338,13 +338,13 @@ fn charm_of_courage_on_death(world: &mut World, player_oid: i32) {
     let offer = crate::game_loop::combat::pvp::is_in_siege(world, player_oid)
         // `isResurrectionBlocked()`.
         && crate::game_loop::skills::abnormal::flags_of(world, player_oid)
-            & crate::model::skill::effect_flag::BLOCK_RESURRECTION
+            & data::model::skill::effect_flag::BLOCK_RESURRECTION
             == 0;
     if offer
         && let Some(p) = world.objects.get_component_mut::<Player>(&player_oid)
         && p.revive_request.is_none()
     {
-        p.revive_request = Some(crate::model::ReviveRequest {
+        p.revive_request = Some(data::model::ReviveRequest {
             reviver: player_oid,
             restore_percent: 0.0,
             hp_percent: 0,
@@ -393,13 +393,13 @@ pub(crate) fn is_lucky(world: &World, player_oid: i32) -> bool {
 /// `REDUCE_EXP_LOST_BY_*` stats scales the loss. Java's `if/else if` order is
 /// raid → monster → playable, and a `null` killer skips all three.
 fn reduce_exp_lost_mul(world: &World, player_oid: i32, killer_oid: Option<i32>) -> f64 {
-    use crate::model::stats::Stat;
+    use data::model::stats::Stat;
     let Some(killer) = killer_oid else {
         return 1.0;
     };
     let template = world
         .objects
-        .get_component::<crate::model::npc::Npc>(&killer)
+        .get_component::<data::model::npc::Npc>(&killer)
         .and_then(|n| world.data.npc_data.get(n.npc_id));
     let stat = if template.is_some_and(|t| t.is_raid()) {
         Stat::ReduceExpLostByRaid
@@ -413,7 +413,7 @@ fn reduce_exp_lost_mul(world: &World, player_oid: i32, killer_oid: Option<i32>) 
     world
         .objects
         .get_component::<StatModifiers>(&player_oid)
-        .map(|m| crate::model::stat_finalize::finalize(m, stat, 1.0))
+        .map(|m| data::model::stat_finalize::finalize(m, stat, 1.0))
         .unwrap_or(1.0)
 }
 

@@ -6,7 +6,7 @@
 
 use super::adventurer_daily_hunt::{self, ADVENTURER};
 use crate::game_loop::quests::{QuestCtx, QuestScript, QuestType};
-use crate::model::quest::state;
+use data::model::quest::state;
 
 const AGRIPEL: i32 = 31348;
 const MONSTERS: [i32; 20] = [

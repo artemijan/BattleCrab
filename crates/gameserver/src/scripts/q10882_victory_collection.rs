@@ -7,7 +7,7 @@
 //! so they are counted here; the last button paid without the books.
 
 use crate::game_loop::quests::{QuestCtx, QuestScript};
-use crate::network::server_packets::quest_sounds;
+use network::server_packets::quest_sounds;
 
 const SETTLEN: i32 = 34180;
 const MONSTERS: [i32; 8] = [23680, 23709, 23683, 23685, 23686, 23687, 23703, 23689];

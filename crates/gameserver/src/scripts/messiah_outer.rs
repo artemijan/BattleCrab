@@ -16,7 +16,7 @@ use crate::game_loop::npc::npc_id_of;
 use crate::game_loop::npc::spawn_scripts::SpawnActivity;
 use crate::game_loop::quests::{QuestCtx, QuestScript};
 use crate::game_loop::space::zones::set_sayune_enabled;
-use crate::model::components::space::InstanceSpawn;
+use data::model::components::space::InstanceSpawn;
 
 pub const TEMPLATE_ID: i32 = 265;
 

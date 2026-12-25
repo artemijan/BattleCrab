@@ -19,7 +19,7 @@
 //! port checks the level. Round 22: every page answers at its own NPC.
 
 use crate::game_loop::quests::{QuestCtx, QuestScript};
-use crate::network::server_packets::quest_sounds;
+use network::server_packets::quest_sounds;
 
 pub const QUEST_NAME: &str = "Q00115_TheOtherSideOfTruth";
 

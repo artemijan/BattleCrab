@@ -354,7 +354,7 @@ fn clan_roster_notifications_and_chat() {
     chat::handle_say2(
         &mut world,
         1,
-        &say2_body("hail", crate::enums::ChatType::Clan.client_id(), None),
+        &say2_body("hail", data::enums::ChatType::Clan.client_id(), None),
     );
     assert!(
         drain(&mut a_rx)
@@ -372,7 +372,7 @@ fn clan_roster_notifications_and_chat() {
     chat::handle_say2(
         &mut world,
         3,
-        &say2_body("hail", crate::enums::ChatType::Clan.client_id(), None),
+        &say2_body("hail", data::enums::ChatType::Clan.client_id(), None),
     );
     assert!(
         ids_after_opcode(&drain(&mut c_rx), server_packets::opcodes::SYSTEM_MESSAGE)
@@ -1016,10 +1016,10 @@ fn pledge_info_reports_residences_and_war() {
     clan.castle_id = 3;
     world.clans.insert(clan_id, clan);
     world.clan_halls.insert(36, hall(36, clan_id, (0, 0, 0)));
-    world.clan_wars.push(crate::model::clan::ClanWar::new(
+    world.clan_wars.push(data::model::clan::ClanWar::new(
         clan_id,
         5003,
-        crate::model::clan::ClanWarState::Declaration,
+        data::model::clan::ClanWarState::Declaration,
         0,
     ));
 
@@ -1068,7 +1068,7 @@ fn clan_invite_by_name() {
         &mut world,
         1,
         ex_packet(
-            crate::network::client_packets::ex_opcodes::REQUEST_CLAN_ASK_JOIN_BY_NAME,
+            network::client_packets::ex_opcodes::REQUEST_CLAN_ASK_JOIN_BY_NAME,
             &ask_by_name_body("Nobody", 0),
         ),
     );
@@ -1081,7 +1081,7 @@ fn clan_invite_by_name() {
         &mut world,
         1,
         ex_packet(
-            crate::network::client_packets::ex_opcodes::REQUEST_CLAN_ASK_JOIN_BY_NAME,
+            network::client_packets::ex_opcodes::REQUEST_CLAN_ASK_JOIN_BY_NAME,
             &ask_by_name_body("P3002", 0),
         ),
     );

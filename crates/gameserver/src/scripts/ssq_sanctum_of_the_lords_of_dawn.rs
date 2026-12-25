@@ -14,7 +14,7 @@
 use super::q00195_seven_signs_secret_ritual_of_the_priests as q00195;
 use crate::game_loop::npc::ai::notices_target;
 use crate::game_loop::quests::{QuestCtx, QuestScript};
-use crate::network::server_packets::sm_ids;
+use network::server_packets::sm_ids;
 
 pub const TEMPLATE_ID: i32 = 111;
 

@@ -78,7 +78,7 @@ fn gospawn_teleports_to_the_listed_spawn() {
 
     let pos = *world
         .objects
-        .get_component::<crate::model::components::space::Position>(&7206)
+        .get_component::<data::model::components::space::Position>(&7206)
         .expect("gm position");
     assert_eq!(
         (pos.x, pos.y),
@@ -139,7 +139,7 @@ fn respawnall_shows_the_new_npcs_to_a_player_standing_there() {
 
     let gm_pos = *world
         .objects
-        .get_component::<crate::model::components::space::Position>(&7203)
+        .get_component::<data::model::components::space::Position>(&7203)
         .expect("gm position");
     let npc_id = 90201;
     register_npc_kind(&mut world, npc_id, "Monster");
@@ -147,22 +147,22 @@ fn respawnall_shows_the_new_npcs_to_a_player_standing_there() {
         .data
         .spawn_data
         .spawns
-        .push(crate::data::spawn_data::SpawnTemplate {
+        .push(data::spawn_data::SpawnTemplate {
             file: "test/respawnall.xml".to_string(),
             name: Some("test-respawnall".to_string()),
             ai: None,
             parameters: Default::default(),
             territories: Vec::new(),
             banned_territories: Vec::new(),
-            groups: vec![crate::data::spawn_data::SpawnGroup {
+            groups: vec![data::spawn_data::SpawnGroup {
                 name: None,
                 spawn_by_default: true,
                 territories: Vec::new(),
                 banned_territories: Vec::new(),
-                npcs: vec![crate::data::spawn_data::NpcSpawnDef {
+                npcs: vec![data::spawn_data::NpcSpawnDef {
                     npc_id,
                     count: 1,
-                    loc: Some(crate::data::spawn_data::FixedLoc {
+                    loc: Some(data::spawn_data::FixedLoc {
                         x: gm_pos.x,
                         y: gm_pos.y,
                         z: gm_pos.z,
@@ -347,7 +347,7 @@ fn scan_world() -> (
     UnboundedReceiver<LoginLinkCommand>,
 ) {
     let (mut world, a, b, c) = admin_world();
-    world.data.root = crate::data::DIST_GAME.to_string();
+    world.data.root = data::DIST_GAME.to_string();
     (world, a, b, c)
 }
 
@@ -549,7 +549,7 @@ fn show_quests_lists_the_target_npcs_scripts() {
     }
 
     let (mut world, ..) = admin_world();
-    world.data.root = crate::data::DIST_GAME.to_string();
+    world.data.root = data::DIST_GAME.to_string();
     world.quests = Arc::new(quests::QuestRegistry::new(vec![Arc::new(NpcQuestScript)]));
     add_test_npc(&mut world, NPC_OID, 30001, "Folk", 5, 100, 0, 0);
     let mut gm_rx = ingame_player_access(&mut world, 1, 7830, 100);
@@ -599,7 +599,7 @@ fn admin_instance_spawns_lists_the_instances_npcs() {
     {
         // `add_test_npc`'s 4th argument is the *type* name; the listing prints
         // the template's display name, so it is set here.
-        let mut t = crate::data::npc_data::default_template(20001);
+        let mut t = data::npc_data::default_template(20001);
         t.name = "Imperial Guard".into();
         t.base_hp_max = 100.0;
         world.data.npc_data.insert_for_test(t);
@@ -639,7 +639,7 @@ fn list_spawns_accepts_an_npc_name() {
 
     let npc_oid = NPC_OID + 71;
     let npc_id = 90401;
-    let mut template = crate::data::npc_data::default_template(npc_id);
+    let mut template = data::npc_data::default_template(npc_id);
     template.type_name = "Monster".into();
     template.name = "Rotting Tree".into();
     world.data.npc_data.insert_for_test(template);
@@ -742,7 +742,7 @@ fn gospawn_with_an_empty_quick_box_uses_the_target() {
 
     let pos = *world
         .objects
-        .get_component::<crate::model::components::space::Position>(&7208)
+        .get_component::<data::model::components::space::Position>(&7208)
         .expect("gm position");
     assert_eq!(
         (pos.x, pos.y),

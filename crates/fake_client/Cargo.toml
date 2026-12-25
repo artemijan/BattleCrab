@@ -13,8 +13,10 @@ path = "src/main.rs"
 commons = { path = "../commons" }
 # Only the cipher: packet layouts are written here from Java, so a mistake in
 # the server's writers is not repeated by the code that checks them.
-gameserver = { path = "../gameserver" }
-models = { path = "../models" }
+network = { path = "../network" }
+# The creatable class list, for picking a class to create.
+data = { path = "../data" }
+entities = { path = "../entities" }
 tokio.workspace = true
 num-bigint-dig.workspace = true
 

@@ -1,10 +1,10 @@
 //! Couple socials and adena distribution (R12).
 
 use super::*;
-use crate::data::item_data::ADENA_ID;
-use crate::model::components::social::{AdenaDistribution, MultiSocial};
-use crate::network::client_packets::ex_opcodes as exop;
-use crate::network::server_packets::sm_ids;
+use data::item_data::ADENA_ID;
+use data::model::components::social::{AdenaDistribution, MultiSocial};
+use network::client_packets::ex_opcodes as exop;
+use network::server_packets::sm_ids;
 
 const A: i32 = 7801;
 const B: i32 = 7802;
@@ -26,7 +26,7 @@ fn two_players(
 fn couple(world: &mut World, action: i32) {
     world
         .objects
-        .add_components(&A, crate::model::components::combat::TargetRef(Some(B)));
+        .add_components(&A, data::model::components::combat::TargetRef(Some(B)));
     crate::game_loop::social::couple_action::use_couple_social(world, 1, A, action);
 }
 
@@ -108,7 +108,7 @@ fn accepting_plays_both_sides_facing_each_other() {
     let heading = world.objects.get_component::<Position>(&B).unwrap().heading;
     assert_eq!(
         heading,
-        crate::model::movement::calculate_heading(-50.0, 0.0)
+        data::model::movement::calculate_heading(-50.0, 0.0)
     );
     assert!(!world.objects.has_component::<MultiSocial>(&A));
 }
@@ -141,7 +141,7 @@ fn a_moving_requester_asks_on_arrival() {
     let (mut world, _a_rx, mut b_rx) = two_players(50);
     world.objects.add_components(
         &A,
-        crate::model::components::space::Movement(crate::model::movement::MoveData {
+        data::model::components::space::Movement(data::model::movement::MoveData {
             start_x: 1000,
             start_y: 1000,
             start_z: -3000,

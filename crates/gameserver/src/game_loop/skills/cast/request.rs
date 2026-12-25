@@ -11,16 +11,16 @@ use super::target_state;
 use crate::game_loop::helpers;
 use crate::game_loop::net::broadcast;
 use crate::game_loop::space::position::maybe_position;
-use crate::model::components;
+use data::model::components;
 
 use crate::game_loop::space::position;
-use crate::model::Player;
+use data::model::Player;
 
-use crate::model::skill::target::OperateType;
-use crate::model::skill::target::TargetType;
-use crate::network::client_packets as cp;
-use crate::network::server_packets;
 use crate::world::World;
+use data::model::skill::target::OperateType;
+use data::model::skill::target::TargetType;
+use network::client_packets as cp;
+use network::server_packets;
 /// Port of `clientpackets/RequestMagicSkillUse.runImpl`: parse and hand to
 /// `use_magic`.
 /// `CommonSkill.HAIR_ACCESSORY_SET`.
@@ -83,7 +83,7 @@ pub(crate) fn handle_request_magic_skill_use(world: &mut World, client_id: u32, 
 pub(crate) fn op_exist_npc_around(
     world: &World,
     caster_oid: i32,
-    cond: &crate::model::skill::condition::OpExistNpcCondition,
+    cond: &data::model::skill::condition::OpExistNpcCondition,
 ) -> bool {
     let Some(region) = position::region_cell_of(world, caster_oid) else {
         return false;
@@ -95,7 +95,7 @@ pub(crate) fn op_exist_npc_around(
     world.npcs_visible_from(region).into_iter().any(|oid| {
         let listed = world
             .objects
-            .get_component::<crate::model::npc::Npc>(&oid)
+            .get_component::<data::model::npc::Npc>(&oid)
             .is_some_and(|n| cond.npc_ids.contains(&n.npc_id));
         listed
             && crate::game_loop::space::distance::within_3d_xyz(
@@ -109,7 +109,7 @@ pub(crate) fn op_exist_npc_around(
 pub(crate) fn skill_world_position(world: &World, object_id: i32) -> Option<(i32, i32, i32)> {
     let ground = world
         .objects
-        .get_component::<crate::model::components::space::GroundSkillTarget>(&object_id)?;
+        .get_component::<data::model::components::space::GroundSkillTarget>(&object_id)?;
     Some((ground.x, ground.y, ground.z))
 }
 
@@ -141,7 +141,7 @@ pub(crate) fn handle_request_magic_skill_use_ground(
     }
     world.objects.add_components(
         &object_id,
-        crate::model::components::space::GroundSkillTarget {
+        data::model::components::space::GroundSkillTarget {
             x: pkt.x,
             y: pkt.y,
             z: pkt.z,
@@ -151,7 +151,7 @@ pub(crate) fn handle_request_magic_skill_use_ground(
         .objects
         .get_component_mut::<components::space::Position>(&object_id)
     {
-        pos.heading = crate::model::movement::calculate_heading(
+        pos.heading = data::model::movement::calculate_heading(
             (pkt.x - pos.x) as f64,
             (pkt.y - pos.y) as f64,
         );
@@ -182,7 +182,7 @@ pub(crate) fn karma_forbids_teleport(world: &World, object_id: i32) -> bool {
     !world.cfg.character.alt_karma_player_can_teleport
         && world
             .objects
-            .get_component::<crate::model::Player>(&object_id)
+            .get_component::<data::model::Player>(&object_id)
             .is_some_and(|p| p.reputation < 0)
 }
 
@@ -195,14 +195,14 @@ pub(crate) fn karma_forbids_teleport(world: &World, object_id: i32) -> bool {
 pub(crate) fn attached_skill(
     world: &World,
     object_id: i32,
-    skill: &crate::model::skill::Skill,
-) -> Option<crate::model::skill::Skill> {
+    skill: &data::model::skill::Skill,
+) -> Option<data::model::skill::Skill> {
     if skill.attach_toggle_group_id <= 0 || skill.attach_skills.is_empty() {
         return None;
     }
     let buffs = world
         .objects
-        .get_component::<crate::model::components::skills::Buffs>(&object_id)?;
+        .get_component::<data::model::components::skills::Buffs>(&object_id)?;
     let toggle = buffs.0.iter().find(|b| {
         world
             .data
@@ -283,7 +283,7 @@ pub(crate) fn use_magic_on(
     // any sub the data lacks.
     let sub_level = world
         .objects
-        .get_component::<crate::model::components::skills::SkillEnchants>(&object_id)
+        .get_component::<data::model::components::skills::SkillEnchants>(&object_id)
         .and_then(|e| e.0.get(&magic_id).copied())
         .unwrap_or(0);
     let Some(skill) = world
@@ -410,7 +410,7 @@ pub(crate) fn use_magic_on(
     if skill.operate_type == OperateType::Toggle {
         let already_on = world
             .objects
-            .get_component::<crate::model::components::skills::Buffs>(&object_id)
+            .get_component::<data::model::components::skills::Buffs>(&object_id)
             .is_some_and(|b| b.0.iter().any(|x| x.skill_id == skill.id));
         if already_on {
             if !skill.necessary_toggle {
@@ -424,7 +424,7 @@ pub(crate) fn use_magic_on(
             // exclusive, so switching this one on drops its siblings.
             let siblings: Vec<i32> = world
                 .objects
-                .get_component::<crate::model::components::skills::Buffs>(&object_id)
+                .get_component::<data::model::components::skills::Buffs>(&object_id)
                 .map(|b| {
                     b.0.iter()
                         .map(|x| x.skill_id)
@@ -469,7 +469,7 @@ pub(crate) fn use_magic_on(
     if skill.target_type == TargetType::Ground
         && !world
             .objects
-            .has_component::<crate::model::components::space::GroundSkillTarget>(&object_id)
+            .has_component::<data::model::components::space::GroundSkillTarget>(&object_id)
     {
         helpers::send_action_failed(world, client_id);
         return;
@@ -546,7 +546,7 @@ pub(crate) fn use_magic_on(
         // 12 `nextAction CAST` skills go off past the condition that just
         // refused them. The port leaves a refused cast refused; only the
         // ATTACK next action follows.
-        if skill.next_action == crate::model::skill::NextAction::Attack
+        if skill.next_action == data::model::skill::NextAction::Attack
             && target_oid != object_id
             && crate::game_loop::combat::target::is_auto_attackable(world, object_id, target_oid)
         {
@@ -595,7 +595,7 @@ pub(crate) fn set_cast_intention(
     world: &mut World,
     client_id: u32,
     object_id: i32,
-    skill: &crate::model::skill::Skill,
+    skill: &data::model::skill::Skill,
     target_oid: i32,
     ctrl: bool,
     shift: bool,
@@ -607,7 +607,7 @@ pub(crate) fn set_cast_intention(
         && (world.objects.has_component::<Player>(&target_oid)
             || world
                 .objects
-                .has_component::<crate::model::components::summons::ServitorOf>(&target_oid))
+                .has_component::<data::model::components::summons::ServitorOf>(&target_oid))
         && (crate::game_loop::combat::pvp::protection_blessing_blocks(world, object_id, target_oid)
             || crate::game_loop::combat::pvp::cursed_weapon_blocks(
                 world, object_id, target_oid, true,
@@ -687,7 +687,7 @@ fn change_intention_to_cast(
     world: &mut World,
     client_id: u32,
     object_id: i32,
-    skill: &crate::model::skill::Skill,
+    skill: &data::model::skill::Skill,
     target_oid: i32,
     ctrl: bool,
     shift: bool,
@@ -740,7 +740,7 @@ fn change_intention_to_cast(
         // "Notify the target": `setCastTarget(null)`, `setTarget(null)`.
         world
             .objects
-            .remove_component::<crate::model::components::combat::AiTarget>(&object_id);
+            .remove_component::<data::model::components::combat::AiTarget>(&object_id);
         return;
     }
 
@@ -750,7 +750,7 @@ fn change_intention_to_cast(
         crate::game_loop::combat::stop_follow(world, object_id);
         world.objects.add_components(
             &object_id,
-            components::combat::Intent(crate::model::PlayerIntent::Cast {
+            components::combat::Intent(data::model::PlayerIntent::Cast {
                 skill_id: skill.id,
                 skill_level: skill.level,
                 skill_sub_level: skill.sub_level,
@@ -785,7 +785,7 @@ pub(crate) fn do_cast(
     world: &mut World,
     client_id: u32,
     object_id: i32,
-    skill: &crate::model::skill::Skill,
+    skill: &data::model::skill::Skill,
     target_oid: i32,
     ctrl: bool,
     shift: bool,
@@ -821,7 +821,7 @@ pub(crate) fn do_cast(
                     .objects
                     .get_component::<components::combat::Intent>(&object_id),
                 Some(components::combat::Intent(
-                    crate::model::PlayerIntent::Cast { .. }
+                    data::model::PlayerIntent::Cast { .. }
                 ))
             );
         if ends_intention {
@@ -837,7 +837,7 @@ pub(crate) fn do_cast(
             .objects
             .get_component::<components::combat::Intent>(&object_id),
         Some(components::combat::Intent(
-            crate::model::PlayerIntent::Cast { .. }
+            data::model::PlayerIntent::Cast { .. }
         ))
     ) {
         world
@@ -861,7 +861,7 @@ fn cast_skill(
     world: &World,
     client_id: u32,
     object_id: i32,
-    skill: &crate::model::skill::Skill,
+    skill: &data::model::skill::Skill,
     target_oid: i32,
     ctrl: bool,
     shift: bool,
@@ -932,8 +932,8 @@ fn cast_skill(
     // typed skills refuses everything. The message alone.
     let rhand = world
         .objects
-        .get_component::<crate::model::inventory::Inventory>(&object_id)
-        .map(|inv| inv.paperdoll_item_id(crate::model::inventory::PaperdollSlot::RHand))
+        .get_component::<data::model::inventory::Inventory>(&object_id)
+        .map(|inv| inv.paperdoll_item_id(data::model::inventory::PaperdollSlot::RHand))
         .unwrap_or(0);
     if rhand != 0
         && world.data.item_data.uses_weapon_skills_only(rhand)
@@ -959,7 +959,7 @@ fn cast_skill(
     if skill.item_consume_id > 0 && skill.item_consume_count > 0 {
         let have = world
             .objects
-            .get_component::<crate::model::inventory::Inventory>(&object_id)
+            .get_component::<data::model::inventory::Inventory>(&object_id)
             .map(|inv| inv.count_of(skill.item_consume_id))
             .unwrap_or(0);
         if have < skill.item_consume_count as i64 {
@@ -1043,12 +1043,12 @@ fn refused_for_fame_or_clan_reputation(
     world: &World,
     client_id: u32,
     object_id: i32,
-    skill: &crate::model::skill::Skill,
+    skill: &data::model::skill::Skill,
 ) -> bool {
     use server_packets::sm_ids;
     let Some(player) = world
         .objects
-        .get_component::<crate::model::Player>(&object_id)
+        .get_component::<data::model::Player>(&object_id)
     else {
         return false;
     };
@@ -1077,7 +1077,7 @@ fn olympiad_held_back(
     world: &World,
     object_id: i32,
     target: i32,
-    skill: &crate::model::skill::Skill,
+    skill: &data::model::skill::Skill,
 ) -> bool {
     skill.is_bad()
         && crate::game_loop::olympiad::in_match(world, object_id)
@@ -1092,7 +1092,7 @@ fn refused_blocked_in_olympiad(
     world: &World,
     client_id: u32,
     object_id: i32,
-    skill: &crate::model::skill::Skill,
+    skill: &data::model::skill::Skill,
 ) -> bool {
     if !skill.blocked_in_olympiad || !crate::game_loop::olympiad::in_match(world, object_id) {
         return false;
@@ -1112,12 +1112,12 @@ pub(crate) fn refused_on_air_ship(
     world: &World,
     client_id: u32,
     object_id: i32,
-    skill: &crate::model::skill::Skill,
+    skill: &data::model::skill::Skill,
 ) -> bool {
     let refuels = skill.effects.iter().any(|e| {
         matches!(
             e,
-            crate::model::skill::effects::SkillEffect::RefuelAirship { .. }
+            data::model::skill::effects::SkillEffect::RefuelAirship { .. }
         )
     });
     if refuels || !crate::game_loop::space::airships::in_air_ship(world, object_id) {
@@ -1142,7 +1142,7 @@ pub(crate) fn refused_on_event(
     world: &World,
     client_id: u32,
     object_id: i32,
-    skill: &crate::model::skill::Skill,
+    skill: &data::model::skill::Skill,
 ) -> bool {
     if !skill.has_teleport_effect() || !crate::game_loop::events::tvt::is_on_event(world, object_id)
     {

@@ -5,9 +5,9 @@
 //! the larger missions could be taken by a forged button, or changed for
 //! another once under way.
 
-use crate::enums::Faction;
 use crate::game_loop::quests::{QuestCtx, QuestScript, QuestType};
-use crate::model::quest::state;
+use data::enums::Faction;
+use data::model::quest::state;
 
 const CYPHONA: i32 = 34055;
 const MONSTERS: [i32; 16] = [

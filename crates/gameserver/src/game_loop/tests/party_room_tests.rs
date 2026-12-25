@@ -3,10 +3,10 @@
 
 use super::*;
 
-use crate::model::components::social::InMatchingRoom;
-use crate::model::matching_room::MatchingMemberType;
-use crate::network::server_packets::opcodes;
-use crate::network::server_packets::sm_ids;
+use data::model::components::social::InMatchingRoom;
+use data::model::matching_room::MatchingMemberType;
+use network::server_packets::opcodes;
+use network::server_packets::sm_ids;
 
 /// `RequestPartyMatchConfig` body: page, location, level-filter.
 fn match_config_body(page: i32, location: i32, level_filter: i32) -> Vec<u8> {
@@ -1064,7 +1064,7 @@ fn room_chat_reaches_every_member_and_nobody_else() {
 
     let mut w = PacketWriter::new();
     w.write_string("hello room");
-    w.write_i32(crate::enums::ChatType::PartyMatchRoom.client_id());
+    w.write_i32(data::enums::ChatType::PartyMatchRoom.client_id());
     on_packet(&mut world, 1, [vec![cop::SAY2], w.into_bytes()].concat());
 
     // Both members hear it (the speaker included), the outsider does not.
@@ -1082,7 +1082,7 @@ fn room_chat_reaches_every_member_and_nobody_else() {
 fn requester_of(world: &World, oid: i32) -> Option<i32> {
     world
         .objects
-        .get_component::<crate::model::Player>(&oid)
+        .get_component::<data::model::Player>(&oid)
         .and_then(|p| p.active_requester)
 }
 
@@ -1090,6 +1090,6 @@ fn requester_of(world: &World, oid: i32) -> Option<i32> {
 fn own_request_pending(world: &World, oid: i32) -> bool {
     world
         .objects
-        .get_component::<crate::model::Player>(&oid)
+        .get_component::<data::model::Player>(&oid)
         .is_some_and(|p| p.request_expire_tick > world.tick)
 }

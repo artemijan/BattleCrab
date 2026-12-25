@@ -1,8 +1,8 @@
 //! Pet stats: per-level template substitution and stat recalculation.
 
 use super::npc_template_id;
-use crate::model::components::stats::Vitals;
 use crate::world::World;
+use data::model::components::stats::Vitals;
 /// A pet's NPC template with its **per-level pet stats substituted in**.
 ///
 /// Java does this at the finalizer level: `MaxHpFinalizer`, `PDefenseFinalizer`,
@@ -16,10 +16,10 @@ use crate::world::World;
 /// The **level is substituted too** — a pet's `levelMod` follows its own level,
 /// not the NPC template's, which is most of why a levelled pet gets stronger.
 fn pet_template_at_level(
-    t: &crate::data::npc_data::NpcTemplate,
-    row: &crate::data::pet_data::PetLevel,
+    t: &data::npc_data::NpcTemplate,
+    row: &data::pet_data::PetLevel,
     level: i32,
-) -> crate::data::npc_data::NpcTemplate {
+) -> data::npc_data::NpcTemplate {
     let mut t = t.clone();
     t.level = level;
     // A row that does not carry a given stat keeps the NPC template's value
@@ -48,8 +48,8 @@ fn pet_template_at_level(
 /// weapon does not carry, so Java adds the base a second time (every pet
 /// weapon on this dist lacks `mAtkSpd`, which doubles the pet's casting speed
 /// while it wears one). The port adds nothing for a missing stat.
-fn add_pet_weapon_bases(world: &World, pet_oid: i32, t: &mut crate::data::npc_data::NpcTemplate) {
-    use crate::model::stats::Stat;
+fn add_pet_weapon_bases(world: &World, pet_oid: i32, t: &mut data::npc_data::NpcTemplate) {
+    use data::model::stats::Stat;
     let weapon = crate::game_loop::combat::attack::active_weapon_id(world, pet_oid);
     let Some(stats) = (weapon != 0)
         .then(|| world.data.item_data.item_stats(weapon))
@@ -86,12 +86,12 @@ fn add_pet_weapon_bases(world: &World, pet_oid: i32, t: &mut crate::data::npc_da
 pub(crate) fn ability_change_pump(
     world: &World,
     summon_oid: i32,
-) -> Option<crate::model::skill::active_buff::ActiveBuff> {
-    use crate::model::skill::effects::{SkillEffect, StatModifierEffect};
+) -> Option<data::model::skill::active_buff::ActiveBuff> {
+    use data::model::skill::effects::{SkillEffect, StatModifierEffect};
     let owner = super::owner_of(world, summon_oid)?;
     let buffs = world
         .objects
-        .get_component::<crate::model::components::skills::Buffs>(&owner)?;
+        .get_component::<data::model::components::skills::Buffs>(&owner)?;
     let mut effects = Vec::new();
     let mut first = None;
     for buff in buffs
@@ -113,7 +113,7 @@ pub(crate) fn ability_change_pump(
                     crate::game_loop::helpers::get_value(world, owner, stat).unwrap_or(0.0);
                 effects.push(StatModifierEffect {
                     stat,
-                    mode: crate::model::stats::StatModifierType::Diff,
+                    mode: data::model::stats::StatModifierType::Diff,
                     amount: owner_value * fraction,
                     armor_condition: 0,
                     weapon_condition: 0,
@@ -125,7 +125,7 @@ pub(crate) fn ability_change_pump(
         }
     }
     let (skill_id, skill_level) = first?;
-    Some(crate::model::skill::active_buff::ActiveBuff::passive_pump(
+    Some(data::model::skill::active_buff::ActiveBuff::passive_pump(
         skill_id,
         skill_level,
         effects,
@@ -151,7 +151,7 @@ pub(crate) fn recompute_servitors(world: &mut World, owner_oid: i32) {
 pub(crate) fn recalculate_pet_stats(world: &mut World, pet_oid: i32) {
     let Some(level) = world
         .objects
-        .get_component::<crate::model::components::summons::PetOf>(&pet_oid)
+        .get_component::<data::model::components::summons::PetOf>(&pet_oid)
         .map(|p| p.level)
     else {
         return;
@@ -175,7 +175,7 @@ pub(crate) fn recalculate_pet_stats(world: &mut World, pet_oid: i32) {
 
     let mut buffs = world
         .objects
-        .get_component::<crate::model::components::skills::Buffs>(&pet_oid)
+        .get_component::<data::model::components::skills::Buffs>(&pet_oid)
         .cloned()
         .unwrap_or_default();
     // A pet is a `Summon` too, so it takes the owner's Servitor Share on its
@@ -184,20 +184,20 @@ pub(crate) fn recalculate_pet_stats(world: &mut World, pet_oid: i32) {
     let (mut combat, mut speeds, max_hp, max_mp) =
         // A pet is a `Summon`, not an `Attackable`, so it can never be a
         // champion — neutral mods.
-        crate::model::npc_stats::npc_finalized_stats(
+        data::model::npc_stats::npc_finalized_stats(
             &world.data,
             &petted,
             &buffs,
-            crate::model::npc_stats::NpcStatMods {
+            data::model::npc_stats::NpcStatMods {
                 playable: true,
                 def_floor_base: Some((template.base_p_def, template.base_m_def)),
                 gm_speed: world
                     .objects
-                    .get_component::<crate::model::components::stats::GmSpeedFixed>(&pet_oid)
+                    .get_component::<data::model::components::stats::GmSpeedFixed>(&pet_oid)
                     .map(|g| g.0),
                 swamp: world
                     .objects
-                    .get_component::<crate::model::components::stats::Speeds>(&pet_oid)
+                    .get_component::<data::model::components::stats::Speeds>(&pet_oid)
                     .map_or(1.0, |s| s.swamp_multiplier),
                 ..Default::default()
             },
@@ -214,7 +214,7 @@ pub(crate) fn recalculate_pet_stats(world: &mut World, pet_oid: i32) {
     if let Some(owner) = owner
         && let Some(pi) = world
             .objects
-            .get_component::<crate::model::inventory::PetInventory>(&owner)
+            .get_component::<data::model::inventory::PetInventory>(&owner)
     {
         for item in pi.0.equipped_items() {
             let Some(stats) = world.data.item_data.item_stats(item.item_id) else {
@@ -222,8 +222,8 @@ pub(crate) fn recalculate_pet_stats(world: &mut World, pet_oid: i32) {
             };
             for &(stat, val) in &stats.bonuses {
                 match stat {
-                    crate::model::stats::Stat::PhysicalDefence => combat.p_def += val,
-                    crate::model::stats::Stat::MagicalDefence => combat.m_def += val,
+                    data::model::stats::Stat::PhysicalDefence => combat.p_def += val,
+                    data::model::stats::Stat::MagicalDefence => combat.m_def += val,
                     _ => {}
                 }
             }
@@ -262,7 +262,7 @@ pub(crate) fn recalculate_pet_stats(world: &mut World, pet_oid: i32) {
     // The movement state is not a stat: it outlives the recompute.
     if let Some(old) = world
         .objects
-        .get_component::<crate::model::components::stats::Speeds>(&pet_oid)
+        .get_component::<data::model::components::stats::Speeds>(&pet_oid)
     {
         speeds.running = old.running;
         speeds.swimming = old.swimming;

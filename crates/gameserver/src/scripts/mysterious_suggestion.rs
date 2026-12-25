@@ -13,7 +13,7 @@
 //! is here once.
 
 use crate::game_loop::quests::{QuestCtx, QuestScript, QuestType};
-use crate::model::quest::state;
+use data::model::quest::state;
 
 const BUTLER: i32 = 33685;
 const MYSTERIOUS_POWER: i32 = 34904;

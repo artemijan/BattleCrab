@@ -14,7 +14,7 @@
 
 use crate::game_loop::helpers::is_dead;
 use crate::game_loop::quests::{QuestCtx, QuestScript};
-use crate::model::Player;
+use data::model::Player;
 
 const ANAIS: i32 = 25701;
 const FURNACE: i32 = 18915;

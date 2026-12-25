@@ -12,11 +12,11 @@ use serde_json::{Map, Value, json};
 
 use crate::events::MonitorRequest;
 use crate::game_loop::space::position::maybe_position;
-use crate::model::Player;
-use crate::model::components;
-use crate::network::client_packets::session::HardwareInfo;
 use crate::session::ClientSession;
 use crate::world::World;
+use data::model::Player;
+use data::model::components;
+use network::client_packets::session::HardwareInfo;
 
 pub(crate) fn answer(world: &mut World, request: MonitorRequest) {
     // The channel may have given up waiting; nothing to do about that here.

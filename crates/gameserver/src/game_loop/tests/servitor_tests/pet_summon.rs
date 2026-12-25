@@ -275,7 +275,7 @@ fn the_summoned_pets_collar_is_not_offered_for_sale() {
     // `give_collar` registers the *pet* and NPC templates but not the collar's
     // own `ItemTemplate`, without which the sell filter drops it for want of a
     // template and the test below passes vacuously.
-    let mut tmpl = crate::data::item_data::template::ItemTemplate::default();
+    let mut tmpl = data::item_data::template::ItemTemplate::default();
     tmpl.item_id = WOLF_COLLAR;
     tmpl.name = "Wolf Collar".into();
     tmpl.is_sellable = true;
@@ -304,7 +304,7 @@ fn the_summoned_pets_collar_is_not_offered_for_sale() {
     // itself. Sabotage caught it.
     let sell_entry_count = |world: &World, active: Option<i32>| -> i16 {
         let inv = world.objects.get_component::<Inventory>(&OWNER).unwrap();
-        let pkt = crate::network::trade::ex_buy_sell_list_sell(
+        let pkt = network::trade::ex_buy_sell_list_sell(
             inv,
             &[],
             &world.data,

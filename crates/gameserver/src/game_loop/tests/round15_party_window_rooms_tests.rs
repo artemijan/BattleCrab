@@ -3,9 +3,9 @@
 
 use super::*;
 
-use crate::model::components::social::RequestKind;
-use crate::model::components::summons::{PetOf, ServitorOf, SummonRef};
-use crate::network::server_packets::{opcodes, sm_ids};
+use data::model::components::social::RequestKind;
+use data::model::components::summons::{PetOf, ServitorOf, SummonRef};
+use network::server_packets::{opcodes, sm_ids};
 
 const OWNER: i32 = 3001;
 const PET: i32 = 7101;
@@ -71,8 +71,8 @@ fn party_window_summon_rows_use_the_pets_own_level_and_name() {
     assert_eq!(servitor.name, template_name);
 }
 
-fn pending(other: i32, answerer: bool) -> crate::model::components::social::PendingPartnerRequest {
-    crate::model::components::social::PendingPartnerRequest(PendingRequest {
+fn pending(other: i32, answerer: bool) -> data::model::components::social::PendingPartnerRequest {
+    data::model::components::social::PendingPartnerRequest(PendingRequest {
         kind: RequestKind::ClanInvite {
             clan_id: 1,
             pledge_type: 0,
@@ -115,10 +115,10 @@ fn clan_invite_busy_checks_follow_request_partner() {
 
     world
         .objects
-        .remove_component::<crate::model::components::social::PendingPartnerRequest>(&3001);
+        .remove_component::<data::model::components::social::PendingPartnerRequest>(&3001);
     world
         .objects
-        .remove_component::<crate::model::components::social::PendingPartnerRequest>(&3002);
+        .remove_component::<data::model::components::social::PendingPartnerRequest>(&3002);
     assert!(!crate::game_loop::clans::refuse_if_busy(&world, 3001, 3002));
     assert!(drain(&mut a_rx).is_empty());
 }

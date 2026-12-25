@@ -1,6 +1,6 @@
 //! Augmentation (variation) flow (Java `Augment` bypass,
 //! `AbstractRefinePacket` and its six packets), built on the
-//! [`VariationData`](crate::data::variation_data::VariationData) roll engine.
+//! [`VariationData`](data::variation_data::VariationData) roll engine.
 //!
 //! Make: `Augment 1` bypass → `ExShowVariationMakeWindow` → the client puts in
 //! the item ([`handle_confirm_target_item`]), the life stone
@@ -17,7 +17,6 @@
 //! the life stone and the gemstones.
 
 use super::cursed_weapon;
-use crate::data::variation_data::VariationFee;
 use crate::game_loop::activities::fishing;
 use crate::game_loop::character::inventory;
 use crate::game_loop::character::requests::is_processing_transaction;
@@ -25,13 +24,14 @@ use crate::game_loop::character::sit_stand::is_sitting;
 use crate::game_loop::helpers::{is_dead, player_of, send_sm_bare_to_client, send_to_client};
 use crate::game_loop::items::{item_mana, unequip_recording};
 use crate::game_loop::skills::abnormal::{has_abnormal_type, is_blocked_from_actions};
-use crate::model::Player;
-use crate::model::components::commerce::{EnchantItemAttributeRequest, EnchantRequest, Trade};
-use crate::model::inventory::{Inventory, ItemChange, ItemInstance};
-use crate::network::client_packets as cp;
-use crate::network::server_packets::{self as sp, sm_ids};
 use crate::world::World;
 use commons::network::PacketReader;
+use data::model::Player;
+use data::model::components::commerce::{EnchantItemAttributeRequest, EnchantRequest, Trade};
+use data::model::inventory::{Inventory, ItemChange, ItemInstance};
+use data::variation_data::VariationFee;
+use network::client_packets as cp;
+use network::server_packets::{self as sp, sm_ids};
 
 /// `Augment` bypass: `1` opens the make window, `2` the cancel window.
 pub(crate) fn open_window(world: &mut World, client_id: u32, make: bool) {
@@ -107,7 +107,7 @@ fn player_can_augment(world: &mut World, client_id: u32, player: i32) -> bool {
 /// owner and location checks hold by construction: the item came out of the
 /// player's own inventory or paperdoll.
 fn item_can_be_augmented(world: &World, item: &ItemInstance) -> bool {
-    use crate::data::item_data::kinds::ItemKind;
+    use data::item_data::kinds::ItemKind;
     let Some(template) = world.data.item_data.get(item.item_id) else {
         return false;
     };

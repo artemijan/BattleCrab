@@ -29,11 +29,11 @@ use crate::game_loop::helpers::{player_name_or_empty, send_to_client, send_to_pl
 use commons::network::PacketReader;
 use tracing::warn;
 
-use crate::db::DbCommand;
-use crate::model::Player;
-use crate::model::clan::{ALL_CLAN_PRIVILEGES, Clan, ClanMember};
-use crate::network::server_packets::{self, SmParam, sm_ids};
 use crate::world::World;
+use data::model::Player;
+use data::model::clan::{ALL_CLAN_PRIVILEGES, Clan, ClanMember};
+use db::DbCommand;
+use network::server_packets::{self, SmParam, sm_ids};
 
 use super::helpers::client_for_player;
 
@@ -318,7 +318,7 @@ pub(crate) fn create_clan(world: &mut World, leader_oid: i32, name: &str) -> Opt
         p.power_grade = 1;
         // `calculatePledgeClass`: Java's `default` arm gives a level-0 clan's
         // leader 1; a noble or hero keeps their floor.
-        p.pledge_class = crate::model::clan::pledge_class_floor(
+        p.pledge_class = data::model::clan::pledge_class_floor(
             clan.pledge_class_of(leader_oid),
             p.is_noble,
             p.is_hero,
@@ -358,8 +358,8 @@ pub(crate) fn create_clan(world: &mut World, leader_oid: i32, name: &str) -> Opt
         world,
         leader_oid,
         &[
-            crate::enums::UserInfoType::Relation,
-            crate::enums::UserInfoType::Clan,
+            data::enums::UserInfoType::Relation,
+            data::enums::UserInfoType::Clan,
         ],
     );
     // `ON_PLAYER_CLAN_CREATE`: the join-clan daily mission.
@@ -419,7 +419,7 @@ pub(crate) fn set_clan_level(world: &mut World, clan_id: i32, level: i32) {
     broadcast_to_clan(
         world,
         clan_id,
-        &crate::network::enter_world::system_message(sm_ids::YOUR_CLAN_LEVEL_HAS_RISEN),
+        &network::enter_world::system_message(sm_ids::YOUR_CLAN_LEVEL_HAS_RISEN),
     );
     let info = server_packets::pledge_show_info_update(
         world.server_id(),
@@ -451,11 +451,7 @@ pub(crate) fn add_clan_reputation(world: &mut World, clan_id: i32, points: i32) 
         None
     };
     if let Some(id) = crossing {
-        broadcast_to_clan(
-            world,
-            clan_id,
-            &crate::network::enter_world::system_message(id),
-        );
+        broadcast_to_clan(world, clan_id, &network::enter_world::system_message(id));
     }
     let _ = world.db.send(DbCommand::UpdateClanReputation {
         clan_id,
@@ -490,7 +486,7 @@ pub(crate) fn destroy_clan(world: &mut World, clan_id: i32) {
     broadcast_to_clan(
         world,
         clan_id,
-        &crate::network::enter_world::system_message(sm_ids::CLAN_HAS_DISPERSED),
+        &network::enter_world::system_message(sm_ids::CLAN_HAS_DISPERSED),
     );
     // `ClanEntryManager.removeFromClanList`: the clan's recruitment listing
     // goes with it (row and memory).
@@ -532,7 +528,7 @@ pub(crate) fn destroy_clan(world: &mut World, clan_id: i32) {
                 p.clan_privs = 0;
                 p.clan_leader = false;
                 // A noble or hero keeps their own floor.
-                p.pledge_class = crate::model::clan::pledge_class_floor(0, p.is_noble, p.is_hero);
+                p.pledge_class = data::model::clan::pledge_class_floor(0, p.is_noble, p.is_hero);
                 p.ally_id = 0;
                 if *oid == leader_id {
                     p.clan_create_expiry_time = leader_expiry;
@@ -1019,7 +1015,7 @@ pub(crate) fn dismount_leader_wyvern(world: &mut World, clan_id: i32) {
     };
     let flies = world
         .objects
-        .get_component::<crate::model::Player>(&leader)
+        .get_component::<data::model::Player>(&leader)
         .is_some_and(|p| p.is_mounted() && p.is_flying());
     if flies {
         crate::game_loop::admin::mounts::dismount(world, leader);
@@ -1062,7 +1058,7 @@ pub(crate) fn pledge_class_in(world: &World, clan_id: i32, object_id: i32) -> u8
         .objects
         .get_component::<Player>(&object_id)
         .map_or((false, false), |p| (p.is_noble, p.is_hero));
-    crate::model::clan::pledge_class_floor(base, noble, hero)
+    data::model::clan::pledge_class_floor(base, noble, hero)
 }
 
 /// `ClanTable.updateClanRanks`' period (20 minutes).

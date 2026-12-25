@@ -24,8 +24,8 @@
 //! a player who walks into one of the nine castle towns.
 
 use crate::game_loop::quests::{QuestCtx, QuestScript};
-use crate::model::Player;
-use crate::model::clan::{CS_MANOR_ADMIN, CS_MERCENARIES, CS_OPEN_DOOR};
+use data::model::Player;
+use data::model::clan::{CS_MANOR_ADMIN, CS_MERCENARIES, CS_OPEN_DOOR};
 
 // ---------------------------------------------------------------------------
 // Shared rights helpers (Java's per-script `hasRights`/`isOwningClan`/`isOwner`)
@@ -36,7 +36,7 @@ fn castle_id(ctx: &QuestCtx) -> Option<i32> {
     let pos = ctx
         .world
         .objects
-        .get_component::<crate::model::components::space::Position>(&ctx.npc)?;
+        .get_component::<data::model::components::space::Position>(&ctx.npc)?;
     let (x, y, z) = (pos.x, pos.y, pos.z);
     ctx.world.data.zone_data.nearest_castle_at(x, y, z)
 }
@@ -100,7 +100,7 @@ fn is_defender(ctx: &QuestCtx) -> bool {
     // member who joined mid-siege carries no state until the next sweep/login.
     ctx.world
         .objects
-        .get_component::<crate::model::Player>(&ctx.player)
+        .get_component::<data::model::Player>(&ctx.player)
         .is_some_and(|p| p.siege_state == 2)
 }
 
@@ -285,13 +285,10 @@ fn set_blood_alliance_count(ctx: &mut QuestCtx, value: i32) {
         return;
     };
     clan.blood_alliance_count = value;
-    let _ = ctx
-        .world
-        .db
-        .send(crate::db::DbCommand::UpdateClanBloodAlliance {
-            clan_id,
-            count: value,
-        });
+    let _ = ctx.world.db.send(db::DbCommand::UpdateClanBloodAlliance {
+        clan_id,
+        count: value,
+    });
 }
 
 // ---------------------------------------------------------------------------
@@ -921,11 +918,11 @@ impl QuestScript for CastleCourtMagician {
                 let size = ctx
                     .world
                     .objects
-                    .get_component::<crate::model::inventory::Inventory>(&ctx.player)
+                    .get_component::<data::model::inventory::Inventory>(&ctx.player)
                     .map_or(0, |inv| inv.items().len());
                 let limit = crate::game_loop::stats::weight::inventory_limit(ctx.world, ctx.player);
                 if size >= usize::try_from(limit).unwrap_or(0) {
-                    ctx.send_sm(crate::network::server_packets::sm_ids::YOUR_INVENTORY_IS_FULL);
+                    ctx.send_sm(network::server_packets::sm_ids::YOUR_INVENTORY_IS_FULL);
                     return None;
                 }
                 let band_roll = ctx.roll(100);
@@ -957,11 +954,10 @@ impl QuestScript for CastleCourtMagician {
                 None
             }
             "squadSkill" => {
-                if ctx.is_clan_leader()
-                    || ctx.has_clan_privilege(crate::model::clan::CL_MEMBER_FAME)
+                if ctx.is_clan_leader() || ctx.has_clan_privilege(data::model::clan::CL_MEMBER_FAME)
                 {
                     ctx.send_sm(
-                        crate::network::server_packets::sm_ids::THERE_ARE_NO_OTHER_SKILLS_TO_LEARN,
+                        network::server_packets::sm_ids::THERE_ARE_NO_OTHER_SKILLS_TO_LEARN,
                     );
                     None
                 } else {
@@ -972,7 +968,7 @@ impl QuestScript for CastleCourtMagician {
             "giveCloak" => {
                 let dark = castle_id(ctx)
                     .and_then(|id| ctx.world.castles.iter().find(|c| c.id == id))
-                    .is_some_and(|c| c.side == crate::model::castle::CastleSide::Dark);
+                    .is_some_and(|c| c.side == data::model::castle::CastleSide::Dark);
                 let cloak = if dark { CLOAK_OF_DARK } else { CLOAK_OF_LIGHT };
                 if ctx.quest_items_count(cloak) > 0 {
                     return Some("courtmagician-08.html".to_string());
@@ -1013,15 +1009,15 @@ fn clan_teleport(ctx: &mut QuestCtx) -> Option<String> {
             crate::game_loop::helpers::send_to_player(
                 ctx.world,
                 leader,
-                crate::network::server_packets::system_message_with(sm, &params),
+                network::server_packets::system_message_with(sm, &params),
             );
             return None;
         }
     }
-    let &crate::model::components::space::Position { x, y, z, .. } =
+    let &data::model::components::space::Position { x, y, z, .. } =
         ctx.world
             .objects
-            .get_component::<crate::model::components::space::Position>(&leader)?;
+            .get_component::<data::model::components::space::Position>(&leader)?;
     let (npc, player) = (ctx.npc, ctx.player);
     ctx.npc_cast(npc, player, DISPLAY_CLAN_GATE, 1);
     // `teleToLocation(loc, true)`: the scattering teleport.

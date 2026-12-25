@@ -1,11 +1,11 @@
 //! Fortresses: Java `model/siege/{Fort, FortSiege, FortUpdater, CombatFlag}`
 //! and their two managers.
 //!
-//! A fortress siege shares the castle's [`Siege`](crate::model::siege::Siege)
+//! A fortress siege shares the castle's [`Siege`](data::model::siege::Siege)
 //! for who fights on which side, so the battlefield code (siege PvP, camps,
 //! the restart points) needs no second copy. The registered clans are its
 //! attackers; the owner joins as `Owner` while the siege runs, and never
-//! reaches the database. Everything else is on [`Fort`](crate::model::fort::Fort).
+//! reaches the database. Everything else is on [`Fort`](data::model::fort::Fort).
 
 pub(crate) mod console;
 pub(crate) mod flags;
@@ -13,16 +13,16 @@ mod npcs;
 mod owner;
 mod registration;
 
-use crate::db::{DbCommand, FortRow};
 use crate::game_loop::clans::online_members;
 use crate::game_loop::helpers::{is_gm, send_sm_to_player};
 use crate::game_loop::siege;
-use crate::model::fort::{CombatFlag, Fort, FortRole, STATE_UNDECIDED};
-use crate::model::siege::{Siege, SiegeClanType};
-use crate::model::ticks::ms_to_ticks;
-use crate::network::server_packets::{SmParam, sm_ids};
 use crate::scheduler::ScheduledTask;
 use crate::world::World;
+use data::model::fort::{CombatFlag, Fort, FortRole, STATE_UNDECIDED};
+use data::model::siege::{Siege, SiegeClanType};
+use data::model::ticks::ms_to_ticks;
+use db::{DbCommand, FortRow};
+use network::server_packets::{SmParam, sm_ids};
 
 pub(crate) use npcs::{
     commander_was_hit, flagpole, killed_commander, reset_doors, respawn, schedule_respawn,
@@ -55,7 +55,7 @@ pub enum FortTimer {
     Function { func_type: i32, due: i64 },
     /// `Spawn`'s respawn of the decayed NPC `object_id`.
     Respawn {
-        npc: crate::model::fort::FortNpc,
+        npc: data::model::fort::FortNpc,
         object_id: i32,
     },
     /// The envoys of castles without a lord look again.
@@ -131,12 +131,7 @@ pub(crate) fn handle_timer(world: &mut World, fort_id: i32, timer: FortTimer) {
                 // `DESPAWN`: an hour without an answer is a no.
                 if fort.state == STATE_UNDECIDED {
                     let castle = fort.spawns.envoys.first().map_or(0, |e| e.1);
-                    decide_contract(
-                        world,
-                        fort_id,
-                        crate::model::fort::STATE_INDEPENDENT,
-                        castle,
-                    );
+                    decide_contract(world, fort_id, data::model::fort::STATE_INDEPENDENT, castle);
                 }
                 npcs::despawn(world, fort_id, |r| r == FortRole::Envoy);
             }
@@ -438,7 +433,7 @@ fn leave_side(world: &mut World, fort_id: i32, clan_id: i32) {
     for member in online_members(world, clan_id) {
         if let Some(p) = world
             .objects
-            .get_component_mut::<crate::model::Player>(&member)
+            .get_component_mut::<data::model::Player>(&member)
         {
             p.siege_state = 0;
             p.siege_side = 0;

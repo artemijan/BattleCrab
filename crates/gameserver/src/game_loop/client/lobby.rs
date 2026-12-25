@@ -7,17 +7,17 @@ use crate::game_loop::helpers::is_dead;
 use crate::game_loop::helpers::send_to_client;
 use tracing::info;
 
-use crate::db::{self, NewCharacter};
-use crate::loginlink::LoginLinkCommand;
-use crate::loginlink::SessionKey;
-use crate::model::PlayerData;
-use crate::model::components::combat::{AttackState, TargetRef};
-use crate::model::components::space::ClientPos;
-use crate::network::client_packets as cp;
-use crate::network::client_packets::session::{AuthLogin, CharacterCreate};
-use crate::network::server_packets;
 use crate::session::ClientSession;
 use crate::world::{WaitingClient, World};
+use data::model::PlayerData;
+use data::model::components::combat::{AttackState, TargetRef};
+use data::model::components::space::ClientPos;
+use db::NewCharacter;
+use network::client_packets as cp;
+use network::client_packets::session::{AuthLogin, CharacterCreate};
+use network::loginlink::LoginLinkCommand;
+use network::loginlink::SessionKey;
+use network::server_packets;
 
 /// `PlayerVariables.INTRO_VIDEO`: set on a new character under
 /// `ShowIntroVideo`, consumed by its first `EnterWorld`.
@@ -85,7 +85,7 @@ pub(crate) fn handle_new_character(world: &mut World, client_id: u32) {
     ) {
         return;
     }
-    let templates: Vec<_> = crate::data::player_template::CREATABLE_CLASSES
+    let templates: Vec<_> = data::player_template::CREATABLE_CLASSES
         .iter()
         .filter_map(|(class_id, race, _)| {
             world
@@ -114,7 +114,7 @@ pub(crate) fn handle_character_create(world: &mut World, client_id: u32, body: &
     let Some(pkt) = CharacterCreate::read(body) else {
         return;
     };
-    use crate::network::server_packets::char_create_fail as fail;
+    use network::server_packets::char_create_fail as fail;
     // Fail reasons: 16-chars=3, incorrect-name=4, creation-failed=0.
     // Java's `_name.length()` counts UTF-16 units.
     // `ForbiddenNames`: Java rejects a name *containing* any listed substring,
@@ -182,9 +182,9 @@ pub(crate) fn handle_character_create(world: &mut World, client_id: u32, body: &
         return refuse(world, account, pkt.name);
     }
     let race = if balthus {
-        crate::data::player_template::balthus_race(pkt.class_id, pkt.race)
+        data::player_template::balthus_race(pkt.class_id, pkt.race)
     } else {
-        crate::data::player_template::creatable_race(pkt.class_id)
+        data::player_template::creatable_race(pkt.class_id)
     };
     let Some(race) = race else {
         return refuse(world, account, pkt.name);
@@ -224,13 +224,13 @@ pub(crate) fn handle_character_create(world: &mut World, client_id: u32, body: &
     // Created character starts at full HP/MP (Java: setCurrentHp(getMaxHp())).
     // No equipped gear yet (initial items are added below, then equipped at
     // enter-world where `from_char` recomputes max with the paperdoll).
-    let no_mods = crate::model::components::stats::StatModifiers::default();
-    let stats = crate::model::components::stats::BaseStats::from_template(template);
+    let no_mods = data::model::components::stats::StatModifiers::default();
+    let stats = data::model::components::stats::BaseStats::from_template(template);
     let max_hp =
-        crate::model::max_vitals::calc_max_hp(&world.data, template, &stats, level, None, &no_mods)
+        data::model::max_vitals::calc_max_hp(&world.data, template, &stats, level, None, &no_mods)
             as i32;
     let max_mp =
-        crate::model::max_vitals::calc_max_mp(&world.data, template, &stats, level, None, &no_mods)
+        data::model::max_vitals::calc_max_mp(&world.data, template, &stats, level, None, &no_mods)
             as i32;
     // Initial skills for the class (Java: getAvailableSkills at its level).
     let skills = world.data.skill_trees.initial_skills(pkt.class_id);
@@ -263,7 +263,7 @@ pub(crate) fn handle_character_create(world: &mut World, client_id: u32, body: &
                 .cfg
                 .character
                 .starting_vitality_points
-                .min(crate::model::MAX_VITALITY_POINTS)
+                .min(data::model::MAX_VITALITY_POINTS)
         } else {
             0
         },
@@ -294,8 +294,8 @@ pub(crate) fn handle_character_create(world: &mut World, client_id: u32, body: &
 /// `Inventory::equip_item` by construction, then read the final state back out
 /// as DB-ready rows.
 pub(crate) fn resolve_initial_items(world: &World, class_id: i32) -> Vec<db::NewItem> {
-    use crate::data::item_data;
-    use crate::model::inventory::Inventory;
+    use data::item_data;
+    use data::model::inventory::Inventory;
 
     let catalog = &world.data.item_data;
     let mut inv = Inventory::new();
@@ -312,7 +312,7 @@ pub(crate) fn resolve_initial_items(world: &World, class_id: i32) -> Vec<db::New
             inv.equip_item(
                 catalog,
                 object_id,
-                crate::model::inventory::OpenSlots::BEFORE_ENTER_WORLD,
+                data::model::inventory::OpenSlots::BEFORE_ENTER_WORLD,
             );
         }
     }
@@ -341,11 +341,11 @@ pub(crate) fn resolve_initial_shortcuts(
     world: &World,
     class_id: i32,
     initial_skills: &[(i32, i32)],
-) -> (Vec<db::NewShortcut>, Vec<crate::model::shortcut::Macro>) {
-    use crate::model::shortcut::ShortcutType;
+) -> (Vec<db::NewShortcut>, Vec<data::model::shortcut::Macro>) {
+    use data::model::shortcut::ShortcutType;
     let data = &world.data.initial_shortcuts;
     let mut shortcuts = Vec::new();
-    let mut macros: Vec<crate::model::shortcut::Macro> = Vec::new();
+    let mut macros: Vec<data::model::shortcut::Macro> = Vec::new();
     for sc in data.global().iter().chain(data.for_class(class_id)) {
         match sc.kind {
             ShortcutType::Skill if !initial_skills.iter().any(|&(id, _)| id == sc.id) => continue,
@@ -385,7 +385,7 @@ fn mails_in_progress(world: &World, char_id: i32) -> usize {
         .mail
         .messages
         .values()
-        .filter(|m| m.mail_type == crate::model::mail::MailType::Regular)
+        .filter(|m| m.mail_type == data::model::mail::MailType::Regular)
         .filter(|m| m.has_attachments && !m.returned)
         .filter(|m| {
             (m.receiver_id == char_id && !m.deleted_by_receiver)
@@ -545,7 +545,7 @@ pub(crate) fn handle_character_select(world: &mut World, client_id: u32, body: &
     // the select resumes from `on_characters_loaded`.
     if world
         .objects
-        .get_component::<crate::model::Player>(&chr.object_id)
+        .get_component::<data::model::Player>(&chr.object_id)
         .is_some()
     {
         if crate::game_loop::commerce::offline_trade::is_offline_trader(world, chr.object_id) {
@@ -606,7 +606,7 @@ pub(crate) fn handle_character_select(world: &mut World, client_id: u32, body: &
             // No recipient: this fires at character select, before the
             // player is in the world — Java's `getHtm(null, path)` case, so
             // no `GMDebugHtmlPaths` line either way.
-            let html = crate::data::htm_cache::read_htm(format!(
+            let html = data::htm_cache::read_htm(format!(
                 "{}data/html/mods/IPRestriction.htm",
                 world.data.root
             ))
@@ -627,7 +627,7 @@ pub(crate) fn handle_character_select(world: &mut World, client_id: u32, body: &
         && let Some((more, less)) =
             crate::game_loop::character::good_evil::balance_refuses(world, chr.faction == 1)
     {
-        let html = crate::data::htm_cache::read_htm(format!(
+        let html = data::htm_cache::read_htm(format!(
             "{}data/html/mods/Faction/ExceededOnlineLimit.htm",
             world.data.root
         ))
@@ -650,7 +650,7 @@ pub(crate) fn handle_character_select(world: &mut World, client_id: u32, body: &
     crate::game_loop::character::subclass::clamp_restored(world, &mut chr.subclasses);
     crate::game_loop::items::unwear_hero_items_at_restore(world, &mut chr);
     snap_restored_z(world, &mut chr);
-    let mut bundle = crate::model::Player::from_char(&world.data, &chr);
+    let mut bundle = data::model::Player::from_char(&world.data, &chr);
     // Java `restoreEffects` (skill-reuse half): re-arm persisted cooldowns off
     // the current game tick before the bundle enters the world.
     bundle.restore_reuses(&chr, world.tick, commons::util::now_millis());
@@ -671,14 +671,14 @@ pub(crate) fn handle_character_select(world: &mut World, client_id: u32, body: &
     let selected = server_packets::char_selected(
         &bundle.view(),
         s.play_ok1(),
-        crate::model::game_time::game_time_minutes(),
+        data::model::game_time::game_time_minutes(),
     );
 
     // Transition InLobby → Entering, holding the built Player bundle.
     if let Some(ClientSession::InLobby(s)) = world.clients.remove(&client_id) {
         let s = s.into_entering(bundle);
         // `cha.setOnlineStatus(true, true)`.
-        let _ = world.db.send(crate::db::DbCommand::UpdateOnlineStatus {
+        let _ = world.db.send(db::DbCommand::UpdateOnlineStatus {
             char_id: chr.object_id,
             online: 1,
         });
@@ -705,7 +705,7 @@ pub(crate) fn handle_character_select(world: &mut World, client_id: u32, body: &
 /// left a `QuestState` that no code could reach and no restart could clear.
 pub(crate) fn drop_invalid_quest_states(
     world: &World,
-    bundle: &mut crate::model::PlayerData,
+    bundle: &mut data::model::PlayerData,
     char_id: i32,
 ) {
     let registry = world.quests.clone();
@@ -724,7 +724,7 @@ pub(crate) fn drop_invalid_quest_states(
         bundle.quests.0.remove(name);
     }
     if world.cfg.general.auto_delete_invalid_quest_data {
-        let _ = world.db.send(crate::db::DbCommand::DeleteQuestRows {
+        let _ = world.db.send(db::DbCommand::DeleteQuestRows {
             char_id,
             quest_names: invalid,
         });
@@ -737,8 +737,8 @@ pub(crate) fn drop_invalid_quest_states(
 /// 3080–3259 are kept, per Java `removeSkill`). Both the skill list and the
 /// shortcut edits are persisted; the caller then builds the `Player` from the
 /// corrected `chr`.
-fn filter_skills_on_select(world: &World, chr: &mut crate::model::char_data::CharData) {
-    use crate::model::shortcut::ShortcutType;
+fn filter_skills_on_select(world: &World, chr: &mut data::model::char_data::CharData) {
+    use data::model::shortcut::ShortcutType;
     // `onPlayerEnter`'s `if (!isGM() && DecreaseSkillOnDelevel)`.
     if world.data.admin.is_gm(chr.access_level) {
         return;
@@ -817,7 +817,7 @@ pub(crate) fn handle_enter_world(world: &mut World, client_id: u32) {
     // the restored `Clan` object) — fix it before the first UserInfo.
     if let Some(clan) = world.clans.get(&bundle.player.clan_id) {
         bundle.player.clan_leader = clan.leader_id == bundle.player.object_id;
-        bundle.player.pledge_class = crate::model::clan::pledge_class_floor(
+        bundle.player.pledge_class = data::model::clan::pledge_class_floor(
             clan.pledge_class_of(bundle.player.object_id),
             bundle.player.is_noble,
             bundle.player.is_hero,
@@ -826,11 +826,8 @@ pub(crate) fn handle_enter_world(world: &mut World, client_id: u32) {
         // Java `Player.restore`: a clanless noble holds pledge class 5, a
         // clanless hero 8.
         bundle.player.clan_leader = false;
-        bundle.player.pledge_class = crate::model::clan::pledge_class_floor(
-            0,
-            bundle.player.is_noble,
-            bundle.player.is_hero,
-        );
+        bundle.player.pledge_class =
+            data::model::clan::pledge_class_floor(0, bundle.player.is_noble, bundle.player.is_hero);
     }
 
     // `Player.rewardSkills` on char-load: grant any reachable skills the book
@@ -855,7 +852,7 @@ pub(crate) fn handle_enter_world(world: &mut World, client_id: u32) {
             bundle.skills.0.remove(&id);
             if !(3080..=3259).contains(&id) {
                 bundle.shortcuts.0.retain(|_, sc| {
-                    !(sc.kind == crate::model::shortcut::ShortcutType::Skill && sc.id == id)
+                    !(sc.kind == data::model::shortcut::ShortcutType::Skill && sc.id == id)
                 });
             }
         }
@@ -874,7 +871,7 @@ pub(crate) fn handle_enter_world(world: &mut World, client_id: u32) {
             // Memory-first: the grant and any matching shortcut level-bump land
             // in the in-memory bundle only; they persist on the next flush.
             for sc in bundle.shortcuts.0.values_mut() {
-                if sc.kind == crate::model::shortcut::ShortcutType::Skill && sc.id == id {
+                if sc.kind == data::model::shortcut::ShortcutType::Skill && sc.id == id {
                     sc.level = lvl;
                 }
             }
@@ -915,7 +912,7 @@ pub(crate) fn handle_enter_world(world: &mut World, client_id: u32) {
     spawn_into(bundle, world);
     restore_char_data(world, object_id);
 
-    let Some(view) = crate::model::PlayerView::of(&world.objects, object_id) else {
+    let Some(view) = data::model::PlayerView::of(&world.objects, object_id) else {
         world
             .clients
             .insert(client_id, ClientSession::InGame(session));
@@ -927,14 +924,14 @@ pub(crate) fn handle_enter_world(world: &mut World, client_id: u32) {
     let player = view.p;
     let objects = &world.objects;
     let variables =
-        objects.get_component::<crate::model::components::player::PlayerVariables>(&object_id);
-    let empty_variables = crate::model::components::player::PlayerVariables::default();
+        objects.get_component::<data::model::components::player::PlayerVariables>(&object_id);
+    let empty_variables = data::model::components::player::PlayerVariables::default();
     let variables = variables.unwrap_or(&empty_variables);
     let data = &world.data;
     use crate::game_loop::combat::pvp;
     use crate::game_loop::items::{enchant, item_mana};
-    use crate::network::enter_world as ew;
-    use crate::network::user_info::user_info;
+    use network::enter_world as ew;
+    use network::user_info::user_info;
 
     // The enter-world packet burst (EnterWorld.runImpl). Inventory real as
     // of G5, skills G6, shortcuts/macros G9.6, friends G10, quest lists
@@ -953,8 +950,7 @@ pub(crate) fn handle_enter_world(world: &mut World, client_id: u32) {
         } else {
             1.0
         };
-        let items_used =
-            variables.get_int(crate::model::components::player::VITALITY_ITEMS_USED, 0);
+        let items_used = variables.get_int(data::model::components::player::VITALITY_ITEMS_USED, 0);
         session.send(ew::ex_vitality_effect_info(
             player,
             bonus,
@@ -965,7 +961,7 @@ pub(crate) fn handle_enter_world(world: &mut World, client_id: u32) {
     // `MacroList.sendAllMacros` — one packet per stored macro (or one empty
     // LIST packet), in Java's position before the bookmark/item lists.
     if let Some(macros) =
-        objects.get_component::<crate::model::components::player::Macros>(&object_id)
+        objects.get_component::<data::model::components::player::Macros>(&object_id)
     {
         for pkt in server_packets::send_all_macros(macros) {
             session.send(pkt);
@@ -979,7 +975,7 @@ pub(crate) fn handle_enter_world(world: &mut World, client_id: u32) {
         session.send(pkt);
     }
     if let Some(shortcuts) =
-        objects.get_component::<crate::model::components::player::Shortcuts>(&object_id)
+        objects.get_component::<data::model::components::player::Shortcuts>(&object_id)
     {
         session.send(server_packets::shortcut_init(
             shortcuts,
@@ -994,12 +990,12 @@ pub(crate) fn handle_enter_world(world: &mut World, client_id: u32) {
     // Java `EnterWorld` sends `HennaInfo` here, inside the burst and ahead of
     // the welcome message — with the player's real worn dyes (their stat bonus
     // is already folded into the UserInfo above).
-    let empty_henna = crate::model::components::skills::HennaSlots::default();
+    let empty_henna = data::model::components::skills::HennaSlots::default();
     session.send(crate::game_loop::character::henna::henna_info_packet(
         world,
         player.class_id,
         objects
-            .get_component::<crate::model::components::skills::HennaSlots>(&object_id)
+            .get_component::<data::model::components::skills::HennaSlots>(&object_id)
             .unwrap_or(&empty_henna),
         variables,
     ));
@@ -1013,21 +1009,21 @@ pub(crate) fn handle_enter_world(world: &mut World, client_id: u32) {
     session.send(ew::acquire_skill_list(
         player,
         view.skills,
-        objects.get_component::<crate::model::components::skills::ReplacedSkills>(&object_id),
+        objects.get_component::<data::model::components::skills::ReplacedSkills>(&object_id),
         data,
         world.cfg.character.maximum_player_level,
     ));
     // Initial burst carries 0 charges/souls; a fresh login never has Force or
     // souls built up. The weight and grade penalties are the ones set at load.
     let expertise_penalty = objects
-        .get_component::<crate::model::components::stats::ExpertisePenalty>(&object_id)
+        .get_component::<data::model::components::stats::ExpertisePenalty>(&object_id)
         .copied()
         .unwrap_or_default();
     session.send(ew::etc_status_update(
         0,
         0,
         objects
-            .get_component::<crate::model::components::stats::WeightPenalty>(&object_id)
+            .get_component::<data::model::components::stats::WeightPenalty>(&object_id)
             .map_or(0, |w| w.level),
         expertise_penalty.weapon,
         expertise_penalty.armor,
@@ -1069,14 +1065,14 @@ pub(crate) fn handle_enter_world(world: &mut World, client_id: u32) {
         session.send(server_packets::ex_show_screen_message(text, 2, 10000));
     }
     if let Some(quests) =
-        objects.get_component::<crate::model::components::social::Quests>(&object_id)
+        objects.get_component::<data::model::components::social::Quests>(&object_id)
     {
         session.send(ew::quest_list(quests, |name| world.quests.quest_id(name)));
     }
     session.send(ew::ex_rotation(object_id, view.pos.heading));
     // `L2FriendList` — the real roster (Java sends it at this spot).
     if let Some(friends) =
-        objects.get_component::<crate::model::components::social::Friends>(&object_id)
+        objects.get_component::<data::model::components::social::Friends>(&object_id)
     {
         session.send(crate::game_loop::social::friends::l2_friend_list_packet(
             world, friends,
@@ -1091,7 +1087,7 @@ pub(crate) fn handle_enter_world(world: &mut World, client_id: u32) {
             .contains("ALLOWED_BALTHUS_CLASSES", player.class_id)
     {
         session.send(server_packets::ex_show_usm(
-            if player.race == crate::enums::Race::Ertheia.ordinal() {
+            if player.race == data::enums::Race::Ertheia.ordinal() {
                 USM_ERTHEIA_INTRO_FOR_ERTHEIA
             } else {
                 USM_ERTHEIA_INTRO_FOR_OTHERS
@@ -1099,7 +1095,7 @@ pub(crate) fn handle_enter_world(world: &mut World, client_id: u32) {
         ));
     }
     if let Some(reuses) =
-        objects.get_component::<crate::model::components::skills::Reuses>(&object_id)
+        objects.get_component::<data::model::components::skills::Reuses>(&object_id)
     {
         session.send(server_packets::skill_cool_time(
             reuses,
@@ -1129,7 +1125,7 @@ pub(crate) fn handle_enter_world(world: &mut World, client_id: u32) {
         session.send(ew::ex_auto_soul_shot(0, true, kind));
     }
     session.send(ew::abnormal_status_update(
-        &crate::model::components::skills::Buffs::default(),
+        &data::model::components::skills::Buffs::default(),
         world.tick,
     ));
     session.send(ew::system_message(ew::SM_WELCOME));
@@ -1145,7 +1141,7 @@ pub(crate) fn handle_enter_world(world: &mut World, client_id: u32) {
 
     info!(
         "GameLoop: '{name}' entered the world ({} online).",
-        world.objects.count::<crate::model::Player>()
+        world.objects.count::<data::model::Player>()
     );
     world
         .clients
@@ -1174,7 +1170,7 @@ pub(crate) fn handle_enter_world(world: &mut World, client_id: u32) {
                 "Player {name} has invalid skill {skill_name} ({skill_id}/{level}), \
                  class:{class_id_for_log}"
             ),
-            crate::model::punishment::IllegalActionPunishment::Broadcast,
+            data::model::punishment::IllegalActionPunishment::Broadcast,
         );
     }
 
@@ -1219,7 +1215,7 @@ pub(crate) fn handle_enter_world(world: &mut World, client_id: u32) {
     // broadcast, so an invisible GM is never described to nearby players.
     if world
         .objects
-        .get_component::<crate::model::Player>(&object_id)
+        .get_component::<data::model::Player>(&object_id)
         .is_some_and(|p| p.is_gm(&world.data))
     {
         crate::game_loop::admin::apply_gm_startup(world, client_id, object_id);
@@ -1273,7 +1269,7 @@ pub(crate) fn handle_enter_world(world: &mut World, client_id: u32) {
     // the tutorial window's entry point (it queues its own 26 s timer).
     let last_access = world
         .objects
-        .get_component::<crate::model::Player>(&object_id)
+        .get_component::<data::model::Player>(&object_id)
         .map_or(0, |p| p.last_access);
     crate::game_loop::space::zones::on_player_login_inside(world, object_id, last_access);
     crate::game_loop::quests::notify_login(world, client_id, object_id);
@@ -1317,7 +1313,7 @@ pub(crate) fn handle_enter_world(world: &mut World, client_id: u32) {
     // penalty of a recent dismissal.
     if world
         .objects
-        .get_component::<crate::model::Player>(&object_id)
+        .get_component::<data::model::Player>(&object_id)
         .is_some_and(|p| p.clan_join_expiry_time > world.now_millis())
     {
         crate::game_loop::helpers::send_sm_bare_to_client(
@@ -1349,7 +1345,7 @@ pub(crate) fn handle_enter_world(world: &mut World, client_id: u32) {
     // "EnterWorld has finished."
     if let Some(p) = world
         .objects
-        .get_component_mut::<crate::model::Player>(&object_id)
+        .get_component_mut::<data::model::Player>(&object_id)
     {
         p.entered_world = true;
     }
@@ -1493,7 +1489,7 @@ fn show_server_news(world: &World, client_id: u32, object_id: i32) {
 
 /// `Player.restore`: `z = GeoEngine.getHeight(x, y, rset.getInt("z"))`, the
 /// stored height put on the geodata before the character is placed.
-pub(crate) fn snap_restored_z(world: &World, chr: &mut crate::model::char_data::CharData) {
+pub(crate) fn snap_restored_z(world: &World, chr: &mut data::model::char_data::CharData) {
     chr.z = world.geo.get_height(chr.x, chr.y, chr.z);
 }
 
@@ -1532,16 +1528,16 @@ pub(crate) fn spawn_into(bundle: PlayerData, world: &mut World) {
                 bundle.buffs,
                 bundle.stat_modifiers,
                 (bundle.reuses, bundle.item_reuses),
-                crate::model::components::space::ZoneFlags::default(),
+                data::model::components::space::ZoneFlags::default(),
                 (bundle.expertise_penalty, bundle.weight_penalty),
-                crate::model::components::combat::PvpState::default(),
+                data::model::components::combat::PvpState::default(),
             ),
             (
                 bundle.warehouse,
                 bundle.freight,
-                crate::model::components::skills::ClanSkills::default(),
-                crate::model::components::skills::OptionSkills::default(),
-                crate::model::components::skills::OptionTriggers::default(),
+                data::model::components::skills::ClanSkills::default(),
+                data::model::components::skills::OptionSkills::default(),
+                data::model::components::skills::OptionTriggers::default(),
                 bundle.skill_enchants,
                 bundle.henna,
                 (bundle.recipe_book, bundle.class_bank),

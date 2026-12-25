@@ -9,9 +9,9 @@ use super::*;
 use crate::game_loop::npc::npc_do_die;
 use crate::game_loop::quests;
 use crate::game_loop::space::position::pos_of;
-use crate::model::components::combat::Immobilized;
-use crate::model::components::player::AdminFlags;
-use crate::model::npc::{AggroList, Npc};
+use data::model::components::combat::Immobilized;
+use data::model::components::player::AdminFlags;
+use data::model::npc::{AggroList, Npc};
 
 type Rx = UnboundedReceiver<bytes::Bytes>;
 
@@ -176,7 +176,7 @@ fn an_ertheia_meets_stronger_ones() {
         set_level_class(&mut world, PLAYER, 30, class);
         world
             .objects
-            .get_component_mut::<crate::model::Player>(&PLAYER)
+            .get_component_mut::<data::model::Player>(&PLAYER)
             .unwrap()
             .race = race;
         kill(&mut world, 20495, 20);
@@ -230,7 +230,7 @@ fn the_isle_of_prayer_gives_its_shards() {
         let mut n = 0;
         world
             .objects
-            .for_each_mut::<&crate::model::components::commerce::GroundItem>(|i| {
+            .for_each_mut::<&data::model::components::commerce::GroundItem>(|i| {
                 n += i32::from(i.item_id == item);
             });
         n
@@ -276,7 +276,7 @@ fn the_wisp_heals_and_fades() {
     let hurt = |world: &mut World| {
         let vitals = world
             .objects
-            .get_component_mut::<crate::model::components::stats::Vitals>(&PLAYER);
+            .get_component_mut::<data::model::components::stats::Vitals>(&PLAYER);
         let vitals = vitals.unwrap();
         vitals.cur_hp = 10.0;
     };
@@ -284,7 +284,7 @@ fn the_wisp_heals_and_fades() {
     pass(&mut world, 4);
     let hp = world
         .objects
-        .get_component::<crate::model::components::stats::Vitals>(&PLAYER)
+        .get_component::<data::model::components::stats::Vitals>(&PLAYER)
         .unwrap()
         .cur_hp;
     assert!(hp > 19.0, "seven in a hundred: {hp}");

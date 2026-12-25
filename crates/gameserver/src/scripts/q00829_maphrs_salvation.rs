@@ -4,7 +4,7 @@
 //! the start button.
 
 use crate::game_loop::quests::{QuestCtx, QuestScript, QuestType};
-use crate::model::quest::state;
+use data::model::quest::state;
 
 const BLACKSMITH_KLUTO: i32 = 34098;
 const BLACKSMITH_KLUTO_FINISH: i32 = 34153;

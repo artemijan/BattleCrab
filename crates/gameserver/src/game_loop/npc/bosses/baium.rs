@@ -22,12 +22,12 @@
 use crate::game_loop::space::position::maybe_position;
 use crate::game_loop::space::position::pos_of;
 use crate::game_loop::time::TICKS_PER_SECOND;
-use crate::model::components::combat::{CoreAiDisabled, Immobilized};
-use crate::model::components::space::Position;
-use crate::model::components::stats::Vitals;
-use crate::model::grand_boss::GrandBoss;
 use crate::scheduler::ScheduledTask;
 use crate::world::World;
+use data::model::components::combat::{CoreAiDisabled, Immobilized};
+use data::model::components::space::Position;
+use data::model::components::stats::Vitals;
+use data::model::grand_boss::GrandBoss;
 
 pub const BAIUM: i32 = 29020;
 /// The sleeping statue Baium rests as — spawned at ALIVE, woken by a raid.
@@ -333,15 +333,15 @@ pub(crate) fn handle_cinematic_step(world: &mut World, step: u8) {
         .map(|w| w.player_oid);
 
     if let Some(action) = beat.social {
-        let pkt = crate::network::server_packets::social_action(baium, action);
+        let pkt = network::server_packets::social_action(baium, action);
         broadcast_to_lair(world, &pkt);
     }
     if beat.earthquake {
         if let Some((x, y, z)) = pos_of(world, baium) {
-            let quake = crate::network::server_packets::earthquake(x, y, z, 40, 10);
+            let quake = network::server_packets::earthquake(x, y, z, 40, 10);
             broadcast_to_lair(world, &quake);
         }
-        let sound = crate::network::server_packets::play_sound("BS02_A");
+        let sound = network::server_packets::play_sound("BS02_A");
         broadcast_to_lair(world, &sound);
     }
     if beat.port_waker {
@@ -373,7 +373,7 @@ pub(crate) fn handle_cinematic_step(world: &mut World, step: u8) {
         // `PLAYER_KILL`: only a waker still within 16000 is roared at, named
         // and struck.
         if let Some(p) = waker.filter(|&p| within_port_radius(world, baium, p)) {
-            let roar = crate::network::server_packets::social_action(baium, SOCIAL_ROAR);
+            let roar = network::server_packets::social_action(baium, SOCIAL_ROAR);
             broadcast_to_lair(world, &roar);
             // "$s1! How dare you wake me! Now you shall die!"
             let name = crate::game_loop::helpers::player_name_or_empty(world, p);
@@ -389,7 +389,7 @@ pub(crate) fn handle_cinematic_step(world: &mut World, step: u8) {
         if world.cfg.grand_boss.baium_recognize_hero {
             let inside = super::common::players_in_lair_oids(world, BAIUM_ZONE_ID);
             if let Some(hero) = super::common::first_hero_name(world, &inside) {
-                let pkt = crate::network::server_packets::ex_show_screen_message_npc_string(
+                let pkt = network::server_packets::ex_show_screen_message_npc_string(
                     YOU_DARE_CHALLENGE_ME,
                     2,
                     4000,
@@ -492,7 +492,7 @@ pub(crate) fn handle_select_target(world: &mut World) {
     for angel in archangels(world) {
         let most_hated = world
             .objects
-            .get_component::<crate::model::npc::AggroList>(&angel)
+            .get_component::<data::model::npc::AggroList>(&angel)
             .and_then(|a| a.most_hated());
         let keep = most_hated.filter(|&p| is_living_lair_player(world, p));
         let target = match keep {
@@ -546,7 +546,7 @@ fn despawn(world: &mut World, oid: i32) {
 fn is_living_lair_player(world: &World, oid: i32) -> bool {
     world
         .objects
-        .get_component::<crate::model::Player>(&oid)
+        .get_component::<data::model::Player>(&oid)
         .is_some()
         && !crate::game_loop::helpers::is_dead(world, oid)
         && inside_baium_zone(world, oid)
@@ -559,7 +559,7 @@ fn player_in_range(world: &mut World, from: i32, range: f64, nearest: bool) -> O
     let World { objects, data, .. } = &mut *world;
     let zone = data.zone_data.by_id(BAIUM_ZONE_ID);
     let mut best: Option<(i32, f64)> = None;
-    objects.for_each_mut::<(&crate::model::Player, &Position, &Vitals)>(|(p, pos, v)| {
+    objects.for_each_mut::<(&data::model::Player, &Position, &Vitals)>(|(p, pos, v)| {
         if v.dead {
             return;
         }
@@ -610,7 +610,7 @@ pub(crate) fn on_creature_see(world: &mut World, baium_oid: i32, creature: i32) 
     }
     let player = world
         .objects
-        .get_component::<crate::model::Player>(&creature)
+        .get_component::<data::model::Player>(&creature)
         .map(|p| p.class_id);
     let is_summon = crate::game_loop::servitor::owner_of(world, creature).is_some();
     if player.is_none() && !is_summon {
@@ -643,7 +643,7 @@ const MANAGE_SKILLS_DELAY_MS: u64 = 1_000;
 /// been pulled out of the lair he is put back on his spot.
 pub(crate) fn on_spell_finished(world: &mut World, baium_oid: i32) {
     world.scheduler.schedule(
-        world.tick + crate::model::ticks::ms_to_ticks(MANAGE_SKILLS_DELAY_MS),
+        world.tick + data::model::ticks::ms_to_ticks(MANAGE_SKILLS_DELAY_MS),
         ScheduledTask::BaiumManageSkills { baium_oid },
     );
     if !crate::game_loop::helpers::is_dead(world, baium_oid) && !inside_baium_zone(world, baium_oid)
@@ -677,7 +677,7 @@ pub(crate) fn on_archangel_attacked(world: &mut World, angel: i32, attacker: i32
     if world.roll(100) < 10 {
         let most_hated = world
             .objects
-            .get_component::<crate::model::npc::AggroList>(&angel)
+            .get_component::<data::model::npc::AggroList>(&angel)
             .and_then(|a| a.most_hated())
             .filter(|&m| {
                 crate::game_loop::space::distance::distance_3d(world, angel, m)
@@ -731,7 +731,7 @@ pub(crate) fn manage_and_cast(world: &mut World, baium_oid: i32) {
     if crate::game_loop::helpers::is_dead(world, baium_oid)
         || world
             .objects
-            .has_component::<crate::model::components::combat::Casting>(&baium_oid)
+            .has_component::<data::model::components::combat::Casting>(&baium_oid)
         || world.objects.has_component::<CoreAiDisabled>(&baium_oid)
         || !super::common::in_combat(world, baium_oid)
     {
@@ -831,7 +831,7 @@ pub(crate) fn on_baium_killed(world: &mut World) {
         TELEPORT_CUBIC_LOC.2,
         0,
     );
-    let roar = crate::network::server_packets::play_sound(DEATH_SOUND);
+    let roar = network::server_packets::play_sound(DEATH_SOUND);
     broadcast_to_lair(world, &roar);
     // Java arms `CLEAR_ZONE` at +900 s: the cube is a lift home for a quarter of
     // an hour, then the lair is emptied — the cube despawns and stragglers are
@@ -959,7 +959,7 @@ pub(crate) fn clear_zone(world: &mut World) {
     let mut npcs = Vec::new();
     world
         .objects
-        .for_each_mut::<&crate::model::npc::Npc>(|n| npcs.push(n.object_id));
+        .for_each_mut::<&data::model::npc::Npc>(|n| npcs.push(n.object_id));
     for oid in npcs {
         if inside_baium_zone(world, oid) {
             despawn(world, oid);
@@ -969,7 +969,7 @@ pub(crate) fn clear_zone(world: &mut World) {
     let mut players = Vec::new();
     world
         .objects
-        .for_each_mut::<&crate::model::Player>(|p| players.push(p.object_id));
+        .for_each_mut::<&data::model::Player>(|p| players.push(p.object_id));
     for oid in players {
         if inside_baium_zone(world, oid) {
             let (x, y, z) = random_exit(world);

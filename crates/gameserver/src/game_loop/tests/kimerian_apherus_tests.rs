@@ -6,9 +6,9 @@ use super::talking_island_tests::{PLAYER, complete, kill, npc_here, ti_world};
 use super::*;
 use crate::game_loop::helpers::instance_of;
 use crate::game_loop::quests;
-use crate::model::components::player::AdminFlags;
-use crate::model::components::space::{InstanceSpawn, Position};
-use crate::model::components::stats::Vitals;
+use data::model::components::player::AdminFlags;
+use data::model::components::space::{InstanceSpawn, Position};
+use data::model::components::stats::Vitals;
 
 const KIMERIAN: i32 = 25745;
 const GHOST: i32 = 25746;
@@ -61,7 +61,7 @@ fn untargetable(world: &World, npc: i32) -> bool {
 pub(super) fn affected(world: &World, oid: i32, skill_id: i32) -> bool {
     world
         .objects
-        .get_component::<crate::model::components::skills::Buffs>(&oid)
+        .get_component::<data::model::components::skills::Buffs>(&oid)
         .is_some_and(|b| b.0.iter().any(|b| b.skill_id == skill_id))
 }
 

@@ -5,12 +5,12 @@ use super::*;
 use crate::game_loop::quests::{self, QuestCtx, QuestScript};
 use crate::game_loop::space::airships::{self, AirShip};
 use crate::game_loop::space::boats;
-use crate::model::boat::{
+use data::model::boat::{
     Boat, DockSchedule, DwellStage, Fare, RouteDef, ShipSound, VehiclePathPoint,
 };
-use crate::model::components::combat::{CoreAiDisabled, Immobilized};
-use crate::model::components::space::Position;
-use crate::model::npc::{AggroList, NpcAi, NpcIntention};
+use data::model::components::combat::{CoreAiDisabled, Immobilized};
+use data::model::components::space::Position;
+use data::model::npc::{AggroList, NpcAi, NpcIntention};
 use std::sync::Arc;
 
 fn npc_of_id(world: &mut World, npc_id: i32) -> Option<i32> {
@@ -230,7 +230,7 @@ fn gordon_goes_for_a_cursed_weapon_wielder() {
 /// death-penalty gate).
 #[test]
 fn a_sin_eater_dying_in_a_duel_still_complains() {
-    use crate::model::components::summons::{PetOf, ServitorOf};
+    use data::model::components::summons::{PetOf, ServitorOf};
     const OWNER: i32 = 8850;
     const PET: i32 = 9850;
     let (mut world, _db, _l) = combat_test_world();
@@ -481,7 +481,7 @@ fn the_scheduled_airship_flies_at_its_path_points_speed() {
         crate::game_loop::space::distance::dist3d_xyz(-149378, 252552, 198, -151202, 252556, 231);
     assert_eq!(
         flying.travel_ticks,
-        crate::model::ticks::ms_to_ticks((dist / 350.0 * 1000.0) as u64).max(1),
+        data::model::ticks::ms_to_ticks((dist / 350.0 * 1000.0) as u64).max(1),
         "the leg takes distance / 350"
     );
 }

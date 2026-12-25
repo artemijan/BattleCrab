@@ -8,10 +8,10 @@
 
 use crate::game_loop::helpers::{send_message, send_to_client as send};
 use crate::game_loop::space::position::{pos_of, region_cell_of};
-use crate::model::components::space::DebugDraw;
-use crate::network::server_packets;
 use crate::scheduler::ScheduledTask;
 use crate::world::World;
+use data::model::components::space::DebugDraw;
+use network::server_packets;
 const GREEN: u32 = 0x00FF00;
 const RED: u32 = 0xFF0000;
 const BLUE: u32 = 0x0000FF;
@@ -75,10 +75,7 @@ fn draw_doors(world: &mut World, client_id: u32, object_id: i32) {
     {
         let shown = &state_mut(world, object_id).shown_doors.clone();
         for oid in world.doors_visible_from(region) {
-            let Some(door) = world
-                .objects
-                .get_component::<crate::model::door::Door>(&oid)
-            else {
+            let Some(door) = world.objects.get_component::<data::model::door::Door>(&oid) else {
                 continue;
             };
             if shown.contains(&door.door_id) {
@@ -195,25 +192,25 @@ fn draw_geo_grid(world: &mut World, client_id: u32, object_id: i32) {
             let nswe = geo.nearest_nswe(gx, gy, z);
             let dir = |mask: u8| if nswe & mask != 0 { GREEN } else { RED };
             // north arrow
-            let col = dir(crate::geo::NSWE_NORTH);
+            let col = dir(geo::NSWE_NORTH);
             lines.push((col, (x - 1, y - 7, z), (x + 1, y - 7, z)));
             lines.push((col, (x - 2, y - 6, z), (x + 2, y - 6, z)));
             lines.push((col, (x - 3, y - 5, z), (x + 3, y - 5, z)));
             lines.push((col, (x - 4, y - 4, z), (x + 4, y - 4, z)));
             // east arrow
-            let col = dir(crate::geo::NSWE_EAST);
+            let col = dir(geo::NSWE_EAST);
             lines.push((col, (x + 7, y - 1, z), (x + 7, y + 1, z)));
             lines.push((col, (x + 6, y - 2, z), (x + 6, y + 2, z)));
             lines.push((col, (x + 5, y - 3, z), (x + 5, y + 3, z)));
             lines.push((col, (x + 4, y - 4, z), (x + 4, y + 4, z)));
             // south arrow
-            let col = dir(crate::geo::NSWE_SOUTH);
+            let col = dir(geo::NSWE_SOUTH);
             lines.push((col, (x - 1, y + 7, z), (x + 1, y + 7, z)));
             lines.push((col, (x - 2, y + 6, z), (x + 2, y + 6, z)));
             lines.push((col, (x - 3, y + 5, z), (x + 3, y + 5, z)));
             lines.push((col, (x - 4, y + 4, z), (x + 4, y + 4, z)));
             // west arrow
-            let col = dir(crate::geo::NSWE_WEST);
+            let col = dir(geo::NSWE_WEST);
             lines.push((col, (x - 7, y - 1, z), (x - 7, y + 1, z)));
             lines.push((col, (x - 6, y - 2, z), (x - 6, y + 2, z)));
             lines.push((col, (x - 5, y - 3, z), (x - 5, y + 3, z)));
@@ -272,7 +269,7 @@ fn draw_move_line(world: &mut World, client_id: u32, object_id: i32) {
     };
     let mv = world
         .objects
-        .get_component::<crate::model::components::space::Movement>(&object_id)
+        .get_component::<data::model::components::space::Movement>(&object_id)
         .map(|m| {
             (
                 (m.0.dest_x, m.0.dest_y, m.0.dest_z),
@@ -376,7 +373,7 @@ pub(super) fn set_debug(world: &mut World, client_id: u32, object_id: i32, kind:
                 && !was
                 && world
                     .objects
-                    .has_component::<crate::model::components::space::Movement>(&object_id)
+                    .has_component::<data::model::components::space::Movement>(&object_id)
             {
                 send_message(world, client_id, "Cannot start debugging while moving.");
                 return;
@@ -481,7 +478,7 @@ pub(crate) fn move_tick(world: &mut World, object_id: i32) {
 // Java `World`'s array re-basing: the port keys regions by the raw shifted
 // coordinate, and the drawing rebuilds Java's array indices from
 // `world.rs`'s offsets.
-use crate::model::region::{
+use data::model::region::{
     REGION_OFFSET_X, REGION_OFFSET_Y, REGIONS_X, REGIONS_Y, REGIONS_Z, WORLD_Z_MIN, Z_REGION_SIZE,
 };
 /// `java.awt.Color.ORANGE`.
@@ -489,9 +486,9 @@ const ORANGE: u32 = 0xFFC800;
 
 /// Java `World.getRegion(object)`: the (x, y, z) cell in Java's array
 /// indices, or `None` off the grid. The z layer is the port's
-/// [`crate::model::region::region_z`] (z exactly `WORLD_Z_MAX` is the top layer).
+/// [`data::model::region::region_z`] (z exactly `WORLD_Z_MAX` is the top layer).
 fn java_region(x: i32, y: i32, z: i32) -> Option<(i32, i32, i32)> {
-    let (x, y, rz) = crate::model::region::region_of(x, y, z);
+    let (x, y, rz) = data::model::region::region_of(x, y, z);
     let rx = x + REGION_OFFSET_X;
     let ry = y + REGION_OFFSET_Y;
     ((0..=REGIONS_X).contains(&rx) && (0..=REGIONS_Y).contains(&ry)).then_some((rx, ry, rz))
@@ -537,10 +534,10 @@ pub(super) fn admin_regions(world: &mut World, client_id: u32, object_id: i32, c
     let mut lines = Vec::with_capacity(27 * 12);
     for wr in surrounding_regions(region) {
         let (rx, ry, rz) = wr;
-        let min_x = (rx - REGION_OFFSET_X) << crate::model::region::REGION_SHIFT;
-        let max_x = min_x + (1 << crate::model::region::REGION_SHIFT);
-        let min_y = (ry - REGION_OFFSET_Y) << crate::model::region::REGION_SHIFT;
-        let max_y = min_y + (1 << crate::model::region::REGION_SHIFT);
+        let min_x = (rx - REGION_OFFSET_X) << data::model::region::REGION_SHIFT;
+        let max_x = min_x + (1 << data::model::region::REGION_SHIFT);
+        let min_y = (ry - REGION_OFFSET_Y) << data::model::region::REGION_SHIFT;
+        let max_y = min_y + (1 << data::model::region::REGION_SHIFT);
         let min_z = WORLD_Z_MIN + rz * Z_REGION_SIZE;
         let max_z = min_z + Z_REGION_SIZE;
         let c = if wr == region { ORANGE } else { GREEN };

@@ -115,7 +115,7 @@ impl QuestScript for TersisHerald {
             _ => return,
         };
         ctx.world.broadcast_to_all_online(
-            &crate::network::server_packets::ex_show_screen_message_npc_string_effect(
+            &network::server_packets::ex_show_screen_message_npc_string_effect(
                 line,
                 TOP_CENTER,
                 10_000,

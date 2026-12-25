@@ -3,7 +3,7 @@
 //! dimensional raid's gathering point.
 
 use crate::game_loop::quests::{QuestCtx, QuestScript};
-use crate::network::server_packets::quest_sounds;
+use network::server_packets::quest_sounds;
 
 const MERLOT: i32 = 34018;
 const ATELIA_CRYSTAL: i32 = 45610;

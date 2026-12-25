@@ -9,7 +9,7 @@
 use crate::game_loop::helpers::{is_gm, player_name_or_empty, send_message, send_sm_to_player};
 use crate::game_loop::quests::{QuestCtx, QuestScript};
 use crate::game_loop::space::instances;
-use crate::network::server_packets::{SmParam, sm_ids};
+use network::server_packets::{SmParam, sm_ids};
 
 pub const TEMPLATE_ID: i32 = 258;
 

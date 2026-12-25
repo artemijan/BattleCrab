@@ -5,11 +5,11 @@
 
 use crate::game_loop::admin::refresh_skill_list;
 use crate::game_loop::helpers::send_to_client as send;
-use crate::model::components::player::{Macros, Shortcuts};
-use crate::model::shortcut::{MacroUpdateType, Shortcut, ShortcutType};
-use crate::network::client_packets as cp;
-use crate::network::server_packets::{self, sm_ids, system_message_with};
 use crate::world::World;
+use data::model::components::player::{Macros, Shortcuts};
+use data::model::shortcut::{MacroUpdateType, Shortcut, ShortcutType};
+use network::client_packets as cp;
+use network::server_packets::{self, sm_ids, system_message_with};
 
 /// Port of `clientpackets/RequestShortCutReg.runImpl` +
 /// `ShortCuts.registerShortCut`: verify ITEM slots against the inventory
@@ -41,7 +41,7 @@ pub(crate) fn handle_request_short_cut_reg(world: &mut World, client_id: u32, bo
     if sc.kind == ShortcutType::Item {
         let item_id = world
             .objects
-            .get_component::<crate::model::inventory::Inventory>(&object_id)
+            .get_component::<data::model::inventory::Inventory>(&object_id)
             .and_then(|inv| inv.by_object_id(sc.id).map(|i| i.item_id));
         match item_id {
             // `item.getSharedReuseGroup()`.
@@ -110,12 +110,12 @@ pub(in crate::game_loop) fn delete_shortcut(
     if old.kind == ShortcutType::Item {
         let shot = world
             .objects
-            .get_component::<crate::model::inventory::Inventory>(&object_id)
+            .get_component::<data::model::inventory::Inventory>(&object_id)
             .and_then(|inv| inv.by_object_id(old.id).map(|i| i.item_id))
             .or(gone_item_id)
             .filter(|&item_id| {
                 world.data.item_data.get(item_id).is_some_and(|t| {
-                    t.etc_item_type == crate::data::item_data::kinds::EtcItemType::Soulshot
+                    t.etc_item_type == data::item_data::kinds::EtcItemType::Soulshot
                 })
             });
         if let Some(item_id) = shot

@@ -10,7 +10,7 @@ use super::*;
 /// of Castle.spawnDoor + the door-breach engine.
 #[test]
 fn siege_doors_close_on_start_and_breach_on_damage() {
-    use crate::data::door_data::DoorOpenMethod;
+    use data::door_data::DoorOpenMethod;
     use model::door::Door;
     let (mut world, ..) = test_world();
     insert_siege_zone(&mut world, 3, 0, 1000, -1000, 1000); // covers the door at (100, 0)
@@ -79,7 +79,7 @@ fn siege_doors_close_on_start_and_breach_on_damage() {
 /// siege::damage_door reachable in-game.
 #[test]
 fn siege_door_can_be_targeted_and_breached_by_attack() {
-    use crate::data::door_data::DoorOpenMethod;
+    use data::door_data::DoorOpenMethod;
     use model::door::Door;
     use model::siege::Siege;
     let (mut world, _db_rx, _link_rx) = combat_test_world();
@@ -162,7 +162,7 @@ fn siege_door_can_be_targeted_and_breached_by_attack() {
 /// "out of range", then the auto-repeat swing loop breaches it on arrival.
 #[test]
 fn siege_door_out_of_reach_chases_and_breaches() {
-    use crate::data::door_data::DoorOpenMethod;
+    use data::door_data::DoorOpenMethod;
     use model::components::space::{Movement, Position};
     use model::door::Door;
     use model::siege::Siege;
@@ -239,7 +239,7 @@ fn siege_door_out_of_reach_chases_and_breaches() {
 /// `DoorAction` attack path, not just the Ctrl-forced `AttackRequest`.
 #[test]
 fn siege_door_second_action_click_starts_attack() {
-    use crate::data::door_data::DoorOpenMethod;
+    use data::door_data::DoorOpenMethod;
     use model::door::Door;
     use model::siege::Siege;
     let (mut world, ..) = combat_test_world();
@@ -310,7 +310,7 @@ fn siege_door_second_action_click_starts_attack() {
 /// a repeated `Action` click just re-selects it, never attacks.
 #[test]
 fn door_click_does_not_attack_outside_siege() {
-    use crate::data::door_data::DoorOpenMethod;
+    use data::door_data::DoorOpenMethod;
     use model::door::Door;
     let (mut world, ..) = combat_test_world();
     insert_siege_zone(&mut world, 3, 0, 1000, -1000, 1000); // zone present, but no active siege
@@ -353,7 +353,7 @@ fn siege_control_tower_destruction_decrements_the_count() {
     insert_siege_zone(&mut world, 3, 0, 1000, -1000, 1000);
     world.sieges.insert(3, siege_with_attacker(3));
     // A control-tower template (type ControlTower) + its spawn point in the zone.
-    let mut t = crate::data::npc_data::default_template(13002);
+    let mut t = data::npc_data::default_template(13002);
     t.type_name = "ControlTower".into();
     t.base_hp_max = 100.0;
     world.data.npc_data.insert_for_test(t);
@@ -407,7 +407,7 @@ fn siege_attacker_hq_flag_is_respawn_point_and_destructible() {
     // `BuildCampSkillCondition`'s HQ patch — the camp may only go up in one.
     insert_hq_zone(&mut world, 3, -1000, 1000, -1000, 1000);
     // The HQ flag NPC (35062) template.
-    let mut t = crate::data::npc_data::default_template(35062);
+    let mut t = data::npc_data::default_template(35062);
     t.type_name = "Folk".into();
     t.base_hp_max = 100.0;
     world.data.npc_data.insert_for_test(t);
@@ -509,7 +509,7 @@ fn setup_siege_with_guard(world: &mut World, guard_oid: i32, gx: i32, gy: i32) {
         s.in_progress = true;
         s
     });
-    let mut t = crate::data::npc_data::default_template(35085);
+    let mut t = data::npc_data::default_template(35085);
     t.type_name = "Defender".into();
     t.aggro_range = 1000;
     t.base_hp_max = 500.0;
@@ -602,20 +602,20 @@ fn siege_guard_attackable_by_attacker_not_defender() {
 /// gate stay put.
 #[test]
 fn a_struck_door_calls_defenders_in_clan_help_range() {
-    use crate::data::door_data::DoorOpenMethod;
+    use data::door_data::DoorOpenMethod;
     use model::npc::{AggroList, NpcAi, NpcIntention};
     let (mut world, _db_rx, _link_rx) = combat_test_world();
     let near = NPC_OID + 42;
     let far = NPC_OID + 43;
     let monster = NPC_OID + 44;
     setup_siege_with_guard(&mut world, near, 40, 0); // ~117 from the gate at (100, 0, -100)
-    let mut t = crate::data::npc_data::default_template(35085);
+    let mut t = data::npc_data::default_template(35085);
     t.type_name = "Defender".into();
     t.base_hp_max = 500.0;
     t.clan_help_range = 300;
     world.data.npc_data.insert_for_test(t);
     add_test_npc(&mut world, far, 35085, "Defender", 75, 700, 0, -100); // 600 away
-    let mut m = crate::data::npc_data::default_template(20001);
+    let mut m = data::npc_data::default_template(20001);
     m.type_name = "Monster".into();
     m.clan_help_range = 300;
     world.data.npc_data.insert_for_test(m);
@@ -763,14 +763,14 @@ fn the_garrison_respawns_until_its_control_tower_falls() {
     let (mut world, ..) = test_world();
     insert_siege_zone(&mut world, 3, -1000, 1000, -1000, 1000);
     world.sieges.insert(3, siege_with_attacker(3));
-    let mut ct = crate::data::npc_data::default_template(13002);
+    let mut ct = data::npc_data::default_template(13002);
     ct.type_name = "ControlTower".into();
     ct.base_hp_max = 100.0;
     world.data.npc_data.insert_for_test(ct);
     world
         .data
         .npc_data
-        .insert_for_test(crate::data::npc_data::default_template(35085));
+        .insert_for_test(data::npc_data::default_template(35085));
     world.data.siege_towers.insert(
         3,
         vec![SiegeSpawn {
@@ -834,12 +834,12 @@ fn the_garrison_respawns_until_its_control_tower_falls() {
 /// while it stands, at the level the owner bought; its fall disarms them.
 #[test]
 fn a_bought_trap_arms_with_its_flame_tower() {
-    use crate::data::zone_data::{DamageZoneParams, Zone, ZoneKind};
+    use data::zone_data::{DamageZoneParams, Zone, ZoneKind};
     use model::siege::SiegeSpawn;
     let (mut world, ..) = test_world();
     insert_siege_zone(&mut world, 3, -1000, 1000, -1000, 1000);
     world.sieges.insert(3, siege_with_attacker(3));
-    let mut ft = crate::data::npc_data::default_template(13004);
+    let mut ft = data::npc_data::default_template(13004);
     ft.type_name = "FlameTower".into();
     ft.base_hp_max = 100.0;
     world.data.npc_data.insert_for_test(ft);
@@ -859,7 +859,7 @@ fn a_bought_trap_arms_with_its_flame_tower() {
             name: format!("trap_{id}"),
             kind: ZoneKind::Damage,
             territory: Territory {
-                form: crate::data::spawn_data::ZoneForm::Cuboid {
+                form: data::spawn_data::ZoneForm::Cuboid {
                     x1: 0,
                     x2: 10,
                     y1: 0,
@@ -923,7 +923,7 @@ fn the_headquarters_names_its_clan_and_calls_for_help() {
     world
         .data
         .npc_data
-        .insert_for_test(crate::data::npc_data::default_template(35062));
+        .insert_for_test(data::npc_data::default_template(35062));
     let mut siege = Siege::new(3);
     siege.in_progress = true;
     siege.add_clan(700, SiegeClanType::Attacker);

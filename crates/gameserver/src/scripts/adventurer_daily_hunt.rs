@@ -12,7 +12,7 @@
 //! here once.
 
 use crate::game_loop::quests::{QuestCtx, QuestScript, QuestType};
-use crate::model::quest::state;
+use data::model::quest::state;
 
 pub(super) const ADVENTURER: i32 = 32327;
 

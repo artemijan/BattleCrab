@@ -6,16 +6,38 @@ where the numbers stood when this work started.
 
 ## Layering
 
-The intended order, lowest first:
+The intended order, lowest first. Since round M5 the low layers are their own
+workspace crates, so Cargo enforces the order between them:
 
-`commons`/`models` crates → in `crates/gameserver/src`: `config`, `geo`,
-`data`, `model`, `network`, `db` → `game_loop` → `scripts` → `main.rs`/boot.
+```
+commons, entities          shared with the login server and the dashboard
+  └─ data                  datapack loaders (crate root), config, model, enums, store
+       ├─ geo              geodata, LOS, pathfinding
+       ├─ db               the DB thread
+       └─ network          packets, connections, loginlink
+            └─ gameserver  events, scheduler, session, world → game_loop → scripts → main.rs/boot
+```
 
-**A lower layer must not name a higher one.** `data` may use `model`;
-`model` may not use `game_loop`; `game_loop` may not call into `scripts`.
+| Crate | May depend on |
+|---|---|
+| `data` | `commons`, `entities`, external crates |
+| `geo` | `data` |
+| `db` | `data`, `entities` |
+| `network` | `data`, `db` (today it uses `data`, `entities` and `commons`, not `db`) |
+| `gameserver` | all of the above |
+
+**A lower layer must not name a higher one.** Between crates this is a
+compile error. Inside a crate it is still a rule: in `data`, the loaders may
+use `model`; inside `gameserver`, `game_loop` may not call into `scripts`.
 When lower code needs something a higher layer provides, the higher layer
 passes it down (a parameter, a callback, an event), or the shared piece moves
 down to the layer that owns it.
+
+Test fixtures that other crates' tests need (`data::dist`, the
+`*_for_test` inserters, `OutboundTx::from(sender)`) sit behind a
+`test-support` feature on `data` and `network`, because `cfg(test)` only
+reaches a crate's own unit tests; `gameserver` and `network` turn it on from
+`[dev-dependencies]`, so a normal or release build never sees it.
 
 ## Two binding rules
 
@@ -77,7 +99,8 @@ Install: `cargo install cargo-modules --locked`.
   A line such as `3 model -> game_loop` is a layering violation. This sees
   only `use` declarations: a call through a full path
   (`crate::game_loop::foo()`) does not show up, so also grep for
-  `crate::game_loop` / `crate::scripts` in the lower layers.
+  `crate::scripts` in `game_loop`. Between crates (`data`, `geo`, `db`,
+  `network`, `gameserver`) Cargo already refuses an upward edge.
 
 - `--acyclic` (fail on any cycle) does not work here in cargo-modules 0.28:
   it checks the item graph before the `--no-*` filters apply, so it fails on
@@ -93,8 +116,9 @@ on a warm machine, much longer cold). Use it locally when moving modules.
 
 `cargo build --timings -p gameserver` (or `cargo check --timings`) writes
 `target/cargo-timings/cargo-timing.html`: per-crate compile time and how much
-ran in parallel. The game server is one crate, so this shows how much of a
-rebuild it is; splitting it is what would change that.
+ran in parallel. The game server is five crates (`data` → `geo`, `db`,
+`network` → `gameserver`): an edit in `gameserver` (a quest, a handler)
+rebuilds only `gameserver`; an edit in `data` rebuilds everything above it.
 
 ### Function-size ratchets: clippy
 

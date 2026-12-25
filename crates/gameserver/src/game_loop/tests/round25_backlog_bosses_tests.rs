@@ -91,7 +91,7 @@ fn kelbim_quakes_only_by_his_timer() {
 /// Chamber of Prophecies' Makkum.
 #[test]
 fn the_spawn_animation_attribute_is_read() {
-    let data = crate::data::instance_data::InstanceData::load_from(crate::data::DIST_GAME);
+    let data = data::instance_data::InstanceData::load_from(data::DIST_GAME);
     let animated = |id: i32, npc: i32| {
         data.get(id)
             .expect("template")
@@ -122,8 +122,7 @@ fn a_refused_ticket_clicked_again_validates_its_place() {
     let field = (116_400, 145_600, -2_564);
     let (mut world, ..) = admin_world();
     world.data.item_data = dist::items_owned();
-    world.data.zone_data =
-        crate::data::zone_data::ZoneData::load_from(crate::data::DIST_GAME).into();
+    world.data.zone_data = data::zone_data::ZoneData::load_from(data::DIST_GAME).into();
     world.data.castle_siege_guards.insert_for_test(57, 3);
     world.id_pool = 0x4000_0000..0x4000_0100;
     let mut rx = ingame_player_access(&mut world, 1, OID, 0);

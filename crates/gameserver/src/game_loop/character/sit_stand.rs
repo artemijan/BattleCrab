@@ -22,10 +22,10 @@ use crate::game_loop::helpers::is_dead;
 use crate::game_loop::helpers::send_sm_to_player;
 use crate::game_loop::net::broadcast;
 use crate::game_loop::space::position::maybe_position;
-use crate::model::Player;
-use crate::network::server_packets;
 use crate::scheduler::ScheduledTask;
 use crate::world::World;
+use data::model::Player;
+use network::server_packets;
 
 /// `ChangeWaitType.WT_SITTING` / `WT_STANDING`.
 const WT_SITTING: i32 = 0;
@@ -77,18 +77,18 @@ pub(crate) fn is_resting(world: &World, object_id: i32) -> bool {
 pub(crate) fn handle_sit_stand(world: &mut World, object_id: i32) {
     let moving = world
         .objects
-        .has_component::<crate::model::components::space::Movement>(&object_id);
+        .has_component::<data::model::components::space::Movement>(&object_id);
     let fake_death = crate::game_loop::skills::abnormal::flags_of(world, object_id)
-        & crate::model::skill::effect_flag::FAKE_DEATH
+        & data::model::skill::effect_flag::FAKE_DEATH
         != 0;
     if moving && !is_sitting(world, object_id) && !fake_death {
         // `setNextAction` replaces whatever the one slot held.
         world
             .objects
-            .remove_component::<crate::model::components::social::CoupleAskNext>(&object_id);
+            .remove_component::<data::model::components::social::CoupleAskNext>(&object_id);
         world
             .objects
-            .add_components(&object_id, crate::model::components::social::SitOnArrival);
+            .add_components(&object_id, data::model::components::social::SitOnArrival);
         return;
     }
     use_sit(world, object_id);
@@ -100,7 +100,7 @@ pub(crate) fn handle_sit_stand(world: &mut World, object_id: i32) {
 pub(crate) fn on_arrived(world: &mut World, object_id: i32) {
     if world
         .objects
-        .remove_component::<crate::model::components::social::SitOnArrival>(&object_id)
+        .remove_component::<data::model::components::social::SitOnArrival>(&object_id)
         .is_some()
     {
         use_sit(world, object_id);
@@ -111,7 +111,7 @@ pub(crate) fn on_arrived(world: &mut World, object_id: i32) {
 pub(crate) fn on_move_intention(world: &mut World, object_id: i32) {
     world
         .objects
-        .remove_component::<crate::model::components::social::SitOnArrival>(&object_id);
+        .remove_component::<data::model::components::social::SitOnArrival>(&object_id);
 }
 
 /// `StaticObject.INTERACTION_DISTANCE`.
@@ -137,7 +137,7 @@ fn use_sit(world: &mut World, object_id: i32) {
     let chair = crate::game_loop::combat::target::current(world, object_id).and_then(|t| {
         let static_id = world
             .objects
-            .get_component::<crate::model::static_object::StaticObj>(&t)?
+            .get_component::<data::model::static_object::StaticObj>(&t)?
             .static_id;
         let kind = world.data.static_object_data.get(static_id)?.kind;
         let (a, b) = (maybe_position(world, object_id)?, maybe_position(world, t)?);
@@ -158,7 +158,7 @@ fn use_sit(world: &mut World, object_id: i32) {
     // The effect itself comes off (its `onExit` sends the stand-up), not only
     // the pose: otherwise the server keeps treating them as alike-dead.
     if crate::game_loop::skills::abnormal::flags_of(world, object_id)
-        & crate::model::skill::effect_flag::FAKE_DEATH
+        & data::model::skill::effect_flag::FAKE_DEATH
         != 0
     {
         crate::game_loop::skills::effects::break_fake_death_on_damage(world, object_id);
@@ -180,7 +180,7 @@ pub(crate) fn sit_down(world: &mut World, object_id: i32) {
     // "Cannot sit while casting." — a plain message, not a SystemMessage.
     if world
         .objects
-        .has_component::<crate::model::components::combat::Casting>(&object_id)
+        .has_component::<data::model::components::combat::Casting>(&object_id)
     {
         send_sm_to_player(
             world,
@@ -203,7 +203,7 @@ pub(crate) fn sit_down(world: &mut World, object_id: i32) {
     // NPC-only — Core, Baium, Sailren), so it has no leg here.
     let mid_swing = world
         .objects
-        .get_component::<crate::model::components::combat::AttackState>(&object_id)
+        .get_component::<data::model::components::combat::AttackState>(&object_id)
         .is_some_and(|st| st.attack_end_tick > world.tick);
     if is_sitting(world, object_id)
         || mid_swing
@@ -228,13 +228,13 @@ pub(crate) fn sit_down(world: &mut World, object_id: i32) {
     // then on, so no later fight could put them back in stance either.
     if let Some(st) = world
         .objects
-        .get_component_mut::<crate::model::components::combat::AttackState>(&object_id)
+        .get_component_mut::<data::model::components::combat::AttackState>(&object_id)
     {
         st.attack_end_tick = 0;
     }
     world
         .objects
-        .remove_component::<crate::model::components::combat::Intent>(&object_id);
+        .remove_component::<data::model::components::combat::Intent>(&object_id);
     if let Some(p) = world.objects.get_component_mut::<Player>(&object_id) {
         p.sitting = true;
     }
@@ -250,14 +250,14 @@ pub(crate) fn sit_down(world: &mut World, object_id: i32) {
     // goes out.
     world
         .objects
-        .remove_component::<crate::model::components::combat::AiTarget>(&object_id);
+        .remove_component::<data::model::components::combat::AiTarget>(&object_id);
     // `changeIntention(REST)` ends a MOVE_TO.
     world
         .objects
-        .remove_component::<crate::model::components::combat::MoveToIntent>(&object_id);
+        .remove_component::<data::model::components::combat::MoveToIntent>(&object_id);
     world
         .objects
-        .remove_component::<crate::model::components::space::Movement>(&object_id);
+        .remove_component::<data::model::components::space::Movement>(&object_id);
     // `setSittingProgress(true)`, until `SitDownTask`.
     world.objects.add_components(&object_id, SittingInProgress);
     broadcast_wait_type(world, object_id, WT_SITTING);
@@ -322,8 +322,8 @@ fn stop_relaxing(world: &mut World, object_id: i32) {
                         // standing up cancels.
                         matches!(
                             e,
-                            crate::model::skill::effects::SkillEffect::Relax { .. }
-                                | crate::model::skill::effects::SkillEffect::ChameleonRest { .. }
+                            data::model::skill::effects::SkillEffect::Relax { .. }
+                                | data::model::skill::effects::SkillEffect::ChameleonRest { .. }
                         )
                     })
                 })
@@ -355,7 +355,7 @@ pub(crate) fn handle_stand_up_finish(world: &mut World, object_id: i32) {
 /// Java `Player.setBlockActions` — the port keeps the seated block as its own
 /// flag rather than an abnormal, since no buff grants it.
 fn set_action_block(world: &mut World, object_id: i32, blocked: bool) {
-    use crate::model::components::combat::SitBlock;
+    use data::model::components::combat::SitBlock;
     if blocked {
         world.objects.add_components(&object_id, SitBlock);
     } else {

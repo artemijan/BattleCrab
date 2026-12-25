@@ -5,7 +5,7 @@
 //! on the start button.
 
 use crate::game_loop::quests::{QuestCtx, QuestScript};
-use crate::network::server_packets::quest_sounds;
+use network::server_packets::quest_sounds;
 
 const ELIKIA: i32 = 31620;
 const ELIKIA_CERTIFICATE: i32 = 45623;

@@ -4,13 +4,13 @@
 use crate::game_loop::helpers::send_sm_bare_to_player;
 use crate::game_loop::npc::npc_template;
 use crate::game_loop::space::position::maybe_position;
-use crate::model::Player;
-use crate::model::components::player::AdvancedHeadquarter;
-use crate::model::components::space::Position;
-use crate::model::siege::SiegeClanType;
-use crate::model::siege::SiegeSpawn;
-use crate::network::server_packets::sm_ids;
 use crate::world::World;
+use data::model::Player;
+use data::model::components::player::AdvancedHeadquarter;
+use data::model::components::space::Position;
+use data::model::siege::SiegeClanType;
+use data::model::siege::SiegeSpawn;
+use network::server_packets::sm_ids;
 /// The castle or fortress whose siege is **currently running** over
 /// `(x, y, z)` — the siege zone lookup plus the `in_progress` test every "is
 /// this spot a live battlefield" check needs.
@@ -114,7 +114,7 @@ pub(crate) fn place_siege_flag(world: &mut World, player_oid: i32, advanced: boo
     let Some(castle_id) = active_siege_residence_at(world, x, y, z) else {
         return false;
     };
-    let max_flags = if crate::data::zone_data::is_fort(castle_id) {
+    let max_flags = if data::zone_data::is_fort(castle_id) {
         world.data.fort_siege.max_flags
     } else {
         world.data.siege_settings.max_flags
@@ -201,7 +201,7 @@ pub(crate) fn siege_tower_can_be_attacked(world: &World, npc_oid: i32) -> bool {
 /// damage message included), as Java's order is (round 51).
 pub(crate) fn siege_flag_was_hit(world: &mut World, npc_oid: i32) {
     let now = world.tick;
-    let quiet = crate::model::ticks::ms_to_ticks(20_000);
+    let quiet = data::model::ticks::ms_to_ticks(20_000);
     let clan_id = world.sieges.values_mut().find_map(|s| {
         let clan_id = s.flags.iter().find(|&&(_, oid)| oid == npc_oid)?.0;
         if !s.in_progress || s.flag_quiet_until.get(&npc_oid).is_some_and(|&t| now < t) {
@@ -211,10 +211,8 @@ pub(crate) fn siege_flag_was_hit(world: &mut World, npc_oid: i32) {
         Some(clan_id)
     });
     if let Some(clan_id) = clan_id {
-        let pkt = crate::network::server_packets::system_message_with(
-            sm_ids::YOUR_BASE_IS_BEING_ATTACKED,
-            &[],
-        );
+        let pkt =
+            network::server_packets::system_message_with(sm_ids::YOUR_BASE_IS_BEING_ATTACKED, &[]);
         crate::game_loop::clans::broadcast_to_clan(world, clan_id, &pkt);
     }
 }
@@ -269,7 +267,7 @@ pub(crate) fn active_siege_guard_residence(world: &World, guard_oid: i32) -> Opt
     }
     let is_guard = world
         .objects
-        .get_component::<crate::model::npc::Npc>(&guard_oid)
+        .get_component::<data::model::npc::Npc>(&guard_oid)
         .is_some_and(|n| n.is_defender(&world.data));
     if !is_guard {
         return None;
@@ -314,7 +312,7 @@ pub(crate) fn defender_refuses_hate(
 ) -> bool {
     let Some(guard) = world
         .objects
-        .get_component::<crate::model::npc::Npc>(&guard_oid)
+        .get_component::<data::model::npc::Npc>(&guard_oid)
     else {
         return false;
     };
@@ -323,7 +321,7 @@ pub(crate) fn defender_refuses_hate(
     }
     if world
         .objects
-        .get_component::<crate::model::npc::Npc>(&attacker_oid)
+        .get_component::<data::model::npc::Npc>(&attacker_oid)
         .is_some_and(|n| n.is_defender(&world.data))
     {
         return true;
@@ -484,13 +482,13 @@ pub(super) fn remove_towers(world: &mut World, castle_id: i32) {
 /// control tower, whose fall stops its respawn.
 pub(super) fn spawn_siege_guards(world: &mut World, castle_id: i32) {
     let owned = super::owner_clan_id_opt(world, castle_id).is_some();
-    let rows: Vec<crate::model::siege::StationedGuard> = if owned {
+    let rows: Vec<data::model::siege::StationedGuard> = if owned {
         world
             .mercenaries
             .get(&castle_id)
             .map(|list| {
                 list.iter()
-                    .map(|m| crate::model::siege::StationedGuard {
+                    .map(|m| data::model::siege::StationedGuard {
                         spawn: SiegeSpawn {
                             npc_id: m.npc_id,
                             x: m.x,
@@ -535,7 +533,7 @@ pub(super) fn spawn_siege_guards(world: &mut World, castle_id: i32) {
             })
             .min_by(|a, b| a.1.total_cmp(&b.1))
             .map_or(0, |(oid, _)| oid);
-        let slot = crate::model::siege::GuardSlot {
+        let slot = data::model::siege::GuardSlot {
             spawn: s,
             respawn_delay: row.respawn_delay,
             oid: 0,
@@ -584,7 +582,7 @@ fn spawn_guard(world: &mut World, castle_id: i32, index: usize, reuse: Option<i3
     {
         world
             .objects
-            .add_components(&oid, crate::model::components::combat::Immobilized);
+            .add_components(&oid, data::model::components::combat::Immobilized);
     }
     crate::game_loop::npc::introduce_npc(world, oid);
     if let Some(siege) = world.sieges.get_mut(&castle_id) {

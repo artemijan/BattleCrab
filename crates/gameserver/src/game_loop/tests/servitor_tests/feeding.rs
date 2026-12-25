@@ -348,7 +348,7 @@ fn fullfood_fills_a_pet_and_refuses_a_servitor() {
     // and `is_gm` resolves the level through `AdminData` — which the synthetic
     // test world loads *empty*, so the real table is needed for level 70 to
     // mean anything.
-    world.data.admin = crate::data::AdminData::load_from(DIST).into();
+    world.data.admin = data::AdminData::load_from(DIST).into();
     world
         .objects
         .get_component_mut::<Player>(&OWNER)
@@ -496,7 +496,7 @@ fn a_dead_pet_takes_nothing() {
     let (pet_oid, food_oid, mut rx) = pet_with_food(&mut world);
     world
         .objects
-        .get_component_mut::<crate::model::components::stats::Vitals>(&pet_oid)
+        .get_component_mut::<data::model::components::stats::Vitals>(&pet_oid)
         .unwrap()
         .dead = true;
     drain(&mut rx);
@@ -516,7 +516,7 @@ fn a_dead_pet_takes_nothing() {
 #[test]
 fn giving_to_the_pet_too_fast_says_so() {
     let (mut world, _db, _l) = servitor_world();
-    world.cfg.flood_protector = crate::config::flood_protector::FloodProtectorsConfig::from_parser(
+    world.cfg.flood_protector = data::config::flood_protector::FloodProtectorsConfig::from_parser(
         &commons::config::PropertiesParser::from_content(
             "FloodProtector.ini",
             "FloodProtectorTransactionInterval = 100\n",

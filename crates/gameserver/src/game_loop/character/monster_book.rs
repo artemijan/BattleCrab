@@ -1,14 +1,14 @@
 //! The Monster Book: `Player.updateMonsterBook` and its neighbours, the script
 //! `MonsterBook` and `clientpackets/monsterbook`.
 
-use crate::data::monster_book::Card;
 use crate::game_loop::helpers::{
     level_of, player_var_int, send_sm_to_player, send_to_player, set_player_var_int,
 };
 use crate::game_loop::party;
 use crate::game_loop::space::position::maybe_position;
-use crate::network::server_packets::{self, SmParam, opcodes, sm_ids};
 use crate::world::World;
+use data::monster_book::Card;
+use network::server_packets::{self, SmParam, opcodes, sm_ids};
 
 const MIN_LEVEL: i32 = 99;
 const RANGE: f64 = 2500.0;

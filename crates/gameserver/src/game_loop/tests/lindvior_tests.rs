@@ -10,8 +10,8 @@ use crate::game_loop::npc::bosses::grand_boss::{LINDVIOR, LINDVIOR_LAIR as LAIR}
 use crate::game_loop::npc::npc_do_die;
 use crate::game_loop::quests::{handle_creature_see_sweep, notify_attack};
 use crate::game_loop::space::position::{pos_of, set_position};
-use crate::model::components::player::AdminFlags;
-use crate::model::components::stats::Vitals;
+use data::model::components::player::AdminFlags;
+use data::model::components::stats::Vitals;
 
 const SCRIPT: &str = "Lindvior";
 const KATO: i32 = 33881;
@@ -72,7 +72,7 @@ fn to_generators(world: &mut World, kato: i32) -> Vec<i32> {
 
 fn put(world: &mut World, member: i32, (x, y, z): (i32, i32, i32)) {
     set_position(world, member, (x, y, z));
-    world.set_player_region(member, crate::model::region::region_of(x, y, z));
+    world.set_player_region(member, data::model::region::region_of(x, y, z));
 }
 
 fn activate(world: &mut World, generators: &[i32]) {
@@ -244,7 +244,7 @@ fn the_whirlwinds_come_and_go() {
     let vortex = living(&world, CYCLONE)[0];
     let at = pos_of(&world, vortex).unwrap();
     for oid in living(&world, CYCLONE) {
-        let still = crate::model::components::combat::CoreAiDisabled;
+        let still = data::model::components::combat::CoreAiDisabled;
         world.objects.add_components(&oid, still);
         game_loop::space::position::stop_movement(&mut world, oid);
     }
@@ -270,7 +270,7 @@ fn the_whirlwinds_come_and_go() {
 
     // The great one leaves a fifth, and never heals.
     let giant = living(&world, GIANT)[0];
-    let still = crate::model::components::combat::CoreAiDisabled;
+    let still = data::model::components::combat::CoreAiDisabled;
     world.objects.add_components(&giant, still);
     let hp = |world: &mut World, member: i32, share: f64| {
         let v = world.objects.get_component_mut::<Vitals>(&member).unwrap();

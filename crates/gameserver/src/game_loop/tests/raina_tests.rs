@@ -3,7 +3,7 @@
 
 use super::*;
 use crate::game_loop::quests;
-use crate::model::components::player::LastFolkNpc;
+use data::model::components::player::LastFolkNpc;
 
 const PLAYER: i32 = 7501;
 const SPOT: (i32, i32, i32) = (-114500, 255000, -1440);

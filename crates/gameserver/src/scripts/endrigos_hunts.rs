@@ -10,7 +10,7 @@ use super::guillotine_fortress::{EXECUTED, SCALDISECT};
 use super::q10377_the_invaded_execution_grounds::QUEST_NAME as EXECUTION_GROUNDS;
 use super::q10751_winds_of_fate_encounters::TOP_CENTER;
 use crate::game_loop::quests::{QuestCtx, QuestScript};
-use crate::network::server_packets::ex_show_screen_message_npc_string;
+use network::server_packets::ex_show_screen_message_npc_string;
 
 const ENDRIGO: i32 = 30632;
 const GUILLOTINE_OF_DEATH: i32 = 25892;

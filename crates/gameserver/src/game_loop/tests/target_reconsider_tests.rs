@@ -3,13 +3,13 @@
 
 use super::*;
 
-use crate::data::npc_data::{AiType, MinionHolder};
-use crate::model::components::combat::Casting;
-use crate::model::components::stats::Vitals;
-use crate::model::npc::NpcIntention;
-use crate::model::skill::Skill;
-use crate::model::skill::effects::SkillEffect;
-use crate::model::skill::target::{AffectObject, AffectScope, OperateType, TargetType};
+use data::model::components::combat::Casting;
+use data::model::components::stats::Vitals;
+use data::model::npc::NpcIntention;
+use data::model::skill::Skill;
+use data::model::skill::effects::SkillEffect;
+use data::model::skill::target::{AffectObject, AffectScope, OperateType, TargetType};
+use data::npc_data::{AiType, MinionHolder};
 
 const PLAYER: i32 = 2001;
 const CID: u32 = 1;
@@ -78,8 +78,8 @@ fn support_skill(id: i32, effects: Vec<SkillEffect>, continuous: bool) -> Skill 
     }
 }
 
-fn template(id: i32, clans: &[&str], skills: &[(i32, i32)]) -> crate::data::npc_data::NpcTemplate {
-    let mut t = crate::data::npc_data::default_template(id);
+fn template(id: i32, clans: &[&str], skills: &[(i32, i32)]) -> data::npc_data::NpcTemplate {
+    let mut t = data::npc_data::default_template(id);
     t.type_name = "Monster".into();
     t.name = format!("Mob {id}");
     t.level = 20;
@@ -120,11 +120,9 @@ fn support_world() -> (World, db::CmdRx, UnboundedReceiver<LoginLinkCommand>) {
         .data
         .npc_data
         .insert_for_test(template(STRANGER_ID, &["LIZARDMAN"], &[]));
-    world.data.npc_ai_skills = crate::data::npc_ai_skills::NpcAiSkillIndex::build(
-        &world.data.npc_data,
-        &world.data.skill_data,
-    )
-    .into();
+    world.data.npc_ai_skills =
+        data::npc_ai_skills::NpcAiSkillIndex::build(&world.data.npc_data, &world.data.skill_data)
+            .into();
     world.next_npc_object_id = STRANGER + 1;
     (world, db, l)
 }

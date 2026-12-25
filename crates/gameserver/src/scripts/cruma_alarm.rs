@@ -249,7 +249,7 @@ impl QuestScript for CrumaTower {
                 if ctx
                     .world
                     .objects
-                    .has_component::<crate::model::Player>(&attacker)
+                    .has_component::<data::model::Player>(&attacker)
                 {
                     crate::game_loop::combat::death::teleport_player(ctx.world, attacker, x, y, z);
                 } else {

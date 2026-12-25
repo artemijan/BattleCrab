@@ -23,10 +23,10 @@ use crate::game_loop::items::{augment, item_auction};
 use crate::game_loop::npc::npc_template;
 use crate::game_loop::npc::{teleporter, view};
 use crate::game_loop::space::position;
-use crate::model::components::player::LastFolkNpc;
-use crate::network::client_packets as cp;
-use crate::network::server_packets;
 use crate::world::World;
+use data::model::components::player::LastFolkNpc;
+use network::client_packets as cp;
+use network::server_packets;
 use tracing::warn;
 
 pub(crate) fn handle_request_bypass_to_server(world: &mut World, client_id: u32, body: &[u8]) {
@@ -67,7 +67,7 @@ pub(crate) fn handle_request_bypass_to_server(world: &mut World, client_id: u32,
     if !crate::game_loop::client::flood::gate(
         world,
         client_id,
-        crate::config::flood_protector::FloodAction::ServerBypass,
+        data::config::flood_protector::FloodAction::ServerBypass,
     ) {
         return;
     }
@@ -86,7 +86,7 @@ pub(crate) fn handle_request_bypass_to_server(world: &mut World, client_id: u32,
             && let Ok(npc_object_id) = id_str.parse::<i32>()
             && world
                 .objects
-                .has_component::<crate::model::npc::Npc>(&npc_object_id)
+                .has_component::<data::model::npc::Npc>(&npc_object_id)
             && can_interact(world, object_id, npc_object_id)
         {
             npc_bypass(world, client_id, object_id, npc_object_id, npc_command);
@@ -104,7 +104,7 @@ pub(crate) fn handle_request_bypass_to_server(world: &mut World, client_id: u32,
             && let Ok(item_oid) = id.parse::<i32>()
             && let Some(item_id) = world
                 .objects
-                .get_component::<crate::model::inventory::Inventory>(&object_id)
+                .get_component::<data::model::inventory::Inventory>(&object_id)
                 .and_then(|inv| inv.items().iter().find(|i| i.object_id == item_oid))
                 .map(|i| i.item_id)
         {
@@ -133,7 +133,7 @@ pub(crate) fn handle_request_bypass_to_server(world: &mut World, client_id: u32,
         if npc_object_id > 0
             && world
                 .objects
-                .has_component::<crate::model::npc::Npc>(&npc_object_id)
+                .has_component::<data::model::npc::Npc>(&npc_object_id)
             && can_interact(world, object_id, npc_object_id)
         {
             npc_bypass(world, client_id, object_id, npc_object_id, &command);
@@ -143,7 +143,7 @@ pub(crate) fn handle_request_bypass_to_server(world: &mut World, client_id: u32,
         // and `LINK x` reach `Link` too, with the same dialog anchor: the
         // bypass origin when it is still in the world, else 0.
         let npc_object_id = Some(bypass_origin)
-            .filter(|id| world.objects.has_component::<crate::model::npc::Npc>(id))
+            .filter(|id| world.objects.has_component::<data::model::npc::Npc>(id))
             .unwrap_or(0);
         handle_link(world, client_id, npc_object_id, html_path.trim());
     } else if strip_handler_word(&command, "player_help").is_some() {
@@ -316,7 +316,7 @@ fn come_here(world: &mut World, object_id: i32) {
     };
     if !world
         .objects
-        .has_component::<crate::model::npc::Npc>(&target)
+        .has_component::<data::model::npc::Npc>(&target)
     {
         return;
     }
@@ -348,7 +348,7 @@ pub(in crate::game_loop) fn run_targetless_handler(
             clear_html_actions(
                 world,
                 client_id,
-                crate::network::html_actions::HtmlActionScope::TutorialHtml,
+                network::html_actions::HtmlActionScope::TutorialHtml,
             );
         }
         // `ScriptLink`: only the event form needs no NPC
@@ -379,7 +379,7 @@ pub(in crate::game_loop) fn run_targetless_handler(
 pub(crate) fn clear_html_actions(
     world: &World,
     client_id: u32,
-    scope: crate::network::html_actions::HtmlActionScope,
+    scope: network::html_actions::HtmlActionScope,
 ) {
     if let Some(cache) = world
         .clients
@@ -620,7 +620,7 @@ fn handle_territory_status(world: &mut World, client_id: u32, npc_object_id: i32
     let tax = crate::game_loop::siege::treasury::tax_percent(
         world,
         castle_id,
-        crate::model::castle::TaxType::Buy,
+        data::model::castle::TaxType::Buy,
     );
     // Castles 1..=6 are Aden, 7..=9 (Goddard, Rune, Schuttgart) are Elmore.
     let territory = if castle_id > 6 {
@@ -735,7 +735,7 @@ fn npc_bypass(
                 .unwrap_or(0);
             let npc_id = world
                 .objects
-                .get_component::<crate::model::npc::Npc>(&npc_object_id)
+                .get_component::<data::model::npc::Npc>(&npc_object_id)
                 .map_or(0, |n| n.npc_id);
             if value == 0
                 && crate::game_loop::quests::notify_first_talk(
@@ -819,7 +819,7 @@ fn npc_bypass(
             crate::game_loop::commerce::warehouse::set_active(
                 world,
                 object_id,
-                crate::model::components::commerce::ActiveWarehouse::Private,
+                data::model::components::commerce::ActiveWarehouse::Private,
             );
             crate::game_loop::commerce::warehouse::open_withdraw_window(world, client_id);
         }
@@ -827,7 +827,7 @@ fn npc_bypass(
             crate::game_loop::commerce::warehouse::set_active(
                 world,
                 object_id,
-                crate::model::components::commerce::ActiveWarehouse::Private,
+                data::model::components::commerce::ActiveWarehouse::Private,
             );
             crate::game_loop::commerce::warehouse::open_deposit_window(world, client_id);
         }

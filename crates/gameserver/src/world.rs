@@ -8,15 +8,14 @@
 
 use rustc_hash::FxHashMap;
 
-use crate::data::GameData;
-use crate::db;
-use crate::geo::GeoEngine;
-use crate::loginlink::CommandTx;
-use crate::loginlink::SessionKey;
-use crate::model::region::RegionKey;
 use crate::scheduler::{ScheduledTask, Scheduler};
 use crate::session::{ClientSession, ClientTable};
-use crate::store::EntityStore;
+use data::GameData;
+use data::model::region::RegionKey;
+use data::store::EntityStore;
+use geo::GeoEngine;
+use network::loginlink::CommandTx;
+use network::loginlink::SessionKey;
 use rand::RngExt;
 
 /// One community-board favorite row (Java `bbs_favorites`). `add_date` is the
@@ -172,7 +171,7 @@ pub struct LoginState {
 /// The authentication deadline's state (`game_loop::net::auth_guard`):
 /// `Security.ini`'s settings and the recent strikes per address.
 pub struct AuthGuard {
-    pub cfg: crate::config::SecurityConfig,
+    pub cfg: data::config::SecurityConfig,
     /// Address → epoch ms of each recent strike, oldest first.
     pub strikes: FxHashMap<std::net::IpAddr, Vec<i64>>,
 }
@@ -183,7 +182,7 @@ impl Default for AuthGuard {
     /// halfway through a test that runs the clock.
     fn default() -> Self {
         Self {
-            cfg: crate::config::SecurityConfig {
+            cfg: data::config::SecurityConfig {
                 unauthenticated_timeout_ms: 0,
                 ..Default::default()
             },
@@ -200,7 +199,7 @@ impl LoginState {
             accounts_in_gameserver: FxHashMap::default(),
             server_id: None,
             server_name: None,
-            server_status: crate::loginlink::status::STATUS_AUTO,
+            server_status: network::loginlink::status::STATUS_AUTO,
             max_players: 0,
             ready: None,
         }
@@ -230,7 +229,7 @@ pub struct World {
     /// Per-connection hardware fingerprint (Java `GameClient._hardwareInfo`,
     /// G31), keyed by client id — reported by `RequestHardWareInfo`, read by the
     /// HWID punishment matching and `//hwid`. Cleared on disconnect.
-    pub hwids: FxHashMap<u32, crate::network::client_packets::session::HardwareInfo>,
+    pub hwids: FxHashMap<u32, network::client_packets::session::HardwareInfo>,
     /// Per-connection client protocol version (Java
     /// `GameClient._protocolVersion`), keyed by client id. Reported by the
     /// handshake, read only by `//charinfo`. Cleared on disconnect alongside
@@ -349,7 +348,7 @@ pub struct World {
     /// arrived while an earlier one was still running
     /// (`skills::cast::trigger_cast`).
     pub trigger_casts:
-        FxHashMap<i32, std::collections::VecDeque<(i32, crate::model::skill::Skill, bool)>>,
+        FxHashMap<i32, std::collections::VecDeque<(i32, data::model::skill::Skill, bool)>>,
     pub minions_placed: usize,
     /// Forge of the Gods: kills since the last 15 s `FogRefresh` reset — the
     /// escalation counter behind the Lavasaurus ambush tiers (Java's static
@@ -423,7 +422,7 @@ pub struct World {
     /// Ferry route definitions (waypoints + dock schedules), registered by
     /// `boats::spawn_boats` at boot (tests register synthetic routes). `Boat`
     /// components and boat scheduler tasks refer to these by `RouteId`.
-    pub boat_routes: crate::model::boat::BoatRoutes,
+    pub boat_routes: data::model::boat::BoatRoutes,
     /// Every ferry in the world (`BoatManager._boats`), by object id.
     pub boats: Vec<i32>,
     /// Every airship in the world (`AirShipManager`'s ships), by object id.
@@ -448,11 +447,11 @@ pub struct World {
     /// Request channel to the path-worker thread (`geo::worker`). `new()`
     /// installs a closed dummy channel (requests vanish — `NullRegion`-style
     /// no-op); boot and pathfinding tests replace it with a live worker's.
-    pub path: crate::geo::worker::PathReqTx,
+    pub path: geo::worker::PathReqTx,
     /// The same `GeoEngine.ini` pathfinding tuning the worker runs with, for
     /// the one caller that searches on the game thread: `//path_find` (Java's
     /// `AdminPathNode` calls `PathFinding.findPath` inline as well).
-    pub path_cfg: crate::config::geoengine::PathConfig,
+    pub path_cfg: data::config::geoengine::PathConfig,
     /// `Config.GEOEDIT_PATH` (`GeoEngine.ini` `GeoEditPath`) — where
     /// `//geosave`/`//geosaveall` export edited regions.
     pub geoedit_path: String,
@@ -476,7 +475,7 @@ pub struct World {
     /// Combat/AI/reward config keys (`Player.ini`/`NPC.ini`/`Rates.ini`).
     /// Defaults (Java's, rates ×1) unless boot replaces it — same pattern as
     /// `geo`/`path_finding`.
-    pub cfg: crate::config::CombatConfig,
+    pub cfg: data::config::CombatConfig,
 
     /// The compiled-in script registry (Java `QuestManager` + the boot-time
     /// `ScriptEngineManager` pass, minus the runtime compilation). `Arc` for
@@ -503,14 +502,14 @@ pub struct World {
 
     /// Every clan, keyed by clan id (Java `ClanTable._clans`). Loaded once
     /// at boot (`DbEvent::ClansLoaded`); `create_clan` inserts.
-    pub clans: FxHashMap<i32, crate::model::clan::Clan>,
+    pub clans: FxHashMap<i32, data::model::clan::Clan>,
     /// Live clan wars (Java: the shared `ClanWar` objects both clans map in
     /// `_atWarWith`; here one flat list, looked up by either side's id).
     /// Loaded from `clan_wars` at boot, mutated by `game_loop/clans.rs`.
-    pub clan_wars: Vec<crate::model::clan::ClanWar>,
+    pub clan_wars: Vec<data::model::clan::ClanWar>,
     /// Java `CrestTable._crests` — every stored crest bitmap, keyed by id.
     /// Loaded from `crests` at boot, mutated by `game_loop/clans.rs`.
-    pub crests: FxHashMap<i32, crate::model::clan::Crest>,
+    pub crests: FxHashMap<i32, data::model::clan::Crest>,
     /// Java `CrestTable._nextId` — the next id `create_crest` allocates.
     /// Never reused even after the crest is deleted, so a stale client-side
     /// cache never shows the wrong image for a new crest at the same id.
@@ -521,14 +520,14 @@ pub struct World {
     pub clan_ranks: FxHashMap<i32, i32>,
     /// Java `ClanEntryManager._waitingList` — clanless players advertising
     /// themselves, keyed by player id.
-    pub recruit_waiting: FxHashMap<i32, crate::model::clan_entry::PledgeWaitingInfo>,
+    pub recruit_waiting: FxHashMap<i32, data::model::clan_entry::PledgeWaitingInfo>,
     /// Java `ClanEntryManager._clanList` — clans advertising on the
     /// recruitment board, keyed by clan id.
-    pub recruit_clans: FxHashMap<i32, crate::model::clan_entry::PledgeRecruitInfo>,
+    pub recruit_clans: FxHashMap<i32, data::model::clan_entry::PledgeRecruitInfo>,
     /// Java `ClanEntryManager._applicantList` — pending applications, keyed
     /// by clan id then applicant player id.
     pub recruit_applicants:
-        FxHashMap<i32, FxHashMap<i32, crate::model::clan_entry::PledgeApplicantInfo>>,
+        FxHashMap<i32, FxHashMap<i32, data::model::clan_entry::PledgeApplicantInfo>>,
     /// Java `ClanEntryManager._playerLocked`/`_clanLocked` — the 5-minute
     /// re-registration cooldown after a cancelled waiting-list/board entry,
     /// as the tick it expires at.
@@ -539,7 +538,7 @@ pub struct World {
     /// `GrandBossManager._storedInfo`/`_bossStatus`). Loaded once at boot
     /// (`DbEvent::GrandBossesLoaded`), filtered to bosses with a known NPC
     /// template. Backs the read-only `//grandboss` admin panel.
-    pub grand_bosses: FxHashMap<i32, crate::model::grand_boss::GrandBoss>,
+    pub grand_bosses: FxHashMap<i32, data::model::grand_boss::GrandBoss>,
 
     /// Valakas's lifetime lair-entry count (Java `ValakasTeleporters`'s
     /// `static int playerCount`). It **only ever increments** — never reset on
@@ -553,19 +552,19 @@ pub struct World {
     /// The cursed weapons (Java `CursedWeaponsManager._cursedWeapons`), built at
     /// boot from `CursedWeapons.xml` config + the `cursed_weapons` state table
     /// (`DbEvent::CursedWeaponsLoaded`). Two on this dist (Zariche/Akamanah).
-    pub cursed_weapons: Vec<crate::model::cursed_weapon::CursedWeapon>,
+    pub cursed_weapons: Vec<data::model::cursed_weapon::CursedWeapon>,
 
     /// The castles (Java `CastleManager._castles`), keyed by residence id.
     /// Loaded once at boot (`DbEvent::CastlesLoaded`); ownership is resolved
     /// against `clans` (the owning clan's `castle_id`).
-    pub castles: Vec<crate::model::castle::Castle>,
+    pub castles: Vec<data::model::castle::Castle>,
     /// Castle → the NPCs its side has standing (Java `Castle._sideNpcs`).
     pub castle_side_npcs: FxHashMap<i32, Vec<i32>>,
 
     /// Each castle's siege (Java `Castle.getSiege()`), keyed by residence id.
     /// One per castle, built at boot (`DbEvent::SiegesLoaded`) from the
     /// `siege_clans` table. In-progress state is runtime-only.
-    pub sieges: FxHashMap<i32, crate::model::siege::Siege>,
+    pub sieges: FxHashMap<i32, data::model::siege::Siege>,
     /// Java `Clan._siegeKills` / `_siegeDeaths` as `clan id → (kills,
     /// deaths)`. They belong to the **clan**, not to a siege: any kill between
     /// two clanned non-friends standing in an active siege zone (castle or
@@ -576,33 +575,32 @@ pub struct World {
 
     /// The fortresses (Java `FortManager._forts`) by residence id, loaded at
     /// boot (`DbEvent::FortsLoaded`). Their sieges are in [`Self::sieges`].
-    pub forts: std::collections::BTreeMap<i32, crate::model::fort::Fort>,
+    pub forts: std::collections::BTreeMap<i32, data::model::fort::Fort>,
 
     /// Castle-manor production/procure state (Java `CastleManorManager`), loaded
     /// at boot (`DbEvent::ManorLoaded`) from `castle_manor_production` /
     /// `castle_manor_procure`. The static seed catalogue is on `data.manor`.
-    pub manor: crate::model::manor::ManorState,
+    pub manor: data::model::manor::ManorState,
 
     /// The clan halls (Java `ClanHallData`), keyed by id — the static defs from
     /// `GameData` with ownership overlaid at boot (`DbEvent::ClanHallsLoaded`
     /// from the `clanhall` table).
-    pub clan_halls: FxHashMap<i32, crate::model::clan_hall::ClanHall>,
+    pub clan_halls: FxHashMap<i32, data::model::clan_hall::ClanHall>,
 
     /// Live clan-hall auction bids (Java `ClanHallAuction._bidders`), keyed by
     /// `hall_id → clan_id → bid`. Loaded from `clanhall_auctions_bidders`.
-    pub clan_hall_bids: FxHashMap<i32, FxHashMap<i32, crate::model::clan_hall::ClanHallBid>>,
+    pub clan_hall_bids: FxHashMap<i32, FxHashMap<i32, data::model::clan_hall::ClanHallBid>>,
 
     /// Active clan-hall functions (Java `ClanHall._functions`), keyed by
     /// `hall_id → func_id → function`. Loaded from `residence_functions`.
-    pub clan_hall_functions:
-        FxHashMap<i32, FxHashMap<i32, crate::model::clan_hall::ActiveFunction>>,
+    pub clan_hall_functions: FxHashMap<i32, FxHashMap<i32, data::model::clan_hall::ActiveFunction>>,
 
     /// Active castle functions, keyed `(castle_id, func_type)` (Java
     /// `Castle._function`). **Runtime-only, like Java on this dist**: the
     /// reference's `Castle` constructor has `initFunctions()` commented out,
     /// so bought functions never survive a restart there either — the only
     /// divergence is that Java still writes the (never-read) DB rows.
-    pub castle_functions: FxHashMap<(i32, i32), crate::model::castle::CastleFunc>,
+    pub castle_functions: FxHashMap<(i32, i32), data::model::castle::CastleFunc>,
 
     /// Clan notices (`clan_notices`, Java `Clan._notice`/`_noticeEnabled`),
     /// keyed by clan id — the board's clan page edits them. Loaded at boot
@@ -616,7 +614,7 @@ pub struct World {
 
     /// Per-castle siege-guard spawn points (`castle_siege_guards`, the stationed
     /// garrison), spawned at siege start (`DbEvent::SiegeGuardsLoaded`).
-    pub siege_guards: FxHashMap<i32, Vec<crate::model::siege::StationedGuard>>,
+    pub siege_guards: FxHashMap<i32, Vec<data::model::siege::StationedGuard>>,
 
     /// `ZoneManager._debugItems` — the adena markers `//zone_visual` drops
     /// along zone borders, so `//zone_visual_clear` can decay exactly those and
@@ -638,33 +636,33 @@ pub struct World {
     /// posted by the owning clan with tickets between sieges and spawned
     /// alongside the garrison when the siege starts (Java
     /// `SiegeGuardManager._droppedTickets`).
-    pub mercenaries: FxHashMap<i32, Vec<crate::model::siege::Mercenary>>,
+    pub mercenaries: FxHashMap<i32, Vec<data::model::siege::Mercenary>>,
 
     /// The Grand Olympiad (G25): period state, the noble registry, and the two
     /// registration queues (Java `Olympiad` + `OlympiadManager`).
-    pub olympiad: crate::model::olympiad::OlympiadState,
+    pub olympiad: data::model::olympiad::OlympiadState,
 
     /// Instance allocator + live-instance registry (G27, Java `InstanceManager`).
-    pub instances: crate::model::instance::InstanceManager,
+    pub instances: data::model::instance::InstanceManager,
 
     /// The event engine's runtime (TvT and future events — G28).
-    pub events: crate::model::event::EventManager,
+    pub events: data::model::event::EventManager,
 
     /// The item-auction house runtime (G30.5).
-    pub item_auctions: crate::model::item_auction::ItemAuctionManager,
+    pub item_auctions: data::model::item_auction::ItemAuctionManager,
 
     /// Party matching rooms + the looking-for-party waiting list (G30) — the
     /// party half of Java `MatchingRoomManager`.
-    pub matching_rooms: crate::model::matching_room::MatchingRoomManager,
+    pub matching_rooms: data::model::matching_room::MatchingRoomManager,
 
     /// Every mail message in the world + their attachment containers (G30) —
     /// Java `MailManager`. Both parties to a message can be offline, so this
     /// is world state with write-through persistence, not a player component.
-    pub mail: crate::model::mail::MailManager,
+    pub mail: data::model::mail::MailManager,
     /// `MentorManager` (R7).
-    pub mentoring: crate::model::mentoring::Mentoring,
+    pub mentoring: data::model::mentoring::Mentoring,
     /// `ItemCommissionManager` (R9): the auction house listings.
-    pub commission: crate::model::commission::Commission,
+    pub commission: data::model::commission::Commission,
 
     /// Offline character name -> object id, loaded once at boot (Java
     /// `CharInfoTable`). Mail is addressed by name to characters who need not
@@ -698,10 +696,10 @@ pub struct World {
     pub block_lists: FxHashMap<i32, rustc_hash::FxHashSet<i32>>,
 
     /// The Monster Race Track runtime (G26.5).
-    pub monster_race: crate::model::monster_race::MonsterRaceState,
+    pub monster_race: data::model::monster_race::MonsterRaceState,
 
     /// The active-punishment registry — jail/ban/chat-ban (G31).
-    pub punishments: crate::model::punishment::PunishmentManager,
+    pub punishments: data::model::punishment::PunishmentManager,
 
     /// Java `BotReportTable`'s three registries — who reported whom, each
     /// reporter's daily point budget, and the per-address cooldown.
@@ -711,7 +709,7 @@ pub struct World {
     pub captcha: crate::game_loop::moderation::captcha::CaptchaState,
 
     /// The in-memory GM petition queue (G31).
-    pub petitions: crate::model::petition::PetitionManager,
+    pub petitions: data::model::petition::PetitionManager,
 
     /// Account premium expirations (`account_name` lowercase → enddate millis),
     /// the in-memory mirror of `account_premium` (Java `PremiumManager._premiumData`).
@@ -750,11 +748,11 @@ pub struct World {
 
     /// Live parties (`Party` objects have no Java-side registry — they only
     /// exist through member references; an id-keyed map is the Rust shape).
-    pub parties: FxHashMap<u32, crate::model::party::Party>,
+    pub parties: FxHashMap<u32, data::model::party::Party>,
     pub next_party_id: u32,
     /// Live command channels (Java `CommandChannel` objects, also
     /// registry-less there — linked from each `Party`).
-    pub command_channels: FxHashMap<u32, crate::model::command_channel::CommandChannel>,
+    pub command_channels: FxHashMap<u32, data::model::command_channel::CommandChannel>,
     pub next_command_channel_id: u32,
     /// Running duels (Java `DuelManager._duels`), keyed by duel id.
     /// Java `Creature.getSkillChannelized()` — per target, which channelers are
@@ -943,14 +941,14 @@ impl World {
             geo: std::sync::Arc::new(GeoEngine::empty()),
             path_finding: 2,
             path: std::sync::mpsc::channel().0,
-            path_cfg: crate::config::geoengine::PathConfig::default(),
+            path_cfg: data::config::geoengine::PathConfig::default(),
             geoedit_path: "saves/".to_string(),
             spawn_xml_root: None,
             path_seq: 0,
             debug_packets: false,
             shutdown_signal: None,
             pending_shutdown: None,
-            cfg: crate::config::CombatConfig::default(),
+            cfg: data::config::CombatConfig::default(),
             quests: std::sync::Arc::new(crate::game_loop::quests::QuestRegistry::new(Vec::new())),
             script_hooks: &crate::game_loop::script_hooks::ScriptHooks::NONE,
             script_timers: Default::default(),
@@ -977,7 +975,7 @@ impl World {
             sieges: FxHashMap::default(),
             siege_kill_counts: FxHashMap::default(),
             forts: std::collections::BTreeMap::new(),
-            manor: crate::model::manor::ManorState::default(),
+            manor: data::model::manor::ManorState::default(),
             clan_halls: FxHashMap::default(),
             clan_hall_bids: FxHashMap::default(),
             clan_hall_functions: FxHashMap::default(),
@@ -988,23 +986,23 @@ impl World {
             buy_list_stock: FxHashMap::default(),
             mercenaries: FxHashMap::default(),
             zone_debug_items: Vec::new(),
-            olympiad: crate::model::olympiad::OlympiadState::default(),
+            olympiad: data::model::olympiad::OlympiadState::default(),
             bot_reports: crate::game_loop::moderation::bot_report::BotReportTable::default(),
             captcha: Default::default(),
-            instances: crate::model::instance::InstanceManager::default(),
-            events: crate::model::event::EventManager::default(),
-            item_auctions: crate::model::item_auction::ItemAuctionManager::default(),
-            matching_rooms: crate::model::matching_room::MatchingRoomManager::default(),
-            mail: crate::model::mail::MailManager::default(),
+            instances: data::model::instance::InstanceManager::default(),
+            events: data::model::event::EventManager::default(),
+            item_auctions: data::model::item_auction::ItemAuctionManager::default(),
+            matching_rooms: data::model::matching_room::MatchingRoomManager::default(),
+            mail: data::model::mail::MailManager::default(),
             mentoring: Default::default(),
             commission: Default::default(),
             char_ids_by_name: FxHashMap::default(),
             char_names_by_id: FxHashMap::default(),
             char_access_levels: FxHashMap::default(),
             block_lists: FxHashMap::default(),
-            monster_race: crate::model::monster_race::MonsterRaceState::default(),
-            punishments: crate::model::punishment::PunishmentManager::default(),
-            petitions: crate::model::petition::PetitionManager::default(),
+            monster_race: data::model::monster_race::MonsterRaceState::default(),
+            punishments: data::model::punishment::PunishmentManager::default(),
+            petitions: data::model::petition::PetitionManager::default(),
             premium: FxHashMap::default(),
             buffer_schemes: FxHashMap::default(),
             bbs_favorites: FxHashMap::default(),
@@ -1152,7 +1150,7 @@ impl World {
     /// falls back to a full sweep if the id is not where its component says it
     /// is: a dangling entry would send a dead object id's packets forever.
     pub fn unindex_player(&mut self, object_id: i32) {
-        use crate::model::components::space::RegionCell;
+        use data::model::components::space::RegionCell;
         if let Some(region) = self
             .objects
             .get_component::<RegionCell>(&object_id)
@@ -1177,10 +1175,10 @@ impl World {
     /// component writes this replaced did. Their own index, `npc_regions`, is
     /// `update_npc_region`'s business.
     pub fn set_player_region(&mut self, object_id: i32, new: RegionKey) -> Option<RegionKey> {
-        use crate::model::components::space::RegionCell;
+        use data::model::components::space::RegionCell;
         let is_player = self
             .objects
-            .has_component::<crate::model::Player>(&object_id);
+            .has_component::<data::model::Player>(&object_id);
         let cell = self.objects.get_component_mut::<RegionCell>(&object_id)?;
         let old = cell.0;
         if old == new {
@@ -1251,11 +1249,11 @@ impl World {
     /// the invariant; release builds pay nothing.
     #[cfg(debug_assertions)]
     pub fn debug_check_player_regions(&mut self) {
-        use crate::model::components::space::RegionCell;
+        use data::model::components::space::RegionCell;
         let mut expected: rustc_hash::FxHashMap<RegionKey, Vec<i32>> =
             rustc_hash::FxHashMap::default();
         self.objects
-            .for_each_mut::<(&crate::model::Player, &RegionCell)>(|(p, cell)| {
+            .for_each_mut::<(&data::model::Player, &RegionCell)>(|(p, cell)| {
                 expected.entry(cell.0).or_default().push(p.object_id);
             });
         let mut actual: rustc_hash::FxHashMap<RegionKey, Vec<i32>> = self
@@ -1374,12 +1372,12 @@ impl World {
     /// outcomes via `forced_rolls`.
     /// The castle row for `castle_id` — Java `CastleManager.getCastleById`,
     /// which fifteen call sites re-derived with a linear find.
-    pub fn castle(&self, castle_id: i32) -> Option<&crate::model::castle::Castle> {
+    pub fn castle(&self, castle_id: i32) -> Option<&data::model::castle::Castle> {
         self.castles.iter().find(|c| c.id == castle_id)
     }
 
     /// The geodata with the doors of the instance `oid` is in.
-    pub(crate) fn geo_of(&self, oid: i32) -> crate::geo::GeoView<'_> {
+    pub(crate) fn geo_of(&self, oid: i32) -> geo::GeoView<'_> {
         self.geo
             .within(crate::game_loop::helpers::instance_of(self, oid))
     }
@@ -1391,7 +1389,7 @@ impl World {
     }
 
     /// Mutable [`Self::castle`].
-    pub fn castle_mut(&mut self, castle_id: i32) -> Option<&mut crate::model::castle::Castle> {
+    pub fn castle_mut(&mut self, castle_id: i32) -> Option<&mut data::model::castle::Castle> {
         self.castles.iter_mut().find(|c| c.id == castle_id)
     }
 

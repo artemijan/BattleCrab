@@ -6,10 +6,10 @@ use super::mercenaries;
 use super::owner_clan_id_opt;
 use super::spawn_castle_doors;
 use super::update_player_siege_state_flags;
-use crate::db::DbCommand;
-use crate::model::Player;
-use crate::model::siege::SiegeClanType;
 use crate::world::World;
+use data::model::Player;
+use data::model::siege::SiegeClanType;
+use db::DbCommand;
 /// Java `Clan.increaseBloodAllianceCount` — the owner held its castle through
 /// the siege, so bump (and persist) its blood-alliance count by
 /// `SiegeManager.getBloodAllianceReward()` (`Siege.ini BloodAllianceReward`).
@@ -149,7 +149,7 @@ pub(crate) fn set_castle_owner(world: &mut World, castle_id: i32, new_clan_id: i
     crate::game_loop::clans::broadcast_to_clan(
         world,
         new_clan_id,
-        &crate::network::server_packets::play_music("Siege_Victory"),
+        &network::server_packets::play_music("Siege_Victory"),
     );
     // `Castle.setOwner` → `setShowNpcCrest(false)`: a change of hands always
     // resets the crest display.
@@ -186,7 +186,7 @@ pub(crate) fn remove_castle_owner(world: &mut World, castle_id: i32, clan_id: i3
     crate::game_loop::siege::side::set_side(
         world,
         castle_id,
-        crate::model::castle::CastleSide::Neutral,
+        data::model::castle::CastleSide::Neutral,
     );
     let _ = world.db.send(DbCommand::UpdateClanCastle {
         clan_id,

@@ -10,10 +10,10 @@
 
 use crate::game_loop::helpers::player_name_or_empty;
 use crate::game_loop::helpers::{disconnect_player, send_sm_bare_to_client};
-use crate::model::Player;
-use crate::network::server_packets::{self, sm_ids};
 use crate::session::ClientSession;
 use crate::world::World;
+use data::model::Player;
+use network::server_packets::{self, sm_ids};
 
 use super::{find_online_player, send_message};
 
@@ -96,7 +96,7 @@ pub(super) fn admin_gmchat(world: &mut World, object_id: i32, full: &str, menu: 
         return;
     };
     let name = player_name_or_empty(world, object_id);
-    let say = server_packets::creature_say(0, crate::enums::ChatType::Alliance, &name, text, None);
+    let say = server_packets::creature_say(0, data::enums::ChatType::Alliance, &name, text, None);
     for cs in world.clients.values() {
         if let ClientSession::InGame(s) = cs
             && world
@@ -146,7 +146,7 @@ pub(super) fn admin_changelvl(world: &mut World, client_id: u32, object_id: i32,
                 Some(char_id) => {
                     let _ = world
                         .db
-                        .send(crate::db::DbCommand::SetAccessLevel { char_id, level });
+                        .send(db::DbCommand::SetAccessLevel { char_id, level });
                     world.char_access_levels.insert(char_id, level);
                     send_message(
                         world,
@@ -237,7 +237,7 @@ fn set_access(world: &mut World, target: i32, level: i32, broadcast: bool, persi
     }
     world.char_access_levels.insert(target, resolved);
     if persist {
-        let _ = world.db.send(crate::db::DbCommand::SetAccessLevel {
+        let _ = world.db.send(db::DbCommand::SetAccessLevel {
             char_id: target,
             level: resolved,
         });
@@ -301,7 +301,7 @@ pub(super) fn admin_snoop(world: &mut World, client_id: u32, object_id: i32, ful
 
 use crate::game_loop::combat::target;
 use crate::game_loop::moderation::punishment as engine;
-use crate::model::punishment::{PunishmentAffect, PunishmentType};
+use data::model::punishment::{PunishmentAffect, PunishmentType};
 
 /// `PunishmentType.values()` / `PunishmentAffect.values()` in declaration
 /// order — the console's combo boxes and the info page's row order.
@@ -891,13 +891,12 @@ pub(crate) fn dualbox_ips(world: &World, threshold: usize, strict: bool) -> Vec<
 /// Relay an account's new access level to the login server (Java
 /// `Player.setAccountAccesslevel` → `LoginServerThread.sendAccessLevel`).
 fn relay_account_access(world: &World, account: &str, level: i32) {
-    let _ = world
-        .login
-        .link
-        .send(crate::loginlink::LoginLinkCommand::SetAccountAccessLevel {
+    let _ = world.login.link.send(
+        network::loginlink::LoginLinkCommand::SetAccountAccessLevel {
             account: account.to_string(),
             level,
-        });
+        },
+    );
 }
 
 /// `//login_ban <account>` — ban an account at the login server (relay access
@@ -1142,7 +1141,7 @@ pub(super) fn admin_repair_char(world: &mut World, client_id: u32, args: &[&str]
         );
         return;
     }
-    let _ = world.db.send(crate::db::DbCommand::RepairCharacter {
+    let _ = world.db.send(db::DbCommand::RepairCharacter {
         char_name: name.to_string(),
     });
 }
@@ -1150,7 +1149,7 @@ pub(super) fn admin_repair_char(world: &mut World, client_id: u32, args: &[&str]
 /// `AdminServerInfo` — `serverinfo.htm`. The JVM heap, thread and collector
 /// figures have no Rust counterpart and read `N/A`.
 pub(super) fn admin_serverinfo(world: &World, client_id: u32) {
-    use crate::model::game_time;
+    use data::model::game_time;
     let now = commons::util::now_millis();
     let players = super::editchar::online_players(world);
     let all = players.len();

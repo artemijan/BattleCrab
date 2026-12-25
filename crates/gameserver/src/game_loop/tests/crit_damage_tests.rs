@@ -9,21 +9,17 @@
 
 use super::*;
 
-use crate::model::components::stats::StatModifiers;
-use crate::model::formulas;
-use crate::model::formulas::physical::CritDamage;
-use crate::model::movement::Position;
-use crate::model::skill::effects::SkillEffect;
-use crate::model::stats::{Stat, StatQualifier};
+use data::model::components::stats::StatModifiers;
+use data::model::formulas;
+use data::model::formulas::physical::CritDamage;
+use data::model::movement::Position;
+use data::model::skill::effects::SkillEffect;
+use data::model::stats::{Stat, StatQualifier};
 
-const DIST: &str = crate::data::DIST_GAME;
+const DIST: &str = data::DIST_GAME;
 
 /// The `(stat, amount)` pairs a skill contributes with no qualifier.
-fn plain_mods(
-    skills: &crate::data::skill_data::SkillData,
-    id: i32,
-    level: i32,
-) -> Vec<(Stat, f64)> {
+fn plain_mods(skills: &data::skill_data::SkillData, id: i32, level: i32) -> Vec<(Stat, f64)> {
     skills
         .get(id, level)
         .unwrap_or_else(|| panic!("skill {id} loads"))
@@ -384,7 +380,7 @@ fn learned_crit_damage_passive_folds_into_stat_modifiers() {
     let (db_tx, _db_rx) = tokio::sync::mpsc::unbounded_channel();
     let mut data = GameData::for_test();
     data.player_templates = dist::player_templates_owned();
-    data.stat_bonus = crate::data::stat_bonus::StatBonus::load_from(DIST).into();
+    data.stat_bonus = data::stat_bonus::StatBonus::load_from(DIST).into();
     data.item_data = dist::items_owned();
     data.skill_data = dist::skills_owned();
     let world = crate::game_loop::tests::new_world(link_tx, 7, 3, 0, data, db_tx);
@@ -434,8 +430,8 @@ fn learned_crit_damage_passive_folds_into_stat_modifiers() {
 /// someone equips the defence.
 #[test]
 fn a_physical_skill_crit_reads_the_skill_crit_stats_not_the_autoattack_one() {
-    use crate::model::components::stats::StatModifiers;
-    use crate::model::stats::Stat;
+    use data::model::components::stats::StatModifiers;
+    use data::model::stats::Stat;
     let (mut world, ..) = test_world();
     let attacker = 6301;
     let target = 6302;
@@ -493,8 +489,8 @@ fn a_physical_skill_crit_reads_the_skill_crit_stats_not_the_autoattack_one() {
 /// would read as a pure buff and pass any back-attack-only test.
 #[test]
 fn focus_chance_scales_crit_rate_per_position_including_downwards() {
-    use crate::model::formulas::physical::calc_critical_position_bonus;
-    use crate::model::movement::Position;
+    use data::model::formulas::physical::calc_critical_position_bonus;
+    use data::model::movement::Position;
 
     // Unbuffed: Java's flat 1.0 / 1.1 / 1.3.
     assert_eq!(calc_critical_position_bonus(Position::Front, 1.0), 1.0);
@@ -527,7 +523,7 @@ fn focus_chance_scales_crit_rate_per_position_including_downwards() {
 /// the damage by 20 %, not 40 %.
 #[test]
 fn a_blow_reads_the_crit_damage_stats() {
-    use crate::model::formulas::physical::BlowCritDamage;
+    use data::model::formulas::physical::BlowCritDamage;
 
     let blow = |cd: BlowCritDamage| {
         formulas::physical::calc_blow_damage(200.0, 80.0, 60.0, Position::Back, 1.0, false, 1.0, cd)

@@ -198,9 +198,9 @@ fn substitute(world: &World, gm_oid: i32, token: &str) -> Option<String> {
     let boat_of = |oid: i32| {
         world
             .objects
-            .get_component::<crate::model::boat::InVehicle>(&oid)
+            .get_component::<data::model::boat::InVehicle>(&oid)
             .map(|v| v.boat_object_id)
-            .filter(|b| world.objects.has_component::<crate::model::boat::Boat>(b))
+            .filter(|b| world.objects.has_component::<data::model::boat::Boat>(b))
             .unwrap_or(0)
     };
     let target = || -> Option<i32> {
@@ -211,12 +211,12 @@ fn substitute(world: &World, gm_oid: i32, token: &str) -> Option<String> {
     let creature_text = |oid: i32, title: bool| {
         world
             .objects
-            .get_component::<crate::model::Player>(&oid)
+            .get_component::<data::model::Player>(&oid)
             .map(|p| if title { &p.title } else { &p.name }.clone())
             .or_else(|| {
                 world
                     .objects
-                    .get_component::<crate::model::npc::Npc>(&oid)
+                    .get_component::<data::model::npc::Npc>(&oid)
                     .and_then(|n| world.data.npc_data.get(n.npc_id))
                     .map(|t| if title { &t.title } else { &t.name }.clone())
             })

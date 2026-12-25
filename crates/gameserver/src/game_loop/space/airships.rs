@@ -31,15 +31,15 @@
 use crate::game_loop::helpers;
 use crate::game_loop::net::broadcast;
 use crate::game_loop::space::position::{maybe_position, set_position};
-use crate::model::Player;
-use crate::model::boat::InVehicle;
-use crate::model::components::space::{Position, RegionCell};
-use crate::model::region::{region_of, regions_adjacent};
-use crate::model::ticks::ms_to_ticks;
-use crate::network::server_packets::{self as sp, sm_ids};
 use crate::scheduler::ScheduledTask;
 use crate::world::World;
 use bevy_ecs::component::Component;
+use data::model::Player;
+use data::model::boat::InVehicle;
+use data::model::components::space::{Position, RegionCell};
+use data::model::region::{region_of, regions_adjacent};
+use data::model::ticks::ms_to_ticks;
+use network::server_packets::{self as sp, sm_ids};
 
 /// `getNewAirShip`: `setMoveSpeed(280)`, `setRotationSpeed(2000)`.
 const MOVE_SPEED: i32 = 280;
@@ -344,7 +344,7 @@ fn boarding_refusal(world: &World, player: i32) -> Option<i16> {
     }
     if world
         .objects
-        .has_component::<crate::model::components::combat::Casting>(&player)
+        .has_component::<data::model::components::combat::Casting>(&player)
     {
         return Some(sm_ids::YOU_CANNOT_BOARD_AN_AIRSHIP_WHILE_CASTING);
     }
@@ -496,7 +496,7 @@ pub(crate) fn rider_packet(world: &World, player: i32) -> Option<Vec<u8>> {
 }
 
 /// The airships a player in `region` sees.
-pub(crate) fn visible_from(world: &World, region: crate::model::region::RegionKey) -> Vec<i32> {
+pub(crate) fn visible_from(world: &World, region: data::model::region::RegionKey) -> Vec<i32> {
     world
         .air_ships
         .iter()
@@ -600,7 +600,7 @@ pub(crate) fn fly_to(world: &mut World, ship: i32, to: (i32, i32, i32)) {
     if crate::game_loop::space::distance::distance_2d_xy(from.0, from.1, to.0, to.1) > 1.0
         && let Some(p) = world.objects.get_component_mut::<Position>(&ship)
     {
-        p.heading = crate::model::movement::calculate_heading(
+        p.heading = data::model::movement::calculate_heading(
             f64::from(to.0 - from.0),
             f64::from(to.1 - from.1),
         );
@@ -857,7 +857,7 @@ pub(crate) fn add_passenger(world: &mut World, player: i32, ship: i32) {
     crate::game_loop::space::zones::revalidate_zone(world, player, true);
     world
         .objects
-        .remove_component::<crate::model::components::space::Movement>(&player);
+        .remove_component::<data::model::components::space::Movement>(&player);
 }
 
 /// `AirShip.oustPlayer` (and `ControllableAirShip`'s, which first relieves a
@@ -955,7 +955,7 @@ pub(crate) fn delete_ship(world: &mut World, ship: i32) {
 // --- Dock zones ----------------------------------------------------------------
 
 /// Which docks' zones `(x, y, z)` is in, as a bit per dock.
-fn zones_at(zones: &[Option<&crate::data::zone_data::Zone>], (x, y, z): (i32, i32, i32)) -> u8 {
+fn zones_at(zones: &[Option<&data::zone_data::Zone>], (x, y, z): (i32, i32, i32)) -> u8 {
     zones
         .iter()
         .enumerate()
@@ -963,7 +963,7 @@ fn zones_at(zones: &[Option<&crate::data::zone_data::Zone>], (x, y, z): (i32, i3
         .fold(0, |mask, (i, _)| mask | (1 << i))
 }
 
-fn dock_zones(world: &World) -> Vec<Option<&crate::data::zone_data::Zone>> {
+fn dock_zones(world: &World) -> Vec<Option<&data::zone_data::Zone>> {
     crate::game_loop::space::clan_airships::DOCKS
         .iter()
         .map(|d| world.data.zone_data.by_id(d.zone_id))

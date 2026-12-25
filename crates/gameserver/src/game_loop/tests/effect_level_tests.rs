@@ -11,8 +11,8 @@
 //! Unlike most G19 slices this fixes *already-ported* effects behaving wrongly
 //! rather than adding new ones.
 
-use crate::model::skill::effects::SkillEffect;
-use crate::model::stats::Stat;
+use data::model::skill::effects::SkillEffect;
+use data::model::stats::Stat;
 
 /// How many modifiers for `stat` this skill level carries.
 ///
@@ -20,12 +20,7 @@ use crate::model::stats::Stat;
 /// effects alongside its two `fromLevel="6"` ones, so "does level 1 have PAtk"
 /// is the wrong question — the gated pair shows up as two extra entries from
 /// level 6.
-fn count_stat(
-    skills: &crate::data::skill_data::SkillData,
-    id: i32,
-    level: i32,
-    stat: Stat,
-) -> usize {
+fn count_stat(skills: &data::skill_data::SkillData, id: i32, level: i32, stat: Stat) -> usize {
     skills
         .get(id, level)
         .unwrap_or_else(|| panic!("skill {id} level {level} loads"))

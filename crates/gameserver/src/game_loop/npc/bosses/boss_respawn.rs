@@ -16,14 +16,14 @@
 //! the DB) while preserving the "DB wins" rule.
 //!
 //! [`spawn_all`]: crate::game_loop::npc::spawn_all
-use crate::data::spawn_data;
-use crate::db::{DbCommand, NpcRespawnRow};
 use crate::game_loop::npc::npc_id_of;
 use crate::game_loop::space::position::maybe_position;
-use crate::model::components::space::Position;
-use crate::model::components::stats::Vitals;
 use crate::scheduler::ScheduledTask;
 use crate::world::World;
+use data::model::components::space::Position;
+use data::model::components::stats::Vitals;
+use data::spawn_data;
+use db::{DbCommand, NpcRespawnRow};
 
 /// `DBSpawnManager.load` + the deferred half of `NpcSpawnTemplate.spawnNpc`:
 /// settle every `dbSave` spawn against its stored row.
@@ -50,7 +50,7 @@ pub(crate) fn resolve_boot(world: &mut World, rows: Vec<NpcRespawnRow>) {
         match row {
             // Still dead: put it back on the clock instead of on the map.
             Some(r) if r.respawn_time > now => {
-                let delay_ticks = crate::model::ticks::ms_to_ticks(r.respawn_time - now).max(1);
+                let delay_ticks = data::model::ticks::ms_to_ticks(r.respawn_time - now).max(1);
                 world.scheduler.schedule(
                     world.tick + delay_ticks,
                     ScheduledTask::BossRespawn { spawn_ref },
@@ -146,7 +146,7 @@ pub(crate) fn persist_death_at(world: &World, npc_id: i32, pos: Position, respaw
 pub(crate) fn on_boss_death(world: &mut World, npc_oid: i32) {
     let Some((npc_id, spawn_ref, respawn, random)) = world
         .objects
-        .get_component::<crate::model::npc::Npc>(&npc_oid)
+        .get_component::<data::model::npc::Npc>(&npc_oid)
         .map(|n| (n.npc_id, n.spawn_ref, n.respawn_secs, n.respawn_random_secs))
     else {
         return;
@@ -277,7 +277,7 @@ pub(crate) fn handle_request_raid_boss_spawn_info(world: &mut World, client_id: 
         let raid_alive = world.npcs_with_id(id).iter().any(|oid| {
             world
                 .objects
-                .get_component::<crate::model::npc::Npc>(oid)
+                .get_component::<data::model::npc::Npc>(oid)
                 .is_some_and(|n| is_db_saved(world, n.spawn_ref))
                 && world
                     .objects
@@ -291,6 +291,6 @@ pub(crate) fn handle_request_raid_boss_spawn_info(world: &mut World, client_id: 
     crate::game_loop::helpers::send_to_player(
         world,
         player,
-        crate::network::server_packets::ex_raid_boss_spawn_info(&alive),
+        network::server_packets::ex_raid_boss_spawn_info(&alive),
     );
 }

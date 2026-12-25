@@ -20,9 +20,9 @@ pub(crate) mod replace;
 pub(crate) mod trap;
 
 use crate::game_loop::admin::refresh_skill_list;
-use crate::model;
-use crate::network::client_packets as cp;
 use crate::world::World;
+use data::model;
+use network::client_packets as cp;
 
 /// `RequestMagicSkillList` (0x38) — the client asking for its own skill list
 /// again, which it does whenever the skills window is reopened.
@@ -65,7 +65,7 @@ pub(crate) fn handle_request_magic_skill_list(world: &mut World, client_id: u32,
 pub(crate) fn remove_player_skill(world: &mut World, object_id: i32, skill_id: i32) {
     if let Some(book) = world
         .objects
-        .get_component_mut::<crate::model::components::skills::SkillBook>(&object_id)
+        .get_component_mut::<data::model::components::skills::SkillBook>(&object_id)
     {
         book.0.remove(&skill_id);
     }

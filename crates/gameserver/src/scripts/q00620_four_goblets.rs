@@ -19,7 +19,7 @@
 //! Wigoth's table, and show the empty-box pages when nothing came out.
 
 use crate::game_loop::quests::{QuestCtx, QuestScript};
-use crate::network::server_packets::quest_sounds;
+use network::server_packets::quest_sounds;
 
 // NPCs
 const NAMELESS_SPIRIT: i32 = 31453;

@@ -92,10 +92,10 @@ fn character_delete_refuses_bonds_mail_and_clans() {
         // F115: a character with a listing up.
         (5, &|w: &mut World| {
             w.commission
-                .insert(crate::model::commission::CommissionItem {
+                .insert(data::model::commission::CommissionItem {
                     commission_id: 1,
                     owner_id: 555,
-                    item: crate::model::inventory::ItemInstance::new(9000, 1876, 1),
+                    item: data::model::inventory::ItemInstance::new(9000, 1876, 1),
                     price_per_unit: 5000,
                     start_millis: 0,
                     duration_days: 1,
@@ -103,12 +103,12 @@ fn character_delete_refuses_bonds_mail_and_clans() {
                 });
         }),
         (8, &|w: &mut World| {
-            let mut m = crate::model::mail::Message::new_system_mail(
+            let mut m = data::model::mail::Message::new_system_mail(
                 1,
                 555,
                 "s".into(),
                 "t".into(),
-                crate::model::mail::MailType::Regular,
+                data::model::mail::MailType::Regular,
                 0,
             );
             m.has_attachments = true;
@@ -500,7 +500,7 @@ fn a_kick_from_login_saves_and_removes_the_character() {
 
     crate::game_loop::net::handle_login_link_event(
         &mut world,
-        crate::loginlink::LoginLinkEvent::KickPlayer {
+        network::loginlink::LoginLinkEvent::KickPlayer {
             account: "bob".to_string(),
         },
     );
@@ -753,10 +753,10 @@ fn enter_world_login_notices() {
     let line: Vec<u8> = vec![server_packets::opcodes::SAY2, 0x55, 0x66];
     world.petitions.pending.insert(
         3,
-        crate::model::petition::Petition {
+        data::model::petition::Petition {
             id: 3,
-            ptype: crate::model::petition::PetitionType::Other,
-            state: crate::model::petition::PetitionState::InProcess,
+            ptype: data::model::petition::PetitionType::Other,
+            state: data::model::petition::PetitionState::InProcess,
             content: "help".into(),
             petitioner: 555,
             petitioner_name: "Hero".into(),

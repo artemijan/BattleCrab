@@ -6,7 +6,7 @@
 //! (30870), and it listens for the sieges where nobody calls.
 
 use crate::game_loop::quests::{QuestCtx, QuestScript};
-use crate::network::server_packets::quest_sounds;
+use network::server_packets::quest_sounds;
 
 const MARK_OF_VALOR: i32 = 46059;
 const MERLOT_SERTIFICATE: i32 = 46056;

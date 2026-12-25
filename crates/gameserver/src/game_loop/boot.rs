@@ -75,7 +75,7 @@ pub(super) fn shutdown_flush(world: &mut World) {
         crate::game_loop::helpers::send_to_client(
             world,
             cid,
-            crate::network::server_packets::server_close(),
+            network::server_packets::server_close(),
         );
     }
     // Persist every still-online player so level/exp/position survive the

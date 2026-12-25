@@ -14,18 +14,18 @@
 
 use crate::game_loop::character::inventory;
 use crate::game_loop::helpers::send_to_player;
-use crate::model::components::player::{
+use crate::world::World;
+use data::model::components::player::{
     PlayerVariables, VISUAL_FACE_ID, VISUAL_HAIR_COLOR_ID, VISUAL_HAIR_ID,
 };
-use crate::network::server_packets;
-use crate::world::World;
+use network::server_packets;
 
 /// `Inventory.BEAUTY_TICKET_ID`.
 pub(crate) const BEAUTY_TICKET_ID: i32 = 36308;
 
 /// `getVisualHair()`, `getVisualHairColor()`, `getVisualFace()`.
 pub(crate) fn current_look(world: &World, oid: i32) -> (i32, i32, i32) {
-    let Some(p) = world.objects.get_component::<crate::model::Player>(&oid) else {
+    let Some(p) = world.objects.get_component::<data::model::Player>(&oid) else {
         return (0, 0, 0);
     };
     let vars = world.objects.get_component::<PlayerVariables>(&oid);
@@ -37,8 +37,8 @@ pub(crate) fn current_look(world: &World, oid: i32) -> (i32, i32, i32) {
     )
 }
 
-fn beauty_data(world: &World, oid: i32) -> Option<&crate::data::beauty_shop::BeautyData> {
-    let p = world.objects.get_component::<crate::model::Player>(&oid)?;
+fn beauty_data(world: &World, oid: i32) -> Option<&data::beauty_shop::BeautyData> {
+    let p = world.objects.get_component::<data::model::Player>(&oid)?;
     world.data.beauty_shop.get(p.race, p.is_female)
 }
 
@@ -97,7 +97,7 @@ pub(crate) fn open_restore(world: &World, oid: i32) {
             current_look(world, oid),
         ),
     );
-    let Some(p) = world.objects.get_component::<crate::model::Player>(&oid) else {
+    let Some(p) = world.objects.get_component::<data::model::Player>(&oid) else {
         return;
     };
     let own = (p.hair_style, p.hair_color, p.face);
@@ -285,7 +285,7 @@ pub(crate) fn handle_exit(world: &mut World, client_id: u32) {
         crate::game_loop::character::player_info::broadcast_user_info_of(
             world,
             oid,
-            &[crate::enums::UserInfoType::Appearance],
+            &[data::enums::UserInfoType::Appearance],
         );
     }
 }

@@ -8,11 +8,11 @@
 //! the change happens.
 
 use crate::game_loop::helpers;
-use crate::model::components::skills::Buffs;
-use crate::model::skill::active_buff::ActiveBuff;
-use crate::model::skill::target::OperateType;
-use crate::network::server_packets;
 use crate::world::World;
+use data::model::components::skills::Buffs;
+use data::model::skill::active_buff::ActiveBuff;
+use data::model::skill::target::OperateType;
+use network::server_packets;
 
 /// `EffectList.updateEffectIcons(false)`.
 pub(crate) fn update_effect_icons(world: &World, object_id: i32) {
@@ -32,7 +32,7 @@ fn update(world: &World, object_id: i32, abnormal_status: bool) {
     let now = world.tick;
     if world
         .objects
-        .has_component::<crate::model::Player>(&object_id)
+        .has_component::<data::model::Player>(&object_id)
     {
         // `if (isHealingPotionSkill()) shortBuffStatusUpdate(info)` — the
         // potion takes the short-buff slot instead of a bar icon.
@@ -52,7 +52,7 @@ fn update(world: &World, object_id: i32, abnormal_status: bool) {
             helpers::send_to_player(
                 world,
                 object_id,
-                crate::network::enter_world::abnormal_status_update(buffs, now),
+                network::enter_world::abnormal_status_update(buffs, now),
             );
         }
     }
@@ -74,7 +74,7 @@ pub(crate) fn reset_short_buff_on_removal(world: &World, object_id: i32, skill_i
     if held
         && world
             .objects
-            .has_component::<crate::model::Player>(&object_id)
+            .has_component::<data::model::Player>(&object_id)
     {
         helpers::send_to_player(
             world,
@@ -93,7 +93,7 @@ fn send_party_spelled(world: &World, object_id: i32, buffs: &Buffs, now: u64) {
         Some(owner) => owner,
         None if world
             .objects
-            .has_component::<crate::model::Player>(&object_id) =>
+            .has_component::<data::model::Player>(&object_id) =>
         {
             object_id
         }
@@ -101,7 +101,7 @@ fn send_party_spelled(world: &World, object_id: i32, buffs: &Buffs, now: u64) {
     };
     let party = world
         .objects
-        .get_component::<crate::model::components::social::PartyRef>(&player)
+        .get_component::<data::model::components::social::PartyRef>(&player)
         .map(|r| r.0)
         .filter(|id| world.parties.contains_key(id));
     if party.is_none() && summon_owner.is_none() {
@@ -112,7 +112,7 @@ fn send_party_spelled(world: &World, object_id: i32, buffs: &Buffs, now: u64) {
         Some(_)
             if world
                 .objects
-                .has_component::<crate::model::components::summons::PetOf>(&object_id) =>
+                .has_component::<data::model::components::summons::PetOf>(&object_id) =>
         {
             1
         }

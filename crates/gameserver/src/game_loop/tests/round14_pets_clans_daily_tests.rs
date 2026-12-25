@@ -5,8 +5,8 @@
 use super::*;
 
 use crate::game_loop::combat::duel;
-use crate::model::clan::{CREST_TYPE_ALLY, CREST_TYPE_PLEDGE, CREST_TYPE_PLEDGE_LARGE, Crest};
-use crate::model::clan_entry::PledgeRecruitInfo;
+use data::model::clan::{CREST_TYPE_ALLY, CREST_TYPE_PLEDGE, CREST_TYPE_PLEDGE_LARGE, Crest};
+use data::model::clan_entry::PledgeRecruitInfo;
 
 // ---------------------------------------------------------------------------
 // PetData / PetLevelData
@@ -17,7 +17,7 @@ use crate::model::clan_entry::PledgeRecruitInfo;
 /// climbing to the top of the table.
 #[test]
 fn pet_exp_rows_with_a_fraction_load() {
-    let d = crate::data::dist::pets();
+    let d = data::dist::pets();
     for npc_id in [12077, 12313, 12528] {
         let t = d.get(npc_id).expect("pet loads");
         let (min, max) = (t.min_level(), t.max_level());
@@ -44,7 +44,7 @@ fn pet_exp_rows_with_a_fraction_load() {
 /// 20000.
 #[test]
 fn pet_defaults_follow_java() {
-    let d = crate::data::dist::pets();
+    let d = data::dist::pets();
     let fox = d.get(16043).expect("Fox Shaman loads");
     assert_eq!(fox.hungry_limit, 1);
     let rudolph = d.get(1538).expect("Baby Rudolph loads");
@@ -61,7 +61,7 @@ fn pet_defaults_follow_java() {
 /// not up for auction.
 #[test]
 fn a_clan_hall_without_a_type_is_other() {
-    use crate::model::clan_hall::ClanHallType;
+    use data::model::clan_hall::ClanHallType;
     assert_eq!(ClanHallType::from_name(""), ClanHallType::Other);
     assert_eq!(ClanHallType::from_name("PROVISIONAL"), ClanHallType::Other);
     assert_eq!(
@@ -204,7 +204,7 @@ const B_CID: u32 = 2;
 fn duel_name(world: &World, oid: i32) -> String {
     world
         .objects
-        .get_component::<crate::model::Player>(&oid)
+        .get_component::<data::model::Player>(&oid)
         .unwrap()
         .name
         .clone()

@@ -423,7 +423,7 @@ fn from_char_sizes_vitals_by_the_active_subclass_level() {
     let on_base = Player::from_char(&world.data, &base);
     let mut sub = base.clone();
     sub.class_id = 1;
-    sub.subclasses = vec![crate::model::SubClass {
+    sub.subclasses = vec![data::model::SubClass {
         class_id: sub.class_id,
         class_index: 1,
         level: 1,

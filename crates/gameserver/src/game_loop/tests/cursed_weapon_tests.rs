@@ -10,7 +10,7 @@ use crate::game_loop::items::cursed_weapon;
 use crate::game_loop::items::ground_items;
 use crate::game_loop::stats::passive_skills;
 use crate::game_loop::{admin, npc};
-use crate::model::Player;
+use data::model::Player;
 
 const ZARICHE: i32 = 8190; // Demonic Sword Zariche
 const MONSTER_OID: i32 = 0x0400_0000;
@@ -20,9 +20,9 @@ const PICKER_OID: i32 = 6002;
 /// Boot-equivalent load of `CursedWeapons.xml` into the runtime list, mirroring
 /// `net.rs` (and the admin test).
 fn load_cursed_weapons(world: &mut World) {
-    const ROOT: &str = crate::data::DIST_GAME;
+    const ROOT: &str = data::DIST_GAME;
     world.data.root = ROOT.to_string();
-    world.data.cursed_weapons = crate::data::CursedWeaponData::load_from(ROOT).into();
+    world.data.cursed_weapons = data::CursedWeaponData::load_from(ROOT).into();
     world.cursed_weapons = cursed_weapon::from_config(&world.data);
 }
 
@@ -37,12 +37,12 @@ fn cw_idx(world: &World, item_id: i32) -> usize {
 /// `(object_id, item_id)` reported for one paperdoll slot by the most recent
 /// `ExUserInfoEquipSlot` (Ex 0x156) in `packets` — the packet that actually
 /// paints the client's own paperdoll. `None` when no such packet was sent.
-fn equip_slot(packets: &[Vec<u8>], want: crate::enums::InventorySlot) -> Option<(i32, i32)> {
+fn equip_slot(packets: &[Vec<u8>], want: data::enums::InventorySlot) -> Option<(i32, i32)> {
     let pkt = packets.iter().rev().find(|p| is_ex(p, 0x156))?;
     // 1 (Ex) + 2 (sub) + 4 (object id) + 2 (slot count) + 5 (mask) = 14.
     let mut offset = 14usize;
     let mut found = None;
-    for slot in crate::enums::InventorySlot::VALUES {
+    for slot in data::enums::InventorySlot::VALUES {
         let block_len = u16::from_le_bytes([pkt[offset], pkt[offset + 1]]) as usize;
         if slot == want {
             found = Some((
@@ -174,14 +174,14 @@ fn pickup_curses_the_finder() {
     world
         .data
         .item_data
-        .insert_for_test(crate::data::item_data::template::ItemTemplate {
+        .insert_for_test(data::item_data::template::ItemTemplate {
             item_id: ZARICHE,
             name: "Demonic Sword Zariche".into(),
-            kind: crate::data::item_data::kinds::ItemKind::Weapon,
-            body_part: crate::data::item_data::SLOT_R_HAND,
+            kind: data::item_data::kinds::ItemKind::Weapon,
+            body_part: data::item_data::SLOT_R_HAND,
             time: -1,
             duration: -1,
-            default_action: crate::data::item_data::kinds::ActionType::Other,
+            default_action: data::item_data::kinds::ActionType::Other,
             attack_radius: 40,
             ..Default::default()
         });
@@ -496,7 +496,7 @@ fn the_cursed_weapon_window_lists_and_locates() {
 fn a_gm_granted_cursed_weapon_arms_its_expiry() {
     let (mut world, _db, mut db_rx, _l) = test_world();
     load_cursed_weapons(&mut world);
-    world.data.admin = crate::data::AdminData::load_from(crate::data::DIST_GAME).into();
+    world.data.admin = data::AdminData::load_from(data::DIST_GAME).into();
     world.id_pool = 0x3000_0000..0x3000_0100;
     let mut gm_rx = ingame_player_access(&mut world, 1, KILLER_OID, 100);
     drain(&mut gm_rx);
@@ -546,7 +546,7 @@ fn a_gm_granted_cursed_weapon_arms_its_expiry() {
 // Login restore + the equip locks it depends on
 // ---------------------------------------------------------------------------
 
-const DIST: &str = crate::data::DIST_GAME;
+const DIST: &str = data::DIST_GAME;
 const AKAMANAH: i32 = 8689; // Blood Sword Akamanah
 /// Squire's Sword — an ordinary one-hand weapon to try swapping to.
 const SQUIRES_SWORD: i32 = 7816;
@@ -556,7 +556,7 @@ const SQUIRES_SWORD: i32 = 7816;
 /// gates).
 fn load_curse_data(world: &mut World) {
     world.data.skill_data = dist::skills_owned();
-    world.data.transforms = crate::data::TransformData::load_from(DIST).into();
+    world.data.transforms = data::TransformData::load_from(DIST).into();
     world.data.item_data = dist::items_owned();
     // After the skills, so the weapons resolve their real `skill_max_level`
     // on the first pass.
@@ -710,7 +710,7 @@ fn salvation_lets_a_cursed_wielder_drag_the_weapon_off() {
         "activate equipped the weapon"
     );
 
-    let body = (crate::model::inventory::PaperdollSlot::RHand as i32).to_le_bytes();
+    let body = (data::model::inventory::PaperdollSlot::RHand as i32).to_le_bytes();
     items::handle_request_un_equip_item(&mut world, 1, &body);
 
     assert!(
@@ -993,7 +993,7 @@ fn wielder_death_drops_the_weapon() {
 /// inventory window correctly shows nothing equipped.
 #[test]
 fn wielder_death_resends_the_paperdoll_snapshot() {
-    use crate::enums::InventorySlot;
+    use data::enums::InventorySlot;
 
     let (mut world, _db, _db_rx, _l) = test_world();
     load_curse_data(&mut world);
@@ -1243,7 +1243,7 @@ fn give_cp_template(world: &mut World) {
         .unwrap_or_default();
     t.class_id = 0;
     t.cp_table = vec![200.0; 90];
-    world.data.player_templates = crate::data::PlayerTemplateData::from_vec(vec![t]).into();
+    world.data.player_templates = data::PlayerTemplateData::from_vec(vec![t]).into();
 }
 
 /// The cursed weapon's own skill (Akamanah 3629 / Zariche 3603) is a *passive*
@@ -1342,7 +1342,7 @@ fn death_drop_takes_the_cursed_cp_back() {
 /// sweep now scrubs the skills too.
 #[test]
 fn enter_world_scrubs_a_cursed_skill_with_no_curse_behind_it() {
-    use crate::model::components::skills::SkillBook;
+    use data::model::components::skills::SkillBook;
 
     let (mut world, _db, _db_rx, _l) = test_world();
     load_curse_data(&mut world);
@@ -1462,7 +1462,7 @@ fn cw_goto_reaches_a_weapon_lying_on_the_ground() {
 
     let (mut world, _db, _db_rx, _l) = test_world();
     load_cursed_weapons(&mut world);
-    world.data.admin = crate::data::AdminData::load_from(crate::data::DIST_GAME).into();
+    world.data.admin = data::AdminData::load_from(data::DIST_GAME).into();
     world.id_pool = 0x3100_0000..0x3100_0400;
     let mut gm_rx = ingame_player_access(&mut world, 1, KILLER_OID, 100);
     drain(&mut gm_rx);

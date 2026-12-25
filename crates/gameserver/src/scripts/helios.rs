@@ -23,9 +23,9 @@ use crate::game_loop::npc::bosses::grand_boss;
 use crate::game_loop::npc::bosses::grand_boss::{HELIOS, HELIOS_THRONE};
 use crate::game_loop::quests::{QuestCtx, QuestScript};
 use crate::game_loop::space::zones::{broadcast_to_zone, players_in_zone};
-use crate::model::components::combat::Casting;
-use crate::network::server_packets as sp;
 use crate::world::World;
+use data::model::components::combat::Casting;
+use network::server_packets as sp;
 
 const FIRST_FORM: i32 = 29303;
 const SECOND_FORM: i32 = 29304;

@@ -15,7 +15,7 @@
 //! Here any monster whose egg is the hunted drake's counts.
 
 use crate::game_loop::quests::{QuestCtx, QuestScript};
-use crate::network::server_packets::quest_sounds;
+use network::server_packets::quest_sounds;
 
 // NPCs
 const MARIA: i32 = 30608;

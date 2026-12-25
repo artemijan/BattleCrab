@@ -18,13 +18,13 @@
 use crate::game_loop::skills::skill_by_id;
 use crate::game_loop::space::position::maybe_position;
 
-use crate::data::zone_data::ZoneKind;
 use crate::game_loop::helpers::spend_mp;
 use crate::game_loop::helpers::stat_add;
-use crate::model::components::space::{Position, ZoneFlags};
-use crate::model::components::stats::Vitals;
-use crate::model::ticks::ms_to_ticks;
 use crate::world::World;
+use data::model::components::space::{Position, ZoneFlags};
+use data::model::components::stats::Vitals;
+use data::model::ticks::ms_to_ticks;
+use data::zone_data::ZoneKind;
 
 /// How often the sweep runs (10 × 100 ms). Individual zones still fire at their
 /// own `reuse`; this is just the resolution the timers are checked at, and it
@@ -147,7 +147,7 @@ fn zone_occupants(world: &mut World, kind: ZoneKind) -> Vec<(usize, Vec<i32>)> {
     let mut occupants: Vec<(usize, Vec<i32>)> = Vec::new();
     let mut pairs: Vec<(usize, i32)> = Vec::new();
     let World { objects, data, .. } = &mut *world;
-    objects.for_each_mut::<(&crate::model::Player, &Position, &Vitals, &ZoneFlags)>(
+    objects.for_each_mut::<(&data::model::Player, &Position, &Vitals, &ZoneFlags)>(
         |(p, pos, v, flags)| {
             if v.dead || flags.mask & kind.bit() == 0 {
                 return;
@@ -176,7 +176,7 @@ fn zone_occupants(world: &mut World, kind: ZoneKind) -> Vec<(usize, Vec<i32>)> {
 fn already_affected_at_least(world: &World, oid: i32, skill_id: i32, level: i32) -> bool {
     world
         .objects
-        .get_component::<crate::model::components::skills::Buffs>(&oid)
+        .get_component::<data::model::components::skills::Buffs>(&oid)
         .is_some_and(|b| {
             b.0.iter()
                 .any(|e| e.skill_id == skill_id && e.skill_level >= level)
@@ -259,7 +259,7 @@ pub(crate) fn damage_zone_tick(world: &mut World) {
                 // *negative* (−40 / −30), so despite the stat's name the
                 // learnable sources are mitigation (G34 S4).
                 let vuln =
-                    1.0 + stat_add(world, oid, crate::model::stats::Stat::DamageZoneVuln) / 100.0;
+                    1.0 + stat_add(world, oid, data::model::stats::Stat::DamageZoneVuln) / 100.0;
                 crate::game_loop::combat::apply_physical_damage(
                     world,
                     oid,
@@ -276,7 +276,7 @@ pub(crate) fn damage_zone_tick(world: &mut World) {
             if params.mp_per_tick > 0 {
                 // Java applies the same multiplier to the MP tick.
                 let vuln =
-                    1.0 + stat_add(world, oid, crate::model::stats::Stat::DamageZoneVuln) / 100.0;
+                    1.0 + stat_add(world, oid, data::model::stats::Stat::DamageZoneVuln) / 100.0;
                 spend_mp(world, oid, params.mp_per_tick as f64 * vuln);
             }
         }

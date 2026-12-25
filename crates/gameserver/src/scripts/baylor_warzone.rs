@@ -11,7 +11,7 @@
 use crate::game_loop::party::command_channel::{cc_id_of_party, party_id_of};
 use crate::game_loop::quests::{QuestCtx, QuestScript};
 use crate::game_loop::space::instances;
-use crate::network::server_packets::{self, sm_ids};
+use network::server_packets::{self, sm_ids};
 
 const TEMPLATE: i32 = 166;
 const ENTRANCE_PORTAL: i32 = 33523;
@@ -252,7 +252,7 @@ impl QuestScript for BaylorWarzone {
         let is_player = ctx
             .world
             .objects
-            .has_component::<crate::model::Player>(&creature);
+            .has_component::<data::model::Player>(&creature);
         if ctx.instance_template(ctx.npc_instance()) == TEMPLATE
             && is_player
             && ctx.npc_script_value() == 0

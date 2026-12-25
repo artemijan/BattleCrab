@@ -3,8 +3,8 @@
 
 use super::*;
 
-use crate::data::spawn_data::ZoneForm;
-use crate::model::SubClass;
+use data::model::SubClass;
+use data::spawn_data::ZoneForm;
 
 /// `java.awt.Polygon.contains` edge rules: the left/top edges of a square
 /// are inside, the right/bottom ones outside, and so are the vertices on
@@ -33,10 +33,10 @@ fn polygon_edges_follow_java_awt() {
 #[test]
 fn path_buffers_keep_file_order_and_a_bad_entry_drops_them_all() {
     assert_eq!(
-        crate::config::geoengine::parse_buffer_sizes("256x4;100x6;128x6;"),
+        data::config::geoengine::parse_buffer_sizes("256x4;100x6;128x6;"),
         vec![256, 100, 128]
     );
-    assert!(crate::config::geoengine::parse_buffer_sizes("100x6;oops;128x6").is_empty());
+    assert!(data::config::geoengine::parse_buffer_sizes("100x6;oops;128x6").is_empty());
 }
 
 /// The drop search prints amounts as Java's `Double.toString`.
@@ -68,7 +68,7 @@ fn an_observer_is_blocked_from_actions() {
     assert!(!crate::game_loop::skills::abnormal::is_blocked_from_actions(&world, 3001));
     world.objects.add_components(
         &3001,
-        crate::model::components::player::Observing {
+        data::model::components::player::Observing {
             return_pos: (0, 0, 0),
         },
     );
@@ -111,7 +111,7 @@ fn restored_subclass_rows_are_clamped() {
     world.cfg.character.base_subclass_level = 40;
     world.cfg.character.max_subclass_level = 80;
     world.data.experience =
-        crate::data::ExperienceData::from_table((0..=112).map(|l| l * 1000).collect(), 111).into();
+        data::ExperienceData::from_table((0..=112).map(|l| l * 1000).collect(), 111).into();
     let slot = |level: i32, exp: i64, dual: bool| SubClass {
         class_id: 1,
         class_index: 1,

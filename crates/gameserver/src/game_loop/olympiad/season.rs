@@ -8,15 +8,15 @@ use super::compute_heroes;
 use super::fire_at;
 use super::is_online;
 use super::save_all;
-use crate::db::DbCommand;
-use crate::db::HeroRow;
 use crate::game_loop::clans::clan_of_or_zero;
-use crate::model::rows::OlympiadEomRow;
-use crate::network::server_packets as sp;
-use crate::network::server_packets::SmParam;
-use crate::network::server_packets::sm_ids;
 use crate::scheduler::ScheduledTask;
 use crate::world::World;
+use data::model::rows::OlympiadEomRow;
+use db::DbCommand;
+use db::HeroRow;
+use network::server_packets as sp;
+use network::server_packets::SmParam;
+use network::server_packets::sm_ids;
 
 /// The item ids `Hero.DELETE_ITEMS` removes at a season's end — the hero
 /// weapons, cloak and circlet, plus the 30372-30405 block that
@@ -38,7 +38,7 @@ fn strip_hero_items(world: &mut World, hero: i32) {
     };
     let hero_items: Vec<(i32, i64)> = world
         .objects
-        .get_component::<crate::model::inventory::Inventory>(&hero)
+        .get_component::<data::model::inventory::Inventory>(&hero)
         .map(|inv| {
             inv.items()
                 .iter()
@@ -60,7 +60,7 @@ fn strip_hero_items(world: &mut World, hero: i32) {
     // in-memory strip follows it.
     let spared = world
         .objects
-        .get_component::<crate::model::Player>(&hero)
+        .get_component::<data::model::Player>(&hero)
         .is_some_and(|p| p.access_level > 0);
     if !spared {
         let changes: Vec<_> = hero_items
@@ -251,7 +251,7 @@ pub(crate) fn handle_olympiad_end(world: &mut World) {
         let clan_id = clan_of_or_zero(world, id);
         world.olympiad.hero_info.insert(
             id,
-            crate::model::olympiad::HeroInfo {
+            data::model::olympiad::HeroInfo {
                 name,
                 clan_id,
                 // A freshly-crowned hero has not written any words yet.

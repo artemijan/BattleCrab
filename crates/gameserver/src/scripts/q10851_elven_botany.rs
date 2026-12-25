@@ -4,9 +4,9 @@
 //! the Mother Tree Guardians trust. F176 on the start button. F237: the first
 //! page was skipped, and Irene's button put back a finished hunt.
 
-use crate::enums::Faction;
 use crate::game_loop::quests::{QuestCtx, QuestScript};
-use crate::network::server_packets::quest_sounds;
+use data::enums::Faction;
+use network::server_packets::quest_sounds;
 
 const CELESTIEL: i32 = 34234;
 const IRENE: i32 = 34233;

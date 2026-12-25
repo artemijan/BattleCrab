@@ -2,7 +2,7 @@
 //! (`Item.applyEnchantStats` / `clearEnchantStats`).
 
 use super::*;
-use crate::model::stats::Stat;
+use data::model::stats::Stat;
 
 const POWER_SHIRT: i32 = 23085; // +0: option 24965 (M. Def. +8); +1: 24966 (+9)
 const PLAYER: i32 = 8920;
@@ -11,10 +11,9 @@ fn world_with_dist() -> (World, UnboundedReceiver<bytes::Bytes>) {
     let (mut world, ..) = test_world();
     world.data.item_data = dist::items_owned();
     world.data.skill_data = dist::skills_owned();
-    world.data.options =
-        crate::data::option_data::OptionData::load_from(crate::data::DIST_GAME).into();
-    crate::data::enchant_item_options::attach(
-        crate::data::DIST_GAME,
+    world.data.options = data::option_data::OptionData::load_from(data::DIST_GAME).into();
+    data::enchant_item_options::attach(
+        data::DIST_GAME,
         &mut world.data.item_data,
         &world.data.options,
     );
@@ -103,7 +102,7 @@ fn the_item_block_shows_the_levels_options() {
         .unwrap();
     let template = world.data.item_data.get(POWER_SHIRT).unwrap();
     let mut w = commons::network::PacketWriter::new();
-    crate::network::enter_world::write_item_entry(&mut w, &item, template, false);
+    network::enter_world::write_item_entry(&mut w, &item, template, false);
     let bytes = w.into_bytes();
     assert_eq!(bytes[0], 0x04, "mask");
     let mut tail = Vec::new();
@@ -114,7 +113,7 @@ fn the_item_block_shows_the_levels_options() {
 
     item.enchant_level = 11;
     let mut w = commons::network::PacketWriter::new();
-    crate::network::enter_world::write_item_entry(&mut w, &item, template, false);
+    network::enter_world::write_item_entry(&mut w, &item, template, false);
     assert_eq!(w.into_bytes()[0], 0, "no line at +11");
 }
 

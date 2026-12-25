@@ -156,7 +156,7 @@ fn arena_players_attackable_without_flagging() {
     let (mut world, ..) = test_world();
     let _a = ingame_player(&mut world, 1, 5001, 0, 0, 0);
     let _b = ingame_player(&mut world, 2, 5002, 30, 0, 0);
-    let pvp_bit = crate::data::zone_data::ZoneKind::Pvp.bit();
+    let pvp_bit = data::zone_data::ZoneKind::Pvp.bit();
     world
         .objects
         .get_component_mut::<ZoneFlags>(&5001)

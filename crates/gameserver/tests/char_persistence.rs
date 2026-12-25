@@ -6,7 +6,7 @@
 
 use std::time::Duration;
 
-use gameserver::db::{self, CreateResult, DbCommand, DbEvent, NewCharacter};
+use db::{CreateResult, DbCommand, DbEvent, NewCharacter};
 
 /// Builds the full schema in the temp database at `url`, the way production
 /// gets it: the migrations.
@@ -47,7 +47,7 @@ fn new_char(name: &str) -> NewCharacter {
 /// game thread's `build_save_data` gathers — the memory-first flush unit. Tests
 /// mutate the child vecs, then send one `StorePlayer` to exercise the DB
 /// thread's transactional reconcile (adds, in-place updates, and deletions).
-fn save_from(c: &gameserver::model::char_data::CharData) -> db::PlayerSaveData {
+fn save_from(c: &data::model::char_data::CharData) -> db::PlayerSaveData {
     db::PlayerSaveData {
         store_items: true,
         base: db::PlayerSnapshot {
@@ -360,9 +360,9 @@ async fn login_char_count_excludes_expired_deletions() {
         .unwrap();
     recv(&event_rx); // CharactersLoaded (Pending kept — still counting down)
     {
-        use models::entity::characters::{Column, Entity};
-        use models::sea_orm::sea_query::Expr;
-        use models::sea_orm::{ColumnTrait, EntityTrait, QueryFilter};
+        use entities::entity::characters::{Column, Entity};
+        use entities::sea_orm::sea_query::Expr;
+        use entities::sea_orm::{ColumnTrait, EntityTrait, QueryFilter};
         let db = commons::db::connect(&url, 1).await.unwrap();
         Entity::update_many()
             .col_expr(Column::Deletetime, Expr::value(1_i64))
@@ -425,7 +425,7 @@ async fn login_char_count_excludes_expired_deletions() {
 /// `type,d1,d2[,cmd];` column encoding.
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn shortcuts_and_macros_persist() {
-    use gameserver::model::shortcut::{Macro, MacroCmd, MacroType, ShortcutType};
+    use data::model::shortcut::{Macro, MacroCmd, MacroType, ShortcutType};
 
     let test_db = commons::db::testing::TestDb::new("g96").await;
     let url = test_db.url.clone();
@@ -548,7 +548,7 @@ async fn shortcuts_and_macros_persist() {
     save.base.raidboss_points = 137;
     // My Teleports: the slot column and the `character_tpbookmark` rows.
     save.base.bookmark_slot = 6;
-    save.bookmarks = vec![gameserver::model::TeleportBookmark {
+    save.bookmarks = vec![data::model::TeleportBookmark {
         id: 2,
         x: 10,
         y: -20,
@@ -742,7 +742,7 @@ async fn friendships_persist() {
 /// orphan-var filter (vars without a `<state>` row don't load).
 #[tokio::test]
 async fn quest_states_persist() {
-    use gameserver::model::quest::{QuestState, state};
+    use data::model::quest::{QuestState, state};
 
     let test_db = commons::db::testing::TestDb::new("g11").await;
     let url = test_db.url.clone();
@@ -1023,13 +1023,13 @@ async fn skill_reuse_cooldowns_persist() {
     let now = commons::util::now_millis();
     let mut save = save_from(&loaded);
     save.skill_reuses = vec![
-        gameserver::model::rows::SkillReuseRow {
+        data::model::rows::SkillReuseRow {
             reuse_key: 1177,
             skill_level: 3,
             reuse_delay: 300_000,
             systime_ms: now + 120_000,
         },
-        gameserver::model::rows::SkillReuseRow {
+        data::model::rows::SkillReuseRow {
             reuse_key: 1178,
             skill_level: 1,
             reuse_delay: 10_000,
@@ -1132,7 +1132,7 @@ async fn item_reuse_stamps_persist() {
 
     let now = commons::util::now_millis();
     let mut save = save_from(&loaded);
-    save.item_reuses = vec![gameserver::model::rows::ItemReuseRow {
+    save.item_reuses = vec![data::model::rows::ItemReuseRow {
         item_id: 10166,
         item_object_id: 7_000_001,
         reuse_delay: 300_000,
@@ -1153,7 +1153,7 @@ async fn item_reuse_stamps_persist() {
         DbEvent::CharactersLoaded { chars, .. } => {
             assert_eq!(
                 chars[0].item_reuses,
-                vec![gameserver::model::rows::ItemReuseRow {
+                vec![data::model::rows::ItemReuseRow {
                     item_id: 10166,
                     item_object_id: 7_000_001,
                     reuse_delay: 300_000,
@@ -1234,17 +1234,17 @@ async fn active_buffs_persist_with_frozen_countdown() {
     let mut save = save_from(&loaded);
     // Wind Walk with 20 min left, Might with 5 s left, and an already-dead row.
     save.skill_buffs = vec![
-        gameserver::model::rows::SkillBuffRow {
+        data::model::rows::SkillBuffRow {
             skill_id: 1204,
             skill_level: 2,
             remaining_time_secs: 1200,
         },
-        gameserver::model::rows::SkillBuffRow {
+        data::model::rows::SkillBuffRow {
             skill_id: 1068,
             skill_level: 3,
             remaining_time_secs: 5,
         },
-        gameserver::model::rows::SkillBuffRow {
+        data::model::rows::SkillBuffRow {
             skill_id: 1085,
             skill_level: 1,
             remaining_time_secs: 0,
@@ -1254,13 +1254,13 @@ async fn active_buffs_persist_with_frozen_countdown() {
     // Wind Walk's own cooldown still runs: buff and cooldown are one row, and a
     // second row for the skill used to fail the whole save.
     save.skill_reuses = vec![
-        gameserver::model::rows::SkillReuseRow {
+        data::model::rows::SkillReuseRow {
             reuse_key: 1177,
             skill_level: 3,
             reuse_delay: 300_000,
             systime_ms: now + 120_000,
         },
-        gameserver::model::rows::SkillReuseRow {
+        data::model::rows::SkillReuseRow {
             reuse_key: 1204,
             skill_level: 2,
             reuse_delay: 90_000,
@@ -1385,7 +1385,7 @@ async fn pets_persist() {
 
     // Summon + wound the pet, then flush the character.
     let mut save = save_from(&loaded);
-    save.pets = vec![gameserver::model::rows::PetRow {
+    save.pets = vec![data::model::rows::PetRow {
         collar_object_id: collar_oid,
         name: Some("Wolf".into()),
         level: 5,
@@ -1400,7 +1400,7 @@ async fn pets_persist() {
     }];
     // A servitor row rides along: unlike a pet it has no collar, so it is
     // rebuilt from the summoning skill id on the next login.
-    save.summons = vec![gameserver::model::rows::SummonRow {
+    save.summons = vec![data::model::rows::SummonRow {
         summon_skill_id: 1111,
         cur_hp: 320,
         cur_mp: 45,
@@ -1409,7 +1409,7 @@ async fn pets_persist() {
     // What the servitor and the pet were put away with (`SummonEffectTable`):
     // the servitor's keyed by class index and summoning skill, the pet's by
     // its collar.
-    let buff = |skill_id, remaining_time_secs| gameserver::model::rows::SkillBuffRow {
+    let buff = |skill_id, remaining_time_secs| data::model::rows::SkillBuffRow {
         skill_id,
         skill_level: 1,
         remaining_time_secs,
@@ -1458,7 +1458,7 @@ async fn pets_persist() {
                 c.summons[0].remaining_secs, 900,
                 "its lifetime is not reset by a relog"
             );
-            let rows = |v: &[gameserver::model::rows::SkillBuffRow]| {
+            let rows = |v: &[data::model::rows::SkillBuffRow]| {
                 v.iter()
                     .map(|b| (b.skill_id, b.remaining_time_secs))
                     .collect::<Vec<_>>()
@@ -1615,7 +1615,7 @@ async fn current_cp_persists() {
 /// `visualAppearanceLifetime`); clearing it deletes them.
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn item_appearance_persists() {
-    use gameserver::model::inventory::ItemAppearance;
+    use data::model::inventory::ItemAppearance;
     let test_db = commons::db::testing::TestDb::new("appearance").await;
     let url = test_db.url.clone();
 
@@ -1994,9 +1994,9 @@ async fn daily_missions_persist_and_purge_with_the_character() {
 
     // Expire the deletion so the next load purges the character.
     {
-        use models::entity::characters::{Column, Entity};
-        use models::sea_orm::sea_query::Expr;
-        use models::sea_orm::{ColumnTrait, EntityTrait, QueryFilter};
+        use entities::entity::characters::{Column, Entity};
+        use entities::sea_orm::sea_query::Expr;
+        use entities::sea_orm::{ColumnTrait, EntityTrait, QueryFilter};
         let db = commons::db::connect(&url, 1).await.unwrap();
         Entity::update_many()
             .col_expr(Column::Deletetime, Expr::value(1_i64))
@@ -2017,8 +2017,8 @@ async fn daily_missions_persist_and_purge_with_the_character() {
         _ => panic!("expected CharactersLoaded"),
     }
     {
-        use models::entity::{character_daily_rewards, character_skills, character_variables};
-        use models::sea_orm::{ColumnTrait, EntityTrait, PaginatorTrait, QueryFilter};
+        use entities::entity::{character_daily_rewards, character_skills, character_variables};
+        use entities::sea_orm::{ColumnTrait, EntityTrait, PaginatorTrait, QueryFilter};
         let db = commons::db::connect(&url, 1).await.unwrap();
         let left = character_daily_rewards::Entity::find()
             .filter(character_daily_rewards::Column::CharId.eq(id))
@@ -2164,7 +2164,7 @@ async fn subclass_slots_persist() {
         })
         .unwrap();
     let mut save = save_from(&loaded);
-    save.subclasses = vec![gameserver::model::SubClass {
+    save.subclasses = vec![data::model::SubClass {
         class_id: 88,
         class_index: 1,
         level: 91,
@@ -2209,8 +2209,8 @@ async fn subclass_slots_persist() {
 fn boot_mail_and_listings(
     rx: &std::sync::mpsc::Receiver<gameserver::events::GameEvent>,
 ) -> (
-    Vec<(i32, Vec<gameserver::model::char_data::ItemRow>)>,
-    Vec<gameserver::db::CommissionItemRow>,
+    Vec<(i32, Vec<data::model::char_data::ItemRow>)>,
+    Vec<db::CommissionItemRow>,
 ) {
     let mut mail = None;
     loop {

@@ -5,9 +5,9 @@
 use super::*;
 use crate::game_loop::client::user_commands;
 
-use crate::model::Player;
-use crate::model::clan::Clan;
-use crate::model::party::LootRule;
+use data::model::Player;
+use data::model::clan::Clan;
+use data::model::party::LootRule;
 
 fn cmd(world: &mut World, client_id: u32, id: i32) {
     user_commands::handle_bypass_user_cmd(world, client_id, &user_cmd_body(id));
@@ -119,7 +119,7 @@ fn party_info_reports_the_loot_rule() {
 /// shadowed by `InstanceZone` in this build). A clanless player is told so.
 #[test]
 fn clan_war_lists_exclude_mutual_wars() {
-    use crate::model::clan::{ClanWar, ClanWarState};
+    use data::model::clan::{ClanWar, ClanWarState};
 
     let (mut world, ..) = test_world();
     let mut rx = ingame_player(&mut world, 1, 3001, 0, 0, 0);
@@ -267,7 +267,7 @@ fn siege_status_needs_a_noble_leader_in_a_siege() {
 
     // Give the clan a running siege it is attacking.
     world.clans.insert(10, mk_clan(10, "Mine", 0, ""));
-    world.data.root = crate::data::DIST_GAME.to_string();
+    world.data.root = data::DIST_GAME.to_string();
     let mut siege = model::siege::Siege::new(1);
     siege.in_progress = true;
     siege.clans.push(model::siege::SiegeClan {

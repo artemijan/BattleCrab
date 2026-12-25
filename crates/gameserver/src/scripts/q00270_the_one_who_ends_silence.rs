@@ -6,7 +6,7 @@
 //! button did not check the state; the port answers only a new quest.
 
 use crate::game_loop::quests::{QuestCtx, QuestScript};
-use crate::network::server_packets::quest_sounds;
+use network::server_packets::quest_sounds;
 
 pub const QUEST_NAME: &str = "Q00270_TheOneWhoEndsSilence";
 

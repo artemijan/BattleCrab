@@ -3,12 +3,12 @@
 //! qualifying (`game_loop::items::conditions`).
 
 use super::*;
-use crate::data::item_cond::{Cond, CondMessage, ItemCondition};
-use crate::data::item_data::kinds::ItemKind;
-use crate::data::item_data::template::ItemTemplate;
-use crate::data::item_data::{SLOT_BACK, SLOT_HEAD, SLOT_R_HAND};
-use crate::enums::Race;
-use crate::network::server_packets::sm_ids;
+use data::enums::Race;
+use data::item_cond::{Cond, CondMessage, ItemCondition};
+use data::item_data::kinds::ItemKind;
+use data::item_data::template::ItemTemplate;
+use data::item_data::{SLOT_BACK, SLOT_HEAD, SLOT_R_HAND};
+use network::server_packets::sm_ids;
 
 const CID: u32 = 1;
 const PLAYER: i32 = 3001;
@@ -197,7 +197,7 @@ fn a_clan_leader_passes_any_pledge_class_and_minus_one_means_leaders_only() {
 #[test]
 fn the_gm_exemption_is_switched_off_by_gm_item_restriction() {
     let (mut world, _rx, _db) = world_with_gated_item(Cond::Race(vec![Race::Kamael]), 1518);
-    world.data.admin = crate::data::AdminData::load_from(crate::data::DIST_GAME).into();
+    world.data.admin = data::AdminData::load_from(data::DIST_GAME).into();
     set_player(&mut world, |p| p.access_level = 100);
     // The shipped `General.ini` sets `GMItemRestriction = True`; the test
     // world builds a default config, so the dist value is set here rather
@@ -401,7 +401,7 @@ fn the_instance_gate_matches_the_template_id() {
     let instance_id = world.instances.create(44);
     world.objects.add_components(
         &PLAYER,
-        crate::model::components::space::InstanceId(instance_id),
+        data::model::components::space::InstanceId(instance_id),
     );
     items::handle_use_item(&mut world, CID, &use_item_body(ITEM_OID));
     assert!(is_equipped(&world, ITEM_OID), "inside template 44");

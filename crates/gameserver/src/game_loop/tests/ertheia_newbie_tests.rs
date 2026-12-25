@@ -708,7 +708,7 @@ fn reenter_times_follow_the_template() {
     friday.reenter.retain(|r| {
         matches!(
             r,
-            crate::data::instance_data::ReenterReset::At { day: Some(4), .. }
+            data::instance_data::ReenterReset::At { day: Some(4), .. }
         )
     });
     assert_eq!(

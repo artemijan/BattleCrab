@@ -1,10 +1,10 @@
 //! Serving a datapack html file to a player — the cache read plus what the
 //! recipient adds to it (Java `HtmCache.getHtm(player, path)`). The cache
-//! itself is [`crate::data::htm_cache`].
+//! itself is [`data::htm_cache`].
 
 use super::lookup::is_gm;
 use super::send::send_to_player;
-use crate::data::htm_cache::read_htm;
+use data::htm_cache::read_htm;
 
 /// [`read_htm`] for a file being served **to a player** — Java's
 /// `HtmCache.getHtm(player, path)`, as opposed to the `getHtm(null, path)` the
@@ -44,9 +44,9 @@ pub(crate) fn read_htm_for(
         send_to_player(
             world,
             player_object_id,
-            crate::network::server_packets::creature_say(
+            network::server_packets::creature_say(
                 0,
-                crate::enums::ChatType::General,
+                data::enums::ChatType::General,
                 "HTML",
                 &shown,
                 None,

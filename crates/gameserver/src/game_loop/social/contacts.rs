@@ -4,10 +4,10 @@
 
 use crate::game_loop::helpers::{send_sm_to_player, send_to_player};
 use crate::game_loop::mail;
-use crate::model::Player;
-use crate::model::components::social::Contacts;
-use crate::network::server_packets::{self, SmParam, sm_ids};
 use crate::world::World;
+use data::model::Player;
+use data::model::components::social::Contacts;
+use network::server_packets::{self, SmParam, sm_ids};
 
 const MAX_CONTACTS: usize = 100;
 
@@ -111,7 +111,7 @@ fn add(world: &mut World, player: i32, name: &str) -> bool {
         );
         return false;
     }
-    let _ = world.db.send(crate::db::DbCommand::StoreContact {
+    let _ = world.db.send(db::DbCommand::StoreContact {
         char_id: player,
         contact_id,
     });
@@ -144,7 +144,7 @@ fn remove(world: &mut World, player: i32, name: &str) {
     if let Some(c) = world.objects.get_component_mut::<Contacts>(&player) {
         c.0.retain(|c| c != name);
     }
-    let _ = world.db.send(crate::db::DbCommand::DeleteContact {
+    let _ = world.db.send(db::DbCommand::DeleteContact {
         char_id: player,
         contact_id,
     });

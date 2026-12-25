@@ -3,14 +3,14 @@
 //! `conditions::check_for_test`; the summon half goes through `npc::cast`.
 
 use super::*;
-use crate::data::zone_data::ZoneKind;
 use crate::game_loop::npc::cast::cast_checked;
 use crate::game_loop::skills::conditions::check_for_test;
-use crate::model::components::skills::{Buffs, SkillBook};
-use crate::model::siege::{Siege, SiegeClanType};
-use crate::model::skill::condition::SkillCondition as C;
-use crate::model::skill::{AffectType, Skill};
-use crate::network::server_packets::sm_ids;
+use data::model::components::skills::{Buffs, SkillBook};
+use data::model::siege::{Siege, SiegeClanType};
+use data::model::skill::condition::SkillCondition as C;
+use data::model::skill::{AffectType, Skill};
+use data::zone_data::ZoneKind;
+use network::server_packets::sm_ids;
 
 const CID: u32 = 1;
 const CASTER: i32 = 2001;
@@ -72,7 +72,7 @@ fn op_need_agathion_wants_one_out() {
     assert!(!passes(&world, 0, C::OpNeedAgathion));
     world
         .objects
-        .get_component_mut::<crate::model::Player>(&CASTER)
+        .get_component_mut::<data::model::Player>(&CASTER)
         .unwrap()
         .agathion_id = 13553;
     assert!(passes(&world, 0, C::OpNeedAgathion));
@@ -189,7 +189,7 @@ fn player_state_checks() {
         &world,
         0,
         C::VitalityRoom {
-            amount: crate::model::MAX_VITALITY_POINTS + 1
+            amount: data::model::MAX_VITALITY_POINTS + 1
         }
     ));
     assert!(passes(&world, 0, C::CanSummonMulti { summon_points: 0 }));
@@ -378,7 +378,7 @@ fn refusal_sm(world: &World, target: i32, cond: C) -> Option<Option<i16>> {
 
 /// A servitor of `owner` standing next to the caster.
 fn add_servitor(world: &mut World, oid: i32, owner: i32) {
-    use crate::model::components::summons::ServitorOf;
+    use data::model::components::summons::ServitorOf;
     add_test_npc(world, oid, 12077, "Servitor", 5, 50, 50, 0);
     world.objects.add_components(
         &oid,
@@ -433,7 +433,7 @@ fn op_blink_reads_javas_course_and_padding() {
 fn a_flying_form_transforms_only_in_gracia() {
     use crate::game_loop::skills::conditions::{RefusalLine, check_cast};
     let mut world = world();
-    world.data.transforms = crate::data::TransformData::load_from(crate::data::DIST_GAME).into();
+    world.data.transforms = data::TransformData::load_from(data::DIST_GAME).into();
     let skill = Skill {
         id: 9401,
         level: 1,
@@ -494,7 +494,7 @@ fn call_pc_follows_javas_ladder() {
 
     world.objects.add_components(
         &CASTER,
-        crate::model::components::player::Observing {
+        data::model::components::player::Observing {
             return_pos: (0, 0, 0),
         },
     );
@@ -517,7 +517,7 @@ fn instance_zone_conditions_read_the_casters_instance() {
     let id = world.instances.create(112);
     world
         .objects
-        .add_components(&CASTER, crate::model::components::space::InstanceId(id));
+        .add_components(&CASTER, data::model::components::space::InstanceId(id));
     assert!(passes(&world, 0, inside));
     assert!(!passes(&world, 0, C::Instantzone { instance_id: 113 }));
     assert!(!passes(&world, 0, C::NotInstantzone));
@@ -626,7 +626,7 @@ fn round10_small_legs() {
 
     add_servitor(&mut world, SUMMON, OTHER);
     kill(&mut world, SUMMON);
-    let request = |is_pet: bool| crate::model::ReviveRequest {
+    let request = |is_pet: bool| data::model::ReviveRequest {
         reviver: CASTER,
         restore_percent: 0.0,
         hp_percent: 0,

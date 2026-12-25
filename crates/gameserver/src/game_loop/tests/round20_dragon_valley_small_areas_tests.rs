@@ -8,7 +8,7 @@ use super::*;
 use crate::game_loop::helpers::is_dead;
 use crate::game_loop::quests::dispatch::notify_kill;
 use crate::game_loop::skills::abnormal::has_buff;
-use crate::model::npc::{AggroList, Npc};
+use data::model::npc::{AggroList, Npc};
 
 type Rx = UnboundedReceiver<bytes::Bytes>;
 
@@ -112,7 +112,7 @@ fn theorn_world() -> (World, Rx, i32) {
     give_item(&mut world, PLAYER, 999_502, 57, 100_000);
     world
         .objects
-        .get_component_mut::<crate::model::Player>(&PLAYER)
+        .get_component_mut::<data::model::Player>(&PLAYER)
         .unwrap()
         .sp = 500_000;
     let theorn = npc_here(&mut world, 33897);

@@ -4,8 +4,8 @@
 
 use super::*;
 use crate::game_loop::combat::duel;
-use crate::model::components::social::DuelRef;
-use crate::network::server_packets::{opcodes, sm_ids};
+use data::model::components::social::DuelRef;
+use network::server_packets::{opcodes, sm_ids};
 
 const A: i32 = 2101;
 const B: i32 = 2102;
@@ -173,7 +173,7 @@ fn a_pvp_flag_cancels_a_1v1() {
     drain(&mut oa);
     world.objects.add_components(
         &A,
-        crate::model::components::combat::PvpState {
+        data::model::components::combat::PvpState {
             flag: 1,
             ..Default::default()
         },
@@ -244,7 +244,7 @@ fn a_member_leaving_his_party_leaves_the_party_duel() {
     let id = *world.duels.keys().next().unwrap();
     let party = world
         .objects
-        .get_component::<crate::model::components::social::PartyRef>(&2201)
+        .get_component::<data::model::components::social::PartyRef>(&2201)
         .unwrap()
         .0;
     // Two members: the leave disbands the party, both leave — 2201 is the
@@ -275,9 +275,8 @@ const MONSTER: i32 = 0x0400_0100;
 const ZARICHE: i32 = 8190;
 
 fn cursed_world(world: &mut World) {
-    world.data.root = crate::data::DIST_GAME.to_string();
-    world.data.cursed_weapons =
-        crate::data::CursedWeaponData::load_from(crate::data::DIST_GAME).into();
+    world.data.root = data::DIST_GAME.to_string();
+    world.data.cursed_weapons = data::CursedWeaponData::load_from(data::DIST_GAME).into();
     world.cursed_weapons = crate::game_loop::items::cursed_weapon::from_config(&world.data);
 }
 
@@ -337,7 +336,7 @@ fn a_dropped_cursed_weapon_is_the_looters_for_15_seconds() {
 /// text is cut at 255 characters instead of panicking inside one.
 #[test]
 fn macro_commands_are_cut_at_255_characters() {
-    use crate::model::shortcut::{MacroCmd, MacroType, encode_commands};
+    use data::model::shortcut::{MacroCmd, MacroType, encode_commands};
     let cmd = MacroCmd {
         entry: 0,
         kind: MacroType::Text,
@@ -353,8 +352,8 @@ fn macro_commands_are_cut_at_255_characters() {
 /// `ShortcutInit` per slot removed.
 #[test]
 fn removing_a_skill_resends_the_panel_per_slot() {
-    use crate::model::components::player::Shortcuts;
-    use crate::model::shortcut::{Shortcut, ShortcutType};
+    use data::model::components::player::Shortcuts;
+    use data::model::shortcut::{Shortcut, ShortcutType};
     let (mut world, _db, _l) = cast_test_world();
     let mut rx = ingame_caster(&mut world, 1, A, 0, 0);
     for slot in [0, 1] {
@@ -404,7 +403,7 @@ fn a_petition_id_comes_from_the_object_id_pool() {
 fn has_no_chat_visual(world: &World, oid: i32) -> bool {
     world
         .objects
-        .get_component::<crate::model::components::player::AdminVisuals>(&oid)
+        .get_component::<data::model::components::player::AdminVisuals>(&oid)
         .is_some_and(|v| v.0.contains(&68))
 }
 
@@ -413,7 +412,7 @@ fn has_no_chat_visual(world: &World, oid: i32) -> bool {
 #[test]
 fn a_chat_ban_shows_no_chat_after_login_until_it_ends() {
     use crate::game_loop::moderation::punishment;
-    use crate::model::punishment::{PunishmentAffect, PunishmentType};
+    use data::model::punishment::{PunishmentAffect, PunishmentType};
     let (mut world, _db, _l) = cast_test_world();
     let _a = ingame_caster(&mut world, 1, A, 0, 0);
     assert!(punishment::start_punishment(

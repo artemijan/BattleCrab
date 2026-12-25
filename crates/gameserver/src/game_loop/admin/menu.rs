@@ -5,8 +5,8 @@
 //! handlers — so the menu drives the same commands the `//` bar does.
 
 use crate::game_loop::helpers::send_to_client;
-use crate::network::server_packets;
 use crate::world::World;
+use network::server_packets;
 
 /// `AdminAdmin.showMainPage`: `mode = parseInt(command.substring(11))` (the
 /// digit after `admin_admin`), switch 1..7 → menu page, default `main`.
@@ -258,7 +258,7 @@ pub(super) fn admin_recall_party_menu(
         crate::game_loop::helpers::send_sm_bare_to_client(
             world,
             client_id,
-            crate::network::server_packets::sm_ids::INVALID_TARGET,
+            network::server_packets::sm_ids::INVALID_TARGET,
         );
         return;
     };
@@ -267,7 +267,7 @@ pub(super) fn admin_recall_party_menu(
     };
     let party = world
         .objects
-        .get_component::<crate::model::components::social::PartyRef>(&player)
+        .get_component::<data::model::components::social::PartyRef>(&player)
         .and_then(|r| world.parties.get(&r.0))
         .map(|p| p.members.clone());
     let Some(members) = party else {
@@ -324,7 +324,7 @@ pub(super) fn admin_recall_clan_menu(
         crate::game_loop::helpers::send_sm_bare_to_client(
             world,
             client_id,
-            crate::network::server_packets::sm_ids::INVALID_TARGET,
+            network::server_packets::sm_ids::INVALID_TARGET,
         );
         return;
     };
@@ -371,7 +371,7 @@ pub(super) fn admin_recall_clan_menu(
 /// (Java `teleportToCharacter`): not online is `THAT_PLAYER_IS_NOT_CURRENTLY_
 /// ONLINE` with no page; yourself is `YOU_CANNOT_USE_THIS_ON_YOURSELF`.
 pub(super) fn admin_goto_char_menu(world: &mut World, client_id: u32, object_id: i32, full: &str) {
-    use crate::network::server_packets::sm_ids;
+    use network::server_packets::sm_ids;
     let Some(name) = full.get(21..) else {
         return;
     };
@@ -414,10 +414,10 @@ pub(super) fn admin_kill_menu(world: &mut World, client_id: u32, object_id: i32,
     };
     let creature = world
         .objects
-        .has_component::<crate::model::components::stats::Vitals>(&target);
+        .has_component::<data::model::components::stats::Vitals>(&target);
     let mut file = "main_menu.htm";
     if creature {
-        if world.objects.has_component::<crate::model::Player>(&target) {
+        if world.objects.has_component::<data::model::Player>(&target) {
             file = "charmanage.htm";
         }
         super::vitals::kill_creature(world, target, object_id, false);
@@ -425,7 +425,7 @@ pub(super) fn admin_kill_menu(world: &mut World, client_id: u32, object_id: i32,
         crate::game_loop::helpers::send_sm_bare_to_client(
             world,
             client_id,
-            crate::network::server_packets::sm_ids::INVALID_TARGET,
+            network::server_packets::sm_ids::INVALID_TARGET,
         );
     }
     show_admin_html(world, client_id, file);

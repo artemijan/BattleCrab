@@ -2,11 +2,11 @@
 //! built on it.
 
 use super::*;
-use crate::data::item_data::ADENA_ID;
 use crate::game_loop::items::item_lock;
-use crate::model::components::commerce::{EnchantRequest, ShapeShiftRequest, Trade};
-use crate::model::components::social::AdenaDistribution;
-use crate::network::server_packets::sm_ids;
+use data::item_data::ADENA_ID;
+use data::model::components::commerce::{EnchantRequest, ShapeShiftRequest, Trade};
+use data::model::components::social::AdenaDistribution;
+use network::server_packets::sm_ids;
 
 const P: i32 = 7991;
 const Q: i32 = 7992;
@@ -170,7 +170,7 @@ fn a_held_item_cannot_be_offered_in_trade() {
         },
     );
     enchanting(&mut world, scroll, sword);
-    let mut p = vec![crate::network::client_packets::opcodes::ADD_TRADE_ITEM];
+    let mut p = vec![network::client_packets::opcodes::ADD_TRADE_ITEM];
     p.extend_from_slice(&0i32.to_le_bytes());
     p.extend_from_slice(&sword.to_le_bytes());
     p.extend_from_slice(&1i64.to_le_bytes());

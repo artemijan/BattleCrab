@@ -1,7 +1,7 @@
 //! Enchant scroll flow (Java `EnchantScrolls` item handler +
 //! `RequestExAddEnchantScrollItem` / `RequestExTryToPutEnchantTargetItem` /
 //! `RequestExCancelEnchantItem` / `RequestEnchantItem`). Built on the
-//! [`EnchantData`](crate::data::enchant_data::EnchantData) chance engine.
+//! [`EnchantData`](data::enchant_data::EnchantData) chance engine.
 //!
 //! Sequence: double-click a scroll → [`open`] adds an [`EnchantRequest`] and
 //! sends `ChooseInventoryItem` → client picks scroll+item
@@ -37,12 +37,12 @@
 
 use commons::network::PacketReader;
 
-use crate::data::item_data::kinds::EtcItemType;
 use crate::game_loop::character::inventory;
-use crate::model::components::commerce::EnchantRequest;
-use crate::model::inventory::Inventory;
-use crate::network::server_packets::{self as sp, enchant_result};
 use crate::world::World;
+use data::item_data::kinds::EtcItemType;
+use data::model::components::commerce::EnchantRequest;
+use data::model::inventory::Inventory;
+use network::server_packets::{self as sp, enchant_result};
 
 use crate::game_loop::helpers::{player_of, send_to_client as send};
 use crate::game_loop::items::{finish_equip_change, unequip_if_worn};
@@ -65,7 +65,7 @@ pub(crate) fn open(world: &mut World, client_id: u32, player: i32, scroll_object
     // `player.isCastingNow()`, silent: no window for a rider or a caster.
     if world
         .objects
-        .get_component::<crate::model::Player>(&player)
+        .get_component::<data::model::Player>(&player)
         .is_some_and(|p| p.is_mounted())
     {
         crate::game_loop::helpers::send_sm_bare_to_client(
@@ -77,7 +77,7 @@ pub(crate) fn open(world: &mut World, client_id: u32, player: i32, scroll_object
     }
     if world
         .objects
-        .has_component::<crate::model::components::combat::Casting>(&player)
+        .has_component::<data::model::components::combat::Casting>(&player)
     {
         return;
     }
@@ -85,7 +85,7 @@ pub(crate) fn open(world: &mut World, client_id: u32, player: i32, scroll_object
         crate::game_loop::helpers::send_sm_bare_to_client(
             world,
             client_id,
-            crate::network::server_packets::sm_ids::ANOTHER_ENCHANTMENT_IS_IN_PROGRESS_PLEASE_COMPLETE_THE_PREVIOUS_TASK_THEN_TRY_AGAIN,
+            network::server_packets::sm_ids::ANOTHER_ENCHANTMENT_IS_IN_PROGRESS_PLEASE_COMPLETE_THE_PREVIOUS_TASK_THEN_TRY_AGAIN,
         );
         return;
     }
@@ -358,8 +358,8 @@ fn validity(world: &World, player: i32, scroll_oid: i32, item_oid: i32) -> bool 
 
 /// The `Player.ini` gate the data layer cannot reach, resolved for one item:
 /// `EnchantBlackList` membership.
-fn target_gates(world: &World, item_id: i32) -> crate::data::enchant_data::TargetGates {
-    crate::data::enchant_data::TargetGates {
+fn target_gates(world: &World, item_id: i32) -> data::enchant_data::TargetGates {
+    data::enchant_data::TargetGates {
         blacklisted: world
             .cfg
             .character
@@ -374,8 +374,8 @@ fn target_gates(world: &World, item_id: i32) -> crate::data::enchant_data::Targe
 /// template.enchantLimit (non-zero))`.
 fn enchant_over_limit(
     world: &World,
-    scroll: &crate::data::enchant_data::EnchantScroll,
-    target: &crate::data::item_data::template::ItemTemplate,
+    scroll: &data::enchant_data::EnchantScroll,
+    target: &data::item_data::template::ItemTemplate,
     current: i32,
 ) -> bool {
     world.cfg.character.disable_over_enchanting
@@ -417,7 +417,7 @@ pub(crate) fn handle_enchant(world: &mut World, client_id: u32, body: &[u8]) {
     if crate::game_loop::character::requests::is_processing_transaction(world, player)
         || world
             .objects
-            .get_component::<crate::model::Player>(&player)
+            .get_component::<data::model::Player>(&player)
             .is_some_and(|p| p.store_type != 0)
     {
         crate::game_loop::helpers::send_sm_bare_to_client(
@@ -630,14 +630,13 @@ pub(crate) fn handle_enchant(world: &mut World, client_id: u32, body: &[u8]) {
     let support_bonus = support.map(|s| s.bonus_rate).unwrap_or(0.0);
     // `ENCHANT_RATE` counts for a graded item only (above NONE, below EVENT).
     let crystal_level = target_tpl.crystal_type.level();
-    let enchant_rate_stat = if crystal_level
-        > crate::data::item_data::kinds::CrystalType::None.level()
-        && crystal_level < crate::data::item_data::kinds::CrystalType::Event.level()
+    let enchant_rate_stat = if crystal_level > data::item_data::kinds::CrystalType::None.level()
+        && crystal_level < data::item_data::kinds::CrystalType::Event.level()
     {
         crate::game_loop::helpers::stat_value(
             world,
             player,
-            crate::model::stats::Stat::EnchantRate,
+            data::model::stats::Stat::EnchantRate,
             0.0,
         )
     } else {
@@ -656,7 +655,7 @@ pub(crate) fn handle_enchant(world: &mut World, client_id: u32, body: &[u8]) {
     if world.cfg.general.log_item_enchants {
         let char_name = world
             .objects
-            .get_component::<crate::model::Player>(&player)
+            .get_component::<data::model::Player>(&player)
             .map(|p| p.name.clone());
         commons::audit::record(
             commons::audit::Category::Enchant,
@@ -800,7 +799,7 @@ fn announce_success(
     world: &mut World,
     player: i32,
     item_oid: i32,
-    target_tpl: &crate::data::item_data::template::ItemTemplate,
+    target_tpl: &data::item_data::template::ItemTemplate,
 ) {
     /// `CommonSkill.FIREWORK`.
     const FIREWORK: (i32, i32) = (5965, 1);
@@ -808,7 +807,7 @@ fn announce_success(
     let Some((_, level)) = item_facts(world, player, item_oid) else {
         return;
     };
-    let announced = if target_tpl.kind == crate::data::item_data::kinds::ItemKind::Armor {
+    let announced = if target_tpl.kind == data::item_data::kinds::ItemKind::Armor {
         level == 6
     } else {
         level == 7 || level == 15
@@ -869,7 +868,7 @@ fn apply_failure(
     item_oid: i32,
     current: i32,
     etc: EtcItemType,
-    target_tpl: &crate::data::item_data::template::ItemTemplate,
+    target_tpl: &data::item_data::template::ItemTemplate,
 ) {
     // Safe scroll: level retained, nothing lost.
     if etc.is_safe() {
@@ -1012,7 +1011,7 @@ fn over_enchant_protects(world: &World, player: i32) -> bool {
     world.cfg.character.over_enchant_protection
         && !world
             .objects
-            .get_component::<crate::model::Player>(&player)
+            .get_component::<data::model::Player>(&player)
             .is_some_and(|p| p.is_gm(&world.data))
 }
 
@@ -1020,7 +1019,7 @@ fn over_enchant_protects(world: &World, player: i32) -> bool {
 /// then `handleIllegalPlayerAction`, all only when a punishment is set.
 fn punish_over_enchant(world: &mut World, player: i32) {
     let punishment = world.cfg.character.over_enchant_punishment;
-    if punishment == crate::model::punishment::IllegalActionPunishment::None {
+    if punishment == data::model::punishment::IllegalActionPunishment::None {
         return;
     }
     if let Some(client_id) = crate::game_loop::helpers::client_for_player(world, player) {
@@ -1038,11 +1037,7 @@ fn punish_over_enchant(world: &mut World, player: i32) {
     crate::game_loop::helpers::send_to_player(
         world,
         player,
-        crate::network::server_packets::ex_show_screen_message(
-            "You have over-enchanted items!",
-            2,
-            6000,
-        ),
+        network::server_packets::ex_show_screen_message("You have over-enchanted items!", 2, 6000),
     );
     crate::game_loop::moderation::punishment::handle_illegal_player_action(
         world,

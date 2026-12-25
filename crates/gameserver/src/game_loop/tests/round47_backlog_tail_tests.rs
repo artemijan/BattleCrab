@@ -3,13 +3,13 @@
 //! roll decides an assertion, and no wall clock is read.
 
 use super::*;
-use crate::data::NpcData;
-use crate::data::zone_data::ZoneKind;
 use crate::game_loop::combat::pvp;
 use crate::game_loop::npc::fake_player;
-use crate::model::components::combat::PvpState;
-use crate::model::components::space::Position;
-use crate::model::npc::{NpcAi, NpcIntention};
+use data::NpcData;
+use data::model::components::combat::PvpState;
+use data::model::components::space::Position;
+use data::model::npc::{NpcAi, NpcIntention};
+use data::zone_data::ZoneKind;
 
 const ME: i32 = 4701;
 const NEAR: i32 = 4702;
@@ -133,7 +133,7 @@ fn guard_world(guard_attack_aggro_mob: bool) -> World {
         (MOB_ID, "Monster", true),
         (PASSIVE_ID, "Monster", false),
     ] {
-        let mut t = crate::data::npc_data::default_template(id);
+        let mut t = data::npc_data::default_template(id);
         t.type_name = type_name.into();
         t.level = 20;
         t.base_hp_max = 500.0;

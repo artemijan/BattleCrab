@@ -43,7 +43,7 @@ fn lucky_exempts_a_newbie_from_the_death_exp_penalty() {
 /// consumer trap this epic keeps hitting, just pointing the other way.
 #[test]
 fn focus_attack_grants_the_single_target_stat_and_gives_it_back() {
-    use crate::model::stats::Stat;
+    use data::model::stats::Stat;
 
     let (mut world, _db, _l) = cc2_world();
     let _out = ingame_caster(&mut world, CID, CASTER, 0, 0);
@@ -82,7 +82,7 @@ fn focus_attack_grants_the_single_target_stat_and_gives_it_back() {
 /// up and dying to a player costs exactly as much as before.
 #[test]
 fn residence_death_fortune_softens_a_mob_death_but_not_a_pvp_one() {
-    use crate::model::stats::Stat;
+    use data::model::stats::Stat;
 
     let (mut world, _db, _l) = cc2_world();
     let _out = ingame_caster(&mut world, CID, CASTER, 0, 0);
@@ -90,7 +90,7 @@ fn residence_death_fortune_softens_a_mob_death_but_not_a_pvp_one() {
     // *above* the level threshold — sitting exactly on it makes the delevel
     // clamp zero the loss and the test measure nothing.
     world.data.experience =
-        crate::data::ExperienceData::from_table(vec![0, 0, 1000, 2000, 3000, 103_000], 5).into();
+        data::ExperienceData::from_table(vec![0, 0, 1000, 2000, 3000, 103_000], 5).into();
     let mob = NPC_OID;
     let killer_player = CASTER + 1;
     add_test_npc(&mut world, mob, 90101, "Monster", 5, 100, 0, 0);
@@ -134,7 +134,7 @@ fn residence_death_fortune_softens_a_mob_death_but_not_a_pvp_one() {
 /// which is the half a plain stat grant would get wrong in both directions.
 #[test]
 fn shadow_sense_grants_its_accuracy_only_at_night() {
-    use crate::model::stats::Stat;
+    use data::model::stats::Stat;
 
     let (mut world, _db, _l) = cc2_world();
     let _out = ingame_caster(&mut world, CID, CASTER, 0, 0);

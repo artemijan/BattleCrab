@@ -9,17 +9,17 @@
 //! and its title rides `ExPrivateStoreSetWholeMsg` instead of
 //! `PrivateStoreMsgSell`. Manufacture (workshop) stores belong to `crafting`.
 
-use crate::data::item_data::ADENA_ID;
 use crate::game_loop::character::inventory;
 use crate::game_loop::helpers::send_to_client;
 use crate::game_loop::helpers::{player_of, send_sm_bare_to_client};
 use crate::game_loop::net::broadcast;
 use crate::game_loop::space::position::maybe_position;
-use crate::model::components::commerce::{PrivateStore, StoreItem};
-use crate::model::inventory::{Inventory, ItemInstance};
-use crate::network::client_packets as cp;
-use crate::network::server_packets::{self as sp, StoreLine};
 use crate::world::World;
+use data::item_data::ADENA_ID;
+use data::model::components::commerce::{PrivateStore, StoreItem};
+use data::model::inventory::{Inventory, ItemInstance};
+use network::client_packets as cp;
+use network::server_packets::{self as sp, StoreLine};
 
 const STORE_TYPE_SELL: u8 = 1;
 /// Java `PrivateStoreType.SELL_MANAGE`: the sell manage window is open.
@@ -62,14 +62,14 @@ fn offered(world: &World, owner: i32, s: &StoreItem) -> ItemInstance {
 pub(crate) fn in_store_mode(world: &World, player: i32) -> bool {
     world
         .objects
-        .get_component::<crate::model::Player>(&player)
+        .get_component::<data::model::Player>(&player)
         .is_some_and(|p| p.store_type != 0)
 }
 
 fn store_type(world: &World, owner: i32) -> u8 {
     world
         .objects
-        .get_component::<crate::model::Player>(&owner)
+        .get_component::<data::model::Player>(&owner)
         .map_or(0, |p| p.store_type)
 }
 
@@ -78,7 +78,7 @@ fn store_type(world: &World, owner: i32) -> u8 {
 fn set_store_type(world: &mut World, owner: i32, store_type: u8) {
     if let Some(p) = world
         .objects
-        .get_component_mut::<crate::model::Player>(&owner)
+        .get_component_mut::<data::model::Player>(&owner)
     {
         p.store_type = store_type;
     }
@@ -90,7 +90,7 @@ fn set_store_type(world: &mut World, owner: i32, store_type: u8) {
 fn is_alike_dead(world: &World, owner: i32) -> bool {
     world
         .objects
-        .get_component::<crate::model::components::stats::Vitals>(&owner)
+        .get_component::<data::model::components::stats::Vitals>(&owner)
         .is_none_or(|v| v.dead)
 }
 
@@ -263,31 +263,31 @@ pub(crate) fn buy_store_limit(world: &World, owner: i32) -> i32 {
 
 fn store_limit(world: &World, owner: i32, sell: bool) -> i32 {
     let dwarf = crate::game_loop::helpers::player_race(world, owner)
-        .is_some_and(|r| r == crate::enums::Race::Dwarf);
+        .is_some_and(|r| r == data::enums::Race::Dwarf);
     let cfg = &world.cfg.character;
     let (stat, base) = match (sell, dwarf) {
         (true, true) => (
-            crate::model::stats::Stat::TradeSell,
+            data::model::stats::Stat::TradeSell,
             cfg.max_pvtstore_sell_slots_dwarf,
         ),
         (true, false) => (
-            crate::model::stats::Stat::TradeSell,
+            data::model::stats::Stat::TradeSell,
             cfg.max_pvtstore_sell_slots_other,
         ),
         (false, true) => (
-            crate::model::stats::Stat::TradeBuy,
+            data::model::stats::Stat::TradeBuy,
             cfg.max_pvtstore_buy_slots_dwarf,
         ),
         (false, false) => (
-            crate::model::stats::Stat::TradeBuy,
+            data::model::stats::Stat::TradeBuy,
             cfg.max_pvtstore_buy_slots_other,
         ),
     };
     let bonus = world
         .objects
-        .get_component::<crate::model::components::stats::StatModifiers>(&owner)
+        .get_component::<data::model::components::stats::StatModifiers>(&owner)
         .map_or(0, |m| {
-            crate::model::stat_finalize::finalize(m, stat, 0.0) as i32
+            data::model::stat_finalize::finalize(m, stat, 0.0) as i32
         });
     base + bonus
 }
@@ -471,7 +471,7 @@ pub(crate) fn handle_quit(world: &mut World, client_id: u32) {
 pub(crate) fn open_buyer_view(world: &mut World, client_id: u32, buyer: i32, seller: i32) {
     if !world
         .objects
-        .get_component::<crate::model::Player>(&seller)
+        .get_component::<data::model::Player>(&seller)
         .is_some_and(|p| is_sell_store(p.store_type))
     {
         return;
@@ -503,7 +503,7 @@ fn store_request_opening(
     }
     if world
         .objects
-        .get_component::<crate::model::Player>(&customer)
+        .get_component::<data::model::Player>(&customer)
         .is_some_and(|p| p.is_registered_on_event())
     {
         crate::game_loop::helpers::send_message(
@@ -516,14 +516,14 @@ fn store_request_opening(
     if !crate::game_loop::client::flood::gate(
         world,
         client_id,
-        crate::config::flood_protector::FloodAction::Transaction,
+        data::config::flood_protector::FloodAction::Transaction,
     ) {
         crate::game_loop::helpers::send_message(world, client_id, flood_text);
         return false;
     }
     world
         .objects
-        .has_component::<crate::model::Player>(&store_player)
+        .has_component::<data::model::Player>(&store_player)
         && crate::game_loop::space::distance::within_3d(
             world,
             customer,
@@ -631,7 +631,7 @@ pub(crate) fn handle_buy(world: &mut World, client_id: u32, body: &[u8]) {
     let mut items = pkt.items.unwrap_or_default();
     if !world
         .objects
-        .get_component::<crate::model::Player>(&seller)
+        .get_component::<data::model::Player>(&seller)
         .is_some_and(|p| is_sell_store(p.store_type))
         || !world.objects.has_component::<PrivateStore>(&seller)
     {
@@ -859,7 +859,7 @@ fn private_store_buy(
 fn store_sold_out(world: &mut World, owner: i32) {
     if let Some(p) = world
         .objects
-        .get_component_mut::<crate::model::Player>(&owner)
+        .get_component_mut::<data::model::Player>(&owner)
     {
         p.store_type = 0;
     }
@@ -897,7 +897,7 @@ fn store_lines(world: &World, owner: i32) -> Vec<StoreLine<'_>> {
 pub(crate) fn is_store_owner(world: &World, oid: i32) -> bool {
     world
         .objects
-        .get_component::<crate::model::Player>(&oid)
+        .get_component::<data::model::Player>(&oid)
         .is_some_and(|p| is_sell_store(p.store_type))
 }
 
@@ -912,7 +912,7 @@ pub(crate) fn is_store_owner(world: &World, oid: i32) -> bool {
 // owner can spend elsewhere while the store stands.
 
 use crate::game_loop::space::position::region_cell_of;
-use crate::model::components::commerce::{PrivateBuyStore, WantedItem};
+use data::model::components::commerce::{PrivateBuyStore, WantedItem};
 
 const STORE_TYPE_BUY: u8 = 3;
 const STORE_TYPE_BUY_MANAGE: u8 = 4;
@@ -1165,10 +1165,10 @@ pub(crate) fn handle_set_msg(world: &mut World, client_id: u32, body: &[u8], buy
 /// (`PrivateStoreMsgSell`, `ExPrivateStoreSetWholeMsg`, `PrivateStoreMsgBuy`
 /// or `RecipeShopMsg` by store type). `None` without an open store.
 pub(crate) fn store_msg_for_viewer(world: &World, owner: i32) -> Option<Vec<u8>> {
-    use crate::model::components::commerce::ManufactureStore;
+    use data::model::components::commerce::ManufactureStore;
     let store_type = world
         .objects
-        .get_component::<crate::model::Player>(&owner)?
+        .get_component::<data::model::Player>(&owner)?
         .store_type;
     let title = |store: Option<&PrivateStore>| store.map(|s| s.title.clone()).unwrap_or_default();
     match store_type {
@@ -1245,7 +1245,7 @@ pub(crate) fn handle_set_whole_msg(world: &mut World, client_id: u32, body: &[u8
 pub(crate) fn open_seller_view(world: &mut World, client_id: u32, viewer: i32, owner: i32) {
     if world
         .objects
-        .get_component::<crate::model::Player>(&owner)
+        .get_component::<data::model::Player>(&owner)
         .map(|p| p.store_type)
         != Some(STORE_TYPE_BUY)
     {
@@ -1317,7 +1317,7 @@ pub(crate) fn handle_store_sell(world: &mut World, client_id: u32, body: &[u8]) 
     let items = pkt.items.unwrap_or_default();
     if world
         .objects
-        .get_component::<crate::model::Player>(&owner)
+        .get_component::<data::model::Player>(&owner)
         .map(|p| p.store_type)
         != Some(STORE_TYPE_BUY)
         || crate::game_loop::items::cursed_weapon::is_cursed(world, seller)
@@ -1495,7 +1495,7 @@ fn private_store_sell(
 pub(crate) fn is_buy_store_owner(world: &World, oid: i32) -> bool {
     world
         .objects
-        .get_component::<crate::model::Player>(&oid)
+        .get_component::<data::model::Player>(&oid)
         .map(|p| p.store_type)
         == Some(STORE_TYPE_BUY)
 }
@@ -1585,7 +1585,7 @@ pub(crate) fn can_open_private_store(world: &World, client_id: u32, owner: i32) 
             // `Player.getMinShopDistance()` is non-zero only while seated.
             let seated = world
                 .objects
-                .get_component::<crate::model::Player>(&other)
+                .get_component::<data::model::Player>(&other)
                 .is_some_and(|p| p.sitting);
             if other != owner && seated && too_close(other, cfg.shop_min_range_from_player) {
                 send_cannot_open_here(world, client_id);
@@ -1598,12 +1598,12 @@ pub(crate) fn can_open_private_store(world: &World, client_id: u32, owner: i32) 
         && !is_alike_dead(world, owner)
         && !world
             .objects
-            .get_component::<crate::model::Player>(&owner)
-            .is_some_and(crate::model::Player::is_mounted)
+            .get_component::<data::model::Player>(&owner)
+            .is_some_and(data::model::Player::is_mounted)
         && !world.olympiad.in_mode.contains(&owner)
         && !world
             .objects
-            .has_component::<crate::model::components::combat::Casting>(&owner)
+            .has_component::<data::model::components::combat::Casting>(&owner)
 }
 
 /// Java `isInsideZone(ZoneId.NO_STORE)` for a player, by position — a
@@ -1612,7 +1612,7 @@ pub(crate) fn can_open_private_store(world: &World, client_id: u32, owner: i32) 
 /// gives it in `onEnter`, which under `PeaceZoneMode = 1` returns first for
 /// a siege participant: they may open a shop there.
 pub(crate) fn in_no_store_zone(world: &World, owner: i32) -> bool {
-    use crate::data::zone_data::ZoneKind;
+    use data::zone_data::ZoneKind;
     maybe_position(world, owner).is_some_and(|pos| {
         let zones = &world.data.zone_data;
         let peace_exempt = world.cfg.general.peace_zone_mode == 1

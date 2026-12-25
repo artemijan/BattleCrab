@@ -2,10 +2,10 @@
 
 use super::*;
 
-use crate::data::item_data::kinds::{CrystalType, EtcItemType, ItemKind, WeaponType};
-use crate::data::item_data::template::ItemTemplate;
-use crate::model::inventory::Inventory;
-use crate::model::stats::Stat;
+use data::item_data::kinds::{CrystalType, EtcItemType, ItemKind, WeaponType};
+use data::item_data::template::ItemTemplate;
+use data::model::inventory::Inventory;
+use data::model::stats::Stat;
 
 pub(super) const ATTACKER: i32 = 2001;
 pub(super) const CID: u32 = 1;
@@ -20,7 +20,7 @@ fn weapon_template(item_id: i32, name: &str, radius: i32, angle: i32) -> ItemTem
         is_oly_restricted: false,
         is_event_restricted: false,
         for_npc: false,
-        commission_item_type: crate::data::item_data::kinds::COMMISSION_OTHER_ITEM,
+        commission_item_type: data::item_data::kinds::COMMISSION_OTHER_ITEM,
         change_weapon_id: 0,
         ensoul_normal_slots: 0,
         ensoul_special_slots: 0,
@@ -30,7 +30,7 @@ fn weapon_template(item_id: i32, name: &str, radius: i32, angle: i32) -> ItemTem
         duration: -1,
         immediate_effect: false,
         ex_immediate_effect: false,
-        default_action: crate::data::item_data::kinds::ActionType::Other,
+        default_action: data::item_data::kinds::ActionType::Other,
         item_id,
         name: name.into(),
         kind: ItemKind::Weapon,
@@ -45,7 +45,7 @@ fn weapon_template(item_id: i32, name: &str, radius: i32, angle: i32) -> ItemTem
         reduced_mp_consume_chance: 0,
         reduced_soulshot: 0,
         reduced_soulshot_chance: 0,
-        body_part: crate::data::item_data::SLOT_LR_HAND,
+        body_part: data::item_data::SLOT_LR_HAND,
         weight: 0,
         is_stackable: false,
         is_infinite: false,
@@ -55,7 +55,7 @@ fn weapon_template(item_id: i32, name: &str, radius: i32, angle: i32) -> ItemTem
         is_sellable: true,
         is_freightable: false,
         price: 0,
-        handler: crate::data::item_data::kinds::ItemHandler::None,
+        handler: data::item_data::kinds::ItemHandler::None,
         capsuled_items: Vec::new(),
         extractable_count_min: 0,
         extractable_count_max: 0,
@@ -114,7 +114,7 @@ pub(super) fn equip(world: &mut World, item_id: i32) {
     inv.equip_item(
         &data.item_data,
         obj_id,
-        crate::model::inventory::OpenSlots::BEFORE_ENTER_WORLD,
+        data::model::inventory::OpenSlots::BEFORE_ENTER_WORLD,
     );
 }
 
@@ -415,7 +415,7 @@ fn npc_mid_swing_does_not_swing_again() {
 
     let end = world
         .objects
-        .get_component::<crate::model::components::combat::AttackState>(&GUARD)
+        .get_component::<data::model::components::combat::AttackState>(&GUARD)
         .expect("swing state")
         .attack_end_tick;
     world.tick = end;
@@ -474,7 +474,7 @@ fn a_weapon_skills_only_weapon_refuses_other_skills() {
     let casting = |world: &World| {
         world
             .objects
-            .has_component::<crate::model::components::combat::Casting>(&ATTACKER)
+            .has_component::<data::model::components::combat::Casting>(&ATTACKER)
     };
 
     // No `<skills>` on the weapon: the cast starts.

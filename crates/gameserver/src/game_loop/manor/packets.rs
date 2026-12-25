@@ -3,7 +3,6 @@
 
 use super::persist::save_after_action;
 use super::reference_price;
-use crate::data::item_data::ADENA_ID;
 use crate::game_loop::character::inventory;
 use crate::game_loop::helpers::send_action_failed;
 use crate::game_loop::helpers::send_sm_bare_to_client;
@@ -15,16 +14,17 @@ use crate::game_loop::helpers::send_to_client;
 /// are in range of the chamberlain (last folk NPC). Otherwise sends
 /// `ActionFailed` and returns `None`, mirroring Java's early-outs.
 use crate::game_loop::npc::npc_template;
-use crate::model::Player;
-use crate::model::clan::CS_MANOR_ADMIN;
-use crate::model::components::player::LastFolkNpc;
-use crate::model::manor::CropProcure;
-use crate::model::manor::SeedProduction;
-use crate::network::server_packets;
-use crate::network::server_packets::SmParam;
-use crate::network::server_packets::sm_ids;
 use crate::world::World;
 use commons::network::PacketReader;
+use data::item_data::ADENA_ID;
+use data::model::Player;
+use data::model::clan::CS_MANOR_ADMIN;
+use data::model::components::player::LastFolkNpc;
+use data::model::manor::CropProcure;
+use data::model::manor::SeedProduction;
+use network::server_packets;
+use network::server_packets::SmParam;
+use network::server_packets::sm_ids;
 
 fn manor_setup_gate(world: &mut World, client_id: u32, manor_id: i32) -> Option<i32> {
     let player_oid = match world.clients.get(&client_id) {
@@ -235,7 +235,7 @@ pub(crate) fn handle_request_buy_seed(world: &mut World, client_id: u32, body: &
     if !crate::game_loop::client::flood::gate(
         world,
         client_id,
-        crate::config::flood_protector::FloodAction::Transaction,
+        data::config::flood_protector::FloodAction::Transaction,
     ) {
         crate::game_loop::helpers::send_message(world, client_id, "You are buying seeds too fast!");
         return;
@@ -318,7 +318,7 @@ pub(crate) fn handle_request_buy_seed(world: &mut World, client_id: u32, body: &
 
     let adena = world
         .objects
-        .get_component::<crate::model::inventory::Inventory>(&player_oid)
+        .get_component::<data::model::inventory::Inventory>(&player_oid)
         .map_or(0, |i| i.adena());
     if adena < total_price {
         send_to_client(
@@ -386,7 +386,7 @@ fn give_with_obtained_message(
 /// `price / rewardReferencePrice` of the reward item, charging a 5 % adena fee
 /// when selling to a manor other than where the crop's procurement is set.
 pub(crate) fn handle_request_procure_crop_list(world: &mut World, client_id: u32, body: &[u8]) {
-    use crate::model::inventory::Inventory;
+    use data::model::inventory::Inventory;
     const BATCH: usize = 4 + 4 + 4 + 8; // objId + cropId + manorId + cnt
     let mut r = PacketReader::new(body);
     let Some(count) = read_batch_count(world, &mut r, BATCH) else {
@@ -422,7 +422,7 @@ pub(crate) fn handle_request_procure_crop_list(world: &mut World, client_id: u32
                 .and_then(|&LastFolkNpc(npc)| {
                     world
                         .objects
-                        .get_component::<crate::model::components::space::Position>(&npc)
+                        .get_component::<data::model::components::space::Position>(&npc)
                 })
                 .and_then(|pos| world.data.zone_data.nearest_castle_at(pos.x, pos.y, pos.z))
                 == Some(manor_id)

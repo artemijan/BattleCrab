@@ -2,8 +2,8 @@
 
 use super::*;
 
-use crate::model::components::space::InstanceId;
-use crate::network::server_packets::opcodes;
+use data::model::components::space::InstanceId;
+use network::server_packets::opcodes;
 
 #[test]
 fn instance_manager_allocates_unique_ids() {
@@ -79,10 +79,10 @@ fn npcs_are_visible_only_within_their_instance() {
 
 // ---- slice 4: instance lifecycle (create → enter → exit → destroy) ----
 
-use crate::data::instance_data::{ExitType, InstanceTemplate, SpawnGroup, TemplateSpawn};
 use crate::game_loop::helpers::instance_of;
 use crate::game_loop::space::instances;
-use crate::model::door::Door;
+use data::instance_data::{ExitType, InstanceTemplate, SpawnGroup, TemplateSpawn};
+use data::model::door::Door;
 
 /// Register an NPC template so `spawn_npc_at` resolves it, then seed an
 /// instance template with a default group (one NPC) and a non-default group
@@ -92,7 +92,7 @@ fn seed_instance_template(world: &mut World, template_id: i32, npc_id: i32) {
         world
             .data
             .npc_data
-            .insert_for_test(crate::data::npc_data::default_template(npc_id));
+            .insert_for_test(data::npc_data::default_template(npc_id));
     }
     world
         .data
@@ -103,7 +103,7 @@ fn seed_instance_template(world: &mut World, template_id: i32, npc_id: i32) {
             max_worlds: -1,
             duration_min: -1,
             empty_destroy_min: 0,
-            enter_type: crate::data::instance_data::EnterType::Fixed,
+            enter_type: data::instance_data::EnterType::Fixed,
             enter_locations: vec![(5000, 5000, 100, 0)],
             conditions: Vec::new(),
             reenter: Vec::new(),
@@ -158,9 +158,9 @@ fn seed_instance_template(world: &mut World, template_id: i32, npc_id: i32) {
         });
 }
 
-use crate::data::door_data::{DoorOpenMethod, DoorTemplate};
 use crate::game_loop::net::broadcast::broadcast_to_others;
-use crate::model::components::space::InstanceDoorOpen;
+use data::door_data::{DoorOpenMethod, DoorTemplate};
+use data::model::components::space::InstanceDoorOpen;
 
 const TEST_DOOR_ID: i32 = 24190001;
 
@@ -227,7 +227,7 @@ fn door_template_with_door(template_id: i32) -> InstanceTemplate {
         max_worlds: -1,
         duration_min: -1,
         empty_destroy_min: 0,
-        enter_type: crate::data::instance_data::EnterType::Fixed,
+        enter_type: data::instance_data::EnterType::Fixed,
         enter_locations: vec![(1000, 1000, 0, 0)],
         conditions: Vec::new(),
         reenter: Vec::new(),
@@ -236,7 +236,7 @@ fn door_template_with_door(template_id: i32) -> InstanceTemplate {
         is_pvp: false,
         params: Default::default(),
         exit: ExitType::Origin,
-        doors: vec![crate::data::instance_data::TemplateDoor {
+        doors: vec![data::instance_data::TemplateDoor {
             id: TEST_DOOR_ID,
             open_by_default: None,
         }],

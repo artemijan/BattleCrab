@@ -7,9 +7,9 @@ use super::party_chambers_tests::pair;
 use super::talking_island_tests::{PLAYER, npc_here};
 use super::*;
 use crate::game_loop::npc::doppelganger;
-use crate::model::components::space::NpcFollow;
-use crate::model::components::summons::Doppelganger;
-use crate::network::server_packets::sm_ids;
+use data::model::components::space::NpcFollow;
+use data::model::components::summons::Doppelganger;
+use network::server_packets::sm_ids;
 
 const OTHER_MOB: i32 = NPC_OID + 51;
 

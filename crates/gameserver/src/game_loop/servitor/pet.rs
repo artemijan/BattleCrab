@@ -15,10 +15,10 @@ use crate::game_loop::helpers;
 use crate::game_loop::space::position;
 use crate::game_loop::space::position::maybe_position;
 
-use crate::model::components::stats::Vitals;
-use crate::model::components::summons::ServitorOf;
-use crate::network::server_packets;
 use crate::world::World;
+use data::model::components::stats::Vitals;
+use data::model::components::summons::ServitorOf;
+use network::server_packets;
 /// The object id of the collar that summoned the player's currently-out pet.
 ///
 /// Java reads this as `player.getPet().getControlObjectId()` at each use site;
@@ -29,7 +29,7 @@ pub(crate) fn active_pet_collar(world: &World, owner_oid: i32) -> Option<i32> {
     let pet = pet_of(world, owner_oid)?;
     world
         .objects
-        .get_component::<crate::model::components::summons::PetOf>(&pet)
+        .get_component::<data::model::components::summons::PetOf>(&pet)
         .map(|p| p.collar_object_id)
 }
 
@@ -37,11 +37,11 @@ pub(crate) fn active_pet_collar(world: &World, owner_oid: i32) -> Option<i32> {
 pub(crate) fn pet_of(world: &World, owner_oid: i32) -> Option<i32> {
     let oid = world
         .objects
-        .get_component::<crate::model::components::summons::SummonRef>(&owner_oid)?
+        .get_component::<data::model::components::summons::SummonRef>(&owner_oid)?
         .pet?;
     world
         .objects
-        .get_component::<crate::model::npc::Npc>(&oid)
+        .get_component::<data::model::npc::Npc>(&oid)
         .map(|_| oid)
 }
 /// Fold a live pet's state back into its owner's `PlayerPets` map (Java
@@ -55,7 +55,7 @@ pub(crate) fn pet_of(world: &World, owner_oid: i32) -> Option<i32> {
 pub(crate) fn pet_name(world: &World, owner_oid: i32, collar_object_id: i32) -> Option<String> {
     world
         .objects
-        .get_component::<crate::model::components::summons::PlayerPets>(&owner_oid)
+        .get_component::<data::model::components::summons::PlayerPets>(&owner_oid)
         .and_then(|p| p.0.get(&collar_object_id))
         .and_then(|r| r.name.clone())
 }
@@ -64,10 +64,10 @@ pub(crate) fn pet_name(world: &World, owner_oid: i32, collar_object_id: i32) -> 
 pub(crate) fn summon_pet_name(world: &World, summon_oid: i32) -> Option<String> {
     let pet = world
         .objects
-        .get_component::<crate::model::components::summons::PetOf>(&summon_oid)?;
+        .get_component::<data::model::components::summons::PetOf>(&summon_oid)?;
     let owner = world
         .objects
-        .get_component::<crate::model::components::summons::ServitorOf>(&summon_oid)?
+        .get_component::<data::model::components::summons::ServitorOf>(&summon_oid)?
         .owner_object_id;
     pet_name(world, owner, pet.collar_object_id)
 }
@@ -77,7 +77,7 @@ pub(crate) fn summon_pet_name(world: &World, summon_oid: i32) -> Option<String> 
 pub(crate) fn summon_display_name(world: &World, summon_oid: i32, template_name: &str) -> String {
     let is_pet = world
         .objects
-        .has_component::<crate::model::components::summons::PetOf>(&summon_oid);
+        .has_component::<data::model::components::summons::PetOf>(&summon_oid);
     summon_pet_name(world, summon_oid).unwrap_or_else(|| {
         if is_pet {
             String::new()
@@ -93,7 +93,7 @@ pub(crate) fn sync_pet_row(world: &mut World, owner_oid: i32) {
     };
     let Some(pet) = world
         .objects
-        .get_component::<crate::model::components::summons::PetOf>(&pet_oid)
+        .get_component::<data::model::components::summons::PetOf>(&pet_oid)
         .copied()
     else {
         return;
@@ -105,7 +105,7 @@ pub(crate) fn sync_pet_row(world: &mut World, owner_oid: i32) {
         .unwrap_or((0.0, 0.0));
     // Java stores `getName()`: NULL until the owner names the pet.
     let name = pet_name(world, owner_oid, pet.collar_object_id);
-    let row = crate::model::rows::PetRow {
+    let row = data::model::rows::PetRow {
         collar_object_id: pet.collar_object_id,
         name,
         level: pet.level,
@@ -122,7 +122,7 @@ pub(crate) fn sync_pet_row(world: &mut World, owner_oid: i32) {
     };
     if let Some(pets) = world
         .objects
-        .get_component_mut::<crate::model::components::summons::PlayerPets>(&owner_oid)
+        .get_component_mut::<data::model::components::summons::PlayerPets>(&owner_oid)
     {
         pets.0.insert(row.collar_object_id, row);
     }
@@ -141,7 +141,7 @@ pub(crate) fn mark_pet_for_restore(world: &mut World, owner_oid: i32) {
     let restore = world.cfg.character.restore_pet_on_reconnect;
     if let Some(row) = world
         .objects
-        .get_component_mut::<crate::model::components::summons::PlayerPets>(&owner_oid)
+        .get_component_mut::<data::model::components::summons::PlayerPets>(&owner_oid)
         .and_then(|pets| pets.0.get_mut(&collar))
     {
         row.restore = restore;
@@ -161,18 +161,18 @@ pub(crate) fn mark_pet_for_restore(world: &mut World, owner_oid: i32) {
 /// same relationship whether it came from a skill or a collar. Its own state
 /// (collar, food bar) lives in `PetOf`.
 pub(crate) fn summon_pet(world: &mut World, owner_oid: i32) -> Option<i32> {
-    use crate::model::components::summons::PetOf;
-    use crate::network::server_packets::sm_ids;
+    use data::model::components::summons::PetOf;
+    use network::server_packets::sm_ids;
 
     world
         .objects
-        .get_component::<crate::model::Player>(&owner_oid)?;
+        .get_component::<data::model::Player>(&owner_oid)?;
     // `if (player.hasPet() || player.isMounted())` → "You already have a pet."
     if pet_of(world, owner_oid).is_some()
         || world
             .objects
-            .get_component::<crate::model::Player>(&owner_oid)
-            .is_some_and(crate::model::Player::is_mounted)
+            .get_component::<data::model::Player>(&owner_oid)
+            .is_some_and(data::model::Player::is_mounted)
     {
         helpers::send_sm_bare_to_player(world, owner_oid, sm_ids::YOU_ALREADY_HAVE_A_PET);
         return None;
@@ -181,7 +181,7 @@ pub(crate) fn summon_pet(world: &mut World, owner_oid: i32) -> Option<i32> {
     // without going through the item handler.
     let collar_object_id = world
         .objects
-        .get_component_mut::<crate::model::Player>(&owner_oid)
+        .get_component_mut::<data::model::Player>(&owner_oid)
         .and_then(|p| p.pending_pet_collar.take())?;
 
     // The collar must still be in the owner's inventory (Java re-checks).
@@ -193,12 +193,12 @@ pub(crate) fn summon_pet(world: &mut World, owner_oid: i32) -> Option<i32> {
     // Here the row is already in memory (`PlayerPets`, loaded at login).
     let saved = world
         .objects
-        .get_component::<crate::model::components::summons::PlayerPets>(&owner_oid)
+        .get_component::<data::model::components::summons::PlayerPets>(&owner_oid)
         .and_then(|p| p.0.get(&collar_object_id).cloned());
 
     let owner_level = world
         .objects
-        .get_component::<crate::model::Player>(&owner_oid)
+        .get_component::<data::model::Player>(&owner_oid)
         .map(|p| p.level)
         .unwrap_or(1);
     let (template_level, display_id) = world
@@ -364,7 +364,7 @@ pub(crate) fn summon_pet(world: &mut World, owner_oid: i32) -> Option<i32> {
 /// off.
 pub(crate) fn equip_pet_item(world: &mut World, owner_oid: i32, pet_oid: i32, object_id: i32) {
     let World { data, objects, .. } = world;
-    let Some(pi) = objects.get_component_mut::<crate::model::inventory::PetInventory>(&owner_oid)
+    let Some(pi) = objects.get_component_mut::<data::model::inventory::PetInventory>(&owner_oid)
     else {
         return;
     };
@@ -375,7 +375,7 @@ pub(crate) fn equip_pet_item(world: &mut World, owner_oid: i32, pet_oid: i32, ob
         pi.0.equip_item(
             &data.item_data,
             object_id,
-            crate::model::inventory::OpenSlots::NONE,
+            data::model::inventory::OpenSlots::NONE,
         );
     }
     // `ItemSkillsListener` returns for a non-player owner.
@@ -414,7 +414,7 @@ pub(crate) fn handle_request_pet_get_item(world: &mut World, client_id: u32, bod
     };
     let Some(ground) = world
         .objects
-        .get_component::<crate::model::components::commerce::GroundItem>(&item_oid)
+        .get_component::<data::model::components::commerce::GroundItem>(&item_oid)
         .cloned()
     else {
         crate::game_loop::helpers::send_action_failed(world, client_id);
@@ -432,7 +432,7 @@ pub(crate) fn handle_request_pet_get_item(world: &mut World, client_id: u32, bod
                 .by_item(castle_id, ground.item_id)
                 .is_some()
         });
-    if on_castle_ticket || ground.item_id == crate::model::fort::COMBAT_FLAG {
+    if on_castle_ticket || ground.item_id == data::model::fort::COMBAT_FLAG {
         crate::game_loop::helpers::send_action_failed(world, client_id);
         return;
     }
@@ -462,7 +462,7 @@ pub(crate) fn handle_request_pet_get_item(world: &mut World, client_id: u32, bod
     }
     world.objects.add_components(
         &pet_oid,
-        crate::model::components::summons::SummonPickup {
+        data::model::components::summons::SummonPickup {
             item_object_id: item_oid,
         },
     );
@@ -478,7 +478,7 @@ pub(crate) fn handle_request_pet_get_item(world: &mut World, client_id: u32, bod
 pub(crate) fn pet_pickup_think(world: &mut World, pet_oid: i32) -> bool {
     let Some(order) = world
         .objects
-        .get_component::<crate::model::components::summons::SummonPickup>(&pet_oid)
+        .get_component::<data::model::components::summons::SummonPickup>(&pet_oid)
         .copied()
     else {
         return false;
@@ -487,7 +487,7 @@ pub(crate) fn pet_pickup_think(world: &mut World, pet_oid: i32) -> bool {
     // `checkTargetLost` — someone else lifted it, or it decayed.
     let gone = !world
         .objects
-        .has_component::<crate::model::components::commerce::GroundItem>(&item_oid);
+        .has_component::<data::model::components::commerce::GroundItem>(&item_oid);
     if gone || helpers::is_dead(world, pet_oid) {
         end_pickup(world, pet_oid);
         return false;
@@ -515,11 +515,11 @@ pub(crate) fn pet_pickup_think(world: &mut World, pet_oid: i32) -> bool {
 fn end_pickup(world: &mut World, pet_oid: i32) {
     world
         .objects
-        .remove_component::<crate::model::components::summons::SummonPickup>(&pet_oid);
+        .remove_component::<data::model::components::summons::SummonPickup>(&pet_oid);
     // Java puts back the follow status it saved: a pet on Hold stays put.
     let hold = world
         .objects
-        .has_component::<crate::model::components::summons::SummonHold>(&pet_oid);
+        .has_component::<data::model::components::summons::SummonHold>(&pet_oid);
     if let Some(l) = world.objects.get_component_mut::<ServitorOf>(&pet_oid) {
         l.following = !hold;
     }
@@ -532,8 +532,8 @@ fn end_pickup(world: &mut World, pet_oid: i32) {
 /// pet has no party of its own. In a party that is not finders-keepers the
 /// item goes to the party's distribution instead of the pet's bag.
 fn pet_pickup_item(world: &mut World, pet_oid: i32, item_oid: i32) {
-    use crate::model::components::commerce::GroundItem;
-    use crate::network::server_packets::{SmParam, sm_ids};
+    use data::model::components::commerce::GroundItem;
+    use network::server_packets::{SmParam, sm_ids};
     let Some(owner_oid) = super::owner_of(world, pet_oid) else {
         return;
     };
@@ -558,7 +558,7 @@ fn pet_pickup_item(world: &mut World, pet_oid: i32, item_oid: i32) {
         return;
     }
     // `FortSiegeManager.isCombat(target.getId())`.
-    if g.item_id == crate::model::fort::COMBAT_FLAG {
+    if g.item_id == data::model::fort::COMBAT_FLAG {
         return;
     }
     // `getDropProtection().tryPickUp(this)` → `tryPickUp(getOwner())`.
@@ -576,14 +576,11 @@ fn pet_pickup_item(world: &mut World, pet_oid: i32, item_oid: i32) {
     // (anything but finders-keepers).
     let sharing_party = world
         .objects
-        .get_component::<crate::model::components::social::PartyRef>(&owner_oid)
+        .get_component::<data::model::components::social::PartyRef>(&owner_oid)
         .map(|r| r.0)
         .filter(|id| {
             world.parties.get(id).is_some_and(|p| {
-                !matches!(
-                    p.distribution,
-                    crate::model::party::LootRule::FindersKeepers
-                )
+                !matches!(p.distribution, data::model::party::LootRule::FindersKeepers)
             })
         });
     // `_inventory.validateCapacity(target)` — the pet's own bag, not the
@@ -606,7 +603,7 @@ fn pet_pickup_item(world: &mut World, pet_oid: i32, item_oid: i32) {
             world, owner_oid, g.owner_id,
         )
     {
-        let (id, params) = if g.item_id == crate::data::item_data::ADENA_ID {
+        let (id, params) = if g.item_id == data::item_data::ADENA_ID {
             (
                 sm_ids::YOU_HAVE_FAILED_TO_PICK_UP_S1_ADENA,
                 vec![SmParam::Long(g.count)],
@@ -640,7 +637,7 @@ fn pet_pickup_item(world: &mut World, pet_oid: i32, item_oid: i32) {
     }
     crate::game_loop::items::ground_items::despawn_ground_item(world, item_oid, region);
     let src = g.carried.unwrap_or_else(|| {
-        crate::model::inventory::ItemInstance::detached(0, g.item_id, g.count, g.enchant)
+        data::model::inventory::ItemInstance::detached(0, g.item_id, g.count, g.enchant)
     });
 
     // "Herbs": used on the spot through the item's handler, then destroyed
@@ -654,14 +651,14 @@ fn pet_pickup_item(world: &mut World, pet_oid: i32, item_oid: i32) {
     if let Some(handler) = herb_handler {
         let World { data, objects, .. } = world;
         if let Some(pi) =
-            objects.get_component_mut::<crate::model::inventory::PetInventory>(&owner_oid)
+            objects.get_component_mut::<data::model::inventory::PetInventory>(&owner_oid)
         {
             pi.0.insert_moved(&data.item_data, item_oid, &src, g.count);
         }
         super::pet_items::use_item(world, owner_oid, pet_oid, item_oid, handler);
         if let Some(pi) = world
             .objects
-            .get_component_mut::<crate::model::inventory::PetInventory>(&owner_oid)
+            .get_component_mut::<data::model::inventory::PetInventory>(&owner_oid)
         {
             pi.0.remove_by_object_id(item_oid, g.count);
         }
@@ -670,7 +667,7 @@ fn pet_pickup_item(world: &mut World, pet_oid: i32, item_oid: i32) {
         return;
     }
 
-    let (id, params) = if g.item_id == crate::data::item_data::ADENA_ID {
+    let (id, params) = if g.item_id == data::item_data::ADENA_ID {
         (
             sm_ids::YOUR_PET_PICKED_UP_S1_ADENA,
             vec![SmParam::Long(g.count)],
@@ -701,7 +698,7 @@ fn pet_pickup_item(world: &mut World, pet_oid: i32, item_oid: i32) {
     // measured from the owner.
     let owner_at = maybe_position(world, owner_oid).map(|p| (p.x, p.y));
     if let (Some(party_id), Some(owner_at)) = (sharing_party, owner_at) {
-        if g.item_id == crate::data::item_data::ADENA_ID {
+        if g.item_id == data::item_data::ADENA_ID {
             crate::game_loop::party::distribute_item(
                 world, party_id, owner_oid, g.item_id, g.count, owner_at,
             );
@@ -746,7 +743,7 @@ fn pet_pickup_item(world: &mut World, pet_oid: i32, item_oid: i32) {
     }
 
     let World { data, objects, .. } = world;
-    if let Some(pi) = objects.get_component_mut::<crate::model::inventory::PetInventory>(&owner_oid)
+    if let Some(pi) = objects.get_component_mut::<data::model::inventory::PetInventory>(&owner_oid)
     {
         pi.0.insert_moved(&data.item_data, item_oid, &src, g.count);
     }
@@ -759,7 +756,7 @@ fn pet_pickup_item(world: &mut World, pet_oid: i32, item_oid: i32) {
 pub(crate) fn pet_inventory_has_room(world: &World, owner_oid: i32, item_id: i32) -> bool {
     let Some(pi) = world
         .objects
-        .get_component::<crate::model::inventory::PetInventory>(&owner_oid)
+        .get_component::<data::model::inventory::PetInventory>(&owner_oid)
     else {
         return false;
     };
@@ -781,7 +778,7 @@ pub(crate) fn pet_inventory_has_room(world: &World, owner_oid: i32, item_id: i32
 fn unequip_items_this_pet_cannot_wear(world: &mut World, owner_oid: i32, pet_oid: i32) {
     let worn: Vec<(i32, i32)> = world
         .objects
-        .get_component::<crate::model::inventory::PetInventory>(&owner_oid)
+        .get_component::<data::model::inventory::PetInventory>(&owner_oid)
         .map(|pi| {
             pi.0.equipped_items()
                 .iter()
@@ -803,7 +800,7 @@ fn unequip_items_this_pet_cannot_wear(world: &mut World, owner_oid: i32, pet_oid
     }
     if let Some(pi) = world
         .objects
-        .get_component_mut::<crate::model::inventory::PetInventory>(&owner_oid)
+        .get_component_mut::<data::model::inventory::PetInventory>(&owner_oid)
     {
         for object_id in failing {
             pi.0.unequip_item(object_id);

@@ -8,11 +8,11 @@
 use super::*;
 use crate::game_loop::character::inventory;
 
-use crate::data::castle_siege_guards::SiegeGuardHolder;
-use crate::data::zone_data::{Zone, ZoneKind};
 use crate::game_loop::siege::{handle_mercenary_confirm, use_mercenary_ticket};
-use crate::model::Player;
-use crate::model::clan::Clan;
+use data::castle_siege_guards::SiegeGuardHolder;
+use data::model::Player;
+use data::model::clan::Clan;
+use data::zone_data::{Zone, ZoneKind};
 
 const CASTLE: i32 = 3;
 const LORD: i32 = 9601;
@@ -28,7 +28,7 @@ fn siege_zone(castle_id: i32) -> Zone {
         name: format!("test_siege_{castle_id}"),
         kind: ZoneKind::Siege,
         territory: Territory {
-            form: crate::data::spawn_data::ZoneForm::Cuboid {
+            form: data::spawn_data::ZoneForm::Cuboid {
                 x1: -2000,
                 x2: 2000,
                 y1: -2000,
@@ -296,7 +296,7 @@ fn mercenaries_cannot_be_posted_once_the_siege_starts() {
 #[test]
 fn posted_mercenaries_spawn_when_the_siege_starts() {
     let (mut world, _rx) = merc_world(5);
-    let mut t = crate::data::npc_data::default_template(GUARD_NPC);
+    let mut t = data::npc_data::default_template(GUARD_NPC);
     t.type_name = "Defender".into();
     t.name = "Mercenary".into();
     t.level = 60;
@@ -372,13 +372,13 @@ fn a_change_of_ownership_clears_the_postings() {
 fn an_owned_castle_fights_with_its_mercenaries_alone() {
     const GARRISON_NPC: i32 = 35085;
     let (mut world, _rx, mut db_rx) = merc_world_db(5);
-    let mut t = crate::data::npc_data::default_template(GUARD_NPC);
+    let mut t = data::npc_data::default_template(GUARD_NPC);
     t.type_name = "Defender".into();
     world.data.npc_data.insert_for_test(t);
     world
         .data
         .npc_data
-        .insert_for_test(crate::data::npc_data::default_template(GARRISON_NPC));
+        .insert_for_test(data::npc_data::default_template(GARRISON_NPC));
     world.siege_guards.insert(
         CASTLE,
         vec![model::siege::StationedGuard {

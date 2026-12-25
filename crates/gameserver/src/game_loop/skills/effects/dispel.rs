@@ -5,11 +5,11 @@
 use super::buffs_snapshot;
 use super::handle_buff_expire;
 use crate::game_loop::helpers::is_dead;
-use crate::model::components::stats::StatModifiers;
-use crate::model::skill::BuffSlot;
-use crate::model::skill::Skill;
-use crate::model::skill::effects::DispelSlot;
 use crate::world::World;
+use data::model::components::stats::StatModifiers;
+use data::model::skill::BuffSlot;
+use data::model::skill::Skill;
+use data::model::skill::effects::DispelSlot;
 /// `DispelBySlotMyself.instant` — same shape as `DispelBySlot` with two
 /// differences that both matter: the list carries **no levels** (every level
 /// of a listed abnormal goes), and an **`irreplaceableBuff` is spared**, which
@@ -132,9 +132,9 @@ pub(crate) fn cancel_steal_effects(
                 .objects
                 .get_component::<StatModifiers>(&target_oid)
                 .map(|m| {
-                    crate::model::stat_finalize::finalize(
+                    data::model::stat_finalize::finalize(
                         m,
-                        crate::model::stats::Stat::ResistDispelBuff,
+                        data::model::stats::Stat::ResistDispelBuff,
                         1.0,
                     )
                 })
@@ -223,7 +223,7 @@ pub(crate) fn steal_abnormal(
     if caster_oid == target_oid
         || !world
             .objects
-            .has_component::<crate::model::Player>(&target_oid)
+            .has_component::<data::model::Player>(&target_oid)
     {
         return;
     }
@@ -276,7 +276,7 @@ pub(super) fn abnormal_time_change(
     time: i32,
     debuff: bool,
 ) {
-    use crate::model::components::skills::Buffs;
+    use data::model::components::skills::Buffs;
     let now = world.tick;
     let picked: Vec<(i32, i32)> = world
         .objects

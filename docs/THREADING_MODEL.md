@@ -306,9 +306,9 @@ functions called in the §2 order. Presence-based components (`Movement`,
 `Casting`, `Intent`) exist only while that state is active, so a sweep visits
 exactly the movers and casters rather than 34.9k idle NPCs.
 
-The component split itself is `crates/gameserver/src/store.rs` (the
+The component split itself is `crates/data/src/store.rs` (the
 `object_id → Entity` index; `Entity` never leaves that file) and
-`crates/gameserver/src/model/components/`.
+`crates/data/src/model/components/`.
 
 ---
 

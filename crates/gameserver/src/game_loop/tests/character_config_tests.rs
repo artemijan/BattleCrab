@@ -8,12 +8,12 @@
 //! test at the shipped value cannot tell a wired key from a constant.
 
 use super::*;
-use crate::config::character::CharacterConfig;
+use data::config::character::CharacterConfig;
 
 /// The parse, against the shipped file.
 #[test]
 fn the_cap_keys_parse_to_the_shipped_values() {
-    let c = CharacterConfig::load_from(crate::data::DIST_GAME);
+    let c = CharacterConfig::load_from(data::DIST_GAME);
     assert_eq!(c.max_run_speed_summon, 350.0, "MaxRunSpeedSummon");
     assert_eq!(c.max_hp, 150_000.0, "MaxHP");
     assert_eq!(c.max_sp, 50_000_000_000, "MaxSp");
@@ -43,7 +43,7 @@ fn a_negative_max_sp_means_unlimited_not_zero() {
 /// an impossibility.
 #[test]
 fn the_debuff_land_rate_clamp_follows_the_config_keys() {
-    use crate::model::formulas::land_rate::{LandRateBounds, calc_effect_land_rate};
+    use data::model::formulas::land_rate::{LandRateBounds, calc_effect_land_rate};
     // A wildly favourable matchup clamps down to the ceiling, a hopeless one
     // up to the floor.
     let rate = |b: LandRateBounds, target_level: i32| {
@@ -85,7 +85,7 @@ fn player_max_hp_is_capped_by_the_config_key() {
     let uncapped = model::max_vitals::calc_max_hp(
         &data,
         &t,
-        &crate::model::components::stats::BaseStats::from_template(&t),
+        &data::model::components::stats::BaseStats::from_template(&t),
         80,
         None,
         &mods,
@@ -97,7 +97,7 @@ fn player_max_hp_is_capped_by_the_config_key() {
     let capped = model::max_vitals::calc_max_hp(
         &data,
         &t,
-        &crate::model::components::stats::BaseStats::from_template(&t),
+        &data::model::components::stats::BaseStats::from_template(&t),
         80,
         None,
         &mods,
@@ -121,7 +121,7 @@ fn player_max_hp_is_capped_by_the_config_key() {
     let lifted = model::max_vitals::calc_max_hp(
         &data,
         &t,
-        &crate::model::components::stats::BaseStats::from_template(&t),
+        &data::model::components::stats::BaseStats::from_template(&t),
         80,
         Some(&inventory),
         &mods,
@@ -133,7 +133,7 @@ fn player_max_hp_is_capped_by_the_config_key() {
 /// shared NPC finalizer applies neither, because a plain NPC is uncapped.
 #[test]
 fn the_summon_speed_cap_is_separate_from_the_players() {
-    let c = CharacterConfig::load_from(crate::data::DIST_GAME);
+    let c = CharacterConfig::load_from(data::DIST_GAME);
     assert_eq!(c.max_run_speed, 300.0, "players");
     assert_eq!(c.max_run_speed_summon, 350.0, "summons");
     assert!(
@@ -141,7 +141,7 @@ fn the_summon_speed_cap_is_separate_from_the_players() {
         "collapsing the two would silently slow every summon to the player cap"
     );
     // The cap reaches the stat layer through `CombatCaps`.
-    let caps = crate::data::CombatCaps::default();
+    let caps = data::CombatCaps::default();
     assert_eq!(caps.max_run_speed_summon, 350.0);
 }
 
@@ -154,7 +154,7 @@ fn the_summon_speed_cap_is_separate_from_the_players() {
 /// nothing is the value, not the port.
 #[test]
 fn the_protection_and_karma_keys_parse_to_the_shipped_values() {
-    let c = CharacterConfig::load_from(crate::data::DIST_GAME);
+    let c = CharacterConfig::load_from(data::DIST_GAME);
     assert_eq!(c.player_spawn_protection, 600, "PlayerSpawnProtection");
     assert_eq!(c.player_teleport_protection, 0, "never arms here");
     assert!(c.offset_on_teleport_enabled);
@@ -283,8 +283,8 @@ fn a_zero_teleport_protection_never_arms() {
 /// not the empty default.
 #[test]
 fn the_enchant_and_augment_keys_parse_to_the_shipped_values() {
-    use crate::model::punishment::IllegalActionPunishment;
-    let c = CharacterConfig::load_from(crate::data::DIST_GAME);
+    use data::model::punishment::IllegalActionPunishment;
+    let c = CharacterConfig::load_from(data::DIST_GAME);
     assert!(c.disable_over_enchanting);
     assert!(c.over_enchant_protection);
     assert_eq!(c.over_enchant_punishment, IllegalActionPunishment::Jail);
@@ -315,7 +315,7 @@ fn the_enchant_and_augment_keys_parse_to_the_shipped_values() {
 /// correct for as long as this holds.
 #[test]
 fn no_item_on_this_dist_is_pvp_flagged() {
-    let dir = format!("{}data/stats/items", crate::data::DIST_GAME);
+    let dir = format!("{}data/stats/items", data::DIST_GAME);
     let mut scanned = 0usize;
     let mut flagged = Vec::new();
     for entry in std::fs::read_dir(&dir).expect("the dist item directory") {
@@ -341,13 +341,13 @@ fn no_item_on_this_dist_is_pvp_flagged() {
 /// it (`binarySearch(...) < 0 && _enchantable`).
 #[test]
 fn the_enchant_blacklist_vetoes_an_otherwise_enchantable_item() {
-    use crate::data::enchant_data::TargetGates;
+    use data::enchant_data::TargetGates;
     let plain = TargetGates::default();
     let listed = TargetGates { blacklisted: true };
     assert!(!plain.blacklisted);
     assert!(listed.blacklisted);
     // The dist's own list is what feeds it.
-    let c = CharacterConfig::load_from(crate::data::DIST_GAME);
+    let c = CharacterConfig::load_from(data::DIST_GAME);
     assert!(c.enchant_black_list.binary_search(&7816).is_ok());
     assert!(c.enchant_black_list.binary_search(&57).is_err(), "adena");
 }
@@ -357,7 +357,7 @@ fn the_enchant_blacklist_vetoes_an_otherwise_enchantable_item() {
 /// ceiling; all three are then the highest range + 1.
 #[test]
 fn the_enchant_ceilings_derive_as_salvation_does() {
-    use crate::data::item_data::{TYPE2_ACCESSORY, TYPE2_SHIELD_ARMOR, TYPE2_WEAPON};
+    use data::item_data::{TYPE2_ACCESSORY, TYPE2_SHIELD_ARMOR, TYPE2_WEAPON};
     let e = &dist::game_data().enchant;
     assert_eq!(e.max_weapon_enchant, 30, "WEAPON groups' 29, + 1");
     assert_eq!(e.max_armor_enchant, 30, "ARMOR groups' 29, + 1");
@@ -376,7 +376,7 @@ fn the_enchant_ceilings_derive_as_salvation_does() {
 /// string (`30mins`) rather than a number.
 #[test]
 fn the_clan_and_ally_keys_parse_to_the_shipped_values() {
-    let c = CharacterConfig::load_from(crate::data::DIST_GAME);
+    let c = CharacterConfig::load_from(data::DIST_GAME);
     assert_eq!(c.alt_clan_join_days, 1, "DaysBeforeJoinAClan");
     assert_eq!(c.alt_clan_create_days, 10, "DaysBeforeCreateAClan");
     assert_eq!(c.alt_clan_dissolve_days, 7, "DaysToPassToDissolveAClan");
@@ -446,7 +446,7 @@ fn the_clan_join_and_create_penalties_follow_their_keys() {
 #[test]
 fn each_ally_penalty_type_reads_its_own_key() {
     use crate::game_loop::clans::alliance::ally_penalty_ms;
-    use crate::model::clan::{
+    use data::model::clan::{
         ALLY_PENALTY_TYPE_CLAN_DISMISSED, ALLY_PENALTY_TYPE_CLAN_LEAVED,
         ALLY_PENALTY_TYPE_DISMISS_CLAN, ALLY_PENALTY_TYPE_DISSOLVE_ALLY,
     };
@@ -496,7 +496,7 @@ fn each_ally_penalty_type_reads_its_own_key() {
 /// passes the `Item` for exactly this reason.
 #[test]
 fn the_over_enchant_sweep_destroys_only_the_offending_instance() {
-    use crate::model::inventory::Inventory;
+    use data::model::inventory::Inventory;
 
     let (mut world, _db_rx, _link_rx) = combat_test_world();
     world.data.item_data = dist::items_owned();
@@ -545,8 +545,8 @@ fn the_over_enchant_sweep_destroys_only_the_offending_instance() {
 /// (two chat lines and a banner) and punishes; a GM is exempt.
 #[test]
 fn using_an_over_enchanted_item_destroys_it_and_warns() {
-    use crate::model::inventory::Inventory;
-    use crate::model::punishment::IllegalActionPunishment;
+    use data::model::inventory::Inventory;
+    use data::model::punishment::IllegalActionPunishment;
 
     let (mut world, _db_rx, _link_rx) = combat_test_world();
     world.data.item_data = dist::items_owned();
@@ -593,7 +593,7 @@ fn using_an_over_enchanted_item_destroys_it_and_warns() {
 /// per branch, so the two booleans are the interesting part.
 #[test]
 fn the_interruption_keys_parse_to_the_shipped_values() {
-    let c = CharacterConfig::load_from(crate::data::DIST_GAME);
+    let c = CharacterConfig::load_from(data::DIST_GAME);
     assert!(c.alt_game_cancel_cast, "`cast` enables the cast branch");
     assert!(!c.alt_game_cancel_bow, "…and leaves the bow branch off");
     assert!(!c.alt_game_stun_break, "BreakStun");
@@ -611,7 +611,7 @@ fn the_interruption_keys_parse_to_the_shipped_values() {
 /// the key was set.
 #[test]
 fn a_cast_is_only_interruptible_while_the_cast_branch_is_on() {
-    use crate::model::formulas::progression::calc_atk_break;
+    use data::model::formulas::progression::calc_atk_break;
     // A roll of 0 breaks whenever the branch applies at all.
     assert!(
         calc_atk_break(100.0, 1.0, 0, 0.0, 1.0, true),
@@ -692,7 +692,7 @@ fn a_roll_coexists_with_a_live_read_borrow_of_the_world() {
 /// of why the reuse-override pair is inert.
 #[test]
 fn the_cooldown_and_persistence_keys_parse_to_the_shipped_values() {
-    let c = CharacterConfig::load_from(crate::data::DIST_GAME);
+    let c = CharacterConfig::load_from(data::DIST_GAME);
     assert_eq!(c.armor_set_equip_active_skill_reuse_ms, 60_000);
     assert_eq!(c.item_equip_active_skill_reuse_ms, 300_000);
     assert!(c.store_ui_settings);
@@ -714,7 +714,7 @@ fn the_cooldown_and_persistence_keys_parse_to_the_shipped_values() {
 /// fallback — so the test pins both arms.
 #[test]
 fn armour_set_actives_are_granted_on_cooldown() {
-    use crate::model::components::skills::Reuses;
+    use data::model::components::skills::Reuses;
 
     let (mut world, _db_rx, _link_rx) = combat_test_world();
     let _rx = ingame_caster(&mut world, 1, 3001, 0, 0);
@@ -756,7 +756,7 @@ fn armour_set_actives_are_granted_on_cooldown() {
 /// `0` disables the stamp outright, which is Java's `> 0` guard.
 #[test]
 fn a_zero_armour_set_reuse_stamps_nothing() {
-    use crate::model::components::skills::Reuses;
+    use data::model::components::skills::Reuses;
     let (mut world, _db_rx, _link_rx) = combat_test_world();
     let _rx = ingame_caster(&mut world, 1, 3001, 0, 0);
     world.data.skill_data.insert_for_test(Skill {
@@ -786,7 +786,7 @@ fn a_zero_armour_set_reuse_stamps_nothing() {
 
 #[test]
 fn the_creation_and_loot_keys_parse_to_the_shipped_values() {
-    let c = CharacterConfig::load_from(crate::data::DIST_GAME);
+    let c = CharacterConfig::load_from(data::DIST_GAME);
     assert_eq!(c.starting_level, 1, "Java's `> 1` guard never fires");
     assert_eq!(c.starting_sp, 0, "…nor its `> 0`");
     assert!(
@@ -813,7 +813,7 @@ fn herbs_are_excluded_from_ordinary_auto_loot() {
     const HERB: i32 = 8_600;
     const PLAIN: i32 = 8_601;
     for (id, herb) in [(HERB, true), (PLAIN, false)] {
-        let mut t = crate::data::item_data::template::ItemTemplate::default();
+        let mut t = data::item_data::template::ItemTemplate::default();
         t.item_id = id;
         t.ex_immediate_effect = herb;
         world.data.item_data.insert_for_test(t);
@@ -848,7 +848,7 @@ fn the_auto_loot_id_list_overrides_every_other_flag() {
     use crate::game_loop::combat::death::auto_loots_for_test as auto_loots;
     let (mut world, _db_rx, _link_rx) = combat_test_world();
     const HERB: i32 = 8_602;
-    let mut t = crate::data::item_data::template::ItemTemplate::default();
+    let mut t = data::item_data::template::ItemTemplate::default();
     t.item_id = HERB;
     t.ex_immediate_effect = true;
     world.data.item_data.insert_for_test(t);
@@ -869,7 +869,7 @@ fn the_auto_loot_id_list_overrides_every_other_flag() {
 /// name reads as in chat.
 #[test]
 fn forbidden_names_are_matched_as_substrings() {
-    let c = CharacterConfig::load_from(crate::data::DIST_GAME);
+    let c = CharacterConfig::load_from(data::DIST_GAME);
     let rejected = |name: &str| {
         let lowered = name.to_ascii_lowercase();
         c.forbidden_names
@@ -890,7 +890,7 @@ fn forbidden_names_are_matched_as_substrings() {
 #[test]
 fn character_create_refuses_a_forbidden_name() {
     use crate::game_loop::client::lobby::handle_character_create;
-    use crate::network::server_packets::opcodes;
+    use network::server_packets::opcodes;
 
     let (mut world, _db_rx, _link_rx) = combat_test_world();
     let (out_tx, mut out_rx) = tokio::sync::mpsc::unbounded_channel();
@@ -919,7 +919,7 @@ fn character_create_refuses_a_forbidden_name() {
 
 #[test]
 fn the_subclass_keys_parse_to_the_shipped_values() {
-    let c = CharacterConfig::load_from(crate::data::DIST_GAME);
+    let c = CharacterConfig::load_from(data::DIST_GAME);
     assert_eq!(c.base_subclass_level, 40);
     assert_eq!(c.max_subclass_level, 80);
     assert_eq!(c.base_dualclass_level, 85);
@@ -981,7 +981,7 @@ fn a_subclass_stops_at_its_own_ceiling_and_the_base_class_does_not() {
 
 #[test]
 fn the_last_character_keys_parse_to_the_shipped_values() {
-    let c = CharacterConfig::load_from(crate::data::DIST_GAME);
+    let c = CharacterConfig::load_from(data::DIST_GAME);
     assert_eq!(c.max_personal_fame_points, 100_000);
     assert_eq!(c.fortress_zone_fame_task_frequency, 300);
     assert_eq!(c.fortress_zone_fame_acquire_points, 31);
@@ -1033,7 +1033,7 @@ fn fame_is_clamped_to_max_personal_fame_points() {
 /// property of that table meeting `MaximumPlayerLevel`.
 fn capped_world() -> (World, db::CmdRx, UnboundedReceiver<LoginLinkCommand>) {
     let (mut world, db, l) = combat_test_world();
-    world.data.experience = crate::data::ExperienceData::load_from(crate::data::DIST_GAME).into();
+    world.data.experience = data::ExperienceData::load_from(data::DIST_GAME).into();
     (world, db, l)
 }
 
@@ -1042,7 +1042,7 @@ fn capped_world() -> (World, db::CmdRx, UnboundedReceiver<LoginLinkCommand>) {
 /// against the incremented value — so the field carries 111 for a shipped 110.
 #[test]
 fn maximum_player_level_is_stored_incremented_as_java_stores_it() {
-    let c = CharacterConfig::load_from(crate::data::DIST_GAME);
+    let c = CharacterConfig::load_from(data::DIST_GAME);
     assert_eq!(
         c.maximum_player_level, 111,
         "`MaximumPlayerLevel = 110` in Player.ini, plus Java's `++`"

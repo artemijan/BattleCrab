@@ -2,18 +2,18 @@
 //! `ValidatePosition`) and the path-worker reply handler (`handle_path_result`).
 
 use crate::game_loop::helpers;
-use crate::model::components;
+use data::model::components;
 
-use crate::geo::worker::{PathEvent, PathRequest};
-use crate::model::Player;
+use data::model::Player;
+use geo::worker::{PathEvent, PathRequest};
 
-use crate::model::movement::GeoPath;
-use crate::network::client_packets as cp;
-use crate::network::server_packets;
 use crate::world::World;
+use data::model::movement::GeoPath;
+use network::client_packets as cp;
+use network::server_packets;
 
 use crate::game_loop::net::broadcast;
-use crate::model;
+use data::model;
 
 /// Port of `clientpackets/MoveToLocation.runImpl` +
 /// `Creature.moveToLocation`'s geodata movement checks: the requested
@@ -161,7 +161,7 @@ pub(crate) fn handle_move_to_location(world: &mut World, client_id: u32, body: &
     let zone_point = world
         .objects
         .get_component::<Player>(&object_id)
-        .is_some_and(|p| p.tele_mode == crate::enums::AdminTeleportType::ZonePoint);
+        .is_some_and(|p| p.tele_mode == data::enums::AdminTeleportType::ZonePoint);
     if take_admin_tele_mode(
         world,
         object_id,
@@ -305,21 +305,21 @@ fn take_admin_tele_mode(
     let mode = world
         .objects
         .get_component::<Player>(&object_id)
-        .map_or(crate::enums::AdminTeleportType::Normal, |p| p.tele_mode);
+        .map_or(data::enums::AdminTeleportType::Normal, |p| p.tele_mode);
     let (x, y, z) = dest;
     match mode {
-        crate::enums::AdminTeleportType::Normal => return false,
-        crate::enums::AdminTeleportType::ZonePoint => {
+        data::enums::AdminTeleportType::Normal => return false,
+        data::enums::AdminTeleportType::ZonePoint => {
             crate::game_loop::admin::zone_build::add_point(world, object_id, client_id, dest);
             helpers::send_action_failed(world, client_id);
             return true;
         }
-        crate::enums::AdminTeleportType::Demonic => {
+        data::enums::AdminTeleportType::Demonic => {
             helpers::send_action_failed(world, client_id);
             crate::game_loop::death::teleport_player(world, object_id, x, y, z);
-            set_tele_mode(world, object_id, crate::enums::AdminTeleportType::Normal);
+            set_tele_mode(world, object_id, data::enums::AdminTeleportType::Normal);
         }
-        crate::enums::AdminTeleportType::Sayune => {
+        data::enums::AdminTeleportType::Sayune => {
             // `ExFlyMove` to the GM, `setXYZ`, then `ExFlyMoveBroadcast` to
             // the known players. The broadcast is built after the move, so
             // its "current" location is already the destination, as in Java.
@@ -345,9 +345,9 @@ fn take_admin_tele_mode(
                     dest,
                 ),
             );
-            set_tele_mode(world, object_id, crate::enums::AdminTeleportType::Normal);
+            set_tele_mode(world, object_id, data::enums::AdminTeleportType::Normal);
         }
-        crate::enums::AdminTeleportType::Charge => {
+        data::enums::AdminTeleportType::Charge => {
             // Java: `setXYZ` first, then MagicSkillUse(30012, lvl 10, 500ms) →
             // FlyToLocation(CHARGE) → MagicSkillLaunched, all to self and known
             // players, then ActionFailed. Because `setXYZ` runs first, Java's
@@ -371,7 +371,7 @@ fn take_admin_tele_mode(
                         (object_id, x, y, z),
                         world
                             .objects
-                            .get_component::<crate::model::components::space::GroundSkillTarget>(
+                            .get_component::<data::model::components::space::GroundSkillTarget>(
                                 &object_id,
                             )
                             .map(|g| (g.x, g.y, g.z)),
@@ -383,7 +383,7 @@ fn take_admin_tele_mode(
                     )
                 })
                 .unwrap_or_default();
-            slide_to(world, object_id, dest, crate::enums::FlyType::Charge);
+            slide_to(world, object_id, dest, data::enums::FlyType::Charge);
             // The two skill packets bracket the fly in Java; the fly itself is
             // sent by `slide_to`, which also moves the server position.
             broadcast::broadcast_including_self(world, object_id, &skill_use);
@@ -406,7 +406,7 @@ fn take_admin_tele_mode(
 const CHARGE_SKILL_ID: i32 = 30012;
 const CHARGE_SKILL_LEVEL: i32 = 10;
 
-fn set_tele_mode(world: &mut World, object_id: i32, mode: crate::enums::AdminTeleportType) {
+fn set_tele_mode(world: &mut World, object_id: i32, mode: data::enums::AdminTeleportType) {
     if let Some(p) = world.objects.get_component_mut::<Player>(&object_id) {
         p.tele_mode = mode;
     }
@@ -440,7 +440,7 @@ pub(crate) fn slide_to(
     world: &mut World,
     object_id: i32,
     dest: (i32, i32, i32),
-    fly_type: crate::enums::FlyType,
+    fly_type: data::enums::FlyType,
 ) {
     slide_to_timed(world, object_id, dest, fly_type, Default::default());
 }
@@ -450,8 +450,8 @@ pub(crate) fn slide_to_timed(
     world: &mut World,
     object_id: i32,
     dest: (i32, i32, i32),
-    fly_type: crate::enums::FlyType,
-    timing: crate::model::skill::effects::FlyTiming,
+    fly_type: data::enums::FlyType,
+    timing: data::model::skill::effects::FlyTiming,
 ) {
     let Some(from) = maybe_position(world, object_id) else {
         return;
@@ -727,7 +727,7 @@ pub(crate) fn intention_move_to(
     // whatever `PATHFINDING` says.
     let in_vehicle = world
         .objects
-        .has_component::<crate::model::boat::InVehicle>(&object_id);
+        .has_component::<data::model::boat::InVehicle>(&object_id);
     if !floating
         && !cursor_key
         && !in_vehicle
@@ -854,7 +854,7 @@ pub(crate) fn handle_path_result(world: &mut World, ev: PathEvent) {
     if !is_player
         && let Some(ai) = world
             .objects
-            .get_component_mut::<crate::model::npc::NpcAi>(&object_id)
+            .get_component_mut::<data::model::npc::NpcAi>(&object_id)
     {
         ai.pawn_offset = 0;
     }
@@ -1004,7 +1004,7 @@ pub(crate) fn handle_validate_position(world: &mut World, client_id: u32, body: 
     // `if (player.isInVehicle()) return`: they are where the vehicle is.
     if world
         .objects
-        .has_component::<crate::model::boat::InVehicle>(&object_id)
+        .has_component::<data::model::boat::InVehicle>(&object_id)
     {
         return;
     }
@@ -1111,8 +1111,8 @@ pub(crate) fn handle_validate_position(world: &mut World, client_id: u32, body: 
     let move_speed = speeds.move_speed();
     let mut clear_blink = false;
     let zone_cell_before = (
-        pos.x >> crate::data::zone_data::ZONE_SHIFT,
-        pos.y >> crate::data::zone_data::ZONE_SHIFT,
+        pos.x >> data::zone_data::ZONE_SHIFT,
+        pos.y >> data::zone_data::ZONE_SHIFT,
     );
     if (sdx * sdx + sdy * sdy + sdz * sdz).sqrt() > move_speed {
         if player.blink_active {
@@ -1154,7 +1154,7 @@ pub(crate) fn handle_validate_position(world: &mut World, client_id: u32, body: 
 
     if clear_blink {
         world.scheduler.schedule(
-            world.tick + crate::model::ticks::ms_to_ticks(100),
+            world.tick + data::model::ticks::ms_to_ticks(100),
             crate::scheduler::ScheduledTask::ClearBlink { object_id },
         );
     }
@@ -1167,8 +1167,8 @@ pub(crate) fn handle_validate_position(world: &mut World, client_id: u32, body: 
     super::visibility::update_region(world, object_id);
     let zone_cell_after = pos_of(world, object_id).map(|(x, y, _)| {
         (
-            x >> crate::data::zone_data::ZONE_SHIFT,
-            y >> crate::data::zone_data::ZONE_SHIFT,
+            x >> data::zone_data::ZONE_SHIFT,
+            y >> data::zone_data::ZONE_SHIFT,
         )
     });
     if zone_cell_after.is_some_and(|c| c != zone_cell_before) {
@@ -1208,7 +1208,7 @@ pub(crate) fn handle_cannot_move_anymore(world: &mut World, client_id: u32, body
             .objects
             .get_component::<components::combat::Intent>(&object_id)
             .map(|i| i.0),
-        Some(crate::model::PlayerIntent::Cast { .. })
+        Some(data::model::PlayerIntent::Cast { .. })
     );
     if cast || is_move_to_intention(world, object_id) {
         crate::game_loop::combat::set_player_idle_intention(world, object_id);
@@ -1327,14 +1327,14 @@ pub(crate) fn handle_cannot_move_anymore_in_vehicle(
         return;
     };
     // `player.isInBoat() && player.getBoat().getObjectId() == _boatId`.
-    use crate::model::boat::InVehicle;
+    use data::model::boat::InVehicle;
     let aboard = world
         .objects
         .get_component::<InVehicle>(&object_id)
         .is_some_and(|v| v.boat_object_id == boat_id)
         && world
             .objects
-            .has_component::<crate::model::boat::Boat>(&boat_id);
+            .has_component::<data::model::boat::Boat>(&boat_id);
     if !aboard {
         return;
     }
@@ -1362,7 +1362,7 @@ pub(crate) fn handle_cannot_move_anymore_in_vehicle(
 /// it has despawned.
 ///
 /// Delegates to the geo layer's own accessor so there is exactly one
-/// implementation; `crate::geo` cannot depend on `game_loop`, so the
+/// implementation; `geo` cannot depend on `game_loop`, so the
 /// definition has to live down there.
 pub(crate) fn pos_of(world: &World, object_id: i32) -> Option<(i32, i32, i32)> {
     crate::game_loop::space::distance::position_of(world, object_id)
@@ -1477,7 +1477,7 @@ pub(crate) fn stop_move_at(world: &mut World, object_id: i32, loc: Option<(i32, 
 fn take_pawn_offset(world: &mut World, object_id: i32) -> i32 {
     if let Some(ai) = world
         .objects
-        .get_component_mut::<crate::model::npc::NpcAi>(&object_id)
+        .get_component_mut::<data::model::npc::NpcAi>(&object_id)
     {
         return std::mem::take(&mut ai.pawn_offset);
     }
@@ -1512,12 +1512,12 @@ pub(crate) fn client_stopped_moving(world: &mut World, object_id: i32) {
 /// The key for [`broadcast_near_region`] and the visibility grids — almost
 /// every caller feeds the answer straight to one of those.
 ///
-/// Distinct from [`crate::model::region::region_of`], which derives a region from raw
+/// Distinct from [`data::model::region::region_of`], which derives a region from raw
 /// coordinates; this reads the cell the object is actually registered in.
 pub(crate) fn region_cell_of(
     world: &World,
     object_id: i32,
-) -> Option<crate::model::region::RegionKey> {
+) -> Option<data::model::region::RegionKey> {
     world
         .objects
         .get_component::<components::space::RegionCell>(&object_id)
@@ -1548,7 +1548,7 @@ pub(crate) fn can_see_object(
 ) -> bool {
     world
         .objects
-        .has_component::<crate::model::door::Door>(&target_oid)
+        .has_component::<data::model::door::Door>(&target_oid)
         || crate::game_loop::skills::cast::is_artefact(world, target_oid)
         || (crate::game_loop::helpers::instance_of(world, viewer_oid)
             == crate::game_loop::helpers::instance_of(world, target_oid)
@@ -1590,9 +1590,9 @@ enum Blocked {
 /// the next order, and the far stop tells no client. Here every stop ends the
 /// move and sends `StopMove`.
 pub(crate) fn stop_at_obstacles(world: &mut World) {
-    use crate::model::components::combat::Intent;
-    use crate::model::components::space::{InstanceId, Movement, Position};
-    use crate::model::components::stats::Speeds;
+    use data::model::components::combat::Intent;
+    use data::model::components::space::{InstanceId, Movement, Position};
+    use data::model::components::stats::Speeds;
     let geo = world.geo.clone();
     let mut stops: Vec<(i32, Blocked)> = Vec::new();
     world.objects.for_each_mut::<(

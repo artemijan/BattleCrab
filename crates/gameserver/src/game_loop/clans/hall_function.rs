@@ -10,14 +10,14 @@
 //! function menu; the per-type benefits (HP/MP regen, teleport, buffs) are their
 //! own slices.
 
-use crate::data::item_data::ADENA_ID;
-use crate::db::DbCommand;
 use crate::game_loop::skills::skill_by_id;
-use crate::model::clan_hall::ActiveFunction;
-use crate::model::components::skills::Reuses;
-use crate::model::components::stats::Vitals;
 use crate::scheduler::ScheduledTask;
 use crate::world::World;
+use data::item_data::ADENA_ID;
+use data::model::clan_hall::ActiveFunction;
+use data::model::components::skills::Reuses;
+use data::model::components::stats::Vitals;
+use db::DbCommand;
 
 /// Java `ALLOWED_BUFFS` — the support-magic skills the BUFF function may cast:
 /// the standard NPC-buff line (4342–4360) and the Melody / Harmony buffs
@@ -150,7 +150,7 @@ pub(crate) fn buy_function(
     // `getQuestItemsCount(player, costId) >= costCount`.
     let has = world
         .objects
-        .get_component::<crate::model::inventory::Inventory>(&buyer_oid)
+        .get_component::<data::model::inventory::Inventory>(&buyer_oid)
         .is_some_and(|inv| inv.count_of(tpl.cost_id) >= tpl.cost_count);
     if !has {
         return FunctionOutcome::NotEnough;
@@ -240,7 +240,7 @@ pub(crate) fn arm_function_expiry(world: &mut World, hall_id: i32, func_id: i32)
     };
     let delay_ms = (expiration - now).max(0).min(i32::MAX as i64) as i32;
     world.scheduler.schedule(
-        world.tick + crate::model::ticks::ms_to_ticks(delay_ms),
+        world.tick + data::model::ticks::ms_to_ticks(delay_ms),
         ScheduledTask::ClanHallFunctionExpire { hall_id, func_id },
     );
 }
@@ -315,7 +315,7 @@ pub(crate) fn handle_function_expiry(world: &mut World, hall_id: i32, func_id: i
 /// magic curtain (ITEM), support (BUFF), flag (OUTERFLAG), front platform
 /// (PLATFORM), item create (ITEM again).
 pub(crate) fn agit_deco_info(world: &World, hall_id: i32) -> Vec<u8> {
-    use crate::model::clan_hall::ClanHallGrade as G;
+    use data::model::clan_hall::ClanHallGrade as G;
     let grade = world.clan_halls.get(&hall_id).map_or(G::None, |h| h.grade);
     // `getFunction(type)` then `getLevel()`; a missing function reads 0.
     let level = |type_name: &str| -> i32 {
@@ -343,7 +343,7 @@ pub(crate) fn agit_deco_info(world: &World, hall_id: i32) -> Vec<u8> {
     };
 
     let mut w = commons::network::PacketWriter::new();
-    w.write_u8(crate::network::server_packets::opcodes::AGIT_DECO_INFO);
+    w.write_u8(network::server_packets::opcodes::AGIT_DECO_INFO);
     w.write_i32(hall_id);
 
     // Fireplace.

@@ -10,7 +10,7 @@
 //! here once.
 
 use crate::game_loop::quests::{QuestCtx, QuestScript};
-use crate::network::server_packets::quest_sounds;
+use network::server_packets::quest_sounds;
 
 const RESED: i32 = 33974;
 const MIN_LEVEL: i32 = 99;

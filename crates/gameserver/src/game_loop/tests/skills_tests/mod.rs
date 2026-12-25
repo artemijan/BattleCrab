@@ -34,7 +34,7 @@ fn spawn_debuff_target(world: &mut World, a_rx: &mut UnboundedReceiver<bytes::By
     let (npc, extra) = model::npc::Npc::for_test(npc_oid, 40001, 40, 0, 0, 1_000_000, 30);
     world.npc_regions.insert(extra.1.0, npc_oid);
     world.objects.spawn(npc_oid, (npc, extra));
-    let cs = crate::model::npc_stats::npc_combat_stats(
+    let cs = data::model::npc_stats::npc_combat_stats(
         world.data.npc_data.get(40001).unwrap(),
         &world.data.stat_bonus,
     );
@@ -181,7 +181,7 @@ fn arm(world: &mut World, object_id: i32, item_id: i32) {
     inv.equip_item(
         &world.data.item_data,
         oid,
-        crate::model::inventory::OpenSlots::BEFORE_ENTER_WORLD,
+        data::model::inventory::OpenSlots::BEFORE_ENTER_WORLD,
     );
     world.objects.add_components(&object_id, inv);
 }

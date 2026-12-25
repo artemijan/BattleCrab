@@ -16,7 +16,7 @@ use crate::game_loop::npc::doors::set_door_by_id;
 use crate::game_loop::npc::npc_id_of;
 use crate::game_loop::quests::{QuestCtx, QuestScript};
 use crate::game_loop::space::position::pos_of;
-use crate::network::server_packets::ex_show_screen_message_npc_string_effect;
+use network::server_packets::ex_show_screen_message_npc_string_effect;
 
 const APHERUS: i32 = 25775;
 const SUBORDINATE: i32 = 25865;

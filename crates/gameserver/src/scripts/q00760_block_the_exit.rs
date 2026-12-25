@@ -5,7 +5,7 @@
 
 use super::quest_kinds::kills;
 use crate::game_loop::quests::{QuestCtx, QuestScript, QuestType};
-use crate::model::quest::state;
+use data::model::quest::state;
 
 const KURTIZ: i32 = 30870;
 const DARK_RIDER: i32 = 26102;

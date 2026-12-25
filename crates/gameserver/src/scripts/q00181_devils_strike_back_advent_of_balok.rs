@@ -4,7 +4,7 @@
 //! F176 on the start button. F237: the reward button paid at any step.
 
 use crate::game_loop::quests::{QuestCtx, QuestScript};
-use crate::network::server_packets::quest_sounds;
+use network::server_packets::quest_sounds;
 
 const FIOREN: i32 = 33044;
 const BALOK: i32 = 29218;

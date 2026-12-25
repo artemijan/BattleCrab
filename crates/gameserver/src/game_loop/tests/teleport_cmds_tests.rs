@@ -169,10 +169,10 @@ fn teleporter_rejects_malformed_and_wrong_npc() {
     add_test_npc(&mut world, NPC_OID + 1, 30002, "Folk", 5, 100, 0, 0);
     world.data.teleporters.insert_for_test(
         30002,
-        crate::data::teleporter_data::TeleportHolder {
+        data::teleporter_data::TeleportHolder {
             name: "NORMAL".into(),
-            teleport_type: crate::data::teleporter_data::TeleportType::Normal,
-            locations: vec![crate::data::teleporter_data::TeleportLocation {
+            teleport_type: data::teleporter_data::TeleportType::Normal,
+            locations: vec![data::teleporter_data::TeleportLocation {
                 x: 1,
                 y: 2,
                 z: 3,
@@ -490,10 +490,10 @@ fn a_besieged_destination_is_refused() {
     // Tie the destination to castle 1 and start its siege.
     world.data.teleporters.insert_for_test(
         30001,
-        crate::data::teleporter_data::TeleportHolder {
+        data::teleporter_data::TeleportHolder {
             name: "NORMAL".into(),
-            teleport_type: crate::data::teleporter_data::TeleportType::Normal,
-            locations: vec![crate::data::teleporter_data::TeleportLocation {
+            teleport_type: data::teleporter_data::TeleportType::Normal,
+            locations: vec![data::teleporter_data::TeleportLocation {
                 x: 1000,
                 y: 2000,
                 z: -30,
@@ -560,7 +560,7 @@ fn a_ward_carrier_cannot_teleport() {
 #[test]
 fn the_noble_list_page_gates_on_nobless() {
     let (mut world, mut rx) = teleporter_world(0);
-    world.data.root = crate::data::DIST_GAME.to_string();
+    world.data.root = data::DIST_GAME.to_string();
 
     handle_request_bypass_to_server(
         &mut world,
@@ -600,7 +600,7 @@ fn the_noble_list_page_gates_on_nobless() {
 // `Teleporter.showChatWindow` — the castle-ground gate
 // ---------------------------------------------------------------------------
 
-const TELE_DIST: &str = crate::data::DIST_GAME;
+const TELE_DIST: &str = data::DIST_GAME;
 
 /// Roxxy's real Talking Island spawn (`spawns/Gludio/Gludio.xml`).
 const ROXXY: (i32, i32, i32) = (-84108, 244604, -3729);
@@ -618,7 +618,7 @@ const IN_GLUDIO_CASTLE: (i32, i32, i32) = (-17680, 109519, -2656);
 fn town_gatekeeper_is_not_on_castle_ground() {
     let (mut world, mut rx) = teleporter_world(0);
     world.data.root = TELE_DIST.to_string();
-    world.data.zone_data = crate::data::zone_data::ZoneData::load_from(TELE_DIST).into();
+    world.data.zone_data = data::zone_data::ZoneData::load_from(TELE_DIST).into();
 
     let roxxy = NPC_OID + 50;
     add_test_npc(

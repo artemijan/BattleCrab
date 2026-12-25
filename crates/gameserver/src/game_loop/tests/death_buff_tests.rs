@@ -4,11 +4,11 @@
 use super::*;
 use crate::game_loop::combat::death;
 use crate::game_loop::skills::abnormal;
-use crate::model::components::stats::Vitals;
-use crate::model::skill::effects::SkillEffect;
-use crate::model::skill::target::{AffectObject, AffectScope, OperateType, TargetType};
-use crate::model::skill::{Skill, effect_flag};
-use crate::model::stats::{Stat, StatModifierType};
+use data::model::components::stats::Vitals;
+use data::model::skill::effects::SkillEffect;
+use data::model::skill::target::{AffectObject, AffectScope, OperateType, TargetType};
+use data::model::skill::{Skill, effect_flag};
+use data::model::stats::{Stat, StatModifierType};
 
 const VICTIM: i32 = 2001;
 const KILLER: i32 = 2002;

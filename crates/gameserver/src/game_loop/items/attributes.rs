@@ -2,10 +2,10 @@
 //! and the services that add, remove and change attributes.
 
 use crate::game_loop::commerce::private_store::in_store_mode;
-use crate::model::attributes::ItemElementBase;
-use crate::model::components::stats::StatModifiers;
-use crate::model::inventory::Inventory;
 use crate::world::World;
+use data::model::attributes::ItemElementBase;
+use data::model::components::stats::StatModifiers;
+use data::model::inventory::Inventory;
 
 /// Java reads `AttributeFinalizer` live; the port keeps the gear's part on
 /// `StatModifiers`. After the paperdoll or a worn item's attributes change,
@@ -30,21 +30,21 @@ pub(crate) fn refresh_gear_elements(world: &mut World, oid: i32) -> bool {
 // `RequestExEnchantItemAttribute`).
 // ---------------------------------------------------------------------------
 
-use crate::data::elemental_attribute_data::{
-    ARMOR_BONUS, ARMOR_VALUES, FIRST_WEAPON_BONUS, NEXT_WEAPON_BONUS, WEAPON_VALUES,
-};
-use crate::data::item_data::kinds::{CrystalType, ItemHandler, ItemKind};
 use crate::game_loop::character::inventory;
 use crate::game_loop::character::player_info::send_user_info;
 use crate::game_loop::helpers::{
     has_item_request, player_of, send_sm_bare_to_client, send_sm_to_client, send_to_client,
 };
 use crate::game_loop::moderation::punishment;
-use crate::model::components::commerce::EnchantItemAttributeRequest;
-use crate::model::inventory::{ItemChange, ItemInstance};
-use crate::model::stats::Element;
-use crate::network::server_packets::{self as sp, SmParam, sm_ids};
 use commons::network::PacketReader;
+use data::elemental_attribute_data::{
+    ARMOR_BONUS, ARMOR_VALUES, FIRST_WEAPON_BONUS, NEXT_WEAPON_BONUS, WEAPON_VALUES,
+};
+use data::item_data::kinds::{CrystalType, ItemHandler, ItemKind};
+use data::model::components::commerce::EnchantItemAttributeRequest;
+use data::model::inventory::{ItemChange, ItemInstance};
+use data::model::stats::Element;
+use network::server_packets::{self as sp, SmParam, sm_ids};
 
 /// The facts a stone or target needs, copied out of the world.
 #[derive(Clone, Copy)]
@@ -80,7 +80,7 @@ fn refresh(world: &mut World, player: i32) {
 pub(crate) fn open_stone(world: &mut World, client_id: u32, player: i32, stone_oid: i32) {
     if world
         .objects
-        .has_component::<crate::model::components::combat::Casting>(&player)
+        .has_component::<data::model::components::combat::Casting>(&player)
     {
         return;
     }
@@ -618,7 +618,7 @@ pub(crate) fn handle_send_change_attribute_target_item(
         .filter(|f| f.kind == ItemKind::Weapon)
         .and_then(|f| {
             let t = world.data.item_data.get(f.item.item_id)?;
-            Some(crate::model::attributes::attack_attribute(&f.item, t).map(|(el, _)| el))
+            Some(data::model::attributes::attack_attribute(&f.item, t).map(|(el, _)| el))
         });
     let Some(current) = current else {
         send_to_client(world, client_id, sp::action_failed());
@@ -679,7 +679,7 @@ pub(crate) fn handle_change_attribute_item(world: &mut World, client_id: u32, bo
         .data
         .item_data
         .get(target.item.item_id)
-        .and_then(|t| crate::model::attributes::attack_attribute(&target.item, t));
+        .and_then(|t| data::model::attributes::attack_attribute(&target.item, t));
     let new = Element::from_index(new_id);
     let valid = crystal_plus == Some(target.grade.plus())
         && target.kind == ItemKind::Weapon

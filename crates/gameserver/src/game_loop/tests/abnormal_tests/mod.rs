@@ -23,12 +23,12 @@ use crate::game_loop::skills::abnormal;
 use crate::game_loop::skills::abnormal::has_buff;
 use crate::game_loop::skills::skill_by_id;
 use crate::game_loop::space::position::pos_of;
-use crate::model::components::combat::Casting;
-use crate::model::components::skills::Buffs;
-use crate::model::components::space::Movement;
-use crate::model::skill::effects::SkillEffect;
-use crate::model::skill::target::{AffectObject, AffectScope, OperateType, TargetType};
-use crate::model::skill::{Skill, effect_flag};
+use data::model::components::combat::Casting;
+use data::model::components::skills::Buffs;
+use data::model::components::space::Movement;
+use data::model::skill::effects::SkillEffect;
+use data::model::skill::target::{AffectObject, AffectScope, OperateType, TargetType};
+use data::model::skill::{Skill, effect_flag};
 
 const CASTER: i32 = 2001;
 

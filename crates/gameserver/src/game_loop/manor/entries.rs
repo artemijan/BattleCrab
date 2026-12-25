@@ -1,9 +1,9 @@
 //! The ex_show_* packet entry builders for seeds and crops.
 
+use crate::world::World;
 /// `ExShowSeedSetting`'s list — every seed the castle can farm, with its
 /// catalogue limits/prices and the owner's current/next-period settings.
-use crate::network::server_packets;
-use crate::world::World;
+use network::server_packets;
 pub(super) fn seed_setting_entries(
     world: &World,
     castle_id: i32,

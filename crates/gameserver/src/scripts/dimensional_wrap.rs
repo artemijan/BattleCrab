@@ -19,7 +19,7 @@ use crate::game_loop::helpers::{is_dead, player_name_or_empty, send_sm_to_player
 use crate::game_loop::npc::npc_id_of;
 use crate::game_loop::quests::{QuestCtx, QuestScript};
 use crate::game_loop::space::instances;
-use crate::network::server_packets::{SmParam, npc_html_message, sm_ids};
+use network::server_packets::{SmParam, npc_html_message, sm_ids};
 
 pub const TEMPLATE_ID: i32 = 250;
 

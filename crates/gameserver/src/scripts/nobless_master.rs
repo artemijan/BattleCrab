@@ -62,7 +62,7 @@ impl QuestScript for NoblessMaster {
         let (is_noble, level) = ctx
             .world
             .objects
-            .get_component::<crate::model::Player>(&ctx.player)
+            .get_component::<data::model::Player>(&ctx.player)
             .map(|p| (p.is_noble, p.level))
             .unwrap_or((false, 0));
         if is_noble {
@@ -77,7 +77,7 @@ impl QuestScript for NoblessMaster {
         );
         if item_count > 0 {
             if ctx.quest_items_count(item_id) < item_count {
-                use crate::network::server_packets::{SmParam, sm_ids, system_message_with};
+                use network::server_packets::{SmParam, sm_ids, system_message_with};
                 crate::game_loop::helpers::send_to_player(
                     ctx.world,
                     ctx.player,

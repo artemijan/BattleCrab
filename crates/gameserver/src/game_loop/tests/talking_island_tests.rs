@@ -4,7 +4,7 @@
 
 use super::*;
 use crate::game_loop::quests;
-use crate::model::components::space::InMovie;
+use data::model::components::space::InMovie;
 
 pub(super) const PLAYER: i32 = 7401;
 pub(super) const SPOT: (i32, i32, i32) = (-114500, 255000, -1440);
@@ -245,10 +245,9 @@ fn q10542_museum_run() {
     // A desk without the book, then the right one.
     let wrong = *desks.iter().find(|d| **d != book_desk[0]).unwrap();
     stand_by(&mut world, wrong);
-    world.objects.add_components(
-        &PLAYER,
-        crate::model::components::player::LastFolkNpc(wrong),
-    );
+    world
+        .objects
+        .add_components(&PLAYER, data::model::components::player::LastFolkNpc(wrong));
     quests::notify_first_talk(&mut world, 1, PLAYER, wrong, DESK);
     assert_eq!(quest_cond(&world, PLAYER, Q10542), Some(3));
     stand_by(&mut world, book_desk[0]);
@@ -390,7 +389,7 @@ fn pantheon_points_at_the_tutorial_and_spams() {
     let pantheon = npc_here(&mut world, PANTHEON);
     world.objects.add_components(
         &PLAYER,
-        crate::model::components::player::LastFolkNpc(pantheon),
+        data::model::components::player::LastFolkNpc(pantheon),
     );
     quests::notify_first_talk(&mut world, 1, PLAYER, pantheon, PANTHEON);
     let out = drain(&mut rx);

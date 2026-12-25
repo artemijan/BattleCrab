@@ -10,9 +10,9 @@ use std::sync::LazyLock;
 
 use crate::game_loop::net::broadcast::broadcast_from;
 use crate::game_loop::quests::{QuestCtx, QuestScript, timers};
-use crate::model::game_time::ms_until;
-use crate::network::server_packets::play_music;
 use crate::world::World;
+use data::model::game_time::ms_until;
+use network::server_packets::play_music;
 
 type Place = (i32, i32, i32, i32);
 

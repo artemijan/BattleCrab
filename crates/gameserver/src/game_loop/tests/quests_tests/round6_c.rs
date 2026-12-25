@@ -169,12 +169,12 @@ fn gludin_dailies_field_npc_answers_every_step() {
 
         world
             .objects
-            .get_component_mut::<crate::model::components::social::Quests>(&PLAYER)
+            .get_component_mut::<data::model::components::social::Quests>(&PLAYER)
             .unwrap()
             .0
             .get_mut(quest)
             .unwrap()
-            .state = crate::model::quest::state::COMPLETED;
+            .state = data::model::quest::state::COMPLETED;
         drain(&mut rx);
         talk(&mut world, field, quest);
         let page = any_html(&mut rx);

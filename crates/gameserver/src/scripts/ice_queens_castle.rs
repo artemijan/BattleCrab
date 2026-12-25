@@ -130,7 +130,7 @@ impl QuestScript for IceQueensCastle {
                 if let Some(freya) = ctx
                     .world
                     .objects
-                    .get_component_mut::<crate::model::npc::Npc>(&npc)
+                    .get_component_mut::<data::model::npc::Npc>(&npc)
                 {
                     freya.spawn_loc = FREYA_LOC;
                 }

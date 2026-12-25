@@ -233,7 +233,7 @@ fn spawn_next(ctx: &mut QuestCtx, next_id: i32, food: i32) {
     let Some(pos) = ctx
         .world
         .objects
-        .get_component::<crate::model::components::space::Position>(&old)
+        .get_component::<data::model::components::space::Position>(&old)
         .copied()
     else {
         return;
@@ -263,7 +263,7 @@ fn spawn_next(ctx: &mut QuestCtx, next_id: i32, food: i32) {
     if let Some(n) = ctx
         .world
         .objects
-        .get_component_mut::<crate::model::npc::Npc>(&next)
+        .get_component_mut::<data::model::npc::Npc>(&next)
     {
         n.vars.insert(FEEDER.into(), player);
     }

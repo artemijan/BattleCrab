@@ -29,10 +29,6 @@ use crate::game_loop::helpers::restore_hp_mp;
 use crate::game_loop::helpers::send_to_player;
 use crate::game_loop::space::position::maybe_position;
 use crate::game_loop::time::TICKS_PER_SECOND;
-use crate::model::components::space::{Collision, Position};
-use crate::model::components::stats::{CombatStats, Speeds, Vitals};
-use crate::model::components::summons::ServitorOf;
-use crate::network::server_packets;
 use crate::world::World;
 pub(crate) use ai::{
     all_servitors_defend, avoid_attack, defend_owner, handle_pet_action, handle_servitor_action,
@@ -43,6 +39,9 @@ pub(crate) use ai::{
 #[cfg(test)]
 pub(crate) use ai::{summon_attack_order, summon_toggle_follow, use_servitor_skill};
 use commons::network::PacketWriter;
+use data::model::components::space::{Collision, Position};
+use data::model::components::stats::{CombatStats, Speeds, Vitals};
+use data::model::components::summons::ServitorOf;
 pub(crate) use death::{
     hand_hate_to_owner, pet_decay, pet_do_die, pet_restore_exp, store_effects_on_death,
 };
@@ -61,6 +60,7 @@ use lifetime::notify_owner;
 pub(crate) use lifetime::{
     broadcast_summon_info, handle_life_tick, on_owner_leave_world, summon_info_packet,
 };
+use network::server_packets;
 pub(crate) use pet::{
     active_pet_collar, equip_pet_item, handle_request_pet_get_item, pet_of, pet_pickup_think,
     summon_pet, sync_pet_row,
@@ -100,7 +100,7 @@ fn consume_interval_secs(world: &World, npc_id: i32) -> u64 {
         .npc_data
         .get(npc_id)
         .and_then(|t| t.race)
-        .is_some_and(|r| r == crate::enums::Race::SiegeWeapon as i32);
+        .is_some_and(|r| r == data::enums::Race::SiegeWeapon as i32);
     if siege_weapon {
         SIEGE_WEAPON_CONSUME_INTERVAL_SECS
     } else {
@@ -144,14 +144,14 @@ pub(crate) fn summons_of(world: &World, owner_oid: i32) -> Vec<i32> {
 pub(crate) fn servitors_of(world: &World, owner_oid: i32) -> Vec<i32> {
     world
         .objects
-        .get_component::<crate::model::components::summons::SummonRef>(&owner_oid)
+        .get_component::<data::model::components::summons::SummonRef>(&owner_oid)
         .map(|r| {
             // Validated on read: a despawn path that forgot to clear the link
             // drops out here rather than leaving a dangling id.
             r.servitors
                 .iter()
                 .copied()
-                .filter(|oid| world.objects.has_component::<crate::model::npc::Npc>(oid))
+                .filter(|oid| world.objects.has_component::<data::model::npc::Npc>(oid))
                 .collect()
         })
         .unwrap_or_default()
@@ -193,7 +193,7 @@ pub(crate) fn summon_servitor(
     // Players only (Java's `if (!effected.isPlayer()) return`).
     world
         .objects
-        .get_component::<crate::model::Player>(&owner_oid)?;
+        .get_component::<data::model::Player>(&owner_oid)?;
     // `getServitors().values().forEach(s -> s.unSummon(player))`: servitors
     // only, a pet stays out.
     for servitor in servitors_of(world, owner_oid) {
@@ -223,7 +223,7 @@ pub(crate) fn summon_multi(
 ) -> Option<i32> {
     world
         .objects
-        .get_component::<crate::model::Player>(&owner_oid)?;
+        .get_component::<data::model::Player>(&owner_oid)?;
     if summon_points_used(world, owner_oid) + summon_points > max_summon_points(world, owner_oid) {
         return None;
     }
@@ -252,7 +252,7 @@ pub(crate) fn max_summon_points(world: &World, owner_oid: i32) -> i32 {
     crate::game_loop::helpers::stat_value(
         world,
         owner_oid,
-        crate::model::stats::Stat::MaxSummonPoints,
+        data::model::stats::Stat::MaxSummonPoints,
         0.0,
     ) as i32
 }
@@ -357,10 +357,10 @@ fn spawn_servitor(
 /// upkeep on this port is driven by its caster's own tick chain, which a
 /// servitor does not run.
 fn copy_owner_buffs(world: &mut World, owner_oid: i32, servitor_oid: i32) {
-    use crate::model::skill::target::OperateType;
+    use data::model::skill::target::OperateType;
     let buffs: Vec<(i32, i32, u64)> = world
         .objects
-        .get_component::<crate::model::components::skills::Buffs>(&owner_oid)
+        .get_component::<data::model::components::skills::Buffs>(&owner_oid)
         .map(|b| {
             b.0.iter()
                 .filter(|b| !b.passive)
@@ -407,10 +407,10 @@ fn copy_owner_buffs(world: &mut World, owner_oid: i32, servitor_oid: i32) {
 /// (`Summon.getReputation` / `getPvpFlag`), and so is whether it can be
 /// attacked (`Summon.isAutoAttackable`).
 pub(crate) fn send_spawn_relations(world: &World, owner_oid: i32, summon_oid: i32) {
-    use crate::model::components::space::RegionCell;
+    use data::model::components::space::RegionCell;
     let Some(owner) = world
         .objects
-        .get_component::<crate::model::Player>(&owner_oid)
+        .get_component::<data::model::Player>(&owner_oid)
     else {
         return;
     };
@@ -444,7 +444,7 @@ pub(crate) fn send_spawn_relations(world: &World, owner_oid: i32, summon_oid: i3
                 || !world
                     .objects
                     .get_component::<RegionCell>(&viewer)
-                    .is_some_and(|vr| crate::model::region::regions_adjacent(region, vr.0))
+                    .is_some_and(|vr| data::model::region::regions_adjacent(region, vr.0))
             {
                 continue;
             }
@@ -468,7 +468,7 @@ pub(crate) fn send_spawn_relations(world: &World, owner_oid: i32, summon_oid: i3
 fn owner_pvp_flag(world: &World, owner_oid: i32) -> u8 {
     world
         .objects
-        .get_component::<crate::model::components::combat::PvpState>(&owner_oid)
+        .get_component::<data::model::components::combat::PvpState>(&owner_oid)
         .map_or(0, |s| s.flag)
 }
 
@@ -476,7 +476,7 @@ fn owner_pvp_flag(world: &World, owner_oid: i32) -> u8 {
 fn party_pet_window(world: &World, owner_oid: i32, summon_oid: i32, add: bool) -> Option<Vec<u8>> {
     let display_id = world
         .objects
-        .get_component::<crate::model::npc::Npc>(&summon_oid)?
+        .get_component::<data::model::npc::Npc>(&summon_oid)?
         .template(&world.data)?
         .display_id;
     let v = world.objects.get_component::<Vitals>(&summon_oid)?;
@@ -517,7 +517,7 @@ fn party_pet_window(world: &World, owner_oid: i32, summon_oid: i32, add: bool) -
 pub(crate) fn summon_type(world: &World, summon_oid: i32) -> u8 {
     if world
         .objects
-        .has_component::<crate::model::components::summons::PetOf>(&summon_oid)
+        .has_component::<data::model::components::summons::PetOf>(&summon_oid)
     {
         2
     } else {
@@ -561,10 +561,10 @@ pub(crate) fn unsummon(world: &mut World, summon_oid: i32) -> Option<i32> {
     // stays on the owner, so they see exactly what Java's flag records.
     if world
         .objects
-        .has_component::<crate::model::components::summons::PetOf>(&summon_oid)
+        .has_component::<data::model::components::summons::PetOf>(&summon_oid)
         && world
             .objects
-            .get_component::<crate::model::inventory::PetInventory>(&owner_oid)
+            .get_component::<data::model::inventory::PetInventory>(&owner_oid)
             .is_some_and(|inv| !inv.0.items().is_empty())
     {
         crate::game_loop::helpers::send_sm_bare_to_player(
@@ -576,10 +576,10 @@ pub(crate) fn unsummon(world: &mut World, summon_oid: i32) -> Option<i32> {
     // A cast it was still walking towards goes with it.
     world
         .objects
-        .remove_component::<crate::model::components::summons::SummonCastOrder>(&summon_oid);
+        .remove_component::<data::model::components::summons::SummonCastOrder>(&summon_oid);
     let region = world
         .objects
-        .get_component::<crate::model::components::space::RegionCell>(&summon_oid)?
+        .get_component::<data::model::components::space::RegionCell>(&summon_oid)?
         .0;
     crate::game_loop::npc::despawn_npc(world, summon_oid, region);
     // `if (owner != null)`: the owner's Beast shots stop auto-using.
@@ -613,11 +613,8 @@ pub(crate) fn on_owner_teleported(world: &mut World, owner_oid: i32) {
 /// active siege field (`teleToLocation(this, true)` — scattered by
 /// `MaxOffsetOnTeleport`). The AI is not touched.
 pub(crate) fn on_owner_revived(world: &mut World, owner_oid: i32) {
-    if !crate::game_loop::space::zones::in_zone(
-        world,
-        owner_oid,
-        crate::data::zone_data::ZoneKind::Peace,
-    ) {
+    if !crate::game_loop::space::zones::in_zone(world, owner_oid, data::zone_data::ZoneKind::Peace)
+    {
         return;
     }
     let Some(pos) = maybe_position(world, owner_oid) else {
@@ -691,11 +688,11 @@ fn teleport_summon(
         if instance == 0 {
             world
                 .objects
-                .remove_component::<crate::model::components::space::InstanceId>(&summon_oid);
+                .remove_component::<data::model::components::space::InstanceId>(&summon_oid);
         } else {
             world.objects.add_components(
                 &summon_oid,
-                crate::model::components::space::InstanceId(instance),
+                data::model::components::space::InstanceId(instance),
             );
         }
     }
@@ -731,7 +728,7 @@ pub(crate) fn send_info_to_owner(world: &World, owner_oid: i32, summon_oid: i32)
     }
     if world
         .objects
-        .has_component::<crate::model::components::summons::PetOf>(&summon_oid)
+        .has_component::<data::model::components::summons::PetOf>(&summon_oid)
     {
         send_pet_item_list(world, owner_oid);
     }
@@ -769,7 +766,7 @@ pub(crate) fn send_pet_info(world: &World, owner_oid: i32, servitor_oid: i32, ki
 fn fed_pair(
     world: &World,
     servitor: &ServitorOf,
-    pet: Option<crate::model::components::summons::PetOf>,
+    pet: Option<data::model::components::summons::PetOf>,
 ) -> (i32, i32) {
     match pet {
         Some(p) => (p.fed, p.max_fed),
@@ -823,18 +820,18 @@ fn pet_status_view(
 ) -> Option<server_packets::PetStatusView> {
     let npc = world
         .objects
-        .get_component::<crate::model::npc::Npc>(&servitor_oid)?;
+        .get_component::<data::model::npc::Npc>(&servitor_oid)?;
     let template = npc.template(&world.data)?;
     let pos = world.objects.get_component::<Position>(&servitor_oid)?;
     let vitals = world.objects.get_component::<Vitals>(&servitor_oid)?;
     let servitor = world.objects.get_component::<ServitorOf>(&servitor_oid)?;
     let pet = world
         .objects
-        .get_component::<crate::model::components::summons::PetOf>(&servitor_oid)
+        .get_component::<data::model::components::summons::PetOf>(&servitor_oid)
         .copied();
     let title = world
         .objects
-        .get_component::<crate::model::Player>(&owner_oid)
+        .get_component::<data::model::Player>(&owner_oid)
         .map(|p| p.name.clone())?;
     let (cur_fed, max_fed) = fed_pair(world, servitor, pet);
     let (level, exp) = pet.map_or_else(
@@ -875,7 +872,7 @@ fn build_pet_info(
 ) -> Option<Vec<u8>> {
     let npc = world
         .objects
-        .get_component::<crate::model::npc::Npc>(&servitor_oid)?;
+        .get_component::<data::model::npc::Npc>(&servitor_oid)?;
     let template = npc.template(&world.data)?;
     let pos = world.objects.get_component::<Position>(&servitor_oid)?;
     let vitals = world.objects.get_component::<Vitals>(&servitor_oid)?;
@@ -885,11 +882,11 @@ fn build_pet_info(
     let servitor = world.objects.get_component::<ServitorOf>(&servitor_oid)?;
     let pet = world
         .objects
-        .get_component::<crate::model::components::summons::PetOf>(&servitor_oid)
+        .get_component::<data::model::components::summons::PetOf>(&servitor_oid)
         .copied();
     let (owner_name, owner_reputation, owner_team) = world
         .objects
-        .get_component::<crate::model::Player>(&owner_oid)
+        .get_component::<data::model::Player>(&owner_oid)
         .map(|p| (p.name.clone(), p.reputation, p.team))?;
 
     // Java divides the wire speeds by `getMovementSpeedMultiplier()` (the
@@ -907,11 +904,11 @@ fn build_pet_info(
     let (weapon, armor) = match pet {
         Some(_) => world
             .objects
-            .get_component::<crate::model::inventory::PetInventory>(&owner_oid)
+            .get_component::<data::model::inventory::PetInventory>(&owner_oid)
             .map_or((0, 0), |pi| {
                 (
-                    pi.0.paperdoll_item_id(crate::model::inventory::PaperdollSlot::RHand),
-                    pi.0.paperdoll_item_id(crate::model::inventory::PaperdollSlot::Chest),
+                    pi.0.paperdoll_item_id(data::model::inventory::PaperdollSlot::RHand),
+                    pi.0.paperdoll_item_id(data::model::inventory::PaperdollSlot::Chest),
                 )
             }),
         None => (0, 0),
@@ -993,9 +990,9 @@ fn build_pet_info(
         Some(_) => (
             world
                 .objects
-                .get_component::<crate::model::inventory::PetInventory>(&owner_oid)
+                .get_component::<data::model::inventory::PetInventory>(&owner_oid)
                 .map_or(0, |pi| {
-                    crate::model::inventory::total_load(&pi.0, &world.data)
+                    data::model::inventory::total_load(&pi.0, &world.data)
                 }),
             crate::game_loop::stats::weight::max_load(world, servitor_oid),
         ),
@@ -1035,7 +1032,7 @@ fn build_pet_info(
     // 0x20 `isMountable()`.
     let mut status = 0x02u8;
     if crate::game_loop::skills::abnormal::flags_of(world, servitor_oid)
-        & crate::model::skill::effect_flag::BETRAYED
+        & data::model::skill::effect_flag::BETRAYED
         != 0
     {
         status |= 0x01;
@@ -1063,36 +1060,36 @@ fn build_pet_info(
 fn attack_speed_multiplier(
     world: &World,
     summon_oid: i32,
-    template: &crate::data::npc_data::NpcTemplate,
+    template: &data::npc_data::NpcTemplate,
 ) -> f64 {
     let mut buffs = world
         .objects
-        .get_component::<crate::model::components::skills::Buffs>(&summon_oid)
+        .get_component::<data::model::components::skills::Buffs>(&summon_oid)
         .cloned()
         .unwrap_or_default();
     buffs
         .0
         .extend(stats::ability_change_pump(world, summon_oid));
-    crate::model::npc_stats::npc_atk_spd_multiplier(&world.data, template, &buffs)
+    data::model::npc_stats::npc_atk_spd_multiplier(&world.data, template, &buffs)
 }
 
 /// The owner's `SummonRef`, created on first use.
 fn summon_ref_mut(
     world: &mut World,
     owner_oid: i32,
-) -> Option<&mut crate::model::components::summons::SummonRef> {
+) -> Option<&mut data::model::components::summons::SummonRef> {
     if !world
         .objects
-        .has_component::<crate::model::components::summons::SummonRef>(&owner_oid)
+        .has_component::<data::model::components::summons::SummonRef>(&owner_oid)
     {
         world.objects.add_components(
             &owner_oid,
-            crate::model::components::summons::SummonRef::default(),
+            data::model::components::summons::SummonRef::default(),
         );
     }
     world
         .objects
-        .get_component_mut::<crate::model::components::summons::SummonRef>(&owner_oid)
+        .get_component_mut::<data::model::components::summons::SummonRef>(&owner_oid)
 }
 
 /// `Player.addServitor`. Links of summons that have since gone are pruned on
@@ -1117,7 +1114,7 @@ pub(super) fn set_pet_link(world: &mut World, owner_oid: i32, pet: Option<i32>) 
 fn remove_summon_link(world: &mut World, owner_oid: i32, summon_oid: i32) {
     if let Some(r) = world
         .objects
-        .get_component_mut::<crate::model::components::summons::SummonRef>(&owner_oid)
+        .get_component_mut::<data::model::components::summons::SummonRef>(&owner_oid)
     {
         r.servitors.retain(|&oid| oid != summon_oid);
         if r.pet == Some(summon_oid) {

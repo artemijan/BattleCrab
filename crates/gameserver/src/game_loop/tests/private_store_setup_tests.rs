@@ -4,9 +4,9 @@
 use super::*;
 use crate::game_loop::character::inventory;
 use crate::game_loop::commerce::private_store;
-use crate::model::components::commerce::{PrivateBuyStore, PrivateStore};
-use crate::network::client_packets::opcodes as cop;
-use crate::network::server_packets::sm_ids;
+use data::model::components::commerce::{PrivateBuyStore, PrivateStore};
+use network::client_packets::opcodes as cop;
+use network::server_packets::sm_ids;
 
 const OWNER: i32 = 9900;
 
@@ -171,7 +171,7 @@ fn a_slot_overflow_clears_the_wanted_list() {
     world.objects.add_components(
         &OWNER,
         PrivateBuyStore {
-            items: vec![crate::model::components::commerce::WantedItem {
+            items: vec![data::model::components::commerce::WantedItem {
                 item_id: 1459,
                 count: 1,
                 price: 1,

@@ -4,8 +4,8 @@
 use super::*;
 
 use crate::game_loop::combat::target;
-use crate::model::components::player::AdminFlags;
-use crate::network::server_packets::sm_ids;
+use data::model::components::player::AdminFlags;
+use network::server_packets::sm_ids;
 
 /// A level-100 GM (client 1, oid 7901, "P7901") and a plain player (client 2,
 /// oid 7902, "P7902"), both drained.
@@ -15,7 +15,7 @@ fn gm_and_player() -> (
     UnboundedReceiver<bytes::Bytes>,
 ) {
     let (mut world, ..) = admin_world();
-    world.data.root = crate::data::DIST_GAME.to_string();
+    world.data.root = data::DIST_GAME.to_string();
     let mut gm = ingame_player_access(&mut world, 1, 7901, 100);
     let mut pl = ingame_player_access(&mut world, 2, 7902, 0);
     drain(&mut gm);
@@ -122,7 +122,7 @@ fn kill_name_with_a_bad_radius_is_refused() {
 #[test]
 fn set_level_needs_a_target_and_reports_exp() {
     let (mut world, mut gm, _pl) = gm_and_player();
-    world.data.experience = crate::data::ExperienceData::load_from(crate::data::DIST_GAME).into();
+    world.data.experience = data::ExperienceData::load_from(data::DIST_GAME).into();
     gm_cmd(&mut world, "set_level 20");
     assert!(has_system_message(
         &drain(&mut gm),

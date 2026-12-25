@@ -381,7 +381,7 @@ fn shift_click_npc_opens_view_window_when_alt_game_view_npc() {
 /// attribute and its six defence values.
 #[test]
 fn the_npc_info_pages_read_the_templates_elements() {
-    use crate::model::stats::Element;
+    use data::model::stats::Element;
     let (mut world, ..) = test_world();
     add_test_npc(&mut world, NPC_OID, 30001, "Folk", 5, 100, 0, 0);
     let mut t = world.data.npc_data.get(30001).unwrap().clone();
@@ -399,12 +399,12 @@ fn the_npc_info_pages_read_the_templates_elements() {
 /// of their max MP, a tenth of it each effect tick.
 #[test]
 fn a_monsters_death_drips_its_mp_reward_to_the_killer() {
-    use crate::model::components::stats::Vitals;
+    use data::model::components::stats::Vitals;
     let (mut world, ..) = test_world();
     add_test_npc(&mut world, NPC_OID, 20001, "Monster", 5, 100, 0, 0);
     let _rx = ingame_player(&mut world, 1, 3001, 0, 0, 0);
     let mut t = world.data.npc_data.get(20001).unwrap().clone();
-    t.mp_reward = Some(crate::data::npc_data::MpReward {
+    t.mp_reward = Some(data::npc_data::MpReward {
         value: 20,
         percent: true,
         ticks: 10,
@@ -422,7 +422,7 @@ fn a_monsters_death_drips_its_mp_reward_to_the_killer() {
     crate::game_loop::npc::mp_reward::on_npc_death(&mut world, NPC_OID, 3001);
     assert_eq!(mp(&world), 0.0, "nothing at once");
 
-    let period = crate::model::ticks::ms_to_ticks(world.cfg.character.effect_tick_ratio_ms);
+    let period = data::model::ticks::ms_to_ticks(world.cfg.character.effect_tick_ratio_ms);
     advance_ticks(&mut world, period);
     assert!((mp(&world) - max_mp * 0.02).abs() < 1e-6, "one tick: 2%");
     advance_ticks(&mut world, period * 20);
@@ -435,7 +435,7 @@ fn a_monsters_death_drips_its_mp_reward_to_the_killer() {
 /// The shipped data carries the tag: a Salvation monster with a party reward.
 #[test]
 fn the_datapack_mp_reward_is_parsed() {
-    let data = crate::data::npc_data::NpcData::load_from(crate::data::DIST_GAME);
+    let data = data::npc_data::NpcData::load_from(data::DIST_GAME);
     let with: Vec<_> = data.all().filter_map(|t| t.mp_reward).collect();
     assert_eq!(with.len(), 890);
     assert!(
@@ -475,7 +475,7 @@ fn shift_click_npc_without_alt_game_view_npc_only_selects() {
 fn gm_shift_click_npc_opens_admin_npc_info_window() {
     let (mut world, ..) = admin_world();
     // The real npcinfo.htm, so the placeholder substitution is under test too.
-    world.data.root = crate::data::DIST_GAME.to_string();
+    world.data.root = data::DIST_GAME.to_string();
     assert!(!world.cfg.npc.alt_game_view_npc, "GM path needs no config");
     add_test_npc(&mut world, NPC_OID, 30001, "Monster", 5, 100, 0, 0);
     let mut rx = ingame_player_access(&mut world, 1, 3001, 70);
@@ -525,10 +525,10 @@ fn gm_shift_click_npc_opens_admin_npc_info_window() {
 /// `//spawn`, quest spawns) keeps Java's red `--`.
 #[test]
 fn gm_npc_info_names_the_spawn_file() {
-    use crate::data::spawn_data::{NpcSpawnDef, SpawnGroup, SpawnTemplate};
+    use data::spawn_data::{NpcSpawnDef, SpawnGroup, SpawnTemplate};
 
     let (mut world, ..) = admin_world();
-    world.data.root = crate::data::DIST_GAME.to_string();
+    world.data.root = data::DIST_GAME.to_string();
     // Index 0 is the `spawn_ref` sentinel a runtime spawn carries, so the line
     // under test has to sit past it for the "unreferenced" half to mean
     // anything — an unrelated template holds that slot.
@@ -607,7 +607,7 @@ fn gm_npc_info_names_the_spawn_file() {
 #[test]
 fn non_gm_shift_click_gets_player_view_not_admin_window() {
     let (mut world, ..) = admin_world();
-    world.data.root = crate::data::DIST_GAME.to_string();
+    world.data.root = data::DIST_GAME.to_string();
     world.cfg.npc.alt_game_view_npc = true;
     add_test_npc(&mut world, NPC_OID, 30001, "Monster", 5, 100, 0, 0);
     let mut rx = ingame_player_access(&mut world, 1, 3001, 0);
@@ -630,7 +630,7 @@ fn non_gm_shift_click_gets_player_view_not_admin_window() {
 #[test]
 fn npc_view_skills_page_lists_the_npcs_skills() {
     let (mut world, ..) = admin_world();
-    world.data.root = crate::data::DIST_GAME.to_string();
+    world.data.root = data::DIST_GAME.to_string();
     world.data.skill_data.insert_for_test(Skill {
         id: 4045,
         level: 1,
@@ -638,7 +638,7 @@ fn npc_view_skills_page_lists_the_npcs_skills() {
         icon: "icon.skill4045".into(),
         ..Default::default()
     });
-    let mut t = crate::data::npc_data::default_template(30001);
+    let mut t = data::npc_data::default_template(30001);
     t.name = "Test Mob".into();
     t.type_name = "Monster".into();
     t.skill_list = vec![(4045, 1), (9999, 7)]; // the second id has no template
@@ -676,7 +676,7 @@ fn npc_view_aggro_page_lists_hate_and_damage() {
     use model::npc::{AggroInfo, AggroList};
 
     let (mut world, ..) = admin_world();
-    world.data.root = crate::data::DIST_GAME.to_string();
+    world.data.root = data::DIST_GAME.to_string();
     add_test_npc(&mut world, NPC_OID, 30001, "Monster", 5, 100, 0, 0);
     let mut rx = ingame_player_access(&mut world, 1, 3001, 70);
     let mut list = AggroList::default();
@@ -727,7 +727,7 @@ fn npc_view_aggro_page_lists_hate_and_damage() {
 #[test]
 fn npc_view_verbs_fall_back_to_the_current_target() {
     let (mut world, ..) = admin_world();
-    world.data.root = crate::data::DIST_GAME.to_string();
+    world.data.root = data::DIST_GAME.to_string();
     add_test_npc(&mut world, NPC_OID, 30001, "Monster", 5, 100, 0, 0);
     let mut rx = ingame_player_access(&mut world, 1, 3001, 70);
     handle_action(&mut world, 1, &action_body(NPC_OID, 0)); // select it
@@ -752,25 +752,25 @@ fn npc_view_verbs_fall_back_to_the_current_target() {
 #[test]
 fn npc_view_drop_page_uses_board_channel_real_icons_and_java_chance_format() {
     let (mut world, ..) = admin_world();
-    world.data.root = crate::data::DIST_GAME.to_string();
+    world.data.root = data::DIST_GAME.to_string();
     world.cfg.rates.death_drop_chance_multiplier = 1.0;
     world.cfg.rates.death_drop_amount_multiplier = 1.0;
     // The real item catalogue, so the rows carry real `<set name="icon">`
     // values (the synthetic test data has none).
     world.data.item_data = dist::items_owned();
-    let mut t = crate::data::npc_data::default_template(30001);
+    let mut t = data::npc_data::default_template(30001);
     t.name = "Test Mob".into();
     t.type_name = "Monster".into();
     // Adena (57) has a real `<set name="icon">` in the dist item data.
     t.drop_list_death = vec![
-        crate::data::npc_data::DropHolder {
+        data::npc_data::DropHolder {
             item_id: 57,
             min: 1,
             max: 1,
             chance: 0.0123,
             lucky: false,
         },
-        crate::data::npc_data::DropHolder {
+        data::npc_data::DropHolder {
             item_id: 57,
             min: 10,
             max: 20,
@@ -967,7 +967,7 @@ fn bypass_routes_npc_commands_and_tracks_last_folk_npc() {
 #[test]
 fn chat_bypass_walks_merchant_dialog_pages() {
     let (mut world, ..) = test_world();
-    world.data.root = crate::data::DIST_GAME.to_string();
+    world.data.root = data::DIST_GAME.to_string();
     add_test_npc(&mut world, NPC_OID, 30001, "Merchant", 70, 100, 0, 0);
     let mut rx = ingame_player(&mut world, 1, 3001, 0, 0, 0);
 
@@ -1123,7 +1123,7 @@ fn shift_click_via_action_packet_is_not_an_attack_at_all() {
     let (npc, extra) = model::npc::Npc::for_test(npc_oid, 40001, 200, 0, 0, 5000, 30);
     world.npc_regions.insert(extra.1.0, npc_oid);
     world.objects.spawn(npc_oid, (npc, extra));
-    let cs = crate::model::npc_stats::npc_combat_stats(
+    let cs = data::model::npc_stats::npc_combat_stats(
         world.data.npc_data.get(40001).unwrap(),
         &world.data.stat_bonus,
     );
@@ -1180,7 +1180,7 @@ fn npc_weapon_glow_rolls_per_instance_when_enabled() {
     const GLOWY: i32 = 20001;
     let (mut world, _db, _l) = combat_test_world();
     {
-        let mut t = crate::data::npc_data::default_template(GLOWY);
+        let mut t = data::npc_data::default_template(GLOWY);
         t.type_name = "Monster".into();
         t.rhand = 2; // a weapon to glow on
         t.weapon_enchant = 3;
@@ -1222,16 +1222,16 @@ fn npc_weapon_glow_rolls_per_instance_when_enabled() {
 }
 
 pub(super) fn spawn_line_template(
-    def: crate::data::spawn_data::NpcSpawnDef,
-) -> crate::data::spawn_data::SpawnTemplate {
-    crate::data::spawn_data::SpawnTemplate {
+    def: data::spawn_data::NpcSpawnDef,
+) -> data::spawn_data::SpawnTemplate {
+    data::spawn_data::SpawnTemplate {
         file: "test/lines.xml".to_string(),
         name: None,
         ai: None,
         parameters: Default::default(),
         territories: Vec::new(),
         banned_territories: Vec::new(),
-        groups: vec![crate::data::spawn_data::SpawnGroup {
+        groups: vec![data::spawn_data::SpawnGroup {
             name: None,
             spawn_by_default: true,
             territories: Vec::new(),
@@ -1241,8 +1241,8 @@ pub(super) fn spawn_line_template(
     }
 }
 
-pub(super) fn spawn_line(npc_id: i32) -> crate::data::spawn_data::NpcSpawnDef {
-    crate::data::spawn_data::NpcSpawnDef {
+pub(super) fn spawn_line(npc_id: i32) -> data::spawn_data::NpcSpawnDef {
+    data::spawn_data::NpcSpawnDef {
         npc_id,
         count: 1,
         loc: None,
@@ -1260,7 +1260,7 @@ pub(super) fn spawn_line(npc_id: i32) -> crate::data::spawn_data::NpcSpawnDef {
 /// cumulative chance, so a 0% point is passed over and the 100% one taken.
 #[test]
 fn a_chance_location_line_spawns_where_its_roll_lands() {
-    use crate::data::spawn_data::{ChanceLoc, FixedLoc};
+    use data::spawn_data::{ChanceLoc, FixedLoc};
     let (mut world, ..) = admin_world();
     register_npc_kind(&mut world, 90301, "Folk");
     let at = |x: i32, chance: f64| ChanceLoc {
@@ -1287,7 +1287,7 @@ fn a_chance_location_line_spawns_where_its_roll_lands() {
 /// banned area. The square's west half is banned, so every spawn lands east.
 #[test]
 fn a_territory_spawn_avoids_its_banned_territory() {
-    use crate::data::spawn_data::{Territory, ZoneForm};
+    use data::spawn_data::{Territory, ZoneForm};
     let (mut world, ..) = admin_world();
     register_npc_kind(&mut world, 90302, "Folk");
     let square = |x1: i32, x2: i32| Territory {
@@ -1340,11 +1340,11 @@ fn an_npc_spawns_at_its_whole_maximum() {
 
 /// One stat modifier as a skill effect would carry it.
 fn npc_stat_mod(
-    stat: crate::model::stats::Stat,
-    mode: crate::model::stats::StatModifierType,
+    stat: data::model::stats::Stat,
+    mode: data::model::stats::StatModifierType,
     amount: f64,
-) -> crate::model::skill::effects::StatModifierEffect {
-    crate::model::skill::effects::StatModifierEffect {
+) -> data::model::skill::effects::StatModifierEffect {
+    data::model::skill::effects::StatModifierEffect {
         stat,
         mode,
         amount,
@@ -1368,7 +1368,7 @@ fn npc_stat_mod(
 #[test]
 fn npc_finalizers_fill_the_magic_stats_and_truncate() {
     let (world, ..) = cast_test_world();
-    let mut t = crate::data::npc_data::default_template(90_801);
+    let mut t = data::npc_data::default_template(90_801);
     t.type_name = "Monster".into();
     t.level = 85;
     t.base_dex = 21;
@@ -1376,7 +1376,7 @@ fn npc_finalizers_fill_the_magic_stats_and_truncate() {
     let (cs, ..) = model::npc_stats::npc_finalized_stats(
         &world.data,
         &t,
-        &crate::model::components::skills::Buffs::default(),
+        &data::model::components::skills::Buffs::default(),
         model::npc_stats::NpcStatMods::default(),
     );
     assert_eq!(cs.accuracy, 126);
@@ -1397,18 +1397,18 @@ fn npc_finalizers_fill_the_magic_stats_and_truncate() {
 /// `MEvasionRateFinalizer`: 201.42 − 50 = 151.42 → 151.
 #[test]
 fn npc_buffs_reach_magic_stats_range_and_the_raw_defence_floor() {
-    use crate::model::stats::{
+    use data::model::stats::{
         Stat,
         StatModifierType::{Diff, Per},
     };
     let (world, ..) = cast_test_world();
-    let mut t = crate::data::npc_data::default_template(90_802);
+    let mut t = data::npc_data::default_template(90_802);
     t.type_name = "Monster".into();
     t.level = 85;
     t.base_wit = 20;
     t.base_p_def = 100.0;
-    let buffs = crate::model::components::skills::Buffs(vec![
-        crate::model::skill::active_buff::ActiveBuff::passive_pump(
+    let buffs = data::model::components::skills::Buffs(vec![
+        data::model::skill::active_buff::ActiveBuff::passive_pump(
             1,
             1,
             vec![
@@ -1441,7 +1441,7 @@ fn npc_buffs_reach_magic_stats_range_and_the_raw_defence_floor() {
 /// zero. With the test world's CON bonus of 1 the rate stays 20.
 #[test]
 fn an_npc_with_a_shield_in_hand_has_its_template_shield_stats() {
-    use crate::data::item_data::kinds::{ArmorType, ItemKind};
+    use data::item_data::kinds::{ArmorType, ItemKind};
     let (mut world, ..) = cast_test_world();
     let shield_id = 90_813;
     let sigil_id = 90_814;
@@ -1449,7 +1449,7 @@ fn an_npc_with_a_shield_in_hand_has_its_template_shield_stats() {
         world
             .data
             .item_data
-            .insert_for_test(crate::data::item_data::template::ItemTemplate {
+            .insert_for_test(data::item_data::template::ItemTemplate {
                 item_id: id,
                 name: "Test Shield".into(),
                 kind: ItemKind::Armor,
@@ -1464,7 +1464,7 @@ fn an_npc_with_a_shield_in_hand_has_its_template_shield_stats() {
         .data
         .item_data
         .set_armor_type_for_test(sigil_id, ArmorType::Sigil);
-    let mut t = crate::data::npc_data::default_template(90_803);
+    let mut t = data::npc_data::default_template(90_803);
     t.type_name = "Monster".into();
     t.base_shld_def = 148.0;
     t.base_shld_rate = 20.0;
@@ -1540,13 +1540,13 @@ fn action_refuses_bad_ids_and_other_instances() {
 
     world
         .objects
-        .add_components(&3002, crate::model::components::space::InstanceId(7));
+        .add_components(&3002, data::model::components::space::InstanceId(7));
     handle_action(&mut world, 1, &action_body(3002, 0));
     assert_eq!(target(&world), None, "another instance is out of reach");
 
     world
         .objects
-        .add_components(&3002, crate::model::components::space::InstanceId(0));
+        .add_components(&3002, data::model::components::space::InstanceId(0));
     handle_action(&mut world, 1, &action_body(3002, 0));
     assert_eq!(target(&world), Some(3002), "the same click lands at home");
 }
@@ -1557,8 +1557,8 @@ fn action_refuses_bad_ids_and_other_instances() {
 #[test]
 fn spawns_real_dist_content() {
     use crate::game_loop::npc::{FIRST_NPC_OBJECT_ID, spawn_all};
-    use crate::model::npc::Npc;
-    use crate::model::region::region_of;
+    use data::model::npc::Npc;
+    use data::model::region::region_of;
 
     let (link_tx, _link_rx) = tokio::sync::mpsc::unbounded_channel();
     let (db_tx, _db_rx) = tokio::sync::mpsc::unbounded_channel();
@@ -1598,18 +1598,18 @@ fn spawns_real_dist_content() {
         .find(|oid| {
             world
                 .objects
-                .get_component::<crate::model::components::space::Position>(oid)
+                .get_component::<data::model::components::space::Position>(oid)
                 .is_some_and(|p| p.x == 47984)
         })
         .expect("Giran npc 30878 at retail coords");
     let pos = world
         .objects
-        .get_component::<crate::model::components::space::Position>(&giran_guide_id)
+        .get_component::<data::model::components::space::Position>(&giran_guide_id)
         .unwrap();
     assert_eq!((pos.y, pos.z, pos.heading), (186832, -3480, 42000));
     let region = world
         .objects
-        .get_component::<crate::model::components::space::RegionCell>(&giran_guide_id)
+        .get_component::<data::model::components::space::RegionCell>(&giran_guide_id)
         .unwrap();
     assert_eq!(region.0, region_of(47984, 186832, -3480));
 
@@ -1620,7 +1620,7 @@ fn spawns_real_dist_content() {
         for id in ids {
             let cell = world
                 .objects
-                .get_component::<crate::model::components::space::RegionCell>(id)
+                .get_component::<data::model::components::space::RegionCell>(id)
                 .unwrap();
             assert_eq!(cell.0, region);
         }

@@ -3,13 +3,13 @@
 
 use super::*;
 
-use crate::data::item_data::kinds::WeaponType;
-use crate::model::PlayerIntent;
-use crate::model::components::combat::{Casting, Intent};
-use crate::model::components::player::AutoUseSettings;
-use crate::model::components::space::{Collision, Position};
-use crate::model::components::stats::Speeds;
-use crate::model::components::summons::{ServitorOf, SummonRef};
+use data::item_data::kinds::WeaponType;
+use data::model::PlayerIntent;
+use data::model::components::combat::{Casting, Intent};
+use data::model::components::player::AutoUseSettings;
+use data::model::components::space::{Collision, Position};
+use data::model::components::stats::Speeds;
+use data::model::components::summons::{ServitorOf, SummonRef};
 
 const PLAYER: i32 = 3001;
 const LEADER: i32 = 3002;
@@ -250,7 +250,7 @@ fn the_skill_page_lists_servitor_skills() {
 
 fn transform_world() -> World {
     let (mut world, ..) = test_world();
-    world.data.transforms = crate::data::TransformData::load_from(crate::data::DIST_GAME).into();
+    world.data.transforms = data::TransformData::load_from(data::DIST_GAME).into();
     let _rx = ingame_player(&mut world, 1, PLAYER, 0, 0, 0);
     // The template's collision matches the fixture's spawned `Collision`.
     register_npc_vitals(&mut world, 90_004, "Monster", 40, 100.0, 50.0);
@@ -262,7 +262,7 @@ fn transform_world() -> World {
 }
 
 /// Every dist transform (ids run to a few hundred).
-fn forms(world: &World) -> impl Iterator<Item = &crate::data::transform_data::Transform> {
+fn forms(world: &World) -> impl Iterator<Item = &data::transform_data::Transform> {
     (1..=1000).filter_map(|id| world.data.transforms.get(id))
 }
 
@@ -293,7 +293,7 @@ fn a_transformed_npc_shows_its_form() {
     crate::game_loop::admin::transforms::apply_transform_state(&mut world, MOB, 111, true);
     let npc = world
         .objects
-        .get_component::<crate::model::npc::Npc>(&MOB)
+        .get_component::<data::model::npc::Npc>(&MOB)
         .unwrap();
     assert_eq!((npc.transform_id, npc.transform_display_id), (111, display));
     assert_eq!(
@@ -309,7 +309,7 @@ fn a_transformed_npc_shows_its_form() {
     crate::game_loop::admin::transforms::remove_transform_state(&mut world, MOB);
     let npc = world
         .objects
-        .get_component::<crate::model::npc::Npc>(&MOB)
+        .get_component::<data::model::npc::Npc>(&MOB)
         .unwrap();
     assert_eq!(npc.transform_id, 0);
     let c = *world.objects.get_component::<Collision>(&MOB).unwrap();
@@ -378,7 +378,7 @@ fn change_body_transforms_an_npc() {
         &Skill {
             id: 9_250,
             level: 1,
-            effects: vec![crate::model::skill::effects::SkillEffect::ChangeBody {
+            effects: vec![data::model::skill::effects::SkillEffect::ChangeBody {
                 templates: vec![(111, 0, 100)],
             }],
             ..Default::default()
@@ -387,7 +387,7 @@ fn change_body_transforms_an_npc() {
     assert_eq!(
         world
             .objects
-            .get_component::<crate::model::npc::Npc>(&MOB)
+            .get_component::<data::model::npc::Npc>(&MOB)
             .unwrap()
             .transform_id,
         111

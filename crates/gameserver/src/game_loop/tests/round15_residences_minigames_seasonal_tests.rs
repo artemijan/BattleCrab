@@ -4,8 +4,8 @@
 use super::*;
 use crate::game_loop::activities::monster_race;
 use crate::game_loop::space::boats;
-use crate::model::boat::{DockSchedule, DwellStage, Fare, RouteDef, VehiclePathPoint};
-use crate::network::server_packets::opcodes;
+use data::model::boat::{DockSchedule, DwellStage, Fare, RouteDef, VehiclePathPoint};
+use network::server_packets::opcodes;
 
 /// `CastleManager.removeCirclet`: a member who is not logged in loses the
 /// circlet from the database, as Java's offline branch does.

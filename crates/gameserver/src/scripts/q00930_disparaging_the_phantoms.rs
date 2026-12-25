@@ -6,10 +6,10 @@
 //! clan trusts least. F176 on the start button. F237: the larger missions
 //! could be taken by a forged button, or changed for another once under way.
 
-use crate::enums::Faction;
 use crate::game_loop::quests::{QuestCtx, QuestScript, QuestType};
-use crate::model::quest::state;
-use crate::network::server_packets::quest_sounds;
+use data::enums::Faction;
+use data::model::quest::state;
+use network::server_packets::quest_sounds;
 
 const SPORCHA: i32 = 34230;
 const VIPER: i32 = 23389;

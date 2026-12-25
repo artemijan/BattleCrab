@@ -6,8 +6,8 @@
 
 use super::*;
 
-use crate::data::cubic_data::{CubicSkill, CubicTargetType, CubicTemplate};
 use crate::game_loop::skills::cubic::{Cubics, handle_cubic_action, summon_cubic};
+use data::cubic_data::{CubicSkill, CubicTargetType, CubicTemplate};
 
 const OWNER: i32 = 9911;
 const CID: u32 = 1;
@@ -269,7 +269,7 @@ fn the_hp_condition_reads_the_target() {
     let (mut world, _db, _l) = combat_test_world();
     let _rx = ingame_caster(&mut world, CID, OWNER, 0, 0);
     let mut t = attack_template(1);
-    t.hp_condition = Some(crate::data::cubic_data::HpCondition {
+    t.hp_condition = Some(data::cubic_data::HpCondition {
         percent: 33,
         greater: true,
     });
@@ -352,8 +352,8 @@ fn char_info_carries_the_cubic_ids() {
     summon_cubic(&mut world, OWNER, OWNER, CUBIC_ID, 1);
 
     let v = model::PlayerView::of(&world.objects, OWNER).unwrap();
-    let with = crate::network::server_packets::char_info(&v, &[], &[CUBIC_ID], &Default::default());
-    let without = crate::network::server_packets::char_info(&v, &[], &[], &Default::default());
+    let with = network::server_packets::char_info(&v, &[], &[CUBIC_ID], &Default::default());
+    let without = network::server_packets::char_info(&v, &[], &[], &Default::default());
     assert_eq!(
         with.len(),
         without.len() + 2,

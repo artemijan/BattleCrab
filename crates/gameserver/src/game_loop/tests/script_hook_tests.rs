@@ -230,7 +230,7 @@ fn a_script_plays_a_movie_and_sets_a_display_effect() {
     assert_eq!(
         world
             .objects
-            .get_component::<crate::model::components::space::InMovie>(&PLAYER)
+            .get_component::<data::model::components::space::InMovie>(&PLAYER)
             .map(|m| (m.movie_id, m.escapable)),
         Some((43, false)),
         "SC_TALKING_ISLAND_BOSS_OPENING"
@@ -239,7 +239,7 @@ fn a_script_plays_a_movie_and_sets_a_display_effect() {
     assert_eq!(
         world
             .objects
-            .get_component::<crate::model::npc::Npc>(&NPC)
+            .get_component::<data::model::npc::Npc>(&NPC)
             .map(|n| n.display_effect),
         Some(1)
     );
@@ -250,7 +250,7 @@ fn a_script_plays_a_movie_and_sets_a_display_effect() {
 /// NPC, else is dropped.
 #[test]
 fn a_bare_script_event_resolves_its_npc_like_process_script_event() {
-    use crate::model::components::player::{LastFolkNpc, LastQuestNpc};
+    use data::model::components::player::{LastFolkNpc, LastQuestNpc};
     let (mut world, _rx, log) = hook_world(0, 0, 0);
     let bare = |world: &mut World| {
         super::handle_request_bypass_to_server(world, 1, &bypass_body("Script HookTest ping"));

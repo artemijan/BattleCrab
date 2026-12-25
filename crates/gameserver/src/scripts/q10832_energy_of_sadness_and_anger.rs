@@ -10,7 +10,7 @@ use super::q00743_at_the_altar_of_oblivion::{
 };
 use super::quest_kinds::talk;
 use crate::game_loop::quests::{QuestCtx, QuestScript};
-use crate::network::server_packets::quest_sounds;
+use network::server_packets::quest_sounds;
 
 const BELAS: i32 = 34056;
 const SAD_ENERGY: i32 = 45837;

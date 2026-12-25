@@ -4,8 +4,8 @@
 
 use crate::game_loop::clans::hall_auction::{hall_ownership, open_close_hall_doors};
 use crate::game_loop::quests::{QuestCtx, QuestScript};
-use crate::model::Player;
-use crate::model::clan::CH_OPEN_DOOR;
+use data::model::Player;
+use data::model::clan::CH_OPEN_DOOR;
 
 /// `DOOR_MANAGERS` — every clan-hall door-manager NPC.
 const DOOR_MANAGERS: &[i32] = &[

@@ -81,7 +81,7 @@ counters and gauges are described in `docs/LOGGING.md` §"Metrics"):
 | `connections_accepted` | counter | Lifetime total of accepted sockets. |
 | `connections_open` | gauge | Live count. Each connection task owns a `Gauge::hold()` guard: `+1` on accept, `-1` when the guard drops, so a task that panics still gives its slot back. Both sides are atomic (`fetch_add` / saturating `try_update`); a load-then-`set` would lose updates under concurrent connects and disconnects. |
 
-**Where they are counted.** At the call sites (`gameserver/src/network/connection.rs`,
+**Where they are counted.** At the call sites (`network/src/connection.rs`,
 `loginserver/src/network/client_connection.rs`), not inside `commons::network::framing`. Those
 framing helpers are shared with `gs_link`, the login↔game registration channel, and counting inside
 them would mix that internal link into client traffic. The login server's `gs_link` traffic is
@@ -541,7 +541,7 @@ with the datapack.
 | Sample line parsing | `crates/dashboard_api/src/monitor/wire.rs` |
 | Dashboard's own log search | `crates/dashboard_api/src/logsearch.rs` |
 | HTTP routes | `crates/dashboard_api/src/routes/{monitor,logs,ip_bans}.rs` |
-| IP ban table and matching | `models::repo::ip_bans`, migration `m20261007_000001_ip_bans` |
+| IP ban table and matching | `entities::repo::ip_bans`, migration `m20261007_000001_ip_bans` |
 | Pages | `web/dashboard/src/pages/{Monitoring,Logs,Audit}.tsx` |
 | Charts | `web/dashboard/src/components/LineChart.tsx`, `lib/chart.ts` |
 
@@ -555,7 +555,7 @@ with the datapack.
   (register, stage changes, outbound counted only inside the scope, unlisted on drop, a kick for
   the wrong connect time refused and the right one delivered).
 - **IP bans:** loginserver `tests/auth.rs` (`an_ip_bans_row_refuses_the_address_until_it_expires`,
-  and the failed-password and temp bans landing in `ip_bans`), `models/tests/ip_bans.rs` (an
+  and the failed-password and temp bans landing in `ip_bans`), `entities/tests/ip_bans.rs` (an
   automatic ban never shortens one in force), gameserver `tests/handshake.rs`
   (`a_banned_address_is_refused_on_accept`) and `game_loop::tests::auth_guard_tests` (the deadline,
   the strike exemptions, the ban on the fifth strike).
@@ -720,7 +720,7 @@ Bans live in the `ip_bans` table (`ip`, `expires_at` in epoch ms with `0` for pe
   connection.
 - **A database error lets the client through** on either server, rather than refusing everyone.
 - **Matching** is Java's `isBannedAddress` rule, kept in one place in
-  `models::repo::ip_bans::covering`: a ban covers its address, and trailing `.0` octets make a
+  `entities::repo::ip_bans::covering`: a ban covers its address, and trailing `.0` octets make a
   range, so `10.1.2.0` is 10.1.2.\* and `10.0.0.0` is all of 10.\*.
 - **Expired rows stay in the table** and are shown as expired until someone removes them.
 - **A ban refuses new connections only.** Connections already open stay open, which is why

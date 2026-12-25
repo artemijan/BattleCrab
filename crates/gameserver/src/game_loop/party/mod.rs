@@ -8,13 +8,13 @@ use crate::game_loop::helpers::send_to_player;
 
 use crate::game_loop::space::distance::within_2d_xy;
 
-use crate::model::Player;
+use data::model::Player;
 
-use crate::model::components::social::PartyRef;
-use crate::model::components::space::Position;
-use crate::model::components::stats::{PlayerVitals, Vitals};
-use crate::network::server_packets::{self, PartyMemberView};
 use crate::scheduler::ScheduledTask;
+use data::model::components::social::PartyRef;
+use data::model::components::space::Position;
+use data::model::components::stats::{PlayerVitals, Vitals};
+use network::server_packets::{self, PartyMemberView};
 
 use crate::world::World;
 
@@ -78,9 +78,7 @@ fn summon_views(world: &World, owner_oid: i32) -> Vec<server_packets::PartySummo
                 .map(|oid| (oid, 1u8)),
         )
         .filter_map(|(oid, summon_type)| {
-            let npc = world
-                .objects
-                .get_component::<crate::model::npc::Npc>(&oid)?;
+            let npc = world.objects.get_component::<data::model::npc::Npc>(&oid)?;
             let v = world.objects.get_component::<Vitals>(&oid)?;
             let template = npc.template(&world.data);
             // `getName()`: a pet's own name (empty until named), a servitor's
@@ -94,7 +92,7 @@ fn summon_views(world: &World, owner_oid: i32) -> Vec<server_packets::PartySummo
             // template level.
             let level = world
                 .objects
-                .get_component::<crate::model::components::summons::PetOf>(&oid)
+                .get_component::<data::model::components::summons::PetOf>(&oid)
                 .map(|p| p.level)
                 .or_else(|| template.map(|t| t.level))
                 .unwrap_or(1);
@@ -225,27 +223,27 @@ pub(crate) fn notify_party_vitals(world: &mut World, object_id: i32) {
 /// `needCpUpdate()`, `needHpUpdate()`, `needMpUpdate()` in Java's order, each
 /// moving its bracket. `None` for a non-player.
 fn need_bar_updates(world: &mut World, object_id: i32) -> Option<(bool, bool, bool)> {
-    use crate::model::components::stats::{BarCheck, BarUpdateChecks, PlayerVitals, Vitals};
+    use data::model::components::stats::{BarCheck, BarUpdateChecks, PlayerVitals, Vitals};
     let vitals = *world.objects.get_component::<Vitals>(&object_id)?;
     let cp = *world.objects.get_component::<PlayerVitals>(&object_id)?;
     if !world.objects.has_component::<BarUpdateChecks>(&object_id) {
         // The constructor's level-1, gearless maxima of the class template.
         let class_id = world
             .objects
-            .get_component::<crate::model::Player>(&object_id)?
+            .get_component::<data::model::Player>(&object_id)?
             .class_id;
         let template = world.data.player_templates.get(class_id)?;
-        let stats = crate::model::components::stats::BaseStats::from_template(template);
-        let mods = crate::model::components::stats::StatModifiers::default();
+        let stats = data::model::components::stats::BaseStats::from_template(template);
+        let mods = data::model::components::stats::StatModifiers::default();
         let checks = BarUpdateChecks {
-            cp: BarCheck::new(crate::model::max_vitals::calc_max_cp(
+            cp: BarCheck::new(data::model::max_vitals::calc_max_cp(
                 &world.data,
                 template,
                 &stats,
                 1,
                 &mods,
             )),
-            hp: BarCheck::new(crate::model::max_vitals::calc_max_hp(
+            hp: BarCheck::new(data::model::max_vitals::calc_max_hp(
                 &world.data,
                 template,
                 &stats,
@@ -253,7 +251,7 @@ fn need_bar_updates(world: &mut World, object_id: i32) -> Option<(bool, bool, bo
                 None,
                 &mods,
             )),
-            mp: BarCheck::new(crate::model::max_vitals::calc_max_mp(
+            mp: BarCheck::new(data::model::max_vitals::calc_max_mp(
                 &world.data,
                 template,
                 &stats,

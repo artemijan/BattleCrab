@@ -4,8 +4,8 @@
 //! from 85 with a floating stone. F176 on the start button.
 
 use crate::game_loop::quests::{QuestCtx, QuestScript, QuestType};
-use crate::model::quest::state;
-use crate::network::server_packets::quest_sounds;
+use data::model::quest::state;
+use network::server_packets::quest_sounds;
 
 const KLEIN: i32 = 31540;
 const LAVASAURUS_ALPHA: i32 = 29029;

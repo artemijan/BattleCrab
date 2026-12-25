@@ -220,7 +220,7 @@ fn q553_olympiad_undefeated() {
 /// resolves, and 553 counts the win.
 #[test]
 fn q553_counts_a_won_olympiad_match() {
-    use crate::model::olympiad::{DEFAULT_POINTS, MatchState, NobleStats};
+    use data::model::olympiad::{DEFAULT_POINTS, MatchState, NobleStats};
     const RIVAL: i32 = 7402;
     let (mut world, _rx) = ti_world(76);
     ennoble(&mut world);
@@ -631,7 +631,7 @@ fn new_day(world: &mut World, quest: &str) {
         .get_mut(quest)
         .unwrap()
         .vars
-        .insert(crate::model::quest::RESTART_VAR.into(), "0".into());
+        .insert(data::model::quest::RESTART_VAR.into(), "0".into());
 }
 
 /// 61: Liane, Pantheon's museum, Kekropus, then Eindburgh makes the

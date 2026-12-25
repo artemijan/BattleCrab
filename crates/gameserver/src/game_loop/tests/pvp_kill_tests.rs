@@ -3,9 +3,9 @@
 use super::*;
 
 use crate::game_loop::combat::pvp;
-use crate::model::Player;
-use crate::model::components::combat::PvpState;
-use crate::model::components::space::ZoneFlags;
+use data::model::Player;
+use data::model::components::combat::PvpState;
+use data::model::components::space::ZoneFlags;
 
 const KILLER: i32 = 2001;
 const VICTIM: i32 = 2002;
@@ -162,7 +162,7 @@ fn killing_a_dark_side_player_is_lawful() {
     let (mut world, _db, _l) = cast_test_world();
     two_players(&mut world);
     world.castles = vec![castle_row(8, "Rune")];
-    world.castles[0].side = crate::model::castle::CastleSide::Dark;
+    world.castles[0].side = data::model::castle::CastleSide::Dark;
     world.clans.insert(77, test_clan(77, VICTIM));
     world.clans.get_mut(&77).unwrap().castle_id = 8;
     world
@@ -192,7 +192,7 @@ fn pvp_zone_kills_count_for_nothing() {
             .objects
             .get_component_mut::<ZoneFlags>(&oid)
             .unwrap()
-            .mask = crate::data::zone_data::ZoneKind::Pvp.bit();
+            .mask = data::zone_data::ZoneKind::Pvp.bit();
     }
 
     kill(&mut world);
@@ -259,9 +259,9 @@ fn check_if_pvp_classifies_targets() {
 /// engages normally, and a PVP zone suspends the protection.
 #[test]
 fn blessing_of_protection_blocks_the_pk_both_ways() {
-    use crate::model::components::combat::Intent;
-    use crate::model::skill::BuffSlot;
-    use crate::model::skill::active_buff::ActiveBuff;
+    use data::model::components::combat::Intent;
+    use data::model::skill::BuffSlot;
+    use data::model::skill::active_buff::ActiveBuff;
 
     let (mut world, ..) = combat_test_world();
     two_players(&mut world);
@@ -316,7 +316,7 @@ fn blessing_of_protection_blocks_the_pk_both_ways() {
         .unwrap()
         .reputation = -500;
     let z = ZoneFlags {
-        mask: crate::data::zone_data::ZoneKind::Pvp.bit(),
+        mask: data::zone_data::ZoneKind::Pvp.bit(),
         ..Default::default()
     };
     world.objects.add_components(&VICTIM, z);
@@ -331,7 +331,7 @@ fn blessing_of_protection_blocks_the_pk_both_ways() {
 /// drops nothing — the same death outside a war can drop.
 #[test]
 fn war_deaths_never_drop_items() {
-    use crate::model::clan::{ClanWar, ClanWarState};
+    use data::model::clan::{ClanWar, ClanWarState};
 
     let (mut world, ..) = combat_test_world();
     two_players(&mut world);
@@ -458,7 +458,7 @@ fn a_pvp_zone_exempts_an_ordinary_player_but_not_a_gm() {
         world.objects.add_components(
             &KILLER,
             ZoneFlags {
-                mask: crate::data::zone_data::ZoneKind::Pvp.bit(),
+                mask: data::zone_data::ZoneKind::Pvp.bit(),
                 ..Default::default()
             },
         );
@@ -466,7 +466,7 @@ fn a_pvp_zone_exempts_an_ordinary_player_but_not_a_gm() {
             // `is_gm` resolves the access level through `AccessLevels.xml`,
             // which the fixture world ships empty — without the real table a
             // level-100 character is not a GM and the branch never runs.
-            world.data.admin = crate::data::AdminData::load_from(crate::data::DIST_GAME).into();
+            world.data.admin = data::AdminData::load_from(data::DIST_GAME).into();
             world
                 .objects
                 .get_component_mut::<Player>(&KILLER)

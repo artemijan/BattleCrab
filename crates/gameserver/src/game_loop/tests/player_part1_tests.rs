@@ -4,11 +4,11 @@
 //! message and relation broadcast.
 
 use super::*;
-use crate::data::item_data::ADENA_ID;
-use crate::data::item_data::kinds::ItemKind;
 use crate::game_loop::character::inventory;
-use crate::model::inventory::{Inventory, PaperdollSlot};
-use crate::network::server_packets::sm_ids;
+use data::item_data::ADENA_ID;
+use data::item_data::kinds::ItemKind;
+use data::model::inventory::{Inventory, PaperdollSlot};
+use network::server_packets::sm_ids;
 
 const PLAYER: i32 = 3101;
 const VIEWER: i32 = 3102;
@@ -27,18 +27,18 @@ fn world() -> (World, UnboundedReceiver<bytes::Bytes>) {
     let (mut world, ..) = combat_test_world();
     world.data.item_data = dist::items_owned();
     for id in [CHARM_A, CHARM_B, CHARM_C] {
-        let mut t = crate::data::item_data::template::ItemTemplate::default();
+        let mut t = data::item_data::template::ItemTemplate::default();
         t.item_id = id;
         t.name = "Charm".into();
         t.kind = ItemKind::Armor;
-        t.body_part = crate::data::item_data::SLOT_AGATHION;
+        t.body_part = data::item_data::SLOT_AGATHION;
         // No mana and no time limit (`ItemTemplate::default()` has 0 mana,
         // which `on_item_equipped` would burn out on the spot).
         t.duration = -1;
         t.time = -1;
         world.data.item_data.insert_for_test(t);
     }
-    let mut t = crate::data::item_data::template::ItemTemplate::default();
+    let mut t = data::item_data::template::ItemTemplate::default();
     t.item_id = PEBBLE;
     t.name = "Pebble".into();
     t.is_stackable = true;

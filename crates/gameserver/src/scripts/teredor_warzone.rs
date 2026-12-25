@@ -266,7 +266,7 @@ impl QuestScript for TeredorWarzone {
                 let spawned = ctx
                     .world
                     .objects
-                    .get_component::<crate::model::npc::Npc>(&npc)
+                    .get_component::<data::model::npc::Npc>(&npc)
                     .map_or(0, |n| n.spawn_loc.0);
                 let away = ctx.npc_location(npc).map_or(0, |p| spawned - p.0);
                 if !(-2000..=1000).contains(&away) {
@@ -303,7 +303,7 @@ impl QuestScript for TeredorWarzone {
         let player = ctx
             .world
             .objects
-            .has_component::<crate::model::Player>(&creature);
+            .has_component::<data::model::Player>(&creature);
         if ctx.instance_template(world) != TEMPLATE || !player || ctx.npc_script_value() != 0 {
             return;
         }

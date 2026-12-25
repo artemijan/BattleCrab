@@ -4,7 +4,7 @@
 
 use commons::network::PacketWriter;
 
-use crate::network::server_packets::{PledgeStanding, opcodes, pledge_show_member_list_update};
+use network::server_packets::{PledgeStanding, opcodes, pledge_show_member_list_update};
 
 /// Port of `serverpackets/PledgeShowMemberListAll` — the whole clan roster,
 /// with per-member online status resolved live against the world registry.
@@ -15,7 +15,7 @@ use crate::network::server_packets::{PledgeStanding, opcodes, pledge_show_member
 /// (see [`pledge_show_member_list_send_all`]).
 pub(crate) fn pledge_show_member_list_all(
     server_id: i32,
-    clan: &crate::model::clan::Clan,
+    clan: &data::model::clan::Clan,
     standing: PledgeStanding,
     clients: &crate::session::ClientTable,
 ) -> Vec<u8> {
@@ -66,7 +66,7 @@ pub(crate) fn pledge_show_member_list_all(
 /// shows as offline.
 pub(crate) fn pledge_show_member_list_send_all(
     server_id: i32,
-    clan: &crate::model::clan::Clan,
+    clan: &data::model::clan::Clan,
     standing: PledgeStanding,
     clients: &crate::session::ClientTable,
 ) -> Vec<Vec<u8>> {

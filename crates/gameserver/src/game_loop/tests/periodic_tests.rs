@@ -6,11 +6,11 @@ use crate::game_loop::skills::skill_by_id;
 
 use crate::game_loop::character::sit_stand;
 use crate::game_loop::helpers::stat_mul;
-use crate::model::components::stats::PlayerVitals;
-use crate::model::skill::Skill;
-use crate::model::skill::effects::{SkillEffect, StatModifierEffect};
-use crate::model::skill::target::{AffectObject, AffectScope, OperateType, TargetType};
-use crate::model::stats::{Stat, StatModifierType};
+use data::model::components::stats::PlayerVitals;
+use data::model::skill::Skill;
+use data::model::skill::effects::{SkillEffect, StatModifierEffect};
+use data::model::skill::target::{AffectObject, AffectScope, OperateType, TargetType};
+use data::model::stats::{Stat, StatModifierType};
 
 const CASTER: i32 = 2001;
 const CID: u32 = 1;

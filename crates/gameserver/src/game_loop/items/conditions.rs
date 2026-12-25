@@ -1,5 +1,5 @@
 //! Item conditions — Java `ItemTemplate.checkCondition`, over the `<cond>`
-//! trees [`crate::data::item_cond`] parses.
+//! trees [`data::item_cond`] parses.
 //!
 //! # What the function actually is
 //!
@@ -38,16 +38,16 @@
 //!
 //! The three states are [`Effector`] below.
 
-use crate::data::item_cond::{Cond, CondMessage};
-use crate::data::item_data::template::ItemTemplate;
 use crate::game_loop::clans;
 use crate::game_loop::helpers::{instance_of, level_of, player_race, send_sm_to_player};
 use crate::game_loop::npc::npc_id_of;
 use crate::game_loop::space::position;
-use crate::model::Player;
-use crate::model::castle::CastleSide;
-use crate::network::server_packets::{SmParam, sm_ids};
 use crate::world::World;
+use data::item_cond::{Cond, CondMessage};
+use data::item_data::template::ItemTemplate;
+use data::model::Player;
+use data::model::castle::CastleSide;
+use network::server_packets::{SmParam, sm_ids};
 
 /// Java `ItemTemplate.checkCondition(creature, object, sendMessage)`.
 ///
@@ -161,7 +161,7 @@ pub(crate) fn is_available(world: &World, player: i32, template: &ItemTemplate) 
 pub(crate) fn unavailable_items<'a>(
     world: &World,
     player: i32,
-    items: impl IntoIterator<Item = &'a crate::model::inventory::ItemInstance>,
+    items: impl IntoIterator<Item = &'a data::model::inventory::ItemInstance>,
 ) -> Vec<i32> {
     items
         .into_iter()
@@ -176,16 +176,16 @@ pub(crate) fn unavailable_items<'a>(
         .collect()
 }
 
-/// The [`crate::network::enter_world::OwnerRows`] of `items` held by
+/// The [`network::enter_world::OwnerRows`] of `items` held by
 /// `player`: the ones [`is_available`] refuses (the "available" byte) and the
 /// ones whose `Item.getVisualId()` is 0 for the player's race (the FIXED
 /// stone that set the look excludes it).
 pub(crate) fn owner_rows<'a>(
     world: &World,
     player: i32,
-    items: impl IntoIterator<Item = &'a crate::model::inventory::ItemInstance> + Clone,
-) -> crate::network::enter_world::OwnerRows {
-    crate::network::enter_world::OwnerRows {
+    items: impl IntoIterator<Item = &'a data::model::inventory::ItemInstance> + Clone,
+) -> network::enter_world::OwnerRows {
+    network::enter_world::OwnerRows {
         unavailable: unavailable_items(world, player, items.clone()),
         hidden_visuals: hidden_visuals(world, player, items),
     }
@@ -197,9 +197,9 @@ pub(crate) fn owner_rows<'a>(
 pub(crate) fn pet_owner_rows<'a>(
     world: &World,
     owner: i32,
-    items: impl IntoIterator<Item = &'a crate::model::inventory::ItemInstance>,
-) -> crate::network::enter_world::OwnerRows {
-    crate::network::enter_world::OwnerRows {
+    items: impl IntoIterator<Item = &'a data::model::inventory::ItemInstance>,
+) -> network::enter_world::OwnerRows {
+    network::enter_world::OwnerRows {
         unavailable: Vec::new(),
         hidden_visuals: hidden_visuals(world, owner, items),
     }
@@ -213,8 +213,8 @@ pub(crate) fn pet_owner_rows<'a>(
 pub(crate) fn with_owner_visual(
     world: &World,
     owner: i32,
-    mut item: crate::model::inventory::ItemInstance,
-) -> crate::model::inventory::ItemInstance {
+    mut item: data::model::inventory::ItemInstance,
+) -> data::model::inventory::ItemInstance {
     if !hidden_visuals(world, owner, [&item]).is_empty() {
         item.appearance.visual_id = 0;
     }
@@ -227,7 +227,7 @@ pub(crate) fn with_owner_visual(
 fn hidden_visuals<'a>(
     world: &World,
     player: i32,
-    items: impl IntoIterator<Item = &'a crate::model::inventory::ItemInstance>,
+    items: impl IntoIterator<Item = &'a data::model::inventory::ItemInstance>,
 ) -> Vec<i32> {
     let Some(race) = world
         .objects
@@ -253,7 +253,7 @@ fn hidden_visuals<'a>(
 pub(crate) fn on_enter_world(world: &World, player: i32) {
     let rows = world
         .objects
-        .get_component::<crate::model::inventory::Inventory>(&player)
+        .get_component::<data::model::inventory::Inventory>(&player)
         .map(|inv| owner_rows(world, player, inv.items()))
         .unwrap_or_default();
     let mut resend = rows.unavailable;
@@ -469,7 +469,7 @@ fn siege_zone(world: &World, who: &Effector, value: i32) -> bool {
     else {
         return (value & COND_NOT_ZONE) != 0;
     };
-    let shift = if crate::data::zone_data::is_fort(castle_id) {
+    let shift = if data::zone_data::is_fort(castle_id) {
         3
     } else {
         0
@@ -550,7 +550,7 @@ fn side_of(world: &World, who: &Effector) -> CastleSide {
 fn in_vehicle(world: &World, player_oid: i32) -> bool {
     world
         .objects
-        .has_component::<crate::model::boat::InVehicle>(&player_oid)
+        .has_component::<data::model::boat::InVehicle>(&player_oid)
 }
 
 fn in_any_zone(world: &World, object_id: i32, zone_ids: &[i32]) -> bool {
@@ -644,7 +644,7 @@ pub(crate) fn check_item_restriction(world: &mut World, player_oid: i32) {
     // Snapshot first — the sweep mutates the paperdoll it is walking.
     let worn: Vec<(i32, i32, i32)> = world
         .objects
-        .get_component::<crate::model::inventory::Inventory>(&player_oid)
+        .get_component::<data::model::inventory::Inventory>(&player_oid)
         .map(|inv| {
             inv.equipped_items()
                 .iter()
@@ -660,7 +660,7 @@ pub(crate) fn check_item_restriction(world: &mut World, player_oid: i32) {
         if check_condition(world, player_oid, template, false) {
             continue;
         }
-        let is_cloak = template.body_part == crate::data::item_data::SLOT_BACK;
+        let is_cloak = template.body_part == data::item_data::SLOT_BACK;
         crate::game_loop::items::unequip_if_worn(world, client_id, player_oid, item_object_id);
         if is_cloak {
             send_sm(

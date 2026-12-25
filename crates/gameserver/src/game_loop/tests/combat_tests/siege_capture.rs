@@ -304,12 +304,12 @@ fn a_non_noble_captor_gets_no_diary_entry() {
 #[test]
 fn siege_capture_evicts_the_new_attackers_and_rebuilds_the_towers() {
     use model::siege::{Siege, SiegeClanType, SiegeSpawn};
-    const ROOT: &str = crate::data::DIST_GAME;
+    const ROOT: &str = data::DIST_GAME;
 
     let (mut world, _db_tx, mut db_rx, _link) = test_world();
     // The eviction lands the player in a town, so the real region table has to
     // be there — an empty one resolves no respawn point and nobody moves.
-    world.data.map_region = crate::data::MapRegionData::load_from(ROOT).into();
+    world.data.map_region = data::MapRegionData::load_from(ROOT).into();
     world.castles = vec![castle_row(3, "Giran")];
     // Both players stand on the field: Java evicts the attackers *in the zone*.
     insert_siege_zone(&mut world, 3, -1000, 1000, -1000, 1000);
@@ -329,7 +329,7 @@ fn siege_capture_evicts_the_new_attackers_and_rebuilds_the_towers() {
         heading: 0,
     };
     for (npc_id, ty) in [(13007, "ControlTower"), (13004, "FlameTower")] {
-        let mut t = crate::data::npc_data::default_template(npc_id);
+        let mut t = data::npc_data::default_template(npc_id);
         t.type_name = ty.into();
         t.base_hp_max = 1000.0;
         world.data.npc_data.insert_for_test(t);
@@ -406,8 +406,8 @@ fn siege_capture_evicts_the_new_attackers_and_rebuilds_the_towers() {
 /// `Castle.setOwner`.
 #[test]
 fn tax_zone_npc_wears_owner_crest_when_display_is_on() {
-    use crate::data::zone_data::{Zone, ZoneKind};
     use crate::game_loop;
+    use data::zone_data::{Zone, ZoneKind};
     use model::castle::Castle;
 
     let (mut world, _db_rx, _link_rx) = combat_test_world();
@@ -416,7 +416,7 @@ fn tax_zone_npc_wears_owner_crest_when_display_is_on() {
         name: format!("test_tax_{castle_id}"),
         kind: ZoneKind::Tax,
         territory: Territory {
-            form: crate::data::spawn_data::ZoneForm::Cuboid {
+            form: data::spawn_data::ZoneForm::Cuboid {
                 x1: -500,
                 x2: 500,
                 y1: -500,
@@ -565,9 +565,9 @@ fn the_captors_allies_join_its_defence() {
 #[test]
 fn a_capture_moves_only_the_field() {
     use model::siege::SiegeClanType;
-    const ROOT: &str = crate::data::DIST_GAME;
+    const ROOT: &str = data::DIST_GAME;
     let (mut world, _db_tx, _db_rx, _link) = test_world();
-    world.data.map_region = crate::data::MapRegionData::load_from(ROOT).into();
+    world.data.map_region = data::MapRegionData::load_from(ROOT).into();
     world.castles = vec![castle_row(3, "Giran")];
     insert_siege_zone(&mut world, 3, -1000, 1000, -1000, 1000);
     let mut old = siege_clan(500, "Defenders", 8002, 3);
@@ -585,7 +585,7 @@ fn a_capture_moves_only_the_field() {
     world
         .data
         .npc_data
-        .insert_for_test(crate::data::npc_data::default_template(35062));
+        .insert_for_test(data::npc_data::default_template(35062));
     let flag = crate::game_loop::npc::spawn_npc_at(&mut world, 35062, 300, 300, 0, 0).unwrap();
     world.sieges.get_mut(&3).unwrap().add_flag(701, flag);
 
@@ -634,7 +634,7 @@ fn a_capture_moves_only_the_field() {
 /// victory fanfare.
 #[test]
 fn a_capture_clears_the_old_owners_castle() {
-    use crate::data::door_data::DoorOpenMethod;
+    use data::door_data::DoorOpenMethod;
     use model::siege::SiegeClanType;
     let (mut world, mut db_rx, ()) = siege_world_for_capture();
     world.sieges.get_mut(&3).unwrap().in_progress = true;
@@ -644,7 +644,7 @@ fn a_capture_clears_the_old_owners_castle() {
     world
         .data
         .npc_data
-        .insert_for_test(crate::data::npc_data::default_template(35085));
+        .insert_for_test(data::npc_data::default_template(35085));
     let guard = crate::game_loop::npc::spawn_npc_at(&mut world, 35085, 50, 50, 0, 0).unwrap();
     {
         let siege = world.sieges.get_mut(&3).unwrap();
@@ -790,7 +790,7 @@ fn an_attacker_beside_its_own_flag_regenerates_half_again() {
     world
         .data
         .npc_data
-        .insert_for_test(crate::data::npc_data::default_template(35062));
+        .insert_for_test(data::npc_data::default_template(35062));
     let other_flag = crate::game_loop::npc::spawn_npc_at(&mut world, 35062, 100, 0, 0, 0).unwrap();
     world.sieges.get_mut(&3).unwrap().add_flag(701, other_flag);
     let _rx = ingame_player(&mut world, 1, 8003, 0, 0, 0);

@@ -22,14 +22,14 @@
 //! Java's one calendar quirk is ported with it: a 29-February character is
 //! given its gift on the 28th in non-leap years.
 
-use crate::db::{BirthdayDay, BirthdayMatch, DbCommand};
-use crate::model::mail::MailType;
 use crate::world::World;
+use data::model::mail::MailType;
+use db::{BirthdayDay, BirthdayMatch, DbCommand};
 
 /// `CharacterBirthday.onDailyReset` — ask the DB for the birthdays of
 /// today.
 ///
-/// The reply arrives as [`crate::db::DbEvent::BirthdaysLoaded`].
+/// The reply arrives as [`db::DbEvent::BirthdaysLoaded`].
 pub(crate) fn check_birthdays(world: &mut World) {
     let days = days_to_check(world.now_millis());
     let _ = world.db.send(DbCommand::LoadBirthdays { days });
@@ -113,13 +113,13 @@ fn send_gift(world: &mut World, char_id: i32, name: &str, age: i32) -> bool {
 pub(crate) fn on_enter_world(world: &World, object_id: i32) {
     let Some(create_date) = world
         .objects
-        .get_component::<crate::model::Player>(&object_id)
+        .get_component::<data::model::Player>(&object_id)
         .map(|p| p.create_date.clone())
     else {
         return;
     };
     let today = world.now_millis().div_euclid(86_400_000);
-    use crate::network::server_packets::{self, SmParam, sm_ids};
+    use network::server_packets::{self, SmParam, sm_ids};
     match days_until_birthday(&create_date, today) {
         -1 => {}
         0 => crate::game_loop::helpers::send_sm_bare_to_player(

@@ -1,6 +1,6 @@
 use std::sync::Arc;
 
-use models::sea_orm::DatabaseConnection;
+use entities::sea_orm::DatabaseConnection;
 
 use crate::auth::SigningKey;
 use crate::auth::ratelimit::RateLimiter;

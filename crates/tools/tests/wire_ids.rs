@@ -13,12 +13,10 @@
 
 use std::collections::BTreeMap;
 
-const SERVER_OPCODES: &str = include_str!("../../gameserver/src/network/server_packets/opcodes.rs");
-const CLIENT_OPCODES: &str = include_str!("../../gameserver/src/network/client_packets/opcodes.rs");
-const CLIENT_EX_OPCODES: &str =
-    include_str!("../../gameserver/src/network/client_packets/ex_opcodes.rs");
-const SYSTEM_MESSAGES: &str =
-    include_str!("../../gameserver/src/network/server_packets/system_message.rs");
+const SERVER_OPCODES: &str = include_str!("../../network/src/server_packets/opcodes.rs");
+const CLIENT_OPCODES: &str = include_str!("../../network/src/client_packets/opcodes.rs");
+const CLIENT_EX_OPCODES: &str = include_str!("../../network/src/client_packets/ex_opcodes.rs");
+const SYSTEM_MESSAGES: &str = include_str!("../../network/src/server_packets/system_message.rs");
 
 /// `pub const NAME: <ty> = <int>;` lines of a source file, for the given
 /// integer types.

@@ -6,10 +6,10 @@ use crate::game_loop::combat::target;
 use crate::game_loop::helpers;
 use crate::game_loop::helpers::send_sm_bare_to_client;
 use crate::game_loop::helpers::send_to_client;
-use crate::model::Player;
-use crate::model::components::player::AdminFlags;
-use crate::network::server_packets;
 use crate::world::World;
+use data::model::Player;
+use data::model::components::player::AdminFlags;
+use network::server_packets;
 /// The GM flags togglable via `AdminFlags`.
 #[derive(Clone, Copy)]
 pub(super) enum GmFlag {
@@ -58,7 +58,7 @@ fn send_invisible_visual(world: &World, client_id: u32, object_id: i32, invisibl
     send_to_client(
         world,
         client_id,
-        crate::network::user_info::ex_user_info_abnormal_visual_effect(
+        network::user_info::ex_user_info_abnormal_visual_effect(
             object_id, invisible, transform, &visuals,
         ),
     );
@@ -139,7 +139,7 @@ pub(super) fn admin_setinvis(world: &mut World, client_id: u32, object_id: i32) 
     } else {
         let hidden = !world
             .objects
-            .has_component::<crate::model::components::space::HiddenNpc>(&target);
+            .has_component::<data::model::components::space::HiddenNpc>(&target);
         if crate::game_loop::servitor::owner_of(world, target).is_some() {
             crate::game_loop::space::visibility::set_summon_invisible(world, target, hidden);
         } else {
@@ -324,7 +324,7 @@ fn grant_special_skills(world: &mut World, client_id: u32, object_id: i32) {
         }
         if let Some(book) = world
             .objects
-            .get_component_mut::<crate::model::components::skills::SkillBook>(&object_id)
+            .get_component_mut::<data::model::components::skills::SkillBook>(&object_id)
         {
             for (id, level) in skills {
                 book.0.insert(id, level);
@@ -366,9 +366,7 @@ fn register_gm(world: &mut World, object_id: i32, access_level: i32) {
 /// `Door` is a `Creature`; the port's `npc::is_creature` leaves doors out).
 fn is_creature_or_door(world: &World, oid: i32) -> bool {
     crate::game_loop::npc::is_creature(world, oid)
-        || world
-            .objects
-            .has_component::<crate::model::door::Door>(&oid)
+        || world.objects.has_component::<data::model::door::Door>(&oid)
 }
 
 /// `//setinvul` / `//setundying` — toggle the flag on the target: `//setinvul`
@@ -429,7 +427,7 @@ const AVE_PAGE_SIZE: usize = 100;
 /// builder's default — **numbered** page buttons, not the `<< < > >>` strip of
 /// `NextPrevPageHandler`, which this page never uses.
 fn show_ave_menu(world: &World, client_id: u32, page: i32) {
-    let all = crate::model::skill::abnormal::ABNORMAL_VISUAL_EFFECTS;
+    let all = data::model::skill::abnormal::ABNORMAL_VISUAL_EFFECTS;
     // Java `PageBuilder.build()`: pages = ceil(n / size), render the pager only
     // past a single page, then clamp the page.
     let pages =
@@ -486,7 +484,7 @@ pub(crate) fn push_admin_visuals(world: &mut World, target: i32) {
     // effect is on it, nothing is drawn.
     if world
         .objects
-        .has_component::<crate::model::door::Door>(&target)
+        .has_component::<data::model::door::Door>(&target)
     {
         return;
     }
@@ -516,7 +514,7 @@ pub(crate) fn push_admin_visuals(world: &mut World, target: i32) {
     send_to_client(
         world,
         cid,
-        crate::network::user_info::ex_user_info_abnormal_visual_effect(
+        network::user_info::ex_user_info_abnormal_visual_effect(
             target, hidden, transform, &visuals,
         ),
     );
@@ -531,7 +529,7 @@ pub(crate) fn push_admin_visuals(world: &mut World, target: i32) {
 /// Now that the visual runtime exists (G19), this is just a pinned entry in
 /// `AdminVisuals` folded alongside the buff-derived ones.
 pub(super) fn admin_ave_abnormal(world: &mut World, client_id: u32, object_id: i32, args: &[&str]) {
-    use crate::model::components::player::AdminVisuals;
+    use data::model::components::player::AdminVisuals;
 
     // Java: `if ((param1 != null) && !Util.isDigit(param1))` applies the
     // effect; anything else — no argument at all, or a page number from the
@@ -550,7 +548,7 @@ pub(super) fn admin_ave_abnormal(world: &mut World, client_id: u32, object_id: i
     // `AbnormalVisualEffect.valueOf(param1)`: exact (case-sensitive) enum
     // name; an unknown one returns false with no message.
     let Some(ave) = (name.bytes().all(|b| !b.is_ascii_lowercase()))
-        .then(|| crate::model::skill::abnormal::abnormal_visual_client_id(name))
+        .then(|| data::model::skill::abnormal::abnormal_visual_client_id(name))
         .flatten()
     else {
         return;

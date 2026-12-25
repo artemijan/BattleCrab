@@ -4,9 +4,9 @@
 //! spellbook, once, from 102 for those the Mother Tree Guardians trust. F176
 //! on the start button.
 
-use crate::enums::Faction;
 use crate::game_loop::quests::{QuestCtx, QuestScript};
-use crate::network::server_packets::quest_sounds;
+use data::enums::Faction;
+use network::server_packets::quest_sounds;
 
 const IRENE: i32 = 34233;
 const NYMPH_SENTINEL: i32 = 23578;

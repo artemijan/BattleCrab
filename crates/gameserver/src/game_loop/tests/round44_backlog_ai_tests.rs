@@ -3,13 +3,13 @@
 //! is drawn that decides an outcome, and no wall clock is read.
 
 use super::*;
-use crate::model::PlayerIntent;
-use crate::model::components::combat::{AttackState, QueuedAction, SkillsDisabled, TargetRef};
-use crate::model::skill::Skill;
-use crate::model::skill::effect_flag;
-use crate::model::skill::effects::SkillEffect;
-use crate::network::server_packets::opcodes;
 use crate::scheduler::ScheduledTask;
+use data::model::PlayerIntent;
+use data::model::components::combat::{AttackState, QueuedAction, SkillsDisabled, TargetRef};
+use data::model::skill::Skill;
+use data::model::skill::effect_flag;
+use data::model::skill::effects::SkillEffect;
+use network::server_packets::opcodes;
 
 const ME: i32 = 4401;
 const NEAR: i32 = 4402;
@@ -101,7 +101,7 @@ fn a_respawn_keeps_the_object_id() {
     let (mut world, ..) = admin_world();
     register_npc_kind(&mut world, 90_441, "Folk");
     let mut def = super::npc_tests::spawn_line(90_441);
-    def.loc = Some(crate::data::spawn_data::FixedLoc {
+    def.loc = Some(data::spawn_data::FixedLoc {
         x: 100,
         y: 100,
         z: 0,
@@ -134,7 +134,7 @@ fn a_respawn_keeps_the_object_id() {
     assert_eq!(
         world
             .objects
-            .get_component::<crate::model::npc::Npc>(&oid)
+            .get_component::<data::model::npc::Npc>(&oid)
             .map(|n| n.npc_id),
         Some(90_441)
     );
@@ -262,7 +262,7 @@ fn a_pull_on_a_sitting_player_is_refused() {
     let _other = ingame_player(&mut world, 2, NEAR, 300, 0, 0);
     world
         .objects
-        .get_component_mut::<crate::model::Player>(&ME)
+        .get_component_mut::<data::model::Player>(&ME)
         .unwrap()
         .sitting = true;
     drain(&mut rx);

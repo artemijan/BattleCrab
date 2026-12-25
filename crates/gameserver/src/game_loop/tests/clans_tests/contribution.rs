@@ -2,12 +2,12 @@
 
 use super::*;
 use crate::game_loop::clans::contribution;
-use crate::model::clan::MemberContribution;
-use crate::model::clan::{
+use data::model::clan::MemberContribution;
+use data::model::clan::{
     CLAN_CONTRIBUTION, CLAN_CONTRIBUTION_PREVIOUS, CLAN_CONTRIBUTION_REWARDED_COUNT,
     CLAN_CONTRIBUTION_TOTAL, CLAN_CONTRIBUTION_TOTAL_PREVIOUS,
 };
-use crate::network::client_packets::ex_opcodes as exop;
+use network::client_packets::ex_opcodes as exop;
 
 const CLAN: i32 = 5000;
 const A: i32 = 3001;
@@ -23,7 +23,7 @@ fn setup() -> (
     let (mut world, mut db_rx, _link_rx) = quest_test_world();
     // The reward sits on the Transaction flood slot; these fixtures claim
     // several times in one tick.
-    world.cfg.flood_protector = crate::config::FloodProtectorsConfig::disabled();
+    world.cfg.flood_protector = data::config::FloodProtectorsConfig::disabled();
     let a = ingame_player(&mut world, 1, A, 0, 0, 0);
     let b = ingame_player(&mut world, 2, B, 0, 0, 0);
     install_clan(&mut world, CLAN, &[A, B]);
@@ -243,7 +243,7 @@ fn weekly_reset_moves_the_scores() {
 fn claims(world: &World, oid: i32) -> i32 {
     world
         .objects
-        .get_component::<crate::model::components::player::PlayerVariables>(&oid)
+        .get_component::<data::model::components::player::PlayerVariables>(&oid)
         .map_or(0, |v| v.get_int(CLAN_CONTRIBUTION_REWARDED_COUNT, 0))
 }
 
@@ -296,10 +296,10 @@ fn war_kill_credits_the_killer() {
     let (mut world, _db, _a, _b) = setup();
     let _c = ingame_player(&mut world, 3, 3003, 0, 0, 0);
     install_clan(&mut world, 5001, &[3003]);
-    world.clan_wars.push(crate::model::clan::ClanWar::new(
+    world.clan_wars.push(data::model::clan::ClanWar::new(
         CLAN,
         5001,
-        crate::model::clan::ClanWarState::Mutual,
+        data::model::clan::ClanWarState::Mutual,
         1,
     ));
     crate::game_loop::clans::clan_war_on_kill(&mut world, 3003, A);

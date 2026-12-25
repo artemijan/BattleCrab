@@ -21,10 +21,10 @@ use super::shuffle_off_a_stacked_mob;
 use super::stop_npc;
 use super::summons_in_range_los;
 use super::target_reconsider;
-use crate::data::npc_data::AiType;
 use crate::game_loop;
 use crate::game_loop::{helpers, npc};
-use crate::model::components;
+use data::model::components;
+use data::npc_data::AiType;
 
 use crate::game_loop::combat::ATTACK_TIMEOUT_TICKS;
 
@@ -32,11 +32,11 @@ use crate::game_loop::net::broadcast;
 use crate::game_loop::space::position;
 use crate::game_loop::space::position::maybe_position;
 
-use crate::model::npc::AggroList;
-use crate::model::npc::NpcAi;
-use crate::model::npc::NpcIntention;
-use crate::network::server_packets;
 use crate::world::World;
+use data::model::npc::AggroList;
+use data::model::npc::NpcAi;
+use data::model::npc::NpcIntention;
+use network::server_packets;
 /// `thinkAttack`: a mob that cannot see its target walks towards it only from
 /// closer than this (3D).
 const CHASE_UNSEEN_RANGE: f64 = 6000.0;
@@ -425,7 +425,7 @@ pub(super) fn think_active(world: &mut World, npc_oid: i32) {
         .get_component::<NpcAi>(&npc_oid)
         .map_or(0, |ai| ai.target);
     let dead_player_target = target != 0
-        && world.objects.has_component::<crate::model::Player>(&target)
+        && world.objects.has_component::<data::model::Player>(&target)
         && helpers::is_alike_dead(world, target);
 
     // A minion has no spawn of its own (`MinionList.initializeNpc` never sets
@@ -498,7 +498,7 @@ pub(super) fn think_active(world: &mut World, npc_oid: i32) {
     let invisible = |t: i32| {
         world
             .objects
-            .get_component::<crate::model::components::player::AdminFlags>(&t)
+            .get_component::<data::model::components::player::AdminFlags>(&t)
             .is_some_and(|f| f.hidden)
             || world
                 .objects

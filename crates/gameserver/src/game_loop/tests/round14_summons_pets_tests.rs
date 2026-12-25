@@ -6,10 +6,10 @@ use super::servitor_tests::{CID, OWNER, PANTHER, give_collar, park_collar, servi
 use super::*;
 
 use crate::game_loop::servitor::{summon_pet, summon_servitor, unsummon};
-use crate::model::Player;
-use crate::model::components::stats::{Speeds, Vitals};
-use crate::model::inventory::Inventory;
-use crate::network::server_packets::sm_ids;
+use data::model::Player;
+use data::model::components::stats::{Speeds, Vitals};
+use data::model::inventory::Inventory;
+use network::server_packets::sm_ids;
 
 /// The pet manager the verbs are asked of (Lundy).
 const MANAGER: i32 = NPC_OID + 30;
@@ -166,7 +166,7 @@ fn a_wyvern_out_of_feed_lands_its_rider_in_town() {
     let mut levels = rustc_hash::FxHashMap::default();
     levels.insert(
         55,
-        crate::data::pet_data::PetLevel {
+        data::pet_data::PetLevel {
             max_meal: 5,
             consume_meal_in_normal: 10,
             consume_meal_in_battle: 10,
@@ -178,7 +178,7 @@ fn a_wyvern_out_of_feed_lands_its_rider_in_town() {
     world
         .data
         .pet_data
-        .insert_for_test(crate::data::pet_data::PetTemplate {
+        .insert_for_test(data::pet_data::PetTemplate {
             npc_id: 12621,
             hungry_limit: 55,
             levels,

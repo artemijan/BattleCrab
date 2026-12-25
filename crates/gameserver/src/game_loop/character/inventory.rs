@@ -4,22 +4,22 @@
 //! audit trail, and the quest-style give/take with its "You have earned"
 //! messages.
 //!
-//! The container itself is [`crate::model::inventory`]; what lives here is the
+//! The container itself is [`data::model::inventory`]; what lives here is the
 //! `World`-aware layer over it. Gear equip/unequip and the `EtcItem` "use"
 //! dispatch stay in [`crate::game_loop::items`], which is about what an item
 //! *does* rather than about the bag holding it.
 
-use crate::data::item_data::ADENA_ID;
 use crate::game_loop::helpers::client_for_player;
 use crate::game_loop::helpers::send_to_client;
 use crate::game_loop::helpers::send_to_player;
 use crate::game_loop::items;
-use crate::model;
-use crate::model::inventory::Inventory;
-use crate::network::server_packets;
-use crate::network::server_packets::SmParam;
-use crate::network::server_packets::sm_ids;
 use crate::world::World;
+use data::item_data::ADENA_ID;
+use data::model;
+use data::model::inventory::Inventory;
+use network::server_packets;
+use network::server_packets::SmParam;
+use network::server_packets::sm_ids;
 use tracing::warn;
 
 // ---------------------------------------------------------------------------
@@ -34,23 +34,18 @@ pub(crate) fn send_inventory_item_list(world: &World, player: i32) {
     let max_load = crate::game_loop::stats::weight::max_load(world, player);
     if let Some(inv) = world.objects.get_component::<Inventory>(&player) {
         let unavailable = items::conditions::owner_rows(world, player, inv.items());
-        for pkt in crate::network::enter_world::item_lists(inv, &world.data, &unavailable) {
+        for pkt in network::enter_world::item_lists(inv, &world.data, &unavailable) {
             send_to_player(world, player, pkt);
         }
         send_to_player(
             world,
             player,
-            crate::network::enter_world::ex_adena_inven_count(inv),
+            network::enter_world::ex_adena_inven_count(inv),
         );
         send_to_player(
             world,
             player,
-            crate::network::enter_world::ex_user_info_inven_weight(
-                player,
-                inv,
-                &world.data,
-                max_load,
-            ),
+            network::enter_world::ex_user_info_inven_weight(player, inv, &world.data, max_load),
         );
     }
 }
@@ -74,7 +69,7 @@ pub(crate) fn item_copy(
     world: &World,
     player: i32,
     object_id: i32,
-) -> Option<crate::model::inventory::ItemInstance> {
+) -> Option<data::model::inventory::ItemInstance> {
     world
         .objects
         .get_component::<Inventory>(&player)
@@ -143,7 +138,7 @@ pub(crate) fn send_inventory_update(
             .filter(|c| !matches!(c, model::inventory::ItemChange::Removed(_)))
             .map(model::inventory::ItemChange::instance),
     );
-    let iu = crate::network::enter_world::inventory_update_changes(
+    let iu = network::enter_world::inventory_update_changes(
         &world.data,
         inventory,
         &changes,
@@ -151,13 +146,8 @@ pub(crate) fn send_inventory_update(
     );
     let extras = inventory.map(|inv| {
         (
-            crate::network::enter_world::ex_adena_inven_count(inv),
-            crate::network::enter_world::ex_user_info_inven_weight(
-                player_id,
-                inv,
-                &world.data,
-                max_load,
-            ),
+            network::enter_world::ex_adena_inven_count(inv),
+            network::enter_world::ex_user_info_inven_weight(player_id, inv, &world.data, max_load),
         )
     });
     if let Some(cs) = world.clients.get(&client_id) {
@@ -318,7 +308,7 @@ pub(crate) fn remove_inventory_item_change(
 pub(crate) fn give_transferred_item(
     world: &mut World,
     receiver: i32,
-    src: &crate::model::inventory::ItemInstance,
+    src: &data::model::inventory::ItemInstance,
     count: i64,
 ) {
     let stackable = world
@@ -396,7 +386,7 @@ pub(crate) fn add_inventory_item(
 ///
 /// and the distinction is load-bearing — change type 1 (add) tells the client
 /// to create the inventory slot, change type 2 (modify) only refreshes one it
-/// already has. See [`crate::network::enter_world::inventory_update_changes`]
+/// already has. See [`network::enter_world::inventory_update_changes`]
 /// and the [`added_changes`] adapter that feeds it.
 pub(crate) fn add_inventory_item_tracked(
     world: &mut World,
@@ -497,7 +487,7 @@ fn add_inventory_item_inner(
 /// One item-audit record, honouring Java's three-way gate: `LogItems` for
 /// everything, plus the small-log and id-list *overrides*, which admit their
 /// own items even when the broad switch is off (see
-/// [`GeneralConfig::should_log_item`](crate::config::general::GeneralConfig::should_log_item)).
+/// [`GeneralConfig::should_log_item`](data::config::general::GeneralConfig::should_log_item)).
 ///
 /// `count` is signed by convention: positive for a gain, negative for a loss,
 /// so one query over the file reconstructs a balance.
@@ -514,7 +504,7 @@ pub(crate) fn record_item_change(
     if world.cfg.general.gm_audit && crate::game_loop::helpers::is_gm(world, player_oid) {
         let gm = world
             .objects
-            .get_component::<crate::model::Player>(&player_oid)
+            .get_component::<data::model::Player>(&player_oid)
             .map(|p| p.name.clone());
         commons::audit::record(
             commons::audit::Category::GmAudit,
@@ -539,7 +529,7 @@ pub(crate) fn record_item_change(
     }
     let (char_name, account) = match world
         .objects
-        .get_component::<crate::model::Player>(&player_oid)
+        .get_component::<data::model::Player>(&player_oid)
     {
         Some(p) => (Some(p.name.clone()), None::<String>),
         None => (None, None),
@@ -624,7 +614,7 @@ pub(crate) fn give_item_with_earned_message(
     item_id: i32,
     count: i64,
 ) {
-    let src = crate::model::inventory::ItemInstance::detached(0, item_id, count, 0);
+    let src = data::model::inventory::ItemInstance::detached(0, item_id, count, 0);
     give_item_with_earned_message_carrying(world, client_id, player, item_id, count, &src);
 }
 
@@ -644,7 +634,7 @@ pub(crate) fn give_item_with_earned_message_carrying(
     player: i32,
     item_id: i32,
     count: i64,
-    src: &crate::model::inventory::ItemInstance,
+    src: &data::model::inventory::ItemInstance,
 ) {
     if item_id == ADENA_ID {
         // `Player.addAdena(…, sendMessage = true)`: the gain is held to
@@ -703,7 +693,7 @@ pub(crate) fn give_item_carrying(
     player: i32,
     item_id: i32,
     count: i64,
-    src: &crate::model::inventory::ItemInstance,
+    src: &data::model::inventory::ItemInstance,
     sm: Vec<u8>,
 ) {
     let Some(added) = add_inventory_item_tracked(world, player, item_id, count) else {
@@ -883,7 +873,7 @@ pub(crate) fn destroy_item_by_item_id(
 pub(crate) fn block_inventory(world: &mut World, object_id: i32) {
     world.inventory_blocked.insert(object_id);
     world.scheduler.schedule(
-        world.tick + crate::model::ticks::ms_to_ticks(1500),
+        world.tick + data::model::ticks::ms_to_ticks(1500),
         crate::scheduler::ScheduledTask::InventoryEnable { object_id },
     );
 }

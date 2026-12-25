@@ -5,7 +5,7 @@ use super::*;
 use crate::game_loop::combat::death::shilens_breath;
 use crate::game_loop::quests;
 use crate::game_loop::skills::abnormal::has_buff;
-use crate::model::components::player::LastFolkNpc;
+use data::model::components::player::LastFolkNpc;
 
 const PLAYER: i32 = 7521;
 const SPOT: (i32, i32, i32) = (-114500, 255000, -1440);

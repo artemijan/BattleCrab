@@ -3,8 +3,8 @@
 //! no roll is left unpinned, no wall clock.
 
 use super::*;
-use crate::model::movement::{GeoPath, MoveData};
-use crate::network::server_packets::opcodes;
+use data::model::movement::{GeoPath, MoveData};
+use network::server_packets::opcodes;
 
 const ME: i32 = 29_101;
 const MOB: i32 = 29_301;
@@ -133,7 +133,7 @@ fn a_chase_already_in_reach_arrives_at_once() {
 #[test]
 fn q493_kill_sends_the_log_list_to_the_killer_once() {
     use super::talking_island_tests::{PLAYER, kill, npc_here, ti_world};
-    use crate::model::components::social::Quests;
+    use data::model::components::social::Quests;
     const MATE: i32 = 29_401;
     const Q493: &str = "Q00493_KickingOutUnwelcomeGuests";
     let is_log = |p: &Vec<u8>| {

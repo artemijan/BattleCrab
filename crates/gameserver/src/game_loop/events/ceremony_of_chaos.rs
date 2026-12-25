@@ -35,16 +35,16 @@ use crate::game_loop::space::instances;
 use crate::game_loop::space::position::pos_of;
 use crate::game_loop::space::visibility;
 use crate::game_loop::upkeep::global_vars;
-use crate::model::Player;
-use crate::model::components::combat::Immobilized;
-use crate::model::components::social::PartyRef;
-use crate::model::components::space::InstanceId;
-use crate::model::components::stats::{PlayerVitals, Vitals};
-use crate::model::event::{CeremonyMatch, CeremonyPhase, CeremonyStep, Challenger};
-use crate::model::ticks::ms_to_ticks;
-use crate::network::server_packets::{self, CuriousMember, SmParam, sm_ids};
 use crate::scheduler::ScheduledTask;
 use crate::world::World;
+use data::model::Player;
+use data::model::components::combat::Immobilized;
+use data::model::components::social::PartyRef;
+use data::model::components::space::InstanceId;
+use data::model::components::stats::{PlayerVitals, Vitals};
+use data::model::event::{CeremonyMatch, CeremonyPhase, CeremonyStep, Challenger};
+use data::model::ticks::ms_to_ticks;
+use network::server_packets::{self, CuriousMember, SmParam, sm_ids};
 
 const TEMPLATES: [i32; 4] = [224, 225, 226, 227];
 const PAGES: &str = "data/scripts/instances/CeremonyOfChaos/";
@@ -214,7 +214,7 @@ fn refusal(world: &World, player: i32) -> Option<i16> {
     } else if !crate::game_loop::stats::weight::is_inventory_under_80(world, player)
         || world
             .objects
-            .get_component::<crate::model::components::stats::WeightPenalty>(&player)
+            .get_component::<data::model::components::stats::WeightPenalty>(&player)
             .is_some_and(|w| w.level != 0)
     {
         sm_ids::UNABLE_TO_PROCESS_THIS_REQUEST_UNTIL_YOUR_INVENTORY_S_WEIGHT_AND_SLOT_COUNT_ARE_LESS_THAN_80_PERCENT_OF_CAPACITY
@@ -851,7 +851,7 @@ fn release(world: &mut World, player: i32) {
         world.objects.remove_component::<Immobilized>(&summon);
         if world
             .objects
-            .has_component::<crate::model::components::space::HiddenNpc>(&summon)
+            .has_component::<data::model::components::space::HiddenNpc>(&summon)
         {
             visibility::set_summon_invisible(world, summon, false);
         }

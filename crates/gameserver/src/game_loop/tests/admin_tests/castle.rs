@@ -11,9 +11,8 @@ use super::*;
 fn admin_grandboss_status_panel_and_actions() {
     use model::grand_boss::GrandBoss;
     let (mut world, ..) = admin_world();
-    world.data.root = crate::data::DIST_GAME.to_string();
-    world.data.zone_data =
-        crate::data::zone_data::ZoneData::load_from(crate::data::DIST_GAME).into();
+    world.data.root = data::DIST_GAME.to_string();
+    world.data.zone_data = data::zone_data::ZoneData::load_from(data::DIST_GAME).into();
     // Queen Ant alive (status 0); Antharas dead (status 3) with a known respawn.
     world.grand_bosses.insert(
         29001,
@@ -183,7 +182,7 @@ fn admin_grandboss_status_panel_and_actions() {
 fn admin_castlemanage_ownership_and_side() {
     use model::castle::CastleSide;
     use model::clan::{Clan, ClanMember};
-    const ROOT: &str = crate::data::DIST_GAME;
+    const ROOT: &str = data::DIST_GAME;
     let (mut world, _db_tx, mut db_rx, _link) = admin_world();
     world.data.root = ROOT.to_string();
     world.castles = vec![castle_row(3, "Giran")];
@@ -345,7 +344,7 @@ fn admin_castlemanage_ownership_and_side() {
 fn admin_castlemanage_siege_registration_and_state() {
     use model::clan::{Clan, ClanMember};
     use model::siege::Siege;
-    const ROOT: &str = crate::data::DIST_GAME;
+    const ROOT: &str = data::DIST_GAME;
     let (mut world, _db_tx, mut db_rx, _link) = admin_world();
     world.data.root = ROOT.to_string();
     world.castles = vec![castle_row(3, "Giran")];

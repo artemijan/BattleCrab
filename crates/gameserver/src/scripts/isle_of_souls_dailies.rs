@@ -12,9 +12,9 @@
 //! any other of Java's.
 
 use crate::game_loop::quests::{QuestCtx, QuestScript, QuestType};
-use crate::model::quest::state;
-use crate::network::server_packets::quest_sounds;
 use crate::scripts::q10386_mysterious_journey::MYSTERIOUS_JOURNEY;
+use data::model::quest::state;
+use network::server_packets::quest_sounds;
 
 const HESED: i32 = 33780;
 const VERNA: i32 = 33796;

@@ -14,17 +14,17 @@
 //! slice. There is no HP decay to port: Java's only HP touch is the full heal
 //! `activate` gives the new wielder.
 
-use crate::data::GameData;
 use crate::game_loop::helpers::send_to_client;
 use crate::game_loop::space::position::maybe_position;
 use crate::game_loop::time::MILLIS_PER_MINUTE;
-use crate::model::Player;
-use crate::model::components::skills::SkillBook;
-use crate::model::components::space::Position;
-use crate::model::inventory::Inventory;
-use crate::network::server_packets::{self, SmParam, sm_ids};
 use crate::scheduler::ScheduledTask;
 use crate::world::World;
+use data::GameData;
+use data::model::Player;
+use data::model::components::skills::SkillBook;
+use data::model::components::space::Position;
+use data::model::inventory::Inventory;
+use network::server_packets::{self, SmParam, sm_ids};
 
 use crate::game_loop::admin::cursed_weapons::{activate, end_of_life, idx_by_item, now_millis};
 use crate::game_loop::character::inventory;
@@ -37,7 +37,7 @@ use crate::game_loop::space::position::region_cell_of;
 /// as runtime weapons, each with `skill_max_level` resolved off the loaded
 /// skills. The persisted wielder state is overlaid on top by the caller
 /// (Java `restore` → `reActivate`), so a fresh list is entirely inactive.
-pub(crate) fn from_config(data: &GameData) -> Vec<crate::model::cursed_weapon::CursedWeapon> {
+pub(crate) fn from_config(data: &GameData) -> Vec<data::model::cursed_weapon::CursedWeapon> {
     data.cursed_weapons
         .weapons
         .iter()
@@ -170,7 +170,7 @@ pub(crate) fn try_pickup(
     client_id: u32,
     player_oid: i32,
     item_oid: i32,
-    region: crate::model::region::RegionKey,
+    region: data::model::region::RegionKey,
     item_id: i32,
     pos: Position,
 ) {

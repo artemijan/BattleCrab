@@ -7,7 +7,7 @@ use std::net::SocketAddr;
 use std::time::Duration;
 
 use commons::network::PacketWriter;
-use models::sea_orm::{ColumnTrait, EntityTrait, QueryFilter, sea_query::Expr};
+use entities::sea_orm::{ColumnTrait, EntityTrait, QueryFilter, sea_query::Expr};
 use tokio::time::Instant;
 
 use crate::net::{Account, Link, Lobby};
@@ -719,7 +719,7 @@ impl Runner {
         // A class of CREATABLE_CLASSES says its race; the rest are refused anyway.
         let race = match option(a, "race") {
             Some(r) => r.parse().map_err(|_| "race")?,
-            None => gameserver::data::player_template::CREATABLE_CLASSES
+            None => data::player_template::CREATABLE_CLASSES
                 .iter()
                 .find(|c| c.0 == class)
                 .map(|c| c.1 as i32)
@@ -761,7 +761,7 @@ impl Runner {
 
     /// Gives a character GM rights in the database, before it is loaded.
     async fn promote(&self, name: &str) -> Result<(), String> {
-        use models::entity::characters::{Column, Entity};
+        use entities::entity::characters::{Column, Entity};
         let url = self.o.db.as_deref().ok_or("a `gm` needs --db")?;
         let db = commons::db::connect(url, 1)
             .await

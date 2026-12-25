@@ -7,7 +7,7 @@
 //! `tvt_tests` registers the manager template by hand, so nothing ever asked
 //! whether the loader supplied it.
 
-use crate::data::htm_cache::{HtmlSettings, strip_htm_with};
+use data::htm_cache::{HtmlSettings, strip_htm_with};
 
 /// The TvT event manager, defined **only** in `stats/npcs/custom/tvt_event.xml`.
 const TVT_MANAGER: i32 = 70010;
@@ -24,7 +24,7 @@ const NOBLESS_MASTER: i32 = 1_003_000;
 /// hid this.
 #[test]
 fn the_custom_npc_directory_is_loaded() {
-    let npcs = crate::data::dist::npcs();
+    let npcs = data::dist::npcs();
     assert!(
         npcs.get(TVT_MANAGER).is_some(),
         "the TvT event manager must have a template, or the event spawns nothing"
@@ -41,7 +41,7 @@ fn the_custom_npc_directory_is_loaded() {
 /// overlay — the two halves are separate directories, not a merged read.
 #[test]
 fn custom_npc_data_off_drops_only_the_overlay() {
-    let off = crate::data::NpcData::load_from_with(crate::data::DIST_GAME, false);
+    let off = data::NpcData::load_from_with(data::DIST_GAME, false);
     assert!(
         off.get(TVT_MANAGER).is_none(),
         "the overlay is gone with the key off"
@@ -53,7 +53,7 @@ fn custom_npc_data_off_drops_only_the_overlay() {
 /// NPC above: Ghost Walking (100000) is TvT's spawn-protection buff.
 #[test]
 fn the_custom_skill_directory_is_loaded() {
-    let skills = crate::data::dist::skills();
+    let skills = data::dist::skills();
     assert!(
         skills.get(100_000, 1).is_some(),
         "Ghost Walking is TvT's spawn protection and lives in skills/custom/"

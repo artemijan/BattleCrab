@@ -5,9 +5,9 @@
 //! quota.
 
 use super::*;
-use crate::model::components::stats::Vitals;
-use crate::model::skill::effects::SkillEffect;
-use crate::model::stats::{Stat, StatModifierType};
+use data::model::components::stats::Vitals;
+use data::model::skill::effects::SkillEffect;
+use data::model::stats::{Stat, StatModifierType};
 
 const PLAYER: i32 = 3001;
 
@@ -46,7 +46,7 @@ fn an_mp_restore_stops_at_the_recoverable_cap() {
         (v.max_mp, v.cur_mp) = (1000, 100.0);
     }
     set_mul_modifier(&mut world, PLAYER, Stat::MaxRecoverableMp, 0.5);
-    let heal = crate::model::skill::Skill {
+    let heal = data::model::skill::Skill {
         id: 9720,
         level: 1,
         effects: vec![SkillEffect::ManaHeal { power: 900.0 }],

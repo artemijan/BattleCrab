@@ -1,15 +1,15 @@
 //! Faction amity: the points a player has with each guild and clan, the
 //! level they make and the factions window. Java
 //! `Player.getFactionPoints` and its neighbours; the `Faction` enum itself is
-//! [`crate::enums::Faction`]. (The good/evil `FactionSystem.ini` is another
+//! [`data::enums::Faction`]. (The good/evil `FactionSystem.ini` is another
 //! thing, and off on this dist.)
 
-use crate::enums::Faction;
 use crate::game_loop::helpers::{
     player_var_int, send_sm_to_player, send_to_player, set_player_var_int,
 };
-use crate::network::server_packets::{self, SmParam, sm_ids};
 use crate::world::World;
+use data::enums::Faction;
+use network::server_packets::{self, SmParam, sm_ids};
 
 fn points(world: &World, player: i32, faction: Faction) -> i32 {
     player_var_int(world, player, faction.variable(), 0)

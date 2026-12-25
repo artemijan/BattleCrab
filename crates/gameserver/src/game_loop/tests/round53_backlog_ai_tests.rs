@@ -8,9 +8,9 @@
 use super::talking_island_tests::{PLAYER, kill, npc_here, ti_world};
 use super::*;
 use crate::game_loop::combat::target;
-use crate::model::components::player::AdminFlags;
-use crate::model::components::social::Quests;
-use crate::model::npc::{AggroList, NpcAi, NpcIntention};
+use data::model::components::player::AdminFlags;
+use data::model::components::social::Quests;
+use data::model::npc::{AggroList, NpcAi, NpcIntention};
 
 const Q10709: &str = "Q10709_TheStolenSeed";
 const Q10791: &str = "Q10791_TheManOfMystery";
@@ -142,7 +142,7 @@ const MOB: i32 = NPC_OID + 5_301;
 
 fn gm_and_invul_mob() -> (World, UnboundedReceiver<bytes::Bytes>) {
     let (mut world, ..) = admin_world();
-    world.data.root = crate::data::DIST_GAME.to_string();
+    world.data.root = data::DIST_GAME.to_string();
     let mut gm = ingame_player_access(&mut world, 1, GM, 100);
     add_test_npc(&mut world, MOB, 20001, "Monster", 40, 1, 2, 3);
     world.objects.add_components(

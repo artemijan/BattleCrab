@@ -5,8 +5,8 @@
 //! on the start button.
 
 use crate::game_loop::quests::{QuestCtx, QuestScript, QuestType};
-use crate::model::quest::state;
-use crate::network::server_packets::quest_sounds;
+use data::model::quest::state;
+use network::server_packets::quest_sounds;
 
 const THEODRIC: i32 = 30755;
 const BEHEMOTH_DRAGON: i32 = 29069;

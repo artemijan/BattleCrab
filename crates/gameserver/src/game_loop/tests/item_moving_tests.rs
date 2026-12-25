@@ -1,10 +1,10 @@
 //! R12b: the item-moving handlers re-ported against Salvation's Java.
 
 use super::*;
-use crate::data::item_data::ADENA_ID;
 use crate::game_loop::commerce::shop;
-use crate::model::components::player::AdminFlags;
-use crate::network::server_packets::sm_ids;
+use data::item_data::ADENA_ID;
+use data::model::components::player::AdminFlags;
+use network::server_packets::sm_ids;
 
 const P: i32 = 7993;
 const Q: i32 = 7994;
@@ -60,7 +60,7 @@ fn an_access_level_without_transactions_cannot_drop() {
     world
         .data
         .admin
-        .insert_level_for_test(crate::data::admin_data::AccessLevel {
+        .insert_level_for_test(data::admin_data::AccessLevel {
             level: 30,
             allow_transaction: false,
             ..Default::default()
@@ -104,7 +104,7 @@ fn the_item_a_cast_consumes_cannot_be_dropped() {
     let cast = |world: &mut World, skill_id: i32| {
         world.objects.add_components(
             &P,
-            crate::model::components::combat::Casting(crate::model::CastState {
+            data::model::components::combat::Casting(data::model::CastState {
                 skill_id,
                 skill_level: 1,
                 skill_sub_level: 0,
@@ -143,7 +143,7 @@ fn a_million_adena_drop_warns_the_gms() {
     world
         .data
         .admin
-        .insert_level_for_test(crate::data::admin_data::AccessLevel {
+        .insert_level_for_test(data::admin_data::AccessLevel {
             level: 100,
             is_gm: true,
             ..Default::default()
@@ -184,7 +184,7 @@ fn wh_packet(opcode: u8, lines: &[(i32, i64)]) -> Vec<u8> {
 fn deposit(world: &mut World, lines: &[(i32, i64)]) {
     world.tick += 20; // past the transaction flood protector
     let p = wh_packet(
-        crate::network::client_packets::opcodes::SEND_WARE_HOUSE_DEPOSIT_LIST,
+        network::client_packets::opcodes::SEND_WARE_HOUSE_DEPOSIT_LIST,
         lines,
     );
     on_packet(world, 1, p);
@@ -193,7 +193,7 @@ fn deposit(world: &mut World, lines: &[(i32, i64)]) {
 fn warehoused(world: &World, item_id: i32) -> i64 {
     world
         .objects
-        .get_component::<crate::model::inventory::Warehouse>(&P)
+        .get_component::<data::model::inventory::Warehouse>(&P)
         .map_or(0, |w| w.0.count_of(item_id))
 }
 
@@ -201,7 +201,7 @@ fn open_private(world: &mut World) {
     crate::game_loop::commerce::warehouse::set_active(
         world,
         P,
-        crate::model::components::commerce::ActiveWarehouse::Private,
+        data::model::components::commerce::ActiveWarehouse::Private,
     );
 }
 
@@ -220,7 +220,7 @@ fn the_warehouse_needs_its_keeper_in_reach() {
     // A cast in progress fails `canInteract` too.
     world.objects.add_components(
         &P,
-        crate::model::components::combat::Casting(crate::model::CastState {
+        data::model::components::combat::Casting(data::model::CastState {
             skill_id: 3,
             skill_level: 1,
             skill_sub_level: 0,
@@ -239,7 +239,7 @@ fn the_warehouse_needs_its_keeper_in_reach() {
     assert_eq!(warehoused(&world, ADENA_ID), 0);
     world
         .objects
-        .remove_component::<crate::model::components::combat::Casting>(&P);
+        .remove_component::<data::model::components::combat::Casting>(&P);
     deposit(&mut world, &[(adena, 100)]);
     assert_eq!(warehoused(&world, ADENA_ID), 100);
     assert_eq!(held(&world, adena), 2_000_000 - 100 - 30, "the 30 fee");
@@ -261,7 +261,7 @@ fn an_open_trade_keeps_the_deposit_fee() {
     stand_at_warehouse_keeper(&mut world, P, NPC_OID);
     world.objects.add_components(
         &P,
-        crate::model::components::commerce::Trade {
+        data::model::components::commerce::Trade {
             partner: Q,
             ..Default::default()
         },
@@ -273,7 +273,7 @@ fn an_open_trade_keeps_the_deposit_fee() {
 #[test]
 fn a_deposit_flood_says_so() {
     let (mut world, mut rx, adena) = world();
-    world.cfg.flood_protector = crate::config::flood_protector::FloodProtectorsConfig::from_parser(
+    world.cfg.flood_protector = data::config::flood_protector::FloodProtectorsConfig::from_parser(
         &commons::config::PropertiesParser::from_content(
             "FloodProtector.ini",
             "FloodProtectorTransactionInterval = 100\n",
@@ -284,7 +284,7 @@ fn a_deposit_flood_says_so() {
     deposit(&mut world, &[(adena, 100)]);
     drain(&mut rx);
     let p = wh_packet(
-        crate::network::client_packets::opcodes::SEND_WARE_HOUSE_DEPOSIT_LIST,
+        network::client_packets::opcodes::SEND_WARE_HOUSE_DEPOSIT_LIST,
         &[(adena, 100)],
     );
     on_packet(&mut world, 1, p);
@@ -305,14 +305,14 @@ fn a_withdrawal_past_the_weight_limit_is_refused() {
     {
         let World { objects, data, .. } = &mut world;
         objects
-            .get_component_mut::<crate::model::inventory::Warehouse>(&P)
+            .get_component_mut::<data::model::inventory::Warehouse>(&P)
             .unwrap()
             .0
             .add_item(&data.item_data, potions, 1060, 1_000_000);
     }
     world.tick += 20;
     let p = wh_packet(
-        crate::network::client_packets::opcodes::SEND_WARE_HOUSE_WITH_DRAW_LIST,
+        network::client_packets::opcodes::SEND_WARE_HOUSE_WITH_DRAW_LIST,
         &[(potions, 1_000_000)],
     );
     on_packet(&mut world, 1, p);
@@ -332,7 +332,7 @@ fn potions_of(world: &World) -> i64 {
 #[test]
 fn buying_too_fast_says_so() {
     let (mut world, _db_rx, mut rx) = shop_world();
-    world.cfg.flood_protector = crate::config::flood_protector::FloodProtectorsConfig::from_parser(
+    world.cfg.flood_protector = data::config::flood_protector::FloodProtectorsConfig::from_parser(
         &commons::config::PropertiesParser::from_content(
             "FloodProtector.ini",
             "FloodProtectorTransactionInterval = 100\n",
@@ -373,7 +373,7 @@ fn a_gm_shops_with_no_merchant_targeted() {
     world
         .data
         .admin
-        .insert_level_for_test(crate::data::admin_data::AccessLevel {
+        .insert_level_for_test(data::admin_data::AccessLevel {
             level: 100,
             is_gm: true,
             ..Default::default()
@@ -438,8 +438,8 @@ fn sell_store(world: &mut World, price: i64) -> (i32, UnboundedReceiver<bytes::B
     let crystals = inventory::add_inventory_item(world, P, 1458, 10).unwrap()[0];
     world.objects.add_components(
         &P,
-        crate::model::components::commerce::PrivateStore {
-            items: vec![crate::model::components::commerce::StoreItem {
+        data::model::components::commerce::PrivateStore {
+            items: vec![data::model::components::commerce::StoreItem {
                 object_id: crystals,
                 item_id: 1458,
                 count: 10,
@@ -463,7 +463,7 @@ fn sell_store(world: &mut World, price: i64) -> (i32, UnboundedReceiver<bytes::B
 }
 
 fn store_buy(world: &mut World, oid: i32, count: i64, price: i64) {
-    let mut p = vec![crate::network::client_packets::opcodes::REQUEST_PRIVATE_STORE_BUY];
+    let mut p = vec![network::client_packets::opcodes::REQUEST_PRIVATE_STORE_BUY];
     p.extend_from_slice(&P.to_le_bytes());
     p.extend_from_slice(&1i32.to_le_bytes());
     p.extend_from_slice(&oid.to_le_bytes());
@@ -511,7 +511,7 @@ fn an_overflowing_purchase_locks_the_store() {
     assert!(
         world
             .objects
-            .get_component::<crate::model::components::commerce::PrivateStore>(&P)
+            .get_component::<data::model::components::commerce::PrivateStore>(&P)
             .unwrap()
             .locked
     );
@@ -528,7 +528,7 @@ fn an_access_level_without_transactions_cannot_buy_from_a_store() {
     world
         .data
         .admin
-        .insert_level_for_test(crate::data::admin_data::AccessLevel {
+        .insert_level_for_test(data::admin_data::AccessLevel {
             level: 30,
             allow_transaction: false,
             ..Default::default()

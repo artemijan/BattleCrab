@@ -38,10 +38,10 @@
 //! did on the day they were written. The transcription is checked in instead,
 //! and it can be re-read against Java's source by anyone.
 
-use gameserver::model::formulas;
-use gameserver::model::formulas::heal::HealCaster;
-use gameserver::model::formulas::physical::CritDamage;
-use gameserver::model::movement::Position;
+use data::model::formulas;
+use data::model::formulas::heal::HealCaster;
+use data::model::formulas::physical::CritDamage;
+use data::model::movement::Position;
 
 // `common` is shared with the census tests, which use more of it than the
 // sweeps do; the sweeps want `DIST` alone.
@@ -51,9 +51,9 @@ mod common;
 /// Transcriptions of Java's expressions. Each function quotes the source it
 /// came from; nothing here calls the port.
 mod java {
-    use gameserver::data::item_data::kinds::CrystalType as Grade;
-    use gameserver::model::formulas::heal::HealCaster as Caster;
-    use gameserver::model::movement::Position;
+    use data::item_data::kinds::CrystalType as Grade;
+    use data::model::formulas::heal::HealCaster as Caster;
+    use data::model::movement::Position;
 
     /// `Formulas.calcAutoAttackDamage`:
     ///
@@ -908,7 +908,7 @@ mod java {
     /// −10 on this dist and applies for the whole in-game night, which the port
     /// dropped until this axis was opened.
     pub fn hit_condition_bonus(
-        bonuses: &gameserver::data::HitConditionBonusData,
+        bonuses: &data::HitConditionBonusData,
         attacker_z: i32,
         target_z: i32,
         night: bool,
@@ -1460,7 +1460,7 @@ fn physical_skill_damage_matches_java_across_the_grid() {
 /// `randomMod` the port had been dropping.
 #[test]
 fn magic_damage_matches_java_across_the_grid() {
-    use gameserver::model::formulas::magic::MagicFailure;
+    use data::model::formulas::magic::MagicFailure;
 
     let mut cases = 0usize;
     for &m_atk in &[1.0, 40.0, 900.0, 4_000.0] {
@@ -1522,7 +1522,7 @@ fn magic_damage_matches_java_across_the_grid() {
 /// that only bites when the attacker carries the stats.
 #[test]
 fn blow_damage_matches_java_across_the_grid() {
-    use gameserver::model::formulas::physical::BlowCritDamage;
+    use data::model::formulas::physical::BlowCritDamage;
 
     let mut cases = 0usize;
     for &p_atk in P_ATKS {
@@ -1583,7 +1583,7 @@ fn blow_damage_matches_java_across_the_grid() {
 /// pvp/pve multipliers go in **before** the crit's `min(damage·3, critLimit)`.
 #[test]
 fn mana_damage_matches_java_across_the_grid() {
-    use gameserver::model::formulas::magic::MagicFailure;
+    use data::model::formulas::magic::MagicFailure;
 
     let mut cases = 0usize;
     for &m_atk in &[1.0, 40.0, 900.0, 4_000.0] {
@@ -1654,15 +1654,15 @@ fn positions_blow() -> [(Position, f64); 3] {
 /// factor, including the spiritshot bonus and the channeling early return.
 #[test]
 fn timing_formulas_match_java_across_the_grid() {
-    use gameserver::model::skill::Skill;
-    use gameserver::model::skill::target::OperateType;
+    use data::model::skill::Skill;
+    use data::model::skill::target::OperateType;
 
     // `calcAtkSpd` / `calculateTimeBetweenAttacks` — pure integer maths, so
     // the comparison is exact.
     for &skill_time in &[0.0, 500.0, 1_333.0, 15_000.0] {
         for &spd in &[1, 33, 300, 1_500, 9_999] {
             for &magic in &[false, true] {
-                let combat = gameserver::model::components::stats::CombatStats {
+                let combat = data::model::components::stats::CombatStats {
                     p_atk_spd: spd,
                     m_atk_spd: spd,
                     ..Default::default()
@@ -1730,7 +1730,7 @@ fn timing_formulas_match_java_across_the_grid() {
 /// an S- or R-grade weapon moves the grade branch's start.
 #[test]
 fn heal_amount_matches_java_across_the_grid() {
-    use gameserver::data::item_data::kinds::CrystalType;
+    use data::item_data::kinds::CrystalType;
     // No weapon, a sub-S grade, both S arms that `getCrystalTypePlus()` folds,
     // and R.
     const HEAL_WEAPONS: &[Option<CrystalType>] = &[
@@ -2022,11 +2022,9 @@ fn effect_abnormal_time_matches_java_across_the_grid() {
 /// `blessedBonus`), both weapon-slot classes and both weapon reaches.
 #[test]
 fn enchant_bonus_tables_match_java_across_the_grid() {
-    use gameserver::data::item_data::kinds::{CrystalType, WeaponType};
-    use gameserver::data::item_data::{SLOT_LR_HAND, SLOT_R_HAND};
-    use gameserver::model::enchant_bonus::{
-        enchant_def_bonus, enchant_m_atk_bonus, enchant_p_atk_bonus,
-    };
+    use data::item_data::kinds::{CrystalType, WeaponType};
+    use data::item_data::{SLOT_LR_HAND, SLOT_R_HAND};
+    use data::model::enchant_bonus::{enchant_def_bonus, enchant_m_atk_bonus, enchant_p_atk_bonus};
 
     const GRADES: &[CrystalType] = &[
         CrystalType::None,
@@ -2110,7 +2108,7 @@ fn enchant_bonus_tables_match_java_across_the_grid() {
 /// show, because both sides had hard-coded the same 1.0.
 #[test]
 fn shots_bonus_matches_java_across_the_band() {
-    use gameserver::model::enchant_bonus::shots_bonus;
+    use data::model::enchant_bonus::shots_bonus;
     for enchant in 0..=25 {
         assert_eq!(
             shots_bonus(enchant).to_bits(),
@@ -2171,7 +2169,7 @@ const Z_DIFFS: &[i32] = &[-200, -51, -50, -26, -25, 0, 25, 26, 50, 51, 200];
 /// the daytime rate.
 #[test]
 fn hit_rolls_match_java_across_the_grid() {
-    let bonuses = gameserver::data::HitConditionBonusData::load_from(common::DIST);
+    let bonuses = data::HitConditionBonusData::load_from(common::DIST);
     let mut cases = 0usize;
     let mut nights = 0usize;
     for &accuracy in &[0, 37, 100, 251, 500] {

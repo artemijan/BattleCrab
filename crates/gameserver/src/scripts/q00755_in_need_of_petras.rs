@@ -6,7 +6,7 @@
 //! on giving up.
 
 use crate::game_loop::quests::{QuestCtx, QuestScript, QuestType};
-use crate::model::quest::state;
+use data::model::quest::state;
 
 const AKU: i32 = 33671;
 const AKUS_MINION: i32 = 33677;

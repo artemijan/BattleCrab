@@ -2,9 +2,9 @@
 //! from `docs/salvation/parity-audit-2026-12-23-round13-utility-effects.md`.
 
 use super::*;
-use crate::model::components::space::{Position, ZoneFlags};
-use crate::model::skill::Skill;
-use crate::model::skill::effects::{EscapeDest, SkillEffect};
+use data::model::components::space::{Position, ZoneFlags};
+use data::model::skill::Skill;
+use data::model::skill::effects::{EscapeDest, SkillEffect};
 
 const PLAYER: i32 = 13_001;
 const OTHER: i32 = 13_002;
@@ -122,8 +122,8 @@ fn a_flying_player_escapes_to_town_not_to_the_hall() {
 /// (`isInsideRadius2D` is `<`): at exactly 900 it teleports.
 #[test]
 fn teleport_to_npc_hops_inside_900_and_teleports_at_900() {
-    use crate::model::components::summons::SummonerRef;
-    use crate::network::server_packets::opcodes::{FLY_TO_LOCATION, TELEPORT_TO_LOCATION};
+    use data::model::components::summons::SummonerRef;
+    use network::server_packets::opcodes::{FLY_TO_LOCATION, TELEPORT_TO_LOCATION};
     for (distance, hop) in [(899, true), (900, false)] {
         let (mut world, ..) = combat_test_world();
         world.data.npc_data = dist::npcs_owned();
@@ -173,7 +173,7 @@ fn teleport_to_target_revalidates_the_casters_zones() {
 fn reset_instance_entry_lifts_the_listed_penalties() {
     let (mut world, mut db, _l) = combat_test_world();
     world.data.instance_templates =
-        crate::data::instance_data::InstanceData::load_from(crate::data::DIST_GAME).into();
+        data::instance_data::InstanceData::load_from(data::DIST_GAME).into();
     let _rx = ingame_caster(&mut world, CID, PLAYER, 0, 0);
     world.instances.set_reenter_penalty(PLAYER, 57, i64::MAX);
     world.instances.set_reenter_penalty(PLAYER, 99, i64::MAX);
@@ -199,7 +199,7 @@ fn reset_instance_entry_lifts_the_listed_penalties() {
 /// The class change sends `ExAcquireAPSkillList` ahead of `AcquireSkillDone`.
 #[test]
 fn the_class_change_sends_the_ability_list() {
-    use crate::network::server_packets::opcodes;
+    use network::server_packets::opcodes;
     let (mut world, ..) = combat_test_world();
     let base = world.data.player_templates.get(0).unwrap().clone();
     let mut all = vec![base.clone()];
@@ -208,7 +208,7 @@ fn the_class_change_sends_the_ability_list() {
         t.class_id = id;
         all.push(t);
     }
-    world.data.player_templates = crate::data::PlayerTemplateData::from_vec(all).into();
+    world.data.player_templates = data::PlayerTemplateData::from_vec(all).into();
     let mut rx = ingame_caster(&mut world, CID, PLAYER, 0, 0);
     world
         .data
@@ -241,7 +241,7 @@ fn the_flag_debuff_lands_and_holds_the_pvp_flag() {
     let _rx = ingame_caster(&mut world, CID, PLAYER, 0, 0);
     let flag = |w: &World| {
         w.objects
-            .get_component::<crate::model::components::combat::PvpState>(&PLAYER)
+            .get_component::<data::model::components::combat::PvpState>(&PLAYER)
             .unwrap()
             .flag
     };
@@ -279,7 +279,7 @@ fn set_skill_of_an_unknown_skill_adds_nothing() {
     );
     let book = world
         .objects
-        .get_component::<crate::model::components::skills::SkillBook>(&PLAYER)
+        .get_component::<data::model::components::skills::SkillBook>(&PLAYER)
         .unwrap();
     assert!(!book.0.contains_key(&999_999));
 }
@@ -299,6 +299,6 @@ fn a_fame_scroll_sends_user_info() {
     assert!(
         drain(&mut rx)
             .iter()
-            .any(|p| p.first() == Some(&crate::network::user_info::OPCODE_USER_INFO))
+            .any(|p| p.first() == Some(&network::user_info::OPCODE_USER_INFO))
     );
 }

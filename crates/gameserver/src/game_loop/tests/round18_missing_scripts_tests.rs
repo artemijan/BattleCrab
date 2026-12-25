@@ -6,9 +6,9 @@ use super::crystal_caverns_tests::stand;
 use super::talking_island_tests::{PLAYER, SPOT, ti_world};
 
 use super::*;
-use crate::data::zone_data::ZoneKind;
 use crate::game_loop::npc::spawn_npc_at;
 use crate::game_loop::space::position::pos_of;
+use data::zone_data::ZoneKind;
 
 /// Gainak's town alone, and its battlefield alone.
 const GAINAK_TOWN: (i32, i32, i32) = (16_900, -113_800, -200);

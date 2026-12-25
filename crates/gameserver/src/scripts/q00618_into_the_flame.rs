@@ -11,7 +11,7 @@
 //! the port checks Klein's level 60.
 
 use crate::game_loop::quests::{QuestCtx, QuestScript};
-use crate::network::server_packets::quest_sounds;
+use network::server_packets::quest_sounds;
 
 const KLEIN: i32 = 31540;
 const HILDA: i32 = 31271;

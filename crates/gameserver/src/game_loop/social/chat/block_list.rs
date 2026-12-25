@@ -30,9 +30,9 @@ use crate::game_loop::helpers::{
     is_friend, is_gm, send_message, send_sm_bare_to_client as send_sm, send_to_client,
 };
 use crate::game_loop::mail;
-use crate::model::components::player::AdminFlags;
-use crate::network::server_packets::{self, sm_ids};
 use crate::world::World;
+use data::model::components::player::AdminFlags;
+use network::server_packets::{self, sm_ids};
 
 /// `RequestBlock`'s five sub-commands (the leading int of the packet).
 const BLOCK: i32 = 0;
@@ -60,7 +60,7 @@ pub(crate) fn is_blocked(world: &World, owner_oid: i32, target_oid: i32) -> bool
 pub(crate) fn is_in_block_list_by_id(world: &World, owner_oid: i32, target_oid: i32) -> bool {
     if world
         .objects
-        .has_component::<crate::model::Player>(&owner_oid)
+        .has_component::<data::model::Player>(&owner_oid)
     {
         return is_blocked(world, owner_oid, target_oid);
     }
@@ -170,7 +170,7 @@ fn add_to_block_list(world: &mut World, client_id: u32, owner_oid: i32, target_o
         .entry(owner_oid)
         .or_default()
         .insert(target_oid);
-    let _ = world.db.send(crate::db::DbCommand::InsertBlock {
+    let _ = world.db.send(db::DbCommand::InsertBlock {
         owner: owner_oid,
         target: target_oid,
     });
@@ -206,7 +206,7 @@ fn remove_from_block_list(world: &mut World, client_id: u32, owner_oid: i32, tar
     if let Some(set) = world.block_lists.get_mut(&owner_oid) {
         set.remove(&target_oid);
     }
-    let _ = world.db.send(crate::db::DbCommand::DeleteBlock {
+    let _ = world.db.send(db::DbCommand::DeleteBlock {
         owner: owner_oid,
         target: target_oid,
     });

@@ -3,13 +3,13 @@
 //! and `RequestUnEquipItem`'s other gates.
 
 use super::*;
-use crate::data::item_data::SLOT_R_HAND;
-use crate::data::item_data::kinds::ItemKind;
-use crate::data::item_data::template::ItemTemplate;
 use crate::game_loop::admin::transforms::{apply_transform, remove_transform};
 use crate::game_loop::tests::skill_shield_tests::gear;
-use crate::model::inventory::{Inventory, PaperdollSlot};
-use crate::network::server_packets::sm_ids;
+use data::item_data::SLOT_R_HAND;
+use data::item_data::kinds::ItemKind;
+use data::item_data::template::ItemTemplate;
+use data::model::inventory::{Inventory, PaperdollSlot};
+use network::server_packets::sm_ids;
 
 const PLAYER: i32 = 3001;
 const ADENA: i32 = 57;
@@ -22,7 +22,7 @@ const FROG: i32 = 111;
 
 fn setup() -> (World, tokio::sync::mpsc::UnboundedReceiver<bytes::Bytes>) {
     let (mut world, ..) = test_world();
-    world.data.transforms = crate::data::TransformData::load_from(crate::data::DIST_GAME).into();
+    world.data.transforms = data::TransformData::load_from(data::DIST_GAME).into();
     let mut scroll = ItemTemplate::default();
     scroll.item_id = SCROLL;
     scroll.name = "Scroll".into();
@@ -88,12 +88,12 @@ fn a_whitelist_keeps_every_other_item_from_the_player() {
 fn the_item_list_carries_the_block() {
     let (mut world, _rx) = setup();
     let inv = world.objects.get_component::<Inventory>(&PLAYER).unwrap();
-    let plain = crate::network::enter_world::item_list(inv, &world.data, 2, &Default::default());
+    let plain = network::enter_world::item_list(inv, &world.data, 2, &Default::default());
     assert_eq!(&plain[plain.len() - 2..], &[0, 0]);
 
     apply_transform(&mut world, PLAYER, FROG);
     let inv = world.objects.get_component::<Inventory>(&PLAYER).unwrap();
-    let blocked = crate::network::enter_world::item_list(inv, &world.data, 2, &Default::default());
+    let blocked = network::enter_world::item_list(inv, &world.data, 2, &Default::default());
     let mut tail = 1i16.to_le_bytes().to_vec();
     tail.push(1); // WHITELIST
     tail.extend_from_slice(&ADENA.to_le_bytes());
@@ -132,7 +132,7 @@ fn the_unequip_gates() {
 
     world
         .objects
-        .get_component_mut::<crate::model::components::combat::AttackState>(&PLAYER)
+        .get_component_mut::<data::model::components::combat::AttackState>(&PLAYER)
         .unwrap()
         .attack_end_tick = world.tick + 10;
     drain(&mut rx);

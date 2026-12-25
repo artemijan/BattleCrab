@@ -6,8 +6,8 @@
 //! changed for another once under way.
 
 use super::quest_kinds::faction_daily;
-use crate::enums::Faction;
 use crate::game_loop::quests::{QuestCtx, QuestScript, QuestType};
+use data::enums::Faction;
 
 const HISTY: i32 = 34243;
 const MONSTERS: [i32; 10] = [

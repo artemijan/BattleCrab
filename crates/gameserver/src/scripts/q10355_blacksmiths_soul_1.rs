@@ -9,7 +9,7 @@
 //! leaders' kills too, as in Java.
 
 use crate::game_loop::quests::{QuestCtx, QuestScript};
-use crate::network::server_packets::quest_sounds;
+use network::server_packets::quest_sounds;
 
 const NETI: i32 = 34095;
 const TAPOY: i32 = 30499;

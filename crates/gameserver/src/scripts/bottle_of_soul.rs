@@ -13,7 +13,7 @@
 //! once.
 
 use crate::game_loop::quests::{QuestCtx, QuestScript};
-use crate::model::quest::state;
+use data::model::quest::state;
 
 /// What one of the three differs from the others in.
 pub(super) struct BottleOfSoul {

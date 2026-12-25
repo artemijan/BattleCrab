@@ -15,12 +15,12 @@
 
 use super::DamageHit;
 use crate::game_loop::{helpers, npc, servitor};
-use crate::model::components::player::AdminFlags;
-use crate::model::components::summons::{CubicOf, PetOf};
-use crate::network::server_packets;
-use crate::network::server_packets::SmParam;
-use crate::network::server_packets::sm_ids;
 use crate::world::World;
+use data::model::components::player::AdminFlags;
+use data::model::components::summons::{CubicOf, PetOf};
+use network::server_packets;
+use network::server_packets::SmParam;
+use network::server_packets::sm_ids;
 
 /// `attacker.sendDamageMessage(target, skill, (int) amount, critical, false)`.
 pub(crate) fn send_damage_message(
@@ -32,7 +32,7 @@ pub(crate) fn send_damage_message(
 ) {
     if world
         .objects
-        .has_component::<crate::model::Player>(&attacker)
+        .has_component::<data::model::Player>(&attacker)
     {
         player_damage_message(world, attacker, target, damage, hit);
     } else if let Some(owner) = servitor::owner_of(world, attacker) {
@@ -197,7 +197,7 @@ fn cubic_damage_message(world: &World, owner: i32, target: i32, damage: i32) {
 fn trap_damage_message(world: &World, trap: i32, target: i32, damage: i32) {
     let Some(owner) = world
         .objects
-        .get_component::<crate::model::components::summons::Trap>(&trap)
+        .get_component::<data::model::components::summons::Trap>(&trap)
         .and_then(|t| t.owner)
     else {
         return;
@@ -308,7 +308,7 @@ pub(crate) fn creature_received_damage(world: &World, target: i32, attacker: i32
 /// `target.isPlayer() && target.isAffected(DUELIST_FURY) &&
 /// !faced.isAffected(FACEOFF)`.
 fn fury_blocks(world: &World, target: i32, faced: i32) -> bool {
-    world.objects.has_component::<crate::model::Player>(&target)
+    world.objects.has_component::<data::model::Player>(&target)
         && crate::game_loop::skills::abnormal::fury_unfaced(world, target, faced)
 }
 
@@ -322,7 +322,7 @@ pub(crate) fn is_invul(world: &World, oid: i32) -> bool {
         .is_some_and(|f| f.invul)
         || world
             .objects
-            .get_component::<crate::model::Player>(&oid)
+            .get_component::<data::model::Player>(&oid)
             .is_some_and(|p| p.teleporting)
         || super::spawn_protection::is_teleport_protected(world, oid)
         || servitor::owner_of(world, oid)
@@ -339,14 +339,12 @@ pub(crate) fn is_undying(world: &World, oid: i32) -> bool {
         .is_some_and(|f| f.undying)
         || is_invul(world, oid)
         || crate::game_loop::skills::abnormal::flags_of(world, oid)
-            & crate::model::skill::effect_flag::IGNORE_DEATH
+            & data::model::skill::effect_flag::IGNORE_DEATH
             != 0
 }
 
 fn is_door_or_control_tower(world: &World, oid: i32) -> bool {
-    world
-        .objects
-        .has_component::<crate::model::door::Door>(&oid)
+    world.objects.has_component::<data::model::door::Door>(&oid)
         || npc::npc_template(world, oid).is_some_and(|t| t.type_name == "ControlTower")
 }
 

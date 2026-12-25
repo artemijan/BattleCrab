@@ -24,13 +24,13 @@
 use crate::game_loop::helpers::{
     is_alike_dead, is_dead, is_fake_death, send_action_failed, send_sm_bare_to_client,
 };
-use crate::model::Player;
-use crate::model::components;
+use data::model::Player;
+use data::model::components;
 
 use crate::game_loop::net::broadcast;
-use crate::network::client_packets::combat::RequestActionUse;
-use crate::network::server_packets::{self, sm_ids};
 use crate::world::World;
+use network::client_packets::combat::RequestActionUse;
+use network::server_packets::{self, sm_ids};
 use tracing::warn;
 
 /// The `ActionData.xml` ids the port names rather than reaches through the
@@ -120,7 +120,7 @@ fn dispatch(
     world: &mut World,
     client_id: u32,
     object_id: i32,
-    row: &crate::data::action_data::ActionRow,
+    row: &data::action_data::ActionRow,
     pkt: &RequestActionUse,
 ) {
     match row.handler.as_str() {

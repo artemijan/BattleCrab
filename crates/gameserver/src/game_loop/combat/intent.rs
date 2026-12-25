@@ -9,21 +9,21 @@ use super::{Combatant, stationary_pawn};
 use crate::game_loop::helpers;
 use crate::game_loop::net::broadcast;
 use crate::game_loop::space::position::maybe_position;
-use crate::model::components;
+use data::model::components;
 
 use crate::game_loop::skills::effects::target_p_def;
 use crate::game_loop::space::position;
-use crate::model::PlayerIntent;
+use data::model::PlayerIntent;
 
-use crate::model::formulas;
-use crate::model::movement;
-use crate::model::movement::MoveData;
-use crate::model::ticks::ms_to_ticks;
-use crate::network::client_packets as cp;
-use crate::network::server_packets;
-use crate::network::server_packets::sm_ids;
 use crate::scheduler::ScheduledTask;
 use crate::world::World;
+use data::model::formulas;
+use data::model::movement;
+use data::model::movement::MoveData;
+use data::model::ticks::ms_to_ticks;
+use network::client_packets as cp;
+use network::server_packets;
+use network::server_packets::sm_ids;
 
 /// Port of `clientpackets/AttackRequest` + `Player.onActionRequest` →
 /// `NpcAction`'s monster branch: clicking your already-selected monster
@@ -38,7 +38,7 @@ pub(crate) fn handle_attack_request(world: &mut World, client_id: u32, body: &[u
     };
     if !world
         .objects
-        .has_component::<crate::model::Player>(&object_id)
+        .has_component::<data::model::Player>(&object_id)
     {
         return;
     }
@@ -84,7 +84,7 @@ pub(crate) fn handle_attack_request(world: &mut World, client_id: u32, body: &[u
     if helpers::instance_of(world, pkt.object_id) != helpers::instance_of(world, object_id)
         || (world
             .objects
-            .has_component::<crate::model::Player>(&pkt.object_id)
+            .has_component::<data::model::Player>(&pkt.object_id)
             && crate::game_loop::space::visibility::char_info_sight(
                 world,
                 pkt.object_id,
@@ -106,7 +106,7 @@ pub(crate) fn handle_attack_request(world: &mut World, client_id: u32, body: &[u
     if target::current(world, object_id) != Some(pkt.object_id)
         && !world
             .objects
-            .get_component::<crate::model::components::combat::ItemTargetRef>(&object_id)
+            .get_component::<data::model::components::combat::ItemTargetRef>(&object_id)
             .is_some_and(|t| t.0 == pkt.object_id)
     {
         target::on_action(world, client_id, object_id, pkt.object_id, false);
@@ -140,7 +140,7 @@ pub(crate) fn handle_attack_request(world: &mut World, client_id: u32, body: &[u
     if pkt.object_id == object_id
         || world
             .objects
-            .get_component::<crate::model::Player>(&object_id)
+            .get_component::<data::model::Player>(&object_id)
             .is_some_and(|p| p.store_type != 0)
         || crate::game_loop::character::requests::active_requester(world, object_id).is_some()
     {
@@ -207,7 +207,7 @@ pub(crate) fn attack_intent(
     // playable target.
     let target_is_playable = world
         .objects
-        .has_component::<crate::model::Player>(&target_object_id)
+        .has_component::<data::model::Player>(&target_object_id)
         || world
             .objects
             .has_component::<components::summons::ServitorOf>(&target_object_id);
@@ -245,7 +245,7 @@ pub(crate) fn attack_intent(
     }
     let target_is_player = world
         .objects
-        .has_component::<crate::model::Player>(&target_object_id);
+        .has_component::<data::model::Player>(&target_object_id);
     let target_dead = target_is_dead(world, target_object_id);
     if target_is_player {
         // `Creature.onForcedAttack` (the Ctrl/force melee path): the client only
@@ -341,7 +341,7 @@ fn forced_npc_attack_allowed(world: &World, attacker_oid: i32, target_oid: i32) 
     target::npc_can_be_attacked(world, target_oid)
         || world
             .objects
-            .get_component::<crate::model::Player>(&attacker_oid)
+            .get_component::<data::model::Player>(&attacker_oid)
             .is_some_and(|p| p.access_level_def(&world.data).allow_peace_attack)
 }
 
@@ -416,7 +416,7 @@ fn do_door_swing(world: &mut World, attacker_oid: i32, door_oid: i32) {
         helpers::stat_mul(
             world,
             attacker_oid,
-            crate::model::stats::Stat::AutoAttackDamageBonus,
+            data::model::stats::Stat::AutoAttackDamageBonus,
         ),
     ) as i32;
 
@@ -486,8 +486,8 @@ fn do_door_swing(world: &mut World, attacker_oid: i32, door_oid: i32) {
     // substitute applies as on any other `Attack`.
     let soulshot_visual = world
         .objects
-        .get_component::<crate::model::inventory::Inventory>(&attacker_oid)
-        .map_or(0, crate::model::brooch_jewel::soulshot_visual_substitute);
+        .get_component::<data::model::inventory::Inventory>(&attacker_oid)
+        .map_or(0, data::model::brooch_jewel::soulshot_visual_substitute);
     let pkt = server_packets::attack(
         attacker_oid,
         soulshot_visual,
@@ -552,7 +552,7 @@ pub(crate) fn apply_door_damage(
 fn wall_refuses(world: &World, attacker_oid: i32, door_oid: i32) -> bool {
     let is_wall = world
         .objects
-        .get_component::<crate::model::door::Door>(&door_oid)
+        .get_component::<data::model::door::Door>(&door_oid)
         .and_then(|d| world.data.door_data.get(d.door_id))
         .is_some_and(|t| t.is_wall);
     if !is_wall || helpers::instance_of(world, door_oid) != 0 {
@@ -560,10 +560,10 @@ fn wall_refuses(world: &World, attacker_oid: i32, door_oid: i32) -> bool {
     }
     let siege_weapon = world
         .objects
-        .has_component::<crate::model::components::summons::ServitorOf>(&attacker_oid)
+        .has_component::<data::model::components::summons::ServitorOf>(&attacker_oid)
         && crate::game_loop::npc::npc_template(world, attacker_oid)
             .and_then(|t| t.race)
-            .is_some_and(|r| r == crate::enums::Race::SiegeWeapon as i32);
+            .is_some_and(|r| r == data::enums::Race::SiegeWeapon as i32);
     !siege_weapon
 }
 
@@ -577,7 +577,7 @@ pub(crate) fn player_combat_tick(world: &mut World) {
     let mut orphaned: Vec<i32> = Vec::new();
     world
         .objects
-        .for_each_mut::<(&crate::model::Player, &components::space::Following)>(|(p, _)| {
+        .for_each_mut::<(&data::model::Player, &components::space::Following)>(|(p, _)| {
             orphaned.push(p.object_id)
         });
     for object_id in orphaned {
@@ -592,7 +592,7 @@ pub(crate) fn player_combat_tick(world: &mut World) {
     let mut ids: Vec<i32> = Vec::new();
     world
         .objects
-        .for_each_mut::<(&crate::model::Player, &components::combat::Intent)>(|(p, _)| {
+        .for_each_mut::<(&data::model::Player, &components::combat::Intent)>(|(p, _)| {
             ids.push(p.object_id)
         });
     for object_id in ids {
@@ -673,7 +673,7 @@ pub(crate) fn player_combat_tick(world: &mut World) {
 fn player_attack_think(world: &mut World, object_id: i32) {
     let Some(player) = world
         .objects
-        .get_component::<crate::model::Player>(&object_id)
+        .get_component::<data::model::Player>(&object_id)
     else {
         return;
     };
@@ -802,7 +802,7 @@ fn player_attack_think(world: &mut World, object_id: i32) {
     // everything else goes through the shared creature swing.
     if world
         .objects
-        .has_component::<crate::model::door::Door>(&target_object_id)
+        .has_component::<data::model::door::Door>(&target_object_id)
     {
         do_door_swing(world, object_id, target_object_id);
     } else {
@@ -1096,7 +1096,7 @@ fn object_holders(world: &mut World, object_id: i32) -> Vec<i32> {
     let mut holders: Vec<i32> = Vec::new();
     world
         .objects
-        .for_each_mut::<(&crate::model::Player, &components::combat::Intent)>(|(p, i)| {
+        .for_each_mut::<(&data::model::Player, &components::combat::Intent)>(|(p, i)| {
             let aimed = match i.0 {
                 PlayerIntent::Attack { target_object_id }
                 | PlayerIntent::Interact { target_object_id }
@@ -1112,14 +1112,14 @@ fn object_holders(world: &mut World, object_id: i32) -> Vec<i32> {
         });
     world
         .objects
-        .for_each_mut::<(&crate::model::Player, &components::combat::AiTarget)>(|(p, t)| {
+        .for_each_mut::<(&data::model::Player, &components::combat::AiTarget)>(|(p, t)| {
             if t.0 == object_id && !holders.contains(&p.object_id) {
                 holders.push(p.object_id);
             }
         });
     world
         .objects
-        .for_each_mut::<(&crate::model::Player, &components::combat::Casting)>(|(p, c)| {
+        .for_each_mut::<(&data::model::Player, &components::combat::Casting)>(|(p, c)| {
             if c.0.target_object_id == object_id && !holders.contains(&p.object_id) {
                 holders.push(p.object_id);
             }
@@ -1151,14 +1151,14 @@ fn object_holders(world: &mut World, object_id: i32) -> Vec<i32> {
 pub(crate) fn players_forget_object(
     world: &mut World,
     object_id: i32,
-    view_region: crate::model::region::RegionKey,
+    view_region: data::model::region::RegionKey,
 ) {
     // A ground item is a plain `WorldObject`: only its position is kept.
     let spot = combatant(world, object_id)
         .or_else(|| maybe_position(world, object_id).map(|p| stationary_pawn(&p)));
     for holder in object_holders(world, object_id) {
         let out_of_view = position::region_cell_of(world, holder)
-            .is_some_and(|r| !crate::model::region::regions_adjacent(view_region, r));
+            .is_some_and(|r| !data::model::region::regions_adjacent(view_region, r));
         let attacks_dead = spot
             .as_ref()
             .is_some_and(|t| attacks_dead(world, holder, object_id, t));
@@ -1288,7 +1288,7 @@ fn maybe_move_to_pawn(
             .has_component::<components::stats::Vitals>(&target_object_id)
             && !world
                 .objects
-                .has_component::<crate::model::door::Door>(&target_object_id)
+                .has_component::<data::model::door::Door>(&target_object_id)
     } else {
         gone_target_spot(world, object_id, target_object_id).is_some()
             && !matches!(
@@ -1389,7 +1389,7 @@ fn maybe_move_to_pawn(
     ) {
         let non_combat_form = world
             .objects
-            .get_component::<crate::model::Player>(&object_id)
+            .get_component::<data::model::Player>(&object_id)
             .filter(|p| p.transform_id != 0)
             .and_then(|p| world.data.transforms.get(p.transform_id))
             .is_some_and(|tr| !tr.combat);
@@ -1507,7 +1507,7 @@ fn left_world(world: &World, object_id: i32) -> bool {
     maybe_position(world, object_id).is_none()
         || (world
             .objects
-            .has_component::<crate::model::npc::Npc>(&object_id)
+            .has_component::<data::model::npc::Npc>(&object_id)
             && position::region_cell_of(world, object_id).is_none())
 }
 
@@ -1609,7 +1609,7 @@ fn chase_pawn(
     // A chase is never a keyboard walk (F269).
     if let Some(p) = world
         .objects
-        .get_component_mut::<crate::model::Player>(&object_id)
+        .get_component_mut::<data::model::Player>(&object_id)
     {
         p.cursor_key_movement = false;
     }
@@ -1647,11 +1647,11 @@ fn chase_geodata(
 ) -> Option<(i32, i32, i32)> {
     let flying = world
         .objects
-        .get_component::<crate::model::Player>(&object_id)
-        .is_some_and(crate::model::Player::is_flying);
+        .get_component::<data::model::Player>(&object_id)
+        .is_some_and(data::model::Player::is_flying);
     let in_vehicle = world
         .objects
-        .has_component::<crate::model::boat::InVehicle>(&object_id);
+        .has_component::<data::model::boat::InVehicle>(&object_id);
     if flying || position::is_in_water(world, object_id) || in_vehicle {
         return Some(dest);
     }
@@ -1706,7 +1706,7 @@ fn chase_geodata(
             world
                 .objects
                 .add_components(&object_id, components::space::PathWait { seq });
-            let _ = world.path.send(crate::geo::worker::PathRequest {
+            let _ = world.path.send(geo::worker::PathRequest {
                 seq,
                 client_id: helpers::client_for_player(world, object_id).unwrap_or(0),
                 object_id,
@@ -2227,7 +2227,7 @@ fn player_interact_think(world: &mut World, object_id: i32) {
     // moot.
     if world
         .objects
-        .has_component::<crate::model::static_object::StaticObj>(&target_object_id)
+        .has_component::<data::model::static_object::StaticObj>(&target_object_id)
     {
         target::read_static_object(world, client_id, target_object_id);
         return;
@@ -2235,7 +2235,7 @@ fn player_interact_think(world: &mut World, object_id: i32) {
     // `DoorClick`: the clan-hall or fortress owner arrived at the door.
     if world
         .objects
-        .has_component::<crate::model::door::Door>(&target_object_id)
+        .has_component::<data::model::door::Door>(&target_object_id)
     {
         target::door_click_interact(world, client_id, object_id, target_object_id);
         return;
@@ -2413,7 +2413,7 @@ fn gone_pickup_refused(world: &mut World, client_id: u32, object_id: i32) {
 /// CAST intention drops an equip held back mid-cast, and `thinkAttack` drops
 /// a queued skill the player has no MP to start, without a word.
 pub(crate) fn run_queued_action(world: &mut World, object_id: i32, after_cast: bool) {
-    use crate::model::components::combat::{AttackState, Casting, PendingEquip, QueuedAction};
+    use data::model::components::combat::{AttackState, Casting, PendingEquip, QueuedAction};
     let action = world
         .objects
         .get_component::<QueuedAction>(&object_id)
@@ -2492,8 +2492,8 @@ pub(crate) fn run_queued_action(world: &mut World, object_id: i32, after_cast: b
                 // false, false)` before the queued skill goes off.
                 if !world
                     .objects
-                    .get_component::<crate::model::Player>(&object_id)
-                    .is_some_and(|p| p.is_charged_shot(crate::model::ShotType::Soulshots))
+                    .get_component::<data::model::Player>(&object_id)
+                    .is_some_and(|p| p.is_charged_shot(data::model::ShotType::Soulshots))
                 {
                     crate::game_loop::items::recharge_shots(world, object_id, true, false, false);
                 }

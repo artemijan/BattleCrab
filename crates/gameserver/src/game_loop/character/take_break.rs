@@ -2,10 +2,10 @@
 //! Please take a break." (`Player.onPlayerEnter` → `startWarnUserTakeBreak`).
 
 use crate::game_loop::helpers::send_sm_to_player;
-use crate::model::ticks::ms_to_ticks;
-use crate::network::server_packets::{SmParam, sm_ids};
 use crate::scheduler::ScheduledTask;
 use crate::world::World;
+use data::model::ticks::ms_to_ticks;
+use network::server_packets::{SmParam, sm_ids};
 
 /// `scheduleAtFixedRate(…, 3600000, 3600000)`.
 const PERIOD_MS: u64 = 3_600_000;

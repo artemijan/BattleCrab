@@ -100,7 +100,7 @@ pub(super) fn first_talk(world: &mut World, npc: i32) {
 fn count_of(world: &World, item_id: i32) -> i64 {
     world
         .objects
-        .get_component::<crate::model::inventory::Inventory>(&PLAYER)
+        .get_component::<data::model::inventory::Inventory>(&PLAYER)
         .map_or(0, |i| i.count_of(item_id))
 }
 
@@ -179,9 +179,7 @@ fn collecting_a_star_stone() {
         server_packets::sm_ids::YOUR_COLLECTION_HAS_SUCCEEDED
     ));
     assert!(
-        !world
-            .objects
-            .has_component::<crate::model::npc::Npc>(&stone),
+        !world.objects.has_component::<data::model::npc::Npc>(&stone),
         "consumed"
     );
 }
@@ -216,10 +214,10 @@ fn the_proclaimer_greets_and_blesses() {
         "Blessing of Light"
     );
 
-    world.castles[0].side = crate::model::castle::CastleSide::Dark;
+    world.castles[0].side = data::model::castle::CastleSide::Dark;
     world
         .objects
-        .get_component_mut::<crate::model::Player>(&PLAYER)
+        .get_component_mut::<data::model::Player>(&PLAYER)
         .unwrap()
         .clan_id = 77;
     drain(&mut rx);
@@ -250,7 +248,7 @@ fn the_clan_trader_buys_blood_oaths() {
     world.clans.insert(77, test_clan(77, 0));
     world
         .objects
-        .get_component_mut::<crate::model::Player>(&PLAYER)
+        .get_component_mut::<data::model::Player>(&PLAYER)
         .unwrap()
         .clan_id = 77;
     let member = first_talk_html(&mut world, &mut rx, trader);
@@ -259,7 +257,7 @@ fn the_clan_trader_buys_blood_oaths() {
     world.clans.get_mut(&77).unwrap().leader_id = PLAYER;
     world
         .objects
-        .get_component_mut::<crate::model::Player>(&PLAYER)
+        .get_component_mut::<data::model::Player>(&PLAYER)
         .unwrap()
         .clan_leader = true;
     give_item(&mut world, PLAYER, 60_061, 9910, 12);
@@ -284,7 +282,7 @@ fn the_fame_manager_trades_fame_for_a_pk() {
     {
         let p = world
             .objects
-            .get_component_mut::<crate::model::Player>(&PLAYER)
+            .get_component_mut::<data::model::Player>(&PLAYER)
             .unwrap();
         p.fame = 6000;
         p.pk_kills = 2;
@@ -293,13 +291,13 @@ fn the_fame_manager_trades_fame_for_a_pk() {
     bypass(&mut world, manager, "FameManager decreasePk");
     let p = world
         .objects
-        .get_component::<crate::model::Player>(&PLAYER)
+        .get_component::<data::model::Player>(&PLAYER)
         .unwrap();
     assert_eq!((p.fame, p.pk_kills), (1000, 1));
     bypass(&mut world, manager, "FameManager decreasePk");
     let p = world
         .objects
-        .get_component::<crate::model::Player>(&PLAYER)
+        .get_component::<data::model::Player>(&PLAYER)
         .unwrap();
     assert_eq!((p.fame, p.pk_kills), (1000, 1), "not enough fame");
 }
@@ -320,7 +318,7 @@ fn attack(world: &mut World, npc: i32) {
 }
 
 fn alive(world: &World, oid: i32) -> bool {
-    world.objects.has_component::<crate::model::npc::Npc>(&oid)
+    world.objects.has_component::<data::model::npc::Npc>(&oid)
 }
 
 /// A Prison Guard hates only racers: `onNpcHate` answers by the Event Timer.
@@ -356,7 +354,7 @@ fn the_clan_flag_blesses_the_clan() {
     world.clans.insert(77, test_clan(77, PLAYER));
     world
         .objects
-        .get_component_mut::<crate::model::Player>(&PLAYER)
+        .get_component_mut::<data::model::Player>(&PLAYER)
         .unwrap()
         .clan_id = 77;
     let at = position::pos_of(&world, PLAYER).unwrap();
@@ -369,7 +367,7 @@ fn the_clan_flag_blesses_the_clan() {
 
     world
         .objects
-        .get_component_mut::<crate::model::Player>(&PLAYER)
+        .get_component_mut::<data::model::Player>(&PLAYER)
         .unwrap()
         .clan_id = 0;
     advance_ticks(&mut world, 32);
@@ -410,7 +408,7 @@ fn crimson_hatu_otis_rages_under_thirty_percent() {
     drain(&mut rx);
     world
         .objects
-        .get_component_mut::<crate::model::components::stats::Vitals>(&otis)
+        .get_component_mut::<data::model::components::stats::Vitals>(&otis)
         .unwrap()
         .cur_hp = 1.0;
     attack(&mut world, otis);
@@ -427,7 +425,7 @@ const TICKET_OID: i32 = 0x3000_0001;
 fn player_name(world: &World) -> String {
     world
         .objects
-        .get_component::<crate::model::Player>(&PLAYER)
+        .get_component::<data::model::Player>(&PLAYER)
         .unwrap()
         .name
         .clone()
@@ -509,14 +507,14 @@ fn a_caught_monster_turns_on_its_target_then_leaves() {
     let frog = npc_east(&mut world, 18319, 100);
     world.objects.add_components(
         &frog,
-        crate::model::components::combat::TargetRef(Some(PLAYER)),
+        data::model::components::combat::TargetRef(Some(PLAYER)),
     );
     advance_ticks(&mut world, 21);
     assert!(!alive(&world, stray));
     assert!(alive(&world, frog));
     let hated = world
         .objects
-        .get_component::<crate::model::npc::AggroList>(&frog)
+        .get_component::<data::model::npc::AggroList>(&frog)
         .is_some_and(|a| a.0.get(&PLAYER).is_some_and(|e| e.hate >= 2000.0));
     assert!(hated);
     advance_ticks(&mut world, 500);
@@ -639,7 +637,7 @@ fn a_provisional_hall_is_entered_and_left() {
     world.clans.insert(77, test_clan(77, PLAYER));
     world
         .objects
-        .get_component_mut::<crate::model::Player>(&PLAYER)
+        .get_component_mut::<data::model::Player>(&PLAYER)
         .unwrap()
         .clan_id = 77;
     let kerry = npc_here(&mut world, 33359);
@@ -680,7 +678,7 @@ fn pc_points(world: &World) -> i32 {
 fn set_pc_points(world: &mut World, points: i32) {
     world
         .objects
-        .get_component_mut::<crate::model::Player>(&PLAYER)
+        .get_component_mut::<data::model::Player>(&PLAYER)
         .unwrap()
         .pccafe_points = points;
 }
@@ -747,7 +745,7 @@ fn a_prize_ticket_pays_pc_points() {
     bypass(&mut world, guildsman, "AdventureGuildsman trade_1000");
     assert_eq!(pc_points(&world), 1000);
     assert_eq!(inv_count_of(&world, PLAYER, 15360), 0);
-    let ex_pccafe = crate::network::server_packets::opcodes::EX_PCCAFE_POINT_INFO.to_le_bytes();
+    let ex_pccafe = network::server_packets::opcodes::EX_PCCAFE_POINT_INFO.to_le_bytes();
     assert!(
         drain(&mut rx)
             .iter()
@@ -783,7 +781,7 @@ fn court_magician(world: &mut World) -> i32 {
     own_castle(world, castle);
     world
         .objects
-        .get_component_mut::<crate::model::Player>(&PLAYER)
+        .get_component_mut::<data::model::Player>(&PLAYER)
         .unwrap()
         .clan_id = 500;
     magician
@@ -792,7 +790,7 @@ fn court_magician(world: &mut World) -> i32 {
 fn opened_multisell(rx: &mut UnboundedReceiver<bytes::Bytes>) -> Option<i32> {
     drain(rx)
         .iter()
-        .find(|p| p[0] == crate::network::server_packets::opcodes::MULTI_SELL_LIST)
+        .find(|p| p[0] == network::server_packets::opcodes::MULTI_SELL_LIST)
         .map(|p| i32::from_le_bytes(p[2..6].try_into().unwrap()))
 }
 
@@ -812,7 +810,7 @@ fn the_court_magician_hands_out_the_castles_cloak() {
     let (mut world, mut rx) = others_world();
     let magician = court_magician(&mut world);
     world.castles = vec![castle_row(8, "Rune")];
-    world.castles[0].side = crate::model::castle::CastleSide::Dark;
+    world.castles[0].side = data::model::castle::CastleSide::Dark;
     bypass(&mut world, magician, "CastleCourtMagician giveCloak");
     bypass(&mut world, magician, "CastleCourtMagician giveCloak");
     assert_eq!(inv_count_of(&world, PLAYER, 34926), 1);
@@ -900,7 +898,7 @@ fn the_protection_stone_raises_its_summoners_buff() {
     advance_ticks(&mut world, 50);
     let level = |w: &World| {
         w.objects
-            .get_component::<crate::model::components::skills::Buffs>(&PLAYER)
+            .get_component::<data::model::components::skills::Buffs>(&PLAYER)
             .and_then(|b| {
                 b.0.iter()
                     .find(|e| e.skill_id == 11360)
@@ -939,7 +937,7 @@ fn furnace_room(world: &mut World) -> (i32, Vec<i32>) {
 fn order_of(world: &World, sumiel: i32) -> Vec<usize> {
     let vars = &world
         .objects
-        .get_component::<crate::model::npc::Npc>(&sumiel)
+        .get_component::<data::model::npc::Npc>(&sumiel)
         .unwrap()
         .vars;
     (0..9)
@@ -990,7 +988,7 @@ fn lighting_the_furnaces_in_order_wins_the_chest() {
     assert!(
         world
             .objects
-            .has_component::<crate::model::components::combat::CoreAiDisabled>(&chest)
+            .has_component::<data::model::components::combat::CoreAiDisabled>(&chest)
     );
     advance_ticks(&mut world, 50);
     assert!(
@@ -1010,7 +1008,7 @@ fn a_miss_costs_one_attempt_and_play_goes_on() {
     bypass(&mut world, sumiel, "Minigame restart");
     let pot = |w: &World| {
         w.objects
-            .get_component::<crate::model::npc::Npc>(&sumiel)
+            .get_component::<data::model::npc::Npc>(&sumiel)
             .unwrap()
             .vars
             .get("pot")
@@ -1066,7 +1064,7 @@ fn ex_sub(p: &[u8]) -> Option<i16> {
 }
 
 fn beauty_result(out: &[Vec<u8>]) -> Option<i32> {
-    use crate::network::server_packets::opcodes::EX_RESPONSE_BEAUTY_REGIST_RESET;
+    use network::server_packets::opcodes::EX_RESPONSE_BEAUTY_REGIST_RESET;
     // adena (8), tickets (8), type (4), then the result.
     out.iter()
         .find(|p| ex_sub(p) == Some(EX_RESPONSE_BEAUTY_REGIST_RESET))
@@ -1080,7 +1078,7 @@ fn look(world: &World) -> (i32, i32, i32) {
 /// The hostess opens the shop on its change page with the face list.
 #[test]
 fn la_vie_en_rose_opens_the_beauty_shop() {
-    use crate::network::server_packets::opcodes::{EX_RESPONSE_BEAUTY_LIST, EX_SHOW_BEAUTY_MENU};
+    use network::server_packets::opcodes::{EX_RESPONSE_BEAUTY_LIST, EX_SHOW_BEAUTY_MENU};
     let (mut world, mut rx) = others_world();
     let hostess = npc_here(&mut world, 33825);
     drain(&mut rx);
@@ -1099,7 +1097,7 @@ fn la_vie_en_rose_opens_the_beauty_shop() {
 /// colour with a new face charges only the face (F154); then the reset.
 #[test]
 fn the_beauty_shop_changes_and_restores_the_look() {
-    use crate::network::client_packets::ex_opcodes as exop;
+    use network::client_packets::ex_opcodes as exop;
     let (mut world, mut rx) = others_world();
     give_item(&mut world, PLAYER, 0x3000_0008, 57, 20_000_000);
     give_item(&mut world, PLAYER, 0x3000_0009, 36308, 4);
@@ -1140,7 +1138,7 @@ fn the_beauty_shop_changes_and_restores_the_look() {
 /// Not enough tickets: refused, nothing taken.
 #[test]
 fn the_beauty_shop_refuses_a_short_wallet() {
-    use crate::network::client_packets::ex_opcodes as exop;
+    use network::client_packets::ex_opcodes as exop;
     let (mut world, mut rx) = others_world();
     give_item(&mut world, PLAYER, 0x3000_0008, 57, 20_000_000);
     drain(&mut rx);
@@ -1155,12 +1153,12 @@ fn the_beauty_shop_refuses_a_short_wallet() {
 /// F153: a race and sex with no list of its own is refused.
 #[test]
 fn a_kamael_woman_has_no_beauty_list() {
-    use crate::network::client_packets::ex_opcodes as exop;
+    use network::client_packets::ex_opcodes as exop;
     let (mut world, mut rx) = others_world();
     {
         let p = world
             .objects
-            .get_component_mut::<crate::model::Player>(&PLAYER)
+            .get_component_mut::<data::model::Player>(&PLAYER)
             .unwrap();
         p.race = 5;
         p.is_female = true;
@@ -1342,7 +1340,7 @@ fn a_genesis_statue_calls_its_keeper_once() {
 fn kamaloka_buff(world: &World, oid: i32, skill_id: i32) -> bool {
     world
         .objects
-        .get_component::<crate::model::components::skills::Buffs>(&oid)
+        .get_component::<data::model::components::skills::Buffs>(&oid)
         .is_some_and(|b| b.0.iter().any(|e| e.skill_id == skill_id))
 }
 

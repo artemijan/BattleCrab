@@ -9,10 +9,10 @@
 use super::*;
 use crate::game_loop::space::falling::{self, SAFE_FALL_HEIGHT};
 use crate::game_loop::space::position::handle_validate_position;
-use crate::model::components::player::AdminFlags;
-use crate::model::components::space::FallingDamage;
-use crate::model::components::stats::{StatModifiers, Vitals};
-use crate::model::stats::Stat;
+use data::model::components::player::AdminFlags;
+use data::model::components::space::FallingDamage;
+use data::model::components::stats::{StatModifiers, Vitals};
+use data::model::stats::Stat;
 
 /// Enough drop to be a fall, with room to spare over the 333 safe height.
 const DROP: i32 = 1333;
@@ -160,14 +160,13 @@ fn the_safe_height_boundary_is_inclusive() {
 fn the_safe_height_is_the_base_class_template_value() {
     let (mut world, ..) = test_world();
     let mut rx = faller(&mut world, 1000);
-    world.data.player_templates = crate::data::PlayerTemplateData::from_vec(vec![
-        crate::data::player_template::PlayerTemplate {
+    world.data.player_templates =
+        data::PlayerTemplateData::from_vec(vec![data::player_template::PlayerTemplate {
             class_id: 0,
             base_safe_fall: 180,
             ..Default::default()
-        },
-    ])
-    .into();
+        }])
+        .into();
     zones::revalidate_zone(&mut world, 4001, true);
     drain(&mut rx);
 
@@ -375,8 +374,8 @@ fn a_continuing_fall_reprices_nothing_and_only_defers_the_clock() {
 /// swimming down.
 #[test]
 fn death_flight_and_water_are_not_falls() {
-    use crate::data::zone_data::ZoneKind;
-    use crate::model::components::space::ZoneFlags;
+    use data::model::components::space::ZoneFlags;
+    use data::zone_data::ZoneKind;
 
     for case in ["dead", "flying", "water"] {
         let (mut world, ..) = test_world();

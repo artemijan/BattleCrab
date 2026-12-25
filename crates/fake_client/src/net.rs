@@ -6,7 +6,7 @@ use std::time::Duration;
 
 use commons::crypt::NewCrypt;
 use commons::network::{PacketWriter, read_frame, write_frame};
-use gameserver::network::cipher::Encryption;
+use network::cipher::Encryption;
 use num_bigint_dig::BigUint;
 use tokio::net::TcpStream;
 use tokio::net::tcp::{OwnedReadHalf, OwnedWriteHalf};

@@ -6,9 +6,9 @@
 //! Might". F176 on the start button. F237: it asked for faction level 10,
 //! where that faction ends at 6.
 
-use crate::enums::Faction;
 use crate::game_loop::quests::{QuestCtx, QuestScript};
-use crate::network::server_packets::quest_sounds;
+use data::enums::Faction;
+use network::server_packets::quest_sounds;
 
 const NERUPA: i32 = 34412;
 const BOSS: i32 = 26312;

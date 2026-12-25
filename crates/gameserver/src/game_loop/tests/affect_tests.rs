@@ -5,10 +5,10 @@ use super::*;
 use crate::game_loop::skills::abnormal::has_buff;
 
 use crate::game_loop::skills::affect::targets_affected;
-use crate::model::skill::Skill;
-use crate::model::skill::effects::{SkillEffect, StatModifierEffect};
-use crate::model::skill::target::{AffectObject, AffectScope, OperateType, TargetType};
-use crate::model::stats::{Stat, StatModifierType};
+use data::model::skill::Skill;
+use data::model::skill::effects::{SkillEffect, StatModifierEffect};
+use data::model::skill::target::{AffectObject, AffectScope, OperateType, TargetType};
+use data::model::stats::{Stat, StatModifierType};
 
 const CASTER: i32 = 2001;
 const CID: u32 = 1;
@@ -228,8 +228,8 @@ fn dead_creatures_are_skipped() {
 /// Drop two players into one party directly — the invite/accept packet dance
 /// is exercised in `social_tests`; here only the resulting state matters.
 pub(super) fn put_in_party(world: &mut World, leader: i32, member: i32) {
-    use crate::model::components::social::PartyRef;
-    use crate::model::party::{LootRule, Party};
+    use data::model::components::social::PartyRef;
+    use data::model::party::{LootRule, Party};
 
     let party_id = world.next_party_id;
     world.next_party_id += 1;
@@ -293,8 +293,8 @@ fn party_mates_are_friends() {
 #[test]
 fn a_summons_own_target_is_not_a_friend() {
     use crate::game_loop::skills::affect::passes_affect_object;
-    use crate::model::components::combat::Casting;
-    use crate::model::components::summons::ServitorOf;
+    use data::model::components::combat::Casting;
+    use data::model::components::summons::ServitorOf;
     let (mut world, _db, _l) = combat_test_world();
     let _out = ingame_caster(&mut world, CID, CASTER, 0, 0);
     let (aimed, bystander) = (2002, 2003);
@@ -323,7 +323,7 @@ fn a_summons_own_target_is_not_a_friend() {
 
     world.objects.add_components(
         &summon,
-        Casting(crate::model::CastState {
+        Casting(data::model::CastState {
             skill_id: 9007,
             skill_level: 1,
             skill_sub_level: 0,
@@ -630,7 +630,7 @@ fn dead_party_scope_respects_the_affect_limit() {
     // calling it twice would split them.
     put_in_party(&mut world, CASTER, a);
     {
-        use crate::model::components::social::PartyRef;
+        use data::model::components::social::PartyRef;
         let pid = world
             .objects
             .get_component::<PartyRef>(&CASTER)
@@ -794,7 +794,7 @@ fn switch_aura_on(world: &mut World, pulse: Skill) -> UnboundedReceiver<bytes::B
 fn buff_expiry(world: &World, oid: i32, skill_id: i32) -> Option<u64> {
     world
         .objects
-        .get_component::<crate::model::components::skills::Buffs>(&oid)?
+        .get_component::<data::model::components::skills::Buffs>(&oid)?
         .0
         .iter()
         .find(|b| b.skill_id == skill_id)
@@ -969,7 +969,7 @@ fn dead_npc_body_point_blank_sweeps_only_corpses() {
 #[test]
 fn invisible_passes_only_the_hidden() {
     use crate::game_loop::skills::affect::passes_affect_object;
-    use crate::model::components::player::AdminFlags;
+    use data::model::components::player::AdminFlags;
 
     let (mut world, _db, _l) = cast_test_world();
     let _out = ingame_caster(&mut world, CID, CASTER, 0, 0);
@@ -1121,7 +1121,7 @@ fn range_sort_by_hp_orders_from_the_lowest_hp() {
 /// which is all Nornil's Power (2353) amounts to in Java.
 #[test]
 fn static_object_scope_sweeps_doors_only() {
-    use crate::data::door_data::DoorOpenMethod;
+    use data::door_data::DoorOpenMethod;
 
     let (mut world, _db, _l) = cast_test_world();
     let _out = ingame_caster(&mut world, CID, CASTER, 0, 0);
@@ -1138,7 +1138,7 @@ fn static_object_scope_sweeps_doors_only() {
     let breached = crate::game_loop::npc::doors::spawn_door_for_test(&mut world, breached);
     world
         .objects
-        .get_component_mut::<crate::model::door::Door>(&breached)
+        .get_component_mut::<data::model::door::Door>(&breached)
         .unwrap()
         .current_hp = 0;
 
@@ -1200,7 +1200,7 @@ fn a_neutral_stranger_is_a_friend_and_a_flagged_one_is_not() {
         .reputation = 0;
     world.objects.add_components(
         &stranger,
-        crate::model::components::combat::PvpState {
+        data::model::components::combat::PvpState {
             flag: 1,
             ..Default::default()
         },
@@ -1214,7 +1214,7 @@ fn a_neutral_stranger_is_a_friend_and_a_flagged_one_is_not() {
 
 /// A servitor of `owner` at `(x, 0)`, as `ServitorOf` makes one.
 fn round11_servitor(world: &mut World, oid: i32, owner: i32, x: i32) {
-    use crate::model::components::summons::ServitorOf;
+    use data::model::components::summons::ServitorOf;
     add_test_npc(world, oid, 12077, "Servitor", 5, x, 0, 0);
     world.objects.add_components(
         &oid,
@@ -1401,7 +1401,7 @@ fn round11_an_observer_is_never_an_enemy() {
     ));
     world.objects.add_components(
         &pk,
-        crate::model::components::player::Observing {
+        data::model::components::player::Observing {
             return_pos: (0, 0, 0),
         },
     );
@@ -1418,8 +1418,8 @@ fn round11_an_observer_is_never_an_enemy() {
 #[test]
 fn round11_target_handlers_follow_java() {
     use crate::game_loop::skills::cast::resolve_cast_target;
-    use crate::model::components::space::Position;
-    use crate::network::server_packets::sm_ids;
+    use data::model::components::space::Position;
+    use network::server_packets::sm_ids;
     let (mut world, _db, _l) = cast_test_world();
     let _out = ingame_caster(&mut world, CID, CASTER, 0, 0);
     let clean = 2002;

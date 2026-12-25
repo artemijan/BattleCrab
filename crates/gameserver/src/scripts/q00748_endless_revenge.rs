@@ -12,7 +12,7 @@
 
 use super::q10405_kartias_seed::FIELDS_OF_MASSACRE_MONSTERS;
 use crate::game_loop::quests::{QuestCtx, QuestScript, QuestType};
-use crate::model::quest::state;
+use data::model::quest::state;
 
 const PATERSON: i32 = 33864;
 const SHUVANN: i32 = 33867;

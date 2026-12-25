@@ -6,11 +6,11 @@
 
 use super::*;
 
-use crate::geo::{NSWE_ALL, NSWE_NORTH, synthetic_region};
-use crate::model::components::combat::TargetRef;
-use crate::model::components::space::Position;
+use data::model::components::combat::TargetRef;
+use data::model::components::space::Position;
+use geo::{NSWE_ALL, NSWE_NORTH, synthetic_region};
 
-const DIST: &str = crate::data::DIST_GAME;
+const DIST: &str = data::DIST_GAME;
 
 /// Region 20_18 covers world x,y ∈ [0, 32768): flat-ish ground at z = 0, with
 /// local cell column x == 10 walled off (no exits at all), so the panels have
@@ -104,7 +104,7 @@ fn geoedit_panel_resolves_every_cell_button() {
 /// that a cell appears *somewhere* proves nothing: all 209 buttons resolve to
 /// the same set of cells whatever the rotation.)
 fn slot_cells(rendered: &str) -> rustc_hash::FxHashMap<(i32, i32), (i32, i32)> {
-    let raw = crate::data::htm_cache::read_htm(format!("{DIST}data/html/admin/geoedit.htm"))
+    let raw = data::htm_cache::read_htm(format!("{DIST}data/html/admin/geoedit.htm"))
         .expect("geoedit.htm");
     let pair = |s: &str, sep: char| -> (i32, i32) {
         let (a, b) = s.split_once(sep).expect("two coordinates");
@@ -230,9 +230,7 @@ fn long_form_edits_own_cell_without_the_panel() {
         build_admin(&format!("geodisableeast {} {gy}", gx + 5)),
     );
     assert!(
-        !world
-            .geo
-            .check_nearest_nswe(gx + 5, gy, 0, crate::geo::NSWE_EAST),
+        !world.geo.check_nearest_nswe(gx + 5, gy, 0, geo::NSWE_EAST),
         "explicit coordinates are honoured"
     );
 }
@@ -259,8 +257,8 @@ fn geosave_writes_the_edited_region() {
         "Java's success line names the tile and file"
     );
 
-    let written = crate::geo::region::Region::load(&dir.join("20_18.l2j"))
-        .expect("the exported region reloads");
+    let written =
+        geo::region::Region::load(&dir.join("20_18.l2j")).expect("the exported region reloads");
     let (local_x, local_y) = (gx % 2048, gy % 2048);
     assert!(
         !written.check_nearest_nswe(local_x, local_y, 0, NSWE_NORTH),

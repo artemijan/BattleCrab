@@ -12,7 +12,7 @@ use crate::game_loop::character::training_camp::{
 };
 use crate::game_loop::helpers;
 use crate::game_loop::quests::{QuestCtx, QuestScript};
-use crate::network::server_packets::sm_ids;
+use network::server_packets::sm_ids;
 
 const RECRUITER: i32 = 4378;
 
@@ -23,7 +23,7 @@ fn check_conditions(ctx: &mut QuestCtx) -> bool {
     let world = &*ctx.world;
     let oid = ctx.player;
     let cfg = &world.cfg.training_camp;
-    let Some(p) = world.objects.get_component::<crate::model::Player>(&oid) else {
+    let Some(p) = world.objects.get_component::<data::model::Player>(&oid) else {
         return false;
     };
     let (level, transformed, cursed, reputation, on_event) = (
@@ -108,7 +108,7 @@ fn own_holder(ctx: &QuestCtx) -> Option<TrainingHolder> {
 fn same_class(ctx: &QuestCtx, holder: &TrainingHolder) -> bool {
     ctx.world
         .objects
-        .get_component::<crate::model::Player>(&ctx.player)
+        .get_component::<data::model::Player>(&ctx.player)
         .is_some_and(|p| p.class_index == holder.class_index)
 }
 

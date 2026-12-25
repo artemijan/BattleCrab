@@ -8,9 +8,9 @@
 //! and a party's kill could fall to a member who had finished.
 
 use crate::game_loop::quests::{QuestCtx, QuestScript, QuestType};
-use crate::model::quest::state;
-use crate::network::server_packets::quest_sounds;
 use crate::scripts::q00561_basic_mission_harnak_underground_ruins;
+use data::model::quest::state;
+use network::server_packets::quest_sounds;
 
 pub const QUEST_NAME: &str = "Q00580_BeyondTheMemories";
 const HADEL: i32 = 33344;

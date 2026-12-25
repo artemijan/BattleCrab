@@ -5,9 +5,9 @@
 //! minions that keep both of them up. Killing the Queen through a working nurse
 //! rotation is the actual fight.
 
-use crate::model::components::stats::Vitals;
 use crate::scheduler::ScheduledTask;
 use crate::world::World;
+use data::model::components::stats::Vitals;
 
 pub const QUEEN: i32 = 29001;
 /// Queen Ant Larva — spawned by the script, not by the minion table.
@@ -85,7 +85,7 @@ pub(crate) fn on_queen_spawned(world: &mut World, queen_oid: i32) {
         // the larva cannot move, and it can be killed.
         world
             .objects
-            .add_components(&larva, crate::model::components::combat::Immobilized);
+            .add_components(&larva, data::model::components::combat::Immobilized);
     }
     world.scheduler.schedule(
         world.tick + HEAL_TICK_TICKS,
@@ -110,7 +110,7 @@ pub(crate) fn handle_action(world: &mut World, queen_oid: i32) {
     }
     if world.roll(3) == 0 {
         let action = if world.roll(2) == 0 { 3 } else { 4 };
-        let pkt = crate::network::server_packets::social_action(queen_oid, action);
+        let pkt = network::server_packets::social_action(queen_oid, action);
         crate::game_loop::net::broadcast::broadcast_from(world, queen_oid, &pkt);
     }
     world.scheduler.schedule(
@@ -153,8 +153,8 @@ pub(crate) fn on_aggro_range_enter(world: &mut World, npc_oid: i32, npc_id: i32,
     }
     let Some((level, mage)) = world
         .objects
-        .get_component::<crate::model::Player>(&player_oid)
-        .map(|p| (p.level, crate::model::class_names::is_mage(p.class_id)))
+        .get_component::<data::model::Player>(&player_oid)
+        .map(|p| (p.level, data::model::class_names::is_mage(p.class_id)))
     else {
         return;
     };
@@ -174,7 +174,7 @@ pub(crate) fn on_aggro_range_enter(world: &mut World, npc_oid: i32, npc_id: i32,
             maybe_position(world, npc_oid),
             maybe_position(world, player_oid),
         ) {
-            let pkt = crate::network::server_packets::magic_skill_use_raw(
+            let pkt = network::server_packets::magic_skill_use_raw(
                 (npc_oid, n.x, n.y, n.z),
                 (player_oid, p.x, p.y, p.z),
                 skill_id,
@@ -192,7 +192,7 @@ pub(crate) fn on_aggro_range_enter(world: &mut World, npc_oid: i32, npc_id: i32,
     // `stopHating(attacker)`: the hate drops to nothing.
     if let Some(aggro) = world
         .objects
-        .get_component_mut::<crate::model::npc::AggroList>(&npc_oid)
+        .get_component_mut::<data::model::npc::AggroList>(&npc_oid)
         && let Some(entry) = aggro.0.get_mut(&player_oid)
     {
         entry.hate = 0.0;

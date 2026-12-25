@@ -7,8 +7,8 @@ use super::*;
 use crate::game_loop::automation::play;
 use crate::game_loop::automation::use_items;
 use crate::game_loop::moderation::punishment;
-use crate::model::components::player::{AdminVisuals, AutoPlaySettings, AutoUseSettings};
-use crate::model::components::skills::SkillBook;
+use data::model::components::player::{AdminVisuals, AutoPlaySettings, AutoUseSettings};
+use data::model::components::skills::SkillBook;
 
 const MOD: i32 = 3001;
 const TARGET: i32 = 3002;
@@ -21,7 +21,7 @@ fn moderation_world() -> (
     UnboundedReceiver<bytes::Bytes>,
 ) {
     let (mut world, ..) = test_world();
-    world.data.admin = crate::data::AdminData::load_from(crate::data::DIST_GAME).into();
+    world.data.admin = data::AdminData::load_from(data::DIST_GAME).into();
     world.cfg.custom_npc.chat_admin = true;
     let mut m = ingame_player_access(&mut world, 1, MOD, 30);
     let mut t = ingame_player(&mut world, 2, TARGET, 0, 0, 0);
@@ -172,7 +172,7 @@ fn banking_shows_the_new_goldbar() {
     world.cfg.banking.goldbars = 1;
     // The goldbar is a new item: it needs an object id and its template.
     world.id_pool = 0x4000_0000..0x4000_0100;
-    world.data.item_data = crate::data::dist::items_owned();
+    world.data.item_data = data::dist::items_owned();
     let mut rx = ingame_player(&mut world, 1, MOD, 0, 0, 0);
     give_to_player(&mut world, 57, 1000, 0x7000_0600, MOD);
     drain(&mut rx);
@@ -216,7 +216,7 @@ fn play_world() -> (World, UnboundedReceiver<bytes::Bytes>) {
     world.cfg.auto_play.enabled = true;
     world.cfg.auto_play.premium_only = false;
     // The panel and page templates are the dist's `mods/AutoPlay/*.htm`.
-    world.data.root = crate::data::DIST_GAME.to_string();
+    world.data.root = data::DIST_GAME.to_string();
     let rx = ingame_player(&mut world, 1, MOD, 0, 0, 0);
     // Only the skills a test teaches are on the skill page.
     if let Some(book) = world.objects.get_component_mut::<SkillBook>(&MOD) {
@@ -350,7 +350,7 @@ fn the_item_pages_filter_by_skill_kind() {
         (7002, 9302, "A1", ""),
         (7003, 9303, "A1", "HP_RECOVER"),
     ] {
-        let mut t = crate::data::item_data::template::ItemTemplate::default();
+        let mut t = data::item_data::template::ItemTemplate::default();
         t.item_id = item_id;
         t.name = format!("Item {item_id}");
         t.is_stackable = true;

@@ -4,9 +4,9 @@
 //! `parity-audit-2026-12-24-round18-castle-fort-scripts.md`).
 
 use super::*;
-use crate::data::door_data::DoorOpenMethod;
 use crate::game_loop::siege::treasury::{add_to_treasury_no_tax, treasury};
-use crate::model::castle::CastleSide;
+use data::door_data::DoorOpenMethod;
+use data::model::castle::CastleSide;
 
 const PLAYER: i32 = 1801;
 const CHAMBERLAIN_OID: i32 = 701;
@@ -103,7 +103,7 @@ fn the_chamberlain_moves_only_its_castles_doors() {
 fn a_siege_guard_click_attacks_within_600_and_never_talks() {
     const CASTLE: i32 = 3;
     let (mut world, ..) = test_world();
-    world.data.root = crate::data::DIST_GAME.to_string();
+    world.data.root = data::DIST_GAME.to_string();
     add_test_npc(&mut world, NPC_OID, 35010, "Defender", 85, 50, 0, 0);
     let mut rx = ingame_player(&mut world, 1, PLAYER, 0, 0, 0);
     let click = |world: &mut World| handle_action(world, 1, &action_body(NPC_OID, 0));
@@ -153,7 +153,7 @@ fn a_siege_guard_click_attacks_within_600_and_never_talks() {
 #[test]
 fn valens_answers_and_wants_a_strider() {
     let (mut world, ..) = quest_test_world();
-    world.data.root = crate::data::DIST_GAME.to_string();
+    world.data.root = data::DIST_GAME.to_string();
     add_test_npc(&mut world, NPC_OID, 35638, "Folk", 75, 50, 0, 0);
     let mut rx = ingame_player(&mut world, 1, PLAYER, 0, 0, 0);
     drain(&mut rx);
@@ -175,7 +175,7 @@ fn valens_answers_and_wants_a_strider() {
 #[test]
 fn the_clan_trader_refuses_a_member_without_the_right() {
     let (mut world, ..) = quest_test_world();
-    world.data.root = crate::data::DIST_GAME.to_string();
+    world.data.root = data::DIST_GAME.to_string();
     add_quest_items(&mut world, &[(9910, "Blood Oath", false)]);
     add_test_npc(&mut world, NPC_OID, 32024, "Folk", 75, 50, 0, 0);
     let _rx = ingame_player(&mut world, 1, PLAYER, 0, 0, 0);

@@ -8,8 +8,8 @@
 //! the finding to the login path.
 
 use super::*;
-use crate::data::SkillCheckSettings;
-use crate::model::components::skills::SkillBook;
+use data::SkillCheckSettings;
+use data::model::components::skills::SkillBook;
 
 /// A skill id no tree on this dist grants at any level.
 const ILLEGAL_SKILL: i32 = 999_001;
@@ -34,7 +34,7 @@ fn char_with_skills(object_id: i32, skills: &[(i32, i32, i32)]) -> CharData {
     chr
 }
 
-fn book_of(bundle: &crate::model::PlayerData) -> Vec<(i32, i32)> {
+fn book_of(bundle: &data::model::PlayerData) -> Vec<(i32, i32)> {
     let mut v: Vec<(i32, i32)> = bundle.skills.0.iter().map(|(&i, &l)| (i, l)).collect();
     v.sort_unstable();
     v
@@ -53,7 +53,7 @@ fn an_illegal_row_is_removed_and_recorded_while_a_class_skill_survives() {
         gm: true,
     });
     let chr = char_with_skills(4101, &[(3, 1, 0), (ILLEGAL_SKILL, 1, 0)]);
-    let bundle = crate::model::Player::from_char(&world.data, &chr);
+    let bundle = data::model::Player::from_char(&world.data, &chr);
 
     assert_eq!(
         book_of(&bundle),
@@ -83,7 +83,7 @@ fn removal_is_a_separate_key_from_the_check_itself() {
         gm: true,
     });
     let chr = char_with_skills(4102, &[(3, 1, 0), (ILLEGAL_SKILL, 1, 0)]);
-    let bundle = crate::model::Player::from_char(&world.data, &chr);
+    let bundle = data::model::Player::from_char(&world.data, &chr);
 
     assert_eq!(
         book_of(&bundle),
@@ -102,7 +102,7 @@ fn removal_is_a_separate_key_from_the_check_itself() {
 fn the_check_is_off_by_default() {
     let world = world_with_one_class_skill(SkillCheckSettings::default());
     let chr = char_with_skills(4103, &[(ILLEGAL_SKILL, 1, 0)]);
-    let bundle = crate::model::Player::from_char(&world.data, &chr);
+    let bundle = data::model::Player::from_char(&world.data, &chr);
 
     assert_eq!(book_of(&bundle), vec![(ILLEGAL_SKILL, 1)]);
     assert!(bundle.illegal_skills.is_empty());
@@ -127,10 +127,10 @@ fn skill_check_gm_false_exempts_a_gm_and_true_checks_them() {
         });
         // `test_world`'s access table is empty, so nothing is a GM; load the
         // real one, where 100 is.
-        world.data.admin = crate::data::AdminData::load_from(crate::data::DIST_GAME).into();
+        world.data.admin = data::AdminData::load_from(data::DIST_GAME).into();
         let mut chr = char_with_skills(4104, &[(ILLEGAL_SKILL, 1, 0)]);
         chr.access_level = 100;
-        let bundle = crate::model::Player::from_char(&world.data, &chr);
+        let bundle = data::model::Player::from_char(&world.data, &chr);
 
         assert_eq!(
             !bundle.illegal_skills.is_empty(),
@@ -159,7 +159,7 @@ fn an_ordinary_character_is_checked_whatever_skill_check_gm_says() {
             gm: gm_key,
         });
         let chr = char_with_skills(4105, &[(ILLEGAL_SKILL, 1, 0)]);
-        let bundle = crate::model::Player::from_char(&world.data, &chr);
+        let bundle = data::model::Player::from_char(&world.data, &chr);
         assert_eq!(
             bundle.illegal_skills,
             vec![(ILLEGAL_SKILL, 1)],
@@ -184,7 +184,7 @@ fn an_excluded_from_check_skill_is_kept_though_no_tree_grants_it() {
     world.data.skill_data.insert_for_test(skill);
 
     let chr = char_with_skills(4106, &[(ILLEGAL_SKILL, 1, 0)]);
-    let bundle = crate::model::Player::from_char(&world.data, &chr);
+    let bundle = data::model::Player::from_char(&world.data, &chr);
     assert_eq!(book_of(&bundle), vec![(ILLEGAL_SKILL, 1)]);
     assert!(bundle.illegal_skills.is_empty());
 }
@@ -222,7 +222,7 @@ fn noble_skills_come_from_the_column_and_survive_the_check() {
 
     let mut chr = char_with_skills(4107, &[(1323, 1, 0)]);
     chr.noble = true;
-    let bundle = crate::model::Player::from_char(&world.data, &chr);
+    let bundle = data::model::Player::from_char(&world.data, &chr);
     assert_eq!(
         book_of(&bundle),
         vec![(1323, 1)],
@@ -232,7 +232,7 @@ fn noble_skills_come_from_the_column_and_survive_the_check() {
     // …and a character who is *not* a nobless does not, however the row got
     // into their table.
     let chr = char_with_skills(4108, &[(1323, 1, 0)]);
-    let bundle = crate::model::Player::from_char(&world.data, &chr);
+    let bundle = data::model::Player::from_char(&world.data, &chr);
     assert!(
         book_of(&bundle).is_empty(),
         "a non-nobless holding the row loses it"

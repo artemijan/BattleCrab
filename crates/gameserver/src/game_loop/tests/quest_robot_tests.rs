@@ -7,8 +7,8 @@ use super::talking_island_tests::{PLAYER, SPOT, npc_here, ti_world};
 use super::*;
 use crate::game_loop::quests::{QuestCtx, QuestScript};
 use crate::game_loop::space::position::set_position;
-use crate::model::components::{player::LastFolkNpc, social::Quests};
-use crate::model::quest::state;
+use data::model::components::{player::LastFolkNpc, social::Quests};
+use data::model::quest::state;
 use rustc_hash::FxHashSet;
 use std::sync::Arc;
 
@@ -203,7 +203,7 @@ impl Robot {
         world.cfg.rates.raid_drop_chance_multiplier = 0.0;
         world.cfg.rates.drop_chance_by_id.clear();
         // Some of its victims call others upon the robot.
-        let flags = crate::model::components::player::AdminFlags {
+        let flags = data::model::components::player::AdminFlags {
             invul: true,
             ..Default::default()
         };
@@ -221,8 +221,8 @@ impl Robot {
     /// Every other quest done, but for those asked for under way; every
     /// faction won; the rest by trial.
     fn prepare(&mut self) -> bool {
-        use crate::enums::Faction;
         use crate::game_loop::character::faction::add_points;
+        use data::enums::Faction;
         let own = self.script.name();
         let names = self.world.quests.names();
         let quests = self
@@ -482,7 +482,7 @@ impl Robot {
         set_position(&mut self.world, PLAYER, SPOT);
         self.world
             .objects
-            .remove_component::<crate::model::components::space::InMovie>(&PLAYER);
+            .remove_component::<data::model::components::space::InMovie>(&PLAYER);
         self.world.objects.add_components(&PLAYER, LastFolkNpc(npc));
         drain(&mut self.rx);
         handle_request_bypass_to_server(&mut self.world, 1, &bypass_body(command));

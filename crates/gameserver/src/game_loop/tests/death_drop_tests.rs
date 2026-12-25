@@ -3,10 +3,10 @@
 
 use super::*;
 
-use crate::data::item_data::template::ItemTemplate;
 use crate::game_loop::character::inventory::get_inventory_items_oids;
-use crate::model::Player;
-use crate::model::inventory::Inventory;
+use data::item_data::template::ItemTemplate;
+use data::model::Player;
+use data::model::inventory::Inventory;
 
 const VICTIM: i32 = 2001;
 const KILLER: i32 = 2002;
@@ -64,7 +64,7 @@ fn inventory_len(world: &World, oid: i32) -> usize {
 
 fn register_loot(world: &mut World, stacks: i32) {
     for i in 0..stacks {
-        let mut t = crate::data::item_data::template::ItemTemplate {
+        let mut t = data::item_data::template::ItemTemplate {
             item_id: LOOT_ITEM + i,
             name: format!("Loot {i}"),
             ..items_tests_template()
@@ -75,14 +75,14 @@ fn register_loot(world: &mut World, stacks: i32) {
 }
 
 /// Minimal etc-item template shared by the fixtures.
-fn items_tests_template() -> crate::data::item_data::template::ItemTemplate {
-    crate::data::item_data::template::ItemTemplate {
+fn items_tests_template() -> data::item_data::template::ItemTemplate {
+    data::item_data::template::ItemTemplate {
         trade_flags: Default::default(),
         pre_conditions: Vec::new(),
         is_oly_restricted: false,
         is_event_restricted: false,
         for_npc: false,
-        commission_item_type: crate::data::item_data::kinds::COMMISSION_OTHER_ITEM,
+        commission_item_type: data::item_data::kinds::COMMISSION_OTHER_ITEM,
         change_weapon_id: 0,
         ensoul_normal_slots: 0,
         ensoul_special_slots: 0,
@@ -92,11 +92,11 @@ fn items_tests_template() -> crate::data::item_data::template::ItemTemplate {
         duration: -1,
         immediate_effect: false,
         ex_immediate_effect: false,
-        default_action: crate::data::item_data::kinds::ActionType::Other,
+        default_action: data::item_data::kinds::ActionType::Other,
         item_id: 0,
         name: String::new(),
-        kind: crate::data::item_data::kinds::ItemKind::Etc,
-        crystal_type: crate::data::item_data::kinds::CrystalType::None,
+        kind: data::item_data::kinds::ItemKind::Etc,
+        crystal_type: data::item_data::kinds::CrystalType::None,
         blessed: false,
         is_dragon_weapon: false,
         crystal_count: 0,
@@ -117,7 +117,7 @@ fn items_tests_template() -> crate::data::item_data::template::ItemTemplate {
         is_sellable: true,
         is_freightable: false,
         price: 0,
-        handler: crate::data::item_data::kinds::ItemHandler::None,
+        handler: data::item_data::kinds::ItemHandler::None,
         capsuled_items: Vec::new(),
         extractable_count_min: 0,
         extractable_count_max: 0,
@@ -128,7 +128,7 @@ fn items_tests_template() -> crate::data::item_data::template::ItemTemplate {
         shared_reuse_group: 0,
         enchant_options: Default::default(),
         is_appearanceable: false,
-        etc_item_type: crate::data::item_data::kinds::EtcItemType::Other,
+        etc_item_type: data::item_data::kinds::EtcItemType::Other,
         enchant_enabled: false,
         enchant_limit: 0,
         is_magic_weapon: false,
@@ -250,7 +250,7 @@ fn adena_and_quest_items_never_drop() {
 
     // Adena plus a quest item.
     let mut adena = items_tests_template();
-    adena.item_id = crate::data::item_data::ADENA_ID;
+    adena.item_id = data::item_data::ADENA_ID;
     adena.name = "Adena".into();
     world.data.item_data.insert_for_test(adena);
     let mut quest = items_tests_template();
@@ -267,7 +267,7 @@ fn adena_and_quest_items_never_drop() {
     give(
         &mut world,
         VICTIM,
-        crate::data::item_data::ADENA_ID,
+        data::item_data::ADENA_ID,
         5000,
         0x6100_0000,
     );
@@ -348,7 +348,7 @@ fn pvp_zone_death_drops_nothing() {
         .objects
         .get_component_mut::<model::components::space::ZoneFlags>(&VICTIM)
         .unwrap()
-        .mask = crate::data::zone_data::ZoneKind::Pvp.bit();
+        .mask = data::zone_data::ZoneKind::Pvp.bit();
 
     kill_by_player(&mut world);
 
@@ -376,7 +376,7 @@ fn a_shadow_item_is_never_dropped_on_death() {
     // stack of two, or the instance-vs-template distinction this test exists
     // to prove cannot be set up at all.
     {
-        let mut t = crate::data::item_data::template::ItemTemplate {
+        let mut t = data::item_data::template::ItemTemplate {
             item_id: LOOT_ITEM,
             name: "Shadow Weapon".into(),
             ..items_tests_template()
@@ -492,7 +492,7 @@ fn augmented_and_reskinned_items_never_drop() {
         inv.set_augmentation(0x6200_0000, 0, 111, 222);
         inv.set_item_appearance(
             0x6200_0001,
-            crate::model::inventory::ItemAppearance {
+            data::model::inventory::ItemAppearance {
                 visual_id: LOOT_ITEM + 2,
                 stone_id: 0,
                 life_time: 0,

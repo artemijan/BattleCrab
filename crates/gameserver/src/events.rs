@@ -11,8 +11,8 @@
 //! receiver at a time.
 //!
 //! Services never see this type on the send side: each keeps its own typed
-//! sender facade ([`crate::network::NetEventTx`], [`crate::db::EventTx`],
-//! [`crate::loginlink::EventTx`], [`crate::geo::worker::PathEventTx`]),
+//! sender facade ([`network::NetEventTx`], [`db::EventTx`],
+//! [`network::loginlink::EventTx`], [`geo::worker::PathEventTx`]),
 //! which this module builds around a clone of the one sender ([`net_event_tx`]
 //! and its siblings) so the facade itself never names `GameEvent`. A service
 //! cannot send another service's events, and every send still lands on the
@@ -21,10 +21,10 @@
 use std::sync::Arc;
 use std::sync::mpsc::SendError;
 
-use crate::db::DbEvent;
-use crate::geo::worker::{PathEvent, PathEventTx};
-use crate::loginlink::LoginLinkEvent;
-use crate::network::{NetEvent, NetEventTx};
+use db::DbEvent;
+use geo::worker::{PathEvent, PathEventTx};
+use network::loginlink::LoginLinkEvent;
+use network::{NetEvent, NetEventTx};
 
 /// One event from any service, tagged by source. Matched apart again in
 /// `game_loop::net::handle_game_event`, which routes each variant to the same
@@ -70,16 +70,16 @@ pub fn net_event_tx(tx: GameEventTx) -> NetEventTx {
 
 /// The login-link's facade over `tx`: each [`LoginLinkEvent`] goes in as
 /// [`GameEvent::Login`].
-pub fn login_event_tx(tx: GameEventTx) -> crate::loginlink::EventTx {
-    crate::loginlink::EventTx(Arc::new(move |event| {
+pub fn login_event_tx(tx: GameEventTx) -> network::loginlink::EventTx {
+    network::loginlink::EventTx(Arc::new(move |event| {
         tx.send(GameEvent::Login(event)).map_err(|_| SendError(()))
     }))
 }
 
 /// The DB thread's facade over `tx`: each [`DbEvent`] goes in as
 /// [`GameEvent::Db`].
-pub fn db_event_tx(tx: GameEventTx) -> crate::db::EventTx {
-    crate::db::EventTx(Arc::new(move |event| {
+pub fn db_event_tx(tx: GameEventTx) -> db::EventTx {
+    db::EventTx(Arc::new(move |event| {
         tx.send(GameEvent::Db(event)).map_err(|_| SendError(()))
     }))
 }

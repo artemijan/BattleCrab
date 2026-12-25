@@ -7,9 +7,9 @@ use crate::game_loop::clans::clan_name_or_empty;
 use crate::game_loop::helpers::nth_arg;
 use crate::game_loop::helpers::send_to_client;
 use crate::game_loop::{clans, helpers};
-use crate::model::Player;
-use crate::network::server_packets::{self, SmParam, sm_ids};
 use crate::world::World;
+use data::model::Player;
+use network::server_packets::{self, SmParam, sm_ids};
 
 use super::send_message;
 use crate::game_loop::combat::target;
@@ -300,7 +300,7 @@ pub(super) fn admin_clan_info(world: &mut World, client_id: u32, object_id: i32,
 /// transfer, applied at the Wednesday reset), with a Force link that runs the
 /// transfer now.
 pub(super) fn admin_clan_show_pending(world: &mut World, client_id: u32) {
-    let mut clans: Vec<&crate::model::clan::Clan> = world
+    let mut clans: Vec<&data::model::clan::Clan> = world
         .clans
         .values()
         .filter(|c| c.new_leader_id != 0)

@@ -3,11 +3,11 @@
 //! roll is drawn, no wall clock.
 
 use super::*;
-use crate::enums::UserInfoType;
-use crate::model::components::stats::ExpertisePenalty;
-use crate::model::inventory::{Inventory, OpenSlots};
-use crate::model::movement::MoveData;
-use crate::network::server_packets::opcodes;
+use data::enums::UserInfoType;
+use data::model::components::stats::ExpertisePenalty;
+use data::model::inventory::{Inventory, OpenSlots};
+use data::model::movement::MoveData;
+use network::server_packets::opcodes;
 
 const ME: i32 = 30_101;
 const MOB: i32 = 30_301;
@@ -85,7 +85,7 @@ fn a_casting_npc_ignores_its_movement_tick_arrival() {
     mob_on_a_chase_leg(&mut world);
     world.objects.add_components(
         &MOB,
-        crate::model::components::combat::Casting(crate::model::CastState {
+        data::model::components::combat::Casting(data::model::CastState {
             skill_id: 4001,
             skill_level: 1,
             skill_sub_level: 0,
@@ -132,7 +132,7 @@ fn mask_of(blocks: &[UserInfoType]) -> [u8; 3] {
 fn user_info_masks(pkts: &[Vec<u8>]) -> Vec<(usize, [u8; 3])> {
     pkts.iter()
         .enumerate()
-        .filter(|(_, p)| p[0] == crate::network::user_info::OPCODE_USER_INFO)
+        .filter(|(_, p)| p[0] == network::user_info::OPCODE_USER_INFO)
         .map(|(i, p)| (i, p[11..14].try_into().unwrap()))
         .collect()
 }
@@ -191,14 +191,14 @@ fn a_weight_band_sends_the_masked_then_the_full_user_info() {
     const PLAYER: i32 = 30_002;
     const BRICK: i32 = 9600;
     let (mut world, ..) = cast_test_world();
-    let mut t = crate::data::item_data::template::ItemTemplate::default();
+    let mut t = data::item_data::template::ItemTemplate::default();
     t.item_id = BRICK;
     t.name = "Brick".into();
     t.weight = 1000;
     t.is_stackable = true;
     world.data.item_data.insert_for_test(t);
     world.data.skill_data = dist::skills_owned();
-    world.data.stat_bonus = crate::data::StatBonus::load_from(crate::data::DIST_GAME).into();
+    world.data.stat_bonus = data::StatBonus::load_from(data::DIST_GAME).into();
     let mut rx = ingame_caster(&mut world, 1, PLAYER, 0, 0);
     let max = crate::game_loop::stats::weight::max_load(&world, PLAYER);
     {

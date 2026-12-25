@@ -8,8 +8,8 @@
 use super::*;
 use crate::game_loop::skills::abnormal::has_buff;
 
-use crate::model::components::skills::SkillBook;
-use crate::model::skill::effects::{DamageTrigger, SkillEffect};
+use data::model::components::skills::SkillBook;
+use data::model::skill::effects::{DamageTrigger, SkillEffect};
 
 const PLAYER: i32 = 8001;
 const CID: u32 = 1;
@@ -20,7 +20,7 @@ const TRIGGERED: i32 = 9901;
 
 fn trigger_world() -> (World, db::CmdRx, UnboundedReceiver<LoginLinkCommand>) {
     let (mut world, db, l) = combat_test_world();
-    let mut t = crate::data::npc_data::default_template(MOB_ID);
+    let mut t = data::npc_data::default_template(MOB_ID);
     t.type_name = "Monster".into();
     t.name = "Dummy".into();
     t.level = 5;
@@ -33,10 +33,10 @@ fn trigger_world() -> (World, db::CmdRx, UnboundedReceiver<LoginLinkCommand>) {
 /// Build a carrier skill holding one `TriggerSkillByDamageDealt`, plus the skill it
 /// triggers (a plain 60s stat buff, so "did it fire" is just "is the buff up").
 fn install(world: &mut World, effect: SkillEffect) {
-    use crate::model::skill::Skill;
-    use crate::model::skill::effects::StatModifierEffect;
-    use crate::model::skill::target::OperateType;
-    use crate::model::stats::{Stat, StatModifierType};
+    use data::model::skill::Skill;
+    use data::model::skill::effects::StatModifierEffect;
+    use data::model::skill::target::OperateType;
+    use data::model::stats::{Stat, StatModifierType};
     let base = |id: i32, effects: Vec<SkillEffect>, abnormal_time: i32, op: OperateType| Skill {
         id,
         name: format!("T{id}"),
@@ -323,15 +323,10 @@ fn the_triggered_skills_carry_real_effects() {
 
 /// Register `id` at `level` as a plain 60 s pump, the shape every triggered
 /// skill below takes, with `edit` applied on top.
-fn pump(
-    world: &mut World,
-    id: i32,
-    level: i32,
-    edit: impl FnOnce(&mut crate::model::skill::Skill),
-) {
-    use crate::model::skill::Skill;
-    use crate::model::skill::effects::StatModifierEffect;
-    use crate::model::stats::StatModifierType;
+fn pump(world: &mut World, id: i32, level: i32, edit: impl FnOnce(&mut data::model::skill::Skill)) {
+    use data::model::skill::Skill;
+    use data::model::skill::effects::StatModifierEffect;
+    use data::model::stats::StatModifierType;
     let mut s = Skill {
         id,
         level,
@@ -449,7 +444,7 @@ fn attacker_level_and_type_gate_the_attacker() {
 
     let (mut world, _db, _l) = armed(dealt(
         DamageTrigger {
-            attacker_type: crate::model::skill::effects::AttackerType::Attackable,
+            attacker_type: data::model::skill::effects::AttackerType::Attackable,
             ..damage_trigger(TRIGGERED)
         },
         false,
@@ -459,7 +454,7 @@ fn attacker_level_and_type_gate_the_attacker() {
 
     let (mut world, _db, _l) = armed(dealt(
         DamageTrigger {
-            attacker_type: crate::model::skill::effects::AttackerType::Playable,
+            attacker_type: data::model::skill::effects::AttackerType::Playable,
             ..damage_trigger(TRIGGERED)
         },
         false,
@@ -496,7 +491,7 @@ fn a_triggered_reuse_locks_the_skill_without_a_timestamp() {
     assert!(triggered(&world, PLAYER), "first fire lands");
     let has_timestamp = world
         .objects
-        .get_component::<crate::model::components::skills::Reuses>(&PLAYER)
+        .get_component::<data::model::components::skills::Reuses>(&PLAYER)
         .is_some_and(|r| r.0.contains_key(&TRIGGERED));
     assert!(!has_timestamp, "disableSkill writes no reuse timestamp");
 
@@ -506,7 +501,7 @@ fn a_triggered_reuse_locks_the_skill_without_a_timestamp() {
     hit(&mut world, 1, false);
     assert!(!triggered(&world, PLAYER), "still disabled");
 
-    world.tick += crate::model::ticks::ms_to_ticks(10_000) + 1;
+    world.tick += data::model::ticks::ms_to_ticks(10_000) + 1;
     hit(&mut world, 1, false);
     assert!(triggered(&world, PLAYER), "fires again once the lock lifts");
 }
@@ -568,11 +563,9 @@ fn skill_level_scale_to_steps_up_to_the_cap() {
 fn a_passive_carrier_off_its_conditions_does_not_fire() {
     let (mut world, _db, _l) = armed(a_trigger(100, false));
     let mut carrier = world.data.skill_data.get(CARRIER, 1).cloned().unwrap();
-    carrier.passive_conditions = vec![
-        crate::model::skill::condition::SkillCondition::EquipWeapon {
-            mask: crate::data::item_data::kinds::WeaponType::from_name("DAGGER").mask_bit(),
-        },
-    ];
+    carrier.passive_conditions = vec![data::model::skill::condition::SkillCondition::EquipWeapon {
+        mask: data::item_data::kinds::WeaponType::from_name("DAGGER").mask_bit(),
+    }];
     world.data.skill_data.insert_for_test(carrier);
 
     hit(&mut world, 1, false);
@@ -584,7 +577,7 @@ fn a_passive_carrier_off_its_conditions_does_not_fire() {
 /// `disableSkill` the fired skill's reuse lands on.
 #[test]
 fn a_received_trigger_picks_its_caster_by_the_fired_skills_target_type() {
-    use crate::model::components::skills::DisabledSkills;
+    use data::model::components::skills::DisabledSkills;
     let locked = |world: &World, oid: i32| {
         world
             .objects
@@ -616,12 +609,11 @@ fn a_received_trigger_picks_its_caster_by_the_fired_skills_target_type() {
 #[test]
 fn an_hp_blocked_mob_still_hears_the_hit() {
     let (mut world, _db, _l) = armed(a_trigger(100, false));
-    let mut shield =
-        crate::model::skill::active_buff::ActiveBuff::passive_pump(9999, 1, Vec::new());
-    shield.effect_flags = crate::model::skill::effect_flag::HP_BLOCK;
+    let mut shield = data::model::skill::active_buff::ActiveBuff::passive_pump(9999, 1, Vec::new());
+    shield.effect_flags = data::model::skill::effect_flag::HP_BLOCK;
     world
         .objects
-        .get_component_mut::<crate::model::components::skills::Buffs>(&MOB_OID)
+        .get_component_mut::<data::model::components::skills::Buffs>(&MOB_OID)
         .expect("mob buffs")
         .0
         .push(shield);

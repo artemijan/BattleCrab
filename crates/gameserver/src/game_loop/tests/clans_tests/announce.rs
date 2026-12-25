@@ -1,7 +1,7 @@
 //! The pledge V2 clan announcement (ex 0x14B / 0x14C).
 
 use super::*;
-use crate::network::client_packets::ex_opcodes as exop;
+use network::client_packets::ex_opcodes as exop;
 
 const CLAN: i32 = 5000;
 

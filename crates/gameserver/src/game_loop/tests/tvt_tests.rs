@@ -5,11 +5,11 @@
 use super::*;
 use crate::game_loop::space::position::set_position;
 
-use crate::data::instance_data::{ExitType, InstanceTemplate};
 use crate::game_loop::events::tvt;
-use crate::model::components::space::InstanceId;
-use crate::model::event::TvtPhase;
 use crate::scheduler::ScheduledTask;
+use data::instance_data::{ExitType, InstanceTemplate};
+use data::model::components::space::InstanceId;
+use data::model::event::TvtPhase;
 
 /// Register the manager NPC template (70010) so `event_start`'s spawn resolves.
 fn register_manager_template(world: &mut World) {
@@ -29,7 +29,7 @@ fn register_coliseum_template(world: &mut World) {
             max_worlds: -1,
             duration_min: -1,
             empty_destroy_min: 0,
-            enter_type: crate::data::instance_data::EnterType::None,
+            enter_type: data::instance_data::EnterType::None,
             enter_locations: Vec::new(),
             conditions: Vec::new(),
             reenter: Vec::new(),
@@ -576,9 +576,9 @@ fn each_phase_arms_a_countdown_that_the_end_cancels() {
 /// in combat is refused (Java shows `manager-combat.html`).
 #[test]
 fn the_arena_manager_buffs_and_heals() {
-    use crate::model::components::combat::AttackState;
-    use crate::model::components::player::LastFolkNpc;
-    use crate::model::components::stats::{PlayerVitals, Vitals};
+    use data::model::components::combat::AttackState;
+    use data::model::components::player::LastFolkNpc;
+    use data::model::components::stats::{PlayerVitals, Vitals};
 
     let (mut world, _oids) = fighting_arena(4);
     let player = world.events.tvt.blue_team[0];
@@ -651,8 +651,8 @@ fn the_arena_manager_buffs_and_heals() {
 /// Put a real `colosseum_peace1|2` pair into the test world's zone data so the
 /// named-zone lookup resolves (the fixtures load no zone files).
 fn register_hq_zones(world: &mut World) {
-    use crate::data::spawn_data::{Territory, ZoneForm};
-    use crate::data::zone_data::{Zone, ZoneKind};
+    use data::spawn_data::{Territory, ZoneForm};
+    use data::zone_data::{Zone, ZoneKind};
     for (name, x1, x2) in [
         ("colosseum_peace1", 147_000, 148_000),
         ("colosseum_peace2", 151_000, 152_000),
@@ -692,7 +692,7 @@ fn register_hq_zones(world: &mut World) {
 #[test]
 fn the_enemy_headquarters_kicks_intruders_out() {
     use crate::game_loop::space::zones::revalidate_zone;
-    use crate::model::components::space::Position;
+    use data::model::components::space::Position;
 
     let (mut world, _oids) = fighting_arena(4);
     register_hq_zones(&mut world);
@@ -777,7 +777,7 @@ fn a_cron_schedule_starts_the_event_and_re_arms() {
     register_coliseum_template(&mut world);
 
     // The dist's own config: every schedule line is commented out.
-    let dist = crate::data::DIST_GAME;
+    let dist = data::DIST_GAME;
     assert!(
         tvt::load_schedule(dist).is_empty(),
         "this dist ships no active TvT schedule"
@@ -881,7 +881,7 @@ fn can_register_honours_every_ported_busy_gate() {
             w.objects
                 .get_component_mut::<model::components::space::ZoneFlags>(&100)
                 .unwrap()
-                .mask |= crate::data::zone_data::ZoneKind::Siege.bit();
+                .mask |= data::zone_data::ZoneKind::Siege.bit();
         }),
         ("transformed", |w| {
             w.objects
@@ -935,8 +935,8 @@ fn can_register_honours_every_ported_busy_gate() {
 /// Salvation's thaw block unfreezes the servitor as well as the owner.
 #[test]
 fn end_fight_freezes_players_and_servitors_and_teleport_out_thaws_them() {
-    use crate::model::components::combat::{Immobilized, SkillsDisabled};
-    use crate::model::components::player::AdminFlags;
+    use data::model::components::combat::{Immobilized, SkillsDisabled};
+    use data::model::components::player::AdminFlags;
 
     let (mut world, oids) = started_with_players(4);
     tvt::teleport_to_arena(&mut world);
@@ -979,7 +979,7 @@ fn end_fight_freezes_players_and_servitors_and_teleport_out_thaws_them() {
 /// team bigger than one party gets a command channel holding every party.
 #[test]
 fn teleport_to_arena_groups_teams_into_parties_and_ccs() {
-    use crate::model::components::social::PartyRef;
+    use data::model::components::social::PartyRef;
 
     // 18 players → 9 per team → parties of 7+2 → a CC per team.
     let (mut world, oids) = started_with_players(18);

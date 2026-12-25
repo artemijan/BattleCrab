@@ -22,16 +22,16 @@
 //! - `damage` — applying it: HP/MP absorb, reflect, servitor transfer, and the
 //!   NPC and player receive-damage paths.
 
-use crate::model::components::combat::AttackState;
-use crate::model::components::space::{Collision, Position};
-use crate::model::components::stats::{CombatStats, Vitals};
-use crate::model::formulas;
+use data::model::components::combat::AttackState;
+use data::model::components::space::{Collision, Position};
+use data::model::components::stats::{CombatStats, Vitals};
+use data::model::formulas;
 
-use crate::model::movement;
+use data::model::movement;
 
-use crate::model::stats::BaseStat;
+use data::model::stats::BaseStat;
 
-use crate::network::server_packets;
+use network::server_packets;
 
 use crate::world::World;
 
@@ -87,7 +87,7 @@ pub(crate) fn vitals_of(world: &World, object_id: i32) -> Option<&Vitals> {
 pub(crate) fn target_is_dead(world: &World, object_id: i32) -> bool {
     if let Some(door) = world
         .objects
-        .get_component::<crate::model::door::Door>(&object_id)
+        .get_component::<data::model::door::Door>(&object_id)
     {
         return door.current_hp <= 0;
     }
@@ -177,7 +177,7 @@ pub(crate) fn combatant(world: &World, object_id: i32) -> Option<Combatant> {
     // the template's own (`PDefenseFinalizer` skips the level mod at level 0).
     if let Some(door) = world
         .objects
-        .get_component::<crate::model::door::Door>(&object_id)
+        .get_component::<data::model::door::Door>(&object_id)
     {
         let pos = world.objects.get_component::<Position>(&object_id)?;
         let p_def = world
@@ -211,7 +211,7 @@ pub(crate) fn combatant(world: &World, object_id: i32) -> Option<Combatant> {
     // stands still, has no body to speak of and never dies.
     if world
         .objects
-        .has_component::<crate::model::static_object::StaticObj>(&object_id)
+        .has_component::<data::model::static_object::StaticObj>(&object_id)
     {
         let pos = world.objects.get_component::<Position>(&object_id)?;
         return Some(stationary_pawn(pos));
@@ -255,7 +255,7 @@ pub(crate) fn combatant(world: &World, object_id: i32) -> Option<Combatant> {
 /// `getValue(DEFENCE_CRITICAL_RATE_ADD, 0)`, both at Java's identity defaults
 /// when nothing grants them.
 pub(crate) fn defence_crit_rate(world: &World, target_oid: i32) -> (f64, f64) {
-    use crate::model::stats::Stat;
+    use data::model::stats::Stat;
     defence_rate_pair(
         world,
         target_oid,
@@ -267,7 +267,7 @@ pub(crate) fn defence_crit_rate(world: &World, target_oid: i32) -> (f64, f64) {
 /// The magic twin of [`defence_crit_rate`]: `getValue(DEFENCE_MAGIC_CRITICAL_RATE,
 /// 1)` and `getValue(DEFENCE_MAGIC_CRITICAL_RATE_ADD, 0)`.
 pub(crate) fn defence_magic_crit_rate(world: &World, target_oid: i32) -> (f64, f64) {
-    use crate::model::stats::Stat;
+    use data::model::stats::Stat;
     defence_rate_pair(
         world,
         target_oid,
@@ -281,8 +281,8 @@ pub(crate) fn defence_magic_crit_rate(world: &World, target_oid: i32) -> (f64, f
 fn defence_rate_pair(
     world: &World,
     target_oid: i32,
-    rate: crate::model::stats::Stat,
-    add: crate::model::stats::Stat,
+    rate: data::model::stats::Stat,
+    add: data::model::stats::Stat,
 ) -> (f64, f64) {
     use crate::game_loop::helpers::{stat_add, stat_mul};
     (
@@ -315,10 +315,10 @@ pub(crate) fn crit_rate_position_mul(
 ) -> f64 {
     world
         .objects
-        .get_component::<crate::model::components::stats::StatModifiers>(&object_id)
+        .get_component::<data::model::components::stats::StatModifiers>(&object_id)
         .and_then(|m| {
             m.by_position
-                .get(&(crate::model::stats::Stat::CriticalRate, position))
+                .get(&(data::model::stats::Stat::CriticalRate, position))
                 .copied()
         })
         .unwrap_or(1.0)
@@ -332,8 +332,8 @@ pub(crate) fn crit_damage_auto(
     target_oid: i32,
     position: movement::Position,
 ) -> formulas::physical::CritDamage {
-    use crate::model::components::stats::StatModifiers;
-    use crate::model::stats::Stat;
+    use data::model::components::stats::StatModifiers;
+    use data::model::stats::Stat;
     let attacker = world.objects.get_component::<StatModifiers>(&attacker_oid);
     let target = world.objects.get_component::<StatModifiers>(&target_oid);
     // `getValue(stat, 1)` / `getValue(stat, 0)`: the mul map defaults to 1.0
@@ -369,8 +369,8 @@ pub(crate) fn blow_crit_damage(
     target_oid: i32,
     position: movement::Position,
 ) -> formulas::physical::BlowCritDamage {
-    use crate::model::components::stats::StatModifiers;
-    use crate::model::stats::Stat;
+    use data::model::components::stats::StatModifiers;
+    use data::model::stats::Stat;
     let attacker = world.objects.get_component::<StatModifiers>(&attacker_oid);
     let target = world.objects.get_component::<StatModifiers>(&target_oid);
     let mul_of =
@@ -416,7 +416,7 @@ pub(crate) fn crit_damage_skill(
     target_oid: i32,
     magic: bool,
 ) -> f64 {
-    use crate::model::stats::Stat;
+    use data::model::stats::Stat;
     let mul_of = |oid: i32, s: Stat| stat_mul(world, oid, s);
     // `Formulas.calcCritDamage`: with a skill involved the *skill* crit stats
     // are read, not `CRITICAL_DAMAGE` — the magic pair for a magic skill, the
@@ -448,7 +448,7 @@ pub(crate) fn crit_damage_add_skill(
     magic: bool,
 ) -> f64 {
     use crate::game_loop::helpers::stat_add;
-    use crate::model::stats::Stat;
+    use data::model::stats::Stat;
     let (attack_stat, defence_stat) = if magic {
         (
             Stat::MagicCriticalDamageAdd,
@@ -474,22 +474,22 @@ pub(crate) fn crit_damage_add_skill(
 fn move_type_evasion_bonus(world: &World, object_id: i32) -> i32 {
     let Some(mods) = world
         .objects
-        .get_component::<crate::model::components::stats::StatModifiers>(&object_id)
+        .get_component::<data::model::components::stats::StatModifiers>(&object_id)
     else {
         return 0;
     };
     let move_type = crate::game_loop::stats::regen::move_type_of(world, object_id);
-    mods.move_type_value(crate::model::stats::Stat::EvasionRate, move_type) as i32
+    mods.move_type_value(data::model::stats::Stat::EvasionRate, move_type) as i32
 }
 
 /// `calcShldUse`'s message to a shielding player: "succeeded" for a block,
 /// "excellent" for a perfect one.
 pub(crate) fn send_shield_message(world: &World, target_oid: i32, shield: u8) {
-    use crate::model::formulas::physical::{SHIELD_PERFECT, SHIELD_SUCCEED};
+    use data::model::formulas::physical::{SHIELD_PERFECT, SHIELD_SUCCEED};
     let id = match shield {
-        SHIELD_SUCCEED => crate::network::server_packets::sm_ids::YOUR_SHIELD_DEFENSE_HAS_SUCCEEDED,
+        SHIELD_SUCCEED => network::server_packets::sm_ids::YOUR_SHIELD_DEFENSE_HAS_SUCCEEDED,
         SHIELD_PERFECT => {
-            crate::network::server_packets::sm_ids::YOUR_EXCELLENT_SHIELD_DEFENSE_WAS_A_SUCCESS
+            network::server_packets::sm_ids::YOUR_EXCELLENT_SHIELD_DEFENSE_WAS_A_SUCCESS
         }
         _ => return,
     };
@@ -533,7 +533,7 @@ pub(crate) fn roll_block(
     con_bonus: f64,
     ranged: bool,
 ) -> u8 {
-    use crate::model::formulas::physical::{SHIELD_NONE, calc_shield_use};
+    use data::model::formulas::physical::{SHIELD_NONE, calc_shield_use};
     if !holds_shield || outside_shield_arc(world, attacker_oid, target_oid) {
         return SHIELD_NONE;
     }
@@ -588,9 +588,9 @@ fn outside_shield_arc(world: &World, attacker_oid: i32, target_oid: i32) -> bool
 /// A player's come from the shield in its left hand; an NPC's from its
 /// template (see [`npc_shield_stats`]).
 pub(crate) fn shield_stats(world: &World, object_id: i32) -> (f64, f64, f64, bool) {
-    use crate::model::components::stats::{BaseStats, StatModifiers};
-    use crate::model::inventory::{Inventory, PaperdollSlot};
-    use crate::model::stats::Stat;
+    use data::model::components::stats::{BaseStats, StatModifiers};
+    use data::model::inventory::{Inventory, PaperdollSlot};
+    use data::model::stats::Stat;
     let Some(base) = world.objects.get_component::<BaseStats>(&object_id) else {
         return npc_shield_stats(world, object_id);
     };
@@ -623,8 +623,8 @@ pub(crate) fn shield_stats(world: &World, object_id: i32) -> (f64, f64, f64, boo
     // happens after, in `calcShldUse` itself — not baked into the stat.
     let (def, rate) = match world.objects.get_component::<StatModifiers>(&object_id) {
         Some(mods) => (
-            crate::model::stat_finalize::finalize(mods, Stat::ShieldDefence, def),
-            crate::model::stat_finalize::finalize(mods, Stat::ShieldDefenceRate, rate),
+            data::model::stat_finalize::finalize(mods, Stat::ShieldDefence, def),
+            data::model::stat_finalize::finalize(mods, Stat::ShieldDefenceRate, rate),
         ),
         None => (def, rate),
     };
@@ -634,7 +634,7 @@ pub(crate) fn shield_stats(world: &World, object_id: i32) -> (f64, f64, f64, boo
 /// `calcShldUse`'s `item instanceof Armor && getItemType() != SIGIL`: arrows
 /// in the left hand, or a sigil, block nothing and spend no roll.
 fn is_shield_item(world: &World, item_id: i32) -> bool {
-    use crate::data::item_data::kinds::{ArmorType, ItemKind};
+    use data::item_data::kinds::{ArmorType, ItemKind};
     world
         .data
         .item_data
@@ -674,7 +674,7 @@ fn npc_shield_stats(world: &World, object_id: i32) -> (f64, f64, f64, bool) {
 /// servitor's shots stay at a flat 1 whatever its master wields, exactly like a
 /// plain monster's. Only a player's own weapon enchant moves the number.
 pub(crate) fn shots_bonus_of(world: &World, object_id: i32) -> f64 {
-    use crate::model::components::stats::CombatStats;
+    use data::model::components::stats::CombatStats;
     world
         .objects
         .get_component::<CombatStats>(&object_id)
@@ -697,7 +697,7 @@ pub(crate) fn distance_2d(a: &Combatant, b: &Combatant) -> f64 {
 pub(crate) fn refresh_attack_stance(world: &mut World, player_object_id: i32) {
     if !world
         .objects
-        .has_component::<crate::model::Player>(&player_object_id)
+        .has_component::<data::model::Player>(&player_object_id)
     {
         if let Some(owner) = crate::game_loop::servitor::owner_of(world, player_object_id) {
             if owner != player_object_id {
@@ -741,7 +741,7 @@ pub(crate) fn npc_client_start_auto_attack(world: &mut World, npc_oid: i32) {
     if !attackable
         || world
             .objects
-            .has_component::<crate::model::components::combat::CoreAiDisabled>(&npc_oid)
+            .has_component::<data::model::components::combat::CoreAiDisabled>(&npc_oid)
     {
         return;
     }
@@ -801,7 +801,7 @@ pub(crate) fn stance_tick(world: &mut World) {
     let mut expired: Vec<i32> = Vec::new();
     world
         .objects
-        .for_each_mut::<(&crate::model::Player, &AttackState)>(|(p, st)| {
+        .for_each_mut::<(&data::model::Player, &AttackState)>(|(p, st)| {
             if st.stance_until_tick != 0 && st.stance_until_tick <= now {
                 expired.push(p.object_id);
             }
@@ -810,7 +810,7 @@ pub(crate) fn stance_tick(world: &mut World) {
     let mut expired_npcs: Vec<i32> = Vec::new();
     world
         .objects
-        .for_each_mut::<(&crate::model::npc::Npc, &mut AttackState)>(|(n, mut st)| {
+        .for_each_mut::<(&data::model::npc::Npc, &mut AttackState)>(|(n, mut st)| {
             if st.stance_until_tick != 0 && st.stance_until_tick <= now {
                 st.stance_until_tick = 0;
                 st.auto_attacking = false;
@@ -846,15 +846,15 @@ pub(crate) fn stance_tick(world: &mut World) {
 pub(crate) fn wields_two_handed(world: &World, attacker_oid: i32) -> bool {
     world
         .objects
-        .get_component::<crate::model::inventory::Inventory>(&attacker_oid)
+        .get_component::<data::model::inventory::Inventory>(&attacker_oid)
         .is_some_and(|inv| {
-            let rhand = inv.paperdoll_item_id(crate::model::inventory::PaperdollSlot::RHand);
+            let rhand = inv.paperdoll_item_id(data::model::inventory::PaperdollSlot::RHand);
             rhand != 0
                 && world
                     .data
                     .item_data
                     .get(rhand)
-                    .is_some_and(|t| t.body_part == crate::data::item_data::SLOT_LR_HAND)
+                    .is_some_and(|t| t.body_part == data::item_data::SLOT_LR_HAND)
         })
 }
 
@@ -874,7 +874,7 @@ pub(crate) fn has_attack_stance(world: &World, object_id: i32) -> bool {
     }
     let is_player = world
         .objects
-        .has_component::<crate::model::Player>(&object_id);
+        .has_component::<data::model::Player>(&object_id);
     world
         .objects
         .get_component::<AttackState>(&object_id)

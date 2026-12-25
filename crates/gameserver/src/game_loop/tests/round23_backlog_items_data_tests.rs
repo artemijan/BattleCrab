@@ -3,8 +3,8 @@
 
 use super::*;
 
-use crate::model::components::player::FishingSession;
-use crate::network::server_packets::sm_ids;
+use data::model::components::player::FishingSession;
+use network::server_packets::sm_ids;
 
 const PLAYER: i32 = 9100;
 
@@ -97,7 +97,7 @@ fn char_info_keeps_the_last_bob() {
 /// The recipe book is Java's sorted map: ids in order, no repeats.
 #[test]
 fn the_recipe_book_stays_sorted() {
-    let mut book = crate::model::components::commerce::RecipeBook::default();
+    let mut book = data::model::components::commerce::RecipeBook::default();
     for id in [30, 5, 17, 5] {
         book.register(id, true);
     }
@@ -138,7 +138,7 @@ fn an_npc_drop_keeps_its_stamp() {
     );
     let stamp = world
         .objects
-        .get_component::<crate::model::components::commerce::GroundItem>(&oid)
+        .get_component::<data::model::components::commerce::GroundItem>(&oid)
         .unwrap()
         .drop_time_ms;
     assert!(stamp > 0, "a real stamp, not -1");
@@ -157,7 +157,7 @@ fn an_npc_drop_keeps_its_stamp() {
     );
     let stamp = world
         .objects
-        .get_component::<crate::model::components::commerce::GroundItem>(&oid)
+        .get_component::<data::model::components::commerce::GroundItem>(&oid)
         .unwrap()
         .drop_time_ms;
     assert_eq!(stamp, -1, "a protected player drop");
@@ -173,7 +173,7 @@ fn arrows_are_worn_by_use() {
 /// `WeaponType.ETC` is its own type with its own trait, not FIST's.
 #[test]
 fn etc_weapons_keep_their_type() {
-    use crate::data::item_data::kinds::WeaponType;
+    use data::item_data::kinds::WeaponType;
     assert_eq!(WeaponType::from_name("ETC"), WeaponType::Etc);
     assert_eq!(dist::items().weapon_type(11817), WeaponType::Etc);
 }
@@ -194,7 +194,7 @@ fn a_non_hero_s_hero_item_is_unworn_at_login() {
 #[test]
 fn the_duplicate_item_is_the_agathion() {
     let t = dist::items().get(48133).unwrap();
-    assert_eq!(t.body_part, crate::data::item_data::SLOT_AGATHION);
+    assert_eq!(t.body_part, data::item_data::SLOT_AGATHION);
 }
 
 /// Every clan-hall door names a door DoorData has.

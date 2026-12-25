@@ -11,12 +11,12 @@ use crate::game_loop::character::inventory::count_of;
 use crate::game_loop::combat::death::player_do_die;
 use crate::game_loop::events::long_time_event as lte;
 use crate::game_loop::events::{ceremony_of_chaos, tvt};
-use crate::model::components::combat::Immobilized;
-use crate::model::components::player::LastFolkNpc;
-use crate::model::components::social::PartyRef;
-use crate::model::event::{CeremonyPhase, CeremonyStep, TvtPhase};
-use crate::network::server_packets::sm_ids;
 use crate::scheduler::ScheduledTask;
+use data::model::components::combat::Immobilized;
+use data::model::components::player::LastFolkNpc;
+use data::model::components::social::PartyRef;
+use data::model::event::{CeremonyPhase, CeremonyStep, TvtPhase};
+use network::server_packets::sm_ids;
 
 const ME: i32 = 8421;
 const DAY: i64 = 86_400_000;
@@ -137,7 +137,7 @@ fn alegria_appears_as_one_summoned() {
     assert!(
         world
             .objects
-            .get_component::<crate::model::npc::Npc>(&alegria[0])
+            .get_component::<data::model::npc::Npc>(&alegria[0])
             .unwrap()
             .show_summon_animation
     );
@@ -287,7 +287,7 @@ fn tvt_ends_with_no_party_and_nobody_frozen() {
 /// A fighting participant asks for the buffs: `manager-combat.html`.
 #[test]
 fn the_tvt_buffer_refuses_a_fighter_with_its_page() {
-    use crate::model::components::combat::AttackState;
+    use data::model::components::combat::AttackState;
     let (mut world, _) = fighting_arena(4);
     let player = world.events.tvt.blue_team[0];
     let manager = world.events.tvt.arena_managers[0];

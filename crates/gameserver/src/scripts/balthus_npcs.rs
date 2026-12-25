@@ -9,10 +9,10 @@
 //! would have gone back to the first phase.
 
 use super::antharas_nest::BALTHUS_PHASE;
-use crate::data::zone_data::ZoneKind;
 use crate::game_loop::quests::{QuestCtx, QuestScript};
-use crate::model::inventory::{Inventory, PaperdollSlot as Slot};
-use crate::network::server_packets::ex_show_screen_message_npc_string;
+use data::model::inventory::{Inventory, PaperdollSlot as Slot};
+use data::zone_data::ZoneKind;
+use network::server_packets::ex_show_screen_message_npc_string;
 
 const STIG: i32 = 34361;
 const TARTI: i32 = 34359;

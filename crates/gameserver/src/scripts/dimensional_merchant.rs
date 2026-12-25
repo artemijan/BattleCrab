@@ -100,7 +100,7 @@ fn give_minion(ctx: &mut QuestCtx, minion_id: i32, coupon: i32, event_coupon: i3
     let item_oid = ctx
         .world
         .objects
-        .get_component::<crate::model::inventory::Inventory>(&ctx.player)
+        .get_component::<data::model::inventory::Inventory>(&ctx.player)
         .and_then(|inv| inv.first_of_item(minion_id))
         .map(|i| i.object_id);
     let has_handler = ctx
@@ -108,7 +108,7 @@ fn give_minion(ctx: &mut QuestCtx, minion_id: i32, coupon: i32, event_coupon: i3
         .data
         .item_data
         .get(minion_id)
-        .is_some_and(|t| t.handler != crate::data::item_data::kinds::ItemHandler::None);
+        .is_some_and(|t| t.handler != data::item_data::kinds::ItemHandler::None);
     if let Some(item_oid) = item_oid
         && has_handler
         && crate::game_loop::servitor::pet::pet_of(ctx.world, ctx.player).is_none()

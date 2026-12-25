@@ -22,7 +22,7 @@ fn idle_monster_random_walks_near_spawn() {
     let (npc, extra) = model::npc::Npc::for_test(npc_oid, 40001, 0, 0, 0, 5000, 30);
     world.npc_regions.insert(extra.1.0, npc_oid);
     world.objects.spawn(npc_oid, (npc, extra));
-    let cs = crate::model::npc_stats::npc_combat_stats(
+    let cs = data::model::npc_stats::npc_combat_stats(
         world.data.npc_data.get(40001).unwrap(),
         &world.data.stat_bonus,
     );
@@ -67,7 +67,7 @@ fn idle_npc_plays_random_social_animation() {
     let (npc, extra) = model::npc::Npc::for_test(npc_oid, 40001, 0, 0, 0, 5000, 30);
     world.npc_regions.insert(extra.1.0, npc_oid);
     world.objects.spawn(npc_oid, (npc, extra));
-    let cs = crate::model::npc_stats::npc_combat_stats(
+    let cs = data::model::npc_stats::npc_combat_stats(
         world.data.npc_data.get(40001).unwrap(),
         &world.data.stat_bonus,
     );
@@ -112,7 +112,7 @@ fn moving_npc_skips_random_animation() {
     let (npc, extra) = model::npc::Npc::for_test(npc_oid, 40001, 0, 0, 0, 5000, 30);
     world.npc_regions.insert(extra.1.0, npc_oid);
     world.objects.spawn(npc_oid, (npc, extra));
-    let cs = crate::model::npc_stats::npc_combat_stats(
+    let cs = data::model::npc_stats::npc_combat_stats(
         world.data.npc_data.get(40001).unwrap(),
         &world.data.stat_bonus,
     );
@@ -176,7 +176,7 @@ fn aggressive_monster_aggros_idle_player() {
     let (npc, extra) = model::npc::Npc::for_test(npc_oid, 40001, 150, 0, 0, 5000, 30);
     world.npc_regions.insert(extra.1.0, npc_oid);
     world.objects.spawn(npc_oid, (npc, extra));
-    let cs = crate::model::npc_stats::npc_combat_stats(
+    let cs = data::model::npc_stats::npc_combat_stats(
         world.data.npc_data.get(40001).unwrap(),
         &world.data.stat_bonus,
     );
@@ -281,7 +281,7 @@ fn mob_on_player(world: &mut World, oid: i32, x: i32, y: i32) {
 fn swinging(world: &World, oid: i32) -> bool {
     world
         .objects
-        .get_component::<crate::model::components::combat::AttackState>(&oid)
+        .get_component::<data::model::components::combat::AttackState>(&oid)
         .is_some_and(|st| st.attack_end_tick > world.tick)
 }
 
@@ -336,7 +336,7 @@ fn an_unseen_target_is_walked_to_only_from_within_6000() {
         world.objects.has_component::<Movement>(&npc_oid)
             || world
                 .objects
-                .has_component::<crate::model::components::space::PathWait>(&npc_oid)
+                .has_component::<data::model::components::space::PathWait>(&npc_oid)
     };
 
     // Behind the wall at x 160..176 and 6055 away in 3D.
@@ -374,7 +374,7 @@ fn a_stunned_npc_plays_no_idle_animation() {
     world.objects.add_components(
         &npc_oid,
         Buffs(vec![model::skill::active_buff::ActiveBuff {
-            effect_flags: crate::model::skill::effect_flag::BLOCK_ACTIONS,
+            effect_flags: data::model::skill::effect_flag::BLOCK_ACTIONS,
             ..test_buff()
         }]),
     );
@@ -537,7 +537,7 @@ fn a_backing_archer_holds_a_move_to_intention() {
     let (mut world, _db_rx, _link_rx) = combat_test_world();
     {
         let mut t = world.data.npc_data.get(40001).unwrap().clone();
-        t.ai_type = crate::data::npc_data::AiType::Archer;
+        t.ai_type = data::npc_data::AiType::Archer;
         world.data.npc_data.insert_for_test(t);
     }
     let _a_rx = ingame_caster(&mut world, 1, 3001, 0, 0);
@@ -564,7 +564,7 @@ fn a_backing_archer_holds_a_move_to_intention() {
 /// (`Summon.isAutoAttackable` is its owner's answer).
 #[test]
 fn an_aggressive_monster_aggros_a_summon_in_range() {
-    use crate::model::components::summons::ServitorOf;
+    use data::model::components::summons::ServitorOf;
     let (mut world, _db_rx, _link_rx) = combat_test_world();
     {
         let mut t = world.data.npc_data.get(40001).unwrap().clone();

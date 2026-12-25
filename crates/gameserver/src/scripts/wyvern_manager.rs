@@ -14,9 +14,9 @@
 //! holds the fortress, and their wyverns fly whatever the flag says.
 
 use crate::game_loop::quests::{QuestCtx, QuestScript};
-use crate::model::Player;
-use crate::model::components::space::Position;
-use crate::network::server_packets::{SmParam, sm_ids};
+use data::model::Player;
+use data::model::components::space::Position;
+use network::server_packets::{SmParam, sm_ids};
 
 pub struct WyvernManager;
 

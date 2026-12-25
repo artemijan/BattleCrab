@@ -7,13 +7,13 @@
 use std::sync::Arc;
 use std::time::Instant;
 
-use gameserver::config::Config;
-use gameserver::data::GameData;
-use gameserver::db::{self, DbCommand};
+use data::GameData;
+use data::config::Config;
+use db::DbCommand;
 use gameserver::events::{GameEvent, MonitorRequest};
 use gameserver::game_loop::{self, GameThreadChannels, Shutdown};
-use gameserver::loginlink::{self, LoginLinkConfig};
-use gameserver::network::connection::{self, NetworkConfig};
+use network::connection::{self, NetworkConfig};
+use network::loginlink::{self, LoginLinkConfig};
 use tokio::net::TcpListener;
 use tracing::{info, warn};
 
@@ -98,7 +98,7 @@ async fn main() -> Result<std::process::ExitCode, Box<dyn std::error::Error>> {
     print_section("Data");
     let mut data = GameData::load_from_with(
         &datapack_root,
-        gameserver::data::DataOptions {
+        data::DataOptions {
             maximum_player_level: config.character.maximum_player_level,
             correct_prices: config.general.correct_prices,
             custom_npc_data: config.general.custom_npc_data,
@@ -111,7 +111,7 @@ async fn main() -> Result<std::process::ExitCode, Box<dyn std::error::Error>> {
     );
     // Stat ceilings + run-speed boost live in Player.ini; fold them into the
     // read-only data bundle the stat finalizers read (`GameData::combat_caps`).
-    data.combat_caps = gameserver::data::CombatCaps {
+    data.combat_caps = data::CombatCaps {
         run_spd_boost: config.character.run_spd_boost,
         max_run_speed_summon: config.character.max_run_speed_summon,
         max_hp: config.character.max_hp,
@@ -130,7 +130,7 @@ async fn main() -> Result<std::process::ExitCode, Box<dyn std::error::Error>> {
     };
     // GM login-state / hero-aura settings live in General.ini; fold them into
     // the same data bundle the enter-world flow and UserInfo read.
-    data.gm = gameserver::data::GmSettings {
+    data.gm = data::GmSettings {
         hero_aura: config.general.gm_hero_aura,
         startup_builder_hide: config.general.gm_startup_builder_hide,
         startup_invulnerable: config.general.gm_startup_invulnerable,
@@ -141,7 +141,7 @@ async fn main() -> Result<std::process::ExitCode, Box<dyn std::error::Error>> {
         give_special_skills: config.general.gm_give_special_skills,
         give_special_aura_skills: config.general.gm_give_special_aura_skills,
     };
-    data.skill_check = gameserver::data::SkillCheckSettings {
+    data.skill_check = data::SkillCheckSettings {
         enable: config.general.skill_check_enable,
         remove: config.general.skill_check_remove,
         gm: config.general.skill_check_gm,
@@ -149,12 +149,12 @@ async fn main() -> Result<std::process::ExitCode, Box<dyn std::error::Error>> {
     data.default_access_level = config.general.default_access_level;
     // `HtmCache.loadFile`'s content-affecting key, installed before any
     // html is read.
-    gameserver::data::htm_cache::set_html_settings(gameserver::data::htm_cache::HtmlSettings {
+    data::htm_cache::set_html_settings(data::htm_cache::HtmlSettings {
         check_encoding: config.general.check_html_encoding,
     });
     // `HtmCache.getInstance()`: on `HtmCache = True` every html file is loaded
     // now, so no dialog open ever reads the disk on the game thread.
-    let html = gameserver::data::htm_cache::install_cache(&datapack_root, config.general.htm_cache);
+    let html = data::htm_cache::install_cache(&datapack_root, config.general.htm_cache);
     if config.general.htm_cache {
         info!(
             "Cache[HTML]: {:.3} megabytes on {} files loaded.",
@@ -173,8 +173,7 @@ async fn main() -> Result<std::process::ExitCode, Box<dyn std::error::Error>> {
     // Java: print_section("Geodata") → GeoEngine.getInstance() (scans
     // GeoDataPath for `{x}_{y}.l2j` regions; missing files just stay null).
     print_section("Geodata");
-    let mut geo_engine =
-        gameserver::geo::GeoEngine::load(std::path::Path::new(&config.geoengine.geodata_path));
+    let mut geo_engine = geo::GeoEngine::load(std::path::Path::new(&config.geoengine.geodata_path));
     // "Avoid wrong configuration when no files are loaded."
     if geo_engine.loaded_tiles().is_empty() && config.geoengine.path_finding > 0 {
         config.geoengine.path_finding = 0;
@@ -243,7 +242,7 @@ async fn main() -> Result<std::process::ExitCode, Box<dyn std::error::Error>> {
     // Path-worker thread (Java: CellPathFinding, run synchronously there —
     // here the game thread talks to it through the channels above). Shares
     // the read-only geodata; exits when the game thread drops its sender.
-    let path_thread = gameserver::geo::worker::spawn(
+    let path_thread = geo::worker::spawn(
         geo.clone(),
         config.geoengine.path.clone(),
         path_req_rx,
@@ -255,12 +254,12 @@ async fn main() -> Result<std::process::ExitCode, Box<dyn std::error::Error>> {
         config.server.database_url.clone(),
         config.server.database_max_connections,
         config.server.max_characters_number_per_account,
-        gameserver::db::IdManagerBoot {
+        db::IdManagerBoot {
             clean_up: config.general.database_clean_up,
             first_object_id: config.general.first_object_id.into(),
             last_object_id: config.general.last_object_id.into(),
         },
-        gameserver::db::GroundItemBootConfig {
+        db::GroundItemBootConfig {
             save_dropped_item: config.general.save_dropped_item,
             clear_dropped_item_table: config.general.clear_dropped_item_table,
             empty_dropped_item_table_after_load: config.general.empty_dropped_item_table_after_load,
@@ -431,14 +430,14 @@ impl RootSource {
             Self::Dev => info!("GameServer: datapack root: dist/game"),
             Self::NotFound => warn!(
                 "GameServer: could not locate {}; using the working directory.",
-                gameserver::config::server::SERVER_CONFIG_FILE
+                data::config::server::SERVER_CONFIG_FILE
             ),
         }
     }
 }
 
 fn resolve_datapack_root() -> (String, RootSource) {
-    const CONFIG: &str = gameserver::config::server::SERVER_CONFIG_FILE;
+    const CONFIG: &str = data::config::server::SERVER_CONFIG_FILE;
 
     if let Ok(root) = std::env::var("DATAPACK_ROOT") {
         let root = if root.ends_with('/') {

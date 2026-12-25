@@ -7,8 +7,8 @@ use crate::game_loop::clans::clan_of_or_zero;
 use crate::game_loop::combat::target;
 use crate::game_loop::fort::{self, Registration};
 use crate::game_loop::helpers;
-use crate::network::server_packets::{SmParam, sm_ids};
 use crate::world::World;
+use network::server_packets::{SmParam, sm_ids};
 
 pub(super) fn admin_fort_siege(
     world: &mut World,

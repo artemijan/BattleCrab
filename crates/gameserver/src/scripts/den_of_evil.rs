@@ -3,8 +3,8 @@
 //! and its eyes (18812–18814) have no spawns, so only the orcs are live
 //! content.
 
-use crate::data::item_data::ADENA_ID;
 use crate::game_loop::quests::{QuestCtx, QuestScript};
+use data::item_data::ADENA_ID;
 
 const RAGNA_ORC_COMMANDER: i32 = 22694;
 const RAGNA_ORC_SEER: i32 = 22697;
@@ -146,7 +146,7 @@ impl QuestScript for FrightenedRagnaOrc {
                 let low_hp = ctx
                     .world
                     .objects
-                    .get_component::<crate::model::components::stats::Vitals>(&npc)
+                    .get_component::<data::model::components::stats::Vitals>(&npc)
                     .is_some_and(|v| v.cur_hp < v.max_hp as f64 * 0.2);
                 if low_hp {
                     ctx.add_timer("reward", 10_000, npc, attacker);

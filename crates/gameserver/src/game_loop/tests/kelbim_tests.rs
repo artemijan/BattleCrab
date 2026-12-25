@@ -36,7 +36,7 @@ fn fortress() -> (World, UnboundedReceiver<bytes::Bytes>, i32) {
         },
     );
     world.cfg.grand_boss.kelbim_min_players = 14;
-    let door = test_door(DOOR, crate::data::door_data::DoorOpenMethod::None);
+    let door = test_door(DOOR, data::door_data::DoorOpenMethod::None);
     crate::game_loop::npc::doors::spawn_door_for_test(&mut world, door);
     let device = npc_here(&mut world, DEVICE);
     (world, rx, device)
@@ -94,7 +94,7 @@ fn the_device_lets_a_raid_in() {
 
     let kelbim = to_kelbim(&mut world, device);
     strike(&mut world, kelbim, 0.5);
-    let still = crate::model::components::combat::CoreAiDisabled;
+    let still = data::model::components::combat::CoreAiDisabled;
     world.objects.add_components(&kelbim, still);
     pass(&mut world, 880);
     assert_eq!(status(&world), 2);

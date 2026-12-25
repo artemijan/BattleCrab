@@ -7,9 +7,9 @@
 //! server by accident.
 
 use super::*;
-use crate::config::general::ChatScope;
-use crate::enums::ChatType;
-use crate::model::boat::Boat;
+use data::config::general::ChatScope;
+use data::enums::ChatType;
+use data::model::boat::Boat;
 
 /// `Darin's Letter` — undroppable and quest-bound, so it exercises the *other*
 /// drop gates; adena is the droppable control.
@@ -17,14 +17,13 @@ const ADENA: i32 = 57;
 
 fn gated_world() -> (World, db::CmdRx) {
     let (mut world, _tx, db_rx, _link) = test_world();
-    world.data.item_data = crate::data::dist::items_owned();
+    world.data.item_data = data::dist::items_owned();
     world.id_pool = 0x7000_0000..0x7000_0100;
     // The chat-scope tests compare *map regions*, and `GameData::for_test`
     // ships none — every position would answer `None` and share Java's `0`
     // bucket, making "two players far apart" indistinguishable from "two
     // players in one town".
-    world.data.map_region =
-        crate::data::map_region::MapRegionData::load_from(crate::data::DIST_GAME).into();
+    world.data.map_region = data::map_region::MapRegionData::load_from(data::DIST_GAME).into();
     (world, db_rx)
 }
 
@@ -43,7 +42,7 @@ fn allow_discard_item_off_refuses_the_drop_unless_gm() {
         let mut rx = ingame_player(&mut world, 1, 100, 1000, 1000, 0);
         give_item(&mut world, 100, 90_101, ADENA, 10);
         if is_gm {
-            world.data.admin = crate::data::AdminData::load_from(crate::data::DIST_GAME).into();
+            world.data.admin = data::AdminData::load_from(data::DIST_GAME).into();
             world
                 .objects
                 .get_component_mut::<Player>(&100)
@@ -60,7 +59,7 @@ fn allow_discard_item_off_refuses_the_drop_unless_gm() {
         );
         let gone = world
             .objects
-            .get_component::<crate::model::inventory::Inventory>(&100)
+            .get_component::<data::model::inventory::Inventory>(&100)
             .map(|i| i.by_object_id(90_101).is_none())
             .unwrap_or(false);
         assert_eq!(
@@ -108,17 +107,17 @@ fn allow_refund_off_destroys_the_sold_stack_instead_of_filing_it() {
         if key {
             world
                 .objects
-                .add_components(&100, crate::model::inventory::Refund::default());
+                .add_components(&100, data::model::inventory::Refund::default());
             // Copy a real instance rather than fabricating one — the refund
             // container holds the stack the sell path moved out of inventory.
             let inst = *world
                 .objects
-                .get_component::<crate::model::inventory::Inventory>(&100)
+                .get_component::<data::model::inventory::Inventory>(&100)
                 .and_then(|i| i.by_object_id(90_102))
                 .expect("the seeded stack");
             if let Some(r) = world
                 .objects
-                .get_component_mut::<crate::model::inventory::Refund>(&100)
+                .get_component_mut::<data::model::inventory::Refund>(&100)
             {
                 r.push(inst);
             }
@@ -141,16 +140,16 @@ fn the_refund_tab_hides_rows_left_over_from_when_it_was_on() {
     let _rx = ingame_player(&mut world, 1, 100, 0, 0, 0);
     world
         .objects
-        .add_components(&100, crate::model::inventory::Refund::default());
+        .add_components(&100, data::model::inventory::Refund::default());
     give_item(&mut world, 100, 90_104, ADENA, 1);
     let inst = *world
         .objects
-        .get_component::<crate::model::inventory::Inventory>(&100)
+        .get_component::<data::model::inventory::Inventory>(&100)
         .and_then(|i| i.by_object_id(90_104))
         .expect("the seeded stack");
     if let Some(r) = world
         .objects
-        .get_component_mut::<crate::model::inventory::Refund>(&100)
+        .get_component_mut::<data::model::inventory::Refund>(&100)
     {
         r.push(inst);
     }
@@ -186,7 +185,7 @@ fn the_chat_scopes_route_by_region_globally_or_not_at_all() {
         let mut speaker_rx = ingame_player(&mut world, 1, 100, 83_400, 148_500, -3_400);
         let mut listener_rx = ingame_player(&mut world, 2, 101, far.0, far.1, 0);
         if is_gm {
-            world.data.admin = crate::data::AdminData::load_from(crate::data::DIST_GAME).into();
+            world.data.admin = data::AdminData::load_from(data::DIST_GAME).into();
             world
                 .objects
                 .get_component_mut::<Player>(&100)
@@ -298,7 +297,7 @@ fn minimum_chat_level_gates_three_channels_with_their_own_messages() {
 fn the_chat_level_gate_exempts_a_gm() {
     let (mut world, _rx) = gated_world();
     world.cfg.general.minimum_chat_level = 30;
-    world.data.admin = crate::data::AdminData::load_from(crate::data::DIST_GAME).into();
+    world.data.admin = data::AdminData::load_from(data::DIST_GAME).into();
     let mut rx = ingame_player(&mut world, 1, 100, 83_400, 148_500, -3_400);
     {
         let p = world.objects.get_component_mut::<Player>(&100).unwrap();

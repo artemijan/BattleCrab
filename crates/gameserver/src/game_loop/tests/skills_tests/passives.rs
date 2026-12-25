@@ -12,15 +12,14 @@ use super::*;
 /// `(int)` truncation) *and* the armor-conditioned passives end to end.
 #[test]
 fn human_mystic_lvl1_full_loadout_matches_java_client() {
-    const DIST: &str = crate::data::DIST_GAME;
+    const DIST: &str = data::DIST_GAME;
     let mut data = GameData::for_test();
     data.player_templates = dist::player_templates_owned();
-    data.stat_bonus = crate::data::stat_bonus::StatBonus::load_from(DIST).into();
+    data.stat_bonus = data::stat_bonus::StatBonus::load_from(DIST).into();
     data.item_data = dist::items_owned();
     data.skill_data = dist::skills_owned();
     data.skill_trees = dist::skill_trees_owned();
-    data.initial_equipment =
-        crate::data::initial_equipment::InitialEquipmentData::load_from(DIST).into();
+    data.initial_equipment = data::initial_equipment::InitialEquipmentData::load_from(DIST).into();
 
     let class_id = 10; // Human Mystic
 
@@ -35,7 +34,7 @@ fn human_mystic_lvl1_full_loadout_matches_java_client() {
             inv.equip_item(
                 &data.item_data,
                 oid,
-                crate::model::inventory::OpenSlots::BEFORE_ENTER_WORLD,
+                data::model::inventory::OpenSlots::BEFORE_ENTER_WORLD,
             );
         }
     }
@@ -100,12 +99,12 @@ fn human_mystic_lvl1_full_loadout_matches_java_client() {
 /// multiplier floor holds at 399 × 0.7 = 279.
 #[test]
 fn spellcraft_passive_raises_mystic_cast_speed_in_a_robe() {
-    const DIST: &str = crate::data::DIST_GAME;
+    const DIST: &str = data::DIST_GAME;
     let (link_tx, _link_rx) = tokio::sync::mpsc::unbounded_channel();
     let (db_tx, _db_rx) = tokio::sync::mpsc::unbounded_channel();
     let mut data = GameData::for_test();
     data.player_templates = dist::player_templates_owned();
-    data.stat_bonus = crate::data::stat_bonus::StatBonus::load_from(DIST).into();
+    data.stat_bonus = data::stat_bonus::StatBonus::load_from(DIST).into();
     data.item_data = dist::items_owned();
     data.skill_data = dist::skills_owned();
     let mut world = crate::game_loop::tests::new_world(link_tx, 7, 3, 0, data, db_tx);
@@ -159,15 +158,14 @@ fn spellcraft_passive_raises_mystic_cast_speed_in_a_robe() {
 /// keeps the armor grade-penalty out of it, isolating the weapon-condition bug.
 #[test]
 fn human_mystic_lvl7_weapon_mastery_does_not_slow_staff_casting() {
-    const DIST: &str = crate::data::DIST_GAME;
+    const DIST: &str = data::DIST_GAME;
     let mut data = GameData::for_test();
     data.player_templates = dist::player_templates_owned();
-    data.stat_bonus = crate::data::stat_bonus::StatBonus::load_from(DIST).into();
+    data.stat_bonus = data::stat_bonus::StatBonus::load_from(DIST).into();
     data.item_data = dist::items_owned();
     data.skill_data = dist::skills_owned();
     data.skill_trees = dist::skill_trees_owned();
-    data.initial_equipment =
-        crate::data::initial_equipment::InitialEquipmentData::load_from(DIST).into();
+    data.initial_equipment = data::initial_equipment::InitialEquipmentData::load_from(DIST).into();
 
     let class_id = 10; // Human Mystic
 
@@ -181,7 +179,7 @@ fn human_mystic_lvl7_weapon_mastery_does_not_slow_staff_casting() {
         inv.equip_item(
             &data.item_data,
             oid,
-            crate::model::inventory::OpenSlots::BEFORE_ENTER_WORLD,
+            data::model::inventory::OpenSlots::BEFORE_ENTER_WORLD,
         );
     }
     let items = inventory_rows(&inv);
@@ -274,12 +272,12 @@ fn human_mystic_lvl7_weapon_mastery_does_not_slow_staff_casting() {
 /// than going through the cast pipeline.
 #[test]
 fn shield_mastery_passive_raises_shield_block_stats() {
-    const DIST: &str = crate::data::DIST_GAME;
+    const DIST: &str = data::DIST_GAME;
     let (link_tx, _link_rx) = tokio::sync::mpsc::unbounded_channel();
     let (db_tx, _db_rx) = tokio::sync::mpsc::unbounded_channel();
     let mut data = GameData::for_test();
     data.player_templates = dist::player_templates_owned();
-    data.stat_bonus = crate::data::stat_bonus::StatBonus::load_from(DIST).into();
+    data.stat_bonus = data::stat_bonus::StatBonus::load_from(DIST).into();
     data.item_data = dist::items_owned();
     data.skill_data = dist::skills_owned();
     let mut world = crate::game_loop::tests::new_world(link_tx, 7, 3, 0, data, db_tx);
@@ -323,12 +321,12 @@ fn shield_mastery_passive_raises_shield_block_stats() {
 /// gate is also checked: unarmed, Archery must be inert.
 #[test]
 fn archery_passive_raises_bow_attack_range() {
-    const DIST: &str = crate::data::DIST_GAME;
+    const DIST: &str = data::DIST_GAME;
     let (link_tx, _link_rx) = tokio::sync::mpsc::unbounded_channel();
     let (db_tx, _db_rx) = tokio::sync::mpsc::unbounded_channel();
     let mut data = GameData::for_test();
     data.player_templates = dist::player_templates_owned();
-    data.stat_bonus = crate::data::stat_bonus::StatBonus::load_from(DIST).into();
+    data.stat_bonus = data::stat_bonus::StatBonus::load_from(DIST).into();
     data.item_data = dist::items_owned();
     data.skill_data = dist::skills_owned();
     let world = crate::game_loop::tests::new_world(link_tx, 7, 3, 0, data, db_tx);
@@ -373,12 +371,12 @@ fn archery_passive_raises_bow_attack_range() {
 /// shift is covered by `formulas::tests::blow_success_rate_cap_and_threshold`).
 #[test]
 fn assassination_passive_raises_blow_rate_stat() {
-    const DIST: &str = crate::data::DIST_GAME;
+    const DIST: &str = data::DIST_GAME;
     let (link_tx, _link_rx) = tokio::sync::mpsc::unbounded_channel();
     let (db_tx, _db_rx) = tokio::sync::mpsc::unbounded_channel();
     let mut data = GameData::for_test();
     data.player_templates = dist::player_templates_owned();
-    data.stat_bonus = crate::data::stat_bonus::StatBonus::load_from(DIST).into();
+    data.stat_bonus = data::stat_bonus::StatBonus::load_from(DIST).into();
     data.item_data = dist::items_owned();
     data.skill_data = dist::skills_owned();
     let world = crate::game_loop::tests::new_world(link_tx, 7, 3, 0, data, db_tx);
@@ -414,12 +412,12 @@ fn assassination_passive_raises_blow_rate_stat() {
 /// nothing (the client always showed the bare race-based cap).
 #[test]
 fn enlarge_slot_expand_inventory_raises_reported_cap() {
-    const DIST: &str = crate::data::DIST_GAME;
+    const DIST: &str = data::DIST_GAME;
     let (link_tx, _link_rx) = tokio::sync::mpsc::unbounded_channel();
     let (db_tx, _db_rx) = tokio::sync::mpsc::unbounded_channel();
     let mut data = GameData::for_test();
     data.player_templates = dist::player_templates_owned();
-    data.stat_bonus = crate::data::stat_bonus::StatBonus::load_from(DIST).into();
+    data.stat_bonus = data::stat_bonus::StatBonus::load_from(DIST).into();
     data.item_data = dist::items_owned();
     data.skill_data = dist::skills_owned();
     let world = crate::game_loop::tests::new_world(link_tx, 7, 3, 0, data, db_tx);
@@ -468,12 +466,12 @@ fn enlarge_slot_expand_inventory_raises_reported_cap() {
 /// client is told.
 #[test]
 fn ex_storage_max_count_reports_the_configured_capacities() {
-    const DIST: &str = crate::data::DIST_GAME;
+    const DIST: &str = data::DIST_GAME;
     let (link_tx, _link_rx) = tokio::sync::mpsc::unbounded_channel();
     let (db_tx, _db_rx) = tokio::sync::mpsc::unbounded_channel();
     let mut data = GameData::for_test();
     data.player_templates = dist::player_templates_owned();
-    data.stat_bonus = crate::data::stat_bonus::StatBonus::load_from(DIST).into();
+    data.stat_bonus = data::stat_bonus::StatBonus::load_from(DIST).into();
     data.item_data = dist::items_owned();
     data.skill_data = dist::skills_owned();
     let world = crate::game_loop::tests::new_world(link_tx, 7, 3, 0, data, db_tx);
@@ -492,7 +490,7 @@ fn ex_storage_max_count_reports_the_configured_capacities() {
     let mut bare = dummy_char(5303, "Bare");
     bare.race = 0; // human, not a dwarf
     let bare_bundle = Player::from_char(&world.data, &bare);
-    let f = fields(&crate::network::enter_world::ex_storage_max_count(
+    let f = fields(&network::enter_world::ex_storage_max_count(
         0,
         false,
         &cfg,
@@ -510,7 +508,7 @@ fn ex_storage_max_count_reports_the_configured_capacities() {
 
     // A GM gets `MaximumSlotsForGMPlayer` instead of the race base, exactly as
     // `Player.getInventoryLimit()` orders its branches.
-    let gm = fields(&crate::network::enter_world::ex_storage_max_count(
+    let gm = fields(&network::enter_world::ex_storage_max_count(
         0,
         true,
         &cfg,
@@ -525,7 +523,7 @@ fn ex_storage_max_count_reports_the_configured_capacities() {
     expanded.race = 0;
     expanded.skills = vec![(1372, 3, 0)];
     let expanded_bundle = Player::from_char(&world.data, &expanded);
-    let e = fields(&crate::network::enter_world::ex_storage_max_count(
+    let e = fields(&network::enter_world::ex_storage_max_count(
         0,
         false,
         &cfg,
@@ -627,7 +625,7 @@ fn inner_rhythm_discounts_a_real_cast_driven_through_the_admin_command() {
         // Java's `//add_skill` needs a player target (no self fallback).
         world
             .objects
-            .add_components(&OID, crate::model::components::combat::TargetRef(Some(OID)));
+            .add_components(&OID, data::model::components::combat::TargetRef(Some(OID)));
         // A real MP pool rather than a hand-set one: `//add_skill` recomputes
         // max vitals, and a level-1 character's ~40 MP would be clamped back
         // under the song's 60 anyway.
@@ -849,7 +847,7 @@ fn a_remaining_hp_passive_follows_the_bar() {
 #[test]
 fn an_abnormal_gated_passive_follows_the_stun() {
     use crate::game_loop::skills::effects;
-    use crate::model::skill::effects::SkillEffect;
+    use data::model::skill::effects::SkillEffect;
 
     const BINDING_COVER: i32 = 19249;
     const STUN: i32 = 9461;
@@ -907,7 +905,7 @@ fn an_abnormal_gated_passive_follows_the_stun() {
 /// keeps in `OptionSkills`.
 #[test]
 fn a_skill_list_passive_needs_one_of_its_skills() {
-    use crate::model::components::skills::OptionSkills;
+    use data::model::components::skills::OptionSkills;
 
     const MOMENTUM_MASTER: i32 = 10324;
     const TRIPLE_SONIC_SLASH: i32 = 261;

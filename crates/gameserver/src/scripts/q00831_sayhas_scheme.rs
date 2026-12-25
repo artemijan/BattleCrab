@@ -4,7 +4,7 @@
 //! the start button.
 
 use crate::game_loop::quests::{QuestCtx, QuestScript, QuestType};
-use crate::model::quest::state;
+use data::model::quest::state;
 
 const YUYURIA: i32 = 34100;
 const YUYURIA_FINISH: i32 = 34155;

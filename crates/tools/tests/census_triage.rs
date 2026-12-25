@@ -2,7 +2,7 @@
 //! list the *reachable* skills behind it with their names and how a player
 //! reaches them (L = learnable, N = npc, I = item, P = pet).
 
-use gameserver::data::skill_data::{GapMap, SkillData};
+use data::skill_data::{GapMap, SkillData};
 use std::collections::{BTreeMap, BTreeSet};
 
 mod common;

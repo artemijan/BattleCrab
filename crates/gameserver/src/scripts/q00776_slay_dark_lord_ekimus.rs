@@ -5,7 +5,7 @@
 
 use super::quest_kinds::kills;
 use crate::game_loop::quests::{QuestCtx, QuestScript, QuestType};
-use crate::model::quest::state;
+use data::model::quest::state;
 
 const TEPIOS: i32 = 32603;
 const EKIMUS: i32 = 29150;

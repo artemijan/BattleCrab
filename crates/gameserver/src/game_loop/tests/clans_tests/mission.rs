@@ -1,10 +1,10 @@
 //! Salvation clan missions (pledge V2 ex 0x142 / 0x143).
 
 use super::*;
-use crate::data::daily_mission_data::{DailyMission, MissionHandler};
 use crate::game_loop::clans::mission::{self, DAILY_MISSION_COUNT, DAILY_MISSION_ONE_TIME};
-use crate::model::components::player::{DailyMissionEntries, MissionStatus, PlayerVariables};
-use crate::network::client_packets::ex_opcodes as exop;
+use data::daily_mission_data::{DailyMission, MissionHandler};
+use data::model::components::player::{DailyMissionEntries, MissionStatus, PlayerVariables};
+use network::client_packets::ex_opcodes as exop;
 
 const CLAN: i32 = 5000;
 const A: i32 = 3001;
@@ -38,7 +38,7 @@ fn setup(level: i32) -> (World, db::CmdRx, UnboundedReceiver<bytes::Bytes>) {
     world.clans.get_mut(&CLAN).unwrap().level = 5;
     world.objects.get_component_mut::<Player>(&A).unwrap().level = level;
     world.cfg.character.max_personal_fame_points = 100_000;
-    world.cfg.flood_protector = crate::config::FloodProtectorsConfig::disabled();
+    world.cfg.flood_protector = data::config::FloodProtectorsConfig::disabled();
     add_quest_items(&mut world, &[(TOKEN, "Clan Token", false)]);
     let d = &mut world.data.daily_missions;
     d.insert_for_test(level_mission(3001, MISSION_LEVEL, false));

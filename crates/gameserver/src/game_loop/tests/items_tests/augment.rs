@@ -7,10 +7,10 @@ use super::*;
 /// cancel for the adena fee.
 #[test]
 fn augment_make_and_cancel() {
-    use crate::model::inventory::Inventory;
+    use data::model::inventory::Inventory;
     let (mut world, ..) = admin_world();
     world.data.item_data = dist::items_owned();
-    world.data.variations = crate::data::VariationData::load_from(crate::data::DIST_GAME).into();
+    world.data.variations = data::VariationData::load_from(data::DIST_GAME).into();
     world.id_pool = 0x4000_0000..0x4000_0200;
     let mut rx = ingame_player_access(&mut world, 1, 9900, 0);
     drain(&mut rx);
@@ -116,13 +116,13 @@ fn augment_make_and_cancel() {
 /// behave like a pair of passive buffs tied to the item.
 #[test]
 fn augment_options_apply_while_the_item_is_equipped() {
-    use crate::data::item_data::SLOT_R_HAND;
-    use crate::data::item_data::kinds::{CrystalType, ItemHandler, ItemKind};
-    use crate::data::item_data::template::{ItemStats, ItemTemplate};
-    use crate::data::option_data::OptionEntry;
-    use crate::model::inventory::Inventory;
-    use crate::model::skill::effects::StatModifierEffect;
-    use crate::model::stats::{Stat, StatModifierType};
+    use data::item_data::SLOT_R_HAND;
+    use data::item_data::kinds::{CrystalType, ItemHandler, ItemKind};
+    use data::item_data::template::{ItemStats, ItemTemplate};
+    use data::model::inventory::Inventory;
+    use data::model::skill::effects::StatModifierEffect;
+    use data::model::stats::{Stat, StatModifierType};
+    use data::option_data::OptionEntry;
 
     let (mut world, ..) = test_world();
     let mut rx = ingame_player(&mut world, 1, 3001, 0, 0, 0);
@@ -135,7 +135,7 @@ fn augment_options_apply_while_the_item_is_equipped() {
         is_oly_restricted: false,
         is_event_restricted: false,
         for_npc: false,
-        commission_item_type: crate::data::item_data::kinds::COMMISSION_OTHER_ITEM,
+        commission_item_type: data::item_data::kinds::COMMISSION_OTHER_ITEM,
         change_weapon_id: 0,
         ensoul_normal_slots: 0,
         ensoul_special_slots: 0,
@@ -145,7 +145,7 @@ fn augment_options_apply_while_the_item_is_equipped() {
         duration: -1,
         immediate_effect: false,
         ex_immediate_effect: false,
-        default_action: crate::data::item_data::kinds::ActionType::Other,
+        default_action: data::item_data::kinds::ActionType::Other,
         item_id: 600,
         name: "Augmented Blade".into(),
         kind: ItemKind::Weapon,
@@ -181,7 +181,7 @@ fn augment_options_apply_while_the_item_is_equipped() {
         shared_reuse_group: 0,
         enchant_options: Default::default(),
         is_appearanceable: false,
-        etc_item_type: crate::data::item_data::kinds::EtcItemType::Other,
+        etc_item_type: data::item_data::kinds::EtcItemType::Other,
         enchant_enabled: false,
         enchant_limit: 0,
         is_magic_weapon: false,
@@ -257,11 +257,11 @@ fn augment_options_apply_while_the_item_is_equipped() {
 /// item with its options and price. An unsuitable item is refused instead.
 #[test]
 fn the_augment_window_confirms_each_slot() {
-    use crate::model::inventory::Inventory;
+    use data::model::inventory::Inventory;
 
     let (mut world, ..) = admin_world();
     world.data.item_data = dist::items_owned();
-    world.data.variations = crate::data::VariationData::load_from(crate::data::DIST_GAME).into();
+    world.data.variations = data::VariationData::load_from(data::DIST_GAME).into();
     world.id_pool = 0x4700_0000..0x4700_0200;
     let mut rx = ingame_player_access(&mut world, 1, 9910, 0);
     inventory::add_inventory_item(&mut world, 9910, 2551, 1).unwrap(); // Crimson Sword
@@ -378,7 +378,7 @@ fn the_augment_window_confirms_each_slot() {
 fn refine_setup(oid: i32) -> (World, UnboundedReceiver<bytes::Bytes>, i32, i32, i32) {
     let (mut world, ..) = admin_world();
     world.data.item_data = dist::items_owned();
-    world.data.variations = crate::data::VariationData::load_from(crate::data::DIST_GAME).into();
+    world.data.variations = data::VariationData::load_from(data::DIST_GAME).into();
     world.id_pool = 0x4800_0000..0x4800_0200;
     let mut rx = ingame_player_access(&mut world, 1, oid, 0);
     inventory::add_inventory_item(&mut world, oid, 2551, 1).unwrap();
@@ -411,11 +411,11 @@ fn send_refine(world: &mut World, weapon: i32, lifestone: i32, gem: i32, count: 
 /// "inappropriate conditions". Nothing is spent.
 #[test]
 fn a_private_store_refuses_the_refine() {
-    use crate::model::inventory::Inventory;
+    use data::model::inventory::Inventory;
     let (mut world, mut rx, weapon, lifestone, gem) = refine_setup(9920);
     world
         .objects
-        .get_component_mut::<crate::model::Player>(&9920)
+        .get_component_mut::<data::model::Player>(&9920)
         .unwrap()
         .store_type = 1;
     send_refine(&mut world, weapon, lifestone, gem, 20);
@@ -448,7 +448,7 @@ fn an_open_enchant_window_refuses_the_target_silently() {
     let (mut world, mut rx, weapon, ..) = refine_setup(9921);
     world.objects.add_components(
         &9921,
-        crate::model::components::commerce::EnchantRequest::default(),
+        data::model::components::commerce::EnchantRequest::default(),
     );
     let mut w = PacketWriter::new();
     w.write_i32(weapon);
@@ -472,7 +472,7 @@ fn an_open_enchant_window_refuses_the_target_silently() {
 /// does, so its options only apply once it is put back on.
 #[test]
 fn refining_a_worn_weapon_takes_it_off() {
-    use crate::model::inventory::Inventory;
+    use data::model::inventory::Inventory;
     let (mut world, mut rx, weapon, lifestone, gem) = refine_setup(9922);
     items::use_equipable_item(&mut world, 1, 9922, weapon);
     assert!(
@@ -540,7 +540,7 @@ fn a_worn_item_s_unequip_is_reported_after_the_result() {
     );
     let inv = world
         .objects
-        .get_component::<crate::model::inventory::Inventory>(&9925)
+        .get_component::<data::model::inventory::Inventory>(&9925)
         .unwrap();
     assert!(!inv.is_augmented(weapon));
     assert!(inv.paperdoll_slot_of(weapon).is_none(), "taken off");
@@ -586,7 +586,7 @@ fn the_commission_echo_carries_java_s_unknowns() {
 /// Java's `reduceAdena(…, true)` and the handler each said it.
 #[test]
 fn an_unpaid_cancel_says_not_enough_adena_once() {
-    use crate::model::inventory::Inventory;
+    use data::model::inventory::Inventory;
     let (mut world, mut rx, weapon, ..) = refine_setup(9924);
     world
         .objects

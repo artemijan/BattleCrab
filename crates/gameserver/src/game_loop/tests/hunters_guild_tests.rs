@@ -4,13 +4,13 @@ use super::affect_tests::put_in_party;
 use super::level_80_tests::new_day;
 use super::talking_island_tests::{PLAYER, kill, npc_here, ti_world};
 use super::*;
-use crate::enums::Faction;
 use crate::game_loop::character::faction;
 use crate::game_loop::quests;
-use crate::model::components::social::Quests;
-use crate::model::components::space::Position;
-use crate::network::client_packets::ex_opcodes as exop;
-use crate::network::server_packets::sm_ids;
+use data::enums::Faction;
+use data::model::components::social::Quests;
+use data::model::components::space::Position;
+use network::client_packets::ex_opcodes as exop;
+use network::server_packets::sm_ids;
 
 pub(super) const MATE: i32 = 7402;
 const ARCTURUS: i32 = 34267;

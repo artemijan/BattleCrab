@@ -670,7 +670,7 @@ fn party_kill_splits_xp_and_sp() {
     let (npc, extra) = model::npc::Npc::for_test(npc_oid, 40001, 30, 0, 0, 100, 30);
     world.npc_regions.insert(extra.1.0, npc_oid);
     world.objects.spawn(npc_oid, (npc, extra));
-    let cs = crate::model::npc_stats::npc_combat_stats(
+    let cs = data::model::npc_stats::npc_combat_stats(
         world.data.npc_data.get(40001).unwrap(),
         &world.data.stat_bonus,
     );
@@ -718,13 +718,13 @@ fn party_loot_split_and_rotation() {
     world
         .data
         .item_data
-        .insert_for_test(crate::data::item_data::template::ItemTemplate {
+        .insert_for_test(data::item_data::template::ItemTemplate {
             trade_flags: Default::default(),
             pre_conditions: Vec::new(),
             is_oly_restricted: false,
             is_event_restricted: false,
             for_npc: false,
-            commission_item_type: crate::data::item_data::kinds::COMMISSION_OTHER_ITEM,
+            commission_item_type: data::item_data::kinds::COMMISSION_OTHER_ITEM,
             change_weapon_id: 0,
             ensoul_normal_slots: 0,
             ensoul_special_slots: 0,
@@ -734,10 +734,10 @@ fn party_loot_split_and_rotation() {
             duration: -1,
             immediate_effect: false,
             ex_immediate_effect: false,
-            default_action: crate::data::item_data::kinds::ActionType::Other,
+            default_action: data::item_data::kinds::ActionType::Other,
             item_id: 1234,
             name: "Test Loot".into(),
-            kind: crate::data::item_data::kinds::ItemKind::Etc,
+            kind: data::item_data::kinds::ItemKind::Etc,
             body_part: 0,
             weight: 0,
             is_stackable: false,
@@ -748,8 +748,8 @@ fn party_loot_split_and_rotation() {
             is_sellable: true,
             is_freightable: false,
             price: 0,
-            handler: crate::data::item_data::kinds::ItemHandler::None,
-            crystal_type: crate::data::item_data::kinds::CrystalType::None,
+            handler: data::item_data::kinds::ItemHandler::None,
+            crystal_type: data::item_data::kinds::CrystalType::None,
             blessed: false,
             is_dragon_weapon: false,
             crystal_count: 0,
@@ -770,7 +770,7 @@ fn party_loot_split_and_rotation() {
             shared_reuse_group: 0,
             enchant_options: Default::default(),
             is_appearanceable: false,
-            etc_item_type: crate::data::item_data::kinds::EtcItemType::Other,
+            etc_item_type: data::item_data::kinds::EtcItemType::Other,
             enchant_enabled: false,
             enchant_limit: 0,
             is_magic_weapon: false,
@@ -946,7 +946,7 @@ fn friend_delete_and_messages() {
     // memo on the ex-friend (`CharInfoTable.removeFriendMemo`).
     world
         .objects
-        .get_component_mut::<crate::model::components::social::FriendMemos>(&3001)
+        .get_component_mut::<data::model::components::social::FriendMemos>(&3001)
         .expect("memos")
         .0
         .insert(3002, "old note".into());
@@ -958,7 +958,7 @@ fn friend_delete_and_messages() {
     assert!(
         !world
             .objects
-            .get_component::<crate::model::components::social::FriendMemos>(&3001)
+            .get_component::<data::model::components::social::FriendMemos>(&3001)
             .expect("memos")
             .0
             .contains_key(&3002),
@@ -1243,7 +1243,7 @@ fn a_voiced_command_with_a_bad_item_link_is_dropped() {
 /// say so when the player is short.
 #[test]
 fn banking_swaps_adena_for_goldbars() {
-    use crate::model::inventory::Inventory;
+    use data::model::inventory::Inventory;
     const ADENA: i32 = 57;
     const GOLDBAR: i32 = 3470;
 
@@ -1252,7 +1252,7 @@ fn banking_swaps_adena_for_goldbars() {
     // Both currencies must be stackable, or a million adena becomes a million
     // item instances.
     for (id, name) in [(ADENA, "Adena"), (GOLDBAR, "Goldbar")] {
-        let mut t = crate::data::item_data::template::ItemTemplate::default();
+        let mut t = data::item_data::template::ItemTemplate::default();
         t.item_id = id;
         t.name = name.into();
         t.is_stackable = true;
@@ -1360,7 +1360,7 @@ fn a_boss_spawn_is_announced_server_wide() {
         (25001, "RaidBoss", "Test Raid Boss"),
         (20001, "Monster", "Plain Mob"),
     ] {
-        let mut t = crate::data::npc_data::default_template(id);
+        let mut t = data::npc_data::default_template(id);
         t.type_name = ty.into();
         t.name = name.into();
         t.base_hp_max = 100.0;
@@ -1415,7 +1415,7 @@ fn a_boss_spawn_is_announced_server_wide() {
 fn a_boss_defeat_is_announced_server_wide() {
     let (mut world, ..) = test_world();
     let mut rx = ingame_player(&mut world, 1, 3001, 0, 0, 0);
-    let mut t = crate::data::npc_data::default_template(25001);
+    let mut t = data::npc_data::default_template(25001);
     t.type_name = "RaidBoss".into();
     t.name = "Test Raid Boss".into();
     t.base_hp_max = 100.0;
@@ -1501,7 +1501,7 @@ fn a_private_store_needs_room_around_it() {
 fn a_disallowed_race_cannot_be_created() {
     let (mut world, ..) = test_world();
     // Dark elf (race 2) and Ertheia (6) barred; humans (0) still fine.
-    world.cfg.allowed_races = crate::config::AllowedRacesConfig::with_allowed_for_test([
+    world.cfg.allowed_races = data::config::AllowedRacesConfig::with_allowed_for_test([
         true, true, false, true, true, true, false,
     ]);
     assert!(world.cfg.allowed_races.allows(0));
@@ -1514,16 +1514,16 @@ fn a_disallowed_race_cannot_be_created() {
 /// is paid inside a PvP zone or an instance.
 #[test]
 fn a_pvp_kill_pays_the_killer() {
-    use crate::model::components::combat::PvpState;
-    use crate::model::components::space::ZoneFlags;
-    use crate::model::inventory::Inventory;
+    use data::model::components::combat::PvpState;
+    use data::model::components::space::ZoneFlags;
+    use data::model::inventory::Inventory;
     const ADENA: i32 = 57;
     const KILLER: i32 = 3001;
     const VICTIM: i32 = 3002;
 
     let (mut world, ..) = test_world();
     world.id_pool = 0x8000_0000..0x8000_0100;
-    let mut t = crate::data::item_data::template::ItemTemplate::default();
+    let mut t = data::item_data::template::ItemTemplate::default();
     t.item_id = ADENA;
     t.name = "Adena".into();
     t.is_stackable = true;
@@ -1564,7 +1564,7 @@ fn a_pvp_kill_pays_the_killer() {
         .objects
         .get_component_mut::<ZoneFlags>(&VICTIM)
         .unwrap()
-        .mask |= crate::data::zone_data::ZoneKind::Pvp.bit();
+        .mask |= data::zone_data::ZoneKind::Pvp.bit();
     crate::game_loop::combat::pvp::pay_kill_reward(&mut world, KILLER, VICTIM);
     assert_eq!(paid(&world), 300_000, "no reward inside a PvP zone");
 
@@ -1586,15 +1586,15 @@ fn a_pvp_kill_pays_the_killer() {
 fn the_pvp_ladder_retitles_the_killer() {
     let (mut world, ..) = test_world();
     let _p = ingame_player(&mut world, 1, 3001, 0, 0, 0);
-    world.cfg.pvp_title_color = crate::config::PvpTitleColorConfig {
+    world.cfg.pvp_title_color = data::config::PvpTitleColorConfig {
         enabled: true,
         ranks: vec![
-            crate::config::custom_pvp::PvpRank {
+            data::config::custom_pvp::PvpRank {
                 kills: 2,
                 color: 0x9C_9C_9C,
                 title: "Sergeant".into(),
             },
-            crate::config::custom_pvp::PvpRank {
+            data::config::custom_pvp::PvpRank {
                 kills: 5,
                 color: 0x69_69_69,
                 title: "Lieutenant".into(),
@@ -1664,7 +1664,7 @@ fn random_spawns_jitter_only_ordinary_monsters() {
         (20003, "Monster", ""),
         (25001, "RaidBoss", ""),
     ] {
-        let mut t = crate::data::npc_data::default_template(id);
+        let mut t = data::npc_data::default_template(id);
         t.type_name = ty.into();
         t.title = title.into();
         t.base_hp_max = 100.0;

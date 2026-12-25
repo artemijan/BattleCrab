@@ -13,16 +13,16 @@
 //! also fires with no pump behind it. The port records each raise and its exit
 //! restores the level the skill had before, and only undoes a raise it made.
 
-use crate::model::components::skills::{AddedSkill, SkillBook, SkillsAddedBySkill};
-use crate::model::skill::effects::SkillEffect;
 use crate::world::World;
+use data::model::components::skills::{AddedSkill, SkillBook, SkillsAddedBySkill};
+use data::model::skill::effects::SkillEffect;
 
 /// Pump and exit `AddSkillBySkill` against the started skills. Returns
 /// whether the book changed; a change sends the skill list.
 pub(crate) fn refresh(world: &mut World, object_id: i32) -> bool {
     let Some(transformed) = world
         .objects
-        .get_component::<crate::model::Player>(&object_id)
+        .get_component::<data::model::Player>(&object_id)
         .map(|p| p.transform_id != 0)
     else {
         return false;

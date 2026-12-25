@@ -12,13 +12,13 @@ use crate::game_loop::admin::find_online_player;
 use crate::game_loop::helpers::{send_message, send_sm_bare_to_client};
 use crate::game_loop::space::position::maybe_position;
 use crate::game_loop::{helpers, npc};
-use crate::model::components;
+use data::model::components;
 
-use crate::model::Player;
+use data::model::Player;
 
 use crate::game_loop::combat::target;
-use crate::network::server_packets::sm_ids;
 use crate::world::World;
+use network::server_packets::sm_ids;
 
 /// Java `World.getPlayers()`: every player object, offline shops included,
 /// name-sorted for a stable listing. (Java sorts by `getUptime`; the port
@@ -245,9 +245,9 @@ fn gather_character_info(world: &mut World, client_id: u32, target: i32, file: &
     let (load, max_load) = (
         world
             .objects
-            .get_component::<crate::model::inventory::Inventory>(&target)
+            .get_component::<data::model::inventory::Inventory>(&target)
             .map_or(0, |inv| {
-                crate::model::inventory::total_load(inv, &world.data)
+                data::model::inventory::total_load(inv, &world.data)
             }),
         crate::game_loop::stats::weight::max_load(world, target),
     );
@@ -612,7 +612,7 @@ pub(super) fn admin_partyinfo(world: &mut World, client_id: u32, object_id: i32,
     let leader = members.first().copied();
     // `PartyDistributionType.name().replace('_', ' ')`.
     let loot = {
-        use crate::model::party::LootRule;
+        use data::model::party::LootRule;
         match party.distribution {
             LootRule::FindersKeepers => "FINDERS KEEPERS",
             LootRule::Random => "RANDOM",
@@ -745,8 +745,8 @@ pub(super) fn admin_setparam(
 
 /// The settable stats: `(Stat, enum name, xml value)`. Java matches either
 /// spelling case-insensitively and prints the enum name.
-const SETTABLE_STATS: [(crate::model::stats::Stat, &str, &str); 14] = {
-    use crate::model::stats::Stat;
+const SETTABLE_STATS: [(data::model::stats::Stat, &str, &str); 14] = {
+    use data::model::stats::Stat;
     [
         (Stat::PhysicalAttack, "PHYSICAL_ATTACK", "pAtk"),
         (Stat::PhysicalDefence, "PHYSICAL_DEFENCE", "pDef"),
@@ -781,7 +781,7 @@ const SETTABLE_STATS: [(crate::model::stats::Stat, &str, &str); 14] = {
 /// is `setIntention(IDLE)`, so every `setIntention(ACTIVE)` that ends a move
 /// (`onActionArrived`), a teleport or a lost target lands on `IDLE` too.
 pub(crate) fn player_intention_name(world: &World, oid: i32) -> &'static str {
-    use crate::model::PlayerIntent;
+    use data::model::PlayerIntent;
     if world
         .objects
         .has_component::<components::combat::Casting>(&oid)
@@ -819,7 +819,7 @@ pub(crate) fn player_intention_name(world: &World, oid: i32) -> &'static str {
 /// (`MOVE_TO`), Hold (`setFollowStatus(false)` is `setIntention(IDLE)`), else
 /// `ACTIVE`.
 fn summon_intention_name(world: &World, oid: i32) -> &'static str {
-    use crate::model::npc::{NpcAi, NpcIntention};
+    use data::model::npc::{NpcAi, NpcIntention};
     if world
         .objects
         .has_component::<components::summons::SummonCastOrder>(&oid)
@@ -861,15 +861,15 @@ fn summon_intention_name(world: &World, oid: i32) -> &'static str {
     "ACTIVE"
 }
 
-/// Map a `//setparam` stat token to the engine [`Stat`](crate::model::stats::Stat).
-fn stat_from_name(name: &str) -> Option<crate::model::stats::Stat> {
+/// Map a `//setparam` stat token to the engine [`Stat`](data::model::stats::Stat).
+fn stat_from_name(name: &str) -> Option<data::model::stats::Stat> {
     SETTABLE_STATS
         .iter()
         .find(|(_, e, v)| name.eq_ignore_ascii_case(e) || name.eq_ignore_ascii_case(v))
         .map(|(s, ..)| *s)
 }
 
-fn stat_label(stat: crate::model::stats::Stat) -> &'static str {
+fn stat_label(stat: data::model::stats::Stat) -> &'static str {
     SETTABLE_STATS
         .iter()
         .find(|(s, ..)| *s == stat)
@@ -903,9 +903,9 @@ pub(super) fn admin_remove_clan_penalty(world: &mut World, client_id: u32, args:
         }
     } else if let Some(char_id) = crate::game_loop::mail::char_id_by_name(world, name) {
         let cmd = if create {
-            crate::db::DbCommand::UpdateCharClanCreateExpiry { char_id, expiry: 0 }
+            db::DbCommand::UpdateCharClanCreateExpiry { char_id, expiry: 0 }
         } else {
-            crate::db::DbCommand::UpdateCharClanJoinExpiry { char_id, expiry: 0 }
+            db::DbCommand::UpdateCharClanJoinExpiry { char_id, expiry: 0 }
         };
         let _ = world.db.send(cmd);
     }
@@ -996,7 +996,7 @@ pub(super) fn admin_summon_info(world: &mut World, client_id: u32, object_id: i3
     };
     let npc = world
         .objects
-        .get_component::<crate::model::npc::Npc>(&summon_oid);
+        .get_component::<data::model::npc::Npc>(&summon_oid);
     let (name, npc_level, race) = npc
         .and_then(|n| n.template(&world.data))
         .map(|t| (t.name.clone(), t.level, super::npc_info::race_name(t)))
@@ -1018,9 +1018,9 @@ pub(super) fn admin_summon_info(world: &mut World, client_id: u32, object_id: i3
     let (class, inv, food, load) = if let Some(p) = pet {
         let load = world
             .objects
-            .get_component::<crate::model::inventory::Inventory>(&summon_oid)
+            .get_component::<data::model::inventory::Inventory>(&summon_oid)
             .map_or(0, |inv| {
-                crate::model::inventory::total_load(inv, &world.data)
+                data::model::inventory::total_load(inv, &world.data)
             });
         (
             "Pet",
@@ -1141,15 +1141,14 @@ pub(super) fn admin_show_pet_inv(world: &mut World, client_id: u32, object_id: i
     let limit = world.cfg.npc.inventory_maximum_pet as i32;
     let Some(inv) = world
         .objects
-        .get_component::<crate::model::inventory::Inventory>(&pet_oid)
+        .get_component::<data::model::inventory::Inventory>(&pet_oid)
     else {
         return;
     };
     // The pet's items belong to its owner (`PetInventory.getOwnerId`).
     let owner = crate::game_loop::servitor::owner_of(world, pet_oid).unwrap_or(0);
     let rows = crate::game_loop::items::conditions::pet_owner_rows(world, owner, inv.items());
-    let pkt =
-        crate::network::enter_world::gm_view_item_list(1, &name, inv, &world.data, limit, &rows);
+    let pkt = network::enter_world::gm_view_item_list(1, &name, inv, &world.data, limit, &rows);
     helpers::send_to_client(world, client_id, pkt);
 }
 
@@ -1171,8 +1170,8 @@ fn quest_target(world: &World, object_id: i32, args: &[&str]) -> Option<i32> {
 /// `State` → the editor's `_states` (`CREATED`/`STARTED`/`COMPLETED`).
 fn state_label(state: u8) -> &'static str {
     match state {
-        crate::model::quest::state::STARTED => "STARTED",
-        crate::model::quest::state::COMPLETED => "COMPLETED",
+        data::model::quest::state::STARTED => "STARTED",
+        data::model::quest::state::COMPLETED => "COMPLETED",
         _ => "CREATED",
     }
 }
@@ -1221,19 +1220,19 @@ pub(super) fn admin_charquestmenu(
             world,
             target,
             &name,
-            Some(crate::model::quest::state::CREATED),
+            Some(data::model::quest::state::CREATED),
         ),
         Some("1") => quest_state_list(
             world,
             target,
             &name,
-            Some(crate::model::quest::state::STARTED),
+            Some(data::model::quest::state::STARTED),
         ),
         Some("2") => quest_state_list(
             world,
             target,
             &name,
-            Some(crate::model::quest::state::COMPLETED),
+            Some(data::model::quest::state::COMPLETED),
         ),
         Some("3") => quest_state_list(world, target, &name, None),
         Some(quest) if quest.contains('_') => quest_editor(world, target, &name, quest),
@@ -1299,7 +1298,7 @@ fn quest_state_list(world: &World, target: i32, name: &str, state: Option<u8>) -
         Some(s) => format!(
             "Character: <font color=\"LEVEL\">{name}</font><br>Quests with state: \
              <font color=\"LEVEL\">{}</font><br><table width=250>",
-            crate::model::quest::state::name(s)
+            data::model::quest::state::name(s)
         ),
     };
     format!("<html><body>{header}{rows}</table></body></html>")
@@ -1319,7 +1318,7 @@ fn quest_editor(world: &World, target: i32, name: &str, quest: &str) -> String {
 fn quest_editor_page(
     name: &str,
     quest: &str,
-    st: Option<&crate::model::quest::QuestState>,
+    st: Option<&data::model::quest::QuestState>,
     width: i32,
 ) -> String {
     // Round 21: a CREATED quest read "START" (the DB name upper-cased).
@@ -1337,7 +1336,7 @@ fn quest_editor_page(
 }
 
 /// The editor's var rows, each with its Set and Del buttons.
-fn quest_var_rows(st: Option<&crate::model::quest::QuestState>, name: &str, quest: &str) -> String {
+fn quest_var_rows(st: Option<&data::model::quest::QuestState>, name: &str, quest: &str) -> String {
     let mut rows = String::new();
     if let Some(st) = st {
         let mut vars: Vec<_> = st.vars.iter().collect();
@@ -1465,10 +1464,10 @@ pub(super) fn admin_setcharquest(world: &mut World, client_id: u32, object_id: i
             crate::game_loop::quests::QuestCtx::outside_event(world, target_cid, target, script);
         ctx.ensure_qs();
         if *value == "CREATE" {
-            ctx.set_state(crate::model::quest::state::STARTED);
+            ctx.set_state(data::model::quest::state::STARTED);
             ctx.set_cond(1, false);
         } else {
-            ctx.set_state(crate::model::quest::state::COMPLETED);
+            ctx.set_state(data::model::quest::state::COMPLETED);
         }
         refresh_quest_journal(world, target, quest_name);
         quest_name.to_string()
@@ -1552,7 +1551,7 @@ fn refresh_quest_journal(world: &mut World, target: i32, quest: &str) {
     else {
         return;
     };
-    let list = crate::network::enter_world::quest_list(quests, |name| world.quests.quest_id(name));
+    let list = network::enter_world::quest_list(quests, |name| world.quests.quest_id(name));
     // Java passes `qs.getCond()`; ExShowQuestMark is skipped for a custom quest
     // (id 0) and while the cond is still 0, as in `QuestState.setCond`.
     let cond = quests.0.get(quest).map(|qs| qs.cond()).unwrap_or(0);
@@ -1560,7 +1559,7 @@ fn refresh_quest_journal(world: &mut World, target: i32, quest: &str) {
         .quests
         .quest_id(quest)
         .filter(|&id| id > 0 && cond > 0)
-        .map(|id| crate::network::server_packets::ex_show_quest_mark(id, cond));
+        .map(|id| network::server_packets::ex_show_quest_mark(id, cond));
     helpers::send_to_client(world, target_cid, list);
     if let Some(mark) = mark {
         helpers::send_to_client(world, target_cid, mark);

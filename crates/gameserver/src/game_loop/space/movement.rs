@@ -1,9 +1,9 @@
 //! The per-tick mover sweep — Java `Creature.updatePosition` run for every
-//! moving creature, the world-reading half of [`crate::model::movement`]: the
+//! moving creature, the world-reading half of [`data::model::movement`]: the
 //! step context (the attack target's collision radius, flying, water), the
 //! sweep itself, and the Attackable layer-jump guard.
 
-use crate::model::movement::{MoveData, advance_route};
+use data::model::movement::{MoveData, advance_route};
 
 /// What a mover's step needs from outside its own components: the collision
 /// radius `updatePosition` takes off the distance left, and whether it is
@@ -18,12 +18,9 @@ struct StepContext {
 /// is attacking a creature, its own otherwise. An NPC's or summon's target is
 /// its AI's (`NpcAi.target`), which a plain `moveTo` keeps.
 fn step_context(world: &crate::world::World, id: i32) -> StepContext {
-    use crate::model::components::space::Collision;
+    use data::model::components::space::Collision;
     let radius = |oid: i32| -> f64 {
-        if let Some(door) = world
-            .objects
-            .get_component::<crate::model::door::Door>(&oid)
-        {
+        if let Some(door) = world.objects.get_component::<data::model::door::Door>(&oid) {
             return crate::game_loop::combat::door_collision_radius(world, door.door_id);
         }
         world
@@ -31,11 +28,11 @@ fn step_context(world: &crate::world::World, id: i32) -> StepContext {
             .get_component::<Collision>(&oid)
             .map_or(0.0, |c| c.radius)
     };
-    use crate::model::components::combat::{Intent, TargetRef};
-    let attack_target = if world.objects.has_component::<crate::model::Player>(&id) {
+    use data::model::components::combat::{Intent, TargetRef};
+    let attack_target = if world.objects.has_component::<data::model::Player>(&id) {
         let attacking = matches!(
             world.objects.get_component::<Intent>(&id),
-            Some(Intent(crate::model::PlayerIntent::Attack { .. }))
+            Some(Intent(data::model::PlayerIntent::Attack { .. }))
         );
         match world.objects.get_component::<TargetRef>(&id) {
             Some(TargetRef(target)) if attacking => *target,
@@ -44,8 +41,8 @@ fn step_context(world: &crate::world::World, id: i32) -> StepContext {
     } else {
         world
             .objects
-            .get_component::<crate::model::npc::NpcAi>(&id)
-            .filter(|ai| ai.intention == crate::model::npc::NpcIntention::Attack && ai.target != 0)
+            .get_component::<data::model::npc::NpcAi>(&id)
+            .filter(|ai| ai.intention == data::model::npc::NpcIntention::Attack && ai.target != 0)
             .map(|ai| ai.target)
     };
     let collision = match attack_target {
@@ -54,8 +51,8 @@ fn step_context(world: &crate::world::World, id: i32) -> StepContext {
     };
     let flying = world
         .objects
-        .get_component::<crate::model::Player>(&id)
-        .is_some_and(crate::model::Player::is_flying)
+        .get_component::<data::model::Player>(&id)
+        .is_some_and(data::model::Player::is_flying)
         || crate::game_loop::npc::npc_template(world, id).is_some_and(|t| t.flying);
     StepContext {
         collision,
@@ -152,8 +149,8 @@ pub struct TickOutcome {
 /// follow (route segments, the arrival `MoveToLocation`, an attackable's
 /// once-a-second chase resend) are the caller's.
 pub fn tick(world: &mut crate::world::World) -> TickOutcome {
-    use crate::model::components::space::{Movement, Position};
-    use crate::model::components::stats::Speeds;
+    use data::model::components::space::{Movement, Position};
+    use data::model::components::stats::Speeds;
     let now = world.tick;
     let mut out = TickOutcome::default();
     let mut arrived: Vec<i32> = Vec::new();
@@ -165,8 +162,8 @@ pub fn tick(world: &mut crate::world::World) -> TickOutcome {
     let mut mover_ids: Vec<i32> = Vec::new();
     world.objects.for_each_mut::<(
         &Movement,
-        Option<&crate::model::Player>,
-        Option<&crate::model::npc::Npc>,
+        Option<&data::model::Player>,
+        Option<&data::model::npc::Npc>,
     )>(|(_, player, npc)| {
         if let Some(id) = player.map(|p| p.object_id).or(npc.map(|n| n.object_id)) {
             mover_ids.push(id);
@@ -180,8 +177,8 @@ pub fn tick(world: &mut crate::world::World) -> TickOutcome {
         &mut Movement,
         &mut Position,
         Option<&Speeds>,
-        Option<&crate::model::Player>,
-        Option<&crate::model::npc::Npc>,
+        Option<&data::model::Player>,
+        Option<&data::model::npc::Npc>,
     )>(|(mut m, mut pos, speeds, player, npc)| {
         let object_id = player.map(|p| p.object_id).or(npc.map(|n| n.object_id));
         let Some(ctx) = object_id.and_then(|id| contexts.get(&id).copied()) else {
@@ -239,7 +236,7 @@ pub fn tick(world: &mut crate::world::World) -> TickOutcome {
 /// the step: one with a spawn is teleported onto it, its lists cleared and
 /// its AI idle; a spawnless one (a minion) just stops where it stood.
 fn layer_jump_guard(world: &mut crate::world::World, jumps: Vec<(i32, (i32, i32, i32))>) {
-    use crate::model::components::space::{Movement, Position};
+    use data::model::components::space::{Movement, Position};
     for (id, (px, py, pz)) in jumps {
         let Some(t) = crate::game_loop::npc::npc_template(world, id) else {
             continue;
@@ -264,7 +261,7 @@ fn layer_jump_guard(world: &mut crate::world::World, jumps: Vec<(i32, (i32, i32,
         }
         let Some(spawn) = world
             .objects
-            .get_component::<crate::model::npc::Npc>(&id)
+            .get_component::<data::model::npc::Npc>(&id)
             .map(|n| n.spawn_loc)
         else {
             continue;

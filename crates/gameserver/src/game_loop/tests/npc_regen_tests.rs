@@ -3,7 +3,7 @@
 
 use super::*;
 
-use crate::model::components::stats::Vitals;
+use data::model::components::stats::Vitals;
 
 const PLAYER: i32 = 2001;
 const CID: u32 = 1;
@@ -13,7 +13,7 @@ const RAID_ID: i32 = 43001;
 fn regen_world() -> (World, db::CmdRx, UnboundedReceiver<LoginLinkCommand>) {
     let (mut world, db, l) = combat_test_world();
     for (id, type_name) in [(MOB_ID, "Monster"), (RAID_ID, "RaidBoss")] {
-        let mut t = crate::data::npc_data::default_template(id);
+        let mut t = data::npc_data::default_template(id);
         t.type_name = type_name.into();
         t.name = format!("Regen {id}");
         t.level = 20;
@@ -225,7 +225,7 @@ fn real_dist_templates_carry_regen() {
 /// +100 % pump and a flat +1.5 is `8.5 × 2 + 1.5` = 18.5 per tick; MP 2 × 2 = 4.
 #[test]
 fn regen_buffs_move_an_npcs_rate() {
-    use crate::model::stats::{Stat, StatModifierType};
+    use data::model::stats::{Stat, StatModifierType};
     let (mut world, _db, _l) = regen_world();
     let oid = place(&mut world, MOB_ID, 500.0);
     world
@@ -233,7 +233,7 @@ fn regen_buffs_move_an_npcs_rate() {
         .get_component_mut::<Vitals>(&oid)
         .unwrap()
         .cur_mp = 100.0;
-    let effect = |stat, mode, amount| crate::model::skill::effects::StatModifierEffect {
+    let effect = |stat, mode, amount| data::model::skill::effects::StatModifierEffect {
         stat,
         mode,
         amount,
@@ -245,8 +245,8 @@ fn regen_buffs_move_an_npcs_rate() {
     };
     world.objects.add_components(
         &oid,
-        crate::model::components::skills::Buffs(vec![
-            crate::model::skill::active_buff::ActiveBuff::passive_pump(
+        data::model::components::skills::Buffs(vec![
+            data::model::skill::active_buff::ActiveBuff::passive_pump(
                 1,
                 1,
                 vec![

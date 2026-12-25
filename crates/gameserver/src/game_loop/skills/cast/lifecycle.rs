@@ -16,15 +16,15 @@ use crate::game_loop::{helpers, npc};
 
 use crate::game_loop::skills::effects::apply_skill_effects;
 use crate::game_loop::space::position;
-use crate::model::Player;
-use crate::model::components::combat::Casting;
-use crate::model::components::space::Position;
-use crate::model::components::stats::Vitals;
-use crate::model::skill::Skill;
-use crate::model::ticks::ms_to_ticks;
-use crate::network::server_packets;
 use crate::scheduler::ScheduledTask;
 use crate::world::World;
+use data::model::Player;
+use data::model::components::combat::Casting;
+use data::model::components::space::Position;
+use data::model::components::stats::Vitals;
+use data::model::skill::Skill;
+use data::model::ticks::ms_to_ticks;
+use network::server_packets;
 
 /// A cast task's `CastState` if it's still the live one (seq matches);
 /// stale/aborted tasks resolve to `None` and no-op.
@@ -32,7 +32,7 @@ pub(crate) fn live_cast(
     world: &World,
     player_object_id: i32,
     cast_seq: u64,
-) -> Option<crate::model::CastState> {
+) -> Option<data::model::CastState> {
     world
         .objects
         .get_component::<Casting>(&player_object_id)
@@ -48,7 +48,7 @@ pub(super) fn live_cast_skill(
     world: &World,
     player_object_id: i32,
     cast_seq: u64,
-) -> Option<(crate::model::CastState, Skill)> {
+) -> Option<(data::model::CastState, Skill)> {
     let cast = live_cast(world, player_object_id, cast_seq)?;
     let skill = world
         .data
@@ -153,15 +153,15 @@ pub(crate) fn skill_see_react(
         // standing in for `getTarget()`.
         let fighting = world
             .objects
-            .get_component::<crate::model::npc::NpcAi>(&witness)
-            .is_some_and(|ai| ai.intention == crate::model::npc::NpcIntention::Attack)
+            .get_component::<data::model::npc::NpcAi>(&witness)
+            .is_some_and(|ai| ai.intention == data::model::npc::NpcIntention::Attack)
             && npc::npc_template(world, witness).is_some_and(|tpl| tpl.is_auto_attackable())
             // `npc.isAttackable() && !npc.isFakePlayer()`.
             && !crate::game_loop::npc::fake_player::is_fake(world, witness);
         if skill.effect_point > 0 && fighting {
             let npc_target = world
                 .objects
-                .get_component::<crate::model::npc::AggroList>(&witness)
+                .get_component::<data::model::npc::AggroList>(&witness)
                 .and_then(|a| a.most_hated());
             let relevant = affected
                 .iter()
@@ -210,7 +210,7 @@ pub(crate) fn handle_skill_launch(world: &mut World, player_object_id: i32, cast
         {
             let caster_radius = world
                 .objects
-                .get_component::<crate::model::components::space::Collision>(&player_object_id)
+                .get_component::<data::model::components::space::Collision>(&player_object_id)
                 .map_or(0.0, |c| c.radius);
             let (dx, dy, dz) = (
                 f64::from(spot.x - caster_pos.x),
@@ -388,7 +388,7 @@ pub(crate) fn handle_skill_finish(world: &mut World, player_object_id: i32, cast
     {
         let taken = world
             .objects
-            .get_component_mut::<crate::model::inventory::Inventory>(&player_object_id)
+            .get_component_mut::<data::model::inventory::Inventory>(&player_object_id)
             .and_then(|inv| {
                 inv.remove_by_object_id(
                     cast.trigger_item_object_id,
@@ -468,7 +468,7 @@ pub(crate) fn handle_skill_finish(world: &mut World, player_object_id: i32, cast
                     player_object_id,
                     target_oid,
                     Some(&skill),
-                    crate::data::item_data::template::ItemSkillType::OnMagicSkill,
+                    data::item_data::template::ItemSkillType::OnMagicSkill,
                 );
             }
             crate::game_loop::skills::effects::fire_option_cast_triggers(
@@ -533,7 +533,7 @@ pub(crate) fn handle_skill_finish(world: &mut World, player_object_id: i32, cast
     // Caster-scoped, so once per cast rather than per affected target.
     if skill.is_bad()
         && !skill.without_action
-        && skill.target_type != crate::model::skill::target::TargetType::DoorTreasure
+        && skill.target_type != data::model::skill::target::TargetType::DoorTreasure
     {
         crate::game_loop::combat::refresh_attack_stance(world, player_object_id);
     }
@@ -668,7 +668,7 @@ pub(crate) fn handle_cast_end(world: &mut World, player_object_id: i32, cast_seq
     // for during the cast runs from `stop_casting` and is not overridden.
     let next_intention = world
         .objects
-        .has_component::<crate::model::components::combat::QueuedAction>(&player_object_id);
+        .has_component::<data::model::components::combat::QueuedAction>(&player_object_id);
     stop_casting(world, player_object_id);
     // `SkillCaster.finishSkill`'s "Attack target after skill use" block, which
     // is why a Power Strike leaves you swinging rather than standing still,
@@ -721,7 +721,7 @@ fn resume_action_after_cast(
     skill_sub_level: i32,
     shift: bool,
 ) {
-    use crate::model::skill::NextAction;
+    use data::model::skill::NextAction;
 
     let Some(skill) = world
         .data

@@ -2,10 +2,10 @@
 //! `heal`, and the `amount` default that keeps an amount-less stat buff alive.
 
 use super::*;
-use crate::model::components::skills::Buffs;
-use crate::model::skill::Skill;
-use crate::model::skill::effects::{SkillEffect, StatModifierEffect};
-use crate::model::stats::{Stat, StatModifierType};
+use data::model::components::skills::Buffs;
+use data::model::skill::Skill;
+use data::model::skill::effects::{SkillEffect, StatModifierEffect};
+use data::model::stats::{Stat, StatModifierType};
 
 const PLAYER: i32 = 3001;
 const CID: u32 = 1;
@@ -16,7 +16,7 @@ fn max_vital_buff(id: i32, stat: Stat, amount: f64) -> Skill {
     Skill {
         id,
         level: 1,
-        operate_type: crate::model::skill::target::OperateType::Active,
+        operate_type: data::model::skill::target::OperateType::Active,
         is_continuous: true,
         abnormal_time: 600,
         abnormal_type: format!("TEST_MAX_VITAL_{id}"),
@@ -143,7 +143,7 @@ fn an_hp_blocked_bearer_is_not_healed() {
 /// at zero.
 #[test]
 fn a_negative_max_cp_heal_takes_cp_away() {
-    use crate::model::components::stats::PlayerVitals;
+    use data::model::components::stats::PlayerVitals;
     let (mut world, ..) = combat_test_world();
     let _rx = ingame_caster(&mut world, CID, PLAYER, 0, 0);
     let buff = max_vital_buff(9834, Stat::MaxCp, -50.0);

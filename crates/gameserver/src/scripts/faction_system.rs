@@ -38,7 +38,7 @@ fn page(ctx: &QuestCtx, file: &str, names: &[(&str, &str)]) -> String {
     let player_name = ctx
         .world
         .objects
-        .get_component::<crate::model::Player>(&ctx.player)
+        .get_component::<data::model::Player>(&ctx.player)
         .map(|p| p.name.clone())
         .unwrap_or_default();
     names.iter().fold(
@@ -121,8 +121,7 @@ impl QuestScript for FactionSystem {
                 let text = &texts[ctx.world.draw(texts.len() as i32) as usize];
                 use crate::game_loop::npc::say;
                 if let Some(display_id) = say::display_id(ctx.world, ctx.npc) {
-                    let pkt =
-                        crate::network::server_packets::npc_say_text(ctx.npc, display_id, text);
+                    let pkt = network::server_packets::npc_say_text(ctx.npc, display_id, text);
                     say::send_within(ctx.world, ctx.npc, &pkt, SPEAK_RADIUS);
                 }
                 None

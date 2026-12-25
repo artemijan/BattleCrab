@@ -25,8 +25,8 @@ use crate::game_loop::npc::bosses::grand_boss::{ANAKIM, LILITH};
 use crate::game_loop::quests::{QuestCtx, QuestScript};
 use crate::game_loop::siege::next_siege_millis;
 use crate::game_loop::space::position::pos_of;
-use crate::model::components::combat::Casting;
 use crate::world::World;
+use data::model::components::combat::Casting;
 
 const REMNANT: i32 = 19490;
 /// Teleport.
@@ -397,7 +397,7 @@ impl QuestScript for Necropolis {
         if let Some(n) = ctx
             .world
             .objects
-            .get_component_mut::<crate::model::npc::Npc>(&npc)
+            .get_component_mut::<data::model::npc::Npc>(&npc)
         {
             n.spawn_loc = (x, y, z);
         }

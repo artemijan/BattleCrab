@@ -3,8 +3,8 @@
 
 use super::*;
 
-use crate::data::zone_data::{DamageZoneParams, SwampZoneParams, Zone, ZoneKind};
-use crate::model::components::stats::{Speeds, Vitals};
+use data::model::components::stats::{Speeds, Vitals};
+use data::zone_data::{DamageZoneParams, SwampZoneParams, Zone, ZoneKind};
 
 const PLAYER: i32 = 2001;
 const CID: u32 = 1;
@@ -334,7 +334,7 @@ fn a_castle_swamp_is_inert_outside_a_siege() {
 /// tick reads the stat at all.
 #[test]
 fn the_area_damage_stat_scales_zone_ticks() {
-    use crate::model::stats::Stat;
+    use data::model::stats::Stat;
 
     let burn_with = |vuln: Option<f64>| -> f64 {
         let (mut world, _db, _l) = combat_test_world();

@@ -8,11 +8,11 @@ use crate::game_loop::helpers::announce_to_all_online;
 use crate::game_loop::npc::despawn_npc_by_oid;
 use crate::game_loop::npc::npc_id_of;
 use crate::game_loop::space::position::pos_of;
-use crate::model::ticks::ms_to_ticks;
-use crate::network::server_packets;
 use crate::scheduler::ScheduledTask;
 use crate::session::ClientSession;
 use crate::world::World;
+use data::model::ticks::ms_to_ticks;
+use network::server_packets;
 
 /// Boot: the Mammons' script ctor fires its beat once. Eilhalder von
 /// Hellmann's day/night watch starts here too, treating boot as a transition
@@ -20,7 +20,7 @@ use crate::world::World;
 pub(crate) fn spawn_at_boot(world: &mut World) {
     respawn_mammons(world);
     (world.script_hooks.spawn_at_boot)(world);
-    let night = crate::model::game_time::is_night_at(commons::util::now_millis());
+    let night = data::model::game_time::is_night_at(commons::util::now_millis());
     // `ai/others/Spawns/DayNightSpawns.onSpawnActivate` — place the half of
     // every day/night template that matches the phase we booted into.
     super::spawn_scripts::activate_at_boot(world);
@@ -48,8 +48,8 @@ pub(crate) fn handle_fog_refresh(world: &mut World) {
 pub fn find_by_npc_id(world: &mut World, npc_id: i32) -> Option<i32> {
     let mut found = None;
     world.objects.for_each_mut::<(
-        &crate::model::npc::Npc,
-        &crate::model::components::space::Position,
+        &data::model::npc::Npc,
+        &data::model::components::space::Position,
     )>(|(n, _)| {
         if n.npc_id == npc_id {
             found = Some(n.object_id);
@@ -210,7 +210,7 @@ pub(crate) fn handle_castle_mass_teleport(world: &mut World, npc_oid: i32) {
         };
         let other_pos = world
             .objects
-            .get_component::<crate::model::components::space::Position>(&s.player_object_id());
+            .get_component::<data::model::components::space::Position>(&s.player_object_id());
         let Some(p) = other_pos else { continue };
         let other_region = world
             .data
@@ -227,7 +227,7 @@ pub(crate) fn handle_castle_mass_teleport(world: &mut World, npc_oid: i32) {
     // `npc.setScriptValue(0)` — the gatekeeper is armable again.
     if let Some(n) = world
         .objects
-        .get_component_mut::<crate::model::npc::Npc>(&npc_oid)
+        .get_component_mut::<data::model::npc::Npc>(&npc_oid)
     {
         n.script_value = 0;
     }
@@ -249,7 +249,7 @@ const EILHALDER_DESPAWN_RETRY_TICKS: u64 = 300;
 /// The minute beat: fire the transition handler when day/night flipped,
 /// re-arm carrying the new state (state lives in the task itself).
 pub(crate) fn handle_day_night_check(world: &mut World, was_night: bool) {
-    let night = crate::model::game_time::is_night_at(commons::util::now_millis());
+    let night = data::model::game_time::is_night_at(commons::util::now_millis());
     if night != was_night {
         // Java fires `OnDayNightChange` to every listener: the day/night spawn
         // groups swap, and Eilhalder von Hellmann comes or goes.
@@ -280,7 +280,7 @@ pub(crate) fn eilhalder_on_day_night_change(world: &mut World, night: bool) {
     let alive = find_by_npc_id(world, EILHALDER).and_then(|oid| {
         world
             .objects
-            .get_component::<crate::model::components::stats::Vitals>(&oid)
+            .get_component::<data::model::components::stats::Vitals>(&oid)
             .map(|v| (oid, !v.dead))
     });
     match alive {
@@ -350,14 +350,14 @@ pub(crate) fn arm_guard_walk(world: &mut World, npc_oid: i32) {
 pub(crate) fn handle_guard_random_walk(world: &mut World, npc_oid: i32) {
     let Some(spawn) = world
         .objects
-        .get_component::<crate::model::npc::Npc>(&npc_oid)
+        .get_component::<data::model::npc::Npc>(&npc_oid)
         .map(|n| n.spawn_loc)
     else {
         return; // despawned — the beat dies with it
     };
     let alive = world
         .objects
-        .get_component::<crate::model::components::stats::Vitals>(&npc_oid)
+        .get_component::<data::model::components::stats::Vitals>(&npc_oid)
         .is_some_and(|v| !v.dead);
     if alive && !npc_in_combat(world, npc_oid) {
         // `Util.getRandomPosition(spawnLoc, 0, MAX_DRIFT_RANGE)`: an

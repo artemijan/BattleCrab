@@ -1,11 +1,11 @@
 //! Object/session/name/template lookups.
 
 use crate::game_loop::npc;
-use crate::model;
-use crate::model::Player;
-use crate::model::npc::Npc;
 use crate::session::ClientSession;
 use crate::world::World;
+use data::model;
+use data::model::Player;
+use data::model::npc::Npc;
 /// The client id of the in-game session linked to a `Player`, or `None` if
 /// they've disconnected since the task was scheduled (dead-id ⇒ no-op, per
 /// the scheduler's contract).
@@ -212,7 +212,7 @@ pub(crate) fn set_account_var(world: &mut World, object_id: i32, key: &str, valu
             world.objects.add_components(&object_id, v);
         }
     }
-    let _ = world.db.send(crate::db::DbCommand::StoreAccountVar {
+    let _ = world.db.send(db::DbCommand::StoreAccountVar {
         account_name: account,
         var: key.to_string(),
         value,
@@ -233,7 +233,7 @@ pub(crate) fn unset_account_var(world: &mut World, object_id: i32, key: &str) {
         .get_component_mut::<model::components::player::AccountVariables>(&object_id)
         .is_some_and(|v| v.0.remove(key).is_some());
     if removed {
-        let _ = world.db.send(crate::db::DbCommand::DeleteAccountVar {
+        let _ = world.db.send(db::DbCommand::DeleteAccountVar {
             account_name: account,
             var: key.to_string(),
         });
@@ -347,15 +347,15 @@ pub fn player(world: &World, object_id: i32) -> Option<&Player> {
 /// `Player.getRace()` — the race decoded from the ordinal the component stores.
 /// `None` for a non-player object; also for an ordinal outside the enum, which
 /// no character-create or load path can produce.
-pub(crate) fn player_race(world: &World, object_id: i32) -> Option<crate::enums::Race> {
-    player(world, object_id).and_then(|p| crate::enums::Race::from_ordinal(p.race))
+pub(crate) fn player_race(world: &World, object_id: i32) -> Option<data::enums::Race> {
+    player(world, object_id).and_then(|p| data::enums::Race::from_ordinal(p.race))
 }
 
 /// [`player_race`] with the port's established Human fallback, for the callers
 /// that need a race to index a table (`MapRegion::town_respawn`) and have no
 /// meaningful branch for "no race" — Java's `getRace()` cannot fail there.
-pub(crate) fn player_race_or_human(world: &World, object_id: i32) -> crate::enums::Race {
-    player_race(world, object_id).unwrap_or(crate::enums::Race::Human)
+pub(crate) fn player_race_or_human(world: &World, object_id: i32) -> data::enums::Race {
+    player_race(world, object_id).unwrap_or(data::enums::Race::Human)
 }
 
 pub(crate) fn level_of(world: &World, object_id: i32) -> Option<i32> {
@@ -396,7 +396,7 @@ pub(crate) fn instance_of(world: &World, object_id: i32) -> i32 {
 /// Java `Player.hasItemRequest()`: an enchant, attribute, shape-shifting or
 /// compound window is open.
 pub(crate) fn has_item_request(world: &World, object_id: i32) -> bool {
-    use crate::model::components::commerce::{
+    use data::model::components::commerce::{
         CompoundRequest, EnchantItemAttributeRequest, EnchantRequest, ShapeShiftRequest,
     };
     world.objects.has_component::<CompoundRequest>(&object_id)
@@ -413,7 +413,7 @@ pub(crate) fn has_item_request(world: &World, object_id: i32) -> bool {
 pub(crate) fn allows_transaction(world: &World, object_id: i32) -> bool {
     world
         .objects
-        .get_component::<crate::model::Player>(&object_id)
+        .get_component::<data::model::Player>(&object_id)
         .is_some_and(|p| p.access_level_def(&world.data).allow_transaction)
 }
 

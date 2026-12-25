@@ -15,9 +15,9 @@ use crate::game_loop::quests::{QuestCtx, QuestScript};
 use crate::game_loop::space::position::maybe_position;
 use crate::game_loop::space::zones::players_in_zone;
 use crate::game_loop::upkeep::global_vars;
-use crate::network::enter_world::event_trigger;
-use crate::network::server_packets::earthquake;
 use crate::world::World;
+use network::enter_world::event_trigger;
+use network::server_packets::earthquake;
 
 const MONSTERS: [i32; 17] = [
     19574, 23354, 23355, 23356, 23357, 23358, 23360, 23361, 23362, 23363, 23364, 23365, 23367,
@@ -132,7 +132,7 @@ impl QuestScript for EnchantedMegaliths {
         let spawn = ctx
             .world
             .objects
-            .get_component::<crate::model::npc::Npc>(&ctx.npc)
+            .get_component::<data::model::npc::Npc>(&ctx.npc)
             .and_then(|n| ctx.world.data.spawn_data.spawns.get(n.spawn_ref.0));
         if spawn.is_some_and(|s| s.name.as_deref() == Some(GUARDS)) {
             let title = Some("Abnormal Magic Circle".to_string());

@@ -2,11 +2,11 @@
 //! `PhysicalDamageSaveHp`, from Salvation's Java (Essence has none of them).
 
 use super::*;
-use crate::model::components::stats::{BaseStats, Speeds};
-use crate::model::skill::Skill;
-use crate::model::skill::effects::SkillEffect;
-use crate::model::skill::target::OperateType;
-use crate::model::stats::{Stat, StatModifierType};
+use data::model::components::stats::{BaseStats, Speeds};
+use data::model::skill::Skill;
+use data::model::skill::effects::SkillEffect;
+use data::model::skill::target::OperateType;
+use data::model::stats::{Stat, StatModifierType};
 
 const PLAYER: i32 = 3001;
 
@@ -39,10 +39,10 @@ fn player_world() -> (World, UnboundedReceiver<bytes::Bytes>) {
     (world, rx)
 }
 
-fn player(world: &World) -> &crate::model::Player {
+fn player(world: &World) -> &data::model::Player {
     world
         .objects
-        .get_component::<crate::model::Player>(&PLAYER)
+        .get_component::<data::model::Player>(&PLAYER)
         .unwrap()
 }
 
@@ -82,7 +82,7 @@ fn vitality_recovers_only_in_a_peace_zone() {
     effects::apply_skill_effects(&mut world, PLAYER, PLAYER, &skill);
     world
         .objects
-        .get_component_mut::<crate::model::Player>(&PLAYER)
+        .get_component_mut::<data::model::Player>(&PLAYER)
         .unwrap()
         .vitality_points = 1000;
 
@@ -92,9 +92,9 @@ fn vitality_recovers_only_in_a_peace_zone() {
 
     world
         .objects
-        .get_component_mut::<crate::model::components::space::ZoneFlags>(&PLAYER)
+        .get_component_mut::<data::model::components::space::ZoneFlags>(&PLAYER)
         .unwrap()
-        .mask |= crate::data::zone_data::ZoneKind::Peace.bit();
+        .mask |= data::zone_data::ZoneKind::Peace.bit();
     let chain = effects::damage::tick_chain(&world, PLAYER, 9840);
     effects::handle_dam_over_time_tick(&mut world, PLAYER, PLAYER, 9840, 1, chain);
     assert_eq!(player(&world).vitality_points, 1100, "in town");
@@ -102,7 +102,7 @@ fn vitality_recovers_only_in_a_peace_zone() {
 
 fn dex_buff(id: i32, with_speed_bonus: bool) -> Skill {
     let m = |stat: Stat, amount: f64| {
-        SkillEffect::StatModifier(crate::model::skill::effects::StatModifierEffect {
+        SkillEffect::StatModifier(data::model::skill::effects::StatModifierEffect {
             stat,
             mode: StatModifierType::Diff,
             amount,
@@ -211,7 +211,7 @@ fn set_book(world: &mut World, skills: &[(i32, i32)]) {
     }
     let book = &mut world
         .objects
-        .get_component_mut::<crate::model::components::skills::SkillBook>(&PLAYER)
+        .get_component_mut::<data::model::components::skills::SkillBook>(&PLAYER)
         .unwrap()
         .0;
     book.clear();
@@ -221,7 +221,7 @@ fn set_book(world: &mut World, skills: &[(i32, i32)]) {
 fn unbind_level(world: &World) -> Option<i32> {
     world
         .objects
-        .get_component::<crate::model::components::skills::SkillBook>(&PLAYER)
+        .get_component::<data::model::components::skills::SkillBook>(&PLAYER)
         .unwrap()
         .0
         .get(&1904)
@@ -267,7 +267,7 @@ fn add_skill_by_skill_needs_the_existing_skill_untransformed() {
     set_book(&mut world, &[(1904, 1), (19244, 1)]);
     world
         .objects
-        .get_component_mut::<crate::model::Player>(&PLAYER)
+        .get_component_mut::<data::model::Player>(&PLAYER)
         .unwrap()
         .transform_id = 1;
     crate::game_loop::stats::passive_skills::refresh_conditioned_passives(&mut world, PLAYER);
@@ -279,7 +279,7 @@ fn add_skill_by_skill_needs_the_existing_skill_untransformed() {
 /// without one of their own.
 #[test]
 fn power_of_sayha_goes_to_the_summoned_portal() {
-    use crate::model::components::summons::SummonerRef;
+    use data::model::components::summons::SummonerRef;
     let (mut world, _rx) = player_world();
     world.data.npc_data = dist::npcs_owned();
     assert!(effects_of(9373).iter().any(|e| matches!(
@@ -326,7 +326,7 @@ fn an_item_pack_gives_its_enchanted_item() {
     effects::apply_skill_effects(&mut world, PLAYER, PLAYER, &pack);
     let inv = world
         .objects
-        .get_component::<crate::model::inventory::Inventory>(&PLAYER)
+        .get_component::<data::model::inventory::Inventory>(&PLAYER)
         .unwrap();
     let item = inv
         .items()

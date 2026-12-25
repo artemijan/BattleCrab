@@ -41,7 +41,7 @@ pub(super) fn balok(world: &mut World, id: i32) -> i32 {
     let balok = alive(world, id, BALOK)[0];
     world
         .objects
-        .add_components(&balok, crate::model::components::combat::CoreAiDisabled);
+        .add_components(&balok, data::model::components::combat::CoreAiDisabled);
     balok
 }
 

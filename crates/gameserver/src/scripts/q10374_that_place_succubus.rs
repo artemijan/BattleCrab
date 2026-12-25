@@ -4,7 +4,7 @@
 //! once, from 80 on the third class. F176 on the start button.
 
 use crate::game_loop::quests::{QuestCtx, QuestScript};
-use crate::network::server_packets::quest_sounds;
+use network::server_packets::quest_sounds;
 
 const ANDREI: i32 = 31292;
 const AGNES: i32 = 31588;

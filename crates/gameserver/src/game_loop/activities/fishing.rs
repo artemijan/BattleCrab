@@ -9,25 +9,25 @@
 //! `WaterZone` under the bob, whose top is the bob's z; with geodata loaded
 //! the ground there must not rise above that surface.
 
-use crate::data::item_data::kinds::WeaponType;
-use crate::data::zone_data::ZoneKind;
 use crate::game_loop::character::inventory;
 use crate::game_loop::items;
 use crate::game_loop::space::position::maybe_position;
 use crate::game_loop::space::zones::in_zone;
-use crate::model::Player;
-use crate::model::ShotType;
-use crate::model::components::player::FishingSession;
-use crate::model::components::space::ZoneFlags;
-use crate::model::inventory::{Inventory, PaperdollSlot};
-use crate::network::server_packets as sp;
-use crate::network::server_packets::sm_ids;
 use crate::scheduler::ScheduledTask;
 use crate::world::World;
+use data::item_data::kinds::WeaponType;
+use data::model::Player;
+use data::model::ShotType;
+use data::model::components::player::FishingSession;
+use data::model::components::space::ZoneFlags;
+use data::model::inventory::{Inventory, PaperdollSlot};
+use data::zone_data::ZoneKind;
+use network::server_packets as sp;
+use network::server_packets::sm_ids;
 
 use crate::game_loop::helpers::{client_for_player, send_sm_bare_to_player, send_to_player};
 use crate::game_loop::net::broadcast;
-use crate::model::ticks::ms_to_ticks;
+use data::model::ticks::ms_to_ticks;
 
 // FishingEndReason (Java `getReason()` values).
 const REASON_LOSE: u8 = 0;
@@ -174,11 +174,11 @@ fn rnd_between_f64(world: &World, min: f64, max: f64) -> f64 {
 pub(crate) fn in_boat(world: &World, player: i32) -> bool {
     world
         .objects
-        .get_component::<crate::model::boat::InVehicle>(&player)
+        .get_component::<data::model::boat::InVehicle>(&player)
         .is_some_and(|v| {
             world
                 .objects
-                .has_component::<crate::model::boat::Boat>(&v.boat_object_id)
+                .has_component::<data::model::boat::Boat>(&v.boat_object_id)
         })
 }
 
@@ -453,7 +453,7 @@ fn award_catch(world: &mut World, player: i32, client_id: u32, bait: i32) {
     let bonus = crate::game_loop::helpers::stat_mul(
         world,
         player,
-        crate::model::stats::Stat::FishingExpSpBonus,
+        data::model::stats::Stat::FishingExpSpBonus,
     );
     let fd = &world.data.fishing_data;
     let (xp_min, xp_max, sp_min, sp_max) = (

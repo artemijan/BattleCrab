@@ -35,9 +35,9 @@
 use crate::game_loop::time::{MILLIS_PER_DAY, MILLIS_PER_HOUR, MILLIS_PER_MINUTE};
 use tracing::info;
 
-use crate::model::ticks::ms_to_ticks;
 use crate::scheduler::ScheduledTask;
 use crate::world::World;
+use data::model::ticks::ms_to_ticks;
 
 /// `ServerRestartManager`'s constructor: of every `HH:MM` in
 /// `ServerRestartSchedule`, pick the **soonest** future occurrence — skipping
@@ -151,9 +151,9 @@ pub(crate) fn send_login_notice(world: &World, client_id: u32) {
         &cfg.server_restart_schedule,
         &cfg.server_restart_days,
     );
-    let say = crate::network::server_packets::creature_say(
+    let say = network::server_packets::creature_say(
         0,
-        crate::enums::ChatType::Battlefield,
+        data::enums::ChatType::Battlefield,
         "[SERVER]",
         &format!("Next restart is scheduled at {when}."),
         None,

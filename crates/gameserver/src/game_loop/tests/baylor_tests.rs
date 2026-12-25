@@ -9,8 +9,8 @@ use crate::game_loop::npc::npc_do_die;
 use crate::game_loop::quests::handle_creature_see_sweep;
 use crate::game_loop::space::instances;
 use crate::game_loop::space::position::{pos_of, set_position};
-use crate::model::components::combat::CoreAiDisabled;
-use crate::network::server_packets::sm_ids;
+use data::model::components::combat::CoreAiDisabled;
+use network::server_packets::sm_ids;
 
 const SCRIPT: &str = "BaylorWarzone";
 const BAYLOR: i32 = 29213;

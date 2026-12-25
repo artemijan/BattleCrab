@@ -7,28 +7,28 @@
 //! `RequestListPartyMatchingWaitingRoom` (ex 0x31), against
 //! `model/matching/PartyMatchingRoom` + `MatchingRoomManager`.
 //!
-//! State lives in [`crate::model::matching_room`] on `World`; a player's
+//! State lives in [`data::model::matching_room`] on `World`; a player's
 //! membership is derived from the room registry rather than mirrored on the
 //! player (Java's `Player._matchingRoom`), so the two can never disagree.
 
 use crate::game_loop::helpers::{
     get_others_in_matching_room, send_sm_to_player as send_sm, send_to_player as send,
 };
-use crate::model::components;
+use data::model::components;
 // Called on every room membership change, because Java's
 // `broadcastUserInfo(UserInfoType.CLAN)` carries the `isInMatchingRoom` flag in
 // the CLAN block.
 use crate::game_loop::character::player_info;
 use crate::game_loop::helpers::player_name_or_empty;
 use crate::game_loop::space::instances;
-use crate::model::Player;
+use data::model::Player;
 
-use crate::model::matching_room::{MatchingMemberType, RoomKind, RoomLevelFilter};
-use crate::network::client_packets as cp;
-use crate::network::server_packets::{
+use crate::world::World;
+use data::model::matching_room::{MatchingMemberType, RoomKind, RoomLevelFilter};
+use network::client_packets as cp;
+use network::server_packets::{
     self, ROOMS_PER_PAGE, RoomListView, RoomMemberView, SmParam, WaitingPlayerView, sm_ids,
 };
-use crate::world::World;
 
 // ---------------------------------------------------------------------------
 // Small lookups
@@ -318,7 +318,7 @@ pub(crate) fn handle_request_party_match_list(world: &mut World, client_id: u32,
                 send(world, player, info);
             }
             broadcast_member_list(world, room_id);
-            player_info::broadcast_user_info_of(world, player, &[crate::enums::UserInfoType::Clan]);
+            player_info::broadcast_user_info_of(world, player, &[data::enums::UserInfoType::Clan]);
 
             // Then `onRoomCreation`: the room list and the "created" SM, and
             // the constructor's history tail.
@@ -476,7 +476,7 @@ fn add_member_party(world: &mut World, room_id: i32, player: i32) -> bool {
     room.members.push(player);
     world.matching_rooms.remove_from_waiting_list(player);
     set_in_room_flag(world, player, true);
-    player_info::broadcast_user_info_of(world, player, &[crate::enums::UserInfoType::Clan]);
+    player_info::broadcast_user_info_of(world, player, &[data::enums::UserInfoType::Clan]);
 
     // Everyone already in the room learns about the newcomer...
     let name = player_name_or_empty(world, player);
@@ -511,7 +511,7 @@ fn remove_member_party(world: &mut World, room_id: i32, player: i32, kicked: boo
         return;
     };
     set_in_room_flag(world, player, false);
-    player_info::broadcast_user_info_of(world, player, &[crate::enums::UserInfoType::Clan]);
+    player_info::broadcast_user_info_of(world, player, &[data::enums::UserInfoType::Clan]);
     // Leaving a room puts you back on the looking-for-party list.
     world.matching_rooms.add_to_waiting_list(player);
 
@@ -576,7 +576,7 @@ fn disband(world: &mut World, room_id: i32) {
         send_sm(world, oid, sm_ids::THE_PARTY_ROOM_HAS_BEEN_DISBANDED, &[]);
         send(world, oid, server_packets::ex_close_party_room());
         set_in_room_flag(world, oid, false);
-        player_info::broadcast_user_info_of(world, oid, &[crate::enums::UserInfoType::Clan]);
+        player_info::broadcast_user_info_of(world, oid, &[data::enums::UserInfoType::Clan]);
         world.matching_rooms.add_to_waiting_list(oid);
     }
 }
@@ -837,12 +837,10 @@ pub(crate) fn record_history(world: &mut World, room_id: i32) {
         .add_history(title.clone(), leader.clone());
     // Java keeps the whole title in the room and the history list; only the
     // `party_matching_history.title` column is `VARCHAR(21)`.
-    let _ = world
-        .db
-        .send(crate::db::DbCommand::InsertPartyMatchingHistory {
-            title: title.chars().take(21).collect(),
-            leader,
-        });
+    let _ = world.db.send(db::DbCommand::InsertPartyMatchingHistory {
+        title: title.chars().take(21).collect(),
+        leader,
+    });
 }
 
 /// `RequestPartyMatchingHistory`: the last rooms created, server-wide.

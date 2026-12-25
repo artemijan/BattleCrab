@@ -6,7 +6,7 @@
 //! that lives in another module is imported from that module by every caller,
 //! never forwarded through this one. A convenience re-export would make
 //! `helpers` look like the home of something it does not own — `ms_to_ticks`
-//! belongs to `crate::model::ticks`, `npc_say` to `npc::say`, and so on.
+//! belongs to `data::model::ticks`, `npc_say` to `npc::say`, and so on.
 
 mod html;
 mod lookup;

@@ -14,7 +14,7 @@
 
 use super::q10751_winds_of_fate_encounters::{ERTHEIA, TOP_CENTER, tutorial_teleport};
 use crate::game_loop::quests::QuestCtx;
-use crate::network::server_packets::{quest_sounds, sm_ids};
+use network::server_packets::{quest_sounds, sm_ids};
 
 const QUEEN_NAVARI_HAS_SENT_A_LETTER: i32 = 575500;
 const KEKROPUS_LETTER_HAS_ARRIVED: i32 = 539051;

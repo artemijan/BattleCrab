@@ -3,10 +3,10 @@
 
 use super::delete_message;
 use crate::game_loop::helpers::send_sm_to_player as send_sm;
-use crate::model::inventory::Inventory;
-use crate::model::ticks::ms_to_ticks;
-use crate::network::server_packets::sm_ids;
 use crate::world::World;
+use data::model::inventory::Inventory;
+use data::model::ticks::ms_to_ticks;
+use network::server_packets::sm_ids;
 // ---------------------------------------------------------------------------
 // Expiry — Java `MessageDeletionTaskManager`
 // ---------------------------------------------------------------------------
@@ -94,7 +94,7 @@ fn return_to_warehouse(world: &mut World, sender_id: i32, container: Inventory) 
     }
     if world
         .objects
-        .has_component::<crate::model::inventory::Warehouse>(&sender_id)
+        .has_component::<data::model::inventory::Warehouse>(&sender_id)
     {
         // Online: into the live container, persisted with the owner. Each
         // item moves whole.
@@ -102,7 +102,7 @@ fn return_to_warehouse(world: &mut World, sender_id: i32, container: Inventory) 
             let catalog = &world.data.item_data;
             if let Some(wh) = world
                 .objects
-                .get_component_mut::<crate::model::inventory::Warehouse>(&sender_id)
+                .get_component_mut::<data::model::inventory::Warehouse>(&sender_id)
             {
                 wh.0.insert_moved(catalog, src.object_id, src, src.count);
             }
@@ -111,7 +111,7 @@ fn return_to_warehouse(world: &mut World, sender_id: i32, container: Inventory) 
     }
     // Offline: park the rows at the warehouse location directly. Additive, so
     // it cannot clobber the rest of their warehouse.
-    let _ = world.db.send(crate::db::DbCommand::StoreOfflineItems {
+    let _ = world.db.send(db::DbCommand::StoreOfflineItems {
         owner_id: sender_id,
         loc: "WAREHOUSE",
         items: rows,

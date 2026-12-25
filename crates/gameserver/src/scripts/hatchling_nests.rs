@@ -10,7 +10,7 @@
 
 use crate::game_loop::quests::{DamageReturn, QuestCtx, QuestScript};
 use crate::game_loop::skills::expertise;
-use crate::model::components::skills::SkillBook;
+use data::model::components::skills::SkillBook;
 
 pub const NEST: i32 = 269;
 pub const CAGE: i32 = 270;

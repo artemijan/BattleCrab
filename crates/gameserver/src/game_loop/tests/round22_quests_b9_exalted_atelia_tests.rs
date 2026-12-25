@@ -4,7 +4,7 @@
 use super::talking_island_tests::{PLAYER, SPOT, npc_here, ti_world};
 use super::tauti_tests::give_quest;
 use super::*;
-use crate::network::server_packets::quest_sounds;
+use network::server_packets::quest_sounds;
 
 const Q10812: &str = "Q10812_FacingSadness";
 const Q10814: &str = "Q10814_BefittingOfTheStatus";
@@ -27,7 +27,7 @@ fn log_lists(rx: &mut UnboundedReceiver<bytes::Bytes>) -> usize {
         .filter(|p| {
             is_ex(
                 p.as_slice(),
-                crate::network::server_packets::opcodes::EX_QUEST_NPC_LOG_LIST,
+                network::server_packets::opcodes::EX_QUEST_NPC_LOG_LIST,
             )
         })
         .count()

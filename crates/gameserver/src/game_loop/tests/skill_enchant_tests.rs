@@ -7,12 +7,12 @@
 
 use super::*;
 
-use crate::data::enchant_skill_groups::EnchantSkillCost;
-use crate::model::components::skills::SkillEnchants;
-use crate::model::components::stats::Vitals;
-use crate::model::skill::Skill;
-use crate::model::skill::effects::SkillEffect;
-use crate::model::skill::target::{OperateType, TargetType};
+use data::enchant_skill_groups::EnchantSkillCost;
+use data::model::components::skills::SkillEnchants;
+use data::model::components::stats::Vitals;
+use data::model::skill::Skill;
+use data::model::skill::effects::SkillEffect;
+use data::model::skill::target::{OperateType, TargetType};
 
 const CASTER: i32 = 2001;
 const CID: u32 = 1;
@@ -582,7 +582,7 @@ fn enchants_survive_the_load_path() {
     assert_eq!(player.skills.0.get(&SKILL), Some(&40));
     assert_eq!(player.skill_enchants.0.get(&SKILL), Some(&1003));
 
-    let pkt = crate::network::enter_world::skill_list(
+    let pkt = network::enter_world::skill_list(
         &player.skills,
         &player.skill_enchants,
         &model::components::skills::ClanSkills::default(),
@@ -649,7 +649,7 @@ fn enchant_refused_while_busy() {
 /// adds no skill, so it leaves the stamp as it was.
 #[test]
 fn enchant_carries_the_running_cooldown() {
-    use crate::model::components::skills::Reuses;
+    use data::model::components::skills::Reuses;
 
     let (mut world, _db, _l) = cast_test_world();
     let _out = enchanter(&mut world);

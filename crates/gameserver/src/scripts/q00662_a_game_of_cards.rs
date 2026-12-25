@@ -19,7 +19,7 @@
 //! `30845-05` by gem count.
 
 use crate::game_loop::quests::{QuestCtx, QuestScript};
-use crate::network::server_packets::quest_sounds;
+use network::server_packets::quest_sounds;
 
 const KLUMP: i32 = 30845;
 const RED_GEM: i32 = 8765;
@@ -443,7 +443,7 @@ impl QuestScript for Q00662AGameOfCards {
         candidates.extend(ctx.party_members().into_iter().filter(|&m| {
             ctx.world
                 .objects
-                .get_component::<crate::model::components::social::Quests>(&m)
+                .get_component::<data::model::components::social::Quests>(&m)
                 .is_some_and(|q| q.0.contains_key(self.name()))
         }));
         let pick = candidates[ctx.roll(candidates.len() as i32) as usize];

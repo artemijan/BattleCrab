@@ -69,9 +69,9 @@ fn an_unknown_quest_state_is_dropped_from_the_live_component() {
         let mut chr = dummy_char(4201, "Quester");
         chr.quests.insert(
             "NoSuchQuest".to_string(),
-            crate::model::quest::QuestState::default(),
+            data::model::quest::QuestState::default(),
         );
-        let mut bundle = crate::model::Player::from_char(&world.data, &chr);
+        let mut bundle = data::model::Player::from_char(&world.data, &chr);
         assert!(
             bundle.quests.0.contains_key("NoSuchQuest"),
             "the loader hands it over untouched"
@@ -86,7 +86,7 @@ fn an_unknown_quest_state_is_dropped_from_the_live_component() {
         // …and only the True branch queues the row deletion.
         let queued = drain_db(&mut db_rx)
             .iter()
-            .any(|c| matches!(c, crate::db::DbCommand::DeleteQuestRows { .. }));
+            .any(|c| matches!(c, db::DbCommand::DeleteQuestRows { .. }));
         assert_eq!(
             queued, delete_rows,
             "AutoDeleteInvalidQuestData = {delete_rows}: row deletion"
@@ -108,15 +108,13 @@ fn a_known_quest_state_is_left_alone() {
         .expect("the registry has scripts");
 
     let mut chr = dummy_char(4202, "Quester");
-    chr.quests.insert(
-        known.to_string(),
-        crate::model::quest::QuestState::default(),
-    );
+    chr.quests
+        .insert(known.to_string(), data::model::quest::QuestState::default());
     chr.quests.insert(
         "NoSuchQuest".to_string(),
-        crate::model::quest::QuestState::default(),
+        data::model::quest::QuestState::default(),
     );
-    let mut bundle = crate::model::Player::from_char(&world.data, &chr);
+    let mut bundle = data::model::Player::from_char(&world.data, &chr);
     crate::game_loop::client::lobby::drop_invalid_quest_states(&world, &mut bundle, 4202);
 
     assert!(

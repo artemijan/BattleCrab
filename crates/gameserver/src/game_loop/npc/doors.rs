@@ -5,16 +5,16 @@
 //! worker — read); this module flips it and broadcasts the client packets.
 //! Group/child cascades are not ported (this dist declares none).
 
-use crate::data::door_data::DoorOpenMethod;
-use crate::model::components::space::{Position, RegionCell};
-use crate::model::door::Door;
-use crate::model::region::region_of;
-use crate::network::server_packets;
 use crate::scheduler::ScheduledTask;
 use crate::session::ClientSession;
 use crate::world::World;
+use data::door_data::DoorOpenMethod;
+use data::model::components::space::{Position, RegionCell};
+use data::model::door::Door;
+use data::model::region::region_of;
+use network::server_packets;
 
-use crate::model::ticks::ms_to_ticks;
+use data::model::ticks::ms_to_ticks;
 
 /// `Door.sendInfo(player)`: `StaticObjectInfo` + `DoorStatusUpdate` for one
 /// door to one session (enter-world burst, region-cross deltas).
@@ -39,7 +39,7 @@ pub(crate) fn send_door_info(world: &World, session: &ClientSession, door_oid: i
     let gm = match session {
         ClientSession::InGame(s) => world
             .objects
-            .get_component::<crate::model::Player>(&s.player_object_id())
+            .get_component::<data::model::Player>(&s.player_object_id())
             .is_some_and(|p| p.is_gm(&world.data)),
         _ => false,
     };
@@ -63,7 +63,7 @@ pub(crate) fn door_max_hp(world: &World, door: &Door) -> i32 {
         .map_or(1, |t| t.hp_max);
     if world
         .objects
-        .has_component::<crate::model::components::space::InstanceDoorOpen>(&door.object_id)
+        .has_component::<data::model::components::space::InstanceDoorOpen>(&door.object_id)
     {
         return base;
     }
@@ -83,7 +83,7 @@ pub(crate) fn door_max_hp_of(world: &World, door_oid: i32) -> i32 {
 pub(crate) fn door_siege(world: &World, door_oid: i32, show_hp: bool) -> server_packets::DoorSiege {
     let residence = world
         .objects
-        .get_component::<crate::model::components::space::Position>(&door_oid)
+        .get_component::<data::model::components::space::Position>(&door_oid)
         .is_some_and(|p| {
             world
                 .data
@@ -105,7 +105,7 @@ pub(crate) fn door_siege(world: &World, door_oid: i32, show_hp: bool) -> server_
 pub(crate) fn door_open_state(world: &World, door_oid: i32, door_id: i32) -> bool {
     world
         .objects
-        .get_component::<crate::model::components::space::InstanceDoorOpen>(&door_oid)
+        .get_component::<data::model::components::space::InstanceDoorOpen>(&door_oid)
         .map(|s| s.0)
         .unwrap_or_else(|| world.geo.doors.is_open(door_id))
 }
@@ -147,7 +147,7 @@ pub(crate) fn broadcast_status(world: &World, door_oid: i32) {
         };
         let gm = world
             .objects
-            .get_component::<crate::model::Player>(&viewer)
+            .get_component::<data::model::Player>(&viewer)
             .is_some_and(|p| p.is_gm(&world.data));
         cs.send(if gm || siege.residence {
             targetable.clone()
@@ -165,14 +165,14 @@ pub(crate) fn broadcast_status(world: &World, door_oid: i32) {
 ///
 /// Door object ids are allocated dynamically, so this scans the door regions.
 /// Instance door copies are skipped: they carry their own
-/// [`InstanceDoorOpen`](crate::model::components::space::InstanceDoorOpen) state and
+/// [`InstanceDoorOpen`](data::model::components::space::InstanceDoorOpen) state and
 /// are driven through [`crate::game_loop::space::instances::open_close_door`], so a
 /// global open/close must not pick one up.
 pub(crate) fn find_shared_door(world: &World, door_id: i32) -> Option<i32> {
     world.door_regions.values().flatten().copied().find(|&oid| {
         world
             .objects
-            .get_component::<crate::model::components::space::InstanceDoorOpen>(&oid)
+            .get_component::<data::model::components::space::InstanceDoorOpen>(&oid)
             .is_none()
             && world
                 .objects
@@ -407,10 +407,7 @@ pub fn spawn_doors(world: &mut World) -> usize {
 
 /// Test hook: spawn one synthetic door (template + entity + collision shape).
 #[cfg(test)]
-pub fn spawn_door_for_test(
-    world: &mut World,
-    template: crate::data::door_data::DoorTemplate,
-) -> i32 {
+pub fn spawn_door_for_test(world: &mut World, template: data::door_data::DoorTemplate) -> i32 {
     // Collision registration needs a uniquely-held engine (tests only).
     if let Some(geo) = std::sync::Arc::get_mut(&mut world.geo) {
         geo.doors.register(

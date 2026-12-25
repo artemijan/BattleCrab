@@ -10,8 +10,8 @@
 
 use super::q10560_way_of_wandering_knight::{HERPHAH, PA_ART_OF_SEDUCTION, PENNY};
 use super::q10562_take_up_arms::QUEST_NAME as TAKE_UP_ARMS;
-use crate::enums::Faction;
 use crate::game_loop::quests::{QuestCtx, QuestScript};
+use data::enums::Faction;
 
 const Q10563_NAME: &str = "Q10563_ControlOfPower";
 const Q10564_NAME: &str = "Q10564_ProveProgress";

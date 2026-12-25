@@ -7,7 +7,7 @@
 use super::q10302_unsettling_shadow_and_rumors::QUEST_NAME as SHADOW_AND_RUMORS;
 use super::q10751_winds_of_fate_encounters::TOP_CENTER;
 use crate::game_loop::quests::{QuestCtx, QuestScript};
-use crate::network::server_packets::quest_sounds;
+use network::server_packets::quest_sounds;
 
 const QUEST_NAME: &str = "Q10304_ForForgottenHeroes";
 

@@ -3,13 +3,13 @@
 
 use super::*;
 
-use crate::enums::ChatType;
 use crate::game_loop::space::position;
-use crate::model::components::combat::TargetRef;
-use crate::model::components::skills::{AdminSessionSkills, SkillBook};
-use crate::model::components::stats::{Speeds, Vitals};
-use crate::model::components::summons::PetOf;
-use crate::model::npc::RuntimeSpawn;
+use data::enums::ChatType;
+use data::model::components::combat::TargetRef;
+use data::model::components::skills::{AdminSessionSkills, SkillBook};
+use data::model::components::stats::{Speeds, Vitals};
+use data::model::components::summons::PetOf;
+use data::model::npc::RuntimeSpawn;
 
 const GM: i32 = 8701;
 const PL: i32 = 8702;
@@ -25,7 +25,7 @@ fn gm_and_player() -> (
     UnboundedReceiver<bytes::Bytes>,
 ) {
     let (mut world, _db_tx, db_rx, _link) = admin_world();
-    world.data.root = crate::data::DIST_GAME.to_string();
+    world.data.root = data::DIST_GAME.to_string();
     let mut gm = ingame_player_access(&mut world, 1, GM, 100);
     let mut pl = ingame_player_access(&mut world, 2, PL, 0);
     set_position(&mut world, GM, (1000, 1000, 0));
@@ -86,7 +86,7 @@ fn a_class_switch_drops_the_setskill_grants() {
     let mut sub = base.clone();
     sub.class_id = 3;
     all.push(sub);
-    world.data.player_templates = crate::data::PlayerTemplateData::from_vec(all).into();
+    world.data.player_templates = data::PlayerTemplateData::from_vec(all).into();
     let _rx = ingame_caster(&mut world, 1, PL, 0, 0);
     add_subclass(&mut world, PL, 3).unwrap();
     // As `//setskill 7777 2` and `//setskill 7778 5` over a known level 1.
@@ -261,7 +261,7 @@ fn a_permanent_admin_spawn_is_written_and_deleted() {
 #[test]
 fn spawn_misc_fills_the_misc_room() {
     let (mut world, _db, _gm, _pl) = gm_and_player();
-    world.data.npc_data = crate::data::NpcData::empty().into();
+    world.data.npc_data = data::NpcData::empty().into();
     register_npc_vitals(&mut world, 3, "Folk", 1, 100.0, 50.0);
     register_npc_vitals(&mut world, 5, "Monster", 1, 100.0, 50.0);
     register_npc_vitals(&mut world, 7, "GrandBoss", 1, 100.0, 50.0);
@@ -280,12 +280,12 @@ fn spawn_misc_fills_the_misc_room() {
     assert!(
         world
             .objects
-            .has_component::<crate::model::components::combat::Immobilized>(&a)
+            .has_component::<data::model::components::combat::Immobilized>(&a)
     );
     assert!(
         world
             .objects
-            .has_component::<crate::model::components::combat::CoreAiDisabled>(&a)
+            .has_component::<data::model::components::combat::CoreAiDisabled>(&a)
     );
     let (x, y, _) = position::pos_of(&world, GM).unwrap();
     assert_eq!((x, y), (-128_270, -230_115));
@@ -295,7 +295,7 @@ fn spawn_misc_fills_the_misc_room() {
 fn gm_with_pet() -> (World, i32, UnboundedReceiver<bytes::Bytes>) {
     use super::servitor_tests::{OWNER, servitor_world, summoned_pet};
     let (mut world, _db, _l) = servitor_world();
-    world.data.admin = crate::data::AdminData::load_from(crate::data::DIST_GAME).into();
+    world.data.admin = data::AdminData::load_from(data::DIST_GAME).into();
     let rx = ingame_caster(&mut world, 1, OWNER, 0, 0);
     world
         .objects

@@ -20,9 +20,9 @@ use crate::game_loop::combat::death::teleport_player;
 use crate::game_loop::quests::{QuestCtx, QuestScript};
 use crate::game_loop::space::distance::within_3d;
 use crate::game_loop::space::instances;
-use crate::model::components::combat::Casting;
-use crate::model::npc::AggroList;
-use crate::network::server_packets;
+use data::model::components::combat::Casting;
+use data::model::npc::AggroList;
+use network::server_packets;
 
 const COMMON: i32 = 169;
 const EXTREME: i32 = 170;
@@ -160,9 +160,7 @@ fn haters(ctx: &QuestCtx) -> Vec<(i32, f64, f64)> {
 }
 
 fn is_player(ctx: &QuestCtx, oid: i32) -> bool {
-    ctx.world
-        .objects
-        .has_component::<crate::model::Player>(&oid)
+    ctx.world.objects.has_component::<data::model::Player>(&oid)
 }
 
 impl QuestScript for IstinaCavern {

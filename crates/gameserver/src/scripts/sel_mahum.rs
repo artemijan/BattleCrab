@@ -14,8 +14,8 @@
 
 use crate::game_loop::npc::relocate_npc;
 use crate::game_loop::quests::{QuestCtx, QuestScript};
-use crate::model::game_time::is_night_at;
-use crate::model::npc::{Npc, NpcAi, NpcIntention};
+use data::model::game_time::is_night_at;
+use data::model::npc::{Npc, NpcAi, NpcIntention};
 
 const CHIEFS: [i32; 3] = [22775, 22776, 22778];
 const SOLDIERS: [i32; 5] = [22780, 22782, 22783, 22784, 22785];
@@ -496,7 +496,7 @@ fn feed(ctx: &mut QuestCtx, npc: i32) {
         || ctx
             .world
             .objects
-            .has_component::<crate::model::components::combat::Casting>(&npc);
+            .has_component::<data::model::components::combat::Casting>(&npc);
     if player != 0 && !ctx.is_oid_dead(player) && ctx.npc_var_int(FIGHT_ON) == 1 && fighting {
         ctx.npc_do_cast(npc, player, SALMON_PORRIDGE);
     } else {

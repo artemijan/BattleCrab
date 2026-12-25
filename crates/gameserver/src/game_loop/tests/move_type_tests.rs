@@ -9,17 +9,17 @@
 
 use super::*;
 
-use crate::model::components::space::Movement;
-use crate::model::components::stats::{PlayerVitals, Speeds, StatModifiers};
-use crate::model::movement::MoveData;
-use crate::model::skill::effects::{SkillEffect, StatModifierEffect};
-use crate::model::stats::{MoveType, Stat, StatModifierType};
+use data::model::components::space::Movement;
+use data::model::components::stats::{PlayerVitals, Speeds, StatModifiers};
+use data::model::movement::MoveData;
+use data::model::skill::effects::{SkillEffect, StatModifierEffect};
+use data::model::stats::{MoveType, Stat, StatModifierType};
 
 use crate::game_loop::stats::regen::{move_type_of, movement_regen_multiplier, run_regen_tick};
 
 const PLAYER: i32 = 4101;
 const CID: u32 = 1;
-const DIST: &str = crate::data::DIST_GAME;
+const DIST: &str = data::DIST_GAME;
 
 /// `cast_test_world` with the **real** player templates and stat bonuses
 /// loaded. Required for anything asserting on a regen *rate*: the synthetic
@@ -28,7 +28,7 @@ const DIST: &str = crate::data::DIST_GAME;
 fn regen_world() -> (World, db::CmdRx, UnboundedReceiver<LoginLinkCommand>) {
     let (mut world, db, l) = cast_test_world();
     world.data.player_templates = dist::player_templates_owned();
-    world.data.stat_bonus = crate::data::stat_bonus::StatBonus::load_from(DIST).into();
+    world.data.stat_bonus = data::stat_bonus::StatBonus::load_from(DIST).into();
     (world, db, l)
 }
 
@@ -384,7 +384,7 @@ fn vital_force_passive_folds_into_by_move_type() {
     let (db_tx, _db_rx) = tokio::sync::mpsc::unbounded_channel();
     let mut data = GameData::for_test();
     data.player_templates = dist::player_templates_owned();
-    data.stat_bonus = crate::data::stat_bonus::StatBonus::load_from(DIST).into();
+    data.stat_bonus = data::stat_bonus::StatBonus::load_from(DIST).into();
     data.item_data = dist::items_owned();
     data.skill_data = dist::skills_owned();
     let world = crate::game_loop::tests::new_world(link_tx, 7, 3, 0, data, db_tx);

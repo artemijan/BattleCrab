@@ -24,11 +24,11 @@ use crate::game_loop::npc::is_raid_npc;
 use crate::game_loop::npc::npc_id_of;
 use crate::game_loop::npc::npc_template;
 use crate::game_loop::space::position::{maybe_position, region_cell_of};
-use crate::model::components::stats::Vitals;
-use crate::model::npc;
-use crate::model::ticks::ms_to_ticks;
 use crate::scheduler::ScheduledTask;
 use crate::world::World;
+use data::model::components::stats::Vitals;
+use data::model::npc;
+use data::model::ticks::ms_to_ticks;
 
 /// `MinionList.initializeNpc`: minions land in a ring around the leader,
 /// `offset` out, no closer than the leader's collision radius + 30.
@@ -154,7 +154,7 @@ pub(crate) fn readopt_escort(world: &mut World, master_oid: i32) {
         &npc::Npc,
         &MinionOf,
         &Vitals,
-        &crate::model::components::space::RegionCell,
+        &data::model::components::space::RegionCell,
     )>(|(n, leader, v, _)| {
         if leader.0 == master_oid && !v.dead {
             pack.push(n.object_id);
@@ -236,7 +236,7 @@ fn spawn_one_minion(world: &mut World, master_oid: i32, minion_npc_id: i32) -> b
             if instance != 0 {
                 world
                     .objects
-                    .add_components(&oid, crate::model::components::space::InstanceId(instance));
+                    .add_components(&oid, data::model::components::space::InstanceId(instance));
                 world.instances.record_npc(instance, oid);
                 crate::game_loop::npc::introduce_npc(world, oid);
             }
@@ -286,7 +286,7 @@ fn clear_champion_for_raid_minion(world: &mut World, master_oid: i32, minion_oid
     // `setIsRaidMinion(true)` writes Java's `_isRaid`, the same field
     // `isRaid()` reads — so the escort keeps the raid stat multipliers even
     // though the spawn (which only saw the template) gave it none.
-    let mods = crate::model::npc_stats::NpcStatMods::of(&world.cfg, false, true);
+    let mods = data::model::npc_stats::NpcStatMods::of(&world.cfg, false, true);
     super::recompute_npc_stats(&mut world.objects, &world.data, minion_oid, &t, mods, None);
 }
 
@@ -452,7 +452,7 @@ fn revive_minion(world: &mut World, master_oid: i32, minion_oid: i32) -> bool {
     };
     // `minion.spawnMe(newX, newY, master.getZ())` pulls a point past a map
     // edge back inside.
-    let (x, y) = crate::model::region::pull_inside_world(x, y);
+    let (x, y) = data::model::region::pull_inside_world(x, y);
     let Some(npc_id) = npc_id_of(world, minion_oid) else {
         return false;
     };
@@ -481,14 +481,14 @@ fn revive_minion(world: &mut World, master_oid: i32, minion_oid: i32) -> bool {
     }
     world
         .objects
-        .remove_component::<crate::model::components::combat::Overhit>(&minion_oid);
+        .remove_component::<data::model::components::combat::Overhit>(&minion_oid);
     // `setIntention(ACTIVE)` with a fresh AI, walking.
     world
         .objects
         .add_components(&minion_oid, npc::NpcAi::default());
     if let Some(sp) = world
         .objects
-        .get_component_mut::<crate::model::components::stats::Speeds>(&minion_oid)
+        .get_component_mut::<data::model::components::stats::Speeds>(&minion_oid)
     {
         sp.running = false;
     }
@@ -499,20 +499,20 @@ fn revive_minion(world: &mut World, master_oid: i32, minion_oid: i32) -> bool {
     if instance != 0 {
         world.objects.add_components(
             &minion_oid,
-            crate::model::components::space::InstanceId(instance),
+            data::model::components::space::InstanceId(instance),
         );
         world.instances.record_npc(instance, minion_oid);
     } else {
         world
             .objects
-            .remove_component::<crate::model::components::space::InstanceId>(&minion_oid);
+            .remove_component::<data::model::components::space::InstanceId>(&minion_oid);
     }
-    let region = crate::model::region::region_of(x, y, z);
+    let region = data::model::region::region_of(x, y, z);
     world.objects.add_components(
         &minion_oid,
         (
-            crate::model::components::space::Position { x, y, z, heading },
-            crate::model::components::space::RegionCell(region),
+            data::model::components::space::Position { x, y, z, heading },
+            data::model::components::space::RegionCell(region),
         ),
     );
     world.npc_regions.insert(region, minion_oid);
@@ -553,7 +553,7 @@ pub(crate) fn attach_spawn_line_minions(
 pub(crate) fn attach_minions(
     world: &mut World,
     master_oid: i32,
-    list: Vec<crate::data::spawn_data::SpawnMinion>,
+    list: Vec<data::spawn_data::SpawnMinion>,
 ) -> usize {
     if !npc_template(world, master_oid).is_some_and(|t| t.is_monster()) {
         return 0;
@@ -713,7 +713,7 @@ pub struct MinionRespawnPending(pub u32);
 /// The leader's spawn-line `<minions>` (Java `NpcSpawnTemplate._minions`),
 /// kept for the respawn top-up.
 #[derive(Clone, bevy_ecs::component::Component)]
-pub struct SpawnLineMinions(pub Vec<crate::data::spawn_data::SpawnMinion>);
+pub struct SpawnLineMinions(pub Vec<data::spawn_data::SpawnMinion>);
 
 /// `setIsRaidMinion(true)` by a script, on one of a raid's guards that has no
 /// master.

@@ -5,7 +5,7 @@
 //! the start button. F237: the last button paid at any step.
 
 use crate::game_loop::quests::{QuestCtx, QuestScript};
-use crate::network::server_packets::quest_sounds;
+use network::server_packets::quest_sounds;
 
 const HURAK: i32 = 34064;
 const MONSTERS: [i32; 4] = [23506, 23505, 23507, 23508];

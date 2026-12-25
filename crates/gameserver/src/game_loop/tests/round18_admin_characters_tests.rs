@@ -4,9 +4,9 @@
 use super::*;
 
 use crate::game_loop::combat::target;
-use crate::model::components::player::AdminFlags;
-use crate::model::punishment::{PunishmentAffect, PunishmentType};
-use crate::network::server_packets::sm_ids;
+use data::model::components::player::AdminFlags;
+use data::model::punishment::{PunishmentAffect, PunishmentType};
+use network::server_packets::sm_ids;
 
 /// A level-100 GM (client 1, oid 7001) and a plain player (client 2, oid
 /// 7002, "P7002"), both drained.
@@ -16,7 +16,7 @@ fn gm_and_player() -> (
     UnboundedReceiver<bytes::Bytes>,
 ) {
     let (mut world, ..) = admin_world();
-    world.data.root = crate::data::DIST_GAME.to_string();
+    world.data.root = data::DIST_GAME.to_string();
     let mut gm = ingame_player_access(&mut world, 1, 7001, 100);
     let mut pl = ingame_player_access(&mut world, 2, 7002, 0);
     drain(&mut gm);
@@ -262,7 +262,7 @@ fn force_peti_submits_the_text_after_the_command() {
 #[test]
 fn accept_petition_with_a_responder_is_not_under_consultation() {
     let (mut world, mut gm, _pl) = gm_and_player();
-    let ptype = crate::model::petition::PetitionType::from_wire(1).unwrap();
+    let ptype = data::model::petition::PetitionType::from_wire(1).unwrap();
     let id = world
         .petitions
         .submit(None, 7002, "P7002".into(), "x".into(), ptype);

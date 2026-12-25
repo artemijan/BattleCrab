@@ -3,16 +3,16 @@
 
 use super::HERO_ACTION_GAINED_HERO;
 use super::HERO_SOCIAL_ACTION;
-use crate::db::DbCommand;
-use crate::db::HeroRow;
 use crate::game_loop::helpers::send_to_client;
 use crate::game_loop::net::broadcast;
-use crate::model::Player;
-use crate::model::olympiad::FightRecord;
-use crate::network::server_packets as sp;
-use crate::network::server_packets::SmParam;
-use crate::network::server_packets::sm_ids;
 use crate::world::World;
+use data::model::Player;
+use data::model::olympiad::FightRecord;
+use db::DbCommand;
+use db::HeroRow;
+use network::server_packets as sp;
+use network::server_packets::SmParam;
+use network::server_packets::sm_ids;
 /// Apply the boot-loaded `heroes` rows (Java `Hero.init`) into the live crown.
 pub(crate) fn apply_heroes_loaded(
     world: &mut World,
@@ -40,7 +40,7 @@ pub(crate) fn apply_heroes_loaded(
         .map(|h| {
             (
                 h.char_id,
-                crate::model::olympiad::HeroInfo {
+                data::model::olympiad::HeroInfo {
                     name: h.name.clone(),
                     clan_id: h.clan_id,
                     message: h.message.clone(),
@@ -49,13 +49,13 @@ pub(crate) fn apply_heroes_loaded(
         })
         .collect();
     // Group the diary entries by hero (already oldest-first from the query).
-    let mut hero_diary: rustc_hash::FxHashMap<i32, Vec<crate::model::olympiad::DiaryEntry>> =
+    let mut hero_diary: rustc_hash::FxHashMap<i32, Vec<data::model::olympiad::DiaryEntry>> =
         rustc_hash::FxHashMap::default();
     for (char_id, time, action, param) in diary {
         hero_diary
             .entry(char_id)
             .or_default()
-            .push(crate::model::olympiad::DiaryEntry {
+            .push(data::model::olympiad::DiaryEntry {
                 time,
                 action,
                 param,
@@ -140,13 +140,16 @@ pub(crate) fn record_hero_diary(world: &mut World, char_id: i32, action: i32, pa
         action,
         param,
     });
-    world.olympiad.hero_diary.entry(char_id).or_default().push(
-        crate::model::olympiad::DiaryEntry {
+    world
+        .olympiad
+        .hero_diary
+        .entry(char_id)
+        .or_default()
+        .push(data::model::olympiad::DiaryEntry {
             time,
             action: action as i8,
             param,
-        },
-    );
+        });
 }
 
 /// `Olympiad.sortHerosToBe`: for each class of the `SIXTH_CLASS_GROUP`, the
@@ -461,7 +464,7 @@ pub(crate) fn handle_request_write_hero_words(world: &mut World, client_id: u32,
     };
     let is_hero = world
         .objects
-        .get_component::<crate::model::Player>(&player)
+        .get_component::<data::model::Player>(&player)
         .is_some_and(|p| p.is_hero);
     if !is_hero || words.encode_utf16().count() > 300 {
         return;
@@ -469,7 +472,7 @@ pub(crate) fn handle_request_write_hero_words(world: &mut World, client_id: u32,
     if let Some(info) = world.olympiad.hero_info.get_mut(&player) {
         info.message = words.clone();
     }
-    let _ = world.db.send(crate::db::DbCommand::UpdateHeroMessage {
+    let _ = world.db.send(db::DbCommand::UpdateHeroMessage {
         char_id: player,
         message: words,
     });

@@ -2,7 +2,7 @@
 
 use super::*;
 use crate::game_loop::character::monster_book;
-use crate::network::server_packets::{opcodes, sm_ids};
+use network::server_packets::{opcodes, sm_ids};
 
 const KILLER: i32 = 8411;
 const FRIEND: i32 = 8412;

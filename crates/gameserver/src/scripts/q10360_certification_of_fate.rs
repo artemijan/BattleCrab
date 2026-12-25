@@ -13,8 +13,8 @@
 //! click opens the race's popup.
 
 use crate::game_loop::quests::{QuestCtx, QuestScript};
-use crate::model::class_names;
-use crate::network::server_packets::quest_sounds;
+use data::model::class_names;
+use network::server_packets::quest_sounds;
 
 pub const QUEST_NAME: &str = "Q10360_CertificationOfFate";
 
@@ -138,7 +138,7 @@ impl Q10360CertificationOfFate {
         // one. Only what the masters' menus offer goes through here: a
         // second-transfer class (`THIRD_CLASS_GROUP`) whose parent is the
         // current class.
-        let direct_child = crate::model::class_names::class_parent(new_class) == Some(current)
+        let direct_child = data::model::class_names::class_parent(new_class) == Some(current)
             && ctx
                 .world
                 .data

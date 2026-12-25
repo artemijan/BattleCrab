@@ -18,7 +18,7 @@
 use crate::game_loop::helpers::instance_of;
 use crate::game_loop::quests::{QuestCtx, QuestScript};
 use crate::game_loop::space::position::pos_of;
-use crate::model::movement::{Position as Side, get_position};
+use data::model::movement::{Position as Side, get_position};
 
 const TEMPLATE: i32 = 167;
 const ENTRANCE_PORTAL: i32 = 33523;
@@ -225,7 +225,7 @@ impl QuestScript for BalokWarzone {
         let is_player = ctx
             .world
             .objects
-            .has_component::<crate::model::Player>(&creature);
+            .has_component::<data::model::Player>(&creature);
         if ctx.instance_template(ctx.npc_instance()) == TEMPLATE
             && is_player
             && ctx.npc_script_value() == 0

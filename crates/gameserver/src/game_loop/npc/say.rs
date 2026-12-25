@@ -36,8 +36,7 @@ pub(crate) fn npc_say_typed(world: &World, npc_oid: i32, chat_type: i32, npc_str
     let Some(npc_id) = display_id(world, npc_oid) else {
         return;
     };
-    let pkt =
-        crate::network::server_packets::npc_say_typed(npc_oid, npc_id, chat_type, npc_string_id);
+    let pkt = network::server_packets::npc_say_typed(npc_oid, npc_id, chat_type, npc_string_id);
     broadcast_say(world, npc_oid, chat_type, &pkt);
 }
 
@@ -64,8 +63,8 @@ fn say_packet(
 ) -> Option<Vec<u8>> {
     let npc_id = display_id(world, npc_oid)?;
     Some(match param {
-        Some(p) => crate::network::server_packets::npc_say_param(npc_oid, npc_id, npc_string_id, p),
-        None => crate::network::server_packets::npc_say(npc_oid, npc_id, npc_string_id),
+        Some(p) => network::server_packets::npc_say_param(npc_oid, npc_id, npc_string_id, p),
+        None => network::server_packets::npc_say(npc_oid, npc_id, npc_string_id),
     })
 }
 
@@ -77,7 +76,7 @@ fn say_packet(
 pub(crate) fn npc_creature_say(
     world: &World,
     npc_oid: i32,
-    chat_type: crate::enums::ChatType,
+    chat_type: data::enums::ChatType,
     npc_string_id: i32,
     params: &[&str],
 ) {
@@ -85,7 +84,7 @@ pub(crate) fn npc_creature_say(
         return;
     };
     let name = crate::game_loop::npc::npc_name_or_empty(world, npc_oid);
-    let pkt = crate::network::server_packets::creature_say_npc_string(
+    let pkt = network::server_packets::creature_say_npc_string(
         npc_oid,
         chat_type,
         &name,
@@ -111,7 +110,7 @@ pub(crate) fn npc_say_text(world: &World, npc_oid: i32, text: &str) {
     let Some(npc_id) = display_id(world, npc_oid) else {
         return;
     };
-    let pkt = crate::network::server_packets::npc_say_text(npc_oid, npc_id, text);
+    let pkt = network::server_packets::npc_say_text(npc_oid, npc_id, text);
     broadcast::broadcast_from(world, npc_oid, &pkt);
 }
 
@@ -151,7 +150,7 @@ pub(crate) fn npc_say_known_param(
 /// players within `radius`, whatever the chat type.
 pub(crate) fn npc_say_within(world: &World, npc_oid: i32, npc_string_id: i32, radius: f64) {
     if let Some(npc_id) = display_id(world, npc_oid) {
-        let pkt = crate::network::server_packets::npc_say(npc_oid, npc_id, npc_string_id);
+        let pkt = network::server_packets::npc_say(npc_oid, npc_id, npc_string_id);
         send_within(world, npc_oid, &pkt, radius);
     }
 }

@@ -4,7 +4,7 @@
 //! daily, from 100. F176 on the start button.
 
 use crate::game_loop::quests::{QuestCtx, QuestScript, QuestType};
-use crate::model::quest::state;
+use data::model::quest::state;
 
 const SIR_KLAUS_VASPER: i32 = 34096;
 const SIR_KLAUS_VASPER_FINISH: i32 = 34151;

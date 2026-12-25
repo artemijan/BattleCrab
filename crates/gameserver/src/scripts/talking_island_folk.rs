@@ -20,8 +20,8 @@ use crate::game_loop::net::broadcast::broadcast_from;
 use crate::game_loop::npc::npc_template;
 use crate::game_loop::npc::say::npc_say_within;
 use crate::game_loop::quests::{QuestCtx, QuestScript};
-use crate::model::npc::Talkable;
-use crate::network::server_packets::npc_say_typed;
+use data::model::npc::Talkable;
+use network::server_packets::npc_say_typed;
 
 const NPC_GENERAL: i32 = 22;
 

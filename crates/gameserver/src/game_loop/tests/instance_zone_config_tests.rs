@@ -6,10 +6,10 @@
 //! which **no script on this dist calls**. Recorded on the config field.
 
 use super::*;
-use crate::data::instance_data::{ExitType, InstanceTemplate};
-use crate::data::zone_data::ZoneKind;
 use crate::game_loop::space::instances;
-use crate::model::components::stats::Vitals;
+use data::instance_data::{ExitType, InstanceTemplate};
+use data::model::components::stats::Vitals;
+use data::zone_data::ZoneKind;
 
 /// A minimal instance template: no spawns, no doors, ORIGIN exit.
 const TEST_TEMPLATE: i32 = 920;
@@ -30,7 +30,7 @@ fn instance_world() -> (
             max_worlds: -1,
             duration_min: -1,
             empty_destroy_min: 5,
-            enter_type: crate::data::instance_data::EnterType::Fixed,
+            enter_type: data::instance_data::EnterType::Fixed,
             enter_locations: vec![(5000, 5000, 100, 0)],
             conditions: Vec::new(),
             reenter: Vec::new(),
@@ -102,8 +102,7 @@ fn peace_zone_mode_one_exempts_only_siege_participants() {
 #[test]
 fn jail_is_pvp_adds_the_pvp_flag_only_when_set() {
     let (mut world, ..) = test_world();
-    world.data.zone_data =
-        crate::data::zone_data::ZoneData::load_from(crate::data::DIST_GAME).into();
+    world.data.zone_data = data::zone_data::ZoneData::load_from(data::DIST_GAME).into();
     let _rx = ingame_player(&mut world, 1, 100, 0, 0, 0);
     // A point inside `gm_room.xml`, which is uniformly JailZone.
     let jail = jail_point(&world).expect("the dist ships a jail zone");
@@ -221,7 +220,7 @@ fn the_instance_is_remembered_across_a_logout_only_when_the_key_is_set() {
         instances::on_player_logout(&mut world, 100);
         let remembered = world
             .objects
-            .get_component::<crate::model::components::player::PlayerVariables>(&100)
+            .get_component::<data::model::components::player::PlayerVariables>(&100)
             .and_then(|v| v.0.get("INSTANCE_RESTORE").cloned());
         assert_eq!(
             remembered.is_some(),
@@ -244,7 +243,7 @@ fn the_instance_is_remembered_across_a_logout_only_when_the_key_is_set() {
         assert!(
             world
                 .objects
-                .get_component::<crate::model::components::player::PlayerVariables>(&100)
+                .get_component::<data::model::components::player::PlayerVariables>(&100)
                 .is_none_or(|v| !v.0.contains_key("INSTANCE_RESTORE")),
             "the variable is consumed either way, as Java's unconditional \
              `vars.remove` does"
@@ -260,7 +259,7 @@ fn a_stale_instance_id_is_consumed_and_ignored() {
     let _rx = ingame_player(&mut world, 1, 100, 0, 0, 0);
     world.objects.add_components(
         &100,
-        crate::model::components::player::PlayerVariables(
+        data::model::components::player::PlayerVariables(
             [("INSTANCE_RESTORE".to_string(), "999999".to_string())]
                 .into_iter()
                 .collect(),
@@ -271,7 +270,7 @@ fn a_stale_instance_id_is_consumed_and_ignored() {
     assert!(
         !world
             .objects
-            .get_component::<crate::model::components::player::PlayerVariables>(&100)
+            .get_component::<data::model::components::player::PlayerVariables>(&100)
             .unwrap()
             .0
             .contains_key("INSTANCE_RESTORE"),

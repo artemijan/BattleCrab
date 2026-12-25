@@ -4,20 +4,20 @@
 //! ending-extend state machine, and cancel/refund — plus the auctioneer NPC
 //! dialog + the client packets (slice 3). Winner→warehouse delivery is slice 4.
 
-use crate::data::item_data::ADENA_ID;
 use crate::game_loop::character::inventory;
 use crate::game_loop::helpers::send_to_client;
 use crate::game_loop::time::MILLIS_PER_MINUTE;
+use data::item_data::ADENA_ID;
 use tracing::info;
 
-use crate::db::DbCommand;
 use crate::game_loop::helpers::{player_of, send_sm_bare_to_client as send_sm};
 use crate::game_loop::npc;
-use crate::model::components::commerce::ItemAuctionPolledAt;
-use crate::model::item_auction::{AuctionState, ExtendState, ItemAuction};
-use crate::network::server_packets::{self as sp, SmParam, sm_ids};
 use crate::scheduler::ScheduledTask;
 use crate::world::World;
+use data::model::components::commerce::ItemAuctionPolledAt;
+use data::model::item_auction::{AuctionState, ExtendState, ItemAuction};
+use db::DbCommand;
+use network::server_packets::{self as sp, SmParam, sm_ids};
 
 /// Java `START_TIME_SPACE` (1 min) / `FINISH_TIME_SPACE` (10 min).
 const START_TIME_SPACE: i64 = MILLIS_PER_MINUTE;
@@ -216,7 +216,7 @@ pub(crate) fn run_state_task(world: &mut World, auction_id: i32) {
 /// at the new end time, returning `true`. Inert until bidding (slice 3) sets a
 /// non-`Initial` extend state.
 fn reschedule_for_extend(world: &mut World, auction_id: i32) -> bool {
-    use crate::model::item_auction::ExtendState::*;
+    use data::model::item_auction::ExtendState::*;
     let Some(a) = world.item_auctions.auctions.get_mut(&auction_id) else {
         return false;
     };
@@ -267,14 +267,14 @@ fn on_auction_finished(world: &mut World, auction_id: i32) {
     };
 
     // Deliver to the winner's warehouse.
-    if world.objects.has_component::<crate::model::Player>(&winner) {
+    if world.objects.has_component::<data::model::Player>(&winner) {
         // Online: add to the live warehouse component (persists on next flush).
         if let Some(oid) = world.alloc_object_id() {
             // Disjoint field borrows: the item catalogue vs. the ECS store.
             let data = &world.data.item_data;
             if let Some(wh) = world
                 .objects
-                .get_component_mut::<crate::model::inventory::Warehouse>(&winner)
+                .get_component_mut::<data::model::inventory::Warehouse>(&winner)
             {
                 // A freshly created item: Java's `Item` constructor stamps
                 // `_mana = template.getDuration()`, so a shadow prize starts
@@ -340,7 +340,7 @@ fn create_auction(world: &mut World, instance_id: i32, after: i64) -> i32 {
     let item = &cfg.items[world.draw(cfg.items.len() as i32) as usize];
     let (auction_item_id, length_min) = (item.auction_item_id, item.auction_length_min);
 
-    let starting_time = crate::model::item_auction::next_date(
+    let starting_time = data::model::item_auction::next_date(
         after,
         sched.weekday,
         sched.interval_days,
@@ -514,7 +514,7 @@ pub(crate) fn register_bid(
     let prev_highest_player = a.highest_bid().map(|b| b.player_obj_id);
     match a.bids.iter_mut().find(|b| b.player_obj_id == player) {
         Some(b) => b.last_bid = bid,
-        None => a.bids.push(crate::model::item_auction::ItemAuctionBid {
+        None => a.bids.push(data::model::item_auction::ItemAuctionBid {
             player_obj_id: player,
             last_bid: bid,
         }),
@@ -721,7 +721,7 @@ pub(crate) fn link_bypass(
         if !crate::game_loop::client::flood::gate(
             world,
             client_id,
-            crate::config::flood_protector::FloodAction::ItemAuction,
+            data::config::flood_protector::FloodAction::ItemAuction,
         ) || is_polling(world, player)
         {
             return;
@@ -775,7 +775,7 @@ fn is_polling(world: &World, player: i32) -> bool {
         .objects
         .get_component::<ItemAuctionPolledAt>(&player)
         .is_some_and(|&ItemAuctionPolledAt(tick)| {
-            world.tick < tick + crate::model::ticks::ms_to_ticks(POLLING_MILLIS)
+            world.tick < tick + data::model::ticks::ms_to_ticks(POLLING_MILLIS)
         })
 }
 
@@ -861,9 +861,9 @@ fn write_auction_item(world: &World, w: &mut commons::network::PacketWriter, auc
     let (item_id, count, enchant) = catalogue_item(world, a.instance_id, a.auction_item_id)
         .map(|it| (it.item_id, it.item_count, it.enchant_level))
         .unwrap_or((0, 1, 0));
-    let inst = crate::model::inventory::ItemInstance::detached(0, item_id, count, enchant);
+    let inst = data::model::inventory::ItemInstance::detached(0, item_id, count, enchant);
     if let Some(t) = world.data.item_data.get(item_id) {
-        crate::network::enter_world::write_item_entry(w, &inst, t, false);
+        network::enter_world::write_item_entry(w, &inst, t, false);
     }
 }
 
@@ -880,7 +880,7 @@ fn catalogue_item(
     world: &World,
     instance_id: i32,
     auction_item_id: i32,
-) -> Option<&crate::data::item_auction_data::AuctionItem> {
+) -> Option<&data::item_auction_data::AuctionItem> {
     world
         .data
         .item_auctions
@@ -913,7 +913,7 @@ pub(crate) fn handle_request_item_auction_status(world: &mut World, client_id: u
     let spawn = world.npcs_with_id(AUCTION_MANAGER).first().and_then(|oid| {
         world
             .objects
-            .get_component::<crate::model::npc::Npc>(oid)
+            .get_component::<data::model::npc::Npc>(oid)
             .map(|npc| npc.spawn_loc)
     });
     let (pos, running) = match spawn {
@@ -931,6 +931,6 @@ pub(crate) fn handle_request_item_auction_status(world: &mut World, client_id: u
     crate::game_loop::helpers::send_to_player(
         world,
         player,
-        crate::network::server_packets::ex_item_auction_status(pos, running),
+        network::server_packets::ex_item_auction_status(pos, running),
     );
 }

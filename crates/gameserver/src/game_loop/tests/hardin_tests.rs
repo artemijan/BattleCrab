@@ -3,8 +3,8 @@
 
 use super::*;
 use crate::game_loop::quests;
-use crate::model::components::player::LastFolkNpc;
-use crate::model::components::skills::SkillBook;
+use data::model::components::player::LastFolkNpc;
+use data::model::components::skills::SkillBook;
 
 const PLAYER: i32 = 7511;
 const SPOT: (i32, i32, i32) = (-114500, 255000, -1440);
@@ -115,7 +115,7 @@ fn hardin_reawakens_and_records_the_original_class() {
     assert_eq!(p.original_class_id, Some(SIGEL_PHOENIX_KNIGHT));
     assert_eq!(p.base_template_class(), SIGEL_PHOENIX_KNIGHT);
     assert_eq!(
-        crate::game_loop::helpers::player_var(&world, PLAYER, crate::model::ORIGINAL_CLASS_VAR),
+        crate::game_loop::helpers::player_var(&world, PLAYER, data::model::ORIGINAL_CLASS_VAR),
         Some("SIGEL_PHOENIX_KNIGHT")
     );
     assert_eq!(item_count(&world, PLAYER, CHAOS_ESSENCE), 0);
@@ -167,7 +167,7 @@ fn admin_setclass_on_the_base_class_forgets_the_original_class() {
     assert_eq!(player(&world, PLAYER).class_id, SIGEL_EVA_TEMPLAR);
     assert_eq!(player(&world, PLAYER).original_class_id, None);
     assert_eq!(
-        crate::game_loop::helpers::player_var(&world, PLAYER, crate::model::ORIGINAL_CLASS_VAR),
+        crate::game_loop::helpers::player_var(&world, PLAYER, data::model::ORIGINAL_CLASS_VAR),
         None
     );
 }
@@ -179,7 +179,7 @@ fn the_original_class_is_restored_at_login() {
     chr.class_id = SIGEL_HELL_KNIGHT;
     chr.base_class_id = SIGEL_HELL_KNIGHT;
     chr.variables.push((
-        crate::model::ORIGINAL_CLASS_VAR.to_string(),
+        data::model::ORIGINAL_CLASS_VAR.to_string(),
         "SIGEL_PHOENIX_KNIGHT".to_string(),
     ));
     let bundle = Player::from_char(&data, &chr);

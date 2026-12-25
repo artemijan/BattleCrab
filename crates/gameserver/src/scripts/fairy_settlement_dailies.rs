@@ -8,8 +8,8 @@
 
 use super::q00749_ties_with_the_guardians as q749;
 use crate::game_loop::quests::{QuestCtx, QuestScript, QuestType};
-use crate::model::quest::state;
-use crate::network::server_packets::quest_sounds;
+use data::model::quest::state;
+use network::server_packets::quest_sounds;
 
 const FAIRY_CITIZEN: i32 = 32921;
 const NERUPA: i32 = 30370;

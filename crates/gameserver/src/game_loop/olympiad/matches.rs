@@ -12,14 +12,14 @@ use crate::game_loop::helpers::send_sm_bare_to_player as send_sm;
 use crate::game_loop::helpers::send_sm_to_player;
 use crate::game_loop::servitor;
 use crate::game_loop::space::position::pos_of;
-use crate::model::Player;
-use crate::model::components::space::InstanceId;
-use crate::model::components::stats::Vitals;
-use crate::model::olympiad::{CompetitionType, Fighter, MatchState, OlympiadMatch};
-use crate::network::server_packets as sp;
-use crate::network::server_packets::{SmParam, sm_ids};
 use crate::scheduler::ScheduledTask;
 use crate::world::World;
+use data::model::Player;
+use data::model::components::space::InstanceId;
+use data::model::components::stats::Vitals;
+use data::model::olympiad::{CompetitionType, Fighter, MatchState, OlympiadMatch};
+use network::server_packets as sp;
+use network::server_packets::{SmParam, sm_ids};
 
 /// Java `Player.isInOlympiadMode()`: from the port into the arena to the port
 /// back, so neither while waiting for it nor while registered or spectating.
@@ -567,7 +567,7 @@ fn default_reason(world: &World, oid: i32) -> Option<i16> {
 fn inventory_under_90(world: &World, oid: i32) -> bool {
     let size = world
         .objects
-        .get_component::<crate::model::inventory::Inventory>(&oid)
+        .get_component::<data::model::inventory::Inventory>(&oid)
         .map_or(0, |inv| inv.items().len());
     let limit = crate::game_loop::stats::weight::inventory_limit(world, oid);
     size as f64 <= f64::from(limit) * 0.9
@@ -610,10 +610,10 @@ fn removals(world: &mut World, oid: i32) {
         crate::game_loop::skills::cast::abort_cast(world, s);
     }
     crate::game_loop::skills::cubic::stop_cubics_by_others(world, oid);
-    if let Some(&crate::model::components::social::PartyRef(party)) =
+    if let Some(&data::model::components::social::PartyRef(party)) =
         world
             .objects
-            .get_component::<crate::model::components::social::PartyRef>(&oid)
+            .get_component::<data::model::components::social::PartyRef>(&oid)
     {
         crate::game_loop::party::remove_party_member(
             world,
@@ -639,7 +639,7 @@ pub(crate) fn enable_skills(world: &mut World, oid: i32) {
     const FIFTEEN_MINUTES_MS: i32 = 900_000;
     let keys: Vec<i32> = world
         .objects
-        .get_component::<crate::model::components::skills::SkillBook>(&oid)
+        .get_component::<data::model::components::skills::SkillBook>(&oid)
         .map(|b| {
             b.0.iter()
                 .map(|(&id, &level)| (id, level))
@@ -653,7 +653,7 @@ pub(crate) fn enable_skills(world: &mut World, oid: i32) {
         .collect();
     if let Some(d) = world
         .objects
-        .get_component_mut::<crate::model::components::skills::DisabledSkills>(&oid)
+        .get_component_mut::<data::model::components::skills::DisabledSkills>(&oid)
     {
         for key in &keys {
             d.0.remove(key);
@@ -661,7 +661,7 @@ pub(crate) fn enable_skills(world: &mut World, oid: i32) {
     }
     if let Some(r) = world
         .objects
-        .get_component_mut::<crate::model::components::skills::Reuses>(&oid)
+        .get_component_mut::<data::model::components::skills::Reuses>(&oid)
     {
         for key in &keys {
             r.0.remove(key);
@@ -670,7 +670,7 @@ pub(crate) fn enable_skills(world: &mut World, oid: i32) {
     crate::game_loop::admin::refresh_skill_list(world, oid);
     let packet = world
         .objects
-        .get_component::<crate::model::components::skills::Reuses>(&oid)
+        .get_component::<data::model::components::skills::Reuses>(&oid)
         .map(|r| sp::skill_cool_time(r, world.tick, &world.data.skill_data));
     if let Some(packet) = packet {
         helpers::send_to_player(world, oid, packet);
@@ -742,7 +742,7 @@ pub(crate) fn fall(world: &mut World, oid: i32) {
     crate::game_loop::skills::cast::abort_cast(world, oid);
     world
         .objects
-        .remove_component::<crate::model::components::combat::Intent>(&oid);
+        .remove_component::<data::model::components::combat::Intent>(&oid);
     if let Some(v) = world.objects.get_component_mut::<Vitals>(&oid) {
         v.dead = true;
         v.cur_hp = 0.0;
@@ -786,13 +786,13 @@ pub(crate) fn stop(world: &mut World, oid: i32) {
     crate::game_loop::skills::cast::abort_cast(world, oid);
     world
         .objects
-        .remove_component::<crate::model::components::combat::Intent>(&oid);
+        .remove_component::<data::model::components::combat::Intent>(&oid);
     world
         .objects
-        .remove_component::<crate::model::components::combat::QueuedAction>(&oid);
+        .remove_component::<data::model::components::combat::QueuedAction>(&oid);
     world
         .objects
-        .remove_component::<crate::model::components::combat::PendingEquip>(&oid);
+        .remove_component::<data::model::components::combat::PendingEquip>(&oid);
 }
 
 /// `AbstractOlympiadGame.playerStatusBack`.
@@ -904,7 +904,7 @@ pub(super) fn leave_stadium_to(world: &mut World, oid: i32, back: Option<(i32, i
     if let Some((x, y, z)) = back
         && let Some(pos) = world
             .objects
-            .get_component_mut::<crate::model::components::space::Position>(&oid)
+            .get_component_mut::<data::model::components::space::Position>(&oid)
     {
         pos.x = x;
         pos.y = y;

@@ -4,8 +4,8 @@
 
 use super::*;
 use crate::game_loop::helpers;
-use crate::model::components::stats::{PlayerVitals, StatModifiers};
-use crate::model::stats::Stat;
+use data::model::components::stats::{PlayerVitals, StatModifiers};
+use data::model::stats::Stat;
 
 const ATTACKER: i32 = 4101;
 const VICTIM: i32 = 4102;
@@ -67,7 +67,7 @@ fn the_damage_cap_limits_a_hit_unless_a_gm_struck_it() {
     hit(&mut world, ATTACKER, VICTIM, 40.0);
     assert_eq!(before - hp_cp(&world, VICTIM), 30.0, "capped on the player");
 
-    world.data.admin = crate::data::AdminData::load_from(crate::data::DIST_GAME).into();
+    world.data.admin = data::AdminData::load_from(data::DIST_GAME).into();
     world
         .objects
         .get_component_mut::<Player>(&ATTACKER)
@@ -129,7 +129,7 @@ fn a_gm_without_give_damage_deals_none() {
     world
         .data
         .admin
-        .insert_level_for_test(crate::data::admin_data::AccessLevel {
+        .insert_level_for_test(data::admin_data::AccessLevel {
             level: 80,
             is_gm: true,
             give_damage: false,

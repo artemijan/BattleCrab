@@ -3,8 +3,8 @@
 
 use super::*;
 
-use crate::model::components::space::Position;
-use crate::network::server_packets::sm_ids;
+use data::model::components::space::Position;
+use network::server_packets::sm_ids;
 
 const GM: i32 = 8301;
 const PL: i32 = 8302;
@@ -19,7 +19,7 @@ fn gm_and_player() -> (
     UnboundedReceiver<bytes::Bytes>,
 ) {
     let (mut world, _db_tx, db_rx, _link) = admin_world();
-    world.data.root = crate::data::DIST_GAME.to_string();
+    world.data.root = data::DIST_GAME.to_string();
     world.cfg.character.offset_on_teleport_enabled = false;
     world.cfg.character.max_offset_on_teleport = 0;
     let mut gm = ingame_player_access(&mut world, 1, GM, 100);
@@ -52,7 +52,7 @@ fn gm_cmd_confirmed(world: &mut World, line: &str) {
 fn aim(world: &mut World, at: Option<i32>) {
     world
         .objects
-        .add_components(&GM, crate::model::components::combat::TargetRef(at));
+        .add_components(&GM, data::model::components::combat::TargetRef(at));
 }
 
 fn has_html(pkts: &[Vec<u8>]) -> bool {
@@ -67,7 +67,7 @@ fn pos_of(world: &World, oid: i32) -> (i32, i32, i32) {
 
 /// A named Monster template.
 fn named_npc(world: &mut World, npc_id: i32, name: &str) {
-    let mut t = crate::data::npc_data::default_template(npc_id);
+    let mut t = data::npc_data::default_template(npc_id);
     t.type_name = "Monster".into();
     t.name = name.into();
     world.data.npc_data.insert_for_test(t);
@@ -653,7 +653,7 @@ fn movement_debug_refuses_while_moving() {
     {
         let speeds = world
             .objects
-            .get_component_mut::<crate::model::components::stats::Speeds>(&GM)
+            .get_component_mut::<data::model::components::stats::Speeds>(&GM)
             .unwrap();
         speeds.run_spd = 100.0;
         speeds.running = true;
@@ -662,7 +662,7 @@ fn movement_debug_refuses_while_moving() {
     assert!(
         world
             .objects
-            .has_component::<crate::model::components::space::Movement>(&GM)
+            .has_component::<data::model::components::space::Movement>(&GM)
     );
     drain(&mut gm);
     gm_cmd(&mut world, "debug movement on");

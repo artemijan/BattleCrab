@@ -3,14 +3,14 @@
 
 use super::*;
 
-use crate::data::DIST_GAME;
-use crate::data::zone_data::ZoneKind;
 use crate::game_loop::client::dispatch::on_packet;
 use crate::game_loop::space::{boats, shuttles};
-use crate::model::boat::{DockSchedule, DwellStage, Fare, InVehicle, RouteDef, VehiclePathPoint};
-use crate::model::components::space::Position;
-use crate::network::client_packets::ex_opcodes as exop;
-use crate::network::server_packets::{opcodes, sm_ids};
+use data::DIST_GAME;
+use data::model::boat::{DockSchedule, DwellStage, Fare, InVehicle, RouteDef, VehiclePathPoint};
+use data::model::components::space::Position;
+use data::zone_data::ZoneKind;
+use network::client_packets::ex_opcodes as exop;
+use network::server_packets::{opcodes, sm_ids};
 
 const RIDER: i32 = 9601;
 
@@ -210,7 +210,7 @@ fn a_transformed_rider_cannot_walk_the_deck() {
     drain(&mut rx);
     world
         .objects
-        .get_component_mut::<crate::model::Player>(&RIDER)
+        .get_component_mut::<data::model::Player>(&RIDER)
         .unwrap()
         .transform_id = 105;
 
@@ -239,7 +239,7 @@ fn a_rooted_rider_cannot_walk_the_deck() {
     drain(&mut rx);
     world
         .objects
-        .add_components(&RIDER, crate::model::components::combat::Immobilized);
+        .add_components(&RIDER, data::model::components::combat::Immobilized);
 
     boats::move_in_vehicle(&mut world, RIDER, boat, (50, 0, 0), (0, 0, 0));
     assert_eq!(opcodes_of(&drain(&mut rx)), vec![opcodes::ACTION_FAIL]);
@@ -252,8 +252,8 @@ fn a_rooted_lift_rider_cannot_walk_about_the_lift() {
     const LIFT_RIDER: i32 = 3001;
     const CRUMA: (i32, i32, i32) = (17728, 114176, -3502);
     let (mut world, ..) = combat_test_world();
-    world.data.shuttles = crate::data::shuttle_data::ShuttleData::load_from(DIST_GAME).into();
-    let doors = crate::data::DoorData::load_from(DIST_GAME);
+    world.data.shuttles = data::shuttle_data::ShuttleData::load_from(DIST_GAME).into();
+    let doors = data::DoorData::load_from(DIST_GAME);
     for id in [20210004, 20210005] {
         let t = doors.get(id).unwrap().clone();
         let (low, high) = (t.z_min(), t.z_max());
@@ -291,7 +291,7 @@ fn a_rooted_lift_rider_cannot_walk_about_the_lift() {
     drain(&mut rx);
     world
         .objects
-        .add_components(&LIFT_RIDER, crate::model::components::combat::Immobilized);
+        .add_components(&LIFT_RIDER, data::model::components::combat::Immobilized);
 
     on_packet(
         &mut world,

@@ -36,17 +36,17 @@
 //! thread guard — a second claim inside the window is dropped, which the
 //! client can see when two rows are claimed in quick succession.
 
-use crate::data::daily_mission_data::{DailyMission, MissionHandler};
-use crate::db::DbCommand;
 use crate::game_loop::helpers;
 use crate::game_loop::time::{MILLIS_PER_DAY, MILLIS_PER_HOUR, MILLIS_PER_MINUTE};
-use crate::model::Player;
-use crate::model::components::player::{
-    DailyMissionEntries, MissionEntry, MissionStatus, PlayerVariables,
-};
-use crate::network::server_packets::{self, SmParam, sm_ids};
 use crate::world::World;
 use commons::network::PacketReader;
+use data::daily_mission_data::{DailyMission, MissionHandler};
+use data::model::Player;
+use data::model::components::player::{
+    DailyMissionEntries, MissionEntry, MissionStatus, PlayerVariables,
+};
+use db::DbCommand;
+use network::server_packets::{self, SmParam, sm_ids};
 
 /// Java `PlayerVariables` keys.
 pub const DAILY_MISSION_COUNT: &str = "DAILY_MISSION_COUNT";
@@ -362,7 +362,7 @@ pub(crate) fn handle_reward(world: &mut World, client_id: u32, body: &[u8]) {
     }
     // `hasRequest(RewardRequest.class)` → return; else `addRequest`, dropped
     // 300 ms later whatever the claim found.
-    use crate::model::components::social::RewardRequest;
+    use data::model::components::social::RewardRequest;
     if world
         .objects
         .get_component::<RewardRequest>(&oid)
@@ -370,7 +370,7 @@ pub(crate) fn handle_reward(world: &mut World, client_id: u32, body: &[u8]) {
     {
         return;
     }
-    let until_tick = world.tick + crate::model::ticks::ms_to_ticks(300);
+    let until_tick = world.tick + data::model::ticks::ms_to_ticks(300);
     world
         .objects
         .add_components(&oid, RewardRequest { until_tick });
@@ -473,7 +473,7 @@ pub(crate) fn on_attackable_kill(world: &mut World, killer: i32, npc_oid: i32) {
     }
     let party = world
         .objects
-        .get_component::<crate::model::components::social::PartyRef>(&killer)
+        .get_component::<data::model::components::social::PartyRef>(&killer)
         .map(|r| r.0);
     let members = match party {
         Some(party_id) => {
@@ -544,7 +544,7 @@ pub(crate) fn on_quest_complete(
 /// level window, of each attacker and then each defender clan has the entry
 /// opened, even one already completed.
 pub(crate) fn on_siege_start(world: &mut World, castle_id: i32) {
-    use crate::model::siege::SiegeClanType;
+    use data::model::siege::SiegeClanType;
     let missions = missions_of(world, MissionHandler::Siege);
     if missions.is_empty() {
         return;

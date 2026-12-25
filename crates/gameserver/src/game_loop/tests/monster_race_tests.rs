@@ -8,9 +8,9 @@ use crate::game_loop::character::inventory;
 use rustc_hash::FxHashMap;
 
 use crate::game_loop::activities::monster_race::{self, add_bet, calculate_odds, roll_speeds};
-use crate::model::monster_race::RaceState;
-use crate::network::server_packets;
 use crate::scheduler::ScheduledTask;
+use data::model::monster_race::RaceState;
+use network::server_packets;
 
 #[test]
 fn roll_speeds_picks_the_fastest_lane_as_the_winner() {
@@ -143,8 +143,8 @@ fn a_disabled_race_is_inert() {
 
 // --- Betting + payout + persistence (slice 4) ---
 
-use crate::model::inventory::Inventory;
-use crate::model::monster_race::HistoryInfo;
+use data::model::inventory::Inventory;
+use data::model::monster_race::HistoryInfo;
 
 fn race_world_db() -> (World, db::CmdRx) {
     let (mut world, _tx, db_rx, _link) = test_world();

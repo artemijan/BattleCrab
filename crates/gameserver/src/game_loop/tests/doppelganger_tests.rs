@@ -3,9 +3,9 @@
 
 use super::*;
 use crate::game_loop::npc::doppelganger;
-use crate::model::components::summons::{Doppelganger, SummonedNpcs};
-use crate::model::skill::effects::SkillEffect;
-use crate::network::server_packets::{opcodes, sm_ids};
+use data::model::components::summons::{Doppelganger, SummonedNpcs};
+use data::model::skill::effects::SkillEffect;
+use network::server_packets::{opcodes, sm_ids};
 
 pub(super) const OWNER: i32 = 3001;
 const STRANGER: i32 = 3002;
@@ -35,7 +35,7 @@ pub(super) fn clone_attack(world: &mut World) -> Vec<i32> {
         .filter(|e| matches!(e, SkillEffect::SummonHallucination { .. }))
         .cloned()
         .collect();
-    let skill = crate::model::skill::Skill {
+    let skill = data::model::skill::Skill {
         effects: summon,
         ..skill
     };
@@ -81,7 +81,7 @@ fn clones_look_like_the_summoner() {
         assert!((pos.x - 30).abs() <= 60 && pos.y.abs() <= 60);
         let npc = world
             .objects
-            .get_component::<crate::model::npc::Npc>(&c)
+            .get_component::<data::model::npc::Npc>(&c)
             .unwrap();
         assert_eq!(npc.clone_object_id, OWNER);
         let info = infos
@@ -98,7 +98,7 @@ fn clones_look_like_the_summoner() {
         assert!(
             world
                 .objects
-                .get_component::<crate::model::components::space::NpcFollow>(&c)
+                .get_component::<data::model::components::space::NpcFollow>(&c)
                 .is_some_and(|f| f.target_object_id == OWNER)
         );
     }
@@ -119,7 +119,7 @@ fn clones_hit_the_target() {
     for &c in &clones {
         world
             .objects
-            .remove_component::<crate::model::components::space::NpcFollow>(&c);
+            .remove_component::<data::model::components::space::NpcFollow>(&c);
     }
     let hp = world.objects.get_component::<Vitals>(&MOB).unwrap().cur_hp;
     drain(&mut owner);

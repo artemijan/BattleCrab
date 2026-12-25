@@ -4,10 +4,10 @@ use super::*;
 use crate::game_loop::helpers::stat_mul;
 use crate::game_loop::skills::abnormal::has_buff;
 use crate::game_loop::skills::effects::handle_buff_expire;
-use crate::model::skill::Skill;
-use crate::model::skill::effects::{SkillEffect, StatModifierEffect};
-use crate::model::skill::target::{AffectObject, AffectScope, OperateType, TargetType};
-use crate::model::stats::{Stat, StatModifierType};
+use data::model::skill::Skill;
+use data::model::skill::effects::{SkillEffect, StatModifierEffect};
+use data::model::skill::target::{AffectObject, AffectScope, OperateType, TargetType};
+use data::model::stats::{Stat, StatModifierType};
 
 /// A stand-in attacker with no `AttackTraits` of its own — these tests are
 /// about the *defence* side, and Java's `getAttackTrait` identity is 1.0.
@@ -102,7 +102,7 @@ fn resist_buff_pumps_a_multiplier() {
 /// multiply (Java's `constrain(baseMod * buffDebuffMod, min, max)`).
 #[test]
 fn resist_multiplier_lowers_the_landing_rate() {
-    use crate::model::formulas::land_rate::calc_effect_land_rate;
+    use data::model::formulas::land_rate::calc_effect_land_rate;
 
     // magic_level 40 vs target level 40, activate_rate 50, lvl_bonus 0
     // → base_mod = 3*0 + 50 + 30 = 80.
@@ -350,7 +350,7 @@ fn stun_resistance_lowers_a_shock_debuffs_land_rate() {
     use crate::game_loop::skills::effects::{
         calc_general_trait_bonus, merge_defence_traits, remove_defence_traits,
     };
-    use crate::model::skill::traits::TraitType;
+    use data::model::skill::traits::TraitType;
 
     let (mut world, ..) = cast_test_world();
     let _rx = ingame_caster(&mut world, 1, 3001, 0, 0);
@@ -394,7 +394,7 @@ fn defence_traits_stack_and_100_means_invulnerable() {
     use crate::game_loop::skills::effects::{
         calc_general_trait_bonus, merge_defence_traits, remove_defence_traits,
     };
-    use crate::model::skill::traits::TraitType;
+    use data::model::skill::traits::TraitType;
 
     let (mut world, ..) = cast_test_world();
     let _rx = ingame_caster(&mut world, 1, 3001, 0, 0);
@@ -435,7 +435,7 @@ fn defence_traits_stack_and_100_means_invulnerable() {
 #[test]
 fn only_the_resistable_trait_group_is_scaled() {
     use crate::game_loop::skills::effects::{calc_general_trait_bonus, merge_defence_traits};
-    use crate::model::skill::traits::{TraitType, WeaknessTrait};
+    use data::model::skill::traits::{TraitType, WeaknessTrait};
 
     let (mut world, ..) = cast_test_world();
     let _rx = ingame_caster(&mut world, 1, 3001, 0, 0);
@@ -492,7 +492,7 @@ fn only_the_resistable_trait_group_is_scaled() {
 /// whose value is the percentage over 100, per level.
 #[test]
 fn stun_resistance_parses_its_per_level_percentages() {
-    use crate::model::skill::traits::TraitType;
+    use data::model::skill::traits::TraitType;
     let sd = dist::skills();
     for (level, pct) in [(1, 0.15), (2, 0.20), (3, 0.30), (4, 0.40)] {
         let s = sd.get(1259, level).expect("Stun Resistance");
@@ -518,7 +518,7 @@ fn stun_resistance_parses_its_per_level_percentages() {
 #[test]
 fn a_defence_trait_buff_installs_and_removes_its_resistance() {
     use crate::game_loop::skills::effects::calc_general_trait_bonus;
-    use crate::model::skill::traits::TraitType;
+    use data::model::skill::traits::TraitType;
 
     let (mut world, _db, _l) = cast_test_world();
     let mut buff = base_skill(
@@ -570,7 +570,7 @@ fn a_defence_trait_buff_installs_and_removes_its_resistance() {
 #[test]
 fn a_vulnerability_outlives_the_resistance_on_top_of_it() {
     use crate::game_loop::skills::effects::{merge_defence_traits, remove_defence_traits};
-    use crate::model::components::stats::DefenceTraits;
+    use data::model::components::stats::DefenceTraits;
     use model::skill::traits::TraitType;
 
     let (mut world, _db, _l) = cast_test_world();

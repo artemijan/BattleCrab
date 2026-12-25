@@ -12,9 +12,9 @@ use crate::game_loop::combat::target;
 use crate::game_loop::npc::ai::force_attack_target;
 use crate::game_loop::space::position::maybe_position;
 use crate::game_loop::{helpers, skills};
-use crate::model::components::space::Position;
-use crate::model::components::summons::{ServitorOf, SummonCastOrder, SummonHold};
 use crate::world::World;
+use data::model::components::space::Position;
+use data::model::components::summons::{ServitorOf, SummonCastOrder, SummonHold};
 
 /// `Summon.PASSIVE_SUMMONS` — "Sin eater, Big Boom, Wyvern can't attack with
 /// attack button": 12564, 12621 and 14702..=14736.
@@ -31,8 +31,8 @@ fn is_on_hold(world: &World, summon_oid: i32) -> bool {
 fn is_attacking(world: &World, summon_oid: i32) -> bool {
     world
         .objects
-        .get_component::<crate::model::npc::NpcAi>(&summon_oid)
-        .is_some_and(|ai| ai.intention == crate::model::npc::NpcIntention::Attack)
+        .get_component::<data::model::npc::NpcAi>(&summon_oid)
+        .is_some_and(|ai| ai.intention == data::model::npc::NpcIntention::Attack)
 }
 
 /// Java `Summon.setFollowStatus(value)`.
@@ -55,7 +55,7 @@ fn set_follow_status(world: &mut World, summon_oid: i32, value: bool) {
 /// summon remembers whether it was following and stops following; released,
 /// it gets that follow state back.
 pub(crate) fn set_immobilized_follow(world: &mut World, summon_oid: i32, value: bool) {
-    use crate::model::components::summons::SummonPreviousFollow;
+    use data::model::components::summons::SummonPreviousFollow;
     if value {
         let following = world
             .objects
@@ -110,7 +110,7 @@ pub(crate) fn servitor_follow_tick(world: &mut World, servitor_oid: i32) {
     // not-attacking leg below.
     if world
         .objects
-        .has_component::<crate::model::components::combat::Casting>(&servitor_oid)
+        .has_component::<data::model::components::combat::Casting>(&servitor_oid)
     {
         return;
     }
@@ -118,19 +118,19 @@ pub(crate) fn servitor_follow_tick(world: &mut World, servitor_oid: i32) {
     // flag is down until `pet::end_pickup` puts it back.
     if world
         .objects
-        .has_component::<crate::model::components::summons::SummonPickup>(&servitor_oid)
+        .has_component::<data::model::components::summons::SummonPickup>(&servitor_oid)
     {
         return;
     }
     if is_attacking(world, servitor_oid) {
         let target_alive = world
             .objects
-            .get_component::<crate::model::npc::AggroList>(&servitor_oid)
-            .and_then(crate::model::npc::AggroList::most_hated)
+            .get_component::<data::model::npc::AggroList>(&servitor_oid)
+            .and_then(data::model::npc::AggroList::most_hated)
             .is_some_and(|t| {
                 world
                     .objects
-                    .get_component::<crate::model::components::stats::Vitals>(&t)
+                    .get_component::<data::model::components::stats::Vitals>(&t)
                     .is_some_and(|v| !v.dead)
             });
         if target_alive {
@@ -158,7 +158,7 @@ pub(crate) fn servitor_follow_tick(world: &mut World, servitor_oid: i32) {
     // stopped: the task runs again now the summon follows.
     if world
         .objects
-        .has_component::<crate::model::components::summons::SummonAvoidPending>(&servitor_oid)
+        .has_component::<data::model::components::summons::SummonAvoidPending>(&servitor_oid)
     {
         world.scheduler.schedule(
             world.tick + 1,
@@ -195,7 +195,7 @@ pub(crate) fn summon_cast_think(world: &mut World, summon_oid: i32) -> bool {
     // `if (summon.isCastingNow(SkillCaster::isAnyNormalType)) return;`
     if world
         .objects
-        .has_component::<crate::model::components::combat::Casting>(&summon_oid)
+        .has_component::<data::model::components::combat::Casting>(&summon_oid)
     {
         return true;
     }
@@ -234,7 +234,7 @@ fn in_cast_range(
     world: &World,
     summon_oid: i32,
     target_oid: i32,
-    skill: &crate::model::skill::Skill,
+    skill: &data::model::skill::Skill,
 ) -> bool {
     if skill.cast_range <= 0 || summon_oid == target_oid {
         return true;
@@ -242,7 +242,7 @@ fn in_cast_range(
     let radius = |oid: i32| {
         world
             .objects
-            .get_component::<crate::model::components::space::Collision>(&oid)
+            .get_component::<data::model::components::space::Collision>(&oid)
             .map_or(0.0, |c| c.radius)
     };
     let reach = f64::from(skill.cast_range) + radius(summon_oid) + radius(target_oid);
@@ -352,7 +352,7 @@ fn can_attack(
     target_oid: i32,
     ctrl_pressed: bool,
 ) -> bool {
-    use crate::network::server_packets::sm_ids;
+    use network::server_packets::sm_ids;
 
     if target_oid == summon_oid || target_oid == owner_oid {
         return false;
@@ -368,7 +368,7 @@ fn can_attack(
         send_action_failed_to(world, owner_oid);
     };
     if crate::game_loop::skills::abnormal::flags_of(world, summon_oid)
-        & crate::model::skill::effect_flag::BETRAYED
+        & data::model::skill::effect_flag::BETRAYED
         != 0
     {
         refuse(
@@ -379,11 +379,11 @@ fn can_attack(
     }
     let owner_level = world
         .objects
-        .get_component::<crate::model::Player>(&owner_oid)
+        .get_component::<data::model::Player>(&owner_oid)
         .map_or(0, |p| p.level);
     if world
         .objects
-        .get_component::<crate::model::components::summons::PetOf>(&summon_oid)
+        .get_component::<data::model::components::summons::PetOf>(&summon_oid)
         .is_some_and(|p| p.level - owner_level > 20)
     {
         refuse(world, sm_ids::YOUR_PET_IS_TOO_HIGH_LEVEL_TO_CONTROL);
@@ -412,7 +412,7 @@ fn can_attack(
     // `isLockedTarget()`.
     if world
         .objects
-        .has_component::<crate::model::components::combat::LockedTarget>(&summon_oid)
+        .has_component::<data::model::components::combat::LockedTarget>(&summon_oid)
     {
         helpers::send_sm_bare_to_player(world, owner_oid, sm_ids::FAILED_TO_CHANGE_ENMITY);
         return false;
@@ -438,10 +438,10 @@ fn can_attack(
     // the moment" — and nothing but a siege weapon attacks a door.
     !world
         .objects
-        .has_component::<crate::model::door::Door>(&target_oid)
+        .has_component::<data::model::door::Door>(&target_oid)
         || crate::game_loop::npc::npc_template(world, summon_oid)
             .and_then(|t| t.race)
-            .is_some_and(|r| r == crate::enums::Race::SiegeWeapon as i32)
+            .is_some_and(|r| r == data::enums::Race::SiegeWeapon as i32)
 }
 
 /// Java `target.isAutoAttackable(attacker)` for a player `attacker`. A summon
@@ -468,7 +468,7 @@ fn send_action_failed_to(world: &World, player_oid: i32) {
 fn held_back_before_battle(
     world: &World,
     owner_oid: i32,
-    skill: &crate::model::skill::Skill,
+    skill: &data::model::skill::Skill,
 ) -> bool {
     let held =
         skill.is_bad() && crate::game_loop::olympiad::matches::is_held_back(world, owner_oid);
@@ -525,10 +525,10 @@ pub(crate) fn summon_idle(world: &mut World, summon_oid: i32) {
 /// what it was doing (`cancelAction()`); a betrayed one tells the owner it is
 /// not listening. The pet is not part of Java's loop.
 pub(crate) fn on_owner_death(world: &mut World, owner_oid: i32) {
-    use crate::network::server_packets::sm_ids;
+    use network::server_packets::sm_ids;
     for servitor in servitors_of(world, owner_oid) {
         if crate::game_loop::skills::abnormal::flags_of(world, servitor)
-            & crate::model::skill::effect_flag::BETRAYED
+            & data::model::skill::effect_flag::BETRAYED
             != 0
         {
             helpers::send_sm_bare_to_player(
@@ -569,7 +569,7 @@ pub(crate) fn summon_toggle_follow(world: &mut World, summon_oid: i32) -> Option
         || world.objects.has_component::<SummonCastOrder>(&summon_oid)
         || world
             .objects
-            .has_component::<crate::model::components::combat::Casting>(&summon_oid);
+            .has_component::<data::model::components::combat::Casting>(&summon_oid);
     if !busy {
         set_follow_status(world, summon_oid, start_follow);
     }
@@ -637,7 +637,7 @@ pub(crate) fn handle_servitor_action(
     ctrl_pressed: bool,
     shift_pressed: bool,
 ) {
-    use crate::network::server_packets::sm_ids;
+    use network::server_packets::sm_ids;
 
     let servitors = servitors_of(world, owner_oid);
     if servitors.is_empty() {
@@ -646,7 +646,7 @@ pub(crate) fn handle_servitor_action(
     }
     let betrayed = |world: &World, servitor: i32| {
         crate::game_loop::skills::abnormal::flags_of(world, servitor)
-            & crate::model::skill::effect_flag::BETRAYED
+            & data::model::skill::effect_flag::BETRAYED
             != 0
     };
     let unresponsive = |world: &World| {
@@ -790,7 +790,7 @@ pub(crate) fn handle_servitor_action(
 fn is_engaged(world: &World, summon_oid: i32) -> bool {
     let mid_swing = world
         .objects
-        .get_component::<crate::model::components::combat::AttackState>(&summon_oid)
+        .get_component::<data::model::components::combat::AttackState>(&summon_oid)
         .is_some_and(|st| st.attack_end_tick > world.tick);
     mid_swing
         || crate::game_loop::client::user_commands::in_combat(world, summon_oid)
@@ -814,7 +814,7 @@ pub(crate) fn handle_pet_action(
     ctrl_pressed: bool,
     shift_pressed: bool,
 ) {
-    use crate::network::server_packets::sm_ids;
+    use network::server_packets::sm_ids;
 
     // `PetSkillUse` alone opens with `if (player.getTarget() == null)
     // return;` — silent, before it looks for the pet at all.
@@ -839,7 +839,7 @@ pub(crate) fn handle_pet_action(
         return;
     }
     let betrayed = crate::game_loop::skills::abnormal::flags_of(world, pet_oid)
-        & crate::model::skill::effect_flag::BETRAYED
+        & data::model::skill::effect_flag::BETRAYED
         != 0;
     if betrayed {
         // Java's `UnsummonPet` sends the *hunger* message on this branch — a
@@ -898,7 +898,7 @@ pub(crate) fn handle_pet_action(
 /// `UnsummonPet.useAction`'s tail — the three refusals past the shared guards,
 /// then `Pet.unSummon`.
 fn unsummon_pet(world: &mut World, client_id: u32, owner_oid: i32, pet_oid: i32) {
-    use crate::network::server_packets::sm_ids;
+    use network::server_packets::sm_ids;
     if helpers::is_dead(world, pet_oid) {
         helpers::send_sm_and_action_failed(
             world,
@@ -939,7 +939,7 @@ fn unsummon_pet(world: &mut World, client_id: u32, owner_oid: i32, pet_oid: i32)
 /// Unlike `ServitorSkillUse`, the level is not the one the NPC template
 /// declares: a pet levels independently of its species, so `PetData` resolves
 /// `(skillId, petLevel) → level` (see
-/// [`PetTemplate::available_level`](crate::data::pet_data::PetTemplate::available_level)).
+/// [`PetTemplate::available_level`](data::pet_data::PetTemplate::available_level)).
 /// Level 0 back means this is not this pet's skill, and Java casts nothing.
 fn use_pet_skill(
     world: &mut World,
@@ -950,17 +950,17 @@ fn use_pet_skill(
     ctrl_pressed: bool,
     shift_pressed: bool,
 ) {
-    use crate::network::server_packets::sm_ids;
+    use network::server_packets::sm_ids;
 
     let (pet_level, owner_level) = (
         world
             .objects
-            .get_component::<crate::model::components::summons::PetOf>(&pet_oid)
+            .get_component::<data::model::components::summons::PetOf>(&pet_oid)
             .map(|p| p.level)
             .unwrap_or(0),
         world
             .objects
-            .get_component::<crate::model::Player>(&owner_oid)
+            .get_component::<data::model::Player>(&owner_oid)
             .map(|p| p.level)
             .unwrap_or(0),
     );
@@ -987,7 +987,7 @@ fn use_pet_skill(
         // `pet.setTarget(player.getTarget())` then `pet.useMagic(skill, null,
         // (targetType == SELF) || ctrlPressed, shiftPressed)`.
         let force_use =
-            skill.target_type == crate::model::skill::target::TargetType::Self_ || ctrl_pressed;
+            skill.target_type == data::model::skill::target::TargetType::Self_ || ctrl_pressed;
         summon_use_magic(world, owner_oid, pet_oid, &skill, force_use, shift_pressed);
     }
 
@@ -1019,19 +1019,19 @@ pub(crate) fn summon_use_magic(
     world: &mut World,
     owner_oid: i32,
     summon_oid: i32,
-    skill: &crate::model::skill::Skill,
+    skill: &data::model::skill::Skill,
     force_use: bool,
     dont_move: bool,
 ) -> bool {
-    use crate::model::skill::target::{OperateType, TargetType};
-    use crate::network::server_packets::sm_ids;
+    use data::model::skill::target::{OperateType, TargetType};
+    use network::server_packets::sm_ids;
 
     if helpers::is_dead(world, summon_oid) || skill.operate_type == OperateType::Passive {
         return false;
     }
     if world
         .objects
-        .has_component::<crate::model::components::combat::Casting>(&summon_oid)
+        .has_component::<data::model::components::combat::Casting>(&summon_oid)
     {
         return false;
     }
@@ -1048,7 +1048,7 @@ pub(crate) fn summon_use_magic(
                 // `currentTarget.asPlayer()`: the player, or a summon's owner.
                 let current_player = world
                     .objects
-                    .has_component::<crate::model::Player>(&current)
+                    .has_component::<data::model::Player>(&current)
                     .then_some(current)
                     .or_else(|| super::owner_of(world, current));
                 if !force_use
@@ -1086,7 +1086,7 @@ pub(crate) fn summon_use_magic(
     }
     let (cur_hp, cur_mp) = world
         .objects
-        .get_component::<crate::model::components::stats::Vitals>(&summon_oid)
+        .get_component::<data::model::components::stats::Vitals>(&summon_oid)
         .map_or((0.0, 0.0), |v| (v.cur_hp, v.cur_mp));
     if cur_mp < f64::from(skill.mp_consume + skill.mp_initial_consume) {
         helpers::send_sm_bare_to_player(world, owner_oid, sm_ids::NOT_ENOUGH_MP);
@@ -1165,7 +1165,7 @@ pub(crate) fn use_servitor_skill(
     // `servitor.setTarget(player.getTarget())` then `servitor.useMagic(skill,
     // null, (targetType == SELF) || ctrlPressed, shiftPressed)`.
     let force_use =
-        skill.target_type == crate::model::skill::target::TargetType::Self_ || ctrl_pressed;
+        skill.target_type == data::model::skill::target::TargetType::Self_ || ctrl_pressed;
     summon_use_magic(
         world,
         owner_oid,
@@ -1189,7 +1189,7 @@ pub(crate) fn avoid_attack(world: &mut World, summon_oid: i32, attacker_oid: i32
     // "Don't move while casting."
     if world
         .objects
-        .has_component::<crate::model::components::combat::Casting>(&summon_oid)
+        .has_component::<data::model::components::combat::Casting>(&summon_oid)
     {
         return;
     }
@@ -1216,7 +1216,7 @@ pub(crate) fn avoid_attack(world: &mut World, summon_oid: i32, attacker_oid: i32
     }
     world.objects.add_components(
         &summon_oid,
-        crate::model::components::summons::SummonAvoidPending,
+        data::model::components::summons::SummonAvoidPending,
     );
     world.scheduler.schedule(
         world.tick + 1,
@@ -1237,7 +1237,7 @@ pub(crate) fn avoid_attack(world: &mut World, summon_oid: i32, attacker_oid: i32
 pub(crate) fn summon_avoid_run(world: &mut World, summon_oid: i32) {
     if !world
         .objects
-        .has_component::<crate::model::components::summons::SummonAvoidPending>(&summon_oid)
+        .has_component::<data::model::components::summons::SummonAvoidPending>(&summon_oid)
     {
         return;
     }
@@ -1250,22 +1250,22 @@ pub(crate) fn summon_avoid_run(world: &mut World, summon_oid: i32) {
         || world.objects.has_component::<SummonCastOrder>(&summon_oid)
         || world
             .objects
-            .has_component::<crate::model::components::summons::SummonPickup>(&summon_oid)
+            .has_component::<data::model::components::summons::SummonPickup>(&summon_oid)
     {
         return;
     }
     world
         .objects
-        .remove_component::<crate::model::components::summons::SummonAvoidPending>(&summon_oid);
+        .remove_component::<data::model::components::summons::SummonAvoidPending>(&summon_oid);
     // `!isMoving() && !isDead() && !isMovementDisabled() && getMoveSpeed() > 0`.
     if world
         .objects
-        .has_component::<crate::model::components::space::Movement>(&summon_oid)
+        .has_component::<data::model::components::space::Movement>(&summon_oid)
         || helpers::is_dead(world, summon_oid)
         || crate::game_loop::skills::abnormal::is_movement_disabled(world, summon_oid)
         || world
             .objects
-            .get_component::<crate::model::components::stats::Speeds>(&summon_oid)
+            .get_component::<data::model::components::stats::Speeds>(&summon_oid)
             .is_none_or(|s| s.move_speed() <= 0.0)
     {
         return;
@@ -1303,12 +1303,12 @@ pub(crate) fn summon_avoid_run(world: &mut World, summon_oid: i32) {
 fn defend_attack(world: &mut World, summon_oid: i32, attacker_oid: i32) {
     let swinging = world
         .objects
-        .get_component::<crate::model::components::combat::AttackState>(&summon_oid)
+        .get_component::<data::model::components::combat::AttackState>(&summon_oid)
         .is_some_and(|st| st.attack_end_tick > world.tick);
     if swinging
         || world
             .objects
-            .has_component::<crate::model::components::combat::Casting>(&summon_oid)
+            .has_component::<data::model::components::combat::Casting>(&summon_oid)
     {
         return;
     }
@@ -1325,7 +1325,7 @@ fn defend_attack(world: &mut World, summon_oid: i32, attacker_oid: i32) {
     } else if owner_oid != attacker_oid
         && !world
             .objects
-            .has_component::<crate::model::components::space::Movement>(&summon_oid)
+            .has_component::<data::model::components::space::Movement>(&summon_oid)
         && can_attack(world, summon_oid, owner_oid, attacker_oid, false)
     {
         summon_attack(world, summon_oid, attacker_oid);
@@ -1380,7 +1380,7 @@ pub(crate) fn summon_cast_intention(
     world: &mut World,
     summon_oid: i32,
     target_oid: i32,
-    skill: &crate::model::skill::Skill,
+    skill: &data::model::skill::Skill,
 ) -> bool {
     if in_cast_range(world, summon_oid, target_oid, skill) {
         world

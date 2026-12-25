@@ -8,7 +8,7 @@
 
 use crate::game_loop::helpers::send_to_player;
 use crate::game_loop::quests::{QuestCtx, QuestScript};
-use crate::network::server_packets::ex_show_screen_message_npc_string;
+use network::server_packets::ex_show_screen_message_npc_string;
 
 /// Those who were executed here; 23242–23245 are the fortress' guests.
 pub const EXECUTED: [i32; 11] = [

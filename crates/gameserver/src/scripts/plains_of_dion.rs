@@ -6,7 +6,7 @@ use crate::game_loop::npc::ai;
 use crate::game_loop::npc::say::npc_say_param;
 use crate::game_loop::quests::{QuestCtx, QuestScript};
 use crate::game_loop::space::position::maybe_position;
-use crate::model::components::combat::AttackState;
+use data::model::components::combat::AttackState;
 
 const DELU_LIZARDMEN: [i32; 3] = [
     21104, // Delu Lizardman Supplier
@@ -63,7 +63,7 @@ impl QuestScript for PlainsOfDion {
         let attacker_name = ctx
             .world
             .objects
-            .get_component::<crate::model::Player>(&ctx.player)
+            .get_component::<data::model::Player>(&ctx.player)
             .map(|p| p.name.clone())
             .unwrap_or_default();
         let i = ctx.roll(5) as usize;

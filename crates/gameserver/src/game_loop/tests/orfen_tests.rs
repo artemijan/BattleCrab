@@ -13,7 +13,7 @@ const ORFEN_HEAL: i32 = 4516;
 fn orfen_world() -> (World, db::CmdRx, UnboundedReceiver<LoginLinkCommand>) {
     let (mut world, db, l) = combat_test_world();
     for id in [ORFEN, RIBA_IREN] {
-        let mut t = crate::data::npc_data::default_template(id);
+        let mut t = data::npc_data::default_template(id);
         t.type_name = if id == ORFEN {
             "RaidBoss".into()
         } else {
@@ -257,7 +257,7 @@ fn a_healthy_riba_iren_does_not_heal_orfen() {
 /// heads back); kept close, she keeps fighting.
 #[test]
 fn the_leash_resets_a_dragged_orfen() {
-    use crate::model::npc::AggroList;
+    use data::model::npc::AggroList;
 
     let has_hate = |world: &World, oid: i32| {
         !world
@@ -291,8 +291,8 @@ fn the_leash_resets_a_dragged_orfen() {
 /// her; a healthy caller is ignored, and the roll can miss.
 #[test]
 fn riba_faction_call_heals_half_dead_orfen() {
-    use crate::model::components::combat::Casting;
-    use crate::model::components::stats::Vitals;
+    use data::model::components::combat::Casting;
+    use data::model::components::stats::Vitals;
 
     let (mut world, _db, _l) = orfen_world();
     add_test_npc(&mut world, ORFEN_OID, ORFEN, "RaidBoss", 50, 0, 0, 0);
@@ -350,8 +350,7 @@ fn guards_of(world: &mut World) -> Vec<i32> {
 }
 
 fn register_raikel(world: &mut World) {
-    let mut t =
-        crate::data::npc_data::default_template(crate::game_loop::npc::bosses::orfen::RAIKEL_LEOS);
+    let mut t = data::npc_data::default_template(crate::game_loop::npc::bosses::orfen::RAIKEL_LEOS);
     t.type_name = "Monster".into();
     t.level = 50;
     t.base_hp_max = 1_000.0;
@@ -499,7 +498,7 @@ fn a_casting_riba_iren_does_not_heal() {
         .cur_hp = 1.0;
     world.objects.add_components(
         &minion,
-        model::components::combat::Casting(crate::model::CastState {
+        model::components::combat::Casting(data::model::CastState {
             skill_id: 9007,
             skill_level: 1,
             skill_sub_level: 0,

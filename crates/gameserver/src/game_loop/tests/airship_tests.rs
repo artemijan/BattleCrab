@@ -4,9 +4,9 @@
 use super::*;
 use crate::game_loop::client::dispatch::on_packet;
 use crate::game_loop::space::airships::{self, AirShip};
-use crate::model::boat::InVehicle;
-use crate::model::skill::condition::SkillCondition as C;
-use crate::network::server_packets::sm_ids;
+use data::model::boat::InVehicle;
+use data::model::skill::condition::SkillCondition as C;
+use network::server_packets::sm_ids;
 
 const RIDER: i32 = 3001;
 const WATCHER: i32 = 3002;
@@ -166,7 +166,7 @@ fn no_skills_or_summons_on_board() {
     assert!(
         !f.world
             .objects
-            .has_component::<crate::model::components::combat::Casting>(&RIDER)
+            .has_component::<data::model::components::combat::Casting>(&RIDER)
     );
     let check =
         |w: &World, c: C| crate::game_loop::skills::conditions::check_for_test(w, RIDER, 0, &[c]);

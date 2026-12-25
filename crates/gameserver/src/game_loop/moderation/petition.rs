@@ -4,16 +4,16 @@
 //! persists. The `PetitionManager` holds state; the notice/HTML orchestration
 //! lives here, where the client sessions are reachable.
 
-use crate::db::DbCommand;
-use crate::enums::ChatType;
 use crate::game_loop::helpers::is_gm;
 use crate::game_loop::helpers::send_to_player;
-use crate::model::Player;
-use crate::model::petition::{PetitionState, PetitionType};
-use crate::network::server_packets::{self as sp, SmParam, sm_ids};
 use crate::session::ClientSession;
 use crate::world::World;
 use commons::network::PacketReader;
+use data::enums::ChatType;
+use data::model::Player;
+use data::model::petition::{PetitionState, PetitionType};
+use db::DbCommand;
+use network::server_packets::{self as sp, SmParam, sm_ids};
 
 use crate::game_loop::helpers::player_name_or_empty;
 use crate::game_loop::helpers::{client_for_player, send_sm_to_player as send_sm};

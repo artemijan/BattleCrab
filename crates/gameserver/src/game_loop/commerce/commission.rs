@@ -1,7 +1,7 @@
 //! The auction house (R9): Java's `ItemCommissionManager`, the commission
 //! manager NPC's `show_commission`, and the `RequestCommission*` packets
 //! (ex 0x98–0xA0). The listings are world state in
-//! [`crate::model::commission::Commission`].
+//! [`data::model::commission::Commission`].
 //!
 //! Departures from Java, each on the plan's F-list:
 //! - a registration spends every voucher it used, where Java's single
@@ -9,18 +9,18 @@
 //! - an item is not refused while the player casts a skill that does not
 //!   consume it (`Item.isAvailable`'s inverted casting test).
 
-use crate::data::item_data::ADENA_ID;
-use crate::data::item_data::template::ItemTemplate;
 use crate::game_loop::character::inventory;
 use crate::game_loop::helpers;
 use crate::game_loop::items::item_lock;
-use crate::model::commission::{self as model, CommissionItem};
-use crate::model::components::commerce::LastCommissionInfos;
-use crate::model::components::player::LastFolkNpc;
-use crate::model::inventory::{Inventory, ItemChange, ItemInstance};
-use crate::model::mail::{MailType, Message};
-use crate::network::server_packets::{self as sp, CommissionLine, sm_ids};
 use crate::world::World;
+use data::item_data::ADENA_ID;
+use data::item_data::template::ItemTemplate;
+use data::model::commission::{self as model, CommissionItem};
+use data::model::components::commerce::LastCommissionInfos;
+use data::model::components::player::LastFolkNpc;
+use data::model::inventory::{Inventory, ItemChange, ItemInstance};
+use data::model::mail::{MailType, Message};
+use network::server_packets::{self as sp, CommissionLine, sm_ids};
 
 fn send(world: &World, client_id: u32, packet: Vec<u8>) {
     helpers::send_to_client(world, client_id, packet);
@@ -77,7 +77,7 @@ fn line<'a>(world: &'a World, c: &'a CommissionItem) -> Option<CommissionLine<'a
 
 /// `ItemCommissionManager`'s constructor: every listing back, the ones whose
 /// time ran out while the server was down expired at once.
-pub(crate) fn on_loaded(world: &mut World, rows: Vec<crate::db::CommissionItemRow>) {
+pub(crate) fn on_loaded(world: &mut World, rows: Vec<db::CommissionItemRow>) {
     let now = commons::util::now_millis();
     for row in rows {
         let item = ItemInstance::from_row(&row.item);
@@ -101,7 +101,7 @@ pub(crate) fn on_loaded(world: &mut World, rows: Vec<crate::db::CommissionItemRo
 }
 
 fn schedule_expiry(world: &mut World, commission_id: i64, delay_ms: i64) {
-    let fire_at = world.tick + crate::model::ticks::ms_to_ticks(delay_ms);
+    let fire_at = world.tick + data::model::ticks::ms_to_ticks(delay_ms);
     world.scheduler.schedule(
         fire_at,
         crate::scheduler::ScheduledTask::CommissionExpire { commission_id },
@@ -140,7 +140,7 @@ fn expire_sale(world: &mut World, commission_id: i64) {
 }
 
 fn delete_from_db(world: &World, listing: &CommissionItem) {
-    let _ = world.db.send(crate::db::DbCommand::DeleteCommissionItem {
+    let _ = world.db.send(db::DbCommand::DeleteCommissionItem {
         commission_id: listing.commission_id,
         object_id: listing.item.object_id,
     });
@@ -176,17 +176,17 @@ fn new_letter(world: &mut World, listing: &CommissionItem, mail_type: MailType) 
 /// The six attribute values a sale letter shows, by client id: an armor's
 /// defences, or a weapon's attack attribute.
 fn sale_elementals(item: &ItemInstance, template: &ItemTemplate) -> [i32; 6] {
-    use crate::data::item_data::kinds::ItemKind;
-    use crate::model::stats::Element;
+    use data::item_data::kinds::ItemKind;
+    use data::model::stats::Element;
     let mut out = [0; 6];
     match template.kind {
         ItemKind::Armor => {
             for el in Element::ALL {
-                out[el.index()] = crate::model::attributes::defence_attribute(item, template, el);
+                out[el.index()] = data::model::attributes::defence_attribute(item, template, el);
             }
         }
         ItemKind::Weapon => {
-            if let Some((el, power)) = crate::model::attributes::attack_attribute(item, template) {
+            if let Some((el, power)) = data::model::attributes::attack_attribute(item, template) {
                 out[el.index()] = power;
             }
         }
@@ -321,8 +321,8 @@ pub(crate) fn handle_list(world: &mut World, client_id: u32, body: &[u8]) {
 
 /// `RequestCommissionList`'s `_grade`: 0–9 pick a crystal type, anything else
 /// filters nothing.
-fn grade_filter(grade: i32) -> Option<crate::data::item_data::kinds::CrystalType> {
-    use crate::data::item_data::kinds::CrystalType;
+fn grade_filter(grade: i32) -> Option<data::item_data::kinds::CrystalType> {
+    use data::item_data::kinds::CrystalType;
     Some(match grade {
         0 => CrystalType::None,
         1 => CrystalType::D,
@@ -588,8 +588,8 @@ fn register_item(
         duration_days,
         discount_percent: discount,
     };
-    let _ = world.db.send(crate::db::DbCommand::InsertCommissionItem {
-        row: crate::db::CommissionItemRow {
+    let _ = world.db.send(db::DbCommand::InsertCommissionItem {
+        row: db::CommissionItemRow {
             commission_id: listing.commission_id,
             owner_id: player,
             item: listed.to_row("COMMISSION".to_string(), 0),

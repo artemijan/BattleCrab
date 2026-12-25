@@ -9,8 +9,8 @@ use super::q10560_way_of_wandering_knight::{
     BLESSED_SPIRITSHOT_R, HERPHAH, LEVELS, PA_ART_OF_SEDUCTION, PENNY, SOULSHOT_R,
 };
 use super::q10561_across_the_death_line::QUEST_NAME as DEATH_LINE;
-use crate::enums::Faction;
 use crate::game_loop::quests::{QuestCtx, QuestScript};
+use data::enums::Faction;
 
 pub const QUEST_NAME: &str = "Q10562_TakeUpArms";
 

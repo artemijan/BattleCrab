@@ -3,10 +3,10 @@
 //! night accuracy as the passive it is. Real dist skills throughout.
 
 use super::*;
-use crate::data::pledge_skill_tree::PledgeSkillLearn;
 use crate::game_loop::clans;
 use crate::game_loop::helpers::stat_add;
 use crate::game_loop::stats::{night_stats, passive_skills};
+use data::pledge_skill_tree::PledgeSkillLearn;
 
 const RESIDENCE_GUARD: i32 = 32123;
 const RESIDENCE_DOMINION: i32 = 32124;

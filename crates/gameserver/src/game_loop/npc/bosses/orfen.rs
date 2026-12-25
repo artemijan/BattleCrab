@@ -16,10 +16,10 @@
 
 use crate::game_loop::npc::cast;
 use crate::game_loop::space::position::pos_of;
-use crate::model::components::space::Position;
-use crate::model::components::stats::Vitals;
 use crate::scheduler::ScheduledTask;
 use crate::world::World;
+use data::model::components::space::Position;
+use data::model::components::stats::Vitals;
 
 pub const ORFEN: i32 = 29014;
 /// Riba Iren — the healer minion. Heals Orfen when **itself** wounded past
@@ -208,7 +208,7 @@ pub(crate) fn on_guard_killed(world: &mut World, guard_oid: i32) {
         return;
     };
     world.scheduler.schedule(
-        world.tick + crate::model::ticks::ms_to_ticks(GUARD_RESPAWN_MS),
+        world.tick + data::model::ticks::ms_to_ticks(GUARD_RESPAWN_MS),
         ScheduledTask::OrfenGuardRespawn { x, y, z },
     );
 }
@@ -227,7 +227,7 @@ pub(crate) fn handle_guard_respawn(world: &mut World, at: (i32, i32, i32)) {
 /// `onKill(ORFEN)`: the guards go 20 s later.
 pub(crate) fn on_orfen_killed(world: &mut World) {
     world.scheduler.schedule(
-        world.tick + crate::model::ticks::ms_to_ticks(GUARD_DESPAWN_MS),
+        world.tick + data::model::ticks::ms_to_ticks(GUARD_DESPAWN_MS),
         ScheduledTask::OrfenDespawnGuards,
     );
 }
@@ -376,7 +376,7 @@ fn try_drag(world: &mut World, orfen_oid: i32, attacker_oid: i32) {
     let player = crate::game_loop::combat::pvp::acting_player(world, attacker_oid);
     if world
         .objects
-        .get_component::<crate::model::Player>(&player)
+        .get_component::<data::model::Player>(&player)
         .is_none()
     {
         return;
@@ -404,7 +404,7 @@ fn try_drag(world: &mut World, orfen_oid: i32, attacker_oid: i32) {
 pub(crate) fn on_riba_iren_attacked(world: &mut World, minion_oid: i32) {
     if world
         .objects
-        .has_component::<crate::model::components::combat::Casting>(&minion_oid)
+        .has_component::<data::model::components::combat::Casting>(&minion_oid)
     {
         return;
     }

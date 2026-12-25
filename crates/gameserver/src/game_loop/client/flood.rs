@@ -29,14 +29,14 @@
 //! never be observed set by another caller — it is left out rather than carried
 //! as a field that is always `false` at every read.
 
-use crate::config::flood_protector::{
+use crate::game_loop::helpers::kick_client;
+use crate::world::World;
+use data::config::flood_protector::{
     FloodAction, FloodProtectorConfig, FloodProtectorsConfig, FloodPunishment,
 };
-use crate::game_loop::helpers::kick_client;
-use crate::model::Player;
-use crate::model::punishment::{PunishmentAffect, PunishmentType};
-use crate::network::client_packets::{ex_opcodes as exop, opcodes as cop};
-use crate::world::World;
+use data::model::Player;
+use data::model::punishment::{PunishmentAffect, PunishmentType};
+use network::client_packets::{ex_opcodes as exop, opcodes as cop};
 
 /// Java `GameTimeTaskManager.MILLIS_IN_TICK` — and the game loop's own `TICK`.
 ///
@@ -262,7 +262,7 @@ pub(crate) fn refuse_opcode(world: &mut World, client_id: u32, opcode: u8) {
             if let Some(player) = world.player_oid(client_id) {
                 world
                     .objects
-                    .remove_component::<crate::model::components::commerce::ActiveMultisell>(
+                    .remove_component::<data::model::components::commerce::ActiveMultisell>(
                         &player,
                     );
             }
@@ -446,7 +446,7 @@ const UNMAPPED_ACTIONS: [FloodAction; 8] = [
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::config::flood_protector::ALL_FLOOD_ACTIONS;
+    use data::config::flood_protector::ALL_FLOOD_ACTIONS;
 
     fn cfg(interval: i32) -> FloodProtectorConfig {
         FloodProtectorConfig {

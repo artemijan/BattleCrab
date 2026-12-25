@@ -10,18 +10,18 @@ use super::is_registration_over;
 use super::owner_clan_id_opt;
 use super::register;
 use super::remove_registration;
-use crate::db::DbCommand;
 use crate::game_loop::clans;
 use crate::game_loop::clans::clan_of_or_zero;
 use crate::game_loop::helpers::send_sm_bare_to_client as send_sm_to;
 use crate::game_loop::helpers::send_sm_to_client;
 use crate::game_loop::helpers::send_to_client;
-use crate::model::Player;
-use crate::model::siege::SiegeClanType;
-use crate::network::server_packets;
-use crate::network::server_packets::SmParam;
-use crate::network::server_packets::sm_ids;
 use crate::world::World;
+use data::model::Player;
+use data::model::siege::SiegeClanType;
+use db::DbCommand;
+use network::server_packets;
+use network::server_packets::SmParam;
+use network::server_packets::sm_ids;
 /// The SystemMessage for a refusal, or `None` when nothing is said.
 ///
 /// Two outcomes are absent on purpose. `Approved` says nothing (Java's success
@@ -125,7 +125,7 @@ pub(crate) fn handle_request_join_siege(world: &mut World, client_id: u32, body:
     let authorized = world
         .clans
         .get(&clan_id)
-        .is_some_and(|c| c.has_privilege(player, privs, crate::model::clan::CS_MANAGE_SIEGE));
+        .is_some_and(|c| c.has_privilege(player, privs, data::model::clan::CS_MANAGE_SIEGE));
     if !authorized {
         send_sm_to(world, client_id, sm_ids::YOU_ARE_NOT_AUTHORIZED_TO_DO_THAT);
         return;

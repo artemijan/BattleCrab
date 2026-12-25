@@ -5,30 +5,30 @@
 //! Two warehouses share this code, distinguished by the player's
 //! [`ActiveWarehouse`] (set by the bypass, since the client packets carry no
 //! type): the personal warehouse is a `Warehouse` component on the player; the
-//! clan warehouse lives on [`Clan`](crate::model::clan::Clan) in `world.clans`
+//! clan warehouse lives on [`Clan`](data::model::clan::Clan) in `world.clans`
 //! and is shared by every online member. Both persist — the personal one via
 //! `net::build_save_data`, the clan one via [`persist_clan_warehouse`] on every
 //! change.
 
-use crate::data::item_data::ADENA_ID;
 use crate::game_loop::character::inventory;
 use crate::game_loop::helpers::send_to_client;
 use crate::game_loop::helpers::{player_of, send_sm_bare_to_client};
-use crate::model::Player;
-use crate::model::components::commerce::ActiveWarehouse;
-use crate::model::inventory::{
-    Freight, FreightPreview, Inventory, ItemInstance, PendingFreightSend, Warehouse,
-};
-use crate::network::client_packets as cp;
-use crate::network::server_packets as sp;
 use crate::session::ClientSession;
 use crate::world::World;
+use data::item_data::ADENA_ID;
+use data::model::Player;
+use data::model::components::commerce::ActiveWarehouse;
+use data::model::inventory::{
+    Freight, FreightPreview, Inventory, ItemInstance, PendingFreightSend, Warehouse,
+};
+use network::client_packets as cp;
+use network::server_packets as sp;
 
 // Java `SystemMessageId`s the warehouse bypasses answer with. `sm_ids` does
 // not carry them yet, so they are kept here under Java's names and ids.
-use crate::network::server_packets::sm_ids::ONLY_CLANS_OF_CLAN_LEVEL_1_OR_ABOVE_CAN_USE_A_CLAN_WAREHOUSE;
-use crate::network::server_packets::sm_ids::YOU_DO_NOT_HAVE_THE_RIGHT_TO_USE_THE_CLAN_WAREHOUSE;
-use crate::network::server_packets::sm_ids::YOU_HAVE_NOT_DEPOSITED_ANY_ITEMS_IN_YOUR_WAREHOUSE;
+use network::server_packets::sm_ids::ONLY_CLANS_OF_CLAN_LEVEL_1_OR_ABOVE_CAN_USE_A_CLAN_WAREHOUSE;
+use network::server_packets::sm_ids::YOU_DO_NOT_HAVE_THE_RIGHT_TO_USE_THE_CLAN_WAREHOUSE;
+use network::server_packets::sm_ids::YOU_HAVE_NOT_DEPOSITED_ANY_ITEMS_IN_YOUR_WAREHOUSE;
 
 /// The container the player's [`ActiveWarehouse`] currently points at — the
 /// personal warehouse (a player component), the shared clan warehouse (in
@@ -124,7 +124,7 @@ pub(crate) fn open_clan(world: &mut World, client_id: u32, player_oid: i32, with
         );
         return;
     }
-    if withdraw && !clan.has_privilege(player_oid, privs, crate::model::clan::CL_VIEW_WAREHOUSE) {
+    if withdraw && !clan.has_privilege(player_oid, privs, data::model::clan::CL_VIEW_WAREHOUSE) {
         send_sm_bare_to_client(
             world,
             client_id,
@@ -158,10 +158,7 @@ pub(crate) fn open_deposit_window(world: &mut World, client_id: u32) {
     // Java `getAvailableItems(true, isPrivate, false)` (`Item.isAvailable`
     // over the unequipped items), then `isDepositable(isPrivate)`.
     let private = tgt == WhTarget::Private;
-    let items: Vec<(
-        &ItemInstance,
-        &crate::data::item_data::template::ItemTemplate,
-    )> = inv
+    let items: Vec<(&ItemInstance, &data::item_data::template::ItemTemplate)> = inv
         .unequipped_with_templates(&world.data.item_data)
         .filter(|(it, t)| {
             crate::game_loop::items::item_lock::in_available_items(
@@ -217,10 +214,7 @@ pub(crate) fn open_withdraw_window(world: &mut World, client_id: u32) {
     let Some(container) = container_ref(world, player_oid, tgt) else {
         return;
     };
-    let items: Vec<(
-        &ItemInstance,
-        &crate::data::item_data::template::ItemTemplate,
-    )> = container
+    let items: Vec<(&ItemInstance, &data::item_data::template::ItemTemplate)> = container
         .items()
         .iter()
         .filter_map(|it| world.data.item_data.get(it.item_id).map(|t| (it, t)))
@@ -230,7 +224,7 @@ pub(crate) fn open_withdraw_window(world: &mut World, client_id: u32) {
     // their own warehouse and freight, nobody for a clan's (its owner id is
     // the clan's).
     let rows = match tgt {
-        WhTarget::Clan(_) => crate::network::enter_world::OwnerRows::default(),
+        WhTarget::Clan(_) => network::enter_world::OwnerRows::default(),
         WhTarget::Private | WhTarget::Freight => crate::game_loop::items::conditions::owner_rows(
             world,
             player_oid,
@@ -273,7 +267,7 @@ fn warehouse_opening(
     if !crate::game_loop::client::flood::gate(
         world,
         client_id,
-        crate::config::flood_protector::FloodAction::Transaction,
+        data::config::flood_protector::FloodAction::Transaction,
     ) {
         crate::game_loop::helpers::send_message(world, client_id, flood_text);
         return None;
@@ -285,8 +279,8 @@ fn warehouse_opening(
     // !manager.canInteract(player)) && !player.isGM()`.
     let manager_ok = world
         .objects
-        .get_component::<crate::model::components::player::LastFolkNpc>(&player_oid)
-        .is_some_and(|&crate::model::components::player::LastFolkNpc(npc)| {
+        .get_component::<data::model::components::player::LastFolkNpc>(&player_oid)
+        .is_some_and(|&data::model::components::player::LastFolkNpc(npc)| {
             crate::game_loop::npc::npc_template(world, npc)
                 .is_some_and(|t| t.type_name == "Warehouse" || t.type_name == "FortManager")
                 && crate::game_loop::combat::target::can_interact(world, player_oid, npc)
@@ -427,7 +421,7 @@ pub(crate) fn handle_deposit(world: &mut World, client_id: u32, body: &[u8]) {
     // taking the fee, keeping it for nothing (F128); the port asks first.
     if world
         .objects
-        .has_component::<crate::model::components::commerce::Trade>(&player_oid)
+        .has_component::<data::model::components::commerce::Trade>(&player_oid)
     {
         return;
     }
@@ -479,17 +473,17 @@ fn warehouse_limit(world: &World, player_oid: i32, tgt: WhTarget) -> i32 {
                     .map_or(0, |p| p.race),
                 world
                     .objects
-                    .get_component::<crate::model::components::stats::StatModifiers>(&player_oid),
+                    .get_component::<data::model::components::stats::StatModifiers>(&player_oid),
             );
-            let base = if race == crate::enums::Race::Dwarf as i32 {
+            let base = if race == data::enums::Race::Dwarf as i32 {
                 world.cfg.character.warehouse_slots_dwarf
             } else {
                 world.cfg.character.warehouse_slots_no_dwarf
             };
             mods.map_or(base, |m| {
-                crate::model::stat_finalize::finalize(
+                data::model::stat_finalize::finalize(
                     m,
-                    crate::model::stats::Stat::StoragePrivate,
+                    data::model::stats::Stat::StoragePrivate,
                     f64::from(base),
                 ) as i32
             })
@@ -530,7 +524,7 @@ pub(crate) fn handle_withdraw(world: &mut World, client_id: u32, body: &[u8]) {
             return;
         };
         if world.cfg.character.alt_members_can_withdraw_from_clan_wh {
-            if !clan.has_privilege(player_oid, privs, crate::model::clan::CL_VIEW_WAREHOUSE) {
+            if !clan.has_privilege(player_oid, privs, data::model::clan::CL_VIEW_WAREHOUSE) {
                 return;
             }
         } else if clan.leader_id != player_oid {
@@ -705,7 +699,7 @@ fn transfer(world: &mut World, player_oid: i32, obj_id: i32, count: i64, deposit
 fn apply_move(
     inv: &mut Inventory,
     container: &mut Inventory,
-    catalog: &crate::data::item_data::ItemData,
+    catalog: &data::item_data::ItemData,
     obj_id: i32,
     move_count: i64,
     dst_oid: i32,
@@ -740,7 +734,7 @@ pub(crate) fn persist_clan_warehouse(world: &World, clan_id: i32) {
         let items = clan.warehouse.to_rows_clan();
         let _ = world
             .db
-            .send(crate::db::DbCommand::StoreClanWarehouse { clan_id, items });
+            .send(db::DbCommand::StoreClanWarehouse { clan_id, items });
     }
 }
 
@@ -784,7 +778,7 @@ pub(crate) fn handle_package_sendable_list(world: &mut World, client_id: u32, bo
             .iter()
             .any(|(id, _)| *id == recipient)
     {
-        let _ = world.db.send(crate::db::DbCommand::LoadFreightPreview {
+        let _ = world.db.send(db::DbCommand::LoadFreightPreview {
             client_id,
             char_id: recipient,
         });
@@ -792,10 +786,7 @@ pub(crate) fn handle_package_sendable_list(world: &mut World, client_id: u32, bo
     let Some(inv) = world.objects.get_component::<Inventory>(&player_oid) else {
         return;
     };
-    let items: Vec<(
-        &ItemInstance,
-        &crate::data::item_data::template::ItemTemplate,
-    )> = inv
+    let items: Vec<(&ItemInstance, &data::item_data::template::ItemTemplate)> = inv
         .unequipped_with_templates(&world.data.item_data)
         // `getAvailableItems(true, true, true)`: `isAvailable` with adena and
         // untradeables allowed, then freightable.
@@ -855,7 +846,7 @@ pub(crate) fn handle_package_send(world: &mut World, client_id: u32, body: &[u8]
     if !crate::game_loop::client::flood::gate(
         world,
         client_id,
-        crate::config::flood_protector::FloodAction::Transaction,
+        data::config::flood_protector::FloodAction::Transaction,
     ) {
         crate::game_loop::helpers::send_message(
             world,
@@ -867,8 +858,8 @@ pub(crate) fn handle_package_send(world: &mut World, client_id: u32, body: &[u8]
     // Java: the freight manager must be the last folk NPC and in talk range.
     let manager_in_range = world
         .objects
-        .get_component::<crate::model::components::player::LastFolkNpc>(&player_oid)
-        .is_some_and(|&crate::model::components::player::LastFolkNpc(npc)| {
+        .get_component::<data::model::components::player::LastFolkNpc>(&player_oid)
+        .is_some_and(|&data::model::components::player::LastFolkNpc(npc)| {
             crate::game_loop::combat::target::can_interact(world, player_oid, npc)
         });
     if !manager_in_range {
@@ -887,7 +878,7 @@ pub(crate) fn handle_package_send(world: &mut World, client_id: u32, body: &[u8]
     // `player.getActiveTradeList() != null`.
     if world
         .objects
-        .has_component::<crate::model::components::commerce::Trade>(&player_oid)
+        .has_component::<data::model::components::commerce::Trade>(&player_oid)
     {
         return;
     }
@@ -954,7 +945,7 @@ pub(crate) fn handle_package_send(world: &mut World, client_id: u32, body: &[u8]
                 body: body.to_vec(),
             },
         );
-        let _ = world.db.send(crate::db::DbCommand::LoadFreightPreview {
+        let _ = world.db.send(db::DbCommand::LoadFreightPreview {
             client_id,
             char_id: recipient,
         });
@@ -1061,7 +1052,7 @@ pub(crate) fn handle_package_send(world: &mut World, client_id: u32, body: &[u8]
                 }
             }
         }
-        let _ = world.db.send(crate::db::DbCommand::AddFreightItems {
+        let _ = world.db.send(db::DbCommand::AddFreightItems {
             owner_id: recipient,
             items,
             stackable,
@@ -1112,7 +1103,7 @@ pub(crate) fn on_freight_preview(
 pub(crate) fn on_freight_refused(
     world: &mut World,
     sender_id: i32,
-    items: Vec<crate::model::char_data::ItemRow>,
+    items: Vec<data::model::char_data::ItemRow>,
     fee: i64,
 ) {
     if world.objects.has_component::<Inventory>(&sender_id) {
@@ -1146,7 +1137,7 @@ pub(crate) fn on_freight_refused(
         paid.insert_instance(&world.data.item_data, oid, ADENA_ID, fee, 0, -1);
         rows.extend(paid.to_rows());
     }
-    let _ = world.db.send(crate::db::DbCommand::StoreOfflineItems {
+    let _ = world.db.send(db::DbCommand::StoreOfflineItems {
         owner_id: sender_id,
         loc: "INVENTORY",
         items: rows,
@@ -1162,7 +1153,7 @@ fn read_package_send(body: &[u8]) -> Option<(i32, Vec<(i32, i64)>)> {
     if !(1..=500).contains(&count) {
         return None;
     }
-    let lines = crate::network::client_packets::items::read_item_lines(&mut r, count)?;
+    let lines = network::client_packets::items::read_item_lines(&mut r, count)?;
     Some((recipient, lines))
 }
 

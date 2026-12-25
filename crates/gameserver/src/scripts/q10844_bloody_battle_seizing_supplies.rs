@@ -4,9 +4,9 @@
 //! once, from 101 for those the Royal Guards trust. F176 on the start button.
 //! F237: the step was passed by its link alone.
 
-use crate::enums::Faction;
 use crate::game_loop::quests::{QuestCtx, QuestScript};
-use crate::network::server_packets::quest_sounds;
+use data::enums::Faction;
+use network::server_packets::quest_sounds;
 
 const ELIKIA: i32 = 34057;
 const GLENKINCHIE: i32 = 34063;

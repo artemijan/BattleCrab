@@ -3,13 +3,13 @@
 //! Salvation's Java.
 
 use super::*;
-use crate::data::DIST_GAME;
-use crate::data::fence_data::FenceState;
 use crate::game_loop::client::dispatch::on_packet;
 use crate::game_loop::space::fences::Fence;
 use crate::game_loop::space::shuttles;
-use crate::model::boat::InVehicle;
-use crate::network::client_packets::ex_opcodes as exop;
+use data::DIST_GAME;
+use data::fence_data::FenceState;
+use data::model::boat::InVehicle;
+use network::client_packets::ex_opcodes as exop;
 
 const RIDER: i32 = 3001;
 const WATCHER: i32 = 3002;
@@ -25,8 +25,8 @@ const MOVE: i16 = 0xCE;
 
 fn fixture() -> (World, UnboundedReceiver<bytes::Bytes>, i32) {
     let (mut world, ..) = combat_test_world();
-    world.data.shuttles = crate::data::shuttle_data::ShuttleData::load_from(DIST_GAME).into();
-    let doors = crate::data::DoorData::load_from(DIST_GAME);
+    world.data.shuttles = data::shuttle_data::ShuttleData::load_from(DIST_GAME).into();
+    let doors = data::DoorData::load_from(DIST_GAME);
     for id in [ENTRANCE_DOOR, DEPTHS_DOOR] {
         let t = doors.get(id).unwrap().clone();
         let (low, high) = (t.z_min(), t.z_max());
@@ -264,7 +264,7 @@ fn a_gms_fence_shows_bars_the_way_and_goes() {
 fn the_fence_list_reaches_its_last_page() {
     let (mut world, ..) = admin_world();
     world.data.root = DIST_GAME.to_string();
-    world.data.fences = crate::data::fence_data::FenceData::load_from(DIST_GAME).into();
+    world.data.fences = data::fence_data::FenceData::load_from(DIST_GAME).into();
     crate::game_loop::space::fences::spawn_all(&mut world);
     let mut gm = ingame_player_access(&mut world, 1, RIDER, 100);
     for _ in 0..10 {
@@ -285,10 +285,7 @@ fn the_fence_list_reaches_its_last_page() {
 
 #[test]
 fn a_servitors_orders_have_the_levels_of_pet_skill_data() {
-    let data = crate::data::pet_skill_data::PetSkillData::load_from(
-        DIST_GAME,
-        crate::data::dist::skills(),
-    );
+    let data = data::pet_skill_data::PetSkillData::load_from(DIST_GAME, data::dist::skills());
     assert_eq!(data.available_level(15194, 60, 4708, 99), 15, "a fixed one");
     assert_eq!(data.available_level(14038, 5, 4260, 99), 1, "a growing one");
     assert_eq!(data.available_level(14038, 69, 4260, 99), 6);

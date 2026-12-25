@@ -6,8 +6,8 @@
 
 use super::*;
 use crate::game_loop::character::vitality::{exp_bonus_multiplier, sp_bonus_multiplier};
-use crate::model::skill::effects::SkillEffect;
-use crate::model::stats::{Stat, StatModifierType};
+use data::model::skill::effects::SkillEffect;
+use data::model::stats::{Stat, StatModifierType};
 
 const PLAYER: i32 = 3001;
 

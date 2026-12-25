@@ -5,11 +5,11 @@
 //! back on when the buff ends.
 
 use super::*;
-use crate::data::item_data::kinds::ItemKind;
-use crate::data::item_data::{SLOT_L_HAND, SLOT_R_HAND};
-use crate::model::inventory::{Inventory, PaperdollSlot};
-use crate::model::skill::effects::SkillEffect;
 use commons::network::PacketWriter;
+use data::item_data::kinds::ItemKind;
+use data::item_data::{SLOT_L_HAND, SLOT_R_HAND};
+use data::model::inventory::{Inventory, PaperdollSlot};
+use data::model::skill::effects::SkillEffect;
 
 const PLAYER: i32 = 3001;
 const CID: u32 = 1;

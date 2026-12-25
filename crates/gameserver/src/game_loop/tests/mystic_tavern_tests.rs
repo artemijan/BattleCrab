@@ -11,8 +11,8 @@ use crate::game_loop::npc::npc_do_die;
 use crate::game_loop::quests;
 use crate::game_loop::space::position::{pos_of, set_position};
 use crate::game_loop::space::zones;
-use crate::model::components::player::{AdminFlags, AdminVisuals};
-use crate::model::components::stats::Vitals;
+use data::model::components::player::{AdminFlags, AdminVisuals};
+use data::model::components::stats::Vitals;
 
 const Q833: &str = "Q00833_DevilsTreasureTauti";
 const Q835: &str = "Q00835_PitiableMelisa";
@@ -76,7 +76,7 @@ fn tavern() -> (World, Vec<Rx>, i32) {
 fn done(world: &mut World, player: i32, quest: &str) {
     let quests = world
         .objects
-        .get_component_mut::<crate::model::components::social::Quests>(&player)
+        .get_component_mut::<data::model::components::social::Quests>(&player)
         .unwrap();
     quests.0.get_mut(quest).unwrap().state = model::quest::state::COMPLETED;
 }
@@ -344,7 +344,7 @@ fn the_story_of_tauti() {
     let mut likenesses: Vec<i32> = doubles
         .iter()
         .map(|d| {
-            let npc = world.objects.get_component::<crate::model::npc::Npc>(d);
+            let npc = world.objects.get_component::<data::model::npc::Npc>(d);
             npc.unwrap().clone_object_id
         })
         .collect();

@@ -12,7 +12,7 @@
 //! F176: the start button checks nothing; the port checks level 60.
 
 use crate::game_loop::quests::{QuestCtx, QuestScript};
-use crate::network::server_packets::quest_sounds;
+use network::server_packets::quest_sounds;
 
 const MYSTERIOUS_NECROMANCER: i32 = 31518;
 const ENFEUX: i32 = 31519;

@@ -10,11 +10,11 @@
 
 use commons::util::now_millis;
 
-use crate::db::DbCommand;
 use crate::game_loop::net::broadcast;
 use crate::game_loop::npc::area::find_by_npc_id;
 use crate::scheduler::ScheduledTask;
 use crate::world::World;
+use db::DbCommand;
 
 /// Java's `ALIVE`/`DEAD` for the simple bosses (Queen Ant, Orfen, Core).
 /// Antharas/Valakas/Baium use a wider ladder; this slice only drives the
@@ -57,11 +57,11 @@ fn plays_stock_roars(boss_id: i32) -> bool {
 /// `npc.broadcastPacket(new PlaySound(1, sound, 1, oid, x, y, z))` — the roar,
 /// anchored to the boss and sent to everyone near its region.
 fn roar(world: &World, boss_oid: i32, sound: &str) {
-    use crate::model::components::space::Position;
+    use data::model::components::space::Position;
     let Some(pos) = world.objects.get_component::<Position>(&boss_oid) else {
         return;
     };
-    let pkt = crate::network::server_packets::play_sound_at(sound, boss_oid, pos.x, pos.y, pos.z);
+    let pkt = network::server_packets::play_sound_at(sound, boss_oid, pos.x, pos.y, pos.z);
     broadcast::broadcast_from(world, boss_oid, &pkt);
 }
 
@@ -117,7 +117,7 @@ pub(crate) fn find_alive(world: &World, npc_id: i32) -> Option<i32> {
     world.npcs_with_id(npc_id).iter().copied().find(|oid| {
         world
             .objects
-            .get_component::<crate::model::components::stats::Vitals>(oid)
+            .get_component::<data::model::components::stats::Vitals>(oid)
             .is_some_and(|v| !v.dead)
     })
 }
@@ -143,8 +143,8 @@ pub(crate) fn leash_to_home(
     home: (i32, i32, i32),
     leash: f64,
 ) -> bool {
-    use crate::model::components::space::Position;
-    use crate::model::components::stats::Vitals;
+    use data::model::components::space::Position;
+    use data::model::components::stats::Vitals;
 
     let alive = world
         .objects
@@ -202,7 +202,7 @@ pub(crate) fn on_grand_boss_killed(world: &mut World, boss_id: i32) {
         let pos = crate::game_loop::space::position::maybe_position(world, oid);
         let max = world
             .objects
-            .get_component::<crate::model::components::stats::Vitals>(&oid)
+            .get_component::<data::model::components::stats::Vitals>(&oid)
             .map(|v| (f64::from(v.max_hp), f64::from(v.max_mp)));
         (pos, max)
     });
@@ -231,7 +231,7 @@ pub(crate) fn on_grand_boss_killed(world: &mut World, boss_id: i32) {
     }
 
     world.scheduler.schedule(
-        world.tick + crate::model::ticks::ms_to_ticks(respawn_millis),
+        world.tick + data::model::ticks::ms_to_ticks(respawn_millis),
         ScheduledTask::GrandBossRespawn { boss_id },
     );
 }
@@ -299,7 +299,7 @@ pub(crate) fn resolve_at_boot(world: &mut World) {
                     // `//respawnall` runs this again: one timer, not two.
                     cancel_respawn_timer(world, boss_id);
                     world.scheduler.schedule(
-                        world.tick + crate::model::ticks::ms_to_ticks(remaining).max(1),
+                        world.tick + data::model::ticks::ms_to_ticks(remaining).max(1),
                         ScheduledTask::GrandBossRespawn { boss_id },
                     );
                 } else {
@@ -317,7 +317,7 @@ pub(crate) fn resolve_at_boot(world: &mut World) {
 /// constructor applies to a living boss. `None` keeps the stored location.
 fn script_spawn_point(
     world: &mut World,
-    boss: &crate::model::grand_boss::GrandBoss,
+    boss: &data::model::grand_boss::GrandBoss,
     fresh: bool,
 ) -> Option<(i32, i32, i32)> {
     let id = boss.boss_id;
@@ -360,7 +360,7 @@ fn script_spawn_point(
 /// restart in the middle of a fight brings the boss back where and as hurt
 /// as it was.
 pub(crate) fn store_all(world: &mut World) {
-    use crate::model::components::stats::Vitals;
+    use data::model::components::stats::Vitals;
     let ids: Vec<i32> = world.grand_bosses.keys().copied().collect();
     for boss_id in ids {
         if status(world, boss_id) == Some(dead_status(boss_id)) {
@@ -415,7 +415,7 @@ fn spawn_from_record(world: &mut World, boss_id: i32, fresh: bool, by_timer: boo
             if let Some(r) = world.grand_bosses.get_mut(&boss_id) {
                 (r.loc_x, r.loc_y, r.loc_z) = (x, y, z);
             }
-            crate::model::grand_boss::GrandBoss {
+            data::model::grand_boss::GrandBoss {
                 loc_x: x,
                 loc_y: y,
                 loc_z: z,
@@ -512,7 +512,7 @@ fn spawn_from_record(world: &mut World, boss_id: i32, fresh: bool, by_timer: boo
     if b.current_hp > 0.0
         && let Some(v) = world
             .objects
-            .get_component_mut::<crate::model::components::stats::Vitals>(&oid)
+            .get_component_mut::<data::model::components::stats::Vitals>(&oid)
     {
         v.cur_hp = b.current_hp.min(v.max_hp as f64);
         v.cur_mp = b.current_mp.min(v.max_mp as f64);

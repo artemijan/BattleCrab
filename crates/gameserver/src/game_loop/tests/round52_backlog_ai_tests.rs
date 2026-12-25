@@ -8,8 +8,8 @@
 
 use super::*;
 use crate::game_loop::quests::QuestCtx;
-use crate::model::components::stats::Vitals;
-use crate::network::server_packets::sm_ids;
+use data::model::components::stats::Vitals;
+use network::server_packets::sm_ids;
 
 const ME: i32 = 5201;
 const MOB: i32 = NPC_OID + 5_201;

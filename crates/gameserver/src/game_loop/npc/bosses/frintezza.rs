@@ -17,12 +17,12 @@ use crate::game_loop::space::position::maybe_position;
 use crate::game_loop::{helpers, skills};
 
 use crate::game_loop::space::instances;
-use crate::model::components::player::AdminFlags;
-use crate::model::components::space::{Movement, Position};
-use crate::model::ticks::ms_to_ticks;
-use crate::network::server_packets;
 use crate::scheduler::ScheduledTask;
 use crate::world::World;
+use data::model::components::player::AdminFlags;
+use data::model::components::space::{Movement, Position};
+use data::model::ticks::ms_to_ticks;
+use network::server_packets;
 
 pub(crate) const TEMPLATE_ID: i32 = 136;
 /// The instance guide who lets a scroll-holder in.
@@ -302,7 +302,7 @@ pub(crate) fn handle_intro_step(world: &mut World, instance_id: i32, step: u8) {
             if overhead != 0 {
                 if let Some(c) = world
                     .objects
-                    .get_component_mut::<crate::model::components::space::Collision>(&overhead)
+                    .get_component_mut::<data::model::components::space::Collision>(&overhead)
                 {
                     c.height = 600.0;
                 }
@@ -1002,7 +1002,7 @@ pub(crate) fn on_scarlet_attack(world: &mut World, scarlet_oid: i32, npc_id: i32
     };
     let mut sv = world
         .objects
-        .get_component::<crate::model::npc::Npc>(&scarlet_oid)
+        .get_component::<data::model::npc::Npc>(&scarlet_oid)
         .map_or(0, |n| n.script_value);
 
     // Two checks, not one: a blow that takes her from above 80 % to below
@@ -1079,7 +1079,7 @@ fn alive_in_instance(world: &World, instance_id: i32, ids: &[i32]) -> Vec<i32> {
 fn hold_weapon(world: &mut World, oid: i32, item_id: i32, left_hand: bool) {
     if let Some(n) = world
         .objects
-        .get_component_mut::<crate::model::npc::Npc>(&oid)
+        .get_component_mut::<data::model::npc::Npc>(&oid)
     {
         if left_hand {
             n.lhand_override = Some(item_id);
@@ -1524,7 +1524,7 @@ fn schedule_fight(world: &mut World, instance_id: i32, step: u8, delay_ms: u64) 
 fn set_script_value(world: &mut World, oid: i32, value: i32) {
     if let Some(n) = world
         .objects
-        .get_component_mut::<crate::model::npc::Npc>(&oid)
+        .get_component_mut::<data::model::npc::Npc>(&oid)
     {
         n.script_value = value;
     }
@@ -1768,7 +1768,7 @@ fn scarlet_skill_ai(world: &mut World, instance_id: i32, scarlet: i32) {
     let invul = admin_flags(world, scarlet).invul;
     let casting = world
         .objects
-        .has_component::<crate::model::components::combat::Casting>(&scarlet);
+        .has_component::<data::model::components::combat::Casting>(&scarlet);
     if invul || casting {
         return;
     }

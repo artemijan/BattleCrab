@@ -28,12 +28,12 @@ use crate::game_loop::character::inventory;
 use crate::game_loop::clans::clan_of;
 use tracing::info;
 
-use crate::db::DbCommand;
 use crate::game_loop::helpers::send_sm_bare_to_player;
-use crate::model::Player;
-use crate::model::clan::SUBUNIT_ACADEMY;
-use crate::network::server_packets::{self, SmParam, sm_ids};
 use crate::world::World;
+use data::model::Player;
+use data::model::clan::SUBUNIT_ACADEMY;
+use db::DbCommand;
+use network::server_packets::{self, SmParam, sm_ids};
 
 /// Java `Player.setClassId`'s graduation gift — the Clan Academy Circlet.
 const ACADEMY_CIRCLET: i32 = 8181;
@@ -225,7 +225,7 @@ pub(crate) fn handle_set_academy_master(world: &mut World, client_id: u32, body:
     if !crate::game_loop::clans::has_clan_privilege(
         world,
         player_oid,
-        crate::model::clan::CL_APPRENTICE,
+        data::model::clan::CL_APPRENTICE,
     ) {
         send_sm_bare_to_player(
             world,

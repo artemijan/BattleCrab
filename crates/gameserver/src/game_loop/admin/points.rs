@@ -6,9 +6,9 @@
 //! Java handlers.
 
 use crate::game_loop::helpers::{format_amount, nth_arg};
-use crate::model::Player;
-use crate::network::server_packets;
 use crate::world::World;
+use data::model::Player;
+use network::server_packets;
 
 use super::{menu::show_admin_html_replace, send_message, target_player};
 use crate::game_loop::helpers::player_name_or_empty;
@@ -338,7 +338,7 @@ fn set_prime(world: &mut World, target: i32, value: i32) {
     }) else {
         return;
     };
-    let _ = world.db.send(crate::db::DbCommand::StoreAccountVar {
+    let _ = world.db.send(db::DbCommand::StoreAccountVar {
         account_name: account,
         var: "PRIME_POINTS".to_string(),
         value: value.to_string(),

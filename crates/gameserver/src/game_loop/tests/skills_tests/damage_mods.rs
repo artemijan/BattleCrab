@@ -3,9 +3,9 @@
 //! spend charges, and the handlers that multiply a raw `generalTraitMod`.
 
 use super::*;
-use crate::model::components::skills::Buffs;
-use crate::model::skill::active_buff::ActiveBuff;
-use crate::model::skill::effects::SkillEffect;
+use data::model::components::skills::Buffs;
+use data::model::skill::active_buff::ActiveBuff;
+use data::model::skill::effects::SkillEffect;
 
 const CASTER: i32 = 6501;
 const POWER_STRIKE: i32 = 3;
@@ -45,7 +45,7 @@ fn physical(
     abnormals: &[&str],
     damage_mod: f64,
     power_mod: f64,
-    races: Vec<crate::enums::Race>,
+    races: Vec<data::enums::Race>,
     race_mod: f64,
 ) -> SkillEffect {
     SkillEffect::PhysicalDamage {
@@ -97,10 +97,10 @@ fn physical_damage_abnormal_modifier_needs_the_listed_abnormal() {
 fn physical_damage_race_modifier_needs_a_listed_race() {
     let mut world = world_with_target();
     let race = crate::game_loop::skills::conditions::race_of(&world, npc_oid()).expect("npc race");
-    let other_race = if race == crate::enums::Race::Human {
-        crate::enums::Race::Elf
+    let other_race = if race == data::enums::Race::Human {
+        data::enums::Race::Elf
     } else {
-        crate::enums::Race::Human
+        data::enums::Race::Human
     };
 
     let plain = hit(
@@ -221,7 +221,7 @@ fn magical_soul_damage_scales_matk_by_the_souls() {
 /// of 0 as 1; `PhysicalSoulDamage` multiplies it raw, so it deals nothing.
 #[test]
 fn the_soul_handler_multiplies_a_raw_general_trait() {
-    use crate::model::skill::traits::TraitType;
+    use data::model::skill::traits::TraitType;
     let mut world = world_with_target();
     let mut traits = model::components::stats::DefenceTraits::default();
     traits.invulnerable.insert(TraitType::Shock);
@@ -328,7 +328,7 @@ fn salvation_damage_names_parse_from_the_dist() {
     );
 }
 
-fn weapon_bonus(bonus: Vec<(crate::data::item_data::kinds::WeaponType, f64)>) -> SkillEffect {
+fn weapon_bonus(bonus: Vec<(data::item_data::kinds::WeaponType, f64)>) -> SkillEffect {
     SkillEffect::PhysicalDamageWeaponBonus {
         power: 300.0,
         p_def_mod: 1.0,
@@ -345,7 +345,7 @@ fn weapon_bonus(bonus: Vec<(crate::data::item_data::kinds::WeaponType, f64)>) ->
 /// `PhysicalDamage`.
 #[test]
 fn the_weapon_bonus_follows_the_attack_type() {
-    use crate::data::item_data::kinds::WeaponType;
+    use data::item_data::kinds::WeaponType;
     let mut world = world_with_target();
     assert_eq!(
         crate::game_loop::combat::ranged::equipped_weapon_type(&world, CASTER),
@@ -381,7 +381,7 @@ fn the_weapon_bonus_follows_the_attack_type() {
 /// `generalTraitMod` of 0 as 1.
 #[test]
 fn the_weapon_bonus_handler_guards_the_general_trait() {
-    use crate::model::skill::traits::TraitType;
+    use data::model::skill::traits::TraitType;
     let mut world = world_with_target();
     let mut traits = model::components::stats::DefenceTraits::default();
     traits.invulnerable.insert(TraitType::Shock);

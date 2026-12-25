@@ -6,19 +6,19 @@ use crate::game_loop::quests::DamageReturn;
 use crate::game_loop::skills::cast::break_cast;
 use crate::game_loop::space::position;
 use crate::game_loop::{helpers, npc};
-use crate::model::components::combat::Casting;
-use crate::model::components::stats::PlayerVitals;
-use crate::model::components::stats::Speeds;
-use crate::model::components::stats::Vitals;
-use crate::model::formulas;
-use crate::model::npc::NpcAi;
-use crate::model::npc::NpcIntention;
-use crate::model::npc::{AggroList, Npc};
-use crate::model::stats::BaseStat;
-use crate::network::server_packets;
-use crate::network::server_packets::SmParam;
-use crate::network::server_packets::sm_ids;
 use crate::world::World;
+use data::model::components::combat::Casting;
+use data::model::components::stats::PlayerVitals;
+use data::model::components::stats::Speeds;
+use data::model::components::stats::Vitals;
+use data::model::formulas;
+use data::model::npc::NpcAi;
+use data::model::npc::NpcIntention;
+use data::model::npc::{AggroList, Npc};
+use data::model::stats::BaseStat;
+use network::server_packets;
+use network::server_packets::SmParam;
+use network::server_packets::sm_ids;
 
 /// What Java's `reduceCurrentHp(amount, attacker, skill, isDOT, directlyToHp,
 /// critical, reflect)` carries besides the amount — the context its
@@ -75,7 +75,7 @@ pub(crate) fn damage_taken(
     amount: f64,
     hit: DamageHit,
 ) -> f64 {
-    use crate::model::stats::Stat;
+    use data::model::stats::Stat;
     let mut amount = amount;
     if !helpers::is_gm(world, attacker) {
         let cap = helpers::stat_add(world, target, Stat::DamageLimit);
@@ -116,14 +116,14 @@ pub(crate) fn damage_taken(
 pub(crate) fn gm_cannot_give_damage(world: &World, attacker: i32) -> bool {
     let player = if world
         .objects
-        .has_component::<crate::model::Player>(&attacker)
+        .has_component::<data::model::Player>(&attacker)
     {
         Some(attacker)
     } else {
         crate::game_loop::servitor::owner_of(world, attacker)
     };
     player
-        .and_then(|p| world.objects.get_component::<crate::model::Player>(&p))
+        .and_then(|p| world.objects.get_component::<data::model::Player>(&p))
         .is_some_and(|p| p.is_gm(&world.data) && !p.access_level_def(&world.data).give_damage)
 }
 
@@ -173,18 +173,18 @@ pub(crate) fn do_attack_multipliers(
     damage: f64,
     is_dot: bool,
 ) -> f64 {
-    use crate::model::stats::Stat;
+    use data::model::stats::Stat;
     let mut damage = damage;
     if !is_dot {
         let pos = |oid| {
             world
                 .objects
-                .get_component::<crate::model::components::space::Position>(&oid)
+                .get_component::<data::model::components::space::Position>(&oid)
                 .copied()
         };
         if let (Some(a), Some(t)) = (pos(attacker), pos(target))
-            && crate::model::movement::get_position(a.x, a.y, t.x, t.y, t.heading)
-                == crate::model::movement::Position::Back
+            && data::model::movement::get_position(a.x, a.y, t.x, t.y, t.heading)
+                == data::model::movement::Position::Back
         {
             damage *= helpers::stat_mul(world, attacker, Stat::RearDamageRate);
         }
@@ -255,7 +255,7 @@ pub(crate) fn apply_attack_hit(
     // `doAttack`: `target.getAI().notifyAction(ATTACKED, this)` ahead of the
     // damage — for a player, `PlayerAI.onActionAttacked` sends the servitors
     // in the defending stance after the attacker.
-    if attacker != target && world.objects.has_component::<crate::model::Player>(&target) {
+    if attacker != target && world.objects.has_component::<data::model::Player>(&target) {
         crate::game_loop::servitor::defend_owner(world, target, attacker);
     }
     // …then `getAI().clientStartAutoAttack()` for an attackable NPC attacker.
@@ -285,8 +285,8 @@ fn absorb_damage_to_hp(
     damage: f64,
     skill_magic: Option<bool>,
 ) {
-    use crate::model::components::stats::{StatModifiers, Vitals};
-    use crate::model::stats::Stat;
+    use data::model::components::stats::{StatModifiers, Vitals};
+    use data::model::stats::Stat;
     // Java has no DoT gate here: a DoT tick is a `doAttack` too (round 23).
     if skill_magic.is_some() && !world.cfg.character.vampiric_attack_works_with_skills {
         return;
@@ -304,12 +304,11 @@ fn absorb_damage_to_hp(
     let Some(mods) = world.objects.get_component::<StatModifiers>(&attacker) else {
         return;
     };
-    let absorb_percent =
-        crate::model::stat_finalize::finalize(mods, Stat::AbsorbDamagePercent, 0.0);
+    let absorb_percent = data::model::stat_finalize::finalize(mods, Stat::AbsorbDamagePercent, 0.0);
     if absorb_percent <= 0.0 {
         return;
     }
-    let vampiric_sum = crate::model::stat_finalize::finalize(mods, Stat::VampiricSum, 0.0);
+    let vampiric_sum = data::model::stat_finalize::finalize(mods, Stat::VampiricSum, 0.0);
     // `VampiricChanceFinalizer`: `min(1, vampiricSum / (absorbPercent·100) / 100)`.
     let chance = (vampiric_sum / (absorb_percent * 100.0) / 100.0).min(1.0);
     if world.roll_f64() >= chance {
@@ -346,7 +345,7 @@ fn absorb_damage_to_hp(
     // spawned (Queen Shyeed, Plague Golem, Flamestone Giant, Uruka). See
     // [`Stat::AbsorbDamageDefence`] for why a "resistance" makes the target
     // *better* to drain — that direction is Java's, not a porting slip.
-    absorbed *= crate::model::stat_finalize::finalize(
+    absorbed *= data::model::stat_finalize::finalize(
         world
             .objects
             .get_component::<StatModifiers>(&target)
@@ -378,8 +377,8 @@ fn absorb_damage_to_mp(
     damage: f64,
     skill_magic: Option<bool>,
 ) {
-    use crate::model::components::stats::{StatModifiers, Vitals};
-    use crate::model::stats::Stat;
+    use data::model::components::stats::{StatModifiers, Vitals};
+    use data::model::stats::Stat;
     // Java has no DoT gate here: a DoT tick is a `doAttack` too (round 23).
     if skill_magic.is_none() && !world.cfg.character.mp_vampiric_attack_work_with_melee {
         return;
@@ -394,11 +393,11 @@ fn absorb_damage_to_mp(
         return;
     };
     let absorb_percent =
-        crate::model::stat_finalize::finalize(mods, Stat::AbsorbManaDamagePercent, 0.0);
+        data::model::stat_finalize::finalize(mods, Stat::AbsorbManaDamagePercent, 0.0);
     if absorb_percent <= 0.0 {
         return;
     }
-    let vampiric_sum = crate::model::stat_finalize::finalize(mods, Stat::MpVampiricSum, 0.0);
+    let vampiric_sum = data::model::stat_finalize::finalize(mods, Stat::MpVampiricSum, 0.0);
     // `MpVampiricChanceFinalizer`: `min(1, sum / (percent·100) / 100)`.
     let chance = (vampiric_sum / (absorb_percent * 100.0) / 100.0).min(1.0);
     if world.roll_f64() >= chance {
@@ -412,7 +411,7 @@ fn absorb_damage_to_mp(
     let missing = crate::game_loop::skills::effects::max_recoverable(
         world,
         attacker,
-        crate::model::stats::Stat::MaxRecoverableMp,
+        data::model::stats::Stat::MaxRecoverableMp,
         max_mp,
     ) - cur_mp;
     let victim_mp = world
@@ -448,8 +447,8 @@ fn reflect_damage(
     hit: DamageHit,
     skill_magic: Option<bool>,
 ) {
-    use crate::model::components::stats::{CombatStats, StatModifiers, Vitals};
-    use crate::model::stats::Stat;
+    use data::model::components::stats::{CombatStats, StatModifiers, Vitals};
+    use data::model::stats::Stat;
     if hit.dot || hit.reflect || damage <= 0.0 {
         return;
     }
@@ -469,7 +468,7 @@ fn reflect_damage(
     };
     // The target's `REFLECT_DAMAGE_PERCENT` less the attacker's
     // `REFLECT_DAMAGE_PERCENT_DEFENSE` (`DamageShieldResist`), then the clamp.
-    let percent = crate::model::stat_finalize::finalize(mods, Stat::ReflectDamagePercent, 0.0)
+    let percent = data::model::stat_finalize::finalize(mods, Stat::ReflectDamagePercent, 0.0)
         - helpers::stat_value(world, attacker, Stat::ReflectDamagePercentDefense, 0.0);
     let percent = percent.min(limit);
     if percent <= 0.0 {
@@ -646,7 +645,7 @@ pub(crate) fn npc_receive_damage(
             cfg.hp as f64
         } else if world
             .objects
-            .has_component::<crate::model::components::player::AdvancedHeadquarter>(&npc_oid)
+            .has_component::<data::model::components::player::AdvancedHeadquarter>(&npc_oid)
         {
             2.0
         } else {
@@ -664,7 +663,7 @@ pub(crate) fn npc_receive_damage(
     );
 
     let hate_attack_mul = if auto_attack {
-        helpers::stat_mul(world, attacker_oid, crate::model::stats::Stat::HateAttack)
+        helpers::stat_mul(world, attacker_oid, data::model::stats::Stat::HateAttack)
     } else {
         1.0
     };
@@ -673,7 +672,7 @@ pub(crate) fn npc_receive_damage(
     let mut attacked_reflex = false;
     let core_ai_disabled = world
         .objects
-        .has_component::<crate::model::components::combat::CoreAiDisabled>(&npc_oid);
+        .has_component::<data::model::components::combat::CoreAiDisabled>(&npc_oid);
     let mut died = false;
     // `SummonAI.onActionAttacked` — an **owned summon** is not an `Attackable`
     // in Java: no hate, no fight-back reflex of its own. It reacts only
@@ -683,7 +682,7 @@ pub(crate) fn npc_receive_damage(
     // passive stance sidesteps (`avoidAttack`).
     let summon_retaliates = !world
         .objects
-        .has_component::<crate::model::components::summons::ServitorOf>(&npc_oid);
+        .has_component::<data::model::components::summons::ServitorOf>(&npc_oid);
     // `FriendlyNpc.addDamage`: a playable's or another friendly's blow never
     // reaches the hate list, and `FriendlyNpcAI.onActionAttacked` is empty, so
     // even a monster's blow only adds damage and hate — no fight-back reflex.
@@ -704,7 +703,7 @@ pub(crate) fn npc_receive_damage(
     // friendly (`FriendlyNpcAI`'s empty handler) call nobody.
     let summon_victim = world
         .objects
-        .has_component::<crate::model::components::summons::ServitorOf>(&npc_oid);
+        .has_component::<data::model::components::summons::ServitorOf>(&npc_oid);
     // A `Folk` is no `Attackable`: no `addDamage`, so no faction call, no
     // hate and no AI reaction.
     if !folk && !friendly_victim && !summon_victim && attacker_oid != npc_oid {
@@ -974,7 +973,7 @@ pub(crate) fn npc_receive_damage(
     if !died
         && world
             .objects
-            .get_component::<crate::model::components::summons::ServitorOf>(&npc_oid)
+            .get_component::<data::model::components::summons::ServitorOf>(&npc_oid)
             .is_some_and(|l| !l.defending)
     {
         crate::game_loop::servitor::avoid_attack(world, npc_oid, attacker_oid);
@@ -986,12 +985,12 @@ pub(crate) fn npc_receive_damage(
     if !died
         && world
             .objects
-            .get_component::<crate::model::components::summons::ServitorOf>(&npc_oid)
+            .get_component::<data::model::components::summons::ServitorOf>(&npc_oid)
             .is_some_and(|l| l.defending)
         && (!hit.dot
             || world
                 .objects
-                .has_component::<crate::model::components::summons::PetOf>(&npc_oid))
+                .has_component::<data::model::components::summons::PetOf>(&npc_oid))
     {
         crate::game_loop::servitor::all_servitors_defend(world, npc_oid, attacker_oid);
     }
@@ -1034,7 +1033,7 @@ pub(crate) fn npc_receive_damage(
         // Sailren's `onAttack`: a blow on one of the fight's mobs.
         if world
             .objects
-            .has_component::<crate::model::components::summons::SailrenWaveMob>(&npc_oid)
+            .has_component::<data::model::components::summons::SailrenWaveMob>(&npc_oid)
         {
             let player = crate::game_loop::combat::pvp::acting_player(world, attacker_oid);
             crate::game_loop::npc::bosses::sailren::on_wave_mob_attacked(world, player);
@@ -1144,7 +1143,7 @@ fn settle_overhit(
     hp_before: f64,
     died: bool,
 ) {
-    use crate::model::components::combat::Overhit;
+    use data::model::components::combat::Overhit;
     if !world.objects.has_component::<Overhit>(&npc_oid) {
         return;
     }
@@ -1167,7 +1166,7 @@ fn settle_overhit(
 fn pet_damage_notice(world: &World, npc_oid: i32, attacker_oid: i32, value: f64) {
     if !world
         .objects
-        .has_component::<crate::model::components::summons::PetOf>(&npc_oid)
+        .has_component::<data::model::components::summons::PetOf>(&npc_oid)
     {
         return;
     }
@@ -1197,7 +1196,7 @@ fn pet_damage_notice(world: &World, npc_oid: i32, attacker_oid: i32, value: f64)
 fn notify_quest_attack(world: &mut World, npc_oid: i32, attacker_oid: i32, damage: f64) {
     let quest_attacker = if world
         .objects
-        .has_component::<crate::model::Player>(&attacker_oid)
+        .has_component::<data::model::Player>(&attacker_oid)
     {
         Some((attacker_oid, false))
     } else {
@@ -1262,7 +1261,7 @@ pub(crate) fn npc_wake_on_attacked(world: &mut World, npc_oid: i32, attacker_oid
         crate::game_loop::siege::defender_refuses_hate(world, npc_oid, attacker_oid, 0.0, hate);
     let core_ai_disabled = world
         .objects
-        .has_component::<crate::model::components::combat::CoreAiDisabled>(&npc_oid);
+        .has_component::<data::model::components::combat::CoreAiDisabled>(&npc_oid);
     let holder = npc::ai::hate::hate_holder(world, attacker_oid);
     let think_now = {
         let Some((mut aggro, mut ai)) = world
@@ -1312,7 +1311,7 @@ fn transfer_damage_to_servitor(
     let percent = helpers::stat_add(
         world,
         player_oid,
-        crate::model::stats::Stat::TransferDamageSummonPercent,
+        data::model::stats::Stat::TransferDamageSummonPercent,
     );
     if percent <= 0.0 {
         return (damage, 0);
@@ -1364,7 +1363,7 @@ fn mana_shield(world: &mut World, player_oid: i32, damage: f64) -> Option<f64> {
     let percent = helpers::stat_value(
         world,
         player_oid,
-        crate::model::stats::Stat::ManaShieldPercent,
+        data::model::stats::Stat::ManaShieldPercent,
         0.0,
     );
     let share = (damage as i32).wrapping_mul(percent as i32) / 100;
@@ -1428,7 +1427,7 @@ fn transfer_damage_to_player(
     use crate::game_loop::space::distance::{distance_2d, within_3d_collision};
     let Some(caster) = world
         .objects
-        .get_component::<crate::model::components::combat::TransferDamageTo>(&victim)
+        .get_component::<data::model::components::combat::TransferDamageTo>(&victim)
         .map(|t| t.0)
     else {
         return damage;
@@ -1450,10 +1449,10 @@ fn transfer_damage_to_player(
     }
     // A summon keeps no `StatModifiers`: its Shield of Faith is read off its
     // buffs.
-    let stat = crate::model::stats::Stat::TransferDamageToPlayer;
+    let stat = data::model::stats::Stat::TransferDamageToPlayer;
     let percent = if world
         .objects
-        .has_component::<crate::model::components::stats::StatModifiers>(&victim)
+        .has_component::<data::model::components::stats::StatModifiers>(&victim)
     {
         helpers::stat_value(world, victim, stat, 0.0)
     } else {
@@ -1471,7 +1470,7 @@ fn transfer_damage_to_player(
     let radius = |oid: i32| {
         world
             .objects
-            .get_component::<crate::model::components::space::Collision>(&oid)
+            .get_component::<data::model::components::space::Collision>(&oid)
             .map_or(0.0, |c| c.radius)
     };
     let members_in_range = crate::game_loop::party::party_members(world, caster)
@@ -1573,7 +1572,7 @@ pub(crate) fn player_receive_damage_ex(
     // sit-tank.
     if world
         .objects
-        .get_component::<crate::model::Player>(&player_oid)
+        .get_component::<data::model::Player>(&player_oid)
         .is_some_and(|p| p.store_type != 0)
     {
         crate::game_loop::commerce::private_store::quit_store(world, player_oid);
@@ -1591,7 +1590,7 @@ pub(crate) fn player_receive_damage_ex(
     if attacker_oid != player_oid
         && world
             .objects
-            .has_component::<crate::model::Player>(&attacker_oid)
+            .has_component::<data::model::Player>(&attacker_oid)
         && crate::game_loop::combat::duel::player_hit_blocked(world, player_oid, attacker_oid)
     {
         return;
@@ -1672,7 +1671,7 @@ pub(crate) fn player_receive_damage_ex(
     if duel_defeat && attacker_oid != player_oid {
         if world
             .objects
-            .has_component::<crate::model::Player>(&attacker_oid)
+            .has_component::<data::model::Player>(&attacker_oid)
         {
             // A player's ACTIVE is `setIntention(IDLE)`: the walk stops
             // whatever the intention was.
@@ -1763,7 +1762,7 @@ pub(crate) fn player_receive_damage_ex(
         && to_servitor > 0
         && world
             .objects
-            .has_component::<crate::model::Player>(&attacker_oid)
+            .has_component::<data::model::Player>(&attacker_oid)
     {
         helpers::send_sm_to_player(
             world,
@@ -1816,7 +1815,7 @@ fn attack_break(world: &mut World, target: i32, damage: f64) {
         || crate::game_loop::npc::minions::is_raid_minion(world, target);
     let attacking_now = world
         .objects
-        .get_component::<crate::model::components::combat::AttackState>(&target)
+        .get_component::<data::model::components::combat::AttackState>(&target)
         .is_some_and(|st| st.attack_end_tick > world.tick);
     let cast_branch = world.cfg.character.alt_game_cancel_cast
         && world
@@ -1830,7 +1829,7 @@ fn attack_break(world: &mut World, target: i32, damage: f64) {
             .data
             .item_data
             .weapon_type(super::attack::active_weapon_id(world, target))
-            == crate::data::item_data::kinds::WeaponType::Bow;
+            == data::item_data::kinds::WeaponType::Bow;
     let breakable = !is_raid
         && (cast_branch || bow_branch)
         && !crate::game_loop::skills::cast::trigger::is_channeling(world, target)
@@ -1841,7 +1840,7 @@ fn attack_break(world: &mut World, target: i32, damage: f64) {
     }
     let men = match world
         .objects
-        .get_component::<crate::model::components::stats::BaseStats>(&target)
+        .get_component::<data::model::components::stats::BaseStats>(&target)
     {
         Some(b) => b.men,
         None => crate::game_loop::npc::npc_template(world, target).map_or(0, |t| t.base_men),
@@ -1850,9 +1849,9 @@ fn attack_break(world: &mut World, target: i32, damage: f64) {
     // `Stat.ATTACK_CANCEL` modifiers (Concentration etc.) lower the rate.
     let (cancel_add, cancel_mul) = world
         .objects
-        .get_component::<crate::model::components::stats::StatModifiers>(&target)
+        .get_component::<data::model::components::stats::StatModifiers>(&target)
         .map(|m| {
-            use crate::model::stats::Stat::AttackCancel;
+            use data::model::stats::Stat::AttackCancel;
             (
                 m.add.get(&AttackCancel).copied().unwrap_or(0.0),
                 m.mul.get(&AttackCancel).copied().unwrap_or(1.0),
@@ -1866,7 +1865,7 @@ fn attack_break(world: &mut World, target: i32, damage: f64) {
         // `breakAttack`: only a swing in flight is aborted.
         if attacking_now {
             super::attack::abort_attack(world, target);
-            if world.objects.has_component::<crate::model::Player>(&target) {
+            if world.objects.has_component::<data::model::Player>(&target) {
                 helpers::send_sm_bare_to_player(world, target, sm_ids::YOUR_ATTACK_HAS_FAILED);
             }
         }

@@ -17,9 +17,9 @@
 
 use crate::game_loop::World;
 use crate::game_loop::helpers;
-use crate::model::components::combat::{Immobilized, SkillsDisabled};
-use crate::model::components::player::InTrainingCamp;
-use crate::network::server_packets as sp;
+use data::model::components::combat::{Immobilized, SkillsDisabled};
+use data::model::components::player::InTrainingCamp;
+use network::server_packets as sp;
 
 /// `Player.TRAINING_CAMP_VAR`.
 pub(crate) const TRAINING_CAMP: &str = "TRAINING_CAMP";
@@ -114,7 +114,7 @@ pub(crate) fn is_valid(world: &World, oid: i32, holder: &TrainingHolder) -> bool
         && holder.object_id == oid
         && world
             .objects
-            .get_component::<crate::model::Player>(&oid)
+            .get_component::<data::model::Player>(&oid)
             .is_some_and(|p| p.class_index == holder.class_index)
 }
 
@@ -175,7 +175,7 @@ pub(crate) fn hold(world: &mut World, oid: i32) {
 pub(crate) fn start(world: &mut World, oid: i32, remaining: i64) {
     let Some((class_index, level)) = world
         .objects
-        .get_component::<crate::model::Player>(&oid)
+        .get_component::<data::model::Player>(&oid)
         .map(|p| (p.class_index, p.level))
     else {
         return;
@@ -251,7 +251,7 @@ pub(crate) fn on_daily_reset(world: &mut World) {
     if !world.cfg.training_camp.enabled {
         return;
     }
-    let _ = world.db.send(crate::db::DbCommand::DeleteAccountVarForAll {
+    let _ = world.db.send(db::DbCommand::DeleteAccountVarForAll {
         var: TRAINING_CAMP_DURATION.to_string(),
     });
     let players: Vec<i32> = world.in_game_player_oids().collect();

@@ -1,12 +1,12 @@
 //! Sayune: the zones, the jump button and the flight along a map's path.
 
 use super::*;
-use crate::data::sayune_data::SayuneData;
-use crate::data::spawn_data::Territory;
-use crate::data::zone_data::{Zone, ZoneData, ZoneKind};
 use crate::game_loop::space::sayune;
-use crate::model::components::space::SayuneRequest;
-use crate::network::client_packets::ex_opcodes as exop;
+use data::model::components::space::SayuneRequest;
+use data::sayune_data::SayuneData;
+use data::spawn_data::Territory;
+use data::zone_data::{Zone, ZoneData, ZoneKind};
+use network::client_packets::ex_opcodes as exop;
 
 const PLAYER: i32 = 9801;
 const CID: u32 = 1;
@@ -20,7 +20,7 @@ fn sayune_zone(map_id: i32) -> Zone {
         name: format!("Sayune_{map_id}"),
         kind: ZoneKind::Sayune,
         territory: Territory {
-            form: crate::data::spawn_data::ZoneForm::Cuboid {
+            form: data::spawn_data::ZoneForm::Cuboid {
                 x1: -100,
                 x2: 100,
                 y1: -100,
@@ -47,7 +47,7 @@ fn sayune_zone(map_id: i32) -> Zone {
 /// `class_id` standing well outside it.
 fn sayune_world(map_id: i32, class_id: i32) -> (World, UnboundedReceiver<bytes::Bytes>) {
     let (mut world, ..) = test_world();
-    world.data.sayune = SayuneData::load_from(crate::data::DIST_GAME).into();
+    world.data.sayune = SayuneData::load_from(data::DIST_GAME).into();
     world.data.zone_data.insert(sayune_zone(map_id));
     world
         .data
@@ -91,7 +91,7 @@ fn fly(world: &mut World, location_id: i32) {
 /// three choices, and every Sayune zone in the dist names a map.
 #[test]
 fn the_real_sayune_maps_and_zones_load() {
-    let data = SayuneData::load_from(crate::data::DIST_GAME);
+    let data = SayuneData::load_from(data::DIST_GAME);
     let straight = data.map(12).expect("map 12");
     assert_eq!(straight.inner.len(), 13);
     assert!(straight.inner.iter().all(|e| !e.selector));
@@ -104,7 +104,7 @@ fn the_real_sayune_maps_and_zones_load() {
     assert_eq!(choices, [-1, 1, 5]);
     assert_eq!(start.inner[2].inner.len(), 6, "the Arms of Timiniel path");
 
-    let zones = ZoneData::load_from(crate::data::DIST_GAME);
+    let zones = ZoneData::load_from(data::DIST_GAME);
     let sayune: Vec<&Zone> = zones
         .zones
         .iter()
@@ -129,12 +129,12 @@ fn entering_lights_the_jump_button_for_the_awakened_only() {
     walk_to(&mut world, (0, 0, 0));
     assert!(sayune::in_sayune_zone(&world, PLAYER));
     assert!(drain(&mut rx).contains(&notify));
-    advance_ticks(&mut world, crate::model::ticks::ms_to_ticks(1000));
+    advance_ticks(&mut world, data::model::ticks::ms_to_ticks(1000));
     assert!(drain(&mut rx).contains(&notify), "re-sent a second later");
 
     walk_to(&mut world, (5000, 5000, 0));
     assert!(!sayune::in_sayune_zone(&world, PLAYER), "onExit clears it");
-    advance_ticks(&mut world, crate::model::ticks::ms_to_ticks(2000));
+    advance_ticks(&mut world, data::model::ticks::ms_to_ticks(2000));
     assert!(!drain(&mut rx).contains(&notify), "and the task stops");
 
     let (mut world, mut rx) = sayune_world(12, 0);
@@ -239,7 +239,7 @@ fn the_jump_is_refused_while_chaotic_or_busy() {
         .reputation = 0;
     world.objects.add_components(
         &PLAYER,
-        crate::model::components::commerce::EnchantRequest::default(),
+        data::model::components::commerce::EnchantRequest::default(),
     );
     press_jump(&mut world);
     assert!(!world.objects.has_component::<SayuneRequest>(&PLAYER));
@@ -287,7 +287,7 @@ fn skills_are_refused_inside_a_sayune_zone() {
     let casting = |world: &World| {
         world
             .objects
-            .has_component::<crate::model::components::combat::Casting>(&PLAYER)
+            .has_component::<data::model::components::combat::Casting>(&PLAYER)
     };
 
     // Control: the same cast outside the zone starts.

@@ -37,7 +37,7 @@ fn state(ctx: &QuestCtx) -> Option<State> {
     let p = ctx
         .world
         .objects
-        .get_component::<crate::model::Player>(&ctx.player)?;
+        .get_component::<data::model::Player>(&ctx.player)?;
     Some(State {
         level: p.level,
         base_level: if p.is_subclass_active() {
@@ -97,7 +97,7 @@ fn destroy_in_warehouse(ctx: &mut QuestCtx, item_id: i32) {
     if let Some(wh) = ctx
         .world
         .objects
-        .get_component_mut::<crate::model::inventory::Warehouse>(&ctx.player)
+        .get_component_mut::<data::model::inventory::Warehouse>(&ctx.player)
     {
         let count = wh.0.count_of(item_id);
         if count > 0 {
@@ -222,7 +222,7 @@ impl QuestScript for Trandon {
                 let class_ids: Vec<i32> = ctx
                     .world
                     .objects
-                    .get_component::<crate::model::Player>(&ctx.player)
+                    .get_component::<data::model::Player>(&ctx.player)
                     .map(|p| p.subclasses.iter().map(|c| c.class_id).collect())
                     .unwrap_or_default();
                 for id in class_ids {

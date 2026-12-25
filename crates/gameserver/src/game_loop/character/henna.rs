@@ -19,20 +19,20 @@
 //!   Java sends no `SkillList` for them on a draw or a removal; neither does
 //!   this port. At enter-world they are in place before the list goes out.
 
-use crate::data::item_data::ADENA_ID;
 use crate::game_loop::character::inventory;
 use crate::game_loop::character::inventory::{adena, send_inventory_item_list};
 use crate::game_loop::helpers::{is_gm, player_of, send_action_failed, send_to_client as send};
-use crate::model::Player;
-use crate::model::class_names::class_level;
-use crate::model::components;
-use crate::model::components::skills::HennaSlots;
+use data::item_data::ADENA_ID;
+use data::model::Player;
+use data::model::class_names::class_level;
+use data::model::components;
+use data::model::components::skills::HennaSlots;
 
-use crate::model::inventory::Inventory;
-use crate::model::ticks::ms_to_ticks;
-use crate::network::server_packets::{self as sp, HENNA_STAT_ORDER, SmParam, StatPreview, sm_ids};
 use crate::scheduler::ScheduledTask;
 use crate::world::World;
+use data::model::inventory::Inventory;
+use data::model::ticks::ms_to_ticks;
+use network::server_packets::{self as sp, HENNA_STAT_ORDER, SmParam, StatPreview, sm_ids};
 
 /// `Player.getHennaEmptySlots`: 2 slots at class level 1, 3 at level ≥ 2, 0 at
 /// base class — minus the dyes in the three regular slots.
@@ -309,7 +309,7 @@ pub(crate) fn add_henna(
     world: &mut World,
     client_id: u32,
     oid: i32,
-    henna: &crate::data::henna_data::Henna,
+    henna: &data::henna_data::Henna,
 ) -> bool {
     let all_dyes = world.cfg.premium.henna_slot_all_dyes;
     let slots = slots_of(world, oid);
@@ -507,7 +507,7 @@ pub(crate) fn remove_henna(world: &mut World, client_id: u32, oid: i32, slot: us
 }
 
 /// The `(id, level)`s a dye grants that `SkillData` knows.
-fn dye_skills(world: &World, henna: &crate::data::henna_data::Henna) -> Vec<(i32, i32)> {
+fn dye_skills(world: &World, henna: &data::henna_data::Henna) -> Vec<(i32, i32)> {
     henna
         .skills
         .iter()
@@ -518,7 +518,7 @@ fn dye_skills(world: &World, henna: &crate::data::henna_data::Henna) -> Vec<(i32
 
 /// `addSkill(skill, false)` for each of the dye's skills; their passive
 /// stats come with the pump.
-fn grant_skills(world: &mut World, oid: i32, henna: &crate::data::henna_data::Henna) {
+fn grant_skills(world: &mut World, oid: i32, henna: &data::henna_data::Henna) {
     let skills = dye_skills(world, henna);
     if skills.is_empty() {
         return;
@@ -534,7 +534,7 @@ fn grant_skills(world: &mut World, oid: i32, henna: &crate::data::henna_data::He
 
 /// `removeSkill(skill, false)` for each of the dye's skills, its pump buff
 /// included (the pump only manages buffs whose skill is still known).
-fn revoke_skills(world: &mut World, oid: i32, henna: &crate::data::henna_data::Henna) {
+fn revoke_skills(world: &mut World, oid: i32, henna: &data::henna_data::Henna) {
     let ids: Vec<i32> = henna.skills.iter().map(|&(id, _)| id).collect();
     if ids.is_empty() {
         return;
@@ -683,7 +683,7 @@ pub(crate) fn apply_henna_change(world: &mut World, client_id: u32, oid: i32) {
             &mut speeds,
             &mut combat,
         );
-        vitals.max_hp = crate::model::max_vitals::calc_max_hp(
+        vitals.max_hp = data::model::max_vitals::calc_max_hp(
             &world.data,
             &t,
             &base,
@@ -691,7 +691,7 @@ pub(crate) fn apply_henna_change(world: &mut World, client_id: u32, oid: i32) {
             Some(inventory),
             mods,
         ) as i32;
-        vitals.max_mp = crate::model::max_vitals::calc_max_mp(
+        vitals.max_mp = data::model::max_vitals::calc_max_mp(
             &world.data,
             &t,
             &base,
@@ -710,10 +710,10 @@ pub(crate) fn apply_henna_change(world: &mut World, client_id: u32, oid: i32) {
         world,
         oid,
         &[
-            crate::enums::UserInfoType::BaseStats,
-            crate::enums::UserInfoType::MaxHpCpMp,
-            crate::enums::UserInfoType::Stats,
-            crate::enums::UserInfoType::Speed,
+            data::enums::UserInfoType::BaseStats,
+            data::enums::UserInfoType::MaxHpCpMp,
+            data::enums::UserInfoType::Stats,
+            data::enums::UserInfoType::Speed,
         ],
     );
 }

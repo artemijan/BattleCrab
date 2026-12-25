@@ -8,7 +8,7 @@
 //! by the rock, not by the server.
 
 use crate::game_loop::quests::{QuestCtx, QuestScript};
-use crate::network::server_packets::quest_sounds;
+use network::server_packets::quest_sounds;
 
 const RAYMOND: i32 = 30289;
 const CASIAN: i32 = 30612;

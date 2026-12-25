@@ -6,13 +6,13 @@
 //! behaviour, and the config test at the bottom holds the parse itself to the
 //! shipped file — the seven inert
 //! ones have no observable behaviour to pin at their shipped values (see the
-//! field docs in [`crate::config::npc`]), so what matters for them is that the
+//! field docs in [`data::config::npc`]), so what matters for them is that the
 //! numbers are read correctly.
 
 use super::*;
-use crate::config::npc::NpcConfig;
-use crate::model::components::stats::Vitals;
-use crate::model::npc::Npc;
+use data::config::npc::NpcConfig;
+use data::model::components::stats::Vitals;
+use data::model::npc::Npc;
 
 /// `DecayTaskManager.add`: `delay += SPOILED_CORPSE_EXTEND_TIME` when the
 /// corpse is spoiled or seeded. A plain kill gets the template's `corpseTime`;
@@ -21,7 +21,7 @@ use crate::model::npc::Npc;
 fn a_spoiled_corpse_outlives_a_plain_one_by_the_configured_extension() {
     let decay_tick = |spoiled: bool| {
         let (mut world, _db_rx, _link_rx) = combat_test_world();
-        let mut t = crate::data::npc_data::default_template(40901);
+        let mut t = data::npc_data::default_template(40901);
         t.type_name = "Monster".into();
         t.level = 5;
         t.base_hp_max = 100.0;
@@ -63,7 +63,7 @@ fn a_spoiled_corpse_outlives_a_plain_one_by_the_configured_extension() {
 #[test]
 fn a_seeded_corpse_takes_the_same_extension_as_a_spoiled_one() {
     let (mut world, _db_rx, _link_rx) = combat_test_world();
-    let mut t = crate::data::npc_data::default_template(40902);
+    let mut t = data::npc_data::default_template(40902);
     t.type_name = "Monster".into();
     t.level = 5;
     t.base_hp_max = 100.0;
@@ -95,10 +95,10 @@ fn a_seeded_corpse_takes_the_same_extension_as_a_spoiled_one() {
 /// the two before it.
 #[test]
 fn a_corpse_about_to_decay_is_too_old_to_sweep() {
-    use crate::model::skill::Skill;
-    use crate::model::skill::effects::SkillEffect;
-    use crate::model::skill::target::TargetType;
-    use crate::network::server_packets::sm_ids;
+    use data::model::skill::Skill;
+    use data::model::skill::effects::SkillEffect;
+    use data::model::skill::target::TargetType;
+    use network::server_packets::sm_ids;
 
     // `None` = no decay scheduled at all, which Java answers with
     // `Long.MAX_VALUE` remaining.
@@ -124,7 +124,7 @@ fn a_corpse_about_to_decay_is_too_old_to_sweep() {
         let sweeper = Skill {
             id: 42,
             target_type: TargetType::NpcBody,
-            conditions: vec![crate::model::skill::condition::SkillCondition::OpSweeper],
+            conditions: vec![data::model::skill::condition::SkillCondition::OpSweeper],
             effects: vec![SkillEffect::Sweeper],
             ..Default::default()
         };
@@ -157,7 +157,7 @@ fn a_corpse_about_to_decay_is_too_old_to_sweep() {
 #[test]
 fn the_pet_bag_stops_at_the_configured_slot_count() {
     use crate::game_loop::servitor::pet::pet_inventory_has_room;
-    use crate::model::inventory::PetInventory;
+    use data::model::inventory::PetInventory;
 
     let (mut world, _db_rx, _link_rx) = combat_test_world();
     let owner = 3001;
@@ -168,12 +168,12 @@ fn the_pet_bag_stops_at_the_configured_slot_count() {
 
     // Three distinct non-stackable items, plus one stackable.
     for (i, id) in [9_101, 9_102, 9_103].into_iter().enumerate() {
-        let mut item = crate::data::item_data::template::ItemTemplate::default();
+        let mut item = data::item_data::template::ItemTemplate::default();
         item.item_id = id;
         item.name = format!("Slot Filler {i}");
         world.data.item_data.insert_for_test(item);
     }
-    let mut stack = crate::data::item_data::template::ItemTemplate::default();
+    let mut stack = data::item_data::template::ItemTemplate::default();
     stack.item_id = 9_200;
     stack.name = "Stackable".into();
     stack.is_stackable = true;
@@ -215,7 +215,7 @@ fn the_pet_bag_stops_at_the_configured_slot_count() {
 #[test]
 fn raid_multipliers_scale_only_raids_and_are_neutral_at_the_shipped_value() {
     let (world, _db_rx, _link_rx) = combat_test_world();
-    let mut t = crate::data::npc_data::default_template(40904);
+    let mut t = data::npc_data::default_template(40904);
     t.type_name = "RaidBoss".into();
     t.level = 40;
     t.base_p_atk = 500.0;
@@ -224,7 +224,7 @@ fn raid_multipliers_scale_only_raids_and_are_neutral_at_the_shipped_value() {
     t.base_m_def = 200.0;
     t.base_hp_max = 10_000.0;
 
-    let finalize = |cfg: &crate::config::CombatConfig, is_raid: bool| {
+    let finalize = |cfg: &data::config::CombatConfig, is_raid: bool| {
         model::npc_stats::npc_finalized_stats(
             &world.data,
             &t,
@@ -287,7 +287,7 @@ fn champion_and_raid_multipliers_compose() {
 /// comparing whole structs.
 #[test]
 fn the_thirteen_npc_keys_parse_to_the_shipped_values() {
-    let c = NpcConfig::load_from(crate::data::DIST_GAME);
+    let c = NpcConfig::load_from(data::DIST_GAME);
     assert_eq!(c.inventory_maximum_pet, 12, "MaximumSlotsForPet");
     assert_eq!(c.spoiled_corpse_extend_time, 10, "SpoiledCorpseExtendTime");
     assert_eq!(
@@ -322,7 +322,7 @@ fn the_thirteen_npc_keys_parse_to_the_shipped_values() {
 #[test]
 fn only_a_playable_npc_is_held_to_the_player_caps() {
     let (world, _db_rx, _link_rx) = combat_test_world();
-    let mut t = crate::data::npc_data::default_template(40905);
+    let mut t = data::npc_data::default_template(40905);
     t.level = 80;
     t.base_p_atk = 1.0e9;
     t.base_crit_rate = 10_000.0;

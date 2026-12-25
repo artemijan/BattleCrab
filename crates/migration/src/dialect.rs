@@ -41,7 +41,7 @@ pub(crate) fn ty(manager: &SchemaManager<'_>, declared: &str) -> Alias {
 }
 
 /// [`ty`] for a column the Java server writes fractions into although its
-/// DDL says integer (`characters.curHp` and kin — `models::value::LooseF64`).
+/// DDL says integer (`characters.curHp` and kin — `entities::value::LooseF64`).
 /// SQLite keeps such a value REAL anyway; on PostgreSQL the column is
 /// `DOUBLE PRECISION`, so the fraction survives there too.
 pub(crate) fn ty_loose_f64(manager: &SchemaManager<'_>, declared: &str) -> Alias {

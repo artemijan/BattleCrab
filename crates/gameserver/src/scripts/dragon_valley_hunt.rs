@@ -5,7 +5,7 @@
 //! Each quest is a `const` of [`DragonValleyHunt`] in its own file.
 
 use crate::game_loop::quests::{QuestCtx, QuestScript, QuestType};
-use crate::network::server_packets::quest_sounds;
+use network::server_packets::quest_sounds;
 
 const NAMO: i32 = 33973;
 const MIN_LEVEL: i32 = 81;

@@ -2,16 +2,16 @@
 //! then claimed through `RequestExPledgeMissionReward`.
 
 use super::*;
-use crate::data::daily_mission_data::{DailyMission, MissionHandler};
 use crate::game_loop::clans::mission::{self, DAILY_MISSION_COUNT};
 use crate::game_loop::quests::{QuestCtx, QuestScript, QuestType};
-use crate::model::components::player::{
+use data::daily_mission_data::{DailyMission, MissionHandler};
+use data::model::components::player::{
     DailyMissionEntries, MissionEntry, MissionStatus, PlayerVariables,
 };
-use crate::model::components::social::Quests;
-use crate::model::components::space::InstanceId;
-use crate::model::siege::{Siege, SiegeClan, SiegeClanType};
-use crate::network::client_packets::ex_opcodes as exop;
+use data::model::components::social::Quests;
+use data::model::components::space::InstanceId;
+use data::model::siege::{Siege, SiegeClan, SiegeClanType};
+use network::client_packets::ex_opcodes as exop;
 
 const CLAN: i32 = 5000;
 const A: i32 = 3001;
@@ -56,7 +56,7 @@ fn setup(
             .unwrap()
             .level = 40;
     }
-    world.cfg.flood_protector = crate::config::FloodProtectorsConfig::disabled();
+    world.cfg.flood_protector = data::config::FloodProtectorsConfig::disabled();
     add_quest_items(&mut world, &[(TOKEN, "Clan Token", false)]);
     for m in missions {
         world.data.daily_missions.insert_for_test(m);
@@ -163,7 +163,7 @@ fn a_daily_exit_completes_and_sets_the_restart_time() {
     let quests = world.objects.get_component::<Quests>(&A).unwrap();
     let qs = &quests.0["Q09999_TestDaily"];
     assert!(qs.is_completed());
-    let restart: i64 = qs.vars[crate::model::quest::RESTART_VAR].parse().unwrap();
+    let restart: i64 = qs.vars[data::model::quest::RESTART_VAR].parse().unwrap();
     let now = commons::util::now_millis();
     assert!(restart > now && restart <= now + 86_400_000);
     assert_eq!(restart.rem_euclid(86_400_000), 390 * 60_000);

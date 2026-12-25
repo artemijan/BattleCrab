@@ -1,8 +1,8 @@
 //! Summon shots: Beast Soulshot/Spiritshot charging and spending.
 
 use crate::game_loop::helpers::{send_sm_to_player, send_to_player};
-use crate::network::server_packets;
 use crate::world::World;
+use network::server_packets;
 /// Which Beast shot a recharge is after. Java has one
 /// `Summon.rechargeShots(physical, magic, blessed)` covering both; the two
 /// differ only in the four values gathered here.
@@ -14,8 +14,8 @@ enum SummonShot {
 
 impl SummonShot {
     /// The `default_action` that marks an auto-shot entry as this kind's.
-    fn action(self) -> crate::data::item_data::kinds::ActionType {
-        use crate::data::item_data::kinds::ActionType;
+    fn action(self) -> data::item_data::kinds::ActionType {
+        use data::item_data::kinds::ActionType;
         match self {
             SummonShot::Soulshot => ActionType::SummonSoulshot,
             SummonShot::Spiritshot => ActionType::SummonSpiritshot,
@@ -25,8 +25,8 @@ impl SummonShot {
     /// `ExAutoSoulShot`'s type field, for the toggle-off echo.
     fn shot_type(self) -> i32 {
         match self {
-            SummonShot::Soulshot => crate::model::ShotType::Soulshots as i32,
-            SummonShot::Spiritshot => crate::model::ShotType::Spiritshots as i32,
+            SummonShot::Soulshot => data::model::ShotType::Soulshots as i32,
+            SummonShot::Spiritshot => data::model::ShotType::Spiritshots as i32,
         }
     }
 }
@@ -63,7 +63,7 @@ fn disable_auto_shot(world: &mut World, owner: i32, item_id: i32, shot_type: i32
 pub(crate) fn shots_per_hit(world: &World, summon_oid: i32, physical: bool) -> i64 {
     let pet_level = world
         .objects
-        .get_component::<crate::model::components::summons::PetOf>(&summon_oid)
+        .get_component::<data::model::components::summons::PetOf>(&summon_oid)
         .map(|p| p.level);
     if let Some(level) = pet_level {
         return crate::game_loop::npc::npc_id_of(world, summon_oid)
@@ -110,7 +110,7 @@ pub(crate) fn shots_per_hit(world: &World, summon_oid: i32, physical: bool) -> i
 ///
 /// Returns true when the summon ends up charged.
 fn recharge_summon_shot(world: &mut World, summon_oid: i32, kind: SummonShot) -> bool {
-    use crate::model::components::combat::ChargedShots;
+    use data::model::components::combat::ChargedShots;
 
     let charged = |world: &World, blessed: bool| {
         if blessed {
@@ -145,7 +145,7 @@ fn recharge_summon_shot(world: &mut World, summon_oid: i32, kind: SummonShot) ->
         }
         let have = world
             .objects
-            .get_component::<crate::model::inventory::Inventory>(&owner)
+            .get_component::<data::model::inventory::Inventory>(&owner)
             .map(|inv| inv.count_of(item_id))
             .unwrap_or(0);
         if have == 0 {
@@ -167,7 +167,7 @@ pub(crate) fn is_blessed_beast_spiritshot(item_id: i32) -> bool {
 pub(crate) fn blessed_spiritshot_charged(world: &World, summon_oid: i32) -> bool {
     world
         .objects
-        .has_component::<crate::model::components::combat::ChargedBlessedSpiritshot>(&summon_oid)
+        .has_component::<data::model::components::combat::ChargedBlessedSpiritshot>(&summon_oid)
 }
 
 /// `summon.chargeShot(BLESSED_SPIRITSHOTS)`.
@@ -175,7 +175,7 @@ pub(crate) fn charge_blessed_spiritshot(world: &mut World, summon_oid: i32) {
     if !blessed_spiritshot_charged(world, summon_oid) {
         world.objects.add_components(
             &summon_oid,
-            crate::model::components::combat::ChargedBlessedSpiritshot,
+            data::model::components::combat::ChargedBlessedSpiritshot,
         );
     }
 }
@@ -185,7 +185,7 @@ pub(crate) fn charge_blessed_spiritshot(world: &mut World, summon_oid: i32) {
 /// `ExAutoSoulShot(itemId, false, 0)` and the deactivation message. Java does
 /// this on any unsummon, other summons still out or not.
 pub(super) fn disable_beast_auto_shots(world: &mut World, owner: i32) {
-    use crate::data::item_data::kinds::ItemHandler;
+    use data::item_data::kinds::ItemHandler;
     for item_id in crate::game_loop::items::auto_shots(world, owner) {
         if world.data.item_data.get(item_id).is_some_and(|t| {
             matches!(
@@ -208,7 +208,7 @@ pub(crate) fn recharge_shots(world: &mut World, summon_oid: i32, physical: bool)
     let charged = |world: &World| {
         world
             .objects
-            .get_component::<crate::model::components::combat::ChargedShots>(&summon_oid)
+            .get_component::<data::model::components::combat::ChargedShots>(&summon_oid)
             .is_some_and(|c| c.soulshot)
     };
     if !physical {
@@ -226,7 +226,7 @@ pub(crate) fn recharge_shots(world: &mut World, summon_oid: i32, physical: bool)
 /// Spend a summon's charged soulshot (Java `unchargeShot(SOULSHOTS)`), which
 /// happens on a landed hit only — a miss keeps the charge.
 pub(crate) fn uncharge_soulshot(world: &mut World, summon_oid: i32) -> bool {
-    use crate::model::components::combat::ChargedShots;
+    use data::model::components::combat::ChargedShots;
     match world.objects.get_component_mut::<ChargedShots>(&summon_oid) {
         Some(c) if c.soulshot => {
             c.soulshot = false;
@@ -251,7 +251,7 @@ pub(crate) fn recharge_spiritshots(world: &mut World, summon_oid: i32) -> bool {
 /// `unchargeShot(isChargedShot(BLESSED_SPIRITSHOTS) ? BLESSED_SPIRITSHOTS :
 /// SPIRITSHOTS)`.
 pub(crate) fn uncharge_spiritshot(world: &mut World, summon_oid: i32) -> bool {
-    use crate::model::components::combat::{ChargedBlessedSpiritshot, ChargedShots};
+    use data::model::components::combat::{ChargedBlessedSpiritshot, ChargedShots};
     if world
         .objects
         .remove_component::<ChargedBlessedSpiritshot>(&summon_oid)

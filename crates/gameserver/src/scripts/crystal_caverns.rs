@@ -8,7 +8,7 @@
 
 use crate::game_loop::helpers::send_to_player;
 use crate::game_loop::quests::{QuestCtx, QuestScript};
-use crate::network::enter_world::event_trigger;
+use network::enter_world::event_trigger;
 
 pub const ENTRANCE: i32 = 33522;
 

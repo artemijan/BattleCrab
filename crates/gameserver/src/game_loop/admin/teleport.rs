@@ -3,7 +3,6 @@
 //! `//sendhome`, `//walk`, `//teleport_character`, `//recall_npc`, and the
 //! teleport HTML menus).
 
-use crate::enums::AdminTeleportType;
 use crate::game_loop::admin::find_online_player;
 use crate::game_loop::combat::target;
 use crate::game_loop::helpers::player_name_or_empty;
@@ -13,11 +12,12 @@ use crate::game_loop::npc;
 use crate::game_loop::skills::skill_by_id;
 use crate::game_loop::space::instances;
 use crate::game_loop::space::position;
-use crate::model::Player;
-use crate::model::components::stats::Speeds;
-use crate::model::npc::Npc;
-use crate::network::server_packets::sm_ids;
 use crate::world::World;
+use data::enums::AdminTeleportType;
+use data::model::Player;
+use data::model::components::stats::Speeds;
+use data::model::npc::Npc;
+use network::server_packets::sm_ids;
 
 /// `AdminGmSpeed` — scale the target player's (or self's) movement speed. Java
 /// **The argument is an outright multiplier, not a boost**, despite Java naming
@@ -58,7 +58,7 @@ pub(super) fn admin_gmspeed(world: &mut World, client_id: u32, object_id: i32, a
         // `removeFixedValue` on every speed stat, then on a non-zero
         // multiplier `addFixedValue(stat, template base × mult)`: the
         // template's own base speeds, buffs and the speed cap bypassed.
-        use crate::model::stats::Stat;
+        use data::model::stats::Stat;
         let bases = world.objects.get_component::<Speeds>(&target).map(|s| {
             [
                 (Stat::RunSpeed, s.base_run_spd),
@@ -71,7 +71,7 @@ pub(super) fn admin_gmspeed(world: &mut World, client_id: u32, object_id: i32, a
             bases,
             world
                 .objects
-                .get_component_mut::<crate::model::components::stats::StatModifiers>(&target),
+                .get_component_mut::<data::model::components::stats::StatModifiers>(&target),
         ) {
             for (stat, base) in bases {
                 mods.fixed.remove(&stat);
@@ -85,7 +85,7 @@ pub(super) fn admin_gmspeed(world: &mut World, client_id: u32, object_id: i32, a
         // The same fixed values on an NPC: its modifiers are rebuilt from
         // template and buffs, so the multiplier is kept on the NPC and every
         // recompute fixes the speeds at template base × it.
-        use crate::model::components::stats::GmSpeedFixed;
+        use data::model::components::stats::GmSpeedFixed;
         if mult > 0.0 {
             world.objects.add_components(&target, GmSpeedFixed(mult));
         } else {
@@ -93,7 +93,7 @@ pub(super) fn admin_gmspeed(world: &mut World, client_id: u32, object_id: i32, a
         }
         if world
             .objects
-            .has_component::<crate::model::components::summons::PetOf>(&target)
+            .has_component::<data::model::components::summons::PetOf>(&target)
         {
             crate::game_loop::servitor::recalculate_pet_stats(world, target);
         } else {
@@ -221,7 +221,7 @@ fn tele_into(
             world.instances.add_member(instance, subject, back);
             world.objects.add_components(
                 &subject,
-                crate::model::components::space::InstanceId(instance),
+                data::model::components::space::InstanceId(instance),
             );
         }
     }
@@ -278,7 +278,7 @@ pub(super) fn admin_recall(world: &mut World, client_id: u32, object_id: i32, ar
     match find_online_player(world, name) {
         Some(player) => recall_to(world, client_id, object_id, player, gm_pos),
         None => {
-            let _ = world.db.send(crate::db::DbCommand::MoveOfflineCharacter {
+            let _ = world.db.send(db::DbCommand::MoveOfflineCharacter {
                 client_id,
                 char_name: (*name).to_string(),
                 x: gm_pos.0,
@@ -469,7 +469,7 @@ pub(super) fn admin_sendhome(world: &mut World, client_id: u32, object_id: i32, 
 /// (`getSpawnLocByRegionName`), out of any instance and scattered. Humans and
 /// the races with no town of their own go to Talking Island.
 fn teleport_home(world: &mut World, player: i32) {
-    use crate::enums::Race;
+    use data::enums::Race;
     let region = match crate::game_loop::helpers::player_race_or_human(world, player) {
         Race::Elf => "elf_town",
         Race::DarkElf => "darkelf_town",
@@ -574,7 +574,7 @@ pub(super) fn admin_recall_npc(world: &mut World, client_id: u32, object_id: i32
     let raid = npc::is_raid_npc(world, target);
     let vitals = world
         .objects
-        .get_component::<crate::model::components::stats::Vitals>(&target)
+        .get_component::<data::model::components::stats::Vitals>(&target)
         .map(|v| (v.cur_hp, v.cur_mp));
     let Some(gm_pos) = position::maybe_position(world, object_id) else {
         return;
@@ -585,7 +585,7 @@ pub(super) fn admin_recall_npc(world: &mut World, client_id: u32, object_id: i32
         // (`addNewSpawn`), its respawn stopped when the delay is 0 or less.
         let respawn_secs = match world
             .objects
-            .get_component::<crate::model::npc::RuntimeSpawn>(&target)
+            .get_component::<data::model::npc::RuntimeSpawn>(&target)
         {
             Some(spawn) => spawn.respawn_secs,
             None => world
@@ -619,7 +619,7 @@ pub(super) fn admin_recall_npc(world: &mut World, client_id: u32, object_id: i32
     if let (Some(oid), Some((hp, mp))) = (spawned, vitals)
         && let Some(v) = world
             .objects
-            .get_component_mut::<crate::model::components::stats::Vitals>(&oid)
+            .get_component_mut::<data::model::components::stats::Vitals>(&oid)
     {
         v.cur_hp = hp;
         v.cur_mp = mp;

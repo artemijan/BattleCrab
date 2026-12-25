@@ -4,15 +4,15 @@ use super::stop_casting;
 use crate::game_loop::helpers::send_sm_bare_to_player;
 use crate::game_loop::helpers::send_to_player;
 use crate::game_loop::net::broadcast;
-use crate::model::components::combat::Casting;
-use crate::network::server_packets;
 use crate::world::World;
+use data::model::components::combat::Casting;
+use network::server_packets;
 /// Java `SkillCaster._item`: mark the running cast as started by this item
 /// instance, so `finishSkill` can spend it if the cast lands. Called right
 /// after [`start_casting`] by the item-skill path — nothing runs in between on
 /// the game thread, so this is the same as Java setting it in the constructor.
 /// Mark the running cast as a potion/elixir drink — see
-/// [`crate::model::CastState::item_potion`].
+/// [`data::model::CastState::item_potion`].
 pub(crate) fn set_cast_item_potion(world: &mut World, object_id: i32) {
     if let Some(cast) = world.objects.get_component_mut::<Casting>(&object_id) {
         cast.0.item_potion = true;
@@ -153,13 +153,13 @@ pub(crate) fn break_cast(world: &mut World, object_id: i32) {
 pub(crate) fn known_skill_level(world: &World, object_id: i32, skill_id: i32) -> Option<i32> {
     if let Some(level) = world
         .objects
-        .get_component::<crate::model::components::skills::SkillBook>(&object_id)
+        .get_component::<data::model::components::skills::SkillBook>(&object_id)
         .and_then(|book| book.0.get(&skill_id).copied())
     {
         return Some(level);
     }
     world
         .objects
-        .get_component::<crate::model::components::skills::OptionSkills>(&object_id)
+        .get_component::<data::model::components::skills::OptionSkills>(&object_id)
         .and_then(|opts| opts.0.get(&skill_id).copied())
 }

@@ -3,10 +3,10 @@
 
 use super::*;
 use crate::game_loop::npc;
-use crate::model::components::combat::{AttackState, CoreAiDisabled};
-use crate::model::components::space::Movement;
-use crate::model::npc::{NpcAi, NpcIntention};
-use crate::network::server_packets::opcodes;
+use data::model::components::combat::{AttackState, CoreAiDisabled};
+use data::model::components::space::Movement;
+use data::model::npc::{NpcAi, NpcIntention};
+use network::server_packets::opcodes;
 
 const PLAYER: i32 = 8941;
 const MOB: i32 = 9341;
@@ -77,7 +77,7 @@ fn a_struck_mob_with_its_core_ai_off_does_not_attack() {
     assert!(
         world
             .objects
-            .get_component::<crate::model::npc::AggroList>(&MOB)
+            .get_component::<data::model::npc::AggroList>(&MOB)
             .is_some_and(|a| a.0.contains_key(&PLAYER))
     );
 }
@@ -90,7 +90,7 @@ fn a_mob_with_its_core_ai_off_still_walks_home() {
     world.objects.add_components(&MOB, CoreAiDisabled);
     if let Some(n) = world
         .objects
-        .get_component_mut::<crate::model::npc::Npc>(&MOB)
+        .get_component_mut::<data::model::npc::Npc>(&MOB)
     {
         n.spawn_loc = (3000, 0, 0);
     }
@@ -104,18 +104,18 @@ fn a_mob_with_its_core_ai_off_still_walks_home() {
 /// `Monster.isAggressive()` is false under PASSIVE, so the `[A]` mark drops.
 #[test]
 fn a_pacified_monster_loses_its_aggressive_mark() {
-    let mut t = crate::data::npc_data::default_template(99_342);
+    let mut t = data::npc_data::default_template(99_342);
     t.type_name = "Monster".into();
     t.level = 20;
     t.is_aggressive = true;
-    let mut cfg = crate::config::NpcConfig::default();
+    let mut cfg = data::config::NpcConfig::default();
     cfg.show_npc_aggression = true;
     assert_eq!(
-        crate::network::server_packets::npc_title(&t, "", &cfg, None, false),
+        network::server_packets::npc_title(&t, "", &cfg, None, false),
         "[A]"
     );
     assert_eq!(
-        crate::network::server_packets::npc_title(&t, "", &cfg, None, true),
+        network::server_packets::npc_title(&t, "", &cfg, None, true),
         ""
     );
 }
@@ -131,7 +131,7 @@ fn a_clone_shows_its_summoners_current_team() {
     if let Some(p) = world.objects.get_component_mut::<Player>(&OWNER) {
         p.team = 2;
     }
-    let view = crate::model::npc::NpcView::of(&world.objects, clone).unwrap();
+    let view = data::model::npc::NpcView::of(&world.objects, clone).unwrap();
     assert_eq!(view.team, 2);
 }
 

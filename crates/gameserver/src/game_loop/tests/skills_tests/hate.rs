@@ -347,7 +347,7 @@ mod hate_effects {
     /// Serenade (1273), Trick (11), Bluff (358) and Forget (1156).
     #[test]
     fn a_hate_wipe_is_gated_on_the_level_difference_not_a_flat_roll() {
-        use crate::model::npc::Npc;
+        use data::model::npc::Npc;
 
         let (mut world, _db_rx, _link_rx) = combat_test_world();
         let mut a_rx = ingame_caster(&mut world, 1, 3001, 0, 0);

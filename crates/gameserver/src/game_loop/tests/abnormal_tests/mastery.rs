@@ -13,14 +13,14 @@ use super::*;
 /// of INT. Asserted by driving both stats.
 #[test]
 fn skill_mastery_collapses_the_cooldown_and_reads_the_right_base_stat() {
-    use crate::model::components::stats::{BaseStats, StatModifiers};
-    use crate::model::stats::{BaseStat, Stat};
+    use data::model::components::stats::{BaseStats, StatModifiers};
+    use data::model::stats::{BaseStat, Stat};
     let (mut world, _db, _l) = cc2_world();
     // The **real** `statBonus` table: `GameData::for_test`'s stub returns 1.0
     // for every stat, which makes "which BaseStat was selected" unobservable —
     // exactly the property under test. One dist load, reused for all four
     // measurements below.
-    world.data.stat_bonus = crate::data::StatBonus::load_from(crate::data::DIST_GAME).into();
+    world.data.stat_bonus = data::StatBonus::load_from(data::DIST_GAME).into();
     let _out = ingame_caster(&mut world, CID, CASTER, 0, 0);
 
     // A lopsided stat spread, so "which BaseStat" is observable: huge INT,
@@ -188,7 +188,7 @@ fn only_a_mage_class_gets_the_spiritshot_heal_bonus() {
     // The **real** `CategoryData.xml`: the claim under test is that its
     // `MAGE_GROUP` is Java's per-`ClassId` `isMage` flag, so a stub category
     // would assert nothing.
-    world.data.categories = crate::data::CategoryData::load_from(crate::data::DIST_GAME).into();
+    world.data.categories = data::CategoryData::load_from(data::DIST_GAME).into();
     let _out = ingame_caster(&mut world, CID, CASTER, 0, 0);
     assert!(
         world.data.categories.contains("MAGE_GROUP", CLERIC)
@@ -206,7 +206,7 @@ fn only_a_mage_class_gets_the_spiritshot_heal_bonus() {
     let healed_as = |world: &mut World, class_id: i32| -> f64 {
         if let Some(p) = world.objects.get_component_mut::<model::Player>(&CASTER) {
             p.class_id = class_id;
-            p.charge_shot(crate::model::ShotType::Spiritshots);
+            p.charge_shot(data::model::ShotType::Spiritshots);
         }
         if let Some(v) = world.objects.get_component_mut::<Vitals>(&CASTER) {
             v.max_hp = 100_000;
@@ -248,8 +248,8 @@ fn only_a_mage_class_gets_the_spiritshot_heal_bonus() {
 /// disagree about.
 #[test]
 fn skill_mastery_draws_a_continuous_chance_not_a_whole_percent() {
-    use crate::model::components::stats::StatModifiers;
-    use crate::model::stats::{BaseStat, Stat};
+    use data::model::components::stats::StatModifiers;
+    use data::model::stats::{BaseStat, Stat};
 
     let (mut world, _db, _l) = cc2_world();
     let _out = ingame_caster(&mut world, CID, CASTER, 0, 0);
@@ -300,9 +300,9 @@ fn skill_mastery_draws_a_continuous_chance_not_a_whole_percent() {
 /// on each buff they land and sometimes gets twice the duration.
 #[test]
 fn skill_mastery_doubles_a_buffs_duration() {
-    use crate::model::components::stats::StatModifiers;
-    use crate::model::skill::effects::StatModifierEffect;
-    use crate::model::stats::{BaseStat, Stat, StatModifierType};
+    use data::model::components::stats::StatModifiers;
+    use data::model::skill::effects::StatModifierEffect;
+    use data::model::stats::{BaseStat, Stat, StatModifierType};
 
     const TARGET: i32 = 4711;
     let (mut world, _db, _l) = cc2_world();
@@ -403,8 +403,8 @@ fn skill_mastery_doubles_a_buffs_duration() {
 /// arms is the one `MagicSkillUse` is handed.
 #[test]
 fn an_item_consuming_skill_is_mastered_too() {
-    use crate::model::components::stats::StatModifiers;
-    use crate::model::stats::{BaseStat, Stat};
+    use data::model::components::stats::StatModifiers;
+    use data::model::stats::{BaseStat, Stat};
     let (mut world, _db, _l) = cc2_world();
     let _out = ingame_caster(&mut world, CID, CASTER, 0, 0);
     let mut mods = world

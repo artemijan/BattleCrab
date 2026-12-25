@@ -6,9 +6,9 @@ use super::tvt_tests::fighting_arena;
 use super::*;
 use crate::game_loop::combat::duel;
 use crate::game_loop::events::tvt;
-use crate::model::components::social::PartyRef;
-use crate::model::components::space::{InstanceId, Position};
 use crate::scheduler::{ScheduledTask, Scheduler};
+use data::model::components::social::PartyRef;
+use data::model::components::space::{InstanceId, Position};
 
 /// `cancel_where` drops exactly the tasks its predicate picks.
 #[test]
@@ -92,7 +92,7 @@ fn party_duel_accepted(world: &mut World) {
     }
     let name = world
         .objects
-        .get_component::<crate::model::Player>(&2003)
+        .get_component::<data::model::Player>(&2003)
         .unwrap()
         .name
         .clone();

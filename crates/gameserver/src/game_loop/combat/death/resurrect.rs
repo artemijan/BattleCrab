@@ -2,13 +2,13 @@ use crate::game_loop::helpers;
 
 use crate::game_loop::net::broadcast;
 use crate::game_loop::space::position;
-use crate::model::Player;
-use crate::model::components::stats::BaseStats;
-use crate::model::components::stats::PlayerVitals;
-use crate::model::components::stats::Vitals;
-use crate::network::server_packets;
 use crate::world::World;
 use bevy_ecs::world::Mut;
+use data::model::Player;
+use data::model::components::stats::BaseStats;
+use data::model::components::stats::PlayerVitals;
+use data::model::components::stats::Vitals;
+use network::server_packets;
 
 /// `Player.reviveRequest` — propose a resurrection to a dead player.
 ///
@@ -39,7 +39,7 @@ pub(crate) fn revive_request(
     skill_id: i32,
     affect_range: i32,
 ) {
-    use crate::network::server_packets::sm_ids;
+    use network::server_packets::sm_ids;
     if affect_range <= 0
         && skill_id != BATTLEGROUND_RESURRECTION_SKILL_ID
         && world.objects.has_component::<Player>(&target_oid)
@@ -56,7 +56,7 @@ pub(crate) fn revive_request(
     // this port does not model; the flag itself has a live source (No Clan
     // Resurrection 19114, a clan-level-3 pledge skill), so this gate fires.
     if crate::game_loop::skills::abnormal::flags_of(world, target_oid)
-        & crate::model::skill::effect_flag::BLOCK_RESURRECTION
+        & data::model::skill::effect_flag::BLOCK_RESURRECTION
         != 0
     {
         return;
@@ -67,7 +67,7 @@ pub(crate) fn revive_request(
     // the player who will be asked, and remember which of the two is dying.
     let is_pet = world
         .objects
-        .has_component::<crate::model::components::summons::PetOf>(&target_oid);
+        .has_component::<data::model::components::summons::PetOf>(&target_oid);
     let corpse_oid = target_oid;
     let target_oid = if is_pet {
         match crate::game_loop::servitor::owner_of(world, corpse_oid) {
@@ -104,17 +104,17 @@ pub(crate) fn revive_request(
             world
                 .data
                 .stat_bonus
-                .bonus(crate::model::stats::BaseStat::Wit, b.wit)
+                .bonus(data::model::stats::BaseStat::Wit, b.wit)
         })
         .unwrap_or(1.0);
     let restore_percent =
-        crate::model::formulas::land_rate::calc_resurrect_restore_percent(power as f64, wit_bonus);
+        data::model::formulas::land_rate::calc_resurrect_restore_percent(power as f64, wit_bonus);
 
     let lost = if is_pet {
         // A pet's restorable exp is the gap the death penalty opened.
         world
             .objects
-            .get_component::<crate::model::components::summons::PetOf>(&corpse_oid)
+            .get_component::<data::model::components::summons::PetOf>(&corpse_oid)
             .map(|p| (p.exp_before_death - p.exp).max(0))
             .unwrap_or(0)
     } else {
@@ -127,7 +127,7 @@ pub(crate) fn revive_request(
     let restore_exp = ((lost as f64 * restore_percent) / 100.0).round() as i64;
 
     if let Some(p) = world.objects.get_component_mut::<Player>(&target_oid) {
-        p.revive_request = Some(crate::model::ReviveRequest {
+        p.revive_request = Some(data::model::ReviveRequest {
             reviver: reviver_oid,
             restore_percent,
             hp_percent,
@@ -202,7 +202,7 @@ pub(crate) fn handle_revive_answer(world: &mut World, player_oid: i32, accepted:
         );
         return true;
     }
-    let crate::model::ReviveRequest {
+    let data::model::ReviveRequest {
         restore_percent,
         hp_percent,
         mp_percent,
@@ -480,11 +480,11 @@ fn in_range_of(world: &World, from: i32, to: i32, range: f64) -> bool {
 /// - the party split uses `ALT_PARTY_RANGE` from the **corpse**, so a member
 ///   who hung back out of range earns nothing.
 pub(crate) fn award_raid_points(world: &mut World, npc_oid: i32, earner_oid: i32) {
-    use crate::network::server_packets::{SmParam, sm_ids};
+    use network::server_packets::{SmParam, sm_ids};
 
     let Some(npc) = world
         .objects
-        .get_component::<crate::model::npc::Npc>(&npc_oid)
+        .get_component::<data::model::npc::Npc>(&npc_oid)
     else {
         return;
     };
@@ -523,7 +523,7 @@ pub(crate) fn award_raid_points(world: &mut World, npc_oid: i32, earner_oid: i32
     let range = world.cfg.character.alt_party_range as f64;
     let earner_party = world
         .objects
-        .get_component::<crate::model::components::social::PartyRef>(&earner_oid)
+        .get_component::<data::model::components::social::PartyRef>(&earner_oid)
         .map(|r| r.0);
     let group: Option<Vec<i32>> = earner_party
         .map(|pid| crate::game_loop::party::command_channel::cc_or_party_members(world, pid));
@@ -542,7 +542,7 @@ pub(crate) fn award_raid_points(world: &mut World, npc_oid: i32, earner_oid: i32
     for m in members {
         // `× getValue(BONUS_RAID_POINTS, 1)`, each member's own.
         let each = (f64::from(each)
-            * helpers::stat_value(world, m, crate::model::stats::Stat::BonusRaidPoints, 1.0))
+            * helpers::stat_value(world, m, data::model::stats::Stat::BonusRaidPoints, 1.0))
             as i32;
         // `increaseRaidbossPoints` → `setRaidbossPoints`: held to
         // 0..=2 000 000 000.

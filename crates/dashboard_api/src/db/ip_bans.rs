@@ -1,13 +1,13 @@
 //! `ip_bans` — the address bans the Audit page manages and the login server
-//! enforces on every new connection (`models::repo::ip_bans`).
+//! enforces on every new connection (`entities::repo::ip_bans`).
 //!
 //! The servers read it per connection, so nothing here has to tell a running
 //! server about a change. Besides `/admin/ip-bans`, the game server writes it
 //! when an address keeps connecting without authenticating.
 
-use models::entity::ip_bans::{ActiveModel, Column, Entity, Model};
-use models::sea_orm::ActiveValue::Set;
-use models::sea_orm::{
+use entities::entity::ip_bans::{ActiveModel, Column, Entity, Model};
+use entities::sea_orm::ActiveValue::Set;
+use entities::sea_orm::{
     ActiveModelTrait, DatabaseConnection, EntityTrait, QueryOrder, TransactionTrait,
 };
 
@@ -69,14 +69,14 @@ fn row(fields: &BanFields, banned_by: &str, now: i64) -> ActiveModel {
 }
 
 /// Bans `fields.ip`, replacing any ban already on it
-/// (`models::repo::ip_bans::ban`).
+/// (`entities::repo::ip_bans::ban`).
 pub async fn upsert(
     db: &DatabaseConnection,
     fields: &BanFields,
     banned_by: &str,
     now: i64,
 ) -> ApiResult<IpBan> {
-    Ok(models::repo::ip_bans::ban(
+    Ok(entities::repo::ip_bans::ban(
         db,
         &fields.ip,
         fields.expires_at.unwrap_or(0),

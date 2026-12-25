@@ -24,10 +24,10 @@ use crate::game_loop::quests::{QuestCtx, QuestScript};
 use crate::game_loop::servitor::{summon_cast_intention, summon_follows};
 use crate::game_loop::skills::abnormal::has_abnormal_type;
 use crate::game_loop::skills::skill_by_id;
-use crate::model::components::stats::Vitals;
-use crate::model::components::summons::PetOf;
 use crate::scheduler::ScheduledTask;
 use crate::world::World;
+use data::model::components::stats::Vitals;
+use data::model::components::summons::PetOf;
 
 /// `BABY_PETS` — Baby Buffalo, Baby Kookaburra, Baby Cougar.
 pub(crate) const BABY_PETS: &[i32] = &[12780, 12781, 12782];
@@ -154,7 +154,7 @@ fn cast_heal(
     crate::game_loop::helpers::send_sm_to_player(
         world,
         owner_oid,
-        crate::network::server_packets::sm_ids::YOUR_PET_USES_S1,
+        network::server_packets::sm_ids::YOUR_PET_USES_S1,
         &[skill.name_param()],
     );
 }
@@ -294,7 +294,7 @@ fn pet_casts(ctx: &mut QuestCtx, name: &str, target: &str) -> bool {
     crate::game_loop::helpers::send_sm_to_player(
         ctx.world,
         owner,
-        crate::network::server_packets::sm_ids::YOUR_PET_USES_S1,
+        network::server_packets::sm_ids::YOUR_PET_USES_S1,
         &[skill.name_param()],
     );
     true

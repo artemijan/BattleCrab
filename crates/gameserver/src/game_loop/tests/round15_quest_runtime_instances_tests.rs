@@ -5,15 +5,15 @@
 
 use super::*;
 
-use crate::data::door_data::{DoorOpenMethod, DoorTemplate};
-use crate::data::instance_data::{
-    EnterType, ExitType, InstanceTemplate, SpawnGroup, TemplateDoor, TemplateSpawn,
-};
 use crate::game_loop::events::long_time_event as lte;
 use crate::game_loop::quests;
 use crate::game_loop::space::instances;
-use crate::model::components::space::InstanceId;
-use crate::network::server_packets::opcodes;
+use data::door_data::{DoorOpenMethod, DoorTemplate};
+use data::instance_data::{
+    EnterType, ExitType, InstanceTemplate, SpawnGroup, TemplateDoor, TemplateSpawn,
+};
+use data::model::components::space::InstanceId;
+use network::server_packets::opcodes;
 
 const CID: u32 = 1;
 const PLAYER: i32 = 15_001;
@@ -134,7 +134,7 @@ fn set_state_to_the_same_state_sends_nothing() {
     let (mut world, mut rx, script) = probe_world();
     let mut ctx = quests::QuestCtx::outside_event(&mut world, CID, PLAYER, script);
     ctx.start_quest();
-    ctx.set_state(crate::model::quest::state::STARTED);
+    ctx.set_state(data::model::quest::state::STARTED);
     drop(ctx);
     drain(&mut rx);
     let mut ctx = quests::QuestCtx::outside_event(
@@ -143,7 +143,7 @@ fn set_state_to_the_same_state_sends_nothing() {
         PLAYER,
         Arc::new(Probe) as Arc<dyn quests::QuestScript>,
     );
-    ctx.set_state(crate::model::quest::state::STARTED);
+    ctx.set_state(data::model::quest::state::STARTED);
     assert!(quest_packets(&drain(&mut rx)).is_empty());
 }
 
@@ -273,7 +273,7 @@ fn instance_world() -> (World, UnboundedReceiver<bytes::Bytes>, i32) {
         world
             .data
             .npc_data
-            .insert_for_test(crate::data::npc_data::default_template(GUARD));
+            .insert_for_test(data::npc_data::default_template(GUARD));
     }
     world.data.instance_templates.insert_for_test(template(915));
     let iid = instances::create_from_template(&mut world, 915).expect("instance");

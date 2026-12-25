@@ -9,7 +9,7 @@ use super::*;
 /// `ClanEntryManager` lands, and an unknown clan id stays silent.
 #[test]
 fn clan_entry_queries() {
-    use crate::model::clan::{Clan, ClanMember};
+    use data::model::clan::{Clan, ClanMember};
     let (mut world, _db_rx, _link_rx) = quest_test_world();
     let mut rx = ingame_player(&mut world, 1, 3001, 0, 0, 0);
     drain(&mut rx);

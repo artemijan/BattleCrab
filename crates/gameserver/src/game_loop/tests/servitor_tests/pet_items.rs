@@ -2,9 +2,9 @@
 //! pet as the user, and `Elixir`'s refusal.
 
 use super::*;
-use crate::data::item_data::kinds::{ActionType, EtcItemType, ItemHandler, ItemKind};
-use crate::data::item_data::template::ItemTemplate;
-use crate::network::server_packets::sm_ids;
+use data::item_data::kinds::{ActionType, EtcItemType, ItemHandler, ItemKind};
+use data::item_data::template::ItemTemplate;
+use network::server_packets::sm_ids;
 
 const PET_POTION: i32 = 7301;
 const PET_SKILL: i32 = 9301;
@@ -133,7 +133,7 @@ fn a_loaded_pet_takes_the_weight_penalty() {
     const BRICK: i32 = 9600;
     let (mut world, _db, _l) = servitor_world();
     let _rx = ingame_caster(&mut world, CID, OWNER, 0, 0);
-    let mut t = crate::data::item_data::template::ItemTemplate::default();
+    let mut t = data::item_data::template::ItemTemplate::default();
     t.item_id = BRICK;
     t.name = "Brick".into();
     t.weight = 1000;

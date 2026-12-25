@@ -3,9 +3,9 @@
 
 use super::*;
 use crate::game_loop::skills::trap;
-use crate::model::components::summons::Trap;
-use crate::model::skill::effects::SkillEffect;
-use crate::network::server_packets::{opcodes, sm_ids};
+use data::model::components::summons::Trap;
+use data::model::skill::effects::SkillEffect;
+use network::server_packets::{opcodes, sm_ids};
 
 const OWNER: i32 = 3001;
 const STRANGER: i32 = 3002;
@@ -243,7 +243,7 @@ fn detect_trap_reveals_a_flagged_owners_trap() {
 
     world.objects.add_components(
         &OWNER,
-        crate::model::components::combat::PvpState {
+        data::model::components::combat::PvpState {
             flag: 1,
             ..Default::default()
         },

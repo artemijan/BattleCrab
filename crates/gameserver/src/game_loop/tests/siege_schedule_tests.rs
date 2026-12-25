@@ -2,13 +2,13 @@
 
 use super::*;
 
-use crate::data::siege_data::{SiegeScheduleEntry, load_siege_schedule};
 use crate::game_loop::siege::next_siege_millis;
-use crate::model::castle::{Castle, CastleSide};
-use crate::model::siege::Siege;
 use crate::scheduler::ScheduledTask;
+use data::model::castle::{Castle, CastleSide};
+use data::model::siege::Siege;
+use data::siege_data::{SiegeScheduleEntry, load_siege_schedule};
 
-const DIST: &str = crate::data::DIST_GAME;
+const DIST: &str = data::DIST_GAME;
 const DAY_MS: i64 = 86_400_000;
 const HOUR_MS: i64 = 3_600_000;
 
@@ -353,10 +353,10 @@ fn owning_clan(id: i32, castle_id: i32) -> Clan {
 /// exactly the operator change the port has to keep working.
 #[test]
 fn a_participant_standing_in_the_siege_zone_earns_fame_until_they_leave() {
-    use crate::model::siege::{Siege, SiegeClanType};
-    use crate::network::server_packets::sm_ids;
+    use data::model::siege::{Siege, SiegeClanType};
+    use network::server_packets::sm_ids;
 
-    const DIST: &str = crate::data::DIST_GAME;
+    const DIST: &str = data::DIST_GAME;
     const POS: (i32, i32, i32) = (-17964, 110730, -1000);
     const PLAYER: i32 = 6101;
     const CASTLE: i32 = 1;
@@ -364,7 +364,7 @@ fn a_participant_standing_in_the_siege_zone_earns_fame_until_they_leave() {
 
     let build_at = |level: i32, class_id: i32| {
         let (mut world, _db, _l) = combat_test_world();
-        world.data.zone_data = crate::data::zone_data::ZoneData::load_from(DIST).into();
+        world.data.zone_data = data::zone_data::ZoneData::load_from(DIST).into();
         world.cfg.character.castle_zone_fame_task_frequency = 300;
         world.cfg.character.castle_zone_fame_acquire_points = 125;
         // `Player.setFame` clamps to `[0, MaxPersonalFamePoints]`, and this

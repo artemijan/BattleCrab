@@ -99,7 +99,7 @@ impl ProvisionalHalls {
         let clan_id = ctx
             .world
             .objects
-            .get_component::<crate::model::Player>(&ctx.player)
+            .get_component::<data::model::Player>(&ctx.player)
             .map_or(0, |p| p.clan_id);
         let leader = ctx
             .world
@@ -151,7 +151,7 @@ impl ProvisionalHalls {
             let player = ctx
                 .world
                 .objects
-                .get_component::<crate::model::Player>(&ctx.player)?;
+                .get_component::<data::model::Player>(&ctx.player)?;
             let pos = crate::game_loop::space::position::maybe_position(ctx.world, ctx.player)?;
             (player.clan_id, pos.x, pos.y, pos.z, pos.heading)
         };

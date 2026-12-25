@@ -6,8 +6,8 @@ use crate::game_loop::character::inventory;
 use crate::game_loop::helpers::nth_arg;
 use crate::game_loop::helpers::player_name_or_empty;
 use crate::game_loop::helpers::send_to_client;
-use crate::model::inventory::{Inventory, ItemChange};
 use crate::world::World;
+use data::model::inventory::{Inventory, ItemChange};
 
 use super::send_message;
 use crate::game_loop::combat::target;
@@ -107,7 +107,7 @@ fn create_item(
     if let Some(tcid) = super::helpers::client_for_player(world, target)
         && let Some(inv) = world.objects.get_component::<Inventory>(&target)
     {
-        let adena = crate::network::enter_world::ex_adena_inven_count(inv);
+        let adena = network::enter_world::ex_adena_inven_count(inv);
         send_to_client(world, tcid, adena);
     }
     let target_name = player_name_or_empty(world, target);
@@ -318,7 +318,7 @@ pub(super) fn admin_use_item(world: &mut World, client_id: u32, args: &[&str]) {
     let Some((owner, item_id)) = owned else {
         if world
             .objects
-            .has_component::<crate::model::components::commerce::GroundItem>(&item_oid)
+            .has_component::<data::model::components::commerce::GroundItem>(&item_oid)
         {
             send_message(world, client_id, "Item doesn't have owner.");
         }
@@ -340,7 +340,7 @@ pub(super) fn admin_use_item(world: &mut World, client_id: u32, args: &[&str]) {
         let name = player_name_or_empty(world, owner);
         let unavailable =
             crate::game_loop::items::conditions::owner_rows(world, owner, inv.items());
-        let pkt = crate::network::enter_world::gm_view_item_list(
+        let pkt = network::enter_world::gm_view_item_list(
             1,
             &name,
             inv,
@@ -404,7 +404,7 @@ pub(super) fn admin_delete_item(world: &mut World, client_id: u32, args: &[&str]
         let name = player_name_or_empty(world, owner);
         let unavailable =
             crate::game_loop::items::conditions::owner_rows(world, owner, inv.items());
-        let pkt = crate::network::enter_world::gm_view_item_list(
+        let pkt = network::enter_world::gm_view_item_list(
             1,
             &name,
             inv,
@@ -499,7 +499,7 @@ pub(super) fn admin_delete_quest_item(
     if let Some(inv) = world.objects.get_component::<Inventory>(&target) {
         let unavailable =
             crate::game_loop::items::conditions::owner_rows(world, target, inv.items());
-        let pkt = crate::network::enter_world::gm_view_item_list(
+        let pkt = network::enter_world::gm_view_item_list(
             1,
             &name,
             inv,
@@ -541,11 +541,11 @@ pub(super) fn admin_augment(world: &mut World, client_id: u32, object_id: i32, a
         return;
     }
     let target = target::current(world, object_id).unwrap_or(object_id);
-    if !world.objects.has_component::<crate::model::Player>(&target) {
+    if !world.objects.has_component::<data::model::Player>(&target) {
         crate::game_loop::helpers::send_sm_bare_to_client(
             world,
             client_id,
-            crate::network::server_packets::sm_ids::INVALID_TARGET,
+            network::server_packets::sm_ids::INVALID_TARGET,
         );
         return;
     }

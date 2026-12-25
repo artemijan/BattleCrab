@@ -1,6 +1,6 @@
 //! `ScriptZone` support — the groundwork every `ai/bosses` script needs.
 
-const DIST: &str = crate::data::DIST_GAME;
+const DIST: &str = data::DIST_GAME;
 /// Queen Ant's lair, the zone `QueenAnt.java` opens with
 /// `ZoneManager.getZoneById(12012)`.
 const QUEEN_ANT_ZONE: i32 = 12012;
@@ -10,12 +10,12 @@ const QUEEN_ANT_ZONE: i32 = 12012;
 /// whether `type="ScriptZone"` maps or `id=` is kept.
 #[test]
 fn the_real_script_zones_load_and_are_addressable() {
-    let zones = crate::data::zone_data::ZoneData::load_from(DIST);
+    let zones = data::zone_data::ZoneData::load_from(DIST);
     let queen = zones
         .by_id(QUEEN_ANT_ZONE)
         .expect("zone 12012 (Queen Ant Boss) is addressable by id");
     assert_eq!(queen.name, "Queen Ant Boss");
-    assert_eq!(queen.kind, crate::data::zone_data::ZoneKind::Script);
+    assert_eq!(queen.kind, data::zone_data::ZoneKind::Script);
 }
 
 /// `isInsideZone` — the containment test the scripts use to decide whether a
@@ -23,7 +23,7 @@ fn the_real_script_zones_load_and_are_addressable() {
 /// cannot drift from the polygon the data defines.
 #[test]
 fn script_zone_containment_matches_the_polygon() {
-    let zones = crate::data::zone_data::ZoneData::load_from(DIST);
+    let zones = data::zone_data::ZoneData::load_from(DIST);
     let queen = zones.by_id(QUEEN_ANT_ZONE).unwrap();
 
     // Queen Ant's own spawn point, from QueenAnt.java's QUEEN_X/Y/Z.
@@ -43,12 +43,12 @@ fn script_zone_containment_matches_the_polygon() {
 /// standing in one must not alter a player's zone flags.
 #[test]
 fn a_script_zone_claims_no_membership_bit() {
-    assert_eq!(crate::data::zone_data::ZoneKind::Script.bit(), 0);
+    assert_eq!(data::zone_data::ZoneKind::Script.bit(), 0);
 }
 
 /// An unknown id finds nothing rather than silently returning the first zone.
 #[test]
 fn an_unknown_zone_id_finds_nothing() {
-    let zones = crate::data::zone_data::ZoneData::load_from(DIST);
+    let zones = data::zone_data::ZoneData::load_from(DIST);
     assert!(zones.by_id(-1).is_none());
 }

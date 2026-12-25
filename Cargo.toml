@@ -2,7 +2,11 @@
 resolver = "2"
 members = [
     "crates/commons",
-    "crates/models",
+    "crates/entities",
+    "crates/data",
+    "crates/geo",
+    "crates/db",
+    "crates/network",
     "crates/migration",
     "crates/loginserver",
     "crates/gameserver",
@@ -143,6 +147,21 @@ codegen-units = 1
 opt-level = 2
 
 [profile.dev.package.gameserver]
+opt-level = 2
+
+# The datapack parsing code lives here since the crate split (round M5); the
+# others are the rest of what was the one `gameserver` crate, kept at the
+# same level so a test exercises the code it did before.
+[profile.dev.package.data]
+opt-level = 2
+
+[profile.dev.package.geo]
+opt-level = 2
+
+[profile.dev.package.db]
+opt-level = 2
+
+[profile.dev.package.network]
 opt-level = 2
 
 [profile.dev.package.commons]

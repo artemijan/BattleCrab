@@ -10,7 +10,7 @@
 //! Each quest file holds its `SoulCloak` as `QUEST`; the logic is here once.
 
 use crate::game_loop::quests::{QuestCtx, QuestScript};
-use crate::network::server_packets::quest_sounds;
+use network::server_packets::quest_sounds;
 
 const OLF_ADAMS: i32 = 32612;
 const FRAGMENT_COUNT: i64 = 20;

@@ -5,18 +5,18 @@
 
 use super::arena_event_tests::{Rx, clock, coliseum, cube, fight};
 use super::*;
-use crate::data::door_data::DoorOpenMethod;
 use crate::game_loop::activities::monster_race;
 use crate::game_loop::character::inventory;
 use crate::game_loop::combat::DamageHit;
 use crate::game_loop::combat::death::player_do_die;
 use crate::game_loop::helpers::is_dead;
 use crate::game_loop::siege::treasury;
-use crate::model::door::Door;
-use crate::model::event::{ColiseumFighter, KrateisClock};
-use crate::model::inventory::Inventory;
-use crate::model::monster_race::{HistoryInfo, RaceState};
-use crate::network::server_packets::sm_ids;
+use data::door_data::DoorOpenMethod;
+use data::model::door::Door;
+use data::model::event::{ColiseumFighter, KrateisClock};
+use data::model::inventory::Inventory;
+use data::model::monster_race::{HistoryInfo, RaceState};
+use network::server_packets::sm_ids;
 
 const CASTLE: i32 = 3;
 const PLAYER: i32 = 2001;
@@ -162,7 +162,7 @@ fn the_ferries_spawn_facing_their_headings() {
         .map(|b| {
             world
                 .objects
-                .get_component::<crate::model::boat::Boat>(b)
+                .get_component::<data::model::boat::Boat>(b)
                 .unwrap()
                 .heading
         })
@@ -243,7 +243,7 @@ fn a_ticket_names_a_real_lane_at_the_race_manager_only() {
     let ticket = |world: &World| {
         world
             .objects
-            .get_component::<crate::model::components::player::RaceTicket>(&100)
+            .get_component::<data::model::components::player::RaceTicket>(&100)
             .map_or([0, 0], |t| t.0)
     };
     monster_race::race_bypass(&mut world, 1, 100, 600, "BuyTicket 9");
@@ -319,7 +319,7 @@ fn coliseum_towers_wear_their_team_and_a_fall_is_no_kill() {
     let team = |world: &World, npc: i32| {
         world
             .objects
-            .get_component::<crate::model::npc::Npc>(&npc)
+            .get_component::<data::model::npc::Npc>(&npc)
             .unwrap()
             .team
     };
@@ -342,7 +342,7 @@ fn coliseum_towers_wear_their_team_and_a_fall_is_no_kill() {
 /// seconds is still a GM, and is not jailed.
 #[test]
 fn a_gm_who_logs_out_is_not_punished_for_an_illegal_action() {
-    use crate::model::punishment::{IllegalActionPunishment, PunishmentAffect, PunishmentType};
+    use data::model::punishment::{IllegalActionPunishment, PunishmentAffect, PunishmentType};
     let (mut world, _tx, _db, _l) = test_world();
     crate::game_loop::moderation::punishment::on_illegal_action_punish(
         &mut world,

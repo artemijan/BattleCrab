@@ -27,8 +27,8 @@
 //! the override rides a per-instance [`SpawnActivity`] component applied by
 //! [`apply_spawn_ai`] at spawn time.
 
-use crate::model::npc::Npc;
 use crate::world::World;
+use data::model::npc::Npc;
 
 /// `ai="DayNightSpawns"`.
 const DAY_NIGHT_AI: &str = "DayNightSpawns";
@@ -39,7 +39,7 @@ const NIGHT_GROUP: &str = "nightTime";
 /// Java `onSpawnActivate` — the templates activate at boot, so the half that
 /// matches the current phase is placed and the other stays empty.
 pub(crate) fn activate_at_boot(world: &mut World) {
-    let night = crate::model::game_time::is_night_at(commons::util::now_millis());
+    let night = data::model::game_time::is_night_at(commons::util::now_millis());
     let placed = apply_phase(world, night, true);
     tracing::info!(
         "DayNightSpawns: {} phase active, {placed} NPCs placed.",
@@ -159,10 +159,10 @@ fn cancel_respawns(world: &mut World, groups: &[(usize, usize)]) {
 
 /// The standing half of [`despawn_group`].
 fn despawn_group_npcs(world: &mut World, spawn_idx: usize, group_idx: usize) {
-    let mut victims: Vec<(i32, crate::model::region::RegionKey)> = Vec::new();
+    let mut victims: Vec<(i32, data::model::region::RegionKey)> = Vec::new();
     world
         .objects
-        .for_each_mut::<(&Npc, &crate::model::components::space::RegionCell)>(|(npc, region)| {
+        .for_each_mut::<(&Npc, &data::model::components::space::RegionCell)>(|(npc, region)| {
             if npc.spawn_ref.0 == spawn_idx && npc.spawn_ref.1 == group_idx {
                 victims.push((npc.object_id, region.0));
             }
@@ -183,7 +183,7 @@ pub(crate) fn respawn_is_in_phase(world: &World, spawn_idx: usize, group_idx: us
     if template.ai.as_deref() != Some(DAY_NIGHT_AI) {
         return (world.script_hooks.may_stand)(world, template.name.as_deref());
     }
-    let night = crate::model::game_time::is_night_at(commons::util::now_millis());
+    let night = data::model::game_time::is_night_at(commons::util::now_millis());
     match template
         .groups
         .get(group_idx)

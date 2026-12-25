@@ -19,16 +19,16 @@
 
 use crate::game_loop::helpers::client_for_player;
 use crate::game_loop::space::position::maybe_position;
-use crate::model::components::skills::Buffs;
-use crate::model::components::stats::{BaseStats, CombatStats, StatModifiers, Vitals};
-use crate::model::formulas;
-use crate::model::punishment::{PunishmentAffect, PunishmentType};
-use crate::model::skill::Skill;
-use crate::model::skill::active_buff::ActiveBuff;
-use crate::model::skill::effects::SkillEffect;
-use crate::network::server_packets;
 use crate::scheduler::ScheduledTask;
 use crate::world::World;
+use data::model::components::skills::Buffs;
+use data::model::components::stats::{BaseStats, CombatStats, StatModifiers, Vitals};
+use data::model::formulas;
+use data::model::punishment::{PunishmentAffect, PunishmentType};
+use data::model::skill::Skill;
+use data::model::skill::active_buff::ActiveBuff;
+use data::model::skill::effects::SkillEffect;
+use network::server_packets;
 
 use super::instant;
 use crate::game_loop::helpers::send_sm_to_player;
@@ -122,7 +122,7 @@ pub(crate) use vitals::{
 /// inside `calcMagicDam`; both land at the same point in the arithmetic, so
 /// they share this reader (G34 S4).
 pub(crate) fn skill_power_mul(world: &World, caster_oid: i32, magic: bool) -> f64 {
-    use crate::model::stats::Stat;
+    use data::model::stats::Stat;
     let stat = if magic {
         Stat::MagicalSkillPower
     } else {
@@ -145,7 +145,7 @@ pub(crate) fn skill_power_add(world: &World, caster_oid: i32) -> f64 {
         .objects
         .get_component::<StatModifiers>(&caster_oid)
         .map_or(0.0, |m| {
-            crate::model::stat_finalize::finalize(m, crate::model::stats::Stat::SkillPowerAdd, 0.0)
+            data::model::stat_finalize::finalize(m, data::model::stats::Stat::SkillPowerAdd, 0.0)
         })
 }
 
@@ -260,7 +260,7 @@ fn skill_evasion_dodges(
 /// per-class `Config.SKILL_MASTERY_CHANCE_MULTIPLIERS` table that defaults to
 /// `1f` and which this dist does not populate, so it is left out.
 pub(crate) fn calc_skill_mastery(world: &mut World, caster_oid: i32) -> bool {
-    use crate::model::stats::{BaseStat, Stat};
+    use data::model::stats::{BaseStat, Stat};
     let Some(mods) = world.objects.get_component::<StatModifiers>(&caster_oid) else {
         return false;
     };
@@ -314,7 +314,7 @@ pub(crate) fn calc_skill_mastery(world: &mut World, caster_oid: i32) -> bool {
 pub(crate) fn potion_bonus(
     world: &World,
     object_id: i32,
-    stat: crate::model::stats::Stat,
+    stat: data::model::stats::Stat,
     potion: bool,
 ) -> f64 {
     if potion {
@@ -327,13 +327,13 @@ pub(crate) fn potion_bonus(
 pub(crate) fn max_recoverable(
     world: &World,
     object_id: i32,
-    stat: crate::model::stats::Stat,
+    stat: data::model::stats::Stat,
     base: f64,
 ) -> f64 {
     world
         .objects
         .get_component::<StatModifiers>(&object_id)
-        .map(|m| crate::model::stat_finalize::finalize(m, stat, base))
+        .map(|m| data::model::stat_finalize::finalize(m, stat, base))
         .unwrap_or(base)
 }
 
@@ -349,7 +349,7 @@ pub(crate) fn arm_charge_decay(world: &mut World, player_oid: i32, restart: bool
     let seq = world.next_decay_task_seq();
     let Some(p) = world
         .objects
-        .get_component_mut::<crate::model::Player>(&player_oid)
+        .get_component_mut::<data::model::Player>(&player_oid)
     else {
         return;
     };
@@ -371,7 +371,7 @@ pub(crate) fn arm_charge_decay(world: &mut World, player_oid: i32, restart: bool
 pub(crate) fn decrease_charges(world: &mut World, player_oid: i32, count: i32) -> bool {
     let Some(p) = world
         .objects
-        .get_component_mut::<crate::model::Player>(&player_oid)
+        .get_component_mut::<data::model::Player>(&player_oid)
     else {
         return false;
     };
@@ -391,7 +391,7 @@ pub(crate) fn decrease_charges(world: &mut World, player_oid: i32, count: i32) -
 pub(crate) fn reset_charges(world: &mut World, player_oid: i32, seq: u64) {
     let stale = world
         .objects
-        .get_component::<crate::model::Player>(&player_oid)
+        .get_component::<data::model::Player>(&player_oid)
         .is_none_or(|p| p.charges_seq != seq);
     if !stale {
         clear_charges(world, player_oid);
@@ -404,7 +404,7 @@ pub(crate) fn reset_charges(world: &mut World, player_oid: i32, seq: u64) {
 pub(crate) fn clear_charges(world: &mut World, player_oid: i32) {
     if let Some(p) = world
         .objects
-        .get_component_mut::<crate::model::Player>(&player_oid)
+        .get_component_mut::<data::model::Player>(&player_oid)
     {
         p.charges = 0;
     }
@@ -419,9 +419,9 @@ fn faced_off(world: &World, caster_oid: i32, target_oid: i32) -> bool {
     caster_oid != target_oid
         && world
             .objects
-            .has_component::<crate::model::Player>(&target_oid)
+            .has_component::<data::model::Player>(&target_oid)
         && crate::game_loop::skills::abnormal::flags_of(world, target_oid)
-            & crate::model::skill::effect_flag::FACEOFF
+            & data::model::skill::effect_flag::FACEOFF
             != 0
 }
 
@@ -491,7 +491,7 @@ pub(crate) fn uses_soulshot(skill: &Skill) -> bool {
 /// `useSpiritShot()` (`_magic == 1`), else the soulshot when
 /// [`uses_soulshot`]. A summon spends its Beast shot charge the same way.
 pub(crate) fn uncharge_cast_shot(world: &mut World, caster_oid: i32, skill: &Skill) {
-    use crate::model::ShotType;
+    use data::model::ShotType;
 
     let summon = crate::game_loop::combat::is_npc_oid(caster_oid);
     if skill.magic_type == 1 {
@@ -499,7 +499,7 @@ pub(crate) fn uncharge_cast_shot(world: &mut World, caster_oid: i32, skill: &Ski
             crate::game_loop::servitor::uncharge_spiritshot(world, caster_oid);
         } else if let Some(p) = world
             .objects
-            .get_component_mut::<crate::model::Player>(&caster_oid)
+            .get_component_mut::<data::model::Player>(&caster_oid)
         {
             // `isChargedShot(BLESSED_SPIRITSHOTS) ? BLESSED_SPIRITSHOTS : SPIRITSHOTS`.
             let shot = if p.is_charged_shot(ShotType::BlessedSpiritshots) {
@@ -514,7 +514,7 @@ pub(crate) fn uncharge_cast_shot(world: &mut World, caster_oid: i32, skill: &Ski
             crate::game_loop::servitor::uncharge_soulshot(world, caster_oid);
         } else if let Some(p) = world
             .objects
-            .get_component_mut::<crate::model::Player>(&caster_oid)
+            .get_component_mut::<data::model::Player>(&caster_oid)
         {
             p.uncharge_shot(ShotType::Soulshots);
         }
@@ -584,10 +584,10 @@ pub(crate) fn apply_instant_effects(
     // id this chronicle can reach: the two sets differ only at ids ≥ 143
     // (Ertheia and the awakened classes), which no character here holds.
     let heal_caster = {
-        use crate::model::formulas::heal::HealCaster;
+        use data::model::formulas::heal::HealCaster;
         match world
             .objects
-            .get_component::<crate::model::Player>(&caster_oid)
+            .get_component::<data::model::Player>(&caster_oid)
         {
             Some(p) if world.data.categories.contains("MAGE_GROUP", p.class_id) => {
                 HealCaster::PlayerMage
@@ -595,7 +595,7 @@ pub(crate) fn apply_instant_effects(
             Some(_) => HealCaster::PlayerFighter,
             None if world
                 .objects
-                .get_component::<crate::model::components::summons::ServitorOf>(&caster_oid)
+                .get_component::<data::model::components::summons::ServitorOf>(&caster_oid)
                 .is_some() =>
             {
                 HealCaster::Summon
@@ -613,18 +613,18 @@ pub(crate) fn apply_instant_effects(
         (
             world
                 .objects
-                .get_component::<crate::model::components::combat::ChargedShots>(&caster_oid)
+                .get_component::<data::model::components::combat::ChargedShots>(&caster_oid)
                 .is_some_and(|c| c.spiritshot),
             crate::game_loop::servitor::blessed_spiritshot_charged(world, caster_oid),
         )
     } else {
         world
             .objects
-            .get_component::<crate::model::Player>(&caster_oid)
+            .get_component::<data::model::Player>(&caster_oid)
             .map(|p| {
                 (
-                    p.is_charged_shot(crate::model::ShotType::Spiritshots),
-                    p.is_charged_shot(crate::model::ShotType::BlessedSpiritshots),
+                    p.is_charged_shot(data::model::ShotType::Spiritshots),
+                    p.is_charged_shot(data::model::ShotType::BlessedSpiritshots),
                 )
             })
             .unwrap_or((false, false))
@@ -642,13 +642,13 @@ pub(crate) fn apply_instant_effects(
         && if crate::game_loop::combat::is_npc_oid(caster_oid) {
             world
                 .objects
-                .get_component::<crate::model::components::combat::ChargedShots>(&caster_oid)
+                .get_component::<data::model::components::combat::ChargedShots>(&caster_oid)
                 .is_some_and(|c| c.soulshot)
         } else {
             world
                 .objects
-                .get_component::<crate::model::Player>(&caster_oid)
-                .is_some_and(|p| p.is_charged_shot(crate::model::ShotType::Soulshots))
+                .get_component::<data::model::Player>(&caster_oid)
+                .is_some_and(|p| p.is_charged_shot(data::model::ShotType::Soulshots))
         };
 
     let ctx = instant::CastCtx {
@@ -687,14 +687,14 @@ pub(crate) fn apply_instant_effects(
             SkillEffect::Feed { ride, wyvern, .. } => {
                 let mount_type = world
                     .objects
-                    .get_component::<crate::model::Player>(&target_oid)
+                    .get_component::<data::model::Player>(&target_oid)
                     .map_or(0, |p| p.mount_type);
                 if mount_type != 0 {
                     // `MountType.WYVERN` is ordinal 2 (see `mounts::Mount`).
                     let amount = if mount_type == 2 { *wyvern } else { *ride };
                     let current = world
                         .objects
-                        .get_component::<crate::model::Player>(&target_oid)
+                        .get_component::<data::model::Player>(&target_oid)
                         .map_or(0, |p| p.mount_feed);
                     crate::game_loop::admin::mounts::set_current_feed(
                         world,
@@ -830,7 +830,7 @@ pub(crate) fn apply_instant_effects(
                 // in no mount category.
                 if world
                     .objects
-                    .has_component::<crate::model::Player>(&target_oid)
+                    .has_component::<data::model::Player>(&target_oid)
                 {
                     let mount_type =
                         crate::game_loop::admin::mounts::mount_type_of(world, *npc_id).unwrap_or(0);
@@ -1016,9 +1016,9 @@ pub(crate) fn apply_instant_effects(
             // `ClassChange.instant`: on a player, the switch runs 500 ms later
             // (`ThreadPool.schedule(…, 500)`).
             SkillEffect::ClassChange { index } => {
-                if world.objects.has_component::<crate::model::Player>(&target_oid) {
+                if world.objects.has_component::<data::model::Player>(&target_oid) {
                     world.scheduler.schedule(
-                        world.tick + crate::model::ticks::ms_to_ticks(500),
+                        world.tick + data::model::ticks::ms_to_ticks(500),
                         crate::scheduler::ScheduledTask::ClassChange {
                             object_id: target_oid,
                             index: *index,
@@ -1032,7 +1032,7 @@ pub(crate) fn apply_instant_effects(
             // scroll's gain stays off the character window until some other
             // `UserInfo`; fixed: the effector gets one.
             SkillEffect::GiveFame { fame } => {
-                let is_player = |oid: i32| world.objects.has_component::<crate::model::Player>(&oid);
+                let is_player = |oid: i32| world.objects.has_component::<data::model::Player>(&oid);
                 if is_player(caster_oid)
                     && is_player(target_oid)
                     && !crate::game_loop::helpers::is_alike_dead(world, target_oid)
@@ -1108,7 +1108,7 @@ pub(crate) fn apply_instant_effects(
                     .and_then(|level| {
                         let sub = world
                             .objects
-                            .get_component::<crate::model::components::skills::SkillEnchants>(&caster_oid)
+                            .get_component::<data::model::components::skills::SkillEnchants>(&caster_oid)
                             .and_then(|e| e.0.get(skill_id).copied())
                             .unwrap_or(0);
                         world
@@ -1142,7 +1142,7 @@ pub(crate) fn apply_instant_effects(
             // which runs here so a cast made *at* night takes effect at once
             // rather than at the next dawn.
             SkillEffect::NightStatModify { .. } => {
-                let night = crate::model::game_time::is_night_at(commons::util::now_millis());
+                let night = data::model::game_time::is_night_at(commons::util::now_millis());
                 crate::game_loop::stats::night_stats::refresh_one(world, target_oid, night);
             }
             // `ReduceDropPenalty` is a pure stat grant (`pump`), merged when
@@ -1261,7 +1261,7 @@ pub(crate) fn apply_instant_effects(
                 send_system_message_to_clan(world, target_oid, *message_id);
             }
             SkillEffect::Recovery => {
-                if world.objects.has_component::<crate::model::Player>(&target_oid) {
+                if world.objects.has_component::<data::model::Player>(&target_oid) {
                     crate::game_loop::combat::death::shilens_breath::decrease(world, target_oid);
                 }
             }
@@ -1317,7 +1317,7 @@ pub(crate) fn apply_instant_effects(
             SkillEffect::Escape { dest } => {
                 if world
                     .objects
-                    .has_component::<crate::model::Player>(&target_oid)
+                    .has_component::<data::model::Player>(&target_oid)
                     && crate::game_loop::events::may_teleport_away(world, target_oid)
                 {
                     escape_to(world, target_oid, *dest);
@@ -1330,7 +1330,7 @@ pub(crate) fn apply_instant_effects(
             SkillEffect::Teleport { x, y, z } => {
                 if world
                     .objects
-                    .has_component::<crate::model::Player>(&target_oid)
+                    .has_component::<data::model::Player>(&target_oid)
                     && crate::game_loop::events::may_teleport_away(world, target_oid)
                 {
                     crate::game_loop::space::instances::teleport_out_scattered(
@@ -1545,11 +1545,11 @@ pub(crate) fn apply_instant_effects(
                 if crate::game_loop::helpers::is_playable(world, target_oid)
                     && world
                         .objects
-                        .has_component::<crate::model::Player>(&caster_oid)
+                        .has_component::<data::model::Player>(&caster_oid)
                 {
                     world.objects.add_components(
                         &target_oid,
-                        crate::model::components::combat::TransferDamageTo(caster_oid),
+                        data::model::components::combat::TransferDamageTo(caster_oid),
                     );
                 }
             }
@@ -1582,7 +1582,7 @@ pub(crate) fn apply_instant_effects(
             // down. (Java's NPC branch sets `AI_INTENTION_REST`; no NPC on this
             // dist carries either skill, so there is nothing to route there.)
             SkillEffect::Relax { .. } | SkillEffect::ChameleonRest { .. } => {
-                if world.objects.has_component::<crate::model::Player>(&target_oid)
+                if world.objects.has_component::<data::model::Player>(&target_oid)
                     && !crate::game_loop::character::sit_stand::is_sitting(world, target_oid)
                 {
                     crate::game_loop::character::sit_stand::sit_down(world, target_oid);
@@ -1612,7 +1612,7 @@ pub(crate) fn apply_instant_effects(
                 crate::game_loop::helpers::send_sm_bare_to_player(
                     world,
                     caster_oid,
-                    crate::network::server_packets::sm_ids::YOUR_SERVITOR_HAS_VANISHED_YOU_LL_NEED_TO_SUMMON_A_NEW_ONE,
+                    network::server_packets::sm_ids::YOUR_SERVITOR_HAS_VANISHED_YOU_LL_NEED_TO_SUMMON_A_NEW_ONE,
                 );
             }
             SkillEffect::Cp { amount, percent } => cp(world, caster_oid, target_oid, *amount, *percent),
@@ -1695,7 +1695,7 @@ fn set_skill(world: &mut World, player_oid: i32, skill_id: i32, skill_level: i32
     }
     let Some(book) = world
         .objects
-        .get_component_mut::<crate::model::components::skills::SkillBook>(&player_oid)
+        .get_component_mut::<data::model::components::skills::SkillBook>(&player_oid)
     else {
         // Not a player — Java's `if (!effected.isPlayer()) return`.
         return;
@@ -1726,14 +1726,14 @@ fn set_skill(world: &mut World, player_oid: i32, skill_id: i32, skill_level: i32
 /// player is not a wasted scroll — it is a town escape. Only the *blessed*
 /// scrolls refuse, and they refuse in their `OpHome` condition before the
 /// effect ever runs.
-fn escape_to(world: &mut World, player_oid: i32, dest: crate::model::skill::effects::EscapeDest) {
-    use crate::model::skill::effects::EscapeDest;
+fn escape_to(world: &mut World, player_oid: i32, dest: data::model::skill::effects::EscapeDest) {
+    use data::model::skill::effects::EscapeDest;
 
     // `(clan != null) && !isFlyingMounted() && !isFlying()`: a flier skips
     // every residence branch and lands in town.
     let flying = world
         .objects
-        .get_component::<crate::model::Player>(&player_oid)
+        .get_component::<data::model::Player>(&player_oid)
         .is_some_and(|p| p.is_flying());
     if let Some((x, y, z)) = match dest {
         _ if flying => None,
@@ -1769,7 +1769,7 @@ fn escape_to(world: &mut World, player_oid: i32, dest: crate::model::skill::effe
 fn clan_hall_escape(world: &World, player_oid: i32) -> Option<(i32, i32, i32)> {
     let clan_id = world
         .objects
-        .get_component::<crate::model::Player>(&player_oid)?
+        .get_component::<data::model::Player>(&player_oid)?
         .clan_id;
     if clan_id == 0 {
         return None;
@@ -1802,7 +1802,7 @@ fn share_with_servitor(
     // `effected.isPlayer()`: only a buff landing on a *player* shares onward.
     if !world
         .objects
-        .has_component::<crate::model::Player>(&target_oid)
+        .has_component::<data::model::Player>(&target_oid)
     {
         return;
     }
@@ -1830,7 +1830,7 @@ fn share_with_servitor(
 /// very spot, but that is aspirational: the shipped code does not burst on a
 /// resist, and neither does this.
 fn dam_over_time_crit_burst(world: &mut World, caster_oid: i32, target_oid: i32, skill: &Skill) {
-    if skill.operate_type == crate::model::skill::target::OperateType::Toggle
+    if skill.operate_type == data::model::skill::target::OperateType::Toggle
         || skill.magic_type != 1
     {
         return;

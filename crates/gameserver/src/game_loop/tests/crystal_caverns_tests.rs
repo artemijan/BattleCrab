@@ -9,10 +9,10 @@ use crate::game_loop::helpers::{instance_of, is_dead};
 use crate::game_loop::npc::npc_do_die;
 use crate::game_loop::quests;
 use crate::game_loop::space::position::{pos_of, set_position};
-use crate::model::components::player::AdminFlags;
-use crate::model::components::space::Movement;
-use crate::model::components::stats::Vitals;
 use crate::scripts::crystal_caverns::{CORAL_GARDEN, EMERALD_SQUARE, STEAM_CORRIDOR, open_cavern};
+use data::model::components::player::AdminFlags;
+use data::model::components::space::Movement;
+use data::model::components::stats::Vitals;
 
 const PORTAL: &str = "EntrancePortalToCrystalCaverns";
 const ALTAR: &str = "AltarOfShilen";
@@ -83,7 +83,7 @@ pub(super) fn enter(world: &mut World, cavern: i32) -> i32 {
 
 pub(super) fn stand(world: &mut World, player: i32, at: (i32, i32, i32)) {
     set_position(world, player, at);
-    world.set_player_region(player, crate::model::region::region_of(at.0, at.1, at.2));
+    world.set_player_region(player, data::model::region::region_of(at.0, at.1, at.2));
 }
 
 pub(super) fn step_to(world: &mut World, npc: i32) {
@@ -95,7 +95,7 @@ pub(super) fn step_to(world: &mut World, npc: i32) {
 fn param(world: &World, npc: i32, name: &str) -> Option<String> {
     let at = world
         .objects
-        .get_component::<crate::model::components::space::InstanceSpawn>(&npc)?;
+        .get_component::<data::model::components::space::InstanceSpawn>(&npc)?;
     let template = world.instances.get(instance_of(world, npc))?.template_id;
     let template = world.data.instance_templates.get(template)?;
     let line = &template.groups[at.group_idx].npcs[at.npc_idx];
@@ -134,8 +134,7 @@ fn the_portal_shows_the_open_cavern() {
     first_talk(&mut world, portal);
     assert!(any_html(&mut all[0]).contains("At this time, you can go into"));
     let light = |cavern| 24230014 + (cavern - 163) * 2;
-    let lit =
-        crate::network::enter_world::event_trigger(light(open_cavern(world.now_millis())), true);
+    let lit = network::enter_world::event_trigger(light(open_cavern(world.now_millis())), true);
     drain(&mut all[1]);
     pass(&mut world, 11);
     assert!(
@@ -321,7 +320,7 @@ fn the_steam_corridor() {
     let hidden = |world: &World, npc: i32| {
         world
             .objects
-            .has_component::<crate::model::components::space::HiddenNpc>(&npc)
+            .has_component::<data::model::components::space::HiddenNpc>(&npc)
     };
     let step_in = |world: &mut World, (x, y, z): (i32, i32, i32)| {
         stand(world, PLAYER, (x, y, z));

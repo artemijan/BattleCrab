@@ -9,10 +9,10 @@ use crate::game_loop::helpers::{instance_of, is_dead};
 use crate::game_loop::npc::{despawn_npc_by_oid, npc_do_die};
 use crate::game_loop::quests;
 use crate::game_loop::space::position::pos_of;
-use crate::model::components::combat::TargetRef;
-use crate::model::components::player::AdminFlags;
-use crate::model::components::space::InMovie;
-use crate::model::components::stats::Vitals;
+use data::model::components::combat::TargetRef;
+use data::model::components::player::AdminFlags;
+use data::model::components::space::InMovie;
+use data::model::components::stats::Vitals;
 
 const Q195: &str = "Q00195_SevenSignsSecretRitualOfThePriests";
 const Q196: &str = "Q00196_SevenSignsSealOfTheEmperor";
@@ -274,7 +274,7 @@ fn encroaching_shadows() {
         for button in buttons {
             world
                 .objects
-                .add_components(&PLAYER, crate::model::components::player::LastFolkNpc(npc));
+                .add_components(&PLAYER, data::model::components::player::LastFolkNpc(npc));
             talk(world, npc, Q10472);
             event(world, npc, Q10472, button);
         }
@@ -504,9 +504,7 @@ fn the_disciples_necropolis() {
         let int = |p: &[u8], at: usize| i32::from_le_bytes(p[at..at + 4].try_into().unwrap());
         packets
             .iter()
-            .filter(|p| {
-                p[0] == crate::network::server_packets::opcodes::NPC_SAY && int(p, 1) == who
-            })
+            .filter(|p| p[0] == network::server_packets::opcodes::NPC_SAY && int(p, 1) == who)
             .map(|p| (int(p, 5), int(p, 13)))
             .collect()
     };

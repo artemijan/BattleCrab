@@ -3,8 +3,8 @@
 //! consumers.
 
 use super::*;
-use crate::model::skill::effects::SkillEffect;
-use crate::model::stats::{Stat, StatModifierType};
+use data::model::skill::effects::SkillEffect;
+use data::model::stats::{Stat, StatModifierType};
 
 const PLAYER: i32 = 3001;
 const OTHER: i32 = 3002;
@@ -47,7 +47,7 @@ fn the_carriers_parse() {
 #[test]
 fn rear_damage_counts_from_behind() {
     use crate::game_loop::combat::do_attack_multipliers;
-    use crate::model::components::space::Position;
+    use data::model::components::space::Position;
     let (mut world, ..) = combat_test_world();
     let _a = ingame_caster(&mut world, 1, PLAYER, 0, 0);
     let _b = ingame_caster(&mut world, 2, OTHER, 50, 0);

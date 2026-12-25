@@ -3,8 +3,8 @@
 //! game server, and a write from here would be clobbered or would resurrect
 //! stale rows. There are deliberately no write helpers in this module.
 
-use models::entity::items::{Column, Entity, Model};
-use models::sea_orm::{ColumnTrait, DatabaseConnection, EntityTrait, QueryFilter};
+use entities::entity::items::{Column, Entity, Model};
+use entities::sea_orm::{ColumnTrait, DatabaseConnection, EntityTrait, QueryFilter};
 
 use crate::error::ApiResult;
 

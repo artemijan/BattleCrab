@@ -4,11 +4,11 @@
 //! weapon away again ([`crate::game_loop::items::item_mana`]).
 
 use super::*;
-use crate::data::multisell_data::MultisellData;
 use crate::game_loop::character::inventory;
-use crate::model::inventory::Inventory;
+use data::model::inventory::Inventory;
+use data::multisell_data::MultisellData;
 
-const DIST: &str = crate::data::DIST_GAME;
+const DIST: &str = data::DIST_GAME;
 
 /// Shadow Item Exchange Coupon (D-Grade) / (C-Grade).
 const COUPON_D: i32 = 8869;
@@ -633,7 +633,7 @@ fn a_time_limited_item_expires() {
 #[test]
 fn a_time_limited_item_expires_in_the_warehouse() {
     use crate::game_loop::items::life_time;
-    use crate::model::inventory::Warehouse;
+    use data::model::inventory::Warehouse;
     let (mut world, _db_rx) = shadow_test_world();
     let item_id = world
         .data

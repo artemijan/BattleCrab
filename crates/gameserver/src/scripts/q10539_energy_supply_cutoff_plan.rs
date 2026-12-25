@@ -6,8 +6,8 @@
 //! alone, and every button of its pages named 10537, so the quest could not be
 //! taken.
 
-use crate::enums::Faction;
 use crate::game_loop::quests::{QuestCtx, QuestScript};
+use data::enums::Faction;
 
 const KRENAHT: i32 = 34237;
 const MARKA: i32 = 23739;

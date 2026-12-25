@@ -1,13 +1,13 @@
 use super::apply_skill_effects;
 use crate::game_loop::combat::DamageHit;
 use crate::game_loop::skills::skill_by_id;
-use crate::model::Player;
-use crate::model::components::skills::Buffs;
-use crate::model::components::stats::Vitals;
-use crate::model::skill::Skill;
-use crate::model::skill::effects::{AttackerType, DamageTrigger, SkillEffect};
-use crate::model::skill::target::TargetType;
 use crate::world::World;
+use data::model::Player;
+use data::model::components::skills::Buffs;
+use data::model::components::stats::Vitals;
+use data::model::skill::Skill;
+use data::model::skill::effects::{AttackerType, DamageTrigger, SkillEffect};
+use data::model::skill::target::TargetType;
 
 fn known_buffs(buffs: &Buffs) -> Vec<(i32, i32)> {
     buffs
@@ -225,8 +225,8 @@ fn fire_by_skill(
 /// grants; an NPC's (servitors and pets included) from its template's skill
 /// list, with no inventory to satisfy an equipment condition.
 pub(crate) fn started_skills(world: &World, oid: i32) -> Vec<Skill> {
-    use crate::model::components::skills::{ClanSkills, OptionSkills, SkillBook};
-    use crate::model::skill::target::OperateType;
+    use data::model::components::skills::{ClanSkills, OptionSkills, SkillBook};
+    use data::model::skill::target::OperateType;
 
     let mut out: Vec<Skill> = world
         .objects
@@ -369,7 +369,7 @@ fn attacker_type_matches(world: &World, oid: i32, wanted: AttackerType) -> bool 
         AttackerType::Playable => crate::game_loop::helpers::is_playable(world, oid),
         AttackerType::Player => world
             .objects
-            .get_component::<crate::model::Player>(&oid)
+            .get_component::<data::model::Player>(&oid)
             .is_some(),
         AttackerType::Attackable => {
             crate::game_loop::npc::npc_template(world, oid)
@@ -764,11 +764,11 @@ pub(crate) fn fire_death_blow_triggers(world: &mut World, victim: i32, attacker:
 fn attacker_weapon_allowed(world: &World, attacker_oid: i32, mask: u32) -> bool {
     let Some(inv) = world
         .objects
-        .get_component::<crate::model::inventory::Inventory>(&attacker_oid)
+        .get_component::<data::model::inventory::Inventory>(&attacker_oid)
     else {
         return false;
     };
-    crate::model::equip_conditions::weapon_condition_passes(mask, inv, &world.data.item_data)
+    data::model::equip_conditions::weapon_condition_passes(mask, inv, &world.data.item_data)
 }
 
 /// The augment **activation** skills — Java's `_triggerSkills` map, checked at
@@ -797,18 +797,18 @@ fn fire_option_triggers(
     world: &mut World,
     caster_oid: i32,
     target_oid: i32,
-    want: impl Fn(crate::data::option_data::OptionSkillType) -> bool,
+    want: impl Fn(data::option_data::OptionSkillType) -> bool,
 ) {
     let Some(reg) = world
         .objects
-        .get_component::<crate::model::components::skills::OptionTriggers>(&caster_oid)
+        .get_component::<data::model::components::skills::OptionTriggers>(&caster_oid)
     else {
         return;
     };
     if reg.0.is_empty() {
         return;
     }
-    let candidates: Vec<crate::data::option_data::OptionTrigger> =
+    let candidates: Vec<data::option_data::OptionTrigger> =
         reg.0.values().filter(|t| want(t.kind)).copied().collect();
 
     for t in candidates {
@@ -834,7 +834,7 @@ pub(crate) fn fire_option_attack_triggers(
     target_oid: i32,
     crit: bool,
 ) {
-    use crate::data::option_data::OptionSkillType;
+    use data::option_data::OptionSkillType;
     fire_option_triggers(world, attacker_oid, target_oid, |kind| {
         if crit {
             kind == OptionSkillType::Critical
@@ -854,7 +854,7 @@ pub(crate) fn fire_option_cast_triggers(
     target_oid: i32,
     magic_type: i32,
 ) {
-    use crate::data::option_data::OptionSkillType;
+    use data::option_data::OptionSkillType;
     if magic_type == 2 {
         return;
     }
@@ -870,7 +870,7 @@ pub(crate) fn fire_option_cast_triggers(
 /// Java's `onExit` drops the holders again; here the listener goes with the
 /// buff and the next `onStart` rewrites them, so nothing reads a stale one.
 pub(super) fn absorb_damage_start(world: &mut World, effected: i32, damage: f64, per: bool) {
-    use crate::model::components::skills::AbsorbDamagePools;
+    use data::model::components::skills::AbsorbDamagePools;
     let amount = damage;
     if !world.objects.has_component::<AbsorbDamagePools>(&effected) {
         world
@@ -902,7 +902,7 @@ pub(crate) fn absorb_damage(
     damage: f64,
     hit: DamageHit,
 ) -> Option<f64> {
-    use crate::model::components::skills::AbsorbDamagePools;
+    use data::model::components::skills::AbsorbDamagePools;
     enum Listener {
         Absorb(i32, bool),
         Barrier(f64),
@@ -982,7 +982,7 @@ pub(crate) fn can_cheat_death(world: &World, player: i32) -> bool {
 /// would bring its owner back with no HP, MP or CP. The port takes the share
 /// Java means: `max × pct / 100`.
 pub(crate) fn cheat_death(world: &mut World, player: i32) {
-    use crate::model::components::stats::Vitals;
+    use data::model::components::stats::Vitals;
     let listeners: Vec<(Skill, SkillEffect)> = started_skills(world, player)
         .into_iter()
         .flat_map(|s| {
@@ -1019,7 +1019,7 @@ pub(crate) fn cheat_death(world: &mut World, player: i32) {
             if let Some(cp) = cp
                 && let Some(p) = world
                     .objects
-                    .get_component_mut::<crate::model::components::stats::PlayerVitals>(&player)
+                    .get_component_mut::<data::model::components::stats::PlayerVitals>(&player)
             {
                 p.cur_cp = cp.min(f64::from(p.max_cp));
             }
@@ -1033,24 +1033,24 @@ pub(crate) fn cheat_death(world: &mut World, player: i32) {
             .map_or((0.0, 0.0), |v| (f64::from(v.max_hp), f64::from(v.max_mp)));
         let max_cp = world
             .objects
-            .get_component::<crate::model::components::stats::PlayerVitals>(&player)
+            .get_component::<data::model::components::stats::PlayerVitals>(&player)
             .map_or(0.0, |p| f64::from(p.max_cp));
         let max_hp = super::max_recoverable(
             world,
             player,
-            crate::model::stats::Stat::MaxRecoverableHp,
+            data::model::stats::Stat::MaxRecoverableHp,
             max_hp,
         );
         let max_cp = super::max_recoverable(
             world,
             player,
-            crate::model::stats::Stat::MaxRecoverableCp,
+            data::model::stats::Stat::MaxRecoverableCp,
             max_cp,
         );
         let max_mp = super::max_recoverable(
             world,
             player,
-            crate::model::stats::Stat::MaxRecoverableMp,
+            data::model::stats::Stat::MaxRecoverableMp,
             max_mp,
         );
         let share =
@@ -1066,7 +1066,7 @@ pub(crate) fn cheat_death(world: &mut World, player: i32) {
                 crate::game_loop::skills::cast::trigger_cast(world, player, player, called);
             }
         }
-        if removed && skill.operate_type != crate::model::skill::target::OperateType::Passive {
+        if removed && skill.operate_type != data::model::skill::target::OperateType::Passive {
             super::handle_buff_expire(world, player, skill.id);
         }
     }
@@ -1125,7 +1125,7 @@ pub(super) fn call_skill(
         ) {
             // `new MagicSkillUse(effector, effected, displayId, level,
             // hitTime, 0)`.
-            let pkt = crate::network::server_packets::magic_skill_use_raw(
+            let pkt = network::server_packets::magic_skill_use_raw(
                 (effector, from.x, from.y, from.z),
                 (effected, to.x, to.y, to.z),
                 called.id,
@@ -1137,7 +1137,7 @@ pub(super) fn call_skill(
             crate::game_loop::net::broadcast::broadcast_including_self(world, effector, &pkt);
         }
         world.scheduler.schedule(
-            world.tick + crate::model::ticks::ms_to_ticks(called.hit_time),
+            world.tick + data::model::ticks::ms_to_ticks(called.hit_time),
             crate::scheduler::ScheduledTask::CallSkillCast {
                 caster: effector,
                 target: effected,
@@ -1449,7 +1449,7 @@ pub(crate) fn fire_hp_change_triggers(world: &mut World, oid: i32) {
         let Some(hp_percent) = world
             .objects
             .get_component::<Vitals>(&oid)
-            .map(|v| crate::model::max_vitals::hp_percent_of(v.cur_hp, v.max_hp))
+            .map(|v| data::model::max_vitals::hp_percent_of(v.cur_hp, v.max_hp))
         else {
             continue;
         };
@@ -1470,7 +1470,7 @@ pub(crate) fn fire_hp_change_triggers(world: &mut World, oid: i32) {
 /// augment grants, or an NPC's template list), without building the list or
 /// checking passive conditions. The cheap gate for the per-event hooks.
 fn holds_effect(world: &World, oid: i32, pred: fn(&SkillEffect) -> bool) -> bool {
-    use crate::model::components::skills::{ClanSkills, OptionSkills, SkillBook};
+    use data::model::components::skills::{ClanSkills, OptionSkills, SkillBook};
     let carries = |id: i32, level: i32| {
         world
             .data

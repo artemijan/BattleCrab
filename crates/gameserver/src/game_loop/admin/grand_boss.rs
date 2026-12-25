@@ -1,6 +1,6 @@
 //! `AdminGrandBoss` — the Game panel's "Grand Boss Info" button. `//grandboss`
 //! opens a boss menu; `//grandboss <id>` shows one boss's status / respawn time
-//! / players-in-zone from [`crate::model::grand_boss`] (the `grandboss_data`
+//! / players-in-zone from [`data::model::grand_boss`] (the `grandboss_data`
 //! slice loaded at boot). The per-boss panels' buttons
 //! (`//grandboss_skip|respawn|minions|abort`) drive the Antharas, Baium and
 //! Trasken scripts (`notifyEvent`).

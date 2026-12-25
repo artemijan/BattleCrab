@@ -26,14 +26,14 @@ use crate::game_loop::npc::doors;
 use crate::game_loop::space::distance::dist3d_xyz;
 use crate::game_loop::space::position::{maybe_position, set_position};
 use crate::game_loop::space::{airships, visibility, zones};
-use crate::model::boat::InVehicle;
-use crate::model::components::space::{Movement, Position, RegionCell};
-use crate::model::region::{region_of, regions_adjacent};
-use crate::model::ticks::ms_to_ticks;
-use crate::network::server_packets as sp;
 use crate::scheduler::ScheduledTask;
 use crate::world::World;
 use bevy_ecs::component::Component;
+use data::model::boat::InVehicle;
+use data::model::components::space::{Movement, Position, RegionCell};
+use data::model::region::{region_of, regions_adjacent};
+use data::model::ticks::ms_to_ticks;
+use network::server_packets as sp;
 
 /// `ShuttleEngine.DELAY`, and the second between the door and the start.
 const WAIT_MS: u64 = 15_000;
@@ -142,7 +142,7 @@ pub(crate) fn run_schedule(world: &mut World, shuttle: i32) {
     }
 }
 
-fn template(world: &World, shuttle: i32) -> Option<&crate::data::shuttle_data::ShuttleTemplate> {
+fn template(world: &World, shuttle: i32) -> Option<&data::shuttle_data::ShuttleTemplate> {
     let s = world.objects.get_component::<Shuttle>(&shuttle)?;
     world.data.shuttles.get(s.id)
 }
@@ -271,7 +271,7 @@ pub(crate) fn description(world: &World, shuttle: i32) -> Vec<Vec<u8>> {
 }
 
 /// The lifts a player in `region` sees.
-pub(crate) fn visible_from(world: &World, region: crate::model::region::RegionKey) -> Vec<i32> {
+pub(crate) fn visible_from(world: &World, region: data::model::region::RegionKey) -> Vec<i32> {
     world
         .shuttles
         .iter()

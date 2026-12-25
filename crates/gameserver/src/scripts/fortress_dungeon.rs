@@ -9,7 +9,7 @@ use super::fortress_services::fort_id;
 use super::quest_kinds::residence_dungeon::{GANG_COMES_MS, ResidenceDungeon};
 use crate::game_loop::quests::{QuestCtx, QuestScript};
 use crate::game_loop::upkeep::global_vars;
-use crate::model::fort::{STATE_CONTRACTED, STATE_UNDECIDED};
+use data::model::fort::{STATE_CONTRACTED, STATE_UNDECIDED};
 
 const FIRST_TEMPLATE: i32 = 22;
 const TEMPLATES: [i32; 21] = [

@@ -2,10 +2,10 @@
 //! (`Weapon.applyConditionalSkills`), on the real items and skills.
 
 use super::*;
-use crate::data::item_data::template::{ItemSkill, ItemSkillType};
 use crate::game_loop::items::item_skills::apply_conditional_skills;
 use crate::game_loop::skills::effects::maybe_buff_level;
-use crate::network::server_packets::sm_ids;
+use data::item_data::template::{ItemSkill, ItemSkillType};
+use network::server_packets::sm_ids;
 
 const PLAYER: i32 = 7531;
 const HUMAN: i32 = 0;
@@ -27,7 +27,7 @@ fn proc_world() -> (World, UnboundedReceiver<bytes::Bytes>) {
     (world, rx)
 }
 
-fn skill(world: &World, id: i32, level: i32) -> crate::model::skill::Skill {
+fn skill(world: &World, id: i32, level: i32) -> data::model::skill::Skill {
     world.data.skill_data.get(id, level).cloned().unwrap()
 }
 
@@ -123,14 +123,14 @@ fn no_weapon_no_proc() {
     let (mut world, _rx) = proc_world();
     let staff = world
         .objects
-        .get_component::<crate::model::inventory::Inventory>(&PLAYER)
+        .get_component::<data::model::inventory::Inventory>(&PLAYER)
         .unwrap()
-        .paperdoll_item(crate::model::inventory::PaperdollSlot::RHand)
+        .paperdoll_item(data::model::inventory::PaperdollSlot::RHand)
         .unwrap()
         .object_id;
     world
         .objects
-        .get_component_mut::<crate::model::inventory::Inventory>(&PLAYER)
+        .get_component_mut::<data::model::inventory::Inventory>(&PLAYER)
         .unwrap()
         .unequip_item(staff);
     let good = skill(&world, BLESSED_BODY, 1);
@@ -158,7 +158,7 @@ fn unequipping_stops_a_toggle_whose_conditions_fail() {
     let toggle = skill(&world, SOUL_BERSERKER, 1);
     world
         .objects
-        .get_component_mut::<crate::model::components::skills::SkillBook>(&PLAYER)
+        .get_component_mut::<data::model::components::skills::SkillBook>(&PLAYER)
         .unwrap()
         .0
         .insert(SOUL_BERSERKER, 1);
@@ -180,7 +180,7 @@ const CRITICAL_ANGER_PASSIVE: i32 = 3026;
 fn option_skill(world: &World, id: i32) -> Option<i32> {
     world
         .objects
-        .get_component::<crate::model::components::skills::OptionSkills>(&PLAYER)
+        .get_component::<data::model::components::skills::OptionSkills>(&PLAYER)
         .and_then(|o| o.0.get(&id).copied())
 }
 
@@ -220,7 +220,7 @@ fn runes_in_the_bag_hold_their_passives() {
     assert_eq!(option_skill(&world, XP_RUNE_SKILL), Some(5));
     world
         .objects
-        .get_component_mut::<crate::model::inventory::Inventory>(&PLAYER)
+        .get_component_mut::<data::model::inventory::Inventory>(&PLAYER)
         .unwrap()
         .remove_by_object_id(990_201, 1);
     sweep(&mut world);
@@ -228,7 +228,7 @@ fn runes_in_the_bag_hold_their_passives() {
 
     world
         .objects
-        .get_component_mut::<crate::model::inventory::Inventory>(&PLAYER)
+        .get_component_mut::<data::model::inventory::Inventory>(&PLAYER)
         .unwrap()
         .remove_by_object_id(990_200, 1);
     sweep(&mut world);

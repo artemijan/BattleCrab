@@ -14,7 +14,7 @@
 //! answer only at the cond whose page carries their button: 17 and 23.
 
 use crate::game_loop::quests::{QuestCtx, QuestScript};
-use crate::network::server_packets::quest_sounds;
+use network::server_packets::quest_sounds;
 
 // NPCs
 /// Skill 5089 — the Warrior's Grave flourish `npc.broadcastPacket(new

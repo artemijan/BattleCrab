@@ -1,0 +1,15 @@
+[package]
+name = "geo"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+description = "Game server geodata: line of sight, movement validation and pathfinding"
+
+[dependencies]
+data = { path = "../data" }
+tracing.workspace = true
+memmap2.workspace = true
+rustc-hash.workspace = true
+
+[lints]
+workspace = true

@@ -9,10 +9,10 @@
 //! Giant Trackers'. The weekly request (840) it reports to is an empty shell
 //! in Java.
 
-use crate::enums::Faction;
 use crate::game_loop::quests::{QuestCtx, QuestScript, QuestType};
-use crate::model::quest::state;
-use crate::network::server_packets::quest_sounds;
+use data::enums::Faction;
+use data::model::quest::state;
+use network::server_packets::quest_sounds;
 
 const DINFORD: i32 = 34236;
 const CAPTIVE_MINER: i32 = 34247;

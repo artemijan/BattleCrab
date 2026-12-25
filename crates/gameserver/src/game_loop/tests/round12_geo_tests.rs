@@ -3,10 +3,10 @@
 //! object decides whether one is taken.
 
 use super::*;
-use crate::data::door_data::DoorOpenMethod;
 use crate::game_loop::skills::affect::targets_affected;
-use crate::model::skill::Skill;
-use crate::model::skill::target::{AffectObject, AffectScope, TargetType};
+use data::door_data::DoorOpenMethod;
+use data::model::skill::Skill;
+use data::model::skill::target::{AffectObject, AffectScope, TargetType};
 
 const CASTER: i32 = 2001;
 

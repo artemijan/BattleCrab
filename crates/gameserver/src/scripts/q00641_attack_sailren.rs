@@ -5,7 +5,7 @@
 //! `Q00126_TheNameOfEvil2` is complete.
 
 use crate::game_loop::quests::{QuestCtx, QuestScript};
-use crate::network::server_packets::quest_sounds;
+use network::server_packets::quest_sounds;
 
 // NPC
 const SHILENS_STONE_STATUE: i32 = 32109;

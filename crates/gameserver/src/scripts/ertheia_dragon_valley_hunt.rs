@@ -6,7 +6,7 @@
 //! Each quest is a `const` of [`ErtheiaDragonValleyHunt`] in its own file.
 
 use crate::game_loop::quests::{QuestCtx, QuestScript};
-use crate::network::server_packets::quest_sounds;
+use network::server_packets::quest_sounds;
 
 const NAMO: i32 = 33973;
 /// The stones `33973-07.html` offers.

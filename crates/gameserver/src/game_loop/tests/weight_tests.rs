@@ -4,19 +4,19 @@
 use super::*;
 
 use crate::game_loop::stats::weight;
-use crate::model::components::skills::Buffs;
-use crate::model::components::stats::BaseStats;
-use crate::model::inventory::Inventory;
+use data::model::components::skills::Buffs;
+use data::model::components::stats::BaseStats;
+use data::model::inventory::Inventory;
 
 const PLAYER: i32 = 4400;
 const CID: u32 = 1;
-const DIST: &str = crate::data::DIST_GAME;
+const DIST: &str = data::DIST_GAME;
 /// A heavy, stackable, non-quest item to load the character up with.
 const BRICK: i32 = 9600;
 
 fn weight_world() -> (World, db::CmdRx, UnboundedReceiver<LoginLinkCommand>) {
     let (mut world, db, l) = cast_test_world();
-    let mut t = crate::data::item_data::template::ItemTemplate::default();
+    let mut t = data::item_data::template::ItemTemplate::default();
     t.item_id = BRICK;
     t.name = "Brick".into();
     t.weight = 1000;
@@ -28,7 +28,7 @@ fn weight_world() -> (World, db::CmdRx, UnboundedReceiver<LoginLinkCommand>) {
     // The synthetic world uses `StatBonus::empty()`, where every bonus is 1.0 —
     // so the CON-derived limit could not vary and the test below would be
     // asserting against a constant.
-    world.data.stat_bonus = crate::data::StatBonus::load_from(DIST).into();
+    world.data.stat_bonus = data::StatBonus::load_from(DIST).into();
     (world, db, l)
 }
 
@@ -234,7 +234,7 @@ fn the_inventory_slot_gate_is_about_slots_not_weight() {
     let limit = weight::inventory_limit(&world, PLAYER);
     for i in 0..=(limit * 8 / 10) {
         let id = BRICK + 1 + i;
-        let mut t = crate::data::item_data::template::ItemTemplate::default();
+        let mut t = data::item_data::template::ItemTemplate::default();
         t.item_id = id;
         t.name = format!("Trinket {i}");
         world.data.item_data.insert_for_test(t);
@@ -282,7 +282,7 @@ fn being_overloaded_disables_movement() {
 /// which are weight units. Ported as the code behaves, not as the name reads.
 #[test]
 fn the_weight_stats_scale_the_cap_and_discount_the_load() {
-    use crate::model::stats::Stat;
+    use data::model::stats::Stat;
     let (mut world, ..) = test_world();
     let oid = 6101;
     let _rx = ingame_player_access(&mut world, 1, oid, 0);

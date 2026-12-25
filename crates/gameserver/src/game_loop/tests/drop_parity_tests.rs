@@ -25,7 +25,7 @@
 
 use super::*;
 
-use crate::data::npc_data::{DropGroup, DropHolder, NpcTemplate};
+use data::npc_data::{DropGroup, DropHolder, NpcTemplate};
 use rustc_hash::FxHashMap;
 use std::cell::Cell;
 
@@ -115,13 +115,13 @@ fn dist_cfg() -> Cfg {
 
 mod java {
     use super::{Cfg, Rolls};
-    use crate::data::npc_data::{DropHolder, NpcTemplate};
+    use data::npc_data::{DropHolder, NpcTemplate};
 
     const ADENA: i32 = 57;
 
     /// `Util.map`, which the port shares as `formulas::progression::map_range`.
     fn map(value: f64, in_min: f64, in_max: f64, out_min: f64, out_max: f64) -> f64 {
-        crate::model::formulas::progression::map_range(value, in_min, in_max, out_min, out_max)
+        data::model::formulas::progression::map_range(value, in_min, in_max, out_min, out_max)
     }
 
     /// The chance chain of `calculateGroupDrop`/`calculateUngroupedDrop`. Herb
@@ -425,7 +425,7 @@ fn templates() -> Vec<(&'static str, NpcTemplate)> {
     // mid-list, then commons. Adena is the interesting line — its per-id
     // chance override (×50) puts it past 100 %, so Java never charges it to
     // the occurrence budget.
-    let mut plain = crate::data::npc_data::default_template(90001);
+    let mut plain = data::npc_data::default_template(90001);
     plain.level = 20;
     plain.drop_list_death = vec![
         line(116, 1, 1, 7.027),
@@ -440,7 +440,7 @@ fn templates() -> Vec<(&'static str, NpcTemplate)> {
 
     // A 100 % line, which is outside the budget on both sides and must drop
     // whatever else happened.
-    let mut guaranteed = crate::data::npc_data::default_template(90002);
+    let mut guaranteed = data::npc_data::default_template(90002);
     guaranteed.level = 20;
     guaranteed.drop_list_death = vec![
         line(1060, 1, 1, 100.0),
@@ -452,7 +452,7 @@ fn templates() -> Vec<(&'static str, NpcTemplate)> {
     // Grouped drops, the Stakato Nest shape: two groups, several lines each,
     // where Java accumulates the chances inside a group and breaks after the
     // first payout.
-    let mut grouped = crate::data::npc_data::default_template(90003);
+    let mut grouped = data::npc_data::default_template(90003);
     grouped.level = 40;
     grouped.drop_groups = vec![
         DropGroup {
@@ -471,7 +471,7 @@ fn templates() -> Vec<(&'static str, NpcTemplate)> {
     out.push(("grouped", grouped));
 
     // Both lists at once: Java runs two independent budgets over them.
-    let mut mixed = crate::data::npc_data::default_template(90004);
+    let mut mixed = data::npc_data::default_template(90004);
     mixed.level = 40;
     mixed.drop_groups = vec![DropGroup {
         chance: 80.0,
@@ -486,7 +486,7 @@ fn templates() -> Vec<(&'static str, NpcTemplate)> {
 
     // A group carrying a per-id-rated line, which switches Java out of its
     // cumulative branch mid-group and stops it breaking.
-    let mut rated_group = crate::data::npc_data::default_template(90005);
+    let mut rated_group = data::npc_data::default_template(90005);
     rated_group.level = 40;
     rated_group.drop_groups = vec![DropGroup {
         chance: 100.0,
@@ -586,7 +586,7 @@ fn adena_does_not_spend_the_occurrence_budget() {
         .get_component_mut::<Player>(&killer)
         .expect("killer")
         .level = 20;
-    let mut t = crate::data::npc_data::default_template(90010);
+    let mut t = data::npc_data::default_template(90010);
     t.level = 20;
     t.drop_list_death = vec![
         line(116, 1, 1, 100.0),

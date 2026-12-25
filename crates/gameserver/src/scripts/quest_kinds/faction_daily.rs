@@ -8,9 +8,9 @@
 //! Tree (674) and What The Thread Of The Past Shows (675), both for Ceriel
 //! and Nerupa.
 
-use crate::enums::Faction;
 use crate::game_loop::quests::{QuestCtx, QuestScript, QuestType};
-use crate::model::quest::state;
+use data::enums::Faction;
+use data::model::quest::state;
 
 /// `onTalk` of a one-npc daily: `{npc}-01.htm` to offer it, the mission list
 /// while none is picked, `{npc}-08[a|b].html` while the small, medium or

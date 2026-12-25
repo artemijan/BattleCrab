@@ -77,7 +77,7 @@ impl QuestScript for WarriorFishingBlock {
             "SPAWN" => {
                 let target = ctx
                     .npc_target(npc)
-                    .filter(|t| ctx.world.objects.has_component::<crate::model::Player>(t));
+                    .filter(|t| ctx.world.objects.has_component::<data::model::Player>(t));
                 let Some(target) = target else {
                     ctx.delete_npc_of(npc);
                     return;

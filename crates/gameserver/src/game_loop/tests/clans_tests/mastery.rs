@@ -2,10 +2,10 @@
 //! mastery skills (pledge V2 ex 0x144–0x148).
 
 use super::*;
-use crate::data::clan_mastery_data::ClanMastery;
 use crate::game_loop::clans::mastery;
-use crate::model::clan::{CLAN_DEVELOPMENT_POINTS, CLAN_MASTERY_SKILL_TIME};
-use crate::network::client_packets::ex_opcodes as exop;
+use data::clan_mastery_data::ClanMastery;
+use data::model::clan::{CLAN_DEVELOPMENT_POINTS, CLAN_MASTERY_SKILL_TIME};
+use network::client_packets::ex_opcodes as exop;
 
 const CLAN: i32 = 5000;
 const LEADER: i32 = 3001;

@@ -453,12 +453,12 @@ fn drop_inside_a_no_item_drop_zone_is_refused() {
     let mut rx = ingame_player_access(&mut world, 1, 9300, 0);
     drain(&mut rx);
     let adena_oid = give_adena(&mut world, 9300, 100);
-    world.data.zone_data.insert(crate::data::zone_data::Zone {
+    world.data.zone_data.insert(data::zone_data::Zone {
         id: 0,
         name: "test_no_drop".into(),
-        kind: crate::data::zone_data::ZoneKind::Condition,
+        kind: data::zone_data::ZoneKind::Condition,
         territory: Territory {
-            form: crate::data::spawn_data::ZoneForm::Cuboid {
+            form: data::spawn_data::ZoneForm::Cuboid {
                 x1: -1000,
                 x2: 1000,
                 y1: -1000,
@@ -472,7 +472,7 @@ fn drop_inside_a_no_item_drop_zone_is_refused() {
         effect: None,
         damage: None,
         swamp: None,
-        condition: Some(crate::data::zone_data::ConditionZoneParams {
+        condition: Some(data::zone_data::ConditionZoneParams {
             no_item_drop: true,
             no_bookmark: false,
         }),
@@ -891,7 +891,7 @@ fn npc_ground_item_decays_regardless_of_player_flag() {
 #[test]
 fn herbs_decay_on_their_own_shorter_clock() {
     use crate::game_loop::items::ground_items::{DropSource, spawn_ground_item};
-    use crate::model::components::commerce::GroundItem;
+    use data::model::components::commerce::GroundItem;
 
     let (mut world, ..) = admin_world();
     world.data.item_data = dist::items_owned();
@@ -928,7 +928,7 @@ fn herbs_decay_on_their_own_shorter_clock() {
 #[test]
 fn herbs_decay_even_with_the_ordinary_destroyer_off() {
     use crate::game_loop::items::ground_items::{DropSource, spawn_ground_item};
-    use crate::model::components::commerce::GroundItem;
+    use data::model::components::commerce::GroundItem;
 
     let (mut world, ..) = admin_world();
     world.data.item_data = dist::items_owned();
@@ -958,7 +958,7 @@ fn herbs_decay_even_with_the_ordinary_destroyer_off() {
 #[test]
 fn a_player_dropped_herb_follows_the_player_gate() {
     use crate::game_loop::items::ground_items::{DropSource, spawn_ground_item};
-    use crate::model::components::commerce::GroundItem;
+    use data::model::components::commerce::GroundItem;
 
     let (mut world, ..) = admin_world();
     world.data.item_data = dist::items_owned();
@@ -992,7 +992,7 @@ fn a_player_dropped_herb_follows_the_player_gate() {
 #[test]
 fn an_item_auto_destroy_time_overrides_the_config_delay() {
     use crate::game_loop::items::ground_items::{DropSource, spawn_ground_item};
-    use crate::model::components::commerce::GroundItem;
+    use data::model::components::commerce::GroundItem;
 
     let (mut world, ..) = admin_world();
     world.data.item_data = dist::items_owned();
@@ -1128,7 +1128,7 @@ fn a_dropped_instance_shows_its_augment_and_soul_crystals() {
     carried.ensoul_special_option = 88;
     world
         .objects
-        .get_component_mut::<crate::model::components::commerce::GroundItem>(&ground)
+        .get_component_mut::<data::model::components::commerce::GroundItem>(&ground)
         .unwrap()
         .carried = Some(carried);
     let view = ground_item_view(&world, ground).unwrap();

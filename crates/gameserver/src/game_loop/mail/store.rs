@@ -6,16 +6,16 @@
 // ---------------------------------------------------------------------------
 
 use super::schedule_all_expiries;
-use crate::model::Player;
-/// `DbEvent::MailLoaded` — Java `MailManager.load` + `CharInfoTable`.
-use crate::model::inventory::Inventory;
-use crate::model::mail::MailManager;
-use crate::model::mail::Message;
 use crate::world::World;
+use data::model::Player;
+/// `DbEvent::MailLoaded` — Java `MailManager.load` + `CharInfoTable`.
+use data::model::inventory::Inventory;
+use data::model::mail::MailManager;
+use data::model::mail::Message;
 pub(crate) fn on_loaded(
     world: &mut World,
     messages: Vec<Message>,
-    attachments: Vec<(i32, Vec<crate::model::char_data::ItemRow>)>,
+    attachments: Vec<(i32, Vec<data::model::char_data::ItemRow>)>,
     char_ids_by_name: Vec<(String, i32, i32)>,
     block_lists: Vec<(i32, rustc_hash::FxHashSet<i32>)>,
 ) {
@@ -103,8 +103,8 @@ pub(crate) fn persist_message(world: &World, message_id: i32) {
     let Some(m) = world.mail.get(message_id) else {
         return;
     };
-    let _ = world.db.send(crate::db::DbCommand::StoreMail {
-        message: crate::db::MailRow {
+    let _ = world.db.send(db::DbCommand::StoreMail {
+        message: db::MailRow {
             message_id: m.id,
             sender_id: m.sender_id,
             receiver_id: m.receiver_id,
@@ -130,7 +130,7 @@ pub(crate) fn persist_flags(world: &World, message_id: i32) {
     let Some(m) = world.mail.get(message_id) else {
         return;
     };
-    let _ = world.db.send(crate::db::DbCommand::UpdateMailFlags {
+    let _ = world.db.send(db::DbCommand::UpdateMailFlags {
         message_id,
         unread: m.unread,
         has_attachments: m.has_attachments,
@@ -148,7 +148,7 @@ pub(crate) fn persist_attachments(world: &World, message_id: i32) {
         .get(&message_id)
         .map(|inv| inv.to_rows())
         .unwrap_or_default();
-    let _ = world.db.send(crate::db::DbCommand::StoreMailItems {
+    let _ = world.db.send(db::DbCommand::StoreMailItems {
         message_id,
         owner_id,
         items,
@@ -159,7 +159,5 @@ pub(crate) fn persist_attachments(world: &World, message_id: i32) {
 #[allow(dead_code)] // consumed by the send/read/attachment flows (slices 4-5)
 pub(crate) fn delete_message(world: &mut World, message_id: i32) {
     world.mail.remove(message_id);
-    let _ = world
-        .db
-        .send(crate::db::DbCommand::DeleteMail { message_id });
+    let _ = world.db.send(db::DbCommand::DeleteMail { message_id });
 }

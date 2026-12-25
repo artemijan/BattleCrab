@@ -5,7 +5,7 @@
 //! ten kills, daily. F176 on the start button.
 
 use crate::game_loop::quests::{QuestCtx, QuestScript, QuestType};
-use crate::model::quest::state;
+use data::model::quest::state;
 
 const DARK_JUDGE: i32 = 30981;
 const GEMSTONE_B: i32 = 2132;
@@ -49,7 +49,7 @@ impl QuestScript for Q00500BrothersBoundInChains {
         let (kills, reputation) = ctx
             .world
             .objects
-            .get_component::<crate::model::Player>(&ctx.player)
+            .get_component::<data::model::Player>(&ctx.player)
             .map_or((0, 0), |p| (p.pk_kills, p.reputation));
         (ctx.player_level() < MIN_LEVEL || kills <= 0 || reputation < 0)
             .then(|| "30981-nopk.htm".to_string())

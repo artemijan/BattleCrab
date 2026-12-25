@@ -5,10 +5,10 @@
 //! ended the quest for the day, unpaid, before it was done.
 
 use crate::game_loop::quests::{QuestCtx, QuestScript, QuestType};
-use crate::model::quest::state;
-use crate::network::server_packets::quest_sounds;
 use crate::scripts::q00777_slay_dark_lord_tiat::{LEVELS, TIATS_CHARM};
 use crate::scripts::seed_of_destruction::ALLENOS;
+use data::model::quest::state;
+use network::server_packets::quest_sounds;
 
 const TIATS_TOTEM: i32 = 38579;
 const ENOUGH: i64 = 50;

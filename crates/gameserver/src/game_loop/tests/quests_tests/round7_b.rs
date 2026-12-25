@@ -5,7 +5,7 @@ use super::super::talking_island_tests::{PLAYER, SPOT, npc_here, ti_world};
 use super::super::tauti_tests::give_quest;
 use super::*;
 use crate::game_loop::space::position::set_position;
-use crate::network::server_packets::quest_sounds;
+use network::server_packets::quest_sounds;
 
 const A_Q764: &str = "Q00764_WeakeningTheVarkaSilenosForces";
 
@@ -27,13 +27,13 @@ fn a_weakening_forces_offer_after_the_reset_checks_the_level() {
     // The day is over.
     world
         .objects
-        .get_component_mut::<crate::model::components::social::Quests>(&PLAYER)
+        .get_component_mut::<data::model::components::social::Quests>(&PLAYER)
         .unwrap()
         .0
         .get_mut(A_Q764)
         .unwrap()
         .vars
-        .insert(crate::model::quest::RESTART_VAR.into(), "0".into());
+        .insert(data::model::quest::RESTART_VAR.into(), "0".into());
 
     set_level_race_class(&mut world, PLAYER, 81, 0, 88);
     drain(&mut rx);
@@ -106,7 +106,7 @@ const C_FLAGS: &str = "__compltdStateFlags";
 fn q10370_and_q10372_gerkenshtein_steps_go_through_cond_zero() {
     for (quest, page) in [(C_Q10370, "33648-02.html"), (C_Q10372, "33648-07.html")] {
         let (mut world, _rx) = ti_world(78);
-        world.data.root = crate::data::DIST_GAME.to_string();
+        world.data.root = data::DIST_GAME.to_string();
         give_quest(&mut world, PLAYER, quest, "2");
         let gerkenshtein = npc_here(&mut world, C_GERKENSHTEIN);
         event(&mut world, gerkenshtein, quest, page);
@@ -171,7 +171,7 @@ fn q901_last_fragment_closes_the_count() {
 #[test]
 fn q488_adventurer_greets_the_returning_hunter_at_cond_2() {
     let (mut world, mut rx) = ti_world(76);
-    world.data.root = crate::data::DIST_GAME.to_string();
+    world.data.root = data::DIST_GAME.to_string();
     give_quest(&mut world, PLAYER, "Q00488_WondersOfCaring", "2");
     let adventurer = npc_here(&mut world, 32327);
     drain(&mut rx);

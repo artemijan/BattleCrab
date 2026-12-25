@@ -6,7 +6,6 @@
 //! [`pickup_ground_item`]).
 
 use super::cursed_weapon;
-use crate::data::item_data::kinds::ActionType;
 use crate::game_loop::character::{inventory, sit_stand};
 use crate::game_loop::helpers::instance_of;
 use crate::game_loop::helpers::is_dead;
@@ -18,14 +17,15 @@ use crate::game_loop::party::command_channel;
 use crate::game_loop::space::position::maybe_position;
 use crate::game_loop::space::position::region_cell_of;
 use crate::game_loop::{items, quests};
-use crate::model::components::commerce::GroundItem;
-use crate::model::components::space::{InstanceId, Position, RegionCell};
-use crate::model::inventory::Inventory;
-use crate::model::region::region_of;
-use crate::network::client_packets as cp;
-use crate::network::server_packets::{self, GroundItemView};
 use crate::scheduler::ScheduledTask;
 use crate::world::World;
+use data::item_data::kinds::ActionType;
+use data::model::components::commerce::GroundItem;
+use data::model::components::space::{InstanceId, Position, RegionCell};
+use data::model::inventory::Inventory;
+use data::model::region::region_of;
+use network::client_packets as cp;
+use network::server_packets::{self, GroundItemView};
 
 /// `ItemTemplate.TYPE2_QUEST` — the `type2` value quest-typed templates carry.
 const TYPE2_QUEST: i32 = 3;
@@ -88,7 +88,7 @@ pub(crate) fn drop_protection_allows(world: &World, g: &GroundItem, actor_oid: i
     let party_of = |oid: i32| {
         world
             .objects
-            .get_component::<crate::model::components::social::PartyRef>(&oid)
+            .get_component::<data::model::components::social::PartyRef>(&oid)
             .map(|r| r.0)
     };
     party_of(g.protect_owner).is_some_and(|p| party_of(actor_oid) == Some(p))
@@ -295,7 +295,7 @@ pub(crate) fn spawn_ground_item_carrying(
     (x, y, z): (i32, i32, i32),
     dropper_oid: i32,
     source: DropSource,
-    carried: Option<crate::model::inventory::ItemInstance>,
+    carried: Option<data::model::inventory::ItemInstance>,
 ) -> i32 {
     // `Item.dropMe(dropper, x, y, z)`: with a dropper the spot goes through
     // `GeoEngine.getValidLocation` from the dropper's position, so an item
@@ -454,7 +454,7 @@ pub(crate) fn drop_item_from_player(
     count: i64,
     enchant: i32,
     source: DropSource,
-    carried: Option<crate::model::inventory::ItemInstance>,
+    carried: Option<data::model::inventory::ItemInstance>,
 ) -> Option<i32> {
     let pos = maybe_position(world, player_oid)?;
     let x = pos.x + world.roll(50) - 25;
@@ -491,7 +491,7 @@ pub(crate) fn handle_ground_item_decay(world: &mut World, item_object_id: i32) {
 pub(crate) fn despawn_ground_item(
     world: &mut World,
     item_oid: i32,
-    region: crate::model::region::RegionKey,
+    region: data::model::region::RegionKey,
 ) {
     let instance = instance_of(world, item_oid);
     // `removeVisibleObject(this, oldRegion)`: a player around the region
@@ -551,7 +551,7 @@ pub(crate) fn pickup_ground_item(
     // `getActiveTradeList() != null`: no pickup with a trade window open.
     if world
         .objects
-        .has_component::<crate::model::components::commerce::Trade>(&player_oid)
+        .has_component::<data::model::components::commerce::Trade>(&player_oid)
     {
         crate::game_loop::helpers::send_sm_and_action_failed(
             world,
@@ -590,17 +590,17 @@ pub(crate) fn pickup_ground_item(
     let herb = template.is_some_and(|t| t.ex_immediate_effect);
     let is_quest = template.is_some_and(|t| t.is_quest_item);
     // `getItemType() instanceof ArmorType || instanceof WeaponType`.
-    let gear = template.is_some_and(|t| t.kind != crate::data::item_data::kinds::ItemKind::Etc);
+    let gear = template.is_some_and(|t| t.kind != data::item_data::kinds::ItemKind::Etc);
     let party_id = world
         .objects
-        .get_component::<crate::model::components::social::PartyRef>(&player_oid)
+        .get_component::<data::model::components::social::PartyRef>(&player_oid)
         .map(|r| r.0);
     // `((isInParty() && FINDERS_KEEPERS) || !isInParty()) &&
     // !_inventory.validateCapacity(target)`: a full bag refuses the pickup
     // unless a party rule will hand the item to somebody else.
     let finders_keepers = party_id
         .and_then(|pid| world.parties.get(&pid))
-        .is_none_or(|p| p.distribution == crate::model::party::LootRule::FindersKeepers);
+        .is_none_or(|p| p.distribution == data::model::party::LootRule::FindersKeepers);
     if finders_keepers && !pickup_fits(world, player_oid, g.item_id, stackable, herb, is_quest) {
         send_action_failed(world, client_id);
         crate::game_loop::helpers::send_sm_bare_to_client(
@@ -632,8 +632,8 @@ pub(crate) fn pickup_ground_item(
         && g.owner_id != player_oid
         && !command_channel::is_in_looter_party(world, player_oid, g.owner_id)
     {
-        use crate::network::server_packets::{SmParam, sm_ids};
-        let sm = if g.item_id == crate::data::item_data::ADENA_ID {
+        use network::server_packets::{SmParam, sm_ids};
+        let sm = if g.item_id == data::item_data::ADENA_ID {
             server_packets::system_message_with(
                 sm_ids::YOU_HAVE_FAILED_TO_PICK_UP_S1_ADENA,
                 &[SmParam::Long(g.count)],
@@ -653,7 +653,7 @@ pub(crate) fn pickup_ground_item(
         send_to_client(world, client_id, sm);
         return;
     }
-    let combat_flag = g.item_id == crate::model::fort::COMBAT_FLAG;
+    let combat_flag = g.item_id == data::model::fort::COMBAT_FLAG;
     if combat_flag && !crate::game_loop::fort::flags::can_pick_up(world, player_oid) {
         send_action_failed(world, client_id);
         return;
@@ -663,13 +663,13 @@ pub(crate) fn pickup_ground_item(
     // window (`setMultiSell(null)`), so its prepared rows cannot be exchanged.
     let maintain_enchantment = world
         .objects
-        .get_component::<crate::model::components::commerce::ActiveMultisell>(&player_oid)
+        .get_component::<data::model::components::commerce::ActiveMultisell>(&player_oid)
         .and_then(|active| world.data.multisells.get(active.list_id))
         .is_some_and(|list| list.maintain_enchantment);
     if maintain_enchantment {
         world
             .objects
-            .remove_component::<crate::model::components::commerce::ActiveMultisell>(&player_oid);
+            .remove_component::<data::model::components::commerce::ActiveMultisell>(&player_oid);
     }
     // A cursed weapon lying on the ground curses whoever grabs it — route into
     // the cursed-weapon pickup path (its own get-item broadcast + despawn +
@@ -690,7 +690,7 @@ pub(crate) fn pickup_ground_item(
     );
     despawn_ground_item(world, item_oid, region);
     let src = g.carried.unwrap_or_else(|| {
-        crate::model::inventory::ItemInstance::detached(0, g.item_id, g.count, g.enchant)
+        data::model::inventory::ItemInstance::detached(0, g.item_id, g.count, g.enchant)
     });
     // "Auto use herbs - pick up": the item's handler runs on the spot and the
     // herb is destroyed whatever it answered; it never reaches the bag.
@@ -730,7 +730,7 @@ pub(crate) fn pickup_ground_item(
     let picker_at = maybe_position(world, player_oid).map(|p| (p.x, p.y));
     match (party_id, picker_at) {
         (Some(party_id), Some(picker_at)) if !herb && !combat_flag => {
-            if g.item_id == crate::data::item_data::ADENA_ID {
+            if g.item_id == data::item_data::ADENA_ID {
                 // `distributeAdena(player, item.getCount(), player)`: split
                 // between the members in range of the picker.
                 crate::game_loop::party::distribute_item(
@@ -760,7 +760,7 @@ pub(crate) fn pickup_ground_item(
                     obtained_sm(&src, g.count),
                 );
                 // "Send messages to other party members about reward".
-                use crate::network::server_packets::{SmParam, sm_ids};
+                use network::server_packets::{SmParam, sm_ids};
                 let looter_name = crate::game_loop::helpers::player_name_or_empty(world, looter);
                 let sm = if g.count > 1 {
                     server_packets::system_message_with(
@@ -782,7 +782,7 @@ pub(crate) fn pickup_ground_item(
         }
         // `addAdena(PICKUP, count, null, true)` while the bag holds adena:
         // "You have earned $s1 adena.".
-        _ if g.item_id == crate::data::item_data::ADENA_ID
+        _ if g.item_id == data::item_data::ADENA_ID
             && inventory::count_of(world, player_oid, g.item_id) > 0 =>
         {
             inventory::give_item_with_earned_message_carrying(
@@ -820,8 +820,8 @@ pub(crate) fn pickup_ground_item(
 /// `Player.addItem(process, Item, reference, true)`'s message: a stack is
 /// "You have obtained $s2 $s1(s).", a single enchanted item "You have
 /// obtained +$s1 $s2.", anything else "You have obtained $s1.".
-fn obtained_sm(src: &crate::model::inventory::ItemInstance, count: i64) -> Vec<u8> {
-    use crate::network::server_packets::{SmParam, sm_ids};
+fn obtained_sm(src: &data::model::inventory::ItemInstance, count: i64) -> Vec<u8> {
+    use network::server_packets::{SmParam, sm_ids};
     if count > 1 {
         server_packets::system_message_with(
             sm_ids::YOU_HAVE_OBTAINED_S2_S1,
@@ -870,7 +870,7 @@ fn use_picked_up_herb(
     world: &mut World,
     player: i32,
     item_oid: i32,
-    src: &crate::model::inventory::ItemInstance,
+    src: &data::model::inventory::ItemInstance,
     count: i64,
 ) {
     {
@@ -930,7 +930,7 @@ pub(crate) fn handle_request_drop_item(world: &mut World, client_id: u32, body: 
     if !crate::game_loop::client::flood::gate(
         world,
         client_id,
-        crate::config::flood_protector::FloodAction::DropItem,
+        data::config::flood_protector::FloodAction::DropItem,
     ) {
         return;
     }
@@ -962,7 +962,7 @@ pub(crate) fn handle_request_drop_item(world: &mut World, client_id: u32, body: 
     // typo at one of the sites.
     let is_gm = world
         .objects
-        .get_component::<crate::model::Player>(&player_oid)
+        .get_component::<data::model::Player>(&player_oid)
         .is_some_and(|p| p.is_gm(&world.data));
     let gm_bound_exempt = world.cfg.general.gm_trade_restricted_items && is_gm;
     // `(item.getItemType() == EtcItemType.PET_COLLAR) && player.havePetInvItems()`
@@ -971,7 +971,7 @@ pub(crate) fn handle_request_drop_item(world: &mut World, client_id: u32, body: 
     let loaded_collar = world.data.pet_data.is_pet_collar(item_id)
         && world
             .objects
-            .get_component::<crate::model::inventory::PetInventory>(&player_oid)
+            .get_component::<data::model::inventory::PetInventory>(&player_oid)
             .is_some_and(|inv| !inv.0.items().is_empty());
     // Java's first refusal, one big OR: no such item, a zero count,
     // `validateItemManipulation` (the summoned pet's or the mount's collar,
@@ -1056,7 +1056,7 @@ pub(crate) fn handle_request_drop_item(world: &mut World, client_id: u32, body: 
     if world.cfg.general.jail_disable_transaction
         && world
             .objects
-            .get_component::<crate::model::Player>(&player_oid)
+            .get_component::<data::model::Player>(&player_oid)
             .is_some_and(|p| p.jailed)
     {
         items::send_item_message(world, client_id, "You cannot drop items in Jail.");
@@ -1081,7 +1081,7 @@ pub(crate) fn handle_request_drop_item(world: &mut World, client_id: u32, body: 
     if crate::game_loop::character::requests::is_processing_transaction(world, player_oid)
         || world
             .objects
-            .get_component::<crate::model::Player>(&player_oid)
+            .get_component::<data::model::Player>(&player_oid)
             .is_some_and(|p| p.store_type != 0)
     {
         send_to_client(world, client_id, server_packets::system_message_with( server_packets::sm_ids::WHILE_OPERATING_A_PRIVATE_STORE_OR_WORKSHOP_YOU_CANNOT_DISCARD_DESTROY_OR_TRADE_AN_ITEM, &[], ));
@@ -1090,7 +1090,7 @@ pub(crate) fn handle_request_drop_item(world: &mut World, client_id: u32, body: 
     // `player.isFishing()` — "You cannot do that while fishing."
     if world
         .objects
-        .get_component::<crate::model::components::player::FishingSession>(&player_oid)
+        .get_component::<data::model::components::player::FishingSession>(&player_oid)
         .is_some_and(|f| f.is_fishing)
     {
         send_to_client(
@@ -1106,7 +1106,7 @@ pub(crate) fn handle_request_drop_item(world: &mut World, client_id: u32, body: 
     // `player.isFlying()` — a silent return in Java (no message on a wyvern).
     if world
         .objects
-        .get_component::<crate::model::Player>(&player_oid)
+        .get_component::<data::model::Player>(&player_oid)
         .is_some_and(|p| p.is_flying())
     {
         return;
@@ -1123,7 +1123,7 @@ pub(crate) fn handle_request_drop_item(world: &mut World, client_id: u32, body: 
     if consumed_on_success
         && world
             .objects
-            .get_component::<crate::model::components::combat::Casting>(&player_oid)
+            .get_component::<data::model::components::combat::Casting>(&player_oid)
             .and_then(|c| world.data.skill_data.get(c.0.skill_id, c.0.skill_level))
             .is_some_and(|skill| skill.item_consume_id == item_id)
     {
@@ -1195,10 +1195,10 @@ pub(crate) fn handle_request_drop_item(world: &mut World, client_id: u32, body: 
     // `"You cannot drop an item while casting " + skill.getName() + "."`.
     if let Some(casting) = world
         .objects
-        .get_component::<crate::model::components::combat::Casting>(&player_oid)
+        .get_component::<data::model::components::combat::Casting>(&player_oid)
         && world
             .objects
-            .get_component::<crate::model::components::skills::SkillBook>(&player_oid)
+            .get_component::<data::model::components::skills::SkillBook>(&player_oid)
             .is_some_and(|book| book.0.contains_key(&casting.0.skill_id))
     {
         // The fallback covers the 15 dist skills that declare `name=""` (and
@@ -1214,13 +1214,13 @@ pub(crate) fn handle_request_drop_item(world: &mut World, client_id: u32, body: 
     }
     // The same refusal for a known skill waiting in the queue
     // (`player.getQueuedSkill()`), which a swing can hold with no cast on.
-    if let Some(crate::model::components::combat::QueuedAction::Skill { skill_id, .. }) = world
+    if let Some(data::model::components::combat::QueuedAction::Skill { skill_id, .. }) = world
         .objects
-        .get_component::<crate::model::components::combat::QueuedAction>(&player_oid)
+        .get_component::<data::model::components::combat::QueuedAction>(&player_oid)
         .copied()
         && world
             .objects
-            .get_component::<crate::model::components::skills::SkillBook>(&player_oid)
+            .get_component::<data::model::components::skills::SkillBook>(&player_oid)
             .is_some_and(|book| book.0.contains_key(&skill_id))
     {
         let text = match world.data.skill_data.name(skill_id) {
@@ -1236,7 +1236,7 @@ pub(crate) fn handle_request_drop_item(world: &mut World, client_id: u32, body: 
     // a full `sendItemList()` before the drop (no `InventoryUpdate`).
     let worn = world
         .objects
-        .get_component::<crate::model::inventory::Inventory>(&player_oid)
+        .get_component::<data::model::inventory::Inventory>(&player_oid)
         .is_some_and(|inv| inv.paperdoll_slot_of(pkt.object_id).is_some());
     if worn {
         items::unequip_recording(world, client_id, player_oid, pkt.object_id);
@@ -1246,7 +1246,7 @@ pub(crate) fn handle_request_drop_item(world: &mut World, client_id: u32, body: 
 
     let src = world
         .objects
-        .get_component::<crate::model::inventory::Inventory>(&player_oid)
+        .get_component::<data::model::inventory::Inventory>(&player_oid)
         .and_then(|inv| inv.by_object_id(pkt.object_id).copied());
     let Some(change) =
         inventory::remove_inventory_item_change(world, player_oid, pkt.object_id, count)
@@ -1269,7 +1269,7 @@ pub(crate) fn handle_request_drop_item(world: &mut World, client_id: u32, body: 
     );
     // Java logs a GM's drop to `GMAudit` (a log file the port does not keep),
     // and warns every GM of an adena drop of a million or more.
-    if item_id == crate::data::item_data::ADENA_ID && count >= 1_000_000 {
+    if item_id == data::item_data::ADENA_ID && count >= 1_000_000 {
         let name = crate::game_loop::helpers::player_name_or_empty(world, player_oid);
         let msg = format!(
             "Character ({name}) has dropped ({count})adena at ({},{},{})",
@@ -1294,7 +1294,7 @@ pub(crate) fn handle_request_drop_item(world: &mut World, client_id: u32, body: 
 ///
 /// Rows whose item template is gone from the datapack are dropped, matching
 /// Java's `getTemplate() == null` guard on the same path.
-pub(crate) fn restore_from_db(world: &mut World, rows: &[crate::db::GroundItemRow]) -> usize {
+pub(crate) fn restore_from_db(world: &mut World, rows: &[db::GroundItemRow]) -> usize {
     let now = commons::util::now_millis();
     let mut restored = 0;
     for row in rows {
@@ -1356,7 +1356,7 @@ pub(crate) fn restore_from_db(world: &mut World, rows: &[crate::db::GroundItemRo
             let elapsed_ms = (now - drop_time_ms).max(0);
             let remaining_ms = (delay_secs as i64 * 1000 - elapsed_ms).max(0);
             world.scheduler.schedule(
-                autodestroy_sweep_tick(world.tick + crate::model::ticks::ms_to_ticks(remaining_ms)),
+                autodestroy_sweep_tick(world.tick + data::model::ticks::ms_to_ticks(remaining_ms)),
                 ScheduledTask::GroundItemDecay {
                     item_object_id: object_id,
                 },
@@ -1368,7 +1368,7 @@ pub(crate) fn restore_from_db(world: &mut World, rows: &[crate::db::GroundItemRo
 }
 
 /// `ItemsOnGroundManager.run()`'s game-thread half: gather the live set for
-/// [`crate::db::DbCommand::StoreGroundItems`].
+/// [`db::DbCommand::StoreGroundItems`].
 ///
 /// A no-op when `SaveDroppedItem` is off — Java's `run()` returns immediately,
 /// and its `save`/`removeObject` never populate the set in the first place.
@@ -1376,11 +1376,11 @@ pub(crate) fn store_all(world: &mut World) {
     if !world.cfg.general.save_dropped_item {
         return;
     }
-    let mut items: Vec<crate::db::GroundItemRow> = Vec::new();
+    let mut items: Vec<db::GroundItemRow> = Vec::new();
     world
         .objects
         .for_each_mut::<(&GroundItem, &Position)>(|(g, pos)| {
-            items.push(crate::db::GroundItemRow {
+            items.push(db::GroundItemRow {
                 object_id: g.object_id,
                 item_id: g.item_id,
                 count: g.count,
@@ -1399,7 +1399,7 @@ pub(crate) fn store_all(world: &mut World) {
     // loader uses only for the `DestroyEquipableItem` recycle sweep.
     items.retain(|row| !super::cursed_weapon::is_cursed_item(world, row.item_id));
     // A combat flag does not outlive its siege.
-    items.retain(|row| row.item_id != crate::model::fort::COMBAT_FLAG);
+    items.retain(|row| row.item_id != data::model::fort::COMBAT_FLAG);
     for row in &mut items {
         row.equipable = world
             .data
@@ -1407,7 +1407,5 @@ pub(crate) fn store_all(world: &mut World) {
             .get(row.item_id)
             .is_some_and(|t| t.is_equipable());
     }
-    let _ = world
-        .db
-        .send(crate::db::DbCommand::StoreGroundItems { items });
+    let _ = world.db.send(db::DbCommand::StoreGroundItems { items });
 }

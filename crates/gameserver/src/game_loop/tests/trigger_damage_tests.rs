@@ -1,10 +1,10 @@
 //! `MagicalDamageByAbnormal` and `TriggerSkill`, from the Essence branch.
 
 use super::*;
-use crate::model::components::stats::Vitals;
-use crate::model::skill::Skill;
-use crate::model::skill::effects::{SkillEffect, StatModifierEffect};
-use crate::model::skill::target::{OperateType, TargetType};
+use data::model::components::stats::Vitals;
+use data::model::skill::Skill;
+use data::model::skill::effects::{SkillEffect, StatModifierEffect};
+use data::model::skill::target::{OperateType, TargetType};
 
 const PLAYER: i32 = 3001;
 const OTHER: i32 = 3002;
@@ -71,7 +71,7 @@ fn hit(good: i32) -> f64 {
     // No CP to soak part of the hit.
     world
         .objects
-        .get_component_mut::<crate::model::components::stats::PlayerVitals>(&OTHER)
+        .get_component_mut::<data::model::components::stats::PlayerVitals>(&OTHER)
         .unwrap()
         .cur_cp = 0.0;
     let nuke = Skill {

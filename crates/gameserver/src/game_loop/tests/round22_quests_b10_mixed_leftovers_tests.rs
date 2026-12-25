@@ -19,7 +19,7 @@ const ADENA: i32 = 57;
 
 fn dist_world(level: i32) -> (World, UnboundedReceiver<bytes::Bytes>) {
     let (mut world, rx) = ti_world(level);
-    world.data.root = crate::data::DIST_GAME.to_string();
+    world.data.root = data::DIST_GAME.to_string();
     (world, rx)
 }
 

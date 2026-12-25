@@ -295,7 +295,7 @@ fn a_line_on_the_world_channel_counts() {
     world.cfg.general.world_chat_enabled = true;
     let mut w = PacketWriter::new();
     w.write_string("hello");
-    w.write_i32(crate::enums::ChatType::World as i32);
+    w.write_i32(data::enums::ChatType::World as i32);
     crate::game_loop::social::chat::handle_say2(&mut world, 1, &w.into_bytes());
     let quests = world
         .objects

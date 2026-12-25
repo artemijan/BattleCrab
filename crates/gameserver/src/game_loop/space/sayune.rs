@@ -8,15 +8,15 @@
 //! `RequestFlyMove` makes the next one, or picks a branch at a junction, until
 //! the path runs out and the request closes.
 
-use crate::data::sayune_data::SayuneEntry;
 use crate::game_loop::helpers;
 use crate::game_loop::space::position::maybe_position;
-use crate::model::Player;
-use crate::model::components::space::{SayuneRequest, ZoneFlags};
-use crate::model::ticks::ms_to_ticks;
-use crate::network::server_packets::{self, sm_ids};
 use crate::scheduler::ScheduledTask;
 use crate::world::World;
+use data::model::Player;
+use data::model::components::space::{SayuneRequest, ZoneFlags};
+use data::model::ticks::ms_to_ticks;
+use data::sayune_data::SayuneEntry;
+use network::server_packets::{self, sm_ids};
 
 /// `FlyMoveStartTask`'s re-arm period.
 const NOTIFY_PERIOD_MS: u64 = 1000;
@@ -113,14 +113,14 @@ fn has_requests(world: &World, object_id: i32) -> bool {
         || world.objects.has_component::<SayuneRequest>(&object_id)
         || world
             .objects
-            .has_component::<crate::model::components::skills::AbilityLearnRequest>(&object_id)
+            .has_component::<data::model::components::skills::AbilityLearnRequest>(&object_id)
         || world
             .objects
-            .get_component::<crate::model::components::social::PendingRequest>(&object_id)
+            .get_component::<data::model::components::social::PendingRequest>(&object_id)
             .is_some_and(|r| {
                 matches!(
                     r.kind,
-                    crate::model::components::social::RequestKind::PartyInvite { .. }
+                    data::model::components::social::RequestKind::PartyInvite { .. }
                 )
             })
 }

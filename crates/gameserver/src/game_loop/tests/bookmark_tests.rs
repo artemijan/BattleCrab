@@ -4,10 +4,10 @@
 use super::*;
 use crate::game_loop::character::bookmarks;
 use crate::game_loop::client::dispatch::on_packet;
-use crate::model::skill::condition::SkillCondition;
-use crate::model::skill::effects::SkillEffect;
-use crate::network::client_packets as cp;
-use crate::network::server_packets::sm_ids;
+use data::model::skill::condition::SkillCondition;
+use data::model::skill::effects::SkillEffect;
+use network::client_packets as cp;
+use network::server_packets::sm_ids;
 
 const ME: i32 = 3001;
 const BOOK: i32 = 13015;
@@ -242,8 +242,7 @@ fn combat_and_death_refuse() {
 #[test]
 fn no_bookmark_zones_refuse() {
     let (mut world, mut rx) = world();
-    world.data.zone_data =
-        crate::data::zone_data::ZoneData::load_from(crate::data::DIST_GAME).into();
+    world.data.zone_data = data::zone_data::ZoneData::load_from(data::DIST_GAME).into();
     assert!(!world.data.zone_data.no_bookmark_at(1000, 2000, 0));
     bookmarks::add_slots(&mut world, ME, 3);
     give(&mut world, FLAG, 1);

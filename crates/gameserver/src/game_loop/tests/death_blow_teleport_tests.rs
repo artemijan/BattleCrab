@@ -4,9 +4,9 @@
 
 use super::*;
 use crate::game_loop::skills::effects::summoning;
-use crate::model::components::space::Position;
-use crate::model::components::stats::Vitals;
-use crate::model::skill::effects::SkillEffect;
+use data::model::components::space::Position;
+use data::model::components::stats::Vitals;
+use data::model::skill::effects::SkillEffect;
 
 const A: i32 = 3001;
 const B: i32 = 3002;
@@ -133,7 +133,7 @@ fn teleport_to_player_refuses_an_event_participant() {
     crate::game_loop::combat::target::set_ref(&mut world, A, Some(B));
     world
         .objects
-        .get_component_mut::<crate::model::Player>(&B)
+        .get_component_mut::<data::model::Player>(&B)
         .unwrap()
         .on_event = true;
     summoning::teleport_to_player(&mut world, A);
@@ -163,7 +163,7 @@ fn call_target_party_gathers_at_the_target() {
 #[test]
 fn the_hourglass_pays_per_five_billion_exp() {
     use crate::game_loop::skills::effects::support::on_exp_gained;
-    use crate::model::components::skills::GiveItemByExpProgress;
+    use data::model::components::skills::GiveItemByExpProgress;
     let (mut world, ..) = combat_test_world();
     let _a = ingame_caster(&mut world, 1, A, 0, 0);
     insert(&mut world, &[18797]);
@@ -171,7 +171,7 @@ fn the_hourglass_pays_per_five_billion_exp() {
     let scrolls = |world: &World| {
         world
             .objects
-            .get_component::<crate::model::inventory::Inventory>(&A)
+            .get_component::<data::model::inventory::Inventory>(&A)
             .map_or(0, |inv| inv.count_of(47919))
     };
     on_exp_gained(&mut world, A, 3_000_000_000);

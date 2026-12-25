@@ -3,15 +3,15 @@
 //! everyone who can see them, and the CharInfo state block. Extracted from
 //! `party.rs`, whose 30+ external callers only ever wanted these.
 
-use crate::enums::UserInfoType;
 use crate::game_loop::combat::pvp;
 use crate::game_loop::helpers::{is_dead, send_to_player};
 use crate::game_loop::net::broadcast;
-use crate::model::Player;
-use crate::model::components::social::PartyRef;
-use crate::network::server_packets;
 use crate::scheduler::ScheduledTask;
 use crate::world::World;
+use data::enums::UserInfoType;
+use data::model::Player;
+use data::model::components::social::PartyRef;
+use network::server_packets;
 /// Java `UserInfo.calculateRelation` — the party/clan/siege relation bitmask the
 /// `UserInfo` RELATION block carries. Party membership comes off the
 /// `PartyRef` component (absent → not in a party), clan off the `Player`.
@@ -122,14 +122,14 @@ pub(crate) fn party_slot_bits(index: usize) -> i32 {
     }
 }
 
-/// [`PlayerView::of`](crate::model::PlayerView::of) plus the fields that need the world rather than the entity
+/// [`PlayerView::of`](data::model::PlayerView::of) plus the fields that need the world rather than the entity
 /// store: the cursed-weapon stage (`World.cursed_weapons`) and the
 /// water-zone flag (`World.data.zone_data`).
 ///
 /// Every `UserInfo` builder goes through this; `of` alone would silently
 /// report an unwielded weapon.
-pub(crate) fn player_view(world: &World, object_id: i32) -> Option<crate::model::PlayerView<'_>> {
-    let mut v = crate::model::PlayerView::of(&world.objects, object_id)?;
+pub(crate) fn player_view(world: &World, object_id: i32) -> Option<data::model::PlayerView<'_>> {
+    let mut v = data::model::PlayerView::of(&world.objects, object_id)?;
     let equipped = v.p.cursed_weapon_equipped_id;
     if equipped != 0 {
         v.cursed_weapon_level = world
@@ -150,7 +150,7 @@ pub(crate) fn player_view(world: &World, object_id: i32) -> Option<crate::model:
 pub(crate) fn user_info_packet(world: &World, object_id: i32) -> Option<Vec<u8>> {
     let v = player_view(world, object_id)?;
     let relation = calculate_relation(world, v.p);
-    Some(crate::network::user_info::user_info(
+    Some(network::user_info::user_info(
         &v,
         &world.data,
         &world.cfg.character,
@@ -164,7 +164,7 @@ pub(crate) fn send_user_info_equip_slot(world: &World, object_id: i32, only: Opt
     let (Some(inventory), Some(player)) = (
         world
             .objects
-            .get_component::<crate::model::inventory::Inventory>(&object_id),
+            .get_component::<data::model::inventory::Inventory>(&object_id),
         world.objects.get_component::<Player>(&object_id),
     ) else {
         return;
@@ -172,7 +172,7 @@ pub(crate) fn send_user_info_equip_slot(world: &World, object_id: i32, only: Opt
     crate::game_loop::helpers::send_to_player(
         world,
         object_id,
-        crate::network::enter_world::ex_user_info_equip_slot(
+        network::enter_world::ex_user_info_equip_slot(
             object_id,
             inventory,
             &world.data.appearance,
@@ -206,7 +206,7 @@ pub(crate) fn send_user_info(world: &World, object_id: i32) {
 /// `HAIR_ACCESSORY_ENABLED` (absent = shown), broadcast the new look and say
 /// which way it went.
 pub(crate) fn toggle_hair_accessory(world: &mut World, effector: i32, effected: i32) {
-    use crate::model::components::player::{HAIR_ACCESSORY_ENABLED, PlayerVariables};
+    use data::model::components::player::{HAIR_ACCESSORY_ENABLED, PlayerVariables};
     if !world.objects.has_component::<Player>(&effector)
         || !world.objects.has_component::<Player>(&effected)
         || crate::game_loop::helpers::is_alike_dead(world, effected)
@@ -253,13 +253,8 @@ pub(crate) fn broadcast_user_info_of(world: &mut World, object_id: i32, types: &
         return;
     };
     let relation = calculate_relation(world, v.p);
-    let pkt = crate::network::user_info::user_info_of(
-        &v,
-        &world.data,
-        &world.cfg.character,
-        relation,
-        types,
-    );
+    let pkt =
+        network::user_info::user_info_of(&v, &world.data, &world.cfg.character, relation, types);
     send_to_player(world, object_id, pkt);
     recompute_shared_servitors(world, object_id);
     schedule_char_info(world, object_id);
@@ -282,8 +277,8 @@ fn recompute_shared_servitors(world: &mut World, object_id: i32) {
 /// `_statsMul`) copied before a stat change, for
 /// [`broadcast_modified_stats`] to diff against.
 pub(crate) struct StatSnapshot {
-    add: rustc_hash::FxHashMap<crate::model::stats::Stat, f64>,
-    mul: rustc_hash::FxHashMap<crate::model::stats::Stat, f64>,
+    add: rustc_hash::FxHashMap<data::model::stats::Stat, f64>,
+    mul: rustc_hash::FxHashMap<data::model::stats::Stat, f64>,
 }
 
 /// `recalculateStats(true)`'s "Copy old data before wiping it out": the
@@ -294,7 +289,7 @@ pub(crate) fn stat_snapshot(world: &World, object_id: i32) -> Option<StatSnapsho
     }
     let mods = world
         .objects
-        .get_component::<crate::model::components::stats::StatModifiers>(&object_id)?;
+        .get_component::<data::model::components::stats::StatModifiers>(&object_id)?;
     Some(StatSnapshot {
         add: mods.add.clone(),
         mul: mods.mul.clone(),
@@ -303,8 +298,8 @@ pub(crate) fn stat_snapshot(world: &World, object_id: i32) -> Option<StatSnapsho
 
 /// The `UserInfo` blocks `broadcastModifiedStats` adds for one changed stat.
 /// The weight stats add none; they refresh the overload instead.
-fn modified_stat_blocks(stat: crate::model::stats::Stat) -> &'static [UserInfoType] {
-    use crate::model::stats::Stat;
+fn modified_stat_blocks(stat: data::model::stats::Stat) -> &'static [UserInfoType] {
+    use data::model::stats::Stat;
     match stat {
         Stat::RunSpeed | Stat::WalkSpeed | Stat::SwimRunSpeed | Stat::SwimWalkSpeed => {
             &[UserInfoType::Multiplier]
@@ -346,8 +341,8 @@ fn modified_stat_blocks(stat: crate::model::stats::Stat) -> &'static [UserInfoTy
 
 /// Whether `stat` moves the weight (`updateWeight` in `broadcastModifiedStats`):
 /// a base stat (CON carries the load) or a weight stat.
-fn modified_stat_moves_weight(stat: crate::model::stats::Stat) -> bool {
-    use crate::model::stats::Stat;
+fn modified_stat_moves_weight(stat: data::model::stats::Stat) -> bool {
+    use data::model::stats::Stat;
     matches!(
         stat,
         Stat::StatStr
@@ -389,14 +384,14 @@ pub(crate) fn broadcast_modified_stats(
     };
     let Some(mods) = world
         .objects
-        .get_component::<crate::model::components::stats::StatModifiers>(&object_id)
+        .get_component::<data::model::components::stats::StatModifiers>(&object_id)
     else {
         return;
     };
     let mut types = vec![UserInfoType::Slots, UserInfoType::EnchantLevel];
     let mut any_changed = false;
     let mut update_weight = false;
-    let mut mark = |stat: crate::model::stats::Stat| {
+    let mut mark = |stat: data::model::stats::Stat| {
         any_changed = true;
         update_weight |= modified_stat_moves_weight(stat);
         for &t in modified_stat_blocks(stat) {
@@ -447,7 +442,7 @@ fn schedule_char_info(world: &mut World, object_id: i32) {
         p.char_info_pending = true;
     }
     world.scheduler.schedule(
-        world.tick + crate::model::ticks::ms_to_ticks(100),
+        world.tick + data::model::ticks::ms_to_ticks(100),
         ScheduledTask::BroadcastCharInfo { object_id },
     );
 }
@@ -474,7 +469,7 @@ pub(crate) fn broadcast_char_info_now(world: &mut World, object_id: i32) {
         };
         let hidden = world
             .objects
-            .get_component::<crate::model::components::player::AdminFlags>(&object_id)
+            .get_component::<data::model::components::player::AdminFlags>(&object_id)
             .is_some_and(|f| f.hidden);
         if !hidden {
             broadcast::broadcast_to_others(world, object_id, &char_info);
@@ -605,7 +600,7 @@ pub(crate) fn char_info_state(world: &World, object_id: i32) -> server_packets::
         .and_then(|p| world.clans.get(&p.clan_id));
     let fishing = world
         .objects
-        .get_component::<crate::model::components::player::FishingSession>(&object_id);
+        .get_component::<data::model::components::player::FishingSession>(&object_id);
     server_packets::CharInfoState {
         in_combat: crate::game_loop::combat::has_attack_stance(world, object_id),
         // Java gates the byte on `!isInOlympiadMode()` so a downed Olympiad
@@ -628,7 +623,7 @@ pub(crate) fn char_info_state(world: &World, object_id: i32) -> server_packets::
             .clamp(0, u8::MAX as i32) as u8,
         visual_ids: world
             .objects
-            .get_component::<crate::model::inventory::Inventory>(&object_id)
+            .get_component::<data::model::inventory::Inventory>(&object_id)
             .map(|inv| {
                 server_packets::CHAR_INFO_PAPERDOLL_ORDER_VISUAL_ID.map(|slot| {
                     world
@@ -641,7 +636,7 @@ pub(crate) fn char_info_state(world: &World, object_id: i32) -> server_packets::
         gm_see_invis: false,
         invisible: world
             .objects
-            .get_component::<crate::model::components::player::AdminFlags>(&object_id)
+            .get_component::<data::model::components::player::AdminFlags>(&object_id)
             .is_some_and(|f| f.hidden),
     }
 }

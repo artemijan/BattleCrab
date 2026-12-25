@@ -4,10 +4,10 @@
 //! `UserInfo`, not the full one.
 
 use super::*;
-use crate::data::option_data::OptionEntry;
-use crate::enums::UserInfoType;
 use crate::game_loop::stats::{night_stats, options, passive_skills};
-use crate::model::skill::effects::{SkillEffect, StatModifierEffect};
+use data::enums::UserInfoType;
+use data::model::skill::effects::{SkillEffect, StatModifierEffect};
+use data::option_data::OptionEntry;
 
 /// The mask bytes `broadcastModifiedStats` builds: SLOTS + ENCHANTLEVEL and
 /// `blocks`.
@@ -27,7 +27,7 @@ fn mask_of(blocks: &[UserInfoType]) -> [u8; 3] {
 fn last_user_info(pkts: &[Vec<u8>]) -> Option<[u8; 3]> {
     pkts.iter()
         .rev()
-        .find(|p| p[0] == crate::network::user_info::OPCODE_USER_INFO)
+        .find(|p| p[0] == network::user_info::OPCODE_USER_INFO)
         .map(|p| p[11..14].try_into().unwrap())
 }
 
@@ -39,13 +39,13 @@ fn char_info_pending(world: &World, oid: i32) -> bool {
 }
 
 /// A passive skill pumping `stat` by 20 %.
-fn passive(id: i32, stat: Stat) -> crate::model::skill::Skill {
+fn passive(id: i32, stat: Stat) -> data::model::skill::Skill {
     let mut pump = test_stat_modifier_effect();
     pump.stat = stat;
-    crate::model::skill::Skill {
+    data::model::skill::Skill {
         id,
         level: 1,
-        operate_type: crate::model::skill::target::OperateType::Passive,
+        operate_type: data::model::skill::target::OperateType::Passive,
         effects: vec![SkillEffect::StatModifier(pump)],
         ..Default::default()
     }
@@ -131,7 +131,7 @@ fn an_option_sends_the_blocks_it_moves() {
         id: 92_901,
         effects: vec![StatModifierEffect {
             stat: Stat::MaxHp,
-            mode: crate::model::stats::StatModifierType::Diff,
+            mode: data::model::stats::StatModifierType::Diff,
             amount: 100.0,
             armor_condition: 0,
             weapon_condition: 0,

@@ -1,0 +1,38 @@
+[package]
+name = "data"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+description = "Game server static data (datapack loaders), config, domain model and wire enums"
+
+[dependencies]
+commons = { path = "../commons" }
+bevy_ecs.workspace = true
+tracing.workspace = true
+# The derives the datapack snapshot cache (`snapshot`) needs.
+serde.workspace = true
+quick-xml.workspace = true
+regex.workspace = true
+if-addrs.workspace = true
+rustc-hash.workspace = true
+enum-ordinalize.workspace = true
+# The datapack snapshot cache's encoding (`snapshot`, test fixtures only).
+postcard = { workspace = true, optional = true }
+
+[dev-dependencies]
+# The same, for this crate's own unit tests (built without the feature).
+postcard.workspace = true
+
+[features]
+# The test fixtures other crates' tests build on: `dist` (the real datapack,
+# loaded once per process), the `snapshot` cache behind it, the
+# `*_for_test` inserters, `DIST_GAME`, and `Npc`'s re-derive-from-template
+# reads. `cfg(test)` only covers this crate's own unit tests, so the crates
+# whose tests use these turn this on from their `[dev-dependencies]`. Never
+# enabled by a normal build.
+test-support = ["dep:postcard"]
+# `DIST_GAME` for `gameserver`'s `bench-api` (its `bench_api::DIST_ROOT`).
+bench-api = []
+
+[lints]
+workspace = true

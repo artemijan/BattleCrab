@@ -4,8 +4,8 @@
 use super::use_etc_item;
 use crate::game_loop::character::inventory;
 use crate::game_loop::helpers::send_to_client;
-use crate::model::inventory::Inventory;
 use crate::world::World;
+use data::model::inventory::Inventory;
 /// The equipable branch of `UseItem.runImpl`, entered from the packet handler
 /// and from the queued replay (`run_queued_action`): while busy, Java defers
 /// the equip instead of dropping it — to cast end via
@@ -19,7 +19,7 @@ pub(crate) fn use_equipable_item(
     object_id: i32,
     item_object_id: i32,
 ) {
-    use crate::model::components::combat::{AttackState, Casting, PendingEquip};
+    use data::model::components::combat::{AttackState, Casting, PendingEquip};
 
     let is_equipable = {
         let catalog = &world.data.item_data;
@@ -78,8 +78,8 @@ pub(crate) fn use_equippable_item_now(
             Some((
                 item.item_id,
                 item.enchant_level,
-                t.body_part == crate::data::item_data::SLOT_AGATHION,
-                inv.paperdoll_item(crate::model::inventory::PaperdollSlot::Agathion1)
+                t.body_part == data::item_data::SLOT_AGATHION,
+                inv.paperdoll_item(data::model::inventory::PaperdollSlot::Agathion1)
                     .is_some(),
             ))
         })
@@ -128,14 +128,14 @@ pub(crate) fn use_equippable_item_now(
         crate::game_loop::helpers::send_sm_bare_to_client(
             world,
             client_id,
-            crate::network::server_packets::sm_ids::NO_EQUIPMENT_SLOT_AVAILABLE,
+            network::server_packets::sm_ids::NO_EQUIPMENT_SLOT_AVAILABLE,
         );
     }
     finish_equip_change(world, client_id, object_id, &changed);
     // `ThreadPool.schedule(() -> sendPacket(new ExUserInfoEquipSlot(this)),
     // 100)`, after `broadcastUserInfo`, whatever the click changed.
     world.scheduler.schedule(
-        world.tick + crate::model::ticks::ms_to_ticks(100),
+        world.tick + data::model::ticks::ms_to_ticks(100),
         crate::scheduler::ScheduledTask::EquipSlotResend { object_id },
     );
     // `if (getInventoryLimit() != oldInvLimit) sendStorageMaxCount()`: an
@@ -143,7 +143,7 @@ pub(crate) fn use_equippable_item_now(
     if crate::game_loop::stats::weight::inventory_limit(world, object_id) != old_inventory_limit
         && let Some(v) = crate::game_loop::character::player_info::player_view(world, object_id)
     {
-        let packet = crate::network::enter_world::ex_storage_max_count(
+        let packet = network::enter_world::ex_storage_max_count(
             v.p.race,
             v.p.is_gm(&world.data),
             &world.cfg.character,
@@ -173,14 +173,12 @@ pub(crate) fn use_equippable_item_now(
             .get_component::<Inventory>(&object_id)
             .and_then(|inv| inv.by_object_id(item_object_id))
             .and_then(|it| world.data.item_data.get(it.item_id))
-            .map_or(crate::data::item_data::SLOT_NONE, |t| t.body_part);
+            .map_or(data::item_data::SLOT_NONE, |t| t.body_part);
         crate::game_loop::items::item_mana::on_item_equipped(world, object_id, item_object_id);
         // `if ((bodyPart == R_HAND) || (bodyPart == LR_HAND))
         // rechargeShots(true, true, false)`: a weapon put on charges the
         // armed shots at once.
-        if body_part == crate::data::item_data::SLOT_R_HAND
-            || body_part == crate::data::item_data::SLOT_LR_HAND
-        {
+        if body_part == data::item_data::SLOT_R_HAND || body_part == data::item_data::SLOT_LR_HAND {
             super::recharge_shots(world, object_id, true, true, false);
         }
     }
@@ -191,7 +189,7 @@ pub(crate) fn use_equippable_item_now(
 /// bag instead (`setItemLocation(INVENTORY)`).
 pub(crate) fn unwear_hero_items_at_restore(
     world: &World,
-    chr: &mut crate::model::char_data::CharData,
+    chr: &mut data::model::char_data::CharData,
 ) {
     if world.data.admin.is_gm(chr.access_level) || world.olympiad.is_hero(chr.object_id) {
         return;
@@ -214,10 +212,10 @@ pub(crate) fn unwear_hero_items_at_restore(
 /// (crossbow's) own grade when one is in the right hand, and a hero item only
 /// on a hero or a GM.
 pub(crate) fn may_equip(world: &World, object_id: i32, item_id: i32) -> bool {
-    use crate::data::item_data::kinds::{EtcItemType, WeaponType};
+    use data::item_data::kinds::{EtcItemType, WeaponType};
     let Some(p) = world
         .objects
-        .get_component::<crate::model::Player>(&object_id)
+        .get_component::<data::model::Player>(&object_id)
     else {
         return true;
     };
@@ -229,7 +227,7 @@ pub(crate) fn may_equip(world: &World, object_id: i32, item_id: i32) -> bool {
         && let Some((weapon_type, weapon)) = world
             .objects
             .get_component::<Inventory>(&object_id)
-            .map(|inv| inv.paperdoll_item_id(crate::model::inventory::PaperdollSlot::RHand))
+            .map(|inv| inv.paperdoll_item_id(data::model::inventory::PaperdollSlot::RHand))
             .and_then(|id| {
                 Some((
                     world.data.item_data.weapon_type(id),
@@ -258,13 +256,13 @@ pub(crate) fn may_equip(world: &World, object_id: i32, item_id: i32) -> bool {
 
 /// The owner's open talisman, brooch-jewel and agathion slots, as
 /// `Inventory.equipItem` reads them off `PlayerStat`.
-pub(crate) fn open_slots(world: &World, object_id: i32) -> crate::model::inventory::OpenSlots {
-    use crate::model::components::stats::StatModifiers;
-    use crate::model::inventory::OpenSlots;
+pub(crate) fn open_slots(world: &World, object_id: i32) -> data::model::inventory::OpenSlots {
+    use data::model::components::stats::StatModifiers;
+    use data::model::inventory::OpenSlots;
 
     let entered = world
         .objects
-        .get_component::<crate::model::Player>(&object_id)
+        .get_component::<data::model::Player>(&object_id)
         .is_some_and(|p| p.entered_world);
     match world.objects.get_component::<StatModifiers>(&object_id) {
         Some(mods) => OpenSlots::of_player(entered, mods),
@@ -362,8 +360,8 @@ pub(crate) fn unequip_recording(
 /// just put on in this move, with no weapon yet, stays (Java's `L_HAND` equip
 /// keeps bait hooked before the rod).
 fn take_off_loose_ammunition(world: &mut World, object_id: i32, changed: &[i32]) -> Vec<i32> {
-    use crate::data::item_data::kinds::{EtcItemType, WeaponType};
-    use crate::model::inventory::PaperdollSlot;
+    use data::item_data::kinds::{EtcItemType, WeaponType};
+    use data::model::inventory::PaperdollSlot;
 
     let World { data, objects, .. } = world;
     let Some(inv) = objects.get_component_mut::<Inventory>(&object_id) else {
@@ -398,8 +396,8 @@ fn take_off_loose_ammunition(world: &mut World, object_id: i32, changed: &[i32])
 /// in this move loads the first arrows or bolts of its grade
 /// (`findArrowForBow` / `findBoltForCrossBow`).
 fn load_ammunition(world: &mut World, object_id: i32, changed: &[i32]) -> Vec<i32> {
-    use crate::data::item_data::kinds::{EtcItemType, WeaponType};
-    use crate::model::inventory::PaperdollSlot;
+    use data::item_data::kinds::{EtcItemType, WeaponType};
+    use data::model::inventory::PaperdollSlot;
 
     let Some(weapon) = world
         .objects
@@ -540,18 +538,18 @@ fn apply_paperdoll_change(world: &mut World, client_id: u32, object_id: i32, cha
                     .data
                     .item_data
                     .get(item.item_id)
-                    .is_some_and(|t| t.kind == crate::data::item_data::kinds::ItemKind::Weapon),
+                    .is_some_and(|t| t.kind == data::item_data::kinds::ItemKind::Weapon),
                 None => world
                     .objects
                     .get_component::<Inventory>(&object_id)
                     .is_some_and(|inv| {
-                        inv.paperdoll_item_id(crate::model::inventory::PaperdollSlot::RHand) == 0
+                        inv.paperdoll_item_id(data::model::inventory::PaperdollSlot::RHand) == 0
                     }),
             };
             if was_weapon
                 && let Some(p) = world
                     .objects
-                    .get_component_mut::<crate::model::Player>(&object_id)
+                    .get_component_mut::<data::model::Player>(&object_id)
             {
                 p.charged_shots = 0;
             }
@@ -590,12 +588,12 @@ pub(crate) fn reload_equipped_items(world: &mut World, client_id: u32, object_id
             .get_component::<Inventory>(&object_id)
             .and_then(|inv| inv.by_object_id(item_oid))
             .and_then(|it| world.data.item_data.get(it.item_id))
-            .is_some_and(|t| t.kind == crate::data::item_data::kinds::ItemKind::Weapon);
+            .is_some_and(|t| t.kind == data::item_data::kinds::ItemKind::Weapon);
     }
     if weapon
         && let Some(p) = world
             .objects
-            .get_component_mut::<crate::model::Player>(&object_id)
+            .get_component_mut::<data::model::Player>(&object_id)
     {
         p.charged_shots = 0;
     }
@@ -614,8 +612,8 @@ pub(crate) fn reload_equipped_items(world: &mut World, client_id: u32, object_id
 /// return at once while `isChangingClass()` (`_subclassLock`, held by
 /// `setActiveClass` around this reload), so they do nothing here.
 fn reload_ammunition(world: &mut World, object_id: i32) {
-    use crate::data::item_data::kinds::{EtcItemType, WeaponType};
-    use crate::model::inventory::PaperdollSlot;
+    use data::item_data::kinds::{EtcItemType, WeaponType};
+    use data::model::inventory::PaperdollSlot;
 
     let Some((rhand, lhand)) = world
         .objects
@@ -670,8 +668,8 @@ pub(crate) fn destroy_item_by_id(
     owner_oid: i32,
     item_id: i32,
     count: i64,
-) -> Vec<crate::model::inventory::ItemChange> {
-    use crate::model::inventory::Inventory;
+) -> Vec<data::model::inventory::ItemChange> {
+    use data::model::inventory::Inventory;
     let before = world
         .objects
         .get_component::<Inventory>(&owner_oid)
@@ -700,10 +698,10 @@ pub(crate) fn destroy_item_by_id(
 fn drop_pet_rows_of_destroyed(
     world: &mut World,
     owner_oid: i32,
-    changes: &[crate::model::inventory::ItemChange],
+    changes: &[data::model::inventory::ItemChange],
 ) {
     for change in changes {
-        let crate::model::inventory::ItemChange::Removed(item) = change else {
+        let data::model::inventory::ItemChange::Removed(item) = change else {
             continue;
         };
         if !world.data.pet_data.is_pet_collar(item.item_id) {
@@ -711,11 +709,11 @@ fn drop_pet_rows_of_destroyed(
         }
         if let Some(p) = world
             .objects
-            .get_component_mut::<crate::model::components::summons::PlayerPets>(&owner_oid)
+            .get_component_mut::<data::model::components::summons::PlayerPets>(&owner_oid)
         {
             p.0.remove(&item.object_id);
         }
-        let _ = world.db.send(crate::db::DbCommand::DeletePetRow {
+        let _ = world.db.send(db::DbCommand::DeletePetRow {
             collar_object_id: item.object_id,
         });
     }
@@ -730,13 +728,13 @@ pub(crate) fn destroy_with_message(
     player_oid: i32,
     item_oid: i32,
     count: i64,
-) -> Option<crate::model::inventory::ItemChange> {
+) -> Option<data::model::inventory::ItemChange> {
     let item_id = crate::game_loop::character::inventory::item_id_of(world, player_oid, item_oid)?;
     let Some(change) = destroy_item_by_object_id(world, player_oid, item_oid, count) else {
         crate::game_loop::helpers::send_sm_bare_to_client(
             world,
             client_id,
-            crate::network::server_packets::sm_ids::INCORRECT_ITEM_COUNT_2,
+            network::server_packets::sm_ids::INCORRECT_ITEM_COUNT_2,
         );
         return None;
     };
@@ -757,8 +755,8 @@ pub(crate) fn destroy_item_by_object_id(
     owner_oid: i32,
     object_id: i32,
     count: i64,
-) -> Option<crate::model::inventory::ItemChange> {
-    use crate::model::inventory::Inventory;
+) -> Option<data::model::inventory::ItemChange> {
+    use data::model::inventory::Inventory;
     let before = world
         .objects
         .get_component::<Inventory>(&owner_oid)
@@ -821,7 +819,7 @@ pub(crate) fn finish_equipped_item_destroyed(
     world: &mut World,
     client_id: u32,
     object_id: i32,
-    unequipped: &[crate::model::inventory::ItemInstance],
+    unequipped: &[data::model::inventory::ItemInstance],
 ) {
     if unequipped.is_empty() {
         return;
@@ -867,9 +865,9 @@ pub(crate) fn finish_equipped_item_destroyed(
 /// is an `Inventory::equipped_object_ids` snapshot taken *before* the removal.
 pub(crate) fn unequipped_by_removal(
     before: &[i32],
-    changes: &[crate::model::inventory::ItemChange],
-) -> Vec<crate::model::inventory::ItemInstance> {
-    use crate::model::inventory::ItemChange;
+    changes: &[data::model::inventory::ItemChange],
+) -> Vec<data::model::inventory::ItemInstance> {
+    use data::model::inventory::ItemChange;
     changes
         .iter()
         .filter_map(|c| match c {
@@ -909,13 +907,13 @@ pub(crate) fn refresh_equip_state(world: &mut World, client_id: u32, object_id: 
     // paperdoll but the stat panel never moves.
     if let Some((player, base, mods, inventory, mut vitals, mut speeds, mut combat)) =
         world.objects.get_many_mut::<(
-            &crate::model::Player,
-            &crate::model::components::stats::BaseStats,
-            &crate::model::components::stats::StatModifiers,
+            &data::model::Player,
+            &data::model::components::stats::BaseStats,
+            &data::model::components::stats::StatModifiers,
             &Inventory,
-            &mut crate::model::components::stats::Vitals,
-            &mut crate::model::components::stats::Speeds,
-            &mut crate::model::components::stats::CombatStats,
+            &mut data::model::components::stats::Vitals,
+            &mut data::model::components::stats::Speeds,
+            &mut data::model::components::stats::CombatStats,
         )>(&object_id)
     {
         player.recalculate_stats(&world.data, base, mods, inventory, &mut speeds, &mut combat);
@@ -929,7 +927,7 @@ pub(crate) fn refresh_equip_state(world: &mut World, client_id: u32, object_id: 
             .get_or_base(player.class_id, player.base_class_id)
             .cloned()
             .unwrap_or_default();
-        vitals.max_hp = crate::model::max_vitals::calc_max_hp(
+        vitals.max_hp = data::model::max_vitals::calc_max_hp(
             &world.data,
             &t,
             base,
@@ -937,7 +935,7 @@ pub(crate) fn refresh_equip_state(world: &mut World, client_id: u32, object_id: 
             Some(inventory),
             mods,
         ) as i32;
-        vitals.max_mp = crate::model::max_vitals::calc_max_mp(
+        vitals.max_mp = data::model::max_vitals::calc_max_mp(
             &world.data,
             &t,
             base,
@@ -955,13 +953,13 @@ pub(crate) fn refresh_equip_state(world: &mut World, client_id: u32, object_id: 
     send_to_client(
         world,
         client_id,
-        crate::network::enter_world::ex_user_info_equip_slot(
+        network::enter_world::ex_user_info_equip_slot(
             object_id,
             inventory,
             &world.data.appearance,
             world
                 .objects
-                .get_component::<crate::model::Player>(&object_id)
+                .get_component::<data::model::Player>(&object_id)
                 .map_or(0, |p| p.race),
             None,
         ),
@@ -981,13 +979,13 @@ pub(crate) fn send_equip_slot_snapshot(world: &World, object_id: i32) {
     send_to_client(
         world,
         client_id,
-        crate::network::enter_world::ex_user_info_equip_slot(
+        network::enter_world::ex_user_info_equip_slot(
             object_id,
             inventory,
             &world.data.appearance,
             world
                 .objects
-                .get_component::<crate::model::Player>(&object_id)
+                .get_component::<data::model::Player>(&object_id)
                 .map_or(0, |p| p.race),
             None,
         ),
@@ -1002,7 +1000,7 @@ pub struct DisarmedWeapon(pub i32);
 /// `Disarm.onStart`: the right-hand weapon comes off, with no message, and
 /// is remembered for the exit.
 pub(crate) fn disarm_start(world: &mut World, target: i32) {
-    use crate::model::inventory::PaperdollSlot;
+    use data::model::inventory::PaperdollSlot;
     let Some(weapon) = world
         .objects
         .get_component::<Inventory>(&target)
@@ -1011,7 +1009,7 @@ pub(crate) fn disarm_start(world: &mut World, target: i32) {
     else {
         return;
     };
-    if !world.objects.has_component::<crate::model::Player>(&target) {
+    if !world.objects.has_component::<data::model::Player>(&target) {
         return;
     }
     let client_id = crate::game_loop::helpers::client_for_player(world, target).unwrap_or(0);
@@ -1072,7 +1070,7 @@ pub struct DisarmoredItem(pub i32);
 /// and an "unequipped" line for the first item; then the slot is blocked and
 /// the item remembered. Nothing at all when the slot is empty.
 pub(crate) fn disarmor_start(world: &mut World, target: i32, slot: i64) {
-    if !world.objects.has_component::<crate::model::Player>(&target) {
+    if !world.objects.has_component::<data::model::Player>(&target) {
         return;
     }
     let Some(changed) = world
@@ -1152,7 +1150,7 @@ pub(crate) fn send_equip_line(
     enchant: i32,
     equipped: bool,
 ) {
-    use crate::network::server_packets::{SmParam, sm_ids};
+    use network::server_packets::{SmParam, sm_ids};
     let (enchanted_sm, plain_sm) = if equipped {
         (sm_ids::EQUIPPED_S1_S2, sm_ids::EQUIPPED_S1)
     } else {
@@ -1187,7 +1185,7 @@ fn send_unequip_line(
     enchant: i32,
     is_agathion: bool,
 ) {
-    use crate::network::server_packets::{SmParam, sm_ids};
+    use network::server_packets::{SmParam, sm_ids};
     if !is_agathion {
         send_equip_line(world, client_id, item_id, enchant, false);
         return;
@@ -1227,7 +1225,7 @@ fn send_equip_lines(
     is_agathion: bool,
     first_agathion_worn: bool,
 ) {
-    use crate::network::server_packets::{SmParam, sm_ids};
+    use network::server_packets::{SmParam, sm_ids};
     if !is_agathion {
         send_equip_line(world, client_id, item_id, enchant, true);
         return;
@@ -1268,9 +1266,9 @@ fn send_equip_lines(
 /// of 0 or -1, or when nothing that came off was a weapon. The attack
 /// attribute Java carries across is not modelled on items here yet.
 pub(crate) fn convert_weapon(world: &mut World, target: i32) {
-    use crate::data::item_data::kinds::ItemKind;
-    use crate::model::inventory::PaperdollSlot;
-    if !world.objects.has_component::<crate::model::Player>(&target)
+    use data::item_data::kinds::ItemKind;
+    use data::model::inventory::PaperdollSlot;
+    if !world.objects.has_component::<data::model::Player>(&target)
         || crate::game_loop::helpers::is_alike_dead(world, target)
         || crate::game_loop::helpers::has_item_request(world, target)
     {
@@ -1342,7 +1340,7 @@ pub(crate) fn convert_weapon(world: &mut World, target: i32) {
         .item_data
         .get(wpn.item_id)
         .filter(|_| !wpn.attributes.is_empty())
-        .and_then(|t| crate::model::attributes::attack_attribute(&wpn, t));
+        .and_then(|t| data::model::attributes::attack_attribute(&wpn, t));
     let Some(removed) = destroy_item_by_object_id(world, target, wpn.object_id, 1) else {
         return;
     };

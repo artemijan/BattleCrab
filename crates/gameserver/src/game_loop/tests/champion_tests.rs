@@ -7,11 +7,11 @@
 
 use super::*;
 
-use crate::config::ChampionConfig;
-use crate::data::npc_data::default_template;
 use crate::game_loop;
 use crate::game_loop::npc::roll_champion;
-use crate::model::npc::Npc;
+use data::config::ChampionConfig;
+use data::model::npc::Npc;
+use data::npc_data::default_template;
 
 const MOB: i32 = NPC_OID;
 const KILLER: i32 = 2001;
@@ -44,7 +44,7 @@ fn champion_on() -> ChampionConfig {
     }
 }
 
-fn monster(level: i32) -> crate::data::npc_data::NpcTemplate {
+fn monster(level: i32) -> data::npc_data::NpcTemplate {
     let mut t = default_template(90_001);
     t.type_name = "Monster".into();
     t.level = level;
@@ -333,13 +333,13 @@ fn a_zero_champion_hp_disables_the_division() {
 /// branch *replaces*.
 #[test]
 fn the_champion_title_prefixes_when_decorated_and_replaces_when_not() {
-    use crate::network::server_packets::npc_title;
+    use network::server_packets::npc_title;
 
     let mut t = monster(20);
     t.title = "Fighter".into();
     t.is_aggressive = true;
 
-    let mut cfg = crate::config::NpcConfig::default();
+    let mut cfg = data::config::NpcConfig::default();
 
     // Plain branch (both decorations off): the template title is dropped.
     cfg.show_npc_level = false;
@@ -779,22 +779,22 @@ fn the_spawn_path_rolls_the_lottery_and_applies_the_multipliers() {
 /// against `getAttackType()`, armor conditions stay false.
 #[test]
 fn npc_weapon_mastery_needs_the_template_weapon() {
-    use crate::model::skill::effects::{SkillEffect, StatModifierEffect};
-    use crate::model::stats::{Stat, StatModifierType};
+    use data::model::skill::effects::{SkillEffect, StatModifierEffect};
+    use data::model::stats::{Stat, StatModifierType};
 
     let (mut world, ..) = cast_test_world();
     const SWORD: i32 = 9990;
     world
         .data
         .item_data
-        .set_weapon_type_for_test(SWORD, crate::data::item_data::kinds::WeaponType::Sword);
+        .set_weapon_type_for_test(SWORD, data::item_data::kinds::WeaponType::Sword);
     let mut mastery = passive_clan_test_skill(9403);
     mastery.effects = vec![SkillEffect::StatModifier(StatModifierEffect {
         stat: Stat::PhysicalAttack,
         mode: StatModifierType::Diff,
         amount: 50.0,
         armor_condition: 0,
-        weapon_condition: crate::data::item_data::kinds::WeaponType::Sword.mask_bit(),
+        weapon_condition: data::item_data::kinds::WeaponType::Sword.mask_bit(),
         qualifier: None,
         two_handed: false,
         hp_percent: 0,

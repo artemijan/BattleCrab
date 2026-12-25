@@ -6,11 +6,11 @@
 //! checked against its whole set.
 
 use super::*;
-use crate::data::NpcData;
 use crate::game_loop::combat::duel;
 use crate::game_loop::npc::fake_player;
-use crate::network::server_packets::{SmParam, sm_ids};
 use crate::scheduler::ScheduledTask;
+use data::NpcData;
+use network::server_packets::{SmParam, sm_ids};
 
 const ME: i32 = 3001;
 const EVI: i32 = 80_000;
@@ -171,7 +171,7 @@ fn a_fake_player_is_drawn_as_a_player() {
     assert_eq!(r.read_u8(), Some(1), "FEMALE");
     assert_eq!(
         r.read_i32(),
-        Some(crate::model::class_names::root_class(188))
+        Some(data::model::class_names::root_class(188))
     );
     let paperdoll: Vec<i32> = (0..12).map(|_| r.read_i32().unwrap()).collect();
     assert_eq!(
@@ -342,7 +342,7 @@ fn recommending_a_fake_player() {
     let (mut world, mut rx) = fake_world();
     world
         .objects
-        .get_component_mut::<crate::model::Player>(&ME)
+        .get_component_mut::<data::model::Player>(&ME)
         .unwrap()
         .rec_left = 3;
     crate::game_loop::combat::target::set_ref(&mut world, ME, Some(EVI_OID));
@@ -356,7 +356,7 @@ fn recommending_a_fake_player() {
     assert_eq!(
         world
             .objects
-            .get_component::<crate::model::Player>(&ME)
+            .get_component::<data::model::Player>(&ME)
             .unwrap()
             .rec_left,
         2

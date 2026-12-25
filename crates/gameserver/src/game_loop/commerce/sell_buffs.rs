@@ -25,9 +25,9 @@ use crate::game_loop::helpers::{
 use crate::game_loop::net::broadcast;
 use crate::game_loop::skills::known_level;
 use crate::game_loop::skills::skill_by_id;
-use crate::model::Player;
-use crate::network::server_packets as sp;
 use crate::world::World;
+use data::model::Player;
+use network::server_packets as sp;
 
 /// Java `Npc.INTERACTION_DISTANCE` — how close a buyer must stand.
 const INTERACTION_DISTANCE: f64 = 150.0;
@@ -134,7 +134,7 @@ fn start(world: &mut World, client_id: u32, player_oid: i32, args: &[&str]) {
     // player who comes into view later reads (`Player.sendInfo`).
     let mut store = world
         .objects
-        .get_component::<crate::model::components::commerce::PrivateStore>(&player_oid)
+        .get_component::<data::model::components::commerce::PrivateStore>(&player_oid)
         .cloned()
         .unwrap_or_default();
     store.title = title.clone();
@@ -192,7 +192,7 @@ fn can_start(world: &World, client_id: u32, player_oid: i32) -> bool {
     }
     if world
         .objects
-        .get_component::<crate::model::components::player::FishingSession>(&player_oid)
+        .get_component::<data::model::components::player::FishingSession>(&player_oid)
         .is_some_and(|f| f.is_fishing)
     {
         return refuse("You can't sell buffs while fishing.");
@@ -209,7 +209,7 @@ fn can_start(world: &World, client_id: u32, player_oid: i32) -> bool {
     let in_peace = crate::game_loop::space::zones::has_zone_flag(
         world,
         player_oid,
-        crate::data::zone_data::ZoneKind::Peace,
+        data::zone_data::ZoneKind::Peace,
     );
     let jailed = world
         .objects
@@ -261,7 +261,7 @@ fn table_head(columns: &[(&str, i32)]) -> String {
 }
 
 /// A skill row's icon, name (with `+N` past level 100) and level cells.
-fn skill_cells(world: &World, skill: &crate::model::skill::Skill) -> String {
+fn skill_cells(world: &World, skill: &data::model::skill::Skill) -> String {
     let (name_tail, level) = if skill.level > 100 {
         (
             format!("<font color=\"LEVEL\"> + {}</font></td>", skill.level % 100),
@@ -540,7 +540,7 @@ fn build_buff_menu(world: &World, seller_oid: i32, index: usize) -> String {
     let mut empty_fields = PAGE_SIZE - page.len();
     let (cur_mp, max_mp) = world
         .objects
-        .get_component::<crate::model::components::stats::Vitals>(&seller_oid)
+        .get_component::<data::model::components::stats::Vitals>(&seller_oid)
         .map_or((0, 0), |v| (v.cur_mp as i64, v.max_mp as i64));
     let payment = world
         .data
@@ -618,7 +618,7 @@ fn buy_skill(world: &mut World, client_id: u32, buyer_oid: i32, args: &[&str]) {
     let mp_cost = (skill.mp_consume * world.cfg.sell_buffs.mp_multiplier) as f64;
     let seller_mp = world
         .objects
-        .get_component::<crate::model::components::stats::Vitals>(&seller_oid)
+        .get_component::<data::model::components::stats::Vitals>(&seller_oid)
         .map_or(0.0, |v| v.cur_mp);
     if seller_mp < mp_cost {
         let seller_name = player_name_or_empty(world, seller_oid);
@@ -642,7 +642,7 @@ fn buy_skill(world: &mut World, client_id: u32, buyer_oid: i32, args: &[&str]) {
     let payment_id = world.cfg.sell_buffs.payment_id;
     let paid = world
         .objects
-        .get_component::<crate::model::inventory::Inventory>(&buyer_oid)
+        .get_component::<data::model::inventory::Inventory>(&buyer_oid)
         .map_or(0, |inv| inv.count_of(payment_id));
     if paid < price {
         let item_name = world
@@ -693,7 +693,7 @@ fn addable_skills(world: &World, player_oid: i32) -> Vec<(i32, i32)> {
     let listed = sell_list(world, player_oid);
     let Some(book) = world
         .objects
-        .get_component::<crate::model::components::skills::SkillBook>(&player_oid)
+        .get_component::<data::model::components::skills::SkillBook>(&player_oid)
     else {
         return Vec::new();
     };

@@ -1,8 +1,8 @@
 //! The Salvation clan shop (pledge V2 ex 0x149 / 0x14F).
 
 use super::*;
-use crate::data::clan_shop_data::ClanShopProduct;
-use crate::network::client_packets::ex_opcodes as exop;
+use data::clan_shop_data::ClanShopProduct;
+use network::client_packets::ex_opcodes as exop;
 
 const CLAN: i32 = 5000;
 const BUYER: i32 = 3001;
@@ -153,11 +153,11 @@ fn buy_checks_slots_for_the_items_bought() {
     world
         .data
         .item_data
-        .insert_for_test(crate::data::item_data::template::ItemTemplate {
+        .insert_for_test(data::item_data::template::ItemTemplate {
             item_id: FREE,
             name: "Free Token".into(),
             is_stackable: false,
-            ..crate::data::item_data::template::ItemTemplate::for_test()
+            ..data::item_data::template::ItemTemplate::for_test()
         });
     world.data.clan_shop.insert_for_test(ClanShopProduct {
         clan_level: 1,

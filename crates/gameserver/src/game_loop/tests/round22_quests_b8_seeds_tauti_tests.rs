@@ -4,9 +4,9 @@
 
 use super::talking_island_tests::{PLAYER, npc_here, ti_world};
 use super::*;
-use crate::model::components::player::LastFolkNpc;
-use crate::model::components::social::Quests;
-use crate::model::quest::{QuestState, state};
+use data::model::components::player::LastFolkNpc;
+use data::model::components::social::Quests;
+use data::model::quest::{QuestState, state};
 
 const NO_QUEST: &str = "You are either not on a quest that involves this NPC";
 const DUELIST: i32 = 88;

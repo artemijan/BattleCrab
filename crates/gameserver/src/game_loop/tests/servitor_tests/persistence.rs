@@ -145,10 +145,10 @@ fn a_pet_survives_an_unsummon_round_trip() {
 fn destroying_the_collar_drops_the_saved_pet() {
     let (mut world, _db, _l) = servitor_world();
     let mut rx = ingame_caster(&mut world, CID, OWNER, 0, 0);
-    let mut t = crate::data::item_data::template::ItemTemplate::default();
+    let mut t = data::item_data::template::ItemTemplate::default();
     t.item_id = WOLF_COLLAR;
     t.name = "Wolf Collar".into();
-    t.kind = crate::data::item_data::kinds::ItemKind::Etc;
+    t.kind = data::item_data::kinds::ItemKind::Etc;
     world.data.item_data.insert_for_test(t);
     let collar = give_collar(&mut world);
     park_collar(&mut world, collar);
@@ -530,7 +530,7 @@ fn restore_reads_the_level_off_the_collar_enchant() {
     let _rx = ingame_caster(&mut world, CID, OWNER, 0, 0);
     add_great_wolf(&mut world);
     // The Great Snow Wolf collar (10307) restores to the Great Wolf (9882).
-    let mut t = crate::data::npc_data::default_template(GREAT_WOLF_NPC + 12);
+    let mut t = data::npc_data::default_template(GREAT_WOLF_NPC + 12);
     t.type_name = "Pet".into();
     t.name = "Great Snow Wolf".into();
     t.level = 55;
@@ -540,7 +540,7 @@ fn restore_reads_the_level_off_the_collar_enchant() {
     world
         .data
         .pet_data
-        .insert_for_test(crate::data::pet_data::PetTemplate {
+        .insert_for_test(data::pet_data::PetTemplate {
             npc_id: GREAT_WOLF_NPC + 12,
             item_id: 10307,
             food: vec![2515],
@@ -548,7 +548,7 @@ fn restore_reads_the_level_off_the_collar_enchant() {
             load: 54_510,
             levels: [(
                 55,
-                crate::data::pet_data::PetLevel {
+                data::pet_data::PetLevel {
                     max_meal: 300,
                     exp: 1_000_000,
                     ..Default::default()
@@ -730,7 +730,7 @@ fn a_servitor_saved_with_no_time_left_does_not_get_a_fresh_lifetime() {
         .objects
         .get_component_mut::<model::components::summons::PlayerSummons>(&OWNER)
         .unwrap()
-        .0 = vec![crate::model::rows::SummonRow {
+        .0 = vec![data::model::rows::SummonRow {
         summon_skill_id: 1111,
         cur_hp: 100,
         cur_mp: 10,

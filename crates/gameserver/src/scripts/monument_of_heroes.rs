@@ -7,7 +7,7 @@
 //! one, as often as they like; here the gates of the weapon list hold for it.
 
 use crate::game_loop::quests::{QuestCtx, QuestScript};
-use crate::network::server_packets::sm_ids;
+use network::server_packets::sm_ids;
 
 pub struct MonumentOfHeroes;
 
@@ -198,7 +198,7 @@ fn hero_confirm(ctx: &mut QuestCtx) -> &'static str {
     crate::game_loop::net::broadcast::broadcast_including_self(
         ctx.world,
         ctx.player,
-        &crate::network::server_packets::play_sound("ns01_f"),
+        &network::server_packets::play_sound("ns01_f"),
     );
     "MonumentOfHeroes-heroCertificationsDone.html"
 }

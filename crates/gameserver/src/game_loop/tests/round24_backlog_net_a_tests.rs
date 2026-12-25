@@ -3,7 +3,7 @@
 //! roll, no wall clock.
 
 use super::*;
-use crate::network::server_packets::opcodes;
+use network::server_packets::opcodes;
 
 const ME: i32 = 24_101;
 const OTHER: i32 = 24_102;
@@ -52,9 +52,9 @@ fn a_paralysis_drops_the_attack_stance() {
 /// a summon): no z lift, and `SummonInfo` grows by the 4-byte block.
 #[test]
 fn a_transformed_summon_shows_its_form_and_nothing_else_changes() {
-    use crate::model::components::summons::{ServitorOf, SummonTransform};
+    use data::model::components::summons::{ServitorOf, SummonTransform};
     let (mut world, ..) = test_world();
-    world.data.transforms = crate::data::TransformData::load_from(crate::data::DIST_GAME).into();
+    world.data.transforms = data::TransformData::load_from(data::DIST_GAME).into();
     let _rx = ingame_player(&mut world, 1, ME, 1000, 1000, 0);
     add_test_npc(&mut world, PET, 12077, "Servitor", 5, 1050, 1000, 0);
     world.objects.add_components(
@@ -162,7 +162,7 @@ fn a_walk_keeps_the_clicked_z_and_announces_its_arrival() {
 /// zones alone (Java's `setXYZ` revalidates only on a zone-region change).
 #[test]
 fn a_snap_inside_one_zone_cell_does_not_revalidate_zones() {
-    use crate::model::components::space::ZoneFlags;
+    use data::model::components::space::ZoneFlags;
     let (mut world, ..) = test_world();
     let _rx = ingame_player(&mut world, 1, ME, 1000, 1000, 0);
     let before = world

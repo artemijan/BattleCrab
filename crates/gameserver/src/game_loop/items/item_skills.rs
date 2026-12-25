@@ -52,16 +52,16 @@
 
 use std::collections::BTreeMap;
 
-use crate::data::item_data::template::{ItemSkill, ItemSkillType, ItemTemplate};
 use crate::game_loop::admin::refresh_skill_list;
 use crate::game_loop::skills::cast::{add_time_stamp, disable_skill, has_skill_reuse};
-use crate::model::components::skills::OptionSkills;
-use crate::model::inventory::{
+use crate::world::World;
+use data::item_data::template::{ItemSkill, ItemSkillType, ItemTemplate};
+use data::model::components::skills::OptionSkills;
+use data::model::inventory::{
     Inventory, ItemInstance, PAPERDOLL_TOTAL_SLOTS, PaperdollEvent, PaperdollSlot,
 };
-use crate::model::skill::Skill;
-use crate::model::skill::target::OperateType;
-use crate::world::World;
+use data::model::skill::Skill;
+use data::model::skill::target::OperateType;
 
 /// The paperdoll as one move of a batch saw it.
 type Doll = [Option<ItemInstance>; PAPERDOLL_TOTAL_SLOTS];
@@ -312,7 +312,7 @@ fn notify_unequiped(
                 }
             }
         }
-        if template.kind == crate::data::item_data::kinds::ItemKind::Armor {
+        if template.kind == data::item_data::kinds::ItemKind::Armor {
             for other in others.iter().filter(|o| o.object_id != item.object_id) {
                 let Some(other_template) = world.data.item_data.get(other.item_id) else {
                     continue;
@@ -449,7 +449,7 @@ pub(crate) fn apply_conditional_skills(
             }
             if skill.is_bad()
                 && crate::game_loop::combat::roll_shield_use(world, caster_oid, target_oid)
-                    == crate::model::formulas::physical::SHIELD_PERFECT
+                    == data::model::formulas::physical::SHIELD_PERFECT
             {
                 continue;
             }
@@ -472,7 +472,7 @@ pub(crate) fn apply_conditional_skills(
             crate::game_loop::helpers::send_sm_to_player(
                 world,
                 caster_oid,
-                crate::network::server_packets::sm_ids::S1_HAS_BEEN_ACTIVATED,
+                network::server_packets::sm_ids::S1_HAS_BEEN_ACTIVATED,
                 &[skill.name_param()],
             );
         }
@@ -481,7 +481,7 @@ pub(crate) fn apply_conditional_skills(
 
 /// `OnNpcSkillSee` for every NPC within 1000 of the caster.
 fn notify_npcs_of_proc(world: &mut World, caster_oid: i32, target_oid: i32, skill: &Skill) {
-    use crate::model::components::space::Position;
+    use data::model::components::space::Position;
     let Some(at) = world
         .objects
         .get_component::<Position>(&caster_oid)
@@ -524,7 +524,7 @@ fn stop_failed_toggles(world: &mut World, player_oid: i32) -> bool {
     let mut known: Vec<(i32, i32, i32)> = Vec::new();
     if let Some(book) = world
         .objects
-        .get_component::<crate::model::components::skills::SkillBook>(&player_oid)
+        .get_component::<data::model::components::skills::SkillBook>(&player_oid)
     {
         known.extend(book.0.iter().map(|(&id, &lvl)| (id, lvl, 0)));
     }
@@ -577,19 +577,19 @@ pub(crate) fn send_cool_time(world: &World, player_oid: i32) {
     };
     let Some(reuses) = world
         .objects
-        .get_component::<crate::model::components::skills::Reuses>(&player_oid)
+        .get_component::<data::model::components::skills::Reuses>(&player_oid)
     else {
         return;
     };
     let packet =
-        crate::network::server_packets::skill_cool_time(reuses, world.tick, &world.data.skill_data);
+        network::server_packets::skill_cool_time(reuses, world.tick, &world.data.skill_data);
     crate::game_loop::helpers::send_to_client(world, client_id, packet);
 }
 
 fn entered_world(world: &World, player_oid: i32) -> bool {
     world
         .objects
-        .get_component::<crate::model::Player>(&player_oid)
+        .get_component::<data::model::Player>(&player_oid)
         .is_some_and(|p| p.entered_world)
 }
 
@@ -731,7 +731,7 @@ fn rune_grants(world: &World, inv: &Inventory) -> rustc_hash::FxHashMap<i32, i32
         let Some(template) = world.data.item_data.get(item.item_id) else {
             continue;
         };
-        if template.etc_item_type != crate::data::item_data::kinds::EtcItemType::EnchtAttrRune {
+        if template.etc_item_type != data::item_data::kinds::EtcItemType::EnchtAttrRune {
             continue;
         }
         for &(skill_id, level) in &template.item_skills {
@@ -754,7 +754,7 @@ fn rune_grants(world: &World, inv: &Inventory) -> rustc_hash::FxHashMap<i32, i32
 /// `applyItemSkills` does), the new or higher ones go on. No skill list is
 /// sent: Java's `addSkill(skill, false)` sends none either.
 pub(crate) fn sync_rune_skills(world: &mut World, player_oid: i32) {
-    use crate::model::components::skills::RuneSkills;
+    use data::model::components::skills::RuneSkills;
     let Some(want) = world
         .objects
         .get_component::<Inventory>(&player_oid)
@@ -888,7 +888,7 @@ pub(crate) fn on_armor_enchanted(world: &mut World, player_oid: i32, item_oid: i
     let Some(template) = world.data.item_data.get(item.item_id) else {
         return;
     };
-    if template.kind != crate::data::item_data::kinds::ItemKind::Armor {
+    if template.kind != data::item_data::kinds::ItemKind::Armor {
         return;
     }
     let granted: Vec<(i32, i32, i32)> = typed(template, ItemSkillType::OnEnchant)

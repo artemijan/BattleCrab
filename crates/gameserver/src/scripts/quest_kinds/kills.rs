@@ -1,7 +1,7 @@
 //! Kill-count steps shared by many quests.
 
 use crate::game_loop::quests::QuestCtx;
-use crate::network::server_packets::quest_sounds;
+use network::server_packets::quest_sounds;
 
 /// One more kill on the quest variable `var`: at `needed` the quest moves to
 /// `next_cond` (with its own sound), short of it the item sound plays.

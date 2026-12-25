@@ -9,10 +9,10 @@
 //! mission" answered nothing, the reward page thanked at any step, and a
 //! party's kill could fall to a member who had finished.
 
-use crate::data::item_data::ADENA_ID;
 use crate::game_loop::quests::{QuestCtx, QuestScript, QuestType};
-use crate::model::quest::state;
 use crate::scripts::{altar_and_fairy_missions, q00563_basic_mission_bloody_swampland};
+use data::item_data::ADENA_ID;
+use data::model::quest::state;
 
 const LAPATHIA: i32 = 34414;
 const VOLLODOS: i32 = 30137;

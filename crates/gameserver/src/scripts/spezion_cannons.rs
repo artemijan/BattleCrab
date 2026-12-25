@@ -141,7 +141,7 @@ impl QuestScript for Cannon {
         let Some((x, y, z, _)) = ctx.npc_location(npc) else {
             return;
         };
-        let quake = crate::network::server_packets::earthquake(x, y, z, 10, 5);
+        let quake = network::server_packets::earthquake(x, y, z, 10, 5);
         crate::game_loop::net::broadcast::broadcast_from(ctx.world, npc, &quake);
         let param = |name: &str| ctx.npc_param_int(npc, name, 0);
         let (trigger, light) = (

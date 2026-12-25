@@ -22,7 +22,7 @@ fn melee_kill_rewards_and_decay() {
     let (npc, extra) = model::npc::Npc::for_test(npc_oid, 40001, 30, 0, 0, 100, 30);
     world.npc_regions.insert(extra.1.0, npc_oid);
     world.objects.spawn(npc_oid, (npc, extra));
-    let cs = crate::model::npc_stats::npc_combat_stats(
+    let cs = data::model::npc_stats::npc_combat_stats(
         world.data.npc_data.get(40001).unwrap(),
         &world.data.stat_bonus,
     );
@@ -289,7 +289,7 @@ fn player_death_penalty_and_revive_to_village() {
     let (npc, extra) = model::npc::Npc::for_test(npc_oid, 40001, 30, 0, 0, 5000, 30);
     world.npc_regions.insert(extra.1.0, npc_oid);
     world.objects.spawn(npc_oid, (npc, extra));
-    let cs = crate::model::npc_stats::npc_combat_stats(
+    let cs = data::model::npc_stats::npc_combat_stats(
         world.data.npc_data.get(40001).unwrap(),
         &world.data.stat_bonus,
     );
@@ -456,23 +456,23 @@ fn a_feather_of_blessing_resurrects_in_place() {
 #[test]
 fn dead_monster_decays_and_respawns() {
     let (mut world, _db_rx, _link_rx) = combat_test_world();
-    world.data.spawn_data = crate::data::SpawnData {
-        spawns: vec![crate::data::spawn_data::SpawnTemplate {
+    world.data.spawn_data = data::SpawnData {
+        spawns: vec![data::spawn_data::SpawnTemplate {
             file: "test/combat.xml".to_string(),
             ai: None,
             parameters: Default::default(),
             name: None,
             territories: vec![],
             banned_territories: Vec::new(),
-            groups: vec![crate::data::spawn_data::SpawnGroup {
+            groups: vec![data::spawn_data::SpawnGroup {
                 name: None,
                 spawn_by_default: true,
                 territories: vec![],
                 banned_territories: Vec::new(),
-                npcs: vec![crate::data::spawn_data::NpcSpawnDef {
+                npcs: vec![data::spawn_data::NpcSpawnDef {
                     npc_id: 40001,
                     count: 1,
-                    loc: Some(crate::data::spawn_data::FixedLoc {
+                    loc: Some(data::spawn_data::FixedLoc {
                         x: 30,
                         y: 0,
                         z: 0,
@@ -551,13 +551,13 @@ fn charcoal_spoil_mob(world: &mut World) -> i32 {
     world
         .data
         .item_data
-        .insert_for_test(crate::data::item_data::template::ItemTemplate {
+        .insert_for_test(data::item_data::template::ItemTemplate {
             trade_flags: Default::default(),
             pre_conditions: Vec::new(),
             is_oly_restricted: false,
             is_event_restricted: false,
             for_npc: false,
-            commission_item_type: crate::data::item_data::kinds::COMMISSION_OTHER_ITEM,
+            commission_item_type: data::item_data::kinds::COMMISSION_OTHER_ITEM,
             change_weapon_id: 0,
             ensoul_normal_slots: 0,
             ensoul_special_slots: 0,
@@ -567,10 +567,10 @@ fn charcoal_spoil_mob(world: &mut World) -> i32 {
             duration: -1,
             immediate_effect: false,
             ex_immediate_effect: false,
-            default_action: crate::data::item_data::kinds::ActionType::Other,
+            default_action: data::item_data::kinds::ActionType::Other,
             item_id: 1871,
             name: "Charcoal".into(),
-            kind: crate::data::item_data::kinds::ItemKind::Etc,
+            kind: data::item_data::kinds::ItemKind::Etc,
             body_part: 0,
             weight: 0,
             is_stackable: true,
@@ -581,8 +581,8 @@ fn charcoal_spoil_mob(world: &mut World) -> i32 {
             is_sellable: true,
             is_freightable: false,
             price: 0,
-            handler: crate::data::item_data::kinds::ItemHandler::None,
-            crystal_type: crate::data::item_data::kinds::CrystalType::None,
+            handler: data::item_data::kinds::ItemHandler::None,
+            crystal_type: data::item_data::kinds::CrystalType::None,
             blessed: false,
             is_dragon_weapon: false,
             crystal_count: 0,
@@ -603,19 +603,19 @@ fn charcoal_spoil_mob(world: &mut World) -> i32 {
             shared_reuse_group: 0,
             enchant_options: Default::default(),
             is_appearanceable: false,
-            etc_item_type: crate::data::item_data::kinds::EtcItemType::Other,
+            etc_item_type: data::item_data::kinds::EtcItemType::Other,
             enchant_enabled: false,
             enchant_limit: 0,
             is_magic_weapon: false,
             is_force_equip: false,
         });
-    let mut t = crate::data::npc_data::default_template(40777);
+    let mut t = data::npc_data::default_template(40777);
     t.type_name = "Monster".into();
     t.level = 5;
     t.base_hp_max = 100.0;
     t.base_mp_max = 30.0;
     t.corpse_time = Some(10);
-    t.drop_list_spoil.push(crate::data::npc_data::DropHolder {
+    t.drop_list_spoil.push(data::npc_data::DropHolder {
         item_id: 1871,
         min: 3,
         max: 3,
@@ -821,14 +821,14 @@ fn a_lucky_plunder_doubles_the_loot() {
 /// when its chance hits **and** Lady Luck smiles on the killer.
 #[test]
 fn a_lucky_line_drops_only_when_lady_luck_smiles() {
-    use crate::data::npc_data::DropHolder;
+    use data::npc_data::DropHolder;
     let (mut world, _db_rx, _link_rx) = combat_test_world();
     let _rx = ingame_caster(&mut world, 1, 3001, 0, 0);
     world
         .data
         .skill_data
         .insert_for_test(dist::skills().get(18103, 1).unwrap().clone());
-    let mut t = crate::data::npc_data::default_template(40778);
+    let mut t = data::npc_data::default_template(40778);
     t.type_name = "Monster".into();
     t.level = 1;
     t.drop_list_death = vec![DropHolder {
@@ -884,7 +884,7 @@ fn a_dying_monster_drops_its_effects() {
     spawn_targeted_monster(&mut world, &mut a_rx, npc_oid, 30);
     world.objects.add_components(
         &npc_oid,
-        crate::model::components::skills::Buffs(vec![model::skill::active_buff::ActiveBuff {
+        data::model::components::skills::Buffs(vec![model::skill::active_buff::ActiveBuff {
             skill_id: 4047,
             ..test_buff()
         }]),
@@ -893,7 +893,7 @@ fn a_dying_monster_drops_its_effects() {
     assert!(
         world
             .objects
-            .get_component::<crate::model::components::skills::Buffs>(&npc_oid)
+            .get_component::<data::model::components::skills::Buffs>(&npc_oid)
             .is_none_or(|b| b.0.is_empty()),
         "the corpse keeps no effect"
     );

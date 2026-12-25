@@ -3,12 +3,12 @@
 
 use super::*;
 
-use crate::config::bot_report::BotReportConfig;
 use crate::game_loop::moderation::{bot_report, petition, punishment};
 use crate::game_loop::upkeep::restart;
-use crate::model::components::combat::TargetRef;
-use crate::model::punishment::{Punishment, PunishmentAffect, PunishmentManager, PunishmentType};
-use crate::network::server_packets::{SmParam, sm_ids};
+use data::config::bot_report::BotReportConfig;
+use data::model::components::combat::TargetRef;
+use data::model::punishment::{Punishment, PunishmentAffect, PunishmentManager, PunishmentType};
+use network::server_packets::{SmParam, sm_ids};
 
 // --- ActionData / MagicSkillUse ---------------------------------------------
 
@@ -38,7 +38,7 @@ fn magic_skill_use_writes_the_summon_action_id() {
 /// map their skill (the `option`) back to the action; anything else is -1.
 #[test]
 fn action_data_maps_a_summon_skill_back_to_its_action() {
-    let mut data = crate::data::action_data::ActionData::empty();
+    let mut data = data::action_data::ActionData::empty();
     data.insert_row_for_test(1011, "ServitorSkillUse", 4001);
     data.insert_row_for_test(1201, "PetSkillUse", 4002);
     data.insert_row_for_test(10, "PrivateStore", 4003);
@@ -297,7 +297,7 @@ fn the_scheme_buffer_table_keeps_the_highest_priced_level() {
     )
     .unwrap();
     let root = format!("{}/", dir.display());
-    let data = crate::data::scheme_buffer::SchemeBufferData::load_from(&root);
+    let data = data::scheme_buffer::SchemeBufferData::load_from(&root);
     let _ = std::fs::remove_dir_all(&dir);
     assert_eq!(data.level_of(1040), Some(3), "the higher level wins");
     assert_eq!(data.level_of(1068), None, "no price, no buff");

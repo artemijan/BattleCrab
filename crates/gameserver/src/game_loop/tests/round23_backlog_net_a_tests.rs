@@ -3,8 +3,8 @@
 //! roll, no wall clock.
 
 use super::*;
-use crate::model::components::stats::BarCheck;
-use crate::network::server_packets::opcodes;
+use data::model::components::stats::BarCheck;
+use network::server_packets::opcodes;
 
 const ME: i32 = 23_101;
 const OTHER: i32 = 23_102;
@@ -67,7 +67,7 @@ fn a_teleport_sends_the_second_bar_action_failed_first() {
 
 #[test]
 fn abnormal_status_update_writes_the_sub_level_and_an_untimed_aura() {
-    let buffs = crate::model::components::skills::Buffs(vec![
+    let buffs = data::model::components::skills::Buffs(vec![
         model::skill::active_buff::ActiveBuff {
             skill_id: 1_068,
             skill_level: 3,
@@ -83,7 +83,7 @@ fn abnormal_status_update_writes_the_sub_level_and_an_untimed_aura() {
             ..test_buff()
         },
     ]);
-    let pkt = crate::network::enter_world::abnormal_status_update(&buffs, 0);
+    let pkt = network::enter_world::abnormal_status_update(&buffs, 0);
     // opcode, count, then per entry: id i32, level i16, sub i16, type i32,
     // time i16.
     let entry = |i: usize| 3 + i * 14;
@@ -202,9 +202,9 @@ fn a_trade_row_carries_no_mana_or_time() {
     let template = world
         .data
         .item_data
-        .get(crate::data::item_data::ADENA_ID)
+        .get(data::item_data::ADENA_ID)
         .expect("adena");
-    let mut item = model::inventory::ItemInstance::new(5_001, crate::data::item_data::ADENA_ID, 1);
+    let mut item = model::inventory::ItemInstance::new(5_001, data::item_data::ADENA_ID, 1);
     item.mana_left = 30;
     let pkt = server_packets::trade_add(1, true, &item, template);
     // opcode, send type, the added count, then the row: mask, object id,

@@ -18,10 +18,10 @@
 //!   `email` is a copy of its master's, which is what links the two, and its
 //!   `is_verified` is NULL.
 
-use models::entity::accounts::{ActiveModel, Column, Entity, Model};
-use models::sea_orm::ActiveValue::Set;
-use models::sea_orm::sea_query::{Expr, ExprTrait, Func};
-use models::sea_orm::{
+use entities::entity::accounts::{ActiveModel, Column, Entity, Model};
+use entities::sea_orm::ActiveValue::Set;
+use entities::sea_orm::sea_query::{Expr, ExprTrait, Func};
+use entities::sea_orm::{
     ColumnTrait, ConnectionTrait, DatabaseBackend, DatabaseConnection, DbErr, EntityTrait,
     PaginatorTrait, QueryFilter, QueryOrder, SqlErr, Statement, TransactionTrait,
 };

@@ -27,7 +27,7 @@ fn learn_and_cast_buff_skill_applies_and_expires() {
     hp_table[5] = 100.0;
     mp_table[5] = 50.0;
     cp_table[5] = 20.0;
-    let template = crate::data::player_template::PlayerTemplate {
+    let template = data::player_template::PlayerTemplate {
         class_id: 0,
         base_str: 40,
         base_dex: 30,
@@ -43,7 +43,7 @@ fn learn_and_cast_buff_skill_applies_and_expires() {
     };
 
     let mut data = GameData::for_test();
-    data.player_templates = crate::data::PlayerTemplateData::from_vec(vec![template]).into();
+    data.player_templates = data::PlayerTemplateData::from_vec(vec![template]).into();
     data.skill_trees
         .insert_for_test(0, skill_learn(91, 1, "Defense Aura", 5, 100));
     data.skill_data.insert_for_test(Skill {
@@ -955,8 +955,7 @@ fn class_switch_world() -> (World, db::CmdRx, UnboundedReceiver<LoginLinkCommand
     let base = world.data.player_templates.get(0).unwrap().clone();
     let mut other = base.clone();
     other.class_id = 3;
-    world.data.player_templates =
-        crate::data::PlayerTemplateData::from_vec(vec![base, other]).into();
+    world.data.player_templates = data::PlayerTemplateData::from_vec(vec![base, other]).into();
     (world, db, l)
 }
 
@@ -970,7 +969,7 @@ fn class_switch_world() -> (World, db::CmdRx, UnboundedReceiver<LoginLinkCommand
 #[test]
 fn a_stale_buff_row_of_an_inactive_class_does_not_come_back_on_a_switch() {
     use crate::game_loop::character::subclass::{add_subclass, set_active_class};
-    use crate::model::components::skills::ClassBank;
+    use data::model::components::skills::ClassBank;
 
     let (mut world, mut db, _l) = class_switch_world();
     let _rx = ingame_caster(&mut world, 1, 3001, 0, 0);
@@ -980,7 +979,7 @@ fn a_stale_buff_row_of_an_inactive_class_does_not_come_back_on_a_switch() {
         .skill_data
         .insert_for_test(synthetic_buff(9500, 1, "STALE", 1, 1));
     add_subclass(&mut world, 3001, 3).unwrap();
-    let stale = crate::model::rows::SkillBuffRow {
+    let stale = data::model::rows::SkillBuffRow {
         skill_id: 9500,
         skill_level: 1,
         remaining_time_secs: 70,
@@ -1024,7 +1023,7 @@ fn a_stale_buff_row_of_an_inactive_class_does_not_come_back_on_a_switch() {
 fn a_class_switch_stores_and_restores_buffs_when_configured() {
     use crate::game_loop::character::subclass::{add_subclass, set_active_class};
     use crate::game_loop::skills::effects::apply_skill_effects;
-    use crate::model::components::skills::ClassBank;
+    use data::model::components::skills::ClassBank;
 
     let (mut world, mut db, _l) = class_switch_world();
     let _rx = ingame_caster(&mut world, 1, 3001, 0, 0);

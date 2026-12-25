@@ -3,9 +3,9 @@
 
 use super::*;
 
-use crate::model::Player;
-use crate::model::olympiad::{CompetitionType, DEFAULT_POINTS};
-use crate::network::server_packets::opcodes;
+use data::model::Player;
+use data::model::olympiad::{CompetitionType, DEFAULT_POINTS};
+use network::server_packets::opcodes;
 
 /// True if a `SystemMessage` (0x62) with `id` was sent.
 fn got_sm(packets: &[Vec<u8>], id: i16) -> bool {
@@ -80,7 +80,7 @@ fn noble_registers_for_the_1v1_list() {
 
 #[test]
 fn registration_gates_reject_the_ineligible() {
-    use crate::network::server_packets::sm_ids;
+    use network::server_packets::sm_ids;
     let (mut world, _tx, _db, _l) = test_world();
     let mut rx = make_noble(&mut world, 1, 100);
 
@@ -128,7 +128,7 @@ fn registration_gates_reject_the_ineligible() {
 
 #[test]
 fn double_registration_is_rejected() {
-    use crate::network::server_packets::sm_ids;
+    use network::server_packets::sm_ids;
     let (mut world, _tx, _db, _l) = test_world();
     open_games(&mut world);
     let mut rx = make_noble(&mut world, 1, 100);
@@ -152,7 +152,7 @@ fn double_registration_is_rejected() {
 
 #[test]
 fn noble_unregisters_from_the_list() {
-    use crate::network::server_packets::sm_ids;
+    use network::server_packets::sm_ids;
     let (mut world, _tx, _db, _l) = test_world();
     open_games(&mut world);
     let mut rx = make_noble(&mut world, 1, 100);
@@ -178,7 +178,7 @@ fn noble_unregisters_from_the_list() {
 /// bypasses: the join page, register, and unregister.
 #[test]
 fn oly_manager_dialog_registers_via_bypass() {
-    use crate::network::server_packets::sm_ids;
+    use network::server_packets::sm_ids;
     let (mut world, _db_rx, _link) = quest_test_world();
     add_test_npc(&mut world, 700, 31688, "Folk", 70, 0, 0, 0);
     world
@@ -278,7 +278,7 @@ fn oly_manager_rejects_subclass() {
 /// noble record back to the DB.
 #[test]
 fn olympiad_persistence_round_trips() {
-    use crate::db::{DbCommand, OlympiadNobleRow};
+    use db::{DbCommand, OlympiadNobleRow};
     let (mut world, _tx, mut db_rx, _l) = test_world();
 
     // Boot load: period 1 of cycle 3, one noble with earned points.
@@ -341,7 +341,7 @@ const MON_1800: i64 = 4 * MS_PER_DAY + 18 * 3600 * 1000;
 fn competition_window_is_friday_and_saturday_at_2000() {
     use crate::game_loop::olympiad::{in_comp_window, next_comp_start_delay_ms};
     // The shipped `Olympiad.ini`: 20:00, four hours, Friday and Saturday.
-    let cfg = crate::config::OlympiadConfig::default();
+    let cfg = data::config::OlympiadConfig::default();
     let sat_2000 = SAT_1800 + 2 * 3600 * 1000;
     let mon_2000 = MON_1800 + 2 * 3600 * 1000;
 
@@ -381,7 +381,7 @@ fn competition_window_is_friday_and_saturday_at_2000() {
 #[test]
 fn olympiad_period_ends_at_noon_the_day_before_a_month_out() {
     use crate::game_loop::olympiad::next_olympiad_end;
-    let cfg = crate::config::OlympiadConfig::default();
+    let cfg = data::config::OlympiadConfig::default();
     // `OlympiadPeriod = MONTH`: from Sat 1970-01-03 18:00 the round ends at
     // noon on Feb 2 — one calendar month on, less the validation day.
     let end = next_olympiad_end(&cfg, SAT_1800);
@@ -420,7 +420,7 @@ fn comp_start_does_nothing_in_the_validation_period() {
 
 #[test]
 fn weekly_change_adds_points_and_resets_matches() {
-    use crate::model::olympiad::NobleStats;
+    use data::model::olympiad::NobleStats;
     let (mut world, _tx, _db, _l) = test_world();
     world.olympiad.period = 0;
     let mut noble = NobleStats::fresh(2, "N".into(), DEFAULT_POINTS); // 10 points
@@ -501,7 +501,7 @@ fn stage_match(
     pts_a: i32,
     pts_b: i32,
 ) -> UnboundedReceiver<bytes::Bytes> {
-    use crate::model::olympiad::{MatchState, NobleStats};
+    use data::model::olympiad::{MatchState, NobleStats};
     let rx_a = ingame_player(world, a as u32, a, 500, 500, 0);
     let _rb = ingame_player(world, b as u32, b, 600, 600, 0);
     for (oid, pts, name) in [(a, pts_a, "A"), (b, pts_b, "B")] {
@@ -510,7 +510,7 @@ fn stage_match(
         world.olympiad.nobles.insert(oid, n);
         let v = world
             .objects
-            .get_component_mut::<crate::model::components::stats::Vitals>(&oid)
+            .get_component_mut::<data::model::components::stats::Vitals>(&oid)
             .unwrap();
         v.max_hp = 100;
         v.cur_hp = 100.0;
@@ -525,7 +525,7 @@ fn stage_match(
 
 /// The stadium's clock, until the bout is settled.
 fn run_to_verdict(world: &mut World) {
-    use crate::model::olympiad::MatchState;
+    use data::model::olympiad::MatchState;
     for _ in 0..400 {
         if world
             .olympiad
@@ -541,7 +541,7 @@ fn run_to_verdict(world: &mut World) {
 
 #[test]
 fn a_match_resolves_on_death_with_scoring() {
-    use crate::model::components::stats::Vitals;
+    use data::model::components::stats::Vitals;
     let (mut world, _tx, _db, _l) = test_world();
     stage_match(&mut world, 100, 200, 30, 20);
 
@@ -597,7 +597,7 @@ fn the_damage_decides_a_bout_nobody_lost() {
 
 #[test]
 fn point_transfer_is_clamped() {
-    use crate::model::components::stats::Vitals;
+    use data::model::components::stats::Vitals;
     let (mut world, _tx, _db, _l) = test_world();
     // Both nearly broke → min/5 rounds to 0, clamped up to 1.
     stage_match(&mut world, 100, 200, 3, 3);
@@ -616,7 +616,7 @@ fn point_transfer_is_clamped() {
 
 /// Insert a noble record with the given competition record.
 fn insert_noble(world: &mut World, oid: i32, class: i32, points: i32, done: i32, won: i32) {
-    use crate::model::olympiad::NobleStats;
+    use data::model::olympiad::NobleStats;
     let mut n = NobleStats::fresh(class, format!("N{oid}"), DEFAULT_POINTS);
     n.points = points;
     n.comp_done = done;
@@ -681,7 +681,7 @@ fn olympiad_end_crowns_heroes_then_validation_starts_a_new_cycle() {
 
 #[test]
 fn heroes_persist_and_apply_on_login() {
-    use crate::db::{DbCommand, HeroRow};
+    use db::{DbCommand, HeroRow};
     let (mut world, _tx, mut db_rx, _l) = test_world();
     world
         .data
@@ -742,7 +742,7 @@ fn heroes_persist_and_apply_on_login() {
 
 #[test]
 fn round_end_banks_trade_points() {
-    use crate::model::components::player::PlayerVariables;
+    use data::model::components::player::PlayerVariables;
     let (mut world, _tx, _db, _l) = test_world();
     world
         .data
@@ -766,7 +766,7 @@ fn round_end_banks_trade_points() {
 
 #[test]
 fn round_end_banks_offline_nobles_to_the_db() {
-    use crate::db::DbCommand;
+    use db::DbCommand;
     let (mut world, _tx, mut db_rx, _l) = test_world();
     world
         .data
@@ -795,8 +795,8 @@ fn round_end_banks_offline_nobles_to_the_db() {
 
 #[test]
 fn point_mark_exchange_gives_marks_of_battle() {
-    use crate::model::components::player::PlayerVariables;
-    use crate::model::inventory::Inventory;
+    use data::model::components::player::PlayerVariables;
+    use data::model::inventory::Inventory;
     let (mut world, _db_rx, _link) = quest_test_world();
     add_test_npc(&mut world, 700, 31688, "Folk", 70, 0, 0, 0);
     let _rx = ingame_player(&mut world, 1, 100, 0, 0, 0);
@@ -839,7 +839,7 @@ fn equipment_reward_opens_the_multisell() {
     world
         .data
         .multisells
-        .insert_for_test(crate::data::multisell_data::MultisellList {
+        .insert_for_test(data::multisell_data::MultisellList {
             list_id: 917,
             is_chance_multisell: false,
             apply_taxes: false,
@@ -895,8 +895,8 @@ fn round_end_announces_to_online_players() {
 
 #[test]
 fn point_exchange_refused_when_inventory_over_80_percent() {
-    use crate::model::components::player::PlayerVariables;
-    use crate::model::inventory::Inventory;
+    use data::model::components::player::PlayerVariables;
+    use data::model::inventory::Inventory;
     let (mut world, _db_rx, _link) = quest_test_world();
     add_test_npc(&mut world, 700, 31688, "Folk", 70, 0, 0, 0);
     let mut rx = ingame_player(&mut world, 1, 100, 0, 0, 0);
@@ -1075,8 +1075,8 @@ fn monument_non_hero_is_refused() {
 /// back, `ExOlympiadMode(0)`, observer state dropped).
 #[test]
 fn olympiad_observer_round_trip() {
-    use crate::model::components::player::OlympiadObserver;
-    use crate::model::components::space::{InstanceId, Position};
+    use data::model::components::player::OlympiadObserver;
+    use data::model::components::space::{InstanceId, Position};
     let (mut world, _tx, _db, _l) = test_world();
     world.olympiad.in_comp_period = true;
     let _fighters = stage_match(&mut world, 100, 200, 10, 10);
@@ -1150,7 +1150,7 @@ fn a_competitor_cannot_observe() {
     add_test_npc(&mut world, 700, 31688, "Folk", 70, 500, 500, 0);
     world
         .objects
-        .add_components(&100, crate::model::components::player::LastFolkNpc(700));
+        .add_components(&100, data::model::components::player::LastFolkNpc(700));
 
     crate::game_loop::olympiad::change_arena(&mut world, 100, 100, 0);
     assert!(
@@ -1200,7 +1200,7 @@ fn monument_hero_list_sends_ex_hero_list() {
 fn hero_diary_window_renders_with_the_deed_list() {
     let (mut world, _tx, _rx, _l) = test_world();
     // The diary template lives in the dist html tree.
-    world.data.root = crate::data::DIST_GAME.to_string();
+    world.data.root = data::DIST_GAME.to_string();
     // A crowned hero (class 88) with a "Gained Hero status" diary entry.
     world.olympiad.heroes.push((100, 88));
     world.olympiad.hero_info.insert(
@@ -1246,7 +1246,7 @@ fn hero_diary_window_renders_with_the_deed_list() {
 /// title — and pays the clan its `HeroPoints`.
 #[test]
 fn a_crowned_hero_has_no_status_until_they_claim_it() {
-    use crate::db::DbCommand;
+    use db::DbCommand;
     let (mut world, _tx, mut db_rx, _l) = test_world();
     world
         .data
@@ -1355,7 +1355,7 @@ fn hero_clan(world: &mut World, member: i32, level: i32) -> i32 {
 /// the board shows the last completed cycle rather than the live one.
 #[test]
 fn the_round_end_snapshots_the_class_leaderboard() {
-    use crate::db::DbCommand;
+    use db::DbCommand;
     let (mut world, _tx, mut db_rx, _l) = test_world();
     world
         .data
@@ -1403,7 +1403,7 @@ fn the_round_end_snapshots_the_class_leaderboard() {
 #[test]
 fn the_competition_window_follows_the_configured_clock() {
     use crate::game_loop::olympiad::{in_comp_window, next_comp_start_delay_ms};
-    let mut cfg = crate::config::OlympiadConfig::default();
+    let mut cfg = data::config::OlympiadConfig::default();
     // Move it to Monday, 20:30, for two hours.
     cfg.competition_days = vec![1];
     cfg.start_hour = 20;
@@ -1430,9 +1430,9 @@ fn the_competition_window_follows_the_configured_clock() {
 #[test]
 fn the_round_length_follows_the_configured_period() {
     use crate::game_loop::olympiad::next_olympiad_end;
-    let mut cfg = crate::config::OlympiadConfig::default();
+    let mut cfg = data::config::OlympiadConfig::default();
     // A one-week round instead of a month.
-    cfg.period = crate::config::olympiad::OlympiadPeriod::Week;
+    cfg.period = data::config::olympiad::OlympiadPeriod::Week;
     cfg.period_multiplier = 1;
     assert_eq!(
         next_olympiad_end(&cfg, SAT_1800),
@@ -1445,7 +1445,7 @@ fn the_round_length_follows_the_configured_period() {
 /// `OlympiadMaxWeeklyMatches`.** Both were constants in `model::olympiad`.
 #[test]
 fn start_points_and_weekly_cap_follow_the_config() {
-    use crate::model::olympiad::NobleStats;
+    use data::model::olympiad::NobleStats;
     let n = NobleStats::fresh(2, "N".into(), 42);
     assert_eq!(
         n.points, 42,
@@ -1494,7 +1494,7 @@ fn a_season_end_strips_the_old_heroes_hero_items() {
             .equip_item(
                 &data.item_data,
                 blade,
-                crate::model::inventory::OpenSlots::NONE,
+                data::model::inventory::OpenSlots::NONE,
             );
     }
     world.olympiad.period = 0;
@@ -1505,7 +1505,7 @@ fn a_season_end_strips_the_old_heroes_hero_items() {
     assert_eq!(inv.count_of(1), 1, "other items stay");
     assert!(drain_db(&mut db_rx).iter().any(|c| matches!(
         c,
-        crate::db::DbCommand::DeleteHeroItems { item_ids } if item_ids.contains(&6611)
+        db::DbCommand::DeleteHeroItems { item_ids } if item_ids.contains(&6611)
     )));
 }
 
@@ -1518,7 +1518,7 @@ fn a_season_end_strips_the_old_heroes_hero_items() {
 /// round's nobles back.
 #[test]
 fn a_new_round_deletes_the_noble_rows() {
-    use crate::db::DbCommand;
+    use db::DbCommand;
     let (mut world, _tx, mut db_rx, _l) = test_world();
     insert_noble(&mut world, 100, 88, 50, 15, 5);
     world.olympiad.period = 1;
@@ -1540,9 +1540,9 @@ fn a_new_round_deletes_the_noble_rows() {
 
 /// The bank of one offline noble's trade points, from the round end's
 /// `StoreCharVar` commands.
-fn banked_points(cmds: &[crate::db::DbCommand], oid: i32) -> Option<String> {
+fn banked_points(cmds: &[db::DbCommand], oid: i32) -> Option<String> {
     cmds.iter().find_map(|c| match c {
-        crate::db::DbCommand::StoreCharVar {
+        db::DbCommand::StoreCharVar {
             char_id,
             var,
             value,
@@ -1647,7 +1647,7 @@ fn a_level_4_clan_gets_no_hero_reputation() {
     assert!(
         !got_sm(
             &drain(&mut rx),
-            crate::network::server_packets::sm_ids::CLAN_MEMBER_C1_WAS_NAMED_A_HERO_S2_POINTS_HAVE_BEEN_ADDED_TO_YOUR_CLAN_REPUTATION
+            network::server_packets::sm_ids::CLAN_MEMBER_C1_WAS_NAMED_A_HERO_S2_POINTS_HAVE_BEEN_ADDED_TO_YOUR_CLAN_REPUTATION
         ),
         "and no clan message"
     );
@@ -1685,7 +1685,7 @@ fn a_claimed_crown_shows_in_the_diary_at_once() {
 /// the live entry. A non-noble gets no diary line.
 #[test]
 fn a_raid_kill_reaches_a_nobles_hero_diary() {
-    use crate::db::DbCommand;
+    use db::DbCommand;
     const BOSS_NPC: i32 = 29001;
     let (mut world, mut db_rx, _l) = combat_test_world();
     register_npc_hp(&mut world, BOSS_NPC, "RaidBoss", 20, 100_000.0);
@@ -1743,7 +1743,7 @@ fn a_raid_kill_reaches_a_nobles_hero_diary() {
 /// from it: a hero who sat a round out is on their second crown, not a first.
 #[test]
 fn a_hero_who_skipped_a_round_counts_on() {
-    use crate::db::DbCommand;
+    use db::DbCommand;
     let (mut world, _tx, mut db_rx, _l) = test_world();
     world
         .data
@@ -1810,8 +1810,7 @@ fn hero_skills_do_not_come_back_from_the_subclass_bank() {
         let base = world.data.player_templates.get(0).unwrap().clone();
         let mut sub = base.clone();
         sub.class_id = 3;
-        world.data.player_templates =
-            crate::data::PlayerTemplateData::from_vec(vec![base, sub]).into();
+        world.data.player_templates = data::PlayerTemplateData::from_vec(vec![base, sub]).into();
         world
             .data
             .skill_trees

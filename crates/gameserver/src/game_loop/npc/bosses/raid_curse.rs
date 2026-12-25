@@ -15,8 +15,8 @@
 
 use crate::game_loop::npc::lvl_of_npc;
 use crate::game_loop::skills::skill_by_id;
-use crate::model::Player;
 use crate::world::World;
+use data::model::Player;
 
 /// `CommonSkill.RAID_CURSE` — silence, for helping from a distance.
 pub(crate) const RAID_CURSE: i32 = 4215;
@@ -33,7 +33,7 @@ pub(crate) const LEVEL_GAP: i32 = 8;
 pub(crate) fn gives_raid_curse(world: &World, npc_oid: i32) -> bool {
     let Some(npc) = world
         .objects
-        .get_component::<crate::model::npc::Npc>(&npc_oid)
+        .get_component::<data::model::npc::Npc>(&npc_oid)
     else {
         return false;
     };
@@ -44,7 +44,7 @@ pub(crate) fn gives_raid_curse(world: &World, npc_oid: i32) -> bool {
     world
         .objects
         .get_component::<crate::game_loop::npc::minions::MinionOf>(&npc_oid)
-        .and_then(|m| world.objects.get_component::<crate::model::npc::Npc>(&m.0))
+        .and_then(|m| world.objects.get_component::<data::model::npc::Npc>(&m.0))
         .is_some_and(|master| is_raid_template(world, master.npc_id))
 }
 
@@ -72,7 +72,7 @@ fn should_curse(world: &World, npc_oid: i32, actor_oid: i32) -> bool {
         p.level
     } else if let Some(pet) = world
         .objects
-        .get_component::<crate::model::components::summons::PetOf>(&actor_oid)
+        .get_component::<data::model::components::summons::PetOf>(&actor_oid)
     {
         pet.level
     } else if let Some(level) = lvl_of_npc(world, actor_oid) {
@@ -154,14 +154,14 @@ pub(crate) fn on_skill_target(
 ) {
     let is_raid = world
         .objects
-        .get_component::<crate::model::npc::Npc>(&target_oid)
+        .get_component::<data::model::npc::Npc>(&target_oid)
         .is_some_and(|n| is_raid_template(world, n.npc_id));
     if !is_raid || !should_curse(world, target_oid, caster_oid) {
         return;
     }
     let fighting_caster = world
         .objects
-        .get_component::<crate::model::npc::AggroList>(&target_oid)
+        .get_component::<data::model::npc::AggroList>(&target_oid)
         .is_some_and(|a| a.most_hated() == Some(caster_oid));
     if !skill_is_bad && !fighting_caster {
         return;

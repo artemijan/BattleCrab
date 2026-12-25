@@ -5,12 +5,12 @@
 use super::*;
 use crate::game_loop::character::inventory;
 
-use crate::config::community_board::CommunityBoardConfig;
 use crate::game_loop::community_board::handle_parse_command;
-use crate::model::components::space::Position;
-use crate::model::components::stats::Vitals;
+use data::config::community_board::CommunityBoardConfig;
+use data::model::components::space::Position;
+use data::model::components::stats::Vitals;
 
-const DIST: &str = crate::data::DIST_GAME;
+const DIST: &str = data::DIST_GAME;
 
 /// Point the world at the real dist htmls and load the real community-board
 /// config (custom board, buff/teleport whitelists).
@@ -431,12 +431,12 @@ fn delete_favorite_removes_and_writes_through() {
 
 // --- Merchant (multisell) ---------------------------------------------------
 
-use crate::data::item_data::ADENA_ID;
 use crate::game_loop::commerce::multisell;
 use crate::game_loop::commerce::multisell::handle_multi_sell_choose;
 use crate::game_loop::community_board;
-use crate::model::components::commerce::ActiveMultisell;
-use crate::model::inventory::Inventory;
+use data::item_data::ADENA_ID;
+use data::model::components::commerce::ActiveMultisell;
+use data::model::inventory::Inventory;
 
 #[test]
 fn merchant_multisell_opens_the_exchange_window() {
@@ -624,7 +624,7 @@ fn npc_trace_marks_a_spawn_line() {
     enable_board(&mut world);
     let mut rx = ingame_player(&mut world, 1, 7301, 0, 0, 0);
     let mut line = super::npc_tests::spawn_line(12345);
-    line.loc = Some(crate::data::spawn_data::FixedLoc {
+    line.loc = Some(data::spawn_data::FixedLoc {
         x: 111,
         y: 222,
         z: 333,
@@ -680,7 +680,7 @@ fn npc_trace_without_a_spawn_messages_the_player() {
 /// player. The leg was deferred while summons didn't exist; it is live now.
 #[test]
 fn heal_action_also_restores_the_pet() {
-    use crate::model::components::summons::SummonRef;
+    use data::model::components::summons::SummonRef;
     let (mut world, ..) = test_world();
     enable_board(&mut world);
     let _rx = ingame_player(&mut world, 1, 7003, 0, 0, 0);
@@ -770,7 +770,7 @@ fn castle_ground_without_a_siege_does_not_block_the_board() {
         .objects
         .get_component_mut::<model::components::space::ZoneFlags>(&7103)
         .unwrap()
-        .mask |= crate::data::zone_data::ZoneKind::Siege.bit();
+        .mask |= data::zone_data::ZoneKind::Siege.bit();
     drain(&mut rx);
 
     handle_parse_command(&mut world, 1, "_bbsheal;");
@@ -861,7 +861,7 @@ fn peace_only_refuses_the_board_outside_a_peace_zone() {
         .objects
         .get_component_mut::<model::components::space::ZoneFlags>(&7107)
         .unwrap()
-        .mask |= crate::data::zone_data::ZoneKind::Peace.bit();
+        .mask |= data::zone_data::ZoneKind::Peace.bit();
     handle_parse_command(&mut world, 1, "_bbsheal;");
     assert_eq!(
         pvit(&world, 7107).cur_hp,
@@ -879,7 +879,7 @@ fn peace_only_refuses_the_board_outside_a_peace_zone() {
 /// the clan's balance to any member who clicked.
 #[test]
 fn a_multisell_can_charge_clan_reputation_and_refuses_in_javas_order() {
-    use crate::model::clan::{Clan, ClanMember};
+    use data::model::clan::{Clan, ClanMember};
 
     const PLAYER: i32 = 7290;
     /// 1235 entry 1: 696 reputation + 1,392,000 adena → Apella Helm.
@@ -945,7 +945,7 @@ fn a_multisell_can_charge_clan_reputation_and_refuses_in_javas_order() {
         // The exchange asks again for the trader the player last spoke to.
         world.objects.add_components(
             &PLAYER,
-            crate::model::components::player::LastFolkNpc(TRADER_OID),
+            data::model::components::player::LastFolkNpc(TRADER_OID),
         );
         (world, rx)
     };
@@ -1152,7 +1152,7 @@ fn a_restricted_multisell_opens_without_its_npc_only_for_a_gm() {
 
     let (mut world, ..) = test_world();
     load_real_multisell_data(&mut world, DIST);
-    world.data.admin = crate::data::AdminData::load_from(crate::data::DIST_GAME).into();
+    world.data.admin = data::AdminData::load_from(data::DIST_GAME).into();
     let _rx = ingame_player(&mut world, 1, PLAYER, 0, 0, 0);
 
     multisell::separate_and_send(&mut world, 1, PLAYER, None, LIST, false);

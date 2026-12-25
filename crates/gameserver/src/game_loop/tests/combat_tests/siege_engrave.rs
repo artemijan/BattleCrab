@@ -6,10 +6,10 @@
 use super::*;
 use crate::game_loop::skills::cast::target::selection_fits;
 use crate::game_loop::skills::cast::{resolve_cast_target, use_magic_on};
-use crate::model::castle::CastleSide;
-use crate::model::siege::{Siege, SiegeClanType};
-use crate::model::skill::target::TargetType;
-use crate::network::server_packets::sm_ids;
+use data::model::castle::CastleSide;
+use data::model::siege::{Siege, SiegeClanType};
+use data::model::skill::target::TargetType;
+use network::server_packets::sm_ids;
 
 const LEADER: i32 = 8003;
 const CID: u32 = 1;
@@ -82,8 +82,8 @@ fn cast_imprint(world: &mut World) {
 /// The skill data itself: the three castle-taking pieces all parse.
 #[test]
 fn imprint_of_light_parses_as_an_engraving() {
-    use crate::model::skill::condition::SkillCondition;
-    use crate::model::skill::effects::SkillEffect;
+    use data::model::skill::condition::SkillCondition;
+    use data::model::skill::effects::SkillEffect;
 
     let skills = dist::skills();
     let imprint = skills.get(IMPRINT_OF_LIGHT, 1).expect("Imprint of Light");
@@ -221,7 +221,7 @@ fn holything_resolves_only_to_an_artifact() {
 /// castle under siege, attacked by someone outside the owning clan.
 #[test]
 fn artillery_accepts_only_a_besieged_enemy_gate() {
-    use crate::data::door_data::DoorOpenMethod;
+    use data::door_data::DoorOpenMethod;
 
     let (mut world, _rx) = engrave_world();
     // Before the doors: a door takes the next runtime object id, and a
@@ -246,7 +246,7 @@ fn artillery_accepts_only_a_besieged_enemy_gate() {
     );
     world
         .objects
-        .get_component_mut::<crate::model::door::Door>(&breached)
+        .get_component_mut::<data::model::door::Door>(&breached)
         .unwrap()
         .current_hp = 0;
     let mut outside = gate_template(9004, 0, true);
@@ -364,8 +364,7 @@ fn a_castle_side_has_its_npcs_and_its_banner() {
 
     let (mut world, _db, _l) = quest_test_world();
     world.data.castle_siege_guards =
-        crate::data::castle_siege_guards::CastleSiegeGuards::load_from(crate::data::DIST_GAME)
-            .into();
+        data::castle_siege_guards::CastleSiegeGuards::load_from(data::DIST_GAME).into();
     for id in [CHAMBERLAIN_OF_LIGHT, PROCLAIMER, CHAMBERLAIN_OF_DARKNESS] {
         register_npc(&mut world, id, "Folk", 70);
     }

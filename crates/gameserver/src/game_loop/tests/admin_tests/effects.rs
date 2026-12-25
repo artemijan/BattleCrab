@@ -62,7 +62,7 @@ fn gm_startup_builder_hide_short_circuits() {
 #[test]
 fn admin_silence_toggles_refusal_mode() {
     let (mut world, ..) = admin_world();
-    world.data.root = crate::data::DIST_GAME.to_string();
+    world.data.root = data::DIST_GAME.to_string();
     let mut rx = ingame_player_access(&mut world, 1, 6471, 100);
     drain(&mut rx);
 
@@ -183,7 +183,7 @@ fn admin_gmspeed_sets_move_multiplier() {
     assert!(
         world
             .objects
-            .get_component::<crate::model::components::stats::StatModifiers>(&7103)
+            .get_component::<data::model::components::stats::StatModifiers>(&7103)
             .unwrap()
             .fixed
             .is_empty(),
@@ -537,7 +537,7 @@ fn admin_ave_abnormal_toggles_a_pinned_visual() {
     use crate::game_loop::skills::abnormal::visual_effects;
 
     let (mut world, ..) = admin_world();
-    world.data.root = crate::data::DIST_GAME.to_string();
+    world.data.root = data::DIST_GAME.to_string();
     let mut rx = ingame_player_access(&mut world, 1, 6481, 100);
     drain(&mut rx);
 
@@ -599,7 +599,7 @@ fn admin_ave_abnormal_toggles_a_pinned_visual() {
 #[test]
 fn admin_setteam_sets_the_aura_color() {
     let (mut world, ..) = admin_world();
-    world.data.root = crate::data::DIST_GAME.to_string();
+    world.data.root = data::DIST_GAME.to_string();
     let mut rx = ingame_player_access(&mut world, 1, 6491, 100);
     // Java's `//setteam` needs a creature target (no self fallback).
     world.objects.add_components(&6491, TargetRef(Some(6491)));
@@ -672,7 +672,7 @@ fn admin_para_blocks_actions_until_unpara() {
     };
 
     let (mut world, ..) = admin_world();
-    world.data.root = crate::data::DIST_GAME.to_string();
+    world.data.root = data::DIST_GAME.to_string();
     let mut rx = ingame_player_access(&mut world, 1, 6492, 100);
     drain(&mut rx);
     // Java's `//para` needs a creature target.
@@ -694,7 +694,7 @@ fn admin_para_blocks_actions_until_unpara() {
     assert!(
         drain(&mut rx)
             .iter()
-            .any(|p| p.first() == Some(&crate::network::server_packets::opcodes::STOP_MOVE)),
+            .any(|p| p.first() == Some(&network::server_packets::opcodes::STOP_MOVE)),
         "the walk is stopped"
     );
     assert!(is_movement_disabled(&world, 6492), "and movement");
@@ -722,7 +722,7 @@ fn admin_settargetable_blocks_selection() {
     use model::components::combat::TargetRef;
 
     let (mut world, ..) = admin_world();
-    world.data.root = crate::data::DIST_GAME.to_string();
+    world.data.root = data::DIST_GAME.to_string();
     let mut rx = ingame_player_access(&mut world, 1, 6493, 100);
     let mut rx2 = ingame_player_access(&mut world, 2, 6494, 0);
     drain(&mut rx);
@@ -804,7 +804,7 @@ fn admin_invis_menu_hides_and_reserves_panel() {
     use model::components::combat::TargetRef;
     use model::components::player::AdminFlags;
     let (mut world, ..) = admin_world();
-    world.data.root = crate::data::DIST_GAME.to_string();
+    world.data.root = data::DIST_GAME.to_string();
     let mut gm_rx = ingame_player_access(&mut world, 1, 7101, 100);
     let mut obs_rx = ingame_player_access(&mut world, 2, 7102, 0);
     world.objects.add_components(&7102, TargetRef(Some(7101)));
@@ -930,7 +930,7 @@ fn setinvis_toggles_the_targeted_player() {
 /// Visual Effects" button opened nothing.
 #[test]
 fn ave_abnormal_without_args_serves_the_paged_effect_list() {
-    const ROOT: &str = crate::data::DIST_GAME;
+    const ROOT: &str = data::DIST_GAME;
     let (mut world, ..) = admin_world();
     world.data.root = ROOT.to_string();
     let mut rx = ingame_player_access(&mut world, 1, 7501, 100);
@@ -994,7 +994,7 @@ fn ave_abnormal_without_args_serves_the_paged_effect_list() {
 /// has its own page (`transform.htm`), not the main GM menu the port served.
 #[test]
 fn effects_panel_menu_commands_reserve_their_pages() {
-    const ROOT: &str = crate::data::DIST_GAME;
+    const ROOT: &str = data::DIST_GAME;
     let (mut world, ..) = admin_world();
     world.data.root = ROOT.to_string();
     let mut rx = ingame_player_access(&mut world, 1, 7510, 100);
@@ -1057,7 +1057,7 @@ fn effects_panel_menu_commands_reserve_their_pages() {
 /// `First | Prev | Page: x/y | Next | Last` strip, which this page never uses.
 #[test]
 fn ave_menu_pager_is_the_numbered_default_handler() {
-    const ROOT: &str = crate::data::DIST_GAME;
+    const ROOT: &str = data::DIST_GAME;
     let (mut world, ..) = admin_world();
     world.data.root = ROOT.to_string();
     let mut rx = ingame_player_access(&mut world, 1, 7511, 100);
@@ -1219,7 +1219,7 @@ fn para_sends_the_abnormal_visual_to_the_target() {
 /// with no animation: issue #21.
 #[test]
 fn effect_menu_button_broadcasts_the_msu_and_reserves_the_panel() {
-    const ROOT: &str = crate::data::DIST_GAME;
+    const ROOT: &str = data::DIST_GAME;
     let (mut world, ..) = admin_world();
     world.data.root = ROOT.to_string();
     let mut rx = ingame_player_access(&mut world, 1, 8811, 100);
@@ -1249,7 +1249,7 @@ fn effect_menu_button_broadcasts_the_msu_and_reserves_the_panel() {
 /// still returns.
 #[test]
 fn effect_menu_without_a_skill_id_answers_the_usage_line() {
-    const ROOT: &str = crate::data::DIST_GAME;
+    const ROOT: &str = data::DIST_GAME;
     let (mut world, ..) = admin_world();
     world.data.root = ROOT.to_string();
     let mut rx = ingame_player_access(&mut world, 1, 8812, 100);

@@ -4,8 +4,8 @@
 //! only the killer's party counted, though Tiat takes a command channel.
 
 use crate::game_loop::quests::{QuestCtx, QuestScript, QuestType};
-use crate::model::quest::state;
 use crate::scripts::seed_of_destruction::{ALLENOS, TIAT};
+use data::model::quest::state;
 
 pub(crate) const LEVELS: std::ops::RangeInclusive<i32> = 93..=97;
 pub(crate) const TIATS_CHARM: i32 = 38575;

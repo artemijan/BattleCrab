@@ -329,7 +329,7 @@ impl Monitor {
     }
 
     /// Closes every open connection, on every target, whose address `ban`
-    /// covers (`models::repo::ip_bans::covering`). Asks for a fresh list
+    /// covers (`entities::repo::ip_bans::covering`). Asks for a fresh list
     /// first, so it only kicks connections that exist now.
     pub async fn kick_covered(&self, ban: &str) -> KickSummary {
         let (clients, sources) = self.clients().await;
@@ -341,7 +341,7 @@ impl Monitor {
             ..KickSummary::default()
         };
         for c in clients.iter().filter(|c| {
-            models::repo::ip_bans::covering(&c.ip)
+            entities::repo::ip_bans::covering(&c.ip)
                 .iter()
                 .any(|b| b == ban)
         }) {

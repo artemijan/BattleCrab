@@ -7,17 +7,16 @@
 //! FOLLOW or ATTACK; the NPC intention setters call [`stop_follow`].
 
 use super::movement::chase;
-use crate::model::components::space::{NpcFollow, Position};
-use crate::model::npc::NpcAi;
 use crate::scheduler::ScheduledTask;
 use crate::world::World;
+use data::model::components::space::{NpcFollow, Position};
+use data::model::npc::NpcAi;
 
 /// The next point of `CreatureFollowNormalTask`'s one server-wide 1000 ms
 /// schedule after `tick`: every follower is re-aimed on the same grid, not a
 /// second after its own follow started.
 fn next_follow_tick(tick: u64) -> u64 {
-    let period =
-        crate::model::ticks::ms_to_ticks(crate::game_loop::combat::NORMAL_FOLLOW_PERIOD_MS);
+    let period = data::model::ticks::ms_to_ticks(crate::game_loop::combat::NORMAL_FOLLOW_PERIOD_MS);
     (tick / period + 1) * period
 }
 

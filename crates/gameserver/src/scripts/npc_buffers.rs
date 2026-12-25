@@ -121,7 +121,7 @@ impl QuestScript for NpcBuffers {
         if !ctx
             .world
             .objects
-            .has_component::<crate::model::Player>(&summoner)
+            .has_component::<data::model::Player>(&summoner)
         {
             return;
         }
@@ -131,7 +131,7 @@ impl QuestScript for NpcBuffers {
         };
         let reuse = u64::try_from(template.reuse_delay).unwrap_or(0);
         // F145: one-creature skills go to the summoner.
-        let target = if template.target_type == crate::model::skill::target::TargetType::Target {
+        let target = if template.target_type == data::model::skill::target::TargetType::Target {
             summoner
         } else {
             npc

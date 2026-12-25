@@ -92,8 +92,8 @@ pub mod anyhow_lite {
     pub struct Error(pub String);
 }
 
-impl From<models::sea_orm::DbErr> for ApiError {
-    fn from(e: models::sea_orm::DbErr) -> Self {
+impl From<entities::sea_orm::DbErr> for ApiError {
+    fn from(e: entities::sea_orm::DbErr) -> Self {
         // The message is logged, never returned — it can carry SQL and paths.
         tracing::error!("database error: {e}");
         ApiError::Internal(anyhow_lite::Error("database error".into()))

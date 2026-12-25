@@ -1,9 +1,9 @@
 //! Soul crystal abilities on an item — Java `Item.applySpecialAbilities` and
 //! `clearSpecialAbilities`. The load half, `restoreSpecialAbilities`, is
-//! [`crate::model::player_load::restore_item_ensoul`].
+//! [`data::model::player_load::restore_item_ensoul`].
 //!
 //! An ensouled weapon carries up to two regular options and one special one
-//! ([`crate::data::ensoul_data`]). Each option is nothing but a skill, granted
+//! ([`data::ensoul_data`]). Each option is nothing but a skill, granted
 //! with `addSkill(skill, false)` while the weapon is equipped — `store = false`,
 //! so it never reaches `character_skills`. Here they go into the transient
 //! [`OptionSkills`] next to the augment actives, which is also what lists them
@@ -16,8 +16,6 @@
 
 use commons::network::PacketReader;
 
-use crate::data::GameData;
-use crate::data::item_data::kinds::ItemKind;
 use crate::game_loop::admin::refresh_skill_list;
 use crate::game_loop::character::inventory::{self, send_disappeared};
 use crate::game_loop::character::sit_stand::is_sitting;
@@ -26,12 +24,14 @@ use crate::game_loop::helpers::{is_dead, player_of, send_sm_bare_to_client, send
 use crate::game_loop::items::{self, item_mana};
 use crate::game_loop::skills::abnormal::has_abnormal_type;
 use crate::game_loop::stats::passive_skills::refresh_conditioned_passives;
-use crate::model::components::commerce::Trade;
-use crate::model::components::player::FishingSession;
-use crate::model::components::skills::{OptionSkills, SkillBook};
-use crate::model::inventory::{Inventory, ItemChange, ItemInstance};
-use crate::network::server_packets::{self as sp, sm_ids};
 use crate::world::World;
+use data::GameData;
+use data::item_data::kinds::ItemKind;
+use data::model::components::commerce::Trade;
+use data::model::components::player::FishingSession;
+use data::model::components::skills::{OptionSkills, SkillBook};
+use data::model::inventory::{Inventory, ItemChange, ItemInstance};
+use network::server_packets::{self as sp, sm_ids};
 
 /// Every option id on an instance, regular slots first, zeroes skipped — Java's
 /// walk of `_ensoulOptions` then `_ensoulSpecialOptions`.
@@ -370,7 +370,7 @@ pub(crate) fn handle_request_item_ensoul(world: &mut World, client_id: u32, body
     let refuse = |world: &World, sm: i16| send_sm_bare_to_client(world, client_id, sm);
     let in_store = world
         .objects
-        .get_component::<crate::model::Player>(&player_oid)
+        .get_component::<data::model::Player>(&player_oid)
         .is_some_and(|p| p.store_type != 0);
     if in_store {
         return refuse(
@@ -445,7 +445,7 @@ pub(crate) fn handle_request_item_ensoul(world: &mut World, client_id: u32, body
         Some("non ensoulable item")
     } else if last_type == 2 && template.ensoul_special_slots == 0 {
         Some("non special ensoulable item")
-    } else if template.body_part == crate::data::item_data::SLOT_NONE {
+    } else if template.body_part == data::item_data::SLOT_NONE {
         Some("non equippable item")
     } else if template.kind != ItemKind::Weapon {
         Some("item that's not a weapon")

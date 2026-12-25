@@ -55,13 +55,12 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use std::thread::JoinHandle;
 use std::time::{Duration, Instant};
 
-use crate::data::GameData;
-use crate::db;
 use crate::events::{GameEvent, GameEventRx};
-use crate::loginlink::CommandTx;
-use crate::network::NetEvent;
 use crate::world::World;
 use combat::death;
+use data::GameData;
+use network::NetEvent;
+use network::loginlink::CommandTx;
 use tracing::{info, warn};
 
 use crate::game_loop::combat::pvp;
@@ -168,20 +167,20 @@ pub struct GameThreadChannels {
     pub login_ready_tx: tokio::sync::oneshot::Sender<()>,
     pub db_tx: db::CmdTx,
     pub data: GameData,
-    pub geo: Arc<crate::geo::GeoEngine>,
-    pub path_tx: crate::geo::worker::PathReqTx,
+    pub geo: Arc<geo::GeoEngine>,
+    pub path_tx: geo::worker::PathReqTx,
     pub path_finding: i32,
     /// `GeoEngine.ini`'s pathfinding tuning + geo-editor output dir, for the
     /// two admin commands that use them on the game thread (`//path_find`,
     /// `//geosave*`).
-    pub path_cfg: crate::config::geoengine::PathConfig,
+    pub path_cfg: data::config::geoengine::PathConfig,
     pub geoedit_path: String,
     pub max_characters_per_account: i32,
     pub delete_days: i32,
     pub starting_adena: i64,
-    pub cfg: crate::config::CombatConfig,
+    pub cfg: data::config::CombatConfig,
     /// `Security.ini`, for the authentication deadline.
-    pub security: crate::config::SecurityConfig,
+    pub security: data::config::SecurityConfig,
     /// Puts the scripts in the new world (`scripts::install`), right after
     /// `World::new`. Passed in, so that `game_loop` does not name `scripts`.
     pub install_scripts: fn(&mut World),
@@ -528,9 +527,9 @@ impl EventLabel {
         match event {
             GameEvent::Net(NetEvent::Received { data, .. }) => {
                 let opcode = data.first().copied().unwrap_or(0);
-                let ex = (opcode == crate::network::client_packets::opcodes::EX_PACKET)
+                let ex = (opcode == network::client_packets::opcodes::EX_PACKET)
                     .then(|| {
-                        crate::network::client_packets::session::read_ex_opcode(&data[1..])
+                        network::client_packets::session::read_ex_opcode(&data[1..])
                             .map(|(sub, _)| sub)
                     })
                     .flatten();

@@ -8,7 +8,7 @@
 use super::q10751_winds_of_fate_encounters::TOP_CENTER;
 use crate::game_loop::helpers::send_to_client;
 use crate::game_loop::quests::{QuestCtx, QuestScript};
-use crate::network::server_packets;
+use network::server_packets;
 
 pub const QUEST_NAME: &str = "Q10303_CrossroadsBetweenLightAndDarkness";
 

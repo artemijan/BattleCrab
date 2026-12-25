@@ -3,7 +3,7 @@
 use super::*;
 
 use crate::game_loop::character::subclass::{AddError, add_subclass, set_active_class};
-use crate::model::Player;
+use data::model::Player;
 
 const PLAYER: i32 = 2001;
 const CID: u32 = 1;
@@ -18,7 +18,7 @@ fn sub_world() -> (World, db::CmdRx, UnboundedReceiver<LoginLinkCommand>) {
         t.class_id = id;
         all.push(t);
     }
-    world.data.player_templates = crate::data::PlayerTemplateData::from_vec(all).into();
+    world.data.player_templates = data::PlayerTemplateData::from_vec(all).into();
     (world, db, l)
 }
 
@@ -196,7 +196,7 @@ fn adding_a_subclass_is_persisted() {
 // ---------------------------------------------------------------------------
 // Per-class-index skill books (slice 3).
 
-use crate::model::components::skills::SkillBook;
+use data::model::components::skills::SkillBook;
 
 /// Put a skill in the book that the class tree would never grant, standing in
 /// for one learned by hand from a trainer.
@@ -282,35 +282,32 @@ fn the_save_carries_every_slots_book() {
 // ---------------------------------------------------------------------------
 // Per-class-index hennas and shortcuts (slice 4).
 
-use crate::model::components::player::Shortcuts;
-use crate::model::components::skills::HennaSlots;
+use data::model::components::player::Shortcuts;
+use data::model::components::skills::HennaSlots;
 
 /// Wear `dye` in `slot`, registering it as a plain permanent dye first:
 /// `restoreHenna` files only dyes `HennaData` knows.
 fn set_henna(world: &mut World, slot: usize, dye: i32) {
-    world
-        .data
-        .hennas
-        .insert_for_test(crate::data::henna_data::Henna {
-            dye_id: dye,
-            dye_item_id: 0,
-            str_: 0,
-            con: 0,
-            dex: 0,
-            int_: 0,
-            men: 0,
-            wit: 0,
-            luc: 0,
-            cha: 0,
-            wear_count: 0,
-            wear_fee: 0,
-            cancel_count: 0,
-            cancel_fee: 0,
-            wear_classes: Vec::new(),
-            duration: -1,
-            is_premium: false,
-            skills: Vec::new(),
-        });
+    world.data.hennas.insert_for_test(data::henna_data::Henna {
+        dye_id: dye,
+        dye_item_id: 0,
+        str_: 0,
+        con: 0,
+        dex: 0,
+        int_: 0,
+        men: 0,
+        wit: 0,
+        luc: 0,
+        cha: 0,
+        wear_count: 0,
+        wear_fee: 0,
+        cancel_count: 0,
+        cancel_fee: 0,
+        wear_classes: Vec::new(),
+        duration: -1,
+        is_premium: false,
+        skills: Vec::new(),
+    });
     world
         .objects
         .get_component_mut::<HennaSlots>(&PLAYER)
@@ -598,7 +595,7 @@ fn cooldowns_are_saved_under_the_active_class_index() {
 /// for a character with no subclasses at all (the base row is never optional).
 #[test]
 fn ex_subjob_info_lists_the_base_class_and_subclasses() {
-    use crate::model::SubClass;
+    use data::model::SubClass;
 
     let (mut world, _db, _l) = combat_test_world();
     let _out = ingame_caster(&mut world, CID, PLAYER, 0, 0);
@@ -607,10 +604,7 @@ fn ex_subjob_info_lists_the_base_class_and_subclasses() {
     const ROW: usize = 13;
     let base_only = {
         let p = world.objects.get_component::<Player>(&PLAYER).unwrap();
-        crate::network::enter_world::ex_subjob_info(
-            p,
-            crate::network::enter_world::SUBJOB_NO_CHANGES,
-        )
+        network::enter_world::ex_subjob_info(p, network::enter_world::SUBJOB_NO_CHANGES)
     };
 
     world
@@ -639,10 +633,7 @@ fn ex_subjob_info_lists_the_base_class_and_subclasses() {
     ];
     let with_subs = {
         let p = world.objects.get_component::<Player>(&PLAYER).unwrap();
-        crate::network::enter_world::ex_subjob_info(
-            p,
-            crate::network::enter_world::SUBJOB_NO_CHANGES,
-        )
+        network::enter_world::ex_subjob_info(p, network::enter_world::SUBJOB_NO_CHANGES)
     };
 
     assert_eq!(
@@ -846,7 +837,7 @@ fn each_slot_keeps_its_own_vitality() {
     set_active_class(&mut world, PLAYER, 1);
     assert_eq!(
         p(&world).vitality_points,
-        crate::model::MAX_VITALITY_POINTS,
+        data::model::MAX_VITALITY_POINTS,
         "a new subclass starts with a full pool"
     );
     world
@@ -876,10 +867,8 @@ fn a_dual_class_starts_at_the_dual_level_and_reports_as_dual() {
     set_active_class(&mut world, PLAYER, 1);
     assert!(p(&world).is_dual_class_active());
 
-    let info = crate::network::enter_world::ex_subjob_info(
-        p(&world),
-        crate::network::enter_world::SUBJOB_NO_CHANGES,
-    );
+    let info =
+        network::enter_world::ex_subjob_info(p(&world), network::enter_world::SUBJOB_NO_CHANGES);
     // header 3 + type 1 + class 4 + race 4 + count 4, base row 13, then the
     // slot's index, class, level and its type byte.
     assert_eq!(
@@ -909,7 +898,7 @@ fn add_subclass_at_refuses_index_zero_and_a_taken_index() {
 #[test]
 fn modifying_a_dual_class_drops_its_ability_points_and_revelations() {
     use crate::game_loop::character::subclass as sc;
-    use crate::model::components::player::PlayerVariables;
+    use data::model::components::player::PlayerVariables;
     let (mut world, _db, _l) = sub_world();
     let _out = ingame_caster(&mut world, CID, PLAYER, 0, 0);
     add_subclass_at(&mut world, PLAYER, 3, 2, true).unwrap();
@@ -920,7 +909,7 @@ fn modifying_a_dual_class_drops_its_ability_points_and_revelations() {
             .unwrap();
         vars.set_int(sc::ABILITY_POINTS_DUAL_CLASS, 4);
         vars.set_int(
-            crate::model::components::player::ABILITY_POINTS_USED_DUAL_CLASS,
+            data::model::components::player::ABILITY_POINTS_USED_DUAL_CLASS,
             2,
         );
         vars.set_int(sc::REVELATION_SKILL_1_DUAL_CLASS, 8001);
@@ -935,7 +924,7 @@ fn modifying_a_dual_class_drops_its_ability_points_and_revelations() {
     assert_eq!(vars.get_int(sc::ABILITY_POINTS_DUAL_CLASS, -1), -1);
     assert_eq!(
         vars.get_int(
-            crate::model::components::player::ABILITY_POINTS_USED_DUAL_CLASS,
+            data::model::components::player::ABILITY_POINTS_USED_DUAL_CLASS,
             -1
         ),
         -1

@@ -12,10 +12,10 @@
 //! started all the same; and 574's first click on the next day said "no
 //! quest".
 
-use crate::enums::Faction;
 use crate::game_loop::quests::{QuestCtx, QuestScript, QuestType};
-use crate::model::quest::state;
-use crate::network::server_packets::quest_sounds;
+use data::enums::Faction;
+use data::model::quest::state;
+use network::server_packets::quest_sounds;
 
 const PENNY: i32 = 34413;
 const KILL_COUNT: &str = "KillCount";

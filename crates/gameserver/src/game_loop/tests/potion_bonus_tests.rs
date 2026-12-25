@@ -2,10 +2,10 @@
 //! skill came from a potion or elixir adds the drinker's bonus.
 
 use super::*;
-use crate::model::components::skills::Buffs;
-use crate::model::skill::Skill;
-use crate::model::skill::effects::SkillEffect;
-use crate::model::stats::{Stat, StatModifierType};
+use data::model::components::skills::Buffs;
+use data::model::skill::Skill;
+use data::model::skill::effects::SkillEffect;
+use data::model::stats::{Stat, StatModifierType};
 
 const PLAYER: i32 = 3001;
 const CID: u32 = 1;
@@ -31,7 +31,7 @@ fn the_carriers_parse() {
     // Major Healing Potion is a `POTION`.
     assert_eq!(
         dist::items().get(1539).unwrap().etc_item_type,
-        crate::data::item_data::kinds::EtcItemType::Potion
+        data::item_data::kinds::EtcItemType::Potion
     );
 }
 
@@ -41,12 +41,12 @@ fn grant(world: &mut World, stat: Stat, amount: f64) {
     let buff = Skill {
         id: 9791,
         level: 1,
-        operate_type: crate::model::skill::target::OperateType::Active,
+        operate_type: data::model::skill::target::OperateType::Active,
         is_continuous: true,
         abnormal_time: 600,
         abnormal_type: "TEST_POTION_BONUS".into(),
         effects: vec![SkillEffect::StatModifier(
-            crate::model::skill::effects::StatModifierEffect {
+            data::model::skill::effects::StatModifierEffect {
                 stat,
                 amount,
                 mode: StatModifierType::Diff,

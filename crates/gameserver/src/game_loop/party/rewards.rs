@@ -18,7 +18,7 @@ pub(crate) fn distribute_xp_and_sp(
     base_sp: f64,
     // The killed monster's template — needed for the per-member vitality
     // charge (`target.getVitalityPoints(...)` in Java's loop).
-    target: &crate::data::npc_data::NpcTemplate,
+    target: &data::npc_data::NpcTemplate,
     // `target.isRaid()`, the `isBoss` of that call: a boss or a raid minion.
     target_is_raid: bool,
     // Java `Attackable.useVitalityRate()` — false for a champion unless
@@ -27,7 +27,7 @@ pub(crate) fn distribute_xp_and_sp(
     use_vitality_rate: bool,
 ) {
     let cfg = &world.cfg.character;
-    let valid = crate::model::party::valid_members(
+    let valid = data::model::party::valid_members(
         rewarded,
         top_level,
         &cfg.party_xp_cutoff_method,
@@ -35,9 +35,9 @@ pub(crate) fn distribute_xp_and_sp(
         cfg.party_xp_cutoff_percent,
     );
     let xp_reward =
-        base_exp * crate::model::party::exp_sp_bonus(valid.len(), world.cfg.rates.rate_party_xp);
+        base_exp * data::model::party::exp_sp_bonus(valid.len(), world.cfg.rates.rate_party_xp);
     let sp_reward =
-        base_sp * crate::model::party::exp_sp_bonus(valid.len(), world.cfg.rates.rate_party_sp);
+        base_sp * data::model::party::exp_sp_bonus(valid.len(), world.cfg.rates.rate_party_sp);
     let sq_level_sum: f64 = rewarded
         .iter()
         .filter(|(id, _)| valid.contains(id))
@@ -65,8 +65,7 @@ pub(crate) fn distribute_xp_and_sp(
             sp *= world.cfg.premium.rate_sp;
         }
         if highfive {
-            match crate::model::party::highfive_cutoff_percent(top_level - level, &gaps, &percents)
-            {
+            match data::model::party::highfive_cutoff_percent(top_level - level, &gaps, &percents) {
                 Some(pct) => {
                     xp = xp * pct as f64 / 100.0;
                     sp = sp * pct as f64 / 100.0;

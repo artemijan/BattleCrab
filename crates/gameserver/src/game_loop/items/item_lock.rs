@@ -16,14 +16,14 @@
 //! [`drop_requests_of_removed`] drops the requests: after each of the
 //! player's own packets and once a tick for everyone.
 
-use crate::data::item_data::template::ItemTemplate;
-use crate::data::item_data::{ADENA_ID, TYPE1_SHIELD_ARMOR, TYPE2_MONEY};
-use crate::model::components::commerce::{
+use crate::world::World;
+use data::item_data::template::ItemTemplate;
+use data::item_data::{ADENA_ID, TYPE1_SHIELD_ARMOR, TYPE2_MONEY};
+use data::model::components::commerce::{
     CompoundRequest, EnchantItemAttributeRequest, EnchantRequest, ShapeShiftRequest,
 };
-use crate::model::components::social::AdenaDistribution;
-use crate::model::inventory::{Inventory, ItemInstance, PetInventory};
-use crate::world::World;
+use data::model::components::social::AdenaDistribution;
+use data::model::inventory::{Inventory, ItemInstance, PetInventory};
 
 /// The requests of `player` using `object_id`, as (adena, enchant,
 /// attribute, compound, appearance).
@@ -118,7 +118,7 @@ fn is_summon_item(world: &World, player: i32, object_id: i32) -> bool {
     crate::game_loop::servitor::active_pet_collar(world, player) == Some(object_id)
         || world
             .objects
-            .get_component::<crate::model::Player>(&player)
+            .get_component::<data::model::Player>(&player)
             .is_some_and(|p| p.mount_collar_object_id == object_id)
 }
 
@@ -147,7 +147,7 @@ pub(crate) fn check_item_manipulation(
     }
     let casting = world
         .objects
-        .has_component::<crate::model::components::combat::Casting>(&player);
+        .has_component::<data::model::components::combat::Casting>(&player);
     if item.is_augmented() && casting {
         return None;
     }
@@ -173,7 +173,7 @@ pub(crate) fn validate_item_manipulation(world: &World, player: i32, object_id: 
 pub(crate) fn can_manipulate(world: &World, player: i32, item_id: i32) -> bool {
     world
         .objects
-        .get_component::<crate::model::inventory::Inventory>(&player)
+        .get_component::<data::model::inventory::Inventory>(&player)
         .is_none_or(|inv| inv.can_manipulate_with_item_id(item_id))
 }
 
@@ -213,13 +213,13 @@ pub(crate) fn is_available(
     let collar = crate::game_loop::servitor::active_pet_collar(world, player);
     let consumed_by_cast = world
         .objects
-        .get_component::<crate::model::components::combat::Casting>(&player)
+        .get_component::<data::model::components::combat::Casting>(&player)
         .and_then(|c| world.data.skill_data.get(c.0.skill_id, c.0.skill_level))
         .is_some_and(|s| s.item_consume_id == item.item_id);
     let loaded_collar = world.data.pet_data.is_pet_collar(item.item_id)
         && world
             .objects
-            .get_component::<crate::model::inventory::PetInventory>(&player)
+            .get_component::<data::model::inventory::PetInventory>(&player)
             .is_some_and(|inv| !inv.0.items().is_empty());
     !template.is_quest_item
         && (template.type2 != TYPE2_MONEY || template.type1 != TYPE1_SHIELD_ARMOR)
@@ -255,7 +255,7 @@ pub(crate) fn is_dropable(
     }
     let race = world
         .objects
-        .get_component::<crate::model::Player>(&owner)
+        .get_component::<data::model::Player>(&owner)
         .map_or(0, |p| p.race);
     world.data.appearance.visual_id(&item.appearance, race) == 0
 }

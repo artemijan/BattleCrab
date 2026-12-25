@@ -26,7 +26,7 @@ fn add_summon(world: &mut World) {
     add_test_npc(world, SUMMON, 12077, "Servitor", 5, 50, 50, 0);
     world.objects.add_components(
         &SUMMON,
-        crate::model::components::summons::ServitorOf {
+        data::model::components::summons::ServitorOf {
             owner_object_id: ME,
             reference_skill: 0,
             expires_at_tick: u64::MAX,
@@ -61,7 +61,7 @@ fn a_siege_flag_is_open_to_anyone_while_not_invul() {
     add_test_npc(&mut world, MOB, MOB_ID, "Monster", 20, 100, 0, 0);
     // The HQ template (35062) is typed `Monster`.
     add_test_npc(&mut world, NPC, NPC_ID, "Monster", 1, 200, 0, 0);
-    let mut siege = crate::model::siege::Siege::new(CASTLE);
+    let mut siege = data::model::siege::Siege::new(CASTLE);
     siege.add_flag(700, NPC);
     world.sieges.insert(CASTLE, siege);
 
@@ -72,7 +72,7 @@ fn a_siege_flag_is_open_to_anyone_while_not_invul() {
 
     world.objects.add_components(
         &NPC,
-        crate::model::components::player::AdminFlags {
+        data::model::components::player::AdminFlags {
             invul: true,
             ..Default::default()
         },
@@ -162,7 +162,7 @@ fn a_friendly_mob_is_open_to_a_pk_only() {
 fn an_untargetable_monster_is_shut_to_a_player() {
     let mut world = world_with_me();
     add_summon(&mut world);
-    let mut t = crate::data::npc_data::default_template(MOB_ID);
+    let mut t = data::npc_data::default_template(MOB_ID);
     t.type_name = "Monster".into();
     t.targetable = false;
     world.data.npc_data.insert_for_test(t);

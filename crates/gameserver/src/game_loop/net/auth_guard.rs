@@ -18,11 +18,11 @@ use std::net::IpAddr;
 
 use tracing::{info, warn};
 
-use crate::db::DbCommand;
-use crate::model::ticks::ms_to_ticks;
 use crate::scheduler::ScheduledTask;
 use crate::session::ClientSession;
 use crate::world::World;
+use data::model::ticks::ms_to_ticks;
+use db::DbCommand;
 
 /// Above this many tracked addresses, a strike also sweeps out addresses whose
 /// strikes have all aged out, so a scan from many addresses can't grow the map

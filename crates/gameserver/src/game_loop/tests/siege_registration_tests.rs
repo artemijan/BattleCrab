@@ -3,13 +3,13 @@
 
 use super::*;
 
-use crate::data::siege_data::SiegeScheduleEntry;
 use crate::game_loop::siege::{
     RegisterOutcome, approve_defender, check_can_register, is_registration_over, register,
     remove_registration,
 };
-use crate::model::clan::Clan;
-use crate::model::siege::{Siege, SiegeClanType};
+use data::model::clan::Clan;
+use data::model::siege::{Siege, SiegeClanType};
+use data::siege_data::SiegeScheduleEntry;
 
 const DAY_MS: i64 = 86_400_000;
 const HOUR_MS: i64 = 3_600_000;
@@ -628,7 +628,7 @@ fn a_non_owner_cannot_set_the_siege_time() {
 /// carries the extra hour entries instead of the single fixed date.
 #[test]
 fn siege_info_offers_the_hour_list_when_open() {
-    use crate::network::server_packets::siege_info;
+    use network::server_packets::siege_info;
     let with_hours = siege_info(1, true, 0, "", "", 0, "", 500, 0, &[1000, 2000]);
     let fixed = siege_info(1, true, 0, "", "", 0, "", 500, 0, &[]);
     // Fixed = [date, 0] (2 i32); hours = [0, count, h1, h2] (4 i32): +8 bytes.
@@ -651,7 +651,7 @@ fn siege_info_offers_the_hour_list_when_open() {
 #[test]
 fn the_death_window_offers_the_siege_restart_buttons() {
     use crate::game_loop::combat::death::die_options;
-    use crate::model::siege::{Siege, SiegeClanType};
+    use data::model::siege::{Siege, SiegeClanType};
 
     const DEF: i32 = 8801;
     const ATK: i32 = 8802;
@@ -659,8 +659,7 @@ fn the_death_window_offers_the_siege_restart_buttons() {
     const POS: (i32, i32, i32) = (-17964, 110730, -1000);
 
     let (mut world, _tx, _db, _l) = test_world();
-    world.data.zone_data =
-        crate::data::zone_data::ZoneData::load_from(crate::data::DIST_GAME).into();
+    world.data.zone_data = data::zone_data::ZoneData::load_from(data::DIST_GAME).into();
     let (x, y, z) = POS;
     let _d = ingame_player(&mut world, 1, DEF, x, y, z);
     let _a = ingame_player(&mut world, 2, ATK, x, y, z);
@@ -756,7 +755,7 @@ fn the_death_window_offers_the_ordinary_restart_buttons() {
 
     // …and owning a clan hall lights that one.
     assert!(!die_options(&world, OID).to_clan_hall);
-    let mut halls = crate::data::clan_hall_data::load_clan_halls(crate::data::DIST_GAME);
+    let mut halls = data::clan_hall_data::load_clan_halls(data::DIST_GAME);
     let first = *halls.keys().next().expect("the dist has clan halls");
     halls.get_mut(&first).unwrap().owner_id = 500;
     world.clan_halls = halls;
@@ -826,7 +825,7 @@ fn a_spoiled_corpse_is_marked_sweepable_in_its_die_packet() {
 /// could previously go up anywhere on the field.
 #[test]
 fn a_headquarters_needs_an_hq_zone() {
-    use crate::data::zone_data::{Zone, ZoneKind};
+    use data::zone_data::{Zone, ZoneKind};
 
     const LEADER: i32 = 8810;
     const CASTLE: i32 = 1;
@@ -838,7 +837,7 @@ fn a_headquarters_needs_an_hq_zone() {
             name: name.into(),
             kind,
             territory: Territory {
-                form: crate::data::spawn_data::ZoneForm::Cuboid {
+                form: data::spawn_data::ZoneForm::Cuboid {
                     x1,
                     x2,
                     y1: -500,
@@ -878,7 +877,7 @@ fn a_headquarters_needs_an_hq_zone() {
     siege.add_clan(CLAN, SiegeClanType::Attacker);
     world.sieges.insert(CASTLE, siege);
     // The HQ flag NPC template.
-    let mut t = crate::data::npc_data::default_template(35062);
+    let mut t = data::npc_data::default_template(35062);
     t.type_name = "Npc".into();
     t.base_hp_max = 100.0;
     world.data.npc_data.insert_for_test(t);
@@ -931,7 +930,7 @@ fn a_headquarters_needs_an_hq_zone() {
 /// refusal is a `sendMessage` free-text line in Java with no id at all.
 #[test]
 fn each_registration_refusal_sends_its_own_message() {
-    use crate::network::server_packets::sm_ids;
+    use network::server_packets::sm_ids;
 
     // Defending an NPC-held castle → Java's free-text line, delivered as
     // S1_2 because there is no message id for it.
@@ -986,9 +985,8 @@ fn falling_in_a_siege_brings_battleground_death_syndrome() {
     const ONLOOKER: i32 = 8852;
     const POS: (i32, i32, i32) = (-17964, 110730, -1000);
     let (mut world, _tx, _db, _l) = test_world();
-    world.data.zone_data =
-        crate::data::zone_data::ZoneData::load_from(crate::data::DIST_GAME).into();
-    world.data.skill_data = crate::data::dist::skills_owned();
+    world.data.zone_data = data::zone_data::ZoneData::load_from(data::DIST_GAME).into();
+    world.data.skill_data = data::dist::skills_owned();
     for (client, oid) in [(1, FIGHTER), (2, ONLOOKER)] {
         let _rx = ingame_player(&mut world, client, oid, POS.0, POS.1, POS.2);
     }
@@ -1002,7 +1000,7 @@ fn falling_in_a_siege_brings_battleground_death_syndrome() {
     world.sieges.insert(CASTLE, siege);
     let level = |w: &World, oid: i32| {
         w.objects
-            .get_component::<crate::model::components::skills::Buffs>(&oid)
+            .get_component::<data::model::components::skills::Buffs>(&oid)
             .and_then(|b| {
                 b.0.iter()
                     .find(|e| e.skill_id == 5660)
@@ -1081,9 +1079,9 @@ fn a_clanless_join_request_is_not_authorized() {
 /// or reuse are spent on a camp that cannot go up.
 #[test]
 fn the_headquarters_cast_is_refused_up_front() {
-    use crate::data::zone_data::{Zone, ZoneKind};
     use crate::game_loop::skills::conditions::{RefusalLine, check_cast};
-    use crate::model::skill::condition::SkillCondition;
+    use data::model::skill::condition::SkillCondition;
+    use data::zone_data::{Zone, ZoneKind};
 
     const LEADER: i32 = 8820;
     const MEMBER: i32 = 8821;
@@ -1095,7 +1093,7 @@ fn the_headquarters_cast_is_refused_up_front() {
             name: name.into(),
             kind,
             territory: Territory {
-                form: crate::data::spawn_data::ZoneForm::Cuboid {
+                form: data::spawn_data::ZoneForm::Cuboid {
                     x1,
                     x2,
                     y1: -500,
@@ -1144,7 +1142,7 @@ fn the_headquarters_cast_is_refused_up_front() {
     clan.leader_id = LEADER;
     world.clans.insert(CLAN, clan);
 
-    let skill = crate::model::skill::Skill {
+    let skill = data::model::skill::Skill {
         conditions: vec![SkillCondition::BuildCamp],
         ..Default::default()
     };

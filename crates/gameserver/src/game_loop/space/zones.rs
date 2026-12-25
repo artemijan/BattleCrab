@@ -9,13 +9,13 @@
 //! 100-unit `last_validate` distance), enter world / teleport / position
 //! snaps with `force = true`.
 
-use crate::data::zone_data::ZoneKind;
 use crate::game_loop::combat::pvp;
 use crate::game_loop::space::position::maybe_position;
-use crate::model::components::space::{ScriptZones, TeleportZones, ZoneFlags};
-use crate::model::components::stats::Speeds;
-use crate::network::server_packets::{self, compass_zone};
 use crate::world::World;
+use data::model::components::space::{ScriptZones, TeleportZones, ZoneFlags};
+use data::model::components::stats::Speeds;
+use data::zone_data::ZoneKind;
+use network::server_packets::{self, compass_zone};
 
 use crate::game_loop::helpers::{send_sm_bare_to_player, send_to_player};
 
@@ -31,7 +31,7 @@ use crate::game_loop::helpers::{send_sm_bare_to_player, send_to_player};
 /// revalidated behind the same distance filter, as Java's one
 /// `ZoneRegion.revalidateZones` call is.
 pub(crate) fn revalidate_npc_zone(world: &mut World, npc_oid: i32, force: bool) {
-    use crate::model::components::space::NpcZoneCheck;
+    use data::model::components::space::NpcZoneCheck;
     let summon = crate::game_loop::servitor::owner_of(world, npc_oid).is_some();
     let Some(pos) = maybe_position(world, npc_oid) else {
         return;
@@ -97,7 +97,7 @@ fn revalidate_summon_swamp(world: &mut World, summon_oid: i32) {
     }
     if world
         .objects
-        .has_component::<crate::model::components::summons::PetOf>(&summon_oid)
+        .has_component::<data::model::components::summons::PetOf>(&summon_oid)
     {
         crate::game_loop::servitor::recalculate_pet_stats(world, summon_oid);
     } else {
@@ -142,7 +142,7 @@ pub(crate) fn revalidate_zone(world: &mut World, object_id: i32, force: bool) {
     // arrival.
     if world
         .objects
-        .get_component::<crate::model::Player>(&object_id)
+        .get_component::<data::model::Player>(&object_id)
         .is_some_and(|p| p.teleporting)
     {
         if let Some(f) = world.objects.get_component_mut::<ZoneFlags>(&object_id) {
@@ -198,7 +198,7 @@ pub(crate) fn revalidate_zone(world: &mut World, object_id: i32, force: bool) {
     // exit half is not here: the task checks `is_in_siege` when it fires and
     // stops re-arming itself, which also covers the cases that are not a zone
     // exit at all — the siege ending, or the clan unregistering under them.
-    let siege_bit = crate::data::zone_data::ZoneKind::Siege.bit();
+    let siege_bit = data::zone_data::ZoneKind::Siege.bit();
     if (old_mask ^ new_mask) & siege_bit != 0
         && new_mask & siege_bit != 0
         && crate::game_loop::combat::pvp::is_in_siege(world, object_id)
@@ -208,7 +208,7 @@ pub(crate) fn revalidate_zone(world: &mut World, object_id: i32, force: bool) {
 
     // WaterZone.onEnter/onExit: flip the swim-speed branch and let everyone
     // (self included) re-read the speeds (Java `broadcastUserInfo`).
-    let water_bit = crate::data::zone_data::ZoneKind::Water.bit();
+    let water_bit = data::zone_data::ZoneKind::Water.bit();
     if (old_mask ^ new_mask) & water_bit != 0 {
         let swimming = new_mask & water_bit != 0;
         if let Some(speeds) = world.objects.get_component_mut::<Speeds>(&object_id) {
@@ -220,7 +220,7 @@ pub(crate) fn revalidate_zone(world: &mut World, object_id: i32, force: bool) {
             // which is why Java's `else` skips the broadcast on that branch.
             let cant_swim = world
                 .objects
-                .get_component::<crate::model::Player>(&object_id)
+                .get_component::<data::model::Player>(&object_id)
                 .map(|p| p.transform_id)
                 .filter(|&id| id != 0)
                 .is_some_and(|id| world.data.transforms.get(id).is_some_and(|tf| !tf.can_swim));
@@ -235,7 +235,7 @@ pub(crate) fn revalidate_zone(world: &mut World, object_id: i32, force: bool) {
             // sends a full UserInfo anyway).
             if !world
                 .objects
-                .get_component::<crate::model::Player>(&object_id)
+                .get_component::<data::model::Player>(&object_id)
                 .is_some_and(|p| p.teleporting)
             {
                 crate::game_loop::character::player_info::broadcast_user_info(world, object_id);
@@ -256,7 +256,7 @@ pub(crate) fn revalidate_zone(world: &mut World, object_id: i32, force: bool) {
     // when it actually changed, recompute the speeds and rebroadcast UserInfo
     // (Java's `broadcastUserInfo()` on both edges). The mask bit answers the
     // common "not in any swamp" case without the per-zone walk.
-    let (swamp, swamp_event) = if new_mask & crate::data::zone_data::ZoneKind::Swamp.bit() != 0 {
+    let (swamp, swamp_event) = if new_mask & data::zone_data::ZoneKind::Swamp.bit() != 0 {
         super::effect_zones::swamp_at(world, object_id)
     } else {
         (1.0, 0)
@@ -271,14 +271,14 @@ pub(crate) fn revalidate_zone(world: &mut World, object_id: i32, force: bool) {
             crate::game_loop::helpers::send_to_player(
                 world,
                 object_id,
-                crate::network::enter_world::event_trigger(flags.swamp_event, false),
+                network::enter_world::event_trigger(flags.swamp_event, false),
             );
         }
         if swamp_event > 0 {
             crate::game_loop::helpers::send_to_player(
                 world,
                 object_id,
-                crate::network::enter_world::event_trigger(swamp_event, true),
+                network::enter_world::event_trigger(swamp_event, true),
             );
         }
     }
@@ -337,7 +337,7 @@ pub(crate) fn revalidate_zone(world: &mut World, object_id: i32, force: bool) {
         } else {
             !world
                 .objects
-                .get_component::<crate::model::Player>(&object_id)
+                .get_component::<data::model::Player>(&object_id)
                 .is_some_and(|p| p.teleporting)
         };
         if send {
@@ -579,7 +579,7 @@ pub(crate) fn apply_zone_config_for_test(
 }
 
 fn apply_zone_config(world: &World, object_id: i32, pos: (i32, i32, i32), mask: u8) -> u8 {
-    use crate::data::zone_data::ZoneKind;
+    use data::zone_data::ZoneKind;
     let mut mask = mask;
     let peace_bit = ZoneKind::Peace.bit();
     if mask & peace_bit != 0 {
@@ -600,11 +600,11 @@ fn apply_zone_config(world: &World, object_id: i32, pos: (i32, i32, i32), mask: 
     // lasts exactly as long as the ride).
     if world
         .objects
-        .get_component::<crate::model::boat::InVehicle>(&object_id)
+        .get_component::<data::model::boat::InVehicle>(&object_id)
         .is_some_and(|v| {
             world
                 .objects
-                .has_component::<crate::model::boat::Boat>(&v.boat_object_id)
+                .has_component::<data::model::boat::Boat>(&v.boat_object_id)
         })
     {
         mask |= peace_bit;
@@ -733,7 +733,7 @@ fn update_siege_zone_flag(world: &mut World, object_id: i32, walked_out: bool) {
         dismount_for_siege(world, object_id, residence);
     } else if world
         .objects
-        .get_component::<crate::model::Player>(&object_id)
+        .get_component::<data::model::Player>(&object_id)
         .is_some_and(|p| p.mount_type == MOUNT_WYVERN)
     {
         // `onExit` / the zone going inactive: `exitedNoLanding()`.
@@ -779,7 +779,7 @@ pub(crate) fn dismount_for_siege(world: &mut World, object_id: i32, residence: i
     }
     let Some((mount_type, mounted, transform_id, clan_id, leader)) = world
         .objects
-        .get_component::<crate::model::Player>(&object_id)
+        .get_component::<data::model::Player>(&object_id)
         .map(|p| {
             (
                 p.mount_type,
@@ -793,7 +793,7 @@ pub(crate) fn dismount_for_siege(world: &mut World, object_id: i32, residence: i
         return;
     };
     let castle_lord = residence > 0
-        && !crate::data::zone_data::is_fort(residence)
+        && !data::zone_data::is_fort(residence)
         && leader
         && clan_id != 0
         && crate::game_loop::siege::owner_clan_id_opt(world, residence) == Some(clan_id);
@@ -854,7 +854,7 @@ pub(crate) fn is_inside_peace_zone(world: &World, attacker_oid: i32, target_oid:
     {
         return false;
     }
-    let player = |oid: i32| world.objects.get_component::<crate::model::Player>(&oid);
+    let player = |oid: i32| world.objects.get_component::<data::model::Player>(&oid);
     let attacker_player = player(acting_player(world, attacker_oid));
     if world
         .cfg
@@ -868,7 +868,7 @@ pub(crate) fn is_inside_peace_zone(world: &World, attacker_oid: i32, target_oid:
             }
             let flagged = world
                 .objects
-                .get_component::<crate::model::components::combat::PvpState>(&target_oid_player)
+                .get_component::<data::model::components::combat::PvpState>(&target_oid_player)
                 .is_some_and(|s| s.flag > 0);
             if attacker_player.is_some_and(|a| a.reputation < 0) && flagged {
                 return false;
@@ -978,7 +978,7 @@ fn no_pvp_at(world: &World, object_id: i32, (x, y, z): (i32, i32, i32)) -> bool 
         2 => return false,
         1 if world
             .objects
-            .has_component::<crate::model::Player>(&object_id)
+            .has_component::<data::model::Player>(&object_id)
             && pvp::has_siege_state(world, object_id) =>
         {
             return false;
@@ -1003,7 +1003,7 @@ fn combat_zone_messages(
     flags: &ZoneFlags,
     (old_mask, new_mask): (u8, u8),
     geo_mask: u8,
-    pos: &crate::model::components::space::Position,
+    pos: &data::model::components::space::Position,
 ) {
     let pvp = |m: u8| m & ZoneKind::Pvp.bit() != 0 && m & ZoneKind::Peace.bit() == 0;
     let in_arena = geo_mask & ZoneKind::Pvp.bit() != 0;
@@ -1052,7 +1052,7 @@ fn mother_tree_zone_of(world: &World, object_id: i32) -> Option<usize> {
 pub(crate) fn mother_tree_of(
     world: &World,
     object_id: i32,
-) -> Option<&crate::data::zone_data::MotherTreeParams> {
+) -> Option<&data::zone_data::MotherTreeParams> {
     mother_tree_zone_of(world, object_id)
         .and_then(|i| world.data.zone_data.zones[i].mother_tree.as_ref())
 }
@@ -1063,11 +1063,7 @@ pub(crate) fn mother_tree_of(
 /// instance only when it names that instance's template; then it must be
 /// enabled, the level within its band, the class allowed (`targetClass`) and
 /// the race listed when it lists races.
-pub(crate) fn is_affected(
-    world: &World,
-    object_id: i32,
-    zone: &crate::data::zone_data::Zone,
-) -> bool {
+pub(crate) fn is_affected(world: &World, object_id: i32, zone: &data::zone_data::Zone) -> bool {
     let rules = &zone.rules;
     if !rules.check_affected {
         return true;
@@ -1094,7 +1090,7 @@ pub(crate) fn is_affected(
 
 /// `ZoneType.isEnabled()`: the live flag of the kinds that carry one, else
 /// the zone's `default_enabled`.
-fn zone_enabled(zone: &crate::data::zone_data::Zone) -> bool {
+fn zone_enabled(zone: &data::zone_data::Zone) -> bool {
     if let Some(e) = &zone.effect {
         return e.enabled;
     }
@@ -1173,7 +1169,7 @@ pub(crate) fn on_player_logout_inside(world: &mut World, object_id: i32) {
     let foreign = match pvp::active_siege_residence(world, object_id) {
         Some(residence) => {
             let clan_id = crate::game_loop::clans::clan_of_or_zero(world, object_id);
-            let owner = if crate::data::zone_data::is_fort(residence) {
+            let owner = if data::zone_data::is_fort(residence) {
                 world.forts.get(&residence).map_or(0, |f| f.owner_id)
             } else {
                 crate::game_loop::siege::owner_clan_id_opt(world, residence).unwrap_or(0)
@@ -1190,7 +1186,7 @@ pub(crate) fn on_player_logout_inside(world: &mut World, object_id: i32) {
         crate::game_loop::combat::death::restart::town_location(world, object_id, pick)
         && let Some(pos) = world
             .objects
-            .get_component_mut::<crate::model::components::space::Position>(&object_id)
+            .get_component_mut::<data::model::components::space::Position>(&object_id)
     {
         pos.x = x;
         pos.y = y;
@@ -1223,7 +1219,7 @@ pub(crate) fn banish_foreigners(world: &mut World, residence_id: i32, owner_clan
     else {
         return;
     };
-    let fort = crate::data::zone_data::is_fort(residence_id);
+    let fort = data::zone_data::is_fort(residence_id);
     let foreigners: Vec<i32> = world
         .in_game_player_oids()
         .filter(|&oid| {

@@ -18,10 +18,10 @@
 //! switch, not the reason to skip the code.
 
 use crate::game_loop::helpers::send_to_player;
-use crate::model::Player;
-use crate::network::server_packets::{self, SmParam, sm_ids};
 use crate::scheduler::ScheduledTask;
 use crate::world::World;
+use data::model::Player;
+use network::server_packets::{self, SmParam, sm_ids};
 
 use crate::game_loop::helpers::client_for_player;
 
@@ -166,7 +166,7 @@ pub(crate) fn run(world: &mut World, player_object_id: i32) {
 /// `ThreadPool.validate` floor is 0, which is what makes the reference server's
 /// unassigned 0 blow up — see the config field's doc).
 fn reward_period_ticks(world: &World) -> u64 {
-    crate::model::ticks::ms_to_ticks(world.cfg.premium.pc_cafe_reward_time).max(1)
+    data::model::ticks::ms_to_ticks(world.cfg.premium.pc_cafe_reward_time).max(1)
 }
 
 /// The `PcCafeReward` task body: `giveRetailPcCafePont`, then reschedule.
@@ -249,7 +249,7 @@ pub(crate) fn give_point(world: &mut World, player_object_id: i32, exp: f64) {
     let in_zone = |kind: ZoneKind| {
         crate::game_loop::space::zones::has_zone_flag(world, player_object_id, kind)
     };
-    use crate::data::zone_data::ZoneKind;
+    use data::zone_data::ZoneKind;
     if in_zone(ZoneKind::Peace) || in_zone(ZoneKind::Pvp) || in_zone(ZoneKind::Siege) {
         return;
     }

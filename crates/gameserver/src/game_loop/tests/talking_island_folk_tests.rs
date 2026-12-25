@@ -7,8 +7,8 @@ use super::talking_island_tests::{PLAYER, SPOT, npc_here, ti_world};
 use super::*;
 use crate::game_loop::npc::{npc_do_die, npc_id_of, spawn_npc_at, spawn_scripts};
 use crate::game_loop::space::position::pos_of;
-use crate::model::components::stats::Vitals;
-use crate::model::npc::Npc;
+use data::model::components::stats::Vitals;
+use data::model::npc::Npc;
 
 const ROOM: (i32, i32, i32) = (-117_604, 145_048, -7690);
 
@@ -125,7 +125,7 @@ fn the_soldiers_train_and_the_guards_hunt() {
     assert!(
         world
             .objects
-            .has_component::<crate::model::components::combat::Immobilized>(&golem)
+            .has_component::<data::model::components::combat::Immobilized>(&golem)
     );
     game_loop::npc::despawn_npc_by_oid(&mut world, golem);
     // The Training Dummy is a `Folk`, whose `FolkStatus.reduceHp` does
@@ -135,9 +135,9 @@ fn the_soldiers_train_and_the_guards_hunt() {
         pass(&mut world, 1);
         struck.0 |= world
             .objects
-            .get_component::<crate::model::npc::NpcAi>(&soldier)
+            .get_component::<data::model::npc::NpcAi>(&soldier)
             .is_some_and(|ai| {
-                ai.intention == crate::model::npc::NpcIntention::Attack
+                ai.intention == data::model::npc::NpcIntention::Attack
                     && game_loop::npc::npc_id_of(&world, ai.target) == Some(33023)
             });
         let v = world.objects.get_component::<Vitals>(&prey);

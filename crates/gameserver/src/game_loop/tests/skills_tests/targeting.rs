@@ -221,7 +221,7 @@ fn skill_mid_swing_is_queued_until_swing_end() {
     let (npc, extra) = model::npc::Npc::for_test(npc_oid, 40001, 30, 0, 0, 100_000, 30);
     world.npc_regions.insert(extra.1.0, npc_oid);
     world.objects.spawn(npc_oid, (npc, extra));
-    let cs = crate::model::npc_stats::npc_combat_stats(
+    let cs = data::model::npc_stats::npc_combat_stats(
         world.data.npc_data.get(40001).unwrap(),
         &world.data.stat_bonus,
     );
@@ -384,7 +384,7 @@ fn queued_skill_on_far_retarget_walks_into_range_after_cast() {
     let (npc, extra) = model::npc::Npc::for_test(far, 40001, 900, 0, 0, 5000, 30);
     world.npc_regions.insert(extra.1.0, far);
     world.objects.spawn(far, (npc, extra));
-    let cs = crate::model::npc_stats::npc_combat_stats(
+    let cs = data::model::npc_stats::npc_combat_stats(
         world.data.npc_data.get(40001).unwrap(),
         &world.data.stat_bonus,
     );
@@ -498,7 +498,7 @@ fn far_retarget_after_target_cancel_walks_into_range() {
     let (npc, extra) = model::npc::Npc::for_test(far, 40001, 900, 0, 0, 5000, 30);
     world.npc_regions.insert(extra.1.0, far);
     world.objects.spawn(far, (npc, extra));
-    let cs = crate::model::npc_stats::npc_combat_stats(
+    let cs = data::model::npc_stats::npc_combat_stats(
         world.data.npc_data.get(40001).unwrap(),
         &world.data.stat_bonus,
     );
@@ -582,7 +582,7 @@ fn queued_far_retarget_with_real_datapack_timings() {
         let (npc, extra) = model::npc::Npc::for_test(oid, 20001, x, 0, 0, 5000, 30);
         world.npc_regions.insert(extra.1.0, oid);
         world.objects.spawn(oid, (npc, extra));
-        let cs = crate::model::npc_stats::npc_combat_stats(
+        let cs = data::model::npc_stats::npc_combat_stats(
             world.data.npc_data.get(20001).unwrap(),
             &world.data.stat_bonus,
         );
@@ -750,7 +750,7 @@ fn enemy_not_refuses_a_hostile_target() {
     let (npc, extra) = model::npc::Npc::for_test(npc_oid, 20001, 50, 0, 0, 1000, 30);
     world.npc_regions.insert(extra.1.0, npc_oid);
     world.objects.spawn(npc_oid, (npc, extra));
-    let cs = crate::model::npc_stats::npc_combat_stats(
+    let cs = data::model::npc_stats::npc_combat_stats(
         world.data.npc_data.get(20001).unwrap(),
         &world.data.stat_bonus,
     );

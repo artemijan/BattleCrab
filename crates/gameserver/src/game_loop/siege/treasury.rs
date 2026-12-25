@@ -20,15 +20,15 @@
 //! every add a no-op returning `false`, so seed money spent at a castle nobody
 //! holds simply vanishes (and the tax cascade skips a liege with no owner).
 
-use crate::db::DbCommand;
 use crate::game_loop::character::inventory;
-use crate::model::castle::TaxType;
 use crate::world::World;
+use data::model::castle::TaxType;
+use db::DbCommand;
 
 /// Java `Castle.getTaxPercent(type)` by castle id — [`Castle::tax_percent`]
 /// for the castle's current side. An unknown castle taxes nothing.
 ///
-/// [`Castle::tax_percent`]: crate::model::castle::Castle::tax_percent
+/// [`Castle::tax_percent`]: data::model::castle::Castle::tax_percent
 pub(crate) fn tax_percent(world: &World, castle_id: i32, tax_type: TaxType) -> i32 {
     world
         .castle(castle_id)
@@ -53,7 +53,7 @@ pub(crate) fn npc_tax_castle(world: &World, npc_oid: i32) -> Option<i32> {
     }
     let pos = world
         .objects
-        .get_component::<crate::model::components::space::Position>(&npc_oid)?;
+        .get_component::<data::model::components::space::Position>(&npc_oid)?;
     world
         .data
         .zone_data
@@ -197,14 +197,12 @@ pub(crate) fn remove_circlet(world: &mut World, member_oid: i32, castle_id: i32)
     }
     if !world
         .objects
-        .has_component::<crate::model::inventory::Inventory>(&member_oid)
+        .has_component::<data::model::inventory::Inventory>(&member_oid)
     {
-        let _ = world
-            .db
-            .send(crate::db::DbCommand::DeleteOwnerItemsByItemId {
-                owner_id: member_oid,
-                item_id: circlet_id,
-            });
+        let _ = world.db.send(db::DbCommand::DeleteOwnerItemsByItemId {
+            owner_id: member_oid,
+            item_id: circlet_id,
+        });
         return;
     }
     // `if (circlet.isEquipped()) unEquipItemInSlot(...)` — a worn circlet is
@@ -212,7 +210,7 @@ pub(crate) fn remove_circlet(world: &mut World, member_oid: i32, castle_id: i32)
     // referencing a deleted object.
     let equipped_oid = world
         .objects
-        .get_component::<crate::model::inventory::Inventory>(&member_oid)
+        .get_component::<data::model::inventory::Inventory>(&member_oid)
         .and_then(|inv| {
             inv.equipped_items()
                 .into_iter()
@@ -222,7 +220,7 @@ pub(crate) fn remove_circlet(world: &mut World, member_oid: i32, castle_id: i32)
     if let Some(oid) = equipped_oid
         && let Some(inv) = world
             .objects
-            .get_component_mut::<crate::model::inventory::Inventory>(&member_oid)
+            .get_component_mut::<data::model::inventory::Inventory>(&member_oid)
     {
         inv.unequip_item(oid);
     }
@@ -257,8 +255,8 @@ pub(crate) fn remove_circlets_from_clan(world: &mut World, clan_id: i32, castle_
 // rentable teleport / support / regen services the chamberlain console sells.
 // ---------------------------------------------------------------------------
 
-use crate::model::castle::CastleFunc;
 use crate::scheduler::ScheduledTask;
+use data::model::castle::CastleFunc;
 
 /// The active function of `func_type` on a castle, if rented.
 pub(crate) fn castle_function(world: &World, castle_id: i32, func_type: i32) -> Option<CastleFunc> {
@@ -314,7 +312,7 @@ pub(crate) fn arm_castle_function_renewals(world: &mut World) {
     funcs.sort_by_key(|(k, _)| *k);
     for ((castle_id, func_type), func) in funcs {
         world.scheduler.schedule(
-            world.tick + crate::model::ticks::ms_to_ticks((func.end_time - now).max(0)) + 1,
+            world.tick + data::model::ticks::ms_to_ticks((func.end_time - now).max(0)) + 1,
             ScheduledTask::CastleFunctionRenew {
                 castle_id,
                 func_type,
@@ -427,7 +425,7 @@ pub(crate) fn handle_function_renew(
     };
     put_castle_function(world, castle_id, func_type, renewed);
     world.scheduler.schedule(
-        world.tick + crate::model::ticks::ms_to_ticks(rate),
+        world.tick + data::model::ticks::ms_to_ticks(rate),
         ScheduledTask::CastleFunctionRenew {
             castle_id,
             func_type,
@@ -469,7 +467,7 @@ fn find_upgradable_door(world: &World, door_id: i32) -> Option<i32> {
     world.door_regions.values().flatten().copied().find(|oid| {
         world
             .objects
-            .get_component::<crate::model::door::Door>(oid)
+            .get_component::<data::model::door::Door>(oid)
             .is_some_and(|d| d.door_id == door_id)
     })
 }
@@ -496,7 +494,7 @@ fn apply_door_upgrade(world: &mut World, door_id: i32, ratio: i32) {
     if let Some(oid) = oid
         && let Some(d) = world
             .objects
-            .get_component_mut::<crate::model::door::Door>(&oid)
+            .get_component_mut::<data::model::door::Door>(&oid)
     {
         d.current_hp = base * ratio.max(1);
     }
@@ -547,7 +545,7 @@ pub(crate) fn remove_upgrade(world: &mut World, castle_id: i32) {
     for oid in super::doors::castle_door_oids(world, castle_id) {
         let Some(door_id) = world
             .objects
-            .get_component::<crate::model::door::Door>(&oid)
+            .get_component::<data::model::door::Door>(&oid)
             .map(|d| d.door_id)
         else {
             continue;
@@ -561,7 +559,7 @@ pub(crate) fn remove_upgrade(world: &mut World, castle_id: i32) {
             .unwrap_or(0);
         if let Some(d) = world
             .objects
-            .get_component_mut::<crate::model::door::Door>(&oid)
+            .get_component_mut::<data::model::door::Door>(&oid)
         {
             d.current_hp = d.current_hp.min(base);
         }

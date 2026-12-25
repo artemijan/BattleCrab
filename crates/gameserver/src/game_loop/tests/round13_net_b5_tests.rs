@@ -5,9 +5,9 @@
 
 use super::*;
 
-use crate::model::components::player::ZoneBuilder;
-use crate::model::components::stats::Speeds;
-use crate::model::inventory::{Inventory, OpenSlots};
+use data::model::components::player::ZoneBuilder;
+use data::model::components::stats::Speeds;
+use data::model::inventory::{Inventory, OpenSlots};
 
 const OWNER: i32 = 9301;
 const CID: u32 = 1;
@@ -66,7 +66,7 @@ const PANTHER: i32 = 14799;
 
 fn summon_world() -> (World, db::CmdRx, UnboundedReceiver<LoginLinkCommand>) {
     let (mut world, db, l) = combat_test_world();
-    let mut t = crate::data::npc_data::default_template(PANTHER);
+    let mut t = data::npc_data::default_template(PANTHER);
     t.type_name = "Servitor".into();
     t.name = "Panther".into();
     t.level = 20;
@@ -201,7 +201,7 @@ fn any_dialog_answer_settles_a_pending_mercenary_placement() {
     {
         let p = world.objects.get_component_mut::<Player>(&OWNER).unwrap();
         p.pending_mercenary_ticket = Some(4321);
-        p.summon_request = Some(crate::model::SummonRequest {
+        p.summon_request = Some(data::model::SummonRequest {
             summoner_object_id: 5555,
             x: 0,
             y: 0,
@@ -269,7 +269,7 @@ fn enable_offline_with_a_store(world: &mut World) {
     cfg.enable_offline_command = true;
     world.objects.add_components(
         &OWNER,
-        crate::model::components::commerce::PrivateStore {
+        data::model::components::commerce::PrivateStore {
             items: Vec::new(),
             title: "shop".into(),
             packaged: false,
@@ -293,7 +293,7 @@ fn the_offline_exit_is_refused_aboard_a_vehicle() {
     enable_offline_with_a_store(&mut world);
     world.objects.add_components(
         &OWNER,
-        crate::model::boat::InVehicle {
+        data::model::boat::InVehicle {
             boat_object_id: 77,
             seat_x: 0,
             seat_y: 0,
@@ -319,7 +319,7 @@ fn the_offline_exit_is_refused_with_an_item_window_open() {
     assert!(crate::game_loop::net::can_logout(&world, OWNER));
     world.objects.add_components(
         &OWNER,
-        crate::model::components::commerce::EnchantItemAttributeRequest {
+        data::model::components::commerce::EnchantItemAttributeRequest {
             stone_oid: 0,
             processing: false,
         },
@@ -353,7 +353,7 @@ fn custom_row(items: &str) -> db::CustomMailRow {
 /// sent back. One without items stays `REGULAR`.
 #[test]
 fn a_custom_mail_with_items_is_a_prime_shop_gift() {
-    use crate::model::mail::MailType;
+    use data::model::mail::MailType;
     let (mut world, _tx, _db, _l) = test_world();
     world.id_pool = 0x4C10_0000..0x4C10_0100;
     let _rx = ingame_player(&mut world, CID, OWNER, 0, 0, 0);

@@ -6,22 +6,22 @@ use super::in_siege_zone;
 use super::online_members;
 use super::refuse_if_busy;
 use super::refuse_if_clanless;
-use crate::db::DbCommand;
 use crate::game_loop::clans::clan_of_or_zero;
 use crate::game_loop::helpers;
+use db::DbCommand;
 
 use crate::game_loop::helpers::send_sm_bare_to_client as send_sm;
 use crate::game_loop::helpers::send_sm_to_player as send_sm_with;
 
-use crate::model::Player;
-use crate::network::server_packets;
-use crate::network::server_packets::SmParam;
-use crate::network::server_packets::sm_ids;
 use crate::world::World;
 use commons::network::PacketReader;
 use commons::util::now_millis;
+use data::model::Player;
+use network::server_packets;
+use network::server_packets::SmParam;
+use network::server_packets::sm_ids;
 
-use crate::model::clan::{
+use data::model::clan::{
     ALLY_PENALTY_TYPE_CLAN_DISMISSED, ALLY_PENALTY_TYPE_CLAN_LEAVED,
     ALLY_PENALTY_TYPE_DISMISS_CLAN, ALLY_PENALTY_TYPE_DISSOLVE_ALLY,
 };
@@ -236,8 +236,7 @@ pub(crate) fn handle_dissolve_ally(world: &mut World, client_id: u32, player_oid
         return;
     }
 
-    let dissolved =
-        crate::network::enter_world::system_message(sm_ids::THE_ALLIANCE_HAS_BEEN_DISSOLVED);
+    let dissolved = network::enter_world::system_message(sm_ids::THE_ALLIANCE_HAS_BEEN_DISSOLVED);
     broadcast_to_ally(world, ally_id, &dissolved);
 
     // `changeAllyCrest(0, false)`: the crest goes from the table and from
@@ -416,7 +415,7 @@ fn check_ally_join_condition(world: &World, requestor_oid: i32, target_oid: i32)
     let both_in_siege = [requestor_oid, target_oid].iter().all(|&oid| {
         world
             .objects
-            .get_component::<crate::model::components::space::Position>(&oid)
+            .get_component::<data::model::components::space::Position>(&oid)
             .is_some_and(|pos| {
                 world
                     .data
@@ -470,7 +469,7 @@ pub(crate) fn handle_request_join_ally(world: &mut World, client_id: u32, body: 
     // included — it gets an invite no one can answer, as in Java.
     if !world
         .objects
-        .has_component::<crate::model::Player>(&target_oid)
+        .has_component::<data::model::Player>(&target_oid)
     {
         send_sm_with(
             world,
@@ -500,7 +499,7 @@ pub(crate) fn handle_request_join_ally(world: &mut World, client_id: u32, body: 
         world,
         player,
         target_oid,
-        crate::model::components::social::RequestKind::AllyInvite { ally_id },
+        data::model::components::social::RequestKind::AllyInvite { ally_id },
         crate::game_loop::party::REQUEST_TIMEOUT_TICKS,
     );
     send_sm_with(
@@ -537,7 +536,7 @@ pub(crate) fn handle_request_answer_join_ally(world: &mut World, client_id: u32,
     let Some(req) = crate::game_loop::party::partner_request(world, player) else {
         return;
     };
-    let crate::model::components::social::RequestKind::AllyInvite { ally_id } = req.kind else {
+    let data::model::components::social::RequestKind::AllyInvite { ally_id } = req.kind else {
         return;
     };
     if !req.answerer {

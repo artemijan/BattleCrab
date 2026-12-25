@@ -7,11 +7,11 @@ use super::round31_backlog_tail_tests::{
 };
 use super::*;
 use crate::game_loop::space::position;
-use crate::geo::worker::PathEvent;
-use crate::model::components::space::{MoveToPawnState, PathWait};
-use crate::model::components::stats::{ExpertisePenalty, WeightPenalty};
-use crate::model::npc::NpcAi;
-use crate::network::server_packets::opcodes;
+use data::model::components::space::{MoveToPawnState, PathWait};
+use data::model::components::stats::{ExpertisePenalty, WeightPenalty};
+use data::model::npc::NpcAi;
+use geo::worker::PathEvent;
+use network::server_packets::opcodes;
 
 const MOB: i32 = 32_301;
 const MOB_ID: i32 = 93_201;
@@ -27,11 +27,7 @@ fn a_stop_during_a_path_search_drops_the_search() {
     let (mut world, ..) = test_world();
     Arc::get_mut(&mut world.geo)
         .expect("geo Arc not shared yet")
-        .set_region(
-            20,
-            18,
-            crate::geo::synthetic_region(crate::geo::fence_column),
-        );
+        .set_region(20, 18, geo::synthetic_region(geo::fence_column));
     let (tx, paths) = std::sync::mpsc::channel();
     world.path = tx;
     let mut rx = ingame_player(&mut world, 1, ME, 8, 16_008, 0);
@@ -121,10 +117,10 @@ fn an_expertise_rune_at_login_is_in_place_before_the_penalty() {
     world.data.item_data = dist::items_owned();
     world.data.skill_data = dist::skills_owned();
     world.cfg.character.expertise_penalty = true;
-    let mut t = crate::data::item_data::template::ItemTemplate::default();
+    let mut t = data::item_data::template::ItemTemplate::default();
     t.item_id = RUNE;
     t.name = "Rune".into();
-    t.etc_item_type = crate::data::item_data::kinds::EtcItemType::EnchtAttrRune;
+    t.etc_item_type = data::item_data::kinds::EtcItemType::EnchtAttrRune;
     t.item_skills = vec![(17569, 1)];
     world.data.item_data.insert_for_test(t);
 
@@ -159,14 +155,14 @@ fn an_expertise_rune_at_login_is_in_place_before_the_penalty() {
 fn a_weight_band_at_login_is_listed_as_4270() {
     const BRICK: i32 = 9602;
     let (mut world, _db_tx, _db_rx, _link_rx) = test_world();
-    let mut t = crate::data::item_data::template::ItemTemplate::default();
+    let mut t = data::item_data::template::ItemTemplate::default();
     t.item_id = BRICK;
     t.name = "Brick".into();
     t.weight = 1000;
     t.is_stackable = true;
     world.data.item_data.insert_for_test(t);
     world.data.skill_data = dist::skills_owned();
-    world.data.stat_bonus = crate::data::StatBonus::load_from(crate::data::DIST_GAME).into();
+    world.data.stat_bonus = data::StatBonus::load_from(data::DIST_GAME).into();
 
     let pkts = log_in(
         &mut world,

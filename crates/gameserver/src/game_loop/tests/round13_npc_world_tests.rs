@@ -3,10 +3,10 @@
 
 use super::*;
 
-use crate::data::npc_data::MinionHolder;
 use crate::game_loop::npc::minions::{self, MinionOf};
-use crate::model::components::stats::Vitals;
-use crate::model::npc::{AggroInfo, AggroList, Npc, NpcAi, NpcIntention};
+use data::model::components::stats::Vitals;
+use data::model::npc::{AggroInfo, AggroList, Npc, NpcAi, NpcIntention};
+use data::npc_data::MinionHolder;
 
 const PLAYER: i32 = 2001;
 const CID: u32 = 1;
@@ -17,8 +17,8 @@ const MINION_ID: i32 = 43003;
 const CHEST_ID: i32 = 43004;
 pub(super) const LEADER_OID: i32 = NPC_OID;
 
-fn template(id: i32, type_name: &str) -> crate::data::npc_data::NpcTemplate {
-    let mut t = crate::data::npc_data::default_template(id);
+fn template(id: i32, type_name: &str) -> data::npc_data::NpcTemplate {
+    let mut t = data::npc_data::default_template(id);
     t.type_name = type_name.into();
     t.name = format!("Npc {id}");
     t.level = 20;
@@ -105,7 +105,7 @@ fn a_struck_guard_brings_the_guards_around_it() {
 #[test]
 fn a_monster_aimed_at_a_player_casts_no_buff() {
     use crate::game_loop::npc::cast::monster_buff_on_player;
-    use crate::model::components::combat::Casting;
+    use data::model::components::combat::Casting;
     let (mut world, _db, _l) = combat_test_world();
     let _out = ingame_caster(&mut world, CID, PLAYER, 0, 0);
     add_test_npc(&mut world, NPC_OID, 40001, "Monster", 5, 50, 0, 0);
@@ -278,7 +278,7 @@ fn a_diff_mp_reward_pays_whole_points_a_tick() {
     add_test_npc(&mut world, NPC_OID, 20001, "Monster", 5, 100, 0, 0);
     let _rx = ingame_player(&mut world, 1, 3001, 0, 0, 0);
     let mut t = world.data.npc_data.get(20001).unwrap().clone();
-    t.mp_reward = Some(crate::data::npc_data::MpReward {
+    t.mp_reward = Some(data::npc_data::MpReward {
         value: 53,
         percent: false,
         ticks: 10,
@@ -293,7 +293,7 @@ fn a_diff_mp_reward_pays_whole_points_a_tick() {
     let mp = |world: &World| world.objects.get_component::<Vitals>(&3001).unwrap().cur_mp;
 
     crate::game_loop::npc::mp_reward::on_npc_death(&mut world, NPC_OID, 3001);
-    let period = crate::model::ticks::ms_to_ticks(world.cfg.character.effect_tick_ratio_ms);
+    let period = data::model::ticks::ms_to_ticks(world.cfg.character.effect_tick_ratio_ms);
     advance_ticks(&mut world, period);
     assert_eq!(mp(&world), 5.0, "one tick: 53 / 10 = 5");
     advance_ticks(&mut world, period * 20);

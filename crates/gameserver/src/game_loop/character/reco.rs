@@ -11,10 +11,10 @@ use crate::game_loop::helpers::send_to_player;
 use commons::network::PacketReader;
 
 use crate::game_loop::helpers::send_sm_to_player as send_sm;
-use crate::model::Player;
-use crate::network::server_packets::{self, SmParam, sm_ids};
 use crate::scheduler::ScheduledTask;
 use crate::world::World;
+use data::model::Player;
+use network::server_packets::{self, SmParam, sm_ids};
 
 /// Java `RecoGiveTask` initial delay: 2 h (`scheduleAtFixedRate(…, 7_200_000,
 /// …)`), in 100 ms ticks.
@@ -294,7 +294,7 @@ pub(crate) fn start_reco_give_task(world: &mut World, player_object_id: i32) {
 /// a DB command). One sub-step of the daily reset (`daily_tasks`).
 pub(crate) fn reset_recommends(world: &mut World) {
     // Offline population (Java's two UPDATE statements).
-    let _ = world.db.send(crate::db::DbCommand::ResetRecommends);
+    let _ = world.db.send(db::DbCommand::ResetRecommends);
 
     // Online players: `setRecomLeft(0)`, `setRecomHave(rec_have - 20)`, then
     // ExVoteSystemInfo + broadcastUserInfo.

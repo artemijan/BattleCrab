@@ -8,7 +8,7 @@
 //! otherwise unused and is the reminder).
 
 use crate::game_loop::quests::{QuestCtx, QuestScript, QuestType};
-use crate::model::quest::state;
+use data::model::quest::state;
 
 const FILAUR: i32 = 30535;
 const TEREDOR: i32 = 25785;

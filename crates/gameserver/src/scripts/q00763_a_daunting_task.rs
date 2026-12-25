@@ -14,8 +14,8 @@
 
 use super::q10751_winds_of_fate_encounters::TOP_CENTER;
 use crate::game_loop::quests::{QuestCtx, QuestScript};
-use crate::model::quest::state;
-use crate::network::server_packets::quest_sounds;
+use data::model::quest::state;
+use network::server_packets::quest_sounds;
 
 pub const QUEST_NAME: &str = "Q00763_ADauntingTask";
 

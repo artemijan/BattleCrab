@@ -12,13 +12,13 @@
 //! removed skills, or a remove-then-reapply at a new level), and re-resolving
 //! seven components per call would turn one lookup into N.
 
-use crate::data::GameData;
-use crate::model::Player;
-use crate::model::components;
+use data::GameData;
+use data::model::Player;
+use data::model::components;
 
-use crate::model::inventory::Inventory;
-use crate::model::skill::active_buff::ActiveBuff;
 use crate::world::World;
+use data::model::inventory::Inventory;
+use data::model::skill::active_buff::ActiveBuff;
 
 /// A resolved buff-editing borrow. Obtain one with [`with_stat_ctx`].
 pub(crate) struct StatCtx<'a> {

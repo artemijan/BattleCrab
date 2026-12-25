@@ -10,9 +10,6 @@ use super::skills::acquire::handle_request_acquire_skill;
 use super::skills::cast::*;
 use super::skills::*;
 use super::space::position::*;
-use crate::data::spawn_data::{NpcSpawnDef, SpawnGroup, SpawnTemplate, Territory};
-use crate::data::{GameData, MultisellData};
-use crate::db::DbEvent;
 use crate::game_loop::character::inventory;
 use crate::game_loop::combat::death::handle_request_restart_point;
 use crate::game_loop::npc::ai;
@@ -21,35 +18,39 @@ use crate::game_loop::space::visibility;
 use crate::game_loop::space::zones;
 use crate::game_loop::tasks::apply_due_tasks;
 use crate::game_loop::{combat, items};
-use crate::geo::worker::PathRequest;
-use crate::loginlink::LoginLinkCommand;
-use crate::loginlink::SessionKey;
-use crate::model::char_data::CharData;
-use crate::model::char_data::FriendInfo;
-use crate::model::clan::Clan;
-use crate::model::components::combat::{Casting, Intent, TargetRef};
-use crate::model::components::player::{AdminFlags, LastFolkNpc};
-use crate::model::components::player::{Macros, Shortcuts};
-use crate::model::components::skills::{Buffs, Reuses, SkillBook};
-use crate::model::components::social::Friends;
-use crate::model::components::social::{PartyRef, PendingRequest};
-use crate::model::components::space::{ClientPos, Movement, Position};
-use crate::model::components::stats::{CombatStats, PlayerVitals, Speeds, Vitals};
-use crate::model::formulas;
-use crate::model::inventory::Inventory;
-use crate::model::npc::{AggroList, NpcAi, NpcIntention};
-use crate::model::party::LootRule;
-use crate::model::shortcut::{Macro, MacroCmd, MacroType, Shortcut, ShortcutType};
-use crate::model::skill::Skill;
-use crate::model::skill::target::{AffectObject, AffectScope, OperateType, TargetType};
-use crate::model::stats::Stat;
-use crate::model::{Player, PlayerData};
-use crate::network::client_packets::{self as cp, opcodes as cop};
-use crate::network::server_packets;
 use crate::session::{ClientSession, Session};
 use crate::world::World;
-use crate::{db, game_loop, model, session};
+use crate::{game_loop, session};
 use commons::network::PacketWriter;
+use data::model;
+use data::model::char_data::CharData;
+use data::model::char_data::FriendInfo;
+use data::model::clan::Clan;
+use data::model::components::combat::{Casting, Intent, TargetRef};
+use data::model::components::player::{AdminFlags, LastFolkNpc};
+use data::model::components::player::{Macros, Shortcuts};
+use data::model::components::skills::{Buffs, Reuses, SkillBook};
+use data::model::components::social::Friends;
+use data::model::components::social::{PartyRef, PendingRequest};
+use data::model::components::space::{ClientPos, Movement, Position};
+use data::model::components::stats::{CombatStats, PlayerVitals, Speeds, Vitals};
+use data::model::formulas;
+use data::model::inventory::Inventory;
+use data::model::npc::{AggroList, NpcAi, NpcIntention};
+use data::model::party::LootRule;
+use data::model::shortcut::{Macro, MacroCmd, MacroType, Shortcut, ShortcutType};
+use data::model::skill::Skill;
+use data::model::skill::target::{AffectObject, AffectScope, OperateType, TargetType};
+use data::model::stats::Stat;
+use data::model::{Player, PlayerData};
+use data::spawn_data::{NpcSpawnDef, SpawnGroup, SpawnTemplate, Territory};
+use data::{GameData, MultisellData};
+use db::DbEvent;
+use geo::worker::PathRequest;
+use network::client_packets::{self as cp, opcodes as cop};
+use network::loginlink::LoginLinkCommand;
+use network::loginlink::SessionKey;
+use network::server_packets;
 use std::sync::Arc;
 use std::time::Duration;
 use tokio::sync::mpsc::{UnboundedReceiver, UnboundedSender};
@@ -517,15 +518,15 @@ mod wyvern_tests;
 mod zone_kinds_tests;
 mod zones_tests;
 
-/// The dist catalogues — see [`crate::data::dist`]. Re-exported here because
+/// The dist catalogues — see [`data::dist`]. Re-exported here because
 /// nearly every user is a `game_loop::tests` module and `dist::skills()` reads
 /// better in them than the full path.
-pub(super) use crate::data::dist;
+pub(super) use data::dist;
 
 /// `World::new` with the scripts put in (`scripts::install`), as the boot
 /// builds it. Every fixture world starts here.
 pub(crate) fn new_world(
-    link: crate::loginlink::CommandTx,
+    link: network::loginlink::CommandTx,
     max_characters_per_account: i32,
     delete_days: i32,
     starting_adena: i64,
@@ -558,7 +559,7 @@ fn test_world() -> (
     // See `FloodProtectorsConfig::disabled`: fixtures drive a whole interaction
     // from a single game tick, which the shipped 1 s `Transaction` window would
     // refuse. `flood_tests` turns the protector back on to exercise it.
-    world.cfg.flood_protector = crate::config::FloodProtectorsConfig::disabled();
+    world.cfg.flood_protector = data::config::FloodProtectorsConfig::disabled();
     (world, db_tx, db_rx, link_rx)
 }
 /// The `General.ini` values a test world must carry.
@@ -613,8 +614,8 @@ fn apply_dist_general_config(world: &mut World) {
     world.cfg.general.allow_boat = true;
     world.cfg.general.allow_cursed_weapons = true;
     world.cfg.general.boat_broadcast_radius = 20_000;
-    world.cfg.general.trade_chat = crate::config::general::ChatScope::Region;
-    world.cfg.general.global_chat = crate::config::general::ChatScope::Region;
+    world.cfg.general.trade_chat = data::config::general::ChatScope::Region;
+    world.cfg.general.global_chat = data::config::general::ChatScope::Region;
     // Instances: both differ from the derived default. `EjectDeadPlayerTime`
     // at 0 disables the eject entirely, and `RestorePlayerInstance` at false
     // takes the *other* logout branch — either would make a fixture measure a
@@ -795,7 +796,7 @@ fn pcs(world: &World, oid: i32) -> CombatStats {
 }
 
 fn register_cube(world: &mut World, cube: i32) {
-    let mut t = crate::data::npc_data::default_template(cube);
+    let mut t = data::npc_data::default_template(cube);
     t.type_name = "Folk".into();
     world.data.npc_data.insert_for_test(t);
 }
@@ -851,8 +852,8 @@ fn skill_learn(
     name: &str,
     get_level: i32,
     level_up_sp: i64,
-) -> crate::data::skill_tree::SkillLearn {
-    crate::data::skill_tree::SkillLearn {
+) -> data::skill_tree::SkillLearn {
+    data::skill_tree::SkillLearn {
         skill_id,
         skill_level,
         name: name.into(),
@@ -874,8 +875,8 @@ fn item_row_at(
     count: i64,
     loc: &str,
     loc_data: i32,
-) -> crate::model::char_data::ItemRow {
-    crate::model::char_data::ItemRow {
+) -> data::model::char_data::ItemRow {
+    data::model::char_data::ItemRow {
         object_id,
         item_id,
         count,
@@ -898,7 +899,7 @@ fn item_row_at(
 
 /// [`item_row_at`] worn in a paperdoll slot named by its raw index, for the
 /// fixtures that spell the slot as a number rather than a [`PaperdollSlot`].
-fn paperdoll_row(object_id: i32, item_id: i32, slot: i32) -> crate::model::char_data::ItemRow {
+fn paperdoll_row(object_id: i32, item_id: i32, slot: i32) -> data::model::char_data::ItemRow {
     item_row_at(object_id, item_id, 1, "PAPERDOLL", slot)
 }
 
@@ -906,7 +907,7 @@ fn paperdoll_row(object_id: i32, item_id: i32, slot: i32) -> crate::model::char_
 /// so a test can build a bag through the real add/equip logic and then load a
 /// character from it. Worn items land in "PAPERDOLL" at their slot, the rest in
 /// "INVENTORY".
-fn inventory_rows(inv: &Inventory) -> Vec<crate::model::char_data::ItemRow> {
+fn inventory_rows(inv: &Inventory) -> Vec<data::model::char_data::ItemRow> {
     inv.items()
         .iter()
         .map(|it| {
@@ -932,7 +933,7 @@ fn item_row(
     item_id: i32,
     count: i64,
     slot: model::inventory::PaperdollSlot,
-) -> crate::model::char_data::ItemRow {
+) -> data::model::char_data::ItemRow {
     item_row_at(object_id, item_id, count, "PAPERDOLL", slot as i32)
 }
 
@@ -984,7 +985,7 @@ fn served_html(rx: &mut UnboundedReceiver<bytes::Bytes>) -> Option<String> {
 }
 fn test_territory() -> Territory {
     Territory {
-        form: crate::data::spawn_data::ZoneForm::Cuboid {
+        form: data::spawn_data::ZoneForm::Cuboid {
             x1: -500,
             x2: 500,
             y1: -500,
@@ -1159,7 +1160,7 @@ fn dummy_char(object_id: i32, name: &str) -> CharData {
         prime_points: 0,
         account_vars: Vec::new(),
         title: String::new(),
-        title_color: crate::model::APPEARANCE_DEFAULT_TITLE_COLOR,
+        title_color: data::model::APPEARANCE_DEFAULT_TITLE_COLOR,
         friend_memos: Vec::new(),
         premium_items: Vec::new(),
         contacts: Vec::new(),
@@ -1196,12 +1197,12 @@ fn dummy_char(object_id: i32, name: &str) -> CharData {
     }
 }
 
-fn human_fighter_template() -> crate::data::player_template::PlayerTemplate {
+fn human_fighter_template() -> data::player_template::PlayerTemplate {
     let mut hp_table = vec![0.0; 90];
     let mut mp_table = vec![0.0; 90];
     hp_table[1] = 80.0;
     mp_table[1] = 30.0;
-    crate::data::player_template::PlayerTemplate {
+    data::player_template::PlayerTemplate {
         class_id: 0,
         base_str: 40,
         base_dex: 30,
@@ -1267,30 +1268,29 @@ async fn character_create_inserts_into_real_schema() {
     let (link_tx, _link_rx) = tokio::sync::mpsc::unbounded_channel();
     let data = GameData {
         root: String::new(),
-        experience: crate::data::ExperienceData::empty().into(),
-        player_templates: crate::data::PlayerTemplateData::from_vec(vec![human_fighter_template()])
-            .into(),
-        skill_trees: crate::data::SkillTreeData::empty().into(),
-        sell_buff_data: crate::data::sell_buff_data::SellBuffData::default().into(),
+        experience: data::ExperienceData::empty().into(),
+        player_templates: data::PlayerTemplateData::from_vec(vec![human_fighter_template()]).into(),
+        skill_trees: data::SkillTreeData::empty().into(),
+        sell_buff_data: data::sell_buff_data::SellBuffData::default().into(),
         beauty_shop: Default::default(),
         seed_of_destruction: Default::default(),
-        pledge_skill_trees: crate::data::PledgeSkillTreeData::empty().into(),
-        stat_bonus: crate::data::StatBonus::empty().into(),
-        action_data: crate::data::ActionData::empty().into(),
-        item_data: crate::data::ItemData::empty().into(),
-        initial_equipment: crate::data::InitialEquipmentData::empty().into(),
-        initial_shortcuts: crate::data::InitialShortcutData::empty().into(),
-        skill_data: crate::data::SkillData::empty().into(),
-        npc_data: crate::data::NpcData::empty().into(),
-        cubic_data: crate::data::CubicData::empty().into(),
-        fishing_data: crate::data::FishingData::empty().into(),
+        pledge_skill_trees: data::PledgeSkillTreeData::empty().into(),
+        stat_bonus: data::StatBonus::empty().into(),
+        action_data: data::ActionData::empty().into(),
+        item_data: data::ItemData::empty().into(),
+        initial_equipment: data::InitialEquipmentData::empty().into(),
+        initial_shortcuts: data::InitialShortcutData::empty().into(),
+        skill_data: data::SkillData::empty().into(),
+        npc_data: data::NpcData::empty().into(),
+        cubic_data: data::CubicData::empty().into(),
+        fishing_data: data::FishingData::empty().into(),
         pet_data: Default::default(),
         npc_ai_skills: Default::default(),
-        spawn_data: crate::data::SpawnData::empty().into(),
-        hit_condition_bonus: crate::data::HitConditionBonusData::default().into(),
-        karma: crate::data::KarmaLossData::empty().into(),
-        enchant_hp_bonus: crate::data::EnchantHpBonusData::empty().into(),
-        ensoul: crate::data::EnsoulData::empty().into(),
+        spawn_data: data::SpawnData::empty().into(),
+        hit_condition_bonus: data::HitConditionBonusData::default().into(),
+        karma: data::KarmaLossData::empty().into(),
+        enchant_hp_bonus: data::EnchantHpBonusData::empty().into(),
+        ensoul: data::EnsoulData::empty().into(),
         elemental_items: Default::default(),
         mentor_coins: Default::default(),
         combination_items: Default::default(),
@@ -1299,35 +1299,33 @@ async fn character_create_inserts_into_real_schema() {
         arena_events: Default::default(),
         appearance: Default::default(),
         item_crystallization: Default::default(),
-        clan_levels: crate::data::clan_level_data::ClanLevelData::load_from(crate::data::DIST_GAME)
-            .into(),
+        clan_levels: data::clan_level_data::ClanLevelData::load_from(data::DIST_GAME).into(),
         clan_masteries: Default::default(),
         clan_shop: Default::default(),
         daily_missions: Default::default(),
-        agathions: crate::data::AgathionData::empty().into(),
-        experience_loss: crate::data::ExperienceLossData::empty().into(),
-        map_region: crate::data::MapRegionData::empty().into(),
-        zone_data: crate::data::ZoneData::empty().into(),
-        door_data: crate::data::DoorData::empty().into(),
-        static_object_data: crate::data::StaticObjectData::empty().into(),
+        agathions: data::AgathionData::empty().into(),
+        experience_loss: data::ExperienceLossData::empty().into(),
+        map_region: data::MapRegionData::empty().into(),
+        zone_data: data::ZoneData::empty().into(),
+        door_data: data::DoorData::empty().into(),
+        static_object_data: data::StaticObjectData::empty().into(),
         shuttles: Default::default(),
         fences: Default::default(),
         pet_skills: Default::default(),
-        buy_lists: crate::data::BuyListData::empty().into(),
+        buy_lists: data::BuyListData::empty().into(),
         multisells: MultisellData::empty().into(),
-        instance_templates: crate::data::instance_data::InstanceData::empty().into(),
-        item_auctions: crate::data::item_auction_data::ItemAuctionData::empty().into(),
-        scheme_buffer: crate::data::SchemeBufferData::default().into(),
-        hennas: crate::data::HennaData::empty().into(),
-        manor: crate::data::manor_data::ManorData::empty().into(),
-        recipes: crate::data::RecipeData::empty().into(),
+        instance_templates: data::instance_data::InstanceData::empty().into(),
+        item_auctions: data::item_auction_data::ItemAuctionData::empty().into(),
+        scheme_buffer: data::SchemeBufferData::default().into(),
+        hennas: data::HennaData::empty().into(),
+        manor: data::manor_data::ManorData::empty().into(),
+        recipes: data::RecipeData::empty().into(),
         routes: Default::default(),
         sayune: Default::default(),
-        categories: crate::data::CategoryData::empty().into(),
-        class_list: crate::data::class_list_data::ClassListData::load_from(crate::data::DIST_GAME)
-            .into(),
-        cursed_weapons: crate::data::CursedWeaponData::empty().into(),
-        four_sepulchers: crate::data::FourSepulchersData::empty().into(),
+        categories: data::CategoryData::empty().into(),
+        class_list: data::class_list_data::ClassListData::load_from(data::DIST_GAME).into(),
+        cursed_weapons: data::CursedWeaponData::empty().into(),
+        four_sepulchers: data::FourSepulchersData::empty().into(),
         siege_towers: rustc_hash::FxHashMap::default().into(),
         flame_tower_zones: rustc_hash::FxHashMap::default().into(),
         siege_settings: Default::default(),
@@ -1335,26 +1333,25 @@ async fn character_create_inserts_into_real_schema() {
         residence_restart_points: rustc_hash::FxHashMap::default().into(),
         fort_siege: Default::default(),
         clan_halls: rustc_hash::FxHashMap::default().into(),
-        castle_siege_guards: crate::data::castle_siege_guards::CastleSiegeGuards::empty().into(),
-        residence_functions: crate::data::residence_function_data::ResidenceFunctionData::default()
-            .into(),
-        teleporters: crate::data::TeleporterData::empty().into(),
-        transforms: crate::data::TransformData::empty().into(),
-        armor_sets: crate::data::armor_set_data::ArmorSetData::empty().into(),
-        enchant: crate::data::EnchantData::for_test().into(),
-        enchant_skill_groups: crate::data::EnchantSkillGroups::empty().into(),
-        variations: crate::data::VariationData::empty().into(),
-        options: crate::data::OptionData::empty().into(),
-        admin: crate::data::AdminData::empty().into(),
-        combat_caps: crate::data::CombatCaps::default(),
-        gm: crate::data::GmSettings::default(),
-        skill_check: crate::data::SkillCheckSettings::default(),
+        castle_siege_guards: data::castle_siege_guards::CastleSiegeGuards::empty().into(),
+        residence_functions: data::residence_function_data::ResidenceFunctionData::default().into(),
+        teleporters: data::TeleporterData::empty().into(),
+        transforms: data::TransformData::empty().into(),
+        armor_sets: data::armor_set_data::ArmorSetData::empty().into(),
+        enchant: data::EnchantData::for_test().into(),
+        enchant_skill_groups: data::EnchantSkillGroups::empty().into(),
+        variations: data::VariationData::empty().into(),
+        options: data::OptionData::empty().into(),
+        admin: data::AdminData::empty().into(),
+        combat_caps: data::CombatCaps::default(),
+        gm: data::GmSettings::default(),
+        skill_check: data::SkillCheckSettings::default(),
         default_access_level: 0,
     };
     let mut world = crate::game_loop::tests::new_world(link_tx, 7, 3, 0, data, db_tx);
     apply_dist_general_config(&mut world);
     // As in `test_world`: fixtures drive a whole interaction from one tick.
-    world.cfg.flood_protector = crate::config::FloodProtectorsConfig::disabled();
+    world.cfg.flood_protector = data::config::FloodProtectorsConfig::disabled();
 
     let (out_tx, _out_rx) = tokio::sync::mpsc::unbounded_channel();
     let account = format!("acct{}", std::process::id());
@@ -1440,9 +1437,9 @@ fn sm_id(pkt: &[u8]) -> i16 {
 /// Battle-Heal-like heal (1015, `Target`, power 83), and a Might-like
 /// buff-on-other (1068, `Target`, P.Atk +8%).
 fn cast_test_world() -> (World, db::CmdRx, UnboundedReceiver<LoginLinkCommand>) {
-    use crate::model::skill::Skill;
-    use crate::model::skill::effects::{SkillEffect, StatModifierEffect};
-    use crate::model::stats::{Stat, StatModifierType};
+    use data::model::skill::Skill;
+    use data::model::skill::effects::{SkillEffect, StatModifierEffect};
+    use data::model::stats::{Stat, StatModifierType};
 
     let (link_tx, link_rx) = tokio::sync::mpsc::unbounded_channel();
     let (db_tx, db_rx) = tokio::sync::mpsc::unbounded_channel();
@@ -1453,7 +1450,7 @@ fn cast_test_world() -> (World, db::CmdRx, UnboundedReceiver<LoginLinkCommand>) 
     hp_table[5] = 100.0;
     mp_table[5] = 50.0;
     cp_table[5] = 100.0;
-    let template = crate::data::player_template::PlayerTemplate {
+    let template = data::player_template::PlayerTemplate {
         class_id: 0,
         base_str: 40,
         base_dex: 30,
@@ -1481,7 +1478,7 @@ fn cast_test_world() -> (World, db::CmdRx, UnboundedReceiver<LoginLinkCommand>) 
         ..Default::default()
     };
     let mut data = GameData::for_test();
-    data.player_templates = crate::data::PlayerTemplateData::from_vec(vec![template]).into();
+    data.player_templates = data::PlayerTemplateData::from_vec(vec![template]).into();
 
     let base = Skill {
         effect_names: Vec::new(),
@@ -1790,7 +1787,7 @@ fn cast_test_world() -> (World, db::CmdRx, UnboundedReceiver<LoginLinkCommand>) 
     let mut world = crate::game_loop::tests::new_world(link_tx, 7, 3, 0, data, db_tx.clone());
     apply_dist_general_config(&mut world);
     // As in `test_world`: fixtures drive a whole interaction from one tick.
-    world.cfg.flood_protector = crate::config::FloodProtectorsConfig::disabled();
+    world.cfg.flood_protector = data::config::FloodProtectorsConfig::disabled();
     (world, db_rx, link_rx)
 }
 /// A session authenticated as `account` and sitting in the lobby with `chars`
@@ -2078,16 +2075,16 @@ fn move_body(target: (i32, i32, i32), origin: (i32, i32, i32), movement_mode: i3
 /// Register a synthetic NPC template — the datapack has no row for these test
 /// ids, so a fixture that spawns one has to invent it. `type_name` selects the
 /// behaviour branch ("Monster", "Folk", "GrandBoss", …); everything else is
-/// [`crate::data::npc_data::default_template`]'s, level 85 included.
+/// [`data::npc_data::default_template`]'s, level 85 included.
 fn register_npc_kind(world: &mut World, npc_id: i32, type_name: &str) {
-    let mut t = crate::data::npc_data::default_template(npc_id);
+    let mut t = data::npc_data::default_template(npc_id);
     t.type_name = type_name.into();
     world.data.npc_data.insert_for_test(t);
 }
 
 /// [`register_npc_kind`] at an explicit level.
 fn register_npc(world: &mut World, npc_id: i32, type_name: &str, level: i32) {
-    let mut t = crate::data::npc_data::default_template(npc_id);
+    let mut t = data::npc_data::default_template(npc_id);
     t.type_name = type_name.into();
     t.level = level;
     world.data.npc_data.insert_for_test(t);
@@ -2108,7 +2105,7 @@ fn register_npc_vitals(
     hp: f64,
     mp: f64,
 ) {
-    let mut t = crate::data::npc_data::default_template(npc_id);
+    let mut t = data::npc_data::default_template(npc_id);
     t.type_name = type_name.into();
     t.level = level;
     t.base_hp_max = hp;
@@ -2175,7 +2172,7 @@ fn add_test_npc(
     world.npcs_by_id.entry(npc_id).or_default().push(object_id);
     // Memoized combat stats, from the template registered above (the
     // test-side mirror of `spawn_one`'s `npc_combat_stats` bundle entry).
-    let cs = crate::model::npc_stats::npc_combat_stats(
+    let cs = data::model::npc_stats::npc_combat_stats(
         world.data.npc_data.get(npc_id).expect("registered above"),
         &world.data.stat_bonus,
     );
@@ -2220,7 +2217,7 @@ fn offer_html_action(world: &World, client_id: u32, action: &str) {
         .and_then(|cs| cs.html_actions())
     {
         cache.borrow_mut().build(
-            crate::network::html_actions::HtmlActionScope::NpcHtml,
+            network::html_actions::HtmlActionScope::NpcHtml,
             origin,
             &format!("<a action=\"bypass -h {action}\">"),
         );
@@ -2233,7 +2230,7 @@ fn offer_html_action(world: &World, client_id: u32, action: &str) {
 /// for them before routing — `processScriptEvent` resolves its NPC from it —
 /// and offers the command ([`offer_html_action`]).
 fn handle_request_bypass_to_server(world: &mut World, client_id: u32, body: &[u8]) {
-    if let Some(npc) = crate::network::client_packets::social::read_bypass_command(body)
+    if let Some(npc) = network::client_packets::social::read_bypass_command(body)
         .as_deref()
         .and_then(|command| command.strip_prefix("npc_"))
         .and_then(|rest| rest.split_once('_'))
@@ -2244,7 +2241,7 @@ fn handle_request_bypass_to_server(world: &mut World, client_id: u32, body: &[u8
             .objects
             .add_components(&player, model::components::player::LastFolkNpc(npc));
     }
-    if let Some(command) = crate::network::client_packets::social::read_bypass_command(body) {
+    if let Some(command) = network::client_packets::social::read_bypass_command(body) {
         offer_html_action(world, client_id, &command);
     }
     super::client::bypass::handle_request_bypass_to_server(world, client_id, body);
@@ -2261,12 +2258,12 @@ fn bypass_body(command: &str) -> Vec<u8> {
 /// units tall, not enterable, and the approach cells block their east
 /// exit (how real geodata encodes walls).
 fn install_wall_region(world: &mut World) {
-    use crate::geo::synthetic_region;
+    use geo::synthetic_region;
     // `world.geo` is shared with the path worker via `Arc` — in tests nothing
     // has cloned it yet, so it can be mutated in place.
     Arc::get_mut(&mut world.geo)
         .expect("geo Arc not shared yet")
-        .set_region(20, 18, synthetic_region(crate::geo::wall_column));
+        .set_region(20, 18, synthetic_region(geo::wall_column));
 }
 
 fn validate_position_body(x: i32, y: i32, z: i32, heading: i32) -> Vec<u8> {
@@ -2356,16 +2353,16 @@ fn insert_adena_template(world: &mut World) {
     world
         .data
         .item_data
-        .insert_for_test(crate::data::item_data::template::ItemTemplate {
+        .insert_for_test(data::item_data::template::ItemTemplate {
             item_id: 57,
             name: "Adena".into(),
-            kind: crate::data::item_data::kinds::ItemKind::Etc,
+            kind: data::item_data::kinds::ItemKind::Etc,
             body_part: 0,
             is_stackable: true,
             type1: 4,
             type2: 5,
             is_quest_item: false,
-            ..crate::data::item_data::template::ItemTemplate::for_test()
+            ..data::item_data::template::ItemTemplate::for_test()
         });
 }
 
@@ -2381,7 +2378,7 @@ fn combat_test_world() -> (World, db::CmdRx, UnboundedReceiver<LoginLinkCommand>
     // above the highest attainable level, which is what `set_level`'s clamp
     // (Java `PlayerStat.setLevel`) reads. Without the tail, any test that puts
     // a character at level 40 would be clamped to 7.
-    world.data.experience = crate::data::ExperienceData::from_table(
+    world.data.experience = data::ExperienceData::from_table(
         {
             let mut table = vec![0, 0, 1000, 2000, 3000, 4000, 5000, 50000, 100_000];
             for level in 9..=81i64 {
@@ -2405,11 +2402,11 @@ fn combat_test_world() -> (World, db::CmdRx, UnboundedReceiver<LoginLinkCommand>
             t.mp_table[lvl] = 50.0;
             t.cp_table[lvl] = 100.0;
         }
-        world.data.player_templates = crate::data::PlayerTemplateData::from_vec(vec![t]).into();
+        world.data.player_templates = data::PlayerTemplateData::from_vec(vec![t]).into();
     }
     // Adena template so auto-loot stacks it.
     insert_adena_template(&mut world);
-    let mut t = crate::data::npc_data::default_template(40001);
+    let mut t = data::npc_data::default_template(40001);
     t.type_name = "Monster".into();
     t.name = "Test Gremlin".into();
     t.level = 5;
@@ -2424,7 +2421,7 @@ fn combat_test_world() -> (World, db::CmdRx, UnboundedReceiver<LoginLinkCommand>
     t.exp = 2000.0;
     t.sp = 100.0;
     t.corpse_time = Some(2);
-    t.drop_list_death.push(crate::data::npc_data::DropHolder {
+    t.drop_list_death.push(data::npc_data::DropHolder {
         item_id: 57,
         min: 5,
         max: 5,
@@ -2484,7 +2481,7 @@ fn spawn_targeted_monster(
     let (npc, extra) = model::npc::Npc::for_test(npc_oid, 40001, x, 0, 0, 5000, 30);
     world.npc_regions.insert(extra.1.0, npc_oid);
     world.objects.spawn(npc_oid, (npc, extra));
-    let cs = crate::model::npc_stats::npc_combat_stats(
+    let cs = data::model::npc_stats::npc_combat_stats(
         world.data.npc_data.get(40001).unwrap(),
         &world.data.stat_bonus,
     );
@@ -2706,15 +2703,14 @@ fn sysmsg_int(p: &[u8]) -> Option<i32> {
 /// somewhere to land. `loc_id` is the id `/loc` and the restart flow report
 /// back; `respawn` is where a to-village death lands.
 fn with_town_at(world: &mut World, loc_id: i32, respawn: (i32, i32, i32)) {
-    world.data.map_region =
-        crate::data::MapRegionData::from_regions(vec![crate::data::map_region::MapRegion {
-            name: "test_town".into(),
-            loc_id,
-            bbs: 0,
-            respawn_points: vec![respawn],
-            tiles: vec![(20, 18)], // the tile containing (0,0)
-        }])
-        .into();
+    world.data.map_region = data::MapRegionData::from_regions(vec![data::map_region::MapRegion {
+        name: "test_town".into(),
+        loc_id,
+        bbs: 0,
+        respawn_points: vec![respawn],
+        tiles: vec![(20, 18)], // the tile containing (0,0)
+    }])
+    .into();
 }
 
 /// [`with_town_at`] with the fixture town most tests want.
@@ -2797,7 +2793,7 @@ fn seed_friendship(world: &mut World, a: i32, b: i32) {
 /// `combat_test_world` + the real dist html root, for the quest tests.
 fn quest_test_world() -> (World, db::CmdRx, UnboundedReceiver<LoginLinkCommand>) {
     let (mut world, db_rx, link_rx) = combat_test_world();
-    world.data.root = crate::data::DIST_GAME.to_string();
+    world.data.root = data::DIST_GAME.to_string();
     // Class-transfer scripts route through the G17 mechanic, which refuses a
     // class id with no template, and `combat_test_world` registers only class
     // 0. Register the whole Interlude class range rather than an enumerated
@@ -2819,7 +2815,7 @@ fn quest_test_world() -> (World, db::CmdRx, UnboundedReceiver<LoginLinkCommand>)
                 t
             })
             .collect();
-        world.data.player_templates = crate::data::PlayerTemplateData::from_vec(all).into();
+        world.data.player_templates = data::PlayerTemplateData::from_vec(all).into();
     }
     for (item_id, name, is_quest_item, is_stackable) in [
         (702, "Wolf Pelt", true, true),
@@ -2831,20 +2827,20 @@ fn quest_test_world() -> (World, db::CmdRx, UnboundedReceiver<LoginLinkCommand>)
         world
             .data
             .item_data
-            .insert_for_test(crate::data::item_data::template::ItemTemplate {
+            .insert_for_test(data::item_data::template::ItemTemplate {
                 item_id,
                 name: name.into(),
-                kind: crate::data::item_data::kinds::ItemKind::Etc,
+                kind: data::item_data::kinds::ItemKind::Etc,
                 body_part: 0,
                 is_stackable,
                 type1: 4,
                 type2: if is_quest_item { 3 } else { 5 },
                 is_quest_item,
-                ..crate::data::item_data::template::ItemTemplate::for_test()
+                ..data::item_data::template::ItemTemplate::for_test()
             });
     }
     for npc_id in [20120i32, 20517] {
-        let mut t = crate::data::npc_data::default_template(npc_id);
+        let mut t = data::npc_data::default_template(npc_id);
         t.type_name = "Monster".into();
         t.level = 5;
         t.base_hp_max = 100.0;
@@ -2858,8 +2854,8 @@ fn quest_test_world() -> (World, db::CmdRx, UnboundedReceiver<LoginLinkCommand>)
 /// a passive with one flat +PAtk stat effect, so applying it both lands a
 /// passive buff and (via the shared pipeline) moves a supported stat.
 fn passive_clan_test_skill(id: i32) -> Skill {
-    use crate::model::skill::effects::{SkillEffect, StatModifierEffect};
-    use crate::model::stats::{Stat, StatModifierType};
+    use data::model::skill::effects::{SkillEffect, StatModifierEffect};
+    use data::model::stats::{Stat, StatModifierType};
     Skill {
         effect_names: Vec::new(),
         self_continuous: false,
@@ -2972,8 +2968,8 @@ fn passive_clan_test_skill(id: i32) -> Skill {
 /// apply. Permanent (`abnormal_time = -1`), one +5% PAtk stat modifier standing
 /// in for the full six-effect aura.
 fn clan_advent_test_skill() -> Skill {
-    use crate::model::skill::effects::{SkillEffect, StatModifierEffect};
-    use crate::model::stats::{Stat, StatModifierType};
+    use data::model::skill::effects::{SkillEffect, StatModifierEffect};
+    use data::model::stats::{Stat, StatModifierType};
     Skill {
         effect_names: Vec::new(),
         self_continuous: false,
@@ -3176,18 +3172,18 @@ fn decode_npc_html(pkt: &[u8]) -> Option<String> {
 /// A synthetic zone cuboid registered into `world.data.zone_data`.
 fn insert_zone(
     world: &mut World,
-    kind: crate::data::zone_data::ZoneKind,
+    kind: data::zone_data::ZoneKind,
     x1: i32,
     x2: i32,
     y1: i32,
     y2: i32,
 ) {
-    world.data.zone_data.insert(crate::data::zone_data::Zone {
+    world.data.zone_data.insert(data::zone_data::Zone {
         id: 0,
         name: format!("test_{kind:?}"),
         kind,
         territory: Territory {
-            form: crate::data::spawn_data::ZoneForm::Cuboid { x1, x2, y1, y2 },
+            form: data::spawn_data::ZoneForm::Cuboid { x1, x2, y1, y2 },
             min_z: -1000,
             max_z: 1000,
         },
@@ -3250,14 +3246,14 @@ fn set_level(world: &mut World, object_id: i32, level: i32) {
 }
 
 /// A dist html page as the server would serve it: read from the datapack under
-/// [`crate::data::DIST_GAME`], run through the same strip `HtmCache.loadFile`
+/// [`data::DIST_GAME`], run through the same strip `HtmCache.loadFile`
 /// applies, with `%objectId%` resolved to `object_id`. Comparing against the
 /// raw file would fail on the comments and whitespace the cache removes, and
 /// asserting "non-empty" would happily accept the *wrong* page.
 fn dist_page(relative: &str, object_id: i32) -> String {
-    let path = format!("{}{relative}", crate::data::DIST_GAME);
+    let path = format!("{}{relative}", data::DIST_GAME);
     let raw = std::fs::read_to_string(&path).unwrap_or_else(|_| panic!("dist page {path}"));
-    crate::data::htm_cache::strip_htm(&raw).replace("%objectId%", &object_id.to_string())
+    data::htm_cache::strip_htm(&raw).replace("%objectId%", &object_id.to_string())
 }
 
 /// Retune a spawned player's level and race in place, leaving the class as
@@ -3347,11 +3343,11 @@ fn castle_row(id: i32, name: &str) -> model::castle::Castle {
 /// calls off a siege nobody signed up to attack, so a fixture that wants one
 /// running needs a challenger. The clan has no row: it is only a name on the
 /// roster.
-fn siege_with_attacker(castle_id: i32) -> crate::model::siege::Siege {
-    let mut siege = crate::model::siege::Siege::new(castle_id);
+fn siege_with_attacker(castle_id: i32) -> data::model::siege::Siege {
+    let mut siege = data::model::siege::Siege::new(castle_id);
     siege.add_clan(
         SIEGE_FIXTURE_ATTACKER,
-        crate::model::siege::SiegeClanType::Attacker,
+        data::model::siege::SiegeClanType::Attacker,
     );
     siege
 }
@@ -3360,12 +3356,12 @@ fn siege_with_attacker(castle_id: i32) -> crate::model::siege::Siege {
 const SIEGE_FIXTURE_ATTACKER: i32 = 999_001;
 
 fn insert_siege_zone(world: &mut World, castle_id: i32, x1: i32, x2: i32, y1: i32, y2: i32) {
-    world.data.zone_data.insert(crate::data::zone_data::Zone {
+    world.data.zone_data.insert(data::zone_data::Zone {
         id: 0,
         name: format!("test_siege_{castle_id}"),
-        kind: crate::data::zone_data::ZoneKind::Siege,
+        kind: data::zone_data::ZoneKind::Siege,
         territory: Territory {
-            form: crate::data::spawn_data::ZoneForm::Cuboid { x1, x2, y1, y2 },
+            form: data::spawn_data::ZoneForm::Cuboid { x1, x2, y1, y2 },
             min_z: -1000,
             max_z: 1000,
         },
@@ -3386,12 +3382,12 @@ fn insert_siege_zone(world: &mut World, castle_id: i32, x1: i32, x2: i32, y1: i3
 /// The `HqZone` patch an attacker must stand in to plant a base camp
 /// (`castle_hq.xml`). Siege fixtures that build a headquarters need one.
 fn insert_hq_zone(world: &mut World, castle_id: i32, x1: i32, x2: i32, y1: i32, y2: i32) {
-    world.data.zone_data.insert(crate::data::zone_data::Zone {
+    world.data.zone_data.insert(data::zone_data::Zone {
         id: 0,
         name: format!("test_hq_{castle_id}"),
-        kind: crate::data::zone_data::ZoneKind::Hq,
+        kind: data::zone_data::ZoneKind::Hq,
         territory: Territory {
-            form: crate::data::spawn_data::ZoneForm::Cuboid { x1, x2, y1, y2 },
+            form: data::spawn_data::ZoneForm::Cuboid { x1, x2, y1, y2 },
             min_z: -1000,
             max_z: 1000,
         },
@@ -3418,9 +3414,9 @@ fn compass_code(pkt: &[u8]) -> Option<i32> {
 
 fn test_door(
     door_id: i32,
-    method: crate::data::door_data::DoorOpenMethod,
-) -> crate::data::door_data::DoorTemplate {
-    crate::data::door_data::DoorTemplate {
+    method: data::door_data::DoorOpenMethod,
+) -> data::door_data::DoorTemplate {
+    data::door_data::DoorTemplate {
         id: door_id,
         name: "test_door".into(),
         // A thin wall crossing the x axis at x≈100, like the geo unit tests.
@@ -3510,26 +3506,26 @@ fn shop_world() -> (World, db::CmdRx, UnboundedReceiver<bytes::Bytes>) {
     world
         .data
         .item_data
-        .insert_for_test(crate::data::item_data::template::ItemTemplate {
+        .insert_for_test(data::item_data::template::ItemTemplate {
             item_id: 1061,
             name: "Greater Healing Potion".into(),
-            kind: crate::data::item_data::kinds::ItemKind::Etc,
+            kind: data::item_data::kinds::ItemKind::Etc,
             body_part: 0,
             is_stackable: true,
             type1: 4,
             type2: 5,
             is_quest_item: false,
-            ..crate::data::item_data::template::ItemTemplate::for_test()
+            ..data::item_data::template::ItemTemplate::for_test()
         });
     world
         .data
         .buy_lists
-        .insert_for_test(crate::data::buy_list_data::BuyList {
+        .insert_for_test(data::buy_list_data::BuyList {
             list_id: 3,
             npcs: vec![30001],
             products: vec![
-                crate::data::buy_list_data::Product::unlimited(41, 100, 0),
-                crate::data::buy_list_data::Product::unlimited(1061, 10, 0),
+                data::buy_list_data::Product::unlimited(41, 100, 0),
+                data::buy_list_data::Product::unlimited(1061, 10, 0),
             ],
         });
     add_test_npc(&mut world, NPC_OID, 30001, "Merchant", 5, 100, 0, 0);
@@ -3586,16 +3582,16 @@ fn add_quest_items(world: &mut World, ids: &[(i32, &str, bool)]) {
         world
             .data
             .item_data
-            .insert_for_test(crate::data::item_data::template::ItemTemplate {
+            .insert_for_test(data::item_data::template::ItemTemplate {
                 item_id,
                 name: name.into(),
-                kind: crate::data::item_data::kinds::ItemKind::Etc,
+                kind: data::item_data::kinds::ItemKind::Etc,
                 body_part: 0,
                 is_stackable: true,
                 type1: 4,
                 type2: if is_quest_item { 3 } else { 5 },
                 is_quest_item,
-                ..crate::data::item_data::template::ItemTemplate::for_test()
+                ..data::item_data::template::ItemTemplate::for_test()
             });
     }
 }
@@ -3606,24 +3602,24 @@ fn add_shot_item(
     world: &mut World,
     item_id: i32,
     name: &str,
-    handler: crate::data::item_data::kinds::ItemHandler,
-    default_action: crate::data::item_data::kinds::ActionType,
+    handler: data::item_data::kinds::ItemHandler,
+    default_action: data::item_data::kinds::ActionType,
 ) {
     world
         .data
         .item_data
-        .insert_for_test(crate::data::item_data::template::ItemTemplate {
+        .insert_for_test(data::item_data::template::ItemTemplate {
             default_action,
             item_id,
             name: name.into(),
-            kind: crate::data::item_data::kinds::ItemKind::Etc,
+            kind: data::item_data::kinds::ItemKind::Etc,
             body_part: 0,
             is_stackable: true,
             type1: 4,
             type2: 5,
             is_quest_item: false,
             handler,
-            ..crate::data::item_data::template::ItemTemplate::for_test()
+            ..data::item_data::template::ItemTemplate::for_test()
         });
 }
 
@@ -3690,16 +3686,16 @@ fn item_count(world: &World, player: i32, item_id: i32) -> i64 {
 /// A `<set name="handler">` shot item template (soulshot/spiritshot).
 fn shot_template(
     item_id: i32,
-    grade: crate::data::item_data::kinds::CrystalType,
-    handler: crate::data::item_data::kinds::ItemHandler,
+    grade: data::item_data::kinds::CrystalType,
+    handler: data::item_data::kinds::ItemHandler,
     skill_id: i32,
-) -> crate::data::item_data::template::ItemTemplate {
-    crate::data::item_data::template::ItemTemplate {
+) -> data::item_data::template::ItemTemplate {
+    data::item_data::template::ItemTemplate {
         item_id,
         name: format!("shot{item_id}"),
-        kind: crate::data::item_data::kinds::ItemKind::Etc,
+        kind: data::item_data::kinds::ItemKind::Etc,
         crystal_type: grade,
-        body_part: crate::data::item_data::SLOT_NONE,
+        body_part: data::item_data::SLOT_NONE,
         is_stackable: true,
         is_quest_item: false,
         handler,
@@ -3710,7 +3706,7 @@ fn shot_template(
         shared_reuse_group: 0,
         enchant_options: Default::default(),
         is_appearanceable: false,
-        ..crate::data::item_data::template::ItemTemplate::for_test()
+        ..data::item_data::template::ItemTemplate::for_test()
     }
 }
 
@@ -3718,22 +3714,22 @@ fn shot_template(
 fn shot_weapon(
     world: &mut World,
     item_id: i32,
-    grade: crate::data::item_data::kinds::CrystalType,
+    grade: data::item_data::kinds::CrystalType,
     ss: i32,
     sps: i32,
 ) {
     world
         .data
         .item_data
-        .insert_for_test(crate::data::item_data::template::ItemTemplate {
+        .insert_for_test(data::item_data::template::ItemTemplate {
             item_id,
             name: format!("weapon{item_id}"),
-            kind: crate::data::item_data::kinds::ItemKind::Weapon,
+            kind: data::item_data::kinds::ItemKind::Weapon,
             crystal_type: grade,
-            body_part: crate::data::item_data::SLOT_R_HAND,
+            body_part: data::item_data::SLOT_R_HAND,
             is_stackable: false,
             is_quest_item: false,
-            ..crate::data::item_data::template::ItemTemplate::for_test()
+            ..data::item_data::template::ItemTemplate::for_test()
         });
     world
         .data
@@ -3757,7 +3753,7 @@ pub(crate) fn admin_world() -> (
     UnboundedReceiver<LoginLinkCommand>,
 ) {
     let (mut world, db_tx, db_rx, link_rx) = test_world();
-    world.data.admin = crate::data::AdminData::load_from(crate::data::DIST_GAME).into();
+    world.data.admin = data::AdminData::load_from(data::DIST_GAME).into();
     (world, db_tx, db_rx, link_rx)
 }
 
@@ -3891,10 +3887,10 @@ fn teleporter_world(adena: i64) -> (World, UnboundedReceiver<bytes::Bytes>) {
     insert_adena_template(&mut world);
     world.data.teleporters.insert_for_test(
         30001,
-        crate::data::teleporter_data::TeleportHolder {
+        data::teleporter_data::TeleportHolder {
             name: "NORMAL".into(),
-            teleport_type: crate::data::teleporter_data::TeleportType::Normal,
-            locations: vec![crate::data::teleporter_data::TeleportLocation {
+            teleport_type: data::teleporter_data::TeleportType::Normal,
+            locations: vec![data::teleporter_data::TeleportLocation {
                 x: 1000,
                 y: 2000,
                 z: -30,
@@ -3946,7 +3942,7 @@ fn day_night_test_template(day_npc: i32, night_npc: i32) -> SpawnTemplate {
     let line = |npc_id: i32| NpcSpawnDef {
         npc_id,
         count: 1,
-        loc: Some(crate::data::spawn_data::FixedLoc {
+        loc: Some(data::spawn_data::FixedLoc {
             x: 100,
             y: 100,
             z: 0,
@@ -3992,7 +3988,7 @@ fn hp(world: &World, oid: i32) -> f64 {
     world.objects.get_component::<Vitals>(&oid).unwrap().cur_hp
 }
 
-fn effects_of(id: i32) -> Vec<crate::model::skill::effects::SkillEffect> {
+fn effects_of(id: i32) -> Vec<data::model::skill::effects::SkillEffect> {
     dist::skills().get(id, 1).unwrap().effects.clone()
 }
 
@@ -4032,7 +4028,7 @@ fn door_open(world: &World, id: i32, door: i32) -> bool {
             .is_some_and(|d| d.door_id == door)
             && world
                 .objects
-                .get_component::<crate::model::components::space::InstanceDoorOpen>(oid)
+                .get_component::<data::model::components::space::InstanceDoorOpen>(oid)
                 .is_some_and(|o| o.0)
     })
 }
@@ -4187,7 +4183,7 @@ fn at(world: &World, oid: i32) -> (i32, i32, i32) {
 }
 
 fn drop_packet(oid: i32, count: i64) -> Vec<u8> {
-    let mut p = vec![crate::network::client_packets::opcodes::REQUEST_DROP_ITEM];
+    let mut p = vec![network::client_packets::opcodes::REQUEST_DROP_ITEM];
     p.extend_from_slice(&oid.to_le_bytes());
     p.extend_from_slice(&count.to_le_bytes());
     for v in [1010i32, 1000, -3000] {
@@ -4224,7 +4220,7 @@ fn first_talk(world: &mut World, player: i32, npc: i32) {
     let npc_id = game_loop::npc::npc_id_of(world, npc).unwrap();
     world
         .objects
-        .add_components(&player, crate::model::components::player::LastFolkNpc(npc));
+        .add_components(&player, data::model::components::player::LastFolkNpc(npc));
     crate::game_loop::quests::notify_first_talk(world, 1, player, npc, npc_id);
 }
 
@@ -4241,7 +4237,7 @@ fn step(world: &mut World, player: i32, spot: (i32, i32, i32)) {
     set_position(world, player, spot);
     world.set_player_region(
         player,
-        crate::model::region::region_of(spot.0, spot.1, spot.2),
+        data::model::region::region_of(spot.0, spot.1, spot.2),
     );
     game_loop::space::zones::revalidate_zone(world, player, true);
 }

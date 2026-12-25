@@ -8,8 +8,8 @@
 use super::*;
 
 use crate::game_loop::items::ensoul;
-use crate::model::components::skills::{Buffs, OptionSkills, SkillBook};
-use crate::model::inventory::Inventory;
+use data::model::components::skills::{Buffs, OptionSkills, SkillBook};
+use data::model::inventory::Inventory;
 
 const PLAYER: i32 = 8101;
 const CID: u32 = 1;
@@ -24,9 +24,9 @@ const EXPERTISE: i32 = 239;
 
 fn ensoul_world() -> (World, UnboundedReceiver<bytes::Bytes>) {
     let (mut world, ..) = test_world();
-    world.data.item_data = crate::data::dist::items_owned();
-    world.data.skill_data = crate::data::dist::skills_owned();
-    world.data.ensoul = crate::data::EnsoulData::load_from(crate::data::DIST_GAME).into();
+    world.data.item_data = data::dist::items_owned();
+    world.data.skill_data = data::dist::skills_owned();
+    world.data.ensoul = data::EnsoulData::load_from(data::DIST_GAME).into();
     world.id_pool = 0x4300_0000..0x4300_0100;
     let rx = ingame_player(&mut world, CID, PLAYER, 0, 0, 0);
     (world, rx)
@@ -148,20 +148,20 @@ fn the_load_drops_what_java_would_not_restore() {
     // The mace has one regular slot, so position 1 is past it.
     row.ensoul_options = [MIGHT, MIGHT];
     row.ensoul_special_option = TYRR;
-    crate::model::player_load::restore_item_ensoul(&world.data, &mut row);
+    data::model::player_load::restore_item_ensoul(&world.data, &mut row);
     assert_eq!(row.ensoul_options, [MIGHT, 0]);
     assert_eq!(row.ensoul_special_option, TYRR);
 
     // Not an option at all.
     row.ensoul_options = [99_999, 0];
-    crate::model::player_load::restore_item_ensoul(&world.data, &mut row);
+    data::model::player_load::restore_item_ensoul(&world.data, &mut row);
     assert_eq!(row.ensoul_options, [0, 0], "unknown option");
 
     // Adena has no body part.
     let mut adena = item_row_at(MACE_OID + 1, 57, 1, "INVENTORY", 0);
     adena.ensoul_options = [MIGHT, 0];
     adena.ensoul_special_option = TYRR;
-    crate::model::player_load::restore_item_ensoul(&world.data, &mut adena);
+    data::model::player_load::restore_item_ensoul(&world.data, &mut adena);
     assert_eq!(
         (adena.ensoul_options, adena.ensoul_special_option),
         ([0, 0], 0)
@@ -179,7 +179,7 @@ fn the_item_block_carries_the_soul_crystal_lists() {
     let template = world.data.item_data.get(ARCANA_MACE).unwrap();
 
     let mut w = PacketWriter::new();
-    crate::network::enter_world::write_item_entry(&mut w, item, template, false);
+    network::enter_world::write_item_entry(&mut w, item, template, false);
     let bytes = w.into_bytes();
     assert_eq!(bytes[0], 0x10, "mask");
     let mut tail = vec![1u8];
@@ -192,7 +192,7 @@ fn the_item_block_carries_the_soul_crystal_lists() {
     plain.ensoul_options = [0; 2];
     plain.ensoul_special_option = 0;
     let mut w = PacketWriter::new();
-    crate::network::enter_world::write_item_entry(&mut w, &plain, template, false);
+    network::enter_world::write_item_entry(&mut w, &plain, template, false);
     let bytes = w.into_bytes();
     assert_eq!(bytes[0], 0, "no mask bit and no trailing lists");
     assert_eq!(
@@ -370,9 +370,9 @@ fn seated_refuses_and_frozen_only_complains() {
         .get_component_mut::<Buffs>(&PLAYER)
         .unwrap()
         .0
-        .push(crate::model::skill::active_buff::ActiveBuff {
+        .push(data::model::skill::active_buff::ActiveBuff {
             abnormal_type: "FREEZING".into(),
-            ..crate::model::skill::active_buff::ActiveBuff::passive_pump(1, 1, Vec::new())
+            ..data::model::skill::active_buff::ActiveBuff::passive_pump(1, 1, Vec::new())
         });
     crate::game_loop::items::ensoul::handle_request_item_ensoul(&mut world, CID, &body);
     assert!(has_sm(
@@ -431,7 +431,7 @@ fn extraction_does_nothing_without_a_removal_fee() {
 /// removed and not re-granted (Java's quirk).
 #[test]
 fn extracting_slot_zero_returns_the_stone_and_moves_slot_one_down() {
-    use crate::data::item_data::kinds::CrystalType;
+    use data::item_data::kinds::CrystalType;
     let (mut world, mut rx) = ensoul_world();
     world
         .data
@@ -506,7 +506,7 @@ const ENSOULED_SPECIAL: i32 = TYRR;
 
 /// A `maintainEnchantment` list trading the Arcana Mace for `product`.
 fn upgrade_list(world: &mut World, product: i32) {
-    use crate::data::multisell_data::{Ingredient, MultisellEntry, MultisellList, Product};
+    use data::multisell_data::{Ingredient, MultisellEntry, MultisellList, Product};
     world.data.multisells.insert_for_test(MultisellList {
         list_id: MS_LIST,
         is_chance_multisell: false,
@@ -651,7 +651,7 @@ fn an_unknown_echoed_option_closes_the_window() {
     assert!(
         !world
             .objects
-            .has_component::<crate::model::components::commerce::ActiveMultisell>(&PLAYER)
+            .has_component::<data::model::components::commerce::ActiveMultisell>(&PLAYER)
     );
 }
 

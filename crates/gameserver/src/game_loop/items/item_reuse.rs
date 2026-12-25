@@ -3,9 +3,9 @@
 //! messages and `ExUseSharedGroupItem` that go with them. The skills an item
 //! casts keep their own reuse besides (`skills::cast::reuse`).
 
-use crate::model::components::skills::{ItemReuse, ItemReuses};
-use crate::network::server_packets::{self as sp, SmParam, sm_ids};
 use crate::world::World;
+use data::model::components::skills::{ItemReuse, ItemReuses};
+use network::server_packets::{self as sp, SmParam, sm_ids};
 
 fn remaining(world: &World, stamp: &ItemReuse) -> i64 {
     stamp.until_tick.saturating_sub(world.tick) as i64 * 100
@@ -55,7 +55,7 @@ pub(crate) fn stamp(
         .map_or(0, |t| t.shared_reuse_group);
     let entry = ItemReuse {
         item_id,
-        until_tick: world.tick + crate::model::ticks::ms_to_ticks(remaining_ms),
+        until_tick: world.tick + data::model::ticks::ms_to_ticks(remaining_ms),
         total_ms,
         group,
     };
@@ -193,7 +193,7 @@ pub(crate) fn send_restored_groups(world: &World, client_id: u32, player: i32) {
     };
     let Some(inv) = world
         .objects
-        .get_component::<crate::model::inventory::Inventory>(&player)
+        .get_component::<data::model::inventory::Inventory>(&player)
     else {
         return;
     };
@@ -206,7 +206,7 @@ pub(crate) fn send_restored_groups(world: &World, client_id: u32, player: i32) {
             .data
             .item_data
             .get(s.item_id)
-            .is_some_and(|t| t.kind == crate::data::item_data::kinds::ItemKind::Etc);
+            .is_some_and(|t| t.kind == data::item_data::kinds::ItemKind::Etc);
         if etc {
             send_shared_group_update(world, client_id, s.item_id, s.group, left, s.total_ms);
         }

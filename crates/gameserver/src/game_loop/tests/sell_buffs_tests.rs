@@ -4,9 +4,9 @@
 use super::*;
 use crate::game_loop::character::inventory::count_of;
 
-use crate::model::components::skills::SkillBook;
-use crate::model::components::stats::Vitals;
-use crate::model::inventory::Inventory;
+use data::model::components::skills::SkillBook;
+use data::model::components::stats::Vitals;
+use data::model::inventory::Inventory;
 
 const SELLER: i32 = 3001;
 const BUYER: i32 = 3002;
@@ -30,7 +30,7 @@ fn sell_world() -> (
     world.cfg.sell_buffs.mp_multiplier = 1;
     world.data.sell_buff_data.insert_for_test(BUFF);
 
-    let mut adena = crate::data::item_data::template::ItemTemplate::default();
+    let mut adena = data::item_data::template::ItemTemplate::default();
     adena.item_id = ADENA;
     adena.name = "Adena".into();
     adena.is_stackable = true;
@@ -60,7 +60,7 @@ fn sell_world() -> (
             .objects
             .get_component_mut::<model::components::space::ZoneFlags>(&oid)
             .unwrap()
-            .mask |= crate::data::zone_data::ZoneKind::Peace.bit();
+            .mask |= data::zone_data::ZoneKind::Peace.bit();
     }
     let v = world.objects.get_component_mut::<Vitals>(&SELLER).unwrap();
     v.max_mp = 500;

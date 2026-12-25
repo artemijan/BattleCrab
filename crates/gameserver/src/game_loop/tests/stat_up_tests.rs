@@ -5,10 +5,10 @@
 //! stats then finalize as `mul × base + add`, validated to `1..=200`.
 
 use super::*;
-use crate::model::components::stats::{BaseStats, CombatStats, StatModifiers};
-use crate::model::skill::Skill;
-use crate::model::skill::effects::SkillEffect;
-use crate::model::stats::{Stat, StatModifierType};
+use data::model::components::stats::{BaseStats, CombatStats, StatModifiers};
+use data::model::skill::Skill;
+use data::model::skill::effects::SkillEffect;
+use data::model::stats::{Stat, StatModifierType};
 
 const CASTER: i32 = 3001;
 const CID: u32 = 1;
@@ -60,15 +60,14 @@ fn territory_benefaction_adds_str_and_int() {
 #[test]
 fn a_stat_up_buff_raises_the_base_stats_while_it_is_on() {
     let (mut world, _db, _l) = cast_test_world();
-    world.data.stat_bonus =
-        crate::data::stat_bonus::StatBonus::load_from(crate::data::DIST_GAME).into();
+    world.data.stat_bonus = data::stat_bonus::StatBonus::load_from(data::DIST_GAME).into();
     let mut t = world.data.player_templates.get(0).unwrap().clone();
     (t.base_luc, t.base_cha) = (34, 41);
-    world.data.player_templates = crate::data::PlayerTemplateData::from_vec(vec![t]).into();
+    world.data.player_templates = data::PlayerTemplateData::from_vec(vec![t]).into();
     let _c = ingame_caster(&mut world, CID, CASTER, 0, 0);
     let mut buff = dist::skills().get(848, 1).unwrap().clone();
     buff.id = 9710;
-    buff.operate_type = crate::model::skill::target::OperateType::Active;
+    buff.operate_type = data::model::skill::target::OperateType::Active;
     buff.abnormal_time = 60;
     buff.abnormal_type = "STAT_UP_TEST".into();
     if let Some(SkillEffect::StatModifier(m)) = buff.effects.get(1).cloned() {

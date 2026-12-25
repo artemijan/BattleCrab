@@ -1,10 +1,10 @@
 //! `Synergy` (Sigel Force 1928), from the Essence branch.
 
 use super::*;
-use crate::model::components::skills::Buffs;
-use crate::model::skill::Skill;
-use crate::model::skill::effects::SkillEffect;
-use crate::model::skill::target::OperateType;
+use data::model::components::skills::Buffs;
+use data::model::skill::Skill;
+use data::model::skill::effects::SkillEffect;
+use data::model::skill::target::OperateType;
 
 const PLAYER: i32 = 3001;
 

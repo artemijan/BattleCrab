@@ -11,7 +11,7 @@ use crate::game_loop::helpers::instance_of;
 use crate::game_loop::skills::abnormal::has_buff;
 use crate::game_loop::space::instances;
 use crate::game_loop::space::position::{pos_of, set_position};
-use crate::model::npc::AggroList;
+use data::model::npc::AggroList;
 
 const SCRIPT: &str = "IstinaCavern";
 const RUMIESE: i32 = 33151;

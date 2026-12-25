@@ -3,8 +3,8 @@
 //! reputation, for the leader or a member with the `MEMBER_FAME` right.
 
 use crate::game_loop::quests::{QuestCtx, QuestScript};
-use crate::model::clan::CL_MEMBER_FAME;
-use crate::network::server_packets::sm_ids;
+use data::model::clan::CL_MEMBER_FAME;
+use network::server_packets::sm_ids;
 
 const CLAN_TRADERS: [i32; 2] = [
     32024, // Mulia

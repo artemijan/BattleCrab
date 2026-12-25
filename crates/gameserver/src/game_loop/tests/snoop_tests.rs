@@ -2,7 +2,7 @@
 
 use super::*;
 
-use crate::model::Player;
+use data::model::Player;
 
 const SNOOP_OPCODE: u8 = 0xDB;
 

@@ -10,8 +10,8 @@
 
 use crate::game_loop::quests::{QuestCtx, QuestScript};
 use crate::game_loop::space::instances;
-use crate::model::components::space::InstanceDoorOpen;
-use crate::network::server_packets::{SmParam, sm_ids, system_message_with};
+use data::model::components::space::InstanceDoorOpen;
+use network::server_packets::{SmParam, sm_ids, system_message_with};
 
 const TEMPLATE: i32 = 231;
 
@@ -179,7 +179,7 @@ impl QuestScript for NornilsGarden {
         let casting = ctx
             .world
             .objects
-            .has_component::<crate::model::components::combat::Casting>(&npc);
+            .has_component::<data::model::components::combat::Casting>(&npc);
         if casting || ctx.player == 0 || ctx.is_oid_dead(ctx.player) {
             return;
         }

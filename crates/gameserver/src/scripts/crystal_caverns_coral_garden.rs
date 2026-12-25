@@ -133,7 +133,7 @@ impl QuestScript for CoralGarden {
                 let home = ctx
                     .world
                     .objects
-                    .get_component::<crate::model::npc::Npc>(&npc)
+                    .get_component::<data::model::npc::Npc>(&npc)
                     .map(|n| n.spawn_loc);
                 ctx.npc_stop_move(npc);
                 ctx.npc_set_walking(npc);

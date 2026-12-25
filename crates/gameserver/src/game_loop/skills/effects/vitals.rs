@@ -6,26 +6,26 @@ use super::caster_display_name;
 use super::max_recoverable;
 use super::player_or_npc_level;
 use crate::game_loop::helpers;
-use crate::model::components::stats::StatModifiers;
-use crate::model::components::stats::Vitals;
-use crate::model::skill::Skill;
-use crate::network::server_packets;
 use crate::world::World;
+use data::model::components::stats::StatModifiers;
+use data::model::components::stats::Vitals;
+use data::model::skill::Skill;
+use network::server_packets;
 
 /// `effected.getStat().getValue(Stat.MANA_CHARGE, amount)` — the recipient's
 /// recharge bonus. Java's two-arg `getValue` is `mul * baseValue + add`, so
 /// Higher Mana Gain 285 (`mode=DIFF`, +22..81 by level) is a flat addition.
 ///
 /// The order was already right here; routing it through
-/// [`crate::model::stat_finalize::finalize`] (which *is* `Stat.defaultValue`) rather than
+/// [`data::model::stat_finalize::finalize`] (which *is* `Stat.defaultValue`) rather than
 /// respelling it also picks up the `//setparam` fixed-value short-circuit that
 /// `getValue` checks first and this function did not.
 pub(crate) fn mana_charge_of(world: &World, target_oid: i32, amount: f64) -> f64 {
-    use crate::model::stats::Stat;
+    use data::model::stats::Stat;
     let Some(mods) = world.objects.get_component::<StatModifiers>(&target_oid) else {
         return amount;
     };
-    crate::model::stat_finalize::finalize(mods, Stat::ManaCharge, amount)
+    data::model::stat_finalize::finalize(mods, Stat::ManaCharge, amount)
 }
 
 /// `ManaHealByLevel`'s recharge penalty: a target more than 5 levels above the
@@ -69,7 +69,7 @@ pub(crate) fn restore_mp(world: &mut World, caster_oid: i32, target_oid: i32, am
     let ceiling = super::max_recoverable(
         world,
         target_oid,
-        crate::model::stats::Stat::MaxRecoverableMp,
+        data::model::stats::Stat::MaxRecoverableMp,
         max_mp,
     );
     let restored = {
@@ -112,7 +112,7 @@ fn mp_effect_refused(world: &World, target_oid: i32) -> bool {
     helpers::is_dead(world, target_oid)
         || world
             .objects
-            .has_component::<crate::model::door::Door>(&target_oid)
+            .has_component::<data::model::door::Door>(&target_oid)
         || crate::game_loop::skills::abnormal::is_mp_blocked(world, target_oid)
 }
 
@@ -132,7 +132,7 @@ fn mp_effect_refused(world: &World, target_oid: i32) -> bool {
 pub(crate) fn rebalance_party_hp(world: &mut World, caster_oid: i32, skill: &Skill) {
     if !world
         .objects
-        .has_component::<crate::model::Player>(&caster_oid)
+        .has_component::<data::model::Player>(&caster_oid)
     {
         return;
     }
@@ -180,7 +180,7 @@ pub(crate) fn rebalance_party_hp(world: &mut World, caster_oid: i32, skill: &Ski
 pub(crate) fn rebalance_summon_hp(world: &mut World, caster_oid: i32, skill: &Skill) {
     if !world
         .objects
-        .has_component::<crate::model::Player>(&caster_oid)
+        .has_component::<data::model::Player>(&caster_oid)
     {
         return;
     }
@@ -223,7 +223,7 @@ fn rebalance_hp(world: &mut World, touched: &[i32]) {
             let ceiling = max_recoverable(
                 world,
                 oid,
-                crate::model::stats::Stat::MaxRecoverableHp,
+                data::model::stats::Stat::MaxRecoverableHp,
                 v.max_hp as f64,
             );
             if v.cur_hp > ceiling {
@@ -270,7 +270,7 @@ pub(crate) fn mana_heal(
                 + super::potion_bonus(
                     world,
                     target_oid,
-                    crate::model::stats::Stat::AdditionalPotionMp,
+                    data::model::stats::Stat::AdditionalPotionMp,
                     world.skill_item_potion,
                 )
         }
@@ -283,7 +283,7 @@ pub(crate) fn mana_heal(
                 + super::potion_bonus(
                     world,
                     target_oid,
-                    crate::model::stats::Stat::AdditionalPotionMp,
+                    data::model::stats::Stat::AdditionalPotionMp,
                     world.skill_item_potion,
                 );
             if skill.is_static() {
@@ -327,7 +327,7 @@ pub(crate) fn mp_restore(
         + super::potion_bonus(
             world,
             target_oid,
-            crate::model::stats::Stat::AdditionalPotionMp,
+            data::model::stats::Stat::AdditionalPotionMp,
             world.skill_item_potion,
         )) as i32;
     let amount = f64::from(if percent {
@@ -401,7 +401,7 @@ pub(crate) fn cp(world: &mut World, caster_oid: i32, target_oid: i32, amount: f6
     }
     let Some(pv) = world
         .objects
-        .get_component::<crate::model::components::stats::PlayerVitals>(&target_oid)
+        .get_component::<data::model::components::stats::PlayerVitals>(&target_oid)
         .copied()
     else {
         return; // NPCs have no CP pool
@@ -411,7 +411,7 @@ pub(crate) fn cp(world: &mut World, caster_oid: i32, target_oid: i32, amount: f6
         + super::potion_bonus(
             world,
             target_oid,
-            crate::model::stats::Stat::AdditionalPotionCp,
+            data::model::stats::Stat::AdditionalPotionCp,
             world.skill_item_potion,
         )) as i32;
     let basic = f64::from(if percent {
@@ -422,7 +422,7 @@ pub(crate) fn cp(world: &mut World, caster_oid: i32, target_oid: i32, amount: f6
     let ceiling = super::max_recoverable(
         world,
         target_oid,
-        crate::model::stats::Stat::MaxRecoverableCp,
+        data::model::stats::Stat::MaxRecoverableCp,
         pv.max_cp as f64,
     );
     let headroom = (ceiling - pv.cur_cp).max(0.0);
@@ -434,7 +434,7 @@ pub(crate) fn cp(world: &mut World, caster_oid: i32, target_oid: i32, amount: f6
     if delta != 0.0 {
         if let Some(v) = world
             .objects
-            .get_component_mut::<crate::model::components::stats::PlayerVitals>(&target_oid)
+            .get_component_mut::<data::model::components::stats::PlayerVitals>(&target_oid)
         {
             v.cur_cp = (v.cur_cp + delta).clamp(0.0, v.max_cp as f64);
         }
@@ -480,13 +480,13 @@ pub(crate) fn cp(world: &mut World, caster_oid: i32, target_oid: i32, amount: f6
 pub(crate) fn modify_vital(
     world: &mut World,
     target_oid: i32,
-    mode: crate::model::skill::effects::VitalModify,
+    mode: data::model::skill::effects::VitalModify,
     hp: i32,
     mp: i32,
     cp: i32,
 ) {
-    use crate::model::components::stats::PlayerVitals;
-    use crate::model::skill::effects::VitalModify;
+    use data::model::components::stats::PlayerVitals;
+    use data::model::skill::effects::VitalModify;
     if crate::game_loop::npc::is_raid_npc(world, target_oid)
         || crate::game_loop::npc::minions::is_raid_minion(world, target_oid)
         || helpers::is_dead(world, target_oid)
@@ -533,7 +533,7 @@ pub(crate) fn modify_vital(
 /// so does the port: this only queues [`ScheduledTask::MaxVitalHeal`], and
 /// [`run_max_vital_heal`] does the write when it comes due.
 pub(crate) fn max_vital_heal(world: &mut World, target_oid: i32, skill: &Skill) {
-    use crate::model::skill::effects::SkillEffect;
+    use data::model::skill::effects::SkillEffect;
     if !skill
         .effects
         .iter()
@@ -542,7 +542,7 @@ pub(crate) fn max_vital_heal(world: &mut World, target_oid: i32, skill: &Skill) 
         return;
     }
     world.scheduler.schedule(
-        world.tick + crate::model::ticks::ms_to_ticks(100),
+        world.tick + data::model::ticks::ms_to_ticks(100),
         crate::scheduler::ScheduledTask::MaxVitalHeal {
             object_id: target_oid,
             skill_id: skill.id,
@@ -563,9 +563,9 @@ pub(crate) fn run_max_vital_heal(
     skill_level: i32,
     sub_level: i32,
 ) {
-    use crate::model::components::stats::PlayerVitals;
-    use crate::model::skill::effects::SkillEffect;
-    use crate::model::stats::Stat;
+    use data::model::components::stats::PlayerVitals;
+    use data::model::skill::effects::SkillEffect;
+    use data::model::stats::Stat;
     let skill = if sub_level > 0 {
         world
             .data

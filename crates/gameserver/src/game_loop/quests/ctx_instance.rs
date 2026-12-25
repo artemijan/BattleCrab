@@ -3,10 +3,10 @@
 //! doors, and finishing it. Thin wrappers over [`crate::game_loop::space::instances`].
 
 use super::QuestCtx;
-use crate::data::instance_data::TemplateParam;
 use crate::game_loop::helpers::{instance_of, is_dead};
 use crate::game_loop::npc::npc_id_of;
 use crate::game_loop::space::instances;
+use data::instance_data::TemplateParam;
 
 impl QuestCtx<'_> {
     /// `npc.getInstanceWorld()`'s id, 0 outside any instance. A deleted NPC
@@ -17,7 +17,7 @@ impl QuestCtx<'_> {
         if self
             .world
             .objects
-            .has_component::<crate::model::npc::Npc>(&self.npc)
+            .has_component::<data::model::npc::Npc>(&self.npc)
         {
             return instance_of(self.world, self.npc);
         }
@@ -102,7 +102,7 @@ impl QuestCtx<'_> {
         let is_it = |oid: &&i32| {
             self.world
                 .objects
-                .get_component::<crate::model::door::Door>(oid)
+                .get_component::<data::model::door::Door>(oid)
                 .is_some_and(|d| d.door_id == door_id)
         };
         doors.iter().find(is_it).copied()
@@ -113,7 +113,7 @@ impl QuestCtx<'_> {
         if let Some(door) = self.instance_door(instance_id, door_id) {
             self.world
                 .objects
-                .add_components(&door, crate::model::door::AttackableDoor);
+                .add_components(&door, data::model::door::AttackableDoor);
         }
     }
 
@@ -184,7 +184,7 @@ impl QuestCtx<'_> {
                     .filter(|oid| {
                         self.world
                             .objects
-                            .has_component::<crate::model::npc::Npc>(oid)
+                            .has_component::<data::model::npc::Npc>(oid)
                             && !is_dead(self.world, *oid)
                     })
                     .collect()
@@ -212,7 +212,7 @@ impl QuestCtx<'_> {
         let in_group = |oid: &i32| {
             self.world
                 .objects
-                .get_component::<crate::model::components::space::InstanceSpawn>(oid)
+                .get_component::<data::model::components::space::InstanceSpawn>(oid)
                 .and_then(|s| template.groups.get(s.group_idx))
                 .is_some_and(|g| g.name.eq_ignore_ascii_case(name))
         };
@@ -241,7 +241,7 @@ impl QuestCtx<'_> {
         instances::broadcast_to_instance(
             self.world,
             instance_id,
-            &crate::network::server_packets::ex_show_usm(video_id),
+            &network::server_packets::ex_show_usm(video_id),
         );
     }
 
@@ -355,7 +355,7 @@ impl QuestCtx<'_> {
         if self.simulated {
             return;
         }
-        let pkt = crate::network::server_packets::ex_show_screen_message_npc_string_effect(
+        let pkt = network::server_packets::ex_show_screen_message_npc_string_effect(
             npc_string_id,
             position,
             time,
@@ -369,7 +369,7 @@ impl QuestCtx<'_> {
     /// every player in the world: a countdown.
     pub fn instance_countdown(&self, instance_id: i32, seconds: i32, npc_string_id: i32) {
         for player in self.instance_players(instance_id) {
-            let pkt = crate::network::server_packets::ex_send_ui_event(
+            let pkt = network::server_packets::ex_send_ui_event(
                 player,
                 false,
                 false,
@@ -383,20 +383,20 @@ impl QuestCtx<'_> {
 
     /// `instance.broadcastPacket(new PlaySound(1, sound, 0, 0, 0, 0, 0))`.
     pub fn instance_play_music(&self, instance_id: i32, sound: &str) {
-        let pkt = crate::network::server_packets::play_music(sound);
+        let pkt = network::server_packets::play_music(sound);
         instances::broadcast_to_instance(self.world, instance_id, &pkt);
     }
 
     /// `ExChangeClientEffectInfo(0, 0, state)` to every player in the world:
     /// the look of the client's zone.
     pub fn instance_zone_state(&self, instance_id: i32, state: i32) {
-        let pkt = crate::network::server_packets::ex_change_client_effect_info(0, 0, state);
+        let pkt = network::server_packets::ex_change_client_effect_info(0, 0, state);
         instances::broadcast_to_instance(self.world, instance_id, &pkt);
     }
 
     /// `OnEventTrigger(emitterId, enabled)` to every player in the world.
     pub fn instance_event_trigger(&self, instance_id: i32, emitter_id: i32, enabled: bool) {
-        let pkt = crate::network::enter_world::event_trigger(emitter_id, enabled);
+        let pkt = network::enter_world::event_trigger(emitter_id, enabled);
         instances::broadcast_to_instance(self.world, instance_id, &pkt);
     }
 
@@ -409,7 +409,7 @@ impl QuestCtx<'_> {
         let Some(p) = crate::game_loop::space::position::maybe_position(self.world, at) else {
             return;
         };
-        let pkt = crate::network::server_packets::earthquake(p.x, p.y, p.z, intensity, duration);
+        let pkt = network::server_packets::earthquake(p.x, p.y, p.z, intensity, duration);
         instances::broadcast_to_instance(self.world, instance_id, &pkt);
     }
 
@@ -477,7 +477,7 @@ impl QuestCtx<'_> {
     pub fn npc_is_friendly(&self, npc: i32) -> bool {
         self.world
             .objects
-            .get_component::<crate::model::npc::Npc>(&npc)
+            .get_component::<data::model::npc::Npc>(&npc)
             .is_some_and(|n| n.friendly_ai(&self.world.data))
     }
 

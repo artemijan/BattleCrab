@@ -172,7 +172,7 @@ impl QuestScript for Q00482RecertificationOfValue {
                 };
                 return Some(page.to_string());
             }
-            ctx.set_state(crate::model::quest::state::CREATED);
+            ctx.set_state(data::model::quest::state::CREATED);
             // The offer after the reset reads the start conditions, as the
             // dispatcher does for every other new quest (round 7's 764).
             if ctx.npc_id == RIEYI

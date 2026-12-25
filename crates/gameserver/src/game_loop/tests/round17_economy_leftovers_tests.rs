@@ -4,17 +4,17 @@
 //! gatekeeper's nearest-castle siege check.
 
 use super::*;
-use crate::data::enchant_data::{EnchantData, EnchantScroll, TargetGates};
-use crate::data::item_data::kinds::{CrystalType, ItemKind};
-use crate::data::item_data::template::ItemTemplate;
-use crate::data::option_data::OptionEntry;
 use crate::game_loop::items::ground_items;
 use crate::game_loop::stats::options;
-use crate::model::components::skills::Buffs;
-use crate::model::components::stats::{AttackTraits, DefenceTraits};
-use crate::model::skill::effects::StatModifierEffect;
-use crate::model::skill::traits::TraitType;
-use crate::model::stats::{Stat, StatModifierType};
+use data::enchant_data::{EnchantData, EnchantScroll, TargetGates};
+use data::item_data::kinds::{CrystalType, ItemKind};
+use data::item_data::template::ItemTemplate;
+use data::model::components::skills::Buffs;
+use data::model::components::stats::{AttackTraits, DefenceTraits};
+use data::model::skill::effects::StatModifierEffect;
+use data::model::skill::traits::TraitType;
+use data::model::stats::{Stat, StatModifierType};
+use data::option_data::OptionEntry;
 
 const PLAYER: i32 = 9170;
 
@@ -62,7 +62,7 @@ fn trait_option(id: i32) -> OptionEntry {
 /// "Sleep Attack Success Rate +20%".
 #[test]
 fn the_dist_trait_options_carry_their_traits() {
-    let data = crate::data::option_data::OptionData::load_from(crate::data::DIST_GAME);
+    let data = data::option_data::OptionData::load_from(data::DIST_GAME);
     let o = data.get(30800).expect("option 30800");
     assert_eq!(o.attack_traits, vec![(TraitType::Sleep, 0.2)]);
     assert!(o.has_effects());
@@ -151,7 +151,7 @@ fn an_npc_drop_is_protected_for_the_killers_party() {
     make_party(
         &mut world,
         &[3001, 3003],
-        crate::model::party::LootRule::FindersKeepers,
+        data::model::party::LootRule::FindersKeepers,
     );
     drain(&mut stranger_rx);
 
@@ -231,7 +231,7 @@ fn weapon(enchant_limit: i32) -> ItemTemplate {
     ItemTemplate {
         item_id: 91720,
         kind: ItemKind::Weapon,
-        type2: crate::data::item_data::TYPE2_WEAPON,
+        type2: data::item_data::TYPE2_WEAPON,
         crystal_type: CrystalType::A,
         enchant_enabled: true,
         enchant_limit,
@@ -291,15 +291,13 @@ fn a_buy_list_row_writes_the_product_item_info() {
         type2: 5,
         ..Default::default()
     });
-    let list = crate::data::buy_list_data::BuyList {
+    let list = data::buy_list_data::BuyList {
         list_id: 1,
         npcs: vec![],
-        products: vec![crate::data::buy_list_data::Product::unlimited(
-            91730, 100, 0,
-        )],
+        products: vec![data::buy_list_data::Product::unlimited(91730, 100, 0)],
     };
-    let inv = crate::model::inventory::Inventory::new();
-    let p = crate::network::trade::buy_list(&list, &inv, &world.data, 0.0, 1.0, |_| 0);
+    let inv = data::model::inventory::Inventory::new();
+    let p = network::trade::buy_list(&list, &inv, &world.data, 0.0, 1.0, |_| 0);
     // ex opcode (1 + 2), type 4, adena 8, list id 4, slots 4, count 2.
     let row = 3 + 4 + 8 + 4 + 4 + 2;
     // mask 1, oid 4, item id 4, T1 1, count 8 → type2 at +18.
@@ -321,13 +319,13 @@ fn a_mission_claim_holds_the_reward_lock_for_300_ms() {
     world.clans.insert(77, test_clan(77, PLAYER));
     world
         .objects
-        .get_component_mut::<crate::model::Player>(&PLAYER)
+        .get_component_mut::<data::model::Player>(&PLAYER)
         .unwrap()
         .clan_id = 77;
     crate::game_loop::clans::mission::handle_reward(&mut world, 1, &1i32.to_le_bytes());
     let lock = world
         .objects
-        .get_component::<crate::model::components::social::RewardRequest>(&PLAYER)
+        .get_component::<data::model::components::social::RewardRequest>(&PLAYER)
         .copied()
         .expect("the lock");
     assert_eq!(lock.until_tick, world.tick + 3);
@@ -339,9 +337,8 @@ fn a_mission_claim_holds_the_reward_lock_for_300_ms() {
 #[test]
 fn a_town_gatekeeper_is_busy_while_its_nearest_castle_is_besieged() {
     let (mut world, mut rx) = teleporter_world(20_000);
-    world.data.root = crate::data::DIST_GAME.to_string();
-    world.data.zone_data =
-        crate::data::zone_data::ZoneData::load_from(crate::data::DIST_GAME).into();
+    world.data.root = data::DIST_GAME.to_string();
+    world.data.zone_data = data::zone_data::ZoneData::load_from(data::DIST_GAME).into();
     world.cfg.character.teleport_while_siege_in_progress = false;
     world
         .objects

@@ -12,7 +12,7 @@
 //! and took what there was. The port checks for 180 and 360.
 
 use crate::game_loop::quests::{QuestCtx, QuestScript};
-use crate::network::server_packets::quest_sounds;
+use network::server_packets::quest_sounds;
 
 // NPC
 const FERRIS: i32 = 30847;

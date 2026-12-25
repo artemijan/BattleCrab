@@ -3,14 +3,14 @@
 //! lookup. See `docs/salvation/parity-audit-2026-12-24-round14-automation-handlers-flood.md`.
 
 use super::*;
-use crate::config::flood_protector::{FloodAction, FloodProtectorsConfig};
 use crate::game_loop::automation::{play, use_items};
 use crate::game_loop::client::flood;
-use crate::model::components::combat::{Casting, TargetRef};
-use crate::model::components::player::{AutoPlaySettings, AutoUseSettings};
-use crate::model::components::skills::{Buffs, SkillBook};
-use crate::network::client_packets::ex_opcodes as exop;
 use commons::config::PropertiesParser;
+use data::config::flood_protector::{FloodAction, FloodProtectorsConfig};
+use data::model::components::combat::{Casting, TargetRef};
+use data::model::components::player::{AutoPlaySettings, AutoUseSettings};
+use data::model::components::skills::{Buffs, SkillBook};
+use network::client_packets::ex_opcodes as exop;
 
 const PLAYER: i32 = 3141;
 
@@ -116,12 +116,12 @@ fn a_flooded_target_action_menu_is_released() {
 #[test]
 fn a_lower_case_link_keeps_its_dialog_anchor() {
     let (mut world, ..) = test_world();
-    world.data.root = crate::data::DIST_GAME.to_string();
+    world.data.root = data::DIST_GAME.to_string();
     let mut rx = ingame_player(&mut world, 1, PLAYER, 0, 0, 0);
     add_test_npc(&mut world, NPC_OID, 30001, "Folk", 10, 20, 0, 0);
     world.objects.add_components(
         &PLAYER,
-        crate::model::components::player::LastFolkNpc(NPC_OID),
+        data::model::components::player::LastFolkNpc(NPC_OID),
     );
     drain(&mut rx);
 
@@ -279,7 +279,7 @@ fn a_running_buff_is_recast_only_near_its_end() {
     // cost; the fixture player starts at 0.
     if let Some(v) = world
         .objects
-        .get_component_mut::<crate::model::components::stats::Vitals>(&PLAYER)
+        .get_component_mut::<data::model::components::stats::Vitals>(&PLAYER)
     {
         v.cur_hp = 1000.0;
         v.cur_mp = 1000.0;

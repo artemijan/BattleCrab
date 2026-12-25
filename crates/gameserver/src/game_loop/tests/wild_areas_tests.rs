@@ -11,10 +11,10 @@ use crate::game_loop::npc::{npc_do_die, npc_id_of};
 use crate::game_loop::quests;
 use crate::game_loop::skills::abnormal::has_buff;
 use crate::game_loop::space::position::pos_of;
-use crate::model::components::commerce::GroundItem;
-use crate::model::components::player::AdminFlags;
-use crate::model::components::stats::Vitals;
-use crate::model::npc::{AggroList, Npc};
+use data::model::components::commerce::GroundItem;
+use data::model::components::player::AdminFlags;
+use data::model::components::stats::Vitals;
+use data::model::npc::{AggroList, Npc};
 
 type Rx = UnboundedReceiver<bytes::Bytes>;
 

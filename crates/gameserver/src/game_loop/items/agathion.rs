@@ -16,10 +16,10 @@
 //! the same skill, removing either takes it away (Java's quirk, kept).
 
 use crate::game_loop::admin::refresh_skill_list;
-use crate::model::components::skills::OptionSkills;
-use crate::model::inventory::{Inventory, ItemInstance, PaperdollSlot};
-use crate::model::skill::target::OperateType;
 use crate::world::World;
+use data::model::components::skills::OptionSkills;
+use data::model::inventory::{Inventory, ItemInstance, PaperdollSlot};
+use data::model::skill::target::OperateType;
 
 /// The `(skill_id, level)` pairs a charm at `enchant` grants: its main skills
 /// when `main` (first slot), then its sub skills. Empty when the item is not in

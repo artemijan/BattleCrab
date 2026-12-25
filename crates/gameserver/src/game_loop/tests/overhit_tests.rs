@@ -3,10 +3,10 @@
 use super::*;
 use crate::game_loop::skills::skill_by_id;
 
-use crate::model::components::combat::Overhit;
-use crate::model::skill::Skill;
-use crate::model::skill::effects::SkillEffect;
-use crate::model::skill::target::{AffectObject, AffectScope, OperateType, TargetType};
+use data::model::components::combat::Overhit;
+use data::model::skill::Skill;
+use data::model::skill::effects::SkillEffect;
+use data::model::skill::target::{AffectObject, AffectScope, OperateType, TargetType};
 
 const CASTER: i32 = 2001;
 const CID: u32 = 1;
@@ -72,7 +72,7 @@ fn nuke(id: i32, power: f64, over_hit: bool) -> Skill {
 
 fn overhit_world() -> (World, db::CmdRx, UnboundedReceiver<LoginLinkCommand>) {
     let (mut world, db, l) = cast_test_world();
-    world.data.experience = crate::data::ExperienceData::from_table(
+    world.data.experience = data::ExperienceData::from_table(
         vec![
             0, 0, 1000, 5000, 20_000, 100_000, 500_000, 2_000_000, 10_000_000,
         ],
@@ -97,7 +97,7 @@ fn overhit_world() -> (World, db::CmdRx, UnboundedReceiver<LoginLinkCommand>) {
 /// Register a mob with a real exp reward and put it on low HP so the next blow
 /// overshoots massively.
 fn wounded_mob(world: &mut World, remaining_hp: f64) -> i32 {
-    let mut t = crate::data::npc_data::default_template(20500);
+    let mut t = data::npc_data::default_template(20500);
     t.type_name = "Monster".into();
     t.level = 5;
     t.base_hp_max = 1000.0;

@@ -79,7 +79,7 @@ impl QuestScript for ForgeOfTheGods {
         let z = ctx
             .world
             .objects
-            .get_component::<crate::model::components::space::Position>(&ctx.npc)
+            .get_component::<data::model::components::space::Position>(&ctx.npc)
             .map(|p| p.z)
             .unwrap_or(0);
 
@@ -274,7 +274,7 @@ impl QuestScript for Rooney {
                 if let Some(seen) = ctx
                     .world
                     .objects
-                    .get_component_mut::<crate::model::components::space::SeenCreatures>(&npc)
+                    .get_component_mut::<data::model::components::space::SeenCreatures>(&npc)
                 {
                     seen.0.clear();
                 }

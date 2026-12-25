@@ -9,12 +9,12 @@ pub(crate) use crate::game_loop::helpers::{
 };
 use crate::game_loop::net::broadcast;
 use crate::game_loop::{helpers, npc};
-use crate::model::components::stats::CombatStats;
-use crate::model::formulas;
-use crate::model::skill::Skill;
-use crate::model::skill::effects::{RestorationGroup, SkillEffect};
-use crate::network::server_packets;
 use crate::world::World;
+use data::model::components::stats::CombatStats;
+use data::model::formulas;
+use data::model::skill::Skill;
+use data::model::skill::effects::{RestorationGroup, SkillEffect};
+use network::server_packets;
 
 /// `handlers/effecthandlers/Restoration.java` — instant single-item grant.
 /// Backs item-use skills wrapping a fixed pack/box reward (spiritshot packs,
@@ -47,7 +47,7 @@ pub(crate) fn give_item(
 /// `GiveItemByExp.onExperienceReceived`, for each started carrier: the gain
 /// adds to the shared tally, and reaching `exp` resets it and pays one item.
 pub(crate) fn on_exp_gained(world: &mut World, player_oid: i32, exp: i64) {
-    use crate::model::components::skills::GiveItemByExpProgress;
+    use data::model::components::skills::GiveItemByExpProgress;
     if exp < 1 {
         return;
     }
@@ -124,7 +124,7 @@ pub(crate) fn give_item_random(world: &mut World, target_oid: i32, groups: &[Res
 /// `give_item`/`give_item_random` (Java: `Player.addItem` plus the
 /// `sendMessage` helper both `Restoration` variants duplicate).
 pub(crate) fn grant_and_notify(world: &mut World, target_oid: i32, grants: &[(i32, i64, i32)]) {
-    use crate::model::inventory::Inventory;
+    use data::model::inventory::Inventory;
     use server_packets::{SmParam, sm_ids};
 
     for &(item_id, amount, enchant) in grants {
@@ -195,7 +195,7 @@ pub(crate) fn magic_success_input<'a>(
 
     let caster_player_level = world
         .objects
-        .get_component::<crate::model::Player>(&caster_oid)
+        .get_component::<data::model::Player>(&caster_oid)
         .map(|p| p.level);
 
     // `target.isRaid() || target.isRaidMinion()` — a minion counts as a raid
@@ -229,7 +229,7 @@ pub(crate) fn magic_success_input<'a>(
         res_modifier: helpers::stat_mul(
             world,
             target_oid,
-            crate::model::stats::Stat::MagicSuccessRes,
+            data::model::stats::Stat::MagicSuccessRes,
         ),
         magic_accuracy: world
             .objects
@@ -279,11 +279,11 @@ pub(crate) fn roll_magic_failure(
 
     let caster_is_player = world
         .objects
-        .get_component::<crate::model::Player>(&caster_oid)
+        .get_component::<data::model::Player>(&caster_oid)
         .is_some();
     let target_is_player = world
         .objects
-        .get_component::<crate::model::Player>(&target_oid)
+        .get_component::<data::model::Player>(&target_oid)
         .is_some();
 
     let outcome = if caster_is_player {
@@ -362,7 +362,7 @@ pub(crate) fn roll_mana_failure(
     if formulas::magic::calc_magic_success(&input, world.roll(100)) {
         return formulas::magic::MagicFailure::None;
     }
-    let is_player = |oid: i32| world.objects.has_component::<crate::model::Player>(&oid);
+    let is_player = |oid: i32| world.objects.has_component::<data::model::Player>(&oid);
     let (caster_is_player, target_is_player) = (is_player(caster_oid), is_player(target_oid));
     let (target_name, caster_name) = (
         creature_name(world, target_oid),
@@ -405,10 +405,10 @@ pub(crate) fn give_sp(world: &mut World, caster_oid: i32, target_oid: i32, sp: i
 fn players_and_effected_alive(world: &World, caster_oid: i32, target_oid: i32) -> bool {
     world
         .objects
-        .has_component::<crate::model::Player>(&caster_oid)
+        .has_component::<data::model::Player>(&caster_oid)
         && world
             .objects
-            .has_component::<crate::model::Player>(&target_oid)
+            .has_component::<data::model::Player>(&target_oid)
         && !helpers::is_alike_dead(world, target_oid)
 }
 
@@ -439,7 +439,7 @@ pub(crate) fn give_xp(
 pub(crate) fn pk_count(world: &mut World, target_oid: i32, amount: i32) {
     let Some(p) = world
         .objects
-        .get_component_mut::<crate::model::Player>(&target_oid)
+        .get_component_mut::<data::model::Player>(&target_oid)
     else {
         return;
     };
@@ -454,7 +454,7 @@ pub(crate) fn pk_count(world: &mut World, target_oid: i32, amount: i32) {
 pub(crate) fn karma_count(world: &mut World, target_oid: i32, amount: i32, reset: bool) {
     let Some(reputation) = world
         .objects
-        .get_component::<crate::model::Player>(&target_oid)
+        .get_component::<data::model::Player>(&target_oid)
         .map(|p| p.reputation)
     else {
         return;
@@ -474,7 +474,7 @@ pub(crate) fn karma_count(world: &mut World, target_oid: i32, amount: i32, reset
 pub(crate) fn open_recipe_book(world: &mut World, caster_oid: i32, dwarven: bool) {
     if world
         .objects
-        .has_component::<crate::model::Player>(&caster_oid)
+        .has_component::<data::model::Player>(&caster_oid)
     {
         crate::game_loop::commerce::crafting::open_book_by_skill(world, caster_oid, dwarven);
     }
@@ -485,9 +485,9 @@ pub(crate) fn open_recipe_book(world: &mut World, caster_oid: i32, dwarven: bool
 fn max_momentum(world: &World, player_oid: i32) -> i32 {
     world
         .objects
-        .get_component::<crate::model::components::stats::StatModifiers>(&player_oid)
+        .get_component::<data::model::components::stats::StatModifiers>(&player_oid)
         .map_or(0.0, |m| {
-            crate::model::stat_finalize::finalize(m, crate::model::stats::Stat::MaxMomentum, 0.0)
+            data::model::stat_finalize::finalize(m, data::model::stats::Stat::MaxMomentum, 0.0)
         }) as i32
 }
 
@@ -495,7 +495,7 @@ fn max_momentum(world: &World, player_oid: i32) -> i32 {
 fn set_charges(world: &mut World, player_oid: i32, charges: i32) {
     if let Some(p) = world
         .objects
-        .get_component_mut::<crate::model::Player>(&player_oid)
+        .get_component_mut::<data::model::Player>(&player_oid)
     {
         p.charges = charges;
     }
@@ -537,7 +537,7 @@ pub(crate) fn focus_momentum(
 ) {
     let Some(current) = world
         .objects
-        .get_component::<crate::model::Player>(&target_oid)
+        .get_component::<data::model::Player>(&target_oid)
         .map(|p| p.charges)
     else {
         return;
@@ -566,7 +566,7 @@ pub(crate) fn focus_max_momentum(world: &mut World, target_oid: i32) {
     use server_packets::{SmParam, sm_ids};
     if !world
         .objects
-        .has_component::<crate::model::Player>(&target_oid)
+        .has_component::<data::model::Player>(&target_oid)
     {
         return;
     }
@@ -589,7 +589,7 @@ pub(crate) fn focus_max_momentum(world: &mut World, target_oid: i32) {
 pub(crate) fn get_momentum(world: &mut World, target_oid: i32) {
     let Some(current) = world
         .objects
-        .get_component::<crate::model::Player>(&target_oid)
+        .get_component::<data::model::Player>(&target_oid)
         .map(|p| p.charges)
     else {
         return;
@@ -607,13 +607,13 @@ pub(crate) fn get_momentum(world: &mut World, target_oid: i32) {
 pub(crate) fn change_appearance(
     world: &mut World,
     target_oid: i32,
-    part: crate::model::skill::effects::AppearancePart,
+    part: data::model::skill::effects::AppearancePart,
     value: i32,
 ) {
-    use crate::model::skill::effects::AppearancePart;
+    use data::model::skill::effects::AppearancePart;
     let Some(p) = world
         .objects
-        .get_component_mut::<crate::model::Player>(&target_oid)
+        .get_component_mut::<data::model::Player>(&target_oid)
     else {
         return;
     };
@@ -630,7 +630,7 @@ pub(crate) fn change_appearance(
 pub(crate) fn send_system_message_to_clan(world: &mut World, target_oid: i32, message_id: i16) {
     let clan_id = world
         .objects
-        .get_component::<crate::model::Player>(&target_oid)
+        .get_component::<data::model::Player>(&target_oid)
         .map(|p| p.clan_id)
         .filter(|id| *id != 0);
     let Some(clan_id) = clan_id else {
@@ -650,13 +650,13 @@ pub(crate) fn send_system_message_to_clan(world: &mut World, target_oid: i32, me
 pub(crate) fn random_damage_multiplier_of(world: &mut World, oid: i32) -> f64 {
     let r = world
         .objects
-        .get_component::<crate::model::components::stats::CombatStats>(&oid)
+        .get_component::<data::model::components::stats::CombatStats>(&oid)
         .map_or(0, |c| c.random_dmg);
     if r <= 0 {
         return 1.0;
     }
     let roll = world.roll(2 * r + 1) - r;
-    crate::model::formulas::physical::random_damage_multiplier(roll)
+    data::model::formulas::physical::random_damage_multiplier(roll)
 }
 
 /// `VitalityPointUp.instant`: a player only (`canStart`), the rate-free,
@@ -665,7 +665,7 @@ pub(crate) fn random_damage_multiplier_of(world: &mut World, oid: i32) -> f64 {
 pub(crate) fn vitality_point_up(world: &mut World, target_oid: i32, value: i32) {
     if !world
         .objects
-        .has_component::<crate::model::Player>(&target_oid)
+        .has_component::<data::model::Player>(&target_oid)
     {
         return;
     }
@@ -684,7 +684,7 @@ pub(crate) fn vitality_point_up(world: &mut World, target_oid: i32, value: i32) 
 pub(crate) fn reset_instance_entry(world: &mut World, caster_oid: i32, instance_ids: &[i32]) {
     if !world
         .objects
-        .has_component::<crate::model::Player>(&caster_oid)
+        .has_component::<data::model::Player>(&caster_oid)
     {
         return;
     }

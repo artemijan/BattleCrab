@@ -41,7 +41,7 @@ fn an_invulnerable_target_is_debuff_blocked() {
     let _v = ingame_caster(&mut world, VICTIM_CID, VICTIM, 50, 0);
     world.objects.add_components(
         &VICTIM,
-        crate::model::components::player::AdminFlags {
+        data::model::components::player::AdminFlags {
             invul: true,
             ..Default::default()
         },
@@ -55,8 +55,8 @@ fn an_invulnerable_target_is_debuff_blocked() {
 #[test]
 fn control_block_refuses_item_use() {
     use super::skill_shield_tests::gear;
-    use crate::data::item_data::SLOT_R_HAND;
-    use crate::data::item_data::kinds::ItemKind;
+    use data::item_data::SLOT_R_HAND;
+    use data::item_data::kinds::ItemKind;
     let (mut world, _db, _l) = cc2_world();
     let mut out = ingame_caster(&mut world, CID, CASTER, 0, 0);
     world
@@ -71,7 +71,7 @@ fn control_block_refuses_item_use() {
     items::handle_use_item(&mut world, CID, &use_item_body(sword));
     let worn = world
         .objects
-        .get_component::<crate::model::inventory::Inventory>(&CASTER)
+        .get_component::<data::model::inventory::Inventory>(&CASTER)
         .unwrap()
         .paperdoll_slot_of(sword);
     assert!(worn.is_none(), "item use is refused while control-blocked");
@@ -92,10 +92,10 @@ fn control_block_refuses_a_move_click() {
     assert!(
         !world
             .objects
-            .has_component::<crate::model::components::space::Movement>(&CASTER)
+            .has_component::<data::model::components::space::Movement>(&CASTER)
             && !world
                 .objects
-                .has_component::<crate::model::components::space::PathWait>(&CASTER),
+                .has_component::<data::model::components::space::PathWait>(&CASTER),
         "no walk starts while control-blocked"
     );
     assert!(
@@ -200,7 +200,7 @@ fn the_shield_angle_flag_lets_a_shield_block_from_behind() {
 
     // The formula's own behaviour, which the flag feeds: a back attack is
     // unblockable, and that is the *only* thing the flag changes.
-    use crate::model::formulas::physical::{SHIELD_NONE, SHIELD_SUCCEED, calc_shield_use};
+    use data::model::formulas::physical::{SHIELD_NONE, SHIELD_SUCCEED, calc_shield_use};
     assert_eq!(
         calc_shield_use(90.0, 1.0, false, true, 0, 99),
         SHIELD_NONE,
@@ -248,7 +248,7 @@ fn irreplacable_buffs_survive_death_like_stay_after_death_ones() {
 /// that reason.
 #[test]
 fn enlarge_abnormal_slot_raises_the_buff_cap_and_gives_it_back() {
-    use crate::model::stats::{Stat, StatModifierType};
+    use data::model::stats::{Stat, StatModifierType};
     let (mut world, _db, _l) = cc2_world();
     world.data.combat_caps.max_buff_count = 2; // small enough to observe
     let mut boost = cc_skill(9361, SkillEffect::Root, "SLOT_BOOST");
@@ -351,7 +351,7 @@ fn dispel_by_slot_myself_spares_irreplacable_buffs() {
 /// lands. The blocks leave with the buff.
 #[test]
 fn an_abnormal_shield_spends_one_block_per_debuff() {
-    use crate::model::components::combat::AbnormalShieldBlocks;
+    use data::model::components::combat::AbnormalShieldBlocks;
     let (mut world, _db, _l) = cc2_world();
     world.data.skill_data.insert_for_test(cc_skill(
         9340,

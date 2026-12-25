@@ -25,9 +25,9 @@
 use crate::game_loop::clans::clan_skills;
 use crate::game_loop::net::broadcast;
 use crate::game_loop::space::position::maybe_position;
-use crate::model::components::skills::SkillBook;
-use crate::model::{DUAL_CLASS_SKILLS, Player, SubClass};
 use crate::world::World;
+use data::model::components::skills::SkillBook;
+use data::model::{DUAL_CLASS_SKILLS, Player, SubClass};
 
 /// Why an add was refused, so callers can report it (Java returns a bare
 /// `false` and the caller prints its own message).
@@ -105,7 +105,7 @@ pub(crate) fn add_subclass_at(
         level,
         exp: world.data.experience.exp_for_level(level),
         sp: 0,
-        vitality_points: crate::model::MAX_VITALITY_POINTS,
+        vitality_points: data::model::MAX_VITALITY_POINTS,
         dual,
     };
     let skills = new_slot_skills(world, class_id, level);
@@ -230,7 +230,7 @@ pub(crate) fn set_active_class(world: &mut World, player_oid: i32, class_index: 
                 .get(buff.skill_id, buff.skill_level)
                 .is_none_or(|s| {
                     !s.stay_after_death
-                        || s.operate_type == crate::model::skill::target::OperateType::Toggle
+                        || s.operate_type == data::model::skill::target::OperateType::Toggle
                 })
     });
     // `stopCubics()`.
@@ -307,7 +307,7 @@ pub(crate) fn set_active_class(world: &mut World, player_oid: i32, class_index: 
     // the grants (the level a save would write) and forget the session.
     if let Some(session) = world
         .objects
-        .remove_component::<crate::model::components::skills::AdminSessionSkills>(&player_oid)
+        .remove_component::<data::model::components::skills::AdminSessionSkills>(&player_oid)
         && let Some(book) = world.objects.get_component_mut::<SkillBook>(&player_oid)
     {
         for (id, &(set, before)) in &session.0 {
@@ -321,7 +321,7 @@ pub(crate) fn set_active_class(world: &mut World, player_oid: i32, class_index: 
     }
     let outgoing_enchants = world
         .objects
-        .get_component::<crate::model::components::skills::SkillEnchants>(&player_oid)
+        .get_component::<data::model::components::skills::SkillEnchants>(&player_oid)
         .map(|e| e.0.clone())
         .unwrap_or_default();
     let hero_skills: Vec<(i32, i32)> = world.data.skill_trees.hero_skills().to_vec();
@@ -396,7 +396,7 @@ pub(crate) fn set_active_class(world: &mut World, player_oid: i32, class_index: 
     // Enchant sub-levels ride the same banked rows.
     if let Some(ench) = world
         .objects
-        .get_component_mut::<crate::model::components::skills::SkillEnchants>(&player_oid)
+        .get_component_mut::<data::model::components::skills::SkillEnchants>(&player_oid)
     {
         ench.0.clear();
         for &(id, _, sub) in &incoming {
@@ -411,7 +411,7 @@ pub(crate) fn set_active_class(world: &mut World, player_oid: i32, class_index: 
     //     switch). Bank the outgoing set, take the incoming one.
     let outgoing_henna: Vec<(i32, i32)> = world
         .objects
-        .get_component::<crate::model::components::skills::HennaSlots>(&player_oid)
+        .get_component::<data::model::components::skills::HennaSlots>(&player_oid)
         .map(|h| {
             h.0.iter()
                 .enumerate()
@@ -419,9 +419,9 @@ pub(crate) fn set_active_class(world: &mut World, player_oid: i32, class_index: 
                 .collect()
         })
         .unwrap_or_default();
-    let outgoing_shortcuts: Vec<crate::model::shortcut::Shortcut> = world
+    let outgoing_shortcuts: Vec<data::model::shortcut::Shortcut> = world
         .objects
-        .get_component::<crate::model::components::player::Shortcuts>(&player_oid)
+        .get_component::<data::model::components::player::Shortcuts>(&player_oid)
         .map(|s| s.0.values().cloned().collect())
         .unwrap_or_default();
     let (incoming_henna, incoming_shortcuts) = {
@@ -444,12 +444,12 @@ pub(crate) fn set_active_class(world: &mut World, player_oid: i32, class_index: 
     // `restoreHenna`, with its expiry check on timed dyes.
     let now = commons::util::now_millis();
     let slots = {
-        let empty = crate::model::components::player::PlayerVariables::default();
+        let empty = data::model::components::player::PlayerVariables::default();
         let vars = world
             .objects
-            .get_component::<crate::model::components::player::PlayerVariables>(&player_oid)
+            .get_component::<data::model::components::player::PlayerVariables>(&player_oid)
             .unwrap_or(&empty);
-        crate::model::components::skills::HennaSlots::restore_slots(
+        data::model::components::skills::HennaSlots::restore_slots(
             &world.data.hennas,
             &incoming_henna,
             vars,
@@ -458,14 +458,14 @@ pub(crate) fn set_active_class(world: &mut World, player_oid: i32, class_index: 
     };
     if let Some(h) = world
         .objects
-        .get_component_mut::<crate::model::components::skills::HennaSlots>(&player_oid)
+        .get_component_mut::<data::model::components::skills::HennaSlots>(&player_oid)
     {
         h.0 = slots;
     }
     super::henna::schedule_worn_expiries(world, player_oid, now);
     if let Some(sc) = world
         .objects
-        .get_component_mut::<crate::model::components::player::Shortcuts>(&player_oid)
+        .get_component_mut::<data::model::components::player::Shortcuts>(&player_oid)
     {
         sc.0.clear();
         for s in incoming_shortcuts {
@@ -489,7 +489,7 @@ pub(crate) fn set_active_class(world: &mut World, player_oid: i32, class_index: 
     //     used to sit out a long reuse on the class that started it.
     if let Some(reuses) = world
         .objects
-        .get_component_mut::<crate::model::components::skills::Reuses>(&player_oid)
+        .get_component_mut::<data::model::components::skills::Reuses>(&player_oid)
     {
         reuses.0.clear();
     }
@@ -532,7 +532,7 @@ pub(crate) fn set_active_class(world: &mut World, player_oid: i32, class_index: 
     //    by the login that restores them, so an inactive index never holds a
     //    buff row. One found here was written by an older build of this
     //    server and is dropped, not applied.
-    let _ = world.db.send(crate::db::DbCommand::DeleteSkillSave {
+    let _ = world.db.send(db::DbCommand::DeleteSkillSave {
         char_id: player_oid,
         class_index,
     });
@@ -545,16 +545,16 @@ pub(crate) fn set_active_class(world: &mut World, player_oid: i32, class_index: 
     let now_tick = world.tick;
     if let Some(reuses) = world
         .objects
-        .get_component_mut::<crate::model::components::skills::Reuses>(&player_oid)
+        .get_component_mut::<data::model::components::skills::Reuses>(&player_oid)
     {
         for r in &incoming_reuses {
             let remaining_ms = r.systime_ms - now_ms;
             if remaining_ms > 10 {
                 reuses.0.insert(
                     r.reuse_key,
-                    crate::model::SkillReuse {
+                    data::model::SkillReuse {
                         skill_level: r.skill_level,
-                        until_tick: now_tick + crate::model::ticks::ms_to_ticks(remaining_ms),
+                        until_tick: now_tick + data::model::ticks::ms_to_ticks(remaining_ms),
                         total_ms: r.reuse_delay,
                     },
                 );
@@ -580,24 +580,21 @@ pub(crate) fn set_active_class(world: &mut World, player_oid: i32, class_index: 
     broadcast::broadcast_including_self(
         world,
         player_oid,
-        &crate::network::server_packets::social_action(
+        &network::server_packets::social_action(
             player_oid,
-            crate::network::server_packets::SOCIAL_ACTION_LEVEL_UP,
+            network::server_packets::SOCIAL_ACTION_LEVEL_UP,
         ),
     );
     if let Some(reuses) = world
         .objects
-        .get_component::<crate::model::components::skills::Reuses>(&player_oid)
+        .get_component::<data::model::components::skills::Reuses>(&player_oid)
     {
-        let packet = crate::network::server_packets::skill_cool_time(
-            reuses,
-            world.tick,
-            &world.data.skill_data,
-        );
+        let packet =
+            network::server_packets::skill_cool_time(reuses, world.tick, &world.data.skill_data);
         crate::game_loop::helpers::send_to_player(world, player_oid, packet);
     }
     if let Some(v) = crate::game_loop::character::player_info::player_view(world, player_oid) {
-        let packet = crate::network::enter_world::ex_storage_max_count(
+        let packet = network::enter_world::ex_storage_max_count(
             v.p.race,
             v.p.is_gm(&world.data),
             &world.cfg.character,
@@ -622,15 +619,15 @@ fn swap_class_bank(
     cur_index: i32,
     class_index: i32,
     outgoing_effects: (
-        Vec<crate::model::rows::SkillBuffRow>,
-        Vec<crate::model::rows::SkillReuseRow>,
+        Vec<data::model::rows::SkillBuffRow>,
+        Vec<data::model::rows::SkillReuseRow>,
     ),
 ) -> (
-    Vec<crate::model::rows::SkillBuffRow>,
-    Vec<crate::model::rows::SkillReuseRow>,
+    Vec<data::model::rows::SkillBuffRow>,
+    Vec<data::model::rows::SkillReuseRow>,
 ) {
-    use crate::model::components::commerce::RecipeBook;
-    use crate::model::components::skills::ClassBank;
+    use data::model::components::commerce::RecipeBook;
+    use data::model::components::skills::ClassBank;
     let outgoing_dwarven = world
         .objects
         .get_component::<RecipeBook>(&player_oid)
@@ -722,7 +719,7 @@ pub(crate) fn class_change_skill(world: &mut World, player_oid: i32, index: i32)
         .objects
         .get_component::<Player>(&player_oid)
         .map_or(0, |p| p.class_id);
-    use crate::network::server_packets::{self, SmParam, sm_ids};
+    use network::server_packets::{self, SmParam, sm_ids};
     crate::game_loop::helpers::send_to_player(
         world,
         player_oid,
@@ -735,25 +732,22 @@ pub(crate) fn class_change_skill(world: &mut World, player_oid: i32, index: i32)
     if let Some(v) = crate::game_loop::character::player_info::player_view(world, player_oid) {
         let book = world.objects.get_component::<SkillBook>(&player_oid);
         let packets = [
-            crate::network::enter_world::ex_storage_max_count(
+            network::enter_world::ex_storage_max_count(
                 v.p.race,
                 v.p.is_gm(&world.data),
                 &world.cfg.character,
                 v.mods,
             ),
-            crate::network::enter_world::acquire_skill_list(
+            network::enter_world::acquire_skill_list(
                 v.p,
                 book.unwrap_or(&SkillBook::default()),
                 world
                     .objects
-                    .get_component::<crate::model::components::skills::ReplacedSkills>(&player_oid),
+                    .get_component::<data::model::components::skills::ReplacedSkills>(&player_oid),
                 &world.data,
                 world.cfg.character.maximum_player_level,
             ),
-            crate::network::enter_world::ex_subjob_info(
-                v.p,
-                crate::network::enter_world::SUBJOB_CLASS_CHANGED,
-            ),
+            network::enter_world::ex_subjob_info(v.p, network::enter_world::SUBJOB_CLASS_CHANGED),
         ];
         for packet in packets {
             crate::game_loop::helpers::send_to_player(world, player_oid, packet);
@@ -770,7 +764,7 @@ pub(crate) fn class_change_skill(world: &mut World, player_oid: i32, index: i32)
 }
 
 fn persist_slot(world: &World, player_oid: i32, slot: SubClass) {
-    let _ = world.db.send(crate::db::DbCommand::StoreSubClass {
+    let _ = world.db.send(db::DbCommand::StoreSubClass {
         char_id: player_oid,
         class_id: slot.class_id,
         class_index: slot.class_index,
@@ -840,12 +834,12 @@ pub(crate) fn modify_subclass(
     // them: a Java bug, fixed here and in the DB wipe.
     if let Some(bank) = world
         .objects
-        .get_component_mut::<crate::model::components::skills::ClassBank>(&player_oid)
+        .get_component_mut::<data::model::components::skills::ClassBank>(&player_oid)
     {
         bank.effects.remove(&class_index);
         bank.dwarven_recipes.remove(&class_index);
     }
-    let _ = world.db.send(crate::db::DbCommand::WipeSubclassSlot {
+    let _ = world.db.send(db::DbCommand::WipeSubclassSlot {
         char_id: player_oid,
         class_index,
         old_class_id,
@@ -870,7 +864,7 @@ pub(crate) const REVELATION_SKILL_2_DUAL_CLASS: &str = "DualclassRevelationSkill
 /// `modifySubClass`'s dual-class branch: forget the dual class's ability
 /// points and drop its two revelation skills.
 fn drop_dual_class_progress(world: &mut World, player_oid: i32) {
-    use crate::model::components::player::PlayerVariables;
+    use data::model::components::player::PlayerVariables;
     let revelations: Vec<i32> = {
         let Some(vars) = world
             .objects
@@ -879,7 +873,7 @@ fn drop_dual_class_progress(world: &mut World, player_oid: i32) {
             return;
         };
         vars.remove(ABILITY_POINTS_DUAL_CLASS);
-        vars.remove(crate::model::components::player::ABILITY_POINTS_USED_DUAL_CLASS);
+        vars.remove(data::model::components::player::ABILITY_POINTS_USED_DUAL_CLASS);
         [REVELATION_SKILL_1_DUAL_CLASS, REVELATION_SKILL_2_DUAL_CLASS]
             .iter()
             .map(|k| vars.get_int(k, 0))
@@ -905,7 +899,7 @@ fn drop_dual_class_progress(world: &mut World, player_oid: i32) {
 /// 1, 0, 0))`) — the flash everyone nearby sees when a character advances.
 const CLASS_CHANGE_EFFECT_SKILL: i32 = 5103;
 
-use crate::network::server_packets::sm_ids::CONGRATULATIONS_YOU_VE_COMPLETED_YOUR_THIRD_CLASS_TRANSFER_QUEST as SM_THIRD_CLASS_TRANSFER_COMPLETE;
+use network::server_packets::sm_ids::CONGRATULATIONS_YOU_VE_COMPLETED_YOUR_THIRD_CLASS_TRANSFER_QUEST as SM_THIRD_CLASS_TRANSFER_COMPLETE;
 
 /// `Player.setClassId` — advance (or set) the character's occupation.
 ///
@@ -979,7 +973,7 @@ pub(crate) fn set_class_id(world: &mut World, player_oid: i32, class_id: i32) ->
     {
         SM_THIRD_CLASS_TRANSFER_COMPLETE
     } else {
-        crate::network::server_packets::sm_ids::CONGRATULATIONS_YOU_VE_COMPLETED_A_CLASS_TRANSFER
+        network::server_packets::sm_ids::CONGRATULATIONS_YOU_VE_COMPLETED_A_CLASS_TRANSFER
     };
     crate::game_loop::helpers::send_sm_bare_to_player(world, player_oid, transfer_sm);
 
@@ -994,7 +988,9 @@ pub(crate) fn set_class_id(world: &mut World, player_oid: i32, class_id: i32) ->
     let member_update = world.clans.get_mut(&clan_id).and_then(|clan| {
         let m = clan.members.iter_mut().find(|m| m.char_id == player_oid)?;
         m.class_id = class_id;
-        Some(crate::network::server_packets::pledge_show_member_list_update(m, true))
+        Some(network::server_packets::pledge_show_member_list_update(
+            m, true,
+        ))
     });
     if let Some(pkt) = member_update {
         crate::game_loop::clans::broadcast_to_clan(world, clan_id, &pkt);
@@ -1002,7 +998,7 @@ pub(crate) fn set_class_id(world: &mut World, player_oid: i32, class_id: i32) ->
     send_subjob_info(
         world,
         player_oid,
-        crate::network::enter_world::SUBJOB_CLASS_CHANGED,
+        network::enter_world::SUBJOB_CLASS_CHANGED,
     );
 
     // `rewardSkills()` + the stat recompute + status/UserInfo/SkillList refresh.
@@ -1036,7 +1032,7 @@ pub(crate) fn set_class_id(world: &mut World, player_oid: i32, class_id: i32) ->
         broadcast::broadcast_from(
             world,
             player_oid,
-            &crate::network::server_packets::magic_skill_use_raw(
+            &network::server_packets::magic_skill_use_raw(
                 (player_oid, pos.x, pos.y, pos.z),
                 (player_oid, pos.x, pos.y, pos.z),
                 CLASS_CHANGE_EFFECT_SKILL,
@@ -1062,7 +1058,7 @@ pub(crate) fn note_learned_skill(world: &mut World, player_oid: i32, skill_id: i
     }
     let Some(vars) = world
         .objects
-        .get_component_mut::<crate::model::components::player::PlayerVariables>(&player_oid)
+        .get_component_mut::<data::model::components::player::PlayerVariables>(&player_oid)
     else {
         return;
     };
@@ -1085,7 +1081,7 @@ pub(crate) fn restore_dual_skills(world: &mut World, player_oid: i32) -> bool {
     }
     let known = world
         .objects
-        .get_component::<crate::model::components::player::PlayerVariables>(&player_oid)
+        .get_component::<data::model::components::player::PlayerVariables>(&player_oid)
         .map(|v| v.get_int_map(KNOWN_DUAL_SKILLS_VAR))
         .unwrap_or_default();
     let mut changed = false;
@@ -1111,12 +1107,12 @@ pub(crate) fn send_acquire_skill_list(world: &World, player_oid: i32) {
         return;
     };
     let book = world.objects.get_component::<SkillBook>(&player_oid);
-    let packet = crate::network::enter_world::acquire_skill_list(
+    let packet = network::enter_world::acquire_skill_list(
         v.p,
         book.unwrap_or(&SkillBook::default()),
         world
             .objects
-            .get_component::<crate::model::components::skills::ReplacedSkills>(&player_oid),
+            .get_component::<data::model::components::skills::ReplacedSkills>(&player_oid),
         &world.data,
         world.cfg.character.maximum_player_level,
     );
@@ -1126,7 +1122,7 @@ pub(crate) fn send_acquire_skill_list(world: &World, player_oid: i32) {
 /// `player.sendPacket(new ExSubjobInfo(player, type))`.
 pub(crate) fn send_subjob_info(world: &World, player_oid: i32, info_type: u8) {
     if let Some(p) = world.objects.get_component::<Player>(&player_oid) {
-        let packet = crate::network::enter_world::ex_subjob_info(p, info_type);
+        let packet = network::enter_world::ex_subjob_info(p, info_type);
         crate::game_loop::helpers::send_to_player(world, player_oid, packet);
     }
 }

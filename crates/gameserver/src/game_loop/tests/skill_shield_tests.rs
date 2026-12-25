@@ -9,11 +9,11 @@
 
 use super::*;
 
-use crate::data::item_data::SLOT_L_HAND;
-use crate::data::item_data::kinds::{ActionType, CrystalType, EtcItemType, ItemHandler, ItemKind};
-use crate::data::item_data::template::{ItemStats, ItemTemplate};
-use crate::model::components::stats::Vitals;
-use crate::model::skill::effects::SkillEffect;
+use data::item_data::SLOT_L_HAND;
+use data::item_data::kinds::{ActionType, CrystalType, EtcItemType, ItemHandler, ItemKind};
+use data::item_data::template::{ItemStats, ItemTemplate};
+use data::model::components::stats::Vitals;
+use data::model::skill::effects::SkillEffect;
 
 const CASTER: i32 = 3001;
 const CID: u32 = 1;
@@ -26,7 +26,7 @@ pub(super) fn gear(item_id: i32, kind: ItemKind, body_part: i64) -> ItemTemplate
         is_oly_restricted: false,
         is_event_restricted: false,
         for_npc: false,
-        commission_item_type: crate::data::item_data::kinds::COMMISSION_OTHER_ITEM,
+        commission_item_type: data::item_data::kinds::COMMISSION_OTHER_ITEM,
         change_weapon_id: 0,
         ensoul_normal_slots: 0,
         ensoul_special_slots: 0,
@@ -161,7 +161,7 @@ fn equip_shield(world: &mut World, oid: i32) {
     let changed = inv.equip_item(
         &data.item_data,
         oid,
-        crate::model::inventory::OpenSlots::BEFORE_ENTER_WORLD,
+        data::model::inventory::OpenSlots::BEFORE_ENTER_WORLD,
     );
     assert!(!changed.is_empty(), "the shield equipped (oid {oid})");
     assert!(
@@ -230,7 +230,7 @@ fn a_bow_switches_the_skill_to_the_ranged_formula() {
         inv.equip_item(
             &data.item_data,
             oid,
-            crate::model::inventory::OpenSlots::BEFORE_ENTER_WORLD,
+            data::model::inventory::OpenSlots::BEFORE_ENTER_WORLD,
         );
     }
     assert!(
@@ -265,7 +265,7 @@ fn spawn_mob(world: &mut World, a_rx: &mut UnboundedReceiver<bytes::Bytes>) -> i
     let (npc, extra) = model::npc::Npc::for_test(npc_oid, 40001, 40, 0, 0, 1_000_000, 30);
     world.npc_regions.insert(extra.1.0, npc_oid);
     world.objects.spawn(npc_oid, (npc, extra));
-    let cs = crate::model::npc_stats::npc_combat_stats(
+    let cs = data::model::npc_stats::npc_combat_stats(
         world.data.npc_data.get(40001).unwrap(),
         &world.data.stat_bonus,
     );
@@ -337,9 +337,9 @@ fn the_shield_switch_adds_defence_or_signals_a_perfect_block() {
 /// halves.
 #[test]
 fn a_bow_attacker_raises_the_shield_block_rate() {
-    use crate::data::item_data::SLOT_LR_HAND;
-    use crate::data::item_data::kinds::WeaponType;
     use crate::game_loop::skills::effects::defence_after_shield;
+    use data::item_data::SLOT_LR_HAND;
+    use data::item_data::kinds::WeaponType;
 
     const BOW_ID: i32 = 7701;
     let (mut world, victim, _v_rx) = shield_world();
@@ -375,7 +375,7 @@ fn a_bow_attacker_raises_the_shield_block_rate() {
             !inv.equip_item(
                 &data.item_data,
                 oid,
-                crate::model::inventory::OpenSlots::BEFORE_ENTER_WORLD
+                data::model::inventory::OpenSlots::BEFORE_ENTER_WORLD
             )
             .is_empty(),
             "bow on"
@@ -583,7 +583,7 @@ fn the_blow_and_energy_paths_consult_the_shield_switch_too() {
 /// a perfect block caps it at exactly 1.
 #[test]
 fn magical_attack_range_consults_the_shield() {
-    use crate::model::skill::effects::SkillEffect;
+    use data::model::skill::effects::SkillEffect;
 
     let (mut world, victim, _v_rx) = shield_world();
     equip_shield(&mut world, victim);
@@ -709,7 +709,7 @@ fn a_skill_block_tells_the_blocker() {
 /// A level-5 Monster template whose `<attack type>` is `attack_type`, spawned
 /// on the caster's spot with no random-damage spread.
 fn npc_attacker(world: &mut World, oid: i32, npc_id: i32, attack_type: &str) {
-    let mut t = crate::data::npc_data::default_template(npc_id);
+    let mut t = data::npc_data::default_template(npc_id);
     t.type_name = "Monster".into();
     t.level = 5;
     t.base_hp_max = 100.0;

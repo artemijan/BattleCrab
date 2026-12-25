@@ -4,8 +4,8 @@
 use super::*;
 
 use crate::game_loop::combat::duel::{self, DuelResult};
-use crate::model::Player;
-use crate::model::components::social::DuelRef;
+use data::model::Player;
+use data::model::components::social::DuelRef;
 
 const A: i32 = 2001;
 const B: i32 = 2002;
@@ -55,7 +55,7 @@ fn challenge(world: &mut World, from_cid: u32, target: i32) {
 fn has_requester(world: &World, oid: i32) -> bool {
     world
         .objects
-        .get_component::<crate::model::Player>(&oid)
+        .get_component::<data::model::Player>(&oid)
         .is_some_and(|p| p.active_requester.is_some())
 }
 
@@ -511,8 +511,8 @@ fn duel_end_restores_the_preduel_snapshot() {
 /// end restores vitals, teleports everyone back and tears the instance down.
 #[test]
 fn a_party_duel_fights_in_an_instance_and_returns_everyone() {
-    use crate::model::components::social::PartyRef;
-    use crate::model::components::space::{InstanceId, Position};
+    use data::model::components::social::PartyRef;
+    use data::model::components::space::{InstanceId, Position};
     let (mut world, ..) = test_world();
     let _ra = ingame_caster(&mut world, 1, 2001, 0, 0);
     let _ra2 = ingame_caster(&mut world, 2, 2002, 50, 0);
@@ -619,7 +619,7 @@ fn a_party_duel_fights_in_an_instance_and_returns_everyone() {
 /// Any member may surrender a party duel — the whole team forfeits.
 #[test]
 fn a_member_surrender_forfeits_the_whole_party_duel() {
-    use crate::model::components::social::PartyRef;
+    use data::model::components::social::PartyRef;
     let (mut world, ..) = test_world();
     let _ra = ingame_caster(&mut world, 1, 2001, 0, 0);
     let _ra2 = ingame_caster(&mut world, 2, 2002, 50, 0);

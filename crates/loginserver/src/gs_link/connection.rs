@@ -116,7 +116,7 @@ pub async fn handle(ctx: Arc<LoginContext>, stream: TcpStream, ip: String) {
                     // ChangeAccessLevel
                     (GameServerState::Authed, 0x04) => {
                         if let (Some(level), Some(account)) = (r.read_i32(), r.read_string()) {
-                            let _ = models::repo::accounts::set_access_level(
+                            let _ = entities::repo::accounts::set_access_level(
                                 &ctx.db, &account, level,
                             )
                             .await;
@@ -159,7 +159,7 @@ pub async fn handle(ctx: Arc<LoginContext>, stream: TcpStream, ip: String) {
                         ) else {
                             break;
                         };
-                        let _ = models::repo::accounts::set_tracert(
+                        let _ = entities::repo::accounts::set_tracert(
                             &ctx.db,
                             &account,
                             &pc_ip,

@@ -3,8 +3,8 @@
 //! the feed clock, and only a pet ride checks the siege zone.
 
 use super::*;
-use crate::model::Player;
-use crate::model::skill::effects::SkillEffect;
+use data::model::Player;
+use data::model::skill::effects::SkillEffect;
 
 const PLAYER: i32 = 3001;
 
@@ -34,7 +34,7 @@ fn the_carriers_parse() {
 fn ride_mounts_without_a_feed_clock() {
     let (mut world, ..) = combat_test_world();
     world.data.pet_data = dist::pets_owned();
-    world.data.categories = crate::data::CategoryData::load_from(crate::data::DIST_GAME).into();
+    world.data.categories = data::CategoryData::load_from(data::DIST_GAME).into();
     let _rx = ingame_caster(&mut world, 1, PLAYER, 0, 0);
     let skill = dist::skills().get(49991, 1).unwrap().clone();
     effects::apply_skill_effects(&mut world, PLAYER, PLAYER, &skill);

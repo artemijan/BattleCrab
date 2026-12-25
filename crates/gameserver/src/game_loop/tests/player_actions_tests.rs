@@ -8,13 +8,13 @@
 //! old behaviour.
 
 use super::*;
-use crate::data::action_data::ActionData;
 use crate::game_loop::client::actions;
 use crate::game_loop::client::dispatch::on_packet;
-use crate::model::components::stats::Speeds;
-use crate::network::server_packets::opcodes;
+use data::action_data::ActionData;
+use data::model::components::stats::Speeds;
+use network::server_packets::opcodes;
 
-const DIST: &str = crate::data::DIST_GAME;
+const DIST: &str = data::DIST_GAME;
 
 /// `ActionData.xml` id 12 → `SocialAction` option 2 (`/socialhello`).
 const ACTION_HELLO: i32 = 12;

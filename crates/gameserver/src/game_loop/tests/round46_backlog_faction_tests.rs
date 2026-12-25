@@ -8,11 +8,11 @@
 //! seeded world rng and is asserted only on what it keeps.
 
 use super::*;
-use crate::enums::ChatType;
 use crate::game_loop::character::good_evil;
 use crate::game_loop::combat::pvp;
 use crate::game_loop::social::chat;
-use crate::model::Player;
+use data::enums::ChatType;
+use data::model::Player;
 
 const GOOD: i32 = 4601;
 const EVIL: i32 = 4602;
@@ -105,7 +105,7 @@ fn the_pvp_title_ladder_stands_down_for_the_sides() {
         world.cfg.pvp_title_color.enabled = true;
         // The test config ships no rungs; give the ladder one so the off case
         // really sets a title.
-        world.cfg.pvp_title_color.ranks = vec![crate::config::custom_pvp::PvpRank {
+        world.cfg.pvp_title_color.ranks = vec![data::config::custom_pvp::PvpRank {
             kills: 1,
             color: 0x00FF00,
             title: "Fighter".to_string(),
@@ -277,7 +277,7 @@ fn the_crowded_side_waits_at_the_character_list() {
     use crate::game_loop::client::lobby::handle_character_select;
     for enabled in [false, true] {
         let (mut world, _db_tx, _db_rx, _link_rx) = test_world();
-        world.data.root = crate::data::DIST_GAME.to_string();
+        world.data.root = data::DIST_GAME.to_string();
         world.cfg.custom_misc.faction_system_enabled = enabled;
         // 0 + 0 >= 0: the good side is already "full".
         world.cfg.custom_misc.faction_balance_player_exceed_limit = 0;
@@ -341,7 +341,7 @@ fn a_new_character_starts_at_the_faction_start() {
 /// The faction manager next to a player, with only the manager script.
 fn manager_world() -> (World, UnboundedReceiver<bytes::Bytes>) {
     let (mut world, ..) = test_world();
-    world.data.root = crate::data::DIST_GAME.to_string();
+    world.data.root = data::DIST_GAME.to_string();
     world.quests = std::sync::Arc::new(crate::game_loop::quests::QuestRegistry::new(vec![
         std::sync::Arc::new(crate::scripts::faction_system::FactionSystem),
     ]));
@@ -391,15 +391,15 @@ fn the_faction_manager_sets_the_side_and_it_is_stored() {
     );
     let pos = *world
         .objects
-        .get_component::<crate::model::components::space::Position>(&GOOD)
+        .get_component::<data::model::components::space::Position>(&GOOD)
         .unwrap();
     let vitals = *world
         .objects
-        .get_component::<crate::model::components::stats::Vitals>(&GOOD)
+        .get_component::<data::model::components::stats::Vitals>(&GOOD)
         .unwrap();
     let pvitals = *world
         .objects
-        .get_component::<crate::model::components::stats::PlayerVitals>(&GOOD)
+        .get_component::<data::model::components::stats::PlayerVitals>(&GOOD)
         .unwrap();
     let snapshot = db::PlayerSnapshot::of(player(&world, GOOD), &pos, &vitals, &pvitals);
     assert_eq!(snapshot.faction, 1, "written back as good");

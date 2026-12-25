@@ -10,11 +10,11 @@
 use super::*;
 
 use crate::game_loop::items::attributes;
-use crate::model::components::commerce::EnchantItemAttributeRequest;
-use crate::model::components::stats::StatModifiers;
-use crate::model::inventory::{Inventory, PaperdollSlot};
-use crate::model::stats::Element;
-use crate::network::server_packets::{opcodes, sm_ids};
+use data::model::components::commerce::EnchantItemAttributeRequest;
+use data::model::components::stats::StatModifiers;
+use data::model::inventory::{Inventory, PaperdollSlot};
+use data::model::stats::Element;
+use network::server_packets::{opcodes, sm_ids};
 
 const PLAYER: i32 = 8101;
 const CID: u32 = 1;
@@ -31,13 +31,12 @@ const ADENA_OID: i32 = 9605;
 
 fn attr_world() -> (World, UnboundedReceiver<bytes::Bytes>) {
     let (mut world, ..) = test_world();
-    world.data.item_data = crate::data::dist::items_owned();
-    world.data.elemental_items =
-        crate::data::elemental_attribute_data::ElementalAttributeData::load_from(
-            crate::data::DIST_GAME,
-            &world.data.item_data,
-        )
-        .into();
+    world.data.item_data = data::dist::items_owned();
+    world.data.elemental_items = data::elemental_attribute_data::ElementalAttributeData::load_from(
+        data::DIST_GAME,
+        &world.data.item_data,
+    )
+    .into();
     world.id_pool = 0x4300_0000..0x4300_0100;
     let rx = ingame_player(&mut world, CID, PLAYER, 0, 0, 0);
     (world, rx)
@@ -91,7 +90,7 @@ fn the_dist_tables_load() {
     assert!(t.elementable, "element_enabled reads");
     assert_eq!(
         world.data.item_data.get(FIRE_STONE).unwrap().handler,
-        crate::data::item_data::kinds::ItemHandler::EnchantAttribute
+        data::item_data::kinds::ItemHandler::EnchantAttribute
     );
 }
 
@@ -261,7 +260,7 @@ fn a_stone_on_the_worn_weapon_moves_the_stats() {
     assert_eq!(mods.item_elements.weapon, Some(Element::Fire));
     assert_eq!(mods.item_elements.power[Element::Fire.index()], 20.0);
     assert_eq!(
-        crate::model::attributes::attack_element(mods),
+        data::model::attributes::attack_element(mods),
         Some(Element::Fire)
     );
 }
@@ -299,7 +298,7 @@ fn the_window_blocks_other_item_windows() {
     assert!(
         !world
             .objects
-            .has_component::<crate::model::components::commerce::EnchantRequest>(&PLAYER)
+            .has_component::<data::model::components::commerce::EnchantRequest>(&PLAYER)
     );
     assert!(has_sm(
         &drain(&mut rx),
@@ -432,7 +431,7 @@ fn the_change_validates_before_spending() {
 #[test]
 fn admin_setlw_sets_and_clears() {
     let (mut world, ..) = admin_world();
-    world.data.item_data = crate::data::dist::items_owned();
+    world.data.item_data = data::dist::items_owned();
     let mut gm_rx = ingame_player_access(&mut world, 1, PLAYER, 100);
     world.objects.add_components(
         &PLAYER,

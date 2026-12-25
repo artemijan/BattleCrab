@@ -9,18 +9,18 @@ use crate::game_loop::combat::run_queued_action;
 use crate::game_loop::helpers;
 use crate::game_loop::net::broadcast;
 use crate::game_loop::space::position;
-use crate::model::Player;
-use crate::model::components::combat::Casting;
-use crate::model::components::combat::QueuedAction;
-use crate::model::components::space::Position;
-use crate::model::components::stats::Vitals;
-use crate::model::formulas;
-use crate::model::skill::Skill;
-use crate::model::skill::target::OperateType;
-use crate::model::ticks::ms_to_ticks;
-use crate::network::server_packets;
 use crate::scheduler::ScheduledTask;
 use crate::world::World;
+use data::model::Player;
+use data::model::components::combat::Casting;
+use data::model::components::combat::QueuedAction;
+use data::model::components::space::Position;
+use data::model::components::stats::Vitals;
+use data::model::formulas;
+use data::model::skill::Skill;
+use data::model::skill::target::OperateType;
+use data::model::ticks::ms_to_ticks;
+use network::server_packets;
 /// Summon Pet, the skill every pet collar casts (`SkillCaster.startCasting`'s
 /// `_skill.getId() != 2046`).
 const SUMMON_PET: i32 = 2046;
@@ -57,38 +57,38 @@ pub(crate) fn start_casting(
     };
     let Some(base) = world
         .objects
-        .get_component::<crate::model::components::stats::BaseStats>(&object_id)
+        .get_component::<data::model::components::stats::BaseStats>(&object_id)
     else {
         return;
     };
     let Some(mods) = world
         .objects
-        .get_component::<crate::model::components::stats::StatModifiers>(&object_id)
+        .get_component::<data::model::components::stats::StatModifiers>(&object_id)
     else {
         return;
     };
     let Some(combat) = world
         .objects
-        .get_component::<crate::model::components::stats::CombatStats>(&object_id)
+        .get_component::<data::model::components::stats::CombatStats>(&object_id)
     else {
         return;
     };
     // `calcSkillTimeFactor`'s `spiritshotHitTime`: a charged mage casts at
     // ×1.4. The charge is the one the previous cast's finish (or the recharge
     // above) put back.
-    let spiritshot_charged = player.is_charged_shot(crate::model::ShotType::Spiritshots)
-        || player.is_charged_shot(crate::model::ShotType::BlessedSpiritshots);
+    let spiritshot_charged = player.is_charged_shot(data::model::ShotType::Spiritshots)
+        || player.is_charged_shot(data::model::ShotType::BlessedSpiritshots);
     // `calcAtkSpdMultiplier` reads `Stat.weaponBaseValue(PHYSICAL_ATTACK_SPEED)`
     // — the equipped weapon's speed, not the class base — so a physical skill
     // swung with a dagger casts faster than the same skill bare-handed.
     let weapon_p_atk_spd = world
         .objects
-        .get_component::<crate::model::inventory::Inventory>(&object_id)
+        .get_component::<data::model::inventory::Inventory>(&object_id)
         .and_then(|inv| {
-            crate::model::stat_finalize::weapon_base_stat(
+            data::model::stat_finalize::weapon_base_stat(
                 inv,
                 &world.data,
-                crate::model::stats::Stat::PhysicalAttackSpeed,
+                data::model::stats::Stat::PhysicalAttackSpeed,
             )
         });
     let (hit_ms, cancel_ms, cool_ms) = formulas::timing::calc_cast_times(
@@ -123,7 +123,7 @@ pub(crate) fn start_casting(
     if !skill.without_action {
         world
             .objects
-            .remove_component::<crate::model::components::combat::Intent>(&object_id);
+            .remove_component::<data::model::components::combat::Intent>(&object_id);
     }
 
     // Stop movement (`clientStopMoving`) — the client freezes on its own; the
@@ -146,7 +146,7 @@ pub(crate) fn start_casting(
             let Some(pos) = world.objects.get_component::<Position>(&object_id) else {
                 return;
             };
-            crate::model::movement::calculate_heading((tx - pos.x) as f64, (ty - pos.y) as f64)
+            data::model::movement::calculate_heading((tx - pos.x) as f64, (ty - pos.y) as f64)
         };
         if let Some(pos) = world.objects.get_component_mut::<Position>(&object_id) {
             pos.heading = heading;
@@ -154,7 +154,7 @@ pub(crate) fn start_casting(
         broadcast::broadcast_including_self(
             world,
             object_id,
-            &crate::network::enter_world::ex_rotation(object_id, heading),
+            &network::enter_world::ex_rotation(object_id, heading),
         );
     }
 
@@ -214,7 +214,7 @@ pub(crate) fn start_casting(
                     (target_oid, tx, ty, tz),
                     world
                         .objects
-                        .get_component::<crate::model::components::space::GroundSkillTarget>(
+                        .get_component::<data::model::components::space::GroundSkillTarget>(
                             &object_id,
                         )
                         .map(|g| (g.x, g.y, g.z)),
@@ -255,9 +255,7 @@ pub(crate) fn start_casting(
                 .data
                 .item_data
                 .get(skill.item_consume_id)
-                .is_none_or(|t| {
-                    t.default_action == crate::data::item_data::kinds::ActionType::None
-                });
+                .is_none_or(|t| t.default_action == data::item_data::kinds::ActionType::None);
         if is_reagent {
             inventory::take_items(
                 world,
@@ -320,7 +318,7 @@ pub(crate) fn begin_cast(
 ) {
     world.objects.add_components(
         &caster_oid,
-        Casting(crate::model::CastState {
+        Casting(data::model::CastState {
             skill_id: skill.id,
             skill_level: skill.level,
             skill_sub_level: skill.sub_level,

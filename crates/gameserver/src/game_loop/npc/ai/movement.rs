@@ -11,14 +11,14 @@ use crate::game_loop::npc::walkers::WalkState;
 use crate::game_loop::skills::abnormal;
 use crate::game_loop::space::position::maybe_position;
 use crate::game_loop::space::position::region_cell_of;
-use crate::model::components::space::Movement;
-use crate::model::components::space::Position;
-use crate::model::components::stats::Speeds;
-use crate::model::components::stats::Vitals;
-use crate::model::movement::MoveData;
-use crate::model::npc::NpcAi;
-use crate::network::server_packets;
 use crate::world::World;
+use data::model::components::space::Movement;
+use data::model::components::space::Position;
+use data::model::components::stats::Speeds;
+use data::model::components::stats::Vitals;
+use data::model::movement::MoveData;
+use data::model::npc::NpcAi;
+use network::server_packets;
 /// `AttackableAI.thinkAttack`'s AggroDistanceCheck leash body: if `npc_oid` is
 /// a leashable monster now beyond its configured range from spawn, forget every
 /// target, heal to full when `AggroDistanceCheckRestoreLife` is set, and send it
@@ -52,7 +52,7 @@ pub(super) fn npc_leash_return_home(world: &mut World, npc_oid: i32) -> bool {
 fn leash_home_point(world: &World, npc_oid: i32) -> Option<(i32, i32, i32)> {
     let npc = world
         .objects
-        .get_component::<crate::model::npc::Npc>(&npc_oid)?;
+        .get_component::<data::model::npc::Npc>(&npc_oid)?;
     let spawn = npc.spawn_loc;
     let chase_range = npc.chase_range;
     let t = npc.template(&world.data)?;
@@ -336,15 +336,15 @@ fn npc_geo_move(world: &mut World, npc_oid: i32, dest: (i32, i32, i32), pawn: Op
         // for the same mob.
         if world
             .objects
-            .has_component::<crate::model::components::space::PathWait>(&npc_oid)
+            .has_component::<data::model::components::space::PathWait>(&npc_oid)
         {
             return;
         }
         let seq = world.next_path_seq();
         world
             .objects
-            .add_components(&npc_oid, crate::model::components::space::PathWait { seq });
-        let _ = world.path.send(crate::geo::worker::PathRequest {
+            .add_components(&npc_oid, data::model::components::space::PathWait { seq });
+        let _ = world.path.send(geo::worker::PathRequest {
             seq,
             // NPCs have no client; every client-facing send on the reply path
             // is gated on the mover being a player, so this is never read.
@@ -452,7 +452,7 @@ fn npc_move_goes_idle(world: &mut World, npc_oid: i32) {
 fn npc_in_water(world: &World, npc_oid: i32, (x, y, z): (i32, i32, i32)) -> bool {
     world
         .objects
-        .get_component::<crate::model::components::space::NpcZoneCheck>(&npc_oid)
+        .get_component::<data::model::components::space::NpcZoneCheck>(&npc_oid)
         .is_some_and(|c| c.in_water)
         && !world.data.zone_data.in_castle_zone(x, y, z)
 }
@@ -472,7 +472,7 @@ fn begin_npc_move(
     speed: f64,
     floating: bool,
     pawn: Option<PawnRef>,
-    region: crate::model::region::RegionKey,
+    region: data::model::region::RegionKey,
 ) {
     let dx = (x - start.0) as f64;
     let dy = (y - start.1) as f64;
@@ -487,7 +487,7 @@ fn begin_npc_move(
     // `ticksToMove = (int) (TICKS_PER_SECOND * distance / speed)`, which only
     // the `ARRIVED_REVALIDATE` check reads.
     let revalidate_ticks = (10.0 * travel / speed) as u64;
-    let heading = crate::model::movement::calculate_heading(dx, dy);
+    let heading = data::model::movement::calculate_heading(dx, dy);
     let start_tick = world.tick;
     if let Some(pos) = world.objects.get_component_mut::<Position>(&npc_oid) {
         pos.heading = heading;
@@ -527,7 +527,7 @@ fn begin_npc_move(
 fn broadcast_move_to_pawn(
     world: &World,
     npc_oid: i32,
-    region: crate::model::region::RegionKey,
+    region: data::model::region::RegionKey,
     start: (i32, i32, i32),
     p: &PawnRef,
 ) {

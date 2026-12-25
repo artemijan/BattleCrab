@@ -10,8 +10,8 @@
 use super::*;
 use crate::game_loop::space::position;
 
-use crate::model::components::stats::Vitals;
-use crate::model::npc::{AggroList, Npc, NpcAi, NpcIntention};
+use data::model::components::stats::Vitals;
+use data::model::npc::{AggroList, Npc, NpcAi, NpcIntention};
 
 const PLAYER: i32 = 3001;
 const MOB: i32 = NPC_OID;
@@ -308,17 +308,17 @@ fn a_leashed_mob_stays_selected_while_it_walks_home() {
 /// is what Java passes down — healed and with an empty hate list of its own.
 #[test]
 fn the_escort_returns_home_with_its_leader() {
-    use crate::data::npc_data::MinionHolder;
+    use data::npc_data::MinionHolder;
 
     let (mut world, _db_rx, _link_rx) = combat_test_world();
     let mut rx = ingame_caster(&mut world, 1, PLAYER, 2000, 0);
 
     const MINION_ID: i32 = 45001;
-    let mut m = crate::data::npc_data::default_template(MINION_ID);
+    let mut m = data::npc_data::default_template(MINION_ID);
     m.type_name = "Monster".into();
     m.base_hp_max = 200.0;
     world.data.npc_data.insert_for_test(m);
-    let mut leader = crate::data::npc_data::default_template(MOB_ID);
+    let mut leader = data::npc_data::default_template(MOB_ID);
     leader.type_name = "Monster".into();
     leader.level = 20;
     leader.base_hp_max = 1000.0;
@@ -375,7 +375,7 @@ fn an_attack_timeout_teleport_home_forgets_the_attacker() {
     place_dragged_mob(&mut world, "Monster", (1000, 0), (0, 0, 0), 0);
     if let Some(aggro) = world
         .objects
-        .get_component_mut::<crate::model::npc::AggroList>(&MOB)
+        .get_component_mut::<data::model::npc::AggroList>(&MOB)
     {
         aggro.0.clear();
     }
@@ -391,7 +391,7 @@ fn an_attack_timeout_teleport_home_forgets_the_attacker() {
         .attack_timeout_tick = tick - 1;
     world.objects.add_components(
         &MOB,
-        crate::model::components::combat::AttackState {
+        data::model::components::combat::AttackState {
             stance_until_tick: tick + 100,
             auto_attacking: true,
             ..Default::default()

@@ -5,7 +5,7 @@
 
 use super::quest_kinds::talk;
 use crate::game_loop::quests::{QuestCtx, QuestScript};
-use crate::network::server_packets::quest_sounds;
+use network::server_packets::quest_sounds;
 
 const ERDA: i32 = 34319;
 const MOBS: [i32; 31] = [

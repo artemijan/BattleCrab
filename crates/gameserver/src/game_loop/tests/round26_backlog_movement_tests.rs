@@ -2,10 +2,10 @@
 //! (`parity-audit-2026-12-24-round26-backlog-movement.md`).
 
 use super::*;
-use crate::geo::worker::PathEvent;
-use crate::model::components::space::{MoveToPawnState, PathWait};
-use crate::network::server_packets::opcodes;
 use crate::scheduler::ScheduledTask;
+use data::model::components::space::{MoveToPawnState, PathWait};
+use geo::worker::PathEvent;
+use network::server_packets::opcodes;
 
 const PLAYER: i32 = 8961;
 const MOB: i32 = 9361;
@@ -15,11 +15,7 @@ const MOB: i32 = 9361;
 fn install_fence_region(world: &mut World) {
     Arc::get_mut(&mut world.geo)
         .expect("geo Arc not shared yet")
-        .set_region(
-            20,
-            18,
-            crate::geo::synthetic_region(crate::geo::fence_column),
-        );
+        .set_region(20, 18, geo::synthetic_region(geo::fence_column));
 }
 
 fn observe_paths(world: &mut World) -> std::sync::mpsc::Receiver<PathRequest> {

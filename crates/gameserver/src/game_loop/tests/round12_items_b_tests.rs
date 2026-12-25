@@ -4,11 +4,11 @@
 //! (docs/salvation/parity-audit-2026-12-23-round12-items-b.md)
 
 use super::*;
-use crate::data::item_cond::{Cond, CondMessage, ItemCondition};
-use crate::data::item_data::kinds::ItemKind;
-use crate::data::item_data::template::ItemTemplate;
-use crate::model::components::summons::ServitorOf;
 use commons::network::PacketReader;
+use data::item_cond::{Cond, CondMessage, ItemCondition};
+use data::item_data::kinds::ItemKind;
+use data::item_data::template::ItemTemplate;
+use data::model::components::summons::ServitorOf;
 
 const ITEM_LIST: u8 = 0x11;
 const INVENTORY_UPDATE: u8 = 0x21;
@@ -91,7 +91,7 @@ fn an_item_whose_conditions_fail_is_written_unavailable() {
         .objects
         .get_component_mut::<Player>(&PLAYER)
         .unwrap()
-        .race = crate::enums::Race::Kamael.ordinal();
+        .race = data::enums::Race::Kamael.ordinal();
     crate::game_loop::items::handle_request_item_list(&mut world, 1);
     let shown = item_list_rows(&drain(&mut rx));
     assert!(shown.contains(&(circlet, 1)), "a Kamael may wear it");
@@ -130,7 +130,7 @@ fn entering_the_world_resends_the_red_rows() {
         .objects
         .get_component_mut::<Player>(&PLAYER)
         .unwrap()
-        .race = crate::enums::Race::Kamael.ordinal();
+        .race = data::enums::Race::Kamael.ordinal();
     crate::game_loop::items::conditions::on_enter_world(&world, PLAYER);
     assert!(drain(&mut rx).is_empty(), "nothing red, nothing sent");
 }
@@ -140,7 +140,7 @@ fn gated(world: &mut World, item_id: i32, node: Cond) -> ItemTemplate {
         item_id,
         name: format!("Gated {item_id}"),
         kind: ItemKind::Armor,
-        body_part: crate::data::item_data::SLOT_HEAD,
+        body_part: data::item_data::SLOT_HEAD,
         pre_conditions: vec![ItemCondition {
             node,
             message: CondMessage::Silent,
@@ -253,13 +253,13 @@ fn a_pet_is_not_held_to_its_owner_s_olympiad_match() {
 #[test]
 fn picking_up_closes_a_maintain_enchantment_multisell() {
     use crate::game_loop::items::ground_items;
-    use crate::model::components::commerce::ActiveMultisell;
+    use data::model::components::commerce::ActiveMultisell;
     let (mut world, _rx) = bag();
     for (list_id, maintain_enchantment) in [(901, true), (902, false)] {
         world
             .data
             .multisells
-            .insert_for_test(crate::data::multisell_data::MultisellList {
+            .insert_for_test(data::multisell_data::MultisellList {
                 list_id,
                 is_chance_multisell: false,
                 apply_taxes: false,
@@ -317,7 +317,7 @@ fn a_mailed_shadow_item_starts_with_its_mana() {
         PLAYER,
         "s".into(),
         "t".into(),
-        crate::model::mail::MailType::Regular,
+        data::model::mail::MailType::Regular,
         (shadow, 1),
     ));
     let mana = world

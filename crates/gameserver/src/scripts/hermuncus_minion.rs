@@ -7,7 +7,7 @@
 //! that only the list applies. The port answers only what the list offers.
 
 use crate::game_loop::quests::{QuestCtx, QuestScript};
-use crate::network::server_packets::sm_ids;
+use network::server_packets::sm_ids;
 
 /// Minion → the NpcString of the place it stands (0: Nornil's Cave, on no
 /// list).

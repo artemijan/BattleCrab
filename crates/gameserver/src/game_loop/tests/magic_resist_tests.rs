@@ -8,10 +8,10 @@
 
 use super::*;
 
-use crate::model::formulas::magic::{MagicSuccess, calc_magic_success_rate};
-use crate::model::stats::Stat;
+use data::model::formulas::magic::{MagicSuccess, calc_magic_success_rate};
+use data::model::stats::Stat;
 
-const DIST: &str = crate::data::DIST_GAME;
+const DIST: &str = data::DIST_GAME;
 
 /// A PvP-branch input with a known failure term, so the resist multiplier's
 /// effect is arithmetic rather than incidental.
@@ -96,7 +96,7 @@ fn anti_magic_folds_a_raising_multiplier() {
     let (db_tx, _db_rx) = tokio::sync::mpsc::unbounded_channel();
     let mut data = GameData::for_test();
     data.player_templates = dist::player_templates_owned();
-    data.stat_bonus = crate::data::stat_bonus::StatBonus::load_from(DIST).into();
+    data.stat_bonus = data::stat_bonus::StatBonus::load_from(DIST).into();
     data.item_data = dist::items_owned();
     data.skill_data = dist::skills_owned();
     let world = crate::game_loop::tests::new_world(link_tx, 7, 3, 0, data, db_tx);

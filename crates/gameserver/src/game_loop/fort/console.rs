@@ -3,19 +3,19 @@
 //! Each class overrides `showChatWindow` and `onBypassFeedback`.
 
 use super::{npcs, owner};
-use crate::config::feature::FortFee;
-use crate::data::item_data::ADENA_ID;
 use crate::game_loop::character::inventory;
 use crate::game_loop::clans::{self, clan_of_or_zero};
 use crate::game_loop::fort::is_under_siege;
 use crate::game_loop::helpers::{send_action_failed, send_to_client};
 use crate::game_loop::npc::{self, teleporter};
 use crate::game_loop::space::position::maybe_position;
-use crate::model::clan::{CL_VIEW_WAREHOUSE, CS_DISMISS, CS_OPEN_DOOR, CS_SET_FUNCTIONS};
-use crate::model::components::stats::Vitals;
-use crate::model::fort::{FortNpc, STATE_CONTRACTED};
-use crate::network::server_packets;
 use crate::world::World;
+use data::config::feature::FortFee;
+use data::item_data::ADENA_ID;
+use data::model::clan::{CL_VIEW_WAREHOUSE, CS_DISMISS, CS_OPEN_DOOR, CS_SET_FUNCTIONS};
+use data::model::components::stats::Vitals;
+use data::model::fort::{FortNpc, STATE_CONTRACTED};
+use network::server_packets;
 
 /// `Fort.FUNC_*`.
 pub(crate) const FUNC_TELEPORT: i32 = 1;

@@ -2,9 +2,9 @@
 //! Essence branch.
 
 use super::*;
-use crate::model::skill::Skill;
-use crate::model::skill::effects::SkillEffect;
-use crate::model::stats::{Stat, StatModifierType};
+use data::model::skill::Skill;
+use data::model::skill::effects::SkillEffect;
+use data::model::stats::{Stat, StatModifierType};
 
 const PLAYER: i32 = 3001;
 const CID: u32 = 1;
@@ -41,7 +41,7 @@ fn the_carriers_parse() {
 fn reset_instance_entry_names_each_instance() {
     let (mut world, ..) = combat_test_world();
     world.data.instance_templates =
-        crate::data::instance_data::InstanceData::load_from(crate::data::DIST_GAME).into();
+        data::instance_data::InstanceData::load_from(data::DIST_GAME).into();
     let mut rx = ingame_caster(&mut world, CID, PLAYER, 0, 0);
     drain(&mut rx);
     let skill = Skill {
@@ -75,13 +75,13 @@ fn vitality_point_up_fills_the_pool_without_rates() {
     let _rx = ingame_caster(&mut world, CID, PLAYER, 0, 0);
     let points = |w: &World| {
         w.objects
-            .get_component::<crate::model::Player>(&PLAYER)
+            .get_component::<data::model::Player>(&PLAYER)
             .unwrap()
             .vitality_points
     };
     world
         .objects
-        .get_component_mut::<crate::model::Player>(&PLAYER)
+        .get_component_mut::<data::model::Player>(&PLAYER)
         .unwrap()
         .vitality_points = 1000;
     let skill = Skill {
@@ -103,7 +103,7 @@ fn vitality_exp_rate_scales_the_configured_multiplier() {
     let _rx = ingame_caster(&mut world, CID, PLAYER, 0, 0);
     world
         .objects
-        .get_component_mut::<crate::model::Player>(&PLAYER)
+        .get_component_mut::<data::model::Player>(&PLAYER)
         .unwrap()
         .vitality_points = 1000;
     let bonus = |w: &World| crate::game_loop::character::vitality::vitality_exp_bonus(w, PLAYER);
@@ -113,7 +113,7 @@ fn vitality_exp_rate_scales_the_configured_multiplier() {
     // No points, no bonus, buff or not.
     world
         .objects
-        .get_component_mut::<crate::model::Player>(&PLAYER)
+        .get_component_mut::<data::model::Player>(&PLAYER)
         .unwrap()
         .vitality_points = 0;
     assert_eq!(bonus(&world), 1.0);

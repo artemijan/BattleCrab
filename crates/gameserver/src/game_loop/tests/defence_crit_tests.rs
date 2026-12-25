@@ -9,11 +9,11 @@
 
 use super::*;
 
-use crate::model::formulas::physical::calc_auto_attack_crit;
-use crate::model::movement::Position;
-use crate::model::stats::Stat;
+use data::model::formulas::physical::calc_auto_attack_crit;
+use data::model::movement::Position;
+use data::model::stats::Stat;
 
-const DIST: &str = crate::data::DIST_GAME;
+const DIST: &str = data::DIST_GAME;
 
 /// `MaxPCritRate`'s default.
 const CAP: f64 = 500.0;
@@ -141,7 +141,7 @@ fn light_armor_mastery_is_armor_conditioned() {
     let (db_tx, _db_rx) = tokio::sync::mpsc::unbounded_channel();
     let mut data = GameData::for_test();
     data.player_templates = dist::player_templates_owned();
-    data.stat_bonus = crate::data::stat_bonus::StatBonus::load_from(DIST).into();
+    data.stat_bonus = data::stat_bonus::StatBonus::load_from(DIST).into();
     data.item_data = dist::items_owned();
     data.skill_data = dist::skills_owned();
     let world = crate::game_loop::tests::new_world(link_tx, 7, 3, 0, data, db_tx);

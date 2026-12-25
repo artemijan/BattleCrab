@@ -10,10 +10,10 @@ use crate::game_loop::helpers::is_dead;
 use crate::game_loop::helpers::send_message;
 use crate::game_loop::helpers::send_to_client;
 use crate::game_loop::skills::skill_by_id;
-use crate::model::Player;
-use crate::model::inventory::Inventory;
-use crate::network::server_packets as sp;
 use crate::world::World;
+use data::model::Player;
+use data::model::inventory::Inventory;
+use network::server_packets as sp;
 use tracing::warn;
 /// `HomeBoard`'s `_bbsheal;<page>` branch: full HP/MP/CP restore, then re-render
 /// the page. Reuses the `//heal` primitive.
@@ -73,7 +73,7 @@ pub(super) fn do_teleport(world: &mut World, client_id: u32, object_id: i32, com
     send_to_client(world, client_id, sp::show_board_hide());
     world
         .objects
-        .add_components(&object_id, crate::model::components::combat::SkillsDisabled);
+        .add_components(&object_id, data::model::components::combat::SkillsDisabled);
     world.scheduler.schedule(
         world.tick + 30,
         crate::scheduler::ScheduledTask::SkillsReenable { object_id },
@@ -216,20 +216,20 @@ pub(super) fn cast_animation(
     client_id: u32,
     caster_oid: i32,
     target_oid: i32,
-    skill: &crate::model::skill::Skill,
+    skill: &data::model::skill::Skill,
 ) {
     let Some(caster) = world.objects.get_component::<Player>(&caster_oid) else {
         return;
     };
     let Some(caster_pos) = world
         .objects
-        .get_component::<crate::model::components::space::Position>(&caster_oid)
+        .get_component::<data::model::components::space::Position>(&caster_oid)
     else {
         return;
     };
     let Some(target_pos) = world
         .objects
-        .get_component::<crate::model::components::space::Position>(&target_oid)
+        .get_component::<data::model::components::space::Position>(&target_oid)
     else {
         return;
     };
@@ -239,7 +239,7 @@ pub(super) fn cast_animation(
         (target_oid, target_pos.x, target_pos.y, target_pos.z),
         world
             .objects
-            .get_component::<crate::model::components::space::GroundSkillTarget>(&caster_oid)
+            .get_component::<data::model::components::space::GroundSkillTarget>(&caster_oid)
             .map(|g| (g.x, g.y, g.z)),
         skill.id,
         skill.level,

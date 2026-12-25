@@ -11,12 +11,12 @@ use super::*;
 /// casting speed stays 599.
 #[test]
 fn delevel_filter_on_select_keeps_passive_stats() {
-    const DIST: &str = crate::data::DIST_GAME;
+    const DIST: &str = data::DIST_GAME;
     let (link_tx, _link_rx) = tokio::sync::mpsc::unbounded_channel();
     let (db_tx, _db_rx) = tokio::sync::mpsc::unbounded_channel();
     let mut data = GameData::for_test();
     data.player_templates = dist::player_templates_owned();
-    data.stat_bonus = crate::data::stat_bonus::StatBonus::load_from(DIST).into();
+    data.stat_bonus = data::stat_bonus::StatBonus::load_from(DIST).into();
     data.item_data = dist::items_owned();
     data.skill_data = dist::skills_owned();
     data.skill_trees = dist::skill_trees_owned();
@@ -73,12 +73,12 @@ fn delevel_filter_on_select_keeps_passive_stats() {
 /// stays and keeps casting speed at 599. Only passive skills move stats — step 4.
 #[test]
 fn live_delevel_removes_passive_and_recomputes_stats() {
-    const DIST: &str = crate::data::DIST_GAME;
+    const DIST: &str = data::DIST_GAME;
     let (link_tx, _link_rx) = tokio::sync::mpsc::unbounded_channel();
     let (db_tx, _db_rx) = tokio::sync::mpsc::unbounded_channel();
     let mut data = GameData::for_test();
     data.player_templates = dist::player_templates_owned();
-    data.stat_bonus = crate::data::stat_bonus::StatBonus::load_from(DIST).into();
+    data.stat_bonus = data::stat_bonus::StatBonus::load_from(DIST).into();
     data.item_data = dist::items_owned();
     data.skill_data = dist::skills_owned();
     data.skill_trees = dist::skill_trees_owned();
@@ -150,12 +150,12 @@ fn register_tree_skills(data: &mut GameData) {
 /// not just autoGet ones — and only autoGet ones when the flag is off.
 #[test]
 fn auto_learn_grants_all_reachable_class_skills() {
-    use crate::data::skill_tree::SkillLearn;
+    use data::skill_tree::SkillLearn;
 
     let mk_data = || {
         let mut data = GameData::for_test();
         data.player_templates =
-            crate::data::PlayerTemplateData::from_vec(vec![human_fighter_template()]).into();
+            data::PlayerTemplateData::from_vec(vec![human_fighter_template()]).into();
         // Class 0: a level-1 autoGet skill + a non-autoGet class skill (id 91,
         // levels 1@getLevel5 and 2@getLevel10).
         data.skill_trees.insert_for_test(
@@ -224,11 +224,11 @@ fn auto_learn_grants_all_reachable_class_skills() {
 /// line.
 #[test]
 fn auto_learn_notice_counts_new_skills_only() {
-    use crate::data::skill_tree::SkillLearn;
+    use data::skill_tree::SkillLearn;
 
     let mut data = GameData::for_test();
     data.player_templates =
-        crate::data::PlayerTemplateData::from_vec(vec![human_fighter_template()]).into();
+        data::PlayerTemplateData::from_vec(vec![human_fighter_template()]).into();
     data.skill_trees.insert_for_test(
         0,
         SkillLearn {
@@ -284,12 +284,12 @@ fn auto_learn_notice_counts_new_skills_only() {
 /// that adds a skill announces it.
 #[test]
 fn login_notice_counts_new_skills_only() {
-    use crate::data::skill_tree::SkillLearn;
+    use data::skill_tree::SkillLearn;
 
     let enter = |known: Vec<(i32, i32, i32)>| {
         let mut data = GameData::for_test();
         data.player_templates =
-            crate::data::PlayerTemplateData::from_vec(vec![human_fighter_template()]).into();
+            data::PlayerTemplateData::from_vec(vec![human_fighter_template()]).into();
         data.skill_trees.insert_for_test(
             0,
             SkillLearn {
@@ -343,7 +343,7 @@ fn login_notice_counts_new_skills_only() {
 /// shortcut, as the skill keeps it (Java's `giveSkill` passes sub-level 0).
 #[test]
 fn learning_keeps_the_shortcut_enchant() {
-    use crate::model::components::skills::SkillEnchants;
+    use data::model::components::skills::SkillEnchants;
 
     let (mut world, _db_tx, _db_rx, _link_rx) = test_world();
     let mut rx = ingame_player(&mut world, 1, 3001, 0, 0, 0);
@@ -398,7 +398,7 @@ fn delevel_downgrades_then_removes_skills() {
     let mk_data = || {
         let mut data = GameData::for_test();
         data.player_templates =
-            crate::data::PlayerTemplateData::from_vec(vec![human_fighter_template()]).into();
+            data::PlayerTemplateData::from_vec(vec![human_fighter_template()]).into();
         // Skill 91: level 1 @ getLevel 20, level 2 @ getLevel 40.
         data.skill_trees
             .insert_for_test(0, skill_learn(91, 1, "S1", 20, 100));
@@ -518,7 +518,7 @@ fn skill_acquire_gates_send_system_messages() {
 /// with the disappear message when the player has it.
 #[test]
 fn skill_acquire_requires_and_consumes_the_book() {
-    use crate::data::skill_tree::SkillLearn;
+    use data::skill_tree::SkillLearn;
     use model::inventory::Inventory;
 
     const BOOK: i32 = 8618; // Ancient Book: Divine Inspiration (Modern Language)
@@ -609,7 +609,7 @@ fn skill_acquire_requires_and_consumes_the_book() {
 /// hard-coded zero, so the client never showed the book beside the skill.
 #[test]
 fn acquire_skill_list_carries_the_required_book() {
-    use crate::data::skill_tree::SkillLearn;
+    use data::skill_tree::SkillLearn;
 
     const BOOK: i32 = 8618;
 
@@ -632,7 +632,7 @@ fn acquire_skill_list_carries_the_required_book() {
 
     let view = crate::game_loop::character::player_info::player_view(&world, 3001).expect("view");
     let skills = world.objects.get_component::<SkillBook>(&3001).unwrap();
-    let pkt = crate::network::enter_world::acquire_skill_list(
+    let pkt = network::enter_world::acquire_skill_list(
         view.p,
         skills,
         None,
@@ -664,7 +664,7 @@ fn acquire_skill_list_carries_the_required_book() {
 /// sits above Java's SP deduction, no SP either. Only 1405 is waived.
 #[test]
 fn divine_inspiration_book_waiver_also_waives_sp() {
-    use crate::data::skill_tree::{DIVINE_INSPIRATION_SKILL_ID, SkillLearn};
+    use data::skill_tree::{DIVINE_INSPIRATION_SKILL_ID, SkillLearn};
 
     const BOOK: i32 = 8618;
 

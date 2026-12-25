@@ -6,12 +6,12 @@
 //! read.
 
 use super::*;
-use crate::data::npc_ai_skills::NpcAiSkillIndex;
-use crate::model::components::combat::Casting;
-use crate::model::components::space::Position;
-use crate::model::npc::NpcAi;
-use crate::model::skill::Skill;
-use crate::model::skill::target::TargetType;
+use data::model::components::combat::Casting;
+use data::model::components::space::Position;
+use data::model::npc::NpcAi;
+use data::model::skill::Skill;
+use data::model::skill::target::TargetType;
+use data::npc_ai_skills::NpcAiSkillIndex;
 
 const ME: i32 = 4901;
 const MOB_ID: i32 = 41_900;
@@ -35,7 +35,7 @@ fn aim(world: &mut World, npc: i32, target: i32) {
 fn casting_at(world: &mut World, npc: i32, target: i32) {
     world.objects.add_components(
         &npc,
-        Casting(crate::model::CastState {
+        Casting(data::model::CastState {
             skill_id: 4001,
             skill_level: 1,
             skill_sub_level: 0,
@@ -123,7 +123,7 @@ fn buff(id: i32, abnormal: &str) -> Skill {
 fn wear(world: &mut World, oid: i32, skill_id: i32, abnormal: &str) {
     world.objects.add_components(
         &oid,
-        crate::model::components::skills::Buffs(vec![model::skill::active_buff::ActiveBuff {
+        data::model::components::skills::Buffs(vec![model::skill::active_buff::ActiveBuff {
             skill_id,
             abnormal_type: abnormal.into(),
             abnormal_level: 1,
@@ -140,7 +140,7 @@ fn buff_world() -> World {
     let (mut world, ..) = combat_test_world();
     let a = buff(BUFF_A, "R49_A");
     let b = buff(BUFF_B, "R49_B");
-    let mut t = crate::data::npc_data::default_template(MOB_ID);
+    let mut t = data::npc_data::default_template(MOB_ID);
     t.type_name = "Monster".into();
     t.level = 20;
     t.base_hp_max = 500.0;
@@ -159,7 +159,7 @@ fn buff_world() -> World {
     wear(&mut world, MATE, BUFF_A, "R49_A");
     world.objects.add_components(
         &MOB,
-        crate::model::components::space::Movement(crate::model::movement::MoveData {
+        data::model::components::space::Movement(data::model::movement::MoveData {
             dest_x: 500,
             ..Default::default()
         }),
@@ -192,7 +192,7 @@ fn the_minion_idle_buff_tries_every_buff_the_random_walk_only_the_first() {
 }
 
 fn summon_world() -> World {
-    use crate::model::components::summons::ServitorOf;
+    use data::model::components::summons::ServitorOf;
     let (mut world, ..) = combat_test_world();
     let _rx = ingame_caster(&mut world, 1, ME, 0, 0);
     add_test_npc(&mut world, SUMMON, 12077, "Servitor", 5, 50, 50, 0);
@@ -260,10 +260,10 @@ fn is_auto_attackable_owes_the_get_hating_write_back() {
     add_hate(&mut world, MOB, MATE, 50.0, 10.0);
     world
         .objects
-        .add_components(&FOLK, crate::model::components::space::HiddenNpc);
+        .add_components(&FOLK, data::model::components::space::HiddenNpc);
     world
         .objects
-        .get_component_mut::<crate::model::components::stats::Vitals>(&MATE)
+        .get_component_mut::<data::model::components::stats::Vitals>(&MATE)
         .unwrap()
         .dead = true;
 
@@ -272,7 +272,7 @@ fn is_auto_attackable_owes_the_get_hating_write_back() {
     let aggro = |world: &World, t: i32| {
         world
             .objects
-            .get_component::<crate::model::npc::AggroList>(&MOB)
+            .get_component::<data::model::npc::AggroList>(&MOB)
             .unwrap()
             .0
             .get(&t)

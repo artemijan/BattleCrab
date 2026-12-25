@@ -3,7 +3,7 @@
 
 use super::*;
 
-use crate::model::components::combat::TargetRef;
+use data::model::components::combat::TargetRef;
 
 const GM: i32 = 8971;
 const PL: i32 = 8972;
@@ -38,7 +38,7 @@ fn charinfo_ai(world: &mut World, rx: &mut UnboundedReceiver<bytes::Bytes>) -> S
 #[test]
 fn charinfo_shows_an_idle_player_as_idle() {
     let (mut world, ..) = admin_world();
-    world.data.root = crate::data::DIST_GAME.to_string();
+    world.data.root = data::DIST_GAME.to_string();
     let mut gm = ingame_player_access(&mut world, 1, GM, 100);
     let mut pl = ingame_player_access(&mut world, 2, PL, 0);
     drain(&mut gm);

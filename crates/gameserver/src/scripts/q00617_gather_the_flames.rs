@@ -13,7 +13,7 @@
 //! `31539-04` / `32049-02` answer as talking to Vulcan / Rooney does. Only
 //! "Let's trade" (`31539-07`) pays.
 use crate::game_loop::quests::{QuestCtx, QuestScript};
-use crate::network::server_packets::quest_sounds;
+use network::server_packets::quest_sounds;
 
 const HILDA: i32 = 31271;
 const VULCAN: i32 = 31539;

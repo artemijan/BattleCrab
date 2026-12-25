@@ -10,7 +10,7 @@ use crate::game_loop::npc::bosses::grand_boss::{HELIOS, HELIOS_THRONE as THRONE}
 use crate::game_loop::npc::npc_do_die;
 use crate::game_loop::skills::abnormal::has_buff;
 use crate::game_loop::space::position::{pos_of, set_position};
-use crate::model::components::player::AdminFlags;
+use data::model::components::player::AdminFlags;
 
 const KEKROPUS: i32 = 34222;
 const FIRST: i32 = 29303;
@@ -62,7 +62,7 @@ fn to_throne(world: &mut World) {
     for (i, member) in RAID.into_iter().enumerate() {
         let at = (x - 700, y - 60 * i as i32, z);
         set_position(world, member, at);
-        world.set_player_region(member, crate::model::region::region_of(at.0, at.1, at.2));
+        world.set_player_region(member, data::model::region::region_of(at.0, at.1, at.2));
     }
 }
 
@@ -98,7 +98,7 @@ fn next_form(world: &mut World, boss: i32, next: i32) -> i32 {
 pub(super) fn hold_court(world: &mut World) {
     for npc in ESCORT.into_iter().chain([MIMILLION, MIMILLUS]) {
         for oid in living(world, npc) {
-            let still = crate::model::components::combat::CoreAiDisabled;
+            let still = data::model::components::combat::CoreAiDisabled;
             world.objects.add_components(&oid, still);
         }
     }
@@ -208,7 +208,7 @@ fn helios_falls_in_three_forms() {
     let hp = |world: &World| {
         let v = world
             .objects
-            .get_component::<crate::model::components::stats::Vitals>(&third);
+            .get_component::<data::model::components::stats::Vitals>(&third);
         v.unwrap().cur_hp
     };
     let hurt = |world: &mut World| {
@@ -257,7 +257,7 @@ fn the_five_hours_end_in_any_form() {
         set_position(&mut world, member, SPOT);
         world.set_player_region(
             member,
-            crate::model::region::region_of(SPOT.0, SPOT.1, SPOT.2),
+            data::model::region::region_of(SPOT.0, SPOT.1, SPOT.2),
         );
     }
     let timers = world.script_timers.len();
@@ -301,7 +301,7 @@ fn he_strikes_at_who_threatens_him() {
             let casting = |world: &World| {
                 let cast = world
                     .objects
-                    .get_component::<crate::model::components::combat::Casting>(&boss);
+                    .get_component::<data::model::components::combat::Casting>(&boss);
                 cast.map(|c| c.0.skill_id)
             };
             let before = casting(&world);

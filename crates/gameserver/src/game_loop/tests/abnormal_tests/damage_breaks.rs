@@ -10,10 +10,10 @@ fn breaks_world() -> (World, db::CmdRx, UnboundedReceiver<LoginLinkCommand>) {
     let (mut world, db, l) = cc_world();
     world.data.skill_data.insert_for_test(cc_skill(
         REAL_TARGET_ID,
-        SkillEffect::StatModifier(crate::model::skill::effects::StatModifierEffect {
-            stat: crate::model::stats::Stat::PhysicalDefence,
+        SkillEffect::StatModifier(data::model::skill::effects::StatModifierEffect {
+            stat: data::model::stats::Stat::PhysicalDefence,
             amount: -10.0,
-            mode: crate::model::stats::StatModifierType::Diff,
+            mode: data::model::stats::StatModifierType::Diff,
             ..Default::default()
         }),
         "REAL_TARGET",
@@ -135,7 +135,7 @@ fn an_unfaced_duelist_fury_keeps_its_real_target_mark() {
         &mut world,
         VICTIM,
         10319,
-        crate::model::skill::effect_flag::DUELIST_FURY,
+        data::model::skill::effect_flag::DUELIST_FURY,
     );
     // 0 would strip the mark, were it rolled.
     world.force_rolls([0]);

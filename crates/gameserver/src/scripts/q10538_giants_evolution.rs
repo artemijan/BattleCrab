@@ -4,8 +4,8 @@
 //! some of them, once, from 100 with the Giant Trackers' trust. F176 on the
 //! start button.
 
-use crate::enums::Faction;
 use crate::game_loop::quests::{QuestCtx, QuestScript};
+use data::enums::Faction;
 
 const RETBACH: i32 = 34218;
 const LESSER_GIANT_SOLDIER: i32 = 23748;

@@ -6,9 +6,9 @@
 use crate::game_loop::clans;
 use crate::game_loop::combat::target;
 use crate::game_loop::helpers;
-use crate::model::components::space::Position;
-use crate::network::server_packets::sm_ids;
 use crate::world::World;
+use data::model::components::space::Position;
+use network::server_packets::sm_ids;
 
 /// `PageBuilder.newBuilder(list, 4, …)`.
 const HALLS_PER_PAGE: usize = 4;
@@ -210,7 +210,7 @@ fn send_details(world: &World, client_id: u32, hall_id: i32) {
         Some(name) => format!("<font color=\"FF9900\">{name}</font>"),
         None => "<font color=\"00FF00\">Free</font>".to_string(),
     };
-    let mut functions: Vec<(i32, crate::model::clan_hall::ActiveFunction)> = world
+    let mut functions: Vec<(i32, data::model::clan_hall::ActiveFunction)> = world
         .clan_hall_functions
         .get(&hall_id)
         .map(|f| f.iter().map(|(&id, &func)| (id, func)).collect())

@@ -9,7 +9,7 @@ use super::*;
 #[test]
 fn admin_editchar_info_commands_use_html() {
     let (mut world, ..) = admin_world();
-    world.data.root = crate::data::DIST_GAME.to_string();
+    world.data.root = data::DIST_GAME.to_string();
     let mut rx = ingame_player_access(&mut world, 1, 6432, 100);
     drain(&mut rx);
 
@@ -210,7 +210,7 @@ fn admin_kick_disconnects_target() {
 #[test]
 fn admin_add_exp_sp_grants_to_target() {
     let (mut world, ..) = admin_world();
-    world.data.experience = crate::data::ExperienceData::load_from(crate::data::DIST_GAME).into();
+    world.data.experience = data::ExperienceData::load_from(data::DIST_GAME).into();
     let mut gm_rx = ingame_player_access(&mut world, 1, 7301, 100);
     world.objects.add_components(&7301, TargetRef(Some(7301)));
     drain(&mut gm_rx);
@@ -228,7 +228,7 @@ fn admin_add_exp_sp_grants_to_target() {
 #[test]
 fn admin_character_info_by_name_sets_target() {
     let (mut world, ..) = admin_world();
-    world.data.root = crate::data::DIST_GAME.to_string();
+    world.data.root = data::DIST_GAME.to_string();
     let mut gm_rx = ingame_player_access(&mut world, 1, 7311, 100);
     let _victim_rx = ingame_player_access(&mut world, 2, 7312, 0);
     if let Some(p) = world.objects.get_component_mut::<Player>(&7312) {
@@ -275,7 +275,7 @@ fn admin_character_info_by_name_sets_target() {
 #[test]
 fn admin_add_exp_sp_without_target_is_invalid() {
     let (mut world, ..) = admin_world();
-    world.data.experience = crate::data::ExperienceData::load_from(crate::data::DIST_GAME).into();
+    world.data.experience = data::ExperienceData::load_from(data::DIST_GAME).into();
     let mut gm_rx = ingame_player_access(&mut world, 1, 7301, 100);
     let exp_before = world.objects.get_component::<Player>(&7301).unwrap().exp;
     drain(&mut gm_rx);
@@ -299,7 +299,7 @@ fn admin_add_exp_sp_without_target_is_invalid() {
 #[test]
 fn admin_set_and_add_level() {
     let (mut world, ..) = admin_world();
-    world.data.experience = crate::data::ExperienceData::load_from(crate::data::DIST_GAME).into();
+    world.data.experience = data::ExperienceData::load_from(data::DIST_GAME).into();
     let mut gm_rx = ingame_player_access(&mut world, 1, 7305, 100);
     drain(&mut gm_rx);
     // Both commands act on a targeted player; the GM targets itself.
@@ -328,7 +328,7 @@ fn admin_set_and_add_level() {
 #[test]
 fn admin_set_level_refuses_past_the_cap_and_clamps_at_it() {
     let (mut world, ..) = admin_world();
-    world.data.experience = crate::data::ExperienceData::load_from(crate::data::DIST_GAME).into();
+    world.data.experience = data::ExperienceData::load_from(data::DIST_GAME).into();
     let mut gm_rx = ingame_player_access(&mut world, 1, 7306, 100);
     // `//set_level` needs a player target; the GM targets itself.
     world.objects.add_components(&7306, TargetRef(Some(7306)));
@@ -822,7 +822,7 @@ fn admin_setparam_fixes_and_clears_a_stat() {
 fn setclass_drops_a_dye_the_new_class_cannot_wear() {
     use model::components::skills::HennaSlots;
     let (mut world, ..) = admin_world();
-    world.data.hennas = crate::data::HennaData::load_from(crate::data::DIST_GAME).into();
+    world.data.hennas = data::HennaData::load_from(data::DIST_GAME).into();
     world.data.player_templates = dist::player_templates_owned();
     let _rx = ingame_player_access(&mut world, 1, 7140, 100);
 
@@ -1016,7 +1016,7 @@ fn vitality_commands_report_the_outcome() {
 #[test]
 fn find_character_with_an_empty_quick_box_uses_the_target() {
     let (mut world, ..) = admin_world();
-    world.data.root = crate::data::DIST_GAME.to_string();
+    world.data.root = data::DIST_GAME.to_string();
     let mut gm_rx = ingame_player_access(&mut world, 1, 7310, 100);
     let _victim_rx = ingame_player_access(&mut world, 2, 7311, 0);
     set_target(&mut world, 1, 7310, Some(7311));

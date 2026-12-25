@@ -2,14 +2,14 @@
 
 use super::*;
 
-use crate::data::door_data::{DoorOpenMethod, DoorTemplate};
-use crate::data::instance_data::{ExitType, InstanceTemplate, SpawnGroup, TemplateSpawn};
 use crate::game_loop::helpers::instance_of;
 use crate::game_loop::npc::bosses::frintezza;
-use crate::model::components::commerce::GroundItem;
-use crate::model::components::space::InstanceDoorOpen;
-use crate::model::door::Door;
-use crate::model::npc::AggroList;
+use data::door_data::{DoorOpenMethod, DoorTemplate};
+use data::instance_data::{ExitType, InstanceTemplate, SpawnGroup, TemplateSpawn};
+use data::model::components::commerce::GroundItem;
+use data::model::components::space::InstanceDoorOpen;
+use data::model::door::Door;
+use data::model::npc::AggroList;
 
 const HALL_ALARM: i32 = 18328;
 const TRASH: i32 = 18329;
@@ -31,7 +31,7 @@ fn seed_frintezza_rooms(world: &mut World, room_size: usize) {
         29052, 29053,
     ] {
         if world.data.npc_data.get(id).is_none() {
-            let mut t = crate::data::npc_data::default_template(id);
+            let mut t = data::npc_data::default_template(id);
             t.base_hp_max = 100_000.0; // so HP-fraction morph thresholds are meaningful
             world.data.npc_data.insert_for_test(t);
         }
@@ -95,7 +95,7 @@ fn seed_frintezza_rooms(world: &mut World, room_size: usize) {
             max_worlds: 5,
             duration_min: 120,
             empty_destroy_min: 5,
-            enter_type: crate::data::instance_data::EnterType::Fixed,
+            enter_type: data::instance_data::EnterType::Fixed,
             enter_locations: vec![(-88015, -141153, -9168, 0)],
             conditions: Vec::new(),
             reenter: Vec::new(),
@@ -104,7 +104,7 @@ fn seed_frintezza_rooms(world: &mut World, room_size: usize) {
             is_pvp: false,
             params: Default::default(),
             exit: ExitType::Origin,
-            doors: vec![crate::data::instance_data::TemplateDoor {
+            doors: vec![data::instance_data::TemplateDoor {
                 id: FIRST_ROOM_DOOR,
                 open_by_default: None,
             }],
@@ -416,7 +416,7 @@ fn invul(world: &World, oid: i32) -> bool {
 /// and only at `_9` the hand-back and a song.
 #[test]
 fn scarlet_morphs_at_eighty_then_twenty_percent_into_its_final_form() {
-    use crate::model::components::combat::Casting;
+    use data::model::components::combat::Casting;
     let (mut world, _tx, _db, _l) = test_world();
     let (iid, scarlet1, mut arena_rx) = arena_with_scarlet(&mut world);
     assert_eq!(npc_id_of(&world, scarlet1), frintezza::SCARLET1);
@@ -589,7 +589,7 @@ fn the_second_morph_restarts_the_song_clock() {
 /// Round 6: Scarlet wakes at `INTRO_20` casting 5004.
 #[test]
 fn scarlet_wakes_casting_her_intro_skill() {
-    use crate::model::components::combat::Casting;
+    use data::model::components::combat::Casting;
     let (mut world, _tx, _db, _l) = test_world();
     insert_skill(&mut world, 5004, 1, 0);
     let (_iid, scarlet1, _arena_rx) = arena_with_scarlet(&mut world);
@@ -609,7 +609,7 @@ fn scarlet_wakes_casting_her_intro_skill() {
 #[test]
 fn scarlet_keeps_her_target_and_follows_it_into_range() {
     use crate::game_loop::space::position::set_position;
-    use crate::model::components::combat::Casting;
+    use data::model::components::combat::Casting;
     let (mut world, _tx, _db, _l) = test_world();
     let (iid, scarlet1, _arena_rx) = arena_with_scarlet(&mut world);
     world.objects.remove_component::<Casting>(&scarlet1);

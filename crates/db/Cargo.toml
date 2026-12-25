@@ -1,0 +1,17 @@
+[package]
+name = "db"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+description = "Game server DB thread: the DbCommand/DbEvent protocol and the queries behind it"
+
+[dependencies]
+commons = { path = "../commons" }
+data = { path = "../data" }
+entities = { path = "../entities" }
+tokio.workspace = true
+tracing.workspace = true
+rustc-hash.workspace = true
+
+[lints]
+workspace = true

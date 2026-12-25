@@ -4,10 +4,10 @@
 //! of its slots. Faceoff (10320) keeps anyone else's heals off its bearer.
 
 use super::*;
-use crate::model::components::skills::Buffs;
-use crate::model::components::stats::Vitals;
-use crate::model::skill::Skill;
-use crate::model::skill::effects::SkillEffect;
+use data::model::components::skills::Buffs;
+use data::model::components::stats::Vitals;
+use data::model::skill::Skill;
+use data::model::skill::effects::SkillEffect;
 
 const PLAYER: i32 = 3001;
 const OTHER: i32 = 3002;
@@ -142,7 +142,7 @@ fn faceoff_refuses_someone_elses_heal() {
     effects::apply_continuous_effects(&mut world, OTHER, PLAYER, &faceoff, None);
     assert!(
         crate::game_loop::skills::abnormal::flags_of(&world, PLAYER)
-            & crate::model::skill::effect_flag::FACEOFF
+            & data::model::skill::effect_flag::FACEOFF
             != 0
     );
     let heal = Skill {

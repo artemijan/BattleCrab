@@ -5,13 +5,13 @@ use super::crystal_caverns_tests::{MATE, arrive, pass, seven, stand, step_to, ta
 use super::talking_island_tests::{PLAYER, npc_here};
 use super::tauti_tests::{alive, strike};
 use super::*;
-use crate::data::zone_data::ZoneKind;
 use crate::game_loop::combat::damage_message::is_invul;
 use crate::game_loop::helpers::instance_of;
 use crate::game_loop::npc::npc_do_die;
 use crate::game_loop::space::position::pos_of;
 use crate::game_loop::space::zones::{has_zone_flag, in_zone, revalidate_zone};
-use crate::network::server_packets::ex_show_screen_message_npc_string_effect as banner;
+use data::zone_data::ZoneKind;
+use network::server_packets::ex_show_screen_message_npc_string_effect as banner;
 
 const ASHEN: &str = "AshenShadowRevolutionaries";
 const POST: &str = "CommandPost";

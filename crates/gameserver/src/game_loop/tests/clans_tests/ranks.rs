@@ -9,7 +9,7 @@ use super::*;
 /// everyone; the leader outranks the members from level 4 up.
 #[test]
 fn pledge_class_table_matches_calculate_pledge_class() {
-    use crate::model::clan::Clan;
+    use data::model::clan::Clan;
     let mut clan = Clan {
         id: 1,
         name: "Probe".into(),
@@ -124,7 +124,7 @@ fn set_clan_level_leaves_member_pledge_class_alone() {
 /// member logging in with the leader offline gets nothing.
 #[test]
 fn clan_advent_aura_tracks_leader_online_state() {
-    use crate::model::clan::Clan;
+    use data::model::clan::Clan;
 
     let (mut world, mut db_rx, _link_rx) = quest_test_world();
     // The real 19009 lives in the dist skills the synthetic test data doesn't
@@ -220,7 +220,7 @@ fn clan_advent_aura_tracks_leader_online_state() {
 /// `isClanLeader() || clan.getLeader().isOnline()`.
 #[test]
 fn the_profession_change_listener_honours_javas_leader_gate() {
-    use crate::model::clan::Clan;
+    use data::model::clan::Clan;
 
     let (mut world, mut db_rx, _link_rx) = quest_test_world();
     world
@@ -415,10 +415,7 @@ fn ex_pledge_level_up_packet() {
     on_packet(
         &mut world,
         1,
-        ex_packet(
-            crate::network::client_packets::ex_opcodes::EX_PLEDGE_LEVEL_UP,
-            &[],
-        ),
+        ex_packet(network::client_packets::ex_opcodes::EX_PLEDGE_LEVEL_UP, &[]),
     );
     assert_eq!(world.clans[&5000].level, 6);
     assert_eq!(world.clans[&5000].reputation_score, 35_000);
@@ -434,10 +431,7 @@ fn ex_pledge_level_up_packet() {
     on_packet(
         &mut world,
         1,
-        ex_packet(
-            crate::network::client_packets::ex_opcodes::EX_PLEDGE_LEVEL_UP,
-            &[],
-        ),
+        ex_packet(network::client_packets::ex_opcodes::EX_PLEDGE_LEVEL_UP, &[]),
     );
     assert_eq!(world.clans[&5000].level, 15);
     assert!(

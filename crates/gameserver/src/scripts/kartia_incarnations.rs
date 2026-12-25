@@ -15,7 +15,7 @@
 //! level too low.
 
 use crate::game_loop::quests::{QuestCtx, QuestScript, QuestType};
-use crate::model::quest::state;
+use data::model::quest::state;
 
 const KARTIA_RESEARCHER: i32 = 33647;
 

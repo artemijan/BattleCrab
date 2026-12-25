@@ -5,8 +5,8 @@
 //! player outside the caster's party, clan and alliance.
 
 use super::*;
-use crate::model::components::combat::TargetRef;
-use crate::model::skill::effects::SkillEffect;
+use data::model::components::combat::TargetRef;
+use data::model::skill::effects::SkillEffect;
 
 const PLAYER: i32 = 3001;
 const OTHER: i32 = 3002;
@@ -29,7 +29,7 @@ fn world() -> World {
 fn hidden(world: &World, oid: i32) -> bool {
     world
         .objects
-        .get_component::<crate::model::components::player::AdminFlags>(&oid)
+        .get_component::<data::model::components::player::AdminFlags>(&oid)
         .is_some_and(|f| f.hidden)
 }
 
@@ -44,12 +44,12 @@ fn hide_makes_the_player_invisible_and_shakes_off_watchers() {
         .add_components(&OTHER, TargetRef(Some(PLAYER)));
     world
         .objects
-        .get_component_mut::<crate::model::npc::AggroList>(&MOB)
+        .get_component_mut::<data::model::npc::AggroList>(&MOB)
         .unwrap()
         .0
         .insert(
             PLAYER,
-            crate::model::npc::AggroInfo {
+            data::model::npc::AggroInfo {
                 hate: 100.0,
                 damage: 0.0,
             },
@@ -57,7 +57,7 @@ fn hide_makes_the_player_invisible_and_shakes_off_watchers() {
     // …and has turned on them: its AI target is what `Hide` looks for.
     world
         .objects
-        .get_component_mut::<crate::model::npc::NpcAi>(&MOB)
+        .get_component_mut::<data::model::npc::NpcAi>(&MOB)
         .unwrap()
         .target = PLAYER;
     assert!(
@@ -80,7 +80,7 @@ fn hide_makes_the_player_invisible_and_shakes_off_watchers() {
     assert!(
         world
             .objects
-            .get_component::<crate::model::npc::AggroList>(&MOB)
+            .get_component::<data::model::npc::AggroList>(&MOB)
             .unwrap()
             .0
             .is_empty()
@@ -104,7 +104,7 @@ fn detection_reveals_a_hidden_stranger_only() {
     for oid in [PLAYER, OTHER] {
         world
             .objects
-            .get_component_mut::<crate::model::Player>(&oid)
+            .get_component_mut::<data::model::Player>(&oid)
             .unwrap()
             .clan_id = 7;
     }
@@ -113,7 +113,7 @@ fn detection_reveals_a_hidden_stranger_only() {
 
     world
         .objects
-        .get_component_mut::<crate::model::Player>(&OTHER)
+        .get_component_mut::<data::model::Player>(&OTHER)
         .unwrap()
         .clan_id = 8;
     land(&mut world, PLAYER, OTHER, 933);
@@ -160,7 +160,7 @@ fn starting_a_cast_breaks_hide() {
     assert!(
         world
             .objects
-            .has_component::<crate::model::components::combat::Casting>(&PLAYER),
+            .has_component::<data::model::components::combat::Casting>(&PLAYER),
         "the heal started"
     );
     assert!(!crate::game_loop::skills::abnormal::has_buff(

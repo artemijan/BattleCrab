@@ -5,9 +5,9 @@
 //! F176 on the start button. F237: the pay was there for the button alone.
 //! F237: it asked for faction level 7, where that faction ends at 6.
 
-use crate::enums::Faction;
 use crate::game_loop::quests::{QuestCtx, QuestScript};
-use crate::network::server_packets::quest_sounds;
+use data::enums::Faction;
+use network::server_packets::quest_sounds;
 
 const HISTIE: i32 = 34243;
 const MONSTERS: [i32; 2] = [23816, 23817];

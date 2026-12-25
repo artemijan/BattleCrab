@@ -8,8 +8,6 @@
 //!
 //! `StoreRecipeShopList = False`, so manufacture stores are not persisted.
 
-use crate::data::item_data::ADENA_ID;
-use crate::data::recipe_data::{RecipeHolder, RecipeProduct};
 use crate::game_loop::character::inventory::{self, send_disappeared};
 use crate::game_loop::helpers::{
     is_alike_dead, player_name_or_empty, player_of, send_message, send_sm_to_client,
@@ -17,13 +15,15 @@ use crate::game_loop::helpers::{
 };
 use crate::game_loop::moderation::punishment;
 use crate::game_loop::net::broadcast;
-use crate::model::components;
+use data::item_data::ADENA_ID;
+use data::model::components;
+use data::recipe_data::{RecipeHolder, RecipeProduct};
 
-use crate::model::inventory::Inventory;
-use crate::model::stats::Stat;
-use crate::network::client_packets as cp;
-use crate::network::server_packets::{self as sp, SmParam, sm_ids, status_update_type};
 use crate::world::World;
+use data::model::inventory::Inventory;
+use data::model::stats::Stat;
+use network::client_packets as cp;
+use network::server_packets::{self as sp, SmParam, sm_ids, status_update_type};
 
 /// `CommonSkill.CREATE_DWARVEN` (172) / `CREATE_COMMON` (1320) — the craft
 /// ability skills; the player's level in them is their `getDwarvenCraft` /
@@ -53,16 +53,13 @@ fn craft_skill_level(world: &World, oid: i32, is_dwarven: bool) -> i32 {
 fn store_type(world: &World, oid: i32) -> u8 {
     world
         .objects
-        .get_component::<crate::model::Player>(&oid)
+        .get_component::<data::model::Player>(&oid)
         .map(|p| p.store_type)
         .unwrap_or(0)
 }
 
 fn set_store_type(world: &mut World, oid: i32, ty: u8) {
-    if let Some(p) = world
-        .objects
-        .get_component_mut::<crate::model::Player>(&oid)
-    {
+    if let Some(p) = world.objects.get_component_mut::<data::model::Player>(&oid) {
         p.store_type = ty;
     }
 }
@@ -162,7 +159,7 @@ pub(crate) fn handle_book_destroy(world: &mut World, client_id: u32, recipe_id: 
         .map(|s| {
             s.iter()
                 .filter(|sc| {
-                    sc.id == recipe_id && sc.kind == crate::model::shortcut::ShortcutType::Recipe
+                    sc.id == recipe_id && sc.kind == data::model::shortcut::ShortcutType::Recipe
                 })
                 .map(|sc| (sc.slot, sc.page))
                 .collect()
@@ -257,7 +254,7 @@ pub(crate) fn learn_recipe(world: &mut World, client_id: u32, object_id: i32, it
             .objects
             .get_component::<components::stats::StatModifiers>(&object_id)
         {
-            Some(mods) => crate::model::stat_finalize::finalize(mods, stat, base as f64) as i32,
+            Some(mods) => data::model::stat_finalize::finalize(mods, stat, base as f64) as i32,
             None => base,
         };
         (limit, len)
@@ -782,7 +779,7 @@ pub(crate) fn handle_shop_make_item(
     let manufacturer = req.manufacturer;
     if !world
         .objects
-        .has_component::<crate::model::Player>(&manufacturer)
+        .has_component::<data::model::Player>(&manufacturer)
     {
         return;
     }
@@ -964,7 +961,7 @@ fn stat_use_value(world: &World, oid: i32, stat: &str) -> i32 {
     let vitals = world
         .objects
         .get_component::<components::stats::Vitals>(&oid);
-    let player = world.objects.get_component::<crate::model::Player>(&oid);
+    let player = world.objects.get_component::<data::model::Player>(&oid);
     match stat {
         "CUR_HP" => vitals.map_or(0, |v| v.cur_hp as i32),
         "CUR_MP" => vitals.map_or(0, |v| v.cur_mp as i32),
@@ -1082,7 +1079,7 @@ fn spend_stat(world: &mut World, oid: i32, stat: &str, amount: f64) {
         "REPUTATION" => {
             let Some(current) = world
                 .objects
-                .get_component::<crate::model::Player>(&oid)
+                .get_component::<data::model::Player>(&oid)
                 .map(|p| p.reputation)
             else {
                 return;
@@ -1196,7 +1193,7 @@ fn stat_value(world: &World, oid: i32, stat: Stat) -> f64 {
         .objects
         .get_component::<components::stats::StatModifiers>(&oid)
         .map_or(0.0, |mods| {
-            crate::model::stat_finalize::finalize(mods, stat, 0.0)
+            data::model::stat_finalize::finalize(mods, stat, 0.0)
         })
 }
 
@@ -1310,7 +1307,7 @@ pub(crate) fn handle_request_recipe_shop_manage_prev(world: &mut World, client_i
     };
     let target = crate::game_loop::combat::target::current(world, player);
     // `isAlikeDead() || getTarget() == null || !getTarget().isPlayer()`.
-    let target = target.filter(|t| world.objects.has_component::<crate::model::Player>(t));
+    let target = target.filter(|t| world.objects.has_component::<data::model::Player>(t));
     let Some(manufacturer) = target.filter(|_| !is_alike_dead(world, player)) else {
         crate::game_loop::helpers::send_action_failed(world, client_id);
         return;

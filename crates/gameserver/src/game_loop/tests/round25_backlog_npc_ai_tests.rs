@@ -3,10 +3,10 @@
 
 use super::*;
 use crate::game_loop::npc;
-use crate::model::components::space::{Movement, NpcFollow, Position};
-use crate::model::components::stats::{NpcRegenTask, Speeds, Vitals};
-use crate::model::npc::{AggroList, NpcAi, NpcIntention};
-use crate::network::server_packets::opcodes;
+use data::model::components::space::{Movement, NpcFollow, Position};
+use data::model::components::stats::{NpcRegenTask, Speeds, Vitals};
+use data::model::npc::{AggroList, NpcAi, NpcIntention};
+use network::server_packets::opcodes;
 
 const PLAYER: i32 = 8951;
 const MOB: i32 = 9351;
@@ -137,7 +137,7 @@ fn the_chase_resend_runs_from_the_last_announcement() {
     world.tick = 100;
     world.objects.add_components(
         &MOB,
-        Movement(crate::model::movement::MoveData {
+        Movement(data::model::movement::MoveData {
             start_x: 30,
             start_y: 0,
             start_z: 0,
@@ -230,7 +230,7 @@ fn a_dangerous_fall_asks_for_a_path() {
 #[test]
 fn an_npc_regenerates_on_its_own_phase() {
     let (mut world, ..) = combat_test_world();
-    let mut t = crate::data::npc_data::default_template(99_354);
+    let mut t = data::npc_data::default_template(99_354);
     t.type_name = "Monster".into();
     t.level = 20;
     t.base_hp_reg = 8.5;

@@ -1,6 +1,6 @@
 use crate::game_loop::helpers::{instance_of, is_dead, send_sm_bare_to_player};
-use crate::network::server_packets::sm_ids;
 use crate::world::World;
+use network::server_packets::sm_ids;
 pub(crate) fn maybe_distance_too_far(world: &World, player_object_id: i32) {
     send_sm_bare_to_player(
         world,
@@ -20,7 +20,7 @@ pub(crate) fn first_hero_name(world: &World, candidates: &[i32]) -> Option<Strin
     candidates.iter().find_map(|&oid| {
         world
             .objects
-            .get_component::<crate::model::Player>(&oid)
+            .get_component::<data::model::Player>(&oid)
             .filter(|p| p.is_hero)
             .map(|p| p.name.clone())
     })
@@ -54,7 +54,7 @@ pub(crate) fn npcs_in_zone(world: &World, zone_id: i32) -> Vec<i32> {
 pub(crate) fn in_boss_zone(world: &World, zone_id: i32, oid: i32) -> bool {
     let Some(pos) = world
         .objects
-        .get_component::<crate::model::components::space::Position>(&oid)
+        .get_component::<data::model::components::space::Position>(&oid)
     else {
         return false;
     };
@@ -72,7 +72,7 @@ pub(crate) fn in_boss_zone(world: &World, zone_id: i32, oid: i32) -> bool {
 pub(crate) fn in_boss_zone_strict(world: &World, zone_id: i32, oid: i32) -> bool {
     let Some(pos) = world
         .objects
-        .get_component::<crate::model::components::space::Position>(&oid)
+        .get_component::<data::model::components::space::Position>(&oid)
     else {
         return false;
     };

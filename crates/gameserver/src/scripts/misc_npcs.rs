@@ -11,8 +11,8 @@
 //! - `RandomWalkingGuards` — the five village guards Java lets wander even
 //!   though `Guard`s have random walking off by default.
 
-use crate::data::item_data::ADENA_ID;
 use crate::game_loop::quests::{QuestCtx, QuestScript};
+use data::item_data::ADENA_ID;
 // ---------------------------------------------------------------------------
 // ArenaManager
 // ---------------------------------------------------------------------------
@@ -130,7 +130,7 @@ fn send_no_adena(ctx: &QuestCtx) {
     crate::game_loop::helpers::send_sm_bare_to_client(
         ctx.world,
         ctx.client_id,
-        crate::network::server_packets::sm_ids::YOU_DO_NOT_HAVE_ENOUGH_ADENA,
+        network::server_packets::sm_ids::YOU_DO_NOT_HAVE_ENOUGH_ADENA,
     );
 }
 
@@ -139,7 +139,7 @@ fn in_pvp_zone(ctx: &QuestCtx) -> bool {
     let Some(pos) = ctx
         .world
         .objects
-        .get_component::<crate::model::components::space::Position>(&ctx.player)
+        .get_component::<data::model::components::space::Position>(&ctx.player)
     else {
         return false;
     };
@@ -148,7 +148,7 @@ fn in_pvp_zone(ctx: &QuestCtx) -> bool {
         .data
         .zone_data
         .zones_at(x, y, z)
-        .any(|zn| zn.kind == crate::data::zone_data::ZoneKind::Pvp)
+        .any(|zn| zn.kind == data::zone_data::ZoneKind::Pvp)
 }
 
 // ---------------------------------------------------------------------------

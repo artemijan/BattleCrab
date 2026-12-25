@@ -16,8 +16,8 @@
 
 use super::*;
 
-use crate::model::components::space::Position;
-use crate::model::npc::{AggroList, NpcAi, NpcIntention};
+use data::model::components::space::Position;
+use data::model::npc::{AggroList, NpcAi, NpcIntention};
 
 const PLAYER: i32 = 3001;
 const MOB: i32 = NPC_OID;
@@ -321,14 +321,14 @@ fn a_players_totem_hands_its_hate_to_the_player() {
     let _rx = ingame_caster(&mut world, 1, PLAYER, 0, 0);
     add_test_npc(&mut world, MOB, MOB_ID, "Monster", 20, 100, 0, 0);
     let totem = NPC_OID + 2;
-    let mut t = crate::data::npc_data::default_template(MOB_ID + 2);
+    let mut t = data::npc_data::default_template(MOB_ID + 2);
     t.type_name = "EffectPoint".into();
     t.targetable = false;
     world.data.npc_data.insert_for_test(t);
     add_test_npc(&mut world, totem, MOB_ID + 2, "EffectPoint", 1, 50, 0, 0);
     world.objects.add_components(
         &totem,
-        crate::model::components::summons::SummonerRef(PLAYER),
+        data::model::components::summons::SummonerRef(PLAYER),
     );
 
     combat::npc_receive_damage(&mut world, MOB, totem, 27.0, combat::DamageHit::SKILL);

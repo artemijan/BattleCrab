@@ -175,12 +175,12 @@ fn a_dc_mod_abnormal_keeps_the_precast_unbreakable() {
     let mut a_rx = ingame_caster(&mut world, 1, 3001, 0, 0);
     let mut b_rx = ingame_caster(&mut world, 2, 3002, 100, 0);
     let mut mana_burst =
-        crate::model::skill::active_buff::ActiveBuff::passive_pump(11068, 1, vec![]);
+        data::model::skill::active_buff::ActiveBuff::passive_pump(11068, 1, vec![]);
     mana_burst.abnormal_type = "DC_MOD".into();
     mana_burst.passive = false;
     world
         .objects
-        .get_component_mut::<crate::model::components::skills::Buffs>(&3002)
+        .get_component_mut::<data::model::components::skills::Buffs>(&3002)
         .unwrap()
         .0
         .push(mana_burst);
@@ -320,8 +320,7 @@ fn a_non_combat_transform_is_refused_a_walk_to_cast() {
 
     let refused_for = |transform_id: i32| -> bool {
         let (mut world, ..) = cast_test_world();
-        world.data.transforms =
-            crate::data::TransformData::load_from(crate::data::DIST_GAME).into();
+        world.data.transforms = data::TransformData::load_from(data::DIST_GAME).into();
         let mut rx = ingame_caster(&mut world, 1, 3001, 0, 0);
         // A target far enough that the cast needs a walk.
         let _target_rx = ingame_caster(&mut world, 2, 3002, 5000, 0);
@@ -334,7 +333,7 @@ fn a_non_combat_transform_is_refused_a_walk_to_cast() {
         // skills" gate lets it through to the walk-to-cast gate under test.
         world.objects.add_components(
             &3001,
-            crate::model::components::skills::TransformGrantedSkills(vec![(1015, None)]),
+            data::model::components::skills::TransformGrantedSkills(vec![(1015, None)]),
         );
         set_target(&mut world, 1, 3001, Some(3002));
         drain(&mut rx);
@@ -362,8 +361,8 @@ fn a_non_combat_transform_is_refused_a_walk_to_cast() {
 /// damage and nothing else.
 #[test]
 fn a_charged_spiritshot_shortens_the_cast() {
-    use crate::model::components::stats::{BaseStats, StatModifiers};
-    use crate::model::formulas;
+    use data::model::components::stats::{BaseStats, StatModifiers};
+    use data::model::formulas;
 
     let (mut world, _db, _l) = cast_test_world();
     let _rx = ingame_caster(&mut world, 1, 3001, 0, 0);
@@ -400,7 +399,7 @@ fn a_charged_spiritshot_shortens_the_cast() {
     // …and a **channeled** skill ignores both: Java's factor is a flat 1, so
     // its cancel time is not divided by cast speed either.
     let mut channeled = skill.clone();
-    channeled.operate_type = crate::model::skill::target::OperateType::Channeling;
+    channeled.operate_type = data::model::skill::target::OperateType::Channeling;
     let p = world
         .objects
         .get_component::<Player>(&3001)
@@ -439,7 +438,7 @@ fn magic_skill_use_writes_the_stored_ground_point() {
     let _b_rx = ingame_caster(&mut world, 2, 3002, 100, 0);
     world.objects.add_components(
         &3001,
-        crate::model::components::space::GroundSkillTarget {
+        data::model::components::space::GroundSkillTarget {
             x: 11,
             y: 22,
             z: 33,
@@ -482,7 +481,7 @@ fn an_unknown_ground_skill_stores_no_point() {
     assert!(
         !world
             .objects
-            .has_component::<crate::model::components::space::GroundSkillTarget>(&3001),
+            .has_component::<data::model::components::space::GroundSkillTarget>(&3001),
         "no ground point is stored"
     );
     assert!(has_opcode(

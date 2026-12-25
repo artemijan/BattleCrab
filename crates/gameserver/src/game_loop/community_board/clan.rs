@@ -51,7 +51,7 @@ pub(super) fn show_region_board(world: &mut World, client_id: u32, object_id: i3
         let tax = crate::game_loop::siege::treasury::tax_percent(
             world,
             castle_id,
-            crate::model::castle::TaxType::Buy,
+            data::model::castle::TaxType::Buy,
         );
         rows.push_str(
             &row_tpl
@@ -117,7 +117,7 @@ fn show_region(world: &mut World, client_id: u32, object_id: i32, command: &str,
     let tax = crate::game_loop::siege::treasury::tax_percent(
         world,
         castle_id,
-        crate::model::castle::TaxType::Buy,
+        data::model::castle::TaxType::Buy,
     );
     // `SimpleDateFormat("dd-MM-yyyy HH:mm")`; UTC here, like the port's other
     // date formatters.
@@ -228,7 +228,7 @@ pub(super) fn show_clan_board(world: &mut World, client_id: u32, object_id: i32,
                 .map(|(_, t)| clans::announce::sanitised_notice(t))
                 .unwrap_or_default();
             world.clan_notices.insert(clan_id, (enable, text.clone()));
-            let _ = world.db.send(crate::db::DbCommand::SaveClanNotice {
+            let _ = world.db.send(db::DbCommand::SaveClanNotice {
                 clan_id,
                 enabled: enable,
                 notice: text,
@@ -252,7 +252,7 @@ pub(super) fn show_clan_board(world: &mut World, client_id: u32, object_id: i32,
 pub(super) fn write_clan_notice(world: &mut World, client_id: u32, object_id: i32, text: &str) {
     // Java `SystemMessageId.YOUR_CLAN_NOTICE_HAS_BEEN_SAVED` (1556); not in
     // `sm_ids` yet.
-    use crate::network::server_packets::sm_ids::YOUR_CLAN_NOTICE_HAS_BEEN_SAVED;
+    use network::server_packets::sm_ids::YOUR_CLAN_NOTICE_HAS_BEEN_SAVED;
     let Some(clan_id) = clans::clan_of(world, object_id) else {
         return;
     };
@@ -272,7 +272,7 @@ pub(super) fn write_clan_notice(world: &mut World, client_id: u32, object_id: i3
     world
         .clan_notices
         .insert(clan_id, (enabled, notice.clone()));
-    let _ = world.db.send(crate::db::DbCommand::SaveClanNotice {
+    let _ = world.db.send(db::DbCommand::SaveClanNotice {
         clan_id,
         enabled,
         notice,
@@ -280,7 +280,7 @@ pub(super) fn write_clan_notice(world: &mut World, client_id: u32, object_id: i3
     send_to_client(
         world,
         client_id,
-        crate::network::server_packets::system_message_with(YOUR_CLAN_NOTICE_HAS_BEEN_SAVED, &[]),
+        network::server_packets::system_message_with(YOUR_CLAN_NOTICE_HAS_BEEN_SAVED, &[]),
     );
 }
 
@@ -395,8 +395,8 @@ fn refuse_below_level_2(world: &mut World, client_id: u32, object_id: i32) {
     send_to_client(
         world,
         client_id,
-        crate::network::server_packets::system_message_with(
-            crate::network::server_packets::sm_ids::THERE_ARE_NO_COMMUNITIES_IN_MY_CLAN_CLAN_COMMUNITIES_ARE_ALLOWED_FOR_CLANS_WITH_SKILL_LEVELS_OF_2_AND_HIGHER,
+        network::server_packets::system_message_with(
+            network::server_packets::sm_ids::THERE_ARE_NO_COMMUNITIES_IN_MY_CLAN_CLAN_COMMUNITIES_ARE_ALLOWED_FOR_CLANS_WITH_SKILL_LEVELS_OF_2_AND_HIGHER,
             &[],
         ),
     );
@@ -516,7 +516,7 @@ pub(super) fn clan_notice_page(world: &mut World, client_id: u32, object_id: i32
         send_to_client(
             world,
             client_id,
-            crate::network::server_packets::show_board("1001", Some(&html)),
+            network::server_packets::show_board("1001", Some(&html)),
         );
         let player_name = crate::game_loop::helpers::player_name_or_empty(world, object_id);
         let account = super::account_of(world, client_id).unwrap_or_default();
@@ -548,7 +548,7 @@ pub(super) fn clan_notice_page(world: &mut World, client_id: u32, object_id: i32
         send_to_client(
             world,
             client_id,
-            crate::network::server_packets::show_board("1002", Some(&content)),
+            network::server_packets::show_board("1002", Some(&content)),
         );
     } else {
         html.push_str(

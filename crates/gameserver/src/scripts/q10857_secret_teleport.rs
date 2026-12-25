@@ -4,8 +4,8 @@
 //! those the Giant Trackers trust. F176 on the start button. F237: as 10856, a
 //! finished quest was wiped at the next visit.
 
-use crate::enums::Faction;
 use crate::game_loop::quests::{QuestCtx, QuestScript};
+use data::enums::Faction;
 
 const KEKROPUS: i32 = 34222;
 const HISTIE: i32 = 34243;

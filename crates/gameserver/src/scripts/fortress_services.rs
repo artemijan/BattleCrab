@@ -7,9 +7,9 @@ use super::castle_services::court_talisman;
 use crate::game_loop::clans;
 use crate::game_loop::fort::{self, Registration};
 use crate::game_loop::quests::{QuestCtx, QuestScript};
-use crate::model::clan::{CL_MEMBER_FAME, CS_MANAGE_SIEGE};
-use crate::model::fort::{Fort, STATE_CONTRACTED, STATE_INDEPENDENT, STATE_UNDECIDED};
-use crate::network::server_packets::{SmParam, sm_ids};
+use data::model::clan::{CL_MEMBER_FAME, CS_MANAGE_SIEGE};
+use data::model::fort::{Fort, STATE_CONTRACTED, STATE_INDEPENDENT, STATE_UNDECIDED};
+use network::server_packets::{SmParam, sm_ids};
 
 /// `npc.getFort().getResidenceId()`.
 pub(super) fn fort_id(ctx: &QuestCtx) -> Option<i32> {

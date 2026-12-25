@@ -142,7 +142,7 @@ impl QuestScript for TaintedDimension {
         let walks = ctx
             .world
             .objects
-            .get_component::<crate::model::npc::Npc>(&npc)
+            .get_component::<data::model::npc::Npc>(&npc)
             .and_then(|n| n.template(&ctx.world.data))
             .is_some_and(|t| t.random_walk);
         let still = SpawnActivity {

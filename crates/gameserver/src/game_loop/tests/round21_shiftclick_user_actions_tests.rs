@@ -3,14 +3,14 @@
 //! (`docs/salvation/parity-audit-2026-12-24-round21-shiftclick-user-actions.md`).
 
 use super::*;
-use crate::data::door_data::DoorOpenMethod;
+use data::door_data::DoorOpenMethod;
 
 const GM: i32 = 8401;
 const PL: i32 = 8402;
 
 fn gm_world() -> (World, UnboundedReceiver<bytes::Bytes>) {
     let (mut world, ..) = admin_world();
-    world.data.root = crate::data::DIST_GAME.to_string();
+    world.data.root = data::DIST_GAME.to_string();
     let rx = ingame_player_access(&mut world, 1, GM, 100);
     (world, rx)
 }
@@ -76,12 +76,12 @@ fn a_second_gm_shift_click_on_a_static_object_revalidates_its_location() {
     world.objects.spawn(
         STATIC_OID,
         (
-            crate::model::static_object::StaticObj {
+            data::model::static_object::StaticObj {
                 object_id: STATIC_OID,
                 static_id: 24220001,
                 mesh: 0,
             },
-            crate::model::components::space::Position {
+            data::model::components::space::Position {
                 x: 40,
                 y: 2,
                 z: 3,
@@ -131,7 +131,7 @@ fn a_gm_shift_click_on_a_decoy_does_nothing() {
         .find(|oid| {
             world
                 .objects
-                .has_component::<crate::model::components::summons::Decoy>(oid)
+                .has_component::<data::model::components::summons::Decoy>(oid)
         })
         .expect("a decoy");
 

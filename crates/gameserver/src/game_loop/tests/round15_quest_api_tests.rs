@@ -5,11 +5,11 @@
 
 use super::*;
 
-use crate::data::item_data::ADENA_ID;
-use crate::data::item_data::kinds::{EtcItemType, ItemKind};
 use crate::game_loop::{npc, quests};
-use crate::model::components::social::PartyRef;
-use crate::network::server_packets::sm_ids;
+use data::item_data::ADENA_ID;
+use data::item_data::kinds::{EtcItemType, ItemKind};
+use data::model::components::social::PartyRef;
+use network::server_packets::sm_ids;
 
 const TOKEN: i32 = 9601;
 const POTION: i32 = 9602;
@@ -96,13 +96,13 @@ fn api_world() -> (World, UnboundedReceiver<bytes::Bytes>) {
         world
             .data
             .item_data
-            .insert_for_test(crate::data::item_data::template::ItemTemplate {
+            .insert_for_test(data::item_data::template::ItemTemplate {
                 item_id,
                 name: format!("Item{item_id}"),
                 kind,
                 etc_item_type,
                 is_stackable,
-                ..crate::data::item_data::template::ItemTemplate::for_test()
+                ..data::item_data::template::ItemTemplate::for_test()
             });
     }
     register_npc(&mut world, MOB, "Monster", 11);

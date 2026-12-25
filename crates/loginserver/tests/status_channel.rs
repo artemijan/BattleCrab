@@ -5,10 +5,10 @@ mod common;
 
 use std::sync::Arc;
 
+use entities::sea_orm::{DatabaseConnection, SqlxSqliteConnector};
 use loginserver::context::LoginContext;
 use loginserver::controller::{ControllerSettings, spawn};
 use migration::MigratorTrait;
-use models::sea_orm::{DatabaseConnection, SqlxSqliteConnector};
 use tokio::io::AsyncReadExt;
 
 /// A context with the stock `gameservers` row registered but **no** game server
@@ -21,7 +21,7 @@ async fn ctx_with_no_game_server() -> Arc<LoginContext> {
         .unwrap();
     let db: DatabaseConnection = SqlxSqliteConnector::from_sqlx_sqlite_pool(pool);
     migration::Migrator::up(&db, None).await.unwrap();
-    models::repo::gameservers::register(&db, 1, "-2ad66b3f483c22be097019f55c8abdf0", "")
+    entities::repo::gameservers::register(&db, 1, "-2ad66b3f483c22be097019f55c8abdf0", "")
         .await
         .unwrap();
     let mut gs_table = loginserver::gs_table::GameServerTable::load(&db).await;

@@ -7,10 +7,10 @@ use crate::game_loop::npc::ai::force_attack_target;
 use crate::game_loop::space::position;
 use crate::game_loop::space::position::maybe_position;
 use crate::game_loop::{helpers, npc};
-use crate::model::formulas;
-use crate::model::skill::Skill;
-use crate::network::server_packets;
 use crate::world::World;
+use data::model::formulas;
+use data::model::skill::Skill;
+use network::server_packets;
 
 /// `Formulas.calcProbability` against the *effected* creature's level — the
 /// shared chance gate on `Confuse` and `RandomizeHate`.
@@ -77,7 +77,7 @@ pub(crate) fn distrust_start(world: &mut World, caster_oid: i32, target_oid: i32
     };
     let dead = world
         .objects
-        .get_component::<crate::model::components::stats::Vitals>(&target_oid)
+        .get_component::<data::model::components::stats::Vitals>(&target_oid)
         .is_none_or(|v| v.dead);
     if dead || excluded(world, target_oid) {
         helpers::send_sm_bare_to_player(world, caster_oid, server_packets::sm_ids::INVALID_TARGET);
@@ -104,7 +104,7 @@ pub(crate) fn distrust_start(world: &mut World, caster_oid: i32, target_oid: i32
     let forced = candidates[world.roll(candidates.len() as i32) as usize];
     world.objects.add_components(
         &target_oid,
-        crate::model::components::combat::DistrustTarget(forced),
+        data::model::components::combat::DistrustTarget(forced),
     );
 }
 
@@ -112,7 +112,7 @@ pub(crate) fn distrust_start(world: &mut World, caster_oid: i32, target_oid: i32
 /// offers the Heavy Hit chain skill for 5 seconds; a bind landing while it is
 /// marked offers nothing.
 pub(crate) fn air_bind_start(world: &mut World, effected: i32) {
-    use crate::model::components::combat::AirBound;
+    use data::model::components::combat::AirBound;
     if world.objects.has_component::<AirBound>(&effected) {
         return;
     }
@@ -130,14 +130,14 @@ pub(crate) fn air_bind_start(world: &mut World, effected: i32) {
 pub(crate) fn distrust_exit(world: &mut World, npc_oid: i32) {
     let alive = world
         .objects
-        .get_component::<crate::model::components::stats::Vitals>(&npc_oid)
+        .get_component::<data::model::components::stats::Vitals>(&npc_oid)
         .is_some_and(|v| !v.dead);
     if !crate::game_loop::combat::is_npc_oid(npc_oid) || !alive {
         return;
     }
     world
         .objects
-        .remove_component::<crate::model::components::combat::DistrustTarget>(&npc_oid);
+        .remove_component::<data::model::components::combat::DistrustTarget>(&npc_oid);
     // `monster.setTarget(null)` — `Attackable.setTarget(null)` — then
     // `setWalking()` and `setIntention(ACTIVE)`.
     npc::ai::hate::clear_target(world, npc_oid);
@@ -184,7 +184,7 @@ pub(crate) fn retarget_onto(world: &mut World, victim_oid: i32, new_target_oid: 
 /// carries the `FAKE_DEATH` flag and expires it, which routes through
 /// `handle_buff_expire` → [`stop_fake_death`] for the client-side stand-up.
 pub(crate) fn break_fake_death_on_damage(world: &mut World, object_id: i32) {
-    use crate::model::skill::effect_flag;
+    use data::model::skill::effect_flag;
     if crate::game_loop::skills::abnormal::flags_of(world, object_id) & effect_flag::FAKE_DEATH == 0
     {
         return;
@@ -245,7 +245,7 @@ const FEAR_RANGE: f64 = 500.0;
 pub(crate) fn fear_can_start(world: &World, target_oid: i32) -> bool {
     let Some(npc) = world
         .objects
-        .get_component::<crate::model::npc::Npc>(&target_oid)
+        .get_component::<data::model::npc::Npc>(&target_oid)
     else {
         return true;
     };
@@ -260,10 +260,10 @@ pub(crate) fn fear_can_start(world: &World, target_oid: i32) -> bool {
     // which its non-Attackable "Servitor" type would otherwise reject.)
     if world
         .objects
-        .has_component::<crate::model::components::summons::ServitorOf>(&target_oid)
+        .has_component::<data::model::components::summons::ServitorOf>(&target_oid)
         || world
             .objects
-            .has_component::<crate::model::components::summons::PetOf>(&target_oid)
+            .has_component::<data::model::components::summons::PetOf>(&target_oid)
     {
         return true;
     }
@@ -272,7 +272,7 @@ pub(crate) fn fear_can_start(world: &World, target_oid: i32) -> bool {
             t.type_name.as_str(),
             "Defender" | "FortCommander" | "SiegeFlag"
         )
-        && t.race != Some(crate::enums::Race::SiegeWeapon as i32)
+        && t.race != Some(data::enums::Race::SiegeWeapon as i32)
 }
 
 /// `Fear.fearAction` — one shove: pick a flight direction, project
@@ -344,8 +344,8 @@ pub(crate) fn fear_action(world: &mut World, effector: Option<i32>, effected: i3
 fn passive_start(world: &mut World, npc_oid: i32) {
     let was_active = world
         .objects
-        .get_component::<crate::model::npc::NpcAi>(&npc_oid)
-        .is_some_and(|ai| ai.intention == crate::model::npc::NpcIntention::Active);
+        .get_component::<data::model::npc::NpcAi>(&npc_oid)
+        .is_some_and(|ai| ai.intention == data::model::npc::NpcIntention::Active);
     // `Attackable.setTarget(null)`: the target's aggro entry goes, and an
     // emptied list means the −25 calm window.
     npc::ai::hate::clear_target(world, npc_oid);
@@ -356,11 +356,11 @@ fn passive_start(world: &mut World, npc_oid: i32) {
 }
 
 pub(crate) fn start_effects(world: &mut World, caster_oid: i32, target_oid: i32, skill: &Skill) {
-    use crate::model::punishment::PunishmentType;
-    use crate::model::skill::effects::SkillEffect;
+    use data::model::punishment::PunishmentType;
+    use data::model::skill::effects::SkillEffect;
     let is_player = world
         .objects
-        .has_component::<crate::model::Player>(&target_oid);
+        .has_component::<data::model::Player>(&target_oid);
     for effect in &skill.effects {
         match effect {
             SkillEffect::BlockActions { .. } => apply_block_actions_interrupt(world, target_oid),
@@ -394,7 +394,7 @@ pub(crate) fn start_effects(world: &mut World, caster_oid: i32, target_oid: i32,
                     && !npc::is_raid_npc(world, target_oid)
                     && world
                         .objects
-                        .get_component::<crate::model::npc::Npc>(&target_oid)
+                        .get_component::<data::model::npc::Npc>(&target_oid)
                         .is_some_and(|n| n.attackable(&world.data)) =>
             {
                 passive_start(world, target_oid);
@@ -407,7 +407,7 @@ pub(crate) fn start_effects(world: &mut World, caster_oid: i32, target_oid: i32,
             SkillEffect::Transform { transformation_id }
                 if !world
                     .objects
-                    .has_component::<crate::model::door::Door>(&target_oid) =>
+                    .has_component::<data::model::door::Door>(&target_oid) =>
             {
                 crate::game_loop::admin::transforms::apply_transform_state(
                     world,
@@ -422,7 +422,7 @@ pub(crate) fn start_effects(world: &mut World, caster_oid: i32, target_oid: i32,
             SkillEffect::ChangeBody { templates }
                 if !world
                     .objects
-                    .has_component::<crate::model::door::Door>(&target_oid) =>
+                    .has_component::<data::model::door::Door>(&target_oid) =>
             {
                 let roll = world.roll(100);
                 if let Some(&(id, ..)) = templates
@@ -476,7 +476,7 @@ pub(crate) fn start_effects(world: &mut World, caster_oid: i32, target_oid: i32,
             SkillEffect::Untargetable if is_player => untargetable_start(world, target_oid),
             SkillEffect::AbnormalShield { times } => world.objects.add_components(
                 &target_oid,
-                crate::model::components::combat::AbnormalShieldBlocks(*times),
+                data::model::components::combat::AbnormalShieldBlocks(*times),
             ),
             SkillEffect::Distrust => distrust_start(world, caster_oid, target_oid),
             SkillEffect::Compelling => compelling_start(world, caster_oid, target_oid),
@@ -502,7 +502,7 @@ pub(crate) fn start_effects(world: &mut World, caster_oid: i32, target_oid: i32,
 pub(crate) fn consume_abnormal_shield(world: &mut World, target_oid: i32) -> bool {
     match world
         .objects
-        .get_component_mut::<crate::model::components::combat::AbnormalShieldBlocks>(&target_oid)
+        .get_component_mut::<data::model::components::combat::AbnormalShieldBlocks>(&target_oid)
     {
         Some(blocks) if blocks.0 > 0 => {
             blocks.0 -= 1;
@@ -531,13 +531,13 @@ fn disable_targeting_start(world: &mut World, target_oid: i32) {
     // An NPC bearer: `Attackable.setTarget(null)`.
     if world
         .objects
-        .has_component::<crate::model::npc::NpcAi>(&target_oid)
+        .has_component::<data::model::npc::NpcAi>(&target_oid)
     {
         npc::ai::hate::clear_target(world, target_oid);
     }
     world
         .objects
-        .remove_component::<crate::model::components::combat::Intent>(&target_oid);
+        .remove_component::<data::model::components::combat::Intent>(&target_oid);
     crate::game_loop::combat::abort_attack(world, target_oid);
     crate::game_loop::skills::cast::abort_cast_when_untargeted(world, target_oid);
 }
@@ -592,7 +592,7 @@ pub(crate) fn block_actions_summon_exit(world: &mut World, summon_oid: i32, effe
     };
     let effector_alive = world
         .objects
-        .get_component::<crate::model::components::stats::Vitals>(&effector)
+        .get_component::<data::model::components::stats::Vitals>(&effector)
         .is_some_and(|v| !v.dead);
     let owner_flagged = crate::game_loop::combat::pvp::flag_of(world, owner) != 0;
     if effector == summon_oid
@@ -634,7 +634,7 @@ pub(crate) fn casting_resists_abnormal(
     }
     let Some(casting) = world
         .objects
-        .get_component::<crate::model::components::combat::Casting>(&target_oid)
+        .get_component::<data::model::components::combat::Casting>(&target_oid)
     else {
         return false;
     };
@@ -679,14 +679,14 @@ pub(crate) fn bluff(
     }
     let Some(caster_heading) = world
         .objects
-        .get_component::<crate::model::components::space::Position>(&caster_oid)
+        .get_component::<data::model::components::space::Position>(&caster_oid)
         .map(|p| p.heading)
     else {
         return;
     };
     let target_heading = world
         .objects
-        .get_component::<crate::model::components::space::Position>(&target_oid)
+        .get_component::<data::model::components::space::Position>(&target_oid)
         .map(|p| p.heading)
         .unwrap_or(0);
     for pkt in [
@@ -697,7 +697,7 @@ pub(crate) fn bluff(
     }
     if let Some(p) = world
         .objects
-        .get_component_mut::<crate::model::components::space::Position>(&target_oid)
+        .get_component_mut::<data::model::components::space::Position>(&target_oid)
     {
         p.heading = caster_heading;
     }
@@ -720,17 +720,17 @@ pub(crate) fn fake_death(world: &mut World, target_oid: i32) {
     }
     world
         .objects
-        .remove_component::<crate::model::components::combat::Intent>(&target_oid);
+        .remove_component::<data::model::components::combat::Intent>(&target_oid);
     world
         .objects
-        .remove_component::<crate::model::components::combat::MoveToIntent>(&target_oid);
+        .remove_component::<data::model::components::combat::MoveToIntent>(&target_oid);
     // `onActionFakeDeath`: `setTarget(null)`, `setCastTarget(null)`.
     world
         .objects
-        .remove_component::<crate::model::components::combat::AiTarget>(&target_oid);
+        .remove_component::<data::model::components::combat::AiTarget>(&target_oid);
     world
         .objects
-        .remove_component::<crate::model::components::combat::CastTargetLastSeen>(&target_oid);
+        .remove_component::<data::model::components::combat::CastTargetLastSeen>(&target_oid);
     // `abortAttack()`, `abortCast()`, `stopMove(null)` — `startParalyze`'s
     // three: you cannot play dead and still land the swing or the cast you
     // were mid-way through, and you stop where you fall.
@@ -793,7 +793,7 @@ pub(crate) fn try_break_stun(world: &mut World, object_id: i32) {
         return;
     }
     if crate::game_loop::skills::abnormal::flags_of(world, object_id)
-        & crate::model::skill::effect_flag::BLOCK_ACTIONS
+        & data::model::skill::effect_flag::BLOCK_ACTIONS
         == 0
     {
         return;
@@ -805,7 +805,7 @@ pub(crate) fn try_break_stun(world: &mut World, object_id: i32) {
     let now = world.tick;
     let breakable = world
         .objects
-        .get_component::<crate::model::components::skills::Buffs>(&object_id)
+        .get_component::<data::model::components::skills::Buffs>(&object_id)
         .is_some_and(|b| {
             b.0.iter().any(|buff| {
                 buff.abnormal_type.eq_ignore_ascii_case("STUN")
@@ -821,7 +821,7 @@ pub(crate) fn try_break_stun(world: &mut World, object_id: i32) {
                                 let left = buff
                                     .expires_at_tick
                                     .saturating_sub(now)
-                                    .div_ceil(crate::model::ticks::ms_to_ticks(1000u64));
+                                    .div_ceil(data::model::ticks::ms_to_ticks(1000u64));
                                 left <= skill.abnormal_time.max(0) as u64
                             }))
             })
@@ -852,12 +852,12 @@ pub(crate) fn fly_creature_to(
     world: &mut World,
     object_id: i32,
     dest: (i32, i32, i32),
-    fly_type: crate::enums::FlyType,
-    timing: crate::model::skill::effects::FlyTiming,
+    fly_type: data::enums::FlyType,
+    timing: data::model::skill::effects::FlyTiming,
 ) {
     world
         .objects
-        .remove_component::<crate::model::components::combat::Intent>(&object_id);
+        .remove_component::<data::model::components::combat::Intent>(&object_id);
     fly_to(world, object_id, dest, fly_type, timing);
 }
 
@@ -867,8 +867,8 @@ fn fly_to(
     world: &mut World,
     object_id: i32,
     dest: (i32, i32, i32),
-    fly_type: crate::enums::FlyType,
-    timing: crate::model::skill::effects::FlyTiming,
+    fly_type: data::enums::FlyType,
+    timing: data::model::skill::effects::FlyTiming,
 ) {
     position::slide_to_timed(world, object_id, dest, fly_type, timing);
     if let Some(at) = maybe_position(world, object_id) {
@@ -898,10 +898,10 @@ pub(crate) fn knock_back(
     effected_oid: i32,
     distance: i32,
     knock_down: bool,
-    fly_type: crate::enums::FlyType,
-    timing: crate::model::skill::effects::FlyTiming,
+    fly_type: data::enums::FlyType,
+    timing: data::model::skill::effects::FlyTiming,
 ) {
-    use crate::model::components::combat::KnockbackLock;
+    use data::model::components::combat::KnockbackLock;
     if world
         .objects
         .get_component::<KnockbackLock>(&effected_oid)
@@ -913,7 +913,7 @@ pub(crate) fn knock_back(
     if raid_or_town_npc(world, effected_oid)
         || world
             .objects
-            .has_component::<crate::model::components::combat::Immobilized>(&effected_oid)
+            .has_component::<data::model::components::combat::Immobilized>(&effected_oid)
         || crate::game_loop::combat::damage_message::is_invul(world, effected_oid)
     {
         return;
@@ -934,7 +934,7 @@ pub(crate) fn knock_back(
         .get_valid_location(at.x, at.y, at.z, x, y, at.z);
     if knock_down {
         // `setHeading(Util.calculateHeadingFrom(effected, effector))`.
-        let heading = crate::model::movement::calculate_heading(
+        let heading = data::model::movement::calculate_heading(
             (from.x - at.x) as f64,
             (from.y - at.y) as f64,
         );
@@ -952,7 +952,7 @@ pub(crate) fn knock_back(
         world.objects.add_components(
             &effected_oid,
             KnockbackLock {
-                until_tick: world.tick + crate::model::ticks::ms_to_ticks(unlock_ms),
+                until_tick: world.tick + data::model::ticks::ms_to_ticks(unlock_ms),
             },
         );
     }
@@ -991,8 +991,8 @@ pub(crate) fn fly_away(world: &mut World, effector_oid: i32, effected_oid: i32, 
         world,
         effected_oid,
         dest,
-        crate::enums::FlyType::ThrowUp,
-        crate::model::skill::effects::FlyTiming::default(),
+        data::enums::FlyType::ThrowUp,
+        data::model::skill::effects::FlyTiming::default(),
     );
 }
 
@@ -1002,10 +1002,10 @@ pub(crate) fn fly_away(world: &mut World, effector_oid: i32, effected_oid: i32, 
 fn raid_or_town_npc(world: &World, oid: i32) -> bool {
     let is_summon = world
         .objects
-        .has_component::<crate::model::components::summons::ServitorOf>(&oid)
+        .has_component::<data::model::components::summons::ServitorOf>(&oid)
         || world
             .objects
-            .has_component::<crate::model::components::summons::PetOf>(&oid);
+            .has_component::<data::model::components::summons::PetOf>(&oid);
     npc::is_raid_npc(world, oid)
         || (!is_summon && npc::npc_template(world, oid).is_some_and(|t| !t.is_attackable_class()))
 }
@@ -1020,8 +1020,8 @@ pub(crate) fn pull_back(
     world: &mut World,
     effector_oid: i32,
     effected_oid: i32,
-    fly_type: crate::enums::FlyType,
-    timing: crate::model::skill::effects::FlyTiming,
+    fly_type: data::enums::FlyType,
+    timing: data::model::skill::effects::FlyTiming,
 ) {
     if raid_or_town_npc(world, effected_oid)
         || crate::game_loop::skills::abnormal::is_debuff_blocked(world, effected_oid)
@@ -1062,7 +1062,7 @@ pub(crate) fn held_by_knock_down(world: &World, oid: i32) -> bool {
                 s.effects.iter().any(|e| {
                     matches!(
                         e,
-                        crate::model::skill::effects::SkillEffect::KnockBack {
+                        data::model::skill::effects::SkillEffect::KnockBack {
                             knock_down: true,
                             ..
                         }
@@ -1080,8 +1080,8 @@ pub(crate) fn held_by_knock_down(world: &World, oid: i32) -> bool {
 /// `ATTACK`; the port saves only moves, skills and item uses, so that arm
 /// cannot fire.
 pub(crate) fn hide_start(world: &mut World, oid: i32) {
-    use crate::model::components::combat::TargetRef;
-    if !world.objects.has_component::<crate::model::Player>(&oid) {
+    use data::model::components::combat::TargetRef;
+    if !world.objects.has_component::<data::model::Player>(&oid) {
         return;
     }
     // Read before `setInvisible`, which drops the players' selections.
@@ -1094,7 +1094,7 @@ pub(crate) fn hide_start(world: &mut World, oid: i32) {
                 .is_some_and(|t| t.0 == Some(oid))
                 || world
                     .objects
-                    .get_component::<crate::model::npc::NpcAi>(&c)
+                    .get_component::<data::model::npc::NpcAi>(&c)
                     .is_some_and(|ai| ai.target == oid)
         })
         .collect();
@@ -1102,14 +1102,14 @@ pub(crate) fn hide_start(world: &mut World, oid: i32) {
     for watcher in watchers {
         if world
             .objects
-            .has_component::<crate::model::npc::AggroList>(&watcher)
+            .has_component::<data::model::npc::AggroList>(&watcher)
         {
             // `clearAggroList()`, then `setTarget(null)` on the emptied list.
             crate::game_loop::ai::go_calm(world, watcher);
         }
         if let Some(ai) = world
             .objects
-            .get_component_mut::<crate::model::npc::NpcAi>(&watcher)
+            .get_component_mut::<data::model::npc::NpcAi>(&watcher)
             && ai.target == oid
         {
             ai.target = 0;
@@ -1121,14 +1121,14 @@ pub(crate) fn hide_start(world: &mut World, oid: i32) {
         crate::game_loop::skills::cast::abort_cast_when_untargeted(world, watcher);
         world
             .objects
-            .remove_component::<crate::model::components::combat::Intent>(&watcher);
+            .remove_component::<data::model::components::combat::Intent>(&watcher);
     }
     super::refresh_abnormal_visuals(world, oid);
 }
 
 /// `Hide.onExit` — visible again, unless the player is spectating.
 pub(crate) fn hide_exit(world: &mut World, oid: i32) {
-    if !world.objects.has_component::<crate::model::Player>(&oid)
+    if !world.objects.has_component::<data::model::Player>(&oid)
         || crate::game_loop::space::observation::is_observing(world, oid)
         || crate::game_loop::olympiad::is_observing(world, oid)
     {
@@ -1140,7 +1140,7 @@ pub(crate) fn hide_exit(world: &mut World, oid: i32) {
 /// `Detection.instant` — a player strips `HIDE` off an invisible player,
 /// unless the two share a party, a clan or an alliance.
 pub(crate) fn detection(world: &mut World, caster_oid: i32, target_oid: i32) {
-    use crate::model::Player;
+    use data::model::Player;
     let (Some(me), Some(them)) = (
         world.objects.get_component::<Player>(&caster_oid),
         world.objects.get_component::<Player>(&target_oid),
@@ -1151,7 +1151,7 @@ pub(crate) fn detection(world: &mut World, caster_oid: i32, target_oid: i32) {
         (me.clan_id, me.ally_id, them.clan_id, them.ally_id);
     let invisible = world
         .objects
-        .get_component::<crate::model::components::player::AdminFlags>(&target_oid)
+        .get_component::<data::model::components::player::AdminFlags>(&target_oid)
         .is_some_and(|f| f.hidden);
     if !invisible
         || crate::game_loop::party::same_party(world, caster_oid, target_oid)
@@ -1172,8 +1172,8 @@ pub(crate) fn blink(
     effected_oid: i32,
     angle: i32,
     range: i32,
-    fly_type: crate::enums::FlyType,
-    timing: crate::model::skill::effects::FlyTiming,
+    fly_type: data::enums::FlyType,
+    timing: data::model::skill::effects::FlyTiming,
 ) {
     if crate::game_loop::skills::abnormal::cannot_escape(world, effected_oid) {
         return;

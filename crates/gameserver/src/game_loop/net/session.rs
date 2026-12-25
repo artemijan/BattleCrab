@@ -6,17 +6,16 @@ use super::item_reuses_to_save;
 use super::packets_handled;
 use super::reuses_to_save;
 use super::store_and_remove_player;
-use crate::db;
 use crate::game_loop::character::inventory;
 use crate::game_loop::client::dispatch::on_packet;
 use crate::game_loop::helpers::send_to_client;
-use crate::loginlink::LoginLinkCommand;
-use crate::loginlink::LoginLinkEvent;
-use crate::network::NetEvent;
-use crate::network::server_packets;
 use crate::session::ClientSession;
 use crate::session::Session;
 use crate::world::World;
+use network::NetEvent;
+use network::loginlink::LoginLinkCommand;
+use network::loginlink::LoginLinkEvent;
+use network::server_packets;
 use tracing::debug;
 use tracing::error;
 use tracing::info;
@@ -129,8 +128,8 @@ pub(crate) fn can_logout(world: &World, object_id: i32) -> bool {
     // `isRegisteredOnEvent()`: signed up for an event or already in it.
     !world
         .objects
-        .get_component::<crate::model::Player>(&object_id)
-        .is_some_and(crate::model::Player::is_registered_on_event)
+        .get_component::<data::model::Player>(&object_id)
+        .is_some_and(data::model::Player::is_registered_on_event)
 }
 
 /// Port of `clientpackets/RequestRestart.runImpl`: save + leave the world, drop
@@ -387,7 +386,7 @@ fn drop_session(world: &mut World, client_id: u32, may_linger: bool) {
 pub(crate) fn finish_disconnected_logout(world: &mut World, oid: i32) {
     if world
         .objects
-        .get_component::<crate::model::Player>(&oid)
+        .get_component::<data::model::Player>(&oid)
         .is_none()
         || world.clients.client_of_player(oid).is_some()
         || crate::game_loop::commerce::offline_trade::is_offline_trader(world, oid)
@@ -530,7 +529,7 @@ pub(crate) fn on_characters_loaded(
     world: &mut World,
     client_id: u32,
     account: String,
-    chars: Vec<crate::model::char_data::CharData>,
+    chars: Vec<data::model::char_data::CharData>,
     send_list: bool,
 ) {
     // Top up the `CharInfoTable` equivalent (G30). This is also the create
@@ -608,7 +607,7 @@ pub(crate) fn record_accounting(
     let char_name = char_name.map(str::to_string).or_else(|| match session {
         Some(ClientSession::InGame(s)) => world
             .objects
-            .get_component::<crate::model::Player>(&s.player_object_id())
+            .get_component::<data::model::Player>(&s.player_object_id())
             .map(|p| p.name.clone()),
         _ => None,
     });

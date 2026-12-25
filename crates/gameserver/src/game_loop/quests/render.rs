@@ -3,8 +3,8 @@
 use super::QuestScript;
 use crate::game_loop::helpers::send_action_failed;
 use crate::game_loop::helpers::send_to_client;
-use crate::network::server_packets;
 use crate::world::World;
+use network::server_packets;
 use std::sync::Arc;
 use tracing::warn;
 /// `Quest.showResult`: `.htm`/`.html` → html file; inline `<html>` → plain
@@ -132,7 +132,7 @@ pub(super) fn player_name_of_client(world: &World, client_id: u32) -> String {
     if let Some(crate::session::ClientSession::InGame(session)) = world.clients.get(&client_id) {
         world
             .objects
-            .get_component::<crate::model::Player>(&session.player_object_id())
+            .get_component::<data::model::Player>(&session.player_object_id())
             .map(|p| p.name.clone())
             .unwrap_or_default()
     } else {

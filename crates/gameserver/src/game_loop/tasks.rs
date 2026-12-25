@@ -402,7 +402,7 @@ fn run_skill_task(world: &mut World, task: ScheduledTask) {
             let now = world.tick;
             let elapsed = world
                 .objects
-                .get_component::<crate::model::components::skills::Buffs>(&player_object_id)
+                .get_component::<data::model::components::skills::Buffs>(&player_object_id)
                 .and_then(|b| {
                     b.0.iter()
                         .find(|b| b.skill_id == skill_id && b.effector_oid == effector_oid)
@@ -424,7 +424,7 @@ fn run_skill_task(world: &mut World, task: ScheduledTask) {
         ScheduledTask::SkillsReenable { object_id } => {
             world
                 .objects
-                .remove_component::<crate::model::components::combat::SkillsDisabled>(&object_id);
+                .remove_component::<data::model::components::combat::SkillsDisabled>(&object_id);
         }
         ScheduledTask::CubicAction {
             owner_oid,
@@ -500,7 +500,7 @@ fn run_combat_task(world: &mut World, task: ScheduledTask) {
             // next `thinkAttack`.
             if !world
                 .objects
-                .get_component::<crate::model::components::combat::AttackState>(&object_id)
+                .get_component::<data::model::components::combat::AttackState>(&object_id)
                 .is_some_and(|st| st.swing_seq != swing_seq)
             {
                 crate::game_loop::combat::run_queued_action(world, object_id, false);
@@ -836,7 +836,7 @@ fn run_player_task(world: &mut World, task: ScheduledTask) {
         ScheduledTask::ClearBlink { object_id } => {
             if let Some(p) = world
                 .objects
-                .get_component_mut::<crate::model::Player>(&object_id)
+                .get_component_mut::<data::model::Player>(&object_id)
             {
                 p.blink_active = false;
             }
@@ -971,7 +971,7 @@ fn run_server_task(world: &mut World, task: ScheduledTask) {
         // pair (showRadar=2, type=2) then (0, 1) — and Java's closing
         // `RadarControl(0, 2, …)`. A player gone meanwhile gets nothing.
         ScheduledTask::NpcTraceMarker { object_id, x, y, z } => {
-            use crate::network::server_packets::radar_control;
+            use network::server_packets::radar_control;
             if let Some(client_id) = crate::game_loop::helpers::client_for_player(world, object_id)
             {
                 for (show_radar, radar_type) in [(2, 2), (0, 1), (0, 2)] {

@@ -3,11 +3,11 @@
 
 use super::*;
 use crate::game_loop::servitor::pet_name::on_pet_name_checked;
-use crate::model::inventory::Inventory;
+use data::model::inventory::Inventory;
 
 fn rename(world: &mut World, name: &str) {
     let mut w = PacketWriter::new();
-    w.write_u8(crate::network::client_packets::opcodes::REQUEST_CHANGE_PET_NAME);
+    w.write_u8(network::client_packets::opcodes::REQUEST_CHANGE_PET_NAME);
     w.write_string(name);
     on_packet(world, CID, w.into_bytes());
 }

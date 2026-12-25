@@ -91,7 +91,7 @@ fn inventory_update_header_and_augment_block() {
     let sword = item_oid(&world, 9900, 2551);
     world
         .objects
-        .get_component_mut::<crate::model::inventory::Inventory>(&9900)
+        .get_component_mut::<data::model::inventory::Inventory>(&9900)
         .unwrap()
         .set_augmentation(sword, 0, 111, 222);
     let changes = inventory::modified_changes(&world, 9900, &[sword]);

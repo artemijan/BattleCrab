@@ -3,10 +3,10 @@
 //! roll is drawn, no wall clock.
 
 use super::*;
-use crate::model::components::space::MoveToPawnState;
-use crate::model::components::stats::{ExpertisePenalty, WeightPenalty};
-use crate::model::movement::MoveData;
-use crate::network::server_packets::opcodes;
+use data::model::components::space::MoveToPawnState;
+use data::model::components::stats::{ExpertisePenalty, WeightPenalty};
+use data::model::movement::MoveData;
+use network::server_packets::opcodes;
 
 pub(super) const ME: i32 = 31_101;
 const MOB: i32 = 31_301;
@@ -116,7 +116,7 @@ fn a_casting_player_s_arrival_sends_no_stop_move() {
     let mut rx = player_on_a_chase_leg(&mut world);
     world.objects.add_components(
         &ME,
-        crate::model::components::combat::Casting(crate::model::CastState {
+        data::model::components::combat::Casting(data::model::CastState {
             skill_id: 4001,
             skill_level: 1,
             skill_sub_level: 0,
@@ -182,11 +182,11 @@ fn stopping_a_chase_zeroes_its_offset() {
 /// `items`; the packets of `EnterWorld`.
 pub(super) fn log_in(
     world: &mut World,
-    items: Vec<crate::model::char_data::ItemRow>,
+    items: Vec<data::model::char_data::ItemRow>,
 ) -> Vec<Vec<u8>> {
     let mut chr = dummy_char(ME, "Me");
     chr.items = items;
-    let bundle = crate::model::Player::from_char(&world.data, &chr);
+    let bundle = data::model::Player::from_char(&world.data, &chr);
     let (out_tx, mut out_rx) = tokio::sync::mpsc::unbounded_channel();
     world.clients.insert(
         1,
@@ -204,14 +204,14 @@ pub(super) fn etc_status_updates(pkts: &[Vec<u8>]) -> Vec<&Vec<u8>> {
 pub(super) fn all_user_info_full(pkts: &[Vec<u8>]) -> bool {
     let full = {
         let mut mask = [0u8; 3];
-        for t in crate::enums::UserInfoType::VALUES {
+        for t in data::enums::UserInfoType::VALUES {
             let i = t.mask();
             mask[i / 8] |= 0x80 >> (i % 8);
         }
         mask
     };
     pkts.iter()
-        .filter(|p| p[0] == crate::network::user_info::OPCODE_USER_INFO)
+        .filter(|p| p[0] == network::user_info::OPCODE_USER_INFO)
         .all(|p| p[11..14] == full)
 }
 
@@ -258,14 +258,14 @@ fn a_grade_penalty_at_login_rides_the_enter_world_burst() {
 fn a_weight_band_at_login_rides_the_enter_world_burst() {
     const BRICK: i32 = 9600;
     let (mut world, _db_tx, _db_rx, _link_rx) = test_world();
-    let mut t = crate::data::item_data::template::ItemTemplate::default();
+    let mut t = data::item_data::template::ItemTemplate::default();
     t.item_id = BRICK;
     t.name = "Brick".into();
     t.weight = 1000;
     t.is_stackable = true;
     world.data.item_data.insert_for_test(t);
     world.data.skill_data = dist::skills_owned();
-    world.data.stat_bonus = crate::data::StatBonus::load_from(crate::data::DIST_GAME).into();
+    world.data.stat_bonus = data::StatBonus::load_from(data::DIST_GAME).into();
     // Past any level-1 limit: band 4.
     let pkts = log_in(
         &mut world,

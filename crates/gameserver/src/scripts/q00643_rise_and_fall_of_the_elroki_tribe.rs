@@ -12,7 +12,7 @@
 use std::sync::OnceLock;
 
 use crate::game_loop::quests::{QuestCtx, QuestScript};
-use crate::network::server_packets::quest_sounds;
+use network::server_packets::quest_sounds;
 
 const SINGSING: i32 = 32106;
 const KARAKAWEI: i32 = 32117;

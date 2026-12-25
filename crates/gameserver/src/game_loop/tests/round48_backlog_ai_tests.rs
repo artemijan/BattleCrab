@@ -5,8 +5,8 @@
 //! no roll decides an assertion, and no wall clock is read.
 
 use super::*;
-use crate::model::components::space::Position;
-use crate::model::npc::{NpcAi, NpcIntention};
+use data::model::components::space::Position;
+use data::model::npc::{NpcAi, NpcIntention};
 
 const ME: i32 = 4801;
 const GUARD_ID: i32 = 41_800;
@@ -52,7 +52,7 @@ fn a_living_visible_target_keeps_a_drifted_mob_from_walking_home() {
         if hidden {
             world.objects.add_components(
                 &ME,
-                crate::model::components::player::AdminFlags {
+                data::model::components::player::AdminFlags {
                     hidden: true,
                     ..Default::default()
                 },
@@ -142,7 +142,7 @@ fn guard_world(shared_clan: bool) -> World {
     let (mut world, ..) = combat_test_world();
     world.cfg.npc.guard_attack_aggro_mob = true;
     for (id, type_name) in [(GUARD_ID, "Guard"), (MOB_ID, "Monster")] {
-        let mut t = crate::data::npc_data::default_template(id);
+        let mut t = data::npc_data::default_template(id);
         t.type_name = type_name.into();
         t.level = 20;
         t.base_hp_max = 500.0;

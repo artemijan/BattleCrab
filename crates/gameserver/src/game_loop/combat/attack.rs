@@ -14,19 +14,19 @@ use crate::game_loop::space::position;
 use crate::game_loop::space::position::maybe_position;
 use crate::game_loop::{helpers, npc};
 
-use crate::model::components::combat::AttackState;
-use crate::model::components::combat::Intent;
-use crate::model::components::space::Position;
-use crate::model::formulas;
-use crate::model::inventory::PaperdollSlot;
-use crate::model::movement;
-use crate::model::movement::get_position;
-use crate::model::ticks::ms_to_ticks;
-use crate::network::server_packets;
-use crate::network::server_packets::SmParam;
-use crate::network::server_packets::sm_ids;
 use crate::scheduler::ScheduledTask;
 use crate::world::World;
+use data::model::components::combat::AttackState;
+use data::model::components::combat::Intent;
+use data::model::components::space::Position;
+use data::model::formulas;
+use data::model::inventory::PaperdollSlot;
+use data::model::movement;
+use data::model::movement::get_position;
+use data::model::ticks::ms_to_ticks;
+use network::server_packets;
+use network::server_packets::SmParam;
+use network::server_packets::sm_ids;
 
 /// Port of `Creature.doAutoAttack` + `generateAttackTargetData`/`generateHit`
 /// for the melee single-hit case, shared by players and NPCs: roll the hit
@@ -48,10 +48,10 @@ pub(crate) fn do_auto_attack(world: &mut World, attacker_oid: i32, target_oid: i
     // straight through it.
     let is_summon = world
         .objects
-        .has_component::<crate::model::components::summons::ServitorOf>(&attacker_oid)
+        .has_component::<data::model::components::summons::ServitorOf>(&attacker_oid)
         || world
             .objects
-            .has_component::<crate::model::components::summons::PetOf>(&attacker_oid);
+            .has_component::<data::model::components::summons::PetOf>(&attacker_oid);
     if !is_summon
         && (crate::game_loop::skills::abnormal::is_blocked_from_actions(world, attacker_oid)
             || crate::game_loop::skills::abnormal::is_physical_attack_muted(world, attacker_oid))
@@ -66,7 +66,7 @@ pub(crate) fn do_auto_attack(world: &mut World, attacker_oid: i32, target_oid: i
     let is_playable = is_summon
         || world
             .objects
-            .has_component::<crate::model::Player>(&attacker_oid);
+            .has_component::<data::model::Player>(&attacker_oid);
     if !is_playable
         && world
             .objects
@@ -112,14 +112,14 @@ pub(crate) fn do_auto_attack(world: &mut World, attacker_oid: i32, target_oid: i
         // to its scan (as `refuses_swing` does); a summon's order is dropped.
         if world
             .objects
-            .has_component::<crate::model::Player>(&attacker_oid)
+            .has_component::<data::model::Player>(&attacker_oid)
         {
             super::set_player_idle_intention(world, attacker_oid);
         } else {
             world.objects.remove_component::<Intent>(&attacker_oid);
             if world
                 .objects
-                .has_component::<crate::model::npc::Npc>(&attacker_oid)
+                .has_component::<data::model::npc::Npc>(&attacker_oid)
                 && !helpers::is_playable(world, attacker_oid)
             {
                 npc::ai::set_active_intention(world, attacker_oid);
@@ -135,18 +135,18 @@ pub(crate) fn do_auto_attack(world: &mut World, attacker_oid: i32, target_oid: i
     // the intent stays and `AttackDormant` holds the every-tick think.
     let non_attack_weapon = world
         .objects
-        .get_component::<crate::model::Player>(&attacker_oid)
+        .get_component::<data::model::Player>(&attacker_oid)
         .filter(|p| !p.is_gm(&world.data))
         .and_then(|_| {
             world
                 .objects
-                .get_component::<crate::model::inventory::Inventory>(&attacker_oid)
+                .get_component::<data::model::inventory::Inventory>(&attacker_oid)
         })
         .map(|inv| inv.paperdoll_item_id(PaperdollSlot::RHand))
         .filter(|&rhand| rhand != 0 && !world.data.item_data.is_attack_weapon(rhand));
     if let Some(rhand) = non_attack_weapon {
         let sm = if world.data.item_data.weapon_type(rhand)
-            == crate::data::item_data::kinds::WeaponType::FishingRod
+            == data::item_data::kinds::WeaponType::FishingRod
         {
             sm_ids::YOU_LOOK_ODDLY_AT_THE_FISHING_POLE_IN_DISBELIEF_AND_REALIZE_THAT_YOU_CAN_T_ATTACK_ANYTHING_WITH_THIS
         } else {
@@ -158,7 +158,7 @@ pub(crate) fn do_auto_attack(world: &mut World, attacker_oid: i32, target_oid: i
         if world.objects.has_component::<Intent>(&attacker_oid) {
             world.objects.add_components(
                 &attacker_oid,
-                crate::model::components::combat::AttackDormant,
+                data::model::components::combat::AttackDormant,
             );
         }
         return;
@@ -171,7 +171,7 @@ pub(crate) fn do_auto_attack(world: &mut World, attacker_oid: i32, target_oid: i
     let weapon_type = if weapon_id != 0 {
         world.data.item_data.weapon_type(weapon_id)
     } else {
-        crate::data::item_data::kinds::WeaponType::None
+        data::item_data::kinds::WeaponType::None
     };
     let attack_type = super::ranged::attack_type(world, attacker_oid);
 
@@ -216,8 +216,8 @@ pub(crate) fn do_auto_attack(world: &mut World, attacker_oid: i32, target_oid: i
         crate::game_loop::servitor::recharge_shots(world, attacker_oid, true);
     } else if !world
         .objects
-        .get_component::<crate::model::Player>(&attacker_oid)
-        .is_some_and(|p| p.is_charged_shot(crate::model::ShotType::Soulshots))
+        .get_component::<data::model::Player>(&attacker_oid)
+        .is_some_and(|p| p.is_charged_shot(data::model::ShotType::Soulshots))
     {
         crate::game_loop::items::recharge_shots(world, attacker_oid, true, false, false);
     }
@@ -229,10 +229,10 @@ pub(crate) fn do_auto_attack(world: &mut World, attacker_oid: i32, target_oid: i
     // `shotConsumed` through `generateHit`).
     let is_dual = matches!(
         attack_type,
-        crate::data::item_data::kinds::WeaponType::Dual
-            | crate::data::item_data::kinds::WeaponType::DualBlunt
-            | crate::data::item_data::kinds::WeaponType::DualDagger
-            | crate::data::item_data::kinds::WeaponType::DualFist
+        data::item_data::kinds::WeaponType::Dual
+            | data::item_data::kinds::WeaponType::DualBlunt
+            | data::item_data::kinds::WeaponType::DualDagger
+            | data::item_data::kinds::WeaponType::DualFist
     );
     let swing = Swing {
         attacker_oid,
@@ -276,7 +276,7 @@ pub(crate) fn do_auto_attack(world: &mut World, attacker_oid: i32, target_oid: i
     // R95/R99 into R (6); it has no EVENT grade (Java's `valueOf` returns null
     // there and `ordinal()` would throw), which is sent as 0.
     let weapon_grade = world.data.item_data.get(weapon_id).map_or(0, |t| {
-        use crate::data::item_data::kinds::CrystalType;
+        use data::item_data::kinds::CrystalType;
         match t.crystal_type.plus() {
             CrystalType::R => 6,
             CrystalType::Event => 0,
@@ -363,13 +363,13 @@ pub(crate) fn do_auto_attack(world: &mut World, attacker_oid: i32, target_oid: i
     // substitute is a player's only (`attacker.asPlayer()`).
     let soulshot_visual = world
         .objects
-        .get_component::<crate::model::inventory::Inventory>(&attacker_oid)
+        .get_component::<data::model::inventory::Inventory>(&attacker_oid)
         .filter(|_| {
             world
                 .objects
-                .has_component::<crate::model::Player>(&attacker_oid)
+                .has_component::<data::model::Player>(&attacker_oid)
         })
-        .map_or(0, crate::model::brooch_jewel::soulshot_visual_substitute);
+        .map_or(0, data::model::brooch_jewel::soulshot_visual_substitute);
     let pkt = server_packets::attack(
         attacker_oid,
         soulshot_visual,
@@ -412,7 +412,7 @@ pub(crate) fn do_auto_attack(world: &mut World, attacker_oid: i32, target_oid: i
     // arena (or a running siege's field) neither flags nor stances, even
     // against someone standing outside it.
     let actor = crate::game_loop::combat::pvp::acting_player(world, attacker_oid);
-    if world.objects.has_component::<crate::model::Player>(&actor)
+    if world.objects.has_component::<data::model::Player>(&actor)
         && actor != target_oid
         && !crate::game_loop::combat::pvp::inside_pvp_zone(world, actor)
     {
@@ -425,7 +425,7 @@ pub(crate) fn do_auto_attack(world: &mut World, attacker_oid: i32, target_oid: i
     // `Player.doAutoAttack`: a player striking a fake player is flagged.
     if world
         .objects
-        .has_component::<crate::model::Player>(&attacker_oid)
+        .has_component::<data::model::Player>(&attacker_oid)
     {
         crate::game_loop::npc::fake_player::flag_striker(world, attacker_oid, target_oid);
     }
@@ -450,7 +450,7 @@ struct Swing<'a> {
     attacker_oid: i32,
     attacker: &'a super::Combatant,
     /// `getAttackType()` — the shield's ranged bonus.
-    attack_type: crate::data::item_data::kinds::WeaponType,
+    attack_type: data::item_data::kinds::WeaponType,
     /// `getActiveWeaponItem()` is a bow or crossbow — the damage formula's
     /// 154 weapon mod.
     ranged_weapon: bool,
@@ -477,7 +477,7 @@ fn roll_hit(
         position,
         // `World::now_millis` rather than the free function: the night flag is
         // a decision the client can observe, and tests pin the clock with it.
-        crate::model::game_time::is_night_at(world.now_millis()),
+        data::model::game_time::is_night_at(world.now_millis()),
     );
     let miss_roll = world.roll(1000);
     let miss =
@@ -488,8 +488,8 @@ fn roll_hit(
         } else {
             world
                 .objects
-                .get_component_mut::<crate::model::Player>(&swing.attacker_oid)
-                .is_some_and(|p| p.uncharge_shot(crate::model::ShotType::Soulshots))
+                .get_component_mut::<data::model::Player>(&swing.attacker_oid)
+                .is_some_and(|p| p.uncharge_shot(data::model::ShotType::Soulshots))
         };
     }
     if miss {
@@ -525,13 +525,13 @@ fn roll_hit(
 pub(crate) fn active_weapon_id(world: &World, oid: i32) -> i32 {
     if let Some(inv) = world
         .objects
-        .get_component::<crate::model::inventory::Inventory>(&oid)
+        .get_component::<data::model::inventory::Inventory>(&oid)
     {
         return inv.paperdoll_item_id(PaperdollSlot::RHand);
     }
     if !world
         .objects
-        .has_component::<crate::model::components::summons::PetOf>(&oid)
+        .has_component::<data::model::components::summons::PetOf>(&oid)
     {
         return 0;
     }
@@ -539,7 +539,7 @@ pub(crate) fn active_weapon_id(world: &World, oid: i32) -> i32 {
         .and_then(|owner| {
             world
                 .objects
-                .get_component::<crate::model::inventory::PetInventory>(&owner)
+                .get_component::<data::model::inventory::PetInventory>(&owner)
         })
         .map_or(0, |pi| pi.0.paperdoll_item_id(PaperdollSlot::RHand))
 }
@@ -558,13 +558,13 @@ fn refuses_swing(world: &mut World, attacker_oid: i32, target_oid: i32) -> bool 
     let player = crate::game_loop::combat::pvp::acting_player(world, attacker_oid);
     let player = world
         .objects
-        .has_component::<crate::model::Player>(&player)
+        .has_component::<data::model::Player>(&player)
         .then_some(player);
     let client = player.and_then(|p| helpers::client_for_player(world, p));
     // Java's `isNpc()`: not a summon or pet.
     let attacker_is_npc = world
         .objects
-        .has_component::<crate::model::npc::Npc>(&attacker_oid)
+        .has_component::<data::model::npc::Npc>(&attacker_oid)
         && !helpers::is_playable(world, attacker_oid);
     // `getAI().setIntention(ACTIVE)`: a player goes IDLE (its order, follow
     // and walk stop), an NPC's AI goes back to its scan. The summon AI
@@ -592,7 +592,7 @@ fn refuses_swing(world: &mut World, attacker_oid: i32, target_oid: i32) -> bool 
     };
     let attacker_is_player = world
         .objects
-        .has_component::<crate::model::Player>(&attacker_oid);
+        .has_component::<data::model::Player>(&attacker_oid);
     if (attacker_is_npc && helpers::is_alike_dead(world, target_oid))
         || !surrounding
         || (attacker_is_player && helpers::is_dead(world, target_oid))
@@ -646,7 +646,7 @@ fn refuses_swing(world: &mut World, attacker_oid: i32, target_oid: i32) -> bool 
     let team_of = |oid: i32| {
         world
             .objects
-            .get_component::<crate::model::Player>(&oid)
+            .get_component::<data::model::Player>(&oid)
             .map(|p| (p.on_event, p.on_solo_event, p.team))
     };
     if let Some((true, false, team)) = team_of(player)
@@ -668,7 +668,7 @@ fn sweep_targets(world: &World, attacker_oid: i32, main_target: i32, weapon_id: 
     let max_targets = helpers::stat_add(
         world,
         attacker_oid,
-        crate::model::stats::Stat::AttackCountMax,
+        data::model::stats::Stat::AttackCountMax,
     ) as i32
         + 1; // the base 1 target
     if max_targets <= 1 {
@@ -677,11 +677,11 @@ fn sweep_targets(world: &World, attacker_oid: i32, main_target: i32, weapon_id: 
     // Focus Attack: give up the sweep entirely.
     if world
         .objects
-        .get_component::<crate::model::components::stats::StatModifiers>(&attacker_oid)
+        .get_component::<data::model::components::stats::StatModifiers>(&attacker_oid)
         .map(|m| {
-            crate::model::stat_finalize::finalize(
+            data::model::stat_finalize::finalize(
                 m,
-                crate::model::stats::Stat::PhysicalPolearmTargetSingle,
+                data::model::stats::Stat::PhysicalPolearmTargetSingle,
                 0.0,
             )
         })
@@ -741,7 +741,7 @@ fn sweep_targets(world: &World, attacker_oid: i32, main_target: i32, weapon_id: 
         // breached.
         let dead = match world
             .objects
-            .get_component::<crate::model::door::Door>(&candidate)
+            .get_component::<data::model::door::Door>(&candidate)
         {
             Some(door) => door.current_hp <= 0,
             None => {
@@ -785,7 +785,7 @@ fn sweep_radius_angle(world: &World, attacker_oid: i32, weapon_id: i32) -> (i32,
     if helpers::is_playable(world, attacker_oid) {
         let weapon_id = match world
             .objects
-            .get_component::<crate::model::Player>(&attacker_oid)
+            .get_component::<data::model::Player>(&attacker_oid)
         {
             Some(p) if weapon_id == 0 => p.fists_item_id(),
             _ => weapon_id,
@@ -874,7 +874,7 @@ pub(crate) fn handle_attack_hit(
     // (round 51: the port sent the damage message and called the guards).
     if world
         .objects
-        .has_component::<crate::model::door::Door>(&target)
+        .has_component::<data::model::door::Door>(&target)
     {
         if !super::target_is_dead(world, target)
             && crate::game_loop::siege::attackable_door(world, attacker, target)
@@ -926,7 +926,7 @@ pub(crate) fn handle_attack_hit(
             attacker,
             target,
             None,
-            crate::data::item_data::template::ItemSkillType::OnCriticalSkill,
+            data::item_data::template::ItemSkillType::OnCriticalSkill,
         );
     }
     wipe_cp_on_cursed_hit(world, attacker, target);
@@ -939,12 +939,12 @@ fn wipe_cp_on_cursed_hit(world: &mut World, attacker: i32, target: i32) {
     let cursed = |world: &World, oid: i32| {
         world
             .objects
-            .get_component::<crate::model::Player>(&oid)
+            .get_component::<data::model::Player>(&oid)
             .is_some_and(|p| p.cursed_weapon_equipped_id != 0)
     };
     let Some(hero) = world
         .objects
-        .get_component::<crate::model::Player>(&attacker)
+        .get_component::<data::model::Player>(&attacker)
         .map(|p| p.is_hero)
     else {
         return;
@@ -956,7 +956,7 @@ fn wipe_cp_on_cursed_hit(world: &mut World, attacker: i32, target: i32) {
     }
     let Some(pv) = world
         .objects
-        .get_component_mut::<crate::model::components::stats::PlayerVitals>(&target)
+        .get_component_mut::<data::model::components::stats::PlayerVitals>(&target)
     else {
         return;
     };
@@ -1006,7 +1006,7 @@ fn arrow_blocked(world: &World, attacker: i32, target: i32) -> bool {
 pub(crate) fn attacker_display_name(world: &World, attacker: i32) -> SmParam {
     if let Some(p) = world
         .objects
-        .get_component::<crate::model::Player>(&attacker)
+        .get_component::<data::model::Player>(&attacker)
     {
         SmParam::PlayerName(p.shown_name().to_string())
     } else if let Some(t) = npc::npc_template(world, attacker) {
@@ -1023,9 +1023,9 @@ pub(crate) fn roll_landed_hit(
     world: &mut World,
     (attacker_oid, attacker): (i32, &super::Combatant),
     (target_oid, target): (i32, &super::Combatant),
-    attack_type: crate::data::item_data::kinds::WeaponType,
+    attack_type: data::item_data::kinds::WeaponType,
     ranged_weapon: bool,
-    position: crate::model::movement::Position,
+    position: data::model::movement::Position,
     ss: bool,
     shots_bonus: f64,
 ) -> (bool, f64, u8) {
@@ -1113,7 +1113,7 @@ pub(crate) fn roll_landed_hit(
             helpers::stat_mul(
                 world,
                 attacker_oid,
-                crate::model::stats::Stat::AutoAttackDamageBonus,
+                data::model::stats::Stat::AutoAttackDamageBonus,
             ),
         )
     };

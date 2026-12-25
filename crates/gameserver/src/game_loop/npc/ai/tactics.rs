@@ -3,7 +3,6 @@
 
 use super::move_npc_to;
 use super::target_reconsider_random;
-use crate::data::npc_data::AiType;
 use crate::game_loop::combat;
 use crate::game_loop::helpers::hp_fraction;
 use crate::game_loop::npc::minions::MinionOf;
@@ -11,11 +10,12 @@ use crate::game_loop::npc::minions::Minions;
 use crate::game_loop::npc::npc_template;
 use crate::game_loop::skills::abnormal;
 use crate::game_loop::space::position::region_cell_of;
-use crate::model::components::space::Position;
-use crate::model::components::stats::Vitals;
-use crate::model::npc::AggroList;
-use crate::model::npc::NpcAi;
 use crate::world::World;
+use data::model::components::space::Position;
+use data::model::components::stats::Vitals;
+use data::model::npc::AggroList;
+use data::model::npc::NpcAi;
+use data::npc_data::AiType;
 /// `npc.getAiType()`, defaulting to `FIGHTER` for a template we can't read.
 pub(super) fn ai_type_of(world: &World, npc_oid: i32) -> AiType {
     npc_template(world, npc_oid)

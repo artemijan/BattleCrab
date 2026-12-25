@@ -8,12 +8,12 @@ use crate::game_loop::character::inventory;
 use crate::game_loop::helpers::send_action_failed;
 use crate::game_loop::helpers::send_to_client;
 use crate::game_loop::items::item_is_equipped;
-use crate::model::inventory::Inventory;
-use crate::network::client_packets as cp;
-use crate::network::server_packets;
-use crate::network::server_packets::SmParam;
-use crate::network::server_packets::sm_ids;
 use crate::world::World;
+use data::model::inventory::Inventory;
+use network::client_packets as cp;
+use network::server_packets;
+use network::server_packets::SmParam;
+use network::server_packets::sm_ids;
 /// Port of `clientpackets/RequestItemList.runImpl`: the client opened its
 /// inventory window and wants the current contents, which Java answers with
 /// `player.sendItemList()`.
@@ -38,8 +38,8 @@ const FISHING_USABLE_ITEMS: std::ops::RangeInclusive<i32> = 6535..=6540;
 /// then [`use_equipable_item`] equips, unequips, or hands an etc item to its
 /// handler. The flood protector runs in the dispatcher.
 pub(crate) fn handle_use_item(world: &mut World, client_id: u32, body: &[u8]) {
-    use crate::data::item_data::kinds::ActionType;
     use crate::game_loop::helpers::{send_sm_bare_to_client, send_sm_to_client};
+    use data::item_data::kinds::ActionType;
 
     let Some(pkt) = cp::items::UseItem::read(body) else {
         return;
@@ -47,11 +47,7 @@ pub(crate) fn handle_use_item(world: &mut World, client_id: u32, body: &[u8]) {
     let Some(object_id) = world.player_oid(client_id) else {
         return;
     };
-    if crate::game_loop::space::zones::in_zone(
-        world,
-        object_id,
-        crate::data::zone_data::ZoneKind::Jail,
-    ) {
+    if crate::game_loop::space::zones::in_zone(world, object_id, data::zone_data::ZoneKind::Jail) {
         crate::game_loop::helpers::send_message(
             world,
             client_id,
@@ -61,7 +57,7 @@ pub(crate) fn handle_use_item(world: &mut World, client_id: u32, body: &[u8]) {
     }
     if world
         .objects
-        .has_component::<crate::model::components::commerce::Trade>(&object_id)
+        .has_component::<data::model::components::commerce::Trade>(&object_id)
     {
         send_sm_bare_to_client(
             world,
@@ -72,7 +68,7 @@ pub(crate) fn handle_use_item(world: &mut World, client_id: u32, body: &[u8]) {
     }
     if world
         .objects
-        .get_component::<crate::model::Player>(&object_id)
+        .get_component::<data::model::Player>(&object_id)
         .is_some_and(|p| p.store_type != 0)
     {
         send_sm_bare_to_client(
@@ -95,7 +91,7 @@ pub(crate) fn handle_use_item(world: &mut World, client_id: u32, body: &[u8]) {
         let is_item = |world: &World, oid: i32| {
             world
                 .objects
-                .has_component::<crate::model::components::commerce::GroundItem>(&oid)
+                .has_component::<data::model::components::commerce::GroundItem>(&oid)
                 || world
                     .in_game_player_oids()
                     .chain(world.offline_traders.keys().copied())
@@ -108,7 +104,7 @@ pub(crate) fn handle_use_item(world: &mut World, client_id: u32, body: &[u8]) {
         };
         if world
             .objects
-            .get_component::<crate::model::Player>(&object_id)
+            .get_component::<data::model::Player>(&object_id)
             .is_some_and(|p| p.is_gm(&world.data))
             && is_item(world, pkt.object_id)
         {
@@ -127,8 +123,7 @@ pub(crate) fn handle_use_item(world: &mut World, client_id: u32, body: &[u8]) {
     // `isQuestItem() && !isQuestUsableItem() && getDefaultAction() != NONE`.
     // F215: no item in Java's datapack sets `is_questusable`, so a quest item
     // that is there to cast its skill, as Verna's Vaccine, was refused too.
-    let casts_its_skill = template.handler
-        == crate::data::item_data::kinds::ItemHandler::ItemSkills
+    let casts_its_skill = template.handler == data::item_data::kinds::ItemHandler::ItemSkills
         && template.default_action == ActionType::SkillReduce;
     if template.is_quest_item
         && !casts_its_skill
@@ -199,12 +194,12 @@ fn equip_allowed(
     world: &World,
     client_id: u32,
     object_id: i32,
-    item: &crate::model::inventory::ItemInstance,
+    item: &data::model::inventory::ItemInstance,
 ) -> bool {
-    use crate::data::item_data::{
+    use crate::game_loop::helpers::{send_sm_bare_to_client, send_sm_to_client};
+    use data::item_data::{
         SLOT_AGATHION, SLOT_BROOCH_JEWEL, SLOT_DECO, SLOT_L_HAND, SLOT_LR_HAND, SLOT_R_HAND,
     };
-    use crate::game_loop::helpers::{send_sm_bare_to_client, send_sm_to_client};
 
     let Some(template) = world.data.item_data.get(item.item_id) else {
         return false;
@@ -220,7 +215,7 @@ fn equip_allowed(
     };
     // Whoever has a combat flag holds it, and neither puts it away nor puts
     // on anything else.
-    if item.item_id == crate::model::fort::COMBAT_FLAG
+    if item.item_id == data::model::fort::COMBAT_FLAG
         || crate::game_loop::npc::teleporter::has_combat_flag(world, object_id)
     {
         return false;
@@ -234,10 +229,10 @@ fn equip_allowed(
         SLOT_LR_HAND | SLOT_L_HAND | SLOT_R_HAND => {
             let mounted = world
                 .objects
-                .get_component::<crate::model::Player>(&object_id)
+                .get_component::<data::model::Player>(&object_id)
                 .is_some_and(|p| p.is_mounted());
             let disarmed = crate::game_loop::skills::abnormal::flags_of(world, object_id)
-                & crate::model::skill::effect_flag::DISARMED
+                & data::model::skill::effect_flag::DISARMED
                 != 0;
             if mounted || disarmed {
                 return refuse(sm_ids::YOU_DO_NOT_MEET_THE_REQUIRED_CONDITION_TO_EQUIP_THAT_ITEM);
@@ -273,7 +268,7 @@ const FORMAL_WEAR_ITEM_ID: i32 = 6408;
 /// multi-slot run therefore always answers its first slot: dragging the third
 /// talisman off clears the first one, and does nothing if the first is empty.
 pub(crate) fn handle_request_un_equip_item(world: &mut World, client_id: u32, body: &[u8]) {
-    use crate::model::inventory::PaperdollSlot;
+    use data::model::inventory::PaperdollSlot;
 
     let Some(index) = cp::session::read_char_slot(body) else {
         return;
@@ -305,12 +300,12 @@ pub(crate) fn handle_request_un_equip_item(world: &mut World, client_id: u32, bo
     // weapon, but it's applied to any equipped item".
     let attacking = world
         .objects
-        .get_component::<crate::model::components::combat::AttackState>(&object_id)
+        .get_component::<data::model::components::combat::AttackState>(&object_id)
         .is_some_and(|a| a.attack_end_tick > world.tick);
     if attacking
         || world
             .objects
-            .has_component::<crate::model::components::combat::Casting>(&object_id)
+            .has_component::<data::model::components::combat::Casting>(&object_id)
     {
         crate::game_loop::helpers::send_sm_bare_to_client(
             world,
@@ -320,12 +315,12 @@ pub(crate) fn handle_request_un_equip_item(world: &mut World, client_id: u32, bo
         return;
     }
     // "Arrows and bolts." stay in the left hand.
-    if body_part == crate::data::item_data::SLOT_L_HAND
+    if body_part == data::item_data::SLOT_L_HAND
         && world
             .data
             .item_data
             .get(worn_item_id)
-            .is_some_and(|t| t.kind == crate::data::item_data::kinds::ItemKind::Etc)
+            .is_some_and(|t| t.kind == data::item_data::kinds::ItemKind::Etc)
     {
         return;
     }
@@ -334,13 +329,13 @@ pub(crate) fn handle_request_un_equip_item(world: &mut World, client_id: u32, bo
     // for the right hand, never `LR_HAND`, so this guard cannot fire on
     // Salvation. Kept because Java keeps it.
     // F260: for the same reason a combat flag could be taken off; it stays.
-    if worn_item_id == crate::model::fort::COMBAT_FLAG {
+    if worn_item_id == data::model::fort::COMBAT_FLAG {
         return;
     }
-    if body_part == crate::data::item_data::SLOT_LR_HAND
+    if body_part == data::item_data::SLOT_LR_HAND
         && world
             .objects
-            .get_component::<crate::model::Player>(&object_id)
+            .get_component::<data::model::Player>(&object_id)
             .is_some_and(|p| p.cursed_weapon_equipped_id != 0)
     {
         return;
@@ -416,7 +411,7 @@ pub(crate) fn handle_request_destroy_item(world: &mut World, client_id: u32, bod
     if !crate::game_loop::client::flood::gate(
         world,
         client_id,
-        crate::config::flood_protector::FloodAction::Transaction,
+        data::config::flood_protector::FloodAction::Transaction,
     ) {
         send_message(world, client_id, "You are destroying items too fast.");
         return;
@@ -424,7 +419,7 @@ pub(crate) fn handle_request_destroy_item(world: &mut World, client_id: u32, bod
     if crate::game_loop::character::requests::is_processing_transaction(world, object_id)
         || world
             .objects
-            .get_component::<crate::model::Player>(&object_id)
+            .get_component::<data::model::Player>(&object_id)
             .is_some_and(|p| p.store_type != 0)
     {
         send_sm_bare_to_client(
@@ -479,7 +474,7 @@ pub(crate) fn handle_request_destroy_item(world: &mut World, client_id: u32, bod
     // "Cannot discard item that the skill is consuming."
     let consumed_by_cast = world
         .objects
-        .get_component::<crate::model::components::combat::Casting>(&object_id)
+        .get_component::<data::model::components::combat::Casting>(&object_id)
         .and_then(|c| world.data.skill_data.get(c.0.skill_id, c.0.skill_level))
         .is_some_and(|s| s.item_consume_id == item_id);
     if consumed_by_cast {
@@ -533,12 +528,12 @@ pub(crate) fn handle_request_destroy_item(world: &mut World, client_id: u32, bod
         let out = crate::game_loop::servitor::pet_of(world, object_id).and_then(|pet| {
             world
                 .objects
-                .get_component::<crate::model::components::summons::PetOf>(&pet)
+                .get_component::<data::model::components::summons::PetOf>(&pet)
                 .map(|p| p.collar_object_id)
         }) == Some(pkt.object_id);
         let ridden = world
             .objects
-            .get_component::<crate::model::Player>(&object_id)
+            .get_component::<data::model::Player>(&object_id)
             .is_some_and(|p| p.mount_type != 0 && p.mount_collar_object_id == pkt.object_id);
         if out || ridden {
             send_sm_bare_to_client(
@@ -550,9 +545,9 @@ pub(crate) fn handle_request_destroy_item(world: &mut World, client_id: u32, bod
         }
         world
             .objects
-            .get_component_mut::<crate::model::components::summons::PlayerPets>(&object_id)
+            .get_component_mut::<data::model::components::summons::PlayerPets>(&object_id)
             .map(|p| p.0.remove(&pkt.object_id));
-        let _ = world.db.send(crate::db::DbCommand::DeletePetRow {
+        let _ = world.db.send(db::DbCommand::DeletePetRow {
             collar_object_id: pkt.object_id,
         });
     }

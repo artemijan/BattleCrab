@@ -6,7 +6,7 @@
 //! once under way.
 
 use super::faction_hunt_daily::FactionHuntDaily;
-use crate::enums::Faction;
+use data::enums::Faction;
 
 const BELAS: i32 = 34056;
 const MONSTERS: [i32; 2] = [23545, 23554];

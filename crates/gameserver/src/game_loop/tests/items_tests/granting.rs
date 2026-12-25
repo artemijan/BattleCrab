@@ -11,9 +11,9 @@ use super::*;
 /// grant its `<capsuled_items>` contents.
 #[test]
 fn extractable_pack_item_unpacks_into_its_contents() {
-    use crate::data::item_data::kinds::{ItemHandler, ItemKind};
-    use crate::data::item_data::template::{CapsuledItem, ItemTemplate};
-    use crate::model::inventory::Inventory;
+    use data::item_data::kinds::{ItemHandler, ItemKind};
+    use data::item_data::template::{CapsuledItem, ItemTemplate};
+    use data::model::inventory::Inventory;
 
     let (mut world, _db_tx, _db_rx, _link_rx) = test_world();
     world.id_pool = 0x4000_0000..0x4000_0100;
@@ -25,7 +25,7 @@ fn extractable_pack_item_unpacks_into_its_contents() {
         is_oly_restricted: false,
         is_event_restricted: false,
         for_npc: false,
-        commission_item_type: crate::data::item_data::kinds::COMMISSION_OTHER_ITEM,
+        commission_item_type: data::item_data::kinds::COMMISSION_OTHER_ITEM,
         change_weapon_id: 0,
         ensoul_normal_slots: 0,
         ensoul_special_slots: 0,
@@ -35,7 +35,7 @@ fn extractable_pack_item_unpacks_into_its_contents() {
         duration: -1,
         immediate_effect: false,
         ex_immediate_effect: false,
-        default_action: crate::data::item_data::kinds::ActionType::Other,
+        default_action: data::item_data::kinds::ActionType::Other,
         item_id: 15195,
         name: "Mage Class Equipment Set".into(),
         kind: ItemKind::Etc,
@@ -50,7 +50,7 @@ fn extractable_pack_item_unpacks_into_its_contents() {
         is_freightable: false,
         price: 0,
         handler: ItemHandler::ExtractableItems,
-        crystal_type: crate::data::item_data::kinds::CrystalType::None,
+        crystal_type: data::item_data::kinds::CrystalType::None,
         blessed: false,
         is_dragon_weapon: false,
         crystal_count: 0,
@@ -88,7 +88,7 @@ fn extractable_pack_item_unpacks_into_its_contents() {
         shared_reuse_group: 0,
         enchant_options: Default::default(),
         is_appearanceable: false,
-        etc_item_type: crate::data::item_data::kinds::EtcItemType::Other,
+        etc_item_type: data::item_data::kinds::EtcItemType::Other,
         enchant_enabled: false,
         enchant_limit: 0,
         is_magic_weapon: false,
@@ -101,7 +101,7 @@ fn extractable_pack_item_unpacks_into_its_contents() {
             is_oly_restricted: false,
             is_event_restricted: false,
             for_npc: false,
-            commission_item_type: crate::data::item_data::kinds::COMMISSION_OTHER_ITEM,
+            commission_item_type: data::item_data::kinds::COMMISSION_OTHER_ITEM,
             change_weapon_id: 0,
             ensoul_normal_slots: 0,
             ensoul_special_slots: 0,
@@ -111,7 +111,7 @@ fn extractable_pack_item_unpacks_into_its_contents() {
             duration: -1,
             immediate_effect: false,
             ex_immediate_effect: false,
-            default_action: crate::data::item_data::kinds::ActionType::Other,
+            default_action: data::item_data::kinds::ActionType::Other,
             item_id,
             name: format!("Pack Content {item_id}"),
             kind: ItemKind::Etc,
@@ -126,7 +126,7 @@ fn extractable_pack_item_unpacks_into_its_contents() {
             is_freightable: false,
             price: 0,
             handler: ItemHandler::None,
-            crystal_type: crate::data::item_data::kinds::CrystalType::None,
+            crystal_type: data::item_data::kinds::CrystalType::None,
             blessed: false,
             is_dragon_weapon: false,
             crystal_count: 0,
@@ -147,7 +147,7 @@ fn extractable_pack_item_unpacks_into_its_contents() {
             shared_reuse_group: 0,
             enchant_options: Default::default(),
             is_appearanceable: false,
-            etc_item_type: crate::data::item_data::kinds::EtcItemType::Other,
+            etc_item_type: data::item_data::kinds::EtcItemType::Other,
             enchant_enabled: false,
             enchant_limit: 0,
             is_magic_weapon: false,
@@ -199,10 +199,10 @@ fn extractable_pack_item_unpacks_into_its_contents() {
 /// into one instance per unit; this asserts the Rust port now does too.
 #[test]
 fn extractable_pack_item_splits_non_stackable_multi_count_capsule() {
-    use crate::data::item_data;
-    use crate::data::item_data::kinds::{ItemHandler, ItemKind};
-    use crate::data::item_data::template::{CapsuledItem, ItemTemplate};
-    use crate::model::inventory::Inventory;
+    use data::item_data;
+    use data::item_data::kinds::{ItemHandler, ItemKind};
+    use data::item_data::template::{CapsuledItem, ItemTemplate};
+    use data::model::inventory::Inventory;
 
     let (mut world, _db_tx, _db_rx, _link_rx) = test_world();
     world.id_pool = 0x4000_0000..0x4000_0100;
@@ -214,7 +214,7 @@ fn extractable_pack_item_splits_non_stackable_multi_count_capsule() {
         is_oly_restricted: false,
         is_event_restricted: false,
         for_npc: false,
-        commission_item_type: crate::data::item_data::kinds::COMMISSION_OTHER_ITEM,
+        commission_item_type: data::item_data::kinds::COMMISSION_OTHER_ITEM,
         change_weapon_id: 0,
         ensoul_normal_slots: 0,
         ensoul_special_slots: 0,
@@ -279,7 +279,7 @@ fn extractable_pack_item_splits_non_stackable_multi_count_capsule() {
         is_oly_restricted: false,
         is_event_restricted: false,
         for_npc: false,
-        commission_item_type: crate::data::item_data::kinds::COMMISSION_OTHER_ITEM,
+        commission_item_type: data::item_data::kinds::COMMISSION_OTHER_ITEM,
         change_weapon_id: 0,
         ensoul_normal_slots: 0,
         ensoul_special_slots: 0,
@@ -390,7 +390,7 @@ fn extractable_pack_item_splits_non_stackable_multi_count_capsule() {
         inv.equip_item(
             &data.item_data,
             earring_oids[0],
-            crate::model::inventory::OpenSlots::BEFORE_ENTER_WORLD,
+            data::model::inventory::OpenSlots::BEFORE_ENTER_WORLD,
         );
     }
     let inv = world.objects.get_component::<Inventory>(&3001).unwrap();
@@ -407,9 +407,9 @@ fn extractable_pack_item_splits_non_stackable_multi_count_capsule() {
 /// (`Player.isInventoryUnder80(false)`).
 #[test]
 fn extractable_pack_item_blocked_when_inventory_is_over_80_percent() {
-    use crate::data::item_data::kinds::{ItemHandler, ItemKind};
-    use crate::data::item_data::template::{CapsuledItem, ItemTemplate};
-    use crate::model::inventory::Inventory;
+    use data::item_data::kinds::{ItemHandler, ItemKind};
+    use data::item_data::template::{CapsuledItem, ItemTemplate};
+    use data::model::inventory::Inventory;
 
     let (mut world, _db_tx, _db_rx, _link_rx) = test_world();
     world.id_pool = 0x4000_0000..0x4000_0100;
@@ -425,7 +425,7 @@ fn extractable_pack_item_blocked_when_inventory_is_over_80_percent() {
         is_oly_restricted: false,
         is_event_restricted: false,
         for_npc: false,
-        commission_item_type: crate::data::item_data::kinds::COMMISSION_OTHER_ITEM,
+        commission_item_type: data::item_data::kinds::COMMISSION_OTHER_ITEM,
         change_weapon_id: 0,
         ensoul_normal_slots: 0,
         ensoul_special_slots: 0,
@@ -435,7 +435,7 @@ fn extractable_pack_item_blocked_when_inventory_is_over_80_percent() {
         duration: -1,
         immediate_effect: false,
         ex_immediate_effect: false,
-        default_action: crate::data::item_data::kinds::ActionType::Other,
+        default_action: data::item_data::kinds::ActionType::Other,
         item_id: 15195,
         name: "Mage Class Equipment Set".into(),
         kind: ItemKind::Etc,
@@ -450,7 +450,7 @@ fn extractable_pack_item_blocked_when_inventory_is_over_80_percent() {
         is_freightable: false,
         price: 0,
         handler: ItemHandler::ExtractableItems,
-        crystal_type: crate::data::item_data::kinds::CrystalType::None,
+        crystal_type: data::item_data::kinds::CrystalType::None,
         blessed: false,
         is_dragon_weapon: false,
         crystal_count: 0,
@@ -478,7 +478,7 @@ fn extractable_pack_item_blocked_when_inventory_is_over_80_percent() {
         shared_reuse_group: 0,
         enchant_options: Default::default(),
         is_appearanceable: false,
-        etc_item_type: crate::data::item_data::kinds::EtcItemType::Other,
+        etc_item_type: data::item_data::kinds::EtcItemType::Other,
         enchant_enabled: false,
         enchant_limit: 0,
         is_magic_weapon: false,
@@ -524,10 +524,10 @@ fn extractable_pack_item_blocked_when_inventory_is_over_80_percent() {
 /// was found and "cast") but granted nothing: the pack just disappeared.
 #[test]
 fn item_skill_give_item_grants_reward_and_consumes_pack() {
-    use crate::data::item_data::kinds::{ItemHandler, ItemKind};
-    use crate::data::item_data::template::ItemTemplate;
-    use crate::model::inventory::Inventory;
-    use crate::model::skill::effects::SkillEffect;
+    use data::item_data::kinds::{ItemHandler, ItemKind};
+    use data::item_data::template::ItemTemplate;
+    use data::model::inventory::Inventory;
+    use data::model::skill::effects::SkillEffect;
 
     let (mut world, _db_tx, _db_rx, _link_rx) = test_world();
     world.id_pool = 0x4000_0000..0x4000_0100;
@@ -551,7 +551,7 @@ fn item_skill_give_item_grants_reward_and_consumes_pack() {
         is_oly_restricted: false,
         is_event_restricted: false,
         for_npc: false,
-        commission_item_type: crate::data::item_data::kinds::COMMISSION_OTHER_ITEM,
+        commission_item_type: data::item_data::kinds::COMMISSION_OTHER_ITEM,
         change_weapon_id: 0,
         ensoul_normal_slots: 0,
         ensoul_special_slots: 0,
@@ -561,7 +561,7 @@ fn item_skill_give_item_grants_reward_and_consumes_pack() {
         duration: -1,
         immediate_effect: true,
         ex_immediate_effect: false,
-        default_action: crate::data::item_data::kinds::ActionType::SkillReduce,
+        default_action: data::item_data::kinds::ActionType::SkillReduce,
         item_id: 22599,
         name: "Mysterious Blessed Spiritshot Pack (5000) (D-grade)".into(),
         kind: ItemKind::Etc,
@@ -576,7 +576,7 @@ fn item_skill_give_item_grants_reward_and_consumes_pack() {
         is_freightable: false,
         price: 0,
         handler: ItemHandler::ItemSkills,
-        crystal_type: crate::data::item_data::kinds::CrystalType::None,
+        crystal_type: data::item_data::kinds::CrystalType::None,
         blessed: false,
         is_dragon_weapon: false,
         crystal_count: 0,
@@ -597,7 +597,7 @@ fn item_skill_give_item_grants_reward_and_consumes_pack() {
         shared_reuse_group: 0,
         enchant_options: Default::default(),
         is_appearanceable: false,
-        etc_item_type: crate::data::item_data::kinds::EtcItemType::Other,
+        etc_item_type: data::item_data::kinds::EtcItemType::Other,
         enchant_enabled: false,
         enchant_limit: 0,
         is_magic_weapon: false,
@@ -609,7 +609,7 @@ fn item_skill_give_item_grants_reward_and_consumes_pack() {
         is_oly_restricted: false,
         is_event_restricted: false,
         for_npc: false,
-        commission_item_type: crate::data::item_data::kinds::COMMISSION_OTHER_ITEM,
+        commission_item_type: data::item_data::kinds::COMMISSION_OTHER_ITEM,
         change_weapon_id: 0,
         ensoul_normal_slots: 0,
         ensoul_special_slots: 0,
@@ -619,7 +619,7 @@ fn item_skill_give_item_grants_reward_and_consumes_pack() {
         duration: -1,
         immediate_effect: false,
         ex_immediate_effect: false,
-        default_action: crate::data::item_data::kinds::ActionType::Other,
+        default_action: data::item_data::kinds::ActionType::Other,
         item_id: 21852,
         name: "Blessed Spiritshot: D-grade".into(),
         kind: ItemKind::Etc,
@@ -634,7 +634,7 @@ fn item_skill_give_item_grants_reward_and_consumes_pack() {
         is_freightable: false,
         price: 0,
         handler: ItemHandler::None,
-        crystal_type: crate::data::item_data::kinds::CrystalType::None,
+        crystal_type: data::item_data::kinds::CrystalType::None,
         blessed: false,
         is_dragon_weapon: false,
         crystal_count: 0,
@@ -655,7 +655,7 @@ fn item_skill_give_item_grants_reward_and_consumes_pack() {
         shared_reuse_group: 0,
         enchant_options: Default::default(),
         is_appearanceable: false,
-        etc_item_type: crate::data::item_data::kinds::EtcItemType::Other,
+        etc_item_type: data::item_data::kinds::EtcItemType::Other,
         enchant_enabled: false,
         enchant_limit: 0,
         is_magic_weapon: false,
@@ -696,10 +696,10 @@ fn item_skill_give_item_grants_reward_and_consumes_pack() {
 /// values.
 #[test]
 fn item_skill_give_item_random_grants_one_weighted_group() {
-    use crate::data::item_data::kinds::{ItemHandler, ItemKind};
-    use crate::data::item_data::template::ItemTemplate;
-    use crate::model::inventory::Inventory;
-    use crate::model::skill::effects::{RestorationGroup, RestorationItem, SkillEffect};
+    use data::item_data::kinds::{ItemHandler, ItemKind};
+    use data::item_data::template::ItemTemplate;
+    use data::model::inventory::Inventory;
+    use data::model::skill::effects::{RestorationGroup, RestorationItem, SkillEffect};
 
     let (mut world, _db_tx, _db_rx, _link_rx) = test_world();
     world.id_pool = 0x4000_0000..0x4000_0100;
@@ -753,7 +753,7 @@ fn item_skill_give_item_random_grants_one_weighted_group() {
         is_oly_restricted: false,
         is_event_restricted: false,
         for_npc: false,
-        commission_item_type: crate::data::item_data::kinds::COMMISSION_OTHER_ITEM,
+        commission_item_type: data::item_data::kinds::COMMISSION_OTHER_ITEM,
         change_weapon_id: 0,
         ensoul_normal_slots: 0,
         ensoul_special_slots: 0,
@@ -763,7 +763,7 @@ fn item_skill_give_item_random_grants_one_weighted_group() {
         duration: -1,
         immediate_effect: false,
         ex_immediate_effect: false,
-        default_action: crate::data::item_data::kinds::ActionType::Other,
+        default_action: data::item_data::kinds::ActionType::Other,
         item_id: 1344,
         name: "Mithril Arrow".into(),
         kind: ItemKind::Etc,
@@ -778,7 +778,7 @@ fn item_skill_give_item_random_grants_one_weighted_group() {
         is_freightable: false,
         price: 0,
         handler: ItemHandler::None,
-        crystal_type: crate::data::item_data::kinds::CrystalType::None,
+        crystal_type: data::item_data::kinds::CrystalType::None,
         blessed: false,
         is_dragon_weapon: false,
         crystal_count: 0,
@@ -799,7 +799,7 @@ fn item_skill_give_item_random_grants_one_weighted_group() {
         shared_reuse_group: 0,
         enchant_options: Default::default(),
         is_appearanceable: false,
-        etc_item_type: crate::data::item_data::kinds::EtcItemType::Other,
+        etc_item_type: data::item_data::kinds::EtcItemType::Other,
         enchant_enabled: false,
         enchant_limit: 0,
         is_magic_weapon: false,
@@ -811,7 +811,7 @@ fn item_skill_give_item_random_grants_one_weighted_group() {
         is_oly_restricted: false,
         is_event_restricted: false,
         for_npc: false,
-        commission_item_type: crate::data::item_data::kinds::COMMISSION_OTHER_ITEM,
+        commission_item_type: data::item_data::kinds::COMMISSION_OTHER_ITEM,
         change_weapon_id: 0,
         ensoul_normal_slots: 0,
         ensoul_special_slots: 0,
@@ -821,7 +821,7 @@ fn item_skill_give_item_random_grants_one_weighted_group() {
         duration: -1,
         immediate_effect: true,
         ex_immediate_effect: false,
-        default_action: crate::data::item_data::kinds::ActionType::SkillReduce,
+        default_action: data::item_data::kinds::ActionType::SkillReduce,
         item_id: 9999,
         name: "Quiver of Arrow scroll".into(),
         kind: ItemKind::Etc,
@@ -836,7 +836,7 @@ fn item_skill_give_item_random_grants_one_weighted_group() {
         is_freightable: false,
         price: 0,
         handler: ItemHandler::ItemSkills,
-        crystal_type: crate::data::item_data::kinds::CrystalType::None,
+        crystal_type: data::item_data::kinds::CrystalType::None,
         blessed: false,
         is_dragon_weapon: false,
         crystal_count: 0,
@@ -857,7 +857,7 @@ fn item_skill_give_item_random_grants_one_weighted_group() {
         shared_reuse_group: 0,
         enchant_options: Default::default(),
         is_appearanceable: false,
-        etc_item_type: crate::data::item_data::kinds::EtcItemType::Other,
+        etc_item_type: data::item_data::kinds::EtcItemType::Other,
         enchant_enabled: false,
         enchant_limit: 0,
         is_magic_weapon: false,
@@ -888,10 +888,10 @@ fn item_skill_give_item_random_grants_one_weighted_group() {
 /// onto the created non-stackable item and sends the "obtained a +S1 S2" message.
 #[test]
 fn item_skill_give_item_random_rolls_enchant_on_created_item() {
-    use crate::data::item_data::kinds::{ItemHandler, ItemKind};
-    use crate::data::item_data::template::ItemTemplate;
-    use crate::model::inventory::Inventory;
-    use crate::model::skill::effects::{RestorationGroup, RestorationItem, SkillEffect};
+    use data::item_data::kinds::{ItemHandler, ItemKind};
+    use data::item_data::template::ItemTemplate;
+    use data::model::inventory::Inventory;
+    use data::model::skill::effects::{RestorationGroup, RestorationItem, SkillEffect};
 
     let (mut world, _db_tx, _db_rx, _link_rx) = test_world();
     world.id_pool = 0x4000_0000..0x4000_0100;
@@ -927,7 +927,7 @@ fn item_skill_give_item_random_rolls_enchant_on_created_item() {
         is_oly_restricted: false,
         is_event_restricted: false,
         for_npc: false,
-        commission_item_type: crate::data::item_data::kinds::COMMISSION_OTHER_ITEM,
+        commission_item_type: data::item_data::kinds::COMMISSION_OTHER_ITEM,
         change_weapon_id: 0,
         ensoul_normal_slots: 0,
         ensoul_special_slots: 0,
@@ -937,7 +937,7 @@ fn item_skill_give_item_random_rolls_enchant_on_created_item() {
         duration: -1,
         immediate_effect: false,
         ex_immediate_effect: false,
-        default_action: crate::data::item_data::kinds::ActionType::Other,
+        default_action: data::item_data::kinds::ActionType::Other,
         item_id: 6001,
         name: "Enchanted Blade".into(),
         kind: ItemKind::Weapon,
@@ -952,7 +952,7 @@ fn item_skill_give_item_random_rolls_enchant_on_created_item() {
         is_freightable: false,
         price: 0,
         handler: ItemHandler::None,
-        crystal_type: crate::data::item_data::kinds::CrystalType::None,
+        crystal_type: data::item_data::kinds::CrystalType::None,
         blessed: false,
         is_dragon_weapon: false,
         crystal_count: 0,
@@ -973,7 +973,7 @@ fn item_skill_give_item_random_rolls_enchant_on_created_item() {
         shared_reuse_group: 0,
         enchant_options: Default::default(),
         is_appearanceable: false,
-        etc_item_type: crate::data::item_data::kinds::EtcItemType::Other,
+        etc_item_type: data::item_data::kinds::EtcItemType::Other,
         enchant_enabled: false,
         enchant_limit: 0,
         is_magic_weapon: false,
@@ -985,7 +985,7 @@ fn item_skill_give_item_random_rolls_enchant_on_created_item() {
         is_oly_restricted: false,
         is_event_restricted: false,
         for_npc: false,
-        commission_item_type: crate::data::item_data::kinds::COMMISSION_OTHER_ITEM,
+        commission_item_type: data::item_data::kinds::COMMISSION_OTHER_ITEM,
         change_weapon_id: 0,
         ensoul_normal_slots: 0,
         ensoul_special_slots: 0,
@@ -995,7 +995,7 @@ fn item_skill_give_item_random_rolls_enchant_on_created_item() {
         duration: -1,
         immediate_effect: true,
         ex_immediate_effect: false,
-        default_action: crate::data::item_data::kinds::ActionType::SkillReduce,
+        default_action: data::item_data::kinds::ActionType::SkillReduce,
         item_id: 9998,
         name: "Enchanted Reward scroll".into(),
         kind: ItemKind::Etc,
@@ -1010,7 +1010,7 @@ fn item_skill_give_item_random_rolls_enchant_on_created_item() {
         is_freightable: false,
         price: 0,
         handler: ItemHandler::ItemSkills,
-        crystal_type: crate::data::item_data::kinds::CrystalType::None,
+        crystal_type: data::item_data::kinds::CrystalType::None,
         blessed: false,
         is_dragon_weapon: false,
         crystal_count: 0,
@@ -1031,7 +1031,7 @@ fn item_skill_give_item_random_rolls_enchant_on_created_item() {
         shared_reuse_group: 0,
         enchant_options: Default::default(),
         is_appearanceable: false,
-        etc_item_type: crate::data::item_data::kinds::EtcItemType::Other,
+        etc_item_type: data::item_data::kinds::EtcItemType::Other,
         enchant_enabled: false,
         enchant_limit: 0,
         is_magic_weapon: false,
@@ -1066,10 +1066,10 @@ fn item_skill_give_item_random_rolls_enchant_on_created_item() {
 /// (`(long) (count * RATE_EXTRACTABLE)`); the port granted the raw count.
 #[test]
 fn give_item_random_scales_counts_by_rate_extractable() {
-    use crate::data::item_data::kinds::ItemKind;
-    use crate::data::item_data::template::ItemTemplate;
-    use crate::model::inventory::Inventory;
-    use crate::model::skill::effects::{RestorationGroup, RestorationItem, SkillEffect};
+    use data::item_data::kinds::ItemKind;
+    use data::item_data::template::ItemTemplate;
+    use data::model::inventory::Inventory;
+    use data::model::skill::effects::{RestorationGroup, RestorationItem, SkillEffect};
 
     let (mut world, _db_tx, _db_rx, _link_rx) = test_world();
     world.id_pool = 0x4000_0000..0x4000_0100;
@@ -1119,9 +1119,9 @@ fn give_item_random_scales_counts_by_rate_extractable() {
 /// instance it creates — `ExtractableItems.useItem`.
 #[test]
 fn a_capsule_enchant_range_is_rolled_per_instance() {
-    use crate::data::item_data::kinds::{ItemHandler, ItemKind};
-    use crate::data::item_data::template::{CapsuledItem, ItemTemplate};
-    use crate::model::inventory::Inventory;
+    use data::item_data::kinds::{ItemHandler, ItemKind};
+    use data::item_data::template::{CapsuledItem, ItemTemplate};
+    use data::model::inventory::Inventory;
 
     let (mut world, _db_tx, _db_rx, _link_rx) = test_world();
     world.id_pool = 0x4000_0000..0x4000_0100;
@@ -1180,9 +1180,9 @@ fn a_capsule_enchant_range_is_rolled_per_instance() {
 /// in the bag.
 #[test]
 fn an_extractable_pack_applies_the_rate_and_says_the_box_disappeared() {
-    use crate::data::item_data::kinds::{ItemHandler, ItemKind};
-    use crate::data::item_data::template::{CapsuledItem, ItemTemplate};
-    use crate::model::inventory::Inventory;
+    use data::item_data::kinds::{ItemHandler, ItemKind};
+    use data::item_data::template::{CapsuledItem, ItemTemplate};
+    use data::model::inventory::Inventory;
 
     let (mut world, ..) = test_world();
     world.id_pool = 0x4000_0000..0x4000_0100;

@@ -12,7 +12,7 @@
 
 use crate::game_loop::character::subclass;
 use crate::game_loop::quests::{QuestCtx, QuestScript};
-use crate::model::class_names;
+use data::model::class_names;
 
 const HARDIN: i32 = 33870;
 const CHAOS_ESSENCE: i32 = 36949;
@@ -41,7 +41,7 @@ fn state(ctx: &QuestCtx) -> Option<State> {
     let p = ctx
         .world
         .objects
-        .get_component::<crate::model::Player>(&ctx.player)?;
+        .get_component::<data::model::Player>(&ctx.player)?;
     Some(State {
         race: p.race,
         class_id: p.class_id,
@@ -165,7 +165,7 @@ fn reawaken(ctx: &mut QuestCtx, s: &State, new_class: i32) {
         && let Some(p) = ctx
             .world
             .objects
-            .get_component_mut::<crate::model::Player>(&oid)
+            .get_component_mut::<data::model::Player>(&oid)
         && p.original_class_id.is_none()
     {
         p.original_class_id = Some(s.class_id);
@@ -173,7 +173,7 @@ fn reawaken(ctx: &mut QuestCtx, s: &State, new_class: i32) {
             crate::game_loop::helpers::set_player_var(
                 ctx.world,
                 oid,
-                crate::model::ORIGINAL_CLASS_VAR,
+                data::model::ORIGINAL_CLASS_VAR,
                 name,
             );
         }
@@ -184,7 +184,7 @@ fn reawaken(ctx: &mut QuestCtx, s: &State, new_class: i32) {
         && let Some(p) = ctx
             .world
             .objects
-            .get_component_mut::<crate::model::Player>(&oid)
+            .get_component_mut::<data::model::Player>(&oid)
     {
         p.is_female = true;
     }
@@ -208,24 +208,16 @@ fn reawaken(ctx: &mut QuestCtx, s: &State, new_class: i32) {
     crate::game_loop::net::store_player_now(ctx.world, oid);
     crate::game_loop::character::player_info::broadcast_user_info(ctx.world, oid);
     ctx.send_skill_list();
-    subclass::send_subjob_info(
-        ctx.world,
-        oid,
-        crate::network::enter_world::SUBJOB_CLASS_CHANGED,
-    );
+    subclass::send_subjob_info(ctx.world, oid, network::enter_world::SUBJOB_CLASS_CHANGED);
     // `ExUserInfoInvenWeight`.
     let max_load = crate::game_loop::stats::weight::max_load(ctx.world, oid);
     if let Some(inv) = ctx
         .world
         .objects
-        .get_component::<crate::model::inventory::Inventory>(&oid)
+        .get_component::<data::model::inventory::Inventory>(&oid)
     {
-        let packet = crate::network::enter_world::ex_user_info_inven_weight(
-            oid,
-            inv,
-            &ctx.world.data,
-            max_load,
-        );
+        let packet =
+            network::enter_world::ex_user_info_inven_weight(oid, inv, &ctx.world.data, max_load);
         crate::game_loop::helpers::send_to_player(ctx.world, oid, packet);
     }
 }

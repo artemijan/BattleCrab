@@ -3,13 +3,13 @@
 
 use super::matches::is_online;
 use super::stadium;
-use crate::db::DbCommand;
 use crate::game_loop::helpers;
-use crate::model::components::stats::{PlayerVitals, Vitals};
-use crate::model::olympiad::{CompetitionType, FightRecord, NobleStats, OlympiadMatch};
-use crate::network::server_packets as sp;
-use crate::network::server_packets::{SmParam, sm_ids};
 use crate::world::World;
+use data::model::components::stats::{PlayerVitals, Vitals};
+use data::model::olympiad::{CompetitionType, FightRecord, NobleStats, OlympiadMatch};
+use db::DbCommand;
+use network::server_packets as sp;
+use network::server_packets::{SmParam, sm_ids};
 
 /// How a bout ended.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]

@@ -6,7 +6,7 @@
 
 use crate::game_loop::quests::{QuestCtx, QuestScript};
 use crate::game_loop::space::clan_airships;
-use crate::network::server_packets;
+use network::server_packets;
 
 const NOTTINGALE: i32 = 32627;
 const GOOD_DAY_TO_FLY: &str = "Q10273_GoodDayToFly";
@@ -67,7 +67,7 @@ impl QuestScript for Nottingale {
                 let clan_id = ctx
                     .world
                     .objects
-                    .get_component::<crate::model::Player>(&ctx.player)
+                    .get_component::<data::model::Player>(&ctx.player)
                     .map_or(0, |p| p.clan_id);
                 let can_summon = clan_id != 0
                     && ctx.has_clan_privilege(clan_airships::ACCESS_AIRSHIP)

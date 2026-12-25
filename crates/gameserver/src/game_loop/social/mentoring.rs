@@ -22,12 +22,12 @@
 //! * F109: the mentoring skills reach the client's skill window when they are
 //!   granted or taken.
 
-use crate::db::DbCommand;
 use crate::game_loop::helpers;
-use crate::model::Player;
-use crate::model::mentoring::MemberInfo;
-use crate::network::server_packets::{self as sp, SmParam, sm_ids};
 use crate::world::World;
+use data::model::Player;
+use data::model::mentoring::MemberInfo;
+use db::DbCommand;
+use network::server_packets::{self as sp, SmParam, sm_ids};
 
 /// The mentee's Mentor's Guidance, kept only while the mentor is online.
 pub(crate) const MENTEE_BUFFS: [i32; 1] = [9233];
@@ -203,7 +203,7 @@ fn has_online_mentees(world: &World, mentor: i32) -> bool {
 fn mentoring_buffs(world: &World, object_id: i32) -> Vec<i32> {
     world
         .objects
-        .get_component::<crate::model::components::skills::Buffs>(&object_id)
+        .get_component::<data::model::components::skills::Buffs>(&object_id)
         .map(|b| {
             b.0.iter()
                 .filter(|b| {
@@ -554,7 +554,7 @@ fn give_mentor_skills(world: &mut World, mentor: i32) {
 fn give_skills(world: &mut World, oid: i32, ids: &[i32]) {
     let Some(book) = world
         .objects
-        .get_component_mut::<crate::model::components::skills::SkillBook>(&oid)
+        .get_component_mut::<data::model::components::skills::SkillBook>(&oid)
     else {
         return;
     };
@@ -585,7 +585,7 @@ fn send_mail(world: &mut World, to: i32, title: &str, body: String, item_id: i32
         to,
         title.to_string(),
         body,
-        crate::model::mail::MailType::MentorNpc,
+        data::model::mail::MailType::MentorNpc,
         (item_id, count),
     );
 }
@@ -698,7 +698,7 @@ fn on_mentor_offline(world: &mut World, mentor: i32) {
     let seq = world.mentoring.next_timer_seq;
     world.mentoring.next_timer_seq += 1;
     world.mentoring.removal_timers.insert(mentor, seq);
-    let fire_at = world.tick + crate::model::ticks::ms_to_ticks(REMOVE_BUFFS_DELAY_MS);
+    let fire_at = world.tick + data::model::ticks::ms_to_ticks(REMOVE_BUFFS_DELAY_MS);
     world.scheduler.schedule(
         fire_at,
         crate::scheduler::ScheduledTask::MentorBuffsRemoval { mentor, seq },

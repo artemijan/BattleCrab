@@ -12,11 +12,11 @@ pub(crate) fn creature_level(world: &World, oid: i32) -> i32 {
     // player split because a cubic's caster entity is neither.
     if let Some(c) = world
         .objects
-        .get_component::<crate::model::components::summons::CubicOf>(&oid)
+        .get_component::<data::model::components::summons::CubicOf>(&oid)
     {
         return world
             .objects
-            .get_component::<crate::model::Player>(&c.owner_object_id)
+            .get_component::<data::model::Player>(&c.owner_object_id)
             .map(|p| p.level)
             .unwrap_or(1);
     }
@@ -25,7 +25,7 @@ pub(crate) fn creature_level(world: &World, oid: i32) -> i32 {
     } else {
         world
             .objects
-            .get_component::<crate::model::Player>(&oid)
+            .get_component::<data::model::Player>(&oid)
             .map(|p| p.level)
             .unwrap_or(1)
     }

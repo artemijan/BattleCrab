@@ -6,7 +6,7 @@
 //! was dead.
 
 use crate::game_loop::quests::{QuestCtx, QuestScript};
-use crate::network::server_packets::quest_sounds;
+use network::server_packets::quest_sounds;
 
 const KAMS: i32 = 18629;
 const ALKASO: i32 = 18631;

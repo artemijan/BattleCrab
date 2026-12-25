@@ -29,11 +29,11 @@ use crate::game_loop::skills::abnormal::is_blocked_from_actions;
 use crate::game_loop::space::distance::within_3d;
 use crate::game_loop::space::position::pos_of;
 use crate::game_loop::space::zones::{broadcast_to_zone, players_in_zone};
-use crate::model::components::combat::{Casting, Intent};
-use crate::model::components::stats::{PlayerVitals, Vitals};
-use crate::model::skill::effects::FlyTiming;
-use crate::network::{enter_world, server_packets as sp};
 use crate::world::World;
+use data::model::components::combat::{Casting, Intent};
+use data::model::components::stats::{PlayerVitals, Vitals};
+use data::model::skill::effects::FlyTiming;
+use network::{enter_world, server_packets as sp};
 
 const ON_THE_GROUND: i32 = 25899;
 const IN_THE_AIR: i32 = 19424;
@@ -1201,7 +1201,7 @@ fn throw(world: &mut World, vortex: i32, player: i32) {
         world,
         player,
         dest,
-        crate::enums::FlyType::ThrowUp,
+        data::enums::FlyType::ThrowUp,
         timing,
     );
 }

@@ -190,7 +190,7 @@ fn admin_confirm_dialog_declined() {
 fn admin_menu_serves_main_page() {
     let (mut world, ..) = admin_world();
     // Point the datapack root at dist/game so the html file resolves.
-    world.data.root = crate::data::DIST_GAME.to_string();
+    world.data.root = data::DIST_GAME.to_string();
     let mut rx = ingame_player_access(&mut world, 1, 6431, 100);
     drain(&mut rx);
 
@@ -232,7 +232,7 @@ fn user_info_isgm_byte_reflects_access_level() {
     // name-len(2) + name(2·units) — the next byte is isGM.
     let isgm_byte = |world: &World, oid: i32, name: &str| -> u8 {
         let view = model::PlayerView::of(&world.objects, oid).unwrap();
-        let pkt = crate::network::user_info::user_info(&view, &world.data, &world.cfg.character, 0);
+        let pkt = network::user_info::user_info(&view, &world.data, &world.cfg.character, 0);
         let off = 1 + 4 + 4 + 2 + 3 + 4 + 2 + 2 + name.encode_utf16().count() * 2;
         pkt[off]
     };
@@ -292,12 +292,12 @@ fn admin_kill_on_a_monster_awards_its_drops() {
     // A monster whose whole drop list is one guaranteed line, at the GM's feet.
     let npc_oid = NPC_OID + 41;
     let npc_id = 90101;
-    let mut template = crate::data::npc_data::default_template(npc_id);
+    let mut template = data::npc_data::default_template(npc_id);
     template.type_name = "Monster".into();
     template.level = 1;
     template.exp = 100.0;
     template.sp = 10.0;
-    template.drop_list_death = vec![crate::data::npc_data::DropHolder {
+    template.drop_list_death = vec![data::npc_data::DropHolder {
         item_id: 57,
         min: 100,
         max: 100,
@@ -309,7 +309,7 @@ fn admin_kill_on_a_monster_awards_its_drops() {
     // `RewardRange` of the corpse, so the fixture has to stand next to it.
     let gm_pos = *world
         .objects
-        .get_component::<crate::model::components::space::Position>(&7103)
+        .get_component::<data::model::components::space::Position>(&7103)
         .expect("gm position");
     add_test_npc(
         &mut world, npc_oid, npc_id, "Monster", 1, gm_pos.x, gm_pos.y, gm_pos.z,
@@ -348,7 +348,7 @@ fn admin_kill_on_a_monster_awards_its_drops() {
     // reward split reads it, and reads nothing else.
     let damage_dealt = world
         .objects
-        .get_component::<crate::model::npc::AggroList>(&npc_oid)
+        .get_component::<data::model::npc::AggroList>(&npc_oid)
         .and_then(|a| a.0.get(&7103).map(|info| info.damage))
         .unwrap_or(0.0);
     assert!(
@@ -358,7 +358,7 @@ fn admin_kill_on_a_monster_awards_its_drops() {
     let _ = before;
     let adena = world
         .objects
-        .get_component::<crate::model::inventory::Inventory>(&7103)
+        .get_component::<data::model::inventory::Inventory>(&7103)
         .expect("inventory")
         .count_of(57);
     assert!(
@@ -392,7 +392,7 @@ fn admin_kill_without_target_warns() {
 #[test]
 fn admin_add_exp_sp_to_character_opens_menu() {
     let (mut world, ..) = admin_world();
-    world.data.root = crate::data::DIST_GAME.to_string();
+    world.data.root = data::DIST_GAME.to_string();
     let mut gm_rx = ingame_player_access(&mut world, 1, 7301, 100);
     world.objects.add_components(&7301, TargetRef(Some(7301)));
     if let Some(p) = world.objects.get_component_mut::<Player>(&7301) {
@@ -475,7 +475,7 @@ fn admin_gm_deactivates_own_access() {
 fn punishment_console_add_info_remove() {
     use model::punishment::{PunishmentAffect, PunishmentType};
     let (mut world, ..) = admin_world();
-    world.data.root = crate::data::DIST_GAME.to_string();
+    world.data.root = data::DIST_GAME.to_string();
     let mut gm_rx = ingame_player_access(&mut world, 1, 7501, 100);
     let mut victim_rx = ingame_player_access(&mut world, 2, 7502, 0);
     drain(&mut gm_rx);
@@ -679,7 +679,7 @@ fn setcharquest_and_menu_roundtrip() {
 #[test]
 fn a_hidden_gm_is_described_only_to_a_gm() {
     let (mut world, ..) = admin_world();
-    world.data.root = crate::data::DIST_GAME.to_string();
+    world.data.root = data::DIST_GAME.to_string();
     let mut gm_rx = ingame_player_access(&mut world, 1, 7911, 100);
     let mut watcher_rx = ingame_player_access(&mut world, 2, 7912, 100);
     let mut player_rx = ingame_player_access(&mut world, 3, 7913, 0);
@@ -714,9 +714,9 @@ fn a_hidden_gm_is_described_only_to_a_gm() {
 /// with the plain packet.
 #[test]
 fn a_hidden_gm_reaches_gms_with_the_invisible_variant_and_the_party_plainly() {
-    use crate::model::skill::abnormal::STEALTH_CLIENT_ID;
+    use data::model::skill::abnormal::STEALTH_CLIENT_ID;
     let (mut world, ..) = admin_world();
-    world.data.root = crate::data::DIST_GAME.to_string();
+    world.data.root = data::DIST_GAME.to_string();
     let mut gm_rx = ingame_player_access(&mut world, 1, 7921, 100);
     let mut watcher_rx = ingame_player_access(&mut world, 2, 7922, 100);
     let mut mate_rx = ingame_player_access(&mut world, 3, 7923, 0);
@@ -780,11 +780,11 @@ fn a_hidden_gm_reaches_gms_with_the_invisible_variant_and_the_party_plainly() {
 #[test]
 fn a_hidden_gms_own_user_info_titles_them_invisible() {
     let (mut world, ..) = admin_world();
-    world.data.root = crate::data::DIST_GAME.to_string();
+    world.data.root = data::DIST_GAME.to_string();
     let _gm_rx = ingame_player_access(&mut world, 1, 7931, 100);
     let title = |world: &World| -> bool {
         let v = crate::game_loop::character::player_info::player_view(world, 7931).unwrap();
-        let pkt = crate::network::user_info::user_info(&v, &world.data, &world.cfg.character, 0);
+        let pkt = network::user_info::user_info(&v, &world.data, &world.cfg.character, 0);
         let marker: Vec<u8> = "[Invisible]"
             .encode_utf16()
             .flat_map(u16::to_le_bytes)

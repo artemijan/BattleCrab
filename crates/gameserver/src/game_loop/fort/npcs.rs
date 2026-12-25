@@ -5,12 +5,12 @@ use crate::game_loop::fort::is_under_siege;
 use crate::game_loop::helpers::object_name;
 use crate::game_loop::npc::{despawn_npc_by_oid, doors, introduce_npc, place_npc_at};
 use crate::game_loop::space::position::maybe_position;
-use crate::model::door::Door;
-use crate::model::fort::{FortNpc, FortRole, FortSpawns, STATE_UNDECIDED};
-use crate::model::siege::SiegeSpawn;
-use crate::model::static_object::StaticObj;
-use crate::network::server_packets::{self, sm_ids};
 use crate::world::World;
+use data::model::door::Door;
+use data::model::fort::{FortNpc, FortRole, FortSpawns, STATE_UNDECIDED};
+use data::model::siege::SiegeSpawn;
+use data::model::static_object::StaticObj;
+use network::server_packets::{self, sm_ids};
 
 /// `spawnDat.setRespawnDelay(60)` of everybody but the garrison.
 const RESPAWN_SECS: i32 = 60;
@@ -446,7 +446,7 @@ pub(crate) fn flagpole(world: &World, fort_id: i32) -> Option<i32> {
         .find(|o| o.kind == FLAGPOLE && o.name.starts_with(name.as_str()))?;
     world
         .static_regions
-        .get(&crate::model::region::region_of(pole.x, pole.y, pole.z))?
+        .get(&data::model::region::region_of(pole.x, pole.y, pole.z))?
         .iter()
         .copied()
         .find(|oid| {

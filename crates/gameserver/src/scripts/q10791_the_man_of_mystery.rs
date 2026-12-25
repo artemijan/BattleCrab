@@ -13,7 +13,7 @@
 
 use super::q10790_a_mercenary_helper::marauder_start_condition_html;
 use crate::game_loop::quests::{QuestCtx, QuestScript};
-use crate::network::server_packets::quest_sounds;
+use network::server_packets::quest_sounds;
 
 pub const QUEST_NAME: &str = "Q10791_TheManOfMystery";
 

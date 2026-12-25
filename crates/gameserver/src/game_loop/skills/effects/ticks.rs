@@ -19,16 +19,16 @@ use super::stop_fake_death;
 use crate::game_loop::moderation::bot_report;
 use crate::game_loop::{helpers, skills};
 
-use crate::model::components::skills::Buffs;
-use crate::model::components::stats::StatModifiers;
-use crate::model::components::stats::Vitals;
-use crate::model::punishment::PunishmentType;
-use crate::model::skill::Skill;
-use crate::model::skill::active_buff::ActiveBuff;
-use crate::model::skill::effects::SkillEffect;
-use crate::network::server_packets;
 use crate::scheduler::ScheduledTask;
 use crate::world::World;
+use data::model::components::skills::Buffs;
+use data::model::components::stats::StatModifiers;
+use data::model::components::stats::Vitals;
+use data::model::punishment::PunishmentType;
+use data::model::skill::Skill;
+use data::model::skill::active_buff::ActiveBuff;
+use data::model::skill::effects::SkillEffect;
+use network::server_packets;
 
 /// `DamOverTime.onActionTime` — one poison/bleed tick. Deals
 /// `power * getTicksMultiplier()` from `caster` to `target` for each of the
@@ -82,7 +82,7 @@ pub(crate) fn handle_dam_over_time_tick(
     // Set when a tick returns Java's `false` for a *toggle*, which cancels it
     // (`BuffInfo.onTick` only honours the return value for toggles).
     let mut deactivate_toggle = false;
-    let is_toggle = skill.operate_type == crate::model::skill::target::OperateType::Toggle;
+    let is_toggle = skill.operate_type == data::model::skill::target::OperateType::Toggle;
 
     // `BuffInfo._item` — whether a potion or elixir landed this buff, for the
     // over-time heals' `ADDITIONAL_POTION_*` bonus.
@@ -110,7 +110,7 @@ pub(crate) fn handle_dam_over_time_tick(
                 let max_hp = crate::game_loop::skills::effects::max_recoverable(
                     world,
                     target_oid,
-                    crate::model::stats::Stat::MaxRecoverableHp,
+                    data::model::stats::Stat::MaxRecoverableHp,
                     v.max_hp as f64,
                 );
                 // Java's early bails: at full HP a healing tick is skipped, and
@@ -131,7 +131,7 @@ pub(crate) fn handle_dam_over_time_tick(
                     + super::potion_bonus(
                         world,
                         target_oid,
-                        crate::model::stats::Stat::AdditionalPotionHp,
+                        data::model::stats::Stat::AdditionalPotionHp,
                         item_potion,
                     ) / f64::from(*ticks);
                 let mut hp = v.cur_hp + dot_tick_damage(tick_power, *ticks, ratio_ms);
@@ -167,7 +167,7 @@ pub(crate) fn handle_dam_over_time_tick(
             // not to heal, so a full HP bar does not retire it.
             SkillEffect::ChameleonRest { power, ticks } if *ticks > 0 => {
                 interval = dot_interval_ticks(*ticks, ratio_ms);
-                if world.objects.has_component::<crate::model::Player>(&target_oid)
+                if world.objects.has_component::<data::model::Player>(&target_oid)
                     && !crate::game_loop::character::sit_stand::is_sitting(world, target_oid)
                 {
                     deactivate_toggle |= is_toggle;
@@ -260,14 +260,14 @@ pub(crate) fn handle_dam_over_time_tick(
             // on expiry by `handle_buff_finish`.
             SkillEffect::RecoverVitalityInPeaceZone { amount, ticks } if *ticks > 0 => {
                 interval = dot_interval_ticks(*ticks, ratio_ms);
-                if world.objects.has_component::<crate::model::Player>(&target_oid)
+                if world.objects.has_component::<data::model::Player>(&target_oid)
                     && !helpers::is_dead(world, target_oid)
                     && crate::game_loop::space::zones::in_peace_zone(world, target_oid)
                 {
                     let points = (f64::from(
                         crate::game_loop::character::vitality::vitality_points(world, target_oid),
                     ) + amount)
-                        .min(f64::from(crate::model::MAX_VITALITY_POINTS));
+                        .min(f64::from(data::model::MAX_VITALITY_POINTS));
                     crate::game_loop::character::vitality::set_vitality_points(
                         world,
                         target_oid,
@@ -293,7 +293,7 @@ pub(crate) fn handle_dam_over_time_tick(
                 let ceiling = crate::game_loop::skills::effects::max_recoverable(
                     world,
                     target_oid,
-                    crate::model::stats::Stat::MaxRecoverableMp,
+                    data::model::stats::Stat::MaxRecoverableMp,
                     v.max_mp as f64,
                 );
                 if *power > 0.0 {
@@ -307,7 +307,7 @@ pub(crate) fn handle_dam_over_time_tick(
                     + super::potion_bonus(
                         world,
                         target_oid,
-                        crate::model::stats::Stat::AdditionalPotionMp,
+                        data::model::stats::Stat::AdditionalPotionMp,
                         item_potion,
                     ) / f64::from(*ticks);
                 let delta = dot_tick_damage(tick_power, *ticks, ratio_ms);
@@ -327,7 +327,7 @@ pub(crate) fn handle_dam_over_time_tick(
                 interval = dot_interval_ticks(*ticks, ratio_ms);
                 // "the holder stood up" — Java returns `false` outright, which
                 // cancels the toggle. Standing is how a player turns Relax off.
-                if world.objects.has_component::<crate::model::Player>(&target_oid)
+                if world.objects.has_component::<data::model::Player>(&target_oid)
                     && !crate::game_loop::character::sit_stand::is_sitting(world, target_oid)
                 {
                     deactivate_toggle |= is_toggle;
@@ -345,7 +345,7 @@ pub(crate) fn handle_dam_over_time_tick(
                 let recoverable_hp = crate::game_loop::skills::effects::max_recoverable(
                     world,
                     target_oid,
-                    crate::model::stats::Stat::MaxRecoverableHp,
+                    data::model::stats::Stat::MaxRecoverableHp,
                     v.max_hp as f64,
                 );
                 if v.cur_hp + 1.0 > recoverable_hp && is_toggle {
@@ -649,8 +649,8 @@ fn notify_buff_finished(
     (skill_id, skill_level, _, displayed, sub_level, _): BuffMessageRow,
     finish: FinishType,
 ) {
-    use crate::model::skill::target::OperateType;
-    use crate::network::server_packets::sm_ids;
+    use data::model::skill::target::OperateType;
+    use network::server_packets::sm_ids;
     if finish == FinishType::Silent || !displayed {
         return;
     }
@@ -685,8 +685,8 @@ pub(crate) fn notify_buff_in_use(
     (skill_id, skill_level, _, displayed, sub_level, effector): BuffMessageRow,
     in_use: bool,
 ) {
-    use crate::model::skill::target::OperateType;
-    use crate::network::server_packets::sm_ids;
+    use data::model::skill::target::OperateType;
+    use network::server_packets::sm_ids;
     let Some(skill) = world
         .data
         .skill_data
@@ -702,7 +702,7 @@ pub(crate) fn notify_buff_in_use(
         // comes back into use too.
         let hidden = world
             .objects
-            .get_component::<crate::model::components::skills::Buffs>(&object_id)
+            .get_component::<data::model::components::skills::Buffs>(&object_id)
             .and_then(|b| {
                 b.0.iter()
                     .find(|b| b.skill_id == skill_id && b.effector_oid == effector)
@@ -841,7 +841,7 @@ pub(crate) fn handle_buff_finish_of(
     let expiry_vitality: f64 = if finish == FinishType::Normal {
         world
             .objects
-            .get_component::<crate::model::components::skills::Buffs>(&player_object_id)
+            .get_component::<data::model::components::skills::Buffs>(&player_object_id)
             .and_then(|b| {
                 b.0.iter()
                     .find(|b| b.skill_id == skill_id && b.effector_oid == effector)
@@ -865,13 +865,13 @@ pub(crate) fn handle_buff_finish_of(
     if expiry_vitality != 0.0
         && world
             .objects
-            .has_component::<crate::model::Player>(&player_object_id)
+            .has_component::<data::model::Player>(&player_object_id)
     {
         let points = (f64::from(crate::game_loop::character::vitality::vitality_points(
             world,
             player_object_id,
         )) + expiry_vitality)
-            .min(f64::from(crate::model::MAX_VITALITY_POINTS));
+            .min(f64::from(data::model::MAX_VITALITY_POINTS));
         crate::game_loop::character::vitality::set_vitality_points(
             world,
             player_object_id,
@@ -965,7 +965,7 @@ fn handle_buff_expire_inner(
     {
         world
             .objects
-            .remove_component::<crate::model::components::combat::AirBound>(&player_object_id);
+            .remove_component::<data::model::components::combat::AirBound>(&player_object_id);
     }
     let expiring_has = |world: &World, pred: fn(&SkillEffect) -> bool| {
         world
@@ -978,7 +978,7 @@ fn handle_buff_expire_inner(
     if expiring_has(world, |e| matches!(e, SkillEffect::AbnormalShield { .. })) {
         world
             .objects
-            .remove_component::<crate::model::components::combat::AbnormalShieldBlocks>(
+            .remove_component::<data::model::components::combat::AbnormalShieldBlocks>(
                 &player_object_id,
             );
     }
@@ -1020,7 +1020,7 @@ fn handle_buff_expire_inner(
         // `effected.asPlayer()` — a pet's is its owner.
         let pet_owner = if world
             .objects
-            .has_component::<crate::model::components::summons::PetOf>(&player_object_id)
+            .has_component::<data::model::components::summons::PetOf>(&player_object_id)
         {
             crate::game_loop::servitor::owner_of(world, player_object_id)
         } else {
@@ -1031,7 +1031,7 @@ fn handle_buff_expire_inner(
         // left the world (or is no player) falls back to the bearer, which is
         // what a self-buff's caster is.
         let caster = Some(effector)
-            .filter(|caster| world.objects.has_component::<crate::model::Player>(caster))
+            .filter(|caster| world.objects.has_component::<data::model::Player>(caster))
             .unwrap_or(player_object_id);
         // `target.isInOlympiadMode()` — an auto-resurrect inside a match
         // would decide it.
@@ -1051,7 +1051,7 @@ fn handle_buff_expire_inner(
             // `target.reviveRequest(target, true, …)`.
             let reviver = if world
                 .objects
-                .has_component::<crate::model::components::summons::PetOf>(&player_object_id)
+                .has_component::<data::model::components::summons::PetOf>(&player_object_id)
             {
                 pet_owner.unwrap_or(player_object_id)
             } else {
@@ -1156,7 +1156,7 @@ fn handle_buff_expire_inner(
     }) {
         world
             .objects
-            .remove_component::<crate::model::components::skills::GiveItemByExpProgress>(
+            .remove_component::<data::model::components::skills::GiveItemByExpProgress>(
                 &player_object_id,
             );
     }
@@ -1171,7 +1171,7 @@ fn handle_buff_expire_inner(
     {
         world
             .objects
-            .remove_component::<crate::model::components::combat::LockedTarget>(&player_object_id);
+            .remove_component::<data::model::components::combat::LockedTarget>(&player_object_id);
     }
     // `TransferDamageToPlayer.onExit` — `setTransferDamageTo(null)`, whoever
     // set it.
@@ -1182,7 +1182,7 @@ fn handle_buff_expire_inner(
     }) {
         world
             .objects
-            .remove_component::<crate::model::components::combat::TransferDamageTo>(
+            .remove_component::<data::model::components::combat::TransferDamageTo>(
                 &player_object_id,
             );
     }
@@ -1223,7 +1223,7 @@ fn handle_buff_expire_inner(
         // dropped is what makes this specific to fear rather than to any
         // expiring NPC buff.
         // `Compelling.onExit` makes the same `notifyAction(THINK)` call.
-        let was_afraid = expiring_flags & crate::model::skill::effect_flag::FEAR != 0
+        let was_afraid = expiring_flags & data::model::skill::effect_flag::FEAR != 0
             || expiring_has(world, |e| matches!(e, SkillEffect::Compelling));
         // `Transformation.onExit` / `ChangeBody.onExit` on a summon or an
         // NPC: `stopTransformation(false)` (see `remove_transform_state`).
@@ -1242,10 +1242,10 @@ fn handle_buff_expire_inner(
         if was_afraid
             && let Some(ai) = world
                 .objects
-                .get_component_mut::<crate::model::npc::NpcAi>(&player_object_id)
-            && ai.intention == crate::model::npc::NpcIntention::MoveTo
+                .get_component_mut::<data::model::npc::NpcAi>(&player_object_id)
+            && ai.intention == data::model::npc::NpcIntention::MoveTo
         {
-            ai.intention = crate::model::npc::NpcIntention::Active;
+            ai.intention = data::model::npc::NpcIntention::Active;
         }
         let changed = recompute_npc_buffed_stats(world, player_object_id);
         if had_visuals {
@@ -1342,7 +1342,7 @@ fn handle_buff_expire_inner(
     // (not the skill template) so this fires only for fake death, and keeps
     // working for a buff whose skill row is no longer loadable — the same
     // source `Fear`'s own `onExit` and `break_fake_death_on_damage` use.
-    let was_fake_dead = expiring_flags & crate::model::skill::effect_flag::FAKE_DEATH != 0;
+    let was_fake_dead = expiring_flags & data::model::skill::effect_flag::FAKE_DEATH != 0;
     if was_fake_dead {
         stop_fake_death(world, player_object_id);
     }
@@ -1360,7 +1360,7 @@ fn handle_buff_expire_inner(
     if blocked_actions
         && world
             .objects
-            .has_component::<crate::model::Player>(&player_object_id)
+            .has_component::<data::model::Player>(&player_object_id)
     {
         // `setIntention(ACTIVE)` → a player's IDLE: the intention goes, and
         // with it a move clicked during the stun (`changeIntention` forgets

@@ -12,7 +12,7 @@ use crate::world::World;
 use super::send_message;
 
 /// `Config.PREMIUM_SYSTEM_ENABLED` — now read from
-/// `config/Custom/PremiumSystem.ini` via [`crate::config::PremiumConfig`]
+/// `config/Custom/PremiumSystem.ini` via [`data::config::PremiumConfig`]
 /// (G16 replaced the previously inlined `true` with the real loader).
 pub(crate) fn premium_system_enabled(world: &World) -> bool {
     world.cfg.premium.enabled
@@ -31,7 +31,7 @@ pub(crate) fn has_premium_status(world: &World, object_id: i32) -> bool {
     }
     let Some(p) = world
         .objects
-        .get_component::<crate::model::Player>(&object_id)
+        .get_component::<data::model::Player>(&object_id)
     else {
         return false;
     };
@@ -70,7 +70,7 @@ fn account_arg(world: &World, client_id: u32, object_id: i32, args: &[&str]) -> 
         return Some(typed.to_string());
     }
     crate::game_loop::combat::target::current(world, object_id)
-        .and_then(|target| world.objects.get_component::<crate::model::Player>(&target))
+        .and_then(|target| world.objects.get_component::<data::model::Player>(&target))
         .map(|p| p.account.clone())
         .or_else(|| {
             send_message(world, client_id, "Please enter a valid account name.");
@@ -179,7 +179,7 @@ fn remove_premium(world: &mut World, client_id: u32, object_id: i32, args: &[&st
         world.premium.remove(&key);
         let _ = world
             .db
-            .send(crate::db::DbCommand::DeletePremium { account_name: key });
+            .send(db::DbCommand::DeletePremium { account_name: key });
         send_message(
             world,
             client_id,
@@ -215,7 +215,7 @@ pub(crate) fn add_premium_time(world: &mut World, account: &str, duration_millis
     // `ExBrPremiumState`.
     let gaining = online_player_of(world, account).filter(|&oid| !has_premium_status(world, oid));
     world.premium.insert(key.clone(), new_end);
-    let _ = world.db.send(crate::db::DbCommand::StorePremium {
+    let _ = world.db.send(db::DbCommand::StorePremium {
         account_name: key,
         enddate: new_end,
     });
@@ -233,7 +233,7 @@ pub(crate) fn add_premium_time(world: &mut World, account: &str, duration_millis
 /// `startExpireTask(player, end - now)`. The task carries the expiry it is
 /// for, so re-arming needs no cancel: the stale one finds a different end.
 fn arm_expire(world: &mut World, object_id: i32, end: i64, now: i64) {
-    let at = world.tick + crate::model::ticks::ms_to_ticks((end - now).max(0));
+    let at = world.tick + data::model::ticks::ms_to_ticks((end - now).max(0));
     world.scheduler.schedule(
         at,
         crate::scheduler::ScheduledTask::PremiumExpire { object_id, end },
@@ -248,7 +248,7 @@ pub(crate) fn handle_expire(world: &mut World, object_id: i32, end: i64) {
     }
     let Some(account) = world
         .objects
-        .get_component::<crate::model::Player>(&object_id)
+        .get_component::<data::model::Player>(&object_id)
         .map(|p| p.account.clone())
     else {
         return;
@@ -269,7 +269,7 @@ fn online_player_of(world: &World, account: &str) -> Option<i32> {
             let oid = s.player_object_id();
             world
                 .objects
-                .get_component::<crate::model::Player>(&oid)
+                .get_component::<data::model::Player>(&oid)
                 .filter(|p| p.account.eq_ignore_ascii_case(account))
                 .map(|_| oid)
         }
@@ -282,7 +282,7 @@ fn send_premium_state(world: &World, object_id: i32, premium: bool) {
     crate::game_loop::helpers::send_to_player(
         world,
         object_id,
-        crate::network::server_packets::ex_br_premium_state(object_id, premium),
+        network::server_packets::ex_br_premium_state(object_id, premium),
     );
 }
 
@@ -296,7 +296,7 @@ pub(crate) fn on_enter_world(world: &mut World, object_id: i32) {
     }
     let Some(account) = world
         .objects
-        .get_component::<crate::model::Player>(&object_id)
+        .get_component::<data::model::Player>(&object_id)
         .map(|p| p.account.clone())
     else {
         return;
@@ -311,7 +311,7 @@ pub(crate) fn on_enter_world(world: &mut World, object_id: i32) {
         world.premium.remove(&key);
         let _ = world
             .db
-            .send(crate::db::DbCommand::DeletePremium { account_name: key });
+            .send(db::DbCommand::DeletePremium { account_name: key });
     }
 }
 
@@ -337,7 +337,7 @@ pub(crate) fn format_datetime(millis: i64) -> String {
 pub(crate) fn show_premium_panel(world: &World, client_id: u32, object_id: i32) {
     let Some(player) = world
         .objects
-        .get_component::<crate::model::Player>(&object_id)
+        .get_component::<data::model::Player>(&object_id)
     else {
         return;
     };
@@ -436,7 +436,7 @@ pub(crate) fn show_premium_panel(world: &World, client_id: u32, object_id: i32) 
     send_to_client(
         world,
         client_id,
-        crate::network::server_packets::npc_html_message(5, &html),
+        network::server_packets::npc_html_message(5, &html),
     );
 }
 

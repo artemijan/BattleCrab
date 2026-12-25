@@ -10,13 +10,13 @@
 use super::*;
 use crate::game_loop;
 use crate::game_loop::space::position;
-use crate::model::components::skills::{Buffs, SkillBook};
-use crate::model::components::space::Position;
-use crate::model::components::stats::Vitals;
-use crate::model::skill::Skill;
-use crate::model::skill::condition::{CompanionKind, ResidenceType, SkillCondition};
-use crate::model::skill::effects::{EscapeDest, SkillEffect};
-use crate::model::skill::target::{AffectObject, AffectScope, OperateType, TargetType};
+use data::model::components::skills::{Buffs, SkillBook};
+use data::model::components::space::Position;
+use data::model::components::stats::Vitals;
+use data::model::skill::Skill;
+use data::model::skill::condition::{CompanionKind, ResidenceType, SkillCondition};
+use data::model::skill::effects::{EscapeDest, SkillEffect};
+use data::model::skill::target::{AffectObject, AffectScope, OperateType, TargetType};
 
 const CASTER: i32 = 4101;
 const CID: u32 = 1;
@@ -157,7 +157,7 @@ fn castle_escape_honours_ownership_and_reputation() {
         world.clans.insert(77, clan_owning(77, 3));
         world.data.residence_restart_points.insert(
             3,
-            crate::data::castle_zone_data::CastleRespawnPoints {
+            data::castle_zone_data::CastleRespawnPoints {
                 spawn: vec![(700, 800, 10)],
                 chaotic: vec![(900, 1000, 10)],
                 ..Default::default()
@@ -464,7 +464,7 @@ fn op_companion_pet_requires_a_pet_target() {
 #[test]
 fn grow_swaps_the_npc_collision_cylinder_and_restores_it() {
     use crate::game_loop;
-    use crate::model::components::space::Collision;
+    use data::model::components::space::Collision;
 
     let (mut world, ..) = cast_test_world();
     // A template with both cylinders, shaped like Timak Orc Prefect (20588),
@@ -474,7 +474,7 @@ fn grow_swaps_the_npc_collision_cylinder_and_restores_it() {
     // makes `is_npc_oid` take the player branch and the buff never lands.
     const MOB: i32 = game_loop::npc::FIRST_NPC_OBJECT_ID + 501;
     {
-        let mut tpl = crate::data::npc_data::default_template(NPC);
+        let mut tpl = data::npc_data::default_template(NPC);
         tpl.type_name = "Monster".into();
         tpl.level = 40;
         tpl.base_hp_max = 100.0;
@@ -551,7 +551,7 @@ fn teleport_to_target_puts_the_caster_behind_its_target() {
 /// Style Change and Dye potions, all Interlude items whose skills did nothing.
 #[test]
 fn the_appearance_potions_change_the_head_and_say_so() {
-    use crate::model::skill::effects::AppearancePart;
+    use data::model::skill::effects::AppearancePart;
 
     let (mut world, ..) = cast_test_world();
     let mut rx = ingame_caster(&mut world, CID, CASTER, 0, 0);
@@ -575,7 +575,7 @@ fn the_appearance_potions_change_the_head_and_say_so() {
     assert!(
         drain(&mut rx)
             .iter()
-            .any(|p| p[0] == crate::network::user_info::OPCODE_USER_INFO),
+            .any(|p| p[0] == network::user_info::OPCODE_USER_INFO),
         "the change is broadcast"
     );
 }
@@ -618,7 +618,7 @@ fn a_clan_message_effect_reaches_every_online_member() {
 /// a rate that reaches 0 stops the loss entirely (Java returns early).
 #[test]
 fn the_vitality_consume_rate_scales_only_the_loss() {
-    use crate::model::stats::Stat;
+    use data::model::stats::Stat;
 
     let (mut world, ..) = cast_test_world();
     let _rx = ingame_caster(&mut world, CID, CASTER, 0, 0);

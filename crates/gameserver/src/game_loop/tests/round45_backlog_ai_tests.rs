@@ -3,12 +3,12 @@
 //! decides an outcome, and no wall clock is read.
 
 use super::*;
-use crate::model::PlayerIntent;
-use crate::model::components::combat::{QueuedAction, SkillsDisabled};
-use crate::model::fort::{Fort, FortNpc, FortRole};
-use crate::model::siege::{GuardSlot, Siege, SiegeSpawn};
-use crate::network::server_packets::opcodes;
 use crate::scheduler::ScheduledTask;
+use data::model::PlayerIntent;
+use data::model::components::combat::{QueuedAction, SkillsDisabled};
+use data::model::fort::{Fort, FortNpc, FortRole};
+use data::model::siege::{GuardSlot, Siege, SiegeSpawn};
+use network::server_packets::opcodes;
 
 const ME: i32 = 4501;
 const NEAR: i32 = 4502;

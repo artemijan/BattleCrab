@@ -66,7 +66,7 @@ pub(super) fn event(world: &mut World, npc: i32, script: &str, event: &str) {
     stand_by(world, PLAYER, npc);
     world
         .objects
-        .add_components(&PLAYER, crate::model::components::player::LastFolkNpc(npc));
+        .add_components(&PLAYER, data::model::components::player::LastFolkNpc(npc));
     handle_request_bypass_to_server(
         world,
         1,
@@ -111,7 +111,7 @@ fn kill_all(world: &mut World, id: i32, npc_id: i32) {
 pub(super) fn strike_at(world: &mut World, npc: i32, hp_percent: f64) {
     let v = world
         .objects
-        .get_component_mut::<crate::model::components::stats::Vitals>(&npc)
+        .get_component_mut::<data::model::components::stats::Vitals>(&npc)
         .unwrap();
     v.cur_hp = v.max_hp as f64 * hp_percent / 100.0;
     let npc_id = game_loop::npc::npc_id_of(world, npc).unwrap();

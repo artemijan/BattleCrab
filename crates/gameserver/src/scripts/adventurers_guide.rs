@@ -5,7 +5,7 @@
 
 use crate::game_loop::combat::death::shilens_breath;
 use crate::game_loop::quests::{QuestCtx, QuestScript};
-use crate::model::class_names;
+use data::model::class_names;
 
 const ADVENTURERS_GUIDE: [i32; 2] = [32327, 33950];
 

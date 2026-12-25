@@ -3,8 +3,8 @@
 
 use super::*;
 
-use crate::model::components::stats::ExpertisePenalty;
-use crate::network::server_packets::{opcodes, sm_ids};
+use data::model::components::stats::ExpertisePenalty;
+use network::server_packets::{opcodes, sm_ids};
 
 const CASTER: i32 = 3001;
 
@@ -163,7 +163,7 @@ fn recruit_rows_keep_the_last_seen_identity() {
     let _rx = ingame_player(&mut world, 1, CASTER, 0, 0, 0);
     world.recruit_waiting.insert(
         CASTER,
-        crate::model::clan_entry::PledgeWaitingInfo {
+        data::model::clan_entry::PledgeWaitingInfo {
             player_id: CASTER,
             level: 1,
             karma: 0,
@@ -184,7 +184,7 @@ fn recruit_rows_keep_the_last_seen_identity() {
 /// `isSummonSpawn` is parsed off the dist (Birthday Cake 22034).
 #[test]
 fn summon_npc_reads_is_summon_spawn() {
-    use crate::model::skill::effects::SkillEffect;
+    use data::model::skill::effects::SkillEffect;
     let sd = dist::skills();
     let cake = sd.get(22034, 1).expect("Birthday Cake");
     assert!(cake.effects.iter().any(|e| matches!(
@@ -222,7 +222,7 @@ fn a_race_confirm_with_one_pick_missing_is_silent() {
     let (mut world, ..) = test_world();
     world.cfg.general.allow_race = true;
     world.monster_race.race_number = 2;
-    world.monster_race.state = crate::model::monster_race::RaceState::AcceptingBets;
+    world.monster_race.state = data::model::monster_race::RaceState::AcceptingBets;
     add_test_npc(&mut world, 600, 30995, "RaceManager", 70, 0, 0, 0);
     let mut rx = ingame_player(&mut world, 1, 100, 0, 0, 0);
     monster_race::race_bypass(&mut world, 1, 100, 600, "BuyTicket 3");

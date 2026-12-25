@@ -3,7 +3,7 @@
 //! of level 40 or more.
 
 use crate::game_loop::quests::{QuestCtx, QuestScript};
-use crate::network::server_packets::sm_ids;
+use network::server_packets::sm_ids;
 
 const FAME_MANAGERS: [i32; 2] = [
     36479, // Rapidus
@@ -20,7 +20,7 @@ const CLASS_LEVEL: i32 = 2;
 fn player_state(ctx: &QuestCtx) -> (i32, i32, i32, i32) {
     ctx.world
         .objects
-        .get_component::<crate::model::Player>(&ctx.player)
+        .get_component::<data::model::Player>(&ctx.player)
         .map_or((0, 0, 0, 0), |p| {
             (p.fame, p.pk_kills, p.clan_id, p.class_id)
         })
@@ -30,14 +30,14 @@ fn player_state(ctx: &QuestCtx) -> (i32, i32, i32, i32) {
 fn qualifies(ctx: &QuestCtx) -> bool {
     let class_id = player_state(ctx).3;
     ctx.player_level() >= MIN_LEVEL
-        && crate::model::class_names::class_level(class_id) >= CLASS_LEVEL
+        && data::model::class_names::class_level(class_id) >= CLASS_LEVEL
 }
 
 fn spend_fame(ctx: &mut QuestCtx, cost: i32, pk_kills: i32) {
     if let Some(p) = ctx
         .world
         .objects
-        .get_component_mut::<crate::model::Player>(&ctx.player)
+        .get_component_mut::<data::model::Player>(&ctx.player)
     {
         p.fame -= cost;
         p.pk_kills -= pk_kills;

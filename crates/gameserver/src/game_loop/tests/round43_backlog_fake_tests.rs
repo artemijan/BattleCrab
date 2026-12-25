@@ -6,8 +6,8 @@
 //! Deterministic: nothing here rolls.
 
 use super::*;
-use crate::data::NpcData;
 use crate::game_loop::npc::fake_player;
+use data::NpcData;
 
 const ME: i32 = 3001;
 /// `custom/fpc_combat.xml`'s Siegfield (type Monster, aggressive, range 1000).
@@ -134,14 +134,14 @@ fn a_fake_player_striking_a_player_is_flagged_for_a_while() {
     world.cfg.pvp.pvp_normal_time_ms = 120_000;
     world.objects.add_components(
         &EVI_OID,
-        crate::model::components::combat::TargetRef(Some(ME)),
+        data::model::components::combat::TargetRef(Some(ME)),
     );
     fake_player::flag_on_strike(&mut world, EVI_OID, ME);
     assert_eq!(script_value(&world, EVI_OID), 1);
     // The fake player lets go of its target.
     world
         .objects
-        .get_component_mut::<crate::model::components::combat::TargetRef>(&EVI_OID)
+        .get_component_mut::<data::model::components::combat::TargetRef>(&EVI_OID)
         .unwrap()
         .0 = None;
     advance_ticks(&mut world, 60);
@@ -230,7 +230,7 @@ fn a_fake_player_charges_its_shots() {
     let charged = |world: &World| {
         world
             .objects
-            .get_component::<crate::model::components::combat::ChargedShots>(&FPC)
+            .get_component::<data::model::components::combat::ChargedShots>(&FPC)
             .map_or((false, false), |c| (c.soulshot, c.spiritshot))
     };
     crate::game_loop::npc::shots::recharge_shots(&mut world, FPC, true, true);
@@ -293,7 +293,7 @@ fn a_talkable_fake_player_can_be_reported() {
     let (mut world, mut rx) = fake_world();
     world.objects.add_components(
         &ME,
-        crate::model::components::combat::TargetRef(Some(EVI_OID)),
+        data::model::components::combat::TargetRef(Some(EVI_OID)),
     );
     assert!(crate::game_loop::moderation::bot_report::report_bot(
         &mut world, 1, ME
@@ -301,8 +301,8 @@ fn a_talkable_fake_player_can_be_reported() {
     assert!(world.bot_reports.reports.contains_key(&EVI_OID));
     let out = drain(&mut rx);
     assert!(out.contains(&server_packets::system_message_with(
-        crate::network::server_packets::sm_ids::C1_WAS_REPORTED_AS_A_BOT,
-        &[crate::network::server_packets::SmParam::Text("Evi".into())],
+        network::server_packets::sm_ids::C1_WAS_REPORTED_AS_A_BOT,
+        &[network::server_packets::SmParam::Text("Evi".into())],
     )));
 }
 

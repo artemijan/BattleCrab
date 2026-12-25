@@ -23,14 +23,14 @@ use crate::game_loop::character::player_info;
 use crate::game_loop::space::instances;
 use crate::game_loop::space::position::maybe_position;
 use crate::game_loop::{combat, helpers, party};
-use crate::model::Player;
-use crate::model::components::social::DuelRef;
-use crate::model::components::space::Position;
-use crate::model::components::stats::{PlayerVitals, Vitals};
-use crate::model::ticks::ms_to_ticks;
-use crate::network::server_packets::{self, SmParam, sm_ids};
 use crate::scheduler::ScheduledTask;
 use crate::world::World;
+use data::model::Player;
+use data::model::components::social::DuelRef;
+use data::model::components::space::Position;
+use data::model::components::stats::{PlayerVitals, Vitals};
+use data::model::ticks::ms_to_ticks;
+use network::server_packets::{self, SmParam, sm_ids};
 
 /// `Duel.PLAYER_DUEL_DURATION` — 120 s, in 100 ms ticks.
 const DUEL_DURATION_TICKS: u64 = 1200;
@@ -236,7 +236,7 @@ pub(crate) fn can_duel(world: &World, oid: i32) -> Result<(), i16> {
         || crate::game_loop::space::zones::has_zone_flag(
             world,
             oid,
-            crate::data::zone_data::ZoneKind::Peace,
+            data::zone_data::ZoneKind::Peace,
         )
         || crate::game_loop::combat::pvp::active_siege_residence(world, oid).is_some()
         || crate::game_loop::space::zones::in_no_pvp(world, oid)
@@ -348,8 +348,7 @@ pub(crate) fn are_dueling(world: &World, a: i32, b: i32) -> bool {
 /// their party.
 pub(crate) fn handle_request_duel_start(world: &mut World, client_id: u32, body: &[u8]) {
     use crate::game_loop::character::requests;
-    let Some((name, party_duel)) = crate::network::client_packets::combat::read_duel_start(body)
-    else {
+    let Some((name, party_duel)) = network::client_packets::combat::read_duel_start(body) else {
         return;
     };
     let Some(challenger) = world.player_oid(client_id) else {
@@ -365,7 +364,7 @@ pub(crate) fn handle_request_duel_start(world: &mut World, client_id: u32, body:
             || crate::game_loop::space::zones::has_zone_flag(
                 world,
                 challenger,
-                crate::data::zone_data::ZoneKind::Peace,
+                data::zone_data::ZoneKind::Peace,
             )
             || crate::game_loop::combat::pvp::active_siege_residence(world, challenger).is_some()
         {
@@ -560,8 +559,7 @@ fn sm(world: &World, oid: i32, id: i16, params: &[SmParam]) {
 /// decline the pending challenge.
 pub(crate) fn handle_request_duel_answer(world: &mut World, client_id: u32, body: &[u8]) {
     use crate::game_loop::character::requests;
-    let Some((party_duel, response)) =
-        crate::network::client_packets::combat::read_duel_answer(body)
+    let Some((party_duel, response)) = network::client_packets::combat::read_duel_answer(body)
     else {
         return;
     };
@@ -663,7 +661,7 @@ fn add_duel(world: &mut World, a: i32, b: i32, party: bool) {
     let flagged = everyone.iter().any(|&m| {
         world
             .objects
-            .get_component::<crate::model::components::combat::PvpState>(&m)
+            .get_component::<data::model::components::combat::PvpState>(&m)
             .is_some_and(|p| p.flag != 0)
     });
     if flagged {
@@ -908,7 +906,7 @@ fn teleport_party_duel(world: &mut World, duel_id: u32) {
         for oid in team {
             world.objects.add_components(
                 &oid,
-                crate::model::components::space::InstanceId(instance_id),
+                data::model::components::space::InstanceId(instance_id),
             );
             crate::game_loop::death::teleport_player(world, oid, spawn.0, spawn.1, spawn.2);
         }
@@ -1024,7 +1022,7 @@ fn stop_fighting(world: &mut World, duel_id: u32) {
             crate::game_loop::npc::ai::clear_aggro(world, summon);
             world
                 .objects
-                .remove_component::<crate::model::components::summons::SummonCastOrder>(&summon);
+                .remove_component::<data::model::components::summons::SummonCastOrder>(&summon);
             crate::game_loop::npc::ai::set_active_intention(world, summon);
         }
     }
@@ -1034,7 +1032,7 @@ fn stop_fighting(world: &mut World, duel_id: u32) {
 fn pvp_flagged(world: &World, oid: i32) -> bool {
     world
         .objects
-        .get_component::<crate::model::components::combat::PvpState>(&oid)
+        .get_component::<data::model::components::combat::PvpState>(&oid)
         .is_some_and(|p| p.flag != 0)
 }
 
@@ -1057,7 +1055,7 @@ fn in_forbidden_zone(world: &World, oid: i32) -> bool {
         || crate::game_loop::space::zones::has_zone_flag(
             world,
             oid,
-            crate::data::zone_data::ZoneKind::Peace,
+            data::zone_data::ZoneKind::Peace,
         )
         || crate::game_loop::space::zones::in_no_pvp(world, oid)
 }
@@ -1202,7 +1200,7 @@ pub(crate) fn end_duel(world: &mut World, duel_id: u32, result: DuelResult) {
         if duel.defeated.contains(&oid) {
             world
                 .objects
-                .remove_component::<crate::model::components::combat::SkillsDisabled>(&oid);
+                .remove_component::<data::model::components::combat::SkillsDisabled>(&oid);
         }
     }
     // `restorePlayerConditions`. (Java's `PlayerCondition` also has a
@@ -1216,7 +1214,7 @@ pub(crate) fn end_duel(world: &mut World, duel_id: u32, result: DuelResult) {
             }
             world
                 .objects
-                .remove_component::<crate::model::components::space::InstanceId>(&oid);
+                .remove_component::<data::model::components::space::InstanceId>(&oid);
             crate::game_loop::death::teleport_player(world, oid, x, y, z);
         }
         if duel.instance_id != 0 {
@@ -1298,12 +1296,12 @@ pub(crate) fn on_remove_from_party(world: &mut World, oid: i32) {
         if was_defeated {
             world
                 .objects
-                .remove_component::<crate::model::components::combat::SkillsDisabled>(&m);
+                .remove_component::<data::model::components::combat::SkillsDisabled>(&m);
         }
         if let Some((x, y, z)) = spot {
             world
                 .objects
-                .remove_component::<crate::model::components::space::InstanceId>(&m);
+                .remove_component::<data::model::components::space::InstanceId>(&m);
             crate::game_loop::death::teleport_player(world, m, x, y, z);
         }
         player_info::broadcast_user_info(world, m);
@@ -1341,7 +1339,7 @@ pub(crate) fn duel_lethal_guard(world: &mut World, target: i32, damage: f64) -> 
     // lets the player go (`setInDuel(0)`).
     world
         .objects
-        .add_components(&target, crate::model::components::combat::SkillsDisabled);
+        .add_components(&target, data::model::components::combat::SkillsDisabled);
     on_player_defeat(world, duel_id, target);
     true
 }

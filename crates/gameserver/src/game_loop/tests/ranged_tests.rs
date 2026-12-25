@@ -2,10 +2,10 @@
 
 use super::*;
 
-use crate::data::item_data::kinds::{CrystalType, EtcItemType, ItemKind, WeaponType};
-use crate::data::item_data::template::ItemTemplate;
-use crate::model::components::combat::RangedReload;
-use crate::model::inventory::{Inventory, PaperdollSlot};
+use data::item_data::kinds::{CrystalType, EtcItemType, ItemKind, WeaponType};
+use data::item_data::template::ItemTemplate;
+use data::model::components::combat::RangedReload;
+use data::model::inventory::{Inventory, PaperdollSlot};
 
 const ARCHER: i32 = 2001;
 const CID: u32 = 1;
@@ -21,7 +21,7 @@ fn template(item_id: i32, name: &str, kind: ItemKind, body_part: i64) -> ItemTem
         is_oly_restricted: false,
         is_event_restricted: false,
         for_npc: false,
-        commission_item_type: crate::data::item_data::kinds::COMMISSION_OTHER_ITEM,
+        commission_item_type: data::item_data::kinds::COMMISSION_OTHER_ITEM,
         change_weapon_id: 0,
         ensoul_normal_slots: 0,
         ensoul_special_slots: 0,
@@ -31,7 +31,7 @@ fn template(item_id: i32, name: &str, kind: ItemKind, body_part: i64) -> ItemTem
         duration: -1,
         immediate_effect: false,
         ex_immediate_effect: false,
-        default_action: crate::data::item_data::kinds::ActionType::Other,
+        default_action: data::item_data::kinds::ActionType::Other,
         item_id,
         name: name.into(),
         kind,
@@ -56,7 +56,7 @@ fn template(item_id: i32, name: &str, kind: ItemKind, body_part: i64) -> ItemTem
         is_sellable: true,
         is_freightable: false,
         price: 0,
-        handler: crate::data::item_data::kinds::ItemHandler::None,
+        handler: data::item_data::kinds::ItemHandler::None,
         capsuled_items: Vec::new(),
         extractable_count_min: 0,
         extractable_count_max: 0,
@@ -83,7 +83,7 @@ fn bow_world() -> (World, db::CmdRx, UnboundedReceiver<LoginLinkCommand>) {
         BOW_ID,
         "Test Bow",
         ItemKind::Weapon,
-        crate::data::item_data::SLOT_LR_HAND,
+        data::item_data::SLOT_LR_HAND,
     );
     bow.mp_consume = 1;
     world.data.item_data.insert_for_test(bow);
@@ -96,7 +96,7 @@ fn bow_world() -> (World, db::CmdRx, UnboundedReceiver<LoginLinkCommand>) {
         ARROW_ID,
         "Test Arrow",
         ItemKind::Etc,
-        crate::data::item_data::SLOT_L_HAND,
+        data::item_data::SLOT_L_HAND,
     );
     arrow.etc_item_type = EtcItemType::Arrow;
     world.data.item_data.insert_for_test(arrow);
@@ -106,7 +106,7 @@ fn bow_world() -> (World, db::CmdRx, UnboundedReceiver<LoginLinkCommand>) {
         WRONG_GRADE_ARROW,
         "B-grade Arrow",
         ItemKind::Etc,
-        crate::data::item_data::SLOT_L_HAND,
+        data::item_data::SLOT_L_HAND,
     );
     wrong.etc_item_type = EtcItemType::Arrow;
     wrong.crystal_type = CrystalType::B;
@@ -118,7 +118,7 @@ fn bow_world() -> (World, db::CmdRx, UnboundedReceiver<LoginLinkCommand>) {
         INFINITE_ARROW_ID,
         "Infinite Test Quiver",
         ItemKind::Etc,
-        crate::data::item_data::SLOT_L_HAND,
+        data::item_data::SLOT_L_HAND,
     );
     endless.etc_item_type = EtcItemType::Arrow;
     endless.is_infinite = true;
@@ -136,7 +136,7 @@ fn arm_archer(world: &mut World, arrows: i64, arrow_id: i32) {
         inv.equip_item(
             &data.item_data,
             bow_obj,
-            crate::model::inventory::OpenSlots::BEFORE_ENTER_WORLD,
+            data::model::inventory::OpenSlots::BEFORE_ENTER_WORLD,
         );
     }
     if arrows > 0 {
@@ -563,7 +563,7 @@ fn not_enough_mp_is_not_repeated_every_tick() {
     // no weapon range of its own).
     world
         .objects
-        .get_component_mut::<crate::model::components::stats::CombatStats>(&ARCHER)
+        .get_component_mut::<data::model::components::stats::CombatStats>(&ARCHER)
         .unwrap()
         .atk_range = 500;
     add_test_npc(&mut world, NPC_OID, 20001, "Monster", 5, 40, 0, 0);

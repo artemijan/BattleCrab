@@ -6,11 +6,11 @@
 //! removal it is empty when that page has gone. A fence without a name is
 //! called "null". `//gofence` goes to any object.
 
-use crate::data::fence_data::{FenceState, FenceTemplate};
 use crate::game_loop::helpers::{instance_of, nth_arg, send_message};
 use crate::game_loop::space::fences::{self, Fence};
 use crate::game_loop::space::position::maybe_position;
 use crate::world::World;
+use data::fence_data::{FenceState, FenceTemplate};
 
 const PER_PAGE: usize = 10;
 

@@ -5,12 +5,12 @@
 //! Light and the town's Proclaimer, or the Chamberlain of Darkness. A neutral
 //! castle has neither.
 
-use crate::db::DbCommand;
 use crate::game_loop::helpers::send_to_player;
 use crate::game_loop::npc::{despawn_npc_by_oid, spawn_npc_at};
-use crate::model::castle::CastleSide;
-use crate::network::server_packets::ex_castle_state;
 use crate::world::World;
+use data::model::castle::CastleSide;
+use db::DbCommand;
+use network::server_packets::ex_castle_state;
 
 /// `Castle.setSide`: nothing when it is the side already; otherwise store it,
 /// tell everyone online and change the side NPCs.

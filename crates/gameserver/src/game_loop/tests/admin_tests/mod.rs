@@ -34,7 +34,7 @@ fn last_admin_html(packets: &[Vec<u8>]) -> Option<String> {
 fn scan_npc(world: &mut World, oid: i32, gm: i32, dx: i32, dy: i32, dz: i32) {
     const SCAN_MOB: i32 = 47000;
     if world.data.npc_data.get(SCAN_MOB).is_none() {
-        let mut t = crate::data::npc_data::default_template(SCAN_MOB);
+        let mut t = data::npc_data::default_template(SCAN_MOB);
         t.type_name = "Monster".into();
         t.name = "Scan Target".into();
         world.data.npc_data.insert_for_test(t);

@@ -6,8 +6,8 @@ use super::talking_island_tests::{PLAYER, SPOT, npc_here, ti_world};
 use super::*;
 use crate::game_loop::helpers::is_dead;
 use crate::game_loop::upkeep::global_vars;
-use crate::model::components::summons::ServitorOf;
 use crate::scripts::venom;
+use data::model::components::summons::ServitorOf;
 
 fn alive(world: &World, id: i32) -> Vec<i32> {
     let all = world.npcs_with_id(id).iter().copied();
@@ -21,7 +21,7 @@ const GATEKEEPER: i32 = 35506;
 #[test]
 fn venoms_gatekeeper_stays_away_until_venom_lives() {
     let (mut world, _rx) = ti_world(80);
-    world.sieges.insert(8, crate::model::siege::Siege::new(8));
+    world.sieges.insert(8, data::model::siege::Siege::new(8));
     global_vars::set(&mut world, "VenomStatus", 1);
     let line = world
         .data
@@ -113,7 +113,7 @@ fn a_campfire_going_out_sends_every_idle_leader_home() {
     {
         let n = world
             .objects
-            .get_component_mut::<crate::model::npc::Npc>(&leader)
+            .get_component_mut::<data::model::npc::Npc>(&leader)
             .unwrap();
         n.display_effect = 2;
         n.vars.insert("dines".to_string(), 1);
@@ -127,7 +127,7 @@ fn a_campfire_going_out_sends_every_idle_leader_home() {
     assert!(!is_dead(&world, fire));
     let n = world
         .objects
-        .get_component::<crate::model::npc::Npc>(&leader)
+        .get_component::<data::model::npc::Npc>(&leader)
         .unwrap();
     assert_eq!(n.vars.get("dines").copied().unwrap_or(0), 0, "not dining");
     assert_eq!(n.display_effect, 2, "the sign stays up");
@@ -138,8 +138,8 @@ fn a_campfire_going_out_sends_every_idle_leader_home() {
 fn a_dissolved_clan_leaves_its_siege_registrations() {
     let (mut world, _db, _l) = combat_test_world();
     world.clans.insert(10, mk_clan(10, 5));
-    let mut siege = crate::model::siege::Siege::new(3);
-    siege.add_clan(10, crate::model::siege::SiegeClanType::Attacker);
+    let mut siege = data::model::siege::Siege::new(3);
+    siege.add_clan(10, data::model::siege::SiegeClanType::Attacker);
     world.sieges.insert(3, siege);
 
     crate::game_loop::clans::destroy_clan(&mut world, 10);

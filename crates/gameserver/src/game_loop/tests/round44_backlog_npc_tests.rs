@@ -7,9 +7,9 @@
 //! Deterministic: the one drop roll runs on a seeded RNG.
 
 use super::*;
-use crate::data::NpcData;
 use crate::game_loop::npc::fake_player;
-use crate::model::components::commerce::GroundItem;
+use data::NpcData;
+use data::model::components::commerce::GroundItem;
 
 const ME: i32 = 3001;
 /// `custom/fpc_combat.xml`'s Siegfield (type Monster, aggressive).
@@ -116,7 +116,7 @@ fn only_a_player_caster_carries_the_skill_consequences() {
     add_test_npc(&mut world, TOTEM, TOTEM_ID, "EffectPoint", 80, 0, 50, 0);
     register_npc(&mut world, FOLK_ID, "Folk", 80);
     add_test_npc(&mut world, FOLK, FOLK_ID, "Folk", 80, 0, 60, 0);
-    use crate::model::components::summons::SummonerRef;
+    use data::model::components::summons::SummonerRef;
     assert!(caster_has_player(&world, ME));
     assert!(!caster_has_player(&world, MOB), "a monster");
     world.objects.add_components(&TOTEM, SummonerRef(MOB));
@@ -167,7 +167,7 @@ fn a_pvp_on_a_fake_player_is_announced_on_the_announcement_channel() {
     let killer = crate::game_loop::helpers::player_name_or_empty(&world, ME);
     let say = server_packets::creature_say(
         0,
-        crate::enums::ChatType::Announcement,
+        data::enums::ChatType::Announcement,
         "",
         &format!("Siegfield fell to {killer}"),
         None,
@@ -210,7 +210,7 @@ fn a_fighting_fake_guard_is_attacked_on_the_first_click() {
     handle_action(&mut world, 1, &action_body(GUARD, 0));
     world
         .objects
-        .get_component_mut::<crate::model::components::combat::AttackState>(&FAKE_GUARD)
+        .get_component_mut::<data::model::components::combat::AttackState>(&FAKE_GUARD)
         .unwrap()
         .auto_attacking = true;
     handle_action(&mut world, 1, &action_body(FAKE_GUARD, 0));
@@ -222,15 +222,15 @@ fn kill_mob_by_fake(world: &mut World) {
     world
         .data
         .item_data
-        .insert_for_test(crate::data::item_data::template::ItemTemplate {
+        .insert_for_test(data::item_data::template::ItemTemplate {
             item_id: LOOT,
             name: "Loot".into(),
-            kind: crate::data::item_data::kinds::ItemKind::Etc,
+            kind: data::item_data::kinds::ItemKind::Etc,
             is_stackable: true,
-            ..crate::data::item_data::template::ItemTemplate::for_test()
+            ..data::item_data::template::ItemTemplate::for_test()
         });
     let mut t = world.data.npc_data.get(MOB_ID).unwrap().clone();
-    t.drop_list_death = vec![crate::data::npc_data::DropHolder {
+    t.drop_list_death = vec![data::npc_data::DropHolder {
         item_id: LOOT,
         min: 3,
         max: 3,

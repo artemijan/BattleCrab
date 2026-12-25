@@ -9,13 +9,13 @@ use crate::game_loop::net::broadcast;
 use crate::game_loop::npc::cast;
 use crate::game_loop::space::position::maybe_position;
 use crate::game_loop::space::position::pos_of;
-use crate::model::components::social::Quests;
-use crate::model::inventory::Inventory;
-use crate::model::quest::state;
-use crate::model::ticks::ms_to_ticks;
-use crate::network::server_packets;
 use crate::scheduler::ScheduledTask;
 use crate::world::World;
+use data::model::components::social::Quests;
+use data::model::inventory::Inventory;
+use data::model::quest::state;
+use data::model::ticks::ms_to_ticks;
+use network::server_packets;
 
 impl<'w> QuestCtx<'w> {
     /// `Attackable.isSpoiled()` — whether a Spoil landed on the involved NPC.
@@ -23,7 +23,7 @@ impl<'w> QuestCtx<'w> {
     pub fn npc_is_spoiled(&self) -> bool {
         self.world
             .objects
-            .get_component::<crate::model::npc::Npc>(&self.npc)
+            .get_component::<data::model::npc::Npc>(&self.npc)
             .is_some_and(|n| n.spoiler_object_id != 0)
     }
 
@@ -31,7 +31,7 @@ impl<'w> QuestCtx<'w> {
     pub fn npc_spoiler_object_id(&self) -> i32 {
         self.world
             .objects
-            .get_component::<crate::model::npc::Npc>(&self.npc)
+            .get_component::<data::model::npc::Npc>(&self.npc)
             .map(|n| n.spoiler_object_id)
             .unwrap_or(0)
     }
@@ -95,7 +95,7 @@ impl<'w> QuestCtx<'w> {
         let pet = crate::game_loop::servitor::pet_of(self.world, self.player)?;
         self.world
             .objects
-            .get_component::<crate::model::components::summons::PetOf>(&pet)
+            .get_component::<data::model::components::summons::PetOf>(&pet)
             .map(|p| p.collar_object_id)
     }
 
@@ -152,7 +152,7 @@ impl<'w> QuestCtx<'w> {
     /// `isInsideRadius2D/3D` distance.
     pub fn check_if_in_range(&self, other_oid: i32, range: i32, include_z: bool) -> bool {
         use crate::game_loop::helpers::instance_of;
-        use crate::model::components::space::Collision;
+        use data::model::components::space::Collision;
         if instance_of(self.world, self.npc) != instance_of(self.world, other_oid) {
             return false;
         }
@@ -179,7 +179,7 @@ impl<'w> QuestCtx<'w> {
         let pos = |oid: i32| {
             self.world
                 .objects
-                .get_component::<crate::model::components::space::Position>(&oid)
+                .get_component::<data::model::components::space::Position>(&oid)
                 .map(|p| (p.x as f64, p.y as f64, p.z as f64))
         };
         let (Some(a), Some(b)) = (pos(self.npc), pos(other_oid)) else {
@@ -328,7 +328,7 @@ impl<'w> QuestCtx<'w> {
         let at = |oid: i32| {
             self.world
                 .objects
-                .get_component::<crate::model::components::space::Position>(&oid)
+                .get_component::<data::model::components::space::Position>(&oid)
                 .map(|p| (oid, p.x, p.y, p.z))
         };
         let (Some(caster), Some(target)) = (at(caster_oid), at(target_oid)) else {
@@ -376,7 +376,7 @@ impl<'w> QuestCtx<'w> {
     pub fn is_oid_dead(&self, oid: i32) -> bool {
         self.world
             .objects
-            .get_component::<crate::model::components::stats::Vitals>(&oid)
+            .get_component::<data::model::components::stats::Vitals>(&oid)
             .is_none_or(|v| v.dead)
     }
 
@@ -457,7 +457,7 @@ impl<'w> QuestCtx<'w> {
     pub fn npc_spawn_point(&self, npc: i32) -> Option<(i32, i32, i32)> {
         self.world
             .objects
-            .get_component::<crate::model::npc::Npc>(&npc)
+            .get_component::<data::model::npc::Npc>(&npc)
             .map(|npc| npc.spawn_loc)
     }
 
@@ -475,7 +475,7 @@ impl<'w> QuestCtx<'w> {
         }
         self.world.objects.add_components(
             &npc,
-            crate::model::components::summons::SummonerRef(summoner),
+            data::model::components::summons::SummonerRef(summoner),
         );
     }
 
@@ -489,7 +489,7 @@ impl<'w> QuestCtx<'w> {
         let n = self
             .world
             .objects
-            .get_component::<crate::model::npc::Npc>(&npc)?;
+            .get_component::<data::model::npc::Npc>(&npc)?;
         let (t, g, l) = n.spawn_ref;
         let line = self
             .world
@@ -508,7 +508,7 @@ impl<'w> QuestCtx<'w> {
             let spawn = self
                 .world
                 .objects
-                .get_component::<crate::model::components::space::InstanceSpawn>(&npc)?;
+                .get_component::<data::model::components::space::InstanceSpawn>(&npc)?;
             let instance = crate::game_loop::helpers::instance_of(self.world, npc);
             let template = self.world.instances.get(instance)?.template_id;
             self.world
@@ -549,7 +549,7 @@ impl<'w> QuestCtx<'w> {
         if let Some(n) = self
             .world
             .objects
-            .get_component_mut::<crate::model::npc::Npc>(&npc)
+            .get_component_mut::<data::model::npc::Npc>(&npc)
         {
             n.rhand_override = Some(item_id);
         }
@@ -564,7 +564,7 @@ impl<'w> QuestCtx<'w> {
         if let Some(n) = self
             .world
             .objects
-            .get_component_mut::<crate::model::npc::Npc>(&npc)
+            .get_component_mut::<data::model::npc::Npc>(&npc)
         {
             n.lhand_override = Some(item_id);
         }
@@ -575,7 +575,7 @@ impl<'w> QuestCtx<'w> {
     pub fn npc_summoner(&self, npc: i32) -> i32 {
         self.world
             .objects
-            .get_component::<crate::model::components::summons::SummonerRef>(&npc)
+            .get_component::<data::model::components::summons::SummonerRef>(&npc)
             .map_or(0, |s| s.0)
     }
 
@@ -583,7 +583,7 @@ impl<'w> QuestCtx<'w> {
     pub fn npc_title(&self, npc: i32) -> String {
         self.world
             .objects
-            .get_component::<crate::model::npc::Npc>(&npc)
+            .get_component::<data::model::npc::Npc>(&npc)
             .and_then(|n| n.title_override.clone())
             .unwrap_or_default()
     }
@@ -597,7 +597,7 @@ impl<'w> QuestCtx<'w> {
         if let Some(n) = self
             .world
             .objects
-            .get_component_mut::<crate::model::npc::Npc>(&npc)
+            .get_component_mut::<data::model::npc::Npc>(&npc)
         {
             n.name_string = name;
             n.title_string = title;
@@ -752,7 +752,7 @@ impl<'w> QuestCtx<'w> {
     ///
     /// [`Self::summoned_npc_count`]: Self::summoned_npc_count
     fn link_summoned(&mut self, spawned: i32) {
-        use crate::model::components::summons::SummonedNpcs;
+        use data::model::components::summons::SummonedNpcs;
         let npc = self.npc;
         match self.world.objects.get_component_mut::<SummonedNpcs>(&npc) {
             Some(list) => list.0.push(spawned),
@@ -770,7 +770,7 @@ impl<'w> QuestCtx<'w> {
     /// Dead-but-undecayed children still count: Java unlinks at `onDecay`, and
     /// a corpse is still an object here too.
     pub fn summoned_npc_count(&self) -> usize {
-        use crate::model::components::summons::SummonedNpcs;
+        use data::model::components::summons::SummonedNpcs;
         self.world
             .objects
             .get_component::<SummonedNpcs>(&self.npc)
@@ -779,7 +779,7 @@ impl<'w> QuestCtx<'w> {
                     .filter(|oid| {
                         self.world
                             .objects
-                            .has_component::<crate::model::npc::Npc>(oid)
+                            .has_component::<data::model::npc::Npc>(oid)
                     })
                     .count()
             })
@@ -790,7 +790,7 @@ impl<'w> QuestCtx<'w> {
     pub fn npc_var_int(&self, key: &str) -> i32 {
         self.world
             .objects
-            .get_component::<crate::model::npc::Npc>(&self.npc)
+            .get_component::<data::model::npc::Npc>(&self.npc)
             .and_then(|n| n.vars.get(key).copied())
             .unwrap_or(0)
     }
@@ -804,7 +804,7 @@ impl<'w> QuestCtx<'w> {
     pub fn npc_var_int_of(&self, npc: i32, key: &str) -> i32 {
         self.world
             .objects
-            .get_component::<crate::model::npc::Npc>(&npc)
+            .get_component::<data::model::npc::Npc>(&npc)
             .and_then(|n| n.vars.get(key).copied())
             .unwrap_or(0)
     }
@@ -817,7 +817,7 @@ impl<'w> QuestCtx<'w> {
         if let Some(n) = self
             .world
             .objects
-            .get_component_mut::<crate::model::npc::Npc>(&npc)
+            .get_component_mut::<data::model::npc::Npc>(&npc)
         {
             n.vars.insert(key.to_string(), value);
         }
@@ -828,7 +828,7 @@ impl<'w> QuestCtx<'w> {
         self.world
             .objects
             .get_component::<Inventory>(&self.player)
-            .map(|inv| inv.paperdoll_item_id(crate::model::inventory::PaperdollSlot::RHand))
+            .map(|inv| inv.paperdoll_item_id(data::model::inventory::PaperdollSlot::RHand))
             .unwrap_or(0)
     }
 
@@ -844,8 +844,7 @@ impl<'w> QuestCtx<'w> {
         }
         matches!(
             self.world.data.item_data.weapon_type(weapon),
-            crate::data::item_data::kinds::WeaponType::Fist
-                | crate::data::item_data::kinds::WeaponType::DualFist
+            data::item_data::kinds::WeaponType::Fist | data::item_data::kinds::WeaponType::DualFist
         )
     }
 
@@ -882,7 +881,7 @@ impl<'w> QuestCtx<'w> {
         crate::game_loop::npc::say::npc_creature_say(
             self.world,
             self.npc,
-            crate::enums::ChatType::NpcGeneral,
+            data::enums::ChatType::NpcGeneral,
             npc_string_id,
             params,
         );
@@ -902,7 +901,7 @@ impl<'w> QuestCtx<'w> {
     pub fn npc_overhit_damage(&self) -> Option<f64> {
         self.world
             .objects
-            .get_component::<crate::model::components::combat::Overhit>(&self.npc)
+            .get_component::<data::model::components::combat::Overhit>(&self.npc)
             .map(|o| o.damage)
     }
 
@@ -911,7 +910,7 @@ impl<'w> QuestCtx<'w> {
         let Some(list) = self
             .world
             .objects
-            .get_component::<crate::model::npc::AggroList>(&self.npc)
+            .get_component::<data::model::npc::AggroList>(&self.npc)
         else {
             return Vec::new();
         };
@@ -921,7 +920,7 @@ impl<'w> QuestCtx<'w> {
             .filter(|oid| {
                 self.world
                     .objects
-                    .get_component::<crate::model::Player>(oid)
+                    .get_component::<data::model::Player>(oid)
                     .is_some()
             })
             .collect()

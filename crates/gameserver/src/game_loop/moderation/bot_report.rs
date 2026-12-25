@@ -21,12 +21,12 @@
 use crate::game_loop::skills::skill_by_id;
 use rustc_hash::FxHashMap;
 
-use crate::config::bot_report::BotReportConfig;
 use crate::game_loop::clans;
-use crate::model::Player;
-use crate::model::ticks::ms_to_ticks;
-use crate::network::server_packets::{SmParam, sm_ids};
 use crate::world::World;
+use data::config::bot_report::BotReportConfig;
+use data::model::Player;
+use data::model::ticks::ms_to_ticks;
+use network::server_packets::{SmParam, sm_ids};
 
 /// Java `BotReportTable`'s action-block ids. Negative by design: they share a
 /// namespace with real `ActionData.xml` ids, which are non-negative.
@@ -229,8 +229,8 @@ fn check_report(world: &World, reporter_oid: i32, target_oid: i32) -> Result<(),
     // `isInsideZone(PEACE) || isInsideZone(PVP)`: an active siege zone counts
     // as PvP (`SiegeZone.onEnter` sets `ZoneId.PVP` while the siege runs), and
     // a PvP instance as PvP rather than peace, as Java's zone ids have them.
-    use crate::data::zone_data::ZoneKind;
     use crate::game_loop::space::zones::in_zone;
+    use data::zone_data::ZoneKind;
     let protected = in_zone(world, target_oid, ZoneKind::Peace)
         || in_zone(world, target_oid, ZoneKind::Pvp)
         || crate::game_loop::combat::pvp::active_siege_residence(world, target_oid).is_some();
@@ -363,7 +363,7 @@ fn player_ip(world: &World, object_id: i32) -> String {
 pub(crate) fn is_action_blocked(world: &World, player_oid: i32, action_id: i32) -> bool {
     let Some(buffs) = world
         .objects
-        .get_component::<crate::model::components::skills::Buffs>(&player_oid)
+        .get_component::<data::model::components::skills::Buffs>(&player_oid)
     else {
         return false;
     };
@@ -374,7 +374,7 @@ pub(crate) fn is_action_blocked(world: &World, player_oid: i32, action_id: i32) 
             .get(buff.skill_id, 1)
             .is_some_and(|skill| {
                 skill.effects.iter().any(|e| match e {
-                    crate::model::skill::effects::SkillEffect::BlockAction { blocked_actions } => {
+                    data::model::skill::effects::SkillEffect::BlockAction { blocked_actions } => {
                         blocked_actions.contains(&action_id)
                     }
                     _ => false,
@@ -502,9 +502,7 @@ pub(crate) fn save_reports(world: &World) {
                 .map(move |(reporter_id, time)| (*bot_id, *reporter_id, *time))
         })
         .collect();
-    let _ = world
-        .db
-        .send(crate::db::DbCommand::StoreBotReports { rows });
+    let _ = world.db.send(db::DbCommand::StoreBotReports { rows });
 }
 
 /// The most recent occurrence of `BotReportPointsResetHour` (Java builds this

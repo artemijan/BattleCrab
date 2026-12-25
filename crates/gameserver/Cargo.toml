@@ -6,7 +6,10 @@ license.workspace = true
 
 [dependencies]
 commons = { path = "../commons" }
-models = { path = "../models" }
+data = { path = "../data" }
+geo = { path = "../geo" }
+db = { path = "../db" }
+network = { path = "../network" }
 rand.workspace = true
 tokio.workspace = true
 bytes.workspace = true
@@ -14,34 +17,32 @@ bevy_ecs.workspace = true
 tracing.workspace = true
 # Audit records are NDJSON, built at the call site with `json!`.
 serde_json.workspace = true
-# The derives the datapack snapshot cache (`data::snapshot`) needs.
-serde.workspace = true
 quick-xml.workspace = true
 regex.workspace = true
-if-addrs.workspace = true
-memmap2.workspace = true
 mimalloc.workspace = true
 libmimalloc-sys.workspace = true
 rustc-hash.workspace = true
-enum-ordinalize.workspace = true
 
 [dev-dependencies]
 # Tests still assert with SQL and build fixtures; the crate itself no longer
-# speaks it — every statement goes through `models`.
+# speaks it — every statement goes through `entities`.
 sqlx.workspace = true
 commons = { path = "../commons" }
 loginserver = { path = "../loginserver" }
 migration = { path = "../migration" }
-models = { path = "../models" }
+entities = { path = "../entities" }
+# The fixtures the unit tests build on (`data::dist`, the `*_for_test`
+# inserters, `OutboundTx::from(sender)`): `cfg(test)` does not reach into
+# another crate, so they sit behind these features.
+data = { path = "../data", features = ["test-support"] }
+network = { path = "../network", features = ["test-support"] }
 num-bigint-dig.workspace = true
-# The datapack snapshot cache's encoding (`data::snapshot`, test-only).
-postcard.workspace = true
 criterion = "0.5"
 
 [features]
 # Exposes `game_loop::bench_api` (world builder + tick-system wrappers) to
 # the `tick` bench. Never enabled by normal builds.
-bench-api = []
+bench-api = ["data/bench-api"]
 
 [[bench]]
 name = "tick"

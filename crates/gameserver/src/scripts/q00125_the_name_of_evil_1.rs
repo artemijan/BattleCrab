@@ -12,7 +12,7 @@
 //! (a copy-paste slip); Balu answers with his own `32120-18.html`.
 
 use crate::game_loop::quests::{QuestCtx, QuestScript};
-use crate::network::server_packets::quest_sounds;
+use network::server_packets::quest_sounds;
 
 // NPCs
 const MUSHIKA: i32 = 32114;

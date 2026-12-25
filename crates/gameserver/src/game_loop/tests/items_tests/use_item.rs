@@ -2,11 +2,11 @@
 //! equipment-slot checks, and the GM's click on another player's item.
 
 use super::*;
-use crate::data::item_data::kinds::{ActionType, ItemKind};
-use crate::data::item_data::template::ItemTemplate;
-use crate::data::item_data::{SLOT_DECO, SLOT_R_HAND};
 use crate::game_loop::tests::skill_shield_tests::gear;
-use crate::model::inventory::Inventory;
+use data::item_data::kinds::{ActionType, ItemKind};
+use data::item_data::template::ItemTemplate;
+use data::item_data::{SLOT_DECO, SLOT_R_HAND};
+use data::model::inventory::Inventory;
 
 const PLAYER: i32 = 3001;
 
@@ -31,7 +31,7 @@ fn a_store_owner_cannot_use_items() {
     give_item(&mut world, PLAYER, 50_001, 7701, 1);
     world
         .objects
-        .get_component_mut::<crate::model::Player>(&PLAYER)
+        .get_component_mut::<data::model::Player>(&PLAYER)
         .unwrap()
         .store_type = 1;
     drain(&mut rx);
@@ -93,7 +93,7 @@ fn a_talisman_needs_a_slot() {
     // Before `EnterWorld`, `PlayerStat` reports the maximum slots.
     world
         .objects
-        .get_component_mut::<crate::model::Player>(&PLAYER)
+        .get_component_mut::<data::model::Player>(&PLAYER)
         .unwrap()
         .entered_world = true;
     drain(&mut rx);
@@ -135,7 +135,7 @@ fn a_gm_click_on_another_player_s_item_uses_it_for_them() {
 /// once, ahead of the `InventoryUpdate`.
 #[test]
 fn unequip_by_slot_says_the_item_came_off() {
-    use crate::model::inventory::PaperdollSlot;
+    use data::model::inventory::PaperdollSlot;
 
     let (mut world, ..) = test_world();
     let mut rx = ingame_player(&mut world, 1, PLAYER, 0, 0, 0);

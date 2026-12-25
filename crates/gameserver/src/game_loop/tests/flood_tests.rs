@@ -4,10 +4,10 @@
 //! that it is actually *wired* to every packet Java protects.
 
 use super::*;
-use crate::config::flood_protector::{FloodAction, FloodProtectorsConfig};
 use crate::game_loop::client::flood;
-use crate::network::client_packets::ex_opcodes as exop;
 use commons::config::PropertiesParser;
+use data::config::flood_protector::{FloodAction, FloodProtectorsConfig};
+use network::client_packets::ex_opcodes as exop;
 
 /// Overwrite the world's flood config from an ini body, so a test sets exactly
 /// the keys it cares about and inherits Java's code defaults for the rest.
@@ -219,7 +219,7 @@ fn the_ex_packet_path_is_gated_by_sub_opcode() {
 #[test]
 fn the_dist_config_throttles_a_burst_and_then_reopens() {
     let (mut world, ..) = test_world();
-    world.cfg.flood_protector = FloodProtectorsConfig::load_from(crate::data::DIST_GAME);
+    world.cfg.flood_protector = FloodProtectorsConfig::load_from(data::DIST_GAME);
     assert_eq!(
         world
             .cfg

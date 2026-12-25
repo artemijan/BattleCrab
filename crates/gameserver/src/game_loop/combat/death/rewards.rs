@@ -2,9 +2,6 @@ use super::add_exp_and_sp;
 use super::award_raid_points;
 use super::consume_kill_vitality;
 use super::overhit_bonus;
-use crate::data::item_data::ADENA_ID;
-use crate::data::npc_data::DropHolder;
-use crate::data::npc_data::NpcTemplate;
 use crate::game_loop::character::inventory;
 use crate::game_loop::clans::clan_of_or_zero;
 use crate::game_loop::helpers::client_for_player;
@@ -12,18 +9,21 @@ use crate::game_loop::helpers::{send_sm_to_client, send_to_client};
 use crate::game_loop::items::ground_items::drop_item_from_npc;
 use crate::game_loop::space::position::maybe_position;
 use crate::game_loop::space::position::region_cell_of;
-use crate::model::Player;
-use crate::model::components::space::Position;
-use crate::model::components::stats::Vitals;
-use crate::model::formulas;
-use crate::model::region::regions_adjacent;
-use crate::network::server_packets;
-use crate::network::server_packets::SmParam;
-use crate::network::server_packets::sm_ids;
 use crate::world::World;
+use data::item_data::ADENA_ID;
+use data::model::Player;
+use data::model::components::space::Position;
+use data::model::components::stats::Vitals;
+use data::model::formulas;
+use data::model::region::regions_adjacent;
+use data::npc_data::DropHolder;
+use data::npc_data::NpcTemplate;
+use network::server_packets;
+use network::server_packets::SmParam;
+use network::server_packets::sm_ids;
 
-use crate::network::server_packets::sm_ids::C1_DIED_AND_DROPPED_S3_S2_S;
-use crate::network::server_packets::sm_ids::YOU_HAVE_DROPPED_S1;
+use network::server_packets::sm_ids::C1_DIED_AND_DROPPED_S3_S2_S;
+use network::server_packets::sm_ids::YOU_HAVE_DROPPED_S1;
 
 /// `Attackable.calculateRewards`: XP/SP shares from the aggro list, and the
 /// drops to the top damage dealer — or to the leader of the party that
@@ -32,7 +32,7 @@ use crate::network::server_packets::sm_ids::YOU_HAVE_DROPPED_S1;
 pub(crate) fn calculate_rewards(world: &mut World, npc_oid: i32, killer_oid: i32) {
     let Some(npc) = world
         .objects
-        .get_component::<crate::model::npc::Npc>(&npc_oid)
+        .get_component::<data::model::npc::Npc>(&npc_oid)
     else {
         return;
     };
@@ -54,7 +54,7 @@ pub(crate) fn calculate_rewards(world: &mut World, npc_oid: i32, killer_oid: i32
     let is_champion = world.cfg.champion.enable
         && world
             .objects
-            .get_component::<crate::model::npc::Npc>(&npc_oid)
+            .get_component::<data::model::npc::Npc>(&npc_oid)
             .is_some_and(|n| n.champion);
     // `_isRaid`, the `isBoss` of `getVitalityPoints(level, exp, _isRaid)`: the
     // two boss classes set it in their constructors, `Monster.onSpawn` on a
@@ -87,7 +87,7 @@ pub(crate) fn calculate_rewards(world: &mut World, npc_oid: i32, killer_oid: i32
     let entries: Vec<(i32, f64)> = {
         let Some(aggro) = world
             .objects
-            .get_component::<crate::model::npc::AggroList>(&npc_oid)
+            .get_component::<data::model::npc::AggroList>(&npc_oid)
         else {
             return;
         };
@@ -145,7 +145,7 @@ pub(crate) fn calculate_rewards(world: &mut World, npc_oid: i32, killer_oid: i32
         }
         let Some(pid) = world
             .objects
-            .get_component::<crate::model::components::social::PartyRef>(&dealer_oid)
+            .get_component::<data::model::components::social::PartyRef>(&dealer_oid)
             .map(|r| r.0)
         else {
             continue;
@@ -201,13 +201,13 @@ pub(crate) fn calculate_rewards(world: &mut World, npc_oid: i32, killer_oid: i32
         // while alive and keeps whatever Plunder left.
         let spoiled = world
             .objects
-            .get_component::<crate::model::npc::Npc>(&npc_oid)
+            .get_component::<data::model::npc::Npc>(&npc_oid)
             .is_some_and(|n| n.spoiler_object_id != 0 && !n.plundered);
         if spoiled {
             let sweep = roll_spoil_drops(world, &t, looter);
             if let Some(npc) = world
                 .objects
-                .get_component_mut::<crate::model::npc::Npc>(&npc_oid)
+                .get_component_mut::<data::model::npc::Npc>(&npc_oid)
             {
                 // `_sweepItems.set(...)`: `null`/empty → `isSweepActive()` false.
                 npc.sweep_items = if sweep.is_empty() { None } else { Some(sweep) };
@@ -248,7 +248,7 @@ pub(crate) fn calculate_rewards(world: &mut World, npc_oid: i32, killer_oid: i32
             };
             let party_id = world
                 .objects
-                .get_component::<crate::model::components::social::PartyRef>(&looter)
+                .get_component::<data::model::components::social::PartyRef>(&looter)
                 .map(|r| r.0);
             // `isFlying()` sits beside the item-id list at the head of
             // Java's test: a flying mob's drops never touch the ground.
@@ -317,7 +317,7 @@ pub(crate) fn calculate_rewards(world: &mut World, npc_oid: i32, killer_oid: i32
     // player pays none either (`_mustGiveExpSp && !isFakePlayer()`).
     if world
         .objects
-        .get_component::<crate::model::npc::Npc>(&npc_oid)
+        .get_component::<data::model::npc::Npc>(&npc_oid)
         .is_some_and(|n| !n.must_reward_exp_sp)
         || crate::game_loop::npc::fake_player::is_fake(world, npc_oid)
     {
@@ -340,7 +340,7 @@ pub(crate) fn calculate_rewards(world: &mut World, npc_oid: i32, killer_oid: i32
         }
         let party_id = world
             .objects
-            .get_component::<crate::model::components::social::PartyRef>(&player_oid)
+            .get_component::<data::model::components::social::PartyRef>(&player_oid)
             .map(|r| r.0);
         let Some(party_id) = party_id else {
             // Solo branch.
@@ -487,7 +487,7 @@ pub(crate) fn calculate_rewards(world: &mut World, npc_oid: i32, killer_oid: i32
         // who landed the over-hit earns it here.
         let over_hitter = world
             .objects
-            .get_component::<crate::model::components::combat::Overhit>(&npc_oid)
+            .get_component::<data::model::components::combat::Overhit>(&npc_oid)
             .map(|oh| {
                 crate::game_loop::servitor::owner_of(world, oh.attacker).unwrap_or(oh.attacker)
             });
@@ -559,7 +559,7 @@ fn chest_drop_template(world: &World, npc_oid: i32, t: &NpcTemplate) -> Option<N
     }
     if world
         .objects
-        .get_component::<crate::model::npc::Npc>(&npc_oid)
+        .get_component::<data::model::npc::Npc>(&npc_oid)
         .is_some_and(|n| n.special_drop)
     {
         return None;
@@ -605,7 +605,7 @@ struct DropCtx {
     raid_amount_mult: f64,
     by_id_chance: rustc_hash::FxHashMap<i32, f64>,
     by_id_amount: rustc_hash::FxHashMap<i32, f64>,
-    champion_cfg: crate::config::ChampionConfig,
+    champion_cfg: data::config::ChampionConfig,
     /// The killer's `BONUS_DROP_RATE`, `BONUS_DROP_AMOUNT`, `BONUS_DROP_ADENA`
     /// and `BONUS_SPOIL_RATE` multipliers.
     bonus_rate: f64,
@@ -1088,10 +1088,10 @@ fn drop_ctx(
         by_id_chance: r.drop_chance_by_id.clone(),
         by_id_amount: r.drop_amount_by_id.clone(),
         champion_cfg: world.cfg.champion.clone(),
-        bonus_rate: bonus(crate::model::stats::Stat::BonusDropRate),
-        bonus_amount: bonus(crate::model::stats::Stat::BonusDropAmount),
-        bonus_adena: bonus(crate::model::stats::Stat::BonusDropAdena),
-        bonus_spoil: bonus(crate::model::stats::Stat::BonusSpoilRate),
+        bonus_rate: bonus(data::model::stats::Stat::BonusDropRate),
+        bonus_amount: bonus(data::model::stats::Stat::BonusDropAmount),
+        bonus_adena: bonus(data::model::stats::Stat::BonusDropAdena),
+        bonus_spoil: bonus(data::model::stats::Stat::BonusSpoilRate),
     };
     Some(ctx)
 }
@@ -1291,7 +1291,7 @@ pub(crate) fn give_item(world: &mut World, player_oid: i32, item_id: i32, count:
 /// populated on this dist). The clan-war exemption — a clean victim killed by
 /// a war enemy drops nothing — is the first gate below.
 pub(crate) fn on_die_drop_item(world: &mut World, victim_oid: i32, killer_oid: i32) {
-    use crate::data::item_data;
+    use data::item_data;
 
     // `onDieDropItem`'s first gate: a clean (reputation >= 0) victim whose
     // clan is at war with the killer's drops nothing — war deaths are free.
@@ -1320,7 +1320,7 @@ pub(crate) fn on_die_drop_item(world: &mut World, victim_oid: i32, killer_oid: i
         && (crate::game_loop::space::zones::has_zone_flag(
             world,
             victim_oid,
-            crate::data::zone_data::ZoneKind::Pvp,
+            data::zone_data::ZoneKind::Pvp,
         ) || crate::game_loop::combat::pvp::active_siege_residence(world, victim_oid).is_some())
     {
         return;
@@ -1375,7 +1375,7 @@ pub(crate) fn on_die_drop_item(world: &mut World, victim_oid: i32, killer_oid: i
     // item id can differ.
     let candidates: Vec<(i32, i32, i64, i32, i32)> = world
         .objects
-        .get_component::<crate::model::inventory::Inventory>(&victim_oid)
+        .get_component::<data::model::inventory::Inventory>(&victim_oid)
         .map(|inv| {
             inv.items()
                 .iter()
@@ -1417,7 +1417,7 @@ pub(crate) fn on_die_drop_item(world: &mut World, victim_oid: i32, killer_oid: i
         // (`AltAllowAugmentTrade`) or one with a visual id never scatters.
         let dropable = world
             .objects
-            .get_component::<crate::model::inventory::Inventory>(&victim_oid)
+            .get_component::<data::model::inventory::Inventory>(&victim_oid)
             .and_then(|inv| inv.by_object_id(obj_id))
             .is_some_and(|it| {
                 crate::game_loop::items::item_lock::is_dropable(world, victim_oid, it, t)
@@ -1450,7 +1450,7 @@ pub(crate) fn on_die_drop_item(world: &mut World, victim_oid: i32, killer_oid: i
         }
         let equipped = world
             .objects
-            .get_component::<crate::model::inventory::Inventory>(&victim_oid)
+            .get_component::<data::model::inventory::Inventory>(&victim_oid)
             .is_some_and(|inv| inv.paperdoll_slot_of(obj_id).is_some());
         let chance = if equipped {
             if t.type2 == item_data::TYPE2_WEAPON {
@@ -1468,7 +1468,7 @@ pub(crate) fn on_die_drop_item(world: &mut World, victim_oid: i32, killer_oid: i
         if equipped
             && let Some(inv) = world
                 .objects
-                .get_component_mut::<crate::model::inventory::Inventory>(&victim_oid)
+                .get_component_mut::<data::model::inventory::Inventory>(&victim_oid)
         {
             inv.unequip_item(obj_id);
             dropped_equipped = true;
@@ -1484,11 +1484,11 @@ pub(crate) fn on_die_drop_item(world: &mut World, victim_oid: i32, killer_oid: i
         }
         let src = world
             .objects
-            .get_component::<crate::model::inventory::Inventory>(&victim_oid)
+            .get_component::<data::model::inventory::Inventory>(&victim_oid)
             .and_then(|inv| inv.by_object_id(obj_id).copied());
         if let Some(inv) = world
             .objects
-            .get_component_mut::<crate::model::inventory::Inventory>(&victim_oid)
+            .get_component_mut::<data::model::inventory::Inventory>(&victim_oid)
         {
             inv.remove_item(item_id, count);
         }

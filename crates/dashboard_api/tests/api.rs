@@ -12,8 +12,8 @@ use axum::body::Body;
 use axum::http::{Request, StatusCode, header};
 use dashboard_api::config::DashboardConfig;
 use dashboard_api::state::App;
+use entities::sea_orm::DatabaseConnection;
 use http_body_util::BodyExt;
-use models::sea_orm::DatabaseConnection;
 use tower::ServiceExt;
 
 mod sql;

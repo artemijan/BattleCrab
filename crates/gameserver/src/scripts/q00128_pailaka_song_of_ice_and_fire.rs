@@ -5,7 +5,7 @@
 //! the start button. F237: the pay was there for any button, at any step.
 
 use crate::game_loop::quests::{QuestCtx, QuestScript};
-use crate::network::server_packets::quest_sounds;
+use network::server_packets::quest_sounds;
 
 const ADLER1: i32 = 32497;
 const ADLER2: i32 = 32510;

@@ -22,8 +22,8 @@
 
 use crate::game_loop::character::subclass;
 use crate::game_loop::quests::{QuestCtx, QuestScript};
-use crate::model::class_names;
-use crate::network::server_packets::{self, SmParam, sm_ids};
+use data::model::class_names;
+use network::server_packets::{self, SmParam, sm_ids};
 
 const RAINA: i32 = 33491;
 
@@ -277,7 +277,7 @@ impl QuestScript for Raina {
                 subclass::send_subjob_info(
                     ctx.world,
                     ctx.player,
-                    crate::network::enter_world::SUBJOB_NEW_SLOT_USED,
+                    network::enter_world::SUBJOB_NEW_SLOT_USED,
                 );
                 ctx.send_sm(sm_ids::THE_NEW_SUBCLASS_HAS_BEEN_ADDED);
                 send_page(ctx, "addSuccess.html", &[]);
@@ -321,7 +321,7 @@ impl QuestScript for Raina {
                     subclass::send_subjob_info(
                         ctx.world,
                         ctx.player,
-                        crate::network::enter_world::SUBJOB_CLASS_CHANGED,
+                        network::enter_world::SUBJOB_CLASS_CHANGED,
                     );
                     send_page(ctx, "reawakenSuccess.html", &[]);
                     refresh_dual_skills(ctx);
@@ -351,7 +351,7 @@ impl QuestScript for Raina {
                     subclass::send_subjob_info(
                         ctx.world,
                         ctx.player,
-                        crate::network::enter_world::SUBJOB_NEW_SLOT_USED,
+                        network::enter_world::SUBJOB_NEW_SLOT_USED,
                     );
                     ctx.send_sm(sm_ids::THE_NEW_SUBCLASS_HAS_BEEN_ADDED);
                     send_page(ctx, "addSuccess.html", &[]);
@@ -408,7 +408,7 @@ fn replace_step(ctx: &mut QuestCtx, step: i32, reply: i32, keep_progress: bool) 
             let old = ctx
                 .world
                 .objects
-                .get_component::<crate::model::Player>(&ctx.player)
+                .get_component::<data::model::Player>(&ctx.player)
                 .and_then(|p| {
                     p.live_subclasses()
                         .into_iter()
@@ -430,7 +430,7 @@ fn replace_step(ctx: &mut QuestCtx, step: i32, reply: i32, keep_progress: bool) 
             subclass::send_subjob_info(
                 ctx.world,
                 ctx.player,
-                crate::network::enter_world::SUBJOB_CLASS_CHANGED,
+                network::enter_world::SUBJOB_CLASS_CHANGED,
             );
             send_page(ctx, "addSuccess.html", &[]);
             ctx.send_sm(sm_ids::THE_NEW_SUBCLASS_HAS_BEEN_ADDED);
@@ -459,7 +459,7 @@ pub(super) fn upgrade_to_dual(ctx: &mut QuestCtx) {
     if let Some(p) = ctx
         .world
         .objects
-        .get_component_mut::<crate::model::Player>(&ctx.player)
+        .get_component_mut::<data::model::Player>(&ctx.player)
     {
         let index = p.class_index;
         if let Some(s) = p.subclasses.iter_mut().find(|s| s.class_index == index) {
@@ -474,7 +474,7 @@ pub(super) fn upgrade_to_dual(ctx: &mut QuestCtx) {
     subclass::send_subjob_info(
         ctx.world,
         ctx.player,
-        crate::network::enter_world::SUBJOB_CLASS_CHANGED,
+        network::enter_world::SUBJOB_CLASS_CHANGED,
     );
     ctx.broadcast_social_action(LEVEL_UP);
 }
@@ -553,7 +553,7 @@ fn ertheia_dual_ok(ctx: &QuestCtx) -> bool {
 fn reawaken_ok(ctx: &QuestCtx) -> bool {
     ctx.world
         .objects
-        .get_component::<crate::model::Player>(&ctx.player)
+        .get_component::<data::model::Player>(&ctx.player)
         .is_some_and(|p| p.has_dual_class() && p.is_dual_class_active())
         && ctx.is_in_category("SIXTH_CLASS_GROUP")
 }
@@ -588,7 +588,7 @@ fn have_done_quest(ctx: &QuestCtx, ertheia: bool) -> bool {
 fn all_subclasses_leveled(ctx: &QuestCtx) -> bool {
     ctx.world
         .objects
-        .get_component::<crate::model::Player>(&ctx.player)
+        .get_component::<data::model::Player>(&ctx.player)
         .is_none_or(|p| p.live_subclasses().iter().all(|s| s.level >= 75))
 }
 
@@ -597,7 +597,7 @@ fn all_subclasses_leveled(ctx: &QuestCtx) -> bool {
 fn player_flags(ctx: &QuestCtx) -> (bool, bool) {
     ctx.world
         .objects
-        .get_component::<crate::model::Player>(&ctx.player)
+        .get_component::<data::model::Player>(&ctx.player)
         .map_or((false, false), |p| {
             (p.has_dual_class(), p.is_subclass_active())
         })
@@ -606,14 +606,14 @@ fn player_flags(ctx: &QuestCtx) -> (bool, bool) {
 fn subclass_count(ctx: &QuestCtx) -> i32 {
     ctx.world
         .objects
-        .get_component::<crate::model::Player>(&ctx.player)
+        .get_component::<data::model::Player>(&ctx.player)
         .map_or(0, |p| p.subclasses.len() as i32)
 }
 
 fn current_index(ctx: &QuestCtx) -> i32 {
     ctx.world
         .objects
-        .get_component::<crate::model::Player>(&ctx.player)
+        .get_component::<data::model::Player>(&ctx.player)
         .map_or(0, |p| p.class_index)
 }
 
@@ -622,11 +622,11 @@ fn slot_index(ctx: &QuestCtx, key: &str) -> Option<i32> {
     let held = ctx
         .world
         .objects
-        .get_component::<crate::model::npc::Npc>(&ctx.npc)
+        .get_component::<data::model::npc::Npc>(&ctx.npc)
         .and_then(|n| n.vars.get(key).copied())?;
     ctx.world
         .objects
-        .get_component::<crate::model::Player>(&ctx.player)
+        .get_component::<data::model::Player>(&ctx.player)
         .filter(|p| {
             p.subclasses
                 .iter()
@@ -649,7 +649,7 @@ fn subclasses_for(ctx: &QuestCtx, class_id: i32) -> Vec<i32> {
     let Some(p) = ctx
         .world
         .objects
-        .get_component::<crate::model::Player>(&ctx.player)
+        .get_component::<data::model::Player>(&ctx.player)
     else {
         return Vec::new();
     };
@@ -692,7 +692,7 @@ fn base_for_subclassing(ctx: &QuestCtx) -> i32 {
     let mut base = ctx
         .world
         .objects
-        .get_component::<crate::model::Player>(&ctx.player)
+        .get_component::<data::model::Player>(&ctx.player)
         .map_or(0, |p| p.base_class_id);
     let cats = &ctx.world.data.categories;
     while [
@@ -717,7 +717,7 @@ fn available_subclasses(ctx: &QuestCtx) -> Vec<i32> {
     let held: Vec<i32> = ctx
         .world
         .objects
-        .get_component::<crate::model::Player>(&ctx.player)
+        .get_component::<data::model::Player>(&ctx.player)
         .map(|p| p.subclasses.iter().map(|s| s.class_id).collect())
         .unwrap_or_default();
     subclasses_for(ctx, base_for_subclassing(ctx))
@@ -737,7 +737,7 @@ fn dual_classes(ctx: &QuestCtx, group: Option<&str>) -> Vec<i32> {
     let (base, current) = ctx
         .world
         .objects
-        .get_component::<crate::model::Player>(&ctx.player)
+        .get_component::<data::model::Player>(&ctx.player)
         .map_or((-1, -1), |p| (p.base_class_id, p.class_id));
     DUAL_CLASS_LIST
         .iter()
@@ -780,7 +780,7 @@ fn class_rows(classes: &[i32], ask: i32) -> String {
 fn slot_rows(ctx: &QuestCtx, ask: i32) -> String {
     ctx.world
         .objects
-        .get_component::<crate::model::Player>(&ctx.player)
+        .get_component::<data::model::Player>(&ctx.player)
         .map(|p| {
             p.subclasses
                 .iter()

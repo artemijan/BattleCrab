@@ -6,14 +6,14 @@
 //! `decreaseShilensBreathDebuff` and `setShilensBreathDebuffLevel` (the
 //! Adventurers' Guide and Black Judge "weaken" service).
 
-use crate::data::zone_data::ZoneKind;
 use crate::game_loop::helpers;
-use crate::model::Player;
-use crate::model::components::stats::StatModifiers;
-use crate::model::skill::effect_flag;
-use crate::model::stats::Stat;
-use crate::network::server_packets::{self, SmParam, sm_ids};
 use crate::world::World;
+use data::model::Player;
+use data::model::components::stats::StatModifiers;
+use data::model::skill::effect_flag;
+use data::model::stats::Stat;
+use data::zone_data::ZoneKind;
+use network::server_packets::{self, SmParam, sm_ids};
 
 /// `CommonSkill.SHILENS_BREATH`.
 pub(crate) const SHILENS_BREATH: i32 = 14571;
@@ -22,7 +22,7 @@ pub(crate) const SHILENS_BREATH: i32 = 14571;
 pub(crate) fn level(world: &World, player_oid: i32) -> i32 {
     world
         .objects
-        .get_component::<crate::model::components::skills::Buffs>(&player_oid)
+        .get_component::<data::model::components::skills::Buffs>(&player_oid)
         .and_then(|b| b.0.iter().find(|e| e.skill_id == SHILENS_BREATH))
         .map_or(0, |e| e.skill_level)
 }
@@ -78,7 +78,7 @@ pub(crate) fn on_death(world: &mut World, player_oid: i32, killer_oid: i32) {
         world
             .objects
             .get_component::<StatModifiers>(&player_oid)
-            .map_or(1.0, |m| crate::model::stat_finalize::finalize(m, stat, 1.0))
+            .map_or(1.0, |m| data::model::stat_finalize::finalize(m, stat, 1.0))
     });
     let always = template.is_some_and(|t| t.death_penalty);
     let chance = f64::from(world.cfg.character.death_penalty_chance) * percent;

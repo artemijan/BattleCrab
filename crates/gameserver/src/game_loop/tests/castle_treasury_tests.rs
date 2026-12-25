@@ -5,17 +5,17 @@
 use super::*;
 use crate::game_loop::character::inventory;
 
-use crate::data::item_data::ADENA_ID;
-use crate::data::multisell_data::{Ingredient, MultisellEntry, MultisellList, Product};
-use crate::data::zone_data::{Zone, ZoneKind};
 use crate::game_loop::commerce::multisell;
 use crate::game_loop::commerce::shop;
 use crate::game_loop::siege::treasury::{
     add_to_treasury, add_to_treasury_no_tax, npc_tax_castle, tax_percent, treasury,
 };
-use crate::model::castle::{Castle, CastleSide, TaxType};
-use crate::model::clan::Clan;
-use crate::model::components::commerce::ActiveMultisell;
+use data::item_data::ADENA_ID;
+use data::model::castle::{Castle, CastleSide, TaxType};
+use data::model::clan::Clan;
+use data::model::components::commerce::ActiveMultisell;
+use data::multisell_data::{Ingredient, MultisellEntry, MultisellList, Product};
+use data::zone_data::{Zone, ZoneKind};
 
 const GLUDIO: i32 = 1;
 const ADEN: i32 = 5;
@@ -500,7 +500,7 @@ fn the_vault_gates_on_ownership() {
 /// can't pay loses the function (Java `CastleFunction.FunctionTask`).
 #[test]
 fn castle_functions_buy_renew_and_lapse() {
-    use crate::model::castle::FUNC_RESTORE_HP;
+    use data::model::castle::FUNC_RESTORE_HP;
     let (mut world, mut rx) = chamberlain_vault_world();
     own_as_leader(&mut world, GLUDIO, 500);
     inventory::add_inventory_item(&mut world, 100, ADENA_ID, 50_000);
@@ -631,8 +631,8 @@ fn trap_upgrade_pays_once_and_remembers_the_level() {
 /// The regen consumer: HP level 300 → ×3, MP level 40 → ×1.4 (F260).
 #[test]
 fn the_rented_functions_speed_up_recovery_in_the_castle() {
-    use crate::data::spawn_data::{Territory, ZoneForm};
-    use crate::data::zone_data::{Zone, ZoneKind};
+    use data::spawn_data::{Territory, ZoneForm};
+    use data::zone_data::{Zone, ZoneKind};
     let (mut world, _rx) = chamberlain_vault_world();
     own_as_leader(&mut world, GLUDIO, 500);
     world.data.zone_data.insert(Zone {

@@ -6,12 +6,12 @@
 use super::*;
 
 use crate::game_loop::skills::effects::maybe_buff_level;
-use crate::model::components::combat::Casting;
-use crate::model::components::space::GroundSkillTarget;
-use crate::model::components::stats::Vitals;
-use crate::model::skill::Skill;
-use crate::model::skill::effects::SkillEffect;
-use crate::model::skill::target::{AffectObject, AffectScope, OperateType, TargetType};
+use data::model::components::combat::Casting;
+use data::model::components::space::GroundSkillTarget;
+use data::model::components::stats::Vitals;
+use data::model::skill::Skill;
+use data::model::skill::effects::SkillEffect;
+use data::model::skill::target::{AffectObject, AffectScope, OperateType, TargetType};
 
 const CASTER: i32 = 2001;
 const CID: u32 = 1;

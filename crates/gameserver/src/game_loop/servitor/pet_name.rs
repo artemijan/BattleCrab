@@ -4,9 +4,9 @@
 
 use crate::game_loop::helpers::{send_message, send_sm_bare_to_client};
 use crate::game_loop::servitor::pet::{pet_name, pet_of};
-use crate::model::components::summons::{PetOf, PlayerPets};
-use crate::network::server_packets::sm_ids;
 use crate::world::World;
+use data::model::components::summons::{PetOf, PlayerPets};
+use network::server_packets::sm_ids;
 
 /// The pet's collar object id and item id.
 fn collar_of(world: &World, pet_oid: i32, owner: i32) -> Option<(i32, i32)> {
@@ -46,7 +46,7 @@ pub(crate) fn handle_request_change_pet_name(world: &mut World, client_id: u32, 
     // `getPetItemsByNpc(pet.getTemplate().getId())`.
     let npc_id = world
         .objects
-        .get_component::<crate::model::npc::Npc>(&pet_oid)
+        .get_component::<data::model::npc::Npc>(&pet_oid)
         .map(|n| n.npc_id);
     let Some(pet_item_id) = npc_id
         .and_then(|id| world.data.pet_data.get(id))
@@ -54,7 +54,7 @@ pub(crate) fn handle_request_change_pet_name(world: &mut World, client_id: u32, 
     else {
         return;
     };
-    let _ = world.db.send(crate::db::DbCommand::CheckPetName {
+    let _ = world.db.send(db::DbCommand::CheckPetName {
         client_id,
         name,
         pet_item_id,
@@ -129,7 +129,7 @@ pub(crate) fn on_pet_name_checked(world: &mut World, client_id: u32, name: Strin
         .get_component::<PlayerPets>(&owner)
         .and_then(|p| p.0.get(&collar).cloned())
     {
-        let _ = world.db.send(crate::db::DbCommand::StorePet {
+        let _ = world.db.send(db::DbCommand::StorePet {
             owner_id: owner,
             row,
         });
@@ -150,7 +150,7 @@ pub(crate) fn sync_collar_flag(world: &mut World, owner: i32, collar: i32, named
     let flag = i32::from(named);
     let current = world
         .objects
-        .get_component::<crate::model::inventory::Inventory>(&owner)
+        .get_component::<data::model::inventory::Inventory>(&owner)
         .and_then(|inv| inv.by_object_id(collar))
         .map(|i| i.custom_type2);
     if current != Some(1 - flag) {
@@ -158,7 +158,7 @@ pub(crate) fn sync_collar_flag(world: &mut World, owner: i32, collar: i32, named
     }
     let change = world
         .objects
-        .get_component_mut::<crate::model::inventory::Inventory>(&owner)
+        .get_component_mut::<data::model::inventory::Inventory>(&owner)
         .and_then(|inv| inv.set_custom_type2(collar, flag));
     if let Some(change) = change {
         crate::game_loop::character::inventory::send_inventory_update(world, owner, vec![change]);

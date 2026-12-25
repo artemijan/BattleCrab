@@ -1,6 +1,6 @@
 //! Fences — the port of `Fence` and the living half of `FenceData`: a
 //! rectangle of up to three fences on top of each other that shows itself,
-//! and while closed bars the way and the view ([`crate::geo::fences`]). One
+//! and while closed bars the way and the view ([`geo::fences`]). One
 //! stands from the start (`FenceData.xml`); a GM puts up others
 //! (`//addfence`, `game_loop::admin::fences`).
 //!
@@ -10,16 +10,16 @@
 //! have object ids of their own, which nobody is told to forget when they
 //! walk away. What a closed fence bars: see `geo::fences`.
 
-use crate::data::fence_data::{FenceState, FenceTemplate};
 use crate::game_loop::helpers;
 use crate::game_loop::net::broadcast;
 use crate::game_loop::space::position::maybe_position;
-use crate::geo::fences::FenceShape;
-use crate::model::components::space::{InstanceId, Position, RegionCell};
-use crate::model::region::region_of;
-use crate::network::server_packets as sp;
 use crate::world::World;
 use bevy_ecs::component::Component;
+use data::fence_data::{FenceState, FenceTemplate};
+use data::model::components::space::{InstanceId, Position, RegionCell};
+use data::model::region::region_of;
+use geo::fences::FenceShape;
+use network::server_packets as sp;
 
 #[derive(Debug, Clone, Component)]
 pub(crate) struct Fence {

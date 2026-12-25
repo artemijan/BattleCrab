@@ -4,7 +4,7 @@
 //! on the start button.
 
 use crate::game_loop::quests::{QuestCtx, QuestScript, QuestType};
-use crate::model::quest::state;
+use data::model::quest::state;
 
 const YENICHE: i32 = 34099;
 const YENICHE_FINISH: i32 = 34154;

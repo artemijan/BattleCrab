@@ -113,7 +113,7 @@ impl QuestScript for Q00744TheAlligatorHunterReturns {
         ctx.ensure_qs();
         let npc = ctx.npc_id;
         if ctx.is_completed() {
-            ctx.set_state(crate::model::quest::state::CREATED);
+            ctx.set_state(data::model::quest::state::CREATED);
             return Some(ctx.no_quest_html());
         }
         let page = if ctx.is_created() {

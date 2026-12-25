@@ -10,19 +10,19 @@ use super::persist_attachments;
 use super::persist_message;
 use super::schedule_expiry;
 use super::send_unread_count;
-/// Java's field caps (`RequestSendPost`).
-use crate::data::item_data::ADENA_ID;
 use crate::game_loop::character::inventory;
 use crate::game_loop::helpers::{send_sm_to_player, send_to_player};
 use crate::game_loop::space::zones::in_peace_zone;
-use crate::model::Player;
-use crate::model::components::commerce::Trade;
-use crate::model::inventory::Inventory;
-use crate::model::mail::Message;
-use crate::network::server_packets;
-use crate::network::server_packets::SmParam;
-use crate::network::server_packets::sm_ids;
 use crate::world::World;
+/// Java's field caps (`RequestSendPost`).
+use data::item_data::ADENA_ID;
+use data::model::Player;
+use data::model::components::commerce::Trade;
+use data::model::inventory::Inventory;
+use data::model::mail::Message;
+use network::server_packets;
+use network::server_packets::SmParam;
+use network::server_packets::sm_ids;
 const MAX_RECEIVER_LENGTH: usize = 16;
 const MAX_SUBJECT_LENGTH: usize = 128;
 const MAX_TEXT_LENGTH: usize = 512;
@@ -34,7 +34,7 @@ pub(crate) fn handle_send_post(world: &mut World, client_id: u32, body: &[u8]) {
     if !world.cfg.general.allow_mail {
         return;
     }
-    let Some(mut pkt) = crate::network::client_packets::social::RequestSendPost::read(body) else {
+    let Some(mut pkt) = network::client_packets::social::RequestSendPost::read(body) else {
         return;
     };
 
@@ -125,7 +125,7 @@ pub(crate) fn handle_send_post(world: &mut World, client_id: u32, body: &[u8]) {
         );
         return;
     }
-    if pkt.items.len() > crate::network::client_packets::social::RequestSendPost::MAX_ATTACHMENTS {
+    if pkt.items.len() > network::client_packets::social::RequestSendPost::MAX_ATTACHMENTS {
         send_sm_to_player(
             world,
             player,
@@ -165,7 +165,7 @@ pub(crate) fn handle_send_post(world: &mut World, client_id: u32, body: &[u8]) {
             world,
             player,
             sm_ids::C1_HAS_BLOCKED_YOU_YOU_CANNOT_SEND_MAIL_TO_C1,
-            &[crate::network::server_packets::SmParam::Text(name)],
+            &[network::server_packets::SmParam::Text(name)],
         );
         return;
     }
@@ -237,8 +237,8 @@ pub(crate) fn handle_send_post(world: &mut World, client_id: u32, body: &[u8]) {
         );
         return;
     }
-    if world.mail.outbox_size(player) >= crate::model::mail::MAILBOX_LIMIT
-        || world.mail.inbox_size(receiver_id) >= crate::model::mail::MAILBOX_LIMIT
+    if world.mail.outbox_size(player) >= data::model::mail::MAILBOX_LIMIT
+        || world.mail.inbox_size(receiver_id) >= data::model::mail::MAILBOX_LIMIT
     {
         send_sm_to_player(
             world,
@@ -253,7 +253,7 @@ pub(crate) fn handle_send_post(world: &mut World, client_id: u32, body: &[u8]) {
     if !crate::game_loop::client::flood::gate(
         world,
         client_id,
-        crate::config::flood_protector::FloodAction::SendMail,
+        data::config::flood_protector::FloodAction::SendMail,
     ) {
         send_sm_to_player(
             world,
@@ -348,7 +348,7 @@ pub(crate) fn handle_send_post(world: &mut World, client_id: u32, body: &[u8]) {
     // `player.setMultiSell(null)`: "Should not trade during mail."
     world
         .objects
-        .remove_component::<crate::model::components::commerce::ActiveMultisell>(&player);
+        .remove_component::<data::model::components::commerce::ActiveMultisell>(&player);
 
     persist_message(world, message_id);
     if !pkt.items.is_empty() {

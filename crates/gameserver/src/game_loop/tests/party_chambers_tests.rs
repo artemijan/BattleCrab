@@ -9,8 +9,8 @@ use crate::game_loop::helpers::{instance_of, is_dead};
 use crate::game_loop::npc::npc_do_die;
 use crate::game_loop::space::instances;
 use crate::game_loop::space::position::{pos_of, set_position};
-use crate::model::components::commerce::GroundItem;
-use crate::model::components::player::AdminFlags;
+use data::model::components::commerce::GroundItem;
+use data::model::components::player::AdminFlags;
 
 const MATE: i32 = 7_902;
 
@@ -43,7 +43,7 @@ fn arrive(world: &mut World) -> i32 {
 fn step_to(world: &mut World, player: i32, npc: i32) {
     let at = pos_of(world, npc).unwrap();
     set_position(world, player, at);
-    world.set_player_region(player, crate::model::region::region_of(at.0, at.1, at.2));
+    world.set_player_region(player, data::model::region::region_of(at.0, at.1, at.2));
 }
 
 fn value(world: &World, npc: i32) -> i32 {

@@ -14,8 +14,8 @@ use crate::game_loop::skills::effects::{
     calc_weapon_trait_bonus, merge_attack_traits, merge_defence_traits, remove_attack_traits,
     remove_defence_traits,
 };
-use crate::model::skill::effects::SkillEffect;
-use crate::model::skill::traits::{TraitType, WeaknessTrait, WeaponTrait};
+use data::model::skill::effects::SkillEffect;
+use data::model::skill::traits::{TraitType, WeaknessTrait, WeaponTrait};
 
 const ATTACKER: i32 = 5001;
 const TARGET: i32 = 5002;
@@ -145,7 +145,7 @@ fn a_weapon_defence_trait_softens_that_weapons_hits() {
         inv.equip_item(
             &data.item_data,
             oid,
-            crate::model::inventory::OpenSlots::BEFORE_ENTER_WORLD,
+            data::model::inventory::OpenSlots::BEFORE_ENTER_WORLD,
         );
     }
     assert!(
@@ -168,7 +168,7 @@ fn a_negative_weapon_trait_is_a_vulnerability_and_the_floor_is_0_22() {
         inv.equip_item(
             &data.item_data,
             oid,
-            crate::model::inventory::OpenSlots::BEFORE_ENTER_WORLD,
+            data::model::inventory::OpenSlots::BEFORE_ENTER_WORLD,
         );
     }
     let bow = TraitType::Weapon(WeaponTrait::Bow);
@@ -284,7 +284,7 @@ fn the_auto_attack_trait_bonus_multiplies_weapon_and_weakness() {
         inv.equip_item(
             &data.item_data,
             oid,
-            crate::model::inventory::OpenSlots::BEFORE_ENTER_WORLD,
+            data::model::inventory::OpenSlots::BEFORE_ENTER_WORLD,
         );
     }
     let bow = TraitType::Weapon(WeaponTrait::Bow);
@@ -316,7 +316,7 @@ fn an_auto_attack_is_softened_by_the_targets_weapon_defence() {
     let (npc, extra) = model::npc::Npc::for_test(npc_oid, 40001, 40, 0, 0, 1_000_000, 30);
     world.npc_regions.insert(extra.1.0, npc_oid);
     world.objects.spawn(npc_oid, (npc, extra));
-    let cs = crate::model::npc_stats::npc_combat_stats(
+    let cs = data::model::npc_stats::npc_combat_stats(
         world.data.npc_data.get(40001).unwrap(),
         &world.data.stat_bonus,
     );
@@ -335,7 +335,7 @@ fn an_auto_attack_is_softened_by_the_targets_weapon_defence() {
         inv.equip_item(
             &data.item_data,
             oid,
-            crate::model::inventory::OpenSlots::BEFORE_ENTER_WORLD,
+            data::model::inventory::OpenSlots::BEFORE_ENTER_WORLD,
         );
     }
     let bonus_after = calc_attack_trait_bonus(&world, ATTACKER, npc_oid);
@@ -372,7 +372,7 @@ fn the_race_skills_carry_the_weakness_defence_traits() {
 /// unarmed one carries no weapon trait to defend against.
 #[test]
 fn a_real_auto_attack_is_softened_by_the_weapon_trait() {
-    use crate::model::components::stats::Vitals;
+    use data::model::components::stats::Vitals;
 
     let swing = |trait_pct: Option<f64>| {
         let (mut world, _db, _l) = combat_test_world();
@@ -382,7 +382,7 @@ fn a_real_auto_attack_is_softened_by_the_weapon_trait() {
         let (npc, extra) = model::npc::Npc::for_test(npc_oid, 40001, 40, 0, 0, 1_000_000, 30);
         world.npc_regions.insert(extra.1.0, npc_oid);
         world.objects.spawn(npc_oid, (npc, extra));
-        let cs = crate::model::npc_stats::npc_combat_stats(
+        let cs = data::model::npc_stats::npc_combat_stats(
             world.data.npc_data.get(40001).unwrap(),
             &world.data.stat_bonus,
         );
@@ -395,7 +395,7 @@ fn a_real_auto_attack_is_softened_by_the_weapon_trait() {
             inv.equip_item(
                 &data.item_data,
                 oid,
-                crate::model::inventory::OpenSlots::BEFORE_ENTER_WORLD,
+                data::model::inventory::OpenSlots::BEFORE_ENTER_WORLD,
             );
         }
         if let Some(pct) = trait_pct {
@@ -449,7 +449,7 @@ fn a_real_auto_attack_is_softened_by_the_weapon_trait() {
 /// auto-attack's `calcAttackTraitBonus`.
 #[test]
 fn a_physical_skill_is_softened_by_the_weapon_trait_too() {
-    use crate::model::components::stats::Vitals;
+    use data::model::components::stats::Vitals;
 
     let hit = |with_trait: bool| {
         let (mut world, _db, _l) = combat_test_world();
@@ -459,7 +459,7 @@ fn a_physical_skill_is_softened_by_the_weapon_trait_too() {
         let (npc, extra) = model::npc::Npc::for_test(npc_oid, 40001, 40, 0, 0, 1_000_000, 30);
         world.npc_regions.insert(extra.1.0, npc_oid);
         world.objects.spawn(npc_oid, (npc, extra));
-        let cs = crate::model::npc_stats::npc_combat_stats(
+        let cs = data::model::npc_stats::npc_combat_stats(
             world.data.npc_data.get(40001).unwrap(),
             &world.data.stat_bonus,
         );
@@ -477,7 +477,7 @@ fn a_physical_skill_is_softened_by_the_weapon_trait_too() {
             inv.equip_item(
                 &data.item_data,
                 oid,
-                crate::model::inventory::OpenSlots::BEFORE_ENTER_WORLD,
+                data::model::inventory::OpenSlots::BEFORE_ENTER_WORLD,
             );
         }
         if with_trait {

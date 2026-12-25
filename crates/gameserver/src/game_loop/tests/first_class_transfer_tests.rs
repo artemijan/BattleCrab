@@ -3,9 +3,9 @@
 
 use super::*;
 use crate::game_loop::quests;
-use crate::model::components::space::{InMovie, NpcFollow};
-use crate::model::npc::NpcAi;
-use crate::network::server_packets::opcodes::{TUTORIAL_SHOW_HTML, TUTORIAL_SHOW_QUESTION_MARK};
+use data::model::components::space::{InMovie, NpcFollow};
+use data::model::npc::NpcAi;
+use network::server_packets::opcodes::{TUTORIAL_SHOW_HTML, TUTORIAL_SHOW_QUESTION_MARK};
 
 const PLAYER: i32 = 7301;
 const Q10331: &str = "Q10331_StartOfFate";
@@ -50,7 +50,7 @@ fn spawn_outside(world: &mut World, npc_id: i32) -> i32 {
 fn script_value(world: &World, npc: i32) -> i32 {
     world
         .objects
-        .get_component::<crate::model::npc::Npc>(&npc)
+        .get_component::<data::model::npc::Npc>(&npc)
         .unwrap()
         .script_value
 }
@@ -120,7 +120,7 @@ fn sebion_starts_the_quest_and_sends_the_player_into_the_labyrinth() {
 
     world.objects.add_components(
         &PLAYER,
-        crate::model::components::player::LastFolkNpc(sebion),
+        data::model::components::player::LastFolkNpc(sebion),
     );
     super::handle_request_bypass_to_server(
         &mut world,
@@ -218,7 +218,7 @@ fn room_three_ends_after_six_waves() {
     assert_eq!(
         world
             .objects
-            .get_component::<crate::model::npc::Npc>(&generator)
+            .get_component::<data::model::npc::Npc>(&generator)
             .unwrap()
             .display_effect,
         1
@@ -278,7 +278,7 @@ fn nemertess_falls_and_the_quest_moves_on() {
         "the timer on the deleted NPC still runs"
     );
     let ai = world.objects.get_component::<NpcAi>(&officer).unwrap();
-    assert_eq!(ai.intention, crate::model::npc::NpcIntention::MoveTo);
+    assert_eq!(ai.intention, data::model::npc::NpcIntention::MoveTo);
 }
 
 /// The officer's death fails the instance.
@@ -303,7 +303,7 @@ fn the_quest_window_probe_does_not_run_the_talk_twice() {
     event(&mut world, sebion, Q10331, "32978-03.htm");
     if let Some(q) = world
         .objects
-        .get_component_mut::<crate::model::components::social::Quests>(&PLAYER)
+        .get_component_mut::<data::model::components::social::Quests>(&PLAYER)
         .and_then(|q| q.0.get_mut(Q10331))
     {
         q.vars.insert("cond".into(), "2".into());
@@ -332,7 +332,7 @@ fn franco_changes_a_human_fighter_into_a_warrior() {
     event(&mut world, sebion, Q10331, "32978-03.htm");
     if let Some(q) = world
         .objects
-        .get_component_mut::<crate::model::components::social::Quests>(&PLAYER)
+        .get_component_mut::<data::model::components::social::Quests>(&PLAYER)
         .and_then(|q| q.0.get_mut(Q10331))
     {
         q.vars.insert("cond".into(), "2".into());

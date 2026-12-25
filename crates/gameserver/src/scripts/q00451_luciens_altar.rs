@@ -5,8 +5,8 @@
 //! beads on every press; the port checks level and starts once.
 
 use crate::game_loop::quests::{QuestCtx, QuestScript, QuestType};
-use crate::model::quest::state;
-use crate::network::server_packets::quest_sounds;
+use data::model::quest::state;
+use network::server_packets::quest_sounds;
 
 pub const QUEST_NAME: &str = "Q00451_LuciensAltar";
 

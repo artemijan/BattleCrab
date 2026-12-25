@@ -10,9 +10,9 @@ use super::*;
 /// the merged SkillList, and persists. Dispersing the clan strips them again.
 #[test]
 fn give_clan_skills_grants_gates_and_persists() {
-    use crate::data::pledge_skill_tree::PledgeSkillLearn;
-    use crate::model::clan::Clan;
-    use crate::model::components::skills::Buffs;
+    use data::model::clan::Clan;
+    use data::model::components::skills::Buffs;
+    use data::pledge_skill_tree::PledgeSkillLearn;
 
     let (mut world, mut db_rx, _link_rx) = quest_test_world();
     // Two clan skills: 370 gated at HEIR (ordinal 3), 371 gated at COUNT (8).
@@ -165,9 +165,9 @@ fn give_clan_skills_grants_gates_and_persists() {
 /// skill count (not 0) even when it already owned them.
 #[test]
 fn give_clan_skills_purges_residence_and_reapplies() {
-    use crate::data::pledge_skill_tree::PledgeSkillLearn;
-    use crate::model::clan::Clan;
-    use crate::model::components::skills::ClanSkills;
+    use data::model::clan::Clan;
+    use data::model::components::skills::ClanSkills;
+    use data::pledge_skill_tree::PledgeSkillLearn;
 
     let (mut world, mut db_rx, _link_rx) = quest_test_world();
     // Clan skill 370 (HEIR, non-residence) + residence skill 590.
@@ -286,8 +286,8 @@ fn give_clan_skills_purges_residence_and_reapplies() {
 /// where these finalizers ignored buff modifiers entirely.
 #[test]
 fn max_vitals_finalizers_apply_buff_modifiers() {
-    use crate::model::components::stats::StatModifiers;
-    use crate::model::stats::Stat;
+    use data::model::components::stats::StatModifiers;
+    use data::model::stats::Stat;
 
     let (world, _db_rx, _link_rx) = quest_test_world();
     let t = world.data.player_templates.get(0).cloned().unwrap();
@@ -304,7 +304,7 @@ fn max_vitals_finalizers_apply_buff_modifiers() {
     let hp = model::max_vitals::calc_max_hp(
         &world.data,
         &t,
-        &crate::model::components::stats::BaseStats::from_template(&t),
+        &data::model::components::stats::BaseStats::from_template(&t),
         80,
         None,
         &mods,
@@ -312,7 +312,7 @@ fn max_vitals_finalizers_apply_buff_modifiers() {
     let mp = model::max_vitals::calc_max_mp(
         &world.data,
         &t,
-        &crate::model::components::stats::BaseStats::from_template(&t),
+        &data::model::components::stats::BaseStats::from_template(&t),
         80,
         None,
         &mods,
@@ -320,7 +320,7 @@ fn max_vitals_finalizers_apply_buff_modifiers() {
     let cp = model::max_vitals::calc_max_cp(
         &world.data,
         &t,
-        &crate::model::components::stats::BaseStats::from_template(&t),
+        &data::model::components::stats::BaseStats::from_template(&t),
         80,
         &mods,
     );
@@ -336,7 +336,7 @@ fn max_vitals_finalizers_apply_buff_modifiers() {
         (model::max_vitals::calc_max_hp(
             &world.data,
             &t,
-            &crate::model::components::stats::BaseStats::from_template(&t),
+            &data::model::components::stats::BaseStats::from_template(&t),
             80,
             None,
             &none
@@ -353,7 +353,7 @@ fn max_vitals_finalizers_apply_buff_modifiers() {
 /// the vitals for it).
 #[test]
 fn superhaste_maxmp_doubles_mp() {
-    use crate::model::components::stats::Vitals;
+    use data::model::components::stats::Vitals;
 
     let (mut world, _db_rx, _link_rx) = quest_test_world();
     // The real Super Haste 7029 L4 from the datapack (+100% MaxMp, PER).
@@ -382,10 +382,10 @@ fn superhaste_maxmp_doubles_mp() {
 /// `UserInfo` (the character showed only its base MP).
 #[test]
 fn passive_max_mp_skill_boosts_mp_at_login() {
-    use crate::model::components::stats::StatModifiers;
-    use crate::model::skill::effects::{SkillEffect, StatModifierEffect};
-    use crate::model::skill::target::OperateType;
-    use crate::model::stats::{Stat, StatModifierType};
+    use data::model::components::stats::StatModifiers;
+    use data::model::skill::effects::{SkillEffect, StatModifierEffect};
+    use data::model::skill::target::OperateType;
+    use data::model::stats::{Stat, StatModifierType};
 
     let (mut world, _db_rx, _link_rx) = quest_test_world();
     // A passive skill that doubles MaxMp (+100%), like a stacked mage MP passive.
@@ -407,7 +407,7 @@ fn passive_max_mp_skill_boosts_mp_at_login() {
     let base_mp = model::max_vitals::calc_max_mp(
         &world.data,
         &t,
-        &crate::model::components::stats::BaseStats::from_template(&t),
+        &data::model::components::stats::BaseStats::from_template(&t),
         1,
         None,
         &StatModifiers::default(),
@@ -430,11 +430,11 @@ fn passive_max_mp_skill_boosts_mp_at_login() {
 /// vitals (the finalizers ignored the modifier maps).
 #[test]
 fn clan_skills_move_max_hp_mp_cp() {
-    use crate::data::pledge_skill_tree::PledgeSkillLearn;
-    use crate::model::clan::Clan;
-    use crate::model::components::stats::{PlayerVitals, StatModifiers, Vitals};
-    use crate::model::skill::effects::{SkillEffect, StatModifierEffect};
-    use crate::model::stats::{Stat, StatModifierType};
+    use data::model::clan::Clan;
+    use data::model::components::stats::{PlayerVitals, StatModifiers, Vitals};
+    use data::model::skill::effects::{SkillEffect, StatModifierEffect};
+    use data::model::stats::{Stat, StatModifierType};
+    use data::pledge_skill_tree::PledgeSkillLearn;
 
     let (mut world, mut db_rx, _link_rx) = quest_test_world();
 
@@ -504,7 +504,7 @@ fn clan_skills_move_max_hp_mp_cp() {
             model::max_vitals::calc_max_hp(
                 &world.data,
                 &t,
-                &crate::model::components::stats::BaseStats::from_template(&t),
+                &data::model::components::stats::BaseStats::from_template(&t),
                 p.level,
                 Some(inv),
                 &none,
@@ -512,7 +512,7 @@ fn clan_skills_move_max_hp_mp_cp() {
             model::max_vitals::calc_max_mp(
                 &world.data,
                 &t,
-                &crate::model::components::stats::BaseStats::from_template(&t),
+                &data::model::components::stats::BaseStats::from_template(&t),
                 p.level,
                 Some(inv),
                 &none,
@@ -520,7 +520,7 @@ fn clan_skills_move_max_hp_mp_cp() {
             model::max_vitals::calc_max_cp(
                 &world.data,
                 &t,
-                &crate::model::components::stats::BaseStats::from_template(&t),
+                &data::model::components::stats::BaseStats::from_template(&t),
                 p.level,
                 &none,
             ),
@@ -592,7 +592,7 @@ fn clan_skills_move_max_hp_mp_cp() {
 /// channel so they show in the merged SkillList without persisting.
 #[test]
 fn siege_skills_granted_to_level5_clan_leader_only() {
-    use crate::model::clan::Clan;
+    use data::model::clan::Clan;
 
     let (mut world, _db_rx, _link_rx) = quest_test_world();
     let _a = ingame_player(&mut world, 1, 3001, 0, 0, 0);
@@ -684,8 +684,8 @@ fn siege_skills_granted_to_level5_clan_leader_only() {
 /// enter-world), gated by social class — nothing is persisted on the player.
 #[test]
 fn clan_skills_reapply_on_member_login() {
-    use crate::data::pledge_skill_tree::PledgeSkillLearn;
-    use crate::model::clan::Clan;
+    use data::model::clan::Clan;
+    use data::pledge_skill_tree::PledgeSkillLearn;
 
     let (mut world, mut db_rx, _link_rx) = quest_test_world();
     world
@@ -769,9 +769,9 @@ fn clan_skills_reapply_on_member_login() {
 /// does answer PLEDGE, leader-only and behind the trainer gate.
 #[test]
 fn pledge_skill_has_info_but_no_learn() {
-    use crate::data::pledge_skill_tree::PledgeSkillLearn;
     use crate::game_loop::skills::acquire::handle_request_acquire_skill_info;
-    use crate::model::components::player::LastFolkNpc;
+    use data::model::components::player::LastFolkNpc;
+    use data::pledge_skill_tree::PledgeSkillLearn;
 
     const PLEDGE: i32 = 2;
     let (mut world, mut db_rx, _link_rx) = quest_test_world();

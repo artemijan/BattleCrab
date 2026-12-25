@@ -2,11 +2,11 @@
 //! `HpCpHeal`, from the Essence branch.
 
 use super::*;
-use crate::model::components::combat::Casting;
-use crate::model::components::stats::{PlayerVitals, Vitals};
-use crate::model::npc::AggroList;
-use crate::model::skill::Skill;
-use crate::model::skill::effects::SkillEffect;
+use data::model::components::combat::Casting;
+use data::model::components::stats::{PlayerVitals, Vitals};
+use data::model::npc::AggroList;
+use data::model::skill::Skill;
+use data::model::skill::effects::SkillEffect;
 
 const PLAYER: i32 = 3001;
 const OTHER: i32 = 3002;
@@ -132,7 +132,7 @@ fn disable_skill_locks_known_skills_while_it_lasts() {
 fn casting(world: &mut World, oid: i32, skill_id: i32) {
     world.objects.add_components(
         &oid,
-        Casting(crate::model::CastState {
+        Casting(data::model::CastState {
             skill_id,
             skill_level: 1,
             skill_sub_level: 0,

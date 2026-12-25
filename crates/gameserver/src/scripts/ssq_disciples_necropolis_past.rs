@@ -14,7 +14,7 @@
 use super::q00196_seven_signs_seal_of_the_emperor as q00196;
 use crate::game_loop::helpers::send_to_player;
 use crate::game_loop::quests::{QuestCtx, QuestScript};
-use crate::network::server_packets::{npc_say_param_typed, npc_say_typed, sm_ids};
+use network::server_packets::{npc_say_param_typed, npc_say_typed, sm_ids};
 
 pub const TEMPLATE_ID: i32 = 112;
 
@@ -121,7 +121,7 @@ fn blows(ctx: &mut QuestCtx, world: i32, group: &[(i32, i32)], others: &[(i32, i
             && !ctx
                 .world
                 .objects
-                .has_component::<crate::model::components::combat::Casting>(&caster)
+                .has_component::<data::model::components::combat::Casting>(&caster)
         {
             let target = targets[ctx.roll(targets.len() as i32) as usize];
             ctx.npc_do_cast(caster, target, (skill, 1));
@@ -136,7 +136,7 @@ fn whisper(ctx: &mut QuestCtx, anakim: i32, line: i32) {
             let name = ctx
                 .world
                 .objects
-                .get_component::<crate::model::Player>(&player)
+                .get_component::<data::model::Player>(&player)
                 .map(|p| p.name.clone())
                 .unwrap_or_default();
             npc_say_param_typed(anakim, ANAKIM, NPC_WHISPER, line, &name)

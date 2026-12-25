@@ -47,7 +47,7 @@ fn nuke_kills_at_zero_hp() {
 /// and the magic damage routes to the gate's HP instead of the creature path.
 #[test]
 fn cast_nuke_damages_siege_door() {
-    use crate::data::door_data::DoorOpenMethod;
+    use data::door_data::DoorOpenMethod;
     use model::door::Door;
     use model::siege::Siege;
     let (mut world, ..) = cast_test_world();
@@ -173,7 +173,7 @@ fn nuke_kills_monster_and_rewards() {
     let (npc, extra) = model::npc::Npc::for_test(npc_oid, 40001, 100, 0, 0, 100, 30);
     world.npc_regions.insert(extra.1.0, npc_oid);
     world.objects.spawn(npc_oid, (npc, extra));
-    let cs = crate::model::npc_stats::npc_combat_stats(
+    let cs = data::model::npc_stats::npc_combat_stats(
         world.data.npc_data.get(40001).unwrap(),
         &world.data.stat_bonus,
     );
@@ -334,7 +334,7 @@ fn dagger_blows_deal_damage_and_backstab_requires_flank() {
     let (npc, extra) = model::npc::Npc::for_test(npc_oid, 40001, 40, 0, 0, 1_000_000, 30);
     world.npc_regions.insert(extra.1.0, npc_oid);
     world.objects.spawn(npc_oid, (npc, extra));
-    let cs = crate::model::npc_stats::npc_combat_stats(
+    let cs = data::model::npc_stats::npc_combat_stats(
         world.data.npc_data.get(40001).unwrap(),
         &world.data.stat_bonus,
     );
@@ -423,7 +423,7 @@ fn vampiric_touch_deals_damage_and_heals_caster() {
     let (npc, extra) = model::npc::Npc::for_test(npc_oid, 40001, 40, 0, 0, 1_000_000, 30);
     world.npc_regions.insert(extra.1.0, npc_oid);
     world.objects.spawn(npc_oid, (npc, extra));
-    let cs = crate::model::npc_stats::npc_combat_stats(
+    let cs = data::model::npc_stats::npc_combat_stats(
         world.data.npc_data.get(40001).unwrap(),
         &world.data.stat_bonus,
     );
@@ -696,7 +696,7 @@ fn lethal_spares_a_raid_boss() {
     let (npc, extra) = model::npc::Npc::for_test(npc_oid, 3404, 30, 0, 0, 1_000_000, 100);
     world.npc_regions.insert(extra.1.0, npc_oid);
     world.objects.spawn(npc_oid, (npc, extra));
-    let cs = crate::model::npc_stats::npc_combat_stats(
+    let cs = data::model::npc_stats::npc_combat_stats(
         world.data.npc_data.get(3404).unwrap(),
         &world.data.stat_bonus,
     );
@@ -880,8 +880,8 @@ fn skill_power_add_raises_a_skills_power() {
 /// time.
 #[test]
 fn magic_damage_varies_with_the_casters_random_spread() {
-    use crate::model::formulas;
-    use crate::model::formulas::magic::MagicFailure;
+    use data::model::formulas;
+    use data::model::formulas::magic::MagicFailure;
 
     // The formula's own term first: ±10 % around the deterministic value.
     let at = |random_mul: f64| {

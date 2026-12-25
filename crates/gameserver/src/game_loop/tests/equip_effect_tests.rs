@@ -2,10 +2,10 @@
 //! `Compelling` and `BlinkSwap`, from the Essence branch.
 
 use super::*;
-use crate::model::components::stats::StatModifiers;
-use crate::model::inventory::{Inventory, PaperdollSlot};
-use crate::model::skill::effects::SkillEffect;
-use crate::model::stats::{Stat, StatQualifier};
+use data::model::components::stats::StatModifiers;
+use data::model::inventory::{Inventory, PaperdollSlot};
+use data::model::skill::effects::SkillEffect;
+use data::model::stats::{Stat, StatQualifier};
 
 const PLAYER: i32 = 3001;
 const OTHER: i32 = 3002;
@@ -37,7 +37,7 @@ fn the_carriers_parse() {
     )));
     assert!(effects_of(10703).iter().any(|e| matches!(
         e,
-        SkillEffect::Disarmor { slot } if *slot == crate::data::item_data::slot_mask("chest")
+        SkillEffect::Disarmor { slot } if *slot == data::item_data::slot_mask("chest")
     )));
     assert!(
         effects_of(1473)
@@ -64,7 +64,7 @@ fn attack_attribute_add_feeds_the_strongest_element() {
     let fold = |mods: &mut StatModifiers| {
         for e in &ditty {
             if let SkillEffect::StatModifier(m) = e {
-                crate::model::stat_finalize::apply_modifier(mods, m);
+                data::model::stat_finalize::apply_modifier(mods, m);
             }
         }
     };
@@ -172,15 +172,15 @@ fn compelling_sends_a_mob_to_the_caster() {
     effects::apply_continuous_effects(&mut world, PLAYER, NPC_OID, &skill, None);
     let ai = world
         .objects
-        .get_component::<crate::model::npc::NpcAi>(&NPC_OID)
+        .get_component::<data::model::npc::NpcAi>(&NPC_OID)
         .unwrap();
-    assert_eq!(ai.intention, crate::model::npc::NpcIntention::MoveTo);
+    assert_eq!(ai.intention, data::model::npc::NpcIntention::MoveTo);
     effects::handle_buff_expire(&mut world, NPC_OID, 19504);
     let ai = world
         .objects
-        .get_component::<crate::model::npc::NpcAi>(&NPC_OID)
+        .get_component::<data::model::npc::NpcAi>(&NPC_OID)
         .unwrap();
-    assert_eq!(ai.intention, crate::model::npc::NpcIntention::Active);
+    assert_eq!(ai.intention, data::model::npc::NpcIntention::Active);
 }
 
 /// Replace: caster and target trade places.

@@ -8,14 +8,14 @@ use crate::game_loop::npc::bosses::valakas::{AttackVerdict, DEAD, FIGHTING, VALA
 pub(super) const VALAKAS_OID: i32 = NPC_OID + 100;
 const PLAYER: i32 = 9990;
 const CID: u32 = 1;
-const DIST: &str = crate::data::DIST_GAME;
+const DIST: &str = data::DIST_GAME;
 /// A point inside zone 12010 ("Valakas Boss"), taken from the boss's own lair.
 const IN_LAIR: (i32, i32, i32) = (212_852, -114_842, -1_632);
 
 pub(super) fn valakas_world() -> (World, db::CmdRx, UnboundedReceiver<LoginLinkCommand>) {
     let (mut world, db, l) = combat_test_world();
     // The real zone data — the whole mechanic is "is the attacker inside it".
-    world.data.zone_data = crate::data::zone_data::ZoneData::load_from(DIST).into();
+    world.data.zone_data = data::zone_data::ZoneData::load_from(DIST).into();
     register_npc_hp(&mut world, VALAKAS, "GrandBoss", 85, 1_000_000.0);
     world.grand_bosses.insert(
         VALAKAS,
@@ -48,7 +48,7 @@ fn put_player_at(world: &mut World, x: i32, y: i32, z: i32) {
 /// every "inside" test below would be testing the outside path by accident.
 #[test]
 fn the_fixtures_lair_point_is_actually_inside_the_zone() {
-    let zones = crate::data::zone_data::ZoneData::load_from(DIST);
+    let zones = data::zone_data::ZoneData::load_from(DIST);
     let zone = zones.by_id(12010).expect("Valakas Boss zone");
     assert!(
         zone.contains(IN_LAIR.0, IN_LAIR.1, IN_LAIR.2),
@@ -319,7 +319,7 @@ fn entry_world() -> (World, db::CmdRx, UnboundedReceiver<LoginLinkCommand>) {
         IN_LAIR.1,
         IN_LAIR.2,
     );
-    let mut t = crate::data::item_data::template::ItemTemplate::default();
+    let mut t = data::item_data::template::ItemTemplate::default();
     t.item_id = VACUALITE;
     t.name = "Vacualite Floating Stone".into();
     t.is_stackable = true;
@@ -515,7 +515,7 @@ fn the_bypass_reaches_the_entry_through_the_router() {
         .insert("VALAKAS_ALLOW_ENTER".into(), "1".into());
     let heart_oid = NPC_OID + 101;
     world.data.npc_data.insert_for_test({
-        let mut t = crate::data::npc_data::default_template(31385);
+        let mut t = data::npc_data::default_template(31385);
         t.type_name = "Folk".into();
         t
     });
@@ -646,7 +646,7 @@ fn remove_players_ousts_lingering_players_through_the_loop() {
         IN_LAIR.0,
         IN_LAIR.1,
         IN_LAIR.2,
-        crate::enums::Race::Human,
+        data::enums::Race::Human,
         0,
     );
 
@@ -682,7 +682,7 @@ fn remove_players_ousts_lingering_players_through_the_loop() {
 /// as if he had struck himself (`onAttack(..., isSummon)` judges the owner).
 #[test]
 fn a_summons_hit_from_outside_kills_its_owner() {
-    use crate::model::components::summons::ServitorOf;
+    use data::model::components::summons::ServitorOf;
     const SUMMON: i32 = PLAYER + 50;
     let (mut world, _db, _l) = valakas_world();
     let _rx = ingame_caster(&mut world, CID, PLAYER, 0, 0);
@@ -1071,7 +1071,7 @@ fn valakas_re_picks_a_dead_victim() {
 /// cosmetic variant of the same one.
 #[test]
 fn beginning_the_cinematic_plays_the_lair_theme_and_the_roar() {
-    use crate::network::server_packets::opcodes;
+    use network::server_packets::opcodes;
 
     let (mut world, _db, _l) = valakas_world();
     add_test_npc(
@@ -1122,7 +1122,7 @@ fn the_exit_cubes_are_armed_to_despawn() {
     world
         .data
         .npc_data
-        .insert_for_test(crate::data::npc_data::default_template(31759));
+        .insert_for_test(data::npc_data::default_template(31759));
 
     let before = world
         .scheduler

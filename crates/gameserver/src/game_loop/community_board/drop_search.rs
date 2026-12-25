@@ -4,8 +4,8 @@ use super::read_html;
 use super::send_cb_html;
 use crate::game_loop::helpers::send_message;
 use crate::game_loop::helpers::send_to_client;
-use crate::network::server_packets as sp;
 use crate::world::World;
+use network::server_packets as sp;
 use tracing::warn;
 /// Port of `DropSearchBoard.parseCommunityBoardCommand`. Java splits the raw
 /// command on spaces and switches on `params[0]`, so the nav "Search" button
@@ -61,7 +61,7 @@ pub(super) fn render_drop_search(world: &World, client_id: u32, f: impl FnOnce(S
 pub(super) fn build_item_search_result(world: &World, item_name: &str) -> String {
     let index = world.data.npc_data.drop_index();
     let needle = item_name.to_lowercase();
-    let mut items: Vec<&crate::data::item_data::template::ItemTemplate> = world
+    let mut items: Vec<&data::item_data::template::ItemTemplate> = world
         .data
         .item_data
         .all()
@@ -203,10 +203,7 @@ pub(super) fn fmt_chance(v: f64) -> String {
 /// (Java `ZoneForm.getRandomPoint`, without the geodata height and
 /// line-of-sight retries of `NpcSpawnTemplate.getSpawnLocation` — the point
 /// only places a map marker).
-fn territory_point(
-    world: &World,
-    territory: &crate::data::spawn_data::Territory,
-) -> (i32, i32, i32) {
+fn territory_point(world: &World, territory: &data::spawn_data::Territory) -> (i32, i32, i32) {
     let (min_x, max_x, min_y, max_y) = territory.bounds();
     let z = territory.mid_z();
     for _ in 0..100 {
@@ -297,7 +294,7 @@ pub(super) fn do_npc_trace(world: &mut World, client_id: u32, params: &[&str]) {
         return;
     };
     world.scheduler.schedule(
-        world.tick + crate::model::ticks::ms_to_ticks(500),
+        world.tick + data::model::ticks::ms_to_ticks(500),
         crate::scheduler::ScheduledTask::NpcTraceMarker { object_id, x, y, z },
     );
 }

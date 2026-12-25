@@ -6,8 +6,8 @@ use super::menu::show_admin_html;
 use crate::game_loop::community_board::send_cb_html;
 use crate::game_loop::helpers::send_message;
 use crate::game_loop::upkeep::announcements::{self as table, Kind};
-use crate::network::server_packets;
 use crate::world::World;
+use network::server_packets;
 
 const ADD_SYNTAX: &str = "Syntax: //announces add <type> <delay> <repeat> <text>";
 const PER_PAGE: usize = 8;
@@ -36,9 +36,9 @@ pub(super) fn announce(
     } else {
         let text = super::gm_util::with_announcer_name(world, object_id, text);
         let chat = if cmd == "admin_announce_crit" {
-            crate::enums::ChatType::CriticalAnnounce
+            data::enums::ChatType::CriticalAnnounce
         } else {
-            crate::enums::ChatType::Announcement
+            data::enums::ChatType::Announcement
         };
         let say = server_packets::creature_say(0, chat, "", &text, None);
         world.broadcast_to_all_online(&say);

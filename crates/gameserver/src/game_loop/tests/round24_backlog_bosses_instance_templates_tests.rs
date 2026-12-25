@@ -3,10 +3,10 @@
 //! override, and every `<spawnlist>` group with its `spawnByDefault` and NPC
 //! lines (counts summed), pinned against the datapack files.
 
-use crate::data::door_data::DoorData;
-use crate::data::instance_data::{InstanceData, InstanceTemplate};
+use data::door_data::DoorData;
+use data::instance_data::{InstanceData, InstanceTemplate};
 
-const ROOT: &str = crate::data::DIST_GAME;
+const ROOT: &str = data::DIST_GAME;
 
 /// (name, spawn_by_default, lines, NPCs counting `count`) of each group.
 fn groups(t: &InstanceTemplate) -> Vec<(String, bool, usize, i32)> {

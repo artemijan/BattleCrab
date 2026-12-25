@@ -9,7 +9,7 @@ use crate::game_loop::helpers::instance_of;
 use crate::game_loop::npc::npc_id_of;
 use crate::game_loop::quests;
 use crate::game_loop::space::position::pos_of;
-use crate::model::components::space::Position;
+use data::model::components::space::Position;
 
 const SCRIPT: &str = "PrisonOfDarkness";
 const FRAGMENT: i32 = 17612;
@@ -228,7 +228,7 @@ fn the_cannons_light() {
         .unwrap();
     let npc = world
         .objects
-        .get_component_mut::<crate::model::npc::Npc>(&cannon)
+        .get_component_mut::<data::model::npc::Npc>(&cannon)
         .unwrap();
     npc.spawn_ref = line;
     let loc = world.data.spawn_data.spawns[line.0].groups[line.1].npcs[line.2]
@@ -238,7 +238,7 @@ fn the_cannons_light() {
         .unwrap();
     let npc = world
         .objects
-        .get_component_mut::<crate::model::npc::Npc>(&cannon)
+        .get_component_mut::<data::model::npc::Npc>(&cannon)
         .unwrap();
     (npc.spawn_loc.0, npc.spawn_loc.1) = loc;
 

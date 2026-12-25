@@ -8,13 +8,13 @@ use super::send_no_quest_html;
 use super::show_result;
 use crate::game_loop::{helpers, npc};
 
-use crate::model::components::player::{LastFolkNpc, LastQuestNpc};
-use crate::model::components::social::Quests;
-use crate::model::quest::state;
-use crate::network::enter_world as ew;
-use crate::network::server_packets;
 use crate::scheduler::ScheduledTask;
 use crate::world::World;
+use data::model::components::player::{LastFolkNpc, LastQuestNpc};
+use data::model::components::social::Quests;
+use data::model::quest::state;
+use network::enter_world as ew;
+use network::server_packets;
 use std::sync::Arc;
 use tracing::warn;
 /// The `ScriptLink` bypass handler: `Script` (chooser), `Script <Name>`
@@ -358,7 +358,7 @@ pub(crate) fn process_script_event(
         return;
     }
     let in_range = |world: &World, npc: i32| {
-        world.objects.has_component::<crate::model::npc::Npc>(&npc)
+        world.objects.has_component::<data::model::npc::Npc>(&npc)
             && crate::game_loop::space::distance::within_2d(
                 world,
                 player,
@@ -516,7 +516,7 @@ pub(crate) fn notify_spell_finished(
     }
     let is_player_target = world
         .objects
-        .get_component::<crate::model::Player>(&target_oid)
+        .get_component::<data::model::Player>(&target_oid)
         .is_some();
     let (player, client_id) = if is_player_target {
         match helpers::client_for_player(world, target_oid) {
@@ -868,7 +868,7 @@ pub(crate) fn handle_tutorial_bypass(
 pub(crate) fn forget_seen_creature(world: &mut World, creature: i32) {
     world
         .objects
-        .for_each_mut::<&mut crate::model::components::space::SeenCreatures>(|mut seen| {
+        .for_each_mut::<&mut data::model::components::space::SeenCreatures>(|mut seen| {
             seen.0.remove(&creature);
         });
 }
@@ -884,21 +884,21 @@ pub(crate) fn handle_creature_see_sweep(world: &mut World) {
     let is_teleporting = |world: &World, oid: i32| {
         world
             .objects
-            .get_component::<crate::model::Player>(&oid)
+            .get_component::<data::model::Player>(&oid)
             .is_some_and(|p| p.teleporting)
     };
     let registry = world.quests.clone();
     let mut watchers: Vec<(
         i32,
         i32,
-        crate::model::region::RegionKey,
-        crate::model::components::space::Position,
+        data::model::region::RegionKey,
+        data::model::components::space::Position,
     )> = Vec::new();
     world.objects.for_each_mut::<(
-        &crate::model::npc::Npc,
-        &crate::model::components::space::Position,
-        &crate::model::components::stats::Vitals,
-        &crate::model::components::space::RegionCell,
+        &data::model::npc::Npc,
+        &data::model::components::space::Position,
+        &data::model::components::stats::Vitals,
+        &data::model::components::space::RegionCell,
     )>(|(n, p, v, r)| {
         if !v.dead && registry.has_creature_see(n.npc_id) {
             watchers.push((n.object_id, n.npc_id, r.0, *p));
@@ -934,7 +934,7 @@ pub(crate) fn handle_creature_see_sweep(world: &mut World) {
         for pid in world.players_visible_from(region).collect::<Vec<_>>() {
             let hidden = world
                 .objects
-                .get_component::<crate::model::components::player::AdminFlags>(&pid)
+                .get_component::<data::model::components::player::AdminFlags>(&pid)
                 .is_some_and(|f| f.hidden);
             if !hidden && !is_teleporting(world, pid) && in_sight(world, pid) {
                 fresh.push(pid);
@@ -948,17 +948,17 @@ pub(crate) fn handle_creature_see_sweep(world: &mut World) {
         }
         if world
             .objects
-            .get_component::<crate::model::components::space::SeenCreatures>(&npc_oid)
+            .get_component::<data::model::components::space::SeenCreatures>(&npc_oid)
             .is_none()
         {
             world.objects.add_components(
                 &npc_oid,
-                crate::model::components::space::SeenCreatures::default(),
+                data::model::components::space::SeenCreatures::default(),
             );
         }
         let gone: Vec<i32> = world
             .objects
-            .get_component::<crate::model::components::space::SeenCreatures>(&npc_oid)
+            .get_component::<data::model::components::space::SeenCreatures>(&npc_oid)
             .map(|seen| seen.0.iter().copied())
             .into_iter()
             .flatten()
@@ -972,7 +972,7 @@ pub(crate) fn handle_creature_see_sweep(world: &mut World) {
         let newly: Vec<i32> = {
             let Some(seen) = world
                 .objects
-                .get_component_mut::<crate::model::components::space::SeenCreatures>(&npc_oid)
+                .get_component_mut::<data::model::components::space::SeenCreatures>(&npc_oid)
             else {
                 continue;
             };
@@ -982,7 +982,7 @@ pub(crate) fn handle_creature_see_sweep(world: &mut World) {
         for creature in newly {
             let is_player = world
                 .objects
-                .has_component::<crate::model::Player>(&creature);
+                .has_component::<data::model::Player>(&creature);
             let (player, client_id) = if is_player {
                 (
                     creature,
@@ -1066,7 +1066,7 @@ pub(crate) fn notify_menu_select(
 ) {
     let Some(npc_id) = world
         .objects
-        .get_component::<crate::model::npc::Npc>(&npc_oid)
+        .get_component::<data::model::npc::Npc>(&npc_oid)
         .map(|n| n.npc_id)
     else {
         return;
@@ -1102,7 +1102,7 @@ fn ctx_player_of(world: &World, creature: i32) -> (i32, u32) {
         Some(client_id) => (creature, client_id),
         None if world
             .objects
-            .has_component::<crate::model::Player>(&creature) =>
+            .has_component::<data::model::Player>(&creature) =>
         {
             (creature, 0)
         }
@@ -1127,7 +1127,7 @@ fn notify_zone(world: &mut World, creature: i32, zone_id: i32, enter: bool) {
     let (player, client_id) = ctx_player_of(world, creature);
     let npc = world
         .objects
-        .has_component::<crate::model::npc::Npc>(&creature);
+        .has_component::<data::model::npc::Npc>(&creature);
     let scripts = if enter {
         registry.enter_zone_quests(zone_id)
     } else {
@@ -1345,7 +1345,7 @@ pub(crate) fn handle_request_quest_list(world: &World, client_id: u32) {
 /// the quest is started — it then forgets it and sends a `QuestList`), a
 /// second `QuestList`, then the script's `onQuestAborted`. No sound.
 pub(crate) fn handle_request_quest_abort(world: &mut World, client_id: u32, body: &[u8]) {
-    let Some(pkt) = crate::network::client_packets::quests::RequestQuestAbort::read(body) else {
+    let Some(pkt) = network::client_packets::quests::RequestQuestAbort::read(body) else {
         return;
     };
     let Some(player) = world.player_oid(client_id) else {

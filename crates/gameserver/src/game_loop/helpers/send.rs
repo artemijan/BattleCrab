@@ -1,11 +1,11 @@
 //! Unicast send and system-message helpers.
 
 use super::client_for_player;
-use crate::model;
-use crate::model::Player;
-use crate::network::server_packets;
 use crate::session::ClientSession;
 use crate::world::World;
+use data::model;
+use data::model::Player;
+use network::server_packets;
 /// Send one packet to a connected client — Java `GameClient.sendPacket`.
 ///
 /// A direct `clients` lookup. Prefer this over [`send_to_player`] whenever the
@@ -125,7 +125,7 @@ pub(crate) fn send_text(world: &World, player_object_id: i32, text: &str) {
 /// line to every player in the world.
 pub(crate) fn announce_to_all_online(world: &World, text: &str) {
     let packet =
-        server_packets::creature_say(0, crate::enums::ChatType::Announcement, "", text, None);
+        server_packets::creature_say(0, data::enums::ChatType::Announcement, "", text, None);
     world.broadcast_to_all_online(&packet);
     crate::game_loop::social::chat::mirror_say_to_all_online(world, &packet);
 }
@@ -135,8 +135,7 @@ pub(crate) fn announce_to_all_online(world: &World, text: &str) {
 /// object carries no skill book (not a live player). The single funnel every
 /// `SkillList` resend goes through, so clan skills never fall off the list.
 pub(crate) fn skill_list_packet(world: &World, object_id: i32) -> Option<Vec<u8>> {
-    skill_list_rows(world, object_id)
-        .map(|rows| crate::network::enter_world::skill_list_from_rows(&rows))
+    skill_list_rows(world, object_id).map(|rows| network::enter_world::skill_list_from_rows(&rows))
 }
 
 /// Java `Player.getSkillList()` for an in-world player: the rows `SkillList`
@@ -144,8 +143,8 @@ pub(crate) fn skill_list_packet(world: &World, object_id: i32) -> Option<Vec<u8>
 pub(crate) fn skill_list_rows(
     world: &World,
     object_id: i32,
-) -> Option<Vec<crate::network::enter_world::SkillListRow>> {
-    use crate::model::components::skills::{ClanSkills, OptionSkills, SkillBook, SkillEnchants};
+) -> Option<Vec<network::enter_world::SkillListRow>> {
+    use data::model::components::skills::{ClanSkills, OptionSkills, SkillBook, SkillEnchants};
     let book = world.objects.get_component::<SkillBook>(&object_id)?;
     let empty = ClanSkills::default();
     let clan = world
@@ -164,12 +163,12 @@ pub(crate) fn skill_list_rows(
     // is on.
     let ep = world
         .objects
-        .get_component::<crate::model::components::stats::ExpertisePenalty>(&object_id)
+        .get_component::<data::model::components::stats::ExpertisePenalty>(&object_id)
         .copied()
         .unwrap_or_default();
     let weight = world
         .objects
-        .get_component::<crate::model::components::stats::WeightPenalty>(&object_id)
+        .get_component::<data::model::components::stats::WeightPenalty>(&object_id)
         .map_or(0, |w| w.level);
     let with_penalty;
     let options = if ep.weapon > 0 || ep.armor > 0 || weight > 0 {
@@ -221,13 +220,13 @@ pub(crate) fn skill_list_rows(
                 .filter(|&(&id, &level)| {
                     transform_ids.contains(&id)
                         || world.data.skill_data.get(id, level).is_some_and(|s| {
-                            s.operate_type == crate::model::skill::target::OperateType::Passive
+                            s.operate_type == data::model::skill::target::OperateType::Passive
                         })
                 })
                 .map(|(&id, &level)| (id, level))
                 .collect()
         };
-        return Some(crate::network::enter_world::skill_list_rows(
+        return Some(network::enter_world::skill_list_rows(
             &SkillBook(shown(&book.0)),
             enchants,
             &ClanSkills(shown(&clan.0)),
@@ -236,7 +235,7 @@ pub(crate) fn skill_list_rows(
             &world.data,
         ));
     }
-    Some(crate::network::enter_world::skill_list_rows(
+    Some(network::enter_world::skill_list_rows(
         book,
         enchants,
         clan,
@@ -251,8 +250,8 @@ pub(crate) fn skill_list_rows(
 /// `sendPacket(new EtcStatusUpdate(this))` which reads it all off the player.
 /// This is what redraws the grade-penalty and chat-block icons.
 pub(crate) fn send_etc_status_update(world: &World, client_id: u32, object_id: i32) {
-    use crate::model::components::player::AdminFlags;
-    use crate::model::components::stats::ExpertisePenalty;
+    use data::model::components::player::AdminFlags;
+    use data::model::components::stats::ExpertisePenalty;
     let ep = world
         .objects
         .get_component::<ExpertisePenalty>(&object_id)
@@ -285,7 +284,7 @@ pub(crate) fn send_etc_status_update(world: &World, client_id: u32, object_id: i
         .has_component::<model::components::player::CharmOfCourage>(&object_id);
     let mask = u8::from(silence) | if danger { 0x02 } else { 0 } | if charm { 0x04 } else { 0 };
     if let Some(cs) = world.clients.get(&client_id) {
-        cs.send(crate::network::enter_world::etc_status_update(
+        cs.send(network::enter_world::etc_status_update(
             charges, souls, wp, ep.weapon, ep.armor, mask,
         ));
     }

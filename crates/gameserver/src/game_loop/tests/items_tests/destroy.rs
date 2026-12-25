@@ -3,12 +3,12 @@
 //! another player's bag.
 
 use super::*;
-use crate::data::item_data::SLOT_R_HAND;
-use crate::data::item_data::kinds::ItemKind;
-use crate::data::item_data::template::ItemTemplate;
 use crate::game_loop::tests::skill_shield_tests::gear;
-use crate::model::inventory::Inventory;
-use crate::network::server_packets::sm_ids;
+use data::item_data::SLOT_R_HAND;
+use data::item_data::kinds::ItemKind;
+use data::item_data::template::ItemTemplate;
+use data::model::inventory::Inventory;
+use network::server_packets::sm_ids;
 
 const PLAYER: i32 = 3001;
 const ARROWS: i32 = 7821;
@@ -83,7 +83,7 @@ fn a_store_owner_cannot_destroy() {
     let (mut world, mut rx) = setup();
     world
         .objects
-        .get_component_mut::<crate::model::Player>(&PLAYER)
+        .get_component_mut::<data::model::Player>(&PLAYER)
         .unwrap()
         .store_type = 1;
     drain(&mut rx);

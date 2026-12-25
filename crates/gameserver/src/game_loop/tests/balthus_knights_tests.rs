@@ -12,8 +12,8 @@ use crate::game_loop::helpers::instance_of;
 use crate::game_loop::npc::npc_do_die;
 use crate::game_loop::quests;
 use crate::game_loop::space::position::pos_of;
-use crate::model::components::player::AdminFlags;
-use crate::model::components::stats::Vitals;
+use data::model::components::player::AdminFlags;
+use data::model::components::stats::Vitals;
 
 const Q10552: &str = "Q10552_ChallengeBalthusKnight";
 const Q10553: &str = "Q10553_WhatMattersMoreThanAbility";
@@ -39,7 +39,7 @@ pub(super) fn knight(class: i32, race: i32, quest: &str) -> (World, Rx) {
     set_level_class(&mut world, PLAYER, 80, class);
     let p = world
         .objects
-        .get_component_mut::<crate::model::Player>(&PLAYER)
+        .get_component_mut::<data::model::Player>(&PLAYER)
         .unwrap();
     p.race = race;
     p.base_class_id = class;
@@ -152,11 +152,11 @@ fn only_a_skill_breaks_the_yoke_of_the_gem_dragons() {
     talk(&mut world, mccoy, Q10553);
     let quests = world
         .objects
-        .get_component::<crate::model::components::social::Quests>(&PLAYER)
+        .get_component::<data::model::components::social::Quests>(&PLAYER)
         .unwrap();
     assert_eq!(
         quests.0.get(Q10553).map(|qs| qs.state),
-        Some(crate::model::quest::state::COMPLETED)
+        Some(data::model::quest::state::COMPLETED)
     );
 }
 
@@ -359,7 +359,7 @@ fn the_halls_of_the_powers_awaken_a_balthus_knight() {
         menu(&mut world, PLAYER, keeper, 10338, reply);
         let p = world
             .objects
-            .get_component::<crate::model::Player>(&PLAYER)
+            .get_component::<data::model::Player>(&PLAYER)
             .unwrap();
         assert_eq!((p.class_id, p.race), (becomes, race));
     }
@@ -382,7 +382,7 @@ fn faeron_village_awakens_an_ertheia() {
         menu(&mut world, PLAYER, navari, 10338, reply);
         let p = world
             .objects
-            .get_component::<crate::model::Player>(&PLAYER)
+            .get_component::<data::model::Player>(&PLAYER)
             .unwrap();
         assert_eq!(p.class_id, becomes);
         // Round 6: the class-transfer flash and the banner with its effect.
@@ -418,7 +418,7 @@ fn stig_and_tarti_know_how_far_the_knight_is() {
 }
 
 fn equip_test_item(world: &mut World) {
-    use crate::model::inventory::{Inventory, OpenSlots};
+    use data::model::inventory::{Inventory, OpenSlots};
     give_item(world, PLAYER, 999_002, 48194, 1);
     let World { data, objects, .. } = world;
     let inv = objects.get_component_mut::<Inventory>(&PLAYER).unwrap();
@@ -513,7 +513,7 @@ fn a_balthus_reward_takes_no_quest_rate() {
     let before = {
         let p = world
             .objects
-            .get_component::<crate::model::Player>(&PLAYER)
+            .get_component::<data::model::Player>(&PLAYER)
             .unwrap();
         (p.exp, p.sp)
     };
@@ -527,7 +527,7 @@ fn a_balthus_reward_takes_no_quest_rate() {
     assert!(quest_completed(&world, PLAYER, Q10552));
     let p = world
         .objects
-        .get_component::<crate::model::Player>(&PLAYER)
+        .get_component::<data::model::Player>(&PLAYER)
         .unwrap();
     assert_eq!(p.exp - before.0, 414_745_398);
     assert_eq!(p.sp - before.1, 50_000);

@@ -10,9 +10,9 @@ use super::talking_island_tests::{PLAYER, complete, npc_here, ti_world};
 use super::*;
 use crate::game_loop::quests;
 use crate::game_loop::space::instances;
-use crate::model::components::player::AdminFlags;
-use crate::model::components::social::Quests;
-use crate::model::components::stats::Vitals;
+use data::model::components::player::AdminFlags;
+use data::model::components::social::Quests;
+use data::model::components::stats::Vitals;
 
 const RESEARCHER: i32 = 33647;
 const LABYRINTH: &str = "KartiasLabyrinth";
@@ -297,7 +297,7 @@ fn helpers() {
     // be put back by the next stat refresh.
     world.objects.add_components(
         &guard,
-        crate::model::components::player::AdminFlags {
+        data::model::components::player::AdminFlags {
             undying: true,
             ..Default::default()
         },
@@ -615,7 +615,7 @@ pub(super) fn done_today(world: &mut World, quest: &str) {
 /// doors, the helpers, the skills and every group it spawns.
 #[test]
 fn every_labyrinth_has_its_data() {
-    use crate::data::instance_data::TemplateParam;
+    use data::instance_data::TemplateParam;
     let data = dist::game_data_owned();
     for id in 205..=210 {
         let template = data.instance_templates.get(id).expect("template");
@@ -672,7 +672,7 @@ fn every_labyrinth_has_its_data() {
 }
 
 fn affected(world: &World, oid: i32, skill: i32) -> bool {
-    use crate::model::components::skills::Buffs;
+    use data::model::components::skills::Buffs;
     let buffs = world.objects.get_component::<Buffs>(&oid);
     buffs.is_some_and(|b| b.0.iter().any(|b| b.skill_id == skill))
 }

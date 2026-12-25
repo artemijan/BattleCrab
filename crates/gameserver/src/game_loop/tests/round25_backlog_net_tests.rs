@@ -3,9 +3,9 @@
 //! headed teleports.
 
 use super::*;
-use crate::data::appearance_data::AppearanceStone;
-use crate::model::inventory::ItemInstance;
-use crate::network::html_actions::{HtmlActionCache, HtmlActionScope};
+use data::appearance_data::AppearanceStone;
+use data::model::inventory::ItemInstance;
+use network::html_actions::{HtmlActionCache, HtmlActionScope};
 
 const CID: u32 = 1;
 const ME: i32 = 9501;
@@ -261,8 +261,8 @@ fn another_players_item_row_carries_the_owners_visual_id() {
     assert_eq!(offline.appearance.visual_id, 7000);
 }
 
-fn race_at(r: i32) -> crate::enums::Race {
-    use crate::enums::Race::*;
+fn race_at(r: i32) -> data::enums::Race {
+    use data::enums::Race::*;
     [Human, Elf, DarkElf, Orc, Dwarf, Kamael][r as usize]
 }
 
@@ -285,7 +285,7 @@ fn a_headed_teleport_sends_and_sets_the_heading() {
     assert_eq!(
         world
             .objects
-            .get_component::<crate::model::components::space::Position>(&ME)
+            .get_component::<data::model::components::space::Position>(&ME)
             .map(|p| p.heading),
         Some(48891)
     );

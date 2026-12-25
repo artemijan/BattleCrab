@@ -9,9 +9,9 @@
 //! coordinates, access level and inventory-adjacent fields that must not reach
 //! the API (§5.6).
 
-use models::entity::characters::{Column, Entity, Model};
-use models::sea_orm::sea_query::Query;
-use models::sea_orm::{
+use entities::entity::characters::{Column, Entity, Model};
+use entities::sea_orm::sea_query::Query;
+use entities::sea_orm::{
     ColumnTrait, DatabaseConnection, EntityTrait, PaginatorTrait, QueryFilter, QueryOrder,
 };
 
@@ -75,7 +75,7 @@ pub async fn list_for_master(
     db: &DatabaseConnection,
     email: &str,
 ) -> ApiResult<Vec<CharacterSummary>> {
-    use models::entity::accounts;
+    use entities::entity::accounts;
 
     let logins = Query::select()
         .column(accounts::Column::Login)

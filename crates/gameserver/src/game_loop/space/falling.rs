@@ -31,13 +31,13 @@
 //! the port's entity is despawned, taking [`FallingDamage`] with it. So the
 //! two lifetimes already agree and there is no logout hook to write.
 
-use crate::data::zone_data::ZoneKind;
-use crate::model::Player;
-use crate::model::components;
+use data::model::Player;
+use data::model::components;
+use data::zone_data::ZoneKind;
 
-use crate::model::stats::Stat;
-use crate::network::server_packets::{self, SmParam, sm_ids};
 use crate::world::World;
+use data::model::stats::Stat;
+use network::server_packets::{self, SmParam, sm_ids};
 
 use crate::game_loop::helpers::{is_dead, send_sm_to_player, send_to_player};
 
@@ -71,7 +71,7 @@ const DAMAGE_DELAY_TICKS: u64 = 15;
 /// `DIFF -60` / `-100`, so it lands entirely in `add` and takes a flat 60 or
 /// 100 off the damage.
 ///
-/// [`crate::model::stat_finalize::finalize`] **is** `Stat.defaultValue` — the same arithmetic
+/// [`data::model::stat_finalize::finalize`] **is** `Stat.defaultValue` — the same arithmetic
 /// plus the `//setparam` fixed-value short-circuit — so this defers to it
 /// rather than spelling the maths out a second time.
 ///
@@ -91,9 +91,9 @@ pub(crate) fn calc_fall_dam(world: &World, object_id: i32, fall_height: i32) -> 
     let base = (fall_height as f64 * max_hp as f64) / 1000.0;
     match world
         .objects
-        .get_component::<crate::model::components::stats::StatModifiers>(&object_id)
+        .get_component::<data::model::components::stats::StatModifiers>(&object_id)
     {
-        Some(mods) => crate::model::stat_finalize::finalize(mods, Stat::Fall, base),
+        Some(mods) => data::model::stat_finalize::finalize(mods, Stat::Fall, base),
         None => base,
     }
 }

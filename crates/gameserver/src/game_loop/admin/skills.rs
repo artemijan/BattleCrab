@@ -8,10 +8,10 @@ use crate::game_loop::helpers::send_to_client;
 use crate::game_loop::helpers::{nth_arg, send_sm_bare_to_client};
 use crate::game_loop::skills::skill_by_id;
 use crate::game_loop::{clans, helpers};
-use crate::model::Player;
-use crate::model::components::skills::{Buffs, SkillBook};
-use crate::network::server_packets::sm_ids;
 use crate::world::World;
+use data::model::Player;
+use data::model::components::skills::{Buffs, SkillBook};
+use network::server_packets::sm_ids;
 
 use super::send_message;
 use crate::game_loop::combat::target;
@@ -156,7 +156,7 @@ pub(super) fn admin_setskill(world: &mut World, client_id: u32, object_id: i32, 
     };
     let mut session = world
         .objects
-        .remove_component::<crate::model::components::skills::AdminSessionSkills>(&object_id)
+        .remove_component::<data::model::components::skills::AdminSessionSkills>(&object_id)
         .unwrap_or_default();
     session.0.entry(id).or_insert((level, before)).0 = level;
     world.objects.add_components(&object_id, session);
@@ -218,7 +218,7 @@ fn give_available_skills(
         .unwrap_or_default();
     let replaced: rustc_hash::FxHashSet<i32> = world
         .objects
-        .get_component::<crate::model::components::skills::ReplacedSkills>(&target)
+        .get_component::<data::model::components::skills::ReplacedSkills>(&target)
         .map(|r| r.replaced.keys().copied().collect())
         .unwrap_or_default();
     // `getAllAvailableSkills(includeByFs, includeRequiredItems)` is the
@@ -284,7 +284,7 @@ fn give_clan_skills(
     object_id: i32,
     include_squad: bool,
 ) -> Guard<()> {
-    use crate::network::server_packets::SmParam;
+    use network::server_packets::SmParam;
     let target = target::current_player(world, object_id).or_sm(sm_ids::INVALID_TARGET)?;
     let clan_id = clans::clan_of(world, target).or_sm(sm_ids::THE_TARGET_MUST_BE_A_CLAN_MEMBER)?;
     let target_name = player_name_or_empty(world, target);
@@ -532,7 +532,7 @@ pub(super) fn admin_cast(
 /// finds — no cast bar, no conditions, no consumption. Each target's
 /// activation is a whole `activateSkill(caster, target)` call: the effects,
 /// the SELF scope and the shot spend.
-fn admin_cast_now(world: &mut World, client_id: u32, gm: i32, skill: &crate::model::skill::Skill) {
+fn admin_cast_now(world: &mut World, client_id: u32, gm: i32, skill: &data::model::skill::Skill) {
     use crate::game_loop::skills::cast;
     let Some(target) = resolve_admin_cast_target(world, gm, skill, true) else {
         return;
@@ -561,7 +561,7 @@ fn admin_cast_now(world: &mut World, client_id: u32, gm: i32, skill: &crate::mod
 fn resolve_admin_cast_target(
     world: &World,
     gm: i32,
-    skill: &crate::model::skill::Skill,
+    skill: &data::model::skill::Skill,
     force_use: bool,
 ) -> Option<Result<i32, i16>> {
     let player = world.objects.get_component::<Player>(&gm)?;
@@ -584,17 +584,17 @@ fn admin_do_cast(
     world: &mut World,
     client_id: u32,
     gm: i32,
-    skill: &crate::model::skill::Skill,
+    skill: &data::model::skill::Skill,
 ) -> bool {
     use crate::game_loop::skills::cast;
-    use crate::model::skill::target::OperateType;
+    use data::model::skill::target::OperateType;
     if cast::is_skill_disabled(world, gm, skill)
         || (skill.fly.is_some()
             && crate::game_loop::skills::abnormal::is_movement_disabled(world, gm))
         || crate::game_loop::skills::effects::skill_use_blocked(world, gm, skill)
         || world
             .objects
-            .has_component::<crate::model::components::combat::Casting>(&gm)
+            .has_component::<data::model::components::combat::Casting>(&gm)
     {
         return false;
     }
@@ -602,7 +602,7 @@ fn admin_do_cast(
         + crate::game_loop::skills::effects::mp_consume_for(world, gm, skill);
     let Some((cur_hp, cur_mp)) = world
         .objects
-        .get_component::<crate::model::components::stats::Vitals>(&gm)
+        .get_component::<data::model::components::stats::Vitals>(&gm)
         .map(|v| (v.cur_hp, v.cur_mp))
     else {
         return false;
@@ -629,7 +629,7 @@ fn admin_do_cast(
     if skill.item_consume_id > 0 && skill.item_consume_count > 0 {
         let have = world
             .objects
-            .get_component::<crate::model::inventory::Inventory>(&gm)
+            .get_component::<data::model::inventory::Inventory>(&gm)
             .map_or(0, |inv| inv.count_of(skill.item_consume_id));
         if have < i64::from(skill.item_consume_count) {
             send_sm_bare_to_client(
@@ -726,7 +726,7 @@ pub(super) fn admin_skill_menu(world: &mut World, client_id: u32, command: &str,
                     Some(Ok(p)) => p,
                     Some(Err(_)) => return,
                 };
-                if let Some(class_id) = crate::model::class_names::class_id_by_name(name) {
+                if let Some(class_id) = data::model::class_names::class_id_by_name(name) {
                     skill_class_page(world, client_id, class_id, page);
                 }
             }
@@ -744,7 +744,7 @@ pub(super) fn admin_skill_menu(world: &mut World, client_id: u32, command: &str,
                     Some(Ok(p)) => p,
                     Some(Err(_)) => return,
                 };
-                if let Some(class_id) = crate::model::class_names::class_id_by_name(name) {
+                if let Some(class_id) = data::model::class_names::class_id_by_name(name) {
                     skill_add_list_page(world, client_id, class_id, skill_id, page);
                 }
             }
@@ -759,8 +759,8 @@ pub(super) fn admin_skill_menu(world: &mut World, client_id: u32, command: &str,
 /// appearance.
 fn skill_list_page(world: &World, client_id: u32) {
     let mut races: Vec<i32> = Vec::new();
-    for class_id in crate::model::class_names::all_class_ids() {
-        if let Some(race) = crate::model::class_names::class_race(class_id)
+    for class_id in data::model::class_names::all_class_ids() {
+        if let Some(race) = data::model::class_names::class_race(class_id)
             && race >= 0
             && !races.contains(&race)
         {
@@ -788,20 +788,20 @@ fn skill_list_page(world: &World, client_id: u32) {
 /// `adminAddRaceSkills`: the race's classes that have a skill tree.
 fn skill_race_page(world: &World, client_id: u32, race: i32) {
     let mut sb = String::new();
-    for class_id in crate::model::class_names::all_class_ids() {
-        if crate::model::class_names::class_race(class_id) != Some(race)
+    for class_id in data::model::class_names::all_class_ids() {
+        if data::model::class_names::class_race(class_id) != Some(race)
             || world.data.skill_trees.complete_entries(class_id).is_empty()
         {
             continue;
         }
-        let color = match crate::model::class_names::class_level(class_id) {
+        let color = match data::model::class_names::class_level(class_id) {
             1 => "999999",
             2 => "F2B705",
             3 => "F26005",
             4 => "FF0022",
             _ => "777777",
         };
-        let enum_name = crate::model::class_names::class_name(class_id).unwrap_or_default();
+        let enum_name = data::model::class_names::class_name(class_id).unwrap_or_default();
         sb.push_str(&format!(
             "<tr><td><Button ALIGN=LEFT ICON=\"NORMAL\" action=\"bypass admin_skill_class {enum_name}\"><font color=\"{color}\">{}</font></Button></td></tr>",
             super::editchar::class_name(world, class_id)
@@ -853,7 +853,7 @@ fn paged(rows: &[String], page: i32, bypass: &str) -> (String, String) {
 /// (Java collects them in a `FxHashSet`, so its order is unspecified; sorted by
 /// id here so the pages read the same twice running).
 fn skill_class_page(world: &World, client_id: u32, class_id: i32, page: i32) {
-    let enum_name = crate::model::class_names::class_name(class_id).unwrap_or_default();
+    let enum_name = data::model::class_names::class_name(class_id).unwrap_or_default();
     let mut ids: Vec<i32> = world
         .data
         .skill_trees
@@ -893,7 +893,7 @@ fn skill_class_page(world: &World, client_id: u32, class_id: i32, page: i32) {
 /// `adminAddClassSkillList`: the levels of `skill_id` in the class's complete
 /// tree, in level order, each an `admin_add_skill <id> <level>` link.
 fn skill_add_list_page(world: &World, client_id: u32, class_id: i32, skill_id: i32, page: i32) {
-    let enum_name = crate::model::class_names::class_name(class_id).unwrap_or_default();
+    let enum_name = data::model::class_names::class_name(class_id).unwrap_or_default();
     let mut levels: Vec<i32> = world
         .data
         .skill_trees
@@ -1048,7 +1048,7 @@ pub(super) fn admin_buff(world: &mut World, client_id: u32, object_id: i32, args
     let Some(target) = target::current(world, object_id).filter(|t| {
         world
             .objects
-            .has_component::<crate::model::components::stats::Vitals>(t)
+            .has_component::<data::model::components::stats::Vitals>(t)
     }) else {
         send_sm_bare_to_client(world, client_id, sm_ids::THAT_IS_AN_INCORRECT_TARGET);
         return;
@@ -1162,14 +1162,14 @@ fn show_buffs(world: &mut World, client_id: u32, object_id: i32, args: &[&str], 
         },
         None => match target::current(world, object_id).filter(|oid| {
             world.objects.has_component::<Player>(oid)
-                || world.objects.has_component::<crate::model::npc::Npc>(oid)
+                || world.objects.has_component::<data::model::npc::Npc>(oid)
         }) {
             Some(oid) => oid,
             None => {
                 crate::game_loop::helpers::send_sm_bare_to_client(
                     world,
                     client_id,
-                    crate::network::server_packets::sm_ids::THAT_IS_AN_INCORRECT_TARGET,
+                    network::server_packets::sm_ids::THAT_IS_AN_INCORRECT_TARGET,
                 );
                 return;
             }
@@ -1206,8 +1206,8 @@ fn show_buffs_of(world: &mut World, client_id: u32, target: i32, page: i32, pass
         let sname = skill.map(|s| s.name.clone()).unwrap_or_default();
         let icon = skill.map(|s| s.icon.clone()).unwrap_or_default();
         let op = skill.map(|s| s.operate_type);
-        let is_passive = op == Some(crate::model::skill::target::OperateType::Passive);
-        let is_toggle = op == Some(crate::model::skill::target::OperateType::Toggle);
+        let is_passive = op == Some(data::model::skill::target::OperateType::Passive);
+        let is_toggle = op == Some(data::model::skill::target::OperateType::Toggle);
         rows.push_str(if row % 2 == 0 {
             "<table width=\"295\" bgcolor=\"000000\">"
         } else {
@@ -1328,8 +1328,8 @@ pub(super) fn admin_viewskilleffects(
     let count = entries.len() * effect_names.len();
     let (current, pages, start) = buff_page(page, entries.len());
     let time_of = |secs: u64| match op {
-        Some(crate::model::skill::target::OperateType::Toggle) => "T".to_string(),
-        Some(crate::model::skill::target::OperateType::Passive) => "P".to_string(),
+        Some(data::model::skill::target::OperateType::Toggle) => "T".to_string(),
+        Some(data::model::skill::target::OperateType::Passive) => "P".to_string(),
         _ => format!("{secs}s"),
     };
     let mut rows = String::new();
@@ -1414,20 +1414,17 @@ fn removereuse(world: &mut World, client_id: u32, object_id: i32, args: &[&str])
     };
     if let Some(reuses) = world
         .objects
-        .get_component_mut::<crate::model::components::skills::Reuses>(&target)
+        .get_component_mut::<data::model::components::skills::Reuses>(&target)
     {
         reuses.0.clear();
     }
     if let Some(cid) = helpers::client_for_player(world, target)
         && let Some(reuses) = world
             .objects
-            .get_component::<crate::model::components::skills::Reuses>(&target)
+            .get_component::<data::model::components::skills::Reuses>(&target)
     {
-        let packet = crate::network::server_packets::skill_cool_time(
-            reuses,
-            world.tick,
-            &world.data.skill_data,
-        );
+        let packet =
+            network::server_packets::skill_cool_time(reuses, world.tick, &world.data.skill_data);
         send_to_client(world, cid, packet);
     }
     let name = player_name_or_empty(world, target);

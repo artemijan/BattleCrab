@@ -6,11 +6,11 @@ use crate::game_loop::character::inventory;
 use crate::game_loop::client::user_commands::in_combat;
 use crate::game_loop::helpers::is_alike_dead;
 use crate::game_loop::helpers::send_message;
-use crate::model::Player;
-use crate::model::components::combat::Casting;
-use crate::model::inventory::Inventory;
 use crate::session::ClientSession;
 use crate::world::World;
+use data::model::Player;
+use data::model::components::combat::Casting;
+use data::model::inventory::Inventory;
 use tracing::warn;
 
 /// Re-render a Custom sub-page after an action (the `page` tail the action
@@ -89,7 +89,7 @@ pub(super) fn is_busy(world: &World, object_id: i32) -> bool {
     let casting = world.objects.has_component::<Casting>(&object_id);
     let pvp = world
         .objects
-        .get_component::<crate::model::components::combat::PvpState>(&object_id)
+        .get_component::<data::model::components::combat::PvpState>(&object_id)
         .is_some_and(|s| s.flag > 0);
     // `isAlikeDead()` — dead, or playing dead.
     let dead = is_alike_dead(world, object_id);
@@ -108,13 +108,13 @@ pub(super) fn is_busy(world: &World, object_id: i32) -> bool {
         || crate::game_loop::space::zones::has_zone_flag(
             world,
             object_id,
-            crate::data::zone_data::ZoneKind::Pvp,
+            data::zone_data::ZoneKind::Pvp,
         );
     let on_event = crate::game_loop::events::tvt::is_on_event(world, object_id);
     // `isInStoreMode()` — Salvation's addition to the predicate.
     let in_store_mode = world
         .objects
-        .get_component::<crate::model::Player>(&object_id)
+        .get_component::<data::model::Player>(&object_id)
         .is_some_and(|p| p.store_type != 0);
     casting
         || pvp

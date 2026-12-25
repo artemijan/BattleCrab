@@ -6,7 +6,7 @@
 /// the whole cinematic.
 #[test]
 fn the_wire_carries_eleven_ints_and_drops_range() {
-    let pkt = crate::network::server_packets::special_camera(
+    let pkt = network::server_packets::special_camera(
         1_000,  // object id
         1_800,  // force
         180,    // angle1
@@ -33,7 +33,7 @@ fn the_wire_carries_eleven_ints_and_drops_range() {
 #[test]
 fn valakas_opening_shot_serialises_as_written() {
     // `new SpecialCamera(npc, 1800, 180, -1, 1500, 15000, 10000, 0, 0, 1, 0, 0)`
-    let pkt = crate::network::server_packets::special_camera(
+    let pkt = network::server_packets::special_camera(
         7, 1_800, 180, -1, 1_500, 15_000, 10_000, 0, 0, 1, 0, 0,
     );
     let field = |i: usize| i32::from_le_bytes(pkt[1 + i * 4..5 + i * 4].try_into().unwrap());

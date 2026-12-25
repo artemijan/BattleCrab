@@ -3,11 +3,11 @@
 //! no roll is left unpinned, no wall clock.
 
 use super::*;
-use crate::geo::worker::PathEvent;
-use crate::model::components::combat::{AttackState, RangedReload};
-use crate::model::components::space::{MoveToPawnState, PathWait};
-use crate::model::movement::{GeoPath, MoveData};
-use crate::network::server_packets::opcodes;
+use data::model::components::combat::{AttackState, RangedReload};
+use data::model::components::space::{MoveToPawnState, PathWait};
+use data::model::movement::{GeoPath, MoveData};
+use geo::worker::PathEvent;
+use network::server_packets::opcodes;
 
 const ME: i32 = 27_101;
 const MOB: i32 = 27_301;
@@ -43,7 +43,7 @@ fn an_npc_archer_never_waits_out_a_reload() {
     world
         .data
         .item_data
-        .set_weapon_type_for_test(BOW, crate::data::item_data::kinds::WeaponType::Bow);
+        .set_weapon_type_for_test(BOW, data::item_data::kinds::WeaponType::Bow);
     let _out = ingame_caster(&mut world, 1, ME, 0, 0);
     add_test_npc(&mut world, MOB, ARCHER_NPC, "Monster", 5, 100, 0, 0);
     let mut t = world.data.npc_data.get(ARCHER_NPC).unwrap().clone();
@@ -82,9 +82,9 @@ fn an_npc_archer_never_waits_out_a_reload() {
 /// untransform itself, not on the next AI tick.
 #[test]
 fn an_untransformed_summon_thinks_at_once() {
-    use crate::model::components::summons::{ServitorOf, SummonTransform};
+    use data::model::components::summons::{ServitorOf, SummonTransform};
     let (mut world, ..) = test_world();
-    world.data.transforms = crate::data::TransformData::load_from(crate::data::DIST_GAME).into();
+    world.data.transforms = data::TransformData::load_from(data::DIST_GAME).into();
     let _rx = player_at(&mut world, 1000, 1000);
     // A test template of the AI subtree the think entry serves.
     add_test_npc(&mut world, PET, SUMMON_NPC, "Monster", 5, 1050, 1000, 0);
@@ -131,11 +131,7 @@ fn a_routed_pick_up_chase_re_aims_only_on_the_revalidate() {
     // cut, so the chase asks for a route.
     Arc::get_mut(&mut world.geo)
         .expect("geo Arc not shared yet")
-        .set_region(
-            20,
-            18,
-            crate::geo::synthetic_region(crate::geo::fence_column),
-        );
+        .set_region(20, 18, geo::synthetic_region(geo::fence_column));
     let (tx, paths) = std::sync::mpsc::channel();
     world.path = tx;
     let mut rx = player_at(&mut world, 8, 16008);
@@ -198,8 +194,8 @@ fn a_routed_pick_up_chase_re_aims_only_on_the_revalidate() {
 /// itself as its AI target until the next `thinkAttack`.
 #[test]
 fn the_heal_rung_points_the_ai_target_at_the_healed() {
-    use crate::model::skill::effects::SkillEffect;
-    use crate::model::skill::target::TargetType;
+    use data::model::skill::effects::SkillEffect;
+    use data::model::skill::target::TargetType;
     let mut heal = super::npc_cast_tests::nuke();
     heal.id = 92_721;
     heal.name = "Mob Heal".into();
@@ -225,7 +221,7 @@ fn the_heal_rung_points_the_ai_target_at_the_healed() {
     {
         let v = world
             .objects
-            .get_component_mut::<crate::model::components::stats::Vitals>(&mob)
+            .get_component_mut::<data::model::components::stats::Vitals>(&mob)
             .unwrap();
         v.cur_hp = v.max_hp as f64 * 0.1;
     }

@@ -28,20 +28,20 @@
 //! - who logged out came back inside the arena.
 
 use super::arena::{self, send_page};
-use crate::data::arena_events::ColiseumArena;
-use crate::db::DbCommand;
 use crate::game_loop::combat::death;
 use crate::game_loop::helpers;
 use crate::game_loop::npc::{self, bosses::grand_boss::find_spawned};
 use crate::game_loop::party::command_channel::party_id_of;
 use crate::game_loop::space::position::pos_of;
 use crate::game_loop::upkeep::global_vars;
-use crate::model::Player;
-use crate::model::event::{ColiseumEntry, ColiseumFighter, ColiseumState, ColiseumStep};
-use crate::model::ticks::ms_to_ticks;
-use crate::network::server_packets::{self, sm_ids};
 use crate::scheduler::ScheduledTask;
 use crate::world::World;
+use data::arena_events::ColiseumArena;
+use data::model::Player;
+use data::model::event::{ColiseumEntry, ColiseumFighter, ColiseumState, ColiseumStep};
+use data::model::ticks::ms_to_ticks;
+use db::DbCommand;
+use network::server_packets::{self, sm_ids};
 
 const START_VAR: &str = "UC_START_TIME";
 const STOP_VAR: &str = "UC_STOP_TIME";
@@ -337,7 +337,7 @@ fn fits(world: &World, i: usize, player: i32) -> bool {
         .objects
         .get_component::<Player>(&player)
         .is_some_and(|p| {
-            crate::model::class_names::class_level(p.class_id) >= 2
+            data::model::class_names::class_level(p.class_id) >= 2
                 && (t.min_level..=t.max_level).contains(&p.level)
         })
 }
@@ -407,7 +407,7 @@ fn begin(world: &mut World, i: usize) {
             if let Some(oid) = tower
                 && let Some(n) = world
                     .objects
-                    .get_component_mut::<crate::model::npc::Npc>(&oid)
+                    .get_component_mut::<data::model::npc::Npc>(&oid)
             {
                 n.team = colour;
                 npc::introduce_npc(world, oid);
@@ -585,7 +585,7 @@ pub(crate) fn tower_refuses_hit(world: &World, npc: i32, attacker: i32) -> bool 
         }
         world
             .objects
-            .get_component::<crate::model::npc::Npc>(&oid)
+            .get_component::<data::model::npc::Npc>(&oid)
             .map_or(0, |n| n.team)
     };
     team_of(attacker) == team_of(npc)
@@ -603,7 +603,7 @@ pub(crate) fn on_npc_death(world: &mut World, npc: i32) {
 fn finish(world: &mut World, i: usize) -> usize {
     let a = arena(world, i);
     let [blue, red] = &a.teams;
-    let since = |t: &crate::model::event::ColiseumTeam| t.party.map_or(i64::MAX, |e| e.since);
+    let since = |t: &data::model::event::ColiseumTeam| t.party.map_or(i64::MAX, |e| e.since);
     let winner = match a.loser {
         Some(loser) => 1 - loser,
         None => match blue.kills.cmp(&red.kills) {

@@ -2,16 +2,16 @@
 //! (`Fort.setOwner`, `FortUpdater`, `FortFunction`).
 
 use super::{FortTimer, announce, npcs, save, schedule};
-use crate::db::DbCommand;
 use crate::game_loop::clans;
 use crate::game_loop::fort::is_under_siege;
-use crate::model::castle::CastleFunc;
-use crate::model::fort::{FortRole, STATE_CONTRACTED, STATE_INDEPENDENT, STATE_UNDECIDED};
-use crate::network::server_packets::{self, SmParam, sm_ids};
 use crate::world::World;
 use commons::util::now_millis;
+use data::model::castle::CastleFunc;
+use data::model::fort::{FortRole, STATE_CONTRACTED, STATE_INDEPENDENT, STATE_UNDECIDED};
+use db::DbCommand;
+use network::server_packets::{self, SmParam, sm_ids};
 
-const ADENA: i32 = crate::data::item_data::ADENA_ID;
+const ADENA: i32 = data::item_data::ADENA_ID;
 const HOUR_MS: i64 = 3_600_000;
 
 /// `Clan.getFortId()`: the fortress the clan holds, 0 for none.
@@ -150,7 +150,7 @@ fn update_ms(world: &World) -> i64 {
 
 fn start_updater(world: &mut World, fort_id: i32, first_ms: i64, own_time_ms: i64) {
     let limited = world.cfg.feature.fortress_max_own_hours > 0;
-    let next = world.tick + crate::model::ticks::ms_to_ticks(first_ms);
+    let next = world.tick + data::model::ticks::ms_to_ticks(first_ms);
     let Some(fort) = world.forts.get_mut(&fort_id) else {
         return;
     };
@@ -195,7 +195,7 @@ pub(super) fn resume_updater(world: &mut World, fort_id: i32) {
 /// `FortUpdaterType.PERIODIC_UPDATE`.
 pub(super) fn periodic_update(world: &mut World, fort_id: i32, seq: u64) {
     let frequency = update_ms(world);
-    let next = world.tick + crate::model::ticks::ms_to_ticks(frequency);
+    let next = world.tick + data::model::ticks::ms_to_ticks(frequency);
     let (fee, max_supply) = (
         world.cfg.feature.fortress_fee_for_castle,
         world.cfg.feature.fortress_max_supply_level,

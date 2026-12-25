@@ -3,16 +3,16 @@
 //! killer's servitors, and for a `PARTY` reward to the party members in range
 //! and theirs.
 
-use crate::data::npc_data::MpReward;
 use crate::game_loop::combat::pvp;
 use crate::game_loop::helpers;
 use crate::game_loop::party;
 use crate::game_loop::servitor;
 use crate::game_loop::skills::effects::damage::broadcast_vitals;
-use crate::model::components::stats::Vitals;
-use crate::model::ticks::ms_to_ticks;
 use crate::scheduler::ScheduledTask;
 use crate::world::World;
+use data::model::components::stats::Vitals;
+use data::model::ticks::ms_to_ticks;
+use data::npc_data::MpReward;
 
 /// `Npc.doDie`'s "Apply Mp Rewards": start a drip for the killing player,
 /// their servitors and, for a party reward, each member within

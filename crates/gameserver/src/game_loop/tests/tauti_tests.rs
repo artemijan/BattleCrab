@@ -8,10 +8,10 @@ use super::talking_island_tests::{PLAYER, complete, npc_here, ti_world};
 use super::*;
 use crate::game_loop::helpers::instance_of;
 use crate::game_loop::npc::npc_do_die;
-use crate::model::command_channel::CommandChannel;
-use crate::model::components::player::AdminFlags;
-use crate::model::components::social::Quests;
-use crate::model::components::stats::Vitals;
+use data::model::command_channel::CommandChannel;
+use data::model::components::player::AdminFlags;
+use data::model::components::social::Quests;
+use data::model::components::stats::Vitals;
 
 const SCRIPT: &str = "TautiWarzone";
 const KEUCEREUS: i32 = 32548;

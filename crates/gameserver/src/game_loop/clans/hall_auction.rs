@@ -19,12 +19,12 @@
 //! empties the map, and between the close (Wednesday 11:00) and the next start
 //! (Wednesday 19:00) no hall has one.
 
-use crate::data::item_data::ADENA_ID;
-use crate::db::DbCommand;
 use crate::game_loop::clans::clan_of_or_zero;
-use crate::model::clan_hall::{ClanHallBid, ClanHallType};
 use crate::scheduler::ScheduledTask;
 use crate::world::World;
+use data::item_data::ADENA_ID;
+use data::model::clan_hall::{ClanHallBid, ClanHallType};
+use db::DbCommand;
 
 /// Java `clan.getLevel() < 4`: only a clan of level 4+ may bid or cancel.
 pub(crate) const MIN_CLAN_LEVEL: i32 = 4;
@@ -130,12 +130,12 @@ pub(crate) fn hall_of_npc(world: &World, npc: i32, npc_id: i32) -> Option<i32> {
     if npc_id == PROVISIONAL_HALL_MANAGER
         && let Some(pos) = world
             .objects
-            .get_component::<crate::model::components::space::Position>(&npc)
+            .get_component::<data::model::components::space::Position>(&npc)
         && let Some(hall_id) = world
             .data
             .zone_data
             .zones_at(pos.x, pos.y, pos.z)
-            .filter(|zn| zn.kind == crate::data::zone_data::ZoneKind::ClanHall)
+            .filter(|zn| zn.kind == data::zone_data::ZoneKind::ClanHall)
             .map(|zn| zn.clan_hall_id)
             .find(|id| world.clan_halls.contains_key(id))
     {
@@ -173,7 +173,7 @@ pub(crate) fn banish_others(world: &mut World, hall_id: i32) {
     for oid in player_oids {
         let Some(pos) = world
             .objects
-            .get_component::<crate::model::components::space::Position>(&oid)
+            .get_component::<data::model::components::space::Position>(&oid)
         else {
             continue;
         };
@@ -279,8 +279,8 @@ pub(crate) fn place_bid(
             crate::game_loop::helpers::send_to_player(
                 world,
                 prev_leader,
-                crate::network::server_packets::system_message_with(
-                    crate::network::server_packets::sm_ids::YOU_WERE_OUTBID_THE_NEW_HIGHEST_BID_IS_S1_ADENA,
+                network::server_packets::system_message_with(
+                    network::server_packets::sm_ids::YOU_WERE_OUTBID_THE_NEW_HIGHEST_BID_IS_S1_ADENA,
                     &[commons::system_messages::SmParam::Long(amount)],
                 ),
             );
@@ -474,7 +474,7 @@ pub(crate) fn arm_lease_check(world: &mut World, hall_id: i32) {
 /// Queue a hall's lease check `delay_ms` from now (at once if not positive).
 fn schedule_lease_check(world: &mut World, hall_id: i32, delay_ms: i64) {
     world.scheduler.schedule(
-        world.tick + crate::model::ticks::ms_to_ticks(delay_ms),
+        world.tick + data::model::ticks::ms_to_ticks(delay_ms),
         ScheduledTask::ClanHallLeaseCheck { hall_id },
     );
 }
@@ -496,8 +496,8 @@ pub(crate) fn send_overdue_reminder(world: &World, clan_id: i32, player_oid: i32
     crate::game_loop::helpers::send_to_player(
         world,
         player_oid,
-        crate::network::server_packets::system_message_with(
-            crate::network::server_packets::sm_ids::PAYMENT_FOR_YOUR_CLAN_HALL_HAS_NOT_BEEN_MADE_PLEASE_MAKE_PAYMENT_TO_YOUR_CLAN_WAREHOUSE_BY_S1_TOMORROW,
+        network::server_packets::system_message_with(
+            network::server_packets::sm_ids::PAYMENT_FOR_YOUR_CLAN_HALL_HAS_NOT_BEEN_MADE_PLEASE_MAKE_PAYMENT_TO_YOUR_CLAN_WAREHOUSE_BY_S1_TOMORROW,
             &[commons::system_messages::SmParam::Int(lease as i32)],
         ),
     );
@@ -540,8 +540,8 @@ pub(crate) fn handle_lease_check(world: &mut World, hall_id: i32) {
             crate::game_loop::clans::broadcast_to_clan(
                 world,
                 owner_id,
-                &crate::network::server_packets::system_message_with(
-                    crate::network::server_packets::sm_ids::THE_CLAN_HALL_FEE_IS_ONE_WEEK_OVERDUE_THEREFORE_THE_CLAN_HALL_OWNERSHIP_HAS_BEEN_REVOKED,
+                &network::server_packets::system_message_with(
+                    network::server_packets::sm_ids::THE_CLAN_HALL_FEE_IS_ONE_WEEK_OVERDUE_THEREFORE_THE_CLAN_HALL_OWNERSHIP_HAS_BEEN_REVOKED,
                     &[],
                 ),
             );
@@ -552,8 +552,8 @@ pub(crate) fn handle_lease_check(world: &mut World, hall_id: i32) {
             crate::game_loop::clans::broadcast_to_clan(
                 world,
                 owner_id,
-                &crate::network::server_packets::system_message_with(
-                    crate::network::server_packets::sm_ids::PAYMENT_FOR_YOUR_CLAN_HALL_HAS_NOT_BEEN_MADE_PLEASE_MAKE_PAYMENT_TO_YOUR_CLAN_WAREHOUSE_BY_S1_TOMORROW,
+                &network::server_packets::system_message_with(
+                    network::server_packets::sm_ids::PAYMENT_FOR_YOUR_CLAN_HALL_HAS_NOT_BEEN_MADE_PLEASE_MAKE_PAYMENT_TO_YOUR_CLAN_WAREHOUSE_BY_S1_TOMORROW,
                     &[commons::system_messages::SmParam::Int(lease as i32)],
                 ),
             );
@@ -634,7 +634,7 @@ pub(crate) fn schedule_weekly_close(world: &mut World) {
 fn arm_auction_end(world: &mut World) {
     let now = world.now_millis();
     let end = crate::game_loop::siege::next_siege_millis(now, AUCTION_WEEKDAY, AUCTION_END_HOUR);
-    world.auction_end_tick = world.tick + crate::model::ticks::ms_to_ticks(end - now);
+    world.auction_end_tick = world.tick + data::model::ticks::ms_to_ticks(end - now);
     world
         .scheduler
         .schedule(world.auction_end_tick, ScheduledTask::ClanHallAuctionEnd);
@@ -646,7 +646,7 @@ fn arm_auction_start(world: &mut World) {
     let start =
         crate::game_loop::siege::next_siege_millis(now, AUCTION_WEEKDAY, AUCTION_START_HOUR);
     world.scheduler.schedule(
-        world.tick + crate::model::ticks::ms_to_ticks(start - now),
+        world.tick + data::model::ticks::ms_to_ticks(start - now),
         ScheduledTask::ClanHallAuctionStart,
     );
 }
@@ -706,9 +706,9 @@ pub(crate) fn handle_request_all_agit_info(world: &mut World, client_id: u32) {
                 None => (String::new(), String::new()),
             };
             let kind = match h.hall_type {
-                crate::model::clan_hall::ClanHallType::Auctionable => 0,
-                crate::model::clan_hall::ClanHallType::Siegeable => 1,
-                crate::model::clan_hall::ClanHallType::Other => 2,
+                data::model::clan_hall::ClanHallType::Auctionable => 0,
+                data::model::clan_hall::ClanHallType::Siegeable => 1,
+                data::model::clan_hall::ClanHallType::Other => 2,
             };
             (h.id, clan, leader, kind)
         })
@@ -716,6 +716,6 @@ pub(crate) fn handle_request_all_agit_info(world: &mut World, client_id: u32) {
     crate::game_loop::helpers::send_to_player(
         world,
         player,
-        crate::network::server_packets::ex_show_agit_info(&halls),
+        network::server_packets::ex_show_agit_info(&halls),
     );
 }

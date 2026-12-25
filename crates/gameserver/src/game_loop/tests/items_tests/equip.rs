@@ -8,20 +8,20 @@ use super::*;
 /// at click time, the equip lands when the cast stops.
 #[test]
 fn equip_click_during_cast_is_deferred_to_cast_end() {
-    use crate::model::inventory::Inventory;
+    use data::model::inventory::Inventory;
 
     let (mut world, ..) = cast_test_world();
     let mut a_rx = ingame_caster(&mut world, 1, 3001, 0, 0);
     world
         .data
         .item_data
-        .insert_for_test(crate::data::item_data::template::ItemTemplate {
+        .insert_for_test(data::item_data::template::ItemTemplate {
             trade_flags: Default::default(),
             pre_conditions: Vec::new(),
             is_oly_restricted: false,
             is_event_restricted: false,
             for_npc: false,
-            commission_item_type: crate::data::item_data::kinds::COMMISSION_OTHER_ITEM,
+            commission_item_type: data::item_data::kinds::COMMISSION_OTHER_ITEM,
             change_weapon_id: 0,
             ensoul_normal_slots: 0,
             ensoul_special_slots: 0,
@@ -31,11 +31,11 @@ fn equip_click_during_cast_is_deferred_to_cast_end() {
             duration: -1,
             immediate_effect: false,
             ex_immediate_effect: false,
-            default_action: crate::data::item_data::kinds::ActionType::Other,
+            default_action: data::item_data::kinds::ActionType::Other,
             item_id: 2,
             name: "Test Sword".into(),
-            kind: crate::data::item_data::kinds::ItemKind::Weapon,
-            body_part: crate::data::item_data::SLOT_R_HAND,
+            kind: data::item_data::kinds::ItemKind::Weapon,
+            body_part: data::item_data::SLOT_R_HAND,
             weight: 0,
             is_stackable: false,
             is_infinite: false,
@@ -45,8 +45,8 @@ fn equip_click_during_cast_is_deferred_to_cast_end() {
             is_sellable: true,
             is_freightable: false,
             price: 0,
-            handler: crate::data::item_data::kinds::ItemHandler::None,
-            crystal_type: crate::data::item_data::kinds::CrystalType::None,
+            handler: data::item_data::kinds::ItemHandler::None,
+            crystal_type: data::item_data::kinds::CrystalType::None,
             blessed: false,
             is_dragon_weapon: false,
             crystal_count: 0,
@@ -67,7 +67,7 @@ fn equip_click_during_cast_is_deferred_to_cast_end() {
             shared_reuse_group: 0,
             enchant_options: Default::default(),
             is_appearanceable: false,
-            etc_item_type: crate::data::item_data::kinds::EtcItemType::Other,
+            etc_item_type: data::item_data::kinds::EtcItemType::Other,
             enchant_enabled: false,
             enchant_limit: 0,
             is_magic_weapon: false,
@@ -130,8 +130,8 @@ fn equip_click_during_cast_is_deferred_to_cast_end() {
 /// enter-world.
 #[test]
 fn equip_swap_resends_ex_user_info_equip_slot_with_correct_slots() {
-    use crate::enums::InventorySlot;
-    use crate::model::inventory::Inventory;
+    use data::enums::InventorySlot;
+    use data::model::inventory::Inventory;
 
     let (mut world, ..) = cast_test_world();
     let mut a_rx = ingame_caster(&mut world, 1, 3001, 0, 0);
@@ -139,13 +139,13 @@ fn equip_swap_resends_ex_user_info_equip_slot_with_correct_slots() {
         world
             .data
             .item_data
-            .insert_for_test(crate::data::item_data::template::ItemTemplate {
+            .insert_for_test(data::item_data::template::ItemTemplate {
                 trade_flags: Default::default(),
                 pre_conditions: Vec::new(),
                 is_oly_restricted: false,
                 is_event_restricted: false,
                 for_npc: false,
-                commission_item_type: crate::data::item_data::kinds::COMMISSION_OTHER_ITEM,
+                commission_item_type: data::item_data::kinds::COMMISSION_OTHER_ITEM,
                 change_weapon_id: 0,
                 ensoul_normal_slots: 0,
                 ensoul_special_slots: 0,
@@ -155,11 +155,11 @@ fn equip_swap_resends_ex_user_info_equip_slot_with_correct_slots() {
                 duration: -1,
                 immediate_effect: false,
                 ex_immediate_effect: false,
-                default_action: crate::data::item_data::kinds::ActionType::Other,
+                default_action: data::item_data::kinds::ActionType::Other,
                 item_id: id,
                 name: format!("earring{id}"),
-                kind: crate::data::item_data::kinds::ItemKind::Armor,
-                body_part: crate::data::item_data::SLOT_L_EAR | crate::data::item_data::SLOT_R_EAR,
+                kind: data::item_data::kinds::ItemKind::Armor,
+                body_part: data::item_data::SLOT_L_EAR | data::item_data::SLOT_R_EAR,
                 weight: 0,
                 is_stackable: false,
                 is_infinite: false,
@@ -169,8 +169,8 @@ fn equip_swap_resends_ex_user_info_equip_slot_with_correct_slots() {
                 is_sellable: true,
                 is_freightable: false,
                 price: 0,
-                handler: crate::data::item_data::kinds::ItemHandler::None,
-                crystal_type: crate::data::item_data::kinds::CrystalType::None,
+                handler: data::item_data::kinds::ItemHandler::None,
+                crystal_type: data::item_data::kinds::CrystalType::None,
                 blessed: false,
                 is_dragon_weapon: false,
                 crystal_count: 0,
@@ -191,7 +191,7 @@ fn equip_swap_resends_ex_user_info_equip_slot_with_correct_slots() {
                 shared_reuse_group: 0,
                 enchant_options: Default::default(),
                 is_appearanceable: false,
-                etc_item_type: crate::data::item_data::kinds::EtcItemType::Other,
+                etc_item_type: data::item_data::kinds::EtcItemType::Other,
                 enchant_enabled: false,
                 enchant_limit: 0,
                 is_magic_weapon: false,
@@ -286,11 +286,11 @@ fn equip_swap_resends_ex_user_info_equip_slot_with_correct_slots() {
 /// correctly showed nothing equipped.
 #[test]
 fn destroying_an_equipped_quest_item_repaints_the_paperdoll() {
-    use crate::data::item_data::SLOT_R_HAND;
-    use crate::data::item_data::kinds::{CrystalType, ItemHandler, ItemKind};
-    use crate::data::item_data::template::ItemTemplate;
-    use crate::enums::InventorySlot;
-    use crate::model::inventory::Inventory;
+    use data::enums::InventorySlot;
+    use data::item_data::SLOT_R_HAND;
+    use data::item_data::kinds::{CrystalType, ItemHandler, ItemKind};
+    use data::item_data::template::ItemTemplate;
+    use data::model::inventory::Inventory;
 
     const SWORD: i32 = 3029;
     const SWORD_OID: i32 = 9101;
@@ -303,7 +303,7 @@ fn destroying_an_equipped_quest_item_repaints_the_paperdoll() {
         is_oly_restricted: false,
         is_event_restricted: false,
         for_npc: false,
-        commission_item_type: crate::data::item_data::kinds::COMMISSION_OTHER_ITEM,
+        commission_item_type: data::item_data::kinds::COMMISSION_OTHER_ITEM,
         change_weapon_id: 0,
         ensoul_normal_slots: 0,
         ensoul_special_slots: 0,
@@ -313,7 +313,7 @@ fn destroying_an_equipped_quest_item_repaints_the_paperdoll() {
         duration: -1,
         immediate_effect: true,
         ex_immediate_effect: false,
-        default_action: crate::data::item_data::kinds::ActionType::Other,
+        default_action: data::item_data::kinds::ActionType::Other,
         item_id: SWORD,
         name: "Sword of Seal".to_string(),
         kind: ItemKind::Weapon,
@@ -351,7 +351,7 @@ fn destroying_an_equipped_quest_item_repaints_the_paperdoll() {
         shared_reuse_group: 0,
         enchant_options: Default::default(),
         is_appearanceable: false,
-        etc_item_type: crate::data::item_data::kinds::EtcItemType::Other,
+        etc_item_type: data::item_data::kinds::EtcItemType::Other,
         enchant_enabled: false,
         enchant_limit: 0,
         is_magic_weapon: false,
@@ -409,11 +409,11 @@ fn destroying_an_equipped_quest_item_repaints_the_paperdoll() {
 /// armor's *sums* on top (matching the Java finalizers).
 #[test]
 fn equipping_gear_updates_combat_stats() {
-    use crate::data::item_data::kinds::{CrystalType, ItemHandler, ItemKind};
-    use crate::data::item_data::template::{ItemStats, ItemTemplate};
-    use crate::data::item_data::{SLOT_CHEST, SLOT_R_HAND};
-    use crate::model::inventory::Inventory;
-    use crate::model::stats::Stat;
+    use data::item_data::kinds::{CrystalType, ItemHandler, ItemKind};
+    use data::item_data::template::{ItemStats, ItemTemplate};
+    use data::item_data::{SLOT_CHEST, SLOT_R_HAND};
+    use data::model::inventory::Inventory;
+    use data::model::stats::Stat;
 
     let (mut world, ..) = cast_test_world();
     let _a_rx = ingame_caster(&mut world, 1, 3001, 0, 0);
@@ -424,7 +424,7 @@ fn equipping_gear_updates_combat_stats() {
         is_oly_restricted: false,
         is_event_restricted: false,
         for_npc: false,
-        commission_item_type: crate::data::item_data::kinds::COMMISSION_OTHER_ITEM,
+        commission_item_type: data::item_data::kinds::COMMISSION_OTHER_ITEM,
         change_weapon_id: 0,
         ensoul_normal_slots: 0,
         ensoul_special_slots: 0,
@@ -434,7 +434,7 @@ fn equipping_gear_updates_combat_stats() {
         duration: -1,
         immediate_effect: false,
         ex_immediate_effect: false,
-        default_action: crate::data::item_data::kinds::ActionType::Other,
+        default_action: data::item_data::kinds::ActionType::Other,
         item_id,
         name: format!("gear{item_id}"),
         kind,
@@ -470,7 +470,7 @@ fn equipping_gear_updates_combat_stats() {
         shared_reuse_group: 0,
         enchant_options: Default::default(),
         is_appearanceable: false,
-        etc_item_type: crate::data::item_data::kinds::EtcItemType::Other,
+        etc_item_type: data::item_data::kinds::EtcItemType::Other,
         enchant_enabled: false,
         enchant_limit: 0,
         is_magic_weapon: false,
@@ -552,8 +552,8 @@ fn equipping_gear_updates_combat_stats() {
 /// ceiling as the physical one, which a buffed level-80 caster can reach.
 #[test]
 fn evasion_may_go_negative_but_never_past_the_ceiling() {
-    use crate::model::components::stats::StatModifiers;
-    use crate::model::stats::Stat;
+    use data::model::components::stats::StatModifiers;
+    use data::model::stats::Stat;
 
     let (mut world, ..) = cast_test_world();
     let _a_rx = ingame_caster(&mut world, 1, 3001, 0, 0);
@@ -614,11 +614,11 @@ fn evasion_may_go_negative_but_never_past_the_ceiling() {
 /// number — the multipliers cancel and the table is what is left.
 #[test]
 fn enchanting_gear_raises_attack_and_defence() {
-    use crate::data::item_data::kinds::{CrystalType, ItemHandler, ItemKind, WeaponType};
-    use crate::data::item_data::template::{ItemStats, ItemTemplate};
-    use crate::data::item_data::{SLOT_CHEST, SLOT_LR_HAND};
-    use crate::model::inventory::Inventory;
-    use crate::model::stats::Stat;
+    use data::item_data::kinds::{CrystalType, ItemHandler, ItemKind, WeaponType};
+    use data::item_data::template::{ItemStats, ItemTemplate};
+    use data::item_data::{SLOT_CHEST, SLOT_LR_HAND};
+    use data::model::inventory::Inventory;
+    use data::model::stats::Stat;
 
     const SWORD: i32 = 530;
     const ARMOUR: i32 = 531;
@@ -636,7 +636,7 @@ fn enchanting_gear_raises_attack_and_defence() {
         is_oly_restricted: false,
         is_event_restricted: false,
         for_npc: false,
-        commission_item_type: crate::data::item_data::kinds::COMMISSION_OTHER_ITEM,
+        commission_item_type: data::item_data::kinds::COMMISSION_OTHER_ITEM,
         change_weapon_id: 0,
         ensoul_normal_slots: 0,
         ensoul_special_slots: 0,
@@ -646,7 +646,7 @@ fn enchanting_gear_raises_attack_and_defence() {
         duration: -1,
         immediate_effect: false,
         ex_immediate_effect: false,
-        default_action: crate::data::item_data::kinds::ActionType::Other,
+        default_action: data::item_data::kinds::ActionType::Other,
         item_id,
         name: format!("enchant{item_id}"),
         kind,
@@ -683,7 +683,7 @@ fn enchanting_gear_raises_attack_and_defence() {
         shared_reuse_group: 0,
         enchant_options: Default::default(),
         is_appearanceable: false,
-        etc_item_type: crate::data::item_data::kinds::EtcItemType::Other,
+        etc_item_type: data::item_data::kinds::EtcItemType::Other,
         enchant_enabled: true,
         enchant_limit: 0,
         is_magic_weapon: false,
@@ -785,12 +785,12 @@ fn enchanting_gear_raises_attack_and_defence() {
 /// +MP jewelry must raise Max MP; unequipping restores it and clamps current MP.
 #[test]
 fn equipping_gear_updates_max_hp_mp() {
-    use crate::data::item_data::SLOT_NECK;
-    use crate::data::item_data::kinds::{CrystalType, ItemHandler, ItemKind};
-    use crate::data::item_data::template::{ItemStats, ItemTemplate};
-    use crate::model::components::stats::Vitals;
-    use crate::model::inventory::Inventory;
-    use crate::model::stats::Stat;
+    use data::item_data::SLOT_NECK;
+    use data::item_data::kinds::{CrystalType, ItemHandler, ItemKind};
+    use data::item_data::template::{ItemStats, ItemTemplate};
+    use data::model::components::stats::Vitals;
+    use data::model::inventory::Inventory;
+    use data::model::stats::Stat;
 
     let (mut world, ..) = cast_test_world();
     let _a_rx = ingame_caster(&mut world, 1, 3001, 0, 0);
@@ -802,7 +802,7 @@ fn equipping_gear_updates_max_hp_mp() {
         is_oly_restricted: false,
         is_event_restricted: false,
         for_npc: false,
-        commission_item_type: crate::data::item_data::kinds::COMMISSION_OTHER_ITEM,
+        commission_item_type: data::item_data::kinds::COMMISSION_OTHER_ITEM,
         change_weapon_id: 0,
         ensoul_normal_slots: 0,
         ensoul_special_slots: 0,
@@ -812,7 +812,7 @@ fn equipping_gear_updates_max_hp_mp() {
         duration: -1,
         immediate_effect: false,
         ex_immediate_effect: false,
-        default_action: crate::data::item_data::kinds::ActionType::Other,
+        default_action: data::item_data::kinds::ActionType::Other,
         item_id: 520,
         name: "MP Necklace".into(),
         kind: ItemKind::Armor,
@@ -848,7 +848,7 @@ fn equipping_gear_updates_max_hp_mp() {
         shared_reuse_group: 0,
         enchant_options: Default::default(),
         is_appearanceable: false,
-        etc_item_type: crate::data::item_data::kinds::EtcItemType::Other,
+        etc_item_type: data::item_data::kinds::EtcItemType::Other,
         enchant_enabled: false,
         enchant_limit: 0,
         is_magic_weapon: false,
@@ -900,7 +900,7 @@ fn the_user_info_stats_block_reports_the_fist_range_bare_handed() {
 
     let packet = |world: &World| -> Vec<u8> {
         let view = model::PlayerView::of(&world.objects, 8300).unwrap();
-        crate::network::user_info::user_info(&view, &world.data, &world.cfg.character, 0)
+        network::user_info::user_info(&view, &world.data, &world.cfg.character, 0)
     };
     let has = |pkt: &[u8], range: u8| pkt.windows(4).any(|w| w == [56, 0, range, 0]);
 
@@ -924,11 +924,10 @@ fn the_user_info_stats_block_reports_the_fist_range_bare_handed() {
 /// on top, keyed on the piece's grade and enchant level.
 #[test]
 fn enchanted_armour_adds_its_max_hp_bonus() {
-    use crate::data::item_data::kinds::CrystalType;
+    use data::item_data::kinds::CrystalType;
     let (mut world, ..) = test_world();
     world.data.item_data = dist::items_owned();
-    world.data.enchant_hp_bonus =
-        crate::data::EnchantHpBonusData::load_from(crate::data::DIST_GAME).into();
+    world.data.enchant_hp_bonus = data::EnchantHpBonusData::load_from(data::DIST_GAME).into();
     world.id_pool = 0x4700_0000..0x4700_0200;
     let _rx = ingame_player(&mut world, 1, 8901, 0, 0, 0);
 
@@ -948,7 +947,7 @@ fn enchanted_armour_adds_its_max_hp_bonus() {
     );
     assert_eq!(
         body_part,
-        crate::data::item_data::SLOT_CHEST,
+        data::item_data::SLOT_CHEST,
         "the plain arm, not the full-armour one"
     );
 
@@ -985,8 +984,7 @@ fn enchanted_armour_adds_its_max_hp_bonus() {
 fn enchanted_jewellery_pays_no_hp_bonus() {
     let (mut world, ..) = test_world();
     world.data.item_data = dist::items_owned();
-    world.data.enchant_hp_bonus =
-        crate::data::EnchantHpBonusData::load_from(crate::data::DIST_GAME).into();
+    world.data.enchant_hp_bonus = data::EnchantHpBonusData::load_from(data::DIST_GAME).into();
     world.id_pool = 0x4800_0000..0x4800_0200;
     let _rx = ingame_player(&mut world, 1, 8902, 0, 0, 0);
 
@@ -998,11 +996,7 @@ fn enchanted_jewellery_pays_no_hp_bonus() {
         .get(NECKLACE)
         .expect("a B-grade neck")
         .body_part;
-    assert_eq!(
-        neck_slot,
-        crate::data::item_data::SLOT_NECK,
-        "slot assumption"
-    );
+    assert_eq!(neck_slot, data::item_data::SLOT_NECK, "slot assumption");
 
     inventory::add_inventory_item(&mut world, 8902, NECKLACE, 1).unwrap();
     let obj = item_oid(&world, 8902, NECKLACE);
@@ -1024,9 +1018,9 @@ fn enchanted_jewellery_pays_no_hp_bonus() {
 /// `fromPaperdollSlot` folds the run onto `AGATHION`, whose slot is the first).
 #[test]
 fn agathions_need_an_open_slot_and_unequip_by_their_first() {
-    use crate::model::components::stats::StatModifiers;
-    use crate::model::inventory::PaperdollSlot;
-    use crate::model::stats::Stat;
+    use data::model::components::stats::StatModifiers;
+    use data::model::inventory::PaperdollSlot;
+    use data::model::stats::Stat;
 
     // Libra Agathion Charm, two of its stages.
     const CHARMS: [i32; 2] = [28800, 28801];
@@ -1036,7 +1030,7 @@ fn agathions_need_an_open_slot_and_unequip_by_their_first() {
     let _rx = ingame_player(&mut world, 1, 8903, 0, 0, 0);
     world
         .objects
-        .get_component_mut::<crate::model::Player>(&8903)
+        .get_component_mut::<data::model::Player>(&8903)
         .unwrap()
         .entered_world = true;
     let oids = CHARMS.map(|id| {
@@ -1078,17 +1072,17 @@ fn agathions_need_an_open_slot_and_unequip_by_their_first() {
 /// takes all of them away.
 #[test]
 fn agathion_charms_grant_main_skills_from_the_first_slot_only() {
-    use crate::model::components::skills::OptionSkills;
-    use crate::model::components::stats::StatModifiers;
-    use crate::model::stats::Stat;
+    use data::model::components::skills::OptionSkills;
+    use data::model::components::stats::StatModifiers;
+    use data::model::stats::Stat;
 
     const VIRGO: i32 = 48048; // main 35057, sub 35045
     const CAPRICORN: i32 = 48049; // main 35058, sub 35046
     let (mut world, ..) = test_world();
     world.data.item_data = dist::items_owned();
     world.data.skill_data = dist::skills_owned();
-    world.data.agathions = crate::data::AgathionData::load_from(
-        crate::data::DIST_GAME,
+    world.data.agathions = data::AgathionData::load_from(
+        data::DIST_GAME,
         &world.data.item_data,
         &world.data.skill_data,
     )
@@ -1097,7 +1091,7 @@ fn agathion_charms_grant_main_skills_from_the_first_slot_only() {
     let _rx = ingame_player(&mut world, 1, 8904, 0, 0, 0);
     world
         .objects
-        .get_component_mut::<crate::model::Player>(&8904)
+        .get_component_mut::<data::model::Player>(&8904)
         .unwrap()
         .entered_world = true;
     // Set by hand, so the rebuild a charm's passives cause drops it again.
@@ -1148,7 +1142,7 @@ fn agathion_charms_grant_main_skills_from_the_first_slot_only() {
 /// bolts."), and an index past the paperdoll is ignored.
 #[test]
 fn unequip_by_index_spares_arrows_and_ignores_a_bad_index() {
-    use crate::model::inventory::PaperdollSlot;
+    use data::model::inventory::PaperdollSlot;
 
     const WOODEN_ARROW: i32 = 17;
     let (mut world, ..) = test_world();

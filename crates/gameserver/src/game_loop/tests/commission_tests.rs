@@ -4,12 +4,12 @@
 
 use super::*;
 
-use crate::model::commission::CommissionItem;
-use crate::model::components::commerce::LastCommissionInfos;
-use crate::model::components::player::LastFolkNpc;
-use crate::model::mail::MailType;
-use crate::network::client_packets::ex_opcodes as exop;
-use crate::network::server_packets::{self as sp, opcodes, sm_ids};
+use data::model::commission::CommissionItem;
+use data::model::components::commerce::LastCommissionInfos;
+use data::model::components::player::LastFolkNpc;
+use data::model::mail::MailType;
+use network::client_packets::ex_opcodes as exop;
+use network::server_packets::{self as sp, opcodes, sm_ids};
 
 const SELLER: i32 = 8401;
 const BUYER: i32 = 8402;
@@ -29,7 +29,7 @@ struct Fixture {
 
 fn fixture() -> Fixture {
     let (mut world, _db_tx, db_rx, _link_rx) = test_world();
-    world.data.item_data = crate::data::dist::items_owned();
+    world.data.item_data = data::dist::items_owned();
     world.id_pool = 0x4600_0000..0x4600_0100;
     let mut seller_rx = ingame_player(&mut world, SELLER_CID, SELLER, 0, 0, 0);
     let mut buyer_rx = ingame_player(&mut world, BUYER_CID, BUYER, 20, 0, 0);
@@ -216,14 +216,14 @@ fn an_extension_and_a_discount_are_both_spent() {
         &mut f.world,
         SELLER,
         9811,
-        crate::model::commission::EXTENSION_30_DAYS,
+        data::model::commission::EXTENSION_30_DAYS,
         1,
     );
     give_item(
         &mut f.world,
         SELLER,
         9812,
-        crate::model::commission::DISCOUNT_30,
+        data::model::commission::DISCOUNT_30,
         1,
     );
     drain(&mut f.seller_rx);
@@ -233,15 +233,11 @@ fn an_extension_and_a_discount_are_both_spent() {
         sm_ids::THE_ITEM_HAS_BEEN_SUCCESSFULLY_REGISTERED
     ));
     assert_eq!(
-        item_count(
-            &f.world,
-            SELLER,
-            crate::model::commission::EXTENSION_30_DAYS
-        ),
+        item_count(&f.world, SELLER, data::model::commission::EXTENSION_30_DAYS),
         0
     );
     assert_eq!(
-        item_count(&f.world, SELLER, crate::model::commission::DISCOUNT_30),
+        item_count(&f.world, SELLER, data::model::commission::DISCOUNT_30),
         0
     );
     let listing = only_listing(&f.world);
@@ -260,7 +256,7 @@ fn buying_pays_the_seller_by_mail_less_the_sale_fee() {
         &mut f.world,
         SELLER,
         9812,
-        crate::model::commission::DISCOUNT_30,
+        data::model::commission::DISCOUNT_30,
         1,
     );
     register(&mut f, 1000, 4, 1, 1);
@@ -415,7 +411,7 @@ fn a_listing_that_ran_out_while_the_server_was_down_expires_at_boot() {
     let row = |id: i64, start_millis: i64| db::CommissionItemRow {
         commission_id: id,
         owner_id: SELLER,
-        item: crate::model::inventory::ItemInstance::new(9900 + id as i32, ORE, 2)
+        item: data::model::inventory::ItemInstance::new(9900 + id as i32, ORE, 2)
             .to_row("COMMISSION".into(), 0),
         price_per_unit: 1000,
         start_millis,
@@ -522,24 +518,24 @@ fn the_search_filters_by_category_grade_and_name() {
 
 #[test]
 fn every_commission_item_type_in_the_dist_is_known() {
-    let dir = std::path::Path::new(crate::data::DIST_GAME).join("data/stats/items");
+    let dir = std::path::Path::new(data::DIST_GAME).join("data/stats/items");
     for entry in std::fs::read_dir(dir).unwrap() {
         let text = std::fs::read_to_string(entry.unwrap().path()).unwrap();
         for part in text.split("name=\"commissionItemType\" val=\"").skip(1) {
             let name = part.split('"').next().unwrap();
             assert!(
-                crate::data::item_data::kinds::commission_item_type_id(name).is_some(),
+                data::item_data::kinds::commission_item_type_id(name).is_some(),
                 "{name}"
             );
         }
     }
-    let ore = crate::data::dist::items_owned();
+    let ore = data::dist::items_owned();
     assert_eq!(ore.get(ORE).unwrap().commission_item_type, 59);
 }
 
 #[test]
 fn the_letters_carry_the_auction_house_blocks() {
-    let mut sold = crate::model::mail::Message::new_system_mail(
+    let mut sold = data::model::mail::Message::new_system_mail(
         5,
         SELLER,
         String::new(),
@@ -606,7 +602,7 @@ fn owning_an_item_counts_listings_letters_and_the_warehouse() {
         "letters count only with mail on"
     );
 
-    let mut wh = crate::model::inventory::Warehouse::default();
+    let mut wh = data::model::inventory::Warehouse::default();
     wh.0.insert_instance(&f.world.data.item_data, 9850, ORE, 1, 0, -1);
     f.world.objects.add_components(&BUYER, wh);
     assert!(owns(&f.world, BUYER, &[999, ORE]));

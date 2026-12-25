@@ -25,17 +25,17 @@
 //!
 //! The rank still pads names to 24 characters, as Java's `%-24s` does.
 
-use crate::db::DbCommand;
 use crate::game_loop::helpers;
-use crate::model::Player;
-use crate::model::clan::{
+use crate::world::World;
+use commons::network::PacketReader;
+use data::model::Player;
+use data::model::clan::{
     CLAN_CONTRIBUTION, CLAN_CONTRIBUTION_PREVIOUS, CLAN_CONTRIBUTION_REWARDED_COUNT,
     CLAN_CONTRIBUTION_TOTAL, CLAN_CONTRIBUTION_TOTAL_PREVIOUS, MemberContribution,
 };
-use crate::model::components::player::PlayerVariables;
-use crate::network::server_packets::{self, SmParam, sm_ids};
-use crate::world::World;
-use commons::network::PacketReader;
+use data::model::components::player::PlayerVariables;
+use db::DbCommand;
+use network::server_packets::{self, SmParam, sm_ids};
 
 /// Java `Player.increaseClanContribution` keeps the total under this.
 const TOTAL_CAP: i32 = 100_000_000;

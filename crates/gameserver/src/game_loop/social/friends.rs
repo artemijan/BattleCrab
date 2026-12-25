@@ -8,12 +8,12 @@ use crate::game_loop::helpers::{
     client_for_player, player_name_or_empty, send_message, send_sm_to_player, send_to_player,
 };
 use crate::game_loop::social::chat::block_list;
-use crate::model::Player;
-use crate::model::char_data::FriendInfo;
-use crate::model::components::social::{FriendMemos, Friends};
-use crate::network::client_packets as cp;
-use crate::network::server_packets::{self, FriendEntry, SmParam, friend_status_mode, sm_ids};
 use crate::world::World;
+use data::model::Player;
+use data::model::char_data::FriendInfo;
+use data::model::components::social::{FriendMemos, Friends};
+use network::client_packets as cp;
+use network::server_packets::{self, FriendEntry, SmParam, friend_status_mode, sm_ids};
 
 use crate::game_loop::party::find_player_by_name;
 
@@ -184,7 +184,7 @@ pub(crate) fn handle_request_friend_invite(world: &mut World, client_id: u32, bo
     let hidden = |oid| {
         world
             .objects
-            .get_component::<crate::model::components::player::AdminFlags>(&oid)
+            .get_component::<data::model::components::player::AdminFlags>(&oid)
             .is_some_and(|f| f.hidden)
     };
     let Some(friend) = find_player_by_name(world, &name)
@@ -344,7 +344,7 @@ fn add_friend_pair(world: &mut World, requestor: i32, player: i32) {
     else {
         return;
     };
-    let _ = world.db.send(crate::db::DbCommand::InsertFriendPair {
+    let _ = world.db.send(db::DbCommand::InsertFriendPair {
         a: requestor,
         b: player,
     });
@@ -419,7 +419,7 @@ pub(crate) fn handle_request_friend_del(world: &mut World, client_id: u32, body:
         return;
     };
 
-    let _ = world.db.send(crate::db::DbCommand::DeleteFriendPair {
+    let _ = world.db.send(db::DbCommand::DeleteFriendPair {
         a: player,
         b: friend.char_id,
     });
@@ -581,7 +581,7 @@ fn update_memo(world: &mut World, player: i32, name: &str, memo: &str) {
     if let Some(memos) = world.objects.get_component_mut::<FriendMemos>(&player) {
         memos.0.insert(friend_id, memo.clone());
     }
-    let _ = world.db.send(crate::db::DbCommand::UpdateFriendMemo {
+    let _ = world.db.send(db::DbCommand::UpdateFriendMemo {
         char_id: player,
         friend_id,
         memo,
@@ -630,7 +630,7 @@ fn send_detail(world: &mut World, client_id: u32, player: i32, name: &str) {
         return;
     };
     let Some(p) = world.objects.get_component::<Player>(&char_id) else {
-        let _ = world.db.send(crate::db::DbCommand::LoadCharDetail {
+        let _ = world.db.send(db::DbCommand::LoadCharDetail {
             client_id,
             name: name.to_string(),
             char_id,
@@ -672,7 +672,7 @@ pub(crate) fn on_char_detail_loaded(
     world: &mut World,
     client_id: u32,
     name: String,
-    detail: Option<crate::db::CharDetailRow>,
+    detail: Option<db::CharDetailRow>,
 ) {
     let (Some(player), Some(row)) = (world.player_oid(client_id), detail) else {
         return;

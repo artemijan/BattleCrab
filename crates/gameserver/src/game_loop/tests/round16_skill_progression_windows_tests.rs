@@ -7,12 +7,10 @@
 
 use super::*;
 
-use crate::data::sayune_data::SayuneData;
 use crate::game_loop::client::shortcuts;
-use crate::model::components::skills::{
-    ClanSkills, OptionSkills, Reuses, SkillBook, SkillEnchants,
-};
-use crate::model::components::space::SayuneRequest;
+use data::model::components::skills::{ClanSkills, OptionSkills, Reuses, SkillBook, SkillEnchants};
+use data::model::components::space::SayuneRequest;
+use data::sayune_data::SayuneData;
 
 const PLAYER: i32 = 3001;
 /// Vicious Stance — operate type T.
@@ -38,7 +36,7 @@ fn skill_list_puts_toggles_last_and_ends_with_zero() {
     let mut data = GameData::for_test();
     data.skill_data = dist::skills_owned();
     let book = SkillBook([(TOGGLE, 1), (ACTIVE, 1)].into_iter().collect());
-    let pkt = crate::network::enter_world::skill_list(
+    let pkt = network::enter_world::skill_list(
         &book,
         &SkillEnchants::default(),
         &ClanSkills::default(),
@@ -93,8 +91,8 @@ fn storage_max_count_reads_the_config_limits() {
     cfg.freight_slots = 77;
     cfg.warehouse_slots_clan = 222;
     cfg.warehouse_slots_no_dwarf = 111;
-    let mods = crate::model::components::stats::StatModifiers::default();
-    let pkt = crate::network::enter_world::ex_storage_max_count(0, false, &cfg, &mods);
+    let mods = data::model::components::stats::StatModifiers::default();
+    let pkt = network::enter_world::ex_storage_max_count(0, false, &cfg, &mods);
     let f = ints(&pkt[3..]);
     assert_eq!(f.len(), 12);
     assert_eq!(f[1], 111, "warehouse");
@@ -243,7 +241,7 @@ fn an_empty_macro_name_is_reported_before_the_command_length() {
 /// `ExMentorList` lists them by id, whatever order the bonds were made in.
 #[test]
 fn mentees_are_listed_by_id() {
-    let mut m = crate::model::mentoring::Mentoring::default();
+    let mut m = data::model::mentoring::Mentoring::default();
     m.add(1, 30);
     m.add(1, 10);
     m.add(1, 20);
@@ -252,7 +250,7 @@ fn mentees_are_listed_by_id() {
 
 fn sayune_jumper(map_id: i32) -> World {
     let (mut world, ..) = test_world();
-    world.data.sayune = SayuneData::load_from(crate::data::DIST_GAME).into();
+    world.data.sayune = SayuneData::load_from(data::DIST_GAME).into();
     let _rx = ingame_player(&mut world, 1, PLAYER, 0, 0, 0);
     let map = world.data.sayune.map(map_id).unwrap().clone();
     world.objects.add_components(

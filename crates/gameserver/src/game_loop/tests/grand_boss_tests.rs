@@ -38,7 +38,7 @@ fn boss_alive_in_world(world: &mut World) -> bool {
 #[test]
 fn grand_bosses_spawn_when_their_data_arrives() {
     let (mut world, _db, _l) = combat_test_world();
-    let mut t = crate::data::npc_data::default_template(QUEEN);
+    let mut t = data::npc_data::default_template(QUEEN);
     t.type_name = "GrandBoss".into();
     t.base_hp_max = 100_000.0;
     world.data.npc_data.insert_for_test(t);
@@ -117,7 +117,7 @@ fn the_respawn_window_varies() {
 /// of `r` lands at `19 h + r ms`, and the timer is armed on that tick.
 #[test]
 fn the_respawn_spread_is_drawn_in_milliseconds() {
-    let window = crate::config::grand_boss::RespawnWindow {
+    let window = data::config::grand_boss::RespawnWindow {
         interval_hours: 36,
         random_hours: 17,
     };
@@ -144,7 +144,7 @@ fn the_respawn_spread_is_drawn_in_milliseconds() {
                 .then_some(at)
         })
         .expect("the unlock timer is armed");
-    assert_eq!(fire_at - start, crate::model::ticks::ms_to_ticks(delay));
+    assert_eq!(fire_at - start, data::model::ticks::ms_to_ticks(delay));
 }
 
 /// The timer firing brings the boss back, alive and in the world.
@@ -236,7 +236,7 @@ fn the_shipped_queen_ant_and_orfen_records_spawn_where_they_should() {
         let mut found = None;
         world
             .objects
-            .for_each_mut::<(&model::npc::Npc, &crate::model::components::space::Position)>(
+            .for_each_mut::<(&model::npc::Npc, &data::model::components::space::Position)>(
                 |(npc, pos)| {
                     if npc.npc_id == boss_id {
                         found = Some((pos.x, pos.y));
@@ -255,12 +255,12 @@ fn the_shipped_queen_ant_and_orfen_records_spawn_where_they_should() {
             .expect("registered in the id index");
         let region = world
             .objects
-            .get_component::<crate::model::components::space::RegionCell>(&oid)
+            .get_component::<data::model::components::space::RegionCell>(&oid)
             .map(|r| r.0)
             .expect("has a region cell");
         assert_ne!(
             region,
-            crate::model::region::region_of(0, 0, 0),
+            data::model::region::region_of(0, 0, 0),
             "boss {boss_id} is filed under its own region, not the (0,0) bucket \
              the visibility pass would never look in"
         );
@@ -279,7 +279,7 @@ fn respawnall_puts_the_grand_bosses_back() {
     // The admin command table, which `combat_test_world` does not load — without
     // it the dispatch answers "command does not exist" and the test would pass
     // by never running anything.
-    world.data.admin = crate::data::AdminData::load_from(crate::data::DIST_GAME).into();
+    world.data.admin = data::AdminData::load_from(data::DIST_GAME).into();
     crate::game_loop::npc::bosses::grand_boss::resolve_at_boot(&mut world);
     assert!(
         boss_alive_in_world(&mut world),
@@ -441,7 +441,7 @@ fn a_cinematic_boss_spawns_silently() {
 /// The real `GrandBoss.ini` is read — a fixture cannot catch a key rename.
 #[test]
 fn the_real_grand_boss_config_loads() {
-    let cfg = crate::config::GrandBossConfig::load_from(crate::data::DIST_GAME);
+    let cfg = data::config::GrandBossConfig::load_from(data::DIST_GAME);
     let q = cfg
         .window_for(QUEEN)
         .expect("Queen Ant has a configured window");
@@ -464,9 +464,9 @@ fn the_real_grand_boss_config_loads() {
 /// to one side and not the other fails here too.
 #[test]
 fn default_config_matches_the_shipped_ini() {
-    let from_file = crate::config::GrandBossConfig::load_from(crate::data::DIST_GAME);
+    let from_file = data::config::GrandBossConfig::load_from(data::DIST_GAME);
     assert_eq!(
-        crate::config::GrandBossConfig::default(),
+        data::config::GrandBossConfig::default(),
         from_file,
         "GrandBossConfig::default() must equal a real load of dist/game/config/GrandBoss.ini"
     );
@@ -482,7 +482,7 @@ fn default_config_matches_the_shipped_ini() {
 /// whole failure mode is the two lists disagreeing.
 #[test]
 fn every_configured_boss_id_is_one_the_boss_table_tracks() {
-    let cfg = crate::config::GrandBossConfig::load_from(crate::data::DIST_GAME);
+    let cfg = data::config::GrandBossConfig::load_from(data::DIST_GAME);
     // The ids `grandboss_data` ships on this dist.
     const TRACKED: [i32; 8] = [25512, 29001, 29006, 29014, 29020, 29022, 29028, 29068];
     for id in TRACKED {
@@ -520,7 +520,7 @@ fn a_live_boss_is_stored_with_its_place_and_health() {
     {
         let p = world
             .objects
-            .get_component_mut::<crate::model::components::space::Position>(&oid)
+            .get_component_mut::<data::model::components::space::Position>(&oid)
             .unwrap();
         p.x = -21_000;
         p.y = 182_000;

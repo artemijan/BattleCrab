@@ -2,9 +2,9 @@
 //! the title color item, hero words and the matching-room history.
 
 use super::*;
-use crate::model::components::social::{Contacts, FriendMemos};
-use crate::network::client_packets::ex_opcodes as exop;
-use crate::network::server_packets::sm_ids;
+use data::model::components::social::{Contacts, FriendMemos};
+use network::client_packets::ex_opcodes as exop;
+use network::server_packets::sm_ids;
 
 const A: i32 = 7951;
 const B: i32 = 7952;

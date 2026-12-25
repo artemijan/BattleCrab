@@ -3,16 +3,16 @@
 //! kind's admin window. A non-GM's shift-click is a plain select.
 
 use super::*;
-use crate::data::door_data::DoorOpenMethod;
-use crate::model::components::commerce::GroundItem;
-use crate::model::components::space::Position;
+use data::door_data::DoorOpenMethod;
+use data::model::components::commerce::GroundItem;
+use data::model::components::space::Position;
 
 const GM: i32 = 3001;
 const OTHER: i32 = 3002;
 
 fn gm_world() -> (World, UnboundedReceiver<bytes::Bytes>) {
     let (mut world, ..) = admin_world();
-    world.data.root = crate::data::DIST_GAME.to_string();
+    world.data.root = data::DIST_GAME.to_string();
     let rx = ingame_player_access(&mut world, 1, GM, 70);
     (world, rx)
 }
@@ -89,7 +89,7 @@ fn gm_shift_click_on_a_door_opens_the_door_info_window() {
 #[test]
 fn a_players_shift_click_on_a_door_only_selects_it() {
     let (mut world, ..) = admin_world();
-    world.data.root = crate::data::DIST_GAME.to_string();
+    world.data.root = data::DIST_GAME.to_string();
     let mut rx = ingame_player_access(&mut world, 1, GM, 0);
     let door = crate::game_loop::npc::doors::spawn_door_for_test(
         &mut world,
@@ -163,7 +163,7 @@ fn gm_shift_click_on_a_static_object_shows_its_mesh_index() {
     world.objects.spawn(
         STATIC_OID,
         (
-            crate::model::static_object::StaticObj {
+            data::model::static_object::StaticObj {
                 object_id: STATIC_OID,
                 static_id: 24220001,
                 mesh: 1,
@@ -216,9 +216,9 @@ fn gm_shift_click_on_a_player_opens_character_info() {
 fn gm_shift_click_on_a_summon_opens_summon_info() {
     const PANTHER: i32 = 14799;
     let (mut world, ..) = combat_test_world();
-    world.data.admin = crate::data::AdminData::load_from(crate::data::DIST_GAME).into();
-    world.data.root = crate::data::DIST_GAME.to_string();
-    let mut t = crate::data::npc_data::default_template(PANTHER);
+    world.data.admin = data::AdminData::load_from(data::DIST_GAME).into();
+    world.data.root = data::DIST_GAME.to_string();
+    let mut t = data::npc_data::default_template(PANTHER);
     t.type_name = "Servitor".into();
     t.name = "Panther".into();
     t.level = 20;

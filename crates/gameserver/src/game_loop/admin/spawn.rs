@@ -13,15 +13,15 @@
 //! spawns do not (`stopRespawn`). `//delete` takes the spawn's line out of its
 //! file (`SpawnData.deleteSpawn`).
 
-use crate::data::npc_data::NpcTemplate;
 use crate::game_loop::combat::target;
 use crate::game_loop::helpers::{send_message, send_sm_bare_to_client};
 use crate::game_loop::space::position;
 use crate::game_loop::space::position::maybe_position;
 use crate::game_loop::{helpers, npc};
-use crate::model::components::space::Position;
-use crate::model::npc::{Npc, RuntimeSpawn};
 use crate::world::World;
+use data::model::components::space::Position;
+use data::model::npc::{Npc, RuntimeSpawn};
+use data::npc_data::NpcTemplate;
 
 /// `Spawn.setInstanceId(activeChar.getInstanceId())` + `Spawn.init()`: one NPC
 /// at the point, inside the GM's instance when they stand in one, introduced
@@ -294,7 +294,7 @@ fn spawn_at_anchor(
         send_sm_bare_to_client(
             world,
             client_id,
-            crate::network::server_packets::sm_ids::YOUR_TARGET_CANNOT_BE_FOUND,
+            network::server_packets::sm_ids::YOUR_TARGET_CANNOT_BE_FOUND,
         );
         return;
     }
@@ -447,8 +447,8 @@ pub(super) fn admin_spawn_misc(world: &mut World, client_id: u32, object_id: i32
             world.objects.add_components(
                 &oid,
                 (
-                    crate::model::components::combat::Immobilized,
-                    crate::model::components::combat::CoreAiDisabled,
+                    data::model::components::combat::Immobilized,
+                    data::model::components::combat::CoreAiDisabled,
                 ),
             );
             npc::introduce_npc(world, oid);
@@ -759,7 +759,7 @@ pub(super) fn admin_spawn_debug_print(
         send_sm_bare_to_client(
             world,
             client_id,
-            crate::network::server_packets::sm_ids::INVALID_TARGET,
+            network::server_packets::sm_ids::INVALID_TARGET,
         );
         return;
     };
@@ -1252,8 +1252,8 @@ fn territory_group_of(world: &World, oid: i32) -> Option<(usize, usize)> {
 /// unspawn completed!". Grand-boss lifecycle timers keep running; a following
 /// `//respawnall` puts the world back.
 pub(super) fn admin_unspawnall(world: &mut World) {
-    world.broadcast_to_all_online(&crate::network::server_packets::system_message_with(
-        crate::network::server_packets::sm_ids::THE_NPC_SERVER_IS_NOT_OPERATING_AT_THIS_TIME,
+    world.broadcast_to_all_online(&network::server_packets::system_message_with(
+        network::server_packets::sm_ids::THE_NPC_SERVER_IS_NOT_OPERATING_AT_THIS_TIME,
         &[],
     ));
     despawn_all_npcs(world);
@@ -1265,10 +1265,10 @@ pub(super) fn admin_unspawnall(world: &mut World) {
 
 /// The delete sweep `//unspawnall` and `//respawnall` share.
 fn despawn_all_npcs(world: &mut World) {
-    let mut all: Vec<(i32, crate::model::region::RegionKey)> = Vec::new();
+    let mut all: Vec<(i32, data::model::region::RegionKey)> = Vec::new();
     world
         .objects
-        .for_each_mut::<(&Npc, &crate::model::components::space::RegionCell)>(|(n, r)| {
+        .for_each_mut::<(&Npc, &data::model::components::space::RegionCell)>(|(n, r)| {
             all.push((n.object_id, r.0))
         });
     for (oid, region) in all {
@@ -1347,7 +1347,7 @@ pub(super) fn admin_spawn_phase(world: &mut World, client_id: u32, night: bool) 
 /// `SpawnData.init()` re-reads `data/spawns/**` from disk.
 pub(super) fn admin_spawn_reload(world: &mut World) {
     let root = world.data.root.clone();
-    world.data.spawn_data = crate::data::SpawnData::load_from(&root).into();
+    world.data.spawn_data = data::SpawnData::load_from(&root).into();
     admin_respawnall(world);
 }
 

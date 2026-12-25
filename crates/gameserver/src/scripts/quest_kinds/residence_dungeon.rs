@@ -7,7 +7,7 @@
 //! quest 511).
 
 use crate::game_loop::quests::QuestCtx;
-use crate::network::server_packets::quest_sounds;
+use network::server_packets::quest_sounds;
 
 /// How long after a leader falls the next gang comes.
 pub(in crate::scripts) const GANG_COMES_MS: u64 = 120_000;

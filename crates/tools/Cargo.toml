@@ -11,7 +11,9 @@ path = "src/lib.rs"
 
 [dev-dependencies]
 # The tests answer questions with the *server's* code rather than a
-# reimplementation of it, so they link the game server.
+# reimplementation of it, so they link the game server's crates: `data` for
+# the datapack and model, `gameserver` for the script registry.
+data = { path = "../data" }
 gameserver = { path = "../gameserver" }
 # The generated system-message table, which matches Java name for name.
 commons = { path = "../commons" }

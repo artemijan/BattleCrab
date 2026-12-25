@@ -9,12 +9,12 @@
 
 use crate::game_loop::commerce::private_store::in_store_mode;
 use crate::game_loop::helpers::{self, send_sm_bare_to_client, send_sm_to_client, send_to_client};
-use crate::model::Player;
-use crate::model::components::social::{CoupleAskNext, MultiSocial};
-use crate::model::components::space::Position;
-use crate::model::movement::calculate_heading;
-use crate::network::server_packets::{self, SmParam, sm_ids};
 use crate::world::World;
+use data::model::Player;
+use data::model::components::social::{CoupleAskNext, MultiSocial};
+use data::model::components::space::Position;
+use data::model::movement::calculate_heading;
+use network::server_packets::{self, SmParam, sm_ids};
 
 /// The answer distance window, both ends excluded from success.
 const MIN_DISTANCE: i32 = 15;
@@ -58,7 +58,7 @@ fn transformed(world: &World, oid: i32) -> bool {
 /// `getAI().getIntention() == IDLE`: no order running, not moving and not
 /// seated (`AI_INTENTION_REST`, which the seated flag stands in for).
 fn idle(world: &World, oid: i32) -> bool {
-    use crate::model::components::{combat::Intent, space::Movement};
+    use data::model::components::{combat::Intent, space::Movement};
     !world.objects.has_component::<Intent>(&oid)
         && !world.objects.has_component::<Movement>(&oid)
         && !crate::game_loop::character::sit_stand::is_resting(world, oid)
@@ -216,7 +216,7 @@ pub(crate) fn use_couple_social(world: &mut World, client_id: u32, player: i32, 
     );
     let casting = world
         .objects
-        .has_component::<crate::model::components::combat::Casting>(&player);
+        .has_component::<data::model::components::combat::Casting>(&player);
     if !idle(world, player) || !idle(world, target) || casting {
         // Java's two `NextAction`s: arrival (any non-idle side) first, then a
         // cast finish.
@@ -224,7 +224,7 @@ pub(crate) fn use_couple_social(world: &mut World, client_id: u32, player: i32, 
         // `setNextAction` replaces whatever the one slot held.
         world
             .objects
-            .remove_component::<crate::model::components::social::SitOnArrival>(&player);
+            .remove_component::<data::model::components::social::SitOnArrival>(&player);
         world.objects.add_components(
             &player,
             CoupleAskNext {

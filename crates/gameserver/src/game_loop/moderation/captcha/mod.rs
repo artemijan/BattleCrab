@@ -18,15 +18,15 @@ mod image;
 
 use rustc_hash::FxHashMap;
 
-use crate::enums::ChatType;
 use crate::game_loop::helpers;
 use crate::game_loop::moderation::punishment;
 use crate::game_loop::time::TICKS_PER_SECOND;
-use crate::model::Player;
-use crate::model::punishment::{PunishmentAffect, PunishmentType};
-use crate::network::server_packets;
 use crate::scheduler::ScheduledTask;
 use crate::world::World;
+use data::enums::ChatType;
+use data::model::Player;
+use data::model::punishment::{PunishmentAffect, PunishmentType};
+use network::server_packets;
 use tracing::warn;
 
 /// `CAPTCHA_WORD_LENGTH`.

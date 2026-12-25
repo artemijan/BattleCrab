@@ -4,8 +4,8 @@ use super::*;
 use crate::game_loop::character::inventory::{add_inventory_item, count_of, take_items};
 use crate::game_loop::events::long_time_event as lte;
 use crate::game_loop::quests::process_script_event;
-use crate::model::components::player::LastFolkNpc;
-use crate::network::server_packets::{opcodes, sm_ids};
+use data::model::components::player::LastFolkNpc;
+use network::server_packets::{opcodes, sm_ids};
 
 pub(super) const ME: i32 = 8421;
 const DAY: i64 = 86_400_000;

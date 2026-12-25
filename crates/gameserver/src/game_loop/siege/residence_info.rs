@@ -5,10 +5,10 @@
 
 use commons::network::PacketWriter;
 
-use crate::model::castle::TaxType;
-use crate::model::fort::Fort;
-use crate::network::server_packets::opcodes;
 use crate::world::World;
+use data::model::castle::TaxType;
+use data::model::fort::Fort;
+use network::server_packets::opcodes;
 
 /// Port of `serverpackets/ExShowCastleInfo` — per castle: id, owner clan
 /// name, buy-tax percent, siege date (epoch seconds), siege-in-progress and

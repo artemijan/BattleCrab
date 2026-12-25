@@ -1,8 +1,8 @@
 //! `SphericBarrier` (Spallation), from Salvation's Java (Essence has none).
 
 use super::*;
-use crate::model::skill::effects::SkillEffect;
-use crate::network::server_packets::sm_ids;
+use data::model::skill::effects::SkillEffect;
+use network::server_packets::sm_ids;
 
 const BEARER: i32 = 3001;
 const NEAR: i32 = 3002;

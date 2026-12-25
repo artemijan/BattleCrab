@@ -7,9 +7,9 @@
 //! done once; the port takes it back up once the day is over.
 
 use crate::game_loop::quests::{QuestCtx, QuestScript, QuestType};
-use crate::model::class_names::class_level;
-use crate::model::quest::state;
-use crate::network::server_packets::quest_sounds;
+use data::model::class_names::class_level;
+use data::model::quest::state;
+use network::server_packets::quest_sounds;
 
 pub const QUEST_NAME: &str = "Q00492_TombRaiders";
 

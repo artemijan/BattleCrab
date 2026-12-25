@@ -1,13 +1,13 @@
 use super::*;
 
-use crate::data::item_data::SLOT_R_HAND;
-use crate::data::item_data::kinds::{CrystalType, EtcItemType, ItemHandler, ItemKind};
-use crate::data::item_data::template::ItemTemplate;
-use crate::data::recipe_data::{RecipeHolder, RecipeProduct};
 use crate::game_loop::commerce::crafting;
-use crate::model::components::commerce::RecipeBook;
-use crate::model::components::skills::SkillBook;
-use crate::model::inventory::Inventory;
+use data::item_data::SLOT_R_HAND;
+use data::item_data::kinds::{CrystalType, EtcItemType, ItemHandler, ItemKind};
+use data::item_data::template::ItemTemplate;
+use data::model::components::commerce::RecipeBook;
+use data::model::components::skills::SkillBook;
+use data::model::inventory::Inventory;
+use data::recipe_data::{RecipeHolder, RecipeProduct};
 
 const MATERIAL: i32 = 1869; // Iron Ore (stackable)
 const PRODUCT: i32 = 3; // Broadsword (weapon)
@@ -24,7 +24,7 @@ fn etc_template(item_id: i32, name: &str, stackable: bool, handler: ItemHandler)
         is_oly_restricted: false,
         is_event_restricted: false,
         for_npc: false,
-        commission_item_type: crate::data::item_data::kinds::COMMISSION_OTHER_ITEM,
+        commission_item_type: data::item_data::kinds::COMMISSION_OTHER_ITEM,
         change_weapon_id: 0,
         ensoul_normal_slots: 0,
         ensoul_special_slots: 0,
@@ -34,7 +34,7 @@ fn etc_template(item_id: i32, name: &str, stackable: bool, handler: ItemHandler)
         duration: -1,
         immediate_effect: false,
         ex_immediate_effect: false,
-        default_action: crate::data::item_data::kinds::ActionType::Other,
+        default_action: data::item_data::kinds::ActionType::Other,
         item_id,
         name: name.into(),
         kind: ItemKind::Etc,
@@ -299,7 +299,7 @@ fn a_product_into_a_full_bag_is_dropped() {
     let mut grounded = false;
     world
         .objects
-        .for_each_mut::<(&crate::model::components::commerce::GroundItem,)>(|(g,)| {
+        .for_each_mut::<(&data::model::components::commerce::GroundItem,)>(|(g,)| {
             grounded |= g.item_id == PRODUCT;
         });
     assert!(grounded, "the product is on the ground");
@@ -523,7 +523,7 @@ fn self_crafter(world: &mut World, recipe_id: i32) -> UnboundedReceiver<bytes::B
 /// twice.
 #[test]
 fn a_crafting_critical_doubles_the_product() {
-    use crate::model::components::stats::StatModifiers;
+    use data::model::components::stats::StatModifiers;
     let (mut world, ..) = cast_test_world();
     let mut rx = self_crafter(&mut world, RECIPE_LIST);
     world
@@ -531,7 +531,7 @@ fn a_crafting_critical_doubles_the_product() {
         .get_component_mut::<StatModifiers>(&3001)
         .unwrap()
         .add
-        .insert(crate::model::stats::Stat::CraftingCritical, 5.4);
+        .insert(data::model::stats::Stat::CraftingCritical, 5.4);
     // No luck, success, critical (5.4 > 5), product.
     world.force_rolls([999_999, 0, 5, 0]);
     drain(&mut rx);
@@ -552,9 +552,9 @@ fn a_crafting_critical_doubles_the_product() {
 /// straight away (Java's quirk, kept).
 #[test]
 fn lady_luck_saves_a_hopeless_craft() {
-    use crate::model::components::stats::{BaseStats, Vitals};
+    use data::model::components::stats::{BaseStats, Vitals};
     let (mut world, ..) = cast_test_world();
-    world.data.skill_data = crate::data::dist::skills_owned();
+    world.data.skill_data = data::dist::skills_owned();
     let mut rx = self_crafter(&mut world, RECIPE_LIST_FAIL);
     world
         .objects
@@ -700,12 +700,12 @@ fn user_info_advertises_crystallize() {
 
     let build = |world: &World| {
         let v = model::PlayerView::of(&world.objects, OID).expect("a live player");
-        crate::network::user_info::user_info(&v, &world.data, &world.cfg.character, 0)
+        network::user_info::user_info(&v, &world.data, &world.cfg.character, 0)
     };
 
     for (skill_id, flips) in [(248, true), (172, false)] {
         let (mut world, ..) = cast_test_world();
-        world.data.skill_data = crate::data::dist::skills_owned();
+        world.data.skill_data = data::dist::skills_owned();
         let _rx = ingame_caster(&mut world, 1, OID, 0, 0);
         let before = build(&world);
 
@@ -751,7 +751,7 @@ fn user_info_carries_the_crest_raid_points_and_cursed_stage() {
     let build = |world: &World| {
         let v = crate::game_loop::character::player_info::player_view(world, OID)
             .expect("a live player");
-        crate::network::user_info::user_info(&v, &world.data, &world.cfg.character, 0)
+        network::user_info::user_info(&v, &world.data, &world.cfg.character, 0)
     };
     let one_byte_diff = |before: &[u8], after: &[u8]| -> Vec<usize> {
         assert_eq!(before.len(), after.len(), "same packet shape");
@@ -809,8 +809,7 @@ fn user_info_carries_the_crest_raid_points_and_cursed_stage() {
         "an unknown cursed weapon reports no stage"
     );
     // Load the real Zariche/Akamanah definitions, then mark one wielded.
-    world.data.cursed_weapons =
-        crate::data::CursedWeaponData::load_from(crate::data::DIST_GAME).into();
+    world.data.cursed_weapons = data::CursedWeaponData::load_from(data::DIST_GAME).into();
     world.cursed_weapons = world.data.cursed_weapons.weapons.clone();
     let cw = world
         .cursed_weapons

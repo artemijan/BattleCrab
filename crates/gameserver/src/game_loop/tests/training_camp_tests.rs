@@ -6,10 +6,10 @@ use crate::game_loop::character::training_camp::{
     self as camp, TRAINING_CAMP, TRAINING_CAMP_DURATION, TRAINING_LOCATION, TrainingHolder,
 };
 use crate::game_loop::quests;
-use crate::model::components::combat::{Immobilized, SkillsDisabled};
-use crate::model::components::player::{AccountVariables, AdminFlags, InTrainingCamp, LastFolkNpc};
-use crate::network::client_packets::ex_opcodes as exop;
-use crate::network::server_packets::sm_ids;
+use data::model::components::combat::{Immobilized, SkillsDisabled};
+use data::model::components::player::{AccountVariables, AdminFlags, InTrainingCamp, LastFolkNpc};
+use network::client_packets::ex_opcodes as exop;
+use network::server_packets::sm_ids;
 
 const PLAYER: i32 = 7601;
 const OTHER: i32 = 7602;
@@ -20,7 +20,7 @@ const MINUTE: i64 = 60_000;
 fn camp_world(level: i32) -> (World, db::CmdRx, UnboundedReceiver<bytes::Bytes>, i32) {
     let (mut world, mut db_rx, _l) = quest_test_world();
     world.data.experience = dist::game_data().experience.clone();
-    world.cfg.training_camp = crate::config::TrainingCampConfig {
+    world.cfg.training_camp = data::config::TrainingCampConfig {
         enabled: true,
         ..Default::default()
     };
@@ -208,7 +208,7 @@ fn the_time_running_out_ends_it_whatever_the_checks_say() {
     event(&mut world, npc, "enter");
     let _o = ingame_player(&mut world, 2, OTHER, SPOT.0, SPOT.1, SPOT.2);
     make_party(&mut world, &[PLAYER, OTHER], LootRule::FindersKeepers);
-    advance_ticks(&mut world, crate::model::ticks::ms_to_ticks(61_000u64));
+    advance_ticks(&mut world, data::model::ticks::ms_to_ticks(61_000u64));
     assert_eq!(pos(&world), AT_SPOT);
     assert!(!holder(&world).unwrap().is_training());
 }

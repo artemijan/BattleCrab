@@ -6,12 +6,12 @@
 //! task + the despawn schedule); both halves live here.
 
 use crate::game_loop::skills::skill_by_id;
-use crate::model::components::stats::Vitals;
 use crate::scheduler::ScheduledTask;
 use crate::world::World;
+use data::model::components::stats::Vitals;
 
 use crate::game_loop::npc::{cast, npc_template, set_npc_title};
-use crate::model::ticks::ms_to_ticks;
+use data::model::ticks::ms_to_ticks;
 
 /// The `SummonNpc` effect's `EffectPoint` branch: spawn the totem at the
 /// point, link it to its owner, title it with the owner's name, and arm the
@@ -37,7 +37,7 @@ pub(crate) fn spawn_effect_point(
     // which is the only way a bystander can tell one totem from another.
     let owner_name = world
         .objects
-        .get_component::<crate::model::Player>(&owner_oid)
+        .get_component::<data::model::Player>(&owner_oid)
         .map(|p| p.name.clone());
     if let Some(name) = owner_name {
         set_npc_title(world, npc_oid, name);
@@ -93,7 +93,7 @@ pub(crate) fn spawn_plain_summon(
 ) {
     let heading = world
         .objects
-        .get_component::<crate::model::components::space::Position>(&owner_oid)
+        .get_component::<data::model::components::space::Position>(&owner_oid)
         .map_or(0, |p| p.heading);
     let Some(npc_oid) =
         crate::game_loop::npc::spawn_summoned_npc_at(world, npc_id, (x, y, z), heading, owner_oid)
@@ -104,14 +104,14 @@ pub(crate) fn spawn_plain_summon(
     if summon_spawn
         && let Some(npc) = world
             .objects
-            .get_component_mut::<crate::model::npc::Npc>(&npc_oid)
+            .get_component_mut::<data::model::npc::Npc>(&npc_oid)
     {
         npc.show_summon_animation = true;
     }
     // `player.addSummonedNpc(npc)` — the same registry the quest engine's
     // NPC-side summons use; a corpse still counts until decay, as in Java.
     {
-        use crate::model::components::summons::SummonedNpcs;
+        use data::model::components::summons::SummonedNpcs;
         match world.objects.get_component_mut::<SummonedNpcs>(&owner_oid) {
             Some(list) => list.0.push(npc_oid),
             None => world

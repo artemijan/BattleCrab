@@ -14,7 +14,7 @@
 //! id, so one [`DayOfDestiny`] carries those and the base class's logic.
 
 use crate::game_loop::quests::{QuestCtx, QuestScript};
-use crate::model::class_names;
+use data::model::class_names;
 
 // NPCs
 const QUARTERMASTER: i32 = 33407;

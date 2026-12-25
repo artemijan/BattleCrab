@@ -139,7 +139,7 @@ impl QuestScript for GateOfUnlimitedSummoning {
             && ctx
                 .world
                 .objects
-                .has_component::<crate::model::Player>(&summoner);
+                .has_component::<data::model::Player>(&summoner);
         if summoned_by_player {
             ctx.add_timer("SKILL_CAST_SLOW", 1000, npc, 0);
             ctx.add_timer("SKILL_CAST_DAMAGE", 2000, npc, 0);
@@ -288,7 +288,7 @@ impl QuestScript for DivineBeast {
         let transform_id = ctx
             .world
             .objects
-            .get_component::<crate::model::Player>(&owner)
+            .get_component::<data::model::Player>(&owner)
             .map_or(0, |p| p.transform_id);
         if transform_id != DIVINE_BEAST_TRANSFORMATION {
             ctx.cancel_timer(event, 0, owner);

@@ -8,7 +8,7 @@ use super::talking_island_tests::{PLAYER, complete, npc_here, ti_world};
 use super::*;
 use crate::game_loop::items::{attributes, augment, enchant, ensoul};
 use crate::game_loop::quests;
-use crate::model::components::commerce::{EnchantItemAttributeRequest, EnchantRequest};
+use data::model::components::commerce::{EnchantItemAttributeRequest, EnchantRequest};
 
 const Q10566: &str = "Q10566_BestChoice";
 const Q10575: &str = "Q10575_LetsGoFishing";
@@ -77,7 +77,7 @@ fn q10566_best_choice() {
 
 /// The practice rod and bait in hand on a shore, and one cast that lands.
 fn cast_until_caught(world: &mut World) {
-    use crate::data::zone_data::ZoneKind;
+    use data::zone_data::ZoneKind;
     for item in [46738, 46737] {
         let oid = oid_of(world, item);
         items::handle_use_item(world, 1, &use_item_body(oid));
@@ -103,7 +103,7 @@ fn cast_until_caught(world: &mut World) {
     items::handle_use_item(world, 1, &use_item_body(rod));
     let inv = world.objects.get_component::<Inventory>(&PLAYER).unwrap();
     assert_eq!(
-        inv.paperdoll_item_id(crate::model::inventory::PaperdollSlot::LHand),
+        inv.paperdoll_item_id(data::model::inventory::PaperdollSlot::LHand),
         0
     );
 }

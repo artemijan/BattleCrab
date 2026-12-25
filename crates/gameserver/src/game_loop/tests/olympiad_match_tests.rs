@@ -6,10 +6,10 @@ use super::*;
 use crate::game_loop::helpers::{instance_of, is_dead};
 use crate::game_loop::olympiad::{self, matches};
 use crate::game_loop::space::position::pos_of;
-use crate::model::Player;
-use crate::model::components::player::{LastFolkNpc, OlympiadObserver};
-use crate::model::olympiad::{CompetitionType, DEFAULT_POINTS, MatchState, NobleStats};
-use crate::network::server_packets::sm_ids;
+use data::model::Player;
+use data::model::components::player::{LastFolkNpc, OlympiadObserver};
+use data::model::olympiad::{CompetitionType, DEFAULT_POINTS, MatchState, NobleStats};
+use network::server_packets::sm_ids;
 
 const ONE: i32 = 7501;
 const TWO: i32 = 7502;
@@ -350,7 +350,7 @@ fn the_datapack_names_the_skills_refused_in_the_arena() {
 #[test]
 fn a_not_in_olympiad_passive_is_off_for_the_bout() {
     use crate::game_loop::stats::passive_skills;
-    use crate::model::components::skills::{Buffs, SkillBook};
+    use data::model::components::skills::{Buffs, SkillBook};
 
     const SEALED_RUNE: i32 = 22695;
     let pumped = |world: &World| {

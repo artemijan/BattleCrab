@@ -65,7 +65,7 @@ pub(super) fn add_favorite(world: &mut World, client_id: u32, object_id: i32) {
             add_date: add_date.clone(),
         },
     );
-    let _ = world.db.send(crate::db::DbCommand::StoreFavorite {
+    let _ = world.db.send(db::DbCommand::StoreFavorite {
         fav_id,
         player_id: object_id,
         title,
@@ -88,7 +88,7 @@ pub(super) fn del_favorite(world: &mut World, client_id: u32, object_id: i32, co
     if let Some(favs) = world.bbs_favorites.get_mut(&object_id) {
         favs.retain(|f| f.fav_id != fav_id);
     }
-    let _ = world.db.send(crate::db::DbCommand::DeleteFavorite {
+    let _ = world.db.send(db::DbCommand::DeleteFavorite {
         player_id: object_id,
         fav_id,
     });

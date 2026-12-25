@@ -15,22 +15,22 @@
 //! `handler_refuses`. See PLAN_G10_SOCIAL.md §2/§4 for the original scope, and
 //! `game_loop::block_list` for why `isBlocked` must never be read in halves.
 
-use crate::enums::ChatType;
 use crate::game_loop::character::{good_evil, inventory};
 use crate::game_loop::clans::clan_of_or_zero;
 use crate::game_loop::helpers;
-use crate::model::Player;
-use crate::model::components::player::AdminFlags;
-use crate::model::components::social::{PartyRef, Whisperers};
-use crate::model::components::space::{Position, RegionCell};
-use crate::model::inventory::{Inventory, ItemInstance};
-use crate::model::region::regions_adjacent;
-use crate::model::skill::effect_flag;
-use crate::network::client_packets as cp;
-use crate::network::server_packets::{self, sm_ids};
 use crate::session::ClientSession;
 use crate::world::World;
 use commons::audit;
+use data::enums::ChatType;
+use data::model::Player;
+use data::model::components::player::AdminFlags;
+use data::model::components::social::{PartyRef, Whisperers};
+use data::model::components::space::{Position, RegionCell};
+use data::model::inventory::{Inventory, ItemInstance};
+use data::model::region::regions_adjacent;
+use data::model::skill::effect_flag;
+use network::client_packets as cp;
+use network::server_packets::{self, sm_ids};
 use serde_json::json;
 use tracing::warn;
 
@@ -105,7 +105,7 @@ pub(crate) fn handle_say2(world: &mut World, client_id: u32, body: &[u8]) {
     // dist) and drops the line.
     if world.cfg.custom_misc.walker_protection
         && chat_type == ChatType::Whisper
-        && crate::config::custom_misc::WALKER_COMMAND_LIST
+        && data::config::custom_misc::WALKER_COMMAND_LIST
             .iter()
             .any(|c| pkt.text.starts_with(c))
     {
@@ -399,11 +399,11 @@ pub(crate) fn handle_say2(world: &mut World, client_id: u32, body: &[u8]) {
                 world.cfg.general.global_chat
             };
             let region_scoped = match scope {
-                crate::config::general::ChatScope::Region => true,
-                crate::config::general::ChatScope::GmOnly => is_gm,
+                data::config::general::ChatScope::Region => true,
+                data::config::general::ChatScope::GmOnly => is_gm,
                 _ => false,
             };
-            let server_wide = !region_scoped && scope == crate::config::general::ChatScope::Global;
+            let server_wide = !region_scoped && scope == data::config::general::ChatScope::Global;
             if !region_scoped && !server_wide {
                 return;
             }
@@ -413,7 +413,7 @@ pub(crate) fn handle_say2(world: &mut World, client_id: u32, body: &[u8]) {
                 && !super::super::client::flood::gate(
                     world,
                     client_id,
-                    crate::config::flood_protector::FloodAction::GlobalChat,
+                    data::config::flood_protector::FloodAction::GlobalChat,
                 )
             {
                 helpers::send_message(
@@ -1052,7 +1052,7 @@ pub(crate) fn world_chat_points_left(world: &World, player_oid: i32) -> i32 {
 /// getAdd(WORLD_CHAT_POINTS, 0)) * getMul(WORLD_CHAT_POINTS, 1))`.
 pub(crate) fn world_chat_points(world: &World, player_oid: i32) -> i32 {
     use crate::game_loop::helpers::{stat_add, stat_mul};
-    use crate::model::stats::Stat;
+    use data::model::stats::Stat;
     ((f64::from(world.cfg.general.world_chat_points_per_day)
         + stat_add(world, player_oid, Stat::WorldChatPoints))
         * stat_mul(world, player_oid, Stat::WorldChatPoints)) as i32
@@ -1172,7 +1172,7 @@ fn world_chat(world: &mut World, client_id: u32, sender_oid: i32, sender_name: &
     helpers::set_player_var_int(
         world,
         sender_oid,
-        crate::model::components::player::WORLD_CHAT_USED,
+        data::model::components::player::WORLD_CHAT_USED,
         used + 1,
     );
     let left = world_chat_points_left(world, sender_oid);
@@ -1216,7 +1216,7 @@ fn hero_voice(world: &mut World, client_id: u32, sender_oid: i32, sender_name: &
     if !super::super::client::flood::gate(
         world,
         client_id,
-        crate::config::flood_protector::FloodAction::HeroVoice,
+        data::config::flood_protector::FloodAction::HeroVoice,
     ) {
         helpers::send_message(
             world,
@@ -1257,7 +1257,7 @@ fn faction_split(world: &World) -> bool {
 /// clan, 0x04 mentor or mentee of each other, 0x08 same alliance, and 0x10
 /// for a GM sender, whose level is then left out.
 fn whisper_relation_mask(world: &World, sender_oid: i32, receiver_oid: i32) -> u8 {
-    let player = |oid| world.objects.get_component::<crate::model::Player>(&oid);
+    let player = |oid| world.objects.get_component::<data::model::Player>(&oid);
     let mut mask = 0;
     if let (Some(receiver), Some(sender)) = (player(receiver_oid), player(sender_oid)) {
         if helpers::is_friend(world, receiver_oid, sender_oid) {
@@ -1406,7 +1406,7 @@ pub(crate) fn mirror_say_to_all_online(world: &World, packet: &[u8]) {
 /// The channel, sender-name slot and text of a `SAY2` packet
 /// (`server_packets::creature_say` / `creature_say_system`).
 fn parse_say(packet: &[u8]) -> Option<(ChatType, String, String)> {
-    if packet.first() != Some(&crate::network::server_packets::opcodes::SAY2) {
+    if packet.first() != Some(&network::server_packets::opcodes::SAY2) {
         return None;
     }
     let body = packet.get(1..)?;
@@ -1560,7 +1560,7 @@ pub(crate) fn handle_request_item_link(world: &World, client_id: u32, body: &[u8
     helpers::send_to_client(
         world,
         client_id,
-        crate::network::enter_world::ex_rp_item_link(&item, template, equipped, &rows),
+        network::enter_world::ex_rp_item_link(&item, template, equipped, &rows),
     );
 }
 
@@ -1637,7 +1637,7 @@ fn handle_voiced_change_password(
     params: Option<&str>,
 ) {
     let Some(params) = params else {
-        let html = crate::data::htm_cache::read_htm(format!(
+        let html = data::htm_cache::read_htm(format!(
             "{}data/html/mods/ChangePassword.htm",
             world.data.root
         ))
@@ -1680,13 +1680,13 @@ fn handle_voiced_change_password(
     };
     let character = world
         .objects
-        .get_component::<crate::model::Player>(&sender_oid)
+        .get_component::<data::model::Player>(&sender_oid)
         .map(|p| p.name.clone())
         .unwrap_or_default();
     let _ = world
         .login
         .link
-        .send(crate::loginlink::LoginLinkCommand::ChangePassword {
+        .send(network::loginlink::LoginLinkCommand::ChangePassword {
             account,
             character,
             old_password: current.to_string(),
@@ -1776,7 +1776,7 @@ fn get_used_world_chat(world: &World, player_oid: i32) -> i32 {
     helpers::player_var_int(
         world,
         player_oid,
-        crate::model::components::player::WORLD_CHAT_USED,
+        data::model::components::player::WORLD_CHAT_USED,
         0,
     )
 }

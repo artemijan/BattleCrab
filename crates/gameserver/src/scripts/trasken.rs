@@ -24,9 +24,9 @@ use crate::game_loop::npc::bosses::grand_boss::{TRASKEN, TRASKEN_LAIR};
 use crate::game_loop::quests::{QuestCtx, QuestScript};
 use crate::game_loop::space::distance::within_3d;
 use crate::game_loop::space::zones::players_in_zone;
-use crate::model::components::combat::Casting;
-use crate::network::{enter_world, server_packets as sp};
 use crate::world::World;
+use data::model::components::combat::Casting;
+use network::{enter_world, server_packets as sp};
 
 const DAICHIR: i32 = 30537;
 const TELEPORT_DEVICE: i32 = 33513;
@@ -722,7 +722,7 @@ impl QuestScript for Trasken {
             && let Some(n) = ctx
                 .world
                 .objects
-                .get_component::<crate::model::npc::Npc>(&npc)
+                .get_component::<data::model::npc::Npc>(&npc)
         {
             let (x, y, z) = n.spawn_loc;
             let event = format!("{RESPAWN} {began} {} {x} {y} {z}", n.npc_id);

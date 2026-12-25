@@ -210,7 +210,7 @@ fn admin_buff_rejects_unknown_skill() {
 fn admin_getbuffs_lists_active_buffs() {
     let (mut world, ..) = admin_world();
     world.data.skill_data = dist::skills_owned();
-    world.data.root = crate::data::DIST_GAME.to_string();
+    world.data.root = data::DIST_GAME.to_string();
     let mut gm_rx = ingame_player_access(&mut world, 1, 8401, 100);
     drain(&mut gm_rx);
     // `//buff` needs a creature target; the GM targets itself.
@@ -269,7 +269,7 @@ fn admin_getbuffs_lists_active_buffs() {
 fn admin_getbuffs_pages_at_seven() {
     let (mut world, ..) = admin_world();
     world.data.skill_data = dist::skills_owned();
-    world.data.root = crate::data::DIST_GAME.to_string();
+    world.data.root = data::DIST_GAME.to_string();
     let mut gm_rx = ingame_player_access(&mut world, 1, 8402, 100);
     drain(&mut gm_rx);
     // `//buff` needs a creature target; the GM targets itself.
@@ -312,7 +312,7 @@ fn admin_getbuffs_pages_at_seven() {
 fn admin_viewskilleffects_lists_the_effects() {
     let (mut world, ..) = admin_world();
     world.data.skill_data = dist::skills_owned();
-    world.data.root = crate::data::DIST_GAME.to_string();
+    world.data.root = data::DIST_GAME.to_string();
     let mut gm_rx = ingame_player_access(&mut world, 1, 8403, 100);
     // `//buff` needs a creature target; the GM targets itself.
     world
@@ -421,7 +421,7 @@ fn admin_setskill_adds_to_self() {
 /// hero list. Port of AdminAdmin's hero commands.
 #[test]
 fn admin_sethero_toggles_status_skills_and_aura() {
-    const ROOT: &str = crate::data::DIST_GAME;
+    const ROOT: &str = data::DIST_GAME;
     let (mut world, ..) = admin_world();
     world.data.root = ROOT.to_string();
     world.data.skill_trees = dist::skill_trees_owned();
@@ -502,7 +502,7 @@ fn admin_sethero_toggles_status_skills_and_aura() {
 /// persists them (Java `AdminSkill.adminGiveClanSkills`).
 #[test]
 fn admin_give_clan_skills_command_grants_targeted_clan() {
-    use crate::data::pledge_skill_tree::PledgeSkillLearn;
+    use data::pledge_skill_tree::PledgeSkillLearn;
     use model::clan::{Clan, ClanMember};
     use model::components::combat::TargetRef;
 
@@ -597,8 +597,8 @@ fn admin_give_clan_skills_command_grants_targeted_clan() {
 fn getbuffs_follows_an_npc_target_and_a_name_argument() {
     let (mut world, ..) = admin_world();
     world.data.skill_data = dist::skills_owned();
-    world.data.root = crate::data::DIST_GAME.to_string();
-    let mut t = crate::data::npc_data::default_template(30001);
+    world.data.root = data::DIST_GAME.to_string();
+    let mut t = data::npc_data::default_template(30001);
     t.name = "Buffed Mob".into();
     t.type_name = "Monster".into();
     world.data.npc_data.insert_for_test(t);

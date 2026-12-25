@@ -10,17 +10,17 @@
 //! and its packets (`Trap.sendInfo`/`broadcastPacket`).
 
 use crate::game_loop::helpers;
-use crate::model::Player;
-use crate::model::components::player::AdminFlags;
-use crate::model::components::space::{Position, RegionCell};
-use crate::model::components::summons::{SummonedNpcs, SummonerRef, Trap};
-use crate::model::region::regions_adjacent;
-use crate::model::skill::Skill;
-use crate::model::skill::target::{AffectObject, AffectScope};
-use crate::model::ticks::ms_to_ticks;
-use crate::network::server_packets::{self, sm_ids};
 use crate::scheduler::ScheduledTask;
 use crate::world::World;
+use data::model::Player;
+use data::model::components::player::AdminFlags;
+use data::model::components::space::{Position, RegionCell};
+use data::model::components::summons::{SummonedNpcs, SummonerRef, Trap};
+use data::model::region::regions_adjacent;
+use data::model::skill::Skill;
+use data::model::skill::target::{AffectObject, AffectScope};
+use data::model::ticks::ms_to_ticks;
+use network::server_packets::{self, sm_ids};
 
 /// `TrapTask.TICK`.
 const TICK_MS: i32 = 1000;
@@ -96,7 +96,7 @@ pub(crate) fn summon(world: &mut World, effected: i32, npc_id: i32, despawn_ms: 
         .data
         .zone_data
         .zones_at(pos.x, pos.y, pos.z)
-        .any(|z| z.kind == crate::data::zone_data::ZoneKind::Pvp)
+        .any(|z| z.kind == data::zone_data::ZoneKind::Pvp)
         && crate::game_loop::combat::pvp::active_siege_residence(world, oid).is_none();
     // `_hasLifeTime = lifeTime >= 0`, `_lifeTime = lifeTime != 0 ? lifeTime : 30000`.
     let life_time_ms = if despawn_ms != 0 { despawn_ms } else { 30_000 };
@@ -116,7 +116,7 @@ pub(crate) fn summon(world: &mut World, effected: i32, npc_id: i32, despawn_ms: 
             SummonerRef(effected),
             // `setTarget(target)` at trigger time needs somewhere to land;
             // a plain NPC carries none.
-            crate::model::components::combat::TargetRef(None),
+            data::model::components::combat::TargetRef(None),
             AdminFlags {
                 invul: true,
                 ..Default::default()
@@ -161,7 +161,7 @@ pub(crate) fn lay(
                 skill,
                 ..Default::default()
             },
-            crate::model::components::combat::TargetRef(None),
+            data::model::components::combat::TargetRef(None),
             AdminFlags {
                 invul: true,
                 ..Default::default()
@@ -171,7 +171,7 @@ pub(crate) fn lay(
     if instance != 0 {
         world
             .objects
-            .add_components(&oid, crate::model::components::space::InstanceId(instance));
+            .add_components(&oid, data::model::components::space::InstanceId(instance));
         world.instances.record_npc(instance, oid);
     }
     world.scheduler.schedule(
@@ -222,7 +222,7 @@ pub(crate) fn can_be_seen(world: &World, trap_oid: i32, viewer: i32) -> bool {
 pub(crate) fn shown_to(world: &World, npc_oid: i32, viewer: i32) -> bool {
     if world
         .objects
-        .has_component::<crate::model::components::space::HiddenNpc>(&npc_oid)
+        .has_component::<data::model::components::space::HiddenNpc>(&npc_oid)
         && !helpers::is_gm(world, viewer)
     {
         return false;
@@ -437,7 +437,7 @@ fn set_detected(world: &mut World, trap_oid: i32, detector: i32) {
         let innocent = trap.owner.is_some_and(|o| {
             let flag = world
                 .objects
-                .get_component::<crate::model::components::combat::PvpState>(&o)
+                .get_component::<data::model::components::combat::PvpState>(&o)
                 .map_or(0, |s| s.flag);
             world
                 .objects

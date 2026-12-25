@@ -3,10 +3,10 @@
 
 use super::move_npc_to;
 use crate::game_loop::combat::ATTACK_TIMEOUT_TICKS;
-use crate::model::npc::AggroList;
-use crate::model::npc::NpcAi;
-use crate::model::npc::NpcIntention;
 use crate::world::World;
+use data::model::npc::AggroList;
+use data::model::npc::NpcAi;
+use data::model::npc::NpcIntention;
 pub(crate) fn max_hate(world: &World, victim_oid: i32) -> f64 {
     world
         .objects

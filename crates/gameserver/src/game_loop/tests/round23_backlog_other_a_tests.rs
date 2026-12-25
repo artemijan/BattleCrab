@@ -3,10 +3,10 @@
 
 use super::*;
 
-use crate::model::components::space::{Movement, Position};
-use crate::model::components::stats::Speeds;
-use crate::model::formulas::physical::{SHIELD_NONE, SHIELD_PERFECT};
-use crate::model::movement::MoveData;
+use data::model::components::space::{Movement, Position};
+use data::model::components::stats::Speeds;
+use data::model::formulas::physical::{SHIELD_NONE, SHIELD_PERFECT};
+use data::model::movement::MoveData;
 
 const A: i32 = 23_101;
 const B: i32 = 23_102;
@@ -185,12 +185,12 @@ fn the_offset_flag_only_adds_the_scatter_block_to_an_offset_0_call() {
 mod clan_hall {
     use super::*;
 
-    use crate::data::clan_hall_data::load_clan_halls;
-    use crate::data::residence_function_data::ResidenceFunctionData;
-    use crate::data::zone_data::ZoneData;
     use crate::game_loop::clans::hall_auction::hall_of_npc;
+    use data::clan_hall_data::load_clan_halls;
+    use data::residence_function_data::ResidenceFunctionData;
+    use data::zone_data::ZoneData;
 
-    const DIST: &str = crate::data::DIST_GAME;
+    const DIST: &str = data::DIST_GAME;
     const DAY_MS: i64 = 86_400_000;
 
     const MAID: i32 = 33360;
@@ -384,8 +384,8 @@ mod observers {
     use super::*;
 
     use crate::game_loop::skills::effects::summoning::check_summon_target_status;
-    use crate::model::components::player::{Observing, OlympiadObserver};
-    use crate::network::server_packets::sm_ids;
+    use data::model::components::player::{Observing, OlympiadObserver};
+    use network::server_packets::sm_ids;
 
     const ME: i32 = 7601;
     const NPC: i32 = 7602;

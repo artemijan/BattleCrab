@@ -9,13 +9,13 @@
 //! list, so it is in place before the lobby is), and dropped with the
 //! connection.
 
-use crate::db::{DbCommand, SECAUTH_VAR_PWD, SECAUTH_VAR_WTE};
 use crate::game_loop::helpers::send_to_client;
-use crate::loginlink::LoginLinkCommand;
-use crate::network::client_packets as cp;
-use crate::network::server_packets;
 use crate::session::ClientSession;
 use crate::world::World;
+use db::{DbCommand, SECAUTH_VAR_PWD, SECAUTH_VAR_WTE};
+use network::client_packets as cp;
+use network::loginlink::LoginLinkCommand;
+use network::server_packets;
 
 /// `Ex2ndPasswordCheck` window types.
 const PASSWORD_NEW: i32 = 0;

@@ -2,7 +2,7 @@
 //! `removeBonus` (`Options.apply`/`remove`), fired from the equip/unequip
 //! listeners in `Inventory.equipItem`/`unEquipItemInBodySlot`.
 //!
-//! An augmented item carries two option ids ([`crate::data::option_data`]).
+//! An augmented item carries two option ids ([`data::option_data`]).
 //! While it is **equipped**, each option's stat effects are folded into the
 //! wearer's modifier maps, exactly as Java folds them in as a `BuffInfo` on the
 //! effect list. The port carries them as **passive buffs** (the same mechanism
@@ -25,7 +25,7 @@
 //! (`attack_skill` / `magic_skill` / `critical_skill` → `addTriggerSkill`).
 //!
 //! Both live in their own transient components rather than the
-//! [`crate::model::components::skills::SkillBook`], because Java grants them with
+//! [`data::model::components::skills::SkillBook`], because Java grants them with
 //! `store = false` and this port persists the whole book — an option skill
 //! filed there would outlive the item. See
 //! [`OptionSkills`] /
@@ -36,11 +36,11 @@ use crate::game_loop::skills::effects::{
     merge_attack_traits, merge_defence_traits, remove_attack_traits, remove_defence_traits,
 };
 use crate::game_loop::stats::context::with_stat_ctx;
-use crate::model::components::skills::{Buffs, OptionSkills, OptionTriggers};
-use crate::model::inventory::Inventory;
-use crate::model::skill::BuffSlot;
-use crate::model::skill::active_buff::ActiveBuff;
 use crate::world::World;
+use data::model::components::skills::{Buffs, OptionSkills, OptionTriggers};
+use data::model::inventory::Inventory;
+use data::model::skill::BuffSlot;
+use data::model::skill::active_buff::ActiveBuff;
 
 /// Option buffs live at `OPTION_BUFF_ID_BASE - option_id`, well below any real
 /// skill id, so `remove_buff` can target exactly one option's contribution.
@@ -257,7 +257,7 @@ fn drop_option_buff(world: &mut World, player_oid: i32, option_id: i32) {
 ///
 /// Java grants the actives with `addSkill(skill, false)`; the `false` is
 /// `store`, so they never reach `character_skills`. That distinction is
-/// load-bearing here, where the whole [`crate::model::components::skills::SkillBook`]
+/// load-bearing here, where the whole [`data::model::components::skills::SkillBook`]
 /// is persisted: they go into [`OptionSkills`] instead.
 ///
 /// The reuse-timestamp restore Java does alongside (`getSkillRemainingReuseTime`

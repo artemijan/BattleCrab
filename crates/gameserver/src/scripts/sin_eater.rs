@@ -9,10 +9,10 @@
 //! registry, so each site calls in directly.
 
 use crate::game_loop::net::broadcast;
-use crate::model::npc::Npc;
-use crate::network::server_packets;
 use crate::scheduler::ScheduledTask;
 use crate::world::World;
+use data::model::npc::Npc;
+use network::server_packets;
 
 /// The Sin Eater's npc/display id.
 pub(crate) const SIN_EATER: i32 = 12564;

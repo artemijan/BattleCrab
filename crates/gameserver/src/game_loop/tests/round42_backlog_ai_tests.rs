@@ -3,9 +3,9 @@
 //! are forced where a swing draws them, no wall clock is read.
 
 use super::*;
-use crate::model::PlayerIntent;
-use crate::model::components::combat::{AiTarget, CastTargetLastSeen, MoveToIntent, QueuedAction};
-use crate::model::components::space::{Following, Movement, Position};
+use data::model::PlayerIntent;
+use data::model::components::combat::{AiTarget, CastTargetLastSeen, MoveToIntent, QueuedAction};
+use data::model::components::space::{Following, Movement, Position};
 
 const CASTER: i32 = 4201;
 const OTHER: i32 = 4202;
@@ -73,7 +73,7 @@ fn a_follow_given_up_past_3000_stops_the_walk() {
         .unwrap()
         .x = 6_000;
     // The next pass of the 1 s follow grid.
-    let period = crate::model::ticks::ms_to_ticks(combat::NORMAL_FOLLOW_PERIOD_MS);
+    let period = data::model::ticks::ms_to_ticks(combat::NORMAL_FOLLOW_PERIOD_MS);
     world.tick = (world.tick / period + 1) * period;
     combat::player_combat_tick(&mut world);
 
@@ -93,7 +93,7 @@ fn a_follow_whose_target_left_stops_the_walk() {
     assert!(crate::game_loop::space::position::is_moving(&world, CASTER));
 
     world.objects.remove_component::<Position>(&OTHER);
-    let period = crate::model::ticks::ms_to_ticks(combat::NORMAL_FOLLOW_PERIOD_MS);
+    let period = data::model::ticks::ms_to_ticks(combat::NORMAL_FOLLOW_PERIOD_MS);
     world.tick = (world.tick / period + 1) * period;
     combat::player_combat_tick(&mut world);
 
@@ -113,7 +113,7 @@ fn editchar_intention_name_reads_the_intention_not_the_walk() {
     assert_eq!(name(&world, CASTER), "IDLE");
 
     // A walk with no MOVE_TO behind it (an AI-made move).
-    let mv = crate::model::movement::MoveData {
+    let mv = data::model::movement::MoveData {
         dest_x: 500,
         ..Default::default()
     };
@@ -142,7 +142,7 @@ fn a_move_clicked_mid_swing_survives_the_swing_killing_its_target() {
     let (npc, extra) = model::npc::Npc::for_test(npc_oid, 40001, 30, 0, 0, 1, 30);
     world.npc_regions.insert(extra.1.0, npc_oid);
     world.objects.spawn(npc_oid, (npc, extra));
-    let cs = crate::model::npc_stats::npc_combat_stats(
+    let cs = data::model::npc_stats::npc_combat_stats(
         world.data.npc_data.get(40001).unwrap(),
         &world.data.stat_bonus,
     );

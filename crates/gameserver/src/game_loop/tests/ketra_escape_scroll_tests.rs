@@ -3,8 +3,8 @@
 //! `UseItem` finds no handler for them and does nothing (J, fixed).
 
 use super::*;
-use crate::data::item_data::kinds::{ActionType, ItemHandler};
 use crate::game_loop::space::position;
+use data::item_data::kinds::{ActionType, ItemHandler};
 
 const PLAYER: i32 = 7701;
 /// Town of Goddard, where the scroll pack's buyer stands.
@@ -53,7 +53,7 @@ fn the_ketra_scroll_takes_you_to_the_outpost() {
     assert!(
         world
             .objects
-            .has_component::<crate::model::components::combat::Casting>(&PLAYER),
+            .has_component::<data::model::components::combat::Casting>(&PLAYER),
         "the scroll casts its skill"
     );
     assert_eq!(count(&world, KETRA_SCROLL), 1, "one scroll spent");

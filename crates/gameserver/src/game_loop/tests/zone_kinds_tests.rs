@@ -8,9 +8,9 @@
 
 use super::*;
 
-use crate::data::zone_data::{MotherTreeParams, Zone, ZoneKind};
-use crate::model::Player;
-use crate::model::components::space::Position;
+use data::model::Player;
+use data::model::components::space::Position;
+use data::zone_data::{MotherTreeParams, Zone, ZoneKind};
 
 const PLAYER: i32 = 9701;
 const CID: u32 = 1;
@@ -22,7 +22,7 @@ fn zone_at_origin(kind: ZoneKind, mother_tree: Option<MotherTreeParams>) -> Zone
         name: format!("test_{kind:?}"),
         kind,
         territory: Territory {
-            form: crate::data::spawn_data::ZoneForm::Cuboid {
+            form: data::spawn_data::ZoneForm::Cuboid {
                 x1: -1000,
                 x2: 1000,
                 y1: -1000,
@@ -119,7 +119,7 @@ fn the_mother_tree_bonus_is_scaled_like_the_rest_of_the_regen() {
 /// does) carry their own MP bonus.
 #[test]
 fn the_real_mother_trees_carry_their_bonuses() {
-    let data = crate::data::zone_data::ZoneData::load_from(crate::data::DIST_GAME);
+    let data = data::zone_data::ZoneData::load_from(data::DIST_GAME);
     let trees: Vec<_> = data
         .zones
         .iter()
@@ -172,7 +172,7 @@ fn a_no_store_zone_refuses_a_private_store() {
     assert_eq!(
         world
             .objects
-            .get_component::<crate::model::Player>(&PLAYER)
+            .get_component::<data::model::Player>(&PLAYER)
             .unwrap()
             .store_type,
         0
@@ -188,7 +188,7 @@ fn a_no_store_zone_refuses_a_private_store() {
 /// saying the zone kinds did not exist.
 #[test]
 fn a_no_summon_friend_zone_blocks_summon_friend() {
-    use crate::model::skill::condition::SkillCondition;
+    use data::model::skill::condition::SkillCondition;
     let (mut world, ..) = test_world();
     let _rx = ingame_player(&mut world, CID, PLAYER, 0, 0, 0);
     let ok = |w: &World| conditions::check_for_test(w, PLAYER, PLAYER, &[SkillCondition::CallPc]);
@@ -213,7 +213,7 @@ fn a_no_summon_friend_zone_blocks_summon_friend() {
 /// a wyvern rider, which is a mount and not a flying form.
 #[test]
 fn a_flying_form_may_only_untransform_over_a_landing_zone() {
-    use crate::model::skill::condition::SkillCondition;
+    use data::model::skill::condition::SkillCondition;
     let (mut world, ..) = test_world();
     let _rx = ingame_player(&mut world, CID, PLAYER, 0, 0, 0);
     let ok = |w: &World| {
@@ -246,7 +246,7 @@ fn a_flying_form_may_only_untransform_over_a_landing_zone() {
 /// is what changes the answer.
 #[test]
 fn the_landing_zone_is_geometric() {
-    use crate::model::skill::condition::SkillCondition;
+    use data::model::skill::condition::SkillCondition;
     let (mut world, ..) = test_world();
     let _rx = ingame_player(&mut world, CID, PLAYER, 0, 0, 0);
     world

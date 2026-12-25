@@ -17,7 +17,7 @@
 use super::ssq_library_of_sages::both_to;
 use super::ssq_monastery_of_silence::{ELCADIA, ERIS, monastery_of, set_barrier};
 use crate::game_loop::quests::{QuestCtx, QuestScript};
-use crate::network::server_packets::quest_sounds;
+use network::server_packets::quest_sounds;
 
 pub const QUEST_NAME: &str = "Q10295_SevenSignsSolinasTomb";
 

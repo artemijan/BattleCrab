@@ -4,7 +4,7 @@
 //! F176 on the start button.
 
 use crate::game_loop::quests::{QuestCtx, QuestScript, QuestType};
-use crate::model::quest::state;
+use data::model::quest::state;
 
 const NETI: i32 = 34095;
 const COMMANDERS: [i32; 12] = [

@@ -3,18 +3,18 @@
 
 use super::QuestCtx;
 use super::add_quest_exp_and_sp;
-use crate::data::item_data::ADENA_ID;
-use crate::enums::Faction;
 use crate::game_loop::character::inventory::give_item_carrying;
 use crate::game_loop::character::inventory::give_item_with_earned_message;
 use crate::game_loop::character::inventory::send_disappeared;
 use crate::game_loop::character::inventory::take_items;
-use crate::model::inventory::Inventory;
-use crate::network::server_packets;
-use crate::network::server_packets::SmParam;
-use crate::network::server_packets::quest_sounds;
-use crate::network::server_packets::sm_ids;
 use crate::world::World;
+use data::enums::Faction;
+use data::item_data::ADENA_ID;
+use data::model::inventory::Inventory;
+use network::server_packets;
+use network::server_packets::SmParam;
+use network::server_packets::quest_sounds;
+use network::server_packets::sm_ids;
 use tracing::warn;
 
 impl<'w> QuestCtx<'w> {
@@ -68,7 +68,7 @@ impl<'w> QuestCtx<'w> {
     /// leaves them; with it off, the flat `RateQuestReward`. An id without a
     /// template gives nothing.
     pub fn reward_items(&mut self, item_id: i32, count: i64) {
-        use crate::data::item_data::kinds::{EtcItemType, ItemKind};
+        use data::item_data::kinds::{EtcItemType, ItemKind};
         if self.simulated || count <= 0 {
             return;
         }
@@ -122,7 +122,7 @@ impl<'w> QuestCtx<'w> {
             && self
                 .world
                 .objects
-                .get_component::<crate::model::npc::Npc>(&self.npc)
+                .get_component::<data::model::npc::Npc>(&self.npc)
                 .is_some_and(|n| n.champion);
         if !is_champion {
             return (1.0, 1.0);
@@ -231,8 +231,7 @@ impl<'w> QuestCtx<'w> {
                     &[SmParam::ItemName(item_id)],
                 )
             };
-            let src =
-                crate::model::inventory::ItemInstance::detached(0, item_id, amount_to_give, 0);
+            let src = data::model::inventory::ItemInstance::detached(0, item_id, amount_to_give, 0);
             give_item_carrying(
                 self.world,
                 self.client_id,
@@ -391,7 +390,7 @@ impl<'w> QuestCtx<'w> {
     pub fn player_level(&self) -> i32 {
         self.world
             .objects
-            .get_component::<crate::model::Player>(&self.player)
+            .get_component::<data::model::Player>(&self.player)
             .map(|p| p.level)
             .unwrap_or(0)
     }
@@ -450,14 +449,14 @@ pub(crate) fn owns_at_least_one_item(w: &World, player: i32, item_ids: &[i32]) -
         .get_component::<Inventory>(&player)
         .is_some_and(holds)
         || w.objects
-            .get_component::<crate::model::inventory::Warehouse>(&player)
+            .get_component::<data::model::inventory::Warehouse>(&player)
             .is_some_and(|wh| holds(&wh.0))
     {
         return true;
     }
     if crate::game_loop::servitor::active_pet_collar(w, player).is_some()
         && w.objects
-            .get_component::<crate::model::inventory::PetInventory>(&player)
+            .get_component::<data::model::inventory::PetInventory>(&player)
             .is_some_and(|pet| holds(&pet.0))
     {
         return true;

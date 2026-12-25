@@ -3,14 +3,14 @@
 //! roll is drawn, no wall clock is read by what is asserted.
 
 use super::*;
-use crate::model::PlayerIntent;
-use crate::model::components::combat::{AttackState, Casting, Intent, QueuedAction};
-use crate::model::components::skills::SkillBook;
-use crate::model::skill::Skill;
-use crate::model::skill::effects::{SkillEffect, StatModifierEffect};
-use crate::model::skill::target::{AffectObject, AffectScope, OperateType, TargetType};
-use crate::model::stats::{Stat, StatModifierType};
-use crate::network::server_packets::opcodes;
+use data::model::PlayerIntent;
+use data::model::components::combat::{AttackState, Casting, Intent, QueuedAction};
+use data::model::components::skills::SkillBook;
+use data::model::skill::Skill;
+use data::model::skill::effects::{SkillEffect, StatModifierEffect};
+use data::model::skill::target::{AffectObject, AffectScope, OperateType, TargetType};
+use data::model::stats::{Stat, StatModifierType};
+use network::server_packets::opcodes;
 
 const CASTER: i32 = 3901;
 
@@ -154,7 +154,7 @@ fn a_followed_cast_target_leaving_the_world_ends_the_cast_at_once() {
     assert!(
         world
             .objects
-            .get_component::<crate::model::components::space::Following>(&CASTER)
+            .get_component::<data::model::components::space::Following>(&CASTER)
             .is_some_and(|f| f.target_object_id == npc_oid)
     );
     drain(&mut rx);
@@ -228,7 +228,7 @@ fn a_next_action_cast_keeps_the_cast_s_sub_level() {
     let mut rx = ingame_caster(&mut world, 1, CASTER, 0, 0);
     let npc_oid = NPC_OID + 3_903;
     // 15484 (Lightning, `nextAction CAST`) is in the real skill table only.
-    world.data.skill_data = crate::data::dist::skills_owned();
+    world.data.skill_data = data::dist::skills_owned();
     let mut enchanted = world.data.skill_data.get(15484, 1).unwrap().clone();
     enchanted.sub_level = 1001;
     world.data.skill_data.insert_enchanted_for_test(enchanted);

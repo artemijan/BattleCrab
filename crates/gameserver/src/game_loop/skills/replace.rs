@@ -8,9 +8,9 @@
 //! this dist carries the effect, so its `pump` has nothing to run.
 
 use crate::game_loop::skills::known_level;
-use crate::model::components::skills::{Buffs, ReplacedSkills, SkillBook};
-use crate::model::skill::effects::SkillEffect;
 use crate::world::World;
+use data::model::components::skills::{Buffs, ReplacedSkills, SkillBook};
+use data::model::skill::effects::SkillEffect;
 
 /// Follow the replacement → original map back, or the id itself — what the
 /// save writes for a book entry.
@@ -36,7 +36,7 @@ pub(crate) fn start(world: &mut World, object_id: i32, effect: &SkillEffect) {
     };
     if world
         .objects
-        .get_component::<crate::model::Player>(&object_id)
+        .get_component::<data::model::Player>(&object_id)
         .is_none_or(|p| p.transform_id != 0)
     {
         return;
@@ -142,7 +142,7 @@ fn swap(world: &mut World, object_id: i32, known: (i32, i32), added: (i32, i32))
     super::remove_player_skill(world, object_id, known.0);
     crate::game_loop::admin::refresh_skill_list(world, object_id);
     world.scheduler.schedule(
-        world.tick + crate::model::ticks::ms_to_ticks(1100),
+        world.tick + data::model::ticks::ms_to_ticks(1100),
         crate::scheduler::ScheduledTask::ShortcutInit { player: object_id },
     );
 }

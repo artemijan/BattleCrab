@@ -12,8 +12,8 @@
 use crate::game_loop::helpers::{instance_of, is_gm};
 use crate::game_loop::quests::{QuestCtx, QuestScript};
 use crate::game_loop::upkeep::global_vars;
-use crate::network::server_packets::sm_ids;
 use crate::world::World;
+use network::server_packets::sm_ids;
 
 const SCRIPT: &str = "EnergySeeds";
 const STATE_VAR: &str = "SoDState";
@@ -243,7 +243,7 @@ impl QuestScript for EnergySeeds {
         let is_player = ctx
             .world
             .objects
-            .has_component::<crate::model::Player>(&creature);
+            .has_component::<data::model::Player>(&creature);
         if is_player
             && instance_of(ctx.world, creature) == 0
             && sod_state(ctx.world) != OPEN

@@ -13,7 +13,7 @@
 //! pays at any step; here they need the reports handed in.
 
 use crate::game_loop::quests::{QuestCtx, QuestScript};
-use crate::network::server_packets::quest_sounds;
+use network::server_packets::quest_sounds;
 
 pub const QUEST_NAME: &str = "Q00134_TempleMissionary";
 

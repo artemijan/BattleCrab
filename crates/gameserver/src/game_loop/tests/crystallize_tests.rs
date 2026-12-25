@@ -3,10 +3,10 @@
 //! gate and enchant bonus follow Java.
 
 use super::*;
-use crate::data::item_data::kinds::{CrystalType, ItemKind};
-use crate::model::components::player::InCrystallize;
-use crate::network::client_packets::ex_opcodes as exop;
-use crate::network::server_packets::sm_ids;
+use data::item_data::kinds::{CrystalType, ItemKind};
+use data::model::components::player::InCrystallize;
+use network::client_packets::ex_opcodes as exop;
+use network::server_packets::sm_ids;
 
 const PLAYER: i32 = 7701;
 
@@ -49,18 +49,16 @@ fn estimate(world: &mut World, oid: i32) {
 }
 
 fn crystallize(world: &mut World, oid: i32) {
-    let mut p = vec![crate::network::client_packets::opcodes::REQUEST_CRYSTALLIZE_ITEM];
+    let mut p = vec![network::client_packets::opcodes::REQUEST_CRYSTALLIZE_ITEM];
     p.extend_from_slice(&body(oid));
     on_packet(world, 1, p);
 }
 
 /// An A-grade weapon the file does not list, so it gets the A template.
 fn a_weapon(world: &World) -> i32 {
-    let listed = std::fs::read_to_string(format!(
-        "{}data/CrystallizableItems.xml",
-        crate::data::DIST_GAME
-    ))
-    .unwrap();
+    let listed =
+        std::fs::read_to_string(format!("{}data/CrystallizableItems.xml", data::DIST_GAME))
+            .unwrap();
     world
         .data
         .item_data

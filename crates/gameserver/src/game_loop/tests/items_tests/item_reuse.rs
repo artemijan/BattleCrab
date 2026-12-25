@@ -2,12 +2,12 @@
 //! decide whether a stamp is taken, the kept daily box, and the restore.
 
 use super::*;
-use crate::data::item_data::kinds::{ActionType, ItemHandler, ItemKind};
-use crate::data::item_data::template::{CapsuledItem, ItemTemplate};
-use crate::model::components::skills::ItemReuses;
-use crate::model::inventory::Inventory;
-use crate::network::server_packets::opcodes::EX_USE_SHARED_GROUP_ITEM;
-use crate::network::server_packets::sm_ids;
+use data::item_data::kinds::{ActionType, ItemHandler, ItemKind};
+use data::item_data::template::{CapsuledItem, ItemTemplate};
+use data::model::components::skills::ItemReuses;
+use data::model::inventory::Inventory;
+use network::server_packets::opcodes::EX_USE_SHARED_GROUP_ITEM;
+use network::server_packets::sm_ids;
 
 const PLAYER: i32 = 3001;
 const POTION: i32 = 10166;
@@ -34,7 +34,7 @@ fn potions(world: &mut World) {
         world
             .data
             .skill_data
-            .insert_for_test(crate::model::skill::Skill {
+            .insert_for_test(data::model::skill::Skill {
                 id: skill_id,
                 level: 1,
                 name: format!("Restore {item_id}"),
@@ -107,7 +107,7 @@ fn a_potion_cannot_be_drunk_again_until_its_reuse_runs_out() {
     ));
     assert!(pkts.iter().any(|p| is_ex(p, EX_USE_SHARED_GROUP_ITEM)));
 
-    world.tick += crate::model::ticks::ms_to_ticks(300_000);
+    world.tick += data::model::ticks::ms_to_ticks(300_000);
     use_item(&mut world, 60_001);
     assert_eq!(count(&world, POTION), 3, "usable again");
 }
@@ -200,7 +200,7 @@ fn stored_stamps_re_arm_on_restore() {
     supply_box(&mut world);
     let now = 1_000_000_000;
     let mut c = dummy_char(PLAYER, "Restorer");
-    let row = |object_id, item_id, loc: &str| crate::model::char_data::ItemRow {
+    let row = |object_id, item_id, loc: &str| data::model::char_data::ItemRow {
         object_id,
         item_id,
         count: 1,
@@ -224,7 +224,7 @@ fn stored_stamps_re_arm_on_restore() {
         row(60_003, BOX, "WAREHOUSE"),
         row(60_002, POTION_MATE, "INVENTORY"),
     ];
-    let stored = |item_id, item_object_id, left| crate::model::rows::ItemReuseRow {
+    let stored = |item_id, item_object_id, left| data::model::rows::ItemReuseRow {
         item_id,
         item_object_id,
         reuse_delay: 300_000,
@@ -235,7 +235,7 @@ fn stored_stamps_re_arm_on_restore() {
         stored(BOX, 2, 60_000),
         stored(POTION_MATE, 3, 10),
     ];
-    let mut bundle = crate::model::Player::from_char(&world.data, &c);
+    let mut bundle = data::model::Player::from_char(&world.data, &c);
     bundle.restore_item_reuses(&world.data, &c, 500, now);
 
     let r = &bundle.item_reuses.0;

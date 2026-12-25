@@ -6,8 +6,8 @@
 
 use super::*;
 
-use crate::model::components::space::InMovie;
-use crate::network::server_packets::SmParam;
+use data::model::components::space::InMovie;
+use network::server_packets::SmParam;
 
 const CID: u32 = 1;
 const PLAYER: i32 = 9401;
@@ -138,7 +138,7 @@ fn lower_case_link_bypass_keeps_its_npc() {
 #[test]
 fn come_here_calls_the_targeted_npc_over() {
     let (mut world, ..) = quest_test_world();
-    world.data.admin = crate::data::AdminData::load_from(crate::data::DIST_GAME).into();
+    world.data.admin = data::AdminData::load_from(data::DIST_GAME).into();
     register_npc_kind(&mut world, 30001, "Merchant");
     let _rx = ingame_player(&mut world, CID, PLAYER, SPOT.0, SPOT.1, SPOT.2);
     let npc = game_loop::npc::spawn_npc_at(&mut world, 30001, SPOT.0 + 600, SPOT.1, SPOT.2, 0)
@@ -171,7 +171,7 @@ fn come_here_calls_the_targeted_npc_over() {
 #[test]
 fn npc_say_uses_the_display_id() {
     let (mut world, ..) = quest_test_world();
-    let mut t = crate::data::npc_data::default_template(900_100);
+    let mut t = data::npc_data::default_template(900_100);
     t.type_name = "Folk".into();
     t.display_id = 22_228;
     world.data.npc_data.insert_for_test(t);

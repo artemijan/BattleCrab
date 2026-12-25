@@ -4,13 +4,13 @@
 
 use super::*;
 
-use crate::data::spawn_data::{Territory, ZoneForm};
-use crate::data::zone_data::{Zone, ZoneKind};
-use crate::db::DbCommand;
 use crate::game_loop::moderation::punishment;
-use crate::model::components::space::Position;
-use crate::model::punishment as punishment_models;
 use crate::scheduler::ScheduledTask;
+use data::model::components::space::Position;
+use data::model::punishment as punishment_models;
+use data::spawn_data::{Territory, ZoneForm};
+use data::zone_data::{Zone, ZoneKind};
+use db::DbCommand;
 
 // Java `JailZone` locations.
 const JAIL_IN: (i32, i32) = (-114356, -249645);
@@ -283,7 +283,7 @@ fn on_enter_world_reapplies_jail_to_a_returning_inmate() {
 }
 
 // --- Slice 2: ban / chat-ban / party-ban -----------------------------------
-use crate::model::components::social::PendingRequest;
+use data::model::components::social::PendingRequest;
 
 fn ban(
     world: &mut World,
@@ -584,7 +584,7 @@ fn illegal_action_kickban_drops_access_bans_and_disconnects() {
     let mut link_rx = link_rx;
     assert!(matches!(
         link_rx.try_recv(),
-        Ok(crate::loginlink::LoginLinkCommand::SetAccountAccessLevel { level: -1, .. })
+        Ok(network::loginlink::LoginLinkCommand::SetAccountAccessLevel { level: -1, .. })
     ));
 
     advance_ticks(&mut world, 51);

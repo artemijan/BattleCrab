@@ -20,14 +20,14 @@ fn can_use_beauty_shop(ctx: &mut QuestCtx) -> bool {
     let oid = ctx.player;
     if ctx.world.olympiad.in_mode.contains(&oid) || ctx.world.olympiad.is_registered(oid) {
         ctx.send_sm(
-            crate::network::server_packets::sm_ids::YOU_CANNOT_USE_THE_BEAUTY_SHOP_WHILE_REGISTERED_IN_THE_OLYMPIAD,
+            network::server_packets::sm_ids::YOU_CANNOT_USE_THE_BEAUTY_SHOP_WHILE_REGISTERED_IN_THE_OLYMPIAD,
         );
         return false;
     }
     if ctx
         .world
         .objects
-        .get_component::<crate::model::Player>(&oid)
+        .get_component::<data::model::Player>(&oid)
         .is_some_and(|p| p.is_registered_on_event())
     {
         crate::game_loop::helpers::send_message(

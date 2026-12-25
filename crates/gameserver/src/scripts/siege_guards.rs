@@ -8,7 +8,7 @@ use std::sync::LazyLock;
 
 use crate::game_loop::quests::{QuestCtx, QuestScript};
 use crate::game_loop::siege::{active_siege_guard_residence, is_siege_defender};
-use crate::model::npc::AggroList;
+use data::model::npc::AggroList;
 
 const GUARDS: [i32; 197] = [
     35010, 35011, 35012, 35013, 35014, 35015, 35016, 35017, 35018, 35019, 35020, 35021, 35022,
@@ -108,7 +108,7 @@ impl QuestScript for SiegeGuards {
         let side = ctx
             .world
             .objects
-            .get_component::<crate::model::Player>(&player)
+            .get_component::<data::model::Player>(&player)
             .map_or(0, |p| p.siege_state);
         let ours = active_siege_guard_residence(ctx.world, npc)
             .is_some_and(|castle| is_siege_defender(ctx.world, castle, player));

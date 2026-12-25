@@ -7,9 +7,9 @@
 //! basic boxes or nothing, for all three chances read alike: it pays like the
 //! third now, twice.
 
-use crate::enums::Faction;
 use crate::game_loop::quests::{QuestCtx, QuestScript, QuestType};
-use crate::model::quest::state;
+use data::enums::Faction;
+use data::model::quest::state;
 
 const ADOLPH: i32 = 34058;
 const MONSTERS: [i32; 8] = [23505, 23506, 23507, 23508, 23509, 23510, 23511, 23512];

@@ -1,14 +1,14 @@
 use super::creature_level;
 use crate::game_loop::npc::npc_name_or_empty;
 use crate::game_loop::npc::npc_template;
-use crate::model::components::skills::Buffs;
-use crate::model::components::stats::BaseStats;
-use crate::model::components::stats::StatModifiers;
-use crate::model::formulas;
-use crate::model::skill::BuffSlot;
-use crate::model::skill::Skill;
-use crate::model::skill::effects::SkillEffect;
 use crate::world::World;
+use data::model::components::skills::Buffs;
+use data::model::components::stats::BaseStats;
+use data::model::components::stats::StatModifiers;
+use data::model::formulas;
+use data::model::skill::BuffSlot;
+use data::model::skill::Skill;
+use data::model::skill::effects::SkillEffect;
 
 /// The caster's name for the damage system messages. NPCs cast skills as of
 /// G21, so this can't `expect` a `Player` — a monster resolves to its template
@@ -16,7 +16,7 @@ use crate::world::World;
 /// doesn't have, so the value is cosmetic for the NPC path; the helper exists
 /// so the shared effect code stops panicking on a non-player caster.
 pub(crate) fn caster_display_name(world: &World, oid: i32) -> String {
-    if let Some(p) = world.objects.get_component::<crate::model::Player>(&oid) {
+    if let Some(p) = world.objects.get_component::<data::model::Player>(&oid) {
         return p.shown_name().to_string();
     }
     npc_name_or_empty(world, oid)
@@ -29,7 +29,7 @@ pub(crate) fn caster_display_name(world: &World, oid: i32) -> String {
 /// Distinct from [`creature_level`], which additionally resolves a cubic to its
 /// owner; the two agree on every non-cubic object.
 pub(crate) fn player_or_npc_level(world: &World, oid: i32) -> i32 {
-    if let Some(p) = world.objects.get_component::<crate::model::Player>(&oid) {
+    if let Some(p) = world.objects.get_component::<data::model::Player>(&oid) {
         return p.level;
     }
     npc_template(world, oid).map(|t| t.level).unwrap_or(1)
@@ -38,13 +38,13 @@ pub(crate) fn player_or_npc_level(world: &World, oid: i32) -> i32 {
 /// Java `Creature.getLevelMod()`: `(level + 89) / 100`, or for a
 /// transformed player the form's own (`TransformData::level_mod`).
 pub(crate) fn level_mod_of(world: &World, oid: i32) -> f64 {
-    if let Some(p) = world.objects.get_component::<crate::model::Player>(&oid) {
+    if let Some(p) = world.objects.get_component::<data::model::Player>(&oid) {
         return world
             .data
             .transforms
             .level_mod(p.transform_id, p.is_female, p.level);
     }
-    crate::model::formulas::physical::level_mod(player_or_npc_level(world, oid))
+    data::model::formulas::physical::level_mod(player_or_npc_level(world, oid))
 }
 
 /// The `statBonus` of `calcCrit`'s physical-skill branch:
@@ -55,11 +55,11 @@ pub(crate) fn level_mod_of(world: &World, oid: i32) -> f64 {
 /// `BaseStats`; an NPC or summon its template's base, which is what
 /// `getSTR()` & co. return for one (an NPC has no CHA or LUC, so 0).
 pub(crate) fn skill_crit_stat_bonus(world: &World, oid: i32) -> f64 {
-    use crate::model::stats::BaseStat;
+    use data::model::stats::BaseStat;
     let stat = BaseStat::from_java_ordinal(crate::game_loop::helpers::stat_value(
         world,
         oid,
-        crate::model::stats::Stat::StatBonusSkillCritical,
+        data::model::stats::Stat::StatBonusSkillCritical,
         0.0,
     ) as i8 as i32)
     .unwrap_or(BaseStat::Str);
@@ -88,11 +88,11 @@ pub(crate) fn roll_physical_skill_crit(
 ) -> bool {
     let skill_crit_rate = world
         .objects
-        .get_component::<crate::model::components::stats::CombatStats>(&caster_oid)
+        .get_component::<data::model::components::stats::CombatStats>(&caster_oid)
         .map_or(0.0, |c| c.p_skill_crit_rate);
     let str_bonus = skill_crit_stat_bonus(world, caster_oid);
     let max_rate = world.data.combat_caps.max_p_skill_crit_rate;
-    crate::model::formulas::physical::calc_physical_skill_crit(
+    data::model::formulas::physical::calc_physical_skill_crit(
         critical_chance,
         skill_crit_rate,
         str_bonus,
@@ -134,11 +134,11 @@ pub(crate) fn calc_general_trait_bonus(
     world: &World,
     attacker_oid: i32,
     target_oid: i32,
-    trait_type: crate::model::skill::traits::TraitType,
+    trait_type: data::model::skill::traits::TraitType,
     ignore_resistance: bool,
 ) -> f64 {
-    use crate::model::components::stats::DefenceTraits;
-    use crate::model::skill::traits::TraitType;
+    use data::model::components::stats::DefenceTraits;
+    use data::model::skill::traits::TraitType;
     if trait_type == TraitType::None {
         return 1.0;
     }
@@ -178,14 +178,10 @@ pub(crate) fn calc_general_trait_bonus(
 /// Java `getAttackTrait` — **1.0** for anyone without a matching `AttackTrait`
 /// buff (the table's identity), which is what makes the group-3 case read as
 /// the plain `1 − defence`.
-fn attack_trait(
-    world: &World,
-    oid: i32,
-    trait_type: crate::model::skill::traits::TraitType,
-) -> f64 {
+fn attack_trait(world: &World, oid: i32, trait_type: data::model::skill::traits::TraitType) -> f64 {
     world
         .objects
-        .get_component::<crate::model::components::stats::AttackTraits>(&oid)
+        .get_component::<data::model::components::stats::AttackTraits>(&oid)
         .and_then(|at| at.values.get(&trait_type).copied())
         .unwrap_or(1.0)
 }
@@ -196,11 +192,11 @@ fn attack_trait(
 fn has_attack_trait(
     world: &World,
     oid: i32,
-    trait_type: crate::model::skill::traits::TraitType,
+    trait_type: data::model::skill::traits::TraitType,
 ) -> bool {
     world
         .objects
-        .get_component::<crate::model::components::stats::AttackTraits>(&oid)
+        .get_component::<data::model::components::stats::AttackTraits>(&oid)
         .is_some_and(|at| at.values.contains_key(&trait_type))
 }
 
@@ -212,12 +208,12 @@ fn has_attack_trait(
 /// no `hasDefenceTrait` gate here — the raw table value is read, so an absent
 /// entry is a clean 1.0.
 pub(crate) fn calc_weapon_trait_bonus(world: &World, attacker_oid: i32, target_oid: i32) -> f64 {
-    let weapon_trait = crate::model::skill::traits::TraitType::of_weapon(
+    let weapon_trait = data::model::skill::traits::TraitType::of_weapon(
         crate::game_loop::combat::ranged::attack_type(world, attacker_oid),
     );
     let defence = world
         .objects
-        .get_component::<crate::model::components::stats::DefenceTraits>(&target_oid)
+        .get_component::<data::model::components::stats::DefenceTraits>(&target_oid)
         .and_then(|d| d.resist.get(&weapon_trait).copied())
         .unwrap_or(0.0);
     (1.0 - defence).max(0.22)
@@ -234,9 +230,9 @@ pub(crate) fn calc_weakness_bonus(
     world: &World,
     attacker_oid: i32,
     target_oid: i32,
-    skill_trait: crate::model::skill::traits::TraitType,
+    skill_trait: data::model::skill::traits::TraitType,
 ) -> f64 {
-    use crate::model::components::stats::DefenceTraits;
+    use data::model::components::stats::DefenceTraits;
     let Some(defence) = world.objects.get_component::<DefenceTraits>(&target_oid) else {
         return 1.0;
     };
@@ -244,7 +240,7 @@ pub(crate) fn calc_weakness_bonus(
         return 1.0;
     }
     let mut result = 1.0;
-    for weakness in crate::model::skill::traits::TraitType::ALL_WEAKNESS {
+    for weakness in data::model::skill::traits::TraitType::ALL_WEAKNESS {
         if weakness == skill_trait {
             continue;
         }
@@ -285,13 +281,13 @@ pub(crate) fn pvp_pve_bonus(
     target_oid: i32,
     skill: Option<&Skill>,
 ) -> f64 {
-    use crate::model::stats::Stat;
+    use data::model::stats::Stat;
 
     let mul = |oid: i32, stat: Stat| -> f64 {
         world
             .objects
             .get_component::<StatModifiers>(&oid)
-            .map(|m| crate::model::stat_finalize::finalize(m, stat, 1.0))
+            .map(|m| data::model::stat_finalize::finalize(m, stat, 1.0))
             .unwrap_or(1.0)
     };
 
@@ -300,7 +296,7 @@ pub(crate) fn pvp_pve_bonus(
     let template = |oid: i32| {
         world
             .objects
-            .get_component::<crate::model::npc::Npc>(&oid)
+            .get_component::<data::model::npc::Npc>(&oid)
             .and_then(|n| world.data.npc_data.get(n.npc_id))
     };
     let is_attackable = |oid: i32| template(oid).is_some_and(|t| t.is_attackable_class());
@@ -400,7 +396,7 @@ pub(crate) fn calc_attack_trait_bonus(world: &World, attacker_oid: i32, target_o
         return 0.0;
     }
     let mut weakness = 1.0;
-    for t in crate::model::skill::traits::TraitType::ALL_WEAKNESS {
+    for t in data::model::skill::traits::TraitType::ALL_WEAKNESS {
         weakness *= calc_general_trait_bonus(world, attacker_oid, target_oid, t, true);
         if weakness == 0.0 {
             return 0.0;
@@ -413,9 +409,9 @@ pub(crate) fn calc_attack_trait_bonus(world: &World, attacker_oid: i32, target_o
 pub(crate) fn merge_defence_traits(
     world: &mut World,
     target_oid: i32,
-    traits: &[(crate::model::skill::traits::TraitType, f64)],
+    traits: &[(data::model::skill::traits::TraitType, f64)],
 ) {
-    use crate::model::components::stats::DefenceTraits;
+    use data::model::components::stats::DefenceTraits;
     if traits.is_empty() {
         return;
     }
@@ -450,9 +446,9 @@ pub(crate) fn merge_defence_traits(
 pub(crate) fn merge_attack_traits(
     world: &mut World,
     target_oid: i32,
-    traits: &[(crate::model::skill::traits::TraitType, f64)],
+    traits: &[(data::model::skill::traits::TraitType, f64)],
 ) {
-    use crate::model::components::stats::AttackTraits;
+    use data::model::components::stats::AttackTraits;
     if traits.is_empty() {
         return;
     }
@@ -478,9 +474,9 @@ pub(crate) fn merge_attack_traits(
 pub(crate) fn remove_attack_traits(
     world: &mut World,
     target_oid: i32,
-    traits: &[(crate::model::skill::traits::TraitType, f64)],
+    traits: &[(data::model::skill::traits::TraitType, f64)],
 ) {
-    use crate::model::components::stats::AttackTraits;
+    use data::model::components::stats::AttackTraits;
     let Some(at) = world.objects.get_component_mut::<AttackTraits>(&target_oid) else {
         return;
     };
@@ -498,9 +494,9 @@ pub(crate) fn remove_attack_traits(
 pub(crate) fn remove_defence_traits(
     world: &mut World,
     target_oid: i32,
-    traits: &[(crate::model::skill::traits::TraitType, f64)],
+    traits: &[(data::model::skill::traits::TraitType, f64)],
 ) {
-    use crate::model::components::stats::DefenceTraits;
+    use data::model::components::stats::DefenceTraits;
     let Some(dt) = world
         .objects
         .get_component_mut::<DefenceTraits>(&target_oid)
@@ -530,7 +526,7 @@ pub(crate) fn remove_defence_traits(
 /// bearer's per-`magicType` tables. Java merges with `mul`, so overlapping
 /// songs compound rather than add.
 pub(crate) fn merge_skill_rates(world: &mut World, target_oid: i32, skill: &Skill) {
-    use crate::model::components::stats::SkillRateStats;
+    use data::model::components::stats::SkillRateStats;
     let rates = skill_rate_factors(skill);
     if rates.is_empty() {
         return;
@@ -574,9 +570,9 @@ pub(crate) fn merge_skill_rates(world: &mut World, target_oid: i32, skill: &Skil
 /// `SkillRateStats::passive_mp_consume` for why passives cannot share the
 /// buff tables' merge/un-merge discipline.
 pub(crate) fn refresh_passive_skill_rates(world: &mut World, object_id: i32) {
-    use crate::model::components::skills::SkillBook;
-    use crate::model::components::stats::SkillRateStats;
-    use crate::model::skill::target::OperateType;
+    use data::model::components::skills::SkillBook;
+    use data::model::components::stats::SkillRateStats;
+    use data::model::skill::target::OperateType;
 
     let Some(book) = world.objects.get_component::<SkillBook>(&object_id) else {
         return;
@@ -584,7 +580,7 @@ pub(crate) fn refresh_passive_skill_rates(world: &mut World, object_id: i32) {
     // Kept from when the gate read the inventory: no inventory, no rates.
     if !world
         .objects
-        .has_component::<crate::model::inventory::Inventory>(&object_id)
+        .has_component::<data::model::inventory::Inventory>(&object_id)
     {
         return;
     }
@@ -641,7 +637,7 @@ pub(crate) fn refresh_passive_skill_rates(world: &mut World, object_id: i32) {
 /// `MagicMpCost.onExit` / `Reuse.onExit` — Java's `div`, the exact inverse of
 /// the `mul` above, so unmerging out of order still lands back on 1.
 pub(crate) fn remove_skill_rates(world: &mut World, target_oid: i32, skill: &Skill) {
-    use crate::model::components::stats::SkillRateStats;
+    use data::model::components::stats::SkillRateStats;
     let rates = skill_rate_factors(skill);
     if rates.is_empty() {
         return;
@@ -743,7 +739,7 @@ pub(crate) fn reuse_time_for(world: &World, caster_oid: i32, skill: &Skill) -> i
 fn skill_rate(world: &World, caster_oid: i32, skill: &Skill, kind: RateKind) -> f64 {
     world
         .objects
-        .get_component::<crate::model::components::stats::SkillRateStats>(&caster_oid)
+        .get_component::<data::model::components::stats::SkillRateStats>(&caster_oid)
         .map(|rs| {
             let (buffs, passives) = match kind {
                 RateKind::MpConsume => (&rs.mp_consume, &rs.passive_mp_consume),

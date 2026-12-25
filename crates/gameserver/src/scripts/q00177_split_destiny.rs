@@ -31,7 +31,7 @@ const ALIKE: [(&str, &str, &str); 8] = [
 fn classes(ctx: &QuestCtx) -> (i32, i32, bool) {
     ctx.world
         .objects
-        .get_component::<crate::model::Player>(&ctx.player)
+        .get_component::<data::model::Player>(&ctx.player)
         .map_or((0, 0, false), |p| {
             (
                 p.class_index,

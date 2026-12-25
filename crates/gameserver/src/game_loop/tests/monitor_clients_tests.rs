@@ -4,7 +4,7 @@
 use super::*;
 
 use crate::game_loop::net::client_records;
-use crate::network::client_packets::session::HardwareInfo;
+use network::client_packets::session::HardwareInfo;
 
 #[test]
 fn every_session_is_listed_with_its_stage_and_who_it_is() {
@@ -86,7 +86,7 @@ fn a_kick_closes_only_the_connection_it_names() {
     assert!(
         world
             .objects
-            .get_component::<crate::model::Player>(&2002)
+            .get_component::<data::model::Player>(&2002)
             .is_none()
     );
 }

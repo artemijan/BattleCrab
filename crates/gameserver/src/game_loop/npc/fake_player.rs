@@ -22,15 +22,15 @@
 //! empty, so none of this is reached: [`is_fake`] answers false for every
 //! object before it reads a template.
 
-use crate::data::fake_player_data::{ChatSearch, FakePlayerInfo};
-use crate::enums::ChatType;
 use crate::game_loop::character::requests;
 use crate::game_loop::helpers;
-use crate::model::components::space::{Collision, Position};
-use crate::model::ticks::ms_to_ticks;
-use crate::network::server_packets::{self as sp, SmParam, sm_ids};
 use crate::scheduler::ScheduledTask;
 use crate::world::World;
+use data::enums::ChatType;
+use data::fake_player_data::{ChatSearch, FakePlayerInfo};
+use data::model::components::space::{Collision, Position};
+use data::model::ticks::ms_to_ticks;
+use network::server_packets::{self as sp, SmParam, sm_ids};
 
 /// `FakePlayerChatManager.MIN_DELAY` / `MAX_DELAY`.
 const MIN_DELAY_MS: i32 = 5000;
@@ -131,9 +131,7 @@ fn cast_item_skills(world: &mut World, fake: i32, item_id: i32) {
                 .chain(
                     t.typed_skills
                         .iter()
-                        .filter(|s| {
-                            s.kind != crate::data::item_data::template::ItemSkillType::Normal
-                        })
+                        .filter(|s| s.kind != data::item_data::template::ItemSkillType::Normal)
                         .map(|s| (s.skill_id, s.level)),
                 )
                 .collect()
@@ -171,7 +169,7 @@ pub(crate) fn think_pickup(world: &mut World, npc: i32) -> bool {
     };
     let spot = world
         .objects
-        .get_component::<crate::model::components::commerce::GroundItem>(&dropped)
+        .get_component::<data::model::components::commerce::GroundItem>(&dropped)
         .map(|g| g.item_id)
         .zip(crate::game_loop::space::position::maybe_position(
             world, dropped,
@@ -244,7 +242,7 @@ pub(crate) fn spares(world: &World, a: i32, b: i32) -> bool {
 fn script_value(world: &World, npc: i32) -> i32 {
     world
         .objects
-        .get_component::<crate::model::npc::Npc>(&npc)
+        .get_component::<data::model::npc::Npc>(&npc)
         .map_or(0, |n| n.script_value)
 }
 
@@ -258,7 +256,7 @@ pub(crate) fn flag_striker(world: &mut World, striker: i32, target: i32) {
         return;
     }
     let player = crate::game_loop::combat::pvp::acting_player(world, striker);
-    if world.objects.has_component::<crate::model::Player>(&player) {
+    if world.objects.has_component::<data::model::Player>(&player) {
         crate::game_loop::combat::pvp::update_pvp_status(world, player);
     }
 }
@@ -280,7 +278,7 @@ pub(crate) fn flag_on_strike(world: &mut World, npc: i32, target: i32) {
     }
     if let Some(n) = world
         .objects
-        .get_component_mut::<crate::model::npc::Npc>(&npc)
+        .get_component_mut::<data::model::npc::Npc>(&npc)
     {
         n.script_value = 1;
     }
@@ -295,15 +293,15 @@ pub(crate) fn npc_target(world: &World, npc: i32) -> Option<i32> {
     crate::game_loop::combat::target::current(world, npc).or_else(|| {
         let attacking = world
             .objects
-            .get_component::<crate::model::npc::NpcAi>(&npc)
-            .is_some_and(|ai| ai.intention == crate::model::npc::NpcIntention::Attack);
+            .get_component::<data::model::npc::NpcAi>(&npc)
+            .is_some_and(|ai| ai.intention == data::model::npc::NpcIntention::Attack);
         if !attacking {
             return None;
         }
         world
             .objects
-            .get_component::<crate::model::npc::AggroList>(&npc)
-            .and_then(crate::model::npc::AggroList::most_hated)
+            .get_component::<data::model::npc::AggroList>(&npc)
+            .and_then(data::model::npc::AggroList::most_hated)
     })
 }
 
@@ -331,22 +329,22 @@ fn notify_flag_check(world: &mut World, npc: i32) {
 /// (`FakePlayerKillsRewardPvP`) with the PvP reward item. The announcement
 /// lines (`AnnouncePkPvP`, off on this dist) are not ported for any kill.
 pub(crate) fn on_killed(world: &mut World, npc: i32, killer: i32) {
-    use crate::enums::UserInfoType;
     use crate::game_loop::combat::pvp;
+    use data::enums::UserInfoType;
     if killer == 0 || !is_fake(world, npc) || !helpers::is_playable(world, killer) {
         return;
     }
     let player = pvp::acting_player(world, killer);
     let Some((reputation, pk_kills)) = world
         .objects
-        .get_component::<crate::model::Player>(&player)
+        .get_component::<data::model::Player>(&player)
         .map(|p| (p.reputation, p.pk_kills))
     else {
         return;
     };
     let (value, npc_reputation) = world
         .objects
-        .get_component::<crate::model::npc::Npc>(&npc)
+        .get_component::<data::model::npc::Npc>(&npc)
         .map_or((0, 0), |n| (n.script_value, n.reputation));
     let cfg = &world.cfg.custom_misc;
     let (kill_karma, kill_pvp) = (cfg.fake_player_kill_karma, cfg.fake_player_kill_pvp);
@@ -363,7 +361,7 @@ pub(crate) fn on_killed(world: &mut World, npc: i32, killer: i32) {
         pvp::set_reputation(world, player, reputation - gain);
         if let Some(p) = world
             .objects
-            .get_component_mut::<crate::model::Player>(&player)
+            .get_component_mut::<data::model::Player>(&player)
         {
             p.pk_kills += 1;
         }
@@ -380,7 +378,7 @@ pub(crate) fn on_killed(world: &mut World, npc: i32, killer: i32) {
     } else if kill_pvp {
         if let Some(p) = world
             .objects
-            .get_component_mut::<crate::model::Player>(&player)
+            .get_component_mut::<data::model::Player>(&player)
         {
             p.pvp_kills += 1;
         }
@@ -418,14 +416,14 @@ pub(crate) fn on_player_killed(world: &mut World, player: i32, killer: i32) {
     let flagged = crate::game_loop::combat::pvp::flag_of(world, player) != 0;
     let lawful = world
         .objects
-        .get_component::<crate::model::Player>(&player)
+        .get_component::<data::model::Player>(&player)
         .is_some_and(|p| p.reputation >= 0);
     if flagged || !lawful {
         return;
     }
     if let Some(n) = world
         .objects
-        .get_component_mut::<crate::model::npc::Npc>(&killer)
+        .get_component_mut::<data::model::npc::Npc>(&killer)
     {
         n.reputation -= 150;
     }
@@ -490,7 +488,7 @@ pub(crate) fn pick_target(world: &mut World, npc: i32, aggro_range: i32) {
                 || (monsters
                     && !fake
                     && super::npc_template(world, t).is_some_and(|t| t.is_monster()))
-                || (players && world.objects.has_component::<crate::model::Player>(&t))
+                || (players && world.objects.has_component::<data::model::Player>(&t))
         })
         .collect();
     let Some(me) = crate::game_loop::space::position::maybe_position(world, npc) else {
@@ -512,7 +510,7 @@ pub(crate) fn pick_target(world: &mut World, npc: i32, aggro_range: i32) {
     if let Some(t) = nearest
         && let Some(aggro) = world
             .objects
-            .get_component_mut::<crate::model::npc::AggroList>(&npc)
+            .get_component_mut::<data::model::npc::AggroList>(&npc)
     {
         aggro.0.entry(t).or_default().hate += 1.0;
     }
@@ -548,7 +546,7 @@ pub(crate) fn notice_fake_players(world: &mut World, npc: i32, range: f64) {
                     && crate::game_loop::space::zones::in_zone(
                         world,
                         t,
-                        crate::data::zone_data::ZoneKind::Peace,
+                        data::zone_data::ZoneKind::Peace,
                     )
                     && crate::game_loop::space::zones::in_no_pvp(world, t))
                 && !helpers::is_alike_dead(world, t)
@@ -563,7 +561,7 @@ pub(crate) fn notice_fake_players(world: &mut World, npc: i32, range: f64) {
         if super::ai::hate::get_hating(world, npc, t) == 0.0
             && let Some(aggro) = world
                 .objects
-                .get_component_mut::<crate::model::npc::AggroList>(&npc)
+                .get_component_mut::<data::model::npc::AggroList>(&npc)
         {
             // `addDamageHate(t, 0, 0)`: a zero aggro adds 1.
             aggro.0.entry(t).or_default().hate += 1.0;
@@ -585,7 +583,7 @@ pub(crate) fn talkable_name(world: &World, name: &str) -> Option<String> {
 /// for the lookups that start from an object id (`TradeRequest`,
 /// `RequestVoteNew`, `RequestJoinPledge`).
 pub(crate) fn object_name(world: &World, oid: i32) -> Option<String> {
-    if let Some(p) = world.objects.get_component::<crate::model::Player>(&oid) {
+    if let Some(p) = world.objects.get_component::<data::model::Player>(&oid) {
         return Some(p.name.clone());
     }
     super::npc_template(world, oid).map(|t| t.name.clone())
@@ -624,7 +622,7 @@ pub(crate) fn schedule_deny(world: &mut World, oid: i32, kind: DenyKind, name: &
 pub(crate) fn deny(world: &mut World, oid: i32, kind: DenyKind, name: &str) {
     if world
         .objects
-        .get_component::<crate::model::Player>(&oid)
+        .get_component::<data::model::Player>(&oid)
         .is_none()
     {
         return;
@@ -634,7 +632,7 @@ pub(crate) fn deny(world: &mut World, oid: i32, kind: DenyKind, name: &str) {
         DenyKind::Party => {
             let id = if world
                 .objects
-                .has_component::<crate::model::components::social::PartyRef>(&oid)
+                .has_component::<data::model::components::social::PartyRef>(&oid)
             {
                 sm_ids::THE_PLAYER_DECLINED_TO_JOIN_YOUR_PARTY
             } else {
@@ -730,7 +728,7 @@ fn pick3<'a>(world: &World, a: &'a str, b: &'a str, c: &'a str) -> &'a str {
 pub(crate) fn manage_response(world: &mut World, player: i32, fpc_name: &str, message: &str) {
     if world
         .objects
-        .get_component::<crate::model::Player>(&player)
+        .get_component::<data::model::Player>(&player)
         .is_none()
     {
         return;
@@ -747,7 +745,7 @@ pub(crate) fn manage_response(world: &mut World, player: i32, fpc_name: &str, me
                 if crate::game_loop::space::position::can_see_object(world, npc, &from, player, &to));
             let invisible = world
                 .objects
-                .get_component::<crate::model::components::player::AdminFlags>(&player)
+                .get_component::<data::model::components::player::AdminFlags>(&player)
                 .is_some_and(|f| f.hidden);
             if sees && !invisible {
                 pick3(world, "i am not blind", "of course i can", "yes")
@@ -826,7 +824,7 @@ pub(crate) fn whisper(
     }
     let level = world
         .objects
-        .get_component::<crate::model::Player>(&sender)
+        .get_component::<data::model::Player>(&sender)
         .map(|p| p.level)?;
     let mask = if helpers::is_gm(world, sender) {
         0x10
@@ -856,7 +854,7 @@ pub(crate) fn whisper(
 /// `new FakePlayerInfo(npc)`: the fake player drawn as a player.
 pub(crate) fn info_bytes(world: &World, npc_oid: i32) -> Option<bytes::Bytes> {
     let fpc = info(world, npc_oid)?;
-    let mut v = crate::model::npc::NpcView::of(&world.objects, npc_oid)?;
+    let mut v = data::model::npc::NpcView::of(&world.objects, npc_oid)?;
     v.in_water = crate::game_loop::space::visibility::in_water_zone(world, npc_oid);
     let t = v.npc.template(&world.data)?;
     let clan = world.clans.get(&fpc.clan_id);

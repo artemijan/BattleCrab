@@ -6,10 +6,10 @@
 
 use super::*;
 
-use crate::model::components::stats::StatModifiers;
-use crate::model::skill::effect_flag;
-use crate::model::skill::effects::SkillEffect;
-use crate::model::stats::Stat;
+use data::model::components::stats::StatModifiers;
+use data::model::skill::effect_flag;
+use data::model::skill::effects::SkillEffect;
+use data::model::stats::Stat;
 
 const PLAYER: i32 = 9001;
 const CID: u32 = 1;

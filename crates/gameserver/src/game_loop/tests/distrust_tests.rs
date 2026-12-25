@@ -7,12 +7,12 @@
 
 use super::*;
 use crate::game_loop::skills::effects::handle_buff_expire;
-use crate::model::components::combat::DistrustTarget;
-use crate::model::components::stats::Vitals;
-use crate::model::npc::{AggroList, NpcAi, NpcIntention};
-use crate::model::skill::Skill;
-use crate::model::skill::effects::SkillEffect;
-use crate::model::skill::target::TargetType;
+use data::model::components::combat::DistrustTarget;
+use data::model::components::stats::Vitals;
+use data::model::npc::{AggroList, NpcAi, NpcIntention};
+use data::model::skill::Skill;
+use data::model::skill::effects::SkillEffect;
+use data::model::skill::target::TargetType;
 
 const CASTER: i32 = 3001;
 const CID: u32 = 1;

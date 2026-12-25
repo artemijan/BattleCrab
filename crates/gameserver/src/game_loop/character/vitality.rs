@@ -25,10 +25,10 @@
 //! vitality no longer only ever drains.
 
 use crate::game_loop::helpers::send_to_player;
-use crate::model::components::social::PartyRef;
-use crate::model::{MAX_VITALITY_POINTS, MIN_VITALITY_POINTS, Player};
-use crate::network::server_packets::sm_ids;
 use crate::world::World;
+use data::model::components::social::PartyRef;
+use data::model::{MAX_VITALITY_POINTS, MIN_VITALITY_POINTS, Player};
+use network::server_packets::sm_ids;
 
 /// Java `Player.isLucky()` — the newbie skill that, under level 10, exempts a
 /// character from both the death exp penalty and vitality consumption. Shared
@@ -65,7 +65,7 @@ pub(crate) fn vitality_exp_bonus(world: &World, object_id: i32) -> f64 {
         crate::game_loop::helpers::stat_mul(
             world,
             object_id,
-            crate::model::stats::Stat::VitalityExpRate,
+            data::model::stats::Stat::VitalityExpRate,
         ) * world.cfg.rates.rate_vitality_exp_multiplier
     } else {
         1.0
@@ -79,7 +79,7 @@ pub(crate) fn exp_bonus_multiplier(world: &World, object_id: i32) -> f64 {
     bonus_multiplier(
         world,
         object_id,
-        crate::model::stats::Stat::BonusExp,
+        data::model::stats::Stat::BonusExp,
         world.cfg.character.max_bonus_exp,
     )
 }
@@ -90,7 +90,7 @@ pub(crate) fn sp_bonus_multiplier(world: &World, object_id: i32) -> f64 {
     bonus_multiplier(
         world,
         object_id,
-        crate::model::stats::Stat::BonusSp,
+        data::model::stats::Stat::BonusSp,
         world.cfg.character.max_bonus_sp,
     )
 }
@@ -98,7 +98,7 @@ pub(crate) fn sp_bonus_multiplier(world: &World, object_id: i32) -> f64 {
 fn bonus_multiplier(
     world: &World,
     object_id: i32,
-    stat: crate::model::stats::Stat,
+    stat: data::model::stats::Stat,
     max: f64,
 ) -> f64 {
     let vitality = vitality_exp_bonus(world, object_id);
@@ -169,14 +169,14 @@ pub(crate) fn set_vitality_points(
     send_to_player(
         world,
         object_id,
-        crate::network::enter_world::ex_vitality_point_info(points),
+        network::enter_world::ex_vitality_point_info(points),
     );
     // Java `broadcastUserInfo(UserInfoType.VITA_FAME)`: UserInfo to self *and*
     // CharInfo to everyone who can see them.
     super::player_info::broadcast_user_info_of(
         world,
         object_id,
-        &[crate::enums::UserInfoType::VitaFame],
+        &[data::enums::UserInfoType::VitaFame],
     );
     notify_party_vitality(world, object_id);
     true
@@ -337,9 +337,7 @@ pub(crate) fn reset_vitality(world: &mut World, weekly: bool) {
     }
 
     // Offline characters + every subclass row (Java's two `CASE WHEN` UPDATEs).
-    let _ = world
-        .db
-        .send(crate::db::DbCommand::ResetVitality { weekly });
+    let _ = world.db.send(db::DbCommand::ResetVitality { weekly });
 }
 
 /// `getMul(Stat.VITALITY_CONSUME_RATE, 1)` — the multiplier on vitality
@@ -347,11 +345,11 @@ pub(crate) fn reset_vitality(world: &mut World, weekly: bool) {
 fn consume_rate(world: &World, object_id: i32) -> f64 {
     world
         .objects
-        .get_component::<crate::model::components::stats::StatModifiers>(&object_id)
+        .get_component::<data::model::components::stats::StatModifiers>(&object_id)
         .map_or(1.0, |mods| {
-            crate::model::stat_finalize::finalize(
+            data::model::stat_finalize::finalize(
                 mods,
-                crate::model::stats::Stat::VitalityConsumeRate,
+                data::model::stats::Stat::VitalityConsumeRate,
                 1.0,
             )
         })

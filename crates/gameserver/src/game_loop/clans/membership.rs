@@ -18,25 +18,25 @@ use super::remove_clan_advent;
 use super::remove_clan_skills_from_member;
 use super::send_to_member;
 use super::sync_clan_insignia;
-use crate::db::DbCommand;
 use crate::game_loop::clans;
 use crate::game_loop::clans::clan_of_or_zero;
 use crate::game_loop::helpers::client_for_player;
 use crate::game_loop::helpers::player_name_or_empty;
 use crate::game_loop::helpers::send_sm_bare_to_client as send_sm;
 use crate::game_loop::helpers::send_sm_to_player as send_sm_with;
-use crate::model::Player;
-use crate::model::clan::CL_DISMISS;
-use crate::model::clan::CL_JOIN_CLAN;
-use crate::model::clan::ClanMember;
-use crate::model::clan::SUBUNIT_ACADEMY;
-use crate::model::class_names::class_level;
-use crate::network::server_packets;
-use crate::network::server_packets::SmParam;
-use crate::network::server_packets::sm_ids;
 use crate::world::World;
 use commons::network::PacketReader;
 use commons::util::now_millis;
+use data::model::Player;
+use data::model::clan::CL_DISMISS;
+use data::model::clan::CL_JOIN_CLAN;
+use data::model::clan::ClanMember;
+use data::model::clan::SUBUNIT_ACADEMY;
+use data::model::class_names::class_level;
+use db::DbCommand;
+use network::server_packets;
+use network::server_packets::SmParam;
+use network::server_packets::sm_ids;
 use tracing::warn;
 
 /// Java `Clan.checkClanJoinCondition(player, target, pledgeType)` — the invite
@@ -247,7 +247,7 @@ pub(crate) fn handle_request_clan_ask_join_by_name(world: &mut World, client_id:
 
 /// `setRequest` + `AskJoinPledge`: the invite both packets end in.
 fn ask_join(world: &mut World, player: i32, target_oid: i32, clan_id: i32, pledge_type: i32) {
-    if !crate::model::clan::is_known_pledge_type(pledge_type) {
+    if !data::model::clan::is_known_pledge_type(pledge_type) {
         // Java trusts the client's pledge type, and the accept founds a unit
         // of whatever type it names (`Player.setPledgeType` →
         // `createSubPledge`). The port's own guard drops a type that is no
@@ -264,7 +264,7 @@ fn ask_join(world: &mut World, player: i32, target_oid: i32, clan_id: i32, pledg
         world,
         player,
         target_oid,
-        crate::model::components::social::RequestKind::ClanInvite {
+        data::model::components::social::RequestKind::ClanInvite {
             clan_id,
             pledge_type,
         },
@@ -295,7 +295,7 @@ pub(crate) fn handle_request_answer_join_pledge(world: &mut World, client_id: u3
     let Some(req) = crate::game_loop::party::partner_request(world, player) else {
         return;
     };
-    let crate::model::components::social::RequestKind::ClanInvite {
+    let data::model::components::social::RequestKind::ClanInvite {
         clan_id,
         pledge_type,
     } = req.kind
@@ -353,7 +353,7 @@ pub(crate) fn add_clan_member(world: &mut World, clan_id: i32, player_oid: i32, 
 
     // Java: academy members start at power grade 9, everyone else at 5
     // ("not confirmed" per Java's own comment, kept faithfully).
-    let grade = if pledge_type == crate::model::clan::SUBUNIT_ACADEMY {
+    let grade = if pledge_type == data::model::clan::SUBUNIT_ACADEMY {
         9
     } else {
         5
@@ -571,7 +571,7 @@ pub(crate) fn remove_clan_member(
             p.clan_privs = 0;
             p.clan_leader = false;
             // A noble or hero keeps their own floor.
-            p.pledge_class = crate::model::clan::pledge_class_floor(0, p.is_noble, p.is_hero);
+            p.pledge_class = data::model::clan::pledge_class_floor(0, p.is_noble, p.is_hero);
             p.ally_id = 0;
             p.clan_join_expiry_time = clan_join_expiry;
             if was_leader {

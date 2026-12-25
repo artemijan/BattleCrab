@@ -4,7 +4,7 @@
 //! Until this slice a monster could only swing: 4831 of this dist's NPCs carry
 //! at least one castable skill and none of them ever used it. The AI walks the
 //! [`AiSkillScope`] buckets built at load
-//! ([`crate::data::npc_ai_skills`]) in Java's priority order — heal, buff,
+//! ([`data::npc_ai_skills`]) in Java's priority order — heal, buff,
 //! immobilize a fleeing target, mute a casting one, then short/long range, then
 //! anything — casting the first skill that passes its conditions.
 //!
@@ -20,20 +20,20 @@
 use crate::game_loop::space::position::maybe_position;
 use crate::game_loop::{helpers, npc, skills};
 
-use crate::data::npc_ai_skills::AiSkillScope;
-use crate::data::npc_data::AiType;
 use crate::game_loop::net::broadcast;
 use crate::game_loop::skills::abnormal;
 use crate::game_loop::space::distance::{distance_2d, distance_2d_xy, distance_3d, position_of};
 use crate::game_loop::{combat, servitor};
-use crate::model::components::combat::Casting;
-use crate::model::components::space::Position;
-use crate::model::components::stats::Vitals;
-use crate::model::npc::AggroList;
-use crate::model::npc::NpcAi;
-use crate::model::skill::Skill;
-use crate::network::server_packets;
 use crate::world::World;
+use data::model::components::combat::Casting;
+use data::model::components::space::Position;
+use data::model::components::stats::Vitals;
+use data::model::npc::AggroList;
+use data::model::npc::NpcAi;
+use data::model::skill::Skill;
+use data::npc_ai_skills::AiSkillScope;
+use data::npc_data::AiType;
+use network::server_packets;
 
 use crate::game_loop::skills::cast::set_skill_reuse;
 use crate::game_loop::space::position;
@@ -70,7 +70,7 @@ pub(crate) fn try_cast(world: &mut World, npc_oid: i32, target_oid: i32) -> bool
     // NPCs on this dist are MAGE.
     let moving = world
         .objects
-        .has_component::<crate::model::components::space::Movement>(&npc_oid);
+        .has_component::<data::model::components::space::Movement>(&npc_oid);
     let mage = ai_type == AiType::Mage;
     if !mage && (moving || !has_skill_chance(world, min_chance, max_chance)) {
         return false;
@@ -106,7 +106,7 @@ pub(crate) fn try_cast(world: &mut World, npc_oid: i32, target_oid: i32) -> bool
     // 3. Immobilize a target that's running (kiting or fleeing).
     let target_moving = world
         .objects
-        .has_component::<crate::model::components::space::Movement>(&target_oid);
+        .has_component::<data::model::components::space::Movement>(&target_oid);
     if target_moving
         && let Some(skill) = pick(world, &ai_skills, AiSkillScope::Immobilize, npc_oid)
         && cast_at(world, npc_oid, target_oid, &skill, Rung::Offensive)
@@ -233,7 +233,7 @@ pub(crate) fn monster_buff_on_player(
         && !(skill.is_bad() || skill.is_debuff)
         && world
             .objects
-            .has_component::<crate::model::Player>(&target_oid)
+            .has_component::<data::model::Player>(&target_oid)
 }
 
 /// `thinkAttack`'s SUICIDE block, which Java runs right after the
@@ -415,7 +415,7 @@ fn has_skill_chance(world: &World, min: i32, max: i32) -> bool {
 /// casting, on reuse, not enough MP).
 fn pick(
     world: &World,
-    ai_skills: &crate::data::npc_ai_skills::NpcAiSkills,
+    ai_skills: &data::npc_ai_skills::NpcAiSkills,
     scope: AiSkillScope,
     npc_oid: i32,
 ) -> Option<Skill> {
@@ -578,7 +578,7 @@ fn check_skill_target(world: &World, npc_oid: i32, target_oid: i32, skill: &Skil
     let heals = skill
         .effects
         .iter()
-        .any(|e| matches!(e, crate::model::skill::effects::SkillEffect::Heal { .. }));
+        .any(|e| matches!(e, data::model::skill::effects::SkillEffect::Heal { .. }));
     !(heals && vitals.cur_hp >= vitals.max_hp as f64)
 }
 
@@ -626,7 +626,7 @@ pub(crate) fn start_cast(world: &mut World, npc_oid: i32, target_oid: i32, skill
     // time it has arrived and dropped `Movement` — casts for real.
     if world
         .objects
-        .has_component::<crate::model::components::space::Movement>(&npc_oid)
+        .has_component::<data::model::components::space::Movement>(&npc_oid)
         && npc::npc_template(world, npc_oid).is_some_and(|t| t.is_attackable_class())
     {
         return;
@@ -667,7 +667,7 @@ pub(crate) fn start_cast(world: &mut World, npc_oid: i32, target_oid: i32, skill
     // is Java's plain `getMAtkSpd() / 333` (or `getPAtkSpd() / 300`).
     let Some(combat) = world
         .objects
-        .get_component::<crate::model::components::stats::CombatStats>(&npc_oid)
+        .get_component::<data::model::components::stats::CombatStats>(&npc_oid)
     else {
         return;
     };
@@ -682,10 +682,10 @@ pub(crate) fn start_cast(world: &mut World, npc_oid: i32, target_oid: i32, skill
         (skill.hit_time as f64 / factor) as i32
     };
     let cool_ms =
-        crate::model::formulas::timing::calc_atk_spd(combat, skill, skill.cool_time as f64);
+        data::model::formulas::timing::calc_atk_spd(combat, skill, skill.cool_time as f64);
 
     // Face the target.
-    let heading = crate::model::movement::calculate_heading((tx - cx) as f64, (ty - cy) as f64);
+    let heading = data::model::movement::calculate_heading((tx - cx) as f64, (ty - cy) as f64);
     if let Some(pos) = world.objects.get_component_mut::<Position>(&npc_oid) {
         pos.heading = heading;
     }
@@ -740,7 +740,7 @@ pub(crate) fn start_cast(world: &mut World, npc_oid: i32, target_oid: i32, skill
     let seq = {
         let ai = world
             .objects
-            .get_component_mut::<crate::model::npc::NpcAi>(&npc_oid);
+            .get_component_mut::<data::model::npc::NpcAi>(&npc_oid);
         match ai {
             Some(ai) => {
                 ai.cast_seq += 1;
@@ -773,14 +773,14 @@ fn hp_percent(world: &World, oid: i32) -> f64 {
 /// `EffectList.hasAbnormalType(type, i -> i.getSkill().getAbnormalLevel() >= level)`
 /// — don't overwrite an abnormal the target already carries at this level or
 /// better. Untyped skills ("NONE") never match, matching the stacking rule in
-/// [`crate::model`].
+/// [`data::model`].
 fn has_abnormal_at_least(world: &World, oid: i32, abnormal_type: &str, level: i32) -> bool {
     if abnormal_type.is_empty() || abnormal_type == "NONE" {
         return false;
     }
     world
         .objects
-        .get_component::<crate::model::components::skills::Buffs>(&oid)
+        .get_component::<data::model::components::skills::Buffs>(&oid)
         .is_some_and(|b| {
             b.0.iter()
                 .any(|e| e.abnormal_type == abnormal_type && e.abnormal_level >= level)
@@ -859,7 +859,7 @@ fn skill_target_reconsider(
     if skill
         .effects
         .iter()
-        .any(|e| matches!(e, crate::model::skill::effects::SkillEffect::Heal { .. }))
+        .any(|e| matches!(e, data::model::skill::effects::SkillEffect::Heal { .. }))
     {
         return valid
             .into_iter()
@@ -910,7 +910,7 @@ fn faction_mates_in_range(world: &World, npc_oid: i32, range: f64) -> Vec<i32> {
                     })
                 && world
                     .objects
-                    .get_component::<crate::model::npc::Npc>(&other)
+                    .get_component::<data::model::npc::Npc>(&other)
                     .and_then(|n| world.data.npc_data.get(n.npc_id))
                     .is_some_and(|theirs| mine.shares_clan_with(theirs))
         })
@@ -923,7 +923,7 @@ fn faction_mates_in_range(world: &World, npc_oid: i32, range: f64) -> Vec<i32> {
 fn is_auto_attackable_by_npc(world: &World, target_oid: i32) -> bool {
     world
         .objects
-        .has_component::<crate::model::Player>(&target_oid)
+        .has_component::<data::model::Player>(&target_oid)
 }
 
 /// Java `SkillCaster.triggerCast(npc, target, skill)` — an NPC's instant,

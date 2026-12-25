@@ -10,10 +10,10 @@ use crate::game_loop::activities::four_sepulchers as fs;
 use crate::game_loop::combat::death::player_do_die;
 use crate::game_loop::helpers::is_dead;
 use crate::game_loop::quests;
-use crate::model::components::skills::DisabledSkills;
-use crate::model::components::stats::Vitals;
-use crate::model::event::KrateisClock;
 use crate::scripts::venom;
+use data::model::components::skills::DisabledSkills;
+use data::model::components::stats::Vitals;
+use data::model::event::KrateisClock;
 
 fn alive(world: &World, id: i32) -> Vec<i32> {
     let all = world.npcs_with_id(id).iter().copied();
@@ -50,13 +50,13 @@ fn the_sepulchers_let_people_in_at_five_to_the_hour() {
     world
         .data
         .npc_data
-        .insert_for_test(crate::data::npc_data::default_template(31925));
+        .insert_for_test(data::npc_data::default_template(31925));
     let keeper =
         crate::game_loop::npc::spawn_npc_at(&mut world, 31925, FS_HALL.0, FS_HALL.1, -7218, 0)
             .unwrap();
     world
         .objects
-        .get_component_mut::<crate::model::npc::Npc>(&keeper)
+        .get_component_mut::<data::model::npc::Npc>(&keeper)
         .unwrap()
         .script_value = 1;
 
@@ -70,7 +70,7 @@ fn the_sepulchers_let_people_in_at_five_to_the_hour() {
     ));
     let opened = world
         .objects
-        .get_component::<crate::model::npc::Npc>(&keeper)
+        .get_component::<data::model::npc::Npc>(&keeper)
         .unwrap()
         .script_value;
     assert_eq!(opened, 0, "the gatekeeper opens again");
@@ -174,7 +174,7 @@ fn the_cube_raises_the_fallen_by_the_respawn_shares() {
 
 fn venom_world() -> (World, i32) {
     let (mut world, _rx) = ti_world(80);
-    let mut siege = crate::model::siege::Siege::new(8);
+    let mut siege = data::model::siege::Siege::new(8);
     siege.control_tower_count = 5;
     world.sieges.insert(8, siege);
     venom::start(&mut world);
@@ -253,7 +253,7 @@ fn a_maguen_appears_as_one_summoned() {
     let maguen = alive(&world, 18839)[0];
     let npc = world
         .objects
-        .get_component::<crate::model::npc::Npc>(&maguen)
+        .get_component::<data::model::npc::Npc>(&maguen)
         .unwrap();
     assert!(npc.show_summon_animation);
 }

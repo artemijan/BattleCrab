@@ -15,7 +15,7 @@ use super::*;
 /// nothing because the cast never started, not because an effect was missing.
 #[test]
 fn a3_and_ca5_skills_parse_as_castable_operate_types() {
-    use crate::model::skill::target::OperateType;
+    use data::model::skill::target::OperateType;
 
     let skills = dist::skills();
     for (id, name, expected) in [
@@ -46,7 +46,7 @@ fn a3_and_ca5_skills_parse_as_castable_operate_types() {
 #[test]
 fn a_next_action_attack_skill_leaves_the_caster_swinging() {
     let skills = dist::skills();
-    use crate::model::skill::NextAction;
+    use data::model::skill::NextAction;
     // Power Strike (3) is the archetype; Wind Strike (1177-style nukes) too.
     let ps = skills.get(3, 1).expect("Power Strike");
     assert_eq!(
@@ -134,7 +134,7 @@ fn finishing_a_next_action_cast_casts_the_skill_again() {
     world.data.skill_data.insert_for_test(spike);
     world
         .objects
-        .get_component_mut::<crate::model::components::skills::SkillBook>(&CASTER)
+        .get_component_mut::<data::model::components::skills::SkillBook>(&CASTER)
         .unwrap()
         .0
         .insert(9451, 1);
@@ -151,7 +151,7 @@ fn finishing_a_next_action_cast_casts_the_skill_again() {
     // A move clicked during the cast wins over the repeat.
     world.objects.add_components(
         &CASTER,
-        crate::model::components::combat::QueuedAction::Move { x: 500, y: 0, z: 0 },
+        data::model::components::combat::QueuedAction::Move { x: 500, y: 0, z: 0 },
     );
     advance_ticks(&mut world, 30);
     assert_eq!(casting(&world), None, "the queued move ended the chain");
@@ -283,7 +283,7 @@ fn an_end_effect_call_skill_lands_on_expiry() {
     // The second stage has a 100 ms `hitTime`: `CallSkill` plays it and
     // lands it once that has run out.
     assert!(!has(&world, 9461), "not before its hit time");
-    advance_ticks(&mut world, crate::model::ticks::ms_to_ticks(100));
+    advance_ticks(&mut world, data::model::ticks::ms_to_ticks(100));
     assert!(
         has(&world, 9461),
         "and its expiry fired the second — the half Anchor was missing"

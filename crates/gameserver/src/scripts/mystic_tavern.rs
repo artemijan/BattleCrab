@@ -13,7 +13,7 @@ use crate::game_loop::character::sit_stand;
 use crate::game_loop::helpers;
 use crate::game_loop::quests::{QuestCtx, QuestScript};
 use crate::game_loop::space::{instances, zones};
-use crate::network::server_packets::play_npc_voice;
+use network::server_packets::play_npc_voice;
 
 const GLOBE: i32 = 34200;
 pub const INSTANCE_TAUTI: i32 = 261;
@@ -245,7 +245,7 @@ impl QuestScript for MysticTavern {
                 if ctx
                     .world
                     .objects
-                    .has_component::<crate::model::Player>(&ctx.player)
+                    .has_component::<data::model::Player>(&ctx.player)
                 {
                     begin(ctx, story);
                 }
@@ -255,7 +255,7 @@ impl QuestScript for MysticTavern {
                 let home = ctx
                     .world
                     .objects
-                    .get_component::<crate::model::npc::Npc>(&teller)
+                    .get_component::<data::model::npc::Npc>(&teller)
                     .map(|n| (n.spawn_loc, n.spawn_ref, n.npc_id));
                 if let Some((home, (s, g, n), npc_id)) = home {
                     ctx.npc_move_to(teller, home);

@@ -3,9 +3,9 @@
 //! roll is drawn, no wall clock is read by what is asserted.
 
 use super::*;
-use crate::model::components::combat::{Casting, Intent};
-use crate::model::components::space::{Movement, PathWait, Position};
-use crate::network::server_packets::opcodes;
+use data::model::components::combat::{Casting, Intent};
+use data::model::components::space::{Movement, PathWait, Position};
+use network::server_packets::opcodes;
 
 fn count(pkts: &[Vec<u8>], opcode: u8) -> usize {
     pkts.iter().filter(|p| p[0] == opcode).count()
@@ -60,7 +60,7 @@ fn a_next_action_cast_recasts_without_use_magic() {
     let mut a_rx = ingame_caster(&mut world, 1, 3001, 0, 0);
     let npc_oid = NPC_OID + 3_802;
     // 15484 (Lightning, `nextAction CAST`) is in the real skill table only.
-    world.data.skill_data = crate::data::dist::skills_owned();
+    world.data.skill_data = data::dist::skills_owned();
     spawn_targeted_monster(&mut world, &mut a_rx, npc_oid, 300);
     assert!(crate::game_loop::skills::cast::known_skill_level(&world, 3001, 15484).is_none());
 
@@ -84,7 +84,7 @@ fn a_next_action_cast_out_of_range_walks_then_casts() {
     let mut a_rx = ingame_caster(&mut world, 1, 3001, 0, 0);
     let npc_oid = NPC_OID + 3_803;
     // 15484 (Lightning, `nextAction CAST`) is in the real skill table only.
-    world.data.skill_data = crate::data::dist::skills_owned();
+    world.data.skill_data = data::dist::skills_owned();
     spawn_targeted_monster(&mut world, &mut a_rx, npc_oid, 1_200);
 
     crate::game_loop::skills::cast::resume_action_after_cast_for_test(
@@ -92,7 +92,7 @@ fn a_next_action_cast_out_of_range_walks_then_casts() {
     );
     assert!(matches!(
         world.objects.get_component::<Intent>(&3001),
-        Some(Intent(crate::model::PlayerIntent::Cast {
+        Some(Intent(data::model::PlayerIntent::Cast {
             skill_id: 15484,
             skill_level: 1,
             ..

@@ -3,12 +3,12 @@
 
 use super::*;
 
-const DIST_RES: &str = crate::data::DIST_GAME;
+const DIST_RES: &str = data::DIST_GAME;
 
 /// Build a clan that owns `castle` with a single online member `leader`.
 #[cfg(test)]
 fn owner_clan(id: i32, leader: i32, castle: i32) -> Clan {
-    use crate::model::clan::Clan;
+    use data::model::clan::Clan;
     Clan {
         id,
         name: format!("Clan{id}"),
@@ -41,8 +41,8 @@ fn owner_clan(id: i32, leader: i32, castle: i32) -> Clan {
 
 /// A residence skill 593 gated to residence 3, with no social-class gate.
 #[cfg(test)]
-fn residence_learn() -> crate::data::pledge_skill_tree::PledgeSkillLearn {
-    crate::data::pledge_skill_tree::PledgeSkillLearn {
+fn residence_learn() -> data::pledge_skill_tree::PledgeSkillLearn {
+    data::pledge_skill_tree::PledgeSkillLearn {
         skill_id: 593,
         skill_level: 1,
         get_level: 4,
@@ -58,7 +58,7 @@ fn residence_learn() -> crate::data::pledge_skill_tree::PledgeSkillLearn {
 /// (Java `getAvailableResidentialSkills`). Salvation's tree gives castles none.
 #[test]
 fn residential_skills_load_per_residence() {
-    let trees = crate::data::pledge_skill_tree::PledgeSkillTreeData::load_from(DIST_RES);
+    let trees = data::pledge_skill_tree::PledgeSkillTreeData::load_from(DIST_RES);
     assert!(
         trees.available_residential_skills(1).is_empty(),
         "castles grant none"
@@ -119,7 +119,7 @@ fn residential_skills_granted_on_login_and_stripped() {
 /// online member loses them, the captor's gains them (Java `Castle.setOwner`).
 #[test]
 fn capturing_a_castle_moves_residential_skills() {
-    use crate::model::siege::{Siege, SiegeClanType};
+    use data::model::siege::{Siege, SiegeClanType};
     let (mut world, mut db_rx, _link) = quest_test_world();
     world
         .data

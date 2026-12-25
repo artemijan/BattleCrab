@@ -45,7 +45,7 @@ fn has_own_html(root: &str, type_name: &str, npc_id: i32) -> bool {
         "VillageMaster" => "villagemaster",
         _ => "default",
     };
-    crate::data::htm_cache::read_htm(format!("{root}data/html/{dir}/{npc_id}.htm")).is_some()
+    data::htm_cache::read_htm(format!("{root}data/html/{dir}/{npc_id}.htm")).is_some()
 }
 
 /// Every spawned NPC that would open a page it does not have: `(npc_id, x, y,
@@ -61,10 +61,10 @@ fn scan(world: &mut World, bounds: Option<(i32, i32, i32, i32)>) -> Vec<(i32, i3
     let mut npcs: Vec<i32> = Vec::new();
     world
         .objects
-        .for_each_mut::<&crate::model::npc::Npc>(|n| npcs.push(n.object_id));
+        .for_each_mut::<&data::model::npc::Npc>(|n| npcs.push(n.object_id));
 
     for oid in npcs {
-        let Some(npc) = world.objects.get_component::<crate::model::npc::Npc>(&oid) else {
+        let Some(npc) = world.objects.get_component::<data::model::npc::Npc>(&oid) else {
             continue;
         };
         let npc_id = npc.npc_id;
@@ -84,7 +84,7 @@ fn scan(world: &mut World, bounds: Option<(i32, i32, i32, i32)>) -> Vec<(i32, i3
         }
         let Some(pos) = world
             .objects
-            .get_component::<crate::model::components::space::Position>(&oid)
+            .get_component::<data::model::components::space::Position>(&oid)
         else {
             continue;
         };

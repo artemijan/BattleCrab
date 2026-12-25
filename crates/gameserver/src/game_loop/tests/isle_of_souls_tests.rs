@@ -7,8 +7,8 @@ use super::level_80_tests::{kill_until, new_day};
 use super::penny_missions_tests::{ADEN_SCROLL, PENNY, guild_points, page};
 use super::talking_island_tests::{PLAYER, complete, kill, npc_here, ti_world};
 use super::*;
-use crate::model::components::social::Quests;
-use crate::model::components::stats::Vitals;
+use data::model::components::social::Quests;
+use data::model::components::stats::Vitals;
 
 const HESED: i32 = 33780;
 const VERNA: i32 = 33796;

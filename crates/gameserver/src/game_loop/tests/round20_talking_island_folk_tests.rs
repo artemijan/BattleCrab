@@ -6,7 +6,7 @@ use super::talking_island_tests::{SPOT, npc_here, ti_world};
 
 use super::*;
 use crate::game_loop::space::position::pos_of;
-use crate::model::npc::{Npc, Talkable};
+use data::model::npc::{Npc, Talkable};
 
 const TAVERN_LINES: [i32; 14] = [
     1_803_227, 1_803_228, 1_803_229, 1_803_230, 1_803_231, 1_803_232, 1_803_233, 1_803_234,

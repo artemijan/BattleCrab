@@ -1,5 +1,3 @@
-use crate::data::npc_data::NpcTemplate;
-use crate::data::spawn_data::{NpcSpawnDef, SpawnGroup, SpawnTemplate, Territory};
 use crate::game_loop::combat::death::calculate_rewards;
 use crate::game_loop::combat::{pvp, target};
 use crate::game_loop::helpers::instance_of;
@@ -14,14 +12,16 @@ use crate::game_loop::skills::abnormal;
 use crate::game_loop::space::position::{maybe_position, region_cell_of, set_position_heading};
 use crate::game_loop::space::visibility;
 use crate::game_loop::{quests, servitor, siege};
-use crate::model::Player;
-use crate::model::components::space::{Movement, RegionCell};
-use crate::model::components::stats::Vitals;
-use crate::model::npc::{AggroList, Npc, NpcAi};
-use crate::model::region::region_of;
-use crate::network::server_packets;
 use crate::scheduler::ScheduledTask;
 use crate::world::World;
+use data::model::Player;
+use data::model::components::space::{Movement, RegionCell};
+use data::model::components::stats::Vitals;
+use data::model::npc::{AggroList, Npc, NpcAi};
+use data::model::region::region_of;
+use data::npc_data::NpcTemplate;
+use data::spawn_data::{NpcSpawnDef, SpawnGroup, SpawnTemplate, Territory};
+use network::server_packets;
 
 pub(crate) mod ai;
 pub(crate) mod area;
@@ -53,7 +53,7 @@ pub const FIRST_NPC_OBJECT_ID: i32 = 0x4000_0000;
 const RANDOM_HEADING_BOUND: i32 = 61794;
 
 /// Re-finalize a live NPC's stats from its buffs — the ECS side of
-/// [`crate::model::npc_stats::recompute_npc_stats_from_buffs`], which needs
+/// [`data::model::npc_stats::recompute_npc_stats_from_buffs`], which needs
 /// four components resolved together. A no-op when the NPC is gone or missing
 /// one of them, which is what both callers want: nothing to recompute.
 ///
@@ -63,26 +63,26 @@ const RANDOM_HEADING_BOUND: i32 = 61794;
 /// multipliers forced on. `objects` and `data` are taken apart rather than as
 /// `&mut World` so a caller can hold a template borrowed out of `data`.
 pub(crate) fn recompute_npc_stats(
-    objects: &mut crate::store::EntityStore,
-    data: &crate::data::GameData,
+    objects: &mut data::store::EntityStore,
+    data: &data::GameData,
     npc_oid: i32,
-    template: &crate::data::npc_data::NpcTemplate,
-    mods: crate::model::npc_stats::NpcStatMods,
+    template: &data::npc_data::NpcTemplate,
+    mods: data::model::npc_stats::NpcStatMods,
     // A summon's share of its owner's `ABILITY_CHANGE` buff, folded with
     // its own buffs.
-    shared: Option<crate::model::skill::active_buff::ActiveBuff>,
+    shared: Option<data::model::skill::active_buff::ActiveBuff>,
 ) {
-    let playable = objects.has_component::<crate::model::components::summons::ServitorOf>(&npc_oid);
-    let mods = crate::model::npc_stats::NpcStatMods {
+    let playable = objects.has_component::<data::model::components::summons::ServitorOf>(&npc_oid);
+    let mods = data::model::npc_stats::NpcStatMods {
         playable,
         gm_speed: objects
-            .get_component::<crate::model::components::stats::GmSpeedFixed>(&npc_oid)
+            .get_component::<data::model::components::stats::GmSpeedFixed>(&npc_oid)
             .map(|g| g.0),
         // `creature.isPlayable() && isInsideZone(SWAMP)`: the summon's swamp
         // multiplier, kept on its `Speeds` by `revalidate_npc_zone`.
         swamp: if playable {
             objects
-                .get_component::<crate::model::components::stats::Speeds>(&npc_oid)
+                .get_component::<data::model::components::stats::Speeds>(&npc_oid)
                 .map_or(1.0, |s| s.swamp_multiplier)
         } else {
             1.0
@@ -90,23 +90,23 @@ pub(crate) fn recompute_npc_stats(
         ..mods
     };
     if let Some((buffs, mut combat, mut speeds, mut vitals)) = objects.get_many_mut::<(
-        &crate::model::components::skills::Buffs,
-        &mut crate::model::components::stats::CombatStats,
-        &mut crate::model::components::stats::Speeds,
-        &mut crate::model::components::stats::Vitals,
+        &data::model::components::skills::Buffs,
+        &mut data::model::components::stats::CombatStats,
+        &mut data::model::components::stats::Speeds,
+        &mut data::model::components::stats::Vitals,
     )>(&npc_oid)
     {
         let with_shared;
         let buffs = match shared {
             Some(pump) => {
-                with_shared = crate::model::components::skills::Buffs(
+                with_shared = data::model::components::skills::Buffs(
                     buffs.0.iter().cloned().chain([pump]).collect(),
                 );
                 &with_shared
             }
             None => buffs,
         };
-        crate::model::npc_stats::recompute_npc_stats_from_buffs(
+        data::model::npc_stats::recompute_npc_stats_from_buffs(
             data,
             template,
             buffs,
@@ -458,7 +458,7 @@ pub(crate) fn spawn_minion_npc_at(
 /// tests depend on.
 pub(crate) fn roll_champion(
     world: &World,
-    cfg: &crate::config::ChampionConfig,
+    cfg: &data::config::ChampionConfig,
     t: &NpcTemplate,
 ) -> bool {
     if !cfg.enable
@@ -509,7 +509,7 @@ fn spawn_npc_entity(
             .data
             .zone_data
             .zones_at(x, y, z)
-            .any(|zn| zn.kind == crate::data::zone_data::ZoneKind::Water)
+            .any(|zn| zn.kind == data::zone_data::ZoneKind::Water)
     {
         let geo_z = world.geo.get_height(x, y, z);
         if (geo_z - z).abs() < 300 {
@@ -518,7 +518,7 @@ fn spawn_npc_entity(
     }
     // `npc.spawnMe(newlocx, newlocy, newlocz)`: a point past a map edge is
     // pulled back inside, after the geodata snap.
-    let (x, y) = crate::model::region::pull_inside_world(x, y);
+    let (x, y) = data::model::region::pull_inside_world(x, y);
     let heading = if heading < 0 {
         world.draw(RANDOM_HEADING_BOUND)
     } else {
@@ -542,7 +542,7 @@ fn spawn_npc_entity(
     if let Some(summoner) = summoner {
         world.objects.add_components(
             &object_id,
-            crate::model::components::summons::SummonerRef(summoner),
+            data::model::components::summons::SummonerRef(summoner),
         );
     }
     // `onSpawn` hook (Java `Quest.notifySpawn` via `addSpawnId`) — fires for
@@ -589,11 +589,11 @@ fn build_npc_entity(
     // Finalize combat/speed/vitals from template base + passive template skills
     // (Java's `Creature` ctor copies `template.getSkills()` — HP Increase, Strong
     // P.Atk, …). Spawns at full HP/MP. No player buffs yet, so pass empty.
-    let (combat, mut speeds, max_hp, max_mp) = crate::model::npc_stats::npc_finalized_stats(
+    let (combat, mut speeds, max_hp, max_mp) = data::model::npc_stats::npc_finalized_stats(
         &world.data,
         t,
-        &crate::model::components::skills::Buffs::default(),
-        crate::model::npc_stats::NpcStatMods::of(&world.cfg, champion, t.is_raid()),
+        &data::model::components::skills::Buffs::default(),
+        data::model::npc_stats::NpcStatMods::of(&world.cfg, champion, t.is_raid()),
     );
     // `Attackable.onSpawn`: a fake player spawns running ("don't walk"),
     // every other attackable walking.
@@ -664,10 +664,10 @@ fn build_npc_entity(
         attackable_ai: t.runs_attackable_ai(),
         friendly_ai: t.type_name == "FriendlyNpc",
         is_guard: t.is_guard(),
-        is_defender: crate::model::npc::is_defender_type(&t.type_name),
+        is_defender: data::model::npc::is_defender_type(&t.type_name),
         // `hasRandomAnimation()` is false for a chest, a siege guard, a
         // fortress commander and the fortress logistics officer.
-        random_animation: t.random_animation && !crate::model::npc::never_animates(&t.type_name),
+        random_animation: t.random_animation && !data::model::npc::never_animates(&t.type_name),
         attackable: t.attackable,
         // `Npc.onSpawn`: "Recharge shots".
         soulshot_amount: t.soul_shot,
@@ -687,7 +687,7 @@ fn build_npc_entity(
         object_id,
         (
             npc,
-            crate::model::components::space::Position { x, y, z, heading },
+            data::model::components::space::Position { x, y, z, heading },
             RegionCell(region),
             Vitals {
                 // Java fills them from the whole `getMaxHp()`: a fraction above it
@@ -701,24 +701,24 @@ fn build_npc_entity(
             // Speeds finalized off the template (NPCs spawn walking; AI flips
             // `running` on aggro).
             speeds,
-            crate::model::components::space::Collision {
+            data::model::components::space::Collision {
                 radius: t.collision_radius,
                 height: t.collision_height,
             },
             combat,
-            crate::model::components::combat::AttackState::default(),
+            data::model::components::combat::AttackState::default(),
             NpcAi::default(),
             AggroList::default(),
             // NPCs can now carry buffs (e.g. a player casting Might on a mob);
             // their stats recompute from template + these via
             // `recompute_npc_stats_from_buffs`.
-            crate::model::components::skills::Buffs::default(),
+            data::model::components::skills::Buffs::default(),
         ),
     );
     if chest {
         world
             .objects
-            .add_components(&object_id, crate::model::components::combat::Immobilized);
+            .add_components(&object_id, data::model::components::combat::Immobilized);
     }
     Some(object_id)
 }
@@ -731,7 +731,7 @@ fn build_npc_entity(
 /// "randomize".
 fn resolve_location(
     rng: &mut rand::rngs::StdRng,
-    geo: &crate::geo::GeoEngine,
+    geo: &geo::GeoEngine,
     template: &SpawnTemplate,
     group: &SpawnGroup,
     def: &NpcSpawnDef,
@@ -774,7 +774,7 @@ fn resolve_location(
 /// whatever the next roll gives.
 pub(crate) fn random_territory_point(
     rng: &mut rand::rngs::StdRng,
-    geo: &crate::geo::GeoEngine,
+    geo: &geo::GeoEngine,
     territories: &[Territory],
     banned: &[Territory],
 ) -> Option<(i32, i32, i32)> {
@@ -949,7 +949,7 @@ pub(crate) fn randomize_spawn_point(
         .data
         .zone_data
         .zones_at(x, y, z)
-        .any(|zn| zn.kind == crate::data::zone_data::ZoneKind::Water)
+        .any(|zn| zn.kind == data::zone_data::ZoneKind::Water)
     {
         return (x, y);
     }
@@ -1047,7 +1047,7 @@ fn announce_boss(world: &World, object_id: i32, defeat: bool) {
     // `!isInInstance() || …InstanceAnnouncements`.
     let in_instance = world
         .objects
-        .get_component::<crate::model::components::space::InstanceId>(&object_id)
+        .get_component::<data::model::components::space::InstanceId>(&object_id)
         .is_some_and(|i| i.0 != 0);
     if in_instance && !in_instance_ok {
         return;
@@ -1064,8 +1064,7 @@ fn announce_boss(world: &World, object_id: i32, defeat: bool) {
         return;
     }
     let text = format!("{} {verb}", t.name);
-    let say =
-        server_packets::creature_say(0, crate::enums::ChatType::Announcement, "", &text, None);
+    let say = server_packets::creature_say(0, data::enums::ChatType::Announcement, "", &text, None);
     let screen = server_packets::ex_show_screen_message(&text, 2, 10000);
     world.broadcast_to_all_online(&say);
     crate::game_loop::social::chat::mirror_say_to_all_online(world, &say);
@@ -1150,7 +1149,7 @@ pub(crate) fn npc_do_die(world: &mut World, npc_oid: i32, killer_oid: i32) {
         // dinosaurs also roam the open world).
         if world
             .objects
-            .has_component::<crate::model::components::summons::SailrenWaveMob>(&npc_oid)
+            .has_component::<data::model::components::summons::SailrenWaveMob>(&npc_oid)
         {
             let killer = pvp::acting_player(world, killer_oid);
             sailren::on_wave_kill(world, killer, npc_id);
@@ -1246,7 +1245,7 @@ pub(crate) fn npc_do_die(world: &mut World, npc_oid: i32, killer_oid: i32) {
             crate::game_loop::character::monster_book::on_kill(world, quest_killer, npc_id);
             world
                 .objects
-                .remove_component::<crate::model::components::combat::Overhit>(&npc_oid);
+                .remove_component::<data::model::components::combat::Overhit>(&npc_oid);
             // `BossDailyMissionHandler`, on `Containers.Monsters()`.
             crate::game_loop::clans::mission::on_attackable_kill(world, quest_killer, npc_oid);
         }
@@ -1355,7 +1354,7 @@ pub(crate) fn on_decay(world: &mut World, npc_oid: i32) {
     // because it needs the pet's components, which drop with the entity.
     if world
         .objects
-        .has_component::<crate::model::components::summons::PetOf>(&npc_oid)
+        .has_component::<data::model::components::summons::PetOf>(&npc_oid)
     {
         servitor::pet_decay(world, npc_oid);
     }
@@ -1374,7 +1373,7 @@ pub(crate) fn on_decay(world: &mut World, npc_oid: i32) {
     let db_saved = boss_respawn::is_db_saved(world, npc.spawn_ref);
     let runtime_spawn = world
         .objects
-        .get_component::<crate::model::npc::RuntimeSpawn>(&npc_oid)
+        .get_component::<data::model::npc::RuntimeSpawn>(&npc_oid)
         .copied();
     // A minion whose `MinionRespawnTask` is pending decays out of the world
     // and keeps its object for the revival.
@@ -1397,7 +1396,7 @@ pub(crate) fn on_decay(world: &mut World, npc_oid: i32) {
     if let Some(spawn) = runtime_spawn.filter(|s| s.respawn_secs > 0) {
         let (delay, _) = respawn_window_secs(spawn.respawn_secs, 0);
         world.scheduler.schedule(
-            world.tick + crate::model::ticks::ms_to_ticks(delay as u64 * 1000),
+            world.tick + data::model::ticks::ms_to_ticks(delay as u64 * 1000),
             ScheduledTask::RuntimeSpawnRespawn {
                 spawn,
                 object_id: npc_oid,
@@ -1467,11 +1466,7 @@ pub(crate) fn schedule_line_respawn(
 /// so the selection ring clears — our client keeps a deleted target locked
 /// otherwise; one out of view keeps it, as in Java). Shared by corpse decay
 /// and the admin `//delete` path.
-pub(crate) fn despawn_npc(
-    world: &mut World,
-    npc_oid: i32,
-    region: crate::model::region::RegionKey,
-) {
+pub(crate) fn despawn_npc(world: &mut World, npc_oid: i32, region: data::model::region::RegionKey) {
     withdraw_npc(world, npc_oid, region);
     world.objects.despawn(&npc_oid);
 }
@@ -1485,7 +1480,7 @@ pub(crate) fn despawn_npc(
 pub(crate) fn withdraw_npc(
     world: &mut World,
     npc_oid: i32,
-    region: crate::model::region::RegionKey,
+    region: data::model::region::RegionKey,
 ) {
     // Read the instance while the `InstanceId` component is there, or the
     // DeleteObject would fall back to the overworld and never reach the
@@ -1549,7 +1544,7 @@ pub(crate) fn handle_npc_respawn(
 
 /// `npc.setInvul(value)`.
 pub(crate) fn set_invul(world: &mut World, npc_oid: i32, value: bool) {
-    use crate::model::components::player::AdminFlags;
+    use data::model::components::player::AdminFlags;
     match world.objects.get_component_mut::<AdminFlags>(&npc_oid) {
         Some(f) => f.invul = value,
         None => world.objects.add_components(
@@ -1602,7 +1597,7 @@ pub(crate) fn relocate_npc(world: &mut World, npc_oid: i32, x: i32, y: i32, z: i
     };
     // `onTeleported` → `spawnMe(getX(), getY(), getZ())`: a point past a map
     // edge is pulled back inside (the geodata z was read at the asked point).
-    let (x, y) = crate::model::region::pull_inside_world(x, y);
+    let (x, y) = data::model::region::pull_inside_world(x, y);
     let new_region = region_of(x, y, z);
     // `stopMove(null)`, or it would walk on from where it was.
     crate::game_loop::space::position::stop_movement(world, npc_oid);
@@ -1700,7 +1695,7 @@ pub(crate) fn introduce_npc(world: &mut World, object_id: i32) {
         object_info::broadcast_server_object_info(world, object_id);
         return;
     }
-    let Some(mut v) = crate::model::npc::NpcView::of(&world.objects, object_id) else {
+    let Some(mut v) = data::model::npc::NpcView::of(&world.objects, object_id) else {
         return;
     };
     v.in_water = visibility::in_water_zone(world, object_id);
@@ -1715,7 +1710,7 @@ pub(crate) fn introduce_npc(world: &mut World, object_id: i32) {
     let pkt = server_packets::npc_info(&v, t, &world.cfg.npc, &world.cfg.champion, &visuals, clan);
     let hidden = world
         .objects
-        .has_component::<crate::model::components::space::HiddenNpc>(&object_id);
+        .has_component::<data::model::components::space::HiddenNpc>(&object_id);
     if hidden || crate::game_loop::skills::trap::is_trap(world, object_id) {
         // `Trap.broadcastPacket`: only to those it is shown to.
         crate::game_loop::skills::trap::send_to_viewers(world, object_id, &pkt.into());

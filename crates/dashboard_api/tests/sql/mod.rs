@@ -10,10 +10,10 @@
 
 use std::sync::Arc;
 
-use migration::MigratorTrait;
-use models::sea_orm::{
+use entities::sea_orm::{
     ConnectionTrait, DatabaseConnection, DbErr, TryGetable, TryGetableMany, Value,
 };
+use migration::MigratorTrait;
 
 /// The test's database: the connection the app is handed, kept alive with the
 /// scratch database behind it, which goes when the last clone does.
@@ -60,7 +60,7 @@ impl Query {
         self
     }
 
-    fn statement(&self, pool: &TestPool) -> models::sea_orm::Statement {
+    fn statement(&self, pool: &TestPool) -> entities::sea_orm::Statement {
         dashboard_api::db::portable(&pool.db, &self.sql, self.values.clone())
     }
 

@@ -8,8 +8,8 @@ use crate::game_loop::combat::{DamageHit, apply_physical_damage};
 use crate::game_loop::helpers;
 use crate::game_loop::npc::ai;
 use crate::game_loop::space::position::region_cell_of;
-use crate::model::components::space::Position;
-use crate::model::npc::{AggroList, Npc};
+use data::model::components::space::Position;
+use data::model::npc::{AggroList, Npc};
 
 impl QuestCtx<'_> {
     /// `npc.getAI().startFollow(target)`.
@@ -32,7 +32,7 @@ impl QuestCtx<'_> {
             || self
                 .world
                 .objects
-                .has_component::<crate::model::components::combat::Casting>(&npc)
+                .has_component::<data::model::components::combat::Casting>(&npc)
             || crate::game_loop::skills::abnormal::is_movement_disabled(self.world, npc)
             || helpers::is_dead(self.world, npc)
         {
@@ -58,7 +58,7 @@ impl QuestCtx<'_> {
             || self
                 .world
                 .objects
-                .has_component::<crate::model::components::combat::Casting>(&npc)
+                .has_component::<data::model::components::combat::Casting>(&npc)
         {
             return;
         }
@@ -90,12 +90,12 @@ impl QuestCtx<'_> {
     pub fn npc_is_invisible(&self, npc: i32) -> bool {
         self.world
             .objects
-            .has_component::<crate::model::components::space::HiddenNpc>(&npc)
+            .has_component::<data::model::components::space::HiddenNpc>(&npc)
     }
 
     /// `npc.removeSeenCreature(creature)`: the sweep takes it for new again.
     pub fn npc_forget_seen(&mut self, npc: i32, creature: i32) {
-        use crate::model::components::space::SeenCreatures;
+        use data::model::components::space::SeenCreatures;
         if let Some(seen) = self.world.objects.get_component_mut::<SeenCreatures>(&npc) {
             seen.0.remove(&creature);
         }
@@ -189,7 +189,7 @@ impl QuestCtx<'_> {
         let Some(region) = region_cell_of(self.world, npc) else {
             return;
         };
-        let pkt = crate::network::enter_world::event_trigger(emitter_id, enabled);
+        let pkt = network::enter_world::event_trigger(emitter_id, enabled);
         let instance = helpers::instance_of(self.world, npc);
         crate::game_loop::net::broadcast::broadcast_near_region_in(
             self.world, region, instance, &pkt,
@@ -204,7 +204,7 @@ impl QuestCtx<'_> {
         let Some(region) = region_cell_of(self.world, npc) else {
             return;
         };
-        let pkt = crate::network::server_packets::ex_show_channeling_effect(npc, target, state);
+        let pkt = network::server_packets::ex_show_channeling_effect(npc, target, state);
         let instance = helpers::instance_of(self.world, npc);
         crate::game_loop::net::broadcast::broadcast_near_region_in(
             self.world, region, instance, &pkt,
@@ -229,7 +229,7 @@ impl QuestCtx<'_> {
     /// `npc.broadcastSocialAction(id)`.
     pub fn npc_social_action(&mut self, npc: i32, action_id: i32) {
         if !self.simulated {
-            let pkt = crate::network::server_packets::social_action(npc, action_id);
+            let pkt = network::server_packets::social_action(npc, action_id);
             crate::game_loop::net::broadcast::broadcast_from(self.world, npc, &pkt);
         }
     }
@@ -240,7 +240,7 @@ impl QuestCtx<'_> {
         if let Some(npc) = self
             .world
             .objects
-            .get_component_mut::<crate::model::npc::Npc>(&self.npc)
+            .get_component_mut::<data::model::npc::Npc>(&self.npc)
         {
             npc.show_summon_animation = true;
         }
@@ -279,7 +279,7 @@ impl QuestCtx<'_> {
         let is_player = self
             .world
             .objects
-            .has_component::<crate::model::Player>(&attacker);
+            .has_component::<data::model::Player>(&attacker);
         if let Some(aggro) = self.world.objects.get_component_mut::<AggroList>(&npc) {
             let entry = aggro.0.entry(attacker).or_default();
             entry.damage += damage;
@@ -367,7 +367,7 @@ impl QuestCtx<'_> {
         if !self.simulated {
             self.world
                 .objects
-                .add_components(&npc, crate::model::components::combat::SeesSilentMove);
+                .add_components(&npc, data::model::components::combat::SeesSilentMove);
         }
     }
 
@@ -376,7 +376,7 @@ impl QuestCtx<'_> {
         if !self.simulated {
             self.world
                 .objects
-                .add_components(&npc, crate::model::components::combat::AutoAttackableNpc);
+                .add_components(&npc, data::model::components::combat::AutoAttackableNpc);
         }
     }
 
@@ -385,7 +385,7 @@ impl QuestCtx<'_> {
         if !self.simulated {
             self.world
                 .objects
-                .add_components(&npc, crate::model::components::combat::CoreAiDisabled);
+                .add_components(&npc, data::model::components::combat::CoreAiDisabled);
         }
     }
 
@@ -394,7 +394,7 @@ impl QuestCtx<'_> {
         if !self.simulated {
             self.world
                 .objects
-                .remove_component::<crate::model::components::combat::CoreAiDisabled>(&npc);
+                .remove_component::<data::model::components::combat::CoreAiDisabled>(&npc);
         }
     }
 
@@ -402,7 +402,7 @@ impl QuestCtx<'_> {
     pub fn npc_core_ai_disabled(&self, npc: i32) -> bool {
         self.world
             .objects
-            .has_component::<crate::model::components::combat::CoreAiDisabled>(&npc)
+            .has_component::<data::model::components::combat::CoreAiDisabled>(&npc)
     }
 
     /// `npc.asAttackable().setIsRaidMinion(true)`.
@@ -415,7 +415,7 @@ impl QuestCtx<'_> {
 
     /// `npc.setImmobilized(value)`.
     pub fn npc_set_immobilized(&mut self, npc: i32, value: bool) {
-        use crate::model::components::combat::Immobilized;
+        use data::model::components::combat::Immobilized;
         if self.simulated {
             return;
         }
@@ -428,7 +428,7 @@ impl QuestCtx<'_> {
         if self
             .world
             .objects
-            .has_component::<crate::model::components::summons::ServitorOf>(&npc)
+            .has_component::<data::model::components::summons::ServitorOf>(&npc)
         {
             crate::game_loop::servitor::set_immobilized_follow(self.world, npc, value);
         }
@@ -457,7 +457,7 @@ impl QuestCtx<'_> {
     /// `stopAbnormalVisualEffect`; `visual` is the client id. A player does as
     /// well as an NPC.
     pub fn npc_set_abnormal_visual(&mut self, npc: i32, visual: i16, on: bool) {
-        use crate::model::components::player::AdminVisuals;
+        use data::model::components::player::AdminVisuals;
         if self.simulated {
             return;
         }
@@ -490,7 +490,7 @@ impl QuestCtx<'_> {
     /// alone, so a change goes out to all around (Java tells only those who
     /// come later).
     pub fn npc_set_targetable(&mut self, npc: i32, value: bool) {
-        use crate::model::components::player::AdminFlags;
+        use data::model::components::player::AdminFlags;
         if self.simulated {
             return;
         }
@@ -627,8 +627,8 @@ impl QuestCtx<'_> {
     pub fn npc_prey(&self, npc: i32) -> Option<i32> {
         self.world
             .objects
-            .get_component::<crate::model::npc::NpcAi>(&npc)
-            .filter(|ai| ai.intention == crate::model::npc::NpcIntention::Attack && ai.target != 0)
+            .get_component::<data::model::npc::NpcAi>(&npc)
+            .filter(|ai| ai.intention == data::model::npc::NpcIntention::Attack && ai.target != 0)
             .map(|ai| ai.target)
     }
 
@@ -643,7 +643,7 @@ impl QuestCtx<'_> {
     pub fn is_affected_by_skill(&self, oid: i32, skill_id: i32) -> bool {
         self.world
             .objects
-            .get_component::<crate::model::components::skills::Buffs>(&oid)
+            .get_component::<data::model::components::skills::Buffs>(&oid)
             .is_some_and(|b| b.0.iter().any(|b| b.skill_id == skill_id))
     }
 
@@ -657,7 +657,7 @@ impl QuestCtx<'_> {
     pub fn mp_fraction_of(&self, oid: i32) -> f64 {
         self.world
             .objects
-            .get_component::<crate::model::components::stats::Vitals>(&oid)
+            .get_component::<data::model::components::stats::Vitals>(&oid)
             .filter(|v| v.max_mp > 0)
             .map_or(0.0, |v| v.cur_mp / f64::from(v.max_mp))
     }
@@ -665,7 +665,7 @@ impl QuestCtx<'_> {
     /// `creature.setCurrentHp(maxHp * fraction + currentHp)`, up to the
     /// maximum.
     pub fn restore_hp_fraction(&mut self, oid: i32, fraction: f64) {
-        use crate::model::components::stats::Vitals;
+        use data::model::components::stats::Vitals;
         if self.simulated {
             return;
         }
@@ -688,7 +688,7 @@ impl QuestCtx<'_> {
 
     /// `npc.setCurrentHp(npc.getMaxHp() * share)`.
     pub fn npc_set_hp_share(&mut self, npc: i32, share: f64) {
-        use crate::model::components::stats::Vitals;
+        use data::model::components::stats::Vitals;
         if let Some(v) = self.world.objects.get_component_mut::<Vitals>(&npc) {
             v.cur_hp = f64::from(v.max_hp) * share;
         }
@@ -703,13 +703,13 @@ impl QuestCtx<'_> {
             .data
             .skill_data
             .get(id, level)
-            .is_some_and(|s| s.target_type == crate::model::skill::target::TargetType::Self_);
+            .is_some_and(|s| s.target_type == data::model::skill::target::TargetType::Self_);
         self.npc_cast(npc, if on_self { npc } else { target }, id, level)
     }
 
     /// `npc.setUndying(value)`.
     pub fn npc_set_undying(&mut self, npc: i32, value: bool) {
-        use crate::model::components::player::AdminFlags;
+        use data::model::components::player::AdminFlags;
         if self.simulated {
             return;
         }
@@ -737,7 +737,7 @@ impl QuestCtx<'_> {
     pub fn npc_max_hp(&self, npc: i32) -> f64 {
         self.world
             .objects
-            .get_component::<crate::model::components::stats::Vitals>(&npc)
+            .get_component::<data::model::components::stats::Vitals>(&npc)
             .map_or(0.0, |v| f64::from(v.max_hp))
     }
 
@@ -768,8 +768,8 @@ impl QuestCtx<'_> {
     pub fn npc_is_attacking(&self, npc: i32) -> bool {
         self.world
             .objects
-            .get_component::<crate::model::npc::NpcAi>(&npc)
-            .is_some_and(|ai| ai.intention == crate::model::npc::NpcIntention::Attack)
+            .get_component::<data::model::npc::NpcAi>(&npc)
+            .is_some_and(|ai| ai.intention == data::model::npc::NpcIntention::Attack)
     }
 
     /// `npc.getAI().setIntention(Intention.ACTIVE)` (and `IDLE`, which the

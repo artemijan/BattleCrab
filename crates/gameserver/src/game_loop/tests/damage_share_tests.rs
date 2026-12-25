@@ -5,9 +5,9 @@
 //! sends part of it to the party mate whose buff set it.
 
 use super::*;
-use crate::model::components::combat::TransferDamageTo;
-use crate::model::components::stats::{PlayerVitals, Vitals};
-use crate::model::party::LootRule;
+use data::model::components::combat::TransferDamageTo;
+use data::model::components::stats::{PlayerVitals, Vitals};
+use data::model::party::LootRule;
 
 const PLAYER: i32 = 3001;
 const OTHER: i32 = 3002;
@@ -80,7 +80,7 @@ fn arcane_shield_breaks_when_mp_runs_out() {
     assert!(
         !world
             .objects
-            .get_component::<crate::model::components::skills::Buffs>(&PLAYER)
+            .get_component::<data::model::components::skills::Buffs>(&PLAYER)
             .unwrap()
             .0
             .iter()

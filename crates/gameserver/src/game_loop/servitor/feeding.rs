@@ -15,8 +15,8 @@ use crate::game_loop::helpers::send_to_player;
 use crate::game_loop::npc::npc_id_of;
 use crate::game_loop::skills::item_skills;
 use crate::game_loop::time::TICKS_PER_SECOND;
-use crate::network::server_packets;
 use crate::world::World;
+use network::server_packets;
 /// Java `Pet.FeedTask`'s fixed period: `scheduleAtFixedRate(..., 10000, 10000)`.
 const FEED_TICK_SECS: u64 = 10;
 
@@ -34,7 +34,7 @@ pub(crate) fn start_feed(world: &mut World, pet_oid: i32) {
 pub(crate) fn is_hungry(world: &World, pet_oid: i32) -> bool {
     let Some(pet) = world
         .objects
-        .get_component::<crate::model::components::summons::PetOf>(&pet_oid)
+        .get_component::<data::model::components::summons::PetOf>(&pet_oid)
     else {
         return false;
     };
@@ -49,7 +49,7 @@ pub(crate) fn is_hungry(world: &World, pet_oid: i32) -> bool {
 pub(crate) fn is_uncontrollable(world: &World, pet_oid: i32) -> bool {
     world
         .objects
-        .get_component::<crate::model::components::summons::PetOf>(&pet_oid)
+        .get_component::<data::model::components::summons::PetOf>(&pet_oid)
         .is_some_and(|p| p.fed <= 0)
 }
 
@@ -71,7 +71,7 @@ const NPC_STATE_FED: i32 = 0x65;
 pub(crate) fn set_current_fed(world: &mut World, pet_oid: i32, num: i32) {
     let Some(old_fed) = world
         .objects
-        .get_component::<crate::model::components::summons::PetOf>(&pet_oid)
+        .get_component::<data::model::components::summons::PetOf>(&pet_oid)
         .map(|p| p.fed)
     else {
         return;
@@ -82,19 +82,19 @@ pub(crate) fn set_current_fed(world: &mut World, pet_oid: i32, num: i32) {
             send_to_player(
                 world,
                 owner,
-                crate::network::enter_world::ex_change_npc_state(pet_oid, NPC_STATE_STARVING),
+                network::enter_world::ex_change_npc_state(pet_oid, NPC_STATE_STARVING),
             );
         } else if old_fed <= 0 {
             send_to_player(
                 world,
                 owner,
-                crate::network::enter_world::ex_change_npc_state(pet_oid, NPC_STATE_FED),
+                network::enter_world::ex_change_npc_state(pet_oid, NPC_STATE_FED),
             );
         }
     }
     if let Some(pet) = world
         .objects
-        .get_component_mut::<crate::model::components::summons::PetOf>(&pet_oid)
+        .get_component_mut::<data::model::components::summons::PetOf>(&pet_oid)
     {
         pet.fed = num.min(pet.max_fed);
     }
@@ -117,7 +117,7 @@ pub(crate) fn apply_feed(world: &mut World, pet_oid: i32, normal: i32) {
     let rate = world.cfg.rates.pet_food_rate;
     let Some(fed) = world
         .objects
-        .get_component::<crate::model::components::summons::PetOf>(&pet_oid)
+        .get_component::<data::model::components::summons::PetOf>(&pet_oid)
         .map(|p| p.fed)
     else {
         return;
@@ -132,12 +132,12 @@ const OWL_MONK_NPC_ID: i32 = 16050;
 /// Java `Pet.FeedTask.run()` — burn one interval's food, then let the pet eat
 /// from its own inventory if it's hungry.
 pub(crate) fn handle_feed_tick(world: &mut World, pet_oid: i32) {
-    use crate::network::server_packets::{SmParam, sm_ids};
+    use network::server_packets::{SmParam, sm_ids};
 
     // "dead or gone → the chain ends", the same contract the life tick uses.
     let Some(pet) = world
         .objects
-        .get_component::<crate::model::components::summons::PetOf>(&pet_oid)
+        .get_component::<data::model::components::summons::PetOf>(&pet_oid)
         .copied()
     else {
         return;
@@ -159,7 +159,7 @@ pub(crate) fn handle_feed_tick(world: &mut World, pet_oid: i32) {
     // Java's `isAttackingNow()` — the battle rate applies mid-swing.
     let attacking = world
         .objects
-        .get_component::<crate::model::components::combat::AttackState>(&pet_oid)
+        .get_component::<data::model::components::combat::AttackState>(&pet_oid)
         .is_some_and(|a| world.tick < a.attack_end_tick);
     let cost = if attacking { battle_cost } else { normal_cost };
     set_current_fed(
@@ -178,7 +178,7 @@ pub(crate) fn handle_feed_tick(world: &mut World, pet_oid: i32) {
                 let forgiven = 1 + world.roll(6);
                 if let Some(p) = world
                     .objects
-                    .get_component_mut::<crate::model::Player>(&owner)
+                    .get_component_mut::<data::model::Player>(&owner)
                 {
                     p.pk_kills = (p.pk_kills - forgiven).max(0);
                 }
@@ -225,7 +225,7 @@ pub(crate) fn handle_feed_tick(world: &mut World, pet_oid: i32) {
     // inventory, not the owner's.
     let food = world
         .objects
-        .get_component::<crate::model::inventory::PetInventory>(&owner)
+        .get_component::<data::model::inventory::PetInventory>(&owner)
         .and_then(|pi| foods.iter().copied().find(|&id| pi.0.count_of(id) > 0));
 
     if let Some(food_id) = food
@@ -259,7 +259,7 @@ pub(crate) fn handle_feed_tick(world: &mut World, pet_oid: i32) {
 pub(crate) fn send_pet_item_list(world: &World, owner_oid: i32) {
     let Some(pi) = world
         .objects
-        .get_component::<crate::model::inventory::PetInventory>(&owner_oid)
+        .get_component::<data::model::inventory::PetInventory>(&owner_oid)
     else {
         return;
     };
@@ -278,26 +278,26 @@ pub(crate) fn send_pet_item_list(world: &World, owner_oid: i32) {
 fn send_pet_inventory_update(
     world: &World,
     owner_oid: i32,
-    changes: &[crate::model::inventory::ItemChange],
+    changes: &[data::model::inventory::ItemChange],
 ) {
     if changes.is_empty() {
         return;
     }
     let pet_inventory = world
         .objects
-        .get_component::<crate::model::inventory::PetInventory>(&owner_oid)
+        .get_component::<data::model::inventory::PetInventory>(&owner_oid)
         .map(|pi| &pi.0);
     let rows = crate::game_loop::items::conditions::pet_owner_rows(
         world,
         owner_oid,
         changes
             .iter()
-            .map(crate::model::inventory::ItemChange::instance),
+            .map(data::model::inventory::ItemChange::instance),
     );
     send_to_player(
         world,
         owner_oid,
-        crate::network::enter_world::pet_inventory_update_changes(
+        network::enter_world::pet_inventory_update_changes(
             &world.data,
             pet_inventory,
             changes,
@@ -310,11 +310,11 @@ fn send_pet_inventory_update(
 /// is shown and its effects applied, the status is refreshed, and a pet that
 /// is still hungry says so.
 fn eat_food(world: &mut World, owner: i32, pet_oid: i32, food_id: i32) {
-    use crate::network::server_packets::sm_ids;
+    use network::server_packets::sm_ids;
     // `pet.destroyItem(…)`, which sends the `PetInventoryUpdate`.
     let changes = world
         .objects
-        .get_component_mut::<crate::model::inventory::PetInventory>(&owner)
+        .get_component_mut::<data::model::inventory::PetInventory>(&owner)
         .map(|pi| pi.0.remove_item(food_id, 1))
         .unwrap_or_default();
     send_pet_inventory_update(world, owner, &changes);
@@ -349,7 +349,7 @@ fn apply_food_skill(world: &mut World, pet_oid: i32, skill_id: i32, skill_level:
         crate::game_loop::net::broadcast::broadcast_from(world, pet_oid, &pkt);
     }
     for effect in skill.effects.clone() {
-        if let crate::model::skill::effects::SkillEffect::Feed { normal, .. } = effect {
+        if let data::model::skill::effects::SkillEffect::Feed { normal, .. } = effect {
             apply_feed(world, pet_oid, normal);
         }
     }
@@ -360,7 +360,7 @@ fn apply_food_skill(world: &mut World, pet_oid: i32, skill_id: i32, skill_level:
 /// refuses an unmounted *player*, so the owner cannot eat it on the pet's
 /// behalf.
 pub(crate) fn handle_give_item_to_pet(world: &mut World, client_id: u32, body: &[u8]) {
-    use crate::network::server_packets::sm_ids;
+    use network::server_packets::sm_ids;
     let Some((object_id, amount)) = read_oid_and_count(body) else {
         return;
     };
@@ -376,7 +376,7 @@ pub(crate) fn handle_give_item_to_pet(world: &mut World, client_id: u32, body: &
     if !crate::game_loop::client::flood::gate(
         world,
         client_id,
-        crate::config::flood_protector::FloodAction::Transaction,
+        data::config::flood_protector::FloodAction::Transaction,
     ) {
         crate::game_loop::helpers::send_message(
             world,
@@ -390,7 +390,7 @@ pub(crate) fn handle_give_item_to_pet(world: &mut World, client_id: u32, body: &
     }
     let Some((reputation, store_type)) = world
         .objects
-        .get_component::<crate::model::Player>(&owner)
+        .get_component::<data::model::Player>(&owner)
         .map(|p| (p.reputation, p.store_type))
     else {
         return;
@@ -408,7 +408,7 @@ pub(crate) fn handle_give_item_to_pet(world: &mut World, client_id: u32, body: &
     }
     let Some(item) = world
         .objects
-        .get_component::<crate::model::inventory::Inventory>(&owner)
+        .get_component::<data::model::inventory::Inventory>(&owner)
         .and_then(|inv| inv.by_object_id(object_id).copied())
     else {
         return;
@@ -450,8 +450,8 @@ pub(crate) fn handle_give_item_to_pet(world: &mut World, client_id: u32, body: &
     // `PetInventory.validateCapacity(item)` and `validateWeight(item, count)`.
     let Some(pet_load) = world
         .objects
-        .get_component::<crate::model::inventory::PetInventory>(&owner)
-        .map(|pi| crate::model::inventory::total_load(&pi.0, &world.data))
+        .get_component::<data::model::inventory::PetInventory>(&owner)
+        .map(|pi| data::model::inventory::total_load(&pi.0, &world.data))
     else {
         return;
     };
@@ -492,7 +492,7 @@ pub(crate) fn handle_give_item_to_pet(world: &mut World, client_id: u32, body: &
         return;
     };
     let World { data, objects, .. } = world;
-    if let Some(pi) = objects.get_component_mut::<crate::model::inventory::PetInventory>(&owner) {
+    if let Some(pi) = objects.get_component_mut::<data::model::inventory::PetInventory>(&owner) {
         pi.0.insert_moved(&data.item_data, next_oid, &item, amount);
     }
     inventory::send_inventory_update(world, owner, vec![change]);
@@ -518,7 +518,7 @@ pub(crate) fn handle_get_item_from_pet(world: &mut World, client_id: u32, body: 
     if !crate::game_loop::client::flood::gate(
         world,
         client_id,
-        crate::config::flood_protector::FloodAction::Transaction,
+        data::config::flood_protector::FloodAction::Transaction,
     ) {
         crate::game_loop::helpers::send_message(
             world,
@@ -532,7 +532,7 @@ pub(crate) fn handle_get_item_from_pet(world: &mut World, client_id: u32, body: 
     }
     let Some((item, worn)) = world
         .objects
-        .get_component::<crate::model::inventory::PetInventory>(&owner)
+        .get_component::<data::model::inventory::PetInventory>(&owner)
         .and_then(|pi| {
             pi.0.by_object_id(object_id)
                 .map(|it| (*it, pi.0.paperdoll_slot_of(object_id).is_some()))
@@ -559,7 +559,7 @@ pub(crate) fn handle_get_item_from_pet(world: &mut World, client_id: u32, body: 
     // left — exactly what `remove_by_object_id` reports.
     let pet_change = world
         .objects
-        .get_component_mut::<crate::model::inventory::PetInventory>(&owner)
+        .get_component_mut::<data::model::inventory::PetInventory>(&owner)
         .and_then(|pi| pi.0.remove_by_object_id(object_id, amount));
     let Some(next_oid) = world.alloc_object_id() else {
         return;
@@ -569,7 +569,7 @@ pub(crate) fn handle_get_item_from_pet(world: &mut World, client_id: u32, body: 
     // merged into a stack they already held, so a new item stays out of the
     // client's bag until the next full list. The port always sends it.
     let changes = objects
-        .get_component_mut::<crate::model::inventory::Inventory>(&owner)
+        .get_component_mut::<data::model::inventory::Inventory>(&owner)
         .and_then(|inv| {
             let merged = inv.count_of(item.item_id) > 0
                 && data
@@ -580,11 +580,11 @@ pub(crate) fn handle_get_item_from_pet(world: &mut World, client_id: u32, body: 
             if merged {
                 inv.first_of_item(item.item_id)
                     .copied()
-                    .map(crate::model::inventory::ItemChange::Modified)
+                    .map(data::model::inventory::ItemChange::Modified)
             } else {
                 inv.by_object_id(next_oid)
                     .copied()
-                    .map(crate::model::inventory::ItemChange::Added)
+                    .map(data::model::inventory::ItemChange::Added)
             }
         })
         .into_iter()
@@ -600,7 +600,7 @@ pub(crate) fn handle_get_item_from_pet(world: &mut World, client_id: u32, body: 
 /// Only the `PetFood` handler is ported; anything else is ignored rather than
 /// silently consumed.
 pub(crate) fn handle_pet_use_item(world: &mut World, client_id: u32, body: &[u8]) {
-    use crate::network::server_packets::sm_ids;
+    use network::server_packets::sm_ids;
     if body.len() < 4 {
         return;
     }
@@ -615,13 +615,13 @@ pub(crate) fn handle_pet_use_item(world: &mut World, client_id: u32, body: &[u8]
     if !crate::game_loop::client::flood::gate(
         world,
         client_id,
-        crate::config::flood_protector::FloodAction::UseItem,
+        data::config::flood_protector::FloodAction::UseItem,
     ) {
         return;
     }
     let Some(item_id) = world
         .objects
-        .get_component::<crate::model::inventory::PetInventory>(&owner)
+        .get_component::<data::model::inventory::PetInventory>(&owner)
         .and_then(|pi| pi.0.by_object_id(object_id).map(|i| i.item_id))
     else {
         return;
@@ -644,7 +644,7 @@ pub(crate) fn handle_pet_use_item(world: &mut World, client_id: u32, body: &[u8]
             world,
             owner,
             sm_ids::S1_CANNOT_BE_USED_DUE_TO_UNSUITABLE_TERMS,
-            &[crate::network::server_packets::SmParam::ItemName(item_id)],
+            &[network::server_packets::SmParam::ItemName(item_id)],
         );
         return;
     }
@@ -666,7 +666,7 @@ pub(crate) fn handle_pet_use_item(world: &mut World, client_id: u32, body: &[u8]
     // its own message (`checkCondition`'s `isSummon` arm).
     let worn = world
         .objects
-        .get_component::<crate::model::inventory::PetInventory>(&owner)
+        .get_component::<data::model::inventory::PetInventory>(&owner)
         .is_some_and(|pi| pi.0.paperdoll_slot_of(object_id).is_some());
     let template = world.data.item_data.get(item_id).cloned();
     if let Some(template) = template.as_ref()
@@ -700,7 +700,7 @@ pub(crate) fn handle_pet_use_item(world: &mut World, client_id: u32, body: &[u8]
             } else {
                 sm_ids::YOUR_PET_PUT_ON_S1
             },
-            &[crate::network::server_packets::SmParam::ItemName(item_id)],
+            &[network::server_packets::SmParam::ItemName(item_id)],
         );
         equip_pet_item(world, owner, pet_oid, object_id);
         return;
@@ -709,7 +709,7 @@ pub(crate) fn handle_pet_use_item(world: &mut World, client_id: u32, body: &[u8]
     // The handler, as Java's `useItem` dispatches it for a pet: food, the
     // item-skill family, and the player-only shot handlers, which answer
     // "cannot carry". An item with no handler "cannot use".
-    use crate::data::item_data::kinds::ItemHandler;
+    use data::item_data::kinds::ItemHandler;
     match template.as_ref().map(|t| t.handler) {
         Some(ItemHandler::PetFood) => {}
         Some(
@@ -717,18 +717,18 @@ pub(crate) fn handle_pet_use_item(world: &mut World, client_id: u32, body: &[u8]
         ) => {
             let before = world
                 .objects
-                .get_component::<crate::model::inventory::PetInventory>(&owner)
+                .get_component::<data::model::inventory::PetInventory>(&owner)
                 .and_then(|pi| pi.0.by_object_id(object_id).copied());
             if super::pet_items::use_item(world, owner, pet_oid, object_id, h) {
                 // The handler's `pet.destroyItem(…, 1)` sends the pet's update.
                 let after = world
                     .objects
-                    .get_component::<crate::model::inventory::PetInventory>(&owner)
+                    .get_component::<data::model::inventory::PetInventory>(&owner)
                     .and_then(|pi| pi.0.by_object_id(object_id).copied());
                 let change = match (before, after) {
-                    (Some(b), None) => Some(crate::model::inventory::ItemChange::Removed(b)),
+                    (Some(b), None) => Some(data::model::inventory::ItemChange::Removed(b)),
                     (Some(b), Some(a)) if a.count < b.count => {
-                        Some(crate::model::inventory::ItemChange::Modified(a))
+                        Some(data::model::inventory::ItemChange::Modified(a))
                     }
                     _ => None,
                 };

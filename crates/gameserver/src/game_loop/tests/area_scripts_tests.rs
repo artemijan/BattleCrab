@@ -63,7 +63,7 @@ fn pagan_gatekeeper_opens_the_door_and_it_closes_itself() {
     const OUTER_DOOR: i32 = 19_160_001;
     crate::game_loop::npc::doors::spawn_door_for_test(
         &mut world,
-        crate::data::door_data::DoorTemplate {
+        data::door_data::DoorTemplate {
             id: OUTER_DOOR,
             name: "pagan_outer".into(),
             node_x: [-16654; 4],
@@ -81,7 +81,7 @@ fn pagan_gatekeeper_opens_the_door_and_it_closes_itself() {
             targetable: false,
             show_hp: false,
             open_by_default: false,
-            open_method: crate::data::door_data::DoorOpenMethod::None,
+            open_method: data::door_data::DoorOpenMethod::None,
             open_time: 0,
             close_time: -1,
             random_time: 0,
@@ -197,7 +197,7 @@ fn frozen_labyrinth_shatters_on_physical_skill_only() {
         world
             .data
             .npc_data
-            .insert_for_test(crate::data::npc_data::default_template(id));
+            .insert_for_test(data::npc_data::default_template(id));
     }
     let mut physical = passive_clan_test_skill(9001);
     physical.magic_type = 0;
@@ -230,7 +230,7 @@ fn pagan_keys_honor_auto_loot() {
     world
         .data
         .npc_data
-        .insert_for_test(crate::data::npc_data::default_template(ZOMBIE_WORKER));
+        .insert_for_test(data::npc_data::default_template(ZOMBIE_WORKER));
     add_test_npc(&mut world, NPC_OID, ZOMBIE_WORKER, "Monster", 40, 100, 0, 0);
     let _rx = ingame_player(&mut world, 1, 5001, 60, 0, 0);
 
@@ -272,7 +272,7 @@ fn pagan_keys_honor_auto_loot() {
 fn plains_of_dion_calls_the_clan() {
     let (mut world, _db, _l) = combat_test_world();
     const SUPPLIER: i32 = 21104;
-    let mut t = crate::data::npc_data::default_template(SUPPLIER);
+    let mut t = data::npc_data::default_template(SUPPLIER);
     t.clan_help_range = 1000;
     world.data.npc_data.insert_for_test(t);
 
@@ -297,7 +297,7 @@ fn eilhalder_walks_at_night_and_vanishes_by_day() {
     world
         .data
         .npc_data
-        .insert_for_test(crate::data::npc_data::default_template(EILHALDER));
+        .insert_for_test(data::npc_data::default_template(EILHALDER));
 
     area::eilhalder_on_day_night_change(&mut world, true);
     assert_eq!(npc_count(&mut world, EILHALDER), 1, "night: he walks");
@@ -311,7 +311,7 @@ fn eilhalder_walks_at_night_and_vanishes_by_day() {
     // `isInCombat()`: his AI is auto-attacking.
     world.objects.add_components(
         &oid,
-        crate::model::components::combat::AttackState {
+        data::model::components::combat::AttackState {
             auto_attacking: true,
             ..Default::default()
         },
@@ -322,7 +322,7 @@ fn eilhalder_walks_at_night_and_vanishes_by_day() {
     // Fight over → the retry removes him.
     world
         .objects
-        .get_component_mut::<crate::model::components::combat::AttackState>(&oid)
+        .get_component_mut::<data::model::components::combat::AttackState>(&oid)
         .unwrap()
         .auto_attacking = false;
     area::handle_eilhalder_despawn_retry(&mut world);
@@ -343,7 +343,7 @@ fn hot_springs_disease_escalates_with_the_victims_level() {
     world
         .data
         .npc_data
-        .insert_for_test(crate::data::npc_data::default_template(ATROX));
+        .insert_for_test(data::npc_data::default_template(ATROX));
     for level in [1, 4] {
         let mut s = passive_clan_test_skill(MALARIA);
         s.level = level;
@@ -394,19 +394,19 @@ fn hot_springs_disease_escalates_with_the_victims_level() {
 fn ragna_commander_picks_named_escort_groups() {
     let (mut world, _db, _l) = combat_test_world();
     const COMMANDER: i32 = 22694;
-    let mut t = crate::data::npc_data::default_template(COMMANDER);
+    let mut t = data::npc_data::default_template(COMMANDER);
     t.minions = vec![
-        crate::data::npc_data::MinionHolder {
+        data::npc_data::MinionHolder {
             npc_id: 22695,
             count: 1,
             group: "Privates1".into(),
         },
-        crate::data::npc_data::MinionHolder {
+        data::npc_data::MinionHolder {
             npc_id: 22693,
             count: 1,
             group: "Privates2".into(),
         },
-        crate::data::npc_data::MinionHolder {
+        data::npc_data::MinionHolder {
             npc_id: 22697,
             count: 1,
             group: "Privates3".into(),
@@ -417,7 +417,7 @@ fn ragna_commander_picks_named_escort_groups() {
         world
             .data
             .npc_data
-            .insert_for_test(crate::data::npc_data::default_template(id));
+            .insert_for_test(data::npc_data::default_template(id));
     }
 
     game_loop::npc::spawn_npc_at(&mut world, COMMANDER, 0, 0, 0, 0);
@@ -437,7 +437,7 @@ fn frightened_orc_bribe_pays_out_and_he_vanishes() {
     world
         .data
         .npc_data
-        .insert_for_test(crate::data::npc_data::default_template(ORC));
+        .insert_for_test(data::npc_data::default_template(ORC));
     add_test_npc(&mut world, NPC_OID, ORC, "Monster", 40, 100, 0, 0);
     let _rx = ingame_player(&mut world, 1, 5001, 60, 0, 0);
 
@@ -498,7 +498,7 @@ fn forge_kill_streak_erupts_a_lavasaurus_and_refresh_cools_it() {
         world
             .data
             .npc_data
-            .insert_for_test(crate::data::npc_data::default_template(id));
+            .insert_for_test(data::npc_data::default_template(id));
     }
     let _rx = ingame_player(&mut world, 1, 5001, 60, 0, 0);
 
@@ -539,7 +539,7 @@ fn forge_kill_streak_erupts_a_lavasaurus_and_refresh_cools_it() {
 /// corpse instead of blinking out in front of whoever was fighting it.
 #[test]
 fn an_expiring_lavasaurus_dies_rather_than_vanishing() {
-    use crate::model::components::stats::Vitals;
+    use data::model::components::stats::Vitals;
 
     let (mut world, _db, _l) = combat_test_world();
     const WORKER: i32 = 22634;
@@ -548,7 +548,7 @@ fn an_expiring_lavasaurus_dies_rather_than_vanishing() {
         world
             .data
             .npc_data
-            .insert_for_test(crate::data::npc_data::default_template(id));
+            .insert_for_test(data::npc_data::default_template(id));
     }
     let _rx = ingame_player(&mut world, 1, 5001, 60, 0, 0);
     let w = |i: i32| NPC_OID + 700 + i;
@@ -615,7 +615,7 @@ fn beast_farm_world(npc_id: i32) -> (World, UnboundedReceiver<bytes::Bytes>) {
         world
             .data
             .npc_data
-            .insert_for_test(crate::data::npc_data::default_template(id));
+            .insert_for_test(data::npc_data::default_template(id));
     }
     add_test_npc(&mut world, NPC_OID + 900, npc_id, "Monster", 40, 100, 0, 0);
     let rx = ingame_player(&mut world, 1, 5001, 60, 0, 0);
@@ -777,8 +777,8 @@ fn a_grown_animal_spits_the_spice_out() {
 // Slice 7 — Primeval Isle (the aggro-enter / spell-finished hooks)
 // ---------------------------------------------------------------------------
 
-fn trex_template() -> crate::data::npc_data::NpcTemplate {
-    let mut t = crate::data::npc_data::default_template(22215);
+fn trex_template() -> data::npc_data::NpcTemplate {
+    let mut t = data::npc_data::default_template(22215);
     t.type_name = "Monster".into();
     t.level = 76;
     t.base_hp_max = 50_000.0;
@@ -880,7 +880,7 @@ fn ancient_egg_wakes_the_jungle() {
     // `forEachVisibleObjectInRange(npc, Attackable.class, 500)`: the
     // raptors must be monsters by template, not only by the spawn's label.
     for id in [EGG, 22198] {
-        let mut t = crate::data::npc_data::default_template(id);
+        let mut t = data::npc_data::default_template(id);
         t.type_name = "Monster".into();
         world.data.npc_data.insert_for_test(t);
     }
@@ -912,7 +912,7 @@ fn sprigant_casts_its_trap() {
     world
         .data
         .npc_data
-        .insert_for_test(crate::data::npc_data::default_template(SPRIGANT));
+        .insert_for_test(data::npc_data::default_template(SPRIGANT));
     let mut trap = passive_clan_test_skill(5085);
     trap.operate_type = OperateType::Active;
     world.data.skill_data.insert_for_test(trap);
@@ -945,12 +945,12 @@ pub(super) const FS_HALL: (i32, i32) = (182000, -85500);
 pub(super) fn fs_world() -> (World, db::CmdRx, UnboundedReceiver<LoginLinkCommand>) {
     let (mut world, db, l) = combat_test_world();
     // Sepulcher 1's script zone, generously covering the whole hall strip.
-    world.data.zone_data.insert(crate::data::zone_data::Zone {
+    world.data.zone_data.insert(data::zone_data::Zone {
         id: 200221,
         name: "royal_rush_script_1".into(),
-        kind: crate::data::zone_data::ZoneKind::Script,
+        kind: data::zone_data::ZoneKind::Script,
         territory: Territory {
-            form: crate::data::spawn_data::ZoneForm::Cuboid {
+            form: data::spawn_data::ZoneForm::Cuboid {
                 x1: 179000,
                 x2: 192000,
                 y1: -87000,
@@ -982,13 +982,13 @@ pub(super) fn fs_world() -> (World, db::CmdRx, UnboundedReceiver<LoginLinkComman
         world
             .data
             .npc_data
-            .insert_for_test(crate::data::npc_data::default_template(id));
+            .insert_for_test(data::npc_data::default_template(id));
     }
     // A one-row wave table for sepulcher 1: wave 2 spawns one rewarder.
     world
         .data
         .four_sepulchers
-        .insert_for_test(crate::data::four_sepulchers_data::FsSpawn {
+        .insert_for_test(data::four_sepulchers_data::FsSpawn {
             sepulcher: 1,
             wave: 2,
             npc_id: 18120,
@@ -1146,8 +1146,7 @@ fn four_sepulchers_boss_pays_goblets() {
 /// XML rename or schema drift must fail loudly here.
 #[test]
 fn four_sepulchers_real_spawn_table_loads() {
-    let data =
-        crate::data::four_sepulchers_data::FourSepulchersData::load_from(crate::data::DIST_GAME);
+    let data = data::four_sepulchers_data::FourSepulchersData::load_from(data::DIST_GAME);
     assert!(
         data.spawns.len() > 700,
         "expected the full wave table, got {}",
@@ -1168,7 +1167,7 @@ fn four_sepulchers_real_spawn_table_loads() {
 #[test]
 fn creature_see_spooks_the_ornithomimus_once() {
     let (mut world, _db, _l) = combat_test_world();
-    let mut t = crate::data::npc_data::default_template(22742);
+    let mut t = data::npc_data::default_template(22742);
     t.type_name = "Monster".into();
     t.level = 75;
     t.aggro_range = 500;
@@ -1234,7 +1233,7 @@ fn trex_hunts_a_herbivore_on_sight() {
 #[test]
 fn dinosaur_low_hp_pops_the_selfbuff_once() {
     let (mut world, _db, _l) = combat_test_world();
-    let mut t = crate::data::npc_data::default_template(22198);
+    let mut t = data::npc_data::default_template(22198);
     t.type_name = "Monster".into();
     t.level = 75;
     t.base_hp_max = 1000.0;

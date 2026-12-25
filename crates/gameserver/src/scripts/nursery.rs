@@ -13,7 +13,7 @@
 use super::q10751_winds_of_fate_encounters::TOP_CENTER;
 use crate::game_loop::helpers::send_to_player;
 use crate::game_loop::quests::{QuestCtx, QuestScript};
-use crate::network::server_packets::ex_send_ui_event_of_type;
+use network::server_packets::ex_send_ui_event_of_type;
 
 const NAME: &str = "Nursery";
 pub const TEMPLATE_ID: i32 = 171;

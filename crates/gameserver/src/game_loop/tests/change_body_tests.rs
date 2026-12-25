@@ -7,10 +7,10 @@
 
 use super::*;
 use crate::game_loop::skills::effects::handle_buff_expire;
-use crate::model::components::skills::SkillBook;
-use crate::model::skill::Skill;
-use crate::model::skill::effects::SkillEffect;
-use crate::model::skill::target::TargetType;
+use data::model::components::skills::SkillBook;
+use data::model::skill::Skill;
+use data::model::skill::effects::SkillEffect;
+use data::model::skill::target::TargetType;
 
 const CASTER: i32 = 3001;
 const CID: u32 = 1;
@@ -20,7 +20,7 @@ const DISPEL_TRANSFORM: i32 = 619;
 
 fn world() -> World {
     let (mut world, ..) = cast_test_world();
-    world.data.transforms = crate::data::TransformData::load_from(crate::data::DIST_GAME).into();
+    world.data.transforms = data::TransformData::load_from(data::DIST_GAME).into();
     world.data.skill_data.insert_for_test(Skill {
         id: CURSE,
         level: 1,

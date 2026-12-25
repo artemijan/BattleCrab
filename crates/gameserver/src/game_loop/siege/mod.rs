@@ -29,12 +29,8 @@ mod schedule;
 pub(crate) mod side;
 pub(crate) mod treasury;
 
-use crate::db::DbCommand;
 use crate::game_loop::combat::pvp;
 use crate::game_loop::helpers::{is_dead, send_sm_to_player};
-use crate::model::Player;
-use crate::model::siege::SiegeClanType;
-use crate::network::server_packets::{self, SmParam, sm_ids};
 use crate::scheduler::ScheduledTask;
 use crate::world::World;
 #[cfg(test)]
@@ -50,8 +46,12 @@ use capture::{
     increase_blood_alliance, record_castle_taken_for_nobles, reset_castle_ticket_count,
     teleport_all_to_town,
 };
+use data::model::Player;
+use data::model::siege::SiegeClanType;
+use db::DbCommand;
 pub(crate) use doors::{attackable_door, damage_door, engrave, oust_all_players};
 use doors::{despawn_siege_npcs, spawn_castle_doors, teleport_non_owners};
+use network::server_packets::{self, SmParam, sm_ids};
 pub(crate) use packets::{
     handle_request_confirm_siege_waiting_list, handle_request_join_siege,
     handle_request_set_castle_siege_time, handle_request_siege_attacker_list,
@@ -152,7 +152,7 @@ pub(crate) fn start_siege(world: &mut World, castle_id: i32, now: i64) {
     // Java `ScheduleEndSiegeTask`, first run one second in. The end date is
     // kept as the tick it falls on, so the countdown runs on the loop's clock.
     let length_ms = i64::from(world.data.siege_settings.siege_length) * 60 * 1000;
-    let end_tick = world.tick + crate::model::ticks::ms_to_ticks(length_ms);
+    let end_tick = world.tick + data::model::ticks::ms_to_ticks(length_ms);
     if let Some(siege) = world.sieges.get_mut(&castle_id) {
         siege.siege_end_tick = end_tick;
     }
@@ -275,7 +275,7 @@ pub(crate) fn load_siege_clan(world: &mut World, castle_id: i32) {
     if owner > 0 {
         siege.clans.insert(
             0,
-            crate::model::siege::SiegeClan {
+            data::model::siege::SiegeClan {
                 clan_id: owner,
                 kind: SiegeClanType::Owner,
             },
@@ -297,7 +297,7 @@ fn clear_siege_clan(world: &mut World, castle_id: i32) {
     }
     if owner > 0 {
         for (&id, siege) in world.sieges.iter_mut() {
-            if !crate::data::zone_data::is_fort(id) {
+            if !data::zone_data::is_fort(id) {
                 siege.remove_clan(owner);
             }
         }
@@ -354,7 +354,7 @@ pub(crate) fn arm_fame_task(world: &mut World, player_oid: i32) {
     let qualifies = world
         .objects
         .get_component::<Player>(&player_oid)
-        .is_some_and(|p| p.level >= 40 && crate::model::class_names::class_level(p.class_id) >= 2);
+        .is_some_and(|p| p.level >= 40 && data::model::class_names::class_level(p.class_id) >= 2);
     if !world.cfg.character.enable_fame_system || !qualifies {
         return;
     }
@@ -376,7 +376,7 @@ pub(crate) fn arm_fame_task(world: &mut World, player_oid: i32) {
 fn fame_rules(world: &World, player_oid: i32) -> (i32, i32) {
     let cfg = &world.cfg.character;
     let at_fort =
-        pvp::active_siege_residence(world, player_oid).is_some_and(crate::data::zone_data::is_fort);
+        pvp::active_siege_residence(world, player_oid).is_some_and(data::zone_data::is_fort);
     if at_fort {
         (
             cfg.fortress_zone_fame_task_frequency,

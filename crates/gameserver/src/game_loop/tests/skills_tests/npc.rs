@@ -9,11 +9,11 @@ use super::*;
 /// "the target is not spoiled", and passes on the caster's own spoil.
 #[test]
 fn npc_body_spoil_gate_only_for_sweeper() {
-    use crate::network::server_packets::sm_ids;
     use model::components::space::Position;
     use model::skill::Skill;
     use model::skill::effects::SkillEffect;
     use model::skill::target::TargetType;
+    use network::server_packets::sm_ids;
 
     let (mut world, ..) = cast_test_world();
     let _rx = ingame_caster(&mut world, 1, 3001, 0, 0);

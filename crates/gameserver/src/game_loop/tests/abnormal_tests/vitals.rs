@@ -12,7 +12,7 @@ use super::*;
 /// skill hits and nothing at all on a melee swing.
 #[test]
 fn mp_vampiric_drains_on_skills_not_melee() {
-    use crate::model::stats::Stat;
+    use data::model::stats::Stat;
     let (mut world, _db, _l) = cc2_world();
     let _out = ingame_caster(&mut world, CID, CASTER, 0, 0);
     add_test_npc(&mut world, NPC_OID, 20001, "Monster", 20, 100, 0, 0);
@@ -92,8 +92,8 @@ fn mp_vampiric_drains_on_skills_not_melee() {
 /// the two halves of the same skill disagreeing about the same number.
 #[test]
 fn a_regeneration_stops_at_the_recoverable_ceiling_too() {
-    use crate::model::components::stats::StatModifiers;
-    use crate::model::stats::Stat;
+    use data::model::components::stats::StatModifiers;
+    use data::model::stats::Stat;
 
     const HOT: i32 = 9394;
     let (mut world, _db, _l) = cc2_world();
@@ -160,8 +160,8 @@ fn a_regeneration_stops_at_the_recoverable_ceiling_too() {
 /// at 60 % — which the *percent* variant already did and the flat one did not.
 #[test]
 fn a_flat_cp_restore_stops_at_the_recoverable_ceiling() {
-    use crate::model::components::stats::{PlayerVitals, StatModifiers};
-    use crate::model::stats::Stat;
+    use data::model::components::stats::{PlayerVitals, StatModifiers};
+    use data::model::stats::Stat;
 
     let (mut world, _db, _l) = cc2_world();
     let _out = ingame_caster(&mut world, CID, CASTER, 0, 0);
@@ -232,7 +232,7 @@ fn a_flat_cp_restore_stops_at_the_recoverable_ceiling() {
 /// raw pool — as this one did — behaves identically until someone casts them.
 #[test]
 fn limit_hp_caps_how_far_a_heal_can_restore() {
-    use crate::model::stats::Stat;
+    use data::model::stats::Stat;
     let (mut world, _db, _l) = cc2_world();
     let _out = ingame_caster(&mut world, CID, CASTER, 0, 0);
     let mut heal = cc_skill(9391, SkillEffect::Heal { power: 10_000.0 }, "NONE");
@@ -521,7 +521,7 @@ fn an_elixir_restores_hp_but_never_a_raid_bosss() {
 /// how far you can be healed caps an elixir too.
 #[test]
 fn an_elixir_honours_the_recoverable_ceiling() {
-    use crate::model::stats::Stat;
+    use data::model::stats::Stat;
 
     let (mut world, _db, _l) = cc2_world();
     let _out = ingame_caster(&mut world, CID, CASTER, 0, 0);
@@ -794,7 +794,7 @@ fn a_negative_mp_amount_drains_mp() {
 /// flat bonus does not ride on it.
 #[test]
 fn a_static_mana_heal_skips_mana_charge() {
-    use crate::model::stats::Stat;
+    use data::model::stats::Stat;
     let (mut world, _db, _l) = cc2_world();
     let _out = ingame_caster(&mut world, CID, CASTER, 0, 0);
     let mut mods = world

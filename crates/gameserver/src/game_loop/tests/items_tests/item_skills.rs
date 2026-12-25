@@ -2,9 +2,9 @@
 //! casts, reduce-on-success, books and dice.
 
 use super::*;
-use crate::data::item_data::kinds::{ItemHandler, ItemKind};
-use crate::data::item_data::template::ItemTemplate;
-use crate::model::skill::effects::SkillEffect;
+use data::item_data::kinds::{ItemHandler, ItemKind};
+use data::item_data::template::ItemTemplate;
+use data::model::skill::effects::SkillEffect;
 
 /// `ItemSkills` (the `handlers/itemhandlers/ItemSkillsTemplate` port): a
 /// self-targeted potion heals immediately (no cast bar) and consumes one
@@ -12,10 +12,10 @@ use crate::model::skill::effects::SkillEffect;
 /// blocked and doesn't consume another.
 #[test]
 fn item_skill_potion_heals_and_enforces_reuse() {
-    use crate::data::item_data::kinds::{ItemHandler, ItemKind};
-    use crate::data::item_data::template::ItemTemplate;
-    use crate::model::inventory::Inventory;
-    use crate::model::skill::effects::SkillEffect;
+    use data::item_data::kinds::{ItemHandler, ItemKind};
+    use data::item_data::template::ItemTemplate;
+    use data::model::inventory::Inventory;
+    use data::model::skill::effects::SkillEffect;
 
     let (mut world, _db_tx, _db_rx, _link_rx) = test_world();
     let mut rx = ingame_player(&mut world, 1, 3001, 0, 0, 0);
@@ -35,7 +35,7 @@ fn item_skill_potion_heals_and_enforces_reuse() {
         is_oly_restricted: false,
         is_event_restricted: false,
         for_npc: false,
-        commission_item_type: crate::data::item_data::kinds::COMMISSION_OTHER_ITEM,
+        commission_item_type: data::item_data::kinds::COMMISSION_OTHER_ITEM,
         change_weapon_id: 0,
         ensoul_normal_slots: 0,
         ensoul_special_slots: 0,
@@ -45,7 +45,7 @@ fn item_skill_potion_heals_and_enforces_reuse() {
         duration: -1,
         immediate_effect: true,
         ex_immediate_effect: false,
-        default_action: crate::data::item_data::kinds::ActionType::SkillReduce,
+        default_action: data::item_data::kinds::ActionType::SkillReduce,
         item_id: 9910,
         name: "Lesser Healing Potion".into(),
         kind: ItemKind::Etc,
@@ -60,7 +60,7 @@ fn item_skill_potion_heals_and_enforces_reuse() {
         is_freightable: false,
         price: 0,
         handler: ItemHandler::ItemSkills,
-        crystal_type: crate::data::item_data::kinds::CrystalType::None,
+        crystal_type: data::item_data::kinds::CrystalType::None,
         blessed: false,
         is_dragon_weapon: false,
         crystal_count: 0,
@@ -81,7 +81,7 @@ fn item_skill_potion_heals_and_enforces_reuse() {
         shared_reuse_group: 0,
         enchant_options: Default::default(),
         is_appearanceable: false,
-        etc_item_type: crate::data::item_data::kinds::EtcItemType::Other,
+        etc_item_type: data::item_data::kinds::EtcItemType::Other,
         enchant_enabled: false,
         enchant_limit: 0,
         is_magic_weapon: false,
@@ -145,11 +145,11 @@ fn item_skill_potion_heals_and_enforces_reuse() {
 /// `SKILL_REDUCE` item whose skill declares an `itemConsumeId`.
 #[test]
 fn non_immediate_item_skill_casts_instead_of_firing_instantly() {
-    use crate::data::item_data::kinds::{ItemHandler, ItemKind};
-    use crate::data::item_data::template::ItemTemplate;
-    use crate::model::components::combat::Casting;
-    use crate::model::inventory::Inventory;
-    use crate::model::skill::effects::SkillEffect;
+    use data::item_data::kinds::{ItemHandler, ItemKind};
+    use data::item_data::template::ItemTemplate;
+    use data::model::components::combat::Casting;
+    use data::model::inventory::Inventory;
+    use data::model::skill::effects::SkillEffect;
 
     let (mut world, _db_tx, _db_rx, _link_rx) = test_world();
     let mut rx = ingame_player(&mut world, 1, 3001, 0, 0, 0);
@@ -177,7 +177,7 @@ fn non_immediate_item_skill_casts_instead_of_firing_instantly() {
         is_oly_restricted: false,
         is_event_restricted: false,
         for_npc: false,
-        commission_item_type: crate::data::item_data::kinds::COMMISSION_OTHER_ITEM,
+        commission_item_type: data::item_data::kinds::COMMISSION_OTHER_ITEM,
         change_weapon_id: 0,
         ensoul_normal_slots: 0,
         ensoul_special_slots: 0,
@@ -187,7 +187,7 @@ fn non_immediate_item_skill_casts_instead_of_firing_instantly() {
         duration: -1,
         immediate_effect: false,
         ex_immediate_effect: false,
-        default_action: crate::data::item_data::kinds::ActionType::SkillReduce,
+        default_action: data::item_data::kinds::ActionType::SkillReduce,
         item_id: 9909,
         name: "Scroll of Escape".into(),
         kind: ItemKind::Etc,
@@ -202,7 +202,7 @@ fn non_immediate_item_skill_casts_instead_of_firing_instantly() {
         is_freightable: false,
         price: 0,
         handler: ItemHandler::ItemSkills,
-        crystal_type: crate::data::item_data::kinds::CrystalType::None,
+        crystal_type: data::item_data::kinds::CrystalType::None,
         blessed: false,
         is_dragon_weapon: false,
         crystal_count: 0,
@@ -223,7 +223,7 @@ fn non_immediate_item_skill_casts_instead_of_firing_instantly() {
         shared_reuse_group: 0,
         enchant_options: Default::default(),
         is_appearanceable: false,
-        etc_item_type: crate::data::item_data::kinds::EtcItemType::Other,
+        etc_item_type: data::item_data::kinds::EtcItemType::Other,
         enchant_enabled: false,
         enchant_limit: 0,
         is_magic_weapon: false,
@@ -288,11 +288,11 @@ fn non_immediate_item_skill_casts_instead_of_firing_instantly() {
 /// (Lockup Research Report / Key of Enigma → skill 2260).
 #[test]
 fn skill_reduce_on_success_item_is_spent_only_when_the_cast_lands() {
-    use crate::data::item_data::kinds::{ItemHandler, ItemKind};
-    use crate::data::item_data::template::ItemTemplate;
-    use crate::model::components::combat::Casting;
-    use crate::model::inventory::Inventory;
-    use crate::model::skill::Skill;
+    use data::item_data::kinds::{ItemHandler, ItemKind};
+    use data::item_data::template::ItemTemplate;
+    use data::model::components::combat::Casting;
+    use data::model::inventory::Inventory;
+    use data::model::skill::Skill;
 
     let (mut world, _db_tx, _db_rx, _link_rx) = test_world();
     world.id_pool = 0x4600_0000..0x4600_0100;
@@ -314,7 +314,7 @@ fn skill_reduce_on_success_item_is_spent_only_when_the_cast_lands() {
         is_oly_restricted: false,
         is_event_restricted: false,
         for_npc: false,
-        commission_item_type: crate::data::item_data::kinds::COMMISSION_OTHER_ITEM,
+        commission_item_type: data::item_data::kinds::COMMISSION_OTHER_ITEM,
         change_weapon_id: 0,
         ensoul_normal_slots: 0,
         ensoul_special_slots: 0,
@@ -324,7 +324,7 @@ fn skill_reduce_on_success_item_is_spent_only_when_the_cast_lands() {
         duration: -1,
         immediate_effect: false,
         ex_immediate_effect: false,
-        default_action: crate::data::item_data::kinds::ActionType::SkillReduceOnSkillSuccess,
+        default_action: data::item_data::kinds::ActionType::SkillReduceOnSkillSuccess,
         item_id: 8058,
         name: "Lockup Research Report".into(),
         kind: ItemKind::Etc,
@@ -339,7 +339,7 @@ fn skill_reduce_on_success_item_is_spent_only_when_the_cast_lands() {
         is_freightable: false,
         price: 0,
         handler: ItemHandler::ItemSkills,
-        crystal_type: crate::data::item_data::kinds::CrystalType::None,
+        crystal_type: data::item_data::kinds::CrystalType::None,
         blessed: false,
         is_dragon_weapon: false,
         crystal_count: 0,
@@ -360,7 +360,7 @@ fn skill_reduce_on_success_item_is_spent_only_when_the_cast_lands() {
         shared_reuse_group: 0,
         enchant_options: Default::default(),
         is_appearanceable: false,
-        etc_item_type: crate::data::item_data::kinds::EtcItemType::Other,
+        etc_item_type: data::item_data::kinds::EtcItemType::Other,
         enchant_enabled: false,
         enchant_limit: 0,
         is_magic_weapon: false,
@@ -425,7 +425,7 @@ fn skill_reduce_on_success_item_is_spent_only_when_the_cast_lands() {
 fn a_book_opens_its_help_page_and_survives() {
     let (mut world, ..) = test_world();
     world.data.item_data = dist::items_owned();
-    world.data.root = crate::data::DIST_GAME.to_string();
+    world.data.root = data::DIST_GAME.to_string();
     world.id_pool = 0x4400_0000..0x4400_0200;
     let mut rx = ingame_player(&mut world, 1, 8801, 0, 0, 0);
     const BOOK: i32 = 7100; // "Importance of Strain"
@@ -512,7 +512,7 @@ fn r12h_potion(world: &mut World, handler: ItemHandler, effects: Vec<SkillEffect
     t.is_stackable = true;
     t.handler = handler;
     t.item_skills = vec![(9311, 1)];
-    t.default_action = crate::data::item_data::kinds::ActionType::SkillReduce;
+    t.default_action = data::item_data::kinds::ActionType::SkillReduce;
     t.immediate_effect = true;
     world.data.item_data.insert_for_test(t);
     world.data.skill_data.insert_for_test(Skill {
@@ -542,7 +542,7 @@ fn item_skills_are_refused_in_an_olympiad_match_but_the_template_is_not() {
         items::handle_use_item(&mut world, 1, &use_item_body(60_021));
         let left = world
             .objects
-            .get_component::<crate::model::inventory::Inventory>(&3001)
+            .get_component::<data::model::inventory::Inventory>(&3001)
             .unwrap()
             .count_of(7311);
         assert_eq!(left, if refused { 2 } else { 1 }, "{handler:?}");
@@ -584,7 +584,7 @@ fn a_reward_item_skill_needs_room_in_the_bag() {
     items::handle_use_item(&mut world, 1, &use_item_body(60_021));
     let left = world
         .objects
-        .get_component::<crate::model::inventory::Inventory>(&3001)
+        .get_component::<data::model::inventory::Inventory>(&3001)
         .unwrap()
         .count_of(7311);
     assert_eq!(left, 1);
@@ -628,7 +628,7 @@ fn a_static_item_skill_on_reuse_tells_the_seconds_left() {
     );
     let left = world
         .objects
-        .get_component::<crate::model::inventory::Inventory>(&3001)
+        .get_component::<data::model::inventory::Inventory>(&3001)
         .unwrap()
         .count_of(7311);
     assert_eq!(left, 1, "the second use spends nothing");

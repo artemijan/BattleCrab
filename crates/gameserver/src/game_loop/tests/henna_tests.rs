@@ -1,12 +1,12 @@
 use super::*;
 
-use crate::data::henna_data::Henna;
-use crate::data::item_data::kinds::{CrystalType, EtcItemType, ItemHandler, ItemKind};
-use crate::data::item_data::template::ItemTemplate;
 use crate::game_loop::character::henna;
-use crate::model::components::skills::HennaSlots;
-use crate::model::components::stats::BaseStats;
-use crate::model::inventory::Inventory;
+use data::henna_data::Henna;
+use data::item_data::kinds::{CrystalType, EtcItemType, ItemHandler, ItemKind};
+use data::item_data::template::ItemTemplate;
+use data::model::components::skills::HennaSlots;
+use data::model::components::stats::BaseStats;
+use data::model::inventory::Inventory;
 
 const DYE_ITEM: i32 = 4445;
 const DYE_ID: i32 = 1;
@@ -18,7 +18,7 @@ fn etc_template(item_id: i32, name: &str) -> ItemTemplate {
         is_oly_restricted: false,
         is_event_restricted: false,
         for_npc: false,
-        commission_item_type: crate::data::item_data::kinds::COMMISSION_OTHER_ITEM,
+        commission_item_type: data::item_data::kinds::COMMISSION_OTHER_ITEM,
         change_weapon_id: 0,
         ensoul_normal_slots: 0,
         ensoul_special_slots: 0,
@@ -28,7 +28,7 @@ fn etc_template(item_id: i32, name: &str) -> ItemTemplate {
         duration: -1,
         immediate_effect: false,
         ex_immediate_effect: false,
-        default_action: crate::data::item_data::kinds::ActionType::Other,
+        default_action: data::item_data::kinds::ActionType::Other,
         item_id,
         name: name.into(),
         kind: ItemKind::Etc,
@@ -107,7 +107,7 @@ const SIGEL_PHOENIX_KNIGHT: i32 = 148;
 fn set_class(world: &mut World, oid: i32, class_id: i32) {
     world
         .objects
-        .get_component_mut::<crate::model::Player>(&oid)
+        .get_component_mut::<data::model::Player>(&oid)
         .unwrap()
         .class_id = class_id;
 }
@@ -316,7 +316,7 @@ fn stored_henna_folds_into_base_stats_on_load() {
 /// week, 10080 minutes), and a dye without one keeps Java's -1.
 #[test]
 fn dist_dye_durations_load() {
-    let hennas = crate::data::henna_data::HennaData::load_from(crate::data::DIST_GAME);
+    let hennas = data::henna_data::HennaData::load_from(data::DIST_GAME);
     assert_eq!(hennas.get(500).map(|h| h.duration), Some(10080));
     assert_eq!(hennas.get(1).map(|h| h.duration), Some(-1));
 }
@@ -487,20 +487,20 @@ fn premium_dye() -> Henna {
 fn install_second_class(world: &mut World) {
     install(world);
     world.data.hennas.insert_for_test(premium_dye());
-    world.data.skill_data = crate::data::dist::skills_owned();
+    world.data.skill_data = data::dist::skills_owned();
 }
 
 fn option_skill(world: &World, oid: i32, id: i32) -> Option<i32> {
     world
         .objects
-        .get_component::<crate::model::components::skills::OptionSkills>(&oid)
+        .get_component::<data::model::components::skills::OptionSkills>(&oid)
         .and_then(|o| o.0.get(&id).copied())
 }
 
 fn duration_var(world: &World, oid: i32, slot: usize) -> Option<i64> {
     world
         .objects
-        .get_component::<crate::model::components::player::PlayerVariables>(&oid)
+        .get_component::<data::model::components::player::PlayerVariables>(&oid)
         .and_then(|v| v.0.get(&format!("HennaDuration{slot}")))
         .and_then(|v| v.parse().ok())
 }
@@ -617,15 +617,15 @@ fn add_henna_keeps_the_premium_slot_for_premium_dyes() {
 /// passed; one with time left, or with no variable at all, is worn.
 #[test]
 fn restore_drops_an_expired_timed_dye() {
-    let mut hennas = crate::data::henna_data::HennaData::empty();
+    let mut hennas = data::henna_data::HennaData::empty();
     hennas.insert_for_test(premium_dye());
     let now = commons::util::now_millis();
     let restore = |expiry: Option<i64>| {
-        let mut vars = crate::model::components::player::PlayerVariables::default();
+        let mut vars = data::model::components::player::PlayerVariables::default();
         if let Some(e) = expiry {
             vars.set_long("HennaDuration4", e);
         }
-        crate::model::components::skills::HennaSlots::restore_slots(
+        data::model::components::skills::HennaSlots::restore_slots(
             &hennas,
             &[(4, PREMIUM_DYE_ID)],
             &vars,
@@ -673,7 +673,7 @@ fn a_timed_dye_comes_off_at_its_expiry() {
         .collect();
     assert_eq!(
         expiries,
-        vec![world.tick + crate::model::ticks::ms_to_ticks(40_320i64 * 60_000)],
+        vec![world.tick + data::model::ticks::ms_to_ticks(40_320i64 * 60_000)],
         "due in 28 days"
     );
     drain(&mut rx);

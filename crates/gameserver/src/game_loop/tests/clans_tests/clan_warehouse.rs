@@ -7,8 +7,8 @@ use super::*;
 #[test]
 fn clan_warehouse_withdrawal_is_leader_only_at_the_shipped_setting() {
     use crate::game_loop::commerce::warehouse;
-    use crate::model::clan::Clan;
-    use crate::model::components::commerce::ActiveWarehouse;
+    use data::model::clan::Clan;
+    use data::model::components::commerce::ActiveWarehouse;
     let (mut world, _tx, _db_rx, _lrx) = admin_world();
     let _leader_rx = ingame_player_access(&mut world, 1, 3001, 0);
     let _member_rx = ingame_player_access(&mut world, 2, 3002, 0);
@@ -89,8 +89,8 @@ fn clan_warehouse_withdrawal_is_leader_only_at_the_shipped_setting() {
 
 #[test]
 fn clan_warehouse_shared_deposit_withdraw_and_privilege() {
-    use crate::model::clan::Clan;
-    use crate::model::inventory::Inventory;
+    use data::model::clan::Clan;
+    use data::model::inventory::Inventory;
     let (mut world, _tx, mut db_rx, _lrx) = admin_world();
     world.data.item_data = dist::items_owned();
     world.id_pool = 0x4000_0000..0x4000_0200;

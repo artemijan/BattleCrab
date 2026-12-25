@@ -15,15 +15,15 @@ use super::schedule_dam_over_time;
 use crate::game_loop::net::broadcast;
 use crate::game_loop::{helpers, skills};
 
-use crate::model::components::skills::Buffs;
-use crate::model::formulas;
-use crate::model::skill::Skill;
-use crate::model::skill::abnormal::abnormal_type_client_id;
-use crate::model::skill::active_buff::ActiveBuff;
-use crate::model::skill::effects::SkillEffect;
-use crate::network::server_packets;
 use crate::scheduler::ScheduledTask;
 use crate::world::World;
+use data::model::components::skills::Buffs;
+use data::model::formulas;
+use data::model::skill::Skill;
+use data::model::skill::abnormal::abnormal_type_client_id;
+use data::model::skill::active_buff::ActiveBuff;
+use data::model::skill::effects::SkillEffect;
+use network::server_packets;
 
 /// The continuous half of Java `Skill.applyEffects` — everything that turns a
 /// cast into one timed `ActiveBuff` on the target — split out from the instant
@@ -49,7 +49,7 @@ use crate::world::World;
 pub(crate) fn set_collision_grown(world: &mut World, npc_oid: i32, grown: bool) {
     let Some(size) = world
         .objects
-        .get_component::<crate::model::npc::Npc>(&npc_oid)
+        .get_component::<data::model::npc::Npc>(&npc_oid)
         .and_then(|n| world.data.npc_data.get(n.npc_id))
         .map(|t| {
             if grown {
@@ -64,7 +64,7 @@ pub(crate) fn set_collision_grown(world: &mut World, npc_oid: i32, grown: bool) 
     };
     if let Some(c) = world
         .objects
-        .get_component_mut::<crate::model::components::space::Collision>(&npc_oid)
+        .get_component_mut::<data::model::components::space::Collision>(&npc_oid)
     {
         c.radius = size.0;
         c.height = size.1;
@@ -255,7 +255,7 @@ pub(crate) fn apply_continuous_effects(
             let range = crate::game_loop::helpers::stat_value(
                 world,
                 target_oid,
-                crate::model::stats::Stat::SphericBarrierRange,
+                data::model::stats::Stat::SphericBarrierRange,
                 0.0,
             );
             range > 0.0
@@ -263,7 +263,7 @@ pub(crate) fn apply_continuous_effects(
                     .is_some_and(|d| d > range)
         })
     {
-        use crate::network::server_packets::{self, SmParam, sm_ids};
+        use network::server_packets::{self, SmParam, sm_ids};
         let target_name = super::creature_name(world, target_oid);
         crate::game_loop::helpers::send_sm_to_player(
             world,
@@ -304,7 +304,7 @@ pub(crate) fn apply_continuous_effects(
             helpers::stat_mul(
                 world,
                 target_oid,
-                crate::model::stats::Stat::ResistAbnormalDebuff,
+                data::model::stats::Stat::ResistAbnormalDebuff,
             )
         } else {
             1.0
@@ -337,7 +337,7 @@ pub(crate) fn apply_continuous_effects(
         // Java: resisted when `finalRate <= Rnd.get(100)` (0-99). Roll before the
         // message so the outcome line reflects it and the roll order stays stable.
         let resisted = rate <= world.roll(100) as f64;
-        if skill.affect_scope == crate::model::skill::target::AffectScope::Single {
+        if skill.affect_scope == data::model::skill::target::AffectScope::Single {
             // Two of this server's own messages (ids 9000/9001), so the client
             // renders and colours them like any other rather than receiving a
             // sentence we formatted. They only display on a client whose
@@ -386,7 +386,7 @@ pub(crate) fn apply_continuous_effects(
             // (`canGiveDamage`) lands no debuff either.
             || world
                 .objects
-                .get_component::<crate::model::Player>(&caster_oid)
+                .get_component::<data::model::Player>(&caster_oid)
                 .is_some_and(|p| {
                     p.is_gm(&world.data) && !p.access_level_def(&world.data).give_damage
                 }))
@@ -512,14 +512,14 @@ pub(crate) fn apply_continuous_effects(
         // on anyone else the buff lands without their flag.
         effect_flags: if world
             .objects
-            .has_component::<crate::model::Player>(&target_oid)
+            .has_component::<data::model::Player>(&target_oid)
         {
             skill.effect_flags()
         } else {
             skill.effect_flags()
-                & !(crate::model::skill::effect_flag::FACEOFF
-                    | crate::model::skill::effect_flag::DUELIST_FURY
-                    | crate::model::skill::effect_flag::DISARMED)
+                & !(data::model::skill::effect_flag::FACEOFF
+                    | data::model::skill::effect_flag::DUELIST_FURY
+                    | data::model::skill::effect_flag::DISARMED)
         },
         item_potion: world.skill_item_potion,
         blocked_abnormals: [skill.blocked_abnormals(), pulsed_abnormals].concat(),
@@ -542,7 +542,7 @@ pub(crate) fn apply_continuous_effects(
     // `NONE` property and the can't-accrue targets (every player on this dist).
     if skill.is_debuff
         && (skill.is_continuous
-            || skill.operate_type == crate::model::skill::target::OperateType::Toggle)
+            || skill.operate_type == data::model::skill::target::OperateType::Toggle)
     {
         crate::game_loop::stats::basic_property::increase_resist_level(
             world,
@@ -599,7 +599,7 @@ pub(crate) fn apply_continuous_effects(
         .objects
         .get_component::<Buffs>(&target_oid)
         .is_some_and(|b| {
-            crate::model::player_buffs::stacking_verdict(
+            data::model::player_buffs::stacking_verdict(
                 &world.data,
                 b,
                 skill.id,
@@ -766,7 +766,7 @@ pub(crate) fn apply_continuous_effects(
                 let bonus = super::potion_bonus(
                     world,
                     target_oid,
-                    crate::model::stats::Stat::AdditionalPotionHp,
+                    data::model::stats::Stat::AdditionalPotionHp,
                     world.skill_item_potion,
                 );
                 if bonus > 0.0 {
@@ -776,11 +776,7 @@ pub(crate) fn apply_continuous_effects(
                     crate::game_loop::helpers::send_to_client(
                         world,
                         c,
-                        crate::network::server_packets::ex_regen_max(
-                            skill.abnormal_time,
-                            *ticks,
-                            power,
-                        ),
+                        network::server_packets::ex_regen_max(skill.abnormal_time, *ticks, power),
                     );
                 }
             }
@@ -868,7 +864,7 @@ pub(crate) fn apply_continuous_effects(
 pub(crate) fn restore_persisted_buffs(
     world: &mut World,
     object_id: i32,
-    rows: &[crate::model::rows::SkillBuffRow],
+    rows: &[data::model::rows::SkillBuffRow],
 ) {
     for row in rows {
         let Some(skill) = skills::skill_by_id(world, row.skill_id, row.skill_level) else {
@@ -895,16 +891,16 @@ pub(crate) fn refresh_abnormal_visuals(world: &World, object_id: i32) {
     let visuals = crate::game_loop::skills::abnormal::visual_effects(world, object_id);
     let invisible = world
         .objects
-        .get_component::<crate::model::components::player::AdminFlags>(&object_id)
+        .get_component::<data::model::components::player::AdminFlags>(&object_id)
         .is_some_and(|f| f.hidden);
     let transform = world
         .objects
-        .get_component::<crate::model::Player>(&object_id)
+        .get_component::<data::model::Player>(&object_id)
         .map_or(0, |p| p.transform_id);
     helpers::send_to_client(
         world,
         client_id,
-        crate::network::user_info::ex_user_info_abnormal_visual_effect(
+        network::user_info::ex_user_info_abnormal_visual_effect(
             object_id, invisible, transform, &visuals,
         ),
     );

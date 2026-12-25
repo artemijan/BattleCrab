@@ -9,10 +9,10 @@
 //! set the quest back at any step; Penny's reminder after the start was the
 //! reward's page; and the first click on the next day said "no quest".
 
-use crate::enums::Faction;
 use crate::game_loop::quests::{QuestCtx, QuestScript, QuestType};
-use crate::model::quest::state;
 use crate::scripts::kartia_incarnations as incarnations;
+use data::enums::Faction;
+use data::model::quest::state;
 
 const PENNY: i32 = 34413;
 const KARTIA_RESEARCHER: i32 = 33647;

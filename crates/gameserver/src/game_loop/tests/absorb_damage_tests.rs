@@ -5,9 +5,9 @@
 
 use super::*;
 use crate::game_loop::combat::DamageHit;
-use crate::model::components::stats::{PlayerVitals, Vitals};
-use crate::model::skill::Skill;
-use crate::model::skill::effects::SkillEffect;
+use data::model::components::stats::{PlayerVitals, Vitals};
+use data::model::skill::Skill;
+use data::model::skill::effects::SkillEffect;
 
 const PLAYER: i32 = 3001;
 const MOB: i32 = NPC_OID;

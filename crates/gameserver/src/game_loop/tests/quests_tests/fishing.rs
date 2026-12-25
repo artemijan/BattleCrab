@@ -2,9 +2,9 @@
 //! zone gate on auto-fish.
 
 use super::*;
-use crate::data::zone_data::ZoneKind;
 use crate::game_loop::activities::fishing;
-use crate::network::server_packets::sm_ids;
+use data::zone_data::ZoneKind;
+use network::server_packets::sm_ids;
 
 const ROD: i32 = 45492;
 const BAIT: i32 = 47547;
@@ -14,8 +14,8 @@ const ANGLER: i32 = 3001;
 /// The bait row every fishing test uses: a guaranteed catch of `fish` after a
 /// fixed one-second wait and reel, open to levels 1–100 so the player's level
 /// never gates the bite.
-fn bait_row(fish: i32, premium_only: bool) -> crate::data::fishing_data::FishingBait {
-    crate::data::fishing_data::FishingBait {
+fn bait_row(fish: i32, premium_only: bool) -> data::fishing_data::FishingBait {
+    data::fishing_data::FishingBait {
         min_player_level: 1,
         max_player_level: 100,
         chance: 40,
@@ -24,7 +24,7 @@ fn bait_row(fish: i32, premium_only: bool) -> crate::data::fishing_data::Fishing
         wait_min: 1000,
         wait_max: 1000,
         premium_only,
-        catches: vec![crate::data::fishing_data::FishingCatch {
+        catches: vec![data::fishing_data::FishingCatch {
             item_id: fish,
             chance: 100,
             multiplier: 1,
@@ -38,11 +38,11 @@ fn install_tackle(world: &mut World, rod: i32, bait: i32, fish: i32) {
     world
         .data
         .item_data
-        .set_weapon_type_for_test(rod, crate::data::item_data::kinds::WeaponType::FishingRod);
+        .set_weapon_type_for_test(rod, data::item_data::kinds::WeaponType::FishingRod);
     world
         .data
         .fishing_data
-        .insert_rod_for_test(rod, crate::data::fishing_data::FishingRod::default());
+        .insert_rod_for_test(rod, data::fishing_data::FishingRod::default());
     world
         .data
         .fishing_data
@@ -57,7 +57,7 @@ fn install_tackle(world: &mut World, rod: i32, bait: i32, fish: i32) {
 /// a fish + XP.
 #[test]
 fn fishing_cast_hook_and_land_a_fish() {
-    use crate::model::inventory::{Inventory, PaperdollSlot};
+    use data::model::inventory::{Inventory, PaperdollSlot};
 
     const ROD: i32 = 45492;
     const BAIT: i32 = 47547;
@@ -91,7 +91,7 @@ fn fishing_cast_hook_and_land_a_fish() {
     // must not overlap — a player standing *in* water can't fish.
     insert_zone(
         &mut world,
-        crate::data::zone_data::ZoneKind::Fishing,
+        data::zone_data::ZoneKind::Fishing,
         0,
         160,
         0,
@@ -99,7 +99,7 @@ fn fishing_cast_hook_and_land_a_fish() {
     );
     insert_zone(
         &mut world,
-        crate::data::zone_data::ZoneKind::Water,
+        data::zone_data::ZoneKind::Water,
         160,
         1000,
         0,
@@ -140,9 +140,9 @@ fn fishing_cast_hook_and_land_a_fish() {
 /// while the premium system is on, and a player standing in water can't fish.
 #[test]
 fn fishing_premium_and_underwater_gates() {
-    use crate::data::zone_data::ZoneKind;
-    use crate::model::components::space::Position;
-    use crate::model::inventory::{Inventory, PaperdollSlot};
+    use data::model::components::space::Position;
+    use data::model::inventory::{Inventory, PaperdollSlot};
+    use data::zone_data::ZoneKind;
 
     const ROD: i32 = 45492;
     const BAIT: i32 = 47547;
@@ -222,9 +222,9 @@ fn fishing_premium_and_underwater_gates() {
 /// loses at the bare 40% chance but wins at the shot-doubled 80%.
 #[test]
 fn fishing_shots_double_the_win_chance() {
-    use crate::data::item_data::kinds::{ActionType, ItemHandler};
-    use crate::data::zone_data::ZoneKind;
-    use crate::model::inventory::{Inventory, PaperdollSlot};
+    use data::item_data::kinds::{ActionType, ItemHandler};
+    use data::model::inventory::{Inventory, PaperdollSlot};
+    use data::zone_data::ZoneKind;
 
     const ROD: i32 = 45492;
     const BAIT: i32 = 47547;
@@ -300,9 +300,9 @@ fn fishing_shots_double_the_win_chance() {
 /// auto-fish button (`ExAutoFishAvailable` YES); leaving dims it (NO).
 #[test]
 fn fishing_zone_toggles_auto_fish_available() {
-    use crate::data::zone_data::ZoneKind;
-    use crate::model::components::space::{Position, ZoneFlags};
-    use crate::model::inventory::{Inventory, PaperdollSlot};
+    use data::model::components::space::{Position, ZoneFlags};
+    use data::model::inventory::{Inventory, PaperdollSlot};
+    use data::zone_data::ZoneKind;
 
     const ROD: i32 = 45492;
     const BAIT: i32 = 47547;
@@ -386,7 +386,7 @@ fn user_info_fishing_off(out: &[Vec<u8>]) -> bool {
 /// on the shore of a synthetic fishing ground, the water starting at x 160:
 /// rod in hand, five baits hooked, a one-second reel and wait, a bob 90 ahead.
 fn shore_angler(world: &mut World) -> UnboundedReceiver<bytes::Bytes> {
-    use crate::model::inventory::{Inventory, PaperdollSlot};
+    use data::model::inventory::{Inventory, PaperdollSlot};
     add_quest_items(
         world,
         &[
@@ -500,7 +500,7 @@ fn refused_with(
 /// session silently, and never said "you can't fish here" at all).
 #[test]
 fn fishing_refusals_name_their_reason() {
-    use crate::model::inventory::{Inventory, PaperdollSlot};
+    use data::model::inventory::{Inventory, PaperdollSlot};
     let (mut world, _db, _l) = quest_test_world();
     let mut rx = shore_angler(&mut world);
 
@@ -631,7 +631,7 @@ fn fishing_win_pays_rod_multiplied_xp_and_may_catch_nothing() {
     let (mut world, _db, _l) = quest_test_world();
     let mut rx = shore_angler(&mut world);
     world.data.experience =
-        crate::data::ExperienceData::from_table(vec![0, 0, 1_000_000_000, 2_000_000_000], 3).into();
+        data::ExperienceData::from_table(vec![0, 0, 1_000_000_000, 2_000_000_000], 3).into();
     angler(&mut world).level = 1;
     let fd = &mut world.data.fishing_data;
     (
@@ -642,7 +642,7 @@ fn fishing_win_pays_rod_multiplied_xp_and_may_catch_nothing() {
     ) = (1.0, 3.0, 1.0, 1.0);
     fd.insert_rod_for_test(
         ROD,
-        crate::data::fishing_data::FishingRod {
+        data::fishing_data::FishingRod {
             reduce_fishing_time: 0,
             xp_multiplier: 2.5,
             sp_multiplier: 2.5,
@@ -728,12 +728,12 @@ fn fishing_blocks_moving_casting_dueling_and_sitting_until_it_stops() {
 /// lights on a later beat once the player stands.
 #[test]
 fn fishing_zone_poll_lights_the_button_once_the_player_can_fish() {
-    use crate::model::components::space::ZoneFlags;
+    use data::model::components::space::ZoneFlags;
     let (mut world, _db, _l) = quest_test_world();
     let mut rx = shore_angler(&mut world);
     world
         .objects
-        .add_components(&ANGLER, crate::model::inventory::Inventory::from_rows(&[]));
+        .add_components(&ANGLER, data::model::inventory::Inventory::from_rows(&[]));
     world.objects.add_components(&ANGLER, ZoneFlags::default());
     set_angler_x(&mut world, 50_000);
     zones::revalidate_zone(&mut world, ANGLER, true);

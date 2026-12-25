@@ -17,11 +17,11 @@
 //! script listing — *not* `//charquestmenu`), and `NpcView`/`Skills`/
 //! `AggroList` bypass into [`npc_view`](crate::game_loop::npc::view).
 
-use crate::data::npc_data::{AiType, NpcTemplate};
-use crate::model::components::space::Position;
-use crate::model::components::stats::{CombatStats, Speeds, Vitals};
-use crate::model::npc::{Npc, NpcAi, NpcIntention};
 use crate::world::World;
+use data::model::components::space::Position;
+use data::model::components::stats::{CombatStats, Speeds, Vitals};
+use data::model::npc::{Npc, NpcAi, NpcIntention};
+use data::npc_data::{AiType, NpcTemplate};
 
 /// `NpcActionShift.action`'s GM branch. The caller has already set the
 /// player's target (Java does it inside this branch, before building the
@@ -366,7 +366,7 @@ pub(super) fn race_name(t: &NpcTemplate) -> &'static str {
     let Some(race) = t.race.and_then(Race::from_ordinal) else {
         return "null";
     };
-    use crate::enums::Race;
+    use data::enums::Race;
     match race {
         Race::Human => "HUMAN",
         Race::Elf => "ELF",

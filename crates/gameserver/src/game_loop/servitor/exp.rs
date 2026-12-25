@@ -10,8 +10,8 @@ use super::recalculate_pet_stats;
 use super::send_pet_info;
 use crate::game_loop::helpers::is_dead;
 use crate::game_loop::net::broadcast;
-use crate::network::server_packets;
 use crate::world::World;
+use network::server_packets;
 use tracing::warn;
 /// The owner's share of a kill's exp/sp, and the pet's cut, as Java's
 /// `PlayerStat.addExpAndSp` computes it.
@@ -42,7 +42,7 @@ pub(crate) fn split_exp_with_pet(
     }
     let level = world
         .objects
-        .get_component::<crate::model::components::summons::PetOf>(&pet_oid)
+        .get_component::<data::model::components::summons::PetOf>(&pet_oid)
         .map(|p| p.level)
         .unwrap_or(1);
     let owner_taken = npc_template_id(world, pet_oid)
@@ -71,7 +71,7 @@ pub(crate) fn split_exp_with_pet(
 ///
 /// Java passes the exp on alone: a pet never gains SP, so `_sp` is dropped.
 pub(crate) fn add_pet_exp(world: &mut World, owner_oid: i32, exp: f64, _sp: f64) {
-    use crate::network::server_packets::{SmParam, sm_ids};
+    use network::server_packets::{SmParam, sm_ids};
     let Some(pet_oid) = pet_of(world, owner_oid) else {
         return;
     };
@@ -110,7 +110,7 @@ pub(crate) fn add_pet_exp(world: &mut World, owner_oid: i32, exp: f64, _sp: f64)
 pub(super) fn add_exp(world: &mut World, owner_oid: i32, pet_oid: i32, amount: i64) -> bool {
     let Some(pet) = world
         .objects
-        .get_component::<crate::model::components::summons::PetOf>(&pet_oid)
+        .get_component::<data::model::components::summons::PetOf>(&pet_oid)
         .copied()
     else {
         return false;
@@ -139,7 +139,7 @@ pub(super) fn add_exp(world: &mut World, owner_oid: i32, pet_oid: i32, amount: i
     // level untouched.
     if let Some(p) = world
         .objects
-        .get_component_mut::<crate::model::components::summons::PetOf>(&pet_oid)
+        .get_component_mut::<data::model::components::summons::PetOf>(&pet_oid)
     {
         p.exp = exp;
     }
@@ -170,7 +170,7 @@ pub(super) fn add_exp(world: &mut World, owner_oid: i32, pet_oid: i32, amount: i
 fn add_level(world: &mut World, owner_oid: i32, pet_oid: i32, value: i32, max_level: i32) {
     let Some(pet) = world
         .objects
-        .get_component::<crate::model::components::summons::PetOf>(&pet_oid)
+        .get_component::<data::model::components::summons::PetOf>(&pet_oid)
         .copied()
     else {
         return;
@@ -191,7 +191,7 @@ fn add_level(world: &mut World, owner_oid: i32, pet_oid: i32, value: i32, max_le
     let past_next = t.levels.get(&(level + 1)).is_some_and(|l| pet.exp >= l.exp);
     if let Some(p) = world
         .objects
-        .get_component_mut::<crate::model::components::summons::PetOf>(&pet_oid)
+        .get_component_mut::<data::model::components::summons::PetOf>(&pet_oid)
     {
         p.level = level;
         p.max_fed = max_fed;
@@ -208,7 +208,7 @@ fn add_level(world: &mut World, owner_oid: i32, pet_oid: i32, value: i32, max_le
         if !is_dead(world, pet_oid)
             && let Some(v) = world
                 .objects
-                .get_component_mut::<crate::model::components::stats::Vitals>(&pet_oid)
+                .get_component_mut::<data::model::components::stats::Vitals>(&pet_oid)
         {
             v.cur_hp = v.max_hp as f64;
             v.cur_mp = v.max_mp as f64;
@@ -227,7 +227,7 @@ fn add_level(world: &mut World, owner_oid: i32, pet_oid: i32, value: i32, max_le
 pub(crate) fn admin_add_pet_level(world: &mut World, owner_oid: i32, pet_oid: i32, value: i32) {
     let Some(level) = world
         .objects
-        .get_component::<crate::model::components::summons::PetOf>(&pet_oid)
+        .get_component::<data::model::components::summons::PetOf>(&pet_oid)
         .map(|p| p.level + value)
     else {
         return;
@@ -250,7 +250,7 @@ pub(crate) fn admin_add_pet_level(world: &mut World, owner_oid: i32, pet_oid: i3
 pub(crate) fn servitor_exp(world: &World, servitor_oid: i32, template_level: i32) -> i64 {
     if let Some(s) = world
         .objects
-        .get_component::<crate::model::components::summons::ServitorStat>(&servitor_oid)
+        .get_component::<data::model::components::summons::ServitorStat>(&servitor_oid)
     {
         return s.exp;
     }
@@ -282,7 +282,7 @@ pub(crate) fn admin_add_servitor_level(
     };
     let (level, exp) = world
         .objects
-        .get_component::<crate::model::components::summons::ServitorStat>(&servitor_oid)
+        .get_component::<data::model::components::summons::ServitorStat>(&servitor_oid)
         .map_or_else(
             || (1, servitor_exp(world, servitor_oid, template_level)),
             |s| (s.level, s.exp),
@@ -309,7 +309,7 @@ pub(crate) fn admin_add_servitor_level(
     };
     world.objects.add_components(
         &servitor_oid,
-        crate::model::components::summons::ServitorStat {
+        data::model::components::summons::ServitorStat {
             level: new_level,
             exp,
         },
@@ -320,7 +320,7 @@ pub(crate) fn admin_add_servitor_level(
     if !is_dead(world, servitor_oid)
         && let Some(v) = world
             .objects
-            .get_component_mut::<crate::model::components::stats::Vitals>(&servitor_oid)
+            .get_component_mut::<data::model::components::stats::Vitals>(&servitor_oid)
     {
         v.cur_hp = v.max_hp as f64;
         v.cur_mp = v.max_mp as f64;
@@ -342,14 +342,14 @@ pub(crate) fn sync_pet_level_with_owner(world: &mut World, owner_oid: i32) {
     };
     let Some(owner_level) = world
         .objects
-        .get_component::<crate::model::Player>(&owner_oid)
+        .get_component::<data::model::Player>(&owner_oid)
         .map(|p| p.level)
     else {
         return;
     };
     let Some(pet_level) = world
         .objects
-        .get_component::<crate::model::components::summons::PetOf>(&pet_oid)
+        .get_component::<data::model::components::summons::PetOf>(&pet_oid)
         .map(|p| p.level)
     else {
         return;
@@ -364,7 +364,7 @@ pub(crate) fn sync_pet_level_with_owner(world: &mut World, owner_oid: i32) {
     let (max_fed, exp) = (t.max_meal(level), t.exp_for_level(level));
     if let Some(p) = world
         .objects
-        .get_component_mut::<crate::model::components::summons::PetOf>(&pet_oid)
+        .get_component_mut::<data::model::components::summons::PetOf>(&pet_oid)
     {
         p.level = level;
         p.exp = exp;
@@ -377,7 +377,7 @@ pub(crate) fn sync_pet_level_with_owner(world: &mut World, owner_oid: i32) {
     if !is_dead(world, pet_oid)
         && let Some(v) = world
             .objects
-            .get_component_mut::<crate::model::components::stats::Vitals>(&pet_oid)
+            .get_component_mut::<data::model::components::stats::Vitals>(&pet_oid)
     {
         v.cur_hp = v.max_hp as f64;
         v.cur_mp = v.max_mp as f64;
@@ -394,14 +394,14 @@ pub(crate) fn sync_pet_level_with_owner(world: &mut World, owner_oid: i32) {
 pub(crate) fn sync_collar_enchant(world: &mut World, owner_oid: i32, pet_oid: i32) {
     let Some(pet) = world
         .objects
-        .get_component::<crate::model::components::summons::PetOf>(&pet_oid)
+        .get_component::<data::model::components::summons::PetOf>(&pet_oid)
         .copied()
     else {
         return;
     };
     if let Some(inv) = world
         .objects
-        .get_component_mut::<crate::model::inventory::Inventory>(&owner_oid)
+        .get_component_mut::<data::model::inventory::Inventory>(&owner_oid)
     {
         inv.set_item_enchant(pet.collar_object_id, pet.level);
     }

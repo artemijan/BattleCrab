@@ -3,7 +3,7 @@
 //! Gludin freed for Adonius, daily, from 100. F176 on the start button.
 
 use crate::game_loop::quests::{QuestCtx, QuestScript, QuestType};
-use crate::model::quest::state;
+use data::model::quest::state;
 
 const ADONIUS: i32 = 34097;
 const ADONIUS_FINISH: i32 = 34152;

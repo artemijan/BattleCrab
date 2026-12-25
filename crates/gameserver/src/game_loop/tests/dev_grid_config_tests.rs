@@ -17,7 +17,7 @@
 
 use super::*;
 use crate::game_loop::npc::ai::refresh_active_regions;
-use crate::model::region::region_of;
+use data::model::region::region_of;
 
 /// **The grid keys are hysteresis, and the port had none.**
 ///
@@ -125,22 +125,22 @@ fn no_spawns_places_nothing() {
             .data
             .spawn_data
             .spawns
-            .push(crate::data::spawn_data::SpawnTemplate {
+            .push(data::spawn_data::SpawnTemplate {
                 file: "test/dev.xml".to_string(),
                 name: None,
                 ai: None,
                 parameters: Default::default(),
                 territories: vec![],
                 banned_territories: Vec::new(),
-                groups: vec![crate::data::spawn_data::SpawnGroup {
+                groups: vec![data::spawn_data::SpawnGroup {
                     name: None,
                     spawn_by_default: true,
                     territories: vec![],
                     banned_territories: Vec::new(),
-                    npcs: vec![crate::data::spawn_data::NpcSpawnDef {
+                    npcs: vec![data::spawn_data::NpcSpawnDef {
                         npc_id: 20001,
                         count: 1,
-                        loc: Some(crate::data::spawn_data::FixedLoc {
+                        loc: Some(data::spawn_data::FixedLoc {
                             x: 0,
                             y: 0,
                             z: 0,
@@ -185,7 +185,7 @@ fn no_spawns_places_nothing() {
 #[test]
 fn the_server_news_is_the_alternative_to_a_clan_notice() {
     let (mut world, ..) = test_world();
-    world.data.root = crate::data::DIST_GAME.to_string();
+    world.data.root = data::DIST_GAME.to_string();
     let mut rx = ingame_player(&mut world, 1, 100, 0, 0, 0);
     drain(&mut rx);
 

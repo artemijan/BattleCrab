@@ -1,17 +1,17 @@
 //! Soulshot/spiritshot/fishshot charging, the auto-shot toggle and the
 //! shot visual broadcast.
 
-use crate::data::item_data::kinds::ItemHandler;
 use crate::game_loop::character::inventory;
 use crate::game_loop::helpers::is_dead;
 use crate::game_loop::helpers::send_to_client;
 use crate::game_loop::net::broadcast;
 use crate::game_loop::space::position::maybe_position;
-use crate::model::inventory::Inventory;
-use crate::network::server_packets;
-use crate::network::server_packets::SmParam;
-use crate::network::server_packets::sm_ids;
 use crate::world::World;
+use data::item_data::kinds::ItemHandler;
+use data::model::inventory::Inventory;
+use network::server_packets;
+use network::server_packets::SmParam;
+use network::server_packets::sm_ids;
 
 /// The Golden Fishing Shot, `FishShots`' "Gold Fish Shot".
 const GOLD_FISH_SHOT: i32 = 29186;
@@ -25,7 +25,7 @@ const GOLD_FISH_SHOT: i32 = 29186;
 pub(crate) fn add_auto_shot(world: &mut World, object_id: i32, item_id: i32) {
     if let Some(p) = world
         .objects
-        .get_component_mut::<crate::model::Player>(&object_id)
+        .get_component_mut::<data::model::Player>(&object_id)
         && !p.auto_shots.contains(&item_id)
     {
         p.auto_shots.push(item_id);
@@ -43,7 +43,7 @@ pub(crate) fn add_auto_shot(world: &mut World, object_id: i32, item_id: i32) {
 pub(crate) fn remove_auto_shot(world: &mut World, object_id: i32, item_id: i32) -> bool {
     world
         .objects
-        .get_component_mut::<crate::model::Player>(&object_id)
+        .get_component_mut::<data::model::Player>(&object_id)
         .is_some_and(|p| {
             let before = p.auto_shots.len();
             p.auto_shots.retain(|&id| id != item_id);
@@ -91,7 +91,7 @@ pub(crate) fn disable_auto_shots_all(world: &mut World, object_id: i32) {
     }
     if let Some(p) = world
         .objects
-        .get_component_mut::<crate::model::Player>(&object_id)
+        .get_component_mut::<data::model::Player>(&object_id)
     {
         p.auto_shots.clear();
     }
@@ -103,7 +103,7 @@ pub(crate) fn disable_auto_shots_all(world: &mut World, object_id: i32) {
 pub(crate) fn auto_shots(world: &World, object_id: i32) -> Vec<i32> {
     world
         .objects
-        .get_component::<crate::model::Player>(&object_id)
+        .get_component::<data::model::Player>(&object_id)
         .map(|p| p.auto_shots.clone())
         .unwrap_or_default()
 }
@@ -120,7 +120,7 @@ pub(crate) fn charge_shot(
     handler: ItemHandler,
     auto: bool,
 ) -> bool {
-    use crate::model::{Player, ShotType};
+    use data::model::{Player, ShotType};
 
     let physical = handler.is_soulshot();
     let shot_type = match handler {
@@ -143,7 +143,7 @@ pub(crate) fn charge_shot(
     let Some(weapon_item_id) = world
         .objects
         .get_component::<Inventory>(&object_id)
-        .map(|inv| inv.paperdoll_item_id(crate::model::inventory::PaperdollSlot::RHand))
+        .map(|inv| inv.paperdoll_item_id(data::model::inventory::PaperdollSlot::RHand))
     else {
         return false;
     };
@@ -279,7 +279,7 @@ pub(crate) fn handle_request_auto_soul_shot(world: &mut World, client_id: u32, e
     if is_dead(world, object_id)
         || world
             .objects
-            .get_component::<crate::model::Player>(&object_id)
+            .get_component::<data::model::Player>(&object_id)
             .is_some_and(|p| p.store_type != 0)
         || crate::game_loop::character::requests::active_requester(world, object_id).is_some()
     {
@@ -390,7 +390,7 @@ pub(crate) fn handle_request_auto_soul_shot(world: &mut World, client_id: u32, e
         let weapon_item_id = world
             .objects
             .get_component::<Inventory>(&object_id)
-            .map(|inv| inv.paperdoll_item_id(crate::model::inventory::PaperdollSlot::RHand))
+            .map(|inv| inv.paperdoll_item_id(data::model::inventory::PaperdollSlot::RHand))
             .unwrap_or(0);
         let weapon_grade = world
             .data
@@ -454,7 +454,7 @@ fn summon_shot_charged(world: &World, summon_oid: i32, physical: bool, blessed: 
     }
     world
         .objects
-        .get_component::<crate::model::components::combat::ChargedShots>(&summon_oid)
+        .get_component::<data::model::components::combat::ChargedShots>(&summon_oid)
         .is_some_and(|c| if physical { c.soulshot } else { c.spiritshot })
 }
 
@@ -471,7 +471,7 @@ pub(crate) fn use_beast_shot(
     shot_item_id: i32,
     handler: ItemHandler,
 ) -> bool {
-    use crate::model::components::combat::ChargedShots;
+    use data::model::components::combat::ChargedShots;
 
     let physical = match handler {
         ItemHandler::BeastSoulShot => true,
@@ -645,14 +645,14 @@ pub(crate) fn recharge_shots(
 /// Java also asks that the item's default action be `FISHINGSHOT`; every item
 /// with this handler has it.
 pub(crate) fn charge_fish_shot(world: &mut World, object_id: i32, shot_item_id: i32) -> bool {
-    use crate::data::item_data::kinds::WeaponType;
-    use crate::model::{Player, ShotType};
+    use data::item_data::kinds::WeaponType;
+    use data::model::{Player, ShotType};
 
     // `weaponInst == null || weaponItem.getItemType() != FISHINGROD`.
     let weapon_item_id = world
         .objects
         .get_component::<Inventory>(&object_id)
-        .map(|inv| inv.paperdoll_item_id(crate::model::inventory::PaperdollSlot::RHand))
+        .map(|inv| inv.paperdoll_item_id(data::model::inventory::PaperdollSlot::RHand))
         .unwrap_or(0);
     if weapon_item_id == 0
         || world.data.item_data.weapon_type(weapon_item_id) != WeaponType::FishingRod
@@ -732,7 +732,7 @@ pub(crate) fn shot_visual(
     shot_item_id: i32,
     physical: bool,
 ) -> Vec<(i32, i32)> {
-    use crate::model::brooch_jewel::{active_ruby, active_sapphire};
+    use data::model::brooch_jewel::{active_ruby, active_sapphire};
     let jewel = world
         .objects
         .get_component::<Inventory>(&owner)

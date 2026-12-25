@@ -8,7 +8,7 @@
 //! port pays at the last step only, and each kind gives its own item.
 
 use crate::game_loop::quests::{QuestCtx, QuestScript};
-use crate::network::server_packets::quest_sounds;
+use network::server_packets::quest_sounds;
 
 pub const QUEST_NAME: &str = "Q10452_IsItEdible";
 

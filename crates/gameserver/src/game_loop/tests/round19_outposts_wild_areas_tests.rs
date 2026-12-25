@@ -10,8 +10,8 @@ use crate::game_loop::npc::npc_do_die;
 use crate::game_loop::quests;
 use crate::game_loop::skills::abnormal::has_buff;
 use crate::game_loop::space::position::pos_of;
-use crate::model::components::player::AdminFlags;
-use crate::model::npc::{AggroList, Npc};
+use data::model::components::player::AdminFlags;
+use data::model::npc::{AggroList, Npc};
 
 type Rx = UnboundedReceiver<bytes::Bytes>;
 
@@ -155,7 +155,7 @@ fn the_tyrannosaurus_finishes_its_hunt() {
     // A fresh spawn has no `TargetRef` yet (`set_ref` only rewrites one).
     world.objects.add_components(
         &trex,
-        crate::model::components::combat::TargetRef(Some(prey)),
+        data::model::components::combat::TargetRef(Some(prey)),
     );
     quests::notify_spell_finished(&mut world, trex, 22215, 6172, prey);
     assert!(is_dead(&world, prey), "the prey falls");

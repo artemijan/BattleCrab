@@ -2,14 +2,14 @@
 //! window's potions and scrolls (274 `for_npc` items on this dist). The pet
 //! casts the item's skills itself; the owner is told which.
 
-use crate::data::item_data::kinds::{EtcItemType, ItemHandler};
 use crate::game_loop::helpers;
 use crate::game_loop::skills;
-use crate::model::components::combat::Casting;
-use crate::model::inventory::PetInventory;
-use crate::model::skill::target::TargetType;
-use crate::network::server_packets::sm_ids;
 use crate::world::World;
+use data::item_data::kinds::{EtcItemType, ItemHandler};
+use data::model::components::combat::Casting;
+use data::model::inventory::PetInventory;
+use data::model::skill::target::TargetType;
+use network::server_packets::sm_ids;
 
 /// The handler's answer for a pet: `true` when a skill was used, which is
 /// what stamps the item's reuse and refreshes the pet window.
@@ -118,7 +118,7 @@ fn use_item_skills(world: &mut World, owner: i32, pet_oid: i32, item_object_id: 
         let summons_pet = skill
             .effects
             .iter()
-            .any(|e| matches!(e, crate::model::skill::effects::SkillEffect::SummonPet));
+            .any(|e| matches!(e, data::model::skill::effects::SkillEffect::SummonPet));
         if !summons_pet
             && crate::game_loop::skills::conditions::check_cast(
                 world,

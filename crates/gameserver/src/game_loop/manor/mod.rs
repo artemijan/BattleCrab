@@ -5,7 +5,7 @@
 //! this routes each request to its `ExShow*` display packet.
 //!
 //! Wired requests: 3 (`ExShowSeedInfo`) / 4 (`ExShowCropInfo`) show the
-//! castle's live production/procure ([`crate::model::manor::ManorState`]); 5
+//! castle's live production/procure ([`data::model::manor::ManorState`]); 5
 //! (`ExShowManorDefaultInfo`) the static catalogue reference table; 7
 //! (`ExShowSeedSetting`) / 8 (`ExShowCropSetting`) the owner's editable setup,
 //! plus the `RequestSetSeed`/`RequestSetCrop` write path back into the
@@ -32,16 +32,16 @@ use crate::game_loop::helpers::send_to_client;
 #[cfg(test)]
 use crate::game_loop::time::{MILLIS_PER_DAY, MILLIS_PER_HOUR, MILLIS_PER_MINUTE};
 #[cfg(test)]
-use crate::model::manor::ManorMode;
+use data::model::manor::ManorMode;
 #[cfg(test)]
 use schedule::{ModeTimes, boot_mode, next_mode_change_millis};
 
 use tracing::warn;
 
-use crate::model::components::player::LastFolkNpc;
+use data::model::components::player::LastFolkNpc;
 
-use crate::network::server_packets::{self, sm_ids};
 use crate::world::World;
+use network::server_packets::{self, sm_ids};
 
 use crate::game_loop::npc::npc_id_of;
 
@@ -182,7 +182,7 @@ fn chamberlain_manor_bypass(world: &mut World, r: &ManorRequest, npc_castle: i32
     // `isOwner`: a GM, or a member of the clan holding the castle.
     let owner = world
         .objects
-        .get_component::<crate::model::Player>(&r.player)
+        .get_component::<data::model::Player>(&r.player)
         .is_some_and(|p| {
             p.is_gm(&world.data)
                 || (p.clan_id != 0 && castle_owner_clan_id(world, npc_castle) == Some(p.clan_id))
@@ -349,7 +349,7 @@ fn sell_crop_entries(
 ) -> Vec<server_packets::SellCropEntry> {
     let Some(inventory) = world
         .objects
-        .get_component::<crate::model::inventory::Inventory>(&player)
+        .get_component::<data::model::inventory::Inventory>(&player)
     else {
         return Vec::new();
     };

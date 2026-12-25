@@ -11,7 +11,7 @@
 //! click opens the race's popup.
 
 use crate::game_loop::quests::{QuestCtx, QuestScript};
-use crate::network::server_packets::quest_sounds;
+use network::server_packets::quest_sounds;
 
 pub const QUEST_NAME: &str = "Q10331_StartOfFate";
 
@@ -104,7 +104,7 @@ impl Q10331StartOfFate {
         // awakened class at any step. Only what the masters' menus offer goes
         // through here: a first-transfer class whose parent is the current
         // class, on the steps where the masters talk (cond 3 to 8).
-        let direct_child = crate::model::class_names::class_parent(new_class) == Some(current)
+        let direct_child = data::model::class_names::class_parent(new_class) == Some(current)
             && CLASS_CHANGE_HTML.iter().any(|&(id, _)| id == new_class);
         if !direct_child || !(3..=8).contains(&ctx.cond()) {
             let message = format!(

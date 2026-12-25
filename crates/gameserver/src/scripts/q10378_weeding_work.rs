@@ -5,7 +5,7 @@
 //! F176 on the start button. F222: it paid at any step.
 
 use crate::game_loop::quests::{QuestCtx, QuestScript};
-use crate::network::server_packets::quest_sounds;
+use network::server_packets::quest_sounds;
 
 const DADFENA: i32 = 33697;
 const MANDRAGORA_OF_JOY_AND_SORROW: i32 = 23210;

@@ -1,17 +1,17 @@
 use super::CLAN_ADVENT_SKILL_ID;
 use super::CLAN_ADVENT_SKILL_LEVEL;
-use crate::db::DbCommand;
 use crate::game_loop::admin::refresh_skill_list;
 use crate::game_loop::clans::clan_of;
 use crate::game_loop::helpers;
 use crate::game_loop::skills::abnormal::has_buff;
 use crate::game_loop::skills::skill_by_id;
-use crate::model::Player;
-use crate::model::components::skills::ClanSkills;
-use crate::network::server_packets;
-use crate::network::server_packets::SmParam;
-use crate::network::server_packets::sm_ids;
 use crate::world::World;
+use data::model::Player;
+use data::model::components::skills::ClanSkills;
+use db::DbCommand;
+use network::server_packets;
+use network::server_packets::SmParam;
+use network::server_packets::sm_ids;
 
 /// The clan's member object-ids that are currently online (leader included).
 pub(crate) fn online_members(world: &World, clan_id: i32) -> Vec<i32> {
@@ -231,7 +231,7 @@ fn member_sub_pledge_skills(world: &World, clan_id: i32, member_oid: i32) -> Vec
     };
     let pledge_type = world
         .objects
-        .get_component::<crate::model::Player>(&member_oid)
+        .get_component::<data::model::Player>(&member_oid)
         .map_or(0, |p| p.pledge_type);
     if pledge_type != 0 && !clan.sub_pledges.contains_key(&pledge_type) {
         return Vec::new();
@@ -401,7 +401,7 @@ fn castle_side_skills(world: &World, member_oid: i32, residence_id: i32) -> Vec<
     let Some(p) = world.objects.get_component::<Player>(&member_oid) else {
         return Vec::new();
     };
-    let dark = castle.side == crate::model::castle::CastleSide::Dark;
+    let dark = castle.side == data::model::castle::CastleSide::Dark;
     let protection = if dark { dark_protection } else { light };
     if p.clan_leader || p.pledge_type == 100 {
         vec![if dark { darkness } else { splendor }, protection]
@@ -501,7 +501,7 @@ pub(crate) fn force_new_leader(world: &mut World, clan_id: i32, new_leader: i32)
             p.clan_leader = is_leader;
             // `getClanPrivileges().enableAll()` / `disableAll()`.
             p.clan_privs = if is_leader {
-                crate::model::clan::ALL_CLAN_PRIVILEGES
+                data::model::clan::ALL_CLAN_PRIVILEGES
             } else {
                 0
             };

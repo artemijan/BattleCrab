@@ -15,7 +15,7 @@
 //! `isInsideRadius2D`; the height between Gumiel and it does not count.
 
 use crate::game_loop::quests::{QuestCtx, QuestScript, QuestType};
-use crate::model::quest::state;
+use data::model::quest::state;
 
 pub const QUEST_NAME: &str = "Q00457_LostAndFound";
 

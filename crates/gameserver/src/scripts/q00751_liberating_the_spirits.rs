@@ -8,7 +8,7 @@
 use super::guillotine_fortress::SCALDISECT;
 use super::q10751_winds_of_fate_encounters::TOP_CENTER;
 use crate::game_loop::quests::{QuestCtx, QuestScript, QuestType};
-use crate::model::quest::state;
+use data::model::quest::state;
 
 const RODERIK: i32 = 30631;
 const DEADMANS_FLESH: i32 = 34971;

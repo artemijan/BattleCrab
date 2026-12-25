@@ -16,7 +16,7 @@ use crate::game_loop::npc::ai::set_walking;
 use crate::game_loop::quests::{QuestCtx, QuestScript};
 use crate::game_loop::space::position::pos_of;
 use crate::game_loop::space::zones::players_in_zone;
-use crate::network::server_packets::sm_ids;
+use network::server_packets::sm_ids;
 
 pub const TEMPLATE_ID: i32 = 259;
 
@@ -77,7 +77,7 @@ fn gate(ctx: &mut QuestCtx, world: i32, zone: i32, to: Spot, above: i32) -> bool
         let teleporting = ctx
             .world
             .objects
-            .get_component::<crate::model::Player>(&player)
+            .get_component::<data::model::Player>(&player)
             .is_none_or(|p| p.teleporting);
         if players.contains(&player) && !teleporting && !ctx.is_oid_dead(player) {
             crate::game_loop::combat::death::teleport_player(ctx.world, player, to.0, to.1, to.2);

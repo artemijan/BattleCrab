@@ -2,7 +2,6 @@
 //! turn potions into better ones; the Alchemy Cube melts anything with a price
 //! down to Air Stones.
 
-use crate::enums::Race;
 use crate::game_loop::character::inventory::{self, added_changes, send_inventory_update};
 use crate::game_loop::helpers::{
     is_gm, player, player_race, send_sm_bare_to_client, send_to_client,
@@ -10,10 +9,11 @@ use crate::game_loop::helpers::{
 use crate::game_loop::skills::cast::known_skill_level;
 use crate::game_loop::space::position::maybe_position;
 use crate::game_loop::stats::weight::{validate_capacity, validate_weight};
-use crate::model::inventory::Inventory;
-use crate::network::server_packets::{self, CubeOutcome, CubeShare, sm_ids};
 use crate::world::World;
 use commons::network::PacketReader;
+use data::enums::Race;
+use data::model::inventory::Inventory;
+use network::server_packets::{self, CubeOutcome, CubeShare, sm_ids};
 
 const ALCHEMY_CUBE: i32 = 17943;
 /// The flash when a Tempest Stone comes with the Air Stones.
@@ -267,7 +267,7 @@ fn flash(world: &World, oid: i32) {
     let target = (oid, pos.x, pos.y, pos.z);
     let ground = world
         .objects
-        .get_component::<crate::model::components::space::GroundSkillTarget>(&oid)
+        .get_component::<data::model::components::space::GroundSkillTarget>(&oid)
         .map(|g| (g.x, g.y, g.z));
     let packet = server_packets::magic_skill_use(
         p,

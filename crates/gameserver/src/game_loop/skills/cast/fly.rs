@@ -4,11 +4,11 @@
 
 use crate::game_loop::space::position;
 use crate::game_loop::space::position::maybe_position;
-use crate::model::Player;
-use crate::model::components;
-use crate::model::skill::Skill;
-use crate::model::skill::target::SkillFly;
 use crate::world::World;
+use data::model::Player;
+use data::model::components;
+use data::model::skill::Skill;
+use data::model::skill::target::SkillFly;
 
 /// Port of `SkillCaster.handleSkillFly`: work out the landing point,
 /// geo-validate it, drop the caster's intention and slide it there.
@@ -27,7 +27,7 @@ pub(super) fn handle_skill_fly(
     };
     use std::f64::consts::PI;
     let offset = position::heading_offset;
-    let mut fly_type = crate::enums::FlyType::Charge;
+    let mut fly_type = data::enums::FlyType::Charge;
     let (x, y, z) = match fly {
         SkillFly::ToTarget if caster_oid == target_oid => {
             // `course = 180°` on top of the `Math.PI` already in the formula:
@@ -42,7 +42,7 @@ pub(super) fn handle_skill_fly(
         }
         // No course: `Math.PI + heading` is straight back.
         SkillFly::Back => {
-            fly_type = crate::enums::FlyType::WarpBack;
+            fly_type = data::enums::FlyType::WarpBack;
             offset(&from, from.heading, 0.0, skill.cast_range as f64)
         }
         SkillFly::TargetLeft | SkillFly::TargetRight => {
@@ -91,7 +91,7 @@ pub(super) fn handle_skill_fly(
         .objects
         .remove_component::<components::combat::Intent>(&caster_oid);
 
-    let timing = crate::model::skill::effects::FlyTiming {
+    let timing = data::model::skill::effects::FlyTiming {
         animation_speed: 333,
         ..Default::default()
     };

@@ -4,8 +4,8 @@
 use super::*;
 
 use crate::game_loop::moderation::punishment;
-use crate::model::punishment::{PunishmentAffect, PunishmentType};
-use crate::network::client_packets::session::HardwareInfo;
+use data::model::punishment::{PunishmentAffect, PunishmentType};
+use network::client_packets::session::HardwareInfo;
 
 /// A full `RequestHardWareInfo` body in Java's `readImpl` layout, unknown
 /// fields included.

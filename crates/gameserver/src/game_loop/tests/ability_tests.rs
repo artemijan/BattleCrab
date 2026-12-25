@@ -2,10 +2,10 @@
 
 use super::*;
 use crate::game_loop::skills::ability;
-use crate::model::components::player::{ABILITY_POINTS_USED_MAIN_CLASS, PlayerVariables};
-use crate::model::components::skills::{AbilityLearnRequest, SkillBook};
-use crate::network::client_packets::ex_opcodes as exop;
-use crate::network::server_packets::sm_ids;
+use data::model::components::player::{ABILITY_POINTS_USED_MAIN_CLASS, PlayerVariables};
+use data::model::components::skills::{AbilityLearnRequest, SkillBook};
+use network::client_packets::ex_opcodes as exop;
+use network::server_packets::sm_ids;
 
 const PLAYER: i32 = 7521;
 const HUMAN: i32 = 0;

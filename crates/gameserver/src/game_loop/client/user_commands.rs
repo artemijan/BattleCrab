@@ -17,12 +17,12 @@ use crate::game_loop::clans::clan_of;
 use crate::game_loop::helpers::{send_message, send_sm_to_client as send_sm};
 use crate::game_loop::{helpers, npc, skills};
 
-use crate::model::components::combat::Casting;
-use crate::model::components::space::Position;
-use crate::network::client_packets as cp;
-use crate::network::server_packets::{self, SmParam, sm_ids};
 use crate::session::ClientSession;
 use crate::world::World;
+use data::model::components::combat::Casting;
+use data::model::components::space::Position;
+use network::client_packets as cp;
+use network::server_packets::{self, SmParam, sm_ids};
 
 /// `Util.checkIfInRange(200, this, pet, true)` — how close the mount must be.
 const MOUNT_RANGE: f64 = 200.0;
@@ -88,7 +88,7 @@ pub(crate) fn handle_bypass_user_cmd(world: &mut World, client_id: u32, body: &[
             // players get silence.
             let is_gm = world
                 .objects
-                .get_component::<crate::model::Player>(&object_id)
+                .get_component::<data::model::Player>(&object_id)
                 .is_some_and(|p| p.is_gm(&world.data));
             if is_gm {
                 send_message(
@@ -137,7 +137,7 @@ fn loc(world: &World, client_id: u32, object_id: i32) {
 fn unstuck(world: &mut World, client_id: u32, object_id: i32) {
     let Some((jailed, neutral)) = world
         .objects
-        .get_component::<crate::model::Player>(&object_id)
+        .get_component::<data::model::Player>(&object_id)
         .map(|p| (p.jailed, !p.is_good && !p.is_evil))
     else {
         return;
@@ -185,7 +185,7 @@ fn unstuck(world: &mut World, client_id: u32, object_id: i32) {
     let (is_gm, interval) = {
         let Some(p) = world
             .objects
-            .get_component::<crate::model::Player>(&object_id)
+            .get_component::<data::model::Player>(&object_id)
         else {
             return;
         };
@@ -241,7 +241,7 @@ fn unstuck(world: &mut World, client_id: u32, object_id: i32) {
         helpers::send_action_failed(world, client_id);
         world
             .objects
-            .remove_component::<crate::model::components::combat::Intent>(&object_id);
+            .remove_component::<data::model::components::combat::Intent>(&object_id);
         return;
     }
     if interval > 100 {
@@ -274,8 +274,8 @@ fn time(world: &World, client_id: u32) {
 /// the hour, the zero-padded minute, and the night variant of the string after
 /// dark (Java `GameTimeTaskManager.isNight()`).
 pub(in crate::game_loop) fn time_message(now_millis: i64) -> (i16, String, String) {
-    let t = crate::model::game_time::game_time_minutes_at(now_millis);
-    let message = if crate::model::game_time::is_night_at(now_millis) {
+    let t = data::model::game_time::game_time_minutes_at(now_millis);
+    let message = if data::model::game_time::is_night_at(now_millis) {
         sm_ids::THE_CURRENT_TIME_IS_S1_S2_2
     } else {
         sm_ids::THE_CURRENT_TIME_IS_S1_S2
@@ -290,7 +290,7 @@ pub(in crate::game_loop) fn time_message(now_millis: i64) -> (i16, String, Strin
 /// Port of `usercommandhandlers/PartyInfo.java`: the header, the loot rule (only
 /// when in a party), and Java's trailing blank line.
 fn party_info(world: &World, client_id: u32, object_id: i32) {
-    use crate::model::party::LootRule;
+    use data::model::party::LootRule;
 
     let mut messages = vec![sm_ids::PARTY_INFORMATION];
     if let Some(rule) = crate::game_loop::party::command_channel::party_id_of(world, object_id)
@@ -469,7 +469,7 @@ fn channel_info(world: &World, client_id: u32, object_id: i32) {
             let leader = p.leader();
             let name = world
                 .objects
-                .get_component::<crate::model::Player>(&leader)
+                .get_component::<data::model::Player>(&leader)
                 .map(|pl| pl.name.clone())
                 .unwrap_or_default();
             (name, leader, p.members.len() as i32)
@@ -477,7 +477,7 @@ fn channel_info(world: &World, client_id: u32, object_id: i32) {
         .collect();
     let leader_name = world
         .objects
-        .get_component::<crate::model::Player>(&cc.leader)
+        .get_component::<data::model::Player>(&cc.leader)
         .map(|p| p.name.clone())
         .unwrap_or_default();
     let member_count = parties.iter().map(|(_, _, n)| n).sum::<i32>();
@@ -519,7 +519,7 @@ fn siege_status(world: &World, client_id: u32, object_id: i32) {
     };
     let Some(player) = world
         .objects
-        .get_component::<crate::model::Player>(&object_id)
+        .get_component::<data::model::Player>(&object_id)
     else {
         return;
     };
@@ -533,15 +533,15 @@ fn siege_status(world: &World, client_id: u32, object_id: i32) {
     let Some(castle_id) = world
         .sieges
         .values()
-        .filter(|s| s.in_progress && !crate::data::zone_data::is_fort(s.castle_id))
+        .filter(|s| s.in_progress && !data::zone_data::is_fort(s.castle_id))
         .filter(|s| {
             s.clans.iter().any(|c| {
                 c.clan_id == clan_id
                     && matches!(
                         c.kind,
-                        crate::model::siege::SiegeClanType::Attacker
-                            | crate::model::siege::SiegeClanType::Defender
-                            | crate::model::siege::SiegeClanType::Owner
+                        data::model::siege::SiegeClanType::Attacker
+                            | data::model::siege::SiegeClanType::Defender
+                            | data::model::siege::SiegeClanType::Owner
                     )
             })
         })
@@ -590,20 +590,21 @@ fn online_clan_members(world: &World, clan_id: i32, castle_id: i32) -> Vec<(Stri
             continue;
         };
         let oid = s.player_object_id();
-        let Some(p) = world.objects.get_component::<crate::model::Player>(&oid) else {
+        let Some(p) = world.objects.get_component::<data::model::Player>(&oid) else {
             continue;
         };
         if p.clan_id != clan_id {
             continue;
         }
-        let inside = world
-            .objects
-            .get_component::<Position>(&oid)
-            .is_some_and(|pos| {
-                world.data.zone_data.zones_at(pos.x, pos.y, pos.z).any(|z| {
-                    z.kind == crate::data::zone_data::ZoneKind::Siege && z.castle_id == castle_id
-                })
-            });
+        let inside =
+            world
+                .objects
+                .get_component::<Position>(&oid)
+                .is_some_and(|pos| {
+                    world.data.zone_data.zones_at(pos.x, pos.y, pos.z).any(|z| {
+                        z.kind == data::zone_data::ZoneKind::Siege && z.castle_id == castle_id
+                    })
+                });
         out.push((p.name.clone(), inside));
     }
     out
@@ -615,7 +616,7 @@ fn clan_penalty(world: &World, client_id: u32, object_id: i32) {
     let now = commons::util::now_millis();
     let Some(player) = world
         .objects
-        .get_component::<crate::model::Player>(&object_id)
+        .get_component::<data::model::Player>(&object_id)
     else {
         return;
     };
@@ -667,7 +668,7 @@ fn clan_penalty(world: &World, client_id: u32, object_id: i32) {
 /// record (Java reads the command user's own match counts but the **target's**
 /// points — a quirk kept), plus this week's remaining matches.
 fn olympiad_stat(world: &World, client_id: u32, object_id: i32) {
-    if !crate::model::olympiad::OLYMPIAD_ENABLED {
+    if !data::model::olympiad::OLYMPIAD_ENABLED {
         send_sm(
             world,
             client_id,
@@ -680,7 +681,7 @@ fn olympiad_stat(world: &World, client_id: u32, object_id: i32) {
     let target = crate::game_loop::combat::target::current(world, object_id).filter(|oid| {
         world
             .objects
-            .get_component::<crate::model::Player>(oid)
+            .get_component::<data::model::Player>(oid)
             .is_some_and(|p| p.is_noble)
     });
     let Some(target) = target else {
@@ -726,7 +727,7 @@ fn olympiad_stat(world: &World, client_id: u32, object_id: i32) {
 fn my_birthday(world: &World, client_id: u32, object_id: i32) {
     let Some(player) = world
         .objects
-        .get_component::<crate::model::Player>(&object_id)
+        .get_component::<data::model::Player>(&object_id)
     else {
         return;
     };
@@ -755,7 +756,7 @@ fn my_birthday(world: &World, client_id: u32, object_id: i32) {
 /// is *already* mounted dismounts instead (Java's `else if (isMounted())`
 /// branch, with its NO_LANDING and hungry guards).
 pub(crate) fn mount(world: &mut World, client_id: u32, object_id: i32) {
-    use crate::model::Player;
+    use data::model::Player;
 
     if world
         .objects
@@ -808,7 +809,7 @@ pub(crate) fn mount(world: &mut World, client_id: u32, object_id: i32) {
     };
     // `&& !isBetrayed()` — the *player's* flag closes the mount branch.
     if crate::game_loop::skills::abnormal::flags_of(world, object_id)
-        & crate::model::skill::effect_flag::BETRAYED
+        & data::model::skill::effect_flag::BETRAYED
         != 0
     {
         return;
@@ -837,7 +838,7 @@ pub(crate) fn mount(world: &mut World, client_id: u32, object_id: i32) {
     // *owner's* attack stance, so the next rung's message is never reached.
     if in_combat(world, object_id)
         || crate::game_loop::skills::abnormal::flags_of(world, pet)
-            & crate::model::skill::effect_flag::ROOTED
+            & data::model::skill::effect_flag::ROOTED
             != 0
     {
         refuse(world, sm_ids::YOU_CANNOT_USE_A_MOUNT_THAT_IS_IN_BATTLE);
@@ -871,7 +872,7 @@ pub(crate) fn mount(world: &mut World, client_id: u32, object_id: i32) {
     const COMBAT_FLAG: i32 = 9819;
     if world
         .objects
-        .get_component::<crate::model::inventory::Inventory>(&object_id)
+        .get_component::<data::model::inventory::Inventory>(&object_id)
         .is_some_and(|inv| inv.count_of(COMBAT_FLAG) > 0)
     {
         helpers::send_action_failed(world, client_id);
@@ -899,7 +900,7 @@ pub(crate) fn mount(world: &mut World, client_id: u32, object_id: i32) {
     // dismount can `storePetFood` the drained gauge back onto the collar row.
     let collar = world
         .objects
-        .get_component::<crate::model::components::summons::PetOf>(&pet)
+        .get_component::<data::model::components::summons::PetOf>(&pet)
         .map_or(0, |p| p.collar_object_id);
     if crate::game_loop::admin::mounts::mount_player(world, object_id, pet_npc_id, mount_type) {
         if let Some(p) = world.objects.get_component_mut::<Player>(&object_id) {

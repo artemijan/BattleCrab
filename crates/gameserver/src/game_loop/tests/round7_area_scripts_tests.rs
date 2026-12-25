@@ -6,17 +6,17 @@ use super::crystal_caverns_tests::stand;
 use super::talking_island_tests::{PLAYER, SPOT, npc_here, ti_world};
 
 use super::*;
-use crate::data::zone_data::ZoneKind;
 use crate::game_loop::helpers::is_dead;
 use crate::game_loop::npc::minions::count_spawned_minions;
 use crate::game_loop::npc::{npc_do_die, spawn_npc_at};
-use crate::model::components::player::AdminFlags;
+use data::model::components::player::AdminFlags;
+use data::zone_data::ZoneKind;
 
 type Rx = UnboundedReceiver<bytes::Bytes>;
 
 fn world_of(level: i32) -> (World, Rx) {
     let (mut world, rx) = ti_world(level);
-    world.data.root = crate::data::DIST_GAME.to_string();
+    world.data.root = data::DIST_GAME.to_string();
     let flags = AdminFlags {
         invul: true,
         ..Default::default()
@@ -232,7 +232,7 @@ fn gainak_goes_to_war_every_two_to_three_hours() {
     let (mut world, mut rx) = world_of(99);
     let zone = |id: i32| world.data.zone_data.by_id(id).cloned().unwrap();
     let (siege, town) = (zone(60019), zone(60020));
-    let inside = |z: &crate::data::zone_data::Zone, (x, y, h): (i32, i32, i32)| z.contains(x, y, h);
+    let inside = |z: &data::zone_data::Zone, (x, y, h): (i32, i32, i32)| z.contains(x, y, h);
     assert!(inside(&town, TOWN) && !inside(&siege, TOWN));
     assert!(inside(&siege, BATTLEFIELD) && !inside(&town, BATTLEFIELD));
 

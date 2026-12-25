@@ -3,10 +3,10 @@
 //! the place Java sends it.
 
 use super::*;
-use crate::data::item_data::kinds::{CrystalType, ItemKind};
-use crate::data::item_data::template::ItemTemplate;
-use crate::network::client_packets::ex_opcodes as exop;
-use crate::network::server_packets::opcodes as sop;
+use data::item_data::kinds::{CrystalType, ItemKind};
+use data::item_data::template::ItemTemplate;
+use network::client_packets::ex_opcodes as exop;
+use network::server_packets::opcodes as sop;
 
 const PLAYER: i32 = 7991;
 /// Far past any test run: an account premium that has not run out.
@@ -66,8 +66,8 @@ fn the_wear_bypass_sends_the_try_on_list() {
             name: "Tunic".into(),
             kind: ItemKind::Armor,
             crystal_type,
-            body_part: crate::data::item_data::SLOT_CHEST,
-            type1: crate::data::item_data::TYPE1_SHIELD_ARMOR,
+            body_part: data::item_data::SLOT_CHEST,
+            type1: data::item_data::TYPE1_SHIELD_ARMOR,
             type2: 1,
             ..ItemTemplate::for_test()
         });
@@ -75,15 +75,15 @@ fn the_wear_bypass_sends_the_try_on_list() {
     world
         .data
         .buy_lists
-        .insert_for_test(crate::data::buy_list_data::BuyList {
+        .insert_for_test(data::buy_list_data::BuyList {
             list_id: WEAR_LIST,
             npcs: vec![],
             products: vec![
-                crate::data::buy_list_data::Product::unlimited(TUNIC, 100, 0),
+                data::buy_list_data::Product::unlimited(TUNIC, 100, 0),
                 // Above a no-expertise character's grade.
-                crate::data::buy_list_data::Product::unlimited(D_TUNIC, 100, 0),
+                data::buy_list_data::Product::unlimited(D_TUNIC, 100, 0),
                 // Not equipable (the shop's potion).
-                crate::data::buy_list_data::Product::unlimited(1061, 10, 0),
+                data::buy_list_data::Product::unlimited(1061, 10, 0),
             ],
         });
 
@@ -101,7 +101,7 @@ fn the_wear_bypass_sends_the_try_on_list() {
     w.write_i16(1);
     w.write_i32(TUNIC);
     w.write_i16(1);
-    w.write_i64(crate::data::item_data::SLOT_CHEST);
+    w.write_i64(data::item_data::SLOT_CHEST);
     w.write_i64(10);
     let want = w.into_bytes();
     assert!(

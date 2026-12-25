@@ -7,7 +7,7 @@
 
 use super::quest_kinds::faction_daily::{SHUMADRIBA, ShumadribaDaily};
 use crate::game_loop::quests::{QuestCtx, QuestScript};
-use crate::network::server_packets::quest_sounds;
+use network::server_packets::quest_sounds;
 
 const MONSTERS: [i32; 4] = [23727, 23728, 23729, 23750];
 const ELIMINATE_THE_GIANT: i32 = 92411;

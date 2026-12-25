@@ -4,8 +4,8 @@
 
 use super::*;
 use crate::game_loop::space::position::{pos_of, region_cell_of, set_position};
-use crate::model::region::{WORLD_X_MAX, WORLD_X_MIN, WORLD_Y_MAX, WORLD_Y_MIN};
-use crate::model::skill::effects::SkillEffect;
+use data::model::region::{WORLD_X_MAX, WORLD_X_MIN, WORLD_Y_MAX, WORLD_Y_MIN};
+use data::model::skill::effects::SkillEffect;
 
 /// Java's region array spans `(x >> 11) + OFFSET_X` in `0..=REGIONS_X`, so the
 /// last 2048-unit column past `WORLD_X_MAX` is still on the grid; the spawn
@@ -16,21 +16,21 @@ fn the_region_grid_ends_at_the_map_edges() {
         (WORLD_X_MIN, WORLD_X_MAX, WORLD_Y_MIN, WORLD_Y_MAX),
         (-294_912, 294_912, -262_144, 294_912)
     );
-    assert!(crate::model::region::on_region_grid(
+    assert!(data::model::region::on_region_grid(
         WORLD_X_MIN,
         WORLD_Y_MIN
     ));
-    assert!(crate::model::region::on_region_grid(296_959, 296_959));
-    assert!(!crate::model::region::on_region_grid(296_960, 0));
-    assert!(!crate::model::region::on_region_grid(WORLD_X_MIN - 1, 0));
-    assert!(!crate::model::region::on_region_grid(0, WORLD_Y_MIN - 1));
+    assert!(data::model::region::on_region_grid(296_959, 296_959));
+    assert!(!data::model::region::on_region_grid(296_960, 0));
+    assert!(!data::model::region::on_region_grid(WORLD_X_MIN - 1, 0));
+    assert!(!data::model::region::on_region_grid(0, WORLD_Y_MIN - 1));
 
     assert_eq!(
-        crate::model::region::pull_inside_world(WORLD_X_MAX + 1, WORLD_Y_MIN - 1),
+        data::model::region::pull_inside_world(WORLD_X_MAX + 1, WORLD_Y_MIN - 1),
         (WORLD_X_MAX - 5000, WORLD_Y_MIN + 5000)
     );
     assert_eq!(
-        crate::model::region::pull_inside_world(WORLD_X_MAX, WORLD_Y_MIN),
+        data::model::region::pull_inside_world(WORLD_X_MAX, WORLD_Y_MIN),
         (WORLD_X_MAX, WORLD_Y_MIN),
         "the edge itself stays"
     );
@@ -49,7 +49,7 @@ fn a_player_off_the_grid_goes_back_to_the_last_server_position() {
     assert_eq!(pos_of(&world, 3001), Some((WORLD_X_MAX, 0, 0)));
     assert_eq!(
         region_cell_of(&world, 3001),
-        Some(crate::model::region::region_of(WORLD_X_MAX, 0, 0))
+        Some(data::model::region::region_of(WORLD_X_MAX, 0, 0))
     );
 }
 
@@ -63,7 +63,7 @@ fn an_npc_off_the_grid_is_deleted() {
     assert_eq!(region_cell_of(&world, NPC_OID), None);
     assert!(
         !world
-            .npcs_visible_from(crate::model::region::region_of(WORLD_X_MAX, 0, 0))
+            .npcs_visible_from(data::model::region::region_of(WORLD_X_MAX, 0, 0))
             .contains(&NPC_OID)
     );
 }
@@ -123,14 +123,14 @@ fn a_gm_gets_the_targetable_door_info() {
     let mut pl = ingame_player_access(&mut world, 2, 8902, 0);
     let door = crate::game_loop::npc::doors::spawn_door_for_test(
         &mut world,
-        test_door(27_000_001, crate::data::door_data::DoorOpenMethod::None),
+        test_door(27_000_001, data::door_data::DoorOpenMethod::None),
     );
     drain(&mut gm);
     drain(&mut pl);
     let expected = |world: &World, targetable: bool| {
         let d = world
             .objects
-            .get_component::<crate::model::door::Door>(&door)
+            .get_component::<data::model::door::Door>(&door)
             .unwrap();
         let t = world.data.door_data.get(d.door_id).unwrap();
         server_packets::static_object_info_door(
@@ -159,15 +159,15 @@ fn user_info_mask(pkt: &[u8]) -> [u8; 3] {
 fn last_user_info(pkts: &[Vec<u8>]) -> Option<[u8; 3]> {
     pkts.iter()
         .rev()
-        .find(|p| p[0] == crate::network::user_info::OPCODE_USER_INFO)
+        .find(|p| p[0] == network::user_info::OPCODE_USER_INFO)
         .map(|p| user_info_mask(p))
 }
 
-fn timed_buff(id: i32, effects: Vec<SkillEffect>) -> crate::model::skill::Skill {
-    crate::model::skill::Skill {
+fn timed_buff(id: i32, effects: Vec<SkillEffect>) -> data::model::skill::Skill {
+    data::model::skill::Skill {
         id,
         level: 1,
-        operate_type: crate::model::skill::target::OperateType::Active,
+        operate_type: data::model::skill::target::OperateType::Active,
         is_continuous: true,
         abnormal_time: 60,
         abnormal_type: format!("TYPE_{id}"),
@@ -211,7 +211,7 @@ fn a_speed_buff_sends_the_multiplier_block() {
     let (mut world, ..) = cast_test_world();
     let mut rx = ingame_caster(&mut world, 1, 3001, 0, 0);
     let mut pump = test_stat_modifier_effect();
-    pump.stat = crate::model::stats::Stat::RunSpeed;
+    pump.stat = data::model::stats::Stat::RunSpeed;
     let skill = timed_buff(27_002, vec![SkillEffect::StatModifier(pump)]);
     world.data.skill_data.insert_for_test(skill.clone());
     drain(&mut rx);

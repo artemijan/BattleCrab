@@ -18,9 +18,9 @@
 //! character state is memory-first in the game server, so there is no such
 //! thing as a safe character write from here, admin or not.
 
-use models::entity::accounts::{ActiveModel, Column, Entity};
-use models::sea_orm::ActiveValue::Set;
-use models::sea_orm::{
+use entities::entity::accounts::{ActiveModel, Column, Entity};
+use entities::sea_orm::ActiveValue::Set;
+use entities::sea_orm::{
     ColumnTrait, ConnectionTrait, DatabaseConnection, EntityTrait, QueryFilter, QueryResult, SqlErr,
 };
 
@@ -217,11 +217,11 @@ pub async fn list_masters(
                 characters: row.try_get("", "characters")?,
             })
         })
-        .collect::<Result<Vec<_>, models::sea_orm::DbErr>>()?;
+        .collect::<Result<Vec<_>, entities::sea_orm::DbErr>>()?;
 
     Ok((masters, total))
 }
-fn to_game_account(row: &QueryResult) -> Result<GameAccountInfo, models::sea_orm::DbErr> {
+fn to_game_account(row: &QueryResult) -> Result<GameAccountInfo, entities::sea_orm::DbErr> {
     Ok(GameAccountInfo {
         login: row.try_get("", "login")?,
         email: row.try_get("", "email")?,
@@ -240,7 +240,7 @@ const GAME_ACCOUNT_COLUMNS: &str = "a.login, a.email, a.\"accessLevel\" AS acces
 async fn game_accounts(
     db: &DatabaseConnection,
     sql: &str,
-    values: Vec<models::sea_orm::Value>,
+    values: Vec<entities::sea_orm::Value>,
 ) -> ApiResult<Vec<GameAccountInfo>> {
     let rows = db.query_all_raw(portable(db, sql, values)).await?;
     Ok(rows

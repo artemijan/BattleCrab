@@ -492,7 +492,7 @@ fn a_servitor_refuses_a_skill_it_does_not_have() {
 /// parse regression, so read the shipped file.
 #[test]
 fn the_real_action_data_binds_servitor_skills() {
-    let data = crate::data::ActionData::load_from(DIST);
+    let data = data::ActionData::load_from(DIST);
     // Action 1000 → skill 4079, one of the 13 reachable on this dist.
     assert_eq!(data.servitor_skill(1000), Some(4079));
     assert_eq!(
@@ -519,8 +519,8 @@ fn the_real_action_data_binds_servitor_skills() {
 /// though its NPC type isn't Attackable; a plain non-attackable NPC is not.
 #[test]
 fn a_servitor_can_be_feared() {
-    use crate::model::components::space::{Movement, Position};
-    use crate::model::skill::effects::SkillEffect;
+    use data::model::components::space::{Movement, Position};
+    use data::model::skill::effects::SkillEffect;
     let (mut world, _db, _l) = servitor_world();
     let _rx = ingame_caster(&mut world, CID, OWNER, 100, 200);
     let servitor = summon_servitor(&mut world, OWNER, PANTHER, 283, 1200, 0, 0).expect("summoned");
@@ -782,7 +782,7 @@ fn the_real_datapack_defaults_to_shared() {
 #[test]
 fn summon_except_master_scope_reaches_the_servitor_and_not_the_owner() {
     use crate::game_loop::skills::affect::targets_affected;
-    use crate::model::skill::target::AffectScope;
+    use data::model::skill::target::AffectScope;
 
     let (mut world, _db, _l) = servitor_world();
     let _rx = ingame_caster(&mut world, CID, OWNER, 0, 0);
@@ -829,7 +829,7 @@ fn summon_except_master_scope_reaches_the_servitor_and_not_the_owner() {
 /// casting speed.
 #[test]
 fn servitor_share_parses_its_fractions() {
-    use crate::model::stats::Stat;
+    use data::model::stats::Stat;
     let share = dist::skills()
         .get(1557, 1)
         .cloned()
@@ -850,7 +850,7 @@ fn servitor_share_parses_its_fractions() {
 /// P. Atk; the owner's own stats don't move, and the share goes with the buff.
 #[test]
 fn servitor_share_lends_the_owners_stats_to_the_servitor() {
-    use crate::model::stats::Stat;
+    use data::model::stats::Stat;
     let (mut world, _db, _l) = servitor_world();
     let _rx = ingame_caster(&mut world, CID, OWNER, 0, 0);
     let servitor = summon_servitor(&mut world, OWNER, PANTHER, 1, 1200, 0, 0).unwrap();
@@ -859,7 +859,7 @@ fn servitor_share_lends_the_owners_stats_to_the_servitor() {
     let p_atk = |world: &World, oid| {
         world
             .objects
-            .get_component::<crate::model::components::stats::CombatStats>(&oid)
+            .get_component::<data::model::components::stats::CombatStats>(&oid)
             .unwrap()
             .p_atk
     };
@@ -875,7 +875,7 @@ fn servitor_share_lends_the_owners_stats_to_the_servitor() {
 
     // `PlayerStat.onRecalculateStats`: the owner's next recompute carries
     // the servitor along.
-    let might = crate::model::skill::Skill {
+    let might = data::model::skill::Skill {
         id: 99_200,
         level: 1,
         is_continuous: true,

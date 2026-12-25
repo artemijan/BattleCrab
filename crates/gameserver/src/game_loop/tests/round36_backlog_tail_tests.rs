@@ -4,10 +4,10 @@
 
 use super::melee_variants_tests::{ATTACKER, CID, SWORD_ID, equip, melee_world};
 use super::*;
-use crate::model::PlayerIntent;
-use crate::model::components::combat::{AttackDormant, Intent};
-use crate::model::components::space::{Following, PathWait, Position, RegionCell};
-use crate::network::server_packets::opcodes;
+use data::model::PlayerIntent;
+use data::model::components::combat::{AttackDormant, Intent};
+use data::model::components::space::{Following, PathWait, Position, RegionCell};
+use network::server_packets::opcodes;
 
 const ME: i32 = 36_101;
 const FOLK: i32 = NPC_OID + 3_601;
@@ -47,7 +47,7 @@ fn a_blocked_plain_walk_stops_at_the_server_position() {
     // The walk a move click ordered (`setIntention(MOVE_TO)`).
     world
         .objects
-        .add_components(&ME, crate::model::components::combat::MoveToIntent);
+        .add_components(&ME, data::model::components::combat::MoveToIntent);
     drain(&mut rx);
 
     crate::game_loop::space::position::handle_cannot_move_anymore(

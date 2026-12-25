@@ -5,14 +5,14 @@ use crate::game_loop::helpers::instance_of;
 use crate::game_loop::net::broadcast;
 use crate::game_loop::space::position::maybe_position;
 use crate::game_loop::space::position::region_cell_of;
-use crate::model::components::space::Movement;
-use crate::model::components::space::RegionCell;
-use crate::model::components::stats::Vitals;
-use crate::model::npc::AggroList;
-use crate::model::npc::NpcAi;
-use crate::model::region::regions_adjacent;
-use crate::network::server_packets;
 use crate::world::World;
+use data::model::components::space::Movement;
+use data::model::components::space::RegionCell;
+use data::model::components::stats::Vitals;
+use data::model::npc::AggroList;
+use data::model::npc::NpcAi;
+use data::model::region::regions_adjacent;
+use network::server_packets;
 /// Stop a mob dead (remove its move, broadcast `StopMove`) — the NPC half of
 /// `AbstractAI.clientStopMoving(null)`.
 pub(crate) fn stop_npc(world: &mut World, npc_oid: i32) {
@@ -185,12 +185,12 @@ fn weigh_hate(world: &World, npc_oid: i32, target: i32) -> Hating {
     };
     let hidden = world
         .objects
-        .get_component::<crate::model::components::player::AdminFlags>(&target)
+        .get_component::<data::model::components::player::AdminFlags>(&target)
         .is_some_and(|f| f.hidden)
         || world
             .objects
-            .has_component::<crate::model::components::space::HiddenNpc>(&target);
-    let player_shielded = world.objects.has_component::<crate::model::Player>(&target)
+            .has_component::<data::model::components::space::HiddenNpc>(&target);
+    let player_shielded = world.objects.has_component::<data::model::Player>(&target)
         && (damage_message::is_invul(world, target)
             || spawn_protection::is_protected(world, target));
     let spawned = world.objects.has_component::<Vitals>(&target);
@@ -209,14 +209,14 @@ fn weigh_hate(world: &World, npc_oid: i32, target: i32) -> Hating {
 pub(crate) fn hate_holder(world: &World, attacker: i32) -> i32 {
     let summoner = world
         .objects
-        .get_component::<crate::model::components::summons::SummonerRef>(&attacker)
+        .get_component::<data::model::components::summons::SummonerRef>(&attacker)
         .map(|s| s.0)
-        .filter(|&s| world.objects.has_component::<crate::model::Player>(&s));
+        .filter(|&s| world.objects.has_component::<data::model::Player>(&s));
     match summoner {
         Some(player)
             if world
                 .objects
-                .has_component::<crate::model::npc::Npc>(&attacker)
+                .has_component::<data::model::npc::Npc>(&attacker)
                 && !crate::game_loop::combat::target::is_targetable(world, attacker) =>
         {
             player
@@ -328,8 +328,8 @@ pub(crate) fn release_npc_target_holders(world: &mut World, object_id: i32) -> V
 pub(crate) fn npcs_forget_object(
     world: &mut World,
     object_id: i32,
-    view_region: crate::model::region::RegionKey,
-    still_seen_from: Option<crate::model::region::RegionKey>,
+    view_region: data::model::region::RegionKey,
+    still_seen_from: Option<data::model::region::RegionKey>,
 ) {
     let parties = forget_parties(world, object_id, view_region, still_seen_from);
     for npc in parties.cast_aimers {
@@ -358,7 +358,7 @@ pub(crate) fn abort_npc_cast_aimed_at(world: &mut World, npc_oid: i32, object_id
     if object_id == 0
         || !world
             .objects
-            .get_component::<crate::model::components::combat::Casting>(&npc_oid)
+            .get_component::<data::model::components::combat::Casting>(&npc_oid)
             .is_some_and(|c| c.0.target_object_id == object_id)
     {
         return;
@@ -373,7 +373,7 @@ pub(crate) fn abort_npc_cast_aimed_at(world: &mut World, npc_oid: i32, object_id
 fn npc_has_nothing_selected(world: &World, npc_oid: i32) -> bool {
     if world
         .objects
-        .has_component::<crate::model::components::combat::TargetRef>(&npc_oid)
+        .has_component::<data::model::components::combat::TargetRef>(&npc_oid)
     {
         return crate::game_loop::combat::target::current(world, npc_oid).is_none();
     }
@@ -398,8 +398,8 @@ struct ForgetParties {
 fn forget_parties(
     world: &World,
     object_id: i32,
-    region: crate::model::region::RegionKey,
-    except_around: Option<crate::model::region::RegionKey>,
+    region: data::model::region::RegionKey,
+    except_around: Option<data::model::region::RegionKey>,
 ) -> ForgetParties {
     let mut parties = ForgetParties {
         cast_aimers: Vec::new(),
@@ -419,7 +419,7 @@ fn forget_parties(
         }
         if world
             .objects
-            .get_component::<crate::model::components::combat::Casting>(&npc)
+            .get_component::<data::model::components::combat::Casting>(&npc)
             .is_some_and(|c| c.0.target_object_id == object_id)
         {
             parties.cast_aimers.push(npc);

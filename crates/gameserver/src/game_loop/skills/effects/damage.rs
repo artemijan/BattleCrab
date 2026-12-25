@@ -8,16 +8,16 @@ use super::roll_physical_skill_crit;
 use super::skill_power_add;
 use super::skill_power_mul;
 use crate::game_loop::{helpers, npc, skills};
-use crate::model::components;
-use crate::model::components::stats::Vitals;
+use data::model::components;
+use data::model::components::stats::Vitals;
 
-use crate::model::formulas;
-use crate::model::skill::Skill;
-use crate::model::skill::active_buff::ActiveBuff;
-use crate::model::skill::effects::SkillEffect;
-use crate::network::server_packets;
 use crate::scheduler::ScheduledTask;
 use crate::world::World;
+use data::model::formulas;
+use data::model::skill::Skill;
+use data::model::skill::active_buff::ActiveBuff;
+use data::model::skill::effects::SkillEffect;
+use network::server_packets;
 
 /// `calcShldUse` applied to a **skill's** defence term (Java's
 /// `PhysicalAttack`/`EnergyAttack`/`calcBlowDamage` all share this shape).
@@ -60,7 +60,7 @@ pub(crate) fn target_p_def(world: &World, target_oid: i32) -> f64 {
     }
     world
         .objects
-        .get_component::<crate::model::door::Door>(&target_oid)
+        .get_component::<data::model::door::Door>(&target_oid)
         .and_then(|d| world.data.door_data.get(d.door_id))
         .map(|t| (t.p_def as f64).max(1.0))
         .unwrap_or(1.0)
@@ -137,7 +137,7 @@ fn attribute_mod_of(
     world: &World,
     caster_oid: i32,
     target_oid: i32,
-    skill_element: Option<(crate::model::stats::Element, f64)>,
+    skill_element: Option<(data::model::stats::Element, f64)>,
 ) -> f64 {
     let (attack, element) = match skill_element {
         Some((el, value)) => (element_stat(world, caster_oid, el, false) + value, el),
@@ -157,22 +157,22 @@ fn element_holder(world: &World, oid: i32) -> i32 {
 }
 
 /// `getAttackElement`: the weapon's attribute, else the strongest attack.
-fn attack_element(world: &World, oid: i32) -> Option<crate::model::stats::Element> {
+fn attack_element(world: &World, oid: i32) -> Option<data::model::stats::Element> {
     let oid = element_holder(world, oid);
     if let Some(mods) = world
         .objects
         .get_component::<components::stats::StatModifiers>(&oid)
     {
-        return crate::model::attributes::attack_element(mods);
+        return data::model::attributes::attack_element(mods);
     }
-    crate::model::attributes::strongest_attack(|el| element_stat(world, oid, el, false) as i32)
+    data::model::attributes::strongest_attack(|el| element_stat(world, oid, el, false) as i32)
 }
 
 /// What the NPC info pages print: `getAttackElement().name()`, its
 /// `getAttackElementValue`, and the six `getDefenseElementValue`s in
-/// [`Element::ALL`](crate::model::stats::Element::ALL) order.
+/// [`Element::ALL`](data::model::stats::Element::ALL) order.
 pub(crate) fn element_readout(world: &World, oid: i32) -> (&'static str, i32, [i32; 6]) {
-    use crate::model::stats::Element;
+    use data::model::stats::Element;
     let attack = attack_element(world, oid);
     let defence = Element::ALL.map(|el| element_stat(world, oid, el, true) as i32);
     (
@@ -191,7 +191,7 @@ pub(crate) fn element_readout(world: &World, oid: i32) -> (&'static str, i32, [i
 fn element_stat(
     world: &World,
     oid: i32,
-    element: crate::model::stats::Element,
+    element: data::model::stats::Element,
     defence: bool,
 ) -> f64 {
     let oid = element_holder(world, oid);
@@ -212,7 +212,7 @@ fn element_stat(
         .objects
         .get_component::<components::stats::StatModifiers>(&oid)
     {
-        return f64::from(crate::model::attributes::element_value(
+        return f64::from(data::model::attributes::element_value(
             mods, element, defence, base,
         ));
     }
@@ -222,11 +222,7 @@ fn element_stat(
 
 /// One stat's `(add, mul)` folded from an NPC's or a summon's active buffs —
 /// they keep no `StatModifiers`, so what a buff puts on them is read here.
-pub(crate) fn npc_buff_stat(
-    world: &World,
-    oid: i32,
-    stat: crate::model::stats::Stat,
-) -> (f64, f64) {
+pub(crate) fn npc_buff_stat(world: &World, oid: i32, stat: data::model::stats::Stat) -> (f64, f64) {
     let (mut add, mut mul) = (0.0, 1.0);
     if let Some(buffs) = world
         .objects
@@ -236,8 +232,8 @@ pub(crate) fn npc_buff_stat(
             for m in &b.effects {
                 if m.stat == stat {
                     match m.mode {
-                        crate::model::stats::StatModifierType::Diff => add += m.amount,
-                        crate::model::stats::StatModifierType::Per => mul *= 1.0 + m.amount / 100.0,
+                        data::model::stats::StatModifierType::Diff => add += m.amount,
+                        data::model::stats::StatModifierType::Per => mul *= 1.0 + m.amount / 100.0,
                     }
                 }
             }
@@ -271,7 +267,7 @@ pub(crate) fn target_m_def(world: &World, target_oid: i32) -> f64 {
     // Siege doors carry no `CombatStats` — their mDef is a flat template value.
     if let Some(m_def) = world
         .objects
-        .get_component::<crate::model::door::Door>(&target_oid)
+        .get_component::<data::model::door::Door>(&target_oid)
         .and_then(|d| world.data.door_data.get(d.door_id))
         .map(|t| (t.m_def as f64).max(1.0))
     {
@@ -325,7 +321,7 @@ pub(crate) fn calc_counter_attack(
     let chance = helpers::stat_add(
         world,
         target_oid,
-        crate::model::stats::Stat::VengeanceSkillPhysicalDamage,
+        data::model::stats::Stat::VengeanceSkillPhysicalDamage,
     );
     // Java rolls even when the chance is 0 (round 23: RNG shape).
     if (world.roll(100) as f64) >= chance {
@@ -470,7 +466,7 @@ pub(crate) fn apply_skill_damage(
         let chance = helpers::stat_value(
             world,
             target_oid,
-            crate::model::stats::Stat::VengeanceSkillMagicDamage,
+            data::model::stats::Stat::VengeanceSkillMagicDamage,
             0.0,
         );
         // Rolled even at a 0 chance, as Java (round 23: RNG shape).
@@ -494,7 +490,7 @@ pub(crate) fn apply_skill_damage(
     // receivers) and refresh its HP bar.
     if world
         .objects
-        .has_component::<crate::model::door::Door>(&target_oid)
+        .has_component::<data::model::door::Door>(&target_oid)
     {
         crate::game_loop::combat::apply_door_damage(
             world,
@@ -507,7 +503,7 @@ pub(crate) fn apply_skill_damage(
     }
     if !world
         .objects
-        .has_component::<crate::model::Player>(&target_oid)
+        .has_component::<data::model::Player>(&target_oid)
         && npc::npc_template(world, target_oid).is_none()
     {
         return;
@@ -542,7 +538,7 @@ pub(crate) fn apply_buff_to_npc(
             // list takes: replace what it overrides, park an herb's victim
             // hidden, land hidden behind a stronger irreplaceable buff. The
             // caller already turned a refusal away.
-            let verdict = crate::model::player_buffs::stacking_verdict(
+            let verdict = data::model::player_buffs::stacking_verdict(
                 &world.data,
                 b,
                 skill_id,
@@ -567,7 +563,7 @@ pub(crate) fn apply_buff_to_npc(
                 None => b.0.retain(|x| x.skill_id != skill_id),
             }
             b.0.push(buff);
-            crate::model::player_buffs::unhide_buffs(b);
+            data::model::player_buffs::unhide_buffs(b);
         }
         None => return,
     }
@@ -634,7 +630,7 @@ pub(crate) fn broadcast_target_buffs(world: &mut World, target_oid: i32) {
         .objects
         .get_component::<components::skills::Buffs>(&target_oid)
     {
-        Some(buffs) => crate::network::enter_world::ex_abnormal_status_update_from_target(
+        Some(buffs) => network::enter_world::ex_abnormal_status_update_from_target(
             target_oid,
             buffs,
             &world.data.skill_data,
@@ -702,11 +698,11 @@ pub(crate) fn recompute_npc_buffed_stats(world: &mut World, target_oid: i32) -> 
     // one would quietly strip them back to the ordinary template values.
     // Same for the raid flag: a raid boss (or a raid boss's minion) recomputing
     // after a buff must keep its raid multipliers.
-    let champion_mods = crate::model::npc_stats::NpcStatMods::of(
+    let champion_mods = data::model::npc_stats::NpcStatMods::of(
         &world.cfg,
         world
             .objects
-            .get_component::<crate::model::npc::Npc>(&target_oid)
+            .get_component::<data::model::npc::Npc>(&target_oid)
             .is_some_and(|n| n.champion),
         t.is_raid() || crate::game_loop::npc::minions::is_raid_minion(world, target_oid),
     );
@@ -717,7 +713,7 @@ pub(crate) fn recompute_npc_buffed_stats(world: &mut World, target_oid: i32) -> 
     let (t, champion_mods) = match &transformed {
         Some((form, level_mod)) => (
             form,
-            crate::model::npc_stats::NpcStatMods {
+            data::model::npc_stats::NpcStatMods {
                 level_mod: *level_mod,
                 ..champion_mods
             },
@@ -743,9 +739,9 @@ pub(crate) fn recompute_npc_buffed_stats(world: &mut World, target_oid: i32) -> 
 /// carry never move the bar. Current values are only clamped *down* (Java
 /// doesn't heal on a max increase). Callers already broadcast UserInfo.
 pub(crate) fn recompute_max_vitals(world: &mut World, oid: i32) {
-    use crate::model::components::stats::{PlayerVitals, StatModifiers, Vitals};
-    use crate::model::inventory::Inventory;
-    let Some(p) = world.objects.get_component::<crate::model::Player>(&oid) else {
+    use data::model::components::stats::{PlayerVitals, StatModifiers, Vitals};
+    use data::model::inventory::Inventory;
+    let Some(p) = world.objects.get_component::<data::model::Player>(&oid) else {
         return;
     };
     let (level, class_id, base_class_id) = (p.level, p.class_id, p.base_class_id);
@@ -761,15 +757,15 @@ pub(crate) fn recompute_max_vitals(world: &mut World, oid: i32) {
         };
         let Some(base) = world
             .objects
-            .get_component::<crate::model::components::stats::BaseStats>(&oid)
+            .get_component::<data::model::components::stats::BaseStats>(&oid)
         else {
             return;
         };
         let inv = world.objects.get_component::<Inventory>(&oid);
         (
-            crate::model::max_vitals::calc_max_hp(&world.data, &t, base, level, inv, mods),
-            crate::model::max_vitals::calc_max_mp(&world.data, &t, base, level, inv, mods),
-            crate::model::max_vitals::calc_max_cp(&world.data, &t, base, level, mods),
+            data::model::max_vitals::calc_max_hp(&world.data, &t, base, level, inv, mods),
+            data::model::max_vitals::calc_max_mp(&world.data, &t, base, level, inv, mods),
+            data::model::max_vitals::calc_max_cp(&world.data, &t, base, level, mods),
         )
     };
     if let Some(v) = world.objects.get_component_mut::<Vitals>(&oid) {
@@ -872,7 +868,7 @@ pub(crate) fn new_tick_chain(
     skill_id: i32,
     effector_oid: i32,
 ) -> u64 {
-    use crate::model::components::skills::TickChains;
+    use data::model::components::skills::TickChains;
     if !world.objects.has_component::<TickChains>(&target_oid) {
         world
             .objects
@@ -894,7 +890,7 @@ pub(crate) fn new_tick_chain(
 pub(crate) fn tick_chain(world: &World, target_oid: i32, skill_id: i32) -> u64 {
     world
         .objects
-        .get_component::<crate::model::components::skills::TickChains>(&target_oid)
+        .get_component::<data::model::components::skills::TickChains>(&target_oid)
         .and_then(|c| {
             c.live
                 .iter()
@@ -915,7 +911,7 @@ pub(crate) fn tick_chain_owner(
 ) -> Option<i32> {
     let effector = world
         .objects
-        .get_component::<crate::model::components::skills::TickChains>(&target_oid)?
+        .get_component::<data::model::components::skills::TickChains>(&target_oid)?
         .live
         .iter()
         .find(|((id, _), v)| *id == skill_id && **v == chain)
@@ -960,7 +956,7 @@ pub(crate) fn restamp_effector(
     };
     if let Some(c) = world
         .objects
-        .get_component_mut::<crate::model::components::skills::TickChains>(&object_id)
+        .get_component_mut::<data::model::components::skills::TickChains>(&object_id)
         && let Some(chain) = c.live.remove(&(skill_id, from))
     {
         c.live.insert((skill_id, to), chain);
@@ -1010,7 +1006,7 @@ pub(crate) enum PhysicalSkill<'a> {
         abnormals: &'a [String],
         abnormal_damage_mod: f64,
         abnormal_power_mod: f64,
-        races: &'a [crate::enums::Race],
+        races: &'a [data::enums::Race],
         race_modifier: f64,
     },
     /// `PhysicalDamageHpLink`: a raw `generalTraitMod`, then
@@ -1224,7 +1220,7 @@ pub(crate) fn has_any_abnormal(world: &World, target_oid: i32, abnormals: &[Stri
 /// puts them, at the HP cut (`combat::npc_receive_damage`), from the value
 /// that actually lands; a blow that fails to kill disarms it there.
 pub(crate) fn record_overhit(world: &mut World, caster_oid: i32, target_oid: i32, over_hit: bool) {
-    use crate::model::components::combat::Overhit;
+    use data::model::components::combat::Overhit;
     if !over_hit
         || !crate::game_loop::npc::npc_template(world, target_oid)
             .is_some_and(|t| t.is_attackable_class())
@@ -1254,11 +1250,11 @@ pub(crate) fn real_damage(
     per: bool,
 ) {
     use crate::game_loop::combat::is_npc_oid;
-    use crate::model::components::stats::Vitals;
+    use data::model::components::stats::Vitals;
     if helpers::is_dead(world, target_oid)
         || world
             .objects
-            .has_component::<crate::model::door::Door>(&target_oid)
+            .has_component::<data::model::door::Door>(&target_oid)
         || npc::is_raid_npc(world, target_oid)
     {
         return;
@@ -1291,7 +1287,7 @@ pub(crate) fn real_damage(
         let resist = helpers::stat_mul(
             world,
             target_oid,
-            crate::model::stats::Stat::RealDamageResist,
+            data::model::stats::Stat::RealDamageResist,
         );
         power - (power * (resist.min(1.8) - 1.0))
     };
@@ -1304,7 +1300,7 @@ pub(crate) fn real_damage(
         super::broadcast_vitals(world, target_oid);
         let is_player = world
             .objects
-            .has_component::<crate::model::Player>(&target_oid);
+            .has_component::<data::model::Player>(&target_oid);
         if new_hp < 0.5 {
             // `!effected.isPlayer() || !isInOlympiadMode()`: a player in a
             // match stays standing at 0 HP.
@@ -1321,7 +1317,7 @@ pub(crate) fn real_damage(
     }
     if world
         .objects
-        .has_component::<crate::model::Player>(&caster_oid)
+        .has_component::<data::model::Player>(&caster_oid)
     {
         crate::game_loop::combat::send_damage_message(
             world,

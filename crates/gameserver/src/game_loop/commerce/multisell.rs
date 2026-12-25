@@ -28,17 +28,17 @@
 use crate::game_loop::helpers::send_to_client;
 use tracing::warn;
 
-use crate::data::multisell_data::{MultisellEntry, MultisellList, PAGE_SIZE};
 use crate::game_loop::character::inventory;
 use crate::game_loop::helpers::send_sm_to_client as send_sm;
 use crate::game_loop::items::ensoul;
-use crate::model::components::commerce::{ActiveMultisell, PreparedRow};
-use crate::model::inventory::{Inventory, ItemChange, ItemInstance};
-use crate::network::client_packets as cp;
-use crate::network::server_packets::{self as sp, SmParam, sm_ids};
 use crate::world::World;
+use data::model::components::commerce::{ActiveMultisell, PreparedRow};
+use data::model::inventory::{Inventory, ItemChange, ItemInstance};
+use data::multisell_data::{MultisellEntry, MultisellList, PAGE_SIZE};
+use network::client_packets as cp;
+use network::server_packets::{self as sp, SmParam, sm_ids};
 
-use crate::network::server_packets::sm_ids::YOU_NEED_A_N_S1;
+use network::server_packets::sm_ids::YOU_NEED_A_N_S1;
 
 /// `SpecialItemType.CLAN_REPUTATION`.
 const CLAN_REPUTATION: i32 = -200;
@@ -71,7 +71,7 @@ pub(crate) fn separate_and_send(
     let npc_id = npc_oid.map(|oid| {
         world
             .objects
-            .get_component::<crate::model::npc::Npc>(&oid)
+            .get_component::<data::model::npc::Npc>(&oid)
             .map_or(0, |n| n.npc_id)
     });
     // Java `PreparedMultisellListHolder`: the rate is captured when the window
@@ -151,8 +151,7 @@ fn inventory_rows(world: &World, player: i32, list: &MultisellList) -> Vec<Prepa
         let Some(template) = world.data.item_data.get(item.item_id).filter(|t| {
             matches!(
                 t.kind,
-                crate::data::item_data::kinds::ItemKind::Weapon
-                    | crate::data::item_data::kinds::ItemKind::Armor
+                data::item_data::kinds::ItemKind::Weapon | data::item_data::kinds::ItemKind::Armor
             )
         }) else {
             continue;
@@ -169,7 +168,7 @@ fn inventory_rows(world: &World, player: i32, list: &MultisellList) -> Vec<Prepa
                     augment_options: [item.augment_option1, item.augment_option2],
                     ensoul_options: item.ensoul_options,
                     ensoul_special_option: item.ensoul_special_option,
-                    attributes: crate::network::enter_world::item_elementals(item, template),
+                    attributes: network::enter_world::item_elementals(item, template),
                 });
             }
         }
@@ -206,7 +205,7 @@ fn item_infos(
                     .data
                     .item_data
                     .get(item.item_id)
-                    .is_some_and(|t| t.body_part != crate::data::item_data::SLOT_NONE);
+                    .is_some_and(|t| t.body_part != data::item_data::SLOT_NONE);
                 (equipable && inv.paperdoll_slot_of(item.object_id).is_none()).then_some(*item)
             })
         })
@@ -219,7 +218,7 @@ fn build_pages(
     list: &MultisellList,
     rows: &[PreparedRow],
     infos: &[Option<ItemInstance>],
-    items: &crate::data::item_data::ItemData,
+    items: &data::item_data::ItemData,
     tax_rate: f64,
 ) -> Vec<Vec<u8>> {
     let mut pages = Vec::new();
@@ -272,7 +271,7 @@ pub(crate) fn handle_multi_sell_choose(world: &mut World, client_id: u32, body: 
     // the same instance and within `INTERACTION_DISTANCE`. Java lets a GM
     // through with a notice.
     let npc_ok = {
-        use crate::model::components::player::LastFolkNpc;
+        use data::model::components::player::LastFolkNpc;
         let list = world.data.multisells.get(active.list_id);
         list.is_none_or(|l| l.is_npc_allowed(-1))
             || world
@@ -281,7 +280,7 @@ pub(crate) fn handle_multi_sell_choose(world: &mut World, client_id: u32, body: 
                 .is_some_and(|&LastFolkNpc(npc)| {
                     world
                         .objects
-                        .get_component::<crate::model::npc::Npc>(&npc)
+                        .get_component::<data::model::npc::Npc>(&npc)
                         .is_some_and(|n| list.is_some_and(|l| l.is_npc_allowed(n.npc_id)))
                         && (active.npc_oid == 0 || active.npc_oid == npc)
                         && crate::game_loop::helpers::instance_of(world, player)
@@ -505,8 +504,8 @@ pub(crate) fn handle_multi_sell_choose(world: &mut World, client_id: u32, body: 
             world.data.item_data.get(id).is_some_and(|t| {
                 matches!(
                     t.kind,
-                    crate::data::item_data::kinds::ItemKind::Weapon
-                        | crate::data::item_data::kinds::ItemKind::Armor
+                    data::item_data::kinds::ItemKind::Weapon
+                        | data::item_data::kinds::ItemKind::Armor
                 )
             })
         });
@@ -715,15 +714,17 @@ pub(crate) fn handle_multi_sell_choose(world: &mut World, client_id: u32, body: 
             && let Some(src) = carried.take()
         {
             // The consumed item's attributes, in `writeItemElemental` order.
-            let a = world.data.item_data.get(src.item_id).map_or([0; 8], |t| {
-                crate::network::enter_world::item_elementals(&src, t)
-            });
+            let a = world
+                .data
+                .item_data
+                .get(src.item_id)
+                .map_or([0; 8], |t| network::enter_world::item_elementals(&src, t));
             for oid in &added {
                 let product_weapon = world
                     .data
                     .item_data
                     .get(product.id)
-                    .is_some_and(|t| t.kind == crate::data::item_data::kinds::ItemKind::Weapon);
+                    .is_some_and(|t| t.kind == data::item_data::kinds::ItemKind::Weapon);
                 if let Some(inv) = world.objects.get_component_mut::<Inventory>(&player) {
                     inv.set_item_enchant(*oid, src.enchant_level);
                     // A weapon takes the attack attribute, anything else each
@@ -732,12 +733,12 @@ pub(crate) fn handle_multi_sell_choose(world: &mut World, client_id: u32, body: 
                         if product_weapon {
                             if a[1] > 0
                                 && let Some(el) =
-                                    crate::model::stats::Element::from_index(a[0].into())
+                                    data::model::stats::Element::from_index(a[0].into())
                             {
                                 held.set(el, a[1].into());
                             }
                         } else {
-                            for el in crate::model::stats::Element::ALL {
+                            for el in data::model::stats::Element::ALL {
                                 if a[2 + el.index()] > 0 {
                                     held.set(el, a[2 + el.index()].into());
                                 }
@@ -846,7 +847,7 @@ pub(crate) fn handle_multi_sell_choose(world: &mut World, client_id: u32, body: 
         let tax_paid: i64 = entry
             .ingredients
             .iter()
-            .filter(|ing| ing.id == crate::data::item_data::ADENA_ID)
+            .filter(|ing| ing.id == data::item_data::ADENA_ID)
             .map(|ing| {
                 ((ing.count as f64 * ing_mult * tax_rate).round() as i64).saturating_mul(pkt.amount)
             })
@@ -960,7 +961,7 @@ fn check_special_ingredient(
     }
     let (clan_id, is_leader) = world
         .objects
-        .get_component::<crate::model::Player>(&player)
+        .get_component::<data::model::Player>(&player)
         .map(|p| (p.clan_id, p.clan_id != 0 && p.clan_leader))
         .unwrap_or((0, false));
     if clan_id == 0 {
@@ -1015,7 +1016,7 @@ fn take_special_ingredient(
     }
     let clan_id = world
         .objects
-        .get_component::<crate::model::Player>(&player)
+        .get_component::<data::model::Player>(&player)
         .map_or(0, |p| p.clan_id);
     if clan_id == 0 {
         return;
@@ -1033,7 +1034,7 @@ fn take_special_ingredient(
 /// the adena ingredient only. `tax_rate` has already been zeroed for a list
 /// that doesn't apply taxes.
 fn ingredient_count(item_id: i32, count: i64, multiplier: f64, tax_rate: f64) -> i64 {
-    if item_id == crate::data::item_data::ADENA_ID {
+    if item_id == data::item_data::ADENA_ID {
         (count as f64 * multiplier * (1.0 + tax_rate)).round() as i64
     } else {
         (count as f64 * multiplier).round() as i64

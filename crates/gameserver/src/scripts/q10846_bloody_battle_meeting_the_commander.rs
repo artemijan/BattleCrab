@@ -4,8 +4,8 @@
 //! those the Royal Guards trust. F176 on the start button.
 
 use super::quest_kinds::kills;
-use crate::enums::Faction;
 use crate::game_loop::quests::{QuestCtx, QuestScript};
+use data::enums::Faction;
 
 const HURAK: i32 = 34064;
 const DEVIANNE: i32 = 34323;

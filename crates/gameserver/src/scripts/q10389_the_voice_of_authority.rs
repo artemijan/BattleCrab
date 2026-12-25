@@ -4,7 +4,7 @@
 //! F176 on the start button. F237: the pay was there for the button alone.
 
 use crate::game_loop::quests::{QuestCtx, QuestScript};
-use crate::network::server_packets::quest_sounds;
+use network::server_packets::quest_sounds;
 
 const RADZEN: i32 = 33803;
 const MONSTERS: [i32; 10] = [

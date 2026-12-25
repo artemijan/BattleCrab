@@ -19,12 +19,12 @@
 //! The attack *range* already works — bows declare `pAtkRange` 500, which the
 //! item-stat path has applied to `CombatStats.atk_range` since G14.
 
-use crate::data::item_data::kinds::{EtcItemType, WeaponType};
 use crate::game_loop::character::inventory;
 use crate::game_loop::helpers::{send_action_failed, spend_mp};
-use crate::model::inventory::{Inventory, PaperdollSlot};
-use crate::network::server_packets::{self, sm_ids};
 use crate::world::World;
+use data::item_data::kinds::{EtcItemType, WeaponType};
+use data::model::inventory::{Inventory, PaperdollSlot};
+use network::server_packets::{self, sm_ids};
 
 use crate::game_loop::helpers::client_for_player;
 
@@ -60,7 +60,7 @@ pub(crate) fn attack_type(world: &World, object_id: i32) -> WeaponType {
     }
     if world
         .objects
-        .has_component::<crate::model::Player>(&object_id)
+        .has_component::<data::model::Player>(&object_id)
     {
         return WeaponType::None;
     }
@@ -111,7 +111,7 @@ pub(crate) fn prepare_ranged_shot(
     // with a ranged weapon in hand: a player or a pet (an NPC holds none).
     if world
         .objects
-        .get_component::<crate::model::components::combat::RangedReload>(&attacker_oid)
+        .get_component::<data::model::components::combat::RangedReload>(&attacker_oid)
         .is_some_and(|r| r.ready_at_tick > world.tick)
     {
         return Err(RangedRefusal::Reloading);
@@ -121,7 +121,7 @@ pub(crate) fn prepare_ranged_shot(
     // like anyone else.
     let is_player = world
         .objects
-        .has_component::<crate::model::Player>(&attacker_oid);
+        .has_component::<data::model::Player>(&attacker_oid);
     if is_player {
         player_shot_costs(world, attacker_oid, weapon_type)?;
     }
@@ -130,8 +130,8 @@ pub(crate) fn prepare_ranged_shot(
     let reuse_ms = reuse_time_ms(world, attacker_oid);
     world.objects.add_components(
         &attacker_oid,
-        crate::model::components::combat::RangedReload {
-            ready_at_tick: world.tick + crate::model::ticks::ms_to_ticks(reuse_ms),
+        data::model::components::combat::RangedReload {
+            ready_at_tick: world.tick + data::model::ticks::ms_to_ticks(reuse_ms),
         },
     );
     if !is_player {
@@ -184,7 +184,7 @@ fn player_shot_costs(
     if mp_cost > 0.0 {
         let cur_mp = world
             .objects
-            .get_component::<crate::model::components::stats::Vitals>(&attacker_oid)
+            .get_component::<data::model::components::stats::Vitals>(&attacker_oid)
             .map(|v| v.cur_mp)
             .unwrap_or(0.0);
         if cur_mp < mp_cost {
@@ -212,8 +212,8 @@ pub(crate) fn report_refusal(world: &mut World, attacker_oid: i32, why: RangedRe
     if hold_ms > 0 {
         world.objects.add_components(
             &attacker_oid,
-            crate::model::components::combat::AttackThinkHold {
-                until_tick: world.tick + crate::model::ticks::ms_to_ticks(hold_ms),
+            data::model::components::combat::AttackThinkHold {
+                until_tick: world.tick + data::model::ticks::ms_to_ticks(hold_ms),
             },
         );
     }
@@ -293,7 +293,7 @@ pub(crate) fn equip_picked_up_ammunition(world: &mut World, object_id: i32, item
     inventory::send_inventory_update(
         world,
         object_id,
-        vec![crate::model::inventory::ItemChange::Modified(item)],
+        vec![data::model::inventory::ItemChange::Modified(item)],
     );
 }
 
@@ -411,7 +411,7 @@ fn shot_mp_cost(world: &mut World, object_id: i32) -> f64 {
 fn reuse_time_ms(world: &World, object_id: i32) -> i32 {
     let p_atk_spd = world
         .objects
-        .get_component::<crate::model::components::stats::CombatStats>(&object_id)
+        .get_component::<data::model::components::stats::CombatStats>(&object_id)
         .map(|c| c.p_atk_spd)
         .unwrap_or(1)
         .max(1);

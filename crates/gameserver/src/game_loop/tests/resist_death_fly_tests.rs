@@ -2,11 +2,11 @@
 //! (Essence has none of them). `EnableCloak` is in `armor_set_tests`.
 
 use super::*;
-use crate::model::components::stats::StatModifiers;
-use crate::model::skill::Skill;
-use crate::model::skill::effects::SkillEffect;
-use crate::model::skill::target::OperateType;
-use crate::model::stats::{Stat, StatModifierType};
+use data::model::components::stats::StatModifiers;
+use data::model::skill::Skill;
+use data::model::skill::effects::SkillEffect;
+use data::model::skill::target::OperateType;
+use data::model::stats::{Stat, StatModifierType};
 
 const ATTACKER: i32 = 3001;
 const VICTIM: i32 = 3002;

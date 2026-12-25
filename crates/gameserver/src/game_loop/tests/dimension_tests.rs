@@ -10,8 +10,8 @@ use super::*;
 use crate::game_loop::helpers::{instance_of, is_dead};
 use crate::game_loop::npc::npc_do_die;
 use crate::game_loop::space::position::pos_of;
-use crate::model::components::player::AdminFlags;
-use crate::model::components::space::InstanceDoorOpen;
+use data::model::components::player::AdminFlags;
+use data::model::components::space::InstanceDoorOpen;
 
 const WARP: &str = "DimensionalWrap";
 const CRYSTAL: i32 = 39597;
@@ -37,7 +37,7 @@ fn squad(n: i32) -> (World, Vec<Rx>, i32) {
         }
         world
             .objects
-            .get_component_mut::<crate::model::Player>(&id)
+            .get_component_mut::<data::model::Player>(&id)
             .unwrap()
             .class_id = 148;
         set_level(&mut world, id, 99);
@@ -106,7 +106,7 @@ fn only_the_sixth_class_and_the_leader_enter_the_warp() {
     let class = |world: &mut World, class| {
         let player = world
             .objects
-            .get_component_mut::<crate::model::Player>(&PLAYER);
+            .get_component_mut::<data::model::Player>(&PLAYER);
         player.unwrap().class_id = class;
     };
     class(&mut world, 88);

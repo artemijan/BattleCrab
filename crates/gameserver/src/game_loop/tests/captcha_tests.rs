@@ -136,8 +136,8 @@ fn silence_is_punished_when_the_time_is_up() {
     assert!(
         world.punishments.has_punishment(
             &PLAYER.to_string(),
-            crate::model::punishment::PunishmentAffect::Character,
-            crate::model::punishment::PunishmentType::Jail,
+            data::model::punishment::PunishmentAffect::Character,
+            data::model::punishment::PunishmentType::Jail,
         ),
         "jailed"
     );

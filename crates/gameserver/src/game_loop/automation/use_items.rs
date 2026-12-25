@@ -22,13 +22,13 @@ use crate::game_loop::helpers::is_playable;
 use crate::game_loop::helpers::send_to_client;
 use crate::game_loop::skills::item_skills;
 use crate::game_loop::skills::known_level;
-use crate::model::Player;
-use crate::model::components::player::{AutoPlaySettings, AutoUseSettings};
-use crate::model::components::skills::SkillBook;
-use crate::model::inventory::Inventory;
-use crate::model::skill::Skill;
-use crate::model::skill::target::{AffectScope, TargetType};
 use crate::world::World;
+use data::model::Player;
+use data::model::components::player::{AutoPlaySettings, AutoUseSettings};
+use data::model::components::skills::SkillBook;
+use data::model::inventory::Inventory;
+use data::model::skill::Skill;
+use data::model::skill::target::{AffectScope, TargetType};
 
 use crate::game_loop::helpers::client_for_player;
 
@@ -38,7 +38,7 @@ const REUSE_MARGIN_SECS: u64 = 3;
 
 /// Java's pool runs every 300 ms (`TASK_DELAY`).
 pub(crate) fn tick_period() -> u64 {
-    crate::model::ticks::ms_to_ticks(300u64)
+    data::model::ticks::ms_to_ticks(300u64)
 }
 
 /// `AutoUseTaskManager.AutoUse.run` — one pass over every active player.
@@ -72,7 +72,7 @@ fn run_for_player(world: &mut World, player_oid: i32) {
     let in_peace = crate::game_loop::space::zones::has_zone_flag(
         world,
         player_oid,
-        crate::data::zone_data::ZoneKind::Peace,
+        data::zone_data::ZoneKind::Peace,
     ) || crate::game_loop::space::sayune::in_sayune_zone(world, player_oid);
 
     if world.cfg.auto_play.item && !in_peace {
@@ -224,7 +224,7 @@ fn cast_buffs(world: &mut World, player_oid: i32) {
             let owner = crate::game_loop::servitor::owner_of(world, t).unwrap_or(t);
             let peaceful = world
                 .objects
-                .get_component::<crate::model::components::combat::PvpState>(&owner)
+                .get_component::<data::model::components::combat::PvpState>(&owner)
                 .is_none_or(|p| p.flag == 0)
                 && world
                     .objects
@@ -300,7 +300,7 @@ fn can_cast_buff(world: &World, player_oid: i32, target: Option<i32>, skill: &Sk
     }
     let buffs = world
         .objects
-        .get_component::<crate::model::components::skills::Buffs>(&playable_target);
+        .get_component::<data::model::components::skills::Buffs>(&playable_target);
     let by_skill = buffs.and_then(|b| b.0.iter().find(|a| a.skill_id == skill.id));
     let by_type = buffs.and_then(|b| b.0.iter().find(|a| a.abnormal_type == skill.abnormal_type));
     if let Some(a) = by_type {
@@ -341,7 +341,7 @@ fn can_use_magic(world: &World, caster: i32, target: i32, skill: &Skill) -> bool
     if mp > 0
         && world
             .objects
-            .get_component::<crate::model::components::stats::Vitals>(&caster)
+            .get_component::<data::model::components::stats::Vitals>(&caster)
             .is_none_or(|v| v.cur_mp < f64::from(mp))
     {
         return false;
@@ -349,7 +349,7 @@ fn can_use_magic(world: &World, caster: i32, target: i32, skill: &Skill) -> bool
     if skill.id == 254
         && world
             .objects
-            .get_component::<crate::model::npc::Npc>(&target)
+            .get_component::<data::model::npc::Npc>(&target)
             .is_some_and(|n| n.spoiler_object_id != 0)
     {
         return false;
@@ -405,7 +405,7 @@ fn cast_attack_skills(world: &mut World, player_oid: i32) {
         if caster != player_oid
             && world
                 .objects
-                .has_component::<crate::model::components::summons::PetOf>(&caster)
+                .has_component::<data::model::components::summons::PetOf>(&caster)
             && world
                 .data
                 .skill_data
@@ -428,14 +428,12 @@ fn cast_attack_skills(world: &mut World, player_oid: i32) {
             if matches!(
                 world
                     .objects
-                    .get_component::<crate::model::components::combat::QueuedAction>(&player_oid),
-                Some(crate::model::components::combat::QueuedAction::Skill { .. })
+                    .get_component::<data::model::components::combat::QueuedAction>(&player_oid),
+                Some(data::model::components::combat::QueuedAction::Skill { .. })
             ) {
                 world
                     .objects
-                    .remove_component::<crate::model::components::combat::QueuedAction>(
-                        &player_oid,
-                    );
+                    .remove_component::<data::model::components::combat::QueuedAction>(&player_oid);
             }
             store(world, player_oid, s);
             return;
@@ -443,7 +441,7 @@ fn cast_attack_skills(world: &mut World, player_oid: i32) {
         if crate::game_loop::space::zones::has_zone_flag(
             world,
             target,
-            crate::data::zone_data::ZoneKind::Peace,
+            data::zone_data::ZoneKind::Peace,
         ) || !crate::game_loop::combat::target::is_auto_attackable(world, player_oid, target)
         {
             store(world, player_oid, s);
@@ -649,7 +647,7 @@ pub(crate) fn handle_voiced(
     send_to_client(
         world,
         client_id,
-        crate::network::server_packets::npc_html_message(0, &html),
+        network::server_packets::npc_html_message(0, &html),
     );
 }
 
@@ -685,7 +683,7 @@ fn skill_entries(world: &World, player_oid: i32) -> Vec<Skill> {
         .unwrap_or_default();
     if let Some(clan) = world
         .objects
-        .get_component::<crate::model::components::skills::ClanSkills>(&player_oid)
+        .get_component::<data::model::components::skills::ClanSkills>(&player_oid)
     {
         for (&id, &lv) in &clan.0 {
             if !book.iter().any(|&(b, _)| b == id) {
@@ -696,7 +694,7 @@ fn skill_entries(world: &World, player_oid: i32) -> Vec<Skill> {
     // "Remove item skills": every skill of every worn item's template.
     let worn: Vec<(i32, i32)> = world
         .objects
-        .get_component::<crate::model::inventory::Inventory>(&player_oid)
+        .get_component::<data::model::inventory::Inventory>(&player_oid)
         .map(|inv| {
             inv.equipped_items()
                 .into_iter()
@@ -753,7 +751,7 @@ fn item_entries(world: &World, player_oid: i32, potions: bool) -> Vec<i32> {
         let Some(t) = world.data.item_data.get(item_id) else {
             continue;
         };
-        if t.kind != crate::data::item_data::kinds::ItemKind::Etc {
+        if t.kind != data::item_data::kinds::ItemKind::Etc {
             continue;
         }
         // `getAllSkills()`: the `NORMAL` pairs and every other type.
@@ -936,14 +934,14 @@ fn item_name(world: &World, item_id: i32) -> String {
 fn busy_casting(world: &World, player_oid: i32) -> bool {
     world
         .objects
-        .has_component::<crate::model::components::combat::Casting>(&player_oid)
+        .has_component::<data::model::components::combat::Casting>(&player_oid)
 }
 
 /// Java `isAttackingNow()`: a swing in flight.
 fn is_attacking_now(world: &World, oid: i32) -> bool {
     world
         .objects
-        .get_component::<crate::model::components::combat::AttackState>(&oid)
+        .get_component::<data::model::components::combat::AttackState>(&oid)
         .is_some_and(|a| a.attack_end_tick > world.tick)
 }
 

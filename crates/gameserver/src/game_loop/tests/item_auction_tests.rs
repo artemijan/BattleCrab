@@ -4,10 +4,10 @@
 use super::*;
 use crate::game_loop::character::inventory;
 
-use crate::data::item_auction_data::{AuctionInstanceCfg, AuctionItem, AuctionSchedule};
 use crate::game_loop::items::item_auction;
-use crate::model::item_auction::{AuctionState, ExtendState, ItemAuction, next_date};
 use crate::scheduler::ScheduledTask;
+use data::item_auction_data::{AuctionInstanceCfg, AuctionItem, AuctionSchedule};
+use data::model::item_auction::{AuctionState, ExtendState, ItemAuction, next_date};
 
 const DAY: i64 = 86_400_000;
 const HOUR: i64 = 3_600_000;
@@ -89,7 +89,7 @@ fn boot_load_seeds_the_allocator_and_the_live_auctions() {
 
 #[test]
 fn highest_bid_ignores_canceled_bids() {
-    use crate::model::item_auction::ItemAuctionBid;
+    use data::model::item_auction::ItemAuctionBid;
     let mut a = ItemAuction::new(1, 1, 1, 0, 0, AuctionState::Started);
     a.bids.push(ItemAuctionBid {
         player_obj_id: 10,
@@ -174,7 +174,7 @@ fn a_started_auction_at_boot_becomes_current() {
 
 // --- Bidding + cancel/refund (slice 3) ---
 
-use crate::model::inventory::Inventory;
+use data::model::inventory::Inventory;
 
 /// An enabled world with one instance, a live STARTED auction (id 1), and an
 /// in-game bidder (oid `player`) holding `adena`.
@@ -345,7 +345,7 @@ fn a_finished_auction_with_no_bids_just_closes() {
 #[test]
 fn canceled_bids_are_cleared_when_the_auction_finishes() {
     let mut world = bidding_world(100, 500_000);
-    let mut t = crate::data::item_data::template::ItemTemplate::default();
+    let mut t = data::item_data::template::ItemTemplate::default();
     t.item_id = 9901;
     world.data.item_data.insert_for_test(t);
     ingame_player(&mut world, 2, 200, 0, 0, 0);
@@ -379,8 +379,8 @@ fn an_expired_finished_auction_is_dropped_at_boot() {
 
 // --- Round 4 parity fixes ---
 
-use crate::network::client_packets::ex_opcodes as exop;
-use crate::network::server_packets::sm_ids;
+use network::client_packets::ex_opcodes as exop;
+use network::server_packets::sm_ids;
 
 /// A second in-game bidder on client 2 holding `adena`.
 fn second_bidder(world: &mut World, player: i32, adena: i64) -> UnboundedReceiver<bytes::Bytes> {
@@ -390,7 +390,7 @@ fn second_bidder(world: &mut World, player: i32, adena: i64) -> UnboundedReceive
 }
 
 fn register_reward_template(world: &mut World) {
-    let mut t = crate::data::item_data::template::ItemTemplate::default();
+    let mut t = data::item_data::template::ItemTemplate::default();
     t.item_id = 9901;
     t.name = "Reward".into();
     world.data.item_data.insert_for_test(t);
@@ -600,7 +600,7 @@ fn a_bid_past_the_bid_cap_is_told_so() {
 #[test]
 fn bidding_too_fast_is_told() {
     let (mut world, mut rx) = bidding_world_rx(100, 500_000);
-    world.cfg.flood_protector = crate::config::flood_protector::FloodProtectorsConfig::from_parser(
+    world.cfg.flood_protector = data::config::flood_protector::FloodProtectorsConfig::from_parser(
         &commons::config::PropertiesParser::from_content(
             "FloodProtector.ini",
             "FloodProtectorTransactionInterval = 10\n",

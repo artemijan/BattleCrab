@@ -8,7 +8,7 @@
 //! needs cond 2 with ten fragments and a chest, and the reward an opened one.
 
 use crate::game_loop::quests::{QuestCtx, QuestScript};
-use crate::network::server_packets::quest_sounds;
+use network::server_packets::quest_sounds;
 
 pub const QUEST_NAME: &str = "Q00139_ShadowFoxPart1";
 

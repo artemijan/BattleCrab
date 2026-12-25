@@ -5,8 +5,8 @@
 //! after "Elikia's Letter". F176 on the start button. F237: the pay was there
 //! for the button alone.
 
-use crate::enums::Faction;
 use crate::game_loop::quests::{QuestCtx, QuestScript};
+use data::enums::Faction;
 
 const DEVIANNE: i32 = 31590;
 const VIPER: i32 = 23389;

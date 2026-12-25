@@ -13,9 +13,9 @@ use std::net::SocketAddr;
 
 use crate::game_loop::client::flood::FloodProtectors;
 use crate::game_loop::client::probes::ProbeLog;
-use crate::loginlink::SessionKey;
-use crate::model::char_data::CharData;
-use crate::network::OutboundTx;
+use data::model::char_data::CharData;
+use network::OutboundTx;
+use network::loginlink::SessionKey;
 
 /// Common per-connection data, present in every state.
 pub struct Session<S> {
@@ -167,7 +167,7 @@ impl Session<InLobby> {
 
     /// `CharacterSelect`: a character is chosen and its `Player` built; move to
     /// the loading screen (Java `ConnectionState.ENTERING`).
-    pub fn into_entering(self, player: crate::model::PlayerData) -> Session<Entering> {
+    pub fn into_entering(self, player: data::model::PlayerData) -> Session<Entering> {
         // Java `Player.restore` reads the account's *other* characters into
         // `_chars` — the freight's "send to" list. The lobby already holds them.
         let selected = player.player.object_id;
@@ -200,7 +200,7 @@ impl Session<InLobby> {
 pub struct Entering {
     pub account: String,
     pub session_key: SessionKey,
-    pub player: crate::model::PlayerData,
+    pub player: data::model::PlayerData,
     /// The account's *other* characters (id, name) — Java `Player._chars`,
     /// the freight "send to" list.
     pub account_chars: Vec<(i32, String)>,
@@ -223,7 +223,7 @@ pub struct InGame {
     /// this player (`network::html_actions`). In a `RefCell` because pages are
     /// recorded as they are sent, through the `&World` send path; boxed so
     /// the `InGame` variant stays small (`client_session_stays_small`).
-    pub html_actions: std::cell::RefCell<Box<crate::network::html_actions::HtmlActionCache>>,
+    pub html_actions: std::cell::RefCell<Box<network::html_actions::HtmlActionCache>>,
 }
 
 impl Session<Entering> {
@@ -233,12 +233,12 @@ impl Session<Entering> {
     pub fn play_ok1(&self) -> i32 {
         self.state.session_key.play_ok1
     }
-    pub fn player(&self) -> &crate::model::PlayerData {
+    pub fn player(&self) -> &data::model::PlayerData {
         &self.state.player
     }
 
     /// `EnterWorld`: hand the `Player` to the world and move to `InGame`.
-    pub fn into_ingame(self) -> (Session<InGame>, crate::model::PlayerData) {
+    pub fn into_ingame(self) -> (Session<InGame>, data::model::PlayerData) {
         let object_id = self.state.player.player.object_id;
         let session = Session {
             client_id: self.client_id,
@@ -381,7 +381,7 @@ impl ClientSession {
     /// `None` before the player is in the world.
     pub fn html_actions(
         &self,
-    ) -> Option<&std::cell::RefCell<Box<crate::network::html_actions::HtmlActionCache>>> {
+    ) -> Option<&std::cell::RefCell<Box<network::html_actions::HtmlActionCache>>> {
         match self {
             ClientSession::InGame(s) => Some(&s.state.html_actions),
             _ => None,

@@ -13,8 +13,8 @@
 
 use super::mystic_tavern::INSTANCE_TAUTI;
 use crate::game_loop::quests::{QuestCtx, QuestScript};
-use crate::model::components::skills::Buffs;
-use crate::model::components::stats::Vitals;
+use data::model::components::skills::Buffs;
+use data::model::components::stats::Vitals;
 
 const DETON: i32 = 34170;
 const FLAME_FLOWER: i32 = 19606;
@@ -554,7 +554,7 @@ impl QuestScript for StoryOfTauti {
                 let crest = ctx
                     .world
                     .objects
-                    .get_component::<crate::model::Player>(&player)
+                    .get_component::<data::model::Player>(&player)
                     .filter(|p| p.clan_id != 0)
                     .and_then(|p| ctx.world.clans.get(&p.clan_id))
                     .filter(|c| c.crest_id != 0)
@@ -562,7 +562,7 @@ impl QuestScript for StoryOfTauti {
                 if let Some(double) = ctx
                     .world
                     .objects
-                    .get_component_mut::<crate::model::npc::Npc>(&npc)
+                    .get_component_mut::<data::model::npc::Npc>(&npc)
                 {
                     double.clone_object_id = player;
                     double.crest_clan_id = crest;

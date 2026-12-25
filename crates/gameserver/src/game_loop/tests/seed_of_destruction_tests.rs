@@ -5,7 +5,6 @@ use super::ai_others_tests::first_talk;
 use super::talking_island_tests::{PLAYER, npc_here};
 use super::tauti_tests::{RAID, appear, give_quest, raid, strike};
 use super::*;
-use crate::data::seed_of_destruction::SodPlace;
 use crate::game_loop::helpers::{instance_of, is_dead};
 use crate::game_loop::npc::npc_do_die;
 use crate::game_loop::skills::trap;
@@ -13,6 +12,7 @@ use crate::game_loop::space::instances;
 use crate::game_loop::space::position::{pos_of, set_position};
 use crate::game_loop::upkeep::global_vars;
 use crate::scripts::energy_seeds;
+use data::seed_of_destruction::SodPlace;
 
 const ALLENOS: i32 = 32526;
 const OBELISK: i32 = 18776;

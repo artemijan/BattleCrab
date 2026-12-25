@@ -7,10 +7,10 @@
 use super::*;
 use crate::game_loop::skills::abnormal::has_buff;
 use crate::game_loop::skills::skill_by_id;
-use crate::model::components::skills::Buffs;
-use crate::model::skill::effects::SkillEffect;
-use crate::model::skill::target::{OperateType, TargetType};
-use crate::network::server_packets::sm_ids;
+use data::model::components::skills::Buffs;
+use data::model::skill::effects::SkillEffect;
+use data::model::skill::target::{OperateType, TargetType};
+use network::server_packets::sm_ids;
 
 const CASTER_A: i32 = 2601;
 const CASTER_B: i32 = 2602;
@@ -209,8 +209,8 @@ fn a_second_casters_copy_sends_no_removal_line() {
 /// null, so the template's base type answers, whatever its right hand holds.
 #[test]
 fn an_npc_attacks_with_its_template_type_not_its_weapon() {
-    use crate::data::item_data::kinds::WeaponType;
-    let mut t = crate::data::npc_data::default_template(9_2610);
+    use data::item_data::kinds::WeaponType;
+    let mut t = data::npc_data::default_template(9_2610);
     t.rhand = 9_2611;
     assert_eq!(t.attack_type(), WeaponType::Fist, "no type named: FIST");
     t.base_attack_type = "BOW".into();

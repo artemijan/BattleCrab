@@ -8,11 +8,11 @@ use super::*;
 /// `//cw_remove` reverses it. Port of `AdminCursedWeapons`.
 #[test]
 fn admin_cursed_weapons_info_add_remove() {
-    const ROOT: &str = crate::data::DIST_GAME;
+    const ROOT: &str = data::DIST_GAME;
     let (mut world, _db_tx, mut db_rx, _link) = admin_world();
     world.data.root = ROOT.to_string();
     // Boot-equivalent: load config, then build the runtime list (as net.rs does).
-    world.data.cursed_weapons = crate::data::CursedWeaponData::load_from(ROOT).into();
+    world.data.cursed_weapons = data::CursedWeaponData::load_from(ROOT).into();
     world.cursed_weapons = game_loop::items::cursed_weapon::from_config(&world.data);
     assert_eq!(
         world.cursed_weapons.len(),
@@ -171,10 +171,10 @@ fn admin_cursed_weapons_info_add_remove() {
 /// after both (J, fixed).
 #[test]
 fn cursed_weapon_panel_redraws_after_give_and_remove() {
-    const ROOT: &str = crate::data::DIST_GAME;
+    const ROOT: &str = data::DIST_GAME;
     let (mut world, _db_tx, _db_rx, _link) = admin_world();
     world.data.root = ROOT.to_string();
-    world.data.cursed_weapons = crate::data::CursedWeaponData::load_from(ROOT).into();
+    world.data.cursed_weapons = data::CursedWeaponData::load_from(ROOT).into();
     world.cursed_weapons = game_loop::items::cursed_weapon::from_config(&world.data);
     world.id_pool = 0x3000_0000..0x3000_0100;
     let mut rx = ingame_player_access(&mut world, 1, 7003, 100);
@@ -244,12 +244,12 @@ fn cursed_weapon_panel_redraws_after_give_and_remove() {
 /// returns to the cursed value after a relog".
 #[test]
 fn cursed_weapon_skill_not_persisted_after_removal() {
-    const ROOT: &str = crate::data::DIST_GAME;
+    const ROOT: &str = data::DIST_GAME;
     let (mut world, _db_tx, mut db_rx, _link) = admin_world();
     world.data.root = ROOT.to_string();
     world.data.skill_data = dist::skills_owned();
-    world.data.transforms = crate::data::TransformData::load_from(ROOT).into();
-    world.data.cursed_weapons = crate::data::CursedWeaponData::load_from(ROOT).into();
+    world.data.transforms = data::TransformData::load_from(ROOT).into();
+    world.data.cursed_weapons = data::CursedWeaponData::load_from(ROOT).into();
     world.cursed_weapons = game_loop::items::cursed_weapon::from_config(&world.data);
     world.id_pool = 0x3000_0000..0x3000_0100;
     let mut rx = ingame_player_access(&mut world, 1, 7009, 100);
@@ -374,10 +374,10 @@ fn cursed_weapon_skill_not_persisted_after_removal() {
 #[test]
 fn cw_goto_falls_through_from_the_holder_to_the_dropped_item() {
     use model::components::space::Position;
-    const ROOT: &str = crate::data::DIST_GAME;
+    const ROOT: &str = data::DIST_GAME;
     let (mut world, ..) = admin_world();
     world.data.root = ROOT.to_string();
-    world.data.cursed_weapons = crate::data::CursedWeaponData::load_from(ROOT).into();
+    world.data.cursed_weapons = data::CursedWeaponData::load_from(ROOT).into();
     world.cursed_weapons = world.data.cursed_weapons.weapons.clone();
     let item_id = world.cursed_weapons[0].item_id;
 

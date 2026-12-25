@@ -3,11 +3,9 @@
 
 use super::*;
 
-use crate::data::zone_data::{
-    DamageZoneParams, MotherTreeParams, Zone, ZoneData, ZoneKind, ZoneRules,
-};
-use crate::model::components::space::{Position, ZoneFlags};
-use crate::network::server_packets::{opcodes, sm_ids};
+use data::model::components::space::{Position, ZoneFlags};
+use data::zone_data::{DamageZoneParams, MotherTreeParams, Zone, ZoneData, ZoneKind, ZoneRules};
+use network::server_packets::{opcodes, sm_ids};
 
 const PLAYER: i32 = 9801;
 const CID: u32 = 1;
@@ -19,7 +17,7 @@ fn zone(kind: ZoneKind) -> Zone {
         name: format!("r14_{kind:?}"),
         kind,
         territory: Territory {
-            form: crate::data::spawn_data::ZoneForm::Cuboid {
+            form: data::spawn_data::ZoneForm::Cuboid {
                 x1: -1000,
                 x2: 1000,
                 y1: -1000,
@@ -69,7 +67,7 @@ fn running_siege(world: &mut World, castle_id: i32) {
 // `damageHPPerSec`, so the two zones that set it hit for the default 200.
 #[test]
 fn a_damage_zone_reads_its_dmg_hp_sec() {
-    let data = ZoneData::load_from(crate::data::DIST_GAME);
+    let data = ZoneData::load_from(data::DIST_GAME);
     let hp = |name: &str| {
         data.zones
             .iter()
@@ -347,7 +345,7 @@ fn an_effect_zone_does_not_reach_into_an_instance() {
     let mut fire = zone(ZoneKind::Effect);
     fire.rules.check_affected = true;
     fire.rules.max_level = 255;
-    fire.effect = Some(crate::data::zone_data::EffectZoneParams {
+    fire.effect = Some(data::zone_data::EffectZoneParams {
         skills: vec![(4150, 1)],
         chance: 100,
         initial_delay: 0,
@@ -366,7 +364,7 @@ fn an_effect_zone_does_not_reach_into_an_instance() {
     let instance = world.instances.create(44);
     world.objects.add_components(
         &PLAYER,
-        crate::model::components::space::InstanceId(instance),
+        data::model::components::space::InstanceId(instance),
     );
     assert_eq!(
         crate::game_loop::space::effect_zones::altered_and_danger_at(&world, PLAYER, pos),
@@ -424,7 +422,7 @@ fn a_region_going_dark_sends_its_monsters_home() {
         .get_component_mut::<Position>(&NPC_OID)
         .unwrap()
         .x = 31000;
-    let cell = crate::model::region::region_of(30000, 30000, 0);
+    let cell = data::model::region::region_of(30000, 30000, 0);
     world.tick = 1000;
     world.region_activation.insert(
         cell,

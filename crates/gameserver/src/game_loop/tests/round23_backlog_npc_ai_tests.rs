@@ -2,10 +2,10 @@
 //! (`parity-audit-2026-12-24-round23-backlog-npc-ai.md`).
 
 use super::*;
-use crate::model::PlayerIntent;
-use crate::model::command_channel::CommandChannel;
-use crate::model::components::commerce::RaidLootRights;
-use crate::model::party::LootRule;
+use data::model::PlayerIntent;
+use data::model::command_channel::CommandChannel;
+use data::model::components::commerce::RaidLootRights;
+use data::model::party::LootRule;
 
 /// `PlayerClick`: the second click on a player who can't be attacked is
 /// `setIntention(FOLLOW, target)`.
@@ -44,7 +44,7 @@ fn a_follower_gives_up_past_three_thousand() {
 
     if let Some(p) = world
         .objects
-        .get_component_mut::<crate::model::components::space::Position>(&8904)
+        .get_component_mut::<data::model::components::space::Position>(&8904)
     {
         p.x = 5000;
     }
@@ -70,7 +70,7 @@ fn a_doorman_is_fair_game_for_a_monster() {
 /// pixie hits back.
 #[test]
 fn a_friendly_mob_runs_the_attackable_ai() {
-    let mut t = crate::data::npc_data::default_template(99_203);
+    let mut t = data::npc_data::default_template(99_203);
     t.type_name = "FriendlyMob".into();
     assert!(t.runs_attackable_ai());
     t.type_name = "Folk".into();
@@ -122,7 +122,7 @@ fn the_loot_claim_lapses_on_the_ten_second_poll() {
 /// the flag its summoner takes after the spawn.
 #[test]
 fn a_clone_carries_its_summoners_new_flag() {
-    use crate::model::components::summons::{Doppelganger, SummonedNpcs};
+    use data::model::components::summons::{Doppelganger, SummonedNpcs};
     let (mut world, _db, _l) = combat_test_world();
     let _rx = ingame_player(&mut world, 1, 8906, 0, 0, 0);
     add_test_npc(&mut world, 9205, 99_205, "Doppelganger", 40, 50, 0, 0);

@@ -4,7 +4,7 @@
 //! `RequestExPledgeSkillInfo`/`Activate` (ex 0x147–0x148), plus the
 //! `Clan` methods behind them.
 //!
-//! State lives in the clan's [`ClanVariables`](crate::model::clan::ClanVariables)
+//! State lives in the clan's [`ClanVariables`](data::model::clan::ClanVariables)
 //! under Java's keys:
 //! - `CLAN_MASTERY_<id>` = "true";
 //! - `CLAN_DEVELOPMENT_POINTS` = the used points;
@@ -24,14 +24,14 @@
 use super::add_clan_reputation;
 use super::add_clan_skill;
 use super::remove_clan_skill;
-use crate::db::DbCommand;
 use crate::game_loop::helpers;
-use crate::model::Player;
-use crate::model::clan::{CLAN_DEVELOPMENT_POINTS, CLAN_MASTERY, CLAN_MASTERY_SKILL_TIME};
-use crate::network::server_packets;
 use crate::world::World;
 use commons::network::PacketReader;
 use commons::util::now_millis;
+use data::model::Player;
+use data::model::clan::{CLAN_DEVELOPMENT_POINTS, CLAN_MASTERY, CLAN_MASTERY_SKILL_TIME};
+use db::DbCommand;
+use network::server_packets;
 
 /// Java's 15-day mastery skill duration (`1296000000`).
 const MASTERY_SKILL_DURATION_MS: i64 = 1_296_000_000;

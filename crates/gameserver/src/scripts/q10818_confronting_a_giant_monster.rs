@@ -6,7 +6,7 @@
 //! and a second Trasken gave a second stone.
 
 use crate::game_loop::quests::{QuestCtx, QuestScript};
-use crate::network::server_packets::quest_sounds;
+use network::server_packets::quest_sounds;
 
 const DAICHIR: i32 = 30537;
 const ISTINA: i32 = 29196;

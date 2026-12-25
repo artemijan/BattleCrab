@@ -19,9 +19,8 @@ use crate::game_loop::space::position::maybe_position;
 use std::path::Path;
 
 use crate::game_loop::community_board::send_cb_html;
-use crate::geo;
-use crate::network::server_packets;
 use crate::world::World;
+use network::server_packets;
 
 use super::send_message;
 

@@ -3,9 +3,9 @@
 //! title for a player who comes into view.
 
 use super::*;
-use crate::model::components::commerce::PrivateStore;
-use crate::model::components::skills::{SkillBook, TransformGrantedSkills};
-use crate::network::server_packets::opcodes;
+use data::model::components::commerce::PrivateStore;
+use data::model::components::skills::{SkillBook, TransformGrantedSkills};
+use network::server_packets::opcodes;
 
 const PLAYER: i32 = 3201;
 const OTHER: i32 = 3202;

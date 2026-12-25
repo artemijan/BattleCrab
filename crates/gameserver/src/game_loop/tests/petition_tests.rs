@@ -3,10 +3,10 @@
 
 use super::*;
 
-use crate::db::DbCommand;
 use crate::game_loop::moderation::petition;
-use crate::model::Player;
-use crate::model::petition::PetitionState;
+use data::model::Player;
+use data::model::petition::PetitionState;
+use db::DbCommand;
 
 const SAY2_OPCODE: u8 = 0x4A; // server CreatureSay
 const PETITION_VOTE_OPCODE: u8 = 0xFC;

@@ -10,9 +10,9 @@ use crate::game_loop::quests::{QuestCtx, QuestScript, timers};
 use crate::game_loop::skills::skill_by_id;
 use crate::game_loop::space::position::maybe_position;
 use crate::game_loop::space::position::region_cell_of;
-use crate::model::components::space::Position;
-use crate::model::components::stats::Vitals;
 use crate::world::World;
+use data::model::components::space::Position;
+use data::model::components::stats::Vitals;
 
 const NAME: &str = "FourSepulchers";
 const ANNOUNCE: &str = "ANNOUNCE";
@@ -410,7 +410,7 @@ pub(crate) fn handle_victim_flee(world: &mut crate::world::World, npc_oid: i32) 
     };
     let Some(home) = world
         .objects
-        .get_component::<crate::model::npc::Npc>(&npc_oid)
+        .get_component::<data::model::npc::Npc>(&npc_oid)
         .map(|n| n.spawn_loc)
     else {
         return;
@@ -424,7 +424,7 @@ pub(crate) fn handle_victim_flee(world: &mut crate::world::World, npc_oid: i32) 
     }
     let msg = VICTIM_MSG[world.roll(3) as usize];
     if let Some(npc_id) = npc_id_of(world, npc_oid) {
-        let pkt = crate::network::server_packets::npc_say(npc_oid, npc_id, msg);
+        let pkt = network::server_packets::npc_say(npc_oid, npc_id, msg);
         if let Some(region) = region_cell_of(world, npc_oid) {
             crate::game_loop::net::broadcast::broadcast_near_region(world, region, &pkt);
         }
@@ -445,9 +445,9 @@ pub(crate) fn handle_remove_petrify(world: &mut crate::world::World, npc_oid: i3
 fn quest_started(ctx: &QuestCtx) -> bool {
     ctx.world
         .objects
-        .get_component::<crate::model::components::social::Quests>(&ctx.player)
+        .get_component::<data::model::components::social::Quests>(&ctx.player)
         .and_then(|q| q.0.get("Q00620_FourGoblets"))
-        .is_some_and(|qs| qs.state == crate::model::quest::state::STARTED)
+        .is_some_and(|qs| qs.state == data::model::quest::state::STARTED)
 }
 
 /// Load a script html and fill Java's `%member%` placeholder.

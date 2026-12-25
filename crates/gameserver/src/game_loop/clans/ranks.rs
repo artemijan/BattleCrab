@@ -7,19 +7,19 @@ use super::has_clan_privilege;
 use super::online_members;
 use super::send_to_member;
 use super::set_clan_level;
-use crate::db::DbCommand;
 use crate::game_loop::helpers::send_to_client;
 use crate::game_loop::net::broadcast;
 use crate::game_loop::space::position::maybe_position;
 use crate::game_loop::{clans, helpers};
-use crate::model::Player;
-use crate::model::clan::ClanMember;
-use crate::network::server_packets;
-use crate::network::server_packets::SmParam;
-use crate::network::server_packets::sm_ids;
 use crate::world::World;
 use commons::network::PacketReader;
 use commons::util::now_millis;
+use data::model::Player;
+use data::model::clan::ClanMember;
+use db::DbCommand;
+use network::server_packets;
+use network::server_packets::SmParam;
+use network::server_packets::sm_ids;
 
 /// `AcquireSkillType.PLEDGE` on the wire (skill lists + acquire packets).
 const ACQUIRE_TYPE_PLEDGE: i16 = 2;
@@ -154,7 +154,7 @@ pub(crate) fn handle_request_pledge_skill_info(
 
 // --- G18 slice 3: ranks & power grades + delegated leader transfer ---------
 
-use crate::model::clan::{CL_MANAGE_RANKS, RANK9_PRIVS_MASK};
+use data::model::clan::{CL_MANAGE_RANKS, RANK9_PRIVS_MASK};
 
 /// Java `Clan.broadcastClanStatus` — reset every online member's clan window
 /// (DeleteAll + a fresh MemberListAll).
@@ -467,7 +467,7 @@ pub(crate) fn found_sub_pledge(world: &mut World, clan_id: i32, pledge_type: i32
     let leader_id = c.leader_id;
     c.sub_pledges.insert(
         pledge_type,
-        crate::model::clan::SubPledge {
+        data::model::clan::SubPledge {
             id: pledge_type,
             name: "ELITE".to_string(),
             leader_id,
@@ -754,7 +754,7 @@ pub(crate) fn handle_request_give_nick_name(world: &mut World, client_id: u32, b
         return;
     }
 
-    if !has_clan_privilege(world, player, crate::model::clan::CL_GIVE_TITLE) {
+    if !has_clan_privilege(world, player, data::model::clan::CL_GIVE_TITLE) {
         helpers::send_sm_bare_to_client(
             world,
             client_id,
@@ -801,7 +801,7 @@ pub(crate) fn handle_request_give_nick_name(world: &mut World, client_id: u32, b
 /// and a `NicknameChanged` to everyone who can see them.
 fn set_title_and_broadcast(world: &mut World, oid: i32, title: String) {
     // `setTitle`: over 21 characters keeps the first 20.
-    let title = crate::model::player_title(&title);
+    let title = data::model::player_title(&title);
     if let Some(p) = world.objects.get_component_mut::<Player>(&oid) {
         p.title = title.clone();
     }
@@ -809,7 +809,7 @@ fn set_title_and_broadcast(world: &mut World, oid: i32, title: String) {
     crate::game_loop::character::player_info::broadcast_user_info_of(
         world,
         oid,
-        &[crate::enums::UserInfoType::Clan],
+        &[data::enums::UserInfoType::Clan],
     );
     broadcast::broadcast_including_self(world, oid, &server_packets::nickname_changed(oid, &title));
 }

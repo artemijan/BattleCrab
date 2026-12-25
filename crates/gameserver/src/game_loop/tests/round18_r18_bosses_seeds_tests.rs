@@ -162,7 +162,7 @@ fn energy_seeds_an_expired_open_seed_starts_closed() {
 #[test]
 fn anakim_escort_turns_on_a_healer() {
     use super::anakim_and_lilith_tests::{CASES, at_the_gate, to_the_boss};
-    use crate::model::components::combat::TargetRef;
+    use data::model::components::combat::TargetRef;
     let case = &CASES[0];
     let (mut world, _rx, gate) = at_the_gate(case);
     let boss = to_the_boss(&mut world, case, gate);
@@ -205,7 +205,7 @@ fn anakim_escort_turns_on_a_healer() {
 #[test]
 fn lilith_escort_turns_on_a_healer() {
     use super::anakim_and_lilith_tests::{CASES, at_the_gate, to_the_boss};
-    use crate::model::components::combat::TargetRef;
+    use data::model::components::combat::TargetRef;
     let case = &CASES[1];
     let (mut world, _rx, gate) = at_the_gate(case);
     to_the_boss(&mut world, case, gate);
@@ -258,7 +258,7 @@ fn lilith_escort_turns_on_a_healer() {
 /// list.
 #[test]
 fn helios_strikes_no_more_once_out_of_the_fight() {
-    use crate::model::components::combat::Casting;
+    use data::model::components::combat::Casting;
     let (mut world, _rx, kekropus) = super::helios_tests::superion();
     // His skill choice is rolled: seeded (unseeded, the old three-second
     // window failed now and then under load).
@@ -270,7 +270,7 @@ fn helios_strikes_no_more_once_out_of_the_fight() {
     for member in super::tauti_tests::RAID {
         let at = (x - 1500, y, z);
         crate::game_loop::space::position::set_position(&mut world, member, at);
-        world.set_player_region(member, crate::model::region::region_of(at.0, at.1, at.2));
+        world.set_player_region(member, data::model::region::region_of(at.0, at.1, at.2));
     }
     super::tauti_tests::strike(&mut world, boss, 0.9);
     // Each blow is a chance roll per skill timer: wait, second by second, for
@@ -284,7 +284,7 @@ fn helios_strikes_no_more_once_out_of_the_fight() {
     assert!(struck, "in the fight he strikes");
     world
         .objects
-        .remove_component::<crate::model::npc::AggroList>(&boss);
+        .remove_component::<data::model::npc::AggroList>(&boss);
     pass(&mut world, 15);
     assert!(!world.objects.has_component::<Casting>(&boss));
     assert!(
@@ -300,7 +300,7 @@ fn valakas_picks_a_visible_player_outside_the_lair() {
     use super::valakas_tests::{VALAKAS_OID, full_hp, insert_valakas_skill, valakas_world};
     use crate::game_loop::npc::bosses::combat::BossCombat;
     use crate::game_loop::npc::bosses::valakas::VALAKAS;
-    use crate::model::components::combat::Casting;
+    use data::model::components::combat::Casting;
     let (mut world, _db, _l) = valakas_world();
     // Far from zone 12010.
     let spot = (10_000, 10_000, 0);
@@ -344,7 +344,7 @@ fn valakas_takes_a_servitor_and_skips_a_hidden_gm() {
     use super::valakas_tests::{VALAKAS_OID, full_hp, insert_valakas_skill, valakas_world};
     use crate::game_loop::npc::bosses::combat::BossCombat;
     use crate::game_loop::npc::bosses::valakas::VALAKAS;
-    use crate::model::components::summons::ServitorOf;
+    use data::model::components::summons::ServitorOf;
     let (mut world, _db, _l) = valakas_world();
     let spot = (10_000, 10_000, 0);
     add_test_npc(
@@ -367,7 +367,7 @@ fn valakas_takes_a_servitor_and_skips_a_hidden_gm() {
     );
     let gm = 9990;
     let _rx = ingame_player(&mut world, 7, gm, spot.0 + 50, spot.1, spot.2);
-    let flags = crate::model::components::player::AdminFlags {
+    let flags = data::model::components::player::AdminFlags {
         hidden: true,
         ..Default::default()
     };
@@ -458,7 +458,7 @@ fn a_suicidal_soldier_that_blows_up_counts_in_the_crawl() {
     world
         .data
         .npc_data
-        .insert_for_test(crate::data::npc_data::default_template(SOLDIER));
+        .insert_for_test(data::npc_data::default_template(SOLDIER));
     world.data.skill_data.insert_for_test(Skill {
         id: DEATH_BOMB,
         level: 1,

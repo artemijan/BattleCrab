@@ -30,21 +30,21 @@
 //! The anchoring and leaving ferry plays `itemsound.ship_arrival_departure`
 //! (`DockSchedule.sound`).
 
-use crate::enums::ChatType;
 use crate::game_loop::character::inventory::send_inventory_update;
 use crate::game_loop::space::distance::{dist3d_xyz, distance_2d_xy};
 use crate::game_loop::space::position::{maybe_position, set_position};
-use crate::model::boat;
+use data::enums::ChatType;
+use data::model::boat;
 
-use crate::model::components::space::{Position, RegionCell};
-use crate::model::region::region_of;
-use crate::network::server_packets as sp;
 use crate::scheduler::ScheduledTask;
 use crate::world::World;
+use data::model::components::space::{Position, RegionCell};
+use data::model::region::region_of;
+use network::server_packets as sp;
 
 use crate::game_loop::helpers::{send_sm_bare_to_player, send_to_player};
 use crate::game_loop::net::broadcast;
-use crate::model::ticks::ms_to_ticks;
+use data::model::ticks::ms_to_ticks;
 
 fn vp(x: i32, y: i32, z: i32, move_speed: i32, rotation_speed: i32) -> boat::VehiclePathPoint {
     boat::VehiclePathPoint {
@@ -474,7 +474,7 @@ fn place_new_boat(world: &mut World, route: boat::RouteId, heading: i32) -> i32 
 }
 
 /// The ferries a player in `region` sees.
-pub(crate) fn visible_from(world: &World, region: crate::model::region::RegionKey) -> Vec<i32> {
+pub(crate) fn visible_from(world: &World, region: data::model::region::RegionKey) -> Vec<i32> {
     world
         .boats
         .iter()
@@ -483,7 +483,7 @@ pub(crate) fn visible_from(world: &World, region: crate::model::region::RegionKe
             world
                 .objects
                 .get_component::<RegionCell>(oid)
-                .is_some_and(|c| crate::model::region::regions_adjacent(c.0, region))
+                .is_some_and(|c| data::model::region::regions_adjacent(c.0, region))
         })
         .collect()
 }
@@ -728,7 +728,7 @@ fn pay_for_ride(world: &mut World, boat_oid: i32, fare: boat::Fare) {
     for player in riders {
         let changes = world
             .objects
-            .get_component_mut::<crate::model::inventory::Inventory>(&player)
+            .get_component_mut::<data::model::inventory::Inventory>(&player)
             .map(|inv| inv.remove_item(fare.ticket_item_id, 1))
             .unwrap_or_default();
         if changes.is_empty() {
@@ -750,7 +750,7 @@ fn collect_riders(world: &mut World, boat_oid: i32) -> Vec<i32> {
     let mut riders = Vec::new();
     world
         .objects
-        .for_each_mut::<(&crate::model::Player, &boat::InVehicle)>(|(p, v)| {
+        .for_each_mut::<(&data::model::Player, &boat::InVehicle)>(|(p, v)| {
             if v.boat_object_id == boat_oid {
                 riders.push(p.object_id);
             }
@@ -776,7 +776,7 @@ fn move_to_next(world: &mut World, boat_oid: i32) {
     };
     // `if (distance > 1) setHeading(calculateHeadingFrom(...))`.
     let heading = if distance_2d_xy(target.x, target.y, cur.x, cur.y) > 1.0 {
-        crate::model::movement::calculate_heading(
+        data::model::movement::calculate_heading(
             f64::from(target.x - cur.x),
             f64::from(target.y - cur.y),
         )
@@ -1128,17 +1128,17 @@ pub(crate) fn disembark(world: &mut World, player: i32, boat_oid: i32, exit: (i3
 pub(crate) fn deck_walk_refused(world: &World, player: i32) -> bool {
     let bow_swing = world
         .objects
-        .get_component::<crate::model::components::combat::AttackState>(&player)
+        .get_component::<data::model::components::combat::AttackState>(&player)
         .is_some_and(|a| a.attack_end_tick > world.tick)
         && crate::game_loop::combat::ranged::equipped_weapon_type(world, player)
-            == Some(crate::data::item_data::kinds::WeaponType::Bow);
+            == Some(data::item_data::kinds::WeaponType::Bow);
     bow_swing
         || crate::game_loop::character::sit_stand::is_sitting(world, player)
         || crate::game_loop::skills::abnormal::is_movement_disabled(world, player)
         || crate::game_loop::helpers::is_alike_dead(world, player)
         || world
             .objects
-            .get_component::<crate::model::Player>(&player)
+            .get_component::<data::model::Player>(&player)
             .is_some_and(|p| p.teleporting)
 }
 
@@ -1189,7 +1189,7 @@ pub(crate) fn move_in_vehicle(
     }
     let transformed = world
         .objects
-        .get_component::<crate::model::Player>(&player)
+        .get_component::<data::model::Player>(&player)
         .is_some_and(|p| p.transform_id != 0);
     if transformed {
         send_sm_bare_to_player(

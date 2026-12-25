@@ -41,12 +41,12 @@ use crate::game_loop::npc::npc_template;
 use crate::game_loop::party::command_channel::party_id_of;
 use crate::game_loop::space::position::maybe_position;
 use crate::game_loop::space::position::region_cell_of;
-use crate::model::Player;
-use crate::model::components::space::{Position, RegionCell};
-use crate::model::region::regions_adjacent;
-use crate::model::skill::Skill;
-use crate::model::skill::target::{AffectObject, AffectScope, TargetType};
 use crate::world::World;
+use data::model::Player;
+use data::model::components::space::{Position, RegionCell};
+use data::model::region::regions_adjacent;
+use data::model::skill::Skill;
+use data::model::skill::target::{AffectObject, AffectScope, TargetType};
 
 /// Resolve the full set of creatures a cast lands on.
 ///
@@ -607,7 +607,7 @@ fn sweep_summons(
     let radius = |oid: i32| {
         world
             .objects
-            .get_component::<crate::model::components::space::Collision>(&oid)
+            .get_component::<data::model::components::space::Collision>(&oid)
             .map_or(0, |c| c.radius as i32)
     };
     let mut out = Vec::new();
@@ -650,12 +650,10 @@ fn sweep_static_objects(
         return Vec::new();
     };
     let is_static = |oid: i32| {
-        world
-            .objects
-            .has_component::<crate::model::door::Door>(&oid)
+        world.objects.has_component::<data::model::door::Door>(&oid)
             || world
                 .objects
-                .has_component::<crate::model::static_object::StaticObj>(&oid)
+                .has_component::<data::model::static_object::StaticObj>(&oid)
     };
 
     let mut out = Vec::new();
@@ -707,7 +705,7 @@ fn sweep_ground(
     };
     let Some(gp) = world
         .objects
-        .get_component::<crate::model::components::space::GroundSkillTarget>(&caster_oid)
+        .get_component::<data::model::components::space::GroundSkillTarget>(&caster_oid)
         .copied()
     else {
         return Vec::new();
@@ -1036,15 +1034,12 @@ fn is_monster(world: &World, oid: i32) -> bool {
 /// `Creature.isDead()` over the creatures a scope may meet: a door is dead
 /// when breached, a static object never, and anything else by its `Vitals`.
 fn creature_dead(world: &World, oid: i32) -> bool {
-    if let Some(door) = world
-        .objects
-        .get_component::<crate::model::door::Door>(&oid)
-    {
+    if let Some(door) = world.objects.get_component::<data::model::door::Door>(&oid) {
         return door.current_hp <= 0;
     }
     if world
         .objects
-        .has_component::<crate::model::static_object::StaticObj>(&oid)
+        .has_component::<data::model::static_object::StaticObj>(&oid)
     {
         return false;
     }
@@ -1091,9 +1086,9 @@ pub(crate) fn passes_affect_object(
             caster_oid != candidate
                 && world
                     .objects
-                    .get_component::<crate::model::npc::Npc>(&candidate)
+                    .get_component::<data::model::npc::Npc>(&candidate)
                     .and_then(|n| world.data.npc_data.get(n.npc_id))
-                    .is_some_and(|t| t.race == Some(crate::enums::Race::Undead.ordinal()))
+                    .is_some_and(|t| t.race == Some(data::enums::Race::Undead.ordinal()))
                 && crate::game_loop::combat::target::is_auto_attackable(
                     world, caster_oid, candidate,
                 )
@@ -1106,7 +1101,7 @@ pub(crate) fn passes_affect_object(
         AffectObject::Invisible => {
             world
                 .objects
-                .get_component::<crate::model::components::player::AdminFlags>(&candidate)
+                .get_component::<data::model::components::player::AdminFlags>(&candidate)
                 .is_some_and(|f| f.hidden)
                 || (crate::game_loop::skills::trap::is_trap(world, candidate)
                     && !crate::game_loop::skills::trap::can_be_seen(world, candidate, caster_oid))
@@ -1124,7 +1119,7 @@ pub(crate) fn passes_affect_object(
         // `isInCategory(WYVERN_GROUP, target.getId())`.
         AffectObject::WyvernObject => world
             .objects
-            .get_component::<crate::model::npc::Npc>(&candidate)
+            .get_component::<data::model::npc::Npc>(&candidate)
             .is_some_and(|n| world.data.categories.contains("WYVERN_GROUP", n.npc_id)),
     }
 }
@@ -1258,10 +1253,10 @@ fn not_friend(world: &World, caster_oid: i32, candidate: i32, players_only: bool
     // the Olympiad's alike.
     if world
         .objects
-        .has_component::<crate::model::components::player::OlympiadObserver>(&target)
+        .has_component::<data::model::components::player::OlympiadObserver>(&target)
         || world
             .objects
-            .has_component::<crate::model::components::player::Observing>(&target)
+            .has_component::<data::model::components::player::Observing>(&target)
     {
         return false;
     }
@@ -1306,7 +1301,7 @@ fn not_friend(world: &World, caster_oid: i32, candidate: i32, players_only: bool
     // The fallthrough: only a flagged player or a PK is fair game.
     let flagged = world
         .objects
-        .get_component::<crate::model::components::combat::PvpState>(&target)
+        .get_component::<data::model::components::combat::PvpState>(&target)
         .is_some_and(|s| s.flag > 0);
     let pk = world
         .objects
@@ -1328,7 +1323,7 @@ fn not_friend(world: &World, caster_oid: i32, candidate: i32, players_only: bool
     let summons_aim = crate::game_loop::servitor::owner_of(world, caster_oid).and_then(|_| {
         world
             .objects
-            .get_component::<crate::model::components::combat::Casting>(&caster_oid)
+            .get_component::<data::model::components::combat::Casting>(&caster_oid)
             .map(|c| c.0.target_object_id)
     });
     if summons_aim == Some(candidate) {
@@ -1431,7 +1426,7 @@ fn is_friend(world: &World, caster_oid: i32, candidate: i32) -> bool {
     }
     let flagged = world
         .objects
-        .get_component::<crate::model::components::combat::PvpState>(&target)
+        .get_component::<data::model::components::combat::PvpState>(&target)
         .is_some_and(|s| s.flag > 0);
     let pk = world
         .objects

@@ -6,9 +6,9 @@
 //! changed for another once under way.
 
 use super::quest_kinds::faction_daily::{self, CERIEL, NERUPA};
-use crate::enums::Faction;
 use crate::game_loop::quests::{QuestCtx, QuestScript, QuestType};
-use crate::network::server_packets::quest_sounds;
+use data::enums::Faction;
+use network::server_packets::quest_sounds;
 
 const MONSTERS: [i32; 9] = [
     24118, 24120, 24122, 24124, 24126, 24139, 24140, 24141, 24142,

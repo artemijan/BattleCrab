@@ -1,12 +1,12 @@
 //! Vitals, zones, stats and death checks.
 
-use crate::model;
-use crate::model::Player;
-use crate::model::components::stats::StatModifiers;
-use crate::model::components::stats::Vitals;
-use crate::model::inventory::Inventory;
-use crate::model::stats::Stat;
 use crate::world::World;
+use data::model;
+use data::model::Player;
+use data::model::components::stats::StatModifiers;
+use data::model::components::stats::Vitals;
+use data::model::inventory::Inventory;
+use data::model::stats::Stat;
 /// Whether an object currently stands inside `zone` — Java
 /// `ZoneType.isInsideZone(object)`.
 ///
@@ -22,7 +22,7 @@ use crate::world::World;
 /// `is_none_or` for "has the boss left its lair?" (no zone ⇒ don't drag it
 /// back) — so folding them in here would have to pick one and silently change
 /// the other.
-pub(crate) fn in_zone(world: &World, object_id: i32, zone: &crate::data::zone_data::Zone) -> bool {
+pub(crate) fn in_zone(world: &World, object_id: i32, zone: &data::zone_data::Zone) -> bool {
     world
         .objects
         .get_component::<model::components::space::Position>(&object_id)
@@ -69,7 +69,7 @@ pub(crate) fn hp_fraction(world: &World, object_id: i32) -> Option<f64> {
 pub(crate) fn current_hp_percent(world: &World, object_id: i32) -> i32 {
     if let Some(door) = world
         .objects
-        .get_component::<crate::model::door::Door>(&object_id)
+        .get_component::<data::model::door::Door>(&object_id)
     {
         // `Door.getMaxHp()`, the castle upgrade included.
         let max = crate::game_loop::npc::doors::door_max_hp(world, door);
@@ -102,7 +102,7 @@ pub(crate) fn is_alike_dead(world: &World, object_id: i32) -> bool {
 
 pub(crate) fn is_fake_death(world: &World, object_id: i32) -> bool {
     crate::game_loop::skills::abnormal::flags_of(world, object_id)
-        & crate::model::skill::effect_flag::FAKE_DEATH
+        & data::model::skill::effect_flag::FAKE_DEATH
         != 0
 }
 
@@ -138,7 +138,7 @@ pub(crate) fn spend_mp(world: &mut World, object_id: i32, amount: f64) {
     if changed
         && world
             .objects
-            .has_component::<crate::model::npc::Npc>(&object_id)
+            .has_component::<data::model::npc::Npc>(&object_id)
     {
         crate::game_loop::stats::regen::broadcast_npc_status(world, object_id);
     }
@@ -161,7 +161,7 @@ pub(crate) fn restore_hp_mp(world: &mut World, object_id: i32) {
 /// do that in their own borrow *before* calling this; the recompute reads them
 /// back through a fresh lookup.
 pub(crate) fn recalculate_player_stats(world: &mut World, object_id: i32) {
-    use crate::model::components::stats::{BaseStats, CombatStats, Speeds};
+    use data::model::components::stats::{BaseStats, CombatStats, Speeds};
     if let Some((p, base, mods, inventory, mut speeds, mut combat)) = world.objects.get_many_mut::<(
         &Player,
         &BaseStats,
@@ -177,10 +177,10 @@ pub(crate) fn recalculate_player_stats(world: &mut World, object_id: i32) {
     // now due to stat change can no longer move, broadcast StopMove packet."
     let halted = world
         .objects
-        .has_component::<crate::model::components::space::Movement>(&object_id)
+        .has_component::<data::model::components::space::Movement>(&object_id)
         && world
             .objects
-            .get_component::<crate::model::components::stats::Speeds>(&object_id)
+            .get_component::<data::model::components::stats::Speeds>(&object_id)
             .is_some_and(|s| s.move_speed() <= 0.0);
     if halted {
         crate::game_loop::space::position::stop_move_at(world, object_id, None);
@@ -254,7 +254,7 @@ pub(crate) fn stat_mul(world: &World, object_id: i32, stat: Stat) -> f64 {
 /// `Stat.defaultValue`'s base-less `mul × add`. `None` for a finalized stat
 /// the creature doesn't carry.
 pub(crate) fn get_value(world: &World, object_id: i32, stat: Stat) -> Option<f64> {
-    use crate::model::components::stats::{BaseStats, CombatStats};
+    use data::model::components::stats::{BaseStats, CombatStats};
     let base = || world.objects.get_component::<BaseStats>(&object_id);
     let combat = || world.objects.get_component::<CombatStats>(&object_id);
     let vitals = || world.objects.get_component::<Vitals>(&object_id);
@@ -283,13 +283,13 @@ pub(crate) fn get_value(world: &World, object_id: i32, stat: Stat) -> Option<f64
 }
 
 /// Java `getValue(stat, base)` for a stat no finalizer reshapes —
-/// [`crate::model::stat_finalize::finalize`] over the creature's modifiers,
+/// [`data::model::stat_finalize::finalize`] over the creature's modifiers,
 /// `base` itself when it carries none.
 pub(crate) fn stat_value(world: &World, object_id: i32, stat: Stat, base: f64) -> f64 {
     world
         .objects
         .get_component::<StatModifiers>(&object_id)
         .map_or(base, |m| {
-            crate::model::stat_finalize::finalize(m, stat, base)
+            data::model::stat_finalize::finalize(m, stat, base)
         })
 }

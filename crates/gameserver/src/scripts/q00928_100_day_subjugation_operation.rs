@@ -6,7 +6,7 @@
 //! reward button paid at any step.
 
 use crate::game_loop::quests::{QuestCtx, QuestScript, QuestType};
-use crate::model::quest::{RESTART_VAR, state};
+use data::model::quest::{RESTART_VAR, state};
 
 const LIAS: i32 = 34265;
 const LILLIM_ROYAL_KNIGHT: i32 = 23801;

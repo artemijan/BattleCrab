@@ -4,9 +4,9 @@
 
 use super::*;
 use crate::game_loop::quests;
-use crate::model::components::social::Quests;
-use crate::model::quest::{QuestState, state};
-use crate::network::server_packets::opcodes::{TUTORIAL_SHOW_HTML, TUTORIAL_SHOW_QUESTION_MARK};
+use data::model::components::social::Quests;
+use data::model::quest::{QuestState, state};
+use network::server_packets::opcodes::{TUTORIAL_SHOW_HTML, TUTORIAL_SHOW_QUESTION_MARK};
 
 const PLAYER: i32 = 7305;
 const Q10751: &str = "Q10751_WindsOfFateEncounters";
@@ -105,7 +105,7 @@ fn event(world: &mut World, npc: i32, script: &str, event: &str) {
     stand_by(world, PLAYER, npc);
     world
         .objects
-        .add_components(&PLAYER, crate::model::components::player::LastFolkNpc(npc));
+        .add_components(&PLAYER, data::model::components::player::LastFolkNpc(npc));
     handle_request_bypass_to_server(
         world,
         1,
@@ -123,7 +123,7 @@ fn first_talk(world: &mut World, npc: i32) {
     let npc_id = game_loop::npc::npc_id_of(world, npc).unwrap();
     world
         .objects
-        .add_components(&PLAYER, crate::model::components::player::LastFolkNpc(npc));
+        .add_components(&PLAYER, data::model::components::player::LastFolkNpc(npc));
     quests::notify_first_talk(world, 1, PLAYER, npc, npc_id);
 }
 
@@ -177,11 +177,11 @@ fn door_open(world: &World, id: i32, door_id: i32) -> bool {
     world.instances.get(id).unwrap().doors.iter().any(|oid| {
         world
             .objects
-            .get_component::<crate::model::door::Door>(oid)
+            .get_component::<data::model::door::Door>(oid)
             .is_some_and(|d| d.door_id == door_id)
             && world
                 .objects
-                .get_component::<crate::model::components::space::InstanceDoorOpen>(oid)
+                .get_component::<data::model::components::space::InstanceDoorOpen>(oid)
                 .is_some_and(|o| o.0)
     })
 }

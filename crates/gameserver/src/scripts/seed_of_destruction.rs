@@ -8,10 +8,10 @@
 //! destroyed, until its wreck was gone; and those it sent turned back when
 //! they had come to the door.
 
-use crate::data::seed_of_destruction::SodPlace;
 use crate::game_loop::npc::minions::{self, MinionOf};
 use crate::game_loop::quests::{QuestCtx, QuestScript};
 use crate::scripts::energy_seeds;
+use data::seed_of_destruction::SodPlace;
 
 pub(crate) const ALLENOS: i32 = 32526;
 const TELEPORT: i32 = 32601;
@@ -137,7 +137,7 @@ fn call(ctx: &mut QuestCtx, world: i32, flag: i32) {
                 };
                 // `PolygonTerritory` (every Stage1 zone is a polygon of
                 // points), then `GeoEngine.getHeight` at the rolled height.
-                let crate::data::spawn_data::ZoneForm::NPoly { xs, ys } = &zone.form else {
+                let data::spawn_data::ZoneForm::NPoly { xs, ys } = &zone.form else {
                     continue;
                 };
                 for _ in 0..count {
@@ -296,7 +296,7 @@ impl QuestScript for SeedOfDestruction {
         let is_player = ctx
             .world
             .objects
-            .has_component::<crate::model::Player>(&creature);
+            .has_component::<data::model::Player>(&creature);
         if !is_player || ctx.instance_template(world) != TEMPLATE || ctx.instance_status(world) != 7
         {
             return;

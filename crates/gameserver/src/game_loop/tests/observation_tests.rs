@@ -8,8 +8,8 @@ use super::*;
 use crate::game_loop::character::inventory;
 
 use crate::game_loop::space::observation;
-use crate::model::components::player::Observing;
-use crate::model::components::space::Position;
+use data::model::components::player::Observing;
+use data::model::components::space::Position;
 
 const TOWER_ID: i32 = 31031;
 const TOWER_OID: i32 = 5301;
@@ -23,7 +23,7 @@ fn tower_world() -> (World, UnboundedReceiver<bytes::Bytes>) {
     let (mut world, ..) = test_world();
     world.data.item_data = dist::items_owned();
     world.id_pool = 0x4900_0000..0x4900_0200;
-    let mut t = crate::data::npc_data::default_template(TOWER_ID);
+    let mut t = data::npc_data::default_template(TOWER_ID);
     t.type_name = "BroadcastingTower".into();
     t.name = "Broadcasting Tower".into();
     world.data.npc_data.insert_for_test(t);
@@ -221,8 +221,10 @@ fn a_spectator_cannot_click_anything() {
         "a spectator's click selects nothing"
     );
     assert!(
-        drain(&mut rx).iter().any(|p| sysmsg_id(p)
-            == Some(crate::network::server_packets::sm_ids::OBSERVERS_CANNOT_PARTICIPATE)),
+        drain(&mut rx)
+            .iter()
+            .any(|p| sysmsg_id(p)
+                == Some(network::server_packets::sm_ids::OBSERVERS_CANNOT_PARTICIPATE)),
         "and is told \"Observers cannot participate.\""
     );
 

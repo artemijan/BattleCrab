@@ -4,8 +4,8 @@ use super::finalize_custom;
 use super::read_html;
 use super::send_cb_html;
 use crate::game_loop::helpers::send_to_client;
-use crate::model::inventory::Inventory;
 use crate::world::World;
+use data::model::inventory::Inventory;
 use tracing::warn;
 /// `HomeBoard`'s `_bbsmultisell;<id>,<page>` / `_bbsexcmultisell;<id>,<page>`
 /// branch: open the multisell window, then re-render the named Custom page (the
@@ -59,7 +59,7 @@ pub(super) fn do_sell(world: &mut World, client_id: u32, object_id: i32, command
         send_to_client(
             world,
             client_id,
-            crate::network::trade::buy_list(
+            network::trade::buy_list(
                 &list,
                 inv,
                 &world.data,
@@ -71,7 +71,7 @@ pub(super) fn do_sell(world: &mut World, client_id: u32, object_id: i32, command
         send_to_client(
             world,
             client_id,
-            crate::network::trade::ex_buy_sell_list_sell(
+            network::trade::ex_buy_sell_list_sell(
                 inv,
                 &refund_items,
                 &world.data,

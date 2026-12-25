@@ -16,9 +16,9 @@
 
 use crate::game_loop::character::inventory;
 use crate::game_loop::helpers::{hp_pair, send_message};
-use crate::model::Player;
-use crate::model::components::stats::{PlayerVitals, Vitals};
 use crate::world::World;
+use data::model::Player;
+use data::model::components::stats::{PlayerVitals, Vitals};
 
 use crate::game_loop::helpers::client_for_player;
 
@@ -82,7 +82,7 @@ pub(crate) fn tick(world: &mut World) {
 }
 
 /// The three pools, in Java's order: HP, then CP, then MP.
-fn run_for_player(world: &mut World, player_oid: i32, cfg: &crate::config::AutoPotionsConfig) {
+fn run_for_player(world: &mut World, player_oid: i32, cfg: &data::config::AutoPotionsConfig) {
     let hp = hp_pair(world, player_oid);
     let mp = world
         .objects

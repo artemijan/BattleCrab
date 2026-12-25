@@ -5,9 +5,9 @@
 
 use super::q00937_to_revive_the_fishing_guild::FISHERMEN;
 use super::quest_kinds::talk;
-use crate::enums::Faction;
 use crate::game_loop::quests::{QuestCtx, QuestScript};
-use crate::network::server_packets::quest_sounds;
+use data::enums::Faction;
+use network::server_packets::quest_sounds;
 
 const SANTIAGOS_REEL_FRAGMENT: i32 = 47562;
 const MIN_LEVEL: i32 = 85;

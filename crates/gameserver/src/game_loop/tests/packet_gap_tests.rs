@@ -5,8 +5,8 @@
 //! `SnoopQuit` (0xB4) is covered in `snoop_tests` beside the rest of snooping.
 
 use super::*;
-use crate::model::Player;
-use crate::network::server_packets::sm_ids;
+use data::model::Player;
+use network::server_packets::sm_ids;
 
 /// The ids of every `SystemMessage` in a drained batch, in order.
 fn sm_ids_of(out: &[Vec<u8>]) -> Vec<i16> {
@@ -277,7 +277,7 @@ fn appearing_without_a_teleport_sends_user_info() {
     on_packet(&mut world, 1, vec![cop::APPEARING]);
 
     assert!(
-        has_opcode(&drain(&mut rx), crate::network::user_info::OPCODE_USER_INFO),
+        has_opcode(&drain(&mut rx), network::user_info::OPCODE_USER_INFO),
         "the client gets its UserInfo"
     );
 }
@@ -313,7 +313,7 @@ fn rotation_packets_are_inert_when_keyboard_movement_is_off() {
 /// `data/html/...` resolves to actual files.
 fn dist_html_world() -> World {
     let (mut world, _db, _l) = quest_test_world();
-    world.data.root = crate::data::DIST_GAME.to_string();
+    world.data.root = data::DIST_GAME.to_string();
     world
 }
 
@@ -327,25 +327,25 @@ fn preview_world() -> (World, UnboundedReceiver<bytes::Bytes>) {
     world
         .data
         .item_data
-        .insert_for_test(crate::data::item_data::template::ItemTemplate {
+        .insert_for_test(data::item_data::template::ItemTemplate {
             item_id: PREVIEW_CHEST,
             name: "Preview Tunic".into(),
-            kind: crate::data::item_data::kinds::ItemKind::Armor,
-            body_part: crate::data::item_data::SLOT_CHEST,
+            kind: data::item_data::kinds::ItemKind::Armor,
+            body_part: data::item_data::SLOT_CHEST,
             type2: 1,
-            ..crate::data::item_data::template::ItemTemplate::for_test()
+            ..data::item_data::template::ItemTemplate::for_test()
         });
     world
         .data
         .buy_lists
-        .insert_for_test(crate::data::buy_list_data::BuyList {
+        .insert_for_test(data::buy_list_data::BuyList {
             list_id: 3,
             npcs: vec![30001],
             products: vec![
-                crate::data::buy_list_data::Product::unlimited(PREVIEW_CHEST, 100, 0),
+                data::buy_list_data::Product::unlimited(PREVIEW_CHEST, 100, 0),
                 // An etc item with no paperdoll slot. Salvation charges it a
                 // slot and draws nothing.
-                crate::data::buy_list_data::Product::unlimited(1061, 10, 0),
+                data::buy_list_data::Product::unlimited(1061, 10, 0),
             ],
         });
     (world, rx)
@@ -636,7 +636,7 @@ fn a_try_on_pays_through_reduce_adena() {
         .objects
         .get_component_mut::<Inventory>(&3001)
         .unwrap()
-        .remove_item(crate::data::item_data::ADENA_ID, held);
+        .remove_item(data::item_data::ADENA_ID, held);
     world.tick += 100; // past the transaction flood gate
     on_packet(&mut world, 1, body);
     let out = drain(&mut rx);
@@ -658,7 +658,7 @@ fn a_try_on_pays_through_reduce_adena() {
 #[test]
 fn a_gm_try_on_needs_a_merchant_targeted() {
     let (mut world, mut rx) = preview_world();
-    world.data.admin = crate::data::AdminData::load_from(crate::data::DIST_GAME).into();
+    world.data.admin = data::AdminData::load_from(data::DIST_GAME).into();
     world
         .objects
         .get_component_mut::<Player>(&3001)

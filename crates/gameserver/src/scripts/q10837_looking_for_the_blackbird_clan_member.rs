@@ -5,7 +5,7 @@
 //! start button. F237: the last button paid at any step.
 
 use crate::game_loop::quests::{QuestCtx, QuestScript};
-use crate::network::server_packets::quest_sounds;
+use network::server_packets::quest_sounds;
 
 const ADOLF: i32 = 34058;
 const GLENKINCHIE: i32 = 34063;

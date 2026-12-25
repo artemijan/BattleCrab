@@ -9,11 +9,11 @@
 use crate::game_loop::combat::pvp;
 use crate::game_loop::helpers::send_to_client;
 use crate::game_loop::space::position::maybe_position;
-use crate::model::components::space::{Movement, Position, RegionCell};
-use crate::model::region::{region_of, regions_adjacent};
-use crate::network::server_packets;
 use crate::session::ClientSession;
 use crate::world::World;
+use data::model::components::space::{Movement, Position, RegionCell};
+use data::model::region::{region_of, regions_adjacent};
+use network::server_packets;
 
 use crate::game_loop::helpers::client_for_player;
 use crate::game_loop::items::ground_items;
@@ -43,7 +43,7 @@ fn describe_state(
 /// Used when a field that only `CharInfo` carries changes — the cubic id list
 /// has no incremental packet on this chronicle, so the whole record goes again.
 pub(crate) fn refresh_char_info(world: &World, player_id: i32) {
-    use crate::model::components::space::RegionCell;
+    use data::model::components::space::RegionCell;
     let Some(from) = world
         .objects
         .get_component::<RegionCell>(&player_id)
@@ -105,7 +105,7 @@ pub(crate) fn char_info_bytes_shown_as(
     world: &World,
     player_id: i32,
     shown_oid: i32,
-    shown_pos: crate::model::components::space::Position,
+    shown_pos: data::model::components::space::Position,
 ) -> Option<bytes::Bytes> {
     char_info_bytes_for(world, player_id, false, Some((shown_oid, shown_pos)))
 }
@@ -114,13 +114,13 @@ fn char_info_bytes_for(
     world: &World,
     player_id: i32,
     gm_see_invis: bool,
-    shown_as: Option<(i32, crate::model::components::space::Position)>,
+    shown_as: Option<(i32, data::model::components::space::Position)>,
 ) -> Option<bytes::Bytes> {
     let shown_player;
     let shown_pos;
     let mut v = crate::game_loop::character::player_info::player_view(world, player_id)?;
     if let Some((oid, pos)) = shown_as {
-        shown_player = crate::model::Player {
+        shown_player = data::model::Player {
             object_id: oid,
             ..v.p.clone()
         };
@@ -155,14 +155,14 @@ fn char_info_bytes_for(
 pub(crate) fn char_info_sight(world: &World, subject: i32, viewer: i32) -> Option<bool> {
     let hidden = world
         .objects
-        .get_component::<crate::model::components::player::AdminFlags>(&subject)
+        .get_component::<data::model::components::player::AdminFlags>(&subject)
         .is_some_and(|f| f.hidden);
     if !hidden {
         return Some(false);
     }
     let viewer_gm = world
         .objects
-        .get_component::<crate::model::Player>(&viewer)
+        .get_component::<data::model::Player>(&viewer)
         .is_some_and(|p| p.is_gm(&world.data));
     if viewer_gm {
         Some(true)
@@ -222,7 +222,7 @@ fn send_char_info_with(
     if appearing
         && world
             .objects
-            .get_component::<crate::model::Player>(&player_id)
+            .get_component::<data::model::Player>(&player_id)
             .is_some_and(|p| p.transform_id != 0)
         && let Some(char_info) = sent
     {
@@ -256,7 +256,7 @@ fn send_summon_info(
 ) -> bool {
     let Some(link) = world
         .objects
-        .get_component::<crate::model::components::summons::ServitorOf>(&servitor_oid)
+        .get_component::<data::model::components::summons::ServitorOf>(&servitor_oid)
         .copied()
     else {
         return false;
@@ -307,7 +307,7 @@ pub(crate) fn npc_info_bytes(world: &World, npc_id: i32) -> Option<bytes::Bytes>
     if let Some(pkt) = crate::game_loop::npc::fake_player::info_bytes(world, npc_id) {
         return Some(pkt);
     }
-    let mut v = crate::model::npc::NpcView::of(&world.objects, npc_id)?;
+    let mut v = data::model::npc::NpcView::of(&world.objects, npc_id)?;
     v.in_water = in_water_zone(world, npc_id);
     let t = v.npc.template(&world.data)?;
     let visuals = crate::game_loop::skills::abnormal::visual_effects(world, npc_id);
@@ -333,7 +333,7 @@ pub(crate) fn in_water_zone(world: &World, npc_oid: i32) -> bool {
                 .data
                 .zone_data
                 .zones_at(pos.x, pos.y, pos.z)
-                .any(|z| z.kind == crate::data::zone_data::ZoneKind::Water)
+                .any(|z| z.kind == data::zone_data::ZoneKind::Water)
         })
 }
 
@@ -344,7 +344,7 @@ pub(crate) fn in_water_zone(world: &World, npc_oid: i32) -> bool {
 pub(crate) fn npc_clan_block(world: &World, npc_oid: i32) -> Option<[i32; 5]> {
     let npc = world
         .objects
-        .get_component::<crate::model::npc::Npc>(&npc_oid)?;
+        .get_component::<data::model::npc::Npc>(&npc_oid)?;
     if npc.crest_clan_id == 0 {
         return None;
     }
@@ -367,7 +367,7 @@ pub(crate) fn npc_clan_block(world: &World, npc_oid: i32) -> Option<[i32; 5]> {
             .data
             .zone_data
             .zones_at(pos.x, pos.y, pos.z)
-            .any(|z| z.kind == crate::data::zone_data::ZoneKind::Peace);
+            .any(|z| z.kind == data::zone_data::ZoneKind::Peace);
         if !in_peace {
             return None;
         }
@@ -383,7 +383,7 @@ pub(crate) fn npc_clan_block(world: &World, npc_oid: i32) -> Option<[i32; 5]> {
 }
 
 /// The region cell a player is registered in (`None` once they're gone).
-fn player_region(world: &World, object_id: i32) -> Option<crate::model::region::RegionKey> {
+fn player_region(world: &World, object_id: i32) -> Option<data::model::region::RegionKey> {
     region_cell_of(world, object_id)
 }
 
@@ -392,7 +392,7 @@ fn player_region(world: &World, object_id: i32) -> Option<crate::model::region::
 /// and sends `DeleteObject`; showing re-runs the visibility exchange
 /// (`broadcastInfo`).
 pub(crate) fn set_invisible(world: &mut World, object_id: i32, invisible: bool) {
-    use crate::model::components::player::AdminFlags;
+    use data::model::components::player::AdminFlags;
     let mut flags = world
         .objects
         .get_component::<AdminFlags>(&object_id)
@@ -428,7 +428,7 @@ pub(crate) fn set_invisible(world: &mut World, object_id: i32, invisible: bool) 
 /// `isVisibleFor` asks only `isGM`), and its `SummonInfo` goes to nobody else
 /// until it shows again (`broadcastInfo`). The owner's `PetInfo` view stays.
 pub(crate) fn set_summon_invisible(world: &mut World, servitor_oid: i32, invisible: bool) {
-    use crate::model::components::space::HiddenNpc;
+    use data::model::components::space::HiddenNpc;
     if invisible {
         world.objects.add_components(&servitor_oid, HiddenNpc);
         crate::game_loop::combat::target::release_target_holders(world, servitor_oid);
@@ -454,7 +454,7 @@ pub(crate) fn set_summon_invisible(world: &mut World, servitor_oid: i32, invisib
 /// to everyone around (`broadcastInfo`). A door (a `Creature` in Java) takes
 /// the same path; shown again, it is re-sent as a door.
 pub(crate) fn set_npc_invisible(world: &mut World, npc: i32, invisible: bool) {
-    use crate::model::components::space::HiddenNpc;
+    use data::model::components::space::HiddenNpc;
     if invisible {
         world.objects.add_components(&npc, HiddenNpc);
         // Only the players who can no longer see it lose it as a target (they
@@ -482,10 +482,7 @@ pub(crate) fn set_npc_invisible(world: &mut World, npc: i32, invisible: bool) {
         }
     } else {
         world.objects.remove_component::<HiddenNpc>(&npc);
-        if world
-            .objects
-            .has_component::<crate::model::door::Door>(&npc)
-        {
+        if world.objects.has_component::<data::model::door::Door>(&npc) {
             // A door's `broadcastInfo` is its `sendInfo` to every player in
             // sight (`StaticObjectInfo` + `DoorStatusUpdate`).
             let Some(region) = region_cell_of(world, npc) else {
@@ -512,7 +509,7 @@ pub(crate) fn set_npc_invisible(world: &mut World, npc: i32, invisible: bool) {
 pub(crate) fn hidden_from(world: &World, object_id: i32, viewer: i32) -> bool {
     world
         .objects
-        .has_component::<crate::model::components::space::HiddenNpc>(&object_id)
+        .has_component::<data::model::components::space::HiddenNpc>(&object_id)
         && !crate::game_loop::helpers::is_gm(world, viewer)
 }
 
@@ -607,7 +604,7 @@ pub(crate) fn on_enter_world(world: &World, client_id: u32, object_id: i32) {
 fn send_static_object_info(world: &World, session: &ClientSession, object_id: i32) {
     if let Some(so) = world
         .objects
-        .get_component::<crate::model::static_object::StaticObj>(&object_id)
+        .get_component::<data::model::static_object::StaticObj>(&object_id)
     {
         session.send(server_packets::static_object_info(so));
     }
@@ -627,7 +624,7 @@ pub(crate) fn update_region(world: &mut World, object_id: i32) {
     let Some(pos) = maybe_position(world, object_id) else {
         return;
     };
-    if !crate::model::region::on_region_grid(pos.x, pos.y) {
+    if !data::model::region::on_region_grid(pos.x, pos.y) {
         dispose_out_of_bounds(world, object_id);
         return;
     }
@@ -677,7 +674,7 @@ pub(crate) fn update_region(world: &mut World, object_id: i32) {
     // player IDLE.
     let cast_aim = world
         .objects
-        .get_component::<crate::model::components::combat::Casting>(&object_id)
+        .get_component::<data::model::components::combat::Casting>(&object_id)
         .map(|c| c.0.target_object_id);
     let ai_aim = crate::game_loop::combat::ai_target(world, object_id);
     for aim in [cast_aim, ai_aim.filter(|&a| Some(a) != cast_aim)]
@@ -933,7 +930,7 @@ pub(crate) fn on_leave_world(world: &mut World, object_id: i32) {
     // which (an ended intention's included) sets the leaver IDLE.
     let cast_aim = world
         .objects
-        .get_component::<crate::model::components::combat::Casting>(&object_id)
+        .get_component::<data::model::components::combat::Casting>(&object_id)
         .map(|c| c.0.target_object_id);
     let ai_aim = crate::game_loop::combat::ai_target(world, object_id);
     for aim in [cast_aim, ai_aim.filter(|&a| Some(a) != cast_aim)]
@@ -970,16 +967,16 @@ pub(crate) fn on_leave_world(world: &mut World, object_id: i32) {
 pub(crate) fn dispose_out_of_bounds(world: &mut World, object_id: i32) {
     if let Some(last) = world
         .objects
-        .get_component::<crate::model::Player>(&object_id)
+        .get_component::<data::model::Player>(&object_id)
         .map(|p| p.last_server_position)
     {
-        let back = crate::model::region::on_region_grid(last.0, last.1).then_some(last);
+        let back = data::model::region::on_region_grid(last.0, last.1).then_some(last);
         crate::game_loop::space::position::stop_move_at(world, object_id, back);
         return;
     }
     if world
         .objects
-        .has_component::<crate::model::components::summons::ServitorOf>(&object_id)
+        .has_component::<data::model::components::summons::ServitorOf>(&object_id)
     {
         crate::game_loop::servitor::unsummon(world, object_id);
         return;
@@ -989,7 +986,7 @@ pub(crate) fn dispose_out_of_bounds(world: &mut World, object_id: i32) {
     };
     if let Some(npc) = world
         .objects
-        .get_component::<crate::model::npc::Npc>(&object_id)
+        .get_component::<data::model::npc::Npc>(&object_id)
     {
         let name = world
             .data
@@ -1016,7 +1013,7 @@ pub(crate) fn dispose_out_of_bounds(world: &mut World, object_id: i32) {
 /// dangling targets, as the player-side path does).
 pub(crate) fn update_npc_region(world: &mut World, npc_object_id: i32) {
     if let Some(pos) = maybe_position(world, npc_object_id)
-        && !crate::model::region::on_region_grid(pos.x, pos.y)
+        && !data::model::region::on_region_grid(pos.x, pos.y)
     {
         dispose_out_of_bounds(world, npc_object_id);
         return;
@@ -1050,7 +1047,7 @@ pub(crate) fn update_npc_region(world: &mut World, npc_object_id: i32) {
     // the mover has nothing selected.
     if let Some(cast_at) = world
         .objects
-        .get_component::<crate::model::components::combat::Casting>(&npc_object_id)
+        .get_component::<data::model::components::combat::Casting>(&npc_object_id)
         .map(|c| c.0.target_object_id)
         .filter(|&t| t != 0 && t != npc_object_id)
         && region_cell_of(world, cast_at)
@@ -1060,7 +1057,7 @@ pub(crate) fn update_npc_region(world: &mut World, npc_object_id: i32) {
     }
     if let Some(aim) = world
         .objects
-        .get_component::<crate::model::npc::NpcAi>(&npc_object_id)
+        .get_component::<data::model::npc::NpcAi>(&npc_object_id)
         .map(|ai| ai.target)
         .filter(|&t| t != 0 && t != npc_object_id)
         && region_cell_of(world, aim)
@@ -1178,7 +1175,7 @@ pub(crate) fn movement_tick(world: &mut World) {
         // intention and whatever the move.
         let has_target = world
             .objects
-            .get_component::<crate::model::npc::NpcAi>(&id)
+            .get_component::<data::model::npc::NpcAi>(&id)
             .is_some_and(|ai| ai.target != 0);
         if has_target
             && crate::game_loop::npc::npc_template(world, id)
@@ -1202,7 +1199,7 @@ pub(crate) fn movement_tick(world: &mut World) {
         // and then `ON_NPC_MOVE_FINISHED` for every NPC whatever its AI
         // (players run their own and never reach it). Java notifies async,
         // so it lands after the think.
-        if world.objects.has_component::<crate::model::npc::Npc>(id) {
+        if world.objects.has_component::<data::model::npc::Npc>(id) {
             if crate::game_loop::npc::ai::on_npc_action_arrived(world, *id)
                 && let Some(npc_id) = crate::game_loop::npc::npc_id_of(world, *id)
             {
@@ -1218,7 +1215,7 @@ pub(crate) fn movement_tick(world: &mut World) {
         // while casting (`notifyAction`'s ARRIVED gate).
         if !world
             .objects
-            .has_component::<crate::model::components::combat::Casting>(id)
+            .has_component::<data::model::components::combat::Casting>(id)
         {
             crate::game_loop::space::position::client_stopped_moving(world, *id);
             // `if (getIntention() == MOVE_TO) setIntention(ACTIVE)`: IDLE for a
@@ -1232,7 +1229,7 @@ pub(crate) fn movement_tick(world: &mut World) {
         crate::game_loop::social::couple_action::on_arrived(world, *id);
         crate::game_loop::character::sit_stand::on_arrived(world, *id);
         // The keyboard walk ends with its walk (F269).
-        if let Some(p) = world.objects.get_component_mut::<crate::model::Player>(id) {
+        if let Some(p) = world.objects.get_component_mut::<data::model::Player>(id) {
             p.cursor_key_movement = false;
         }
     }
@@ -1287,7 +1284,7 @@ pub(crate) fn broadcast_move_to_location(world: &World, id: i32) {
             )
         },
     );
-    let is_player = world.objects.has_component::<crate::model::Player>(&id);
+    let is_player = world.objects.has_component::<data::model::Player>(&id);
     let to_location =
         || server_packets::move_to_location(id, dest.0, dest.1, dest.2, pos.x, pos.y, pos.z);
     if is_player {
@@ -1299,13 +1296,13 @@ pub(crate) fn broadcast_move_to_location(world: &World, id: i32) {
     } else {
         world
             .objects
-            .get_component::<crate::model::npc::NpcAi>(&id)
+            .get_component::<data::model::npc::NpcAi>(&id)
             .filter(|ai| {
                 ai.target != 0
-                    && (ai.intention == crate::model::npc::NpcIntention::Attack
+                    && (ai.intention == data::model::npc::NpcIntention::Attack
                         || world
                             .objects
-                            .get_component::<crate::model::components::space::NpcFollow>(&id)
+                            .get_component::<data::model::components::space::NpcFollow>(&id)
                             .is_some_and(|f| f.follow_intention))
             })
             .map(|ai| (ai.target, ai.pawn_offset))
@@ -1350,7 +1347,7 @@ fn drop_target_if_pointing_at(world: &mut World, viewer: i32, object_id: i32) {
 /// NPCs, so a mob could never be pointed at a *player* it wasn't already
 /// fighting.
 pub(crate) fn visible_creatures(world: &mut World, origin_object_id: i32) -> Vec<i32> {
-    use crate::model::components::stats::Vitals;
+    use data::model::components::stats::Vitals;
     let Some(origin) = region_cell_of(world, origin_object_id) else {
         return Vec::new();
     };
@@ -1383,8 +1380,8 @@ pub(crate) fn vehicle_changed_region(
     world: &World,
     vehicle: i32,
     (old, new): (
-        crate::model::region::RegionKey,
-        crate::model::region::RegionKey,
+        data::model::region::RegionKey,
+        data::model::region::RegionKey,
     ),
     aboard: &[i32],
     packets: &[Vec<u8>],
@@ -1436,7 +1433,7 @@ fn send_vehicle_info(world: &World, session: &ClientSession, ship: i32, packets:
 /// airships, ferries and lifts alike.
 fn vehicles_visible_from(
     world: &World,
-    region: crate::model::region::RegionKey,
+    region: data::model::region::RegionKey,
 ) -> Vec<(i32, Vec<Vec<u8>>)> {
     use crate::game_loop::space::{airships, boats, shuttles};
     airships::visible_from(world, region)

@@ -13,8 +13,8 @@ use crate::game_loop::npc::ai;
 use crate::game_loop::npc::npc_id_of;
 use crate::game_loop::quests::{QuestCtx, QuestScript};
 use crate::game_loop::space::position::maybe_position;
-use crate::model::components::space::Position;
-use crate::model::npc::AggroList;
+use data::model::components::space::Position;
+use data::model::npc::AggroList;
 
 const EGG: i32 = 18344;
 const SAILREN: i32 = 29065;
@@ -527,7 +527,7 @@ fn ai_int(ctx: &QuestCtx, name: &str) -> i32 {
 fn npc_var(ctx: &QuestCtx, name: &str) -> i32 {
     ctx.world
         .objects
-        .get_component::<crate::model::npc::Npc>(&ctx.npc)
+        .get_component::<data::model::npc::Npc>(&ctx.npc)
         .and_then(|n| n.vars.get(name).copied())
         .unwrap_or(0)
 }
@@ -536,7 +536,7 @@ fn set_npc_var(ctx: &mut QuestCtx, name: &str, value: i32) {
     if let Some(n) = ctx
         .world
         .objects
-        .get_component_mut::<crate::model::npc::Npc>(&ctx.npc)
+        .get_component_mut::<data::model::npc::Npc>(&ctx.npc)
     {
         n.vars.insert(name.to_string(), value);
     }
@@ -590,7 +590,7 @@ pub(crate) fn handle_sprigant_trap(world: &mut crate::world::World, npc_oid: i32
 pub(crate) fn handle_trex_attack(world: &mut crate::world::World, trex_oid: i32, player_oid: i32) {
     if let Some(n) = world
         .objects
-        .get_component_mut::<crate::model::npc::Npc>(&trex_oid)
+        .get_component_mut::<data::model::npc::Npc>(&trex_oid)
     {
         n.script_value = 0;
     }

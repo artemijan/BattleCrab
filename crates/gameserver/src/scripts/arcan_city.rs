@@ -8,9 +8,9 @@ use crate::game_loop::npc::introduce_npc;
 use crate::game_loop::npc::spawn_scripts::{despawn_group, spawn_group};
 use crate::game_loop::quests::{QuestCtx, QuestScript, timers};
 use crate::game_loop::space::zones::players_in_zone;
-use crate::network::enter_world::event_trigger;
-use crate::network::server_packets::{earthquake, ex_show_screen_message_npc_string_effect};
 use crate::world::World;
+use network::enter_world::event_trigger;
+use network::server_packets::{earthquake, ex_show_screen_message_npc_string_effect};
 
 const NAME: &str = "AncientArcanCity";
 const CEREMONIAL_CAT: i32 = 33093;

@@ -2,13 +2,13 @@
 //! share: getting a fighter up, clearing their buffs, sending a manager's
 //! page and paying `KrateisReward` / `UCReward`.
 
-use crate::data::arena_events::ArenaReward;
 use crate::game_loop::helpers;
 use crate::game_loop::npc;
 use crate::game_loop::servitor;
-use crate::model::Player;
-use crate::network::server_packets::{self, SmParam, sm_ids};
 use crate::world::World;
+use data::arena_events::ArenaReward;
+use data::model::Player;
+use network::server_packets::{self, SmParam, sm_ids};
 
 /// `Player.setTeam`: the aura, shown at once.
 pub(super) fn set_team(world: &mut World, player: i32, team: u8) {

@@ -6,7 +6,7 @@ use std::sync::Arc;
 
 use commons::crypt::{RawRsaKeyPair, ScrambledKeyPair};
 use commons::util::rnd;
-use models::sea_orm::DatabaseConnection;
+use entities::sea_orm::DatabaseConnection;
 use tracing::info;
 
 use crate::config::LoginConfig;

@@ -7,11 +7,11 @@ const WOLF_ARMOR: i32 = 3891;
 
 /// Register Wolf's Hide Armor — a real chest-slot pet armour with defence.
 fn register_pet_armor(world: &mut World) {
-    let mut t = crate::data::item_data::template::ItemTemplate::default();
+    let mut t = data::item_data::template::ItemTemplate::default();
     t.item_id = WOLF_ARMOR;
     t.name = "Wolf's Hide Armor".into();
-    t.kind = crate::data::item_data::kinds::ItemKind::Armor;
-    t.body_part = crate::data::item_data::SLOT_CHEST;
+    t.kind = data::item_data::kinds::ItemKind::Armor;
+    t.body_part = data::item_data::SLOT_CHEST;
     // As the real 3891 declares it: the pet window refuses anything else.
     t.for_npc = true;
     world.data.item_data.insert_for_test(t);
@@ -273,12 +273,12 @@ fn a_starving_pet_will_not_fetch() {
 
 /// A pet armour gated on a category, the way every real one is.
 fn register_gated_pet_armor(world: &mut World, category: &str) {
-    use crate::data::item_cond::{Cond, CondMessage, ItemCondition};
-    let mut t = crate::data::item_data::template::ItemTemplate::default();
+    use data::item_cond::{Cond, CondMessage, ItemCondition};
+    let mut t = data::item_data::template::ItemTemplate::default();
     t.item_id = WOLF_ARMOR;
     t.name = "Gated Hide Armor".into();
-    t.kind = crate::data::item_data::kinds::ItemKind::Armor;
-    t.body_part = crate::data::item_data::SLOT_CHEST;
+    t.kind = data::item_data::kinds::ItemKind::Armor;
+    t.body_part = data::item_data::SLOT_CHEST;
     t.for_npc = true;
     t.pre_conditions = vec![ItemCondition {
         node: Cond::CategoryType(vec![category.to_string()]),
@@ -322,7 +322,7 @@ fn pet_gear_is_gated_on_the_pets_own_species() {
     assert!(
         has_system_message(
             &drain(&mut rx),
-            crate::network::server_packets::sm_ids::THIS_PET_CANNOT_USE_THIS_ITEM
+            network::server_packets::sm_ids::THIS_PET_CANNOT_USE_THIS_ITEM
         ),
         "a summon gets its own line, not the block's message"
     );
@@ -353,7 +353,7 @@ fn an_ungated_equippable_item_is_not_pet_gear() {
     assert!(!pet_wears(&world, armor));
     assert!(has_system_message(
         &drain(&mut rx),
-        crate::network::server_packets::sm_ids::THIS_PET_CANNOT_USE_THIS_ITEM
+        network::server_packets::sm_ids::THIS_PET_CANNOT_USE_THIS_ITEM
     ));
 }
 
@@ -424,7 +424,7 @@ fn only_a_for_npc_item_reaches_the_pet_at_all() {
     );
     assert!(has_system_message(
         &drain(&mut rx),
-        crate::network::server_packets::sm_ids::THIS_PET_CANNOT_USE_THIS_ITEM
+        network::server_packets::sm_ids::THIS_PET_CANNOT_USE_THIS_ITEM
     ));
 }
 
@@ -574,8 +574,7 @@ fn a_pet_does_not_lift_a_cursed_weapon() {
     let collar = give_collar(&mut world);
     park_collar(&mut world, collar);
     let pet = summon_pet(&mut world, OWNER).unwrap();
-    world.data.cursed_weapons =
-        crate::data::CursedWeaponData::load_from(crate::data::DIST_GAME).into();
+    world.data.cursed_weapons = data::CursedWeaponData::load_from(data::DIST_GAME).into();
     world.cursed_weapons = crate::game_loop::items::cursed_weapon::from_config(&world.data);
     let zariche = world.cursed_weapons[0].item_id;
     drain(&mut rx);

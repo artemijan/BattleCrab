@@ -5,7 +5,7 @@
 
 use super::*;
 use crate::game_loop::servitor::{max_summon_points, servitors_of, summon_points_used};
-use crate::model::skill::condition::SkillCondition;
+use data::model::skill::condition::SkillCondition;
 
 const BEAR: i32 = 14929;
 const CUTE_BEAR: i32 = 11256;
@@ -13,7 +13,7 @@ const MASTERY: i32 = 11254;
 
 fn multi_world() -> World {
     let (mut world, _db, _l) = servitor_world();
-    let mut t = crate::data::npc_data::default_template(BEAR);
+    let mut t = data::npc_data::default_template(BEAR);
     t.type_name = "Servitor".into();
     t.level = 80;
     t.base_hp_max = 400.0;
@@ -34,7 +34,7 @@ fn multi_world() -> World {
 fn grant_points(world: &mut World) {
     let book = &mut world
         .objects
-        .get_component_mut::<crate::model::components::skills::SkillBook>(&OWNER)
+        .get_component_mut::<data::model::components::skills::SkillBook>(&OWNER)
         .unwrap()
         .0;
     book.insert(MASTERY, 1);
@@ -125,13 +125,13 @@ fn orders_reach_every_servitor() {
 
     world.objects.add_components(
         &OWNER,
-        crate::model::components::combat::TargetRef(Some(bears[1])),
+        data::model::components::combat::TargetRef(Some(bears[1])),
     );
     handle_servitor_action(&mut world, CID, OWNER, "UnsummonServitor", 0, false, false);
     assert_eq!(servitors_of(&world, OWNER), vec![bears[0]]);
     world
         .objects
-        .add_components(&OWNER, crate::model::components::combat::TargetRef(None));
+        .add_components(&OWNER, data::model::components::combat::TargetRef(None));
     handle_servitor_action(&mut world, CID, OWNER, "UnsummonServitor", 0, false, false);
     assert!(servitors_of(&world, OWNER).is_empty());
 }
@@ -149,7 +149,7 @@ fn both_bears_come_back_after_a_relog() {
     assert_eq!(
         world
             .objects
-            .get_component::<crate::model::components::summons::PlayerSummons>(&OWNER)
+            .get_component::<data::model::components::summons::PlayerSummons>(&OWNER)
             .unwrap()
             .0
             .len(),

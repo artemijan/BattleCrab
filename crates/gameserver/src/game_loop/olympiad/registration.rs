@@ -4,13 +4,13 @@
 
 use crate::game_loop::helpers::send_sm_bare_to_player as send_sm;
 use crate::game_loop::helpers::send_sm_to_player;
-use crate::model::Player;
-use crate::model::olympiad::CompetitionType;
-use crate::model::olympiad::OlympiadState;
-use crate::model::olympiad::REG_CLOSE_BEFORE_END_MS;
-use crate::network::server_packets::SmParam;
-use crate::network::server_packets::sm_ids;
 use crate::world::World;
+use data::model::Player;
+use data::model::olympiad::CompetitionType;
+use data::model::olympiad::OlympiadState;
+use data::model::olympiad::REG_CLOSE_BEFORE_END_MS;
+use network::server_packets::SmParam;
+use network::server_packets::sm_ids;
 
 /// `isRegisteredInComp`: waiting, or drawn for a bout that is not over.
 pub(crate) fn is_registered_in_comp(world: &World, object_id: i32) -> bool {

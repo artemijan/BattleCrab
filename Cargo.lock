@@ -1133,12 +1133,12 @@ dependencies = [
  "axum",
  "base64 0.23.1",
  "commons",
+ "entities",
  "hmac 0.12.1",
  "http-body-util",
  "lettre",
  "migration",
  "mime_guess",
- "models",
  "regex",
  "reqwest",
  "rust-embed",
@@ -1151,6 +1151,34 @@ dependencies = [
  "tokio",
  "tower",
  "tower-http",
+ "tracing",
+]
+
+[[package]]
+name = "data"
+version = "0.1.0"
+dependencies = [
+ "bevy_ecs",
+ "commons",
+ "enum-ordinalize",
+ "if-addrs",
+ "postcard",
+ "quick-xml",
+ "regex",
+ "rustc-hash 2.1.5",
+ "serde",
+ "tracing",
+]
+
+[[package]]
+name = "db"
+version = "0.1.0"
+dependencies = [
+ "commons",
+ "data",
+ "entities",
+ "rustc-hash 2.1.5",
+ "tokio",
  "tracing",
 ]
 
@@ -1299,6 +1327,15 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "edd0f118536f44f5ccd48bcb8b111bdc3de888b58c74639dfb034a357d0f206d"
 
 [[package]]
+name = "entities"
+version = "0.1.0"
+dependencies = [
+ "migration",
+ "sea-orm",
+ "tokio",
+]
+
+[[package]]
 name = "enum-ordinalize"
 version = "4.4.2"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -1370,8 +1407,9 @@ name = "fake_client"
 version = "0.1.0"
 dependencies = [
  "commons",
- "gameserver",
- "models",
+ "data",
+ "entities",
+ "network",
  "num-bigint-dig",
  "tokio",
 ]
@@ -1526,21 +1564,20 @@ dependencies = [
  "bytes",
  "commons",
  "criterion",
- "enum-ordinalize",
- "if-addrs",
+ "data",
+ "db",
+ "entities",
+ "geo",
  "libmimalloc-sys",
  "loginserver",
- "memmap2",
  "migration",
  "mimalloc",
- "models",
+ "network",
  "num-bigint-dig",
- "postcard",
  "quick-xml",
  "rand 0.10.5",
  "regex",
  "rustc-hash 2.1.5",
- "serde",
  "serde_json",
  "sqlx",
  "tokio",
@@ -1555,6 +1592,16 @@ checksum = "85649ca51fd72272d7821adaf274ad91c288277713d9c18820d8499a7ff69e9a"
 dependencies = [
  "typenum",
  "version_check",
+]
+
+[[package]]
+name = "geo"
+version = "0.1.0"
+dependencies = [
+ "data",
+ "memmap2",
+ "rustc-hash 2.1.5",
+ "tracing",
 ]
 
 [[package]]
@@ -2239,8 +2286,8 @@ name = "loginserver"
 version = "0.1.0"
 dependencies = [
  "commons",
+ "entities",
  "migration",
- "models",
  "num-bigint-dig",
  "quick-xml",
  "serde_json",
@@ -2374,15 +2421,6 @@ dependencies = [
 ]
 
 [[package]]
-name = "models"
-version = "0.1.0"
-dependencies = [
- "migration",
- "sea-orm",
- "tokio",
-]
-
-[[package]]
 name = "mutants"
 version = "0.0.3"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -2399,6 +2437,21 @@ dependencies = [
  "rustc-hash 1.1.0",
  "serde",
  "thiserror",
+]
+
+[[package]]
+name = "network"
+version = "0.1.0"
+dependencies = [
+ "bytes",
+ "commons",
+ "data",
+ "entities",
+ "loginserver",
+ "rustc-hash 2.1.5",
+ "serde_json",
+ "tokio",
+ "tracing",
 ]
 
 [[package]]
@@ -4096,6 +4149,7 @@ name = "tools"
 version = "0.1.0"
 dependencies = [
  "commons",
+ "data",
  "gameserver",
 ]
 

@@ -4,9 +4,9 @@
 
 use super::*;
 use crate::game_loop::character::inventory;
-use crate::model::components::commerce::Trade;
-use crate::network::client_packets::opcodes as cop;
-use crate::network::server_packets::{opcodes, sm_ids};
+use data::model::components::commerce::Trade;
+use network::client_packets::opcodes as cop;
+use network::server_packets::{opcodes, sm_ids};
 
 const A: i32 = 9800;
 const B: i32 = 9801;

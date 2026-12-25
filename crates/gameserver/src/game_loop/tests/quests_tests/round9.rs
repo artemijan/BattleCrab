@@ -20,7 +20,7 @@ const A_Q00198: &str = "Q00198_SevenSignsEmbryo";
 fn a_hate_on_player(world: &World, monster: i32) -> f64 {
     world
         .objects
-        .get_component::<crate::model::npc::AggroList>(&monster)
+        .get_component::<data::model::npc::AggroList>(&monster)
         .and_then(|list| list.0.get(&PLAYER))
         .map_or(0.0, |entry| entry.hate)
 }
@@ -30,7 +30,7 @@ fn a_hate_on_player(world: &World, monster: i32) -> f64 {
 #[test]
 fn a_q00192_body_refuses_with_its_own_page() {
     let (mut world, mut rx) = ti_world(78);
-    world.data.root = crate::data::DIST_GAME.to_string();
+    world.data.root = data::DIST_GAME.to_string();
     let body = npc_here(&mut world, 32568);
     drain(&mut rx);
     talk(&mut world, body, A_Q00192);
@@ -81,7 +81,7 @@ fn a_q00194_colins_buttons_only_at_colin() {
 #[test]
 fn a_q00197_lawrence_fight_shows_his_page() {
     let (mut world, mut rx) = ti_world(80);
-    world.data.root = crate::data::DIST_GAME.to_string();
+    world.data.root = data::DIST_GAME.to_string();
     give_quest(&mut world, PLAYER, A_Q00197, "3");
     let lawrence = npc_here(&mut world, 32595);
     drain(&mut rx);
@@ -243,7 +243,7 @@ fn b_q10418_jeronin_pays_only_at_jeronin() {
 /// The player in a monastery of their own (Odd Globe), on 10295 at `cond`.
 fn b_in_monastery(cond: &str) -> (World, UnboundedReceiver<bytes::Bytes>) {
     let (mut world, rx) = ti_world(81);
-    world.data.root = crate::data::DIST_GAME.to_string();
+    world.data.root = data::DIST_GAME.to_string();
     give_quest(&mut world, PLAYER, B_Q10295, cond);
     let globe = beside(&mut world, 32815);
     talk(&mut world, globe, "SSQMonasteryOfSilence");
@@ -283,7 +283,7 @@ fn b_q10295_solinas_buttons_only_at_solina() {
     let (mut world, _rx) = b_in_monastery("1");
     world
         .objects
-        .get_component_mut::<crate::model::components::social::Quests>(&PLAYER)
+        .get_component_mut::<data::model::components::social::Quests>(&PLAYER)
         .unwrap()
         .0
         .get_mut(B_Q10295)
@@ -326,7 +326,7 @@ const C_Q10288: &str = "Q10288_SecretMission";
 fn c_quest_var(world: &mut World, quest: &str, var: &str, value: &str) {
     world
         .objects
-        .get_component_mut::<crate::model::components::social::Quests>(&PLAYER)
+        .get_component_mut::<data::model::components::social::Quests>(&PLAYER)
         .unwrap()
         .0
         .get_mut(quest)
@@ -399,7 +399,7 @@ fn c_q10285_hideout_steps_only_at_their_npc() {
 #[test]
 fn c_q10285_leave_the_hall_shows_the_farewell() {
     let (mut world, mut rx) = ti_world(82);
-    world.data.root = crate::data::DIST_GAME.to_string();
+    world.data.root = data::DIST_GAME.to_string();
     give_quest(&mut world, PLAYER, C_Q10285, "7");
     c_quest_var(&mut world, C_Q10285, "memoState", "2");
     let rafforty = npc_here(&mut world, C_RAFFORTY);
@@ -634,7 +634,7 @@ fn d_q457_gumiel_finds_the_exit_flat() {
     assert_eq!(quest_cond(&world, PLAYER, D_Q457), Some(1));
     crate::game_loop::npc::spawn_npc_at(&mut world, 32764, SPOT.0 + 50, SPOT.1, SPOT.2 + 1500, 0)
         .expect("spawned");
-    advance_ticks(&mut world, crate::model::ticks::ms_to_ticks(2_000));
+    advance_ticks(&mut world, data::model::ticks::ms_to_ticks(2_000));
     assert!(quest_completed(&world, PLAYER, D_Q457));
     assert_eq!(item_count(&world, PLAYER, 15716), 1, "the Packaged Book");
 }

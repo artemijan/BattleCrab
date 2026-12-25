@@ -3,8 +3,8 @@
 //! (`docs/salvation/parity-audit-2026-12-23-round11-stat-effects.md`).
 
 use super::*;
-use crate::model::skill::effects::{SkillEffect, StatModifierEffect};
-use crate::model::stats::{Stat, StatModifierType};
+use data::model::skill::effects::{SkillEffect, StatModifierEffect};
+use data::model::stats::{Stat, StatModifierType};
 
 fn modifiers(id: i32, level: i32) -> Vec<StatModifierEffect> {
     dist::skills()
@@ -49,7 +49,7 @@ fn weapon_mastery_mp_drain_defaults_to_a_certain_chance() {
 /// All three loaded with no effect at all.
 #[test]
 fn two_handed_sword_specials_pump_their_pairs() {
-    let sword = crate::data::item_data::kinds::WeaponType::Sword.mask_bit();
+    let sword = data::item_data::kinds::WeaponType::Sword.mask_bit();
     for (id, stat, mode, amount) in [
         (3840, Stat::PhysicalAttackSpeed, StatModifierType::Per, 5.0),
         (3844, Stat::CriticalDamageAdd, StatModifierType::Diff, 340.0),

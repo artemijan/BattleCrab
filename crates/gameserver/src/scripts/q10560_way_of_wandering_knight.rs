@@ -8,8 +8,8 @@
 //! window closed at the wrong moment ended the quest; and the guide had no
 //! buff for a Sword Muse or a Spectral Dancer.
 
-use crate::enums::Faction;
 use crate::game_loop::quests::{QuestCtx, QuestScript};
+use data::enums::Faction;
 
 pub const QUEST_NAME: &str = "Q10560_WayOfWanderingKnight";
 

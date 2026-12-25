@@ -73,7 +73,7 @@ pub(super) fn store_manor(world: &World, castle_id: i32) {
                 .manor
                 .seed_production(castle_id, next_period)
                 .iter()
-                .map(|sp| crate::db::ManorProductionRow {
+                .map(|sp| db::ManorProductionRow {
                     castle_id,
                     seed_id: sp.seed_id,
                     amount: sp.amount,
@@ -87,7 +87,7 @@ pub(super) fn store_manor(world: &World, castle_id: i32) {
                 .manor
                 .crop_procure(castle_id, next_period)
                 .iter()
-                .map(|cp| crate::db::ManorProcureRow {
+                .map(|cp| db::ManorProcureRow {
                     castle_id,
                     crop_id: cp.crop_id,
                     amount: cp.amount,
@@ -98,7 +98,7 @@ pub(super) fn store_manor(world: &World, castle_id: i32) {
                 }),
         );
     }
-    let _ = world.db.send(crate::db::DbCommand::StoreManor {
+    let _ = world.db.send(db::DbCommand::StoreManor {
         castle_id,
         production,
         procure,

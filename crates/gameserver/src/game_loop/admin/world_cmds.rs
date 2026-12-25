@@ -8,22 +8,22 @@
 //! systems (script engine, clan mutation) that are only partially present, so
 //! those siblings stay on the not-implemented path.
 
-use crate::data::zone_data::ZoneKind;
 use crate::game_loop::helpers::player_name_or_empty;
 use crate::game_loop::helpers::send_to_client;
 use crate::game_loop::helpers::{send_message, send_sm_bare_to_client};
 use crate::game_loop::npc::doors;
 use crate::game_loop::space::position::maybe_position;
+use data::zone_data::ZoneKind;
 
-use crate::model::door::Door;
-use crate::network::server_packets;
-use crate::network::trade;
 use crate::world::World;
+use data::model::door::Door;
+use network::server_packets;
+use network::trade;
 
-/// `Inventory.ADENA_ID` — Java's zone visualiser drops adena as its marker.
-use crate::data::item_data::ADENA_ID;
 use crate::game_loop::combat::target;
 use crate::game_loop::space::position;
+/// `Inventory.ADENA_ID` — Java's zone visualiser drops adena as its marker.
+use data::item_data::ADENA_ID;
 
 /// `AdminDoorControl`'s `//open`/`//close [doorId]` and `//openall`/`//closeall`
 /// — toggle one door (by template id, or the targeted door) or every door.
@@ -155,7 +155,7 @@ pub(super) fn admin_zone_check(world: &mut World, client_id: u32, object_id: i32
     let Some(pos) = maybe_position(world, object_id) else {
         return;
     };
-    let (rx, ry) = crate::data::MapRegionData::tile_of(pos.x, pos.y);
+    let (rx, ry) = data::MapRegionData::tile_of(pos.x, pos.y);
     let loc_id = world
         .data
         .map_region
@@ -189,7 +189,7 @@ pub(super) fn admin_zone_check(world: &mut World, client_id: u32, object_id: i32
     // !isFlyingMounted() && !isFlying()`.
     let clan_id = world
         .objects
-        .get_component::<crate::model::Player>(&object_id)
+        .get_component::<data::model::Player>(&object_id)
         .filter(|p| p.clan_id != 0 && !p.is_flying())
         .map(|p| p.clan_id);
     // `CLANHALL` → `getClanHallByClan(clan).getOwnerLocation()`.
@@ -301,8 +301,8 @@ pub(super) fn admin_zone_visual_clear(world: &mut World, client_id: u32, object_
 }
 
 /// `ZoneForm.visualizeZone`, one arm per shape. `STEP` is Java's 10.
-fn border_points(form: &crate::data::spawn_data::ZoneForm, out: &mut Vec<(i32, i32)>) {
-    use crate::data::spawn_data::ZoneForm;
+fn border_points(form: &data::spawn_data::ZoneForm, out: &mut Vec<(i32, i32)>) {
+    use data::spawn_data::ZoneForm;
     const STEP: i32 = 10;
     match form {
         ZoneForm::NPoly { xs, ys } => {
@@ -372,7 +372,7 @@ pub(super) fn admin_buy(world: &mut World, client_id: u32, object_id: i32, args:
     let refund_items = crate::game_loop::commerce::shop::refund_items_of(world, object_id);
     let Some(inventory) = world
         .objects
-        .get_component::<crate::model::inventory::Inventory>(&object_id)
+        .get_component::<data::model::inventory::Inventory>(&object_id)
     else {
         return;
     };
@@ -534,7 +534,7 @@ pub(super) fn admin_path_find(world: &mut World, client_id: u32, object_id: i32)
     ) else {
         return;
     };
-    let path = crate::geo::path::find_path(
+    let path = geo::path::find_path(
         world.geo_of(object_id),
         &world.path_cfg,
         (from.x, from.y, from.z),
@@ -572,7 +572,7 @@ fn send_server_quit(world: &World, seconds: u64) {
 /// `LoginServerThread.setServerStatus`: push the listing status to the login
 /// server and remember it (`getServerStatus` reads it back).
 fn set_server_status(world: &mut World, value: i32) {
-    use crate::loginlink::{LoginLinkCommand, status};
+    use network::loginlink::{LoginLinkCommand, status};
     world.login.server_status = value;
     let _ = world.login.link.send(LoginLinkCommand::ServerStatus {
         attrs: vec![(status::SERVER_LIST_STATUS, value)],
@@ -582,7 +582,7 @@ fn set_server_status(world: &mut World, value: i32) {
 /// `Shutdown.countdown`'s "Prevent players from logging in": with a minute or
 /// less to go the server is listed as down.
 fn close_logins_near_the_end(world: &mut World, remaining_secs: u64) {
-    use crate::loginlink::status;
+    use network::loginlink::status;
     if remaining_secs <= 60 && world.login.server_status != status::STATUS_DOWN {
         set_server_status(world, status::STATUS_DOWN);
     }
@@ -645,7 +645,7 @@ pub(super) fn admin_server_shutdown(
 /// the game clock (`h:mm a`). Java's `%used%` is the JVM heap in use, which
 /// has no counterpart here.
 fn send_shutdown_form(world: &World, client_id: u32) {
-    let t = crate::model::game_time::game_time_minutes();
+    let t = data::model::game_time::game_time_minutes();
     let (h, m) = (t / 60, t % 60);
     let (h12, ampm) = match h {
         0 => (12, "AM"),
@@ -704,7 +704,7 @@ pub(crate) fn begin_shutdown(world: &mut World, seconds: i32, restart: bool) {
 /// everyone (even an abort before the last minute, when nothing had changed).
 /// Only the restore is kept.
 pub(super) fn admin_server_abort(world: &mut World, object_id: i32) {
-    use crate::loginlink::status;
+    use network::loginlink::status;
     // Java's `abort` with no counter running only logs.
     let Some((_, restart)) = world.pending_shutdown.take() else {
         return;
@@ -790,7 +790,7 @@ pub(crate) fn server_shutdown_tick(world: &mut World, beat_deadline: u64) {
 /// Push login-server attributes and remember the ones `//server_login`'s
 /// page reads back (Java keeps them on `LoginServerThread`).
 fn push_server_status(world: &mut World, attrs: Vec<(i32, i32)>) {
-    use crate::loginlink::{LoginLinkCommand, status};
+    use network::loginlink::{LoginLinkCommand, status};
     for &(attr, value) in &attrs {
         match attr {
             status::SERVER_LIST_STATUS => {
@@ -811,7 +811,7 @@ fn push_server_status(world: &mut World, attrs: Vec<(i32, i32)>) {
 
 /// `AdminLogin`'s `//server_gm_only` and `//server_all`.
 pub(super) fn admin_server_gm_only(world: &mut World, client_id: u32, gm_only: bool) {
-    use crate::loginlink::status;
+    use network::loginlink::status;
     let value = if gm_only {
         status::STATUS_GM_ONLY
     } else {
@@ -840,7 +840,7 @@ pub(super) fn admin_server_max_player(world: &mut World, client_id: u32, args: &
         send_message(world, client_id, "Max players must be a number.");
         return;
     };
-    push_server_status(world, vec![(crate::loginlink::status::MAX_PLAYERS, n)]);
+    push_server_status(world, vec![(network::loginlink::status::MAX_PLAYERS, n)]);
     send_message(world, client_id, &format!("maxPlayer set to {number}"));
     admin_server_login(world, client_id);
 }
@@ -858,12 +858,12 @@ pub(super) fn admin_server_list_type(world: &mut World, client_id: u32, args: &[
     }
     let new_type = args[0]
         .parse::<i32>()
-        .unwrap_or_else(|_| crate::config::server::parse_server_type(&args.join(",")));
+        .unwrap_or_else(|_| data::config::server::parse_server_type(&args.join(",")));
     if world.cfg.server.server_list_type != new_type {
         world.cfg.server.server_list_type = new_type;
         push_server_status(
             world,
-            vec![(crate::loginlink::status::SERVER_TYPE, new_type)],
+            vec![(network::loginlink::status::SERVER_TYPE, new_type)],
         );
         send_message(
             world,
@@ -896,7 +896,7 @@ pub(super) fn admin_server_list_age(world: &mut World, client_id: u32, args: &[&
     };
     if world.cfg.server.server_list_age != age {
         world.cfg.server.server_list_age = age;
-        push_server_status(world, vec![(crate::loginlink::status::SERVER_AGE, age)]);
+        push_server_status(world, vec![(network::loginlink::status::SERVER_AGE, age)]);
         send_message(world, client_id, &format!("Server Age changed to {age}"));
     } else {
         send_message(world, client_id, &format!("Server Age is already {age}"));
@@ -908,7 +908,7 @@ pub(super) fn admin_server_list_age(world: &mut World, client_id: u32, args: &[&
 /// `data/html/admin/login.htm` is the page the five `//server_*` commands
 /// above are buttons on; without this it was a file nothing served.
 pub(super) fn admin_server_login(world: &World, client_id: u32) {
-    use crate::loginlink::status;
+    use network::loginlink::status;
     // `ServerStatus.STATUS_STRING[_status]`.
     let status_name = match world.login.server_status {
         status::STATUS_AUTO => "Auto",

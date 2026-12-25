@@ -14,9 +14,9 @@
 
 use super::QuestCtx;
 use crate::game_loop::helpers;
-use crate::model::ticks::ms_to_ticks;
 use crate::scheduler::ScheduledTask;
 use crate::world::World;
+use data::model::ticks::ms_to_ticks;
 use rustc_hash::FxHashMap;
 
 /// `TimerHolder.isEqual`'s identity: script, event, npc (0 = none), player

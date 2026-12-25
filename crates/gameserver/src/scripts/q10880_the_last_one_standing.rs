@@ -5,9 +5,9 @@
 //! fifth test is on. F176 on the start button. F237: proofs went on falling
 //! after the hunt, and the step with them.
 
-use crate::enums::Faction;
 use crate::game_loop::quests::{QuestCtx, QuestScript};
-use crate::network::server_packets::quest_sounds;
+use data::enums::Faction;
+use network::server_packets::quest_sounds;
 
 const CYPHONA: i32 = 34055;
 const FERIN: i32 = 34054;

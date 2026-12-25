@@ -5,7 +5,7 @@
 //! step.
 
 use crate::game_loop::quests::{QuestCtx, QuestScript, QuestType};
-use crate::model::quest::state;
+use data::model::quest::state;
 
 const BELOA: i32 = 34227;
 const WANDERING_OF_DIMENSION: i32 = 23755;

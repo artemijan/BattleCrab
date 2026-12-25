@@ -5,7 +5,7 @@ use super::level_80_tests::{kill_until, new_day};
 use super::level_81_tests::created;
 use super::talking_island_tests::{PLAYER, kill, npc_here, ti_world};
 use super::*;
-use crate::model::components::space::Position;
+use data::model::components::space::Position;
 
 const ADENA: i32 = 57;
 const Q10288: &str = "Q10288_SecretMission";
@@ -136,14 +136,14 @@ fn q457_gumiel_is_led_out() {
     let gumiel = npc_here(&mut world, GUMIEL);
     start_escort(&mut world, gumiel);
     drain(&mut rx);
-    advance_ticks(&mut world, crate::model::ticks::ms_to_ticks(31_000));
+    advance_ticks(&mut world, data::model::ticks::ms_to_ticks(31_000));
     assert!(
         says(&drain(&mut rx), 60023),
         "F206: his small talk is heard"
     );
     assert_eq!(quest_cond(&world, PLAYER, Q457), Some(1), "still lost");
     npc_here(&mut world, 32764);
-    advance_ticks(&mut world, crate::model::ticks::ms_to_ticks(5_000));
+    advance_ticks(&mut world, data::model::ticks::ms_to_ticks(5_000));
     assert!(quest_completed(&world, PLAYER, Q457));
     assert_eq!(item_count(&world, PLAYER, 15716), 1);
     assert_eq!(npc_count(&mut world, GUMIEL), 1, "he left; the other waits");
@@ -157,7 +157,7 @@ fn q457_gumiel_is_lost() {
     let gumiel = npc_here(&mut world, GUMIEL);
     start_escort(&mut world, gumiel);
     strand(&mut world, 2000);
-    advance_ticks(&mut world, crate::model::ticks::ms_to_ticks(6_000));
+    advance_ticks(&mut world, data::model::ticks::ms_to_ticks(6_000));
     assert!(quest_completed(&world, PLAYER, Q457));
     assert_eq!(item_count(&world, PLAYER, 15716), 0);
 

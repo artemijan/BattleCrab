@@ -5,12 +5,12 @@ use super::capture;
 use super::teleport_all_to_town;
 use crate::game_loop::clans::clan_of_or_zero;
 use crate::game_loop::space::position::maybe_position;
-use crate::model::Player;
-use crate::model::castle::CastleSide;
-use crate::model::components::space::Position;
-use crate::model::door::Door;
-use crate::network::server_packets::{SmParam, sm_ids};
 use crate::world::World;
+use data::model::Player;
+use data::model::castle::CastleSide;
+use data::model::components::space::Position;
+use data::model::door::Door;
+use network::server_packets::{SmParam, sm_ids};
 /// Despawn every NPC spawned for this siege (Java `removeSiegeGuards` + the
 /// control/flame towers — the latter unported yet).
 pub(crate) fn despawn_siege_npcs(world: &mut World, castle_id: i32) {
@@ -118,7 +118,7 @@ pub(crate) fn attackable_door(world: &World, attacker_oid: i32, door_oid: i32) -
     };
     if world
         .objects
-        .has_component::<crate::model::door::AttackableDoor>(&door_oid)
+        .has_component::<data::model::door::AttackableDoor>(&door_oid)
     {
         return true;
     }
@@ -163,10 +163,7 @@ pub(crate) fn call_defenders(world: &mut World, door_oid: i32, attacker_oid: i32
         .npcs_visible_from(region)
         .into_iter()
         .filter(|&guard| {
-            let Some(npc) = world
-                .objects
-                .get_component::<crate::model::npc::Npc>(&guard)
-            else {
+            let Some(npc) = world.objects.get_component::<data::model::npc::Npc>(&guard) else {
                 return false;
             };
             let (Some(t), Some(g)) = (npc.template(&world.data), maybe_position(world, guard))
@@ -233,7 +230,7 @@ pub(crate) fn damage_door(world: &mut World, door_oid: i32, damage: i32) -> bool
         }
         crate::game_loop::npc::doors::broadcast_status(world, door_oid);
         if let Some(region) = crate::game_loop::space::position::region_cell_of(world, door_oid) {
-            let pkt = crate::network::server_packets::system_message_with(
+            let pkt = network::server_packets::system_message_with(
                 sm_ids::THE_CASTLE_GATE_HAS_BEEN_DESTROYED,
                 &[],
             );

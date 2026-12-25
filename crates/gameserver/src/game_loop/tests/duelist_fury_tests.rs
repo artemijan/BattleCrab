@@ -2,10 +2,10 @@
 //! `ModifyVital` and `MagicalDamageByAbnormalSlot` (from the Essence branch).
 
 use super::*;
-use crate::model::components::stats::PlayerVitals;
-use crate::model::skill::Skill;
-use crate::model::skill::effects::{SkillEffect, VitalModify};
-use crate::model::skill::target::OperateType;
+use data::model::components::stats::PlayerVitals;
+use data::model::skill::Skill;
+use data::model::skill::effects::{SkillEffect, VitalModify};
+use data::model::skill::target::OperateType;
 
 const A: i32 = 3001;
 const B: i32 = 3002;

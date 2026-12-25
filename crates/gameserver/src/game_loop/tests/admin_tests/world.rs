@@ -8,7 +8,7 @@ use super::*;
 #[test]
 fn admin_serverinfo_runs_for_gm() {
     let (mut world, ..) = admin_world();
-    world.data.root = crate::data::DIST_GAME.to_string();
+    world.data.root = data::DIST_GAME.to_string();
     let mut gm_rx = ingame_player_access(&mut world, 1, 5001, 100);
     drain(&mut gm_rx);
 
@@ -32,9 +32,9 @@ fn admin_serverinfo_runs_for_gm() {
 /// instances of that template, each carrying teleport/destroy bypasses.
 #[test]
 fn admin_instance_detail_lists_live_instances() {
-    use crate::data::instance_data::{ExitType, InstanceTemplate};
+    use data::instance_data::{ExitType, InstanceTemplate};
     let (mut world, ..) = admin_world();
-    world.data.root = crate::data::DIST_GAME.to_string();
+    world.data.root = data::DIST_GAME.to_string();
 
     // A template with an empty default group (no NPC data needed) + a live copy.
     world
@@ -46,7 +46,7 @@ fn admin_instance_detail_lists_live_instances() {
             max_worlds: -1,
             duration_min: 30,
             empty_destroy_min: 5,
-            enter_type: crate::data::instance_data::EnterType::Fixed,
+            enter_type: data::instance_data::EnterType::Fixed,
             enter_locations: vec![(100, 200, 300, 0)],
             conditions: Vec::new(),
             reenter: Vec::new(),
@@ -102,9 +102,9 @@ fn admin_instance_detail_lists_live_instances() {
 /// `//instancecreate <t>` builds the instance and moves the GM into it (Alone).
 #[test]
 fn admin_instancecreate_enters_the_gm() {
-    use crate::data::instance_data::{ExitType, InstanceTemplate};
+    use data::instance_data::{ExitType, InstanceTemplate};
     let (mut world, ..) = admin_world();
-    world.data.root = crate::data::DIST_GAME.to_string();
+    world.data.root = data::DIST_GAME.to_string();
     world
         .data
         .instance_templates
@@ -114,7 +114,7 @@ fn admin_instancecreate_enters_the_gm() {
             max_worlds: -1,
             duration_min: -1,
             empty_destroy_min: 0,
-            enter_type: crate::data::instance_data::EnterType::Fixed,
+            enter_type: data::instance_data::EnterType::Fixed,
             enter_locations: vec![(1000, 2000, 300, 0)],
             conditions: Vec::new(),
             reenter: Vec::new(),
@@ -220,7 +220,7 @@ fn said(pkts: &[Vec<u8>]) -> Vec<(i32, String)> {
 #[test]
 fn stored_announcements_greet_and_repeat() {
     let (mut world, ..) = admin_world();
-    world.data.root = crate::data::DIST_GAME.to_string();
+    world.data.root = data::DIST_GAME.to_string();
     let mut gm = ingame_player_access(&mut world, 1, 7701, 100);
     let mut user = ingame_player_access(&mut world, 2, 7702, 0);
     drain(&mut gm);
@@ -301,7 +301,7 @@ fn admin_geo_pos_no_geodata() {
 #[test]
 fn admin_event_trigger_and_playmovie_send_their_packets() {
     let (mut world, ..) = admin_world();
-    world.data.root = crate::data::DIST_GAME.to_string();
+    world.data.root = data::DIST_GAME.to_string();
     let mut rx = ingame_player_access(&mut world, 1, 6495, 100);
     drain(&mut rx);
 
@@ -421,7 +421,7 @@ fn oversized_html_is_clipped_to_java_limit() {
 #[test]
 fn debug_menu_renders_and_packet_toggle_works() {
     let (mut world, ..) = admin_world();
-    world.data.root = crate::data::DIST_GAME.to_string();
+    world.data.root = data::DIST_GAME.to_string();
     let mut gm_rx = ingame_player_access(&mut world, 1, 7141, 100);
     drain(&mut gm_rx);
 
@@ -514,7 +514,7 @@ fn server_shutdown_countdown_and_abort() {
 /// **`//server_gm_only` pushes a `ServerStatus` over the login link.**
 #[test]
 fn server_gm_only_sends_server_status() {
-    use crate::loginlink::LoginLinkCommand;
+    use network::loginlink::LoginLinkCommand;
     let (mut world, _db, _db_rx, mut link_rx) = admin_world();
     let mut gm_rx = ingame_player_access(&mut world, 1, 7811, 100);
     drain(&mut gm_rx);
@@ -572,7 +572,7 @@ fn tradeoff_refuses_trade_requests() {
 #[test]
 fn reload_config_rereads_ini() {
     let (mut world, ..) = admin_world();
-    world.data.root = crate::data::DIST_GAME.to_string();
+    world.data.root = data::DIST_GAME.to_string();
     let mut gm_rx = ingame_player_access(&mut world, 1, 7921, 100);
     drain(&mut gm_rx);
 
@@ -603,7 +603,7 @@ fn reload_config_rereads_ini() {
 #[test]
 fn debug_panel_geodata_toggle_draws_grid() {
     let (mut world, ..) = admin_world();
-    world.data.root = crate::data::DIST_GAME.to_string();
+    world.data.root = data::DIST_GAME.to_string();
     let mut gm_rx = ingame_player_access(&mut world, 1, 7951, 100);
     drain(&mut gm_rx);
 
@@ -924,9 +924,9 @@ fn playmovie_movie_holder_bookkeeping() {
 /// Master" screen banner before the teleport-out, like Java's AdminInstance.
 #[test]
 fn admin_instancedestroy_warns_the_players_inside() {
-    use crate::data::instance_data::{ExitType, InstanceTemplate};
+    use data::instance_data::{ExitType, InstanceTemplate};
     let (mut world, ..) = admin_world();
-    world.data.root = crate::data::DIST_GAME.to_string();
+    world.data.root = data::DIST_GAME.to_string();
     world
         .data
         .instance_templates
@@ -936,7 +936,7 @@ fn admin_instancedestroy_warns_the_players_inside() {
             max_worlds: -1,
             duration_min: 60,
             empty_destroy_min: 5,
-            enter_type: crate::data::instance_data::EnterType::Fixed,
+            enter_type: data::instance_data::EnterType::Fixed,
             enter_locations: vec![(100, 200, 300, 0)],
             conditions: Vec::new(),
             reenter: Vec::new(),
@@ -985,9 +985,9 @@ fn admin_instancedestroy_warns_the_players_inside() {
 /// of every zone covering the GM, and a clear that removes exactly those.
 #[test]
 fn zone_visual_outlines_the_zone_and_clears_it_again() {
-    use crate::data::zone_data::{Zone, ZoneKind};
+    use data::zone_data::{Zone, ZoneKind};
     let (mut world, ..) = admin_world();
-    world.data.admin = crate::data::AdminData::load_from(crate::data::DIST_GAME).into();
+    world.data.admin = data::AdminData::load_from(data::DIST_GAME).into();
     world.next_npc_object_id = 0x6000_0000;
     let mut gm_rx = ingame_player_access(&mut world, 1, 5401, 100);
     // A 200x200 cuboid around the origin: its border is 4 × (200/10) = 80
@@ -997,7 +997,7 @@ fn zone_visual_outlines_the_zone_and_clears_it_again() {
         name: "test_visual".into(),
         kind: ZoneKind::Peace,
         territory: Territory {
-            form: crate::data::spawn_data::ZoneForm::Cuboid {
+            form: data::spawn_data::ZoneForm::Cuboid {
                 x1: -100,
                 x2: 100,
                 y1: -100,
@@ -1051,9 +1051,8 @@ fn zone_visual_outlines_the_zone_and_clears_it_again() {
 #[test]
 fn zone_visual_takes_a_zone_id() {
     let (mut world, ..) = admin_world();
-    world.data.admin = crate::data::AdminData::load_from(crate::data::DIST_GAME).into();
-    world.data.zone_data =
-        crate::data::zone_data::ZoneData::load_from(crate::data::DIST_GAME).into();
+    world.data.admin = data::AdminData::load_from(data::DIST_GAME).into();
+    world.data.zone_data = data::zone_data::ZoneData::load_from(data::DIST_GAME).into();
     world.next_npc_object_id = 0x6100_0000;
     let mut gm_rx = ingame_player_access(&mut world, 1, 5402, 100);
     let zone_id = world
@@ -1140,7 +1139,7 @@ fn admin_server_login_draws_the_management_page() {
     let (mut world, ..) = admin_world();
     // The page is a datapack file (`data/html/admin/login.htm`), so the world
     // needs the real root to read it.
-    world.data.root = crate::data::DIST_GAME.to_string();
+    world.data.root = data::DIST_GAME.to_string();
     let mut rx = ingame_player_access(&mut world, 1, 7406, 100);
     world.login.server_name = Some("Bartz".into());
     world.login.max_players = 100;
@@ -1177,7 +1176,7 @@ fn admin_server_login_draws_the_management_page() {
 #[test]
 fn find_dualbox_sends_the_panel_not_chat_lines() {
     let (mut world, ..) = admin_world();
-    world.data.root = crate::data::DIST_GAME.to_string();
+    world.data.root = data::DIST_GAME.to_string();
     let mut gm_rx = ingame_player_access(&mut world, 1, 7702, 100);
     drain(&mut gm_rx);
 

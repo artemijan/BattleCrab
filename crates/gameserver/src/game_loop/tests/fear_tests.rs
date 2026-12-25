@@ -7,11 +7,11 @@
 
 use super::*;
 use crate::game_loop::skills::effects::handle_buff_expire;
-use crate::model::components::space::Movement;
-use crate::model::npc::{NpcAi, NpcIntention};
-use crate::model::skill::Skill;
-use crate::model::skill::effects::SkillEffect;
-use crate::model::skill::target::{AffectObject, AffectScope, OperateType, TargetType};
+use data::model::components::space::Movement;
+use data::model::npc::{NpcAi, NpcIntention};
+use data::model::skill::Skill;
+use data::model::skill::effects::SkillEffect;
+use data::model::skill::target::{AffectObject, AffectScope, OperateType, TargetType};
 
 const CASTER: i32 = 3001;
 const VICTIM: i32 = 3002;

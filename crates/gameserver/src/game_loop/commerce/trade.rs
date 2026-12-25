@@ -7,18 +7,18 @@
 use crate::game_loop::character::inventory;
 use crate::game_loop::character::requests;
 use crate::game_loop::helpers::{self, player_name_or_empty, player_of, send_to_player as send};
-use crate::model::components::commerce::{StoreItem, Trade};
-use crate::model::inventory::{Inventory, ItemInstance};
-use crate::network::client_packets as cp;
-use crate::network::server_packets::{self as sp, SmParam, sm_ids};
 use crate::world::World;
 use commons::network::PacketReader;
+use data::model::components::commerce::{StoreItem, Trade};
+use data::model::inventory::{Inventory, ItemInstance};
+use network::client_packets as cp;
+use network::server_packets::{self as sp, SmParam, sm_ids};
 
 /// The reach `TradeRequest` and `TradeDone` allow between the two players.
 const TRADE_RANGE: f64 = 150.0;
 
-fn player(world: &World, oid: i32) -> Option<&crate::model::Player> {
-    world.objects.get_component::<crate::model::Player>(&oid)
+fn player(world: &World, oid: i32) -> Option<&data::model::Player> {
+    world.objects.get_component::<data::model::Player>(&oid)
 }
 
 fn send_sm(world: &World, oid: i32, id: i16, params: &[SmParam]) {
@@ -60,7 +60,7 @@ pub(crate) fn handle_request(world: &mut World, client_id: u32, body: &[u8]) {
     // No target, one outside the surrounding regions or in another instance:
     // ignored without a message.
     let cell = |oid| crate::game_loop::space::position::region_cell_of(world, oid);
-    let surrounding = matches!((cell(me), cell(target)), (Some(a), Some(b)) if crate::model::region::regions_adjacent(a, b));
+    let surrounding = matches!((cell(me), cell(target)), (Some(a), Some(b)) if data::model::region::regions_adjacent(a, b));
     if !surrounding || helpers::instance_of(world, me) != helpers::instance_of(world, target) {
         return;
     }
@@ -259,14 +259,14 @@ fn on_trade_start(world: &mut World, oid: i32, partner: i32) {
 /// clan, 0x04 mentor or mentee of each other, 0x08 same alliance,
 /// and [`sp::TRADE_MASK_GM`] for a GM partner, whose level is then hidden.
 fn trade_mask(world: &World, viewer: i32, partner: i32) -> u8 {
-    let player = |oid| world.objects.get_component::<crate::model::Player>(&oid);
+    let player = |oid| world.objects.get_component::<data::model::Player>(&oid);
     let (Some(me), Some(them)) = (player(viewer), player(partner)) else {
         return 0;
     };
     let mut mask = 0;
     if world
         .objects
-        .get_component::<crate::model::components::social::Friends>(&viewer)
+        .get_component::<data::model::components::social::Friends>(&viewer)
         .is_some_and(|f| f.0.iter().any(|f| f.char_id == partner))
     {
         mask |= 0x01;
@@ -290,7 +290,7 @@ fn trade_mask(world: &World, viewer: i32, partner: i32) -> u8 {
 fn open_window(world: &World, viewer: i32, partner: i32) {
     let level = world
         .objects
-        .get_component::<crate::model::Player>(&partner)
+        .get_component::<data::model::Player>(&partner)
         .map(|p| p.level as u8)
         .unwrap_or(1);
     let mask = trade_mask(world, viewer, partner);
@@ -301,12 +301,9 @@ fn open_window(world: &World, viewer: i32, partner: i32) {
     let lists_bound_items = world.cfg.general.gm_trade_restricted_items
         && world
             .objects
-            .get_component::<crate::model::Player>(&viewer)
+            .get_component::<data::model::Player>(&viewer)
             .is_some_and(|p| p.is_gm(&world.data));
-    let items: Vec<(
-        ItemInstance,
-        &crate::data::item_data::template::ItemTemplate,
-    )> = world
+    let items: Vec<(ItemInstance, &data::item_data::template::ItemTemplate)> = world
         .objects
         .get_component::<Inventory>(&viewer)
         .map(|inv| {
@@ -334,7 +331,7 @@ fn open_window(world: &World, viewer: i32, partner: i32) {
         })
         .unwrap_or_default();
     // `isAvailable()` per row; the visual ids are already the viewer's.
-    let owner = crate::network::enter_world::OwnerRows {
+    let owner = network::enter_world::OwnerRows {
         unavailable: crate::game_loop::items::conditions::unavailable_items(
             world,
             viewer,
@@ -497,7 +494,7 @@ pub(crate) fn handle_done(world: &mut World, client_id: u32, body: &[u8]) {
     if !crate::game_loop::client::flood::gate(
         world,
         client_id,
-        crate::config::flood_protector::FloodAction::Transaction,
+        data::config::flood_protector::FloodAction::Transaction,
     ) {
         helpers::send_message(world, client_id, "You are trading too fast.");
         return;

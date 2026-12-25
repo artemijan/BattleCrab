@@ -52,7 +52,7 @@ impl QuestScript for ManorManager {
         let (is_gm, clan_id) = ctx
             .world
             .objects
-            .get_component::<crate::model::Player>(&ctx.player)
+            .get_component::<data::model::Player>(&ctx.player)
             .map_or((false, 0), |p| (p.is_gm(&ctx.world.data), p.clan_id));
         // `player.getClan().getCastleId()`: the castle the clan holds.
         let lord = !is_gm

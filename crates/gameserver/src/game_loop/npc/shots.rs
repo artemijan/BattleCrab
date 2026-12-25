@@ -1,9 +1,9 @@
 //! A monster's own shots: Java `Npc.rechargeShots`, fed by the template's
 //! `<shots soul spirit shotChance spiritChance/>`.
 
-use crate::model::components::combat::ChargedShots;
-use crate::model::npc::Npc;
 use crate::world::World;
+use data::model::components::combat::ChargedShots;
+use data::model::npc::Npc;
 
 /// The `MagicSkillUse` a charging NPC shows (`Npc.rechargeShots`).
 const SOULSHOT_VISUAL: i32 = 2154;

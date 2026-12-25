@@ -11,12 +11,12 @@
 
 use crate::game_loop::combat::target;
 use crate::game_loop::npc::view::{GaugeKind, gauge};
-use crate::model::components::commerce::GroundItem;
-use crate::model::components::space::Position;
-use crate::model::door::Door;
-use crate::model::static_object::StaticObj;
-use crate::network::server_packets;
 use crate::world::World;
+use data::model::components::commerce::GroundItem;
+use data::model::components::space::Position;
+use data::model::door::Door;
+use data::model::static_object::StaticObj;
+use network::server_packets;
 
 /// `WorldObject.onActionShift(gm)` for the kinds this module serves. Returns
 /// false for an NPC (a trap included, which Java files under `Npc`), so
@@ -29,10 +29,7 @@ pub(crate) fn on_action_shift(world: &mut World, client_id: u32, gm: i32, clicke
     if world.objects.has_component::<GroundItem>(&clicked) {
         // `ItemShiftClick`: the window only; the GM's target is left alone.
         send_item_info(world, client_id, clicked);
-    } else if world
-        .objects
-        .has_component::<crate::model::Player>(&clicked)
-    {
+    } else if world.objects.has_component::<data::model::Player>(&clicked) {
         // `PlayerShiftClick`: target (only a new one: `getTarget() !=
         // target`), then `//character_info <name>`.
         if target::current(world, gm) != Some(clicked) {

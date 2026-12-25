@@ -46,9 +46,9 @@
 //! `basic_property_tests`.
 
 use crate::game_loop::helpers::stat_add;
-use crate::model::components::stats::BasicPropertyResists;
-use crate::model::skill::BasicProperty;
 use crate::world::World;
+use data::model::components::stats::BasicPropertyResists;
+use data::model::skill::BasicProperty;
 
 /// Java `BasicPropertyResist.RESIST_DURATION` — 15 s from the last landed
 /// debuff, in 100 ms game ticks.
@@ -62,7 +62,7 @@ pub(crate) const RESIST_DURATION_TICKS: u64 = 150;
 pub(crate) fn has_resist(world: &World, object_id: i32) -> bool {
     match world
         .objects
-        .get_component::<crate::model::Player>(&object_id)
+        .get_component::<data::model::Player>(&object_id)
     {
         Some(player) => world
             .data
@@ -142,8 +142,8 @@ pub(crate) fn increase_resist_level(world: &mut World, object_id: i32, property:
 pub(crate) fn abnormal_resist(world: &World, object_id: i32, property: BasicProperty) -> f64 {
     let stat = match property {
         BasicProperty::None => return 0.0,
-        BasicProperty::Physical => crate::model::stats::Stat::AbnormalResistPhysical,
-        BasicProperty::Magic => crate::model::stats::Stat::AbnormalResistMagical,
+        BasicProperty::Physical => data::model::stats::Stat::AbnormalResistPhysical,
+        BasicProperty::Magic => data::model::stats::Stat::AbnormalResistMagical,
     };
     stat_add(world, object_id, stat)
 }

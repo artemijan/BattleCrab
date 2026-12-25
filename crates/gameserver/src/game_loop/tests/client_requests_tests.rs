@@ -3,7 +3,7 @@
 //! with nothing.
 
 use super::*;
-use crate::network::client_packets::ex_opcodes as exop;
+use network::client_packets::ex_opcodes as exop;
 
 const PLAYER: i32 = 7971;
 
@@ -61,7 +61,7 @@ fn raid_info_lists_a_living_grand_boss() {
     for (id, status) in [(29001, 0), (29006, 1)] {
         world.grand_bosses.insert(
             id,
-            crate::model::grand_boss::GrandBoss {
+            data::model::grand_boss::GrandBoss {
                 boss_id: id,
                 loc_x: 0,
                 loc_y: 0,
@@ -143,9 +143,9 @@ fn the_empty_requests_answer_nothing() {
     }
     // F122: the war replies no longer answer whatever request is pending.
     for op in [
-        crate::network::client_packets::opcodes::REQUEST_REPLY_START_PLEDGE_WAR,
-        crate::network::client_packets::opcodes::REQUEST_REPLY_STOP_PLEDGE_WAR,
-        crate::network::client_packets::opcodes::REQUEST_REPLY_SURRENDER_PLEDGE_WAR,
+        network::client_packets::opcodes::REQUEST_REPLY_START_PLEDGE_WAR,
+        network::client_packets::opcodes::REQUEST_REPLY_STOP_PLEDGE_WAR,
+        network::client_packets::opcodes::REQUEST_REPLY_SURRENDER_PLEDGE_WAR,
     ] {
         let mut p = vec![op];
         p.extend_from_slice(&[0; 8]);

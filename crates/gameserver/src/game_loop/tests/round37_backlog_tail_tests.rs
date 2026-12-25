@@ -3,9 +3,9 @@
 //! roll is drawn, no wall clock is read by what is asserted.
 
 use super::*;
-use crate::model::components::combat::{Casting, Intent, QueuedAction};
-use crate::model::components::space::{Movement, PathWait, Position};
-use crate::network::server_packets::opcodes;
+use data::model::components::combat::{Casting, Intent, QueuedAction};
+use data::model::components::space::{Movement, PathWait, Position};
+use network::server_packets::opcodes;
 
 const ME: i32 = 37_101;
 

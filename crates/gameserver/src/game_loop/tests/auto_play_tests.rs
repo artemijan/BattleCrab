@@ -4,9 +4,9 @@
 use super::*;
 use crate::game_loop::automation::use_items;
 
-use crate::model::components::combat::{Casting, TargetRef};
-use crate::model::components::player::AutoPlaySettings;
-use crate::model::components::stats::Vitals;
+use data::model::components::combat::{Casting, TargetRef};
+use data::model::components::player::AutoPlaySettings;
+use data::model::components::stats::Vitals;
 
 const PLAYER: i32 = 3001;
 
@@ -235,7 +235,7 @@ fn the_target_mode_filters_what_counts() {
 #[test]
 fn loot_in_reach_is_picked_up() {
     use crate::game_loop::items::ground_items::DropSource;
-    use crate::model::inventory::Inventory;
+    use data::model::inventory::Inventory;
 
     let (mut world, _rx) = play_world();
     insert_adena_template(&mut world);
@@ -271,7 +271,7 @@ fn loot_in_reach_is_picked_up() {
 #[test]
 fn ignored_loot_is_left_on_the_ground() {
     use crate::game_loop::items::ground_items::DropSource;
-    use crate::model::inventory::Inventory;
+    use data::model::inventory::Inventory;
 
     let (mut world, _rx) = play_world();
     insert_adena_template(&mut world);
@@ -307,9 +307,9 @@ fn ignored_loot_is_left_on_the_ground() {
 // Auto use (slice 2)
 // ---------------------------------------------------------------------------
 
-use crate::model::components::player::AutoUseSettings;
-use crate::model::components::skills::{Buffs, SkillBook};
-use crate::model::inventory::Inventory;
+use data::model::components::player::AutoUseSettings;
+use data::model::components::skills::{Buffs, SkillBook};
+use data::model::inventory::Inventory;
 
 const SHOT: i32 = 1835;
 const POTION: i32 = 1540;
@@ -319,13 +319,13 @@ const ATTACK_SKILL: i32 = 3;
 fn use_world() -> (World, UnboundedReceiver<bytes::Bytes>) {
     let (mut world, rx) = play_world();
     for (item_id, skill_id) in [(SHOT, 9201), (POTION, 9202)] {
-        let mut t = crate::data::item_data::template::ItemTemplate::default();
+        let mut t = data::item_data::template::ItemTemplate::default();
         t.item_id = item_id;
         t.name = format!("Item {item_id}");
         t.is_stackable = true;
-        t.handler = crate::data::item_data::kinds::ItemHandler::ItemSkills;
+        t.handler = data::item_data::kinds::ItemHandler::ItemSkills;
         t.item_skills = vec![(skill_id, 1)];
-        t.default_action = crate::data::item_data::kinds::ActionType::SkillReduce;
+        t.default_action = data::item_data::kinds::ActionType::SkillReduce;
         t.immediate_effect = true;
         world.data.item_data.insert_for_test(t);
         world.data.skill_data.insert_for_test(Skill {
@@ -463,7 +463,7 @@ fn a_peace_zone_stops_items_and_buffs() {
         .objects
         .get_component_mut::<model::components::space::ZoneFlags>(&PLAYER)
         .unwrap()
-        .mask |= crate::data::zone_data::ZoneKind::Peace.bit();
+        .mask |= data::zone_data::ZoneKind::Peace.bit();
 
     use_items::tick(&mut world);
     assert_eq!(

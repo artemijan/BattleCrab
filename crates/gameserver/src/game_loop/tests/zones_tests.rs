@@ -7,8 +7,8 @@ use crate::game_loop::npc::doors;
 /// zone message (`Creature.onForcedAttack`), and no attack intent is set.
 #[test]
 fn melee_player_in_peace_zone_is_refused() {
-    use crate::model::components::combat::Intent;
-    use crate::model::components::space::ZoneFlags;
+    use data::model::components::combat::Intent;
+    use data::model::components::space::ZoneFlags;
     let (mut world, ..) = test_world();
     let mut a_rx = ingame_player(&mut world, 1, 5001, 0, 0, 0);
     let _b = ingame_player(&mut world, 2, 5002, 30, 0, 0);
@@ -17,12 +17,12 @@ fn melee_player_in_peace_zone_is_refused() {
         .objects
         .get_component_mut::<ZoneFlags>(&5001)
         .unwrap()
-        .mask = crate::data::zone_data::ZoneKind::Peace.bit();
+        .mask = data::zone_data::ZoneKind::Peace.bit();
     world
         .objects
         .get_component_mut::<ZoneFlags>(&5002)
         .unwrap()
-        .mask = crate::data::zone_data::ZoneKind::Peace.bit();
+        .mask = data::zone_data::ZoneKind::Peace.bit();
     // Select first, then the attack-click.
     combat::start_attack_intent(&mut world, 1, 5001, 5002);
 
@@ -44,8 +44,8 @@ fn melee_player_in_peace_zone_is_refused() {
 /// swing then flags the attacker on landing, covered by the combat path).
 #[test]
 fn melee_player_outside_peace_zone_starts_attack() {
-    use crate::model::PlayerIntent;
-    use crate::model::components::combat::Intent;
+    use data::model::PlayerIntent;
+    use data::model::components::combat::Intent;
     let (mut world, ..) = test_world();
     let _a = ingame_player(&mut world, 1, 5001, 0, 0, 0);
     let _b = ingame_player(&mut world, 2, 5002, 30, 0, 0);
@@ -71,7 +71,7 @@ fn peace_zone_blocks_hostile_casts_between_players() {
     let (mut world, ..) = cast_test_world();
     insert_zone(
         &mut world,
-        crate::data::zone_data::ZoneKind::Peace,
+        data::zone_data::ZoneKind::Peace,
         -500,
         500,
         -500,
@@ -128,7 +128,7 @@ fn peace_zone_gate_checks_both_sides() {
     let (mut world, ..) = cast_test_world();
     insert_zone(
         &mut world,
-        crate::data::zone_data::ZoneKind::Peace,
+        data::zone_data::ZoneKind::Peace,
         60,
         200,
         -500,
@@ -168,7 +168,7 @@ fn water_zone_flips_swim_state_and_speeds() {
     let (mut world, ..) = cast_test_world();
     insert_zone(
         &mut world,
-        crate::data::zone_data::ZoneKind::Water,
+        data::zone_data::ZoneKind::Water,
         5000,
         6000,
         -500,
@@ -237,9 +237,9 @@ fn water_zone_flips_swim_state_and_speeds() {
 /// and raises the PvP flag, which then blinks out.
 #[test]
 fn siege_zone_combat_messages_and_leave_flag() {
-    use crate::model::components::combat::PvpState;
-    use crate::model::components::space::{Position, ZoneFlags};
-    use crate::model::siege::Siege;
+    use data::model::components::combat::PvpState;
+    use data::model::components::space::{Position, ZoneFlags};
+    use data::model::siege::Siege;
     let (mut world, ..) = cast_test_world();
     insert_siege_zone(&mut world, 3, 5000, 6000, -500, 500);
     world.sieges.insert(3, {
@@ -315,8 +315,8 @@ fn siege_zone_combat_messages_and_leave_flag() {
 /// the icon from the zone.
 #[test]
 fn siege_zone_broadcasts_attackable_relation_on_enter() {
-    use crate::model::components::space::Position;
-    use crate::model::siege::Siege;
+    use data::model::components::space::Position;
+    use data::model::siege::Siege;
     let (mut world, ..) = cast_test_world();
     insert_siege_zone(&mut world, 3, 5000, 6000, -500, 500);
     world.sieges.insert(3, {
@@ -337,7 +337,7 @@ fn siege_zone_broadcasts_attackable_relation_on_enter() {
         .get_component_mut::<Position>(&3002)
         .unwrap()
         .x = 5500;
-    world.set_player_region(3002, crate::model::region::region_of(5500, 0, 0));
+    world.set_player_region(3002, data::model::region::region_of(5500, 0, 0));
     zones::revalidate_zone(&mut world, 3002, false);
 
     // (auto-attackable, relation bits) for the RelationChanged about `about`:
@@ -387,9 +387,9 @@ fn siege_zone_broadcasts_attackable_relation_on_enter() {
 /// distinct from UserInfo's (where the leader bit is `0x40`).
 #[test]
 fn siege_relation_carries_clan_leader_crown_bit() {
-    use crate::model::Player;
-    use crate::model::components::space::Position;
-    use crate::model::siege::Siege;
+    use data::model::Player;
+    use data::model::components::space::Position;
+    use data::model::siege::Siege;
     let (mut world, ..) = cast_test_world();
     insert_siege_zone(&mut world, 3, 5000, 6000, -500, 500);
     world.sieges.insert(3, {
@@ -416,7 +416,7 @@ fn siege_relation_carries_clan_leader_crown_bit() {
         .get_component_mut::<Position>(&3002)
         .unwrap()
         .x = 5500;
-    world.set_player_region(3002, crate::model::region::region_of(5500, 0, 0));
+    world.set_player_region(3002, data::model::region::region_of(5500, 0, 0));
     zones::revalidate_zone(&mut world, 3002, false);
 
     let leader_crown_rc = drain(&mut b_rx).iter().any(|p| {
@@ -439,8 +439,8 @@ fn siege_relation_carries_clan_leader_crown_bit() {
 /// then: not for a non-participant in the same zone, and not once the siege ends.
 #[test]
 fn user_info_relation_sets_in_siege_crown_bit_for_participant() {
-    use crate::model::Player;
-    use crate::model::siege::{Siege, SiegeClanType};
+    use data::model::Player;
+    use data::model::siege::{Siege, SiegeClanType};
     let (mut world, ..) = cast_test_world();
     insert_siege_zone(&mut world, 3, 5000, 6000, -500, 500);
     world.sieges.insert(3, {
@@ -491,7 +491,7 @@ fn zone_revalidation_distance_filter() {
     let (mut world, ..) = cast_test_world();
     insert_zone(
         &mut world,
-        crate::data::zone_data::ZoneKind::Water,
+        data::zone_data::ZoneKind::Water,
         5000,
         6000,
         -500,
@@ -540,9 +540,9 @@ fn enter_world_sends_door_info_for_nearby_doors() {
     let (mut world, ..) = test_world();
     crate::game_loop::npc::doors::spawn_door_for_test(
         &mut world,
-        test_door(9001, crate::data::door_data::DoorOpenMethod::None),
+        test_door(9001, data::door_data::DoorOpenMethod::None),
     );
-    let mut far = test_door(9002, crate::data::door_data::DoorOpenMethod::None);
+    let mut far = test_door(9002, data::door_data::DoorOpenMethod::None);
     far.x = 50_000;
     far.node_x = [49_998, 50_002, 50_002, 49_998];
     crate::game_loop::npc::doors::spawn_door_for_test(&mut world, far);
@@ -566,7 +566,7 @@ fn closed_door_blocks_cast_los_until_opened() {
     let (mut world, ..) = cast_test_world();
     let door_oid = crate::game_loop::npc::doors::spawn_door_for_test(
         &mut world,
-        test_door(9001, crate::data::door_data::DoorOpenMethod::None),
+        test_door(9001, data::door_data::DoorOpenMethod::None),
     );
     let mut a_rx = ingame_caster(&mut world, 1, 3001, 0, 0);
     let _b_rx = ingame_caster(&mut world, 2, 3002, 200, 0);
@@ -604,7 +604,7 @@ fn opened_door_auto_closes_after_close_time() {
     let (mut world, ..) = test_world();
     let door_oid = crate::game_loop::npc::doors::spawn_door_for_test(
         &mut world,
-        test_door(9001, crate::data::door_data::DoorOpenMethod::None),
+        test_door(9001, data::door_data::DoorOpenMethod::None),
     );
 
     doors::open_door(&mut world, door_oid);
@@ -635,7 +635,7 @@ fn by_time_door_cycles() {
     let (mut world, ..) = test_world();
     crate::game_loop::npc::doors::spawn_door_for_test(
         &mut world,
-        test_door(9001, crate::data::door_data::DoorOpenMethod::ByTime),
+        test_door(9001, data::door_data::DoorOpenMethod::ByTime),
     );
     doors::start_time_cycles(&mut world);
 
@@ -656,8 +656,11 @@ fn by_time_door_cycles() {
 #[test]
 fn enter_world_sends_static_object_info_nearby() {
     let (mut world, ..) = test_world();
-    world.data.static_object_data.objects.push(
-        crate::data::static_object_data::StaticObjectTemplate {
+    world
+        .data
+        .static_object_data
+        .objects
+        .push(data::static_object_data::StaticObjectTemplate {
             id: 17250001,
             name: "town_map".into(),
             kind: 0,
@@ -666,10 +669,12 @@ fn enter_world_sends_static_object_info_nearby() {
             x: 100,
             y: 100,
             z: 0,
-        },
-    );
-    world.data.static_object_data.objects.push(
-        crate::data::static_object_data::StaticObjectTemplate {
+        });
+    world
+        .data
+        .static_object_data
+        .objects
+        .push(data::static_object_data::StaticObjectTemplate {
             id: 17250002,
             name: "far_map".into(),
             kind: 0,
@@ -678,8 +683,7 @@ fn enter_world_sends_static_object_info_nearby() {
             x: 60_000,
             y: 60_000,
             z: 0,
-        },
-    );
+        });
     crate::game_loop::space::static_objects::spawn_static_objects(&mut world);
 
     let mut rx = ingame_player(&mut world, 1, 3001, 0, 0, 0);
@@ -701,11 +705,11 @@ fn enter_world_sends_static_object_info_nearby() {
 /// and an attacker whose access level has `allowPeaceAttack` is let through.
 #[test]
 fn peace_zone_covers_summons_and_yields_to_allow_peace_attack() {
-    use crate::model::components::summons::ServitorOf;
+    use data::model::components::summons::ServitorOf;
     let (mut world, ..) = admin_world();
     insert_zone(
         &mut world,
-        crate::data::zone_data::ZoneKind::Peace,
+        data::zone_data::ZoneKind::Peace,
         -500,
         500,
         -500,
@@ -763,9 +767,9 @@ fn peace_zone_covers_summons_and_yields_to_allow_peace_attack() {
 /// targetable even to a non-GM. Outside any residence the grade stays 0.
 #[test]
 fn a_castle_door_under_siege_is_an_enemy_with_cracks() {
-    use crate::model::siege::Siege;
+    use data::model::siege::Siege;
     let (mut world, ..) = test_world();
-    let mut template = test_door(9001, crate::data::door_data::DoorOpenMethod::None);
+    let mut template = test_door(9001, data::door_data::DoorOpenMethod::None);
     template.show_hp = true;
     let door_oid = crate::game_loop::npc::doors::spawn_door_for_test(&mut world, template);
     world

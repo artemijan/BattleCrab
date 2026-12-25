@@ -7,9 +7,9 @@
 //! `PartyRequest`) keep their own state in `PendingPartnerRequest` and
 //! `PendingRequest`.
 
-use crate::model::Player;
-use crate::model::components::commerce::Trade;
 use crate::world::World;
+use data::model::Player;
+use data::model::components::commerce::Trade;
 
 /// Java `Player.REQUEST_TIMEOUT`, in seconds.
 const REQUEST_TIMEOUT_SECONDS: u64 = 15;
@@ -59,7 +59,7 @@ pub(crate) fn is_processing_transaction(world: &mut World, oid: i32) -> bool {
 }
 
 fn start_request_clock(world: &mut World, oid: i32) {
-    let until = world.tick + REQUEST_TIMEOUT_SECONDS * crate::model::ticks::ms_to_ticks(1000u64);
+    let until = world.tick + REQUEST_TIMEOUT_SECONDS * data::model::ticks::ms_to_ticks(1000u64);
     if let Some(p) = world.objects.get_component_mut::<Player>(&oid) {
         p.request_expire_tick = until;
     }

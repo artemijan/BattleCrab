@@ -174,13 +174,13 @@ fn race_quest(ctx: &QuestCtx, player: i32) -> Option<&'static str> {
     } else {
         ctx.world
             .objects
-            .get_component::<crate::model::Player>(&player)?
+            .get_component::<data::model::Player>(&player)?
             .race
     };
     let name = third_class_transfer_quest::quest_name_for_race(race)?;
     ctx.world
         .objects
-        .get_component::<crate::model::components::social::Quests>(&player)
+        .get_component::<data::model::components::social::Quests>(&player)
         .is_some_and(|q| q.0.contains_key(name))
         .then_some(name)
 }
@@ -312,7 +312,7 @@ impl EvilIncubator {
                 let class_id = ctx
                     .world
                     .objects
-                    .get_component::<crate::model::Player>(&first)
+                    .get_component::<data::model::Player>(&first)
                     .map_or(-1, |p| p.class_id);
                 // `CLASS_BOSS.get(...).intValue()` throws for a class off the
                 // table, which ends the method here.

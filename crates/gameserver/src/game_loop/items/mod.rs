@@ -60,6 +60,6 @@ pub(crate) fn item_is_equipped(
 ) -> bool {
     world
         .objects
-        .get_component::<crate::model::inventory::Inventory>(&owner)
+        .get_component::<data::model::inventory::Inventory>(&owner)
         .is_some_and(|inv| inv.paperdoll_slot_of(item_object_id).is_some())
 }

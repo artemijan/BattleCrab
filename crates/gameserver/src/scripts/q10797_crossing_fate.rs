@@ -7,7 +7,7 @@
 use super::q10416_in_search_of_the_eye_of_argos::MONSTERS;
 use super::q10796_the_eye_that_defied_the_gods::{MIN_LEVEL, ertheia_start_condition_html};
 use crate::game_loop::quests::{QuestCtx, QuestScript};
-use crate::network::server_packets::quest_sounds;
+use network::server_packets::quest_sounds;
 
 pub const QUEST_NAME: &str = "Q10797_CrossingFate";
 

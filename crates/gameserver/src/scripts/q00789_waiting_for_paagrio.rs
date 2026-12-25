@@ -7,7 +7,7 @@
 //! taken.
 
 use crate::game_loop::quests::{QuestCtx, QuestScript, QuestType};
-use crate::model::quest::state;
+use data::model::quest::state;
 
 const HARP_ZU_HESTUI: i32 = 34014;
 const MONSTERS: [i32; 18] = [

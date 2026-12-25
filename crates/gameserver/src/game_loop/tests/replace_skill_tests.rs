@@ -2,11 +2,11 @@
 //! branch, Salvation's handlers.
 
 use super::*;
-use crate::model::components::player::Shortcuts;
-use crate::model::components::skills::{ReplacedSkills, SkillBook};
-use crate::model::shortcut::{Shortcut, ShortcutType};
-use crate::model::skill::effects::{SkillEffect, StatModifierEffect};
-use crate::model::stats::Stat;
+use data::model::components::player::Shortcuts;
+use data::model::components::skills::{ReplacedSkills, SkillBook};
+use data::model::shortcut::{Shortcut, ShortcutType};
+use data::model::skill::effects::{SkillEffect, StatModifierEffect};
+use data::model::stats::Stat;
 
 const PLAYER: i32 = 3001;
 
@@ -141,7 +141,7 @@ fn add_max_magic_critical_rate_lifts_the_cap() {
             .m_crit_hit
     };
     crate::game_loop::stats::context::with_stat_ctx(&mut world, PLAYER, |ctx| {
-        ctx.apply(crate::model::skill::active_buff::ActiveBuff::passive_pump(
+        ctx.apply(data::model::skill::active_buff::ActiveBuff::passive_pump(
             9750,
             1,
             vec![pump(Stat::MagicCriticalRate, 100_000.0)],
@@ -149,7 +149,7 @@ fn add_max_magic_critical_rate_lifts_the_cap() {
     });
     assert_eq!(m_crit(&world), cap);
     crate::game_loop::stats::context::with_stat_ctx(&mut world, PLAYER, |ctx| {
-        ctx.apply(crate::model::skill::active_buff::ActiveBuff::passive_pump(
+        ctx.apply(data::model::skill::active_buff::ActiveBuff::passive_pump(
             9751,
             1,
             vec![pump(Stat::AddMaxMagicCriticalRate, 350.0)],

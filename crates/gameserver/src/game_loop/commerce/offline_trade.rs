@@ -32,12 +32,11 @@
 use crate::game_loop::helpers::player_name_or_empty;
 use tracing::info;
 
-use crate::db;
-use crate::model::Player;
-use crate::model::components::commerce::{ManufactureStore, PrivateBuyStore, PrivateStore};
-use crate::network::server_packets as sp;
 use crate::session::ClientSession;
 use crate::world::World;
+use data::model::Player;
+use data::model::components::commerce::{ManufactureStore, PrivateBuyStore, PrivateStore};
+use network::server_packets as sp;
 
 /// Java `PrivateStoreType` ids (the CharInfo/UserInfo store byte).
 pub(crate) const STORE_NONE: u8 = 0;
@@ -110,7 +109,7 @@ pub(crate) fn can_enter_offline_mode(world: &World, object_id: i32) -> bool {
         && !crate::game_loop::space::zones::has_zone_flag(
             world,
             object_id,
-            crate::data::zone_data::ZoneKind::Peace,
+            data::zone_data::ZoneKind::Peace,
         )
     {
         can_set_shop = false;
@@ -203,7 +202,7 @@ fn add_offline_abnormal_effect(world: &mut World, object_id: i32) {
     let pick = world.cfg.offline_trade.abnormal_effects[idx];
     let mut visuals = world
         .objects
-        .get_component::<crate::model::components::player::AdminVisuals>(&object_id)
+        .get_component::<data::model::components::player::AdminVisuals>(&object_id)
         .cloned()
         .unwrap_or_default();
     visuals.0.push(pick);
@@ -229,7 +228,7 @@ fn release_account(world: &mut World, client_id: u32) {
         let _ = world
             .login
             .link
-            .send(crate::loginlink::LoginLinkCommand::PlayerLogout { account });
+            .send(network::loginlink::LoginLinkCommand::PlayerLogout { account });
     }
 }
 
@@ -453,7 +452,7 @@ fn may_leave_for_offline(world: &World, object_id: i32) -> bool {
     crate::game_loop::helpers::instance_of(world, object_id) == 0
         && !world
             .objects
-            .has_component::<crate::model::boat::InVehicle>(&object_id)
+            .has_component::<data::model::boat::InVehicle>(&object_id)
         && crate::game_loop::net::can_logout(world, object_id)
 }
 
@@ -548,8 +547,8 @@ fn restore_one(
     sell_buffs: bool,
 ) -> bool {
     use crate::game_loop::skills::expertise;
-    use crate::model::components::commerce::StoreItem;
-    use crate::model::inventory::Inventory;
+    use data::model::components::commerce::StoreItem;
+    use data::model::inventory::Inventory;
 
     let object_id = row.char.object_id;
     if world.objects.get_component::<Player>(&object_id).is_some() {
@@ -646,7 +645,7 @@ fn restore_one(
                 .items
                 .iter()
                 .map(
-                    |&(item_id, count, price)| crate::model::components::commerce::WantedItem {
+                    |&(item_id, count, price)| data::model::components::commerce::WantedItem {
                         item_id,
                         count,
                         price,

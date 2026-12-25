@@ -17,7 +17,7 @@ pub struct MonkOfChaos;
 fn flags(ctx: &QuestCtx) -> (bool, bool) {
     ctx.world
         .objects
-        .get_component::<crate::model::Player>(&ctx.player)
+        .get_component::<data::model::Player>(&ctx.player)
         .map_or((false, false), |p| {
             (p.is_subclass_active(), p.is_dual_class_active())
         })

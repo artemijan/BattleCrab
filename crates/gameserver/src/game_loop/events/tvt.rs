@@ -26,11 +26,11 @@ use crate::game_loop::combat::death::teleport_player;
 use crate::game_loop::net::broadcast;
 use crate::game_loop::npc::{despawn_npc_by_oid, introduce_npc, spawn_npc_at};
 use crate::game_loop::space::instances;
-use crate::model::Player;
-use crate::model::event::TvtPhase;
-use crate::network::server_packets as sp;
 use crate::scheduler::ScheduledTask;
 use crate::world::World;
+use data::model::Player;
+use data::model::event::TvtPhase;
+use network::server_packets as sp;
 
 /// The event's registry name (Java `params.set("Name", "Team Vs Team")`; the
 /// script owning the manager is registered under this too, so the html buttons'
@@ -460,7 +460,7 @@ fn clear_clock(world: &World, player: i32) {
 fn leave_party(world: &mut World, player: i32) {
     if let Some(pid) = world
         .objects
-        .get_component::<crate::model::components::social::PartyRef>(&player)
+        .get_component::<data::model::components::social::PartyRef>(&player)
         .map(|r| r.0)
     {
         crate::game_loop::party::remove_party_member(
@@ -513,7 +513,7 @@ fn reward_team(world: &mut World, team: u8) {
                 world,
                 cid,
                 player,
-                crate::data::item_data::ADENA_ID,
+                data::item_data::ADENA_ID,
                 REWARD_ADENA,
             );
         }
@@ -952,7 +952,7 @@ fn buff_heal(world: &mut World, player: i32) -> Option<String> {
     // Round 20: Salvation's melodies and sonatas, then the Harmony of the
     // class (`isMageClass`, `KNIGHT_GROUP`, else the warrior's); the port
     // cast an older chronicle's set.
-    let harmony = if crate::model::class_names::is_mage(class_id) {
+    let harmony = if data::model::class_names::is_mage(class_id) {
         WIZARD_HARMONY
     } else if world.data.categories.contains("KNIGHT_GROUP", class_id) {
         KNIGHT_HARMONY
@@ -967,7 +967,7 @@ fn buff_heal(world: &mut World, player: i32) -> Option<String> {
     let mut updates = Vec::new();
     if let Some(vitals) = world
         .objects
-        .get_component_mut::<crate::model::components::stats::Vitals>(&player)
+        .get_component_mut::<data::model::components::stats::Vitals>(&player)
     {
         vitals.cur_hp = f64::from(vitals.max_hp);
         vitals.cur_mp = f64::from(vitals.max_mp);
@@ -976,7 +976,7 @@ fn buff_heal(world: &mut World, player: i32) -> Option<String> {
     }
     if let Some(pv) = world
         .objects
-        .get_component_mut::<crate::model::components::stats::PlayerVitals>(&player)
+        .get_component_mut::<data::model::components::stats::PlayerVitals>(&player)
     {
         pv.cur_cp = f64::from(pv.max_cp);
         updates.push((sp::status_update_type::CUR_CP, pv.max_cp));
@@ -991,8 +991,8 @@ fn buff_heal(world: &mut World, player: i32) -> Option<String> {
 fn arena_manager_near(world: &World, player: i32) -> Option<i32> {
     world
         .objects
-        .get_component::<crate::model::components::player::LastFolkNpc>(&player)
-        .map(|&crate::model::components::player::LastFolkNpc(npc)| npc)
+        .get_component::<data::model::components::player::LastFolkNpc>(&player)
+        .map(|&data::model::components::player::LastFolkNpc(npc)| npc)
 }
 
 /// Java's `GROUP_BUFFS`: the Adventurer's melodies and sonatas.
@@ -1085,7 +1085,7 @@ fn registration_refusal(world: &World, player: i32) -> Option<&'static [&'static
     let in_siege_zone = crate::game_loop::space::zones::has_zone_flag(
         world,
         player,
-        crate::data::zone_data::ZoneKind::Siege,
+        data::zone_data::ZoneKind::Siege,
     );
     if crate::game_loop::combat::pvp::is_in_siege(world, player) || in_siege_zone {
         return Some(&["You cannot register while on a siege."]);
@@ -1115,16 +1115,15 @@ fn group_team(world: &mut World, team: &[i32]) {
             let seq = world.next_request_seq();
             world.parties.insert(
                 party_id,
-                crate::model::party::Party::new(
+                data::model::party::Party::new(
                     member,
-                    crate::model::party::LootRule::FindersKeepers,
+                    data::model::party::LootRule::FindersKeepers,
                     seq,
                 ),
             );
-            world.objects.add_components(
-                &member,
-                crate::model::components::social::PartyRef(party_id),
-            );
+            world
+                .objects
+                .add_components(&member, data::model::components::social::PartyRef(party_id));
             current_party = Some(party_id);
             if team.len() > PARTY_MEMBER_COUNT {
                 match cc_id {
@@ -1172,7 +1171,7 @@ fn set_team(world: &mut World, player: i32, team: u8) {
 /// Salvation's `EndFight` freezes and later thaws both the player and their
 /// servitors.
 fn set_frozen(world: &mut World, player: i32, frozen: bool) {
-    use crate::model::components::combat::{Immobilized, SkillsDisabled};
+    use data::model::components::combat::{Immobilized, SkillsDisabled};
 
     let mut targets = vec![player];
     targets.extend(crate::game_loop::servitor::servitors_of(world, player));

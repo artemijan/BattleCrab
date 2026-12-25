@@ -5,9 +5,9 @@
 
 use super::*;
 use crate::game_loop::space::instances;
-use crate::model::components::space::{InstanceDoorOpen, InstanceId};
-use crate::model::door::Door;
-use crate::network::server_packets::sm_ids;
+use data::model::components::space::{InstanceDoorOpen, InstanceId};
+use data::model::door::Door;
+use network::server_packets::sm_ids;
 
 const BELIS: i32 = 178;
 const EVIL_INCUBATOR: i32 = 185;

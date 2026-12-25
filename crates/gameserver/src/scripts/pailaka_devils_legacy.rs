@@ -94,7 +94,7 @@ fn board(ctx: &mut QuestCtx) {
     if let Some(n) = ctx
         .world
         .objects
-        .get_component_mut::<crate::model::npc::Npc>(&lematan)
+        .get_component_mut::<data::model::npc::Npc>(&lematan)
     {
         n.spawn_loc = DECK;
     }

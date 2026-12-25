@@ -11,9 +11,9 @@ use super::tauti_tests::{RAID, strike};
 use super::*;
 use crate::game_loop::npc::minions;
 use crate::game_loop::space::position::{pos_of, region_cell_of, set_position};
-use crate::model::components::stats::Vitals;
-use crate::model::npc::Npc;
-use crate::model::region::{region_of, region_z, regions_adjacent};
+use data::model::components::stats::Vitals;
+use data::model::npc::Npc;
+use data::model::region::{region_of, region_z, regions_adjacent};
 
 /// `World.calculateRegionZ`: 2000-unit layers from -16000, the ends clamped.
 /// z = 16000 is the top layer (J, fixed: Java indexes one past its array).
@@ -140,7 +140,7 @@ fn a_ground_item_target_is_released_when_the_item_leaves() {
     );
     world
         .objects
-        .add_components(&3001, crate::model::components::combat::ItemTargetRef(item));
+        .add_components(&3001, data::model::components::combat::ItemTargetRef(item));
     drain(&mut rx);
 
     let region = region_cell_of(&world, item).unwrap();
@@ -149,7 +149,7 @@ fn a_ground_item_target_is_released_when_the_item_leaves() {
     assert!(
         !world
             .objects
-            .has_component::<crate::model::components::combat::ItemTargetRef>(&3001)
+            .has_component::<data::model::components::combat::ItemTargetRef>(&3001)
     );
     assert!(
         drain(&mut rx)
@@ -161,11 +161,11 @@ fn a_ground_item_target_is_released_when_the_item_leaves() {
 /// `TradeStart`'s rows write the viewer's `isAvailable()`, not a constant 1.
 #[test]
 fn trade_start_rows_carry_the_available_byte() {
-    let item = crate::model::inventory::ItemInstance::detached(700, 57, 1, 0);
-    let template = crate::data::item_data::template::ItemTemplate::default();
+    let item = data::model::inventory::ItemInstance::detached(700, 57, 1, 0);
+    let template = data::item_data::template::ItemTemplate::default();
     let rows = [(item, &template)];
-    let open = crate::network::enter_world::OwnerRows::default();
-    let red = crate::network::enter_world::OwnerRows {
+    let open = network::enter_world::OwnerRows::default();
+    let red = network::enter_world::OwnerRows {
         unavailable: vec![700],
         hidden_visuals: Vec::new(),
     };
@@ -184,7 +184,7 @@ fn trade_start_rows_carry_the_available_byte() {
 /// 52800.
 #[test]
 fn an_instance_enter_location_keeps_its_heading() {
-    let data = crate::data::instance_data::InstanceData::load_from(crate::data::DIST_GAME);
+    let data = data::instance_data::InstanceData::load_from(data::DIST_GAME);
     let t = data
         .get(200) // `MemoryOfDisaster.xml`
         .expect("Memory of Disaster");

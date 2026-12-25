@@ -19,7 +19,7 @@
 use super::q10751_winds_of_fate_encounters::TOP_CENTER;
 use super::q10753_winds_of_fate_choices::{self as q10753, ATELIA, PROPHECY_MACHINE};
 use crate::game_loop::quests::{QuestCtx, QuestScript};
-use crate::network::server_packets::sm_ids;
+use network::server_packets::sm_ids;
 
 // NPCs
 const KAIN_VAN_HALTER: i32 = 31639;

@@ -18,7 +18,7 @@
 use crate::game_loop::helpers::{instance_of, level_of, player_name_or_empty, send_sm_to_player};
 use crate::game_loop::quests::{QuestCtx, QuestScript};
 use crate::game_loop::space::instances;
-use crate::network::server_packets::{SmParam, sm_ids};
+use network::server_packets::{SmParam, sm_ids};
 
 const TEMPLATE_IDS: [i32; 19] = [
     57, 58, 73, 60, 61, 74, 63, 64, 75, 66, 67, 76, 69, 70, 77, 72, 78, 79, 134,
@@ -417,7 +417,7 @@ fn finish(ctx: &mut QuestCtx, instance: i32) {
         .unwrap_or_default();
     allowed.sort_unstable();
     for player in allowed {
-        let _ = ctx.world.db.send(crate::db::DbCommand::InsertInstanceTime {
+        let _ = ctx.world.db.send(db::DbCommand::InsertInstanceTime {
             char_id: player,
             instance_id: template,
             time: until,

@@ -4,9 +4,9 @@
 
 use super::*;
 
-use crate::model::Player;
-use crate::model::inventory::{Inventory, PaperdollSlot};
-use crate::network::server_packets::sm_ids;
+use data::model::Player;
+use data::model::inventory::{Inventory, PaperdollSlot};
+use network::server_packets::sm_ids;
 
 const CRYSTAL_B: i32 = 1460;
 
@@ -114,7 +114,7 @@ fn mounting_disarms_the_weapon_and_cursed_refuses() {
         .equip_item(
             &world.data.item_data,
             991_001,
-            crate::model::inventory::OpenSlots::BEFORE_ENTER_WORLD,
+            data::model::inventory::OpenSlots::BEFORE_ENTER_WORLD,
         );
     assert!(!changed.is_empty(), "the sword equips");
     drain(&mut gm_rx);
@@ -429,7 +429,7 @@ fn glow_offsets(world: &mut World, oid: i32) -> (usize, usize) {
         let v = model::PlayerView::of(&world.objects, oid).unwrap();
         let relation = crate::game_loop::character::player_info::calculate_relation(world, v.p);
         (
-            crate::network::user_info::user_info(&v, &world.data, &world.cfg.character, relation),
+            network::user_info::user_info(&v, &world.data, &world.cfg.character, relation),
             server_packets::char_info(&v, &[], &[], &Default::default()),
         )
     };
@@ -703,7 +703,7 @@ fn char_info_reflects_live_player_state() {
 /// late* — Java schedules its own refresh 50 ms out rather than inline.
 #[test]
 fn mounting_and_dismounting_resend_the_visual_effects() {
-    use crate::model::skill::abnormal::STEALTH_CLIENT_ID;
+    use data::model::skill::abnormal::STEALTH_CLIENT_ID;
     let (mut world, ..) = admin_world();
     world.data.pet_data = dist::pets_owned();
     world.data.npc_data = dist::npcs_owned();
@@ -753,7 +753,7 @@ fn mounting_and_dismounting_resend_the_visual_effects() {
 /// `SiegeZone.onEnter` dismounts a rider who walks in.
 #[test]
 fn a_siege_zone_refuses_and_strips_mounts() {
-    use crate::model::components::space::ZoneFlags;
+    use data::model::components::space::ZoneFlags;
 
     let (mut world, _tx, _db, _l) = test_world();
     world.cfg.feature.allow_ride_mounts_during_siege = false;
@@ -817,7 +817,7 @@ fn register_strider_with_feed(world: &mut World, max_meal: i32, normal: i32, bat
     let mut levels = rustc_hash::FxHashMap::default();
     levels.insert(
         55,
-        crate::data::pet_data::PetLevel {
+        data::pet_data::PetLevel {
             max_meal,
             consume_meal_in_normal: normal,
             consume_meal_in_battle: battle,
@@ -829,7 +829,7 @@ fn register_strider_with_feed(world: &mut World, max_meal: i32, normal: i32, bat
     world
         .data
         .pet_data
-        .insert_for_test(crate::data::pet_data::PetTemplate {
+        .insert_for_test(data::pet_data::PetTemplate {
             npc_id: 12526,
             hungry_limit: 55,
             levels,
@@ -968,15 +968,11 @@ fn mount_food_refills_the_riders_gauge() {
 #[test]
 fn a_flying_rider_keeps_its_height_on_a_teleport() {
     let (mut world, ..) = test_world();
-    let mut engine = crate::geo::GeoEngine::empty();
-    engine.set_region(
-        11,
-        10,
-        crate::geo::synthetic_region(|_, _| (0, crate::geo::NSWE_ALL)),
-    );
+    let mut engine = geo::GeoEngine::empty();
+    engine.set_region(11, 10, geo::synthetic_region(|_, _| (0, geo::NSWE_ALL)));
     let (x, y) = (
-        engine.get_world_x(11 * crate::geo::region::REGION_CELLS_X + 5),
-        engine.get_world_y(10 * crate::geo::region::REGION_CELLS_Y + 5),
+        engine.get_world_x(11 * geo::region::REGION_CELLS_X + 5),
+        engine.get_world_y(10 * geo::region::REGION_CELLS_Y + 5),
     );
     world.geo = std::sync::Arc::new(engine);
     let _rx = ingame_player(&mut world, 1, 8921, 0, 0, 0);
@@ -990,7 +986,7 @@ fn a_flying_rider_keeps_its_height_on_a_teleport() {
         crate::game_loop::death::handle_appearing(world, 1);
         world
             .objects
-            .get_component::<crate::model::components::space::Position>(&8921)
+            .get_component::<data::model::components::space::Position>(&8921)
             .unwrap()
             .z
     };

@@ -4,7 +4,7 @@
 //! F176 on the start button.
 
 use crate::game_loop::quests::{QuestCtx, QuestScript};
-use crate::network::server_packets::quest_sounds;
+use network::server_packets::quest_sounds;
 
 const BRUENER: i32 = 33840;
 const NARVA_ORC_PREFECT: i32 = 23322;

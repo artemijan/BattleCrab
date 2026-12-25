@@ -7,7 +7,7 @@ use crate::game_loop::helpers::is_dead;
 use crate::game_loop::npc::area;
 use crate::game_loop::quests;
 use crate::game_loop::space::position::pos_of;
-use crate::model::components::player::AdminFlags;
+use data::model::components::player::AdminFlags;
 
 type Rx = UnboundedReceiver<bytes::Bytes>;
 

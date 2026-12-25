@@ -32,11 +32,11 @@ use crate::game_loop::servitor::{
 };
 use crate::game_loop::servitor::{handle_pet_action, handle_servitor_action};
 use crate::game_loop::skills::skill_by_id;
-use crate::model::components::summons::ServitorOf;
-use crate::model::components::summons::{PetOf, PlayerPets};
-use crate::model::components::summons::{SummonCastOrder, SummonHold};
-use crate::model::inventory::PetInventory;
-use crate::model::skill::effects::SkillEffect;
+use data::model::components::summons::ServitorOf;
+use data::model::components::summons::{PetOf, PlayerPets};
+use data::model::components::summons::{SummonCastOrder, SummonHold};
+use data::model::inventory::PetInventory;
+use data::model::skill::effects::SkillEffect;
 
 pub(super) const OWNER: i32 = 9901;
 
@@ -83,12 +83,12 @@ fn give_panther_skill(world: &mut World, skill_id: i32) {
 /// failed on exactly that before this constant existed.
 const FOE: i32 = NPC_OID + 10;
 
-const DIST: &str = crate::data::DIST_GAME;
+const DIST: &str = data::DIST_GAME;
 
 pub(super) fn servitor_world() -> (World, db::CmdRx, UnboundedReceiver<LoginLinkCommand>) {
     let (mut world, db, l) = combat_test_world();
     for id in [PANTHER, PANTHER + 1] {
-        let mut t = crate::data::npc_data::default_template(id);
+        let mut t = data::npc_data::default_template(id);
         t.type_name = "Servitor".into();
         t.name = format!("Panther {id}");
         t.level = 20;
@@ -111,7 +111,7 @@ const WOLF_COLLAR: i32 = 2375;
 /// Register the Wolf's pet template + NPC template, and give the owner a
 /// collar. Returns the collar's **object id**, which is the pet's identity.
 pub(super) fn give_collar(world: &mut World) -> i32 {
-    let mut t = crate::data::npc_data::default_template(WOLF_NPC);
+    let mut t = data::npc_data::default_template(WOLF_NPC);
     t.type_name = "Pet".into();
     t.name = "Wolf".into();
     t.level = 1;
@@ -122,7 +122,7 @@ pub(super) fn give_collar(world: &mut World) -> i32 {
     world
         .data
         .pet_data
-        .insert_for_test(crate::data::pet_data::PetTemplate {
+        .insert_for_test(data::pet_data::PetTemplate {
             npc_id: WOLF_NPC,
             item_id: WOLF_COLLAR,
             food: vec![2515],
@@ -130,7 +130,7 @@ pub(super) fn give_collar(world: &mut World) -> i32 {
             load: 54_510,
             levels: [(
                 1,
-                crate::data::pet_data::PetLevel {
+                data::pet_data::PetLevel {
                     max_meal: 248,
                     consume_meal_in_normal: 10,
                     consume_meal_in_battle: 15,
@@ -189,7 +189,7 @@ fn add_wolf_level_2(world: &mut World) {
     let mut t = world.data.pet_data.get(WOLF_NPC).unwrap().clone();
     t.levels.insert(
         2,
-        crate::data::pet_data::PetLevel {
+        data::pet_data::PetLevel {
             max_meal: 300,
             exp: 5_000,
             ..Default::default()
@@ -204,8 +204,8 @@ fn saved_row(
     exp: i64,
     fed: i32,
     cur_hp: f64,
-) -> crate::model::rows::PetRow {
-    crate::model::rows::PetRow {
+) -> data::model::rows::PetRow {
+    data::model::rows::PetRow {
         collar_object_id: collar_oid,
         name: Some("Wolf".into()),
         level,
@@ -218,7 +218,7 @@ fn saved_row(
     }
 }
 
-fn put_saved(world: &mut World, row: crate::model::rows::PetRow) {
+fn put_saved(world: &mut World, row: data::model::rows::PetRow) {
     world
         .objects
         .get_component_mut::<PlayerPets>(&OWNER)
@@ -236,7 +236,7 @@ const WOLF_FOOD_SKILL: i32 = 2048;
 /// real to run. Without the skill the item would be consumed for nothing,
 /// which is exactly the bug the `Feed` parse arm fixes.
 fn register_food(world: &mut World, restores: i32) {
-    let mut item = crate::data::item_data::template::ItemTemplate::default();
+    let mut item = data::item_data::template::ItemTemplate::default();
     item.item_id = WOLF_FOOD;
     item.name = "Wolf Food".into();
     // 2515 ships `for_npc="true"`, which is Java's first gate on the pet
@@ -244,7 +244,7 @@ fn register_food(world: &mut World, restores: i32) {
     item.for_npc = true;
     item.is_stackable = true;
     item.item_skills = vec![(WOLF_FOOD_SKILL, 1)];
-    item.handler = crate::data::item_data::kinds::ItemHandler::PetFood;
+    item.handler = data::item_data::kinds::ItemHandler::PetFood;
     world.data.item_data.insert_for_test(item);
 
     let skill = Skill {
@@ -292,7 +292,7 @@ fn wolf_with_exp_curve(world: &mut World) {
     ] {
         t.levels.insert(
             lvl,
-            crate::data::pet_data::PetLevel {
+            data::pet_data::PetLevel {
                 max_meal: meal,
                 consume_meal_in_normal: 10,
                 consume_meal_in_battle: 15,
@@ -335,12 +335,12 @@ fn pet_exp(world: &World, pet_oid: i32) -> i64 {
 const BEAST_SOULSHOT: i32 = 6645;
 
 fn register_beast_soulshot(world: &mut World) {
-    let mut t = crate::data::item_data::template::ItemTemplate::default();
+    let mut t = data::item_data::template::ItemTemplate::default();
     t.item_id = BEAST_SOULSHOT;
     t.name = "Beast Soulshot".into();
     t.is_stackable = true;
-    t.handler = crate::data::item_data::kinds::ItemHandler::BeastSoulShot;
-    t.default_action = crate::data::item_data::kinds::ActionType::SummonSoulshot;
+    t.handler = data::item_data::kinds::ItemHandler::BeastSoulShot;
+    t.default_action = data::item_data::kinds::ActionType::SummonSoulshot;
     world.data.item_data.insert_for_test(t);
 }
 
@@ -373,7 +373,7 @@ const GREAT_WOLF_COLLAR: i32 = 9882;
 /// two-entry level table (min level 55, then 56) so a level can be *read back*
 /// from carried exp.
 fn add_great_wolf(world: &mut World) {
-    let mut t = crate::data::npc_data::default_template(GREAT_WOLF_NPC);
+    let mut t = data::npc_data::default_template(GREAT_WOLF_NPC);
     t.type_name = "Pet".into();
     t.name = "Great Wolf".into();
     t.level = 55;
@@ -381,7 +381,7 @@ fn add_great_wolf(world: &mut World) {
     t.base_mp_max = 300.0;
     t.collision_radius = 10.0;
     world.data.npc_data.insert_for_test(t);
-    let lvl = |exp: i64| crate::data::pet_data::PetLevel {
+    let lvl = |exp: i64| data::pet_data::PetLevel {
         max_meal: 300,
         consume_meal_in_normal: 10,
         consume_meal_in_battle: 15,
@@ -391,7 +391,7 @@ fn add_great_wolf(world: &mut World) {
     world
         .data
         .pet_data
-        .insert_for_test(crate::data::pet_data::PetTemplate {
+        .insert_for_test(data::pet_data::PetTemplate {
             npc_id: GREAT_WOLF_NPC,
             item_id: GREAT_WOLF_COLLAR,
             food: vec![2515],

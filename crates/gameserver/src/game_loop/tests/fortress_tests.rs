@@ -1,14 +1,14 @@
 //! Fortresses and their sieges (R20), on the real NPCs, zones and seed rows.
 
 use super::*;
-use crate::db::DbCommand;
 use crate::game_loop::fort::{self, FortTimer, Registration};
 use crate::game_loop::items::ground_items;
 use crate::game_loop::npc::npc_do_die;
-use crate::model::castle::CastleFunc;
-use crate::model::fort::{COMBAT_FLAG, Fort, FortGuard, FortRole};
-use crate::model::siege::SiegeSpawn;
-use crate::network::server_packets::sm_ids;
+use data::model::castle::CastleFunc;
+use data::model::fort::{COMBAT_FLAG, Fort, FortGuard, FortRole};
+use data::model::siege::SiegeSpawn;
+use db::DbCommand;
+use network::server_packets::sm_ids;
 
 const ADENA: i32 = 57;
 /// Shanty: three barracks, sworn to Gludio alone.
@@ -614,7 +614,7 @@ fn a_town_map_from_afar_is_walked_to_and_read() {
 /// when the battle ends leave a closed combat zone — told so, not flagged.
 #[test]
 fn the_fortress_owners_are_not_flagged_when_the_battle_ends() {
-    use crate::model::components::combat::PvpState;
+    use data::model::components::combat::PvpState;
     let mut s = scene();
     own(&mut s.world, OWNERS);
     attack(&mut s.world);

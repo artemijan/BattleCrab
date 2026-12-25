@@ -6,8 +6,8 @@ use super::freya_line_tests::{beside, inner, inner_talk, inside, seconds, stand_
 use super::level_81_tests::created;
 use super::talking_island_tests::{PLAYER, complete, npc_here, ti_world};
 use super::*;
-use crate::model::components::space::Position;
-use crate::model::ticks::ms_to_ticks;
+use data::model::components::space::Position;
+use data::model::ticks::ms_to_ticks;
 
 /// Where the player stands, x and y.
 fn at(world: &World) -> (i32, i32) {
@@ -337,7 +337,7 @@ fn q198_franz_stands_by() {
             advance_ticks(world, ms_to_ticks(500u64));
             heals |= world
                 .objects
-                .get_component::<crate::model::components::combat::Casting>(&franz)
+                .get_component::<data::model::components::combat::Casting>(&franz)
                 .is_some_and(|c| c.0.skill_id == 4065);
         }
         heals

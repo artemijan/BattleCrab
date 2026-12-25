@@ -13,20 +13,20 @@ use crate::game_loop::helpers::send_action_failed;
 use crate::game_loop::helpers::send_sm_to_player;
 use crate::game_loop::helpers::send_to_player;
 use crate::game_loop::helpers::{self, client_for_player, player_name_or_empty, send_message};
-use crate::model::Player;
-use crate::model::components::social::PartyRef;
-use crate::model::components::social::PendingPartnerRequest;
-use crate::model::components::social::PendingRequest;
-use crate::model::components::social::RequestKind;
-/// Install a linked request on both sides + its timeout tasks.
-use crate::model::party::LootRule;
-use crate::model::party::Party;
-use crate::network::client_packets as cp;
-use crate::network::server_packets;
-use crate::network::server_packets::SmParam;
-use crate::network::server_packets::sm_ids;
 use crate::scheduler::ScheduledTask;
 use crate::world::World;
+use data::model::Player;
+use data::model::components::social::PartyRef;
+use data::model::components::social::PendingPartnerRequest;
+use data::model::components::social::PendingRequest;
+use data::model::components::social::RequestKind;
+/// Install a linked request on both sides + its timeout tasks.
+use data::model::party::LootRule;
+use data::model::party::Party;
+use network::client_packets as cp;
+use network::server_packets;
+use network::server_packets::SmParam;
+use network::server_packets::sm_ids;
 pub(crate) fn install_request(
     world: &mut World,
     requestor: i32,

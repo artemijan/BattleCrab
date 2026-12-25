@@ -13,7 +13,7 @@
 use crate::game_loop::npc::npc_template;
 use crate::game_loop::quests::{QuestCtx, QuestScript};
 use crate::game_loop::space::position::pos_of;
-use crate::model::movement::calculate_heading;
+use data::model::movement::calculate_heading;
 
 const NAME: &str = "KimerianCommon";
 const TEMPLATE: i32 = 161;

@@ -8,10 +8,10 @@
 
 use crate::game_loop::helpers::{send_sm_to_player as send_sm, send_to_player};
 use crate::game_loop::space::zones::in_peace_zone;
-use crate::model::inventory::{Inventory, ItemInstance};
-use crate::model::mail::MailListRow;
-use crate::network::server_packets::{self, MailListView, sm_ids};
 use crate::world::World;
+use data::model::inventory::{Inventory, ItemInstance};
+use data::model::mail::MailListRow;
+use network::server_packets::{self, MailListView, sm_ids};
 
 mod attachments;
 pub(crate) mod custom;
@@ -96,10 +96,7 @@ pub(crate) fn on_enter_world(world: &World, object_id: i32) {
 pub(crate) fn attachment_views(
     world: &World,
     message_id: i32,
-) -> Vec<(
-    &ItemInstance,
-    &crate::data::item_data::template::ItemTemplate,
-)> {
+) -> Vec<(&ItemInstance, &data::item_data::template::ItemTemplate)> {
     world
         .mail
         .attachments
@@ -185,10 +182,7 @@ pub(crate) fn handle_post_item_list(world: &mut World, client_id: u32) {
     }
     // Java `PlayerInventory.getAvailableItems(allowAdena=true,
     // allowNonTradeable=false)`: `Item.isAvailable` over the unequipped items.
-    let items: Vec<(
-        &ItemInstance,
-        &crate::data::item_data::template::ItemTemplate,
-    )> = world
+    let items: Vec<(&ItemInstance, &data::item_data::template::ItemTemplate)> = world
         .objects
         .get_component::<Inventory>(&player)
         .map(|inv| {
@@ -222,13 +216,13 @@ pub(crate) fn send_system_mail(
     char_id: i32,
     subject: String,
     text: String,
-    mail_type: crate::model::mail::MailType,
+    mail_type: data::model::mail::MailType,
     (item_id, count): (i32, i64),
 ) -> bool {
     let Some(message_id) = world.alloc_object_id() else {
         return false;
     };
-    let mut msg = crate::model::mail::Message::new_system_mail(
+    let mut msg = data::model::mail::Message::new_system_mail(
         message_id,
         char_id,
         subject,
@@ -270,7 +264,7 @@ pub(crate) fn deliver(world: &mut World, message_id: i32) {
     send_to_player(
         world,
         receiver,
-        crate::network::server_packets::ex_notice_post_arrived(true),
+        network::server_packets::ex_notice_post_arrived(true),
     );
     send_unread_count(world, receiver);
 }

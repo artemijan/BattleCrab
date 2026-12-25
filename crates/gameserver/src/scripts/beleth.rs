@@ -23,11 +23,11 @@ use crate::game_loop::quests::{QuestCtx, QuestScript};
 use crate::game_loop::space::distance::within_2d;
 use crate::game_loop::space::position::pos_of;
 use crate::game_loop::space::zones::players_in_zone;
-use crate::model::components::combat::{Casting, Immobilized, SkillsDisabled};
-use crate::model::components::player::AdminFlags;
-use crate::model::skill::effects::SkillEffect;
-use crate::network::server_packets as sp;
 use crate::world::World;
+use data::model::components::combat::{Casting, Immobilized, SkillsDisabled};
+use data::model::components::player::AdminFlags;
+use data::model::skill::effects::SkillEffect;
+use network::server_packets as sp;
 
 const LIKENESS: i32 = 29119;
 const STONE_COFFIN: i32 = 32470;
@@ -277,7 +277,7 @@ fn show(
     if let Some(n) = ctx
         .world
         .objects
-        .get_component_mut::<crate::model::npc::Npc>(&npc)
+        .get_component_mut::<data::model::npc::Npc>(&npc)
     {
         n.show_summon_animation = summoned;
     }
@@ -544,7 +544,7 @@ fn go_on(ctx: &mut QuestCtx) {
             let speed = ctx
                 .world
                 .objects
-                .get_component::<crate::model::components::stats::Speeds>(&npc)
+                .get_component::<data::model::components::stats::Speeds>(&npc)
                 .map_or(160.0, |s| s.move_speed())
                 .max(1.0);
             let ms = (away.max(0.0) / speed * 1000.0) as u64;
@@ -647,7 +647,7 @@ impl QuestScript for Beleth {
         if !ctx
             .world
             .objects
-            .has_component::<crate::model::Player>(&creature)
+            .has_component::<data::model::Player>(&creature)
             || instance_of(ctx.world, creature) != 0
             || grand_boss::status(ctx.world, BELETH) != Some(grand_boss::ALIVE)
         {

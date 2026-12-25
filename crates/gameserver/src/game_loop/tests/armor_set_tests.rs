@@ -12,9 +12,9 @@
 
 use super::*;
 
-use crate::model::components::skills::SkillBook;
-use crate::model::components::stats::BaseStats;
-use crate::model::inventory::Inventory;
+use data::model::components::skills::SkillBook;
+use data::model::components::stats::BaseStats;
+use data::model::inventory::Inventory;
 
 const PLAYER: i32 = 8001;
 const CID: u32 = 1;
@@ -36,9 +36,9 @@ fn oid_of(item_id: i32) -> i32 {
 
 fn armor_set_world() -> (World, db::CmdRx, UnboundedReceiver<LoginLinkCommand>) {
     let (mut world, db, l) = combat_test_world();
-    let root = crate::data::DIST_GAME;
+    let root = data::DIST_GAME;
     world.data.item_data = dist::items_owned();
-    world.data.armor_sets = crate::data::armor_set_data::ArmorSetData::load_from(root).into();
+    world.data.armor_sets = data::armor_set_data::ArmorSetData::load_from(root).into();
     world.data.skill_data = dist::skills_owned();
     assert!(
         !world.data.armor_sets.is_empty(),
@@ -293,8 +293,8 @@ fn set_skills_never_reach_the_persisted_skill_book() {
 /// re-derives them.
 #[test]
 fn a_worn_set_survives_a_relog() {
-    use crate::model::char_data::ItemRow;
-    use crate::model::inventory::PaperdollSlot;
+    use data::model::char_data::ItemRow;
+    use data::model::inventory::PaperdollSlot;
 
     let (world, _db, _l) = armor_set_world();
     let mut chr = dummy_char(PLAYER, "Setter");
@@ -374,7 +374,7 @@ fn a_dynasty_set_opens_the_cloak_slot_and_breaking_it_takes_the_cloak_off() {
     // Every cloak also asks for level 80.
     world
         .objects
-        .get_component_mut::<crate::model::Player>(&PLAYER)
+        .get_component_mut::<data::model::Player>(&PLAYER)
         .unwrap()
         .level = 80;
     let cloak_worn = |w: &World| {

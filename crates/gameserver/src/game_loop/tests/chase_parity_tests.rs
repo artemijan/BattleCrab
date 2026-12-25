@@ -23,8 +23,8 @@
 //! reach is 619 and its band is (619, 719].
 
 use super::*;
-use crate::model::components::combat::{Immobilized, Intent};
-use crate::model::components::space::{Following, Movement};
+use data::model::components::combat::{Immobilized, Intent};
+use data::model::components::space::{Following, Movement};
 
 /// The gremlin from `combat_test_world`, spawned at (x, 0) with combat stats.
 fn spawn_gremlin(world: &mut World, npc_oid: i32, x: i32) {
@@ -37,7 +37,7 @@ fn spawn_gremlin_at(world: &mut World, npc_oid: i32, x: i32, z: i32) {
     let (npc, extra) = model::npc::Npc::for_test(npc_oid, 40001, x, 0, z, 5000, 30);
     world.npc_regions.insert(extra.1.0, npc_oid);
     world.objects.spawn(npc_oid, (npc, extra));
-    let cs = crate::model::npc_stats::npc_combat_stats(
+    let cs = data::model::npc_stats::npc_combat_stats(
         world.data.npc_data.get(40001).unwrap(),
         &world.data.stat_bonus,
     );
@@ -47,7 +47,7 @@ fn spawn_gremlin_at(world: &mut World, npc_oid: i32, x: i32, z: i32) {
 fn x_of(world: &World, object_id: i32) -> i32 {
     world
         .objects
-        .get_component::<crate::model::components::space::Position>(&object_id)
+        .get_component::<data::model::components::space::Position>(&object_id)
         .unwrap()
         .x
 }
@@ -173,7 +173,7 @@ fn a_long_leg_is_revalidated_two_seconds_in() {
     let near = x_of(&world, 3001) + 110;
     world
         .objects
-        .get_component_mut::<crate::model::components::space::Position>(&npc_oid)
+        .get_component_mut::<data::model::components::space::Position>(&npc_oid)
         .unwrap()
         .x = near;
     for _ in 0..4 {
@@ -194,7 +194,7 @@ fn a_walk_is_not_re_read_between_java_think_moments() {
     let near = x_of(&world, 3001) + 110;
     world
         .objects
-        .get_component_mut::<crate::model::components::space::Position>(&npc_oid)
+        .get_component_mut::<data::model::components::space::Position>(&npc_oid)
         .unwrap()
         .x = near;
     advance_world(&mut world, 1);
@@ -375,7 +375,7 @@ fn a_rooted_caster_keeps_waiting_where_an_attacker_gives_up() {
     assert!(
         matches!(
             world.objects.get_component::<Intent>(&3001),
-            Some(Intent(crate::model::PlayerIntent::Cast { .. }))
+            Some(Intent(data::model::PlayerIntent::Cast { .. }))
         ),
         "but the CAST intention survives — Java only flips ATTACK to IDLE here"
     );

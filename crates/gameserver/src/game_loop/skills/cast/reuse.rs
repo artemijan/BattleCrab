@@ -2,11 +2,11 @@
 
 use crate::game_loop::helpers::send_sm_and_action_failed;
 use crate::game_loop::helpers::send_sm_bare_to_player;
-use crate::model::skill::Skill;
-use crate::model::skill::target::OperateType;
-use crate::model::ticks::ms_to_ticks;
-use crate::network::server_packets;
 use crate::world::World;
+use data::model::skill::Skill;
+use data::model::skill::target::OperateType;
+use data::model::ticks::ms_to_ticks;
+use network::server_packets;
 /// Java `Player.useMagic`'s `isSkillDisabled` branch, the reuse half: `true`
 /// means the skill is off cooldown. A cooling skill is refused with the
 /// remaining-time line (h/m/s while a reuse timestamp runs, SM 48 for a bare
@@ -43,7 +43,7 @@ pub(crate) fn check_skill_reuse(
         return false;
     }
     let name_param = skill.name_param();
-    let Some(crate::model::SkillReuse { until_tick, .. }) = timestamp else {
+    let Some(data::model::SkillReuse { until_tick, .. }) = timestamp else {
         send_sm_and_action_failed(
             world,
             client_id,
@@ -136,7 +136,7 @@ pub(crate) fn set_skill_reuse(world: &mut World, object_id: i32, skill: &Skill) 
     if let Some(reuses) = crate::game_loop::helpers::reuses_mut(world, object_id) {
         reuses.0.insert(
             skill.reuse_key(),
-            crate::model::SkillReuse {
+            data::model::SkillReuse {
                 skill_level: skill.level,
                 until_tick,
                 total_ms: reuse_delay,
@@ -151,10 +151,10 @@ fn live_timestamp<'w>(
     world: &'w World,
     object_id: i32,
     skill: &Skill,
-) -> Option<&'w crate::model::SkillReuse> {
+) -> Option<&'w data::model::SkillReuse> {
     world
         .objects
-        .get_component::<crate::model::components::skills::Reuses>(&object_id)
+        .get_component::<data::model::components::skills::Reuses>(&object_id)
         .and_then(|r| r.0.get(&skill.reuse_key()))
         .filter(|r| r.until_tick > world.tick)
 }
@@ -172,7 +172,7 @@ pub(crate) fn add_time_stamp(world: &mut World, object_id: i32, skill: &Skill, d
     if let Some(reuses) = crate::game_loop::helpers::reuses_mut(world, object_id) {
         reuses.0.insert(
             skill.reuse_key(),
-            crate::model::SkillReuse {
+            data::model::SkillReuse {
                 skill_level: skill.level,
                 until_tick,
                 total_ms: delay_ms,
@@ -185,7 +185,7 @@ pub(crate) fn add_time_stamp(world: &mut World, object_id: i32, skill: &Skill, d
 fn disable_locked(world: &World, object_id: i32, skill: &Skill) -> bool {
     world
         .objects
-        .get_component::<crate::model::components::skills::DisabledSkills>(&object_id)
+        .get_component::<data::model::components::skills::DisabledSkills>(&object_id)
         .and_then(|d| d.0.get(&skill.reuse_key()))
         .is_some_and(|&until| until > world.tick)
 }
@@ -208,7 +208,7 @@ pub(crate) fn is_skill_disabled(world: &World, object_id: i32, skill: &Skill) ->
 pub(crate) fn is_disabled_by_state(world: &World, object_id: i32, skill: &Skill) -> bool {
     let all_locked = world
         .objects
-        .has_component::<crate::model::components::combat::SkillsDisabled>(&object_id);
+        .has_component::<data::model::components::combat::SkillsDisabled>(&object_id);
     if all_locked {
         return true;
     }
@@ -223,7 +223,7 @@ pub(crate) fn is_disabled_by_state(world: &World, object_id: i32, skill: &Skill)
 /// On a raid `BlockActions.onStart` returns before `addBlockActionsAllowedSkill`,
 /// so the flag still counts but nothing is whitelisted: every skill is refused.
 fn refused_by_conditional_block(world: &World, object_id: i32, skill_id: i32) -> bool {
-    use crate::model::skill::effects::SkillEffect;
+    use data::model::skill::effects::SkillEffect;
     let raid = crate::game_loop::npc::is_raid_npc(world, object_id);
     let mut conditional = false;
     for held in crate::game_loop::skills::effects::triggers::started_skills(world, object_id) {
@@ -245,7 +245,7 @@ fn refused_by_conditional_block(world: &World, object_id: i32, skill_id: i32) ->
 /// cooldown on its own, with no timestamp, no `SkillCoolTime` and nothing
 /// persisted. A non-positive delay locks the skill for good.
 pub(crate) fn disable_skill(world: &mut World, object_id: i32, skill: &Skill, delay_ms: i32) {
-    use crate::model::components::skills::DisabledSkills;
+    use data::model::components::skills::DisabledSkills;
     let until = if delay_ms > 0 {
         world.tick + ms_to_ticks(delay_ms)
     } else {
@@ -292,7 +292,7 @@ pub(crate) fn disable_known_skills(world: &mut World, object_id: i32, skill_ids:
 /// player's reuse timestamp stays (`enableSkill(skill, false)`). It lifts
 /// any `disableSkill` lock on that reuse key, not just its own.
 pub(crate) fn enable_known_skills(world: &mut World, object_id: i32, skill_ids: &[i32]) {
-    use crate::model::components::skills::DisabledSkills;
+    use data::model::components::skills::DisabledSkills;
     for &id in skill_ids {
         let Some(skill) = known_skill(world, object_id, id) else {
             continue;
@@ -311,10 +311,10 @@ pub(crate) fn enable_known_skills(world: &mut World, object_id: i32, skill_ids: 
 /// alone), or with `amount <= 0` cleared together with any `disableSkill`
 /// lock. Either way that sends `SkillCoolTime`.
 pub(crate) fn reuse_skill_by_id(world: &mut World, effector: i32, skill_id: i32, amount: i32) {
-    use crate::model::components::skills::{DisabledSkills, Reuses, SkillBook};
+    use data::model::components::skills::{DisabledSkills, Reuses, SkillBook};
     if !world
         .objects
-        .has_component::<crate::model::Player>(&effector)
+        .has_component::<data::model::Player>(&effector)
     {
         return;
     }

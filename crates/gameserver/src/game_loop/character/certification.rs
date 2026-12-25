@@ -3,11 +3,11 @@
 //! no class's skill rows hold them; it records each in `SubSkillList` /
 //! `DualSkillList` (`"id-level;id-level"`) and grants them again at login and
 //! on every class switch (Trandon's `onLogin` / `onSubChange`). The save path
-//! skips them ([`crate::data::skill_tree::SkillTreeData::is_certification_skill`]).
+//! skips them ([`data::skill_tree::SkillTreeData::is_certification_skill`]).
 
-use crate::model::components::player::PlayerVariables;
-use crate::model::components::skills::SkillBook;
 use crate::world::World;
+use data::model::components::player::PlayerVariables;
+use data::model::components::skills::SkillBook;
 
 pub(crate) const SUB_SKILL_LIST: &str = "SubSkillList";
 pub(crate) const DUAL_SKILL_LIST: &str = "DualSkillList";
@@ -100,7 +100,7 @@ pub(crate) fn take_skills(world: &mut World, player_oid: i32, var: &str) {
 pub(crate) fn restore(world: &mut World, player_oid: i32) -> bool {
     let Some(p) = world
         .objects
-        .get_component::<crate::model::Player>(&player_oid)
+        .get_component::<data::model::Player>(&player_oid)
     else {
         return false;
     };

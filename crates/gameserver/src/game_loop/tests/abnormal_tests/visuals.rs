@@ -135,7 +135,7 @@ fn buffs_without_a_visual_send_no_visual_packet() {
 /// completely untouched to every client.
 #[test]
 fn npc_info_carries_the_mobs_abnormal_visuals() {
-    use crate::model::npc::NpcView;
+    use data::model::npc::NpcView;
 
     let (mut world, _db, _l) = cc2_world();
     let _out = ingame_caster(&mut world, CID, CASTER, 0, 0);
@@ -209,7 +209,7 @@ fn npc_info_carries_the_mobs_abnormal_visuals() {
 /// change — Java stores both on the NPC precisely so a late observer sees them.
 #[test]
 fn npc_info_carries_the_team_and_display_effect() {
-    use crate::model::npc::{Npc, NpcView};
+    use data::model::npc::{Npc, NpcView};
 
     let (mut world, _db, _l) = cc2_world();
     let _out = ingame_caster(&mut world, CID, CASTER, 0, 0);
@@ -324,9 +324,9 @@ fn a_self_continuous_skills_debuff_shows_no_icon_to_its_victim() {
 /// `isDisplayedForEffected()`: the icon row and the abnormal-visual fold.
 #[test]
 fn a_hidden_buff_is_absent_from_the_icon_row_and_the_visuals() {
-    use crate::model::components::skills::Buffs;
-    use crate::model::skill::BuffSlot;
-    use crate::model::skill::active_buff::ActiveBuff;
+    use data::model::components::skills::Buffs;
+    use data::model::skill::BuffSlot;
+    use data::model::skill::active_buff::ActiveBuff;
 
     let buff = |displayed: bool| ActiveBuff {
         skill_id: 321,
@@ -341,8 +341,7 @@ fn a_hidden_buff_is_absent_from_the_icon_row_and_the_visuals() {
     // The icon row: the count field is the first thing after the opcode, so a
     // hidden buff has to leave it at zero rather than write a blank entry.
     let row = |displayed: bool| {
-        let pkt =
-            crate::network::enter_world::abnormal_status_update(&Buffs(vec![buff(displayed)]), 0);
+        let pkt = network::enter_world::abnormal_status_update(&Buffs(vec![buff(displayed)]), 0);
         i16::from_le_bytes([pkt[1], pkt[2]])
     };
     assert_eq!(row(true), 1, "a displayed buff occupies a row");
@@ -378,10 +377,10 @@ fn a_slowed_mob_is_shown_again() {
     add_test_npc(&mut world, NPC_OID, 20001, "Monster", 5, 60, 0, 0);
     world.data.skill_data.insert_for_test(cc_skill(
         9331,
-        SkillEffect::StatModifier(crate::model::skill::effects::StatModifierEffect {
-            stat: crate::model::stats::Stat::RunSpeed,
+        SkillEffect::StatModifier(data::model::skill::effects::StatModifierEffect {
+            stat: data::model::stats::Stat::RunSpeed,
             amount: -50.0,
-            mode: crate::model::stats::StatModifierType::Diff,
+            mode: data::model::stats::StatModifierType::Diff,
             ..Default::default()
         }),
         "SPEED_DOWN",

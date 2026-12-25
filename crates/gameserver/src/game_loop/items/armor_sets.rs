@@ -1,13 +1,13 @@
 //! Armor set bonuses — Java's `Inventory.ArmorSetListener`. The derivations
 //! that read sets off the gear alone (the granted skills,
 //! `PaperdollCache.getBaseStatValue` and `getMaxSetEnchant`) are
-//! [`crate::model::armor_sets`]'s.
+//! [`data::model::armor_sets`]'s.
 //!
 //! Three things a worn set produces, and each has its own consumer:
 //!
 //! 1. **Skills.** Passive skills granted while enough pieces are worn. They go
 //!    into the ordinary [`SkillBook`] and are filtered out of persistence by
-//!    [`ArmorSetData::is_armor_set_skill`](crate::data::armor_set_data::ArmorSetData::is_armor_set_skill) — see that module's header for why
+//!    [`ArmorSetData::is_armor_set_skill`](data::armor_set_data::ArmorSetData::is_armor_set_skill) — see that module's header for why
 //!    the `SkillBook` is the right home and why the filter is unambiguous.
 //! 2. **Base stats.** `<stats>` adds flat STR/DEX/CON/INT/WIT/MEN, exactly as a
 //!    henna does, so [`set_stat_sums`] joins the henna sums wherever `BaseStats`
@@ -32,12 +32,12 @@
 //! is the behaviour Java's re-`applySkills` pass is groping toward. Re-check
 //! that intersection before putting a set skill into a skill tree.
 
-use crate::data::armor_set_data::ArmorSetStats;
 use crate::game_loop::admin::refresh_skill_list;
-use crate::model::armor_sets::{granted_skills_for, max_set_enchant_for, set_stat_sums_for};
-use crate::model::components::skills::SkillBook;
-use crate::model::inventory::Inventory;
 use crate::world::World;
+use data::armor_set_data::ArmorSetStats;
+use data::model::armor_sets::{granted_skills_for, max_set_enchant_for, set_stat_sums_for};
+use data::model::components::skills::SkillBook;
+use data::model::inventory::Inventory;
 
 /// What [`recompute_armor_set_skills`] did to the granted set.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
@@ -63,7 +63,7 @@ pub(crate) fn recompute_armor_set_skills(world: &mut World, oid: i32) -> SetSkil
             &world.data.appearance,
             world
                 .objects
-                .get_component::<crate::model::Player>(&oid)
+                .get_component::<data::model::Player>(&oid)
                 .map_or(0, |p| p.race),
         ),
         None => Vec::new(),
@@ -142,7 +142,7 @@ fn stamp_equip_reuse(world: &mut World, oid: i32, granted: &[(i32, i32)]) {
                 || skill.effects.iter().any(|e| {
                     matches!(
                         e,
-                        crate::model::skill::effects::SkillEffect::Transform { .. }
+                        data::model::skill::effects::SkillEffect::Transform { .. }
                     )
                 })
             {
@@ -164,9 +164,9 @@ fn stamp_equip_reuse(world: &mut World, oid: i32, granted: &[(i32, i32)]) {
         for (key, level, delay_ms) in stamps {
             reuses.0.insert(
                 key,
-                crate::model::SkillReuse {
+                data::model::SkillReuse {
                     skill_level: level,
-                    until_tick: now + crate::model::ticks::ms_to_ticks(delay_ms),
+                    until_tick: now + data::model::ticks::ms_to_ticks(delay_ms),
                     total_ms: delay_ms,
                 },
             );
@@ -216,7 +216,7 @@ fn refresh_set_base_stats(world: &mut World, oid: i32) -> bool {
     };
     let changed = world
         .objects
-        .get_component::<crate::model::components::stats::BaseStats>(&oid)
+        .get_component::<data::model::components::stats::BaseStats>(&oid)
         .is_some_and(|b| *b != new_base);
     if changed {
         world.objects.add_components(&oid, new_base);

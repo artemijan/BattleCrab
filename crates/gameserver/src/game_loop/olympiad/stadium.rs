@@ -3,13 +3,13 @@
 
 use crate::game_loop::helpers;
 use crate::game_loop::space::instances;
-use crate::model::Player;
-use crate::model::components::space::InstanceId;
-use crate::model::olympiad::{CompetitionType, MatchState, OlympiadMatch};
-use crate::network::server_packets as sp;
-use crate::network::server_packets::sm_ids;
 use crate::scheduler::ScheduledTask;
 use crate::world::World;
+use data::model::Player;
+use data::model::components::space::InstanceId;
+use data::model::olympiad::{CompetitionType, MatchState, OlympiadMatch};
+use network::server_packets as sp;
+use network::server_packets::sm_ids;
 
 /// One `OlympiadStadiumZone` of `zones/olympiad_stadium.xml`.
 pub(super) struct Arena {
@@ -131,7 +131,7 @@ pub(super) fn set_doors(world: &mut World, stadium: usize, open: bool) {
         .filter_map(|oid| {
             world
                 .objects
-                .get_component::<crate::model::door::Door>(oid)
+                .get_component::<data::model::door::Door>(oid)
                 .map(|d| d.door_id)
         })
         .collect();
@@ -251,7 +251,7 @@ pub(crate) fn on_arrival(world: &mut World, object_id: i32) {
 
 /// `ExOlympiadUserInfo` of one side. A fighter who is gone shows full.
 pub(super) fn user_info(world: &World, m: &OlympiadMatch, side: usize) -> Vec<u8> {
-    use crate::model::components::stats::{PlayerVitals, Vitals};
+    use data::model::components::stats::{PlayerVitals, Vitals};
     let f = &m.fighters[side];
     let hp = world.objects.get_component::<Vitals>(&f.object_id);
     let cp = world.objects.get_component::<PlayerVitals>(&f.object_id);
@@ -320,7 +320,7 @@ pub(crate) fn send_effects_to_observers(world: &World, object_id: i32) {
     };
     let Some(buffs) = world
         .objects
-        .get_component::<crate::model::components::skills::Buffs>(&object_id)
+        .get_component::<data::model::components::skills::Buffs>(&object_id)
     else {
         return;
     };
@@ -363,10 +363,10 @@ pub(crate) fn announce_next(world: &mut World) {
         CompetitionType::Classed => CLASS_MATCH_IN_ARENA_S1,
     };
     let number = (stadium + 1).to_string();
-    for &manager in world.npcs_with_id(crate::model::olympiad::OLYMPIAD_MANAGER_NPC) {
+    for &manager in world.npcs_with_id(data::model::olympiad::OLYMPIAD_MANAGER_NPC) {
         let packet = sp::npc_say_param_typed(
             manager,
-            crate::model::olympiad::OLYMPIAD_MANAGER_NPC,
+            data::model::olympiad::OLYMPIAD_MANAGER_NPC,
             NPC_SHOUT,
             line,
             &number,

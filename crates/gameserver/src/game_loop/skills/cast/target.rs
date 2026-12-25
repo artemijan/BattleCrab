@@ -4,14 +4,14 @@
 use crate::game_loop::npc::is_chest;
 use crate::game_loop::npc::npc_template;
 use crate::game_loop::space::position::maybe_position;
-use crate::model::Player;
-use crate::model::components::space::Collision;
-use crate::model::components::space::Position;
-use crate::model::components::stats::Vitals;
-use crate::model::skill::Skill;
-use crate::model::skill::target::TargetType;
-use crate::network::server_packets;
 use crate::world::World;
+use data::model::Player;
+use data::model::components::space::Collision;
+use data::model::components::space::Position;
+use data::model::components::stats::Vitals;
+use data::model::skill::Skill;
+use data::model::skill::target::TargetType;
+use network::server_packets;
 
 /// `resolve_cast_target`'s "no message" refusal: Java's handler returned null
 /// without `sendPacket`, so only `ActionFailed` goes out.
@@ -46,7 +46,7 @@ pub(crate) fn resolve_cast_target(
             // through to null there, and no NPC cast path reaches here.
             let Some(gp) = world
                 .objects
-                .get_component::<crate::model::components::space::GroundSkillTarget>(
+                .get_component::<data::model::components::space::GroundSkillTarget>(
                     &caster.object_id,
                 )
                 .copied()
@@ -96,7 +96,7 @@ pub(crate) fn resolve_cast_target(
                                 .data
                                 .zone_data
                                 .zones_at(gp.x + ox, gp.y + oy, gp.z)
-                                .any(|z| z.kind == crate::data::zone_data::ZoneKind::Peace)
+                                .any(|z| z.kind == data::zone_data::ZoneKind::Peace)
                         });
                 if clips_peace {
                     return Err(sm_ids::YOU_CANNOT_USE_SKILLS_THAT_MAY_HARM_OTHER_PLAYERS_IN_HERE);
@@ -110,7 +110,7 @@ pub(crate) fn resolve_cast_target(
             let in_peace = crate::game_loop::space::zones::has_zone_flag(
                 world,
                 caster.object_id,
-                crate::data::zone_data::ZoneKind::Peace,
+                data::zone_data::ZoneKind::Peace,
             );
             if in_peace && skill.is_bad() {
                 return Err(sm_ids::YOU_CANNOT_USE_SKILLS_THAT_MAY_HARM_OTHER_PLAYERS_IN_HERE);
@@ -161,7 +161,7 @@ pub(crate) fn resolve_cast_target(
             if !auto_attackable
                 && (!ctrl
                     || skill.target_type == TargetType::EnemyOnly
-                    || world.objects.has_component::<crate::model::door::Door>(&t))
+                    || world.objects.has_component::<data::model::door::Door>(&t))
             {
                 return Err(sm_ids::INVALID_TARGET);
             }
@@ -201,7 +201,7 @@ pub(crate) fn resolve_cast_target(
             let t = caster_target.ok_or(sm_ids::INVALID_TARGET)?;
             let is_dead_npc = world
                 .objects
-                .get_component::<crate::model::npc::Npc>(&t)
+                .get_component::<data::model::npc::Npc>(&t)
                 .is_some()
                 && world
                     .objects
@@ -221,7 +221,7 @@ pub(crate) fn resolve_cast_target(
             let is_revivable = world.objects.has_component::<Player>(&t)
                 || world
                     .objects
-                    .has_component::<crate::model::components::summons::PetOf>(&t);
+                    .has_component::<data::model::components::summons::PetOf>(&t);
             let is_dead = world
                 .objects
                 .get_component::<Vitals>(&t)
@@ -259,7 +259,7 @@ pub(crate) fn resolve_cast_target(
         // learnable skill that uses it.
         TargetType::DoorTreasure => {
             let t = caster_target.ok_or(sm_ids::THAT_IS_AN_INCORRECT_TARGET)?;
-            let is_door = world.objects.has_component::<crate::model::door::Door>(&t);
+            let is_door = world.objects.has_component::<data::model::door::Door>(&t);
             if !is_door && !is_chest(world, t) {
                 return Err(sm_ids::THAT_IS_AN_INCORRECT_TARGET);
             }
@@ -337,7 +337,7 @@ pub(crate) fn selection_fits(
         TargetType::Artillery => {
             let Some(door) = world
                 .objects
-                .get_component::<crate::model::door::Door>(&selected)
+                .get_component::<data::model::door::Door>(&selected)
             else {
                 return false;
             };
@@ -353,7 +353,7 @@ pub(crate) fn selection_fits(
         TargetType::AdvanceBase => {
             world
                 .objects
-                .get_component::<crate::model::npc::Npc>(&selected)
+                .get_component::<data::model::npc::Npc>(&selected)
                 .is_some_and(|n| n.npc_id == ADVANCE_BASE_NPC_ID)
                 && !crate::game_loop::helpers::is_dead(world, selected)
         }
@@ -365,7 +365,7 @@ pub(crate) fn selection_fits(
                 zones.in_hq_zone(p.x, p.y, p.z) && zones.fort_zone_at(p.x, p.y, p.z).is_some()
             }) && world
                 .objects
-                .get_component::<crate::model::static_object::StaticObj>(&selected)
+                .get_component::<data::model::static_object::StaticObj>(&selected)
                 .and_then(|s| world.data.static_object_data.get(s.static_id))
                 .is_some_and(|t| t.name.contains("flagpole"))
         }
@@ -390,11 +390,11 @@ pub(crate) fn resolve_handler_target(
     skill: &Skill,
     dont_move: bool,
 ) -> Option<i32> {
-    use crate::data::zone_data::ZoneKind;
     use crate::game_loop::combat::target;
     use crate::game_loop::helpers;
     use crate::game_loop::servitor;
     use crate::game_loop::space::zones::in_zone;
+    use data::zone_data::ZoneKind;
 
     let resolved = match target_type {
         // `None.java`: the caster outright, with no peace-zone gate.
@@ -406,7 +406,7 @@ pub(crate) fn resolve_handler_target(
             let mate = selected_oid != caster_oid
                 && world
                     .objects
-                    .has_component::<crate::model::Player>(&selected_oid)
+                    .has_component::<data::model::Player>(&selected_oid)
                 && crate::game_loop::party::same_party(world, caster_oid, selected_oid);
             return Some(if mate { selected_oid } else { caster_oid });
         }
@@ -436,7 +436,7 @@ pub(crate) fn resolve_handler_target(
         TargetType::DoorTreasure => {
             let is_door = world
                 .objects
-                .has_component::<crate::model::door::Door>(&selected_oid);
+                .has_component::<data::model::door::Door>(&selected_oid);
             return (is_door || is_chest(world, selected_oid)).then_some(selected_oid);
         }
         // `Summon.java`: a player with a summon out gets `getAnyServitor()` —
@@ -496,14 +496,14 @@ pub(crate) fn resolve_handler_target(
             let kind = if target_type == TargetType::NpcBody {
                 world
                     .objects
-                    .has_component::<crate::model::npc::Npc>(&selected_oid)
+                    .has_component::<data::model::npc::Npc>(&selected_oid)
             } else {
                 world
                     .objects
-                    .has_component::<crate::model::Player>(&selected_oid)
+                    .has_component::<data::model::Player>(&selected_oid)
                     || world
                         .objects
-                        .has_component::<crate::model::components::summons::PetOf>(&selected_oid)
+                        .has_component::<data::model::components::summons::PetOf>(&selected_oid)
             };
             if !kind || !helpers::is_dead(world, selected_oid) {
                 return None;
@@ -531,7 +531,7 @@ pub(crate) fn resolve_handler_target(
         TargetType::OwnerPet => {
             if world
                 .objects
-                .has_component::<crate::model::Player>(&caster_oid)
+                .has_component::<data::model::Player>(&caster_oid)
             {
                 caster_oid
             } else {
@@ -554,7 +554,7 @@ pub(crate) fn resolve_handler_target(
         TargetType::MyMentor => {
             if !world
                 .objects
-                .has_component::<crate::model::Player>(&caster_oid)
+                .has_component::<data::model::Player>(&caster_oid)
             {
                 return None;
             }
@@ -646,7 +646,7 @@ pub(crate) fn target_state(world: &World, object_id: i32) -> Option<(i32, i32, i
     // a breached gate (0 HP) counts as dead, so a skill can't re-hit it.
     if let Some(door) = world
         .objects
-        .get_component::<crate::model::door::Door>(&object_id)
+        .get_component::<data::model::door::Door>(&object_id)
     {
         let pos = world.objects.get_component::<Position>(&object_id)?;
         return Some((pos.x, pos.y, pos.z, door.current_hp <= 0));
@@ -654,14 +654,14 @@ pub(crate) fn target_state(world: &World, object_id: i32) -> Option<(i32, i32, i
     // A fortress' flagpole, which Flag Display is cast on.
     if world
         .objects
-        .has_component::<crate::model::static_object::StaticObj>(&object_id)
+        .has_component::<data::model::static_object::StaticObj>(&object_id)
     {
         let pos = world.objects.get_component::<Position>(&object_id)?;
         return Some((pos.x, pos.y, pos.z, false));
     }
     world
         .objects
-        .get_component::<crate::model::npc::Npc>(&object_id)?;
+        .get_component::<data::model::npc::Npc>(&object_id)?;
     let pos = world.objects.get_component::<Position>(&object_id)?;
     let vitals = world.objects.get_component::<Vitals>(&object_id)?;
     Some((pos.x, pos.y, pos.z, vitals.dead))
@@ -690,7 +690,7 @@ pub(crate) fn in_cast_range(
         .unwrap_or_else(|| {
             world
                 .objects
-                .get_component::<crate::model::door::Door>(&target_oid)
+                .get_component::<data::model::door::Door>(&target_oid)
                 .map_or(0.0, |d| {
                     crate::game_loop::combat::door_collision_radius(world, d.door_id)
                 })

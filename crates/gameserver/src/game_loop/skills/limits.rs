@@ -36,10 +36,10 @@
 //! effector of both re-applications.
 
 use crate::game_loop::skills::effects::maybe_buff_level;
-use crate::model::components::skills::Buffs;
-use crate::model::skill::Skill;
-use crate::model::skill::effects::SkillEffect;
 use crate::world::World;
+use data::model::components::skills::Buffs;
+use data::model::skill::Skill;
+use data::model::skill::effects::SkillEffect;
 
 pub(crate) const LIMIT_OF_AEORE: i32 = 11833;
 pub(crate) const LIMIT_OF_SIGEL: i32 = 19526;

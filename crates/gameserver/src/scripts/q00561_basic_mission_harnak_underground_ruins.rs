@@ -9,10 +9,10 @@
 //! the way worked at any step, back to front too; and Hadel had nothing to
 //! say while 580 was under way.
 
-use crate::enums::Faction;
 use crate::game_loop::quests::{QuestCtx, QuestScript, QuestType};
-use crate::model::quest::state;
 use crate::scripts::q00580_beyond_the_memories;
+use data::enums::Faction;
+use data::model::quest::state;
 
 pub const QUEST_NAME: &str = "Q00561_BasicMissionHarnakUndergroundRuins";
 const PENNY: i32 = 34413;

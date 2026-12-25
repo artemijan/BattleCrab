@@ -8,8 +8,8 @@ use super::tauti_tests::alive;
 use super::*;
 use crate::game_loop::npc::{npc_do_die, npc_id_of};
 use crate::game_loop::quests::QuestCtx;
-use crate::model::components::combat::Casting;
-use crate::model::components::social::Quests;
+use data::model::components::combat::Casting;
+use data::model::components::social::Quests;
 
 const Q10553: &str = "Q10553_WhatMattersMoreThanAbility";
 const Q10555: &str = "Q10555_ChargeAtAntharas";
@@ -44,7 +44,7 @@ fn on_the_clock(world: &mut World, knight: i32) -> bool {
 fn prey(world: &World, knight: i32) -> i32 {
     world
         .objects
-        .get_component::<crate::model::npc::Npc>(&knight)
+        .get_component::<data::model::npc::Npc>(&knight)
         .and_then(|n| n.vars.get("prey").copied())
         .unwrap_or(0)
 }

@@ -67,7 +67,7 @@ fn buy_bypass_opens_buy_and_sell_tabs() {
     let pkts = drain(&mut rx);
     let tabs: Vec<_> = pkts
         .iter()
-        .filter(|p| is_ex(p, crate::network::trade::EX_BUY_SELL_LIST))
+        .filter(|p| is_ex(p, network::trade::EX_BUY_SELL_LIST))
         .collect();
     assert_eq!(tabs.len(), 2, "buy + sell tab");
     // BUY tab: type 0, money 1000, list id 3, then the product table.
@@ -89,7 +89,7 @@ fn buy_bypass_opens_buy_and_sell_tabs() {
     assert!(
         !pkts
             .iter()
-            .any(|p| is_ex(p, crate::network::trade::EX_BUY_SELL_LIST))
+            .any(|p| is_ex(p, network::trade::EX_BUY_SELL_LIST))
     );
 }
 
@@ -97,7 +97,7 @@ fn buy_bypass_opens_buy_and_sell_tabs() {
 /// and a buyer purchases — items move seller→buyer, adena buyer→seller.
 #[test]
 fn private_store_sell_and_buy() {
-    use crate::model::inventory::Inventory;
+    use data::model::inventory::Inventory;
     let (mut world, ..) = admin_world();
     world.data.item_data = dist::items_owned();
     world.id_pool = 0x4000_0000..0x4000_0200;
@@ -200,7 +200,7 @@ fn private_store_sell_and_buy() {
 /// confirm → the offered items swap.
 #[test]
 fn player_trade_swaps_items() {
-    use crate::model::inventory::Inventory;
+    use data::model::inventory::Inventory;
     let (mut world, ..) = admin_world();
     world.data.item_data = dist::items_owned();
     world.id_pool = 0x4000_0000..0x4000_0200;
@@ -437,7 +437,7 @@ fn store_sell_body(store_player: i32, lines: &[(i32, i32, i64, i64)]) -> Vec<u8>
 /// into it — items customer→owner, adena owner→customer.
 #[test]
 fn private_buy_store_takes_items_and_pays_out() {
-    use crate::model::inventory::Inventory;
+    use data::model::inventory::Inventory;
     let (mut world, ..) = admin_world();
     world.data.item_data = dist::items_owned();
     world.id_pool = 0x4000_0000..0x4000_0200;
@@ -605,8 +605,8 @@ fn private_buy_store_enforces_the_slot_limit() {
 /// refused outright — Java's anti-bot check. Taking every line goes through.
 #[test]
 fn package_store_is_all_or_nothing() {
-    use crate::model::components::commerce::PrivateStore;
-    use crate::model::inventory::Inventory;
+    use data::model::components::commerce::PrivateStore;
+    use data::model::inventory::Inventory;
 
     let (mut world, ..) = admin_world();
     world.data.item_data = dist::items_owned();
@@ -740,7 +740,7 @@ fn package_store_is_all_or_nothing() {
 /// `PrivateStoreMsgSell`, which was missing entirely.
 #[test]
 fn package_store_title_round_trips() {
-    use crate::model::components::commerce::PrivateStore;
+    use data::model::components::commerce::PrivateStore;
 
     let (mut world, ..) = admin_world();
     let mut rx = ingame_player_access(&mut world, 1, 9702, 0);
@@ -821,8 +821,8 @@ fn a_shop_window_suppresses_item_list_refreshes_briefly() {
 /// still shows.
 #[test]
 fn buy_manage_window_lists_unique_available_items() {
-    use crate::model::inventory::Inventory;
     use commons::network::PacketReader;
+    use data::model::inventory::Inventory;
 
     let (mut world, ..) = admin_world();
     world.data.item_data = dist::items_owned();

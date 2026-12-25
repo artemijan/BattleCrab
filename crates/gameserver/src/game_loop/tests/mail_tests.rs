@@ -4,10 +4,10 @@
 use super::*;
 use crate::game_loop::character::inventory;
 
-use crate::model::inventory::Inventory;
-use crate::model::mail::{MailType, Message};
-use crate::network::server_packets::opcodes;
-use crate::network::server_packets::sm_ids;
+use data::model::inventory::Inventory;
+use data::model::mail::{MailType, Message};
+use network::server_packets::opcodes;
+use network::server_packets::sm_ids;
 
 const NOW: i64 = 1_700_000_000_000;
 
@@ -288,7 +288,7 @@ fn the_attachable_item_list_returns_unequipped_non_quest_items_in_a_peace_zone()
         .objects
         .get_component_mut::<model::components::space::ZoneFlags>(&3001)
         .unwrap()
-        .mask = crate::data::zone_data::ZoneKind::Peace.bit();
+        .mask = data::zone_data::ZoneKind::Peace.bit();
     world.id_pool = 0x5000_0000..0x5000_0100;
     inventory::add_inventory_item(&mut world, 3001, 57, 5000);
     drain(&mut rx);
@@ -371,7 +371,7 @@ fn mail_world() -> (
             .objects
             .get_component_mut::<model::components::space::ZoneFlags>(&oid)
             .unwrap()
-            .mask = crate::data::zone_data::ZoneKind::Peace.bit();
+            .mask = data::zone_data::ZoneKind::Peace.bit();
         crate::game_loop::mail::on_character_created(&mut world, &format!("P{oid}"), oid);
     }
     (world, a_rx, b_rx, db_rx)
@@ -1207,7 +1207,7 @@ fn custom_row(receiver: i32, items: &str) -> db::CustomMailRow {
 /// and the row is deleted. The recipient gets the arrival chime.
 #[test]
 fn a_custom_mail_row_is_delivered_and_deleted() {
-    use crate::db::DbCommand;
+    use db::DbCommand;
 
     let (mut world, _tx, mut db_rx, _l) = test_world();
     world.id_pool = 0x4C00_0000..0x4C00_0100;
@@ -1249,7 +1249,7 @@ fn a_custom_mail_row_is_delivered_and_deleted() {
 /// so the gift waits for them to log in.
 #[test]
 fn an_offline_recipient_keeps_their_row() {
-    use crate::db::DbCommand;
+    use db::DbCommand;
 
     let (mut world, _tx, mut db_rx, _l) = test_world();
     world.id_pool = 0x4C00_0200..0x4C00_0300;
@@ -1296,7 +1296,7 @@ fn a_row_without_items_is_a_plain_letter() {
 /// substitutions Java makes in the body.
 #[test]
 fn a_birthday_gift_is_mailed_with_the_name_and_age_filled_in() {
-    use crate::db::BirthdayMatch;
+    use db::BirthdayMatch;
 
     let (mut world, mut a_rx, _b_rx, _db) = mail_world();
     world.cfg.general.alt_birthday_gift = 736; // Scroll of Escape
@@ -1332,7 +1332,7 @@ fn a_birthday_gift_is_mailed_with_the_name_and_age_filled_in() {
         msg.content, "Hello P3001! You are 6 today.",
         "$c1 is the name, $s1 the age in years"
     );
-    assert_eq!(msg.mail_type, crate::model::mail::MailType::Birthday);
+    assert_eq!(msg.mail_type, data::model::mail::MailType::Birthday);
     assert!(msg.has_attachments);
     assert_eq!(
         world.mail.attachments[&msg.id].count_of(736),
@@ -1389,7 +1389,7 @@ fn an_access_level_without_transactions_cannot_send() {
     world
         .data
         .admin
-        .insert_level_for_test(crate::data::admin_data::AccessLevel {
+        .insert_level_for_test(data::admin_data::AccessLevel {
             level: 30,
             allow_transaction: false,
             ..Default::default()
@@ -1415,7 +1415,7 @@ fn an_open_item_window_blocks_the_send() {
     give_adena(&mut world, 3001, 10_000);
     world.objects.add_components(
         &3001,
-        crate::model::components::commerce::EnchantRequest::default(),
+        data::model::components::commerce::EnchantRequest::default(),
     );
     drain(&mut a_rx);
     send(&mut world, send_post_body("P3002", false, "x", "", &[], 0));
@@ -1432,7 +1432,7 @@ fn an_offline_gm_cannot_be_mailed() {
     world
         .data
         .admin
-        .insert_level_for_test(crate::data::admin_data::AccessLevel {
+        .insert_level_for_test(data::admin_data::AccessLevel {
             level: 100,
             is_gm: true,
             ..Default::default()
@@ -1468,7 +1468,7 @@ fn a_tradable_quest_item_can_be_attached() {
 fn the_mail_flood_window_counts_only_mail_that_passed_its_checks() {
     let (mut world, mut a_rx, _b, _db) = mail_world();
     give_adena(&mut world, 3001, 10_000);
-    world.cfg.flood_protector = crate::config::flood_protector::FloodProtectorsConfig::from_parser(
+    world.cfg.flood_protector = data::config::flood_protector::FloodProtectorsConfig::from_parser(
         &commons::config::PropertiesParser::from_content(
             "FloodProtector.ini",
             "FloodProtectorSendMailInterval = 100\n",
@@ -1521,7 +1521,7 @@ fn an_open_item_window_blocks_taking_and_cancelling() {
     for oid in [3001, 3002] {
         world.objects.add_components(
             &oid,
-            crate::model::components::commerce::EnchantRequest::default(),
+            data::model::components::commerce::EnchantRequest::default(),
         );
     }
     drain(&mut a_rx);

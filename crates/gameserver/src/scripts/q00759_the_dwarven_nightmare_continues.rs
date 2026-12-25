@@ -7,8 +7,8 @@
 
 use crate::game_loop::npc::bosses::grand_boss::TRASKEN;
 use crate::game_loop::quests::{QuestCtx, QuestScript, QuestType};
-use crate::model::quest::state;
 use crate::scripts::trasken::raid;
+use data::model::quest::state;
 
 const DAICHIR: i32 = 30537;
 const MIN_LEVEL: i32 = 98;

@@ -10,11 +10,11 @@ use crate::game_loop::helpers::{send_message, send_sm_bare_to_client};
 use crate::game_loop::net::broadcast;
 use crate::game_loop::space::position::maybe_position;
 use crate::game_loop::{helpers, npc, skills};
-use crate::model::Player;
-use crate::model::components::player::AdminFlags;
-use crate::model::npc::Npc;
-use crate::network::server_packets::{self, sm_ids};
 use crate::world::World;
+use data::model::Player;
+use data::model::components::player::AdminFlags;
+use data::model::npc::Npc;
+use network::server_packets::{self, sm_ids};
 
 /// `AdminAdmin`'s `//gmliston` / `//gmlistoff` — register/unregister from the
 /// GM list. Both are **message-only in Java too**: neither calls `showGm` or
@@ -120,7 +120,7 @@ pub(super) fn admin_worldchat(world: &mut World, client_id: u32, object_id: i32,
             let name = helpers::player_name_or_empty(world, object_id);
             let say = server_packets::creature_say(
                 object_id,
-                crate::enums::ChatType::World,
+                data::enums::ChatType::World,
                 &name,
                 &text,
                 None,
@@ -156,7 +156,7 @@ pub(super) fn admin_worldchat(world: &mut World, client_id: u32, object_id: i32,
                 let used = helpers::player_var_int(
                     world,
                     target,
-                    crate::model::components::player::WORLD_CHAT_USED,
+                    data::model::components::player::WORLD_CHAT_USED,
                     0,
                 );
                 send_message(
@@ -189,7 +189,7 @@ pub(super) fn admin_worldchat(world: &mut World, client_id: u32, object_id: i32,
             helpers::set_player_var_int(
                 world,
                 target,
-                crate::model::components::player::WORLD_CHAT_USED,
+                data::model::components::player::WORLD_CHAT_USED,
                 value.1,
             );
             if world.cfg.general.world_chat_enabled {
@@ -229,8 +229,8 @@ pub(super) fn admin_online(world: &mut World, client_id: u32) {
         } else {
             online += 1;
         }
-        use crate::data::zone_data::ZoneKind;
         use crate::game_loop::space::zones::has_zone_flag;
+        use data::zone_data::ZoneKind;
         if has_zone_flag(world, oid, ZoneKind::Peace) {
             peace += 1;
         } else {
@@ -241,7 +241,7 @@ pub(super) fn admin_online(world: &mut World, client_id: u32) {
         }
         let flagged = world
             .objects
-            .get_component::<crate::model::components::combat::PvpState>(&oid)
+            .get_component::<data::model::components::combat::PvpState>(&oid)
             .is_some_and(|s| s.flag > 0);
         if crate::game_loop::combat::has_attack_stance(world, oid)
             || flagged
@@ -293,15 +293,15 @@ pub(super) fn admin_targetsay(world: &mut World, client_id: u32, object_id: i32,
         return;
     };
     let (name, chat_type) = if let Some(p) = world.objects.get_component::<Player>(&target) {
-        (p.name.clone(), crate::enums::ChatType::General)
+        (p.name.clone(), data::enums::ChatType::General)
     } else if world.objects.has_component::<Npc>(&target)
         && world
             .objects
-            .has_component::<crate::model::components::stats::Vitals>(&target)
+            .has_component::<data::model::components::stats::Vitals>(&target)
     {
         (
             npc::npc_name_or_empty(world, target),
-            crate::enums::ChatType::NpcGeneral,
+            data::enums::ChatType::NpcGeneral,
         )
     } else {
         send_sm_bare_to_client(world, client_id, sm_ids::INVALID_TARGET);
@@ -314,7 +314,7 @@ pub(super) fn admin_targetsay(world: &mut World, client_id: u32, object_id: i32,
     let say = server_packets::creature_say(target, chat_type, &name, text, None);
     broadcast::broadcast_including_self(world, target, &say);
     // `runImpl` on each receiver: the speaker and the onlookers.
-    use crate::model::components::space::RegionCell;
+    use data::model::components::space::RegionCell;
     if let Some(&RegionCell(region)) = world.objects.get_component::<RegionCell>(&target) {
         let inst = helpers::instance_of(world, target);
         let receivers: Vec<i32> = world
@@ -342,7 +342,7 @@ pub(super) fn admin_msg(world: &mut World, client_id: u32, full: &str) {
 /// least one parameter is required (Java: `tokens.length <= 2` is the usage
 /// line). A malformed parameter reports "Exception: …" and is skipped.
 pub(super) fn admin_msgx(world: &mut World, client_id: u32, full: &str) {
-    use crate::network::server_packets::SmParam;
+    use network::server_packets::SmParam;
     let tokens: Vec<&str> = full.split(' ').collect();
     let Some(id) = tokens
         .get(1)
@@ -892,7 +892,6 @@ const RELOAD_USAGE: &str = "Usage: //reload <config|access|npc|quest [quest_id|q
 /// as reloadable data (doors, zones, crests, prime shop, attendance, fake
 /// player chat, localisations) say so instead.
 pub(super) fn admin_reload(world: &mut World, client_id: u32, object_id: i32, args: &[&str]) {
-    use crate::data;
     let Some(&what) = args.first() else {
         super::menu::show_admin_html(world, client_id, "reload.htm");
         send_message(world, client_id, RELOAD_USAGE);
@@ -902,7 +901,7 @@ pub(super) fn admin_reload(world: &mut World, client_id: u32, object_id: i32, ar
     let what_lc = what.to_lowercase();
     let reloaded = match what_lc.as_str() {
         "config" => {
-            world.cfg = crate::config::Config::load_from(&root).combat();
+            world.cfg = data::config::Config::load_from(&root).combat();
             "Configs."
         }
         "access" => {
@@ -1089,7 +1088,7 @@ fn admin_reload_html(
     root: &str,
     path: Option<&str>,
 ) {
-    use crate::data::htm_cache;
+    use data::htm_cache;
     let name = helpers::player_name_or_empty(world, object_id);
     let Some(path) = path else {
         let stats = htm_cache::reload_cache(root);
@@ -1138,7 +1137,7 @@ pub(super) fn admin_switch_gm_buffs(world: &mut World, client_id: u32, object_id
     }
     let to_aura = world
         .objects
-        .get_component::<crate::model::components::skills::SkillBook>(&object_id)
+        .get_component::<data::model::components::skills::SkillBook>(&object_id)
         .is_some_and(|b| b.0.contains_key(&7041));
     // Java removes `toAura ? getGMSkillTree() : getGMAuraSkillTree()` — the
     // kit being left — then `addSkills(gm, toAura)`.
@@ -1149,7 +1148,7 @@ pub(super) fn admin_switch_gm_buffs(world: &mut World, client_id: u32, object_id
     }
     if let Some(book) = world
         .objects
-        .get_component_mut::<crate::model::components::skills::SkillBook>(&object_id)
+        .get_component_mut::<data::model::components::skills::SkillBook>(&object_id)
     {
         book.0.extend(joining);
     }
@@ -1290,7 +1289,7 @@ pub(super) fn admin_skill_test(world: &mut World, client_id: u32, object_id: i32
     } else {
         world.objects.add_components(
             &caster_oid,
-            crate::model::components::combat::TargetRef(Some(object_id)),
+            data::model::components::combat::TargetRef(Some(object_id)),
         );
     }
     let pkt = server_packets::magic_skill_use_raw(

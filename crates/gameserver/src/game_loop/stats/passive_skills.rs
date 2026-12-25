@@ -9,17 +9,17 @@
 //! non-robe armor).
 //!
 //! Enter-world folds these in up front (`Player::from_char` →
-//! [`crate::model::equip_conditions::conditioned_passive_buffs`], so the first `UserInfo` already
+//! [`data::model::equip_conditions::conditioned_passive_buffs`], so the first `UserInfo` already
 //! carries them). This runs afterward, on every equip/unequip, to re-evaluate
 //! the conditions as a robe is worn or removed — mirroring [`expertise`].
 //! No-op when the applicable set is unchanged; sends the changed stats'
 //! `UserInfo` blocks when it flips.
 
-use crate::model::components::skills::{ClanSkills, OptionSkills, SkillBook};
-use crate::model::inventory::Inventory;
-use crate::model::skill::condition::SkillCondition;
-use crate::model::skill::effects::StatModifierEffect;
 use crate::world::World;
+use data::model::components::skills::{ClanSkills, OptionSkills, SkillBook};
+use data::model::inventory::Inventory;
+use data::model::skill::condition::SkillCondition;
+use data::model::skill::effects::StatModifierEffect;
 
 /// Re-derive the armor-conditioned passive buffs from the player's known
 /// passives versus currently-worn gear and (re)apply them: Java's
@@ -79,7 +79,7 @@ pub(crate) fn refresh_conditioned_passives_since(
 /// stale-state bug, fixed here: the HP paths re-run the pump for a carrier, as
 /// they do for Final Frenzy.
 pub(crate) fn refresh_on_hp_change(world: &mut World, object_id: i32) {
-    use crate::model::skill::effects::SkillEffect;
+    use data::model::skill::effects::SkillEffect;
     // The same paths are Java's `ON_CREATURE_HP_CHANGE` notifications.
     crate::game_loop::skills::effects::fire_hp_change_triggers(world, object_id);
     let carries = world
@@ -99,7 +99,7 @@ pub(crate) fn refresh_on_hp_change(world: &mut World, object_id: i32) {
                 matches!(
                     c,
                     SkillCondition::RemainVital {
-                        vital: crate::model::skill::Vital::Hp,
+                        vital: data::model::skill::Vital::Hp,
                         ..
                     }
                 )
@@ -159,7 +159,7 @@ fn needs_world(c: &SkillCondition) -> bool {
 pub(crate) fn holds_passive_where(
     world: &World,
     object_id: i32,
-    pred: impl Fn(&crate::model::skill::Skill) -> bool,
+    pred: impl Fn(&data::model::skill::Skill) -> bool,
 ) -> bool {
     let book = world
         .objects
@@ -223,19 +223,19 @@ pub(crate) fn recompute_conditioned_passives(world: &mut World, object_id: i32) 
         .unwrap_or(&no_clan);
     // `NightStatModify.pump` reads `GameTimeTaskManager.isNight()`: Shadow
     // Sense (294) grants its accuracy only at night.
-    let night = crate::model::game_time::is_night_at(world.now_millis());
+    let night = data::model::game_time::is_night_at(world.now_millis());
     // `AbstractConditionalHpEffect` reads the live HP percentage, so this
     // recompute is also what turns Final Frenzy / Final Fortress on and off as
     // the bar crosses 30 %.
     let hp_percent = world
         .objects
-        .get_component::<crate::model::components::stats::Vitals>(&object_id)
-        .map(|v| crate::model::max_vitals::hp_percent_of(v.cur_hp, v.max_hp))
+        .get_component::<data::model::components::stats::Vitals>(&object_id)
+        .map(|v| data::model::max_vitals::hp_percent_of(v.cur_hp, v.max_hp))
         .unwrap_or(100);
     // `checkConditions(PASSIVE, _creature, _creature.getTarget())`, every
     // condition kind, against the current selection.
     let target = crate::game_loop::skills::conditions::passive_target(world, object_id);
-    let desired = crate::model::equip_conditions::conditioned_passive_buffs(
+    let desired = data::model::equip_conditions::conditioned_passive_buffs(
         &world.data,
         book,
         &[(&options.0, Some(&options.1)), (&clan.0, None)],

@@ -3,11 +3,11 @@ use super::magic_success_input;
 use crate::game_loop::helpers::send_sm_bare_to_player as send_sm;
 use crate::game_loop::helpers::send_to_player;
 use crate::game_loop::npc::npc_template;
-use crate::model::components::stats::Vitals;
-use crate::model::formulas;
-use crate::model::skill::Skill;
-use crate::network::server_packets;
 use crate::world::World;
+use data::model::components::stats::Vitals;
+use data::model::formulas;
+use data::model::skill::Skill;
+use network::server_packets;
 
 /// `handlers/effecthandlers/Spoil.java` + its `calcSuccess`
 /// (`Formulas.calcMagicSuccess`): mark a live monster spoiled so its `<spoil>`
@@ -17,7 +17,7 @@ use crate::world::World;
 /// `instant` — then non-monster/dead targets are rejected and an already-
 /// spoiled mob reports it.
 pub(crate) fn apply_spoil(world: &mut World, caster_oid: i32, target_oid: i32, skill: &Skill) {
-    use crate::model::npc::Npc;
+    use data::model::npc::Npc;
     use server_packets::sm_ids;
 
     // `calcSuccess` = `Formulas.calcMagicSuccess`, unconditional here — Spoil's
@@ -81,13 +81,13 @@ fn magic_succeeds(world: &mut World, caster_oid: i32, target_oid: i32, skill: &S
 /// slots or the weight, it stays on the mob (no message), and its death
 /// won't roll another.
 pub(crate) fn apply_plunder(world: &mut World, caster_oid: i32, target_oid: i32, skill: &Skill) {
-    use crate::model::npc::Npc;
+    use data::model::npc::Npc;
     use server_packets::sm_ids;
 
     if !magic_succeeds(world, caster_oid, target_oid, skill)
         || !world
             .objects
-            .has_component::<crate::model::Player>(&caster_oid)
+            .has_component::<data::model::Player>(&caster_oid)
     {
         return;
     }
@@ -164,7 +164,7 @@ pub(crate) fn sweep_fits(world: &World, caster_oid: i32, pending: &[(i32, i64)])
     let mut loot_weight = 0i64;
     let inventory = world
         .objects
-        .get_component::<crate::model::inventory::Inventory>(&caster_oid);
+        .get_component::<data::model::inventory::Inventory>(&caster_oid);
     for &(item_id, _) in pending {
         let template = world.data.item_data.get(item_id);
         let stackable = template.is_some_and(|t| t.is_stackable);
@@ -184,8 +184,8 @@ pub(crate) fn is_spoil_owner(world: &World, sweeper: i32, spoiler: i32) -> bool 
         || crate::game_loop::party::command_channel::is_in_looter_party(world, sweeper, spoiler)
 }
 
-use crate::network::server_packets::sm_ids::C1_HAS_OBTAINED_S2_BY_USING_SWEEPER;
-use crate::network::server_packets::sm_ids::C1_HAS_OBTAINED_S3_S2_S_BY_USING_SWEEPER;
+use network::server_packets::sm_ids::C1_HAS_OBTAINED_S2_BY_USING_SWEEPER;
+use network::server_packets::sm_ids::C1_HAS_OBTAINED_S3_S2_S_BY_USING_SWEEPER;
 
 /// The claimed sweep loot, item by item: the sweeper alone, or in a party
 /// `Party.distributeItem(player, item, true, monster)` — adena split between
@@ -204,7 +204,7 @@ fn hand_out_sweep(
     items: Vec<(i32, i64)>,
     solo_sweep: bool,
 ) {
-    use crate::model::components::space::Position;
+    use data::model::components::space::Position;
     use server_packets::SmParam;
     let corpse = world
         .objects
@@ -213,7 +213,7 @@ fn hand_out_sweep(
         .unwrap_or((0, 0));
     let party_id = world
         .objects
-        .get_component::<crate::model::components::social::PartyRef>(&caster_oid)
+        .get_component::<data::model::components::social::PartyRef>(&caster_oid)
         .map(|r| r.0);
     for (item_id, count) in items {
         // Sweep loot always enters the looter's inventory (Java `addItem`),
@@ -226,7 +226,7 @@ fn hand_out_sweep(
             }
             continue;
         };
-        if item_id == crate::data::item_data::ADENA_ID {
+        if item_id == data::item_data::ADENA_ID {
             // `distributeAdena(player, itemCount, target)`.
             crate::game_loop::party::distribute_item(
                 world, party_id, caster_oid, item_id, count, corpse,
@@ -277,7 +277,7 @@ fn grant_sweep(world: &mut World, looter: i32, item_id: i32, count: i64) {
             &[SmParam::ItemName(item_id)],
         )
     };
-    let src = crate::model::inventory::ItemInstance::detached(0, item_id, count, 0);
+    let src = data::model::inventory::ItemInstance::detached(0, item_id, count, 0);
     crate::game_loop::character::inventory::give_item_carrying(
         world, client_id, looter, item_id, count, &src, sm,
     );
@@ -289,12 +289,12 @@ fn grant_sweep(world: &mut World, looter: i32, item_id: i32, count: i64) {
 /// **silently** (`checkSpoilOwner(player, false)`,
 /// `checkInventorySlotsAndWeight(…, false, false)`) and distributes the items.
 pub(crate) fn apply_sweeper(world: &mut World, caster_oid: i32, target_oid: i32) {
-    use crate::model::npc::Npc;
+    use data::model::npc::Npc;
 
     // `!effector.isPlayer() || !effected.isAttackable()`.
     if !world
         .objects
-        .has_component::<crate::model::Player>(&caster_oid)
+        .has_component::<data::model::Player>(&caster_oid)
         || !npc_template(world, target_oid).is_some_and(|t| t.is_attackable_class())
     {
         return;
@@ -338,8 +338,8 @@ pub(crate) fn apply_sweeper(world: &mut World, caster_oid: i32, target_oid: i32)
 /// false)`, silent), before the roll: the item-skill path that cast the sow
 /// skill never consumes it, a `SEED` item having no consume skill.
 pub(crate) fn apply_sow(world: &mut World, caster_oid: i32, target_oid: i32) {
-    use crate::model::Player;
-    use crate::model::npc::Npc;
+    use data::model::Player;
+    use data::model::npc::Npc;
     use server_packets::sm_ids;
 
     let Some(player_level) = world
@@ -445,7 +445,7 @@ pub(crate) fn apply_sow(world: &mut World, caster_oid: i32, target_oid: i32) {
     };
     match world
         .objects
-        .get_component::<crate::model::components::social::PartyRef>(&caster_oid)
+        .get_component::<data::model::components::social::PartyRef>(&caster_oid)
         .map(|p| p.0)
     {
         Some(party_id) => {
@@ -494,8 +494,8 @@ pub(crate) fn calc_sow_success(
 /// harvester in the "S2 S1" one, and gives the party line its count before the
 /// item; here both go by the crop and its count, as they mean to.
 pub(crate) fn apply_harvesting(world: &mut World, caster_oid: i32, target_oid: i32) {
-    use crate::model::Player;
-    use crate::model::npc::Npc;
+    use data::model::Player;
+    use data::model::npc::Npc;
     use server_packets::sm_ids;
 
     let Some(player_level) = world
@@ -555,7 +555,7 @@ pub(crate) fn apply_harvesting(world: &mut World, caster_oid: i32, target_oid: i
     // `party.broadcastToPartyMembers(player, sm)`: everyone but the harvester.
     let Some(party_id) = world
         .objects
-        .get_component::<crate::model::components::social::PartyRef>(&caster_oid)
+        .get_component::<data::model::components::social::PartyRef>(&caster_oid)
         .map(|p| p.0)
     else {
         return;
@@ -615,7 +615,7 @@ pub(crate) fn apply_consume_body(world: &mut World, caster_oid: i32, target_oid:
     }
     if world
         .objects
-        .has_component::<crate::model::Player>(&caster_oid)
+        .has_component::<data::model::Player>(&caster_oid)
         && crate::game_loop::combat::target::current(world, caster_oid) != Some(target_oid)
     {
         return;

@@ -4,8 +4,8 @@
 
 use super::*;
 use crate::game_loop::combat::death::{self, shilens_breath};
-use crate::model::skill::effects::SkillEffect;
-use crate::network::server_packets::sm_ids;
+use data::model::skill::effects::SkillEffect;
+use network::server_packets::sm_ids;
 
 const VICTIM: i32 = 3001;
 const MOB: i32 = NPC_OID + 40;
@@ -84,7 +84,7 @@ fn the_carriers_parse() {
     // Noblesse Fortune: `deathPenalty -100` against raids.
     assert!(effects_of(1325).iter().any(|e| matches!(
         e,
-        SkillEffect::ReduceDropPenalty { death_penalty_mul, kind: crate::model::skill::ReduceDropKind::Raid, .. }
+        SkillEffect::ReduceDropPenalty { death_penalty_mul, kind: data::model::skill::ReduceDropKind::Raid, .. }
             if *death_penalty_mul == 0.0
     )));
 }
@@ -146,7 +146,7 @@ fn a_player_killer_afflicts_only_the_negative_reputation() {
     assert_eq!(shilens_breath::level(&world, VICTIM), 0);
     world
         .objects
-        .get_component_mut::<crate::model::Player>(&VICTIM)
+        .get_component_mut::<data::model::Player>(&VICTIM)
         .unwrap()
         .reputation = -100;
     shilens_breath::on_death(&mut world, VICTIM, 3002);
@@ -198,7 +198,7 @@ fn divinity_forces_the_hp_cp_heal_crit() {
 /// Mark Retriever hits only a target that loses the named mark to it.
 #[test]
 fn mark_retriever_strips_the_mark_and_hits() {
-    use crate::model::components::stats::Vitals;
+    use data::model::components::stats::Vitals;
     let (mut world, mut rx) = world_with_victim();
     add_test_npc(&mut world, MOB, 20001, "Monster", 80, 50, 0, 0);
     if let Some(v) = world.objects.get_component_mut::<Vitals>(&MOB) {

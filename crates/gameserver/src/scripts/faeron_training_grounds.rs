@@ -15,8 +15,8 @@
 //! is alive.
 
 use crate::game_loop::quests::{QuestCtx, QuestScript};
-use crate::network::server_packets::quest_sounds;
 use crate::scripts::q10735_a_special_power::KILL_COUNT;
+use network::server_packets::quest_sounds;
 
 const FLOATO: i32 = 27526;
 const FLOATO2: i32 = 27531;

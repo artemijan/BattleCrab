@@ -7,9 +7,9 @@
 
 use super::*;
 
-use crate::model::components::stats::Vitals;
-use crate::model::components::summons::PetOf;
 use crate::scripts::baby_pets;
+use data::model::components::stats::Vitals;
+use data::model::components::summons::PetOf;
 
 const OWNER: i32 = 9901;
 const CID: u32 = 1;
@@ -21,7 +21,7 @@ fn baby_pet_world() -> (World, UnboundedReceiver<bytes::Bytes>) {
     let (mut world, ..) = test_world();
     world.data.skill_data = dist::skills_owned();
     world.id_pool = 0x5000_0000..0x5000_0200;
-    let mut t = crate::data::npc_data::default_template(BABY_BUFFALO);
+    let mut t = data::npc_data::default_template(BABY_BUFFALO);
     t.type_name = "Pet".into();
     t.name = "Baby Buffalo".into();
     t.level = 55;
@@ -31,7 +31,7 @@ fn baby_pet_world() -> (World, UnboundedReceiver<bytes::Bytes>) {
     world
         .data
         .pet_data
-        .insert_for_test(crate::data::pet_data::PetTemplate {
+        .insert_for_test(data::pet_data::PetTemplate {
             npc_id: BABY_BUFFALO,
             item_id: BUFFALO_COLLAR,
             food: vec![2515],
@@ -39,7 +39,7 @@ fn baby_pet_world() -> (World, UnboundedReceiver<bytes::Bytes>) {
             load: 54_510,
             levels: [(
                 55,
-                crate::data::pet_data::PetLevel {
+                data::pet_data::PetLevel {
                     max_meal: 300,
                     ..Default::default()
                 },
@@ -48,12 +48,12 @@ fn baby_pet_world() -> (World, UnboundedReceiver<bytes::Bytes>) {
             .collect(),
             sync_level: false,
             skills: vec![
-                crate::data::pet_data::PetSkillLearn {
+                data::pet_data::PetSkillLearn {
                     skill_id: 4717,
                     skill_level: 0,
                     min_level: 1,
                 },
-                crate::data::pet_data::PetSkillLearn {
+                data::pet_data::PetSkillLearn {
                     skill_id: 4718,
                     skill_level: 0,
                     min_level: 1,
@@ -236,8 +236,8 @@ const BUFFER_OID: i32 = 5401;
 fn buffer_world() -> (World, UnboundedReceiver<bytes::Bytes>) {
     let (mut world, ..) = test_world();
     world.data.skill_data = dist::skills_owned();
-    world.data.root = crate::data::DIST_GAME.to_string();
-    let mut t = crate::data::npc_data::default_template(BUFFER_NPC);
+    world.data.root = data::DIST_GAME.to_string();
+    let mut t = data::npc_data::default_template(BUFFER_NPC);
     t.type_name = "Npc".into();
     t.name = "Olympiad Buffer".into();
     world.data.npc_data.insert_for_test(t);

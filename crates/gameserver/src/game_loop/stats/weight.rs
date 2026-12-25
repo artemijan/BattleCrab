@@ -12,13 +12,13 @@
 //! [`expertise::refresh_expertise_penalty`], and it is built the same
 //! way — swap a passive buff, then resend `EtcStatusUpdate` + `UserInfo`.
 
-use crate::model::Player;
-use crate::model::components;
+use data::model::Player;
+use data::model::components;
 
-use crate::model::inventory::{Inventory, total_load};
-use crate::model::skill::active_buff::ActiveBuff;
-use crate::model::skill::effects::StatModifierEffect;
 use crate::world::World;
+use data::model::inventory::{Inventory, total_load};
+use data::model::skill::active_buff::ActiveBuff;
+use data::model::skill::effects::StatModifierEffect;
 
 /// Java `CommonSkill.WEIGHT_PENALTY`.
 pub(crate) const WEIGHT_PENALTY_SKILL: i32 = 4270;
@@ -49,7 +49,7 @@ pub(crate) fn max_load(world: &World, object_id: i32) -> i32 {
     {
         let Some(t) = world
             .objects
-            .get_component::<crate::model::npc::Npc>(&object_id)
+            .get_component::<data::model::npc::Npc>(&object_id)
             .and_then(|n| n.template(&world.data))
         else {
             return 0;
@@ -76,19 +76,19 @@ fn max_load_for(world: &World, con: i32, mods: Option<&components::stats::StatMo
     // Holding 418, Super Haste 7029 all pump it as `PER`).
     let base_load =
         (bonus * BASE_LOAD_PER_CON_BONUS * world.cfg.character.alt_weight_limit).floor();
-    modified(mods, crate::model::stats::Stat::WeightLimit, base_load) as i32
+    modified(mods, data::model::stats::Stat::WeightLimit, base_load) as i32
 }
 
 /// [`max_load`] for a character still being loaded (the `EnterWorld` burst
 /// goes out before the entity exists): its CON and the modifier maps of its
 /// load-time passives.
-pub(crate) fn max_load_at_load(world: &World, bundle: &crate::model::PlayerData) -> i32 {
+pub(crate) fn max_load_at_load(world: &World, bundle: &data::model::PlayerData) -> i32 {
     max_load_for(world, bundle.base_stats.con, Some(&bundle.stat_modifiers))
 }
 
 /// Java `CreatureStat.getValue(stat, base)` for the two stats this module
 /// reads: `(base + add) × mul`, identity when the creature carries neither.
-fn stat_value(world: &World, object_id: i32, stat: crate::model::stats::Stat, base: f64) -> f64 {
+fn stat_value(world: &World, object_id: i32, stat: data::model::stats::Stat, base: f64) -> f64 {
     modified(
         world
             .objects
@@ -100,7 +100,7 @@ fn stat_value(world: &World, object_id: i32, stat: crate::model::stats::Stat, ba
 
 fn modified(
     mods: Option<&components::stats::StatModifiers>,
-    stat: crate::model::stats::Stat,
+    stat: data::model::stats::Stat,
     base: f64,
 ) -> f64 {
     let Some(mods) = mods else {
@@ -126,7 +126,7 @@ pub(crate) fn bonus_weight_penalty(world: &World, object_id: i32) -> i64 {
     stat_value(
         world,
         object_id,
-        crate::model::stats::Stat::WeightPenalty,
+        data::model::stats::Stat::WeightPenalty,
         1.0,
     ) as i64
 }
@@ -175,7 +175,7 @@ fn weight_band(load: i64, max: i32, bonus: i64, diet: bool) -> components::stats
 /// burst (`UserInfo`, `EtcStatusUpdate`) already carries them. `_dietMode` is
 /// off at load: a GM's startup diet comes with `EnterWorld`'s own
 /// `refreshOverloaded(true)`.
-pub(crate) fn apply_at_load(world: &World, bundle: &mut crate::model::PlayerData) {
+pub(crate) fn apply_at_load(world: &World, bundle: &mut data::model::PlayerData) {
     let max = max_load_at_load(world, bundle);
     if max <= 0 {
         return;
@@ -183,7 +183,7 @@ pub(crate) fn apply_at_load(world: &World, bundle: &mut crate::model::PlayerData
     let load = total_load(&bundle.inventory, &world.data);
     let bonus = modified(
         Some(&bundle.stat_modifiers),
-        crate::model::stats::Stat::WeightPenalty,
+        data::model::stats::Stat::WeightPenalty,
         1.0,
     ) as i64;
     let band = weight_band(load, max, bonus, false);
@@ -245,7 +245,7 @@ pub(crate) fn refresh_weight_penalty(world: &mut World, object_id: i32) {
     };
     let diet = world
         .objects
-        .get_component::<crate::model::components::player::AdminFlags>(&object_id)
+        .get_component::<data::model::components::player::AdminFlags>(&object_id)
         .is_some_and(|f| f.diet);
     let band = weight_band(load, max, bonus_weight_penalty(world, object_id), diet);
     let level = band.level;
@@ -317,11 +317,11 @@ pub(crate) fn refresh_pet_weight_penalty(world: &mut World, pet_oid: i32) {
     }
     let load = world
         .objects
-        .get_component::<crate::model::inventory::PetInventory>(&owner)
+        .get_component::<data::model::inventory::PetInventory>(&owner)
         .map_or(0, |pi| total_load(&pi.0, &world.data));
     let diet = world
         .objects
-        .get_component::<crate::model::components::player::AdminFlags>(&owner)
+        .get_component::<data::model::components::player::AdminFlags>(&owner)
         .is_some_and(|f| f.diet);
     // `(getCurrentLoad() - getBonusWeightPenalty()) * 1000 / maxLoad`.
     let level = penalty_level(load - bonus_weight_penalty(world, pet_oid), max, diet);
@@ -368,7 +368,7 @@ pub(crate) fn is_overloaded(world: &World, object_id: i32) -> bool {
     }
     if world
         .objects
-        .get_component::<crate::model::components::player::AdminFlags>(&object_id)
+        .get_component::<data::model::components::player::AdminFlags>(&object_id)
         .is_some_and(|f| f.diet)
     {
         return false; // `//diet` — the GM immunity
@@ -409,7 +409,7 @@ pub(crate) fn current_penalty(world: &World, object_id: i32) -> i32 {
     };
     let diet = world
         .objects
-        .get_component::<crate::model::components::player::AdminFlags>(&object_id)
+        .get_component::<data::model::components::player::AdminFlags>(&object_id)
         .is_some_and(|f| f.diet);
     // `refreshOverloaded`'s `getCurrentLoad() - getBonusWeightPenalty()`.
     let load = (total_load(inv, &world.data) - bonus_weight_penalty(world, object_id)).max(0);
@@ -430,9 +430,9 @@ pub(crate) fn inventory_limit(world: &World, object_id: i32) -> i32 {
     else {
         return base;
     };
-    crate::model::stat_finalize::finalize(
+    data::model::stat_finalize::finalize(
         mods,
-        crate::model::stats::Stat::InventoryNormal,
+        data::model::stats::Stat::InventoryNormal,
         base as f64,
     ) as i32
 }
@@ -475,7 +475,7 @@ pub(crate) fn validate_weight(world: &World, object_id: i32, added: i64) -> bool
     };
     let diet = world
         .objects
-        .get_component::<crate::model::components::player::AdminFlags>(&object_id)
+        .get_component::<data::model::components::player::AdminFlags>(&object_id)
         .is_some_and(|f| f.diet);
     if player.is_gm(&world.data) && diet {
         return true;

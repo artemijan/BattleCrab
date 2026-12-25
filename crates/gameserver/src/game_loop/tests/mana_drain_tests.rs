@@ -7,9 +7,9 @@
 //! landed but did none of the up-front damage.
 
 use super::*;
-use crate::model::formulas;
-use crate::model::formulas::magic::MagicFailure;
-use crate::model::skill::effects::SkillEffect;
+use data::model::formulas;
+use data::model::formulas::magic::MagicFailure;
+use data::model::skill::effects::SkillEffect;
 
 // ---------------------------------------------------------------------------
 // calcManaDam
@@ -343,11 +343,11 @@ fn the_two_debuffs_and_the_two_nukes_differ_in_badness() {
 #[test]
 fn a_resisted_mana_drain_rolls_once_and_wakes_its_target() {
     use crate::game_loop::skills::abnormal::has_buff;
-    use crate::model::skill::Skill;
-    use crate::model::skill::effects::StatModifierEffect;
-    use crate::model::skill::target::OperateType;
-    use crate::model::stats::{Stat, StatModifierType};
     use commons::system_messages::generated::DAMAGE_IS_DECREASED_BECAUSE_C1_RESISTED_C2_S_MAGIC;
+    use data::model::skill::Skill;
+    use data::model::skill::effects::StatModifierEffect;
+    use data::model::skill::target::OperateType;
+    use data::model::stats::{Stat, StatModifierType};
 
     let (mut world, _db_rx, _link_rx) = combat_test_world();
     let mut a_rx = ingame_caster(&mut world, 1, 3001, 0, 0);

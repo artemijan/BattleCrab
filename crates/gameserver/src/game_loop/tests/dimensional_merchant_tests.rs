@@ -1,10 +1,10 @@
 //! The Dimensional Merchant and the premium-item mailbox (R12).
 
 use super::*;
-use crate::model::components::player::LastFolkNpc;
-use crate::model::components::social::{PremiumItem, PremiumItems};
-use crate::network::client_packets::ex_opcodes as exop;
-use crate::network::server_packets::sm_ids;
+use data::model::components::player::LastFolkNpc;
+use data::model::components::social::{PremiumItem, PremiumItems};
+use network::client_packets::ex_opcodes as exop;
+use network::server_packets::sm_ids;
 
 const PLAYER: i32 = 7901;
 const MERCHANT: i32 = 32478;

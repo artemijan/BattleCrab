@@ -8,8 +8,8 @@ use crate::game_loop::npc::bosses::grand_boss;
 use crate::game_loop::npc::bosses::grand_boss::{ANAKIM, LILITH};
 use crate::game_loop::npc::npc_do_die;
 use crate::game_loop::space::position::{pos_of, set_position};
-use crate::model::components::combat::Casting;
 use crate::scripts::anakim_and_lilith::returns_in;
+use data::model::components::combat::Casting;
 
 const REMNANT: i32 = 19490;
 const Q667: &str = "Q00667_HowToCoverShilensEyes";

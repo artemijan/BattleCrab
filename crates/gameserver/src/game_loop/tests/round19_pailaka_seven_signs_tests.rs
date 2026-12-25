@@ -5,9 +5,9 @@
 
 use super::*;
 use crate::game_loop::space::instances;
-use crate::model::components::social::Quests;
-use crate::model::components::space::InMovie;
-use crate::model::quest::{QuestState, state};
+use data::model::components::social::Quests;
+use data::model::components::space::InMovie;
+use data::model::quest::{QuestState, state};
 
 const PLAYER: i32 = 7319;
 

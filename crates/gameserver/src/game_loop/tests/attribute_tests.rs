@@ -5,14 +5,14 @@
 
 use super::*;
 
-use crate::model::components::skills::Buffs;
-use crate::model::components::stats::Vitals;
-use crate::model::formulas::land_rate::calc_attribute_bonus;
-use crate::model::skill::active_buff::ActiveBuff;
-use crate::model::skill::effects::{SkillEffect, StatModifierEffect};
-use crate::model::skill::target::{OperateType, TargetType};
-use crate::model::skill::{BuffSlot, Skill};
-use crate::model::stats::{Element, Stat, StatModifierType};
+use data::model::components::skills::Buffs;
+use data::model::components::stats::Vitals;
+use data::model::formulas::land_rate::calc_attribute_bonus;
+use data::model::skill::active_buff::ActiveBuff;
+use data::model::skill::effects::{SkillEffect, StatModifierEffect};
+use data::model::skill::target::{OperateType, TargetType};
+use data::model::skill::{BuffSlot, Skill};
+use data::model::stats::{Element, Stat, StatModifierType};
 
 const CASTER: i32 = 2001;
 const CID: u32 = 1;
@@ -20,7 +20,7 @@ const CID: u32 = 1;
 /// A template with a chosen fire resistance, sturdy enough to survive the
 /// comparisons (deep HP, real m.def so a test nuke doesn't one-shot).
 fn register_mob(world: &mut World, npc_id: i32, fire_res: i32) {
-    let mut t = crate::data::npc_data::default_template(npc_id);
+    let mut t = data::npc_data::default_template(npc_id);
     t.type_name = "Monster".into();
     t.level = 5;
     t.base_hp_max = 100_000.0;
@@ -255,8 +255,8 @@ fn holy_weapon_colors_an_attributeless_skill() {
 #[test]
 fn an_elemental_buff_reaches_plain_auto_attacks() {
     use crate::game_loop::combat;
-    use crate::model::components::stats::Vitals;
-    use crate::model::stats::Stat;
+    use data::model::components::stats::Vitals;
+    use data::model::stats::Stat;
 
     const ATTACKER: i32 = 8801;
     const TARGET: i32 = NPC_OID;

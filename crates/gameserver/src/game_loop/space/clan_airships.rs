@@ -30,12 +30,12 @@ use crate::game_loop::helpers;
 use crate::game_loop::space::airships::{
     self, AirShip, PathPoint, add_passenger, current_position, is_moving, ship_of,
 };
-use crate::model::Player;
-use crate::model::boat::InVehicle;
-use crate::model::ticks::ms_to_ticks;
-use crate::network::server_packets::{self as sp, SmParam, sm_ids};
 use crate::scheduler::ScheduledTask;
 use crate::world::World;
+use data::model::Player;
+use data::model::boat::InVehicle;
+use data::model::ticks::ms_to_ticks;
+use network::server_packets::{self as sp, SmParam, sm_ids};
 
 /// `ControllableAirShip`: `LOW_FUEL`, and `getNewAirShip`'s `setMaxFuel(600)`.
 const LOW_FUEL: i32 = 40;
@@ -227,7 +227,7 @@ pub(crate) fn has_air_ship(world: &World, owner: i32) -> bool {
 pub(crate) fn store(world: &mut World, owner: i32, fuel: i32) {
     if let Some(f) = world.air_ship_licenses.get_mut(&owner) {
         *f = fuel;
-        let _ = world.db.send(crate::db::DbCommand::SaveAirShip {
+        let _ = world.db.send(db::DbCommand::SaveAirShip {
             owner_id: owner,
             fuel,
         });
@@ -240,7 +240,7 @@ fn register_license(world: &mut World, owner: i32) {
         return;
     }
     world.air_ship_licenses.insert(owner, MAX_FUEL);
-    let _ = world.db.send(crate::db::DbCommand::SaveAirShip {
+    let _ = world.db.send(db::DbCommand::SaveAirShip {
         owner_id: owner,
         fuel: MAX_FUEL,
     });
@@ -626,7 +626,7 @@ fn helm_refusal(world: &World, player: i32, too_far: bool) -> Option<i16> {
     }
     if world
         .objects
-        .has_component::<crate::model::components::combat::Casting>(&player)
+        .has_component::<data::model::components::combat::Casting>(&player)
     {
         return Some(sm_ids::YOU_CANNOT_CONTROL_THE_HELM_WHILE_USING_A_SKILL);
     }

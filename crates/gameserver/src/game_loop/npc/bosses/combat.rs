@@ -57,7 +57,7 @@ pub(crate) fn hp_quarter(cur: f64, max: f64) -> usize {
 pub(crate) fn strider_needs_debuff(world: &World, attacker_oid: i32) -> bool {
     let on_strider = world
         .objects
-        .get_component::<crate::model::Player>(&attacker_oid)
+        .get_component::<data::model::Player>(&attacker_oid)
         .is_some_and(|p| p.mount_type == MOUNT_STRIDER);
     on_strider && !crate::game_loop::skills::abnormal::has_buff(world, attacker_oid, ANTI_STRIDER)
 }

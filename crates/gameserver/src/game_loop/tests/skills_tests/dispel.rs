@@ -773,7 +773,7 @@ fn dispel_strips_a_summon_buff() {
     let (mut world, ..) = cast_test_world();
     let _rx = ingame_caster(&mut world, 1, 3001, 0, 0);
     // Register a servitor template and summon one.
-    let mut t = crate::data::npc_data::default_template(14799);
+    let mut t = data::npc_data::default_template(14799);
     t.type_name = "Servitor".into();
     t.base_hp_max = 400.0;
     t.base_mp_max = 200.0;

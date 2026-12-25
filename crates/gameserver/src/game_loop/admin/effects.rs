@@ -17,11 +17,11 @@ use crate::game_loop::npc;
 use crate::game_loop::npc::is_creature;
 use crate::game_loop::space::distance::within_2d_xy;
 use crate::game_loop::space::position::maybe_position;
-use crate::model::Player;
-use crate::model::components::space::Position;
-use crate::network::server_packets::{self, sm_ids};
 use crate::session::ClientSession;
 use crate::world::World;
+use data::model::Player;
+use data::model::components::space::Position;
+use network::server_packets::{self, sm_ids};
 
 /// Port of `AdminEffects.performSocial` — broadcast a `SocialAction` on
 /// `target`, gated by the same action-id ranges (NPCs 1..=20, players 2..=18 or
@@ -34,7 +34,7 @@ fn perform_social(world: &World, action: i32, target: i32, gm_client_id: u32) ->
     }
     let is_npc = world
         .objects
-        .has_component::<crate::model::npc::Npc>(&target);
+        .has_component::<data::model::npc::Npc>(&target);
     // (Java also rejects `Chest` NPCs outright; no Chest type exists here.)
     if is_npc && !(1..=20).contains(&action) {
         send_sm_bare_to_client(world, gm_client_id, sm_ids::NOTHING_HAPPENED);
@@ -129,7 +129,7 @@ fn creatures_in_range(world: &World, center: &Position, radius: i32, exclude: i3
             }
         }
     }
-    let region = crate::model::region::region_of(center.x, center.y, center.z);
+    let region = data::model::region::region_of(center.x, center.y, center.z);
     for oid in world.npcs_visible_from(region) {
         if world
             .objects
@@ -323,7 +323,7 @@ pub(super) fn admin_setteam(
             crate::game_loop::servitor::broadcast_team_to_summons(world, target);
         } else if let Some(n) = world
             .objects
-            .get_component_mut::<crate::model::npc::Npc>(&target)
+            .get_component_mut::<data::model::npc::Npc>(&target)
         {
             n.team = team;
             // The aura rides `NpcInfo`, so the whole packet is re-sent.
@@ -363,7 +363,7 @@ fn players_in_radius(world: &World, origin: &Position, radius: f64) -> Vec<i32> 
 pub(super) fn admin_settargetable(world: &mut World, object_id: i32) {
     let mut flags = world
         .objects
-        .get_component::<crate::model::components::player::AdminFlags>(&object_id)
+        .get_component::<data::model::components::player::AdminFlags>(&object_id)
         .copied()
         .unwrap_or_default();
     flags.untargetable = !flags.untargetable;
@@ -397,8 +397,7 @@ pub(super) fn admin_para(world: &mut World, object_id: i32, args: &[&str], on: b
     } else {
         "FLESH_STONE"
     };
-    let ave =
-        crate::model::skill::abnormal::abnormal_visual_client_id(ave_name).expect("known AVE");
+    let ave = data::model::skill::abnormal::abnormal_visual_client_id(ave_name).expect("known AVE");
     let targets: Vec<i32> = if all {
         let Some(origin) = maybe_position(world, object_id) else {
             return;
@@ -423,7 +422,7 @@ pub(super) fn admin_para(world: &mut World, object_id: i32, args: &[&str], on: b
         }
         let mut flags = world
             .objects
-            .get_component::<crate::model::components::player::AdminFlags>(target)
+            .get_component::<data::model::components::player::AdminFlags>(target)
             .copied()
             .unwrap_or_default();
         flags.paralyzed = on;
@@ -442,7 +441,7 @@ pub(super) fn admin_para(world: &mut World, object_id: i32, args: &[&str], on: b
 /// throws into an empty catch).
 pub(super) fn admin_bighead(world: &mut World, object_id: i32, on: bool) {
     let ave =
-        crate::model::skill::abnormal::abnormal_visual_client_id("BIG_HEAD").expect("known AVE");
+        data::model::skill::abnormal::abnormal_visual_client_id("BIG_HEAD").expect("known AVE");
     let Some(target) = target::current(world, object_id).filter(|&t| is_creature(world, t)) else {
         return;
     };
@@ -452,7 +451,7 @@ pub(super) fn admin_bighead(world: &mut World, object_id: i32, on: bool) {
 
 /// Pin/unpin one GM abnormal visual (the `//ave_abnormal` storage).
 fn set_admin_visual(world: &mut World, target: i32, ave: i16, on: bool) {
-    use crate::model::components::player::AdminVisuals;
+    use data::model::components::player::AdminVisuals;
     match world.objects.get_component_mut::<AdminVisuals>(&target) {
         Some(v) => {
             if on {
@@ -610,7 +609,7 @@ pub(crate) fn play_movie(world: &mut World, object_id: i32, movie_id: i32) {
 /// still counts toward the vote), and an Esc vote of half the viewers ends it
 /// for all of them.
 pub(crate) fn play_movie_group(world: &mut World, players: &[i32], movie_id: i32) {
-    use crate::model::components::space::InMovie;
+    use data::model::components::space::InMovie;
 
     let escapable = MOVIES
         .iter()
@@ -644,7 +643,7 @@ pub(crate) fn play_movie_group(world: &mut World, players: &[i32], movie_id: i32
             send_to_client(
                 world,
                 client_id,
-                crate::network::enter_world::ex_start_scene_player(movie_id),
+                network::enter_world::ex_start_scene_player(movie_id),
             );
         }
     }
@@ -664,7 +663,7 @@ pub(crate) fn handle_end_scene_player(world: &mut World, client_id: u32, ex_body
     };
     let matches = world
         .objects
-        .get_component::<crate::model::components::space::InMovie>(&object_id)
+        .get_component::<data::model::components::space::InMovie>(&object_id)
         .is_some_and(|m| movie_id != 0 && m.movie_id == movie_id);
     if matches {
         stop_movie(world, client_id, object_id);
@@ -681,7 +680,7 @@ pub(crate) fn handle_end_scene_player(world: &mut World, client_id: u32, ex_body
 /// null holder, one that was in another movie has *that* one stopped (J,
 /// fixed): only the viewers still in this movie are stopped.
 pub(crate) fn handle_escape_scene(world: &mut World, client_id: u32) {
-    use crate::model::components::space::InMovie;
+    use data::model::components::space::InMovie;
 
     let Some(object_id) = world.player_oid(client_id) else {
         return;
@@ -721,7 +720,7 @@ pub(crate) fn handle_escape_scene(world: &mut World, client_id: u32) {
 fn stop_movie(world: &mut World, client_id: u32, object_id: i32) {
     let movie_id = world
         .objects
-        .get_component::<crate::model::components::space::InMovie>(&object_id)
+        .get_component::<data::model::components::space::InMovie>(&object_id)
         .map(|m| m.movie_id);
     let Some(movie_id) = movie_id else {
         return;
@@ -729,11 +728,11 @@ fn stop_movie(world: &mut World, client_id: u32, object_id: i32) {
     send_to_client(
         world,
         client_id,
-        crate::network::enter_world::ex_stop_scene_player(movie_id),
+        network::enter_world::ex_stop_scene_player(movie_id),
     );
     world
         .objects
-        .remove_component::<crate::model::components::space::InMovie>(&object_id);
+        .remove_component::<data::model::components::space::InMovie>(&object_id);
 }
 
 /// `//event_trigger <id> [true|false]` — toggle a client emitter for everyone
@@ -753,7 +752,7 @@ pub(super) fn admin_event_trigger(
         send_message(world, client_id, "Usage: //event_trigger id [true | false]");
         return;
     };
-    let pkt = crate::network::enter_world::event_trigger(id, enabled);
+    let pkt = network::enter_world::event_trigger(id, enabled);
     broadcast::broadcast_including_self(world, object_id, &pkt);
 }
 
@@ -769,7 +768,7 @@ pub(super) fn admin_set_displayeffect(
 ) {
     // Java checks the NPC target before reading the id.
     let Some(target) = target::current(world, object_id)
-        .filter(|t| world.objects.has_component::<crate::model::npc::Npc>(t))
+        .filter(|t| world.objects.has_component::<data::model::npc::Npc>(t))
     else {
         send_sm_bare_to_client(world, client_id, sm_ids::INVALID_TARGET);
         return;
@@ -786,7 +785,7 @@ pub(super) fn admin_set_displayeffect(
 pub(crate) fn set_display_effect(world: &mut World, npc_oid: i32, state: i32) {
     if let Some(n) = world
         .objects
-        .get_component_mut::<crate::model::npc::Npc>(&npc_oid)
+        .get_component_mut::<data::model::npc::Npc>(&npc_oid)
     {
         n.display_effect = state;
     }
@@ -798,7 +797,7 @@ pub(crate) fn set_display_effect(world: &mut World, npc_oid: i32, state: i32) {
         world,
         region,
         instance,
-        &crate::network::enter_world::ex_change_npc_state(npc_oid, state),
+        &network::enter_world::ex_change_npc_state(npc_oid, state),
     );
 }
 

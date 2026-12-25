@@ -5,8 +5,8 @@
 //! Tonic, and five tonics made from it. F216.
 
 use crate::game_loop::quests::{QuestCtx, QuestScript, QuestType};
-use crate::model::quest::state;
-use crate::network::server_packets::quest_sounds;
+use data::model::quest::state;
+use network::server_packets::quest_sounds;
 
 const QUEST_NAME: &str = "Q00466_PlacingMySmallPower";
 

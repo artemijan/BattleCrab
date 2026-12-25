@@ -5,7 +5,7 @@
 //! a bare talk gets nothing), to Salvation's landing points.
 
 use crate::game_loop::quests::{QuestCtx, QuestScript};
-use crate::model::components::combat::AttackState;
+use data::model::components::combat::AttackState;
 
 const ORAHOCHIN: i32 = 32111;
 const GARIACHIN: i32 = 32112;

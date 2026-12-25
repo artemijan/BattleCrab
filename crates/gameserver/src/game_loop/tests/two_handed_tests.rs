@@ -5,12 +5,12 @@
 //! Both conditions are separate axes: a one-handed mace fails the slot test
 //! even though it passes the weapon-type one.
 
-use crate::model::skill::effects::SkillEffect;
-use crate::model::stats::Stat;
+use data::model::skill::effects::SkillEffect;
+use data::model::stats::Stat;
 
 /// The `(stat, weapon_mask_set, two_handed)` triples a skill contributes.
 fn conditioned(
-    skills: &crate::data::skill_data::SkillData,
+    skills: &data::skill_data::SkillData,
     id: i32,
     level: i32,
 ) -> Vec<(Stat, bool, bool)> {
@@ -142,8 +142,8 @@ fn the_slot_condition_reads_the_weapon_bodypart() {
     // one-handed one is not — the premise the condition rests on.
     let first_in_slot =
         |slot: i64| (1..=1000).find(|&id| items.get(id).is_some_and(|t| t.body_part == slot));
-    let two_handed = first_in_slot(crate::data::item_data::SLOT_LR_HAND);
-    let one_handed = first_in_slot(crate::data::item_data::SLOT_R_HAND);
+    let two_handed = first_in_slot(data::item_data::SLOT_LR_HAND);
+    let one_handed = first_in_slot(data::item_data::SLOT_R_HAND);
     assert!(two_handed.is_some(), "the dist has two-handed weapons");
     assert!(
         one_handed.is_some(),
@@ -171,7 +171,7 @@ fn an_unconditioned_modifier_is_not_two_handed_gated() {
 /// without breaking every literal. An unconditioned modifier is the default.
 #[test]
 fn stat_modifier_default_is_unconditioned() {
-    let d = crate::model::skill::effects::StatModifierEffect::default();
+    let d = data::model::skill::effects::StatModifierEffect::default();
     assert_eq!(d.armor_condition, 0);
     assert_eq!(d.weapon_condition, 0);
     assert!(!d.two_handed);

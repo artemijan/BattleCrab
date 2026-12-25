@@ -8,13 +8,13 @@
 
 use super::*;
 
-use crate::data::option_data::{OptionEntry, OptionSkillType, OptionTrigger};
 use crate::game_loop::character::inventory::item_id_of;
 use crate::game_loop::commerce::multisell;
-use crate::model::components::skills::{Buffs, OptionSkills, OptionTriggers, SkillBook};
-use crate::model::skill::Skill;
-use crate::model::skill::effects::SkillEffect;
-use crate::model::skill::target::TargetType;
+use data::model::components::skills::{Buffs, OptionSkills, OptionTriggers, SkillBook};
+use data::model::skill::Skill;
+use data::model::skill::effects::SkillEffect;
+use data::model::skill::target::TargetType;
+use data::option_data::{OptionEntry, OptionSkillType, OptionTrigger};
 
 const PLAYER: i32 = 8001;
 const CID: u32 = 1;
@@ -27,7 +27,7 @@ const PROC: i32 = 9911;
 
 fn augment_world() -> (World, db::CmdRx, UnboundedReceiver<LoginLinkCommand>) {
     let (mut world, db, l) = combat_test_world();
-    let mut t = crate::data::npc_data::default_template(MOB_ID);
+    let mut t = data::npc_data::default_template(MOB_ID);
     t.type_name = "Monster".into();
     t.name = "Dummy".into();
     t.level = 5;
@@ -96,11 +96,11 @@ fn equip_augmented(
     rx: &mut UnboundedReceiver<bytes::Bytes>,
     options: [i32; 2],
 ) -> i32 {
-    use crate::data::item_data::SLOT_R_HAND;
-    use crate::data::item_data::kinds::{CrystalType, ItemHandler, ItemKind};
-    use crate::data::item_data::template::{ItemStats, ItemTemplate};
-    use crate::model::inventory::Inventory;
-    use crate::model::stats::Stat;
+    use data::item_data::SLOT_R_HAND;
+    use data::item_data::kinds::{CrystalType, ItemHandler, ItemKind};
+    use data::item_data::template::{ItemStats, ItemTemplate};
+    use data::model::inventory::Inventory;
+    use data::model::stats::Stat;
 
     const ITEM_ID: i32 = 601;
     const ITEM_OID: i32 = 9501;
@@ -114,7 +114,7 @@ fn equip_augmented(
             duration: -1,
             crystal_type: CrystalType::None,
             handler: ItemHandler::None,
-            default_action: crate::data::item_data::kinds::ActionType::Other,
+            default_action: data::item_data::kinds::ActionType::Other,
             attack_radius: 40,
             is_sellable: true,
             ..Default::default()
@@ -221,10 +221,10 @@ fn the_skill_book_wins_over_an_option_granting_the_same_skill() {
 /// manually re-equipped.
 #[test]
 fn equipped_augments_are_reapplied_at_enter_world() {
-    use crate::data::item_data::SLOT_R_HAND;
-    use crate::data::item_data::kinds::{CrystalType, ItemHandler, ItemKind};
-    use crate::data::item_data::template::ItemTemplate;
-    use crate::model::inventory::Inventory;
+    use data::item_data::SLOT_R_HAND;
+    use data::item_data::kinds::{CrystalType, ItemHandler, ItemKind};
+    use data::item_data::template::ItemTemplate;
+    use data::model::inventory::Inventory;
 
     let (mut world, ..) = augment_world();
     let _rx = ingame_player(&mut world, CID, PLAYER, 0, 0, 0);
@@ -238,7 +238,7 @@ fn equipped_augments_are_reapplied_at_enter_world() {
         duration: -1,
         crystal_type: CrystalType::None,
         handler: ItemHandler::None,
-        default_action: crate::data::item_data::kinds::ActionType::Other,
+        default_action: data::item_data::kinds::ActionType::Other,
         attack_radius: 40,
         is_sellable: true,
         ..Default::default()
@@ -253,7 +253,7 @@ fn equipped_augments_are_reapplied_at_enter_world() {
         inv.equip_item(
             &data.item_data,
             9501,
-            crate::model::inventory::OpenSlots::BEFORE_ENTER_WORLD,
+            data::model::inventory::OpenSlots::BEFORE_ENTER_WORLD,
         );
     }
     assert!(
@@ -449,7 +449,7 @@ fn a_critical_proc_never_fires_from_a_cast() {
 /// that skipped it.
 #[test]
 fn destroying_a_worn_augmented_item_takes_its_option_back() {
-    use crate::model::inventory::Inventory;
+    use data::model::inventory::Inventory;
     let (mut world, ..) = augment_world();
     let mut rx = ingame_player(&mut world, CID, PLAYER, 0, 0, 0);
     world.id_pool = 0x4200_0000..0x4200_0100;
@@ -496,7 +496,7 @@ fn destroying_a_worn_augmented_item_takes_its_option_back() {
 /// admin command, so it covers the wiring, not just the helper.
 #[test]
 fn admin_destroy_takes_the_options_off_a_worn_item() {
-    use crate::model::inventory::Inventory;
+    use data::model::inventory::Inventory;
     let (mut world, ..) = augment_world();
     let mut rx = ingame_player(&mut world, CID, PLAYER, 0, 0, 0);
     world.id_pool = 0x4200_0000..0x4200_0100;
@@ -534,9 +534,9 @@ fn admin_destroy_takes_the_options_off_a_worn_item() {
 /// unpaired (`item_object_id: 0`) and the only +1 copy of the item is worn.
 #[test]
 fn a_multisell_consuming_a_worn_ingredient_takes_its_option_back() {
-    use crate::data::multisell_data::{Ingredient, MultisellEntry, MultisellList, Product};
-    use crate::model::components::commerce::{ActiveMultisell, PreparedRow};
-    use crate::model::inventory::Inventory;
+    use data::model::components::commerce::{ActiveMultisell, PreparedRow};
+    use data::model::inventory::Inventory;
+    use data::multisell_data::{Ingredient, MultisellEntry, MultisellList, Product};
 
     let (mut world, ..) = augment_world();
     let mut rx = ingame_player(&mut world, CID, PLAYER, 0, 0, 0);
@@ -616,7 +616,7 @@ fn a_multisell_consuming_a_worn_ingredient_takes_its_option_back() {
 #[test]
 fn admin_augment_sets_one_option_and_applies_it() {
     let (mut world, ..) = augment_world();
-    world.data.admin = crate::data::AdminData::load_from(crate::data::DIST_GAME).into();
+    world.data.admin = data::AdminData::load_from(data::DIST_GAME).into();
     let mut rx = ingame_player_access(&mut world, CID, PLAYER, 100);
     world.id_pool = 0x4200_0000..0x4200_0100;
     for id in [4002, 4003] {
@@ -630,7 +630,7 @@ fn admin_augment_sets_one_option_and_applies_it() {
     let options = |w: &World| {
         let i = *w
             .objects
-            .get_component::<crate::model::inventory::Inventory>(&PLAYER)
+            .get_component::<data::model::inventory::Inventory>(&PLAYER)
             .unwrap()
             .by_object_id(item_oid)
             .unwrap();

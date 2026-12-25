@@ -5,7 +5,7 @@
 //! between the kills, is R17's. F237: the reward button paid at any step.
 
 use crate::game_loop::quests::{QuestCtx, QuestScript};
-use crate::network::server_packets::quest_sounds;
+use network::server_packets::quest_sounds;
 
 const DETON: i32 = 34170;
 const SETTLEN: i32 = 34180;

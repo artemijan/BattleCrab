@@ -5,7 +5,7 @@
 //! never again, though the page says once a day.
 
 use crate::game_loop::quests::{QuestCtx, QuestScript, QuestType};
-use crate::model::quest::state;
+use data::model::quest::state;
 
 const SIZRAK: i32 = 33669;
 const COMMUNICATIONS_ASSISTANT: i32 = 33676;

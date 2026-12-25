@@ -2,12 +2,12 @@
 //! the real entry points: the `/AutoHuntingReport` player action and `Say2`.
 
 use super::*;
-use crate::config::bot_report::{BotReportConfig, BotReportPunishment};
-use crate::config::chat_filter::ChatFilterConfig;
 use crate::game_loop::moderation::bot_report::{self, DAILY_POINTS};
 use crate::game_loop::space::position::set_position;
-use crate::model::components::combat::TargetRef;
 use commons::config::PropertiesParser;
+use data::config::bot_report::{BotReportConfig, BotReportPunishment};
+use data::config::chat_filter::ChatFilterConfig;
+use data::model::components::combat::TargetRef;
 
 /// A world with bot reporting on, two players out in the open, and the
 /// reporter targeting the other.
@@ -171,7 +171,7 @@ fn a_target_in_a_peace_zone_cannot_be_reported() {
 /// A point the zone lookup agrees is inside a `Peace` zone, or `None` when the
 /// loaded datapack has none.
 fn first_peace_zone_point(world: &World) -> Option<(i32, i32, i32)> {
-    use crate::data::zone_data::ZoneKind;
+    use data::zone_data::ZoneKind;
     // Giran town centre — a peace zone on the real datapack.
     const CANDIDATES: [(i32, i32, i32); 2] = [(82698, 148638, -3473), (-84318, 244579, -3730)];
     CANDIDATES.into_iter().find(|&(x, y, z)| {
@@ -295,7 +295,7 @@ fn the_last_reset_stamp_walks_back_a_day_before_the_hour() {
 // Say2 chat filter
 // ---------------------------------------------------------------------------
 
-fn say2_body(chat_type: crate::enums::ChatType, text: &str) -> Vec<u8> {
+fn say2_body(chat_type: data::enums::ChatType, text: &str) -> Vec<u8> {
     let mut w = PacketWriter::new();
     w.write_string(text);
     w.write_i32(chat_type.client_id());
@@ -321,7 +321,7 @@ fn the_say_filter_rewrites_a_broadcast_line() {
         1,
         [
             vec![cop::SAY2],
-            say2_body(crate::enums::ChatType::General, "a badword here"),
+            say2_body(data::enums::ChatType::General, "a badword here"),
         ]
         .concat(),
     );
@@ -354,7 +354,7 @@ fn the_say_filter_is_inert_when_disabled() {
         1,
         [
             vec![cop::SAY2],
-            say2_body(crate::enums::ChatType::General, "a badword here"),
+            say2_body(data::enums::ChatType::General, "a badword here"),
         ]
         .concat(),
     );
@@ -385,7 +385,7 @@ fn contains_utf16le(packet: &[u8], needle: &str) -> bool {
 /// must stay silent — and the *block* must hold either way.
 #[test]
 fn ban_chat_channels_gates_the_notice_not_the_block() {
-    use crate::model::punishment::{PunishmentAffect, PunishmentType};
+    use data::model::punishment::{PunishmentAffect, PunishmentType};
 
     let (mut world, ..) = test_world();
     // Only GENERAL is listed, so a Shout must be blocked *silently*.
@@ -412,7 +412,7 @@ fn ban_chat_channels_gates_the_notice_not_the_block() {
         1,
         [
             vec![cop::SAY2],
-            say2_body(crate::enums::ChatType::General, "hello"),
+            say2_body(data::enums::ChatType::General, "hello"),
         ]
         .concat(),
     );
@@ -430,7 +430,7 @@ fn ban_chat_channels_gates_the_notice_not_the_block() {
         1,
         [
             vec![cop::SAY2],
-            say2_body(crate::enums::ChatType::Shout, "hello"),
+            say2_body(data::enums::ChatType::Shout, "hello"),
         ]
         .concat(),
     );

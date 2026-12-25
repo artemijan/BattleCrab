@@ -1,7 +1,6 @@
 //! Player persistence: the World → PlayerSaveData serialization, immediate
 //! and shutdown saves, and the store-then-remove leave path.
 
-use crate::db;
 use crate::game_loop::clans::clan_of_or_zero;
 use crate::world::World;
 use tracing::info;
@@ -126,16 +125,16 @@ pub(crate) fn store_and_remove_player(world: &mut World, player_object_id: i32) 
 /// only mutates these components (never the DB directly), one flush captures
 /// everything the player did since the last one.
 pub(crate) fn build_save_data(world: &World, object_id: i32) -> Option<db::PlayerSaveData> {
-    use crate::model::components::player::{Macros, Shortcuts};
-    use crate::model::components::skills::SkillBook;
-    use crate::model::components::social::Quests;
-    use crate::model::components::space::Position;
-    use crate::model::components::stats::{PlayerVitals, Vitals};
-    use crate::model::inventory::Inventory;
+    use data::model::components::player::{Macros, Shortcuts};
+    use data::model::components::skills::SkillBook;
+    use data::model::components::social::Quests;
+    use data::model::components::space::Position;
+    use data::model::components::stats::{PlayerVitals, Vitals};
+    use data::model::inventory::Inventory;
 
     let p = world
         .objects
-        .get_component::<crate::model::Player>(&object_id)?;
+        .get_component::<data::model::Player>(&object_id)?;
     let pos = world.objects.get_component::<Position>(&object_id)?;
     let vitals = world.objects.get_component::<Vitals>(&object_id)?;
     let pvitals = world.objects.get_component::<PlayerVitals>(&object_id)?;
@@ -152,7 +151,7 @@ pub(crate) fn build_save_data(world: &World, object_id: i32) -> Option<db::Playe
     // `enterOlympiadObserverMode` call `setLastLocation()`) where it sat down
     // to watch, not at the camera's spot; an Olympiad fighter where it was
     // before the arena.
-    use crate::model::components::player::{Observing, OlympiadObserver};
+    use data::model::components::player::{Observing, OlympiadObserver};
     let observing = world.objects.get_component::<Observing>(&object_id);
     let watching_olympiad = world.objects.get_component::<OlympiadObserver>(&object_id);
     let last_loc = crate::game_loop::character::training_camp::saved_position(world, object_id)
@@ -173,13 +172,13 @@ pub(crate) fn build_save_data(world: &World, object_id: i32) -> Option<db::Playe
         .unwrap_or_default();
     if let Some(wh) = world
         .objects
-        .get_component::<crate::model::inventory::Warehouse>(&object_id)
+        .get_component::<data::model::inventory::Warehouse>(&object_id)
     {
         items.extend(wh.to_rows());
     }
     if let Some(fr) = world
         .objects
-        .get_component::<crate::model::inventory::Freight>(&object_id)
+        .get_component::<data::model::inventory::Freight>(&object_id)
     {
         items.extend(fr.to_rows());
     }
@@ -187,21 +186,21 @@ pub(crate) fn build_save_data(world: &World, object_id: i32) -> Option<db::Playe
     // returns the *owner's* id), so they join the same reconciled set.
     if let Some(pi) = world
         .objects
-        .get_component::<crate::model::inventory::PetInventory>(&object_id)
+        .get_component::<data::model::inventory::PetInventory>(&object_id)
     {
         items.extend(pi.to_rows());
     }
     let skill_enchants = world
         .objects
-        .get_component::<crate::model::components::skills::SkillEnchants>(&object_id)
+        .get_component::<data::model::components::skills::SkillEnchants>(&object_id)
         .map(|e| e.0.clone())
         .unwrap_or_default();
     let transform_granted = world
         .objects
-        .get_component::<crate::model::components::skills::TransformGrantedSkills>(&object_id);
+        .get_component::<data::model::components::skills::TransformGrantedSkills>(&object_id);
     let admin_session = world
         .objects
-        .get_component::<crate::model::components::skills::AdminSessionSkills>(&object_id);
+        .get_component::<data::model::components::skills::AdminSessionSkills>(&object_id);
     let skills = world
         .objects
         .get_component::<SkillBook>(&object_id)
@@ -274,18 +273,18 @@ pub(crate) fn build_save_data(world: &World, object_id: i32) -> Option<db::Playe
         world,
         world
             .objects
-            .get_component::<crate::model::components::skills::Reuses>(&object_id),
+            .get_component::<data::model::components::skills::Reuses>(&object_id),
     );
     let skill_buffs = buffs_to_save(
         world,
         world
             .objects
-            .get_component::<crate::model::components::skills::Buffs>(&object_id),
+            .get_component::<data::model::components::skills::Buffs>(&object_id),
     );
 
     let hennas = world
         .objects
-        .get_component::<crate::model::components::skills::HennaSlots>(&object_id)
+        .get_component::<data::model::components::skills::HennaSlots>(&object_id)
         .map(henna_rows)
         .unwrap_or_default();
 
@@ -293,7 +292,7 @@ pub(crate) fn build_save_data(world: &World, object_id: i32) -> Option<db::Playe
     // the two books split, so the flag is known without a RecipeData lookup.
     let recipe_book = world
         .objects
-        .get_component::<crate::model::components::commerce::RecipeBook>(&object_id)
+        .get_component::<data::model::components::commerce::RecipeBook>(&object_id)
         .map(|rb| {
             rb.dwarven
                 .iter()
@@ -307,7 +306,7 @@ pub(crate) fn build_save_data(world: &World, object_id: i32) -> Option<db::Playe
     // caller, before the summon leaves the world.
     let summons = world
         .objects
-        .get_component::<crate::model::components::summons::PlayerSummons>(&object_id)
+        .get_component::<data::model::components::summons::PlayerSummons>(&object_id)
         .map(|s| s.0.clone())
         .unwrap_or_default();
 
@@ -315,7 +314,7 @@ pub(crate) fn build_save_data(world: &World, object_id: i32) -> Option<db::Playe
     // each unsummon — the logout one included — into the component).
     let summon_effects = world
         .objects
-        .get_component::<crate::model::components::summons::StoredSummonEffects>(&object_id)
+        .get_component::<data::model::components::summons::StoredSummonEffects>(&object_id)
         .map(|e| e.0.clone())
         .unwrap_or_default();
 
@@ -324,14 +323,14 @@ pub(crate) fn build_save_data(world: &World, object_id: i32) -> Option<db::Playe
     // sweep, which this read-only builder does not have).
     let pets = world
         .objects
-        .get_component::<crate::model::components::summons::PlayerPets>(&object_id)
+        .get_component::<data::model::components::summons::PlayerPets>(&object_id)
         .map(|p| p.0.values().cloned().collect())
         .unwrap_or_default();
 
     // `PlayerVariables.storeMe` — the whole map, flushed with the character.
     let variables = world
         .objects
-        .get_component::<crate::model::components::player::PlayerVariables>(&object_id)
+        .get_component::<data::model::components::player::PlayerVariables>(&object_id)
         .map(|v| {
             v.0.iter()
                 .map(|(k, val)| (k.clone(), val.clone()))
@@ -342,7 +341,7 @@ pub(crate) fn build_save_data(world: &World, object_id: i32) -> Option<db::Playe
     let (mut skills_by_index, mut hennas_by_index, mut shortcuts_by_index, class_index, subclasses) =
         world
             .objects
-            .get_component::<crate::model::Player>(&object_id)
+            .get_component::<data::model::Player>(&object_id)
             .map(|p| {
                 (
                     p.skills_by_index.clone(),
@@ -379,7 +378,7 @@ pub(crate) fn build_save_data(world: &World, object_id: i32) -> Option<db::Playe
     }
     if world
         .objects
-        .has_component::<crate::model::components::skills::HennaSlots>(&object_id)
+        .has_component::<data::model::components::skills::HennaSlots>(&object_id)
     {
         hennas_by_index.remove(&class_index);
     }
@@ -415,7 +414,7 @@ pub(crate) fn build_save_data(world: &World, object_id: i32) -> Option<db::Playe
             world,
             world
                 .objects
-                .get_component::<crate::model::components::skills::ItemReuses>(&object_id),
+                .get_component::<data::model::components::skills::ItemReuses>(&object_id),
         ),
     })
 }
@@ -423,8 +422,8 @@ pub(crate) fn build_save_data(world: &World, object_id: i32) -> Option<db::Playe
 /// Java `storeItemReuseDelay`: every stamp with time left, as an absolute end.
 pub(super) fn item_reuses_to_save(
     world: &World,
-    reuses: Option<&crate::model::components::skills::ItemReuses>,
-) -> Vec<crate::model::rows::ItemReuseRow> {
+    reuses: Option<&data::model::components::skills::ItemReuses>,
+) -> Vec<data::model::rows::ItemReuseRow> {
     let Some(reuses) = reuses else {
         return Vec::new();
     };
@@ -434,7 +433,7 @@ pub(super) fn item_reuses_to_save(
         .iter()
         .filter_map(|(&item_object_id, s)| {
             let remaining_ticks = s.until_tick.saturating_sub(world.tick);
-            (remaining_ticks > 0).then_some(crate::model::rows::ItemReuseRow {
+            (remaining_ticks > 0).then_some(data::model::rows::ItemReuseRow {
                 item_id: s.item_id,
                 item_object_id,
                 reuse_delay: s.total_ms,
@@ -445,7 +444,7 @@ pub(super) fn item_reuses_to_save(
 }
 
 /// Worn henna dyes → `character_hennas` rows as `(slot 1-3, dye_id)`.
-pub(super) fn henna_rows(henna: &crate::model::components::skills::HennaSlots) -> Vec<(i32, i32)> {
+pub(super) fn henna_rows(henna: &data::model::components::skills::HennaSlots) -> Vec<(i32, i32)> {
     henna
         .0
         .iter()
@@ -461,8 +460,8 @@ pub(super) fn henna_rows(henna: &crate::model::components::skills::HennaSlots) -
 /// clears the DB rows on flush) when the config is off or there's no map.
 pub(super) fn reuses_to_save(
     world: &World,
-    reuses: Option<&crate::model::components::skills::Reuses>,
-) -> Vec<crate::model::rows::SkillReuseRow> {
+    reuses: Option<&data::model::components::skills::Reuses>,
+) -> Vec<data::model::rows::SkillReuseRow> {
     let Some(reuses) = reuses.filter(|_| world.cfg.character.store_skill_cooltime) else {
         return Vec::new();
     };
@@ -473,7 +472,7 @@ pub(super) fn reuses_to_save(
         .iter()
         .filter_map(|(&reuse_key, sr)| {
             let remaining_ticks = sr.until_tick.saturating_sub(now_tick);
-            (remaining_ticks > 0).then_some(crate::model::rows::SkillReuseRow {
+            (remaining_ticks > 0).then_some(data::model::rows::SkillReuseRow {
                 reuse_key,
                 skill_level: sr.skill_level,
                 reuse_delay: sr.total_ms,
@@ -512,9 +511,9 @@ pub(super) fn reuses_to_save(
 /// `isDeleteAbnormalOnLeave()` skills are skipped first, as Java does.
 fn buffs_to_save(
     world: &World,
-    buffs: Option<&crate::model::components::skills::Buffs>,
-) -> Vec<crate::model::rows::SkillBuffRow> {
-    use crate::model::skill::BuffSlot;
+    buffs: Option<&data::model::components::skills::Buffs>,
+) -> Vec<data::model::rows::SkillBuffRow> {
+    use data::model::skill::BuffSlot;
     let Some(buffs) = buffs.filter(|_| world.cfg.character.store_skill_cooltime) else {
         return Vec::new();
     };
@@ -531,7 +530,7 @@ fn buffs_to_save(
             let skill = world.data.skill_data.get(b.skill_id, b.skill_level);
             let skipped_toggle = !world.cfg.character.alt_store_toggles
                 && skill.is_some_and(|s| {
-                    s.operate_type == crate::model::skill::target::OperateType::Toggle
+                    s.operate_type == data::model::skill::target::OperateType::Toggle
                         && !s.necessary_toggle
                 });
             !skipped_toggle && !skill.is_some_and(|s| s.is_mentoring || s.delete_abnormal_on_leave)
@@ -547,7 +546,7 @@ fn buffs_to_save(
             if remaining_time_secs == 0 || !seen.insert(b.skill_id) {
                 return None;
             }
-            Some(crate::model::rows::SkillBuffRow {
+            Some(data::model::rows::SkillBuffRow {
                 skill_id: b.skill_id,
                 skill_level: b.skill_level,
                 remaining_time_secs,
@@ -583,8 +582,8 @@ pub(crate) fn store_player_for_class_switch(
     world: &mut World,
     player_object_id: i32,
 ) -> (
-    Vec<crate::model::rows::SkillBuffRow>,
-    Vec<crate::model::rows::SkillReuseRow>,
+    Vec<data::model::rows::SkillBuffRow>,
+    Vec<data::model::rows::SkillReuseRow>,
 ) {
     crate::game_loop::servitor::sync_pet_row(world, player_object_id);
     let Some(mut save) = build_save_data(world, player_object_id) else {
@@ -612,7 +611,7 @@ pub(crate) fn save_all_players(world: &mut World) {
     let mut ids = Vec::new();
     world
         .objects
-        .for_each_mut::<&crate::model::Player>(|p| ids.push(p.object_id));
+        .for_each_mut::<&data::model::Player>(|p| ids.push(p.object_id));
     let count = ids.len();
     for oid in ids {
         // As `store_player_now`, but nobody is online once the server is down

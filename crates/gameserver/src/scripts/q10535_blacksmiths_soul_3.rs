@@ -6,7 +6,7 @@
 //! kept.
 
 use crate::game_loop::quests::{QuestCtx, QuestScript};
-use crate::network::server_packets::quest_sounds;
+use network::server_packets::quest_sounds;
 
 const BLACKSMITH_MAMMON: i32 = 31126;
 const SHADAI: i32 = 32347;

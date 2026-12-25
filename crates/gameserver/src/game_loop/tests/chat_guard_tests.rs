@@ -2,10 +2,10 @@
 //! `handlers/chathandlers/*` handler sees the line.
 
 use super::*;
-use crate::enums::ChatType;
 use crate::game_loop::social::chat;
-use crate::model::Player;
-use crate::network::server_packets::{opcodes, sm_ids};
+use data::enums::ChatType;
+use data::model::Player;
+use network::server_packets::{opcodes, sm_ids};
 
 fn line(ty: ChatType, text: &str) -> Vec<u8> {
     // Whisper carries a target name; every other channel does not.
@@ -153,7 +153,7 @@ fn the_olympiad_gate_silences_every_channel() {
 
 /// The dist's `BanChatChannels`; the fixture default is an empty list.
 fn dist_ban_channels(world: &mut World) {
-    world.cfg.chat_filter = crate::config::chat_filter::ChatFilterConfig::from_parts(
+    world.cfg.chat_filter = data::config::chat_filter::ChatFilterConfig::from_parts(
         &commons::config::PropertiesParser::from_content(
             "General.ini",
             "BanChatChannels = GENERAL;SHOUT;WORLD;TRADE;HERO_VOICE;WHISPER\n",
@@ -163,7 +163,7 @@ fn dist_ban_channels(world: &mut World) {
 }
 
 fn chat_ban(world: &mut World, oid: i32) {
-    use crate::model::punishment::{PunishmentAffect, PunishmentType};
+    use data::model::punishment::{PunishmentAffect, PunishmentType};
     crate::game_loop::moderation::punishment::start_punishment(
         world,
         oid.to_string(),
@@ -247,7 +247,7 @@ fn jail_closes_party_and_clan_chat_except_for_a_gm() {
         );
     }
 
-    world.data.admin = crate::data::AdminData::load_from(crate::data::DIST_GAME).into();
+    world.data.admin = data::AdminData::load_from(data::DIST_GAME).into();
     world
         .objects
         .get_component_mut::<Player>(&2001)
@@ -290,7 +290,7 @@ fn general_chat_counts_height_and_stays_in_its_instance() {
 /// and require the speaker's instance.
 #[test]
 fn shout_and_trade_reach_every_region_of_the_same_loc_id() {
-    use crate::data::map_region::{MapRegion, MapRegionData};
+    use data::map_region::{MapRegion, MapRegionData};
     let (mut world, ..) = test_world();
     let region = |name: &str, loc_id: i32, tile: (i32, i32)| MapRegion {
         name: name.into(),
@@ -375,8 +375,8 @@ fn a_whisper_checks_the_receiver_before_it_is_delivered() {
     assert!(crate::game_loop::moderation::punishment::stop_punishment(
         &mut world,
         "2002",
-        crate::model::punishment::PunishmentAffect::Character,
-        crate::model::punishment::PunishmentType::ChatBan
+        data::model::punishment::PunishmentAffect::Character,
+        data::model::punishment::PunishmentType::ChatBan
     ));
 
     // An offline shop: the `Player` is in the world, its client is gone.

@@ -14,10 +14,10 @@ use crate::game_loop::character::inventory;
 use crate::game_loop::helpers::player_name_or_empty;
 use crate::game_loop::npc::npc_id_of;
 use crate::game_loop::space::position::maybe_position;
-use crate::model::components::space::{Position, RegionCell};
-use crate::model::components::stats::Vitals;
 use crate::scheduler::ScheduledTask;
 use crate::world::World;
+use data::model::components::space::{Position, RegionCell};
+use data::model::components::stats::Vitals;
 
 pub(crate) const CONQUEROR_MANAGER: i32 = 31921;
 pub(crate) const EMPEROR_MANAGER: i32 = 31922;
@@ -151,7 +151,7 @@ pub(crate) fn sepulcher_of(world: &World, player: i32) -> i32 {
 fn any_player_inside(world: &mut World, zone_id: i32) -> bool {
     let mut found = false;
     let World { objects, data, .. } = world;
-    objects.for_each_mut::<(&crate::model::Player, &Position)>(|(_, pos)| {
+    objects.for_each_mut::<(&data::model::Player, &Position)>(|(_, pos)| {
         if !found
             && data
                 .zone_data
@@ -208,7 +208,7 @@ pub(crate) fn try_enter(
     };
     let party = world
         .objects
-        .get_component::<crate::model::components::social::PartyRef>(&player)
+        .get_component::<data::model::components::social::PartyRef>(&player)
         .map(|r| r.0)
         .and_then(|pid| world.parties.get(&pid));
     let Some(party) = party else {
@@ -239,13 +239,13 @@ pub(crate) fn try_enter(
         // J, fixed: Java weighs the leader once for every member.
         let penalty = world
             .objects
-            .get_component::<crate::model::components::stats::WeightPenalty>(&mem)
+            .get_component::<data::model::components::stats::WeightPenalty>(&mem)
             .map_or(0, |w| w.level);
         if penalty >= 3 {
             crate::game_loop::helpers::send_sm_bare_to_player(
                 world,
                 mem,
-                crate::network::server_packets::sm_ids::UNABLE_TO_PROCESS_THIS_REQUEST_UNTIL_YOUR_INVENTORY_S_WEIGHT_AND_SLOT_COUNT_ARE_LESS_THAN_80_PERCENT_OF_CAPACITY,
+                network::server_packets::sm_ids::UNABLE_TO_PROCESS_THIS_REQUEST_UNTIL_YOUR_INVENTORY_S_WEIGHT_AND_SLOT_COUNT_ARE_LESS_THAN_80_PERCENT_OF_CAPACITY,
             );
             return EnterOutcome::Overweight;
         }
@@ -295,11 +295,11 @@ pub(crate) fn try_enter(
     // party still had a chest on the hour.
     let chest_ms = ((60 - minute) * 60_000) as u64;
     world.scheduler.schedule(
-        world.tick + crate::model::ticks::ms_to_ticks(chest_ms),
+        world.tick + data::model::ticks::ms_to_ticks(chest_ms),
         ScheduledTask::FsMysteriousChest { sepulcher },
     );
     world.scheduler.schedule(
-        world.tick + crate::model::ticks::ms_to_ticks(EVENT_MS),
+        world.tick + data::model::ticks::ms_to_ticks(EVENT_MS),
         ScheduledTask::FsOust { sepulcher },
     );
     EnterOutcome::Ok
@@ -308,7 +308,7 @@ pub(crate) fn try_enter(
 /// The chapel gatekeepers of a hall open their gates again.
 fn reset_gatekeepers(world: &mut World, zone_id: i32) {
     let World { objects, data, .. } = world;
-    objects.for_each_mut::<(&mut crate::model::npc::Npc, &Position)>(|(mut n, pos)| {
+    objects.for_each_mut::<(&mut data::model::npc::Npc, &Position)>(|(mut n, pos)| {
         if GATEKEEPERS.contains(&n.npc_id)
             && data
                 .zone_data
@@ -479,16 +479,16 @@ pub(crate) fn on_boss_killed(world: &mut World, boss_oid: i32, killer: i32) {
         // hall's goblet yet.
         let started = world
             .objects
-            .get_component::<crate::model::components::social::Quests>(&mem)
+            .get_component::<data::model::components::social::Quests>(&mem)
             .and_then(|q| q.0.get("Q00620_FourGoblets"))
-            .is_some_and(|qs| qs.state == crate::model::quest::state::STARTED);
+            .is_some_and(|qs| qs.state == data::model::quest::state::STARTED);
         let count = |id| crate::game_loop::character::inventory::count_of(world, mem, id);
         if near && started && count(ANTIQUE_BROOCH) < 1 && count(goblet) < 1 {
             give_item(world, mem, goblet, 1);
             crate::game_loop::helpers::send_to_player(
                 world,
                 mem,
-                crate::network::server_packets::play_sound("ItemSound.quest_middle"),
+                network::server_packets::play_sound("ItemSound.quest_middle"),
             );
         }
     }
@@ -507,7 +507,7 @@ pub(crate) fn handle_oust(world: &mut World, sepulcher: i32) {
     let mut inside: Vec<i32> = Vec::new();
     {
         let World { objects, data, .. } = world;
-        objects.for_each_mut::<(&crate::model::Player, &Position)>(|(p, pos)| {
+        objects.for_each_mut::<(&data::model::Player, &Position)>(|(p, pos)| {
             if data
                 .zone_data
                 .zones
@@ -526,10 +526,10 @@ pub(crate) fn handle_oust(world: &mut World, sepulcher: i32) {
 /// Despawn a hall's run content: monsters, plus the service NPCs
 /// (mysterious/key chests and the exit teleporter).
 fn clear_hall(world: &mut World, zone_id: i32) {
-    let mut goners: Vec<(i32, crate::model::region::RegionKey)> = Vec::new();
+    let mut goners: Vec<(i32, data::model::region::RegionKey)> = Vec::new();
     {
         let World { objects, data, .. } = world;
-        objects.for_each_mut::<(&crate::model::npc::Npc, &Position, &RegionCell)>(|(n, pos, r)| {
+        objects.for_each_mut::<(&data::model::npc::Npc, &Position, &RegionCell)>(|(n, pos, r)| {
             let inside = data
                 .zone_data
                 .zones
@@ -615,10 +615,10 @@ fn give_item(world: &mut World, player: i32, item_id: i32, count: i64) {
 pub(crate) fn quest_started_or_completed(world: &World, player: i32, quest: &str) -> bool {
     world
         .objects
-        .get_component::<crate::model::components::social::Quests>(&player)
+        .get_component::<data::model::components::social::Quests>(&player)
         .and_then(|q| q.0.get(quest))
         .is_some_and(|qs| {
-            qs.state == crate::model::quest::state::STARTED
-                || qs.state == crate::model::quest::state::COMPLETED
+            qs.state == data::model::quest::state::STARTED
+                || qs.state == data::model::quest::state::COMPLETED
         })
 }

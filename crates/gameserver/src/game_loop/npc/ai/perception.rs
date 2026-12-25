@@ -10,10 +10,10 @@ use crate::game_loop::npc::npc_template;
 use crate::game_loop::space::position::can_see_object;
 use crate::game_loop::space::position::maybe_position;
 use crate::game_loop::space::position::region_cell_of;
-use crate::model::components::space::Position;
-use crate::model::components::stats::Vitals;
-use crate::model::npc::AggroList;
 use crate::world::World;
+use data::model::components::space::Position;
+use data::model::components::stats::Vitals;
+use data::model::npc::AggroList;
 /// `AttackableAI.checkTarget` — is this still something worth walking to?
 ///
 /// Alive, and (for an **immobilised** mob only) inside physical attack reach
@@ -142,7 +142,7 @@ pub(super) fn aggro_range_candidates(world: &mut World, npc_oid: i32) -> Vec<i32
 /// - **`SILENT_MOVE`** (Silent Move 221, Stealth 411, Dance of Shadows 366):
 ///   `!me.isRaid() && !me.canSeeThroughSilentMove() && target.isSilentMovingAffected()`.
 ///   Raid bosses see through stealth, and whoever a script has made to
-///   ([`SeesSilentMove`](crate::model::components::combat::SeesSilentMove)).
+///   ([`SeesSilentMove`](data::model::components::combat::SeesSilentMove)).
 /// - **`FAKE_DEATH`** via `isAlikeDead()`, which `Player` overrides to include
 ///   it — the very first check in the method.
 ///
@@ -150,13 +150,13 @@ pub(super) fn aggro_range_candidates(world: &mut World, npc_oid: i32) -> Vec<i32
 /// standing up), is inert on this dist: `PlayerFakeDeathUpProtection = 0`.
 pub(crate) fn notices_target(world: &World, npc_oid: i32, target_oid: i32) -> bool {
     use crate::game_loop::skills::abnormal;
-    use crate::model::skill::effect_flag;
+    use data::model::skill::effect_flag;
     // `//invis`: an invisible GM is never noticed — Java's `AttackableAI`
     // drops invisible targets and `OnCreatureSee` never fires for them
     // (no raid exemption, unlike SILENT_MOVE below).
     if world
         .objects
-        .get_component::<crate::model::components::player::AdminFlags>(&target_oid)
+        .get_component::<data::model::components::player::AdminFlags>(&target_oid)
         .is_some_and(|f| f.hidden)
     {
         return false;
@@ -176,7 +176,7 @@ pub(crate) fn notices_target(world: &World, npc_oid: i32, target_oid: i32) -> bo
         let sees = is_raid_npc(world, npc_oid)
             || world
                 .objects
-                .has_component::<crate::model::components::combat::SeesSilentMove>(&npc_oid);
+                .has_component::<data::model::components::combat::SeesSilentMove>(&npc_oid);
         if !sees {
             return false;
         }
@@ -196,7 +196,7 @@ pub(crate) fn notices_target(world: &World, npc_oid: i32, target_oid: i32) -> bo
 pub(super) fn players_in_range_los(
     world: &World,
     npc_oid: i32,
-    region: crate::model::region::RegionKey,
+    region: data::model::region::RegionKey,
     nx: i32,
     ny: i32,
     nz: i32,
@@ -240,7 +240,7 @@ pub(super) fn players_in_range_los(
 pub(super) fn summons_in_range_los(
     world: &World,
     npc_oid: i32,
-    region: crate::model::region::RegionKey,
+    region: data::model::region::RegionKey,
     (nx, ny, nz): (i32, i32, i32),
     range: i32,
 ) -> Vec<i32> {
@@ -270,7 +270,7 @@ pub(super) fn summons_in_range_los(
                 && notices_target(world, npc_oid, summon)
                 && !world
                     .objects
-                    .get_component::<crate::model::components::player::AdminFlags>(&owner)
+                    .get_component::<data::model::components::player::AdminFlags>(&owner)
                     .is_some_and(|f| f.hidden)
                 && !crate::game_loop::combat::spawn_protection::is_protected(world, owner)
         })
@@ -299,7 +299,7 @@ pub(super) fn set_hate_for(world: &mut World, npc_oid: i32, in_range: Vec<i32>) 
 pub(super) fn guard_aggro_scan(
     world: &mut World,
     npc_oid: i32,
-    region: crate::model::region::RegionKey,
+    region: data::model::region::RegionKey,
 ) {
     let (nx, ny, nz) = {
         let Some(pos) = maybe_position(world, npc_oid) else {
@@ -316,7 +316,7 @@ pub(super) fn guard_aggro_scan(
     pks.retain(|&pid| {
         world
             .objects
-            .get_component::<crate::model::Player>(&pid)
+            .get_component::<data::model::Player>(&pid)
             .is_some_and(|p| p.reputation < 0)
             || crate::game_loop::combat::pvp::faction_guard_hostile(world, pid, npc_oid)
     });
@@ -329,7 +329,7 @@ pub(super) fn guard_aggro_scan(
         npc_oid,
         region,
         (nx, ny, nz),
-        crate::model::npc::Npc::is_guard,
+        data::model::npc::Npc::is_guard,
     );
     // `isAggressiveTowards`, for every player it is asked about.
     for &pid in &players {
@@ -355,7 +355,7 @@ pub(super) fn guard_aggro_scan(
         guard_assist(world, npc_oid, &guards, owner);
         if world
             .objects
-            .get_component::<crate::model::Player>(&owner)
+            .get_component::<data::model::Player>(&owner)
             .is_some_and(|p| p.reputation < 0)
             || crate::game_loop::combat::pvp::faction_guard_hostile(world, owner, npc_oid)
         {
@@ -388,7 +388,7 @@ pub(super) fn guard_aggro_scan(
 pub(super) fn guard_mob_scan(
     world: &mut World,
     npc_oid: i32,
-    region: crate::model::region::RegionKey,
+    region: data::model::region::RegionKey,
 ) {
     if !world.cfg.npc.guard_attack_aggro_mob {
         return;
@@ -397,7 +397,7 @@ pub(super) fn guard_mob_scan(
         return;
     };
     let at = (from.x, from.y, from.z);
-    let monster = |n: &crate::model::npc::Npc, data: &crate::data::GameData| {
+    let monster = |n: &data::model::npc::Npc, data: &data::GameData| {
         n.template(data).is_some_and(|t| t.is_monster())
     };
     let mobs: Vec<i32> = guards_in_range(world, npc_oid, region, at, monster)
@@ -415,7 +415,7 @@ pub(super) fn guard_mob_scan(
         .into_iter()
         .filter(|&t| target::is_auto_attackable(world, npc_oid, t))
         .collect();
-    let guards = guards_in_range(world, npc_oid, region, at, crate::model::npc::Npc::is_guard);
+    let guards = guards_in_range(world, npc_oid, region, at, data::model::npc::Npc::is_guard);
     set_hate_for(world, npc_oid, open.clone());
     for &t in &open {
         for &guard in &guards {
@@ -433,7 +433,7 @@ fn guard_assist(world: &mut World, npc_oid: i32, guards: &[i32], player_oid: i32
     let assisted = guards.iter().any(|&guard| {
         world
             .objects
-            .get_component::<crate::model::components::combat::AttackState>(&guard)
+            .get_component::<data::model::components::combat::AttackState>(&guard)
             .is_some_and(|st| st.attack_end_tick > world.tick)
             && world
                 .objects
@@ -447,14 +447,14 @@ fn guard_assist(world: &mut World, npc_oid: i32, guards: &[i32], player_oid: i32
 }
 
 /// The other living NPCs of one kind (`Guard`s, or `Defender`s with
-/// [`crate::model::npc::Npc::is_defender`]) within the hardcoded 500 (3D) of
+/// [`data::model::npc::Npc::is_defender`]) within the hardcoded 500 (3D) of
 /// (x,y,z).
 pub(crate) fn guards_in_range(
     world: &World,
     npc_oid: i32,
-    region: crate::model::region::RegionKey,
+    region: data::model::region::RegionKey,
     (nx, ny, nz): (i32, i32, i32),
-    kind: fn(&crate::model::npc::Npc, &crate::data::GameData) -> bool,
+    kind: fn(&data::model::npc::Npc, &data::GameData) -> bool,
 ) -> Vec<i32> {
     world
         .npcs_visible_from(region)
@@ -464,7 +464,7 @@ pub(crate) fn guards_in_range(
                 && !is_dead(world, other)
                 && world
                     .objects
-                    .get_component::<crate::model::npc::Npc>(&other)
+                    .get_component::<data::model::npc::Npc>(&other)
                     .is_some_and(|n| kind(n, &world.data))
                 && world
                     .objects

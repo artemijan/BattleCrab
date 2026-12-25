@@ -10,9 +10,9 @@ use std::time::Duration;
 
 use commons::network::{PacketReader, PacketWriter, read_frame, write_frame};
 use gameserver::events::GameEvent;
-use gameserver::network::NetEvent;
-use gameserver::network::cipher::Encryption;
-use gameserver::network::connection::{NetworkConfig, accept_loop};
+use network::NetEvent;
+use network::cipher::Encryption;
+use network::connection::{NetworkConfig, accept_loop};
 use tokio::net::TcpStream;
 
 const PROTOCOL: i32 = 110;
@@ -40,7 +40,7 @@ fn cfg() -> NetworkConfig {
         is_classic: true,
         // The shipped `Security.ini` defaults, so the transport limits are
         // exercised by the end-to-end tests rather than bypassed by them.
-        security: gameserver::config::SecurityConfig::default(),
+        security: data::config::SecurityConfig::default(),
         drop_packets: false,
         drop_packet_threshold: 0,
     }
@@ -179,7 +179,7 @@ async fn a_banned_address_is_refused_on_accept() {
         .connect("sqlite::memory:")
         .await
         .unwrap();
-    let db = models::sea_orm::SqlxSqliteConnector::from_sqlx_sqlite_pool(pool.clone());
+    let db = entities::sea_orm::SqlxSqliteConnector::from_sqlx_sqlite_pool(pool.clone());
     migration::Migrator::up(&db, None).await.unwrap();
 
     let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();

@@ -6,17 +6,17 @@
 use super::*;
 use crate::game_loop::character::inventory;
 
-use crate::data::item_data::ADENA_ID;
-use crate::data::manor_data::Seed;
-use crate::model::Player;
-use crate::model::components::player::LastFolkNpc;
-use crate::model::manor::{CropProcure, ManorMode, SeedProduction};
-use crate::network::server_packets::sm_ids;
+use data::item_data::ADENA_ID;
+use data::manor_data::Seed;
+use data::model::Player;
+use data::model::components::player::LastFolkNpc;
+use data::model::manor::{CropProcure, ManorMode, SeedProduction};
+use network::server_packets::sm_ids;
 
 /// Register + place a Manor Manager (a Merchant with a `manor_id` param) and
 /// make it the player's last folk NPC (so the trader gate passes).
 fn add_manor_manager(world: &mut World, oid: i32, npc_id: i32, manor_id: i32) {
-    let mut t = crate::data::npc_data::default_template(npc_id);
+    let mut t = data::npc_data::default_template(npc_id);
     t.type_name = "Merchant".into();
     t.level = 75;
     t.base_hp_max = 100.0;
@@ -35,7 +35,7 @@ fn add_gludio(world: &mut World) {
 /// Register + place a sowable monster (a `canBeSown` Monster) at the origin.
 /// Uses `NPC_OID` so `is_npc_oid` (which range-checks the object id) accepts it.
 fn add_sowable_mob(world: &mut World, npc_id: i32, level: i32) {
-    let mut t = crate::data::npc_data::default_template(npc_id);
+    let mut t = data::npc_data::default_template(npc_id);
     t.type_name = "Monster".into();
     t.level = level;
     t.base_hp_max = 100.0;
@@ -51,8 +51,8 @@ fn add_sowable_mob(world: &mut World, npc_id: i32, level: i32) {
 #[test]
 fn sow_then_harvest_yields_the_crop() {
     use crate::game_loop::skills::effects::{apply_harvesting, apply_sow};
-    use crate::model::components::stats::Vitals;
-    use crate::model::npc::Npc;
+    use data::model::components::stats::Vitals;
+    use data::model::npc::Npc;
 
     let (mut world, mut rx) = chamberlain_world();
     world.cfg.general.allow_manor = true;
@@ -127,8 +127,8 @@ fn sow_then_harvest_yields_the_crop() {
 #[test]
 fn harvest_refused_when_not_the_seeder() {
     use crate::game_loop::skills::effects::apply_harvesting;
-    use crate::model::components::stats::Vitals;
-    use crate::model::npc::Npc;
+    use data::model::components::stats::Vitals;
+    use data::model::npc::Npc;
 
     let (mut world, _rx) = chamberlain_world();
     world.cfg.general.allow_manor = true;
@@ -931,7 +931,7 @@ fn ex_packet(rx: &mut UnboundedReceiver<bytes::Bytes>, subop: u8) -> Option<Vec<
 /// Sow skill never runs. Inside the right territory the same use flags it.
 #[test]
 fn sowing_is_gated_on_the_seeds_own_territory() {
-    use crate::model::npc::Npc;
+    use data::model::npc::Npc;
 
     let (mut world, _rx) = chamberlain_world();
     world.cfg.general.allow_manor = true;
@@ -952,7 +952,7 @@ fn sowing_is_gated_on_the_seeds_own_territory() {
     );
 
     // Re-home the zone to Gludio: the same use now flags the mob.
-    world.data.zone_data = crate::data::zone_data::ZoneData::empty().into();
+    world.data.zone_data = data::zone_data::ZoneData::empty().into();
     insert_tax_zone_for(&mut world, 1);
     items::handle_use_item(&mut world, 1, &use_item_body(seed_oid));
     assert_eq!(
@@ -970,7 +970,7 @@ fn sowing_is_gated_on_the_seeds_own_territory() {
 fn give_seed_item_targeting_the_mob(world: &mut World) -> i32 {
     add_stackable_item(world, 5016, 10);
     let mut t = world.data.item_data.get(5016).cloned().unwrap();
-    t.handler = crate::data::item_data::kinds::ItemHandler::Seed;
+    t.handler = data::item_data::kinds::ItemHandler::Seed;
     world.data.item_data.insert_for_test(t);
     world.objects.add_components(&100, TargetRef(Some(NPC_OID)));
     inventory::add_inventory_item(world, 100, 5016, 1).expect("the seed was added")[0]
@@ -978,10 +978,10 @@ fn give_seed_item_targeting_the_mob(world: &mut World) -> i32 {
 
 /// A `TaxZone` around the origin paying `castle_id`.
 fn insert_tax_zone_for(world: &mut World, castle_id: i32) {
-    world.data.zone_data.insert(crate::data::zone_data::Zone {
+    world.data.zone_data.insert(data::zone_data::Zone {
         id: 0,
         name: format!("test_tax_{castle_id}"),
-        kind: crate::data::zone_data::ZoneKind::Tax,
+        kind: data::zone_data::ZoneKind::Tax,
         territory: test_territory(),
         castle_id,
         clan_hall_id: 0,
@@ -1270,7 +1270,7 @@ fn the_manor_admin_page_reports_the_period_and_the_costs() {
     let (mut world, ..) = admin_world();
     let mut gm_rx = ingame_player_access(&mut world, 1, 5001, 100);
     // The page is a real dist html, so the datapack root has to be set.
-    world.data.root = crate::data::DIST_GAME.to_string();
+    world.data.root = data::DIST_GAME.to_string();
     world.cfg.general.allow_manor = true;
     // Two castles, deliberately inserted out of id order.
     world.castles = vec![castle_row(5, "Aden"), castle_row(1, "Gludio")];
@@ -1517,7 +1517,7 @@ fn the_manor_manager_lists_the_players_crops() {
     // instance in the bag (`getItemByItemId`).
     let first = world
         .objects
-        .get_component::<crate::model::inventory::Inventory>(&100)
+        .get_component::<data::model::inventory::Inventory>(&100)
         .and_then(|i| i.first_of_item(5073).map(|it| (it.object_id, it.count)))
         .unwrap();
     assert_eq!(i32::from_le_bytes(pkt[11..15].try_into().unwrap()), first.0);
@@ -1561,7 +1561,7 @@ fn the_manor_manager_is_closed_for_maintenance() {
 #[test]
 fn the_manor_manager_greets_its_lord() {
     let (mut world, mut rx) = manager_world();
-    world.data.root = crate::data::dist::game_data().root.clone();
+    world.data.root = data::dist::game_data().root.clone();
     handle_request_bypass_to_server(&mut world, 1, &bypass_body("npc_702_Chat 0"));
     let plain = served_html(&mut rx).expect("greeting");
     own_castle(&mut world, 1);
@@ -1765,7 +1765,7 @@ fn a_castle_that_cannot_pay_loses_its_setup_even_with_warehouse_room() {
 fn taking_the_castle_resets_its_manor() {
     let (mut world, ..) = admin_world();
     let _gm_rx = ingame_player_access(&mut world, 1, 5001, 100);
-    world.data.root = crate::data::DIST_GAME.to_string();
+    world.data.root = data::DIST_GAME.to_string();
     world.cfg.general.allow_manor = true;
     world.castles = vec![castle_row(1, "Gludio")];
     own_castle(&mut world, 1);
@@ -1815,7 +1815,7 @@ fn taking_the_castle_resets_its_manor() {
 fn the_manor_admin_page_reports_a_disabled_manor() {
     let (mut world, ..) = admin_world();
     let mut gm_rx = ingame_player_access(&mut world, 1, 5001, 100);
-    world.data.root = crate::data::DIST_GAME.to_string();
+    world.data.root = data::DIST_GAME.to_string();
     world.castles = vec![castle_row(1, "Gludio")];
     world.manor.set_mode(ManorMode::Disabled);
     drain(&mut gm_rx);
@@ -1861,8 +1861,7 @@ fn buying_seeds_says_what_was_obtained() {
 fn buying_seeds_twice_at_once_is_refused() {
     let (mut world, _rx, _db) = seed_shop_world();
     // The fixtures run with the protectors off; this one wants the dist's.
-    world.cfg.flood_protector =
-        crate::config::FloodProtectorsConfig::load_from(crate::data::DIST_GAME);
+    world.cfg.flood_protector = data::config::FloodProtectorsConfig::load_from(data::DIST_GAME);
     let body = buy_seed_body(1, &[(5016, 5)]);
 
     crate::game_loop::manor::handle_request_buy_seed(&mut world, 1, &body);
@@ -2040,10 +2039,7 @@ fn the_manor_list_names_every_castle_even_with_the_manor_off() {
     on_packet(
         &mut world,
         1,
-        super::ex_packet(
-            crate::network::client_packets::ex_opcodes::REQUEST_MANOR_LIST,
-            &[],
-        ),
+        super::ex_packet(network::client_packets::ex_opcodes::REQUEST_MANOR_LIST, &[]),
     );
 
     let out = drain(&mut rx);
@@ -2065,7 +2061,7 @@ fn the_manor_list_names_every_castle_even_with_the_manor_off() {
 #[test]
 fn sowing_needs_the_seed_in_the_bag() {
     use crate::game_loop::skills::effects::apply_sow;
-    use crate::model::npc::Npc;
+    use data::model::npc::Npc;
 
     let (mut world, mut rx) = chamberlain_world();
     world.cfg.general.allow_manor = true;
@@ -2095,12 +2091,12 @@ fn sowing_needs_the_seed_in_the_bag() {
 /// target, and the seed is not set on it.
 #[test]
 fn a_raid_boss_is_unavailable_for_seeding() {
-    use crate::model::npc::Npc;
+    use data::model::npc::Npc;
 
     let (mut world, mut rx) = chamberlain_world();
     world.cfg.general.allow_manor = true;
     world.data.manor.insert_for_test(seed(1, 5016, 5073, 10));
-    let mut t = crate::data::npc_data::default_template(45002);
+    let mut t = data::npc_data::default_template(45002);
     t.type_name = "RaidBoss".into();
     t.level = 10;
     t.base_hp_max = 100.0;
@@ -2127,7 +2123,7 @@ fn a_raid_boss_is_unavailable_for_seeding() {
 #[test]
 fn a_far_out_of_band_sow_still_has_its_one_percent() {
     use crate::game_loop::skills::effects::apply_sow;
-    use crate::model::npc::Npc;
+    use data::model::npc::Npc;
 
     let (mut world, _rx) = chamberlain_world();
     world.cfg.general.allow_manor = true;
@@ -2154,8 +2150,8 @@ fn sown_corpse_world(
     seeded: bool,
     harvest: i64,
 ) -> (World, UnboundedReceiver<bytes::Bytes>) {
-    use crate::model::components::stats::Vitals;
-    use crate::model::npc::Npc;
+    use data::model::components::stats::Vitals;
+    use data::model::npc::Npc;
 
     let (mut world, mut rx) = chamberlain_world();
     world.cfg.general.allow_manor = true;

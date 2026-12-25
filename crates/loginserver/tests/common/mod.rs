@@ -10,15 +10,15 @@ use std::sync::Arc;
 
 use commons::crypt::NewCrypt;
 use commons::network::{read_frame, write_frame};
+use entities::entity::{account_data, accounts, ip_bans};
+use entities::sea_orm::ActiveValue::Set;
+use entities::sea_orm::sea_query::Expr;
+use entities::sea_orm::{ColumnTrait, DatabaseConnection, EntityTrait, QueryFilter};
 use loginserver::config::LoginConfig;
 use loginserver::context::LoginContext;
 use loginserver::controller::{ControllerSettings, spawn};
 use loginserver::network::client_connection;
 use migration::MigratorTrait;
-use models::entity::{account_data, accounts, ip_bans};
-use models::sea_orm::ActiveValue::Set;
-use models::sea_orm::sea_query::Expr;
-use models::sea_orm::{ColumnTrait, DatabaseConnection, EntityTrait, QueryFilter};
 use num_bigint_dig::BigUint;
 use tokio::net::TcpStream;
 use tokio::net::tcp::{OwnedReadHalf, OwnedWriteHalf};
@@ -81,7 +81,7 @@ pub async fn start_server(config: LoginConfig) -> TestServer {
     let db = commons::db::connect(&test_db.url, 2).await.unwrap();
     setup_schema(&db).await;
     // Seed the stock gameservers row + server names like dist data.
-    models::repo::gameservers::register(&db, 1, "-2ad66b3f483c22be097019f55c8abdf0", "")
+    entities::repo::gameservers::register(&db, 1, "-2ad66b3f483c22be097019f55c8abdf0", "")
         .await
         .unwrap();
     let mut gs_table = loginserver::gs_table::GameServerTable::load(&db).await;

@@ -23,12 +23,12 @@
 //!   `Util.sendCBHtml`, the chunked community-board channel that `DropList.htm`
 //!   is laid out for and whose ceiling the 16000-char row budget assumes.
 
-use crate::data::npc_data::{DropHolder, NpcTemplate};
 use crate::game_loop::combat::target;
 use crate::game_loop::community_board;
 use crate::game_loop::helpers::{format_amount, send_to_client};
-use crate::network::server_packets;
 use crate::world::World;
+use data::npc_data::{DropHolder, NpcTemplate};
+use network::server_packets;
 
 const DROP_LIST_ITEMS_PER_PAGE: usize = 10;
 
@@ -36,10 +36,10 @@ const DROP_LIST_ITEMS_PER_PAGE: usize = 10;
 /// name, HP/MP gauges, respawn, the combat-stat block and the attribute block. The caller has
 /// already set the player's target, matching `NpcActionShift`.
 pub(crate) fn send_npc_view(world: &World, client_id: u32, npc_object_id: i32) {
-    use crate::model::components::stats::{Speeds, Vitals};
+    use data::model::components::stats::{Speeds, Vitals};
     let Some(npc) = world
         .objects
-        .get_component::<crate::model::npc::Npc>(&npc_object_id)
+        .get_component::<data::model::npc::Npc>(&npc_object_id)
     else {
         return;
     };
@@ -51,7 +51,7 @@ pub(crate) fn send_npc_view(world: &World, client_id: u32, npc_object_id: i32) {
         world.objects.get_component::<Speeds>(&npc_object_id),
         world
             .objects
-            .get_component::<crate::model::components::stats::CombatStats>(&npc_object_id),
+            .get_component::<data::model::components::stats::CombatStats>(&npc_object_id),
     ) else {
         return;
     };
@@ -139,7 +139,7 @@ pub(crate) fn handle_npc_view_bypass(world: &World, client_id: u32, object_id: i
         };
         if world
             .objects
-            .has_component::<crate::model::npc::Npc>(&npc_object_id)
+            .has_component::<data::model::npc::Npc>(&npc_object_id)
         {
             send_npc_drop_list(world, client_id, npc_object_id, scope, page);
         }
@@ -156,7 +156,7 @@ pub(crate) fn handle_npc_view_bypass(world: &World, client_id: u32, object_id: i
         None => target::current(world, object_id),
     };
     let Some(npc_object_id) =
-        target.filter(|id| world.objects.has_component::<crate::model::npc::Npc>(id))
+        target.filter(|id| world.objects.has_component::<data::model::npc::Npc>(id))
     else {
         return;
     };
@@ -175,7 +175,7 @@ pub(crate) fn handle_npc_view_bypass(world: &World, client_id: u32, object_id: i
 fn send_npc_skill_view(world: &World, client_id: u32, npc_object_id: i32) {
     let Some(npc) = world
         .objects
-        .get_component::<crate::model::npc::Npc>(&npc_object_id)
+        .get_component::<data::model::npc::Npc>(&npc_object_id)
     else {
         return;
     };
@@ -213,7 +213,7 @@ fn send_npc_skill_view(world: &World, client_id: u32, npc_object_id: i32) {
 fn send_aggro_list_view(world: &World, client_id: u32, npc_object_id: i32) {
     let Some(npc) = world
         .objects
-        .get_component::<crate::model::npc::Npc>(&npc_object_id)
+        .get_component::<data::model::npc::Npc>(&npc_object_id)
     else {
         return;
     };
@@ -225,7 +225,7 @@ fn send_aggro_list_view(world: &World, client_id: u32, npc_object_id: i32) {
     if t.is_attackable_class()
         && let Some(aggro) = world
             .objects
-            .get_component::<crate::model::npc::AggroList>(&npc_object_id)
+            .get_component::<data::model::npc::AggroList>(&npc_object_id)
     {
         for (attacker_oid, info) in &aggro.0 {
             // Java prints "NULL" for an attacker reference that has gone away
@@ -309,7 +309,7 @@ fn send_npc_drop_list(
     let is_spoil = scope_token == "SPOIL";
     let Some(npc) = world
         .objects
-        .get_component::<crate::model::npc::Npc>(&npc_object_id)
+        .get_component::<data::model::npc::Npc>(&npc_object_id)
     else {
         return;
     };
@@ -491,7 +491,7 @@ fn capitalize_first(s: &str) -> String {
 /// `NpcViewMod.sendNpcView`'s respawn line: "None" when the spawn never
 /// respawns, else the delay in the coarsest whole time unit (Java's
 /// `TimeUnit` sweep), with a `min-max` range when randomised.
-fn respawn_text(npc: &crate::model::npc::Npc) -> String {
+fn respawn_text(npc: &data::model::npc::Npc) -> String {
     if npc.respawn_secs == 0 {
         return "None".to_string();
     }
@@ -579,9 +579,9 @@ pub(crate) fn drop_view_rates(
     is_spoil: bool,
     item_id: i32,
 ) -> (f64, f64) {
-    use crate::data::item_data::ADENA_ID;
     use crate::game_loop::combat::death::{PremiumDropRate, premium_drop_mult};
-    use crate::model::stats::Stat;
+    use data::item_data::ADENA_ID;
+    use data::model::stats::Stat;
     let rates = &world.cfg.rates;
     let premium = world.cfg.premium.enabled
         && crate::game_loop::admin::premium::has_premium_status(world, player);

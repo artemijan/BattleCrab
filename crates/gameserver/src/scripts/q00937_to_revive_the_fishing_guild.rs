@@ -4,9 +4,9 @@
 //! start button.
 
 use super::quest_kinds::talk;
-use crate::enums::Faction;
 use crate::game_loop::quests::{QuestCtx, QuestScript};
-use crate::network::server_packets::quest_sounds;
+use data::enums::Faction;
+use network::server_packets::quest_sounds;
 
 const OFULLE: i32 = 31572;
 const LINNAEUS: i32 = 31577;

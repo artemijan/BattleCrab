@@ -4,7 +4,7 @@
 use super::talking_island_tests::{PLAYER, npc_here, ti_world};
 use super::tauti_tests::give_quest;
 use super::*;
-use crate::network::server_packets::quest_sounds;
+use network::server_packets::quest_sounds;
 
 const NO_QUEST: &str = "You are either not on a quest that involves this NPC";
 
@@ -47,14 +47,14 @@ fn the_valakas_call_fragment_sounds_and_needs_the_same_instance() {
     give_quest(&mut world, PLAYER, Q906, "1");
     world
         .objects
-        .add_components(&PLAYER, crate::model::components::space::InstanceId(77));
+        .add_components(&PLAYER, data::model::components::space::InstanceId(77));
     kill_one(&mut world, LAVASAURUS_ALPHA);
     assert_eq!(item_count(&world, PLAYER, FRAGMENT), 0, "another instance");
     assert_eq!(quest_cond(&world, PLAYER, Q906), Some(1));
 
     world
         .objects
-        .add_components(&PLAYER, crate::model::components::space::InstanceId(0));
+        .add_components(&PLAYER, data::model::components::space::InstanceId(0));
     drain(&mut rx);
     kill_one(&mut world, LAVASAURUS_ALPHA);
     assert_eq!(item_count(&world, PLAYER, FRAGMENT), 1);

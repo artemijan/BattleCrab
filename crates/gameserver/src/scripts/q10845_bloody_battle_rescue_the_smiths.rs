@@ -6,9 +6,9 @@
 //! and three have no page at all; who has the quest now gets one. A captive
 //! was freed by anyone, at any step.
 
-use crate::enums::Faction;
 use crate::game_loop::quests::{QuestCtx, QuestScript};
-use crate::network::server_packets::quest_sounds;
+use data::enums::Faction;
+use network::server_packets::quest_sounds;
 
 const HURAK: i32 = 34064;
 const CAPTIVE_BLACKSMITH_KARROD: i32 = 34139;

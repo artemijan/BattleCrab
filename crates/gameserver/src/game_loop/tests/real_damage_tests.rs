@@ -1,9 +1,9 @@
 //! `RealDamage` and `RealDamageResist`, from the Essence branch.
 
 use super::*;
-use crate::model::skill::Skill;
-use crate::model::skill::effects::SkillEffect;
-use crate::model::stats::{Stat, StatModifierType};
+use data::model::skill::Skill;
+use data::model::skill::effects::SkillEffect;
+use data::model::stats::{Stat, StatModifierType};
 
 const PLAYER: i32 = 3001;
 
@@ -61,7 +61,7 @@ fn real_damage_reads_the_resist_and_kills() {
     set_hp(&mut world, NPC_OID, 3000.0);
     world.objects.add_components(
         &NPC_OID,
-        crate::model::components::stats::StatModifiers::default(),
+        data::model::components::stats::StatModifiers::default(),
     );
     set_mul_modifier(&mut world, NPC_OID, Stat::RealDamageResist, 1.5);
     effects::apply_skill_effects(&mut world, PLAYER, NPC_OID, &real_damage(1000.0, false));

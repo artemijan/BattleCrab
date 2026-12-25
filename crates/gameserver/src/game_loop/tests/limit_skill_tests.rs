@@ -2,8 +2,8 @@
 
 use super::*;
 use crate::game_loop::skills::limits::*;
-use crate::model::components::skills::Buffs;
-use crate::model::skill::effects::SkillEffect;
+use data::model::components::skills::Buffs;
+use data::model::skill::effects::SkillEffect;
 
 const PLAYER: i32 = 3001;
 

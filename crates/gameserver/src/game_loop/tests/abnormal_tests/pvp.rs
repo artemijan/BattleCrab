@@ -13,7 +13,7 @@ use super::*;
 /// 2.25.
 #[test]
 fn pvp_damage_bonus_is_a_difference_of_multipliers_not_a_product() {
-    use crate::model::stats::Stat;
+    use data::model::stats::Stat;
 
     let (mut world, _db, _l) = cc2_world();
     let _out = ingame_caster(&mut world, CID, CASTER, 0, 0);
@@ -41,10 +41,10 @@ fn pvp_damage_bonus_is_a_difference_of_multipliers_not_a_product() {
 /// only then. Valakas Cutter (36500) is one of the dist's 96 dragon weapons.
 #[test]
 fn a_dragon_weapon_reads_the_targets_dragon_defence() {
-    use crate::model::stats::Stat;
+    use data::model::stats::Stat;
 
     let (mut world, _db, _l) = cc2_world();
-    world.data.item_data = crate::data::dist::items_owned();
+    world.data.item_data = data::dist::items_owned();
     let _out = ingame_caster(&mut world, CID, CASTER, 0, 0);
     let victim = CASTER + 1;
     let _v = ingame_player(&mut world, CID + 1, victim, 40, 0, 0);
@@ -62,7 +62,7 @@ fn a_dragon_weapon_reads_the_targets_dragon_defence() {
         90000,
         36500,
         1,
-        crate::model::inventory::PaperdollSlot::RHand,
+        data::model::inventory::PaperdollSlot::RHand,
     );
     world
         .objects
@@ -76,7 +76,7 @@ fn a_dragon_weapon_reads_the_targets_dragon_defence() {
 /// magic skill the `MAGICAL_SKILL` pair. Granting one must not move the others.
 #[test]
 fn the_pvp_bonus_reads_a_different_stat_pair_per_delivery() {
-    use crate::model::stats::Stat;
+    use data::model::stats::Stat;
 
     let (mut world, _db, _l) = cc2_world();
     let _out = ingame_caster(&mut world, CID, CASTER, 0, 0);
@@ -145,7 +145,7 @@ fn the_pve_penalty_bites_on_high_level_mobs_and_spares_raids() {
 /// each a call site that had to be edited, not just a stat to register.
 #[test]
 fn the_pvp_bonus_actually_reaches_a_nukes_damage() {
-    use crate::model::stats::Stat;
+    use data::model::stats::Stat;
 
     let (mut world, _db, _l) = cc2_world();
     let _out = ingame_caster(&mut world, CID, CASTER, 0, 0);

@@ -6,7 +6,7 @@
 //! (47837). Waits for the two fights: neither stands anywhere yet.
 
 use crate::game_loop::quests::{QuestCtx, QuestScript};
-use crate::network::server_packets::quest_sounds;
+use network::server_packets::quest_sounds;
 
 const KEUCEREUS_ADMIRAL: i32 = 32548;
 const CAMILLE: i32 = 26236;

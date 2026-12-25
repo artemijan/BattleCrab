@@ -4,10 +4,10 @@
 //! ability tree's `column`.
 
 use super::*;
-use crate::data::cubic_data::{CubicSkill, CubicTargetType, CubicTemplate};
 use crate::game_loop::skills::cubic::{Cubics, handle_cubic_action, summon_cubic};
-use crate::model::components::summons::Decoy;
-use crate::network::server_packets::opcodes;
+use data::cubic_data::{CubicSkill, CubicTargetType, CubicTemplate};
+use data::model::components::summons::Decoy;
+use network::server_packets::opcodes;
 
 const OWNER: i32 = 3301;
 const OTHER: i32 = 3302;
@@ -226,7 +226,7 @@ fn a_heal_cubic_tends_the_owners_servitor() {
         effects: vec![model::skill::effects::SkillEffect::Heal { power: 300.0 }],
         ..Default::default()
     });
-    let mut t = crate::data::npc_data::default_template(47391);
+    let mut t = data::npc_data::default_template(47391);
     t.type_name = "Servitor".into();
     t.level = 20;
     t.base_hp_max = 400.0;
@@ -358,7 +358,7 @@ fn a_symbol_totem_answers_a_click_with_action_failed() {
 
 fn transform_world() -> World {
     let (mut world, ..) = combat_test_world();
-    world.data.transforms = crate::data::TransformData::load_from(crate::data::DIST_GAME).into();
+    world.data.transforms = data::TransformData::load_from(data::DIST_GAME).into();
     world.data.skill_trees = dist::skill_trees_owned();
     let _rx = ingame_caster(&mut world, CID, OWNER, 0, 0);
     world

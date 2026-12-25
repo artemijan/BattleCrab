@@ -2,9 +2,9 @@
 
 use super::*;
 use crate::game_loop::character::inventory::count_of;
-use crate::model::components::skills::SkillBook;
-use crate::network::client_packets::ex_opcodes as exop;
-use crate::network::server_packets::{opcodes, sm_ids};
+use data::model::components::skills::SkillBook;
+use network::client_packets::ex_opcodes as exop;
+use network::server_packets::{opcodes, sm_ids};
 
 const ME: i32 = 8401;
 const ERTHEIA: i32 = 6;

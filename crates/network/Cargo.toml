@@ -1,0 +1,32 @@
+[package]
+name = "network"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+description = "Game server client network layer, packets and the login-server link"
+
+[dependencies]
+commons = { path = "../commons" }
+data = { path = "../data" }
+entities = { path = "../entities" }
+tokio.workspace = true
+bytes.workspace = true
+tracing.workspace = true
+# Audit records are NDJSON, built at the call site with `json!`.
+serde_json.workspace = true
+rustc-hash.workspace = true
+
+[features]
+# `From<UnboundedSender<Bytes>> for OutboundTx`, the channel shorthand the
+# session fixtures in other crates' tests use. `cfg(test)` only covers this
+# crate's own unit tests. Never enabled by a normal build.
+test-support = []
+
+[dev-dependencies]
+data = { path = "../data", features = ["test-support"] }
+# `tests/loginlink_packets.rs` checks the link packets against the login
+# server's own readers and writers.
+loginserver = { path = "../loginserver" }
+
+[lints]
+workspace = true

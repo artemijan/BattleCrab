@@ -16,9 +16,9 @@
 //! generalises.
 
 use crate::game_loop::time::MILLIS_PER_DAY;
-use crate::model::ticks::ms_to_ticks;
 use crate::scheduler::ScheduledTask;
 use crate::world::World;
+use data::model::ticks::ms_to_ticks;
 
 /// 24 h between resets, in 100 ms ticks.
 const DAILY_RESET_PERIOD: u64 = 864_000;
@@ -94,7 +94,7 @@ pub(crate) const RESET_ITEMS: [i32; 1] = [47387];
 /// Java `resetDailySkills`: the stored reuse rows, then every online player's
 /// stamp (level 1's reuse key, as Java looks it up).
 fn reset_daily_skills(world: &mut World) {
-    let _ = world.db.send(crate::db::DbCommand::ResetDailySkillReuse {
+    let _ = world.db.send(db::DbCommand::ResetDailySkillReuse {
         skill_ids: RESET_SKILLS.to_vec(),
     });
     let keys: Vec<i32> = RESET_SKILLS
@@ -106,7 +106,7 @@ fn reset_daily_skills(world: &mut World) {
     for oid in online {
         if let Some(r) = world
             .objects
-            .get_component_mut::<crate::model::components::skills::Reuses>(&oid)
+            .get_component_mut::<data::model::components::skills::Reuses>(&oid)
         {
             for key in &keys {
                 r.0.remove(key);
@@ -118,15 +118,15 @@ fn reset_daily_skills(world: &mut World) {
 /// Java `resetDailyItems`: the stored rows, then each online player's stamps
 /// on those items, with a fresh item list for whoever had one.
 fn reset_daily_items(world: &mut World) {
-    use crate::model::components::skills::ItemReuses;
-    let _ = world.db.send(crate::db::DbCommand::ResetDailyItemReuse {
+    use data::model::components::skills::ItemReuses;
+    let _ = world.db.send(db::DbCommand::ResetDailyItemReuse {
         item_ids: RESET_ITEMS.to_vec(),
     });
     let online: Vec<i32> = world.in_game_player_oids().collect();
     for oid in online {
         let held: Vec<i32> = world
             .objects
-            .get_component::<crate::model::inventory::Inventory>(&oid)
+            .get_component::<data::model::inventory::Inventory>(&oid)
             .map(|inv| {
                 inv.items()
                     .iter()
@@ -164,7 +164,7 @@ fn reset_world_chat_points(world: &mut World) {
     }
 
     // Offline population (Java's single UPDATE).
-    let _ = world.db.send(crate::db::DbCommand::ResetWorldChatPoints);
+    let _ = world.db.send(db::DbCommand::ResetWorldChatPoints);
 
     // Online players: `setWorldChatUsed(0)` + `ExWorldChatCnt`. Java also calls
     // `getVariables().storeMe()`; here the memory-first autosave carries the
@@ -175,14 +175,14 @@ fn reset_world_chat_points(world: &mut World) {
         crate::game_loop::helpers::set_player_var_int(
             world,
             oid,
-            crate::model::components::player::WORLD_CHAT_USED,
+            data::model::components::player::WORLD_CHAT_USED,
             0,
         );
         let left = crate::game_loop::social::chat::world_chat_points_left(world, oid);
         crate::game_loop::helpers::send_to_player(
             world,
             oid,
-            crate::network::server_packets::ex_world_chat_cnt(left),
+            network::server_packets::ex_world_chat_cnt(left),
         );
     }
 }
@@ -217,7 +217,7 @@ fn is_first_of_month(now: i64) -> bool {
 fn forget_everywhere(world: &mut World, var: &str) {
     let _ = world
         .db
-        .send(crate::db::DbCommand::DeleteCharacterVariableEverywhere {
+        .send(db::DbCommand::DeleteCharacterVariableEverywhere {
             var: var.to_string(),
         });
     let online: Vec<i32> = world.in_game_player_oids().collect();

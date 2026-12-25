@@ -2,7 +2,7 @@
 //! before Lionel grants the next Exalted step.
 
 use crate::game_loop::quests::QuestCtx;
-use crate::network::server_packets::quest_sounds;
+use network::server_packets::quest_sounds;
 
 /// Every test is passed (all four certificates held), and the level is
 /// there.

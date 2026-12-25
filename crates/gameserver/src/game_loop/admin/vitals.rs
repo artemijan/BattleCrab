@@ -6,11 +6,11 @@ use crate::game_loop::admin::find_online_player;
 use crate::game_loop::combat::target;
 use crate::game_loop::helpers::{nth_arg, send_message, send_sm_bare_to_client};
 use crate::game_loop::net::broadcast;
-use crate::model::Player;
-use crate::model::components::stats::{PlayerVitals, Vitals};
-use crate::model::npc::Npc;
-use crate::network::server_packets::{self, status_update_type as sut};
 use crate::world::World;
+use data::model::Player;
+use data::model::components::stats::{PlayerVitals, Vitals};
+use data::model::npc::Npc;
+use network::server_packets::{self, status_update_type as sut};
 
 /// `AdminHeal`'s `//heal [name|radius]` — port of `AdminHeal.handleHeal`. With no
 /// argument, heal the current target (or the GM if nothing is selected). A
@@ -158,7 +158,7 @@ fn res_creature(world: &mut World, target: i32) {
         super::death::do_revive_with(world, target, 0, 0, 0, 100.0);
     } else if world
         .objects
-        .has_component::<crate::model::components::summons::PetOf>(&target)
+        .has_component::<data::model::components::summons::PetOf>(&target)
     {
         // `DecayTaskManager.cancel` + `Pet.doRevive()`: no exp back, the
         // food clock and the pet's info restarted.
@@ -258,7 +258,7 @@ pub(super) fn set_vital(
             }
         }
     };
-    if world.objects.has_component::<crate::model::Player>(&target) {
+    if world.objects.has_component::<data::model::Player>(&target) {
         let packet = server_packets::status_update(target, true, 0, &[update]);
         super::helpers::send_to_player(world, target, packet);
         super::party::notify_party_vitals(world, target);
@@ -446,7 +446,7 @@ pub(super) fn kill_creature(world: &mut World, target: i32, killer_oid: i32, adm
         let was_invul = admin_kill
             && world
                 .objects
-                .get_component::<crate::model::components::player::AdminFlags>(&target)
+                .get_component::<data::model::components::player::AdminFlags>(&target)
                 .is_some_and(|f| f.invul);
         if was_invul {
             crate::game_loop::npc::set_invul(world, target, false);

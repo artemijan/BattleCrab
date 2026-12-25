@@ -7,11 +7,11 @@ use super::talking_island_tests::{PLAYER, SPOT, npc_here, ti_world};
 use super::*;
 use crate::game_loop::npc::spawn_npc_at;
 use crate::game_loop::skills::abnormal::has_buff;
-use crate::model::components::combat::{Immobilized, SeesSilentMove};
-use crate::model::components::commerce::EnchantRequest;
-use crate::model::components::player::AdminFlags;
-use crate::model::components::stats::Vitals;
-use crate::model::npc::AggroList;
+use data::model::components::combat::{Immobilized, SeesSilentMove};
+use data::model::components::commerce::EnchantRequest;
+use data::model::components::player::AdminFlags;
+use data::model::components::stats::Vitals;
+use data::model::npc::AggroList;
 
 type Rx = UnboundedReceiver<bytes::Bytes>;
 
@@ -46,7 +46,7 @@ fn arcan_holds_its_ceremony_every_other_half_hour() {
     assert!(
         world
             .objects
-            .has_component::<crate::model::components::space::InMovie>(&PLAYER),
+            .has_component::<data::model::components::space::InMovie>(&PLAYER),
         "the scene at the first visit"
     );
     let cats = |world: &World| world.npcs_with_id(33093).len();

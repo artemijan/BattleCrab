@@ -5,8 +5,8 @@
 
 use super::*;
 use crate::game_loop::client::secondary_auth;
-use crate::model::inventory::OpenSlots;
 use commons::network::PacketReader;
+use data::model::inventory::OpenSlots;
 
 const ME: i32 = 41_101;
 
@@ -24,7 +24,7 @@ fn lobby(world: &mut World) -> UnboundedReceiver<bytes::Bytes> {
 /// Only a kept `<fakePlayer>` template (`EnableFakePlayers` on) names one.
 #[test]
 fn a_fake_players_name_is_refused() {
-    use crate::network::server_packets::char_create_fail as fail;
+    use network::server_packets::char_create_fail as fail;
     let (mut world, ..) = combat_test_world();
     let create = |world: &mut World, name: &str| {
         let mut rx = lobby(world);
@@ -144,7 +144,7 @@ fn the_saved_grid_slot_is_the_rows_t1() {
 
 fn gm_world() -> (World, UnboundedReceiver<bytes::Bytes>) {
     let (mut world, ..) = admin_world();
-    world.data.root = crate::data::DIST_GAME.to_string();
+    world.data.root = data::DIST_GAME.to_string();
     let mut gm = ingame_player_access(&mut world, 1, ME, 100);
     drain(&mut gm);
     (world, gm)
@@ -195,8 +195,7 @@ fn sa_world() -> (
     UnboundedReceiver<bytes::Bytes>,
 ) {
     let (mut world, _db_tx, db_rx, link_rx) = admin_world();
-    world.cfg.secondary_auth =
-        crate::config::SecondaryAuthConfig::load_from(crate::data::DIST_GAME);
+    world.cfg.secondary_auth = data::config::SecondaryAuthConfig::load_from(data::DIST_GAME);
     world.cfg.secondary_auth.enabled = true;
     world.forced_now_millis = Some(1_000_000);
     let rx = lobby(&mut world);
@@ -391,7 +390,7 @@ fn change_password_goes_to_the_login_server() {
 
     crate::game_loop::net::handle_login_link_event(
         &mut world,
-        crate::loginlink::LoginLinkEvent::ChangePasswordResponse {
+        network::loginlink::LoginLinkEvent::ChangePasswordResponse {
             character: "P41101".into(),
             message: "You have successfully changed your password!".into(),
         },
@@ -405,7 +404,7 @@ fn change_password_goes_to_the_login_server() {
 /// The three login-link packets, byte for byte as Java writes them.
 #[test]
 fn the_login_link_packets_are_javas() {
-    use crate::loginlink::packets;
+    use network::loginlink::packets;
     let mut w = PacketWriter::new();
     w.write_u8(0x0A);
     w.write_string("acct");

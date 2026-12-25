@@ -17,9 +17,9 @@
 //! reason: at a handful of players per flip it is not worth an index.
 
 use crate::game_loop::helpers::send_sm_to_player;
-use crate::model::skill::effects::SkillEffect;
-use crate::network::server_packets::{SmParam, sm_ids};
 use crate::world::World;
+use data::model::skill::effects::SkillEffect;
+use network::server_packets::{SmParam, sm_ids};
 
 /// `CommonSkill.SHADOW_SENSE` — the one skill whose bearers get the message.
 const SHADOW_SENSE: i32 = 294;
@@ -31,10 +31,10 @@ const SHADOW_SENSE: i32 = 294;
 /// whether the caller needs to broadcast the new stats.
 pub(crate) fn refresh_one(world: &mut World, object_id: i32, night: bool) -> bool {
     // What the buffs *should* contribute right now, keyed by skill id.
-    let wanted: Vec<(i32, Vec<crate::model::skill::effects::StatModifierEffect>)> = {
+    let wanted: Vec<(i32, Vec<data::model::skill::effects::StatModifierEffect>)> = {
         let Some(buffs) = world
             .objects
-            .get_component::<crate::model::components::skills::Buffs>(&object_id)
+            .get_component::<data::model::components::skills::Buffs>(&object_id)
         else {
             return false;
         };
@@ -72,7 +72,7 @@ pub(crate) fn refresh_one(world: &mut World, object_id: i32, night: bool) -> boo
     let mut changed = false;
     if let Some(buffs) = world
         .objects
-        .get_component_mut::<crate::model::components::skills::Buffs>(&object_id)
+        .get_component_mut::<data::model::components::skills::Buffs>(&object_id)
     {
         for (skill_id, grants) in wanted {
             for b in buffs.0.iter_mut().filter(|b| b.skill_id == skill_id) {
@@ -131,7 +131,7 @@ pub(crate) fn on_day_night_change(world: &mut World, night: bool) {
         crate::game_loop::character::player_info::broadcast_modified_stats(world, oid, before);
         let knows = world
             .objects
-            .get_component::<crate::model::components::skills::SkillBook>(&oid)
+            .get_component::<data::model::components::skills::SkillBook>(&oid)
             .is_some_and(|b| b.0.contains_key(&SHADOW_SENSE));
         if !knows {
             continue;

@@ -7,7 +7,7 @@
 //! takes the fragments only with all twenty in the bag, as Java's talk asks.
 
 use crate::game_loop::quests::{QuestCtx, QuestScript, QuestType};
-use crate::model::quest::state;
+use data::model::quest::state;
 
 const AMER: i32 = 33092;
 const FILAUR: i32 = 30535;

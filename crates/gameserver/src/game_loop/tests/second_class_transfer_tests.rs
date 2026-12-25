@@ -3,9 +3,9 @@
 
 use super::*;
 use crate::game_loop::quests;
-use crate::model::components::social::Quests;
-use crate::model::quest::{QuestState, state};
-use crate::network::server_packets::opcodes::{TUTORIAL_SHOW_HTML, TUTORIAL_SHOW_QUESTION_MARK};
+use data::model::components::social::Quests;
+use data::model::quest::{QuestState, state};
+use network::server_packets::opcodes::{TUTORIAL_SHOW_HTML, TUTORIAL_SHOW_QUESTION_MARK};
 
 const PLAYER: i32 = 7302;
 const Q10360: &str = "Q10360_CertificationOfFate";

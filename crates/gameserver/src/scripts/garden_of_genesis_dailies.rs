@@ -4,8 +4,8 @@
 //! Certificates of Life each. F217.
 
 use crate::game_loop::quests::{QuestCtx, QuestScript, QuestType};
-use crate::model::quest::state;
-use crate::network::server_packets::quest_sounds;
+use data::model::quest::state;
+use network::server_packets::quest_sounds;
 
 const CERTIFICATE_OF_LIFE: i32 = 30385;
 const MIN_LEVEL: i32 = 90;

@@ -8,13 +8,13 @@
 
 use super::*;
 
-use crate::model::components::stats::{StatModifiers, Vitals};
-use crate::model::skill::effects::SkillEffect;
-use crate::model::stats::Stat;
+use data::model::components::stats::{StatModifiers, Vitals};
+use data::model::skill::effects::SkillEffect;
+use data::model::stats::Stat;
 
 const ATTACKER: i32 = 4001;
 const CID: u32 = 1;
-const DIST: &str = crate::data::DIST_GAME;
+const DIST: &str = data::DIST_GAME;
 
 fn set_hp(world: &mut World, oid: i32, value: f64) {
     world
@@ -40,7 +40,7 @@ fn onhit_world() -> (World, i32) {
     let (npc, extra) = model::npc::Npc::for_test(npc_oid, 40001, 40, 0, 0, 1_000_000, 30);
     world.npc_regions.insert(extra.1.0, npc_oid);
     world.objects.spawn(npc_oid, (npc, extra));
-    let cs = crate::model::npc_stats::npc_combat_stats(
+    let cs = data::model::npc_stats::npc_combat_stats(
         world.data.npc_data.get(40001).unwrap(),
         &world.data.stat_bonus,
     );
@@ -140,7 +140,7 @@ fn the_vampiric_cap_is_recoverable_hp_and_the_victim_scales_it() {
     // only 10 of the 20 can come back.
     if let Some(m) = world
         .objects
-        .get_component_mut::<crate::model::components::stats::StatModifiers>(&ATTACKER)
+        .get_component_mut::<data::model::components::stats::StatModifiers>(&ATTACKER)
     {
         m.mul.insert(Stat::MaxRecoverableHp, 0.7);
     }
@@ -148,7 +148,7 @@ fn the_vampiric_cap_is_recoverable_hp_and_the_victim_scales_it() {
     // assertion stays about the *ceiling* and not about a magic number.
     let max_hp = world
         .objects
-        .get_component::<crate::model::components::stats::Vitals>(&ATTACKER)
+        .get_component::<data::model::components::stats::Vitals>(&ATTACKER)
         .map(|v| v.max_hp as f64)
         .expect("attacker");
     let ceiling = (max_hp * 0.7).floor();
@@ -164,13 +164,13 @@ fn the_vampiric_cap_is_recoverable_hp_and_the_victim_scales_it() {
     // The victim's `ABSORB_DAMAGE_DEFENCE` scales the result — ×1.5 here.
     if let Some(m) = world
         .objects
-        .get_component_mut::<crate::model::components::stats::StatModifiers>(&ATTACKER)
+        .get_component_mut::<data::model::components::stats::StatModifiers>(&ATTACKER)
     {
         m.mul.remove(&Stat::MaxRecoverableHp);
     }
     if let Some(m) = world
         .objects
-        .get_component_mut::<crate::model::components::stats::StatModifiers>(&mob)
+        .get_component_mut::<data::model::components::stats::StatModifiers>(&mob)
     {
         m.mul.insert(Stat::AbsorbDamageDefence, 1.5);
     }
@@ -196,7 +196,7 @@ fn a_ranged_weapon_absorbs_hp_too() {
         inv.equip_item(
             &data.item_data,
             oid,
-            crate::model::inventory::OpenSlots::BEFORE_ENTER_WORLD,
+            data::model::inventory::OpenSlots::BEFORE_ENTER_WORLD,
         );
     }
 
@@ -329,9 +329,9 @@ fn an_hp_blocked_target_reflects_nothing() {
     add_stat(&mut world, mob, Stat::ReflectDamagePercent, 25.0);
     world.objects.add_components(
         &mob,
-        crate::model::components::skills::Buffs(vec![model::skill::active_buff::ActiveBuff {
+        data::model::components::skills::Buffs(vec![model::skill::active_buff::ActiveBuff {
             skill_id: 1418,
-            effect_flags: crate::model::skill::effect_flag::HP_BLOCK,
+            effect_flags: data::model::skill::effect_flag::HP_BLOCK,
             ..test_buff()
         }]),
     );
@@ -397,7 +397,7 @@ fn a_dead_target_and_a_dot_reflect_nothing() {
 /// physical-skill hit, `mDef · 1.5` for a magic one.
 #[test]
 fn the_reflected_amount_is_capped_by_the_reflectors_defence() {
-    use crate::model::components::stats::CombatStats;
+    use data::model::components::stats::CombatStats;
 
     let (mut world, mob) = onhit_world();
     add_stat(&mut world, mob, Stat::ReflectDamagePercent, 100.0);
@@ -453,7 +453,7 @@ fn the_reflect_percentage_is_clamped_by_its_config_limit() {
 /// The dist's own config values, so a change to either ini shows up here.
 #[test]
 fn the_vampiric_and_reflect_config_is_read_from_the_dist() {
-    let cfg = crate::config::character::CharacterConfig::load_from(DIST);
+    let cfg = data::config::character::CharacterConfig::load_from(DIST);
     assert!(
         cfg.vampiric_attack_works_with_skills,
         "VampiricAttackWorkWithSkills = True"
@@ -534,7 +534,7 @@ fn reflect_magic_turns_a_magic_skill_back_on_its_caster() {
 /// Shield Deflect Magic (916) level 4 grants a 50 % deflect chance.
 #[test]
 fn shield_deflect_magic_parses_onto_the_vengeance_stat() {
-    use crate::model::skill::effects::SkillEffect;
+    use data::model::skill::effects::SkillEffect;
     let skills = dist::skills();
     assert!(skills.get(916, 4).unwrap().effects.iter().any(|e| matches!(
         e,

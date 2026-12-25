@@ -3,14 +3,14 @@
 //! creates a character — exactly the path the GUI client takes. This reproduces
 //! and regression-tests the G3 character-creation flow across both servers.
 
+use entities::sea_orm;
 use migration::MigratorTrait;
-use models::sea_orm;
 use std::sync::Arc;
 use std::time::Duration;
 
 use commons::crypt::NewCrypt;
 use commons::network::{PacketWriter, read_frame, write_frame};
-use gameserver::network::cipher::Encryption;
+use network::cipher::Encryption;
 use num_bigint_dig::BigUint;
 use tokio::net::TcpStream;
 use tokio::net::tcp::{OwnedReadHalf, OwnedWriteHalf};
@@ -39,7 +39,7 @@ async fn migrated_db(tag: &str) -> commons::db::testing::TestDb {
 /// The login side of this test gets the real schema, from the migrations.
 async fn setup_login_schema(db: &sea_orm::DatabaseConnection) {
     migration::Migrator::up(db, None).await.unwrap();
-    models::repo::gameservers::register(db, 1, "-2ad66b3f483c22be097019f55c8abdf0", "")
+    entities::repo::gameservers::register(db, 1, "-2ad66b3f483c22be097019f55c8abdf0", "")
         .await
         .unwrap();
 }
@@ -277,8 +277,8 @@ async fn try_login(
 
 /// The datapack, parsed off the async threads from the cwd (`dist/game`) the
 /// caller has set, while the databases and the login server start.
-fn load_game_data() -> tokio::task::JoinHandle<gameserver::data::GameData> {
-    tokio::task::spawn_blocking(gameserver::data::GameData::load)
+fn load_game_data() -> tokio::task::JoinHandle<data::GameData> {
+    tokio::task::spawn_blocking(data::GameData::load)
 }
 
 /// `security` is the shipped `Security.ini` defaults unless the test says
@@ -286,15 +286,15 @@ fn load_game_data() -> tokio::task::JoinHandle<gameserver::data::GameData> {
 async fn start_game(
     gs_login_addr: std::net::SocketAddr,
     db_url: String,
-    cfg: gameserver::config::CombatConfig,
-    data: gameserver::data::GameData,
-    security: gameserver::config::SecurityConfig,
+    cfg: data::config::CombatConfig,
+    data: data::GameData,
+    security: data::config::SecurityConfig,
 ) -> std::net::SocketAddr {
-    use gameserver::db::{self, DbCommand};
+    use db::DbCommand;
     use gameserver::events::GameEvent;
     use gameserver::game_loop::{self, GameThreadChannels, Shutdown};
-    use gameserver::loginlink::{self, LoginLinkConfig};
-    use gameserver::network::connection::{self, NetworkConfig};
+    use network::connection::{self, NetworkConfig};
+    use network::loginlink::{self, LoginLinkConfig};
 
     let (events_tx, events_rx) = std::sync::mpsc::channel::<GameEvent>();
     let net_tx = gameserver::events::net_event_tx(events_tx.clone());
@@ -318,9 +318,9 @@ async fn start_game(
         db_event_tx,
     );
 
-    let geo = Arc::new(gameserver::geo::GeoEngine::empty());
+    let geo = Arc::new(geo::GeoEngine::empty());
     let (path_tx, path_req_rx) = std::sync::mpsc::channel();
-    gameserver::geo::worker::spawn(geo.clone(), Default::default(), path_req_rx, path_event_tx);
+    geo::worker::spawn(geo.clone(), Default::default(), path_req_rx, path_event_tx);
 
     let (login_ready_tx, login_ready_rx) = tokio::sync::oneshot::channel::<()>();
     let _game = game_loop::spawn(
@@ -346,7 +346,7 @@ async fn start_game(
     );
 
     // hexid.txt lives under the cwd (dist/game) we set in the test.
-    let hex = gameserver::config::HexId::load(1);
+    let hex = data::config::HexId::load(1);
     let link_cfg = LoginLinkConfig {
         host: gs_login_addr.ip().to_string(),
         port: gs_login_addr.port(),
@@ -527,7 +527,7 @@ async fn every_starting_class_creates_and_enters_the_world() {
     let (test_db, (login_addr, gs_addr)) = tokio::join!(migrated_db("e2e_classes"), start_login());
     let data = data.await.unwrap();
     let templates = Arc::new(data.player_templates.clone());
-    let security = gameserver::config::SecurityConfig {
+    let security = data::config::SecurityConfig {
         enable_connection_flood_protection: false,
         ..Default::default()
     };
@@ -535,7 +535,7 @@ async fn every_starting_class_creates_and_enters_the_world() {
         gs_addr,
         test_db.url.clone(),
         {
-            let mut cfg = gameserver::config::CombatConfig::default();
+            let mut cfg = data::config::CombatConfig::default();
             cfg.character.disable_tutorial = true;
             cfg
         },
@@ -545,10 +545,7 @@ async fn every_starting_class_creates_and_enters_the_world() {
     .await;
 
     let mut classes = tokio::task::JoinSet::new();
-    for (n, &(class_id, race, _)) in gameserver::data::player_template::CREATABLE_CLASSES
-        .iter()
-        .enumerate()
-    {
+    for (n, &(class_id, race, _)) in data::player_template::CREATABLE_CLASSES.iter().enumerate() {
         let templates = templates.clone();
         classes.spawn(async move {
             create_and_enter(login_addr, game_addr, n, class_id, race as i32, &templates).await;
@@ -569,7 +566,7 @@ async fn create_and_enter(
     n: usize,
     class_id: i32,
     race: i32,
-    templates: &gameserver::data::player_template::PlayerTemplateData,
+    templates: &data::player_template::PlayerTemplateData,
 ) {
     // Ertheia is female-only, and class 124 is the female Kamael soldier.
     let female = race == 6 || class_id == 124;
@@ -669,7 +666,7 @@ async fn full_login_to_character_create() {
             // This dist runs `EnableVitality = True`, and `EnterWorld` gates the
             // `ExVitalityEffectInfo` block on it — the burst this test walks
             // packet-by-packet only matches with it on.
-            let mut cfg = gameserver::config::CombatConfig::default();
+            let mut cfg = data::config::CombatConfig::default();
             cfg.character.enable_vitality = true;
             // The one protector this scripted client cannot satisfy: it re-selects
             // its character milliseconds after the first select, and the 3-second
@@ -677,7 +674,7 @@ async fn full_login_to_character_create() {
             // below). Only this slot is turned off; the other fourteen still gate
             // the flow.
             cfg.flood_protector
-                .disable(gameserver::config::flood_protector::FloodAction::CharacterSelect);
+                .disable(data::config::flood_protector::FloodAction::CharacterSelect);
             // The fresh Human Mystic arms the Q255 newbie tutorial on login, which
             // fires 5 s later and starts the quest — pushing an unsolicited
             // `QuestList` (+ tutorial voice/html). On a loaded CI runner the test
@@ -690,7 +687,7 @@ async fn full_login_to_character_create() {
         {
             // The shipped `Security.ini` defaults, so the transport limits are
             // exercised by this end-to-end test rather than bypassed.
-            gameserver::config::SecurityConfig::default()
+            data::config::SecurityConfig::default()
         },
     )
     .await;
@@ -845,7 +842,7 @@ async fn full_login_to_character_create() {
     // Tunic +19 MP, Stockings +10 MP), so the enter-world UserInfo Max MP is
     // the base finalizer value *plus* those equipped bonuses. Sum them the same
     // way the server does rather than hardcoding, so the check tracks the data.
-    let gear_bonus = |stat: gameserver::model::stats::Stat| -> f64 {
+    let gear_bonus = |stat: data::model::stats::Stat| -> f64 {
         data.initial_equipment
             .get(10)
             .iter()
@@ -856,22 +853,22 @@ async fn full_login_to_character_create() {
             .map(|(_, v)| *v)
             .sum()
     };
-    let expected_hp = (gameserver::model::max_vitals::calc_max_hp(
+    let expected_hp = (data::model::max_vitals::calc_max_hp(
         &data,
         mystic,
-        &gameserver::model::components::stats::BaseStats::from_template(mystic),
+        &data::model::components::stats::BaseStats::from_template(mystic),
         1,
         None,
-        &gameserver::model::components::stats::StatModifiers::default(),
-    ) + gear_bonus(gameserver::model::stats::Stat::MaxHp)) as i32;
-    let expected_mp = (gameserver::model::max_vitals::calc_max_mp(
+        &data::model::components::stats::StatModifiers::default(),
+    ) + gear_bonus(data::model::stats::Stat::MaxHp)) as i32;
+    let expected_mp = (data::model::max_vitals::calc_max_mp(
         &data,
         mystic,
-        &gameserver::model::components::stats::BaseStats::from_template(mystic),
+        &data::model::components::stats::BaseStats::from_template(mystic),
         1,
         None,
-        &gameserver::model::components::stats::StatModifiers::default(),
-    ) + gear_bonus(gameserver::model::stats::Stat::MaxMp)) as i32;
+        &data::model::components::stats::StatModifiers::default(),
+    ) + gear_bonus(data::model::stats::Stat::MaxMp)) as i32;
     assert_eq!(
         max_hp, expected_hp,
         "UserInfo max HP matches the calc ({expected_hp})"
@@ -886,13 +883,13 @@ async fn full_login_to_character_create() {
     );
     assert!(
         expected_mp
-            > gameserver::model::max_vitals::calc_max_mp(
+            > data::model::max_vitals::calc_max_mp(
                 &data,
                 mystic,
-                &gameserver::model::components::stats::BaseStats::from_template(mystic),
+                &data::model::components::stats::BaseStats::from_template(mystic),
                 1,
                 None,
-                &gameserver::model::components::stats::StatModifiers::default()
+                &data::model::components::stats::StatModifiers::default()
             ) as i32,
         "equipped gear raised Max MP above the naked value"
     );
@@ -962,9 +959,9 @@ async fn full_login_to_character_create() {
     );
 
     let equip_slot = equip_slot_pkt.expect("ExUserInfoEquipSlot packet");
-    let rhand_wire_index = gameserver::enums::InventorySlot::VALUES
+    let rhand_wire_index = data::enums::InventorySlot::VALUES
         .iter()
-        .position(|s| matches!(s, gameserver::enums::InventorySlot::RHand))
+        .position(|s| matches!(s, data::enums::InventorySlot::RHand))
         .unwrap();
     let block_start = 14 + rhand_wire_index * 22; // marker+sub+objectId+count+mask(5) header
     let rhand_item_id = i32::from_le_bytes(
@@ -1064,7 +1061,7 @@ async fn full_login_to_character_create() {
     // tree's 5 level-1 autoGet skills plus the common tree's Lucky, Common Craft
     // and Change Hair Accessory (Java getCompleteClassSkillTree unions in
     // Commons.xml at creation).
-    use models::entity::{character_skills, characters};
+    use entities::entity::{character_skills, characters};
     use sea_orm::{ColumnTrait, EntityTrait, PaginatorTrait, QueryFilter};
     let check = commons::db::connect(&db_url, 1).await.unwrap();
     // The store lands on the database thread after `LeaveWorld`: read the row
@@ -1175,9 +1172,9 @@ async fn drop_check() {
     let (login_addr, gs_addr) = start_login().await;
     // The **dist** config: DropMaxOccurrences = 1, adena's per-id ×50/×30, and
     // AutoLoot = True, which is what puts the drops in the chat window.
-    let mut cfg = gameserver::config::Config::load_from("").combat();
+    let mut cfg = data::config::Config::load_from("").combat();
     cfg.flood_protector
-        .disable(gameserver::config::flood_protector::FloodAction::CharacterSelect);
+        .disable(data::config::flood_protector::FloodAction::CharacterSelect);
     println!(
         "config: occurrences={} adena chance x{:?} amount x{:?} autoloot={}",
         cfg.rates.drop_max_occurrences_normal,
@@ -1189,8 +1186,8 @@ async fn drop_check() {
         gs_addr,
         db_url.clone(),
         cfg,
-        gameserver::data::GameData::load(),
-        gameserver::config::SecurityConfig::default(),
+        data::GameData::load(),
+        data::config::SecurityConfig::default(),
     )
     .await;
     tokio::time::sleep(Duration::from_millis(600)).await;
@@ -1234,9 +1231,9 @@ async fn drop_check() {
         use sea_orm::EntityTrait;
         use sea_orm::sea_query::Expr;
         let db = commons::db::connect(&db_url, 1).await.unwrap();
-        models::entity::characters::Entity::update_many()
+        entities::entity::characters::Entity::update_many()
             .col_expr(
-                models::entity::characters::Column::Accesslevel,
+                entities::entity::characters::Column::Accesslevel,
                 Expr::value(100),
             )
             .exec(&db)

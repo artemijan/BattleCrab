@@ -6,9 +6,9 @@
 
 use crate::game_loop::character::inventory;
 use crate::game_loop::helpers;
-use crate::model::Player;
-use crate::model::components::skills::SkillBook;
 use crate::world::World;
+use data::model::Player;
+use data::model::components::skills::SkillBook;
 
 const HOLY_POMANDER: &str = "HOLY_POMANDER_";
 /// `PORMANDERS`, by class: (class id, pomander item id). Seven each.
@@ -62,7 +62,7 @@ pub(crate) fn on_profession_cancel(world: &mut World, player: i32, cancelled_cla
     };
     let held = world
         .objects
-        .get_component::<crate::model::inventory::Inventory>(&player)
+        .get_component::<data::model::inventory::Inventory>(&player)
         .map_or(0, |i| i.count_of(pomander));
     if held > 0 {
         let changes = crate::game_loop::items::destroy_item_by_id(world, player, pomander, held);
@@ -98,7 +98,7 @@ pub(crate) fn on_enter_world(world: &mut World, player: i32) {
             .is_some_and(|t| t.kind.is_stance());
     let held = world
         .objects
-        .get_component::<crate::model::inventory::Inventory>(&player)
+        .get_component::<data::model::inventory::Inventory>(&player)
         .map_or(0, |i| i.count_of(pomander));
     let mut count = POMANDER_COUNT - held;
 
@@ -124,15 +124,14 @@ pub(crate) fn on_enter_world(world: &mut World, player: i32) {
             count -= 1;
             if count < 0 {
                 let name = helpers::player_name_or_empty(world, player);
-                let class_name =
-                    crate::model::class_names::class_name(class_id).unwrap_or_default();
+                let class_name = data::model::class_names::class_name(class_id).unwrap_or_default();
                 crate::game_loop::moderation::punishment::handle_illegal_player_action(
                     world,
                     player,
                     &format!(
                         "{name} has too many transfered skills or items, skill:{skill_id} ({skill_id}/{level}), class:{class_name}"
                     ),
-                    crate::model::punishment::IllegalActionPunishment::Broadcast,
+                    data::model::punishment::IllegalActionPunishment::Broadcast,
                 );
                 if check.remove {
                     crate::game_loop::skills::remove_player_skill(world, player, skill_id);

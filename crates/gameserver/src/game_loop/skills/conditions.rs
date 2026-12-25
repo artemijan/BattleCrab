@@ -33,21 +33,21 @@
 //! refusal would break more than it fixes. The census test is what stops the
 //! remainder from being forgotten.
 
-use crate::data::zone_data::ZoneKind;
 use crate::game_loop::skills::abnormal::flags_of;
 use crate::game_loop::space::position::maybe_position;
 use crate::game_loop::{clans, helpers};
-use crate::model::components;
-use crate::model::equip_conditions::{holds_sigil, weapon_mask_of_id, wears_armor_of};
-use crate::model::skill;
+use data::model::components;
+use data::model::equip_conditions::{holds_sigil, weapon_mask_of_id, wears_armor_of};
+use data::model::skill;
+use data::zone_data::ZoneKind;
 
-use crate::model::Player;
+use data::model::Player;
 
-use crate::model::inventory::{Inventory, PaperdollSlot};
-use crate::model::skill::effect_flag::BLOCK_RESURRECTION;
+use data::model::inventory::{Inventory, PaperdollSlot};
+use data::model::skill::effect_flag::BLOCK_RESURRECTION;
 
-use crate::network::server_packets::{self, sm_ids};
 use crate::world::World;
+use network::server_packets::{self, sm_ids};
 
 /// Java's `MountType` ordinals as the port stores them on `Player.mount_type`.
 const MOUNT_STRIDER: u8 = 1;
@@ -427,7 +427,7 @@ fn eval(
         // duplicate is dropped, the rest is the summon gate minus teleporting.
         skill::condition::SkillCondition::OpNeedAgathion => ok(world
             .objects
-            .get_component::<crate::model::Player>(&caster)
+            .get_component::<data::model::Player>(&caster)
             .is_some_and(|p| p.agathion_id != 0)),
         // `isPlayer() && !isAlikeDead() && !inObserverMode() && !isMounted()
         // && !isSpawnProtected() && !isTeleportProtected()` — not the servitor
@@ -439,7 +439,7 @@ fn eval(
             && !crate::game_loop::combat::spawn_protection::is_protected(world, caster)),
         skill::condition::SkillCondition::OpSweeper => op_sweeper(world, caster, target),
         skill::condition::SkillCondition::TargetMyMentee => {
-            ok(world.objects.has_component::<crate::model::Player>(&target)
+            ok(world.objects.has_component::<data::model::Player>(&target)
                 && world.mentoring.is_pair(caster, target))
         }
         skill::condition::SkillCondition::CanSummonSiegeGolem => {
@@ -658,7 +658,7 @@ fn eval(
         }
         skill::condition::SkillCondition::VitalityRoom { amount } => ok(is_player(world, caster)
             && crate::game_loop::character::vitality::vitality_points(world, caster) + *amount
-                <= crate::model::MAX_VITALITY_POINTS),
+                <= data::model::MAX_VITALITY_POINTS),
         skill::condition::SkillCondition::CanRefuelAirship { amount } => ok(
             crate::game_loop::space::clan_airships::can_refuel(world, caster, *amount),
         ),
@@ -769,7 +769,7 @@ fn eval(
 /// is refused the blessed scroll even while standing on the ground it would
 /// have sent them to.
 fn owns_residence(world: &World, caster: i32, residence: skill::condition::ResidenceType) -> bool {
-    use crate::model::skill::condition::ResidenceType;
+    use data::model::skill::condition::ResidenceType;
     let Some(clan_id) = clans::clan_of(world, caster) else {
         return false;
     };
@@ -786,20 +786,20 @@ fn owns_residence(world: &World, caster: i32, residence: skill::condition::Resid
 fn template_id_of(world: &World, object_id: i32) -> i32 {
     if let Some(d) = world
         .objects
-        .get_component::<crate::model::door::Door>(&object_id)
+        .get_component::<data::model::door::Door>(&object_id)
     {
         return d.door_id;
     }
     world
         .objects
-        .get_component::<crate::model::npc::Npc>(&object_id)
+        .get_component::<data::model::npc::Npc>(&object_id)
         .map_or(0, |n| n.npc_id)
 }
 
 fn is_npc(world: &World, object_id: i32) -> bool {
     world
         .objects
-        .has_component::<crate::model::npc::Npc>(&object_id)
+        .has_component::<data::model::npc::Npc>(&object_id)
 }
 
 /// `WorldObject.isPet()` — a collar pet, as opposed to a summoner's servitor.
@@ -841,7 +841,7 @@ fn has_shield(world: &World, object_id: i32) -> bool {
         .map(|inv| inv.paperdoll_item_id(PaperdollSlot::LHand))
         .filter(|&id| id != 0)
         .is_some_and(|id| {
-            world.data.item_data.armor_type(id) == crate::data::item_data::kinds::ArmorType::Shield
+            world.data.item_data.armor_type(id) == data::item_data::kinds::ArmorType::Shield
         })
 }
 
@@ -853,7 +853,7 @@ fn free_percent(world: &World, object_id: i32) -> Option<(i32, i32)> {
     let slot_limit = super::super::stats::weight::inventory_limit(world, object_id).max(1);
     let load_limit = super::super::stats::weight::max_load(world, object_id).max(1);
     let used_slots = inv.non_quest_size(&world.data.item_data);
-    let load = crate::model::inventory::total_load(inv, &world.data);
+    let load = data::model::inventory::total_load(inv, &world.data);
     Some((
         100 - (used_slots as i32 * 100 / slot_limit),
         100 - ((load * 100 / load_limit as i64) as i32),
@@ -884,20 +884,20 @@ fn vital_percent(world: &World, object_id: i32, vital: skill::Vital) -> Option<i
 
 /// `Creature.getRace()`: the NPC template's race for a monster, the character
 /// race for a player.
-pub(crate) fn race_of(world: &World, object_id: i32) -> Option<crate::enums::Race> {
+pub(crate) fn race_of(world: &World, object_id: i32) -> Option<data::enums::Race> {
     if object_id == 0 {
         return None;
     }
     if let Some(npc) = world
         .objects
-        .get_component::<crate::model::npc::Npc>(&object_id)
+        .get_component::<data::model::npc::Npc>(&object_id)
     {
         return world
             .data
             .npc_data
             .get(npc.npc_id)
             .and_then(|t| t.race)
-            .and_then(crate::enums::Race::from_ordinal);
+            .and_then(data::enums::Race::from_ordinal);
     }
     helpers::player_race(world, object_id)
 }
@@ -941,7 +941,7 @@ fn is_consumable_corpse(world: &World, target: i32) -> bool {
     }
     let monster = world
         .objects
-        .get_component::<crate::model::npc::Npc>(&target)
+        .get_component::<data::model::npc::Npc>(&target)
         .and_then(|npc| world.data.npc_data.get(npc.npc_id))
         .is_some_and(|t| t.is_monster());
     // `isSummon()` — a pet or a servitor, both of which carry `ServitorOf`.
@@ -953,13 +953,13 @@ fn is_door(world: &World, target: i32) -> bool {
     target != 0
         && world
             .objects
-            .has_component::<crate::model::door::Door>(&target)
+            .has_component::<data::model::door::Door>(&target)
 }
 
 fn is_chest(world: &World, target: i32) -> bool {
     world
         .objects
-        .get_component::<crate::model::npc::Npc>(&target)
+        .get_component::<data::model::npc::Npc>(&target)
         .is_some_and(|npc| {
             world
                 .data
@@ -1022,7 +1022,7 @@ fn is_clan_leader(world: &World, p: &Player) -> bool {
 /// and the skill's weight line; an unspoiled corpse sends "the target is not
 /// spoiled".
 fn op_sweeper(world: &World, caster: i32, target: i32) -> Result<(), Refusal> {
-    use crate::model::npc::Npc;
+    use data::model::npc::Npc;
     let refuse = |lines: Vec<RefusalLine>| Err(Refusal(Some(RefusalLine::Lines(lines))));
     if !is_player(world, caster) {
         return Err(Refusal(None));
@@ -1052,7 +1052,7 @@ fn op_sweeper(world: &World, caster: i32, target: i32) -> Result<(), Refusal> {
         0 => u64::MAX,
         at => at.saturating_sub(world.tick),
     };
-    let min_ticks = crate::model::ticks::ms_to_ticks(
+    let min_ticks = data::model::ticks::ms_to_ticks(
         world.cfg.npc.corpse_consume_skill_allowed_time_before_decay,
     );
     if ticks_left < min_ticks {
@@ -1227,7 +1227,7 @@ fn siege_deployable(world: &World, caster: i32) -> bool {
                 s.in_progress
                     && s.clans.iter().any(|c| {
                         c.clan_id == p.clan_id
-                            && c.kind == crate::model::siege::SiegeClanType::Attacker
+                            && c.kind == data::model::siege::SiegeClanType::Attacker
                     })
             })
         })
@@ -1292,7 +1292,7 @@ fn build_camp(world: &World, caster: i32) -> Result<(), Refusal> {
     else {
         return Err(Refusal(None));
     };
-    let max_flags = if crate::data::zone_data::is_fort(residence) {
+    let max_flags = if data::zone_data::is_fort(residence) {
         world.data.fort_siege.max_flags
     } else {
         world.data.siege_settings.max_flags
@@ -1402,7 +1402,7 @@ fn possess_holything(
         world.sieges.get(&id).is_some_and(|s| {
             s.in_progress
                 && s.clans.iter().any(|c| {
-                    c.clan_id == p.clan_id && c.kind == crate::model::siege::SiegeClanType::Attacker
+                    c.clan_id == p.clan_id && c.kind == data::model::siege::SiegeClanType::Attacker
                 })
         })
     });
@@ -1642,7 +1642,7 @@ fn can_summon_pet(world: &World, caster: i32) -> Result<(), Refusal> {
         || helpers::has_item_request(world, caster)
         || world
             .objects
-            .get_component::<crate::model::Player>(&caster)
+            .get_component::<data::model::Player>(&caster)
             .is_some_and(|p| p.store_type != 0)
     {
         return Err(Refusal(Some(RefusalLine::Sm(

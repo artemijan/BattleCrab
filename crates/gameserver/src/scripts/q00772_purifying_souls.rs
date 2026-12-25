@@ -5,7 +5,7 @@
 //! killer, whoever of the party the quest was counted for.
 
 use crate::game_loop::quests::{QuestCtx, QuestScript, QuestType};
-use crate::model::quest::state;
+use data::model::quest::state;
 
 const QUINCY: i32 = 33838;
 const MONSTERS: [i32; 8] = [23330, 23337, 23332, 23333, 23334, 25927, 23335, 23336];

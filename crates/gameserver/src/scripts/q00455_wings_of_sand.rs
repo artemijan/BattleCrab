@@ -11,8 +11,8 @@
 //! `checkIfInRange(.., false)`.
 
 use crate::game_loop::quests::{QuestCtx, QuestScript, QuestType};
-use crate::model::quest::state;
-use crate::network::server_packets::quest_sounds;
+use data::model::quest::state;
+use network::server_packets::quest_sounds;
 
 pub const QUEST_NAME: &str = "Q00455_WingsOfSand";
 
@@ -136,7 +136,7 @@ impl QuestScript for Q00455WingsOfSand {
         fn radius(world: &crate::world::World, oid: i32) -> f64 {
             world
                 .objects
-                .get_component::<crate::model::components::space::Collision>(&oid)
+                .get_component::<data::model::components::space::Collision>(&oid)
                 .map_or(0.0, |c| c.radius)
         }
         let npc = ctx.npc;

@@ -491,7 +491,7 @@ fn a_caster_without_give_damage_cannot_lethal() {
     world
         .data
         .admin
-        .insert_level_for_test(crate::data::admin_data::AccessLevel {
+        .insert_level_for_test(data::admin_data::AccessLevel {
             level: 80,
             is_gm: true,
             give_damage: false,

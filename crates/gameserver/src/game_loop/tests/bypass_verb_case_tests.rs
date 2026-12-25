@@ -13,9 +13,9 @@
 //! info pages, craft and skill-enchant help: 73 files).
 
 use super::*;
-use crate::data::multisell_data::MultisellData;
+use data::multisell_data::MultisellData;
 
-const DIST: &str = crate::data::DIST_GAME;
+const DIST: &str = data::DIST_GAME;
 
 /// Galladucci — the Giran luxury shop's weapon trader. `merchant/30097.htm`:
 /// `bypass -h npc_%objectId%_multisell 300974001`.
@@ -272,7 +272,7 @@ fn player_help_refuses_a_traversal_path() {
 fn territory_status_answers_for_an_unowned_castle() {
     let (mut world, _db_rx, mut rx) = shop_world(FISHERMAN_ID);
     world.data.root = DIST.to_string();
-    world.data.zone_data = crate::data::zone_data::ZoneData::load_from(DIST).into();
+    world.data.zone_data = data::zone_data::ZoneData::load_from(DIST).into();
     drain(&mut rx);
 
     handle_request_bypass_to_server(
@@ -301,7 +301,7 @@ fn territory_status_answers_for_an_unowned_castle() {
 fn territory_status_names_the_lord_of_an_owned_castle() {
     let (mut world, _db_rx, mut rx) = shop_world(FISHERMAN_ID);
     world.data.root = DIST.to_string();
-    world.data.zone_data = crate::data::zone_data::ZoneData::load_from(DIST).into();
+    world.data.zone_data = data::zone_data::ZoneData::load_from(DIST).into();
     // The NPC sits at (0,0,0); `findNearestCastle` picks whichever that is.
     let castle_id = world.data.zone_data.nearest_castle_at(0, 0, 0).unwrap();
     world.castles = vec![castle_row(castle_id, "Giran")];

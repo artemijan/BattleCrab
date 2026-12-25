@@ -4,8 +4,8 @@
 
 use super::*;
 use crate::game_loop::npc::ai::follow;
-use crate::model::components::space::NpcFollow;
-use crate::model::npc::{AggroList, NpcAi, NpcIntention};
+use data::model::components::space::NpcFollow;
+use data::model::npc::{AggroList, NpcAi, NpcIntention};
 
 const OFFICER: i32 = 19155;
 const OPERATIVE: i32 = 22998;

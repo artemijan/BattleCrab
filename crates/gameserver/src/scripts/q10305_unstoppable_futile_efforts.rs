@@ -7,7 +7,7 @@
 
 use super::q10302_unsettling_shadow_and_rumors::{QUEST_NAME as SHADOW_AND_RUMORS, chosen_stone};
 use crate::game_loop::quests::{QuestCtx, QuestScript};
-use crate::network::server_packets::quest_sounds;
+use network::server_packets::quest_sounds;
 
 pub const QUEST_NAME: &str = "Q10305_UnstoppableFutileEfforts";
 

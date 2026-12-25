@@ -16,10 +16,10 @@ use super::send_message;
 use crate::game_loop::combat::target;
 use crate::game_loop::helpers::send_sm_bare_to_client;
 use crate::game_loop::olympiad;
-use crate::model::Player;
-use crate::model::olympiad::CompetitionType;
-use crate::network::server_packets::sm_ids;
 use crate::world::World;
+use data::model::Player;
+use data::model::olympiad::CompetitionType;
+use network::server_packets::sm_ids;
 
 pub(super) fn admin_olympiad(
     world: &mut World,
@@ -69,7 +69,7 @@ fn check_player(world: &mut World, client_id: u32, object_id: i32) -> bool {
     let who = describe(world, object_id);
     let refusal = if sub {
         Some(format!("Player {who} subclass active."))
-    } else if crate::model::class_names::class_level(class_id) < 3 {
+    } else if data::model::class_names::class_level(class_id) < 3 {
         Some(format!("Player {who} has not 3rd class."))
     } else if noble_points(world, object_id) <= 0 {
         Some(format!(

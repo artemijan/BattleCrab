@@ -1,7 +1,7 @@
 //! Gatekeeper teleports (G15.5) — the runtime half of
 //! `model/teleporter/TeleportHolder` (`showTeleportList`/`doTeleport`) plus
 //! the `Teleporter.onBypassFeedback` verb routing. Data side:
-//! [`crate::data::teleporter_data`].
+//! [`data::teleporter_data`].
 //!
 //! The G15.5 narrowings are closed by the row-9 tail: the siege gates
 //! (`TeleportWhileSiegeInProgress` = **False** here, so a destination whose
@@ -18,13 +18,13 @@ use crate::game_loop::character::inventory;
 use crate::game_loop::clans::clan_of_or_zero;
 use crate::game_loop::helpers::{is_alike_dead, send_message, send_to_client};
 
-use crate::data::item_data::ADENA_ID;
-use crate::data::teleporter_data::{TeleportHolder, TeleportLocation};
 use crate::game_loop::combat::death;
 use crate::game_loop::npc::{npc_name_or_empty, npc_template};
 use crate::game_loop::siege;
-use crate::network::server_packets::{self, sm_ids};
 use crate::world::World;
+use data::item_data::ADENA_ID;
+use data::teleporter_data::{TeleportHolder, TeleportLocation};
+use network::server_packets::{self, sm_ids};
 
 /// `instanceof Teleporter` stand-in (same pattern as `is_village_master`).
 pub(crate) fn is_teleporter(world: &World, npc_object_id: i32) -> bool {
@@ -167,7 +167,7 @@ pub(crate) fn quest_recommendation_page(
 ) -> Option<&'static str> {
     let quests = world
         .objects
-        .get_component::<crate::model::components::social::Quests>(&player_object_id)?;
+        .get_component::<data::model::components::social::Quests>(&player_object_id)?;
     QUEST_RECOMMENDATIONS
         .iter()
         .filter(|(npc, ..)| *npc == npc_id)
@@ -187,7 +187,7 @@ const FORBIDDEN_TRANSFORM: [i32; 3] = [6201, 6202, 6203];
 fn is_epic_transformed(world: &World, object_id: i32) -> bool {
     world
         .objects
-        .get_component::<crate::model::components::skills::Buffs>(&object_id)
+        .get_component::<data::model::components::skills::Buffs>(&object_id)
         .is_some_and(|b| {
             b.0.iter()
                 .any(|b| FORBIDDEN_TRANSFORM.contains(&b.skill_id))
@@ -277,7 +277,7 @@ pub(crate) fn is_half_price_window(now_millis: i64) -> bool {
 fn is_subclass_active(world: &World, object_id: i32) -> bool {
     world
         .objects
-        .get_component::<crate::model::Player>(&object_id)
+        .get_component::<data::model::Player>(&object_id)
         .is_some_and(|p| p.class_id != p.base_class_id)
 }
 
@@ -286,8 +286,8 @@ fn is_subclass_active(world: &World, object_id: i32) -> bool {
 pub(crate) fn has_combat_flag(world: &World, object_id: i32) -> bool {
     world
         .objects
-        .get_component::<crate::model::inventory::Inventory>(&object_id)
-        .is_some_and(|inv| inv.count_of(crate::model::fort::COMBAT_FLAG) > 0)
+        .get_component::<data::model::inventory::Inventory>(&object_id)
+        .is_some_and(|inv| inv.count_of(data::model::fort::COMBAT_FLAG) > 0)
 }
 
 /// Whether any of `castle_ids` has a siege running (Java's destination check).
@@ -330,7 +330,7 @@ pub(crate) fn show_teleport_list(
 ) {
     let Some((level, selected_quest_zone)) = world
         .objects
-        .get_component::<crate::model::Player>(&object_id)
+        .get_component::<data::model::Player>(&object_id)
         .map(|p| (p.level, p.quest_zone_id))
     else {
         return;
@@ -431,7 +431,7 @@ pub(crate) fn do_teleport(
     let (Some(level), Some(reputation)) = ({
         let p = world
             .objects
-            .get_component::<crate::model::Player>(&object_id);
+            .get_component::<data::model::Player>(&object_id);
         (p.map(|p| p.level), p.map(|p| p.reputation))
     }) else {
         return;
@@ -497,7 +497,7 @@ pub(crate) fn do_teleport(
         // of the landing page, which no town gatekeeper passes.
         let npc_castle = world
             .objects
-            .get_component::<crate::model::components::space::Position>(&npc_object_id)
+            .get_component::<data::model::components::space::Position>(&npc_object_id)
             .and_then(|p| world.data.zone_data.nearest_castle_at(p.x, p.y, p.z));
         if !world.cfg.character.teleport_while_siege_in_progress
             && npc_castle.is_some_and(|id| any_siege_in_progress(world, &[id]))
@@ -537,7 +537,7 @@ pub(crate) fn do_teleport(
             // `take_items` strips partial stacks, so pre-check.
             let have = world
                 .objects
-                .get_component::<crate::model::inventory::Inventory>(&object_id)
+                .get_component::<data::model::inventory::Inventory>(&object_id)
                 .map(|inv| inv.count_of(loc.fee_id))
                 .unwrap_or(0);
             if have < fee || !inventory::take_items(world, client_id, object_id, loc.fee_id, fee) {
@@ -580,7 +580,7 @@ pub(crate) fn send_teleporter_html(world: &World, client_id: u32, npc_object_id:
 fn is_noble(world: &World, player_object_id: i32) -> bool {
     world
         .objects
-        .get_component::<crate::model::Player>(&player_object_id)
+        .get_component::<data::model::Player>(&player_object_id)
         .is_some_and(|p| p.is_noble)
 }
 
@@ -597,7 +597,7 @@ fn is_noble(world: &World, player_object_id: i32) -> bool {
 fn npc_castle_id(world: &World, npc_object_id: i32) -> Option<i32> {
     let pos = world
         .objects
-        .get_component::<crate::model::components::space::Position>(&npc_object_id)?;
+        .get_component::<data::model::components::space::Position>(&npc_object_id)?;
     world
         .data
         .zone_data

@@ -7,10 +7,10 @@ use super::lobby;
 use crate::game_loop::admin::refresh_skill_list;
 use crate::game_loop::party;
 use crate::game_loop::social::friends;
-use crate::network::client_packets::{self as cp, ex_opcodes as exop, opcodes as cop};
-use crate::network::server_packets;
 use crate::session::ClientSession;
 use crate::world::World;
+use network::client_packets::{self as cp, ex_opcodes as exop, opcodes as cop};
+use network::server_packets;
 use tracing::trace;
 
 use super::bypass::handle_request_bypass_to_server;
@@ -86,7 +86,7 @@ fn dispatch_packet(world: &mut World, client_id: u32, data: Vec<u8>) {
     // `canManufacture`, so with crafting off every request gets the
     // "disabled" text and none charges the slot.
     if let Some(action) = flood::action_for_opcode(opcode)
-        && (action != crate::config::flood_protector::FloodAction::Manufacture
+        && (action != data::config::flood_protector::FloodAction::Manufacture
             || world.cfg.character.crafting_enabled)
         && !flood::gate(world, client_id, action)
     {
@@ -292,7 +292,7 @@ fn dispatch_session_packet(world: &mut World, client_id: u32, opcode: u8, body: 
         // `RequestNetPing` (base 0xB1): answer `NetPing` with the game time.
         cop::NET_PING => {
             if world.player_oid(client_id).is_some() {
-                let game_time = crate::model::game_time::game_time_minutes_at(world.now_millis());
+                let game_time = data::model::game_time::game_time_minutes_at(world.now_millis());
                 crate::game_loop::helpers::send_to_client(
                     world,
                     client_id,
@@ -370,7 +370,7 @@ fn dispatch_skill_packet(world: &mut World, client_id: u32, opcode: u8, body: &[
             if let Some(cs @ ClientSession::InGame(session)) = world.clients.get(&client_id)
                 && let Some(reuses) = world
                     .objects
-                    .get_component::<crate::model::components::skills::Reuses>(
+                    .get_component::<data::model::components::skills::Reuses>(
                         &session.player_object_id(),
                     )
             {
@@ -1806,7 +1806,7 @@ fn dispatch_clan_siege_ex_packet(world: &mut World, client_id: u32, sub: u16, ex
             if let Some(cs @ ClientSession::InGame(session)) = world.clients.get(&client_id) {
                 cs.send(crate::game_loop::siege::residence_info::ex_show_castle_info(world));
                 let player_id = session.player_object_id();
-                if let Some(&crate::model::components::social::PartyRef(party_id)) =
+                if let Some(&data::model::components::social::PartyRef(party_id)) =
                     world.objects.get_component(&player_id)
                     && let Some(party) = world.parties.get(&party_id)
                 {
@@ -1816,7 +1816,7 @@ fn dispatch_clan_siege_ex_packet(world: &mut World, client_id: u32, sub: u16, ex
                         .filter_map(|&m| {
                             world
                                 .objects
-                                .get_component::<crate::model::components::space::Position>(&m)
+                                .get_component::<data::model::components::space::Position>(&m)
                                 .map(|p| (m, p.x, p.y, p.z))
                         })
                         .collect();
@@ -2093,7 +2093,7 @@ fn dispatch_npc_ex_packet(world: &mut World, client_id: u32, sub: u16, ex_body: 
         // `RequestSeedPhase`.
         exop::REQUEST_SEED_PHASE => {
             let state = (world.script_hooks.sod_state)(world);
-            let packet = crate::network::server_packets::ex_show_seed_map_info(state);
+            let packet = network::server_packets::ex_show_seed_map_info(state);
             crate::game_loop::helpers::send_to_client(world, client_id, packet);
         }
         exop::REQUEST_ADD_EXPAND_QUEST_ALARM => {

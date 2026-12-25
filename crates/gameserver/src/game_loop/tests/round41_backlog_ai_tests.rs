@@ -3,18 +3,18 @@
 //! roll is drawn, no wall clock is read by what is asserted.
 
 use super::*;
-use crate::model::PlayerIntent;
-use crate::model::ShotType;
-use crate::model::components::combat::{
+use data::model::PlayerIntent;
+use data::model::ShotType;
+use data::model::components::combat::{
     AiTarget, CastTargetLastSeen, Casting, Immobilized, Intent, MoveToIntent,
 };
-use crate::model::components::skills::SkillBook;
-use crate::model::components::space::{Following, MoveToPawnState, Position};
-use crate::model::skill::Skill;
-use crate::model::skill::effects::{SkillEffect, StatModifierEffect};
-use crate::model::skill::target::{AffectObject, AffectScope, OperateType, TargetType};
-use crate::model::stats::{Stat, StatModifierType};
-use crate::network::server_packets::opcodes;
+use data::model::components::skills::SkillBook;
+use data::model::components::space::{Following, MoveToPawnState, Position};
+use data::model::skill::Skill;
+use data::model::skill::effects::{SkillEffect, StatModifierEffect};
+use data::model::skill::target::{AffectObject, AffectScope, OperateType, TargetType};
+use data::model::stats::{Stat, StatModifierType};
+use network::server_packets::opcodes;
 
 const CASTER: i32 = 4101;
 const OTHER: i32 = 4102;

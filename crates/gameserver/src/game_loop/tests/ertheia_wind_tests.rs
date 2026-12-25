@@ -169,7 +169,7 @@ fn q10756_and_q10770_drops_take_no_champion_bonus() {
         (Q10770, 30673, "30673-05.htm", 40, 20213, 39711),
     ] {
         let (mut world, _rx) = ertheia_world(level, ERTHEIA_FIGHTER);
-        world.cfg.champion = crate::config::ChampionConfig {
+        world.cfg.champion = data::config::ChampionConfig {
             enable: true,
             rewards_amount: 5.0,
             ..Default::default()

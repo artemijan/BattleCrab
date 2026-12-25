@@ -8,7 +8,7 @@
 use super::*;
 
 use crate::game_loop::clans;
-use crate::network::server_packets::sm_ids;
+use network::server_packets::sm_ids;
 
 fn install_clan(world: &mut World, clan_id: i32, member_oids: &[i32]) {
     let mut clan = test_clan(clan_id, member_oids[0]);
@@ -242,7 +242,7 @@ fn instant_activation_hands_the_clan_over_at_once() {
 fn a_lease_check_before_the_due_date_charges_nothing() {
     const HALL: i32 = 27;
     let (mut world, _db, _l) = quest_test_world();
-    world.clan_halls = crate::data::clan_hall_data::load_clan_halls(crate::data::DIST_GAME);
+    world.clan_halls = data::clan_hall_data::load_clan_halls(data::DIST_GAME);
     let now = 1_800_000_000_000;
     world.forced_now_millis = Some(now);
     let _a = ingame_player(&mut world, 1, 3001, 0, 0, 0);
@@ -252,7 +252,7 @@ fn a_lease_check_before_the_due_date_charges_nothing() {
     world.clans.get_mut(&5000).unwrap().warehouse.0.add_item(
         catalog,
         oid,
-        crate::data::item_data::ADENA_ID,
+        data::item_data::ADENA_ID,
         100_000_000,
     );
     let due = now + 5 * 86_400_000;
@@ -268,7 +268,7 @@ fn a_lease_check_before_the_due_date_charges_nothing() {
         world.clans[&5000]
             .warehouse
             .0
-            .count_of(crate::data::item_data::ADENA_ID),
+            .count_of(data::item_data::ADENA_ID),
         100_000_000
     );
 

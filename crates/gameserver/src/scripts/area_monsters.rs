@@ -172,7 +172,7 @@ pub(crate) fn appears_summoned(ctx: &mut QuestCtx, npc: i32) {
     if let Some(n) = ctx
         .world
         .objects
-        .get_component_mut::<crate::model::npc::Npc>(&npc)
+        .get_component_mut::<data::model::npc::Npc>(&npc)
     {
         n.show_summon_animation = true;
     }
@@ -502,13 +502,8 @@ impl QuestScript for AreaMonsters {
                 } else if heading != spawn_heading {
                     // `setHeading(spawn heading)` + `ValidateLocation`.
                     ctx.npc_set_heading(npc, spawn_heading);
-                    let pkt = crate::network::server_packets::validate_location(
-                        npc,
-                        x,
-                        y,
-                        z,
-                        spawn_heading,
-                    );
+                    let pkt =
+                        network::server_packets::validate_location(npc, x, y, z, spawn_heading);
                     crate::game_loop::net::broadcast::broadcast_including_self(
                         ctx.world, npc, &pkt,
                     );

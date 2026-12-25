@@ -3,7 +3,7 @@
 
 use crate::game_loop::quests::{QuestCtx, QuestScript};
 use crate::game_loop::space::clan_airships::{LICENSE, STARSTONE};
-use crate::network::server_packets::sm_ids;
+use network::server_packets::sm_ids;
 
 const LEKON: i32 = 32557;
 const MIN_CLAN_LV: i32 = 5;
@@ -42,7 +42,7 @@ impl QuestScript for Lekon {
                 let clan = ctx
                     .world
                     .objects
-                    .get_component::<crate::model::Player>(&ctx.player)
+                    .get_component::<data::model::Player>(&ctx.player)
                     .and_then(|p| ctx.world.clans.get(&p.clan_id))
                     .map(|c| (c.id, c.level));
                 let Some((clan_id, _)) =

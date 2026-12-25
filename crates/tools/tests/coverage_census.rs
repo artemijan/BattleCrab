@@ -18,7 +18,7 @@
 //! tool here it links the server's own parser, so a verdict here is a verdict
 //! in game.
 
-use gameserver::data::skill_data::{GapMap, SkillData, is_recorded_decision};
+use data::skill_data::{GapMap, SkillData, is_recorded_decision};
 use std::collections::BTreeSet;
 
 mod common;
@@ -325,7 +325,7 @@ fn datapack_skill_coverage_census() {
     // re-warns about Sweeper on every datapack load. Sharing it does not
     // weaken this gate — the gate is that `wrong`, measured from the raw XML,
     // has no id the list fails to explain, and that no entry has gone stale.
-    let out_of_scope = gameserver::data::skill_data::RECORDED_OUT_OF_SCOPE;
+    let out_of_scope = data::skill_data::RECORDED_OUT_OF_SCOPE;
     let recorded: BTreeSet<i32> = out_of_scope.iter().map(|(id, _)| *id).collect();
     let unexplained: Vec<i32> = wrong.difference(&recorded).copied().collect();
     assert!(

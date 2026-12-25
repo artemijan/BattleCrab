@@ -10,9 +10,9 @@ use crate::game_loop::helpers::instance_of;
 use crate::game_loop::npc::spawn_scripts::SpawnActivity;
 use crate::game_loop::quests::{dispatch, timers};
 use crate::game_loop::space::position::pos_of;
-use crate::model::components::stats::Speeds;
-use crate::network::server_packets::sm_ids;
 use crate::scripts::crystal_caverns::{CORAL_GARDEN, STEAM_CORRIDOR};
+use data::model::components::stats::Speeds;
+use network::server_packets::sm_ids;
 
 /// The plain text `text` in one of `pkts`, as the client reads it.
 fn said(pkts: &[Vec<u8>], text: &str) -> bool {

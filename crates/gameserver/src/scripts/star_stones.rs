@@ -3,7 +3,7 @@
 //! removes it; the higher the skill level, the better the odds.
 
 use crate::game_loop::quests::{QuestCtx, QuestScript};
-use crate::network::server_packets::sm_ids;
+use network::server_packets::sm_ids;
 
 const MOBS: [i32; 9] = [
     18684, 18685, 18686, 18687, 18688, 18689, 18690, 18691, 18692,

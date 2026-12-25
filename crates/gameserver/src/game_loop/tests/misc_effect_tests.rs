@@ -2,9 +2,9 @@
 //! `HairAccessorySet`, from the Essence branch.
 
 use super::*;
-use crate::model::components::player::{HAIR_ACCESSORY_ENABLED, PlayerVariables};
-use crate::model::skill::effects::SkillEffect;
-use crate::model::stats::{Stat, StatModifierType};
+use data::model::components::player::{HAIR_ACCESSORY_ENABLED, PlayerVariables};
+use data::model::skill::effects::SkillEffect;
+use data::model::stats::{Stat, StatModifierType};
 
 const PLAYER: i32 = 3001;
 
@@ -39,10 +39,10 @@ fn the_carriers_parse() {
 #[test]
 fn auto_attack_damage_bonus_multiplies_the_swing() {
     let hit = |bonus| {
-        crate::model::formulas::physical::calc_auto_attack_damage(
+        data::model::formulas::physical::calc_auto_attack_damage(
             100.0,
             1.0,
-            crate::model::movement::Position::Front,
+            data::model::movement::Position::Front,
             50.0,
             false,
             Default::default(),

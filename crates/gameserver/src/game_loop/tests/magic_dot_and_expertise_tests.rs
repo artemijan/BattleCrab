@@ -2,12 +2,12 @@
 //! (Essence has neither), and Salvation's grade-penalty rule.
 
 use super::*;
-use crate::model::components::skills::OptionSkills;
-use crate::model::components::stats::ExpertisePenalty;
-use crate::model::inventory::{Inventory, OpenSlots};
-use crate::model::skill::Skill;
-use crate::model::skill::effects::SkillEffect;
-use crate::model::skill::target::OperateType;
+use data::model::components::skills::OptionSkills;
+use data::model::components::stats::ExpertisePenalty;
+use data::model::inventory::{Inventory, OpenSlots};
+use data::model::skill::Skill;
+use data::model::skill::effects::SkillEffect;
+use data::model::skill::target::OperateType;
 
 const PLAYER: i32 = 3001;
 

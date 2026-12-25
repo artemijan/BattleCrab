@@ -3,7 +3,7 @@
 
 use super::kills::count_kill;
 use crate::game_loop::quests::QuestCtx;
-use crate::network::server_packets::quest_sounds;
+use network::server_packets::quest_sounds;
 
 /// "You dare interfere with Embryo? Surely you wish for death!"
 const YOU_DARE_INTERFERE_WITH_EMBRYO: i32 = 1802372;

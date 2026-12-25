@@ -6,8 +6,8 @@
 use super::*;
 
 use crate::game_loop::character::pc_cafe;
-use crate::model::Player;
-use crate::network::server_packets::sm_ids;
+use data::model::Player;
+use network::server_packets::sm_ids;
 
 const PLAYER: i32 = 6001;
 const CID: u32 = 1;
@@ -222,8 +222,8 @@ fn the_exp_award_is_dead_while_retail_like_is_on() {
 /// No points from a peace, PVP or siege zone, and none while jailed.
 #[test]
 fn the_exp_award_is_refused_in_the_guarded_states() {
-    use crate::data::zone_data::ZoneKind;
-    use crate::model::components::space::ZoneFlags;
+    use data::model::components::space::ZoneFlags;
+    use data::zone_data::ZoneKind;
 
     for kind in [ZoneKind::Peace, ZoneKind::Pvp, ZoneKind::Siege] {
         let (mut world, _db, _l) = cast_test_world();
@@ -367,7 +367,7 @@ fn a_real_kill_pays_pa_points_even_with_vitality_off() {
         world.cfg.character.enable_vitality = vitality_on;
         drain(&mut out);
 
-        let mut t = crate::data::npc_data::default_template(20001);
+        let mut t = data::npc_data::default_template(20001);
         t.type_name = "Monster".into();
         t.level = 10;
         t.base_hp_max = 100.0;
@@ -397,7 +397,7 @@ fn a_real_kill_pays_pa_points_even_with_vitality_off() {
 /// PremiumSystem.ini's `False`.)
 #[test]
 fn the_pc_cafe_block_is_read_from_the_dist_ini() {
-    let cfg = crate::config::premium::PremiumConfig::load_from(crate::data::DIST_GAME);
+    let cfg = data::config::premium::PremiumConfig::load_from(data::DIST_GAME);
     assert!(!cfg.pc_cafe_enabled, "PcCafeEnabled = False");
     assert!(cfg.pc_cafe_retail_like, "PcCafeRetailLike = True");
     assert!(cfg.pc_cafe_only_premium, "PcCafeOnlyPremium = True");
@@ -435,7 +435,7 @@ fn the_out_of_range_rules_differ_between_the_two_chances() {
     )
     .unwrap();
 
-    let cfg = crate::config::premium::PremiumConfig::load_from(&format!("{}/", dir.display()));
+    let cfg = data::config::premium::PremiumConfig::load_from(&format!("{}/", dir.display()));
     assert_eq!(cfg.pc_cafe_double_points_chance, 1, "reset, not clamped");
     assert_eq!(cfg.pc_cafe_low_exp_kills_chance, 100, "clamped, not reset");
     assert_eq!(cfg.pc_cafe_max_points, 0);
@@ -513,7 +513,7 @@ fn a_party_kill_pays_each_member_from_their_own_share() {
     let _b = ingame_caster(&mut world, 2, OTHER, 0, 0);
     enable(&mut world, false);
 
-    let mut t = crate::data::npc_data::default_template(20002);
+    let mut t = data::npc_data::default_template(20002);
     t.type_name = "Monster".into();
     t.level = 10;
     world.data.npc_data.insert_for_test(t.clone());

@@ -11,9 +11,9 @@ use super::delete_message;
 use super::persist_flags;
 use super::refuse_attachments_outside_peace_zone;
 use crate::game_loop::helpers::send_to_player;
-use crate::model::inventory::ItemInstance;
-use crate::network::server_packets;
 use crate::world::World;
+use data::model::inventory::ItemInstance;
+use network::server_packets;
 pub(crate) fn handle_received_post(world: &mut World, client_id: u32, body: &[u8]) {
     let Some(player) = world.player_oid(client_id) else {
         return;
@@ -54,7 +54,7 @@ pub(crate) fn handle_received_post(world: &mut World, client_id: u32, body: &[u8
     send_to_player(
         world,
         player,
-        server_packets::ex_change_post_state(true, &[message_id], crate::model::mail::STATE_READ),
+        server_packets::ex_change_post_state(true, &[message_id], data::model::mail::STATE_READ),
     );
 
     // Java `markAsRead()` — only writes when it actually changes.
@@ -139,7 +139,7 @@ fn handle_delete_post(world: &mut World, client_id: u32, body: &[u8], received: 
     if !world.cfg.general.allow_mail {
         return;
     }
-    let Some(pkt) = crate::network::client_packets::social::DeletePostList::read(body) else {
+    let Some(pkt) = network::client_packets::social::DeletePostList::read(body) else {
         return;
     };
     if refuse_attachments_outside_peace_zone(world, player) {
@@ -198,7 +198,7 @@ fn handle_delete_post(world: &mut World, client_id: u32, body: &[u8], received: 
     send_to_player(
         world,
         player,
-        server_packets::ex_change_post_state(received, &deleted, crate::model::mail::STATE_DELETED),
+        server_packets::ex_change_post_state(received, &deleted, data::model::mail::STATE_DELETED),
     );
     // No `ExUnReadMailCount`: Java sends it only at login and arrival.
 }
@@ -209,14 +209,8 @@ fn handle_delete_post(world: &mut World, client_id: u32, body: &[u8], received: 
 fn sender_visuals<'a>(
     world: &World,
     sender: i32,
-    items: &[(
-        &ItemInstance,
-        &'a crate::data::item_data::template::ItemTemplate,
-    )],
-) -> Vec<(
-    ItemInstance,
-    &'a crate::data::item_data::template::ItemTemplate,
-)> {
+    items: &[(&ItemInstance, &'a data::item_data::template::ItemTemplate)],
+) -> Vec<(ItemInstance, &'a data::item_data::template::ItemTemplate)> {
     items
         .iter()
         .map(|&(it, t)| {

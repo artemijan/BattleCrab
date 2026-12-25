@@ -24,9 +24,9 @@
 
 use crate::game_loop::helpers::send_sm_bare_to_client;
 use crate::game_loop::space::zones::in_peace_zone;
-use crate::model::Player;
-use crate::network::server_packets::sm_ids;
 use crate::world::World;
+use data::model::Player;
+use network::server_packets::sm_ids;
 
 /// `EnterWorld`: `if (Config.PLAYER_SPAWN_PROTECTION > 0) setSpawnProtection(true)`.
 pub(crate) fn arm(world: &mut World, player_oid: i32) {
@@ -103,11 +103,11 @@ pub(crate) fn on_action_request(world: &mut World, client_id: u32, player_oid: i
 fn restore_summons(world: &mut World, player_oid: i32) {
     let pending_servitor = world
         .objects
-        .get_component::<crate::model::components::summons::PlayerSummons>(&player_oid)
+        .get_component::<data::model::components::summons::PlayerSummons>(&player_oid)
         .is_some_and(|s| !s.0.is_empty());
     let pending_pet = world
         .objects
-        .get_component::<crate::model::components::summons::PlayerPets>(&player_oid)
+        .get_component::<data::model::components::summons::PlayerPets>(&player_oid)
         .is_some_and(|p| p.0.values().any(|r| r.restore));
     if !pending_servitor && !pending_pet {
         return;

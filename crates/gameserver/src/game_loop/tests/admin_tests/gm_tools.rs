@@ -3,7 +3,7 @@
 //! `AdminFightCalculator`.
 
 use super::*;
-use crate::enums::AdminTeleportType;
+use data::enums::AdminTeleportType;
 
 fn gm(world: &mut World, client_id: u32, oid: i32) -> UnboundedReceiver<bytes::Bytes> {
     let mut rx = ingame_player_access(world, client_id, oid, 100);
@@ -61,7 +61,7 @@ fn goto_takes_an_area_then_a_player() {
 #[test]
 fn commands_pages_five_rights_in_file_order_from_the_first() {
     let (mut world, ..) = admin_world();
-    world.data.root = crate::data::DIST_GAME.to_string();
+    world.data.root = data::DIST_GAME.to_string();
     let mut rx = gm(&mut world, 1, 9603);
 
     on_packet(&mut world, 1, build_admin("commands"));
@@ -141,7 +141,7 @@ fn region_draws_the_surrounding_boxes_and_clear_erases() {
 #[test]
 fn event_menu_lists_start_and_stop_per_event() {
     let (mut world, ..) = admin_world();
-    world.data.root = crate::data::DIST_GAME.to_string();
+    world.data.root = data::DIST_GAME.to_string();
     let mut rx = gm(&mut world, 1, 9607);
     on_packet(&mut world, 1, build_admin("event_menu"));
     let html = last_admin_html(&drain(&mut rx)).unwrap();
@@ -273,7 +273,7 @@ fn zone_build_records_clicks_and_saves_the_polygon() {
     assert!(
         world
             .objects
-            .get_component::<crate::model::components::player::ZoneBuilder>(&9610)
+            .get_component::<data::model::components::player::ZoneBuilder>(&9610)
             .is_some_and(|b| b.points.is_empty()),
         "cleared after the save"
     );
@@ -285,7 +285,7 @@ fn fight_calculator_fights_two_templates_without_spawning_them() {
     let (mut world, ..) = admin_world();
     let mut rx = gm(&mut world, 1, 9611);
     for (id, name) in [(48101, "Left"), (48102, "Right")] {
-        let mut t = crate::data::npc_data::default_template(id);
+        let mut t = data::npc_data::default_template(id);
         t.type_name = "Monster".into();
         t.name = name.into();
         t.level = 20;
@@ -307,7 +307,7 @@ fn fight_calculator_fights_two_templates_without_spawning_them() {
         assert!(
             world
                 .objects
-                .get_component::<crate::model::npc::Npc>(&oid)
+                .get_component::<data::model::npc::Npc>(&oid)
                 .is_none(),
             "the paper fighters are gone"
         );

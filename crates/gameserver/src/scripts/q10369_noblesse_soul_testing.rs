@@ -7,7 +7,7 @@
 //! but never moved on; the party's luck fell on members at another step.
 
 use crate::game_loop::quests::{QuestCtx, QuestScript};
-use crate::network::server_packets::quest_sounds;
+use network::server_packets::quest_sounds;
 
 const CERENAS: i32 = 31281;
 const ONE_WHO_EATS_PROPHECIES: i32 = 27482;

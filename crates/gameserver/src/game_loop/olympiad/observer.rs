@@ -6,14 +6,14 @@ use crate::game_loop::helpers;
 use crate::game_loop::helpers::{send_sm_bare_to_client, send_to_client};
 use crate::game_loop::servitor;
 use crate::game_loop::space::position::pos_of;
-use crate::model::Player;
-use crate::model::components::player::{LastFolkNpc, OlympiadObserver};
-use crate::model::components::social::PartyRef;
-use crate::model::components::space::InstanceId;
-use crate::model::olympiad::{CompetitionType, MatchState, OLYMPIAD_MANAGER_NPC};
-use crate::network::server_packets as sp;
-use crate::network::server_packets::sm_ids;
 use crate::world::World;
+use data::model::Player;
+use data::model::components::player::{LastFolkNpc, OlympiadObserver};
+use data::model::components::social::PartyRef;
+use data::model::components::space::InstanceId;
+use data::model::olympiad::{CompetitionType, MatchState, OLYMPIAD_MANAGER_NPC};
+use network::server_packets as sp;
+use network::server_packets::sm_ids;
 
 /// How near the Olympiad Manager a spectator must stand to be let in.
 const MANAGER_RADIUS: f64 = 300.0;

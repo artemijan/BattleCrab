@@ -4,8 +4,8 @@
 //! summon).
 
 use super::*;
-use crate::model::components::space::Position;
-use crate::model::components::stats::{CombatStats, Speeds, Vitals};
+use data::model::components::space::Position;
+use data::model::components::stats::{CombatStats, Speeds, Vitals};
 
 /// `0xFE` + `EX_PET_INFO` (0x015E, little-endian).
 const EX_PET_INFO_HEADER: [u8; 3] = [0xFE, 0x5E, 0x01];
@@ -55,7 +55,7 @@ fn others_see_a_summoned_pet_as_ex_pet_info() {
 
     let npc = world
         .objects
-        .get_component::<crate::model::npc::Npc>(&pet_oid)
+        .get_component::<data::model::npc::Npc>(&pet_oid)
         .unwrap();
     let t = npc.template(&world.data).unwrap();
     let pos = *world.objects.get_component::<Position>(&pet_oid).unwrap();
@@ -288,9 +288,9 @@ fn clicking_your_pet_opens_its_status_window_within_150() {
         matches!(
             world
                 .objects
-                .get_component::<crate::model::components::combat::Intent>(&OWNER),
-            Some(crate::model::components::combat::Intent(
-                crate::model::PlayerIntent::Interact { target_object_id }
+                .get_component::<data::model::components::combat::Intent>(&OWNER),
+            Some(data::model::components::combat::Intent(
+                data::model::PlayerIntent::Interact { target_object_id }
             )) if *target_object_id == pet_oid
         ),
         "the owner walks up to the pet"
@@ -298,7 +298,7 @@ fn clicking_your_pet_opens_its_status_window_within_150() {
 
     world
         .objects
-        .remove_component::<crate::model::components::combat::Intent>(&OWNER);
+        .remove_component::<data::model::components::combat::Intent>(&OWNER);
     {
         let pos = world
             .objects

@@ -7,7 +7,7 @@
 
 use super::q10273_good_day_to_fly::MIN_LEVEL;
 use crate::game_loop::quests::{QuestCtx, QuestScript};
-use crate::network::server_packets::quest_sounds;
+use network::server_packets::quest_sounds;
 
 pub const QUEST_NAME: &str = "Q10274_CollectingInTheAir";
 

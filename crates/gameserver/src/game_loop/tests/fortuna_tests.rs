@@ -5,7 +5,7 @@ use super::talking_island_tests::{PLAYER, npc_here, ti_world};
 use super::*;
 use crate::game_loop::helpers::{instance_of, is_dead};
 use crate::game_loop::npc::{npc_do_die, npc_id_of};
-use crate::model::components::player::AdminFlags;
+use data::model::components::player::AdminFlags;
 
 const SCRIPT: &str = "Fortuna";
 const Q10304: &str = "Q10304_ForForgottenHeroes";

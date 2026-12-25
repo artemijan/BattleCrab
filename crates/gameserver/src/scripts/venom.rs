@@ -17,9 +17,9 @@ use crate::game_loop::quests::{QuestCtx, QuestScript, timers};
 use crate::game_loop::siege::effective_siege_millis;
 use crate::game_loop::space::position::pos_of;
 use crate::game_loop::upkeep::global_vars;
-use crate::model::components::stats::Vitals;
-use crate::model::npc::{AggroList, Npc};
 use crate::world::World;
+use data::model::components::stats::Vitals;
+use data::model::npc::{AggroList, Npc};
 
 const NAME: &str = "Venom";
 const RUNE: i32 = 8;

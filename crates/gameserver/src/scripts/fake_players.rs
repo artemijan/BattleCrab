@@ -161,7 +161,7 @@ impl QuestScript for RecieveAdventurerBuffs {
             });
             if let Some(guide) = guide {
                 let mage = fake_player::info(ctx.world, npc)
-                    .is_some_and(|f| crate::model::class_names::is_mage(f.class_id));
+                    .is_some_and(|f| data::model::class_names::is_mage(f.class_id));
                 let harmony = if mage { WIZARD } else { WARRIOR };
                 for (id, level) in GROUP_BUFFS.into_iter().chain([harmony]) {
                     if let Some(skill) = crate::game_loop::skills::skill_by_id(ctx.world, id, level)

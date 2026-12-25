@@ -23,10 +23,10 @@ use commons::network::PacketReader;
 
 use crate::game_loop::character::inventory;
 use crate::game_loop::helpers::{send_sm_bare_to_player, send_sm_to_player, send_to_player};
-use crate::model::{Player, TeleportBookmark};
-use crate::network::enter_world::ex_get_bookmark_info;
-use crate::network::server_packets::{SmParam, sm_ids};
 use crate::world::World;
+use data::model::{Player, TeleportBookmark};
+use network::enter_world::ex_get_bookmark_info;
+use network::server_packets::{SmParam, sm_ids};
 
 /// The My Teleport Scroll every jump spends (Java hardcodes it).
 pub(crate) const TELEPORT_SCROLL: i32 = 13016;

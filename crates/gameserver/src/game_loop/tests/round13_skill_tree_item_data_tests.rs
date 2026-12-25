@@ -5,12 +5,12 @@
 //! paths the audit fixed.
 
 use super::*;
-use crate::data::skill_tree::{Learner, SkillLearn, SkillTreeData};
 use crate::game_loop::items::{cursed_weapon, ground_items};
 use crate::game_loop::stats::passive_skills;
-use crate::model::Player;
-use crate::model::components::skills::{Buffs, OptionSkills, SkillBook};
-use crate::model::stats::Stat;
+use data::model::Player;
+use data::model::components::skills::{Buffs, OptionSkills, SkillBook};
+use data::model::stats::Stat;
+use data::skill_tree::{Learner, SkillLearn, SkillTreeData};
 
 const TALISMAN_ABUNDANCE_HIGH_1: i32 = 26455; // 21364 lv 1 sub 9001
 const TALISMAN_ABUNDANCE_SKILL: i32 = 21364;
@@ -41,7 +41,7 @@ fn a_talisman_line_keeps_its_sub_level() {
     let lines = items
         .all()
         .flat_map(|t| t.typed_skills.iter())
-        .filter(|s| s.kind == crate::data::item_data::template::ItemSkillType::Normal)
+        .filter(|s| s.kind == data::item_data::template::ItemSkillType::Normal)
         .count();
     assert_eq!(
         lines, 26,
@@ -95,7 +95,7 @@ fn recipe_lookups_match_the_dist() {
 /// magical one to a magic weapon, the plain one otherwise.
 #[test]
 fn a_magic_blunt_gets_the_magic_look() {
-    use crate::data::item_data::kinds::{ItemKind, WeaponType};
+    use data::item_data::kinds::{ItemKind, WeaponType};
     let data = dist::game_data();
     let items = &data.item_data;
     let one_handed_blunt = |magic: bool| {
@@ -103,7 +103,7 @@ fn a_magic_blunt_gets_the_magic_look() {
             .all()
             .find(|t| {
                 t.kind == ItemKind::Weapon
-                    && t.body_part == crate::data::item_data::SLOT_R_HAND
+                    && t.body_part == data::item_data::SLOT_R_HAND
                     && items.weapon_type(t.item_id) == WeaponType::Blunt
                     && t.is_magic_weapon == magic
             })
@@ -329,9 +329,9 @@ const MONSTER_OID: i32 = 0x0400_0100;
 
 fn cursed_world() -> (World, db::CmdRx) {
     let (mut world, _db, db_rx, _l) = test_world();
-    const ROOT: &str = crate::data::DIST_GAME;
+    const ROOT: &str = data::DIST_GAME;
     world.data.root = ROOT.to_string();
-    world.data.cursed_weapons = crate::data::CursedWeaponData::load_from(ROOT).into();
+    world.data.cursed_weapons = data::CursedWeaponData::load_from(ROOT).into();
     world.cursed_weapons = cursed_weapon::from_config(&world.data);
     (world, db_rx)
 }
@@ -372,7 +372,7 @@ fn a_dropped_cursed_weapon_is_not_saved_as_held() {
 fn the_next_wielder_inherits_the_kill_tally() {
     let (mut world, _db_rx) = cursed_world();
     world.data.skill_data = dist::skills_owned();
-    world.data.transforms = crate::data::TransformData::load_from(crate::data::DIST_GAME).into();
+    world.data.transforms = data::TransformData::load_from(data::DIST_GAME).into();
     world.data.item_data = dist::items_owned();
     world.cursed_weapons = cursed_weapon::from_config(&world.data);
     world.id_pool = 0x3100_0000..0x3100_0100;
@@ -453,15 +453,13 @@ fn a_restored_ground_item_does_not_take_an_npc_s_id() {
         1
     );
     assert!(
-        world
-            .objects
-            .has_component::<crate::model::npc::Npc>(&taken),
+        world.objects.has_component::<data::model::npc::Npc>(&taken),
         "the NPC stays"
     );
     assert!(
         world
             .objects
-            .has_component::<crate::model::components::commerce::GroundItem>(&(taken + 1)),
+            .has_component::<data::model::components::commerce::GroundItem>(&(taken + 1)),
         "the item is under the next id"
     );
 }

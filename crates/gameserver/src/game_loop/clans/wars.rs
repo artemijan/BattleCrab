@@ -8,20 +8,20 @@ use super::clan_membership;
 use super::clan_name_or_empty;
 use super::online_members;
 use super::send_to_member;
-use crate::db::DbCommand;
 use crate::game_loop::clans;
 use crate::game_loop::clans::clan_of_or_zero;
 use crate::game_loop::helpers::player_name_or_empty;
 use crate::game_loop::helpers::send_sm_to_player as send_sm_with;
 use crate::game_loop::helpers::send_to_client;
-use crate::model::Player;
-use crate::model::clan::{CL_PLEDGE_WAR, ClanWar, ClanWarState, WAR_TIMEOUT_MS};
-use crate::network::server_packets;
-use crate::network::server_packets::SmParam;
-use crate::network::server_packets::sm_ids;
 use crate::world::World;
 use commons::network::PacketReader;
 use commons::util::now_millis;
+use data::model::Player;
+use data::model::clan::{CL_PLEDGE_WAR, ClanWar, ClanWarState, WAR_TIMEOUT_MS};
+use db::DbCommand;
+use network::server_packets;
+use network::server_packets::SmParam;
+use network::server_packets::sm_ids;
 
 /// The war between two clans, either direction (Java `Clan.getWarWith`).
 pub(crate) fn war_between(world: &World, a: i32, b: i32) -> Option<&ClanWar> {
@@ -102,7 +102,7 @@ fn broadcast_war_status(world: &mut World, clan_a: i32, clan_b: i32) {
             crate::game_loop::character::player_info::broadcast_user_info_of(
                 world,
                 oid,
-                &[crate::enums::UserInfoType::Clan],
+                &[data::enums::UserInfoType::Clan],
             );
             crate::game_loop::combat::pvp::broadcast_siege_relation(world, oid);
         }
@@ -420,7 +420,7 @@ pub(crate) fn handle_request_stop_pledge_war(world: &mut World, client_id: u32, 
     }
 
     add_clan_reputation(world, clan_id, -10000);
-    let lost = crate::network::enter_world::system_message(
+    let lost = network::enter_world::system_message(
         sm_ids::YOUR_CLAN_LOST_10_000_REPUTATION_POINTS_FOR_WITHDRAWING_FROM_THE_CLAN_WAR,
     );
     broadcast_to_clan(world, clan_id, &lost);

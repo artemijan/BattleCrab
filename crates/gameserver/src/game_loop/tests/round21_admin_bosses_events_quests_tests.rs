@@ -5,8 +5,8 @@
 use super::*;
 
 use crate::game_loop::npc::bosses::{antharas, baium};
-use crate::model::grand_boss::GrandBoss;
-use crate::network::server_packets::sm_ids;
+use data::model::grand_boss::GrandBoss;
+use network::server_packets::sm_ids;
 
 const GM: i32 = 8401;
 const PL: i32 = 8402;
@@ -24,9 +24,8 @@ fn gm_and_player() -> (
     UnboundedReceiver<bytes::Bytes>,
 ) {
     let (mut world, _db_tx, _db_rx, _link) = admin_world();
-    world.data.root = crate::data::DIST_GAME.to_string();
-    world.data.zone_data =
-        crate::data::zone_data::ZoneData::load_from(crate::data::DIST_GAME).into();
+    world.data.root = data::DIST_GAME.to_string();
+    world.data.zone_data = data::zone_data::ZoneData::load_from(data::DIST_GAME).into();
     let mut gm = ingame_player_access(&mut world, 1, GM, 100);
     let mut pl = ingame_player_access(&mut world, 2, PL, 0);
     set_position(&mut world, GM, (1000, 1000, 0));
@@ -323,8 +322,7 @@ fn set_sodstate_without_a_number_throws() {
 // ---------------------------------------------------------------------------
 
 fn load_cursed(world: &mut World) {
-    world.data.cursed_weapons =
-        crate::data::CursedWeaponData::load_from(crate::data::DIST_GAME).into();
+    world.data.cursed_weapons = data::CursedWeaponData::load_from(data::DIST_GAME).into();
     world.cursed_weapons = game_loop::items::cursed_weapon::from_config(&world.data);
     world.id_pool = 0x3000_0000..0x3000_0100;
 }

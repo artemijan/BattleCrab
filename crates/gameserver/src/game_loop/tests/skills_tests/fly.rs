@@ -2,9 +2,9 @@
 //! carry and the slide `SkillCaster.handleSkillFly` performs at launch.
 
 use super::*;
-use crate::model::components::combat::Immobilized;
-use crate::model::skill::effects::SkillEffect;
-use crate::model::skill::target::SkillFly;
+use data::model::components::combat::Immobilized;
+use data::model::skill::effects::SkillEffect;
+use data::model::skill::target::SkillFly;
 
 const RUSH: i32 = 99_001;
 
@@ -33,11 +33,7 @@ fn rush(target_type: TargetType) -> Skill {
 fn install_fence_region(world: &mut World) {
     Arc::get_mut(&mut world.geo)
         .expect("geo Arc not shared yet")
-        .set_region(
-            20,
-            18,
-            crate::geo::synthetic_region(crate::geo::fence_column),
-        );
+        .set_region(20, 18, geo::synthetic_region(geo::fence_column));
 }
 
 fn xy(world: &World, oid: i32) -> (i32, i32) {
@@ -94,7 +90,7 @@ fn rush_slides_the_caster_onto_its_target_at_launch() {
         assert_eq!(ints[0], 3001);
         assert_eq!((ints[1], ints[2]), (300, 0));
         assert_eq!((ints[4], ints[5]), (0, 0));
-        assert_eq!(ints[7], crate::enums::FlyType::Charge as i32);
+        assert_eq!(ints[7], data::enums::FlyType::Charge as i32);
     }
 }
 
@@ -240,7 +236,7 @@ fn back_step_warps_cast_range_behind_the_caster() {
     let fly = opcode_index(&pkts, server_packets::opcodes::FLY_TO_LOCATION).unwrap();
     assert_eq!(
         i32::from_le_bytes(pkts[fly][29..33].try_into().unwrap()),
-        crate::enums::FlyType::WarpBack as i32
+        data::enums::FlyType::WarpBack as i32
     );
 }
 
@@ -265,7 +261,7 @@ fn sidesteps_land_on_the_targets_flanks() {
         for (oid, radius) in [(3001, 9.0), (3002, 12.0)] {
             world.objects.add_components(
                 &oid,
-                crate::model::components::space::Collision {
+                data::model::components::space::Collision {
                     radius,
                     height: 23.0,
                 },
@@ -286,8 +282,8 @@ fn sidesteps_land_on_the_targets_flanks() {
 // `KnockBack` and `Blink` — effects that move the *effected* creature
 // ---------------------------------------------------------------------------
 
-use crate::enums::FlyType;
 use crate::game_loop::skills::effects::apply_skill_effects;
+use data::enums::FlyType;
 
 const SHOVE: i32 = 99_010;
 
@@ -474,7 +470,7 @@ fn knock_back_sends_its_fly_timing() {
     drain(&mut b_rx);
     let mut push = shove(50);
     if let SkillEffect::KnockBack { timing, .. } = &mut push.effects[0] {
-        *timing = crate::model::skill::effects::FlyTiming {
+        *timing = data::model::skill::effects::FlyTiming {
             speed: 400,
             delay: 100,
             animation_speed: 50,
@@ -513,12 +509,12 @@ fn knock_back_spares_the_invulnerable() {
     let _b_rx = ingame_caster(&mut world, 2, 3002, 100, 0);
     world
         .objects
-        .get_component_mut::<crate::model::components::player::AdminFlags>(&3002)
+        .get_component_mut::<data::model::components::player::AdminFlags>(&3002)
         .map(|f| f.invul = true)
         .unwrap_or_else(|| {
             world.objects.add_components(
                 &3002,
-                crate::model::components::player::AdminFlags {
+                data::model::components::player::AdminFlags {
                     invul: true,
                     ..Default::default()
                 },
@@ -537,7 +533,7 @@ fn pull() -> Skill {
         target_type: TargetType::EnemyOnly,
         effects: vec![SkillEffect::PullBack {
             fly_type: FlyType::WarpForward,
-            timing: crate::model::skill::effects::FlyTiming {
+            timing: data::model::skill::effects::FlyTiming {
                 speed: 600,
                 delay: 600,
                 animation_speed: 0,
@@ -598,7 +594,7 @@ fn unison_rush_parses_its_pull() {
         e,
         SkillEffect::PullBack {
             fly_type: FlyType::WarpForward,
-            timing: crate::model::skill::effects::FlyTiming {
+            timing: data::model::skill::effects::FlyTiming {
                 speed: 90,
                 delay: 600,
                 animation_speed: 0,

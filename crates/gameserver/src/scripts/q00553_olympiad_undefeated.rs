@@ -7,7 +7,7 @@
 
 use super::q00551_olympiad_starter::qualifies;
 use crate::game_loop::quests::{QuestCtx, QuestScript, QuestType};
-use crate::model::quest::state;
+use data::model::quest::state;
 
 pub const QUEST_NAME: &str = "Q00553_OlympiadUndefeated";
 

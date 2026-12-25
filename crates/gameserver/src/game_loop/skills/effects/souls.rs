@@ -4,20 +4,20 @@
 
 use crate::game_loop::World;
 use crate::game_loop::helpers;
-use crate::model::Player;
-use crate::model::skill::effects::SkillEffect;
-use crate::model::stats::Stat;
-use crate::network::server_packets::{self, SmParam, sm_ids};
 use crate::scheduler::ScheduledTask;
+use data::model::Player;
+use data::model::skill::effects::SkillEffect;
+use data::model::stats::Stat;
+use network::server_packets::{self, SmParam, sm_ids};
 
 /// `(int) getStat().getValue(Stat.MAX_SOULS, 0)` — base 0, raised only by
 /// `SoulEating`'s pump.
 pub(crate) fn max_souls(world: &World, player_oid: i32) -> i32 {
     world
         .objects
-        .get_component::<crate::model::components::stats::StatModifiers>(&player_oid)
+        .get_component::<data::model::components::stats::StatModifiers>(&player_oid)
         .map_or(0.0, |m| {
-            crate::model::stat_finalize::finalize(m, Stat::MaxSouls, 0.0)
+            data::model::stat_finalize::finalize(m, Stat::MaxSouls, 0.0)
         }) as i32
 }
 
@@ -162,7 +162,7 @@ pub(crate) fn on_exp_gained(world: &mut World, player_oid: i32, exp: i64) {
 fn soul_eating_exp_needed(world: &World, player_oid: i32) -> Option<i64> {
     let book = world
         .objects
-        .get_component::<crate::model::components::skills::SkillBook>(&player_oid)?;
+        .get_component::<data::model::components::skills::SkillBook>(&player_oid)?;
     book.0.iter().find_map(|(&id, &level)| {
         world
             .data

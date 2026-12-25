@@ -2,7 +2,7 @@
 //! player variables, memo state, radar and teleports.
 
 use super::QuestCtx;
-use crate::network::server_packets;
+use network::server_packets;
 impl<'w> QuestCtx<'w> {
     /// Java `isOwningClan` — the player's clan is `owner_id`.
     ///
@@ -13,7 +13,7 @@ impl<'w> QuestCtx<'w> {
             && self
                 .world
                 .objects
-                .get_component::<crate::model::Player>(&self.player)
+                .get_component::<data::model::Player>(&self.player)
                 .is_some_and(|p| p.clan_id == owner_id)
     }
 
@@ -25,7 +25,7 @@ impl<'w> QuestCtx<'w> {
         if let Some(p) = self
             .world
             .objects
-            .get_component_mut::<crate::model::Player>(&self.player)
+            .get_component_mut::<data::model::Player>(&self.player)
         {
             p.pk_kills = (p.pk_kills - count).max(0);
         }
@@ -36,7 +36,7 @@ impl<'w> QuestCtx<'w> {
     pub fn agathion_id(&self) -> i32 {
         self.world
             .objects
-            .get_component::<crate::model::Player>(&self.player)
+            .get_component::<data::model::Player>(&self.player)
             .map_or(0, |p| p.agathion_id)
     }
 
@@ -50,7 +50,7 @@ impl<'w> QuestCtx<'w> {
         let Some(p) = self
             .world
             .objects
-            .get_component::<crate::model::Player>(&self.player)
+            .get_component::<data::model::Player>(&self.player)
         else {
             return false;
         };
@@ -76,7 +76,7 @@ impl<'w> QuestCtx<'w> {
     pub fn player_race(&self) -> i32 {
         self.world
             .objects
-            .get_component::<crate::model::Player>(&self.player)
+            .get_component::<data::model::Player>(&self.player)
             .map(|p| p.race)
             .unwrap_or(0)
     }
@@ -87,7 +87,7 @@ impl<'w> QuestCtx<'w> {
     pub fn npc_race(&self) -> Option<i32> {
         self.world
             .objects
-            .get_component::<crate::model::npc::Npc>(&self.npc)
+            .get_component::<data::model::npc::Npc>(&self.npc)
             .and_then(|n| n.template(&self.world.data))
             .and_then(|t| t.race)
     }
@@ -180,7 +180,7 @@ impl<'w> QuestCtx<'w> {
         let oid = *self.world.npcs_with_id(npc_id).first()?;
         self.world
             .objects
-            .get_component::<crate::model::npc::Npc>(&oid)
+            .get_component::<data::model::npc::Npc>(&oid)
             .map(|npc| npc.spawn_loc)
     }
 
@@ -189,7 +189,7 @@ impl<'w> QuestCtx<'w> {
     pub fn has_clan(&self) -> bool {
         self.world
             .objects
-            .get_component::<crate::model::Player>(&self.player)
+            .get_component::<data::model::Player>(&self.player)
             .is_some_and(|p| p.clan_id != 0)
     }
 
@@ -197,7 +197,7 @@ impl<'w> QuestCtx<'w> {
     pub fn player_clan_id(&self) -> i32 {
         self.world
             .objects
-            .get_component::<crate::model::Player>(&self.player)
+            .get_component::<data::model::Player>(&self.player)
             .map_or(0, |p| p.clan_id)
     }
 
@@ -213,7 +213,7 @@ impl<'w> QuestCtx<'w> {
     pub fn is_clan_leader(&self) -> bool {
         self.world
             .objects
-            .get_component::<crate::model::Player>(&self.player)
+            .get_component::<data::model::Player>(&self.player)
             .is_some_and(|p| p.clan_leader)
     }
 
@@ -221,14 +221,14 @@ impl<'w> QuestCtx<'w> {
     pub fn is_noble(&self) -> bool {
         self.world
             .objects
-            .get_component::<crate::model::Player>(&self.player)
+            .get_component::<data::model::Player>(&self.player)
             .is_some_and(|p| p.is_noble)
     }
 
     pub fn player_class_id(&self) -> i32 {
         self.world
             .objects
-            .get_component::<crate::model::Player>(&self.player)
+            .get_component::<data::model::Player>(&self.player)
             .map(|p| p.class_id)
             .unwrap_or(-1)
     }
@@ -239,7 +239,7 @@ impl<'w> QuestCtx<'w> {
     pub fn is_subclass_active(&self) -> bool {
         self.world
             .objects
-            .get_component::<crate::model::Player>(&self.player)
+            .get_component::<data::model::Player>(&self.player)
             .is_some_and(|p| p.class_index != 0)
     }
 
@@ -252,7 +252,7 @@ impl<'w> QuestCtx<'w> {
         if let Some(p) = self
             .world
             .objects
-            .get_component_mut::<crate::model::Player>(&self.player)
+            .get_component_mut::<data::model::Player>(&self.player)
         {
             p.is_noble = true;
             p.is_exalted = true;
@@ -264,7 +264,7 @@ impl<'w> QuestCtx<'w> {
     pub fn dual_class_level(&self) -> i32 {
         self.world
             .objects
-            .get_component::<crate::model::Player>(&self.player)
+            .get_component::<data::model::Player>(&self.player)
             .map_or(0, |p| {
                 if p.is_dual_class_active() {
                     return p.level;
@@ -277,13 +277,13 @@ impl<'w> QuestCtx<'w> {
     pub fn is_dual_class_active(&self) -> bool {
         self.world
             .objects
-            .get_component::<crate::model::Player>(&self.player)
+            .get_component::<data::model::Player>(&self.player)
             .is_some_and(|p| p.is_dual_class_active())
     }
 
     /// `Player.isMageClass()`: the active class's `PlayerClass.isMage`.
     pub fn is_mage_class(&self) -> bool {
-        crate::model::class_names::is_mage(self.player_class_id())
+        data::model::class_names::is_mage(self.player_class_id())
     }
 
     /// `Player.isInCategory(CategoryType.X)` against `CategoryData.xml`.
@@ -298,7 +298,7 @@ impl<'w> QuestCtx<'w> {
     pub fn player_name(&self) -> String {
         self.world
             .objects
-            .get_component::<crate::model::Player>(&self.player)
+            .get_component::<data::model::Player>(&self.player)
             .map(|p| p.name.clone())
             .unwrap_or_default()
     }
@@ -338,7 +338,7 @@ impl<'w> QuestCtx<'w> {
     pub fn is_hero_or_unclaimed_hero(&self) -> bool {
         self.world
             .objects
-            .get_component::<crate::model::Player>(&self.player)
+            .get_component::<data::model::Player>(&self.player)
             .is_some_and(|p| p.is_hero)
             || self.world.olympiad.is_unclaimed_hero(self.player)
     }
@@ -349,7 +349,7 @@ impl<'w> QuestCtx<'w> {
         let size = self
             .world
             .objects
-            .get_component::<crate::model::inventory::Inventory>(&self.player)
+            .get_component::<data::model::inventory::Inventory>(&self.player)
             .map_or(0, |inv| inv.non_quest_size(&self.world.data.item_data));
         let limit = crate::game_loop::stats::weight::inventory_limit(self.world, self.player);
         size as f64 <= f64::from(limit) * 0.8
@@ -362,7 +362,7 @@ impl<'w> QuestCtx<'w> {
         let size = self
             .world
             .objects
-            .get_component::<crate::model::inventory::Inventory>(&self.player)
+            .get_component::<data::model::inventory::Inventory>(&self.player)
             .map_or(0, |inv| {
                 if include_quest {
                     inv.items().len()
@@ -378,7 +378,7 @@ impl<'w> QuestCtx<'w> {
     pub fn weight_penalty(&self) -> i32 {
         self.world
             .objects
-            .get_component::<crate::model::components::stats::WeightPenalty>(&self.player)
+            .get_component::<data::model::components::stats::WeightPenalty>(&self.player)
             .map_or(0, |w| w.level)
     }
 
@@ -386,7 +386,7 @@ impl<'w> QuestCtx<'w> {
     pub fn is_mounted_or_transformed(&self) -> bool {
         self.world
             .objects
-            .get_component::<crate::model::Player>(&self.player)
+            .get_component::<data::model::Player>(&self.player)
             .is_some_and(|p| p.is_mounted() || p.transform_id != 0)
     }
 
@@ -394,7 +394,7 @@ impl<'w> QuestCtx<'w> {
     pub fn is_transformed(&self) -> bool {
         self.world
             .objects
-            .get_component::<crate::model::Player>(&self.player)
+            .get_component::<data::model::Player>(&self.player)
             .is_some_and(|p| p.transform_id != 0)
     }
 
@@ -402,7 +402,7 @@ impl<'w> QuestCtx<'w> {
     pub fn transform_id(&self) -> i32 {
         self.world
             .objects
-            .get_component::<crate::model::Player>(&self.player)
+            .get_component::<data::model::Player>(&self.player)
             .map_or(0, |p| p.transform_id)
     }
 
@@ -486,12 +486,12 @@ impl<'w> QuestCtx<'w> {
         self.world
             .sieges
             .values()
-            .any(|s| s.in_progress && !crate::data::zone_data::is_fort(s.castle_id))
+            .any(|s| s.in_progress && !data::zone_data::is_fort(s.castle_id))
     }
 
     /// `SkillTreeData.cleanSkillUponAwakening(player)`: every known skill
     /// the active class does not keep (see
-    /// [`crate::data::skill_tree::SkillTreeData::kept_upon_awakening`]) and
+    /// [`data::skill_tree::SkillTreeData::kept_upon_awakening`]) and
     /// no inventory item carries is removed, with its effects and shortcuts.
     pub fn clean_skills_upon_awakening(&mut self) {
         if self.simulated {
@@ -501,13 +501,13 @@ impl<'w> QuestCtx<'w> {
         let known: Vec<(i32, i32)> = self
             .world
             .objects
-            .get_component::<crate::model::components::skills::SkillBook>(&self.player)
+            .get_component::<data::model::components::skills::SkillBook>(&self.player)
             .map(|b| b.0.iter().map(|(&id, &lvl)| (id, lvl)).collect())
             .unwrap_or_default();
         let item_skills: rustc_hash::FxHashSet<i32> = self
             .world
             .objects
-            .get_component::<crate::model::inventory::Inventory>(&self.player)
+            .get_component::<data::model::inventory::Inventory>(&self.player)
             .map(|inv| {
                 inv.items()
                     .iter()
@@ -548,7 +548,7 @@ impl<'w> QuestCtx<'w> {
         let known = self
             .world
             .objects
-            .get_component::<crate::model::components::skills::SkillBook>(&self.player)
+            .get_component::<data::model::components::skills::SkillBook>(&self.player)
             .is_some_and(|b| b.0.contains_key(&skill_id));
         if !known {
             return;
@@ -578,7 +578,7 @@ impl<'w> QuestCtx<'w> {
         if let Some(book) = self
             .world
             .objects
-            .get_component_mut::<crate::model::components::skills::SkillBook>(&self.player)
+            .get_component_mut::<data::model::components::skills::SkillBook>(&self.player)
         {
             book.0.extend(skills);
         }
@@ -690,7 +690,7 @@ impl<'w> QuestCtx<'w> {
     pub fn npc_script_value_of(&self, npc: i32) -> i32 {
         self.world
             .objects
-            .get_component::<crate::model::npc::Npc>(&npc)
+            .get_component::<data::model::npc::Npc>(&npc)
             .map(|n| n.script_value)
             .unwrap_or(0)
     }
@@ -703,7 +703,7 @@ impl<'w> QuestCtx<'w> {
         if let Some(n) = self
             .world
             .objects
-            .get_component_mut::<crate::model::npc::Npc>(&npc)
+            .get_component_mut::<data::model::npc::Npc>(&npc)
         {
             n.script_value = value;
         }

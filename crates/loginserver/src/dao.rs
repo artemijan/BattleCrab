@@ -1,11 +1,11 @@
 //! Account access for the login flow — `LoginController.java`'s share of the
 //! `accounts` table, mapped onto the session's [`AccountInfo`].
 //!
-//! The queries themselves live in `models::repo::accounts`: the game server and
+//! The queries themselves live in `entities::repo::accounts`: the game server and
 //! the dashboard read the same table, and one shared temporary-ban rule beats
 //! three copies of it.
 
-use models::sea_orm::ConnectionTrait;
+use entities::sea_orm::ConnectionTrait;
 
 use crate::session::AccountInfo;
 
@@ -17,7 +17,7 @@ pub async fn select_account_info<C: ConnectionTrait>(
     login: &str,
     now_millis: i64,
 ) -> Option<AccountInfo> {
-    let row = models::repo::accounts::find_with_ban(db, login, now_millis)
+    let row = entities::repo::accounts::find_with_ban(db, login, now_millis)
         .await
         .ok()??;
     Some(AccountInfo {
@@ -38,12 +38,12 @@ pub async fn update_account_info<C: ConnectionTrait>(
     ip: &str,
     now_millis: i64,
 ) {
-    let _ = models::repo::accounts::touch(db, login, ip, now_millis).await;
+    let _ = entities::repo::accounts::touch(db, login, ip, now_millis).await;
 }
 
 /// Returns (whitelist, blacklist) from `accounts_ipauth`.
 pub async fn select_ipauth<C: ConnectionTrait>(db: &C, login: &str) -> (Vec<String>, Vec<String>) {
-    models::repo::accounts::ip_auth(db, login)
+    entities::repo::accounts::ip_auth(db, login)
         .await
         .unwrap_or_default()
 }

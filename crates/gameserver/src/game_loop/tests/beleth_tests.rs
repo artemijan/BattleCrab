@@ -10,8 +10,8 @@ use crate::game_loop::npc::bosses::grand_boss::{BELETH, BELETH_CHAMBER as CHAMBE
 use crate::game_loop::npc::npc_do_die;
 use crate::game_loop::space::distance::within_3d;
 use crate::game_loop::space::position::pos_of;
-use crate::model::components::combat::{Casting, Immobilized, SkillsDisabled};
 use crate::scripts::beleth::reset;
+use data::model::components::combat::{Casting, Immobilized, SkillsDisabled};
 
 const WORMHOLE: i32 = 33901;
 const LIKENESS: i32 = 29119;

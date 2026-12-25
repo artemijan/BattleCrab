@@ -17,7 +17,7 @@ pub(crate) fn broadcast_to_others(world: &World, from_object_id: i32, packet: &[
 /// `broadcast_including_self` shares one buffer between the self-send and the
 /// onlookers instead of copying the packet twice.
 fn broadcast_to_others_shared(world: &World, from_object_id: i32, shared: bytes::Bytes) {
-    use crate::model::components::space::RegionCell;
+    use data::model::components::space::RegionCell;
     let Some(from) = world.objects.get_component::<RegionCell>(&from_object_id) else {
         return;
     };
@@ -46,7 +46,7 @@ fn broadcast_to_others_shared(world: &World, from_object_id: i32, shared: bytes:
 /// (G27). `broadcast_near_region` is this with the overworld (instance 0).
 pub(crate) fn broadcast_near_region_in(
     world: &World,
-    region: crate::model::region::RegionKey,
+    region: data::model::region::RegionKey,
     instance: i32,
     packet: &[u8],
 ) {
@@ -67,7 +67,7 @@ pub(crate) fn broadcast_near_region_in(
 /// cursed weapons, town social actions, …).
 pub(crate) fn broadcast_near_region(
     world: &World,
-    region: crate::model::region::RegionKey,
+    region: data::model::region::RegionKey,
     packet: &[u8],
 ) {
     broadcast_near_region_in(world, region, 0, packet);

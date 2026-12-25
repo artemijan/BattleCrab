@@ -2,11 +2,11 @@
 
 use super::control::{confuse_chance_passes, random_bystander};
 use crate::game_loop::helpers;
-use crate::model::skill::Skill;
 use crate::world::World;
+use data::model::skill::Skill;
 
 /// Java `effected.isAttackable()` — the gate every hate effect opens with.
-/// Servitors and pets keep an [`AggroList`](crate::model::npc::AggroList)
+/// Servitors and pets keep an [`AggroList`](data::model::npc::AggroList)
 /// here too (it holds their attack order), so the list alone does not say
 /// "attackable": the template's class does.
 fn is_attackable(world: &World, oid: i32) -> bool {
@@ -44,7 +44,7 @@ pub(crate) fn randomize_hate(
     let hate = crate::game_loop::npc::ai::hate::get_hating(world, target_oid, caster_oid);
     if let Some(entry) = world
         .objects
-        .get_component_mut::<crate::model::npc::AggroList>(&target_oid)
+        .get_component_mut::<data::model::npc::AggroList>(&target_oid)
         .and_then(|a| a.0.get_mut(&caster_oid))
     {
         entry.hate = 0.0;
@@ -69,7 +69,7 @@ pub(crate) fn target_me(
     // `canAttack` then answers `FAILED_TO_CHANGE_ENMITY` to an owner's order.
     if !world
         .objects
-        .has_component::<crate::model::Player>(&target_oid)
+        .has_component::<data::model::Player>(&target_oid)
         && crate::game_loop::servitor::owner_of(world, target_oid).is_none()
     {
         return;
@@ -98,7 +98,7 @@ pub(crate) fn target_me(
     if chance.is_none() {
         world.objects.add_components(
             &target_oid,
-            crate::model::components::combat::LockedTarget(caster_oid),
+            data::model::components::combat::LockedTarget(caster_oid),
         );
     }
 }
@@ -132,7 +132,7 @@ pub(crate) fn add_hate(world: &mut World, caster_oid: i32, target_oid: i32, powe
     let calm = {
         let Some(aggro) = world
             .objects
-            .get_component_mut::<crate::model::npc::AggroList>(&target_oid)
+            .get_component_mut::<data::model::npc::AggroList>(&target_oid)
         else {
             return;
         };
@@ -201,7 +201,7 @@ pub(crate) fn delete_hate_of_me(
     }
     if let Some(aggro) = world
         .objects
-        .get_component_mut::<crate::model::npc::AggroList>(&target_oid)
+        .get_component_mut::<data::model::npc::AggroList>(&target_oid)
         && let Some(entry) = aggro.0.get_mut(&caster_oid)
     {
         entry.hate = 0.0;
@@ -226,7 +226,7 @@ pub(crate) fn delete_top_agro(
     }
     let Some(aggro) = world
         .objects
-        .get_component_mut::<crate::model::npc::AggroList>(&target_oid)
+        .get_component_mut::<data::model::npc::AggroList>(&target_oid)
     else {
         return;
     };
@@ -282,7 +282,7 @@ pub(crate) fn get_agro(world: &mut World, caster_oid: i32, target_oid: i32) {
         let holder = crate::game_loop::npc::ai::hate::hate_holder(world, caster_oid);
         if let Some(entry) = world
             .objects
-            .get_component_mut::<crate::model::npc::AggroList>(&nearby)
+            .get_component_mut::<data::model::npc::AggroList>(&nearby)
             .and_then(|a| a.0.get_mut(&holder))
         {
             entry.damage += 1.0;
@@ -338,7 +338,7 @@ pub(crate) fn transfer_hate(
         }
         let hate = world
             .objects
-            .get_component::<crate::model::npc::AggroList>(&hater)
+            .get_component::<data::model::npc::AggroList>(&hater)
             .and_then(|a| a.0.get(&caster_oid))
             .map_or(0.0, |i| i.hate);
         if hate <= 0.0 {
@@ -347,7 +347,7 @@ pub(crate) fn transfer_hate(
         let calm = {
             let Some(aggro) = world
                 .objects
-                .get_component_mut::<crate::model::npc::AggroList>(&hater)
+                .get_component_mut::<data::model::npc::AggroList>(&hater)
             else {
                 continue;
             };

@@ -3,15 +3,15 @@
 //! crystals and the rolled extras, `RequestCrystallizeItemCancel` closes the
 //! estimate. Rewards come from `ItemCrystallizationData`.
 
-use crate::data::item_crystallization::ChanceItem;
 use crate::game_loop::character::inventory;
 use crate::game_loop::commerce::private_store::in_store_mode;
 use crate::game_loop::helpers::{send_action_failed, send_sm_bare_to_client, send_sm_to_client};
-use crate::model::components::player::InCrystallize;
-use crate::model::components::skills::SkillBook;
-use crate::model::inventory::{Inventory, ItemChange};
-use crate::network::server_packets::{self, SmParam, sm_ids};
 use crate::world::World;
+use data::item_crystallization::ChanceItem;
+use data::model::components::player::InCrystallize;
+use data::model::components::skills::SkillBook;
+use data::model::inventory::{Inventory, ItemChange};
+use network::server_packets::{self, SmParam, sm_ids};
 
 /// The `Crystallize` common skill (`CommonSkill.CRYSTALLIZE`).
 const CRYSTALLIZE_SKILL_ID: i32 = 248;

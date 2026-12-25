@@ -3,12 +3,12 @@
 
 use super::*;
 
-use crate::data::item_data::kinds::ItemKind;
-use crate::data::item_data::template::ItemTemplate;
 use crate::game_loop::client::dispatch::on_packet;
-use crate::model::components::social::{PremiumItem, PremiumItems};
-use crate::network::client_packets::ex_opcodes as exop;
-use crate::network::server_packets::{opcodes as sop, sm_ids};
+use data::item_data::kinds::ItemKind;
+use data::item_data::template::ItemTemplate;
+use data::model::components::social::{PremiumItem, PremiumItems};
+use network::client_packets::ex_opcodes as exop;
+use network::server_packets::{opcodes as sop, sm_ids};
 
 const PLAYER: i32 = 9701;
 
@@ -38,10 +38,9 @@ fn the_inzone_window_names_the_instance_the_player_is_bound_to() {
 
     world.instances.destroy(bound);
     let visited = world.instances.create(128);
-    world.objects.add_components(
-        &PLAYER,
-        crate::model::components::space::InstanceId(visited),
-    );
+    world
+        .objects
+        .add_components(&PLAYER, data::model::components::space::InstanceId(visited));
     on_packet(&mut world, 1, request);
     assert_eq!(inzone_template_id(&mut rx), -1, "inside, not allowed");
 }
@@ -57,8 +56,8 @@ fn a_dimensional_item_past_the_slot_limit_drops_at_the_feet() {
         item_id: TUNIC,
         name: "Tunic".into(),
         kind: ItemKind::Armor,
-        body_part: crate::data::item_data::SLOT_CHEST,
-        type1: crate::data::item_data::TYPE1_SHIELD_ARMOR,
+        body_part: data::item_data::SLOT_CHEST,
+        type1: data::item_data::TYPE1_SHIELD_ARMOR,
         type2: 1,
         ..ItemTemplate::for_test()
     });
@@ -103,7 +102,7 @@ fn a_dimensional_item_past_the_slot_limit_drops_at_the_feet() {
     let mut grounded = 0;
     world
         .objects
-        .for_each_mut::<(&crate::model::components::commerce::GroundItem,)>(|(g,)| {
+        .for_each_mut::<(&data::model::components::commerce::GroundItem,)>(|(g,)| {
             grounded += i32::from(g.item_id == TUNIC);
         });
     assert_eq!(grounded, 1, "the third is on the ground");

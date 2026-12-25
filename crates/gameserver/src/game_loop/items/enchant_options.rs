@@ -23,8 +23,8 @@ use rustc_hash::FxHashMap;
 
 use bevy_ecs::component::Component;
 
-use crate::model::inventory::Inventory;
 use crate::world::World;
+use data::model::inventory::Inventory;
 
 /// The option ids each worn item applied, by item object id.
 #[derive(Component, Debug, Clone, Default)]

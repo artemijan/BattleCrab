@@ -7,10 +7,10 @@
 use super::*;
 use crate::game_loop::skills::cast::handle_request_magic_skill_use;
 use crate::game_loop::space::position::set_position;
-use crate::model::components::skills::SkillBook;
-use crate::model::components::stats::Vitals;
-use crate::model::inventory::Inventory;
-use crate::network::server_packets::sm_ids;
+use data::model::components::skills::SkillBook;
+use data::model::components::stats::Vitals;
+use data::model::inventory::Inventory;
+use network::server_packets::sm_ids;
 
 const CID: u32 = 1;
 const CASTER: i32 = 5901;
@@ -56,7 +56,7 @@ fn arm(world: &mut World, item_id: i32) {
     inv.equip_item(
         &world.data.item_data,
         oid,
-        crate::model::inventory::OpenSlots::BEFORE_ENTER_WORLD,
+        data::model::inventory::OpenSlots::BEFORE_ENTER_WORLD,
     );
     world.objects.add_components(&CASTER, inv);
 }
@@ -264,9 +264,9 @@ fn a_gm_skips_every_skill_condition() {
 #[test]
 fn the_recall_gate_refuses_each_state_with_javas_message_and_order() {
     use crate::game_loop::skills::effects::summoning::check_summon_target_status;
-    use crate::model::skill::active_buff::ActiveBuff;
-    use crate::model::skill::{BuffSlot, effect_flag};
     use commons::system_messages::SmParam;
+    use data::model::skill::active_buff::ActiveBuff;
+    use data::model::skill::{BuffSlot, effect_flag};
 
     const MEMBER: i32 = 5921;
 
@@ -401,9 +401,9 @@ fn the_recall_gate_refuses_each_state_with_javas_message_and_order() {
 #[test]
 fn summon_friend_charges_the_target_prompts_them_and_teleports_on_accept() {
     use crate::game_loop::skills::effects::summoning::{accept_summon_request, call_pc_player};
-    use crate::model::components::space::Position;
-    use crate::model::inventory::Inventory;
-    use crate::network::server_packets::opcodes;
+    use data::model::components::space::Position;
+    use data::model::inventory::Inventory;
+    use network::server_packets::opcodes;
 
     const TARGET: i32 = 5931;
     const TCID: u32 = 2;
@@ -494,7 +494,7 @@ fn summon_friend_charges_the_target_prompts_them_and_teleports_on_accept() {
 // ---------------------------------------------------------------------------
 
 use crate::game_loop::skills::conditions::check_for_test;
-use crate::model::skill::condition::SkillCondition;
+use data::model::skill::condition::SkillCondition;
 
 /// `OpMainjob` — the summon spellbooks refuse on a subclass.
 #[test]
@@ -558,7 +558,7 @@ fn op_pledge_wants_a_clan_of_that_level() {
         "clanless: refused"
     );
 
-    let mut clan = crate::model::clan::Clan {
+    let mut clan = data::model::clan::Clan {
         id: 77,
         name: "C".into(),
         leader_id: CASTER,
@@ -695,18 +695,17 @@ fn can_summon_pet_refuses_each_blocked_state_with_its_own_line() {
     assert!(check_for_test(&world, CASTER, CASTER, &conds), "clear");
 
     // Mid-trade.
-    world.objects.add_components(
-        &CASTER,
-        crate::model::components::commerce::Trade::default(),
-    );
+    world
+        .objects
+        .add_components(&CASTER, data::model::components::commerce::Trade::default());
     assert!(!check_for_test(&world, CASTER, CASTER, &conds));
     world
         .objects
-        .remove_component::<crate::model::components::commerce::Trade>(&CASTER);
+        .remove_component::<data::model::components::commerce::Trade>(&CASTER);
     assert!(check_for_test(&world, CASTER, CASTER, &conds));
 
     // With an enchant window open.
-    use crate::model::components::commerce::EnchantRequest;
+    use data::model::components::commerce::EnchantRequest;
     world
         .objects
         .add_components(&CASTER, EnchantRequest::default());
@@ -732,8 +731,8 @@ fn can_summon_pet_refuses_each_blocked_state_with_its_own_line() {
 }
 
 /// A clan the residence condition can read: id and level only.
-fn clan_owning_for_cond(id: i32) -> crate::model::clan::Clan {
-    crate::model::clan::Clan {
+fn clan_owning_for_cond(id: i32) -> data::model::clan::Clan {
+    data::model::clan::Clan {
         id,
         name: format!("C{id}"),
         leader_id: 0,

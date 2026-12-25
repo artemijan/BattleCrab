@@ -4,7 +4,7 @@
 //! This one is about what survives it going down, and it is a set-difference
 //! rather than a reading exercise: every Java `INSERT`/`UPDATE` names its table
 //! and its columns, and the port's writes all live under
-//! `crates/gameserver/src/db/`. Subtracting one from the other gives a residue,
+//! `crates/db/src/`. Subtracting one from the other gives a residue,
 //! and the residue is the point — a table or column that is *deliberately* not
 //! persisted has to be listed here with the reason, and one that quietly starts
 //! being persisted fails this test until somebody takes it off the list.
@@ -26,7 +26,7 @@ use std::path::Path;
 
 /// Tables Java writes and the game server never does, each with why. The port
 /// is the login server's peer for `accounts`/`gameservers`, which *are* written
-/// (through `crates/models/src/repo`), so they are not residue.
+/// (through `crates/entities/src/repo`), so they are not residue.
 const UNWRITTEN_TABLES: &[(&str, &str)] = &[
     (
         "forums",
@@ -64,7 +64,7 @@ const UNWRITTEN_COLUMNS: &[(&str, &str, &str)] = &[
 /// Every `.rs` under the game server's persistence layer, which is where all of
 /// its writes live.
 fn db_layer_sources() -> Vec<String> {
-    let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../gameserver/src/db");
+    let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../db/src");
     let mut out = Vec::new();
     let mut stack = vec![root];
     while let Some(dir) = stack.pop() {

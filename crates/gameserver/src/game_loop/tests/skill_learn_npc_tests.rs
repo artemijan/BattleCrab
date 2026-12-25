@@ -5,7 +5,7 @@
 use super::*;
 use crate::game_loop::character::{certification, subclass};
 use crate::game_loop::skills::acquire::handle_request_acquire_skill_info;
-use crate::model::components::player::LastFolkNpc;
+use data::model::components::player::LastFolkNpc;
 
 const PLAYER: i32 = 7601;
 const SPOT: (i32, i32, i32) = (-114500, 255000, -1440);
@@ -269,8 +269,8 @@ fn teach(world: &mut World, id: i32, level: i32) {
 /// the learned id.
 #[test]
 fn a_learn_removes_the_replaced_skill_and_its_shortcut() {
-    use crate::model::components::player::Shortcuts;
-    use crate::model::shortcut::{Shortcut, ShortcutType};
+    use data::model::components::player::Shortcuts;
+    use data::model::shortcut::{Shortcut, ShortcutType};
 
     let (mut world, mut rx, _npc) = sigel_world(85);
     teach(&mut world, AGGRESSION_AURA, 1);
@@ -315,7 +315,7 @@ fn a_learn_removes_the_replaced_skill_and_its_shortcut() {
 /// skill is learned only where that level has the same enchant.
 #[test]
 fn an_enchanted_skill_needs_its_enchant_at_the_next_level() {
-    use crate::model::components::skills::SkillEnchants;
+    use data::model::components::skills::SkillEnchants;
 
     let (mut world, _rx, _npc) = sigel_world(86);
     teach(&mut world, SHIELD_CHARGE, 1);
@@ -341,7 +341,7 @@ fn an_enchanted_skill_needs_its_enchant_at_the_next_level() {
 /// out (`hasReplacedSkill`).
 #[test]
 fn the_trainer_list_skips_a_replaced_skill() {
-    use crate::model::components::skills::ReplacedSkills;
+    use data::model::components::skills::ReplacedSkills;
 
     let (mut world, mut rx, npc) = sigel_world(85);
     let offered = |world: &World, rx: &mut UnboundedReceiver<bytes::Bytes>| -> Vec<i32> {

@@ -17,13 +17,13 @@ use crate::game_loop::helpers::send_sm_to_player;
 use crate::game_loop::net::broadcast;
 use crate::game_loop::npc::despawn_npc_by_oid;
 use crate::game_loop::space::position::maybe_position;
-use crate::model::components::space::{Position, RegionCell};
-use crate::model::components::stats::Vitals;
-use crate::model::components::summons::TamedBeastOf;
-use crate::model::inventory::Inventory;
-use crate::network::server_packets::{self, SmParam, sm_ids};
 use crate::scheduler::ScheduledTask;
 use crate::world::World;
+use data::model::components::space::{Position, RegionCell};
+use data::model::components::stats::Vitals;
+use data::model::components::summons::TamedBeastOf;
+use data::model::inventory::Inventory;
+use network::server_packets::{self, SmParam, sm_ids};
 
 /// `DURATION_CHECK_INTERVAL` (60 s).
 const DURATION_CHECK_TICKS: u64 = 600;
@@ -47,11 +47,11 @@ pub(crate) fn spawn_tamed_beast(
     let oid = crate::game_loop::npc::spawn_npc_at(world, npc_id, x, y, z, 0)?;
     let owner_name = world
         .objects
-        .get_component::<crate::model::Player>(&owner)
+        .get_component::<data::model::Player>(&owner)
         .map(|p| p.name.clone());
     if let Some(npc) = world
         .objects
-        .get_component_mut::<crate::model::npc::Npc>(&oid)
+        .get_component_mut::<data::model::npc::Npc>(&oid)
     {
         npc.title_override = owner_name;
         npc.show_summon_animation = true;
@@ -80,7 +80,7 @@ pub(crate) fn despawn_owned_beasts(world: &mut World, owner: i32) {
     let mut beasts = Vec::new();
     world
         .objects
-        .for_each_mut::<(&crate::model::npc::Npc, &TamedBeastOf)>(|(n, t)| {
+        .for_each_mut::<(&data::model::npc::Npc, &TamedBeastOf)>(|(n, t)| {
             if t.owner == owner {
                 beasts.push(n.object_id);
             }
@@ -146,7 +146,7 @@ pub(crate) fn handle_follow(world: &mut World, beast_oid: i32) {
     };
     let owner_pos = world
         .objects
-        .get_component::<crate::model::Player>(&owner)
+        .get_component::<data::model::Player>(&owner)
         .and_then(|_| maybe_position(world, owner));
     let Some(owner_pos) = owner_pos else {
         // Owner no longer in the world.

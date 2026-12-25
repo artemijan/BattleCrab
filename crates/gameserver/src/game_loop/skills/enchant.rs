@@ -34,16 +34,16 @@
 //! sub-level (1001…) with a step count, so it always names sub-level
 //! `MAX_ENCHANT_LEVEL`. The port caps the step inside the route instead.
 
-use crate::data::enchant_skill_groups::EnchantSkillCost;
-use crate::data::item_data::ADENA_ID;
 use crate::game_loop::admin::refresh_skill_list;
 use crate::game_loop::character::inventory::{count_of, destroy_item_by_item_id, reduce_adena};
 use crate::game_loop::helpers::{send_sm_bare_to_client, send_sm_to_client, send_to_client};
-use crate::model::Player;
-use crate::model::components::skills::{Reuses, SkillBook, SkillEnchants};
-use crate::network::server_packets;
 use crate::world::World;
 use commons::network::PacketReader;
+use data::enchant_skill_groups::EnchantSkillCost;
+use data::item_data::ADENA_ID;
+use data::model::Player;
+use data::model::components::skills::{Reuses, SkillBook, SkillEnchants};
+use network::server_packets;
 
 /// `SkillEnchantType` ordinals (Java enum order).
 const NORMAL: i32 = 0;
@@ -92,7 +92,7 @@ fn busy_for_enchant(world: &World, object_id: i32) -> bool {
     transformed_or_selling
         || world
             .objects
-            .has_component::<crate::model::components::combat::Casting>(&object_id)
+            .has_component::<data::model::components::combat::Casting>(&object_id)
         || crate::game_loop::space::shuttles::in_boat_or_air_ship(world, object_id)
         || world
             .objects
@@ -151,7 +151,7 @@ fn info_packet(world: &World, skill_id: i32, level: i32, sub: i32) -> Vec<u8> {
         .collect();
     java_hash_set_order(&mut route_starts);
     let max_enchant = world.data.enchant_skill_groups.len() as i32;
-    crate::network::enter_world::ex_enchant_skill_info(
+    network::enter_world::ex_enchant_skill_info(
         skill_id,
         level,
         sub,
@@ -182,7 +182,7 @@ pub(crate) fn java_hash_set_order(values: &mut [i32]) {
 fn info_detail_packet(world: &World, ty: i32, skill_id: i32, level: i32, sub: i32) -> Vec<u8> {
     let name = type_name(ty).unwrap_or("");
     let cost = world.data.enchant_skill_groups.cost_for(sub % 1000);
-    crate::network::enter_world::ex_enchant_skill_info_detail(
+    network::enter_world::ex_enchant_skill_info_detail(
         ty,
         skill_id,
         level,
@@ -513,6 +513,6 @@ fn roll_and_apply(
     send_to_client(
         world,
         client_id,
-        crate::network::enter_world::ex_enchant_skill_result(success),
+        network::enter_world::ex_enchant_skill_result(success),
     );
 }

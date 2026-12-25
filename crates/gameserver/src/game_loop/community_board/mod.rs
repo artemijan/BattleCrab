@@ -38,8 +38,8 @@
 
 use crate::game_loop::helpers::send_message;
 use crate::game_loop::helpers::send_to_client;
-use crate::network::server_packets as sp;
 use crate::world::World;
+use network::server_packets as sp;
 
 /// `Util.sendCBHtml`'s single-packet chunk size (client reassembles 101/102/103).
 const CHUNK: usize = 16250;
@@ -152,7 +152,7 @@ pub(crate) fn handle_parse_command(world: &mut World, client_id: u32, command: &
         && !crate::game_loop::space::zones::has_zone_flag(
             world,
             object_id,
-            crate::data::zone_data::ZoneKind::Peace,
+            data::zone_data::ZoneKind::Peace,
         )
     {
         send_message(
@@ -277,7 +277,7 @@ pub(crate) fn send_cb_html(world: &World, client_id: u32, html: &str) {
 /// `buildHtmlActionCache(player, COMM_BOARD_HTML, 0, html)`: a board page's
 /// actions are bound to no NPC.
 pub(crate) fn record_cb_html(world: &World, client_id: u32, html: &str) {
-    use crate::network::html_actions::HtmlActionScope;
+    use network::html_actions::HtmlActionScope;
     if let Some(cache) = world
         .clients
         .get(&client_id)

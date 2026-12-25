@@ -7,12 +7,12 @@
 use super::*;
 
 use crate::game_loop::combat::death::{PremiumDropRate, premium_drop_mult};
-use crate::model::Player;
+use data::model::Player;
 
 const PLAYER: i32 = 8001;
 const CID: u32 = 1;
 const ADENA: i32 = 57;
-const DIST: &str = crate::data::DIST_GAME;
+const DIST: &str = data::DIST_GAME;
 
 pub(super) fn grant_premium(world: &mut World, oid: i32) {
     world.cfg.premium.enabled = true;
@@ -40,7 +40,7 @@ pub(super) fn grant_premium(world: &mut World, oid: i32) {
 #[test]
 fn the_per_item_override_replaces_the_flat_rate() {
     let (mut world, _db, _l) = cast_test_world();
-    world.cfg.premium = crate::config::premium::PremiumConfig::load_from(DIST);
+    world.cfg.premium = data::config::premium::PremiumConfig::load_from(DIST);
 
     assert_eq!(
         premium_drop_mult(&world, ADENA, false, PremiumDropRate::Amount),
@@ -69,7 +69,7 @@ fn the_per_item_override_replaces_the_flat_rate() {
 #[test]
 fn herbs_and_raid_drops_get_no_premium_bonus() {
     let (mut world, _db, _l) = cast_test_world();
-    world.cfg.premium = crate::config::premium::PremiumConfig::load_from(DIST);
+    world.cfg.premium = data::config::premium::PremiumConfig::load_from(DIST);
     world.cfg.premium.rate_drop_chance = 5.0;
     world.cfg.premium.rate_drop_amount = 5.0;
 
@@ -116,7 +116,7 @@ fn a_premium_killer_gets_the_doubled_adena_count() {
 
     let (mut world, _db, _l) = combat_test_world();
     let _out = ingame_caster(&mut world, CID, PLAYER, 0, 0);
-    world.cfg.premium = crate::config::premium::PremiumConfig::load_from(DIST);
+    world.cfg.premium = data::config::premium::PremiumConfig::load_from(DIST);
 
     let plain = loot(&mut world);
     assert_eq!(plain, vec![(ADENA, 5)], "the fixture drop is 5 adena");
@@ -169,7 +169,7 @@ fn premium_multiplies_quest_rewards() {
 /// The dist's own values, so a change to the ini is visible here.
 #[test]
 fn the_premium_rate_block_is_read_from_the_dist_ini() {
-    let cfg = crate::config::premium::PremiumConfig::load_from(DIST);
+    let cfg = data::config::premium::PremiumConfig::load_from(DIST);
     assert!(
         (cfg.rate_quest_xp - 1.0).abs() < 1e-9,
         "PremiumRateQuestXp = 1"
@@ -199,7 +199,7 @@ fn the_premium_chance_multiplier_can_turn_a_miss_into_a_drop() {
 
     let (mut world, _db, _l) = combat_test_world();
     let _out = ingame_caster(&mut world, CID, PLAYER, 0, 0);
-    world.cfg.premium = crate::config::premium::PremiumConfig::load_from(DIST);
+    world.cfg.premium = data::config::premium::PremiumConfig::load_from(DIST);
 
     assert!(loot(&mut world).is_empty(), "80 % roll misses a 70 % drop");
 
@@ -223,11 +223,11 @@ fn spoil_uses_the_flat_premium_spoil_rates() {
 
     let (mut world, _db, _l) = combat_test_world();
     let _out = ingame_caster(&mut world, CID, PLAYER, 0, 0);
-    world.cfg.premium = crate::config::premium::PremiumConfig::load_from(DIST);
+    world.cfg.premium = data::config::premium::PremiumConfig::load_from(DIST);
     // The fixture mob has no spoil list; give it a 70 % one worth 5.
     {
         let mut t = world.data.npc_data.get(40001).unwrap().clone();
-        t.drop_list_spoil.push(crate::data::npc_data::DropHolder {
+        t.drop_list_spoil.push(data::npc_data::DropHolder {
             item_id: ADENA,
             min: 5,
             max: 5,

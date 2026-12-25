@@ -39,13 +39,13 @@
 //! nothing new. The port sends the same packet.
 
 use crate::game_loop::helpers;
-use crate::model::Player;
-use crate::model::components::player::BlockCheckerPlayer;
-use crate::model::event::BlockCheckerArena;
-use crate::model::ticks::ms_to_ticks;
-use crate::network::server_packets::{self, SmParam, sm_ids};
 use crate::scheduler::ScheduledTask;
 use crate::world::World;
+use data::model::Player;
+use data::model::components::player::BlockCheckerPlayer;
+use data::model::event::BlockCheckerArena;
+use data::model::ticks::ms_to_ticks;
+use network::server_packets::{self, SmParam, sm_ids};
 
 /// Entrance Manager, arena 1; the others follow.
 pub(crate) const MANAGER_1: i32 = 32521;
@@ -427,7 +427,7 @@ fn set_up_players(world: &mut World, i: usize) {
     let initial = server_packets::ex_cube_game_change_points(300, blue_points, red_points);
     let red = a.red.clone();
     let blue = a.blue.clone();
-    let action_list = crate::network::enter_world::ex_basic_action_list(&world.data);
+    let action_list = network::enter_world::ex_basic_action_list(&world.data);
     for (team, players) in [(0usize, red), (1, blue)] {
         for player in players {
             let is_red = team == 0;
@@ -551,7 +551,7 @@ pub(crate) fn spawn_round(world: &mut World, i: usize, game: u32, round: u8) {
         // Red first, then alternating.
         world.objects.add_components(
             &oid,
-            crate::model::components::combat::BlockColor(if n % 2 == 0 { RED_BLOCK } else { 0 }),
+            data::model::components::combat::BlockColor(if n % 2 == 0 { RED_BLOCK } else { 0 }),
         );
         crate::game_loop::npc::introduce_npc(world, oid);
         arena_mut(world, i).blocks.push(oid);
@@ -642,7 +642,7 @@ pub(crate) fn girl_leaves(world: &mut World, npc_oid: i32) {
 pub(crate) fn flip(world: &mut World, player: i32, block: i32) {
     let Some(color) = world
         .objects
-        .get_component::<crate::model::components::combat::BlockColor>(&block)
+        .get_component::<data::model::components::combat::BlockColor>(&block)
         .map(|c| c.0)
     else {
         return;
@@ -662,7 +662,7 @@ pub(crate) fn flip(world: &mut World, player: i32, block: i32) {
 fn change_color(world: &mut World, player: i32, block: i32, i: usize, team: usize) {
     if let Some(c) = world
         .objects
-        .get_component_mut::<crate::model::components::combat::BlockColor>(&block)
+        .get_component_mut::<data::model::components::combat::BlockColor>(&block)
     {
         c.0 = if c.0 == RED_BLOCK { 0 } else { RED_BLOCK };
     }

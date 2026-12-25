@@ -276,7 +276,7 @@ fn gate_world() -> (World, db::CmdRx, UnboundedReceiver<LoginLinkCommand>) {
             status: 0, // ALIVE — entry open
         },
     );
-    let mut t = crate::data::item_data::template::ItemTemplate::default();
+    let mut t = data::item_data::template::ItemTemplate::default();
     t.item_id = PORTAL_STONE;
     t.name = "Portal Stone".into();
     t.is_stackable = true;
@@ -737,7 +737,7 @@ fn a_second_hit_mid_cast_starts_nothing() {
 // Slice 20: the entry flow wired — Heart of Warding → WAITING → SPAWN.
 // ---------------------------------------------------------------------------
 
-const DIST_GAME: &str = crate::data::DIST_GAME;
+const DIST_GAME: &str = data::DIST_GAME;
 
 /// The full arc: an admitted player is teleported in, WAITING is set, and the
 /// clock is NOT restarted by a second entrant — the boss takes the platform
@@ -746,7 +746,7 @@ const DIST_GAME: &str = crate::data::DIST_GAME;
 #[test]
 fn the_heart_admits_waits_and_spawns_antharas() {
     let (mut world, _db, _l) = gate_world();
-    world.data.zone_data = crate::data::zone_data::ZoneData::load_from(DIST_GAME).into();
+    world.data.zone_data = data::zone_data::ZoneData::load_from(DIST_GAME).into();
     let mut rx = ingame_caster(&mut world, 1, LEADER, 0, 0);
     let mut rx2 = ingame_caster(&mut world, 2, MEMBER, 10, 0);
     give_stone(&mut world, LEADER);
@@ -809,7 +809,7 @@ fn the_heart_admits_waits_and_spawns_antharas() {
         "on the platform (teleToLocation's z + 5)"
     );
     // The region index followed the cross-region teleport.
-    let new_region = crate::model::region::region_of(181323, 114850, -7618);
+    let new_region = data::model::region::region_of(181323, 114850, -7618);
     assert!(
         world
             .npc_regions
@@ -817,7 +817,7 @@ fn the_heart_admits_waits_and_spawns_antharas() {
             .is_some_and(|ids| ids.contains(&ANTHARAS_OID)),
         "region index moved with him"
     );
-    let old_region = crate::model::region::region_of(0, 0, 0);
+    let old_region = data::model::region::region_of(0, 0, 0);
     assert!(
         !world
             .npc_regions
@@ -955,7 +955,7 @@ fn the_enter_bypass_reaches_the_ladder_through_the_router() {
     give_stone(&mut world, LEADER);
     let heart_oid = NPC_OID + 130;
     world.data.npc_data.insert_for_test({
-        let mut t = crate::data::npc_data::default_template(13001);
+        let mut t = data::npc_data::default_template(13001);
         t.type_name = "Folk".into();
         t
     });
@@ -986,7 +986,7 @@ fn the_enter_bypass_reaches_the_ladder_through_the_router() {
     // now, and the bypass distance guard would rightly refuse it).
     let cube_oid = NPC_OID + 131;
     world.data.npc_data.insert_for_test({
-        let mut t = crate::data::npc_data::default_template(31859);
+        let mut t = data::npc_data::default_template(31859);
         t.type_name = "Folk".into();
         t
     });
@@ -1040,7 +1040,7 @@ fn cube_in_lair(world: &World) -> Option<i32> {
 #[test]
 fn killing_antharas_spawns_the_exit_cube_and_clears_minions() {
     let (mut world, _db, _l) = gate_world();
-    world.data.zone_data = crate::data::zone_data::ZoneData::load_from(DIST_GAME).into();
+    world.data.zone_data = data::zone_data::ZoneData::load_from(DIST_GAME).into();
     register_cube(&mut world, CUBE);
     let _rx = ingame_caster(&mut world, 1, KILLER, LAIR_POINT.0, LAIR_POINT.1);
     add_test_npc(
@@ -1097,7 +1097,7 @@ fn killing_antharas_spawns_the_exit_cube_and_clears_minions() {
 #[test]
 fn the_death_cube_teleports_out_through_the_router() {
     let (mut world, _db, _l) = gate_world();
-    world.data.zone_data = crate::data::zone_data::ZoneData::load_from(DIST_GAME).into();
+    world.data.zone_data = data::zone_data::ZoneData::load_from(DIST_GAME).into();
     register_cube(&mut world, CUBE);
     let _rx = ingame_caster(&mut world, 1, KILLER, LAIR_POINT.0, LAIR_POINT.1);
     world
@@ -1139,7 +1139,7 @@ fn the_death_cube_teleports_out_through_the_router() {
 #[test]
 fn clear_zone_ousts_players_and_despawns_the_cube_through_the_loop() {
     let (mut world, _db, _l) = gate_world();
-    world.data.zone_data = crate::data::zone_data::ZoneData::load_from(DIST_GAME).into();
+    world.data.zone_data = data::zone_data::ZoneData::load_from(DIST_GAME).into();
     register_cube(&mut world, CUBE);
     let _rx = ingame_caster(&mut world, 1, KILLER, LAIR_POINT.0, LAIR_POINT.1);
     world
@@ -1399,8 +1399,7 @@ fn the_idle_reset_forgets_the_waves_and_the_threat() {
 #[test]
 fn a_behemoth_killed_in_the_nest_frees_a_slot() {
     let (mut world, _db, _l) = antharas_world();
-    world.data.zone_data =
-        crate::data::zone_data::ZoneData::load_from(crate::data::DIST_GAME).into();
+    world.data.zone_data = data::zone_data::ZoneData::load_from(data::DIST_GAME).into();
     add_test_npc(&mut world, ANTHARAS_OID, ANTHARAS, "GrandBoss", 85, 0, 0, 0);
     set_state(&mut world, 10, 2);
     let _rx = ingame_caster(&mut world, 1, AP_PLAYER, 0, 0);
@@ -1423,8 +1422,7 @@ fn a_behemoth_killed_in_the_nest_frees_a_slot() {
 #[test]
 fn start_move_walks_and_names_a_hero() {
     let (mut world, _db, _l) = antharas_world();
-    world.data.zone_data =
-        crate::data::zone_data::ZoneData::load_from(crate::data::DIST_GAME).into();
+    world.data.zone_data = data::zone_data::ZoneData::load_from(data::DIST_GAME).into();
     add_test_npc(
         &mut world,
         ANTHARAS_OID,
@@ -1472,8 +1470,7 @@ fn start_move_walks_and_names_a_hero() {
 #[test]
 fn the_death_camera_follows_antharas() {
     let (mut world, _db, _l) = antharas_world();
-    world.data.zone_data =
-        crate::data::zone_data::ZoneData::load_from(crate::data::DIST_GAME).into();
+    world.data.zone_data = data::zone_data::ZoneData::load_from(data::DIST_GAME).into();
     add_test_npc(
         &mut world,
         ANTHARAS_OID,
@@ -1494,7 +1491,7 @@ fn the_death_camera_follows_antharas() {
 
     crate::game_loop::npc::bosses::antharas::on_antharas_killed(&mut world, ANTHARAS_OID);
 
-    let camera = crate::network::server_packets::special_camera(
+    let camera = network::server_packets::special_camera(
         ANTHARAS_OID,
         1200,
         20,
@@ -1539,7 +1536,7 @@ fn a_respawned_antharas_shakes_the_world() {
     let mut rx = ingame_caster(&mut world, 1, AP_PLAYER, 0, 0);
     while rx.try_recv().is_ok() {}
     crate::game_loop::npc::bosses::grand_boss::handle_grand_boss_respawn(&mut world, ANTHARAS);
-    let quake = crate::network::server_packets::earthquake(185_708, 114_298, -8_221, 20, 10);
+    let quake = network::server_packets::earthquake(185_708, 114_298, -8_221, 20, 10);
     assert!(drain(&mut rx).contains(&quake), "far away, still felt");
 }
 
@@ -1618,7 +1615,7 @@ fn a_strider_rider_is_hindered_by_antharas() {
 use crate::game_loop::npc::bosses::antharas::{
     BOMBER, SANDSTORM_IDLE, SANDSTORM_RAISED, SANDSTORM_WALKING, Sandstorm,
 };
-use crate::model::components::combat::CoreAiDisabled;
+use data::model::components::combat::CoreAiDisabled;
 
 /// `ANTHARAS_FEAR_MOVE_*`.
 const FEAR_POINT: (i32, i32, i32) = (177_648, 114_816, -7_735);
@@ -1752,7 +1749,7 @@ fn arriving_raises_the_storm_and_its_bombers() {
     fighting_antharas(&mut world);
     register_npc_hp(&mut world, BOMBER, "Monster", 99, 1_353.0);
     world.data.npc_data.insert_for_test({
-        let mut t = crate::data::npc_data::default_template(29077);
+        let mut t = data::npc_data::default_template(29077);
         for i in 1..=6 {
             t.ai_params
                 .insert(format!("suicide{i}_x"), (177_000 + i * 100).to_string());

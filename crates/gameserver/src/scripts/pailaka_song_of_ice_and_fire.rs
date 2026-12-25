@@ -159,7 +159,7 @@ pub(super) fn send_back(ctx: &mut QuestCtx, player: i32, template: i32) {
     let strayed = ctx
         .world
         .objects
-        .get_component::<crate::model::Player>(&player)
+        .get_component::<data::model::Player>(&player)
         .is_some_and(|p| !p.teleporting);
     let world = crate::game_loop::helpers::instance_of(ctx.world, player);
     if strayed && !ctx.is_oid_dead(player) && ctx.instance_template(world) == template {

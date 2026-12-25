@@ -3,8 +3,8 @@
 
 use super::*;
 use crate::game_loop::quests;
-use crate::model::components::social::Quests;
-use crate::network::server_packets::opcodes::{TUTORIAL_SHOW_HTML, TUTORIAL_SHOW_QUESTION_MARK};
+use data::model::components::social::Quests;
+use network::server_packets::opcodes::{TUTORIAL_SHOW_HTML, TUTORIAL_SHOW_QUESTION_MARK};
 
 const PLAYER: i32 = 7303;
 const Q10341: &str = "Q10341_DayOfDestinyHumansFate";
@@ -218,7 +218,7 @@ fn a_gladiator_fights_through_the_incubator_and_becomes_a_duelist() {
     let member = spawn(&mut world, VANGUARD_MEMBER);
     world.objects.add_components(
         &PLAYER,
-        crate::model::components::player::LastFolkNpc(member),
+        data::model::components::player::LastFolkNpc(member),
     );
     event(&mut world, member, "EvilIncubator", "enterInstance");
     let id = world
@@ -256,9 +256,9 @@ fn a_gladiator_fights_through_the_incubator_and_becomes_a_duelist() {
     for officer in [barton, hayuk] {
         let ai = world
             .objects
-            .get_component::<crate::model::npc::NpcAi>(&officer)
+            .get_component::<data::model::npc::NpcAi>(&officer)
             .unwrap();
-        assert_eq!(ai.intention, crate::model::npc::NpcIntention::Attack);
+        assert_eq!(ai.intention, data::model::npc::NpcIntention::Attack);
         assert!(
             wave_1.contains(&ai.target),
             "officer {officer} attacks a wave monster"

@@ -4,9 +4,9 @@
 //! their like for Sporcha, and Leona's certificate, once, from 103 while
 //! Lionel's fourth test is on. F176 on the start button.
 
-use crate::enums::Faction;
 use crate::game_loop::quests::{QuestCtx, QuestScript};
-use crate::network::server_packets::quest_sounds;
+use data::enums::Faction;
+use network::server_packets::quest_sounds;
 
 const CAPTAIN_SPORCHA: i32 = 34230;
 const LEONA_BLACKBIRD: i32 = 31595;

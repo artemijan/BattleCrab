@@ -4,10 +4,10 @@
 //! dispatch.
 
 use super::*;
-use crate::enums::ChatType;
 use crate::game_loop::social::chat;
-use crate::model::Player;
-use crate::network::server_packets::{opcodes, sm_ids};
+use data::enums::ChatType;
+use data::model::Player;
+use network::server_packets::{opcodes, sm_ids};
 
 fn hero_body(text: &str) -> Vec<u8> {
     say2_body(text, ChatType::HeroVoice.client_id(), None)
@@ -78,7 +78,7 @@ fn a_non_hero_is_refused_unless_gm() {
     );
     assert!(drain(&mut listener_rx).is_empty(), "nothing broadcast");
 
-    world.data.admin = crate::data::AdminData::load_from(crate::data::DIST_GAME).into();
+    world.data.admin = data::AdminData::load_from(data::DIST_GAME).into();
     world
         .objects
         .get_component_mut::<Player>(&2001)
@@ -103,7 +103,7 @@ fn the_ten_second_window_refuses_a_second_line() {
     // The fixture ships with every protector off (see `test_world`); this test
     // is *about* the protector, so load the real dist config back in.
     world.cfg.flood_protector =
-        crate::config::flood_protector::FloodProtectorsConfig::load_from(crate::data::DIST_GAME);
+        data::config::flood_protector::FloodProtectorsConfig::load_from(data::DIST_GAME);
     let (mut rx, mut listener_rx) = two_players(&mut world);
     crate::game_loop::admin::hero::set_hero(&mut world, 2001, true);
     drain(&mut rx);

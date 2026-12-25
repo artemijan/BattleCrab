@@ -94,8 +94,8 @@ fn request_skill_list_resends_skill_list() {
 /// the mover (Player `broadcastPacket` includes self) at the current spot.
 #[test]
 fn request_stop_move_clears_movement_and_pending_path() {
-    use crate::model::components::space::PathWait;
-    use crate::model::movement::MoveData;
+    use data::model::components::space::PathWait;
+    use data::model::movement::MoveData;
 
     let (mut world, ..) = test_world();
     let mut rx = ingame_player(&mut world, 1, 5001, 700, 800, 0);
@@ -508,8 +508,8 @@ fn race_track_gatekeeper_answers_only_the_teleport_event() {
 /// harbor, and step off.
 #[test]
 fn ferry_ride_board_travel_disembark() {
-    use crate::model::boat::{InVehicle, RouteDef, VehiclePathPoint};
-    use crate::model::components::space::Position;
+    use data::model::boat::{InVehicle, RouteDef, VehiclePathPoint};
+    use data::model::components::space::Position;
 
     // A there-and-back route with docks at both ends; the ferry spawns docked
     // at the last waypoint (dock A, 1000,1000). Docks carry no schedule, so
@@ -601,7 +601,7 @@ fn request_quest_list_resends_the_journal() {
 #[test]
 fn quest_kill_credit_reaches_a_party_member() {
     use crate::game_loop::npc;
-    use crate::model::components::social::PartyRef;
+    use data::model::components::social::PartyRef;
 
     struct PartyCreditScript;
     impl quests::QuestScript for PartyCreditScript {

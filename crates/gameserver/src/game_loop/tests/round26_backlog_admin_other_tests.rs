@@ -3,11 +3,11 @@
 
 use super::*;
 
-use crate::enums::UserInfoType;
-use crate::model::components::combat::TargetRef;
-use crate::model::components::player::{AdminFlags, AdminVisuals};
-use crate::model::components::skills::ClanSkills;
-use crate::model::components::space::HiddenNpc;
+use data::enums::UserInfoType;
+use data::model::components::combat::TargetRef;
+use data::model::components::player::{AdminFlags, AdminVisuals};
+use data::model::components::skills::ClanSkills;
+use data::model::components::space::HiddenNpc;
 
 const GM: i32 = 8901;
 const PL: i32 = 8902;
@@ -42,7 +42,7 @@ fn texts(pkts: &[Vec<u8>]) -> Vec<String> {
 fn spawn_test_door(world: &mut World) -> i32 {
     crate::game_loop::npc::doors::spawn_door_for_test(
         world,
-        test_door(26_000_001, crate::data::door_data::DoorOpenMethod::None),
+        test_door(26_000_001, data::door_data::DoorOpenMethod::None),
     )
 }
 
@@ -60,7 +60,7 @@ fn a_partial_user_info_carries_only_its_blocks() {
     let (world, _db, _gm, _pl) = gm_and_player();
     let v = crate::game_loop::character::player_info::player_view(&world, PL).unwrap();
     let title_units = v.p.title.encode_utf16().count() as i32;
-    let pkt = crate::network::user_info::user_info_of(
+    let pkt = network::user_info::user_info_of(
         &v,
         &world.data,
         &world.cfg.character,
@@ -72,7 +72,7 @@ fn a_partial_user_info_carries_only_its_blocks() {
     assert_eq!(size, 5 + 32 + title_units * 2, "a doubled type counts once");
     assert_eq!(pkt.len() as i32, 9 + size);
 
-    let full = crate::network::user_info::user_info(&v, &world.data, &world.cfg.character, 0);
+    let full = network::user_info::user_info(&v, &world.data, &world.cfg.character, 0);
     assert_eq!(user_info_mask(&full).0, [0xFF, 0xFF, 0xFE]);
 }
 
@@ -84,7 +84,7 @@ fn a_title_reset_sends_the_clan_block_alone() {
     let pkts = drain(&mut pl);
     let ui = pkts
         .iter()
-        .find(|p| p[0] == crate::network::user_info::OPCODE_USER_INFO)
+        .find(|p| p[0] == network::user_info::OPCODE_USER_INFO)
         .expect("a UserInfo");
     assert_eq!(user_info_mask(ui).0, [0x00, 0x01, 0x00]);
 }
@@ -114,7 +114,7 @@ fn setundying_holds_a_door_at_one_hp() {
     assert_eq!(
         world
             .objects
-            .get_component::<crate::model::door::Door>(&door)
+            .get_component::<data::model::door::Door>(&door)
             .unwrap()
             .current_hp,
         1
@@ -213,7 +213,7 @@ fn sub_pledge_skills_reach_their_members() {
         .insert(100, std::collections::BTreeMap::from([(371, 1)]));
     clan.sub_pledges.insert(
         100,
-        crate::model::clan::SubPledge {
+        data::model::clan::SubPledge {
             id: 100,
             name: "Royal".into(),
             leader_id: 0,

@@ -11,14 +11,14 @@ use commons::network::PacketReader;
 
 use crate::game_loop::character::subclass;
 use crate::game_loop::helpers::{self, send_sm_to_player, send_to_player, set_player_var_int};
-use crate::model::components::player::{
-    ABILITY_POINTS_USED_DUAL_CLASS, ABILITY_POINTS_USED_MAIN_CLASS,
-};
-use crate::model::components::skills::{AbilityLearnRequest, SkillBook};
-use crate::model::ticks::ms_to_ticks;
-use crate::network::server_packets::{self, sm_ids};
 use crate::scheduler::ScheduledTask;
 use crate::world::World;
+use data::model::components::player::{
+    ABILITY_POINTS_USED_DUAL_CLASS, ABILITY_POINTS_USED_MAIN_CLASS,
+};
+use data::model::components::skills::{AbilityLearnRequest, SkillBook};
+use data::model::ticks::ms_to_ticks;
+use network::server_packets::{self, sm_ids};
 
 /// `RequestAcquireAbilityList.TREE_SIZE`.
 const TREE_SIZE: usize = 3;
@@ -28,8 +28,8 @@ const FOLLOW_UP_MS: u64 = 300;
 
 const ABILITY_MIN_LEVEL: i32 = 85;
 
-fn player(world: &World, oid: i32) -> Option<&crate::model::Player> {
-    world.objects.get_component::<crate::model::Player>(&oid)
+fn player(world: &World, oid: i32) -> Option<&data::model::Player> {
+    world.objects.get_component::<data::model::Player>(&oid)
 }
 
 fn ability_points(level: i32) -> i32 {
@@ -401,10 +401,7 @@ pub(crate) fn handle_request_reset_ability_point(world: &mut World, client_id: u
         return refuse(world, oid, false);
     }
 
-    if let Some(p) = world
-        .objects
-        .get_component_mut::<crate::model::Player>(&oid)
-    {
+    if let Some(p) = world.objects.get_component_mut::<data::model::Player>(&oid) {
         p.sp -= cost;
     }
     remove_ability_skills(world, oid);
@@ -421,7 +418,7 @@ pub(crate) fn handle_request_reset_ability_point(world: &mut World, client_id: u
 pub(crate) fn ability_learn_done(world: &mut World, oid: i32, reset: bool) {
     if world
         .objects
-        .get_component::<crate::model::Player>(&oid)
+        .get_component::<data::model::Player>(&oid)
         .is_none()
     {
         return;

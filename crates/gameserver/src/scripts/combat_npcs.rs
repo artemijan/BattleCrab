@@ -12,7 +12,7 @@
 //!   weapon, and never walks back to his spawn point.
 
 use crate::game_loop::quests::{QuestCtx, QuestScript};
-use crate::model::npc::AggroList;
+use data::model::npc::AggroList;
 
 const TOP_CENTER: i32 = 2;
 
@@ -227,7 +227,7 @@ impl QuestScript for CrimsonHatuOtis {
             1 if ctx
                 .world
                 .objects
-                .get_component::<crate::model::components::stats::Vitals>(&npc)
+                .get_component::<data::model::components::stats::Vitals>(&npc)
                 .is_some_and(|v| v.cur_hp < ctx.npc_max_hp(npc) * 0.3) =>
             {
                 ctx.npc_say_of(npc, I_VE_HAD_IT_UP_TO_HERE_WITH_YOU);
@@ -284,7 +284,7 @@ fn racing(ctx: &QuestCtx, player: i32) -> bool {
 fn spawn_point(ctx: &QuestCtx, npc: i32) -> Option<(i32, i32, i32)> {
     ctx.world
         .objects
-        .get_component::<crate::model::npc::Npc>(&npc)
+        .get_component::<data::model::npc::Npc>(&npc)
         .map(|n| n.spawn_loc)
 }
 
@@ -403,7 +403,7 @@ impl QuestScript for PrisonGuards {
         if ctx.npc_id == GUARD_HEAD {
             ctx.world
                 .objects
-                .add_components(&npc, crate::model::components::combat::Immobilized);
+                .add_components(&npc, data::model::components::combat::Immobilized);
             ctx.npc_set_invul(npc, true);
         } else {
             let random_animation = crate::game_loop::npc::spawn_scripts::random_animation_enabled(

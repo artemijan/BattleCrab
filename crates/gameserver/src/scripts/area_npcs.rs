@@ -14,14 +14,14 @@
 //! the Vortex's raids and the Altar's bosses appear as ones summoned; Theorn's
 //! light wins on the high rolls, and only his last payment names the player.
 
-use crate::data::item_data::ADENA_ID;
-use crate::enums::Faction;
 use crate::game_loop::clans::academy::is_academy_member;
 use crate::game_loop::combat::death::remove_exp_and_sp;
 use crate::game_loop::quests::{QuestCtx, QuestScript};
 use crate::game_loop::servitor::servitors_of;
-use crate::network::server_packets::ex_show_screen_message_npc_string;
 use crate::scripts::area_monsters::appears_summoned;
+use data::enums::Faction;
+use data::item_data::ADENA_ID;
+use network::server_packets::ex_show_screen_message_npc_string;
 
 type Place = (i32, i32, i32);
 
@@ -757,7 +757,7 @@ fn theorn(ctx: &mut QuestCtx, event: &str) -> Option<String> {
     let sp = ctx
         .world
         .objects
-        .get_component::<crate::model::Player>(&player)
+        .get_component::<data::model::Player>(&player)
         .map_or(0, |p| p.sp);
     if sp < RESEARCH_SP || ctx.quest_items_count(ADENA_ID) < RESEARCH_ADENA {
         return page("nosp.html");

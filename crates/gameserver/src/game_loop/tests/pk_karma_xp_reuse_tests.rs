@@ -3,9 +3,9 @@
 //! Java.
 
 use super::*;
-use crate::model::components::skills::{DisabledSkills, Reuses};
-use crate::model::skill::Skill;
-use crate::model::skill::effects::SkillEffect;
+use data::model::components::skills::{DisabledSkills, Reuses};
+use data::model::skill::Skill;
+use data::model::skill::effects::SkillEffect;
 
 const PLAYER: i32 = 3001;
 const CID: u32 = 1;
@@ -19,17 +19,17 @@ fn instant(effects: Vec<SkillEffect>) -> Skill {
     }
 }
 
-fn player(world: &World) -> &crate::model::Player {
+fn player(world: &World) -> &data::model::Player {
     world
         .objects
-        .get_component::<crate::model::Player>(&PLAYER)
+        .get_component::<data::model::Player>(&PLAYER)
         .unwrap()
 }
 
-fn player_mut(world: &mut World) -> &mut crate::model::Player {
+fn player_mut(world: &mut World) -> &mut data::model::Player {
     world
         .objects
-        .get_component_mut::<crate::model::Player>(&PLAYER)
+        .get_component_mut::<data::model::Player>(&PLAYER)
         .unwrap()
 }
 

@@ -13,21 +13,21 @@ use super::persist_message;
 use super::refuse_attachments_outside_peace_zone;
 use super::schedule_expiry;
 use super::send_unread_count;
-/// Shared guard chain for the three attachment flows. `peace_sm` differs per
-/// packet in Java, so the caller supplies its trio of messages.
-use crate::data::item_data::ADENA_ID;
 use crate::game_loop::character::inventory;
 use crate::game_loop::helpers::send_sm_to_player as send_sm;
 use crate::game_loop::helpers::send_to_player;
 use crate::game_loop::space::zones::in_peace_zone;
-use crate::model::Player;
-use crate::model::components::commerce::Trade;
-use crate::model::inventory::Inventory;
-use crate::model::mail::Message;
-use crate::network::server_packets;
-use crate::network::server_packets::SmParam;
-use crate::network::server_packets::sm_ids;
 use crate::world::World;
+/// Shared guard chain for the three attachment flows. `peace_sm` differs per
+/// packet in Java, so the caller supplies its trio of messages.
+use data::item_data::ADENA_ID;
+use data::model::Player;
+use data::model::components::commerce::Trade;
+use data::model::inventory::Inventory;
+use data::model::mail::Message;
+use network::server_packets;
+use network::server_packets::SmParam;
+use network::server_packets::sm_ids;
 fn attachment_guards(
     world: &World,
     player: i32,
@@ -105,7 +105,7 @@ fn inventory_has_room(world: &World, player: i32, message_id: i32) -> bool {
 
 /// Hand every attachment of `message_id` to `player`, announcing each.
 fn grant_attachments(world: &mut World, player: i32, message_id: i32) {
-    let taken: Vec<crate::model::inventory::ItemInstance> = world
+    let taken: Vec<data::model::inventory::ItemInstance> = world
         .mail
         .attachments
         .get(&message_id)
@@ -153,7 +153,7 @@ pub(crate) fn handle_post_attachment(world: &mut World, client_id: u32, body: &[
     if !crate::game_loop::client::flood::gate(
         world,
         client_id,
-        crate::config::flood_protector::FloodAction::Transaction,
+        data::config::flood_protector::FloodAction::Transaction,
     ) {
         return;
     }
@@ -258,7 +258,7 @@ pub(crate) fn handle_post_attachment(world: &mut World, client_id: u32, body: &[
     send_to_player(
         world,
         player,
-        server_packets::ex_change_post_state(true, &[message_id], crate::model::mail::STATE_READ),
+        server_packets::ex_change_post_state(true, &[message_id], data::model::mail::STATE_READ),
     );
     send_sm(world, player, sm_ids::MAIL_SUCCESSFULLY_RECEIVED, &[]);
     super::handle_received_post_list(world, client_id);
@@ -278,7 +278,7 @@ fn pay_sender(world: &mut World, sender_id: i32, adena: i64) {
     };
     let mut paid = Inventory::default();
     paid.insert_instance(&world.data.item_data, oid, ADENA_ID, adena, 0, -1);
-    let _ = world.db.send(crate::db::DbCommand::StoreOfflineItems {
+    let _ = world.db.send(db::DbCommand::StoreOfflineItems {
         owner_id: sender_id,
         loc: "INVENTORY",
         items: paid.to_rows(),
@@ -300,7 +300,7 @@ pub(crate) fn handle_cancel_post_attachment(world: &mut World, client_id: u32, b
     if !crate::game_loop::client::flood::gate(
         world,
         client_id,
-        crate::config::flood_protector::FloodAction::Transaction,
+        data::config::flood_protector::FloodAction::Transaction,
     ) {
         return;
     }
@@ -366,11 +366,7 @@ pub(crate) fn handle_cancel_post_attachment(world: &mut World, client_id: u32, b
     send_to_player(
         world,
         receiver_id,
-        server_packets::ex_change_post_state(
-            true,
-            &[message_id],
-            crate::model::mail::STATE_DELETED,
-        ),
+        server_packets::ex_change_post_state(true, &[message_id], data::model::mail::STATE_DELETED),
     );
     // A cancelled mail is gone for both sides — the fee is not refunded.
     delete_message(world, message_id);
@@ -380,7 +376,7 @@ pub(crate) fn handle_cancel_post_attachment(world: &mut World, client_id: u32, b
         server_packets::ex_change_post_state(
             false,
             &[message_id],
-            crate::model::mail::STATE_DELETED,
+            data::model::mail::STATE_DELETED,
         ),
     );
     send_sm(world, player, sm_ids::MAIL_SUCCESSFULLY_CANCELLED, &[]);
@@ -401,7 +397,7 @@ pub(crate) fn handle_reject_post_attachment(world: &mut World, client_id: u32, b
     if !crate::game_loop::client::flood::gate(
         world,
         client_id,
-        crate::config::flood_protector::FloodAction::Transaction,
+        data::config::flood_protector::FloodAction::Transaction,
     ) {
         return;
     }
@@ -469,7 +465,7 @@ pub(crate) fn handle_reject_post_attachment(world: &mut World, client_id: u32, b
         server_packets::ex_change_post_state(
             true,
             &[message_id],
-            crate::model::mail::STATE_REJECTED,
+            data::model::mail::STATE_REJECTED,
         ),
     );
     // The sender was already chimed once, by `MailManager.sendMessage`

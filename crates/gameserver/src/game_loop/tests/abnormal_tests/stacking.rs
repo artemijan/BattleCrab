@@ -5,7 +5,7 @@
 //! clan reputation a skill costs.
 
 use super::*;
-use crate::model::stats::{Stat, StatModifierType};
+use data::model::stats::{Stat, StatModifierType};
 
 const MIGHT: i32 = 9401;
 const HERB: i32 = 9402;
@@ -233,7 +233,7 @@ fn the_skill_list_leaves_out_blocked_and_unlisted_skills() {
         (9410, 1),
         (9411, 1),
     ]));
-    let packet = crate::network::enter_world::skill_list(
+    let packet = network::enter_world::skill_list(
         &book,
         &Default::default(),
         &Default::default(),
@@ -259,7 +259,7 @@ fn sm_count(out: &[Vec<u8>], id: i16) -> usize {
 /// nothing at all for a skill that hides its messages.
 #[test]
 fn buff_messages_follow_buff_info() {
-    use crate::network::server_packets::sm_ids::{
+    use network::server_packets::sm_ids::{
         S1_HAS_WORN_OFF, S1_S_EFFECT_CAN_BE_FELT, THE_EFFECT_OF_S1_HAS_BEEN_REMOVED,
     };
     let (mut world, _db, _l) = cc2_world();
@@ -335,7 +335,7 @@ fn buff_messages_follow_buff_info() {
 /// herb ends it can be felt again.
 #[test]
 fn a_parked_buff_reads_removed_then_felt_again() {
-    use crate::network::server_packets::sm_ids::{
+    use network::server_packets::sm_ids::{
         S1_S_EFFECT_CAN_BE_FELT, THE_EFFECT_OF_S1_HAS_BEEN_REMOVED,
     };
     let (mut world, _db, _l) = cc2_world();

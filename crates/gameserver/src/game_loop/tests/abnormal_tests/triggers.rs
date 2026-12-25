@@ -11,7 +11,7 @@ use super::*;
 /// asserted.
 #[test]
 fn hate_attack_scales_auto_attack_hate_only() {
-    use crate::model::stats::Stat;
+    use data::model::stats::Stat;
     let (mut world, _db, _l) = cc2_world();
     let _out = ingame_caster(&mut world, CID, CASTER, 0, 0);
     add_test_npc(&mut world, NPC_OID, 20001, "Monster", 5, 100, 0, 0);
@@ -259,7 +259,7 @@ fn skill_turning_breaks_the_targets_cast_but_not_a_raids() {
 /// cannot be countered**, and neither can anything with `castRange > 40`.
 #[test]
 fn counter_physical_skill_answers_melee_skills_only() {
-    use crate::model::stats::Stat;
+    use data::model::stats::Stat;
     let (mut world, _db, _l) = cc2_world();
     let _out = ingame_caster(&mut world, CID, CASTER, 0, 0);
     add_test_npc(&mut world, NPC_OID, 20001, "Monster", 5, 100, 0, 0);
@@ -734,7 +734,7 @@ fn a_delayed_call_skill_is_refused_while_disabled() {
     crate::game_loop::skills::cast::set_skill_reuse(&mut world, CASTER, &called);
 
     effects::apply_skill_effects(&mut world, CASTER, victim, &carrier);
-    advance_ticks(&mut world, crate::model::ticks::ms_to_ticks(500));
+    advance_ticks(&mut world, data::model::ticks::ms_to_ticks(500));
     assert_eq!(level_of(&world, victim, 9418), None);
 }
 

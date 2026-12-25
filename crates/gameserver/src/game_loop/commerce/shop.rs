@@ -8,23 +8,23 @@
 //! `world.data` immutable and hangs [`ProductStock`] off the world instead
 //! (see [`crate::world::World::buy_list_stock`]). The static half —
 //! `count`/`restock_delay` parsing, prices, the grade filter — is in
-//! [`crate::data::buy_list_data`].
+//! [`data::buy_list_data`].
 
 use crate::game_loop::helpers::send_action_failed;
 use crate::game_loop::npc::npc_template;
 use tracing::warn;
 
-use crate::data::buy_list_data::Product;
-use crate::data::item_data::ADENA_ID;
 use crate::game_loop::character::inventory;
 use crate::game_loop::helpers;
 use crate::game_loop::helpers::send_message;
-use crate::model::inventory::Inventory;
-use crate::network::client_packets as cp;
-use crate::network::server_packets::sm_ids;
-use crate::network::trade;
 use crate::scheduler::ScheduledTask;
 use crate::world::World;
+use data::buy_list_data::Product;
+use data::item_data::ADENA_ID;
+use data::model::inventory::Inventory;
+use network::client_packets as cp;
+use network::server_packets::sm_ids;
+use network::trade;
 
 use crate::game_loop::combat::target;
 use crate::game_loop::helpers::send_sm_and_action_failed;
@@ -145,7 +145,7 @@ fn restock_ticks(delay_ms: i64) -> u64 {
 
 fn save_stock(world: &mut World, list_id: i32, item_id: i32, stock: ProductStock) {
     // `Product.save()` — an upsert on every decrease and every restock.
-    let _ = world.db.send(crate::db::DbCommand::SaveBuyListStock {
+    let _ = world.db.send(db::DbCommand::SaveBuyListStock {
         list_id,
         item_id,
         count: stock.count.max(0),
@@ -341,7 +341,7 @@ fn shop_opening(
     if !crate::game_loop::client::flood::gate(
         world,
         client_id,
-        crate::config::flood_protector::FloodAction::Transaction,
+        data::config::flood_protector::FloodAction::Transaction,
     ) {
         helpers::send_message(world, client_id, flood_text);
         return false;
@@ -355,7 +355,7 @@ fn shop_opening(
         && !world.cfg.character.alt_karma_player_can_shop
         && world
             .objects
-            .get_component::<crate::model::Player>(&player)
+            .get_component::<data::model::Player>(&player)
             .is_some_and(|p| p.reputation < 0)
     {
         send_action_failed(world, client_id);
@@ -561,7 +561,7 @@ pub(crate) fn handle_request_buy_item(world: &mut World, client_id: u32, body: &
 
     // Deliver. A limited-stock line is decremented first and handed over only
     // if the decrement stayed at or above zero, which is Java's order.
-    let mut added: Vec<crate::model::inventory::ItemChange> = Vec::new();
+    let mut added: Vec<data::model::inventory::ItemChange> = Vec::new();
     for line in &items {
         let Some(product) = world
             .data
@@ -611,7 +611,7 @@ pub(crate) fn handle_request_buy_item(world: &mut World, client_id: u32, body: &
         helpers::send_to_client(
             world,
             client_id,
-            crate::network::enter_world::system_message(sm_ids::THE_TRADE_WAS_SUCCESSFUL),
+            network::enter_world::system_message(sm_ids::THE_TRADE_WAS_SUCCESSFUL),
         );
     }
 }
@@ -643,8 +643,8 @@ pub(crate) fn handle_request_sell_item(world: &mut World, client_id: u32, body: 
     }
 
     let mut total_price: i64 = 0;
-    let mut changes: Vec<crate::model::inventory::ItemChange> = Vec::new();
-    let mut sold: Vec<crate::model::inventory::ItemInstance> = Vec::new();
+    let mut changes: Vec<data::model::inventory::ItemChange> = Vec::new();
+    let mut sold: Vec<data::model::inventory::ItemInstance> = Vec::new();
     let mut over_limit = false;
     for (obj_id, _item_id, count) in items {
         // `checkItemManipulation(objectId, count, "sell")` and
@@ -680,15 +680,15 @@ pub(crate) fn handle_request_sell_item(world: &mut World, client_id: u32, body: 
             let mut refund_inst = inst;
             refund_inst.count = count;
             match change {
-                crate::model::inventory::ItemChange::Removed(_) => sold.push(refund_inst),
-                crate::model::inventory::ItemChange::Modified(_) => {
+                data::model::inventory::ItemChange::Removed(_) => sold.push(refund_inst),
+                data::model::inventory::ItemChange::Modified(_) => {
                     if let Some(new_oid) = world.alloc_object_id() {
                         refund_inst.object_id = new_oid;
                         sold.push(refund_inst);
                     }
                 }
                 // `remove_by_object_id` never produces an `Added`.
-                crate::model::inventory::ItemChange::Added(_) => {}
+                data::model::inventory::ItemChange::Added(_) => {}
             }
             changes.push(change);
         }
@@ -702,16 +702,16 @@ pub(crate) fn handle_request_sell_item(world: &mut World, client_id: u32, body: 
     if !sold.is_empty() && world.cfg.general.allow_refund {
         if world
             .objects
-            .get_component::<crate::model::inventory::Refund>(&player)
+            .get_component::<data::model::inventory::Refund>(&player)
             .is_none()
         {
             world
                 .objects
-                .add_components(&player, crate::model::inventory::Refund::default());
+                .add_components(&player, data::model::inventory::Refund::default());
         }
         if let Some(refund) = world
             .objects
-            .get_component_mut::<crate::model::inventory::Refund>(&player)
+            .get_component_mut::<data::model::inventory::Refund>(&player)
         {
             for inst in sold {
                 // `ItemContainer.addItem`: a stackable merges into the stack
@@ -766,7 +766,7 @@ pub(crate) fn handle_request_sell_item(world: &mut World, client_id: u32, body: 
             .get_component::<Inventory>(&player)
             .and_then(|inv| inv.first_of_item(ADENA_ID).copied())
         {
-            changes.push(crate::model::inventory::ItemChange::Modified(adena));
+            changes.push(data::model::inventory::ItemChange::Modified(adena));
         }
     }
     // `ExUserInfoInvenWeight` rides the inventory update; then
@@ -782,7 +782,7 @@ fn send_sell_list_refresh(
     world: &mut World,
     client_id: u32,
     player: i32,
-    changes: Vec<crate::model::inventory::ItemChange>,
+    changes: Vec<data::model::inventory::ItemChange>,
 ) {
     let refund_items = refund_items_of(world, player);
     let collar = crate::game_loop::servitor::active_pet_collar(world, player);
@@ -815,13 +815,13 @@ fn send_sell_list_refresh(
 pub(crate) fn refund_items_of(
     world: &World,
     player: i32,
-) -> Vec<crate::model::inventory::ItemInstance> {
+) -> Vec<data::model::inventory::ItemInstance> {
     if !world.cfg.general.allow_refund {
         return Vec::new();
     }
     world
         .objects
-        .get_component::<crate::model::inventory::Refund>(&player)
+        .get_component::<data::model::inventory::Refund>(&player)
         .map(|r| r.items().to_vec())
         .unwrap_or_default()
 }
@@ -929,11 +929,11 @@ pub(crate) fn handle_request_refund_item(world: &mut World, client_id: u32, body
     // remaining container positions stay valid while removing.
     let mut indexes = indexes;
     indexes.sort_unstable_by(|a, b| b.cmp(a));
-    let mut restored: Vec<crate::model::inventory::ItemInstance> = Vec::new();
+    let mut restored: Vec<data::model::inventory::ItemInstance> = Vec::new();
     for idx in indexes {
         let Some(inst) = world
             .objects
-            .get_component_mut::<crate::model::inventory::Refund>(&player)
+            .get_component_mut::<data::model::inventory::Refund>(&player)
             .and_then(|r| r.take(idx as usize))
         else {
             continue;
@@ -943,9 +943,9 @@ pub(crate) fn handle_request_refund_item(world: &mut World, client_id: u32, body
         }
     }
 
-    let changes: Vec<crate::model::inventory::ItemChange> = restored
+    let changes: Vec<data::model::inventory::ItemChange> = restored
         .into_iter()
-        .map(crate::model::inventory::ItemChange::Modified)
+        .map(data::model::inventory::ItemChange::Modified)
         .collect();
     send_sell_list_refresh(world, client_id, player, changes);
 }
@@ -956,12 +956,12 @@ pub(crate) fn handle_request_refund_item(world: &mut World, client_id: u32, body
 /// changes, the client is simply told to draw those items for `WearDelay`
 /// seconds. What it costs is real, though — `WearPrice` **per slot**.
 pub(crate) fn handle_request_preview_item(world: &mut World, client_id: u32, body: &[u8]) {
-    use crate::data::item_data::{
+    use data::enums::Race;
+    use data::item_data::{
         self,
         kinds::{ArmorType, ItemKind, WeaponType},
     };
-    use crate::enums::Race;
-    use crate::model::inventory::{PAPERDOLL_TOTAL_SLOTS, PaperdollSlot};
+    use data::model::inventory::{PAPERDOLL_TOTAL_SLOTS, PaperdollSlot};
     let Some(player) = world.player_oid(client_id) else {
         return;
     };
@@ -984,7 +984,7 @@ pub(crate) fn handle_request_preview_item(world: &mut World, client_id: u32, bod
     if !crate::game_loop::client::flood::gate(
         world,
         client_id,
-        crate::config::flood_protector::FloodAction::Transaction,
+        data::config::flood_protector::FloodAction::Transaction,
     ) {
         send_message(world, client_id, "You are buying too fast.");
         return;
@@ -992,7 +992,7 @@ pub(crate) fn handle_request_preview_item(world: &mut World, client_id: u32, bod
     // `AltGameKarmaPlayerCanShop` — a criminal may not even window-shop.
     let reputation = world
         .objects
-        .get_component::<crate::model::Player>(&player)
+        .get_component::<data::model::Player>(&player)
         .map_or(0, |p| p.reputation);
     if !world.cfg.character.alt_karma_player_can_shop && reputation < 0 {
         return;
@@ -1028,7 +1028,7 @@ pub(crate) fn handle_request_preview_item(world: &mut World, client_id: u32, bod
     let mut outfit: rustc_hash::FxHashMap<usize, i32> = rustc_hash::FxHashMap::default();
     let race = world
         .objects
-        .get_component::<crate::model::Player>(&player)
+        .get_component::<data::model::Player>(&player)
         .map_or(-1, |p| p.race);
     let mut total_price: i64 = 0;
     let wear_price = i64::from(world.cfg.general.wear_price);
@@ -1115,7 +1115,7 @@ pub(crate) fn handle_request_preview_item(world: &mut World, client_id: u32, bod
     helpers::send_to_client(
         world,
         client_id,
-        crate::network::server_packets::shop_preview_info(
+        network::server_packets::shop_preview_info(
             &outfit
                 .iter()
                 .filter_map(|(&i, &id)| PaperdollSlot::from_index(i).map(|s| (s, id)))
@@ -1136,7 +1136,7 @@ pub(crate) fn handle_request_preview_item(world: &mut World, client_id: u32, bod
 pub(crate) fn handle_remove_worn_preview(world: &mut World, player_oid: i32) {
     if !world
         .objects
-        .has_component::<crate::model::Player>(&player_oid)
+        .has_component::<data::model::Player>(&player_oid)
     {
         return;
     }

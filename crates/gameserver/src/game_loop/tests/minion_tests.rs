@@ -3,10 +3,10 @@
 
 use super::*;
 
-use crate::data::npc_data::MinionHolder;
 use crate::game_loop::npc::minions::MinionOf;
-use crate::model::components::stats::Vitals;
-use crate::model::npc::{AggroList, Npc, NpcAi, NpcIntention};
+use data::model::components::stats::Vitals;
+use data::model::npc::{AggroList, Npc, NpcAi, NpcIntention};
+use data::npc_data::MinionHolder;
 
 const PLAYER: i32 = 2001;
 const CID: u32 = 1;
@@ -19,8 +19,8 @@ fn leader_template(
     id: i32,
     type_name: &str,
     minions: Vec<MinionHolder>,
-) -> crate::data::npc_data::NpcTemplate {
-    let mut t = crate::data::npc_data::default_template(id);
+) -> data::npc_data::NpcTemplate {
+    let mut t = data::npc_data::default_template(id);
     t.type_name = type_name.into();
     t.name = format!("Leader {id}");
     t.level = 20;
@@ -32,7 +32,7 @@ fn leader_template(
 
 fn minion_world() -> (World, db::CmdRx, UnboundedReceiver<LoginLinkCommand>) {
     let (mut world, db, l) = combat_test_world();
-    let mut m = crate::data::npc_data::default_template(MINION_ID);
+    let mut m = data::npc_data::default_template(MINION_ID);
     m.type_name = "Monster".into();
     m.name = "Escort".into();
     m.level = 18;

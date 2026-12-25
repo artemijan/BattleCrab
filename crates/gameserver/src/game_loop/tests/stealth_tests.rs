@@ -10,8 +10,8 @@
 
 use super::*;
 
-use crate::model::skill::effect_flag;
-use crate::model::skill::effects::SkillEffect;
+use data::model::skill::effect_flag;
+use data::model::skill::effects::SkillEffect;
 
 const PLAYER: i32 = 5001;
 const CID: u32 = 1;
@@ -20,8 +20,8 @@ const RAID_ID: i32 = 45001;
 const MOB_OID: i32 = NPC_OID;
 
 /// An aggressive monster that would notice anyone in range.
-fn aggressive_template(id: i32, type_name: &str) -> crate::data::npc_data::NpcTemplate {
-    let mut t = crate::data::npc_data::default_template(id);
+fn aggressive_template(id: i32, type_name: &str) -> data::npc_data::NpcTemplate {
+    let mut t = data::npc_data::default_template(id);
     t.type_name = type_name.into();
     t.name = format!("Watcher {id}");
     t.level = 20;

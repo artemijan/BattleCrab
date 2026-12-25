@@ -10,8 +10,8 @@
 
 use super::*;
 use crate::game_loop::skills::conditions;
-use crate::model::skill::condition::SkillCondition;
-use crate::model::skill::{AffectType, Skill};
+use data::model::skill::condition::SkillCondition;
+use data::model::skill::{AffectType, Skill};
 
 /// A GM access level from the real table.
 const GM_LEVEL: i32 = 100;
@@ -45,7 +45,7 @@ fn say_line(pkt: &[u8]) -> Option<(String, String)> {
 
 fn gm_world() -> World {
     let (mut world, ..) = test_world();
-    world.data.admin = crate::data::AdminData::load_from(crate::data::DIST_GAME).into();
+    world.data.admin = data::AdminData::load_from(data::DIST_GAME).into();
     world
 }
 
@@ -121,7 +121,7 @@ fn gm_trade_restricted_items_gates_dropping_bound_and_quest_items() {
     for key in [false, true] {
         let mut world = gm_world();
         world.cfg.general.gm_trade_restricted_items = key;
-        world.data.item_data = crate::data::dist::items_owned();
+        world.data.item_data = data::dist::items_owned();
         let mut rx = ingame_player_access(&mut world, 1, 7306, GM_LEVEL);
         let bound = 90_001;
         give_item(&mut world, 7306, bound, BOUND_QUEST_ITEM, 1);
@@ -129,7 +129,7 @@ fn gm_trade_restricted_items_gates_dropping_bound_and_quest_items() {
 
         let pos = *world
             .objects
-            .get_component::<crate::model::components::space::Position>(&7306)
+            .get_component::<data::model::components::space::Position>(&7306)
             .unwrap();
         on_packet(
             &mut world,
@@ -138,7 +138,7 @@ fn gm_trade_restricted_items_gates_dropping_bound_and_quest_items() {
         );
         let dropped = world
             .objects
-            .get_component::<crate::model::inventory::Inventory>(&7306)
+            .get_component::<data::model::inventory::Inventory>(&7306)
             .map(|i| i.by_object_id(bound).is_none())
             .unwrap_or(false);
         assert_eq!(
@@ -193,8 +193,8 @@ fn use_super_haste_as_gm_speed_redirects_the_command() {
     assert!(
         world
             .objects
-            .get_component::<crate::model::components::stats::StatModifiers>(&7309)
-            .is_some_and(|m| m.fixed.contains_key(&crate::model::stats::Stat::RunSpeed)),
+            .get_component::<data::model::components::stats::StatModifiers>(&7309)
+            .is_some_and(|m| m.fixed.contains_key(&data::model::stats::Stat::RunSpeed)),
         "the fixed run speed is what //gmspeed changes"
     );
 
@@ -206,7 +206,7 @@ fn use_super_haste_as_gm_speed_redirects_the_command() {
     assert!(
         world
             .objects
-            .get_component::<crate::model::components::stats::StatModifiers>(&7310)
+            .get_component::<data::model::components::stats::StatModifiers>(&7310)
             .is_some_and(|m| m.fixed.is_empty()),
         "forwarded — no fixed speed"
     );
@@ -221,7 +221,7 @@ fn use_super_haste_as_gm_speed_redirects_the_command() {
 fn a_gm_is_shown_the_path_of_every_html_served_to_them() {
     for (access, expect_line) in [(GM_LEVEL, true), (0, false)] {
         let mut world = gm_world();
-        world.data.root = crate::data::DIST_GAME.to_string();
+        world.data.root = data::DIST_GAME.to_string();
         // `test_world` leaves this off deliberately: it is `True` on the dist
         // and in Java, but switching it on globally would add a chat line to
         // every packet-exact admin fixture that opens a dialog.
@@ -246,7 +246,7 @@ fn a_gm_is_shown_the_path_of_every_html_served_to_them() {
 #[test]
 fn the_html_path_line_is_off_when_the_key_is() {
     let mut world = gm_world();
-    world.data.root = crate::data::DIST_GAME.to_string();
+    world.data.root = data::DIST_GAME.to_string();
     world.cfg.general.gm_debug_html_paths = false;
     let mut rx = ingame_player_access(&mut world, 1, 7312, GM_LEVEL);
     drain(&mut rx);
@@ -267,7 +267,7 @@ fn the_html_path_line_is_off_when_the_key_is() {
 /// exist.
 #[test]
 fn default_access_level_promotes_only_when_above_zero_and_defined() {
-    let admin = crate::data::AdminData::load_from(crate::data::DIST_GAME);
+    let admin = data::AdminData::load_from(data::DIST_GAME);
     assert_eq!(admin.effective_access_level(0, 0), 0, "the dist's inert 0");
     assert_eq!(
         admin.effective_access_level(0, GM_LEVEL),

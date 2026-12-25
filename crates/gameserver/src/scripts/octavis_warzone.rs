@@ -454,7 +454,7 @@ fn second_octavis_timer(ctx: &mut QuestCtx, world: i32, mode: usize, event: &str
         MINION_CALL => {
             let hated = ctx.npc_most_hated(npc);
             if let Some(player) = hated.filter(|&h| {
-                ctx.world.objects.has_component::<crate::model::Player>(&h)
+                ctx.world.objects.has_component::<data::model::Player>(&h)
                     && within_3d(ctx.world, npc, h, 5000.0)
             }) {
                 for id in [BEASTS_OF_THE_ARENA[mode], GLADIATORS[mode]] {

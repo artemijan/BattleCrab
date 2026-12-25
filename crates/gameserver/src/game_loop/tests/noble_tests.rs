@@ -3,7 +3,7 @@
 
 use super::*;
 
-use crate::model::Player;
+use data::model::Player;
 
 const PLAYER: i32 = 2001;
 const CID: u32 = 1;

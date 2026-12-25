@@ -9,8 +9,8 @@ use crate::game_loop::quests::{handle_creature_see_sweep, notify_attack};
 use crate::game_loop::skills::abnormal::has_buff;
 use crate::game_loop::space::position::{pos_of, set_position};
 use crate::game_loop::upkeep::global_vars;
-use crate::model::components::player::AdminFlags;
 use crate::scripts::ramona::{self, RAMONA, ROOM};
+use data::model::components::player::AdminFlags;
 
 const CONTROLLER: i32 = 19642;
 const IMAGE: i32 = 19648;
@@ -25,7 +25,7 @@ const Q10569: &str = "Q10569_DeclarationOfWar";
 fn put(world: &mut World, members: &[i32], at: (i32, i32, i32)) {
     for &member in members {
         set_position(world, member, at);
-        world.set_player_region(member, crate::model::region::region_of(at.0, at.1, at.2));
+        world.set_player_region(member, data::model::region::region_of(at.0, at.1, at.2));
     }
 }
 
@@ -99,7 +99,7 @@ fn seven_open_the_fight() {
 fn the_queen_changes_twice_and_falls() {
     let (mut world, _rx, controller) = room();
     give_quest(&mut world, PLAYER, Q10858, "1");
-    let door = test_door(DOOR, crate::data::door_data::DoorOpenMethod::ByItem);
+    let door = test_door(DOOR, data::door_data::DoorOpenMethod::ByItem);
     crate::game_loop::npc::doors::spawn_door_for_test(&mut world, door);
     world.geo.doors.set_open(DOOR, true);
     let first = to_queen(&mut world, controller);

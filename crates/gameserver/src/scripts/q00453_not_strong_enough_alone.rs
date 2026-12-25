@@ -5,8 +5,8 @@
 //! hunt could be changed under way.
 
 use crate::game_loop::quests::{QuestCtx, QuestScript, QuestType};
-use crate::model::quest::state;
-use crate::network::server_packets::quest_sounds;
+use data::model::quest::state;
+use network::server_packets::quest_sounds;
 
 const KLEMIS: i32 = 32734;
 const MIN_LV: i32 = 85;

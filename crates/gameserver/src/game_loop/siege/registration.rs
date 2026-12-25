@@ -3,9 +3,9 @@
 
 use super::effective_siege_millis;
 use super::owner_clan_id_opt;
-use crate::db::DbCommand;
-use crate::model::siege::SiegeClanType;
 use crate::world::World;
+use data::model::siege::SiegeClanType;
+use db::DbCommand;
 /// Java closes registration 24 h before the siege (`getSiegeDate - 86400000`).
 const REGISTRATION_CLOSE_BEFORE_MS: i64 = 86_400_000;
 

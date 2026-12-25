@@ -3,19 +3,19 @@
 //! `Instance` (create → spawn groups; addPlayer → enter location; on the last
 //! player leaving, the `<time empty>` grace period, then destroy).
 
-use crate::data::instance_data::{ExitType, ReenterType};
 use crate::game_loop::helpers::instance_of;
 use crate::game_loop::net::broadcast;
 use crate::game_loop::space::position::pos_of;
 use crate::game_loop::space::position::region_cell_of;
-use crate::model::components::space::{
-    InstanceDoorOpen, InstanceId, InstanceSpawn, Position, RegionCell,
-};
-use crate::model::door::Door;
-use crate::model::region::region_of;
-use crate::network::server_packets;
 use crate::scheduler::ScheduledTask;
 use crate::world::World;
+use data::instance_data::{ExitType, ReenterType};
+use data::model::components::space::{
+    InstanceDoorOpen, InstanceId, InstanceSpawn, Position, RegionCell,
+};
+use data::model::door::Door;
+use data::model::region::region_of;
+use network::server_packets;
 
 /// `InstanceManager.createInstance` from a template: allocate the instance and
 /// spawn its default groups into it. Returns the new instance id, or `None` if
@@ -94,7 +94,7 @@ pub(crate) fn spawn_template_npc(
     if spawn.spawn_animation
         && let Some(npc) = world
             .objects
-            .get_component_mut::<crate::model::npc::Npc>(&oid)
+            .get_component_mut::<data::model::npc::Npc>(&oid)
     {
         npc.show_summon_animation = true;
     }
@@ -281,7 +281,7 @@ fn set_finish_reenter_time(world: &mut World, instance_id: i32) {
 fn spawn_instance_doors(
     world: &mut World,
     instance_id: i32,
-    doors: &[crate::data::instance_data::TemplateDoor],
+    doors: &[data::instance_data::TemplateDoor],
 ) {
     for door in doors {
         let door_id = door.id;
@@ -744,8 +744,8 @@ pub(crate) fn arm_eject_on_death(world: &mut World, player: i32) {
     crate::game_loop::helpers::send_sm_to_player(
         world,
         player,
-        crate::network::server_packets::sm_ids::IF_YOU_ARE_NOT_RESURRECTED_WITHIN_S1_MIN_YOU_WILL_BE_EXPELLED_FROM_THE_INSTANT_ZONE,
-        &[crate::network::server_packets::SmParam::Int(minutes)],
+        network::server_packets::sm_ids::IF_YOU_ARE_NOT_RESURRECTED_WITHIN_S1_MIN_YOU_WILL_BE_EXPELLED_FROM_THE_INSTANT_ZONE,
+        &[network::server_packets::SmParam::Int(minutes)],
     );
     world.instances.arm_eject_dead(instance_id, player);
     world.scheduler.schedule(
@@ -816,7 +816,7 @@ pub(crate) fn on_player_logout(world: &mut World, player: i32) {
             .remove_member(instance_id, player, world.tick);
         if let Some(vars) = world
             .objects
-            .get_component_mut::<crate::model::components::player::PlayerVariables>(&player)
+            .get_component_mut::<data::model::components::player::PlayerVariables>(&player)
         {
             vars.0
                 .insert(INSTANCE_RESTORE_VAR.to_string(), instance_id.to_string());
@@ -841,7 +841,7 @@ pub(crate) fn on_player_logout(world: &mut World, player: i32) {
     if let Some((x, y, z)) = dest
         && let Some(pos) = world
             .objects
-            .get_component_mut::<crate::model::components::space::Position>(&player)
+            .get_component_mut::<data::model::components::space::Position>(&player)
     {
         pos.x = x;
         pos.y = y;
@@ -862,14 +862,14 @@ pub(crate) fn on_player_logout(world: &mut World, player: i32) {
 pub(crate) fn restore_on_login(world: &mut World, player: i32) {
     let stored = world
         .objects
-        .get_component::<crate::model::components::player::PlayerVariables>(&player)
+        .get_component::<data::model::components::player::PlayerVariables>(&player)
         .and_then(|v| v.0.get(INSTANCE_RESTORE_VAR).cloned());
     let Some(raw) = stored else { return };
     // Consumed whatever happens, matching Java's unconditional `vars.remove`.
     // The origin the logout stored goes with it.
     let origin = world
         .objects
-        .get_component_mut::<crate::model::components::player::PlayerVariables>(&player)
+        .get_component_mut::<data::model::components::player::PlayerVariables>(&player)
         .and_then(|vars| {
             vars.0.remove(INSTANCE_RESTORE_VAR);
             vars.0.remove(INSTANCE_ORIGIN_VAR)
@@ -912,7 +912,7 @@ const GROUP_COMMAND_CHANNEL: i32 = 4;
 /// `InstanceTemplate.setConditions`' group mask: who may enter together,
 /// from the `GroupMin`/`GroupMax`/`CommandChannel` conditions (1 and 1 when
 /// there are none — solo).
-fn group_mask(template: &crate::data::instance_data::InstanceTemplate, party_size: i32) -> i32 {
+fn group_mask(template: &data::instance_data::InstanceTemplate, party_size: i32) -> i32 {
     let mut only_cc = false;
     let (mut min, mut max) = (1, 1);
     for c in &template.conditions {
@@ -943,7 +943,7 @@ fn group_mask(template: &crate::data::instance_data::InstanceTemplate, party_siz
 /// fits.
 fn enter_group(
     world: &World,
-    template: &crate::data::instance_data::InstanceTemplate,
+    template: &data::instance_data::InstanceTemplate,
     player: i32,
 ) -> Option<Vec<i32>> {
     let mask = group_mask(template, world.cfg.character.alt_party_max_members as i32);
@@ -952,7 +952,7 @@ fn enter_group(
     }
     let party = world
         .objects
-        .get_component::<crate::model::components::social::PartyRef>(&player)
+        .get_component::<data::model::components::social::PartyRef>(&player)
         .map(|r| r.0);
     let cc = party.and_then(|p| crate::game_loop::party::command_channel::cc_id_of_party(world, p));
     // `Player.getGroupType`.
@@ -1020,7 +1020,7 @@ pub(crate) fn template_conditions_pass(
 /// group through would skip it.
 fn validate_conditions(
     world: &mut World,
-    template: &crate::data::instance_data::InstanceTemplate,
+    template: &data::instance_data::InstanceTemplate,
     group: &[i32],
     npc: i32,
 ) -> bool {
@@ -1123,7 +1123,7 @@ fn validate_conditions(
 fn refuse_with_html(
     world: &mut World,
     template_id: i32,
-    c: &crate::data::instance_data::EnterCondition,
+    c: &data::instance_data::EnterCondition,
     requester: i32,
     npc: i32,
 ) -> bool {
@@ -1142,11 +1142,7 @@ fn refuse_with_html(
 
 /// `ConditionHasResidence`: the member's clan holds castle or fortress `id`.
 /// No template asks for a clan hall.
-fn holds_residence(
-    world: &World,
-    c: &crate::data::instance_data::EnterCondition,
-    member: i32,
-) -> bool {
+fn holds_residence(world: &World, c: &data::instance_data::EnterCondition, member: i32) -> bool {
     let clan_id = crate::game_loop::clans::clan_of_or_zero(world, member);
     let Some(id) = c.int_param("id").filter(|_| clan_id != 0) else {
         return false;
@@ -1161,7 +1157,7 @@ fn holds_residence(
 /// A group condition's test, `group[0]` being the requester.
 fn group_condition_holds(
     world: &World,
-    c: &crate::data::instance_data::EnterCondition,
+    c: &data::instance_data::EnterCondition,
     group: &[i32],
 ) -> bool {
     use crate::game_loop::party::command_channel::{cc_id_of_party, party_id_of};
@@ -1186,8 +1182,8 @@ fn group_condition_holds(
 /// One condition's `test(player, npc)`.
 fn condition_holds(
     world: &mut World,
-    template: &crate::data::instance_data::InstanceTemplate,
-    c: &crate::data::instance_data::EnterCondition,
+    template: &data::instance_data::InstanceTemplate,
+    c: &data::instance_data::EnterCondition,
     member: i32,
     npc: i32,
 ) -> bool {
@@ -1207,7 +1203,7 @@ fn condition_holds(
             let cond = c.int_param("cond").unwrap_or(-1);
             world
                 .objects
-                .get_component::<crate::model::components::social::Quests>(&member)
+                .get_component::<data::model::components::social::Quests>(&member)
                 .and_then(|q| q.0.get(quest.name()))
                 .is_some_and(|qs| cond == -1 || qs.is_cond(cond))
         }
@@ -1215,7 +1211,7 @@ fn condition_holds(
         "Item" => c.int_param("id").is_some_and(|id| {
             world
                 .objects
-                .get_component::<crate::model::inventory::Inventory>(&member)
+                .get_component::<data::model::inventory::Inventory>(&member)
                 .map_or(0, |i| i.count_of(id))
                 >= i64::from(c.int_param("count").unwrap_or(1))
         }),
@@ -1241,7 +1237,7 @@ pub(crate) fn instance_time(world: &mut World, player: i32, template_id: i32) ->
     let now = world.now_millis();
     let (time, expired) = world.instances.instance_time(player, template_id, now);
     if expired {
-        let _ = world.db.send(crate::db::DbCommand::DeleteInstanceTime {
+        let _ = world.db.send(db::DbCommand::DeleteInstanceTime {
             char_id: player,
             instance_id: template_id,
         });
@@ -1255,7 +1251,7 @@ pub(crate) fn all_instance_times(world: &mut World, player: i32) -> Vec<(i32, i6
     let now = world.now_millis();
     let (live, expired) = world.instances.all_instance_times(player, now);
     for instance_id in expired {
-        let _ = world.db.send(crate::db::DbCommand::DeleteInstanceTime {
+        let _ = world.db.send(db::DbCommand::DeleteInstanceTime {
             char_id: player,
             instance_id,
         });
@@ -1291,7 +1287,7 @@ pub(crate) fn current_template_id(world: &World, player: i32) -> i32 {
 /// `InstanceManager.deleteInstanceTime`.
 pub(crate) fn delete_instance_time(world: &mut World, player: i32, template_id: i32) {
     world.instances.remove_reenter_penalty(player, template_id);
-    let _ = world.db.send(crate::db::DbCommand::DeleteInstanceTime {
+    let _ = world.db.send(db::DbCommand::DeleteInstanceTime {
         char_id: player,
         instance_id: template_id,
     });
@@ -1337,7 +1333,7 @@ pub(crate) fn set_reenter_time(world: &mut World, instance_id: i32) {
         // penalty lives in memory only and is gone after a restart. Fixed
         // here: a passed penalty is dropped, row and all, before the insert.
         let _ = instance_time(world, player, template_id);
-        let _ = world.db.send(crate::db::DbCommand::InsertInstanceTime {
+        let _ = world.db.send(db::DbCommand::InsertInstanceTime {
             char_id: player,
             instance_id: template_id,
             time,
@@ -1465,7 +1461,7 @@ pub(crate) fn bring_in(world: &mut World, member: i32, instance_id: i32) {
 /// costs each member the items, the only success effect there is.
 fn apply_condition_effects(
     world: &mut World,
-    template: &crate::data::instance_data::InstanceTemplate,
+    template: &data::instance_data::InstanceTemplate,
     group: &[i32],
 ) {
     for c in &template.conditions {

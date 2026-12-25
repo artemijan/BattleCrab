@@ -5,7 +5,7 @@
 
 use crate::game_loop::quests::{QuestCtx, QuestScript};
 use crate::game_loop::skills::acquire;
-use crate::network::server_packets::sm_ids;
+use network::server_packets::sm_ids;
 
 const HEALER_TRAINERS: [i32; 45] = [
     30022, 30030, 30032, 30036, 30067, 30068, 30116, 30117, 30118, 30119, 30144, 30145, 30188,
@@ -111,7 +111,7 @@ impl QuestScript for HealerTrainer {
                     let known = ctx
                         .world
                         .objects
-                        .get_component::<crate::model::components::skills::SkillBook>(&ctx.player)
+                        .get_component::<data::model::components::skills::SkillBook>(&ctx.player)
                         .is_some_and(|b| b.0.contains_key(&id));
                     if known {
                         ctx.remove_skill(id);

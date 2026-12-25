@@ -6,10 +6,10 @@
 
 use crate::game_loop::combat::target;
 use crate::game_loop::helpers::{send_message, send_sm_bare_to_client};
-use crate::model::Player;
-use crate::model::components::skills::SkillBook;
-use crate::network::server_packets::sm_ids;
 use crate::world::World;
+use data::model::Player;
+use data::model::components::skills::SkillBook;
+use network::server_packets::sm_ids;
 
 /// Target = the current target if it's a player, else the GM (Java falls back to
 /// `activeChar`). `None` only when nothing is targeted at all (Java's
@@ -198,7 +198,7 @@ pub(crate) fn set_noble(world: &mut World, target: i32, noble: bool) {
     if noble {
         if let Some(book) = world.objects.get_component_mut::<SkillBook>(&target) {
             for (id, level) in &noble_skills {
-                if crate::model::DUAL_CLASS_SKILLS.contains(id) {
+                if data::model::DUAL_CLASS_SKILLS.contains(id) {
                     continue;
                 }
                 book.0.insert(*id, *level);

@@ -7,7 +7,7 @@ description = "Web dashboard REST API — account registration and management"
 
 [dependencies]
 commons = { path = "../commons" }
-models = { path = "../models" }
+entities = { path = "../entities" }
 tokio.workspace = true
 sqlx.workspace = true
 tracing.workspace = true

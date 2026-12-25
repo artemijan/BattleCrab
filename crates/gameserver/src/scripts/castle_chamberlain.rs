@@ -8,7 +8,6 @@
 //! regen in [`crate::game_loop::stats::regen`], the revive exp-restore in the
 //! restart path, teleport/buffer right here.
 
-use crate::data::item_data::ADENA_ID;
 use crate::game_loop::helpers::format_amount;
 use crate::game_loop::manor::{castle_owner_clan_id, chamberlain_castle_id};
 use crate::game_loop::quests::{QuestCtx, QuestScript};
@@ -17,17 +16,18 @@ use crate::game_loop::siege::treasury::{
     remove_castle_function, set_door_upgrade, set_trap_upgrade, trap_upgrade_level, treasury,
     update_castle_function,
 };
-use crate::model::Player;
-use crate::model::castle::{
+use data::item_data::ADENA_ID;
+use data::model::Player;
+use data::model::castle::{
     CastleSide, FUNC_RESTORE_EXP, FUNC_RESTORE_HP, FUNC_RESTORE_MP, FUNC_SUPPORT, FUNC_TELEPORT,
 };
-use crate::model::clan::{
+use data::model::clan::{
     CS_DISMISS, CS_MANAGE_SIEGE, CS_MANOR_ADMIN, CS_OPEN_DOOR, CS_SET_FUNCTIONS, CS_TAXES,
     CS_USE_FUNCTIONS,
 };
-use crate::model::fort::{STATE_CONTRACTED, STATE_INDEPENDENT};
-use crate::network::server_packets::SmParam;
-use crate::network::server_packets::sm_ids;
+use data::model::fort::{STATE_CONTRACTED, STATE_INDEPENDENT};
+use network::server_packets::SmParam;
+use network::server_packets::sm_ids;
 
 /// The Lord's Crown and the two side cloaks: the lord's own (Cloak of Radiant
 /// Light, Cloak of Cold Darkness). The port gave the court magician's member
@@ -930,7 +930,7 @@ fn cast_buff<'a>(ctx: &mut QuestCtx, tokens: &mut impl Iterator<Item = &'a str>)
 fn npc_mp(ctx: &QuestCtx) -> f64 {
     ctx.world
         .objects
-        .get_component::<crate::model::components::stats::Vitals>(&ctx.npc)
+        .get_component::<data::model::components::stats::Vitals>(&ctx.npc)
         .map(|v| v.cur_mp)
         .unwrap_or(0.0)
 }

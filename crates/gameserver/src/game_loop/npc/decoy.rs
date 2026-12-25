@@ -16,11 +16,11 @@
 //!   unless it is dead).
 
 use crate::game_loop::helpers;
-use crate::model::components::space::{InstanceId, Position};
-use crate::model::components::summons::Decoy;
-use crate::model::ticks::ms_to_ticks;
 use crate::scheduler::ScheduledTask;
 use crate::world::World;
+use data::model::components::space::{InstanceId, Position};
+use data::model::components::summons::Decoy;
+use data::model::ticks::ms_to_ticks;
 
 /// `HateSpam`'s skill.
 const HATE_SPAM_SKILL: i32 = 5272;

@@ -4,7 +4,7 @@
 
 use super::*;
 
-use crate::model::inventory::{Inventory, OpenSlots, PaperdollSlot};
+use data::model::inventory::{Inventory, OpenSlots, PaperdollSlot};
 
 const PLAYER: i32 = 8101;
 const CID: u32 = 1;
@@ -219,14 +219,14 @@ fn a_hero_weapon_stays_off_anyone_but_a_hero() {
     assert!(
         has_sm(
             &drain(&mut rx),
-            crate::network::server_packets::sm_ids::NO_EQUIPMENT_SLOT_AVAILABLE
+            network::server_packets::sm_ids::NO_EQUIPMENT_SLOT_AVAILABLE
         ),
         "and is told there is no slot"
     );
 
     world
         .objects
-        .get_component_mut::<crate::model::Player>(&PLAYER)
+        .get_component_mut::<data::model::Player>(&PLAYER)
         .unwrap()
         .is_hero = true;
     crate::game_loop::items::use_equippable_item_now(&mut world, CID, PLAYER, 300);
@@ -241,7 +241,7 @@ fn nothing_goes_on_while_a_store_is_open() {
     add(&mut world, PLAYER, 300, SHORT_SWORD);
     world
         .objects
-        .get_component_mut::<crate::model::Player>(&PLAYER)
+        .get_component_mut::<data::model::Player>(&PLAYER)
         .unwrap()
         .store_type = 1;
     crate::game_loop::items::use_equippable_item_now(&mut world, CID, PLAYER, 300);
@@ -305,7 +305,7 @@ fn a_zero_slot_add_follows_auto_loot_slot_limit() {
 #[test]
 fn a_full_pet_bag_still_takes_a_herb() {
     use crate::game_loop::servitor::pet::pet_inventory_has_room;
-    use crate::model::inventory::PetInventory;
+    use data::model::inventory::PetInventory;
 
     let (mut world, _db, _l) = items_world();
     let _rx = ingame_player(&mut world, CID, PLAYER, 0, 0, 0);

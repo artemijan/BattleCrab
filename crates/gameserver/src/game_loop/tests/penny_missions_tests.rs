@@ -5,7 +5,7 @@ use super::hunters_guild_tests::{MATE, mate_on};
 use super::level_80_tests::new_day;
 use super::talking_island_tests::{PLAYER, kill, npc_here, ti_world};
 use super::*;
-use crate::model::components::space::Position;
+use data::model::components::space::Position;
 
 pub(super) const PENNY: i32 = 34413;
 const LAPATHIA: i32 = 34414;
@@ -341,7 +341,7 @@ fn q581_window_and_pages() {
 fn q562_gatekeepers_recommend_the_mission() {
     use crate::game_loop::npc::teleporter::quest_recommendation_page;
     let (mut world, mut rx) = ti_world(85);
-    world.data.root = crate::data::DIST_GAME.to_string();
+    world.data.root = data::DIST_GAME.to_string();
     let penny = npc_here(&mut world, PENNY);
     let elisa = npc_here(&mut world, 30848);
     let bella = npc_here(&mut world, 30256);

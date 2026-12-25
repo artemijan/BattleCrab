@@ -31,7 +31,7 @@ fn create(world: &mut World, name: &str) -> Vec<Vec<u8>> {
 /// UTF-16 units.
 #[test]
 fn character_names_take_is_alpha_numeric_and_the_name_template() {
-    use crate::network::server_packets::char_create_fail as fail;
+    use network::server_packets::char_create_fail as fail;
     let (mut world, ..) = combat_test_world();
     assert_eq!(create(&mut world, "Ⅻking"), vec![fail(4)], "Nl is no digit");
     assert_eq!(create(&mut world, "x²"), vec![fail(4)], "No is no digit");
@@ -85,8 +85,8 @@ fn the_name_creatable_probe_takes_the_same_checks() {
 /// a collision radius early.
 #[test]
 fn a_walk_closes_by_a_fraction_of_what_is_left_and_arrives_early() {
-    use crate::model::components::space::Collision;
-    use crate::model::components::stats::Speeds;
+    use data::model::components::space::Collision;
+    use data::model::components::stats::Speeds;
     let (mut world, ..) = test_world();
     let _rx = ingame_player(&mut world, 1, ME, 1000, 1000, 0);
     let speed = world
@@ -159,8 +159,7 @@ fn the_offset_destination_is_truncated() {
 #[test]
 fn a_hall_lease_check_waits_for_the_clans() {
     let (mut world, _db, _l) = combat_test_world();
-    world.data.clan_halls =
-        crate::data::clan_hall_data::load_clan_halls(crate::data::DIST_GAME).into();
+    world.data.clan_halls = data::clan_hall_data::load_clan_halls(data::DIST_GAME).into();
     let lease_checks = |world: &World| {
         world
             .scheduler

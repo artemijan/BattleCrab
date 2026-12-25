@@ -1,5 +1,5 @@
 //! The instant (one-shot) skill effects — Java's `AbstractEffect.instant()`
-//! implementations, one function per [`crate::model::skill::effects::SkillEffect`] variant.
+//! implementations, one function per [`data::model::skill::effects::SkillEffect`] variant.
 //!
 //! These were the fat arms of [`super::effects::apply_skill_effects`]'s match.
 //! They are pure extractions: each body is its original arm verbatim, with the
@@ -10,14 +10,14 @@ use super::effects;
 use crate::game_loop::net::broadcast;
 use crate::game_loop::npc::is_chest;
 use crate::game_loop::{helpers, npc};
-use crate::model::components::skills::Buffs;
-use crate::model::components::stats::{CombatStats, Vitals};
-use crate::model::formulas;
-use crate::model::skill::Skill;
-use crate::network::server_packets;
 use crate::world::World;
+use data::model::components::skills::Buffs;
+use data::model::components::stats::{CombatStats, Vitals};
+use data::model::formulas;
+use data::model::skill::Skill;
+use network::server_packets;
 
-use crate::network::server_packets::{SmParam, sm_ids};
+use network::server_packets::{SmParam, sm_ids};
 
 /// The per-cast state the instant effects share, computed once by
 /// `apply_skill_effects` before it walks the effect list.
@@ -210,7 +210,7 @@ pub(super) fn magical_attack(
     skill: &Skill,
     power: f64,
     debuff_modifier: f64,
-    races: &[crate::enums::Race],
+    races: &[data::enums::Race],
     race_modifier: f64,
 ) {
     let m_def = effects::target_m_def(world, ctx.target_oid);
@@ -274,7 +274,7 @@ pub(super) fn magical_attack_by_abnormal(
     skill: &Skill,
     power: f64,
 ) {
-    use crate::model::skill::target::OperateType;
+    use data::model::skill::target::OperateType;
     let m_def = effects::target_m_def(world, ctx.target_oid);
     let mcrit = ctx.roll_mcrit(world, skill);
     let mut damage = magic_damage(world, ctx, skill, power, m_def, false, mcrit);
@@ -311,7 +311,7 @@ pub(super) fn magical_attack_by_abnormal(
 pub(super) fn spend_soul_charges(world: &mut World, caster_oid: i32, skill: &Skill) -> Option<i32> {
     let charges = world
         .objects
-        .get_component::<crate::model::Player>(&caster_oid)?
+        .get_component::<data::model::Player>(&caster_oid)?
         .charges;
     let souls = skill.soul_max_consume_count.min(charges);
     if !effects::decrease_charges(world, caster_oid, souls) {
@@ -444,13 +444,13 @@ pub(super) fn magical_attack_mp(
     // `attacker.isPlayer() && getActiveShappireJewel() != null`.
     let sapphire_bonus = world
         .objects
-        .get_component::<crate::model::inventory::Inventory>(&caster_oid)
+        .get_component::<data::model::inventory::Inventory>(&caster_oid)
         .filter(|_| {
             world
                 .objects
-                .has_component::<crate::model::Player>(&caster_oid)
+                .has_component::<data::model::Player>(&caster_oid)
         })
-        .and_then(|inv| crate::model::brooch_jewel::active_sapphire(inv))
+        .and_then(|inv| data::model::brooch_jewel::active_sapphire(inv))
         .map_or(0.0, |j| j.bonus);
     // A perfect block returns 1 before `calcManaDam` reaches its failure
     // roll and its crit line.
@@ -540,7 +540,7 @@ pub(super) fn blow(
         ss,
         ..
     } = *ctx;
-    use crate::model::components::space::Position as PosComp;
+    use data::model::components::space::Position as PosComp;
     // Attacker position relative to the target's facing (for the
     // land roll's positional bonus, the blow's back/side damage
     // bonus, and Backstab's flank requirement).
@@ -550,12 +550,12 @@ pub(super) fn blow(
     ) else {
         return;
     };
-    let position = crate::model::movement::get_position(a.x, a.y, t.x, t.y, t.heading);
+    let position = data::model::movement::get_position(a.x, a.y, t.x, t.y, t.heading);
 
     // Backstab must land from outside the target's front arc
     // (`!isInFrontOf`). A front Backstab silently fails, like Java's
     // `calcSuccess == false` — no `doAttack`, no message.
-    if backstab && position == crate::model::movement::Position::Front {
+    if backstab && position == data::model::movement::Position::Front {
         return;
     }
 
@@ -566,7 +566,7 @@ pub(super) fn blow(
         // `Stat.BLOW_RATE` (`FatalBlowRate` — Focus Death, Critical
         // Blow, Mortal Strike, Assassination), default 1.0.
         let blow_rate_mod =
-            helpers::stat_mul(world, caster_oid, crate::model::stats::Stat::BlowRate);
+            helpers::stat_mul(world, caster_oid, data::model::stats::Stat::BlowRate);
         (p_atk, random_dmg, blow_rate_mod)
     };
     // Java `calcBlowSuccess` reads `weaponCritical` — the active weapon's raw
@@ -579,7 +579,7 @@ pub(super) fn blow(
         let rhand = crate::game_loop::combat::attack::active_weapon_id(world, caster_oid);
         let rhand = match world
             .objects
-            .get_component::<crate::model::Player>(&caster_oid)
+            .get_component::<data::model::Player>(&caster_oid)
         {
             Some(p) if rhand == 0 => p.fists_item_id(),
             _ => rhand,
@@ -590,13 +590,13 @@ pub(super) fn blow(
             .and_then(|st| {
                 st.bonuses
                     .iter()
-                    .find(|(s, _)| *s == crate::model::stats::Stat::CriticalRate)
+                    .find(|(s, _)| *s == data::model::stats::Stat::CriticalRate)
                     .map(|(_, v)| *v)
             });
         from_weapon.unwrap_or_else(|| {
             if let Some(p) = world
                 .objects
-                .get_component::<crate::model::Player>(&caster_oid)
+                .get_component::<data::model::Player>(&caster_oid)
             {
                 world
                     .data
@@ -689,7 +689,7 @@ pub(super) fn blow(
         && skill.soul_max_consume_count > 0
         && world
             .objects
-            .has_component::<crate::model::Player>(&caster_oid)
+            .has_component::<data::model::Player>(&caster_oid)
     {
         let souls =
             effects::souls::charged_souls(world, caster_oid).min(skill.soul_max_consume_count);
@@ -729,7 +729,7 @@ pub(super) fn lethal(
     // `effector.isPlayer() && !getAccessLevel().canGiveDamage()`.
     if world
         .objects
-        .get_component::<crate::model::Player>(&caster_oid)
+        .get_component::<data::model::Player>(&caster_oid)
         .is_some_and(|p| !p.access_level_def(&world.data).give_damage)
     {
         return;
@@ -749,10 +749,10 @@ pub(super) fn lethal(
     if is_raid
         || world
             .objects
-            .has_component::<crate::model::door::Door>(&target_oid)
+            .has_component::<data::model::door::Door>(&target_oid)
         || world
             .objects
-            .has_component::<crate::model::components::combat::NotLethalable>(&target_oid)
+            .has_component::<data::model::components::combat::NotLethalable>(&target_oid)
     {
         return;
     }
@@ -773,7 +773,7 @@ pub(super) fn lethal(
     });
     let is_player_target = world
         .objects
-        .get_component::<crate::model::Player>(&target_oid)
+        .get_component::<data::model::Player>(&target_oid)
         .is_some();
     // `effected.isMonster() || effected.isSummon()` — the only non-players
     // whose HP a lethal touches; a guard or other plain `Attackable` keeps it
@@ -795,11 +795,11 @@ pub(super) fn lethal(
     let resist = helpers::stat_add(
         world,
         target_oid,
-        crate::model::stats::Stat::InstantKillResist,
+        data::model::stats::Stat::InstantKillResist,
     );
     if f64::from(world.roll(100)) < resist {
         let recipient = |oid: i32| {
-            if world.objects.has_component::<crate::model::Player>(&oid) {
+            if world.objects.has_component::<data::model::Player>(&oid) {
                 Some(oid)
             } else {
                 crate::game_loop::servitor::owner_of(world, oid)
@@ -836,7 +836,7 @@ pub(super) fn lethal(
         if is_player_target {
             if let Some(v) = world
                 .objects
-                .get_component_mut::<crate::model::components::stats::PlayerVitals>(&target_oid)
+                .get_component_mut::<data::model::components::stats::PlayerVitals>(&target_oid)
             {
                 v.cur_cp = 1.0;
             }
@@ -856,7 +856,7 @@ pub(super) fn lethal(
         if is_player_target {
             if let Some(v) = world
                 .objects
-                .get_component_mut::<crate::model::components::stats::PlayerVitals>(&target_oid)
+                .get_component_mut::<data::model::components::stats::PlayerVitals>(&target_oid)
             {
                 v.cur_cp = 1.0;
             }
@@ -917,7 +917,7 @@ pub(super) fn hp_drain(
         .unwrap_or(0.0);
     let cur_cp = world
         .objects
-        .get_component::<crate::model::components::stats::PlayerVitals>(&target_oid)
+        .get_component::<data::model::components::stats::PlayerVitals>(&target_oid)
         .map(|v| v.cur_cp.floor())
         .unwrap_or(0.0);
     let drain = if cur_cp > 0.0 {
@@ -971,7 +971,7 @@ pub(super) fn open_door(
     } = *ctx;
     let Some(door_id) = world
         .objects
-        .get_component::<crate::model::door::Door>(&target_oid)
+        .get_component::<data::model::door::Door>(&target_oid)
         .map(|d| d.door_id)
     else {
         return;
@@ -985,7 +985,7 @@ pub(super) fn open_door(
         .data
         .door_data
         .get(door_id)
-        .is_some_and(|t| t.open_method == crate::data::door_data::DoorOpenMethod::BySkill);
+        .is_some_and(|t| t.open_method == data::door_data::DoorOpenMethod::BySkill);
     // `door.getFort() != null`.
     let of_fort = crate::game_loop::space::position::maybe_position(world, target_oid)
         .is_some_and(|p| world.data.zone_data.siege_fort_at(p.x, p.y, p.z).is_some());
@@ -1026,7 +1026,7 @@ pub(super) fn open_chest(world: &mut World, ctx: &CastCtx) {
         effects::broadcast_social_action(world, caster_oid, 3);
         if let Some(n) = world
             .objects
-            .get_component_mut::<crate::model::npc::Npc>(&target_oid)
+            .get_component_mut::<data::model::npc::Npc>(&target_oid)
         {
             n.special_drop = true;
             n.must_reward_exp_sp = false;
@@ -1149,7 +1149,7 @@ fn restore_cp(world: &mut World, ctx: &CastCtx, amount_of: impl Fn(f64) -> f64) 
         target_oid,
         ..
     } = *ctx;
-    use crate::model::components::stats::PlayerVitals;
+    use data::model::components::stats::PlayerVitals;
     if heal_refused(world, target_oid) {
         return;
     }
@@ -1165,13 +1165,13 @@ fn restore_cp(world: &mut World, ctx: &CastCtx, amount_of: impl Fn(f64) -> f64) 
     let ceiling = effects::max_recoverable(
         world,
         target_oid,
-        crate::model::stats::Stat::MaxRecoverableCp,
+        data::model::stats::Stat::MaxRecoverableCp,
         max_cp,
     );
     let potion = effects::potion_bonus(
         world,
         target_oid,
-        crate::model::stats::Stat::AdditionalPotionCp,
+        data::model::stats::Stat::AdditionalPotionCp,
         world.skill_item_potion,
     );
     let amount = (amount_of(max_cp) + potion)
@@ -1228,7 +1228,7 @@ fn heal_npc(world: &mut World, target_oid: i32, amount: f64) {
 pub(crate) fn broadcast_hp_bar(world: &mut World, target_oid: i32, caster_oid: i32) {
     let updates = if world
         .objects
-        .has_component::<crate::model::Player>(&target_oid)
+        .has_component::<data::model::Player>(&target_oid)
     {
         let Some(hp) = world
             .objects
@@ -1339,7 +1339,7 @@ fn scaled_heal(
     mut amount: f64,
     forced_crit: bool,
 ) -> f64 {
-    use crate::model::stats::Stat;
+    use data::model::stats::Stat;
     let CastCtx {
         caster_oid,
         target_oid,
@@ -1362,8 +1362,8 @@ fn scaled_heal(
         formulas::heal::weapon_grade_mul(
             world
                 .objects
-                .get_component::<crate::model::inventory::Inventory>(&caster_oid)
-                .map(|inv| inv.paperdoll_item_id(crate::model::inventory::PaperdollSlot::RHand))
+                .get_component::<data::model::inventory::Inventory>(&caster_oid)
+                .map(|inv| inv.paperdoll_item_id(data::model::inventory::PaperdollSlot::RHand))
                 .and_then(|id| world.data.item_data.get(id))
                 .map(|t| t.crystal_type),
         ),
@@ -1402,8 +1402,8 @@ fn scaled_heal(
 /// it; the `AdditionalPotion*` effects that grant them are not ported yet, as
 /// for `Heal` and `restore_cp`.
 pub(super) fn hp_cp_heal(world: &mut World, ctx: &CastCtx, skill: &Skill, power: f64) {
-    use crate::model::components::stats::PlayerVitals;
-    use crate::model::stats::Stat;
+    use data::model::components::stats::PlayerVitals;
+    use data::model::stats::Stat;
     let CastCtx {
         caster_oid,
         target_oid,
@@ -1418,7 +1418,7 @@ pub(super) fn hp_cp_heal(world: &mut World, ctx: &CastCtx, skill: &Skill, power:
         // `skill.isMagic()`.
         let forced_crit = skill.magic_type == 1
             && crate::game_loop::skills::abnormal::flags_of(world, caster_oid)
-                & crate::model::skill::effect_flag::HPCPHEAL_CRITICAL
+                & data::model::skill::effect_flag::HPCPHEAL_CRITICAL
                 != 0;
         amount = scaled_heal(world, ctx, skill, amount, forced_crit);
     }
@@ -1458,7 +1458,7 @@ pub(super) fn hp_cp_heal(world: &mut World, ctx: &CastCtx, skill: &Skill, power:
         if caster_oid != target_oid
             && world
                 .objects
-                .has_component::<crate::model::Player>(&caster_oid)
+                .has_component::<data::model::Player>(&caster_oid)
         {
             let name = effects::caster_display_name(world, caster_oid);
             helpers::send_sm_to_player(
@@ -1536,7 +1536,7 @@ pub(super) fn heal(world: &mut World, ctx: &CastCtx, skill: &Skill, power: f64) 
         + effects::potion_bonus(
             world,
             target_oid,
-            crate::model::stats::Stat::AdditionalPotionHp,
+            data::model::stats::Stat::AdditionalPotionHp,
             world.skill_item_potion,
         );
     if !skill.is_static() {
@@ -1558,7 +1558,7 @@ pub(super) fn heal(world: &mut World, ctx: &CastCtx, skill: &Skill, power: f64) 
         effects::max_recoverable(
             world,
             target_oid,
-            crate::model::stats::Stat::MaxRecoverableHp,
+            data::model::stats::Stat::MaxRecoverableHp,
             base,
         )
     };
@@ -1577,7 +1577,7 @@ pub(super) fn heal(world: &mut World, ctx: &CastCtx, skill: &Skill, power: f64) 
     } else if caster_oid != target_oid
         && world
             .objects
-            .has_component::<crate::model::Player>(&caster_oid)
+            .has_component::<data::model::Player>(&caster_oid)
     {
         HealLine::RestoredBy
     } else {
@@ -1605,7 +1605,7 @@ pub(super) fn heal_percent(world: &mut World, ctx: &CastCtx, skill: &Skill, powe
     // Java `full = power == 100.0`, else `maxHp * power / 100`; then a
     // potion's `ADDITIONAL_POTION_HP`, and on a positive amount `HEAL_EFFECT`
     // (only above 1) and `HEAL_EFFECT_ADD` (only above 0).
-    use crate::model::stats::Stat;
+    use data::model::stats::Stat;
     let mut amount = if power == 100.0 {
         max_hp
     } else {
@@ -1675,7 +1675,7 @@ pub(super) fn energy_attack(
     // to remove more than the player has) never actually refuses here.
     let Some(cur) = world
         .objects
-        .get_component::<crate::model::Player>(&caster_oid)
+        .get_component::<data::model::Player>(&caster_oid)
         .map(|p| p.charges)
     else {
         return;
@@ -1764,7 +1764,7 @@ pub(super) fn hp(world: &mut World, ctx: &CastCtx, skill: &Skill, amount: f64, p
         + effects::potion_bonus(
             world,
             target_oid,
-            crate::model::stats::Stat::AdditionalPotionHp,
+            data::model::stats::Stat::AdditionalPotionHp,
             world.skill_item_potion,
         )) as i32;
     let basic = if percent {
@@ -1775,7 +1775,7 @@ pub(super) fn hp(world: &mut World, ctx: &CastCtx, skill: &Skill, amount: f64, p
     let ceiling = effects::max_recoverable(
         world,
         target_oid,
-        crate::model::stats::Stat::MaxRecoverableHp,
+        data::model::stats::Stat::MaxRecoverableHp,
         v.max_hp as f64,
     );
     let gain = basic.min((ceiling - v.cur_hp).max(0.0));
@@ -1810,7 +1810,7 @@ pub(crate) fn heal_refused(world: &World, target_oid: i32) -> bool {
     helpers::is_dead(world, target_oid)
         || world
             .objects
-            .has_component::<crate::model::door::Door>(&target_oid)
+            .has_component::<data::model::door::Door>(&target_oid)
         || crate::game_loop::skills::abnormal::is_hp_blocked(world, target_oid)
 }
 
@@ -1908,7 +1908,7 @@ pub(super) fn dispel_by_slot(
     // always ends the ride.)
     let transform_id = world
         .objects
-        .get_component::<crate::model::Player>(&target_oid)
+        .get_component::<data::model::Player>(&target_oid)
         .map_or(0, |p| p.transform_id);
     if transform_id != 0
         && dispel
@@ -2043,10 +2043,10 @@ pub(super) fn target_cancel(world: &mut World, ctx: &CastCtx, skill: &Skill, cha
     // `abortAttack()` / `abortCast()`.
     world
         .objects
-        .remove_component::<crate::model::components::combat::Intent>(&target_oid);
+        .remove_component::<data::model::components::combat::Intent>(&target_oid);
     if world
         .objects
-        .has_component::<crate::model::components::combat::Casting>(&target_oid)
+        .has_component::<data::model::components::combat::Casting>(&target_oid)
     {
         crate::game_loop::skills::cast::stop_casting(world, target_oid);
     }

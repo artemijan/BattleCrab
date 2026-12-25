@@ -4,10 +4,10 @@
 use super::*;
 
 use crate::game_loop::space::boats;
-use crate::loginlink::status;
-use crate::model::boat::{RouteDef, VehiclePathPoint};
-use crate::model::components::space::Position;
-use crate::network::server_packets::{opcodes, sm_ids};
+use data::model::boat::{RouteDef, VehiclePathPoint};
+use data::model::components::space::Position;
+use network::loginlink::status;
+use network::server_packets::{opcodes, sm_ids};
 
 /// `text` as the UTF-16LE bytes `write_string` puts on the wire (no
 /// terminator), to look for inside a packet.
@@ -149,7 +149,7 @@ fn registration_reports_the_players_in_game() {
 
     crate::game_loop::net::handle_login_link_event(
         &mut world,
-        crate::loginlink::LoginLinkEvent::Registered {
+        network::loginlink::LoginLinkEvent::Registered {
             server_id: 1,
             server_name: "Bartz".to_string(),
         },
@@ -178,7 +178,7 @@ fn a_kick_for_an_account_not_in_game_leaves_its_waiting_client() {
     );
     crate::game_loop::net::handle_login_link_event(
         &mut world,
-        crate::loginlink::LoginLinkEvent::KickPlayer {
+        network::loginlink::LoginLinkEvent::KickPlayer {
             account: "alice".to_string(),
         },
     );
@@ -253,7 +253,7 @@ fn a_ferry_and_its_rider_move_along_the_leg() {
     let _rx = ingame_player(&mut world, 1, 9506, 1000, 1000, -3600);
     world.objects.add_components(
         &9506,
-        crate::model::boat::InVehicle {
+        data::model::boat::InVehicle {
             boat_object_id: boat,
             seat_x: 0,
             seat_y: 0,
@@ -270,10 +270,10 @@ fn a_ferry_and_its_rider_move_along_the_leg() {
     assert_eq!(
         world
             .objects
-            .get_component::<crate::model::components::space::RegionCell>(&9506)
+            .get_component::<data::model::components::space::RegionCell>(&9506)
             .unwrap()
             .0,
-        crate::model::region::region_of(px, 1000, pz),
+        data::model::region::region_of(px, 1000, pz),
         "the rider's region went with the ship"
     );
 }
@@ -295,7 +295,7 @@ fn a_ferry_faces_by_javas_heading_formula() {
         .heading;
     assert_eq!(
         heading,
-        crate::model::movement::calculate_heading(99_000.0, -1.0)
+        data::model::movement::calculate_heading(99_000.0, -1.0)
     );
     assert_eq!(heading, 65535);
 }

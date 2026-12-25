@@ -6,8 +6,8 @@ use super::*;
 use crate::game_loop::client::dispatch::on_packet;
 use crate::game_loop::space::airships::{self, AirShip};
 use crate::game_loop::space::clan_airships::{self, DOCKS, LICENSE, STARSTONE};
-use crate::model::boat::InVehicle;
-use crate::network::server_packets::sm_ids;
+use data::model::boat::InVehicle;
+use network::server_packets::sm_ids;
 
 pub(super) const LEADER: i32 = 3001;
 const CLAN: i32 = 700;
@@ -28,8 +28,7 @@ pub(super) struct Fixture {
 
 pub(super) fn fixture() -> Fixture {
     let (mut world, db, _) = combat_test_world();
-    world.data.zone_data =
-        crate::data::zone_data::ZoneData::load_from(crate::data::DIST_GAME).into();
+    world.data.zone_data = data::zone_data::ZoneData::load_from(data::DIST_GAME).into();
     for id in [DOCKS[NORTH].npc_id, 32557, 32627] {
         let t = dist::npcs().get(id).unwrap().clone();
         world.data.npc_data.insert_for_test(t);
@@ -509,7 +508,7 @@ fn lekon_sells_the_license() {
         crate::game_loop::npc::spawn_npc_at(&mut f.world, 32557, me.x, me.y, me.z, 0).unwrap();
     f.world
         .objects
-        .add_components(&LEADER, crate::model::components::player::LastFolkNpc(npc));
+        .add_components(&LEADER, data::model::components::player::LastFolkNpc(npc));
     let licence = |f: &mut Fixture| {
         super::handle_request_bypass_to_server(
             &mut f.world,
@@ -518,7 +517,7 @@ fn lekon_sells_the_license() {
         );
         drain(&mut f.rx)
     };
-    f.world.data.root = crate::data::DIST_GAME.to_string();
+    f.world.data.root = data::DIST_GAME.to_string();
     drain(&mut f.rx);
     assert!(
         says(&licence(&mut f), "enough Energy Star Stones"),
@@ -548,13 +547,13 @@ fn lekon_sells_the_license() {
 #[test]
 fn nottingale_sends_those_without_a_ship_to_lekon() {
     let mut f = fixture();
-    f.world.data.root = crate::data::DIST_GAME.to_string();
+    f.world.data.root = data::DIST_GAME.to_string();
     let me = maybe_position(&f.world, LEADER).unwrap();
     let npc =
         crate::game_loop::npc::spawn_npc_at(&mut f.world, 32627, me.x, me.y, me.z, 0).unwrap();
     f.world
         .objects
-        .add_components(&LEADER, crate::model::components::player::LastFolkNpc(npc));
+        .add_components(&LEADER, data::model::components::player::LastFolkNpc(npc));
     let ask = |f: &mut Fixture, page: &str| {
         super::handle_request_bypass_to_server(
             &mut f.world,

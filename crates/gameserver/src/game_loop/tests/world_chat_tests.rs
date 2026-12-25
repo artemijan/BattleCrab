@@ -2,12 +2,12 @@
 //! .resetWorldChatPoints`.
 
 use super::*;
-use crate::db::DbCommand;
-use crate::enums::ChatType;
 use crate::game_loop::social::chat;
-use crate::model::Player;
-use crate::model::components::player::{PlayerVariables, WORLD_CHAT_USED};
-use crate::network::server_packets::{opcodes, sm_ids};
+use data::enums::ChatType;
+use data::model::Player;
+use data::model::components::player::{PlayerVariables, WORLD_CHAT_USED};
+use db::DbCommand;
+use network::server_packets::{opcodes, sm_ids};
 
 fn world_body(text: &str) -> Vec<u8> {
     say2_body(text, ChatType::World.client_id(), None)
@@ -217,7 +217,7 @@ fn jail_silences_world_chat_unless_gm() {
     assert!(drain(&mut listener_rx).is_empty());
 
     // `!activeChar.isGM()` — access level 100 is a GM on this dist.
-    world.data.admin = crate::data::AdminData::load_from(crate::data::DIST_GAME).into();
+    world.data.admin = data::AdminData::load_from(data::DIST_GAME).into();
     world
         .objects
         .get_component_mut::<Player>(&2001)
@@ -304,7 +304,7 @@ fn the_daily_reset_is_gated_on_the_channel_being_enabled() {
 /// boot warning and a chat-banned player got no prohibition notice here.
 #[test]
 fn the_shipped_ban_chat_channels_list_includes_world() {
-    let cfg = crate::config::ChatFilterConfig::load_from(crate::data::DIST_GAME);
+    let cfg = data::config::ChatFilterConfig::load_from(data::DIST_GAME);
     assert!(
         cfg.ban_chat_channels.contains(&ChatType::World),
         "the real General.ini's BanChatChannels must parse WORLD"

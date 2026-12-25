@@ -15,9 +15,9 @@ use crate::game_loop::helpers::in_zone;
 use crate::game_loop::npc::bosses::common::players_in_lair_oids;
 use crate::game_loop::space::position::maybe_position;
 use crate::game_loop::time::TICKS_PER_SECOND;
-use crate::model::components::combat::CoreAiDisabled;
 use crate::scheduler::ScheduledTask;
 use crate::world::World;
+use data::model::components::combat::CoreAiDisabled;
 
 pub const ANTHARAS: i32 = 29068;
 pub(crate) const BEHEMOTH: i32 = 29069;
@@ -270,7 +270,7 @@ pub(crate) fn handle_cinematic_step(world: &mut World, antharas_oid: i32, step: 
         return;
     };
 
-    let pkt = crate::network::server_packets::special_camera(
+    let pkt = network::server_packets::special_camera(
         antharas_oid,
         beat.camera[0],
         beat.camera[1],
@@ -287,7 +287,7 @@ pub(crate) fn handle_cinematic_step(world: &mut World, antharas_oid: i32, step: 
     broadcast_to_lair(world, &pkt);
 
     if let Some(action) = beat.social {
-        let social = crate::network::server_packets::social_action(antharas_oid, action);
+        let social = network::server_packets::social_action(antharas_oid, action);
         broadcast_to_lair(world, &social);
         // The fork: a second social lands 5.2 s later, independent of the
         // camera chain.
@@ -302,7 +302,7 @@ pub(crate) fn handle_cinematic_step(world: &mut World, antharas_oid: i32, step: 
 
 /// The forked second social action.
 pub(crate) fn handle_social(world: &mut World, antharas_oid: i32) {
-    let pkt = crate::network::server_packets::social_action(antharas_oid, SOCIAL_SECOND);
+    let pkt = network::server_packets::social_action(antharas_oid, SOCIAL_SECOND);
     broadcast_to_lair(world, &pkt);
 }
 
@@ -336,7 +336,7 @@ fn start_move(world: &mut World, antharas_oid: i32) {
             })
             .collect();
         if let Some(hero) = super::common::first_hero_name(world, &near) {
-            let pkt = crate::network::server_packets::ex_show_screen_message_npc_string(
+            let pkt = network::server_packets::ex_show_screen_message_npc_string(
                 HERO_GREETING,
                 2,
                 4000,
@@ -602,10 +602,10 @@ pub(crate) fn choose_skill(
     let (dist, angle) = {
         let a = world
             .objects
-            .get_component::<crate::model::components::space::Position>(&antharas_oid)?;
+            .get_component::<data::model::components::space::Position>(&antharas_oid)?;
         let b = world
             .objects
-            .get_component::<crate::model::components::space::Position>(&target_oid)?;
+            .get_component::<data::model::components::space::Position>(&target_oid)?;
         (
             crate::game_loop::space::distance::dist3d_xyz(a.x, a.y, a.z, b.x, b.y, b.z),
             angle_between(a.x, a.y, b.x, b.y),
@@ -724,7 +724,7 @@ pub(crate) fn manage_and_cast(world: &mut World, antharas_oid: i32) {
     if crate::game_loop::helpers::is_dead(world, antharas_oid)
         || world
             .objects
-            .has_component::<crate::model::components::combat::Casting>(&antharas_oid)
+            .has_component::<data::model::components::combat::Casting>(&antharas_oid)
         || world.objects.has_component::<CoreAiDisabled>(&antharas_oid)
         || !super::common::in_combat(world, antharas_oid)
     {
@@ -770,12 +770,12 @@ pub(crate) fn top_threat_slot(t: &super::boss_threat::BossThreat) -> usize {
 pub(crate) fn on_spell_finished(world: &mut World, antharas_oid: i32, skill_id: i32) {
     if skill_id == ANTH_FEAR || skill_id == ANTH_FEAR_SHORT {
         world.scheduler.schedule(
-            world.tick + crate::model::ticks::ms_to_ticks(FEAR_USED_DELAY_MS),
+            world.tick + data::model::ticks::ms_to_ticks(FEAR_USED_DELAY_MS),
             ScheduledTask::AntharasUsedFear { antharas_oid },
         );
     }
     world.scheduler.schedule(
-        world.tick + crate::model::ticks::ms_to_ticks(MANAGE_SKILL_DELAY_MS),
+        world.tick + data::model::ticks::ms_to_ticks(MANAGE_SKILL_DELAY_MS),
         ScheduledTask::AntharasManageSkill { antharas_oid },
     );
 }
@@ -851,7 +851,7 @@ pub(crate) fn handle_set_regen(world: &mut World, antharas_oid: i32) {
         if !crate::game_loop::skills::abnormal::has_buff(world, antharas_oid, skill_id)
             && !world
                 .objects
-                .has_component::<crate::model::components::combat::Casting>(&antharas_oid)
+                .has_component::<data::model::components::combat::Casting>(&antharas_oid)
         {
             super::boss_threat::cast_boss_skill(world, antharas_oid, antharas_oid, skill_id, true);
         }
@@ -934,7 +934,7 @@ fn reset_fight(world: &mut World, antharas_oid: i32, spare_gms: bool) {
     for player_oid in players_in_lair_oids(world, LAIR_ZONE_ID) {
         let gm = world
             .objects
-            .get_component::<crate::model::Player>(&player_oid)
+            .get_component::<data::model::Player>(&player_oid)
             .is_some_and(|p| p.is_gm(&world.data));
         if spare_gms && gm {
             continue;
@@ -1076,10 +1076,9 @@ fn sandstorm(world: &World, antharas_oid: i32) -> Sandstorm {
 }
 
 fn after_ms(world: &mut World, delay_ms: u64, task: ScheduledTask) {
-    world.scheduler.schedule(
-        world.tick + crate::model::ticks::ms_to_ticks(delay_ms),
-        task,
-    );
+    world
+        .scheduler
+        .schedule(world.tick + data::model::ticks::ms_to_ticks(delay_ms), task);
 }
 
 /// `TID_USED_FEAR`: unless a sandstorm is already under way, Antharas lets go
@@ -1312,7 +1311,7 @@ pub(crate) fn handle_spawn_timer(world: &mut World) {
     // `disableCoreAI(true)` for the cinematic; `START_MOVE` hands it back.
     world.objects.add_components(&oid, CoreAiDisabled);
     crate::game_loop::npc::bosses::grand_boss::set_status(world, ANTHARAS, IN_FIGHT);
-    broadcast_to_lair(world, &crate::network::server_packets::play_sound("BS02_A"));
+    broadcast_to_lair(world, &network::server_packets::play_sound("BS02_A"));
     begin_cinematic(world, oid);
 }
 
@@ -1352,7 +1351,7 @@ pub(crate) fn on_antharas_killed(world: &mut World, antharas_oid: i32) {
     }
 
     // Death cinematic + sound, to the lair.
-    let cam = crate::network::server_packets::special_camera(
+    let cam = network::server_packets::special_camera(
         antharas_oid,
         1200,
         20,
@@ -1367,7 +1366,7 @@ pub(crate) fn on_antharas_killed(world: &mut World, antharas_oid: i32) {
         0,
     );
     broadcast_to_lair(world, &cam);
-    broadcast_to_lair(world, &crate::network::server_packets::play_sound("BS01_D"));
+    broadcast_to_lair(world, &network::server_packets::play_sound("BS01_D"));
 
     // The exit cube — `AntharasHeart` already routes its `teleportOut` talk.
     crate::game_loop::npc::spawn_npc_at(world, CUBE, DEATH_CUBE.0, DEATH_CUBE.1, DEATH_CUBE.2, 0);
@@ -1409,7 +1408,7 @@ pub(crate) fn on_spawned_from_record(
     // `onSpawn`: the regeneration beat, whatever the state.
     arm_regen(world, antharas_oid);
     if fresh {
-        let pkt = crate::network::server_packets::earthquake(
+        let pkt = network::server_packets::earthquake(
             ANTHARAS_HOME.0,
             ANTHARAS_HOME.1,
             ANTHARAS_HOME.2,
@@ -1478,7 +1477,7 @@ fn lair_minions(world: &World) -> Vec<i32> {
         .filter(|oid| {
             let is_minion = world
                 .objects
-                .get_component::<crate::model::npc::Npc>(oid)
+                .get_component::<data::model::npc::Npc>(oid)
                 .is_some_and(|n| [BEHEMOTH, TERASQUE, BOMBER].contains(&n.npc_id));
             is_minion && in_zone(world, *oid, zone)
         })

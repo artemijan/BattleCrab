@@ -978,12 +978,12 @@ fn hate_of(world: &World, of: i32, to: i32) -> f64 {
 }
 
 fn insert_zone(world: &mut World) {
-    world.data.zone_data.insert(crate::data::zone_data::Zone {
+    world.data.zone_data.insert(data::zone_data::Zone {
         id: 70051,
         name: "baium_no_restart".into(),
-        kind: crate::data::zone_data::ZoneKind::NoRestart,
+        kind: data::zone_data::ZoneKind::NoRestart,
         territory: Territory {
-            form: crate::data::spawn_data::ZoneForm::Cuboid {
+            form: data::spawn_data::ZoneForm::Cuboid {
                 x1: 113_000,
                 x2: 118_000,
                 y1: 14_000,
@@ -1117,8 +1117,8 @@ fn the_cube_exit_bypass_reaches_the_script() {
 // skills, and the cinematic's fallbacks
 // ---------------------------------------------------------------------------
 
-use crate::model::components::combat::CoreAiDisabled;
 use crate::scheduler::ScheduledTask;
+use data::model::components::combat::CoreAiDisabled;
 
 /// Baium on his spot inside the (simplified) lair zone, with the zone loaded.
 fn lair_baium(world: &mut World) {

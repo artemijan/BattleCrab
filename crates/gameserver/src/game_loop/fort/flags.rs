@@ -11,10 +11,10 @@ use crate::game_loop::items::ground_items::{DropSource, despawn_ground_item, spa
 use crate::game_loop::items::{destroy_with_message, unequip_if_worn, use_equippable_item_now};
 use crate::game_loop::npc::teleporter::has_combat_flag;
 use crate::game_loop::space::position::{maybe_position, region_cell_of};
-use crate::model::fort::COMBAT_FLAG;
-use crate::model::inventory::Inventory;
-use crate::network::server_packets::{SmParam, sm_ids};
 use crate::world::World;
+use data::model::fort::COMBAT_FLAG;
+use data::model::inventory::Inventory;
+use network::server_packets::{SmParam, sm_ids};
 
 /// `CombatFlag.spawnMe` of those nobody carries and that lie nowhere.
 pub(super) fn spawn(world: &mut World, fort_id: i32) {
@@ -107,7 +107,7 @@ pub(crate) fn can_pick_up(world: &World, player_oid: i32) -> bool {
     }
     let mounted = world
         .objects
-        .get_component::<crate::model::Player>(&player_oid)
+        .get_component::<data::model::Player>(&player_oid)
         .is_some_and(|p| p.is_mounted());
     if mounted {
         send_sm_bare_to_player(
@@ -237,7 +237,7 @@ pub(crate) fn leave_field(world: &mut World, player_oid: i32) {
     drop_flag(world, player_oid);
     for servitor in crate::game_loop::servitor::servitors_of(world, player_oid) {
         let golem = crate::game_loop::npc::npc_template(world, servitor)
-            .is_some_and(|t| t.race == Some(crate::enums::Race::SiegeWeapon as i32));
+            .is_some_and(|t| t.race == Some(data::enums::Race::SiegeWeapon as i32));
         if golem {
             crate::game_loop::servitor::unsummon(world, servitor);
         }

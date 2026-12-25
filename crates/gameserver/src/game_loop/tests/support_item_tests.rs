@@ -2,7 +2,7 @@
 //! boxes, Charm of Courage, Harvester and the client-window items.
 
 use super::*;
-use crate::network::server_packets::sm_ids;
+use network::server_packets::sm_ids;
 
 const PLAYER: i32 = 7701;
 const BOX_OID: i32 = 990_001;
@@ -88,7 +88,7 @@ fn fated_box_level_window() {
 fn charmed(world: &World) -> bool {
     world
         .objects
-        .has_component::<crate::model::components::player::CharmOfCourage>(&PLAYER)
+        .has_component::<data::model::components::player::CharmOfCourage>(&PLAYER)
 }
 
 /// The no-grade charm serves levels 1-19 only; once used it lights the
@@ -117,7 +117,7 @@ fn charm_of_courage_grade_band_and_death() {
     assert!(
         world
             .objects
-            .get_component::<crate::model::Player>(&PLAYER)
+            .get_component::<data::model::Player>(&PLAYER)
             .unwrap()
             .revive_request
             .is_none(),
@@ -201,7 +201,7 @@ fn the_login_check_tops_the_pomanders_up() {
     for id in &learned {
         world
             .objects
-            .get_component_mut::<crate::model::components::skills::SkillBook>(&PLAYER)
+            .get_component_mut::<data::model::components::skills::SkillBook>(&PLAYER)
             .unwrap()
             .0
             .insert(*id, 1);
@@ -217,7 +217,7 @@ fn expoff_stops_exp_until_expon() {
     let (mut world, mut rx) = item_world();
     let exp_of = |w: &World| {
         w.objects
-            .get_component::<crate::model::Player>(&PLAYER)
+            .get_component::<data::model::Player>(&PLAYER)
             .map(|p| (p.exp, p.sp))
             .unwrap()
     };

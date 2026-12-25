@@ -8,9 +8,9 @@ use super::servitors_of;
 use super::summon_pet;
 use crate::game_loop::skills::skill_by_id;
 use crate::game_loop::time::TICKS_PER_SECOND;
-use crate::model::components::stats::Vitals;
-use crate::model::components::summons::ServitorOf;
 use crate::world::World;
+use data::model::components::stats::Vitals;
+use data::model::components::summons::ServitorOf;
 /// Java `CharSummonTable.restorePet` — bring back the pet that was out when the
 /// owner logged off.
 ///
@@ -27,14 +27,14 @@ pub(crate) fn restore_pet_on_login(world: &mut World, owner_oid: i32) {
     }
     let collar = world
         .objects
-        .get_component::<crate::model::components::summons::PlayerPets>(&owner_oid)
+        .get_component::<data::model::components::summons::PlayerPets>(&owner_oid)
         .and_then(|p| p.0.values().find(|r| r.restore).map(|r| r.collar_object_id));
     let Some(collar) = collar else { return };
     // The row's restore mark is spent by this attempt (`Summon.onSpawn` →
     // `setRestoreSummon(false)`; a collar gone since is not retried either).
     if let Some(row) = world
         .objects
-        .get_component_mut::<crate::model::components::summons::PlayerPets>(&owner_oid)
+        .get_component_mut::<data::model::components::summons::PlayerPets>(&owner_oid)
         .and_then(|p| p.0.get_mut(&collar))
     {
         row.restore = false;
@@ -44,7 +44,7 @@ pub(crate) fn restore_pet_on_login(world: &mut World, owner_oid: i32) {
     // holder for a collar that is gone would leave it dangling.
     let have_collar = world
         .objects
-        .get_component::<crate::model::inventory::Inventory>(&owner_oid)
+        .get_component::<data::model::inventory::Inventory>(&owner_oid)
         .is_some_and(|inv| inv.items().iter().any(|i| i.object_id == collar));
     if !have_collar {
         return;
@@ -55,7 +55,7 @@ pub(crate) fn restore_pet_on_login(world: &mut World, owner_oid: i32) {
     // after a mid-session re-summon.
     if let Some(p) = world
         .objects
-        .get_component_mut::<crate::model::Player>(&owner_oid)
+        .get_component_mut::<data::model::Player>(&owner_oid)
     {
         p.pending_pet_collar = Some(collar);
     }
@@ -72,31 +72,31 @@ pub(crate) fn sync_summon_row(world: &mut World, owner_oid: i32) {
     if !world.cfg.character.restore_servitor_on_reconnect {
         return;
     }
-    let rows: Vec<crate::model::rows::SummonRow> = servitors_of(world, owner_oid)
+    let rows: Vec<data::model::rows::SummonRow> = servitors_of(world, owner_oid)
         .into_iter()
         .filter(|&oid| !crate::game_loop::helpers::is_dead(world, oid))
         .filter_map(|oid| summon_row(world, oid))
         .collect();
     if world
         .objects
-        .get_component::<crate::model::components::summons::PlayerSummons>(&owner_oid)
+        .get_component::<data::model::components::summons::PlayerSummons>(&owner_oid)
         .is_none()
     {
         world.objects.add_components(
             &owner_oid,
-            crate::model::components::summons::PlayerSummons::default(),
+            data::model::components::summons::PlayerSummons::default(),
         );
     }
     if let Some(s) = world
         .objects
-        .get_component_mut::<crate::model::components::summons::PlayerSummons>(&owner_oid)
+        .get_component_mut::<data::model::components::summons::PlayerSummons>(&owner_oid)
     {
         s.0 = rows;
     }
 }
 
 /// One servitor's `character_summons` row.
-fn summon_row(world: &World, servitor_oid: i32) -> Option<crate::model::rows::SummonRow> {
+fn summon_row(world: &World, servitor_oid: i32) -> Option<data::model::rows::SummonRow> {
     let link = world
         .objects
         .get_component::<ServitorOf>(&servitor_oid)
@@ -117,7 +117,7 @@ fn summon_row(world: &World, servitor_oid: i32) -> Option<crate::model::rows::Su
         .get_component::<Vitals>(&servitor_oid)
         .map(|v| (v.cur_hp as i32, v.cur_mp as i32))
         .unwrap_or((0, 0));
-    Some(crate::model::rows::SummonRow {
+    Some(data::model::rows::SummonRow {
         summon_skill_id: link.reference_skill,
         cur_hp,
         cur_mp,
@@ -143,7 +143,7 @@ pub(crate) fn restore_servitor_on_login(world: &mut World, owner_oid: i32) {
     // login.
     let Some(rows) = world
         .objects
-        .get_component_mut::<crate::model::components::summons::PlayerSummons>(&owner_oid)
+        .get_component_mut::<data::model::components::summons::PlayerSummons>(&owner_oid)
         .map(|s| std::mem::take(&mut s.0))
     else {
         return;
@@ -154,7 +154,7 @@ pub(crate) fn restore_servitor_on_login(world: &mut World, owner_oid: i32) {
         // abandoning the rows after it.
         let Some(skill) = world
             .objects
-            .get_component::<crate::model::components::skills::SkillBook>(&owner_oid)
+            .get_component::<data::model::components::skills::SkillBook>(&owner_oid)
             .and_then(|b| b.0.get(&row.summon_skill_id).copied())
             .and_then(|level| skill_by_id(world, row.summon_skill_id, level))
         else {
@@ -167,7 +167,7 @@ pub(crate) fn restore_servitor_on_login(world: &mut World, owner_oid: i32) {
 
 /// Stamp a saved row back over the servitor its recast produced — the first
 /// whose reference skill matches, as Java's loop finds it.
-fn restore_servitor_state(world: &mut World, owner_oid: i32, row: &crate::model::rows::SummonRow) {
+fn restore_servitor_state(world: &mut World, owner_oid: i32, row: &data::model::rows::SummonRow) {
     let Some(servitor_oid) = servitors_of(world, owner_oid).into_iter().find(|oid| {
         world
             .objects
@@ -196,7 +196,7 @@ fn restore_servitor_state(world: &mut World, owner_oid: i32, row: &crate::model:
 /// Where a summon's stored buffs live in [`StoredSummonEffects`]: a pet's by
 /// its collar, a servitor's by its owner's class index and reference skill.
 ///
-/// [`StoredSummonEffects`]: crate::model::components::summons::StoredSummonEffects
+/// [`StoredSummonEffects`]: data::model::components::summons::StoredSummonEffects
 enum EffectsKey {
     Pet(i32),
     Servitor(i32, i32),
@@ -213,7 +213,7 @@ fn effects_key(world: &World, summon_oid: i32) -> Option<(i32, EffectsKey)> {
     let owner = link.owner_object_id;
     if let Some(pet) = world
         .objects
-        .get_component::<crate::model::components::summons::PetOf>(&summon_oid)
+        .get_component::<data::model::components::summons::PetOf>(&summon_oid)
     {
         return Some((owner, EffectsKey::Pet(pet.collar_object_id)));
     }
@@ -222,7 +222,7 @@ fn effects_key(world: &World, summon_oid: i32) -> Option<(i32, EffectsKey)> {
     }
     let class_index = world
         .objects
-        .get_component::<crate::model::Player>(&owner)?
+        .get_component::<data::model::Player>(&owner)?
         .class_index;
     Some((
         owner,
@@ -244,16 +244,16 @@ pub(crate) fn store_effects(world: &mut World, summon_oid: i32, store: bool) {
     };
     if !world
         .objects
-        .has_component::<crate::model::components::summons::StoredSummonEffects>(&owner)
+        .has_component::<data::model::components::summons::StoredSummonEffects>(&owner)
     {
         world.objects.add_components(
             &owner,
-            crate::model::components::summons::StoredSummonEffects::default(),
+            data::model::components::summons::StoredSummonEffects::default(),
         );
     }
     let Some(stored) = world
         .objects
-        .get_component_mut::<crate::model::components::summons::StoredSummonEffects>(&owner)
+        .get_component_mut::<data::model::components::summons::StoredSummonEffects>(&owner)
     else {
         return;
     };
@@ -276,7 +276,7 @@ pub(crate) fn restore_effects(world: &mut World, summon_oid: i32) {
     };
     let Some(stored) = world
         .objects
-        .get_component::<crate::model::components::summons::StoredSummonEffects>(&owner)
+        .get_component::<data::model::components::summons::StoredSummonEffects>(&owner)
     else {
         return;
     };
@@ -295,18 +295,18 @@ pub(crate) fn restore_effects(world: &mut World, summon_oid: i32) {
 /// (`LIFE_FORCE_OTHERS`), a toggle that is not a necessary one, a dance
 /// without `AltStoreDances`, and a second row for the same skill. Only the
 /// effect list's actives are walked — never a passive.
-fn buffs_to_store(world: &World, summon_oid: i32) -> Vec<crate::model::rows::SkillBuffRow> {
+fn buffs_to_store(world: &World, summon_oid: i32) -> Vec<data::model::rows::SkillBuffRow> {
     let now = world.tick;
     let mut seen = rustc_hash::FxHashSet::default();
     world
         .objects
-        .get_component::<crate::model::components::skills::Buffs>(&summon_oid)
+        .get_component::<data::model::components::skills::Buffs>(&summon_oid)
         .map(|b| {
             b.0.iter()
                 .filter(|buf| !buf.passive && buf.expires_at_tick > now)
                 .filter(|buf| buf.abnormal_type != "LIFE_FORCE_OTHERS")
                 .filter(|buf| {
-                    buf.slot != crate::model::skill::BuffSlot::Dance
+                    buf.slot != data::model::skill::BuffSlot::Dance
                         || world.cfg.character.alt_store_dances
                 })
                 .filter(|buf| {
@@ -318,12 +318,12 @@ fn buffs_to_store(world: &World, summon_oid: i32) -> Vec<crate::model::rows::Ski
                             !s.delete_abnormal_on_leave
                                 && s.shared_with_summon
                                 && (s.operate_type
-                                    != crate::model::skill::target::OperateType::Toggle
+                                    != data::model::skill::target::OperateType::Toggle
                                     || s.necessary_toggle)
                         })
                 })
                 .filter(|buf| seen.insert(buf.skill_id))
-                .map(|buf| crate::model::rows::SkillBuffRow {
+                .map(|buf| data::model::rows::SkillBuffRow {
                     skill_id: buf.skill_id,
                     skill_level: buf.skill_level,
                     remaining_time_secs: ((buf.expires_at_tick - now) / TICKS_PER_SECOND) as i32,

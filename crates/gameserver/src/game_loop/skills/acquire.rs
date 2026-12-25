@@ -10,15 +10,15 @@
 
 use rustc_hash::FxHashMap;
 
-use crate::data::skill_tree::{AcquireSkillType, SkillLearn};
 use crate::game_loop::character::{certification, inventory, subclass};
 use crate::game_loop::helpers::{send_sm_to_player, send_to_player};
-use crate::model::components::player::LastFolkNpc;
-use crate::model::components::skills::SkillBook;
-use crate::model::punishment::IllegalActionPunishment;
-use crate::network::client_packets as cp;
-use crate::network::server_packets::{self, SmParam, sm_ids};
 use crate::world::World;
+use data::model::components::player::LastFolkNpc;
+use data::model::components::skills::SkillBook;
+use data::model::punishment::IllegalActionPunishment;
+use data::skill_tree::{AcquireSkillType, SkillLearn};
+use network::client_packets as cp;
+use network::server_packets::{self, SmParam, sm_ids};
 
 /// `PlayerVariables.REVELATION_SKILL_1/2_MAIN_CLASS`.
 pub(crate) const REVELATION_VARS: [&str; 2] = ["RevelationSkill1", "RevelationSkill2"];
@@ -44,8 +44,8 @@ pub(super) fn known(world: &World, oid: i32) -> FxHashMap<i32, i32> {
         .unwrap_or_default()
 }
 
-fn player(world: &World, oid: i32) -> Option<&crate::model::Player> {
-    world.objects.get_component::<crate::model::Player>(&oid)
+fn player(world: &World, oid: i32) -> Option<&data::model::Player> {
+    world.objects.get_component::<data::model::Player>(&oid)
 }
 
 fn sm(world: &World, oid: i32, id: i16) {
@@ -184,7 +184,7 @@ pub(crate) fn show_skill_list(world: &World, oid: i32, npc_oid: i32) {
     };
     let npc_id = world
         .objects
-        .get_component::<crate::model::npc::Npc>(&npc_oid)
+        .get_component::<data::model::npc::Npc>(&npc_oid)
         .map_or(0, |n| n.npc_id);
     let known = known(world, oid);
     let trees = &world.data.skill_trees;
@@ -200,7 +200,7 @@ pub(crate) fn show_skill_list(world: &World, oid: i32, npc_oid: i32) {
         send_list_or_come_back(world, oid, AcquireSkillType::Collect, &skills, min);
         return;
     }
-    let learner = crate::data::skill_tree::Learner {
+    let learner = data::skill_tree::Learner {
         class_id: p.class_id,
         level: p.level,
         known: &known,
@@ -215,7 +215,7 @@ pub(crate) fn show_skill_list(world: &World, oid: i32, npc_oid: i32) {
     // not offered again.
     if let Some(r) = world
         .objects
-        .get_component::<crate::model::components::skills::ReplacedSkills>(&oid)
+        .get_component::<data::model::components::skills::ReplacedSkills>(&oid)
     {
         skills.retain(|s| !r.replaced.contains_key(&s.skill_id));
     }
@@ -231,7 +231,7 @@ pub(crate) fn show_skill_list(world: &World, oid: i32, npc_oid: i32) {
             sm_ids::YOU_DO_NOT_HAVE_ANY_FURTHER_SKILLS_TO_LEARN_COME_BACK_WHEN_YOU_HAVE_REACHED_LEVEL_S1,
             &[SmParam::Int(min)],
         );
-    } else if crate::model::class_names::class_level(p.class_id) == 1 {
+    } else if data::model::class_names::class_level(p.class_id) == 1 {
         send_sm_to_player(
             world,
             oid,
@@ -248,9 +248,9 @@ pub(crate) fn can_transform(world: &World, oid: i32) -> bool {
     world.cfg.character.allow_transform_without_quest
         || world
             .objects
-            .get_component::<crate::model::components::social::Quests>(&oid)
+            .get_component::<data::model::components::social::Quests>(&oid)
             .and_then(|q| q.0.get(MORE_THAN_MEETS_THE_EYE))
-            .is_some_and(|qs| qs.state == crate::model::quest::state::COMPLETED)
+            .is_some_and(|qs| qs.state == data::model::quest::state::COMPLETED)
 }
 
 /// The trainer gate every type but CLASS runs: the last folk NPC, in reach
@@ -258,7 +258,7 @@ pub(crate) fn can_transform(world: &World, oid: i32) -> bool {
 fn trainer(world: &World, oid: i32) -> Option<i32> {
     let &LastFolkNpc(npc) = world.objects.get_component::<LastFolkNpc>(&oid)?;
     let gm = player(world, oid).is_some_and(|p| p.is_gm(&world.data));
-    (world.objects.has_component::<crate::model::npc::Npc>(&npc)
+    (world.objects.has_component::<data::model::npc::Npc>(&npc)
         && (crate::game_loop::combat::target::can_interact(world, oid, npc) || gm))
         .then_some(npc)
 }
@@ -344,7 +344,7 @@ impl Learn {
         // `!DIVINE_SP_BOOK_NEEDED && DIVINE_INSPIRATION`: true before the SP
         // is spent, so waiving the book waives the SP too.
         if !world.cfg.character.divine_inspiration_sp_book_needed
-            && self.id == crate::data::skill_tree::DIVINE_INSPIRATION_SKILL_ID
+            && self.id == data::skill_tree::DIVINE_INSPIRATION_SKILL_ID
         {
             return true;
         }
@@ -366,7 +366,7 @@ impl Learn {
         if !s.required_items.is_empty() {
             let short = world
                 .objects
-                .get_component::<crate::model::inventory::Inventory>(&oid)
+                .get_component::<data::model::inventory::Inventory>(&oid)
                 .is_none_or(|inv| {
                     s.required_items
                         .iter()
@@ -397,10 +397,7 @@ impl Learn {
             crate::game_loop::client::shortcuts::remove_skill_shortcuts(world, oid, id);
         }
         if sp > 0 {
-            if let Some(p) = world
-                .objects
-                .get_component_mut::<crate::model::Player>(&oid)
-            {
+            if let Some(p) = world.objects.get_component_mut::<data::model::Player>(&oid) {
                 p.sp -= sp;
             }
             crate::game_loop::character::player_info::send_user_info(world, oid);
@@ -433,7 +430,7 @@ impl Learn {
         // the slot keeps the enchant the skill has.
         let sub_level = world
             .objects
-            .get_component::<crate::model::components::skills::SkillEnchants>(&oid)
+            .get_component::<data::model::components::skills::SkillEnchants>(&oid)
             .and_then(|e| e.0.get(&id).copied())
             .unwrap_or(0);
         crate::game_loop::client::shortcuts::update_skill_shortcuts(
@@ -443,7 +440,7 @@ impl Learn {
         send_to_player(
             world,
             oid,
-            crate::network::enter_world::ex_basic_action_list(&world.data),
+            network::enter_world::ex_basic_action_list(&world.data),
         );
         // `sendSkillList(id)`: the skill list with the learned id as its
         // closing int (`lastLearnedSkillId`), then `AcquireSkillList`.
@@ -459,7 +456,7 @@ impl Learn {
         if (1368..=1372).contains(&id)
             && let Some(v) = crate::game_loop::character::player_info::player_view(world, oid)
         {
-            let packet = crate::network::enter_world::ex_storage_max_count(
+            let packet = network::enter_world::ex_storage_max_count(
                 v.p.race,
                 v.p.is_gm(&world.data),
                 &world.cfg.character,
@@ -472,7 +469,7 @@ impl Learn {
         if self.kind == AcquireSkillType::Transform
             && self
                 .trainer
-                .and_then(|n| world.objects.get_component::<crate::model::npc::Npc>(&n))
+                .and_then(|n| world.objects.get_component::<data::model::npc::Npc>(&n))
                 .is_some_and(|n| n.npc_id == AVANT_GARDE)
         {
             show_transform_skill_list(world, oid);
@@ -540,7 +537,7 @@ pub(crate) fn handle_request_acquire_skill(world: &mut World, client_id: u32, bo
     };
     if world
         .objects
-        .has_component::<crate::model::components::combat::Casting>(&oid)
+        .has_component::<data::model::components::combat::Casting>(&oid)
     {
         sm(
             world,
@@ -578,7 +575,7 @@ pub(crate) fn handle_request_acquire_skill(world: &mut World, client_id: u32, bo
     // next level only where that level has the same enchant.
     let sub_level = world
         .objects
-        .get_component::<crate::model::components::skills::SkillEnchants>(&oid)
+        .get_component::<data::model::components::skills::SkillEnchants>(&oid)
         .and_then(|e| e.0.get(&pkt.skill_id).copied())
         .unwrap_or(0);
     if world
@@ -752,7 +749,7 @@ pub(crate) fn handle_request_acquire_skill_info(
         // `AcquireSkillInfo` drops Divine Inspiration's books when they are
         // waived.
         let items: Vec<(i32, i64)> = if !world.cfg.character.divine_inspiration_sp_book_needed
-            && s.skill_id == crate::data::skill_tree::DIVINE_INSPIRATION_SKILL_ID
+            && s.skill_id == data::skill_tree::DIVINE_INSPIRATION_SKILL_ID
         {
             Vec::new()
         } else {

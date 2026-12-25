@@ -5,10 +5,10 @@
 //! instance gate on recalls and `SummonNpc`'s count and `singleInstance`.
 
 use super::*;
-use crate::model::npc::{AggroList, NpcAi, NpcIntention};
-use crate::model::skill::effects::SkillEffect;
-use crate::model::skill::target::TargetType;
-use crate::network::server_packets::sm_ids;
+use data::model::npc::{AggroList, NpcAi, NpcIntention};
+use data::model::skill::effects::SkillEffect;
+use data::model::skill::target::TargetType;
+use network::server_packets::sm_ids;
 
 const CASTER: i32 = 3001;
 const CID: u32 = 1;
@@ -49,7 +49,7 @@ fn set_hate(world: &mut World, npc: i32, target: i32, hate: f64) {
 }
 
 fn register(world: &mut World, id: i32, type_name: &str, clans: &[&str], help_range: i32) {
-    let mut t = crate::data::npc_data::default_template(id);
+    let mut t = data::npc_data::default_template(id);
     t.type_name = type_name.into();
     t.name = format!("Npc {id}");
     t.level = 5;
@@ -157,7 +157,7 @@ fn target_cancel_drops_a_mobs_top_hate() {
     // The mob is fighting the caster: its AI target.
     world
         .objects
-        .get_component_mut::<crate::model::npc::NpcAi>(&MOB)
+        .get_component_mut::<data::model::npc::NpcAi>(&MOB)
         .unwrap()
         .target = CASTER;
 
@@ -193,7 +193,7 @@ const OWNER: i32 = 3002;
 /// A servitor out for [`OWNER`].
 fn summon_bear(world: &mut World) -> i32 {
     const BEAR: i32 = 47310;
-    let mut t = crate::data::npc_data::default_template(BEAR);
+    let mut t = data::npc_data::default_template(BEAR);
     t.type_name = "Servitor".into();
     t.level = 5;
     t.base_hp_max = 400.0;

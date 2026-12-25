@@ -3,14 +3,14 @@
 
 use super::*;
 
-use crate::data::npc_ai_skills::{AiSkillScope, NpcAiSkillIndex};
-use crate::data::npc_data::AiType;
-use crate::model::components::combat::Casting;
-use crate::model::components::skills::Buffs;
-use crate::model::components::stats::Vitals;
-use crate::model::skill::Skill;
-use crate::model::skill::effects::SkillEffect;
-use crate::model::skill::target::{AffectObject, AffectScope, OperateType, TargetType};
+use data::model::components::combat::Casting;
+use data::model::components::skills::Buffs;
+use data::model::components::stats::Vitals;
+use data::model::skill::Skill;
+use data::model::skill::effects::SkillEffect;
+use data::model::skill::target::{AffectObject, AffectScope, OperateType, TargetType};
+use data::npc_ai_skills::{AiSkillScope, NpcAiSkillIndex};
+use data::npc_data::AiType;
 
 pub(super) const PLAYER: i32 = 2001;
 pub(super) const CID: u32 = 1;
@@ -77,7 +77,7 @@ pub(super) fn mob_world(
     skills: &[Skill],
 ) -> (World, db::CmdRx, UnboundedReceiver<LoginLinkCommand>) {
     let (mut world, db, l) = combat_test_world();
-    let mut t = crate::data::npc_data::default_template(MAGE_NPC);
+    let mut t = data::npc_data::default_template(MAGE_NPC);
     t.type_name = "Monster".into();
     t.name = "Test Caster".into();
     t.level = 5;

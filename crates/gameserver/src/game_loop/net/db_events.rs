@@ -2,11 +2,11 @@
 //! its owning module.
 
 use super::on_characters_loaded;
-use crate::db::DbEvent;
 use crate::game_loop::helpers::send_to_client;
-use crate::loginlink::LoginLinkCommand;
-use crate::network::server_packets;
 use crate::world::World;
+use db::DbEvent;
+use network::loginlink::LoginLinkCommand;
+use network::server_packets;
 use tracing::info;
 use tracing::warn;
 /// One DB result: a boot-load table landing, or a mid-session read's
@@ -77,7 +77,7 @@ fn on_query_result(world: &mut World, event: DbEvent) {
             on_characters_loaded(world, client_id, account, chars, send_list);
         }
         DbEvent::CharacterCreated { client_id, result } => {
-            use crate::db::CreateResult::*;
+            use db::CreateResult::*;
             if matches!(result, Ok) {
                 // `LOGGER_ACCOUNTING.info("Created new character, " + …)`.
                 super::record_accounting(world, client_id, "char_create", None);
@@ -401,14 +401,12 @@ fn on_world_data_loaded(world: &mut World, event: DbEvent) {
                         crate::game_loop::admin::cursed_weapons::curse_granted_skill_ids(
                             world, idx, item_id,
                         );
-                    let _ = world
-                        .db
-                        .send(crate::db::DbCommand::ControlCursedWeaponHolder {
-                            item_id,
-                            reputation,
-                            pk_kills,
-                            skill_ids,
-                        });
+                    let _ = world.db.send(db::DbCommand::ControlCursedWeaponHolder {
+                        item_id,
+                        reputation,
+                        pk_kills,
+                        skill_ids,
+                    });
                 }
             }
         }
@@ -484,7 +482,7 @@ fn on_clan_data_loaded(world: &mut World, event: DbEvent) {
             // `ClansLoaded`: they pay from the owner's clan warehouse.
         }
         DbEvent::ClanHallBiddersLoaded { rows } => {
-            use crate::model::clan_hall::ClanHallBid;
+            use data::model::clan_hall::ClanHallBid;
             for row in &rows {
                 world.clan_hall_bids.entry(row.hall_id).or_default().insert(
                     row.clan_id,
@@ -525,7 +523,7 @@ fn on_clan_data_loaded(world: &mut World, event: DbEvent) {
             crate::game_loop::clans::clear_expired_penalties(world, commons::util::now_millis());
             // `scheduleAtFixedRate(this::updateClanRanks, 1000, 1200000)`.
             world.scheduler.schedule(
-                world.tick + crate::model::ticks::ms_to_ticks(1000),
+                world.tick + data::model::ticks::ms_to_ticks(1000),
                 crate::scheduler::ScheduledTask::UpdateClanRanks,
             );
             crate::game_loop::clans::mastery::restore_tasks(world);
@@ -585,7 +583,7 @@ fn on_residence_data_loaded(world: &mut World, event: DbEvent) {
         DbEvent::SiegesLoaded { rows } => {
             // One Siege per castle (Java creates a Siege for every castle),
             // then attach the registered clans from `siege_clans`.
-            use crate::model::siege::{Siege, SiegeClanType};
+            use data::model::siege::{Siege, SiegeClanType};
             let mut sieges: rustc_hash::FxHashMap<i32, Siege> = world
                 .castles
                 .iter()
@@ -616,7 +614,7 @@ fn on_residence_data_loaded(world: &mut World, event: DbEvent) {
         } => {
             // Group the rows by castle + period, dropping ids not in the
             // seed catalogue (Java's "Don't load unknown seeds/crops").
-            use crate::model::manor::{CropProcure, ManorState, SeedProduction};
+            use data::model::manor::{CropProcure, ManorState, SeedProduction};
             let mut manor = ManorState::default();
             let mut prod: rustc_hash::FxHashMap<(i32, bool), Vec<SeedProduction>> =
                 rustc_hash::FxHashMap::default();
@@ -669,7 +667,7 @@ fn on_residence_data_loaded(world: &mut World, event: DbEvent) {
             crate::game_loop::manor::schedule_manor_at_boot(world);
         }
         DbEvent::ResidenceFunctionsLoaded { rows } => {
-            use crate::model::clan_hall::ActiveFunction;
+            use data::model::clan_hall::ActiveFunction;
             for row in &rows {
                 world
                     .clan_hall_functions
@@ -701,7 +699,7 @@ fn on_residence_data_loaded(world: &mut World, event: DbEvent) {
                     .map(|h| h.item_id)
                     .unwrap_or(0);
                 world.mercenaries.entry(castle_id).or_default().push(
-                    crate::model::siege::Mercenary {
+                    data::model::siege::Mercenary {
                         item_id,
                         npc_id: spawn.npc_id,
                         x: spawn.x,
@@ -716,10 +714,8 @@ fn on_residence_data_loaded(world: &mut World, event: DbEvent) {
             info!("GameLoop: loaded {total} hired siege guard tickets.");
         }
         DbEvent::SiegeGuardsLoaded { guards } => {
-            let mut by_castle: rustc_hash::FxHashMap<
-                i32,
-                Vec<crate::model::siege::StationedGuard>,
-            > = rustc_hash::FxHashMap::default();
+            let mut by_castle: rustc_hash::FxHashMap<i32, Vec<data::model::siege::StationedGuard>> =
+                rustc_hash::FxHashMap::default();
             for (castle_id, spawn) in guards {
                 by_castle.entry(castle_id).or_default().push(spawn);
             }

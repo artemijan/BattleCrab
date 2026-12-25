@@ -5,8 +5,8 @@
 use super::affect_tests::put_in_party;
 use super::talking_island_tests::{PLAYER, kill, npc_here, ti_world};
 use super::*;
-use crate::model::components::social::Quests;
-use crate::model::components::space::Position;
+use data::model::components::social::Quests;
+use data::model::components::space::Position;
 
 const MATE: i32 = 7402;
 

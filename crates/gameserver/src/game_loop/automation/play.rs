@@ -12,11 +12,11 @@ use crate::game_loop::helpers::is_dead;
 use crate::game_loop::helpers::is_playable;
 use crate::game_loop::helpers::send_to_client;
 use crate::game_loop::space::position::maybe_position;
-use crate::model::Player;
-use crate::model::components::commerce::GroundItem;
-use crate::model::components::player::AutoPlaySettings;
-use crate::model::components::space::Position;
 use crate::world::World;
+use data::model::Player;
+use data::model::components::commerce::GroundItem;
+use data::model::components::player::AutoPlaySettings;
+use data::model::components::space::Position;
 
 use crate::game_loop::combat::target;
 use crate::game_loop::helpers::client_for_player;
@@ -25,7 +25,7 @@ use crate::game_loop::space::position::region_cell_of;
 
 /// Java's pool runs every 700 ms (`TASK_DELAY`); the loop ticks at 100 ms.
 pub(crate) fn tick_period() -> u64 {
-    crate::model::ticks::ms_to_ticks(700u64)
+    data::model::ticks::ms_to_ticks(700u64)
 }
 /// `AutoPlayTaskManager.IDLE_COUNT`'s threshold — passes doing nothing before
 /// the player is nudged to a fresh spot.
@@ -61,14 +61,10 @@ pub(crate) fn handle_voiced(
         send_to_client(
             world,
             client_id,
-            crate::network::server_packets::ex_show_screen_message(TEXT, 2, 5000),
+            network::server_packets::ex_show_screen_message(TEXT, 2, 5000),
         );
         crate::game_loop::helpers::send_message(world, client_id, TEXT);
-        send_to_client(
-            world,
-            client_id,
-            crate::network::server_packets::action_failed(),
-        );
+        send_to_client(world, client_id, network::server_packets::action_failed());
         return;
     }
     if command != "play" {
@@ -167,7 +163,7 @@ pub(crate) fn stop(world: &mut World, player_oid: i32) {
     for summon in summons {
         if let Some(l) = world
             .objects
-            .get_component_mut::<crate::model::components::summons::ServitorOf>(&summon)
+            .get_component_mut::<data::model::components::summons::ServitorOf>(&summon)
         {
             l.following = true;
         }
@@ -230,7 +226,7 @@ fn send_panel(world: &World, client_id: u32, player_oid: i32) {
     send_to_client(
         world,
         client_id,
-        crate::network::server_packets::npc_html_message(0, &html),
+        network::server_packets::npc_html_message(0, &html),
     );
 }
 
@@ -286,9 +282,9 @@ pub(crate) fn on_login(world: &mut World, client_id: u32, player_oid: i32) {
         return;
     }
     if !world.cfg.auto_play.login_message.is_empty() {
-        let packet = crate::network::server_packets::creature_say(
+        let packet = network::server_packets::creature_say(
             0,
-            crate::enums::ChatType::Announcement,
+            data::enums::ChatType::Announcement,
             "AutoPlay",
             &world.cfg.auto_play.login_message,
             None,
@@ -406,12 +402,12 @@ fn run_for_player(world: &mut World, player_oid: i32) {
         .is_some_and(|p| p.sitting)
         || world
             .objects
-            .has_component::<crate::model::components::combat::Casting>(&player_oid)
+            .has_component::<data::model::components::combat::Casting>(&player_oid)
         || matches!(
             world
                 .objects
-                .get_component::<crate::model::components::combat::QueuedAction>(&player_oid),
-            Some(crate::model::components::combat::QueuedAction::Skill { .. })
+                .get_component::<data::model::components::combat::QueuedAction>(&player_oid),
+            Some(data::model::components::combat::QueuedAction::Skill { .. })
         );
     if busy {
         return;
@@ -471,11 +467,11 @@ fn assist_with_servitors(world: &mut World, player_oid: i32, target: i32) {
             || crate::game_loop::skills::abnormal::is_blocked_from_actions(world, summon)
             || world
                 .objects
-                .get_component::<crate::model::npc::NpcAi>(&summon)
-                .is_some_and(|ai| ai.intention == crate::model::npc::NpcIntention::Attack)
+                .get_component::<data::model::npc::NpcAi>(&summon)
+                .is_some_and(|ai| ai.intention == data::model::npc::NpcIntention::Attack)
             || world
                 .objects
-                .has_component::<crate::model::components::summons::SummonCastOrder>(&summon);
+                .has_component::<data::model::components::summons::SummonCastOrder>(&summon);
         if !busy {
             crate::game_loop::servitor::summon_attack(world, summon, target);
         }
@@ -490,7 +486,7 @@ fn try_sweep(world: &mut World, player_oid: i32, target: i32) -> bool {
     const SWEEPER: i32 = 42;
     let Some(npc) = world
         .objects
-        .get_component::<crate::model::npc::Npc>(&target)
+        .get_component::<data::model::npc::Npc>(&target)
     else {
         return false;
     };
@@ -506,7 +502,7 @@ fn try_sweep(world: &mut World, player_oid: i32, target: i32) -> bool {
     }
     let knows_sweeper = world
         .objects
-        .get_component::<crate::model::components::skills::SkillBook>(&player_oid)
+        .get_component::<data::model::components::skills::SkillBook>(&player_oid)
         .is_some_and(|b| b.0.contains_key(&SWEEPER));
     // `monster.checkSpoilOwner(player, false)`.
     if !knows_sweeper
@@ -563,11 +559,11 @@ fn engage(world: &mut World, player_oid: i32, target: i32, s: &AutoPlaySettings)
     // `!isAttackingNow() && !isCastingNow() && !isMoving() && !isDisabled()`.
     let attacking = world
         .objects
-        .get_component::<crate::model::components::combat::AttackState>(&player_oid)
+        .get_component::<data::model::components::combat::AttackState>(&player_oid)
         .is_some_and(|a| a.attack_end_tick > world.tick);
     let casting = world
         .objects
-        .has_component::<crate::model::components::combat::Casting>(&player_oid);
+        .has_component::<data::model::components::combat::Casting>(&player_oid);
     let disabled = is_alike_dead(world, player_oid)
         || crate::game_loop::skills::abnormal::is_blocked_from_actions(world, player_oid);
     if attacking || casting || is_moving(world, player_oid) || disabled {
@@ -576,9 +572,9 @@ fn engage(world: &mut World, player_oid: i32, target: i32, s: &AutoPlaySettings)
     let intends_attack = matches!(
         world
             .objects
-            .get_component::<crate::model::components::combat::Intent>(&player_oid),
-        Some(crate::model::components::combat::Intent(
-            crate::model::PlayerIntent::Attack { .. }
+            .get_component::<data::model::components::combat::Intent>(&player_oid),
+        Some(data::model::components::combat::Intent(
+            data::model::PlayerIntent::Attack { .. }
         ))
     );
     if !intends_attack {
@@ -616,7 +612,7 @@ fn target_in_combat(world: &World, target: i32) -> bool {
     crate::game_loop::npc::bosses::common::in_combat(world, target)
         || world
             .objects
-            .get_component::<crate::model::components::combat::AttackState>(&target)
+            .get_component::<data::model::components::combat::AttackState>(&target)
             .is_some_and(|a| a.stance_until_tick > world.tick)
 }
 
@@ -634,7 +630,7 @@ fn nudge(world: &mut World, player_oid: i32, target: i32, ranged: bool) {
     let radius_of = |oid: i32| {
         world
             .objects
-            .get_component::<crate::model::components::space::Collision>(&oid)
+            .get_component::<data::model::components::space::Collision>(&oid)
             .map_or(0.0, |c| c.radius)
     };
     let distance = if ranged {
@@ -662,7 +658,7 @@ fn move_to(world: &mut World, player_oid: i32, from: Position, dest: (i32, i32, 
         // `changeIntention(MOVE_TO, …)`.
         world
             .objects
-            .add_components(&player_oid, crate::model::components::combat::MoveToIntent);
+            .add_components(&player_oid, data::model::components::combat::MoveToIntent);
         crate::game_loop::space::position::start_move(world, cid, player_oid, from, dest, None);
     }
 }
@@ -847,9 +843,9 @@ fn follow_leader(world: &mut World, player_oid: i32, leader: i32) {
     let following = matches!(
         world
             .objects
-            .get_component::<crate::model::components::combat::Intent>(&player_oid),
-        Some(crate::model::components::combat::Intent(
-            crate::model::PlayerIntent::Follow { .. }
+            .get_component::<data::model::components::combat::Intent>(&player_oid),
+        Some(data::model::components::combat::Intent(
+            data::model::PlayerIntent::Follow { .. }
         ))
     );
     let disabled = is_alike_dead(world, player_oid)
@@ -881,7 +877,7 @@ fn mode_allows(world: &World, player_oid: i32, other: i32, mode: i32) -> bool {
         crate::game_loop::space::zones::has_zone_flag(
             world,
             other,
-            crate::data::zone_data::ZoneKind::Peace,
+            data::zone_data::ZoneKind::Peace,
         )
     };
     let attackable = || target::is_auto_attackable(world, player_oid, other);
@@ -897,7 +893,7 @@ fn mode_allows(world: &World, player_oid: i32, other: i32, mode: i32) -> bool {
 /// `setInvul(false)` — `Creature`'s constructor sets it, and only `Attackable`,
 /// `Folk`, `Tower`, `Trap`, `EffectPoint`, `SiegeFlag`, `Decoy` and `Door`
 /// clear it. What is left are the plain `Npc` subclasses.
-fn npc_is_invul(world: &World, oid: i32, t: &crate::data::npc_data::NpcTemplate) -> bool {
+fn npc_is_invul(world: &World, oid: i32, t: &data::npc_data::NpcTemplate) -> bool {
     crate::game_loop::combat::damage_message::is_invul(world, oid)
         || matches!(
             t.type_name.as_str(),
@@ -915,13 +911,13 @@ fn npc_is_invul(world: &World, oid: i32, t: &crate::data::npc_data::NpcTemplate)
 fn is_creature(world: &World, oid: i32) -> bool {
     world
         .objects
-        .has_component::<crate::model::components::stats::Vitals>(&oid)
+        .has_component::<data::model::components::stats::Vitals>(&oid)
 }
 
 fn is_moving(world: &World, oid: i32) -> bool {
     world
         .objects
-        .has_component::<crate::model::components::space::Movement>(&oid)
+        .has_component::<data::model::components::space::Movement>(&oid)
 }
 
 // --- small helpers ---------------------------------------------------------

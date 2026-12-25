@@ -4,8 +4,8 @@
 use super::*;
 use crate::game_loop::character::inventory;
 use crate::game_loop::combat::duel;
-use crate::model::components::skills::SkillBook;
-use crate::network::server_packets::{opcodes, sm_ids};
+use data::model::components::skills::SkillBook;
+use network::server_packets::{opcodes, sm_ids};
 
 const STRATEGY_GUIDE: i32 = 8871;
 const CLAN_IMPERIUM: i32 = 391;
@@ -63,7 +63,7 @@ fn a_baron_with_clan_imperium_may_form_a_channel_without_a_clan() {
     let mut rxs = three_parties(&mut world);
     world
         .objects
-        .get_component_mut::<crate::model::Player>(&3001)
+        .get_component_mut::<data::model::Player>(&3001)
         .unwrap()
         .pledge_class = 5;
     world
@@ -190,7 +190,7 @@ fn duellists(
     }
     let name = world
         .objects
-        .get_component::<crate::model::Player>(&B)
+        .get_component::<data::model::Player>(&B)
         .unwrap()
         .name
         .clone();
@@ -277,7 +277,7 @@ fn the_cube_does_not_answer_for_an_item_not_held() {
     let mut rx = ingame_player(&mut world, 1, ME, 83_400, 148_600, -3400);
     world
         .objects
-        .get_component_mut::<crate::model::Player>(&ME)
+        .get_component_mut::<data::model::Player>(&ME)
         .unwrap()
         .race = 6; // Ertheia
     world

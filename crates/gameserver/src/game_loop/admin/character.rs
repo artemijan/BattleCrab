@@ -6,10 +6,10 @@ use super::guard::{self, Guard, OrReject};
 use crate::game_loop::admin::target_player;
 use crate::game_loop::combat::target;
 use crate::game_loop::helpers;
-use crate::model::inventory::{Inventory, PaperdollSlot};
-use crate::model::{MAX_VITALITY_POINTS, MIN_VITALITY_POINTS, Player};
-use crate::network::server_packets::sm_ids;
 use crate::world::World;
+use data::model::inventory::{Inventory, PaperdollSlot};
+use data::model::{MAX_VITALITY_POINTS, MIN_VITALITY_POINTS, Player};
+use network::server_packets::sm_ids;
 
 /// `AdminExpSp`'s `//add_exp_sp <exp> <sp>` — grant exp+sp to the **targeted
 /// player**, driving the level-up path. Faithful to Java `AdminExpSp`: a
@@ -167,7 +167,7 @@ pub(super) fn admin_change_level(
             if let Some(owner) = crate::game_loop::servitor::owner_of(world, summon) {
                 if world
                     .objects
-                    .has_component::<crate::model::components::summons::PetOf>(&summon)
+                    .has_component::<data::model::components::summons::PetOf>(&summon)
                 {
                     crate::game_loop::servitor::admin_add_pet_level(
                         world,
@@ -295,7 +295,7 @@ fn set_target_reputation(world: &mut World, client_id: u32, target: i32, value: 
             world,
             target,
             sm_ids::YOUR_REPUTATION_HAS_BEEN_CHANGED_TO_S1,
-            &[crate::network::server_packets::SmParam::Int(value)],
+            &[network::server_packets::SmParam::Int(value)],
         );
     }
     let name = helpers::player_name_or_empty(world, target);
@@ -555,7 +555,7 @@ pub(super) fn admin_setclass(world: &mut World, client_id: u32, object_id: i32, 
         if let Some(p) = world.objects.get_component_mut::<Player>(&target) {
             p.original_class_id = None;
         }
-        helpers::unset_player_var(world, target, crate::model::ORIGINAL_CLASS_VAR);
+        helpers::unset_player_var(world, target, data::model::ORIGINAL_CLASS_VAR);
     }
     // Routed through the shared occupation-change mechanic, which sets the
     // active class on whichever slot is standing (base or subclass).
@@ -566,13 +566,13 @@ pub(super) fn admin_setclass(world: &mut World, client_id: u32, object_id: i32, 
     // "Sex checks": a Kamael class is male or female by id; an Ertheia is
     // always female.
     if let Some(p) = world.objects.get_component_mut::<Player>(&target) {
-        match crate::enums::Race::from_ordinal(p.race) {
-            Some(crate::enums::Race::Kamael) => match class_id {
+        match data::enums::Race::from_ordinal(p.race) {
+            Some(data::enums::Race::Kamael) => match class_id {
                 123 | 125 | 127 | 128 | 131 | 132 | 157 => p.is_female = false,
                 124 | 126 | 129 | 130 | 133 | 134 | 165 => p.is_female = true,
                 _ => {}
             },
-            Some(crate::enums::Race::Ertheia) => p.is_female = true,
+            Some(data::enums::Race::Ertheia) => p.is_female = true,
             _ => {}
         }
     }
@@ -583,7 +583,7 @@ pub(super) fn admin_setclass(world: &mut World, client_id: u32, object_id: i32, 
     crate::game_loop::skills::effects::expire_buffs_where(world, target, |_, _| true);
     if let Some(book) = world
         .objects
-        .get_component_mut::<crate::model::components::skills::SkillBook>(&target)
+        .get_component_mut::<data::model::components::skills::SkillBook>(&target)
     {
         book.0.clear();
     }
@@ -619,7 +619,7 @@ pub(super) fn admin_set_title(world: &mut World, client_id: u32, object_id: i32,
     };
     if let Some(p) = world.objects.get_component_mut::<Player>(&target) {
         // `setTitle`: over 21 characters keeps the first 20.
-        p.title = crate::model::player_title(title);
+        p.title = data::model::player_title(title);
     }
     helpers::send_text(world, target, "Your title has been changed by a GM");
     crate::game_loop::character::player_info::broadcast_user_info(world, target);
@@ -756,8 +756,8 @@ fn set_enchant(world: &mut World, client_id: u32, object_id: i32, slot: Paperdol
     if world.cfg.character.over_enchant_protection && !target_is_gm {
         let e = &world.data.enchant;
         let (max, kind) = match type2 {
-            crate::data::item_data::TYPE2_WEAPON => (e.max_weapon_enchant, "weapon"),
-            crate::data::item_data::TYPE2_ACCESSORY => (e.max_accessory_enchant, "accessory"),
+            data::item_data::TYPE2_WEAPON => (e.max_weapon_enchant, "weapon"),
+            data::item_data::TYPE2_ACCESSORY => (e.max_accessory_enchant, "accessory"),
             _ => (e.max_armor_enchant, "armor"),
         };
         if value > max {
@@ -895,7 +895,7 @@ pub(super) fn admin_set_element(
     slot: PaperdollSlot,
     args: &[&str],
 ) {
-    use crate::model::stats::Element;
+    use data::model::stats::Element;
     // `AttributeType.findByName`: any case, `NONE` included.
     let element = args.first().and_then(|name| {
         if name.eq_ignore_ascii_case("none") {
@@ -940,7 +940,7 @@ pub(super) fn admin_set_element(
     let Some(item) = worn else {
         return;
     };
-    let show = |el: Option<Element>, attrs: &crate::model::attributes::ItemAttributes| {
+    let show = |el: Option<Element>, attrs: &data::model::attributes::ItemAttributes| {
         el.and_then(|el| {
             attrs
                 .get(el)

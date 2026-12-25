@@ -8,11 +8,11 @@
 //! survive a restart, with the right amount of lifetime left.
 
 use super::*;
-use crate::db::GroundItemRow;
 use crate::game_loop::character::inventory;
 use crate::game_loop::items::ground_items;
-use crate::model::components::commerce::GroundItem;
-use crate::model::components::space::Position;
+use data::model::components::commerce::GroundItem;
+use data::model::components::space::Position;
+use db::GroundItemRow;
 
 /// `Adena` — stackable, and in the real item table.
 const STACKABLE: i32 = 57;
@@ -21,7 +21,7 @@ const NON_STACKABLE: i32 = 687;
 
 fn ground_world() -> (World, db::CmdRx) {
     let (mut world, _tx, db_rx, _link) = test_world();
-    world.data.item_data = crate::data::dist::items_owned();
+    world.data.item_data = data::dist::items_owned();
     world.cfg.general.save_dropped_item = true;
     // `add_inventory_item` allocates from the runtime id pool, which a fresh
     // test world leaves empty.
@@ -58,7 +58,7 @@ fn a_stored_ground_item_comes_back_where_it_lay() {
 
     ground_items::store_all(&mut world);
     let rows = match db_rx.try_recv() {
-        Ok(crate::db::DbCommand::StoreGroundItems { items }) => items,
+        Ok(db::DbCommand::StoreGroundItems { items }) => items,
         _ => panic!("expected a StoreGroundItems command"),
     };
     assert_eq!(rows.len(), 1);
@@ -255,7 +255,7 @@ fn update_items_on_char_store_selects_whether_the_save_carries_items() {
         crate::game_loop::net::store_player_now(&mut world, 100);
         let save = loop {
             match db_rx.try_recv() {
-                Ok(crate::db::DbCommand::StorePlayer { save }) => break save,
+                Ok(db::DbCommand::StorePlayer { save }) => break save,
                 Ok(_) => continue,
                 Err(_) => panic!("no StorePlayer queued"),
             }

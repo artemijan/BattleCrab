@@ -105,7 +105,7 @@ impl QuestScript for Q00747DefendingTheForsakenPlains {
     fn on_talk(&self, ctx: &mut QuestCtx) -> Option<String> {
         ctx.ensure_qs();
         if ctx.is_completed() {
-            ctx.set_state(crate::model::quest::state::CREATED);
+            ctx.set_state(data::model::quest::state::CREATED);
             return Some(ctx.no_quest_html());
         }
         let page = if ctx.is_created() {

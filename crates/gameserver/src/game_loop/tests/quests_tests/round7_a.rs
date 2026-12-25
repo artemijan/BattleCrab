@@ -10,7 +10,7 @@ use super::*;
 fn create_quest(world: &mut World, quest: &str) {
     world
         .objects
-        .get_component_mut::<crate::model::components::social::Quests>(&PLAYER)
+        .get_component_mut::<data::model::components::social::Quests>(&PLAYER)
         .unwrap()
         .0
         .entry(quest.to_string())

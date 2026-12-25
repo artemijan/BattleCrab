@@ -6,8 +6,8 @@
 
 use super::q10317_orbis_witch::QUEST_NAME as ORBIS_WITCH;
 use crate::game_loop::quests::{QuestCtx, QuestScript, QuestType};
-use crate::model::quest::state;
-use crate::network::server_packets::quest_sounds;
+use data::model::quest::state;
+use network::server_packets::quest_sounds;
 
 const QUEST_NAME: &str = "Q00462_StuffedAncientHeroes";
 

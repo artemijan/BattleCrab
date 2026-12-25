@@ -15,13 +15,13 @@
 //! is *this* task being active, while `Creature.moveToLocation`'s `isInWater`
 //! local is the zone predicate (see [`crate::game_loop::space::position::is_in_water`]).
 
-use crate::data::zone_data::ZoneKind;
 use crate::game_loop::helpers::is_dead;
-use crate::model::Player;
-use crate::model::components::space::WaterTask;
-use crate::model::components::stats::Vitals;
-use crate::network::server_packets::{self, SmParam, sm_ids};
 use crate::world::World;
+use data::model::Player;
+use data::model::components::space::WaterTask;
+use data::model::components::stats::Vitals;
+use data::zone_data::ZoneKind;
+use network::server_packets::{self, SmParam, sm_ids};
 
 use crate::game_loop::helpers::{send_sm_to_player, send_to_player};
 
@@ -47,7 +47,7 @@ const DEFAULT_BASE_BREATH: i32 = 100;
 /// 60 000 ms itself (Interlude's `getValue(BREATH, 60000)`), which made the
 /// class base 100 % for everyone and a `DIFF` worth milliseconds.
 pub(crate) fn breath_ms(world: &World, object_id: i32) -> u64 {
-    use crate::model::stats::Stat;
+    use data::model::stats::Stat;
     let base_breath = world
         .objects
         .get_component::<Player>(&object_id)
@@ -55,9 +55,9 @@ pub(crate) fn breath_ms(world: &World, object_id: i32) -> u64 {
         .map_or(DEFAULT_BASE_BREATH, |t| t.base_breath) as f64;
     let percent = world
         .objects
-        .get_component::<crate::model::components::stats::StatModifiers>(&object_id)
+        .get_component::<data::model::components::stats::StatModifiers>(&object_id)
         .map_or(base_breath, |mods| {
-            crate::model::stat_finalize::finalize(mods, Stat::Breath, base_breath)
+            data::model::stat_finalize::finalize(mods, Stat::Breath, base_breath)
         });
     ((BREATH_BASE_MS as f64 * percent / 100.0) as i32).max(0) as u64
 }

@@ -7,7 +7,7 @@
 //! over all jewels at once.
 
 use crate::game_loop::quests::{QuestCtx, QuestScript};
-use crate::network::server_packets::quest_sounds;
+use network::server_packets::quest_sounds;
 
 const GABRIELLE: i32 = 30753;
 const KENDRA: i32 = 30851;

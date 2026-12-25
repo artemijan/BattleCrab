@@ -356,12 +356,12 @@ fn without_the_toggle_a_pet_charges_nothing() {
 const BEAST_SPIRITSHOT: i32 = 6646;
 
 fn register_beast_spiritshot(world: &mut World) {
-    let mut t = crate::data::item_data::template::ItemTemplate::default();
+    let mut t = data::item_data::template::ItemTemplate::default();
     t.item_id = BEAST_SPIRITSHOT;
     t.name = "Beast Spiritshot".into();
     t.is_stackable = true;
-    t.handler = crate::data::item_data::kinds::ItemHandler::BeastSpiritShot;
-    t.default_action = crate::data::item_data::kinds::ActionType::SummonSpiritshot;
+    t.handler = data::item_data::kinds::ItemHandler::BeastSpiritShot;
+    t.default_action = data::item_data::kinds::ActionType::SummonSpiritshot;
     world.data.item_data.insert_for_test(t);
     let World { data, objects, .. } = world;
     objects
@@ -624,12 +624,12 @@ fn retiring_one_shot_kind_leaves_the_other_armed() {
 /// servitor's stay at a flat 1.
 #[test]
 fn a_servitors_shot_bonus_ignores_its_owners_weapon() {
-    use crate::data::item_data::SLOT_R_HAND;
-    use crate::data::item_data::kinds::ItemKind;
-    use crate::data::item_data::template::ItemStats;
     use crate::game_loop::combat::shots_bonus_of;
-    use crate::model::inventory::Inventory;
-    use crate::model::stats::Stat;
+    use data::item_data::SLOT_R_HAND;
+    use data::item_data::kinds::ItemKind;
+    use data::item_data::template::ItemStats;
+    use data::model::inventory::Inventory;
+    use data::model::stats::Stat;
 
     const SWORD: i32 = 541;
     const SWORD_OID: i32 = 9411;
@@ -666,7 +666,7 @@ fn a_servitors_shot_bonus_ignores_its_owners_weapon() {
         inv.equip_item(
             &data.item_data,
             SWORD_OID,
-            crate::model::inventory::OpenSlots::BEFORE_ENTER_WORLD,
+            data::model::inventory::OpenSlots::BEFORE_ENTER_WORLD,
         );
         inv.set_item_enchant(SWORD_OID, 10);
     }

@@ -18,12 +18,12 @@ use crate::game_loop::helpers::{send_message, send_sm_bare_to_client};
 use crate::game_loop::net::broadcast;
 use crate::game_loop::space::position::maybe_position;
 use crate::game_loop::time::TICKS_PER_SECOND;
-use crate::model::Player;
-use crate::model::components::space::Collision;
-use crate::model::inventory::{Inventory, PaperdollSlot};
-use crate::model::skill::target::OperateType;
-use crate::network::server_packets::{self, sm_ids};
 use crate::world::World;
+use data::model::Player;
+use data::model::components::space::Collision;
+use data::model::inventory::{Inventory, PaperdollSlot};
+use data::model::skill::target::OperateType;
+use network::server_packets::{self, sm_ids};
 
 /// The fixed npc ids `AdminRide` mounts (Java `petRideId`), with their
 /// `MountType` ordinal (1 strider, 2 wyvern, 3 wolf).
@@ -127,7 +127,7 @@ pub(crate) fn mount_player(world: &mut World, target: i32, npc_id: i32, mount_ty
         .and_then(|pet| {
             world
                 .objects
-                .get_component::<crate::model::components::summons::PetOf>(&pet)
+                .get_component::<data::model::components::summons::PetOf>(&pet)
         })
         .map(|p| p.level);
     mount_at_level(world, target, npc_id, mount_type, true, pet_level)
@@ -195,7 +195,7 @@ fn mount_at_level(
             .is_some_and(|p| p.is_noble)
         && let Some(o) = world
             .objects
-            .get_component_mut::<crate::model::components::skills::OptionSkills>(&target)
+            .get_component_mut::<data::model::components::skills::OptionSkills>(&target)
     {
         o.0.insert(STRIDER_SIEGE_ASSAULT, 1);
     }
@@ -322,7 +322,7 @@ pub(crate) fn dismount(world: &mut World, target: i32) {
         .data
         .zone_data
         .zones_at(pos.x, pos.y, pos.z - 300)
-        .any(|z| z.kind == crate::data::zone_data::ZoneKind::Water);
+        .any(|z| z.kind == data::zone_data::ZoneKind::Water);
     if !water_below {
         // Java's guard here is `isInWater()` — the *drowning task*, not the
         // zone flag (`Player.isInWater()` returns `_taskWater != null`). They
@@ -344,7 +344,7 @@ pub(crate) fn dismount(world: &mut World, target: i32) {
         // brings the wyvern down from any height there.
         let no_landing = world
             .objects
-            .get_component::<crate::model::components::space::ZoneFlags>(&target)
+            .get_component::<data::model::components::space::ZoneFlags>(&target)
             .is_some_and(|f| f.in_no_landing);
         if !no_landing && world.geo.get_height(pos.x, pos.y, pos.z) + 300 < pos.z {
             if let Some(cid) = client {
@@ -378,7 +378,7 @@ pub(crate) fn dismount(world: &mut World, target: i32) {
     // Assault, which otherwise stays until logout.
     if let Some(o) = world
         .objects
-        .get_component_mut::<crate::model::components::skills::OptionSkills>(&target)
+        .get_component_mut::<data::model::components::skills::OptionSkills>(&target)
     {
         o.0.remove(&STRIDER_SIEGE_ASSAULT);
     }
@@ -413,7 +413,7 @@ pub(crate) fn store_pet_food(world: &mut World, target: i32) {
     if collar != 0
         && let Some(pets) = world
             .objects
-            .get_component_mut::<crate::model::components::summons::PlayerPets>(&target)
+            .get_component_mut::<data::model::components::summons::PlayerPets>(&target)
         && let Some(row) = pets.0.get_mut(&collar)
     {
         row.fed = feed;
@@ -429,7 +429,7 @@ const NO_LANDING_DISMOUNT_DELAY_TICKS: u64 = 5 * TICKS_PER_SECOND;
 /// zone's delay (`Player.enteredNoLanding` → `DismountTask`). Leaving it on a
 /// wyvern cancels the task (`exitedNoLanding`).
 pub(crate) fn on_no_landing_change(world: &mut World, object_id: i32, inside: bool) {
-    use crate::model::components::space::ZoneFlags;
+    use data::model::components::space::ZoneFlags;
     const MOUNT_WYVERN: u8 = 2;
     let wyvern = world
         .objects
@@ -469,7 +469,7 @@ pub(crate) fn entered_no_landing(world: &mut World, object_id: i32) {
     let due = world.tick + NO_LANDING_DISMOUNT_DELAY_TICKS;
     let Some(f) = world
         .objects
-        .get_component_mut::<crate::model::components::space::ZoneFlags>(&object_id)
+        .get_component_mut::<data::model::components::space::ZoneFlags>(&object_id)
     else {
         return;
     };
@@ -492,7 +492,7 @@ pub(crate) fn entered_no_landing(world: &mut World, object_id: i32) {
 pub(crate) fn exited_no_landing(world: &mut World, object_id: i32) {
     if let Some(f) = world
         .objects
-        .get_component_mut::<crate::model::components::space::ZoneFlags>(&object_id)
+        .get_component_mut::<data::model::components::space::ZoneFlags>(&object_id)
     {
         f.no_landing_dismount_due = 0;
     }
@@ -503,7 +503,7 @@ pub(crate) fn exited_no_landing(world: &mut World, object_id: i32) {
 pub(crate) fn handle_no_landing_dismount(world: &mut World, player_oid: i32, due: u64) {
     let Some(f) = world
         .objects
-        .get_component_mut::<crate::model::components::space::ZoneFlags>(&player_oid)
+        .get_component_mut::<data::model::components::space::ZoneFlags>(&player_oid)
     else {
         return;
     };
@@ -542,7 +542,7 @@ fn broadcast_ride(world: &World, target: i32, mounted: bool) {
 pub(crate) fn in_active_siege(world: &World, object_id: i32) -> bool {
     world
         .objects
-        .get_component::<crate::model::components::space::ZoneFlags>(&object_id)
+        .get_component::<data::model::components::space::ZoneFlags>(&object_id)
         .is_some_and(|f| f.in_active_siege)
 }
 
@@ -582,7 +582,7 @@ fn live_pet_feed(world: &World, target: i32) -> Option<i32> {
         .and_then(|pet| {
             world
                 .objects
-                .get_component::<crate::model::components::summons::PetOf>(&pet)
+                .get_component::<data::model::components::summons::PetOf>(&pet)
         })
         .map(|p| p.fed)
 }
@@ -720,7 +720,7 @@ pub(crate) fn handle_mount_feed_tick(world: &mut World, target: i32, due: u64) {
 fn feed_consume(world: &World, target: i32) -> i32 {
     let attacking = world
         .objects
-        .get_component::<crate::model::components::combat::AttackState>(&target)
+        .get_component::<data::model::components::combat::AttackState>(&target)
         .is_some_and(|a| a.attack_end_tick > world.tick);
     mount_level_row(world, target).map_or(1, |row| {
         if attacking {
@@ -738,7 +738,7 @@ fn max_feed(world: &World, target: i32) -> Option<i32> {
 }
 
 /// The mount's `<level>` row, at the *mount's* level (Java `getPetLevelData`).
-fn mount_level_row(world: &World, target: i32) -> Option<&crate::data::pet_data::PetLevel> {
+fn mount_level_row(world: &World, target: i32) -> Option<&data::pet_data::PetLevel> {
     let p = world.objects.get_component::<Player>(&target)?;
     world
         .data

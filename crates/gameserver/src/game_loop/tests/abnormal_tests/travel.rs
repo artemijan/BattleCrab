@@ -58,7 +58,7 @@ fn chant_of_gate_recalls_the_party_but_not_someone_in_combat() {
 /// skill 2213 alone carries 22 towns, one per level.
 #[test]
 fn every_destination_escape_scroll_now_carries_a_teleport() {
-    use crate::model::skill::effects::SkillEffect as E;
+    use data::model::skill::effects::SkillEffect as E;
 
     let skills = dist::skills();
     // Two levels of the same scroll must give two *different* destinations.

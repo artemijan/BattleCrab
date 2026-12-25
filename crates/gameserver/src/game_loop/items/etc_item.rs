@@ -4,18 +4,18 @@
 use super::charge_fish_shot;
 use super::charge_shot;
 use super::destroy_item_by_id;
-use crate::data::item_data::kinds::{ActionType, ItemHandler};
 use crate::game_loop::skills::item_skills;
 use crate::game_loop::space::position::maybe_position;
 use crate::game_loop::{helpers, npc, skills};
+use data::item_data::kinds::{ActionType, ItemHandler};
 
 use crate::game_loop::character::inventory;
 use crate::game_loop::net::broadcast;
-use crate::model::inventory::Inventory;
-use crate::network::server_packets;
-use crate::network::server_packets::SmParam;
-use crate::network::server_packets::sm_ids;
 use crate::world::World;
+use data::model::inventory::Inventory;
+use network::server_packets;
+use network::server_packets::SmParam;
+use network::server_packets::sm_ids;
 use tracing::warn;
 
 /// The `EtcItem` branch of `UseItem.runImpl` (Java:
@@ -116,7 +116,7 @@ pub(crate) fn use_etc_item(
                 crate::game_loop::helpers::send_to_client(
                     world,
                     client_id,
-                    crate::network::server_packets::ex_change_nickname_ncolor(item_id),
+                    network::server_packets::ex_change_nickname_ncolor(item_id),
                 );
             }
             true
@@ -234,7 +234,7 @@ fn use_charm_of_courage(
         .map_or(0, |t| t.crystal_type.level());
     let level = world
         .objects
-        .get_component::<crate::model::Player>(&object_id)
+        .get_component::<data::model::Player>(&object_id)
         .map_or(0, |p| p.level);
     let band = match level {
         ..20 => 0,
@@ -258,7 +258,7 @@ fn use_charm_of_courage(
     destroy_used_item(world, object_id, item_object_id);
     world
         .objects
-        .add_components(&object_id, crate::model::components::player::CharmOfCourage);
+        .add_components(&object_id, data::model::components::player::CharmOfCourage);
     helpers::send_etc_status_update(world, client_id, object_id);
     true
 }
@@ -274,7 +274,7 @@ fn use_harvester(world: &mut World, client_id: u32, object_id: i32, item_object_
             npc::npc_template(world, target).is_some_and(|t| t.is_monster())
                 && world
                     .objects
-                    .get_component::<crate::model::components::stats::Vitals>(&target)
+                    .get_component::<data::model::components::stats::Vitals>(&target)
                     .is_some_and(|v| v.dead)
         });
     if !dead_monster {
@@ -290,11 +290,11 @@ fn use_harvester(world: &mut World, client_id: u32, object_id: i32, item_object_
 /// `isAllSkillsDisabled()` is `all_skills_disabled`, and an in-flight cast is
 /// the `Casting` component.
 fn summon_item_allowed(world: &mut World, client_id: u32, object_id: i32) -> bool {
-    use crate::network::server_packets::sm_ids;
+    use network::server_packets::sm_ids;
     if !crate::game_loop::client::flood::gate(
         world,
         client_id,
-        crate::config::flood_protector::FloodAction::ItemPetSummon,
+        data::config::flood_protector::FloodAction::ItemPetSummon,
     ) {
         return false;
     }
@@ -311,7 +311,7 @@ fn summon_item_allowed(world: &mut World, client_id: u32, object_id: i32) -> boo
     if crate::game_loop::skills::abnormal::all_skills_disabled(world, object_id)
         || world
             .objects
-            .has_component::<crate::model::components::combat::Casting>(&object_id)
+            .has_component::<data::model::components::combat::Casting>(&object_id)
     {
         return false;
     }
@@ -323,15 +323,15 @@ fn summon_item_allowed(world: &mut World, client_id: u32, object_id: i32) -> boo
     // rider is already using theirs.
     let mounted = world
         .objects
-        .get_component::<crate::model::Player>(&object_id)
-        .is_some_and(crate::model::Player::is_mounted);
+        .get_component::<data::model::Player>(&object_id)
+        .is_some_and(data::model::Player::is_mounted);
     if mounted || crate::game_loop::servitor::pet_of(world, object_id).is_some() {
         helpers::send_sm_bare_to_client(world, client_id, sm_ids::YOU_ALREADY_HAVE_A_PET);
         return false;
     }
     if world
         .objects
-        .get_component::<crate::model::components::combat::AttackState>(&object_id)
+        .get_component::<data::model::components::combat::AttackState>(&object_id)
         .is_some_and(|st| st.attack_end_tick > world.tick)
     {
         helpers::send_sm_bare_to_client(world, client_id, sm_ids::YOU_CANNOT_SUMMON_DURING_COMBAT);
@@ -389,7 +389,7 @@ fn show_item_html(world: &mut World, client_id: u32, object_id: i32, item_object
 /// `handlers/itemhandlers/RollingDice` — roll 1–6 and land the die in front of
 /// the roller.
 fn roll_dice(world: &mut World, client_id: u32, object_id: i32, item_object_id: i32) -> bool {
-    use crate::network::server_packets::sm_ids;
+    use network::server_packets::sm_ids;
     let Some(item_id) = inventory::item_id_of(world, object_id, item_object_id) else {
         return false;
     };
@@ -406,7 +406,7 @@ fn roll_dice(world: &mut World, client_id: u32, object_id: i32, item_object_id: 
     if !crate::game_loop::client::flood::gate(
         world,
         client_id,
-        crate::config::flood_protector::FloodAction::RollDice,
+        data::config::flood_protector::FloodAction::RollDice,
     ) {
         helpers::send_sm_bare_to_client(
             world,
@@ -448,7 +448,7 @@ fn roll_dice(world: &mut World, client_id: u32, object_id: i32, item_object_id: 
     let in_peace = crate::game_loop::space::zones::has_zone_flag(
         world,
         object_id,
-        crate::data::zone_data::ZoneKind::Peace,
+        data::zone_data::ZoneKind::Peace,
     );
     if in_peace {
         broadcast::broadcast_from(world, object_id, &sm);
@@ -467,7 +467,7 @@ fn roll_dice(world: &mut World, client_id: u32, object_id: i32, item_object_id: 
 /// (`RequestPetUseItem` → `servitor::handle_pet_use_item`), which was ported
 /// with G29; only this half was missing.
 fn feed_mount(world: &mut World, _client_id: u32, object_id: i32, item_object_id: i32) {
-    use crate::network::server_packets::sm_ids;
+    use network::server_packets::sm_ids;
     let Some(item_id) = inventory::item_id_of(world, object_id, item_object_id) else {
         return;
     };
@@ -479,7 +479,7 @@ fn feed_mount(world: &mut World, _client_id: u32, object_id: i32, item_object_id
         };
         let mount_npc_id = world
             .objects
-            .get_component::<crate::model::Player>(&object_id)
+            .get_component::<data::model::Player>(&object_id)
             .filter(|p| p.is_mounted())
             .map(|p| p.mount_npc_id)
             .unwrap_or(0);
@@ -565,8 +565,8 @@ fn feed_mount(world: &mut World, _client_id: u32, object_id: i32, item_object_id
 /// The sow-location gate (`seed.getCastleId() == target.getTaxCastle()`) is
 /// honored, `THIS_SEED_MAY_NOT_BE_SOWN_HERE` included.
 fn use_seed_item(world: &mut World, client_id: u32, object_id: i32, item_object_id: i32) {
-    use crate::model::npc::Npc;
-    use crate::network::server_packets::sm_ids;
+    use data::model::npc::Npc;
+    use network::server_packets::sm_ids;
 
     if !world.cfg.general.allow_manor {
         return;
@@ -600,7 +600,7 @@ fn use_seed_item(world: &mut World, client_id: u32, object_id: i32, item_object_
     }
     let dead = world
         .objects
-        .get_component::<crate::model::components::stats::Vitals>(&target_oid)
+        .get_component::<data::model::components::stats::Vitals>(&target_oid)
         .map(|v| v.dead)
         .unwrap_or(true);
     if dead {
@@ -656,9 +656,9 @@ pub(crate) fn use_item_by_object_id(
 fn use_item_skills(world: &mut World, client_id: u32, object_id: i32, item_object_id: i32) -> bool {
     use crate::game_loop::skills::cast::{resolve_cast_target, set_skill_reuse, start_casting};
     use crate::game_loop::skills::effects::apply_skill_effects;
-    use crate::model::Player;
-    use crate::model::components::combat::Casting;
-    use crate::model::skill::target::TargetType;
+    use data::model::Player;
+    use data::model::components::combat::Casting;
+    use data::model::skill::target::TargetType;
 
     let (item_id, item_skills, immediate_effect, ex_immediate_effect, default_action, item_potion) = {
         let Some(inventory) = world.objects.get_component::<Inventory>(&object_id) else {
@@ -678,8 +678,8 @@ fn use_item_skills(world: &mut World, client_id: u32, object_id: i32, item_objec
             template.default_action,
             matches!(
                 template.etc_item_type,
-                crate::data::item_data::kinds::EtcItemType::Potion
-                    | crate::data::item_data::kinds::EtcItemType::Elixir
+                data::item_data::kinds::EtcItemType::Potion
+                    | data::item_data::kinds::EtcItemType::Elixir
             ),
         )
     };
@@ -744,7 +744,7 @@ fn use_item_skills(world: &mut World, client_id: u32, object_id: i32, item_objec
         let summons_pet = skill
             .effects
             .iter()
-            .any(|e| matches!(e, crate::model::skill::effects::SkillEffect::SummonPet));
+            .any(|e| matches!(e, data::model::skill::effects::SkillEffect::SummonPet));
         if !summons_pet {
             let target = crate::game_loop::combat::target::current(world, object_id).unwrap_or(0);
             if let Err(refusal) =
@@ -763,7 +763,7 @@ fn use_item_skills(world: &mut World, client_id: u32, object_id: i32, item_objec
         // skill in silence.
         let skill_left_ms = world
             .objects
-            .get_component::<crate::model::components::skills::Reuses>(&object_id)
+            .get_component::<data::model::components::skills::Reuses>(&object_id)
             .and_then(|r| r.0.get(&skill.reuse_key()))
             .filter(|r| r.until_tick > world.tick)
             .map_or(0, |r| (r.until_tick - world.tick) as i64 * 100);
@@ -837,7 +837,7 @@ fn use_item_skills(world: &mut World, client_id: u32, object_id: i32, item_objec
             let casting = world.objects.has_component::<Casting>(&object_id);
             let mid_swing = world
                 .objects
-                .get_component::<crate::model::components::combat::AttackState>(&object_id)
+                .get_component::<data::model::components::combat::AttackState>(&object_id)
                 .is_some_and(|st| st.attack_end_tick > world.tick);
             if casting || mid_swing {
                 let scroll = world
@@ -846,7 +846,7 @@ fn use_item_skills(world: &mut World, client_id: u32, object_id: i32, item_objec
                     .and_then(|inv| inv.by_object_id(item_object_id))
                     .and_then(|it| world.data.item_data.get(it.item_id))
                     .is_some_and(|t| {
-                        t.etc_item_type == crate::data::item_data::kinds::EtcItemType::Scroll
+                        t.etc_item_type == data::item_data::kinds::EtcItemType::Scroll
                     });
                 if item_potion || scroll || !casting {
                     helpers::send_action_failed(world, client_id);

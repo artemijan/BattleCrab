@@ -22,8 +22,8 @@
 use crate::game_loop::npc::{npc_id_of, npc_template};
 use crate::game_loop::quests::{QuestCtx, QuestScript};
 use crate::game_loop::space::distance::distance_2d;
-use crate::model::components::combat::DistrustTarget;
-use crate::network::server_packets::play_npc_voice;
+use data::model::components::combat::DistrustTarget;
+use network::server_packets::play_npc_voice;
 
 pub const TEMPLATE_ID: i32 = 271;
 const QUEST: &str = "Q10555_ChargeAtAntharas";

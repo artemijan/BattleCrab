@@ -40,9 +40,9 @@ fn siege_zone_makes_participants_attackable_only_during_siege() {
 #[test]
 fn siege_start_evicts_non_owners_to_town() {
     use model::clan::{Clan, ClanMember};
-    const ROOT: &str = crate::data::DIST_GAME;
+    const ROOT: &str = data::DIST_GAME;
     let (mut world, ..) = test_world();
-    world.data.map_region = crate::data::MapRegionData::load_from(ROOT).into();
+    world.data.map_region = data::MapRegionData::load_from(ROOT).into();
     insert_siege_zone(&mut world, 3, 0, 1000, 0, 1000);
     world.castles = vec![castle_row(3, "Giran")];
     world.sieges.insert(3, siege_with_attacker(3));
@@ -117,7 +117,7 @@ fn siege_spawns_and_despawns_the_stationed_guards() {
     world
         .data
         .npc_data
-        .insert_for_test(crate::data::npc_data::default_template(35085));
+        .insert_for_test(data::npc_data::default_template(35085));
     let mut siege = Siege::new(3);
     siege.add_clan(700, model::siege::SiegeClanType::Attacker);
     world.sieges.insert(3, siege);
@@ -174,7 +174,7 @@ fn siege_defender_respawns_at_castle_on_to_castle() {
     // The castle's owner restart point (from castle_hall.xml).
     world.data.residence_restart_points.insert(
         3,
-        crate::data::castle_zone_data::CastleRespawnPoints {
+        data::castle_zone_data::CastleRespawnPoints {
             spawn: vec![(500, 600, 100)],
             ..Default::default()
         },
@@ -439,7 +439,7 @@ fn ending_a_siege_clears_only_its_own_clans_counters() {
     use model::siege::SiegeClanType::{Attacker, DefenderPending, Owner};
     let mut world = siege_sides_world(Owner, Attacker);
     // `endSiege` sends the field's non-owners to town.
-    world.data.map_region = crate::data::MapRegionData::load_from(crate::data::DIST_GAME).into();
+    world.data.map_region = data::MapRegionData::load_from(data::DIST_GAME).into();
     world
         .sieges
         .get_mut(&3)
@@ -565,7 +565,7 @@ fn ending_a_siege_clears_the_roster() {
 /// date is booked two weeks on (audit 1.5) and announced (audit 1.7).
 #[test]
 fn a_siege_nobody_attacks_is_called_off() {
-    use crate::data::siege_data::SiegeScheduleEntry;
+    use data::siege_data::SiegeScheduleEntry;
     const DAY: i64 = 86_400_000;
     const HOUR: i64 = 3_600_000;
     // 1970-01-04 was a Sunday; the bell rings at 16:00 that day.
@@ -702,9 +702,9 @@ fn the_siege_bells_are_silent() {
 /// observer mode where they are.
 #[test]
 fn the_bell_leaves_the_jailed_and_observers_alone() {
-    const ROOT: &str = crate::data::DIST_GAME;
+    const ROOT: &str = data::DIST_GAME;
     let (mut world, ..) = owned_castle_before_the_bell();
-    world.data.map_region = crate::data::MapRegionData::load_from(ROOT).into();
+    world.data.map_region = data::MapRegionData::load_from(ROOT).into();
     let _j = ingame_player(&mut world, 3, 4003, 600, 600, 0);
     let _o = ingame_player(&mut world, 4, 4004, 610, 610, 0);
     world
@@ -714,7 +714,7 @@ fn the_bell_leaves_the_jailed_and_observers_alone() {
         .jailed = true;
     world.objects.add_components(
         &4004,
-        crate::model::components::player::Observing {
+        data::model::components::player::Observing {
             return_pos: (610, 610, 0),
         },
     );
@@ -734,7 +734,7 @@ fn the_bell_leaves_the_jailed_and_observers_alone() {
 /// a *deactivated* combat zone: told so, but not PvP-flagged.
 #[test]
 fn the_owners_are_not_flagged_when_the_siege_ends() {
-    use crate::model::components::combat::PvpState;
+    use data::model::components::combat::PvpState;
     let (mut world, mut rx, _attacker_rx) = owned_castle_before_the_bell();
     crate::game_loop::siege::start_siege(&mut world, 3, 0);
     drain(&mut rx);

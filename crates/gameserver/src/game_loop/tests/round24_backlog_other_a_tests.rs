@@ -3,15 +3,15 @@
 
 use super::*;
 
-use crate::data::item_data::kinds::{ItemKind, WeaponType};
-use crate::model::components::combat::AttackState;
-use crate::model::components::space::InstanceId;
-use crate::model::inventory::Inventory;
-use crate::network::server_packets::sm_ids;
+use data::item_data::kinds::{ItemKind, WeaponType};
+use data::model::components::combat::AttackState;
+use data::model::components::space::InstanceId;
+use data::model::inventory::Inventory;
+use network::server_packets::sm_ids;
 
 /// An aggressive monster that would notice anyone in range.
 fn watcher(world: &mut World, id: i32) {
-    let mut t = crate::data::npc_data::default_template(id);
+    let mut t = data::npc_data::default_template(id);
     t.type_name = "Monster".into();
     t.name = "Watcher".into();
     t.level = 20;
@@ -79,7 +79,7 @@ fn archer_hit(cancel_by_hit: (bool, bool)) -> (World, Vec<Vec<u8>>) {
         .insert_for_test(super::skill_shield_tests::gear(
             BOW_ID,
             ItemKind::Weapon,
-            crate::data::item_data::SLOT_LR_HAND,
+            data::item_data::SLOT_LR_HAND,
         ));
     world
         .data
@@ -92,7 +92,7 @@ fn archer_hit(cancel_by_hit: (bool, bool)) -> (World, Vec<Vec<u8>>) {
         inv.equip_item(
             &data.item_data,
             oid,
-            crate::model::inventory::OpenSlots::BEFORE_ENTER_WORLD,
+            data::model::inventory::OpenSlots::BEFORE_ENTER_WORLD,
         );
     }
     let tick = world.tick;
@@ -212,7 +212,7 @@ fn a_monster_jumping_layers_mid_walk_goes_home() {
     let tick = world.tick;
     world.objects.add_components(
         &NPC_OID,
-        Movement(crate::model::movement::MoveData {
+        Movement(data::model::movement::MoveData {
             start_x: 1000,
             start_y: 1000,
             start_z: 0,

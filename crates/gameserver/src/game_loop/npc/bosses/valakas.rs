@@ -20,9 +20,9 @@ use crate::game_loop::space::position::maybe_position;
 use crate::game_loop::{helpers, skills};
 
 use crate::game_loop::time::TICKS_PER_SECOND;
-use crate::model::components::space::Position;
 use crate::scheduler::ScheduledTask;
 use crate::world::World;
+use data::model::components::space::Position;
 
 pub const VALAKAS: i32 = 29028;
 
@@ -102,7 +102,7 @@ pub(crate) fn on_valakas_attacked(
     let attacker_oid = crate::game_loop::combat::pvp::acting_player(world, hitter_oid);
     if world
         .objects
-        .get_component::<crate::model::Player>(&attacker_oid)
+        .get_component::<data::model::Player>(&attacker_oid)
         .is_none()
     {
         return AttackVerdict::Allowed;
@@ -232,7 +232,7 @@ fn call_skill_ai(world: &mut World, valakas_oid: i32) {
     // Don't stomp on an in-progress cast (Java `npc.isCastingNow()`).
     if world
         .objects
-        .has_component::<crate::model::components::combat::Casting>(&valakas_oid)
+        .has_component::<data::model::components::combat::Casting>(&valakas_oid)
     {
         return;
     }
@@ -335,8 +335,8 @@ fn choose_skill(world: &mut World, valakas_oid: i32) -> i32 {
 /// but no pet and nobody invisible, or `0`. Not only those in the lair: a
 /// summon is as good a victim as its owner.
 fn random_target(world: &mut World, valakas_oid: i32) -> i32 {
-    use crate::model::components::player::AdminFlags;
-    use crate::model::components::summons::ServitorOf;
+    use data::model::components::player::AdminFlags;
+    use data::model::components::summons::ServitorOf;
     let Some(region) = crate::game_loop::space::position::region_cell_of(world, valakas_oid) else {
         return 0;
     };
@@ -369,7 +369,7 @@ fn random_target(world: &mut World, valakas_oid: i32) -> i32 {
 /// or one next to it.
 fn in_surrounding_region(world: &World, valakas_oid: i32, oid: i32) -> bool {
     let cell = |oid| crate::game_loop::space::position::region_cell_of(world, oid);
-    matches!((cell(valakas_oid), cell(oid)), (Some(a), Some(b)) if crate::model::region::regions_adjacent(a, b))
+    matches!((cell(valakas_oid), cell(oid)), (Some(a), Some(b)) if data::model::region::regions_adjacent(a, b))
 }
 
 /// How many players sit within `range` (2D) of Valakas.
@@ -466,14 +466,14 @@ pub(crate) fn begin_cinematic(world: &mut World, valakas_oid: i32) {
     // Valakas' roar animation, to everyone inside. A hundred milliseconds is
     // under one tick here, so it goes out inline rather than through a task
     // that could only fire at the same tick anyway.
-    broadcast_to_lair(world, &crate::network::server_packets::play_music("BS03_A"));
+    broadcast_to_lair(world, &network::server_packets::play_music("BS03_A"));
     broadcast_to_lair(
         world,
-        &crate::network::server_packets::social_action(valakas_oid, 3),
+        &network::server_packets::social_action(valakas_oid, 3),
     );
     for (i, (delay_ms, _)) in CINEMATIC.iter().enumerate() {
         world.scheduler.schedule(
-            world.tick + crate::model::ticks::ms_to_ticks(*delay_ms).max(1),
+            world.tick + data::model::ticks::ms_to_ticks(*delay_ms).max(1),
             ScheduledTask::ValakasCinematic {
                 valakas_oid,
                 step: i as u8,
@@ -487,7 +487,7 @@ pub(crate) fn begin_cinematic(world: &mut World, valakas_oid: i32) {
 /// The eleven `SpecialCamera` parameters live as an array in the CINEMATIC and
 /// DEATH_CINEMATIC tables, so both step handlers just spread one row.
 fn broadcast_camera(world: &mut World, valakas_oid: i32, a: [i32; 11]) {
-    let pkt = crate::network::server_packets::special_camera(
+    let pkt = network::server_packets::special_camera(
         valakas_oid,
         a[0],
         a[1],
@@ -524,7 +524,7 @@ pub(crate) fn handle_cinematic_step(world: &mut World, valakas_oid: i32, step: u
             if world.cfg.grand_boss.valakas_recognize_hero {
                 let inside = super::common::players_in_lair_oids(world, BOSS_ZONE_ID);
                 if let Some(hero) = super::common::first_hero_name(world, &inside) {
-                    let pkt = crate::network::server_packets::ex_show_screen_message_npc_string(
+                    let pkt = network::server_packets::ex_show_screen_message_npc_string(
                         HERO_GREETING,
                         2,
                         4000,
@@ -610,8 +610,8 @@ const REMOVE_PLAYERS_SECS: u64 = 900;
 pub(crate) fn on_valakas_killed(world: &mut World, valakas_oid: i32) {
     // `BOSS_ZONE.broadcastPacket(new PlaySound(1, "B03_D", 0, 0, 0, 0, 0))` —
     // the lair theme, type 1, not the type-0 quest-sound form.
-    broadcast_to_lair(world, &crate::network::server_packets::play_music("B03_D"));
-    let open = crate::network::server_packets::special_camera(
+    broadcast_to_lair(world, &network::server_packets::play_music("B03_D"));
+    let open = network::server_packets::special_camera(
         valakas_oid,
         1200,
         20,
@@ -629,7 +629,7 @@ pub(crate) fn on_valakas_killed(world: &mut World, valakas_oid: i32) {
 
     for (i, (delay_ms, _)) in DEATH_CINEMATIC.iter().enumerate() {
         world.scheduler.schedule(
-            world.tick + crate::model::ticks::ms_to_ticks(*delay_ms).max(1),
+            world.tick + data::model::ticks::ms_to_ticks(*delay_ms).max(1),
             ScheduledTask::ValakasDeathCinematic {
                 valakas_oid,
                 step: i as u8,

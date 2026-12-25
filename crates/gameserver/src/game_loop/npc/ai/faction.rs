@@ -11,11 +11,11 @@ use crate::game_loop::helpers::is_playable;
 use crate::game_loop::npc::npc_id_of;
 use crate::game_loop::space::position::maybe_position;
 use crate::game_loop::space::position::region_cell_of;
-use crate::model::components::combat::Casting;
-use crate::model::npc::AggroList;
-use crate::model::npc::NpcAi;
-use crate::model::npc::NpcIntention;
 use crate::world::World;
+use data::model::components::combat::Casting;
+use data::model::npc::AggroList;
+use data::model::npc::NpcAi;
+use data::model::npc::NpcIntention;
 /// Java `AttackableAI.onActionAttacked`'s faction block: a struck NPC calls its
 /// nearby idle clan-mates onto the creature that struck it.
 ///
@@ -124,7 +124,7 @@ pub(crate) fn faction_call_on_kill(world: &mut World, npc_oid: i32, killer_oid: 
     let actor = pvp::acting_player(world, killer_oid);
     if world
         .objects
-        .get_component::<crate::model::Player>(&actor)
+        .get_component::<data::model::Player>(&actor)
         .is_some_and(|p| p.is_gm(&world.data))
     {
         return;

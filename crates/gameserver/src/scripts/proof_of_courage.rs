@@ -4,7 +4,7 @@
 //! get a refusal page.
 
 use crate::game_loop::quests::{QuestCtx, QuestScript};
-use crate::model::class_names::class_level;
+use data::model::class_names::class_level;
 
 /// `ProofOfCourage.CLASSLIST`: the first-transfer classes each master serves.
 const COURAGE: [(i32, &[i32]); 6] = [

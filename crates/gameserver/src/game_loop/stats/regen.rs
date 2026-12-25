@@ -2,15 +2,15 @@
 //! `REGEN_TICK_PERIOD` ticks from the game loop, NPCs on each one's own task
 //! phase from a per-tick sweep.
 
-use crate::data::GameData;
 use crate::game_loop::clans::clan_of_or_zero;
 use crate::game_loop::helpers::send_to_client;
 use crate::game_loop::net::broadcast;
-use crate::model::Player;
-use crate::model::components::stats::{BaseStats, PlayerVitals, StatModifiers, Vitals};
-use crate::model::stats::{BaseStat, MoveType, Stat};
-use crate::network::server_packets;
 use crate::world::World;
+use data::GameData;
+use data::model::Player;
+use data::model::components::stats::{BaseStats, PlayerVitals, StatModifiers, Vitals};
+use data::model::stats::{BaseStat, MoveType, Stat};
+use network::server_packets;
 
 /// `Formulas.getRegeneratePeriod`: 3000 ms for player characters (30 × the
 /// 100 ms base tick), matching Java's `CreatureStatus.startHpMpRegeneration`.
@@ -143,7 +143,7 @@ pub(crate) fn siege_regen_modifier(world: &World, object_id: i32) -> f64 {
     let radius = |oid: i32| {
         world
             .objects
-            .get_component::<crate::model::components::space::Collision>(&oid)
+            .get_component::<data::model::components::space::Collision>(&oid)
             .map_or(0.0, |c| c.radius.trunc())
     };
     let in_range = siege
@@ -168,7 +168,7 @@ pub(crate) fn siege_regen_modifier(world: &World, object_id: i32) -> f64 {
 pub(crate) fn hp_regen_rate(world: &World, object_id: i32) -> f64 {
     if let Some(npc) = world
         .objects
-        .get_component::<crate::model::npc::Npc>(&object_id)
+        .get_component::<data::model::npc::Npc>(&object_id)
     {
         return npc_regen(world, object_id, npc.npc_id).map_or(0.0, |r| r.0);
     }
@@ -316,7 +316,7 @@ fn player_cp_regen(
 
 /// The static default template both regen paths fall back to — kept so the
 /// miss arm stays allocation-free.
-static DEFAULT_TEMPLATE: std::sync::LazyLock<crate::data::player_template::PlayerTemplate> =
+static DEFAULT_TEMPLATE: std::sync::LazyLock<data::player_template::PlayerTemplate> =
     std::sync::LazyLock::new(Default::default);
 
 /// The clan-hall HP/MP regen multipliers for a player: `(1.0, 1.0)` unless the
@@ -342,7 +342,7 @@ pub(crate) fn mother_tree_regen_bonus(world: &World, object_id: i32) -> (f64, f6
 pub(crate) fn clan_hall_regen_mult(world: &World, object_id: i32) -> (f64, f64) {
     let Some(pos) = world
         .objects
-        .get_component::<crate::model::components::space::Position>(&object_id)
+        .get_component::<data::model::components::space::Position>(&object_id)
     else {
         return (1.0, 1.0);
     };
@@ -388,7 +388,7 @@ pub(crate) fn residence_regen_mult(world: &World, object_id: i32) -> (f64, f64) 
         _ => 1.0 + f64::from(level) / 100.0,
     };
     if castle_id != 0 && zones.castle_zone_at(p.x, p.y, p.z) == Some(castle_id) {
-        use crate::model::castle::{FUNC_RESTORE_HP, FUNC_RESTORE_MP};
+        use data::model::castle::{FUNC_RESTORE_HP, FUNC_RESTORE_MP};
         let of = |func_type: i32| {
             crate::game_loop::siege::treasury::castle_function(world, castle_id, func_type)
                 .map_or(1.0, |f| mult(f.level))
@@ -451,13 +451,13 @@ pub(crate) fn move_type_of(world: &World, object_id: i32) -> MoveType {
     }
     let moving = world
         .objects
-        .has_component::<crate::model::components::space::Movement>(&object_id);
+        .has_component::<data::model::components::space::Movement>(&object_id);
     if !moving {
         return MoveType::Standing;
     }
     let running = world
         .objects
-        .get_component::<crate::model::components::stats::Speeds>(&object_id)
+        .get_component::<data::model::components::stats::Speeds>(&object_id)
         .is_some_and(|s| s.running);
     if running {
         MoveType::Running
@@ -515,7 +515,7 @@ pub(crate) fn regen_player(
     // Harmony's `LimitHp`, `LimitMp`) — and `setCurrent*` then clamps to the
     // plain max, so the last step may pass the recoverable cap.
     let cap =
-        |stat: Stat, max: i32| crate::model::stat_finalize::finalize(mods, stat, f64::from(max));
+        |stat: Stat, max: i32| data::model::stat_finalize::finalize(mods, stat, f64::from(max));
     let hp_cap = cap(Stat::MaxRecoverableHp, vitals.max_hp);
     let mp_cap = cap(Stat::MaxRecoverableMp, vitals.max_mp);
     let cp_cap = cap(Stat::MaxRecoverableCp, pvitals.max_cp);
@@ -594,8 +594,8 @@ pub(crate) fn regen_player(
 /// [`REGEN_TICK_PERIOD`] from then until the NPC is full or dead. This sweep
 /// runs every tick: one pass over the NPCs to find who is wounded.
 pub(crate) fn run_npc_regen_tick(world: &mut World) {
-    use crate::model::components::stats::NpcRegenTask;
-    use crate::model::npc::Npc;
+    use data::model::components::stats::NpcRegenTask;
+    use data::model::npc::Npc;
 
     let now = world.tick;
     let mut started: Vec<i32> = Vec::new();
@@ -637,7 +637,7 @@ pub(crate) fn run_npc_regen_tick(world: &mut World) {
 /// regen formula without the scheduling.
 #[cfg(test)]
 pub(crate) fn regen_all_npcs_now(world: &mut World) {
-    use crate::model::npc::Npc;
+    use data::model::npc::Npc;
     let mut wounded: Vec<(i32, i32)> = Vec::new();
     world.objects.for_each_mut::<(&Npc, &Vitals)>(|(npc, v)| {
         if !v.dead && (v.cur_hp < v.max_hp as f64 || v.cur_mp < v.max_mp as f64) {
@@ -708,9 +708,9 @@ pub(crate) fn npc_status_updates(world: &mut World, oid: i32) -> Vec<(u8, i32)> 
     let (max_mp, cur_mp) = (v.max_mp, v.cur_mp as i32);
     let sent = world
         .objects
-        .get_component::<crate::model::components::stats::MpStatusSent>(&oid)
+        .get_component::<data::model::components::stats::MpStatusSent>(&oid)
         .copied()
-        .unwrap_or(crate::model::components::stats::MpStatusSent {
+        .unwrap_or(data::model::components::stats::MpStatusSent {
             max_mp,
             cur_mp: max_mp,
         });
@@ -726,7 +726,7 @@ pub(crate) fn npc_status_updates(world: &mut World, oid: i32) -> Vec<(u8, i32)> 
     }
     world.objects.add_components(
         &oid,
-        crate::model::components::stats::MpStatusSent { max_mp, cur_mp },
+        data::model::components::stats::MpStatusSent { max_mp, cur_mp },
     );
     updates
 }
@@ -755,7 +755,7 @@ pub(crate) fn npc_regen(world: &World, oid: i32, npc_id: i32) -> Option<(f64, f6
     if world.cfg.champion.enable
         && world
             .objects
-            .get_component::<crate::model::npc::Npc>(&oid)
+            .get_component::<data::model::npc::Npc>(&oid)
             .is_some_and(|n| n.champion)
     {
         hp_mul *= world.cfg.champion.hp_regen;
@@ -767,7 +767,7 @@ pub(crate) fn npc_regen(world: &World, oid: i32, npc_id: i32) -> Option<(f64, f6
     // each tick rather than caching onto a component.
     let pet_row = world
         .objects
-        .get_component::<crate::model::components::summons::PetOf>(&oid)
+        .get_component::<data::model::components::summons::PetOf>(&oid)
         .and_then(|p| {
             world
                 .data
@@ -784,16 +784,16 @@ pub(crate) fn npc_regen(world: &World, oid: i32, npc_id: i32) -> Option<(f64, f6
     };
     // Both finalizers end in `Stat.defaultValue(creature, stat, baseValue)`
     // for an NPC too: its passive template skills and its buffs move the rate.
-    let mods = crate::model::npc_stats::npc_modifiers(
+    let mods = data::model::npc_stats::npc_modifiers(
         &world.data,
         t,
         world
             .objects
-            .get_component::<crate::model::components::skills::Buffs>(&oid)
-            .unwrap_or(&crate::model::components::skills::Buffs::default()),
+            .get_component::<data::model::components::skills::Buffs>(&oid)
+            .unwrap_or(&data::model::components::skills::Buffs::default()),
     );
     Some((
-        crate::model::stat_finalize::finalize(&mods, Stat::RegenerateHpRate, hp),
-        crate::model::stat_finalize::finalize(&mods, Stat::RegenerateMpRate, mp),
+        data::model::stat_finalize::finalize(&mods, Stat::RegenerateHpRate, hp),
+        data::model::stat_finalize::finalize(&mods, Stat::RegenerateMpRate, mp),
     ))
 }

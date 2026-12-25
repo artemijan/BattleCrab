@@ -2,7 +2,7 @@
 //! the two dispatch paths that reach it: `SendBypassBuildCmd` (the `//command`
 //! bar, client opcode 0x74) and an `admin_`-prefixed `RequestBypassToServer`
 //! (the admin HTML-menu buttons). Per-command required access level and the
-//! confirm flag come from [`AdminData`](crate::data::AdminData) (G13.A).
+//! confirm flag come from [`AdminData`](data::AdminData) (G13.A).
 //!
 //! Command bodies live in the subsystem modules below, grouped by the feature
 //! they drive, and are routed by [`dispatch`]. Handlers whose backing subsystem
@@ -15,13 +15,13 @@ use commons::audit;
 use serde_json::json;
 use tracing::warn;
 
-use crate::enums::AdminTeleportType;
-use crate::model::Player;
-use crate::model::inventory::PaperdollSlot;
-use crate::model::punishment::{PunishmentAffect, PunishmentType};
-use crate::network::server_packets::{self, sm_ids};
 use crate::session::ClientSession;
 use crate::world::World;
+use data::enums::AdminTeleportType;
+use data::model::Player;
+use data::model::inventory::PaperdollSlot;
+use data::model::punishment::{PunishmentAffect, PunishmentType};
+use network::server_packets::{self, sm_ids};
 
 mod announcements;
 mod castle;
@@ -294,7 +294,7 @@ pub(crate) fn handle_request_gm_list(world: &mut World, client_id: u32) {
 pub(crate) fn handle_dlg_answer(
     world: &mut World,
     client_id: u32,
-    answer: crate::network::client_packets::social::DlgAnswer,
+    answer: network::client_packets::social::DlgAnswer,
 ) {
     if answer.message_id != server_packets::S1_3_MESSAGE_ID {
         return;
@@ -932,7 +932,7 @@ fn dispatch(world: &mut World, client_id: u32, object_id: i32, command: &str, fu
             world,
             client_id,
             object_id,
-            crate::geo::NSWE_NORTH,
+            geo::NSWE_NORTH,
             true,
             &args,
             command == "admin_en",
@@ -941,7 +941,7 @@ fn dispatch(world: &mut World, client_id: u32, object_id: i32, command: &str, fu
             world,
             client_id,
             object_id,
-            crate::geo::NSWE_SOUTH,
+            geo::NSWE_SOUTH,
             true,
             &args,
             command == "admin_es",
@@ -950,7 +950,7 @@ fn dispatch(world: &mut World, client_id: u32, object_id: i32, command: &str, fu
             world,
             client_id,
             object_id,
-            crate::geo::NSWE_EAST,
+            geo::NSWE_EAST,
             true,
             &args,
             command == "admin_ee",
@@ -959,7 +959,7 @@ fn dispatch(world: &mut World, client_id: u32, object_id: i32, command: &str, fu
             world,
             client_id,
             object_id,
-            crate::geo::NSWE_WEST,
+            geo::NSWE_WEST,
             true,
             &args,
             command == "admin_ew",
@@ -968,7 +968,7 @@ fn dispatch(world: &mut World, client_id: u32, object_id: i32, command: &str, fu
             world,
             client_id,
             object_id,
-            crate::geo::NSWE_NORTH,
+            geo::NSWE_NORTH,
             false,
             &args,
             command == "admin_dn",
@@ -977,7 +977,7 @@ fn dispatch(world: &mut World, client_id: u32, object_id: i32, command: &str, fu
             world,
             client_id,
             object_id,
-            crate::geo::NSWE_SOUTH,
+            geo::NSWE_SOUTH,
             false,
             &args,
             command == "admin_ds",
@@ -986,7 +986,7 @@ fn dispatch(world: &mut World, client_id: u32, object_id: i32, command: &str, fu
             world,
             client_id,
             object_id,
-            crate::geo::NSWE_EAST,
+            geo::NSWE_EAST,
             false,
             &args,
             command == "admin_de",
@@ -995,7 +995,7 @@ fn dispatch(world: &mut World, client_id: u32, object_id: i32, command: &str, fu
             world,
             client_id,
             object_id,
-            crate::geo::NSWE_WEST,
+            geo::NSWE_WEST,
             false,
             &args,
             command == "admin_dw",
@@ -1241,7 +1241,7 @@ pub(super) fn quick_box_npc_id(world: &World, object_id: i32, words: &[&str]) ->
     let target = target::current_npc(world, object_id)?;
     world
         .objects
-        .get_component::<crate::model::npc::Npc>(&target)
+        .get_component::<data::model::npc::Npc>(&target)
         .map(|npc| npc.npc_id)
 }
 
@@ -1303,7 +1303,7 @@ pub(super) fn creatures_in_range(
     include_players: bool,
     include_npcs: bool,
 ) -> Vec<i32> {
-    use crate::model::components::space::Position;
+    use data::model::components::space::Position;
     let Some(&center) = world.objects.get_component::<Position>(&center_oid) else {
         return Vec::new();
     };
@@ -1422,7 +1422,7 @@ pub(crate) fn handle_request_gm_command(world: &mut World, client_id: u32, body:
             let limit = crate::game_loop::stats::weight::inventory_limit(world, t);
             let Some(inv) = world
                 .objects
-                .get_component::<crate::model::inventory::Inventory>(&t)
+                .get_component::<data::model::inventory::Inventory>(&t)
             else {
                 return;
             };
@@ -1431,7 +1431,7 @@ pub(crate) fn handle_request_gm_command(world: &mut World, client_id: u32, body:
             let unavailable =
                 crate::game_loop::items::conditions::owner_rows(world, t, inv.items());
             for send_type in [1, 2] {
-                let pkt = crate::network::enter_world::gm_view_item_list(
+                let pkt = network::enter_world::gm_view_item_list(
                     send_type,
                     &target_name,
                     inv,
@@ -1469,7 +1469,7 @@ fn send_character_info(world: &mut World, client_id: u32, target: i32) {
     };
     let is_gm = view.p.is_gm(&world.data);
     let load = (
-        crate::model::inventory::total_load(view.inventory, &world.data),
+        data::model::inventory::total_load(view.inventory, &world.data),
         crate::game_loop::stats::weight::max_load(world, target),
     );
     let slots = (
@@ -1483,7 +1483,7 @@ fn send_character_info(world: &mut World, client_id: u32, target: i32) {
 fn send_henna_info(world: &mut World, client_id: u32, target: i32) {
     let Some(slots) = world
         .objects
-        .get_component::<crate::model::components::skills::HennaSlots>(&target)
+        .get_component::<data::model::components::skills::HennaSlots>(&target)
         .cloned()
     else {
         return;
@@ -1492,7 +1492,7 @@ fn send_henna_info(world: &mut World, client_id: u32, target: i32) {
     let dyes: Vec<i32> = slots.dye_ids().collect();
     let class_id = world
         .objects
-        .get_component::<crate::model::Player>(&target)
+        .get_component::<data::model::Player>(&target)
         .map_or(0, |p| p.class_id);
     let premium = slots.premium().map(|id| {
         let h = world.data.hennas.get(id);
@@ -1521,7 +1521,7 @@ fn send_skill_info(world: &mut World, client_id: u32, target: i32, name: &str) {
 fn send_quest_info(world: &mut World, client_id: u32, target: i32, name: &str) {
     let Some(quests) = world
         .objects
-        .get_component::<crate::model::components::social::Quests>(&target)
+        .get_component::<data::model::components::social::Quests>(&target)
         .cloned()
     else {
         return;
@@ -1558,7 +1558,7 @@ fn send_warehouse(
         Some(t) => {
             let Some(wh) = world
                 .objects
-                .get_component::<crate::model::inventory::Warehouse>(&t)
+                .get_component::<data::model::inventory::Warehouse>(&t)
             else {
                 return;
             };
@@ -1579,7 +1579,7 @@ fn send_warehouse(
                 clan.leader_name().to_string(),
                 clan.warehouse.0.adena(),
                 clan.warehouse.0.items().to_vec(),
-                crate::network::enter_world::OwnerRows::default(),
+                network::enter_world::OwnerRows::default(),
             )
         }
     };

@@ -5,9 +5,9 @@
 //! F176 on the start button. F237: each kill was written to the next monster's
 //! count, so the hunt could not be finished.
 
-use crate::enums::Faction;
 use crate::game_loop::quests::{QuestCtx, QuestScript};
-use crate::network::server_packets::quest_sounds;
+use data::enums::Faction;
+use network::server_packets::quest_sounds;
 
 const KRENAHT: i32 = 34237;
 const KEKROPUS: i32 = 34222;

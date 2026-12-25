@@ -2,7 +2,7 @@
 //! the throne `ChairSit`, the artefact click and the alike-dead NPC click.
 
 use super::*;
-use crate::data::door_data::DoorOpenMethod;
+use data::door_data::DoorOpenMethod;
 
 const PLAYER: i32 = 3001;
 
@@ -87,7 +87,7 @@ fn an_outsider_gets_no_gate_question() {
 #[test]
 fn an_artefact_click_opens_no_window() {
     let (mut world, ..) = test_world();
-    world.data.root = crate::data::DIST_GAME.to_string();
+    world.data.root = data::DIST_GAME.to_string();
     add_test_npc(&mut world, NPC_OID, 35322, "Artefact", 80, 50, 0, 0);
     let mut rx = ingame_player(&mut world, 1, PLAYER, 0, 0, 0);
 

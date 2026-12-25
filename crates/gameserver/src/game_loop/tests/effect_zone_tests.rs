@@ -3,11 +3,11 @@
 
 use super::*;
 
-use crate::data::zone_data::{EffectZoneParams, Zone, ZoneKind};
-use crate::model::components::stats::Vitals;
-use crate::model::skill::Skill;
-use crate::model::skill::effects::SkillEffect;
-use crate::model::skill::target::{AffectObject, AffectScope, OperateType, TargetType};
+use data::model::components::stats::Vitals;
+use data::model::skill::Skill;
+use data::model::skill::effects::SkillEffect;
+use data::model::skill::target::{AffectObject, AffectScope, OperateType, TargetType};
+use data::zone_data::{EffectZoneParams, Zone, ZoneKind};
 
 const PLAYER: i32 = 2001;
 const CID: u32 = 1;
@@ -300,7 +300,7 @@ fn multiple_skills_all_land_in_one_tick() {
 fn walk_to(world: &mut World, out: &mut UnboundedReceiver<bytes::Bytes>, x: i32) -> Vec<Vec<u8>> {
     world
         .objects
-        .get_component_mut::<crate::model::components::space::Position>(&PLAYER)
+        .get_component_mut::<data::model::components::space::Position>(&PLAYER)
         .unwrap()
         .x = x;
     crate::game_loop::space::zones::revalidate_zone(world, PLAYER, false);

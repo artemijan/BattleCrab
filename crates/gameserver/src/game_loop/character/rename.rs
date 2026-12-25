@@ -1,8 +1,8 @@
 //! Renaming a character: the Name Change Ticket and `//changename`.
 
 use crate::game_loop::character::player_info::broadcast_user_info;
-use crate::model::Player;
 use crate::world::World;
+use data::model::Player;
 
 /// `CharInfoTable.doesCharNameExist`: any character, online or not, by that
 /// name (case-insensitive, like the `characters` lookup).

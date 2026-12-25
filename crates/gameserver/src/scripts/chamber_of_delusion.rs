@@ -14,7 +14,7 @@
 
 use crate::game_loop::quests::{QuestCtx, QuestScript};
 use crate::game_loop::space::instances;
-use crate::network::server_packets::earthquake;
+use network::server_packets::earthquake;
 
 /// One of the six.
 pub struct ChamberOfDelusion {

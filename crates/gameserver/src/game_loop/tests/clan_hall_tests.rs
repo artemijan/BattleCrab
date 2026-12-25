@@ -4,10 +4,10 @@
 use super::*;
 use crate::game_loop::skills::abnormal::has_buff;
 
-use crate::data::clan_hall_data::load_clan_halls;
-use crate::model::clan_hall::{ClanHallGrade, ClanHallType};
+use data::clan_hall_data::load_clan_halls;
+use data::model::clan_hall::{ClanHallGrade, ClanHallType};
 
-const DIST: &str = crate::data::DIST_GAME;
+const DIST: &str = data::DIST_GAME;
 
 /// **All 57 clan halls load, with their auction terms, agents and doors.**
 /// Onyx Hall (id 27) is the fixture — a Gludin GRADE_B auctionable hall.
@@ -88,11 +88,11 @@ fn a_clan_can_be_found_by_the_hall_it_owns() {
 // Auctions (bid / outbid / cancel / finalize)
 // ---------------------------------------------------------------------------
 
-use crate::data::item_data::ADENA_ID;
 use crate::game_loop::clans::hall_auction::{
     BidOutcome, cancel_bid, finalize_auction, highest_bidder, place_bid,
 };
-use crate::model::clan::Clan;
+use data::item_data::ADENA_ID;
+use data::model::clan::Clan;
 
 /// Onyx Hall (id 27) — minimum bid 5,000,000.
 const ONYX: i32 = 27;
@@ -348,7 +348,7 @@ fn the_next_bid_is_escrowed_when_the_top_bid_is_cancelled() {
         .unwrap()
         .warehouse
         .0
-        .remove_item(crate::data::item_data::ADENA_ID, 250_000_000);
+        .remove_item(data::item_data::ADENA_ID, 250_000_000);
 
     assert!(cancel_bid(&mut world, ONYX, 30));
     assert_eq!(
@@ -557,7 +557,7 @@ fn a_week_overdue_owner_is_evicted() {
 /// disappeared with no explanation.
 #[test]
 fn the_owning_clan_hears_about_the_overdue_lease() {
-    use crate::network::server_packets::sm_ids;
+    use network::server_packets::sm_ids;
 
     // Overdue but inside the week: the reminder.
     let mut world = auction_world();
@@ -627,7 +627,7 @@ fn a_managers_hall_is_found_by_its_npc() {
 /// **Opening the hall's doors opens them; closing closes them.**
 #[test]
 fn opening_a_halls_doors_toggles_them() {
-    use crate::data::door_data::DoorOpenMethod;
+    use data::door_data::DoorOpenMethod;
     let (mut world, _db, _l) = combat_test_world();
     world.clan_halls = load_clan_halls(DIST);
     let door_id = 24190001;
@@ -649,11 +649,11 @@ fn opening_a_halls_doors_toggles_them() {
 // Function upgrades (buy / expire / remove)
 // ---------------------------------------------------------------------------
 
-use crate::data::residence_function_data::ResidenceFunctionData;
 use crate::game_loop::clans::hall_function::{
     FunctionOutcome, buy_function, function_level, handle_function_expiry, remove_function,
 };
-use crate::model::inventory::Inventory;
+use data::model::inventory::Inventory;
+use data::residence_function_data::ResidenceFunctionData;
 
 const HP_REGEN: i32 = 1; // ResidenceFunctions.xml function id
 const FUNC_PLAYER: i32 = 8300;
@@ -806,7 +806,7 @@ fn a_function_id_is_found_by_its_type_name() {
 // ClanHallZone groundwork
 // ---------------------------------------------------------------------------
 
-use crate::data::zone_data::ZoneData;
+use data::zone_data::ZoneData;
 
 /// **Clan-hall zones load and resolve a position to their `clanHallId`** — the
 /// groundwork banish and the regen benefits need. The Gludio Onyx Hall zone
@@ -954,7 +954,7 @@ fn the_teleport_function_and_lists_load() {
     assert!(data.level(tp, 1).is_some(), "TELEPORT has a level 1");
 
     // The manager NPC's tel1/tel2 lists exist (Aden's Korgen, 35447).
-    let tele = crate::data::teleporter_data::TeleporterData::load_from(DIST);
+    let tele = data::teleporter_data::TeleporterData::load_from(DIST);
     assert!(tele.holder(35447, "tel1").is_some(), "tel1 list loads");
     assert!(tele.holder(35447, "tel2").is_some(), "tel2 list loads");
 }
@@ -964,7 +964,7 @@ fn the_teleport_function_and_lists_load() {
 #[test]
 fn a_hall_teleport_moves_the_player() {
     let (mut world, _db, _l) = combat_test_world();
-    world.data.teleporters = crate::data::teleporter_data::TeleporterData::load_from(DIST).into();
+    world.data.teleporters = data::teleporter_data::TeleporterData::load_from(DIST).into();
     let npc = NPC_OID + 300;
     add_test_npc(&mut world, npc, 35447, "Folk", 70, 100, 100, 0); // Korgen
     let player = 8600;
@@ -986,7 +986,7 @@ fn a_hall_teleport_moves_the_player() {
 // ---------------------------------------------------------------------------
 
 use crate::game_loop::clans::hall_function::{BuffCastOutcome, cast_hall_buff};
-use crate::model::components::stats::Vitals;
+use data::model::components::stats::Vitals;
 
 /// Build a world with a clan-hall manager NPC and a nearby player, plus a
 /// synthetic "Wind Walk" (4342_2) branded onto the Might buff template so it
@@ -1040,7 +1040,7 @@ fn a_hall_buff_is_cast_and_costs_the_managers_mp() {
         BuffCastOutcome::Cast
     );
     let hit_time = world.data.skill_data.get(4342, 2).unwrap().hit_time;
-    advance_ticks(&mut world, crate::model::ticks::ms_to_ticks(hit_time) + 10);
+    advance_ticks(&mut world, data::model::ticks::ms_to_ticks(hit_time) + 10);
     assert!(
         player_has_buff(&world, player, 4342),
         "the player got the buff"
@@ -1113,7 +1113,7 @@ fn only_listed_buffs_are_castable() {
 #[test]
 fn the_item_functions_map_to_the_managers_buylists() {
     let items = dist::items();
-    let buy_lists = crate::data::BuyListData::load_from(DIST, items, true, true);
+    let buy_lists = data::BuyListData::load_from(DIST, items, true, true);
     let npc_id = 35447; // Korgen (Aden)
 
     for level in 1..=3 {
@@ -1140,12 +1140,10 @@ fn a_manager_serves_its_item_buylist() {
     world
         .data
         .buy_lists
-        .insert_for_test(crate::data::buy_list_data::BuyList {
+        .insert_for_test(data::buy_list_data::BuyList {
             list_id: 3544700, // 35447 * 100 + 0 (item level 1)
             npcs: vec![35447],
-            products: vec![crate::data::buy_list_data::Product::unlimited(
-                6902, 1000, 0,
-            )],
+            products: vec![data::buy_list_data::Product::unlimited(6902, 1000, 0)],
         });
     let player = 8800;
     let mut rx = ingame_player(&mut world, 17, player, 120, 100, 0);
@@ -1237,10 +1235,10 @@ fn a_hall_without_the_function_restores_nothing() {
 // Auctioneer dynamic-page templating
 // ---------------------------------------------------------------------------
 
-use crate::model::clan_hall::ClanHallBid;
 use crate::scripts::clan_hall_auctioneer::{
     render_bid_form, render_bidder_list, render_hall_info, render_hall_list,
 };
+use data::model::clan_hall::ClanHallBid;
 
 fn put_bid(world: &mut World, hall: i32, clan: i32, amount: i64, bid_time: i64) {
     world
@@ -1470,7 +1468,7 @@ fn the_main_menu_buttons_open_their_pages() {
 /// the category page then offers Deactivate, which removes it again.
 #[test]
 fn a_function_is_bought_and_removed_through_the_dialog() {
-    use crate::network::server_packets::sm_ids;
+    use network::server_packets::sm_ids;
     let (mut world, _db, mut rx, npc) = manager_world(ONYX_MANAGER);
     fund_inventory(&mut world, MGR_PLAYER, 20_000);
     drain(&mut rx);
@@ -1718,7 +1716,7 @@ fn the_door_manager_names_the_owner() {
 /// the open/close token before it acts, and answers with page 04 without it.
 #[test]
 fn a_bare_door_request_closes_nothing() {
-    use crate::data::door_data::DoorOpenMethod;
+    use data::door_data::DoorOpenMethod;
     let (mut world, _db, mut rx, npc) = manager_world(ONYX_DOORMAN);
     let door_id = 24190001;
     crate::game_loop::npc::doors::spawn_door_for_test(
@@ -1802,7 +1800,7 @@ fn bidding_needs_a_level_four_clan() {
 /// **The outbid clan's leader is told** the new highest bid, and refunded.
 #[test]
 fn the_outbid_leader_is_told_the_new_highest_bid() {
-    use crate::network::server_packets::sm_ids;
+    use network::server_packets::sm_ids;
     let mut world = auction_world();
     let mut first = mk_clan(10, 5);
     first.leader_id = AUCTION_PLAYER;
@@ -1953,7 +1951,7 @@ fn a_dissolved_clan_gives_its_hall_back() {
 /// day late (Java `getCostFailDay() > 0`).
 #[test]
 fn a_member_logging_in_is_reminded_of_overdue_rent() {
-    use crate::network::server_packets::sm_ids;
+    use network::server_packets::sm_ids;
     const REMINDER: i16 = sm_ids::PAYMENT_FOR_YOUR_CLAN_HALL_HAS_NOT_BEEN_MADE_PLEASE_MAKE_PAYMENT_TO_YOUR_CLAN_WAREHOUSE_BY_S1_TOMORROW;
     let mut world = auction_world();
     world.forced_now_millis = Some(MONDAY_0830);
@@ -1977,7 +1975,7 @@ fn a_member_logging_in_is_reminded_of_overdue_rent() {
 /// answers are system messages with no window.
 #[test]
 fn only_the_leader_cancels_the_clans_bid() {
-    use crate::network::server_packets::sm_ids;
+    use network::server_packets::sm_ids;
     let mut world = auctioneer_world();
     let mut rx = ingame_player(&mut world, 1, AUCTION_PLAYER, 0, 0, 0);
     join_clan_10(&mut world, 5, false);
@@ -2015,7 +2013,7 @@ fn only_the_leader_cancels_the_clans_bid() {
 /// amount; a clan that owns a hall never sees the form.
 #[test]
 fn a_bid_is_answered_with_system_messages() {
-    use crate::network::server_packets::sm_ids;
+    use network::server_packets::sm_ids;
     let mut world = auctioneer_world();
     let mut rx = ingame_player(&mut world, 1, AUCTION_PLAYER, 0, 0, 0);
     drain(&mut rx);

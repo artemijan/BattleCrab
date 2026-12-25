@@ -4,8 +4,8 @@
 
 use super::*;
 use crate::game_loop::helpers;
-use crate::model::components::player::AdminFlags;
-use crate::model::components::summons::{CubicOf, PetOf, ServitorOf};
+use data::model::components::player::AdminFlags;
+use data::model::components::summons::{CubicOf, PetOf, ServitorOf};
 use server_packets::{SmParam, sm_ids};
 
 const ATTACKER: i32 = 4201;
@@ -313,10 +313,9 @@ fn a_cubics_line_goes_to_its_owner_under_the_owners_name() {
     let mut rx = ingame_caster(&mut world, CID, ATTACKER, 0, 0);
     add_test_npc(&mut world, NPC_OID, 20001, "Monster", 5, 100, 0, 0);
     let cubic = NPC_OID + 60;
-    world.objects.spawn(
-        cubic,
-        crate::model::components::stats::Vitals::hp_full(1, 1),
-    );
+    world
+        .objects
+        .spawn(cubic, data::model::components::stats::Vitals::hp_full(1, 1));
     world.objects.add_components(
         &cubic,
         CubicOf {

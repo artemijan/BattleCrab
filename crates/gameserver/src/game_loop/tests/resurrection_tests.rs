@@ -7,8 +7,8 @@
 use super::*;
 use crate::game_loop::skills::abnormal::has_buff;
 
-use crate::model::skill::effects::SkillEffect;
-use crate::model::skill::target::TargetType;
+use data::model::skill::effects::SkillEffect;
+use data::model::skill::target::TargetType;
 
 use crate::game_loop::combat::death::{do_revive_with, handle_revive_answer, revive_request};
 
@@ -16,7 +16,7 @@ const REVIVER: i32 = 9601;
 const CORPSE: i32 = 9602;
 const CID: u32 = 1;
 const TCID: u32 = 2;
-const DIST: &str = crate::data::DIST_GAME;
+const DIST: &str = data::DIST_GAME;
 
 fn kill(world: &mut World, oid: i32, lost_exp: i64) {
     world
@@ -57,31 +57,31 @@ fn is_dead(world: &World, oid: i32) -> bool {
 fn restore_percent_matches_javas_formula_including_the_plus_twenty_jump() {
     // 0 and 100 short-circuit before any scaling.
     assert_eq!(
-        crate::model::formulas::land_rate::calc_resurrect_restore_percent(0.0, 5.0),
+        data::model::formulas::land_rate::calc_resurrect_restore_percent(0.0, 5.0),
         0.0
     );
     assert_eq!(
-        crate::model::formulas::land_rate::calc_resurrect_restore_percent(100.0, 5.0),
+        data::model::formulas::land_rate::calc_resurrect_restore_percent(100.0, 5.0),
         100.0
     );
     // A modest bonus scales: 40 * 1.2 = 48, and 48 - 40 = 8 ≤ 20, no jump.
     assert!(
-        (crate::model::formulas::land_rate::calc_resurrect_restore_percent(40.0, 1.2) - 48.0).abs()
+        (data::model::formulas::land_rate::calc_resurrect_restore_percent(40.0, 1.2) - 48.0).abs()
             < 1e-9
     );
     // A big one jumps: 40 * 1.6 = 64; 64 - 40 = 24 > 20, so +20 → 84.
     assert!(
-        (crate::model::formulas::land_rate::calc_resurrect_restore_percent(40.0, 1.6) - 84.0).abs()
+        (data::model::formulas::land_rate::calc_resurrect_restore_percent(40.0, 1.6) - 84.0).abs()
             < 1e-9
     );
     // Clamped at 90 …
     assert_eq!(
-        crate::model::formulas::land_rate::calc_resurrect_restore_percent(80.0, 2.0),
+        data::model::formulas::land_rate::calc_resurrect_restore_percent(80.0, 2.0),
         90.0
     );
     // … and never below the declared base.
     assert_eq!(
-        crate::model::formulas::land_rate::calc_resurrect_restore_percent(50.0, 0.5),
+        data::model::formulas::land_rate::calc_resurrect_restore_percent(50.0, 0.5),
         50.0
     );
 }
@@ -168,7 +168,7 @@ fn a_living_player_gets_no_proposal() {
 fn accepting_revives_with_the_skills_percentages_and_restores_xp() {
     let (mut world, _db, _l) = cast_test_world();
     // `restoreExp` is `addExp`, which relevels off the table.
-    world.data.experience = crate::data::ExperienceData::load_from(DIST).into();
+    world.data.experience = data::ExperienceData::load_from(DIST).into();
     let _r = ingame_caster(&mut world, CID, REVIVER, 0, 0);
     let _c = ingame_caster(&mut world, TCID, CORPSE, 40, 0);
     kill(&mut world, CORPSE, 10_000);
@@ -202,7 +202,7 @@ fn accepting_revives_with_the_skills_percentages_and_restores_xp() {
 #[test]
 fn restored_exp_relevels_and_works_off_karma() {
     let (mut world, _db, _l) = cast_test_world();
-    world.data.experience = crate::data::ExperienceData::load_from(DIST).into();
+    world.data.experience = data::ExperienceData::load_from(DIST).into();
     let _c = ingame_caster(&mut world, TCID, CORPSE, 40, 0);
     let lvl40 = world.data.experience.exp_for_level(40);
     let lost = world.data.experience.exp_for_level(41) - lvl40;
@@ -335,7 +335,7 @@ fn level_one_resurrection_restores_no_xp() {
     });
     assert_eq!(power, Some(0), "level 1 restores no XP");
     assert_eq!(
-        crate::model::formulas::land_rate::calc_resurrect_restore_percent(0.0, 2.0),
+        data::model::formulas::land_rate::calc_resurrect_restore_percent(0.0, 2.0),
         0.0,
         "and the formula short-circuits on it"
     );
@@ -352,9 +352,9 @@ const SIEGE_CASTLE: i32 = 1;
 /// A world with a siege in progress over castle 1 and both actors standing in
 /// its zone.
 fn battlefield() -> (World, UnboundedReceiver<bytes::Bytes>) {
-    use crate::model::siege::{Siege, SiegeClanType};
+    use data::model::siege::{Siege, SiegeClanType};
     let (mut world, _db, _l) = cast_test_world();
-    world.data.zone_data = crate::data::zone_data::ZoneData::load_from(DIST).into();
+    world.data.zone_data = data::zone_data::ZoneData::load_from(DIST).into();
     let (x, y, z) = SIEGE_POS;
     let r = ingame_caster(&mut world, CID, REVIVER, x, y);
     let _c = ingame_caster(&mut world, TCID, CORPSE, x, y);
@@ -410,7 +410,7 @@ fn a_normal_resurrection_is_refused_during_a_siege() {
 /// The refusal reads the one battleground line, whoever lies there.
 #[test]
 fn the_refusal_reads_the_battleground_line() {
-    use crate::network::server_packets::sm_ids;
+    use network::server_packets::sm_ids;
 
     let refusal = |setup: &dyn Fn(&mut World)| {
         let (mut world, mut rx) = battlefield();
@@ -520,7 +520,7 @@ fn die_under_burning_blood(template: Option<i32>) -> bool {
         let instance = world.instances.create(template);
         world.objects.add_components(
             &CORPSE,
-            crate::model::components::space::InstanceId(instance),
+            data::model::components::space::InstanceId(instance),
         );
     }
     self_buff_the_corpse(&mut world, &burning_blood_skill());

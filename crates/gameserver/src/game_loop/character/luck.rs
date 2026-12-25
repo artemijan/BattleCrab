@@ -6,10 +6,10 @@
 //! and so does the port.
 
 use crate::game_loop::helpers::send_sm_to_player;
-use crate::model::components::stats::BaseStats;
-use crate::model::stats::BaseStat;
-use crate::network::server_packets::sm_ids;
 use crate::world::World;
+use data::model::components::stats::BaseStats;
+use data::model::stats::BaseStat;
+use network::server_packets::sm_ids;
 
 /// `CommonSkill.LUCKY_CLOVER`.
 const LUCKY_CLOVER: (i32, i32) = (18103, 1);

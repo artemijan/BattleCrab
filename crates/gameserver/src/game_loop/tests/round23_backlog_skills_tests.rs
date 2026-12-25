@@ -4,9 +4,9 @@
 //! `ClassChange`.
 
 use super::*;
-use crate::model::skill::effects::{SkillEffect, StatModifierEffect};
-use crate::model::skill::target::OperateType;
-use crate::model::stats::{Stat, StatModifierType};
+use data::model::skill::effects::{SkillEffect, StatModifierEffect};
+use data::model::skill::target::OperateType;
+use data::model::stats::{Stat, StatModifierType};
 
 const PLAYER: i32 = 3001;
 const CID: u32 = 1;
@@ -53,7 +53,7 @@ fn elemental_spike_carries_its_attach_list() {
 /// the untransform hands back the new level, not the old one.
 #[test]
 fn a_raise_under_a_transform_survives_the_untransform() {
-    use crate::model::components::skills::{SkillBook, TransformGrantedSkills};
+    use data::model::components::skills::{SkillBook, TransformGrantedSkills};
     let mut book = SkillBook::default();
     book.0.insert(5, 1);
     let mut t = TransformGrantedSkills::default();
@@ -173,7 +173,7 @@ fn a_passive_with_failing_conditions_is_not_started() {
     world.data.skill_data.insert_for_test(passive);
     world
         .objects
-        .get_component_mut::<crate::model::components::skills::SkillBook>(&PLAYER)
+        .get_component_mut::<data::model::components::skills::SkillBook>(&PLAYER)
         .unwrap()
         .0
         .insert(22175, 1);
@@ -185,7 +185,7 @@ fn a_passive_with_failing_conditions_is_not_started() {
 
 fn summon_bear(world: &mut World) -> i32 {
     const BEAR: i32 = 47311;
-    let mut t = crate::data::npc_data::default_template(BEAR);
+    let mut t = data::npc_data::default_template(BEAR);
     t.type_name = "Servitor".into();
     t.level = 5;
     t.base_hp_max = 400.0;
@@ -214,7 +214,7 @@ fn target_me_locks_a_summon() {
     assert_eq!(
         world
             .objects
-            .get_component::<crate::model::components::combat::LockedTarget>(&bear)
+            .get_component::<data::model::components::combat::LockedTarget>(&bear)
             .map(|l| l.0),
         Some(PLAYER)
     );
@@ -235,7 +235,7 @@ fn class_change_waits_half_a_second() {
 
     effects::apply_skill_effects(&mut world, PLAYER, PLAYER, &change);
 
-    let due = world.tick + crate::model::ticks::ms_to_ticks(500);
+    let due = world.tick + data::model::ticks::ms_to_ticks(500);
     assert!(
         world
             .scheduler

@@ -14,17 +14,17 @@
 //! * [`season`]: the round's end, the validation day and the leaderboards;
 //! * [`heroes`]: the crown, the diary and the fight history.
 
-use crate::config::OlympiadConfig;
-use crate::config::olympiad::OlympiadPeriod;
-use crate::db::{DbCommand, OlympiadNobleRow};
 use crate::game_loop::time::MILLIS_PER_DAY;
-use crate::model::olympiad::NobleStats;
-use crate::model::rows::OlympiadEomRow;
-use crate::model::ticks::ms_to_ticks;
-use crate::network::server_packets as sp;
-use crate::network::server_packets::sm_ids;
 use crate::scheduler::ScheduledTask;
 use crate::world::World;
+use data::config::OlympiadConfig;
+use data::config::olympiad::OlympiadPeriod;
+use data::model::olympiad::NobleStats;
+use data::model::rows::OlympiadEomRow;
+use data::model::ticks::ms_to_ticks;
+use db::{DbCommand, OlympiadNobleRow};
+use network::server_packets as sp;
+use network::server_packets::sm_ids;
 
 // --- the competition-period state machine (dist `config/Olympiad.ini`) ---
 

@@ -12,7 +12,7 @@ use crate::enums::LoginFailReason;
 use crate::session::SessionKey;
 use commons::crypt::hash_password;
 use commons::util;
-use models::sea_orm::DatabaseConnection;
+use entities::sea_orm::DatabaseConnection;
 use tokio::sync::{mpsc, oneshot};
 use tracing::{info, warn};
 
@@ -619,7 +619,7 @@ impl Controller {
                 ban_time,
             } => {
                 // insert_or_update_account_data (SQLite dialect).
-                let _ = models::repo::account_data::set(
+                let _ = entities::repo::account_data::set(
                     &self.db,
                     &account,
                     "ban_temp",
@@ -679,8 +679,9 @@ impl Controller {
                     _ => false,
                 };
                 if possible && last_server != server_id {
-                    let _ = models::repo::accounts::set_last_server(&self.db, &account, server_id)
-                        .await;
+                    let _ =
+                        entities::repo::accounts::set_last_server(&self.db, &account, server_id)
+                            .await;
                 }
                 let _ = reply.send(possible);
             }
@@ -787,7 +788,7 @@ impl Controller {
             message: message.to_string(),
         };
 
-        let stored = models::repo::accounts::find(&self.db, &account)
+        let stored = entities::repo::accounts::find(&self.db, &account)
             .await
             .ok()
             .flatten()
@@ -802,7 +803,7 @@ impl Controller {
         }
 
         let updated =
-            models::repo::accounts::set_password(&self.db, &account, &hash_password(&new))
+            entities::repo::accounts::set_password(&self.db, &account, &hash_password(&new))
                 .await
                 .unwrap_or(false);
         info!("The password for account {account} has been changed.");
@@ -818,7 +819,7 @@ impl Controller {
             .first()
             .map(|(_, host)| host.clone())
             .unwrap_or_default();
-        let _ = models::repo::gameservers::register(
+        let _ = entities::repo::gameservers::register(
             &self.db,
             id,
             &gs_table::hexid_to_string(hex_id),
@@ -970,7 +971,7 @@ impl Controller {
                     return AuthOutcome::AccessFailed;
                 }
                 if let Err(e) =
-                    models::repo::accounts::create(&self.db, &login, &hash, now, &ip).await
+                    entities::repo::accounts::create(&self.db, &login, &hash, now, &ip).await
                 {
                     warn!("Exception while auto creating account for '{login}': {e}");
                     return AuthOutcome::AccessFailed;
@@ -1091,7 +1092,7 @@ impl Controller {
     /// permanent. Never shortens a ban already in force on the address.
     async fn add_ban_for_address(&self, ip: &str, expires_at: i64, reason: &str) {
         let now = util::now_millis();
-        if let Err(e) = models::repo::ip_bans::ban_at_least(
+        if let Err(e) = entities::repo::ip_bans::ban_at_least(
             &self.db,
             ip,
             expires_at,
@@ -1111,7 +1112,7 @@ impl Controller {
     /// lets the client through: the ban list is not worth taking logins down
     /// over.
     async fn is_banned_address(&self, ip: &str) -> bool {
-        match models::repo::ip_bans::active_for(&self.db, ip, util::now_millis()).await {
+        match entities::repo::ip_bans::active_for(&self.db, ip, util::now_millis()).await {
             Ok(ban) => ban.is_some(),
             Err(e) => {
                 warn!("Could not check {ip} against ip_bans: {e}");

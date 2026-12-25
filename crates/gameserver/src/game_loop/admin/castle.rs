@@ -4,15 +4,15 @@
 //! (`siege::capture`), and the siege registration + state actions
 //! (add/remove attacker/defender, start/stop siege).
 
-use crate::db::DbCommand;
 use crate::game_loop::clans::clan_of_or_zero;
 use crate::game_loop::combat::target;
 use crate::game_loop::helpers;
-use crate::model::Player;
-use crate::model::castle::CastleSide;
-use crate::model::siege::SiegeClanType;
-use crate::network::server_packets::sm_ids;
 use crate::world::World;
+use data::model::Player;
+use data::model::castle::CastleSide;
+use data::model::siege::SiegeClanType;
+use db::DbCommand;
+use network::server_packets::sm_ids;
 
 /// Resolve the `<castleId[1-9] | castleName>` argument to an index into
 /// `world.castles` (Java: digit → `getCastleById`, else `getCastle(name)`).
@@ -320,7 +320,7 @@ fn stop_siege(world: &mut World, client_id: u32, idx: usize) {
 /// cost, separator) are reproduced verbatim, colours included, because the page
 /// is a fixed-width table and the client renders it as authored.
 pub(super) fn admin_manor(world: &mut World, client_id: u32) {
-    use crate::model::manor::ManorMode;
+    use data::model::manor::ManorMode;
 
     let now = commons::util::now_millis();
     // Java `getCurrentModeName()` is `ManorMode.toString()` — the bare enum

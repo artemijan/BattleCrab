@@ -7,7 +7,7 @@
 
 use crate::game_loop::npc::teleporter::show_teleport_list;
 use crate::game_loop::quests::{QuestCtx, QuestScript};
-use crate::model::components::stats::Vitals;
+use data::model::components::stats::Vitals;
 
 /// Focus, Death Whisper, Might, Acumen, Berserker, Vampiric Rage, Empower and
 /// Haste, and what each costs.

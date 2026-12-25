@@ -24,7 +24,7 @@
 //! last talked to), and Nikola's low-level page is the `.htm` the file is.
 
 use crate::game_loop::quests::QuestCtx;
-use crate::network::server_packets::quest_sounds;
+use network::server_packets::quest_sounds;
 
 pub(super) const MAESTRO_NIKOLA: i32 = 30621;
 pub(super) const RESEARCHER_LORAIN: i32 = 30673;

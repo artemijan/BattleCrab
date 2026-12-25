@@ -10,7 +10,7 @@ use super::nightmare_kamaloka::may_enter;
 use crate::game_loop::npc::spawn_scripts::{SpawnActivity, random_animation_enabled};
 use crate::game_loop::quests::{QuestCtx, QuestScript};
 use crate::game_loop::space::instances;
-use crate::network::server_packets::sm_ids;
+use network::server_packets::sm_ids;
 
 pub const TEMPLATE_ID: i32 = 260;
 
@@ -253,7 +253,7 @@ impl QuestScript for AshenShadowRevolutionaries {
         let animates = ctx
             .world
             .objects
-            .get_component::<crate::model::npc::Npc>(&npc)
+            .get_component::<data::model::npc::Npc>(&npc)
             .is_some_and(|n| n.random_animation(&ctx.world.data));
         let activity = SpawnActivity {
             random_walk: false,
@@ -275,7 +275,7 @@ impl QuestScript for AshenShadowRevolutionaries {
         let teleporting = ctx
             .world
             .objects
-            .get_component::<crate::model::Player>(&creature)
+            .get_component::<data::model::Player>(&creature)
             .is_none_or(|p| p.teleporting);
         let world = crate::game_loop::helpers::instance_of(ctx.world, creature);
         if !teleporting && ctx.instance_template(world) == TEMPLATE_ID {

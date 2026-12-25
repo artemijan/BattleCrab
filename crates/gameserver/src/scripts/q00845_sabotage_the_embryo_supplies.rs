@@ -5,9 +5,9 @@
 //! trust. F176 on the start button. F237: the larger missions could be taken
 //! by a forged button, or changed for another once under way.
 
-use crate::enums::Faction;
 use crate::game_loop::quests::{QuestCtx, QuestScript, QuestType};
-use crate::model::quest::state;
+use data::enums::Faction;
+use data::model::quest::state;
 
 const LOGART_VAN_DYKE: i32 = 34235;
 const MONSTERS: [i32; 10] = [

@@ -6,9 +6,9 @@
 
 use crate::game_loop::helpers;
 use crate::game_loop::quests::{QuestCtx, QuestScript};
-use crate::model::Player;
-use crate::model::olympiad::{CompetitionType, OLYMPIAD_MANAGER_NPC};
-use crate::network::server_packets::sm_ids;
+use data::model::Player;
+use data::model::olympiad::{CompetitionType, OLYMPIAD_MANAGER_NPC};
+use network::server_packets::sm_ids;
 
 pub struct OlyManager;
 

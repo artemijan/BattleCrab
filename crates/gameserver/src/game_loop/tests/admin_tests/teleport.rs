@@ -116,7 +116,7 @@ fn admin_gonorth_moves_gm() {
 #[test]
 fn admin_tele_opens_the_additional_movement_options_window() {
     let (mut world, ..) = admin_world();
-    world.data.root = crate::data::DIST_GAME.to_string();
+    world.data.root = data::DIST_GAME.to_string();
     let mut gm_rx = ingame_player_access(&mut world, 1, 8920, 100);
     drain(&mut gm_rx);
 
@@ -141,7 +141,7 @@ fn admin_tele_opens_the_additional_movement_options_window() {
 /// end`) disarms silently.
 #[test]
 fn teleto_mode_words_arm_the_click_to_move_latch() {
-    use crate::enums::AdminTeleportType;
+    use data::enums::AdminTeleportType;
     let (mut world, ..) = admin_world();
     let mut gm_rx = ingame_player_access(&mut world, 1, 8921, 100);
     drain(&mut gm_rx);
@@ -175,7 +175,7 @@ fn teleto_mode_words_arm_the_click_to_move_latch() {
 /// The port used to teleport the GM to the target here.
 #[test]
 fn bare_teleto_does_nothing() {
-    use crate::enums::AdminTeleportType;
+    use data::enums::AdminTeleportType;
     let (mut world, ..) = admin_world();
     let mut gm_rx = ingame_player_access(&mut world, 1, 8922, 100);
     let mut other_rx = ingame_player_access(&mut world, 2, 8923, 0);

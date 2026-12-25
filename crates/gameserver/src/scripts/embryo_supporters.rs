@@ -12,7 +12,7 @@
 use super::q10751_winds_of_fate_encounters::ERTHEIA;
 use super::quest_kinds::talk;
 use crate::game_loop::quests::{QuestCtx, QuestScript};
-use crate::network::server_packets::quest_sounds;
+use network::server_packets::quest_sounds;
 
 const MIN_LEVEL: i32 = 76;
 const NEEDED: i32 = 100;

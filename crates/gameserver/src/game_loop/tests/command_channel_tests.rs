@@ -8,8 +8,8 @@ use crate::game_loop::party;
 use crate::game_loop::party::command_channel;
 use crate::game_loop::party::rooms;
 use crate::game_loop::social::chat;
-use crate::network::server_packets::opcodes;
-use crate::network::server_packets::sm_ids;
+use network::server_packets::opcodes;
+use network::server_packets::sm_ids;
 
 const STRATEGY_GUIDE: i32 = 8871;
 
@@ -261,8 +261,8 @@ fn cc_chat_channels_gate_on_leadership() {
     for rx in &mut rxs {
         drain(rx);
     }
-    let commander = crate::enums::ChatType::PartyroomCommander.client_id();
-    let all = crate::enums::ChatType::PartyroomAll.client_id();
+    let commander = data::enums::ChatType::PartyroomCommander.client_id();
+    let all = data::enums::ChatType::PartyroomAll.client_id();
 
     // Channel 15: only the CC leader; every member of every party hears it.
     chat::handle_say2(&mut world, 1, &say2_body("go", commander, None));
@@ -444,14 +444,14 @@ fn mpcc_room_lifecycle() {
 
 /// Register `npc_id` with one guaranteed drop of `drop_item` and spawn it.
 fn spawn_dropper(world: &mut World, npc_oid: i32, npc_id: i32, type_name: &str, drop_item: i32) {
-    let mut t = crate::data::npc_data::default_template(npc_id);
+    let mut t = data::npc_data::default_template(npc_id);
     t.type_name = type_name.into();
     t.level = 20;
     t.base_hp_max = 100.0;
     t.base_mp_max = 50.0;
-    t.drop_groups.push(crate::data::npc_data::DropGroup {
+    t.drop_groups.push(data::npc_data::DropGroup {
         chance: 100.0,
-        items: vec![crate::data::npc_data::DropHolder {
+        items: vec![data::npc_data::DropHolder {
             item_id: drop_item,
             min: 1,
             max: 1,
@@ -463,10 +463,10 @@ fn spawn_dropper(world: &mut World, npc_oid: i32, npc_id: i32, type_name: &str, 
     world
         .data
         .item_data
-        .insert_for_test(crate::data::item_data::template::ItemTemplate {
+        .insert_for_test(data::item_data::template::ItemTemplate {
             item_id: drop_item,
             name: "Raid Loot".into(),
-            kind: crate::data::item_data::kinds::ItemKind::Etc,
+            kind: data::item_data::kinds::ItemKind::Etc,
             is_stackable: false,
             is_infinite: false,
             is_sellable: true,

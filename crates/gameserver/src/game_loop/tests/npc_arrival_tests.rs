@@ -12,9 +12,9 @@
 
 use super::*;
 
-use crate::model::components::combat::{AttackState, Casting};
-use crate::model::components::space::Movement;
-use crate::model::npc::{NpcAi, NpcIntention};
+use data::model::components::combat::{AttackState, Casting};
+use data::model::components::space::Movement;
+use data::model::npc::{NpcAi, NpcIntention};
 
 const PLAYER: i32 = 3001;
 const MOB: i32 = NPC_OID;

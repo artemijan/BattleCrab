@@ -195,7 +195,7 @@ fn q485_hot_spring_water() {
 #[test]
 fn q485_drop_takes_no_champion_bonus() {
     let (mut world, _rx) = ti_world(70);
-    world.cfg.champion = crate::config::ChampionConfig {
+    world.cfg.champion = data::config::ChampionConfig {
         enable: true,
         rewards_amount: 5.0,
         ..Default::default()

@@ -3,10 +3,10 @@
 use super::*;
 use crate::game_loop::space::position::set_position;
 
-use crate::data::route_data::{RepeatStyle, RouteData, WalkNode, WalkRoute};
 use crate::game_loop::npc::walkers::WalkState;
-use crate::model::components::space::Movement;
-use crate::model::components::stats::Vitals;
+use data::model::components::space::Movement;
+use data::model::components::stats::Vitals;
+use data::route_data::{RepeatStyle, RouteData, WalkNode, WalkRoute};
 
 const WALKER_ID: i32 = 46000;
 const WALKER: i32 = NPC_OID;
@@ -37,7 +37,7 @@ fn walker_world(
     repeat: bool,
 ) -> (World, db::CmdRx, UnboundedReceiver<LoginLinkCommand>) {
     let (mut world, db, l) = combat_test_world();
-    let mut t = crate::data::npc_data::default_template(WALKER_ID);
+    let mut t = data::npc_data::default_template(WALKER_ID);
     t.type_name = "Folk".into();
     t.name = "Town Walker".into();
     t.level = 30;
@@ -261,7 +261,7 @@ fn a_dead_walker_stops_permanently() {
 /// (146901, 116472, -3698) walks that 29-node cycle.
 #[test]
 fn real_dist_attaches_a_route_by_spawn_point() {
-    let routes = RouteData::load_from(crate::data::DIST_GAME);
+    let routes = RouteData::load_from(data::DIST_GAME);
     let (_, r) = routes
         .route_for_spawn(22857, (146901, 116472, -3698))
         .expect("Knoriks walks from this point");
@@ -293,7 +293,7 @@ fn a_fight_halts_the_walk_and_the_route_sets_the_pace() {
     let runs = |world: &World| {
         let speeds = world
             .objects
-            .get_component::<crate::model::components::stats::Speeds>(&WALKER);
+            .get_component::<data::model::components::stats::Speeds>(&WALKER);
         speeds.unwrap().running
     };
     assert!(runs(&world));

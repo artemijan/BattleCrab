@@ -14,10 +14,10 @@ use crate::game_loop::skills::abnormal::has_buff;
 use crate::game_loop::skills::{effects::apply_skill_effects, skill_by_id};
 use crate::game_loop::space::position::pos_of;
 use crate::game_loop::upkeep::global_vars;
-use crate::model::components::player::AdminFlags;
-use crate::model::components::stats::Vitals;
-use crate::model::npc::{AggroList, Npc};
 use crate::scripts::{area_scenes, enchanted_megaliths, fantasy_isle, seed_of_annihilation, venom};
+use data::model::components::player::AdminFlags;
+use data::model::components::stats::Vitals;
+use data::model::npc::{AggroList, Npc};
 
 type Rx = UnboundedReceiver<bytes::Bytes>;
 
@@ -271,10 +271,10 @@ fn the_megaliths_go_from_stage_to_stage() {
     let quest = "Q10456_OperationRescue";
     let held = world
         .objects
-        .get_component_mut::<crate::model::components::social::Quests>(&PLAYER)
+        .get_component_mut::<data::model::components::social::Quests>(&PLAYER)
         .unwrap();
     let state = held.0.entry(quest.to_string()).or_default();
-    state.state = crate::model::quest::state::STARTED;
+    state.state = data::model::quest::state::STARTED;
     state.vars.insert("cond".into(), "1".into());
     let guard = alive(&world, 23363)[0];
     world.force_rolls([0; 40]);
@@ -428,12 +428,12 @@ fn the_evening_with_leyla_mira() {
 #[test]
 fn venom_breaks_out_during_the_siege() {
     let (mut world, mut rx) = world_of(80);
-    let mut siege = crate::model::siege::Siege::new(8);
+    let mut siege = data::model::siege::Siege::new(8);
     siege.control_tower_count = 5;
     world.sieges.insert(8, siege);
     let siege_in = |world: &mut World, hours: i64| {
         let siege_date = commons::util::now_millis() + hours * 3_600_000;
-        world.castles = vec![crate::model::castle::Castle {
+        world.castles = vec![data::model::castle::Castle {
             siege_date,
             ..castle_row(8, "Rune")
         }];
@@ -636,7 +636,7 @@ fn the_improved_pets_buff_and_heal() {
     give_item(&mut world, PLAYER, 999_302, template.item_id, 1);
     let collar = world
         .objects
-        .get_component::<crate::model::inventory::Inventory>(&PLAYER)
+        .get_component::<data::model::inventory::Inventory>(&PLAYER)
         .unwrap()
         .items()
         .iter()

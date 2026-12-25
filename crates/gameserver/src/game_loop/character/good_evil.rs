@@ -13,8 +13,8 @@
 //! clears only the side they leave on), so a side switcher counts on both
 //! sides until restart. Counting the live state is what the maps mean.
 
-use crate::model::Player;
 use crate::world::World;
+use data::model::Player;
 
 /// `FactionSystemConfig.FACTION_SYSTEM_ENABLED`.
 pub(crate) fn enabled(world: &World) -> bool {
@@ -221,7 +221,7 @@ pub(crate) fn choose(world: &mut World, oid: i32, good: bool) {
         p.is_evil = !good;
         p.name_color = color;
         p.title_color = color;
-        p.title = crate::model::player_title(team);
+        p.title = data::model::player_title(team);
     }
     crate::game_loop::helpers::send_text(
         world,

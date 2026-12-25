@@ -15,12 +15,12 @@
 //!
 //! The pages are the Altar of Evil mission's (562), down to the names.
 
-use crate::enums::Faction;
 use crate::game_loop::quests::{QuestCtx, QuestScript, QuestType};
-use crate::model::quest::state;
 use crate::scripts::isle_of_souls_dailies as dailies;
 use crate::scripts::q10386_mysterious_journey::MYSTERIOUS_JOURNEY;
 use crate::scripts::q10387_soulless_one::SOULLESS_ONE;
+use data::enums::Faction;
+use data::model::quest::state;
 
 const PENNY: i32 = 34413;
 const HESED: i32 = 33780;

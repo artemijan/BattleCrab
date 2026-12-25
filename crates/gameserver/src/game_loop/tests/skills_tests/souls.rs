@@ -162,7 +162,7 @@ fn a_soul_skill_spends_its_souls_at_cast_finish() {
     let (npc, extra) = model::npc::Npc::for_test(npc_oid, 20001, 20, 0, 0, 100_000, 30);
     world.npc_regions.insert(extra.1.0, npc_oid);
     world.objects.spawn(npc_oid, (npc, extra));
-    let cs = crate::model::npc_stats::npc_combat_stats(
+    let cs = data::model::npc_stats::npc_combat_stats(
         world.data.npc_data.get(20001).unwrap(),
         &world.data.stat_bonus,
     );
@@ -268,7 +268,7 @@ fn soul_blow_is_boosted_by_the_souls_left_after_the_spend() {
         let (npc, extra) = model::npc::Npc::for_test(npc_oid, 20001, 20, 0, 0, 100_000, 30);
         world.npc_regions.insert(extra.1.0, npc_oid);
         world.objects.spawn(npc_oid, (npc, extra));
-        let cs = crate::model::npc_stats::npc_combat_stats(
+        let cs = data::model::npc_stats::npc_combat_stats(
             world.data.npc_data.get(20001).unwrap(),
             &world.data.stat_bonus,
         );

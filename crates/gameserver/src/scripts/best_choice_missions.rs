@@ -14,8 +14,8 @@
 
 use super::q10566_best_choice::{MIN_LEVEL, QUEST_NAME as BEST_CHOICE};
 use crate::game_loop::quests::{QuestCtx, QuestScript};
-use crate::model::inventory::{Inventory, ItemInstance};
-use crate::network::server_packets::quest_sounds;
+use data::model::inventory::{Inventory, ItemInstance};
+use network::server_packets::quest_sounds;
 
 const PRACTICE_FISH: i32 = 46736;
 const PRACTICE_BAIT: i32 = 46737;

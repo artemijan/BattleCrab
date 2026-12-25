@@ -6,14 +6,14 @@
 //! skills" step.
 
 use super::*;
-use crate::enums::FlyType;
 use crate::game_loop::skills::alter::AlterSkillActive;
 use crate::game_loop::skills::effects::handle_buff_expire;
-use crate::model::components::combat::{AirBound, TargetRef};
-use crate::model::components::skills::SkillBook;
-use crate::model::skill::Skill;
-use crate::model::skill::effects::SkillEffect;
-use crate::model::skill::target::TargetType;
+use data::enums::FlyType;
+use data::model::components::combat::{AirBound, TargetRef};
+use data::model::components::skills::SkillBook;
+use data::model::skill::Skill;
+use data::model::skill::effects::SkillEffect;
+use data::model::skill::target::TargetType;
 
 const CASTER: i32 = 3001;
 const ALLY: i32 = 3002;
@@ -85,7 +85,7 @@ fn offer(rx: &mut UnboundedReceiver<bytes::Bytes>) -> Option<(i32, i32, i32)> {
 }
 
 fn advance(world: &mut World, ms: i32) {
-    for _ in 0..crate::model::ticks::ms_to_ticks(ms) {
+    for _ in 0..data::model::ticks::ms_to_ticks(ms) {
         world.tick += 1;
         apply_due_tasks(world);
     }
@@ -123,7 +123,7 @@ fn only_awakened_players_targeting_the_victim_are_offered() {
         .class_id = 88;
     world
         .objects
-        .remove_component::<crate::model::components::combat::KnockbackLock>(&VICTIM);
+        .remove_component::<data::model::components::combat::KnockbackLock>(&VICTIM);
     effects::apply_skill_effects(&mut world, CASTER, VICTIM, &shove());
     assert_eq!(offer(&mut rx), None, "a fourth-class Duelist");
 
@@ -131,7 +131,7 @@ fn only_awakened_players_targeting_the_victim_are_offered() {
     (p.class_id, p.race) = (PHOENIX_KNIGHT, 6);
     world
         .objects
-        .remove_component::<crate::model::components::combat::KnockbackLock>(&VICTIM);
+        .remove_component::<data::model::components::combat::KnockbackLock>(&VICTIM);
     effects::apply_skill_effects(&mut world, CASTER, VICTIM, &shove());
     assert_eq!(offer(&mut rx), None, "an Ertheia");
 
@@ -143,7 +143,7 @@ fn only_awakened_players_targeting_the_victim_are_offered() {
     world.objects.add_components(&ALLY, AlterSkillActive);
     world
         .objects
-        .remove_component::<crate::model::components::combat::KnockbackLock>(&VICTIM);
+        .remove_component::<data::model::components::combat::KnockbackLock>(&VICTIM);
     effects::apply_skill_effects(&mut world, CASTER, VICTIM, &shove());
     assert_eq!(offer(&mut rx), None, "an offer already up");
 }

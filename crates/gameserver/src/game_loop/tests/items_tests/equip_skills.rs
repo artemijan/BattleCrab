@@ -2,7 +2,7 @@
 //! enter-world `giveSkillsToOwner` pass.
 
 use super::*;
-use crate::model::components::skills::OptionSkills;
+use data::model::components::skills::OptionSkills;
 
 const WEIGHT_LOSS_RING: i32 = 9899; // NORMAL passive 3406
 const STEALTH_RING: i32 = 9900; // NORMAL A2 3407, equip_reuse_delay 30 s
@@ -19,7 +19,7 @@ fn world_with_dist() -> (World, UnboundedReceiver<bytes::Bytes>) {
     let rx = ingame_player(&mut world, 1, PLAYER, 0, 0, 0);
     world
         .objects
-        .get_component_mut::<crate::model::Player>(&PLAYER)
+        .get_component_mut::<data::model::Player>(&PLAYER)
         .unwrap()
         .entered_world = true;
     (world, rx)
@@ -110,7 +110,7 @@ fn an_active_item_skill_starts_on_reuse() {
     let skill = world.data.skill_data.get(3407, 1).unwrap().clone();
     let reuse = world
         .objects
-        .get_component::<crate::model::components::skills::Reuses>(&PLAYER)
+        .get_component::<data::model::components::skills::Reuses>(&PLAYER)
         .and_then(|r| r.0.get(&skill.reuse_key()).copied())
         .expect("a reuse entry");
     let expected = if skill.reuse_delay > 0 {
@@ -122,7 +122,7 @@ fn an_active_item_skill_starts_on_reuse() {
     assert!(
         world
             .objects
-            .get_component::<crate::model::components::skills::DisabledSkills>(&PLAYER)
+            .get_component::<data::model::components::skills::DisabledSkills>(&PLAYER)
             .is_some_and(|d| d.0.contains_key(&skill.reuse_key())),
         "the equip delay locks it too"
     );
@@ -193,8 +193,8 @@ fn enter_world_gives_worn_gear_its_passives_back() {
 /// `ExUserInfoCubic`.
 #[test]
 fn a_charm_summons_its_agathion_while_worn() {
-    use crate::model::components::stats::StatModifiers;
-    use crate::model::stats::Stat;
+    use data::model::components::stats::StatModifiers;
+    use data::model::stats::Stat;
 
     const VIRGO_CHARM: i32 = 48048; // ON_EQUIP 28118 → npc 13553
     let (mut world, mut rx) = world_with_dist();
@@ -208,7 +208,7 @@ fn a_charm_summons_its_agathion_while_worn() {
     let agathion = |world: &World| {
         world
             .objects
-            .get_component::<crate::model::Player>(&PLAYER)
+            .get_component::<data::model::Player>(&PLAYER)
             .unwrap()
             .agathion_id
     };
@@ -220,7 +220,7 @@ fn a_charm_summons_its_agathion_while_worn() {
         packets.iter().any(|p| {
             p[0] == 0xFE
                 && i16::from_le_bytes([p[1], p[2]])
-                    == crate::network::server_packets::opcodes::EX_USER_INFO_CUBIC
+                    == network::server_packets::opcodes::EX_USER_INFO_CUBIC
         })
     };
     assert!(cubic_info(&drain(&mut rx)), "ExUserInfoCubic to the owner");

@@ -2,9 +2,9 @@
 //! Essence branch, and the damage-over-time toggle's lack-of-HP cancel.
 
 use super::*;
-use crate::model::skill::Skill;
-use crate::model::skill::effects::SkillEffect;
-use crate::model::skill::target::OperateType;
+use data::model::skill::Skill;
+use data::model::skill::effects::SkillEffect;
+use data::model::skill::target::OperateType;
 
 const PLAYER: i32 = 3001;
 

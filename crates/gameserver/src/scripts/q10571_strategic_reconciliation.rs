@@ -2,8 +2,8 @@
 //! `dist/game/data/scripts/quests/Q10571_StrategicReconciliation/`: fifty
 //! Dimensional Traces for Tarti. F176 on the start button.
 
-use crate::enums::Faction;
 use crate::game_loop::quests::{QuestCtx, QuestScript};
+use data::enums::Faction;
 
 const TARTI: i32 = 34360;
 const DIMENSIONAL_TRACES: i32 = 48162;

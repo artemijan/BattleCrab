@@ -4,24 +4,24 @@
 //! `mdt_history`/`mdt_bets` persistence, and the RaceManager betting dialog
 //! (buy a lane ticket, view odds/history, cash a winning ticket out).
 
-use crate::data::item_data::ADENA_ID;
 use crate::game_loop::helpers::send_action_failed;
 use crate::game_loop::helpers::send_to_client;
 use crate::game_loop::time::TICKS_PER_SECOND;
+use data::item_data::ADENA_ID;
 use rustc_hash::FxHashMap;
 
-use crate::data::zone_data::ZoneKind;
-use crate::db::DbCommand;
 use crate::game_loop::character::inventory;
 use crate::game_loop::helpers::send_sm_bare_to_client as send_sm;
-use crate::model::components::player::RaceTicket;
-use crate::model::components::space::Position;
-use crate::model::inventory::{Inventory, ItemChange};
-use crate::model::monster_race::{HistoryInfo, LANES, RaceState};
-use crate::network::server_packets::{self, SmParam, sm_ids};
 use crate::scheduler::ScheduledTask;
 use crate::session::ClientSession;
 use crate::world::World;
+use data::model::components::player::RaceTicket;
+use data::model::components::space::Position;
+use data::model::inventory::{Inventory, ItemChange};
+use data::model::monster_race::{HistoryInfo, LANES, RaceState};
+use data::zone_data::ZoneKind;
+use db::DbCommand;
+use network::server_packets::{self, SmParam, sm_ids};
 
 /// The Monster Race ticket item (Java 4443) + the eight bet-price tiers.
 const RACE_TICKET_ITEM: i32 = 4443;
@@ -783,7 +783,7 @@ fn page_for_client(world: &World, client_id: u32, npc_oid: i32, page_no: i32) ->
 fn page(world: &World, viewer_oid: i32, npc_oid: i32, page: i32) -> String {
     let npc_id = world
         .objects
-        .get_component::<crate::model::npc::Npc>(&npc_oid)
+        .get_component::<data::model::npc::Npc>(&npc_oid)
         .map_or(0, |n| n.npc_id);
     crate::game_loop::helpers::read_htm_for(
         world,

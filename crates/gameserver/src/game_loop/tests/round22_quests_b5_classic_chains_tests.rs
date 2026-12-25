@@ -44,7 +44,7 @@ fn reset_daily(world: &mut World, quest: &str) {
 
 fn html_world(level: i32) -> (World, UnboundedReceiver<bytes::Bytes>) {
     let (mut world, rx) = ti_world(level);
-    world.data.root = crate::data::DIST_GAME.to_string();
+    world.data.root = data::DIST_GAME.to_string();
     (world, rx)
 }
 

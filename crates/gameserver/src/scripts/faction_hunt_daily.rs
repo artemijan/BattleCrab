@@ -8,10 +8,10 @@
 //! faction's three supply boxes, and experience and faction points in
 //! proportion to the mission's size.
 
-use crate::enums::Faction;
 use crate::game_loop::quests::{QuestCtx, QuestScript, QuestType};
-use crate::model::quest::state;
-use crate::network::server_packets::quest_sounds;
+use data::enums::Faction;
+use data::model::quest::state;
+use network::server_packets::quest_sounds;
 
 const KILLED: &str = "AncientGhosts";
 

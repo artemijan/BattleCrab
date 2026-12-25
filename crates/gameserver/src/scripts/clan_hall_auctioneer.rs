@@ -12,14 +12,14 @@
 //! are rendered in UTC, the port's stand-in for Java's `ZoneId.systemDefault()`
 //! (see `siege::next_siege_millis`).
 
-use crate::data::item_data::ADENA_ID;
 use crate::game_loop::clans::hall_auction::{self, BidOutcome, bid_count, highest_bid};
 use crate::game_loop::clans::{clan_name_or_empty, clan_of};
 use crate::game_loop::quests::{QuestCtx, QuestScript};
-use crate::model::clan::CH_AUCTION;
-use crate::model::clan_hall::ClanHallType;
-use crate::network::server_packets::sm_ids;
 use crate::world::World;
+use data::item_data::ADENA_ID;
+use data::model::clan::CH_AUCTION;
+use data::model::clan_hall::ClanHallType;
+use network::server_packets::sm_ids;
 
 const AUCTIONEER: i32 = 30767;
 const HTML_DIR: &str = "ai/others/ClanHallAuctioneer";
@@ -273,7 +273,7 @@ fn page_window(len: usize, per_page: usize, page: i32) -> (i32, i32, usize) {
 /// a page, each row linking to its info page and showing the current highest
 /// bid. `None` when no hall is free (Java sends a system message instead).
 pub(crate) fn render_hall_list(world: &World, viewer_oid: i32, page: i32) -> Option<String> {
-    let mut halls: Vec<&crate::model::clan_hall::ClanHall> = world
+    let mut halls: Vec<&data::model::clan_hall::ClanHall> = world
         .clan_halls
         .values()
         .filter(|h| h.owner_id == 0 && h.hall_type == ClanHallType::Auctionable)
@@ -379,7 +379,7 @@ pub(crate) fn render_bidder_list(
     page: i32,
 ) -> Option<String> {
     let bids = world.clan_hall_bids.get(&hall_id)?;
-    let mut list: Vec<(i32, &crate::model::clan_hall::ClanHallBid)> =
+    let mut list: Vec<(i32, &data::model::clan_hall::ClanHallBid)> =
         bids.iter().map(|(k, v)| (*k, v)).collect();
     // Java sorts by bid time, most recent first.
     list.sort_by_key(|(_, b)| std::cmp::Reverse(b.bid_time));

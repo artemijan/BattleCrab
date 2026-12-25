@@ -4,10 +4,10 @@
 use super::*;
 
 use crate::game_loop::npc::bosses::antharas;
-use crate::model::components::combat::TargetRef;
-use crate::model::components::skills::SkillBook;
-use crate::model::components::stats::{Speeds, StatModifiers};
-use crate::model::stats::Stat;
+use data::model::components::combat::TargetRef;
+use data::model::components::skills::SkillBook;
+use data::model::components::stats::{Speeds, StatModifiers};
+use data::model::stats::Stat;
 
 const GM: i32 = 8601;
 const PL: i32 = 8602;
@@ -20,7 +20,7 @@ fn gm_and_player() -> (
     UnboundedReceiver<bytes::Bytes>,
 ) {
     let (mut world, _db_tx, db_rx, _link) = admin_world();
-    world.data.root = crate::data::DIST_GAME.to_string();
+    world.data.root = data::DIST_GAME.to_string();
     let mut gm = ingame_player_access(&mut world, 1, GM, 100);
     let mut pl = ingame_player_access(&mut world, 2, PL, 0);
     set_position(&mut world, GM, (1000, 1000, 0));
@@ -176,7 +176,7 @@ fn an_announcement_reaches_the_snooper() {
 /// stored nor kept.
 #[test]
 fn an_expired_punishment_is_not_started() {
-    use crate::model::punishment::{PunishmentAffect, PunishmentType};
+    use data::model::punishment::{PunishmentAffect, PunishmentType};
     let (mut world, mut db_rx, _gm, _pl) = gm_and_player();
     drain_rx(&mut db_rx);
     let past = commons::util::now_millis() - 60_000;

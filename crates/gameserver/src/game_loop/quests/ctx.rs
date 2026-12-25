@@ -6,16 +6,16 @@ use super::QuestScript;
 use super::no_quest_html;
 use crate::game_loop::helpers::send_to_client;
 use crate::game_loop::npc::npc_id_of;
-use crate::model::components::social::Quests;
-use crate::model::quest;
-use crate::model::quest::COND_VAR;
-use crate::model::quest::FLAGS_VAR;
-use crate::model::quest::QuestState;
-use crate::model::quest::state;
-use crate::network::enter_world as ew;
-use crate::network::server_packets;
-use crate::network::server_packets::quest_sounds;
 use crate::world::World;
+use data::model::components::social::Quests;
+use data::model::quest;
+use data::model::quest::COND_VAR;
+use data::model::quest::FLAGS_VAR;
+use data::model::quest::QuestState;
+use data::model::quest::state;
+use network::enter_world as ew;
+use network::server_packets;
+use network::server_packets::quest_sounds;
 use std::sync::Arc;
 /// Everything a script callback gets to work with: the world plus the
 /// identities of the involved parties, with the `QuestState`/`AbstractScript`
@@ -446,7 +446,7 @@ impl<'w> QuestCtx<'w> {
             return;
         }
         self.set_var(
-            crate::model::quest::RESTART_VAR,
+            data::model::quest::RESTART_VAR,
             next_daily_restart(commons::util::now_millis()).to_string(),
         );
     }
@@ -470,7 +470,7 @@ impl<'w> QuestCtx<'w> {
     /// An `ExQuestNpcLogList` of this quest with `log` (`(id, is_npc_string,
     /// count)`), as a script builds by hand.
     pub fn send_npc_log(&self, log: &[(i32, bool, i32)]) {
-        self.send(crate::network::server_packets::ex_quest_npc_log_list(
+        self.send(network::server_packets::ex_quest_npc_log_list(
             self.script.id(),
             log,
         ));

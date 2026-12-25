@@ -8,7 +8,6 @@
 //! 12 of the 28 `SummonCubic` skills are learnable on this dist — which is what
 //! put cubics ahead of agathions (166 skills, none of them learnable).
 
-use crate::data::cubic_data::{CubicSkill, CubicTargetType, CubicTemplate};
 use crate::game_loop::combat::target;
 use crate::game_loop::helpers::is_dead;
 use crate::game_loop::net::broadcast;
@@ -16,19 +15,20 @@ use crate::game_loop::skills::skill_by_id;
 use crate::game_loop::space::distance::{within_2d, within_3d};
 use crate::game_loop::space::position::maybe_position;
 use crate::game_loop::time::TICKS_PER_SECOND;
-use crate::model::components::space::Position;
-use crate::model::components::stats::Vitals;
 use crate::world::World;
+use data::cubic_data::{CubicSkill, CubicTargetType, CubicTemplate};
+use data::model::components::space::Position;
+use data::model::components::stats::Vitals;
 
 /// `SummonCubic`'s `player.getStat().getValue(Stat.MAX_CUBIC, 1)`: one cubic,
 /// plus what the `CubicMastery` effect adds (Cubic Mastery 143, Superior Cubic
 /// Mastery 10075, Superior Summon Mastery 11254, Superior Heavy Armor Mastery
 /// 10002).
 fn max_cubics(world: &World, owner_oid: i32) -> usize {
-    use crate::model::stats::Stat;
+    use data::model::stats::Stat;
     let allowed = world
         .objects
-        .get_component::<crate::model::components::stats::StatModifiers>(&owner_oid)
+        .get_component::<data::model::components::stats::StatModifiers>(&owner_oid)
         .map_or(1.0, |mods| {
             (1.0 + mods.add.get(&Stat::MaxCubic).copied().unwrap_or(0.0))
                 * mods.mul.get(&Stat::MaxCubic).copied().unwrap_or(1.0)
@@ -102,8 +102,8 @@ pub(crate) fn summon_cubic(
     // `inObserverMode() || isMounted()`.
     let Some(mounted) = world
         .objects
-        .get_component::<crate::model::Player>(&owner_oid)
-        .map(crate::model::Player::is_mounted)
+        .get_component::<data::model::Player>(&owner_oid)
+        .map(data::model::Player::is_mounted)
     else {
         return;
     };
@@ -193,7 +193,7 @@ fn schedule_action(world: &mut World, owner_oid: i32, cubic_id: i32, at_tick: u6
 fn spawn_cubic_caster(world: &mut World, owner_oid: i32, template: &CubicTemplate) -> Option<i32> {
     let oid = world.alloc_object_id()?;
     let atk = template.power / 10.0;
-    let mut stats = crate::model::components::stats::CombatStats::default();
+    let mut stats = data::model::components::stats::CombatStats::default();
     stats.p_atk = atk;
     stats.m_atk = atk;
     // `spawn` first — `add_components` silently no-ops on an id the store has
@@ -203,7 +203,7 @@ fn spawn_cubic_caster(world: &mut World, owner_oid: i32, template: &CubicTemplat
     // The level link — see `CubicOf`. Without it every cast is resisted.
     world.objects.add_components(
         &oid,
-        crate::model::components::summons::CubicOf {
+        data::model::components::summons::CubicOf {
             owner_object_id: owner_oid,
         },
     );
@@ -395,7 +395,7 @@ fn try_to_use_skill(
     if !cubic_skill.can_use_on_static_objects
         && world
             .objects
-            .has_component::<crate::model::door::Door>(&target)
+            .has_component::<data::model::door::Door>(&target)
     {
         return;
     }
@@ -471,7 +471,7 @@ fn conditions_ok(
     world: &World,
     owner_oid: i32,
     target: i32,
-    hp: Option<crate::data::cubic_data::HpCondition>,
+    hp: Option<data::cubic_data::HpCondition>,
     range: Option<i32>,
     health: Option<(i32, i32)>,
 ) -> bool {
@@ -519,9 +519,9 @@ fn heal_target(
     skill: &CubicSkill,
 ) -> Option<i32> {
     let mut candidates = Vec::new();
-    if let Some(crate::model::components::social::PartyRef(pid)) = world
+    if let Some(data::model::components::social::PartyRef(pid)) = world
         .objects
-        .get_component::<crate::model::components::social::PartyRef>(&owner_oid)
+        .get_component::<data::model::components::social::PartyRef>(&owner_oid)
         .copied()
         && let Some(party) = world.parties.get(&pid)
     {
@@ -562,17 +562,17 @@ fn cast(world: &mut World, owner_oid: i32, caster_oid: i32, target: i32, cubic_s
     if let (Some(caster), Some(pos), Some(tp)) = (
         world
             .objects
-            .get_component::<crate::model::Player>(&owner_oid),
+            .get_component::<data::model::Player>(&owner_oid),
         maybe_position(world, owner_oid),
         target_pos,
     ) {
-        let pkt = crate::network::server_packets::magic_skill_use(
+        let pkt = network::server_packets::magic_skill_use(
             caster,
             &pos,
             (target, tp.x, tp.y, tp.z),
             world
                 .objects
-                .get_component::<crate::model::components::space::GroundSkillTarget>(&owner_oid)
+                .get_component::<data::model::components::space::GroundSkillTarget>(&owner_oid)
                 .map(|g| (g.x, g.y, g.z)),
             skill.id,
             skill.level,
@@ -617,16 +617,16 @@ pub(crate) fn send_user_info_cubic(world: &World, owner_oid: i32) {
         .unwrap_or_default();
     let agathion_id = world
         .objects
-        .get_component::<crate::model::Player>(&owner_oid)
+        .get_component::<data::model::Player>(&owner_oid)
         .map_or(0, |p| p.agathion_id);
-    let packet = crate::network::user_info::ex_user_info_cubic(owner_oid, &cubic_ids, agathion_id);
+    let packet = network::user_info::ex_user_info_cubic(owner_oid, &cubic_ids, agathion_id);
     crate::game_loop::helpers::send_to_client(world, client_id, packet);
 }
 
 fn set_agathion(world: &mut World, player_oid: i32, npc_id: i32) -> bool {
     match world
         .objects
-        .get_component_mut::<crate::model::Player>(&player_oid)
+        .get_component_mut::<data::model::Player>(&player_oid)
     {
         Some(p) => {
             p.agathion_id = npc_id;
@@ -649,7 +649,7 @@ pub(crate) fn summon_agathion(world: &mut World, player_oid: i32, npc_id: i32) {
 pub(crate) fn unsummon_agathion(world: &mut World, player_oid: i32) {
     let out = world
         .objects
-        .get_component::<crate::model::Player>(&player_oid)
+        .get_component::<data::model::Player>(&player_oid)
         .map_or(0, |p| p.agathion_id);
     if out > 0 && set_agathion(world, player_oid, 0) {
         broadcast_cubic_change(world, player_oid);

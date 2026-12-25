@@ -11,23 +11,22 @@ use crate::game_loop::character::inventory;
 use crate::game_loop::helpers::restore_hp_mp;
 use crate::game_loop::space::position::{maybe_position, set_position};
 
-use crate::data::GameData;
-use crate::db;
 use crate::game_loop::combat::pvp;
 use crate::game_loop::net::broadcast;
-use crate::loginlink::LoginLinkCommand;
-use crate::loginlink::SessionKey;
-use crate::model::Player;
-use crate::model::char_data::CharData;
-use crate::model::components::space::Position;
-use crate::model::components::stats::PlayerVitals;
-use crate::model::npc::Npc;
 use crate::session::{ClientSession, Session};
 use crate::world::World;
+use data::GameData;
+use data::model::Player;
+use data::model::char_data::CharData;
+use data::model::components::space::Position;
+use data::model::components::stats::PlayerVitals;
+use data::model::npc::Npc;
+use network::loginlink::LoginLinkCommand;
+use network::loginlink::SessionKey;
 
 /// Datapack root of this repo's `dist` (trailing slash — the loaders append
 /// `data/...` directly, same shape `main::resolve_datapack_root` produces).
-pub const DIST_ROOT: &str = crate::data::DIST_GAME;
+pub const DIST_ROOT: &str = data::DIST_GAME;
 
 /// A `World` plus the channel ends the real services would hold. The
 /// receivers must stay alive so `Session::send` / DB commands don't hit a
@@ -70,7 +69,7 @@ impl BenchWorld {
         chr.z = z;
         let bundle = Player::from_char(&self.world.data, &chr);
         let (out_tx, out_rx) = tokio::sync::mpsc::unbounded_channel::<bytes::Bytes>();
-        let out_tx = crate::network::OutboundTx::new(out_tx, false, 0);
+        let out_tx = network::OutboundTx::new(out_tx, false, 0);
         let s = Session::new(client_id, out_tx, "127.0.0.1:1".parse().unwrap())
             .into_authenticated("bench".into(), SessionKey::new(1, 2, 3, 4))
             .into_lobby(vec![])
@@ -245,7 +244,7 @@ fn bench_char(object_id: i32, name: &str) -> CharData {
         prime_points: 0,
         account_vars: Vec::new(),
         title: String::new(),
-        title_color: crate::model::APPEARANCE_DEFAULT_TITLE_COLOR,
+        title_color: data::model::APPEARANCE_DEFAULT_TITLE_COLOR,
         friend_memos: Vec::new(),
         premium_items: Vec::new(),
         contacts: Vec::new(),

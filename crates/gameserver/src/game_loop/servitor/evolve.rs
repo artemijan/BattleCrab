@@ -35,10 +35,10 @@
 use crate::game_loop::character::inventory;
 use crate::game_loop::helpers::{send_sm_bare_to_player, send_sm_to_player, send_to_client};
 use crate::game_loop::space::position::maybe_position;
-use crate::model::Player;
-use crate::model::inventory::Inventory;
-use crate::network::server_packets::{self, sm_ids};
 use crate::world::World;
+use data::model::Player;
+use data::model::inventory::Inventory;
+use network::server_packets::{self, sm_ids};
 use tracing::warn;
 
 /// `MagicSkillUse(npc, 2046, 1, 1000, 600000)` — the summoning animation Java
@@ -150,7 +150,7 @@ pub(crate) fn handle_exchange(
         return;
     }
     // `player.addItem(NONE, give, 1, this, true)`: "You have obtained $s1."
-    let src = crate::model::inventory::ItemInstance::detached(0, collar, 1, 0);
+    let src = data::model::inventory::ItemInstance::detached(0, collar, 1, 0);
     let sm = server_packets::system_message_with(
         sm_ids::YOU_HAVE_OBTAINED_S1,
         &[server_packets::SmParam::ItemName(collar)],
@@ -239,7 +239,7 @@ fn do_evolve(
     // with `DEFAULT_PUNISH`.
     if world
         .objects
-        .get_component::<crate::model::components::stats::Vitals>(&pet_oid)
+        .get_component::<data::model::components::stats::Vitals>(&pet_oid)
         .is_some_and(|v| v.dead)
     {
         crate::game_loop::moderation::punishment::illegal_action(
@@ -253,13 +253,13 @@ fn do_evolve(
     let (old_npc_id, old_level, old_exp, collar_object_id) = {
         let Some(pet) = world
             .objects
-            .get_component::<crate::model::components::summons::PetOf>(&pet_oid)
+            .get_component::<data::model::components::summons::PetOf>(&pet_oid)
         else {
             return false;
         };
         let Some(npc) = world
             .objects
-            .get_component::<crate::model::npc::Npc>(&pet_oid)
+            .get_component::<data::model::npc::Npc>(&pet_oid)
         else {
             return false;
         };
@@ -279,7 +279,7 @@ fn do_evolve(
     // Java keeps the pet's *name* across the evolution (the html says so).
     let old_name = world
         .objects
-        .get_component::<crate::model::components::summons::PlayerPets>(&player_oid)
+        .get_component::<data::model::components::summons::PlayerPets>(&player_oid)
         .and_then(|p| p.0.get(&collar_object_id).and_then(|r| r.name.clone()));
     let old_pos = maybe_position(world, pet_oid);
 
@@ -382,11 +382,11 @@ fn destroy_collar(world: &mut World, player_oid: i32, collar_object_id: i32) {
     }
     world
         .objects
-        .get_component_mut::<crate::model::components::summons::PlayerPets>(&player_oid)
+        .get_component_mut::<data::model::components::summons::PlayerPets>(&player_oid)
         .map(|p| p.0.remove(&collar_object_id));
     let _ = world
         .db
-        .send(crate::db::DbCommand::DeletePetRow { collar_object_id });
+        .send(db::DbCommand::DeletePetRow { collar_object_id });
     inventory::send_inventory_item_list(world, player_oid);
 }
 
@@ -405,16 +405,16 @@ fn summon_evolved(
     collar_object_id: i32,
     exp: i64,
     name: Option<String>,
-    at: Option<crate::model::components::space::Position>,
+    at: Option<data::model::components::space::Position>,
 ) -> bool {
     let level = level_for_exp(world, player_oid, collar_object_id, exp);
     if let Some(pets) = world
         .objects
-        .get_component_mut::<crate::model::components::summons::PlayerPets>(&player_oid)
+        .get_component_mut::<data::model::components::summons::PlayerPets>(&player_oid)
     {
         pets.0.insert(
             collar_object_id,
-            crate::model::rows::PetRow {
+            data::model::rows::PetRow {
                 collar_object_id,
                 name,
                 level,
@@ -442,7 +442,7 @@ fn summon_evolved(
     if let Some(pos) = at {
         if let Some(p) = world
             .objects
-            .get_component_mut::<crate::model::components::space::Position>(&pet_oid)
+            .get_component_mut::<data::model::components::space::Position>(&pet_oid)
         {
             *p = pos;
         }
@@ -471,7 +471,7 @@ fn summon_evolved(
     send_sm_bare_to_player(world, player_oid, sm_ids::SUMMONING_YOUR_PET);
     // `ThreadPool.schedule(new EvolveFinalizer(player, petSummon), 900)`.
     world.scheduler.schedule(
-        world.tick + crate::model::ticks::ms_to_ticks(EVOLVE_FINALIZER_MS),
+        world.tick + data::model::ticks::ms_to_ticks(EVOLVE_FINALIZER_MS),
         crate::scheduler::ScheduledTask::PetEvolveFinalizer { player_oid },
     );
     true

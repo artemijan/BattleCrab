@@ -53,7 +53,7 @@ const B_FLAGS: &str = "__compltdStateFlags";
 fn b_script_value(world: &World, npc: i32) -> i32 {
     world
         .objects
-        .get_component::<crate::model::npc::Npc>(&npc)
+        .get_component::<data::model::npc::Npc>(&npc)
         .map_or(0, |n| n.script_value)
 }
 
@@ -134,7 +134,7 @@ const C_Q10797: &str = "Q10797_CrossingFate";
 #[test]
 fn c_ertheia_refusal_pages_name_their_own_quest() {
     let (mut world, mut rx) = ti_world(65);
-    world.data.root = crate::data::DIST_GAME.to_string();
+    world.data.root = data::DIST_GAME.to_string();
 
     // A Marauder of 65 who has not done 10790.
     set_level_race_class(&mut world, PLAYER, 65, 6, 184);

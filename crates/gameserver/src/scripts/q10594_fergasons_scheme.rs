@@ -6,7 +6,7 @@
 //! it again after a relog.
 
 use crate::game_loop::quests::{QuestCtx, QuestScript};
-use crate::network::server_packets::quest_sounds;
+use network::server_packets::quest_sounds;
 
 const FERGASON: i32 = 33681;
 const SIZRAK: i32 = 33669;

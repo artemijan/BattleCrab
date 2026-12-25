@@ -3,11 +3,11 @@
 
 use super::*;
 
-use crate::data::item_data::template::ItemTemplate;
-use crate::model::components::social::RequestKind;
-use crate::model::inventory::ItemInstance;
-use crate::network::enter_world::OwnerRows;
-use crate::network::server_packets::SmParam;
+use data::item_data::template::ItemTemplate;
+use data::model::components::social::RequestKind;
+use data::model::inventory::ItemInstance;
+use network::enter_world::OwnerRows;
+use network::server_packets::SmParam;
 
 const CID: u32 = 1;
 const PLAYER: i32 = 9401;

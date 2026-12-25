@@ -13,7 +13,7 @@
 //! in turn; any other gets `ertheia.html`.
 
 use crate::game_loop::quests::{QuestCtx, QuestScript};
-use crate::network::server_packets::sm_ids;
+use network::server_packets::sm_ids;
 
 // NPCs
 const SIGEL_MASTER: i32 = 33397;

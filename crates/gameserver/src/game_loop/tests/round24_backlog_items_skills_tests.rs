@@ -3,11 +3,11 @@
 
 use super::*;
 
-use crate::data::item_data::kinds::{ActionType, ItemHandler};
 use crate::game_loop::space::position;
-use crate::model::inventory::{ItemAppearance, PaperdollSlot};
-use crate::model::skill::active_buff::ActiveBuff;
-use crate::network::server_packets::sm_ids;
+use data::item_data::kinds::{ActionType, ItemHandler};
+use data::model::inventory::{ItemAppearance, PaperdollSlot};
+use data::model::skill::active_buff::ActiveBuff;
+use network::server_packets::sm_ids;
 
 const PLAYER: i32 = 9240;
 
@@ -54,7 +54,7 @@ fn an_escape_scroll_spends_one_per_use() {
     assert!(
         world
             .objects
-            .has_component::<crate::model::components::combat::Casting>(&PLAYER),
+            .has_component::<data::model::components::combat::Casting>(&PLAYER),
         "the scroll casts its skill"
     );
     assert_eq!(count(&world, SCROLL), 1, "one scroll spent");
@@ -89,9 +89,9 @@ fn an_expired_look_sends_the_appearance_user_info() {
     let out = drain(&mut rx);
     let ui = out
         .iter()
-        .find(|p| p[0] == crate::network::user_info::OPCODE_USER_INFO)
+        .find(|p| p[0] == network::user_info::OPCODE_USER_INFO)
         .expect("a UserInfo");
-    let block = crate::enums::UserInfoType::Appearance.block_length();
+    let block = data::enums::UserInfoType::Appearance.block_length();
     let init_size = i32::from_le_bytes([ui[5], ui[6], ui[7], ui[8]]);
     assert_eq!(init_size, 5 + block);
     // opcode, object id, size, mask-bit count, three mask bytes, the block.
@@ -152,8 +152,8 @@ fn a_reload_keeps_the_rod_s_lure() {
 /// check runs up front.
 #[test]
 fn a_freight_send_waits_for_the_preview() {
-    use crate::model::components::player::LastFolkNpc;
-    use crate::network::client_packets::opcodes as cop;
+    use data::model::components::player::LastFolkNpc;
+    use network::client_packets::opcodes as cop;
 
     let (mut world, mut db, _link) = quest_test_world();
     world.data.item_data = dist::items_owned();
@@ -246,7 +246,7 @@ fn a_restored_buff_coming_back_into_use_is_not_felt() {
     buff.hide_start_message = true;
     world
         .objects
-        .get_component_mut::<crate::model::components::skills::Buffs>(&PLAYER)
+        .get_component_mut::<data::model::components::skills::Buffs>(&PLAYER)
         .unwrap()
         .0
         .push(buff);
@@ -264,7 +264,7 @@ fn a_restored_buff_coming_back_into_use_is_not_felt() {
 /// `Player.findFistsWeaponItem`: the fist template by class id.
 #[test]
 fn fists_map_by_class() {
-    use crate::data::ItemData;
+    use data::ItemData;
     assert_eq!(ItemData::fists_item_id(0), 246);
     assert_eq!(ItemData::fists_item_id(0x31), 252);
     assert_eq!(ItemData::fists_item_id(0x35), 247);

@@ -3,7 +3,7 @@
 //! (22214) on the Primeval Isle: 3000 adena each on turn-in, or a `donation`
 //! that trades 100 for a 50/50 450000-or-150000 jackpot. Repeatable.
 use crate::game_loop::quests::{QuestCtx, QuestScript};
-use crate::network::server_packets::quest_sounds;
+use network::server_packets::quest_sounds;
 
 const ELROKI: i32 = 22214;
 const DINN: i32 = 32105;

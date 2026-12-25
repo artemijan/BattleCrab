@@ -2,11 +2,11 @@
 //! condition speaks, the `Sweeper` effect stays silent.
 
 use super::*;
-use crate::model::skill::Skill;
-use crate::model::skill::condition::SkillCondition;
-use crate::model::skill::effects::SkillEffect;
-use crate::model::skill::target::TargetType;
-use crate::network::server_packets::sm_ids;
+use data::model::skill::Skill;
+use data::model::skill::condition::SkillCondition;
+use data::model::skill::effects::SkillEffect;
+use data::model::skill::target::TargetType;
+use network::server_packets::sm_ids;
 
 const PLAYER: i32 = 3001;
 const OTHER: i32 = 3002;

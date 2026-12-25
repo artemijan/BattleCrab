@@ -3,11 +3,11 @@
 
 use super::*;
 
-use crate::model::components::combat::{Casting, TargetRef};
-use crate::model::components::player::{AdminFlags, AdminVisuals};
-use crate::model::components::space::HiddenNpc;
-use crate::model::components::stats::Vitals;
-use crate::model::components::summons::ServitorStat;
+use data::model::components::combat::{Casting, TargetRef};
+use data::model::components::player::{AdminFlags, AdminVisuals};
+use data::model::components::space::HiddenNpc;
+use data::model::components::stats::Vitals;
+use data::model::components::summons::ServitorStat;
 
 const GM: i32 = 8801;
 const PL: i32 = 8802;
@@ -23,7 +23,7 @@ fn gm_and_player() -> (
     UnboundedReceiver<bytes::Bytes>,
 ) {
     let (mut world, _db_tx, db_rx, _link) = admin_world();
-    world.data.root = crate::data::DIST_GAME.to_string();
+    world.data.root = data::DIST_GAME.to_string();
     let mut gm = ingame_player_access(&mut world, 1, GM, 100);
     let mut pl = ingame_player_access(&mut world, 2, PL, 0);
     set_position(&mut world, GM, (1000, 1000, 0));
@@ -51,9 +51,9 @@ fn template(
     name: &str,
     npc_id: i32,
     db_save: bool,
-    territories: Vec<crate::data::spawn_data::Territory>,
-) -> crate::data::spawn_data::SpawnTemplate {
-    use crate::data::spawn_data::{FixedLoc, NpcSpawnDef, SpawnGroup, SpawnTemplate};
+    territories: Vec<data::spawn_data::Territory>,
+) -> data::spawn_data::SpawnTemplate {
+    use data::spawn_data::{FixedLoc, NpcSpawnDef, SpawnGroup, SpawnTemplate};
     SpawnTemplate {
         name: Some(name.to_string()),
         file: file.to_string(),
@@ -170,8 +170,8 @@ fn delete_of_a_territory_npc_takes_its_spawn_out_of_the_file() {
 fn add_level_on_a_servitor_moves_its_stat() {
     use super::servitor_tests::{OWNER, PANTHER, servitor_world};
     let (mut world, _db, _l) = servitor_world();
-    world.data.admin = crate::data::AdminData::load_from(crate::data::DIST_GAME).into();
-    world.data.experience = crate::data::ExperienceData::load_from(crate::data::DIST_GAME).into();
+    world.data.admin = data::AdminData::load_from(data::DIST_GAME).into();
+    world.data.experience = data::ExperienceData::load_from(data::DIST_GAME).into();
     let _rx = ingame_caster(&mut world, 1, OWNER, 0, 0);
     world
         .objects
@@ -283,18 +283,18 @@ fn undying_invis_and_ave_reach_npcs() {
 
 /// A one-target Heal for the `//cast` tests, with a cast time.
 fn heal_skill(world: &mut World) -> i32 {
-    use crate::model::skill::target::TargetType;
+    use data::model::skill::target::TargetType;
     const HEAL: i32 = 90_771;
     world
         .data
         .skill_data
-        .insert_for_test(crate::model::skill::Skill {
+        .insert_for_test(data::model::skill::Skill {
             id: HEAL,
             level: 1,
             name: "Test Heal".into(),
             target_type: TargetType::Target,
             hit_time: 2000,
-            effects: vec![crate::model::skill::effects::SkillEffect::Heal { power: 100.0 }],
+            effects: vec![data::model::skill::effects::SkillEffect::Heal { power: 100.0 }],
             ..Default::default()
         });
     HEAL
@@ -338,7 +338,7 @@ fn zone_check_names_the_castle_point() {
     let (mut world, _db, mut gm, _pl) = gm_and_player();
     world.cfg.character.random_respawn_in_town = false;
     world.data.residence_restart_points =
-        crate::data::castle_zone_data::load_residence_restart_points(crate::data::DIST_GAME).into();
+        data::castle_zone_data::load_residence_restart_points(data::DIST_GAME).into();
     let mut clan = test_clan(700, GM);
     clan.castle_id = 1;
     world.clans.insert(700, clan);

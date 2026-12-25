@@ -11,8 +11,8 @@ use crate::game_loop;
 use crate::game_loop::stats::basic_property::{
     RESIST_DURATION_TICKS, has_resist, increase_resist_level, resist_bonus, resist_level,
 };
-use crate::model::components::stats::Vitals;
-use crate::model::skill::BasicProperty;
+use data::model::components::stats::Vitals;
+use data::model::skill::BasicProperty;
 
 const MOB: i32 = game_loop::npc::FIRST_NPC_OBJECT_ID + 7701;
 const PLAYER: i32 = 5801;
@@ -116,7 +116,7 @@ fn mobs_accrue_resistance_and_players_do_not() {
 /// stun through instead of none.
 #[test]
 fn the_two_basic_property_terms_enter_the_formula_at_different_points() {
-    use crate::model::formulas::land_rate::calc_effect_land_rate;
+    use data::model::formulas::land_rate::calc_effect_land_rate;
 
     // baseMod = (magicLevel − targetLevel + 3) × lvlBonusRate + activateRate + 30.
     // With lvlBonusRate 0 the level gap drops out: 0 + 50 + 30 = 80, inside the

@@ -27,17 +27,17 @@
 //! - the manager always spoke of 27 or 57 minutes, however many were left.
 
 use super::arena::{self, send_page};
-use crate::data::arena_events::KrateisArena;
 use crate::game_loop::combat::death;
 use crate::game_loop::helpers;
 use crate::game_loop::npc::{self, bosses::grand_boss::find_spawned};
 use crate::game_loop::space::position::pos_of;
-use crate::model::Player;
-use crate::model::event::{KrateisArenaState, KrateisClock, KrateisStep};
-use crate::model::ticks::ms_to_ticks;
-use crate::network::server_packets::{self, SmParam, sm_ids};
 use crate::scheduler::ScheduledTask;
 use crate::world::World;
+use data::arena_events::KrateisArena;
+use data::model::Player;
+use data::model::event::{KrateisArenaState, KrateisClock, KrateisStep};
+use data::model::ticks::ms_to_ticks;
+use network::server_packets::{self, SmParam, sm_ids};
 
 const ENTRANCE_MANAGER: i32 = 32503;
 /// Kratei's Watchman, the two kinds.
@@ -94,7 +94,7 @@ fn shout(world: &World, npc_string: i32, param: Option<i64>) {
     npc::say::npc_creature_say(
         world,
         manager,
-        crate::enums::ChatType::NpcShout,
+        data::enums::ChatType::NpcShout,
         npc_string,
         &params,
     );
@@ -354,8 +354,8 @@ fn turn_watchers(world: &mut World, i: usize) {
         world.objects.add_components(
             &npc,
             (
-                crate::model::components::combat::CoreAiDisabled,
-                crate::model::components::combat::Immobilized,
+                data::model::components::combat::CoreAiDisabled,
+                data::model::components::combat::Immobilized,
             ),
         );
         state(world, i).watchers.push(npc);
@@ -623,7 +623,7 @@ fn register(world: &mut World, player: i32, id: i32) -> Option<i32> {
     // quest items too, and refused at 80 % exactly (not `isInventoryUnder80`).
     let size = world
         .objects
-        .get_component::<crate::model::inventory::Inventory>(&player)
+        .get_component::<data::model::inventory::Inventory>(&player)
         .map_or(0, |inv| inv.items().len());
     let limit = crate::game_loop::stats::weight::inventory_limit(world, player);
     if f64::from(limit) * 0.8 <= size as f64 {

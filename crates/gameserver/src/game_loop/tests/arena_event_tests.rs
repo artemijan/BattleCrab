@@ -8,11 +8,11 @@ use crate::game_loop::helpers::{is_dead, player_var_int};
 use crate::game_loop::npc::{npc_do_die, spawn_npc_at};
 use crate::game_loop::space::position::pos_of;
 use crate::game_loop::upkeep::global_vars;
-use crate::model::components::player::LastFolkNpc;
-use crate::model::event::{
+use data::model::components::player::LastFolkNpc;
+use data::model::event::{
     CeremonyStep, Challenger, ColiseumFighter, ColiseumStep, KrateisClock, KrateisStep,
 };
-use crate::network::server_packets::{opcodes, sm_ids};
+use network::server_packets::{opcodes, sm_ids};
 
 pub(super) type Rx = UnboundedReceiver<bytes::Bytes>;
 

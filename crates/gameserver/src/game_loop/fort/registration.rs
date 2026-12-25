@@ -1,13 +1,13 @@
 //! Who attacks (`FortSiege.addAttacker` and its opposites).
 
 use super::{fort_of, npcs, set_siege_date};
-use crate::db::DbCommand;
 use crate::game_loop::character::inventory;
 use crate::game_loop::clans;
 use crate::game_loop::fort::is_under_siege;
-use crate::model::siege::SiegeClanType;
-use crate::network::server_packets::sm_ids;
 use crate::world::World;
+use data::model::siege::SiegeClanType;
+use db::DbCommand;
+use network::server_packets::sm_ids;
 
 /// What the first clan pays.
 const REGISTRATION_FEE: i64 = 250_000;

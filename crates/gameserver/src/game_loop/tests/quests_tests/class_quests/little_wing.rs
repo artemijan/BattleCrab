@@ -274,9 +274,9 @@ fn q00420_shamhai_eggs_drop_from_both_basilisks() {
 /// the Dragon Bugle once all four essences (`memoState == 15`) are drunk.
 #[test]
 fn quest_q00421_little_wings_big_adventure() {
-    use crate::model::components::social::Quests;
-    use crate::model::components::summons::{PetOf, SummonRef};
-    use crate::model::inventory::Inventory;
+    use data::model::components::social::Quests;
+    use data::model::components::summons::{PetOf, SummonRef};
+    use data::model::inventory::Inventory;
 
     const CRONOS: i32 = 30610;
     const MIMYU: i32 = 30747;
@@ -493,7 +493,7 @@ fn quest_q00421_little_wings_big_adventure() {
 /// 20-strong Guardian Ghost ambush that despawns after five minutes.
 #[test]
 fn quest_q00421_guardian_ambush_despawns() {
-    use crate::model::components::social::Quests;
+    use data::model::components::social::Quests;
 
     const TREE: i32 = 27185; // Tree of Wind
     const GUARDIAN: i32 = 27189;

@@ -3,9 +3,9 @@
 //! gate, `canDuel`'s refusals, and the noble's strider skill.
 
 use super::*;
-use crate::model::clan::{ClanWar, ClanWarState};
-use crate::model::components::combat::PvpState;
-use crate::network::server_packets::sm_ids;
+use data::model::clan::{ClanWar, ClanWarState};
+use data::model::components::combat::PvpState;
+use network::server_packets::sm_ids;
 
 const A: i32 = 3201;
 const B: i32 = 3202;
@@ -79,11 +79,11 @@ fn a_declared_war_opens_the_declarer_to_its_target() {
 #[test]
 fn guards_take_pks_only() {
     let (mut world, _rx) = two_players();
-    let mut guard = crate::data::npc_data::default_template(48_001);
+    let mut guard = data::npc_data::default_template(48_001);
     guard.type_name = "Guard".into();
-    let mut mob = crate::data::npc_data::default_template(48_002);
+    let mut mob = data::npc_data::default_template(48_002);
     mob.type_name = "Monster".into();
-    let mut friendly = crate::data::npc_data::default_template(48_003);
+    let mut friendly = data::npc_data::default_template(48_003);
     friendly.type_name = "FriendlyMob".into();
     for t in [guard, mob, friendly] {
         world.data.npc_data.insert_for_test(t);
@@ -147,11 +147,11 @@ fn reuse_line_for_every_skill_but_the_shields_under_fud() {
     }
 
     // Under Final Ultimate Defense the shield is refused without the line.
-    let mut fud = crate::model::skill::active_buff::ActiveBuff::passive_pump(10017, 1, Vec::new());
+    let mut fud = data::model::skill::active_buff::ActiveBuff::passive_pump(10017, 1, Vec::new());
     fud.passive = false;
     world
         .objects
-        .add_components(&A, crate::model::components::skills::Buffs(vec![fud]));
+        .add_components(&A, data::model::components::skills::Buffs(vec![fud]));
     drain(&mut rx);
     handle_request_magic_skill_use(&mut world, 1, &magic_skill_use_body(10020, false));
     let out = drain(&mut rx);
@@ -168,13 +168,13 @@ fn an_observer_cannot_cast() {
     // `useMagic`'s observer check.
     world
         .objects
-        .get_component_mut::<crate::model::components::skills::SkillBook>(&A)
+        .get_component_mut::<data::model::components::skills::SkillBook>(&A)
         .unwrap()
         .0
         .insert(1177, 1);
     world.objects.add_components(
         &A,
-        crate::model::components::player::Observing {
+        data::model::components::player::Observing {
             return_pos: (0, 0, 0),
         },
     );
@@ -229,7 +229,7 @@ fn can_duel_refuses_jail_cursed_weapons_and_mounts() {
 /// for the ride; the dismount takes it back (J).
 #[test]
 fn a_noble_on_a_strider_gets_siege_assault_for_the_ride() {
-    use crate::model::components::skills::OptionSkills;
+    use data::model::components::skills::OptionSkills;
     let (mut world, _rx) = two_players();
     player_mut(&mut world, A).is_noble = true;
     assert!(crate::game_loop::admin::mounts::mount(

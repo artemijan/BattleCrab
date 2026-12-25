@@ -14,11 +14,11 @@
 //!   arrived, so bank the node's `delay` and switch to waiting.
 //! - **Waiting** — once the delay elapses, advance to the next node and walk.
 
-use crate::data::route_data::RepeatStyle;
 use crate::game_loop::helpers::is_dead;
-use crate::model::components::space::Movement;
-use crate::model::npc::{NpcAi, NpcIntention};
 use crate::world::World;
+use data::model::components::space::Movement;
+use data::model::npc::{NpcAi, NpcIntention};
+use data::route_data::RepeatStyle;
 
 /// The sweep runs every tick: Java's `ArrivedTask` fires 100 ms plus the
 /// node's delay after the arrival, which a one-second sweep rounded up by
@@ -37,7 +37,7 @@ const NODE_ARRIVAL_RADIUS: f64 = 10.0;
 pub(crate) fn handle_walker_start(world: &mut World, npc_oid: i32, route_idx: usize) {
     if world
         .objects
-        .has_component::<crate::model::npc::Npc>(&npc_oid)
+        .has_component::<data::model::npc::Npc>(&npc_oid)
         && !world.objects.has_component::<WalkState>(&npc_oid)
     {
         begin(world, npc_oid, route_idx);
@@ -66,7 +66,7 @@ pub struct WalkState {
 pub(crate) fn on_npc_spawn(world: &mut World, npc_oid: i32, npc_id: i32) {
     let Some(spawn_loc) = world
         .objects
-        .get_component::<crate::model::npc::Npc>(&npc_oid)
+        .get_component::<data::model::npc::Npc>(&npc_oid)
         .map(|n| n.spawn_loc)
     else {
         return;
@@ -118,7 +118,7 @@ fn begin(world: &mut World, npc_oid: i32, route_idx: usize) {
         .is_some_and(|ai| ai.intention != NpcIntention::Active)
     {
         world.scheduler.schedule(
-            world.tick + crate::model::ticks::ms_to_ticks(WALK_CHECK_MS),
+            world.tick + data::model::ticks::ms_to_ticks(WALK_CHECK_MS),
             crate::scheduler::ScheduledTask::WalkerStart { npc_oid, route_idx },
         );
         return;
@@ -137,7 +137,7 @@ fn begin(world: &mut World, npc_oid: i32, route_idx: usize) {
     {
         node = next;
     }
-    let Some(&crate::data::route_data::WalkNode { x, y, z, .. }) = route.nodes.get(node) else {
+    let Some(&data::route_data::WalkNode { x, y, z, .. }) = route.nodes.get(node) else {
         return;
     };
     // `!npc.isInsideRadius3D(node, 3000)`.
@@ -180,7 +180,7 @@ fn go_to_node(world: &mut World, npc_oid: i32, route_idx: usize, node: usize) {
 /// Whether a fight keeps the NPC from its route. One without its own AI goes
 /// on.
 fn fights(world: &World, npc_oid: i32) -> bool {
-    use crate::model::components::combat::CoreAiDisabled;
+    use data::model::components::combat::CoreAiDisabled;
     world
         .objects
         .get_component::<NpcAi>(&npc_oid)
@@ -194,7 +194,7 @@ fn fights(world: &World, npc_oid: i32) -> bool {
 /// route resumes once the fight is over rather than being taken for a walk
 /// cut short.
 pub(crate) fn stop_by_attack(world: &mut World, npc_oid: i32) {
-    use crate::model::components::combat::CoreAiDisabled;
+    use data::model::components::combat::CoreAiDisabled;
     if world.objects.has_component::<CoreAiDisabled>(&npc_oid) {
         return;
     }
@@ -217,7 +217,7 @@ pub(crate) fn walker_tick(world: &mut World) {
     let mut walkers: Vec<(i32, WalkState)> = Vec::new();
     world
         .objects
-        .for_each_mut::<(&crate::model::npc::Npc, &WalkState)>(|(npc, w)| {
+        .for_each_mut::<(&data::model::npc::Npc, &WalkState)>(|(npc, w)| {
             walkers.push((npc.object_id, *w));
         });
 
@@ -286,7 +286,7 @@ pub(crate) fn walker_tick(world: &mut World) {
                 });
             if !at_node {
                 if world.objects.has_component::<WalkState>(&oid) {
-                    state.resume_at = world.tick + crate::model::ticks::ms_to_ticks(WALK_CHECK_MS);
+                    state.resume_at = world.tick + data::model::ticks::ms_to_ticks(WALK_CHECK_MS);
                     world.objects.add_components(&oid, state);
                 }
                 continue;
@@ -330,7 +330,7 @@ pub(crate) fn walker_tick(world: &mut World) {
             if conveyor
                 && let Some((x, y, z)) = world
                     .objects
-                    .get_component::<crate::model::npc::Npc>(&oid)
+                    .get_component::<data::model::npc::Npc>(&oid)
                     .map(|n| n.spawn_loc)
             {
                 // `npc.teleToLocation(npc.getSpawn().getLocation())`.
@@ -381,7 +381,7 @@ pub(crate) fn walker_tick(world: &mut World) {
 /// node, which is the first step of the return leg.
 fn advance(
     world: &World,
-    route: &crate::data::route_data::WalkRoute,
+    route: &data::route_data::WalkRoute,
     current: usize,
     forward: &mut bool,
 ) -> Option<usize> {

@@ -10,8 +10,8 @@
 //! can use it.
 
 use crate::game_loop::quests::{QuestCtx, QuestScript, QuestType};
-use crate::model::quest::state;
-use crate::network::server_packets::quest_sounds;
+use data::model::quest::state;
+use network::server_packets::quest_sounds;
 
 const AKU: i32 = 33671;
 const LESSER_ZAHAK: i32 = 19270;

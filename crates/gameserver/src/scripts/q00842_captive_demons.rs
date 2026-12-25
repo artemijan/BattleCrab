@@ -5,7 +5,7 @@
 //! be taken by a forged button, or changed for another once under way.
 
 use super::faction_hunt_daily::FactionHuntDaily;
-use crate::enums::Faction;
+use data::enums::Faction;
 
 const STHOR: i32 = 34219;
 const MONSTERS: [i32; 4] = [23735, 23736, 23737, 23738];

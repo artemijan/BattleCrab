@@ -12,7 +12,7 @@
 //! (a stage selector, not a quantity): Diary Fragments (count 4) drop at memo 4,
 //! the claw/bone/skin (count 11) at memo 11.
 use crate::game_loop::quests::{QuestCtx, QuestScript};
-use crate::network::server_packets::quest_sounds;
+use network::server_packets::quest_sounds;
 
 const MARQUEZ: i32 = 32113;
 const MUSHIKA: i32 = 32114;

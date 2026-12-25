@@ -7,8 +7,8 @@ use crate::game_loop::npc::{npc_do_die, on_decay};
 use crate::game_loop::skills::abnormal::has_buff;
 use crate::game_loop::space::position::{pos_of, set_position};
 use crate::game_loop::upkeep::global_vars;
-use crate::model::components::combat::CoreAiDisabled;
 use crate::scripts::queen_shyeed::{self, BLESSING_ZONE, CRY_ZONE, SHYEED};
+use data::model::components::combat::CoreAiDisabled;
 
 const ANAIS: i32 = 25701;
 const FURNACE: i32 = 18915;
@@ -134,7 +134,7 @@ fn shyeed_comes_dies_and_leaves() {
 
     // Who stands in the nest has her blessing.
     set_position(&mut world, PLAYER, (79_634, -55_428, -6104));
-    let region = crate::model::region::region_of(79_634, -55_428, -6104);
+    let region = data::model::region::region_of(79_634, -55_428, -6104);
     world.set_player_region(PLAYER, region);
     crate::game_loop::space::zones::revalidate_zone(&mut world, PLAYER, true);
     for _ in 0..5 {

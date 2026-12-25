@@ -8,9 +8,9 @@ use crate::game_loop::net::broadcast;
 use crate::game_loop::space::position;
 use crate::game_loop::space::position::maybe_position;
 use crate::game_loop::space::position::pos_of;
-use crate::model::skill::Skill;
-use crate::network::server_packets;
 use crate::world::World;
+use data::model::skill::Skill;
+use network::server_packets;
 /// `SummonNpc.instant` — the `EffectPoint` branch drops the symbol totems
 /// (PLAN_G19_SYMBOLS.md); every other template type takes Java's **default**
 /// plain-spawn branch (the Holiday Trees, Squash/Watermelon seeds, the death
@@ -47,13 +47,13 @@ pub(crate) fn summon_npc(
     // `inObserverMode()` and `isMounted()`.
     if !world
         .objects
-        .has_component::<crate::model::Player>(&target_oid)
+        .has_component::<data::model::Player>(&target_oid)
         || helpers::is_alike_dead(world, target_oid)
         || crate::game_loop::space::observation::is_observing(world, target_oid)
         || crate::game_loop::olympiad::is_observing(world, target_oid)
         || world
             .objects
-            .get_component::<crate::model::Player>(&target_oid)
+            .get_component::<data::model::Player>(&target_oid)
             .is_some_and(|p| p.is_mounted())
     {
         return;
@@ -64,10 +64,10 @@ pub(crate) fn summon_npc(
     // GROUND skills spawn at the stored world position; everything else at
     // the effected creature (`SummonNpc.instant`).
     let fallback = pos_of(world, target_oid).unwrap_or((0, 0, 0));
-    let (x, y, z) = if skill.target_type == crate::model::skill::target::TargetType::Ground {
+    let (x, y, z) = if skill.target_type == data::model::skill::target::TargetType::Ground {
         world
             .objects
-            .get_component::<crate::model::components::space::GroundSkillTarget>(&target_oid)
+            .get_component::<data::model::components::space::GroundSkillTarget>(&target_oid)
             .map(|g| (g.x, g.y, g.z))
             .unwrap_or(fallback)
     } else {
@@ -76,7 +76,7 @@ pub(crate) fn summon_npc(
     if single_instance {
         let earlier: Vec<i32> = world
             .objects
-            .get_component::<crate::model::components::summons::SummonedNpcs>(&target_oid)
+            .get_component::<data::model::components::summons::SummonedNpcs>(&target_oid)
             .map(|list| list.0.clone())
             .unwrap_or_default()
             .into_iter()
@@ -130,7 +130,7 @@ pub(crate) fn betray(world: &mut World, caster_oid: i32, target_oid: i32) {
     };
     if !world
         .objects
-        .has_component::<crate::model::Player>(&caster_oid)
+        .has_component::<data::model::Player>(&caster_oid)
     {
         return;
     }
@@ -160,7 +160,7 @@ pub(crate) fn call_party(world: &mut World, caster_oid: i32) {
 pub(crate) fn call_target_party(world: &mut World, caster_oid: i32, target_oid: i32) {
     if !world
         .objects
-        .has_component::<crate::model::Player>(&target_oid)
+        .has_component::<data::model::Player>(&target_oid)
     {
         return;
     }
@@ -204,7 +204,7 @@ pub(crate) fn teleport_to_player(world: &mut World, caster_oid: i32) {
     let Some(target) = crate::game_loop::combat::target::current(world, caster_oid) else {
         return;
     };
-    if target == caster_oid || !world.objects.has_component::<crate::model::Player>(&target) {
+    if target == caster_oid || !world.objects.has_component::<data::model::Player>(&target) {
         return;
     }
     if let Some((sm, params)) = check_summon_target_status(world, target) {
@@ -250,7 +250,7 @@ pub(crate) fn check_summon_target_status(
     // `isAlikeDead()` — dead, or faking it.
     if helpers::is_dead(world, member)
         || crate::game_loop::skills::abnormal::flags_of(world, member)
-            & crate::model::skill::effect_flag::FAKE_DEATH
+            & data::model::skill::effect_flag::FAKE_DEATH
             != 0
     {
         return Some((
@@ -260,7 +260,7 @@ pub(crate) fn check_summon_target_status(
     }
     if world
         .objects
-        .get_component::<crate::model::Player>(&member)
+        .get_component::<data::model::Player>(&member)
         .is_some_and(|p| p.store_type != 0)
     {
         return Some((
@@ -271,7 +271,7 @@ pub(crate) fn check_summon_target_status(
     // `isRooted() || isInCombat()`. Both read the *combat* line — a rooted
     // player who has not swung at anyone still gets told they are in combat.
     let rooted = crate::game_loop::skills::abnormal::flags_of(world, member)
-        & crate::model::skill::effect_flag::ROOTED
+        & data::model::skill::effect_flag::ROOTED
         != 0;
     if rooted || crate::game_loop::combat::has_attack_stance(world, member) {
         return Some((
@@ -294,8 +294,8 @@ pub(crate) fn check_summon_target_status(
     // training), so it is never true.
     let flying = world
         .objects
-        .get_component::<crate::model::Player>(&member)
-        .is_some_and(crate::model::Player::is_flying);
+        .get_component::<data::model::Player>(&member)
+        .is_some_and(data::model::Player::is_flying);
     if crate::game_loop::events::tvt::is_on_event(world, member)
         || flying
         || crate::game_loop::npc::teleporter::has_combat_flag(world, member)
@@ -309,7 +309,7 @@ pub(crate) fn check_summon_target_status(
     // Tower's alike.
     if world
         .objects
-        .has_component::<crate::model::components::player::OlympiadObserver>(&member)
+        .has_component::<data::model::components::player::OlympiadObserver>(&member)
         || crate::game_loop::space::observation::is_observing(world, member)
         || crate::game_loop::olympiad::registration::is_registered_in_comp(world, member)
     {
@@ -323,7 +323,7 @@ pub(crate) fn check_summon_target_status(
     // also reads it.
     let jailed = world
         .objects
-        .get_component::<crate::model::Player>(&member)
+        .get_component::<data::model::Player>(&member)
         .is_some_and(|p| p.jailed);
     let in_jail = crate::game_loop::space::position::maybe_position(world, member)
         .is_some_and(|pos| world.data.zone_data.in_jail_zone(pos.x, pos.y, pos.z));
@@ -380,10 +380,10 @@ pub(crate) fn call_pc_player(
     if caster_oid == target_oid
         || !world
             .objects
-            .has_component::<crate::model::Player>(&caster_oid)
+            .has_component::<data::model::Player>(&caster_oid)
         || !world
             .objects
-            .has_component::<crate::model::Player>(&target_oid)
+            .has_component::<data::model::Player>(&target_oid)
     {
         return;
     }
@@ -396,7 +396,7 @@ pub(crate) fn call_pc_player(
     if item_id != 0 && item_count != 0 {
         let held = world
             .objects
-            .get_component::<crate::model::inventory::Inventory>(&target_oid)
+            .get_component::<data::model::inventory::Inventory>(&target_oid)
             .map_or(0, |inv| inv.count_of(item_id));
         if held < item_count {
             // Java tells the **target** they are short, not the summoner.
@@ -425,9 +425,9 @@ pub(crate) fn call_pc_player(
     let name = helpers::player_name_or_empty(world, caster_oid);
     if let Some(p) = world
         .objects
-        .get_component_mut::<crate::model::Player>(&target_oid)
+        .get_component_mut::<data::model::Player>(&target_oid)
     {
-        p.summon_request = Some(crate::model::SummonRequest {
+        p.summon_request = Some(data::model::SummonRequest {
             summoner_object_id: caster_oid,
             x,
             y,
@@ -461,7 +461,7 @@ pub(crate) fn accept_summon_request(
 ) -> bool {
     let Some(req) = world
         .objects
-        .get_component_mut::<crate::model::Player>(&target_oid)
+        .get_component_mut::<data::model::Player>(&target_oid)
         .and_then(|p| p.summon_request.take())
     else {
         return false;
@@ -511,7 +511,7 @@ pub(crate) fn teleport_to_npc(
         .filter(|oid| {
             world
                 .objects
-                .get_component::<crate::model::components::summons::SummonerRef>(oid)
+                .get_component::<data::model::components::summons::SummonerRef>(oid)
                 .is_some_and(|s| s.0 == caster_oid)
         })
         .last()
@@ -553,7 +553,7 @@ pub(crate) fn teleport_to_summon(
     use crate::game_loop::servitor;
     let owner = if world
         .objects
-        .has_component::<crate::model::Player>(&target_oid)
+        .has_component::<data::model::Player>(&target_oid)
     {
         Some(target_oid)
     } else {
@@ -608,18 +608,18 @@ fn dash_behind(world: &mut World, caster_oid: i32, target_oid: i32) {
 fn blink_to(
     world: &mut World,
     mover: i32,
-    from: crate::model::components::space::Position,
+    from: data::model::components::space::Position,
     dest: (i32, i32, i32),
 ) {
     world
         .objects
-        .remove_component::<crate::model::components::space::Movement>(&mover);
+        .remove_component::<data::model::components::space::Movement>(&mover);
     world
         .objects
-        .remove_component::<crate::model::components::combat::Intent>(&mover);
+        .remove_component::<data::model::components::combat::Intent>(&mover);
     world
         .objects
-        .remove_component::<crate::model::components::combat::AttackState>(&mover);
+        .remove_component::<data::model::components::combat::AttackState>(&mover);
     crate::game_loop::skills::cast::abort_cast_when_untargeted(world, mover);
 
     // Java broadcasts `FlyToLocation` *before* `setXYZ` and `ValidateLocation`
@@ -631,13 +631,13 @@ fn blink_to(
             mover,
             (from.x, from.y, from.z),
             dest,
-            crate::enums::FlyType::Dummy,
+            data::enums::FlyType::Dummy,
         ),
     );
     position::set_position(world, mover, (dest.0, dest.1, dest.2));
     world.set_player_region(
         mover,
-        crate::model::region::region_of(dest.0, dest.1, dest.2),
+        data::model::region::region_of(dest.0, dest.1, dest.2),
     );
     broadcast::broadcast_including_self(
         world,
@@ -697,7 +697,7 @@ pub(crate) fn call_pc(world: &mut World, caster_oid: i32, target_oid: i32, skill
     // A player effector is the Summon Friend half, [`call_pc_player`].
     if world
         .objects
-        .has_component::<crate::model::Player>(&caster_oid)
+        .has_component::<data::model::Player>(&caster_oid)
     {
         return;
     }
@@ -705,7 +705,7 @@ pub(crate) fn call_pc(world: &mut World, caster_oid: i32, target_oid: i32, skill
     // the cast is left where it stands, as in Java.
     if !world
         .objects
-        .has_component::<crate::model::Player>(&target_oid)
+        .has_component::<data::model::Player>(&target_oid)
     {
         return;
     }
@@ -716,7 +716,7 @@ pub(crate) fn call_pc(world: &mut World, caster_oid: i32, target_oid: i32, skill
     // exact teleport — with the victim's selection put back afterwards. No
     // carrier on this dist reaches it (every non-`ENEMY` `CallPc` is a
     // player's), but it is Java's branch.
-    if skill.target_type != crate::model::skill::target::TargetType::Enemy {
+    if skill.target_type != data::model::skill::target::TargetType::Enemy {
         let previous = crate::game_loop::combat::target::current(world, target_oid);
         crate::game_loop::death::teleport_player(world, target_oid, dest.x, dest.y, dest.z);
         crate::game_loop::combat::target::set_ref(world, target_oid, previous);
@@ -736,13 +736,13 @@ pub(crate) fn call_pc(world: &mut World, caster_oid: i32, target_oid: i32, skill
     crate::game_loop::skills::cast::abort_cast_when_untargeted(world, target_oid);
     world
         .objects
-        .remove_component::<crate::model::components::combat::AttackState>(&target_oid);
+        .remove_component::<data::model::components::combat::AttackState>(&target_oid);
     world
         .objects
-        .remove_component::<crate::model::components::space::Movement>(&target_oid);
+        .remove_component::<data::model::components::space::Movement>(&target_oid);
     world
         .objects
-        .remove_component::<crate::model::components::combat::Intent>(&target_oid);
+        .remove_component::<data::model::components::combat::Intent>(&target_oid);
     // Java's `stopMove(null)` ends with `broadcastPacket(new StopMove(this))`.
     // Dropping the `Movement` component only stops the *server* walking the
     // victim; without the packet every client keeps animating the run toward
@@ -760,7 +760,7 @@ pub(crate) fn call_pc(world: &mut World, caster_oid: i32, target_oid: i32, skill
     // out of the mob's lap.
     if let Some(p) = world
         .objects
-        .get_component_mut::<crate::model::Player>(&target_oid)
+        .get_component_mut::<data::model::Player>(&target_oid)
     {
         p.blink_active = true;
     }
@@ -776,7 +776,7 @@ pub(crate) fn call_pc(world: &mut World, caster_oid: i32, target_oid: i32, skill
             target_oid,
             (from.x, from.y, from.z),
             (dest.x, dest.y, dest.z),
-            crate::enums::FlyType::Dummy,
+            data::enums::FlyType::Dummy,
         ),
     );
 
@@ -785,7 +785,7 @@ pub(crate) fn call_pc(world: &mut World, caster_oid: i32, target_oid: i32, skill
     // the cell. No-op on the index for a non-player target.
     world.set_player_region(
         target_oid,
-        crate::model::region::region_of(dest.x, dest.y, dest.z),
+        data::model::region::region_of(dest.x, dest.y, dest.z),
     );
     // Java sends nothing else here — in particular no `MagicSkillCanceled` for
     // the caster. A cancel would end the summoning FX the client keeps drawing

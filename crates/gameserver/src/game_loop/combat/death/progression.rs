@@ -1,15 +1,15 @@
-use crate::data::npc_data::NpcTemplate;
 use crate::game_loop::admin::refresh_skill_list;
 use crate::game_loop::helpers;
 use crate::game_loop::net::broadcast;
-use crate::model::components;
+use data::model::components;
+use data::npc_data::NpcTemplate;
 
-use crate::model::Player;
+use data::model::Player;
 
-use crate::network::server_packets;
-use crate::network::server_packets::SmParam;
-use crate::network::server_packets::sm_ids;
 use crate::world::World;
+use network::server_packets;
+use network::server_packets::SmParam;
+use network::server_packets::sm_ids;
 
 /// `Attackable.calculateOverhitExp` — the bonus XP a killing `<overHit>` blow
 /// earns, and the "over-hit!" notice that goes with it.
@@ -19,7 +19,7 @@ use crate::world::World;
 /// anyone who didn't land the over-hit blow. The record stays for the quest
 /// scripts, and is cleared once they have heard of the kill.
 pub(crate) fn overhit_bonus(world: &mut World, npc_oid: i32, attacker_oid: i32, exp: f64) -> f64 {
-    use crate::model::components::combat::Overhit;
+    use data::model::components::combat::Overhit;
     let Some(oh) = world.objects.get_component::<Overhit>(&npc_oid).copied() else {
         return 0.0;
     };
@@ -41,10 +41,10 @@ pub(crate) fn overhit_bonus(world: &mut World, npc_oid: i32, attacker_oid: i32, 
     helpers::send_to_player(
         world,
         attacker_oid,
-        crate::network::server_packets::ex_magic_attack_info(
+        network::server_packets::ex_magic_attack_info(
             oh.attacker,
             npc_oid,
-            crate::network::server_packets::magic_attack_info::OVERHIT,
+            network::server_packets::magic_attack_info::OVERHIT,
         ),
     );
     (percentage / 100.0) * exp
@@ -570,9 +570,9 @@ fn apply_level(world: &mut World, player_oid: i32, new_level: i32, via_add_level
                 &mut components::stats::PlayerVitals,
                 &components::stats::BaseStats,
                 &components::stats::StatModifiers,
-                &crate::model::inventory::Inventory,
+                &data::model::inventory::Inventory,
                 &mut components::stats::Speeds,
-                &mut crate::model::components::stats::CombatStats,
+                &mut data::model::components::stats::CombatStats,
             )>(&player_oid)
         else {
             return;
@@ -583,13 +583,12 @@ fn apply_level(world: &mut World, player_oid: i32, new_level: i32, via_add_level
             .cloned()
             .unwrap_or_default();
         vitals.max_hp =
-            crate::model::max_vitals::calc_max_hp(data, &t, base, p.level, Some(inventory), mods)
+            data::model::max_vitals::calc_max_hp(data, &t, base, p.level, Some(inventory), mods)
                 as i32;
         vitals.max_mp =
-            crate::model::max_vitals::calc_max_mp(data, &t, base, p.level, Some(inventory), mods)
+            data::model::max_vitals::calc_max_mp(data, &t, base, p.level, Some(inventory), mods)
                 as i32;
-        pvitals.max_cp =
-            crate::model::max_vitals::calc_max_cp(data, &t, base, p.level, mods) as i32;
+        pvitals.max_cp = data::model::max_vitals::calc_max_cp(data, &t, base, p.level, mods) as i32;
         if leveled_up && refill_hp_mp {
             vitals.cur_hp = vitals.max_hp as f64;
             vitals.cur_mp = vitals.max_mp as f64;
@@ -697,11 +696,11 @@ fn apply_level(world: &mut World, player_oid: i32, new_level: i32, via_add_level
 /// upgrade over `known`, and the known ids a learned entry's `<removeSkill>`
 /// takes away (auto-learn only).
 ///
-/// [`SkillTreeData::auto_learn_skills`]: crate::data::skill_tree::SkillTreeData::auto_learn_skills
+/// [`SkillTreeData::auto_learn_skills`]: data::skill_tree::SkillTreeData::auto_learn_skills
 #[allow(clippy::too_many_arguments)]
 pub(crate) fn reward_skill_grants(
-    data: &crate::data::GameData,
-    cfg: &crate::config::CharacterConfig,
+    data: &data::GameData,
+    cfg: &data::config::CharacterConfig,
     class_id: i32,
     // `player.getRace()`, which a subclass of another race does not change.
     race: i32,
@@ -713,14 +712,14 @@ pub(crate) fn reward_skill_grants(
     replaced: &dyn Fn(i32) -> bool,
 ) -> (Vec<(i32, i32)>, Vec<i32>) {
     if cfg.auto_learn_skills {
-        let learner = crate::data::skill_tree::Learner {
+        let learner = data::skill_tree::Learner {
             class_id,
             level,
             known,
             awakened: data.categories.contains("SIXTH_CLASS_GROUP", class_id)
-                && (race != crate::enums::Race::Ertheia.ordinal() || dual_class_active),
+                && (race != data::enums::Race::Ertheia.ordinal() || dual_class_active),
         };
-        let race_enum = crate::enums::Race::from_ordinal(race);
+        let race_enum = data::enums::Race::from_ordinal(race);
         return data.skill_trees.auto_learn_skills(
             &learner,
             cfg.auto_learn_fs_skills,
@@ -742,7 +741,7 @@ pub(crate) fn reward_skill_grants(
     }
     let mut granted = Vec::new();
     let mut seen: rustc_hash::FxHashMap<i32, i32> = rustc_hash::FxHashMap::default();
-    let learner = crate::data::skill_tree::Learner {
+    let learner = data::skill_tree::Learner {
         class_id,
         level,
         known,
@@ -769,7 +768,7 @@ pub(crate) fn reward_skill_grants(
 /// (`addSkill(getSkill(id, level), true)`). Returns the `(id, level)` pairs
 /// `known` does not already hold at that level.
 pub(crate) fn race_skill_grants(
-    data: &crate::data::GameData,
+    data: &data::GameData,
     race: i32,
     level: i32,
     known: &rustc_hash::FxHashMap<i32, i32>,
@@ -786,11 +785,11 @@ pub(crate) fn race_skill_grants(
 /// the grant replaces is stopped (`REMOVED`), unless it is a necessary one.
 pub(crate) fn stop_replaced_toggles(world: &mut World, player_oid: i32, granted: &[(i32, i32)]) {
     for &(id, lvl) in granted {
-        let replaces_running =
-            world.data.skill_data.get(id, lvl).is_some_and(|s| {
-                s.operate_type == crate::model::skill::target::OperateType::Toggle
-                    && !s.necessary_toggle
-            }) && crate::game_loop::skills::abnormal::has_buff(world, player_oid, id);
+        let replaces_running = world.data.skill_data.get(id, lvl).is_some_and(|s| {
+            s.operate_type == data::model::skill::target::OperateType::Toggle && !s.necessary_toggle
+        }) && crate::game_loop::skills::abnormal::has_buff(
+            world, player_oid, id,
+        );
         if replaces_running {
             crate::game_loop::skills::effects::handle_buff_expire(world, player_oid, id);
         }
@@ -929,7 +928,7 @@ pub(crate) fn reward_skills(world: &mut World, player_oid: i32) {
         }
         if let Some(shortcuts) = world
             .objects
-            .get_component::<crate::model::components::player::Shortcuts>(&player_oid)
+            .get_component::<data::model::components::player::Shortcuts>(&player_oid)
         {
             helpers::send_to_client(
                 world,

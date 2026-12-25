@@ -16,14 +16,14 @@ use super::follow::stop_follow;
 use super::movement::chase;
 use super::set_active;
 use super::tactics::{ai_type_of, crowded_on, movement_disabled, shuffle_spot};
-use crate::data::npc_data::AiType;
 use crate::game_loop::combat;
 use crate::game_loop::helpers;
 use crate::game_loop::skills::abnormal;
-use crate::model::components::combat::Casting;
-use crate::model::components::space::Movement;
-use crate::model::npc::{AggroList, NpcAi, NpcIntention};
 use crate::world::World;
+use data::model::components::combat::Casting;
+use data::model::components::space::Movement;
+use data::model::npc::{AggroList, NpcAi, NpcIntention};
+use data::npc_data::AiType;
 
 pub(super) fn think(world: &mut World, npc_oid: i32) {
     let Some(intention) = world
@@ -71,7 +71,7 @@ fn think_active(world: &mut World, npc_oid: i32) {
     // "Chance to forget attackers after some time".
     let full = world
         .objects
-        .get_component::<crate::model::components::stats::Vitals>(&npc_oid)
+        .get_component::<data::model::components::stats::Vitals>(&npc_oid)
         .is_some_and(|v| v.cur_hp >= f64::from(v.max_hp) && v.cur_mp >= f64::from(v.max_mp));
     let attacked = world
         .objects

@@ -4,9 +4,9 @@
 
 use super::*;
 
-use crate::model::components::commerce::{CompoundRequest, EnchantRequest};
-use crate::network::client_packets::ex_opcodes as exop;
-use crate::network::server_packets::{opcodes, sm_ids};
+use data::model::components::commerce::{CompoundRequest, EnchantRequest};
+use network::client_packets::ex_opcodes as exop;
+use network::server_packets::{opcodes, sm_ids};
 
 const PLAYER: i32 = 8301;
 const CID: u32 = 1;
@@ -26,10 +26,9 @@ fn compound_world() -> (World, UnboundedReceiver<bytes::Bytes>) {
 
 fn compound_world_with(jewel: i32) -> (World, UnboundedReceiver<bytes::Bytes>) {
     let (mut world, ..) = test_world();
-    world.data.item_data = crate::data::dist::items_owned();
+    world.data.item_data = data::dist::items_owned();
     world.data.combination_items =
-        crate::data::combination_items::CombinationItemsData::load_from(crate::data::DIST_GAME)
-            .into();
+        data::combination_items::CombinationItemsData::load_from(data::DIST_GAME).into();
     world.id_pool = 0x4500_0000..0x4500_0100;
     let mut rx = ingame_player(&mut world, CID, PLAYER, 0, 0, 0);
     give_item(&mut world, PLAYER, TOPAZ_A, jewel, 1);
@@ -97,7 +96,7 @@ fn a_result_into_a_full_bag_is_dropped() {
     let mut grounded = false;
     world
         .objects
-        .for_each_mut::<(&crate::model::components::commerce::GroundItem,)>(|(g,)| {
+        .for_each_mut::<(&data::model::components::commerce::GroundItem,)>(|(g,)| {
             grounded |= g.item_id == TOPAZ_5;
         });
     assert!(grounded, "the result is on the ground");

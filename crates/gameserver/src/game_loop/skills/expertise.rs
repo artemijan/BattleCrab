@@ -8,13 +8,13 @@
 //! stat malus (accuracy/atk-speed/speed/… down); the penalty level is also sent
 //! to the client in `EtcStatusUpdate` so it can draw the penalty icons.
 
-use crate::data::item_data::kinds::{CrystalType, EtcItemType, ItemKind};
-use crate::model::components::skills::SkillBook;
-use crate::model::components::stats::ExpertisePenalty;
-use crate::model::inventory::Inventory;
-use crate::model::skill::active_buff::ActiveBuff;
-use crate::model::skill::effects::StatModifierEffect;
 use crate::world::World;
+use data::item_data::kinds::{CrystalType, EtcItemType, ItemKind};
+use data::model::components::skills::SkillBook;
+use data::model::components::stats::ExpertisePenalty;
+use data::model::inventory::Inventory;
+use data::model::skill::active_buff::ActiveBuff;
+use data::model::skill::effects::StatModifierEffect;
 
 /// Java `CommonSkill.WEAPON_GRADE_PENALTY`.
 pub(crate) const WEAPON_GRADE_PENALTY: i32 = 6209;
@@ -29,7 +29,7 @@ const EXPERTISE_SKILL: i32 = 239;
 /// runs D…R99 for levels 1…10. That is the same ladder as `level()`, so the
 /// skill's level *is* the grade level; 0 (NONE) without the skill.
 ///
-/// [`CrystalType::level`]: crate::data::item_data::kinds::CrystalType::level
+/// [`CrystalType::level`]: data::item_data::kinds::CrystalType::level
 pub(crate) fn expertise_level(world: &World, object_id: i32) -> i32 {
     world
         .objects
@@ -49,7 +49,7 @@ pub(crate) fn expertise_level(world: &World, object_id: i32) -> i32 {
 fn expertise_penalty_bonus(world: &World, object_id: i32) -> i32 {
     if !world
         .objects
-        .has_component::<crate::model::Player>(&object_id)
+        .has_component::<data::model::Player>(&object_id)
     {
         return 0;
     }
@@ -57,8 +57,8 @@ fn expertise_penalty_bonus(world: &World, object_id: i32) -> i32 {
 }
 
 /// The highest `CrystalGradeModify` amount among `skills`, 0 without one.
-fn grade_bonus<'a>(skills: impl Iterator<Item = &'a crate::model::skill::Skill>) -> i32 {
-    use crate::model::skill::effects::SkillEffect;
+fn grade_bonus<'a>(skills: impl Iterator<Item = &'a data::model::skill::Skill>) -> i32 {
+    use data::model::skill::effects::SkillEffect;
     skills
         .flat_map(|s| s.effects.iter())
         .filter_map(|e| match e {
@@ -72,7 +72,7 @@ fn grade_bonus<'a>(skills: impl Iterator<Item = &'a crate::model::skill::Skill>)
 /// Each equipped item's `(isArmor(), grade level)` for the penalty loop:
 /// arrows and bolts are skipped.
 fn equipped_grades<'a>(
-    data: &'a crate::data::GameData,
+    data: &'a data::GameData,
     inventory: &'a Inventory,
 ) -> impl Iterator<Item = (bool, i32)> + 'a {
     inventory.equipped_items().into_iter().filter_map(|item| {
@@ -93,7 +93,7 @@ fn equipped_grades<'a>(
 /// load-time passives: item-granted carriers come with the restore that
 /// follows the spawn, and its refresh moves the penalty, still before the
 /// burst and with no client to send to, when they do.
-pub(crate) fn apply_at_load(world: &World, bundle: &mut crate::model::PlayerData) {
+pub(crate) fn apply_at_load(world: &World, bundle: &mut data::model::PlayerData) {
     if !world.cfg.character.expertise_penalty {
         return;
     }

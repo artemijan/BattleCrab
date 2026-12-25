@@ -38,7 +38,7 @@ fn leave_world_sends_delete_object_to_watchers() {
 /// `CharInfo` carries no is-leader field (Java `Player.sendInfo`).
 #[test]
 fn clan_leader_crown_relation_sent_on_entering_view() {
-    use crate::model::Player;
+    use data::model::Player;
     let (mut world, _db_tx, _db_rx, _link_rx) = test_world();
     let _leader_rx = ingame_player(&mut world, 1, 6401, 0, 0, 0);
     {
@@ -168,8 +168,8 @@ fn party_slot_bits_match_javas_switch_table() {
 #[test]
 fn party_bits_reach_only_the_players_own_party() {
     use crate::game_loop::character::player_info::relation_to;
-    use crate::model::components::social::PartyRef;
-    use crate::model::party::{LootRule, Party};
+    use data::model::components::social::PartyRef;
+    use data::model::party::{LootRule, Party};
 
     let (mut world, _db_tx, _db_rx, _link_rx) = test_world();
     let _leader_rx = ingame_player(&mut world, 1, 6501, 0, 0, 0);
@@ -226,7 +226,7 @@ fn party_bits_reach_only_the_players_own_party() {
 #[test]
 fn clan_mate_is_viewer_relative_but_ally_member_is_not() {
     use crate::game_loop::character::player_info::relation_to;
-    use crate::model::Player;
+    use data::model::Player;
 
     const CLAN_MEMBER: i32 = 0x40;
     const CLAN_MATE: i32 = 0x100;

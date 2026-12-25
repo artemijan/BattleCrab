@@ -3,16 +3,16 @@
 //! roll is drawn, no wall clock is read by what is asserted.
 
 use super::*;
-use crate::model::PlayerIntent;
-use crate::model::components::combat::{
+use data::model::PlayerIntent;
+use data::model::components::combat::{
     AiTarget, AttackState, CastTargetLastSeen, Casting, Immobilized, Intent,
 };
-use crate::model::components::skills::SkillBook;
-use crate::model::skill::Skill;
-use crate::model::skill::effects::{SkillEffect, StatModifierEffect};
-use crate::model::skill::target::{AffectObject, AffectScope, OperateType, TargetType};
-use crate::model::stats::{Stat, StatModifierType};
-use crate::network::server_packets::opcodes;
+use data::model::components::skills::SkillBook;
+use data::model::skill::Skill;
+use data::model::skill::effects::{SkillEffect, StatModifierEffect};
+use data::model::skill::target::{AffectObject, AffectScope, OperateType, TargetType};
+use data::model::stats::{Stat, StatModifierType};
+use network::server_packets::opcodes;
 
 const CASTER: i32 = 4001;
 
@@ -98,7 +98,7 @@ fn a_rooted_cast_s_gone_target_is_walked_to_once_free_then_refused() {
     crate::game_loop::space::position::stop_movement(&mut world, CASTER);
     world
         .objects
-        .get_component_mut::<crate::model::components::space::Position>(&CASTER)
+        .get_component_mut::<data::model::components::space::Position>(&CASTER)
         .unwrap()
         .x = 690;
     drain(&mut rx);
@@ -178,7 +178,7 @@ fn a_cast_intention_set_mid_swing_waits_for_the_swing_to_end() {
     let mut rx = ingame_caster(&mut world, 1, CASTER, 0, 0);
     let npc_oid = NPC_OID + 4_004;
     // 15484 (Lightning, `nextAction CAST`) is in the real skill table only.
-    world.data.skill_data = crate::data::dist::skills_owned();
+    world.data.skill_data = data::dist::skills_owned();
     spawn_targeted_monster(&mut world, &mut rx, npc_oid, 300);
     let end = world.tick + 5;
     world.objects.add_components(

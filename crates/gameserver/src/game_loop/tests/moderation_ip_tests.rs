@@ -5,7 +5,7 @@
 use super::*;
 
 use crate::game_loop::admin::moderation::dualbox_ips;
-use crate::loginlink::LoginLinkCommand;
+use network::loginlink::LoginLinkCommand;
 
 /// Drain the pending game→login commands.
 fn drain_link(rx: &mut UnboundedReceiver<LoginLinkCommand>) -> Vec<LoginLinkCommand> {
@@ -62,7 +62,7 @@ fn login_unban_relays_a_zero_access_level() {
 fn find_ip_lists_only_matching_players() {
     // The test session fixture connects everyone from 127.0.0.1.
     let (mut world, ..) = admin_world();
-    world.data.root = crate::data::DIST_GAME.to_string();
+    world.data.root = data::DIST_GAME.to_string();
     let mut gm_rx = ingame_player_access(&mut world, 1, 3001, 100);
     let _b = ingame_player(&mut world, 2, 3002, 0, 0, 0);
     drain(&mut gm_rx);
@@ -107,7 +107,7 @@ fn find_dualbox_reports_ips_at_or_above_the_threshold() {
 
 #[test]
 fn repair_queues_a_db_command_only_for_an_offline_character() {
-    use crate::db::DbCommand;
+    use db::DbCommand;
     let (mut world, _tx, mut db_rx, _link) = admin_world();
     let _gm = ingame_player_access(&mut world, 1, 7401, 100);
     drain_db(&mut db_rx);

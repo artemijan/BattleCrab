@@ -8,12 +8,12 @@
 
 use crate::game_loop::character::inventory;
 use crate::game_loop::clans::clan_of_or_zero;
-use crate::model::Player;
-use crate::model::components::combat::PvpState;
-use crate::model::region::regions_adjacent;
-use crate::network::server_packets;
 use crate::session::ClientSession;
 use crate::world::World;
+use data::model::Player;
+use data::model::components::combat::PvpState;
+use data::model::region::regions_adjacent;
+use network::server_packets;
 
 use crate::game_loop::character::{good_evil, player_info};
 use crate::game_loop::helpers::{client_for_player, send_sm_to_player, send_to_client};
@@ -55,19 +55,16 @@ pub(crate) fn flag_of(world: &World, oid: i32) -> u8 {
 /// `isInsideZone(PEACE) || isInsideZone(NO_PVP)`: a peace zone, or a
 /// `NoPvPZone` past its `onEnter` gates.
 fn in_peace(world: &World, oid: i32) -> bool {
-    crate::game_loop::space::zones::has_zone_flag(
-        world,
-        oid,
-        crate::data::zone_data::ZoneKind::Peace,
-    ) || crate::game_loop::space::zones::in_no_pvp(world, oid)
+    crate::game_loop::space::zones::has_zone_flag(world, oid, data::zone_data::ZoneKind::Peace)
+        || crate::game_loop::space::zones::in_no_pvp(world, oid)
 }
 
 /// In an `ArenaZone` (`ZoneId.PVP`): free-for-all, and hostile actions there
 /// don't raise a flag. Java's `isInsideZone(PVP)` is false where a peace zone
 /// overlaps the arena (`Creature.isInsideZone`: `PVP > 0 && PEACE == 0`).
 pub(crate) fn in_pvp_zone(world: &World, oid: i32) -> bool {
-    use crate::data::zone_data::ZoneKind;
     use crate::game_loop::space::zones::has_zone_flag;
+    use data::zone_data::ZoneKind;
     has_zone_flag(world, oid, ZoneKind::Pvp) && !has_zone_flag(world, oid, ZoneKind::Peace)
 }
 
@@ -89,7 +86,7 @@ pub(crate) fn inside_pvp_zone(world: &World, oid: i32) -> bool {
 pub(crate) fn active_siege_residence(world: &World, oid: i32) -> Option<i32> {
     let pos = world
         .objects
-        .get_component::<crate::model::components::space::Position>(&oid)?;
+        .get_component::<data::model::components::space::Position>(&oid)?;
     siege::active_siege_residence_at(world, pos.x, pos.y, pos.z)
 }
 
@@ -149,7 +146,7 @@ pub(crate) fn is_on_dark_side(world: &World, object_id: i32) -> bool {
         .and_then(|p| world.clans.get(&p.clan_id))
         .filter(|c| c.castle_id != 0)
         .and_then(|c| world.castle(c.castle_id))
-        .is_some_and(|c| c.side == crate::model::castle::CastleSide::Dark)
+        .is_some_and(|c| c.side == data::model::castle::CastleSide::Dark)
 }
 
 /// Java `Playable.checkIfPvP(target)`: is this a *legitimate* PvP engagement —
@@ -240,7 +237,7 @@ pub(crate) fn is_player_auto_attackable(world: &World, attacker_oid: i32, target
 
     if world
         .objects
-        .get_component::<crate::model::components::player::AdminFlags>(&target_oid)
+        .get_component::<data::model::components::player::AdminFlags>(&target_oid)
         .is_some_and(|f| f.hidden)
         || crate::game_loop::skills::abnormal::is_untargetable(world, target_oid)
     {
@@ -303,7 +300,7 @@ pub(crate) fn is_player_auto_attackable(world: &World, attacker_oid: i32, target
             // this player stands, wherever the attacker is.
             if target_clan != attacker_clan
                 && let Some(castle_id) = active_siege_residence(world, target_oid)
-                    .filter(|&id| !crate::data::zone_data::is_fort(id))
+                    .filter(|&id| !data::zone_data::is_fort(id))
                 && let Some(siege) = world.sieges.get(&castle_id)
             {
                 if siege.is_defender(attacker_clan) && siege.is_defender(target_clan) {
@@ -324,7 +321,7 @@ pub(crate) fn is_player_auto_attackable(world: &World, attacker_oid: i32, target
             if !academy
                 && let Some(war) = clans::wars::war_between(world, attacker_clan, target_clan)
             {
-                use crate::model::clan::ClanWarState;
+                use data::model::clan::ClanWarState;
                 let declared = matches!(
                     war.state,
                     ClanWarState::Declaration | ClanWarState::BloodDeclaration
@@ -368,7 +365,7 @@ pub(crate) fn is_player_auto_attackable(world: &World, attacker_oid: i32, target
             let clan = clan_of_or_zero(world, target_oid);
             return clan != 0
                 && active_siege_residence(world, target_oid)
-                    .filter(|&id| !crate::data::zone_data::is_fort(id))
+                    .filter(|&id| !data::zone_data::is_fort(id))
                     .and_then(|id| world.sieges.get(&id))
                     .is_some_and(|s| s.is_attacker(clan));
         }
@@ -430,11 +427,7 @@ pub(crate) fn protection_blessing_blocks(world: &World, actor: i32, target: i32)
     ) else {
         return false;
     };
-    if crate::game_loop::space::zones::has_zone_flag(
-        world,
-        t,
-        crate::data::zone_data::ZoneKind::Pvp,
-    ) {
+    if crate::game_loop::space::zones::has_zone_flag(world, t, data::zone_data::ZoneKind::Pvp) {
         return false;
     }
     let blessed =
@@ -474,7 +467,7 @@ pub(crate) fn acting_player(world: &World, object_id: i32) -> i32 {
         .or_else(|| {
             world
                 .objects
-                .get_component::<crate::model::components::summons::SummonerRef>(&object_id)
+                .get_component::<data::model::components::summons::SummonerRef>(&object_id)
                 .map(|s| s.0)
         })
         .unwrap_or(object_id)
@@ -530,11 +523,7 @@ pub(crate) fn update_pvp_status_target(world: &mut World, object_id: i32, target
     let target_in_arena = if target_oid == target_player {
         in_pvp_zone(world, target_oid)
     } else {
-        crate::game_loop::space::zones::in_zone(
-            world,
-            target_oid,
-            crate::data::zone_data::ZoneKind::Pvp,
-        )
+        crate::game_loop::space::zones::in_zone(world, target_oid, data::zone_data::ZoneKind::Pvp)
     };
     if in_pvp_zone(world, object_id) && target_in_arena {
         return;
@@ -659,7 +648,7 @@ fn relation_packet(
     let (reputation, pvp_flag) = relation_parts(world, subject_oid);
     let hidden = world
         .objects
-        .get_component::<crate::model::components::player::AdminFlags>(&subject_oid)
+        .get_component::<data::model::components::player::AdminFlags>(&subject_oid)
         .is_some_and(|f| f.hidden);
     let summons = crate::game_loop::servitor::pet::pet_of(world, subject_oid)
         .into_iter()
@@ -988,7 +977,7 @@ pub(crate) fn on_kill_update_pvp_reputation(world: &mut World, killer_oid: i32, 
             && crate::game_loop::space::zones::in_zone(
                 world,
                 victim_oid,
-                crate::data::zone_data::ZoneKind::Pvp,
+                data::zone_data::ZoneKind::Pvp,
             ))
     {
         return;
@@ -1066,7 +1055,7 @@ pub(crate) fn on_kill_update_pvp_reputation(world: &mut World, killer_oid: i32, 
 
     // `broadcastUserInfo(UserInfoType.SOCIAL)` — the name/title colour and the
     // karma flag other clients draw come from here.
-    player_info::broadcast_user_info_of(world, killer_oid, &[crate::enums::UserInfoType::Social]);
+    player_info::broadcast_user_info_of(world, killer_oid, &[data::enums::UserInfoType::Social]);
 
     // `onPlayerKill`'s last line: a fresh PK can push the killer past a
     // `pkCount` or `chaotic` gate on something they are wearing.
@@ -1098,7 +1087,7 @@ pub(crate) fn update_pvp_title_and_color(world: &mut World, player_oid: i32, bro
         return;
     };
     let (title, color) = (
-        crate::model::player_title(&format!("® {} ®", rank.title)),
+        data::model::player_title(&format!("® {} ®", rank.title)),
         rank.color,
     );
     if let Some(p) = world.objects.get_component_mut::<Player>(&player_oid) {
@@ -1107,7 +1096,7 @@ pub(crate) fn update_pvp_title_and_color(world: &mut World, player_oid: i32, bro
     }
     if broadcast {
         // `broadcastTitleInfo`: the CLAN block.
-        player_info::broadcast_user_info_of(world, player_oid, &[crate::enums::UserInfoType::Clan]);
+        player_info::broadcast_user_info_of(world, player_oid, &[data::enums::UserInfoType::Clan]);
     }
 }
 
@@ -1139,7 +1128,7 @@ pub(crate) fn pay_kill_reward_item(world: &mut World, killer_oid: i32, victim_oi
     if cfg.disable_in_instances
         && world
             .objects
-            .get_component::<crate::model::components::space::InstanceId>(&victim_oid)
+            .get_component::<data::model::components::space::InstanceId>(&victim_oid)
             .is_some_and(|i| i.0 != 0)
     {
         return;
@@ -1207,7 +1196,7 @@ pub(crate) fn announce_pk_pvp(world: &World, killer_name: &str, target_name: &st
     } else {
         // `Broadcast.toAllOnlinePlayers(msg, false)`: an ANNOUNCEMENT line.
         let say =
-            server_packets::creature_say(0, crate::enums::ChatType::Announcement, "", &msg, None);
+            server_packets::creature_say(0, data::enums::ChatType::Announcement, "", &msg, None);
         world.broadcast_to_all_online(&say);
         crate::game_loop::social::chat::mirror_say_to_all_online(world, &say);
     }
@@ -1218,10 +1207,7 @@ pub(crate) fn announce_pk_pvp(world: &World, killer_name: &str, target_name: &st
 /// negative are not ported.
 pub(crate) fn set_reputation(world: &mut World, oid: i32, value: i32) {
     let value = value.min(world.cfg.pvp.max_reputation);
-    let Some(p) = world
-        .objects
-        .get_component_mut::<crate::model::Player>(&oid)
-    else {
+    let Some(p) = world.objects.get_component_mut::<data::model::Player>(&oid) else {
         return;
     };
     if p.reputation == value {

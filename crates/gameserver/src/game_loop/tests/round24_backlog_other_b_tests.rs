@@ -3,10 +3,10 @@
 
 use super::*;
 
-use crate::config::flood_protector::{FloodAction, FloodProtectorsConfig};
 use crate::game_loop::client::flood;
-use crate::network::client_packets::ex_opcodes as exop;
 use commons::config::PropertiesParser;
+use data::config::flood_protector::{FloodAction, FloodProtectorsConfig};
+use network::client_packets::ex_opcodes as exop;
 
 fn set_flood_config(world: &mut World, ini: &str) {
     world.cfg.flood_protector = FloodProtectorsConfig::from_parser(
@@ -150,7 +150,7 @@ fn a_dead_instance_door_copy_no_longer_blocks() {
 fn a_fence_counts_only_near_the_start_of_the_way() {
     let (world, ..) = test_world();
     // Centre (10000, 1000): region (4, 0); regions are 2048 wide.
-    world.geo.fences.close(crate::geo::fences::FenceShape {
+    world.geo.fences.close(geo::fences::FenceShape {
         object_id: 1,
         instance: 0,
         min: (9950, 700),

@@ -20,14 +20,14 @@
 //! the moment of posting. The siege-start spawn is the real one and is
 //! unaffected.
 
-use crate::db::DbCommand;
 use crate::game_loop::character::inventory;
 use crate::game_loop::helpers::{send_sm_and_action_failed, send_to_client};
 use crate::game_loop::space::position;
-use crate::model::Player;
-use crate::model::siege::Mercenary;
-use crate::network::server_packets::{self, SmParam, sm_ids};
 use crate::world::World;
+use data::model::Player;
+use data::model::siege::Mercenary;
+use db::DbCommand;
+use network::server_packets::{self, SmParam, sm_ids};
 
 /// Java `SiegeGuardManager.isTooCloseToAnotherTicket`: 25 units.
 const TICKET_SPACING: f64 = 25.0;
@@ -64,7 +64,7 @@ pub(crate) fn use_ticket(
         || !crate::game_loop::clans::has_clan_privilege(
             world,
             object_id,
-            crate::model::clan::CS_MERCENARIES,
+            data::model::clan::CS_MERCENARIES,
         )
     {
         send_sm_and_action_failed(
@@ -206,7 +206,7 @@ pub(crate) fn handle_confirm(world: &mut World, object_id: i32, accepted: bool) 
 fn place(
     world: &mut World,
     castle_id: i32,
-    holder: &crate::data::castle_siege_guards::SiegeGuardHolder,
+    holder: &data::castle_siege_guards::SiegeGuardHolder,
     x: i32,
     y: i32,
     z: i32,

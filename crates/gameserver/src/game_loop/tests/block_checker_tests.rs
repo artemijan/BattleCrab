@@ -4,11 +4,11 @@
 use super::*;
 use crate::game_loop::client::dispatch::on_packet;
 use crate::game_loop::events::block_checker;
-use crate::model::components::combat::BlockColor;
-use crate::model::components::player::BlockCheckerPlayer;
-use crate::model::skill::effects::SkillEffect;
-use crate::network::client_packets as cp;
-use crate::network::server_packets::sm_ids;
+use data::model::components::combat::BlockColor;
+use data::model::components::player::BlockCheckerPlayer;
+use data::model::skill::effects::SkillEffect;
+use network::client_packets as cp;
+use network::server_packets::sm_ids;
 
 /// Clients 1..=5, objects 3001..=3005, all by Handy.
 const P: [i32; 5] = [3001, 3002, 3003, 3004, 3005];
@@ -47,7 +47,7 @@ fn join(world: &mut World, oid: i32) {
     block_checker::on_manager_first_talk(world, oid, MANAGER);
 }
 
-fn arena(world: &World) -> &crate::model::event::BlockCheckerArena {
+fn arena(world: &World) -> &data::model::event::BlockCheckerArena {
     &world.events.block_checker.arenas[0]
 }
 

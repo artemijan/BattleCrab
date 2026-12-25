@@ -225,8 +225,8 @@ fn stun_interrupts_an_in_flight_cast_and_movement() {
 #[test]
 fn a_stun_mid_swing_drops_the_hit_that_was_already_in_flight() {
     use crate::game_loop::combat::{abort_attack, do_auto_attack, handle_attack_hit};
-    use crate::model::components::combat::AttackState;
-    use crate::network::server_packets::sm_ids;
+    use data::model::components::combat::AttackState;
+    use network::server_packets::sm_ids;
 
     let (mut world, _db, _l) = cc_world();
     let _out = ingame_caster(&mut world, CID, CASTER, 0, 0);
@@ -270,7 +270,7 @@ fn a_stun_mid_swing_drops_the_hit_that_was_already_in_flight() {
     // also sends the attacker `ActionFailed`.
     drain(&mut vout);
     abort_attack(&mut world, VICTIM);
-    assert!(drain(&mut vout).contains(&crate::network::server_packets::action_failed()));
+    assert!(drain(&mut vout).contains(&network::server_packets::action_failed()));
     assert!(
         !landed(&mut world, &mut vout, after_stun),
         "any `abort_attack` invalidates the hits queued before it"
@@ -526,13 +526,13 @@ fn raid_bosses_ignore_the_mute_interrupt() {
 /// by stun uptime.
 #[test]
 fn raid_bosses_ignore_the_stun_interrupt() {
-    use crate::model::components::space::Movement;
+    use data::model::components::space::Movement;
 
     let (mut world, _db, _l) = cc2_world();
     let _out = ingame_caster(&mut world, CID, CASTER, 0, 0);
 
     register_npc_hp(&mut world, 20051, "RaidBoss", 40, 5000.0);
-    let mut plain = crate::data::npc_data::default_template(20052);
+    let mut plain = data::npc_data::default_template(20052);
     plain.level = 40;
     plain.base_hp_max = 5000.0;
     world.data.npc_data.insert_for_test(plain);
@@ -554,7 +554,7 @@ fn raid_bosses_ignore_the_stun_interrupt() {
     let stun_and_check_frozen = |world: &mut World, oid: i32| -> bool {
         world.objects.add_components(
             &oid,
-            Movement(crate::model::movement::MoveData {
+            Movement(data::model::movement::MoveData {
                 start_x: 0,
                 start_y: 0,
                 start_z: 0,
@@ -628,7 +628,7 @@ fn physical_attack_mute_aborts_the_swing_in_flight() {
     let _out = ingame_caster(&mut world, CID, CASTER, 0, 0);
     world.objects.add_components(
         &CASTER,
-        crate::model::components::combat::AttackState {
+        data::model::components::combat::AttackState {
             attack_end_tick: world.tick + 100,
             stance_until_tick: world.tick + 200,
             swing_seq: 7,
@@ -641,7 +641,7 @@ fn physical_attack_mute_aborts_the_swing_in_flight() {
     assert_eq!(
         world
             .objects
-            .get_component::<crate::model::components::combat::AttackState>(&CASTER)
+            .get_component::<data::model::components::combat::AttackState>(&CASTER)
             .map(|st| st.swing_seq),
         Some(8),
         "the pending hit belongs to an aborted swing"
@@ -740,7 +740,7 @@ fn bluff_leaves_the_siege_headquarters_facing_its_way() {
 #[test]
 fn a_hit_can_break_a_stun_but_only_on_the_one_in_fourteen_roll() {
     use crate::game_loop::skills::effects::try_break_stun;
-    use crate::model::skill::effect_flag;
+    use data::model::skill::effect_flag;
 
     let (mut world, _db, _l) = cc_world();
     let _caster = ingame_caster(&mut world, CID, 3001, 0, 0);
@@ -783,8 +783,8 @@ fn a_hit_can_break_a_stun_but_only_on_the_one_in_fourteen_roll() {
 #[test]
 fn breaking_a_stun_leaves_other_block_actions_debuffs_alone() {
     use crate::game_loop::skills::effects::try_break_stun;
-    use crate::model::skill::effect_flag;
-    use crate::model::skill::effects::SkillEffect;
+    use data::model::skill::effect_flag;
+    use data::model::skill::effects::SkillEffect;
 
     let (mut world, _db, _l) = cc_world();
     // A sleep: same mechanic, different abnormal type.
@@ -825,7 +825,7 @@ fn breaking_a_stun_leaves_other_block_actions_debuffs_alone() {
 /// the attack order, as Salvation does.
 #[test]
 fn a_stun_stops_a_running_attack_loop() {
-    use crate::model::components::combat::Intent;
+    use data::model::components::combat::Intent;
     let (mut world, _db, _l) = cc_world();
     let mut vout = ingame_caster(&mut world, VICTIM_CID, VICTIM, 0, 0);
     add_test_npc(&mut world, NPC_OID, 20001, "Monster", 5, 5, 0, 0);

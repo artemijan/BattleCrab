@@ -25,12 +25,6 @@
 
 use commons::network::PacketReader;
 
-use crate::data::appearance_data::{
-    AppearanceStone, AppearanceTargetType, AppearanceType, armor_fits, hand_fits, magic_fits,
-};
-use crate::data::item_data::kinds::{CrystalType, ItemKind, WeaponType};
-use crate::data::item_data::template::ItemTemplate;
-use crate::data::item_data::{ADENA_ID, SLOT_HAIR, SLOT_HAIR2, SLOT_HAIRALL};
 use crate::game_loop::character::inventory;
 use crate::game_loop::helpers::{
     client_for_player, player_of, send_message, send_sm_bare_to_client, send_sm_to_client,
@@ -38,10 +32,16 @@ use crate::game_loop::helpers::{
 };
 use crate::game_loop::items;
 use crate::game_loop::items::item_is_equipped;
-use crate::model::components::commerce::ShapeShiftRequest;
-use crate::model::inventory::{Inventory, ItemAppearance, ItemChange, ItemInstance};
-use crate::network::server_packets::{self as sp, SmParam, sm_ids};
 use crate::world::World;
+use data::appearance_data::{
+    AppearanceStone, AppearanceTargetType, AppearanceType, armor_fits, hand_fits, magic_fits,
+};
+use data::item_data::kinds::{CrystalType, ItemKind, WeaponType};
+use data::item_data::template::ItemTemplate;
+use data::item_data::{ADENA_ID, SLOT_HAIR, SLOT_HAIR2, SLOT_HAIRALL};
+use data::model::components::commerce::ShapeShiftRequest;
+use data::model::inventory::{Inventory, ItemAppearance, ItemChange, ItemInstance};
+use network::server_packets::{self as sp, SmParam, sm_ids};
 
 /// `ItemAppearanceTaskManager`'s 1 s check, in ticks.
 pub(crate) const SWEEP_PERIOD: u64 = 10;
@@ -93,7 +93,7 @@ fn busy(world: &mut World, player: i32) -> bool {
     !world.objects.has_component::<ShapeShiftRequest>(&player)
         || world
             .objects
-            .get_component::<crate::model::Player>(&player)
+            .get_component::<data::model::Player>(&player)
             .is_some_and(|p| p.store_type != 0)
         || crate::game_loop::character::requests::is_processing_request(world, player)
         || crate::game_loop::character::requests::is_processing_transaction(world, player)
@@ -114,7 +114,7 @@ fn remove_request(world: &mut World, player: i32) {
 fn race(world: &World, player: i32) -> i32 {
     world
         .objects
-        .get_component::<crate::model::Player>(&player)
+        .get_component::<data::model::Player>(&player)
         .map_or(0, |p| p.race)
 }
 
@@ -127,8 +127,8 @@ fn is_hair(t: &ItemTemplate) -> bool {
 #[derive(PartialEq, Eq)]
 enum ItemType {
     Weapon(WeaponType),
-    Armor(crate::data::item_data::kinds::ArmorType),
-    Etc(crate::data::item_data::kinds::EtcItemType),
+    Armor(data::item_data::kinds::ArmorType),
+    Etc(data::item_data::kinds::EtcItemType),
 }
 
 fn item_type(world: &World, t: &ItemTemplate) -> ItemType {
@@ -422,7 +422,7 @@ pub(crate) fn handle_put_extract(world: &mut World, client_id: u32, body: &[u8])
 
 /// Same body part, or a full armor lending its look to a chest.
 fn body_parts_match(extract: &ItemTemplate, target: &ItemTemplate) -> bool {
-    use crate::data::item_data::{SLOT_CHEST, SLOT_FULL_ARMOR};
+    use data::item_data::{SLOT_CHEST, SLOT_FULL_ARMOR};
     extract.body_part == target.body_part
         || (extract.body_part == SLOT_FULL_ARMOR && target.body_part == SLOT_CHEST)
 }
@@ -604,7 +604,7 @@ pub(crate) fn handle_apply(world: &mut World, client_id: u32, body: &[u8]) {
         send_to_client(
             world,
             client_id,
-            crate::network::enter_world::ex_adena_inven_count(inv),
+            network::enter_world::ex_adena_inven_count(inv),
         );
     }
 }
@@ -644,7 +644,7 @@ fn end_modification(world: &mut World, player: i32, oid: i32) {
     crate::game_loop::character::player_info::broadcast_user_info_of(
         world,
         player,
-        &[crate::enums::UserInfoType::Appearance],
+        &[data::enums::UserInfoType::Appearance],
     );
     inventory::send_inventory_update(world, player, vec![ItemChange::Modified(it)]);
     send_restored(world, player, it.item_id, it.enchant_level);
@@ -702,7 +702,7 @@ pub(crate) fn sweep(world: &mut World) {
         .filter_map(|player| {
             let wh = world
                 .objects
-                .get_component::<crate::model::inventory::Warehouse>(&player)?;
+                .get_component::<data::model::inventory::Warehouse>(&player)?;
             Some(
                 wh.0.items()
                     .iter()
@@ -716,14 +716,14 @@ pub(crate) fn sweep(world: &mut World) {
     for (player, oid, item_id, enchant) in stored {
         if let Some(wh) = world
             .objects
-            .get_component_mut::<crate::model::inventory::Warehouse>(&player)
+            .get_component_mut::<data::model::inventory::Warehouse>(&player)
         {
             wh.0.set_item_appearance(oid, ItemAppearance::default());
         }
         crate::game_loop::character::player_info::broadcast_user_info_of(
             world,
             player,
-            &[crate::enums::UserInfoType::Appearance],
+            &[data::enums::UserInfoType::Appearance],
         );
         send_restored(world, player, item_id, enchant);
     }
@@ -733,7 +733,7 @@ pub(crate) fn sweep(world: &mut World) {
 /// the item: its augment options and visual id, zeros when the item is gone.
 pub(crate) fn shortcut_item_tail<'a>(
     inv: Option<&'a Inventory>,
-    data: &'a crate::data::GameData,
+    data: &'a data::GameData,
     race: i32,
 ) -> impl Fn(i32) -> [i32; 3] + 'a {
     move |oid| {

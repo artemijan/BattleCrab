@@ -3,9 +3,9 @@
 
 use super::QuestCtx;
 use super::load_quest_html;
-use crate::model::components::social::Quests;
-use crate::model::quest;
-use crate::network::server_packets;
+use data::model::components::social::Quests;
+use data::model::quest;
+use network::server_packets;
 impl<'w> QuestCtx<'w> {
     // --- Tutorial window / global-event helpers ----------------------------
 
@@ -258,7 +258,7 @@ impl<'w> QuestCtx<'w> {
         crate::game_loop::client::bypass::clear_html_actions(
             self.world,
             self.client_id,
-            crate::network::html_actions::HtmlActionScope::TutorialHtml,
+            network::html_actions::HtmlActionScope::TutorialHtml,
         );
     }
 
@@ -279,7 +279,7 @@ impl<'w> QuestCtx<'w> {
         let Some(pos) = self
             .world
             .objects
-            .get_component::<crate::model::components::space::Position>(&self.player)
+            .get_component::<data::model::components::space::Position>(&self.player)
             .copied()
         else {
             return;
@@ -324,7 +324,7 @@ impl<'w> QuestCtx<'w> {
             .and_then(|oid| {
                 self.world
                     .objects
-                    .get_component::<crate::model::npc::Npc>(&oid)
+                    .get_component::<data::model::npc::Npc>(&oid)
             })
             .map(|n| n.npc_id)
             .unwrap_or(0)
@@ -351,7 +351,7 @@ impl<'w> QuestCtx<'w> {
         let Some(npos) = self
             .world
             .objects
-            .get_component::<crate::model::components::space::Position>(&self.npc)
+            .get_component::<data::model::components::space::Position>(&self.npc)
         else {
             return 0;
         };
@@ -362,12 +362,12 @@ impl<'w> QuestCtx<'w> {
             .filter(|oid| {
                 self.world
                     .objects
-                    .get_component::<crate::model::components::commerce::GroundItem>(oid)
+                    .get_component::<data::model::components::commerce::GroundItem>(oid)
                     .is_some_and(|g| g.item_id == item_id)
                     && self
                         .world
                         .objects
-                        .get_component::<crate::model::components::space::Position>(oid)
+                        .get_component::<data::model::components::space::Position>(oid)
                         .is_some_and(|p| npos.distance_2d(p) <= radius)
             })
             .count()

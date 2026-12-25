@@ -12,15 +12,15 @@ use crate::game_loop::helpers::player_name_or_empty;
 use crate::game_loop::helpers::send_message;
 use crate::game_loop::helpers::send_sm_to_player;
 use crate::game_loop::helpers::send_to_player;
-use crate::model::components::social::PartyRef;
-use crate::model::components::social::RequestKind;
-use crate::network::client_packets as cp;
-use crate::network::server_packets;
-use crate::network::server_packets::PartyMemberView;
-use crate::network::server_packets::SmParam;
-use crate::network::server_packets::sm_ids;
 use crate::scheduler::ScheduledTask;
 use crate::world::World;
+use data::model::components::social::PartyRef;
+use data::model::components::social::RequestKind;
+use network::client_packets as cp;
+use network::server_packets;
+use network::server_packets::PartyMemberView;
+use network::server_packets::SmParam;
+use network::server_packets::sm_ids;
 /// `Party.addPartyMember` (pets/CC/duel/tactical-sign hooks dropped).
 pub(crate) fn add_party_member(world: &mut World, party_id: u32, new_member: i32) {
     let Some(party) = world.parties.get(&party_id) else {
@@ -205,7 +205,7 @@ pub(crate) fn handle_request_oust_party_member(world: &mut World, client_id: u32
 pub(crate) fn handle_request_change_party_leader(world: &mut World, client_id: u32, body: &[u8]) {
     // Java `SystemMessageId.ONLY_THE_LEADER_OF_THE_PARTY_CAN_TRANSFER_PARTY_
     // LEADERSHIP_TO_ANOTHER_PLAYER` (1399); not in `sm_ids` yet.
-    use crate::network::server_packets::sm_ids::ONLY_THE_LEADER_OF_THE_PARTY_CAN_TRANSFER_PARTY_LEADERSHIP_TO_ANOTHER_PLAYER;
+    use network::server_packets::sm_ids::ONLY_THE_LEADER_OF_THE_PARTY_CAN_TRANSFER_PARTY_LEADERSHIP_TO_ANOTHER_PLAYER;
     let Some(player) = world.player_oid(client_id) else {
         return;
     };

@@ -1,13 +1,13 @@
 //! `RequestChangeNicknameColor` (the `NicknameColor` items) and
 //! `RequestResetNickname`: a player's title and its color.
 
-use crate::data::item_data::kinds::ItemHandler;
 use crate::game_loop::character::player_info::broadcast_user_info;
 use crate::game_loop::net::broadcast;
-use crate::model::Player;
-use crate::model::inventory::Inventory;
-use crate::network::server_packets;
 use crate::world::World;
+use data::item_data::kinds::ItemHandler;
+use data::model::Player;
+use data::model::inventory::Inventory;
+use network::server_packets;
 
 /// The dialog's ten colors, by the index the client sends.
 const COLORS: [i32; 10] = [
@@ -57,7 +57,7 @@ pub(crate) fn handle_request_change_nickname_color(world: &mut World, client_id:
         return;
     }
     if let Some(p) = world.objects.get_component_mut::<Player>(&player) {
-        p.title = crate::model::player_title(&title);
+        p.title = data::model::player_title(&title);
         p.title_color = color;
     }
     broadcast_user_info(world, player);
@@ -76,7 +76,7 @@ pub(crate) fn handle_request_reset_nickname(world: &mut World, client_id: u32) {
     crate::game_loop::character::player_info::broadcast_user_info_of(
         world,
         player,
-        &[crate::enums::UserInfoType::Clan],
+        &[data::enums::UserInfoType::Clan],
     );
     broadcast::broadcast_including_self(
         world,

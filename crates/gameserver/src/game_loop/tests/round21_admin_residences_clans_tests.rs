@@ -3,9 +3,9 @@
 
 use super::*;
 
-use crate::model::components::combat::TargetRef;
-use crate::model::components::space::Position;
-use crate::network::server_packets::sm_ids;
+use data::model::components::combat::TargetRef;
+use data::model::components::space::Position;
+use network::server_packets::sm_ids;
 
 const GM: i32 = 8401;
 const PL: i32 = 8402;
@@ -20,7 +20,7 @@ fn gm_and_players() -> (
     UnboundedReceiver<bytes::Bytes>,
 ) {
     let (mut world, ..) = admin_world();
-    world.data.root = crate::data::DIST_GAME.to_string();
+    world.data.root = data::DIST_GAME.to_string();
     world.cfg.character.offset_on_teleport_enabled = false;
     world.cfg.character.max_offset_on_teleport = 0;
     let mut gm = ingame_player_access(&mut world, 1, GM, 100);

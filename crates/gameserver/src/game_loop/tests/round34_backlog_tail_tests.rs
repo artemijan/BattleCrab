@@ -4,9 +4,9 @@
 
 use super::*;
 use crate::game_loop::combat::target::interact_with_npc;
-use crate::model::components::combat::{Intent, QueuedAction};
-use crate::model::components::space::{Following, PathWait, RegionCell};
-use crate::network::server_packets::opcodes;
+use data::model::components::combat::{Intent, QueuedAction};
+use data::model::components::space::{Following, PathWait, RegionCell};
+use network::server_packets::opcodes;
 
 const ME: i32 = 34_101;
 const FOLK: i32 = NPC_OID + 3_401;
@@ -37,7 +37,7 @@ fn talking_while_moving_goes_idle() {
     );
     world.objects.add_components(
         &ME,
-        Intent(crate::model::PlayerIntent::Follow {
+        Intent(data::model::PlayerIntent::Follow {
             target_object_id: OTHER,
         }),
     );
@@ -85,7 +85,7 @@ fn a_swing_refused_for_the_region_stops_the_walk() {
     world.objects.add_components(&FOLK, RegionCell((5, 5, 0)));
     world.objects.add_components(
         &ME,
-        Intent(crate::model::PlayerIntent::Attack {
+        Intent(data::model::PlayerIntent::Attack {
             target_object_id: FOLK,
         }),
     );

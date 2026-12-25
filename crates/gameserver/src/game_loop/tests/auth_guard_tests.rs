@@ -4,9 +4,9 @@
 
 use super::*;
 
-use crate::db::DbCommand;
 use crate::game_loop::net::auth_guard::{arm, strike};
 use crate::world::WaitingClient;
+use db::DbCommand;
 
 /// A test world with the shipped `Security.ini` deadline switched on.
 fn guarded_world() -> (
@@ -16,7 +16,7 @@ fn guarded_world() -> (
     UnboundedReceiver<LoginLinkCommand>,
 ) {
     let (mut world, db_tx, db_rx, link_rx) = test_world();
-    world.auth_guard.cfg = crate::config::SecurityConfig::default();
+    world.auth_guard.cfg = data::config::SecurityConfig::default();
     (world, db_tx, db_rx, link_rx)
 }
 

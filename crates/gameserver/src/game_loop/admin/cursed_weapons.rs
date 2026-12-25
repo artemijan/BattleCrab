@@ -1,5 +1,5 @@
 //! `AdminCursedWeapons` — the Game panel's "Cursed Weapons" buttons plus the
-//! `//cw_*` bar commands. Drives the [`crate::model::cursed_weapon`] slice: the
+//! `//cw_*` bar commands. Drives the [`data::model::cursed_weapon`] slice: the
 //! read-only status views (`//cw_info` / `//cw_info_menu`), the config reload
 //! (`//cw_reload`), the GM teleport (`//cw_goto`), and the give/remove pair
 //! (`//cw_add` / `//cw_remove`) with the activate / end-of-life lifecycle.
@@ -15,13 +15,13 @@
 //! shared by the pickup and `//cw_add`. Java has **no** HP drain on a
 //! cursed weapon at all — its only HP touch is the full heal on pickup.
 
-use crate::db::DbCommand;
 use crate::game_loop::character::inventory;
 use crate::game_loop::helpers::{send_message, send_to_client};
-use crate::model::Player;
-use crate::model::components::space::Position;
-use crate::network::server_packets::{self, SmParam, sm_ids};
 use crate::world::World;
+use data::model::Player;
+use data::model::components::space::Position;
+use db::DbCommand;
+use network::server_packets::{self, SmParam, sm_ids};
 
 use crate::game_loop::combat::pvp::get_killer_rep_and_pk;
 use crate::game_loop::combat::target;
@@ -213,7 +213,7 @@ pub(super) fn admin_cw_info_menu(world: &mut World, client_id: u32) {
 /// has no row: Java's fresh object forgets it (the item stays, unowned and
 /// with its old remove task still running). J, fixed: the port keeps it.
 pub(super) fn admin_cw_reload(world: &mut World) {
-    let fresh = crate::data::CursedWeaponData::load_from(&world.data.root);
+    let fresh = data::CursedWeaponData::load_from(&world.data.root);
     for cfg in fresh.weapons {
         if let Some(cw) = world
             .cursed_weapons
@@ -229,7 +229,7 @@ pub(super) fn admin_cw_reload(world: &mut World) {
             cw.stage_kills = cfg.stage_kills;
         }
     }
-    world.data.cursed_weapons = crate::data::CursedWeaponData::load_from(&world.data.root).into();
+    world.data.cursed_weapons = data::CursedWeaponData::load_from(&world.data.root).into();
 }
 
 /// `//cw_goto <id|name>` — teleport the GM to the weapon (Java `cw.goTo`).
@@ -378,9 +378,9 @@ pub(crate) fn activate(world: &mut World, idx: usize, target: i32) {
     // Java `activate`: `if (_player.isInParty()) getParty().removePartyMember(
     // _player, PartyMessageType.EXPELLED)` — the curse is a solo affair, so the
     // new wielder is thrown out of their group the moment they pick it up.
-    if let Some(crate::model::components::social::PartyRef(party_id)) = world
+    if let Some(data::model::components::social::PartyRef(party_id)) = world
         .objects
-        .get_component::<crate::model::components::social::PartyRef>(&target)
+        .get_component::<data::model::components::social::PartyRef>(&target)
         .copied()
     {
         crate::game_loop::party::remove_party_member(

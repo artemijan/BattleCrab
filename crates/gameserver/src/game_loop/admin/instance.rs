@@ -6,10 +6,10 @@
 
 use super::menu::show_admin_html_replace;
 use super::send_message;
-use crate::data::instance_data::InstanceTemplate;
 use crate::game_loop::helpers::nth_arg;
 use crate::game_loop::space::instances;
 use crate::world::World;
+use data::instance_data::InstanceTemplate;
 
 /// Templates the retail panel hides from the list — the Olympiad arenas and the
 /// Chambers of Delusion, all driven by their own managers (Java
@@ -124,7 +124,7 @@ pub(super) fn admin_instance_destroy(world: &mut World, client_id: u32, args: &[
         crate::game_loop::helpers::send_to_player(
             world,
             member,
-            crate::network::server_packets::ex_show_screen_message(
+            network::server_packets::ex_show_screen_message(
                 "Your instance has been destroyed by Game Master!",
                 2,
                 10_000,
@@ -299,7 +299,7 @@ pub(super) fn admin_instancezone(world: &mut World, client_id: u32, object_id: i
             }
         },
         None => match crate::game_loop::combat::target::current(world, object_id) {
-            Some(t) if world.objects.has_component::<crate::model::Player>(&t) => t,
+            Some(t) if world.objects.has_component::<data::model::Player>(&t) => t,
             Some(_) => return,
             None => object_id,
         },

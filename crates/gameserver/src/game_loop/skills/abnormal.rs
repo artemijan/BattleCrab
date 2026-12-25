@@ -22,9 +22,9 @@
 //! source; death and teleport are already gated separately at every call site
 //! here, so only the two effect-driven terms are folded in.
 
-use crate::model::components::skills::Buffs;
-use crate::model::skill::effect_flag;
 use crate::world::World;
+use data::model::components::skills::Buffs;
+use data::model::skill::effect_flag;
 
 /// The creature's live abnormal-state mask — Java `EffectList.getEffectFlags`.
 pub(crate) fn flags_of(world: &World, object_id: i32) -> u64 {
@@ -44,13 +44,13 @@ pub(crate) fn is_blocked_from_actions(world: &World, object_id: i32) -> bool {
         // animation — so a character mid-sit is action-blocked here too.
         || world
             .objects
-            .has_component::<crate::model::components::combat::SitBlock>(&object_id)
+            .has_component::<data::model::components::combat::SitBlock>(&object_id)
         // …and what `setObserving(true)` sets for a Broadcasting Tower
         // spectator until `leaveObserverMode` (the Olympiad spectator's
         // `enterOlympiadObserverMode` does not).
         || world
             .objects
-            .has_component::<crate::model::components::player::Observing>(&object_id)
+            .has_component::<data::model::components::player::Observing>(&object_id)
         || flags_of(world, object_id) & effect_flag::BLOCK_ACTIONS != 0
 }
 
@@ -132,7 +132,7 @@ pub(crate) fn visual_effects(world: &World, object_id: i32) -> Vec<i16> {
     // creature.
     if let Some(admin) = world
         .objects
-        .get_component::<crate::model::components::player::AdminVisuals>(&object_id)
+        .get_component::<data::model::components::player::AdminVisuals>(&object_id)
     {
         out.extend(admin.0.iter().copied());
     }
@@ -160,23 +160,23 @@ pub(crate) fn visual_effects(world: &World, object_id: i32) -> Vec<i16> {
 pub(crate) fn refresh_visuals(world: &mut World, object_id: i32) {
     if !world
         .objects
-        .has_component::<crate::model::Player>(&object_id)
+        .has_component::<data::model::Player>(&object_id)
     {
         return;
     }
     let visuals = visual_effects(world, object_id);
     let transform = world
         .objects
-        .get_component::<crate::model::Player>(&object_id)
+        .get_component::<data::model::Player>(&object_id)
         .map_or(0, |p| p.transform_id);
     let hidden = world
         .objects
-        .get_component::<crate::model::components::player::AdminFlags>(&object_id)
+        .get_component::<data::model::components::player::AdminFlags>(&object_id)
         .is_some_and(|f| f.hidden);
     crate::game_loop::helpers::send_to_player(
         world,
         object_id,
-        crate::network::user_info::ex_user_info_abnormal_visual_effect(
+        network::user_info::ex_user_info_abnormal_visual_effect(
             object_id, hidden, transform, &visuals,
         ),
     );
@@ -241,10 +241,10 @@ pub(crate) fn is_debuff_blocked(world: &World, object_id: i32) -> bool {
 pub(crate) fn duelist_fury_shields(world: &World, effector: i32, effected: i32) -> bool {
     world
         .objects
-        .has_component::<crate::model::Player>(&effector)
+        .has_component::<data::model::Player>(&effector)
         && world
             .objects
-            .has_component::<crate::model::Player>(&effected)
+            .has_component::<data::model::Player>(&effected)
         && flags_of(world, effected) & effect_flag::DUELIST_FURY != 0
         && flags_of(world, effector) & effect_flag::DUELIST_FURY == 0
 }
@@ -278,7 +278,7 @@ pub(crate) fn is_hp_blocked(world: &World, object_id: i32) -> bool {
 fn admin_paralyzed(world: &World, object_id: i32) -> bool {
     world
         .objects
-        .get_component::<crate::model::components::player::AdminFlags>(&object_id)
+        .get_component::<data::model::components::player::AdminFlags>(&object_id)
         .is_some_and(|f| f.paralyzed)
 }
 
@@ -288,7 +288,7 @@ fn admin_paralyzed(world: &World, object_id: i32) -> bool {
 pub(crate) fn all_skills_disabled(world: &World, object_id: i32) -> bool {
     world
         .objects
-        .has_component::<crate::model::components::combat::SkillsDisabled>(&object_id)
+        .has_component::<data::model::components::combat::SkillsDisabled>(&object_id)
         || is_blocked_from_actions(world, object_id)
 }
 
@@ -296,7 +296,7 @@ pub(crate) fn is_movement_disabled(world: &World, object_id: i32) -> bool {
     admin_paralyzed(world, object_id)
         || world
             .objects
-            .has_component::<crate::model::components::combat::Immobilized>(&object_id)
+            .has_component::<data::model::components::combat::Immobilized>(&object_id)
         // Java `Creature.isMovementDisabled()` ORs `_isOverloaded` in with the
         // crowd-control flags: carrying past your limit roots you where you
         // stand until you drop something. This is the enforcement half of the
@@ -309,6 +309,6 @@ pub(crate) fn is_movement_disabled(world: &World, object_id: i32) -> bool {
         // _fishing.isFishing()`.
         || world
             .objects
-            .has_component::<crate::model::components::space::InMovie>(&object_id)
+            .has_component::<data::model::components::space::InMovie>(&object_id)
         || crate::game_loop::activities::fishing::is_fishing(world, object_id)
 }

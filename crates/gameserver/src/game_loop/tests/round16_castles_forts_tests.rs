@@ -3,7 +3,7 @@
 
 use super::*;
 use crate::game_loop::siege::treasury;
-use crate::model::castle::{CastleFunc, CastleSide};
+use data::model::castle::{CastleFunc, CastleSide};
 
 const CID: u32 = 1;
 const PLAYER: i32 = 2001;
@@ -115,7 +115,7 @@ fn a_replaced_castle_function_period_is_not_charged() {
     world.clans.get_mut(&500).unwrap().warehouse.0.add_item(
         &world.data.item_data,
         9_000_001,
-        crate::data::item_data::ADENA_ID,
+        data::item_data::ADENA_ID,
         50_000,
     );
     treasury::update_castle_function(&mut world, CASTLE, 2, 300, 12_000, 86_400_000);
@@ -132,7 +132,7 @@ fn a_replaced_castle_function_period_is_not_charged() {
         w.clans[&500]
             .warehouse
             .0
-            .count_of(crate::data::item_data::ADENA_ID)
+            .count_of(data::item_data::ADENA_ID)
     };
     assert_eq!(adena(&world), 50_000, "the replaced period charges nothing");
     assert_eq!(
@@ -145,7 +145,7 @@ fn tower_world() -> (World, db::CmdRx, i32) {
     let (mut world, _tx, db, _l) = test_world();
     insert_siege_zone(&mut world, CASTLE, 0, 1000, -1000, 1000);
     world.sieges.insert(CASTLE, siege_with_attacker(CASTLE));
-    let mut t = crate::data::npc_data::default_template(13002);
+    let mut t = data::npc_data::default_template(13002);
     t.type_name = "ControlTower".into();
     t.base_hp_max = 100.0;
     world.data.npc_data.insert_for_test(t);
@@ -247,7 +247,7 @@ fn siege_guards_and_fortress_officers_never_idle_animate() {
         .into_iter()
         .enumerate()
     {
-        let mut t = crate::data::npc_data::default_template(GUARD_ID + 1 + i as i32);
+        let mut t = data::npc_data::default_template(GUARD_ID + 1 + i as i32);
         t.type_name = kind.into();
         t.random_animation = true;
         world.data.npc_data.insert_for_test(t);
@@ -287,7 +287,7 @@ fn a_monster_cannot_open_on_a_siege_guard() {
 /// the castle's door upgrade.
 #[test]
 fn an_upgraded_gate_comes_back_upgraded() {
-    use crate::data::door_data::DoorOpenMethod;
+    use data::door_data::DoorOpenMethod;
     use model::door::Door;
     let (mut world, _tx, _db, _l) = test_world();
     insert_siege_zone(&mut world, CASTLE, 0, 1000, -1000, 1000);

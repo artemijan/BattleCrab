@@ -5,8 +5,8 @@
 //! and set it going again, and each of the two gave one.
 
 use crate::game_loop::quests::{QuestCtx, QuestScript};
-use crate::network::server_packets::quest_sounds;
 use crate::scripts::baylor_warzone::BAYLOR;
+use network::server_packets::quest_sounds;
 
 const FIOREN: i32 = 33044;
 const BELETH_MARK: i32 = 17591;

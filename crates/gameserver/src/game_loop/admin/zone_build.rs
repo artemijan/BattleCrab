@@ -7,12 +7,12 @@
 //! merged into one of those.
 
 use super::send_message;
-use crate::enums::AdminTeleportType;
 use crate::game_loop::helpers::send_to_client;
-use crate::model::Player;
-use crate::model::components::player::ZoneBuilder;
-use crate::network::server_packets::{self, PrimitivePoint};
 use crate::world::World;
+use data::enums::AdminTeleportType;
+use data::model::Player;
+use data::model::components::player::ZoneBuilder;
+use network::server_packets::{self, PrimitivePoint};
 
 const RED: u32 = 0xFF0000;
 const GREEN: u32 = 0x00FF00;

@@ -11,9 +11,9 @@
 //! the next day 666, 668 and 669 answered the first click with "no quest";
 //! and 672 went by 673's id, so the client could not tell the two apart.
 
-use crate::enums::Faction;
 use crate::game_loop::quests::{QuestCtx, QuestScript, QuestType};
-use crate::model::quest::state;
+use data::enums::Faction;
+use data::model::quest::state;
 
 const ARCTURUS: i32 = 34267;
 const COLIN: i32 = 30703;

@@ -8,10 +8,10 @@ use super::*;
 use crate::game_loop::character::inventory;
 use crate::game_loop::client::user_commands;
 use crate::game_loop::moderation::punishment;
-use crate::model::command_channel::CommandChannel;
-use crate::model::components::player::Observing;
-use crate::model::party::LootRule;
-use crate::model::punishment::{PunishmentAffect, PunishmentType};
+use data::model::command_channel::CommandChannel;
+use data::model::components::player::Observing;
+use data::model::party::LootRule;
+use data::model::punishment::{PunishmentAffect, PunishmentType};
 
 fn cmd(world: &mut World, client_id: u32, id: i32) {
     user_commands::handle_bypass_user_cmd(world, client_id, &user_cmd_body(id));
@@ -41,8 +41,8 @@ fn board_pages(pkts: &[Vec<u8>]) -> usize {
 /// tile's (`Loc.java` → `getRestartRegionLocId(player, zone HUMAN point)`).
 #[test]
 fn loc_inside_a_respawn_zone_names_the_restart_region() {
-    use crate::data::map_region::{MapRegion, RespawnZone};
-    use crate::data::spawn_data::{Territory, ZoneForm};
+    use data::map_region::{MapRegion, RespawnZone};
+    use data::spawn_data::{Territory, ZoneForm};
     let (mut world, ..) = test_world();
     let region = |name: &str, loc_id: i32, tiles: Vec<(i32, i32)>| MapRegion {
         name: name.into(),
@@ -63,11 +63,11 @@ fn loc_inside_a_respawn_zone_names_the_restart_region() {
             min_z: -5000,
             max_z: 5000,
         },
-        race_points: [(crate::enums::Race::Human, "zone_town".to_string())]
+        race_points: [(data::enums::Race::Human, "zone_town".to_string())]
             .into_iter()
             .collect(),
     };
-    world.data.map_region = crate::data::MapRegionData::from_parts(
+    world.data.map_region = data::MapRegionData::from_parts(
         vec![
             region("tile_town", 924, vec![(20, 18)]),
             region("zone_town", 1000, vec![]),
@@ -247,7 +247,7 @@ fn chat_ban_messages_follow_the_handler() {
 #[test]
 fn jail_shows_the_reason_page_and_the_length() {
     let (mut world, ..) = test_world();
-    world.data.root = crate::data::DIST_GAME.to_string();
+    world.data.root = data::DIST_GAME.to_string();
     let mut rx = ingame_player(&mut world, 1, 3001, 50_000, 50_000, -3000);
     drain(&mut rx);
 
@@ -304,7 +304,7 @@ fn an_account_ban_drops_a_lobby_session() {
 #[test]
 fn the_mail_and_friends_tabs_reach_the_board() {
     let (mut world, ..) = test_world();
-    world.data.root = crate::data::DIST_GAME.to_string();
+    world.data.root = data::DIST_GAME.to_string();
     world.cfg.community_board.enabled = true;
     let mut rx = ingame_player(&mut world, 1, 3001, 0, 0, 0);
     drain(&mut rx);
@@ -366,12 +366,12 @@ fn a_help_link_with_a_bad_item_id_sends_nothing() {
 
 fn drop_mob_world() -> (World, UnboundedReceiver<bytes::Bytes>) {
     let (mut world, ..) = test_world();
-    world.data.root = crate::data::DIST_GAME.to_string();
+    world.data.root = data::DIST_GAME.to_string();
     world.data.item_data = dist::items_owned();
-    let mut t = crate::data::npc_data::default_template(30001);
+    let mut t = data::npc_data::default_template(30001);
     t.name = "Test Mob".into();
     t.type_name = "Monster".into();
-    t.drop_list_death = vec![crate::data::npc_data::DropHolder {
+    t.drop_list_death = vec![data::npc_data::DropHolder {
         item_id: 57,
         min: 1,
         max: 1,
@@ -418,7 +418,7 @@ fn npc_view_with_a_bad_id_does_not_fall_back_to_the_target() {
     let (mut world, mut rx) = drop_mob_world();
     world.objects.add_components(
         &3001,
-        crate::model::components::combat::TargetRef(Some(NPC_OID)),
+        data::model::components::combat::TargetRef(Some(NPC_OID)),
     );
     handle_request_bypass_to_server(&mut world, 1, &bypass_body("NpcViewMod view abc"));
     assert!(htmls(&drain(&mut rx)).is_empty());
@@ -434,7 +434,7 @@ fn a_tower_seat_is_charged_with_its_message() {
     let (mut world, ..) = test_world();
     world.data.item_data = dist::items_owned();
     world.id_pool = 0x4900_0000..0x4900_0200;
-    let mut t = crate::data::npc_data::default_template(31031);
+    let mut t = data::npc_data::default_template(31031);
     t.type_name = "BroadcastingTower".into();
     world.data.npc_data.insert_for_test(t);
     add_test_npc(

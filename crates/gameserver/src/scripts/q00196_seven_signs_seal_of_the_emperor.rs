@@ -13,7 +13,7 @@
 //! is busy while the merchant he summoned stands.
 
 use crate::game_loop::quests::{QuestCtx, QuestScript};
-use crate::network::server_packets::sm_ids;
+use network::server_packets::sm_ids;
 
 pub const QUEST_NAME: &str = "Q00196_SevenSignsSealOfTheEmperor";
 

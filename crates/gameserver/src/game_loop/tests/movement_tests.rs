@@ -7,7 +7,7 @@ use crate::game_loop::combat::death;
 /// `onEvtFinishCasting`.
 #[test]
 fn move_click_during_cast_is_queued_and_replayed_when_cast_stops() {
-    use crate::model::components::combat::QueuedAction;
+    use data::model::components::combat::QueuedAction;
 
     let (mut world, ..) = cast_test_world();
     let mut a_rx = ingame_caster(&mut world, 1, 3001, 0, 0);
@@ -81,7 +81,7 @@ fn move_click_during_cast_is_queued_and_replayed_when_cast_stops() {
 /// attack intention stands until then.
 #[test]
 fn move_click_mid_swing_defers_to_swing_end() {
-    use crate::model::components::combat::QueuedAction;
+    use data::model::components::combat::QueuedAction;
 
     let (mut world, ..) = combat_test_world();
     let mut a_rx = ingame_caster(&mut world, 1, 3001, 0, 0);
@@ -89,7 +89,7 @@ fn move_click_mid_swing_defers_to_swing_end() {
     let (npc, extra) = model::npc::Npc::for_test(npc_oid, 40001, 30, 0, 0, 100_000, 30);
     world.npc_regions.insert(extra.1.0, npc_oid);
     world.objects.spawn(npc_oid, (npc, extra));
-    let cs = crate::model::npc_stats::npc_combat_stats(
+    let cs = data::model::npc_stats::npc_combat_stats(
         world.data.npc_data.get(40001).unwrap(),
         &world.data.stat_bonus,
     );
@@ -314,8 +314,8 @@ fn move_destination_is_clamped_by_geodata() {
 /// the player runs up to the wall instead of standing still.
 #[test]
 fn no_path_walks_up_to_the_obstacle() {
-    use crate::geo::worker::PathEvent;
-    use crate::model::components::space::PathWait;
+    use data::model::components::space::PathWait;
+    use geo::worker::PathEvent;
     let (mut world, ..) = test_world();
     install_wall_region(&mut world);
     let mut mover_rx = ingame_player(&mut world, 1, 4001, 8, 8, 0);
@@ -358,7 +358,7 @@ fn no_path_walks_up_to_the_obstacle() {
 /// an `ActionFailed` (`moveToLocation`'s `isOnGeodataPath` branch).
 #[test]
 fn a_reclick_on_the_pathed_cell_is_answered_with_action_failed() {
-    use crate::model::movement::GeoPath;
+    use data::model::movement::GeoPath;
     let (mut world, ..) = test_world();
     install_wall_region(&mut world);
     let mut mover_rx = ingame_player(&mut world, 1, 4001, 8, 8, 0);
@@ -386,7 +386,7 @@ fn a_reclick_on_the_pathed_cell_is_answered_with_action_failed() {
     handle_move_to_location(&mut world, 1, &move_body((100, 8, 0), (8, 8, 0), 1));
     assert_eq!(
         mover_rx.try_recv().unwrap(),
-        crate::network::server_packets::action_failed()
+        network::server_packets::action_failed()
     );
 }
 
@@ -397,9 +397,9 @@ fn a_reclick_on_the_pathed_cell_is_answered_with_action_failed() {
 /// exact requested destination on the far side of the wall.
 #[test]
 fn path_worker_round_trip_walks_around_wall() {
-    use crate::config::geoengine::PathConfig;
-    use crate::geo::{synthetic_region, wall_column_with_gap};
-    use crate::model::components::space::PathWait;
+    use data::config::geoengine::PathConfig;
+    use data::model::components::space::PathWait;
+    use geo::{synthetic_region, wall_column_with_gap};
 
     let (mut world, ..) = test_world();
     // Mid-region wall at cell x == 10 with a gap at y ∈ [1010, 1014) — far
@@ -409,7 +409,7 @@ fn path_worker_round_trip_walks_around_wall() {
         .set_region(20, 18, synthetic_region(wall_column_with_gap(1010..1014)));
     let (req_tx, req_rx) = std::sync::mpsc::channel();
     let (ev_tx, ev_rx) = std::sync::mpsc::channel();
-    let worker = crate::geo::worker::spawn(
+    let worker = geo::worker::spawn(
         world.geo.clone(),
         PathConfig::default(),
         req_rx,
@@ -843,7 +843,7 @@ fn retarget_mid_walk_keeps_cast_intent() {
     let (npc, extra) = model::npc::Npc::for_test(npc_b, 40001, 300, 300, 0, 5000, 30);
     world.npc_regions.insert(extra.1.0, npc_b);
     world.objects.spawn(npc_b, (npc, extra));
-    let cs = crate::model::npc_stats::npc_combat_stats(
+    let cs = data::model::npc_stats::npc_combat_stats(
         world.data.npc_data.get(40001).unwrap(),
         &world.data.stat_bonus,
     );
@@ -899,7 +899,7 @@ fn retarget_mid_walk_to_far_target_keeps_cast_intent() {
     let (npc, extra) = model::npc::Npc::for_test(npc_b, 40001, 700, 1500, 0, 5000, 30);
     world.npc_regions.insert(extra.1.0, npc_b);
     world.objects.spawn(npc_b, (npc, extra));
-    let cs = crate::model::npc_stats::npc_combat_stats(
+    let cs = data::model::npc_stats::npc_combat_stats(
         world.data.npc_data.get(40001).unwrap(),
         &world.data.stat_bonus,
     );
@@ -946,7 +946,7 @@ fn walk_to_cast_boundary_rounding_still_casts() {
     let (npc, extra) = model::npc::Npc::for_test(npc_oid, 40001, 500, 500, 0, 5000, 30);
     world.npc_regions.insert(extra.1.0, npc_oid);
     world.objects.spawn(npc_oid, (npc, extra));
-    let cs = crate::model::npc_stats::npc_combat_stats(
+    let cs = data::model::npc_stats::npc_combat_stats(
         world.data.npc_data.get(40001).unwrap(),
         &world.data.stat_bonus,
     );
@@ -1016,7 +1016,7 @@ fn idle_monster_without_random_walk_stays_put() {
     let (npc, extra) = model::npc::Npc::for_test(npc_oid, 40001, 0, 0, 0, 5000, 30);
     world.npc_regions.insert(extra.1.0, npc_oid);
     world.objects.spawn(npc_oid, (npc, extra));
-    let cs = crate::model::npc_stats::npc_combat_stats(
+    let cs = data::model::npc_stats::npc_combat_stats(
         world.data.npc_data.get(40001).unwrap(),
         &world.data.stat_bonus,
     );
@@ -1256,8 +1256,11 @@ fn sitting_with_a_throne_targeted_sends_chair_sit() {
         .insert_row_for_test(actions::action::SIT_STAND, "SitStand", 0);
     const THRONE_OID: i32 = 50_010;
     const THRONE_ID: i32 = 19_210_010;
-    world.data.static_object_data.objects.push(
-        crate::data::static_object_data::StaticObjectTemplate {
+    world
+        .data
+        .static_object_data
+        .objects
+        .push(data::static_object_data::StaticObjectTemplate {
             id: THRONE_ID,
             name: "gludio_castle_throne".into(),
             kind: 1,
@@ -1266,12 +1269,11 @@ fn sitting_with_a_throne_targeted_sends_chair_sit() {
             x: 100,
             y: 0,
             z: 0,
-        },
-    );
+        });
     world.objects.spawn(
         THRONE_OID,
         (
-            crate::model::static_object::StaticObj {
+            data::model::static_object::StaticObj {
                 object_id: THRONE_OID,
                 static_id: THRONE_ID,
                 mesh: 0,
@@ -1356,7 +1358,7 @@ fn sitting_down_keeps_the_selected_target() {
 /// wins over standing/running, and it is the largest multiplier.
 #[test]
 fn sitting_selects_the_seated_regen_multiplier() {
-    use crate::model::stats::MoveType;
+    use data::model::stats::MoveType;
     let (mut world, ..) = cast_test_world();
     let _rx = ingame_caster(&mut world, 1, 3001, 0, 0);
 
@@ -1449,8 +1451,8 @@ fn a_shopkeeper_cannot_stand_while_the_store_is_open() {
 /// casting, swinging and running from the chair.
 #[test]
 fn a_seated_player_cannot_cast_attack_or_move_once_the_animation_lapses() {
-    use crate::model::components::combat::Intent;
-    use crate::model::components::space::Movement;
+    use data::model::components::combat::Intent;
+    use data::model::components::space::Movement;
 
     let (mut world, ..) = combat_test_world();
     let mut rx = ingame_caster(&mut world, 1, 3001, 0, 0);
@@ -1459,7 +1461,7 @@ fn a_seated_player_cannot_cast_attack_or_move_once_the_animation_lapses() {
     let (npc, extra) = model::npc::Npc::for_test(npc_oid, 40001, 30, 0, 0, 100_000, 30);
     world.npc_regions.insert(extra.1.0, npc_oid);
     world.objects.spawn(npc_oid, (npc, extra));
-    let cs = crate::model::npc_stats::npc_combat_stats(
+    let cs = data::model::npc_stats::npc_combat_stats(
         world.data.npc_data.get(40001).unwrap(),
         &world.data.stat_bonus,
     );
@@ -1562,7 +1564,7 @@ fn sitting_down_keeps_the_combat_stance_ticking_toward_its_own_expiry() {
     let (npc, extra) = model::npc::Npc::for_test(npc_oid, 40001, 30, 0, 0, 100_000, 30);
     world.npc_regions.insert(extra.1.0, npc_oid);
     world.objects.spawn(npc_oid, (npc, extra));
-    let cs = crate::model::npc_stats::npc_combat_stats(
+    let cs = data::model::npc_stats::npc_combat_stats(
         world.data.npc_data.get(40001).unwrap(),
         &world.data.stat_bonus,
     );
@@ -1624,7 +1626,7 @@ fn sitting_down_keeps_the_combat_stance_ticking_toward_its_own_expiry() {
 /// with `setTeleMode(NORMAL)`).
 #[test]
 fn demonic_tele_mode_teleports_the_click_and_disarms() {
-    use crate::enums::AdminTeleportType;
+    use data::enums::AdminTeleportType;
     let (mut world, ..) = test_world();
     install_wall_region(&mut world);
     let mut rx = ingame_player(&mut world, 1, 4101, 1000, 1000, 0);
@@ -1690,7 +1692,7 @@ fn demonic_tele_mode_teleports_the_click_and_disarms() {
 /// latch armed, because Java's `case CHARGE` never calls `setTeleMode(NORMAL)`.
 #[test]
 fn charge_tele_mode_slides_with_the_flourish_and_stays_armed() {
-    use crate::enums::AdminTeleportType;
+    use data::enums::AdminTeleportType;
     let (mut world, ..) = test_world();
     install_wall_region(&mut world);
     let mut rx = ingame_player(&mut world, 1, 4102, 1000, 1000, 0);
@@ -1747,7 +1749,7 @@ fn charge_tele_mode_slides_with_the_flourish_and_stays_armed() {
 /// would arm the blink guard, which Java's Sayune hop does not.
 #[test]
 fn sayune_tele_mode_jumps_and_disarms() {
-    use crate::enums::AdminTeleportType;
+    use data::enums::AdminTeleportType;
     let (mut world, ..) = test_world();
     install_wall_region(&mut world);
     let mut rx = ingame_player(&mut world, 1, 4103, 1000, 1000, 0);
@@ -1805,7 +1807,7 @@ fn sayune_tele_mode_jumps_and_disarms() {
 /// honoured as usual.
 #[test]
 fn a_slide_survives_the_clients_stale_position_report() {
-    use crate::enums::AdminTeleportType;
+    use data::enums::AdminTeleportType;
     let (mut world, ..) = test_world();
     install_wall_region(&mut world);
     let mut rx = ingame_player(&mut world, 1, 4104, 1000, 1000, 0);
@@ -1931,7 +1933,7 @@ fn a_door_that_shuts_on_the_way_stops_the_walker() {
 fn a_fence_put_up_on_the_way_stops_the_walker_and_an_open_door_does_not() {
     let (mut world, ..) = test_world();
     let _rx = walker_towards_x_1000(&mut world);
-    world.geo.fences.close(crate::geo::fences::FenceShape {
+    world.geo.fences.close(geo::fences::FenceShape {
         object_id: 9,
         instance: 0,
         min: (1000, -300),
@@ -2126,7 +2128,7 @@ fn validate_position_moves_the_last_server_position_up_to_a_shut_door() {
 #[test]
 fn a_flying_transform_flies() {
     let (mut world, ..) = test_world();
-    world.data.transforms = crate::data::TransformData::load_from(crate::data::DIST_GAME).into();
+    world.data.transforms = data::TransformData::load_from(data::DIST_GAME).into();
     let _rx = runner(&mut world);
     crate::game_loop::space::position::set_position(&mut world, 4001, (-170_000, 0, 0));
     crate::game_loop::admin::transforms::apply_transform_state(&mut world, 4001, 8, false);
@@ -2164,8 +2166,8 @@ fn a_click_into_solid_ground_is_refused() {
 /// revalidate uses) still lands the player in the zone.
 #[test]
 fn arriving_revalidates_the_zone() {
-    use crate::data::zone_data::ZoneKind;
-    use crate::model::components::space::ZoneFlags;
+    use data::model::components::space::ZoneFlags;
+    use data::zone_data::ZoneKind;
     let (mut world, ..) = test_world();
     insert_zone(&mut world, ZoneKind::Peace, 50, 1000, -1000, 1000);
     let _rx = ingame_player(&mut world, 1, 4001, 0, 0, 0);
@@ -2198,7 +2200,7 @@ fn arriving_revalidates_the_zone() {
 /// one is CAST, and the attack checks `isCastingNow()` before it gets there.
 #[test]
 fn an_attack_click_during_a_cast_is_refused_not_kept() {
-    use crate::model::components::combat::Intent;
+    use data::model::components::combat::Intent;
 
     let (mut world, ..) = combat_test_world();
     let mut rx = ingame_caster(&mut world, 1, 3001, 0, 0);
@@ -2207,7 +2209,7 @@ fn an_attack_click_during_a_cast_is_refused_not_kept() {
     let (npc, extra) = model::npc::Npc::for_test(npc_oid, 40001, 30, 0, 0, 100_000, 30);
     world.npc_regions.insert(extra.1.0, npc_oid);
     world.objects.spawn(npc_oid, (npc, extra));
-    let cs = crate::model::npc_stats::npc_combat_stats(
+    let cs = data::model::npc_stats::npc_combat_stats(
         world.data.npc_data.get(40001).unwrap(),
         &world.data.stat_bonus,
     );
@@ -2239,7 +2241,7 @@ fn an_attack_click_during_a_cast_is_refused_not_kept() {
 /// round) — INCORRECT_TARGET, no attack.
 #[test]
 fn a_low_level_player_cannot_attack_a_cursed_weapon_wielder() {
-    use crate::model::components::combat::Intent;
+    use data::model::components::combat::Intent;
 
     let (mut world, ..) = combat_test_world();
     let mut rx = ingame_caster(&mut world, 1, 3001, 0, 0);

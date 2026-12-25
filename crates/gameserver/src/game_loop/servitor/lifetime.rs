@@ -9,19 +9,19 @@ use super::unsummon;
 use crate::game_loop::character::inventory;
 use crate::game_loop::space::position;
 use crate::game_loop::{helpers, npc};
-use crate::model::components;
+use data::model::components;
 
 use crate::game_loop::time::TICKS_PER_SECOND;
 
-use crate::network::server_packets;
 use crate::world::World;
+use network::server_packets;
 /// `SummonInfo` (a pet: `ExPetInfo`) to every nearby player except the owner
 /// (who has the `PetInfo` view) — Java's `Summon.broadcastNpcInfo`, one packet
 /// per viewer. `summoned` is the spawn broadcast (`onSpawn`'s
 /// `updateAndBroadcastStatus(0)` with the summon animation still on); any
 /// other call is a status update (`value` 1).
 pub(crate) fn broadcast_summon_info(world: &mut World, servitor_oid: i32, summoned: bool) {
-    use crate::model::components::space::RegionCell;
+    use data::model::components::space::RegionCell;
     let world: &World = world;
     let Some(link) = world
         .objects
@@ -45,7 +45,7 @@ pub(crate) fn broadcast_summon_info(world: &mut World, servitor_oid: i32, summon
         let Some(vr) = world.objects.get_component::<RegionCell>(&viewer) else {
             continue;
         };
-        if crate::model::region::regions_adjacent(region, vr.0)
+        if data::model::region::regions_adjacent(region, vr.0)
             && !crate::game_loop::space::visibility::hidden_from(world, servitor_oid, viewer)
             && let Some(pkt) = summon_info_packet(world, servitor_oid, viewer, value, summoned)
         {
@@ -72,7 +72,7 @@ pub(crate) fn summon_info_packet(
     let owner_oid = link.owner_object_id;
     let t = world
         .objects
-        .get_component::<crate::model::npc::Npc>(&servitor_oid)?
+        .get_component::<data::model::npc::Npc>(&servitor_oid)?
         .template(&world.data)?;
     let pos = world
         .objects
@@ -88,7 +88,7 @@ pub(crate) fn summon_info_packet(
         .get_component::<components::stats::CombatStats>(&servitor_oid)?;
     let owner = world
         .objects
-        .get_component::<crate::model::Player>(&owner_oid);
+        .get_component::<data::model::Player>(&owner_oid);
     let is_pet = world
         .objects
         .has_component::<components::summons::PetOf>(&servitor_oid);
@@ -96,9 +96,9 @@ pub(crate) fn summon_info_packet(
     let (weapon, armor) = if is_pet {
         world
             .objects
-            .get_component::<crate::model::inventory::PetInventory>(&owner_oid)
+            .get_component::<data::model::inventory::PetInventory>(&owner_oid)
             .map_or((0, 0), |inv| {
-                use crate::model::inventory::PaperdollSlot;
+                use data::model::inventory::PaperdollSlot;
                 (
                     inv.0.paperdoll_item_id(PaperdollSlot::RHand),
                     inv.0.paperdoll_item_id(PaperdollSlot::Chest),
@@ -168,7 +168,7 @@ pub(crate) fn summon_info_packet(
 /// itself while the servitor lives, which is Java's `_summonLifeTask` cancelled
 /// on death/despawn.
 pub(crate) fn handle_life_tick(world: &mut World, servitor_oid: i32) {
-    use crate::network::server_packets::{SmParam, sm_ids};
+    use network::server_packets::{SmParam, sm_ids};
     let Some(link) = world
         .objects
         .get_component::<components::summons::ServitorOf>(&servitor_oid)
@@ -195,7 +195,7 @@ pub(crate) fn handle_life_tick(world: &mut World, servitor_oid: i32) {
         super::consume_interval_secs(world, npc::npc_id_of(world, servitor_oid).unwrap_or(0));
     if link.consume_item_id > 0 && world.tick >= link.next_consume_tick {
         // `destroyItemByItemId` — take the upkeep item, or fail.
-        use crate::model::inventory::Inventory;
+        use data::model::inventory::Inventory;
         let have = world
             .objects
             .get_component::<Inventory>(&owner)

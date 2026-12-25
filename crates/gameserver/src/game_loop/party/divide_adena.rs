@@ -3,15 +3,15 @@
 //! `RequestDivideAdena` pays out, `RequestDivideAdenaCancel` from anyone in
 //! it closes it for all.
 
-use crate::data::item_data::ADENA_ID;
 use crate::game_loop::character::inventory;
 use crate::game_loop::helpers::{client_for_player, send_sm_bare_to_client, send_to_client};
 use crate::game_loop::party::command_channel::{cc_id_of_party, cc_members, party_id_of};
-use crate::model::Player;
-use crate::model::components::social::AdenaDistribution;
-use crate::model::inventory::Inventory;
-use crate::network::server_packets::{self, sm_ids};
 use crate::world::World;
+use data::item_data::ADENA_ID;
+use data::model::Player;
+use data::model::components::social::AdenaDistribution;
+use data::model::inventory::Inventory;
+use network::server_packets::{self, sm_ids};
 
 fn send_sm(world: &World, player: i32, sm: i16) {
     if let Some(client) = client_for_player(world, player) {

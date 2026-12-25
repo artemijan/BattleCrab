@@ -3,10 +3,10 @@
 use super::*;
 use crate::game_loop::npc::bosses::sailren;
 
-use crate::model::components::combat::Immobilized;
-use crate::model::components::player::AdminFlags;
-use crate::model::components::space::Position;
-use crate::model::components::summons::SailrenWaveMob;
+use data::model::components::combat::Immobilized;
+use data::model::components::player::AdminFlags;
+use data::model::components::space::Position;
+use data::model::components::summons::SailrenWaveMob;
 
 const SAILREN: i32 = 29065;
 const VELOCIRAPTOR: i32 = 22218;
@@ -267,7 +267,7 @@ fn the_statue_gathers_who_stands_near_it() {
 #[test]
 fn the_statue_serves_only_its_own_pages() {
     let (mut world, _db, _l) = sailren_world();
-    world.data.root = crate::data::DIST_GAME.to_string();
+    world.data.root = data::DIST_GAME.to_string();
     let mut rx = ingame_player(&mut world, 1, 100, 26_000, -6_000, -2_000);
     let statue = statue(&mut world);
     drain(&mut rx);
@@ -300,7 +300,7 @@ fn the_cube_sends_survivors_to_the_nearest_town() {
         world
             .data
             .map_region
-            .town_respawn(27_549, -6_638, -2_008, crate::enums::Race::Human, 0);
+            .town_respawn(27_549, -6_638, -2_008, data::enums::Race::Human, 0);
     event(&mut world, STATUE_OID, "Sailren", "EXIT");
     let p = world.objects.get_component::<Position>(&100).unwrap();
     match expected {

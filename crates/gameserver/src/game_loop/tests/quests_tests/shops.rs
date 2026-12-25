@@ -23,7 +23,7 @@ fn request_buy_item_purchases_and_guards() {
     );
     let sell_done = pkts
         .iter()
-        .find(|p| is_ex(p, crate::network::trade::EX_BUY_SELL_LIST))
+        .find(|p| is_ex(p, network::trade::EX_BUY_SELL_LIST))
         .expect("sell refresh");
     assert_eq!(*sell_done.last().unwrap(), 1, "done flag");
     assert!(
@@ -76,7 +76,7 @@ fn parse_sell_window(p: &[u8]) -> (Vec<(i32, i64)>, Vec<(i32, i64, i32, i64)>) {
     assert_eq!(p[0], 0xFE);
     assert_eq!(
         i16::from_le_bytes(p[1..3].try_into().unwrap()),
-        crate::network::trade::EX_BUY_SELL_LIST
+        network::trade::EX_BUY_SELL_LIST
     );
     let i16at = |o: usize| i16::from_le_bytes(p[o..o + 2].try_into().unwrap());
     let i32at = |o: usize| i32::from_le_bytes(p[o..o + 4].try_into().unwrap());
@@ -104,7 +104,7 @@ fn parse_sell_window(p: &[u8]) -> (Vec<(i32, i64)>, Vec<(i32, i64, i32, i64)>) {
 /// The SELL-window packet (type 1) among the drained packets.
 fn sell_window_of(pkts: &[Vec<u8>]) -> Vec<u8> {
     pkts.iter()
-        .filter(|p| is_ex(p, crate::network::trade::EX_BUY_SELL_LIST))
+        .filter(|p| is_ex(p, network::trade::EX_BUY_SELL_LIST))
         .find(|p| i32::from_le_bytes(p[3..7].try_into().unwrap()) == 1)
         .expect("sell window")
         .clone()
@@ -126,10 +126,10 @@ fn sell_list_hides_unsellable_and_refund_round_trips() {
         world
             .data
             .item_data
-            .insert_for_test(crate::data::item_data::template::ItemTemplate {
+            .insert_for_test(data::item_data::template::ItemTemplate {
                 item_id,
                 name: name.into(),
-                kind: crate::data::item_data::kinds::ItemKind::Etc,
+                kind: data::item_data::kinds::ItemKind::Etc,
                 is_stackable: stackable,
                 is_infinite: false,
                 is_sellable: sellable,
@@ -176,7 +176,7 @@ fn sell_list_hides_unsellable_and_refund_round_trips() {
     let pkts = drain(&mut rx);
     assert!(
         pkts.iter()
-            .any(|p| is_ex(p, crate::network::trade::EX_BUY_SELL_LIST)),
+            .any(|p| is_ex(p, network::trade::EX_BUY_SELL_LIST)),
         "the sell window is redrawn"
     );
     assert!(
@@ -259,10 +259,10 @@ fn refund_stacks_merge() {
     world
         .data
         .item_data
-        .insert_for_test(crate::data::item_data::template::ItemTemplate {
+        .insert_for_test(data::item_data::template::ItemTemplate {
             item_id: 9003,
             name: "Test Potion".into(),
-            kind: crate::data::item_data::kinds::ItemKind::Etc,
+            kind: data::item_data::kinds::ItemKind::Etc,
             is_stackable: true,
             is_infinite: false,
             is_sellable: true,
@@ -299,13 +299,13 @@ fn request_sell_item_pays_adena() {
     world
         .data
         .item_data
-        .insert_for_test(crate::data::item_data::template::ItemTemplate {
+        .insert_for_test(data::item_data::template::ItemTemplate {
             trade_flags: Default::default(),
             pre_conditions: Vec::new(),
             is_oly_restricted: false,
             is_event_restricted: false,
             for_npc: false,
-            commission_item_type: crate::data::item_data::kinds::COMMISSION_OTHER_ITEM,
+            commission_item_type: data::item_data::kinds::COMMISSION_OTHER_ITEM,
             change_weapon_id: 0,
             ensoul_normal_slots: 0,
             ensoul_special_slots: 0,
@@ -315,10 +315,10 @@ fn request_sell_item_pays_adena() {
             duration: -1,
             immediate_effect: false,
             ex_immediate_effect: false,
-            default_action: crate::data::item_data::kinds::ActionType::Other,
+            default_action: data::item_data::kinds::ActionType::Other,
             item_id: 5000,
             name: "Trophy".into(),
-            kind: crate::data::item_data::kinds::ItemKind::Etc,
+            kind: data::item_data::kinds::ItemKind::Etc,
             body_part: 0,
             weight: 0,
             is_stackable: true,
@@ -329,8 +329,8 @@ fn request_sell_item_pays_adena() {
             is_sellable: true,
             is_freightable: false,
             price: 200, // sells for 100 each
-            handler: crate::data::item_data::kinds::ItemHandler::None,
-            crystal_type: crate::data::item_data::kinds::CrystalType::None,
+            handler: data::item_data::kinds::ItemHandler::None,
+            crystal_type: data::item_data::kinds::CrystalType::None,
             blessed: false,
             is_dragon_weapon: false,
             crystal_count: 0,
@@ -351,7 +351,7 @@ fn request_sell_item_pays_adena() {
             shared_reuse_group: 0,
             enchant_options: Default::default(),
             is_appearanceable: false,
-            etc_item_type: crate::data::item_data::kinds::EtcItemType::Other,
+            etc_item_type: data::item_data::kinds::EtcItemType::Other,
             enchant_enabled: false,
             enchant_limit: 0,
             is_magic_weapon: false,

@@ -2,8 +2,8 @@
 //! dashes behind its first servitor, within `distance`.
 
 use super::*;
-use crate::model::components::summons::SummonRef;
-use crate::model::skill::effects::SkillEffect;
+use data::model::components::summons::SummonRef;
+use data::model::skill::effects::SkillEffect;
 
 const PLAYER: i32 = 3001;
 

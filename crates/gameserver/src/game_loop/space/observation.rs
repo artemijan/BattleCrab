@@ -21,9 +21,9 @@ use crate::game_loop::helpers::{
     send_action_failed, send_message, send_sm_bare_to_client, send_to_client,
 };
 use crate::game_loop::space::position::maybe_position;
-use crate::model::components::player::Observing;
-use crate::network::server_packets::{self, sm_ids};
 use crate::world::World;
+use data::model::components::player::Observing;
+use network::server_packets::{self, sm_ids};
 
 /// Java's `LOCATIONS` table: `(x, y, z, cost)`. The index is the bypass's
 /// second token, so the order is load-bearing — a shifted row sells the wrong
@@ -104,8 +104,8 @@ pub(crate) fn handle_bypass(
     }
     if world
         .objects
-        .get_component::<crate::model::Player>(&player_oid)
-        .is_some_and(crate::model::Player::is_registered_on_event)
+        .get_component::<data::model::Player>(&player_oid)
+        .is_some_and(data::model::Player::is_registered_on_event)
     {
         send_message(world, client_id, "Cannot use while registered on an event.");
         return;

@@ -143,7 +143,7 @@ fn target_cancel_slides_off_a_much_higher_level_target() {
 /// above.)
 #[test]
 fn a_trait_resistance_lowers_the_target_cancel_chance() {
-    use crate::model::skill::traits::TraitType;
+    use data::model::skill::traits::TraitType;
 
     let cancel = |resist: bool| {
         let (mut world, _db, _l) = cc2_world();
@@ -181,7 +181,7 @@ fn a_trait_resistance_lowers_the_target_cancel_chance() {
 /// the skill's element pulls the same threshold down.
 #[test]
 fn an_element_resistance_lowers_the_target_cancel_chance() {
-    use crate::model::stats::{Element, Stat};
+    use data::model::stats::{Element, Stat};
 
     let cancel = |resist: bool| {
         let (mut world, _db, _l) = cc2_world();
@@ -503,7 +503,7 @@ fn an_undead_aura_spares_the_living_and_the_caster() {
     add_test_npc(&mut world, living, 90202, "Monster", 20, 80, 0, 0);
     {
         let mut t = world.data.npc_data.get(90201).cloned().unwrap();
-        t.race = Some(crate::enums::Race::Undead.ordinal());
+        t.race = Some(data::enums::Race::Undead.ordinal());
         world.data.npc_data.insert_for_test(t);
     }
 

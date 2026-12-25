@@ -7,14 +7,14 @@
 use crate::game_loop::time::TICKS_PER_SECOND;
 use tracing::info;
 
-use crate::db::DbCommand;
-use crate::model::Player;
-use crate::model::punishment::{
-    IllegalActionPunishment, Punishment, PunishmentAffect, PunishmentType,
-};
 use crate::scheduler::ScheduledTask;
 use crate::session::ClientSession;
 use crate::world::World;
+use data::model::Player;
+use data::model::punishment::{
+    IllegalActionPunishment, Punishment, PunishmentAffect, PunishmentType,
+};
+use db::DbCommand;
 
 use crate::game_loop::helpers::client_for_player;
 
@@ -85,14 +85,12 @@ fn set_ban_access_level(world: &mut World, task: &Punishment, level: i32) {
     }
     match task.affect {
         PunishmentAffect::Account => {
-            let _ =
-                world
-                    .login
-                    .link
-                    .send(crate::loginlink::LoginLinkCommand::SetAccountAccessLevel {
-                        account: task.key.clone(),
-                        level,
-                    });
+            let _ = world.login.link.send(
+                network::loginlink::LoginLinkCommand::SetAccountAccessLevel {
+                    account: task.key.clone(),
+                    level,
+                },
+            );
         }
         PunishmentAffect::Character => {
             let Ok(char_id) = task.key.parse::<i32>() else {
@@ -377,7 +375,7 @@ fn apply_jail_to_player(world: &mut World, player_oid: i32, task: Option<&Punish
     crate::game_loop::helpers::send_to_player(
         world,
         player_oid,
-        crate::network::server_packets::npc_html_message(0, &html),
+        network::server_packets::npc_html_message(0, &html),
     );
     let Some(task) = task else {
         return;
@@ -420,7 +418,7 @@ fn remove_jail_from_player(world: &mut World, player_oid: i32) {
     crate::game_loop::helpers::send_to_player(
         world,
         player_oid,
-        crate::network::server_packets::npc_html_message(0, &html),
+        network::server_packets::npc_html_message(0, &html),
     );
 }
 
@@ -466,7 +464,7 @@ fn apply_chatban_to_player(world: &mut World, player_oid: i32, expiration: i64) 
         crate::game_loop::helpers::send_sm_bare_to_player(
             world,
             player_oid,
-            crate::network::server_packets::sm_ids::CHAT_DISABLED,
+            network::server_packets::sm_ids::CHAT_DISABLED,
         );
         crate::game_loop::helpers::send_text(world, player_oid, &message);
     } else {
@@ -484,7 +482,7 @@ fn remove_chatban_from_player(world: &mut World, player_oid: i32) {
     crate::game_loop::helpers::send_sm_bare_to_player(
         world,
         player_oid,
-        crate::network::server_packets::sm_ids::CHAT_ENABLED,
+        network::server_packets::sm_ids::CHAT_ENABLED,
     );
     refresh_etc_status(world, player_oid);
 }
@@ -660,7 +658,7 @@ pub(crate) fn on_enter_world(world: &mut World, client_id: u32, object_id: i32) 
     }
     // …and 5.5 s later, if still banned, the `NO_CHAT` visual over the head.
     world.scheduler.schedule(
-        world.tick + crate::model::ticks::ms_to_ticks(CHAT_BAN_VISUAL_DELAY_MS),
+        world.tick + data::model::ticks::ms_to_ticks(CHAT_BAN_VISUAL_DELAY_MS),
         ScheduledTask::ChatBanVisual { object_id },
     );
 }
@@ -673,7 +671,7 @@ const NO_CHAT_VISUAL: i16 = 68;
 
 /// `startAbnormalVisualEffect(NO_CHAT)` / `stopAbnormalVisualEffect(NO_CHAT)`.
 pub(crate) fn set_no_chat_visual(world: &mut World, object_id: i32, on: bool) {
-    use crate::model::components::player::AdminVisuals;
+    use data::model::components::player::AdminVisuals;
     let mut visuals = world
         .objects
         .get_component::<AdminVisuals>(&object_id)
@@ -704,7 +702,7 @@ pub(crate) fn show_chat_ban_visual(world: &mut World, object_id: i32) {
 fn in_jail_zone(world: &World, object_id: i32) -> bool {
     world
         .objects
-        .get_component::<crate::model::components::space::Position>(&object_id)
+        .get_component::<data::model::components::space::Position>(&object_id)
         .is_some_and(|pos| world.data.zone_data.in_jail_zone(pos.x, pos.y, pos.z))
 }
 
@@ -724,7 +722,7 @@ pub(crate) fn enforce_jail_keep_in(world: &mut World, object_id: i32, was_inside
         return;
     }
     world.scheduler.schedule(
-        world.tick + crate::model::ticks::ms_to_ticks(RETURN_DELAY_MS),
+        world.tick + data::model::ticks::ms_to_ticks(RETURN_DELAY_MS),
         crate::scheduler::ScheduledTask::JailReturn {
             player_oid: object_id,
         },
@@ -810,7 +808,7 @@ pub(crate) fn handle_illegal_player_action(
                 });
                 if let Some(account) = account {
                     let _ = world.login.link.send(
-                        crate::loginlink::LoginLinkCommand::SetAccountAccessLevel {
+                        network::loginlink::LoginLinkCommand::SetAccountAccessLevel {
                             account,
                             level: -1,
                         },

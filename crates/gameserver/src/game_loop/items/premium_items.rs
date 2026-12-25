@@ -2,10 +2,10 @@
 //! `ExGetPremiumItemList` shows it, `RequestWithDrawPremiumItem` takes from it.
 
 use crate::game_loop::helpers::{send_sm_bare_to_client, send_to_client};
-use crate::model::components::social::PremiumItems;
-use crate::model::inventory::Inventory;
-use crate::network::server_packets::{self, sm_ids};
 use crate::world::World;
+use data::model::components::social::PremiumItems;
+use data::model::inventory::Inventory;
+use network::server_packets::{self, sm_ids};
 
 /// The merchant's `getDimensonalItem` event: the list, or "no more items".
 pub(crate) fn show_list(world: &World, client_id: u32, player: i32) {
@@ -59,7 +59,7 @@ pub(crate) fn handle_request_withdraw_premium_item(world: &mut World, client_id:
     }
     let name = world
         .objects
-        .get_component::<crate::model::Player>(&player)
+        .get_component::<data::model::Player>(&player)
         .map(|p| p.name.clone())
         .unwrap_or_default();
     if player != char_id {
@@ -86,7 +86,7 @@ pub(crate) fn handle_request_withdraw_premium_item(world: &mut World, client_id:
     }
     let weight_penalty = world
         .objects
-        .get_component::<crate::model::components::stats::WeightPenalty>(&player)
+        .get_component::<data::model::components::stats::WeightPenalty>(&player)
         .map_or(0, |w| w.level);
     if weight_penalty >= 3 || !inventory_under_90(world, player) {
         send_sm_bare_to_client(
@@ -126,13 +126,13 @@ pub(crate) fn handle_request_withdraw_premium_item(world: &mut World, client_id:
         }
     }
     let _ = world.db.send(if left > 0 {
-        crate::db::DbCommand::UpdatePremiumItem {
+        db::DbCommand::UpdatePremiumItem {
             char_id: player,
             item_num,
             count: left,
         }
     } else {
-        crate::db::DbCommand::DeletePremiumItem {
+        db::DbCommand::DeletePremiumItem {
             char_id: player,
             item_num,
         }
@@ -150,7 +150,7 @@ fn give(world: &mut World, client_id: u32, player: i32, item_id: i32, count: i64
     };
     let casting = world
         .objects
-        .has_component::<crate::model::components::combat::Casting>(&player);
+        .has_component::<data::model::components::combat::Casting>(&player);
     if !template.ex_immediate_effect || !casting {
         send_to_client(
             world,

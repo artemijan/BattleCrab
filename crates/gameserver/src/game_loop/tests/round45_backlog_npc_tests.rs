@@ -7,8 +7,8 @@
 //! Deterministic: nothing here rolls.
 
 use super::*;
-use crate::model::components::summons::{ServitorOf, SummonerRef};
-use crate::model::npc::{NpcAi, NpcIntention};
+use data::model::components::summons::{ServitorOf, SummonerRef};
+use data::model::npc::{NpcAi, NpcIntention};
 
 const ME: i32 = 3001;
 const GUARD_ID: i32 = 990_451;

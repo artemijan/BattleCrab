@@ -14,10 +14,10 @@
 use crate::game_loop::combat::attack::roll_landed_hit;
 use crate::game_loop::combat::{combatant, target};
 use crate::game_loop::helpers::send_sm_bare_to_client;
-use crate::model::formulas;
-use crate::model::movement::get_position;
-use crate::network::server_packets::sm_ids;
 use crate::world::World;
+use data::model::formulas;
+use data::model::movement::get_position;
+use network::server_packets::sm_ids;
 
 const ROUNDS: i32 = 10_000;
 
@@ -117,7 +117,7 @@ fn simulate(world: &mut World, a: i32, b: i32) -> Option<Tally> {
         att.z,
         def.z,
         position,
-        crate::model::game_time::is_night_at(world.now_millis()),
+        data::model::game_time::is_night_at(world.now_millis()),
     );
     let mut t = Tally::default();
     for _ in 0..ROUNDS {
@@ -166,7 +166,7 @@ fn handle_show(world: &mut World, client_id: u32, object_id: i32, args: &[&str])
             // `target.asCreature()`: a door is a `Creature` too.
             let Some(t) = target::current(world, object_id).filter(|&t| {
                 crate::game_loop::npc::is_creature(world, t)
-                    || world.objects.has_component::<crate::model::door::Door>(&t)
+                    || world.objects.has_component::<data::model::door::Door>(&t)
             }) else {
                 send_sm_bare_to_client(world, client_id, sm_ids::INVALID_TARGET);
                 return;
@@ -229,15 +229,12 @@ fn report(
     // ratio; its HP regen is 0 (`baseHpReg` unset), which `hp_regen_rate`
     // already answers for an object that is neither player nor NPC.
     let max_hp = |oid: i32| {
-        if world
-            .objects
-            .has_component::<crate::model::door::Door>(&oid)
-        {
+        if world.objects.has_component::<data::model::door::Door>(&oid) {
             return f64::from(crate::game_loop::npc::doors::door_max_hp_of(world, oid));
         }
         world
             .objects
-            .get_component::<crate::model::components::stats::Vitals>(&oid)
+            .get_component::<data::model::components::stats::Vitals>(&oid)
             .map_or(0.0, |v| f64::from(v.max_hp))
     };
     let (max_hp1, max_hp2) = (max_hp(oid1), max_hp(oid2));

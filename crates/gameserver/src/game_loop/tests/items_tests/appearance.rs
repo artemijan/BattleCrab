@@ -2,12 +2,12 @@
 //! packets and the timed modification's end.
 
 use super::*;
-use crate::data::appearance_data::AppearanceData;
 use crate::game_loop::items::appearance;
-use crate::model::components::commerce::ShapeShiftRequest;
-use crate::model::inventory::ItemAppearance;
-use crate::network::client_packets::ex_opcodes as exop;
-use crate::network::server_packets::{opcodes, sm_ids};
+use data::appearance_data::AppearanceData;
+use data::model::components::commerce::ShapeShiftRequest;
+use data::model::inventory::ItemAppearance;
+use network::client_packets::ex_opcodes as exop;
+use network::server_packets::{opcodes, sm_ids};
 
 const PLAYER: i32 = 8930;
 const CID: u32 = 1;
@@ -35,14 +35,14 @@ fn world() -> (World, UnboundedReceiver<bytes::Bytes>) {
     let (mut world, ..) = test_world();
     world.data.item_data = dist::items_owned();
     world.data.appearance =
-        AppearanceData::load_from(crate::data::DIST_GAME, &world.data.item_data).into();
+        AppearanceData::load_from(data::DIST_GAME, &world.data.item_data).into();
     world.id_pool = 0x4b00_0000..0x4b00_0100;
     let rx = ingame_player(&mut world, CID, PLAYER, 0, 0, 0);
     give_item(
         &mut world,
         PLAYER,
         ADENA_OID,
-        crate::data::item_data::ADENA_ID,
+        data::item_data::ADENA_ID,
         10_000_000,
     );
     (world, rx)
@@ -178,7 +178,7 @@ fn the_item_block_writes_the_visual_id() {
     let item = inv.by_object_id(TARGET_OID).unwrap();
     let template = world.data.item_data.get(TALLUM_BLADE).unwrap();
     let mut w = commons::network::PacketWriter::new();
-    crate::network::enter_world::write_item_entry(&mut w, item, template, false);
+    network::enter_world::write_item_entry(&mut w, item, template, false);
     let bytes = w.into_bytes();
     assert_eq!(bytes[0] & 0x08, 0x08);
     assert_eq!(
@@ -373,7 +373,7 @@ fn the_sweep_ends_a_spent_modification() {
 /// At load, a modification already past its time is dropped.
 #[test]
 fn restore_drops_a_spent_modification() {
-    let mut row = crate::model::char_data::ItemRow {
+    let mut row = data::model::char_data::ItemRow {
         appearance: ItemAppearance {
             visual_id: DARK_LEGIONS_EDGE,
             stone_id: 0,
@@ -381,7 +381,7 @@ fn restore_drops_a_spent_modification() {
         },
         ..item_row_at(TARGET_OID, TALLUM_BLADE, 1, "INVENTORY", 0)
     };
-    crate::model::player_load::restore_item_appearance(&mut row, 2_000);
+    data::model::player_load::restore_item_appearance(&mut row, 2_000);
     assert_eq!(row.appearance, ItemAppearance::default());
 
     row.appearance = ItemAppearance {
@@ -389,7 +389,7 @@ fn restore_drops_a_spent_modification() {
         stone_id: 0,
         life_time: 3_000,
     };
-    crate::model::player_load::restore_item_appearance(&mut row, 2_000);
+    data::model::player_load::restore_item_appearance(&mut row, 2_000);
     assert_eq!(row.appearance.visual_id, DARK_LEGIONS_EDGE);
 }
 
@@ -397,29 +397,28 @@ fn restore_drops_a_spent_modification() {
 #[test]
 fn a_race_barred_stone_hides_the_look() {
     let items = dist::items();
-    let data = AppearanceData::load_from(crate::data::DIST_GAME, items);
+    let data = AppearanceData::load_from(data::DIST_GAME, items);
     // Emerald Weapon Appearance Stone: Shield — raceNot ERTHEIA.
     let a = ItemAppearance {
         visual_id: 22664,
         stone_id: 22680,
         life_time: 0,
     };
-    assert_eq!(data.visual_id(&a, crate::enums::Race::Human as i32), 22664);
-    assert_eq!(data.visual_id(&a, crate::enums::Race::Ertheia as i32), 0);
+    assert_eq!(data.visual_id(&a, data::enums::Race::Human as i32), 22664);
+    assert_eq!(data.visual_id(&a, data::enums::Race::Ertheia as i32), 0);
 }
 
 /// Metal Suit set (291, `Visual_Sets.xml`): Resurrection Device per piece.
 const RESURRECTION_DEVICE: i32 = 22918;
 
 fn with_sets(world: &mut World) {
-    world.data.armor_sets =
-        crate::data::armor_set_data::ArmorSetData::load_from(crate::data::DIST_GAME).into();
+    world.data.armor_sets = data::armor_set_data::ArmorSetData::load_from(data::DIST_GAME).into();
 }
 
 fn skill_level(world: &World, id: i32) -> Option<i32> {
     world
         .objects
-        .get_component::<crate::model::components::skills::SkillBook>(&PLAYER)
+        .get_component::<data::model::components::skills::SkillBook>(&PLAYER)
         .and_then(|b| b.0.get(&id).copied())
 }
 

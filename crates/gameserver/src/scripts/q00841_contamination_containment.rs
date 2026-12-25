@@ -7,10 +7,10 @@
 //! the pages say 30 to 90. The weekly request (838) it reports to is an empty
 //! shell in Java.
 
-use crate::enums::Faction;
 use crate::game_loop::quests::{QuestCtx, QuestScript, QuestType};
-use crate::model::quest::state;
-use crate::network::server_packets::quest_sounds;
+use data::enums::Faction;
+use data::model::quest::state;
+use network::server_packets::quest_sounds;
 
 const IRENE: i32 = 34233;
 const MONSTERS: [i32; 4] = [23786, 23787, 23788, 23789];

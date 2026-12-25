@@ -19,10 +19,10 @@ use crate::game_loop::clans::hall_auction::{
 use crate::game_loop::clans::hall_function;
 
 use crate::game_loop::quests::{QuestCtx, QuestScript};
-use crate::model::clan::{CH_DISMISS, CH_OPEN_DOOR, CH_OTHER_RIGHTS, CH_SET_FUNCTIONS};
-use crate::model::clan_hall::ClanHallGrade;
-use crate::model::components::stats::Vitals;
 use crate::world::World;
+use data::model::clan::{CH_DISMISS, CH_OPEN_DOOR, CH_OTHER_RIGHTS, CH_SET_FUNCTIONS};
+use data::model::clan_hall::ClanHallGrade;
+use data::model::components::stats::Vitals;
 
 /// `CLANHALL_MANAGERS` — every clan-hall manager NPC.
 const MANAGERS: &[i32] = &[
@@ -145,7 +145,7 @@ impl QuestScript for ClanHallManager {
         if !ctx
             .world
             .objects
-            .has_component::<crate::model::Player>(&creature)
+            .has_component::<data::model::Player>(&creature)
         {
             return;
         }
@@ -569,7 +569,7 @@ fn regen_bonus(value: Option<f64>) -> String {
 }
 
 /// `<fstring>` for a function level's price: "(<cost> Adena/<days> Day(s))".
-fn price_fstring(template: &crate::data::residence_function_data::FunctionLevel) -> String {
+fn price_fstring(template: &data::residence_function_data::FunctionLevel) -> String {
     format!(
         "<fstring p1=\"{}\" p2=\"{}\">{FSTRING_ADENA_PER_DAYS}</fstring>",
         template.cost_count,

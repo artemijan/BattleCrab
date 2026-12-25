@@ -14,7 +14,7 @@ pub mod items;
 
 use std::path::PathBuf;
 
-use models::sea_orm::{ConnectionTrait, DatabaseBackend, Statement, Value};
+use entities::sea_orm::{ConnectionTrait, DatabaseBackend, Statement, Value};
 
 /// Tables this crate cannot run without.
 pub const REQUIRED_TABLES: [&str; 2] = ["accounts", "characters"];
@@ -103,7 +103,7 @@ mod tests {
 
     #[tokio::test]
     async fn reports_missing_required_tables() {
-        let db = models::sea_orm::Database::connect("sqlite::memory:")
+        let db = entities::sea_orm::Database::connect("sqlite::memory:")
             .await
             .unwrap();
         assert_eq!(

@@ -5,8 +5,8 @@
 
 use crate::game_loop::character::inventory;
 use crate::game_loop::helpers;
-use crate::network::server_packets::{SmParam, sm_ids, system_message_with};
 use crate::world::World;
+use network::server_packets::{SmParam, sm_ids, system_message_with};
 
 // `Race` ordinals.
 const HUMAN: i32 = 0;
@@ -39,13 +39,13 @@ impl Opener {
     fn of(world: &World, player: i32) -> Option<Self> {
         let p = world
             .objects
-            .get_component::<crate::model::Player>(&player)?;
+            .get_component::<data::model::Player>(&player)?;
         let class_id = p.class_id;
         Some(Self {
             race: p.race,
             class_id,
             level: p.level,
-            mage: crate::model::class_names::is_mage(class_id),
+            mage: data::model::class_names::is_mage(class_id),
         })
     }
 

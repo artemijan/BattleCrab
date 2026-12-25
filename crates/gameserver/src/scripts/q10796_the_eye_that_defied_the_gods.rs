@@ -6,7 +6,7 @@
 
 use super::q10416_in_search_of_the_eye_of_argos::MONSTERS;
 use crate::game_loop::quests::{QuestCtx, QuestScript};
-use crate::network::server_packets::quest_sounds;
+use network::server_packets::quest_sounds;
 
 pub const QUEST_NAME: &str = "Q10796_TheEyeThatDefiedTheGods";
 

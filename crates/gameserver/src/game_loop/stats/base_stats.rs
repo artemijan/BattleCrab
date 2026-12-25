@@ -1,11 +1,11 @@
 //! A player's `BaseStats` as the class template plus every flat bonus that
 //! stacks onto it, read off the live world.
 
-use crate::model::Player;
-use crate::model::components;
-use crate::model::components::stats::{BaseStats, StatModifiers};
-use crate::model::stat_finalize::compose_base_stats_from;
 use crate::world::World;
+use data::model::Player;
+use data::model::components;
+use data::model::components::stats::{BaseStats, StatModifiers};
+use data::model::stat_finalize::compose_base_stats_from;
 
 /// The armor-conditioned passive buffs currently in effect for a player: for
 /// every known passive skill carrying stat effects, the subset whose

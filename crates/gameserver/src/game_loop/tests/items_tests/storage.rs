@@ -8,7 +8,7 @@ use super::*;
 /// deposit survives relog).
 #[test]
 fn warehouse_deposit_withdraw_and_persist() {
-    use crate::model::inventory::{Inventory, Warehouse};
+    use data::model::inventory::{Inventory, Warehouse};
     let (mut world, ..) = admin_world();
     world.data.item_data = dist::items_owned();
     world.id_pool = 0x4000_0000..0x4000_0100;
@@ -19,7 +19,7 @@ fn warehouse_deposit_withdraw_and_persist() {
     warehouse::set_active(
         &mut world,
         9400,
-        crate::model::components::commerce::ActiveWarehouse::Private,
+        data::model::components::commerce::ActiveWarehouse::Private,
     );
     let inv_adena = |w: &World| {
         w.objects
@@ -86,7 +86,7 @@ fn warehouse_deposit_withdraw_and_persist() {
 /// Crystal (D-grade) (1458) — but only with the Crystallize skill.
 #[test]
 fn crystallize_item_yields_crystals_when_skilled() {
-    use crate::model::inventory::Inventory;
+    use data::model::inventory::Inventory;
     let (mut world, ..) = admin_world();
     world.data.item_data = dist::items_owned();
     world.id_pool = 0x4000_0000..0x4000_0100;
@@ -143,7 +143,7 @@ fn crystallize_item_yields_crystals_when_skilled() {
         &mut world,
         1,
         ex_packet(
-            crate::network::client_packets::ex_opcodes::REQUEST_CRYSTALLIZE_ESTIMATE,
+            network::client_packets::ex_opcodes::REQUEST_CRYSTALLIZE_ESTIMATE,
             &estimate,
         ),
     );
@@ -162,7 +162,7 @@ fn crystallize_item_yields_crystals_when_skilled() {
 /// and confirm it persists with `loc="FREIGHT"`.
 #[test]
 fn freight_withdraw_and_persist() {
-    use crate::model::inventory::{Freight, Inventory};
+    use data::model::inventory::{Freight, Inventory};
     let (mut world, ..) = admin_world();
     world.data.item_data = dist::items_owned();
     world.id_pool = 0x4000_0000..0x4000_0100;
@@ -235,8 +235,8 @@ fn freight_withdraw_and_persist() {
 /// and writes the items to the (offline) recipient's freight rows.
 #[test]
 fn freight_send_delivers_to_an_offline_character() {
-    use crate::model::components::player::LastFolkNpc;
-    use crate::model::inventory::Inventory;
+    use data::model::components::player::LastFolkNpc;
+    use data::model::inventory::Inventory;
 
     let (mut world, mut db, _link) = quest_test_world();
     world.data.item_data = dist::items_owned();
@@ -336,8 +336,8 @@ fn freight_send_delivers_to_an_offline_character() {
 /// recipient who isn't on the account both leave everything where it is.
 #[test]
 fn freight_send_refuses_bad_items_and_strangers() {
-    use crate::model::components::player::LastFolkNpc;
-    use crate::model::inventory::Inventory;
+    use data::model::components::player::LastFolkNpc;
+    use data::model::inventory::Inventory;
 
     let (mut world, _db, _link) = quest_test_world();
     world.data.item_data = dist::items_owned();

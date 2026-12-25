@@ -4,12 +4,12 @@
 
 use super::*;
 use crate::game_loop::space::position;
-use crate::geo::worker::PathEvent;
-use crate::model::components::combat::ItemTargetRef;
-use crate::model::components::commerce::GroundItem;
-use crate::model::components::space::PathWait;
-use crate::model::components::space::Position;
-use crate::model::npc::{AggroList, Npc, NpcAi, NpcIntention};
+use data::model::components::combat::ItemTargetRef;
+use data::model::components::commerce::GroundItem;
+use data::model::components::space::PathWait;
+use data::model::components::space::Position;
+use data::model::npc::{AggroList, Npc, NpcAi, NpcIntention};
+use geo::worker::PathEvent;
 
 const ME: i32 = 28_101;
 const MOB: i32 = 28_301;
@@ -110,7 +110,7 @@ fn a_hit_on_the_way_home_turns_the_mob_back() {
     for _ in 0..600 {
         if world
             .objects
-            .get_component::<crate::model::components::space::Position>(&MOB)
+            .get_component::<data::model::components::space::Position>(&MOB)
             .is_some_and(|p| p.x < 1400)
         {
             break;
@@ -196,11 +196,7 @@ fn a_routed_pick_up_chase_does_not_stop_in_reach_mid_route() {
     let (mut world, ..) = test_world();
     Arc::get_mut(&mut world.geo)
         .expect("geo Arc not shared yet")
-        .set_region(
-            20,
-            18,
-            crate::geo::synthetic_region(crate::geo::fence_column),
-        );
+        .set_region(20, 18, geo::synthetic_region(geo::fence_column));
     let (tx, paths) = std::sync::mpsc::channel();
     world.path = tx;
     let _rx = ingame_player(&mut world, 1, ME, 8, 16_008, 0);
@@ -270,21 +266,21 @@ const PET_FANG: i32 = 3903;
 #[test]
 fn a_pet_weapon_adds_to_the_pet_bases() {
     use super::servitor_tests::{CID, OWNER, servitor_world, summoned_pet};
-    use crate::model::components::stats::CombatStats;
-    use crate::model::inventory::PetInventory;
+    use data::model::components::stats::CombatStats;
+    use data::model::inventory::PetInventory;
 
     let (mut world, _db, _l) = servitor_world();
     let _rx = ingame_caster(&mut world, CID, OWNER, 0, 0);
-    let mut t = crate::data::item_data::template::ItemTemplate::default();
+    let mut t = data::item_data::template::ItemTemplate::default();
     t.item_id = PET_FANG;
     t.name = "Mithril Canine".into();
-    t.kind = crate::data::item_data::kinds::ItemKind::Weapon;
-    t.body_part = crate::data::item_data::SLOT_R_HAND;
+    t.kind = data::item_data::kinds::ItemKind::Weapon;
+    t.body_part = data::item_data::SLOT_R_HAND;
     t.for_npc = true;
     world.data.item_data.insert_for_test(t);
     world.data.item_data.set_item_stats_for_test(
         PET_FANG,
-        crate::data::item_data::template::ItemStats {
+        data::item_data::template::ItemStats {
             bonuses: vec![
                 (Stat::PhysicalAttack, 16.0),
                 (Stat::MagicalAttack, 14.0),

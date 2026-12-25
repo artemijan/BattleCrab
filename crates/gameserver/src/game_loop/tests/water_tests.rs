@@ -2,11 +2,11 @@
 //! (`WaterTask`), and `moveToLocation`'s water branch.
 
 use super::*;
-use crate::data::zone_data::ZoneKind;
 use crate::game_loop::combat::death;
 use crate::game_loop::space::water;
-use crate::model::components::space::WaterTask;
-use crate::model::components::stats::{Speeds, Vitals};
+use data::model::components::space::WaterTask;
+use data::model::components::stats::{Speeds, Vitals};
+use data::zone_data::ZoneKind;
 
 /// A `Speeds` with distinct land/swim values, so a slot mix-up is visible.
 fn swim_speeds() -> Speeds {
@@ -304,7 +304,7 @@ fn a_long_swim_click_is_clamped_to_700_units() {
 /// (`Stat.FALL`, `game_loop::space::falling`) that runs through the same function.
 #[test]
 fn the_breath_stat_extends_the_gauge() {
-    use crate::model::stats::Stat;
+    use data::model::stats::Stat;
     let (mut world, ..) = test_world();
     let oid = 6201;
     let _rx = ingame_player_access(&mut world, 1, oid, 0);
@@ -364,14 +364,13 @@ fn the_breath_base_is_the_base_class_template_value() {
     let (mut world, ..) = test_world();
     let oid = 6202;
     let _rx = ingame_player_access(&mut world, 1, oid, 0);
-    world.data.player_templates = crate::data::PlayerTemplateData::from_vec(vec![
-        crate::data::player_template::PlayerTemplate {
+    world.data.player_templates =
+        data::PlayerTemplateData::from_vec(vec![data::player_template::PlayerTemplate {
             class_id: 0,
             base_breath: 80,
             ..Default::default()
-        },
-    ])
-    .into();
+        }])
+        .into();
     assert_eq!(water::breath_ms(&world, oid), 48_000);
 }
 
@@ -387,7 +386,7 @@ fn the_breath_base_is_the_base_class_template_value() {
 /// again.
 #[test]
 fn the_movement_byte_reports_a_player_in_water() {
-    use crate::model::PlayerView;
+    use data::model::PlayerView;
 
     let (mut world, ..) = cast_test_world();
     insert_zone(&mut world, ZoneKind::Water, -1000, 1000, -1000, 1000);

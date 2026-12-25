@@ -9,20 +9,20 @@
 //!   monster teleports back to its spawn.
 
 use super::*;
-use crate::data::npc_data::AiType;
+use data::npc_data::AiType;
 
-use crate::geo::worker::PathRequest;
-use crate::model::components::combat::AttackState;
-use crate::model::components::space::{Movement, PathWait, Position};
-use crate::model::components::stats::Vitals;
-use crate::model::npc::{AggroList, NpcAi, NpcIntention};
+use data::model::components::combat::AttackState;
+use data::model::components::space::{Movement, PathWait, Position};
+use data::model::components::stats::Vitals;
+use data::model::npc::{AggroList, NpcAi, NpcIntention};
+use geo::worker::PathRequest;
 
 const MOB_ID: i32 = 46000;
 const PLAYER: i32 = 3001;
 const CID: u32 = 1;
 
 fn aggressive_template(world: &mut World, aggro_range: i32) {
-    let mut t = crate::data::npc_data::default_template(MOB_ID);
+    let mut t = data::npc_data::default_template(MOB_ID);
     t.type_name = "Monster".into();
     t.name = "Cliff Stalker".into();
     t.level = 20;
@@ -67,10 +67,10 @@ fn attack_packets(packets: &[Vec<u8>], attacker: i32) -> usize {
 
 /// World coords of the centre of local cell (cx, cy) of synthetic test
 /// region (11, 10) — the same anchor `geo::tests` uses.
-fn cell_world(g: &crate::geo::GeoEngine, cx: i32, cy: i32) -> (i32, i32) {
+fn cell_world(g: &geo::GeoEngine, cx: i32, cy: i32) -> (i32, i32) {
     (
-        g.get_world_x(11 * crate::geo::region::REGION_CELLS_X + cx),
-        g.get_world_y(10 * crate::geo::region::REGION_CELLS_Y + cy),
+        g.get_world_x(11 * geo::region::REGION_CELLS_X + cx),
+        g.get_world_y(10 * geo::region::REGION_CELLS_Y + cy),
     )
 }
 
@@ -129,12 +129,8 @@ fn a_mob_refuses_to_engage_a_target_it_cannot_see() {
     let (mut world, _db, _l) = combat_test_world();
     aggressive_template(&mut world, 300);
 
-    let mut engine = crate::geo::GeoEngine::empty();
-    engine.set_region(
-        11,
-        10,
-        crate::geo::synthetic_region(crate::geo::wall_column),
-    );
+    let mut engine = geo::GeoEngine::empty();
+    engine.set_region(11, 10, geo::synthetic_region(geo::wall_column));
     let engine = Arc::new(engine);
     world.geo = engine.clone();
     let prx = observe_paths(&mut world);
@@ -181,12 +177,12 @@ fn a_chase_with_sight_but_no_walkable_line_asks_for_a_route() {
     let (mut world, _db, _l) = combat_test_world();
     aggressive_template(&mut world, 300);
 
-    let mut engine = crate::geo::GeoEngine::empty();
+    let mut engine = geo::GeoEngine::empty();
     engine.set_region(
         11,
         10,
         // a fence: seen over, not stepped through
-        crate::geo::synthetic_region(crate::geo::fence_column),
+        geo::synthetic_region(geo::fence_column),
     );
     let engine = Arc::new(engine);
     world.geo = engine.clone();
@@ -241,7 +237,7 @@ fn hate_zeroes_for_a_target_that_left_the_neighbourhood() {
     if let Some(p) = world.objects.get_component_mut::<Position>(&PLAYER) {
         p.x = 40_000;
     }
-    world.set_player_region(PLAYER, crate::model::region::region_of(40_000, 0, 0));
+    world.set_player_region(PLAYER, data::model::region::region_of(40_000, 0, 0));
 
     advance_world(&mut world, 10);
     assert_eq!(

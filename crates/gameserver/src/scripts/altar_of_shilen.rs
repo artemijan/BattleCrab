@@ -18,7 +18,7 @@ use crate::game_loop::helpers::send_to_player;
 use crate::game_loop::npc::npc_id_of;
 use crate::game_loop::quests::{QuestCtx, QuestScript};
 use crate::game_loop::space::position::pos_of;
-use crate::network::server_packets::{earthquake, ex_send_ui_event_of_type};
+use network::server_packets::{earthquake, ex_send_ui_event_of_type};
 
 pub const TEMPLATE_ID: i32 = 194;
 

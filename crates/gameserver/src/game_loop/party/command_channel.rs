@@ -19,13 +19,13 @@
 
 use crate::game_loop::helpers::send_to_player;
 use crate::game_loop::helpers::{get_others_in_matching_room, send_to_client};
-use crate::model::Player;
-use crate::model::command_channel::CommandChannel;
-use crate::model::components::social::PartyRef;
-use crate::network::client_packets as cp;
-use crate::network::server_packets::{self, PartyMemberInfoView, SmParam, sm_ids};
 use crate::session::ClientSession;
 use crate::world::World;
+use data::model::Player;
+use data::model::command_channel::CommandChannel;
+use data::model::components::social::PartyRef;
+use network::client_packets as cp;
+use network::server_packets::{self, PartyMemberInfoView, SmParam, sm_ids};
 
 use crate::game_loop::helpers::player_name_or_empty;
 use crate::game_loop::party::broadcast_to_party;
@@ -149,7 +149,7 @@ fn has_forming_right(world: &World, object_id: i32) -> bool {
     }
     if world
         .objects
-        .get_component::<crate::model::inventory::Inventory>(&object_id)
+        .get_component::<data::model::inventory::Inventory>(&object_id)
         .is_some_and(|inv| {
             inv.items()
                 .iter()
@@ -163,7 +163,7 @@ fn has_forming_right(world: &World, object_id: i32) -> bool {
     player.pledge_class >= FORMING_PLEDGE_CLASS
         && world
             .objects
-            .get_component::<crate::model::components::skills::SkillBook>(&object_id)
+            .get_component::<data::model::components::skills::SkillBook>(&object_id)
             .is_some_and(|book| book.0.contains_key(&CLAN_IMPERIUM_SKILL_ID))
 }
 
@@ -627,8 +627,8 @@ pub(crate) fn on_party_leader_changed(
 // 0x5A–0x61 packet family)
 // ---------------------------------------------------------------------------
 
-use crate::model::matching_room::RoomKind;
-use crate::network::server_packets::{MpccRoomListView, MpccRoomMemberView, ROOMS_PER_PAGE};
+use data::model::matching_room::RoomKind;
+use network::server_packets::{MpccRoomListView, MpccRoomMemberView, ROOMS_PER_PAGE};
 
 /// `RequestPartyMatchConfig`'s hardcoded CC-room defaults: min level 1,
 /// max level = the leader's level, 50 members.
@@ -737,7 +737,7 @@ pub(crate) fn create_cc_room(world: &mut World, leader: i32, party_id: u32) {
     crate::game_loop::character::player_info::broadcast_user_info_of(
         world,
         leader,
-        &[crate::enums::UserInfoType::Clan],
+        &[data::enums::UserInfoType::Clan],
     );
     send_sm(
         world,
@@ -778,7 +778,7 @@ pub(crate) fn cc_room_add_member(world: &mut World, room_id: i32, player: i32) -
     crate::game_loop::character::player_info::broadcast_user_info_of(
         world,
         player,
-        &[crate::enums::UserInfoType::Clan],
+        &[data::enums::UserInfoType::Clan],
     );
 
     let name = player_name_or_empty(world, player);
@@ -833,7 +833,7 @@ pub(crate) fn cc_room_remove_member(world: &mut World, room_id: i32, player: i32
     crate::game_loop::character::player_info::broadcast_user_info_of(
         world,
         player,
-        &[crate::enums::UserInfoType::Clan],
+        &[data::enums::UserInfoType::Clan],
     );
     world.matching_rooms.add_to_waiting_list(player);
 
@@ -891,7 +891,7 @@ fn cc_room_disband(world: &mut World, room_id: i32) {
         crate::game_loop::character::player_info::broadcast_user_info_of(
             world,
             oid,
-            &[crate::enums::UserInfoType::Clan],
+            &[data::enums::UserInfoType::Clan],
         );
         world.matching_rooms.add_to_waiting_list(oid);
     }
@@ -1100,7 +1100,7 @@ pub(crate) fn handle_request_ex_mpcc_partymaster_list(world: &mut World, client_
 // ---------------------------------------------------------------------------
 
 use crate::game_loop::helpers::send_sm_to_player as send_sm;
-use crate::model::components::commerce::RaidLootRights;
+use data::model::components::commerce::RaidLootRights;
 
 /// `Attackable.reduceCurrentHp`'s loot-privilege block: the first command
 /// channel of `RaidLootRightsCCSize`+ members to strike a raid boss (never a
@@ -1154,7 +1154,7 @@ pub(crate) fn on_raid_attacked_loot_rights(world: &mut World, npc_oid: i32, atta
             );
             let say = server_packets::creature_say(
                 0,
-                crate::enums::ChatType::PartyroomAll,
+                data::enums::ChatType::PartyroomAll,
                 "",
                 "You have looting rights!",
                 None,
@@ -1178,8 +1178,8 @@ const LOOT_RIGHTS_POLL_MS: u64 = 10_000;
 pub(crate) fn loot_rights_cc(world: &World, npc_oid: i32) -> Option<u32> {
     let r = world.objects.get_component::<RaidLootRights>(&npc_oid)?;
     let interval =
-        crate::model::ticks::ms_to_ticks(world.cfg.character.raid_loot_rights_interval * 1000);
-    let poll = crate::model::ticks::ms_to_ticks(LOOT_RIGHTS_POLL_MS).max(1);
+        data::model::ticks::ms_to_ticks(world.cfg.character.raid_loot_rights_interval * 1000);
+    let poll = data::model::ticks::ms_to_ticks(LOOT_RIGHTS_POLL_MS).max(1);
     // The first poll `claim + poll * n` (n >= 1) past `last + interval`.
     let n = (r.last_attack_tick + interval).saturating_sub(r.claim_tick) / poll + 1;
     let expires = r.claim_tick + poll * n;

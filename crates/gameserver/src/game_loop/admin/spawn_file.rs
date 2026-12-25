@@ -19,9 +19,9 @@ use std::path::{Path, PathBuf};
 
 use tracing::{info, warn};
 
-use crate::model::region::{TILE_X_MIN, TILE_Y_MIN};
-use crate::model::region::{WORLD_X_MIN, WORLD_Y_MIN};
 use crate::world::World;
+use data::model::region::{TILE_X_MIN, TILE_Y_MIN};
+use data::model::region::{WORLD_X_MIN, WORLD_Y_MIN};
 
 /// Java's `OTHER_XML_FOLDER`, under the datapack root.
 const OTHER_XML_FOLDER: &str = "data/spawns/Others";
@@ -167,10 +167,9 @@ pub(crate) fn delete_spawn(
         return;
     };
     let path = match file {
-        SpawnFile::Datapack(rel) => PathBuf::from(format!(
-            "{root}{}/{rel}",
-            crate::data::spawn_data::SPAWNS_DIR
-        )),
+        SpawnFile::Datapack(rel) => {
+            PathBuf::from(format!("{root}{}/{rel}", data::spawn_data::SPAWNS_DIR))
+        }
         SpawnFile::Other => other_file(root, x, y),
     };
     let (id, xs, ys, zs) = (
@@ -248,10 +247,7 @@ pub(crate) fn delete_territory_spawn(
     let Some(root) = world.spawn_xml_root.as_deref() else {
         return;
     };
-    let path = PathBuf::from(format!(
-        "{root}{}/{rel_file}",
-        crate::data::spawn_data::SPAWNS_DIR
-    ));
+    let path = PathBuf::from(format!("{root}{}/{rel_file}", data::spawn_data::SPAWNS_DIR));
     let result = std::fs::read_to_string(&path).and_then(|content| {
         let lines: Vec<&str> = content.lines().collect();
         let Some(range) = territory_spawn_range(&lines, ordinal, group) else {
