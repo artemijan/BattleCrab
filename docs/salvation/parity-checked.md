@@ -697,3 +697,14 @@ Audits: `parity-audit-2026-12-24-round41-backlog-*` (two slices).
 | Create/inventory/admin/login | `EnableFakePlayers`: fake-player names refused at create and name check; `Item._locData` kept and `RequestSaveInventoryOrder` sets each slot (T1 carries it; Java's container is unordered, so no client check needed); `//quest_info` in Java's registration order (generated table); `.changepassword` behind `AllowChangePassword` with the LS reply; secondary auth (PIN) ported whole, off on the dist |
 | Merge | `config_census`' unread-key limit lowered by the two keys that gained readers |
 
+## Round 42 (2026-12-25)
+
+Audits: `parity-audit-2026-12-24-round42-backlog-*` (two slices).
+
+| What | Result |
+|---|---|
+| Follow | a despawning NPC is forgotten only in its surrounding regions (an out-of-view caster walks to its spot); a FOLLOW given up past 3000 stops the walk; `//editchar` names the real intention; a move click mid-swing keeps the intent and stops the follow, the saved move replays before the think (a killing swing keeps it) |
+| Fake players | behind `EnableFakePlayers` (off on the dist): `FakePlayerData`/`FakePlayerChatData`, the player look (`CharInfo`), whisper answers, `//fakechat`, `//reload fakeplayerchat`, refusals by name for block/party/trade/duel/post/vote/friend/clan/couple (denied after 10 s); J, fixed: vote count, two clan-invite throws. AI and combat left |
+| Secondary auth | a `CharacterSelect` before the PIN rows load opens the window once they arrive |
+| Merge | `config_census` limit lowered by one (`FakePlayerChat`); the fake tests use the admin world for `//fakechat` |
+

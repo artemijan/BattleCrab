@@ -28,7 +28,8 @@ fn text(s: &str) -> SmParam {
 /// The system on, the chat on, Evi (`custom/fpc_passive.xml`) kept and
 /// standing 100 from the player.
 fn fake_world() -> (World, UnboundedReceiver<bytes::Bytes>) {
-    let (mut world, ..) = test_world();
+    // The admin world: `//fakechat` needs the GM access data.
+    let (mut world, ..) = admin_world();
     *world.rng.borrow_mut() = rand::SeedableRng::seed_from_u64(7);
     world.cfg.custom_misc.fake_players_enabled = true;
     world.cfg.custom_misc.fake_player_chat = true;

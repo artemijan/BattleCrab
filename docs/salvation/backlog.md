@@ -22,6 +22,7 @@ need an audit first. V items come first in each group.
 
 ## NPC/AI
 
+- [ ] **M** Follow tail: out-of-view players holding a despawning NPC through an attack/interact/follow/pick-up intention or a running cast still forget it (a dead NPC ends the same as Java); `onIntentionMoveTo` saves the move under `isAllSkillsDisabled` (the port answers every movement-disabled click with StopMove + ActionFailed; Java sends no StopMove to a rooted player); a despawned walking NPC is treated as standing at its last spot — round42-backlog-ai §Left
 ## Network/packets
 
 - [ ] **M** Fake players (`EnableFakePlayers`, off on the dist): data, look, chat and the name lookups are ported; left are the AI and combat (`AttackableAI`/`CreatureAI` fake arms, `Monster`/`Guard.isAutoAttackable`, `Summon`/`Player` PvP flagging, `RealDamage`, `PlayerStatus` CP, `Skill.checkCondition`), the kill rewards (`Npc.doDie` karma/PvP, `Player` fpc kill), shots, `NpcClick` follow, `WaterZone` re-send, bot report, `EventDropManager`, the `custom/FakePlayers` scripts and the AI keys of `FakePlayers.ini` — round42-backlog-fake §Left
