@@ -269,3 +269,16 @@ Phase 3 is done. Note: `npc/area.rs` and `skills/effects/mod.rs` read night from
 | Tests | 6772 passed |
 
 Note: tracing targets follow module paths (`gameserver::scripts::anais` is now `gameserver::scripts::ai::bosses::anais`); only matters to a log filter that names a script module.
+
+### Round M8 (2026-12-25): long files split along their sections
+
+| Area | Result |
+|---|---|
+| combat / skills | `combat/{intent,target,damage}`, `death/rewards`, `skills/{instant,conditions,effects}`, `effects/triggers` → ~28 topic files (e.g. `intent/{door,ai_target,chase,interact}`, `instant/{magic,physical,heal,dispel}`) |
+| engine | `client/{dispatch,lobby}`, `npc` (→ `npc/{spawn,death}`), `bosses/frintezza`, `social/chat`, `space/position`, `commerce/private_store` (→ `sell`, `buy`), `admin`, `admin/{editchar,skills}` → ~30 topic files |
+| data | `skill_data` (→ `registry`, `finalize`, `conditions`), `model/inventory` (→ `contents`, `paperdoll`) |
+| Rules kept | code moved verbatim (checked line by line), callers import from the owner, no new re-exports; `skill_data`'s three old `pub(crate) use` re-exports became private imports |
+| Repo fix | `.gitignore` had a bare `target/`, which hid the new `game_loop/combat/target/` folder from git; now `/target/` |
+| Tests | 6772 passed |
+
+Still over 1,500 lines, on purpose: the migration baseline and the `sm_ids` table (data); `model/skill/effects.rs` (one enum); `skill_tree.rs`, `npc_data.rs`, `zone_data.rs`, `server_packets/npc.rs`, `enter_world.rs`, `space/instances.rs` (under 1,500 lines of code without their tests); `game_loop/skills/effects.rs` (1,538 code lines, of which `apply_instant_effects` is one 1,081-line function). Long functions are next: `apply_instant_effects` (1,081), `admin::dispatch` (831), `handle_say2` (790), `scripts::build_registry` (an ordered list).
