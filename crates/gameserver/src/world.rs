@@ -446,23 +446,23 @@ pub struct World {
     /// `_mammons`): the copies the script placed and deletes on its next beat.
     pub mammon_spawns: Vec<i32>,
     /// The fight in Trasken's cave, while there is one.
-    pub trasken: Option<crate::scripts::trasken::Fight>,
+    pub trasken: Option<crate::game_loop::npc::bosses::fight_state::TraskenFight>,
     /// The fight at the Altar of Sacrifice, while there is one.
-    pub lindvior: Option<crate::scripts::lindvior::Fight>,
+    pub lindvior: Option<crate::game_loop::npc::bosses::fight_state::LindviorFight>,
     /// The fight at Helios's throne, while there is one.
-    pub helios: Option<crate::scripts::helios::Fight>,
+    pub helios: Option<crate::game_loop::npc::bosses::fight_state::HeliosFight>,
     /// The fight in Queen Ramona's room, while there is one.
-    pub ramona: Option<crate::scripts::ramona::Fight>,
+    pub ramona: Option<crate::game_loop::npc::bosses::fight_state::RamonaFight>,
     /// The fight in the Atelia Castle, while there is one.
-    pub kelbim: Option<crate::scripts::kelbim::Fight>,
+    pub kelbim: Option<crate::game_loop::npc::bosses::fight_state::KelbimFight>,
     /// What `EnergySeeds` has out, and the place in its list of each.
     pub energy_seeds: FxHashMap<i32, usize>,
     /// The raids on Anakim and on Lilith, while there are any.
-    pub necropolis: [Option<crate::scripts::anakim_and_lilith::Raid>; 2],
+    pub necropolis: [Option<crate::game_loop::npc::bosses::fight_state::NecropolisRaid>; 2],
     /// What goes on in Beleth's chamber.
-    pub beleth: crate::scripts::beleth::Chamber,
+    pub beleth: crate::game_loop::npc::bosses::fight_state::BelethChamber,
     /// The alarm in the rooms of the Harnak Underground Ruins.
-    pub harnak_rooms: crate::scripts::harnak_ruins::Rooms,
+    pub harnak_rooms: crate::game_loop::npc::harnak_rooms::Rooms,
     /// The ceremony in Ancient Arcan City is under way.
     pub arcan_ceremony: bool,
     /// Gainak is at war (`GainakSiege._isInSiege`).
@@ -569,17 +569,21 @@ pub struct World {
     /// `ScriptEngineManager` pass, minus the runtime compilation). `Arc` for
     /// the same reason as `geo`: call sites clone the handle, then hand
     /// `&mut World` into the script — no self-borrow. Immutable after boot.
+    /// Empty from [`World::new`]; `scripts::install` fills it.
     pub quests: std::sync::Arc<crate::game_loop::quests::QuestRegistry>,
     /// The engine's direct calls into named scripts (see
     /// `game_loop::script_hooks`). Unlike `quests`, `NoQuests` leaves it alone:
     /// these are the core's own calls, not registered listeners.
+    /// [`ScriptHooks::NONE`] from [`World::new`]; `scripts::install` fills it.
+    ///
+    /// [`ScriptHooks::NONE`]: crate::game_loop::script_hooks::ScriptHooks::NONE
     pub(crate) script_hooks: &'static crate::game_loop::script_hooks::ScriptHooks,
     /// Every script's `getTimers()` holders (see `quests::timers`).
     pub script_timers: crate::game_loop::quests::timers::ScriptTimers,
     /// Every script's pending `startQuestTimer` (`Quest._questTimers`).
     pub quest_timers: crate::game_loop::quests::timers::QuestTimers,
     pub long_time_events: crate::game_loop::events::long_time_event::LongTimeEvents,
-    pub saving_santa: crate::scripts::saving_santa::SavingSantaState,
+    pub saving_santa: crate::game_loop::events::saving_santa::SavingSantaState,
     /// Java `WorldRegion`'s activation state, one entry per region the grid
     /// currently cares about. See `npc::ai::refresh_active_regions`.
     pub region_activation: rustc_hash::FxHashMap<RegionKey, RegionActivation>,
@@ -952,6 +956,10 @@ pub struct World {
 }
 
 impl World {
+    /// A world without scripts: the quest registry is empty and every script
+    /// hook does nothing, until `scripts::install` puts the real ones in. The
+    /// boot (`game_loop::spawn`, through `GameThreadChannels::install_scripts`)
+    /// and the test fixtures call it right after this.
     pub fn new(
         link: CommandTx,
         max_characters_per_account: i32,
@@ -1030,8 +1038,8 @@ impl World {
             shutdown_signal: None,
             pending_shutdown: None,
             cfg: crate::config::CombatConfig::default(),
-            quests: std::sync::Arc::new(crate::scripts::build_registry()),
-            script_hooks: &crate::scripts::hooks::HOOKS,
+            quests: std::sync::Arc::new(crate::game_loop::quests::QuestRegistry::new(Vec::new())),
+            script_hooks: &crate::game_loop::script_hooks::ScriptHooks::NONE,
             script_timers: Default::default(),
             quest_timers: Default::default(),
             long_time_events: Default::default(),

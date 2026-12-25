@@ -19,6 +19,7 @@
 
 use crate::game_loop::grand_boss;
 use crate::game_loop::helpers::{instance_of, is_dead, send_to_player};
+use crate::game_loop::npc::bosses::fight_state::TraskenFight;
 use crate::game_loop::npc::bosses::grand_boss::{TRASKEN, TRASKEN_LAIR};
 use crate::game_loop::quests::{QuestCtx, QuestScript};
 use crate::game_loop::space::zones::players_in_zone;
@@ -264,22 +265,6 @@ const GLAND_SPAWN: [(i32, i32, i32, i32); 4] = [
     (87_913, -173_950, -15_981, 0),
 ];
 
-/// The fight going on in the cave.
-#[derive(Debug, Clone, Default)]
-pub struct Fight {
-    /// When it began: what one fight left to be done, the next does not do.
-    began: u64,
-    /// 0 the tentacles, 1 the Teredors, 2 the tail, 3 Trasken, 4 and 5 once he
-    /// has fainted.
-    stage: i32,
-    ties: i32,
-    teredors: i32,
-    /// How long nobody has been there.
-    empty: u64,
-    /// The tick the time by the heart ends at.
-    heart_ends: Option<u64>,
-}
-
 fn stage(ctx: &QuestCtx) -> Option<i32> {
     ctx.world.trasken.as_ref().map(|f| f.stage)
 }
@@ -320,7 +305,7 @@ fn spawn_all(ctx: &mut QuestCtx, npc_id: i32, places: &[(i32, i32, i32, i32)]) {
 
 /// The party, or channel, is in: the fight begins.
 fn begin(ctx: &mut QuestCtx) {
-    ctx.world.trasken = Some(Fight {
+    ctx.world.trasken = Some(TraskenFight {
         began: ctx.world.tick,
         ..Default::default()
     });

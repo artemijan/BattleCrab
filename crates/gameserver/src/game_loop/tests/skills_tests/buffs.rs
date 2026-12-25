@@ -151,7 +151,7 @@ fn learn_and_cast_buff_skill_applies_and_expires() {
         })],
     });
 
-    let mut world = World::new(link_tx, 7, 3, 0, data, db_tx);
+    let mut world = crate::game_loop::tests::new_world(link_tx, 7, 3, 0, data, db_tx);
 
     // A level-5 character with 200 SP, walked straight to `InGame` (same
     // `Session` transition chain `handle_enter_world` uses in production).

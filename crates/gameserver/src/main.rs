@@ -296,6 +296,7 @@ async fn main() -> Result<std::process::ExitCode, Box<dyn std::error::Error>> {
             delete_days: config.character.delete_days,
             starting_adena: config.character.starting_adena,
             cfg: config.combat(),
+            install_scripts: gameserver::scripts::install,
         },
     );
 

@@ -19,6 +19,7 @@ pub(crate) mod block_checker;
 pub(crate) mod ceremony_of_chaos;
 pub(crate) mod krateis_cube;
 pub(crate) mod long_time_event;
+pub(crate) mod saving_santa;
 pub(crate) mod tvt;
 pub(crate) mod underground_coliseum;
 

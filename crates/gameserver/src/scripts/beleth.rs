@@ -16,6 +16,7 @@
 use crate::game_loop::grand_boss;
 use crate::game_loop::helpers::read_htm_for;
 use crate::game_loop::helpers::{instance_of, is_dead, send_to_player, update_admin_flags};
+use crate::game_loop::npc::bosses::fight_state::BelethChamber;
 use crate::game_loop::npc::bosses::grand_boss::{BELETH, BELETH_CHAMBER};
 use crate::game_loop::npc::doors::set_door_by_id;
 use crate::game_loop::quests::{QuestCtx, QuestScript};
@@ -87,23 +88,6 @@ const CURTAIN: i32 = 24;
 /// The second scene runs from here to `SPAWN31`.
 const FALL: i32 = 26;
 const END: i32 = 31;
-
-/// What lasts from one moment of Beleth's chamber to the next.
-#[derive(Debug, Clone, Default)]
-pub struct Chamber {
-    /// The step of the scene going on, 0 while there is none.
-    scene: i32,
-    /// How many right ones have fallen.
-    killed: i32,
-    /// The right one of those there now.
-    pub(crate) right: i32,
-    /// The tick of the last blow.
-    struck: u64,
-    /// Who may take the ring.
-    pub(crate) heir: i32,
-    /// Whom the scene holds, and whether they were invulnerable before.
-    held: Vec<(i32, bool)>,
-}
 
 /// The eye's npc, then `SpecialCamera`'s force, two angles, time, duration,
 /// turn, rise, wide screen, relative angle and the unknown one.
@@ -482,7 +466,7 @@ fn call_off(ctx: &mut QuestCtx) {
 
 /// He may be challenged: also at the server's start, and on his return.
 pub(crate) fn reset(world: &mut World) {
-    world.beleth = Chamber {
+    world.beleth = BelethChamber {
         heir: world.beleth.heir,
         ..Default::default()
     };

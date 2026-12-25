@@ -19,6 +19,7 @@
 
 use crate::game_loop::helpers::{instance_of, is_dead};
 use crate::game_loop::npc::bosses::boss_threat;
+use crate::game_loop::npc::bosses::fight_state::RamonaFight;
 use crate::game_loop::npc::doors::set_door_by_id;
 use crate::game_loop::quests::{QuestCtx, QuestScript, timers};
 use crate::game_loop::space::position::pos_of;
@@ -115,19 +116,6 @@ const MANAGE_SKILLS: &str = "MANAGE_SKILLS";
 
 const SCRIPT: &str = "Ramona";
 
-/// The fight in the controller room, from when the Controller can be broken.
-#[derive(Debug, Clone, Default)]
-pub struct Fight {
-    /// Which of [`FORMS`] she has, or is about to take.
-    form: usize,
-    /// The Queen herself, 0 before and between her forms.
-    queen: i32,
-    /// How many generators have given way.
-    generators: usize,
-    /// How long nobody has struck her.
-    idle: u64,
-}
-
 fn raid(world: &World) -> Vec<i32> {
     let mut players = players_in_zone(world, ROOM);
     players.retain(|&p| instance_of(world, p) == 0);
@@ -219,7 +207,7 @@ fn gather(ctx: &mut QuestCtx) {
     for controller in controllers {
         ctx.npc_set_invul(controller, false);
     }
-    ctx.world.ramona = Some(Fight::default());
+    ctx.world.ramona = Some(RamonaFight::default());
     ctx.add_repeating_timer(WATCH, WATCH_SECONDS * 1000, 0, 0);
 }
 

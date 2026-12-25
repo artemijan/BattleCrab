@@ -1,5 +1,5 @@
 //! The scripts' side of [`ScriptHooks`]: which script answers each of the
-//! engine's direct calls. `World::new` installs [`HOOKS`].
+//! engine's direct calls. [`super::install`] puts [`HOOKS`] in the world.
 
 use super::{
     anakim_and_lilith, arcan_city, area_scenes, baby_pets, beleth, enchanted_megaliths,

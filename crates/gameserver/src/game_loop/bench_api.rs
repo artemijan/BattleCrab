@@ -38,13 +38,15 @@ pub struct BenchWorld {
     link_rx: tokio::sync::mpsc::UnboundedReceiver<LoginLinkCommand>,
 }
 
-/// Build a world from the real `dist` datapack (no geodata) and place the boot
-/// spawns (the same static content `game_loop::run` starts with).
-pub fn dist_world() -> BenchWorld {
+/// Build a world from the real `dist` datapack (no geodata), put the scripts
+/// in (`install_scripts`, i.e. `scripts::install`, as the boot does) and place
+/// the boot spawns (the same static content `game_loop::run` starts with).
+pub fn dist_world(install_scripts: fn(&mut World)) -> BenchWorld {
     let (link_tx, link_rx) = tokio::sync::mpsc::unbounded_channel();
     let (db_tx, db_rx) = tokio::sync::mpsc::unbounded_channel();
     let data = GameData::load_from(DIST_ROOT);
     let mut world = World::new(link_tx, 7, 3, 0, data, db_tx);
+    install_scripts(&mut world);
     crate::game_loop::npc::spawn_all(&mut world);
     crate::model::door::spawn_doors(&mut world);
     crate::model::static_object::spawn_static_objects(&mut world);

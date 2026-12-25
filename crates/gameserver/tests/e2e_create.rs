@@ -342,6 +342,7 @@ async fn start_game(
             starting_adena: 100,
             cfg,
             security: security.clone(),
+            install_scripts: gameserver::scripts::install,
         },
     );
 

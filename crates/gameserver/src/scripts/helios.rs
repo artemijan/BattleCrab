@@ -19,6 +19,7 @@
 use crate::game_loop::grand_boss;
 use crate::game_loop::helpers::{instance_of, is_dead};
 use crate::game_loop::npc::bosses::boss_threat;
+use crate::game_loop::npc::bosses::fight_state::HeliosFight;
 use crate::game_loop::npc::bosses::grand_boss::{HELIOS, HELIOS_THRONE};
 use crate::game_loop::quests::{QuestCtx, QuestScript};
 use crate::game_loop::space::zones::{broadcast_to_zone, players_in_zone};
@@ -167,19 +168,6 @@ const RAID_MS: u64 = 5 * 60 * 60 * 1000;
 
 const SCRIPT: &str = "Helios";
 
-/// The fight at the throne.
-#[derive(Debug, Clone, Default)]
-pub struct Fight {
-    /// Which of [`FORMS`] he has, or is about to take.
-    form: usize,
-    /// Helios himself, 0 between two forms.
-    boss: i32,
-    /// What this form has behind it.
-    struck: bool,
-    origins: bool,
-    half: bool,
-}
-
 /// Everybody at the throne.
 fn raid(world: &World) -> Vec<i32> {
     let mut players = players_in_zone(world, HELIOS_THRONE);
@@ -197,7 +185,7 @@ fn announce(ctx: &QuestCtx, id: i32) {
 
 /// The raid is on the Superion: he shows himself in a while.
 fn begin(ctx: &mut QuestCtx) {
-    ctx.world.helios = Some(Fight::default());
+    ctx.world.helios = Some(HeliosFight::default());
     grand_boss::set_status(ctx.world, HELIOS, WAITING);
     let minutes = ctx.world.cfg.grand_boss.helios_wait_minutes.max(0) as u64;
     crate::game_loop::quests::timers::add(
@@ -247,7 +235,7 @@ fn appear(ctx: &mut QuestCtx, form: usize) {
     let boss = ctx
         .add_spawn(FORMS[form], HELIOS_PLACE, false, 0, 0)
         .unwrap_or(0);
-    ctx.world.helios = Some(Fight {
+    ctx.world.helios = Some(HeliosFight {
         form,
         boss,
         ..Default::default()

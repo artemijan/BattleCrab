@@ -77,7 +77,7 @@ fn human_mystic_lvl1_full_loadout_matches_java_client() {
     // in-world stats still match — this is where the reported 349 shows up. ---
     let (link_tx, _link_rx) = tokio::sync::mpsc::unbounded_channel();
     let (db_tx, _db_rx) = tokio::sync::mpsc::unbounded_channel();
-    let mut world = World::new(link_tx, 7, 3, 0, data, db_tx);
+    let mut world = crate::game_loop::tests::new_world(link_tx, 7, 3, 0, data, db_tx);
     b.spawn_into(&mut world);
     expertise::refresh_expertise_penalty(&mut world, 4212);
     passive_skills::refresh_conditioned_passives(&mut world, 4212);
@@ -108,7 +108,7 @@ fn spellcraft_passive_raises_mystic_cast_speed_in_a_robe() {
     data.stat_bonus = crate::data::stat_bonus::StatBonus::load_from(DIST).into();
     data.item_data = dist::items_owned();
     data.skill_data = dist::skills_owned();
-    let mut world = World::new(link_tx, 7, 3, 0, data, db_tx);
+    let mut world = crate::game_loop::tests::new_world(link_tx, 7, 3, 0, data, db_tx);
 
     let mut chr = dummy_char(4211, "Robe");
     chr.class_id = 10;
@@ -210,7 +210,7 @@ fn human_mystic_lvl7_weapon_mastery_does_not_slow_staff_casting() {
 
     let (link_tx, _link_rx) = tokio::sync::mpsc::unbounded_channel();
     let (db_tx, _db_rx) = tokio::sync::mpsc::unbounded_channel();
-    let mut world = World::new(link_tx, 7, 3, 0, data, db_tx);
+    let mut world = crate::game_loop::tests::new_world(link_tx, 7, 3, 0, data, db_tx);
 
     // 1. Character select: the delevel filter (`filter_skills_on_select` →
     // `maybe_skill_remove_on_delevel`), replicated on `chr.skills`.
@@ -282,7 +282,7 @@ fn shield_mastery_passive_raises_shield_block_stats() {
     data.stat_bonus = crate::data::stat_bonus::StatBonus::load_from(DIST).into();
     data.item_data = dist::items_owned();
     data.skill_data = dist::skills_owned();
-    let mut world = World::new(link_tx, 7, 3, 0, data, db_tx);
+    let mut world = crate::game_loop::tests::new_world(link_tx, 7, 3, 0, data, db_tx);
 
     // Item 628 "Hoplon" (sDef 128, rShld 20) in LHand (slot 7).
     let mut bare = dummy_char(5201, "Bare");
@@ -331,7 +331,7 @@ fn archery_passive_raises_bow_attack_range() {
     data.stat_bonus = crate::data::stat_bonus::StatBonus::load_from(DIST).into();
     data.item_data = dist::items_owned();
     data.skill_data = dist::skills_owned();
-    let world = World::new(link_tx, 7, 3, 0, data, db_tx);
+    let world = crate::game_loop::tests::new_world(link_tx, 7, 3, 0, data, db_tx);
 
     // Item 14 "Bow" (pAtkRange 500) in RHand (slot 5, two-handed).
     let mut bare = dummy_char(5401, "Bare Bow");
@@ -381,7 +381,7 @@ fn assassination_passive_raises_blow_rate_stat() {
     data.stat_bonus = crate::data::stat_bonus::StatBonus::load_from(DIST).into();
     data.item_data = dist::items_owned();
     data.skill_data = dist::skills_owned();
-    let world = World::new(link_tx, 7, 3, 0, data, db_tx);
+    let world = crate::game_loop::tests::new_world(link_tx, 7, 3, 0, data, db_tx);
 
     let bare = dummy_char(5501, "Bare");
     let bare_bundle = Player::from_char(&world.data, &bare);
@@ -422,7 +422,7 @@ fn enlarge_slot_expand_inventory_raises_reported_cap() {
     data.stat_bonus = crate::data::stat_bonus::StatBonus::load_from(DIST).into();
     data.item_data = dist::items_owned();
     data.skill_data = dist::skills_owned();
-    let world = World::new(link_tx, 7, 3, 0, data, db_tx);
+    let world = crate::game_loop::tests::new_world(link_tx, 7, 3, 0, data, db_tx);
     let cfg = world.cfg.character.clone();
 
     let mut bare = dummy_char(5301, "Bare");
@@ -476,7 +476,7 @@ fn ex_storage_max_count_reports_the_configured_capacities() {
     data.stat_bonus = crate::data::stat_bonus::StatBonus::load_from(DIST).into();
     data.item_data = dist::items_owned();
     data.skill_data = dist::skills_owned();
-    let world = World::new(link_tx, 7, 3, 0, data, db_tx);
+    let world = crate::game_loop::tests::new_world(link_tx, 7, 3, 0, data, db_tx);
     let cfg = world.cfg.character.clone();
 
     // `ex(0x2F)` = one opcode byte + the two-byte ex id, then 12 ints.

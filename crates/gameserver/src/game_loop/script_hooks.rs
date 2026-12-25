@@ -6,9 +6,10 @@
 //! are the places where Java's core calls one named script directly, or where
 //! a script's `ON_*` listener has to run at one exact point of an engine
 //! routine (a pet's summon, a hit on an NPC, a zone mask): those go through
-//! this table. `scripts::hooks::HOOKS` fills it, and `World::new` hands it to
-//! the world, so `game_loop` never names `crate::scripts` and the scripts can
-//! later become their own crate.
+//! this table. `scripts::hooks::HOOKS` fills it, and `scripts::install` hands
+//! it to the world (which starts with [`ScriptHooks::NONE`]), so `game_loop`
+//! never names `crate::scripts` and the scripts can later become their own
+//! crate.
 //!
 //! A field is called as `(world.script_hooks.field)(world, ..)`: one indirect
 //! call, no allocation, no boxing.
@@ -102,4 +103,46 @@ pub(crate) struct ScriptHooks {
     /// The scripted half of a faction call (`recruit_id`, `recruit_oid`,
     /// `attacker_oid`); `true` when it answered the call in full.
     pub on_faction_call: fn(&mut World, i32, i32, i32) -> bool,
+}
+
+impl ScriptHooks {
+    /// The table of a world without scripts ([`World::new`], until
+    /// `scripts::install` replaces it): every hook does nothing, and the
+    /// questions get the answer the engine would give with no script there
+    /// (the spawn's own NPC, the zone's own mask, no weekly boss, …).
+    pub(crate) const NONE: Self = Self {
+        on_global_vars_loaded: |_| {},
+        spawn_at_boot: |_| {},
+        sin_eater_talk_beat: |_, _| {},
+        sprigant_trap: |_, _| {},
+        trex_attack: |_, _, _| {},
+        four_sepulchers_victim_flee: |_, _| {},
+        four_sepulchers_remove_petrify: |_, _| {},
+        baby_pet_heal_tick: |_, _| {},
+        on_pet_summoned: |_, _| {},
+        is_sin_eater: |_, _| false,
+        on_pet_death: |_, _| {},
+        on_summon_talk: |_, _| {},
+        on_npc_attacked: |_, _| {},
+        on_player_killed: |_, _, _| {},
+        apply_war: |_, _, mask| mask,
+        on_battlefield_at_war: |_, _| false,
+        weekly_boss_returns_in: |_, _| None,
+        weekly_boss_reset: |_, _| {},
+        helios_reset: |_| {},
+        kelbim_reset: |_, _| {},
+        beleth_reset: |_| {},
+        trasken_admin_respawn: |_| "",
+        trasken_admin_abort: |_| "",
+        on_siege_start: |_, _| {},
+        on_siege_finish: |_, _| {},
+        zone_energy: |_, _| None,
+        sod_state: |_| 0,
+        admin_gracia_seeds: |_, _, _, _| {},
+        who_spawns: |_, _, npc_id| npc_id,
+        may_stand: |_, _| true,
+        player_create_listeners: &[],
+        long_time_event_started: |_, _| {},
+        on_faction_call: |_, _, _, _| false,
+    };
 }

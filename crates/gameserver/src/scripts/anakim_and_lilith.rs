@@ -20,6 +20,7 @@
 use crate::game_loop::combat::death::teleport_to_town;
 use crate::game_loop::grand_boss;
 use crate::game_loop::helpers::{instance_of, is_dead};
+use crate::game_loop::npc::bosses::fight_state::NecropolisRaid;
 use crate::game_loop::npc::bosses::grand_boss::{ANAKIM, LILITH};
 use crate::game_loop::quests::{QuestCtx, QuestScript};
 use crate::game_loop::siege::next_siege_millis;
@@ -116,19 +117,6 @@ static LAIRS: [Lair; 2] = [
 
 fn lair_of(boss: i32) -> Option<&'static Lair> {
     LAIRS.iter().find(|l| l.boss == boss)
-}
-
-/// A raid in one of the two.
-#[derive(Debug, Clone, Default)]
-pub struct Raid {
-    /// Everyone it brought and who still stands: the guards, the ways and the
-    /// boss.
-    brought: Vec<i32>,
-    remnants: Vec<i32>,
-    /// The tick of the last blow.
-    struck: u64,
-    /// The tick it ends at, once the boss is there.
-    ends: Option<u64>,
 }
 
 /// Until he may be challenged again, in ms; `None` for any other boss.
@@ -234,7 +222,7 @@ impl Necropolis {
     fn begin(&self, ctx: &mut QuestCtx) {
         let lair = self.0;
         grand_boss::set_status(ctx.world, lair.boss, WAITING);
-        let mut raid = Raid {
+        let mut raid = NecropolisRaid {
             struck: ctx.world.tick,
             ..Default::default()
         };
@@ -251,7 +239,7 @@ impl Necropolis {
         crate::game_loop::quests::timers::add(ctx.world, lair.name, WATCH, WATCH_MS, 0, 0, true);
     }
 
-    fn raid<'a>(&self, ctx: &'a mut QuestCtx) -> Option<&'a mut Raid> {
+    fn raid<'a>(&self, ctx: &'a mut QuestCtx) -> Option<&'a mut NecropolisRaid> {
         ctx.world.necropolis[self.0.index].as_mut()
     }
 

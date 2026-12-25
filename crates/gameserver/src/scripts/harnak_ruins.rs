@@ -11,9 +11,8 @@
 //! nothing was counted there; the rooms are told by their middle instead.
 //! Kills during the ten minutes took their clock off the screen.
 
-use rustc_hash::FxHashMap;
-
 use crate::game_loop::helpers::{instance_of, send_to_player};
+use crate::game_loop::npc::harnak_rooms::RoomId;
 use crate::game_loop::npc::spawn_scripts;
 use crate::game_loop::quests::{QuestCtx, QuestScript};
 use crate::game_loop::space::position::pos_of;
@@ -87,21 +86,6 @@ const DANGER_INCREASING: i32 = 1_802_322;
 const TOP_CENTER: i32 = 2;
 const UI_REMOVE: i32 = 1;
 const UI_NORNIL: i32 = 5;
-
-/// Floor and room, from 0.
-type RoomId = (usize, usize);
-
-#[derive(Default)]
-pub struct Room {
-    points: i32,
-    damage: i32,
-    stage: usize,
-    demonic: bool,
-}
-
-/// What goes on in the rooms where somebody has killed.
-#[derive(Default)]
-pub struct Rooms(FxHashMap<RoomId, Room>);
 
 fn group_name((floor, room): RoomId) -> String {
     format!("Harnak_Floor_{}_Room_{}", floor + 1, room + 1)

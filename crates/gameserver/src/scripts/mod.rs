@@ -776,6 +776,16 @@ mod zofan;
 use std::sync::Arc;
 
 use crate::game_loop::quests::{QuestRegistry, QuestScript};
+use crate::world::World;
+
+/// Put the scripts in a world fresh from `World::new`: the full registry
+/// ([`build_registry`]) and the engine's hooks ([`hooks::HOOKS`]). The boot
+/// passes it to `game_loop::spawn` (`GameThreadChannels::install_scripts`);
+/// the test fixtures and the bench world call it the same way.
+pub fn install(world: &mut World) {
+    world.quests = Arc::new(build_registry());
+    world.script_hooks = &hooks::HOOKS;
+}
 
 /// Java's `ScriptEngineManager.executeScriptList()` + the `Quest`
 /// constructor self-registration, collapsed into one boot-time list.

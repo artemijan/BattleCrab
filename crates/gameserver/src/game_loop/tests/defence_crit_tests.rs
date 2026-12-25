@@ -144,7 +144,7 @@ fn light_armor_mastery_is_armor_conditioned() {
     data.stat_bonus = crate::data::stat_bonus::StatBonus::load_from(DIST).into();
     data.item_data = dist::items_owned();
     data.skill_data = dist::skills_owned();
-    let world = World::new(link_tx, 7, 3, 0, data, db_tx);
+    let world = crate::game_loop::tests::new_world(link_tx, 7, 3, 0, data, db_tx);
 
     let mut chr = dummy_char(9702, "Light");
     chr.skills = vec![(233, 1, 0)];

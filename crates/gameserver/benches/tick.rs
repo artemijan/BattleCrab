@@ -25,7 +25,7 @@ const FIELD_PLAYERS: usize = 300;
 const FIRST_OID: i32 = 1_000_000;
 
 fn bench(c: &mut Criterion) {
-    let mut bw = api::dist_world();
+    let mut bw = api::dist_world(gameserver::scripts::install);
 
     // 100 town players in a 10×10 grid over the square.
     let mut cid: u32 = 1;

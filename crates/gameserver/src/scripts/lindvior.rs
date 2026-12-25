@@ -22,6 +22,7 @@
 
 use crate::game_loop::grand_boss;
 use crate::game_loop::helpers::{instance_of, is_dead, send_to_player};
+use crate::game_loop::npc::bosses::fight_state::LindviorFight;
 use crate::game_loop::npc::bosses::grand_boss::{LINDVIOR, LINDVIOR_LAIR};
 use crate::game_loop::quests::{QuestCtx, QuestScript};
 use crate::game_loop::skills::abnormal::is_blocked_from_actions;
@@ -267,22 +268,6 @@ const TASKS: [&str; 16] = [
     SHOUT,
 ];
 
-/// The fight going on at the altar.
-#[derive(Debug, Clone, Default)]
-pub struct Fight {
-    stage: i32,
-    /// In the order of [`GENERATOR_PLACES`].
-    generators: Vec<i32>,
-    active: [bool; 4],
-    charge: [i32; 4],
-    /// Lindvior, in the form he has now.
-    dragon: i32,
-    /// How many of [`MARKS`] are behind him.
-    marks: usize,
-    /// How long nobody has been there.
-    empty: u64,
-}
-
 fn stage(ctx: &QuestCtx) -> Option<i32> {
     ctx.world.lindvior.as_ref().map(|f| f.stage)
 }
@@ -337,7 +322,7 @@ fn say_all(ctx: &mut QuestCtx, lines: &[i32]) {
 
 /// The party, or channel, is in: the fight begins.
 fn begin(ctx: &mut QuestCtx) {
-    ctx.world.lindvior = Some(Fight::default());
+    ctx.world.lindvior = Some(LindviorFight::default());
     grand_boss::set_status(ctx.world, LINDVIOR, WAITING);
     for (event, seconds, repeating) in [(WATCH_TIMER, WATCH_SECONDS, true), (GENERATORS, 3, false)]
     {

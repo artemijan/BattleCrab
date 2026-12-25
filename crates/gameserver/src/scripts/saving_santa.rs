@@ -87,43 +87,6 @@ const MANY_BLESSINGS_TO_S1_WHO_SAVED_ME: i32 = 1_800_747;
 const LAST_SANTA_REWARD: &str = "LAST_SANTA_REWARD";
 const BETWEEN_VISITS_MS: i64 = 12 * 3_600_000;
 
-#[derive(Debug)]
-pub struct SavingSantaState {
-    santa_free: bool,
-    /// The next present is the big one.
-    jackpot: bool,
-    /// The turkey has challenged and not yet shown his hand.
-    open_for_challenge: bool,
-    /// What he is about to show.
-    choice: i32,
-    thomas: i32,
-    /// Account → when Santa last came.
-    visited: rustc_hash::FxHashMap<String, i64>,
-}
-
-impl Default for SavingSantaState {
-    fn default() -> Self {
-        Self {
-            santa_free: true,
-            jackpot: false,
-            open_for_challenge: false,
-            choice: 0,
-            thomas: 0,
-            visited: Default::default(),
-        }
-    }
-}
-
-#[cfg(test)]
-impl SavingSantaState {
-    pub(crate) fn is_open(&self) -> bool {
-        self.open_for_challenge
-    }
-    pub(crate) fn set_choice(&mut self, choice: i32) {
-        self.choice = choice;
-    }
-}
-
 /// `startEvent`: the trees heal and the turkey comes.
 pub(crate) fn start(world: &mut World) {
     timers::add(world, NAME, "SpecialTreeHeal", 5000, 0, 0, false);

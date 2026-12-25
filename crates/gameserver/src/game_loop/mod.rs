@@ -190,6 +190,9 @@ pub struct GameThreadChannels {
     pub cfg: crate::config::CombatConfig,
     /// `Security.ini`, for the authentication deadline.
     pub security: crate::config::SecurityConfig,
+    /// Puts the scripts in the new world (`scripts::install`), right after
+    /// `World::new`. Passed in, so that `game_loop` does not name `scripts`.
+    pub install_scripts: fn(&mut World),
 }
 
 /// Spawn the game thread. Returns its join handle so `main` can wait for the
@@ -218,6 +221,7 @@ fn run(shutdown: Shutdown, ch: GameThreadChannels) {
         starting_adena,
         cfg,
         security,
+        install_scripts,
     } = ch;
     let mut world = World::new(
         link_tx,
@@ -227,6 +231,7 @@ fn run(shutdown: Shutdown, ch: GameThreadChannels) {
         data,
         db_tx,
     );
+    install_scripts(&mut world);
     world.geo = geo;
     world.shutdown_signal = Some(shutdown.clone());
     world.path = path_tx;

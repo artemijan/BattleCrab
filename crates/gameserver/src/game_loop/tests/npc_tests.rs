@@ -1563,7 +1563,7 @@ fn spawns_real_dist_content() {
     let (link_tx, _link_rx) = tokio::sync::mpsc::unbounded_channel();
     let (db_tx, _db_rx) = tokio::sync::mpsc::unbounded_channel();
     let data = dist::game_data_owned();
-    let mut world = World::new(link_tx, 7, 3, 0, data, db_tx);
+    let mut world = crate::game_loop::tests::new_world(link_tx, 7, 3, 0, data, db_tx);
 
     let placed = spawn_all(&mut world);
     // Scripts add their own as the lines go in: each cocoon of the Fairy

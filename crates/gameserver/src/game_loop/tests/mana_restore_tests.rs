@@ -434,7 +434,7 @@ fn higher_mana_gain_grants_the_mana_charge_stat() {
     data.stat_bonus = crate::data::stat_bonus::StatBonus::load_from(DIST).into();
     data.item_data = dist::items_owned();
     data.skill_data = dist::skills_owned();
-    let world = World::new(link_tx, 7, 3, 0, data, db_tx);
+    let world = crate::game_loop::tests::new_world(link_tx, 7, 3, 0, data, db_tx);
 
     let bare = Player::from_char(&world.data, &dummy_char(6101, "Bare"));
     assert_eq!(

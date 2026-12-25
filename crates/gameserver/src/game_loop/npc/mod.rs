@@ -29,6 +29,7 @@ pub(crate) mod decoy;
 pub(crate) mod doors;
 pub(crate) mod doppelganger;
 pub(crate) mod fake_player;
+pub(crate) mod harnak_rooms;
 pub(crate) mod minions;
 pub(crate) mod mp_reward;
 pub(crate) mod object_info;

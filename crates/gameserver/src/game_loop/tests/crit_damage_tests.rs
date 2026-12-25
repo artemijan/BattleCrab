@@ -387,7 +387,7 @@ fn learned_crit_damage_passive_folds_into_stat_modifiers() {
     data.stat_bonus = crate::data::stat_bonus::StatBonus::load_from(DIST).into();
     data.item_data = dist::items_owned();
     data.skill_data = dist::skills_owned();
-    let world = World::new(link_tx, 7, 3, 0, data, db_tx);
+    let world = crate::game_loop::tests::new_world(link_tx, 7, 3, 0, data, db_tx);
 
     let bare = Player::from_char(&world.data, &dummy_char(4301, "Bare"));
     assert_eq!(

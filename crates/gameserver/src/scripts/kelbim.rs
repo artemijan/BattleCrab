@@ -15,6 +15,7 @@
 
 use crate::game_loop::grand_boss;
 use crate::game_loop::helpers::{instance_of, is_dead};
+use crate::game_loop::npc::bosses::fight_state::KelbimFight;
 use crate::game_loop::npc::bosses::grand_boss::{KELBIM, KELBIM_CASTLE};
 use crate::game_loop::npc::doors::set_door_by_id;
 use crate::game_loop::quests::{QuestCtx, QuestScript};
@@ -65,17 +66,6 @@ const TASKS: [&str; 5] = [BEGINS, COMES, WATCH, SHAKE, END];
 
 const SCRIPT: &str = "Kelbim";
 
-/// The fight in the Atelia Castle.
-#[derive(Debug, Clone, Default)]
-pub struct Fight {
-    /// Kelbim himself, 0 before he comes.
-    boss: i32,
-    /// How many of [`MARKS`] are behind him.
-    marks: usize,
-    /// How long nobody has struck him.
-    idle: u64,
-}
-
 fn raid(world: &World) -> Vec<i32> {
     let mut players = players_in_zone(world, KELBIM_CASTLE);
     players.retain(|&p| instance_of(world, p) == 0);
@@ -90,7 +80,7 @@ fn cancel(world: &mut World) {
 
 fn begin(ctx: &mut QuestCtx) {
     cancel(ctx.world);
-    ctx.world.kelbim = Some(Fight::default());
+    ctx.world.kelbim = Some(KelbimFight::default());
     grand_boss::set_status(ctx.world, KELBIM, WAITING);
     let minutes = ctx.world.cfg.grand_boss.kelbim_wait_minutes.max(0) as u64;
     ctx.add_timer(BEGINS, minutes * 60_000, 0, 0);

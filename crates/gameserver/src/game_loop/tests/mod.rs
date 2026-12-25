@@ -521,6 +521,28 @@ mod zones_tests;
 /// better in them than the full path.
 pub(super) use crate::data::dist;
 
+/// `World::new` with the scripts put in (`scripts::install`), as the boot
+/// builds it. Every fixture world starts here.
+pub(crate) fn new_world(
+    link: crate::loginlink::CommandTx,
+    max_characters_per_account: i32,
+    delete_days: i32,
+    starting_adena: i64,
+    data: GameData,
+    db: db::CmdTx,
+) -> World {
+    let mut world = World::new(
+        link,
+        max_characters_per_account,
+        delete_days,
+        starting_adena,
+        data,
+        db,
+    );
+    crate::scripts::install(&mut world);
+    world
+}
+
 fn test_world() -> (
     World,
     db::CmdTx,
@@ -529,7 +551,8 @@ fn test_world() -> (
 ) {
     let (link_tx, link_rx) = tokio::sync::mpsc::unbounded_channel();
     let (db_tx, db_rx) = tokio::sync::mpsc::unbounded_channel();
-    let mut world = World::new(link_tx, 7, 3, 0, GameData::for_test(), db_tx.clone());
+    let mut world =
+        crate::game_loop::tests::new_world(link_tx, 7, 3, 0, GameData::for_test(), db_tx.clone());
     apply_dist_general_config(&mut world);
     // See `FloodProtectorsConfig::disabled`: fixtures drive a whole interaction
     // from a single game tick, which the shipped 1 s `Transaction` window would
@@ -545,7 +568,7 @@ fn test_world() -> (
 /// this dist runs, so leaving it out changes what the fixture measures rather
 /// than failing it.
 ///
-/// It is a function because there are three `World::new` sites in these
+/// It is a function because there are three `new_world` sites in these
 /// fixtures and only one used to set any of this. `MultipleItemDrop` is the key
 /// that proved the point: wiring it broke two tests through the one path that
 /// had the block, and a third through a path that did not.
@@ -1327,7 +1350,7 @@ async fn character_create_inserts_into_real_schema() {
         skill_check: crate::data::SkillCheckSettings::default(),
         default_access_level: 0,
     };
-    let mut world = World::new(link_tx, 7, 3, 0, data, db_tx);
+    let mut world = crate::game_loop::tests::new_world(link_tx, 7, 3, 0, data, db_tx);
     apply_dist_general_config(&mut world);
     // As in `test_world`: fixtures drive a whole interaction from one tick.
     world.cfg.flood_protector = crate::config::FloodProtectorsConfig::disabled();
@@ -1763,7 +1786,7 @@ fn cast_test_world() -> (World, db::CmdRx, UnboundedReceiver<LoginLinkCommand>) 
         ..base
     });
 
-    let mut world = World::new(link_tx, 7, 3, 0, data, db_tx.clone());
+    let mut world = crate::game_loop::tests::new_world(link_tx, 7, 3, 0, data, db_tx.clone());
     apply_dist_general_config(&mut world);
     // As in `test_world`: fixtures drive a whole interaction from one tick.
     world.cfg.flood_protector = crate::config::FloodProtectorsConfig::disabled();
