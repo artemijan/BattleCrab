@@ -226,21 +226,26 @@ pub(crate) fn handle_move_to_location(world: &mut World, client_id: u32, body: &
     // or mid-swing, `isCastingNow || isAttackingNow`) is rejected with
     // ActionFailed (the cast/swing is NOT aborted) but saved as the next
     // intention (`saveNextIntention`), replayed when the cast stops
-    // (`stop_casting`) or the swing ends (`AttackFinish`). The click also
-    // displaces a pending attack loop — afterwards the player moves, not
-    // swings.
+    // (`stop_casting`) or the swing ends (`AttackFinish` / the think's
+    // `onActionReadyToAct`), which then sets MOVE_TO. `setIntention` stops a
+    // running follow first. The standing intention is left as it is: mid-swing
+    // the `Intent` stays (an attack's loop waits for the replay); mid-cast the
+    // intention is CAST and the `Intent` the port keeps is the one the cast
+    // would resume, Java's `_nextIntention`, which the saved move overwrites.
     let mid_swing = world
         .objects
         .get_component::<components::combat::AttackState>(&object_id)
         .is_some_and(|st| st.attack_end_tick > world.tick);
-    if mid_swing
-        || world
-            .objects
-            .has_component::<components::combat::Casting>(&object_id)
-    {
-        world
-            .objects
-            .remove_component::<components::combat::Intent>(&object_id);
+    let casting = world
+        .objects
+        .has_component::<components::combat::Casting>(&object_id);
+    if mid_swing || casting {
+        crate::game_loop::combat::stop_follow(world, object_id);
+        if casting {
+            world
+                .objects
+                .remove_component::<components::combat::Intent>(&object_id);
+        }
         world.objects.add_components(
             &object_id,
             components::combat::QueuedAction::Move {

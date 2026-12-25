@@ -586,6 +586,35 @@ pub(crate) fn player_combat_tick(world: &mut World) {
             ids.push(p.object_id)
         });
     for object_id in ids {
+        // A move clicked mid-swing (`saveNextIntention(MOVE_TO)`) left the
+        // intention standing: nothing thinks about it until the swing ends,
+        // and then `onActionReadyToAct` replays the move before the think, so
+        // the attack's target dying with the swing does not drop it.
+        if matches!(
+            world
+                .objects
+                .get_component::<components::combat::QueuedAction>(&object_id),
+            Some(components::combat::QueuedAction::Move { .. })
+        ) && !world
+            .objects
+            .has_component::<components::combat::Casting>(&object_id)
+            && !helpers::is_dead(world, object_id)
+        {
+            if world
+                .objects
+                .get_component::<components::combat::AttackState>(&object_id)
+                .is_some_and(|st| st.attack_end_tick > world.tick)
+            {
+                continue;
+            }
+            run_queued_action(world, object_id, false);
+            if !world
+                .objects
+                .has_component::<components::combat::Intent>(&object_id)
+            {
+                continue;
+            }
+        }
         match world
             .objects
             .get_component::<components::combat::Intent>(&object_id)
@@ -990,7 +1019,52 @@ pub(crate) fn keep_leaving_cast_target_spot(world: &mut World, object_id: i32) {
 /// whose running cast aims at it, or whose CAST intention does, for an
 /// object leaving the world (despawn, decay, a ground item taken, a
 /// teleport's `decayMe`).
-pub(crate) fn players_forget_object(world: &mut World, object_id: i32) {
+///
+/// `cast_view_region` is the region an NPC leaves from. Java's
+/// `removeVisibleObject` notifies only the creatures in its surrounding
+/// regions, so a CAST intention aimed at the NPC from out of view keeps it in
+/// `_castTarget`, standing at its last spot: that holder gets the spot as its
+/// [`components::combat::CastTargetLastSeen`] and no forget, and its walk
+/// goes on there (the follow, with its 3000 give-up), where `doCast` refuses
+/// the gone target. Other holders forget wherever they are.
+pub(crate) fn players_forget_object(
+    world: &mut World,
+    object_id: i32,
+    cast_view_region: Option<crate::world::RegionKey>,
+) {
+    let mut kept: Vec<i32> = Vec::new();
+    if let Some(region) = cast_view_region
+        && let Some(target) = combatant(world, object_id)
+    {
+        world
+            .objects
+            .for_each_mut::<(&crate::model::Player, &components::combat::Intent)>(|(p, i)| {
+                if matches!(i.0, PlayerIntent::Cast { target_object_id, .. } if target_object_id == object_id)
+                {
+                    kept.push(p.object_id);
+                }
+            });
+        kept.retain(|&holder| {
+            position::region_cell_of(world, holder)
+                .is_some_and(|r| !crate::world::regions_adjacent(region, r))
+                && !world
+                    .objects
+                    .get_component::<components::combat::Casting>(&holder)
+                    .is_some_and(|c| c.0.target_object_id == object_id)
+        });
+        for &holder in &kept {
+            world.objects.add_components(
+                &holder,
+                components::combat::CastTargetLastSeen {
+                    target_object_id: object_id,
+                    x: target.x,
+                    y: target.y,
+                    z: target.z,
+                    collision_radius: target.collision_radius,
+                },
+            );
+        }
+    }
     let mut holders: Vec<i32> = Vec::new();
     world
         .objects
@@ -1023,7 +1097,7 @@ pub(crate) fn players_forget_object(world: &mut World, object_id: i32) {
             }
         });
     for holder in holders {
-        if holder != object_id {
+        if holder != object_id && !kept.contains(&holder) {
             player_forget_object(world, holder, object_id);
         }
     }
@@ -1960,15 +2034,14 @@ fn player_follow_think(world: &mut World, object_id: i32) {
 
 /// `CreatureFollowTaskManager.follow(player, -1)`: a fresh `Rnd.get(50, 100)`
 /// range measured centre to centre in 3D; outside it, `moveToPawn` back to
-/// that range; the target gone or more than 3000 away sets IDLE.
+/// that range; the target gone or more than 3000 away sets IDLE
+/// (`setIntention(IDLE)`: the walk stops with the intention).
 fn player_follow_pass(world: &mut World, object_id: i32, target_object_id: i32) {
     let (Some(actor), Some(target)) = (
         combatant(world, object_id),
         combatant(world, target_object_id),
     ) else {
-        world
-            .objects
-            .remove_component::<components::combat::Intent>(&object_id);
+        set_player_idle_intention(world, object_id);
         return;
     };
     let range = world.draw_range(50, 100);
@@ -1982,9 +2055,7 @@ fn player_follow_pass(world: &mut World, object_id: i32, target_object_id: i32) 
         return;
     }
     if distance_3d > FOLLOW_ABANDON_DISTANCE {
-        world
-            .objects
-            .remove_component::<components::combat::Intent>(&object_id);
+        set_player_idle_intention(world, object_id);
         return;
     }
     chase_pawn(world, object_id, target_object_id, &target, range);
@@ -2227,6 +2298,13 @@ pub(crate) fn run_queued_action(world: &mut World, object_id: i32, after_cast: b
             let Some(cur) = maybe_position(world, object_id) else {
                 return;
             };
+            // `setIntention(MOVE_TO)`: `stopFollow()`, then
+            // `changeIntention(MOVE_TO)` replaces the intention a mid-swing
+            // click left standing.
+            stop_follow(world, object_id);
+            world
+                .objects
+                .remove_component::<components::combat::Intent>(&object_id);
             position::intention_move_to(world, client_id, object_id, cur, (x, y, z));
         }
         QueuedAction::Skill {

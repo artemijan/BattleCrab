@@ -78,8 +78,8 @@ fn move_click_during_cast_is_queued_and_replayed_when_cast_stops() {
 }
 
 /// A move click mid-swing waits out the swing (Java `onIntentionMoveTo`'s
-/// `isAttackingNow` branch) and starts at swing end via `AttackFinish` —
-/// which must fire even though the click dropped the attack intent.
+/// `isAttackingNow` branch) and starts at swing end via `AttackFinish`; the
+/// attack intention stands until then.
 #[test]
 fn move_click_mid_swing_defers_to_swing_end() {
     use crate::game_loop;
@@ -117,8 +117,11 @@ fn move_click_mid_swing_defers_to_swing_end() {
         "no move mid-swing"
     );
     assert!(
-        !world.objects.has_component::<Intent>(&3001),
-        "move click ends the attack loop"
+        matches!(
+            world.objects.get_component::<Intent>(&3001),
+            Some(Intent(model::PlayerIntent::Attack { .. }))
+        ),
+        "the attack intention stands until the saved move replays"
     );
     assert!(matches!(
         world.objects.get_component::<QueuedAction>(&3001),
@@ -132,6 +135,10 @@ fn move_click_mid_swing_defers_to_swing_end() {
         .get_component::<Movement>(&3001)
         .expect("move started at swing end");
     assert_eq!((mv.0.dest_x, mv.0.dest_y), (500, 0));
+    assert!(
+        !world.objects.has_component::<Intent>(&3001),
+        "MOVE_TO replaced the attack"
+    );
 }
 
 /// `MoveToLocation` starts a move: `move_data` is set, a

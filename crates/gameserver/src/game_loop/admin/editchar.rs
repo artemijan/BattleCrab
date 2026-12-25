@@ -770,13 +770,24 @@ const SETTABLE_STATS: [(crate::model::stats::Stat, &str, &str); 14] = {
 };
 
 /// `player.getAI().getIntention().name()` read off the port's player state:
-/// the queued intent (attack / cast / interact / pick-up), else following,
-/// moving, sitting (`REST`), else `IDLE`. A player's AI is never `ACTIVE`:
-/// it starts `IDLE` (`AbstractAI._intention`), and `PlayerAI.onIntentionActive`
+/// a cast in flight (`CAST`, `useMagic`'s intention; the port keeps the one
+/// the cast resumes as the `Intent`), else the standing intent (attack /
+/// cast / interact / pick-up / follow), else the ordered walk (`MOVE_TO`,
+/// [`crate::game_loop::space::position::is_move_to_intention`]), sitting
+/// (`REST`), else `IDLE`. A follow or a walk no intention ordered is not an
+/// intention of its own: a walk-to-cast's follow left running and a move the
+/// AI made show the intention as it is. A player's AI is never `ACTIVE`: it
+/// starts `IDLE` (`AbstractAI._intention`), and `PlayerAI.onIntentionActive`
 /// is `setIntention(IDLE)`, so every `setIntention(ACTIVE)` that ends a move
 /// (`onActionArrived`), a teleport or a lost target lands on `IDLE` too.
-fn player_intention_name(world: &World, oid: i32) -> &'static str {
+pub(crate) fn player_intention_name(world: &World, oid: i32) -> &'static str {
     use crate::model::PlayerIntent;
+    if world
+        .objects
+        .has_component::<components::combat::Casting>(&oid)
+    {
+        return "CAST";
+    }
     if let Some(intent) = world
         .objects
         .get_component::<components::combat::Intent>(&oid)
@@ -789,16 +800,7 @@ fn player_intention_name(world: &World, oid: i32) -> &'static str {
             PlayerIntent::Follow { .. } => "FOLLOW",
         };
     }
-    if world
-        .objects
-        .has_component::<components::space::Following>(&oid)
-    {
-        return "FOLLOW";
-    }
-    if world
-        .objects
-        .has_component::<components::space::Movement>(&oid)
-    {
+    if crate::game_loop::space::position::is_move_to_intention(world, oid) {
         return "MOVE_TO";
     }
     if world

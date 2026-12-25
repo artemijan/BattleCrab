@@ -29,7 +29,7 @@ mod character;
 mod clan_hall;
 pub(crate) mod cursed_weapons;
 pub(crate) mod debug_draw;
-mod editchar;
+pub(crate) mod editchar;
 pub(crate) mod effects;
 mod events;
 mod fences;

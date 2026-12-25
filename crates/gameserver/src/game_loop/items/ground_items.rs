@@ -495,7 +495,7 @@ pub(crate) fn despawn_ground_item(
     world.ground_item_regions.remove(&region, item_oid);
     // `removeVisibleObject`: a player walking to pick it up forgets it
     // (`FORGET_OBJECT` → IDLE) before its selection is released.
-    crate::game_loop::combat::players_forget_object(world, item_oid);
+    crate::game_loop::combat::players_forget_object(world, item_oid, None);
     crate::game_loop::combat::target::release_target_holders(world, item_oid);
     broadcast::broadcast_near_region_in(
         world,
