@@ -568,7 +568,7 @@ pub(crate) fn handle_cast_end(world: &mut World, player_object_id: i32, cast_seq
         return;
     };
     let (skill_id, target, shift) = (cast.skill_id, cast.target_object_id, cast.shift);
-    let skill_level = cast.skill_level;
+    let (skill_level, skill_sub_level) = (cast.skill_level, cast.skill_sub_level);
     // `caster.getAI().getNextIntention() == null`: whatever the player asked
     // for during the cast runs from `stop_casting` and is not overridden.
     let next_intention = world
@@ -587,6 +587,7 @@ pub(crate) fn handle_cast_end(world: &mut World, player_object_id: i32, cast_seq
         target,
         skill_id,
         skill_level,
+        skill_sub_level,
         shift,
     );
 }
@@ -599,30 +600,44 @@ pub(crate) fn resume_action_after_cast_for_test(
     target_oid: i32,
     skill_id: i32,
     skill_level: i32,
+    skill_sub_level: i32,
     shift: bool,
 ) {
-    resume_action_after_cast(world, caster_oid, target_oid, skill_id, skill_level, shift);
+    resume_action_after_cast(
+        world,
+        caster_oid,
+        target_oid,
+        skill_id,
+        skill_level,
+        skill_sub_level,
+        shift,
+    );
 }
 
-/// `SkillCaster.finishSkill`'s next-action block — see the call site.
+/// `SkillCaster.finishSkill`'s next-action block — see the call site. The
+/// skill is the finished cast's own instance (`_skill`): its id, level and
+/// enchant sub-level.
 fn resume_action_after_cast(
     world: &mut World,
     caster_oid: i32,
     target_oid: i32,
     skill_id: i32,
     skill_level: i32,
+    skill_sub_level: i32,
     shift: bool,
 ) {
     use crate::model::skill::NextAction;
 
-    let Some(next) = world
+    let Some(skill) = world
         .data
         .skill_data
-        .get(skill_id, skill_level)
-        .map(|s| s.next_action)
+        .get_enchanted(skill_id, skill_level, skill_sub_level)
+        .or_else(|| world.data.skill_data.get(skill_id, skill_level))
+        .cloned()
     else {
         return;
     };
+    let next = skill.next_action;
     if next == NextAction::None {
         return;
     }
@@ -658,22 +673,9 @@ fn resume_action_after_cast(
         // think, which walks or runs `doCast`, so a refusal there is
         // `castSkill`'s (bare `ActionFailed` for the reuse, then IDLE). The
         // skill is the cast's own instance (`_skill`) — a stance variant and
-        // an enchant included.
+        // an enchant included, even one changed during the cast.
         NextAction::Cast => {
-            let sub_level = world
-                .objects
-                .get_component::<crate::model::components::skills::SkillEnchants>(&caster_oid)
-                .and_then(|e| e.0.get(&skill_id).copied())
-                .unwrap_or(0);
-            let skill = world
-                .data
-                .skill_data
-                .get_enchanted(skill_id, skill_level, sub_level)
-                .or_else(|| world.data.skill_data.get(skill_id, skill_level))
-                .cloned();
-            if let (Some(client_id), Some(skill)) =
-                (helpers::client_for_player(world, caster_oid), skill)
-            {
+            if let Some(client_id) = helpers::client_for_player(world, caster_oid) {
                 super::request::set_cast_intention(
                     world, client_id, caster_oid, &skill, target_oid, false, false,
                 );

@@ -663,7 +663,8 @@ pub(crate) fn update_region(world: &mut World, object_id: i32) {
     // `EVT_FORGET_OBJECT` at the mover's own AI for what dropped out of its
     // block, ahead of its `setTarget(null)` as in Java: a cast aimed there is
     // aborted (gated on nothing being selected) and an AI target (attack,
-    // interact, follow, pick-up) out of sight sets the player IDLE.
+    // interact, follow, pick-up, a followed cast target) out of sight sets the
+    // player IDLE.
     let cast_aim = world
         .objects
         .get_component::<crate::model::components::combat::Casting>(&object_id)

@@ -65,7 +65,7 @@ fn a_next_action_cast_recasts_without_use_magic() {
     assert!(crate::game_loop::skills::cast::known_skill_level(&world, 3001, 15484).is_none());
 
     crate::game_loop::skills::cast::resume_action_after_cast_for_test(
-        &mut world, 3001, npc_oid, 15484, 1, false,
+        &mut world, 3001, npc_oid, 15484, 1, 0, false,
     );
 
     assert!(
@@ -88,7 +88,7 @@ fn a_next_action_cast_out_of_range_walks_then_casts() {
     spawn_targeted_monster(&mut world, &mut a_rx, npc_oid, 1_200);
 
     crate::game_loop::skills::cast::resume_action_after_cast_for_test(
-        &mut world, 3001, npc_oid, 15484, 1, false,
+        &mut world, 3001, npc_oid, 15484, 1, 0, false,
     );
     assert!(matches!(
         world.objects.get_component::<Intent>(&3001),
@@ -107,35 +107,4 @@ fn a_next_action_cast_out_of_range_walks_then_casts() {
             .get_component::<Casting>(&3001)
             .is_some_and(|c| c.0.skill_id == 15484)
     );
-}
-
-/// A cast target that leaves the world mid-walk: the leg in flight is walked
-/// out, then the arrival's `doCast` fails silently — `ActionFailed` and IDLE.
-#[test]
-fn a_cast_target_gone_mid_walk_is_walked_to_then_fails() {
-    let (mut world, _db, _l) = combat_test_world();
-    let mut a_rx = ingame_caster(&mut world, 1, 3001, 0, 0);
-    let npc_oid = NPC_OID + 3_804;
-    spawn_targeted_monster(&mut world, &mut a_rx, npc_oid, 700);
-
-    handle_request_magic_skill_use(&mut world, 1, &magic_skill_use_body(1177, false));
-    assert!(crate::game_loop::space::position::is_moving(&world, 3001));
-    crate::game_loop::npc::despawn_npc_by_oid(&mut world, npc_oid);
-    assert!(crate::game_loop::space::position::maybe_position(&world, npc_oid).is_none());
-    drain(&mut a_rx);
-
-    crate::game_loop::combat::player_cast_think(&mut world, 3001);
-    assert!(
-        world.objects.has_component::<Intent>(&3001),
-        "the walk goes on"
-    );
-    assert_eq!(count(&drain(&mut a_rx), opcodes::ACTION_FAIL), 0);
-
-    arrive_and_think(&mut world, 3001, 600);
-
-    let pkts = drain(&mut a_rx);
-    assert_eq!(count(&pkts, opcodes::SYSTEM_MESSAGE), 0);
-    assert_eq!(count(&pkts, opcodes::ACTION_FAIL), 1);
-    assert!(!world.objects.has_component::<Intent>(&3001));
-    assert!(!world.objects.has_component::<Casting>(&3001));
 }

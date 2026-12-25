@@ -852,9 +852,12 @@ fn use_item_skills(world: &mut World, client_id: u32, object_id: i32, item_objec
                 }
                 continue;
             }
-            // `useMagic` → `SkillCaster.checkUseConditions`.
-            // The message, then `doCast`'s `ActionFailed`.
-            if skills::cast::refused_on_air_ship(world, client_id, object_id, &skill) {
+            // `useMagic` → `SkillCaster.checkUseConditions`: the air ship and
+            // the event leg (an escape scroll in TvT). The message, then
+            // `doCast`'s `ActionFailed`.
+            if skills::cast::refused_on_air_ship(world, client_id, object_id, &skill)
+                || skills::cast::refused_on_event(world, client_id, object_id, &skill)
+            {
                 helpers::send_action_failed(world, client_id);
                 continue;
             }

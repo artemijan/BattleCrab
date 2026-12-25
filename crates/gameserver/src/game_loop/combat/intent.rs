@@ -845,7 +845,10 @@ pub(crate) fn cast_target_reachable(world: &World, object_id: i32, target_object
 
 /// The object a player's AI holds as its target (`AbstractAI.getTarget()`):
 /// the attack, interact, follow or pick-up intention's. A cast's target is
-/// the AI's cast target instead (`setCastTarget`), so it is not one.
+/// the AI's cast target instead (`setCastTarget`), so it is one only once the
+/// walk to it follows it: `maybeMoveToPawn`'s `startFollow(target, offset)`
+/// runs `setTarget(target)`. A walk-to-cast whose creature target leaves the
+/// world is then ended by `onActionForgetObject` at once (stop, IDLE).
 pub(crate) fn ai_target(world: &World, object_id: i32) -> Option<i32> {
     match world
         .objects
@@ -856,7 +859,13 @@ pub(crate) fn ai_target(world: &World, object_id: i32) -> Option<i32> {
         | PlayerIntent::Interact { target_object_id }
         | PlayerIntent::Follow { target_object_id } => Some(target_object_id),
         PlayerIntent::PickUp { item_object_id } => Some(item_object_id),
-        PlayerIntent::Cast { .. } => None,
+        PlayerIntent::Cast {
+            target_object_id, ..
+        } => world
+            .objects
+            .get_component::<components::space::Following>(&object_id)
+            .is_some_and(|f| f.target_object_id == target_object_id)
+            .then_some(target_object_id),
     }
 }
 
@@ -1646,11 +1655,13 @@ pub(crate) fn player_cast_think(world: &mut World, object_id: i32) {
     // one `in_cast_range` applies, so arriving here means `castSkill`'s range
     // test passes too.
     //
-    // A cast target that has left the world: Java keeps the object, its last
-    // coordinates with it, so the walk goes on to where it was and `doCast`
-    // then refuses it. The port has no position left to aim at, but the leg
-    // in flight was aimed there by the last think: it is walked out, and the
-    // arrival's `doCast` fails the same way (`ActionFailed`, IDLE).
+    // A cast target that has left the world: a walk that followed it was
+    // ended by the forget ([`ai_target`]). One that did not (the caster was
+    // rooted, or in a non-combat form) still holds the CAST: Java keeps the
+    // object and its last coordinates, so it would walk there once free and
+    // `doCast` would then refuse it. The port has no position left to aim
+    // at: a running walk is walked out, and `doCast` fails the same way
+    // (`ActionFailed`, IDLE).
     let walking = if maybe_position(world, target_object_id).is_some() {
         maybe_move_to_pawn_oid(world, object_id, target_object_id, skill.cast_range)
     } else {

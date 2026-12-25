@@ -398,9 +398,11 @@ pub(crate) fn use_magic_on(
         );
         return;
     }
-    // `Player.useMagic`'s toggle branch, ahead of every other check: recasting
-    // a live toggle switches it **off** and casts nothing; otherwise a toggle
-    // in a group first stops the others in that group, then casts normally.
+    // `Player.useMagic`'s toggle branch: recasting a live toggle switches it
+    // **off** and casts nothing; otherwise a toggle in a group first stops the
+    // others in that group, then goes on like any skill — the target handler,
+    // `checkCondition`, the queue, `setIntention(CAST)` and `doCast`, whose
+    // `SkillCaster.run` triggers it at once ([`do_cast`]).
     //
     // A necessary toggle (`isNecessaryToggle()` — the Borna and elemental/
     // Holy/Dark Stances) is the exception to the first half: recasting it
@@ -440,67 +442,14 @@ pub(crate) fn use_magic_on(
                 crate::game_loop::skills::effects::handle_buff_expire(world, object_id, sibling);
             }
         }
-        // "Check if the player uses Fake Death skill. Note: do not check this
-        // before TOGGLE reset."
-        if helpers::is_fake_death(world, object_id) {
-            helpers::send_action_failed(world, client_id);
-            return;
-        }
-        // `SkillCaster.run`'s instant-cast short circuit: a toggle is never
-        // "launched" — no cast bar, no launch/finish phases, no `Casting`
-        // component. It goes straight to `triggerCast`, so the effect is live
-        // the moment the client asks for it.
-        //
-        // Toggles are `targetType NONE` (the caster) on this dist, so the
-        // target resolution the phased path does is just `object_id`. The
-        // refusals' trailing `ActionFailed` is `doCast`'s.
-        if olympiad_held_back(world, object_id, object_id, &skill) {
-            helpers::send_action_failed(world, client_id);
-            return;
-        }
-        if refused_blocked_in_olympiad(world, client_id, object_id, &skill)
-            || refused_in_sayune_zone(world, client_id, object_id)
-            || refused_on_air_ship(world, client_id, object_id, &skill)
-        {
-            helpers::send_action_failed(world, client_id);
-            return;
-        }
-        // `MagicSkillUse` with a 0 cast time — the client plays the toggle's
-        // animation without drawing a cast bar. `triggerCast` sends it with
-        // no reuse (`new MagicSkillUse(…, 0, 0)`: group -1, delay 0). The
-        // `TG`/`AU` variants are `isNotBroadcastable()` and send nothing.
-        if !skill.not_broadcastable
-            && let (Some(caster), Some(pos)) = (
-                world.objects.get_component::<Player>(&object_id),
-                maybe_position(world, object_id),
-            )
-        {
-            let pkt = server_packets::magic_skill_use(
-                caster,
-                &pos,
-                (object_id, pos.x, pos.y, pos.z),
-                world
-                    .objects
-                    .get_component::<crate::model::components::space::GroundSkillTarget>(&object_id)
-                    .map(|g| (g.x, g.y, g.z)),
-                skill.id,
-                skill.level,
-                0,
-                -1,
-                0,
-            );
-            broadcast::broadcast_including_self(world, object_id, &pkt);
-        }
-        apply_skill_effects(world, object_id, object_id, &skill);
-        set_skill_reuse(world, object_id, &skill);
-        helpers::send_action_failed(world, client_id);
-        return;
     } else if !matches!(
         skill.operate_type,
         OperateType::Active | OperateType::Channeling
     ) {
         return;
     }
+    // "Check if the player uses Fake Death skill. Note: do not check this
+    // before TOGGLE reset."
     if helpers::is_fake_death(world, object_id) {
         helpers::send_action_failed(world, client_id);
         return;
@@ -766,6 +715,30 @@ pub(crate) fn do_cast(
         crate::game_loop::combat::set_player_idle_intention(world, object_id);
         return;
     };
+    if skill.operate_type == OperateType::Toggle {
+        trigger_toggle(world, object_id, skill, target_oid);
+        // A toggle never finishes casting, so `stopCasting`'s
+        // `FINISH_CASTING` never comes and the CAST intention is left
+        // standing: the interrupted action `PlayerAI.changeIntention` saved
+        // for a good skill is never resumed (the player stops attacking), and
+        // the next think (the end of a walk) runs `doCast` again. J, fixed:
+        // the trigger is the cast's end — `onActionFinishCasting` resumes the
+        // saved intention (the port leaves it in place) or, for an offensive
+        // toggle (no saved intention) or a saved CAST, goes IDLE.
+        let ends_intention = skill.is_bad()
+            || matches!(
+                world
+                    .objects
+                    .get_component::<components::combat::Intent>(&object_id),
+                Some(components::combat::Intent(
+                    crate::model::PlayerIntent::Cast { .. }
+                ))
+            );
+        if ends_intention {
+            crate::game_loop::combat::set_player_idle_intention(world, object_id);
+        }
+        return;
+    }
     // Past every reject: this cast is now the player's order — a walk-to-cast
     // still in flight is superseded.
     crate::game_loop::combat::stop_follow(world, object_id);
@@ -789,6 +762,48 @@ pub(crate) fn do_cast(
     {
         cast.0.shift = shift;
     }
+}
+
+/// `SkillCaster.run`'s instant-cast short circuit for a toggle: it is never
+/// "launched" — no `startCasting` (so no initial MP is taken, no cast bar, no
+/// `Casting` component), no `stopCasting` — but goes straight to
+/// `triggerCast`, so the effect is live the moment `doCast` lets it through.
+/// No `ActionFailed` follows a toggle that went on.
+fn trigger_toggle(
+    world: &mut World,
+    object_id: i32,
+    skill: &crate::model::skill::Skill,
+    target_oid: i32,
+) {
+    // `MagicSkillUse` with a 0 cast time — the client plays the toggle's
+    // animation without drawing a cast bar. `triggerCast` sends it with no
+    // reuse (`new MagicSkillUse(…, 0, 0)`: group -1, delay 0). The `TG`/`AU`
+    // variants are `isNotBroadcastable()` and send nothing.
+    if !skill.not_broadcastable
+        && let (Some(caster), Some(pos), Some((tx, ty, tz, _))) = (
+            world.objects.get_component::<Player>(&object_id),
+            maybe_position(world, object_id),
+            target_state(world, target_oid),
+        )
+    {
+        let pkt = server_packets::magic_skill_use(
+            caster,
+            &pos,
+            (target_oid, tx, ty, tz),
+            world
+                .objects
+                .get_component::<crate::model::components::space::GroundSkillTarget>(&object_id)
+                .map(|g| (g.x, g.y, g.z)),
+            skill.id,
+            skill.level,
+            0,
+            -1,
+            0,
+        );
+        broadcast::broadcast_including_self(world, object_id, &pkt);
+    }
+    apply_skill_effects(world, object_id, target_oid, skill);
+    set_skill_reuse(world, object_id, skill);
 }
 
 /// `SkillCaster.castSkill`'s refusals, in Java's order, each with only the
@@ -910,14 +925,15 @@ fn cast_skill(
     }
     // The player block: an observer is refused with no packet; then the
     // Olympiad-blocked skill, the Sayune zone, the air ship, fame and clan
-    // reputation, each with its message alone. Its closing reuse check
+    // reputation, each with its message alone. Its reuse check
     // (`S1_IS_NOT_AVAILABLE…`) cannot fire: `isSkillDisabled` above has
-    // refused a skill on reuse already.
+    // refused a skill on reuse already. Then the event leg.
     if is_observer(world, object_id)
         || refused_blocked_in_olympiad(world, client_id, object_id, skill)
         || refused_in_sayune_zone(world, client_id, object_id)
         || refused_on_air_ship(world, client_id, object_id, skill)
         || refused_for_fame_or_clan_reputation(world, client_id, object_id, skill)
+        || refused_on_event(world, client_id, object_id, skill)
     {
         return None;
     }
@@ -1064,6 +1080,28 @@ pub(crate) fn refused_on_air_ship(
             server_packets::sm_ids::S1_CANNOT_BE_USED_DUE_TO_UNSUITABLE_TERMS,
             &[skill.name_param()],
         ),
+    );
+    true
+}
+
+/// `checkUseConditions`' closing "Events" leg: a player in an event
+/// (`isOnEvent()` — the TvT and Ceremony of Chaos participants) may not use a
+/// teleport skill, told so in free text; the `ActionFailed` is `doCast`'s.
+/// Java's team check on hostile skills below it is commented out.
+pub(crate) fn refused_on_event(
+    world: &World,
+    client_id: u32,
+    object_id: i32,
+    skill: &crate::model::skill::Skill,
+) -> bool {
+    if !skill.has_teleport_effect() || !crate::game_loop::events::tvt::is_on_event(world, object_id)
+    {
+        return false;
+    }
+    helpers::send_message(
+        world,
+        client_id,
+        &format!("You cannot use {} while attending an event.", skill.name),
     );
     true
 }

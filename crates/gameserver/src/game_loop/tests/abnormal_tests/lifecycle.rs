@@ -88,7 +88,7 @@ fn finishing_a_next_action_cast_starts_the_attack_intent() {
     };
     assert_eq!(intent_target(&world), None, "not attacking to begin with");
 
-    resume_action_after_cast_for_test(&mut world, CASTER, mob, 9450, 1, false);
+    resume_action_after_cast_for_test(&mut world, CASTER, mob, 9450, 1, 0, false);
 
     assert_eq!(
         intent_target(&world),
@@ -110,7 +110,7 @@ fn a_shift_cast_next_action_attack_does_not_start_the_attack() {
     strike.next_action = model::skill::NextAction::Attack;
     world.data.skill_data.insert_for_test(strike);
 
-    resume_action_after_cast_for_test(&mut world, CASTER, mob, 9450, 1, true);
+    resume_action_after_cast_for_test(&mut world, CASTER, mob, 9450, 1, 0, true);
 
     let attacking = world
         .objects
@@ -145,7 +145,7 @@ fn finishing_a_next_action_cast_casts_the_skill_again() {
             .map(|c| (c.0.skill_id, c.0.target_object_id))
     };
 
-    resume_action_after_cast_for_test(&mut world, CASTER, mob, 9451, 1, false);
+    resume_action_after_cast_for_test(&mut world, CASTER, mob, 9451, 1, 0, false);
     assert_eq!(casting(&world), Some((9451, mob)), "cast again");
 
     // A move clicked during the cast wins over the repeat.
