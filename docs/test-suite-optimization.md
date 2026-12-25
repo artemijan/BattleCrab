@@ -111,5 +111,5 @@ C, B1 and B2 done. Local full suite, same machine, warm snapshots:
 - B1: `GameData` catalogues are `data::catalogue::Catalogue<T>` (an `Arc` in the server, copy on write); fixtures hand out handles, not clones.
 - B2: one snapshot file per catalogue, decoded on a test's first read.
 
-Left: B3 (zero-copy snapshots) not approved; the ~20 ms datapack fingerprint walk per process; the 9 min CI compile.
+Left: B3 (zero-copy snapshots) skipped by the user 2026-12-25; the ~20 ms datapack fingerprint walk per process; the 9 min CI compile.
 

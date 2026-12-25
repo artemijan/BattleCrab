@@ -24,8 +24,6 @@ need an audit first. V items come first in each group.
 
 ## Network/packets
 
-- [ ] **V** Client check: the summon-type byte now follows Java (servitor 1, pet 2); confirm the pet/servitor windows and party summon rows — round14-summons-pets §1.1, round23-backlog-net-b §17
-- [ ] **V** Client check: type-1 `ExShowScreenMessage` (TvT banners, Sibi coin line) and the SystemMessage byte parameter (type 20, CoC countdown) — round14-npc-dialogs-messages §6, round23-backlog-net-b §18
 
 ## Bosses/instances
 
@@ -45,7 +43,6 @@ need an audit first. V items come first in each group.
 
 ## Other
 
-- [ ] **T** Test suite speed on CI (user request 2026-12-24): analysis and plan in `docs/test-suite-optimization.md` — CI pipeline (drop the redundant build step, no debuginfo, sharded nextest archive; then re-enable PostgreSQL), datapack loading in tests (Arc + copy-on-write `world.data`, per-catalogue snapshots), the >10 s tail Plan A done 2026-12-24 (sharded CI); C, B1, B2 done in round 35 (local suite 80 → 51 s); B3 not approved.
 
 ## Won't fix (reason recorded)
 
