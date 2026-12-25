@@ -282,3 +282,16 @@ Note: tracing targets follow module paths (`gameserver::scripts::anais` is now `
 | Tests | 6772 passed |
 
 Still over 1,500 lines, on purpose: the migration baseline and the `sm_ids` table (data); `model/skill/effects.rs` (one enum); `skill_tree.rs`, `npc_data.rs`, `zone_data.rs`, `server_packets/npc.rs`, `enter_world.rs`, `space/instances.rs` (under 1,500 lines of code without their tests); `game_loop/skills/effects.rs` (1,538 code lines, of which `apply_instant_effects` is one 1,081-line function). Long functions are next: `apply_instant_effects` (1,081), `admin::dispatch` (831), `handle_say2` (790), `scripts::build_registry` (an ordered list).
+
+### Round M9 (2026-12-25): long functions split
+
+| Area | Result |
+|---|---|
+| skills / combat | `apply_instant_effects` 793 → 256 (ten effect-family functions in `skills/effects/instant_families.rs`; the top `match` still lists every variant), `apply_continuous_effects` 493 → 132, the two tick handlers 396/353 → 207/196, `conditions::eval` 424 → 298, `calculate_rewards` 347 → 229, `npc_receive_damage` 325 → 262 |
+| engine | `admin::dispatch` 668 → 204 (five section matches along its own section comments), `handle_say2` 639 → 166 (one function per channel), Frintezza intro 511 → 246, multisell choose 502 → 274, enter world 374 → 199, `set_active_class` 325 → 181, two test fixtures |
+| data / db | skill stat builder 557 → 234, `store_player_tx` 416 → 136 (same transaction, same statement order), `Player::from_char` 412 → 226, npc parse 377 → 283, skill XML parser 372 → ~20 (a `SkillParser` struct with one method per XML event), abnormal client ids 327 → a `const` table, `build_skill` 310 → 252, `recalculate_stats` 304 → 222, fake client decode 323 → 269 |
+| Ratchet | `too-many-lines-threshold` 869 → **300**. Three lists keep `#[expect(clippy::too_many_lines)]` with a reason: `scripts::build_registry`, `CharacterConfig::load_from` (kept as one literal: a split with `..Default::default()` would let a forgotten field compile), the migration baseline's `create_characters`. Cognitive complexity stays 99 (`long_time_event.rs`) |
+| Rules kept | early returns became returned values, the order of packets, rolls, DB writes and scheduler pushes unchanged, nothing cloned for the borrow checker |
+| Tests | 6772 passed |
+
+Watch: `conditions::eval` is at 298, so a new condition arm needs its own function. The instant-effect family matches end in `unreachable!`: a variant routed to the wrong family panics, so route new variants in both places.
