@@ -7,6 +7,12 @@
 //! fire due timers and run the fixed-rate systems (G4+). Packet dispatch and
 //! login handoff land here on the game thread, keeping handler code sequential
 //! and 1:1 with Java `run()`.
+//!
+//! `game_loop` is the engine: [`world`], [`scheduler`], [`session`],
+//! [`channel`] and every game system below. It may use the lower crates
+//! (`commons`, `data`, `geo`, `db`, `network`) and never names
+//! `crate::scripts`: scripts come in only through what `scripts::install`
+//! puts into the `World` at boot (`script_hooks` and the quest registry).
 
 pub(crate) mod activities;
 pub(crate) mod admin;

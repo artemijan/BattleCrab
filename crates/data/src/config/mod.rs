@@ -1,8 +1,11 @@
 //! Port of the game-server sections of `org.l2jmobius.Config`.
 //!
 //! Reads the **existing** `dist/game/config/*.ini` files verbatim through the
-//! shared [`PropertiesParser`](commons::config::PropertiesParser). Ported
-//! incrementally: each milestone adds the ini files / keys its subsystem needs.
+//! shared [`PropertiesParser`](commons::config::PropertiesParser), one
+//! submodule per ini file, gathered into [`Config`].
+//!
+//! May use `commons` and the plain types elsewhere in `data` (`enums`,
+//! `model`, item ids, the `xml` readers); never a higher crate.
 
 pub mod attribute_system;
 pub mod auto_play;

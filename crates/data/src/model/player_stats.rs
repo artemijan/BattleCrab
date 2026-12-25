@@ -297,7 +297,7 @@ impl Player {
     /// `self`, so it's idempotent) × `BaseStat` bonus × level mod, folds in the
     /// equipped gear's `<stats>` contributions, then `stats_add`/`stats_mul`
     /// (buffs). Call after any level/buff/gear change. Gear applies in two
-    /// ways, matching the Java finalizers (see [`EquippedBonuses`]): the
+    /// ways, matching the Java finalizers (see `EquippedBonuses`): the
     /// weapon's pAtk/mAtk/atk-speed/crit *replace* the naked class base before
     /// the STR/level multipliers; armor/jewel pDef/mDef/accuracy/evasion are
     /// *summed* on top. maxHp/maxMp gear bonuses are **not** missing: they are

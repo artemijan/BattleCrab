@@ -1,5 +1,12 @@
-//! Gear equip/unequip handlers (`UseItem`, `RequestUnEquipItem`) and the
-//! `EtcItem` "use" dispatch (`ExtractableItems` for pack/box items).
+//! Everything done to an item instance once it exists: the item packet
+//! handlers and the equip/paperdoll lifecycle (`equip`, `handlers`), the
+//! `EtcItem` "use" dispatch (`etc_item`), shots, and the item systems layered
+//! on gear — enchanting, attributes, augments, soul crystals, appearance,
+//! sets, item skills, mana and life time, ground items, cursed weapons, the
+//! item auction.
+//!
+//! Engine code: uses the rest of `game_loop` and the lower crates; never
+//! names `crate::scripts`.
 
 pub(crate) mod agathion;
 pub(crate) mod alchemy;

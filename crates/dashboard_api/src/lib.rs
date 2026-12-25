@@ -9,6 +9,9 @@
 //! - No tables of our own in the game database: sessions are signed cookies and
 //!   reset/verify links are signed tokens (§5.3, §5.4). Server-monitoring
 //!   samples live in a separate, dashboard-owned `metrics.db` (`monitor`).
+//!
+//! Depends on `commons` and `entities` only; it reads the game database and
+//! the servers' monitor channels, never the game server crates.
 
 pub mod auth;
 pub mod config;

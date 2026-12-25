@@ -1,5 +1,10 @@
-//! Skill handlers: the casting pipeline (`cast`), effect application
-//! (`effects`), and skill acquisition (`acquire`).
+//! Skills: the casting pipeline (`cast`), effect application (`effects`,
+//! `instant`), conditions and affect scopes, abnormal states, skill learning
+//! (`acquire`, `ability`), enchanting, and the skill-driven summons (cubics,
+//! traps, effect points).
+//!
+//! Engine code: uses the rest of `game_loop` and the lower crates; never
+//! names `crate::scripts`.
 
 pub(crate) mod ability;
 pub(crate) mod abnormal;

@@ -18,7 +18,7 @@ pub struct OfflineTraderRow {
     /// `type` — a `PrivateStoreType` id.
     pub store_type: i32,
     pub title: String,
-    /// `(item, count, price)` — see [`DbCommand::StoreOfflineTrader`].
+    /// `(item, count, price)` — see [`DbCommand::StoreOfflineTrader`](crate::DbCommand::StoreOfflineTrader).
     pub items: Vec<(i32, i64, i64)>,
 }
 pub(crate) async fn load_item_auctions(

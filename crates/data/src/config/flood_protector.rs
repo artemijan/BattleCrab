@@ -23,7 +23,7 @@ use commons::config::PropertiesParser;
 pub const FLOOD_PROTECTOR_CONFIG_FILE: &str = "config/FloodProtector.ini";
 
 /// The fifteen protector slots. The discriminant doubles as the index into
-/// [`FloodProtectorsConfig::by_action`] and into the per-client runtime state,
+/// `FloodProtectorsConfig::by_action` and into the per-client runtime state,
 /// so the two arrays cannot drift out of step with this list.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 #[repr(usize)]

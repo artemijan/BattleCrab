@@ -2,7 +2,7 @@
 //! subclass at 65/70/75/80 and the dual class at 85–105 (a certificate item
 //! per step), opens the subclass and dual-class certification skill lists,
 //! and resets them for a fee. The certification skills themselves live in
-//! [`crate::game_loop::character::certification`].
+//! `crate::game_loop::character::certification`.
 
 use crate::game_loop::character::certification;
 use crate::game_loop::quests::{QuestCtx, QuestScript};

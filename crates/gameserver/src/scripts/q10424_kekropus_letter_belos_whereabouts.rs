@@ -1,10 +1,8 @@
 //! Kekropus' Letter: Belos' Whereabouts (10424) — port of
 //! `dist/game/data/scripts/quests/Q10424_KekropusLetterBelosWhereabouts/`,
-//! a [`LetterQuest`] for mages of the other races at 76–80: Kekropus's letter sends
+//! a `LetterQuest` for mages of the other races at 76–80: Kekropus's letter sends
 //! the player to Andrei in Goddard, who sends them on to Lugonnes at the
 //! Ketra Orc Outpost. Only mages get it; fighters get 10419.
-//!
-//! [`LetterQuest`]: super::letter_quest
 
 use super::letter_quest::{Letter, Mark};
 use super::q10751_winds_of_fate_encounters::TOP_CENTER;

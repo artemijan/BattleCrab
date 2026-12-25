@@ -1,10 +1,8 @@
 //! Kekropus' Letter: Decoding the Badge (10401) — port of
 //! `dist/game/data/scripts/quests/Q10401_KekropusLetterDecodingTheBadge/`,
-//! a [`LetterQuest`] for the other races at 56–60: Kekropus's letter sends
+//! a `LetterQuest` for the other races at 56–60: Kekropus's letter sends
 //! the player to Paterson in Aden, who sends them on to Eblune in the
 //! Forsaken Plains.
-//!
-//! [`LetterQuest`]: super::letter_quest
 
 use super::letter_quest::{Letter, Mark};
 use super::q10751_winds_of_fate_encounters::TOP_CENTER;

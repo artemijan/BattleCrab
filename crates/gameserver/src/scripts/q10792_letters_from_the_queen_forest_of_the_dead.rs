@@ -1,11 +1,9 @@
 //! Letters from the Queen: Forest of the Dead (10792) — port of
 //! `dist/game/data/scripts/quests/Q10792_LettersFromTheQueenForestOfTheDead/`,
-//! the Ertheia [`LetterQuest`] for mages at 65–69: Navari's letter sends the
+//! the Ertheia `LetterQuest` for mages at 65–69: Navari's letter sends the
 //! player to Innocentin in Rune, who sends them on to Hatuba in the Forest of
 //! the Dead. Fighters get 10789. F194: a wrong-step button showed its page
 //! without doing anything; the port shows nothing, as 10789 does.
-//!
-//! [`LetterQuest`]: super::letter_quest
 
 use super::letter_quest::{Letter, Mark};
 use super::letters_from_the_queen::{Answers, QueenLetter};

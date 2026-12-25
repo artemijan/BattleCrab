@@ -647,7 +647,7 @@ impl NpcData {
     }
 
     /// Java `NpcData.getAllOfLevel(level)`: every template of exactly
-    /// `level`, sorted by id as [`monsters_of_level`] is.
+    /// `level`, sorted by id as [`Self::monsters_of_level`] is.
     pub fn all_of_level(&self, level: i32) -> Vec<&NpcTemplate> {
         let mut v: Vec<&NpcTemplate> = self.by_id.values().filter(|t| t.level == level).collect();
         v.sort_by_key(|t| t.id);
@@ -656,7 +656,7 @@ impl NpcData {
 
     /// Java `NpcData.getAllNpcStartingWith(text)` — `Folk`-type templates whose
     /// name has `text` as a (case-sensitive) prefix. Sorted by id for stable
-    /// pagination, as with [`monsters_of_level`].
+    /// pagination, as with [`Self::monsters_of_level`].
     pub fn folk_starting_with(&self, text: &str) -> Vec<&NpcTemplate> {
         let mut v: Vec<&NpcTemplate> = self
             .by_id

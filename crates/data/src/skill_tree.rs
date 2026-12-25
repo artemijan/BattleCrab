@@ -488,7 +488,7 @@ impl SkillTreeData {
     /// 5. The race-scoped fishing/transform entries.
     /// 6. The race-less fishing/transform/commons entries, plus the whole
     ///    collect, ability and alchemy trees (races or not). 5 and 6 read
-    ///    [`Self::check_only_entries`] plus those three trees; the commons are
+    ///    `Self::check_only_entries` plus those three trees; the commons are
     ///    already in the class tree.
     /// 7. The class's transfer tree, then the race tree.
     ///
@@ -680,7 +680,7 @@ impl SkillTreeData {
     /// forgotten-scroll entries, the class's `<removeSkill>` ids, levels past
     /// the skill's highest loaded one, and — for an awakened learner — any
     /// entry neither in the class's own tree nor in its awakening-save list.
-    /// Ends with [`Self::drop_removed_by_known`].
+    /// Ends with `Self::drop_removed_by_known`.
     ///
     /// `max_skill_level` is `SkillData.getMaxLevel`. `hasReplacedSkill` is
     /// applied by the caller (`acquire_skill_list`, `reward_skills`).
@@ -771,7 +771,7 @@ impl SkillTreeData {
     /// whole complete tree) up, every non-autoGet, non-forgotten-scroll entry
     /// one level past what they know, up to `PLAYER_MAXIMUM_LEVEL`. No
     /// remove-skill, awakening or max-level filter, as in Java. Ends with
-    /// [`Self::drop_removed_by_known`].
+    /// `Self::drop_removed_by_known`.
     pub fn next_available_skills(
         &self,
         learner: &Learner,
@@ -844,7 +844,7 @@ impl SkillTreeData {
     /// level for a known skill; for an unknown one only when the learner is
     /// not awakened, or the class's own tree holds the skill at its highest
     /// loaded level (`isCurrentClassSkillNoParent`), or the awakening-save
-    /// list names it. Ends with [`Self::drop_removed_by_known`]. Nothing for
+    /// list names it. Ends with `Self::drop_removed_by_known`. Nothing for
     /// a class with no tree.
     ///
     /// `max_skill_level` is `SkillData.getMaxLevel`; `hasReplacedSkill` is

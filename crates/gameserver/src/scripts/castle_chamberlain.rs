@@ -5,7 +5,7 @@
 //! teleport / buffer pages, the confirm + `set_func` flow), banishing
 //! foreigners, the siege-clan list, the manor entry, the product shop, and
 //! the lord's cloak + crown. The function *effects* live with their systems:
-//! regen in [`crate::game_loop::stats::regen`], the revive exp-restore in the
+//! regen in `crate::game_loop::stats::regen`, the revive exp-restore in the
 //! restart path, teleport/buffer right here.
 
 use crate::game_loop::helpers::format_amount;

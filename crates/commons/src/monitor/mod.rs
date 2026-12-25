@@ -3,7 +3,7 @@
 //! Every `SampleSeconds` a plain thread reads the [`crate::metrics`] registry
 //! and the process's CPU and memory, turns them into one interval [`Sample`],
 //! and pushes it into a bounded in-memory [`Ring`]. A loopback channel
-//! ([`channel`]) hands the ring to whoever asks; the dashboard is the intended
+//! (`channel`) hands the ring to whoever asks; the dashboard is the intended
 //! asker and the only writer of long-term storage (§3).
 //!
 //! Sampling in-process is what makes the numbers honest: the interval is
@@ -33,7 +33,7 @@ pub const MONITOR_CONFIG_FILE: &str = "config/Monitor.ini";
 #[derive(Debug, Clone)]
 pub struct MonitorConfig {
     /// `InternalMonitorBindAddress` — loopback by default, and that is the
-    /// security control (see [`channel`]).
+    /// security control (see `channel`).
     pub bind_address: String,
     /// `InternalMonitorPort` — `0` disables the channel *and* the sampler:
     /// with nothing able to read the ring there is no point filling it.

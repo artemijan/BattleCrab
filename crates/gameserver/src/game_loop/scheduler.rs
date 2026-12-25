@@ -165,18 +165,18 @@ pub enum ScheduledTask {
     /// point of mana, warn at 10/5/1, and unequip+destroy at 0. Java keys the
     /// manager by `Item` object and re-adds from `decreaseMana`; here the
     /// entry is (owner, item object id) and re-arms the same way.
-    /// See [`crate::game_loop::items::item_mana`].
+    /// See `crate::game_loop::items::item_mana`.
     ItemManaTick {
         player_object_id: i32,
         item_object_id: i32,
     },
     /// A player's look at their time-limited items
-    /// ([`crate::game_loop::items::life_time`]).
+    /// (`crate::game_loop::items::life_time`).
     ItemLifeTimeCheck {
         player_object_id: i32,
     },
     /// One second of a captcha's countdown, `time` seconds before its end
-    /// ([`crate::game_loop::moderation::captcha`]). `seq` names the check, so
+    /// (`crate::game_loop::moderation::captcha`). `seq` names the check, so
     /// what an answered one left behind does nothing.
     CaptchaCountdown {
         player_object_id: i32,
@@ -851,12 +851,12 @@ pub enum ScheduledTask {
         npc_object_id: i32,
     },
     /// A `dbSave` raid boss whose persisted respawn time came due — see
-    /// [`crate::game_loop::npc::bosses::boss_respawn`]. Carries the spawn definition index
+    /// `crate::game_loop::npc::bosses::boss_respawn`. Carries the spawn definition index
     /// rather than an object id: the boss isn't in the world yet.
     BossRespawn {
         spawn_ref: (usize, usize, usize),
     },
-    /// A leader's killed minion is due back — see [`crate::game_loop::npc::minions`].
+    /// A leader's killed minion is due back — see `crate::game_loop::npc::minions`.
     MinionRespawn {
         master_object_id: i32,
         minion_object_id: i32,

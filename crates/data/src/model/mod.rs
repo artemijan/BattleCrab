@@ -1,7 +1,11 @@
-//! Port of `gameserver/model` — the game domain. G4 introduces the composed
-//! `Player` (challenge #1: composition over inheritance) with just enough state
-//! to enter the world and display correctly. Inventory, skills, effects, and the
-//! full stat pipeline arrive in later milestones.
+//! Port of `gameserver/model` — the game domain as plain types: the composed
+//! [`Player`] (composition over inheritance), the ECS components every world
+//! object is built from ([`components`]), inventory, skills and effects, the
+//! stat pipeline (`stats`, `stat_finalize`, `formulas`) and the persisted rows.
+//!
+//! Inside `data` it may use the loaders, `config` and `enums`; it never names
+//! `geo`, `db`, `network` or `gameserver` (anything that needs the live world
+//! lives in `gameserver::game_loop`).
 
 pub mod attributes;
 pub mod boat;
@@ -276,7 +280,7 @@ pub struct Player {
     pub account: String,
     pub title: String,
 
-    /// `characters.accesslevel` — GM tier, indexing the [`AdminData`] table
+    /// `characters.accesslevel` — GM tier, indexing the [`AdminData`](crate::admin_data::AdminData) table
     /// (0 = normal player). Drives [`Player::is_gm`], admin-command gating, and
     /// the name/title colors below.
     pub access_level: i32,

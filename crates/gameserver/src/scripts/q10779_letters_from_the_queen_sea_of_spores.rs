@@ -1,9 +1,7 @@
 //! Letters from the Queen: Sea of Spores (10779) — port of
 //! `dist/game/data/scripts/quests/Q10779_LettersFromTheQueenSeaOfSpores/`,
-//! the Ertheia [`LetterQuest`] at 52–57: Navari's letter sends the player
+//! the Ertheia `LetterQuest` at 52–57: Navari's letter sends the player
 //! to Holint in Oren, who sends them on to Andy in the Sea of Spores.
-//!
-//! [`LetterQuest`]: super::letter_quest
 
 use super::letter_quest::{Letter, Mark};
 use super::letters_from_the_queen::{Answers, QueenLetter};

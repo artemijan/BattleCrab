@@ -56,7 +56,7 @@ impl NewCrypt {
     ///
     /// # Safety
     ///
-    /// Identical safety guarantees as [`crypt`]: reinterprets whole 8-byte chunks of
+    /// Identical safety guarantees as [`Self::crypt`]: reinterprets whole 8-byte chunks of
     /// `data` as a contiguous slice of `Block<BlowfishLe>` for maximum batch processing speed.
     pub fn decrypt(&self, data: &mut [u8]) {
         assert_eq!(

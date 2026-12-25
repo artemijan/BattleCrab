@@ -289,7 +289,7 @@ pub fn gm_view_item_list(
     w.into_bytes()
 }
 
-/// `InventoryUpdate` (0x21) from [`ItemChange`]s — the one builder every
+/// `InventoryUpdate` (0x21) from [`ItemChange`](data::model::inventory::ItemChange)s — the one builder every
 /// inventory delta goes through. The change type is the variant (1 = added,
 /// 2 = modified, 3 = removed), decided where the mutation happened; Java picks
 /// the same way in `PlayerInventory.addItem`:

@@ -1,6 +1,9 @@
 //! `fake-client` plays a scenario against a running server, as a game client.
 //!
 //! See `scenarios/README.md` for the language.
+//!
+//! Depends on `commons`, `entities`, `data` and `network`: it reuses the
+//! server's packet layer and datapack, never `gameserver` itself.
 
 mod boot;
 mod net;

@@ -1,6 +1,6 @@
 //! Soulless One (10387) — port of `Q10387_SoullessOne` in
 //! `dist/game/data/scripts/quests/`: Spicula Zero in Nornil's Garden
-//! ([`crate::scripts::nornils_garden`]).
+//! (`crate::scripts::nornils_garden`).
 //!
 //! F176 on the start button. F215: the third reward is four pouches on
 //! Verna's page and was one in the hand.

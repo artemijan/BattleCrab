@@ -127,7 +127,7 @@ pub fn weapon_condition_passes(
 ///
 /// `passive_gate` is the skill's own `checkConditions(PASSIVE, …)`: the
 /// world-aware `gameserver::game_loop::skills::conditions::passive_stat_gate`
-/// from the live pump, the equipment-only [`passive_equipment_gate`] from
+/// from the live pump, the equipment-only `passive_equipment_gate` from
 /// `Player::from_char`, which has no world.
 pub fn conditioned_passive_buffs(
     data: &GameData,

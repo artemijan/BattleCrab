@@ -1,9 +1,7 @@
 //! Letters from the Queen: Cruma Tower, Part 1 (10769) — port of
 //! `dist/game/data/scripts/quests/Q10769_LettersFromTheQueenCrumaTowerPart1/`,
-//! a [`LetterQuest`]: Queen Navari's letter sends an Ertheia of level 40–45
+//! a `LetterQuest`: Queen Navari's letter sends an Ertheia of level 40–45
 //! to Sylvain in Dion, who sends them on to Lorain at Cruma Tower.
-//!
-//! [`LetterQuest`]: super::letter_quest
 
 use super::letter_quest::{Letter, Mark};
 use super::q10751_winds_of_fate_encounters::TOP_CENTER;

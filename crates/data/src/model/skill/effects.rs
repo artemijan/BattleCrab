@@ -1894,7 +1894,7 @@ pub enum SkillEffect {
     /// the attacker-side counterpart of [`SkillEffect::DefenceTrait`]'s
     /// `mergeDefenceTrait`.
     ///
-    /// Merges `amount / 100` onto the caster's [`AttackTraits`] table for each
+    /// Merges `amount / 100` onto the caster's [`AttackTraits`](crate::model::components::stats::AttackTraits) table for each
     /// named trait, which `calcWeaknessBonus` / `calcAttackTraitBonus` read
     /// against the *target's* matching `DefenceTrait`.
     ///
@@ -1969,7 +1969,7 @@ pub enum SkillEffect {
     },
     /// `handlers/effecthandlers/Transformation.java` — polymorph the caster
     /// into `transformation_id` (Java `TransformData.getTransform`), backing
-    /// the "Transform <Monster>" scroll family (541-558, 617-674: Grail
+    /// the "Transform &lt;Monster&gt;" scroll family (541-558, 617-674: Grail
     /// Apostle, Unicorn, Doom Wraith, …). Self-target, `abnormalType
     /// TRANSFORM`, always `<targetType>SELF</targetType>`. Reuses the
     /// `//transform` admin runtime's state mutation

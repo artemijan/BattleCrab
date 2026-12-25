@@ -1,10 +1,8 @@
 //! Queen Navari's Letter: Varka Silenos Barracks (10521) — port of
 //! `dist/game/data/scripts/quests/Q10521_QueenNavarisLetterVarkaSilenosBarracks/`,
-//! the Ertheia [`LetterQuest`] at 76–80 for Rippers: Navari's letter sends
+//! the Ertheia `LetterQuest` at 76–80 for Rippers: Navari's letter sends
 //! the player to High Priest Gregory in Goddard, who sends them on to Hansen
 //! at the Varka Silenos Barracks. Stratomancers get 10525.
-//!
-//! [`LetterQuest`]: super::letter_quest
 
 use super::queen_navaris_letter::QueenNavarisLetter;
 

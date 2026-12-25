@@ -2,14 +2,14 @@
 //! console: door control, expelling outsiders, the bought benefits
 //! (`useFunctions`), the warehouse page with the rent, and buying / removing
 //! function upgrades (`manageFunctions`). The auction / ownership / function
-//! state lives in [`crate::game_loop::clans::hall_auction`] and
-//! [`crate::game_loop::clans::hall_function`].
+//! state lives in `crate::game_loop::clans::hall_auction` and
+//! `crate::game_loop::clans::hall_function`.
 //!
 //! Ported branch by branch from Java's `onEvent` / `onFirstTalk` /
 //! `onCreatureSee`; a branch that leaves Java's `htmltext` null answers
 //! `None` here (no window). The Provisional Hall Manager (33360) serves the
 //! nine provisional halls: its hall is the one whose zone it stands in
-//! ([`hall_ownership`]), its console is `-01b` (no doors, no overdue page),
+//! (`hall_ownership`), its console is `-01b` (no doors, no overdue page),
 //! its function menu `-11b` (no decor), and its item shop is the hall's
 //! buylist rather than its own.
 

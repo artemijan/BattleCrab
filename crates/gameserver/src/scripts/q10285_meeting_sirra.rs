@@ -28,14 +28,14 @@ const MIN_LEVEL: i32 = 82;
 
 /// The step of the hideout talk.
 const STEP: &str = "ex";
-/// [`STEP`] while Sirra waits to be spoken to.
+/// `STEP` while Sirra waits to be spoken to.
 pub const SIRRA_WAITS: i32 = 3;
 
 const THERE_S_NOTHING_YOU_CAN_T_SAY_I_CAN_T_LISTEN_TO_YOU_ANYMORE: i32 = 528551;
 
 pub struct Q10285MeetingSirra;
 
-/// [`STEP`], -1 when the hideout talk is not on.
+/// `STEP`, -1 when the hideout talk is not on.
 pub fn hideout_step(ctx: &QuestCtx) -> i32 {
     if ctx.is_started() && ctx.is_memo_state(1) {
         ctx.get_int(STEP)

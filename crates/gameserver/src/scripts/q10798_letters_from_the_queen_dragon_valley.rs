@@ -1,9 +1,7 @@
 //! Letters from the Queen: Dragon Valley (10798) — port of
 //! `dist/game/data/scripts/quests/Q10798_LettersFromTheQueenDragonValley/`,
-//! the Ertheia [`LetterQuest`] at 81–84: Navari's letter sends the player to
+//! the Ertheia `LetterQuest` at 81–84: Navari's letter sends the player to
 //! Maximilian in Giran, who sends them on to Namo in Dragon Valley.
-//!
-//! [`LetterQuest`]: super::letter_quest
 
 use super::letter_quest::{Letter, Mark};
 use super::letters_from_the_queen::{Answers, QueenLetter};

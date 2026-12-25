@@ -1,5 +1,8 @@
 //! Login server library — exposed for integration tests; the binary in
 //! `main.rs` is a thin wrapper.
+//!
+//! Depends on `commons` and `entities` only; it shares no code with the game
+//! server crates and talks to them over the game-server link ([`gs_link`]).
 
 pub mod clients;
 pub mod config;

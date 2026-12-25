@@ -170,7 +170,7 @@ impl NpcStatMods {
 /// - `p_atk_spd`/`m_atk_spd`: `P/MAttackSpeedFinalizer` — base × DEX/WIT bonus.
 /// - `crit_hit`: `PCriticalRateFinalizer` — base × DEX bonus × 10;
 ///   `m_crit_hit`: `MCritRateFinalizer` — the template's 5 × WIT bonus × 10.
-/// - accuracy/evasion and their magic twins: see [`npc_base_accuracy`] and
+/// - accuracy/evasion and their magic twins: see `npc_base_accuracy` and
 ///   its siblings.
 ///
 /// The integer fields are Java's `(int) getValue(…)` getters of the unbuffed
@@ -275,7 +275,7 @@ pub(crate) fn npc_base_m_crit_rate(t: &NpcTemplate, sb: &crate::stat_bonus::Stat
 /// and `finalize*` the player uses. Max HP/MP fold in the CON/MEN bonus exactly
 /// like Java's `Max{Hp,Mp}Finalizer` (`base × statBonus`, then the passive/buff
 /// `mul`/`add`) — NPCs are uncapped there (the HP_LIMIT branch is player-only).
-/// Shared by spawn ([`crate::model::npc::spawn`]) and buff recompute.
+/// Shared by spawn (`game_loop::npc`'s `build_npc_entity`) and buff recompute.
 pub fn npc_finalized_stats(
     data: &GameData,
     t: &crate::npc_data::NpcTemplate,

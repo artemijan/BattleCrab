@@ -1,7 +1,7 @@
 //! Avant-Garde AI — port of `ai/areas/IvoryTower/AvantGarde`. Teaches the
 //! transformation skills and sells their items once Q136 is done (or
 //! `AllowTransformWithoutQuest`). The list comes back after each learn
-//! (`onAcquireSkill`, in [`crate::game_loop::skills::acquire`]).
+//! (`onAcquireSkill`, in `crate::game_loop::skills::acquire`).
 
 use crate::game_loop::quests::{QuestCtx, QuestScript};
 use crate::game_loop::skills::acquire;

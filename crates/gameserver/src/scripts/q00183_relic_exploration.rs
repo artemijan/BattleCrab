@@ -2,7 +2,7 @@
 //! `dist/game/data/scripts/quests/Q00183_RelicExploration/`: Kusto sends the
 //! player to Lorain at Cruma Tower and on to Nikola, whose reward page
 //! offers the choice of 184 or 185 (see
-//! [`nikola_contract`](super::nikola_contract), F175).
+//! `nikola_contract`, F175).
 //!
 //! F176: Kusto's start button checks only that the quest is new; the port
 //! also checks the level his page checks. Round 22: every page answers at

@@ -5,7 +5,7 @@
 //! <event>`, so this script's **name is load-bearing**.
 //!
 //! The boss-side machinery (spawn/awakening/combat) lives in
-//! [`baium`]; this script carries its NPC hooks — Baium's `onCreatureSee` and
+//! `baium`; this script carries its NPC hooks — Baium's `onCreatureSee` and
 //! `onSpellFinished`, the archangels' `onAttack`.
 
 use crate::game_loop::npc::bosses::baium::{

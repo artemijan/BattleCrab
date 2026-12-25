@@ -1,7 +1,5 @@
 //! Art of Persuasion (184) — port of `dist/game/data/scripts/quests/Q00184_ArtOfPersuasion/`, one of the
-//! two choices at the end of Relic Exploration; see [`nikola_contract`].
-//!
-//! [`nikola_contract`]: super::nikola_contract
+//! two choices at the end of Relic Exploration; see `nikola_contract`.
 
 use super::nikola_contract::{
     ALARM_OF_GIANT, Contract, DESTROYED_DEVICE, MAESTRO_NIKOLA, RESEARCHER_LORAIN,

@@ -4,7 +4,7 @@
 //!
 //! Cellphine starts it from level 85 on a fourth class and remembers the
 //! class it started with. Hadel sends the player into Harnak Underground
-//! Ruins ([`super::harnak_underground_ruins`]), where Harnak's Wraith falls
+//! Ruins (`super::harnak_underground_ruins`), where Harnak's Wraith falls
 //! (cond 2 → 3); Hermuncus then gives the Scroll of Afterlife the Awakening
 //! Masters ([`super::awakening_master`]) take, and his `TELEPORT` sends the
 //! player to the Reliquary of the Giants.

@@ -1,10 +1,8 @@
 //! Kekropus' Letter: A Suspicious Badge (10397) — port of
 //! `dist/game/data/scripts/quests/Q10397_KekropusLetterASuspiciousBadge/`,
-//! a [`LetterQuest`] for the other races at 52–57: Kekropus's letter sends
+//! a `LetterQuest` for the other races at 52–57: Kekropus's letter sends
 //! the player to Mouen in Oren, who sends them on to Andy in the Sea of
 //! Spores.
-//!
-//! [`LetterQuest`]: super::letter_quest
 
 use super::letter_quest::{Letter, Mark};
 use super::q10751_winds_of_fate_encounters::TOP_CENTER;

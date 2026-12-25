@@ -1,10 +1,8 @@
 //! Queen Navari's Letter: Ketra Orc Outpost (10525) — port of
 //! `dist/game/data/scripts/quests/Q10525_QueenNavarisLetterKetraOrcOutpost/`,
-//! the Ertheia [`LetterQuest`] at 76–80 for Stratomancers: Navari's letter
+//! the Ertheia `LetterQuest` at 76–80 for Stratomancers: Navari's letter
 //! sends the player to High Priest Gregory in Goddard, who sends them on to
 //! Lugonnes at the Ketra Orc Outpost. Rippers get 10521.
-//!
-//! [`LetterQuest`]: super::letter_quest
 
 use super::queen_navaris_letter::QueenNavarisLetter;
 
