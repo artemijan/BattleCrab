@@ -245,3 +245,16 @@ Left for M5: create the crates, widen `pub(crate)` where an item crosses a crate
 | Tests | 6772 passed |
 
 Left: `cargo doc` broken intra-doc links in moved code (older than this round); the stray `compose_base_stats` doc fragment; M6 (`game_loop` / `scripts` split).
+
+### Round M6 (2026-12-25): one engine module
+
+The crate split of `game_loop` and `scripts` was dropped (user decision): a quest edit already rebuilds tests in ~8 s, and the split would have made ~3,650 `game_loop` items `pub` (losing dead-code warnings and the internal/API signal) because every test world installs the scripts.
+
+| Area | Result |
+|---|---|
+| Engine | `world.rs`, `scheduler.rs`, `session.rs` and `events.rs` moved under `game_loop/` (`events.rs` is now `game_loop/channel.rs`, since `game_loop/events/` holds the in-game events). `gameserver` = `game_loop` (engine) + `scripts` + `main.rs`; no module cycle outside the engine |
+| Rule | "The engine never calls scripts" written in Layering; checked in review, no automated check (user decision) |
+| Test fix | `octavis_tests::the_common_arena_and_q10351` failed one real hour in four (in-game night changes combat and the roll sequence); its clock is pinned to in-game noon. It failed on main too |
+| Tests | 6772 passed, run during in-game night |
+
+Phase 3 is done. Note: `npc/area.rs` and `skills/effects/mod.rs` read night from `commons::util::now_millis()` directly, not `world.now_millis()`, so tests cannot pin them; any other test that depends on night would show up during the night hour.
