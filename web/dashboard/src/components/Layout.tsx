@@ -234,6 +234,7 @@ export function Header({ account }: { account?: Account | null }) {
         <div className="ml-auto flex shrink-0 items-center gap-0.5 sm:gap-1">
           {/* Full nav from `sm` up; below that it lives in the hamburger. */}
           <nav className="hidden items-center gap-0.5 sm:flex sm:gap-1">
+            <NavItem to="/download">Download</NavItem>
             {account ? (
               <>
                 <NavItem to="/account">Account</NavItem>
@@ -312,6 +313,7 @@ export function Header({ account }: { account?: Account | null }) {
               aria-label="Mobile navigation"
               className="glass mx-auto flex max-w-5xl flex-col gap-0.5 rounded-2xl p-2"
             >
+              <MenuItem to="/download">Download</MenuItem>
               {account ? (
                 <>
                   <span

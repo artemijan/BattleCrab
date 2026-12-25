@@ -16,6 +16,7 @@ import { Login, Register } from "./pages/Auth";
 import { ForgotPassword, ResetPassword } from "./pages/PasswordReset";
 import { VerifyEmail } from "./pages/VerifyEmail";
 import { Landing } from "./pages/Landing";
+import { Download } from "./pages/Download";
 
 const queryClient = new QueryClient({
   defaultOptions: {
@@ -87,6 +88,7 @@ function Shell() {
     <Page account={account.data}>
       <Routes>
         <Route path="/" element={<Landing />} />
+        <Route path="/download" element={<Download />} />
         <Route
           path="/login"
           element={

@@ -3,12 +3,8 @@ import { Link } from "react-router-dom";
 import logoSmall from "../../assets/logo-420.webp";
 import logo from "../../assets/logo.webp";
 import { Button, Panel, cx } from "../components/ui";
-import {
-  GITHUB_ISSUES_URL,
-  GITHUB_NEW_ISSUE_URL,
-  MAC_DMG_URL,
-  WINDOWS_CLIENT_URL,
-} from "../lib/links";
+import { GITHUB_ISSUES_URL, GITHUB_NEW_ISSUE_URL, MAC_DMG_URL, WIN_SETUP_URL } from "../lib/links";
+import { RATES } from "../lib/rates";
 import { useAccount } from "../lib/session";
 import { STATUS } from "../lib/status";
 
@@ -122,6 +118,26 @@ function ReportIssues() {
   );
 }
 
+/** The server's rates at a glance (src/lib/rates.ts, from the server's Rates.ini). */
+function Rates() {
+  return (
+    <section className="mt-4">
+      <Panel className="animate-rise p-6 sm:p-7">
+        <h2 className="text-xl font-bold">Server rates</h2>
+        <dl className="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-4">
+          {RATES.map((r) => (
+            <div key={r.label} className="rounded-xl border border-(--surface-border) px-4 py-3">
+              <dt className="text-xs text-(--text-muted)">{r.label}</dt>
+              <dd className="mt-0.5 text-2xl font-black tracking-tight">{r.value}</dd>
+              {r.note && <dd className="text-[11px] text-(--text-faint)">{r.note}</dd>}
+            </div>
+          ))}
+        </dl>
+      </Panel>
+    </section>
+  );
+}
+
 const FEATURES = [
   {
     title: "Now on Salvation",
@@ -213,6 +229,8 @@ export function Landing() {
         </div>
       </section>
 
+      <Rates />
+
       <ProjectStatus />
 
       <ReportIssues />
@@ -235,42 +253,28 @@ export function Landing() {
             <h2 className="text-xl font-bold">Ready to play?</h2>
             <p className="mt-1.5 text-sm text-(--text-muted)">
               {signedIn
-                ? "Log in with one of your game accounts once you have the Salvation client."
-                : "Create your account now; it will be ready when you have the Salvation client."}
+                ? "Download the Salvation client below and log in with one of your game accounts."
+                : "Create your account, download the Salvation client below and log in with it."}
             </p>
-            {/* The native Mac client: said here, where someone on a Mac decides whether to stay.
-                It is not notarised by Apple, so its first start needs Open Anyway; the steps sit
-                right under the button rather than on another page. */}
+            {/* Both clients, with the step-by-step (and why Windows and macOS warn) one click away
+                on /download rather than crammed in here. */}
             <div className="mt-3 rounded-xl border border-(--surface-border) p-4">
               <div className="flex flex-wrap items-center gap-3">
+                <a href={WIN_SETUP_URL}>
+                  <Button variant="secondary">Download for Windows</Button>
+                </a>
                 <a href={MAC_DMG_URL}>
                   <Button variant="secondary">Download for Mac</Button>
                 </a>
-                <a href={WINDOWS_CLIENT_URL} target="_blank" rel="noopener noreferrer">
-                  <Button variant="ghost">Windows client</Button>
-                </a>
+                <Link to="/download">
+                  <Button variant="ghost">How to install</Button>
+                </Link>
               </div>
               <p className="mt-2 text-xs/relaxed text-(--text-faint)">
-                Mac: Apple silicon · macOS 14 or later · about 9 GB with the game. Windows: the
-                original Salvation client, for comparison (hosted on MEGA).
+                Windows 10 or 11 (64-bit, DirectX 12) · Mac with Apple silicon, macOS 14 or later ·
+                about 9 GB with the game. The first start shows a security warning — the install
+                page explains why and how to get past it.
               </p>
-              <details className="mt-3 text-xs/relaxed text-(--text-muted)">
-                <summary className="cursor-pointer">
-                  First start: "Apple could not verify BattleCrab"
-                </summary>
-                <ol className="mt-2 list-decimal space-y-1 pl-5">
-                  <li>Open the downloaded disk image and drag BattleCrab onto Applications.</li>
-                  <li>Open BattleCrab. When macOS says it cannot be opened, click Done.</li>
-                  <li>
-                    Open System Settings → Privacy &amp; Security, scroll down to Security and click
-                    Open Anyway next to BattleCrab.
-                  </li>
-                  <li>
-                    Confirm with your password or Touch ID. BattleCrab then downloads the game
-                    (about 8.5 GB) and keeps itself up to date.
-                  </li>
-                </ol>
-              </details>
             </div>
             <p className="mt-2 text-xs/relaxed text-(--text-faint)">
               The server now runs the Salvation chronicle.

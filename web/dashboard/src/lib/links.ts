@@ -24,6 +24,6 @@ export const GITHUB_NEW_ISSUE_URL = `${GITHUB_URL}/issues/new`;
 // publishes it, cached 5 minutes). The app downloads and updates the game itself.
 export const MAC_DMG_URL = "https://static.battlecrab.com/client/mac/BattleCrab.dmg";
 
-// The original Windows Salvation client (hosted on MEGA): next to the Mac download so players can compare the two.
-export const WINDOWS_CLIENT_URL =
-  "https://mega.nz/file/wYoUgIaJ#7QfLUwK7yaU237XMQljkunVWGwO5Ufub71OmdALgbY0";
+// The Windows installer under a name that stays: always the newest build (L2MacOS tools/r2_upload.py publishes it).
+// It installs the BattleCrab launcher per user (no admin), which downloads and updates the game itself.
+export const WIN_SETUP_URL = "https://static.battlecrab.com/client/win/BattleCrabSetup.exe";
