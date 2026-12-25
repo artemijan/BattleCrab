@@ -1,0 +1,15 @@
+# Ratchets for `clippy::too_many_lines` and `clippy::cognitive_complexity`
+# (both `warn` in the root Cargo.toml, so `-D warnings` makes them hard limits).
+# Each is set to the largest function in the workspace on 2026-12-25, so
+# today's code passes and no function may grow past it. When you split one of
+# the biggest functions, lower the number to the new maximum (find it with the
+# threshold set to 1: `cargo clippy --workspace --all-targets` lists every
+# function with its value). Never raise them. See docs/maintainability.md.
+
+# Largest today: 951 lines, `db/commands/mod.rs` (the DB command dispatcher).
+# Clippy's default is 100.
+too-many-lines-threshold = 951
+
+# Largest today: 222, the same dispatcher in `db/commands/mod.rs`.
+# Clippy's default is 25.
+cognitive-complexity-threshold = 222

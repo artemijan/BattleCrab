@@ -11,7 +11,6 @@ tokio.workspace = true
 tracing.workspace = true
 # Audit records are NDJSON, built at the call site with `json!`.
 serde_json.workspace = true
-num-bigint-dig.workspace = true
 quick-xml.workspace = true
 
 [dev-dependencies]
@@ -19,6 +18,8 @@ quick-xml.workspace = true
 # speaks it — every statement goes through `models`.
 sqlx.workspace = true
 migration = { path = "../migration" }
+# RSA key fixtures in the tests; the crate itself does not use it.
+num-bigint-dig.workspace = true
 
 [lints]
 workspace = true

@@ -16,6 +16,7 @@ where the server diverges from Java.
 | [THREADING_MODEL.md](THREADING_MODEL.md) | How the server is threaded, why single-owner rather than locks, and what that costs. The Java model it replaces is in the appendix. |
 | [JAVA_TO_RUST_CHALLENGES.md](JAVA_TO_RUST_CHALLENGES.md) | Every place Java relies on something Rust does not have — inheritance, a GC'd object graph, runtime-compiled scripts — and the decision taken for each. The numbered decisions other docs cite. |
 | [PROJECT_LAYOUT.md](PROJECT_LAYOUT.md) | Where code lives, where new code goes, and the conventions that keep it there. |
+| [maintainability.md](maintainability.md) | The layering rule, the refactor rules, the tools that check duplication, unused dependencies and function size, and the baseline they started from. |
 | [SCOPE.md](SCOPE.md) | What this server deliberately does **not** do, and how a deliberate gap is recorded so it cannot be silently forgotten. |
 
 ## Reference

@@ -126,6 +126,41 @@ jobs:
           path: target/nextest/ci/junit.xml
           if-no-files-found: ignore
 
+  # Source-only gates, side by side with the build so they add nothing to the
+  # critical path: duplicated code (`cargo dupes check` against dupes.toml and
+  # .dupes-ignore.toml) and unused dependencies (`cargo shear`). Neither
+  # compiles anything. See docs/maintainability.md.
+  source-checks:
+    name: Dupes & shear
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Install cargo-shear
+        uses: taiki-e/install-action@v2
+        with:
+          tool: cargo-shear
+
+      # cargo-dupes publishes no prebuilt binaries, so it is built once from
+      # crates.io and the binary cached by version; bump both together.
+      - name: Cache cargo-dupes
+        id: dupes-cache
+        uses: actions/cache@v6
+        with:
+          path: ~/.cargo/bin/cargo-dupes
+          key: cargo-dupes-0.2.1-${{ runner.os }}
+
+      - name: Install cargo-dupes
+        if: steps.dupes-cache.outputs.cache-hit != 'true'
+        run: cargo install cargo-dupes --version 0.2.1 --locked
+
+      - name: Duplicate code
+        run: cargo dupes check
+
+      - name: Unused dependencies
+        run: cargo shear
+
   # Does this push change anything a deploy would send to the host? Not when
   # every changed file is a test (a `tests/` folder or a `tests.rs`, which are
   # compiled only under `cfg(test)`), documentation, or CI configuration.
@@ -161,7 +196,7 @@ jobs:
 
   deploy:
     name: Deploy
-    needs: [build-test, test, changes]
+    needs: [build-test, test, source-checks, changes]
     if: >-
       github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
       && needs.changes.outputs.deploy == 'true'
