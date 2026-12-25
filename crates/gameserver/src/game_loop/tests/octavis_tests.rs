@@ -172,12 +172,21 @@ fn storm(world: &mut World, id: i32, arena: &Arena) -> i32 {
     last
 }
 
+/// 2026-12-25 02:00 UTC: a whole in-game day (4 real hours) boundary plus two
+/// real hours, so the in-game clock shows 12:00 (day).
+const IN_GAME_NOON: i64 = 1_798_156_800_000 + 7_200_000;
+
 #[test]
 fn the_common_arena_and_q10351() {
     let (mut world, mut rx, _) = raid();
     // Octavis's skill picks are rolls; unseeded, a run under load once drew
     // no 14030/14031 in the last phase's ten minutes.
     *world.rng.borrow_mut() = rand::SeedableRng::seed_from_u64(7);
+    // Pin the clock to in-game noon. The in-game day is four real hours and
+    // its first hour is night, which changes combat (`is_night_at` in the
+    // attack formula) and so how many rolls the fight draws before Octavis
+    // picks a skill: against the real clock this test failed one hour in four.
+    world.forced_now_millis = Some(IN_GAME_NOON);
     let lydia = npc_here(&mut world, LYDIA);
     assert!(page(&mut world, &mut rx, lydia, Q10351).contains("Decaying Darkness"));
     complete(&mut world, Q10318);
