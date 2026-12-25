@@ -101,8 +101,8 @@ rebuild it is; splitting it is what would change that.
 `clippy::too_many_lines` and `clippy::cognitive_complexity` are `warn` in the
 root `Cargo.toml`, and the hook runs clippy with `-D warnings`, so they are hard
 limits. Their thresholds are in the root `clippy.toml`, set to the biggest
-function in the workspace on 2026-12-25 (951 lines and complexity 222, both
-`db/commands/mod.rs`). No function may grow past them. When you split one of
+function in the workspace (the file names the current holders). No function
+may grow past them. When you split one of
 the biggest functions, lower the threshold to the new maximum, in the same
 commit. To find the maximum, set both thresholds to 1 for one run of
 `cargo clippy --workspace --all-targets --message-format short` and sort the

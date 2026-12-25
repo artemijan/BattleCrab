@@ -844,6 +844,15 @@ pub(crate) async fn count_characters(db: &DatabaseConnection, account: &str) -> 
 /// skipped, as Java skips it with `AllowWedding` off (the port has no
 /// wedding mod).
 pub(crate) async fn delete_char(db: &DatabaseConnection, char_id: i32) {
+    delete_char_social_and_book_rows(db, char_id).await;
+    delete_char_skill_and_class_rows(db, char_id).await;
+    delete_char_items(db, char_id).await;
+    delete_char_remaining_rows(db, char_id).await;
+}
+
+/// [`delete_char`], part 1 of 4: contacts and friends (both directions),
+/// hennas, macros, quests, teleport bookmarks and the recipe book.
+async fn delete_char_social_and_book_rows(db: &DatabaseConnection, char_id: i32) {
     use entity::*;
     if let Err(e) = character_contacts::Entity::delete_many()
         .filter(
@@ -902,6 +911,12 @@ pub(crate) async fn delete_char(db: &DatabaseConnection, char_id: i32) {
     {
         warn!("DB thread: delete_char character_recipebook failed: {e}");
     }
+}
+
+/// [`delete_char`], part 2 of 4: shortcuts, skills and saved skills,
+/// sub-classes, and the hero and noble rows.
+async fn delete_char_skill_and_class_rows(db: &DatabaseConnection, char_id: i32) {
+    use entity::*;
     if let Err(e) = character_shortcuts::Entity::delete_many()
         .filter(character_shortcuts::Column::CharId.eq(char_id))
         .exec(db)
@@ -944,6 +959,13 @@ pub(crate) async fn delete_char(db: &DatabaseConnection, char_id: i32) {
     {
         warn!("DB thread: delete_char olympiad_nobles failed: {e}");
     }
+}
+
+/// [`delete_char`], part 3 of 4: the rows keyed by the character's item
+/// object ids (pets, augments, special abilities, elementals, item variables),
+/// then the items themselves.
+async fn delete_char_items(db: &DatabaseConnection, char_id: i32) {
+    use entity::*;
     // Java's `IN (SELECT object_id FROM items WHERE owner_id=?)`, in two steps.
     let item_ids: Vec<i32> = items::Entity::find()
         .filter(items::Column::OwnerId.eq(char_id))
@@ -997,6 +1019,12 @@ pub(crate) async fn delete_char(db: &DatabaseConnection, char_id: i32) {
     {
         warn!("DB thread: delete_char items failed: {e}");
     }
+}
+
+/// [`delete_char`], part 4 of 4: merchant lease, recommendation bonus,
+/// instance times, variables and daily rewards, then the `characters` row.
+async fn delete_char_remaining_rows(db: &DatabaseConnection, char_id: i32) {
+    use entity::*;
     if let Err(e) = merchant_lease::Entity::delete_many()
         .filter(merchant_lease::Column::PlayerId.eq(char_id))
         .exec(db)

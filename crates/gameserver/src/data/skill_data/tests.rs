@@ -205,6 +205,17 @@ fn loads_real_dist_files() {
         "expected thousands of skill levels, got {}",
         sd.skills.len()
     );
+    damage_skill_effects(sd);
+    affect_scopes(sd);
+    hits_visuals_and_crowd_control(sd);
+    buff_and_debuff_effects(sd);
+    levels_reuse_and_item_skills(sd);
+    penalties_auras_and_marker_effects(sd);
+}
+
+/// Part of [`loads_real_dist_files`]: Wind Strike and the other damage skills:
+/// each effect handler parses to its own `SkillEffect` with the dist's power.
+fn damage_skill_effects(sd: &SkillData) {
     let ws = sd.get(1177, 1).expect("Wind Strike lvl 1");
     assert_eq!(ws.target_type, skill::target::TargetType::EnemyOnly);
     assert_eq!(ws.cast_range, 600);
@@ -266,7 +277,11 @@ fn loads_real_dist_files() {
         shining_edge.effects.first(),
         Some(skill::effects::SkillEffect::Blow { power, critical_chance: None, backstab: false, .. }) if *power == 1853.0
     ));
+}
 
+/// Part of [`loads_real_dist_files`]: landing rates and affect scopes: single,
+/// range, the geometric shapes, target caps and filters.
+fn affect_scopes(sd: &SkillData) {
     // Decrease Speed 1160: single-target (`affectScope SINGLE`) bad skill
     // with a `Speed` PER -20% debuff, and the landing-rate inputs the
     // caster-feedback + resist roll read (`activateRate` 80, `lvlBonusRate` 30).
@@ -330,7 +345,11 @@ fn loads_real_dist_files() {
         [0, 0, 700, 200]
     );
     assert_eq!(tempest.fan_range, [0; 4]);
+}
 
+/// Part of [`loads_real_dist_files`]: over-hit, attack count, abnormal visuals
+/// and the crowd-control family.
+fn hits_visuals_and_crowd_control(sd: &SkillData) {
     // Over-hit (G20): 59 learnable skills carry `<overHit>true</overHit>` —
     // a killing blow with one pays bonus XP for the excess damage.
     assert!(
@@ -410,7 +429,13 @@ fn loads_real_dist_files() {
         sd.get(1246, 1).unwrap().effect_flags() & effect_flag::PHYSICAL_MUTED,
         0
     );
+}
 
+/// Part of [`loads_real_dist_files`]: death flags, toggle upkeep, CP, healing
+/// received, resistances, blocked slots, probabilistic dispels and the
+/// stun/root pair.
+fn buff_and_debuff_effects(sd: &SkillData) {
+    use crate::model::skill::effect_flag;
     // Noblesse Blessing 1323 — its only effect is the flag the death path
     // reads; without the parse arm the buff would be dropped whole.
     let bless = sd.get(1323, 1).expect("Noblesse Blessing");
@@ -569,7 +594,13 @@ fn loads_real_dist_files() {
     assert_eq!(arrest.effect_flags() & effect_flag::BLOCK_ACTIONS, 0);
     // An ordinary buff contributes no state flags at all.
     assert_eq!(sd.get(1068, 1).expect("Might").effect_flags(), 0);
+}
 
+/// Part of [`loads_real_dist_files`]: caster-centred sweeps, defaults,
+/// per-level tables, reuse groups, escape and item-cast skills, the Newbie
+/// Helper buffs and restoration packs.
+fn levels_reuse_and_item_skills(sd: &SkillData) {
+    use crate::model::skill::effect_flag;
     // Thunder Storm 48 casts from SELF with a POINT_BLANK sweep — the
     // scope that centres on the *caster* rather than the target, which is
     // why its targetType is SELF even though it is an offensive skill.
@@ -724,7 +755,12 @@ fn loads_real_dist_files() {
         }
         other => panic!("expected one GiveItemRandom effect, got {other:?}"),
     }
+}
 
+/// Part of [`loads_real_dist_files`]: grade penalties, Clan Advent, poison and
+/// cures, spoil and sweep, the craft windows, and the buffs that once parsed to
+/// no effect.
+fn penalties_auras_and_marker_effects(sd: &SkillData) {
     // Grade-penalty skills (6209 weapon / 6213 armor) back the expertise
     // penalty — each level must carry the registry-known stat maluses so
     // `refresh_expertise_penalty` actually debuffs the over-grade wearer.

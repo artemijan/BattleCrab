@@ -5,6 +5,7 @@ use super::super::BLOCK_RELATION;
 use super::super::BirthdayDay;
 use super::super::BirthdayMatch;
 use super::super::CustomMailRow;
+use super::super::DbCommand;
 use super::super::DbEvent;
 use super::super::EventTx;
 use super::super::ItemRow;
@@ -21,6 +22,110 @@ use models::sea_orm::DatabaseConnection;
 use models::sea_orm::sea_query::OnConflict;
 use models::sea_orm::sea_query::{Expr, ExprTrait, Func};
 use models::sea_orm::{ColumnTrait, EntityTrait, QueryFilter};
+
+/// Run one of this module's `DbCommand`s; [`super::handle`] routes only
+/// those here.
+pub(super) async fn handle(db: &DatabaseConnection, event_tx: &EventTx, cmd: DbCommand) {
+    match cmd {
+        DbCommand::InsertFriendPair { a, b } => insert_friend_pair(db, a, b).await,
+        DbCommand::InsertBlock { owner, target } => insert_block(db, owner, target).await,
+        DbCommand::DeleteBlock { owner, target } => delete_block(db, owner, target).await,
+        DbCommand::InsertMentee { char_id, mentor_id } => {
+            insert_mentee(db, char_id, mentor_id).await
+        }
+        DbCommand::DeleteMentee { mentor_id, char_id } => {
+            delete_mentee(db, mentor_id, char_id).await
+        }
+        DbCommand::DeleteFriendPair { a, b } => delete_friend_pair(db, a, b).await,
+        DbCommand::UpdateFriendMemo {
+            char_id,
+            friend_id,
+            memo,
+        } => update_friend_memo(db, char_id, friend_id, memo).await,
+        DbCommand::UpdatePremiumItem {
+            char_id,
+            item_num,
+            count,
+        } => update_premium_item(db, char_id, item_num, count).await,
+        DbCommand::DeletePremiumItem { char_id, item_num } => {
+            delete_premium_item(db, char_id, item_num).await
+        }
+        DbCommand::InsertPartyMatchingHistory { title, leader } => {
+            insert_party_matching_history(db, title, leader).await
+        }
+        DbCommand::StoreContact {
+            char_id,
+            contact_id,
+        } => store_contact(db, char_id, contact_id).await,
+        DbCommand::DeleteContact {
+            char_id,
+            contact_id,
+        } => delete_contact(db, char_id, contact_id).await,
+        DbCommand::CheckPetName {
+            client_id,
+            name,
+            pet_item_id,
+        } => check_pet_name(db, event_tx, client_id, name, pet_item_id).await,
+        DbCommand::LoadCharDetail {
+            client_id,
+            name,
+            char_id,
+        } => load_char_detail(db, event_tx, client_id, name, char_id).await,
+        DbCommand::StoreMail { message } => store_mail(db, message).await,
+        DbCommand::UpdateMailFlags {
+            message_id,
+            unread,
+            has_attachments,
+            deleted_by_sender,
+            deleted_by_receiver,
+        } => {
+            update_mail_flags(
+                db,
+                message_id,
+                unread,
+                has_attachments,
+                deleted_by_sender,
+                deleted_by_receiver,
+            )
+            .await
+        }
+        DbCommand::DeleteMail { message_id } => delete_mail(db, message_id).await,
+        DbCommand::StoreMailItems {
+            message_id,
+            owner_id,
+            items,
+        } => store_mail_items(db, message_id, owner_id, items).await,
+        DbCommand::LoadCustomMail => load_custom_mail(db, event_tx).await,
+        DbCommand::LoadBirthdays { days } => load_birthdays(db, event_tx, days).await,
+        DbCommand::DeleteCustomMail { date, receiver } => {
+            delete_custom_mail(db, date, receiver).await
+        }
+        DbCommand::StoreBotReports { rows } => store_bot_reports(db, rows).await,
+        DbCommand::StorePunishment {
+            id,
+            key,
+            affect,
+            ptype,
+            expiration,
+            reason,
+            punished_by,
+        } => store_punishment(db, id, key, affect, ptype, expiration, reason, punished_by).await,
+        DbCommand::ExpirePunishment { id, at } => expire_punishment(db, id, at).await,
+        DbCommand::BanIp {
+            ip,
+            expires_at,
+            reason,
+        } => ban_ip(db, &ip, expires_at, &reason).await,
+        DbCommand::StorePetitionFeedback {
+            char_name,
+            gm_name,
+            rate,
+            message,
+            date,
+        } => store_petition_feedback(db, char_name, gm_name, rate, message, date).await,
+        _ => unreachable!("`db::commands::handle` routed a non-social command here"),
+    }
+}
 
 pub(super) async fn insert_friend_pair(db: &DatabaseConnection, a: i32, b: i32) {
     // Both directions in one statement, as Java's two-row INSERT does.

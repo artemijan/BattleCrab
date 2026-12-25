@@ -1,5 +1,6 @@
 //! Castles, sieges, clan halls and cursed weapons — the residence-owned rows.
 
+use super::super::DbCommand;
 use super::super::FortRow;
 use super::super::warn_err;
 use super::{set_castle_col, set_char_cols};
@@ -8,6 +9,147 @@ use models::sea_orm::ActiveValue::Set;
 use models::sea_orm::DatabaseConnection;
 use models::sea_orm::sea_query::OnConflict;
 use models::sea_orm::{ColumnTrait, EntityTrait, QueryFilter};
+
+/// Run one of this module's `DbCommand`s; [`super::handle`] routes only
+/// those here.
+pub(super) async fn handle(db: &DatabaseConnection, cmd: DbCommand) {
+    match cmd {
+        DbCommand::StoreCursedWeapon {
+            item_id,
+            char_id,
+            reputation,
+            pk_kills,
+            nb_kills,
+            end_time,
+        } => {
+            store_cursed_weapon(
+                db, item_id, char_id, reputation, pk_kills, nb_kills, end_time,
+            )
+            .await
+        }
+        DbCommand::RemoveCursedWeapon { item_id } => remove_cursed_weapon(db, item_id).await,
+        DbCommand::RestoreOfflineCursedOwner {
+            char_id,
+            item_id,
+            reputation,
+            pk_kills,
+            skill_ids,
+        } => {
+            restore_offline_cursed_owner(db, char_id, item_id, reputation, pk_kills, skill_ids)
+                .await
+        }
+        DbCommand::ControlCursedWeaponHolder {
+            item_id,
+            reputation,
+            pk_kills,
+            skill_ids,
+        } => control_cursed_weapon_holder(db, item_id, reputation, pk_kills, skill_ids).await,
+        DbCommand::UpdateCastleSide { castle_id, side } => {
+            update_castle_side(db, castle_id, side).await
+        }
+        DbCommand::UpdateCastleShowNpcCrest { castle_id, show } => {
+            update_castle_show_npc_crest(db, castle_id, show).await
+        }
+        DbCommand::UpdateCastleTicketCount { castle_id, count } => {
+            update_castle_ticket_count(db, castle_id, count).await
+        }
+        DbCommand::AddHiredSiegeGuard {
+            castle_id,
+            npc_id,
+            x,
+            y,
+            z,
+            heading,
+        } => add_hired_siege_guard(db, castle_id, npc_id, x, y, z, heading).await,
+        DbCommand::RemoveHiredSiegeGuard { npc_id, x, y, z } => {
+            remove_hired_siege_guard(db, npc_id, x, y, z).await
+        }
+        DbCommand::ClearHiredSiegeGuards { castle_id } => {
+            clear_hired_siege_guards(db, castle_id).await
+        }
+        DbCommand::UpdateCastleTreasury {
+            castle_id,
+            treasury,
+        } => update_castle_treasury(db, castle_id, treasury).await,
+        DbCommand::UpdateCastleSiegeTime {
+            castle_id,
+            siege_date,
+            time_registration_over,
+            siege_time_registration_end,
+        } => {
+            update_castle_siege_time(
+                db,
+                castle_id,
+                siege_date,
+                time_registration_over,
+                siege_time_registration_end,
+            )
+            .await
+        }
+        DbCommand::SaveSiegeClan {
+            castle_id,
+            clan_id,
+            kind,
+        } => save_siege_clan(db, castle_id, clan_id, kind).await,
+        DbCommand::RemoveSiegeClan { castle_id, clan_id } => {
+            remove_siege_clan(db, castle_id, clan_id).await
+        }
+        DbCommand::ClearSiegeClans {
+            castle_id,
+            owner_clan_id,
+        } => clear_siege_clans(db, castle_id, owner_clan_id).await,
+        DbCommand::SaveFort(row) => save_fort(db, row).await,
+        DbCommand::SaveFortFunction {
+            fort_id,
+            func_type,
+            func,
+        } => save_fort_function(db, fort_id, func_type, func).await,
+        DbCommand::DeleteFortFunction { fort_id, func_type } => {
+            delete_fort_function(db, fort_id, func_type).await
+        }
+        DbCommand::SaveCastleFunction {
+            castle_id,
+            func_type,
+            func,
+        } => save_castle_function(db, castle_id, func_type, func).await,
+        DbCommand::DeleteCastleFunction {
+            castle_id,
+            func_type,
+        } => delete_castle_function(db, castle_id, func_type).await,
+        DbCommand::SaveFortSiegeClan { fort_id, clan_id } => {
+            save_fort_siege_clan(db, fort_id, clan_id).await
+        }
+        DbCommand::RemoveFortSiegeClan { fort_id, clan_id } => {
+            remove_fort_siege_clan(db, fort_id, clan_id).await
+        }
+        DbCommand::SaveClanHallBid {
+            hall_id,
+            clan_id,
+            bid,
+            bid_time,
+        } => save_clan_hall_bid(db, hall_id, clan_id, bid, bid_time).await,
+        DbCommand::RemoveClanHallBid { hall_id, clan_id } => {
+            remove_clan_hall_bid(db, hall_id, clan_id).await
+        }
+        DbCommand::ClearClanHallBids { hall_id } => clear_clan_hall_bids(db, hall_id).await,
+        DbCommand::SaveClanHall {
+            id,
+            owner_id,
+            paid_until,
+        } => save_clan_hall(db, id, owner_id, paid_until).await,
+        DbCommand::SaveResidenceFunction {
+            residence_id,
+            func_id,
+            level,
+            expiration,
+        } => save_residence_function(db, residence_id, func_id, level, expiration).await,
+        DbCommand::RemoveResidenceFunction {
+            residence_id,
+            func_id,
+        } => remove_residence_function(db, residence_id, func_id).await,
+        _ => unreachable!("`db::commands::handle` routed a non-residences command here"),
+    }
+}
 
 pub(super) async fn store_cursed_weapon(
     db: &DatabaseConnection,
