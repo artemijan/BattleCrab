@@ -678,3 +678,12 @@ Audit: `parity-audit-2026-12-24-round39-backlog-tail.md`.
 | NextAction | the recast uses the finished cast's sub-level |
 | Events | `isOnEvent` refuses teleport and escape skills (cast and timed item skill) |
 
+## Round 40 (2026-12-25)
+
+Audit: `parity-audit-2026-12-24-round40-backlog-tail.md`.
+
+| What | Result |
+|---|---|
+| AI target | `AiTarget` mirrors `AbstractAI._target`: set by the attack/interact/follow/pick-up intentions, `startFollow` and `moveToPawn`; cleared on forget, sit, fake death, death, a dead attack target and the cast's `checkTargetLost`; survives IDLE |
+| Casts | a toggle's reuse is the raw delay with no time stamp (`triggerCast`); `CastTask` defers a CAST intention set mid-swing to the swing's end; a rooted caster walks to a gone target's last spot (`CastTargetLastSeen`) once free, then `doCast` refuses |
+

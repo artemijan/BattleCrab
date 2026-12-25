@@ -22,6 +22,7 @@ need an audit first. V items come first in each group.
 
 ## NPC/AI
 
+- [ ] **M** AI target tail: the walk to a gone cast target's last spot is a plain `moveToPawn`, not Java's follow (no 3000-unit give-up, no +100 band, a path reply for it is dropped and re-asked); a logging-out target is forgotten only by players in view; no MOVE_TO state ("no intention, moving" stands in, so a forced move under IDLE is kept on a forget); `trigger_toggle` skips `triggerCast`'s queue and condition/target re-check — round40-backlog-tail §Left
 ## Network/packets
 
 - [ ] **M** `CharacterCreate` has no `FakePlayerData.getProperName` refusal (bites only with fake players loaded) — round24-backlog-net-a §Left
