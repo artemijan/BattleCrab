@@ -93,6 +93,28 @@ pub struct Casting(pub crate::model::CastState);
 #[derive(Component, Debug, Clone, Copy)]
 pub struct Intent(pub crate::model::PlayerIntent);
 
+/// A player's `AbstractAI._target`: set by the attack, interact, pick-up and
+/// follow intentions, by `startFollow` and by `moveToPawn` (a walk-to-cast
+/// included), and cleared only by `setTarget(null)` (the forget of the
+/// object, death, fake death, sitting, a lost attack or cast target) — not
+/// by IDLE, so it outlives the intention that set it.
+#[derive(Component, Debug, Clone, Copy, PartialEq, Eq)]
+pub struct AiTarget(pub i32);
+
+/// Where a CAST intention's target stood when it left the world while the
+/// walk to it was not following it (the caster rooted, or held in a
+/// non-combat form). Java keeps the object itself in `_castTarget`, with its
+/// last coordinates; the port keeps those and the collision radius, which is
+/// all `maybeMoveToPawn` reads of it.
+#[derive(Component, Debug, Clone, Copy, PartialEq)]
+pub struct CastTargetLastSeen {
+    pub target_object_id: i32,
+    pub x: i32,
+    pub y: i32,
+    pub z: i32,
+    pub collision_radius: f64,
+}
+
 /// The one order a busy actor holds back — Java's `PlayerAI._nextIntention`
 /// MOVE_TO and `Player._queuedSkill` folded into a single presence-based
 /// slot. Written while a cast or attack swing is in flight, consumed when it

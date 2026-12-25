@@ -662,8 +662,8 @@ pub(crate) fn update_region(world: &mut World, object_id: i32) {
     }
     // `EVT_FORGET_OBJECT` at the mover's own AI for what dropped out of its
     // block, ahead of its `setTarget(null)` as in Java: a cast aimed there is
-    // aborted (gated on nothing being selected) and an AI target (attack,
-    // interact, follow, pick-up, a followed cast target) out of sight sets the
+    // aborted (gated on nothing being selected) and an AI target (the
+    // intention's, or the one an ended intention left) out of sight sets the
     // player IDLE.
     let cast_aim = world
         .objects
@@ -927,16 +927,23 @@ pub(crate) fn on_leave_world(world: &mut World, object_id: i32) {
     }
 
     // The leaver's own AI forgets what it saw (`object.isCreature()` leg):
-    // only a cast aimed at another visible object is left to act on — on a
-    // teleport that runs after `setTarget(null)`, so it is always aborted.
-    if let Some(aim) = world
+    // a cast aimed at another visible object — on a teleport that runs after
+    // `setTarget(null)`, so it is always aborted — and an AI target in view,
+    // which (an ended intention's included) sets the leaver IDLE.
+    let cast_aim = world
         .objects
         .get_component::<crate::model::components::combat::Casting>(&object_id)
-        .map(|c| c.0.target_object_id)
-        && aim != object_id
-        && region_cell_of(world, aim).is_some_and(|r| regions_adjacent(region, r))
+        .map(|c| c.0.target_object_id);
+    let ai_aim = crate::game_loop::combat::ai_target(world, object_id);
+    for aim in [cast_aim, ai_aim.filter(|&a| Some(a) != cast_aim)]
+        .into_iter()
+        .flatten()
     {
-        crate::game_loop::combat::player_forget_object(world, object_id, aim);
+        if aim != object_id
+            && region_cell_of(world, aim).is_some_and(|r| regions_adjacent(region, r))
+        {
+            crate::game_loop::combat::player_forget_object(world, object_id, aim);
+        }
     }
 
     // `EVT_FORGET_OBJECT` at the surrounding NPCs' AI — logging out mid-fight

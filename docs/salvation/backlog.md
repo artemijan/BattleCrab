@@ -22,8 +22,6 @@ need an audit first. V items come first in each group.
 
 ## NPC/AI
 
-- [ ] **M** AI/cast tail: Java's AI `_target` outlives the intention that set it (the port derives it from the current intention); a toggle's reuse is the raw delay with no time stamp in Java's `triggerCast` (the port uses `set_skill_reuse`); `CreatureAI.onIntentionCast`'s `CastTask` (a cast waiting for the swing to end) is not ported — round39-backlog-tail §Left
-- [ ] **M** Cast tail: a cast target that leaves the world while the walk to it is not following it (the caster rooted, or held in a non-combat form) fails `doCast` at once; Java keeps the object and walks to its last coordinates once free, then fails — round39-backlog-tail §Left
 ## Network/packets
 
 - [ ] **M** `CharacterCreate` has no `FakePlayerData.getProperName` refusal (bites only with fake players loaded) — round24-backlog-net-a §Left

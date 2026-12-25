@@ -245,9 +245,12 @@ pub(crate) fn sit_down(world: &mut World, object_id: i32) {
     // while resting is gated on it.
     //
     // That `setTarget(null)` is `AbstractAI.setTarget` — the AI's own
-    // attack/cast target, which the `Intent` drop above already covers — not
-    // `Creature.setTarget`. The player's selection survives sitting down, and
-    // no `TargetUnselected` goes out.
+    // target, dropped here with the `Intent` — not `Creature.setTarget`. The
+    // player's selection survives sitting down, and no `TargetUnselected`
+    // goes out.
+    world
+        .objects
+        .remove_component::<crate::model::components::combat::AiTarget>(&object_id);
     world
         .objects
         .remove_component::<crate::model::components::space::Movement>(&object_id);

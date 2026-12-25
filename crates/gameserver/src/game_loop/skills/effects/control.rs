@@ -719,6 +719,13 @@ pub(crate) fn fake_death(world: &mut World, target_oid: i32) {
     world
         .objects
         .remove_component::<crate::model::components::combat::Intent>(&target_oid);
+    // `onActionFakeDeath`: `setTarget(null)`, `setCastTarget(null)`.
+    world
+        .objects
+        .remove_component::<crate::model::components::combat::AiTarget>(&target_oid);
+    world
+        .objects
+        .remove_component::<crate::model::components::combat::CastTargetLastSeen>(&target_oid);
     // `abortAttack()`, `abortCast()`, `stopMove(null)` — `startParalyze`'s
     // three: you cannot play dead and still land the swing or the cast you
     // were mid-way through, and you stop where you fall.

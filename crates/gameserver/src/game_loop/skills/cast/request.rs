@@ -6,7 +6,6 @@ use super::check_skill_reuse;
 use super::in_cast_range;
 use super::known_skill_level;
 use super::resolve_cast_target;
-use super::set_skill_reuse;
 use super::start_casting;
 use super::target_state;
 use crate::game_loop::helpers;
@@ -586,10 +585,10 @@ pub(crate) fn use_magic_on(
 
 /// `getAI().setIntention(CAST, skill, target, item, forceUse, dontMove)` for a
 /// player: `PlayableAI.onIntentionCast` (the Blessing of Protection pair and
-/// the cursed-weapon check), `changeIntentionToCast`, and the think it
-/// notifies — `PlayerAI.thinkCast`'s first pass: walk out of range, else
-/// `doCast`. Entered from `useMagic` and from `stopCasting`'s `nextAction
-/// CAST` re-entry, which sets the intention without `useMagic`.
+/// the cursed-weapon check), `CreatureAI.onIntentionCast`'s wait for a
+/// running swing, then [`change_intention_to_cast`]. Entered from `useMagic`
+/// and from `stopCasting`'s `nextAction CAST` re-entry, which sets the
+/// intention without `useMagic`.
 #[allow(clippy::too_many_arguments)]
 pub(crate) fn set_cast_intention(
     world: &mut World,
@@ -622,6 +621,80 @@ pub(crate) fn set_cast_intention(
         return;
     }
 
+    // `CreatureAI.onIntentionCast`: a swing still running holds the CAST
+    // back — a `CastTask` at the swing's end (aborting a swing running then)
+    // runs `changeIntentionToCast`. `useMagic` queues a click made mid-swing,
+    // so only the `nextAction CAST` re-entry can meet one.
+    if let Some(attack_end_tick) = world
+        .objects
+        .get_component::<components::combat::AttackState>(&object_id)
+        .map(|st| st.attack_end_tick)
+        .filter(|&end| end > world.tick)
+    {
+        world.scheduler.schedule(
+            attack_end_tick,
+            crate::scheduler::ScheduledTask::CastTask {
+                object_id,
+                skill_id: skill.id,
+                skill_level: skill.level,
+                skill_sub_level: skill.sub_level,
+                target_object_id: target_oid,
+                ctrl,
+                shift,
+            },
+        );
+        return;
+    }
+    change_intention_to_cast(world, client_id, object_id, skill, target_oid, ctrl, shift);
+}
+
+/// `CreatureAI.CastTask.run`, at the end of the swing that held a CAST
+/// back: `if (isAttackingNow()) abortAttack()`, then
+/// `changeIntentionToCast` with the skill the intention was set with.
+#[allow(clippy::too_many_arguments)]
+pub(crate) fn handle_cast_task(
+    world: &mut World,
+    object_id: i32,
+    skill_id: i32,
+    skill_level: i32,
+    skill_sub_level: i32,
+    target_oid: i32,
+    ctrl: bool,
+    shift: bool,
+) {
+    let Some(client_id) = helpers::client_for_player(world, object_id) else {
+        return;
+    };
+    let Some(skill) = world
+        .data
+        .skill_data
+        .get_enchanted(skill_id, skill_level, skill_sub_level)
+        .or_else(|| world.data.skill_data.get(skill_id, skill_level))
+        .cloned()
+    else {
+        return;
+    };
+    crate::game_loop::combat::attack::abort_attack(world, object_id);
+    change_intention_to_cast(world, client_id, object_id, &skill, target_oid, ctrl, shift);
+}
+
+/// `CreatureAI.changeIntentionToCast` and the think it notifies:
+/// `setCastTarget`, `changeIntention(CAST)`, then `PlayerAI.thinkCast`'s
+/// first pass — walk out of range, else `doCast`.
+#[allow(clippy::too_many_arguments)]
+fn change_intention_to_cast(
+    world: &mut World,
+    client_id: u32,
+    object_id: i32,
+    skill: &crate::model::skill::Skill,
+    target_oid: i32,
+    ctrl: bool,
+    shift: bool,
+) {
+    // `setCastTarget(target)`: a gone target's last spot belongs to the old.
+    world
+        .objects
+        .remove_component::<components::combat::CastTargetLastSeen>(&object_id);
     // `changeIntention(CAST)`: a held non-attack-weapon refusal is over — the
     // ATTACK intention resumes after the cast — and a couple social parked on
     // the cast's end is dropped.
@@ -660,6 +733,10 @@ pub(crate) fn set_cast_intention(
         && !crate::game_loop::combat::cast_target_reachable(world, object_id, target_oid)
     {
         crate::game_loop::combat::set_player_idle_intention(world, object_id);
+        // "Notify the target": `setCastTarget(null)`, `setTarget(null)`.
+        world
+            .objects
+            .remove_component::<crate::model::components::combat::AiTarget>(&object_id);
         return;
     }
 
@@ -803,7 +880,13 @@ fn trigger_toggle(
         broadcast::broadcast_including_self(world, object_id, &pkt);
     }
     apply_skill_effects(world, object_id, target_oid, skill);
-    set_skill_reuse(world, object_id, skill);
+    // `if (skill.getReuseDelay() > 0) disableSkill(skill,
+    // skill.getReuseDelay())`: the raw delay — no reuse stats, no Skill
+    // Mastery, no timestamp (so no remaining-time line, nothing saved over
+    // a relog, no `SkillCoolTime`).
+    if skill.reuse_delay > 0 {
+        super::disable_skill(world, object_id, skill, skill.reuse_delay);
+    }
 }
 
 /// `SkillCaster.castSkill`'s refusals, in Java's order, each with only the

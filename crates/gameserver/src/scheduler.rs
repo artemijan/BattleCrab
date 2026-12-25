@@ -636,6 +636,18 @@ pub enum ScheduledTask {
         player_object_id: i32,
         cast_seq: u64,
     },
+    /// `CreatureAI.CastTask`: a player's CAST intention set while a swing
+    /// runs, taken up at the swing's end. The skill is the intention's own
+    /// instance (id, level, enchant sub-level).
+    CastTask {
+        object_id: i32,
+        skill_id: i32,
+        skill_level: i32,
+        skill_sub_level: i32,
+        target_object_id: i32,
+        ctrl: bool,
+        shift: bool,
+    },
     /// `SkillCaster.run` end (`stopCasting(false)`), fires `_coolTime` ms
     /// after the finish: the cast slot frees up.
     CastEnd {

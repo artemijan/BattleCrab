@@ -140,6 +140,26 @@ pub(crate) fn apply_due_tasks(world: &mut World) {
                     skill_level,
                 );
             }
+            ScheduledTask::CastTask {
+                object_id,
+                skill_id,
+                skill_level,
+                skill_sub_level,
+                target_object_id,
+                ctrl,
+                shift,
+            } => {
+                skills::cast::handle_cast_task(
+                    world,
+                    object_id,
+                    skill_id,
+                    skill_level,
+                    skill_sub_level,
+                    target_object_id,
+                    ctrl,
+                    shift,
+                );
+            }
             ScheduledTask::CastEnd {
                 player_object_id,
                 cast_seq,
