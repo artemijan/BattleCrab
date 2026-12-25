@@ -57,7 +57,7 @@ By package (cells: units (lines)):
 | CursedWeaponsManager.java | 389 | audited | `game_loop/items/cursed_weapon.rs`, `data/cursed_weapon_data.rs`, `game_loop/admin/cursed_weapons.rs` | round13 (parity-audit-2026-12-23-round13-skill-trees-item-data.md §7): saveData, activate kill tally, glow level, second-weapon endOfLife fixed; drop gating/protection left |
 | CustomMailManager.java | 143 | audited | `game_loop/mail/custom.rs`, `config/custom_misc.rs` | round16 (parity-audit-2026-12-24-round16-admin-services.md §8: offline shops receive, one instance per non-stackable count; disabled on this dist) |
 | DailyResetManager.java | 610 | audited | `game_loop/upkeep/daily_tasks.rs` | round14 (parity-audit-2026-12-24-round14-pets-clans-daily.md §12: boot catch-up and the 30-minute Olympiad save fixed; Left: UTC clock (backlog)) |
-| DatabaseIdManager.java | 294 | audited | `db/commands/mod.rs` | round16 (parity-audit-2026-12-24-round16-admin-services.md §9: cleanup order, offline-play tables, the reference resets, `cleanTimestamps`; Left: wedding rows, id reuse) |
+| DatabaseIdManager.java | 294 | audited | `db/commands.rs` | round16 (parity-audit-2026-12-24-round16-admin-services.md §9: cleanup order, offline-play tables, the reference resets, `cleanTimestamps`; Left: wedding rows, id reuse) |
 | DatabaseSpawnManager.java | 656 | audited | `game_loop/npc/bosses/boss_respawn.rs` | round11 world-data §2 (respawn from death, decay skip, window floor); admin add/delete spawn not reached |
 | DuelManager.java | 246 | audited | `game_loop/combat/duel.rs` | round14 (parity-audit-2026-12-24-round14-pets-clans-daily.md §11: ExDuelUpdateUserInfo on status updates fixed; Left: MP-only updates also sent) |
 | FakePlayerChatManager.java | 205 | n/a | game_loop/npc/fake_player.rs, data/fake_player_data.rs | fake players off (`FakePlayers.ini`); ported behind `EnableFakePlayers`, round 42 (`parity-audit-2026-12-24-round42-backlog-fake.md`) |
@@ -67,7 +67,7 @@ By package (cells: units (lines)):
 | GraciaSeedsManager.java | 248 | audited | `scripts/ai/others/energy_seeds.rs` | round15 (parity-audit-2026-12-24-round15-residences-minigames-seasonal.md §5: matching; F235 stands) |
 | GrandBossManager.java | 280 | audited | `game_loop/npc/bosses/grand_boss.rs` | parity-audit-2026-12-23-round5-bosses-a.md §0 |
 | HandysBlockCheckerManager.java | 385 | audited | `game_loop/events/block_checker.rs` | round15 (parity-audit-2026-12-24-round15-residences-minigames-seasonal.md §6: matching; F49–F53 stand) |
-| IdManager.java | 205 | audited | `db/mod.rs`, `db/boot.rs` | round16 (parity-audit-2026-12-24-round16-admin-services.md §9: next-id seed covers clans, ground items, mail; Left: freed-id reuse, monotonic counter kept) |
+| IdManager.java | 205 | audited | `db.rs`, `db/boot.rs` | round16 (parity-audit-2026-12-24-round16-admin-services.md §9: next-id seed covers clans, ground items, mail; Left: freed-id reuse, monotonic counter kept) |
 | InstanceManager.java | 792 | audited | `game_loop/space/instances.rs`, `data/instance_data.rs` | round1 C "Instances" (runtime); round11 world-data §6 (XML template parser, instance door HP quirk kept as J) |
 | ItemAuctionManager.java | 169 | audited | `model/item_auction.rs`, `game_loop/items/item_auction.rs` | parity-audit-2026-12-23-round4-auction.md §2–5 |
 | ItemCommissionManager.java | 566 | audited | `game_loop/commerce/commission.rs` | parity-audit-2026-12-23-round4-auction.md §1; F113, F115 |

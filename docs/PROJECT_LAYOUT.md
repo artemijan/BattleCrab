@@ -187,6 +187,10 @@ Rust module names follow the Java class they port, snake_cased
 Where a Rust module deliberately merges or splits Java classes, the header says
 which ones.
 
+A module with submodules is a `foo.rs` file next to a `foo/` folder (the Rust
+Reference's recommended style), never `foo/mod.rs`: `game_loop/combat.rs`
+declares the files in `game_loop/combat/`.
+
 ---
 
 ## 5. Formatting & lint
