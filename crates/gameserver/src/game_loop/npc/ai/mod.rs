@@ -208,6 +208,9 @@ pub(crate) fn npc_ai_tick(world: &mut World) {
         .collect();
     for npc_oid in candidates {
         think(world, npc_oid);
+        // The `getHating` write-backs this think's `isAutoAttackable`
+        // questions owe, before the next NPC reads the lists.
+        hate::settle_hate_write_backs(world);
         // Idle social animations run for every NPC in an active region, not
         // just the monster AI subtree (Java's `RandomAnimationTaskManager` is
         // independent of `AttackableAI`).

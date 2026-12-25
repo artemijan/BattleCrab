@@ -131,13 +131,34 @@ pub(crate) fn get_hating(world: &mut World, npc_oid: i32, target: i32) -> f64 {
     }
 }
 
-/// [`get_hating`]'s answer without its write-back (the entry struck off or
-/// its hate stopped), for a caller holding only `&World`
-/// (`Npc.isAutoAttackable`'s `getHating(this) > 0`).
+/// [`get_hating`] for a caller holding only `&World` (`Npc.isAutoAttackable`'s
+/// `getHating(this) > 0`): the same answer, with the write-back (the entry
+/// struck off or its hate stopped) queued on
+/// [`World::pending_hate_write_backs`] for [`settle_hate_write_backs`].
 pub(crate) fn hating(world: &World, npc_oid: i32, target: i32) -> f64 {
     match weigh_hate(world, npc_oid, target) {
         Hating::Value(hate) => hate,
-        Hating::None | Hating::StruckOff | Hating::Stopped => 0.0,
+        Hating::None => 0.0,
+        Hating::StruckOff | Hating::Stopped => {
+            world
+                .pending_hate_write_backs
+                .borrow_mut()
+                .push((npc_oid, target));
+            0.0
+        }
+    }
+}
+
+/// Run the write-backs [`hating`] queued: each pair goes through
+/// [`get_hating`] again, which strikes off or stops the entry if it still
+/// calls for it (and leaves one that has since recovered alone).
+pub(crate) fn settle_hate_write_backs(world: &mut World) {
+    if world.pending_hate_write_backs.borrow().is_empty() {
+        return;
+    }
+    let pending = std::mem::take(&mut *world.pending_hate_write_backs.borrow_mut());
+    for (npc_oid, target) in pending {
+        get_hating(world, npc_oid, target);
     }
 }
 
@@ -290,7 +311,7 @@ pub(crate) fn release_npc_target_holders(world: &mut World, object_id: i32) -> V
     let Some(region) = region_cell_of(world, object_id) else {
         return Vec::new();
     };
-    let holders = npc_target_holders(world, object_id, region, None);
+    let holders = forget_parties(world, object_id, region, None).target_holders;
     for &npc in &holders {
         clear_target(world, npc);
     }
@@ -300,43 +321,118 @@ pub(crate) fn release_npc_target_holders(world: &mut World, object_id: i32) -> V
 /// `World.removeVisibleObject` / `switchRegion` at the NPCs' AIs: every NPC
 /// around `view_region` whose AI target is `object_id` forgets it
 /// ([`on_forget_object`]) — skipping those still around `still_seen_from`
-/// (a region change's new block, where the object stays in view).
+/// (a region change's new block, where the object stays in view). Ahead of
+/// that, `onActionForgetObject`'s `abortCast(sc -> sc.getTarget() == object)`
+/// stops a cast aimed at the object by an NPC with nothing selected
+/// ([`abort_npc_cast_aimed_at`]).
 pub(crate) fn npcs_forget_object(
     world: &mut World,
     object_id: i32,
     view_region: crate::world::RegionKey,
     still_seen_from: Option<crate::world::RegionKey>,
 ) {
-    for npc in npc_target_holders(world, object_id, view_region, still_seen_from) {
+    let parties = forget_parties(world, object_id, view_region, still_seen_from);
+    for npc in parties.cast_aimers {
+        abort_npc_cast_aimed_at(world, npc, object_id);
+    }
+    for npc in parties.target_holders {
         on_forget_object(world, npc, object_id);
     }
 }
 
+/// `CreatureAI.onActionForgetObject`'s opening `getActor().abortCast(sc ->
+/// sc.getTarget() == object)` at an NPC: a cast whose target is the departing
+/// object stops, but only through `getSkillCaster`'s `canAbortCast` gate,
+/// `getCaster().getTarget() == null` — the NPC has nothing selected. The
+/// notify comes before the handler's own `setTarget(null)`, so an NPC whose
+/// target is the object (the usual case: it `setTarget`s before `doCast`)
+/// keeps casting.
+///
+/// "Nothing selected" is the creature's own `_target`: `NpcAi.target` for an
+/// `Attackable` (`AttackableAI.setTarget` writes the actor's), the
+/// `TargetRef` of an NPC that carries one (a summon). Any other NPC's
+/// `_target` is set only by the scripts that `setTarget` ahead of their
+/// `doCast`, which the port does not track; such a caster always has one, so
+/// it never aborts here.
+pub(crate) fn abort_npc_cast_aimed_at(world: &mut World, npc_oid: i32, object_id: i32) {
+    if object_id == 0
+        || !world
+            .objects
+            .get_component::<crate::model::components::combat::Casting>(&npc_oid)
+            .is_some_and(|c| c.0.target_object_id == object_id)
+    {
+        return;
+    }
+    if !npc_has_nothing_selected(world, npc_oid) {
+        return;
+    }
+    crate::game_loop::skills::cast::abort_cast_when_untargeted(world, npc_oid);
+}
+
+/// `getTarget() == null` for an NPC caster — see [`abort_npc_cast_aimed_at`].
+fn npc_has_nothing_selected(world: &World, npc_oid: i32) -> bool {
+    if world
+        .objects
+        .has_component::<crate::model::components::combat::TargetRef>(&npc_oid)
+    {
+        return crate::game_loop::combat::target::current(world, npc_oid).is_none();
+    }
+    let attackable = crate::game_loop::npc::npc_template(world, npc_oid)
+        .is_some_and(|t| t.is_attackable_class())
+        && crate::game_loop::servitor::owner_of(world, npc_oid).is_none();
+    attackable
+        && world
+            .objects
+            .get_component::<NpcAi>(&npc_oid)
+            .is_none_or(|ai| ai.target == 0)
+}
+
 /// The NPCs around `region` (not `object_id` itself, and not around
-/// `except_around`) whose `NpcAi.target` is `object_id`.
-fn npc_target_holders(
+/// `except_around`) that the object's leaving concerns: those running a cast
+/// aimed at it, and those whose `NpcAi.target` it is.
+struct ForgetParties {
+    cast_aimers: Vec<i32>,
+    target_holders: Vec<i32>,
+}
+
+fn forget_parties(
     world: &World,
     object_id: i32,
     region: crate::world::RegionKey,
     except_around: Option<crate::world::RegionKey>,
-) -> Vec<i32> {
-    world
-        .npc_regions
-        .visible_from(region)
-        .filter(|&npc| {
-            npc != object_id
-                && world
-                    .objects
-                    .get_component::<NpcAi>(&npc)
-                    .is_some_and(|ai| ai.target == object_id)
-                && except_around.is_none_or(|new| {
-                    world
-                        .objects
-                        .get_component::<RegionCell>(&npc)
-                        .is_none_or(|r| !regions_adjacent(new, r.0))
-                })
-        })
-        .collect()
+) -> ForgetParties {
+    let mut parties = ForgetParties {
+        cast_aimers: Vec::new(),
+        target_holders: Vec::new(),
+    };
+    for npc in world.npc_regions.visible_from(region) {
+        if npc == object_id {
+            continue;
+        }
+        if let Some(new) = except_around
+            && world
+                .objects
+                .get_component::<RegionCell>(&npc)
+                .is_some_and(|r| regions_adjacent(new, r.0))
+        {
+            continue;
+        }
+        if world
+            .objects
+            .get_component::<crate::model::components::combat::Casting>(&npc)
+            .is_some_and(|c| c.0.target_object_id == object_id)
+        {
+            parties.cast_aimers.push(npc);
+        }
+        if world
+            .objects
+            .get_component::<NpcAi>(&npc)
+            .is_some_and(|ai| ai.target == object_id)
+        {
+            parties.target_holders.push(npc);
+        }
+    }
+    parties
 }
 
 /// `Attackable.clearAggroList()` — forget everyone. A no-op for an NPC with

@@ -1043,7 +1043,20 @@ pub(crate) fn update_npc_region(world: &mut World, npc_object_id: i32) {
     // `switchRegion` at the NPCs' AIs: the mover forgets its own AI target
     // when that drops out of its block, and every NPC that drops out of the
     // mover's block and holds the mover as its target forgets it
-    // (`FORGET_OBJECT` → `setTarget(null)`).
+    // (`FORGET_OBJECT` → `setTarget(null)`). The mover's own handler opens
+    // with `abortCast(sc -> sc.getTarget() == object)`, ahead of its
+    // `setTarget(null)`: a cast at something now out of its block stops when
+    // the mover has nothing selected.
+    if let Some(cast_at) = world
+        .objects
+        .get_component::<crate::model::components::combat::Casting>(&npc_object_id)
+        .map(|c| c.0.target_object_id)
+        .filter(|&t| t != 0 && t != npc_object_id)
+        && region_cell_of(world, cast_at)
+            .is_some_and(|r| regions_adjacent(old, r) && !regions_adjacent(new, r))
+    {
+        crate::game_loop::npc::ai::hate::abort_npc_cast_aimed_at(world, npc_object_id, cast_at);
+    }
     if let Some(aim) = world
         .objects
         .get_component::<crate::model::npc::NpcAi>(&npc_object_id)

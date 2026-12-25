@@ -20,6 +20,17 @@ use crate::model;
 /// `Npc.INTERACTION_DISTANCE`.
 pub(crate) const INTERACTION_DISTANCE: f64 = 250.0;
 
+/// The NPC types whose `isAutoAttackable` answers a summon without
+/// `Npc.isAutoAttackable`'s "Summons can attack NPCs.": `Tower` (control and
+/// flame towers), `Artefact`, `Defender`, `FortCommander`.
+const ANSWERS_A_SUMMON_ITSELF: [&str; 5] = [
+    "ControlTower",
+    "FlameTower",
+    "Artefact",
+    "Defender",
+    "FortCommander",
+];
+
 /// Java `WorldObject.isAutoAttackable(attacker)` dispatched over the object
 /// kinds the port models — the single gate behind the click-to-attack cursor,
 /// the melee attack path, and offensive skill targeting. Keeping it in one
@@ -163,6 +174,31 @@ pub(crate) fn is_auto_attackable(world: &World, attacker_oid: i32, target_oid: i
         || world
             .objects
             .has_component::<components::summons::PetOf>(&attacker_oid);
+    // `Npc.isAutoAttackable`'s "Summons can attack NPCs.": `attacker.isSummon()`
+    // → true, ahead of `isTargetable` and the template's flag, for every NPC
+    // whose class reaches it — a monster (`Monster.isAutoAttackable` passes a
+    // playable on to `super`), a guard, a merchant, a gatekeeper, any folk.
+    // Not the classes that answer without `super`: `Tower` (control and flame
+    // towers), `Artefact`, `Defender`, `FortCommander`, `SiegeFlag`, and a
+    // summon (its owner's answer, which the summon's own paths give). Round
+    // 49: the port answered the template's flag, so a summon's offensive
+    // skill and `NOT_FRIEND` area passed over every non-monster NPC.
+    if attacker_is_summon
+        && world.objects.has_component::<npc::Npc>(&target_oid)
+        && !world
+            .objects
+            .has_component::<components::summons::ServitorOf>(&target_oid)
+        && !world
+            .objects
+            .has_component::<components::summons::PetOf>(&target_oid)
+        && !target_tpl.is_some_and(|t| ANSWERS_A_SUMMON_ITSELF.contains(&t.type_name.as_str()))
+        && !world
+            .sieges
+            .values()
+            .any(|s| s.flags.iter().any(|&(_, oid)| oid == target_oid))
+    {
+        return true;
+    }
     if target_is_monster && !attacker_is_summon {
         // `if (attacker.isMonster()) return attacker.isFakePlayer();`
         //

@@ -530,7 +530,7 @@ pub(super) fn think_active(world: &mut World, npc_oid: i32) {
     } else if random_walk && world.roll(RANDOM_WALK_RATE) == 0 {
         // The random-walk roll first offers the mob its buffs; one that finds
         // a target ends the think.
-        if npc::cast::try_idle_buff(world, npc_oid) {
+        if npc::cast::try_idle_buff(world, npc_oid, false) {
             return;
         }
         random_walk_move(world, npc_oid, (x, y, z), spawn);
@@ -580,7 +580,8 @@ fn follow_leader(world: &mut World, npc_oid: i32, leader: i32) {
         let (tx, ty) = (fold(lead.x, x1), fold(lead.y, y1));
         move_npc_to(world, npc_oid, tx, ty, lead.z);
     } else if world.roll(RANDOM_WALK_RATE) == 0 {
-        npc::cast::try_idle_buff(world, npc_oid);
+        // No `return` in Java's minion loop: every buff that finds a target.
+        npc::cast::try_idle_buff(world, npc_oid, true);
     }
 }
 

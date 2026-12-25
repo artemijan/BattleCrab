@@ -330,18 +330,23 @@ fn allows_parameterized_cast(world: &World, npc_oid: i32, skill: &Skill, target_
     true
 }
 
-/// `thinkAttack`'s idle buff, which Java runs on the random-walk roll (and,
+/// `thinkActive`'s idle buff, which Java runs on the random-walk roll (and,
 /// for a minion beside its leader, on the same 1-in-30 roll): each BUFF skill
-/// in list order goes to whoever `skillTargetReconsider(skill, true)` picks,
-/// and the first one that finds somebody is cast. Returns whether one found a
-/// target — Java's random walk `return`s then even when `doCast` refuses.
-pub(crate) fn try_idle_buff(world: &mut World, npc_oid: i32) -> bool {
+/// in list order goes to whoever `skillTargetReconsider(skill, true)` picks.
+/// The random walk casts the first one that finds somebody and `return`s
+/// (even when `doCast` refuses); the minion's loop has no `return`
+/// (`every`), so each further buff that finds a target is `setTarget` and
+/// cast as well — in practice the next one starts only when the one before
+/// did not leave a cast running (`checkUseConditions`' `isCastingNow`).
+/// Returns whether one found a target.
+pub(crate) fn try_idle_buff(world: &mut World, npc_oid: i32, every: bool) -> bool {
     let Some(npc_id) = npc::npc_id_of(world, npc_oid) else {
         return false;
     };
     let Some(ai_skills) = world.data.npc_ai_skills.get(npc_id).cloned() else {
         return false;
     };
+    let mut found = false;
     for &(id, level) in ai_skills.get(AiSkillScope::Buff) {
         let Some(skill) = world.data.skill_data.get(id, level).cloned() else {
             continue;
@@ -363,9 +368,12 @@ pub(crate) fn try_idle_buff(world: &mut World, npc_oid: i32) -> bool {
         if let Some(cast_target) = resolve_npc_cast_target(world, npc_oid, target, &skill) {
             start_cast(world, npc_oid, cast_target, &skill);
         }
-        return true;
+        found = true;
+        if !every {
+            break;
+        }
     }
-    false
+    found
 }
 
 /// `Summon.useMagic` — a summon's owner-ordered cast: `skill.checkCondition(

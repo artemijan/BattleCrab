@@ -417,6 +417,12 @@ fn run(shutdown: Shutdown, ch: GameThreadChannels) {
         timed!("item_audit", inventory::drain_item_audit(&mut world));
         // The item listeners queued by this tick's adds (Java: async).
         timed!("item_events", quests::drain_item_events(&mut world));
+        // `getHating` write-backs owed by `isAutoAttackable` questions the
+        // tick's handlers asked through `&World`.
+        timed!(
+            "hate_write_backs",
+            ai::hate::settle_hate_write_backs(&mut world)
+        );
         timed!(
             "item_lock",
             items::item_lock::drop_requests_of_removed_sweep(&mut world)

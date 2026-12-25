@@ -923,6 +923,12 @@ pub struct World {
     /// `notifyEventAsync`; the port runs them at the end of the tick
     /// ([`crate::game_loop::quests::drain_item_events`]).
     pub(crate) pending_item_events: Vec<(i32, i32, bool)>,
+    /// `Attackable.getHating`'s write-back (an entry struck off, or its hate
+    /// stopped) owed by a `getHating` asked through `&World`
+    /// (`Npc.isAutoAttackable`): `(npc, target)` pairs, settled by
+    /// [`crate::game_loop::npc::ai::hate::settle_hate_write_backs`] after each
+    /// NPC think and at the end of the tick.
+    pub(crate) pending_hate_write_backs: std::cell::RefCell<Vec<(i32, i32)>>,
     /// Test hook: pre-queued values returned by `roll()` before touching the
     /// RNG. Cheaper and more explicit than seed archaeology in tests.
     #[cfg(test)]
@@ -1106,6 +1112,7 @@ impl World {
             quest_attack_skill: None,
             skill_item_potion: false,
             pending_item_events: Vec::new(),
+            pending_hate_write_backs: std::cell::RefCell::new(Vec::new()),
             #[cfg(test)]
             forced_rolls: std::cell::RefCell::new(std::collections::VecDeque::new()),
             #[cfg(test)]

@@ -22,7 +22,6 @@ need an audit first. V items come first in each group.
 
 ## NPC/AI
 
-- [ ] **M** Attackable target tail: an NPC cast aimed at a departing object is not aborted on forget (Java's gate fires only with no target); the minion idle-buff branch casts only the first buff (Java all); a summon may attack any NPC in Java, the port still checks the template flag; `is_auto_attackable` does not strike hidden/gone aggro entries the way `getHating` does — round48-backlog-ai §Left
 ## Network/packets
 
 - [ ] **V** Client check: the summon-type byte now follows Java (servitor 1, pet 2); confirm the pet/servitor windows and party summon rows — round14-summons-pets §1.1, round23-backlog-net-b §17
