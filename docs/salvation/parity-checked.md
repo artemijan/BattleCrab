@@ -754,3 +754,16 @@ Audits: `parity-audit-2026-12-24-round46-backlog-*` (two slices).
 | Merge | the ladder-title test gets a rung (the test config ships none) |
 | Backlog | four older faction lines (rounds 2, 11, 12, 13) resolved and dropped |
 
+## Round 47 (2026-12-25)
+
+Audit: `parity-audit-2026-12-24-round47-backlog-tail.md`.
+
+| What | Result |
+|---|---|
+| NO_PVP | `in_peace` reads NoPvPZone; `isInsideZone(PVP)` is `PVP && !PEACE && !NO_PVP` for the active-siege half too (the peace leg was missing — visible where a peace zone overlaps a running siege); enter/exit `broadcastInfo` |
+| Starting location (off on the dist) | `StartingLocation.ini` read; custom point, then faction start, then template |
+| Attackable AI (visible on the dist) | "Do not leave dead player": a mob or minion whose target lies dead stays put (no random walk, idle buff or leader follow); `ATTACKABLES_CAMP_PLAYER_CORPSES` gates the walk home |
+| Guards (off on the dist) | `GuardAttackAggroMob`: the Monster arm and the guard's mob scan |
+| Fake players | a monster ignores a fake player in a peace + NO_PVP zone with `AltMobAgroInPeaceZone` off |
+| Already resolved | whisper, FakePlayerInfo (round 42), NpcClick follow, Monster fake arm (round 43), AttackableAI fake branches (rounds 43–44), NOPVPZONE compass (round 46): lines dropped |
+
