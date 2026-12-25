@@ -22,6 +22,7 @@ need an audit first. V items come first in each group.
 
 ## NPC/AI
 
+- [ ] **M** UCTower/Door damage tail: the rest of `UCTower.reduceCurrentHp` (Java skips damage events, hate, the HP-block check and the damage message, and kills directly; the port runs the team gate then the generic NPC path); `Door.isAutoAttackable` for a script-attackable door answers true at once in Java, the port adds `current_hp > 0` — round50-backlog-ai §Left
 ## Network/packets
 
 - [ ] **V** Client check: the summon-type byte now follows Java (servitor 1, pet 2); confirm the pet/servitor windows and party summon rows — round14-summons-pets §1.1, round23-backlog-net-b §17

@@ -791,3 +791,17 @@ Audit: `parity-audit-2026-12-24-round49-backlog-ai.md`.
 | `getHating` write-back | `is_auto_attackable`'s hate read strikes hidden/gone and stops dead entries (settled after each think and at the tick boundary) |
 | Merge | clean |
 
+## Round 50 (2026-12-25)
+
+Audit: `parity-audit-2026-12-24-round50-backlog-ai.md` (every `instance/*.java` override of `isAutoAttackable`/`canBeAttacked`/`isAttackable` tabled).
+
+| What | Result |
+|---|---|
+| VillageMaster (visible) | open to a monster attacker (`OPEN_TO_A_MONSTER`) |
+| UCTower (visible) | `isAutoAttackable`/`canBeAttacked` true; the team test moved to `reduceCurrentHp` (`tower_refuses_hit`) |
+| SiegeFlag (visible) | `!isInvul()` first, for any attacker |
+| Tower/Artefact/Defender/FortCommander (visible) | answer on their own, up front, without the hate leg; `Tower.canBeAttacked` true during its siege |
+| FriendlyMob, `Npc.isAutoAttackable` (visible) | a PK finds a FriendlyMob open; `!isTargetable()` closes for every attacker |
+| FriendlyNpc | J, kept: Java's `isAttackable()` test would close every monster; the port follows Java's comment |
+| Merge | clean |
+
