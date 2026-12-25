@@ -25,7 +25,6 @@ need an audit first. V items come first in each group.
 - [ ] **M** NO_PVP tail: `Player.isAutoAttackable`'s playable leg (`pvp::is_player_auto_attackable`, `in_peace`) and the active-siege half of `isInsideZone(PVP)` (`pvp::inside_pvp_zone`) do not read `NO_PVP`; `NoPvPZone`'s enter/exit `broadcastInfo` is not sent. Inert on the dist (no `NoPvPZone` in the datapack); left out of `pvp.rs` while the faction work ran there — round46-backlog-ai §Left
 ## Network/packets
 
-- [ ] **M** Faction system (`EnableFactionSystem`, off on the dist): only the guard legs and the `characters.faction` read are ported; good-vs-evil PvP, same-faction kill check, faction base respawn, chat filters, Unstuck refusal, EnterWorld colours/title, the character-select balance and the manager script are not — round45-backlog-npc §Left
 - [ ] **V** Client check: the summon-type byte now follows Java (servitor 1, pet 2); confirm the pet/servitor windows and party summon rows — round14-summons-pets §1.1, round23-backlog-net-b §17
 - [ ] **V** Client check: type-1 `ExShowScreenMessage` (TvT banners, Sibi coin line) and the SystemMessage byte parameter (type 20, CoC countdown) — round14-npc-dialogs-messages §6, round23-backlog-net-b §18
 

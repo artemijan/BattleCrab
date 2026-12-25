@@ -104,6 +104,7 @@ mod ertheia_dragon_valley_hunt;
 mod evas_hidden_space;
 mod evil_incubator;
 mod faction_hunt_daily;
+pub(crate) mod faction_system;
 pub mod faeron_training_grounds;
 pub mod fairy_settlement_dailies;
 pub(crate) mod fake_players;
@@ -1585,6 +1586,7 @@ pub fn build_registry() -> QuestRegistry {
         Arc::new(oly_manager::OlyManager),
         Arc::new(monument_of_heroes::MonumentOfHeroes),
         Arc::new(nobless_master::NoblessMaster),
+        Arc::new(faction_system::FactionSystem),
         Arc::new(dimensional_merchant::DimensionalMerchant),
         Arc::new(shadow_weapons::ShadowWeapons),
         Arc::new(teleport_to_race_track::TeleportToRaceTrack),

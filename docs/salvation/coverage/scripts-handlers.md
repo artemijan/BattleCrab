@@ -202,7 +202,7 @@ By directory:
 | `chat/channels/ChatPartyRoomAll.java` | 63 | audited | game_loop/social/chat/mod.rs | R2 chat "Compared" |
 | `chat/channels/ChatPartyRoomCommander.java` | 63 | audited | game_loop/social/chat/mod.rs | R2 chat "Compared" |
 | `chat/channels/ChatPetition.java` | 67 | audited | game_loop/social/chat/mod.rs | R2 chat §1.11 |
-| `chat/channels/ChatRandomizer.java` | 55 | n/a | - | Faction chat; `EnableFactionSystem = False`; R2 chat "Not covered" |
+| `chat/channels/ChatRandomizer.java` | 55 | n/a | game_loop/character/good_evil.rs | Faction chat; `EnableFactionSystem = False`; ported round 46 (`parity-audit-2026-12-24-round46-backlog-faction.md`) |
 | `chat/channels/ChatShout.java` | 133 | audited | game_loop/social/chat/mod.rs | R2 chat §1.2, §1.13 |
 | `chat/channels/ChatTrade.java` | 133 | audited | game_loop/social/chat/mod.rs | R2 chat §1.2, "Compared" |
 | `chat/channels/ChatWhisper.java` | 149 | audited | game_loop/social/chat/mod.rs | R2 chat §1.8, "Compared" |

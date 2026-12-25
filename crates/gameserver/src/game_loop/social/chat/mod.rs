@@ -16,7 +16,7 @@
 //! `game_loop::block_list` for why `isBlocked` must never be read in halves.
 
 use crate::enums::ChatType;
-use crate::game_loop::character::inventory;
+use crate::game_loop::character::{good_evil, inventory};
 use crate::game_loop::clans::clan_of_or_zero;
 use crate::game_loop::helpers;
 use crate::model::Player;
@@ -288,6 +288,25 @@ pub(crate) fn handle_say2(world: &mut World, client_id: u32, body: &[u8]) {
             else {
                 return;
             };
+            // `EnableFactionSystem` with `EnableFactionChat` (off on the
+            // dist): a listener of the other side hears the line scrambled
+            // (`ChatRandomizer`). Java scrambles every line; the port only
+            // while the split is on.
+            let split = faction_split(world);
+            let scrambled_text = split.then(|| good_evil::randomize(world, &pkt.text));
+            let scrambled = scrambled_text.as_deref().map(|text| {
+                server_packets::creature_say(sender_oid, chat_type, &shown, text, None)
+            });
+            let scrambled_line =
+                scrambled
+                    .as_deref()
+                    .zip(scrambled_text.as_deref())
+                    .map(|(packet, text)| ChatLine {
+                        packet,
+                        chat_type,
+                        name: &shown,
+                        text,
+                    });
             // `World.forEachVisibleObjectInRange`: same instance world, and
             // `calculateDistance3D <= 1250` — height counts.
             let from_instance = helpers::instance_of(world, sender_oid);
@@ -322,8 +341,12 @@ pub(crate) fn handle_say2(world: &mut World, client_id: u32, body: &[u8]) {
                 };
                 let dz = f64::from(other_pos.z - from_pos.z);
                 if from_pos.distance_2d(other_pos).hypot(dz) <= GENERAL_CHAT_RANGE {
-                    cs.send(say.clone());
-                    line.mirror(world, other_oid);
+                    let heard = match &scrambled_line {
+                        Some(l) if good_evil::opposed(world, sender_oid, other_oid) => l,
+                        _ => &line,
+                    };
+                    cs.send(heard.packet.to_vec());
+                    heard.mirror(world, other_oid);
                 }
             }
         }
@@ -422,12 +445,18 @@ pub(crate) fn handle_say2(world: &mut World, client_id: u32, body: &[u8]) {
                 .region_at(from_pos.x, from_pos.y)
                 .map_or(0, |r| r.loc_id);
             let from_instance = helpers::instance_of(world, sender_oid);
+            let split = faction_split(world);
             for cs in world.clients.values() {
                 let ClientSession::InGame(s) = cs else {
                     continue;
                 };
                 let other_oid = s.player_object_id();
                 if block_list::is_blocked(world, other_oid, sender_oid) {
+                    continue;
+                }
+                // The faction split (off on the dist): only the speaker's own
+                // side hears it, in both branches.
+                if split && !good_evil::same_side(world, sender_oid, other_oid) {
                     continue;
                 }
                 // The server-wide branch tests the listener's list and
@@ -539,6 +568,11 @@ pub(crate) fn handle_say2(world: &mut World, client_id: u32, body: &[u8]) {
                 helpers::send_message(world, client_id, "Player is in offline mode.");
                 return;
             };
+            // The faction split (off on the dist): no whispers across sides.
+            if faction_split(world) && good_evil::opposed(world, sender_oid, receiver_oid) {
+                helpers::send_message(world, client_id, "Player belongs to the opposing faction.");
+                return;
+            }
             // `MinimumChatLevel` (0 on this dist): a low character may answer
             // someone who whispered to them, but not start a conversation.
             if sender_level < world.cfg.general.minimum_chat_level
@@ -701,7 +735,13 @@ pub(crate) fn handle_say2(world: &mut World, client_id: u32, body: &[u8]) {
                     name: &sender_name,
                     text: &pkt.text,
                 };
+                // The faction split (off on the dist): only the speaker's own
+                // side in the room hears it.
+                let split = faction_split(world);
                 for oid in members {
+                    if split && !good_evil::same_side(world, sender_oid, oid) {
+                        continue;
+                    }
                     line.send_to(world, oid);
                 }
             }
@@ -1026,11 +1066,9 @@ pub(crate) fn world_chat_points(world: &World, player_oid: i32) -> i32 {
 /// the level and jail tests. `Say2` stops a banned speaker's ordinary line
 /// first, so the branch is reached only by a line that starts with ".".
 ///
-/// One Java branch is deliberately absent: the `FACTION_SYSTEM_ENABLED &&
-/// FACTION_SPECIFIC_CHAT` split (broadcast to good or evil players only) is
-/// unreachable on this dist: `Custom/FactionSystem.ini` ships
-/// `EnableFactionSystem = False`, so Java takes the `else` — every online
-/// player — which is what runs here.
+/// The `FACTION_SYSTEM_ENABLED && FACTION_SPECIFIC_CHAT` split (the speaker's
+/// side only) is off on this dist (`EnableFactionSystem = False`), so every
+/// online player hears the line.
 fn world_chat(world: &mut World, client_id: u32, sender_oid: i32, sender_name: &str, text: &str) {
     // Java returns *silently* when the system is off — no notice to the
     // speaker, so the line simply vanishes.
@@ -1113,7 +1151,13 @@ fn world_chat(world: &mut World, client_id: u32, sender_oid: i32, sender_name: &
         name: sender_name,
         text,
     };
+    // The faction split (off on the dist): Java walks the speaker's side's
+    // map instead of every player, so a speaker on no side reaches no one.
+    let split = faction_split(world);
     for listener in world.in_game_player_oids() {
+        if split && !good_evil::same_side(world, sender_oid, listener) {
+            continue;
+        }
         if block_list::is_not_blocked(world, listener, sender_oid) {
             line.send_to(world, listener);
         }
@@ -1143,9 +1187,8 @@ fn world_chat(world: &mut World, client_id: u32, sender_oid: i32, sender_name: &
 ///
 /// The ban and jail tests follow the hero test. `Say2` has already stopped a
 /// banned speaker's ordinary line and every jailed speaker on this channel,
-/// so only the ban test can still fire, for a line that starts with ".". The
-/// faction split is unreachable on this dist (`EnableFactionSystem = False`),
-/// so the broadcast is unconditional.
+/// so only the ban test can still fire, for a line that starts with ".". With
+/// the faction split on (off on this dist) only the speaker's side hears it.
 fn hero_voice(world: &mut World, client_id: u32, sender_oid: i32, sender_name: &str, text: &str) {
     // `!activeChar.isHero() && !activeChar.isGM()`.
     let may_speak = world
@@ -1189,11 +1232,21 @@ fn hero_voice(world: &mut World, client_id: u32, sender_oid: i32, sender_name: &
         name: sender_name,
         text,
     };
+    let split = faction_split(world);
     for listener in world.in_game_player_oids() {
+        if split && !good_evil::same_side(world, sender_oid, listener) {
+            continue;
+        }
         if !block_list::is_blocked(world, listener, sender_oid) {
             line.send_to(world, listener);
         }
     }
+}
+
+/// `FACTION_SYSTEM_ENABLED && FACTION_SPECIFIC_CHAT` (`EnableFactionChat`):
+/// the chat channels keep the Good-vs-Evil sides apart. Off on this dist.
+fn faction_split(world: &World) -> bool {
+    good_evil::enabled(world) && world.cfg.custom_misc.faction_specific_chat
 }
 
 /// The `CreatureSay` whisper-tail relation mask (receiver's view of the

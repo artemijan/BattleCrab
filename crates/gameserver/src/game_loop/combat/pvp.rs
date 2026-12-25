@@ -14,7 +14,7 @@ use crate::network::server_packets;
 use crate::session::ClientSession;
 use crate::world::{World, regions_adjacent};
 
-use crate::game_loop::character::player_info;
+use crate::game_loop::character::{good_evil, player_info};
 use crate::game_loop::helpers::{client_for_player, send_sm_to_player, send_to_client};
 use crate::game_loop::items::cursed_weapon;
 use crate::game_loop::net::broadcast;
@@ -218,14 +218,15 @@ fn same_command_channel(world: &World, a_oid: i32, b_oid: i32) -> bool {
 ///    clan war (MUTUAL, or a declaration whose declaring clan is this
 ///    player's — the declared-on side may strike back); an arena (both in a
 ///    PvP zone and not both in a siege zone); no for a clan mate or an
-///    alliance mate; yes inside a running siege zone.
+///    alliance mate; yes inside a running siege zone; yes for a player of
+///    the other side of the Good-vs-Evil custom (`EnableFactionSystem`, off
+///    on the dist).
 /// 9. A siege `Defender`: if this player's clan is a besieger here. A town
-///    `Guard`: a PK only.
+///    `Guard`: a faction guard of the other side ([`faction_guard_hostile`]),
+///    else a PK only.
 /// 10. Anything else: a PK or a flagged player.
 ///
-/// Left: `wantsPeace` (never set at this revision, always 0), the faction
-/// system's good-versus-evil player leg (off on the dist; its guard leg is
-/// ported, [`faction_guard_hostile`]).
+/// Left: `wantsPeace` (never set at this revision, always 0).
 pub(crate) fn is_player_auto_attackable(world: &World, attacker_oid: i32, target_oid: i32) -> bool {
     use crate::game_loop::npc::npc_template;
     use crate::game_loop::servitor::owner_of;
@@ -347,6 +348,11 @@ pub(crate) fn is_player_auto_attackable(world: &World, attacker_oid: i32, target
             return false;
         }
         if both_pvp && both_siege {
+            return true;
+        }
+        // `FACTION_SYSTEM_ENABLED && ((isGood() && attackerPlayer.isEvil()) ||
+        // (isEvil() && attackerPlayer.isGood()))`: the other side is open.
+        if good_evil::enabled(world) && good_evil::opposed(world, target_oid, attacker_player) {
             return true;
         }
     }
@@ -495,6 +501,15 @@ pub(crate) fn update_pvp_status_target(world: &mut World, object_id: i32, target
 
     // The target must resolve to a player, and can't be the actor itself.
     if object_id == target_player || !world.objects.has_component::<Player>(&target_player) {
+        return;
+    }
+    // `FACTION_SYSTEM_ENABLED && target.isPlayer()` and the two on opposite
+    // sides: fighting the other side raises no flag. (Hitting its servitor
+    // still does: Java tests the target itself.)
+    if good_evil::enabled(world)
+        && target_oid == target_player
+        && good_evil::opposed(world, object_id, target_player)
+    {
         return;
     }
     // `if (_isInDuel && (targetPlayer.getDuelId() == getDuelId())) return;`
@@ -1014,18 +1029,29 @@ pub(crate) fn on_kill_update_pvp_reputation(world: &mut World, killer_oid: i32, 
             update_pvp_title_and_color(world, killer_oid, false);
         }
     } else {
-        if killer_rep > 0 && killer_pk == 0 {
+        let counts_as_pk = if killer_rep > 0 && killer_pk == 0 {
             // First offence with positive reputation: reset rather than punish.
             set_reputation(world, killer_oid, 0);
-        } else {
+            true
+        } else if !good_evil::enabled(world)
+            || good_evil::same_side(world, killer_oid, killed_player)
+        {
             let gain = if target_is_player {
                 calculate_karma_gain(killer_pk)
             } else {
                 calculate_summon_karma_gain(killer_pk)
             };
             set_reputation(world, killer_oid, killer_rep - gain);
-        }
-        if target_is_player && let Some(p) = world.objects.get_component_mut::<Player>(&killer_oid)
+            true
+        } else {
+            // With `EnableFactionSystem` (off on the dist) only a kill on
+            // one's own side costs karma and counts as a PK: the other side,
+            // and a player on no side, are fair game.
+            false
+        };
+        if counts_as_pk
+            && target_is_player
+            && let Some(p) = world.objects.get_component_mut::<Player>(&killer_oid)
         {
             p.pk_kills += 1;
         }
@@ -1048,7 +1074,12 @@ pub(crate) fn on_kill_update_pvp_reputation(world: &mut World, killer_oid: i32, 
 ///
 /// `broadcast` mirrors Java's parameter: the kill path broadcasts through its
 /// own `broadcastUserInfo` a line later, the enter-world path does not.
+///
+/// Off while `EnableFactionSystem` is on: the sides wear their own colours.
 pub(crate) fn update_pvp_title_and_color(world: &mut World, player_oid: i32, broadcast: bool) {
+    if good_evil::enabled(world) {
+        return;
+    }
     let Some(kills) = world
         .objects
         .get_component::<Player>(&player_oid)

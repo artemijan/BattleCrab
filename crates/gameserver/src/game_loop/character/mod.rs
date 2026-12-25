@@ -10,6 +10,7 @@ pub(crate) mod beauty_shop;
 pub(crate) mod bookmarks;
 pub(crate) mod certification;
 pub(crate) mod faction;
+pub(crate) mod good_evil;
 pub(crate) mod henna;
 pub mod inventory;
 pub(crate) mod luck;

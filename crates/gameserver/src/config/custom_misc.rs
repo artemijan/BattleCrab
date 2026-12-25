@@ -275,8 +275,18 @@ pub struct CustomMiscConfig {
     pub announce_pvp_msg: String,
     /// `FactionSystem.ini`'s `EnableFactionSystem`
     /// (`FactionSystemConfig.FACTION_SYSTEM_ENABLED`): the Good-vs-Evil
-    /// custom. False on this dist. Only the faction-guard legs read it here.
+    /// custom (`game_loop::character::good_evil`). False on this dist.
     pub faction_system_enabled: bool,
+    /// `StartingLocation` (85332,16199,-1252): where every new character
+    /// starts while the system is on.
+    pub faction_starting_location: (i32, i32, i32),
+    /// `ManagerSpawnLocation` (85712,15974,-1260,26808): the faction
+    /// manager's (npc 500) spawn, x, y, z, heading.
+    pub faction_manager_location: (i32, i32, i32, i32),
+    /// `GoodBaseLocation` / `EvilBaseLocation`: where choosing a side sends a
+    /// player, and where they respawn (`RespawnAtFactionBase`).
+    pub faction_good_base_location: (i32, i32, i32),
+    pub faction_evil_base_location: (i32, i32, i32),
     /// `EnableFactionGuards` (True): a guard whose template carries the other
     /// side's team name as a clan is open to, and attacks, a faction player.
     pub faction_guards_enabled: bool,
@@ -284,6 +294,21 @@ pub struct CustomMiscConfig {
     /// a faction guard's `<clanList>` names.
     pub faction_good_team_name: String,
     pub faction_evil_team_name: String,
+    /// `GoodNameColor` / `EvilNameColor` (`00FF00` / `0000FF`, BBGGRR): the
+    /// name and title colour of each side.
+    pub faction_good_name_color: i32,
+    pub faction_evil_name_color: i32,
+    /// `RespawnAtFactionBase` (True): a dead or escaping player goes to their
+    /// side's base, not the nearest town.
+    pub faction_respawn_at_base: bool,
+    /// `FactionAutoNobless` (False): choosing a side makes the player noble.
+    pub faction_auto_nobless: bool,
+    /// `EnableFactionChat` (True): the chat channels keep the sides apart.
+    pub faction_specific_chat: bool,
+    /// `BalanceOnlinePlayers` (True) / `BalancePlayerExceedLimit` (20): a
+    /// side with that many more players online than the other takes no one.
+    pub faction_balance_online_players: bool,
+    pub faction_balance_player_exceed_limit: i32,
 }
 
 impl Default for CustomMiscConfig {
@@ -315,9 +340,20 @@ impl Default for CustomMiscConfig {
             announce_pk_msg: "$killer has slaughtered $target".into(),
             announce_pvp_msg: "$killer has defeated $target".into(),
             faction_system_enabled: false,
+            faction_starting_location: (85332, 16199, -1252),
+            faction_manager_location: (85712, 15974, -1260, 26808),
+            faction_good_base_location: (45306, 48878, -3058),
+            faction_evil_base_location: (-44037, -113283, -237),
             faction_guards_enabled: true,
             faction_good_team_name: "Good".into(),
             faction_evil_team_name: "Evil".into(),
+            faction_good_name_color: 0x00FF00,
+            faction_evil_name_color: 0x0000FF,
+            faction_respawn_at_base: true,
+            faction_auto_nobless: false,
+            faction_specific_chat: true,
+            faction_balance_online_players: true,
+            faction_balance_player_exceed_limit: 20,
         }
     }
 }
@@ -378,8 +414,67 @@ impl CustomMiscConfig {
                 .get_bool("EnableFactionGuards", d.faction_guards_enabled),
             faction_good_team_name: faction.get_string("GoodTeamName", &d.faction_good_team_name),
             faction_evil_team_name: faction.get_string("EvilTeamName", &d.faction_evil_team_name),
+            faction_starting_location: xyz(location(
+                &faction.get_string("StartingLocation", ""),
+                no_heading(d.faction_starting_location),
+            )),
+            faction_manager_location: location(
+                &faction.get_string("ManagerSpawnLocation", ""),
+                d.faction_manager_location,
+            ),
+            faction_good_base_location: xyz(location(
+                &faction.get_string("GoodBaseLocation", ""),
+                no_heading(d.faction_good_base_location),
+            )),
+            faction_evil_base_location: xyz(location(
+                &faction.get_string("EvilBaseLocation", ""),
+                no_heading(d.faction_evil_base_location),
+            )),
+            faction_good_name_color: hex_color(
+                &faction.get_string("GoodNameColor", ""),
+                d.faction_good_name_color,
+            ),
+            faction_evil_name_color: hex_color(
+                &faction.get_string("EvilNameColor", ""),
+                d.faction_evil_name_color,
+            ),
+            faction_respawn_at_base: faction
+                .get_bool("RespawnAtFactionBase", d.faction_respawn_at_base),
+            faction_auto_nobless: faction.get_bool("FactionAutoNobless", d.faction_auto_nobless),
+            faction_specific_chat: faction.get_bool("EnableFactionChat", d.faction_specific_chat),
+            faction_balance_online_players: faction
+                .get_bool("BalanceOnlinePlayers", d.faction_balance_online_players),
+            faction_balance_player_exceed_limit: faction.get_int(
+                "BalancePlayerExceedLimit",
+                d.faction_balance_player_exceed_limit,
+            ),
         }
     }
+}
+
+/// `FactionSystemConfig`'s `"x,y,z[,heading]"` split. A missing or unparsable
+/// value keeps the default (Java would throw at load); a missing heading is 0.
+fn location(raw: &str, d: (i32, i32, i32, i32)) -> (i32, i32, i32, i32) {
+    let parts: Vec<Option<i32>> = raw.split(',').map(|v| v.trim().parse().ok()).collect();
+    match parts.as_slice() {
+        [Some(x), Some(y), Some(z)] => (*x, *y, *z, 0),
+        [Some(x), Some(y), Some(z), Some(h), ..] => (*x, *y, *z, *h),
+        _ => d,
+    }
+}
+
+fn xyz((x, y, z, _): (i32, i32, i32, i32)) -> (i32, i32, i32) {
+    (x, y, z)
+}
+
+fn no_heading((x, y, z): (i32, i32, i32)) -> (i32, i32, i32, i32) {
+    (x, y, z, 0)
+}
+
+/// `Integer.decode("0x" + value)` on a `BBGGRR` string; unparsable keeps the
+/// default.
+fn hex_color(raw: &str, default: i32) -> i32 {
+    i32::from_str_radix(raw.trim(), 16).unwrap_or(default)
 }
 
 /// Java `Say2.WALKER_COMMAND_LIST` — the L2Walker bot client announces itself
@@ -421,6 +516,15 @@ mod tests {
         assert!(misc.faction_guards_enabled, "EnableFactionGuards = True");
         assert_eq!(misc.faction_good_team_name, "Good");
         assert_eq!(misc.faction_evil_team_name, "Evil");
+        assert_eq!(misc.faction_starting_location, (85332, 16199, -1252));
+        assert_eq!(misc.faction_manager_location, (85712, 15974, -1260, 26808));
+        assert_eq!(misc.faction_good_base_location, (45306, 48878, -3058));
+        assert_eq!(misc.faction_evil_base_location, (-44037, -113283, -237));
+        assert_eq!(misc.faction_good_name_color, 0x00FF00);
+        assert_eq!(misc.faction_evil_name_color, 0x0000FF);
+        assert!(misc.faction_respawn_at_base && !misc.faction_auto_nobless);
+        assert!(misc.faction_specific_chat && misc.faction_balance_online_players);
+        assert_eq!(misc.faction_balance_player_exceed_limit, 20);
         assert_eq!(misc.shop_min_range_from_player, 50);
         assert_eq!(misc.shop_min_range_from_npc, 100);
         assert_eq!(misc.buffer_max_schemes, 4, "BufferMaxSchemesPerChar = 4");

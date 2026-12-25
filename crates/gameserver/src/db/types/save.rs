@@ -66,8 +66,8 @@ pub struct NewCharacter {
 /// The persistable slice of a `Player`, snapshotted on the game thread when the
 /// character leaves the world (restart / logout / disconnect) — Java
 /// `Disconnection.storeMe().deleteMe()`. Covers the `storeCharBase` columns the
-/// Rust `Player` actually tracks; the rest (clan, title, online time, faction,
-/// …) keep their stored values. Java's companion stores — `storeCharSub`,
+/// Rust `Player` actually tracks; the rest (clan, …) keep their stored
+/// values. Java's companion stores — `storeCharSub`,
 /// `storeEffect` (`character_skills_save`), item reuse — write through their
 /// own paths rather than this one: subclasses landed with G17
 /// (`character_subclasses`) and buff restore on login with G19's relative
@@ -134,6 +134,9 @@ pub struct PlayerSnapshot {
     /// `characters.char_name`: Java's `UPDATE_CHARACTER` writes it, so a
     /// rename (Name Change Ticket, `//changename`) survives a relog.
     pub name: String,
+    /// `characters.faction`: Java `storeCharBase`'s 0 none, 1 good
+    /// (`_isGood`), 2 evil — the side picked at the faction manager.
+    pub faction: i32,
 }
 
 impl PlayerSnapshot {
@@ -186,6 +189,13 @@ impl PlayerSnapshot {
             title: p.title.clone(),
             title_color: p.title_color,
             name: p.name.clone(),
+            faction: if p.is_good {
+                1
+            } else if p.is_evil {
+                2
+            } else {
+                0
+            },
             // The column is Java's absolute "exp before the death"; the live
             // side keeps the delta, so re-add the current total. Zero when
             // there is nothing to restore, which is also what Java writes once
