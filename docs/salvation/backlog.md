@@ -22,7 +22,6 @@ need an audit first. V items come first in each group.
 
 ## NPC/AI
 
-- [ ] **M** Guard/aggro tail: the faction-guard legs of `Guard.isAutoAttackable`/`onAction` (faction system not ported); the skill-see scan's player gate covers only players and servitors (Java also decoy, totem, trap, Incarnation casters, crediting support hate to the player behind a totem); `AltMobAgroInPeaceZone` read but not consulted — round44-backlog-npc §Left
 ## Network/packets
 
 - [ ] **V** Client check: the summon-type byte now follows Java (servitor 1, pet 2); confirm the pet/servitor windows and party summon rows — round14-summons-pets §1.1, round23-backlog-net-b §17

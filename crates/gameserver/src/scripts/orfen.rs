@@ -29,6 +29,12 @@ impl QuestScript for Orfen {
         &[ORFEN]
     }
     fn on_skill_see(&self, ctx: &mut QuestCtx, skill_id: i32, level: i32, _targets: &[i32]) {
+        // `isSummon ? servitor-or-pet : caster` is who Java pulls and
+        // paralyses; the port has no `teleToLocation` for a summon, so a
+        // summon's cast is left alone (it reached no script before round 45).
+        if ctx.attack_is_summon() {
+            return;
+        }
         let (npc, caster) = (ctx.npc, ctx.player);
         crate::game_loop::orfen::on_skill_seen(ctx.world, npc, caster, skill_id, level);
     }

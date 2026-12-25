@@ -512,6 +512,7 @@ fn notify_npcs_of_proc(world: &mut World, caster_oid: i32, target_oid: i32, skil
             skill.id,
             skill.level,
             &[target_oid],
+            false,
         );
     }
 }

@@ -170,7 +170,11 @@ pub struct NpcConfig {
     /// `if (!ALT_MOB_AGRO_IN_PEACEZONE && target.isInsideZone(PEACE) &&
     /// target.isInsideZone(NO_PVP))`, so with it on the skip never fires and
     /// mobs aggro everywhere. The port has no peace-zone aggro gate, which is
-    /// that same behaviour.
+    /// that same behaviour — and off it would change nothing either (compared
+    /// round 45): Java asks it only in `isAggressiveTowards`'s monster arm
+    /// for a target with no player behind it (a fake player), and only inside
+    /// a `NO_PVP` zone, which only a `NoPvPZone` sets — the datapack defines
+    /// none, so the port loads no such zone type.
     pub alt_mob_agro_in_peace_zone: bool,
     /// `AltAttackableNpcs` — **False** on this dist (Java/retail default
     /// `True`). It feeds `Npc.canBeAttacked()`, not

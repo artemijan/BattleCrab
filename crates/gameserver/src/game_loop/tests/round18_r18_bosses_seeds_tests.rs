@@ -185,6 +185,7 @@ fn anakim_escort_turns_on_a_healer() {
             2001,
             1,
             &[healer],
+            false,
         );
         world.clear_forced_rolls();
     };
@@ -225,6 +226,7 @@ fn lilith_escort_turns_on_a_healer() {
         2001,
         1,
         &[healer],
+        false,
     );
     world.clear_forced_rolls();
     assert!(hate_on(&world, escort, healer) >= 99_999.0);
@@ -242,6 +244,7 @@ fn lilith_escort_turns_on_a_healer() {
         1,
         1,
         &[healer],
+        false,
     );
     world.clear_forced_rolls();
     assert!(hate_on(&world, other_escort, healer) < 99_999.0);

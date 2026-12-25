@@ -219,6 +219,7 @@ async fn char_data_of(
             access_level: row.accesslevel.unwrap_or(0),
             noble: row.nobless > 0,
             exalted: row.nobless > 1,
+            faction: row.faction,
             subclasses,
             char_slot: slot,
             items,

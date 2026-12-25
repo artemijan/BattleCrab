@@ -603,7 +603,10 @@ pub(crate) fn notify_attack(
 }
 
 /// The `onSkillSee` notification: a registered NPC witnessed a skill cast by
-/// `caster_oid`. Fired from the skill-finish path per affected NPC target.
+/// `caster_oid` — the player behind the cast (Java's `player`), with
+/// `is_summon` when their pet or servitor cast it. Fired from the
+/// skill-finish path for each NPC within 1000 of the player.
+#[allow(clippy::too_many_arguments)]
 pub(crate) fn notify_skill_see(
     world: &mut World,
     caster_oid: i32,
@@ -612,6 +615,7 @@ pub(crate) fn notify_skill_see(
     skill_id: i32,
     skill_level: i32,
     targets: &[i32],
+    is_summon: bool,
 ) {
     let registry = world.quests.clone();
     let scripts = registry.skill_see_quests(npc_id);
@@ -623,6 +627,9 @@ pub(crate) fn notify_skill_see(
     };
     for script in scripts {
         let mut ctx = QuestCtx::new(world, client_id, caster_oid, npc_oid, script.clone());
+        // `onSkillSee`'s `isSummon`, read through the same accessor as
+        // `onAttack`'s and `onKill`'s.
+        ctx.attack_is_summon = is_summon;
         script.on_skill_see(&mut ctx, skill_id, skill_level, targets);
     }
 }

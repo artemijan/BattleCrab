@@ -824,6 +824,7 @@ fn use_item_skills(world: &mut World, client_id: u32, object_id: i32, item_objec
                     skill_id,
                     skill_level,
                     &[target_oid],
+                    false,
                 );
             }
         } else {

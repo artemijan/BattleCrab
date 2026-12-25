@@ -30,6 +30,8 @@ pub(crate) use lifecycle::{
     activate_on_target, apply_self_effects, handle_cast_end, handle_skill_finish,
     handle_skill_launch,
 };
+#[cfg(test)]
+pub(crate) use lifecycle::{skill_see_react, skill_see_scan};
 pub(crate) use request::{
     do_cast, handle_cast_task, handle_request_magic_skill_use,
     handle_request_magic_skill_use_ground, karma_forbids_teleport, op_exist_npc_around,

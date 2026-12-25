@@ -98,13 +98,25 @@ pub(crate) fn is_auto_attackable(world: &World, attacker_oid: i32, target_oid: i
     // → open: a monster's offensive skills take a guard, and a monster a guard
     // struck keeps the guard as its target (`checkTarget`) and fights back.
     // Its aggro scan still seeds no hate on one — Java's scan hates only fake
-    // players, playables and (with `GuardAttackAggroMob`) monsters. The
-    // faction-guard leg needs the faction system, which is not ported.
-    if npc_template(world, target_oid).is_some_and(|t| t.is_guard())
-        && npc_template(world, attacker_oid).is_some_and(|t| t.is_monster())
-        && !crate::game_loop::npc::fake_player::is_fake(world, attacker_oid)
-    {
-        return true;
+    // players, playables and (with `GuardAttackAggroMob`) monsters.
+    if npc_template(world, target_oid).is_some_and(|t| t.is_guard()) {
+        if npc_template(world, attacker_oid).is_some_and(|t| t.is_monster())
+            && !crate::game_loop::npc::fake_player::is_fake(world, attacker_oid)
+        {
+            return true;
+        }
+        // The faction leg (`FactionSystem.ini`, off on the dist): a playable
+        // whose player (`asPlayer`, a summon's owner) is of the other side
+        // than the guard's clan.
+        if helpers::is_playable(world, attacker_oid)
+            && pvp::faction_guard_hostile(
+                world,
+                pvp::acting_player(world, attacker_oid),
+                target_oid,
+            )
+        {
+            return true;
+        }
     }
     // `CommissionManager.isAutoAttackable`, `Merchant.isAutoAttackable` (and
     // so its subclasses Fisherman, PetManager, Teleporter, FortLogistics,
@@ -690,10 +702,13 @@ pub(crate) fn on_action(
                 // on the selected guard talks no more (`interact = false`),
                 // which `interact_with_npc`'s guard arm answers with the same
                 // attack.
+                // The faction arm ahead of it (`FactionSystem.ini`, off on the
+                // dist) does the same for a guard of the other side.
                 if (!already_targeted || shift)
-                    && crate::game_loop::npc::fake_player::is_fake(world, target)
                     && npc_template(world, target).is_some_and(|t| t.is_guard())
-                    && crate::game_loop::combat::has_attack_stance(world, target)
+                    && ((crate::game_loop::npc::fake_player::is_fake(world, target)
+                        && crate::game_loop::combat::has_attack_stance(world, target))
+                        || pvp::faction_guard_hostile(world, object_id, target))
                 {
                     crate::game_loop::combat::attack_intent(
                         world, client_id, object_id, target, true,

@@ -379,6 +379,9 @@ impl Player {
             hero_aura,
             is_noble: c.noble,
             is_exalted: c.noble && c.exalted,
+            // `if (factionId == 1) setGood(); if (factionId == 2) setEvil();`
+            is_good: c.faction == 1,
+            is_evil: c.faction == 2,
             class_index: active.map_or(0, |s| s.class_index),
             subclasses: c.subclasses.clone(),
             skills_by_index: c.skills_by_index.clone(),

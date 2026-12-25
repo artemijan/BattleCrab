@@ -59,7 +59,7 @@ fn q10301_shadow_of_terror() {
         (Some(2), 10)
     );
 
-    quests::notify_skill_see(&mut world, PLAYER, wilds, 33489, 12001, 1, &[]);
+    quests::notify_skill_see(&mut world, PLAYER, wilds, 33489, 12001, 1, &[], false);
     let wisps = npcs_of(&mut world, 27456);
     assert_eq!(wisps.len(), 3);
     event(&mut world, slaski, Q10301, "giveReward_9546");

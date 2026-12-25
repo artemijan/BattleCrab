@@ -163,7 +163,16 @@ fn collecting_a_star_stone() {
     let stone = npc_here(&mut world, 18684);
     drain(&mut rx);
     world.force_roll(0);
-    crate::game_loop::quests::notify_skill_see(&mut world, PLAYER, stone, 18684, 932, 3, &[stone]);
+    crate::game_loop::quests::notify_skill_see(
+        &mut world,
+        PLAYER,
+        stone,
+        18684,
+        932,
+        3,
+        &[stone],
+        false,
+    );
     assert_eq!(count_of(&world, 14009), 2);
     assert!(has_sm(
         &drain(&mut rx),
@@ -939,7 +948,16 @@ fn order_of(world: &World, sumiel: i32) -> Vec<usize> {
 }
 
 fn torch(world: &mut World, burner: i32) {
-    crate::game_loop::quests::notify_skill_see(world, PLAYER, burner, 18913, 9059, 1, &[burner]);
+    crate::game_loop::quests::notify_skill_see(
+        world,
+        PLAYER,
+        burner,
+        18913,
+        9059,
+        1,
+        &[burner],
+        false,
+    );
 }
 
 /// Start the game and sit through the pattern (1 s + 4 s + nine 3 s pots).

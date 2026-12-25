@@ -278,6 +278,13 @@ pub struct Player {
     /// Java `getNobleLevel() == 2`: one of the Exalted (quest 10823), which
     /// every noble right goes with.
     pub is_exalted: bool,
+    /// Java `Player._isGood` / `_isEvil` — the side of the Good-vs-Evil custom
+    /// (`FactionSystem.ini`, off on this dist), restored from
+    /// `characters.faction` (1 good, 2 evil). Nothing in the port picks a side
+    /// (the faction manager script is not ported), so it is read, never
+    /// written back. Read by the faction-guard legs only.
+    pub is_good: bool,
+    pub is_evil: bool,
     /// Java `Player._classIndex` — 0 is the base class, 1..=`MaxSubclass` are
     /// the subclass slots. Everything the character *is* right now (class_id,
     /// level, exp, sp, learned skills) belongs to this slot.

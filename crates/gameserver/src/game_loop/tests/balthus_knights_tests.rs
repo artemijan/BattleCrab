@@ -214,7 +214,7 @@ fn charge(class: i32, race: i32) -> (World, Rx, i32) {
 
 fn breathe(world: &mut World, id: i32) {
     let dragon = one(world, id, OTHER_SHAPE);
-    quests::dispatch::notify_skill_see(world, PLAYER, dragon, OTHER_SHAPE, 32160, 1, &[]);
+    quests::dispatch::notify_skill_see(world, PLAYER, dragon, OTHER_SHAPE, 32160, 1, &[], false);
 }
 
 /// The whole charge, for a knight of `class` whose friend is `friend`.

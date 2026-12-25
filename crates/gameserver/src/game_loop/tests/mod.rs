@@ -424,6 +424,7 @@ mod round43_backlog_fake_tests;
 mod round44_backlog_ai_tests;
 mod round44_backlog_npc_tests;
 mod round45_backlog_ai_tests;
+mod round45_backlog_npc_tests;
 mod round7_area_scripts_tests;
 mod rune_tests;
 mod sailren_tests;
@@ -1132,6 +1133,7 @@ fn dummy_char(object_id: i32, name: &str) -> CharData {
         access_level: 0,
         noble: false,
         exalted: false,
+        faction: 0,
         subclasses: Vec::new(),
         lvl_joined_academy: 0,
         apprentice: 0,
