@@ -514,7 +514,12 @@ pub(crate) fn send_buff_menu(
     index: usize,
 ) {
     if !is_selling(world, seller_oid)
-        || !crate::geo::distance::within_3d(world, buyer_oid, seller_oid, INTERACTION_DISTANCE)
+        || !crate::game_loop::space::distance::within_3d(
+            world,
+            buyer_oid,
+            seller_oid,
+            INTERACTION_DISTANCE,
+        )
     {
         return;
     }
@@ -597,7 +602,12 @@ fn buy_skill(world: &mut World, client_id: u32, buyer_oid: i32, args: &[&str]) {
         return;
     };
     if !is_selling(world, seller_oid)
-        || !crate::geo::distance::within_3d(world, buyer_oid, seller_oid, INTERACTION_DISTANCE)
+        || !crate::game_loop::space::distance::within_3d(
+            world,
+            buyer_oid,
+            seller_oid,
+            INTERACTION_DISTANCE,
+        )
     {
         return;
     }

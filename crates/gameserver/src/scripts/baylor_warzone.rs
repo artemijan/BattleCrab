@@ -148,7 +148,7 @@ fn play(ctx: &mut QuestCtx, world: i32, scene: i32) {
 fn party_ready(ctx: &mut QuestCtx, party: &[i32]) -> bool {
     for &member in party {
         let name = crate::game_loop::helpers::player_name(ctx.world, member).unwrap_or_default();
-        if !crate::geo::distance::within_3d(ctx.world, member, ctx.npc, 1000.0) {
+        if !crate::game_loop::space::distance::within_3d(ctx.world, member, ctx.npc, 1000.0) {
             crate::game_loop::helpers::send_text(
                 ctx.world,
                 ctx.player,

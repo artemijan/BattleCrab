@@ -609,7 +609,7 @@ Grouped by package. A subpackage whose files all share one status and reference 
 | `serverpackets/AcquireSkillList` | 107 | audited | network/enter_world.rs | parity-audit-2026-12-22-round2 §1 Skill learning (+F93); parity-checked Second audit |
 | `serverpackets/ActionFailed` | 76 | audited | network/mod.rs, network/server_packets/movement.rs (+1) | parity-audit-2026-12-23-round10-combat-packets §3.9 (audited, round 10) |
 | `serverpackets/AdminForgePacket` | 106 | audited | game_loop/admin/pforge.rs | parity-audit-2026-12-24-round17-beauty-contacts-gm-packets §8 |
-| `serverpackets/AgitDecoInfo` | 201 | audited | network/server_packets/residence.rs | parity-audit-2026-12-23-round13-net-b5 §5; parity-audit-2026-12-22-round2 §3 Clan halls ("ExShowAgitInfo layout" not covered; F126) |
+| `serverpackets/AgitDecoInfo` | 201 | audited | game_loop/clans/hall_function.rs | parity-audit-2026-12-23-round13-net-b5 §5; parity-audit-2026-12-22-round2 §3 Clan halls ("ExShowAgitInfo layout" not covered; F126) |
 | `serverpackets/AllianceInfo` | 115 | audited | network/server_packets/clan.rs | parity-audit-2026-12-24-round14-clan-admin §5 |
 | `serverpackets/AllyCrest` | 67 | audited | network/server_packets/clan.rs | parity-audit-2026-12-24-round14-clan-admin §4 |
 | `serverpackets/AskJoinAlly` | 57 | audited | network/server_packets/clan.rs | parity-audit-2026-12-24-round14-clan-admin §5 |
@@ -806,14 +806,14 @@ Grouped by package. A subpackage whose files all share one status and reference 
 | `serverpackets/ExShowAgitInfo` | 98 | audited | network/server_packets/residence.rs | parity-audit-2026-12-23-round13-net-b5 §5; parity-audit-2026-12-22-round2 §3 Clan halls ("ExShowAgitInfo layout" not covered; F126) |
 | `serverpackets/ExShowBaseAttributeCancelWindow` | 109 | audited | network/server_packets/attribute.rs | parity-audit-2026-12-23-round13-net-b5 §6; parity-audit-2026-12-22-round2 §3 (removal flow); F97 |
 | `serverpackets/ExShowBeautyMenu` | 51 | audited | network/server_packets/beauty.rs | parity-audit-2026-12-24-round17-beauty-contacts-gm-packets §1 |
-| `serverpackets/ExShowCastleInfo` | 77 | audited | network/server_packets/residence.rs | parity-audit-2026-12-23-round3 castle sieges §1–2; parity-checked Third audit |
+| `serverpackets/ExShowCastleInfo` | 77 | audited | game_loop/siege/residence_info.rs | parity-audit-2026-12-23-round3 castle sieges §1–2; parity-checked Third audit |
 | `serverpackets/ExShowChannelingEffect` | 48 | audited | network/server_packets/quest.rs | parity-audit-2026-12-24-round17-map-info-premium-packets §6 |
 | `serverpackets/ExShowContactList` | 45 | audited | network/server_packets/friend.rs | parity-audit-2026-12-24-round17-beauty-contacts-gm-packets §3 |
 | `serverpackets/ExShowCropInfo` | 82 | audited | network/server_packets/manor.rs | parity-audit-2026-12-23-round4-manor §3 Client packets; parity-checked Fourth audit |
 | `serverpackets/ExShowCropSetting` | 116 | audited | network/server_packets/manor.rs | parity-audit-2026-12-23-round4-manor §3 Client packets; parity-checked Fourth audit |
-| `serverpackets/ExShowFortressInfo` | 56 | audited | network/server_packets/residence.rs | parity-audit-2026-12-23-round3 fortress sieges ("matches"); parity-checked Third audit |
-| `serverpackets/ExShowFortressMapInfo` | 119 | audited | network/server_packets/residence.rs | parity-audit-2026-12-23-round3 fortress sieges ("matches"); parity-checked Third audit |
-| `serverpackets/ExShowFortressSiegeInfo` | 130 | audited | network/server_packets/residence.rs | parity-audit-2026-12-23-round3 fortress sieges ("matches"); parity-checked Third audit |
+| `serverpackets/ExShowFortressInfo` | 56 | audited | game_loop/siege/residence_info.rs | parity-audit-2026-12-23-round3 fortress sieges ("matches"); parity-checked Third audit |
+| `serverpackets/ExShowFortressMapInfo` | 119 | audited | game_loop/siege/residence_info.rs | parity-audit-2026-12-23-round3 fortress sieges ("matches"); parity-checked Third audit |
+| `serverpackets/ExShowFortressSiegeInfo` | 130 | audited | game_loop/siege/residence_info.rs | parity-audit-2026-12-23-round3 fortress sieges ("matches"); parity-checked Third audit |
 | `serverpackets/ExShowManorDefaultInfo` | 59 | audited | network/server_packets/manor.rs | parity-audit-2026-12-23-round4-manor §3 Client packets; parity-checked Fourth audit |
 | `serverpackets/ExShowProcureCropDetail` | 67 | audited | network/server_packets/manor.rs | parity-audit-2026-12-23-round4-manor §3 Client packets; parity-checked Fourth audit |
 | `serverpackets/ExShowQuestInfo` | 39 | audited | network/server_packets/quest.rs | parity-audit-2026-12-24-round14-npc-dialogs-messages §4 |
@@ -932,7 +932,7 @@ Grouped by package. A subpackage whose files all share one status and reference 
 | `serverpackets/PledgeReceiveWarList` | 69 | audited | network/server_packets/clan.rs | parity-audit-2026-12-24-round14-clan-admin §6; Left: WIN/LOSS for a surrendered war's last 5 s (kept) |
 | `serverpackets/PledgeShowInfoUpdate` | 66 | audited | network/server_packets/clan.rs | parity-audit-2026-12-24-round14-clan-admin §1; Left: rank live, not 20-min cached |
 | `serverpackets/PledgeShowMemberListAdd` | 67 | audited | network/server_packets/clan.rs | parity-audit-2026-12-24-round14-clan-admin §2 |
-| `serverpackets/PledgeShowMemberListAll` | 102 | audited | network/server_packets/clan.rs | parity-audit-2026-12-24-round14-clan-admin §1 |
+| `serverpackets/PledgeShowMemberListAll` | 102 | audited | game_loop/clans/roster.rs | parity-audit-2026-12-24-round14-clan-admin §1 |
 | `serverpackets/PledgeShowMemberListDelete` | 42 | audited | network/server_packets/clan.rs | parity-audit-2026-12-24-round14-clan-admin §2 |
 | `serverpackets/PledgeShowMemberListDeleteAll` | 40 | audited | network/server_packets/clan.rs | parity-audit-2026-12-24-round14-clan-admin §1 |
 | `serverpackets/PledgeShowMemberListUpdate` | 68 | audited | network/server_packets/clan.rs | parity-audit-2026-12-24-round14-clan-admin §2 |

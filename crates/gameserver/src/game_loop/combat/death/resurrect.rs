@@ -465,7 +465,7 @@ pub(crate) fn pet_do_revive(
 
 /// `calculateDistance3D(this) < ALT_PARTY_RANGE` — measured from the corpse.
 fn in_range_of(world: &World, from: i32, to: i32, range: f64) -> bool {
-    crate::geo::distance::distance_3d(world, from, to).is_some_and(|d| d < range)
+    crate::game_loop::space::distance::distance_3d(world, from, to).is_some_and(|d| d < range)
 }
 
 /// `Attackable.calculateRewards`' raid-point block.

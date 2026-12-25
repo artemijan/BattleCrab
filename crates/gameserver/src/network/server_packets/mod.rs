@@ -96,9 +96,9 @@ pub use clan::{
     ex_pledge_waiting_user, gm_view_pledge_info, join_pledge, manage_pledge_power, pledge_crest,
     pledge_info, pledge_power_grade_list, pledge_receive_member_info, pledge_receive_power_info,
     pledge_receive_sub_pledge_created, pledge_receive_war_list, pledge_show_info_update,
-    pledge_show_member_list_add, pledge_show_member_list_all, pledge_show_member_list_delete,
-    pledge_show_member_list_delete_all, pledge_show_member_list_send_all,
-    pledge_show_member_list_update, pledge_skill_list, pledge_skill_list_add, surrender_pledge_war,
+    pledge_show_member_list_add, pledge_show_member_list_delete,
+    pledge_show_member_list_delete_all, pledge_show_member_list_update, pledge_skill_list,
+    pledge_skill_list_add, surrender_pledge_war,
 };
 pub use combat::{
     AttackHit, DieOptions, SOCIAL_ACTION_LEVEL_UP, attack, auto_attack_start, auto_attack_stop,
@@ -249,10 +249,7 @@ pub use recipe::{
     recipe_book_item_list, recipe_item_make_info, recipe_shop_item_info, recipe_shop_manage_list,
     recipe_shop_msg, recipe_shop_sell_list,
 };
-pub use residence::{
-    agit_deco_info, ex_item_auction_status, ex_show_agit_info, ex_show_castle_info,
-    ex_show_fortress_info, ex_show_fortress_map_info, ex_show_fortress_siege_info,
-};
+pub use residence::{ex_item_auction_status, ex_show_agit_info};
 pub use shortcut::{send_all_macros, send_macro_list, shortcut_init, shortcut_register};
 pub use siege::ex_castle_state;
 pub use siege::{

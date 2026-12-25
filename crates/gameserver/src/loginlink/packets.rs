@@ -6,7 +6,7 @@
 use commons::crypt::RsaPublicModulus;
 use commons::network::{PacketReader, PacketWriter};
 
-use crate::session::SessionKey;
+use super::SessionKey;
 
 // ---- GS → LS (builders) ----
 

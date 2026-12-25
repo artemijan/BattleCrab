@@ -1,5 +1,5 @@
 //! Mentoring server packets. The flow lives in
-//! [`crate::game_loop::social::mentoring`].
+//! `game_loop::social::mentoring`.
 
 use super::ex;
 use super::opcodes;

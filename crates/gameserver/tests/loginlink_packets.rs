@@ -6,8 +6,8 @@ use commons::crypt::{
     GS_STATIC_BLOWFISH_KEY, NewCrypt, RawRsaKeyPair, RsaPublicModulus, gs_decrypt, gs_encrypt,
 };
 use commons::network::PacketReader;
+use gameserver::loginlink::SessionKey;
 use gameserver::loginlink::packets as gs;
-use gameserver::session::SessionKey;
 use loginserver::gs_link::packets as ls;
 
 /// LS builders → GS parsers (the packets the game server receives).

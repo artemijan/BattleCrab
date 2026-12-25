@@ -228,7 +228,7 @@ fn is_at_manager(world: &World, player: i32) -> bool {
         return false;
     };
     pos_of(world, player).is_some_and(|(x, y, z)| {
-        crate::geo::distance::dist3d_xyz(x, y, z, at.0, at.1, at.2)
+        crate::game_loop::space::distance::dist3d_xyz(x, y, z, at.0, at.1, at.2)
             <= f64::from(world.cfg.character.alt_party_range)
     })
 }

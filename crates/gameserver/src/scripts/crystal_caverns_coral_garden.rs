@@ -113,7 +113,12 @@ impl QuestScript for CoralGarden {
             "LOOP_TIMER" => {
                 let player = ctx.npc_var_int(ESCORT);
                 let near = instance_of(ctx.world, player) == world
-                    && crate::geo::distance::within_3d(ctx.world, npc, player, PLAYER_MAX_DISTANCE);
+                    && crate::game_loop::space::distance::within_3d(
+                        ctx.world,
+                        npc,
+                        player,
+                        PLAYER_MAX_DISTANCE,
+                    );
                 let Some((x, y, z, _)) = ctx.npc_location(npc).filter(|_| !near) else {
                     return;
                 };

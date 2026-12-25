@@ -306,7 +306,7 @@ fn the_cube_sends_survivors_to_the_nearest_town() {
     match expected {
         // `teleToLocation` scatters the landing a little.
         Some((x, y, _)) => assert!(
-            crate::geo::distance::distance_2d_xy(p.x, p.y, x, y) < 500.0,
+            crate::game_loop::space::distance::distance_2d_xy(p.x, p.y, x, y) < 500.0,
             "landed by the region's town"
         ),
         None => assert_eq!((p.x, p.y), (27_549, -6_638), "no region, no fixed fallback"),

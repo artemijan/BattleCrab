@@ -174,7 +174,9 @@ fn cast_own_skill(world: &mut World, varka: i32, target: i32) {
 /// A warrior struck, or called by another who was: at hand it fights on, from
 /// farther it casts, one time in three.
 pub(crate) fn strike_back(world: &mut World, warrior: i32, attacker: i32) {
-    if crate::geo::distance::distance_2d(world, warrior, attacker).is_some_and(|d| d < 40.0) {
+    if crate::game_loop::space::distance::distance_2d(world, warrior, attacker)
+        .is_some_and(|d| d < 40.0)
+    {
         ai::seed_attack(world, warrior, attacker);
     } else if world.roll(100) < 33 {
         cast_own_skill(world, warrior, attacker);
@@ -267,8 +269,8 @@ fn latana_attacks(ctx: &mut QuestCtx) {
     let Some(player) = prey(ctx) else {
         return;
     };
-    let near =
-        crate::geo::distance::distance_2d(ctx.world, latana, player).is_some_and(|d| d < 100.0);
+    let near = crate::game_loop::space::distance::distance_2d(ctx.world, latana, player)
+        .is_some_and(|d| d < 100.0);
     if near {
         if ctx.roll(100) < 30 {
             cast_at(ctx, player, ELECTRIC_FLAME, 500_000.0);
@@ -280,7 +282,7 @@ fn latana_attacks(ctx: &mut QuestCtx) {
             return;
         };
         if let Some(flames) = ctx.spawn_in_instance(world, FLAMES, at) {
-            if crate::geo::distance::within_2d(ctx.world, latana, player, 900.0) {
+            if crate::game_loop::space::distance::within_2d(ctx.world, latana, player, 900.0) {
                 ctx.npc_do_cast(flames, player, STUN);
             }
             ctx.add_timer(GO, 5000, flames, 0);
@@ -404,7 +406,7 @@ impl QuestScript for PailakaInjuredDragon {
             }
             "CAST_SKILL" => {
                 if let Some(player) = prey(ctx)
-                    && crate::geo::distance::within_2d(ctx.world, npc, player, 1500.0)
+                    && crate::game_loop::space::distance::within_2d(ctx.world, npc, player, 1500.0)
                 {
                     cast_own_skill(ctx.world, npc, player);
                 }

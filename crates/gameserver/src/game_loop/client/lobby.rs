@@ -9,10 +9,11 @@ use tracing::info;
 
 use crate::db::{self, NewCharacter};
 use crate::loginlink::LoginLinkCommand;
+use crate::loginlink::SessionKey;
 use crate::network::client_packets as cp;
 use crate::network::client_packets::session::{AuthLogin, CharacterCreate};
 use crate::network::server_packets;
-use crate::session::{ClientSession, SessionKey};
+use crate::session::ClientSession;
 use crate::world::{WaitingClient, World};
 
 /// `PlayerVariables.INTRO_VIDEO`: set on a new character under

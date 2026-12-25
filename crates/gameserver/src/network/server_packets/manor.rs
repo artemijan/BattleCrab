@@ -249,7 +249,7 @@ pub struct CropInfoEntry {
 /// castle owner opens through the chamberlain (`OnNpcManorBypass` request 4).
 /// `crops = None` mirrors Java's `_crops == null` (next-period view while the
 /// manor isn't yet approved): the header is written without a crop count.
-/// Sent from [`crate::game_loop::manor`] off the castle's `CropProcure` state.
+/// Sent from `game_loop::manor` off the castle's `CropProcure` state.
 pub fn ex_show_crop_info(
     manor_id: i32,
     hide_buttons: bool,

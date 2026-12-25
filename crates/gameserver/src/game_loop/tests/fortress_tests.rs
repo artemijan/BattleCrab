@@ -516,15 +516,16 @@ fn the_map_shows_the_owner_and_the_barracks() {
             .collect()
     };
     let shanty = &s.world.forts[&SHANTY];
-    let info = crate::network::server_packets::ex_show_fortress_siege_info(&s.world, shanty);
+    let info =
+        crate::game_loop::siege::residence_info::ex_show_fortress_siege_info(&s.world, shanty);
     assert_eq!(ints(info), [SHANTY, 3, 1]);
-    let map = crate::network::server_packets::ex_show_fortress_map_info(&s.world, shanty);
+    let map = crate::game_loop::siege::residence_info::ex_show_fortress_map_info(&s.world, shanty);
     assert_eq!(ints(map), [SHANTY, 1, 3, 1, 0, 0]);
     let quiet = &s.world.forts[&SOUTHERN];
-    let map = crate::network::server_packets::ex_show_fortress_map_info(&s.world, quiet);
+    let map = crate::game_loop::siege::residence_info::ex_show_fortress_map_info(&s.world, quiet);
     assert_eq!(ints(map), [SOUTHERN, 0, 5, 0, 0, 0, 0, 0]);
 
-    let list = crate::network::server_packets::ex_show_fortress_info(&s.world);
+    let list = crate::game_loop::siege::residence_info::ex_show_fortress_info(&s.world);
     let name: Vec<u8> = format!("Clan{OWNERS}\0")
         .encode_utf16()
         .flat_map(u16::to_le_bytes)

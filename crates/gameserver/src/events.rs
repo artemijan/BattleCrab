@@ -12,14 +12,19 @@
 //!
 //! Services never see this type on the send side: each keeps its own typed
 //! sender facade ([`crate::network::NetEventTx`], [`crate::db::EventTx`],
-//! [`crate::loginlink::EventTx`], [`crate::geo::worker::PathEventTx`])
-//! wrapping a clone of the one sender, so a service cannot send another
-//! service's events and the call sites read exactly as before.
+//! [`crate::loginlink::EventTx`], [`crate::geo::worker::PathEventTx`]),
+//! which this module builds around a clone of the one sender ([`net_event_tx`]
+//! and its siblings) so the facade itself never names `GameEvent`. A service
+//! cannot send another service's events, and every send still lands on the
+//! same channel in the order it was made.
+
+use std::sync::Arc;
+use std::sync::mpsc::SendError;
 
 use crate::db::DbEvent;
-use crate::geo::worker::PathEvent;
+use crate::geo::worker::{PathEvent, PathEventTx};
 use crate::loginlink::LoginLinkEvent;
-use crate::network::NetEvent;
+use crate::network::{NetEvent, NetEventTx};
 
 /// One event from any service, tagged by source. Matched apart again in
 /// `game_loop::net::handle_game_event`, which routes each variant to the same
@@ -54,3 +59,35 @@ pub type GameEventTx = std::sync::mpsc::Sender<GameEvent>;
 /// Receiver side, owned by the game loop, which drains it at the tick
 /// boundary and sleeps on it (`recv_timeout`) in between.
 pub type GameEventRx = std::sync::mpsc::Receiver<GameEvent>;
+
+/// The network's facade over `tx`: each [`NetEvent`] goes in as
+/// [`GameEvent::Net`].
+pub fn net_event_tx(tx: GameEventTx) -> NetEventTx {
+    NetEventTx(Arc::new(move |event| {
+        tx.send(GameEvent::Net(event)).map_err(|_| SendError(()))
+    }))
+}
+
+/// The login-link's facade over `tx`: each [`LoginLinkEvent`] goes in as
+/// [`GameEvent::Login`].
+pub fn login_event_tx(tx: GameEventTx) -> crate::loginlink::EventTx {
+    crate::loginlink::EventTx(Arc::new(move |event| {
+        tx.send(GameEvent::Login(event)).map_err(|_| SendError(()))
+    }))
+}
+
+/// The DB thread's facade over `tx`: each [`DbEvent`] goes in as
+/// [`GameEvent::Db`].
+pub fn db_event_tx(tx: GameEventTx) -> crate::db::EventTx {
+    crate::db::EventTx(Arc::new(move |event| {
+        tx.send(GameEvent::Db(event)).map_err(|_| SendError(()))
+    }))
+}
+
+/// The path worker's facade over `tx`: each [`PathEvent`] goes in as
+/// [`GameEvent::Path`].
+pub fn path_event_tx(tx: GameEventTx) -> PathEventTx {
+    PathEventTx(Arc::new(move |event| {
+        tx.send(GameEvent::Path(event)).map_err(|_| SendError(()))
+    }))
+}

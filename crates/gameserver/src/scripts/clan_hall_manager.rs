@@ -152,7 +152,7 @@ impl QuestScript for ClanHallManager {
         let Some((_, hall_id)) = hall_ownership(ctx.world, ctx.npc, ctx.npc_id) else {
             return;
         };
-        let pkt = crate::network::server_packets::agit_deco_info(ctx.world, hall_id);
+        let pkt = crate::game_loop::clans::hall_function::agit_deco_info(ctx.world, hall_id);
         crate::game_loop::helpers::send_to_player(ctx.world, creature, pkt);
     }
 
@@ -627,7 +627,7 @@ fn function_info(world: &World, hall_id: i32, html: String, type_name: &str, nam
 /// Java `updateVisualEffects`: every player who sees the manager gets the
 /// hall's `AgitDecoInfo` after a function is bought or removed.
 fn update_visual_effects(ctx: &QuestCtx, hall_id: i32) {
-    let pkt = crate::network::server_packets::agit_deco_info(ctx.world, hall_id);
+    let pkt = crate::game_loop::clans::hall_function::agit_deco_info(ctx.world, hall_id);
     for player in ctx.visible_players(ctx.npc, i32::MAX) {
         crate::game_loop::helpers::send_to_player(ctx.world, player, pkt.clone());
     }

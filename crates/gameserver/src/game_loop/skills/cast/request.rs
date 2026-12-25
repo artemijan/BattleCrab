@@ -98,7 +98,9 @@ pub(crate) fn op_exist_npc_around(
             .get_component::<crate::model::npc::Npc>(&oid)
             .is_some_and(|n| cond.npc_ids.contains(&n.npc_id));
         listed
-            && crate::geo::distance::within_3d_xyz(world, oid, origin.x, origin.y, origin.z, range)
+            && crate::game_loop::space::distance::within_3d_xyz(
+                world, oid, origin.x, origin.y, origin.z, range,
+            )
     })
 }
 

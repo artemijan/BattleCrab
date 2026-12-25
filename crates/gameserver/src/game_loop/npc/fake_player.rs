@@ -601,7 +601,7 @@ pub(crate) fn npc_named_in_range(world: &World, viewer: i32, name: &str, range: 
         npc != viewer
             && helpers::instance_of(world, npc) == instance
             && super::npc_template(world, npc).is_some_and(|t| t.name == name)
-            && crate::geo::distance::within_3d(world, viewer, npc, range)
+            && crate::game_loop::space::distance::within_3d(world, viewer, npc, range)
     })
 }
 
@@ -738,7 +738,7 @@ pub(crate) fn manage_response(world: &mut World, player: i32, fpc_name: &str, me
     if text.contains("can you see me")
         && let Some(npc) = spawned_npc(world, fpc_name)
     {
-        let line = if crate::geo::distance::distance_2d(world, npc, player)
+        let line = if crate::game_loop::space::distance::distance_2d(world, npc, player)
             .is_some_and(|d| d < 3000.0)
         {
             let pos = |oid| world.objects.get_component::<Position>(&oid).copied();

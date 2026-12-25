@@ -290,7 +290,7 @@ fn validate_html_action(world: &World, client_id: u32, action: &str) -> i32 {
 /// Npc.INTERACTION_DISTANCE)`: the origin is in the world and within 3D
 /// range.
 fn inside_range_of_object(world: &World, object_id: i32, origin: i32) -> bool {
-    crate::geo::distance::within_3d(
+    crate::game_loop::space::distance::within_3d(
         world,
         object_id,
         origin,

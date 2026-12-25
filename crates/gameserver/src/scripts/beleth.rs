@@ -20,9 +20,9 @@ use crate::game_loop::npc::bosses::grand_boss;
 use crate::game_loop::npc::bosses::grand_boss::{BELETH, BELETH_CHAMBER};
 use crate::game_loop::npc::doors::set_door_by_id;
 use crate::game_loop::quests::{QuestCtx, QuestScript};
+use crate::game_loop::space::distance::within_2d;
 use crate::game_loop::space::position::pos_of;
 use crate::game_loop::space::zones::players_in_zone;
-use crate::geo::distance::within_2d;
 use crate::model::components::combat::{Casting, Immobilized, SkillsDisabled};
 use crate::model::components::player::AdminFlags;
 use crate::model::skill::effects::SkillEffect;
@@ -535,7 +535,9 @@ fn go_on(ctx: &mut QuestCtx) {
         } else if !crate::game_loop::skills::abnormal::is_movement_disabled(ctx.world, npc)
             && let (Some(from), Some(to)) = (pos_of(ctx.world, npc), pos_of(ctx.world, player))
         {
-            let away = crate::geo::distance::distance_2d_xy(from.0, from.1, to.0, to.1) - 890.0;
+            let away =
+                crate::game_loop::space::distance::distance_2d_xy(from.0, from.1, to.0, to.1)
+                    - 890.0;
             ctx.npc_start_follow(npc, player);
             // `npc.isRunning() ? getRunSpeed() : getWalkSpeed()`: the live
             // speed, buffs and debuffs included, read after the follow starts.

@@ -324,7 +324,7 @@ fn is_ready(world: &World, i: usize, team: usize) -> bool {
         // cancelled with the misleading "too far" line.
         && members.iter().all(|&player| {
             pos_of(world, player).is_some_and(|(x, y, z)| {
-                crate::geo::distance::dist3d_xyz(x, y, z, at.0, at.1, at.2) <= range
+                crate::game_loop::space::distance::dist3d_xyz(x, y, z, at.0, at.1, at.2) <= range
             })
         })
 }

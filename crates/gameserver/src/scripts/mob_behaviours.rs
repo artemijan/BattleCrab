@@ -452,7 +452,12 @@ impl QuestScript for FairyTrees {
     fn on_kill(&self, ctx: &mut QuestCtx) {
         // The range is measured to the killing player even when the summon
         // struck the blow; the guardians go for the summon.
-        if !crate::geo::distance::within_3d(ctx.world, ctx.npc, ctx.player, REVENGE_RANGE) {
+        if !crate::game_loop::space::distance::within_3d(
+            ctx.world,
+            ctx.npc,
+            ctx.player,
+            REVENGE_RANGE,
+        ) {
             return;
         }
         let killer = attacking_creature(ctx);

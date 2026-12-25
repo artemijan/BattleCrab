@@ -164,7 +164,7 @@ fn kimerian_help_and_traps() {
     }
     // The helpers came along.
     let rebel = here(&world, 32913)[0];
-    assert!(crate::geo::distance::within_2d(
+    assert!(crate::game_loop::space::distance::within_2d(
         &world, PLAYER, rebel, 1100.0
     ));
 }

@@ -1,5 +1,5 @@
 //! The compound window's server packets. The flow is in
-//! [`crate::game_loop::items::compound`].
+//! `game_loop::items::compound`.
 
 use super::ex;
 use super::opcodes;

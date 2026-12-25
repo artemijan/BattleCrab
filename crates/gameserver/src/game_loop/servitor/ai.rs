@@ -246,7 +246,8 @@ fn in_cast_range(
             .map_or(0.0, |c| c.radius)
     };
     let reach = f64::from(skill.cast_range) + radius(summon_oid) + radius(target_oid);
-    crate::geo::distance::distance_2d(world, summon_oid, target_oid).is_none_or(|d| d <= reach)
+    crate::game_loop::space::distance::distance_2d(world, summon_oid, target_oid)
+        .is_none_or(|d| d <= reach)
 }
 
 /// Walk to where `target_oid` stands.
@@ -318,7 +319,9 @@ pub(crate) fn summon_attack_order(
     let Some(owner_oid) = super::owner_of(world, summon_oid) else {
         return false;
     };
-    let Some(distance) = crate::geo::distance::distance_3d(world, owner_oid, target_oid) else {
+    let Some(distance) =
+        crate::game_loop::space::distance::distance_3d(world, owner_oid, target_oid)
+    else {
         return false;
     };
     let reachable = match (
@@ -1312,7 +1315,9 @@ fn defend_attack(world: &mut World, summon_oid: i32, attacker_oid: i32) {
     let Some(owner_oid) = super::owner_of(world, summon_oid) else {
         return;
     };
-    let Some(distance) = crate::geo::distance::distance_3d(world, summon_oid, owner_oid) else {
+    let Some(distance) =
+        crate::game_loop::space::distance::distance_3d(world, summon_oid, owner_oid)
+    else {
         return;
     };
     if distance > 3000.0 {

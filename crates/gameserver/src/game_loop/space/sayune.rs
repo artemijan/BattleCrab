@@ -365,7 +365,7 @@ fn broadcast_in_radius(world: &World, object_id: i32, packet: &[u8]) {
         if other == object_id || helpers::instance_of(world, other) != instance {
             continue;
         }
-        if crate::geo::distance::distance_3d(world, object_id, other)
+        if crate::game_loop::space::distance::distance_3d(world, object_id, other)
             .is_some_and(|d| d <= BROADCAST_RADIUS)
             && let Some(cs) = world.clients.session_of_player(other)
         {

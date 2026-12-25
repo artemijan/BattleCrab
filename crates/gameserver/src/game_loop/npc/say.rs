@@ -166,7 +166,7 @@ pub(crate) fn send_within(world: &World, npc_oid: i32, packet: &[u8], radius: f6
     let shared = bytes::Bytes::copy_from_slice(packet);
     for player in world.players_visible_from(region) {
         if instance_of(world, player) != instance
-            || !crate::geo::distance::within_3d(world, npc_oid, player, radius)
+            || !crate::game_loop::space::distance::within_3d(world, npc_oid, player, radius)
         {
             continue;
         }

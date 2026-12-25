@@ -273,7 +273,7 @@ pub(crate) fn get_agro(world: &mut World, caster_oid: i32, target_oid: i32) {
             || helpers::is_dead(world, nearby)
             || !crate::game_loop::npc::npc_template(world, nearby)
                 .is_some_and(|t| t.is_attackable_class() && t.is_clan(&clans))
-            || !crate::geo::distance::within_3d(world, target_oid, nearby, help_range)
+            || !crate::game_loop::space::distance::within_3d(world, target_oid, nearby, help_range)
             || crate::game_loop::skills::abnormal::is_movement_disabled(world, nearby)
         {
             continue;
@@ -326,7 +326,7 @@ pub(crate) fn transfer_hate(
             || helpers::instance_of(world, hater) != instance
             || !crate::game_loop::npc::npc_template(world, hater)
                 .is_some_and(|t| t.is_attackable_class())
-            || !crate::geo::distance::within_3d(
+            || !crate::game_loop::space::distance::within_3d(
                 world,
                 caster_oid,
                 hater,

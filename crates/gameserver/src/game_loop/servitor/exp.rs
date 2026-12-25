@@ -35,7 +35,9 @@ pub(crate) fn split_exp_with_pet(
     // `player.calculateDistance3D(sPet) < PlayerConfig.ALT_PARTY_RANGE` — the
     // pet only takes a cut while it is near enough to have plausibly helped.
     let range = f64::from(world.cfg.character.alt_party_range);
-    if !crate::geo::distance::distance_3d(world, owner_oid, pet_oid).is_some_and(|d| d < range) {
+    if !crate::game_loop::space::distance::distance_3d(world, owner_oid, pet_oid)
+        .is_some_and(|d| d < range)
+    {
         return (1.0, 0.0, 0.0);
     }
     let level = world

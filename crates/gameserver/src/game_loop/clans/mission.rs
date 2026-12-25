@@ -480,7 +480,7 @@ pub(crate) fn on_attackable_kill(world: &mut World, killer: i32, npc_oid: i32) {
             let range = f64::from(world.cfg.character.alt_party_range);
             crate::game_loop::party::command_channel::cc_or_party_members(world, party_id)
                 .into_iter()
-                .filter(|&m| crate::geo::distance::within_3d(world, m, npc_oid, range))
+                .filter(|&m| crate::game_loop::space::distance::within_3d(world, m, npc_oid, range))
                 .collect()
         }
         None => vec![killer],

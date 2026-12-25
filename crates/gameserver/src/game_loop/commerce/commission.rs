@@ -38,7 +38,7 @@ fn allowed_to_interact(world: &World, player: i32) -> bool {
     };
     crate::game_loop::npc::npc_template(world, npc)
         .is_some_and(|t| t.type_name == "CommissionManager")
-        && crate::geo::distance::distance_3d(world, player, npc)
+        && crate::game_loop::space::distance::distance_3d(world, player, npc)
             .is_some_and(|d| d <= model::INTERACTION_DISTANCE)
 }
 

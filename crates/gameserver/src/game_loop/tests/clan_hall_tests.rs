@@ -1394,7 +1394,7 @@ fn agit_deco_info_writes_the_function_stages() {
     set_function(&mut world, ONYX, 6, 3, far); // ITEM 3: not below 3, stage 2
     set_function(&mut world, ONYX, 8, 2, far); // PLATFORM 2: stage 2
 
-    let pkt = server_packets::agit_deco_info(&world, ONYX);
+    let pkt = crate::game_loop::clans::hall_function::agit_deco_info(&world, ONYX);
 
     assert_eq!(pkt[0], 0xFD);
     assert_eq!(i32::from_le_bytes(pkt[1..5].try_into().unwrap()), ONYX);

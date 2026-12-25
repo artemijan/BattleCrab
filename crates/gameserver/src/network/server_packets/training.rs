@@ -1,5 +1,5 @@
 //! The Royal Training Camp's server packets. The flow is in
-//! [`crate::game_loop::character::training_camp`].
+//! `game_loop::character::training_camp`.
 
 use super::ex;
 use super::opcodes;

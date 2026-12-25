@@ -788,7 +788,7 @@ pub(crate) fn handle_shop_make_item(
     }
     let in_reach = crate::game_loop::helpers::instance_of(world, player)
         == crate::game_loop::helpers::instance_of(world, manufacturer)
-        && crate::geo::distance::distance_2d(world, player, manufacturer)
+        && crate::game_loop::space::distance::distance_2d(world, player, manufacturer)
             .is_some_and(|d| d <= 250.0);
     if !in_reach || store_type(world, manufacturer) != STORE_TYPE_MANUFACTURE {
         return;
@@ -1316,7 +1316,9 @@ pub(crate) fn handle_request_recipe_shop_manage_prev(world: &mut World, client_i
         return;
     };
     // `calculateDistance2D(getTarget()) > 250`.
-    if crate::geo::distance::distance_2d(world, player, manufacturer).is_none_or(|d| d > 250.0) {
+    if crate::game_loop::space::distance::distance_2d(world, player, manufacturer)
+        .is_none_or(|d| d > 250.0)
+    {
         crate::game_loop::helpers::send_action_failed(world, client_id);
         return;
     }

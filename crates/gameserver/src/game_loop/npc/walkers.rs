@@ -141,7 +141,7 @@ fn begin(world: &mut World, npc_oid: i32, route_idx: usize) {
         return;
     };
     // `!npc.isInsideRadius3D(node, 3000)`.
-    if !crate::geo::distance::within_3d_xyz(world, npc_oid, x, y, z, 3000.0) {
+    if !crate::game_loop::space::distance::within_3d_xyz(world, npc_oid, x, y, z, 3000.0) {
         super::relocate_npc(world, npc_oid, x, y, z, 0);
     }
     world.objects.add_components(

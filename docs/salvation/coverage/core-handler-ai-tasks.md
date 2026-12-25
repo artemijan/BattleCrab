@@ -291,10 +291,10 @@ By package (units / lines):
 | `gameserver/util/GMAudit.java` | 127 | audited, round 14 | `crates/commons/src/audit.rs`, `game_loop/admin/mod.rs` | parity-audit-2026-12-24-round14-automation-handlers-flood.md §6 |
 | `gameserver/util/GeoUtils.java` | 319 | audited, round 12 | `game_loop/admin/debug_draw.rs`, `geo/mod.rs` | parity-audit-2026-12-23-round12-geodata.md §2.3 (grid arrows at the drawn z); `debug2DLine`/`debug3DLine` have no Java caller |
 | `gameserver/util/HtmlUtil.java` | 483 | audited, round 14 | `game_loop/community_board/mod.rs`, `game_loop/npc/view.rs` | parity-audit-2026-12-24-round14-automation-handlers-flood.md §6; Left: html action registry |
-| `gameserver/util/LocationUtil.java` | 211 | audited, round 10 | `geo/distance.rs`, `game_loop/commerce/private_store.rs` | parity-audit-2026-12-23-round10-player-ai.md §6.4 (matching) |
+| `gameserver/util/LocationUtil.java` | 211 | audited, round 10 | `game_loop/space/distance.rs`, `game_loop/commerce/private_store.rs` | parity-audit-2026-12-23-round10-player-ai.md §6.4 (matching) |
 | `gameserver/util/Locator.java` | 308 | n/a | — | classpath locator for the script engine |
 | `gameserver/util/MapUtil.java` | 66 | n/a | — | generic map helpers; Rust std |
-| `gameserver/util/MathUtil.java` | 418 | audited, round 10 | `geo/distance.rs`, `model/formulas/` | parity-audit-2026-12-23-round10-player-ai.md §6.4; clamp calls transcribed in `tools/tests/formula_parity.rs` |
+| `gameserver/util/MathUtil.java` | 418 | audited, round 10 | `game_loop/space/distance.rs`, `model/formulas/` | parity-audit-2026-12-23-round10-player-ai.md §6.4; clamp calls transcribed in `tools/tests/formula_parity.rs` |
 | `gameserver/util/PolygonTerritory.java` | 197 | audited, round 15 | `game_loop/npc/mod.rs` (`polygon_territory_point`), `scripts/seed_of_destruction.rs` | parity-audit-2026-12-24-round15-lifecycle-vehicles §8; only user: Tiat `Stage1` spawn zones |
 | `gameserver/util/PrimeCapacityAllocator.java` | 313 | n/a | — | IdManager BitSet sizing; config-keys.md: the port's id counter has none |
 

@@ -6,7 +6,7 @@
 
 use crate::game_loop::helpers::send_to_player;
 
-use crate::geo::distance::within_2d_xy;
+use crate::game_loop::space::distance::within_2d_xy;
 
 use crate::model::Player;
 

@@ -889,7 +889,7 @@ pub(crate) fn mount(world: &mut World, client_id: u32, object_id: i32) {
         );
         return;
     }
-    if !crate::geo::distance::within_3d(world, object_id, pet, MOUNT_RANGE) {
+    if !crate::game_loop::space::distance::within_3d(world, object_id, pet, MOUNT_RANGE) {
         refuse(world, sm_ids::YOU_ARE_TOO_FAR_AWAY_FROM_YOUR_MOUNT_TO_RIDE);
         return;
     }

@@ -12,7 +12,7 @@
 //! the eggs in comments alone, and so does the port.
 
 use crate::game_loop::quests::{QuestCtx, QuestScript};
-use crate::geo::distance::within_3d;
+use crate::game_loop::space::distance::within_3d;
 
 const TEMPLATE: i32 = 160;
 const MIN_PLAYERS: usize = 5;

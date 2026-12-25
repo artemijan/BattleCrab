@@ -564,7 +564,7 @@ pub(crate) fn teleport_to_summon(
     };
     // `calculateDistance2D(summon) >= maxDistance` refuses.
     if max_distance > 0.0
-        && crate::geo::distance::distance_2d(world, caster_oid, summon)
+        && crate::game_loop::space::distance::distance_2d(world, caster_oid, summon)
             .is_none_or(|d| d >= max_distance)
     {
         return;

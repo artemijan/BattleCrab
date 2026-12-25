@@ -1365,7 +1365,7 @@ pub(crate) fn handle_cannot_move_anymore_in_vehicle(
 /// implementation; `crate::geo` cannot depend on `game_loop`, so the
 /// definition has to live down there.
 pub(crate) fn pos_of(world: &World, object_id: i32) -> Option<(i32, i32, i32)> {
-    crate::geo::distance::position_of(world, object_id)
+    crate::game_loop::space::distance::position_of(world, object_id)
 }
 
 /// Java `Creature.setXYZ` — put an object at `(x, y, z)` by writing its

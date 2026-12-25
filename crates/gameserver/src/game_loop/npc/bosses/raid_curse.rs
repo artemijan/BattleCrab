@@ -117,7 +117,12 @@ pub(crate) fn on_skill_cast_near_raid(world: &mut World, caster_oid: i32, skill_
     // range is applied here.
     let nearby = crate::game_loop::space::visibility::visible_creatures(world, caster_oid);
     for npc_oid in nearby {
-        if !crate::geo::distance::within_2d(world, caster_oid, npc_oid, SKILL_SEE_RANGE) {
+        if !crate::game_loop::space::distance::within_2d(
+            world,
+            caster_oid,
+            npc_oid,
+            SKILL_SEE_RANGE,
+        ) {
             continue;
         }
         if !super::common::in_combat(world, npc_oid) || !should_curse(world, npc_oid, caster_oid) {

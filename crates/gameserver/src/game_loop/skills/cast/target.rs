@@ -576,7 +576,7 @@ pub(crate) fn resolve_handler_target(
 /// `dontMove` handlers use it — 2D centre distance, no collision radii (Java
 /// compares `calculateDistance2D(target) > skill.getCastRange()` directly).
 fn within_cast_range(world: &World, caster_oid: i32, target_oid: i32, skill: &Skill) -> bool {
-    crate::geo::distance::distance_2d(world, caster_oid, target_oid)
+    crate::game_loop::space::distance::distance_2d(world, caster_oid, target_oid)
         .is_some_and(|d| d <= skill.cast_range as f64)
 }
 

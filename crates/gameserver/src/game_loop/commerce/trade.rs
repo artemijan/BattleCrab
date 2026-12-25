@@ -26,7 +26,7 @@ fn send_sm(world: &World, oid: i32, id: i16, params: &[SmParam]) {
 }
 
 fn within_trade_range(world: &World, a: i32, b: i32) -> bool {
-    crate::geo::distance::within_3d(world, a, b, TRADE_RANGE)
+    crate::game_loop::space::distance::within_3d(world, a, b, TRADE_RANGE)
 }
 
 /// `TradeRequest` (0x1A): ask the targeted player to trade.

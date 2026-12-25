@@ -448,7 +448,7 @@ impl QuestScript for Q00662AGameOfCards {
         }));
         let pick = candidates[ctx.roll(candidates.len() as i32) as usize];
         let range = f64::from(ctx.world.cfg.character.alt_party_range);
-        if !crate::geo::distance::within_2d(ctx.world, ctx.npc, pick, range)
+        if !crate::game_loop::space::distance::within_2d(ctx.world, ctx.npc, pick, range)
             || value >= ctx.roll(1000)
         {
             return;

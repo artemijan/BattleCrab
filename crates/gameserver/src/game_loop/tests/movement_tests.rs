@@ -413,7 +413,7 @@ fn path_worker_round_trip_walks_around_wall() {
         world.geo.clone(),
         PathConfig::default(),
         req_rx,
-        crate::geo::worker::PathEventTx(ev_tx),
+        crate::events::path_event_tx(ev_tx),
     );
     world.path = req_tx;
 

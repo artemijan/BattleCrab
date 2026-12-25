@@ -1,5 +1,5 @@
 //! Appearance-stone (shape-shifting) server packets. The flow lives in
-//! [`crate::game_loop::items::appearance`].
+//! `game_loop::items::appearance`.
 
 use super::ex;
 use super::opcodes;

@@ -7,10 +7,6 @@ fingerprint = "765699a5333162eb"
 reason = "client packets: readers with the same field layout; each reads its own packet"
 
 [[ignore]]
-fingerprint = "dc1e174558c90a16"
-reason = "one sender per channel type"
-
-[[ignore]]
 fingerprint = "01b16a44fe7ed2d7"
 reason = "each walks worn items for its own apply"
 
@@ -2609,3 +2605,11 @@ reason = "inventory reads of different item facts (template id vs paperdoll slot
 [[ignore]]
 fingerprint = "3fdcdfdef398e2be"
 reason = "same shape, different data: two consecutive parts of delete_char, each a run of delete_many statements on different tables (skills/sub-classes/heroes vs lease/reco/instance times/variables/daily rewards/characters), in Java's order"
+
+[[ignore]]
+fingerprint = "0117f1b1789b9e21"
+reason = "one sender facade per service: each builds its own facade type and tags its own GameEvent variant"
+
+[[ignore]]
+fingerprint = "9d79eadf87fde75a"
+reason = "one sender facade per service: each builds its own facade type and tags its own GameEvent variant"

@@ -11,7 +11,6 @@
 //! the override map, and [`GeoEngine::save_region`] writes those edits back
 //! out in the `.l2j` on-disk format. Fences are in [`fences`].
 
-pub mod distance;
 pub mod doors;
 pub mod fences;
 pub mod line;

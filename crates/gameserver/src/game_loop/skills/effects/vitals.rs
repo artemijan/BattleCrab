@@ -149,7 +149,7 @@ pub(crate) fn rebalance_party_hp(world: &mut World, caster_oid: i32, skill: &Ski
         if range <= 0 {
             return true;
         }
-        crate::geo::distance::within_3d_collision(world, caster_oid, oid, range as f64)
+        crate::game_loop::space::distance::within_3d_collision(world, caster_oid, oid, range as f64)
     };
 
     // Every creature the effect touches: each member, then their pet and
@@ -190,7 +190,9 @@ pub(crate) fn rebalance_summon_hp(world: &mut World, caster_oid: i32, skill: &Sk
         .filter(|&oid| {
             !helpers::is_dead(world, oid)
                 && (range <= 0.0
-                    || crate::geo::distance::within_3d_collision(world, caster_oid, oid, range))
+                    || crate::game_loop::space::distance::within_3d_collision(
+                        world, caster_oid, oid, range,
+                    ))
         })
         .collect();
     touched.push(caster_oid);

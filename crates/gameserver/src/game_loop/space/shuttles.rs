@@ -23,9 +23,9 @@
 use crate::game_loop::helpers;
 use crate::game_loop::net::broadcast;
 use crate::game_loop::npc::doors;
+use crate::game_loop::space::distance::dist3d_xyz;
 use crate::game_loop::space::position::{maybe_position, set_position};
 use crate::game_loop::space::{airships, visibility, zones};
-use crate::geo::distance::dist3d_xyz;
 use crate::model::boat::InVehicle;
 use crate::model::components::space::{Movement, Position, RegionCell};
 use crate::network::server_packets as sp;

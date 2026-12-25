@@ -430,7 +430,7 @@ const PLAYER_PORT_RADIUS: f64 = 16_000.0;
 const RANDOM_PLAYER_RANGE: f64 = 2_000.0;
 
 fn within_port_radius(world: &World, baium: i32, player: i32) -> bool {
-    crate::geo::distance::within_3d(world, baium, player, PLAYER_PORT_RADIUS)
+    crate::game_loop::space::distance::within_3d(world, baium, player, PLAYER_PORT_RADIUS)
 }
 
 /// `getRandomPlayer`: a living player within 2000 of Baium inside the lair —
@@ -680,7 +680,8 @@ pub(crate) fn on_archangel_attacked(world: &mut World, angel: i32, attacker: i32
             .get_component::<crate::model::npc::AggroList>(&angel)
             .and_then(|a| a.most_hated())
             .filter(|&m| {
-                crate::geo::distance::distance_3d(world, angel, m).is_some_and(|d| d < SPEAR_REACH)
+                crate::game_loop::space::distance::distance_3d(world, angel, m)
+                    .is_some_and(|d| d < SPEAR_REACH)
                     && inside_baium_zone(world, m)
             });
         let target = most_hated.or_else(|| inside_baium_zone(world, attacker).then_some(attacker));

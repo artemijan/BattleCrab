@@ -148,7 +148,9 @@ pub(crate) fn enter_party(world: &mut World, leader_oid: i32, statue_oid: i32) {
     };
     let near: Vec<i32> = members
         .into_iter()
-        .filter(|&m| crate::geo::distance::within_3d(world, m, statue_oid, GATHER_RANGE))
+        .filter(|&m| {
+            crate::game_loop::space::distance::within_3d(world, m, statue_oid, GATHER_RANGE)
+        })
         .collect();
     for member in near {
         crate::game_loop::death::teleport_player(

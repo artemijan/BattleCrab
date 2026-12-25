@@ -24,6 +24,7 @@ pub(crate) use mercenaries::handle_confirm as handle_mercenary_confirm;
 pub(crate) use mercenaries::use_ticket as use_mercenary_ticket;
 mod packets;
 pub(crate) mod registration;
+pub(crate) mod residence_info;
 mod schedule;
 pub(crate) mod side;
 pub(crate) mod treasury;

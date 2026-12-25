@@ -341,7 +341,7 @@ fn trex_on_attack(ctx: &mut QuestCtx) {
         match (a, b) {
             // `calculateDistance(npc, attacker, true, false)`: with z.
             (Some(a), Some(b)) => {
-                crate::geo::distance::dist3d_xyz(a.x, a.y, a.z, b.x, b.y, b.z) > 100.0
+                crate::game_loop::space::distance::dist3d_xyz(a.x, a.y, a.z, b.x, b.y, b.z) > 100.0
             }
             _ => return,
         }
@@ -600,7 +600,7 @@ pub(crate) fn handle_trex_attack(world: &mut crate::world::World, trex_oid: i32,
         match (a, b) {
             // `isInsideRadius3D(npc, 800)`.
             (Some(a), Some(b)) => {
-                crate::geo::distance::dist3d_xyz(a.x, a.y, a.z, b.x, b.y, b.z) <= 800.0
+                crate::game_loop::space::distance::dist3d_xyz(a.x, a.y, a.z, b.x, b.y, b.z) <= 800.0
             }
             _ => false,
         }

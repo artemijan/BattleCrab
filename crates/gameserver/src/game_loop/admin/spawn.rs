@@ -847,8 +847,9 @@ pub(super) fn admin_scan(world: &mut World, client_id: u32, object_id: i32, args
         if helpers::instance_of(world, oid) != gm_instance {
             continue;
         }
-        if crate::geo::distance::dist3d_xyz(pos.x, pos.y, pos.z, gm_pos.x, gm_pos.y, gm_pos.z)
-            > radius as f64
+        if crate::game_loop::space::distance::dist3d_xyz(
+            pos.x, pos.y, pos.z, gm_pos.x, gm_pos.y, gm_pos.z,
+        ) > radius as f64
         {
             continue;
         }
@@ -870,7 +871,9 @@ pub(super) fn admin_scan(world: &mut World, client_id: u32, object_id: i32, args
             x: pos.x,
             y: pos.y,
             z: pos.z,
-            dist_2d: crate::geo::distance::distance_2d_xy(pos.x, pos.y, gm_pos.x, gm_pos.y),
+            dist_2d: crate::game_loop::space::distance::distance_2d_xy(
+                pos.x, pos.y, gm_pos.x, gm_pos.y,
+            ),
         });
     }
 

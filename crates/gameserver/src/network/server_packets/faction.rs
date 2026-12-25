@@ -1,5 +1,5 @@
 //! The factions window. The flow lives in
-//! [`crate::game_loop::character::faction`].
+//! `game_loop::character::faction`.
 
 use super::ex;
 use super::opcodes;

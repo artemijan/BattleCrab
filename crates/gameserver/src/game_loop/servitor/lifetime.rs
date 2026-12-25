@@ -259,7 +259,7 @@ pub(crate) fn handle_life_tick(world: &mut World, servitor_oid: i32) {
     // again, exactly as it does in Java.
     //
     // [`SummonHold`]: components::summons::SummonHold
-    if crate::geo::distance::distance_3d(world, servitor_oid, owner)
+    if crate::game_loop::space::distance::distance_3d(world, servitor_oid, owner)
         .is_some_and(|d| d > LEASH_DISTANCE)
     {
         super::ai::set_follow_intention(world, servitor_oid);

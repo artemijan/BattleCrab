@@ -1339,7 +1339,8 @@ fn far_enough_and_visible(world: &World, caster: i32, target: i32, distance: i32
     else {
         return false;
     };
-    crate::geo::distance::dist3d_xyz(from.x, from.y, from.z, to.x, to.y, to.z) >= distance as f64
+    crate::game_loop::space::distance::dist3d_xyz(from.x, from.y, from.z, to.x, to.y, to.z)
+        >= distance as f64
         && crate::game_loop::space::position::can_see_object(world, caster, &from, target, &to)
 }
 

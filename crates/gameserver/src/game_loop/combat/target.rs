@@ -357,9 +357,13 @@ pub(crate) fn can_interact(world: &World, player_object_id: i32, npc_object_id: 
     {
         return false;
     }
-    crate::geo::distance::within_3d(world, player_object_id, npc_object_id, INTERACTION_DISTANCE)
-        && crate::game_loop::helpers::instance_of(world, player_object_id)
-            == crate::game_loop::helpers::instance_of(world, npc_object_id)
+    crate::game_loop::space::distance::within_3d(
+        world,
+        player_object_id,
+        npc_object_id,
+        INTERACTION_DISTANCE,
+    ) && crate::game_loop::helpers::instance_of(world, player_object_id)
+        == crate::game_loop::helpers::instance_of(world, npc_object_id)
 }
 
 /// Port of `clientpackets/Action.runImpl`, now resolving both players and NPCs.
@@ -988,7 +992,12 @@ pub(crate) fn door_click_interact(
     if !hall_owner && !fort_owner {
         return;
     }
-    if !crate::geo::distance::within_2d(world, object_id, door_oid, INTERACTION_DISTANCE) {
+    if !crate::game_loop::space::distance::within_2d(
+        world,
+        object_id,
+        door_oid,
+        INTERACTION_DISTANCE,
+    ) {
         crate::game_loop::combat::start_interact_intent(world, object_id, door_oid);
         return;
     }
@@ -1451,7 +1460,9 @@ pub(crate) fn interact_with_npc(
         // `PetClick`: beyond 150 the owner walks up first
         // (`Intention.INTERACT`), which re-enters here on arrival.
         // `SummonClick` has no range check.
-        if is_pet && !crate::geo::distance::within_2d(world, object_id, npc_object_id, 150.0) {
+        if is_pet
+            && !crate::game_loop::space::distance::within_2d(world, object_id, npc_object_id, 150.0)
+        {
             crate::game_loop::combat::start_interact_intent(world, object_id, npc_object_id);
             return false;
         }
@@ -1489,14 +1500,16 @@ pub(crate) fn interact_with_npc(
                 npc_object_id,
             );
         } else if is_pet {
-            if !crate::geo::distance::within_2d(world, object_id, npc_object_id, 150.0) {
+            if !crate::game_loop::space::distance::within_2d(world, object_id, npc_object_id, 150.0)
+            {
                 crate::game_loop::combat::start_interact_intent(world, object_id, npc_object_id);
             } else {
                 crate::game_loop::space::position::update_not_move_until(world, object_id);
             }
         } else {
             helpers::send_action_failed(world, client_id);
-            if crate::geo::distance::within_2d(world, object_id, npc_object_id, 150.0) {
+            if crate::game_loop::space::distance::within_2d(world, object_id, npc_object_id, 150.0)
+            {
                 crate::game_loop::space::position::update_not_move_until(world, object_id);
             }
             crate::game_loop::combat::start_follow_intent(world, object_id, npc_object_id);

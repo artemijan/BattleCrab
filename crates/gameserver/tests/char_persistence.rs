@@ -188,7 +188,7 @@ async fn create_persist_delete_restore() {
             empty_dropped_item_table_after_load: false,
         },
         cmd_rx,
-        db::EventTx(event_tx),
+        gameserver::events::db_event_tx(event_tx),
     );
 
     // Create a character.
@@ -321,7 +321,7 @@ async fn login_char_count_excludes_expired_deletions() {
             empty_dropped_item_table_after_load: false,
         },
         cmd_rx,
-        db::EventTx(event_tx),
+        gameserver::events::db_event_tx(event_tx),
     );
 
     // Three characters on the account.
@@ -445,7 +445,7 @@ async fn shortcuts_and_macros_persist() {
             empty_dropped_item_table_after_load: false,
         },
         cmd_rx,
-        db::EventTx(event_tx),
+        gameserver::events::db_event_tx(event_tx),
     );
 
     let sc = |slot: i32, kind: ShortcutType, id: i32, level: i32| db::NewShortcut {
@@ -653,7 +653,7 @@ async fn friendships_persist() {
             empty_dropped_item_table_after_load: false,
         },
         cmd_rx,
-        db::EventTx(event_tx),
+        gameserver::events::db_event_tx(event_tx),
     );
 
     // Two characters on separate accounts.
@@ -762,7 +762,7 @@ async fn quest_states_persist() {
             empty_dropped_item_table_after_load: false,
         },
         cmd_rx,
-        db::EventTx(event_tx),
+        gameserver::events::db_event_tx(event_tx),
     );
 
     cmd_tx
@@ -896,7 +896,7 @@ async fn recommendations_persist() {
             empty_dropped_item_table_after_load: false,
         },
         cmd_rx,
-        db::EventTx(event_tx),
+        gameserver::events::db_event_tx(event_tx),
     );
 
     // Create → the seed row grants 20 recommendations to give.
@@ -1005,7 +1005,7 @@ async fn skill_reuse_cooldowns_persist() {
             empty_dropped_item_table_after_load: false,
         },
         cmd_rx,
-        db::EventTx(event_tx),
+        gameserver::events::db_event_tx(event_tx),
     );
 
     cmd_tx
@@ -1115,7 +1115,7 @@ async fn item_reuse_stamps_persist() {
             empty_dropped_item_table_after_load: false,
         },
         cmd_rx,
-        db::EventTx(event_tx),
+        gameserver::events::db_event_tx(event_tx),
     );
 
     cmd_tx
@@ -1215,7 +1215,7 @@ async fn active_buffs_persist_with_frozen_countdown() {
             empty_dropped_item_table_after_load: false,
         },
         cmd_rx,
-        db::EventTx(event_tx),
+        gameserver::events::db_event_tx(event_tx),
     );
 
     cmd_tx
@@ -1357,7 +1357,7 @@ async fn pets_persist() {
             empty_dropped_item_table_after_load: false,
         },
         cmd_rx,
-        db::EventTx(event_tx),
+        gameserver::events::db_event_tx(event_tx),
     );
 
     let mut data = new_char("Beastmaster");
@@ -1547,7 +1547,7 @@ async fn current_cp_persists() {
             empty_dropped_item_table_after_load: false,
         },
         cmd_rx,
-        db::EventTx(event_tx),
+        gameserver::events::db_event_tx(event_tx),
     );
 
     cmd_tx
@@ -1634,7 +1634,7 @@ async fn item_appearance_persists() {
             empty_dropped_item_table_after_load: false,
         },
         cmd_rx,
-        db::EventTx(event_tx),
+        gameserver::events::db_event_tx(event_tx),
     );
 
     let mut data = new_char("Looks");
@@ -1725,7 +1725,7 @@ async fn restorable_exp_survives_a_relog() {
             empty_dropped_item_table_after_load: false,
         },
         cmd_rx,
-        db::EventTx(event_tx),
+        gameserver::events::db_event_tx(event_tx),
     );
 
     cmd_tx
@@ -1812,7 +1812,7 @@ fn boot_db_thread(
             empty_dropped_item_table_after_load: false,
         },
         cmd_rx,
-        db::EventTx(event_tx),
+        gameserver::events::db_event_tx(event_tx),
     );
     let start = loop {
         let gameserver::events::GameEvent::Db(event) = event_rx
@@ -1939,7 +1939,7 @@ async fn daily_missions_persist_and_purge_with_the_character() {
             empty_dropped_item_table_after_load: false,
         },
         cmd_rx,
-        db::EventTx(event_tx),
+        gameserver::events::db_event_tx(event_tx),
     );
     cmd_tx
         .send(DbCommand::CreateCharacter {
@@ -2136,7 +2136,7 @@ async fn subclass_slots_persist() {
             empty_dropped_item_table_after_load: false,
         },
         cmd_rx,
-        db::EventTx(event_tx),
+        gameserver::events::db_event_tx(event_tx),
     );
     cmd_tx
         .send(DbCommand::CreateCharacter {
@@ -2431,7 +2431,7 @@ async fn account_variables_load_with_the_characters() {
             empty_dropped_item_table_after_load: false,
         },
         cmd_rx,
-        db::EventTx(event_tx),
+        gameserver::events::db_event_tx(event_tx),
     );
     cmd_tx
         .send(DbCommand::CreateCharacter {
@@ -2530,7 +2530,7 @@ async fn olympiad_fights_persist() {
             empty_dropped_item_table_after_load: false,
         },
         cmd_rx,
-        db::EventTx(event_tx),
+        gameserver::events::db_event_tx(event_tx),
     );
     let mut ids = Vec::new();
     for name in ["Achilles", "Hector"] {

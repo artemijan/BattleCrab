@@ -18,8 +18,8 @@
 use crate::game_loop::combat::death::teleport_player;
 use crate::game_loop::helpers::instance_of;
 use crate::game_loop::quests::{QuestCtx, QuestScript};
+use crate::game_loop::space::distance::{distance_2d, within_3d};
 use crate::game_loop::space::zones;
-use crate::geo::distance::{distance_2d, within_3d};
 use crate::scripts::tauti_warzone::{Attack, cast_something};
 
 const COMMON: i32 = 180;

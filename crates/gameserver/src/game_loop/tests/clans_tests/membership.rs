@@ -212,7 +212,7 @@ fn the_roster_lists_everyone_then_updates_the_unit_members() {
     clan.members = vec![clan_member_p(3001), guard];
     world.clans.insert(clan_id, clan);
 
-    let packets = server_packets::pledge_show_member_list_send_all(
+    let packets = crate::game_loop::clans::roster::pledge_show_member_list_send_all(
         world.server_id(),
         world.clans.get(&clan_id).unwrap(),
         crate::game_loop::clans::pledge_standing(&world, clan_id),

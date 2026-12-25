@@ -296,7 +296,12 @@ fn shop_merchant(
     if !helpers::is_gm(world, player) && list_id != CUSTOM_CB_SELL_LIST {
         let Some(target) = target::current(world, player).filter(|&t| {
             is_merchant(world, t)
-                && crate::geo::distance::within_3d(world, player, t, target::INTERACTION_DISTANCE)
+                && crate::game_loop::space::distance::within_3d(
+                    world,
+                    player,
+                    t,
+                    target::INTERACTION_DISTANCE,
+                )
                 && helpers::instance_of(world, player) == helpers::instance_of(world, t)
         }) else {
             send_action_failed(world, client_id);
@@ -997,7 +1002,7 @@ pub(crate) fn handle_request_preview_item(world: &mut World, client_id: u32, bod
     // Java's "Null merchant!" return below still wants a merchant targeted.
     let merchant = target::current(world, player).filter(|&t| is_merchant(world, t));
     let in_range = merchant.is_some_and(|m| {
-        crate::geo::distance::within_2d(world, player, m, target::INTERACTION_DISTANCE)
+        crate::game_loop::space::distance::within_2d(world, player, m, target::INTERACTION_DISTANCE)
     });
     if !helpers::is_gm(world, player) && !in_range {
         return;

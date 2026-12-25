@@ -146,7 +146,7 @@ impl QuestScript for Q00455WingsOfSand {
             let reach = range + radius(ctx.world, member);
             if !ctx.has_qs()
                 || !ctx.is_started()
-                || !crate::geo::distance::within_2d(ctx.world, member, npc, reach)
+                || !crate::game_loop::space::distance::within_2d(ctx.world, member, npc, reach)
                 || ctx.roll(1000) >= CHANCE
             {
                 continue;
