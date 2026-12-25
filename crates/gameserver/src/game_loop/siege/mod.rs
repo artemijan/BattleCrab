@@ -41,8 +41,8 @@ pub(crate) use battlefield::spawn_towers as spawn_towers_for_test;
 pub(crate) use battlefield::{
     active_siege_guard_residence, active_siege_residence_at, attackable_siege_flag,
     attackable_siege_guard, attackable_siege_tower, defender_refuses_hate, flame_tower_gone,
-    is_siege_defender, killed_control_tower, killed_siege_flag, place_siege_flag, respawn_guard,
-    schedule_guard_respawn, siege_flag_was_hit,
+    is_siege_defender, is_siege_flag, killed_control_tower, killed_siege_flag, place_siege_flag,
+    respawn_guard, schedule_guard_respawn, siege_flag_was_hit, siege_tower_can_be_attacked,
 };
 pub(crate) use capture::capture;
 use capture::{

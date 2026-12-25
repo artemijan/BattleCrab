@@ -157,13 +157,36 @@ pub(crate) fn place_siege_flag(world: &mut World, player_oid: i32, advanced: boo
     true
 }
 
-/// Whether an NPC is a registered HQ flag standing in an active siege —
-/// attackable so defenders can destroy it (Java `SiegeFlag.isAutoAttackable`).
-pub(crate) fn attackable_siege_flag(world: &World, npc_oid: i32) -> bool {
+/// Whether an NPC is a registered HQ flag (Java's `SiegeFlag` instance; its
+/// template, 35062, is typed `Monster`).
+pub(crate) fn is_siege_flag(world: &World, npc_oid: i32) -> bool {
     world
         .sieges
         .values()
-        .any(|s| s.in_progress && s.flags.iter().any(|&(_, oid)| oid == npc_oid))
+        .any(|s| s.flags.iter().any(|&(_, oid)| oid == npc_oid))
+}
+
+/// `SiegeFlag.isAutoAttackable` and `SiegeFlag.canBeAttacked`: `!isInvul()`,
+/// for anyone. Round 50: the port answered "its siege is in progress"; a flag
+/// lives only while its siege runs (`removeFlags` at the end), so the change
+/// is the invul flag and the attackers a monster or summon now find open.
+pub(crate) fn attackable_siege_flag(world: &World, npc_oid: i32) -> bool {
+    is_siege_flag(world, npc_oid)
+        && !crate::game_loop::combat::damage_message::is_invul(world, npc_oid)
+}
+
+/// `Tower.canBeAttacked`: a control or flame tower while its castle's siege
+/// runs, for anyone (the Ctrl-attack gate; `isAutoAttackable` narrows it to
+/// the attackers).
+pub(crate) fn siege_tower_can_be_attacked(world: &World, npc_oid: i32) -> bool {
+    maybe_position(world, npc_oid).is_some_and(|pos| {
+        world
+            .data
+            .zone_data
+            .siege_castle_at(pos.x, pos.y, pos.z)
+            .and_then(|castle_id| world.sieges.get(&castle_id))
+            .is_some_and(|s| s.in_progress)
+    })
 }
 
 /// `SiegeFlag.reduceCurrentHp`'s warning: while its siege runs, a struck

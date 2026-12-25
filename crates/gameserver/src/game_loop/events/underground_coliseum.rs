@@ -574,17 +574,34 @@ fn tower_of(world: &World, npc: i32) -> Option<(usize, usize)> {
         })
 }
 
-/// `UCTower.reduceCurrentHp`: only the other team harms a tower.
-/// `None`: no tower of the Coliseum.
-pub(crate) fn tower_attackable(world: &World, npc: i32, attacker: i32) -> Option<bool> {
-    let (i, team) = tower_of(world, npc)?;
-    Some(
-        fighter(
-            world,
-            crate::game_loop::combat::pvp::acting_player(world, attacker),
-        )
-        .is_some_and(|f| f.arena == i && f.team != team),
-    )
+/// Whether `npc` is a tower of the Coliseum (a live `UCTower`).
+pub(crate) fn is_tower(world: &World, npc: i32) -> bool {
+    tower_of(world, npc).is_some()
+}
+
+/// `UCTower.reduceCurrentHp`'s `attacker.getTeam() == getTeam()`: a hit from
+/// the tower's own team does nothing. `getTeam()` is the creature's own team
+/// for a player or an NPC, its owner's for a summon or a symbol
+/// (`Summon.getTeam`, `EffectPoint.getTeam`) and its summoner's for a clone
+/// (`Doppelganger.getTeam`). The tower's is its team's colour, which it wears
+/// (`Npc::team`). Round 50: this used to be folded into `isAutoAttackable`,
+/// which is `return true` in Java.
+pub(crate) fn tower_refuses_hit(world: &World, npc: i32, attacker: i32) -> bool {
+    if !is_tower(world, npc) {
+        return false;
+    }
+    let team_of = |oid: i32| -> u8 {
+        let oid = crate::game_loop::npc::doppelganger::owner_of(world, oid).unwrap_or(oid);
+        let actor = crate::game_loop::combat::pvp::acting_player(world, oid);
+        if let Some(p) = world.objects.get_component::<Player>(&actor) {
+            return p.team;
+        }
+        world
+            .objects
+            .get_component::<crate::model::npc::Npc>(&oid)
+            .map_or(0, |n| n.team)
+    };
+    team_of(attacker) == team_of(npc)
 }
 
 /// `UCTower.doDie`

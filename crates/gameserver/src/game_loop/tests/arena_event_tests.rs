@@ -316,12 +316,19 @@ fn a_wiped_team_without_a_tower_loses_the_coliseum() {
     assert_eq!((team(who[0]), team(who[2])), (1, 2));
     assert!(!events::may_teleport_away(&mut world, who[0]));
 
-    // The tower is the enemy's to fell.
+    // The tower is the enemy's to fell: `UCTower.isAutoAttackable` is open
+    // to anyone, and its own team's hits come to nothing.
     let red_tower = world.events.underground_coliseum.arenas[0].teams[1]
         .tower
         .unwrap();
     assert!(is_auto_attackable(&world, who[0], red_tower));
-    assert!(!is_auto_attackable(&world, who[2], red_tower));
+    assert!(is_auto_attackable(&world, who[2], red_tower));
+    assert!(!underground_coliseum::tower_refuses_hit(
+        &world, red_tower, who[0]
+    ));
+    assert!(underground_coliseum::tower_refuses_hit(
+        &world, red_tower, who[2]
+    ));
 
     // While it stands, the fallen get up beside it. The room is open then.
     player_do_die(&mut world, who[2], who[0]);

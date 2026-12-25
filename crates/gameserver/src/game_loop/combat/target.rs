@@ -20,15 +20,14 @@ use crate::model;
 /// `Npc.INTERACTION_DISTANCE`.
 pub(crate) const INTERACTION_DISTANCE: f64 = 250.0;
 
-/// The NPC types whose `isAutoAttackable` answers a summon without
-/// `Npc.isAutoAttackable`'s "Summons can attack NPCs.": `Tower` (control and
-/// flame towers), `Artefact`, `Defender`, `FortCommander`.
-const ANSWERS_A_SUMMON_ITSELF: [&str; 5] = [
-    "ControlTower",
-    "FlameTower",
-    "Artefact",
-    "Defender",
-    "FortCommander",
+/// The folk outside the `Merchant` subtree whose `isAutoAttackable` opens with
+/// `if (attacker.isMonster()) return true;`.
+const OPEN_TO_A_MONSTER: [&str; 5] = [
+    "CommissionManager",
+    "Warehouse",
+    "Doorman",
+    "FortDoorman",
+    "VillageMaster",
 ];
 
 /// Java `WorldObject.isAutoAttackable(attacker)` dispatched over the object
@@ -57,13 +56,39 @@ pub(crate) fn is_auto_attackable(world: &World, attacker_oid: i32, target_oid: i
         // leg that keeps a monster's `NOT_FRIEND` area skill off a siege gate.
         return crate::game_loop::siege::attackable_door(world, attacker_oid, target_oid);
     }
-    // `UCTower`: for the other team only.
-    if let Some(enemy) = crate::game_loop::events::underground_coliseum::tower_attackable(
-        world,
-        target_oid,
-        attacker_oid,
-    ) {
-        return enemy;
+    // `UCTower.isAutoAttackable`: `return true`. Its own team's hits come to
+    // nothing in `reduceCurrentHp` (`combat::npc_receive_damage`). Round 50:
+    // the port opened it only to the other team's fighters.
+    if crate::game_loop::events::underground_coliseum::is_tower(world, target_oid) {
+        return true;
+    }
+    // `SiegeFlag.isAutoAttackable`: `!isInvul()`, for anyone. Round 50: the
+    // port answered "its siege runs" at the end, after its template's
+    // `Monster` type had shut a monster attacker out.
+    if crate::game_loop::siege::is_siege_flag(world, target_oid) {
+        return crate::game_loop::siege::attackable_siege_flag(world, target_oid);
+    }
+    // The overrides that answer without `super`: `Tower` (control and flame
+    // towers), `Artefact` (`return false`), `Defender` and `FortCommander`.
+    // Round 50: the port asked them after `Npc.isAutoAttackable`'s hate leg,
+    // so an `Attackable` that hated one found it open.
+    match npc_template(world, target_oid).map(|t| t.type_name.as_str()) {
+        Some("ControlTower" | "FlameTower") => {
+            return crate::game_loop::siege::attackable_siege_tower(
+                world,
+                target_oid,
+                attacker_oid,
+            );
+        }
+        Some("Artefact") => return false,
+        Some("Defender" | "FortCommander") => {
+            return crate::game_loop::siege::attackable_siege_guard(
+                world,
+                target_oid,
+                attacker_oid,
+            );
+        }
+        _ => {}
     }
     // `Block.isAutoAttackable`: a player only from inside a match.
     if crate::game_loop::events::block_checker::is_block(world, target_oid) {
@@ -135,14 +160,11 @@ pub(crate) fn is_auto_attackable(world: &World, attacker_oid: i32, target_oid: i
     // FortManager) and `Warehouse.isAutoAttackable`: open to a monster,
     // otherwise the plain NPC's answer below. Round 17: only the commission
     // manager had it, so a monster's area skill passed over the others.
-    // `Doorman.isAutoAttackable` (and `FortDoorman`, its subclass) is the same.
+    // `Doorman.isAutoAttackable` (and `FortDoorman`, its subclass) and
+    // `VillageMaster.isAutoAttackable` (round 50) are the same.
     if (crate::game_loop::commerce::shop::is_merchant(world, target_oid)
-        || npc_template(world, target_oid).is_some_and(|t| {
-            matches!(
-                t.type_name.as_str(),
-                "CommissionManager" | "Warehouse" | "Doorman" | "FortDoorman"
-            )
-        }))
+        || npc_template(world, target_oid)
+            .is_some_and(|t| OPEN_TO_A_MONSTER.contains(&t.type_name.as_str())))
         && npc_template(world, attacker_oid).is_some_and(|t| t.is_monster())
     {
         return true;
@@ -166,6 +188,15 @@ pub(crate) fn is_auto_attackable(world: &World, attacker_oid: i32, target_oid: i
     {
         return true;
     }
+    // `FriendlyMob.isAutoAttackable`: a player only while its reputation is
+    // below zero; anyone else gets `super`'s answer. Round 50: the port gave
+    // every player `_isAutoAttackable` (false), so a PK's click on a quest
+    // pixie selected it without attacking.
+    if target_tpl.is_some_and(|t| t.type_name == "FriendlyMob")
+        && let Some(p) = world.objects.get_component::<model::Player>(&attacker_oid)
+    {
+        return p.reputation < 0;
+    }
     // A summon/pet is an NPC here but `isSummon()` in Java: neither a monster
     // nor an `Attackable`.
     let attacker_is_summon = world
@@ -178,11 +209,11 @@ pub(crate) fn is_auto_attackable(world: &World, attacker_oid: i32, target_oid: i
     // → true, ahead of `isTargetable` and the template's flag, for every NPC
     // whose class reaches it — a monster (`Monster.isAutoAttackable` passes a
     // playable on to `super`), a guard, a merchant, a gatekeeper, any folk.
-    // Not the classes that answer without `super`: `Tower` (control and flame
-    // towers), `Artefact`, `Defender`, `FortCommander`, `SiegeFlag`, and a
-    // summon (its owner's answer, which the summon's own paths give). Round
-    // 49: the port answered the template's flag, so a summon's offensive
-    // skill and `NOT_FRIEND` area passed over every non-monster NPC.
+    // The classes that answer without `super` (towers, artefacts, defenders,
+    // fortress commanders, HQ flags) have answered above; a summon target is
+    // its owner's answer, which the summon's own paths give. Round 49: the
+    // port answered the template's flag, so a summon's offensive skill and
+    // `NOT_FRIEND` area passed over every non-monster NPC.
     if attacker_is_summon
         && world.objects.has_component::<npc::Npc>(&target_oid)
         && !world
@@ -191,11 +222,6 @@ pub(crate) fn is_auto_attackable(world: &World, attacker_oid: i32, target_oid: i
         && !world
             .objects
             .has_component::<components::summons::PetOf>(&target_oid)
-        && !target_tpl.is_some_and(|t| ANSWERS_A_SUMMON_ITSELF.contains(&t.type_name.as_str()))
-        && !world
-            .sieges
-            .values()
-            .any(|s| s.flags.iter().any(|&(_, oid)| oid == target_oid))
     {
         return true;
     }
@@ -211,7 +237,11 @@ pub(crate) fn is_auto_attackable(world: &World, attacker_oid: i32, target_oid: i
             return crate::game_loop::npc::fake_player::is_fake(world, attacker_oid);
         }
         // "Anything considers monsters friendly except Players, Attackables
-        // (Guards, Friendly NPC), Traps and EffectPoints."
+        // (Guards, Friendly NPC), Traps and EffectPoints." J, fixed: Java
+        // tests `attacker.isAttackable()`, which `FriendlyNpc` overrides to
+        // false, so its code shuts a friendly NPC out against its own
+        // comment; the port lets the `Attackable` class (friendly NPCs
+        // included) through, here and in the hate leg below.
         if attacker_tpl.is_some_and(|t| !t.is_attackable_class() && t.type_name != "EffectPoint")
             && !helpers::is_playable(world, attacker_oid)
             && !crate::game_loop::skills::trap::is_trap(world, attacker_oid)
@@ -230,22 +260,21 @@ pub(crate) fn is_auto_attackable(world: &World, attacker_oid: i32, target_oid: i
     // `checkTarget` take any monster.
     let attacker_is_attackable =
         !attacker_is_summon && attacker_tpl.is_some_and(|t| t.is_attackable_class());
-    let npc_open = if attacker_is_attackable {
-        is_targetable(world, target_oid)
-            && !in_my_clan(world, target_oid, attacker_oid)
+    // Round 50: `!isTargetable()` closes the `_isAutoAttackable` leg too —
+    // the port asked it of an `Attackable` attacker only, so a player's
+    // area skill swept up an untargetable monster.
+    if !is_targetable(world, target_oid) {
+        return false;
+    }
+    if attacker_is_attackable {
+        !in_my_clan(world, target_oid, attacker_oid)
             && crate::game_loop::npc::ai::hate::hating(world, attacker_oid, target_oid) > 0.0
     } else {
         target_tpl.is_some_and(|t| t.is_auto_attackable())
             || world
                 .objects
                 .has_component::<components::combat::AutoAttackableNpc>(&target_oid)
-    };
-    // Siege towers, HQ flags and stationed guards keep their own relations
-    // (their overrides).
-    npc_open
-        || crate::game_loop::siege::attackable_siege_tower(world, target_oid, attacker_oid)
-        || crate::game_loop::siege::attackable_siege_flag(world, target_oid)
-        || crate::game_loop::siege::attackable_siege_guard(world, target_oid, attacker_oid)
+    }
 }
 
 /// `Npc.isInMyClan(npc)`: `getTemplate().isClan(npc.getTemplate().getClans())`
@@ -261,15 +290,21 @@ pub(crate) fn in_my_clan(world: &World, npc_oid: i32, other: i32) -> bool {
 /// `Creature.onForcedAttack` checks on a Ctrl-attack:
 /// `!target.canBeAttacked() && !getAccessLevel().allowPeaceAttack()` refuses.
 ///
+/// - `SiegeFlag` → `!isInvul()` (its template is typed `Monster`, so it is
+///   asked first).
 /// - `Attackable` subtree (monsters, guards, defenders, …) → always `true`.
-/// - `Tower` → only while its castle's siege runs, which
-///   [`is_auto_attackable`] already answers, so `false` here.
+/// - `Tower` → while its castle's siege runs, for anyone. Round 50: the port
+///   answered `false`, so a defender's Ctrl-attack on a tower was refused.
 /// - `Artefact` → `false`.
+/// - `UCTower` → `true`. Round 50: the port answered `AltAttackableNpcs`.
 /// - Every other NPC (`Npc.canBeAttacked`) → `AltAttackableNpcs`.
 ///
 /// Only the forced melee path consults this; Java's skill target handlers
 /// (`Enemy.java`: `isAutoAttackable || forceUse`) never do.
 pub(crate) fn npc_can_be_attacked(world: &World, target_oid: i32) -> bool {
+    if crate::game_loop::siege::is_siege_flag(world, target_oid) {
+        return crate::game_loop::siege::attackable_siege_flag(world, target_oid);
+    }
     let Some(t) = npc_template(world, target_oid) else {
         return false;
     };
@@ -277,7 +312,11 @@ pub(crate) fn npc_can_be_attacked(world: &World, target_oid: i32) -> bool {
         return true;
     }
     match t.type_name.as_str() {
-        "ControlTower" | "FlameTower" | "Artefact" => false,
+        "ControlTower" | "FlameTower" => {
+            crate::game_loop::siege::siege_tower_can_be_attacked(world, target_oid)
+        }
+        "Artefact" => false,
+        "UCTower" => true,
         _ => world.cfg.npc.alt_attackable_npcs,
     }
 }

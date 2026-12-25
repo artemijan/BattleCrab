@@ -587,6 +587,14 @@ pub(crate) fn npc_receive_damage(
     if helpers::is_dead(world, npc_oid) {
         return None;
     }
+    // `UCTower.reduceCurrentHp`: its own team's hit returns at once.
+    if crate::game_loop::events::underground_coliseum::tower_refuses_hit(
+        world,
+        npc_oid,
+        attacker_oid,
+    ) {
+        return None;
+    }
     // `skill == null` — the auto-attack discriminator `Attackable` uses to
     // decide whether `HATE_ATTACK` applies (G34 S4).
     let auto_attack = !hit.skill;
