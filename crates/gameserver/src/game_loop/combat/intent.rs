@@ -523,18 +523,26 @@ pub(crate) fn apply_door_damage(
     crate::game_loop::siege::doors::call_defenders(world, door_oid, attacker_oid);
     // `Door.reduceCurrentHp`: a wall outside an instance takes damage only
     // from a siege weapon servitor (golem, cannon); every other hit is lost
-    // before `Creature.reduceCurrentHp` (no events, no HP change). The wall
-    // flag was not read, so players broke the castle walls by hand.
+    // before `Creature.reduceCurrentHp` (no events, no HP change, and no
+    // damage message — `sendDamageMessage` is the last line of that method,
+    // and no other attack path sends one; round 51). The wall flag was not
+    // read, so players broke the castle walls by hand.
     if wall_refuses(world, attacker_oid, door_oid) {
-        super::send_damage_message(world, attacker_oid, door_oid, damage, hit);
         return;
     }
     // A door carries no buffs, so nothing overrides the amount.
     let _ = super::fire_damage_events(world, attacker_oid, door_oid, f64::from(damage), hit);
+    // `DoorStatus` is `CreatureStatus`: a door under a GM's `//invul`
+    // (`isHpBlocked`, DoT aside) and a GM whose access level gives no damage
+    // cut nothing, but the damage message still goes out (round 51).
+    let blocked = (!hit.dot && crate::game_loop::abnormal::is_hp_blocked(world, door_oid))
+        || super::damage::gm_cannot_give_damage(world, attacker_oid);
     // `Door.broadcastStatusUpdate` overrides the creature one: the HP goes out
     // in `damage_door`'s `StaticObjectInfo` + `DoorStatusUpdate`, and no plain
     // `StatusUpdate` follows.
-    crate::game_loop::siege::damage_door(world, door_oid, damage);
+    if !blocked {
+        crate::game_loop::siege::damage_door(world, door_oid, damage);
+    }
     super::send_damage_message(world, attacker_oid, door_oid, damage, hit);
 }
 

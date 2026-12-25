@@ -568,6 +568,9 @@ pub(crate) fn apply_physical_damage(
         super::send_damage_message(world, attacker, target, amount as i32, hit);
         crate::game_loop::olympiad::matches::add_damage(world, attacker, target, amount as i32);
     }
+    if is_npc_oid(target) {
+        crate::game_loop::siege::siege_flag_was_hit(world, target);
+    }
     if hit.overload {
         super::damage_message::creature_received_damage(world, target, attacker, damage as i32);
     }
@@ -587,12 +590,15 @@ pub(crate) fn npc_receive_damage(
     if helpers::is_dead(world, npc_oid) {
         return None;
     }
-    // `UCTower.reduceCurrentHp`: its own team's hit returns at once.
-    if crate::game_loop::events::underground_coliseum::tower_refuses_hit(
-        world,
-        npc_oid,
-        attacker_oid,
-    ) {
+    // `UCTower.reduceCurrentHp` overrides the whole call (round 51): see
+    // `uc_tower_reduce_current_hp`. No damage message follows.
+    if crate::game_loop::events::underground_coliseum::is_tower(world, npc_oid) {
+        uc_tower_reduce_current_hp(world, npc_oid, attacker_oid, damage);
+        return None;
+    }
+    // `Artefact.reduceCurrentHp`: both overloads are empty — no events, no HP
+    // cut, no damage message (round 51).
+    if crate::game_loop::skills::cast::target::is_artefact(world, npc_oid) {
         return None;
     }
     // `skill == null` — the auto-attack discriminator `Attackable` uses to
@@ -608,8 +614,6 @@ pub(crate) fn npc_receive_damage(
     // every other NPC).
     crate::scripts::sin_eater::on_attacked(world, npc_oid);
     crate::game_loop::fort::commander_was_hit(world, npc_oid, attacker_oid);
-    // `SiegeFlag.reduceCurrentHp`: the struck camp warns its clan.
-    crate::game_loop::siege::siege_flag_was_hit(world, npc_oid);
     let (level, folk) = world
         .objects
         .get_component::<Npc>(&npc_oid)?
@@ -1064,6 +1068,60 @@ pub(crate) fn npc_receive_damage(
         &server_packets::status_update(npc_oid, helpers::is_playable(world, npc_oid), 0, &updates),
     );
     Some(hp_damage)
+}
+
+/// `UCTower.reduceCurrentHp`, which replaces all of `Creature.reduceCurrentHp`:
+/// a hit from the tower's own team does nothing; otherwise a hit smaller than
+/// the tower's HP takes it off (`setCurrentHp`, which broadcasts the HP bar
+/// when it moved), and any other kills it (`doDie`). No damage events, no
+/// cap or damage-taken stats, no hate or AI reaction, no HP-block, GM or
+/// undying test, no wake-up or stun break, no damage message. The amount is
+/// the raw one the call was handed. Round 51: the port ran the team gate and
+/// then the generic NPC path.
+fn uc_tower_reduce_current_hp(world: &mut World, npc_oid: i32, attacker_oid: i32, amount: f64) {
+    if crate::game_loop::events::underground_coliseum::tower_refuses_hit(
+        world,
+        npc_oid,
+        attacker_oid,
+    ) {
+        return;
+    }
+    let changed = {
+        let Some(vitals) = world.objects.get_component_mut::<Vitals>(&npc_oid) else {
+            return;
+        };
+        // `setCurrentHp` and `doDie` both refuse the dead.
+        if vitals.dead {
+            return;
+        }
+        if amount < vitals.cur_hp {
+            // `final int oldHp = (int) _currentHp; … oldHp != _currentHp`, the
+            // new HP clamped at the maximum (`newHp >= maxHp`).
+            let old_hp = vitals.cur_hp.trunc();
+            vitals.cur_hp = (vitals.cur_hp - amount).min(f64::from(vitals.max_hp));
+            Some(old_hp != vitals.cur_hp)
+        } else {
+            // `Creature.doDie`: `setCurrentHp(0); setDead(true)`.
+            vitals.cur_hp = 0.0;
+            None
+        }
+    };
+    match changed {
+        None => npc::npc_do_die(world, npc_oid, attacker_oid),
+        Some(true) => {
+            let Some(region) = position::region_cell_of(world, npc_oid) else {
+                return;
+            };
+            let updates = crate::game_loop::stats::regen::npc_status_updates(world, npc_oid);
+            broadcast::broadcast_near_region_in(
+                world,
+                region,
+                helpers::instance_of(world, npc_oid),
+                &server_packets::status_update(npc_oid, false, 0, &updates),
+            );
+        }
+        Some(false) => {}
+    }
 }
 
 /// `AttackableStatus.reduceHp`: an over-hit armed on the mob (by an

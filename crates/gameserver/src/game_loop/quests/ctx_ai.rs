@@ -293,6 +293,9 @@ impl QuestCtx<'_> {
             return;
         }
         npc_receive_damage(self.world, npc, attacker, amount, DamageHit::default());
+        // `SiegeFlag.reduceCurrentHp(damage, attacker, skill)`'s warning, after
+        // `super`.
+        crate::game_loop::siege::siege_flag_was_hit(self.world, npc);
     }
 
     /// `npc.doDie(killer)`.

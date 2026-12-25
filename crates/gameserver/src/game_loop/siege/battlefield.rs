@@ -192,6 +192,13 @@ pub(crate) fn siege_tower_can_be_attacked(world: &World, npc_oid: i32) -> bool {
 /// `SiegeFlag.reduceCurrentHp`'s warning: while its siege runs, a struck
 /// headquarters tells its clan `YOUR_BASE_IS_BEING_ATTACKED`, then keeps quiet
 /// for 20 s (`_canTalk` + `ScheduleTalkTask`). No-op for any other NPC.
+///
+/// Java overrides only the three-argument `reduceCurrentHp(damage, attacker,
+/// skill)`, which only scripts and `//kill` call; every hit in a fight goes
+/// through the seven-argument one (`Creature.doAttack`, the skill effects), so
+/// the camp never warns in a siege. J, fixed: the port warns on every hit, as
+/// the override means. Called after the hit (`super.reduceCurrentHp`, the
+/// damage message included), as Java's order is (round 51).
 pub(crate) fn siege_flag_was_hit(world: &mut World, npc_oid: i32) {
     let now = world.tick;
     let quiet = crate::scheduler::ms_to_ticks(20_000);

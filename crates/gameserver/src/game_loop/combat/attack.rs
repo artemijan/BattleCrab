@@ -869,12 +869,16 @@ pub(crate) fn handle_attack_hit(
     }
     // A siege-gate swing (`do_door_swing`): doors have no `Vitals`, so they
     // take their own branch — re-checking the siege gate, since the hit can
-    // outlive the siege ending mid-swing.
+    // outlive the siege ending mid-swing. `onFirstHitTimeUp`'s
+    // `target.isDead()` drops a hit on a gate broken since the swing began
+    // (round 51: the port sent the damage message and called the guards).
     if world
         .objects
         .has_component::<crate::model::door::Door>(&target)
     {
-        if crate::game_loop::siege::attackable_door(world, attacker, target) {
+        if !super::target_is_dead(world, target)
+            && crate::game_loop::siege::attackable_door(world, attacker, target)
+        {
             apply_door_damage(
                 world,
                 attacker,

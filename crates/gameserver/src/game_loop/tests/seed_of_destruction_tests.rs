@@ -272,7 +272,10 @@ fn the_fortress_door_is_broken_down() {
     assert!(shut(&world, id));
     game_loop::siege::damage_door(&mut world, gate, i32::MAX);
     assert!(open(&world, id, FORTRESS_DOOR));
-    assert!(!game_loop::siege::attackable_door(&world, PLAYER, gate));
+    // `Door.isAutoAttackable` answers a script-attackable door at once, broken
+    // or not; the attack and skill paths test its death themselves (round 51).
+    assert!(game_loop::siege::attackable_door(&world, PLAYER, gate));
+    assert!(game_loop::combat::target_is_dead(&world, gate));
     assert!(!shut(&world, id));
     world.geo.doors.set_open(FORTRESS_DOOR, false);
     assert!(shut(&world, 0) && !shut(&world, id));

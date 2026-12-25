@@ -102,7 +102,9 @@ pub(crate) fn is_damaged(world: &World, door_oid: i32) -> bool {
 }
 
 /// Java `Door.isAutoAttackable(attacker)`: never by an NPC; a door a script
-/// made attackable (`setIsAttackableDoor`) by anyone while it stands; else
+/// made attackable (`setIsAttackableDoor`) by any playable, standing or not
+/// (round 51: the port added "while it stands"; the callers test death
+/// themselves, as Java's do, and as they already had to for a siege gate); else
 /// only a door that shows its HP, in a castle or fortress whose siege zone is
 /// active, and not by the clan that owns the residence. The port used to let
 /// any door of the siege zone be broken (the 1,261 `showHp="false"` doors
@@ -118,7 +120,7 @@ pub(crate) fn attackable_door(world: &World, attacker_oid: i32, door_oid: i32) -
         .objects
         .has_component::<crate::model::door::AttackableDoor>(&door_oid)
     {
-        return door.current_hp > 0;
+        return true;
     }
     if !world
         .data
