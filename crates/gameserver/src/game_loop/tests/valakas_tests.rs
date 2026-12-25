@@ -663,7 +663,7 @@ fn remove_players_ousts_lingering_players_through_the_loop() {
     // Round 6: `oustAllPlayers` sends them to town, not to the cube's exit.
     match town {
         Some((x, y, _)) => assert!(
-            crate::geo::distance::distance_2d_xy(p.x, p.y, x, y) < 500.0,
+            crate::game_loop::space::distance::distance_2d_xy(p.x, p.y, x, y) < 500.0,
             "the lingering player was ousted to the region's town: {p:?}"
         ),
         None => assert_eq!(

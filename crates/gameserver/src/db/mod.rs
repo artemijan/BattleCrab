@@ -113,18 +113,21 @@ pub const ID_BLOCK_SIZE: i64 = 5000;
 pub type CmdRx = tokio::sync::mpsc::UnboundedReceiver<DbCommand>;
 
 /// Sender facade for the DB thread's share of the unified service→game
-/// channel ([`crate::events::GameEvent`]); a send wakes the sleeping game
+/// channel (`events::GameEvent`); a send wakes the sleeping game
 /// loop, which is what lets a mid-handler read's continuation run the moment
 /// the row arrives instead of at the next tick boundary.
+///
+/// The field is the boot's push into that channel, built by
+/// `events::db_event_tx`, which tags each event with its service.
 #[derive(Clone)]
-pub struct EventTx(pub crate::events::GameEventTx);
+pub struct EventTx(
+    pub std::sync::Arc<dyn Fn(DbEvent) -> Result<(), std::sync::mpsc::SendError<()>> + Send + Sync>,
+);
 
 impl EventTx {
     /// An `Err` means the game thread is gone — callers treat it as shutdown.
     pub fn send(&self, event: DbEvent) -> Result<(), std::sync::mpsc::SendError<()>> {
-        self.0
-            .send(crate::events::GameEvent::Db(event))
-            .map_err(|_| std::sync::mpsc::SendError(()))
+        (self.0)(event)
     }
 }
 

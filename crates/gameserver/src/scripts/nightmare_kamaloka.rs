@@ -57,7 +57,7 @@ pub(super) fn may_enter(ctx: &mut QuestCtx, template_id: i32, too_far: &str, not
     let (npc, members) = (ctx.npc, ctx.party_members());
     for &member in &members {
         let name = player_name_or_empty(ctx.world, member);
-        if !crate::geo::distance::within_3d(ctx.world, npc, member, 1000.0) {
+        if !crate::game_loop::space::distance::within_3d(ctx.world, npc, member, 1000.0) {
             let text = format!("Player {name} {too_far}");
             send_message(ctx.world, ctx.client_id, &text);
             return false;

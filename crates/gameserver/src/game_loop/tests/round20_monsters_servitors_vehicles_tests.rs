@@ -477,7 +477,8 @@ fn the_scheduled_airship_flies_at_its_path_points_speed() {
         "first point"
     );
     assert_eq!((flying.speed, flying.rotation), (350, 4000));
-    let dist = crate::geo::distance::dist3d_xyz(-149378, 252552, 198, -151202, 252556, 231);
+    let dist =
+        crate::game_loop::space::distance::dist3d_xyz(-149378, 252552, 198, -151202, 252556, 231);
     assert_eq!(
         flying.travel_ticks,
         crate::model::ticks::ms_to_ticks((dist / 350.0 * 1000.0) as u64).max(1),

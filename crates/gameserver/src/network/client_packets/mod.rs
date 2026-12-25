@@ -23,7 +23,7 @@
 //!   trade, duel, party-room, MPCC and friend invites). The war declarations
 //!   act unilaterally, and both reachable routes to `ClanWarState::MUTUAL` —
 //!   declaring back, and five kills — are ported in
-//!   [`crate::game_loop::clans::wars`].
+//!   `game_loop::clans::wars`.
 //! - `REQUEST_CHANGE_PET_NAME` (0x93) — guarded by `if (pet.getName() != null
 //!   && !pet.getName().isEmpty())`, and neither `Pet` nor `Summon` overrides
 //!   `Npc.getName()`, which returns `getTemplate().getName()`. All 873 pet

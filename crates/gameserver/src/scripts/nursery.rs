@@ -256,7 +256,12 @@ impl QuestScript for Nursery {
             "MAGUEN_WAIT_TIMER" => {
                 // `addSkillCastDesire` runs up to the target first.
                 let player = ctx.player;
-                if !crate::geo::distance::within_3d(ctx.world, npc, player, STEAL_REACH) {
+                if !crate::game_loop::space::distance::within_3d(
+                    ctx.world,
+                    npc,
+                    player,
+                    STEAL_REACH,
+                ) {
                     ctx.add_timer("MAGUEN_WAIT_TIMER", 500, npc, player);
                     return;
                 }

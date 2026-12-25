@@ -289,7 +289,12 @@ fn call_skill_ai(world: &mut World, valakas_oid: i32) {
         .max(MIN_CAST_RANGE);
 
     // `checkIfInRange(range, npc, target, true)`: 3D, collision radii added.
-    if crate::geo::distance::within_3d_collision(world, valakas_oid, victim, cast_range as f64) {
+    if crate::game_loop::space::distance::within_3d_collision(
+        world,
+        valakas_oid,
+        victim,
+        cast_range as f64,
+    ) {
         super::boss_threat::cast_boss_skill(world, valakas_oid, victim, skill_id, false);
     } else {
         // FOLLOW — close the distance before the next beat.

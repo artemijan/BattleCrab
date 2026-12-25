@@ -524,7 +524,7 @@ fn store_request_opening(
     world
         .objects
         .has_component::<crate::model::Player>(&store_player)
-        && crate::geo::distance::within_3d(
+        && crate::game_loop::space::distance::within_3d(
             world,
             customer,
             store_player,
@@ -1557,7 +1557,7 @@ pub(crate) fn can_open_private_store(world: &World, client_id: u32, owner: i32) 
                 return false;
             }
             crate::game_loop::helpers::instance_of(world, other) == owner_instance
-                && crate::geo::distance::within_3d_collision(
+                && crate::game_loop::space::distance::within_3d_collision(
                     world,
                     owner,
                     other,

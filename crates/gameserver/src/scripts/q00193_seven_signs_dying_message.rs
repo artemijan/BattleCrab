@@ -98,7 +98,7 @@ impl QuestScript for Q00193SevenSignsDyingMessage {
                 if !busy(ctx, cain) {
                     return;
                 }
-                if !crate::geo::distance::within_3d(ctx.world, cain, player, 600.0) {
+                if !crate::game_loop::space::distance::within_3d(ctx.world, cain, player, 600.0) {
                     let name = ctx.player_name();
                     npc_say_param(ctx.world, cain, DONT_FALL_TOO_FAR_BEHIND, Some(&name));
                 } else if !ctx.is_oid_dead(player) {

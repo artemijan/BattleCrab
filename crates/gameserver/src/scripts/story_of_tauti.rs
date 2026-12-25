@@ -195,7 +195,7 @@ fn check_flower(ctx: &mut QuestCtx, world: i32) {
         return;
     }
     let dist = |ctx: &QuestCtx, f: i32| {
-        crate::geo::distance::distance_3d(ctx.world, stakato, f).unwrap_or(f64::MAX)
+        crate::game_loop::space::distance::distance_3d(ctx.world, stakato, f).unwrap_or(f64::MAX)
     };
     let mut flowers = ctx.instance_alive_npcs(world, FLAME_FLOWER);
     flowers.retain(|&f| ctx.npc_script_value_of(f) == 0 && dist(ctx, f) <= 1000.0);
@@ -717,7 +717,7 @@ impl QuestScript for StoryOfTauti {
             return;
         };
         ctx.npc_set_hp_share(flower, 0.2);
-        if crate::geo::distance::within_3d(ctx.world, flower, npc, 500.0) {
+        if crate::game_loop::space::distance::within_3d(ctx.world, flower, npc, 500.0) {
             // `tryToEffect`: a level more than it bears.
             let borne = ctx
                 .world

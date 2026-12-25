@@ -15,8 +15,8 @@ use crate::game_loop::helpers::{send_message, send_sm_bare_to_client, send_to_cl
 use crate::game_loop::net::broadcast;
 use crate::game_loop::npc;
 use crate::game_loop::npc::is_creature;
+use crate::game_loop::space::distance::within_2d_xy;
 use crate::game_loop::space::position::maybe_position;
-use crate::geo::distance::within_2d_xy;
 use crate::model::Player;
 use crate::model::components::space::Position;
 use crate::network::server_packets::{self, sm_ids};

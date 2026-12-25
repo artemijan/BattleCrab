@@ -1804,7 +1804,7 @@ fn dispatch_clan_siege_ex_packet(world: &mut World, client_id: u32, sub: u16, ex
         // shows party member dots).
         exop::REQUEST_ALL_CASTLE_INFO => {
             if let Some(cs @ ClientSession::InGame(session)) = world.clients.get(&client_id) {
-                cs.send(server_packets::ex_show_castle_info(world));
+                cs.send(crate::game_loop::siege::residence_info::ex_show_castle_info(world));
                 let player_id = session.player_object_id();
                 if let Some(&crate::model::components::social::PartyRef(party_id)) =
                     world.objects.get_component(&player_id)
@@ -1826,14 +1826,18 @@ fn dispatch_clan_siege_ex_packet(world: &mut World, client_id: u32, sub: u16, ex
         }
         exop::REQUEST_ALL_FORTRESS_INFO => {
             if let Some(cs @ ClientSession::InGame(_)) = world.clients.get(&client_id) {
-                cs.send(server_packets::ex_show_fortress_info(world));
+                cs.send(crate::game_loop::siege::residence_info::ex_show_fortress_info(world));
             }
         }
         exop::REQUEST_FORTRESS_SIEGE_INFO => {
             if let Some(cs @ ClientSession::InGame(_)) = world.clients.get(&client_id) {
                 for fort in world.forts.values() {
                     if crate::game_loop::fort::is_under_siege(world, fort.id) {
-                        cs.send(server_packets::ex_show_fortress_siege_info(world, fort));
+                        cs.send(
+                            crate::game_loop::siege::residence_info::ex_show_fortress_siege_info(
+                                world, fort,
+                            ),
+                        );
                     }
                 }
             }
@@ -1844,7 +1848,11 @@ fn dispatch_clan_siege_ex_packet(world: &mut World, client_id: u32, sub: u16, ex
                 .and_then(|id| world.forts.get(&id));
             if let Some(cs @ ClientSession::InGame(_)) = world.clients.get(&client_id) {
                 cs.send(match fort {
-                    Some(fort) => server_packets::ex_show_fortress_map_info(world, fort),
+                    Some(fort) => {
+                        crate::game_loop::siege::residence_info::ex_show_fortress_map_info(
+                            world, fort,
+                        )
+                    }
                     None => server_packets::action_failed(),
                 });
             }

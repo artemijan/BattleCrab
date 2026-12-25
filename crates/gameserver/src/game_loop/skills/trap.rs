@@ -366,7 +366,7 @@ fn intruder(world: &World, trap_oid: i32) -> Option<i32> {
         })
         .filter_map(|oid| {
             let p = world.objects.get_component::<Position>(&oid)?;
-            let d = crate::geo::distance::dist3d_xyz(me.x, me.y, me.z, p.x, p.y, p.z);
+            let d = crate::game_loop::space::distance::dist3d_xyz(me.x, me.y, me.z, p.x, p.y, p.z);
             (d <= f64::from(range)).then_some((d as i32, oid))
         })
         .min()?;

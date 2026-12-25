@@ -219,7 +219,7 @@ fn appear(ctx: &mut QuestCtx) {
     if form == 0 {
         for image in crate::game_loop::npc::bosses::common::living_npcs(ctx.world, IMAGE) {
             let (x, y, z, _) = PLACE;
-            if crate::geo::distance::within_3d_xyz(ctx.world, image, x, y, z, 3000.0) {
+            if crate::game_loop::space::distance::within_3d_xyz(ctx.world, image, x, y, z, 3000.0) {
                 ctx.delete_npc_of(image);
             }
         }

@@ -1053,7 +1053,7 @@ fn creature_dead(world: &World, oid: i32) -> bool {
 
 /// 3D radius test (Java `isInsideRadius3D`).
 fn within(a: &Position, b: &Position, range: i32) -> bool {
-    crate::geo::distance::dist3d_xyz(a.x, a.y, a.z, b.x, b.y, b.z) <= range as f64
+    crate::game_loop::space::distance::dist3d_xyz(a.x, a.y, a.z, b.x, b.y, b.z) <= range as f64
 }
 
 /// `handlers/targethandlers/affectobject/*` — the friend/foe filter.

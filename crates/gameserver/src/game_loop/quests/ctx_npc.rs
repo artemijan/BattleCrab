@@ -648,7 +648,7 @@ impl<'w> QuestCtx<'w> {
             use crate::game_loop::helpers::instance_of;
             npc == 0
                 || (instance_of(world, oid) == instance_of(world, npc)
-                    && crate::geo::distance::within_3d_collision(
+                    && crate::game_loop::space::distance::within_3d_collision(
                         world,
                         oid,
                         npc,
@@ -715,7 +715,7 @@ impl<'w> QuestCtx<'w> {
             .filter(|&m| {
                 on_cond(self.world, m)
                     && crate::game_loop::helpers::instance_of(self.world, m) == instance
-                    && crate::geo::distance::within_3d(self.world, m, target, range)
+                    && crate::game_loop::space::distance::within_3d(self.world, m, target, range)
             })
             .collect();
         if candidates.is_empty() {

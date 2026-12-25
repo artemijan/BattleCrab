@@ -1,5 +1,5 @@
 //! Beauty Shop server packets. The flow lives in
-//! [`crate::game_loop::character::beauty_shop`].
+//! `game_loop::character::beauty_shop`.
 
 use super::ex;
 use super::opcodes;

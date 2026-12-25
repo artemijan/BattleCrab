@@ -50,6 +50,7 @@ mod membership;
 pub(crate) mod mission;
 mod ranks;
 pub(crate) mod recruit;
+pub(crate) mod roster;
 pub(crate) mod shop;
 pub(crate) mod wars;
 
@@ -336,7 +337,7 @@ pub(crate) fn create_clan(world: &mut World, leader_oid: i32, name: &str) -> Opt
     send_to_client(
         world,
         leader_client,
-        server_packets::pledge_show_member_list_all(
+        crate::game_loop::clans::roster::pledge_show_member_list_all(
             world.server_id(),
             &clan,
             pledge_standing(world, clan_id),
@@ -690,7 +691,7 @@ pub(crate) fn on_enter_world(world: &mut World, client_id: u32, object_id: i32) 
         m.level = level;
     }
     let clan = world.clans.get(&clan_id).expect("checked above");
-    for pkt in server_packets::pledge_show_member_list_send_all(
+    for pkt in crate::game_loop::clans::roster::pledge_show_member_list_send_all(
         world.server_id(),
         clan,
         pledge_standing(world, clan_id),

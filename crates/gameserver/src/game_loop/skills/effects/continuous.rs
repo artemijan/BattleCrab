@@ -259,7 +259,7 @@ pub(crate) fn apply_continuous_effects(
                 0.0,
             );
             range > 0.0
-                && crate::geo::distance::distance_3d(world, caster_oid, target_oid)
+                && crate::game_loop::space::distance::distance_3d(world, caster_oid, target_oid)
                     .is_some_and(|d| d > range)
         })
     {

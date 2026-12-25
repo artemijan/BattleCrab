@@ -922,7 +922,7 @@ pub(crate) fn absorb_damage(
     for listener in listeners {
         let (skill_id, per) = match listener {
             Listener::Barrier(range) => {
-                if crate::geo::distance::distance_3d(world, attacker, victim)
+                if crate::game_loop::space::distance::distance_3d(world, attacker, victim)
                     .is_some_and(|d| d > range)
                 {
                     out = Some(0.0);
@@ -1206,7 +1206,7 @@ pub(crate) fn call_skill_on_action_time(
         crate::game_loop::space::visibility::visible_creatures(world, effector_oid)
             .into_iter()
             .filter(|&c| {
-                crate::geo::distance::distance_3d(world, effector_oid, c)
+                crate::game_loop::space::distance::distance_3d(world, effector_oid, c)
                     .is_some_and(|d| d <= range)
             })
             .collect();

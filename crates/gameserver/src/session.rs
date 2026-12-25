@@ -13,29 +13,9 @@ use std::net::SocketAddr;
 
 use crate::game_loop::client::flood::FloodProtectors;
 use crate::game_loop::client::probes::ProbeLog;
+use crate::loginlink::SessionKey;
 use crate::model::char_data::CharData;
 use crate::network::OutboundTx;
-
-/// Java `LoginServerThread.SessionKey`: the two 2×int keys agreed with the login
-/// server, echoed by the client in `AuthLogin`.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub struct SessionKey {
-    pub login_ok1: i32,
-    pub login_ok2: i32,
-    pub play_ok1: i32,
-    pub play_ok2: i32,
-}
-
-impl SessionKey {
-    pub fn new(login_ok1: i32, login_ok2: i32, play_ok1: i32, play_ok2: i32) -> Self {
-        Self {
-            login_ok1,
-            login_ok2,
-            play_ok1,
-            play_ok2,
-        }
-    }
-}
 
 /// Common per-connection data, present in every state.
 pub struct Session<S> {

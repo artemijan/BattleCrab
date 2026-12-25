@@ -294,14 +294,13 @@ async fn start_game(
     use gameserver::events::GameEvent;
     use gameserver::game_loop::{self, GameThreadChannels, Shutdown};
     use gameserver::loginlink::{self, LoginLinkConfig};
-    use gameserver::network::NetEventTx;
     use gameserver::network::connection::{self, NetworkConfig};
 
     let (events_tx, events_rx) = std::sync::mpsc::channel::<GameEvent>();
-    let net_tx = NetEventTx(events_tx.clone());
-    let login_tx = loginlink::EventTx(events_tx.clone());
-    let db_event_tx = db::EventTx(events_tx.clone());
-    let path_event_tx = gameserver::geo::worker::PathEventTx(events_tx);
+    let net_tx = gameserver::events::net_event_tx(events_tx.clone());
+    let login_tx = gameserver::events::login_event_tx(events_tx.clone());
+    let db_event_tx = gameserver::events::db_event_tx(events_tx.clone());
+    let path_event_tx = gameserver::events::path_event_tx(events_tx);
     let (link_tx, link_rx) = tokio::sync::mpsc::unbounded_channel();
     let (db_tx, db_cmd_rx) = tokio::sync::mpsc::unbounded_channel::<DbCommand>();
 

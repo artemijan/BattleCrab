@@ -156,7 +156,9 @@ pub(crate) fn leash_to_home(
     let far = world
         .objects
         .get_component::<Position>(&boss_oid)
-        .is_some_and(|p| crate::geo::distance::distance_2d_xy(p.x, p.y, home.0, home.1) > leash);
+        .is_some_and(|p| {
+            crate::game_loop::space::distance::distance_2d_xy(p.x, p.y, home.0, home.1) > leash
+        });
     if far {
         crate::game_loop::ai::clear_aggro(world, boss_oid);
         crate::game_loop::ai::move_npc_to(world, boss_oid, home.0, home.1, home.2);

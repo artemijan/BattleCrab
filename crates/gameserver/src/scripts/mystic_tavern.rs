@@ -121,7 +121,12 @@ fn choose_story(ctx: &mut QuestCtx) -> Result<i32, &'static str> {
         }
         for member in members {
             ctx.retarget(member);
-            let near = crate::geo::distance::within_3d(ctx.world, member, leader, SEATED_WITHIN);
+            let near = crate::game_loop::space::distance::within_3d(
+                ctx.world,
+                member,
+                leader,
+                SEATED_WITHIN,
+            );
             let refusal = if !sit_stand::is_sitting(ctx.world, member) || !near {
                 Some("34200-not-sitting.html")
             } else if ctx.player_level() < COND_LEVEL {

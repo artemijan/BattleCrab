@@ -139,7 +139,7 @@ impl QuestScript for Q00254LegendaryTales {
             if !ctx.has_qs()
                 || !ctx.is_cond(1)
                 || killed(ctx, boss)
-                || !crate::geo::distance::within_3d(ctx.world, member, npc, range)
+                || !crate::game_loop::space::distance::within_3d(ctx.world, member, npc, range)
             {
                 continue;
             }

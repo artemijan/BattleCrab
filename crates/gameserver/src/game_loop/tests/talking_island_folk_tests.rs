@@ -34,7 +34,7 @@ fn all(world: &mut World, ids: std::ops::RangeInclusive<i32>) -> Vec<i32> {
 }
 
 fn apart(world: &World, a: i32, b: i32) -> f64 {
-    crate::geo::distance::distance_2d(world, a, b).unwrap()
+    crate::game_loop::space::distance::distance_2d(world, a, b).unwrap()
 }
 
 fn held(world: &World, npc: i32) -> Option<i32> {

@@ -10,9 +10,9 @@ use std::time::Duration;
 
 use commons::network::{PacketReader, PacketWriter, read_frame, write_frame};
 use gameserver::events::GameEvent;
+use gameserver::network::NetEvent;
 use gameserver::network::cipher::Encryption;
 use gameserver::network::connection::{NetworkConfig, accept_loop};
-use gameserver::network::{NetEvent, NetEventTx};
 use tokio::net::TcpStream;
 
 const PROTOCOL: i32 = 110;
@@ -25,7 +25,7 @@ async fn start_server(
     let (net_tx, net_rx) = std::sync::mpsc::channel::<GameEvent>();
     tokio::spawn(accept_loop(
         listener,
-        NetEventTx(net_tx),
+        gameserver::events::net_event_tx(net_tx),
         Arc::new(cfg),
         None,
     ));
@@ -187,7 +187,7 @@ async fn a_banned_address_is_refused_on_accept() {
     let (net_tx, net_rx) = std::sync::mpsc::channel::<GameEvent>();
     tokio::spawn(accept_loop(
         listener,
-        NetEventTx(net_tx),
+        gameserver::events::net_event_tx(net_tx),
         Arc::new(cfg()),
         Some(db),
     ));

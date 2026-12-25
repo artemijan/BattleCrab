@@ -8,8 +8,8 @@ use crate::game_loop::helpers::in_zone;
 use crate::game_loop::npc::bosses::grand_boss;
 use crate::game_loop::npc::bosses::grand_boss::{BELETH, BELETH_CHAMBER as CHAMBER};
 use crate::game_loop::npc::npc_do_die;
+use crate::game_loop::space::distance::within_3d;
 use crate::game_loop::space::position::pos_of;
-use crate::geo::distance::within_3d;
 use crate::model::components::combat::{Casting, Immobilized, SkillsDisabled};
 use crate::scripts::beleth::reset;
 

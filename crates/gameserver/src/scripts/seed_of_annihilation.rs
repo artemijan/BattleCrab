@@ -453,7 +453,7 @@ impl QuestScript for Maguen {
             // re-arming and the colours do not start again. The distance is
             // Java's strict `calculateDistance3D(player) < 100`.
             "DISTANCE"
-                if crate::geo::distance::distance_3d(ctx.world, npc, player)
+                if crate::game_loop::space::distance::distance_3d(ctx.world, npc, player)
                     .is_some_and(|d| d < 100.0)
                     && ctx.npc_var_int(NEAR_OWNER) == 0 =>
             {

@@ -176,7 +176,7 @@ fn in_cast_range(ctx: &QuestCtx, npc: i32, (skill_id, level): (i32, i32)) -> boo
     else {
         return false;
     };
-    crate::geo::distance::distance_3d(ctx.world, npc, ctx.player)
+    crate::game_loop::space::distance::distance_3d(ctx.world, npc, ctx.player)
         .is_some_and(|d| d < f64::from(range))
 }
 

@@ -17,7 +17,7 @@
 
 use crate::game_loop::npc::spawn_scripts::SpawnActivity;
 use crate::game_loop::quests::{QuestCtx, QuestScript};
-use crate::geo::distance::within_3d;
+use crate::game_loop::space::distance::within_3d;
 
 const COMMON: i32 = 218;
 const EXTREME: i32 = 219;

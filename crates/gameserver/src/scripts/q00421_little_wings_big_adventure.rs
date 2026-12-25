@@ -306,7 +306,7 @@ impl QuestScript for Q00421LittleWingsBigAdventure {
             return;
         }
         let range = ctx.world.cfg.character.alt_party_range as f64;
-        if !crate::geo::distance::within_3d(ctx.world, ctx.npc, ctx.player, range) {
+        if !crate::game_loop::space::distance::within_3d(ctx.world, ctx.npc, ctx.player, range) {
             return;
         }
         for i in 0..20 {

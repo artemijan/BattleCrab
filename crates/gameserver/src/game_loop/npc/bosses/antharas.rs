@@ -469,7 +469,9 @@ pub(crate) fn try_enter_with_occupancy(
         // from the Heart in 3D, not from the leader.
         let near: Vec<i32> = members
             .into_iter()
-            .filter(|m| crate::geo::distance::within_3d(world, heart_oid, *m, GATHER_RANGE))
+            .filter(|m| {
+                crate::game_loop::space::distance::within_3d(world, heart_oid, *m, GATHER_RANGE)
+            })
             .collect();
         return EntryVerdict::Admitted(near);
     }
@@ -605,7 +607,7 @@ pub(crate) fn choose_skill(
             .objects
             .get_component::<crate::model::components::space::Position>(&target_oid)?;
         (
-            crate::geo::distance::dist3d_xyz(a.x, a.y, a.z, b.x, b.y, b.z),
+            crate::game_loop::space::distance::dist3d_xyz(a.x, a.y, a.z, b.x, b.y, b.z),
             angle_between(a.x, a.y, b.x, b.y),
         )
     };
@@ -1229,7 +1231,7 @@ pub(crate) fn bomber_explode(world: &mut World, bomber_oid: i32, killer_oid: i32
 
 /// `onAttack(BOMBER)`: struck from closer than 230, it goes off on the striker.
 pub(crate) fn on_bomber_attacked(world: &mut World, bomber_oid: i32, attacker_oid: i32) {
-    if crate::geo::distance::distance_3d(world, bomber_oid, attacker_oid)
+    if crate::game_loop::space::distance::distance_3d(world, bomber_oid, attacker_oid)
         .is_some_and(|d| d < BOMBER_EXPLOSION_RANGE)
     {
         bomber_explode(world, bomber_oid, attacker_oid);

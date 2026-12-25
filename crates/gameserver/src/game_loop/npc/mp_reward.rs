@@ -33,7 +33,8 @@ pub(crate) fn on_npc_death(world: &mut World, npc_oid: i32, killer_oid: i32) {
                 .unwrap_or_default()
                 .into_iter()
                 .filter(|&m| {
-                    m != killer && crate::geo::distance::within_3d(world, m, npc_oid, range)
+                    m != killer
+                        && crate::game_loop::space::distance::within_3d(world, m, npc_oid, range)
                 }),
         );
     }

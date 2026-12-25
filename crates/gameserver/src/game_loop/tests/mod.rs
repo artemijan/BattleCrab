@@ -23,6 +23,7 @@ use crate::game_loop::tasks::apply_due_tasks;
 use crate::game_loop::{combat, items};
 use crate::geo::worker::PathRequest;
 use crate::loginlink::LoginLinkCommand;
+use crate::loginlink::SessionKey;
 use crate::model::char_data::CharData;
 use crate::model::char_data::FriendInfo;
 use crate::model::clan::Clan;
@@ -45,7 +46,7 @@ use crate::model::stats::Stat;
 use crate::model::{Player, PlayerData};
 use crate::network::client_packets::{self as cp, opcodes as cop};
 use crate::network::server_packets;
-use crate::session::{ClientSession, Session, SessionKey};
+use crate::session::{ClientSession, Session};
 use crate::world::World;
 use crate::{db, game_loop, model, session};
 use commons::network::PacketWriter;
@@ -1260,7 +1261,7 @@ async fn character_create_inserts_into_real_schema() {
             empty_dropped_item_table_after_load: false,
         },
         db_cmd_rx,
-        db::EventTx(db_event_tx),
+        crate::events::db_event_tx(db_event_tx),
     );
 
     let (link_tx, _link_rx) = tokio::sync::mpsc::unbounded_channel();
@@ -2204,7 +2205,7 @@ fn offer_html_action(world: &World, client_id: u32, action: &str) {
                 .get_component::<model::components::player::LastFolkNpc>(&player)
                 .map(|last| last.0)
                 .filter(|&npc| {
-                    crate::geo::distance::within_3d(
+                    crate::game_loop::space::distance::within_3d(
                         world,
                         player,
                         npc,

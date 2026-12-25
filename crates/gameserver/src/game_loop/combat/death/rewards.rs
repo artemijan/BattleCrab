@@ -112,7 +112,8 @@ pub(crate) fn calculate_rewards(world: &mut World, npc_oid: i32, killer_oid: i32
         if damage <= 1.0 {
             continue;
         }
-        let dist = crate::geo::distance::dist3d_xyz(ppos.x, ppos.y, ppos.z, nx, ny, nz);
+        let dist =
+            crate::game_loop::space::distance::dist3d_xyz(ppos.x, ppos.y, ppos.z, nx, ny, nz);
         if dist > reward_range {
             continue;
         }
@@ -430,7 +431,8 @@ pub(crate) fn calculate_rewards(world: &mut World, npc_oid: i32, killer_oid: i32
                 .objects
                 .get_component::<Position>(&m)
                 .is_some_and(|p| {
-                    crate::geo::distance::dist3d_xyz(p.x, p.y, p.z, nx, ny, nz) < reward_range
+                    crate::game_loop::space::distance::dist3d_xyz(p.x, p.y, p.z, nx, ny, nz)
+                        < reward_range
                 });
             // `rewards.remove(partyPlayer)`: a share is pooled once. Without
             // the `insert` test a party with a dead damage dealer was paid

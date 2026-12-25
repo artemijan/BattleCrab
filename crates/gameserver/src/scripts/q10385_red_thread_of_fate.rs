@@ -480,7 +480,7 @@ impl QuestScript for Q10385RedThreadOfFate {
         let Some(lanya) = ctx.player_target() else {
             return;
         };
-        if crate::geo::distance::within_3d(ctx.world, lanya, ctx.player, 120.0) {
+        if crate::game_loop::space::distance::within_3d(ctx.world, lanya, ctx.player, 120.0) {
             ctx.set_cond(4, true);
         }
     }

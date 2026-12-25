@@ -1,7 +1,7 @@
 //! `ShowBoard` (0x7B) — the community-board (BBS) window. Port of
 //! `serverpackets/ShowBoard`. The board content is delivered as up to three
 //! packets tagged `101`/`102`/`103` (the client reassembles them); see
-//! [`crate::game_loop::community_board::send_cb_html`] for the chunker that is
+//! `game_loop::community_board::send_cb_html` for the chunker that is
 //! the runtime side of Java's `Util.sendCBHtml`.
 
 use commons::network::PacketWriter;

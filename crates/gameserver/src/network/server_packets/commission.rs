@@ -1,5 +1,5 @@
 //! The auction house's server packets (Java `serverpackets/commission`). The
-//! flow is in [`crate::game_loop::commerce::commission`].
+//! flow is in `game_loop::commerce::commission`.
 
 use super::ex;
 use super::opcodes;

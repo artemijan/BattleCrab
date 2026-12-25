@@ -12,9 +12,10 @@ use crate::data::GameData;
 use crate::db;
 use crate::geo::GeoEngine;
 use crate::loginlink::CommandTx;
+use crate::loginlink::SessionKey;
 use crate::model::region::RegionKey;
 use crate::scheduler::{ScheduledTask, Scheduler};
-use crate::session::{ClientSession, ClientTable, SessionKey};
+use crate::session::{ClientSession, ClientTable};
 use crate::store::EntityStore;
 use rand::RngExt;
 

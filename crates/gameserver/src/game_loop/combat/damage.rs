@@ -1320,7 +1320,7 @@ fn transfer_damage_to_servitor(
     let Some(servitor) = crate::game_loop::servitor::first_servitor(world, player_oid) else {
         return (damage, 0);
     };
-    if !crate::geo::distance::within_3d(world, player_oid, servitor, 1000.0) {
+    if !crate::game_loop::space::distance::within_3d(world, player_oid, servitor, 1000.0) {
         return (damage, 0);
     }
     // `((int) amount * (int) percent) / 100`: integer maths throughout, the
@@ -1425,7 +1425,7 @@ fn transfer_damage_to_player(
     attacker_oid: i32,
     damage: f64,
 ) -> f64 {
-    use crate::geo::distance::{distance_2d, within_3d_collision};
+    use crate::game_loop::space::distance::{distance_2d, within_3d_collision};
     let Some(caster) = world
         .objects
         .get_component::<crate::model::components::combat::TransferDamageTo>(&victim)

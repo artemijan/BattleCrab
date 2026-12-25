@@ -286,7 +286,7 @@ pub(crate) fn handle_multi_sell_choose(world: &mut World, client_id: u32, body: 
                         && (active.npc_oid == 0 || active.npc_oid == npc)
                         && crate::game_loop::helpers::instance_of(world, player)
                             == crate::game_loop::helpers::instance_of(world, npc)
-                        && crate::geo::distance::within_3d_collision(
+                        && crate::game_loop::space::distance::within_3d_collision(
                             world,
                             player,
                             npc,

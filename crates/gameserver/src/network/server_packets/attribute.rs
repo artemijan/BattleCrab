@@ -1,5 +1,5 @@
 //! Elemental-attribute server packets. The flow lives in
-//! [`crate::game_loop::items::attributes`].
+//! `game_loop::items::attributes`.
 
 use super::ex;
 use super::opcodes;

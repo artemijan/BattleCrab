@@ -163,7 +163,7 @@ pub(crate) fn broadcast_clan_status(world: &World, clan_id: i32) {
         return;
     };
     let delete_all = server_packets::pledge_show_member_list_delete_all();
-    let roster = server_packets::pledge_show_member_list_send_all(
+    let roster = crate::game_loop::clans::roster::pledge_show_member_list_send_all(
         world.server_id(),
         clan,
         super::pledge_standing(world, clan_id),
@@ -327,7 +327,7 @@ pub(crate) fn handle_request_pledge_member_list(world: &mut World, client_id: u3
     let Some(clan) = world.clans.get(&clan_id) else {
         return;
     };
-    for pkt in server_packets::pledge_show_member_list_send_all(
+    for pkt in crate::game_loop::clans::roster::pledge_show_member_list_send_all(
         world.server_id(),
         clan,
         super::pledge_standing(world, clan_id),

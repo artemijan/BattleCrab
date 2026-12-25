@@ -1225,7 +1225,7 @@ fn condition_holds(
             let id = c.int_param("instanceId").unwrap_or(template.id);
             instance_time(world, member, id).is_none()
         }
-        "Distance" => crate::geo::distance::within_3d(
+        "Distance" => crate::game_loop::space::distance::within_3d(
             world,
             member,
             npc,

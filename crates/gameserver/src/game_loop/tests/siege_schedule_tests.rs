@@ -269,8 +269,6 @@ fn ending_a_siege_reopens_the_hour_picking_window() {
 /// a siege is running right now.
 #[test]
 fn castle_info_overlay_carries_owner_tax_and_siege() {
-    use crate::network::server_packets;
-
     let (mut world, ..) = test_world();
     world.castles = vec![
         Castle {
@@ -289,7 +287,7 @@ fn castle_info_overlay_carries_owner_tax_and_siege() {
     siege.in_progress = true;
     world.sieges.insert(1, siege);
 
-    let pkt = server_packets::ex_show_castle_info(&world);
+    let pkt = crate::game_loop::siege::residence_info::ex_show_castle_info(&world);
     let mut r = commons::network::PacketReader::new(&pkt[3..]);
     assert_eq!(r.read_i32().unwrap(), 2, "one entry per castle in the list");
 

@@ -359,7 +359,7 @@ pub(crate) fn process_script_event(
     }
     let in_range = |world: &World, npc: i32| {
         world.objects.has_component::<crate::model::npc::Npc>(&npc)
-            && crate::geo::distance::within_2d(
+            && crate::game_loop::space::distance::within_2d(
                 world,
                 player,
                 npc,
@@ -927,7 +927,7 @@ pub(crate) fn handle_creature_see_sweep(world: &mut World) {
             if helpers::is_dead(world, oid) {
                 return false;
             }
-            crate::geo::distance::within_3d_xyz(world, oid, pos.x, pos.y, pos.z, range)
+            crate::game_loop::space::distance::within_3d_xyz(world, oid, pos.x, pos.y, pos.z, range)
         };
         let mut fresh: Vec<i32> = Vec::new();
         // Players in the surrounding block (Java skips invisible ones).

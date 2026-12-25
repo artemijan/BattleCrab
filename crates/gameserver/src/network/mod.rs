@@ -189,19 +189,22 @@ pub fn can_be_dropped(opcode: u8) -> bool {
 }
 
 /// Sender facade for the network's share of the unified service→game channel
-/// ([`crate::events::GameEvent`]). `std::sync::mpsc` because the game thread
+/// (`events::GameEvent`). `std::sync::mpsc` because the game thread
 /// is a plain (non-async) thread that sleeps on the receiver between tick
 /// boundaries; sends from the async connection tasks are non-blocking and
 /// wake it.
+///
+/// The field is the boot's push into that channel, built by
+/// `events::net_event_tx`, which tags each event with its service.
 #[derive(Clone)]
-pub struct NetEventTx(pub crate::events::GameEventTx);
+pub struct NetEventTx(
+    pub std::sync::Arc<dyn Fn(NetEvent) -> Result<(), std::sync::mpsc::SendError<()>> + Send + Sync>,
+);
 
 impl NetEventTx {
     /// An `Err` means the game thread is gone — callers treat it as shutdown.
     pub fn send(&self, event: NetEvent) -> Result<(), std::sync::mpsc::SendError<()>> {
-        self.0
-            .send(crate::events::GameEvent::Net(event))
-            .map_err(|_| std::sync::mpsc::SendError(()))
+        (self.0)(event)
     }
 }
 

@@ -16,12 +16,13 @@ use crate::db;
 use crate::game_loop::combat::pvp;
 use crate::game_loop::net::broadcast;
 use crate::loginlink::LoginLinkCommand;
+use crate::loginlink::SessionKey;
 use crate::model::Player;
 use crate::model::char_data::CharData;
 use crate::model::components::space::Position;
 use crate::model::components::stats::PlayerVitals;
 use crate::model::npc::Npc;
-use crate::session::{ClientSession, Session, SessionKey};
+use crate::session::{ClientSession, Session};
 use crate::world::World;
 
 /// Datapack root of this repo's `dist` (trailing slash — the loaders append

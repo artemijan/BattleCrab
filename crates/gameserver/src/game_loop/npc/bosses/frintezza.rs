@@ -1801,7 +1801,7 @@ fn scarlet_skill_ai(world: &mut World, instance_id: i32, scarlet: i32) {
     let Some(skill) = skills::skill_by_id(world, id, level) else {
         return;
     };
-    if crate::geo::distance::within_3d_collision(
+    if crate::game_loop::space::distance::within_3d_collision(
         world,
         scarlet,
         target,
@@ -1884,7 +1884,7 @@ fn pick_target(world: &mut World, instance_id: i32, scarlet: i32, range: f64) ->
                 && world
                     .geo_of(scarlet)
                     .can_see_target(p.x, p.y, p.z, origin.x, origin.y, origin.z)
-                && crate::geo::distance::within_3d_collision(world, scarlet, m, range)
+                && crate::game_loop::space::distance::within_3d_collision(world, scarlet, m, range)
                 && !helpers::is_dead(world, m)
         })
         .collect();

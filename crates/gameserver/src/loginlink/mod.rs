@@ -19,7 +19,26 @@ use tokio::io::AsyncWrite;
 use tokio::net::TcpStream;
 use tracing::{info, warn};
 
-use crate::session::SessionKey;
+/// Java `LoginServerThread.SessionKey`: the two 2×int keys agreed with the login
+/// server, echoed by the client in `AuthLogin`.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct SessionKey {
+    pub login_ok1: i32,
+    pub login_ok2: i32,
+    pub play_ok1: i32,
+    pub play_ok2: i32,
+}
+
+impl SessionKey {
+    pub fn new(login_ok1: i32, login_ok2: i32, play_ok1: i32, play_ok2: i32) -> Self {
+        Self {
+            login_ok1,
+            login_ok2,
+            play_ok1,
+            play_ok2,
+        }
+    }
+}
 
 /// `LoginServerThread.REVISION`.
 const REVISION: i32 = 0x0106;
@@ -153,17 +172,22 @@ pub type CommandTx = tokio::sync::mpsc::UnboundedSender<LoginLinkCommand>;
 pub type CommandRx = tokio::sync::mpsc::UnboundedReceiver<LoginLinkCommand>;
 
 /// Sender facade for the login-link's share of the unified service→game
-/// channel ([`crate::events::GameEvent`]); a send wakes the sleeping game
+/// channel (`events::GameEvent`); a send wakes the sleeping game
 /// loop.
+///
+/// The field is the boot's push into that channel, built by
+/// `events::login_event_tx`, which tags each event with its service.
 #[derive(Clone)]
-pub struct EventTx(pub crate::events::GameEventTx);
+pub struct EventTx(
+    pub  std::sync::Arc<
+        dyn Fn(LoginLinkEvent) -> Result<(), std::sync::mpsc::SendError<()>> + Send + Sync,
+    >,
+);
 
 impl EventTx {
     /// An `Err` means the game thread is gone — callers treat it as shutdown.
     pub fn send(&self, event: LoginLinkEvent) -> Result<(), std::sync::mpsc::SendError<()>> {
-        self.0
-            .send(crate::events::GameEvent::Login(event))
-            .map_err(|_| std::sync::mpsc::SendError(()))
+        (self.0)(event)
     }
 }
 

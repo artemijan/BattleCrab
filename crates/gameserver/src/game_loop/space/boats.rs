@@ -32,8 +32,8 @@
 
 use crate::enums::ChatType;
 use crate::game_loop::character::inventory::send_inventory_update;
+use crate::game_loop::space::distance::{dist3d_xyz, distance_2d_xy};
 use crate::game_loop::space::position::{maybe_position, set_position};
-use crate::geo::distance::{dist3d_xyz, distance_2d_xy};
 use crate::model::boat;
 
 use crate::model::components::space::{Position, RegionCell};

@@ -58,8 +58,9 @@ pub(crate) fn send_npc_info(
 
     let (d2d, d3d) = match world.objects.get_component::<Position>(&viewer_object_id) {
         Some(v) => (
-            crate::geo::distance::distance_2d_xy(pos.x, pos.y, v.x, v.y) as i64,
-            crate::geo::distance::dist3d_xyz(pos.x, pos.y, pos.z, v.x, v.y, v.z) as i64,
+            crate::game_loop::space::distance::distance_2d_xy(pos.x, pos.y, v.x, v.y) as i64,
+            crate::game_loop::space::distance::dist3d_xyz(pos.x, pos.y, pos.z, v.x, v.y, v.z)
+                as i64,
         ),
         None => (0, 0),
     };

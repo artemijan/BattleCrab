@@ -276,7 +276,8 @@ fn shout_at_dock(world: &World, ship: i32, npc_string: i32) {
             crate::game_loop::npc::npc_template(world, oid)
                 .is_some_and(|t| CONTROLLERS.contains(&t.id))
                 && maybe_position(world, oid).is_some_and(|d| {
-                    crate::geo::distance::dist3d_xyz(d.x, d.y, d.z, at.x, at.y, at.z) <= 600.0
+                    crate::game_loop::space::distance::dist3d_xyz(d.x, d.y, d.z, at.x, at.y, at.z)
+                        <= 600.0
                 })
         })
     else {
@@ -594,8 +595,9 @@ pub(crate) fn fly_to(world: &mut World, ship: i32, to: (i32, i32, i32)) {
         return;
     };
     place(world, ship, from);
-    let dist = crate::geo::distance::dist3d_xyz(from.0, from.1, from.2, to.0, to.1, to.2);
-    if crate::geo::distance::distance_2d_xy(from.0, from.1, to.0, to.1) > 1.0
+    let dist =
+        crate::game_loop::space::distance::dist3d_xyz(from.0, from.1, from.2, to.0, to.1, to.2);
+    if crate::game_loop::space::distance::distance_2d_xy(from.0, from.1, to.0, to.1) > 1.0
         && let Some(p) = world.objects.get_component_mut::<Position>(&ship)
     {
         p.heading = crate::model::movement::calculate_heading(
@@ -650,7 +652,9 @@ pub(crate) fn retime(world: &mut World, ship: i32) {
         .get_component_mut::<AirShip>(&ship)
         .and_then(|a| {
             let to = a.moving_to?;
-            let dist = crate::geo::distance::dist3d_xyz(from.0, from.1, from.2, to.0, to.1, to.2);
+            let dist = crate::game_loop::space::distance::dist3d_xyz(
+                from.0, from.1, from.2, to.0, to.1, to.2,
+            );
             a.from = from;
             a.start_tick = tick;
             a.travel_ticks = travel_ticks(a, dist);
