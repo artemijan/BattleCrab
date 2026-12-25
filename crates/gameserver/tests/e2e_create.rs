@@ -820,156 +820,9 @@ async fn full_login_to_character_create() {
     g2.send(&[0x11]).await; // EnterWorld
     let ui = g2.recv().await;
     assert_eq!(ui[0], 0x32, "UserInfo");
-    // The enter-world UserInfo STATS block, worked by hand from Salvation's
-    // finalizers for a level-1 Human Mystic (STR 38 → 0.699, WIT 78 → 1.197,
-    // CHA 41 → 1.002, level mod (1 + 89)/100 = 0.9) in its starting gear:
-    // - p_atk: Apprentice's Wand 5 · 0.699 · 0.9 · 1.002 = 3.15 → 3;
-    // - p_def: tunic 17 + stockings 10 + the template's head 12, feet 7,
-    //   gloves 8, underwear 3, cloak 1 = 58, · 0.9 · 1.002 = 52.3 → 52;
-    // - casting speed: 333 · 1.197 · 1.002 · Spellcraft's +50 % in a MAGIC
-    //   robe = 599.09 → 599.
-    let (p_atk, p_def, cast_speed) = parse_userinfo_stats(&ui);
-    assert_eq!(
-        (p_atk, p_def, cast_speed),
-        (3, 52, 599),
-        "enter-world UserInfo STATS block"
-    );
-    // Walk the masked blocks to MAX_HPCPMP and check the computed HP/MP match the
-    // model (base level-table HP/MP × CON/MEN bonus, truncated like Java).
-    let (max_hp, max_mp) = parse_userinfo_hpmp(&ui);
-    let mystic = data.player_templates.get(10).unwrap();
-    // The Human Mystic enters world wearing its initial gear (Apprentice's
-    // Tunic +19 MP, Stockings +10 MP), so the enter-world UserInfo Max MP is
-    // the base finalizer value *plus* those equipped bonuses. Sum them the same
-    // way the server does rather than hardcoding, so the check tracks the data.
-    let gear_bonus = |stat: data::model::stats::Stat| -> f64 {
-        data.initial_equipment
-            .get(10)
-            .iter()
-            .filter(|i| i.equipped)
-            .filter_map(|i| data.item_data.item_stats(i.item_id))
-            .flat_map(|s| s.bonuses.iter())
-            .filter(|(st, _)| *st == stat)
-            .map(|(_, v)| *v)
-            .sum()
-    };
-    let expected_hp = (data::model::max_vitals::calc_max_hp(
-        &data,
-        mystic,
-        &data::model::components::stats::BaseStats::from_template(mystic),
-        1,
-        None,
-        &data::model::components::stats::StatModifiers::default(),
-    ) + gear_bonus(data::model::stats::Stat::MaxHp)) as i32;
-    let expected_mp = (data::model::max_vitals::calc_max_mp(
-        &data,
-        mystic,
-        &data::model::components::stats::BaseStats::from_template(mystic),
-        1,
-        None,
-        &data::model::components::stats::StatModifiers::default(),
-    ) + gear_bonus(data::model::stats::Stat::MaxMp)) as i32;
-    assert_eq!(
-        max_hp, expected_hp,
-        "UserInfo max HP matches the calc ({expected_hp})"
-    );
-    assert_eq!(
-        max_mp, expected_mp,
-        "UserInfo max MP matches the gear-inclusive calc ({expected_mp})"
-    );
-    assert!(
-        max_hp > 90 && max_hp < 110,
-        "Human Mystic level 1 HP is ~99"
-    );
-    assert!(
-        expected_mp
-            > data::model::max_vitals::calc_max_mp(
-                &data,
-                mystic,
-                &data::model::components::stats::BaseStats::from_template(mystic),
-                1,
-                None,
-                &data::model::components::stats::StatModifiers::default()
-            ) as i32,
-        "equipped gear raised Max MP above the naked value"
-    );
+    check_enter_world_user_info(&ui, &data);
 
-    // Drain the rest of the enter-world burst, collecting opcodes, until the
-    // welcome SystemMessage (0x62) — the last packet Java sends on enter.
-    let mut opcodes = vec![ui[0]];
-    let mut item_list_pkt = None;
-    let mut equip_slot_pkt = None;
-    let mut shortcut_init_pkt = None;
-    loop {
-        let pkt = g2.recv().await;
-        if pkt[0] == 0x0C {
-            continue; // NpcInfo for the starting village's NPCs (G8) — unbounded, uncounted
-        }
-        opcodes.push(pkt[0]);
-        // p140 sends ItemList twice: `sendType` 1 is the header (`byte 1, int
-        // 0, int n`), 2 carries the items (`byte 2, int n, int n, items…`).
-        if pkt[0] == 0x11 && pkt[1] == 2 {
-            item_list_pkt = Some(pkt.clone());
-        }
-        if pkt[0] == 0x45 {
-            shortcut_init_pkt = Some(pkt.clone());
-        }
-        if pkt[0] == 0xFE && pkt.len() >= 3 && i16::from_le_bytes([pkt[1], pkt[2]]) == 0x156 {
-            equip_slot_pkt = Some(pkt.clone());
-        }
-        if pkt[0] == 0x62 {
-            break; // welcome SystemMessage
-        }
-        assert!(opcodes.len() < 60, "enter-world burst did not terminate");
-    }
-    // Key packets the client needs must be present.
-    assert!(opcodes.contains(&0x11), "ItemList");
-    assert!(opcodes.contains(&0x45), "ShortCutInit");
-    assert!(opcodes.contains(&0xE8), "SendMacroList");
-    assert!(opcodes.contains(&0x86), "QuestList");
-    assert!(opcodes.contains(&0x5F), "SkillList");
-    assert!(opcodes.contains(&0x75), "L2FriendList");
-    assert!(
-        opcodes.iter().filter(|&&o| o == 0x32).count() >= 2,
-        "UserInfo sent twice"
-    );
-
-    // G9.6: a fresh Human Mystic gets the initialShortcuts.xml panel — the 4
-    // global actions plus the class page's Wind Strike/Self Heal, minus one:
-    // Self Heal lands on slot 10, the same slot as the global Sit/Stand, and
-    // the class list overwrites the global entry (Java map-put order). The
-    // stock MACRO example slot is dropped too (its preset ships
-    // enabled="false").
-    let shortcut_init = shortcut_init_pkt.expect("ShortCutInit packet");
-    let shortcut_count = i32::from_le_bytes([
-        shortcut_init[1],
-        shortcut_init[2],
-        shortcut_init[3],
-        shortcut_init[4],
-    ]);
-    assert_eq!(shortcut_count, 5, "Human Mystic starting panel");
-
-    // The Human Mystic's starting gear (initialEquipment.xml classId=10: wand,
-    // tunic, stockings, all equipped) shows up in ItemList and the paperdoll.
-    let item_list = item_list_pkt.expect("ItemList packet");
-    let item_count = i32::from_le_bytes(item_list[2..6].try_into().unwrap());
-    assert!(
-        item_count >= 3,
-        "Human Mystic should start with at least 3 items, got {item_count}"
-    );
-
-    let equip_slot = equip_slot_pkt.expect("ExUserInfoEquipSlot packet");
-    let rhand_wire_index = data::enums::InventorySlot::VALUES
-        .iter()
-        .position(|s| matches!(s, data::enums::InventorySlot::RHand))
-        .unwrap();
-    let block_start = 14 + rhand_wire_index * 22; // marker+sub+objectId+count+mask(5) header
-    let rhand_item_id = i32::from_le_bytes(
-        equip_slot[block_start + 6..block_start + 10]
-            .try_into()
-            .unwrap(),
-    );
-    assert_eq!(rhand_item_id, 6, "Apprentice's Wand equipped in RHand");
+    check_enter_world_burst(&mut g2, ui[0]).await;
 
     // In-game, the client requests the manor list (0xD0 / 0x01) → ExSendManorList.
     g2.send(&[0xD0, 0x01, 0x00]).await;
@@ -1099,6 +952,166 @@ async fn full_login_to_character_create() {
     check.close().await.unwrap();
 
     test_db.remove().await;
+}
+
+/// The enter-world `UserInfo`'s STATS and HP/MP blocks against the model,
+/// for the fresh level-1 Human Mystic in its starting gear.
+fn check_enter_world_user_info(ui: &[u8], data: &data::GameData) {
+    // The enter-world UserInfo STATS block, worked by hand from Salvation's
+    // finalizers for a level-1 Human Mystic (STR 38 → 0.699, WIT 78 → 1.197,
+    // CHA 41 → 1.002, level mod (1 + 89)/100 = 0.9) in its starting gear:
+    // - p_atk: Apprentice's Wand 5 · 0.699 · 0.9 · 1.002 = 3.15 → 3;
+    // - p_def: tunic 17 + stockings 10 + the template's head 12, feet 7,
+    //   gloves 8, underwear 3, cloak 1 = 58, · 0.9 · 1.002 = 52.3 → 52;
+    // - casting speed: 333 · 1.197 · 1.002 · Spellcraft's +50 % in a MAGIC
+    //   robe = 599.09 → 599.
+    let (p_atk, p_def, cast_speed) = parse_userinfo_stats(ui);
+    assert_eq!(
+        (p_atk, p_def, cast_speed),
+        (3, 52, 599),
+        "enter-world UserInfo STATS block"
+    );
+    // Walk the masked blocks to MAX_HPCPMP and check the computed HP/MP match the
+    // model (base level-table HP/MP × CON/MEN bonus, truncated like Java).
+    let (max_hp, max_mp) = parse_userinfo_hpmp(ui);
+    let mystic = data.player_templates.get(10).unwrap();
+    // The Human Mystic enters world wearing its initial gear (Apprentice's
+    // Tunic +19 MP, Stockings +10 MP), so the enter-world UserInfo Max MP is
+    // the base finalizer value *plus* those equipped bonuses. Sum them the same
+    // way the server does rather than hardcoding, so the check tracks the data.
+    let gear_bonus = |stat: data::model::stats::Stat| -> f64 {
+        data.initial_equipment
+            .get(10)
+            .iter()
+            .filter(|i| i.equipped)
+            .filter_map(|i| data.item_data.item_stats(i.item_id))
+            .flat_map(|s| s.bonuses.iter())
+            .filter(|(st, _)| *st == stat)
+            .map(|(_, v)| *v)
+            .sum()
+    };
+    let expected_hp = (data::model::max_vitals::calc_max_hp(
+        data,
+        mystic,
+        &data::model::components::stats::BaseStats::from_template(mystic),
+        1,
+        None,
+        &data::model::components::stats::StatModifiers::default(),
+    ) + gear_bonus(data::model::stats::Stat::MaxHp)) as i32;
+    let expected_mp = (data::model::max_vitals::calc_max_mp(
+        data,
+        mystic,
+        &data::model::components::stats::BaseStats::from_template(mystic),
+        1,
+        None,
+        &data::model::components::stats::StatModifiers::default(),
+    ) + gear_bonus(data::model::stats::Stat::MaxMp)) as i32;
+    assert_eq!(
+        max_hp, expected_hp,
+        "UserInfo max HP matches the calc ({expected_hp})"
+    );
+    assert_eq!(
+        max_mp, expected_mp,
+        "UserInfo max MP matches the gear-inclusive calc ({expected_mp})"
+    );
+    assert!(
+        max_hp > 90 && max_hp < 110,
+        "Human Mystic level 1 HP is ~99"
+    );
+    assert!(
+        expected_mp
+            > data::model::max_vitals::calc_max_mp(
+                data,
+                mystic,
+                &data::model::components::stats::BaseStats::from_template(mystic),
+                1,
+                None,
+                &data::model::components::stats::StatModifiers::default()
+            ) as i32,
+        "equipped gear raised Max MP above the naked value"
+    );
+}
+
+/// The rest of the enter-world burst after the first `UserInfo`: the key
+/// packets are all there, and the starting panel, inventory and paperdoll
+/// show the Human Mystic's initial shortcuts and gear.
+async fn check_enter_world_burst(g2: &mut GameClient, ui_opcode: u8) {
+    // Drain the rest of the enter-world burst, collecting opcodes, until the
+    // welcome SystemMessage (0x62) — the last packet Java sends on enter.
+    let mut opcodes = vec![ui_opcode];
+    let mut item_list_pkt = None;
+    let mut equip_slot_pkt = None;
+    let mut shortcut_init_pkt = None;
+    loop {
+        let pkt = g2.recv().await;
+        if pkt[0] == 0x0C {
+            continue; // NpcInfo for the starting village's NPCs (G8) — unbounded, uncounted
+        }
+        opcodes.push(pkt[0]);
+        // p140 sends ItemList twice: `sendType` 1 is the header (`byte 1, int
+        // 0, int n`), 2 carries the items (`byte 2, int n, int n, items…`).
+        if pkt[0] == 0x11 && pkt[1] == 2 {
+            item_list_pkt = Some(pkt.clone());
+        }
+        if pkt[0] == 0x45 {
+            shortcut_init_pkt = Some(pkt.clone());
+        }
+        if pkt[0] == 0xFE && pkt.len() >= 3 && i16::from_le_bytes([pkt[1], pkt[2]]) == 0x156 {
+            equip_slot_pkt = Some(pkt.clone());
+        }
+        if pkt[0] == 0x62 {
+            break; // welcome SystemMessage
+        }
+        assert!(opcodes.len() < 60, "enter-world burst did not terminate");
+    }
+    // Key packets the client needs must be present.
+    assert!(opcodes.contains(&0x11), "ItemList");
+    assert!(opcodes.contains(&0x45), "ShortCutInit");
+    assert!(opcodes.contains(&0xE8), "SendMacroList");
+    assert!(opcodes.contains(&0x86), "QuestList");
+    assert!(opcodes.contains(&0x5F), "SkillList");
+    assert!(opcodes.contains(&0x75), "L2FriendList");
+    assert!(
+        opcodes.iter().filter(|&&o| o == 0x32).count() >= 2,
+        "UserInfo sent twice"
+    );
+
+    // G9.6: a fresh Human Mystic gets the initialShortcuts.xml panel — the 4
+    // global actions plus the class page's Wind Strike/Self Heal, minus one:
+    // Self Heal lands on slot 10, the same slot as the global Sit/Stand, and
+    // the class list overwrites the global entry (Java map-put order). The
+    // stock MACRO example slot is dropped too (its preset ships
+    // enabled="false").
+    let shortcut_init = shortcut_init_pkt.expect("ShortCutInit packet");
+    let shortcut_count = i32::from_le_bytes([
+        shortcut_init[1],
+        shortcut_init[2],
+        shortcut_init[3],
+        shortcut_init[4],
+    ]);
+    assert_eq!(shortcut_count, 5, "Human Mystic starting panel");
+
+    // The Human Mystic's starting gear (initialEquipment.xml classId=10: wand,
+    // tunic, stockings, all equipped) shows up in ItemList and the paperdoll.
+    let item_list = item_list_pkt.expect("ItemList packet");
+    let item_count = i32::from_le_bytes(item_list[2..6].try_into().unwrap());
+    assert!(
+        item_count >= 3,
+        "Human Mystic should start with at least 3 items, got {item_count}"
+    );
+
+    let equip_slot = equip_slot_pkt.expect("ExUserInfoEquipSlot packet");
+    let rhand_wire_index = data::enums::InventorySlot::VALUES
+        .iter()
+        .position(|s| matches!(s, data::enums::InventorySlot::RHand))
+        .unwrap();
+    let block_start = 14 + rhand_wire_index * 22; // marker+sub+objectId+count+mask(5) header
+    let rhand_item_id = i32::from_le_bytes(
+        equip_slot[block_start + 6..block_start + 10]
+            .try_into()
+            .unwrap(),
+    );
+    assert_eq!(rhand_item_id, 6, "Apprentice's Wand equipped in RHand");
 }
 
 // ---------------------------------------------------------------------------
