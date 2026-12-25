@@ -394,10 +394,8 @@ pub(crate) fn drop_item_from_npc(
     item_id: i32,
     count: i64,
     creature_oid: i32,
-) {
-    let Some(pos) = maybe_position(world, npc_oid) else {
-        return;
-    };
+) -> Option<i32> {
+    let pos = maybe_position(world, npc_oid)?;
     let stackable = world
         .data
         .item_data
@@ -410,6 +408,7 @@ pub(crate) fn drop_item_from_npc(
     } else {
         (1, 1)
     };
+    let mut last = None;
     for _ in 0..objects {
         let (x, y, z) = npc_drop_spot(world, &pos);
         let ground_oid = spawn_ground_item(
@@ -424,7 +423,10 @@ pub(crate) fn drop_item_from_npc(
             DropSource::Npc,
         );
         lock_npc_drop(world, ground_oid, npc_oid, creature_oid);
+        last = Some(ground_oid);
     }
+    // `Npc.dropItem` returns the last item it dropped.
+    last
 }
 
 /// `Npc.dropItem`'s landing spot: a random point within

@@ -386,6 +386,9 @@ pub mod sm_ids {
     /// Java `SystemMessage(String)` / `Player.sendMessage(String)` — a bare
     /// `$s1` text line (`SystemMessageId.S1_2`).
     pub const S1_2: i16 = 1983;
+    /// `$s1` (`SystemMessageId.S1_3`) — the PK/PvP announcement
+    /// (`Custom/PvpAnnounce.ini`).
+    pub const S1_3: i16 = 1987;
     /// "$c1 has resisted your $s2." — a debuff failed its landing roll
     /// (`Formulas.calcEffectSuccess`). Params: `[Text(targetName), SkillName]`.
     pub const C1_HAS_RESISTED_YOUR_S2: i16 = 139;

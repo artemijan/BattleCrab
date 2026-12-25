@@ -77,6 +77,29 @@ pub(crate) fn apply_bad_skill_aggro_for_test(
 ) {
     apply_cast_consequences(world, player_object_id, target_oid, skill);
 }
+/// `caster.asPlayer() != null` — the gate on `callSkill`'s per-target
+/// consequences: a player, or what acts for one — a summon (`Summon.asPlayer`
+/// is its owner), and a decoy, symbol totem (`EffectPoint`), trap or
+/// Incarnation (`Doppelganger`) a player summoned. Any other NPC caster has
+/// none: a monster's or guard's skill flags no one, adds no `-effectPoint`
+/// hate and wakes no AI here (its damage still does, through
+/// `reduceCurrentHp`).
+pub(crate) fn caster_has_player(world: &World, caster_oid: i32) -> bool {
+    if world.objects.has_component::<Player>(&caster_oid)
+        || crate::game_loop::servitor::owner_of(world, caster_oid).is_some()
+    {
+        return true;
+    }
+    let acts_for_summoner = crate::game_loop::npc::decoy::owner_of(world, caster_oid).is_some()
+        || crate::game_loop::skills::trap::is_trap(world, caster_oid)
+        || crate::game_loop::npc::doppelganger::is_doppelganger(world, caster_oid)
+        || npc_template(world, caster_oid).is_some_and(|t| t.type_name == "EffectPoint");
+    acts_for_summoner && {
+        let owner = crate::game_loop::combat::pvp::acting_player(world, caster_oid);
+        owner != caster_oid && world.objects.has_component::<Player>(&owner)
+    }
+}
+
 /// The per-target half of Java's `callSkill`: PvP flagging, monster hate and
 /// the AI wake. Split out of [`handle_skill_finish`] when affect scopes landed
 /// so every creature an AoE touches gets the same treatment the single target

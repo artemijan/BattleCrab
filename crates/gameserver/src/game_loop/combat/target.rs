@@ -94,6 +94,18 @@ pub(crate) fn is_auto_attackable(world: &World, attacker_oid: i32, target_oid: i
     if friendly(target_oid) {
         return !helpers::is_playable(world, attacker_oid) && !friendly(attacker_oid);
     }
+    // `Guard.isAutoAttackable`: `attacker.isMonster() && !attacker.isFakePlayer()`
+    // → open: a monster's offensive skills take a guard, and a monster a guard
+    // struck keeps the guard as its target (`checkTarget`) and fights back.
+    // Its aggro scan still seeds no hate on one — Java's scan hates only fake
+    // players, playables and (with `GuardAttackAggroMob`) monsters. The
+    // faction-guard leg needs the faction system, which is not ported.
+    if npc_template(world, target_oid).is_some_and(|t| t.is_guard())
+        && npc_template(world, attacker_oid).is_some_and(|t| t.is_monster())
+        && !crate::game_loop::npc::fake_player::is_fake(world, attacker_oid)
+    {
+        return true;
+    }
     // `CommissionManager.isAutoAttackable`, `Merchant.isAutoAttackable` (and
     // so its subclasses Fisherman, PetManager, Teleporter, FortLogistics,
     // FortManager) and `Warehouse.isAutoAttackable`: open to a monster,
@@ -671,6 +683,22 @@ pub(crate) fn on_action(
                         .has_component::<components::summons::PetOf>(&target);
                 // `DecoyClick`: a plain `setTarget` on every click.
                 let decoy = crate::game_loop::npc::decoy::owner_of(world, target).is_some();
+                // `Guard.onAction`'s `isFakePlayer() && isInCombat()`: the
+                // attack intention on any click — the selecting one (ahead of
+                // `setTarget`) and a shift-click (`onAction(player, false)`,
+                // a fake player is never viewed) included. An interact click
+                // on the selected guard talks no more (`interact = false`),
+                // which `interact_with_npc`'s guard arm answers with the same
+                // attack.
+                if (!already_targeted || shift)
+                    && crate::game_loop::npc::fake_player::is_fake(world, target)
+                    && npc_template(world, target).is_some_and(|t| t.is_guard())
+                    && crate::game_loop::combat::has_attack_stance(world, target)
+                {
+                    crate::game_loop::combat::attack_intent(
+                        world, client_id, object_id, target, true,
+                    );
+                }
                 if !already_targeted || decoy {
                     set_target(world, client_id, object_id, Some(target));
                 } else if !shift || own_servitor {

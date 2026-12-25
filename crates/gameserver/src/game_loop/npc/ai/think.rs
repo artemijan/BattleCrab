@@ -262,7 +262,11 @@ pub(super) fn think_active(world: &mut World, npc_oid: i32) {
             .and_then(|n| n.template(world))
             .is_some_and(|t| t.is_monster() && t.is_aggressive)
         && !game_loop::abnormal::is_pacified(world, npc_oid);
-    if fake_aggressive && global_aggro >= 0 {
+    // With a drop list (`FakePlayerCanPickup`) it goes after its loot instead.
+    if fake_aggressive
+        && global_aggro >= 0
+        && !game_loop::npc::fake_player::think_pickup(world, npc_oid)
+    {
         game_loop::npc::fake_player::pick_target(world, npc_oid, aggro_range);
     }
 

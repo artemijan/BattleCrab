@@ -1408,6 +1408,14 @@ pub(crate) fn npc_do_die(world: &mut World, npc_oid: i32, killer_oid: i32) {
             },
         ),
     );
+    // `CreatureAI.onActionDeath`, after `clientNotifyDead`'s `Die`: `if
+    // (!isPlayable() && !isFakePlayer()) setWalking()` — a corpse that was
+    // running walks (`ChangeMoveType` and its info again to each viewer).
+    if !crate::game_loop::helpers::is_playable(world, npc_oid)
+        && !fake_player::is_fake(world, npc_oid)
+    {
+        ai::set_walking(world, npc_oid);
+    }
 
     // The mob stays *selected* while its corpse lasts — a player keeps it in
     // target so corpse actions (sweep/spoil, looting) can act on it. The

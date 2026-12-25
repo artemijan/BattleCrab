@@ -19,6 +19,7 @@ pub const SCHEME_BUFFER_CONFIG_FILE: &str = "config/Custom/SchemeBuffer.ini";
 pub const SAYUNE_FOR_ALL_CONFIG_FILE: &str = "config/Custom/SayuneForAll.ini";
 pub const FAKE_PLAYERS_CONFIG_FILE: &str = "config/Custom/FakePlayers.ini";
 pub const PASSWORD_CHANGE_CONFIG_FILE: &str = "config/Custom/PasswordChange.ini";
+pub const PVP_ANNOUNCE_CONFIG_FILE: &str = "config/Custom/PvpAnnounce.ini";
 
 /// `Custom/CustomMailManager.ini` — the inbound `custom_mail` table poll.
 #[derive(Debug, Clone)]
@@ -260,6 +261,17 @@ pub struct CustomMiscConfig {
     /// `PasswordChange.ini`'s `AllowChangePassword` — `MasterHandler`
     /// registers the `.changepassword` voiced command. False on this dist.
     pub allow_change_password: bool,
+    /// `PvpAnnounce.ini`'s `AnnouncePkPvP` (`PvpAnnounceConfig.ANNOUNCE_PK_PVP`):
+    /// a PK or PvP kill (of a player, or of a fake player) is told to everyone
+    /// online. False on this dist.
+    pub announce_pk_pvp: bool,
+    /// `AnnouncePkPvPNormalMessage` (True): as the `$s1` system message (1987);
+    /// off, as an announcement-channel line.
+    pub announce_pk_pvp_normal_message: bool,
+    /// `AnnouncePkMsg` / `AnnouncePvpMsg`: the lines, with `$killer` and
+    /// `$target` replaced by the two names.
+    pub announce_pk_msg: String,
+    pub announce_pvp_msg: String,
 }
 
 impl Default for CustomMiscConfig {
@@ -286,6 +298,10 @@ impl Default for CustomMiscConfig {
             fake_player_can_drop_items: false,
             fake_player_can_pickup: false,
             allow_change_password: false,
+            announce_pk_pvp: false,
+            announce_pk_pvp_normal_message: true,
+            announce_pk_msg: "$killer has slaughtered $target".into(),
+            announce_pvp_msg: "$killer has defeated $target".into(),
         }
     }
 }
@@ -300,6 +316,7 @@ impl CustomMiscConfig {
         let sayune = PropertiesParser::load_rel(root, SAYUNE_FOR_ALL_CONFIG_FILE);
         let fake = PropertiesParser::load_rel(root, FAKE_PLAYERS_CONFIG_FILE);
         let password = PropertiesParser::load_rel(root, PASSWORD_CHANGE_CONFIG_FILE);
+        let announce = PropertiesParser::load_rel(root, PVP_ANNOUNCE_CONFIG_FILE);
         Self {
             online_command: online.get_bool("EnableOnlineCommand", d.online_command),
             shop_min_range_from_player: shop
@@ -331,6 +348,13 @@ impl CustomMiscConfig {
             fake_player_can_pickup: fake.get_bool("FakePlayerCanPickup", d.fake_player_can_pickup),
             allow_change_password: password
                 .get_bool("AllowChangePassword", d.allow_change_password),
+            announce_pk_pvp: announce.get_bool("AnnouncePkPvP", d.announce_pk_pvp),
+            announce_pk_pvp_normal_message: announce.get_bool(
+                "AnnouncePkPvPNormalMessage",
+                d.announce_pk_pvp_normal_message,
+            ),
+            announce_pk_msg: announce.get_string("AnnouncePkMsg", &d.announce_pk_msg),
+            announce_pvp_msg: announce.get_string("AnnouncePvpMsg", &d.announce_pvp_msg),
         }
     }
 }
@@ -367,6 +391,9 @@ mod tests {
         assert!(!misc.fake_player_aggro_fpc);
         assert!(misc.fake_player_can_drop_items && misc.fake_player_can_pickup);
         assert!(!misc.allow_change_password, "AllowChangePassword = False");
+        assert!(!misc.announce_pk_pvp && misc.announce_pk_pvp_normal_message);
+        assert_eq!(misc.announce_pk_msg, "$killer has slaughtered $target");
+        assert_eq!(misc.announce_pvp_msg, "$killer has defeated $target");
         assert_eq!(misc.shop_min_range_from_player, 50);
         assert_eq!(misc.shop_min_range_from_npc, 100);
         assert_eq!(misc.buffer_max_schemes, 4, "BufferMaxSchemesPerChar = 4");
